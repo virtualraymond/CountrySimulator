@@ -23,10 +23,12 @@ import { runAi, initAi } from './stages/ai.js';
 import { initFiscal } from './fiscal/index.js';
 import { roll as rollBook } from './trade/book.js';
 import { ensureCentres, sizeCentres } from './trade/centre.js';
+import { ensureSchools, sizeSchools } from './progress/schools.js';
 
 /** Politics slot (month end, specs/INDEX.md s.2 stage 9): trade centres follow the month's trade -> trade book roll -> research -> politics. */
 function runPoliticsSlot(ctx) {
   sizeCentres(ctx);
+  sizeSchools(ctx);                                  // the school buildings follow the Schools institution's size
   rollBook(ctx.world, ctx.date.month);
   runResearch(ctx);
   runPolitics(ctx);
@@ -71,6 +73,7 @@ export function createSim({ tables, tablesHash, seed, startYear, finance = true,
   initProgress(world, tables);
   initAi(world, tables, rng);
   ensureCentres(world, tables);                     // one trade centre per state, the owners' (markets-trade.md)
+  ensureSchools(world, tables);                     // one school building per claimed state: the Schools institution's teachers
   return { tables, tablesHash, world, rng, inbox: [] };
 }
 

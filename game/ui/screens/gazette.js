@@ -43,7 +43,7 @@ export const FACTOR_WORDS = {
   payers_clout: 'payers\u2019 clout', hated_per_pound: 'resentment per pound', premium_base: 'base premium',
   premium_standard: 'standard-credit premium', premium_low_conf: 'low-confidence premium', premium_debt: 'debt premium',
   highest_rate: 'highest rate', tax_floor: 'minimum tax level', score: 'case for it', bar: 'bar to act',
-  spend_week: 'spending a week', war_cost: 'cost of the war', cost_fail: 'cost of letting banks fail', cost_bailout: 'cost of a bail-out',
+  cost_level: 'weekly cost of a Schools level', spend_week: 'spending a week', war_cost: 'cost of the war', cost_fail: 'cost of letting banks fail', cost_bailout: 'cost of a bail-out',
   hole: 'hole in the banks', weeks_low: 'weeks short of food', food_fill: 'food supplied', ban_weeks: 'weeks banned', premium_past_default: 'past-default premium',
   conf: 'bank confidence', profit_trend: 'profit trend', coming_share: 'share already being built', open_sites: 'sites open', site_limit: 'site limit', low_employment: 'levels under 80% employed', shortage_cut: 'shortage cut',
 };

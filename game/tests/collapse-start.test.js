@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
-import { constructionGoods, week0Check, schoolNeed } from '../tools/warmup.js';
+import { constructionGoods, week0Check } from '../tools/warmup.js';
 import { createWorld } from '../core/state.js';
 import { CEILING } from '../core/market/shortage.js';
 
@@ -40,9 +40,4 @@ test('week-0 check: names the good and the state that open at the ceiling', () =
   assert.equal(bad.length, 1);
   assert.equal(bad[0].good, 'timber');
   assert.equal(bad[0].state, s0);
-});
-
-test('school need: the Education law\'s share of the children, 150 thousand places a level', () => {
-  const w = { states: { nation: [0] }, nations: { education: [1] } };
-  assert.ok(Math.abs(schoolNeed(w, 0, 1500) - 0.20 * 0.22 * 1500 / 150) < 1e-12);
 });

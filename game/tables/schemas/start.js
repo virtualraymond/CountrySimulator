@@ -67,6 +67,9 @@ export const startNations = {
     bands: { type: 'map', keys: BAND_KEYS, value: { type: 'number', min: 0 } },
     lines: { type: 'map', keys: LINE_KEYS, value: { type: 'number', min: 0 } },
     repayPace: num0, repayKeep: num0,
+    // schools: the Schools institution's investment level the AI left at the end of stage A (core/progress/schools.js; 0 under No Schools,
+    // else 1..5); the size starts at the level. Missing: 0 under No Schools, 1 under any other Education law
+    schools: { type: 'int', min: 0, max: 5 },
     // tariff: the tariff law the Treasury desk left at the end of stage A (owner answer W2 (a) of 16 Dec 2026: its last
     // surplus step lowers it one level); createWorld and initLaws load it over the nations row
     tariff: { type: 'enum', values: ['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25'] },

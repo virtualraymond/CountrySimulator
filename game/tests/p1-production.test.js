@@ -80,7 +80,9 @@ test('compileRecipes: full tables use months x 12/52 for flows, staff units unsc
   close(wy.inputs.find((x) => tables.goods.rows[x.item.idx].id === 'grain').costShare, 11.429 * 0.7 / (11.429 * 0.7 + 2.057 * 0.7));
   const school = byId.get('school#default');
   assert.equal(school.outputs.length, 0);
-  assert.ok(school.staff.length > 0 && school.runGoods.length > 0);
+  assert.ok(school.staff.length > 0 && school.runGoods.length === 0, 'the school is the Schools institution\'s teachers: staff only, no running goods');
+  const offices = byId.get('tax_offices#default');
+  assert.ok(offices.staff.length > 0 && offices.runGoods.length > 0);
   // makeBuilding picks the start method; recipeOf falls back when a method is gone.
   const b = makeBuilding(tables, { id: 'x', type: 'farm', state: 0, capacity: 2 });
   assert.equal(P.recipeOf(tables, b).id, 'farm.open_fields');
@@ -245,16 +247,16 @@ test('input factor is the lowest stock share (stock / this week\'s need, at most
 test('running goods of a public building and carting: tags -1 / -2, booked as acct.inputs, carting from goods sold, halved with a railway', async () => {
   const F = await full();
   const { tables, world, ctx, G } = F;
-  world.buildings.push(makeBuilding(tables, { id: 'sch', type: 'school', state: 0, capacity: 2 }));
+  world.buildings.push(makeBuilding(tables, { id: 'sch', type: 'tax_offices', state: 0, capacity: 2 }));
   const sch = world.buildings.length - 1;
   world.buildings.push(makeBuilding(tables, { id: 'f', type: 'farm', state: 0, capacity: 2 }));
   const f = world.buildings.length - 1;   // after the Cottagers' plots (P4-labour: one per state, appended at the start)
   P.beginWeek(ctx);
-  const book = new Book(); book.reset(0, G('timber'), false);
-  P.postBuys(ctx, book, 0, G('timber'), false);
-  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -1);          // the farm has no running goods: only the school's timber
+  const book = new Book(); book.reset(0, G('paper'), false);
+  P.postBuys(ctx, book, 0, G('paper'), false);
+  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -1);          // the farm has no running goods: only the tax offices' paper
   assert.equal(book.bId[0], sch);
-  close(book.bQty[0], 0.3 * W * 2);
+  close(book.bQty[0], 1 * W * 2);
   P.noteBuy(ctx, sch, -1, book.bQty[0], book.bQty[0], 7);
   assert.equal(world.buildings[sch].acct.inputs, 7);
   // Carting: 0.01 x bulk per unit sold.

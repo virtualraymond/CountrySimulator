@@ -24,7 +24,7 @@ export const perLevel = (world, nation) => UNITS_PER_LEVEL * (1 + (nation >= 0 &
 export const SPARE = 0.1;               // V3: shrink once 10% of the capacity is unused
 
 /** isFixedType(type) -> the type is never built, idled or demolished by anyone. */
-export const isFixedType = (type) => type === TRADE_CENTRE;
+export const isFixedType = (type) => type === TRADE_CENTRE || type === 'school';   // the school is the Schools institution's staff (core/progress/schools.js)
 
 const hasRow = (tables) => tables.buildings?.index?.has(TRADE_CENTRE) === true;
 

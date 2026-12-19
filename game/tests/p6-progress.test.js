@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { HOOKS } from '../core/hooks.js';
-import { schoolRate, sanCover, LAW_SCHOOL } from '../core/progress/public.js';
+import { sanCover } from '../core/progress/public.js';
+import { accessOf, SCHOOLS } from '../core/progress/schools.js';
 import { receivership, isCollapse, MARKS } from '../core/progress/losses.js';
 import { goalPoints, progressOf, GOALS } from '../core/progress/paths.js';
 import { COMMANDS } from '../core/progress/commands.js';
@@ -15,11 +16,12 @@ const t5 = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS
 const near = (a, b, eps = 1e-12) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 const W = (y, m = 0) => (y - 1836) * 52 + m;
 
-test('schoolRate = LAW x min(1, places / (LAW x children)); sanCover; 0 people -> full cover', () => {
-  near(schoolRate(1, 450, 220000), 450 / 220000);                          // p6_services: 0.0020455
-  near(schoolRate(1, 1e6, 1000), LAW_SCHOOL[1]);                           // cover capped at 1
-  near(schoolRate(3, 0, 1000), 0);
-  near(schoolRate(2, 10, 0), LAW_SCHOOL[2]);                               // no children: cover 1
+test('school access = RATE x size x min(1, eff / need); sanCover; 0 people -> full cover', () => {
+  near(accessOf(1, 1, 0.1, 220), SCHOOLS.RATE[1] * 0.1 / (0.125 * 220 / 150));   // 220 thousand children need 0.1833 levels: fill 0.545
+  near(accessOf(1, 2, 1e6, 1000), SCHOOLS.RATE[1] * 2);                    // fully staffed: rate x size
+  near(accessOf(3, 5, 0, 1000), 0);                                        // no teachers
+  near(accessOf(2, 3, 10, 0), SCHOOLS.RATE[2] * 3);                        // no children: fill 1
+  near(accessOf(0, 5, 10, 1000), 0);                                       // No Schools
   near(sanCover(1, 40000), 0.5);
   near(sanCover(3, 40000), 1);
   near(sanCover(0, 0), 1);

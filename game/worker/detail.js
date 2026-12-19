@@ -19,7 +19,7 @@ import { quoteTrade } from '../core/trade/traders.js';
 import { MODE_IDS, MODE, legGraph, legCost, legCapacity, freightUnitsAt, goodFreight } from '../core/trade/legs.js';
 import { serviceIndex, nServicesOf } from '../core/services.js';
 import { RAIL_SERVICE } from '../core/trade/rail.js';
-import { TRADE_CENTRE, tradeView } from '../core/trade/centre.js';
+import { TRADE_CENTRE, tradeView, isFixedType } from '../core/trade/centre.js';
 import { recipeOf, recipeById, yieldOf, RETOOL_SHARE, MIN_THROUGHPUT, INPUT_WEEKS } from '../core/production.js';
 import { coverOf, etaOf, shelfPrice } from '../core/market/clearing.js';
 import { neverStored } from '../core/market/stocks.js';
@@ -53,6 +53,7 @@ import { seaRoute } from '../core/trade/overseas.js';
 import { blocsView } from './blocview.js';
 import { claimPower, gdpGoldAll, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf, checkPropose } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
+import { schoolView } from '../core/progress/schools.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
 import { ordersRows } from './orders.js';
@@ -184,7 +185,7 @@ function levelsOf(env, bd) {
   // V3WAY s.5: levels = whole levels built; staffing = capacity x staffFill / levels (share of the built levels' jobs filled)
   const levels = bd.levels ?? Math.max(1, Math.ceil((bd.built ?? bd.capacity ?? 0) - 1e-6));
   return { open: openCap(bd), idle: mothCap(bd), level: levelOf(t, bd), levels, staffing: Math.min(1, Math.max(0, (bd.capacity > 0 ? bd.capacity : 0) * (bd.staffFill ?? 1) / levels)), hold: bd.hold === true, closed: !!bd.closed,
-    canChange: n === env.me && bd.type !== TRADE_CENTRE && (stateOwned || w.nations.econ?.[n] === ECON.PLANNED), fixed: bd.type === TRADE_CENTRE, nation: n };
+    canChange: n === env.me && !isFixedType(bd.type) && (stateOwned || w.nations.econ?.[n] === ECON.PLANNED), fixed: isFixedType(bd.type), nation: n };
 }
 
 /**
@@ -1106,6 +1107,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'claims': return claims(env, args ?? {});
     case 'debtsWith': return debtsWith(env, args ?? {});
     case 'levies': return levies(env);
+    case 'schools': return plain(schoolView(env.sim.world, env.sim.tables, env.me));   // the Schools institution (core/progress/schools.js)
     case 'campaignOdds': return campaignOdds(env, args ?? {});
     case 'movements': return plain(movementsView(env));      // Movements tab: movements, Authority, actions (explain/movements.js)
     case 'buildPlan': return plain(buildPlan(env, id, args ?? {}));

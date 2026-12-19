@@ -84,7 +84,6 @@ import { initPop } from '../core/pop/state.js';
 import { createRng } from '../core/rng.js';
 import { CEILING } from '../core/market/shortage.js';
 import { fallbackBill } from '../core/finance/construction.js';
-import { LAW_SCHOOL, PLACES_PER_LEVEL, CHILD_SHARE, eduStep } from '../core/progress/public.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -429,15 +428,6 @@ export function week0Check(tables) {
   return out;
 }
 
-/**
- * schoolNeed(tables, world, s, heads) -> school levels state s needs (target 3): its Education law's share of its
- * children in places, LAW_SCHOOL[step] x CHILD_SHARE x heads (thousands) ÷ PLACES_PER_LEVEL (core/progress/public.js).
- */
-export function schoolNeed(world, s, heads) {
-  const step = Math.max(0, Math.min(LAW_SCHOOL.length - 1, eduStep(world, world.states.nation[s]) ?? 0));
-  return LAW_SCHOOL[step] * CHILD_SHARE * heads / PLACES_PER_LEVEL;
-}
-
 /** withHouseholds(stages, fn) -> the stage list with fn(ctx) run after the households stage (the week's scratch is still there). */
 const withHouseholds = (stages, fn) => stages.map((s) => (s.id === 'households' ? { ...s, run: (ctx) => { s.run(ctx); fn(ctx); } } : s));
 
@@ -651,28 +641,6 @@ function applyPlan(tables, plan) {
     return { ...r, people: pp };
   });
   return { ...tables, startBuildings: mk('startBuildings', sb), states: mk('states', people), startHouseholds: mk('startHouseholds', [...heads].map(([id, h]) => ({ id, heads: h }))) };
-}
-
-/**
- * seedSchools(tables, hash, log) -> tables (COLLAPSE-STAGE2 target 3): every state gets the school levels its Education
- * law's share of its children needs (schoolNeed; a fraction of a level, as the seed's schools are). The teachers and
- * the other staff of the added levels (workers ÷ PART ÷ FIT_FILL heads) come from the state's peasants.
- */
-export function seedSchools(tables, hash, log = () => {}) {
-  const { world } = stageASim(tables, hash, true);
-  const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, { pop } = peopleOf(tables);
-  const r = recipeOf(tables, { type: 'school' }), adds = new Map(), heads = new Float64Array(nS * nP);
-  let before = 0, after = 0;
-  for (let s = 0; s < nS; s++) {
-    const id = `${tables.states.rows[s].id}:school`, row = tables.startBuildings.rows.find((x) => x.state === tables.states.rows[s].id && x.type === 'school');
-    const have = row ? (row.levels ?? 1) : 0, want = schoolNeed(world, s, pop[s]);
-    before += have; after += Math.max(have, want);
-    if (!(want > have + 1e-9)) continue;
-    adds.set(row?.id ?? id, { id: row?.id ?? id, state: s, type: 'school', add: want - have, isNew: !row });
-    for (const x of r.staff) { const p = profOf(LP, x.prof); if (p >= 0 && LP.PART[p] > 0) heads[s * nP + p] += (want - have) * x.perCap / LP.PART[p] / WARM.FIT_FILL; }
-  }
-  log(`schools (COLLAPSE-STAGE2 target 3): levels ${before.toFixed(2)} -> ${after.toFixed(2)} in ${nS} states; ${heads.reduce((a, x) => a + x, 0).toFixed(0)} heads of staff from the peasants`);
-  return applyPlan(tables, { adds, heads });
 }
 
 /**
@@ -1414,7 +1382,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     // the start: sized to the workforce, the services cut to their markets (whole levels), the jobless heads of the unstaffed professions moved, sized again
     tables = rightSize(fitStart(tables, log, tpl.rows, tpl.staffMult), hash, log, true).tables;
     tables = fitStart(seedJobs(tables, hash, log), log, tables.startBuildings.rows, staff.mult);
-    tables = refreshPlots(balanceSupply(seedSchools(sizeToRun(tables, hash, log), hash, log), hash, log));
+    tables = refreshPlots(balanceSupply(sizeToRun(tables, hash, log), hash, log));
   }   // settle: the start buildings fit the seeded workforce
   const HA = hurdleA(tables), hA = HA.h;
   log(`stage A hurdle h_A = hurdle(${HA.rate.toFixed(4)}) ÷ ${(INVEST.CONF_BASE + INVEST.CONF_K * HA.conf / 100).toFixed(2)} = ${hA.toFixed(4)}`);
@@ -1757,7 +1725,7 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
       ...(realLoans && world.banks?.profitRing ? { profitMonth: sig(world.banks.profitRing.subarray(n * 36 + 24, n * 36 + 36).reduce((a, x) => a + x, 0) / 12) } : {}),
       // a settled start carries the banks' books as the run left them (banks.loadBankBooks), not rebuilt from cash and loans
       ...(realLoans && world.banks ? bankBookRow(world, tables, n) : {}),
-      ...budgetRow(world.fiscal, n), ...tariffRow(world, tables, n) });
+      ...budgetRow(world.fiscal, n, world.schools?.level?.[n]), ...tariffRow(world, tables, n) });
   }
   const flows = new Map();
   const endId = (x) => (isRegionEnd(x) ? tables.overseas_regions.rows[regionOf(x)].id : sid(x));
@@ -1908,13 +1876,13 @@ export function agesRow(world, g, num = sig) {
  * spending levels the AI Treasury desk set in stage A are written into the start; core/fiscal startBudget loads them):
  * taxOn / taxRate per tax, income bands, levels of lines 0-7, repayment pace and weeks kept. {} without fiscal.
  */
-export function budgetRow(F, n) {
+export function budgetRow(F, n, schools = null) {
   if (!F) return {};
   const taxOn = {}, taxRate = {}, bands = {}, lines = {};
   for (let t = 0; t < N_TAX; t++) { taxOn[TAX_IDS[t]] = F.on[n * N_TAX + t] ? 1 : 0; taxRate[TAX_IDS[t]] = sig(F.rate[n * N_TAX + t]); }
   for (let b = 0; b < N_BAND; b++) bands[BAND_IDS[b]] = sig(F.band[n * N_BAND + b]);
   for (let l = 0; l <= LINE.RELIEF; l++) lines[LINE_IDS[l]] = sig(F.level[n * N_LINE + l]);
-  return { taxOn, taxRate, bands, lines, repayPace: sig(F.pace[n]), repayKeep: sig(F.keep[n]) };
+  return { taxOn, taxRate, bands, lines, repayPace: sig(F.pace[n]), repayKeep: sig(F.keep[n]), ...(schools != null ? { schools } : {}) };
 }
 
 /**

@@ -373,13 +373,13 @@ function bestItemPrice(world, tables, s, item) {
 /**
  * heldReturn(ctx, b, price) -> { ret, need } for the sale of a bank-held building (firms.sellHeld, registered below: firms cannot import
  * this file). ret = its yearly margin over the price: 52 x marginWeek (today's prices and the wages of its own state) x its open capacity
- * / price; need = the investors' hurdle, the loan rate (hurdle(cheapestRate)), as candidates() uses.
+ * / price; need = the investors' hurdle, the loan rate (hurdle(cheapestRate), plus the law add), as candidates() uses.
  */
 export function heldReturn(ctx, b, price, frac = 1) {
   const { world, tables } = ctx, bd = world.buildings[b], n = world.states.nation[bd.state];
   const r = recipeOf(tables, bd);
   const year = r ? 52 * marginWeek(world, tables, bd.state, r, itemPrice, itemPrice, eosMult(world, tables, bd)) * openCap(bd) * frac : 0;   // frac: the held share's part of the building (Raymond, 18 Dec 2026)
-  return { ret: price > 0 ? year / price : 0, need: hurdle(cheapestRate(ctx, n)) };
+  return { ret: price > 0 ? year / price : 0, need: hurdle(cheapestRate(ctx, n)) + HOOKS.hurdleAdd(world, n) };
 }
 firms.setHeldReturn(heldReturn);
 
@@ -1046,7 +1046,7 @@ export function candidates(ctx, n) {
   const conf = confOf(world, n);
   const confK = INVEST.CONF_BASE + INVEST.CONF_K * clamp(conf, 0, 100) / 100;
   const rate = cheapestRate(ctx, n);
-  const need = hurdle(rate);
+  const need = hurdle(rate) + HOOKS.hurdleAdd(world, n);   // the loan rate (+ P5-politics law add, default 0)
   const nI = nG + listServices(tables).length;   // state x item keys: goods, then services
   // capST = open capacity (K of the returns, scale of a present line); allST = every level, mothballed ones included
   // (a state with mothballed levels of a type has the type: no new line); mothST = mothballed capacity
@@ -1422,7 +1422,7 @@ export function plan(ctx) {
     const peasantsUsed = new Map();
     const promised = new Map();                               // su promised this month per 'state|profession'
     // production method switches compete in the same ranking (return per pound), not a separate pass
-    const sw = switchCandidates(ctx, n, hurdle(cheapestRate(ctx, n)));
+    const sw = switchCandidates(ctx, n, hurdle(cheapestRate(ctx, n)) + HOOKS.hurdleAdd(world, n));
     let queue = cands.map((c) => ({ c, ret: c.perUnit.ret }));
     if (sw.length) queue = queue.concat(sw).sort((x, y) => y.ret - x.ret);
     const lim = siteLimit(ctx, n);

@@ -20,6 +20,7 @@ import { mixLock } from '../research/gates.js';
 import { replacePart, idOf, canonical } from '../pm.js';
 import { HOLDER } from '../money.js';
 import { isFixedType } from '../trade/centre.js';
+import { setSchools } from '../progress/schools.js';
 import { lineOf, bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import { COMMANDS as TRADE_COMMANDS } from '../trade/tariffs.js';
@@ -58,13 +59,20 @@ export const COMMANDS = {
   ...CENTRAL_COMMANDS,     // Phase 3: setBankRate, setLendingLimit, crisisCard, setForeignLimit, capitalControls
   ...CURRENCY_COMMANDS,    // Phase 3: setStandard, suspendGold
   ...LABOUR_COMMANDS,      // P4-labour
-  ...POP_COMMANDS,         // P4-population (quarantine)
+  ...POP_COMMANDS,         // P4-population (quarantine, consent)
   ...FISCAL_COMMANDS,      // P5-budget (set_spending, set_tax, set_works, issue_bond, set_repay, repay_now, ...)
   ...POLITICS_COMMANDS,    // P5-politics
   ...RESEARCH_COMMANDS,    // P6-research
   ...PROGRESS_COMMANDS,    // P6-paths (progress_setup, choose_path)
   ...AI_COMMANDS,          // P7
   ...CARD_COMMANDS,        // event_choose (core/events/cards.js; R9)
+
+  /** set_schools { level }: the Schools institution's investment level: 0 under No Schools, else 1..5 (V3 MIN / MAX_INSTITUTION_INVESTMENT). */
+  set_schools(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const why = setSchools(ctx, n, cmd.args?.level);
+    if (why) reject(ctx, cmd, why);
+  },
 
   set_economic_system(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;

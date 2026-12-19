@@ -49,9 +49,9 @@ const rejects = (ctx) => ctx.alerts.filter((a) => a.kind === 'command-rejected')
 test('state_build: checks, queue, weekly start with no budget or cash check (the site pays as it buys: tests/state-site-payment.test.js)', () => {
   const sim = fresh(), { world } = sim, F = world.fiscal, ctx = ctxOf(sim, 3);
   cmd(ctx, 'state_build', { state: 't5_b3', type: 'wagons' });
-  cmd(ctx, 'state_build', { state: 't5_a0', type: 'school' });           // no build rule on the test model
+  cmd(ctx, 'state_build', { state: 't5_a0', type: 'school' });           // a school is the Schools institution's fixed staff: never built
   cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: -1 });
-  assert.deepEqual(rejects(ctx), ['not_own', 'unknown_type', 'range']);
+  assert.deepEqual(rejects(ctx), ['not_own', 'fixed', 'range']);
   cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 2 });
   assert.equal(F.queue.length, 1);
   world.nations.treasury[A] = 0;                                         // an empty treasury does not hold it: no cash check

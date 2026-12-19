@@ -41,7 +41,8 @@ import { bankRateOf } from '../core/finance/banks.js';
 const MAPS = new URL('../maps/', import.meta.url);
 const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
 const A = 0, B = 1;
-const fresh = () => createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });
+// the Schools institution at its top level: the surplus order's school step (V3 AI invests in institutions) has nothing left to raise, so these tests see the steps after it
+const fresh = () => { const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 }); const nN = sim.world.dims.nNations; sim.world.schools = { level: new Array(nN).fill(5), size: new Array(nN).fill(5) }; return sim; };
 function ctxOf(sim, week = sim.world.week) {
   sim.world.week = week;
   const alerts = [], reasons = [], sent = [];

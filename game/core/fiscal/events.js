@@ -30,7 +30,7 @@ registerEvent('M09', {
 });
 
 /**
- * onDefaultTest(ctx, n): debt service became unsustainable. Auto: reschedule at once. Player:
+ * onDefaultTest(ctx, n): the P3 default test failed (52-week cooldown unchanged). Auto: reschedule at once. Player:
  * forced budget (lines 0-7 <= 0.8, works off, repay 0) and an M09 'default' card (4 weeks, then reschedule).
  */
 export function onDefaultTest(ctx, n) {

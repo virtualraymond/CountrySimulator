@@ -14,7 +14,6 @@ import { labourParams, stapleGood, STICKY, RISE, GUARD, WAGE_NOTE, P10, expected
 import { targetWage, shareTarget, plotFloor, workers, linesOf } from '../../core/labour/market.js';
 import { statePrices, groupQ, costs, nProfOf } from '../../core/households.js';
 import * as people from '../../core/people.js';
-import { moveLimit } from '../../core/pop/migration.js';
 import { COL, NCOL_MONTH, POP } from '../../core/pop/params.js';
 import { stateStarvation } from '../../core/pop/starve.js';
 import { stateN } from '../../core/pop/state.js';
@@ -263,7 +262,7 @@ function literacy(env, args, id) {
   if (n != null) return literacyNation(env, n, id);
   const s = stateOf(t, args[0]), nP = nProfOf(w), H = w.households;
   const sr = w.progress?.svc?.schoolRate?.[s];
-  const school = [info('school', 'School places ÷ children (literacy moves toward it)', 'book', sr ?? null, { unit: 'pct' }),
+  const school = [info('school', 'Schools institution: law rate × investment level (size) × teachers hired (literacy moves toward it)', 'book', sr ?? null, { unit: 'pct' }),
     info('step', `Each year-end literacy closes ${Math.round(POP.LIT_STEP * 100)}% of the gap to the school rate`, 'calendar', null, { word: true })];
   if (args[1] != null && args[1] !== '') {
     const p = profOf(t, args[1]);
@@ -390,11 +389,12 @@ function migration(env, args, id) {
     ...topRest(sumBy(recs.filter((r) => r.act === 'move' && r.target?.type === 'state'), (r) => r.target.id), 'to', 'To'),
     ...blocInfo(w, w.states.nation[s], ['quota', 'attract', 'wide']),   // Freedom of movement: who may leave a month, the pull of members' states
   ];
-  const N = stateN(w, s);
+  // moves out are limited each month (core/pop/migration.js run): R_W x weeks in the month x people x the movement-law factor
+  const N = stateN(w, s), mvl = w.nations.movement?.[w.states.nation[s]] ?? POP.LAW_DEFAULTS.movement;
   if (N > 0) {
     const mo = w.pop.month, o = s * NCOL_MONTH;
     const out = mo && mo.length === w.dims.nStates * NCOL_MONTH ? (mo[o + COL.OUT] + mo[o + COL.EMIG]) : 0;
-    const lim = moveLimit(w, s, N);
+    const lim = POP.R_W * (52 / 12) * N * POP.LAW_OUT[mvl];
     const full = w.pop.outNoted?.[s] < 1;
     extra.push(info('cap_limit', `Moved out this month: ${Math.round(out * 10) / 10} of a limit of ${Math.round(lim * 10) / 10}${full ? ' (limit reached)' : ''}`,
       full ? 'warning' : 'timer', lim > 0 ? out / lim : 0, { unit: 'pct' }));

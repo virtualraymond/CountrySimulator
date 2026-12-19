@@ -8,6 +8,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import { dateOf } from '../core/state.js';
 import { moneyTotal, HOLDER } from '../core/money.js';
 import { createLedger } from '../core/ledger.js';
+import { HOOKS } from '../core/hooks.js';
 import * as inv from '../core/finance/investment.js';
 import * as banks from '../core/finance/banks.js';
 import { rampMonths, rampFactor } from '../core/production.js';
@@ -60,7 +61,7 @@ test('funding floor: the loan rate alone, no premium for any group, no land cut'
   const cs = inv.candidates(ctx, n);
   const home = banks.loanRate(banks.bankRateOf(w, n), w.banks?.conf?.[n] ?? 60);
   assert.ok(cs.length > 0);
-  for (const c of cs) assert.ok(c.perUnit.hurdle <= home + 1e-9, 'the hurdle is the cheapest loan rate (no premium on top)');
+  for (const c of cs) assert.ok(c.perUnit.hurdle - HOOKS.hurdleAdd(w, n) <= home + 1e-9, 'the hurdle is the cheapest loan rate (no premium on top)');
   // ranking: best expected return per pound first
   for (let i = 1; i < cs.length; i++) assert.ok(cs[i - 1].perUnit.ret >= cs[i].perUnit.ret);
 });

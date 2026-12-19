@@ -5,9 +5,9 @@
 // jobsPerLevel; full tables capacity (levels). inFactor: the P1 input factor (last fill share of the recipe inputs; 1 for
 // public rows, which have no recipe inputs). Outputs per state (consumers in brackets):
 //   places      = 150 x Σ eff(school)                                         (3 teachers x 50 pupils, P)
-//   schoolRate  = LAW[e] x min(1, places ÷ (LAW[e] x children)), children = 0.22 x people (P4 age 5-14 stand-in);
-//                 children 0 -> cover 1; e = Education law step (R29: nations.education mirror, else progress.eduLaw)
-//                                                                             (P4-pop literacy, R6)
+//   schoolRate  = access = RATE[e] x size(nation) x min(1, Σ eff(school) ÷ needed levels), the Schools institution
+//                 (schools.js: needed = size x 0.125 x children ÷ 150, children = 0.22 x people, a P4 age 5-14 stand-in);
+//                 e = Education law step (R29: nations.education mirror, else progress.eduLaw)  (P4-pop literacy, R6)
 //   tradeSchool = min(2, Σ eff(trade_school))                                 (P4 apprenticeship)
 //   hospCover   = min(1, Σ eff(hospital) ÷ 3)                                 (P4 deaths)
 //   sanCover    = min(1, 20000 x Σ eff(sanitation_works) ÷ cityPop), cityPop = city share x people (façade cityShare
@@ -16,8 +16,8 @@
 //   adminCap[n] = Σ eff(government_offices) x (1.4 with an Examined civil service method)   (P5 laws, campaigns)
 
 import * as people from '../people.js';
+import { accessOf, schoolState, stepSize } from './schools.js';
 
-export const LAW_SCHOOL = Object.freeze([0.05, 0.20, 0.50, 0.85]);   // Education law step -> target school share
 export const PLACES_PER_LEVEL = 150;
 export const CHILD_SHARE = 0.22;      // stand-in: children (5-14) ÷ people until P4-pop
 export const CITY_SHARE = 0.20;       // stand-in: city people ÷ people until P4-pop
@@ -76,13 +76,6 @@ export function effOf(world, tables, b) {
   return (bd.capacity / T.perLevel[ti]) * bd.run * people.staffFill(world, b) * inFactorOf(bd);
 }
 
-/** schoolRate(lawStep, places, children) -> LAW x min(1, places ÷ (LAW x children)); children 0 -> LAW. Pure. */
-export function schoolRate(step, places, children) {
-  const law = LAW_SCHOOL[Math.max(0, Math.min(3, step))];
-  if (!(children > 0)) return law;
-  return law * Math.min(1, places / (law * children));
-}
-
 /** sanCover(eff, cityPop) -> min(1, 20000 x eff ÷ cityPop); 0 people -> 1. Pure. */
 export const sanCover = (eff, cityPop) => (cityPop > 0 ? Math.min(1, SAN_PEOPLE * eff / cityPop) : 1);
 
@@ -120,12 +113,14 @@ export function outputs(ctx) {
   });
   const heads = people.stateSums(world).heads;
   const popOn = !!world.pop;
+  stepSize(world, tables);                         // the Schools institution's size moves toward its level (schools.js)
+  const inst = schoolState(world, tables);
   for (let s = 0; s < nS; s++) {
     const persons = heads[s] * 1000;               // heads in thousands (R1)
     svc.places[s] = PLACES_PER_LEVEL * school[s];
-    // units (17 Dec 2026): a level is 3 thousand teachers x 50 pupils = 150 thousand places, so the children are counted in
-    // thousands too (heads); was persons, which made every school a thousand times too small
-    svc.schoolRate[s] = schoolRate(eduStep(world, world.states.nation[s]), svc.places[s], CHILD_SHARE * heads[s]);
+    // units: a level is 3 thousand teachers x 50 pupils = 150 thousand places, so the children are counted in thousands too (heads)
+    const nat = world.states.nation[s];
+    svc.schoolRate[s] = nat < 0 ? 0 : accessOf(eduStep(world, nat), inst.size[nat], school[s], CHILD_SHARE * heads[s]);
     svc.tradeSchool[s] = Math.min(TRADE_CAP, trade[s]);
     svc.hospCover[s] = Math.min(1, hosp[s] / HOSP_LEVELS);
     const city = (popOn ? people.cityShare(world, tables, s) : CITY_SHARE) * persons;

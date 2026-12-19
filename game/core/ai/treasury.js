@@ -20,6 +20,8 @@ import { TARIFF_LAW_IDS, TARIFF_LEVELS } from '../trade/tariffs.js';
 import { ensureLevies } from '../fiscal/levies.js';
 import { retryWeek, lawOpen } from '../politics/laws.js';
 import * as people from '../people.js';
+import { schoolState, levelRange, costPerLevel } from '../progress/schools.js';
+import { eduStep } from '../progress/public.js';
 
 export const QUARTER = 13;            // one step a quarter per nation (surplus / deficit orders)
 export const SURPLUS_WEEKS = 13;      // weeks in 'surplus' (cash > 1.5 x hi) before the surplus order (Q6)
@@ -306,6 +308,7 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
       if (hated >= 0) done = taxStep(ctx, n, hated, -1, 'surplus', view, [{ factor: 'hated_per_pound', value: view.weight[hated] / Math.max(1e-9, view.base[hated]) }]);
     }
     if (!done) done = raiseLine(ctx, n);
+    if (!done) done = schoolsStep(ctx, n, +1);                  // V3 AI invests in institutions (institution_schools score 10): one Schools level
     if (!done) {
       // when no hated tax is left above its minimum and no line is underfunded: the tax with the highest rate (a tax no
       // group dislikes, raised by the deficit order, is cut back too: no ratchet). Owner answer to fiscal N2 (b), 16 Dec
@@ -333,6 +336,7 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
     const gap = 52 * S - (revNow ?? nat.revenueYear?.[n] ?? 0);
     const pts = t >= 0 && view.base[t] > 0 && gap > 0 ? Math.min(DEFICIT_MAX_POINTS, Math.max(1, Math.ceil(100 * gap / view.base[t] / 4 - 1e-9))) : 1;
     if (t >= 0 && gap > 0 && taxStep(ctx, n, t, +1, 'deficit', view, [{ factor: 'cash', value: cash }, { factor: 'gap_year', value: gap }], pts)) ai.lastStep[n] = w;
+    else if (t < 0 && gap > 0 && schoolsStep(ctx, n, -1, gap)) ai.lastStep[n] = w;   // no tax left to raise: one Schools level fewer
   }
   // Debt guard (s.4.3): debt / outputYear >= 0.7 -> +1 point a quarter.
   const out = nat.outputYear?.[n] ?? 0, debt = nat.debt?.[n] ?? 0;
@@ -503,6 +507,21 @@ function tariffStep(ctx, n, view, cash, hi, direct = false) {
   if (!(step >= 0) || retryWeek(world, tables, n, LAWG.TARIFF, step) > world.week + 1 || !lawOpen(ctx, people, n, LAWG.TARIFF, step).ok) return false;
   if (!issue(ctx, n, 'startCampaign', { lawGroup: LG_IDS[LAWG.TARIFF], step: TARIFF_LAW_IDS[step] })) return false;
   aiReason(ctx, n, 'treasury', 'tariff_campaign', { target: { type: 'law', id: TARIFF_LAW_IDS[step] }, amount: step, because });
+  return true;
+}
+
+/**
+ * schoolsStep(ctx, n, dir, gap) -> true when set_schools moved the Schools institution one level (dir +1: surplus order, up to
+ * 5; dir -1: deficit order when no tax can be raised, not below 1). Reason 'schools' / 'schools_cut'.
+ */
+function schoolsStep(ctx, n, dir, gap = 0) {
+  const { world, tables } = ctx, step = eduStep(world, n), [lo, hi] = levelRange(step);
+  if (hi === 0) return false;
+  const lv = schoolState(world, tables).level[n], to = lv + dir;
+  if (to < lo || to > hi) return false;
+  if (!issue(ctx, n, 'set_schools', { level: to })) return false;
+  aiReason(ctx, n, 'treasury', dir > 0 ? 'schools' : 'schools_cut', { target: { type: 'institution', id: 'schools' }, amount: to,
+    because: [{ factor: 'cost_level', value: costPerLevel(world, tables, n) }, ...(gap > 0 ? [{ factor: 'gap_year', value: gap }] : [])] });
   return true;
 }
 

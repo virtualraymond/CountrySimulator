@@ -26,7 +26,7 @@ export const OUT = Object.freeze({
 
 /** Detail kinds answered by worker/detail.js (P9 s.4). */
 export const DETAIL_KINDS = Object.freeze(['explain', 'why', 'series', 'overlay', 'building', 'state', 'route',
-  'preview', 'tech', 'reasons', 'buildPlan', 'worksQueue', 'hhbuy', 'lawpreview', 'agreements', 'savings', 'tradeDesk', 'emigration', 'losses', 'historyCheck', 'overseasPrices', 'overseas', 'claims', 'debtsWith', 'levies', 'campaignOdds', 'depeasant', 'famine', 'foodsec', 'problems', 'orders', 'movements']);
+  'preview', 'tech', 'reasons', 'buildPlan', 'worksQueue', 'hhbuy', 'lawpreview', 'agreements', 'savings', 'tradeDesk', 'emigration', 'losses', 'historyCheck', 'overseasPrices', 'overseas', 'claims', 'debtsWith', 'levies', 'schools', 'campaignOdds', 'depeasant', 'famine', 'foodsec', 'problems', 'orders', 'movements']);
 
 /** Most detail requests held at once; older ones are dropped with an error 'busy'. */
 export const DETAIL_QUEUE_MAX = 20;

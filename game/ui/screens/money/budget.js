@@ -114,7 +114,26 @@ export function wants(m) {
   return [{ key: 'stateWorks', what: 'buildPlan', every: 1 }, { key: `series:treasury:${m.me}`, what: 'series', args: { field: 'treasury', axis: 'N', index: m.me, weeks: 52 }, every: 1 },   // night 3: 52 for the cash chart
     { key: `series:taxWeek:${m.me}`, what: 'series', args: { field: 'taxWeek', indices: TAX_SLOTS.map((_, k) => m.me * nT + k), weeks: CHANGE_WEEKS }, every: 1 },   // night 3: the headline 4-week average reads the last 3 weeks
     { key: `series:spendWeek:${m.me}`, what: 'series', args: { field: 'spendWeek', indices: LINES.map((_, k) => m.me * nL + k), weeks: CHANGE_WEEKS }, every: 1 },   // night 3: the headline 4-week average reads the last 3 weeks
-    { key: 'levies', what: 'levies', every: 1 }];
+    { key: 'levies', what: 'levies', every: 1 }, { key: 'schools', what: 'schools', every: 1 }];
+}
+
+/**
+ * schoolsRowHtml(m) -> the Schools institution row under the Education line (core/progress/schools.js, Victoria 3 institution_schools):
+ * the investment level with − / + (set_schools), the institution's size, the access it gives, its weekly cost and what one more level costs.
+ */
+export function schoolsRowHtml(m) {
+  const S = m.get('schools');
+  if (!S) return '';
+  const off = !(S.max > 0), lv = S.level, to = (d) => Math.max(S.min, Math.min(S.max, lv + d));
+  const mk = (d) => (off || to(d) === lv ? null : cmdAttrs({ cmd: 'set_schools', args: { level: to(d) }, slot: 'schools' }));
+  const ctl = stepHtml({ down: mk(-1), up: mk(1), text: off ? 'none' : `${lv} of ${S.max}`,
+    title: off ? 'The No Schools law has no institution: pass a schools law to invest in it' : `Investment level ${S.min} to ${S.max}; the institution's size moves about one level a year toward it` });
+  const sub = off ? 'No Schools law: no schooling' : `Size ${S.size.toFixed(2)}, ${fmtPct(S.rate, 1)} of children schooled per level, ${fmtPct(S.access, 1)} reached`;
+  const detail = off ? '' : `<div class="dl"><span class="k">Cost of one level</span>${v3Money(S.costLevel, -1)} a week</div>`
+    + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${v3Money(S.costNext, -1)} a week at full size</div>` : '')
+    + `<div class="dl">Access is the law's ${fmtPct(S.rate, 1)} per level times the institution's size, and only as far as its teachers are hired and paid from the Education line.</div>`;
+  return v3Row({ key: 'sp:schools', name: `${icon('book', { size: 14 })} Schools institution`, sub: esc(sub), mid: ctl, val: v3Money(S.costNow, -1),
+    title: 'Victoria 3 Schools institution: its teachers are paid from the Education line', pv: pvSlot('schools'), detail });
 }
 
 /** changes(series, list) -> [{ k, label, ic, then, now, d }] this week against the oldest week held, largest move first. */
@@ -375,7 +394,8 @@ export function spendControlsHtml(m, spend, funding = null) {
     const coins = coinsHtml({ levels: LINE_COINS, cur: L, top, label: (x) => `${label}: ${fmtPct(x)} of need`, attrs: (x) => cmdAttrs({ cmd: 'set_spending', args: { line: k, level: x }, slot: `sp-${k}` }) });
     const warn = eff.tone === 'warn' || eff.tone === 'neg' ? `${icon('warning', { size: 12, label: 'below full' })} ` : '';
     const detail = `<div class="dl"><span class="k">Level</span><span class="ctl">${stepHtml({ down: mk(-0.1), up: mk(0.1), text: esc(fmtPct(L)), title: `Your laws allow up to ${fmtPct(top)}${forced ? ' (a forced budget caps every line at 80%)' : ''}` })}</span></div><div class="dl">${esc(eff.text)}</div>`;
-    return v3Row({ key: `sp:${k}`, name: esc(label), sub: `${warn}${esc(fmtPct(L))}: ${esc(eff.text)}`, mid: coins, val: valOf(i, k), title: eff.text, pv: pvSlot(`sp-${k}`), detail });
+    const row = v3Row({ key: `sp:${k}`, name: esc(label), sub: `${warn}${esc(fmtPct(L))}: ${esc(eff.text)}`, mid: coins, val: valOf(i, k), title: eff.text, pv: pvSlot(`sp-${k}`), detail });
+    return k === 'education' ? row + schoolsRowHtml(m) : row;
   }).join('') + (m.v('treasury') < 0 ? `<p class="note" title="At each month end every line is cut to what that month's taxes cover after bond interest, less the overdraft.">${icon('warning')}Overdrawn: a raise lasts only until the month end.</p>` : '');
 }
 

@@ -316,8 +316,9 @@ function workforce(store, tables, m, d = null) {
   if (A.pOnPlot) for (let p = 0; p < nP; p++) hireable += A.pOnPlot[s * nP + p] || 0;
   const sh = m.own && A.pOpen && A.pJobless ? shortages(list, A.pOpen, A.pJobless, store.static, [s], names, nP, hireable) : { short: [], covered: [] };
   const mv = (d?.moves ?? []).filter((x) => x.amount >= 0.05 && x.from && x.to);
+  const schoolsBtn = (label) => `<button type="button" data-open="money" data-args='${esc(JSON.stringify({ tab: 'budget', highlight: 'schools' }))}'>${icon('book', { size: 13 })}${label}</button>`;   // the Schools institution (core/progress/schools.js) is set in the budget
   const plan = (type, label) => `<button type="button" data-open="planner" data-args='${esc(JSON.stringify({ type, plan: true, state: m.sid }))}'>${icon('crane', { size: 13 })}${label}</button>`;
-  const lever = (edu) => (/university/i.test(edu) ? plan('university', 'Build a university') : /apprenticeship|trade school/i.test(edu) ? plan('trade_school', 'Build a trade school') : /literate/i.test(edu) ? plan('school', 'Build a school') : '');
+  const lever = (edu) => (/university/i.test(edu) ? plan('university', 'Build a university') : /apprenticeship|trade school/i.test(edu) ? plan('trade_school', 'Build a trade school') : /literate/i.test(edu) ? schoolsBtn('Raise Schools level') : '');
   const need = (edu) => { const t = String(edu).replace(/^none;?\s*/, ''); return t ? `Needs ${t}` : 'No schooling needed'; };
   const shortRow = (x) => {
     const join = mv.filter((y) => y.to === x.id).reduce((t, y) => t + y.amount, 0);
@@ -329,7 +330,7 @@ function workforce(store, tables, m, d = null) {
   const coveredOpen = sh.covered.reduce((t, x) => t + (x.open ?? 0), 0);
   const shortHtml = (sh.short.length ? `<div class="sect-h">${icon('warning')}Short of workers</div><ul class="sv-short">${sh.short.map(shortRow).join('')}</ul>` : '')
     + (sh.covered.length ? `<p class="sv-key" title="${esc(sh.covered.map((x) => `${x.name}: ${kHeads(x.open)} jobs open`).join('; '))}">${icon('info', { size: 13 })}${esc(kHeads(coveredOpen))} more jobs open; peasants here can fill them</p>` : '');
-  const acts = !m.own ? '' : `<p class="sv-wacts">${icon('book')}Train workers: ${plan('school', 'School')}${plan('trade_school', 'Trade school')}<button type="button" data-open="laws">${icon('laws', { size: 13 })}Laws</button></p>`;
+  const acts = !m.own ? '' : `<p class="sv-wacts">${icon('book')}Train workers: ${schoolsBtn('Schools')}${plan('trade_school', 'Trade school')}<button type="button" data-open="laws">${icon('laws', { size: 13 })}Laws</button></p>`;
   const movesHtml = mv.length ? `<div class="sect-h" title="Thousands a month, as last noted">${icon('migration')}Moves between professions</div><ul class="sv-short">${mv.slice(0, 5).map((x) => `<li><b class="mv">+${esc(num(x.amount, 1))}k</b><span>a month: ${esc(prow(x.from)?.name ?? x.from)} → ${esc(prow(x.to)?.name ?? x.to)} <small>(week ${esc(String(x.week))})</small></span></li>`).join('')}</ul>` : '';
   const key = `<p class="sv-key" title="The figures under each profession name">${plots ? `${icon('plot', { size: 13 })}subsistence farming · ` : ''}${levels ? `${icon('level', { size: 13 })}standard of living · ` : ''}${icon('book', { size: 13 })}literacy</p>`;
   return mixBar(prof.map((pid, p) => ({ p, name: prow(pid)?.name ?? pid, h: A.pHead?.[s * nP + p] })))
