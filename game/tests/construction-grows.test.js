@@ -103,6 +103,9 @@ test('pace: 1 + 5% of the points a week of government constructions at once; pri
 test('placement: a populous state with no sector first, then the capital; a state that cannot staff a level last', async () => {
   const { w, tables, n, own, setSv, cmds, ctx } = await setup();
   setSv(0, 1e6);
+  // the sector is wanted (owners' pool income far past the free part): this test is about where, not how much
+  w.invest.poolIn ??= new Float64Array(w.dims.nNations);
+  w.invest.poolIn[n] = wantedConstruction(ctx, n).f * (SECTOR.POOL_FREE + 1000 * SECTOR.POOL_PER);
   const cap = capitalState(w, tables, n);
   // every state has a sector: the capital wins (+250)
   assert.equal(worksConstruction(ctx, n), true);

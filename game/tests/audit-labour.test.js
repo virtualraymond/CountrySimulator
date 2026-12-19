@@ -12,7 +12,7 @@ import { dateOf } from '../core/state.js';
 import * as LM from '../core/labour/market.js';
 import * as HH from '../core/households.js';
 import { absorb } from '../core/labour/plots.js';
-import { labourParams, P10, expectedWl, KEEP } from '../core/labour/params.js';
+import { labourParams, P10, expectedWl, KEEP, lamOfWl, BASKET_WL } from '../core/labour/params.js';
 import { reopenLevel } from '../core/finance/firms.js';
 import { floorOf, linesOf } from '../core/labour/market.js';
 import { NLG, L as LAWG } from '../core/politics/consts.js';
@@ -438,34 +438,37 @@ test('M5: with no staff the decision margin is the week it would run at today\'s
 /** a small deterministic generator for property sweeps */
 function rng(seed) { let x = seed >>> 0; return () => { x = (x * 1664525 + 1013904223) >>> 0; return x / 4294967296; }; }
 
-test('baskets: C(L) is continuous and increasing over 0..99 for increasing table baskets; plan(C(L)) returns λ = L / 24.75', () => {
+test('baskets: C(L) is continuous and increasing over 0..99 for increasing table baskets; plan(C(L)) returns λ = lamOfWl(L)', () => {
   const r = rng(7);
   for (let k = 0; k < 200; k++) {
     const C = new Float64Array(4); C[0] = 1 + 9 * r();
     for (let j = 1; j < 4; j++) C[j] = C[j - 1] * (1.05 + r());
     let prev = -1;
-    for (let L = 0; L <= 99; L++) { const c = HH.basketAt(C, L); assert.ok(c > prev || (L === 0 && c === 0)); prev = c; }
-    for (const L of [24.75, 49.5, 74.25]) near(HH.basketAt(C, L - 1e-9), HH.basketAt(C, L), 1e-6);
+    for (let L = P10.WL_MIN; L <= 99; L++) { const c = HH.basketAt(C, L); assert.ok(c > prev); prev = c; }
+    for (const L of BASKET_WL.slice(0, 3)) near(HH.basketAt(C, L - 1e-9), HH.basketAt(C, L), 1e-6);
   }
   const s0 = sim(), { world } = s0, a2 = S('t5_a2'), p = LP.ids.indexOf('hands');
   const pr = HH.statePrices(world, T5, LP, a2), Q = HH.groupQ(world, LP, a2, p, 0);
   const C = HH.costs(LP, Q, pr.Pn, pr.Psv, 10);
   for (let L = 1; L <= 98; L++) {
     const pl = HH.plan(LP, Q, pr.Pn, C, 10, HH.basketAt(C, L), 0.5);
-    near(pl.lam, L / P10.WL_PER, 1e-9); near(pl.spend, HH.basketAt(C, L), 1e-9);
+    near(pl.lam, lamOfWl(L), 1e-9);
+    // up to the last table basket (V3 wealth 25) the plan spends the level's cost; above it, the last basket plus f (0.5) of the excess on the fine good
+    const cL = HH.basketAt(C, L), top = BASKET_WL[3];
+    near(pl.spend, L <= top ? cL : C[3] + 0.5 * (cL - C[3]), 1e-9);
   }
 });
 
-test('wealth level step: from any start, at a fixed income and prices, wl moves one way to a fixed point inside the band; no cycles; 0..99', () => {
+test('wealth level step: from any start, at a fixed income and prices, wl moves one way to a fixed point inside the band; no cycles; 1..99', () => {
   const r = rng(11);
   for (let k = 0; k < 400; k++) {
     const C = new Float64Array(4); C[0] = 1 + 9 * r();
     for (let j = 1; j < 4; j++) C[j] = C[j - 1] * (1.1 + 1.5 * r());
     const inc = C[3] * 1.3 * r();
-    let wl = Math.floor(100 * r()), dir = 0, weeks = 0;
+    let wl = P10.WL_MIN + Math.floor(99 * r()), dir = 0, weeks = 0;
     for (;;) {
       const nx = HH.levelStep(wl, inc, C);
-      assert.ok(nx >= 0 && nx <= 99 && Number.isInteger(nx));
+      assert.ok(nx >= P10.WL_MIN && nx <= 99 && Number.isInteger(nx));
       if (nx === wl) break;
       const d = Math.sign(nx - wl);
       assert.ok(dir === 0 || d === dir, 'no reversal');
@@ -474,21 +477,22 @@ test('wealth level step: from any start, at a fixed income and prices, wl moves 
     }
     // fixed point: no climb and no fall
     assert.ok(!(wl < 99 && inc >= P10.CLIMB * HH.basketAt(C, wl + 1)));
-    assert.ok(!(wl > 0 && inc < P10.HOLD * HH.basketAt(C, wl)));
+    assert.ok(!(wl > P10.WL_MIN && inc < P10.HOLD * HH.basketAt(C, wl)));
   }
 });
 
-test('expected level (owner Q6, rule 3) and rho: strata base + 24.75 x literacy (x 0.25 for plot work), cap 99; rho = wl / (0.67 x expected)', () => {
+test('expected level (owner Q6, rule 3) and rho: V3 strata base 5 / 10 / 15 + 5 x literacy (x 0.25 for plot work), cap 99; rho = wl / (0.67 x expected)', () => {
   const fa = LP.ids.indexOf('hands'), bk = LP.ids.indexOf('bookkeepers'), pr = LP.ids.indexOf('proprietors');
-  near(expectedWl(LP, fa, 0.3), 24.75 + 24.75 * 0.3);
-  near(expectedWl(LP, fa, 0.4, 1), 24.75 + 24.75 * 0.4 * 0.25);
-  near(expectedWl(LP, fa, 0.4, 0.5), 24.75 + 24.75 * 0.4 * (1 - 0.75 * 0.5));
-  near(expectedWl(LP, bk, 1), 74.25);
-  near(expectedWl(LP, pr, 1), 99);
-  assert.ok(expectedWl(LP, pr, 5) <= 99 && expectedWl(LP, fa, -1) >= 24.75);
-  // the bands in levels for a lower-strata group at literacy 0.3: raise <= 19.4, lay off <= 14.3, cut >= 25.9
+  near(expectedWl(LP, fa, 0.3), 5 + 5 * 0.3);
+  near(expectedWl(LP, fa, 0.4, 1), 5 + 5 * 0.4 * 0.25);
+  near(expectedWl(LP, fa, 0.4, 0.5), 5 + 5 * 0.4 * (1 - 0.75 * 0.5));
+  near(expectedWl(LP, bk, 1), 15);
+  near(expectedWl(LP, pr, 1), 20);
+  assert.ok(expectedWl(LP, pr, 5) <= 99 && expectedWl(LP, fa, -1) >= 5);
+  // the bands in V3 points for a lower-strata group at literacy 0.3: expected 6.5, target 0.67 x 6.5
   const tgt = P10.WAGE_TARGET * expectedWl(LP, fa, 0.3);
-  near(P10.RHO_RAISE * tgt, 19.40, 1e-3); near(P10.RHO_LAYOFF * tgt, 14.23, 1e-3); near(P10.RHO_CUT * tgt, 25.87, 1e-3);
+  near(tgt, 0.67 * 6.5, 1e-9);
+  near(P10.RHO_RAISE * tgt, P10.RHO_RAISE * 0.67 * 6.5, 1e-9); near(P10.RHO_LAYOFF * tgt, P10.RHO_LAYOFF * 0.67 * 6.5, 1e-9); near(P10.RHO_CUT * tgt, P10.RHO_CUT * 0.67 * 6.5, 1e-9);
 });
 
 // ------------------------------------------------------------------ 6. family plots (s.8, owner rule 3, Q5)

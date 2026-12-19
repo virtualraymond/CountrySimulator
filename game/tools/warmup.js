@@ -1677,7 +1677,7 @@ export function freeze(run) {
     // P10 s.3.2: wealth level, income EMA, plot workers (wlNorm is not written: owner Q6 sets the expected level by
     // profession and literacy, not a memory); owner answer Q-A (a): the age split and literacy (agesRow)
     startHouseholds.push({ id: `${sid(s)}:${LP.ids[p]}`, heads: sig(H.heads[g]), cash: sig(H.cash[g]), wage: sig(L.wage[g]), spendRef: sig(H.spendRef[g]),
-      wl: H.wl[g], incE: sig(H.incE[g]), onPlot: sig(H.onPlot?.[g] ?? 0), ...agesRow(world, g) });
+      wlV3: H.wl[g], incE: sig(H.incE[g]), onPlot: sig(H.onPlot?.[g] ?? 0), ...agesRow(world, g) });
   }
   const startStates = [];
   for (let s = 0; s < nS; s++) startStates.push({ id: sid(s), rural: !!H.rural?.[s], plotP0: sig(L.plotP0?.[s] ?? 0) });
@@ -1906,7 +1906,7 @@ export function reloadCheck(tables, frozen) {
   const nP = w.households.cash.length / w.dims.nStates;
   frozen.startHouseholds.forEach((r, g) => {
     if (!close(w.households.cash[g], r.cash) || !close(w.labour.wage[g], r.wage) || !close(w.households.heads[g], r.heads)) out.push(`households ${r.id}`);
-    if (w.households.wl[g] !== r.wl || !close(w.households.onPlot[g], r.onPlot) || !close(w.households.incE[g], r.incE)) out.push(`households ${r.id}: wl / onPlot / incE`);
+    if (w.households.wl[g] !== (r.wlV3 ?? r.wl) || !close(w.households.onPlot[g], r.onPlot) || !close(w.households.incE[g], r.incE)) out.push(`households ${r.id}: wl / onPlot / incE`);
   });
   if (frozen.startHouseholds.length !== w.households.cash.length || nP < 1) out.push('households: shape');
   // owner answer to WARMUP-REPORT Q-A (a): the people the game's initPop makes keep the frozen age split and literacy

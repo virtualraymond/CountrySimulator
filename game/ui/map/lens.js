@@ -47,7 +47,7 @@ export function valueText(reply, st) {
     case 'literacy': case 'cottagers': case 'foreign': return ok(v) ? pct(v) : '';
     case 'migration': return ok(v) ? `${v > 0 ? '+' : v < 0 ? MINUS : ''}${pct(Math.abs(v))}` : '';
     case 'workers': return ok(v) ? `${pct(v)}` : '';
-    case 'famine': return ok(v) ? `${pct(v)} fed` : typeof st.label === 'string' ? st.label : '';
+    case 'famine': return ok(v) ? `${pct(v)} starving` : typeof st.label === 'string' ? st.label : '';
     case 'weather': return ok(v) ? `${num(v, 2)}×` : '';
     case 'health': case 'unrest': return ok(v) ? num(v, 0) : '';
     case 'relations': return ok(v) ? `${v > 0 ? '+' : v < 0 ? MINUS : ''}${num(Math.abs(v), 0)}` : st.label === 'you' ? 'you' : '';
@@ -153,7 +153,7 @@ const LENS = {
   health: { q: 'Disease pressure from crowding and slums. Hospitals and sanitation lower it.', list: 'mine', sort: 'desc',
     rowAct: (env, st, sid) => (st.band !== 'jl-ok' ? { label: 'Hospital', icon: 'crane', build: { type: 'hospital', state: sid }, title: `Queue a hospital in ${nm(env.tables, 'states', sid)}` } : null),
     acts: () => [open('Open Population', 'people', 'population')] },
-  famine: { q: 'Who is fed. Under 80% fed is famine: people die and flee.', list: 'mine', sort: 'asc',
+  famine: { q: 'Who is starving (food security under 40%). A famine: 35% starving and 15% severely; people die and flee.', list: 'mine', sort: 'desc',
     acts: () => [open('Food security', 'grain', 'population', { tab: 'food' })] },
   unrest: { q: 'Turmoil in each state. From 45 the regime is in danger.', list: 'mine', sort: 'desc',
     rowAct: (env, st, sid) => (st.v >= 10 ? { label: 'Why?', icon: 'why', why: `explain:unrest:${sid}`, title: 'What drives the turmoil here' } : null),

@@ -29,28 +29,28 @@ function setup(prof = 'hands') {
   return { sim, world, P, H, g, s, p, nP, ctx, month, fix: P.fix };
 }
 
-test('a fall of 4 own points at low living standard radicalises 3% (peasants 1%); a rise first calms radicals, then wins loyalists', () => {
+test('a fall of 1 V3 point at low living standard radicalises 3% (peasants 1%); a rise first calms radicals, then wins loyalists', () => {
   for (const [prof, share] of [['hands', 0.03], ['cottagers', 0.01]]) {
     const t = setup(prof);
     t.H.wl[t.g] = 10; t.month();                       // first month only stores
     assert.equal(t.P.rad[t.g], 0);
-    t.H.wl[t.g] = 6; t.month();                        // 4 own points = 1 V3 point
+    t.H.wl[t.g] = 9; t.month();                        // 1 V3 point (SCALE 1: the living standard is in V3 points)
     near(t.P.rad[t.g], share);
     assert.ok(t.P.gainR[t.s * 7] > 0);                 // the month's gain is listed under 'sol_fall'
-    t.H.wl[t.g] = 6 + 4; t.month();                    // back up 4 points: the radicals go first
+    t.H.wl[t.g] = 10; t.month();                       // back up 1 point: the radicals go first
     near(t.P.rad[t.g], 0); near(t.P.loy[t.g], 0);
-    t.H.wl[t.g] = 10 + 20; t.month();                  // 5 V3 points up (solV3 7.5 < 15: no damping): 0.15 x impact
-    near(t.P.loy[t.g], 5 * (prof === 'hands' ? 0.03 : 0.01) * 1 * (1 / (1 + 9 * Math.max(0, (30 * 0.25 - 15) / 15))));
+    t.H.wl[t.g] = 15; t.month();                       // 5 V3 points up (sol 15: no damping)
+    near(t.P.loy[t.g], 5 * (prof === 'hands' ? 0.03 : 0.01) * 1 * (1 / (1 + 9 * Math.max(0, (15 - 15) / 15))));
   }
-  const d = setup();                                   // damping: at about 22 V3 points the push divides by 1 + 9 x (solV3 - 15) / 15
-  d.H.wl[d.g] = 90; d.month(); d.H.wl[d.g] = 86; d.month();
-  near(d.P.rad[d.g], 0.03 / (1 + 9 * ((86 * 0.25 - 15) / 15)));
+  const d = setup();                                   // damping: from 15 V3 points up the push divides by 1 + 9 x (solV3 - 15) / 15
+  d.H.wl[d.g] = 25; d.month(); d.H.wl[d.g] = 24; d.month();
+  near(d.P.rad[d.g], 0.03 / (1 + 9 * ((24 - 15) / 15)));
 });
 
 test('below expected stops at the cap 0.075 x gap', () => {
   const t = setup();
   t.H.wl[t.g] = 20;
-  t.fix.lsr[t.g] = 0.5;                                // expected 40: gap 20 own = 5 V3 points
+  t.fix.lsr[t.g] = 0.8;                                // expected 25: gap 5 V3 points
   t.month();
   near(t.P.rad[t.g], 0.003 * 5);
   for (let i = 0; i < 40; i++) t.month();

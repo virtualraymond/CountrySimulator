@@ -15,10 +15,10 @@ import { railNet } from '../core/trade/rail.js';
 import { isRegionEnd } from '../core/trade/traders.js';
 import { PHASE_IDS } from '../core/finance/banks.js';
 import { spreadOf } from './snapshot.js';
-import { labourParams } from '../core/labour/params.js';
+import { labourParams, lamOfWl, BASKET_WL } from '../core/labour/params.js';
 import { workers, joblessOf } from '../core/labour/market.js';
 import * as people from '../core/people.js';
-import { COL as PCOL, NCOL_MONTH } from '../core/pop/params.js';
+import { COL as PCOL, NCOL_MONTH, POP } from '../core/pop/params.js';
 import { DIPLO } from '../core/politics/consts.js';
 import { eventsOff } from '../core/stages/politics.js';
 import { investorView } from './build-plan.js';
@@ -452,7 +452,7 @@ function wages(env, args) {
     states, explain: (s) => `wage:${t.states.rows[s].id}:${p}` };
 }
 
-/** living(env, { prof? }): living-standard level 0..99 per state (head-weighted over professions, or one), 5 bands. */
+/** living(env, { prof? }): standard of living (V3 points 1..99) per state (head-weighted over professions, or one), 5 bands. */
 function living(env, args) {
   const { sim } = env, w = sim.world, t = sim.tables, H = w.households;
   const L = H?.wl ?? null;
@@ -463,14 +463,14 @@ function living(env, args) {
     let a = 0, h = 0;
     for (let p = 0; p < nP; p++) { if (p0 >= 0 && p !== p0) continue; const hd = H.heads?.[s * nP + p] ?? 1; a += people.solOf(w, s * nP + p) * hd; h += hd; }   // V3WAY s.4: standard of living (hunger lowers it)
     if (!(h > 0)) { states.push({ v: null, band: 'none', label: '—', mark: null }); continue; }
-    const v = a / h, k = Math.max(0, Math.min(4, Math.floor(v / 24.75)));
-    states.push({ v, band: `lv:${k}`, label: v, mark: v < 24.75 ? 'warning' : null, foreign: w.states.nation[s] !== env.me });
+    const v = a / h, k = Math.max(0, Math.min(4, Math.floor(lamOfWl(v))));   // band = basket reached (V3 wealth 5 / 10 / 15 / 25)
+    states.push({ v, band: `lv:${k}`, label: v, mark: v < BASKET_WL[0] ? 'warning' : null, foreign: w.states.nation[s] !== env.me });
   }
   const pn = p0 >= 0 ? t.professions.rows[p0].name : null;
   return { id: 'living', group: 'people', prof: p0 >= 0 ? t.professions.rows[p0].id : null,
-    compare: `Standard of Living (0–99) of ${pn ?? 'everyone (weighted by people)'}; Pop Needs levels at 25 / 50 / 74 / 99`,
-    legend: [{ band: 'lv:0', word: 'below Subsistence (under 25)', icon: 'warning' }, { band: 'lv:1', word: 'Subsistence (25–49)', icon: '·' },
-      { band: 'lv:2', word: 'Basic (50–74)', icon: '·' }, { band: 'lv:3', word: 'Comfortable (75–98)', icon: '▲' }, { band: 'lv:4', word: 'Prosperous (99)', icon: '▲' }],
+    compare: `Standard of Living (Victoria 3 points, 1–99) of ${pn ?? 'everyone (weighted by people)'}; Pop Needs levels at 5 / 10 / 15 / 25`,
+    legend: [{ band: 'lv:0', word: 'below Subsistence (under 5)', icon: 'warning' }, { band: 'lv:1', word: 'Subsistence (5–9)', icon: '·' },
+      { band: 'lv:2', word: 'Basic (10–14)', icon: '·' }, { band: 'lv:3', word: 'Comfortable (15–24)', icon: '▲' }, { band: 'lv:4', word: 'Prosperous (25+)', icon: '▲' }],
     states, explain: (s) => (states[s].v == null ? null : p0 >= 0 ? `needs:${t.states.rows[s].id}:${t.professions.rows[p0].id}` : `needs:${t.states.rows[s].id}`) };
 }
 
@@ -681,12 +681,13 @@ function famine(env) {
   const states = Array.from({ length: w.dims.nStates }, (_, s) => {
     const st = stateStarvation(w, s);
     if (!(st.heads > 0)) return { v: null, band: 'none', label: '—', mark: null };
-    const v = people.fedState(w, s, 1), inFamine = people.famine(w, s) > 0;
-    return { v, band: v < 0.8 ? 'jl-neg' : v < 0.95 ? 'jl-warn' : 'jl-ok', label: inFamine ? `fed ${Math.round(v * 100)}%` : v, ...(inFamine ? {} : { unit: 'pct' }),
-      mark: inFamine ? 'warning' : null, note: inFamine ? `famine: ${Math.round(st.starving / st.heads * 100)}% of people starving, ${Math.round(st.severe / st.heads * 100)}% severely` : null, foreign: w.states.nation[s] !== env.me };
+    // the top bar's measure (Victoria 3): the share of people starving (food security under 40%); famine as the game declares it
+    const v = st.starving / st.heads, sev = st.severe / st.heads, inFamine = people.famine(w, s) > 0;
+    return { v, band: inFamine ? 'jl-neg' : v > 0.005 ? 'jl-warn' : 'jl-ok', label: v, unit: 'pct',
+      mark: inFamine ? 'warning' : null, note: `${Math.round(v * 100)}% of people starving, ${Math.round(sev * 100)}% severely${inFamine ? ': famine' : ''}`, foreign: w.states.nation[s] !== env.me };
   });
-  return { id: 'famine', group: 'people', compare: 'Share of people fed in each state; states in famine are marked',
-    legend: [{ band: 'jl-ok', word: '95% or more fed', icon: '·' }, { band: 'jl-warn', word: '80-95% fed', icon: '▲' }, { band: 'jl-neg', word: 'under 80% fed', icon: 'warning' }], states,
+  return { id: 'famine', group: 'people', compare: 'Share of people starving (food security under 40%) in each state; states in famine are marked',
+    legend: [{ band: 'jl-ok', word: 'nobody starving', icon: '·' }, { band: 'jl-warn', word: 'some starving', icon: '▲' }, { band: 'jl-neg', word: `famine: ${Math.round(POP.FAM_SHARE * 100)}% starving, ${Math.round(POP.FAM_SEVERE * 100)}% severely`, icon: 'warning' }], states,
     explain: (s) => (w.states.nation[s] >= 0 ? `fed:${t.states.rows[s].id}` : null) };
 }
 

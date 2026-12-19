@@ -9,7 +9,7 @@
 
 import { line, info, ledger, idx } from './lines.js';
 import { HOOKS } from '../../core/hooks.js';
-import { labourParams, stapleGood, STICKY, RISE, GUARD, WAGE_NOTE, P10, expectedWl } from '../../core/labour/params.js';
+import { labourParams, stapleGood, STICKY, RISE, GUARD, WAGE_NOTE, P10, expectedWl, lamOfWl } from '../../core/labour/params.js';
 import { targetWage, shareTarget, plotFloor, workers, linesOf } from '../../core/labour/market.js';
 import { statePrices, groupQ, costs, nProfOf } from '../../core/households.js';
 import * as people from '../../core/people.js';
@@ -185,7 +185,7 @@ function moves(env, args, id) {
 // ---------------------------------------------------------------- needs and living level
 
 /**
- * needs:s:p -> living-standard level 0..99 (P10 s.7, owner decision: 99 levels; λ = level ÷ 24.75) with the basket costs
+ * needs:s:p -> living-standard level 1..99 in V3 points (P10 s.7; λ = lamOfWl(level): baskets at wealth 5 / 10 / 15 / 25) with the basket costs
  * at this week's prices (statePrices / groupQ / costs), the expected level of the profession (owner Q6) and the ratio
  * buildings steer wages by. Old worlds without levels: λ 0..4 (P4 s.5.3).
  */
@@ -225,7 +225,7 @@ function needs(env, args, id) {
     const Wg = LP.WP[p] ? workers(w, LP, s, p) : 0;
     const sub = p === LP.co ? 1 : LP.WP[p] && Wg > 0 && H.onPlot ? Math.min(1, H.onPlot[g] / Wg) : 0;
     const wlE = expectedWl(LP, p, people.literacy(w, s, p), sub);
-    lines.push(info('basket', 'Pop Needs position (level ÷ 24.75: 1 Subsistence, 2 Basic, 3 Comfortable, 4 Prosperous)', 'basket', H.wl[g] / P10.WL_PER, { unit: 'ratio' }),
+    lines.push(info('basket', 'Pop Needs position (1 Subsistence = level 5, 2 Basic = 10, 3 Comfortable = 15, 4 Prosperous = 25)', 'basket', lamOfWl(H.wl[g]), { unit: 'ratio' }),
       info('expected', 'Expected level for this profession (strata and literacy)', 'level', wlE, { unit: 'qty' }),
       info('rho', "Level ÷ employers' target (2/3 of expected): raise at 0.9 or less, cut at 1.2 or more", 'scales', H.rho?.[g] ?? null, { unit: 'ratio' }));
   }
@@ -240,8 +240,8 @@ function needs(env, args, id) {
   lines.push(info('food', 'Staple food (own plot + bought) ÷ needed', 'grain', H.foodFill[g], { unit: 'pct' }));
   const word = lam >= 4 ? 'Prosperous and above' : lam >= 1 ? `${LEVEL_WORDS[Math.min(3, Math.floor(lam))]} reached` : 'Below Subsistence';
   if (hasWl) {
-    const wl = H.wl[g], sol = people.solOf(w, g), b = Math.floor(wl / P10.WL_PER);
-    if (sol < wl) lines.push(info('hunger', 'Lowered by hunger (fed share over recent weeks; at most 24 in famine)', 'grain', sol - wl, { unit: 'qty' }));
+    const wl = H.wl[g], sol = people.solOf(w, g), b = Math.floor(lamOfWl(wl));
+    if (sol < wl) lines.push(info('hunger', 'Lowered by hunger (fed share over recent weeks)', 'grain', sol - wl, { unit: 'qty' }));
     const at = b >= 4 ? 'Prosperous' : b >= 1 ? `${LEVEL_WORDS[b - 1]} Pop Needs reached` : 'below the Subsistence Pop Needs';
     return { id, title: `Standard of Living: ${pname(t, p)} in ${sname(t, s)}`, icon: 'level', unit: 'qty', value: sol, sum: false, lines,
       hint: `Level ${Math.round(sol)} of 99 (spending level ${wl}): ${at}. It climbs or falls a few levels a week as income covers the next level of Pop Needs or not.`,

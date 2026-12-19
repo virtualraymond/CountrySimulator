@@ -4,7 +4,7 @@
 // law mirrors, and one planning pass so week 0 already hires servants.
 
 import { makeBuilding } from '../state.js';
-import { labourParams, startWage, LAW_DEFAULTS, OWNERS_SPEND_WEEK, AVAIL_WEEKS, stapleGood, P10 } from './params.js';
+import { labourParams, startWage, LAW_DEFAULTS, OWNERS_SPEND_WEEK, AVAIL_WEEKS, stapleGood, P10, wlOfLam, lamOfWl } from './params.js';
 import { startStaff, scratchOf, workers, profOf } from './market.js';
 import { initPlots } from './plots.js';
 import { recipeOf } from '../production.js';
@@ -118,7 +118,7 @@ export function initPeople(world, tables) {
     vaMonth: f(nS), wbMonth: f(nS), va12: f(nS), wb12: f(nS), months: 0, plotYield: f(nS), svLast: f(nS), unemp: f(nN),
     // P10 s.3.3: start Farmhand wage (the absolute bw floor), plot statistics, crews' fill, this week's statistics,
     // scenario pins (tools only), shape marker
-    w0Fa: f(nS), plotQuit: f(nS), crewFill: f(nS).fill(1), wk: { maxStep: 0, coolBreaks: 0 }, pins: [], p10: 2,   // p10 2: wealth levels on the 0..99 scale (owner decision 16 Dec 2026; 1 = the old 0..40)
+    w0Fa: f(nS), plotQuit: f(nS), crewFill: f(nS).fill(1), wk: { maxStep: 0, coolBreaks: 0 }, pins: [], p10: 3,   // p10 3: wealth levels in Victoria 3 points (19 Dec 2026; 2 = 99 levels a quarter basket each, 1 = the old 0..40)
   };
   initPlots(world, tables);                                          // P10 s.8.1 + DEPEASANTING s.1, s.2: rural, plot land P0, plot yield, plotWage (before the wages, which seed in PI)
 
@@ -191,7 +191,7 @@ export function initPeople(world, tables) {
 
   // one planning pass (s.9; P10 s.5.8): start staff = need at run 1 filled by own then donor workers (startBuildings
   // wage / emp / hireRate override), start income = wages of the employed (Cottagers: the plot, owners: their draw
-  // share), start cash, no orders -> svcWant for week 0, wl = floor(WL_PER λ0), incE = I - S
+  // share), start cash, no orders -> svcWant for week 0, wl = the V3 wealth level of λ0, incE = I - S
   const ctx = { world, tables, scratch: {}, date: { weekOfMonth: 0, monthEnd: false }, reason() {}, alert() {}, week: 0 };
   const given = new Map();
   for (const r of tables.startBuildings?.rows ?? []) if (r.wage != null || r.emp != null || r.hireRate != null) given.set(r.id, r);
@@ -231,7 +231,7 @@ export function initPeople(world, tables) {
 
 /**
  * upgradeP10(world, tables): a save made before P10 (labour.p10 missing), after fillMissing gave it a new game's P10
- * fields (P10 s.12). Wealth level wl = floor(WL_PER x the saved tier λ) (0..99), incE = last week's income, rho 1, nobody on a
+ * fields (P10 s.12). Wealth level wl = the V3 wealth level of the saved tier λ (0..99), incE = last week's income, rho 1, nobody on a
  * plot yet; every building's staff = its need at the saved run filled by own then donor workers and its wage = the
  * state's mean at the saved wages (the start pass, s.5.8); counters and pins cleared. No money moves.
  */
@@ -241,8 +241,8 @@ export function upgradeP10(world, tables) {
   const G = H.wl.length;
   for (let g = 0; g < G; g++) {
     const lam = H.level?.[g] ?? 0;
-    H.wl[g] = Math.max(0, Math.min(P10.WL_MAX, Math.floor(P10.WL_PER * lam + 1e-9)));
-    if (H.lvlNote) H.lvlNote[g] = Math.floor(H.wl[g] / P10.WL_PER);
+    H.wl[g] = Math.max(P10.WL_MIN, Math.min(P10.WL_MAX, Math.floor(wlOfLam(lam) + 1e-9)));
+    if (H.lvlNote) H.lvlNote[g] = Math.floor(lamOfWl(H.wl[g]));
     H.incE[g] = H.incomeLast?.[g] ?? 0;
     H.rho[g] = 1;
   }
@@ -253,19 +253,21 @@ export function upgradeP10(world, tables) {
   for (const bd of world.buildings) if (!bd.plot) { delete bd.emp; delete bd.revE; delete bd.costE; }
   startStaff(ctx, new Map());
   for (const bd of world.buildings) if (!bd.plot) bd.opened = Math.min(bd.opened ?? world.week, world.week - 52);
-  L.p10 = 2;
+  L.p10 = 3;
 }
 
 /**
- * upgradeWl99(world): a P10 save made before the 99-level scale (labour.p10 === 1, wl 0..40, λ = wl / 10): the same λ
- * on the new scale, wl = floor(WL_PER x old / 10) (owner decision 16 Dec 2026); the 'needs' note follows. No money moves.
+ * upgradeWl99(world): a P10 save from before wealth levels were Victoria 3 points: labour.p10 1 (wl 0..40, λ = wl / 10)
+ * or 2 (wl 0..99, λ = wl / 24.75): the same λ as a V3 wealth level (wlOfLam; λ 4 = wealth 25, from where the group climbs
+ * by income); the 'needs' note follows. No money moves.
  */
 export function upgradeWl99(world) {
   const H = world.households, L = world.labour;
-  if (!H?.wl || L?.p10 !== 1) return;
+  if (!H?.wl || !(L?.p10 === 1 || L?.p10 === 2)) return;
+  const per = L.p10 === 1 ? 10 : 99 / 4;
   for (let g = 0; g < H.wl.length; g++) {
-    H.wl[g] = Math.max(0, Math.min(P10.WL_MAX, Math.floor(P10.WL_PER * H.wl[g] / 10 + 1e-9)));
-    if (H.lvlNote) H.lvlNote[g] = Math.floor(H.wl[g] / P10.WL_PER);
+    H.wl[g] = Math.max(P10.WL_MIN, Math.min(P10.WL_MAX, Math.floor(wlOfLam(H.wl[g] / per) + 1e-9)));
+    if (H.lvlNote) H.lvlNote[g] = Math.floor(lamOfWl(H.wl[g]));
   }
-  L.p10 = 2;
+  L.p10 = 3;
 }

@@ -11,7 +11,7 @@ import * as LM from '../core/labour/market.js';
 import * as HH from '../core/households.js';
 import * as people from '../core/people.js';
 import { subsistOf, plotWorkers } from '../core/labour/plots.js';
-import { labourParams, plotYieldOf, KEEP, WF } from '../core/labour/params.js';
+import { labourParams, plotYieldOf, KEEP, WF, V3_PKG, BASKET_WL } from '../core/labour/params.js';
 import { labourGroupsCheck } from '../core/labour/checks.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
@@ -116,17 +116,25 @@ test('decide (P10 s.5.3, owner Q3 bands): cut at rho >= 1.2, lay off at rho <= 0
 
 test('wealth levels (P10 s.7): basket by level, level steps with hysteresis, spending = the basket of the level', () => {
   const C = Float64Array.from([10, 20, 30, 40]);
-  // 99 levels (owner decision 16 Dec 2026): λ = L / 24.75, so on this linear table C(L) = 40 L / 99 (baskets at 24.75k)
-  near(HH.basketAt(C, 24.75), 10); near(HH.basketAt(C, 49.5), 20); near(HH.basketAt(C, 74.25), 30); near(HH.basketAt(C, 99), 40);
-  for (const L of [0, 5, 12, 25, 50, 62, 64, 87, 98]) near(HH.basketAt(C, L), 40 * L / 99);
-  const c = (L) => HH.basketAt(C, L);
-  assert.equal(HH.levelStep(64, 26.0, C), 64);                          // inside the band 0.98 C(64) 25.34 .. 1.02 C(65) 26.79
-  assert.equal(HH.levelStep(64, 1.02 * c(65) + 1e-9, C), 65);           // climb: Lup = 65, max(1, rnd(0.2)) = 1
-  assert.equal(HH.levelStep(64, 1.02 * c(74) + 1e-9, C), 66);           // Lup = 74: + rnd(2) = 2
-  assert.equal(HH.levelStep(64, 0.98 * c(59) + 1e-9, C), 63);           // fall (not deep): Ldn = 59: - max(1, rnd(0.5)) = 1
-  assert.equal(HH.levelStep(64, 0.7 * c(64), C), 64 - Math.floor(0.5 * (64 - 45) + 0.5));   // deep (< 75%): Ldn = 45, 50% of the gap
-  assert.equal(HH.levelStep(89, 0, C, { target: 39 }), 84);             // a pin replaces Lup / Ldn: - rnd(5) = 5
-  assert.equal(HH.levelStep(44, 0, C, { target: 14, deep: true }), 29); // deep pin: - rnd(15) = 15
+  // V3 wealth levels 1..99: the four baskets sit at V3 wealth 5 / 10 / 15 / 25 and the cost between them follows V3's package cost curve
+  const pk = (L) => V3_PKG[L], c = (L) => HH.basketAt(C, L);
+  near(c(5), 10); near(c(10), 20); near(c(15), 30); near(c(25), 40);
+  near(c(3), 10 * pk(3) / pk(5)); near(c(0), 0);                                   // below wealth 5: the share of its package
+  near(c(7), 10 + 10 * (pk(7) - pk(5)) / (pk(10) - pk(5)));                        // between baskets: by package cost
+  near(c(12), 20 + 10 * (pk(12) - pk(10)) / (pk(15) - pk(10)));
+  near(c(20), 30 + 10 * (pk(20) - pk(15)) / (pk(25) - pk(15)));
+  near(c(99), 40 * pk(99) / pk(25));                                               // above wealth 25: the last basket x package ratio
+  assert.deepEqual(BASKET_WL, [5, 10, 15, 25]);
+  assert.equal(HH.levelStep(12, c(12), C), 12);                         // inside the band 0.98 C(12) .. 1.02 C(13)
+  assert.equal(HH.levelStep(12, 1.02 * c(13) + 1e-9, C), 13);           // climb: Lup = 13, max(1, rnd(0.2)) = 1
+  assert.equal(HH.levelStep(12, 1.02 * c(22) + 1e-9, C), 14);           // Lup = 22: + rnd(2) = 2
+  assert.equal(HH.levelStep(20, 0.98 * c(17) + 1e-9, C), 19);           // fall (not deep): Ldn = 17: - max(1, rnd(0.3)) = 1
+  assert.ok(0.98 * c(17) + 1e-9 >= 0.75 * c(20));                       // (that fall is not deep)
+  const inc = 0.7 * c(20); let dn = 0; for (let L = 99; L >= 1; L--) if (c(L) <= inc / 0.98) { dn = L; break; }
+  assert.equal(HH.levelStep(20, inc, C), 20 - Math.floor(0.5 * (20 - dn) + 0.5));   // deep (< 75%): 50% of the gap to Ldn
+  assert.equal(HH.levelStep(40, 0, C, { target: 20 }), 38);             // a pin replaces Lup / Ldn: - rnd(2) = 2
+  assert.equal(HH.levelStep(30, 0, C, { target: 10, deep: true }), 20); // deep pin: - rnd(10) = 10
+  assert.equal(HH.levelStep(1, 0, C), 1);                               // bottom level WL_MIN = 1: no wealth 0
   assert.equal(HH.levelStep(98, 1e9, C), 99);                           // top level WL_MAX = 99
   // test model: the t5_a2 Hands' week-0 spending is the basket of their level (stocked market: orders fill)
   const s0 = sim(), { world } = s0, H = world.households, ctx = ctxOf(s0);
@@ -140,8 +148,8 @@ test('wealth levels (P10 s.7): basket by level, level steps with hysteresis, spe
   [14, 20.5, 35, 71.5].forEach((c, k) => near(HH.costs(LP, Q, pr.Pn, pr.Psv, 1)[k], c * WF));
   near(H.spendPlan[g], Math.min(HH.basketAt(Cg, H.wl[g]), Math.max(0, H.cash[g])));
   assert.ok(H.budget[g] <= H.cash[g] + 1e-9);
-  // expected level (owner Q6): lower strata 24.75 + 24.75 x literacy 0.30 = 32.175 (λ 1.3); rho = wl / (0.67 x 32.175)
-  near(H.rho[g], H.wl[g] / (0.67 * 32.175));
+  // expected level (owner Q6, V3 points): lower strata 5 + 5 x literacy 0.30 = 6.5; rho = wl / (0.67 x 6.5)
+  near(H.rho[g], H.wl[g] / (0.67 * 6.5));
   // plan() unchanged: below Subsistence, needs in table order; above Prosperous half the extra on fine goods
   const pl = HH.plan(LP, Q, pr.Pn, HH.costs(LP, Q, pr.Pn, pr.Psv, 1), 1, 12 * WF, 0.5);
   near(pl.lam, 12 / 14);

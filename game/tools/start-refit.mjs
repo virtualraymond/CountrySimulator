@@ -111,7 +111,7 @@ for (let pass = 0; pass < PASSES; pass++) {
 // the level and income estimate of the moved groups from the start pass on their new cash
 {
   const sim = createSim({ tables: tablesOf(), tablesHash: hash, seed: '1', startYear: 1836 }), H = sim.world.households;
-  hh.forEach((r, i) => { if (changed[i]) { r.wl = H.wl[gOf[i]]; r.incE = sig(H.incE[gOf[i]]); } });
+  hh.forEach((r, i) => { if (changed[i]) { r.wlV3 = H.wl[gOf[i]]; delete r.wl; r.incE = sig(H.incE[gOf[i]]); } });
 }
 const coIds = hh.map((r, i) => (gOf[i] % nP === LP.co ? i : -1)).filter((i) => i >= 0);
 const sum = (a, f) => a.reduce((x, i) => x + f(i), 0);

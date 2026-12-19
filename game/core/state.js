@@ -14,7 +14,7 @@ import { addHeld, addStore } from './market/stocks.js';
 import { initStocks, initPlotStocks } from './production.js';
 import { initOverseas, OVERSEAS } from './trade/overseas.js';
 import { initHarvest } from './events/harvest.js';
-import { labourParams, P10 } from './labour/params.js';
+import { labourParams, P10, lamOfWl, wlOfLam } from './labour/params.js';
 import { linesOf, stateBw, expectedWeek, workers } from './labour/market.js';
 import { sumPlots } from './labour/plots.js';
 import { canonical, defaultsOn } from './pm.js';
@@ -409,7 +409,9 @@ function applyStartHouseholds(world, tables) {
     if (typeof r.wage === 'number') { L.wage[g] = r.wage; L.wageMonth[g] = r.wage; L.noted[g] = r.wage; }
     if (typeof r.spendRef === 'number') H.spendRef[g] = r.spendRef;
     if (typeof r.wage === 'number') wages = true;
-    if (typeof r.wl === 'number' && H.wl) { H.wl[g] = r.wl; H.lvlNote[g] = Math.floor(r.wl / P10.WL_PER); }   // P10 s.3.2 (0..99)
+    // P10 s.3.2: wealth level. wlV3: in V3 points (19 Dec 2026); wl: an older file's 99 levels a quarter basket each, converted
+    const wl = typeof r.wlV3 === 'number' ? r.wlV3 : typeof r.wl === 'number' ? Math.floor(wlOfLam(r.wl / (P10.WL_MAX / 4)) + 1e-9) : null;
+    if (wl !== null && H.wl) { H.wl[g] = Math.max(1, wl); H.lvlNote[g] = Math.floor(lamOfWl(wl)); }
     if (typeof r.incE === 'number' && H.incE) H.incE[g] = r.incE;
     if (typeof r.onPlot === 'number' && H.onPlot) { H.onPlot[g] = r.onPlot; plots = true; }
   }

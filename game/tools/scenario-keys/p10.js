@@ -11,7 +11,7 @@
 //          ui.debtMark[<nation>] (credit limit ÷ yearly output: where the debt step starts, owner Q4)
 import { registerScenarioKeys } from './registry.js';
 import { creditLimit, reservesMean } from '../../core/finance/bonds.js';
-import { labourParams, P10 } from '../../core/labour/params.js';
+import { labourParams, P10, lamOfWl } from '../../core/labour/params.js';
 import { joblessOf, ensureStaff } from '../../core/labour/market.js';
 import { HOLDER } from '../../core/money.js';
 
@@ -52,7 +52,7 @@ function p10wealth(run, v) {
   const LP = labourParams(tables), H = world.households;
   for (const [id, x] of Object.entries(v)) {
     const g = groupOf(tables, LP, id, 'p10wealth');
-    if (typeof x.wl === 'number') { H.wl[g] = Math.max(0, Math.min(P10.WL_MAX, Math.round(x.wl))); H.lvlNote[g] = Math.floor(H.wl[g] / P10.WL_PER); }
+    if (typeof x.wl === 'number') { H.wl[g] = Math.max(0, Math.min(P10.WL_MAX, Math.round(x.wl))); H.lvlNote[g] = Math.floor(lamOfWl(H.wl[g])); }
     if (typeof x.incE === 'number') H.incE[g] = x.incE;
   }
 }

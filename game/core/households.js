@@ -16,7 +16,7 @@ import { CLS } from './market/rationing.js';
 import { listServices } from './state.js';
 import {
   labourParams, WF, MIX_ADJ_BASE, MIX_ADJ_SCALED, MIX_ADJ_SCALE, OWNERS_SPEND_WEEK, DISSAVE, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
-  CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP,
+  CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP, basketAt, lamOfWl, wlOfLam, DEPENDENT_CONSUMPTION,
 } from './labour/params.js';
 import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
 import { landOf, cottageOf, subsistOf } from './labour/plots.js';
@@ -157,7 +157,7 @@ export function statePrices(world, tables, LP, s) {
 
 /**
  * groupQ(world, LP, s, p, eSv) -> { q: F64 nN x 4 per head per week, ds: F64 4 servant su per head } (s.5.1):
- * Bq x M x (k <= 1 ? Gt : 1) x RU x WF. Servants' staple / lodging / heat x (1 - eSv); Lodging with pop on
+ * Bq x M x (k <= 1 ? Gt : 1) x RU x WF x dc (dependents at half). Servants' staple / lodging / heat x (1 - eSv); Lodging with pop on
  * pop.city[s,p] / heads (R4); Cottagers' household gate 0.5 for yeomen; yeomen Domestic service 0.05 / 0.05.
  */
 export function groupQ(world, LP, s, p, eSv) {
@@ -165,6 +165,10 @@ export function groupQ(world, LP, s, p, eSv) {
   const q = new Float64Array(nN * 4), ds = new Float64Array(4);
   const yeoman = p === LP.co && H.tier[s] === 2;
   const city = world.pop?.on ? world.pop.city : null;
+  // Victoria 3: dependents consume DEPENDENT_CONSUMPTION_RATIO of a working adult's needs (common/defines/00_defines.txt;
+  // a pop's needs are "multiplied ... from the amount of workforce and dependents"): the whole package per head x dc
+  const heads = H.heads[g], Wf = heads > 0 ? Math.min(heads, workers(world, LP, s, p)) : 0;
+  const dc = heads > 0 ? (Wf + DEPENDENT_CONSUMPTION * (heads - Wf)) / heads : 1;
   for (let i = 0; i < nN; i++) {
     const n = N.list[i];
     let m = N.mult[p * nN + i];
@@ -173,9 +177,9 @@ export function groupQ(world, LP, s, p, eSv) {
     let gate = N.gate[p * nN + i];
     if (p === LP.co && i === N.household) gate = yeoman ? 0.5 : 0;
     const ru = n.lodging ? LP.RU_LODGING : LP.RU_GOOD;
-    for (let k = 0; k < 4; k++) q[i * 4 + k] = N.Bq[i * 4 + k] * m * (k <= 1 ? gate : 1) * ru * WF;
+    for (let k = 0; k < 4; k++) q[i * 4 + k] = N.Bq[i * 4 + k] * m * (k <= 1 ? gate : 1) * ru * WF * dc;
   }
-  for (let k = 0; k < 4; k++) ds[k] = N.DS[p * 4 + k];
+  for (let k = 0; k < 4; k++) ds[k] = N.DS[p * 4 + k] * dc;
   if (yeoman) { ds[2] = DS_YEOMEN[0]; ds[3] = DS_YEOMEN[1]; }
   return { q, ds };
 }
@@ -276,17 +280,8 @@ export function ownersDraw(ctx) {
   }
 }
 
-/**
- * basketAt(C, L) -> C(L) (P10 s.7.1): the cost of wealth level L (0..WL_MAX = 99) from the four table baskets C[0..3],
- * λ = L ÷ WL_PER (24.75; owner decision 16 Dec 2026): λ >= 1: C_k + φ (C_k+1 - C_k), k = min(3, floor(λ)) - 1,
- * φ = λ - (k+1); λ < 1: λ x C_0.
- */
-export function basketAt(C, L) {
-  const lam = L / P10.WL_PER;
-  if (lam < 1) return Math.max(0, lam) * C[0];
-  const k = Math.min(3, Math.floor(lam)) - 1, phi = lam - (k + 1);
-  return C[k] + phi * (C[k + 1] - C[k]);
-}
+/** basketAt(C, L): the cost of wealth level L in Victoria 3 points (labour/params.js). */
+export { basketAt };
 
 /** topLevel(C, x) -> max { L in 0..WL_MAX : C(L) <= x } (0 if none). */
 function topLevel(C, x) {
@@ -315,18 +310,18 @@ function levelPin(world, id) {
  */
 export function levelStep(wl, incE, C, pin = null) {
   if (pin) {
-    const t = Math.max(0, Math.min(P10.WL_MAX, pin.target));
+    const t = Math.max(P10.WL_MIN, Math.min(P10.WL_MAX, pin.target));
     if (t > wl) return Math.min(P10.WL_MAX, wl + Math.max(1, rnd(P10.UP_K * (t - wl))));
-    if (t < wl) return Math.max(0, wl - Math.max(1, rnd((pin.deep ? P10.DEEP_K : P10.DOWN_K) * (wl - t))));
+    if (t < wl) return Math.max(P10.WL_MIN, wl - Math.max(1, rnd((pin.deep ? P10.DEEP_K : P10.DOWN_K) * (wl - t))));
     return wl;
   }
   if (wl < P10.WL_MAX && incE >= P10.CLIMB * basketAt(C, wl + 1)) {
     const up = topLevel(C, incE / P10.CLIMB);
     return Math.min(P10.WL_MAX, wl + Math.max(1, rnd(P10.UP_K * (up - wl))));
   }
-  if (wl > 0 && incE < P10.HOLD * basketAt(C, wl)) {
+  if (wl > P10.WL_MIN && incE < P10.HOLD * basketAt(C, wl)) {
     const dn = topLevel(C, incE / P10.HOLD), deep = incE < P10.DEEP * basketAt(C, wl);
-    return Math.max(0, wl - Math.max(1, rnd((deep ? P10.DEEP_K : P10.DOWN_K) * (wl - dn))));
+    return Math.max(P10.WL_MIN, wl - Math.max(1, rnd((deep ? P10.DEEP_K : P10.DOWN_K) * (wl - dn))));
   }
   return wl;
 }
@@ -353,8 +348,8 @@ export function plotShares(world, tables, LP, s, coOwn = world.labour.coOwnS?.[s
  * orders, budget, spendPlan, rho = wl ÷ (WAGE_TARGET x expected level, owner Q6), wlE (an EMPLOYED worker's expected
  * level: strata and literacy with no plot share, owner answer to labour N1 (b), 16 Dec 2026), payC / payS / payB
  * (a worker family's baskets and saving rule per worker, read by the buildings' ρ, M1), basicCost[s] (Basic basket per
- * worker, the Wage boards floor, L5); 'needs' reason when floor(wl/WL_PER)
- * (the table basket) changes. opts.start: the start planning pass (P4 s.9 income-based X; sets wl = floor(WL_PER λ0), incE = I - S; no
+ * worker, the Wage boards floor, L5); 'needs' reason when floor(lamOfWl(wl))
+ * (the table basket) changes. opts.start: the start planning pass (P4 s.9 income-based X; sets wl = V3 wealth level of λ0, incE = I - S; no
  * orders, no reasons).
  */
 export function setBudgets(ctx, opts = {}) {
@@ -461,13 +456,13 @@ export function setBudgets(ctx, opts = {}) {
         else if (p === LP.co) want = Math.max(0, Y);
         else want = Math.max(0, Math.min(cashAv, Y + u * heads * H.spendRef[g]));
         const lam = plan(LP, Q, pr.Pn, C, heads, want, f).lam;
-        H.wl[g] = Math.max(0, Math.min(P10.WL_MAX, Math.floor(P10.WL_PER * lam + 1e-9))); H.incE[g] = Y;
+        H.wl[g] = lam >= 4 ? topLevel(C, want) : Math.max(P10.WL_MIN, Math.min(P10.WL_MAX, Math.floor(wlOfLam(lam) + 1e-9))); H.incE[g] = Y;
       } else {
         H.incE[g] += P10.WL_EMA * (Y - H.incE[g]);
         const pin = levelPin(world, id);
         H.wl[g] = levelStep(H.wl[g], H.incE[g], C, pin);
         const wl = H.wl[g];
-        want = basketAt(C, wl) + (wl >= P10.WL_MAX ? f * Math.max(0, H.incE[g] - C[3]) : 0);
+        want = basketAt(C, wl) + (wl >= P10.WL_MAX ? f * Math.max(0, H.incE[g] - basketAt(C, wl)) : 0);
       }
       let Xg;
       if (opts.start && LP.OWNER[p]) Xg = want;
@@ -499,17 +494,17 @@ export function setBudgets(ctx, opts = {}) {
         });
         for (let k = 0; k < nG; k++) if (X.stapleMask[k]) sc.stapleQ[g] += sc.qG[g * nG + k];
         H.budget[g] = Math.min(Math.max(0, H.cash[g]), Math.max(0, pl.spend - lab.svcPaid[g]));
-        const fl = Math.floor(H.wl[g] / P10.WL_PER);
+        const fl = Math.floor(lamOfWl(H.wl[g]));
         if (fl !== H.lvlNote[g]) {
           ctx.reason({ kind: 'needs', actor: { type: 'group', id },
-            act: fl > H.lvlNote[g] ? 'up' : 'down', amount: H.wl[g] / P10.WL_PER,
+            act: fl > H.lvlNote[g] ? 'up' : 'down', amount: lamOfWl(H.wl[g]),
             because: [{ factor: 'income', value: H.incE[g] }, { factor: 'basket_cost', value: basketAt(C, H.wl[g]) }] });
           H.lvlNote[g] = fl;
         }
       } else {
         H.budget[g] = 0;
         H.level[g] = pl.lam;
-        H.lvlNote[g] = Math.floor(H.wl[g] / P10.WL_PER);
+        H.lvlNote[g] = Math.floor(lamOfWl(H.wl[g]));
       }
     }
     // AUDIT-labour L5: the Basic basket (table basket 2) per worker of the state's wage professions at this week's

@@ -96,24 +96,103 @@ export const P10 = Object.freeze({
   DEP_MIN: 0.25, DEP_MAX: 0.50,                  // reference: owners deposit 25-50% of profit into the reserve
   ROI_HIGH: 0.25, ROI_MED: 0.15, ROI_LOW: 0.05,  // reference: return = profit / costs bands of the fill time
   FILL_HIGH: 26, FILL_MED: 52, FILL_LOW: 78,     // reference: weeks to fill the reserve at high / medium / low return
-  // Owner decision 16 Dec 2026: 99 levels as in the reference game (one step changes a poor group's spending by ~4-6%,
-  // was 10-15% at 40 levels). λ (basket position 0..4) = wl ÷ WL_PER, WL_PER = 99 / 4 = 24.75 levels a table basket
-  // (the four baskets sit at wl 24.75 / 49.5 / 74.25 / 99).
-  WL_MAX: 99, WL_PER: 24.75,
-  FE_RATE: 0.25, SOL_HUNGER: 50,    // V3WAY s.4: fed share fE moves 25% a week to foodFill; sol = wl - 50 (1 - fE)
+  // Standard of living in Victoria 3's own points, unscaled (pops-wages-needs.md, 19 Dec 2026): wl is V3's wealth level
+  // 0..99; the four table baskets are V3's wealth 5 / 10 / 15 / 25 buy packages (BASKET_WL), and the cost between them
+  // follows V3's package cost curve (V3_PKG; basketAt, lamOfWl).
+  WL_MAX: 99, WL_MIN: 1,    // V3 NUM_WEALTH_LEVELS 99: buy packages wealth_1..wealth_99, no wealth 0
+  FE_RATE: 0.25, SOL_HUNGER: 10,    // V3WAY s.4 (own): fed share fE moves 25% a week to foodFill; sol = wl - 10 (1 - fE): two baskets of V3 points
   WL_EMA: 0.25,              // own (spec s.2): spendable income smoothed over ~4 weeks before levels move
   CLIMB: 1.02, HOLD: 0.98, UP_K: 0.2, DOWN_K: 0.1, DEEP: 0.75, DEEP_K: 0.5,   // reference level steps
-  // Expected living standard (owner Q6): reference = strata base 5 / 10 / 15 + 5 x literacy, on a scale whose starving
-  // line is 5 and struggling line 10. Own (units): our Subsistence basket (λ 1) is the starving line and Basic (λ 2)
-  // the struggling line, so the bases are λ 1 / 2 / 3 + λ 1 x literacy, in levels x WL_PER (24.75): lower 24.75, middle
-  // 49.5, upper 74.25, + 24.75 x literacy (the same baskets as at 40 levels; fractional on purpose, rho is a ratio).
-  EXP_STRATA: Object.freeze({ lower: 24.75, middle: 49.5, upper: 74.25 }), EXP_LIT: 24.75,
+  // Expected standard of living, Victoria 3's (common/static_modifiers/00_code_static_modifiers.txt: state_lower /
+  // middle / upper_strata_expected_sol_add 5 / 10 / 15, state_expected_sol_from_literacy 5), unscaled.
+  EXP_STRATA: Object.freeze({ lower: 5, middle: 10, upper: 15 }), EXP_LIT: 5,
   PLOT_RATE: 0.10, PLOT_FRICTION: 0.03,          // own (spec s.2): plots take 10% of the excess jobless a week
   PLOT_BASE: 0.10,                               // own (spec s.2): plot land of a rural state (test model)
   RURAL_SHARE: 0.5,                              // own (spec s.2)
   SUB_LIT: 0.25,             // reference (owner rule 3, 16 Dec 2026): literacy adds only 25% as much to the expected
                              // level of people on subsistence plots
 });
+/**
+ * V3_PKG[L]: Victoria 3's buy-package cost of wealth level L (common/buy_packages/00_buy_packages.txt wealth_L: the sum of its
+ * popneed values, per 10,000 pops a week); V3_PKG[0] = 0. BASKET_WL: the V3 wealth levels of the four table baskets
+ * (needs.json basket = V3 wealth 5 / 10 / 15 / 25 packages; professions.md s.3).
+ */
+export const V3_PKG = Object.freeze([0, 151, 165, 181, 200, 221, 241, 265, 290, 314, 355, 392, 429, 473, 519, 572, 629, 694, 761, 836,
+  921, 1013, 1114, 1224, 1348, 1502, 1653, 1814, 1996, 2194, 2428, 2702, 2970, 3251, 3563, 3919, 4302, 4714, 5172, 5681, 6215,
+  6824, 7504, 8240, 9065, 9944, 10940, 12032, 13233, 14554, 16010, 17607, 19370, 21310, 23445, 25787, 28372, 31207, 34333, 37764,
+  41535, 45686, 50253, 55274, 60803, 66882, 73567, 80924, 89016, 97913, 107706, 118472, 130319, 143350, 157686, 173450, 190796,
+  209873, 230862, 253945, 279341, 307271, 337997, 371795, 408974, 449873, 494855, 544340, 598775, 658652, 724514, 796964, 876659,
+  964324, 1060754, 1166832, 1283512, 1411862, 1553047, 1708352]);
+export const BASKET_WL = Object.freeze([5, 10, 15, 25]);
+/** Victoria 3 DEPENDENT_CONSUMPTION_RATIO (common/defines/00_defines.txt): a dependent (not in the workforce) consumes this share of a working adult's needs. */
+export const DEPENDENT_CONSUMPTION = 0.5;
+
+/** pkgAt(L) -> V3_PKG at a fractional level L (linear between whole levels; 0..WL_MAX). */
+export function pkgAt(L) {
+  if (!(L > 0)) return 0;
+  if (L >= P10.WL_MAX) return V3_PKG[P10.WL_MAX];
+  const i = Math.floor(L);
+  return V3_PKG[i] + (L - i) * (V3_PKG[i + 1] - V3_PKG[i]);
+}
+
+/** levelOfPkg(v) -> the fractional wealth level whose package costs v (inverse of pkgAt). */
+function levelOfPkg(v) {
+  if (!(v > 0)) return 0;
+  if (v >= V3_PKG[P10.WL_MAX]) return P10.WL_MAX;
+  let i = 0;
+  while (V3_PKG[i + 1] <= v) i++;
+  return i + (v - V3_PKG[i]) / (V3_PKG[i + 1] - V3_PKG[i]);
+}
+
+/**
+ * lamOfWl(L) -> the position 0..4 on the four table baskets of wealth level L: below wealth 5 the share of its package,
+ * between two baskets 1..4 by package cost, from wealth 25 up 4.
+ */
+export function lamOfWl(L) {
+  const A = BASKET_WL, v = pkgAt(L);
+  if (v <= V3_PKG[A[0]]) return v / V3_PKG[A[0]];
+  for (let k = 0; k < 3; k++) if (L < A[k + 1]) return k + 1 + (v - V3_PKG[A[k]]) / (V3_PKG[A[k + 1]] - V3_PKG[A[k]]);
+  return 4;
+}
+
+/** wlOfLam(lam) -> the fractional wealth level at basket position lam (inverse of lamOfWl; lam >= 4 gives wealth 25). */
+export function wlOfLam(lam) {
+  const A = BASKET_WL;
+  if (!(lam > 0)) return 0;
+  if (lam < 1) return levelOfPkg(lam * V3_PKG[A[0]]);
+  if (lam >= 4) return A[3];
+  const k = Math.floor(lam) - 1;
+  return levelOfPkg(V3_PKG[A[k]] + (lam - k - 1) * (V3_PKG[A[k + 1]] - V3_PKG[A[k]]));
+}
+
+/**
+ * basketAt(C, L) -> the cost of wealth level L from the four table basket costs C[0..3] (V3 wealth 5 / 10 / 15 / 25):
+ * below wealth 5, C0 x its package share; between baskets, by V3 package cost; above wealth 25, C3 x its package ÷ wealth 25's.
+ */
+export function basketAt(C, L) {
+  const A = BASKET_WL, v = pkgAt(L);
+  if (L <= A[0]) return C[0] * v / V3_PKG[A[0]];
+  for (let k = 0; k < 3; k++) {
+    if (L <= A[k + 1]) return C[k] + (C[k + 1] - C[k]) * (v - V3_PKG[A[k]]) / (V3_PKG[A[k + 1]] - V3_PKG[A[k]]);
+  }
+  return C[3] * v / V3_PKG[A[3]];
+}
+
+/**
+ * levelOfCost(C, Y, o = 0) -> the fractional V3 wealth level that spending Y affords on the four table basket costs
+ * C[o..o+3] (inverse of basketAt): 0 without baskets.
+ */
+export function levelOfCost(C, Y, o = 0) {
+  if (!(C[o] > 0) || !(Y > 0)) return 0;
+  if (Y >= C[o + 3]) return Math.min(P10.WL_MAX, levelOfPkg(Y / C[o + 3] * V3_PKG[BASKET_WL[3]]));
+  if (Y < C[o]) return wlOfLam(Y / C[o]);
+  for (let k = 0; k < 3; k++) {
+    const a = C[o + k], c = C[o + k + 1];
+    if (Y < c) return wlOfLam(k + 1 + (c > a ? (Y - a) / (c - a) : 1));
+  }
+  return BASKET_WL[3];
+}
+
 /** Strata per profession (expected living standard, owner Q6); reference: labourers / machinists lower, clerks /
  * shopkeepers / engineers middle, owners upper. Our mechanics (fitters, smiths) sit with the reference machinists. */
 const STRATA = {

@@ -2,7 +2,7 @@
 // (state x profession) keeps two shares of its people, rad[g] and loy[g]; the rest are neutral. A loyalist must become
 // neutral before radical, and the other way round: a push x toward radical first turns min(loy, x) of loyalists neutral,
 // the rest turns neutral people radical (never more than there are); a push toward loyal is the mirror.
-// Monthly, per group (V3's own numbers; "V3 points" = our living-standard points x UNREST.SCALE = 0.25):
+// Monthly, per group (V3's own numbers; standard of living is already in V3 points: UNREST.SCALE 1):
 //   1. Living standard: d = (sol - sol last month) x SCALE; |d| x impact (0.03; 0.01 for Peasants, the subsistence
 //      profession) / (1 + 9 x clamp((solV3 - 15) / 15, 0, 1)); a fall pushes toward radical, a rise toward loyal.
 //   2. Below expected (expected = sol / lsr): gap > 0 and rad < 0.075 gap -> radical push 0.003 gap, up to that cap.

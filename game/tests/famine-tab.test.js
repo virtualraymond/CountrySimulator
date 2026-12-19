@@ -128,18 +128,21 @@ test('tab badge = own states in famine; the old tab key and the alerts\' args op
   assert.match(pop.headHtml(model, 1), /Fed, 1 in famine/);
 });
 
-test('famine overlay: bands by fed share; a state in famine (core flag) is marked "fed N%"', async () => {
+test('famine overlay: the top bar\'s measure, share starving (food security under 40%); a state in famine (core flag) is red and marked', async () => {
   const h = createHost({ post: () => {} });
   const G = new URL('../', import.meta.url);
   await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', G).href, new URL('maps/mid12/', G).href], checks: false });
   const w = h.sim.world, nP = w.households.heads.length / w.dims.nStates;
-  const set = (s, v) => { for (let p = 0; p < nP; p++) w.households.foodFill[s * nP + p] = v; };
+  const set = (s, v) => { for (let p = 0; p < nP; p++) { w.households.foodFill[s * nP + p] = v; w.households.fE[s * nP + p] = v; } };
   const live = [...Array(w.dims.nStates).keys()].filter((s) => { let x = 0; for (let p = 0; p < nP; p++) x += w.households.heads[s * nP + p]; return x > 0; });
   assert.ok(live.length >= 3);
-  const [a, b, c] = live; set(a, 0.5); set(b, 0.9); set(c, 1);
+  // a: everyone under 20% food security, in famine; b: everyone starving (under 40%) but no famine flag; c: fed. 0.7 fed is not starving
+  const [a, b, c, d] = live; set(a, 0.1); set(b, 0.3); set(c, 1); if (d !== undefined) set(d, 0.7);
   if (w.pop?.on) w.pop.famState[a] = 1;
   const o = overlay({ sim: h.sim, me: 0 }, 'famine');
   assert.equal(o.group, 'people'); assert.equal(o.states[a].band, 'jl-neg'); assert.equal(o.states[b].band, 'jl-warn'); assert.equal(o.states[c].band, 'jl-ok');
-  if (w.pop?.on) { assert.equal(o.states[a].label, 'fed 50%'); assert.equal(o.states[a].mark, 'warning'); }
+  assert.equal(o.states[a].v, 1); assert.equal(o.states[c].v, 0);
+  if (d !== undefined) assert.equal(o.states[d].band, 'jl-ok', '70% fed is not starving (the top bar reads 0% there too)');
+  if (w.pop?.on) assert.equal(o.states[a].mark, 'warning');
   assert.equal(o.states[c].mark, null);
 });

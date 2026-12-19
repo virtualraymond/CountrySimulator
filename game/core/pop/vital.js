@@ -13,24 +13,31 @@ import { recipeOf } from '../production.js';
 export { starvation };
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 
+const G = POP.V3_GROWTH;
+const BIRTH_T = G.MAX_BIRTH * G.TRANS_BIRTH_MULT;                                        // birthrate_at_transition
+const RATE_EQ = G.EQ_SOL * ((BIRTH_T - G.MAX_BIRTH) / G.TRANS_SOL) + G.MAX_BIRTH;          // rate_at_equilibrium
+const BIRTH_GM = (G.MAX_SOL - G.TRANS_SOL) * ((G.MIN_BIRTH - BIRTH_T) / (G.STABLE_SOL - G.TRANS_SOL)) + BIRTH_T;
+const MORT_GM = BIRTH_GM * G.MAX_GROWTH_MORT_MULT;                                        // mortality_at_growth_max
+
 /**
- * fS(sol): death factor from the standard of living (Raymond, 17 Dec 2026: deaths follow the standard of living only;
- * food acts through it, since hunger lowers it). Piecewise linear: 0: 4.0; 10: 2.5; 20: 1.5; 30: 1.0 (a peasant on
- * a plot); 60: 0.7; 99: 0.5.
+ * v3Birth(sol) -> Victoria 3's base birthrate a month at standard of living sol (V3 points; defines "Pop Growth Constants"
+ * pseudo algorithm): MAX_BIRTH up to the transition SoL 10 (V3's slope there is 0), then linear to MIN_BIRTH at SoL 25.
  */
-export function fS(sol) {
-  const X = [0, 10, 20, 30, 60, 99], Y = [4.0, 2.5, 1.5, 1.0, 0.7, 0.5];
-  if (!(sol > 0)) return Y[0];
-  for (let i = 1; i < X.length; i++) if (sol <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (sol - X[i - 1]) / (X[i] - X[i - 1]);
-  return Y[Y.length - 1];
+export function v3Birth(sol) {
+  if (sol < G.TRANS_SOL) return sol * ((BIRTH_T - RATE_EQ) / G.TRANS_SOL) + G.MAX_BIRTH;
+  if (sol < G.STABLE_SOL) return BIRTH_T + (sol - G.TRANS_SOL) * (G.MIN_BIRTH - BIRTH_T) / (G.STABLE_SOL - G.TRANS_SOL);
+  return G.MIN_BIRTH;
 }
 
-/** fI(r): income factor of births, r = real income ÷ the 1836 continent mean (P, DE15). */
-export function fI(r) {
-  if (r <= 1) return Math.min(1.05, 1 + 0.1 * (1 - r));
-  if (r <= 2) return 1 - 0.2 * (r - 1);
-  if (r <= 3) return 0.8 - 0.1 * (r - 2);
-  return Math.max(0.6, 0.7 - 0.05 * (r - 3));
+/**
+ * v3Mortality(sol) -> Victoria 3's base mortality a month at sol: MAX_MORT at 0 down to the equilibrium rate at SoL 5,
+ * to 0.35 x the birthrate at SoL 15, to MIN_MORT at SoL 25 (linear pieces, as V3's pseudo algorithm).
+ */
+export function v3Mortality(sol) {
+  if (sol < G.EQ_SOL) return G.MAX_MORT + sol * (RATE_EQ - G.MAX_MORT) / G.EQ_SOL;
+  if (sol < G.MAX_SOL) return RATE_EQ + (sol - G.EQ_SOL) * (MORT_GM - RATE_EQ) / (G.MAX_SOL - G.EQ_SOL);
+  if (sol < G.STABLE_SOL) return MORT_GM + (sol - G.MAX_SOL) * (G.MIN_MORT - MORT_GM) / (G.STABLE_SOL - G.MAX_SOL);
+  return G.MIN_MORT;
 }
 
 /**
@@ -98,7 +105,6 @@ export function month(ctx, I, C, mf) {
   const { world, tables } = ctx;
   const M = meta(tables), Pp = world.pop, S = world.dims.nStates, P = M.nP, n = Pp.n;
   const fl = world.flows.pop, nat = world.states.nation;
-  const refInc = Pp.ref.income > 0 ? Pp.ref.income : 0;
   const k = mf / 12;
   const wm = workMortality(world, tables, M);   // working conditions (V3 building mortality): 0 unless a method step carries it
   for (let s = 0; s < S; s++) {
@@ -119,9 +125,11 @@ export function month(ctx, I, C, mf) {
       const c = M.prof[p];
       const pfe = pinOf(world, tables, 'fed', s, p);
       const fE = pfe !== undefined ? pfe : world.households.fE ? world.households.fE[g] : 1, hunger = starvation(fE);   // V3 starvation_penalty: births x, deaths x
-      const pr = pinOf(world, tables, 'r', s, p);
-      const r = pr !== undefined ? pr : refInc > 0 ? I.realIncome[g] / refInc : 1;
-      const B = POP.B0 * hunger.births * (1 - POP.LIT_B * Pp.lit[g]) * (1 - POP.CITY_B * cs) * fI(r) * frontier * c.births;
+      // standard of living in V3 points (hunger lowers it); a group with no spending level yet sits at V3's equilibrium SoL
+      const ps = pinOf(world, tables, 'sol', s, p);
+      const sol = ps !== undefined ? ps : (world.households.wl?.[g] > 0 ? solOf(world, g) : G.EQ_SOL);
+      // per thousand a year: V3's monthly rate x 12,000
+      const B = v3Birth(sol) * 12000 * hunger.births * (1 - POP.LIT_B * Pp.lit[g]) * (1 - POP.CITY_B * cs) * frontier * c.births;
       let births = B / 1000 * N * k;
       // city death factor (s.5.3): city groups (1.25 - 0.25 cov)(1 + 0.2 slumShare); servants by svCity; country 1
       const cityF = POP.CITY_D - POP.COVER_D * cov;
@@ -130,10 +138,8 @@ export function month(ctx, I, C, mf) {
         const slumShare = N > 0 ? Pp.slum[g] / N : 0;
         fC = cityF * (1 + slumK * slumShare);
       } else if (c.city === 'sv') fC = C.svCity[s] * cityF + (1 - C.svCity[s]);
-      // deaths follow the standard of living, not the food eaten (a group with no spending level yet: factor 1)
-      const ps = pinOf(world, tables, 'sol', s, p);
-      const sol = ps !== undefined ? ps : (world.households.wl?.[g] > 0 ? solOf(world, g) : -1);
-      const D = Math.max(POP.DMIN, POP.D0 * (sol >= 0 ? fS(sol) : 1) * hunger.deaths * health * fC) * (1 + wm[g]);
+      // deaths follow the standard of living, not the food eaten (V3 mortality by SoL x starvation x our factors)
+      const D = v3Mortality(sol) * 12000 * hunger.deaths * health * fC * (1 + wm[g]);
       Pp.dRate[g] = D;
       const d = [0, 0, 0];
       let deaths = 0;

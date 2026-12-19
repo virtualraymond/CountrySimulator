@@ -12,7 +12,7 @@ import { takeOut, familyTake } from './move.js';
 import { HOLDER } from '../money.js';
 import { payAcross } from '../trade/tariffs.js';
 import { solOf } from '../people.js';
-import { P10 } from '../labour/params.js';
+import { BASKET_WL } from '../labour/params.js';
 import { regionProspects, yearOf } from './abroad.js';
 
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -21,7 +21,7 @@ const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 export const DISTRESS = Object.freeze({
   WEEKS: 8,            // weeks below Subsistence before people leave
   RATE: 0.005,         // share of the group a month at full distress
-  SUBSISTENCE: P10.WL_PER, // Subsistence standard of living = basket 1 = 24.75 levels
+  SUBSISTENCE: BASKET_WL[0], // Subsistence standard of living = the Subsistence basket = V3 wealth 5 (SOL_STARVING_THRESHOLD 5)
 });
 
 /** ensure(world, tables): the counters (created on first use so older worlds and saves keep working). */

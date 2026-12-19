@@ -96,7 +96,7 @@ test('investment: land buildings and others share one hurdle (no land cut); a ne
   assert.ok(cs.every((c) => inv.placeHold(c) !== 'no_imports'));
 });
 
-test('distress emigration: 8 weeks below Subsistence, up to 0.5% a month scaled by the shortfall; heads and cash conserved', () => {
+test('distress emigration: 8 weeks below Subsistence (V3 SoL 5), up to 0.5% a month scaled by the shortfall; heads and cash conserved', () => {
   const sim = createSim({ tables: T5, tablesHash: 'x', seed: '1', startYear: 1836 });
   const w = sim.world, M = meta(T5), S = (id) => T5.states.index.get(id);
   w.pop.n.fill(0);
@@ -105,7 +105,7 @@ test('distress emigration: 8 weeks below Subsistence, up to 0.5% a month scaled 
   syncTotals(w);
   runWeek(sim);
   w.households.cash[G] = 50000;
-  w.households.wl = new Float64Array(w.households.heads.length).fill(99); w.households.wl[G] = 10;   // sol 10 < 24.75
+  w.households.wl = new Float64Array(w.households.heads.length).fill(99); w.households.wl[G] = 3;   // sol 3 < 5 (V3 wealth 5, the Subsistence basket)
   w.pop.ref.handWage = 1;
   const ctx = { tables: T5, world: w, rng: sim.rng, date: dateOf(3, 1836), scratch: {}, reasons: [], reason(r) { this.reasons.push(r); }, alert() {} };
   const mf = 4 * 12 / 52;

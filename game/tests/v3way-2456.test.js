@@ -29,15 +29,15 @@ const mock = (wl, fE, famine = 0) => ({
   dims: { nStates: 1 },
 });
 
-test('s4: sol = wl - 50 (1 - fE), clamped, phi = sol / wl scales lsr', () => {
-  near(solOf(mock(60, 1), 0), 60);
-  near(solOf(mock(60, 0.8), 0), 50);
-  near(solOf(mock(10, 0.5), 0), 0);                    // clamped at 0
-  near(solOf(mock(90, 0.9, 1), 0), 85);                // no famine cap (Victoria 3 has none): hunger acts through fE alone
-  assert.equal(famineFactor(mock(60, 1), 0), 1);
-  near(famineFactor(mock(60, 0.8), 0), 50 / 60);
+test('s4: sol = wl - 10 (1 - fE), clamped, phi = sol / wl scales lsr', () => {
+  near(solOf(mock(15, 1), 0), 15);
+  near(solOf(mock(15, 0.8), 0), 13);
+  near(solOf(mock(3, 0.5), 0), 0);                     // clamped at 0
+  near(solOf(mock(20, 0.9, 1), 0), 19);                // no famine cap (Victoria 3 has none): hunger acts through fE alone
+  assert.equal(famineFactor(mock(15, 1), 0), 1);
+  near(famineFactor(mock(15, 0.8), 0), 13 / 15);
   assert.equal(famineFactor(mock(0, 0.5), 0), 1);
-  near(famineFactor(mock(80, 0.9, 1), 0), 75 / 80);
+  near(famineFactor(mock(20, 0.9, 1), 0), 19 / 20);
 });
 
 test('s4: weekly fed share moves 25% toward the fill; the standard falls with it', async () => {

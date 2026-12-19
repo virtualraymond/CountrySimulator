@@ -15,7 +15,7 @@ import { privateFrac } from '../finance/shares.js';
 import { CONSTRUCTION } from '../finance/construction.js';
 import {
   labourParams, KEEP, RISE, STICKY, SHARE, HIRE_NOTE, WAGE_NOTE, SERVANT_CAP_MULT, COMBINATION_SHARE,
-  WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10, DEP,
+  WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10, DEP, levelOfCost,
 } from './params.js';
 import { absorb, toPlot, plotWorkers, landOf, sumPlots, capPlots, settle, moveFamilies, freePeasants, refreshLand } from './plots.js';
 import { landReformOf, trackLandReform } from './landReform.js';
@@ -384,21 +384,13 @@ export function pinOf(world, bd) {
  * payLevel(H, g, pay) -> the wealth level (0..WL_MAX, fractional) one worker family of group g affords on pay a week
  * (owner answer M1 of 16 Dec 2026, AUDIT-labour L1): spendable Y = pay - payS_g x max(0, pay - payB_g) (the group's
  * saving rule per worker), λ = the basket position of Y on the group's four table baskets per worker payC_g (as
- * households.levelOf), level = WL_PER x λ. -1 while the group has no baskets yet (no heads or no workers last week).
+ * households.levelOf), as a Victoria 3 wealth level (labour/params.js levelOfCost). -1 while the group has no baskets yet (no heads or no workers last week).
  */
 export function payLevel(H, g, pay) {
   const C = H.payC, o = g * 4;
   if (!C || !(C[o] > 0)) return -1;
   const Y = Math.max(0, pay - (H.payS?.[g] ?? 0) * Math.max(0, pay - (H.payB?.[g] ?? 0)));
-  let lam = 4;
-  if (Y < C[o]) lam = Y / C[o];
-  else {
-    for (let k = 0; k < 3; k++) {
-      const a = C[o + k], c = C[o + k + 1];
-      if (Y < c) { lam = k + 1 + (c > a ? (Y - a) / (c - a) : 1); break; }
-    }
-  }
-  return Math.min(P10.WL_MAX, P10.WL_PER * lam);
+  return levelOfCost(C, Y, o);
 }
 
 /** payRho(H, g, pay) -> payLevel ÷ (WAGE_TARGET x the group's expected level) (M1; the group's rho until it has baskets). */

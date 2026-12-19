@@ -7,7 +7,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import { dateOf, hashWorld, makeBuilding } from '../core/state.js';
 import { HOLDER, moneyTotal } from '../core/money.js';
 import { HOOKS } from '../core/hooks.js';
-import { fI, famineWeek, month as vitalMonth } from '../core/pop/vital.js';
+import { v3Birth, v3Mortality, famineWeek, month as vitalMonth } from '../core/pop/vital.js';
 import { read } from '../core/pop/inputs.js';
 import { update as cityUpdate } from '../core/pop/city.js';
 import { moveGroup, familyTake } from '../core/pop/move.js';
@@ -40,21 +40,30 @@ function ctxOf(sim, week = 3) {
 }
 const MF4 = 4 * 12 / 52;
 
-test('factors: fI (DE15); the famine-side factors are in famine-v3.test.js', () => {
-  near(fI(1), 1); near(fI(0), 1.05); near(fI(0.8), 1.02); near(fI(1.5), 0.9); near(fI(2.5), 0.75); near(fI(3), 0.7); near(fI(9), 0.6);
+// Victoria 3 "Pop Growth Constants" (common/defines/00_defines.txt): births 0.0045 a month (54 per thousand a year) up to SoL 10,
+// falling to 0.0006 at SoL 25; mortality 0.0055 at SoL 0, 0.0045 at SoL 5, 0.35 x the birthrate at SoL 15, 0.00045 from SoL 25.
+test('factors: v3Birth / v3Mortality follow V3 base birthrate and mortality by standard of living', () => {
+  const B15 = 0.0045 + 5 * (0.0006 - 0.0045) / 15, M15 = 0.35 * B15;      // birthrate at SoL 15 (linear 10 -> 25), mortality there
+  for (const s of [0, 5, 10]) near(v3Birth(s), 0.0045);
+  near(v3Birth(15), B15); near(v3Birth(17.5), 0.0045 + 7.5 * (0.0006 - 0.0045) / 15); near(v3Birth(25), 0.0006); near(v3Birth(60), 0.0006);
+  near(v3Birth(10) * 12000, 54);                                          // 54 per thousand a year
+  near(v3Mortality(0), 0.0055); near(v3Mortality(2.5), 0.005); near(v3Mortality(5), 0.0045);
+  near(v3Mortality(10), (0.0045 + M15) / 2); near(v3Mortality(15), M15);
+  near(v3Mortality(20), (M15 + 0.00045) / 2); near(v3Mortality(25), 0.00045); near(v3Mortality(99), 0.00045);
+  for (let s = 0; s < 30; s += 0.5) assert.ok(v3Mortality(s + 0.5) <= v3Mortality(s) && v3Birth(s + 0.5) <= v3Birth(s), `non-increasing at ${s}`);
 });
 
-test('vital: one 4-week month of births, deaths and ageing (s.5.2-5.5; base births 46, deaths 21 since 17 Dec 2026)', () => {
+test('vital: one 4-week month of births, deaths and ageing (s.5.2-5.5; V3 rates at SoL 30: births 0.0006, deaths 0.00045 a month)', () => {
   const sim = fresh({ 't5_a2:farmers': [370, 560, 70] });
   const w = sim.world;
-  w.pop.pin = { fed: { '*': 1 }, sol: { '*': 30 }, lit: { '*': 0.15 }, r: { '*': 1 }, cityShare: { '*': 0 } };
+  w.pop.pin = { fed: { '*': 1 }, sol: { '*': 30 }, lit: { '*': 0.15 }, cityShare: { '*': 0 } };
   const ctx = ctxOf(sim);
   const I = read(ctx);
   const C = cityUpdate(ctx, I, MF4);
   vitalMonth(ctx, I, C, MF4);
-  const k = MF4 / 12, B = 46 * (1 - 0.25 * 0.15);
+  const k = MF4 / 12, B = 0.0006 * 12000 * (1 - 0.25 * 0.15), Dr = 0.00045 * 12000;   // per thousand a year
   const births = B / 1000 * 1000 * k;
-  const d = [1.5 * 21 / 1000 * 370 * k, 0.4 * 21 / 1000 * 560 * k, 3.1 * 21 / 1000 * 70 * k];
+  const d = [1.5 * Dr / 1000 * 370 * k, 0.4 * Dr / 1000 * 560 * k, 3.1 * Dr / 1000 * 70 * k];
   const fl = w.flows.pop, s = S('t5_a2');
   near(fl[s * 8 + 0], births); near(fl[s * 8 + 1], d[0] + d[1] + d[2]);
   const c1 = 370 - d[0], w1 = 560 - d[1], o1 = 70 - d[2];
@@ -68,9 +77,9 @@ test('vital: one 4-week month of births, deaths and ageing (s.5.2-5.5; base birt
 test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts births', () => {
   const sim = fresh({ 't5_a1:farmers': [370, 560, 70], 't5_b3:farmers': [370, 560, 70] });
   const w = sim.world;
-  w.pop.pin = { fed: { t5_a1: 0.3, t5_b3: 1 }, sol: { t5_a1: 0, t5_b3: 30 }, lit: { '*': 0 }, r: { '*': 1, t5_b3: 0 }, cityShare: { '*': 0 } };   // sol 0: death factor 4
-  w.nations.health[1] = 0.3;                         // b3: D = max(9, 21 x 0.3) = 9; births 46 x 1.05 x 1.10 (frontier)
-  w.pop.freeLand[S('t5_b3')] = 1000;                 //   = 46.2 a thousand: births - deaths above +3% -> births cut
+  w.pop.pin = { fed: { t5_a1: 0, t5_b3: 1 }, sol: { t5_a1: 0, t5_b3: 10 }, lit: { '*': 0 }, cityShare: { '*': 0 } };   // a1 sol 0, starving: births 54 x (1 - SEVERE_BIRTH), deaths 66 x (1 + SEVERE_DEATH) a thousand
+  w.nations.health[1] = 0.3;                         // b3 at SoL 10: births 54 x 1.10 (frontier) = 59.4 a thousand, deaths 0.00281 x 12000 x 0.3 = 10.1:
+  w.pop.freeLand[S('t5_b3')] = 1000;                 //   births - deaths above +3% -> births cut
   const ctx = ctxOf(sim);
   const I = read(ctx);
   vitalMonth(ctx, I, cityUpdate(ctx, I, MF4), MF4);
@@ -78,7 +87,7 @@ test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts birth
   const s1 = S('t5_a1'), s0 = S('t5_b3');
   near(fl[s1 * 8] - fl[s1 * 8 + 1], -0.04 * 1000 * k);
   near(fl[s0 * 8] - fl[s0 * 8 + 1], 0.03 * 1000 * k);
-  assert.equal(w.pop.dRate[g('t5_b3', 'fm')], 9);
+  near(w.pop.dRate[g('t5_b3', 'fm')], 12000 * (0.0045 + 0.5 * (0.35 * (0.0045 + 5 * (0.0006 - 0.0045) / 15) - 0.0045)) * 0.3);
 });
 
 test('famine (V3): a state flips on when 35% of its people starve and 15% severely, off the week it does not (s.5.4)', () => {

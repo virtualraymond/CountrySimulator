@@ -134,7 +134,8 @@ test('B2: the treasury\'s own store order takes the staple -> stop it; fed recov
     return { fed0, fed1: X.fed(s) };
   };
   const a = await run(true), b = await run(false);
-  assert.ok(a.fed1 > 0.95 && a.fed1 > a.fed0 + 0.5, `with the order stopped fed ${a.fed0.toFixed(2)} -> ${a.fed1.toFixed(2)}`);
+  // 19 Dec 2026: no wealth 0 (V3 wealth_1..99), so fed falls gradually and is caught near 0.6, not after a crash
+  assert.ok(a.fed1 > 0.95 && a.fed1 > a.fed0 + 0.3, `with the order stopped fed ${a.fed0.toFixed(2)} -> ${a.fed1.toFixed(2)}`);
   assert.ok(b.fed1 < 0.2, `left alone it stays down (${b.fed1.toFixed(2)})`);
 });
 
