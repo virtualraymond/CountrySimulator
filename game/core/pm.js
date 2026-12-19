@@ -97,6 +97,24 @@ export function fuelSwitch(tables, from, to) {
   return any;
 }
 
+/**
+ * priceSwitch(tables, from, to) -> true when owners may move from mix `from` to mix `to` on price: every group that differs is
+ * the secondary group (luxury furniture on or off, as Victoria 3's AI switches production methods by profit; Raymond 18 Dec
+ * 2026) or a fuel choice (fuelSwitch). Ladders (technique, labour) move only at a tech unlock.
+ */
+export function priceSwitch(tables, from, to) {
+  const p = partsOf(tables, from), q = partsOf(tables, to);
+  if (!p || !q || p.type !== q.type) return false;
+  let any = false;
+  for (const g of GROUPS) {
+    if (p[g] === q[g]) continue;
+    if (g === 'secondary') any = true;
+    else if (g === 'technique' && techniqueRow(tables, p.technique)?.fuel && techniqueRow(tables, q.technique)?.fuel) any = true;
+    else return false;
+  }
+  return any;
+}
+
 /** idOf(tables, parts) -> the method id of a mix: the technique id when every other group is on its default step. */
 export function idOf(tables, p) {
   let id = p.technique;

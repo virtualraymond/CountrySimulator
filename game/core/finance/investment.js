@@ -10,7 +10,7 @@ import { hasTech, GATE } from './centralbank.js';
 import { HOLDER, pay } from '../money.js';
 import { recipeOf, recipeById, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
 import { mixLock } from '../research/gates.js';
-import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver, fuelSwitch } from '../pm.js';
+import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver, priceSwitch } from '../pm.js';
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
 import { goodShortage } from '../market/shortage.js';
 import { baseOf, listServices, openCap, mothCap } from '../state.js';
@@ -1499,8 +1499,8 @@ function rampWeeks(world, tables, site) {
  * today's wages and prices (marginWeek, current vs alternative; owners do not foresee other switchers) over the cost
  * per level = the equipment bill at today's prices + the ramp's lost output (output 50% rising to 100% over R months
  * loses (1 - RAMP_START) / 2 of R months of the new method's output). ret = gain / cost; kept when it beats the rate
- * `need`. One candidate per building (its best method). Only fuel choices (pm.js fuelSwitch; Raymond 18 Dec 2026): every
- * other step moves once, at the tech unlock (upgradeOnUnlock), so owners never flip a ladder back and forth on price.
+ * `need`. One candidate per building (its best method). Only fuel and secondary-group choices (pm.js priceSwitch; Raymond 18 Dec
+ * 2026): every other step moves once, at the tech unlock (upgradeOnUnlock), so owners never flip a ladder back and forth on price.
  * The 8-week lock, a retool under way and a method the player set (bd.playerMethod) keep a building out.
  */
 export function switchCandidates(ctx, n, need) {
@@ -1526,7 +1526,7 @@ export function switchCandidates(ctx, n, need) {
     let best = null;
     for (const a of alts) {
       if (a.recipe === cur || a.id === bd.method) continue;
-      if (!fuelSwitch(tables, bd.method, a.id)) continue;   // a ladder step waits for its tech unlock (upgradeOnUnlock)
+      if (!priceSwitch(tables, bd.method, a.id)) continue;   // a ladder step waits for its tech unlock (upgradeOnUnlock)
       if (needsRiver(tables, a.id) && !hasRiver(tables, bd.state)) continue;   // a water wheel needs a river in the state
       const gain = (marginOf(bd.state, a.recipe) - curM) * 52;
       if (!(gain > 0)) continue;

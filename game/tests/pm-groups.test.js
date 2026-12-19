@@ -11,7 +11,7 @@ import { HOLDER } from '../core/money.js';
 import { recipeOf, recipeById } from '../core/production.js';
 import { mixLock, stepOpen } from '../core/research/gates.js';
 import * as investment from '../core/finance/investment.js';
-import { partsOf, idOf, composeRow, legalMixes, gateFailures, gateText, canonical, stepsOf, techniqueRow, needsRiver, hasRiver, GROUPS, fuelSwitch } from '../core/pm.js';
+import { partsOf, idOf, composeRow, legalMixes, gateFailures, gateText, canonical, stepsOf, techniqueRow, needsRiver, hasRiver, GROUPS, fuelSwitch, priceSwitch } from '../core/pm.js';
 import { unlockOptions } from '../core/research/automethods.js';
 import { BANDS, W0, TECH_GAIN, RAW_BUILDINGS, RAW_OUTPUT, STAFF_PER_LEVEL, SPEC, V, V3P, V3G } from '../tools/methods-gen.js';
 
@@ -276,7 +276,7 @@ test('a step not yet known is locked by its tech; no gate follows it (stepOpen /
   assert.equal(mixLock(w, tables, 0, 'coalmine.pick_and_basket+coalmine.labour.3'), null, 'no gate: once the tech is known the step is open with its fuel');
 });
 
-test('owners\' choice (18 Dec 2026): on price only fuel choices; a labour step comes at its tech unlock, and only when it pays', () => {
+test('owners\' choice (18 Dec 2026): on price only fuel and secondary choices; a labour step comes at its tech unlock, and only when it pays', () => {
   const sim = createSim({ tables, seed: 'pmg3', startYear: 1836 }), w = sim.world, b = farmOf(sim), bd = w.buildings[b];
   const n = w.states.nation[bd.state];
   KNOW_ALL(w);
@@ -291,7 +291,7 @@ test('owners\' choice (18 Dec 2026): on price only fuel choices; a labour step c
     w.labour.wage[bd.state * nProf + fh] = wageNow * k;
     for (const c of cands()) {
       assert.equal(gateFailures(tables, partsOf(tables, c.alt.id)).length, 0, `${c.alt.id} is gate-legal`);
-      assert.ok(fuelSwitch(tables, bd.method, c.alt.id), `x${k} wage: ${bd.method} -> ${c.alt.id} is only a fuel choice`);
+      assert.ok(priceSwitch(tables, bd.method, c.alt.id), `x${k} wage: ${bd.method} -> ${c.alt.id} is only a fuel or secondary choice`);
     }
   }
   // the labour steps' techs are learned: the owners decide once, at this week's wage

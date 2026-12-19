@@ -30,3 +30,26 @@ test('start furniture works run luxury furniture; an old Cabinet makers id is th
   const fw = w.buildings.filter((b) => b.type === 'furniture' && !b.closed);
   assert.ok(fw.length > 0 && fw.every((b) => partsOf(tables, b.method).secondary === LUX), fw.map((b) => b.method).join(', '));
 });
+
+test('owners switch luxury furniture on and off on price (as Victoria 3\'s AI), never a ladder step', async () => {
+  const { switchCandidates } = await import('../core/finance/investment.js');
+  const { ECON } = await import('../core/state.js');
+  const { HOLDER } = await import('../core/money.js');
+  const { priceSwitch } = await import('../core/pm.js');
+  const sim = createSim({ tables, seed: 'lux-switch', startYear: 1836 }), w = sim.world, nG = w.dims.nGoods;
+  const b = w.buildings.findIndex((x) => x.type === 'furniture' && !x.closed && x.capacity > 0);
+  const bd = w.buildings[b], n = w.states.nation[bd.state];
+  w.nations.econ[n] = ECON.MARKET; bd.ownerType = HOLDER.OWNERS; delete bd.playerMethod; w.week = 20;
+  const ctx = { world: w, tables, rng: sim.rng, scratch: {}, reason() {}, alert() {}, issue() {} };
+  const lux = tables.goods.index.get('luxury_furniture'), fur = tables.goods.index.get('furniture');
+  const setP = (l, f) => { for (let s = 0; s < w.dims.nStates; s++) for (const M of [w.markets.price, w.markets.pe]) { M[s * nG + lux] = l * w.markets.base[s * nG + lux]; M[s * nG + fur] = f * w.markets.base[s * nG + fur]; } };   // owners read the expected price
+  const pick = () => switchCandidates(ctx, n, -Infinity).find((c) => c.b === b);
+  const tech = partsOf(tables, bd.method).technique;
+  bd.method = tech; setP(1.75, 0.5);                                  // plain, luxury dear: switch on
+  let c = pick();
+  assert.equal(c && partsOf(tables, c.alt.id).secondary, LUX, `turns luxury on (${c?.alt.id})`);
+  assert.ok(priceSwitch(tables, bd.method, c.alt.id) && partsOf(tables, c.alt.id).technique === tech, 'same technique');
+  bd.method = `${tech}+${LUX}`; setP(0.25, 1.75);                     // luxury on, luxury cheap: switch off
+  c = pick();
+  assert.equal(c && partsOf(tables, c.alt.id).secondary, 'furniture.secondary.none', `turns luxury off (${c?.alt.id})`);
+});

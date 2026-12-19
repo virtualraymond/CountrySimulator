@@ -22,8 +22,10 @@ test('a state without the type: the candidate is valued on the method it opens o
   const n = w.states.nation[s];
   // luxury furniture dear, plain furniture cheap, in every state (one market or many)
   for (let i = 0; i < w.dims.nStates; i++) {
-    w.markets.price[i * nG + lux] = 1.75 * w.markets.base[i * nG + lux];
-    w.markets.price[i * nG + fur] = 0.5 * w.markets.base[i * nG + fur];
+    for (const M of [w.markets.price, w.markets.pe]) {   // owners read the expected price
+      M[i * nG + lux] = 1.75 * w.markets.base[i * nG + lux];
+      M[i * nG + fur] = 0.5 * w.markets.base[i * nG + fur];
+    }
   }
   const m = openingMethod(w, tables, n, 'furniture', s);
   assert.equal(partsOf(tables, m)?.secondary, 'furniture.secondary.luxury_furniture', `opens with luxury furniture on (${m})`);
