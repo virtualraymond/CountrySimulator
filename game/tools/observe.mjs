@@ -27,7 +27,8 @@ const start=performance.now();
 try {
   const run=await runScenarioSpec(spec,hooks);
   if(run.error||meta.weeks.length!==meta.duration)throw Error(run.error||run.text.slice(-600));
-  Object.assign(meta,{pass:run.pass,breaks:run.breaks,final:hashWorld(run.sim.world),ms:Math.round(performance.now()-start)});
+  const {nations,gold,ok}=run.ledger;
+  Object.assign(meta,{ledger:{nations,gold,ok},pass:run.pass,breaks:run.breaks,final:hashWorld(run.sim.world),ms:Math.round(performance.now()-start)});
   writeFileSync(join(dir,'index.json'),JSON.stringify(meta),{flag:'wx'});
   console.log(JSON.stringify({dir,profile,pass:meta.pass,breaks:meta.breaks.length,ms:meta.ms,final:meta.final}));
   if(!run.pass)process.exitCode=1;

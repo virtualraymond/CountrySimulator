@@ -63,7 +63,7 @@ export function totals(frames,o={}) {
         operating:a.revenue-a.wages-a.inputs-(a.royalty??0),weeks:1});
     }
     if(o.building)continue;
-    for(const g of f.groups??[])if(match(g,o))add('group/'+g.state+'/'+g.profession,{heads:g.heads,employed:g.employed,jobless:g.jobless,cash:g.cash,weeks:1});
+    for(const g of f.groups??[])if(match(g,o))add('group/'+g.state+'/'+g.profession,{heads:g.heads,employed:g.employed,jobless:g.jobless,cash:g.cash,wealth:g.wealth,level:g.level,weeks:1});
     for(const n of f.nations??[])if(!o.state&&match(n,o))add('nation/'+n.nation,{treasury:n.treasury,owners:n.owners,room:n.room});
   }
   for(const x of map.values()){

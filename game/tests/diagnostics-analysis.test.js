@@ -36,6 +36,7 @@ test('current use is covered while the refill waits. Trade does not raise local 
   assert.equal(pct(0,0),null);
   assert.deepEqual(differences(x,x),[]);
   assert.ok(differences(new Map(),x).every(r=>r.status==='new'&&r.delta===null));
+  assert.throws(()=>compatible({runtime:'1'},{runtime:'2'}),/runtime/);
   assert.throws(()=>compatible({start:'a'},{start:'b'}),/start/);
 });
 test('opening week is excluded and another level cannot retroactively dilute prior profit',()=>{

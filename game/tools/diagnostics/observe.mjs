@@ -16,15 +16,14 @@ export function order(ctx,b,j) {
   const hh=type===HOLDER.HOUSEHOLDS, tr=type===HOLDER.TRADER;
   const eligible=bid>=b.pStar?posted:hh?posted*bid/b.pStar:0;
   const id=b.bId[j],tag=b.bTag[j],bd=type===HOLDER.BUILDING?w.buildings[id]:null;
-  let current=eligible;
-  if (bd && tag>=0 && eligible>0) {
+  let current=Math.min(eligible,b.bUse?.[j]??eligible);
+  if (bd && tag>=0 && eligible>0 && b.bUse?.[j]==null) {
     const prod=ctx.scratch.prod, input=prod.recipes[id].inputs[tag];
     if (input.item.kind!=='good'||input.item.idx!==b.item) throw Error('Changed input slot');
     const factor=bd.type===CONSTRUCTION&&serviceOf(t)>=0?prod.cpUse?.get(bd.state):1;
     const use=input.perCap*bd.capacity*bd.run*eosMult(w,t,bd)*factor;
     if (!Number.isFinite(use)) throw Error('Missing input use');
     current=Math.min(eligible,use);
-    if (b.bUse && !close(current,Math.min(b.bUse[j],eligible))) throw Error('Recurring order changed');
   }
   return {actor:hh?'household':tr?'trader':bd?bd.type:type===HOLDER.SITE?'site':'store',id,tag,bid,posted,eligible,got,current,
     currentGot:Math.min(got,current),refill:eligible-current,refillGot:Math.max(0,got-current)};
@@ -48,6 +47,8 @@ export function observer(profile,filter,emit,meta={}) {
     meta.axes=Object.fromEntries(["states","goods","nations","professions"].map(k=>[k,t[k]?.rows.map(x=>x.id)]));
     states=t.states.rows.map((s,i)=>({state:s.id,nation:t.nations.rows[w.states.nation[i]].id}));
     LP=labourParams(t);
+    meta.runtime=process.version;
+    meta.axes.needs=LP.needs.list.map(x=>x.id);
     if(econ) rows=watchBuilds(w);
   }
   function onBook(ctx,b) {
@@ -68,7 +69,7 @@ export function observer(profile,filter,emit,meta={}) {
   function onWeek({sim:{world:w,tables:t}},out) {
     const h=w.households, m=w.markets, f=w.flows;
     const frame={week:w.week,money:moneyTotal(w),population:total(h.heads),jobless:total(h.jobless),labour:total(h.labour),
-      financeFlows:out.scratch?.finance?.flows,breaks:out.breaks??[],reasons:full?out.reasons:out.reasons.filter(r=>r.kind==='ai')};
+      breaks:out.breaks??[],reasons:full?out.reasons:out.reasons.filter(r=>r.kind==='ai')};
     if(econ){
       for(const x of orders) {
         const i=x.i;
@@ -77,7 +78,7 @@ export function observer(profile,filter,emit,meta={}) {
       }
       frame.markets=orders;orders=[];
       frame.buildings=w.buildings.flatMap((b,index)=>b.closed||b.into!=null||!match(states[b.state],select)||select.building&&select.building!==b.type?[]:
-        [{...states[b.state],index,id:id(b),levels:levelsOfBuilding(b),...pick(b,'type plot subsidised method capacity run wage emp runPlan inFactor inFill held inStock acct cash loanId shares idleSales hiredWk mothballed')}]);
+        [{...states[b.state],index,id:id(b),levels:levelsOfBuilding(b),...pick(b,'type plot subsidised subsidyWeek method capacity run wage emp runPlan inFactor inFill held inStock acct cash loanId shares idleSales hiredWk mothballed')}]);
       frame.decisions=rows.splice(0);
       for(const row of frame.decisions)for(const d of row.decisions)if(row.source==='owners'&&d.selected){
         const site=w.sites[d.site];
@@ -94,6 +95,8 @@ export function observer(profile,filter,emit,meta={}) {
       frame.sites=w.sites.filter(s=>!s.done&&!s.abandoned&&match(states[s.state],select)).map(s=>({...states[s.state],identity:id(s),...pick(s,'type size workDone crewWeeks cost equity loan spent cpLast owner want got')}));
       frame.routes=(w.trade?.routes??[]).map((r,index)=>({index,identity:id(r),...pick(r,'src dst good flow target order bought waiting margin landed costUnit freightUnit')}));
       frame.tradeCash=w.trade?.cash;
+      frame.hiring=pick(out.scratch?.emp,'req got');
+      frame.bankFlows=pick(f,'bankOp bankCross subsist metalMade');
     }
     if(population) {
       frame.groups=[];
@@ -101,8 +104,9 @@ export function observer(profile,filter,emit,meta={}) {
         const g=s*LP.nP+p;
         frame.groups.push({...states[s],profession:t.professions?.rows[p]?.id??p,heads:h.heads[g],
           employed:h.employed[g],plot:h.onPlot?.[g]??0,workers:workers(w,LP,s,p),labourForce:!!LP.WP[p],jobless:LP.WP[p]?joblessOf(w,LP,s,p):0,
-          cash:h.cash[g],income:h.incE?.[g],level:h.level?.[g],literacy:w.pop?.lit?.[g]});
+          cash:h.cash[g],income:h.incE?.[g],level:h.level?.[g],wealth:h.wl?.[g],literacy:w.pop?.lit?.[g]});
       }
+      // Actual expenditure in state-major, need-minor order, allocated during settlement.
       frame.needSpend=h.needSpend;
       if(full||profile==='population'){frame.households=h;frame.labourState=w.labour;frame.people=w.pop}
     }

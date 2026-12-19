@@ -5,7 +5,7 @@ import { gzipSync, gunzipSync } from 'node:zlib';
 import { parseArgs } from 'node:util';
 import { createHash } from 'node:crypto';
 
-export const schema = 1;
+export const schema = 2;
 export const digest = data => createHash('sha256').update(data).digest('hex');
 export function args(usage, argv = process.argv.slice(2)) {
   const options = {};
@@ -65,7 +65,7 @@ export function dataset(path) {
 }
 export const match=(x,o)=> (!o.state||x.state===o.state)&&(!o.nation||x.nation===o.nation);
 export function compatible(a,b) {
-  const mismatch=['schema','scenario','start','tables','duration','profile','selection'].filter(k=>a[k]!==b[k]);
+  const mismatch=['schema','runtime','scenario','start','tables','duration','profile','selection'].filter(k=>a[k]!==b[k]);
   if (mismatch.length) throw Error('Incomparable datasets: '+mismatch.join(', '));
 }
 export const close=(a,b)=>Math.abs(a-b)<=1e-7*Math.max(1,Math.abs(a),Math.abs(b));
