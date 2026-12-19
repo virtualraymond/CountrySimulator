@@ -123,9 +123,9 @@ const SETTINGS = () => `<div class="set-row"><span class="set-l">${icon('gear')}
   <button type="button" data-uisize="1" title="larger">+</button> <b>${pct(uiSize())}</b>
   <button type="button" data-uisize="reset" title="back to 100%">Reset</button></span></div>
   <p class="set-note set-cap">${capText()}</p>
-  <p class="set-note">Scales the panels, bars, tooltips and dialogs. 100% fits the interface to your window; it is saved for next time.</p>`;
+  <p class="set-note">Scales the panels, bars, tooltips and dialogs. 100% fits the interface to your window; it is saved for next time. Keys: Ctrl + = / − / 0.</p>`;
 const openSettings = () => openDialog({ title: 'Settings', icon: 'gear', body: SETTINGS(), actions: [{ label: 'Close', icon: 'check' }] });
-const HELP = () => `<p>${icon('gear')} Interface size: <b>Settings</b> (gear at the foot of the left rail)</p><p>${icon('pause')} <b>Space</b> pause or run · ${icon('close')} <b>Escape</b> close · ${icon('help')} <b>?</b> or <b>H</b> this help</p>
+const HELP = () => `<p>${icon('gear')} Interface size: <b>Settings</b> (gear at the foot of the left rail) or <b>Ctrl</b> + <b>=</b> / <b>−</b> / <b>0</b></p><p>${icon('pause')} <b>Space</b> pause or run · ${icon('close')} <b>Escape</b> close · ${icon('help')} <b>?</b> or <b>H</b> this help</p>
   <p>${icon('map')} <b>V</b> next map mode in the group · <b>Shift+V</b> next group · <b>+</b> / <b>−</b> zoom</p>
   <p>${icon('state')} <b>[</b> / <b>]</b> previous / next of your states · <b>Enter</b> opens the focused item</p>
   <p>${icon('info')} Hover an underlined number for its ledger; click it to pin it in the Explain drawer.</p>`;
@@ -443,6 +443,14 @@ async function boot() {
     if (!e.repeat) setSpeed(speed === 0 ? lastSpeed : 0);
   }, true);
   window.addEventListener('keyup', (e) => { if (isSpace(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);   // a focused button clicks on Space's keyup
+
+  window.addEventListener('keydown', (e) => {   // Ctrl/Cmd + = - 0: interface size; browser zoom would be undone by the automatic scale (kit/scale.js)
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const d = e.key === '=' || e.key === '+' ? 1 : e.key === '-' || e.key === '_' ? -1 : e.key === '0' ? 0 : null;
+    if (d === null) return;
+    e.preventDefault();
+    setUiSize(d === 0 ? 1 : uiSize() + d * SIZE_STEP); syncSize(document.querySelector('.uisz'));
+  }, true);
 
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
