@@ -25,6 +25,7 @@ import { P10, depositShare, labourParams } from './labour/params.js';
 import { cottageOf, subsistOf, plotWorkers } from './labour/plots.js';
 import { CONSTRUCTION, serviceOf, noteSectorBid, siteRate } from './finance/construction.js';
 import { composeRow, stapleMaker } from './pm.js';
+import { eosMult } from './scale.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
 const MONTH_TO_WEEK = 12 / 52;
@@ -366,7 +367,7 @@ export const MIN_THROUGHPUT = 0.5;
 export function inputFactor(world, tables, bd, r, scale = 1) {
   const shortages = [];
   let factor = 1;
-  const running = bd.capacity * bd.run * scale;
+  const running = bd.capacity * bd.run * scale * eosMult(world, tables, bd);   // x economy of scale (scale.js): goods scale with throughput
   for (let i = 0; i < r.inputs.length; i++) {
     const x = r.inputs[i];
     if (!(x.perCap > 0)) continue;
@@ -394,7 +395,7 @@ const itemId = (tables, it) => (it.kind === 'good' ? tables.goods.rows[it.idx].i
 function useInputs(ctx, bd, r, scale, factor) {
   const { world, tables } = ctx;
   if (!(factor > 0)) return;
-  const running = bd.capacity * bd.run * scale;
+  const running = bd.capacity * bd.run * scale * eosMult(world, tables, bd);   // x economy of scale (scale.js)
   for (const x of r.inputs) {
     if (x.item.kind !== 'good' || !(x.perCap > 0)) continue;
     const take = Math.min(x.perCap * running * factor, stocks.inOf(tables, bd, x.item.idx));
@@ -452,7 +453,7 @@ export function initStocks(world, tables) {
   const cover = coverOf(tables), never = stocks.neverStored(tables), fa = world.markets.flowAvg;
   for (const bd of world.buildings) {
     if (bd.plot) continue;
-    const r = recipeOf(tables, bd), open = openCap(bd);
+    const r = recipeOf(tables, bd), open = openCap(bd) * eosMult(world, tables, bd);   // goods per week: x economy of scale (scale.js)
     for (const o of r.outputs) {
       if (o.item.kind !== 'good') continue;
       const g = o.item.idx, id = tables.goods.rows[g].id;
@@ -585,7 +586,7 @@ export function salesShare(world, tables, bd) {
   let best = 0, any = false;
   for (const o of r.outputs) {
     if (o.item.kind !== 'good') return 1;
-    let full = o.perCap * bd.capacity * world.mods.output[s * nG + o.item.idx];
+    let full = o.perCap * bd.capacity * eosMult(world, tables, bd) * world.mods.output[s * nG + o.item.idx];
     if (r.yieldApplies) full *= yieldOf(world, tables, s);
     if (!(full > 0)) continue;
     any = true;
@@ -617,7 +618,7 @@ export function postSells(ctx, book, s, g) {
     if (bd.plot) { plotSell(ctx, book, b, g); continue; }
     const o = r.outputs.find((x) => x.item.kind === 'good' && x.item.idx === g);
     const factor = postingFactor(ctx, P, bd, r, b);
-    let made = o.perCap * bd.capacity * bd.run * factor * mod;
+    let made = o.perCap * bd.capacity * bd.run * factor * mod * eosMult(world, tables, bd);   // x economy of scale (scale.js)
     if (r.yieldApplies) made *= yieldOf(world, tables, s);
     const om = HOOKS.outMult(world, s, b);           // P5-politics unrest / laws (1 = none)
     if (om !== 1) made *= om;
@@ -750,7 +751,7 @@ export function postBuys(ctx, book, s, idx, isService) {
   for (const [b, tag, perCap] of list) {
     const bd = world.buildings[b], r = P.recipes[b];
     if (tag !== -2 && stopped(world, b)) { if (tag >= 0) bd.inFill[tag] = 1; continue; }   // a struck building orders no inputs
-    const running = bd.capacity * bd.run;
+    const running = bd.capacity * bd.run * eosMult(world, ctx.tables, bd);   // x economy of scale (scale.js): inputs scale with throughput
     let qty = tag === -2 ? ctx.scratch.carting[b] : perCap * running;
     const sec = tag >= 0 && isSector(ctx.tables, bd);
     if (sec) qty *= cpUse(ctx, P, s);                    // the construction sector buys materials only for the points wanted from it
@@ -784,7 +785,7 @@ export function postServiceSells(ctx, book, s, k) {
     const bd = world.buildings[b], r = P.recipes[b];
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
     const factor = postingFactor(ctx, P, bd, r, b);
-    const q = o.perCap * bd.capacity * bd.run * factor * (isSector(ctx.tables, bd) ? cpUse(ctx, P, s) : 1) * HOOKS.blocOut(world, ctx.tables, bd);   // x Power Bloc principles on ports, wagon yards, railways
+    const q = o.perCap * bd.capacity * bd.run * factor * eosMult(world, ctx.tables, bd) * (isSector(ctx.tables, bd) ? cpUse(ctx, P, s) : 1) * HOOKS.blocOut(world, ctx.tables, bd);   // x Power Bloc principles on ports, wagon yards, railways
     if (q > 0) bd.acct.madeVal = (bd.acct.madeVal ?? 0) + q * (world.services.pe?.[s * P.nK + k] ?? 0);
     book.addSellAt(HOLDER.BUILDING, b, q, -1, q);   // a service shelf is this week's capacity; its normal output is that capacity
   }

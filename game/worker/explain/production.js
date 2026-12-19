@@ -5,6 +5,7 @@ import { recipeOf } from '../../core/production.js';
 import { listServices } from '../../core/state.js';
 import { blocInfo } from './blocfx.js';
 import { blocOutKey } from '../../core/stages/politics.js';
+import { eosView } from '../../core/scale.js';
 
 /** bname(t, bd) -> "Grain farm in Elelard" for titles (ids stay in links). */
 const bname = (t, bd) => `${t.buildings?.rows?.[t.buildings.index.get(bd.type)]?.name ?? bd.type} in ${t.states.rows[bd.state]?.name ?? bd.state}`;
@@ -40,6 +41,11 @@ function buse(env, args, id) {
   lines.push(info('factor', 'Throughput · the lowest input delivered', 'gauge', factor, { unit: 'pct' }));
   const bk = blocOutKey(w, t, bd);   // Trade League principles that raise what this building makes (port, wagon yard and railway capacity, farms, private works)
   if (bk) lines.push(...blocInfo(w, w.states.nation[bd.state], [bk]));
+  const ev = eosView(w, t, bd);   // economy of scale (V3): +1% goods in and out per level past the first, up to the national level cap
+  if (ev) {
+    lines.push(info('eos', `Economy of scale · ${ev.counted} of ${ev.levels} levels count (cap level ${ev.cap})`, 'gear-run', ev.pct, { unit: 'pct' }));
+    for (const c of ev.capLines) lines.push(info(`eos_cap_${c.label}`, `· Level cap: ${c.label}`, 'gear-run', c.add));
+  }
   return { id, title: `Use: ${bname(sim.tables, bd)}`, icon: 'gauge', unit: 'pct', value: bd.run * factor, sum: false, lines, links };
 }
 

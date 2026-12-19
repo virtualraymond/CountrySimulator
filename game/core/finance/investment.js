@@ -29,6 +29,7 @@ import { stateFunded, payShortfall, isStateSite } from '../fiscal/statebuild.js'
 import { LIMIT } from '../map/land.js';
 import { CONSTRUCTION, serviceOf, cpPrice, meanCpPrice, noteCpPrice, sectorBid, pointCost, pointQty, projectRate, siteRate } from './construction.js';
 import { DEMAND_GROWTH } from './consts.js';
+import { eosMult, eosMarginal } from '../scale.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
 export const INVEST = Object.freeze({
@@ -377,7 +378,7 @@ function bestItemPrice(world, tables, s, item) {
 export function heldReturn(ctx, b, price, frac = 1) {
   const { world, tables } = ctx, bd = world.buildings[b], n = world.states.nation[bd.state];
   const r = recipeOf(tables, bd);
-  const year = r ? 52 * marginWeek(world, tables, bd.state, r) * openCap(bd) * frac : 0;   // frac: the held share's part of the building (Raymond, 18 Dec 2026)
+  const year = r ? 52 * marginWeek(world, tables, bd.state, r, itemPrice, itemPrice, eosMult(world, tables, bd)) * openCap(bd) * frac : 0;   // frac: the held share's part of the building (Raymond, 18 Dec 2026)
   return { ret: price > 0 ? year / price : 0, need: hurdle(cheapestRate(ctx, n)) + HOOKS.hurdleAdd(world, n) };
 }
 firms.setHeldReturn(heldReturn);
@@ -394,7 +395,7 @@ export function outPerUnit(world, tables, s, r, o) {
 }
 
 /** marginWeek(world, tables, s, recipe) -> profit per unit of capacity per week at today's prices and wages. */
-function marginWeek(world, tables, s, r, outPrice = itemPrice, inPrice = itemPrice) {
+function marginWeek(world, tables, s, r, outPrice = itemPrice, inPrice = itemPrice, k = 1) {   // k: throughput (economy of scale, scale.js) on goods, not staff
   let m = 0;
   for (const o of r.outputs) m += outPerUnit(world, tables, s, r, o) * outPrice(world, tables, s, o.item);
   for (const x of r.inputs) m -= x.perCap * inPrice(world, tables, s, x.item);
@@ -725,7 +726,7 @@ function outputNow(ctx) {
   for (const b of world.buildings) {
     if (b.closed || !(b.capacity > 0)) continue;
     const r = recipeOf(tables, b), o = mainOut(r);
-    if (o) cur[b.state * nI + itemKey(o.item, nG)] += openCap(b) * outPerUnit(world, tables, b.state, r, o);   // mothballed levels make nothing (owner answer E)
+    if (o) cur[b.state * nI + itemKey(o.item, nG)] += openCap(b) * eosMult(world, tables, b) * outPerUnit(world, tables, b.state, r, o);   // mothballed levels make nothing (owner answer E)
   }
   const recipeAt = recipeMemo(world, tables).site;   // speed: one recipe per live building or type x state
   for (const site of world.sites) {
@@ -1100,6 +1101,8 @@ export function candidates(ctx, n) {
       }
       // a new line (no levels and no live site in the state) is valued at today's wages and prices, output at its best market after freight
       const newLine = !(allST[s * nT + t] > 0) && !(liveST[s * nT + t] > 0);
+      // economy of scale (scale.js): one more level of the live building adds its own throughput and 1% on every level under the cap
+      const kE = liveIdx[s * nT + t] >= 0 ? eosMarginal(world, tables, world.buildings[liveIdx[s * nT + t]]) : 1;
       // Raymond, 17 Dec 2026: a new level is valued at today's prices and wages in its own state (a full week's margin),
       // not at the past profit of the buildings already there; the profit rings give only the trend shown to the player.
       // Raymond, 18 Dec 2026: at forecast prices (forecast.js): today's price x V3's price with the queued levels and this one counted.
@@ -1130,11 +1133,11 @@ export function candidates(ctx, n) {
         const P = (base) => (book ? book.priceFn(r, s, base, withOwn, extra, run) : base);
         const inP = P(itemPrice), outL = P(itemPrice), outN = newLine ? P(bestItemPrice) : outL, outB = P(bestItemPrice);
         const newLineExp = INVEST.NEW_LINE * 52 * run * marginWeek(world, tables, s, r, outB, inP) * confK;
-        const here = 52 * run * marginWeek(world, tables, s, r, outL, inP) * confK;
-        const res = { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: run * revenueWeek(world, tables, s, r, outN), bal: run * marginWeek(world, tables, s, r, outN, inP), run };
+        const here = 52 * run * marginWeek(world, tables, s, r, outL, inP, kE) * confK;
+        const res = { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: run * revenueWeek(world, tables, s, r, outN, kE), bal: run * marginWeek(world, tables, s, r, outN, inP, kE), run, kE };
         if (lines) {   // one level's goods and staff at the share it runs, valued as above (the build panel's hover, V3 CAN_EXPAND_BUILDING_TOOLTIP)
-          res.out = r.outputs.map((x) => { const q = run * outPerUnit(world, tables, s, r, x); return { item: x.item, qty: q, value: q * outN(world, tables, s, x.item) }; });
-          res.in = [...r.inputs, ...r.runGoods].map((x) => ({ item: x.item, qty: run * x.perCap, value: run * x.perCap * inP(world, tables, s, x.item) }));
+          res.out = r.outputs.map((x) => { const q = kE * run * outPerUnit(world, tables, s, r, x); return { item: x.item, qty: q, value: q * outN(world, tables, s, x.item) }; });
+          res.in = [...r.inputs, ...r.runGoods].map((x) => ({ item: x.item, qty: kE * run * x.perCap, value: kE * run * x.perCap * inP(world, tables, s, x.item) }));
           res.staff = r.staff.map((x) => ({ prof: x.prof, n: run * x.perCap, wage: run * x.perCap * wageWeek(world, tables, s, x.prof) }));
         }
         return res;
@@ -1678,16 +1681,16 @@ export function upgradeOnUnlock(ctx, n, b, ids, why = 'tech_unlock') {
   const { world, tables } = ctx, bd = world.buildings[b];
   if (!ids.length || HOOKS.privateInvest(world, n) === 0 || world.nations.econ?.[n] === 3) return null;
   if (!ownersRetool(world, tables, n, bd) || liveRetools(world).has(b)) return null;
-  const cur = recipeOf(tables, bd);
-  let best = null, bestM = marginWeek(world, tables, bd.state, cur);
+  const cur = recipeOf(tables, bd), kE = eosMult(world, tables, bd);   // economy of scale (scale.js) scales goods, not staff
+  let best = null, bestM = marginWeek(world, tables, bd.state, cur, itemPrice, itemPrice, kE);
   for (const id of ids) {
     const r = recipeById(tables, id);
     if (!r || r === cur) continue;
-    const m = marginWeek(world, tables, bd.state, r);
+    const m = marginWeek(world, tables, bd.state, r, itemPrice, itemPrice, kE);
     if (m > bestM) { best = id; bestM = m; }
   }
   if (!best) return null;
-  const gain = (bestM - marginWeek(world, tables, bd.state, cur)) * 52;
+  const gain = (bestM - marginWeek(world, tables, bd.state, cur, itemPrice, itemPrice, kE)) * 52;
   firms.switchNow(ctx, b, best);
   ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'retool', target: { type: 'building', id: bd.type }, where: { state: bd.state }, amount: 0,
     because: [{ factor: why, value: 1 }, { factor: 'gain_year_per_level', value: gain }] });

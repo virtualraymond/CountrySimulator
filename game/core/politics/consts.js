@@ -266,6 +266,7 @@ export const PRINCIPLES = Object.freeze({
     portCost: { v3: 'country_port_connection_cost_mult', label: 'Cost of building ports (port connections)', fmt: 'pct' },
     tradeCap: { v3: 'state_trade_capacity_mult', label: 'Goods a trade centre level handles', fmt: 'pct' },
     tradeAdv: { v3: 'state_trade_advantage_mult', label: 'Freight cost of members\' traders (trade advantage: cost divided by 1 + this)', fmt: 'pct' },
+    eosCap: { v3: 'building_economy_of_scale_level_cap_add', label: 'Economy of scale building level cap (core/scale.js)', fmt: 'add' },
     noEmbargo: { v3: 'power_bloc_disallow_embargo_bool', label: 'No embargo between members', fmt: 'flag' },
     depMult: { v3: 'country_higher_leverage_from_economic_dependence (script_values power_bloc_leverage_gain: multiply = 1.5)', label: 'Leverage from dependence', fmt: 'pct' },
     carrierCost: { v3: 'building_group_bg_construction_infrastructure_usage_mult -0.75', label: 'Cost of building wagon yards and railways (stand-in: -25%)', fmt: 'pct' },
@@ -296,8 +297,8 @@ export const PRINCIPLES = Object.freeze({
       { depMult: 0.5 }, { depMult: 0.5 }, { depMult: 0.5 }],
       none: [[2, 'country_nationalization_cost_non_members_mult -0.5', 'no nationalisation action exists'], [3, 'allows_foreign_investment_in_lower_rank', 'no rule limits investing in a nation of higher rank']] },
     transport: { v3: 'principle_group_transport', name: 'Transport', levels: [
-      { infra: 0.1 }, { infra: 0.1, port: 0.2 }, { infra: 0.1, port: 0.2 }],
-      none: [[3, 'building_economy_of_scale_level_cap_add 10', 'no economy-of-scale levels'], [3, 'a set of Railway methods', 'no such methods']] },
+      { infra: 0.1 }, { infra: 0.1, port: 0.2 }, { infra: 0.1, port: 0.2, eosCap: 10 }],
+      none: [[3, 'a set of Railway methods', 'no such methods']] },
     construction: { v3: 'principle_group_construction', name: 'Construction', levels: [
       { carrierCost: -0.25 }, { carrierCost: -0.25, buildSpeed: 0.1 }, { carrierCost: -0.25, buildSpeed: 0.1 }],
       none: [[3, 'construction companies', 'no companies']] },

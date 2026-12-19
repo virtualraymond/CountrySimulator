@@ -11,6 +11,7 @@ import { HOOKS, INCOME } from '../hooks.js';
 import { recipeOf, MIN_THROUGHPUT, salesShare } from '../production.js';
 import { stopped } from '../production.js';
 import { openCap } from '../state.js';
+import { eosMult } from '../scale.js';
 import { privateFrac } from '../finance/shares.js';
 import { CONSTRUCTION } from '../finance/construction.js';
 import {
@@ -221,6 +222,8 @@ export function expectedWeek(world, tables, bd, lines, bw) {
   }
   for (const x of r.inputs) cost += x.perCap * price(x.item);
   for (const x of r.runGoods) cost += x.perCap * price(x.item);
+  const k = eosMult(world, tables, bd);   // economy of scale (scale.js): goods scale with throughput, staff do not
+  rev *= k; cost *= k;
   for (const x of lines) cost += x.perCap * bw * x.lad;
   return { rev: rev * bd.capacity, cost: cost * bd.capacity };
 }
@@ -246,6 +249,8 @@ export function expectedShort(world, tables, bd, lines, bw) {
   }
   rev *= MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * low;
   for (const x of r.runGoods) cost += x.perCap * price(x.item);
+  const k = eosMult(world, tables, bd);   // economy of scale (scale.js): goods scale with throughput, staff do not
+  rev *= k; cost *= k;
   for (const x of lines) cost += x.perCap * bw * x.lad;
   return { rev: rev * bd.capacity, cost: cost * bd.capacity };
 }
