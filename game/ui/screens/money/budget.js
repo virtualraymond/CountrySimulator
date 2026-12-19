@@ -129,7 +129,7 @@ export function schoolsRowHtml(m) {
   const ctl = stepHtml({ down: mk(-1), up: mk(1), text: off ? 'none' : `${lv} of ${S.max}`,
     title: off ? 'The No Schools law has no institution: pass a schools law to invest in it' : `Investment level ${S.min} to ${S.max}; the institution's size moves about one level a year toward it` });
   const per = S.wealthRate > 0 ? `${fmtPct(S.wealthRate, 1)} per level for each wealth level of a pop` : `${fmtPct(S.rate, 1)} per level`;
-  const schooled = S.wealthRate > 0 ? `${fmtPct(S.wealthRate, 1)} of children schooled per level for each wealth level of their pop` : `${fmtPct(S.rate, 1)} of children schooled per level`;
+  const schooled = S.wealthRate > 0 ? `${fmtPct(S.wealthRate, 1)} × pop wealth of children schooled per level` : `${fmtPct(S.rate, 1)} of children schooled per level`;
   const sub = off ? 'No Schools law: no schooling' : `Size ${S.size.toFixed(2)}, ${schooled}, ${fmtPct(S.access, 1)} reached`;
   const bur = (x) => `${(Math.round(x * 10) / 10).toLocaleString('en')} Bureaucracy`;
   const speed = S.speedBoost ? `Size grows ${fmtPct(S.speed * 52, 0)} of a level a year: ${fmtPct(S.speedBase * 52, 0)} base plus ${fmtPct(S.speedBoost, 0)} from the Advanced research principle (${fmtPct(S.speedBase * 52 * S.speedBoost, 0)})`
