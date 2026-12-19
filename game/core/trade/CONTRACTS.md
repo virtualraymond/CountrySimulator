@@ -80,7 +80,7 @@ Goods in transit are counted at their **destination** cell from dispatch. Transi
 ## 5. World state added (plain data, saved)
 
 - `world.legs`: `railLevels` F64 (per leg; map legs `railLevels`, default 0), `canal` U8, `closed` U8 (override), `used` F64 (leg × 6 modes, goods this week), `full` U8 (leg × mode, over capacity last week). The static graph (`legGraph`) is rebuilt from tables, never saved.
-- `world.trade`: `cash` F64 (nation), `held` F64 (nation × state × good), `routes` [], `lots` [] (record shapes in `traders.js`), `exceptions` [] and `overrides` [] (ids, not indices; shapes in `tariffs.js`), `noCash` U8, `boughtWeek` F64.
+- `world.trade`: `held` F64 (nation × state × good), `routes` [], `lots` [] (record shapes in `traders.js`), `exceptions` [] and `overrides` [] (ids, not indices; shapes in `tariffs.js`), `noCash` U8, `moneyIn`/`moneyOut` F64 (nation: this week), `weekIn`/`weekOut` F64 (last week).
 - `world.nations`: `tariffLevel` I8 (from nations `tariff` law id; default free trade), `par` F64, `goldNet` F64, `tariffWeek` F64, `subsidyWeek` F64.
 - `world.flows`: `shippedOut`, `shippedIn` (state × good; zeroed each tick).
 - `world.services.floor` F64 (state × service): freight 0.7 until the first month end, then the carriers' running cost ÷ base (markets s.3.4); others 0.25.
@@ -136,7 +136,7 @@ Package fixes reported by A-D:
 - **Leg paths.** `legs.pathOf` returns a sea hop between two Aurelith ports as three steps COAST (port state), SEA (-1), COAST (port state); `route.legs[i]` for a COAST step is the port state index, for SEA it is -1 (traders take the leg start from `legs[i-1]`). `world.legs.portUsed` / `portFull` (per state) hold coast handling; `prevFrom` gives the state a path step starts in.
 - **Capacity.** `allocateCapacity(world, tables, routes, reason)` takes the reason sink as 4th argument and writes `route.legMode` / `route.legShare`; the share off the planned mode goes by road.
 - **Freight floor** counts the carriers' inputs (method inputs and running goods), not wages alone. Ports run steam when the method id lacks `sail`.
-- **Trade cash.** `trade.startCash` (10% of each nation's owners' cash moves to its trade sector at the start); `boughtWeek` is a rolling average with weight 0.25; `noteBuy` puts goods bought for a route back into the source stock owned by the trader (counted by stock-owners).
+- **Trade cash.** No purse: HOLDER.TRADER pays from and into the owners' cash (markets-trade.md, 18 Dec 2026); `moneyIn`/`moneyOut` count it as trade lines; `noteBuy` puts goods bought for a route back into the source stock owned by the trader (counted by stock-owners).
 - **Overseas.** `overseas.status` per region (normal / glut / thin_purse / barter); payAcross to or from a region (HOLDER.OVERSEAS = 7) charges the same 0.5% fee. The 52-week shipped / bought window starts full at `normal / 52` a week (the region's normal trade), so shipments over normal move the price from the first week; `soldCum` / `paidCum` are report-only totals.
 
 Integration rules (decided here, Phase 2 rules unchanged):

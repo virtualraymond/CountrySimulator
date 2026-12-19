@@ -511,40 +511,6 @@ test('target flow into an empty shelf: the plan is finite and bounded by what th
 });
 
 
-// FIXED (market audit T7, 16 Dec 2026): traders.settle tops a trade sector below its start cash back up from its owners
-test('trader cash: a trade sector that has spent its cash and holds no goods gets working capital back from its owners',
-  () => {
-    const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
-    world.week = 5;
-    world.nations.ownersCash[0] += world.trade.cash[0]; world.trade.cash[0] = 0;
-    const r = routeA0A2();
-    world.trade.routes.push(r);
-    world.markets.price[at(world, 0, GRAIN)] = 8; world.markets.price[at(world, 2, GRAIN)] = 15;   // a good margin
-    for (let t = 0; t < 8; t++) { traders.planFlows(ctx); traders.settle(ctx); ctx.scratch = {}; world.week++; }
-    assert.ok(world.trade.cash[0] > 0, 'trade cash refilled');
-  });
-
-test('trader cash (traders.topUp): up to the start cash, at most what the owners have; money conserved in settle', () => {
-  assert.equal(traders.topUp(20, 100, 1000), 80);
-  assert.equal(traders.topUp(20, 100, 30), 30);
-  assert.equal(traders.topUp(20, 100, -5), 0);
-  assert.equal(traders.topUp(120, 100, 1000), 0);
-  const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
-  world.week = 5;
-  const start = world.trade.startCash[0];
-  world.nations.ownersCash[0] += world.trade.cash[0] - 1; world.trade.cash[0] = 1;
-  const sum0 = world.nations.ownersCash[0] + world.trade.cash[0];
-  traders.settle(ctx);
-  assert.ok(Math.abs(world.trade.cash[0] - start) < 1e-9 * start, `cash ${world.trade.cash[0]} start ${start}`);
-  assert.ok(Math.abs(world.nations.ownersCash[0] + world.trade.cash[0] - sum0) < 1e-9 * sum0);
-});
-
-test('trader cash: never paid out below max(start cash, 8 weeks of purchases)', () => {
-  for (const [cash, start, week, out] of [[100, 50, 5, 50], [100, 120, 5, 0], [100, 0, 20, 0], [500, 10, 20, 340]]) {
-    assert.equal(traders.excessCash(cash, start, week), out);
-  }
-});
-
 // FIXED (market audit T8, 16 Dec 2026): legs.ports and rail.railNet count open levels of working buildings only
 test('port capacity counts only OPEN port levels (mothballed levels carry nothing)',
   () => {

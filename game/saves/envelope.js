@@ -10,6 +10,7 @@
 import { createWorld, dateOf, STATE_SHAPE_VERSION, upgradeLevels } from '../core/state.js';
 import { remapBuildings } from '../core/production.js';
 import { upgradeShares } from '../core/finance/firms.js';
+import { ensureCentres } from '../core/trade/centre.js';
 import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
 import { createSim } from '../core/tick.js';
@@ -143,12 +144,15 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
   if (filled.includes('nations.tariffImp')) migrateTariffExceptions(world, tables);   // protect -> import +2, subsidise -> export -1
   if (filled.includes('trade.soldAvg')) world.trade.soldAvg.fill(-1);   // no sales record: each starts at its normal inflow
+  mergeTradePurse(world);
   upgradeLevels(world);                                              // V3WAY s.5: whole levels on saves made before them
   if (preP10) upgradeP10(world, tables);
   else upgradeWl99(world);                                           // P10 saves with wl 0..40 -> 0..99, same λ
 
   const merged = upgradeShares(world, tables);                       // Raymond, 18 Dec 2026: one building per type per state, owned in shares
   if (merged) notes.push({ kind: 'save-merged-buildings', count: merged });
+  const centres = ensureCentres(world, tables);                      // one trade centre per state, the owners' (markets-trade.md)
+  if (centres) notes.push({ kind: 'save-trade-centres', count: centres });
 
   checkShape(world, tables);
 
@@ -337,9 +341,9 @@ function remapPhase2(old, out, fresh, maps, tables) {
   const mg = maps.goods, ms = maps.states, mn = maps.nations;
   if (old.trade) {
     const t = old.trade, f = fresh.trade, nt = { ...f, exceptions: [], overrides: [] };
-    for (const k of ['cash', 'startCash', 'boughtWeek', 'noCash']) {
+    for (const k of ['cash', 'noCash']) {   // cash: an old save's trade purse, moved into the owners' cash after the remap
       if (!t[k]) continue;
-      nt[k] = f[k].slice();
+      nt[k] = f[k] ? f[k].slice() : new t[k].constructor(fresh.dims.nNations);
       for (let n = 0; n < mn.length; n++) if (mn[n] >= 0) nt[k][mn[n]] = t[k][n];
     }
     nt.held = new Float64Array(fresh.dims.nNations * nS * nG);
@@ -398,3 +402,15 @@ function remapPhase2(old, out, fresh, maps, tables) {
 }
 
 const dimKey = (t) => ({ states: 'nStates', nations: 'nNations', goods: 'nGoods' })[t];
+
+/**
+ * mergeTradePurse(world): a save made before the merge (Raymond 18 Dec 2026, markets-trade.md: merchants pay from the
+ * owners' cash) still has trade.cash; each nation's purse moves into its owners' cash (moved, not created) and the
+ * purse's fields go.
+ */
+export function mergeTradePurse(world) {
+  const tr = world.trade;
+  if (!tr) return;
+  if (tr.cash) for (let n = 0; n < tr.cash.length && n < world.nations.ownersCash.length; n++) world.nations.ownersCash[n] += tr.cash[n];
+  delete tr.cash; delete tr.startCash; delete tr.boughtWeek;
+}

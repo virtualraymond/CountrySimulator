@@ -31,11 +31,7 @@ export const TRADE = Object.freeze({
   ROUTE_EVERY: 4,      // each destination's routes are searched every 4 weeks (findRoutes: by slices on large maps)
   STAGGER_STATES: 16,  // Phase 10 stagger (speed, PROVISIONAL): the search is split into min(ROUTE_EVERY, ceil(states / 16))
                        // slices, one a week (test maps: 1 slice, the search at week % 4 === 0 as before; Aurelith: 4)
-  BUFFER_WEEKS: 8,     // trade sector keeps 8 weeks of purchases as working cash; the excess goes to OWNERS (PROVISIONAL)
-  START_SHARE: 0.1,    // trade sector's start cash = nations row traderCash ?? 10% of ownersCash, moved out of
-                       // ownersCash at world creation (money unchanged; PROVISIONAL)
   FLOW_EPS: 0.01,      // a flow under this is 0 (route kept until the next search)
-  SPEND_AVG: 0.25,     // boughtWeek = rolling average of weekly spend, weight of this week (PROVISIONAL)
   NOTE_MOVE: 0.25,     // flow reason when the flow moves >= 25% since the last record (contract s.6)
   BID_CEIL: 1.75,      // freight bid = price x 1.75 (contract postFreightBuys)
 });
@@ -223,22 +219,6 @@ export function seaUnitsOf(bulk, cls, sea) {
   if (!sea) return 0;
   return freightUnits(bulk, cls, MODE.COAST, { steam: sea.steam })
     + freightUnits(bulk, cls, MODE.SEA, { sailWeeks: sea.sailWeeks, steam: sea.steam });
-}
-
-/** topUp(cash, startCash, ownersCash) -> what the owners pay into a trade sector below its start cash: startCash - cash,
- *  at most max(0, ownersCash) (market audit T7 of 16 Dec 2026). Pure. */
-export function topUp(cash, startCash, ownersCash) {
-  if (!(cash < startCash)) return 0;
-  return Math.min(startCash - cash, Math.max(0, ownersCash));
-}
-/** A top-up of more than this share of the start cash writes a 'top_up' reason (smaller ones are routine). */
-const TOP_UP_NOTE = 0.25;
-
-/** excessCash(cash, startCash, boughtWeek) -> trade cash paid out to owners: cash above max(start cash,
- *  BUFFER_WEEKS x rolling weekly spend). Pure. */
-export function excessCash(cash, startCash, boughtWeek) {
-  const keep = Math.max(startCash, TRADE.BUFFER_WEEKS * boughtWeek);
-  return cash > keep ? cash - keep : 0;
 }
 
 /**
@@ -530,32 +510,26 @@ const carried = (route) => route.waiting;
 
 /**
  * initTrade(world, tables): adds (saved)
- *   world.trade = { cash: Float64Array(nNations) (HOLDER.TRADER id = nation), held: Float64Array(nNations * nStates *
- *     nGoods) (goods landed and owned by nation n's traders in state s, for sale), routes: [], lots: [],
- *     exceptions: [], overrides: [] (tariffs.initTariffs), noCash: Uint8Array(nNations) (reason on change),
- *     boughtWeek: Float64Array(nNations) (goods + freight + duty paid a week, rolling average, for BUFFER_WEEKS),
- *     startCash: Float64Array(nNations) (working capital kept even when spend is low; contract addition) }
+ *   world.trade = { held: Float64Array(nNations * nStates * nGoods) (goods landed and owned by nation n's traders in state s,
+ *     for sale), routes: [], lots: [], exceptions: [], overrides: [] (tariffs.initTariffs), noCash: Uint8Array(nNations)
+ *     (reason on change), moneyIn / moneyOut: Float64Array(nNations) (what HOLDER.TRADER received / paid so far this week),
+ *     weekIn / weekOut (the last week's, published by settle) }. No purse: merchants pay from the owners' cash
+ *     (markets-trade.md, Raymond 18 Dec 2026), so trade profits and losses reach investment directly.
  *   world.flows.shippedOut, shippedIn: Float64Array(nStates * nGoods) (zeroed each tick with the other flows)
  *   world.stocks.inTransit (exists): land lots counted at their DESTINATION state cell from dispatch
  * Calls legs.initLegs, tariffs.initTariffs; overseas.initOverseas runs at the end of week 0 (traders.settle).
  */
 export function initTrade(world, tables) {
   const { nStates, nNations, nGoods } = world.dims;
-  const cash = new Float64Array(nNations), startCash = new Float64Array(nNations);
-  const owners = world.nations.ownersCash;
-  tables.nations.rows.forEach((row, n) => {
-    const c = typeof row.traderCash === 'number' ? row.traderCash : TRADE.START_SHARE * owners[n];
-    owners[n] -= c; cash[n] = c; startCash[n] = c;   // moved, not created
-  });
   world.trade = {
-    cash, startCash,
     held: new Float64Array(nNations * nStates * nGoods),
     inAvg: new Float64Array(nNations * nStates * nGoods),   // normal weekly inflow of landed goods: 13-week average of landings
     landed: new Float64Array(nNations * nStates * nGoods),  // goods landed this week (feeds inAvg; zeroed when read)
     soldAvg: new Float64Array(nNations * nStates * nGoods).fill(-1), // normal weekly sales its ask reads: 13-week average (-1 = none yet)
     routes: [], lots: [], exceptions: [], overrides: [],
     noCash: new Uint8Array(nNations),
-    boughtWeek: new Float64Array(nNations),
+    moneyIn: new Float64Array(nNations), moneyOut: new Float64Array(nNations),   // this week so far (money.addCash)
+    weekIn: new Float64Array(nNations), weekOut: new Float64Array(nNations),     // last week: the trade lines of the owners' books
   };
   world.flows.shippedOut = new Float64Array(nStates * nGoods);
   world.flows.shippedIn = new Float64Array(nStates * nGoods);
@@ -1368,15 +1342,17 @@ function stepFlows(ctx) {
   // Best routes first (Raymond, 18 Dec 2026; markets-trade.md): a trade sector short of cash pays its routes in booking
   // order, supply guarantees first, then by margin over landed cost; the route where the cash runs out gets the share
   // left, the routes after it nothing. share[k]: the part of route k's goods and freight its sector pays this week.
+  // merchants pay from the owners' cash (one pot, markets-trade.md): the limit is what the owners hold
+  const own = world.nations.ownersCash;
   const scale = new Float64Array(nN), share = new Float64Array(routes.length).fill(1), short = [];
   for (let n = 0; n < nN; n++) {
-    scale[n] = cashScale(trade.cash[n], needed[n]);
+    scale[n] = cashScale(own[n], needed[n]);
     if (scale[n] < 1) short.push(n);
     const no = needed[n] > 0 && scale[n] === 0 ? 1 : 0;
     if (no !== trade.noCash[n]) {
       trade.noCash[n] = no;
       ctx.reason({ kind: 'trade', actor: { type: 'trader', id: nationId(tables, n) }, act: no ? 'no_cash' : 'cash_ok',
-        amount: trade.cash[n], because: [{ factor: 'needed', value: needed[n] }] });
+        amount: own[n], because: [{ factor: 'needed', value: needed[n] }] });
     }
   }
   if (short.length) {
@@ -1388,7 +1364,7 @@ function stepFlows(ctx) {
     const rank = (k) => rateOf(routes[k], routes[k].kept ? margins[k] : routes[k].margin);
     for (const [n, ks] of byNation) {
       ks.sort((a, b) => (routes[b].guaranteed >= 0) - (routes[a].guaranteed >= 0) || rank(b) - rank(a) || a - b);
-      let left = Math.max(0, trade.cash[n]);
+      let left = Math.max(0, own[n]);
       for (const k of ks) { share[k] = left >= need[k] ? 1 : left / need[k]; left = Math.max(0, left - need[k]); }
     }
   }
@@ -1651,7 +1627,7 @@ export function postFreightBuys(ctx, book, s, k) {
  * trader: settleBook's takeHeld took them out of stocks.qty, so noteBuy puts them back (stocks.qty[src,g] += got, no
  * flows; settleBook must not add them to flows.used). Service: route[tag >> 6] slot tag & 63: fill (0-15), fillRoad
  * (16-31), fillRail2 (32-47) = got / qty.
- * Payment itself is in settleBook (tariffs.payAcross when nations differ). Spend this week (for boughtWeek) += cost
+ * Payment itself is in settleBook (tariffs.payAcross when nations differ). Spend this week (scratch.tradeSpent) += cost
  * converted to n's currency. bookState: the state of the book (services: the seller's state), -1 = look it up.
  */
 export function noteBuy(ctx, n, tag, qty, got, cost, isService, bookState = -1) {
@@ -1853,29 +1829,16 @@ export function spoilHeld(ctx) {
 }
 
 /**
- * settle(ctx): clearing step 5b, after production.settle. Per nation: boughtWeek = rolling average of this week's
- * spend (weight SPEND_AVG); trade.cash above max(startCash, BUFFER_WEEKS x boughtWeek) goes to OWNERS[n] (same
- * currency). Below its start cash the owners top it back up (topUp: startCash - cash, at most their cash; market audit
- * T7 of 16 Dec 2026, the mirror of the payout, markets.md s.4.3 "until sales or an overdraft refill it": a trade
- * sector at 0 cash with nothing landed could never trade again). Reason 'trade' act 'top_up' when a top-up is over
- * TOP_UP_NOTE of the start cash. End of week 0: overseas.initOverseas(world, tables, 52 x week 0 output per good).
+ * settle(ctx): clearing step 5b, after production.settle. Per nation: the week's trade lines (weekIn / weekOut: what its
+ * merchants received and paid, all from and into the owners' cash) are published and the counters start again. End of
+ * week 0: overseas.initOverseas(world, tables, 52 x week 0 output per good).
  */
 export function settle(ctx) {
   const { world, tables } = ctx;
-  const trade = world.trade, sp = spent(ctx), own = world.nations.ownersCash;
-  for (let n = 0; n < world.dims.nNations; n++) {
-    trade.boughtWeek[n] += TRADE.SPEND_AVG * (sp[n] - trade.boughtWeek[n]);
-    const start = trade.startCash?.[n] ?? 0;
-    const out = excessCash(trade.cash[n], start, trade.boughtWeek[n]);
-    if (out > 0) pay(world, HOLDER.TRADER, n, HOLDER.OWNERS, n, out);
-    const add = topUp(trade.cash[n], start, own[n]);
-    if (add > 0) {
-      if (add > TOP_UP_NOTE * start) {
-        ctx.reason({ kind: 'trade', actor: { type: 'trader', id: nationId(tables, n) }, act: 'top_up', amount: add,
-          because: [{ factor: 'cash', value: trade.cash[n] }, { factor: 'start_cash', value: start }] });
-      }
-      pay(world, HOLDER.OWNERS, n, HOLDER.TRADER, n, add);
-    }
+  const trade = world.trade;
+  if (trade.moneyIn) {
+    trade.weekIn.set(trade.moneyIn); trade.weekOut.set(trade.moneyOut);
+    trade.moneyIn.fill(0); trade.moneyOut.fill(0);
   }
   if (world.week === 0 && !hasOverseas(world)) {
     const nG = world.dims.nGoods, made = world.flows.made, yearly = new Float64Array(nG);

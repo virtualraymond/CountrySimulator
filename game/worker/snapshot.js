@@ -92,7 +92,7 @@ export function tradeSnapshot(sim) {
   }));
   const N = w.nations;
   return { legs, ports, routes,
-    nation: { cash: Array.from(w.trade.cash), goldNet: Array.from(N.goldNet ?? []), tariffWeek: Array.from(N.tariffWeek ?? []), par: Array.from(N.par ?? []) } };
+    nation: { tradeIn: Array.from(w.trade.weekIn ?? []), tradeOut: Array.from(w.trade.weekOut ?? []), goldNet: Array.from(N.goldNet ?? []), tariffWeek: Array.from(N.tariffWeek ?? []), par: Array.from(N.par ?? []) } };
 }
 
 /**

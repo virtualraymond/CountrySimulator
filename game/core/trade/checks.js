@@ -16,8 +16,8 @@ export function nationCashGross(world) {
   const nat = world.states.nation, out = new Float64Array(world.dims.nNations);
   const hh = world.households.cash, nP = hh.length / nat.length;
   for (let g = 0; g < hh.length; g++) out[nat[Math.floor(g / nP)]] += Math.abs(hh[g]);
-  const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
-  for (let n = 0; n < out.length; n++) out[n] += Math.abs(own[n]) + Math.abs(tre[n]) + (tr ? Math.abs(tr[n]) : 0);
+  const own = world.nations.ownersCash, tre = world.nations.treasury;
+  for (let n = 0; n < out.length; n++) out[n] += Math.abs(own[n]) + Math.abs(tre[n]);
   for (const b of world.buildings) out[nat[b.state]] += Math.abs(b.cash);
   if (world.sites) for (const st of world.sites) out[st.nation] += Math.abs(st.cash);
   return out;

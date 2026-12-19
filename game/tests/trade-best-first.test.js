@@ -18,9 +18,9 @@ test('best routes first: a short sector pays its best routes in full and cuts th
   for (let w = 0; w < 12; w++) runWeek(sim);
   const { world } = sim;
   // plan once with ample cash to see each route's full order, then again with 60% of what the sector needs
-  const save = Float64Array.from(world.trade.cash);
+  const cash = world.nations.ownersCash, save = Float64Array.from(cash);   // merchants pay from the owners' cash
   const snap = structuredClone(world.trade.routes);
-  world.trade.cash.fill(1e12);
+  cash.fill(1e12);
   traders.planFlows(ctxOf(sim));
   const full = world.trade.routes.map((r) => r.order * r.costN);
   const needN = new Float64Array(world.dims.nNations);
@@ -28,12 +28,12 @@ test('best routes first: a short sector pays its best routes in full and cuts th
   const n = needN.indexOf(Math.max(...needN));
   assert.ok(needN[n] > 0, 'a nation trades');
   world.trade.routes.splice(0, world.trade.routes.length, ...structuredClone(snap));
-  world.trade.cash.set(save);
-  world.trade.cash[n] = needN[n] * 0.6;
+  cash.set(save);
+  cash[n] = needN[n] * 0.6;
   traders.planFlows(ctxOf(sim));
   const mine = world.trade.routes.filter((r) => r.nation === n && r.order * r.costN + (r.waiting > 0 ? 1 : 0) > 0 && r.waiting === 0 && r.guaranteed < 0);
   const spent = mine.reduce((s, r) => s + r.order * r.costN, 0);
-  assert.ok(spent <= world.trade.cash[n] * (1 + 1e-9), `spent ${spent} of ${world.trade.cash[n]}`);
+  assert.ok(spent <= cash[n] * (1 + 1e-9), `spent ${spent} of ${cash[n]}`);
   // every route paid in full ranks at or above every route cut
   const paid = world.trade.routes.filter((r, k) => r.nation === n && r.waiting === 0 && full[k] > 0);
   const fullK = new Map(world.trade.routes.map((r, k) => [r, full[k]]));

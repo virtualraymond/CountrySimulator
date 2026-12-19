@@ -755,7 +755,7 @@ function cashTotals(world) {
   const nN = world.dims.nNations, nat = world.states.nation, H = world.households, nP = H.cash.length / world.dims.nStates;
   const D = new Float64Array(nN);
   for (let g = 0; g < H.cash.length; g++) D[nat[Math.floor(g / nP)]] += H.cash[g];
-  for (let n = 0; n < nN; n++) D[n] += world.nations.ownersCash[n] + world.nations.treasury[n] + world.trade.cash[n];
+  for (let n = 0; n < nN; n++) D[n] += world.nations.ownersCash[n] + world.nations.treasury[n];
   for (const bd of world.buildings) D[nat[bd.state]] += bd.cash;
   return D;
 }
@@ -775,7 +775,7 @@ function cashTotals(world) {
 export function rescale(world, k) {
   const before = cashTotals(world), H = world.households, L = world.labour;
   for (let g = 0; g < H.cash.length; g++) H.cash[g] *= k;
-  for (const a of [world.nations.ownersCash, world.nations.treasury, world.trade.cash, world.trade.startCash]) for (let i = 0; i < a.length; i++) a[i] *= k;
+  for (const a of [world.nations.ownersCash, world.nations.treasury]) for (let i = 0; i < a.length; i++) a[i] *= k;
   for (const bd of world.buildings) {
     bd.cash *= k;
     if (bd.plot) continue;
@@ -1719,7 +1719,7 @@ export function freeze(run) {
   }
   const startNations = [];
   for (let n = 0; n < nN; n++) {
-    startNations.push({ id: nid(n), ownersCash: sig(world.nations.ownersCash[n]), treasury: sig(tre[n]), traderCash: sig(world.trade.cash[n]), bankLoans: sig(loansN[n]),
+    startNations.push({ id: nid(n), ownersCash: sig(world.nations.ownersCash[n]), treasury: sig(tre[n]), bankLoans: sig(loansN[n]),
       ...(dF[n] > 0 ? { debt: sig(dF[n]), debtRate: sig(dR[n] / dF[n]), debtWeeks: Math.round(dW[n] / dF[n]) } : {}),
       // V3WAY-17DEC s.3: the 13-week averages of the week's value added and revenue (outputYear / revenueYear = 52 x these)
       ...(world.nations.avgSet?.[n] ? { outputWeek: sig(world.nations.outAvg[n]), revenueWeek: sig(world.nations.revAvg[n]) } : {}),
@@ -1929,7 +1929,7 @@ export function reloadCheck(tables, frozen) {
   if (!close(wantLots, haveLots)) out.push(`trade: lots in transit ${haveLots} (wrote ${wantLots})`);
   bonds.init(w, tables);                                       // the start debt is loaded by the bond book (finance on)
   frozen.startNations.forEach((r, n) => {
-    if (!close(w.nations.ownersCash[n], r.ownersCash) || !close(w.nations.treasury[n], r.treasury) || !close(w.trade.cash[n], r.traderCash)) out.push(`nation ${r.id}: cash`);
+    if (!close(w.nations.ownersCash[n], r.ownersCash) || !close(w.nations.treasury[n], r.treasury)) out.push(`nation ${r.id}: cash`);
     if (!close(w.nations.debt[n], r.debt ?? 0)) out.push(`nation ${r.id}: debt`);
     if (r.tariff != null && TARIFF_LAW_IDS[w.nations.tariffLevel[n]] !== r.tariff) out.push(`nation ${r.id}: tariff`);   // W2 (a)
   });

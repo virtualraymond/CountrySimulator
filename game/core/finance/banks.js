@@ -797,14 +797,13 @@ export function writeOff(ctx, loan, amount, why) {
   return bankOp(ctx, loan.bank, OP.WRITE_OFF, loan.bType, loan.bId, w, loan);
 }
 
-/** Holders of nation n (households, owners, treasury, trade sector, buildings, live sites) as [type, id]. */
+/** Holders of nation n (households, owners, treasury, buildings, live sites) as [type, id]; its merchants pay from the owners' cash. */
 function holdersOf(world, n) {
   const out = [];
   const nat = world.states.nation;
   const nP = world.households.cash.length / nat.length;       // household groups, state-major (wave 0)
   for (let s = 0; s < nat.length; s++) if (nat[s] === n) for (let p = 0; p < nP; p++) out.push([HOLDER.HOUSEHOLDS, s * nP + p]);
   out.push([HOLDER.OWNERS, n], [HOLDER.TREASURY, n]);
-  if (world.trade?.cash) out.push([HOLDER.TRADER, n]);
   world.buildings.forEach((b, i) => { if (nat[b.state] === n) out.push([HOLDER.BUILDING, i]); });
   (world.sites ?? []).forEach((st, i) => { if (st.nation === n) out.push([HOLDER.SITE, i]); });
   return out;

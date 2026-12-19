@@ -352,10 +352,9 @@ function applyStartTrade(world, tables) {
     for (const r of sn) {
       const n = tables.nations.index.get(r.id);
       if (n === undefined) throw new Error(`createWorld: startNations "${r.id}": unknown nation`);
-      world.nations.ownersCash[n] = r.ownersCash ?? 0;
+      // a start row's traderCash (the old trade purse) is the owners' too: one pot (markets-trade.md, 18 Dec 2026)
+      world.nations.ownersCash[n] = (r.ownersCash ?? 0) + (r.traderCash ?? 0);
       world.nations.treasury[n] = r.treasury ?? 0;
-      world.trade.cash[n] = r.traderCash ?? 0;
-      world.trade.startCash[n] = r.traderCash ?? 0;
       // owner answer W2 (a) of 16 Dec 2026: the tariff law the stage A Treasury desk left (warm-up freeze)
       if (r.tariff != null && TARIFF_LAW_IDS.includes(r.tariff)) world.nations.tariffLevel[n] = TARIFF_LAW_IDS.indexOf(r.tariff);
     }

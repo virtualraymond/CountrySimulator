@@ -11,7 +11,8 @@ export const HOLDER = Object.freeze({
   HOUSEHOLDS: 2,  // id = household group g = state x nProf + profession (wave 0; households.cash is G long)
   OWNERS: 3,      // id = nation index (Gentry + Proprietors' pool: building profits, owners' spending)
   TREASURY: 4,    // id = nation index (state stores; taxes from Phase 5)
-  TRADER: 5,      // Phase 2: id = nation index (its trade sector; cash world.trade.cash, own currency)
+  TRADER: 5,      // id = nation index: its merchants, who pay from the OWNERS' cash (one pot, markets-trade.md); money in
+                  // and out is counted apart (world.trade.moneyIn / moneyOut) so trade shows as its own lines
   SITE: 6,        // Phase 3 building sites
   OVERSEAS: 7,    // Phase 2: id = overseas region index (purse world.continent.overseas.purse, gold)
 });
@@ -23,7 +24,7 @@ export function cashCell(world, type, id) {
     case HOLDER.HOUSEHOLDS: return { obj: world.households.cash, key: id };
     case HOLDER.OWNERS: return { obj: world.nations.ownersCash, key: id };
     case HOLDER.TREASURY: return { obj: world.nations.treasury, key: id };
-    case HOLDER.TRADER: return { obj: world.trade.cash, key: id };
+    case HOLDER.TRADER: return { obj: world.nations.ownersCash, key: id };   // one pot with the owners
     case HOLDER.SITE: return { obj: world.sites[id], key: 'cash' };          // Phase 3: building sites (own nation)
     case HOLDER.OVERSEAS: return { obj: world.continent.overseas.purse, key: id };
     default: throw new Error(`money: holder type ${type} has no cash in Phase 1`);
@@ -41,7 +42,12 @@ export function addCash(world, type, id, delta) {
     case HOLDER.HOUSEHOLDS: world.households.cash[id] += delta; return;
     case HOLDER.OWNERS: world.nations.ownersCash[id] += delta; return;
     case HOLDER.TREASURY: world.nations.treasury[id] += delta; return;
-    case HOLDER.TRADER: world.trade.cash[id] += delta; return;
+    case HOLDER.TRADER: {   // the owners' cash; the trade lines count it
+      world.nations.ownersCash[id] += delta;
+      const tr = world.trade;
+      if (tr?.moneyIn) { if (delta > 0) tr.moneyIn[id] += delta; else tr.moneyOut[id] -= delta; }
+      return;
+    }
     case HOLDER.SITE: world.sites[id].cash += delta; return;
     case HOLDER.OVERSEAS: world.continent.overseas.purse[id] += delta; return;
     default: throw new Error(`money: holder type ${type} has no cash in Phase 1`);
@@ -118,8 +124,8 @@ export function moneyTotal(world) {
   const pn = (n) => (par ? par[n] : 1);
   const hh = world.households.cash, nP = hh.length / nat.length;
   for (let g = 0; g < hh.length; g++) t += hh[g] * pn(nat[Math.floor(g / nP)]);
-  const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
-  for (let n = 0; n < own.length; n++) t += (own[n] + tre[n] + (tr ? tr[n] : 0)) * pn(n);
+  const own = world.nations.ownersCash, tre = world.nations.treasury;
+  for (let n = 0; n < own.length; n++) t += (own[n] + tre[n]) * pn(n);
   for (const b of world.buildings) t += b.cash * pn(nat[b.state]);
   if (world.sites) for (const st of world.sites) t += st.cash * pn(st.nation);
   const purse = world.continent?.overseas?.purse;
@@ -132,8 +138,8 @@ export function nationCash(world) {
   const nat = world.states.nation, out = new Float64Array(world.dims.nNations);
   const hh = world.households.cash, nP = hh.length / nat.length;
   for (let g = 0; g < hh.length; g++) out[nat[Math.floor(g / nP)]] += hh[g];
-  const own = world.nations.ownersCash, tre = world.nations.treasury, tr = world.trade?.cash;
-  for (let n = 0; n < out.length; n++) out[n] += own[n] + tre[n] + (tr ? tr[n] : 0);
+  const own = world.nations.ownersCash, tre = world.nations.treasury;
+  for (let n = 0; n < out.length; n++) out[n] += own[n] + tre[n];
   for (const b of world.buildings) out[nat[b.state]] += b.cash;
   if (world.sites) for (const st of world.sites) out[st.nation] += st.cash;
   return out;

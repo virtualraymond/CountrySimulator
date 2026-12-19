@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../core/trade/tariffs.js';
-import { HOLDER, cashCell } from '../core/money.js';
+import { HOLDER } from '../core/money.js';
 
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`);
 const tbl = (rows) => ({ rows, index: new Map(rows.map((r, i) => [r.id, i])) });
@@ -123,14 +123,13 @@ test('payAcross: fee, conversion, gold conserved, goldNet = nation cash change x
   close(world.nations.goldNet[0], -99.5);
 });
 
-const traderCash = (() => { try { cashCell({ trade: { cash: [0] } }, HOLDER.TRADER, 0); return true; } catch { return false; } })();
-test('chargeTariff and paySubsidy move TRADER money', { skip: !traderCash && 'money.cashCell does not know TRADER yet (integration)' }, () => {
+test('chargeTariff and paySubsidy move TRADER money (the owners\' cash)', () => {
   const { world, ctx } = setup();
-  world.trade.cash = new Float64Array([100, 100]);
+  world.nations.ownersCash[0] = 100;
   close(T.chargeTariff(ctx, 0, 50, 0.1, 0), 5);
-  close(world.trade.cash[0], 95); close(world.nations.treasury[0], 505); close(world.nations.tariffWeek[0], 5);
+  close(world.nations.ownersCash[0], 95); close(world.nations.treasury[0], 505); close(world.nations.tariffWeek[0], 5);
   close(T.paySubsidy(ctx, 1, 0, 40, 0.1), 4);                // B's treasury pays A's trade sector across the border
-  close(world.nations.treasury[1], 496); close(world.trade.cash[0], 95 + 0.995 * 4 * 0.5); close(world.nations.subsidyWeek[1], 4);
+  close(world.nations.treasury[1], 496); close(world.nations.ownersCash[0], 95 + 0.995 * 4 * 0.5); close(world.nations.subsidyWeek[1], 4);
 });
 
 test('overrides: blockedBy codes, guarantee, close leg, expiry alerts', () => {

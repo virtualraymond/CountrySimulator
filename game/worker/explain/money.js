@@ -185,9 +185,12 @@ function pool(env, args, id) {
     lines: [info('cash', 'Cash the owners hold', 'money', cash, { unit: 'money' }),
       info('build', mult < 1 ? `New buildings: up to ${Math.round(mult * 100)}% of it, best return first` : 'New buildings: all of it, best return first', 'crane', Math.min(1, mult) * pos, { unit: 'money' }),
       info('bonds', 'State bonds: up to 15% of it a month', 'scroll', 0.15 * pos, { unit: 'money' }),
-      info('spend', 'Spent on their own living a week', 'coin', OWNERS_SPEND_WEEK * pos, { unit: 'money' })],
+      info('spend', 'Spent on their own living a week', 'coin', OWNERS_SPEND_WEEK * pos, { unit: 'money' }),
+      // their merchants trade from this pot (markets-trade.md): last week's trade lines
+      info('trade_in', 'Trade: sales of landed goods last week', 'ship', w.trade?.weekIn?.[n] ?? 0, { unit: 'money' }),
+      info('trade_out', 'Trade: goods, freight and duties paid last week', 'ship', w.trade?.weekOut?.[n] ?? 0, { unit: 'money' })],
     links: [],
-    hint: 'Profits, rents and dividends fill it; buildings, bonds, taxes on income and their own living draw it down.' };
+    hint: 'Profits, rents, dividends and trade sales fill it; buildings, bonds, taxes on income, their own living and trade purchases draw it down.' };
 }
 
 function nb(env, nation) { const n = nationOf(env.sim.tables, nation); needFin(env.sim.world); return n; }

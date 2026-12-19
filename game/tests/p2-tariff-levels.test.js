@@ -29,7 +29,7 @@ function setup(law = 2) {
   const cmd = (nation, args) => TRADE.setTariffLevel(ctx, { kind: 'setTariffLevel', nation, args });
   const g = tables.goods.rows.findIndex((r) => r.id === 'grain');
   const srcS = world.states.nation.indexOf(A), dstS = world.states.nation.indexOf(B);
-  world.trade.cash[B] = 1e6;
+  world.nations.ownersCash[B] = 1e6;   // the merchants' cash is the owners'
   // B's traders carry grain from A into B: the route fields as storeCosts writes them, from the rate functions
   const route = () => ({ key: 'k', nation: B, good: g, src: srcS, dst: dstS, legs: [], dir: [], modes: [], sea: null, flow: Q, order: Q, waiting: Q, bought: 0, fill: [],
     guaranteed: -1, srcPrice: SRC, border: BORDER, seaUnits: 0, costUnit: 0,
@@ -39,9 +39,9 @@ function setup(law = 2) {
     world.trade.routes.length = 0; world.trade.routes.push(route());
     world.stocks.qty[at(world, srcS, g)] = Q;
     const memo = moneyNation.begin(world);
-    const t = { A: world.nations.treasury[A], B: world.nations.treasury[B], cash: world.trade.cash[B] };
+    const t = { A: world.nations.treasury[A], B: world.nations.treasury[B], cash: world.nations.ownersCash[B] };
     traders.dispatch(ctx);
-    return { dA: world.nations.treasury[A] - t.A, dB: world.nations.treasury[B] - t.B, dCash: world.trade.cash[B] - t.cash, memo,
+    return { dA: world.nations.treasury[A] - t.A, dB: world.nations.treasury[B] - t.B, dCash: world.nations.ownersCash[B] - t.cash, memo,
       conserved: moneyNation.end(world, tables, memo) };
   };
   return { world, tables, ctx, cmd, g, ship, alerts, route };

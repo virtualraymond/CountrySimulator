@@ -43,7 +43,6 @@ test('s1: 19 budget lines, the obligations after REPAY, every nN x N_LINE array 
 
 test('s1: paySubsidy books EXPORT_SUBSIDY in the payer\'s money (spendMonth yes, lineMonth no)', () => {
   const sim = fresh(), { world } = sim, ctx = ctxOf(sim, 1);
-  world.trade.cash = world.trade.cash ?? new Float64Array(2);
   const amt = tariffs.paySubsidy(ctx, A, B, 400, 0.1);
   near(amt, 40);
   near(world.flows.spendWeek[A * N_LINE + LINE.EXPORT_SUBSIDY], 40);

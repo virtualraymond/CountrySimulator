@@ -33,12 +33,15 @@ test('AI nations start port sites where full ports turn goods away; freight item
 test('freightNeeds lists a carrier only under 1.2 x what is asked of it, sized to reach 1.2', async () => {
   const { tables, hash } = await loadTables([G('data/tables/'), G('data/aurelith/')]);
   const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
-  for (let w = 0; w < 8; w++) runWeek(sim);
   const ctx = { world: sim.world, tables, reason: () => {} };
   const nN = tables.nations.rows.length;
   let all = [];
-  for (let n = 0; n < nN; n++) all = all.concat(freightNeeds(ctx, n));
-  assert.ok(all.length > 0, 'some carrier is short somewhere by week 8');
+  // the first week some carrier is short (shortages come and go with trade; the rule under test is the sizing)
+  for (let w = 0; w < 12 && !all.length; w++) {
+    runWeek(sim);
+    for (let n = 0; n < nN; n++) all = all.concat(freightNeeds(ctx, n));
+  }
+  assert.ok(all.length > 0, 'some carrier is short somewhere in the first 12 weeks');
   assert.ok(all.every((x) => x.ratio < FREIGHT.DESIRED && x.size >= 1), 'only types under DESIRED, at least one level');
 });
 

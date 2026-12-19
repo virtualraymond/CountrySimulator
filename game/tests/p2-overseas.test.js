@@ -129,10 +129,10 @@ test('sellTo / buyFrom: goods, rings, gold and the overseas-goods check',
     const memo = ov.overseasGoodsCheck.begin(world);
     ov.weekly(ctx);
     o.inbound[0] = 10; o.wkSent[0] = 10;              // as traders.dispatch would
-    const purse0 = o.purse[0], cash0 = world.trade.cash[0];
+    const purse0 = o.purse[0], cash0 = world.nations.ownersCash[0];
     const paid = ov.sellTo(ctx, 0, 0, 10, 0);
     close(paid, 24); close(o.purse[0], purse0 - 24);
-    close(world.trade.cash[0], cash0 + 24 * 0.995);   // fee 0.5% to owners
+    close(world.nations.ownersCash[0], cash0 + 24 * 0.995);   // merchants pay into the owners' cash; fee 0.5%
     assert.equal(o.shipped[0], 10); assert.equal(o.wkSold[0], 10);
     assert.equal(reasons.at(-1).act, 'sell_overseas');
     const got = ov.buyFrom(ctx, 0, 1, 100, 0);       // the pool held 5 + refill; the rest is refilled on the spot (17 Dec 2026 night)

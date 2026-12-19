@@ -364,8 +364,8 @@ test('households stand-in: budgets, model3 basket, owners at the capital only, b
   book.reset(1, cloth, false); H.postBuys(ctx, book, 1, cloth);
   const o = [...Array(book.nBuy).keys()].find((k) => book.bType[k] === HOLDER.OWNERS);
   assert.ok(o !== undefined);
-  close(book.bQty[o] * 40, H.OWNERS_SPEND_WEEK * world.nations.ownersCash[0]);   // 400000 less the trade sector's 10% (Phase 2)
-  close(world.nations.ownersCash[0], 360000);
+  close(book.bQty[o] * 40, H.OWNERS_SPEND_WEEK * world.nations.ownersCash[0]);   // all 400000: no trade purse (one pot)
+  close(world.nations.ownersCash[0], 400000);
   assert.equal(book.bCls[o], CLS.ELITE); close(book.bBid[o], 1.75 * 40); assert.equal(book.bId[o], 0);
   book.reset(0, cloth, false); H.postBuys(ctx, book, 0, cloth);
   assert.ok([...book.bType.subarray(0, book.nBuy)].every((t) => t !== HOLDER.OWNERS));

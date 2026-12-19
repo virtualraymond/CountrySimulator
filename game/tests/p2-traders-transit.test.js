@@ -29,9 +29,10 @@ function makeTables() {
 function bareWorld(tables) {
   const world = createWorld(tables);
   const { nStates, nNations, nGoods } = world.dims;
-  world.trade = { cash: new Float64Array(nNations), startCash: new Float64Array(nNations),
+  world.trade = {
     held: new Float64Array(nNations * nStates * nGoods), routes: [], lots: [], exceptions: [], overrides: [],
-    noCash: new Uint8Array(nNations), boughtWeek: new Float64Array(nNations) };
+    noCash: new Uint8Array(nNations), moneyIn: new Float64Array(nNations), moneyOut: new Float64Array(nNations),
+    weekIn: new Float64Array(nNations), weekOut: new Float64Array(nNations) };
   world.flows.shippedOut = new Float64Array(nStates * nGoods);
   world.flows.shippedIn = new Float64Array(nStates * nGoods);
   return world;
@@ -39,12 +40,11 @@ function bareWorld(tables) {
 const ctxOf = (tables, world) => ({ tables, world, scratch: {}, reasons: [], reason(r) { this.reasons.push(r); }, alert() {} });
 const GRAIN = 1;
 
-test('initTrade moves start cash out of owners (10% or traderCash), money unchanged', () => {
+test('initTrade makes no purse: the owners keep their cash (one pot, markets-trade.md)', () => {
   const tables = makeTables();
   const world = createWorld(tables);              // createWorld calls traders.initTrade (integration)
-  close(world.trade.cash[0], 100); close(world.nations.ownersCash[0], 900);
-  close(world.trade.cash[1], 20); close(world.nations.ownersCash[1], 480);
-  close(world.trade.startCash[0], 100);
+  assert.equal(world.trade.cash, undefined);
+  close(world.nations.ownersCash[0], 1000); close(world.nations.ownersCash[1], 500);
   assert.equal(world.trade.held.length, 2 * 3 * 2);
   assert.equal(world.flows.shippedIn.length, 3 * 2);
 });
@@ -119,7 +119,7 @@ test('no cash: goods carried over buy no freight and stay waiting (R4 rule 6; re
     srcPrice: 0, seaUnits: 0 };
   world.trade.routes.push(route);
   world.stocks.qty[at(world, 0, GRAIN)] = 10;                    // the waiting goods sit in the source stock
-  world.nations.ownersCash[0] += world.trade.cash[0]; world.trade.cash[0] = 0;
+  world.nations.treasury[0] += world.nations.ownersCash[0]; world.nations.ownersCash[0] = 0;   // owners hold nothing
   traders.planFlows(ctx);
   assert.equal(route.order, 0); close(route.unpaid, 10);
   assert.equal(world.trade.noCash[0], 1);
@@ -147,6 +147,4 @@ test('pure helpers: freight units per leg, sea units, cash payout', () => {
   close(traders.legUnits(graph, 0, MODE.RIVER, -1, 1, CLS.BULK), 0.12);       // upstream 0.040
   assert.equal(traders.legUnits(graph, 0, MODE.RAIL, 1, 1, CLS.BULK), Infinity);
   close(traders.seaUnitsOf(1, CLS.BULK, { sailWeeks: 4, steam: false }), 0.015 + 0.024);
-  close(traders.excessCash(1000, 100, 50), 600);      // keep max(100, 8 x 50)
-  close(traders.excessCash(150, 200, 0), 0);
 });
