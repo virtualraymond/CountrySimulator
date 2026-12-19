@@ -617,7 +617,8 @@ function plotSell(ctx, book, b, g) {
 /**
  * cottageSell(ctx, book, b, g): the plot's second output (DEPEASANTING s.4): homespun fabric made by the free peasant
  * workers in spare time from their own flax and wool (no inputs), offered at the state price; the buyers pay and the
- * cash goes to the peasants (settlePlot). Unsold fabric stays on the plot's shelf and is offered again next week.
+ * cash goes to the peasants (settlePlot). Unsold fabric stays on the plot's shelf and is offered again next week, its ask
+ * falling as the shelf grows: the same stock rule as every seller (Raymond 18 Dec 2026).
  */
 function cottageSell(ctx, book, b, g) {
   const { world, tables } = ctx;

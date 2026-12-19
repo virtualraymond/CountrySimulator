@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { loadTables } from '../data/load.js';
+import { startMethodOf, techsOf } from './start-methods.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { serviceOf } from '../core/finance/construction.js';
 
@@ -22,11 +23,15 @@ const AMPLE = 6;
 const FILE = path.join(GAME, 'data/aurelith/startBuildings.json');
 const mkRow = (id, rows) => ({ table: 'startBuildings', schemaVersion: 1, rows, index: new Map(rows.map((r, i) => [r.id, i])) });
 const real = (st) => st.nation && st.nation !== 'unclaimed';
+const BASE = 'construction.timber_and_brick';
 
 const { tables, hash } = await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)]);
 const ample = tables.startBuildings.rows.filter((r) => r.type !== 'construction');
+// each nation's sector runs the best method it knows at the start (tools/start-methods.js)
+const techsBy = new Map(tables.nations.rows.map((n) => [n.id, techsOf(n)]));
+const methodOf = (nid) => startMethodOf(tables.methods.rows, 'construction', techsBy.get(nid) ?? new Set()) ?? BASE;
 for (const st of tables.states.rows) if (real(st)) ample.push({ id: `${st.id}:construction`, state: st.id, type: 'construction',
-  method: 'construction.timber_and_brick', levels: AMPLE, built: AMPLE, cash: 200 * AMPLE, held: {}, sales: 0, loan: 0 });
+  method: methodOf(st.nation), levels: AMPLE, built: AMPLE, cash: 200 * AMPLE, held: {}, sales: 0, loan: 0 });
 const bare = { ...tables, startBuildings: mkRow('startBuildings', ample) };
 const sim = createSim({ tables: bare, tablesHash: hash, seed: 1 });
 const W = sim.world, K = serviceOf(bare), NK = W.services.band.length / W.dims.nStates;
@@ -38,17 +43,17 @@ for (let w = 0; w < 52; w++) {
   for (const s of W.sites) if (s.cpLast > 0 && !s.retool) cp[s.state] += s.cpLast;
   for (const [n, s] of first) used.set(n, (used.get(n) ?? 0) + W.services.sold[s * NK + K] / 52);   // national: the same in every state
 }
-const perLevel = (() => {   // CP a level makes a week on its base method
-  const m = tables.methods.rows[tables.methods.index.get('construction.timber_and_brick')];
+const perLevel = (nid) => {   // CP a level makes a week on the nation's method
+  const m = tables.methods.rows[tables.methods.index.get(methodOf(nid))];
   return m.outputs[0].qty * 12 / 52;
-})();
+};
 const rows = [];
 // whole levels: each nation gets max(1, round(share x its CP a week / CP per level)), handed out one at a time to the state
 // whose share of the nation's site CP is least covered (the nation's first state when its sites used none)
 const byNation = new Map();
 bare.states.rows.forEach((st, s) => { if (!real(st)) return; if (!byNation.has(st.nation)) byNation.set(st.nation, []); byNation.get(st.nation).push(s); });
 for (const [nid, list] of byNation) {
-  const target = Math.max(1, Math.round(SHARE * (used.get(nid) ?? 0) / perLevel));
+  const target = Math.max(1, Math.round(SHARE * (used.get(nid) ?? 0) / perLevel(nid)));
   const all = list.reduce((a, s) => a + cp[s], 0) || 1;
   const lv = new Map();
   for (let i = 0; i < target; i++) {
@@ -58,12 +63,12 @@ for (const [nid, list] of byNation) {
   }
   for (const [s, n] of lv) {
     const st = bare.states.rows[s];
-    rows.push({ id: `${st.id}:construction`, state: st.id, type: 'construction', method: 'construction.timber_and_brick', levels: n, built: n,
-      cash: 200 * n, held: {}, sales: Math.round(perLevel * n * 20 * 1e3) / 1e3, loan: 0 });
+    rows.push({ id: `${st.id}:construction`, state: st.id, type: 'construction', method: methodOf(nid), levels: n, built: n,
+      cash: 200 * n, held: {}, sales: Math.round(perLevel(nid) * n * 20 * 1e3) / 1e3, loan: 0 });
   }
 }
 const total = rows.reduce((a, r) => a + r.levels, 0);
-console.log(`used ${[...used].map(([n, v]) => `${n} ${v.toFixed(1)}`).join(', ')} CP/week; sector ${total} levels in ${rows.length} states (${(total * perLevel).toFixed(1)} CP/week at ${perLevel.toFixed(2)} a level)`);
+console.log(`used ${[...used].map(([n, v]) => `${n} ${v.toFixed(1)}`).join(', ')} CP/week; sector ${total} levels in ${rows.length} states (${rows.reduce((a, r) => a + r.levels * perLevel(bare.states.rows[bare.states.index.get(r.state)].nation), 0).toFixed(1)} CP/week)`);
 if (args.includes('--dry')) process.exit(0);
 
 const raw = fs.readFileSync(FILE, 'utf8');

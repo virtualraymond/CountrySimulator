@@ -82,30 +82,23 @@ test('plot income (s.2): start y gives 1 PI, and plotWage = food eaten per worke
   assert.ok(L.plotWage[s] < (1 - dues) * (made / P) * L.pAvg[s] + cash0, 'less than the whole share: some grain spoils');
 });
 
-test('cottage industry (s.4, TECH-REWORK s.3): wool in, cloth out; q = 0.1 PI ÷ the base margin, full at 60% of the base margin, linear to zero at 40%, capped at 60% of start demand', async () => {
+test('cottage industry (s.4, TECH-REWORK s.3): wool in, cloth out; q = 0.1 PI ÷ the base margin whatever the price (Victoria 3 home workshops); the margin is the cash', async () => {
   const { world, tables, LP, s } = await game();
   const nG = world.dims.nGoods, gC = tables.goods.index.get('cloth'), gW = tables.goods.index.get('wool'), i = s * nG + gC, L = world.labour;
   const row = tables.methodsteps.rows[tables.methodsteps.index.get('plots.secondary.cottage_spinning')];
   const r = row.delta.inputs[0].qty / row.delta.outputs[0].qty;   // wool a cloth uses
   const base = world.markets.base[i], wool = world.markets.price[s * nG + gW], free = freePeasants(world, tables, s);
   const bm = base - r * world.markets.base[s * nG + gW];                       // the base margin
-  L.fabD0[s] = 1e9;                                            // cap out of the way
   world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i];
   const full = cottageOf(world, tables, s);
   near(full.q, DEP.CASH_PI * piWeek(tables, s) / bm);
   near(full.made, full.q * free);
   near(full.cash, full.q * (base - r * wool));
   const at = (k) => { world.markets.price[i] = r * wool + k * bm; world.markets.pe[i] = world.markets.price[i]; return cottageOf(world, tables, s); };   // cloth price giving margin k x the base margin
-  near(at(0.5).q, 0.5 * full.q);                               // halfway down the taper
-  near(at(0.6).q, full.q);
-  near(at(0.4).q, 0);                                          // the taper ends here (rounding leaves 1e-17 at some price levels)
-  assert.equal(at(0.3).q, 0);
+  for (const k of [0.6, 0.4, 0.2]) near(at(k).q, full.q);       // no taper: a fixed amount a worker, as Victoria 3
   world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i]; world.markets.price[s * nG + gW] = 2 * wool; world.markets.pe[s * nG + gW] = world.markets.price[s * nG + gW];   // dear wool: the margin is what is left
   assert.ok(cottageOf(world, tables, s).cash < full.cash);
   world.markets.price[s * nG + gW] = wool; world.markets.pe[s * nG + gW] = world.markets.price[s * nG + gW];
-  world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i];
-  L.fabD0[s] = 0.1 * full.made / DEP.CAP_SHARE;                // the cap binds: total = 60% of start demand
-  near(cottageOf(world, tables, s).made, 0.1 * full.made, 1e-9);
   void LP;
 });
 

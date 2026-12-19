@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { startMethodOf, techsOf } from './start-methods.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DRY = process.argv.includes('--dry');
@@ -28,12 +29,16 @@ const raw = fs.readFileSync(FILE, 'utf8'), crlf = raw.includes('\r\n');
 const table = JSON.parse(raw);
 const states = JSON.parse(fs.readFileSync(path.join(GAME, 'data/aurelith/states.json'), 'utf8')).rows;
 const rows = table.rows;
+// a new row runs the best method its nation knows at the start (tools/start-methods.js), else the template's
+const methods = JSON.parse(fs.readFileSync(path.join(GAME, 'data/tables/methods.json'), 'utf8')).rows;
+const techsBy = new Map(JSON.parse(fs.readFileSync(path.join(GAME, 'data/aurelith/nations.json'), 'utf8')).rows.map((n) => [n.id, techsOf(n)]));
+const methodIn = (type, st, fallback) => startMethodOf(methods, type, techsBy.get(st.nation) ?? new Set(), fallback) ?? fallback;
 const template = (type) => rows.find((r) => r.type === type);
 const at = (type, state) => rows.findIndex((r) => r.type === type && r.state === state);
 const blank = (type, st, levels) => {
   const t = template(type);
   if (!t) throw new Error(`start-chain: no ${type} row to copy the method and wage from`);
-  return { ...t, id: `${st.id}:${type}`, state: st.id, levels, built: levels, cash: 0, held: {}, sales: 0, loan: 0, emp: t.emp.map(() => 0) };
+  return { ...t, id: `${st.id}:${type}`, state: st.id, method: methodIn(type, st, t.method), levels, built: levels, cash: 0, held: {}, sales: 0, loan: 0, emp: t.emp.map(() => 0) };
 };
 
 const added = {}, raised = {};

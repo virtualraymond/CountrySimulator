@@ -24,7 +24,9 @@ async function setup() {
   w.fiscal.queue = w.fiscal.queue.filter((q) => q.nation !== n);
   for (const x of w.sites) if (x.nation === n || w.states.nation[x.state] === n) x.abandoned = true;
   const own = []; for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) own.push(s);
-  const mrow = tables.methods.rows.find((r) => r.building === CONSTRUCTION), perLevel = mrow.outputs[0].qty * 12 / 52;
+  // CP a level makes a week on the nation's start method (its start techs pick it: production-methods-tech.md)
+  const bd0 = w.buildings.find((b) => b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n);
+  const mrow = tables.methods.rows.find((r) => r.id === bd0.method), perLevel = mrow.outputs[0].qty * 12 / 52;
   const levels = () => { let L = 0; for (const b of w.buildings) if (b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n) L += b.capacity; return L; };
   const setSv = (made, demand) => { for (const s of own) { const i = s * nK + k; sv.supply[i] = made; sv.demand[i] = demand; if (sv.sold) sv.sold[i] = Math.min(made, demand); } };
   const cmds = [];

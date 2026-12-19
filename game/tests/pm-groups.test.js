@@ -148,14 +148,15 @@ test('1836 defaults reproduce today\'s recipes exactly; kept rows (default and o
     assert.ok(l, `${type}: technique 1 is a legacy row`);
     same(t1, l);
   }
-  // the start files name only unchanged ids; each is a defaults mix = its legacy recipe
+  // the start files name existing ids, kept as they are; a building on its type's technique 1 (the 1836 default) runs its
+  // legacy recipe (higher steps are the start techs' methods, production-methods-tech.md "Start techs")
   for (const b of tables.startBuildings.rows) {
     const bd = makeBuilding(tables, { id: b.id, type: b.type, state: 0, capacity: 1, method: b.method });
     if (bd.method == null) continue;   // public buildings have no methods
-    const l = legacy.rows.find((m) => m.id === bd.method);
-    assert.ok(l, `${b.id}: ${bd.method} is a legacy method`);
+    assert.ok(byId.has(partsOf(tables, bd.method)?.technique), `${b.id}: ${bd.method} is a method`);
     assert.equal(bd.method, b.method ?? bd.method, 'the start file\'s id is kept as it is');
-    same(composeRow(tables, bd.method), l);
+    const l = legacy.rows.find((m) => m.id === bd.method);
+    if (l && byId.get(bd.method)?.order === 1) same(composeRow(tables, bd.method), l);
   }
   for (const type of specTypes) {
     const t1 = tables.methods.rows.find((m) => m.building === type && m.order === 1);
@@ -400,6 +401,8 @@ test('owners leave alone a building whose method the player set (Raymond 17 Dec 
   const sim = createSim({ tables, seed: 'pmg-pin', startYear: 1836 }), w = sim.world, ctx = ctxOf(sim);
   KNOW_ALL(w);
   for (let n = 0; n < w.nations.econ.length; n++) w.nations.econ[n] = ECON.MARKET;
+  // a brickworks back on its dearer fuel (the start runs the best method known, so it has no switch of its own to make)
+  for (const bd of w.buildings) if (bd.type === 'brickworks' && !bd.plot && bd.capacity > 0) bd.method = 'brickworks.clamp_kilns';
   let hit = null;
   for (let n = 0; n < w.nations.econ.length && !hit; n++) { const c = investment.switchCandidates(ctx, n, -Infinity)[0]; if (c) hit = { n, b: c.b }; }
   assert.ok(hit, 'some private building has a switch its owners would make');

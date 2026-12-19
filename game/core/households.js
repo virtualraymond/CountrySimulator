@@ -448,7 +448,8 @@ export function setBudgets(ctx, opts = {}) {
       // stand-in for "savings go to the banking sector" (labour.md s.9), kept in the game too (owner answer to
       // REVIEW-MONEY-FLOW Q4 (a), 16 Dec 2026: one bounded rule, no week-0 demand drop); world.warm.dissave overrides
       const dv = world.warm?.dissave ?? DISSAVE;
-      const dis = dv && !LP.OWNER[p] ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I)) : 0;
+      // the threshold is weeks of CASH income: plot food eaten in kind (Veat) is no cash to hold (Raymond 18 Dec 2026)
+      const dis = dv && !LP.OWNER[p] ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I - Veat)) : 0;
       const Y = I - S + dis;
       const id = `${tables.states.rows[s].id}:${LP.ids[p]}`;
       let want;
@@ -534,14 +535,6 @@ export function setBudgets(ctx, opts = {}) {
       const eatPer = P > 0 && made > 0 ? Math.min(made, sc.eat?.[s] ?? 0) / P : (1 - dues) * y;
       const cot = cottageOf(world, tables, s);
       Lb.plotWage[s] = eatPer * (Lb.pAvg ? Lb.pAvg[s] : pStaple) + cot.cash;
-      if (Lb.fabD0 && world.week < 5 && !LP.test) {              // the state's start fabric demand (the cottage cap), read off the first weeks' orders
-        const gC = tables.goods.index.get('cloth');
-        if (gC !== undefined) {
-          let q = 0;
-          for (let p = 0; p < nP; p++) q += sc.qG[(s * nP + p) * nG + gC];
-          Lb.fabD0[s] = Math.max(Lb.fabD0[s], world.markets.demand[s * nG + gC], q);
-        }
-      }
     }
   }
 }

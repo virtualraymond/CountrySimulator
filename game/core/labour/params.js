@@ -35,12 +35,6 @@ export const WAGE_NOTE = 0.05;              // |w / noted - 1| >= 0.05 -> 'wage'
 export const DISMISS_NOTE = 0.10;           // servants hired fall >= 10% of last month's in a month -> 'fire' reason
 export const DISMISS_ALERT = 0.25;          //   >= 25% -> alert servants-dismissed
 export const UNEMP_ALERT = 0.10;            // P (not in the spec's numbers): month-end alert when a nation crosses 10% jobless
-/**
- * Plot dues by land tenure law step (nations.landTenure: 0 bonded, 1 estates, 2 common land, 3 settlers' grants). NOT
- * used by the game: owner decision (a) of 16 Dec 2026, family plots owe no dues (land tax only; plots are subsistence,
- * owner rule 3). Kept for tools/seedsolve.js, the pre-P10 seed solver.
- */
-export const DUES = Object.freeze([0.40, 0.25, 0, 0]);
 /** Wage-share target step by Combination law (nations.combination: 0 banned, 1 tolerated, 2 recognised). */
 export const COMBINATION_SHARE = Object.freeze([-0.05, 0, 0.05]);
 export const WAGE_BOARDS_STEP = 3;          // nations.hours step "Wage boards": SHARE + 0.03 (R8)
@@ -56,8 +50,6 @@ export const DEP = Object.freeze({
   LAND_FACTOR: 1.3,          // frontier_union and the unclaimed nation: labour is dear
   CASH_PI: 0.1,              // cottage cash at start: 0.1 PI a worker (s.2, s.4)
   PRICE_WEEKS: 13,           // the staple price a peasant's plot income is valued at: a 13-week average (s.2)
-  CAP_SHARE: 0.6,            // cottage fabric <= 60% of the state's start fabric demand (s.4)
-  TAPER_HI: 0.6, TAPER_LO: 0.4,   // cottage output: full at 60% of the base fabric price, zero at 40% (s.4)
   QUOTA: 0.002,              // Serfdom: at most 0.2% of peasant workers leave a week (s.5)
   REDEEM: 0.125, REDEEM_WEEKS: 1040,   // leaving Serfdom: 12.5% of plot product for 20 years, in kind (s.5)
   SITE_MAX: 0.30,            // at most 30% of a state's peasant workers on construction sites (s.6)

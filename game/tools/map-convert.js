@@ -70,6 +70,19 @@ export const SILVER_RATIO = 15.5;
 export const UNCLAIMED = 'unclaimed';
 /** INDEX Q10 (decided): unclaimed states hold Cottagers and Hands (farm people -> Cottagers, town people -> Hands), plus
  * the few owners of answer W1 (c) below. */
+// Start techs by archetype (design/production-methods-tech.md; Victoria 3 common/scripted_effects/00_starting_inventions.txt:
+// tier 1-2 start with mechanical_tools and atmospheric_engine, tier 3-4 with steelworking). Every nation also knows S-AD1.
+const START_TECHS = Object.freeze({
+  counting_house_republic: ['P-01', 'P-08', 'P-12', 'P-33', 'T-01', 'T-05', 'T-25', 'T-26'],   // tier 1
+  lyceum_realm: ['P-01', 'P-08', 'P-12', 'P-33', 'T-01', 'T-05', 'T-25', 'T-26'],
+  forge_kingdom: ['P-01', 'P-08', 'P-12'],                                                     // tier 2
+  merchant_admiralty: ['P-01', 'P-08', 'P-12'],
+  planters_republic: ['P-08', 'P-28'],                                                         // tier 3
+  frontier_union: ['P-08', 'P-28'],
+  bullion_state: ['P-08'],                                                                     // tier 4
+  granary_crown: ['P-08'],
+  teeming_empire: [],                                                                          // tier 5
+});
 const FARM_SIDE = new Set(['cottagers', 'farmhands', 'gentry']);
 /**
  * Owner answer W1 (c) of 16 Dec 2026: the unclaimed lands also get a few owner-class people, so `households.ownersDraw`
@@ -153,6 +166,7 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
     n.treasury = rate > 0 ? n.treasury / rate : 0;    // own currency (s.4.1)
     n.compactRealm = n.archetype === 'frontier_union';
     n.playable = true;
+    n.techs = ['S-AD1', ...(START_TECHS[n.archetype] ?? [])];
   }
   const unclaimedStates = states.filter((s) => s.nation === null);
   const uLaws = Object.fromEntries(lawGroups.map((g) => [g, null]));
@@ -164,7 +178,7 @@ export function finishMap(base, { doc, editsDoc = null, geometry = null, laws = 
     archetype: null, capital: null, stateCount: unclaimedStates.length, pop: unclaimedStates.reduce((a, s) => a + s.pop, 0),
     currency: null, rate: 1, monetaryStandard: uLaws.monetary_standard, treasury: 0, laws: uLaws,
     economicSystem: uLaws.economic_system, tariff: null, banking: uLaws.banking, par0: 1, silverPar: SILVER_RATIO,
-    treasuryGbp: 0, compactRealm: false, playable: false,
+    treasuryGbp: 0, compactRealm: false, playable: false, techs: ['S-AD1'],
   });
   for (const s of unclaimedStates) s.nation = UNCLAIMED;
 

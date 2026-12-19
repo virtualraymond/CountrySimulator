@@ -60,7 +60,7 @@ export function initPlots(world, tables) {
   L.pAvg = new Float64Array(nS);
   L.emancWeek = new Int32Array(world.dims.nNations).fill(-1); L.lrPrev = new Int8Array(world.dims.nNations).fill(2);
   L.crewLab = new Float64Array(nS);
-  L.fabD0 = new Float64Array(nS); L.crewPeas = new Float64Array(nS); L.quotaHit = new Uint8Array(nS);
+  L.crewPeas = new Float64Array(nS); L.quotaHit = new Uint8Array(nS);
   const sr = tables.startStates?.rows ?? [];
   for (let s = 0; s < nS; s++) {
     const o = s * nP;
@@ -104,21 +104,21 @@ export function peasantIncome(world, tables, s, avgProd, price, dues) {
 
 /**
 
- * cottageOf(world, tables, s) -> { q, made, cash, price, taper, wool } (s.4): fabric per free peasant worker a week.
+ * cottageOf(world, tables, s) -> { q, made, cash, price, wool } (s.4): fabric per free peasant worker a week.
  * The method is the secondary row 'Home spinning and hand weaving' of the plots (TECH-REWORK s.3): wool in, cloth out, the wool
  * valued at the state's market price (own sheep, but the market is what the peasant gives up). A cloth made nets
- * margin = fabric price - wool per cloth x wool price. q = 0.1 PI ÷ the base margin x taper (full at 60% of the base margin,
- * zero at 40%: it loses to the mill as soon as cloth falls), the state's total capped at 60% of its start fabric demand
- * (labour.fabD0); made = q x free peasant workers; cash = q x margin (income per peasant); wool = the wool they use a week.
+ * margin = fabric price - wool per cloth x wool price. q = 0.1 PI ÷ the base margin, whatever the price: Victoria 3's home
+ * workshops make a fixed amount per worker (12_subsistence.txt, workforce_scaled); unsold fabric stays on the plot's shelf like any
+ * seller's (production cottageSell), so it shrinks only as peasants leave the plot (Raymond 18 Dec 2026); made = q x free peasant workers; cash = q x margin (income per peasant); wool = the wool they use a week.
  * Without the row (old tables) the fabric costs nothing, as before the rework.
  */
 export function cottageOf(world, tables, s) {
-  const none = { q: 0, made: 0, cash: 0, price: 0, taper: 0, wool: 0 };
+  const none = { q: 0, made: 0, cash: 0, price: 0, wool: 0 };
   const LP = labourParams(tables);
   if (LP.test || LP.co < 0) return none;
   const g = tables.goods.index.get('cloth');
   if (g === undefined) return none;
-  const nG = world.dims.nGoods, i = s * nG + g, L = world.labour;
+  const nG = world.dims.nGoods, i = s * nG + g;
   const price = world.markets.pe[i], base = world.markets.base ? world.markets.base[i] : (tables.goods.rows[g].basePrice ?? 1);
   if (!(price > 0) || !(base > 0)) return none;
   const row = tables.methodsteps ? stepRow(tables, COTTAGE_ROW) : null;
@@ -128,12 +128,9 @@ export function cottageOf(world, tables, s) {
   const baseW = woolPer > 0 ? (world.markets.base ? world.markets.base[s * nG + gW] : (tables.goods.rows[gW].basePrice ?? 0)) : 0;
   const margin = price - woolPer * priceW, baseMargin = base - woolPer * baseW;
   if (!(baseMargin > 0)) return none;
-  const taper = Math.max(0, Math.min(1, (margin / baseMargin - DEP.TAPER_LO) / (DEP.TAPER_HI - DEP.TAPER_LO)));
   const free = freePeasants(world, tables, s);
   const q0 = DEP.CASH_PI * piWeek(tables, s) / baseMargin;
-  const cap = DEP.CAP_SHARE * (L.fabD0?.[s] ?? 0);
-  const q = (free > 0 ? Math.min(q0, cap / free) : q0) * taper;
-  return { q, made: q * free, cash: q * Math.max(0, margin), price, taper, wool: q * woolPer };
+  return { q: q0, made: q0 * free, cash: q0 * Math.max(0, margin), price, wool: q0 * woolPer };
 }
 
 /** freePeasants(world, tables, s) -> peasant workers on the plot: Cottagers not on their own levels and not on a construction site (su). */

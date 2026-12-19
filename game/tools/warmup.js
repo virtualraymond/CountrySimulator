@@ -73,6 +73,7 @@ import { hasArable } from '../core/map/land.js';
 import { peasantHeadsOf } from './slot-rules.js';
 import * as bonds from '../core/finance/bonds.js';
 import { stageAInit, stageAStages, syncPeopleToHeads, topUpPools } from './stagea.js';
+import { startMethodOf, stateTechs, withStartMethods } from './start-methods.js';
 import { LedgerError } from '../core/ledger.js';
 import { unmetStaple } from '../core/households.js';
 import { initFiscal } from '../core/fiscal/index.js';
@@ -131,7 +132,7 @@ export const WARM = Object.freeze({
   // the next PRIME_RAMP years their floor fill falls linearly from 1 to 0 (real rules from then on)
   PRIME_YEARS: 6, PRIME_RAMP: 2,
   // stage A's stand-in for the banks (households.setBudgets, world.warm.dissave): a non-owner group spends down
-  // cash above HOARD_WEEKS of its weekly income at DISSAVE a week (the game's own rule since REVIEW-MONEY-FLOW Q4 (a))
+  // cash above HOARD_WEEKS of its weekly cash income at DISSAVE a week (the game's own rule since REVIEW-MONEY-FLOW Q4 (a))
   HOARD_WEEKS: HH_DISSAVE.weeks, DISSAVE: HH_DISSAVE.rate,
   MOVE_COTTAGERS: true,
   // fitStart: the share of a profession's workers the start buildings may need, the most a building grows, the whole level that may
@@ -219,7 +220,7 @@ export function refreshPlots(tables) {
  * FIT_OVER of the offer is allowed). Needs seedPeople's mix already in `tables`.
  */
 export function fitStart(tables, log = () => {}, template = null, templateMult = 1, up = WARM.FIT_UP) {
-  if (template) tables = { ...tables, startBuildings: mk('startBuildings', template) };
+  if (template) tables = { ...tables, startBuildings: mk('startBuildings', withStartMethods(tables, template)) };
   const world = createWorld(tables, { startYear: WARM.START_YEAR });
   const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates;
   const ps = WARM.STAFF_PROFS.map((id) => LP.ids.indexOf(id)).filter((p) => p >= 0), isP = new Set(ps);
@@ -405,7 +406,7 @@ export function constructionGoods(tables) {
   const makers = makersOf(tables), todo = [...set];
   while (todo.length) {
     const g = todo.pop();
-    for (const t of makers.get(g) ?? []) for (const x of [...t.recipe.inputs, ...t.recipe.upkeepGoods]) {
+    for (const t of makers.get(g) ?? []) for (const rc of t.all) for (const x of [...rc.inputs, ...rc.upkeepGoods]) {
       if (x.item.kind === 'good' && !set.has(x.item.idx)) { set.add(x.item.idx); todo.push(x.item.idx); }
     }
   }
@@ -538,7 +539,7 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
     if (!it || it.kind !== 'service' || !WARM.FREIGHT.includes(svcIds[it.idx])) continue;
     for (let s = 0; s < nS; s++) {
       const old = world.buildings.find((bd) => bd.state === s && bd.type === t.type && !bd.plot);
-      const r = old ? recipeOf(tables, old) : t.recipe, q = r.outputs[0].perCap, h = staffOf(r), n = nat[s];
+      const r = old ? recipeOf(tables, old) : t.at(s).recipe, q = r.outputs[0].perCap, h = staffOf(r), n = nat[s];
       let hs = 0; for (let p = 0; p < nP; p++) hs += h[p];
       let have = (old?.capacity ?? 0) * q;
       for (let guard = 0; guard < 500 && D.svc[s * nK + it.idx] - have > 0.5 * q; guard++) {
@@ -546,12 +547,12 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
         if (!(limitOf(tables, bd, world.buildings) - bd.capacity >= 1 - 1e-6)) break;
         if (hs > left[s]) break;
         let rec = world.buildings.find((x) => x.state === s && x.type === t.type && !x.plot);
-        if (!rec) { rec = makeBuilding(tables, { id: `${tables.states.rows[s].id}:${t.type}`, type: t.type, state: s, capacity: 0, method: t.method }); world.buildings.push(rec); }
+        if (!rec) { rec = makeBuilding(tables, { id: `${tables.states.rows[s].id}:${t.type}`, type: t.type, state: s, capacity: 0, method: t.at(s).method }); world.buildings.push(rec); }
         rec.capacity += 1; flows(rec, r, 1); have += q;
         for (let p = 0; p < nP; p++) heads[s * nP + p] += h[p];
         if (D.plots && cott[s] > 0) for (let k = 0; k < nG; k++) made[s * nG + k] -= D.plots[s * nG + k] * hs / cott[s];
         left[s] -= hs;
-        const a = adds.get(rec.id) ?? { id: rec.id, state: s, type: rec.type, method: null, add: 0, isNew: !old };
+        const a = adds.get(rec.id) ?? { id: rec.id, state: s, type: rec.type, method: old ? null : rec.method, add: 0, isNew: !old };
         a.add += 1; adds.set(rec.id, a);
       }
     }
@@ -573,10 +574,10 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
         let best = null, why = 'no room under the level limits';
         for (const t of ms) for (let s = 0; s < nS; s++) {
           const old = world.buildings.find((bd) => bd.state === s && bd.type === t.type && !bd.plot);
-          const bd = old ?? { type: t.type, state: s, capacity: 0, plot: false, method: t.method };
+          const bd = old ?? { type: t.type, state: s, capacity: 0, plot: false, method: t.at(s).method };
           const lim = limitOf(tables, bd, world.buildings);
           if (!(lim - bd.capacity >= 1 - 1e-6)) continue;
-          const r = old ? recipeOf(tables, old) : t.recipe, h = staffOf(r), n = nat[s];
+          const r = old ? recipeOf(tables, old) : t.at(s).recipe, h = staffOf(r), n = nat[s];
           let hs = 0; for (let p = 0; p < nP; p++) hs += h[p];
           if (hs > left[s]) { why = 'no peasants left in the state'; continue; }
           const d = need[s * nG + g] - made[s * nG + g];
@@ -586,7 +587,7 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
         if (!best) { stuck.set(g, why); break; }
         let bd = best.old;
         if (!bd) {
-          bd = makeBuilding(tables, { id: `${tables.states.rows[best.s].id}:${best.t.type}`, type: best.t.type, state: best.s, capacity: 0, method: best.t.method });
+          bd = makeBuilding(tables, { id: `${tables.states.rows[best.s].id}:${best.t.type}`, type: best.t.type, state: best.s, capacity: 0, method: best.t.at(best.s).method });
           world.buildings.push(bd);
         }
         bd.capacity += 1;
@@ -594,7 +595,7 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
         for (let p = 0; p < nP; p++) heads[best.s * nP + p] += best.h[p];
         if (D.plots && cott[best.s] > 0) for (let k = 0; k < nG; k++) made[best.s * nG + k] -= D.plots[best.s * nG + k] * best.hs / cott[best.s];
         left[best.s] -= best.hs;
-        const a = adds.get(bd.id) ?? { id: bd.id, state: best.s, type: bd.type, method: best.old ? null : best.t.method, add: 0, isNew: !best.old };
+        const a = adds.get(bd.id) ?? { id: bd.id, state: best.s, type: bd.type, method: best.old ? null : best.t.at(best.s).method, add: 0, isNew: !best.old };
         a.add += 1; adds.set(bd.id, a); added++;
       }
     }
@@ -633,7 +634,7 @@ function applyPlan(tables, plan) {
     const lv = (r.levels ?? r.jobs ?? 1) + a.add;
     return { ...r, levels: lv, ...(typeof r.built === 'number' ? { built: r.built + a.add } : {}) };
   });
-  for (const a of plan.adds.values()) if (!seen.has(a.id)) sb.push({ id: a.id, state: tables.states.rows[a.state].id, type: a.type, levels: a.add, source: 'tools/warmup.js balanceSupply' });
+  for (const a of plan.adds.values()) if (!seen.has(a.id)) sb.push({ id: a.id, state: tables.states.rows[a.state].id, type: a.type, ...(a.method ? { method: a.method } : {}), levels: a.add, source: 'tools/warmup.js balanceSupply' });
   const heads = new Map(tables.startHouseholds.rows.map((r) => [r.id, r.heads]));
   const people = tables.states.rows.map((r, s) => {
     let any = false;
@@ -709,7 +710,7 @@ export function stageTables(tables, staffMult) {
   const t = { ...tables };
   for (const n of START_TABLES) delete t[n];
   Object.assign(t, {
-    states: mk('states', states), nations: mk('nations', nations), startBuildings: tables.seedBuildings,
+    states: mk('states', states), nations: mk('nations', nations), startBuildings: mk('startBuildings', withStartMethods(tables, tables.seedBuildings.rows)),
     startHouseholds: mk('startHouseholds', heads), startMeta: mk('startMeta', [{ id: 'aurelith', staffMult }]),
     startStates: mk('startStates', seeded.startStates),
   });
@@ -822,11 +823,14 @@ function roomOfBuilding(tables, LP, room, bd) {
 }
 
 const lineCache = new WeakMap();
-/** lineTypes(tables) -> [{ type, method, recipe }] for building types that may open a new line (start method, else the seed's method). */
+/** lineTypes(tables) -> [{ type, method, recipe, at(s) -> { method, recipe }, all }] for building types that may open a new line:
+ * in state s the best method its nation knows at the start (tools/start-methods.js), else the start method, else the seed's
+ * method; method / recipe are the fallback, `all` every distinct recipe. */
 function lineTypes(tables) {
   let out = lineCache.get(tables);
   if (out) return out;
   out = [];
+  const techsS = stateTechs(tables.nations.rows, tables.states.rows);
   const seedMethod = new Map();
   for (const r of tables.startBuildings?.rows ?? []) if (r.method && !seedMethod.has(r.type)) seedMethod.set(r.type, r.method);
   for (const b of tables.buildings.rows) {
@@ -839,7 +843,13 @@ function lineTypes(tables) {
     if (!method) continue;
     const recipe = recipeOf(tables, { type: b.id, method });
     if (!recipe.outputs.length) continue;
-    out.push({ type: b.id, method, recipe });
+    const byId = new Map([[method, recipe]]);
+    const atS = techsS.map((tk) => {
+      const m = startMethodOf(tables.methods?.rows ?? [], b.id, tk, method) ?? method;
+      if (!byId.has(m)) byId.set(m, recipeOf(tables, { type: b.id, method: m }));
+      return { method: m, recipe: byId.get(m) };
+    });
+    out.push({ type: b.id, method, recipe, at: (s) => atS[s], all: [...byId.values()] });
   }
   lineCache.set(tables, out);
   return out;
@@ -903,19 +913,20 @@ function newLines(world, tables, LP, room, Mo, hA, lines, retNT = new Map()) {
     for (const t of types) {
       const have = capOf.get(`${s}|${t.type}`) ?? 0;
       if (have >= WARM.NEW_DEAD) continue;
-      if (!imports(t.recipe.outputs[0].item)) continue;
+      const tr = t.at(s).recipe;
+      if (!imports(tr.outputs[0].item)) continue;
       const lim = limitOf(tables, { type: t.type, state: s, plot: false }, world.buildings);
       if (!(lim > 1e-6)) continue;
       const c = cost(t.type, s);
       if (!(c > 0)) continue;
       const rn = retNT.get(`${n}|${t.type}`);                   // owner rule 1: the type's return in the nation
-      const own = INVEST.NEW_LINE * 52 * marginWeekAt(world, tables, s, t.recipe, price) / c;
+      const own = INVEST.NEW_LINE * 52 * marginWeekAt(world, tables, s, tr, price) / c;
       const ret = rn !== undefined ? rn : own;
       if (!(ret >= hA + WARM.NEW_GAP)) continue;
       // owner answer to investment N1 (b), 16 Dec 2026: the state's own estimate (today's margin there) clears the bar too
       if (!(own >= hA + WARM.NEW_GAP)) continue;
-      let main = t.recipe.staff[0], mx = -1;
-      for (const x of t.recipe.staff) if (x.perCap > mx) { mx = x.perCap; main = x; }
+      let main = tr.staff[0], mx = -1;
+      for (const x of tr.staff) if (x.perCap > mx) { mx = x.perCap; main = x; }
       if (!main || !(room[s * nP + profOf(LP, main.prof)] > 0)) continue;
       if (!best || ret > best.ret) best = { t, ret, size: Math.min(WARM.NEW_LEVEL - have, lim) };
     }
@@ -925,7 +936,7 @@ function newLines(world, tables, LP, room, Mo, hA, lines, retNT = new Map()) {
     const old = world.buildings.find((bd) => bd.state === s && bd.type === best.t.type && !bd.plot && !bd.mothballed && !bd.closed);
     if (old) { old.capacity += best.size; old.built = Math.max(old.built, old.capacity); old.levels = Math.max(old.levels ?? 1, Math.max(1, Math.ceil(old.built - 1e-6))); }
     else {
-      const bd = makeBuilding(tables, { id: world.buildings.some((x) => x.id === id) ? `${id}:w${world.week}` : id, type: best.t.type, state: s, capacity: best.size, method: best.t.method });
+      const bd = makeBuilding(tables, { id: world.buildings.some((x) => x.id === id) ? `${id}:w${world.week}` : id, type: best.t.type, state: s, capacity: best.size, method: best.t.at(s).method });
       bd.ownerGroup = -1; bd.staffFill = 1; bd.upkeepFill = 1; bd.acct.upkeepWages = 0; bd.acct.eaten = 0;
       world.buildings.push(bd);       // labour.needs gives it the P10 fields next week (bw = state mean, staff 0, hires)
     }
