@@ -433,6 +433,9 @@ function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase
  * (One pass, not an equilibrium: routes with a constant margin a unit are substitutes, so repeated passes only trade
  * the same gap back and forth between them.)
  */
+/** rateOf(route, margin) -> margin over landed cost: the booking order of planJointly and of the cash limit. */
+const rateOf = (r, m) => (r.landed > 0 ? m / r.landed : m);
+
 function planJointly(world, tables, routes, plan, solo, margins, bases, pipe, shelf) {
   const nGd = world.dims.nGoods, H = ROUTE_HORIZON, out = new Float64Array(routes.length);
   const one = (k, oIn, oOut) => {   // the weekly flow change of route k, the earlier plans given
@@ -441,7 +444,7 @@ function planJointly(world, tables, routes, plan, solo, margins, bases, pipe, sh
       isRegionEnd(r.dst) ? 0 : pipe.get(r.dst * nGd + r.good) ?? 0, shelf, bases[k], oIn, oOut));
   };
   for (const k of solo) out[k] = Math.max(0, bases[k] + one(k, 0, 0));
-  const rate = (k) => (routes[k].landed > 0 ? margins[k] / routes[k].landed : margins[k]);
+  const rate = (k) => rateOf(routes[k], margins[k]);
   plan.sort((a, b) => rate(b) - rate(a) || a - b);
   const net = new Map();   // per (end, good): the booked plans' goods in less goods out, over the horizon
   for (const k of plan) {
@@ -1157,7 +1160,8 @@ function storeCosts(world, route, c) {
  *    Routes not kept at the last search: target 0. Region imports have no waiting (bought at dispatch): order = flow.
  * 3. legs.allocateCapacity(world, tables, routes) (over capacity -> road, or the coast leg cuts the order).
  * 4. per nation: needed = sum of order x (src price converted + freight + duty) over its routes;
- *    k = cashScale(trade.cash[n], needed); order *= k; reason 'trade' act 'no_cash' / 'cash_ok' when noCash changes.
+ *    short of cash (cashScale < 1): routes paid in booking order, guarantees first, then by margin over landed cost
+ *    (best routes first); order *= the route's paid share; reason 'trade' act 'no_cash' / 'cash_ok' when noCash changes.
  * 5. reasons on change only: act 'start' / 'stop' / 'raise' / 'cut' when flow crosses 0 or moves >= 25% since the
  *    last record; 'blocked' with because { factor: code } when blocked turns on.
  * Also resets each route's bought (this week) and fill (1 for a leg that needs no freight, else 0 until noteBuy).
@@ -1278,23 +1282,41 @@ function stepFlows(ctx) {
   // Cash limit per trade sector (costs again: allocateCapacity may move legs to road). Goods carried over (waiting from
   // earlier weeks: freight was short) need their freight bought again this week, so it counts too (review fix: it was
   // left out, so a sector with a pile of waiting goods could spend past its cash on freight).
-  const needed = new Float64Array(nN);
+  const needed = new Float64Array(nN), need = new Float64Array(routes.length);
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k];
     if (route.legMode && changed[k]) storeCosts(world, route, routeCosts(ctx, route, graph, us[k], cOut));
-    if (route.order > 0) needed[route.nation] += route.order * route.costN;
+    if (route.order > 0) need[k] += route.order * route.costN;
     if (!isRegionEnd(route.src) && route.waiting > 0) {
-      needed[route.nation] += carried(route) * convert(world, route.freightUnit, nationOfEnd(world, route.dst), route.nation);
+      need[k] += carried(route) * convert(world, route.freightUnit, nationOfEnd(world, route.dst), route.nation);
     }
+    needed[route.nation] += need[k];
   }
-  const scale = new Float64Array(nN);
+  // Best routes first (Raymond, 18 Dec 2026; markets-trade.md): a trade sector short of cash pays its routes in booking
+  // order, supply guarantees first, then by margin over landed cost; the route where the cash runs out gets the share
+  // left, the routes after it nothing. share[k]: the part of route k's goods and freight its sector pays this week.
+  const scale = new Float64Array(nN), share = new Float64Array(routes.length).fill(1), short = [];
   for (let n = 0; n < nN; n++) {
     scale[n] = cashScale(trade.cash[n], needed[n]);
+    if (scale[n] < 1) short.push(n);
     const no = needed[n] > 0 && scale[n] === 0 ? 1 : 0;
     if (no !== trade.noCash[n]) {
       trade.noCash[n] = no;
       ctx.reason({ kind: 'trade', actor: { type: 'trader', id: nationId(tables, n) }, act: no ? 'no_cash' : 'cash_ok',
         amount: trade.cash[n], because: [{ factor: 'needed', value: needed[n] }] });
+    }
+  }
+  if (short.length) {
+    const byNation = new Map(short.map((n) => [n, []]));
+    for (let k = 0; k < routes.length; k++) {
+      const a = byNation.get(routes[k].nation);
+      if (a) { if (need[k] > 0) a.push(k); else share[k] = scale[routes[k].nation]; }
+    }
+    const rank = (k) => rateOf(routes[k], routes[k].kept ? margins[k] : routes[k].margin);
+    for (const [n, ks] of byNation) {
+      ks.sort((a, b) => (routes[b].guaranteed >= 0) - (routes[a].guaranteed >= 0) || rank(b) - rank(a) || a - b);
+      let left = Math.max(0, trade.cash[n]);
+      for (const k of ks) { share[k] = left >= need[k] ? 1 : left / need[k]; left = Math.max(0, left - need[k]); }
     }
   }
 
@@ -1306,9 +1328,9 @@ function stepFlows(ctx) {
   const push4 = (key, a, b, c, d) => { const x = freight[key]; if (!x) freight[key] = [a, b, c, d]; else x.push(a, b, c, d); };
   for (let idx = 0; idx < routes.length; idx++) {
     const route = routes[idx];
-    route.order *= scale[route.nation];
+    route.order *= share[idx];
     // goods that keep waiting this week (basisOf): their freight cannot be paid
-    route.unpaid = route.waiting - carried(route) * scale[route.nation];
+    route.unpaid = route.waiting - carried(route) * share[idx];
     // fill: legs with no freight to buy count as full.
     const nL = route.legs.length, u = us[idx], nF = nL + (route.sea ? 1 : 0);
     // (Phase 10, speed: last week's arrays are reused at the same length; every slot is written below)
@@ -1352,7 +1374,7 @@ function stepFlows(ctx) {
     if (act) {
       route.noted = f;
       ctx.reason(flowReason(tables, route, act, f, [{ factor: 'margin', value: route.margin },
-        { factor: 'target_flow', value: route.target }, { factor: 'cash_scale', value: scale[route.nation] }]));
+        { factor: 'target_flow', value: route.target }, { factor: 'cash_scale', value: share[idx] }]));
     }
   }
   if (ctx.scratch) {
