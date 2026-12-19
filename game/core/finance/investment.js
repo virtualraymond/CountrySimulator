@@ -394,6 +394,13 @@ function marginWeek(world, tables, s, r, outPrice = itemPrice) {
   return m;
 }
 
+/** revenueWeek(world, tables, s, recipe) -> revenue per unit of capacity per week: its outputs at today's prices (the first term of marginWeek). */
+function revenueWeek(world, tables, s, r, outPrice = itemPrice) {
+  let v = 0;
+  for (const o of r.outputs) v += outPerUnit(world, tables, s, r, o) * outPrice(world, tables, s, o.item);
+  return v;
+}
+
 const recipeOfType = (tables, id) => recipeOf(tables, { type: id });
 
 /** itemKey(item, nG): goods index, or nG + service index. */
@@ -906,10 +913,11 @@ export function candidates(ctx, n) {
       if (!(cost > 0)) continue;
       const raw = exp / cost, T = buildYears(world, tables, s, row);
       const ret = tiedReturn(exp, cost, need, T);
+      const rev = newLine ? revenueWeek(world, tables, s, r, bestItemPrice) : revenueWeek(world, tables, s, r);   // same prices as exp
       const own = { exp: ownExp, ret: tiedReturn(ownExp, cost, need, T), ring: capNow > 0 };
       const scale = capNow > 0 ? capNow : Math.max(NEW_LINE_MIN, NEW_LINE_POP * pop);
       const room = limitRoom(ctx, s, row.id, used);   // arable levels: a new level takes peasant plot land (core/map/land.js)
-      out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, signal, T, coming, trend, hurdle: need }, scale,
+      out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, rev, signal, T, coming, trend, hurdle: need }, scale,
         place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, employ: employ(s, t) } });
     }
   }
@@ -936,14 +944,14 @@ function railCandidates(ctx, s, row, r, confK, wage, need, out) {
   cost *= INVEST.COST_MARKUP;
   if (!(cost > 0)) return;
   const T = buildYears(world, tables, s, row);
-  const margin = marginWeek(world, tables, s, r);
+  const margin = marginWeek(world, tables, s, r), revenue = revenueWeek(world, tables, s, r);
   for (const x of rail.legsAt(world, tables, s)) {
     if (!(x.gap > 0)) continue;
     const f = Math.min(1, x.gap / b1);
     const exp = 52 * f * margin * confK, raw = exp / cost;
     const ret = tiedReturn(exp, cost, need, T);
     out.push({ state: s, type: row.id, leg: x.leg, end: x.end, maxSize: x.size * x.gap / b1,
-      perUnit: { exp, cost, ret, raw, signal, T, coming: 0, trend: 0, hurdle: need }, scale: x.size * Math.max(1, x.gap / b1),
+      perUnit: { exp, cost, ret, raw, rev: f * revenue, signal, T, coming: 0, trend: 0, hurdle: need }, scale: x.size * Math.max(1, x.gap / b1),
       // rail lines are placed by their traffic gap (P10-rail-lines), not by owner rules 1-2 (a leg is not a market)
       place: { newLine: false, imports: true, buys: 0, makes: 0, staff: { prof: -1, perCap: 0, free: Infinity } } });
   }

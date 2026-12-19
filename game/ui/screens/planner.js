@@ -342,7 +342,7 @@ export function stateRows(ctx, q) {
     const block = blockOf(s, r, roomLv, cap), open = block?.key !== 'room';   // only a full state stops the government; the rest is the investors' view
     const { bal, need } = balOf(r, s.cost != null && q.size > 0 ? s.cost / q.size : null);
     const pw = r?.exp > 0 && r?.staffPerUnit > 0 ? r.exp / r.staffPerUnit : null;   // balance a year per 1,000 workers (the wage unit): expected yearly profit of a level / its staff in thousands
-    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, need,
+    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, rev: r?.rev ?? null, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, need,
       staffPool: r?.staffPool, staffPerUnit: r?.staffPerUnit, staffFree: r?.staffFree ?? null, staffProf: r?.staffProf ?? null, cost: s.cost, block, buildable: open && !s.reason, canBuild: !s.reason && block?.key !== 'room' };
   });
   const key = r => r.bal ?? -Infinity;
@@ -356,6 +356,13 @@ function balanceCell(r) {
   const up = r.bal >= 0, inv = r.need == null ? '' : ` Private investors build it themselves only above ${money(r.need)} a week (${r.bal >= r.need ? 'met' : 'not met'}).`;
   const tip = `Expected Balance of one new level: ${money(r.bal)} a week (revenue − inputs − wages).${inv}`;
   return `<span class="pn-ret ${up ? 'ok' : 'bad'}" title="${esc(tip)}"><b>${up ? '▲' : '▼'} ${esc(money(r.bal))}</b></span>`;
+}
+
+/** revenueCell(row) -> the revenue one new level adds a week (its output at today's prices); Balance is what is left after inputs and wages. */
+function revenueCell(r) {
+  if (r.rev == null) return '<span class="pn-dim">—</span>';
+  const tip = `One new level adds about ${money(r.rev)} of revenue a week: its output at today's prices${r.bal != null ? `, of which ${money(r.bal)} is left after inputs and wages (Balance)` : ''}.`;
+  return `<span class="pn-rev" title="${esc(tip)}">+${esc(money(r.rev))}</span>`;
 }
 
 /** roomCell(row) -> levels in use / whole levels the state has room for ("6/24"), the same figures as the No room check:
@@ -419,7 +426,7 @@ function unfoldHtml(ctx, q, r, view) {
 
 /** statesHtml(ctx, q, view) -> the table: one row per state, best first; every column sorts. */
 function statesHtml(ctx, q, view) {
-  const rows = sortRows(stateRows(ctx, q), pnSort, { name: r => r.name, room: r => (r.cap == null ? r.built : r.room ?? 0), staff: r => r.staffFree, ret: r => r.bal, pw: r => r.pw, inv: r => (r.inv?.candidate && !r.block ? 2 : r.inv?.candidate ? 1 : 0) });
+  const rows = sortRows(stateRows(ctx, q), pnSort, { name: r => r.name, room: r => (r.cap == null ? r.built : r.room ?? 0), staff: r => r.staffFree, rev: r => r.rev, ret: r => r.bal, pw: r => r.pw, inv: r => (r.inv?.candidate && !r.block ? 2 : r.inv?.candidate ? 1 : 0) });
   const sh = (k, label) => sortAttrs('planner', k, pnSort, label);
   const body = rows.map(r => {
     const open = view.state === r.state;
@@ -432,12 +439,12 @@ function statesHtml(ctx, q, view) {
     const free = r.staffFree != null ? `<span class="pn-free" title="${esc(staffingText(r))}"><b>${esc(kHeads(r.staffFree))}</b>${enough == null ? '' : enough ? '<i class="ok">✓</i>' : '<i class="bad">✗</i>'}</span>` : '<span class="pn-dim">—</span>';
     return `<tr class="pn-row${open ? ' open' : ''}${face.off ? ' blocked' : ''}" data-row="${esc(r.state)}"${r.bid != null ? ` data-bid="${esc(r.bid)}" title="Open this building in ${esc(r.name)}"` : (r.q?.building > 0 || r.q?.queued > 0) ? ` data-new="1" title="Open this building in ${esc(r.name)} (being built)"` : ''} aria-expanded="${open}">
       <td class="l"><button type="button" class="pn-sl" data-open="state" data-args="${esc(JSON.stringify({ state: r.state, tab: 'buildings' }))}">${esc(r.name)}</button></td>
-      <td>${roomCell(r)}${more ? `<span class="pn-sent" title="${esc(sentTip(sent, queued, under))}">+${num(more)}</span>` : ''}</td><td>${free}</td><td>${balanceCell(r)}</td><td>${r.pw != null ? esc(money(r.pw)) : '<span class="pn-dim">—</span>'}</td><td>${inv}</td><td class="act">${act}</td></tr>`
-      + (open ? `<tr class="pn-more"><td colspan="7">${unfoldHtml(ctx, q, r, view)}</td></tr>` : '');
+      <td>${roomCell(r)}${more ? `<span class="pn-sent" title="${esc(sentTip(sent, queued, under))}">+${num(more)}</span>` : ''}</td><td>${free}</td><td>${revenueCell(r)}</td><td>${balanceCell(r)}</td><td>${r.pw != null ? esc(money(r.pw)) : '<span class="pn-dim">—</span>'}</td><td>${inv}</td><td class="act">${act}</td></tr>`
+      + (open ? `<tr class="pn-more"><td colspan="8">${unfoldHtml(ctx, q, r, view)}</td></tr>` : '');
   }).join('');
   const th = (k, label, tip, ic) => `<th ${sh(k, tip)}${k === 'name' ? ' class="l"' : ''}>${ic ? icon(ic, { size: 14, label }) : ''}<span>${label}</span>${sortMark(pnSort, k)}</th>`;
   return `<div class="pn-table"><table><thead><tr>${th('name', 'State', 'State', '')}${th('room', 'Levels', 'levels in use (this and other buildings sharing the land or deposit, and building sites) / whole levels the state has room for', 'barred-gate')}${th('staff', 'Workers', 'Local workers who could fill new jobs (✓ enough for one level)', 'worker')}`
-    + `${th('ret', 'Balance', 'Expected Balance of one new level a week: revenue − inputs − wages', 'coin')}${th('pw', '£/1k', 'Expected balance a year per 1,000 workers of a new level', '')}${th('inv', 'Inv.', 'What private investors make of this state', 'crane')}<th class="act"></th></tr></thead><tbody>${body}</tbody></table></div>
+    + `${th('rev', 'Revenue', 'Revenue one new level adds a week: its output at today\'s prices, before inputs and wages', 'money')}${th('ret', 'Balance', 'Expected Balance of one new level a week: revenue − inputs − wages', 'coin')}${th('pw', '£/1k', 'Expected balance a year per 1,000 workers of a new level', '')}${th('inv', 'Inv.', 'What private investors make of this state', 'crane')}<th class="act"></th></tr></thead><tbody>${body}</tbody></table></div>
     <p class="pn-dim">Best states first. <b>+</b> queues government construction there at once, paid from the construction budget; the government may build wherever there is room. Private investors build on their own when the balance pays for the cost. Click a row for materials, funding and fixes.</p>`;
 }
 
@@ -552,7 +559,7 @@ const CSS = `
 .pn-room b { color: #fff; font-weight: 600 }
 .pn-sent { margin-left: 5px; padding: 0 4px; border-radius: 3px; background: #e9d9a8; color: #2a2008; font-size: 11px; font-weight: 700 }
 .pn-free b { font-weight: 600 } .pn-free i { font-style: normal; margin-left: 3px; font-weight: 700 } .pn-free i.ok { color: #9ff08a } .pn-free i.bad { color: #ff8a7a }
-.pn-ret b { font-size: 13px } .pn-ret.ok b { color: #a9f59a } .pn-ret.bad b { color: #ff9a8a }
+.pn-rev { color: #e8d9a8; font-size: 13px } .pn-ret b { font-size: 13px } .pn-ret.ok b { color: #a9f59a } .pn-ret.bad b { color: #ff9a8a }
 .pn-iv { display: inline-flex; vertical-align: middle } .pn-iv.yes { color: #a9f59a } .pn-iv.warn { color: var(--warn) } .pn-iv.hold { color: #d8cfc4 }
 .pn button.pn-build { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; min-height: 0; padding: 0; font: 700 20px/1 var(--body, sans-serif); color: #fff; border: 1px solid #9fb6d0; border-radius: 3px; background: linear-gradient(180deg, #4d73a5, #2f5080 55%, #24406a); box-shadow: inset 0 1px 0 #ffffff33, 0 1px 2px #0008 }
 .pn button.pn-build:hover { filter: brightness(1.2) } .pn button.pn-build:active { transform: translateY(1px) }

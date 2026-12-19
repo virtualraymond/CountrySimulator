@@ -97,6 +97,9 @@ test('Build is one click: a square + button, no confirm dialog', () => {
   assert.match(html, /data-build="b"[^>]*>\+<\/button>/);
   assert.match(html, /\(Build All\) Queue 1 level in every state with room/);
   assert.match(html, /Select in which <b>State<\/b> to build <span class="pn-what">Grain farm/);
+  const rev = plannerHtml(ctx, { ...q, investors: { ...q.investors, states: [iv('a', { rev: 42 }), iv('b'), iv('c'), iv('d')] } }, view);
+  assert.match(rev, /<span>Revenue<\/span>/);   // weekly revenue a new level adds, beside Balance
+  assert.match(rev, /pn-rev[^>]*>\+£42</);
   assert.match(plannerHtml(ctx, q, { ...view, sent: { b: 2 } }), /pn-sent[^>]*>\+2</);
   // the +N keeps counting after the week runs: levels waiting in the queue and under construction add to the ones just ordered
   const q2 = { ...q, states: q.states.map(s => s.state === 'b' ? { ...s, queued: 3, building: 1 } : s) };
