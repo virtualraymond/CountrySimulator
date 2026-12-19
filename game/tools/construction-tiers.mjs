@@ -33,8 +33,7 @@ const MAP = {
 let num = 0, den = 0;
 for (const [, [, tier, old, lv]] of Object.entries(MAP)) { num += lv * old; den += lv * TIER[tier]; }
 const K = num / den;
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const months = (cw) => Math.round(clamp(5 + 20 / 52 * (cw - 13), 0.25, 30));   // investment.buildWeeks, in months
+const months = (cw) => Math.round(Math.max(1, Math.ceil(Math.round(cw / K) / 20)) * 12 / 52 * 10) / 10;   // investment.buildWeeks (V3 construction / 20 a week, rounded up), in months
 const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100;
 
 const raw = fs.readFileSync(F, 'utf8');
@@ -42,7 +41,8 @@ const t = JSON.parse(raw);
 const out = [];
 for (const row of t.rows) {
   const m = MAP[row.id];
-  if (!m || !row.build) continue;
+  if (!row.build) continue;
+  if (!m) { if (row.build.months != null) row.build.months = months(row.build.crewWeeks); continue; }   // V3 lacks it: points kept, months follow the pace
   const [v3, tier, old0] = m, old = row.build.crewWeeks, cw = r1(TIER[tier] * K), r = cw / old;   // the bill follows from the points the row has now
   row.build.crewWeeks = cw;
   row.build.materials = row.build.materials.map((x) => ({ ...x, qty: r2(x.qty * r) }));
@@ -62,7 +62,7 @@ if (!process.argv.includes('--dry')) {
     const mm = /^(\s{4})(\{.*\})(,?)\s*$/.exec(lines[i]);
     if (!mm) continue;
     const id = JSON.parse(mm[2]).id;
-    if (MAP[id]) lines[i] = mm[1] + JSON.stringify(byId.get(id)) + mm[3];
+    if (byId.get(id)?.build) lines[i] = mm[1] + JSON.stringify(byId.get(id)) + mm[3];
   }
   fs.writeFileSync(F, lines.join(''));
 }

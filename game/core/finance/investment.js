@@ -37,11 +37,13 @@ export const INVEST = Object.freeze({
   METHOD_LOCK_WEEKS: 8,     // method switches (DEPEASANTING s.8): no second switch of a building for 8 weeks (as commands set_method)
   EQUIP_SHARE: 0.5,         // equipment bill of a switch when the methods table lists none: 50% of the building's per-level material bill
   DEMAND_GROWTH: 0.03,      // demand growth expected over a build: the price tip's "coming" chip marks building under way above it
-  // Site limit, as in Victoria 3 in our units (Raymond, 18 Dec 2026): V3 opens 1 + 0.05 x construction a week, and 0.05 =
-  // 1 / 20, the most one V3 project may take a week at the start (base 10 + urbanization 10), so open projects can use
-  // all the points. A site here takes about SITE_RATE points a week (buildWeeks), so the same rule is 1 + points / SITE_RATE.
-  V3_PER_CP: 0.05, V3_PROJECT_MAX: 20, SITE_RATE: 0.6,
-  SITES_BASE: 1, SITES_PER_CP: 0.05 * 20 / 0.6,   // private production sites open <= 1 + V3_PER_CP x V3_PROJECT_MAX / SITE_RATE x points a week
+  // Build pace and site limit, as in Victoria 3 (Raymond, 18 Dec 2026). A V3 project takes at most 20 construction a week
+  // (00_code_static_modifiers.txt country_max_weekly_construction_progress_add 10, + 10 from urbanization, which the 1836
+  // starting tech tiers grant); our point is V3_POINT V3 construction (tools/construction-tiers.mjs K), so a site takes at
+  // most SITE_RATE points a week and a level's weeks are its points / SITE_RATE. V3 opens 1 + 0.05 x construction a week
+  // (00_ai.txt CONSTRUCTION_MAX_NUM_PRODUCTION_BUILDING_CONSTRUCTIONS_BASE / _SCALED): 1 + 0.05 / V3_POINT x points here.
+  V3_PER_CP: 0.05, V3_PROJECT_MAX: 20, V3_POINT: 0.0871, SITE_RATE: 20 * 0.0871,
+  SITES_BASE: 1, SITES_PER_CP: 0.05 / 0.0871,   // private production sites open <= 1 + V3_PER_CP / V3_POINT x points a week
   SIZE_K: 0.02, SIZE_STEPS: 5, SIZE_STEP: 0.05, // size = scale x 0.02 x min(5, (return - hurdle) / 0.05)
   MIN_SIZE: 0.5,            // under half a unit (planned) the project waits
   COST_MARKUP: 1.1,         // cost estimate x 1.1
@@ -49,13 +51,6 @@ export const INVEST = Object.freeze({
   LOW_EMPLOYMENT: 0.8,      // Victoria 3 00_ai.txt PRODUCTION_BUILDING_LOW_EMPLOYMENT_THRESHOLD: no new levels of a type under 80% employed in the state unless it hired last week
   TOPUP_COVER: 10,          // owners top up an overrun when their cash > 10 x the shortfall
   STUCK_WEEKS: 52,          // 12 stalled months -> the bank forecloses on a site with a loan owed (never abandoned)
-  // Raymond, 17 Dec 2026 (night): build time tuned against Victoria 3 (a project takes at most 10 construction a week:
-  // cost 200 -> 20 weeks, 400 -> 40, 800 -> 80). Ours: one construction point a week per level, so weeks = the level's
-  // points (farm 25, mine 30, steelworks 55, railway 70), never under 3 months or over 18. Was 12 + 0.2 x (cw - 15), 12-24.
-  // Raymond, 17 Dec 2026: faster, not wider: three construction points a week per level, so weeks = points / 3, 1 to 6 months
-  // (the queue's points go to fewer sites at once instead of spreading over many slow ones).
-  // Raymond, 18 Dec 2026: construction 5x slower per project: 0.6 points a week per level, so weeks = points / 0.6, 5 to 30 months.
-  MONTHS_MIN: 5, MONTHS_FLOOR: 0.25, MONTHS_MAX: 30, MONTHS_BASE_CW: 13, MONTHS_PER_CW: 20 / 52,
   PRIORITY_BID: 1.2,        // state priority projects pay 20% more for materials
   RING: 36,                 // months of profit kept per (state, type)
   // Owner decisions of 16 Dec 2026 (rules 1 and 2, reference investment): a type is judged by its return across the
@@ -114,11 +109,20 @@ function buildYears(world, tables, s, row) {
   return buildWeeks(crewPerUnit(row)) / 52 / Math.max(INVEST.FILL_FLOOR, fill);
 }
 
-/** buildWeeks(crewWeeks) -> whole weeks: months = clamp(5 + 20/52 x (crewWeeks - 13), 0.25, 30), x 52/12, rounded (points / 0.6; the floor is a week, so the cheapest Victoria 3 tiers take points / 0.6 too). DONE. */
+/**
+ * buildWeeks(crewWeeks) -> whole weeks a level takes at Victoria 3's pace: its V3 construction (points / V3_POINT, to the
+ * whole point) / V3_PROJECT_MAX a week, rounded up as V3's last partial week (cost 600 -> 30 weeks, 25 -> 2), at least one.
+ */
 export function buildWeeks(crewWeeks) {
-  const months = clamp(INVEST.MONTHS_MIN + INVEST.MONTHS_PER_CW * (crewWeeks - INVEST.MONTHS_BASE_CW),
-    INVEST.MONTHS_FLOOR, INVEST.MONTHS_MAX);
-  return Math.round(months * 52 / 12);
+  return Math.max(1, Math.ceil(Math.round(crewWeeks / INVEST.V3_POINT) / INVEST.V3_PROJECT_MAX));
+}
+
+/** repaceSites(world): on loading a save, every live construction site takes the current pace (buildWeeks of its points per unit). */
+export function repaceSites(world) {
+  for (const site of world.sites ?? []) {
+    if (site.done || site.abandoned || site.retool || !(site.crewWeeks > 0) || !(site.size > 0)) continue;
+    site.weeks = buildWeeks(site.crewWeeks / site.size);
+  }
 }
 
 /** projectSize(scale, ret, need) -> capacity units: scale x 0.02 x min(5, (ret - need) / 0.05); 0 when ret <= need. DONE. */
