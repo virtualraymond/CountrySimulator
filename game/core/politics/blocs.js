@@ -10,8 +10,11 @@
 // Decentralized nations (unorganised territory) never form, join, are invited or hold leverage. Runs at the month end (monthEnd(ctx, w)):
 // V3's weekly leverage and cohesion drift and mandate progress are applied w weeks at a time.
 
-import { BLOC, clamp } from './consts.js';
+import { BLOC, PRINCIPLES, NLG, L as LAW, clamp } from './consts.js';
 import { decentralized, borders, bookYear, mutualTrade, gdpGold } from './diplomacy.js';
+import { blocFx, levelOf, totalLevels, heldGroups, GROUP_IDS } from './principles.js';
+import { registerEvent, openCard } from '../events/cards.js';
+import * as people from '../people.js';
 import { capitalState } from './campaigns.js';
 import { goodShortage } from '../market/shortage.js';
 import { sharesView } from '../finance/shares.js';
@@ -132,14 +135,16 @@ export function genParts(world, tables, bloc, t) {
   const D = world.diplo, nN = world.dims.nNations, L = bloc.leader, G = BLOC.GEN;
   if (t === L || decentralized(tables, t) || decentralized(tables, L)) return null;
   const depValue = depMatrix(world, tables).dep[t * nN + L];
-  const base = G.BASE, member = bloc.members.includes(t) ? G.MEMBER : 0, dep = G.DEP * depValue;
+  // Foreign investment (V3 power_bloc_leverage_gain: the dependence term multiply = 1.5 with the group)
+  const base = G.BASE, member = bloc.members.includes(t) ? G.MEMBER : 0, dep = G.DEP * depValue * (1 + blocFx(bloc, 'depMult'));
   const border = borders(tables, world)[t * nN + L] ? G.BORDER : 0, agreement = D.agree[t * nN + L] >= 1 ? G.AGREEMENT : 0;
   const mult = 1 + cohesionLevel(bloc.cohesion)[1];
   return { base, member, dep, border, agreement, depValue, mult, total: (base + member + dep + border + agreement) * mult };
 }
 
 /** resistance(world, t) -> the nation's own leverage resistance: 25 + 25 a million people (population counted to 100 million). */
-export const resistance = (world, t) => BLOC.RES_BASE + BLOC.RES_PER_MILLION * Math.min(BLOC.RES_MAX_MILLIONS, population(world, t) / 1e6);
+// households.pop counts thousands of people (research.js multiplies it by 1,000), V3's divisor counts people
+export const resistance = (world, t) => BLOC.RES_BASE + BLOC.RES_PER_MILLION * Math.min(BLOC.RES_MAX_MILLIONS, population(world, t) * 1000 / 1e6);
 
 /**
  * leverageState(world, tables) -> { gen[bloc index][t] (parts or null), sum[t] (all blocs' generation), res[t], own[t] (t's own share of 1,000), target(bi, t) }.
@@ -307,7 +312,9 @@ function note(ctx, kind, a, b, act, because = []) {
 export function formBloc(ctx, n) {
   const { world, tables } = ctx, D = world.diplo;
   D.blocCooldown[n] = world.week;
-  const bloc = { leader: n, members: [n], cohesion: 0, mandateProgress: 0, mandates: 0, formed: world.week, joined: { [n]: world.week } };
+  // principles { group: level }: V3 INITIAL_PRINCIPLE_LEVELS free level at formation (free), principleWeek: the week of the last pick (the 90-day cooldown)
+  const bloc = { leader: n, members: [n], cohesion: 0, mandateProgress: 0, mandates: 0, formed: world.week, joined: { [n]: world.week },
+    principles: {}, free: PRINCIPLES.INITIAL_LEVELS, principleWeek: -1e9 };
   bloc.cohesion = cohesionTargetValue(world, tables, bloc);
   D.blocs.push(bloc);
   syncUnion(D);
@@ -351,27 +358,141 @@ const decline = (ctx, a, b, rel, code) => {
   world.diplo.memory.push({ a, b, value: rel, start: world.week, fade: BLOC.DECLINE_WEEKS, code });
 };
 
-/** invite(ctx, L, t) -> true when t joined: t answers by inviteScore (accept at 10); a decline costs relations -50 both ways and bars a new invite for 2 years. */
-export function invite(ctx, L, t) {
-  const { world, tables } = ctx, D = world.diplo;
-  const s = inviteScore(world, tables, L, t);
-  const ok = s.score >= BLOC.ACCEPT;
-  if (ok) { joinBloc(ctx, t, L, 'invite'); return true; }
+/** declineInvite(ctx, L, t, score): t refuses L's invite: relations -50 both ways, no new invite for 2 years (V3 catalyst_declined_bloc_invite). */
+function declineInvite(ctx, L, t, score) {
+  const { world } = ctx;
   decline(ctx, L, t, BLOC.DECLINE_INVITE_REL, 'bloc_decline');
-  D.declined.push({ leader: L, target: t, week: world.week });
-  note(ctx, 'bloc', t, L, 'bloc_invite_declined', [{ factor: 'score', value: s.score }]);
+  world.diplo.declined.push({ leader: L, target: t, week: world.week });
+  note(ctx, 'bloc', t, L, 'bloc_invite_declined', [{ factor: 'score', value: score }]);
+}
+
+/** declineAsk(ctx, t, L, score, penalty = true): L refuses t's request: relations -20 (not when it only lapsed) and L's leverage advantage over t is reset. */
+function declineAsk(ctx, t, L, score, penalty = true) {
+  const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations;
+  if (penalty) decline(ctx, t, L, BLOC.DECLINE_JOIN_REL, 'bloc_ask_declined');
+  D.leverage[L * nN + t] = Math.max(0, D.leverage[L * nN + t] - Math.max(0, advantage(world, tables, L, t)));
+  note(ctx, 'bloc', L, t, 'bloc_ask_declined', [{ factor: 'score', value: score }]);
+}
+
+const openBlocCard = (world, event, nation, from) => (world.events?.cards ?? []).some((c) => c.event === event && c.nation === nation && c.unit?.from === from);
+
+/**
+ * invite(ctx, L, t) -> true when t joined: an AI t answers at once by inviteScore (accept at 10); a decline costs relations -50 both ways and bars a new invite
+ * for 2 years. The player's nation answers on a card (BLOC_INVITE: accept, decline; unanswered it lapses, no penalty, no new invite for 26 weeks), returns false.
+ */
+export function invite(ctx, L, t) {
+  const { world, tables } = ctx;
+  if (people.isHuman(world, t)) {
+    if (!openBlocCard(world, 'BLOC_INVITE', t, L)) openCard(ctx, { event: 'BLOC_INVITE', nation: t, unit: { from: L }, kind: 'diplo' });
+    return false;
+  }
+  const s = inviteScore(world, tables, L, t);
+  if (s.score >= BLOC.ACCEPT) { joinBloc(ctx, t, L, 'invite'); return true; }
+  declineInvite(ctx, L, t, s.score);
   return false;
 }
 
-/** askToJoin(ctx, t, L) -> true when t joined: L answers by askScore (accept at 10); a decline costs relations -20 and resets L's leverage advantage over t. */
+/**
+ * askToJoin(ctx, t, L) -> true when t joined: an AI leader L answers at once by askScore (accept at 10 or more); a decline costs relations -20 and resets L's
+ * leverage advantage over t. A leader the player plays answers on a card (BLOC_ASK: accept, decline; unanswered it lapses: advantage reset, no relations cost), returns false.
+ */
 export function askToJoin(ctx, t, L) {
-  const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations;
+  const { world, tables } = ctx;
+  if (people.isHuman(world, L)) {
+    if (!openBlocCard(world, 'BLOC_ASK', L, t)) openCard(ctx, { event: 'BLOC_ASK', nation: L, unit: { from: t }, kind: 'diplo' });
+    return false;
+  }
   const s = askScore(world, tables, L, t);
   if (s.score >= BLOC.ACCEPT) { joinBloc(ctx, t, L, 'join'); return true; }
-  decline(ctx, t, L, BLOC.DECLINE_JOIN_REL, 'bloc_ask_declined');
-  D.leverage[L * nN + t] = Math.max(0, D.leverage[L * nN + t] - Math.max(0, s.advantage));
-  note(ctx, 'bloc', L, t, 'bloc_ask_declined', [{ factor: 'score', value: s.score }]);
+  declineAsk(ctx, t, L, s.score);
   return false;
+}
+
+const LAPSE_WEEKS = 26;   // an unanswered invite bars a new one for this long (a refusal bars it for BLOC.DECLINE_WEEKS)
+registerEvent('BLOC_INVITE', {
+  choices: [{ id: 'C' }, { id: 'A' }, { id: 'B' }],   // C (unanswered) is the default: the card lapses
+  apply(ctx, card, ch) {
+    const L = card.unit.from, t = card.nation, { world, tables } = ctx;
+    if (checkInvite(ctx, L, t)) return;
+    if (ch === 'A') joinBloc(ctx, t, L, 'invite');
+    else if (ch === 'B') declineInvite(ctx, L, t, inviteScore(world, tables, L, t)?.score ?? 0);
+    else world.diplo.declined.push({ leader: L, target: t, week: world.week - (BLOC.DECLINE_WEEKS - LAPSE_WEEKS) });
+  },
+  stale: (ctx, card) => !!checkInvite(ctx, card.unit.from, card.nation),
+});
+registerEvent('BLOC_ASK', {
+  choices: [{ id: 'C' }, { id: 'A' }, { id: 'B' }],
+  apply(ctx, card, ch) {
+    const t = card.unit.from, L = card.nation, { world, tables } = ctx;
+    if (checkAsk(ctx, t, L)) return;
+    if (ch === 'A') joinBloc(ctx, t, L, 'join');
+    else declineAsk(ctx, t, L, askScore(world, tables, L, t)?.score ?? 0, ch === 'B');
+  },
+  stale: (ctx, card) => !!checkAsk(ctx, card.unit.from, card.nation),
+});
+
+// ---------------------------------------------------------------- principles (V3 mandates buy principle groups)
+
+/**
+ * checkAdopt(ctx, n, group) -> null or why n may not buy the group's next level: not_leader, unknown, maxed (level 3 held), too_many (4 groups held),
+ * cooldown (a NEW group within 13 weeks of the last pick), mandates (none left and no free formation pick), closed_borders (Freedom of movement under the
+ * Closed immigration law; V3 possible = NOT law_closed_borders).
+ */
+export function checkAdopt(ctx, n, group) {
+  const { world } = ctx, D = world.diplo, bloc = blocLed(D, n);
+  if (!bloc) return 'not_leader';
+  if (!PRINCIPLES.GROUPS[group]) return 'unknown';
+  if (group === 'market_unification') return 'identity';   // V3 principle_group_market_unification blocking_identity: identity_trade_league
+  const held = levelOf(bloc, group);
+  if (held >= PRINCIPLES.TOP) return 'maxed';
+  if (held === 0 && heldGroups(bloc).length >= PRINCIPLES.MAX) return 'too_many';
+  if (held === 0 && (bloc.free ?? 0) <= 0 && world.week - (bloc.principleWeek ?? -1e9) < PRINCIPLES.COOLDOWN_WEEKS) return 'cooldown';
+  if (group === 'freedom_of_movement' && world.politics?.law?.[n * NLG + LAW.IMMIGRATION] === 0) return 'closed_borders';
+  if (!(held === 0 && (bloc.free ?? 0) > 0) && !(bloc.mandates > 0)) return 'mandates';
+  return null;
+}
+
+/** adoptCost(bloc, group) -> mandates the next level costs (0 for the free formation pick). */
+export const adoptCost = (bloc, group) => (levelOf(bloc, group) === 0 && (bloc.free ?? 0) > 0 ? 0 : PRINCIPLES.COST);
+
+/** adoptPrinciple(ctx, n, group): n's bloc buys the group's next level (checkAdopt passed): a mandate (or the free formation pick), the cooldown restarts. */
+export function adoptPrinciple(ctx, n, group) {
+  const { world } = ctx, bloc = blocLed(world.diplo, n);
+  const cost = adoptCost(bloc, group), up = levelOf(bloc, group) > 0;
+  if (cost > 0) bloc.mandates -= cost; else bloc.free -= 1;
+  bloc.principles ??= {};
+  bloc.principles[group] = levelOf(bloc, group) + 1;
+  bloc.principleWeek = world.week;
+  syncUnion(world.diplo);
+  note(ctx, 'bloc', n, -1, up ? 'bloc_principle_upgraded' : 'bloc_principle_added', [{ factor: 'level', value: bloc.principles[group] }, { factor: 'mandates_spent', value: cost }]);
+}
+
+/**
+ * principleWeight(world, n, bloc, group) -> V3 ai_weight of the group's next level: 1000 to upgrade a held group; else the base (100, or 200), + the add while a
+ * group V3 names is in government (here the ruling group), the law add (free trade tariff for External trade; protectionist tariff or Planned economy for Internal trade),
+ * x0.5 for the sibling trade group already held, x0.5 for Freedom of movement under passports and quotas. V3 strategy multipliers have no counterpart here.
+ */
+export function principleWeight(world, n, bloc, group) {
+  const A = PRINCIPLES.AI, a = A[group], P = world.politics;
+  if (levelOf(bloc, group) > 0) return A.UPGRADE;
+  let w = a.base;
+  if (a.gov && a.gov.includes(P?.ruling?.[n])) w += a.govAdd;
+  if (a.lawAdd && ((a.tariffStep !== undefined && P?.law?.[n * NLG + LAW.TARIFF] === a.tariffStep) || (a.planned && P?.law?.[n * NLG + LAW.ECONOMIC_SYSTEM] === 3))) w += a.lawAdd;
+  if (a.halfWith && levelOf(bloc, a.halfWith) > 0) w *= 0.5;
+  if (a.halfIfImmigrationStep !== undefined && P?.law?.[n * NLG + LAW.IMMIGRATION] === a.halfIfImmigrationStep) w *= 0.5;
+  return w;
+}
+
+/** bestPrinciple(ctx, n) -> { group, weight } the AI leader's pick (highest ai_weight among the groups checkAdopt allows; ties to the table's order), or null. */
+export function bestPrinciple(ctx, n) {
+  const { world } = ctx, bloc = blocLed(world.diplo, n);
+  let best = null;
+  for (const g of GROUP_IDS) {
+    if (checkAdopt(ctx, n, g)) continue;
+    const weight = principleWeight(world, n, bloc, g);
+    if (!best || weight > best.weight) best = { group: g, weight };
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------- month end (V3's weekly steps, w weeks)

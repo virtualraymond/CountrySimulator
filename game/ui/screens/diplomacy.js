@@ -120,6 +120,31 @@ export function mandateLines(b) {
     `= ${num(r.weekly, 1)} a week; ${num(b.need, 0)} makes a mandate, at most ${b.maxMandates} held`, b.active ? '' : 'Inactive: a bloc needs 2 members'].filter(Boolean);
 }
 
+const PRINC_WHY = { not_leader: 'only the leader buys principles', maxed: 'already at level 3', too_many: 'a bloc holds at most 4 groups', cooldown: 'a new group waits 13 weeks after the last pick',
+  mandates: 'no mandate to spend', closed_borders: 'needs an immigration law other than Closed', identity: 'a Trade League cannot take it (Victoria 3)', unknown: 'unknown group' };
+
+/** principleTip(g, P) -> the hover text of one principle group: every level's effects, and the V3 effects this game has no system for. Pure. */
+export function principleTip(g, P) {
+  return [`${g.name} (V3 ${g.v3}); level 1, 2 or 3 costs ${P.cost} mandate each; each level lists its whole effect, the highest level held applies to every member`,
+    ...g.levels.map((l) => `Level ${l.level}: ${l.effects.length ? l.effects.map((e) => `${e.label} ${e.text}`).join('; ') : 'no effect here'}${l.none.length ? `. No system here for: ${l.none.map((x) => `${x.v3} (${x.why})`).join('; ')}` : ''}`)].join('\n');
+}
+
+/** principlesHtml(P, b, lead) -> the Principles block of the bloc panel: the nine economic groups, the level held, and a Buy / Upgrade button with its cost or the reason it is shut. Pure. */
+export function principlesHtml(P, b, lead) {
+  if (!P?.groups) return '';
+  const held = P.groups.filter((g) => g.level > 0).length;
+  const rows = P.groups.map((g) => {
+    const a = g.adopt, why = a?.code ? PRINC_WHY[a.code] ?? a.code : null, up = g.level > 0;
+    const cost = a ? (a.cost > 0 ? `${a.cost} mandate` : 'free pick') : '';
+    const eff = g.level > 0 ? g.levels[g.level - 1].effects.map((e) => `${e.label} ${e.text}`).join('; ') : '';
+    return `<div class="ig-row dp-pg" title="${esc(principleTip(g, P))}">${icon(g.level > 0 ? 'check' : 'scroll')}<b>${esc(g.name)}</b> <span class="num tn tn-${g.level > 0 ? 'pos' : 'info'}">${g.level}/${P.top}</span>`
+      + (lead ? ` <button type="button" class="dp-pr${why ? ' dp-low' : ''}" ${attrs({ disabled: !!why, 'data-group': g.id, title: why ? `${up ? 'Upgrade' : 'Adopt'}: ${why}` : `${up ? 'Upgrade to level' : 'Adopt at level'} ${g.level + 1} for ${cost}` })}>${icon(why ? 'lock' : 'up-arrow')}${up ? 'Upgrade' : 'Adopt'} <small>${esc(why ?? cost)}</small></button>` : '')
+      + (eff ? ` <small class="lw-dim">${esc(eff)}</small>` : '') + `</div>`;
+  }).join('');
+  const tip = `Principles (V3): a mandate buys a group at level 1 or one more level, at most ${P.max} groups; a new group waits ${P.cooldown} weeks after the last pick (${P.weeksLeft} left); one free level at formation (${P.free} left). Hover a group for what each level does.`;
+  return `<details class="dp-princ" open title="${esc(tip)}"><summary>${icon('scroll')}Principles <small class="lw-dim">${held} of ${P.max} groups${P.free ? ', 1 free pick' : ''}</small></summary>${rows}</details>`;
+}
+
 /**
  * blocPanelHtml(B, nameOf) -> the standing panel of the player's Power Bloc (Trade League): the bloc with its cohesion (target terms on hover), members,
  * mandates and the Leave button; or the Form button with the reason it is unavailable. Pure.
@@ -138,6 +163,7 @@ export function blocPanelHtml(B, nameOf = (x) => x) {
     + `<p class="ig-row" title="${esc(`A Trade League (V3 Power Bloc). ${b.active ? 'Active: members trade tariff-free and the leader\'s trade centres handle 25% more.' : 'Inactive until a second nation joins: no customs union, no leader bonus, no mandates.'}`)}">${icon('crown')}<b>${lead ? 'Your Trade League' : `Trade League of ${esc(nameOf(b.leader))}`}</b> <small class="lw-dim">${b.active ? `rank ${esc(String(b.rank))}` : 'inactive'} · ${esc(members)}</small></p>`
     + `<p class="ig-row" title="${esc(cohesionLines(b).join('\n'))}">${icon('gauge')}<span>Cohesion</span> <span class="num tn tn-${b.cohesion >= 60 ? 'pos' : b.cohesion >= 40 ? 'info' : 'warn'}">${esc(num(b.cohesion, 0))}</span> <small class="lw-dim">heading to ${esc(num(b.target, 0))}</small></p>`
     + `<p class="ig-row" title="${esc(mandateLines(b).join('\n'))}">${icon('scroll')}<span>Mandates</span> <span class="num">${esc(String(b.mandates))} of ${esc(String(b.maxMandates))}</span> <small class="lw-dim">${esc(num(b.progress, 0))} of ${esc(num(b.need, 0))}</small></p>`
+    + principlesHtml(B.principles, b, lead)
     + `<button type="button" class="dp-leave${leaveWhy ? ' dp-low' : ''}" ${attrs({ disabled: !!leaveWhy, title: leaveWhy ? `Leave: ${leaveWhy}` : lead ? 'Disband your Trade League: every member goes.' : 'Leave the Trade League.' })}>${icon(leaveWhy ? 'lock' : 'close')}${lead ? 'Disband the bloc' : 'Leave the bloc'}${leaveWhy ? ` <small>${esc(leaveWhy)}</small>` : ''}</button>`
     + `</div>`;
 }
@@ -537,6 +563,8 @@ export function mount(target, ctx) {
     if (rc) { ctxRef.send({ kind: 'recallEmbassy', args: { to: rc.dataset.to } }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
     const fm = e.target.closest('.dp-form');
     if (fm && !fm.disabled) { ctxRef.send({ kind: 'formBloc', args: {} }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
+    const pg = e.target.closest('.dp-pr');
+    if (pg && !pg.disabled) { ctxRef.send({ kind: 'adoptPrinciple', args: { group: pg.dataset.group } }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
     const lb = e.target.closest('.dp-leave');
     if (lb && !lb.disabled) { ctxRef.send({ kind: 'leaveBloc', args: {} }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
     const cl = e.target.closest('.dp-claim');

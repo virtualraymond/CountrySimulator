@@ -8,6 +8,7 @@
 //   rent:<s>   deaths:<s>   migration:<s>   moves:<s>
 
 import { line, info, ledger, idx } from './lines.js';
+import { blocInfo } from './blocfx.js';
 import { HOOKS } from '../../core/hooks.js';
 import { labourParams, stapleGood, STICKY, RISE, GUARD, WAGE_NOTE, P10, expectedWl, lamOfWl } from '../../core/labour/params.js';
 import { targetWage, shareTarget, plotFloor, workers, linesOf } from '../../core/labour/market.js';
@@ -354,7 +355,7 @@ function deaths(env, args, id) {
   let r = 0, N = 0;
   for (let p = 0; p < nP; p++) { const g = s * nP + p, x = P.n[g * 3] + P.n[g * 3 + 1] + P.n[g * 3 + 2]; r += P.dRate[g] * x; N += x; }
   const extra = [info('rate', 'Death rate a year per 1,000 (people-weighted)', 'cross', N > 0 ? r / N : null, { unit: 'qty' }),
-    info('births', 'Born last month', 'people', P.month[o + COL.BORN], { unit: 'qty' })];
+    info('births', 'Born last month', 'people', P.month[o + COL.BORN], { unit: 'qty' }), ...blocInfo(w, w.states.nation[s], ['mortality'])];
   return { id, title: `Deaths in ${sname(t, s)} last month`, icon: 'cross', unit: 'qty', value: died + epi, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'Hunger raises deaths up to 4 times; city slums and poor sanitation add more.',
     links: [`fed:${sid(t, s)}`, `disease:${sid(t, s)}`] };

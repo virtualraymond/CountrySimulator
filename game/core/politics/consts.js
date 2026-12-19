@@ -245,5 +245,83 @@ export const BLOC = Object.freeze({
   TRADE_CAPACITY: 0.25,                                                                   // identity_trade_league state_trade_capacity_mult
 });
 
+/**
+ * Power Bloc principles: the nine economic groups of V3 common/power_bloc_principles/00_power_bloc_principles.txt and
+ * common/power_bloc_principle_groups (design/unrest-diplomacy.md "Power Blocs are V3's Trade League"). One table; every number names the V3 key it comes from.
+ * V3: a mandate buys a group at level 1 or one more level (notification_power_bloc_principle_added / _upgraded: one mandate each), at most
+ * MAX_PRINCIPLES (4) groups, INITIAL_PRINCIPLE_LEVELS (1) free at formation, a NEW group only PRINCIPLE_SELECTION_COOLDOWN_DAYS (90 days = 13 weeks)
+ * after the last pick; an upgrade is not held back by it but restarts it. Each level's block in V3 lists the WHOLE set of its effects (a level
+ * repeats the lower level's numbers, it does not add to them), so the highest held level's block is what applies (levels[i], i = level - 1).
+ * Effects apply to every member (V3 member_modifier, the leader included); groups add up. LEVELS[g][i] = { effect key: value }.
+ * Effects with no system here are listed per group in 'none' with the reason (the tooltip says so); none is invented.
+ */
+export const PRINCIPLES = Object.freeze({
+  MAX: 4, INITIAL_LEVELS: 1, COOLDOWN_WEEKS: 13, COST: 1, TOP: 3,   // MAX_PRINCIPLES, INITIAL_PRINCIPLE_LEVELS, 90 days, mandates per level, 3 levels
+  EFFECTS: Object.freeze({
+    agri: { v3: 'building_group_bg_agriculture_throughput_add', label: 'Output of farms, plantations, timber camps and fisheries', fmt: 'pct' },
+    mortality: { v3: 'state_mortality_mult', label: 'Deaths', fmt: 'pct' },
+    port: { v3: 'building_port_throughput_add', label: 'Shipping made by ports (port throughput)', fmt: 'pct' },
+    infra: { v3: 'state_infrastructure_mult / state_infrastructure_from_population_mult', label: 'Freight made by wagon yards and railways (infrastructure)', fmt: 'pct' },
+    company: { v3: 'country_company_throughput_bonus_add', label: 'Output of privately owned works (company throughput)', fmt: 'pct' },
+    portCost: { v3: 'country_port_connection_cost_mult', label: 'Cost of building ports (port connections)', fmt: 'pct' },
+    tradeCap: { v3: 'state_trade_capacity_mult', label: 'Goods a trade centre level handles', fmt: 'pct' },
+    tradeAdv: { v3: 'state_trade_advantage_mult', label: 'Freight cost of members\' traders (trade advantage: cost divided by 1 + this)', fmt: 'pct' },
+    noEmbargo: { v3: 'power_bloc_disallow_embargo_bool', label: 'No embargo between members', fmt: 'flag' },
+    depMult: { v3: 'country_higher_leverage_from_economic_dependence (script_values power_bloc_leverage_gain: multiply = 1.5)', label: 'Leverage from dependence', fmt: 'pct' },
+    carrierCost: { v3: 'building_group_bg_construction_infrastructure_usage_mult -0.75', label: 'Cost of building wagon yards and railways (stand-in: -25%)', fmt: 'pct' },
+    buildSpeed: { v3: 'state_construction_mult', label: 'Construction speed', fmt: 'pct' },
+    uniCost: { v3: 'country_institution_cost_institution_schools_mult', label: 'Cost of building universities', fmt: 'pct' },
+    noSchools: { v3: 'country_disallow_law_no_schools_bool', label: 'Members may not enact No Schools', fmt: 'flag' },
+    spread: { v3: 'institution_modifier country_tech_spread_mult', label: 'Technology spread', fmt: 'pct' },
+    quota: { v3: 'state_migration_quota_mult', label: 'People who may leave a state a month (migration quota)', fmt: 'pct' },
+    attract: { v3: 'country_mass_migration_attraction_mult', label: 'Pull of members\' states: border-crossing time divided by 1 + this', fmt: 'pct' },
+    wide: { v3: 'power_bloc_allow_wider_migration_area_bool', label: 'No border-crossing time between members', fmt: 'flag' },
+  }),
+  GROUPS: Object.freeze({
+    food_standardization: { v3: 'principle_group_food_standardization', name: 'Food standardization', levels: [
+      { agri: 0.1 }, { agri: 0.1, mortality: -0.1 }, { agri: 0.1, mortality: -0.1 }],
+      none: [[3, 'state_standard_of_living_add +1', 'standard of living is computed from prices and wages here, not a modifier'], [3, 'a Food Industries method', 'no such method']] },
+    internal_trade: { v3: 'principle_group_internal_trade', name: 'Internal trade', levels: [
+      { port: 0.05, infra: 0.1 }, { port: 0.1, infra: 0.1, company: 0.05 }, { port: 0.1, infra: 0.1, company: 0.05, portCost: -0.25 }], none: [] },
+    external_trade: { v3: 'principle_group_external_trade', name: 'External trade', levels: [
+      { tradeCap: 0.25, tradeAdv: 0.25 }, { tradeCap: 0.25, tradeAdv: 0.25 }, { tradeCap: 0.25, tradeAdv: 0.25 }],
+      none: [[2, 'a Trade Centre method that gives influence', 'no influence here'], [3, 'country_no_advantage_loss_from_lack_of_interest_bool', 'no interests here, so there is no penalty to lift']] },
+    market_unification: { v3: 'principle_group_market_unification', name: 'Market unification', levels: [
+      { infra: 0.1, noEmbargo: 1 }, { infra: 0.1, noEmbargo: 1 }, { infra: 0.1, noEmbargo: 1 }],
+      none: [[1, 'power_bloc_trade_advantage_add 100', 'no per-good trade advantage here'], [2, 'power_bloc_customs_union_bool', 'a Power Bloc is always one customs union here (design/unrest-diplomacy.md)'],
+        [3, 'country_ship_group_supply_ships_construction_efficiency_add', 'no supply ships']] },
+    foreign_investment: { v3: 'principle_group_foreign_investment', name: 'Foreign investment', levels: [
+      { depMult: 0.5 }, { depMult: 0.5 }, { depMult: 0.5 }],
+      none: [[2, 'country_nationalization_cost_non_members_mult -0.5', 'no nationalisation action exists'], [3, 'allows_foreign_investment_in_lower_rank', 'no rule limits investing in a nation of higher rank']] },
+    transport: { v3: 'principle_group_transport', name: 'Transport', levels: [
+      { infra: 0.1 }, { infra: 0.1, port: 0.2 }, { infra: 0.1, port: 0.2 }],
+      none: [[3, 'building_economy_of_scale_level_cap_add 10', 'no economy-of-scale levels'], [3, 'a set of Railway methods', 'no such methods']] },
+    construction: { v3: 'principle_group_construction', name: 'Construction', levels: [
+      { carrierCost: -0.25 }, { carrierCost: -0.25, buildSpeed: 0.1 }, { carrierCost: -0.25, buildSpeed: 0.1 }],
+      none: [[3, 'construction companies', 'no companies']] },
+    advanced_research: { v3: 'principle_group_advanced_research', name: 'Advanced research', levels: [
+      { uniCost: -0.1, noSchools: 1, spread: 0.05 }, { uniCost: -0.25, noSchools: 1, spread: 0.05 }, { uniCost: -0.5, noSchools: 1, spread: 0.05 }],
+      none: [[1, 'country_institution_size_change_speed_institution_schools_mult +25% / +40% / +50%', 'no institutions that grow'], [1, 'country_can_impose_same_lawgroup_education_system_in_power_bloc_bool', 'no way to impose a law on another nation'],
+        [2, 'country_ahead_of_time_research_penalty_mult -5%', 'no ahead-of-time research penalty'], [3, 'country_weekly_innovation_max_add 5', 'innovation cap is literacy-based here']] },
+    freedom_of_movement: { v3: 'principle_group_freedom_of_movement', name: 'Freedom of movement', levels: [
+      { quota: 0.25 }, { quota: 0.25, attract: 0.5 }, { quota: 0.25, attract: 0.5, wide: 1 }],
+      none: [[3, 'a University / Art Academy method that raises migration attraction', 'no such method']] },
+  }),
+  // AI weight (V3 ai_weight in each principle block): base, plus add when a group in government (the ruling group; V3 ig -> ours: industrialists MILL,
+  // landowners SQ, rural folk GR, trade unions LG, intelligentsia REF), and the law / sibling rules; V3 strategies (ai_strategy_*) have no counterpart. Upgrade weight 1000.
+  AI: Object.freeze({
+    UPGRADE: 1000,
+    food_standardization: { base: 100, gov: [4, 3], govAdd: 100 },
+    internal_trade: { base: 200, tariffStep: 2, planned: true, lawAdd: 100, halfWith: 'external_trade' },
+    external_trade: { base: 100, tariffStep: 0, lawAdd: 100, halfWith: 'internal_trade' },
+    market_unification: { base: 200 },
+    foreign_investment: { base: 100, gov: [0, 1], govAdd: 100 },
+    transport: { base: 100, gov: [0], govAdd: 100 },
+    construction: { base: 100, gov: [0], govAdd: 100 },
+    advanced_research: { base: 100, gov: [5], govAdd: 100 },
+    freedom_of_movement: { base: 100, gov: [5], govAdd: 100, halfIfImmigrationStep: 1 },
+  }),
+});
+
 /** clamp(x, lo, hi). */
 export const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);

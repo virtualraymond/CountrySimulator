@@ -51,7 +51,7 @@ import { regionProspects, pushOf, sailWeeks, yearOf } from '../core/pop/abroad.j
 import { LAW, MIRROR, LG_IDS, DIPLO, G as IG_IDS_C, NLG, L, WAGE_TARGET } from '../core/politics/consts.js';
 import { seaRoute } from '../core/trade/overseas.js';
 import { blocsView } from './blocview.js';
-import { claimPower, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf, checkPropose } from '../core/politics/diplomacy.js';
+import { claimPower, gdpGoldAll, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf, checkPropose } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
@@ -703,7 +703,7 @@ function agreements(env) {
   }
   risk.sort((a, b) => b.share - a.share);
   // hegemon (diplomacy.js monthEnd: output > 1.5 x the next or > 20% of the continent; others' relations +10 with each other)
-  const out = w.nations.outputYear ?? [];
+  const out = gdpGoldAll(w);   // in gold, as diplomacy.monthEnd compares them
   let top = 0, total = 0, second = 0;
   for (let n = 0; n < nN; n++) { total += out[n] ?? 0; if ((out[n] ?? 0) > (out[top] ?? 0)) top = n; }
   for (let n = 0; n < nN; n++) if (n !== top && (out[n] ?? 0) > second) second = out[n];

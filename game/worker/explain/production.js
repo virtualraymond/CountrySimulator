@@ -3,6 +3,7 @@
 import { line, info, ledger, buildingIdx } from './lines.js';
 import { recipeOf } from '../../core/production.js';
 import { listServices } from '../../core/state.js';
+import { blocInfo } from './blocfx.js';
 
 /** bname(t, bd) -> "Grain farm in Elelard" for titles (ids stay in links). */
 const bname = (t, bd) => `${t.buildings?.rows?.[t.buildings.index.get(bd.type)]?.name ?? bd.type} in ${t.states.rows[bd.state]?.name ?? bd.state}`;
@@ -58,7 +59,8 @@ function output(env, args, id) {
   const total = rows.reduce((a, [, k]) => a + k.v, 0);
   const lines = rows.slice(0, 9).map(([type, k]) => line(`b:${type}`, `${nm(type)}${k.n > 1 ? ` (${k.n})` : ''}`, `b-${type}`, k.v));
   if (rows.length > 9) lines.push(line('rest', `${rows.length - 9} other building types`, 'building', rows.slice(9).reduce((a, [, k]) => a + k.v, 0)));
-  return { id, title: `Output: ${t.states.rows[s].name ?? t.states.rows[s].id}`, icon: 'gdp', unit: 'money', value: total, sum: true, lines, links: [], spark: { field: 'sOutput', axis: 'S', index: s },
+  const extra = blocInfo(w, w.states.nation[s], ['agri', 'company', 'port', 'infra']);   // Power Bloc principles that raise what these buildings make
+  return { id, title: `Output: ${t.states.rows[s].name ?? t.states.rows[s].id}`, icon: 'gdp', unit: 'money', value: total, sum: true, lines: [...lines, ...extra], extraInfo: extra.length, links: [], spark: { field: 'sOutput', axis: 'S', index: s },
     hint: 'GDP this week: what the buildings here sold less the goods they used up (value added, as the nation’s Output a year). Farms in subsistence farming and pops\' own work are not in it.' };
 }
 

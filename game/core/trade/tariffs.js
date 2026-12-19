@@ -5,6 +5,7 @@
 
 import { pay, addCash, cashCheck, HOLDER, householdNation, noteTreasuryOut, REDEEM_PURPOSE } from '../money.js';
 import { HOOKS } from '../hooks.js';
+import { embargoBarred } from '../politics/principles.js';
 import { shipMetal } from '../finance/currency.js';
 import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
@@ -496,6 +497,7 @@ export const COMMANDS = Object.freeze({
       case OVERRIDE.EMBARGO: {
         const t = tables.nations.index.get(a.target);
         if (t === undefined || t === n) return reject(ctx, cmd, 'bad_target');
+        if (embargoBarred(world, n, t)) return reject(ctx, cmd, 'bloc_members');   // Market unification: members of one Power Bloc may not embargo each other
         o = { kind: a.kind, nation: nid, target: a.target, good };
         break;
       }

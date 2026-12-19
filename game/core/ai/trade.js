@@ -10,6 +10,7 @@ import { reviewScore, protectGainCost, subsidyGainCost, warCost } from './score.
 import * as people from '../people.js';
 import { DIPLO } from '../politics/consts.js';
 import { decentralized } from '../politics/diplomacy.js';
+import { embargoBarred } from '../politics/principles.js';
 import { aiReason } from './reasons.js';
 import { issue, nid, foodGoods, stapleGood, serviceGoods, mainGood, capitalState } from './util.js';
 
@@ -269,6 +270,7 @@ export function diplo(ctx, n, d) {
   const famN = famineIn(world, n);
   for (let m = 0; m < nN; m++) {
     if (m === n || decentralized(tables, m)) continue;           // V3 13_embargo: never against unorganised territory
+    if (embargoBarred(world, n, m)) continue;                    // Market unification: never against a member of the same Power Bloc
     units++;
     const mid = nid(tables, m), rel = D.rel[n * nN + m];
     const ei = ov.findIndex((o) => o.kind === OVERRIDE.EMBARGO && o.nation === id && o.target === mid && (o.good ?? null) === null);

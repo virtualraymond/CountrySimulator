@@ -21,6 +21,7 @@ import { labourParams } from '../labour/params.js';
 import { siteFill, donors, payToGroup, profOf, joblessOf, linesOf } from '../labour/market.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
+import { fx as principleFx } from '../politics/principles.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
 import { makeBook } from './forecast.js';
@@ -1740,11 +1741,17 @@ export function startSite(ctx, spec) {
     const lv = Math.max(1, Math.round(spec.size)), k = lv / spec.size;
     spec = { ...spec, size: lv, cost: spec.cost * k, equity: (spec.equity ?? 0) * k, loan: (spec.loan ?? 0) * k };
   }
+  // Power Bloc principles (consts.js PRINCIPLES): a port costs less (Internal trade), wagon yards and railways less (Construction), a university less (Advanced research):
+  // the whole site (materials, points, money) scales by what the nation's bloc gives; a method switch (retool) is not a build.
+  const cut = spec.retool || !world.diplo?.blocs?.length ? 0 : -(spec.type === 'port' ? principleFx(world, world.states.nation[spec.state], 'portCost')
+    : spec.type === 'wagonyard' || spec.type === 'railway' ? principleFx(world, world.states.nation[spec.state], 'carrierCost')
+    : spec.type === 'university' ? principleFx(world, world.states.nation[spec.state], 'uniCost') : 0);
+  if (cut > 0) { const k = Math.max(0.1, 1 - cut); spec = { ...spec, cost: spec.cost * k, equity: (spec.equity ?? 0) * k, loan: (spec.loan ?? 0) * k, bloc: k }; }
   const i = world.sites.length;
   const mat = {}, got = {}, want = {}, gotWeek = {}, rt = spec.retool;   // rt: a method switch (equipment bill, no crews)
   if (rt) for (const id of Object.keys(rt.mats)) { mat[id] = rt.mats[id]; got[id] = 0; want[id] = 0; gotWeek[id] = 0; }
-  else for (const mt of matPerUnit(tables, row)) { mat[mt.id] = mt.q * spec.size; got[mt.id] = 0; want[mt.id] = 0; gotWeek[mt.id] = 0; }
-  const cpu = rt ? 0 : crewPerUnit(row);
+  else for (const mt of matPerUnit(tables, row)) { mat[mt.id] = mt.q * spec.size * (spec.bloc ?? 1); got[mt.id] = 0; want[mt.id] = 0; gotWeek[mt.id] = 0; }
+  const cpu = rt ? 0 : crewPerUnit(row) * (spec.bloc ?? 1);
   const site = {
     id: i, type: spec.type, state: spec.state, nation: world.states.nation[spec.state], owner: spec.owner,
     size: spec.size, cost: spec.cost, crewWeeks: cpu * spec.size, workDone: 0,
@@ -1973,7 +1980,7 @@ export function progress(ctx) {
     // own crews; points are national and fill the queue top down, so a site past the pool's reach waits). Short materials
     // slow the site through sitePace (the 50% rule) when it posts; they do not stop it.
     // state_turmoil: construction speed x 0.67 / 0.5 / 0.25 at turmoil 25 / 50 / 75 (the points are still paid for; politics.buildMult)
-    const bought = Math.min((site.cpWk ?? 0) * (world.politics?.buildMult?.[s] ?? 1), remaining);
+    const bought = Math.min((site.cpWk ?? 0) * (world.politics?.buildMult?.[s] ?? 1) * (1 + (world.diplo?.blocs?.length ? principleFx(world, world.states.nation[s], 'buildSpeed') : 0)), remaining);   // x Construction (state_construction_mult)
     site.cpWk = 0;
     if (bought > 0) {
       site.workDone = Math.min(site.crewWeeks, site.workDone + bought);

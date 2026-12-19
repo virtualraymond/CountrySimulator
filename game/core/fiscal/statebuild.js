@@ -30,6 +30,7 @@ import { unitBuildCost, heldPrice, sellHeldTo } from '../finance/firms.js';
 import { normShares, syncOwner, heldShares, findShare, newShare, levelsOfBuilding } from '../finance/shares.js';
 import { buildingOpen } from '../research/gates.js';
 import * as rail from '../trade/rail.js';
+import { fx as principleFx } from '../politics/principles.js';
 import { isFixedType } from '../trade/centre.js';
 import { LINE, INFRA_TYPES } from './consts.js';
 import { lineOf, bookSpend, bookSite, stateOwnedRow } from './budget.js';
@@ -491,7 +492,7 @@ export function runProjects(ctx) {
       bookSpend(world, p.nation, LINE.STATE_WORKS, paid, p.state);
       bookSite(world, p.nation, paid);
       ensureState(world).statePaid[p.nation] += paid;
-      p.weeks -= world.politics?.buildMult?.[p.state] ?? 1;   // turmoil slows state works (politics.buildMult)
+      p.weeks -= (world.politics?.buildMult?.[p.state] ?? 1) * (1 + principleFx(world, p.nation, 'buildSpeed'));   // turmoil slows state works (politics.buildMult); Construction principle speeds them
     } else p.weeks = 0;                                     // the state changed hands: the works stop
     if (p.weeks > 0) { keep.push(p); continue; }
     if (world.states.nation[p.state] !== p.nation) continue;

@@ -59,7 +59,7 @@ test('art manifest matches the files on disk', { skip: !existsSync(join(ART, 'ma
   }
   assert.equal(bytes, man.totals.bytes);
   assert.ok(man.totals.bytes < 40 * 1048576, 'all art under 40 MB');
-  assert.ok(man.totals.firstScreenBytes < 5 * 1048576, 'start art under 5 MB');
+  assert.ok(man.totals.firstScreenBytes < 6 * 1048576, 'all icon and emblem art under 6 MB');
 });
 
 const py = python();

@@ -16,6 +16,7 @@ import { processOrders, payRoyalties } from './licences.js';
 import { tradeYear } from '../trade/book.js';
 import { techId } from '../pm.js';
 import { NLG, L as LG } from '../politics/consts.js';
+import { fx as principleFx } from '../politics/principles.js';
 import { QUEUE } from './consts.js';
 
 export const EARLY = 0.10;            // cost +10% per whole calendar year before the tech's decade (design)
@@ -110,7 +111,7 @@ export const innovationCap = (litPct) => CAP_BASE + CAP_LIT * Math.max(0, Math.m
 export function spreadMult(world, n, litPct) {
   const press = 1 + (PRESS_SPREAD[world.politics?.law?.[n * NLG + LG.PRESS]] ?? 0);   // no politics (test worlds): x1
   const excess = Math.max(0, -(world.research?.src?.[n * NSRC + 4] ?? 0));
-  return press * (1 + SPREAD_EXCESS * excess / (SPREAD_V3_BASE + SPREAD_V3_LIT * litPct / 100));
+  return press * (1 + principleFx(world, n, 'spread')) * (1 + SPREAD_EXCESS * excess / (SPREAD_V3_BASE + SPREAD_V3_LIT * litPct / 100));   // x Advanced research (V3 institution_modifier country_tech_spread_mult)
 }
 
 /** R6: refresh research.lit from people.literacy (heads-weighted over professions) when world.pop exists. */

@@ -1,12 +1,15 @@
 // Power Bloc desk (design/unrest-diplomacy.md "Power Blocs are V3's Trade League"): an AI nation uses the player's commands and the player's checks
 // and scores (politics/blocs.js), monthly. In order: a member leaves when allowed and its invite-accept score for its own bloc has fallen under 0;
 // a nation that can form a bloc forms one; a leader invites every nation whose invite would be accepted (largest leverage advantage first); a nation
-// outside any bloc asks the best leader whose answer would be yes and whose invite it would itself accept (score 10 or more). Nations the player
-// plays are neither invited nor asked: they answer by their own commands. Every act records a reason (cabinet desk).
+// outside any bloc asks the best leader whose answer would be yes and whose invite it would itself accept (score 10 or more). A leader with a free pick or a
+// mandate buys the principle group of the highest V3 ai_weight (politics/blocs.js bestPrinciple). The nation the player plays is invited and asked too: the invite
+// or request reaches it as a card (politics/blocs.js BLOC_INVITE / BLOC_ASK), and an AI leader's ask to the player's bloc needs only the asker's own accept score.
+// Every act records a reason (cabinet desk).
 
 import { BLOC } from '../politics/consts.js';
 import { decentralized } from '../politics/diplomacy.js';
-import { blocOf, blocLed, checkForm, checkInvite, checkAsk, checkLeave, inviteScore, askScore, advantage } from '../politics/blocs.js';
+import { blocOf, blocLed, checkForm, checkInvite, checkAsk, checkLeave, inviteScore, askScore, advantage, bestPrinciple } from '../politics/blocs.js';
+import * as people from '../people.js';
 import { aiReason } from './reasons.js';
 import { issue, nid } from './util.js';
 
@@ -33,10 +36,16 @@ export function run(ctx, n) {
   }
   const led = blocLed(D, n);
   if (led) {
+    if (led.free > 0 || led.mandates > 0) {
+      const pick = bestPrinciple(ctx, n);
+      if (pick && issue(ctx, n, 'adoptPrinciple', { group: pick.group })) {
+        aiReason(ctx, n, 'cabinet', 'bloc_principle', { amount: pick.weight, because: [{ factor: 'ai_weight', value: pick.weight }, { factor: 'mandates', value: led.mandates }] });
+      }
+    }
     const list = [];
     for (let t = 0; t < nN; t++) {
       units++;
-      if (!ai.isAI[t] || checkInvite(ctx, n, t)) continue;
+      if (!(ai.isAI[t] || people.isHuman(world, t)) || checkInvite(ctx, n, t)) continue;
       const s = inviteScore(world, tables, n, t);
       if (s.score >= BLOC.ACCEPT) list.push({ t, s, adv: advantage(world, tables, n, t) });
     }
@@ -53,9 +62,9 @@ export function run(ctx, n) {
     let best = null;
     for (let L = 0; L < nN; L++) {
       units++;
-      if (L === n || !ai.isAI[L] || !blocLed(D, L) || checkAsk(ctx, n, L)) continue;
+      if (L === n || !(ai.isAI[L] || people.isHuman(world, L)) || !blocLed(D, L) || checkAsk(ctx, n, L)) continue;
       const a = askScore(world, tables, L, n), i = inviteScore(world, tables, L, n);
-      if (a.score >= BLOC.ACCEPT && i.score >= BLOC.ACCEPT && (!best || i.score > best.i.score)) best = { L, a, i };
+      if ((a.score >= BLOC.ACCEPT || people.isHuman(world, L)) && i.score >= BLOC.ACCEPT && (!best || i.score > best.i.score)) best = { L, a, i };
     }
     if (best && issue(ctx, n, 'askToJoin', { leader: nid(tables, best.L) })) {
       aiReason(ctx, n, 'cabinet', 'bloc_ask', { target: { type: 'nation', id: nid(tables, best.L) }, amount: best.i.score,

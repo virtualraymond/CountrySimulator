@@ -7,7 +7,7 @@ import { registerHooks } from '../hooks.js';
 import * as people from '../people.js';
 import { NG, NLG, L, CLS, NCLS, LEADER, FX, PHASE, PARTS, WAGE_TARGET } from '../politics/consts.js';
 import { gather, profInfo } from '../politics/inputs.js';
-import { lawInfo, initLaws, syncMirrors, applyFx, runBuyout, addMemory, openWindow, expire, classMap } from '../politics/laws.js';
+import { lawInfo, initLaws, syncMirrors, applyFx, runBuyout, addMemory, openWindow, expire, classMap, privateOf } from '../politics/laws.js';
 import { computeLean, computeClout, computeApproval, updateMoods, moodOutputs, topDemands, drawLeaders, temperament,
   calcWants } from '../politics/groups.js';
 import { runCampaigns, checkPromises, budgetAct } from '../politics/campaigns.js';
@@ -17,6 +17,7 @@ import { updateRevolution, pushLaws } from '../politics/revolution.js';
 import { runMovements } from '../politics/movements.js';
 import { initDiplo, monthEnd as diploMonthEnd, lendOpen, tariffFactor, tariffMonth } from '../politics/diplomacy.js';
 import { monthEnd as blocsMonthEnd } from '../politics/blocs.js';
+import { fx as principleFx } from '../politics/principles.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
 import { lawMethods } from '../research/automethods.js';
 import { CARD } from '../finance/consts.js';
@@ -243,7 +244,33 @@ export function runPolitics(ctx) {
 const NO = (world) => !world.politics;
 const clsAt = (world, s, b) => s * NCLS + (world.politics.typeCls[world.buildings[b]?.type] ?? CLS.OTHER);
 
+// Power Bloc principles (consts.js PRINCIPLES): which output effect a building type takes. Land: farms, ranches and plantations (V3 bg_agriculture; timber, fishing
+// and rubber are other V3 groups); Transport: a port's shipping, a wagon yard's and a railway's freight; Works: the output of privately owned works.
+const NOT_AGRI = new Set(['timbercamp', 'fishery', 'rubberp']);
+const blocKind = new WeakMap();
+function kindOf(tables, type) {
+  let m = blocKind.get(tables);
+  if (!m) { m = new Map(); blocKind.set(tables, m); }
+  let k = m.get(type);
+  if (k === undefined) {
+    const g = tables.buildings?.rows?.[tables.buildings.index.get(type)]?.group ?? '';
+    k = type === 'port' ? 'port' : type === 'wagonyard' || type === 'railway' ? 'infra' : g.startsWith('Land') && !NOT_AGRI.has(type) ? 'agri' : g.startsWith('Works') ? 'company' : null;
+    m.set(type, k);
+  }
+  return k;
+}
+function blocOut(world, tables, bd) {
+  if (!world.diplo?.blocs?.length) return 1;
+  const k = kindOf(tables, bd.type);
+  if (k === null) return 1;
+  const n = world.states.nation[bd.state];
+  if (!(n >= 0)) return 1;
+  if (k === 'company' && !privateOf(world, tables, bd, n)) return 1;
+  return 1 + principleFx(world, n, k);
+}
+
 registerHooks({
+  blocOut,
   outMult: (world, s, b) => (NO(world) ? 1 : world.politics.outMult[clsAt(world, s, b)]),
   offerMult: (world, s, b) => (NO(world) ? 1 : world.politics.offerMult[clsAt(world, s, b)]),
   priceCap(world, s, g) {

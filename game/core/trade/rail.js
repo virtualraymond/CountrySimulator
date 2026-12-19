@@ -9,6 +9,7 @@ import { legGraph, legTerrain, MODE_FACTOR, CAPACITY } from './legs.js';
 import { recipeOf } from '../production.js';
 import { serviceIndex } from '../services.js';
 import { openCap } from '../state.js';
+import { fx as principleFx } from '../politics/principles.js';
 
 export const RAIL_TYPE = 'railway';
 export const RAIL_SERVICE = 'railfreight';
@@ -123,7 +124,7 @@ export function railNet(world, tables) {
     // market audit T8 (16 Dec 2026): mothballed levels (and a railway mothballed whole) carry nothing
     const open = b.closed ? 0 : openCap(b);
     if (!(open > 0)) continue;
-    out[b.state] += open * railOut(tables, b);
+    out[b.state] += open * railOut(tables, b) * (1 + principleFx(world, world.states.nation[b.state], 'infra'));   // Power Bloc principles: infrastructure (consts.js PRINCIPLES)
   }
   if (c.res && c.ver === L.railVer && c.own === L.railOwn && sameVals(c.lv, L.railLevels) && sameVals(c.pass, L.passBuilt)
     && sameVals(c.res.out, out)) return c.res;

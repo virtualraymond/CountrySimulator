@@ -8,7 +8,7 @@ import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory, addUnrest } f
 import { odds, newCampaign, stanceGains } from './campaigns.js';
 import { composeOut } from './unrest.js';
 import { movementById, setAction } from './movements.js';
-import { checkForm, checkInvite, checkAsk, checkLeave, formBloc, invite, askToJoin, leaveBloc } from './blocs.js';
+import { checkForm, checkInvite, checkAsk, checkLeave, checkAdopt, formBloc, invite, askToJoin, leaveBloc, adoptPrinciple } from './blocs.js';
 import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS, checkClaim, addClaim, checkEmbassy, openEmbassy, endEmbassy } from './diplomacy.js';
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
@@ -164,6 +164,16 @@ export const COMMANDS = {
     const code = checkAsk(ctx, n, L);
     if (code) return reject(ctx, cmd, code);
     askToJoin(ctx, n, L);
+  },
+
+  /** adoptPrinciple { group }: the bloc's leader buys the group's next level with a mandate (V3 principles; the free formation pick costs none). Rejects: see checkAdopt. */
+  adoptPrinciple(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const group = cmd.args?.group;
+    if (typeof group !== 'string') return reject(ctx, cmd, 'bad_args');
+    const code = checkAdopt(ctx, n, group);
+    if (code) return reject(ctx, cmd, code);
+    adoptPrinciple(ctx, n, group);
   },
 
   /** leaveBloc: leave the Power Bloc (the leader leaving disbands it). Rejects: not_member, cooldown (joined under 6 months ago), leverage (the leader's advantage over you is over 30). */

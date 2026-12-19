@@ -11,6 +11,7 @@ import { initFirm } from '../finance/firms.js';
 import { normShares } from '../finance/shares.js';
 import { ensureStaff } from '../labour/market.js';
 import { BLOC } from '../politics/consts.js';
+import { fx as principleFx } from '../politics/principles.js';
 
 export const TRADE_CENTRE = 'trade_centre';
 // Goods units a week (into plus out of the state) one level handles. Scaling constant, not Victoria 3's (its 10 trade capacity
@@ -18,7 +19,8 @@ export const TRADE_CENTRE = 'trade_centre';
 export const UNITS_PER_LEVEL = 4800;
 /** perLevel(world, nation) -> goods units a week one level handles: UNITS_PER_LEVEL, 25% more in the states of an active Power Bloc's leader
  *  (V3 identity_trade_league state_trade_capacity_mult 0.25; world.diplo.union[n] === n marks a leader of a bloc of 2+ members). */
-export const perLevel = (world, nation) => UNITS_PER_LEVEL * (nation >= 0 && world.diplo?.union?.[nation] === nation ? 1 + BLOC.TRADE_CAPACITY : 1);
+export const perLevel = (world, nation) => UNITS_PER_LEVEL * (1 + (nation >= 0 && world.diplo?.union?.[nation] === nation ? BLOC.TRADE_CAPACITY : 0)
+  + (nation >= 0 ? principleFx(world, nation, 'tradeCap') : 0));   // + External trade (design/unrest-diplomacy.md; consts.js PRINCIPLES)
 export const SPARE = 0.1;               // V3: shrink once 10% of the capacity is unused
 
 /** isFixedType(type) -> the type is never built, idled or demolished by anyone. */

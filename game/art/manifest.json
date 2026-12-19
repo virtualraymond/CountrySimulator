@@ -43,10 +43,10 @@
   ]
  },
  "totals": {
-  "images": 480,
-  "files": 1390,
-  "bytes": 27005256,
-  "firstScreenBytes": 5183030
+  "images": 522,
+  "files": 1558,
+  "bytes": 32256328,
+  "firstScreenBytes": 5492076
  },
  "images": [
   {
@@ -7090,6 +7090,56 @@
    ]
   },
   {
+   "id": "g-appliances",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-appliances.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b929d0adea3ef56ace276d1bebe4889a8048f158ba681444bd0d0651e2c2b3ed",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-appliances-48.webp",
+     "bytes": 2350,
+     "hash": "755d6a9161a589a0331f938164717a595717ffd00649f704f785202046ab247b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-appliances-96.webp",
+     "bytes": 6316,
+     "hash": "cfbf482475744bef7eed1dc4a37a38ec8051396a6d5de4dc50478c62ac26536f"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-appliances-320.webp",
+     "bytes": 34580,
+     "hash": "b8e41ca4c25f47f7feb2ed8e5689153c0265be94b6ecfa87a75262cb0e7a2021"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-appliances-640.webp",
+     "bytes": 102334,
+     "hash": "1c0e46bbd45cd5a6380ea83398812a02d36b8b3f393cf4ef4998e3508f7de700"
+    }
+   ]
+  },
+  {
    "id": "g-autos",
    "category": "goods",
    "alpha": true,
@@ -7136,6 +7186,106 @@
      "file": "goods/g-autos-640.webp",
      "bytes": 103784,
      "hash": "a5664c709eb515cbfee180e6a002e566152481d6a9eb465d886aa6aafdd8b379"
+    }
+   ]
+  },
+  {
+   "id": "g-bicycles",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-bicycles.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b3304143a61faaf863811e7226cc7b9c552544a56b1df67a02a721d09fce9cd6",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-bicycles-48.webp",
+     "bytes": 2846,
+     "hash": "49289fc53a51f101ce489374d386fe3d9ceed83fcecd3c85df34c1d091e61fb1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-bicycles-96.webp",
+     "bytes": 8470,
+     "hash": "67dc5d081a23a8cb9eaf3a393c89b5c9cdc9eddabeda356d3874326c63480085"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-bicycles-320.webp",
+     "bytes": 55384,
+     "hash": "c42a8801afcc3612d0998160f13d334db733d69f72ae25a8a17f1bc59c773c3a"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-bicycles-640.webp",
+     "bytes": 161220,
+     "hash": "ebdb5c14efbb038b0b652c9b0afffe892ae1ddd6aa7e5d82fb49b1d516f97a05"
+    }
+   ]
+  },
+  {
+   "id": "g-bricks",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-bricks.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "077b2ff7f134ea6e4e19f95c9a57a0f14470cbb74f86beabb75e1444b823701c",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-bricks-48.webp",
+     "bytes": 1666,
+     "hash": "e40a78d9a32edfa37472c045446753aa80bfe1cf0578145febb7413fd0278efd"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-bricks-96.webp",
+     "bytes": 3878,
+     "hash": "2a9789d48d1f8513508aca8400bea4a6d123ee0fc1aef628ee5c263434c807dd"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-bricks-320.webp",
+     "bytes": 19386,
+     "hash": "85a673d61ef4f3ca0dd41f59289118dbbf8739a170ff6aa9e717c22933667a46"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-bricks-640.webp",
+     "bytes": 59344,
+     "hash": "6f6d1fbc887be03daf37f3a8625fce4150f6aed11dc14df18902503352e47a88"
     }
    ]
   },
@@ -7190,6 +7340,106 @@
    ]
   },
   {
+   "id": "g-cement",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-cement.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "96452de1c50b38a4e6411f2fa693b252d808c26a497b143c1b704ffe2c97307e",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-cement-48.webp",
+     "bytes": 2238,
+     "hash": "f6b493afde1ba232570f4b81cc0ced8b184fbd0f43c2f8d8f8143aa14665d322"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-cement-96.webp",
+     "bytes": 5832,
+     "hash": "2c60234db9aa9db702cce48fe2781e76c8eb6e9a90030bdf89ead01e83ed081a"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-cement-320.webp",
+     "bytes": 35356,
+     "hash": "09c31b4bdc5b4838e58c8c2c891fd0c84ffcee031cd9d84dbb972eb588194c3b"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-cement-640.webp",
+     "bytes": 118324,
+     "hash": "6becf2e5ad8cdfbd5f881f32474bfa6f855c18a1bd248965f004018b7fc62762"
+    }
+   ]
+  },
+  {
+   "id": "g-clippers",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-clippers.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a21c0f38633c7cf82cdc1b2e9c62ea3efe38ea5113880b0193e15cc663e5c6fb",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-clippers-48.webp",
+     "bytes": 2416,
+     "hash": "03e91a75b7bce5474b0ec2f0e2952d99ec8b3bf96170a925e8023992582d2057"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-clippers-96.webp",
+     "bytes": 6604,
+     "hash": "a0b397b9f1637463e77f46c0fdee87b70f3d194bce139fec6ca0ef64d0fc520d"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-clippers-320.webp",
+     "bytes": 40888,
+     "hash": "efb9e4e59e289bf7a9960cde8914613a8dd410ba39e272f431de4fabee05b92c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-clippers-640.webp",
+     "bytes": 128714,
+     "hash": "b353fc82eddee1b91038742117cca5025f833a9ab715d1085d29f01ef01127a8"
+    }
+   ]
+  },
+  {
    "id": "g-cloth",
    "category": "goods",
    "alpha": true,
@@ -7240,6 +7490,56 @@
    ]
   },
   {
+   "id": "g-clothes",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-clothes.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "99c801cd774f4af4ac48caf486a7b4b2dd09408f5832deebf9edb5e271a9d158",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-clothes-48.webp",
+     "bytes": 1756,
+     "hash": "678bbbec8773e2041bc146b0bdfe606e23d030ecec914874518c549e4bebc608"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-clothes-96.webp",
+     "bytes": 4162,
+     "hash": "a9c419c705e76ca809896a6255b8b62e020da6af8efd7d7f1edbb4a464e8f2bd"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-clothes-320.webp",
+     "bytes": 19326,
+     "hash": "ff0baa5647a25f56da589d91b2b9804efc929da5f100e8027dd42a59a3af8697"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-clothes-640.webp",
+     "bytes": 55380,
+     "hash": "4be13f2b29e68af7e32cd6c94b69ddb9e1400d2d372e4bb3a333e34d17c36e17"
+    }
+   ]
+  },
+  {
    "id": "g-coal",
    "category": "goods",
    "alpha": true,
@@ -7286,6 +7586,156 @@
      "file": "goods/g-coal-640.webp",
      "bytes": 50656,
      "hash": "7fb2eba4ac47dd3be051fdcbeef32462bfaa20022206fd4597382398904c1da2"
+    }
+   ]
+  },
+  {
+   "id": "g-coffee",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-coffee.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5b848f2bdff3e8135881316de42d0e0d2da1f88cf577f9015f2a5d22c21a4de7",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-coffee-48.webp",
+     "bytes": 1988,
+     "hash": "dc635cce6899e3a5088c44b644f0f2df2b6b5499f255523ac3f4a03101b4ed7d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-coffee-96.webp",
+     "bytes": 5186,
+     "hash": "edac497b7622e4a1b93851a8d67d0805ee37fb3e378781f474ec18587a1f9d12"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-coffee-320.webp",
+     "bytes": 29954,
+     "hash": "add52e12009d6e51dc13bebc0d24cce6a367735c4d7b90f649c90a32c60441f7"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-coffee-640.webp",
+     "bytes": 94962,
+     "hash": "3ac23d4694c86f44569eccff14044f6133cca80e5974f5e90f778be97379b70b"
+    }
+   ]
+  },
+  {
+   "id": "g-construction",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-construction.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8b2e0b04cbe931209c21521cbb2d8958727f1d64e0e0cbf463508d76a37a2444",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-construction-48.webp",
+     "bytes": 2554,
+     "hash": "a597dc07ed231c87988b2fa7e71c036ca136ff937467a459f61cc597673a0e45"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-construction-96.webp",
+     "bytes": 6636,
+     "hash": "57553d890370c5eb2e4267f9660c22a986424188331b3c3099ed847f65a7027b"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-construction-320.webp",
+     "bytes": 35910,
+     "hash": "9b9bc5e2a196e4be3df125d6f37c757b11b1f520539b086b209f692fd63d45f5"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-construction-640.webp",
+     "bytes": 106160,
+     "hash": "391b3d10177d5a5e79cb2f1a0be85bd284992a2d0a55af1ddd95f5f941ca3e98"
+    }
+   ]
+  },
+  {
+   "id": "g-copper",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-copper.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "cf8616a678f2a8f9e0160e2c8cab12e2bdc71398922a3d46436bc2fb6f65a0cd",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-copper-48.webp",
+     "bytes": 1626,
+     "hash": "555764a7366fb67c7a0564104df87807774fd60c7188bfb4f2915e08325b185b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-copper-96.webp",
+     "bytes": 3776,
+     "hash": "6522a65a7b2f93ab6afe261661a09ed9bce4d32b580d5efa1a193290034f69d2"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-copper-320.webp",
+     "bytes": 17998,
+     "hash": "49ad2bb9464f8892e1db9e85c215f47e304bd863cdcc8b1fdd36c15691f247f9"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-copper-640.webp",
+     "bytes": 57948,
+     "hash": "d2b74dd81fb0f765f34cef485cfe4ea93f420e188640c464a191d3ba158431ec"
     }
    ]
   },
@@ -7390,6 +7840,106 @@
    ]
   },
   {
+   "id": "g-engines",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-engines.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3ead6b69c35a4dc8c30529c1d762afddb78bc2df0c8a4513705e3ed98d86fa63",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-engines-48.webp",
+     "bytes": 2172,
+     "hash": "79dcf867470de3ab8937648f6bdd33f8d3b0ba723b2e3b940c352edb5ae69c5d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-engines-96.webp",
+     "bytes": 5780,
+     "hash": "4024e6f1bb2038089960c8247e195c9e0b46462c17ce67f3269d08808d02e4f0"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-engines-320.webp",
+     "bytes": 30564,
+     "hash": "245c9c121ddbaf8b2970889f1d3b3bb2b8deb71c7660930f555856af29d7afa5"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-engines-640.webp",
+     "bytes": 87582,
+     "hash": "3d3d1f6d49bbf4628dadeeaedb774b4f73009717443d53a9a766030e477ab1e0"
+    }
+   ]
+  },
+  {
+   "id": "g-fabric",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-fabric.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "14c9199393870809f4d569b2dc2465318f45d731a8014813e5fd4261ffef984c",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-fabric-48.webp",
+     "bytes": 1904,
+     "hash": "b1307d6e2b9988ecfd330416f3a436256d6326ffcd6c388af797c3d9557402ee"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-fabric-96.webp",
+     "bytes": 4742,
+     "hash": "05b98c059db1afb5daf958161aa55dc9f62e6b2ad2d9fffa43c913702e5a888a"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-fabric-320.webp",
+     "bytes": 26530,
+     "hash": "50c923f7d5ecf04715a74a33b51b506b3bc00c9338c5425c3115541cf3f28b93"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-fabric-640.webp",
+     "bytes": 97490,
+     "hash": "0d5ec089a5c06b6ce5d661c79fbb35a0bffa99ec46fde3daac13cd31ae45a984"
+    }
+   ]
+  },
+  {
    "id": "g-fertilizer",
    "category": "goods",
    "alpha": true,
@@ -7436,6 +7986,56 @@
      "file": "goods/g-fertilizer-640.webp",
      "bytes": 87224,
      "hash": "701d692e06528dcae8ecf609a3e596eec3942a79f6cf723d400b5cd0f7032460"
+    }
+   ]
+  },
+  {
+   "id": "g-finefurniture",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-finefurniture.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "dcf4a0acd10490fe1f18e9836c837d72a69e5d2ce16a0e668b666701b139072d",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-finefurniture-48.webp",
+     "bytes": 1880,
+     "hash": "9ceee018dad1aa7212d203a071e745d196df414f8ef288610620c468d1927c04"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-finefurniture-96.webp",
+     "bytes": 4512,
+     "hash": "f1e6b55dea439b5a9183b691a4422dbbc527347e30809beff0cad29fe801ed8b"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-finefurniture-320.webp",
+     "bytes": 22368,
+     "hash": "aee1b068ff752d3845f25f3af82cd4a7e457ce2c94e795b269ad4ec1b3cc29bf"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-finefurniture-640.webp",
+     "bytes": 60380,
+     "hash": "e03ca463dfa1f2bb27459b6f284813c5aae6b16d6ffa651b62098086673cafb8"
     }
    ]
   },
@@ -7540,6 +8140,56 @@
    ]
   },
   {
+   "id": "g-glass",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-glass.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f6f611e1212efb29392c11b61a7969760462d7c6744425b28b8418818dc0005e",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-glass-48.webp",
+     "bytes": 2040,
+     "hash": "4e80c7f0405384547243666226839b08f438589d8a94efb0d5517a8e51afa864"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-glass-96.webp",
+     "bytes": 5202,
+     "hash": "90facf2837d807873474cdf0a893405414205795f72dec31e59b1e2d3467aebd"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-glass-320.webp",
+     "bytes": 27664,
+     "hash": "4ec4e8f03b61ba9acda917d52147e66d4764807fd1f2aff22ce053881aa75e1a"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-glass-640.webp",
+     "bytes": 87292,
+     "hash": "2e88fd0b08def135e2eb09ad508a4e4eed661a9d230a9aeb598e3c79ac28ce38"
+    }
+   ]
+  },
+  {
    "id": "g-gold",
    "category": "goods",
    "alpha": true,
@@ -7640,6 +8290,106 @@
    ]
   },
   {
+   "id": "g-groceries",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-groceries.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e2dbfe4f6b6704eaa0588400f0ebdada0a100a250c8e0704e3292c74e8624f88",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-groceries-48.webp",
+     "bytes": 2116,
+     "hash": "6cbe441b7b7c97508191dcde77b9034aec74fdaafe6d875d30928c255e69f68e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-groceries-96.webp",
+     "bytes": 5760,
+     "hash": "00b7c6a771abb7d8440a21ae3ed624dc9c8bd915db99867db23bac4da64f8cce"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-groceries-320.webp",
+     "bytes": 31716,
+     "hash": "41681bbb8f74417084f98bf6a04ecfc90cd858b09ab2fe65cb83df0c2d68c643"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-groceries-640.webp",
+     "bytes": 101336,
+     "hash": "ba87d86f867a56692502126c930fc4ff738967e0c5091c5cb77824cbf17453ea"
+    }
+   ]
+  },
+  {
+   "id": "g-haulage",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-haulage.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f27949479301223548e60d2cb1f940b042794046a3025cfc56499c9b8953d2f0",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-haulage-48.webp",
+     "bytes": 2318,
+     "hash": "d3b11e810d7cff2c8d60269134ff36fd6e62538472aa923094965b5e05b17142"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-haulage-96.webp",
+     "bytes": 6408,
+     "hash": "48de44076c43a33f88bbbef433a51b314ebc2a6afdf9a35aad1cdf33a7437ed1"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-haulage-320.webp",
+     "bytes": 35304,
+     "hash": "a55e83ecc026ee358e98a16e24ec4d648f70f97f313517ca1017d6bd8bba0f78"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-haulage-640.webp",
+     "bytes": 110788,
+     "hash": "0b68cf9e59bafe65066b3e8446cadc6c86b976234f775ff61aa9a05ab11915a0"
+    }
+   ]
+  },
+  {
    "id": "g-iron",
    "category": "goods",
    "alpha": true,
@@ -7686,6 +8436,206 @@
      "file": "goods/g-iron-640.webp",
      "bytes": 70092,
      "hash": "969bead216c4cfa349a0a426821555165d89aa62f3ca745c4ecab5dff4deac8b"
+    }
+   ]
+  },
+  {
+   "id": "g-lampoil",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-lampoil.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8f8025a9381ea4e16531911f73a99c86ffb8cdb14205ad8e0d534711d71ab993",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-lampoil-48.webp",
+     "bytes": 1862,
+     "hash": "f40b1f1c3660d49e41d78a8a6e46ec8af05d93b7f1c3da2f17088866300a208c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-lampoil-96.webp",
+     "bytes": 4632,
+     "hash": "98b4058a18ca231972d580dc00841738d55eda9c7665ec2e73d11398e8488555"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-lampoil-320.webp",
+     "bytes": 23094,
+     "hash": "3ea8103aed2e2a98198cda52ad031ef9653ecebb7479208a451d480ad173c02e"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-lampoil-640.webp",
+     "bytes": 65448,
+     "hash": "bd56979085447b34156f4170ac1929a63681bee9ce86c44c1772c482fd91112e"
+    }
+   ]
+  },
+  {
+   "id": "g-liquor",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-liquor.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a86138dee4171d17eb378c1db98ac9d981181197c4e6e96466eb693f80c44a1b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-liquor-48.webp",
+     "bytes": 2014,
+     "hash": "fdd282d2eb68c10cf6e4601ebadda32d79f0981eb63e36f3520d2061101ff1c0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-liquor-96.webp",
+     "bytes": 5102,
+     "hash": "97f78d98216a76716c7b9411e8727b465c9bf515a42d18e4b74c8f05bcefa185"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-liquor-320.webp",
+     "bytes": 27332,
+     "hash": "44e1db562a332cf7a51d8012318aafe54dd038e34af498db2b6a25eed33fff9c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-liquor-640.webp",
+     "bytes": 85872,
+     "hash": "2899347e964b8e635c4b2d3f1c30d45a3c6e8754ca05499504d30bbc9f1b8069"
+    }
+   ]
+  },
+  {
+   "id": "g-lodging",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-lodging.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5d7c5bd5a7fb7aa0db2bf9ddc3e441dbe5c4cab19b8978664cb94cb15f0dda99",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-lodging-48.webp",
+     "bytes": 1944,
+     "hash": "c804c8ddc684dd7d2362868af5a66cec2afd9bdce15fcf9e3029855ed0267fde"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-lodging-96.webp",
+     "bytes": 5360,
+     "hash": "8880218d00f631a6fc9fe3a3682edda42fc23c557d118741ad52bf7785d29dd1"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-lodging-320.webp",
+     "bytes": 30232,
+     "hash": "f345e49a024a03e502249a5418609a2be0e56477d27c6c4b5a8a035e63faf6e7"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-lodging-640.webp",
+     "bytes": 91040,
+     "hash": "fa009924337a29a234683a249d068fb639262f127716bc0bc1e4090f42645529"
+    }
+   ]
+  },
+  {
+   "id": "g-luxury_furniture",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-luxury_furniture.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1cc4798ac4e461201ec0b35fddd808025e07ba883ecbfb6d06d366ef678f11a1",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-luxury_furniture-48.webp",
+     "bytes": 2202,
+     "hash": "5ab799afcabb61ce6c84da184b59060544108f2db1208fd9ab8b55b90ffebdd8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-luxury_furniture-96.webp",
+     "bytes": 5476,
+     "hash": "35dd28e37cb6b9481ac5523c0e5bc987a6b3875bfed7ce73f52b41ba55a92c15"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-luxury_furniture-320.webp",
+     "bytes": 28772,
+     "hash": "131573851f61074c554cccef22b2b0c6c357ecb899dcb26b7e714640615e666d"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-luxury_furniture-640.webp",
+     "bytes": 85864,
+     "hash": "51afd5319f0f5222bf0679e4682e8ac538093aa7710d5ae1897bb57216988244"
     }
    ]
   },
@@ -7740,6 +8690,106 @@
    ]
   },
   {
+   "id": "g-meat",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-meat.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "48cb5d1eb273e6626ebac08e48c35324af7d4433a639b4fa96d234080a3d0e95",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-meat-48.webp",
+     "bytes": 1984,
+     "hash": "a82e91a86bbbf218c2c9ce2a776e4d323628e2d3457b6b0da19053534c32c938"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-meat-96.webp",
+     "bytes": 5058,
+     "hash": "f0929e444814588e5cd54731e1d080d9619b5fcad03e4efbba3c522f2d218869"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-meat-320.webp",
+     "bytes": 26882,
+     "hash": "18db15ec8a0a87aaf85476382687b6c6b9100432695ddd6a48cc4f29d18df190"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-meat-640.webp",
+     "bytes": 83046,
+     "hash": "05d22b1fe50cc3041480bbb2ed9c1617efc2a1ae1836f0336e3282d43570e3fa"
+    }
+   ]
+  },
+  {
+   "id": "g-munitions",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-munitions.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "68e4f9108eccada9ac62aa8a6d3c41566d6822d7f39ca22dc4beb17bcd784794",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-munitions-48.webp",
+     "bytes": 2146,
+     "hash": "da3ac183a6ab3535697f29c875add2d1d5c51a7f89a13df74e0f0ce6b20cd879"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-munitions-96.webp",
+     "bytes": 6020,
+     "hash": "7fbca5fa33f05e91889adfdb52d87b30bd795744bf11dfa8852a7dec6660b6b5"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-munitions-320.webp",
+     "bytes": 35710,
+     "hash": "e8aa894f38f6fc74db2ec4d5bb776b9ec8f3623b50afbf1906de8d82ac56bb5f"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-munitions-640.webp",
+     "bytes": 113276,
+     "hash": "32e306d353461e8e9e0c4880d340ba00c919c0fcd45e1ddba161286018ea58b8"
+    }
+   ]
+  },
+  {
    "id": "g-oil",
    "category": "goods",
    "alpha": true,
@@ -7786,6 +8836,256 @@
      "file": "goods/g-oil-640.webp",
      "bytes": 69230,
      "hash": "5e288d32df632835f9c6bf6c207efa925cb404f9f2ef83edc76903fd9b690ce3"
+    }
+   ]
+  },
+  {
+   "id": "g-ordnance",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-ordnance.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e4710a80100fa628da84a0232ad07c4c40b47c460e03ea0152cbfc68fbdb255e",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-ordnance-48.webp",
+     "bytes": 2052,
+     "hash": "b638384dbb3ac950a2c591813ad1141acafe82ce60d38ac5cf0ca5ebacc0e47b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-ordnance-96.webp",
+     "bytes": 5298,
+     "hash": "1ac873d67fb3e8c3c3f2e2fa34f6e5ff6c20fbb4e5b5ad1dba1ccd53b3e2e06e"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-ordnance-320.webp",
+     "bytes": 27396,
+     "hash": "6e10f0ba9c9248222dbb855f5a2953fcbf3051e0332591057b7e01be444d7f1a"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-ordnance-640.webp",
+     "bytes": 80836,
+     "hash": "07673e4066deefc89dd6dee9790ca3de345670209193a4153e34bbc965ca6e99"
+    }
+   ]
+  },
+  {
+   "id": "g-paper",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-paper.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b9765b925beb4c0efb12a4b4f2bcc9b9707d84604213272a2bae5ed76735cb4f",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-paper-48.webp",
+     "bytes": 1744,
+     "hash": "4cbde4df8a30a54c719db59be11ae810a1c02b8206b52d00def5647fc469734b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-paper-96.webp",
+     "bytes": 4428,
+     "hash": "e1c8b8264af333fb472a81eaecb6e39188521ed86a1db0d195b4b16bf7d3fb4d"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-paper-320.webp",
+     "bytes": 24166,
+     "hash": "2e4f26e5dd51fefda4fc323b76f2cf5e7c8bae9550fc72613c2029a343a09614"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-paper-640.webp",
+     "bytes": 75860,
+     "hash": "3c48d6f8011712f2cfbcaaab0a0cda341d35a1afa12f83c51d0121f5b8c30826"
+    }
+   ]
+  },
+  {
+   "id": "g-porcelain",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-porcelain.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "bad7ebf04b31b0755a7873e5fa06997c49ed2a8553e608a1dcc90701ef778cef",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-porcelain-48.webp",
+     "bytes": 2042,
+     "hash": "f18e10aa00f9121e0e5328fe2fe6abe6fd35590befffabdcb727d6d2b187016f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-porcelain-96.webp",
+     "bytes": 5284,
+     "hash": "6ffa33fa225b5aa2db2f83596e8649bf8f3c517d1d5c9476e51f27b736ac309b"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-porcelain-320.webp",
+     "bytes": 29050,
+     "hash": "741e7ba4371698296bc2138176bc57af3779b06a596899a3171378d4bf71beaa"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-porcelain-640.webp",
+     "bytes": 87652,
+     "hash": "96cc6ae7445b064d2134379478aabc09733acb9a076a54fd76b51c3524579fd7"
+    }
+   ]
+  },
+  {
+   "id": "g-potatoes",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-potatoes.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4a783dcefa89e1defd34778b06d666829a98bea02db49511c40dd91a2b777d47",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-potatoes-48.webp",
+     "bytes": 1866,
+     "hash": "f714a4a1d5187a4c5e59be90f0b437976b3ae5038988ac8e2ff15e7ca6f44582"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-potatoes-96.webp",
+     "bytes": 4270,
+     "hash": "0e23e643c9ccd38ef4a04bff266fb6d2cb839e6a5bb330fbb22c2e70b4686a81"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-potatoes-320.webp",
+     "bytes": 21854,
+     "hash": "62b23addae73e777ee0d87deb9d36c87ab8d0ec9546649f2ef7e0523e7dbca19"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-potatoes-640.webp",
+     "bytes": 71394,
+     "hash": "91d1762a6e414f39abeb1d7de779e3f38e977e2705adbd900b05d535857b6a5a"
+    }
+   ]
+  },
+  {
+   "id": "g-railfreight",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-railfreight.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d0e17a9951f44a1fc0317ddd583cf1fc207574b995dde3ac664a88775f95dc43",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-railfreight-48.webp",
+     "bytes": 2258,
+     "hash": "62d23496b1fecdcaaf9f860c96937feafb8567cec3c7792c08bffbc01bec3f32"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-railfreight-96.webp",
+     "bytes": 6018,
+     "hash": "61fbb62792497a18996c80e5735a41d84637a75ce0d6bb15c563b5be1cb1a0f1"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-railfreight-320.webp",
+     "bytes": 32462,
+     "hash": "97241ea652a1ff7f3817334bb62a82d4da16bd5da05935961e5e97c00cf2f3ee"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-railfreight-640.webp",
+     "bytes": 100492,
+     "hash": "6587098ad5b6785bb3a0e607a8bf91e9a5ddcf64f6d8d51ad8bdc2b1e2747990"
     }
    ]
   },
@@ -7840,6 +9140,406 @@
    ]
   },
   {
+   "id": "g-service",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-service.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "918014269eea26e11275cdef37d678598998860bc906a563acc114684f13e28c",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-service-48.webp",
+     "bytes": 1996,
+     "hash": "4f4c5cb0d050efe96b8fd958346012fd08b245ea1c1bdc04da309f834b1592ab"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-service-96.webp",
+     "bytes": 4936,
+     "hash": "e59f71b7a1ec8076386273e08e1d685721e4c126592367c8f6a264bfd22b6755"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-service-320.webp",
+     "bytes": 26342,
+     "hash": "e67841ce358b067382d9b8f42b9f754cc7a57cee004c7de5e958ef7bb7cc6090"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-service-640.webp",
+     "bytes": 78442,
+     "hash": "c4c5270d5f52ed762988c20beafb18e16726ef63cabca5972abd2b14020ce736"
+    }
+   ]
+  },
+  {
+   "id": "g-shipping",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-shipping.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e06e9a9c3dd728527608b35015cc8c1135399f002ee00ddd7b5dc073c2f492e1",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-shipping-48.webp",
+     "bytes": 2308,
+     "hash": "38c3f58ae0f67dd8bdd2b16b6097930bbf52575f30649eb151cafc78eeb0ae7e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-shipping-96.webp",
+     "bytes": 6112,
+     "hash": "e777095cd2ded3372fd42103ed698a5e668be458524e704bdf95a1ccf31e8ef6"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-shipping-320.webp",
+     "bytes": 31454,
+     "hash": "8895bef201772df90f414b55cdd9bd41a6bdac42d369bc41771fb07018405a1c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-shipping-640.webp",
+     "bytes": 93636,
+     "hash": "86c3261b97e77b513688078309d298641f7e01b25561618ef2ff7d3c03af6b1b"
+    }
+   ]
+  },
+  {
+   "id": "g-ships",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-ships.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7d253cf019196068627df92cfe0746aa56e6ffaf7f102f1460478f0634e38f9e",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-ships-48.webp",
+     "bytes": 2280,
+     "hash": "dc4094f0cc1cf8e5ed053a9998e40c2d7d8b35deb529715ba7b68bcce6a95492"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-ships-96.webp",
+     "bytes": 6026,
+     "hash": "2f77c17e825eabce8f2ddfed2b99b61258a12cd5afcfec14058667132b8788eb"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-ships-320.webp",
+     "bytes": 35336,
+     "hash": "26ae0ca6b28c9786b6d5689d4d4e0b4c5709e46fa23cf7e0253732ec37ab538e"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-ships-640.webp",
+     "bytes": 107490,
+     "hash": "d3e20f96a9db0acc86fff0f59fc20c1fc6163d2455f041e6eb2cd809162f2d55"
+    }
+   ]
+  },
+  {
+   "id": "g-shoptrade",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-shoptrade.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6e04b372d7ea09195153200421960af44267027bc25e398d23c1aa99adf39c26",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-shoptrade-48.webp",
+     "bytes": 2458,
+     "hash": "4e57838c30bdaa64096abb6aef23196af868957f044abf8d3934d9ae5c6d398b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-shoptrade-96.webp",
+     "bytes": 7032,
+     "hash": "f124d848743682cdffcf93ac1d43279b8003649212d9c294d9260a5757432cd6"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-shoptrade-320.webp",
+     "bytes": 40886,
+     "hash": "e75a7e283e8695ce5d965b6cef97f0d5a351e1f0746513a67033bd1c30ebd669"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-shoptrade-640.webp",
+     "bytes": 132172,
+     "hash": "e9b45c89f6e132fd063f16a0ed8625415f8cbc7ca536ff91c75b7196a71b0c7d"
+    }
+   ]
+  },
+  {
+   "id": "g-silk",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-silk.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9edc5d40aabd15bc423783662baa7d34d3d4a9879393ef4177d9829a2b540063",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-silk-48.webp",
+     "bytes": 1986,
+     "hash": "36c79bd870a153ee52056fdae07183e673b972cbff7bf2fef87349dd638a7572"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-silk-96.webp",
+     "bytes": 4726,
+     "hash": "c882cb1552abce18cc28ac89b4f3522c5e91484f967416c8352315af36625d39"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-silk-320.webp",
+     "bytes": 24570,
+     "hash": "73cef2b0616fb24d25a5c2340912c87ba0ce89e6511993ef8baa048aa9d2a3c6"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-silk-640.webp",
+     "bytes": 85812,
+     "hash": "4e3faec113d6e8ac1e97471cd94eb1ffc0f2fc4f6fe589a318f267ad660ca829"
+    }
+   ]
+  },
+  {
+   "id": "g-silver",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-silver.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8306e17b206af817b0e5e3c5e8191d817043508fd578be6108e187c2429637be",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-silver-48.webp",
+     "bytes": 1778,
+     "hash": "30710a9f162ade6712269c386f7cf0e13db5705fad7bfb074c713612c55dc6cc"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-silver-96.webp",
+     "bytes": 4394,
+     "hash": "981a5e492fac53d13a8286361efc67500c8997aad5fa0d80814f8da3f69c507a"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-silver-320.webp",
+     "bytes": 21814,
+     "hash": "e8f796ad9049b7e7e7f6106971053ffdc57dd0eafa45fae1e26af69ec7a17b26"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-silver-640.webp",
+     "bytes": 67310,
+     "hash": "f7cb46573549283a9e84805c25873082152df51f43f9fe790634d54974a24c94"
+    }
+   ]
+  },
+  {
+   "id": "g-spices",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-spices.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1c1ee69a268202af6c50a5b4dfa7290f1323922e999b8c33ae25cf0b4be0bd57",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-spices-48.webp",
+     "bytes": 1776,
+     "hash": "20646539b1bb481ede6af16b8d27fe8de47e893b45fffee4c142ff943ac47770"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-spices-96.webp",
+     "bytes": 4546,
+     "hash": "d6ac70c9ea928bbd9b418e1b6db517c24effab556daf3b244609e63af197bf89"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-spices-320.webp",
+     "bytes": 25254,
+     "hash": "21b1c78e8b8b330606d9cfca52b5eaa4fb5e6404601c68f6b9f84b362bea6d77"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-spices-640.webp",
+     "bytes": 82258,
+     "hash": "90893f9dbd99a4d1848743a32bb5981b03a1391ab66714540cddc273d4a62ab6"
+    }
+   ]
+  },
+  {
+   "id": "g-steamers",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-steamers.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d435e23d1b462e0fc5c28c490f8fdcebd86fc0f3054bcda7e3ed0f11fc9f073c",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-steamers-48.webp",
+     "bytes": 2198,
+     "hash": "b8f8c0a708d6b5ee7336484ed297a7d69cd4f72f826c2f3a5c2e15a6d6313da7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-steamers-96.webp",
+     "bytes": 5762,
+     "hash": "fba79a1ea66c96549e36ca193369bf07ee8b2581f43914f50648ea4fcbceac61"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-steamers-320.webp",
+     "bytes": 31890,
+     "hash": "1c73e31eb6b8e8391c09a855f44e66aee5c478e75f904758d5088f175d262902"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-steamers-640.webp",
+     "bytes": 99456,
+     "hash": "f0cdbae006a28405f513ecf52a8c633284796c2d98b5ec9f0f37968e44172dc7"
+    }
+   ]
+  },
+  {
    "id": "g-steel",
    "category": "goods",
    "alpha": true,
@@ -7886,6 +9586,56 @@
      "file": "goods/g-steel-640.webp",
      "bytes": 46272,
      "hash": "462b2620f8c562f56beb5f342f14a81aa8e360a8d2ee1929cb654ad56d56c051"
+    }
+   ]
+  },
+  {
+   "id": "g-sugar",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-sugar.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "eda75e14f9c3409043bb0b0dff607f3a356a250a7ed8f9c070eba5f7cd42e92f",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-sugar-48.webp",
+     "bytes": 1742,
+     "hash": "45ffee4f90d9a472dcce436b82f8e598cd035b1f9982b669093ab86c561c4183"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-sugar-96.webp",
+     "bytes": 3986,
+     "hash": "b8ca9cd0a3e4116a381772f19c3f46b4bdc03be280cb6666bd3d88ee5f171767"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-sugar-320.webp",
+     "bytes": 19932,
+     "hash": "f0d283dd00ad66814c6e96077e81f71b4f0b160585830bff8177f27ac52df088"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-sugar-640.webp",
+     "bytes": 63142,
+     "hash": "70a6bcd24247a6ff934e7e5eb389de5c85b10d2ed8b54c9bc78c70594949caa9"
     }
    ]
   },
@@ -7940,6 +9690,106 @@
    ]
   },
   {
+   "id": "g-tea",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-tea.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "087dd307d2c930c9210daaffa58c658a3c8bd5b287951131beedf44529916be6",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-tea-48.webp",
+     "bytes": 2134,
+     "hash": "8401d167a011f54369c40ca9583ba17ef573f14becf36b965c2da26f042ba006"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-tea-96.webp",
+     "bytes": 5474,
+     "hash": "01ed0aa4a6bf9d64a3e05d3fe6a52da0b235f543e2f6897f10f193f76fc7ef1e"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-tea-320.webp",
+     "bytes": 27550,
+     "hash": "0d6f358bcdf89b1e90f161794e89d15d66b5db3f92b35e38548524469e5dc74f"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-tea-640.webp",
+     "bytes": 86286,
+     "hash": "327fd0f106116332bba147e323a8a34463dc47b14717a7260491b264af07805e"
+    }
+   ]
+  },
+  {
+   "id": "g-telephones",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-telephones.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c634ce22568750ba7ce5545c0c56f2778b97d2dd53e003a2bf41c3c62f9ecc6e",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-telephones-48.webp",
+     "bytes": 1968,
+     "hash": "ba4df7272e95e3ba14007562dffbc18dcdfd02ca32a501df96ae1eedda314ed8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-telephones-96.webp",
+     "bytes": 4888,
+     "hash": "5a7c3bc86329dd1bfc39d4011331469905d9d1807cc809a5126346822efdd0ff"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-telephones-320.webp",
+     "bytes": 23524,
+     "hash": "46178895bbeb6e82986908d108ba62a7a06ca4d6432c487f7d2d19ad242ca04a"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-telephones-640.webp",
+     "bytes": 64552,
+     "hash": "d4d28f59ad574c4a1070e1e240a5f4befd879719806e82b2f151e5fa0b1e91a1"
+    }
+   ]
+  },
+  {
    "id": "g-timber",
    "category": "goods",
    "alpha": true,
@@ -7990,6 +9840,56 @@
    ]
   },
   {
+   "id": "g-tobacco",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-tobacco.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6e14336fdb156c92bc39ecf90f18dc6b6c9217d366f341f8637ef118a59f95a6",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-tobacco-48.webp",
+     "bytes": 2264,
+     "hash": "f816c513015f84927fc7ffc3ae095f9bd0a381a35e71b2f081fff48083d55fed"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-tobacco-96.webp",
+     "bytes": 5968,
+     "hash": "5f907e36c3c7d2cf8fd4a9c4873abce0b233b635b0ad062569457f0b4f2f92ac"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-tobacco-320.webp",
+     "bytes": 30932,
+     "hash": "ac21726c83f9b881268824ba278756bec00b87e44ea359adfc67bd4514929c5c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-tobacco-640.webp",
+     "bytes": 95914,
+     "hash": "d1277c56afedc045538ba0570cef344c505354a81a004c831e1f0d1779cf7edf"
+    }
+   ]
+  },
+  {
    "id": "g-tools",
    "category": "goods",
    "alpha": true,
@@ -8036,6 +9936,206 @@
      "file": "goods/g-tools-640.webp",
      "bytes": 61704,
      "hash": "59f1dc3e58e3fa9f6b3a1badbf457c1794dc805c5b684fd72fbad21c5a0bb35a"
+    }
+   ]
+  },
+  {
+   "id": "g-towngas",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-towngas.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "906514b2a72fad93015a2d86ecb4b8823f67d35ffc5a2c0398143a53e0155750",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-towngas-48.webp",
+     "bytes": 1728,
+     "hash": "fe40d3aeceb7797da15fdd01068d3e04d8599ac65d68f6ffe759e8a11b7a9590"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-towngas-96.webp",
+     "bytes": 4092,
+     "hash": "6baac6666b062b39f82ab5fb72d12e6c098fd252987d179e308610b85f11aa36"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-towngas-320.webp",
+     "bytes": 21996,
+     "hash": "d111fa65295d6111b3a1fe388056ba8871edd0f76c4878b71ad05419e2e46b6c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-towngas-640.webp",
+     "bytes": 66520,
+     "hash": "0ff8e31bdda5af15324fe1a78745b225032d40ee9978d1c6340161e51adc6bc5"
+    }
+   ]
+  },
+  {
+   "id": "g-warships",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-warships.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e80697e1a39ab5b7cdad1b92344b1912973f8d225bbd0c367fe9aa813445a855",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-warships-48.webp",
+     "bytes": 1912,
+     "hash": "fd95bdb8de54ee56632ef0773d5c21e9aecc8df5b3bdc72610f4e7dd28877658"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-warships-96.webp",
+     "bytes": 4680,
+     "hash": "e2f8833158defd406f3b6cefe2f94287b9e4560d58fccbab9335bf406bd99813"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-warships-320.webp",
+     "bytes": 25348,
+     "hash": "9ecb29ba2f1b30ab91480a72c53a66b700d4e94ccc0d981e81375451379da879"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-warships-640.webp",
+     "bytes": 80374,
+     "hash": "2b83e1fba17165b47066c8edc439075f3080a7b602491824de9997ee5dcbb55a"
+    }
+   ]
+  },
+  {
+   "id": "g-wine",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-wine.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "78b33454c7b09f7e7d3fbe3b16e2a882ac61ddd97828bf05c12f2a4d767832e9",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-wine-48.webp",
+     "bytes": 1866,
+     "hash": "513de5add910810277206c8e136d647163500890295864532a70ee786de51d51"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-wine-96.webp",
+     "bytes": 4306,
+     "hash": "04ea94fa500cdd7ed145cc3956cf3f58fe2918279fb8bc66468687dfb11f74ea"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-wine-320.webp",
+     "bytes": 22558,
+     "hash": "eac66d963d51d9aee40a54b4f91d6197f7476f1726d899c998046cf782086c65"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-wine-640.webp",
+     "bytes": 68568,
+     "hash": "4fd7e6cc8df0f47ca326f8a294f652a228eb258cd7648b1a72b3665391f6fcae"
+    }
+   ]
+  },
+  {
+   "id": "g-wool",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-wool.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6bb50dc7a0a31a36a692cbfaf8de727be8f84eb50ba203430488d7eaa41b8bf1",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-wool-48.webp",
+     "bytes": 1980,
+     "hash": "07a254c23457ec43def711d5f4df66673f02c6ca5d191cab7ebeb2bb0c4a07e4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-wool-96.webp",
+     "bytes": 5550,
+     "hash": "0dafa68394c28bfb534c25a35ea685de9e21ace1e5e7f8b39c452c98b107200f"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-wool-320.webp",
+     "bytes": 29094,
+     "hash": "adccb888e28d77ec8d16c1888d0f930568fef989136b6d0aba496baf9f8f8b1c"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-wool-640.webp",
+     "bytes": 91702,
+     "hash": "42acee2b99ee420c1d38a4048e71584e20f03a072ee40d5f16854ca7daa5ec22"
     }
    ]
   },

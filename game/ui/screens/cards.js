@@ -132,6 +132,12 @@ export function parseChoices(text) {
  * Cards whose code choice ids are not the table's letters (P5-budget M09: stage 'default' reschedule / partial / full; table M09 lists A forced budget, B reschedule, C partial, D full).
  */
 export const CODE_CHOICES = Object.freeze({
+  BLOC_INVITE: { default: [
+    { id: 'A', label: 'Accept', text: 'join the Trade League: tariff-free trade with its members, its leader\'s tariff for outsiders', chips: [], tone: 'good' },
+    { id: 'B', label: 'Decline', text: 'relations −50 with the leader, no new invite for 2 years', chips: ['−50'], chipTones: ['neg'], tone: 'bad' }] },
+  BLOC_ASK: { default: [
+    { id: 'A', label: 'Accept', text: 'they join your Trade League', chips: [], tone: 'good' },
+    { id: 'B', label: 'Decline', text: 'relations −20, your leverage advantage over them resets', chips: ['−20'], chipTones: ['neg'], tone: 'bad' }] },
   M09: {
     default: [
       { id: 'reschedule', label: 'Reschedule', text: 'holders −20%, premium +3%', chips: ['−20%', '+3%'], chipTones: ['pos', 'neg'], tone: 'mixed' },
@@ -218,9 +224,24 @@ export function whereHtml(card, tables, stateIds = [], unrest = null) {
   return `<p class="cd-trig">${icon('map', { size: 13 })}<span>In <button type="button" class="cd-where" data-state="${esc(id)}">${esc(name)}</button>${uTxt}</span></p>`;
 }
 
+/** CARD_TITLES: titles of cards the code defines (no row in the events table). */
+export const CARD_TITLES = Object.freeze({ BLOC_INVITE: 'Trade League invitation', BLOC_ASK: 'Request to join your Trade League' });
+const SCORE_LABEL = { base: 'Starting score', leverage: 'Leverage advantage (halved)', own: 'Your own bloc\'s cohesion', bloc: 'Their bloc\'s cohesion', cohesion: 'Cohesion lost by taking them in',
+  trade: 'Trade between you', relations: 'Relations', dependence: 'Their dependence on you' };
+
+/** blocScoreHtml(card, nameOf) -> the score parts of a Power Bloc invitation or request card (what the answer would be if the game decided). '' for other cards. Pure. */
+export function blocScoreHtml(card, nameOf = (x) => x) {
+  const v = card?.view;
+  if (!v?.parts) return '';
+  const rows = Object.entries(v.parts).map(([k, x]) => `${SCORE_LABEL[k] ?? k} ${x > 0 ? '+' : ''}${x}`).join(' · ');
+  const who = nameOf(v.from);
+  return `<p class="cd-trig" title="${esc(`The V3 answer score of an AI nation to this ${v.kind === 'invite' ? 'invitation' : 'request'}: ${v.accept} or more accepts`)}">${icon('crown', { size: 13 })}<span>${v.kind === 'invite' ? `${esc(who)} invites you into its Trade League` : `${esc(who)} asks to join your Trade League`}: score <b>${v.score}</b> (accept at ${v.accept}) = ${esc(rows)}</span></p>`;
+}
+
 export function eventCardHtml(card, row, { chosen = null, weeksLeft = null, whyRef = null, where = '' } = {}) {
   const opts = optionsFor(card, row);
-  const title = row?.name ?? card.event;
+  const title = row?.name ?? CARD_TITLES[card.event] ?? card.event;
+
   // night 3: options core does not offer now (no rule yet, or a `needs` that fails) are locked, not sent to be refused
   const off = Array.isArray(card.offered) ? new Set(card.offered) : null;
   const body = opts.length
@@ -375,7 +396,7 @@ function render() {
     const ai = cardAlert.get(card.id);
     if (card.kind === 'enactment') { parts.push(enactCardHtml(card, { chosen: chosen.get(card.id) ?? null, weeksLeft: card.due != null ? card.due - (S.week ?? 0) : null, whyRef: ai != null ? `alert:${ai}` : null })); continue; }
     parts.push(eventCardHtml(card, row, { chosen: chosen.get(card.id) ?? null, weeksLeft: card.due != null ? card.due - (S.week ?? 0) : null,
-      whyRef: ai != null ? `alert:${ai}` : null, where: whereHtml(card, C.tables, S.static?.ids?.states ?? [], S.get('unrest')) }));
+      whyRef: ai != null ? `alert:${ai}` : null, where: blocScoreHtml(card, (id) => C.tables?.nations?.rows?.find((r) => r.id === id)?.name ?? id) + whereHtml(card, C.tables, S.static?.ids?.states ?? [], S.get('unrest')) }));
   }
   el.innerHTML = parts.length ? `<div class="cds" role="dialog" aria-label="decisions">${parts.join('')}</div>` : '';
 }

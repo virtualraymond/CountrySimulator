@@ -6,6 +6,7 @@
 
 import { MODE, MODE_SERVICE, CLS as BULK_CLS, freightUnits, freightUnitsAt, transitWeeks, goodFreight, legGraph, cheapestPaths, SEA_WEEKS_PER_HOP, seaHopWeeks } from './legs.js';
 import * as legs from './legs.js';
+import { fx as principleFx } from '../politics/principles.js';
 import * as tariffs from './tariffs.js';
 import { GOLD, fxRate, convert, landedInto, FX_FEE } from './tariffs.js'; // live bindings (Phase 3 import cycle via finance)
 import * as overseas from './overseas.js';
@@ -274,6 +275,9 @@ export function routeCosts(ctx, route, graph, u = null, out = null) {
     const cost = seaUnits > 0 ? seaUnits * servicePrice(world, p, serviceOfMode(tables, MODE.SEA)) : 0;
     before += convert(world, cost, world.states.nation[p], srcN);
   }
+  // External trade (V3 state_trade_advantage_mult; stand-in: the members' traders' freight cost divided by 1 + the advantage; consts.js PRINCIPLES)
+  const adv = world.diplo?.blocs?.length ? principleFx(world, route.nation, 'tradeAdv') : 0;
+  if (adv) { before /= 1 + adv; after /= 1 + adv; }
   let landed, border = 0, tariff = 0, subsidy = 0, expTariff = 0, impSub = 0, margin;
   const fx = fxRate(world, srcN, dstN);
   if (srcN === dstN) {

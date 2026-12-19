@@ -9,6 +9,7 @@ import { weekWatch } from './distress.js';
 import { solOf } from '../people.js';
 import { partsOf, stepGroupsOf, stepRow } from '../pm.js';
 import { recipeOf } from '../production.js';
+import { fx as principleFx } from '../politics/principles.js';
 
 export { starvation };
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -117,6 +118,7 @@ export function month(ctx, I, C, mf) {
     const cov = Pp.cov[s];
     const slumK = world.nations.housing[nat[s]] === HOUSING.CODES ? POP.SLUM_D_CODES : POP.SLUM_D;
     const health = world.nations.health[nat[s]];
+    const mort = 1 + principleFx(world, nat[s], 'mortality');   // Power Bloc principles: Food standardization (state_mortality_mult)
     const born = new Float64Array(P);
     for (let p = 0; p < P; p++) {
       const g = s * P + p, o = g * 3;
@@ -139,7 +141,7 @@ export function month(ctx, I, C, mf) {
         fC = cityF * (1 + slumK * slumShare);
       } else if (c.city === 'sv') fC = C.svCity[s] * cityF + (1 - C.svCity[s]);
       // deaths follow the standard of living, not the food eaten (V3 mortality by SoL x starvation x our factors)
-      const D = v3Mortality(sol) * 12000 * hunger.deaths * health * fC * (1 + wm[g]);
+      const D = v3Mortality(sol) * 12000 * hunger.deaths * health * fC * (1 + wm[g]) * mort;
       Pp.dRate[g] = D;
       const d = [0, 0, 0];
       let deaths = 0;

@@ -247,7 +247,7 @@ export function update(snap, ctx) {
   const v = viewOf(snap, ctx.me, ids);
   if (mctx?.detail && !dangerBusy && (snap?.week ?? 0) - dangerWeek >= 4) { dangerBusy = true; Promise.all([mctx.detail('losses', null, {}), mctx.detail('historyCheck', null, {}).catch(() => null), mctx.detail('reasons', null, { kinds: ['bank', 'bond', 'event'], limit: 400 }).catch(() => null), mctx.detail('series', null, { yearVerdict: ctx.me }).catch(() => null)]).then(([d, hc, rs, vy]) => { danger = d; histCheck = hc; vYears = Array.isArray(vy) ? vy : null; causes = rs ? causesOf(rs, mctx.meId ?? mctx.store?.static?.ids?.nations?.[mctx.me]) : null; dangerWeek = snap?.week ?? 0; last = ''; dangerBusy = false; if (el && mctx.store?.snap) update(mctx.store.snap, { ...mctx, ...ctx }); }).catch(() => { dangerBusy = false; }); }
   // as the engine's hegemon test (diplomacy.monthEnd) counts: every nation, the unclaimed land included (finding for Raymond)
-  const cwv = counterweight(snap.arrays?.outputYear, ctx.me, ids.map((_, n) => n));
+  const cwv = counterweight(snap.arrays?.gdpGold ?? snap.arrays?.outputYear, ctx.me, ids.map((_, n) => n));   // gold: nations' own money cannot be compared
   const key = JSON.stringify([vYears?.length, cwv && [cwv.tone, Math.round(cwv.share * 1000), Math.round((Number.isFinite(cwv.lead) ? cwv.lead : 99) * 100)], danger, histCheck, causes?.map((r) => `${r.week}.${r.i}`), v.me, v.all.map((r) => [r.total, r.rank, r.grade]), v.over, v.final, v.scored, ids.length]);
   if (key === last) return;
   last = key;

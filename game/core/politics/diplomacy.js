@@ -374,9 +374,12 @@ export function landForDebt(ctx, m, n) {
   return transferState(ctx, s, m, 'land_for_debt');
 }
 
-/** claimPower(world, n, defending) -> output a year + allies' (+ guarantors' when defending). */
+/** gdpGoldAll(world) -> every nation's yearly output in gold (outputYear is in each nation's own money: sums and comparisons across nations need one money). */
+export const gdpGoldAll = (world) => Float64Array.from({ length: world.dims.nNations }, (_, n) => gdpGold(world, n));
+
+/** claimPower(world, n, defending) -> output a year (in gold) + allies' (+ guarantors' when defending). */
 export function claimPower(world, n, defending) {
-  const D = world.diplo, nN = world.dims.nNations, out = world.nations.outputYear ?? new Float64Array(nN);
+  const D = world.diplo, nN = world.dims.nNations, out = gdpGoldAll(world);
   let p = out[n];
   for (let g = 0; g < nN; g++) {
     if (g === n) continue;
@@ -606,8 +609,8 @@ export function relTargetOf(world, tables, a, b) {
  */
 export function monthEnd(ctx, w) {
   const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations, week = world.week;
-  // hegemon
-  const out = world.nations.outputYear ?? new Float64Array(nN);
+  // hegemon: every nation's output in gold (outputYear is in its own money; the pound and the franc are not the same unit)
+  const out = gdpGoldAll(world);
   // Unorganised territory has no economy or politics (V3 common/country_types decentralized: has_economy = no, has_politics = no)
   // and no diplomatic action may come from or go to it (every common/diplomatic_actions selectable / potential:
   // NOT = { is_country_type = decentralized }): it is never the hegemon, never leads or joins a Power Bloc, never fights a tariff war

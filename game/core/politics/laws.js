@@ -14,6 +14,7 @@ import * as gates from '../research/gates.js';
 import { lawMethods } from '../research/automethods.js';
 import { hasPrivateShare, privateBook, normShares, syncOwner } from '../finance/shares.js';
 import { switchStandard, STANDARD } from '../finance/currency.js';
+import { fx as principleFx } from './principles.js';
 import { G, NG, NLG, LG_IDS, MIRROR, MOVEMENT_OF, DEFAULT_STEP, L, LAW, FX, CAMPAIGN, CLS, clamp } from './consts.js';
 
 // ---------------------------------------------------------------- law table index
@@ -180,6 +181,7 @@ export function lawOpen(ctx, people, n, lg, step) {
   const row = lawRow(info, lg, step);
   if (row < 0) return { ok: false, code: 'unknown_law' };
   if (!gates.lawOpen(world, tables, n, info.ids[row])) return { ok: false, code: 'gate' };
+  if (lg === L.EDUCATION && step === 0 && principleFx(world, n, 'noSchools') > 0) return { ok: false, code: 'bloc_schools' };   // Advanced research: V3 country_disallow_law_no_schools_bool
   if (lg === L.ECONOMIC_SYSTEM && step === 3 && !(P.clout[n * NG + 3] >= LAW.PLANNED_LEAGUES)) return { ok: false, code: 'gate' };
   if (lg === L.COMBINATION && step === 2) {
     const i = n * NLG + lg;

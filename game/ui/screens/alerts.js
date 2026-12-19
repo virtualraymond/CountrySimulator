@@ -103,6 +103,7 @@ const A = {
   'reserves-short': ['amber', 'gold', (a, N) => `${N.nation(a.nation)} lacks the reserves the law needs`, () => [L.currency, L.laws]],
   bloc: ['blue', 'crown', (a, N) => ({ bloc_form: `${N.nation(a.nation)} formed a Trade League`, bloc_joined: `${N.nation(a.nation)} joined the Trade League of ${N.nation(a.with)}`, bloc_joined_invited: `${N.nation(a.nation)} joined the Trade League of ${N.nation(a.with)}`,
     bloc_leave: `${N.nation(a.nation)} left the Trade League of ${N.nation(a.with)}`, bloc_disband: `The Trade League of ${N.nation(a.with)} is disbanded`, bloc_invite_declined: `${N.nation(a.nation)} declined the Trade League invitation of ${N.nation(a.with)}`,
+    bloc_principle_added: `${N.nation(a.nation)}'s Trade League adopted a principle`, bloc_principle_upgraded: `${N.nation(a.nation)}'s Trade League upgraded a principle`,
     bloc_ask_declined: `${N.nation(a.nation)} declined the request of ${N.nation(a.with)} to join its Trade League` })[a.act] ?? 'A Power Bloc changed', () => [L.diplomacy]],
   agreement: ['blue', 'diplomacy', (a, N) => `${N.nation(a.nation)} and ${N.nation(a.with)} signed ${a.agreement ? `a ${words(a.agreement)} agreement` : 'an agreement'}`, () => [L.diplomacy]],
   'agreement-strained': ['amber', 'diplomacy', (a, N) => `The ${words(a.agreement)} agreement with ${N.nation(a.with)} is strained`, () => [L.diplomacy]],

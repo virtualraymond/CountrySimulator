@@ -621,6 +621,8 @@ export function postSells(ctx, book, s, g) {
     if (r.yieldApplies) made *= yieldOf(world, tables, s);
     const om = HOOKS.outMult(world, s, b);           // P5-politics unrest / laws (1 = none)
     if (om !== 1) made *= om;
+    const bm = HOOKS.blocOut(world, tables, bd);     // Power Bloc principles: agriculture, private works (politics/principles.js; 1 = none)
+    if (bm !== 1) made *= bm;
     if (bd.ramp) made *= rampFactor(bd, world.week);  // a method switch: output ramps from 50% to 100% (DEPEASANTING s.8)
     made = dig(ctx, b, s, g, made);                  // P8-map reserves (specs/P8-map-start.md s.8.3; unchanged without one)
     if (made > 0) {
@@ -782,7 +784,7 @@ export function postServiceSells(ctx, book, s, k) {
     const bd = world.buildings[b], r = P.recipes[b];
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
     const factor = postingFactor(ctx, P, bd, r, b);
-    const q = o.perCap * bd.capacity * bd.run * factor * (isSector(ctx.tables, bd) ? cpUse(ctx, P, s) : 1);
+    const q = o.perCap * bd.capacity * bd.run * factor * (isSector(ctx.tables, bd) ? cpUse(ctx, P, s) : 1) * HOOKS.blocOut(world, ctx.tables, bd);   // x Power Bloc principles on ports, wagon yards, railways
     if (q > 0) bd.acct.madeVal = (bd.acct.madeVal ?? 0) + q * (world.services.pe?.[s * P.nK + k] ?? 0);
     book.addSellAt(HOLDER.BUILDING, b, q, -1, q);   // a service shelf is this week's capacity; its normal output is that capacity
   }

@@ -185,6 +185,8 @@ export async function loadArt(manifestUrl) {
     if (img.id === 'g-sulfur' && !ART.has('g-sulphur')) ART.set('g-sulphur', ART.get(img.id));
     n++;
   }
+  // Farmers and Bureaucrats have no painting of their own yet (BACKLOG): they borrow the nearest profession's.
+  for (const [id, f] of [['pf-farmers', 'pf-farmhands'], ['pf-bureaucrats', 'pf-bookkeepers']]) if (!ART.has(id) && ART.has(f)) ART.set(id, ART.get(f));
   // Painted art replaces the line drawings: a dedicated ui-ic-<id> painting first, else the painted screen icon of the
   // same object. Controls (close, back, play, check, cross, info, arrows) keep their flat glyphs on purpose.
   for (const [id, painted] of Object.entries(PAINTED)) {

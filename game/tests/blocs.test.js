@@ -3,11 +3,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
-import { createSim, COMMAND_HANDLERS } from '../core/tick.js';
-import { NG, NLG, L, BLOC } from '../core/politics/consts.js';
+import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
+import { NG, NLG, L, BLOC, PRINCIPLES } from '../core/politics/consts.js';
 import { lawInfo } from '../core/politics/laws.js';
 import { answerScore, aiAccepts, agreementFactor } from '../core/politics/diplomacy.js';
-import { blocOf, blocLed, advantage, leverageState, inviteScore, checkInvite, checkLeave, checkForm, monthEnd, resetBlocCache } from '../core/politics/blocs.js';
+import { blocOf, blocLed, advantage, leverageState, inviteScore, checkInvite, checkLeave, checkForm, checkAdopt, monthEnd, resetBlocCache, syncUnion } from '../core/politics/blocs.js';
+import { fx as principleFx, embargoBarred, levelOf } from '../core/politics/principles.js';
+import { blocCardView } from '../worker/blocview.js';
+import { runCards } from '../core/events/cards.js';
+import { lawOpen } from '../core/politics/laws.js';
+import * as people from '../core/people.js';
+import { COL, NCOL_FLOW } from '../core/pop/params.js';
 import { perLevel, resized, UNITS_PER_LEVEL } from '../core/trade/centre.js';
 import * as aiBlocs from '../core/ai/blocs.js';
 import { fillMissing } from '../saves/migrations.js';
@@ -144,12 +150,13 @@ test('an AI nation forms a bloc and invites by the same rules, recording its rea
   send(ctx, A, 'formBloc');
   ctx.issued.length = 0;
   aiBlocs.run(ctx, A);
-  assert.equal(ctx.issued.length, 0, 'no leverage yet: no invitation');
+  assert.deepEqual(ctx.issued.map((c) => c.kind), ['adoptPrinciple'], 'no leverage yet: no invitation, only the free principle pick');
   D.leverage[A * nN + B] = 900; blocLed(D, A).cohesion = 70;
+  ctx.issued.length = 0;
   aiBlocs.run(ctx, A);
-  assert.deepEqual(ctx.issued.map((c) => [c.kind, c.args.target]), [['inviteToBloc', T5.nations.rows[B].id]]);
+  assert.deepEqual(ctx.issued.filter((c) => c.kind !== 'adoptPrinciple').map((c) => [c.kind, c.args.target]), [['inviteToBloc', T5.nations.rows[B].id]]);
   assert.ok(world.ai.recent[A].some((r) => r.act === 'bloc_invite'));
-  const cmd = ctx.issued[0];
+  const cmd = ctx.issued.find((c) => c.kind === 'inviteToBloc');
   send(ctx, A, cmd.kind, cmd.args);
   assert.equal(blocOf(D, B)?.leader, A);
   // B, a member whose invite score for its own bloc is under 0, leaves once it may
@@ -158,6 +165,153 @@ test('an AI nation forms a bloc and invites by the same rules, recording its rea
   ctx.issued.length = 0;
   aiBlocs.run(ctx, B);
   assert.deepEqual(ctx.issued.map((c) => c.kind), ['leaveBloc']);
+});
+
+// ---------------------------------------------------------------- principles (consts.js PRINCIPLES; V3 common/power_bloc_principles)
+
+/** an active two-member bloc led by A with B in it, the leader's mandates set */
+function bloc2(sim, mandates = 0) {
+  const { world } = sim, D = world.diplo, nN = world.dims.nNations, ctx = ctxOf(sim);
+  send(ctx, A, 'formBloc');
+  D.leverage[A * nN + B] = 900; blocLed(D, A).cohesion = 70;
+  send(ctx, A, 'inviteToBloc', { target: T5.nations.rows[B].id });
+  const bloc = blocLed(D, A);
+  assert.equal(bloc.members.length, 2);
+  bloc.mandates = mandates;
+  return { ctx, bloc };
+}
+
+test('a bloc buys Food standardization with its free formation pick, then upgrades with mandates: V3 numbers, 4 groups at most, 13 weeks between new groups', () => {
+  const sim = setup(), { world } = sim;
+  const { ctx, bloc } = bloc2(sim);
+  assert.equal(bloc.free, 1);
+  send(ctx, A, 'adoptPrinciple', { group: 'food_standardization' });
+  assert.equal(bloc.principles.food_standardization, 1); assert.equal(bloc.free, 0); assert.equal(bloc.mandates, 0, 'the formation pick is free');
+  near(principleFx(world, B, 'agri'), 0.1); near(principleFx(world, B, 'mortality'), 0); near(principleFx(world, A, 'agri'), 0.1);
+  // a second new group: no mandate and inside the 13-week cooldown (the cooldown is checked first)
+  assert.equal(checkAdopt(ctx, A, 'transport'), 'cooldown');
+  world.week += PRINCIPLES.COOLDOWN_WEEKS;
+  assert.equal(checkAdopt(ctx, A, 'transport'), 'mandates');
+  bloc.mandates = 3;
+  // an upgrade is not held back by the cooldown but restarts it; the level block REPLACES the lower one (agri stays 10%, deaths -10% from level 2)
+  send(ctx, A, 'adoptPrinciple', { group: 'food_standardization' });
+  assert.equal(bloc.principles.food_standardization, 2); assert.equal(bloc.mandates, 2);
+  near(principleFx(world, B, 'agri'), 0.1); near(principleFx(world, B, 'mortality'), -0.1);
+  assert.equal(checkAdopt(ctx, A, 'transport'), 'cooldown');
+  // four groups at most
+  for (const g of ['transport', 'construction', 'internal_trade']) {
+    world.week += PRINCIPLES.COOLDOWN_WEEKS; bloc.mandates = 3;
+    assert.equal(checkAdopt(ctx, A, g), null); send(ctx, A, 'adoptPrinciple', { group: g });
+  }
+  assert.equal(Object.keys(bloc.principles).length, 4);
+  world.week += PRINCIPLES.COOLDOWN_WEEKS; bloc.mandates = 3;
+  assert.equal(checkAdopt(ctx, A, 'external_trade'), 'too_many');
+  send(ctx, A, 'adoptPrinciple', { group: 'food_standardization' }); assert.equal(bloc.principles.food_standardization, 3);
+  assert.equal(checkAdopt(ctx, A, 'food_standardization'), 'maxed');
+  // groups add up: infrastructure from Internal trade 10% + Transport 10%; the construction speed comes at level 2 only
+  near(principleFx(world, B, 'infra'), 0.2); near(principleFx(world, B, 'buildSpeed'), 0);
+  assert.equal(checkAdopt(ctx, B, 'transport'), 'not_leader');
+});
+
+test('Market unification is closed to a Trade League (V3 blocking_identity), so its members may still embargo each other', () => {
+  const sim = setup(), { world } = sim;
+  const { ctx, bloc } = bloc2(sim);
+  assert.equal(checkAdopt(ctx, A, 'market_unification'), 'identity');
+  send(ctx, A, 'adoptPrinciple', { group: 'market_unification' });
+  assert.equal(levelOf(bloc, 'market_unification'), 0);
+  assert.ok(!embargoBarred(world, A, B));
+  send(ctx, A, 'override', { kind: 'embargo', target: T5.nations.rows[B].id, weeks: 4 });
+  assert.equal(world.trade.overrides.length, 1);
+});
+
+test('Advanced research: a member cannot enact the No Schools law', () => {
+  const sim = setup(), { world } = sim;
+  const { ctx } = bloc2(sim);
+  assert.equal(lawOpen(ctx, people, B, L.EDUCATION, 0).code === 'bloc_schools', false);
+  send(ctx, A, 'adoptPrinciple', { group: 'advanced_research' });
+  assert.deepEqual(lawOpen(ctx, people, B, L.EDUCATION, 0), { ok: false, code: 'bloc_schools' });
+  near(principleFx(world, B, 'uniCost'), -0.1); near(principleFx(world, B, 'spread'), 0.05);
+});
+
+test('an AI leader\'s invite to the player arrives as a card with the score parts; accepting makes the player a member, declining costs relations and bars an invite', () => {
+  for (const choice of ['A', 'B']) {
+    const sim = setup(), { world, tables } = sim, D = world.diplo, nN = world.dims.nNations, ctx = ctxOf(sim);
+    world.ai.isAI.fill(1); world.ai.isAI[B] = 0; world.setup = { ...(world.setup ?? {}), player: B };
+    send(ctx, A, 'formBloc');
+    D.leverage[A * nN + B] = 900; blocLed(D, A).cohesion = 70;
+    ctx.issued.length = 0;
+    aiBlocs.run(ctx, A);
+    const cmd = ctx.issued.find((c) => c.kind === 'inviteToBloc');
+    assert.ok(cmd, 'the AI leader invites the human nation');
+    send(ctx, A, cmd.kind, cmd.args);
+    const card = world.events.cards.find((c) => c.event === 'BLOC_INVITE' && c.nation === B);
+    assert.ok(card, 'the invite is a card'); assert.equal(blocOf(D, B), null, 'not joined before the player answers');
+    const v = blocCardView(world, tables, card), s = inviteScore(world, tables, A, B);
+    near(v.score, Math.round(s.score * 100) / 100); assert.deepEqual(Object.keys(v.parts), ['base', 'leverage', 'own', 'bloc']);
+    send(ctx, A, cmd.kind, cmd.args); assert.equal(world.events.cards.filter((c) => c.event === 'BLOC_INVITE').length, 1, 'one card, not one a month');
+    send(ctx, B, 'event_choose', { card: card.id, choice });
+    const mem = D.memory.length;
+    runCards(ctx);
+    if (choice === 'A') { assert.equal(blocOf(D, B)?.leader, A); assert.equal(D.union[B], A); }
+    else {
+      assert.equal(blocOf(D, B), null); assert.equal(D.memory.length, mem + 1); assert.equal(D.memory.at(-1).value, -50);
+      assert.equal(checkInvite(ctx, A, B), 'declined');
+    }
+  }
+});
+
+test('an unanswered invite lapses without a penalty; an AI nation\'s request to the player\'s bloc is a card too', () => {
+  const sim = setup(), { world } = sim, D = world.diplo, nN = world.dims.nNations, ctx = ctxOf(sim);
+  world.ai.isAI.fill(1); world.ai.isAI[B] = 0; world.setup = { ...(world.setup ?? {}), player: B };
+  // the player leads the bloc, the AI nation A asks to join
+  world.nations.outputYear[B] = 100000; world.nations.outputYear[A] = 40000;
+  send(ctx, B, 'formBloc');
+  D.leverage[A * nN + B] = 0; D.leverage[B * nN + A] = 900; blocLed(D, B).cohesion = 70;
+  ctx.issued.length = 0;
+  aiBlocs.run(ctx, A);
+  const ask = ctx.issued.find((c) => c.kind === 'askToJoin');
+  assert.ok(ask, 'the AI nation asks the player\'s bloc');
+  send(ctx, A, ask.kind, ask.args);
+  const card = world.events.cards.find((c) => c.event === 'BLOC_ASK' && c.nation === B);
+  assert.ok(card); assert.equal(blocCardView(world, sim.tables, card).kind, 'ask');
+  send(ctx, B, 'event_choose', { card: card.id, choice: 'A' });
+  runCards(ctx);
+  assert.equal(blocOf(D, A)?.leader, B, 'accepting makes the nation a member');
+  // a lapsed invite: no memory entry, but no new invite for 26 weeks
+  const sim2 = setup(), w2 = sim2.world, D2 = w2.diplo, ctx2 = ctxOf(sim2);
+  w2.setup = { ...(w2.setup ?? {}), player: B };
+  send(ctx2, A, 'formBloc'); D2.leverage[A * w2.dims.nNations + B] = 900; blocLed(D2, A).cohesion = 70;
+  send(ctx2, A, 'inviteToBloc', { target: T5.nations.rows[B].id });
+  const mem = D2.memory.length; w2.week += 5;
+  runCards(ctx2);
+  assert.equal(blocOf(D2, B), null); assert.equal(D2.memory.length, mem); assert.equal(checkInvite(ctx2, A, B), 'declined');
+  w2.week += 30; assert.notEqual(checkInvite(ctx2, A, B), 'declined');
+});
+
+test('the principles change real numbers: a member farm makes 10% more, deaths fall 10% (Food standardization level 2), on the Aurelith start', async () => {
+  const G = (p) => new URL(`../${p}`, import.meta.url);
+  const { tables, hash } = await loadTables([G('data/tables/'), G('data/aurelith/')]);
+  const mk = (principles) => {
+    const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
+    if (principles) {
+      const D = sim.world.diplo;
+      D.blocs.push({ leader: 0, members: [0, 1], cohesion: 50, mandateProgress: 0, mandates: 0, formed: 0, joined: { 0: 0, 1: 0 }, principles, free: 0, principleWeek: -1e9 });
+      syncUnion(D);
+    }
+    return sim;
+  };
+  const farms = (sim, n) => sim.world.buildings.filter((b) => b.type === 'farm' && sim.world.states.nation[b.state] === n).reduce((t, b) => t + (b.acct?.made ?? 0), 0);
+  const died = (sim, n) => { let d = 0; for (let s = 0; s < sim.world.dims.nStates; s++) if (sim.world.states.nation[s] === n) d += sim.world.flows.pop[s * NCOL_FLOW + COL.DIED]; return d; };
+  const a = mk(null), b = mk({ food_standardization: 2 });
+  runWeek(a); runWeek(b);
+  assert.ok(farms(a, 0) > 0);
+  near(farms(b, 0) / farms(a, 0), 1.1, 1e-6); near(farms(b, 1) / farms(a, 1), 1.1, 1e-6);
+  const nonMember = (sim) => farms(sim, 2);
+  near(nonMember(b) / nonMember(a), 1, 1e-6);
+  for (let w = 0; w < 5 && !(died(a, 0) > 0); w++) { runWeek(a); runWeek(b); }
+  assert.ok(died(a, 0) > 0);
+  const r = died(b, 0) / died(a, 0);
+  assert.ok(r > 0.88 && r < 0.92, `deaths ratio ${r}`);
 });
 
 test('an old save with a two-nation customs union loads: the union drops to a trade agreement and the blocs are empty', () => {

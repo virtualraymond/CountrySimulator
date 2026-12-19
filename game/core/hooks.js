@@ -18,6 +18,8 @@ const DEFAULTS = Object.freeze({
   runCap: () => 1,
   /** outMult(world, s, b) -> output multiplier of building b in state s (P5-politics unrest, laws). production.postSells. */
   outMult: () => 1,
+  /** blocOut(world, tables, bd) -> output multiplier of building bd from its nation's Power Bloc principles (1 = none; politics/principles.js). production.postSells / postServiceSells. */
+  blocOut: () => 1,
   /** offerMult(world, s, b) -> share of b's offer posted (the rest stays held, P5-politics). production.postSells. */
   offerMult: () => 1,
   // ---- income and purchases

@@ -11,6 +11,7 @@ import { emigrate } from './abroad.js';
 import { month as distressMonth } from './distress.js';
 import { legGraph } from '../trade/legs.js';
 import { railNet } from '../trade/rail.js';
+import { fx as principleFx, sameBloc } from '../politics/principles.js';
 
 /** Land Reform steps whose free land is open to settlers (landPath): Homesteading (3) only. */
 const LAND_OPEN = new Set([3]);                                  // Land Reform: only Homesteading opens free land
@@ -129,7 +130,12 @@ export function moveCost(world, s, t, LW) {
   const mv = world.nations.movement[nat[s]];
   const cross = nat[s] !== nat[t];
   let w = pass * POP.LAW_MULT[mv];
-  if (cross) { if (mv === 0) return { weeks: BIG, cross, banned: true }; w += POP.BORDER_WEEKS + (mv === 1 ? POP.EXIT_WEEKS : 0); }
+  if (cross) {
+    if (mv === 0) return { weeks: BIG, cross, banned: true };
+    // Freedom of movement (consts.js PRINCIPLES): no border time between members of one bloc (wide); into a member's state it shrinks by 1 + attraction
+    const border = POP.BORDER_WEEKS + (mv === 1 ? POP.EXIT_WEEKS : 0);
+    w += world.diplo?.blocs?.length ? (principleFx(world, nat[t], 'wide') > 0 && sameBloc(world, nat[s], nat[t]) ? 0 : border / (1 + principleFx(world, nat[t], 'attract'))) : border;
+  }
   return { weeks: w, cross, banned: false };
 }
 
@@ -245,7 +251,7 @@ export function run(ctx, exits, mf, date) {
   for (let s = 0; s < S; s++) {
     const N = stateN(world, s);
     const mv = world.nations.movement?.[world.states.nation[s]] ?? POP.LAW_DEFAULTS.movement;
-    const capM = POP.R_W * (mf * 52 / 12) * N * POP.LAW_OUT[mv];
+    const capM = POP.R_W * (mf * 52 / 12) * N * POP.LAW_OUT[mv] * (1 + principleFx(world, world.states.nation[s], 'quota'));   // x Freedom of movement (state_migration_quota_mult)
     if (tot[s] > 0) scale[s] = Math.min(1, capM / tot[s]);
     const was = Pp.outNoted[s] < 1, now = tot[s] > 0 && scale[s] < 1;
     if (was !== now) {

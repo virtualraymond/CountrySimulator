@@ -23,6 +23,7 @@ import { heldShares, treasuryFrac } from '../core/finance/shares.js';
 import { HOOKS } from '../core/hooks.js';
 import { offeredChoices } from '../core/events/cards.js';
 import { enactView } from '../core/politics/enactevents.js';
+import { blocCardView } from './blocview.js';
 import { taxOpen } from '../core/research/gates.js';
 import { innovationCap, litPctOf } from '../core/research/research.js';
 import { quarterOf, duesOf, capacity, needPoints, taxUnitYield } from '../core/fiscal/taxes.js';
@@ -380,6 +381,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   }
   const N = w.nations;
   put(arrays, 'debt', copy(N.debt)); put(arrays, 'revenueYear', copy(N.revenueYear)); put(arrays, 'outputYear', copy(N.outputYear));
+  put(arrays, 'gdpGold', Float64Array.from({ length: w.dims.nNations }, (_, n) => (N.outputYear?.[n] ?? 0) * fxRate(w, n, GOLD)));   // outputYear in gold: the one money nations are compared in (diplomacy.monthEnd hegemon)
   put(arrays, 'premium', copy(N.premium)); put(arrays, 'serviceYear', copy(N.serviceYear));
   put(arrays, 'par', copy(N.par)); put(arrays, 'standard', copy(N.standard)); put(arrays, 'banking', copy(N.banking));
   put(arrays, 'goldNet', copy(N.goldNet)); put(arrays, 'tech', copy(N.tech));
@@ -789,7 +791,7 @@ export function createListWatch() {
           impWk: Array.from(w.nations.tariffImpWk), expWk: Array.from(w.nations.tariffExpWk), caps: LAW_CAPS, nG: w.dims.nGoods } : null,
         subsidies: Array.from({ length: w.dims.nNations }, (_, n) => [...fullSubsidyOf(w, n)]),   // building types each nation subsidises in full
         overrides: w.trade?.overrides ?? [],
-        cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c), ...(c.kind === 'enactment' ? { view: (() => { try { return enactView({ world: w, tables: sim.tables }, c); } catch { return null; } })() } : {}) })),   // night 3
+        cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c), ...(c.kind === 'enactment' ? { view: (() => { try { return enactView({ world: w, tables: sim.tables }, c); } catch { return null; } })() } : {}), ...(c.event === 'BLOC_INVITE' || c.event === 'BLOC_ASK' ? { view: (() => { try { return blocCardView(w, sim.tables, c); } catch { return null; } })() } : {}) })),   // night 3
       };
       let out = null;
       for (const k of Object.keys(now)) {

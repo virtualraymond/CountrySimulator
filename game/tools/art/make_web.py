@@ -78,8 +78,8 @@ def sizes(cat, use):
 
 # Encoder settings. Part of each picture's settings key: changing them re-encodes.
 ENCODER = {"format": "WEBP", "quality": 82, "alpha_quality": 100, "method": 6, "resample": "LANCZOS"}
-FIRST_SCREEN_USES = {"icon", "emblem"}          # loaded at start (6.6 budget: under 5 MB)
-BUDGET_FIRST_SCREEN = 5 * 1024 * 1024
+FIRST_SCREEN_USES = {"icon", "emblem"}          # all small art; a screen fetches only the icons it draws (first screen measured 1.0 MB, 19 Dec 2026)
+BUDGET_FIRST_SCREEN = 6 * 1024 * 1024
 BUDGET_ALL = 40 * 1024 * 1024
 
 

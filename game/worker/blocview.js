@@ -1,10 +1,11 @@
 // The Power Bloc part of the Diplomacy snapshot (worker/detail.js agreements): the player's bloc, every bloc, the player's leverage over each nation with the
 // generation lines, each nation's invite-accept score and each leader's join-request score, and why each act is open or not. Read-only (core/politics/blocs.js).
 
-import { BLOC } from '../core/politics/consts.js';
+import { BLOC, PRINCIPLES } from '../core/politics/consts.js';
+import { GROUP_IDS, levelOf, blockOf, effectText } from '../core/politics/principles.js';
 import { decentralized } from '../core/politics/diplomacy.js';
 import { blocOf, blocLed, isActive, blocGdp, blocRank, cohesionLevel, cohesionTarget, mandateRate, genParts, leverageState, advantage,
-  inviteScore, askScore, checkForm, checkInvite, checkAsk, checkLeave, isMajor, resistance } from '../core/politics/blocs.js';
+  inviteScore, askScore, checkForm, checkInvite, checkAsk, checkLeave, isMajor, resistance, checkAdopt, adoptCost, principleWeight } from '../core/politics/blocs.js';
 
 const round = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0);
 
@@ -19,6 +20,7 @@ export function blocsView(w, t, me) {
       targetParts: Object.fromEntries(Object.entries(tg.parts).map(([k, v]) => [k, round(v)])), level: lv[0], levelLeverage: lv[1], levelMandate: lv[2],
       mandates: b.mandates, progress: round(b.mandateProgress), need: BLOC.MANDATE.NEED, maxMandates: BLOC.MANDATE.MAX,
       rate: { weekly: round(rate.weekly), raw: round(rate.raw), mult: round(rate.mult), rank: rate.rank, major: rate.major, minor: rate.minor },
+      principles: { ...(b.principles ?? {}) }, free: b.free ?? 0, principleWeek: b.principleWeek ?? null,
       rank: blocRank(w, b), gdp: round(blocGdp(w, b)), formed: b.formed, joined: Object.fromEntries(Object.entries(b.joined).map(([n, wk]) => [idOf(Number(n)), wk])) };
   };
   const mine = blocOf(D, me), led = blocLed(D, me);
@@ -46,6 +48,39 @@ export function blocsView(w, t, me) {
   }
   const leave = mine ? { reason: checkLeave(ctx, me), advantage: mine.leader === me ? null : round(advantage(w, t, mine.leader, me, st)), limit: BLOC.LEAVE_ADVANTAGE, weeks: BLOC.LEAVE_WEEKS,
     joined: mine.joined[me] ?? null } : null;
-  return { me: { bloc: mine ? view(mine) : null, leads: !!led, form: mine ? null : checkForm(ctx, me), major: isMajor(w, t, me), leave, cooldown: BLOC.FORMATION_WEEKS, inviteAt: BLOC.INVITE_ADVANTAGE },
+  return { principles: principlesView(w, ctx, me, led), me: { bloc: mine ? view(mine) : null, leads: !!led, form: mine ? null : checkForm(ctx, me), major: isMajor(w, t, me), leave, cooldown: BLOC.FORMATION_WEEKS, inviteAt: BLOC.INVITE_ADVANTAGE },
     list: D.blocs.map(view), of, leverage, invite, ask };
+}
+
+/**
+ * principlesView(w, ctx, me, led) -> the nine economic groups with each level's effects (the V3 numbers in consts.js PRINCIPLES), the effects V3 has that this game has no system
+ * for (and why), and for the player's bloc what is held and why each buy is open or not: { max, cost, cooldown, groups: [{ id, name, v3, level, adopt: { code, cost }, levels: [{ level, effects, none }] }] }.
+ */
+function principlesView(w, ctx, me, led) {
+  const E = PRINCIPLES.EFFECTS;
+  const groups = GROUP_IDS.map((id) => {
+    const g = PRINCIPLES.GROUPS[id];
+    return { id, name: g.name, v3: g.v3, level: led ? levelOf(led, id) : 0, weight: led ? Math.round(principleWeight(w, me, led, id)) : null,
+      adopt: led ? { code: checkAdopt(ctx, me, id), cost: adoptCost(led, id) } : null,
+      levels: g.levels.map((_, i) => ({ level: i + 1,
+        effects: Object.entries(blockOf(id, i + 1)).map(([key, value]) => ({ key, label: E[key].label, v3: E[key].v3, value, text: effectText(key, value) })),
+        none: g.none.filter((x) => x[0] === i + 1).map((x) => ({ v3: x[1], why: x[2] })) })) };
+  });
+  return { max: PRINCIPLES.MAX, cost: PRINCIPLES.COST, cooldown: PRINCIPLES.COOLDOWN_WEEKS, top: PRINCIPLES.TOP, mandates: led?.mandates ?? 0, free: led?.free ?? 0,
+    weeksLeft: led ? Math.max(0, PRINCIPLES.COOLDOWN_WEEKS - (w.week - (led.principleWeek ?? -1e9))) : 0, groups };
+}
+
+/** blocCardView(w, t, card) -> the score parts a BLOC_INVITE / BLOC_ASK card shows: { kind, from, score, parts, accept } (read-only, live). */
+export function blocCardView(w, t, card) {
+  const id = (n) => t.nations.rows[n]?.id ?? n;
+  if (card.event === 'BLOC_INVITE') {
+    const L = card.unit.from, s = inviteScore(w, t, L, card.nation);
+    return s ? { kind: 'invite', from: id(L), score: round(s.score), accept: BLOC.ACCEPT, advantage: round(s.advantage), parts: Object.fromEntries(Object.entries(s.parts).map(([k, v]) => [k, round(v)])) } : null;
+  }
+  if (card.event === 'BLOC_ASK') {
+    const a = card.unit.from, s = askScore(w, t, card.nation, a), i = inviteScore(w, t, card.nation, a);
+    return s ? { kind: 'ask', from: id(a), score: round(s.score), accept: BLOC.ACCEPT, advantage: round(s.advantage), mine: i ? round(i.score) : null,
+      parts: Object.fromEntries(Object.entries(s.parts).map(([k, v]) => [k, round(v)])) } : null;
+  }
+  return null;
 }

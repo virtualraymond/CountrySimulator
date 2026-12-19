@@ -23,6 +23,7 @@ import { labourParams } from '../labour/params.js';
 import { joblessOf } from '../labour/market.js';
 import { freePeasants } from '../labour/plots.js';
 import { HELD, ports, portCapacity } from '../trade/legs.js';
+import { HOOKS } from '../hooks.js';
 import { recipeOf } from '../production.js';
 import { listServices, baseOf } from '../state.js';
 import { atS } from '../services.js';
@@ -260,7 +261,7 @@ export function freightNeeds(ctx, n) {
   for (const bd of world.buildings) {
     if (bd.closed || !(bd.capacity > 0) || world.states.nation[bd.state] !== n) continue;
     for (const o of recipeOf(tables, bd).outputs) {
-      if (o.item.kind === 'service') made[bd.state * nK + o.item.idx] += o.perCap * Math.max(0, bd.capacity - (bd.moth ?? 0));
+      if (o.item.kind === 'service') made[bd.state * nK + o.item.idx] += o.perCap * Math.max(0, bd.capacity - (bd.moth ?? 0)) * HOOKS.blocOut(world, tables, bd);   // x Power Bloc principles
     }
   }
   const P = ports(world, tables), sv = world.services, D = FREIGHT.DESIRED, out = [];   // a port's goods limit is its shipping (portCapacity)
