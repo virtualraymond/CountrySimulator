@@ -252,6 +252,7 @@ export function clearingOrder(tables) {
  * (the shelf it wants to keep at that price: its ask for the next unit is the inverse). A buyer wants its whole order when p
  * is at or under its bid, nothing above; households spend a budget: min(qty, qty x bid / p). p* = the lowest p at which
  * the offers cover the wants (60 bisection steps on log p), at least the lowest ask on the shelves and at least `floor`;
+ * when that price lies just above a buyer's bid (its whole order drops out there), p* is that bid and the buyers are rationed;
  * at most `cap` (a P5 price cap). Every trade is at p*; sellers sell in proportion to their offers at p*. If every shelf is
  * empty and buyers still want more (or a cap binds and wants exceed offers), p* is the top ask (or the cap) and the buyers
  * are rationed by the Economic system law; book.rationed = the units wanted and not given.
@@ -331,6 +332,16 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
     else {
       for (let k = 0; k < BISECT; k++) { const mid = Math.sqrt(lo * hi); if (supply(mid) >= demand(mid)) hi = mid; else lo = mid; }
       p = hi;
+      // Shortage at a bid (19 Dec 2026, markets-trade.md): when the offers cover the wants only because a buyer's bid falls
+      // inside the last step (its whole order leaves the market), the market is short at that bid: the price is the bid
+      // and the Economic system law shares the offers below (as Victoria 3 shares a shortage over every buy order). It
+      // was: that buyer got nothing while the offers it would have paid for went unsold.
+      let b = -1;
+      for (let i = 0; i < nB; i++) {
+        const x = bBid[i];
+        if (bType[i] !== HOLDER.HOUSEHOLDS && bQty[i] > 0 && x >= lo && x < hi && x > b) b = x;
+      }
+      if (b > 0 && demand(b) > supply(b) * (1 + 1e-12) + 1e-12) p = b;
     }
     if (lowAsk < Infinity && p < lowAsk) p = lowAsk;
   }
