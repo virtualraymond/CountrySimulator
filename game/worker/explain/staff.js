@@ -51,7 +51,7 @@ const isPublic = (bd, tables) => {
 
 /**
  * staffNumbers(world, tables, bd) -> { E, need, full, per }: Σ employed, Σ need (s.5.1 at the planned run), Σ full staff (su),
- * and per line { E, full } as labour needs() / decide() see them: full staff on the open levels (mothballed levels have
+ * and per line { E, full, need } as labour needs() / decide() see them: full staff on the open levels (mothballed levels have
  * none), and no staff on a line list that no longer matches the method (ensureStaff resets it).
  */
 export function staffNumbers(world, tables, bd) {
@@ -64,8 +64,8 @@ export function staffNumbers(world, tables, bd) {
   const per = [];
   for (let l = 0; l < lines.length; l++) {
     const f = lines[l].perCap * cap, e = same ? bd.emp[l] ?? 0 : 0;
-    full += f; E += e; per.push({ E: e, full: f });
-    need += !on ? 0 : f * Math.max(ru, KEEP);
+    const nl = !on ? 0 : f * Math.max(ru, KEEP);
+    full += f; E += e; need += nl; per.push({ E: e, full: f, need: nl });
   }
   return { E, need, full, per };
 }
@@ -82,7 +82,11 @@ export function staffOutlook(world, tables, b) {
   const n = staffNumbers(world, tables, bd);
   if (bd.plot) return { id: 'plot', wage: null, wait: 0, ...n };
   if (!isActive(bd)) return { id: 'idle', wage: null, wait: 0, ...n };
-  if (isPublic(bd, tables)) return { id: n.E < n.need - 1e-9 ? 'public' : 'staffed', wage: null, wait: 0, pub: true, ...n };   // pays the going wage
+  if (isPublic(bd, tables)) {   // pays the going wage; decide hires each line to its own need (run is total staff ÷ full staff,
+    // so the totals can match while one line is short and another over)
+    const req = n.per.reduce((a, x) => a + Math.max(0, Math.min(x.need - x.E, P10.HIRE_MAX * x.full)), 0);
+    return { id: req > 1e-9 ? 'public' : 'staffed', wage: null, wait: 0, pub: true, ...n };
+  }
   const LP = labourParams(tables), lines = linesOf(tables, LP, bd);
   const sig = signals(world, tables, b), age = world.week - (bd.opened ?? -52);
   const floor = floorOf(world, LP, bd, lines);
