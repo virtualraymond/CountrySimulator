@@ -215,18 +215,18 @@ function goodCat(gid) {
   return r?.category ?? r?.kind ?? 'raw';
 }
 
-// one button per group (V3-style): it names the group, and the active mode's name when that mode is in the group; a click opens a small menu of the modes above it
-let openGroup = null;
+// map-mode picker (V3 lens list): closed, one round button showing the active mode's icon; open, every mode in one
+// alphabetical list (name left, icon right, the active one framed in gold) above a strip naming the active mode
+let openGroup = false;
 function toolbarHtml() {
   const locked = lockedSet(unlocked);
-  return GROUPS.map((g) => {
-    const modes = OVERLAY_MENU.filter((o) => o.group === g.id);
-    const act = modes.find((o) => o.id === view.overlay);
-    const menu = openGroup === g.id ? `<div class="mp-gmenu" role="menu">${modes.map((o) => (locked.has(o.id)
-      ? `<button type="button" disabled title="${esc(`${o.name}: not yet (needs ${o.phase})`)}">${icon('lock', { label: 'locked' })}${esc(o.name)}</button>`
-      : `<button type="button" data-ov="${esc(o.id)}" role="menuitem" class="${view.overlay === o.id ? 'on' : ''}">${icon(o.icon)}${esc(o.name)}</button>`)).join('')}</div>` : '';
-    return `<span class="mp-grp"><button type="button" data-grp="${esc(g.id)}" class="mp-gbtn ${act ? 'on' : ''}" aria-expanded="${openGroup === g.id}" title="${esc(`${g.name}: ${modes.map((o) => o.name).join(', ')}`)}">${icon(act?.icon ?? g.icon)}${esc(act ? act.name : g.name)}</button>${menu}</span>`;
-  }).join('');
+  const act = overlayById(view.overlay);
+  const modes = [...OVERLAY_MENU].sort((x, y) => x.name.localeCompare(y.name));
+  const list = !openGroup ? '' : `<div class="mp-gmenu" role="menu">${modes.map((o) => (locked.has(o.id)
+    ? `<button type="button" disabled title="${esc(`${o.name}: not yet (needs ${o.phase})`)}"><span>${esc(o.name)}</span>${icon('lock', { label: 'locked' })}</button>`
+    : `<button type="button" data-ov="${esc(o.id)}" role="menuitem" class="${view.overlay === o.id ? 'on' : ''}"><span>${esc(o.name)}</span>${icon(o.icon)}</button>`)).join('')}</div>`
+    + `<button type="button" data-grp="1" class="mp-cur">${icon('down-arrow', { label: 'close' })}${esc(act?.name ?? 'Map modes')}</button>`;
+  return `<span class="mp-grp${openGroup ? ' open' : ''}"><button type="button" data-grp="1" class="mp-gbtn" aria-expanded="${openGroup}" title="${esc(`Map mode: ${act?.name ?? 'none'}`)}">${icon(act?.icon ?? 'map', { size: 22 })}</button>${list}</span>`;
 }
 
 function subHtml() {
@@ -267,16 +267,6 @@ function drawChrome() {
   el.querySelector('.mp-bar').innerHTML = toolbarHtml();
   el.querySelector('.mp-sub').innerHTML = subHtml();
   stackHead();
-  barEdges();
-}
-
-/** barEdges(): mark the lens bar .more-l / .more-r when lenses are hidden off that side (CSS fades the edge). */
-function barEdges() {
-  const bar = el?.querySelector('.mp-bar');
-  if (!bar) return;
-  const max = bar.scrollWidth - bar.clientWidth;
-  bar.classList.toggle('more-l', max > 2 && bar.scrollLeft > 2);
-  bar.classList.toggle('more-r', max > 2 && bar.scrollLeft < max - 2);
 }
 
 /**
@@ -1013,9 +1003,9 @@ export function mount(target, ctx) {
   };
   const click = (e) => {
     const gb = e.target.closest('[data-grp]');
-    if (gb) { openGroup = openGroup === gb.dataset.grp ? null : gb.dataset.grp; drawChrome(); return; }
+    if (gb) { openGroup = !openGroup; drawChrome(); return; }
     const ov = e.target.closest('[data-ov]');
-    if (ov) { followSaved = null; openGroup = null; setOverlay(ov.dataset.ov); return; }
+    if (ov) { followSaved = null; openGroup = false; setOverlay(ov.dataset.ov); return; }
     const g = e.target.closest('[data-good]');
     if (g) { followSaved = null; view.good = g.dataset.good; setOverlay('prices'); return; }
     const r = e.target.closest('[data-ref]');
@@ -1042,25 +1032,14 @@ export function mount(target, ctx) {
     e.preventDefault();
     openMenu(s, e.clientX, e.clientY);
   };
-  const outside = (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); if (openGroup && !e.target.closest?.('.mp-grp')) { openGroup = null; drawChrome(); } };
-  const escKey = (e) => { if (e.key === 'Escape') { closeMenu(); if (openGroup) { openGroup = null; drawChrome(); } } };
+  const outside = (e) => { if (menuEl && !menuEl.contains(e.target)) closeMenu(); if (openGroup && !e.target.closest?.('.mp-grp')) { openGroup = false; drawChrome(); } };
+  const escKey = (e) => { if (e.key === 'Escape') { closeMenu(); if (openGroup) { openGroup = false; drawChrome(); } } };
   const host = el;
   host.addEventListener('click', click);
   host.addEventListener('contextmenu', ctxMenu);
   document.addEventListener('pointerdown', outside);
   document.addEventListener('keydown', escKey);
-  // night 3: the lens bar scrolls sideways (2,900px of lenses in ~1,000px), but nothing showed it and a plain wheel did
-  // nothing: the wheel now scrolls it sideways, and a fade marks the side with more lenses (barEdges)
-  const bar = el.querySelector('.mp-bar');
-  const barWheel = (e) => {
-    if (!bar || bar.scrollWidth <= bar.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    e.preventDefault(); bar.scrollLeft += e.deltaY; barEdges();
-  };
-  bar?.addEventListener('wheel', barWheel, { passive: false });
-  bar?.addEventListener('scroll', barEdges, { passive: true });
-  window.addEventListener('resize', barEdges);
   offs = [
-    () => bar?.removeEventListener('wheel', barWheel), () => bar?.removeEventListener('scroll', barEdges), () => window.removeEventListener('resize', barEdges),
     () => host.removeEventListener('click', click), () => host.removeEventListener('contextmenu', ctxMenu),
     () => document.removeEventListener('pointerdown', outside), () => document.removeEventListener('keydown', escKey),
     ctx.bus.on('overlay', (p) => {

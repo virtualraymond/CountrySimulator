@@ -445,17 +445,20 @@ table.kt .empty-row { color: var(--dim); }
 #world .mp { position: absolute; inset: 0; display: block; }
 #world .mp-body { position: absolute; inset: 0; display: block; }
 #world .mp-view { position: absolute; inset: 0; max-height: none; border: none; border-radius: 0; background: radial-gradient(ellipse at 50% 45%, #1d4a63 0%, #10324a 55%, #0a2033 100%); }
-#world .mp-bar { position: absolute; z-index: 6; left: calc(var(--nav-w) + 12px); bottom: 10px; flex-wrap: nowrap; gap: 0; padding: 4px 10px; max-width: calc(var(--uiw) - var(--nav-w) - 500px); overflow: visible;
-  background: var(--noise), linear-gradient(180deg, #2b4256, #142330); border: 2px solid transparent; border-image: var(--gold-edge) 1; box-shadow: 0 6px 18px #000c; }
-#world .mp-grp { position: relative; flex-wrap: nowrap; padding: 0 4px; border-right: 1px solid #f6e3a62e; }
-#world .mp-gmenu { position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 8; display: flex; flex-direction: column; gap: 2px; min-width: 170px; padding: 4px; background: var(--noise), linear-gradient(180deg, #2b4256, #142330); border: 1px solid var(--gold-lo); box-shadow: 0 6px 18px #000c; }
-#world .mp-gmenu button { text-align: left; justify-content: flex-start; }
-#world .mp-grp:last-child { border-right: none; }
-#world .mp-bar button { padding: 3px 7px; font-size: 12.5px; white-space: nowrap; }
-/* night 3: fade the side of the lens bar that has more lenses (map.js barEdges) */
-#world .mp-bar.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
-#world .mp-bar.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px); mask-image: linear-gradient(90deg, transparent, #000 48px); }
-#world .mp-bar.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+#world .mp-bar { position: absolute; z-index: 6; left: calc(var(--nav-w) + 12px); bottom: 10px; display: block; padding: 0; background: none; border: none; overflow: visible; }
+/* map-mode picker (V3 lens list): a round gold-rimmed button; open, a tall list above it and a strip naming the active mode */
+#world .mp-grp { position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 0; border: none; }
+#world .mp-bar .mp-gbtn { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; border: 2px solid var(--gold-lo);
+  background: var(--noise), radial-gradient(circle at 40% 35%, #3a5a74, #142330 75%); box-shadow: 0 0 0 2px #0009, 0 4px 12px #000c; }
+#world .mp-bar .mp-gbtn:hover, #world .mp-grp.open .mp-gbtn { border-color: var(--gold); }
+#world .mp-gmenu { position: absolute; left: 50px; bottom: 32px; z-index: 8; display: flex; flex-direction: column; gap: 2px; width: 300px; max-height: min(720px, calc(100vh - var(--topbar-h, 90px) - 120px)); overflow-y: auto; padding: 6px;
+  background: var(--noise), linear-gradient(180deg, #22374a, #111e29); border: 2px solid transparent; border-image: var(--gold-edge) 1; box-shadow: 0 8px 24px #000d; }
+#world .mp-gmenu button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; text-align: left; font-size: 13.5px; background: linear-gradient(180deg, #2e4a62, #1c3041); border: 1px solid #0008; }
+#world .mp-gmenu button:hover:not(:disabled) { background: linear-gradient(180deg, #3d5e7a, #24405a); }
+#world .mp-gmenu button.on { outline: 2px solid var(--gold); outline-offset: -2px; color: #f6e3a6; }
+#world .mp-gmenu button:disabled { opacity: .55; }
+#world .mp:has(.mp-grp.open) :is(.mp-head, .mp-sub) { visibility: hidden; }
+#world .mp-bar .mp-cur { height: 28px; padding: 3px 12px; gap: 6px; font-size: 13px; background: var(--noise), linear-gradient(180deg, #2b4256, #142330); border: 1px solid var(--gold-lo); white-space: nowrap; }
 #world .mp-sub { position: absolute; z-index: 6; left: calc(var(--nav-w) + 12px); bottom: 60px; max-width: calc(var(--uiw) - var(--nav-w) - 500px); }
 #world .mp-sub:empty { display: none; }
 #world .mp-sub:not(:empty) { padding: 4px 8px; background: #0e1a22e6; border: 1px solid var(--gold-lo); }
