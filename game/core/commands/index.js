@@ -58,7 +58,7 @@ export const COMMANDS = {
   ...CENTRAL_COMMANDS,     // Phase 3: setBankRate, setLendingLimit, crisisCard, setForeignLimit, capitalControls
   ...CURRENCY_COMMANDS,    // Phase 3: setStandard, suspendGold
   ...LABOUR_COMMANDS,      // P4-labour
-  ...POP_COMMANDS,         // P4-population (quarantine, consent)
+  ...POP_COMMANDS,         // P4-population (quarantine)
   ...FISCAL_COMMANDS,      // P5-budget (set_spending, set_tax, set_works, issue_bond, set_repay, repay_now, ...)
   ...POLITICS_COMMANDS,    // P5-politics
   ...RESEARCH_COMMANDS,    // P6-research

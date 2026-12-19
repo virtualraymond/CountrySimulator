@@ -5,7 +5,7 @@
 // Mirrors (R8): politics.law[n, lg] is the step in force; nations.{econ, tariffLevel, standard, banking} stay the
 // P1-P3 source of truth (syncMirrors copies them back each month end); nations.{hours, combination, poorRelief,
 // landReform, immigration, education, press, publicSpending, smoke, franchise, patents, housing} = step
-// index, written by initLaws / enact only; nations.movement is derived from landReform (MOVEMENT_OF) there too; nations.pressFree = 1 iff Protected Speech (s.2; P6 reads it as a flag).
+// index, written by initLaws / enact only; nations.pressFree = 1 iff Protected Speech (s.2; P6 reads it as a flag).
 
 import { HOLDER, pay } from '../money.js';
 import { bookSpend } from '../fiscal/budget.js';
@@ -15,7 +15,7 @@ import { lawMethods } from '../research/automethods.js';
 import { hasPrivateShare, privateBook, normShares, syncOwner } from '../finance/shares.js';
 import { switchStandard, STANDARD } from '../finance/currency.js';
 import { fx as principleFx } from './principles.js';
-import { G, NG, NLG, LG_IDS, MIRROR, MOVEMENT_OF, DEFAULT_STEP, L, LAW, FX, CAMPAIGN, CLS, clamp } from './consts.js';
+import { G, NG, NLG, LG_IDS, MIRROR, DEFAULT_STEP, L, LAW, FX, CAMPAIGN, CLS, clamp } from './consts.js';
 
 // ---------------------------------------------------------------- law table index
 
@@ -97,7 +97,6 @@ function mirrorArray(world, field) {
 export function writeMirror(world, n, lg, step) {
   if (lg < 4) return;
   mirrorArray(world, MIRROR[lg])[n] = step;
-  if (lg === L.LAND_REFORM) mirrorArray(world, 'movement')[n] = MOVEMENT_OF[step] ?? 2;
   if (lg === L.PRESS) mirrorArray(world, 'pressFree')[n] = step === 3 ? 1 : 0;
 }
 
@@ -287,12 +286,11 @@ export function compensate(ctx, n, bookValue) {
 export function applyFx(world, P) {
   const nN = world.dims.nNations;
   const F = world.lawFx ??= {};
-  for (const k of ['hurdleAdd', 'privateInvest', 'stateBuild', 'privatize', 'unrestMult', 'reliefJobless', 'smokeWorks',
+  for (const k of ['privateInvest', 'stateBuild', 'privatize', 'unrestMult', 'reliefJobless', 'smokeWorks',
     'confSpeed', 'pressUnrest', 'loanRate']) if (!F[k] || F[k].length !== nN) F[k] = new Float64Array(nN);
   if (!F.emigMult || F.emigMult.length !== nN) F.emigMult = new Float64Array(nN).fill(1);
   for (let n = 0; n < nN; n++) {
     const s = (lg) => P.law[n * NLG + lg];
-    F.hurdleAdd[n] = FX.hurdleAdd[s(L.ECONOMIC_SYSTEM)];
     F.privateInvest[n] = FX.privateInvest[s(L.ECONOMIC_SYSTEM)];
     F.loanRate[n] = FX.loanRate[s(L.ECONOMIC_SYSTEM)];       // government loan interest multiplier (bonds.loanRateMult)
     F.stateBuild[n] = FX.stateBuild[s(L.ECONOMIC_SYSTEM)];   // the state's guaranteed construction share (V3), private first

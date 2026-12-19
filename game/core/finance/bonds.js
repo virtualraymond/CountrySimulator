@@ -115,7 +115,6 @@ export const AVG_WEEKS = 13;     // V3WAY-17DEC s.3: a yearly figure = 52 x a 13
 const OWNERS_SHARE_CAP = 0.15;          // owners' pool buys at most 15% of its cash a month (capital s.3.4 monthly commit)
 /** Default spell (owner answer K (a) and its details, 16 Dec 2026): left when debt <= SPELL_EXIT x the credit limit and treasury >= 0. */
 export const SPELL_EXIT = 0.9;
-const DEFAULT_COOLDOWN = 52;            // PROVISIONAL: no second default test within a year of a default
 const LOSS = Object.freeze({ reschedule: BOND.RESCHEDULE.loss, partial: BOND.PARTIAL.loss, full: 1 });
 const ACT = Object.freeze({ reschedule: 'reschedule', partial: 'partial_default', full: 'default' });
 
@@ -151,7 +150,7 @@ export function init(world, tables) {
   nat.taxCrisis = new Uint8Array(nN);       // above 0.8 x output (alert on change)
   nat.unpaid = new Uint8Array(nN);          // a week this month whose service could not be paid
   nat.bondBanUntil = new Int32Array(nN).fill(-1); // full default: no foreign lending until this week
-  nat.lastDefault = new Int32Array(nN).fill(-1e9);
+  nat.serviceBreach = new Uint8Array(nN);
   nat.spell = null;                         // the hard credit limit's fields (ensureBook)
   ensureBook(world);
   for (const r of tables?.startNations?.rows ?? []) {
@@ -448,6 +447,9 @@ export function weekly(ctx) {
   ensureBook(world);
   recordWeek(world);
   recordGdp(ctx);   // quarterly GDP and price level for growth a year (core/stats/gdp.js)
+  // Old saves recorded only a date. Preserve an unresolved default if service was still unsustainable.
+  nat.serviceBreach ??= Uint8Array.from(nat.debt, (debt, n) => debt > 0 && nat.lastDefault?.[n] >= 0
+    && mustDefault({ serviceYear: nat.serviceYear[n], revenueYear: nat.revenueYear[n] }) ? 1 : 0);
   nat.serviceYear.fill(0);
   let spent = false;
   for (const bond of cr.bonds) {
@@ -500,10 +502,13 @@ export function weekly(ctx) {
     // An unsold week no longer fails this test: it starts a default spell at once (enterSpell).
     // Without the budget (Phase 3 worlds, fiscal off) revenue is only the tariff stand-in: no revenue there means none
     // measured, not none earned, so F4's zero-revenue rule applies only with the budget on.
-    const test = nat.debt[n] > 0 && week - nat.lastDefault[n] >= DEFAULT_COOLDOWN && !inSpell(world, n)
+    // One restructuring per continuous debt-service breach.
+    const breach = nat.serviceBreach;
+    const test = nat.debt[n] > 0
       && (world.fiscal || rev > 0) && mustDefault({ serviceYear: nat.serviceYear[n], revenueYear: rev, paidWeek: !nat.unpaid[n] });
     nat.unpaid[n] = 0;
-    if (test) {
+    if (!test) { breach[n] = 0; continue; }
+    if (!breach[n] && !inSpell(world, n)) {
       if (world.fiscal) fiscalEvents.onDefaultTest(ctx, n);       // P5-budget: auto reschedules, else the M09 card
       else defaultOn(ctx, n, 'reschedule');        // Phase 3: every government reschedules
     }
@@ -554,7 +559,7 @@ export function defaultOn(ctx, n, level) {
   nat.debt[n] -= lost;
   if (share === 1) cr.bonds = cr.bonds.filter((b) => b.face > 0);
   cr.defaults.push({ nation: n, week: world.week, kind: level });
-  nat.lastDefault[n] = world.week;
+  (nat.serviceBreach ??= new Uint8Array(world.dims.nNations))[n] = 1;
   if (level === 'full') nat.bondBanUntil[n] = world.week + BOND.FULL_BAN_YEARS * WEEKS_YEAR;
   ctx.reason({ kind: 'bond', actor: { type: 'nation', id: nid(ctx, n) }, act: ACT[level], amount: lost,
     because: factors({ premium: nat.premium[n], debt_output: nat.outputYear[n] > 0 ? nat.debt[n] / nat.outputYear[n] : null,

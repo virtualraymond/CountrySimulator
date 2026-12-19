@@ -32,8 +32,6 @@ function nationArg(ctx, cmd) {
 export const COMMANDS = {
   /** quarantine { on }: port quarantine of the nation (cholera seeding x (1 - 0.8)). */
   quarantine(ctx, cmd) { const n = nationArg(ctx, cmd); if (n >= 0) ctx.world.nations.quarantine[n] = cmd.args?.on ? 1 : 0; },
-  /** consent { on }: Gentry's consent decree (cottagers and farmers may leave under Tied to the land). */
-  consent(ctx, cmd) { const n = nationArg(ctx, cmd); if (n >= 0) ctx.world.nations.consent[n] = cmd.args?.on ? 1 : 0; },
 };
 
 /** initShape(world, tables): P4-population's world shape (zero people). */

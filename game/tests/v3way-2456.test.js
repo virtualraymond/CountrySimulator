@@ -15,9 +15,9 @@ import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/e
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
-test('s2: R_W and LAW_OUT replace the monthly and yearly caps', () => {
+test('s2: one weekly rate for all land laws', () => {
   assert.equal(POP.R_W, 0.0023);
-  assert.deepEqual([...POP.LAW_OUT], [0.25, 0.5, 1]);
+  assert.equal(POP.LAW_OUT, undefined);
   assert.equal(POP.OUT_MONTH, undefined);
   assert.equal(POP.OUT_YEAR, undefined);
 });

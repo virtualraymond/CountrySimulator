@@ -165,18 +165,17 @@ test('city: pressure worked example (Pr 280, H 154, fed 1, cover 0, traffic 15 -
   near(HOOKS.rentCap(w, s), 2.4);
 });
 
-test('migration cost: land weeks (<= 8 legs), border 13, exit tax 8, law multiplier, chain', () => {
+test('migration cost: land weeks (<= 8 legs), border 13, land laws do not tax passage, chain', () => {
   const sim = fresh();
   const w = sim.world, LW = landWeeks(w, T5), nS = w.dims.nStates;
   assert.equal(LW[S('t5_a0') * nS + S('t5_a2')], 2);
   assert.equal(LW[S('t5_a0') * nS + S('t5_b4')], 4);
   assert.deepEqual(moveCost(w, S('t5_a2'), S('t5_b3'), LW), { weeks: 14, cross: true, banned: false });
-  w.nations.movement[0] = 1;                          // Internal passports: x2, exit Taxed (+8)
-  assert.deepEqual(moveCost(w, S('t5_a2'), S('t5_b3'), LW), { weeks: 1 * 2 + 13 + 8, cross: true, banned: false });
-  assert.equal(moveCost(w, S('t5_a0'), S('t5_a1'), LW).weeks, 2);
-  w.nations.movement[0] = 0;                          // Tied: x4 inside, exit Banned
-  assert.equal(moveCost(w, S('t5_a0'), S('t5_a1'), LW).weeks, 4);
-  assert.equal(moveCost(w, S('t5_a2'), S('t5_b3'), LW).banned, true);
+  for (const step of [0, 1, 2, 3]) {
+    w.nations.landReform = Int8Array.of(step, 2);
+    assert.equal(moveCost(w, S('t5_a0'), S('t5_a1'), LW).weeks, 1);
+    assert.deepEqual(moveCost(w, S('t5_a2'), S('t5_b3'), LW), { weeks: 14, cross: true, banned: false });
+  }
   near(chain(40, 25, 1000), 40 * (1 - 0.5 * 0.5)); near(chain(40, 500, 1000), 20);
 });
 
@@ -200,7 +199,7 @@ test('emigrate: fare to the port (sail: half to the region), savings to the regi
   const N = w.households.heads[G], cashHead = 50000 / N;
   const port0 = w.buildings[port].cash, purse0 = w.continent.overseas.purse[r], t0 = moneyTotal(w);
   const fare = 6 * 1.0 * 12 / 52;
-  const e = { kind: 'emig', s: S('t5_a0'), p: M.ha, g: G, r, t: S('t5_a0'), steam: false, fare, n: 0, taxWorker: 0 };
+  const e = { kind: 'emig', s: S('t5_a0'), p: M.ha, g: G, r, t: S('t5_a0'), steam: false, fare, n: 0 };
   const Mv = emigrate(ctx, e, [3.7, 5.6, 0.175]);
   near(Mv, 9.475);
   near(w.buildings[port].cash - port0, 0.5 * Mv * fare);
