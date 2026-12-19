@@ -169,8 +169,8 @@ export function goldCard(ctx, n, d, card, pick) {
 export const LAW_BAR = 1.2, ODDS_MIN = 0.40, CONCEDE_TO = 0.60, NO_REVERSAL = 520, ANGRY_CLOUT = 0.20, ANGRY_MULT = 1.5;
 export const WINDOW_MULT = 1.5, PACT_BAR = 1.2, PLAYER_BUYER = 1.25;
 
-/** yearCost(ctx, n) -> work units: 1 per law option (two per law group) + 1 per possible partner + 1. */
-export const yearCost = (ctx) => (ctx.world.politics ? 2 * NLG : 0) + (ctx.world.diplo ? ctx.world.dims.nNations - 1 : 0) + 1;
+/** yearCost(ctx, n) -> work units: 1 per law option + 1 per possible partner + 1. */
+export const yearCost = (ctx) => (ctx.world.politics ? ctx.tables.laws.rows.length - NLG : 0) + (ctx.world.diplo ? ctx.world.dims.nNations - 1 : 0) + 1;
 
 /** year(ctx, n, d) -> work units used. */
 export function year(ctx, n, d) {
@@ -233,9 +233,8 @@ function laws(ctx, n, d) {
   let best = null, units = 0;
   for (let lg = 0; lg < NLG; lg++) {
     const cur = P.law[n * NLG + lg];
-    const steps = lg === L.HOUSING ? [...Array(info.nSteps[lg]).keys()].filter((x) => x !== cur) : [cur - 1, cur + 1];
-    for (const step of steps) {
-      if (step < 0 || step >= info.nSteps[lg]) continue;
+    for (let step = 0; step < info.nSteps[lg]; step++) {
+      if (step === cur) continue;
       units++;
       const v = lawValue(ctx, n, d, lg, step);
       if (!v || !(v.R >= LAW_BAR) || !(v.od >= ODDS_MIN) || !(spare >= weekCost * v.o.W)) continue;

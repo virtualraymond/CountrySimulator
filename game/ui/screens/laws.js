@@ -15,6 +15,7 @@
 
 import { esc, attrs } from '../kit/html.js';
 import { icon, iconTier } from '../kit/icons.js';
+import { knownIn } from '../kit/known.js';
 import { notYet, lockChip, chip, value } from '../kit/chips.js';
 import { tone } from '../kit/tone.js';
 import { pct, money } from '../kit/fmt.js';
@@ -95,14 +96,17 @@ export function campaignOf(snap, me) {
 /** lawModel(tables, snap, me) -> { groups: [{ id, name, glyph, steps, cur }], hasLaw, campaign, voice: { igId: share } | null }. */
 export function lawModel(tables, snap, me = 0) {
   const rows = tables?.laws?.rows ?? [];
+  const techs = new Map(tables?.techs?.rows?.map((t) => [t.id, t.name]));
+  const known = knownIn(snap?.arrays?.tech, [...techs.keys()], me);
+  const campaign = campaignOf(snap, me);
   const groups = [];
   const byId = new Map();
   for (const r of rows) {
     let g = byId.get(r.group);
     if (!g) { g = { id: r.group, name: r.groupName ?? r.group, order: r.groupOrder ?? groups.length + 1, steps: [] }; byId.set(r.group, g); groups.push(g); }
-    // night 3: the research a step needs, by name (the board showed "S-ST1")
-    const needNames = (r.needs ?? []).map((x) => tables?.techs?.rows?.find((t) => t.id === x)?.name ?? x);
-    g.steps.push({ id: r.id, name: r.name ?? r.id, order: r.order, stances: r.stances ?? {}, needs: r.needs ?? [], needNames, effects: r.effects ?? '' });
+    const needs = known ? (r.needs ?? []).filter((id) => techs.has(id) && !known(id)) : [];
+    const needNames = needs.map((id) => techs.get(id) ?? id);
+    g.steps.push({ id: r.id, name: r.name ?? r.id, order: r.order, stances: r.stances ?? {}, needs, needNames, effects: r.effects ?? '' });
   }
   groups.sort((a, b) => a.order - b.order);
   for (const g of groups) g.steps.sort((a, b) => a.order - b.order);
@@ -114,18 +118,18 @@ export function lawModel(tables, snap, me = 0) {
     const v = hasLaw ? law[me * nLG + lg] : undefined;
     g.cur = Number.isInteger(v) && v >= 0 && v < g.steps.length ? v : null;
     const lk = snap?.arrays?.lawLock?.[me * nLG + lg];
+    g.busy = !!campaign;
     g.lock = lk > 0 ? lk : 0;   // weeks this group stays locked after a change (LAW.LOCK_WEEKS)
   });
   const igs = tables?.interest_groups?.rows ?? [];
   const vs = snap?.arrays?.voice, nI = igs.length;
   const voice = vs && nI && vs.length >= (me + 1) * nI ? Object.fromEntries(igs.map((r, g) => [r.id, vs[me * nI + g]])) : null;
-  return { groups, hasLaw, campaign: campaignOf(snap, me), voice };
+  return { groups, hasLaw, campaign, voice };
 }
 
-/** canCampaign(group, step index) -> one step from the step in force (Housing: any other step), P5-politics s.4.1. */
+/** canCampaign(group, step index) -> available for a new enactment on the Laws screen. */
 export function canCampaign(g, k) {
-  if (g.cur == null || k === g.cur || g.lock > 0) return false;
-  return g.id === 'housing' ? true : Math.abs(k - g.cur) === 1;
+  return g.cur != null && k !== g.cur && !g.busy && !(g.lock > 0) && !g.steps?.[k]?.needs?.length;
 }
 
 /** supportOf(step, igs, voice) -> { for, against, indiff (voice shares), igsFor, igsAgainst, igsIndiff: [{ r, s, v }], known }. */
@@ -315,7 +319,7 @@ export function previewHtml(p, igs = []) {
     + `${x.note ? ` <i>${esc(x.note)}</i>` : ''}</span></div>`).join('')}${net}${enact}${appr}</div>`;
 }
 
-/** noEnact(p, can) -> p without its enactment line when the step cannot be campaigned for (one step at a time). */
+/** noEnact(p, can) -> p without its enactment line when the step cannot be campaigned for. */
 const noEnact = (p, can) => (p && !can ? { ...p, enact: null } : p);
 
 /** groupHtml(model, tables, lg, { me, previews }) -> one law group opened (V3 10.webp). */
@@ -342,8 +346,8 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
       : tgt ? `<span class="lw-tag camp">${icon('scales', { size: 13 })}Enactment running</span> ${pips(camp.phase ?? 0, camp.phases ?? 3, 'ph')}${pips(camp.setbacks ?? 0, camp.maxSetbacks ?? 3, 'sb')}`
       : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}Enact</button>`
       : model.hasLaw && g.lock > 0 && k !== g.cur ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'locked' })}locked ${g.lock} wk</small>`
-      : model.hasLaw && model.campaign && Math.abs(k - (g.cur ?? -9)) === 1 ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'busy' })}one enactment at a time</small>`
-      : model.hasLaw ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'out of reach' })}one step at a time</small>` : '';
+      : model.hasLaw && model.campaign ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'busy' })}one enactment at a time</small>`
+      : '';
     const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
     return `<article class="lw-alt${on ? ' on' : ''}${!on && !can && !tgt ? ' far' : ''}" data-step-k="${k}">`
       + `${on ? '<span class="lw-arrow" aria-hidden="true"></span>' : ''}${lawArt(st, g, 54)}`
@@ -657,8 +661,8 @@ export function update(snap, ctx) {
   ctxRef = ctx;
   const model = lawModel(ctx.tables, snap, ctx.me);
   const vKey = model.voice ? Object.values(model.voice).map((v) => Math.round(v * 1000)) : null;
-  const key = JSON.stringify([model.groups.map((g) => g.cur), model.hasLaw, model.campaign ?? 'x', vKey]);
-  if (key === lastKey) return;          // redraw only when a law, the campaign or a voice share (0.1%) changes
+  const key = JSON.stringify([model.groups.map((g) => [g.cur, g.lock, g.steps.map((st) => st.needs)]), model.hasLaw, model.campaign ?? 'x', vKey]);
+  if (key === lastKey) return;          // redraw only when a law, eligibility, the campaign or a voice share (0.1%) changes
   lastKey = key;
   el.firstElementChild.innerHTML = lawsHtml(model, ctx.tables, { me: ctx.me, tab, open: openLg, previews });
   fetchPreviews(model);

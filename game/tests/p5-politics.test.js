@@ -24,6 +24,26 @@ const ctxOf = (sim, extra = {}) => ({ world: sim.world, tables: sim.tables, rng:
   handlers: COMMAND_HANDLERS, reasons: [], alerts: [], reason(r) { this.reasons.push(r); }, alert(a) { this.alerts.push(a); }, ...extra });
 const A = T5.nations.index.get('t5_a'), B = T5.nations.index.get('t5_b');
 
+test('Trade Policy can go straight between Free Trade and Protectionism in either direction', () => {
+  for (const target of [2, 0]) {
+    const ctx = ctxOf(fresh()), P = ctx.world.politics, i = A * NLG + L.TARIFF;
+    P.law[i] = 2 - target;
+    P.clout.fill(1 / NG, A * NG, (A + 1) * NG);
+    const start = step => COMMAND_HANDLERS.startCampaign(ctx, { kind: 'startCampaign', nation: 't5_a', args: { lawGroup: 'tariff', step } });
+    start(P.law[i]);
+    assert.equal(ctx.alerts.pop()?.code, 'already_active');
+    P.lockUntil[i] = ctx.world.week + 1;
+    start(target);
+    assert.equal(ctx.alerts.pop()?.code, 'locked');
+    P.lockUntil[i] = 0;
+    start(target);
+    assert.equal(P.campaign[A]?.target, target, JSON.stringify(ctx.alerts));
+    assert.equal(P.law[i], 2 - target);
+    start(1);
+    assert.equal(ctx.alerts.pop()?.code, 'busy');
+  }
+});
+
 function fixGroups(P, key, n, vals) {
   P.fix ??= {};
   P.fix[key] ??= new Float64Array(P.clout.length).fill(NaN);

@@ -54,7 +54,7 @@ test('T15b Government tab: ruling group leads the Government pane, groups agains
   assert.doesNotMatch(html, BAD);
 });
 
-test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, campaign only next to it, Joint-stock and Taxation pointers', () => {
+test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, direct enactment and research locks, Joint-stock and Taxation pointers', () => {
   const none = laws.lawModel(tables, { arrays: {} }, 0);
   assert.equal(none.groups.length, 16);
   assert.equal(none.hasLaw, false);
@@ -74,10 +74,16 @@ test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, camp
   assert.equal((html.match(/class="lw-dot /g) ?? []).length, 55 * 9);   // 55 law steps x 9 interest groups
   assert.deepEqual([2, 1, 0, -1, -2].map((v) => laws.stanceMark(v).sign), ['▲▲', '▲', '·', '▼', '▼▼']);
   assert.equal(laws.stanceMark(2).kind, 'pos'); assert.equal(laws.stanceMark(-1).kind, 'neg'); assert.equal(laws.stanceMark(0).kind, 'neutral');
-  // campaign buttons: one step away (step 1 only) in every group but housing (any other step: 3)
-  const nBtn = m.groups.reduce((t, g) => t + (g.id === 'housing' ? g.steps.length - 1 : 1), 0);
+  const nBtn = m.groups.reduce((t, g) => t + g.steps.length - 1, 0);
   assert.equal((html.match(/class="lw-go"/g) ?? []).length, nBtn);
-  assert.equal(laws.canCampaign({ id: 'tariff', cur: 0 }, 2), false);
+  assert.equal(laws.canCampaign({ id: 'tariff', cur: 0 }, 2), true);
+  assert.match(laws.groupHtml(m, tables, 1), /Protectionism.*?data-step="2"/s);
+  const research = { ...tables, techs: { rows: [{ id: 'S-ST1', name: 'Stock Exchange' }] } };
+  const tech = new Uint8Array(research.techs.rows.length);
+  const available = () => laws.canCampaign(laws.lawModel(research, { arrays: { law, tech } }).groups[0], 2);
+  assert.equal(available(), false);
+  tech.fill(1);
+  assert.equal(available(), true);
   assert.equal(laws.canCampaign({ id: 'housing', cur: 0 }, 3), true);
   assert.match(html, /Joint-stock companies[\s\S]*data-open="techtree"/);
   assert.match(html, /Taxation[\s\S]*data-open="techtree"/);

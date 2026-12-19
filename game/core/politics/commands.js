@@ -65,14 +65,14 @@ export const COMMANDS = {
   movement_suppress(ctx, cmd) { movementAct(ctx, cmd, 'suppress'); },
   movement_cancel_action(ctx, cmd) { movementAct(ctx, cmd, 'cancel'); },
 
-  /** startCampaign { lawGroup, step }: one step from the law in force (Housing: any step). */
+  /** startCampaign { lawGroup, step }: any eligible alternative in the group. */
   startCampaign(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const la = lawArgs(ctx, cmd); if (!la) return;
     const { world, tables } = ctx, P = world.politics, { lg, step } = la, i = n * NLG + lg, cur = P.law[i];
     if (P.campaign[n]) return reject(ctx, cmd, 'busy');
     if (P.lockUntil[i] > world.week) return reject(ctx, cmd, 'locked');
-    if (lg === L.HOUSING ? step === cur : Math.abs(step - cur) !== 1) return reject(ctx, cmd, 'not_adjacent');
+    if (step === cur) return reject(ctx, cmd, 'already_active');
     if (!lawOpen(ctx, people, n, lg, step).ok) return reject(ctx, cmd, 'gate');
     const st = stanceGains(world, tables, n, lg, step);
     let sup = false;
