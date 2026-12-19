@@ -97,6 +97,7 @@ export const drainAlert = (now, before) => before > 0 && (before - now) / before
  */
 export const COIN = Object.freeze({
   OLD_REALMS: 0.6, AURELITH: 0.36,
+  OLD_REALMS_YEARS: 20,      // the Old Realms leave silver over 20 years from their drawn year (history: 1871-93)
   SILVER_DEMAND: Object.freeze([1, 0.5, 0, 0]),
   RATIO_STEP: 1 / 26,        // silver price moves 1/26 of the gap to 1 / targetRatio a week (PROVISIONAL)
   OWED_REPAY: 1 / 13,        // metal owed overseas (short vault) repaid 1/13 a week from the vault (PROVISIONAL)
@@ -193,11 +194,11 @@ export function init(world, tables, rng) {
 
 /**
  * leftSilverShare(world, year) -> share of world coin demand that has left silver since the start (overseas.md s.6):
- * the Old Realms once its drawn switch year is reached, plus each Aurelith nation's weight x the silver demand it gave up.
+ * the Old Realms leaving over OLD_REALMS_YEARS from its drawn switch year, plus each Aurelith nation's weight x the silver demand it gave up.
  */
 export function leftSilverShare(world, year) {
   const bu = world.continent.bullion, std = world.nations.standard;
-  let left = year >= bu.plan.oldRealmsGold ? COIN.OLD_REALMS : 0;
+  let left = COIN.OLD_REALMS * clamp((year - bu.plan.oldRealmsGold + 1) / COIN.OLD_REALMS_YEARS, 0, 1);
   for (let n = 0; n < bu.coinW.length; n++) {
     left += bu.coinW[n] * Math.max(0, bu.coinStart[n] - COIN.SILVER_DEMAND[std[n]]);
   }
@@ -392,6 +393,20 @@ export function mintMetal(ctx, n, metal, qty, holderType, holderId) {
   world.flows.metalMade[metal] += qty;
   bankOp(ctx, n, OP.MINT, holderType, holderId, v);
   return v;
+}
+
+/**
+ * mintMoney(ctx, n, value, holderType, holderId) -> value: minting without metal (Raymond, 19 Dec 2026): MINT to the
+ * holder (deposits += value) and the banks hold it as base money like coin (banks.issued, as subsistence income), so
+ * vault metal, goldStock and minedWeek are untouched and the world's gold follows its timeline. The treasury's mint.
+ */
+export function mintMoney(ctx, n, value, holderType, holderId) {
+  if (!(value > 0)) return 0;
+  const B = ctx.world.banks;
+  bankOp(ctx, n, OP.MINT, holderType, holderId, value);
+  if (!B.issued || B.issued.length !== ctx.world.dims.nNations) B.issued = new Float64Array(ctx.world.dims.nNations);
+  B.issued[n] += value;
+  return value;
 }
 
 /**

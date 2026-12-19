@@ -1364,7 +1364,7 @@ function quoteAll(ctx, n, goods) {
   const empty = { legs: [], dir: [], modes: [] };
   const out = [];
   for (const g of goods) {
-    if (!(g >= 0 && g < nG) || cls[g] > BULK_CLS.FINE) continue;
+    if (!(g >= 0 && g < nG) || cls[g] === BULK_CLS.LOCAL) continue;   // ships (SELF) trade too
     const paths = (pathsByCls[cls[g]] ??= cheapestPaths(world, tables, cls[g], TRADE.MAX_LEGS));
     const reach = (a, b) => (a === b ? empty : paths.cost[a * nS + b] < Infinity ? tracePath(paths, tables, nS, a, b) : null);
     const use = (s) => flowAvg[s * nG + g] - ownOut[s * nG + g], price = (s) => pe[at(world, s, g)];

@@ -76,11 +76,16 @@ test('currency.weekly: timeline 2.2%/yr split 15% mine / 85% purses 45-20-25-10;
   close(b.goldStock, stock + week);
 });
 
-test('currency.weekly: Old Realms on gold -> ratio target 26.66, silver price 1/26 of the gap, silver par follows (s.6, s.3)', () => {
+test('currency.weekly: the Old Realms leave silver over 20 years, silver price 1/26 of the gap, silver par follows (s.6, s.3)', () => {
   const { world, ctx } = setup({ year: 1880 });
-  assert.ok(world.continent.bullion.plan.oldRealmsGold <= 1880);
-  close(cur.leftSilverShare(world, 1880), 0.6);
-  const sp0 = 1 / 15.5, target = 1 / (15.5 * (1 + 1.2 * 0.6));
+  const t0 = world.continent.bullion.plan.oldRealmsGold;
+  assert.ok(t0 <= 1880);
+  close(cur.leftSilverShare(world, t0 - 1), 0);            // a drift, never a jump: history 1871-93
+  close(cur.leftSilverShare(world, t0), 0.6 / 20);
+  close(cur.leftSilverShare(world, t0 + 19), 0.6);
+  const left = 0.6 * (1880 - t0 + 1) / 20;
+  close(cur.leftSilverShare(world, 1880), left);
+  const sp0 = 1 / 15.5, target = 1 / (15.5 * (1 + 1.2 * left));
   cur.weekly(ctx);
   const sp1 = sp0 + (target - sp0) / 26;
   close(world.continent.bullion.silverPrice, sp1);
