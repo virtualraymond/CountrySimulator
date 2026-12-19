@@ -42,7 +42,7 @@ function fakeModel() {
     taxState: Float64Array.from([10, 4, 7]), wasteState: Float64Array.from([2, 0, 1]), owedState: Float64Array.from([0.5, 0, 0]),
     spendState: Float64Array.from([3, 1, 9]), collect: Float64Array.from([0.8, 0.95, 0.7]),
     collectCap: Float64Array.from([2, 5, 0]), collectNeed: Float64Array.from([5, 5, 5]),
-    taxWeek: Float64Array.from([10, 4, 0, 0, 0, 6]), spendWeek: Float64Array.from([5, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]),
+    taxWeek: Float64Array.from([10, 4, 0, 0, 0, 6]), spendWeek: Float64Array.from([5, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
     treasury: Float64Array.from([500]), debt: Float64Array.from([300]), creditLimit: Float64Array.from([1000]),
     bankRate: Float64Array.from([0.04]), premium: Float64Array.from([0.01]), ownersCash: Float64Array.from([120]),
   };

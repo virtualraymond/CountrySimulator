@@ -23,8 +23,8 @@ import { N_LINE } from '../core/fiscal/consts.js';
 export const SAVE_VERSION = 1;
 
 /**
- * restrideLines(world) -> names re-strided. V3WAY-17DEC s.1: the budget has 18 lines (11, 13, 15: food guarantees and export
- * subsidies, then politics and buy-out, then fares, bank rescues and licences). A save made with 11, 13 or 15 has every nNations x 11 (13, 15) array short of the stride;
+ * restrideLines(world) -> names re-strided. V3WAY-17DEC s.1: the budget has 19 lines (11, 13, 15: food guarantees and export
+ * subsidies, then politics and buy-out, then fares, bank rescues and licences). A save made with 11, 13, 15 or 18 has every nNations x 11 (13, 15, 18) array short of the stride;
  * each is copied into the new stride, the new lines at 0. Arrays already at the new length are left alone.
  */
 export function restrideLines(world) {
@@ -34,7 +34,7 @@ export function restrideLines(world) {
   const fix = (obj, key, name) => {
     const a = obj?.[key];
     if (!ArrayBuffer.isView(a) || a.length === nN * N_LINE) return;
-    const old = [11, 13, 15].find((o) => o < N_LINE && a.length === nN * o);
+    const old = [11, 13, 15, 18].find((o) => o < N_LINE && a.length === nN * o);
     if (!old) return;
     const b = new a.constructor(nN * N_LINE);
     for (let n = 0; n < nN; n++) for (let l = 0; l < old; l++) b[n * N_LINE + l] = a[n * old + l];

@@ -17,10 +17,10 @@ export const BAND_IDS = Object.freeze(['lower', 'middle', 'upper']);
  *  FOOD_GUARANTEE and EXPORT_SUBSIDY (V3WAY-17DEC s.1) are obligation lines: no slider, set by the trade orders. */
 export const LINE = Object.freeze({ ADMIN: 0, EDUCATION: 1, HEALTH: 2, POLICE: 3, SUBSIDIES: 4, INFRA: 5, STATE_WORKS: 6,
   RELIEF: 7, WORKS: 8, INTEREST: 9, REPAY: 10, FOOD_GUARANTEE: 11, EXPORT_SUBSIDY: 12, POLITICS: 13, BUYOUT: 14,
-  MIGRATION: 15, BANK_RESCUE: 16, LICENCES: 17 });
-export const N_LINE = 18;
+  MIGRATION: 15, BANK_RESCUE: 16, LICENCES: 17, EMBASSIES: 18 });
+export const N_LINE = 19;
 export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police', 'subsidies', 'infra', 'state_works',
-  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences']);
+  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences', 'embassies']);
 
 /** Start rates and ranges (s.3.1; income start = band minimums, D10). */
 export const RATE = Object.freeze({

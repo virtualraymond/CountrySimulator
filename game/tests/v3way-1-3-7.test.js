@@ -34,11 +34,11 @@ const rejects = (ctx) => ctx.alerts.filter((a) => a.kind === 'command-rejected')
 
 // ---------------------------------------------------------------- 1. budget lines
 
-test('s1: 18 budget lines, the obligations after REPAY, every nN x N_LINE array follows', () => {
-  assert.equal(N_LINE, 18); assert.equal(LINE.FOOD_GUARANTEE, 11); assert.equal(LINE.EXPORT_SUBSIDY, 12);
-  assert.deepEqual(LINE_IDS.slice(10), ['repay', 'food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences']);
+test('s1: 19 budget lines, the obligations after REPAY, every nN x N_LINE array follows', () => {
+  assert.equal(N_LINE, 19); assert.equal(LINE.FOOD_GUARANTEE, 11); assert.equal(LINE.EXPORT_SUBSIDY, 12);
+  assert.deepEqual(LINE_IDS.slice(10), ['repay', 'food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences', 'embassies']);
   const w = fresh().world, nN = w.dims.nNations;
-  for (const a of [w.fiscal.level, w.fiscal.need, w.fiscal.spendTotal, w.flows.spendWeek]) assert.equal(a.length, nN * 18);
+  for (const a of [w.fiscal.level, w.fiscal.need, w.fiscal.spendTotal, w.flows.spendWeek]) assert.equal(a.length, nN * 19);
 });
 
 test('s1: paySubsidy books EXPORT_SUBSIDY in the payer\'s money (spendMonth yes, lineMonth no)', () => {
@@ -119,9 +119,9 @@ test('s1: an old save with 11-line arrays is re-strided on load, new lines at 0'
   const world = { dims: { nNations: nN }, fiscal: { level: old((i) => i), need: old((i) => 2 * i), spendTotal: old((i) => 3 * i) }, flows: { spendWeek: old((i) => 4 * i) } };
   assert.equal(restrideLines(world).length, 4);
   for (const [a, k] of [[world.fiscal.level, 1], [world.fiscal.need, 2], [world.fiscal.spendTotal, 3], [world.flows.spendWeek, 4]]) {
-    assert.equal(a.length, nN * 18);
-    assert.equal(a[2 * 18 + 9], k * (2 * 11 + 9));
-    for (const l of [11, 12, 13, 14, 15, 16, 17]) assert.equal(a[2 * 18 + l], 0);
+    assert.equal(a.length, nN * 19);
+    assert.equal(a[2 * 19 + 9], k * (2 * 11 + 9));
+    for (const l of [11, 12, 13, 14, 15, 16, 17, 18]) assert.equal(a[2 * 19 + l], 0);
   }
   assert.equal(restrideLines(world).length, 0, 'idempotent');
 });

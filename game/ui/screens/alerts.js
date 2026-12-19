@@ -101,6 +101,7 @@ const A = {
   'reserves-short': ['amber', 'gold', (a, N) => `${N.nation(a.nation)} lacks the reserves the law needs`, () => [L.currency, L.laws]],
   agreement: ['blue', 'diplomacy', (a, N) => `${N.nation(a.nation)} and ${N.nation(a.with)} signed ${a.agreement ? `a ${words(a.agreement)} agreement` : 'an agreement'}`, () => [L.diplomacy]],
   'agreement-strained': ['amber', 'diplomacy', (a, N) => `The ${words(a.agreement)} agreement with ${N.nation(a.with)} is strained`, () => [L.diplomacy]],
+  'embassy-ended': ["blue", 'diplomacy', (a, N) => `Your embassy to ${N.nation(a.with)} ended${a.why ? `: ${words(a.why)}` : ''}`, () => [L.diplomacy]],
   'tariff-war': ['red', 'tax', (a, N) => `Tariff war with ${N.nation(a.with)}`, () => [L.tariff, L.diplomacy]],
   'secession-vote': ['red', 'flag', (a, N) => `${N.state(a.state)} votes on leaving ${N.nation(a.nation)}`, (a) => [st(a), L.laws]],
   'general-strike': ['red', 'unrest', (a, N) => `General strike in ${N.nation(a.nation)}`, () => [L.workforce, L.laws, L.interests]],

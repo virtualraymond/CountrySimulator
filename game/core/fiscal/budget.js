@@ -48,10 +48,10 @@ export function ensureMonth(F, nN) {
  * Lines that are paid as the week's trade, levy and political orders come in, not as a slider (V3WAY-17DEC s.1): the
  * building-subsidy nudges (SUBSIDIES), food guarantees, export subsidies, law campaigns / patronage / press bureau /
  * political events (POLITICS), the Planned-economy buy-out (BUYOUT), assisted-passage fares (MIGRATION), bank rescues
- * (BANK_RESCUE) and patent licences bought (LICENCES). Their need is the average of the last 4 weeks' spending
+ * (BANK_RESCUE) patent licences bought (LICENCES) and the embassies kept (EMBASSIES). Their need is the average of the last 4 weeks' spending
  * (F.obl4, nN x 3 x 4, kept by noteObligations at the end of 6.3b: subsidyWeek is zeroed in planFlows before runCaps).
  */
-export const OBL_LINES = Object.freeze([LINE.SUBSIDIES, LINE.FOOD_GUARANTEE, LINE.EXPORT_SUBSIDY, LINE.POLITICS, LINE.BUYOUT, LINE.MIGRATION, LINE.BANK_RESCUE, LINE.LICENCES]);
+export const OBL_LINES = Object.freeze([LINE.SUBSIDIES, LINE.FOOD_GUARANTEE, LINE.EXPORT_SUBSIDY, LINE.POLITICS, LINE.BUYOUT, LINE.MIGRATION, LINE.BANK_RESCUE, LINE.LICENCES, LINE.EMBASSIES]);
 const OBL_WEEKS = 4;
 function oblRing(world) {
   const F = world.fiscal, nN = world.dims.nNations;

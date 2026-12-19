@@ -15,6 +15,8 @@ import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { num, MINUS, money } from '../kit/fmt.js';
 import { openDialog } from '../kit/dialog.js';
 import { table } from '../kit/table.js';
+import { goodName, openLink } from '../kit/pricetip.js';
+import { crossBorder } from './trade.js';
 import { vpState, vpTile, vpHead, vpTabs, vpStrip, vpRow, vpSorted, vpBind, vpEmpty, vpCss } from '../kit/vpanel.js';
 
 export const id = 'diplomacy';
@@ -97,7 +99,7 @@ export function relListHtml(ids, names, rel, n, hide = null) {
 const dpKv = (ic, label, html, tip = '') => `<div class="vp-kv"${tip ? ` title="${esc(tip)}"` : ''}>${icon(ic, { size: 14 })}<span class="k">${esc(label)}</span>${html}</div>`;
 
 /** nationCardHtml({ ...}) -> the unfolded card of nation m seen by the player (me). moves = reason records (null = loading). */
-export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctxName, ag = null, debts = null, igName = (x) => x, tables = null, hide = null }) {
+export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctxName, ag = null, debts = null, igName = (x) => x, tables = null, hide = null, trade = null }) {
   const nN = ids.length, nid = ids[m];
   if (m == null || m < 0 || m >= nN) return `<p class="vp-empty">${icon('info')}Pick a nation.</p>`;
   const self = m === me;
@@ -109,11 +111,13 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
     : shown.length ? `<ul class="dp-moves">${shown.slice(0, CARD_MOVES).map((x) => `<li title="${esc(x.t.text)}">${icon(x.t.icon)}<small class="count">wk ${esc(x.week)}</small> <span>${esc(x.t.text)}${x.n > 1 ? ` <b class="count">×${x.n}</b>` : ''}</span></li>`).join('')}</ul>`
       + (shown.length > CARD_MOVES ? `<button type="button" class="dp-allmoves" data-mv="${esc(nid)}">${icon('log', { size: 13 })}All ${shown.length} moves</button>` : '')
       : `<p class="vp-empty">${icon('info')}No recorded moves yet.</p>`;
+  const emb = self ? null : ag?.embassy?.to?.[nid] ? { ...ag.embassy, ...ag.embassy.to[nid] } : null;
   const acts = self ? '' : `<div class="vp-acts dp-acts">${AGREEMENTS.map((a) => {
     // below the relations line the button would send a proposal that is always rejected: locked, with the reason on hover
     const low = Number.isFinite(r) && r < a.rel, off = !Number.isFinite(r) || low;
-    return `<button type="button" class="dp-prop${low ? ' dp-low' : ''}" ${attrs({ 'data-kind': a.kind, 'data-to': nid, disabled: off, title: low ? `relations ${Math.round(r)}: needs ${a.rel} or more` : `needs relations ${a.rel} or more` })}>${icon(low ? 'lock' : a.icon)}${esc(a.label)}</button>`;
-  }).join('')}<button type="button" class="dp-emb" data-to="${esc(nid)}" title="Stops all trade with them for 26 weeks; relations fall (−35) while it lasts. Lift or renew it on the Trade screen.">${icon('barred-gate')}Embargo</button><button type="button" class="dp-claim" data-to="${esc(nid)}" title="Press a claim on one of their border states">${icon('flag')}Claim a state…</button></div>`;
+    const wk = low ? weeksToReach(a.rel - r, emb) : null;
+    return `<button type="button" class="dp-prop${low ? ' dp-low' : ''}" ${attrs({ 'data-kind': a.kind, 'data-to': nid, disabled: off, title: low ? `relations ${Math.round(r)}: needs ${a.rel} or more${wk ? `; ${wk.title}` : ''}` : `needs relations ${a.rel} or more` })}>${icon(low ? 'lock' : a.icon)}${esc(a.label)}${low ? `<small class="dp-need"> needs ${a.rel}${wk ? ` · ${wk.short}` : ''}</small>` : ''}</button>`;
+  }).join('')}<button type="button" class="dp-emb" data-to="${esc(nid)}" title="Stops all trade with them for 26 weeks; relations fall (−35) while it lasts. Lift or renew it on the Trade screen.">${icon('barred-gate')}Embargo</button>${embassyButton(emb, nid)}<button type="button" class="dp-claim" data-to="${esc(nid)}" title="Press a claim on one of their border states">${icon('flag')}Claim a state…</button></div>`;
   const agLine = self || !ag ? (self ? '<small>(see Trade › Agreements)</small>' : '…') : (() => {
     const a = ag.list.find((x) => x.nation === nid), w = ag.wars.find((x) => x.with === nid), k = ag.risk.find((x) => x.nation === nid);
     const bits = [];
@@ -130,6 +134,8 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
     + (self || !ag?.sway ? '' : swayHtml(ag.sway, nid, ids[me]))
     + (self || !ag?.answers ? '' : answerHtml(ag.answers[m], igName))
     + (self ? '' : debtsHtml(debts))
+    + (self ? '' : embassyHtml(emb))
+    + (self ? '' : tradeWithHtml(trade))
     + (ag?.intents ? intentionsHtml(ag.intents[m], tables) : '')
     + (self ? '' : (() => {   // private plans visible to pact partners only; the AI keeps no plan record to show yet
       const k = ag?.list?.find((x) => x.nation === nid)?.kind;
@@ -137,6 +143,67 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
     })())
     + `<div class="vp-kv dp-rel-h">${icon('flag', { size: 14 })}<span class="k">Their relations</span></div>${relListHtml(ids, names, rel, m, hide)}`
     + `<div class="vp-kv dp-rel-h">${icon('log', { size: 14 })}<span class="k">Recent moves</span></div>${movesHtml}${acts}</article>`;
+}
+
+// ---------------------------------------------------------------- Improve relations (V3 increase_relations)
+
+const EMB_WHY = { self: 'that is you', decentralized: 'no government to open an embassy with', exists: 'already open', relations: 'relations are already 50 or more',
+  goodwill: 'the embassy has earned all the goodwill it can (50)', war: 'a tariff war stands between you', embargo: 'an embargo stands between you' };
+
+/** weeksToReach(gap, emb) -> { short, title } about how many weeks an embassy needs to lift relations by gap (0.21 a week), or null without embassy data / when one cannot be had. Pure. */
+export function weeksToReach(gap, emb) {
+  if (!emb || !(gap > 0) || !(emb.gain > 0)) return null;
+  if (!emb.on && emb.blocked && emb.blocked !== 'relations') return null;
+  const room = (emb.max ?? 50) - (emb.goodwill ?? 0);
+  if (gap > room) return { short: 'beyond an embassy', title: `one embassy lifts relations by at most ${num(emb.max ?? 50, 0)} in all` };
+  const wk = Math.ceil(gap / emb.gain - 1e-9);
+  return { short: `~${num(wk, 0)} wk with an embassy`, title: `about ${num(wk, 0)} weeks with an embassy (+${num(emb.gain, 2)} a week)` };
+}
+
+/** embassyButton(emb, nid) -> "Improve relations" (weekly cost) / "Recall embassy"; a disabled button says why in words. Pure. */
+export function embassyButton(emb, nid) {
+  if (!emb) return '';
+  const cost = `${money(emb.cost ?? 0)} a week`;
+  if (emb.on) return `<button type="button" class="dp-recall" data-to="${esc(nid)}" title="${esc(`Stop paying ${cost}. The goodwill earned stays.`)}">${icon('close')}Recall embassy <small>${esc(cost)}</small></button>`;
+  const why = emb.blocked ? (EMB_WHY[emb.blocked] ?? emb.blocked) : null;
+  return `<button type="button" class="dp-improve${why ? ' dp-low' : ''}" ${attrs({ 'data-to': nid, disabled: !!why, title: why ? `Improve relations: ${why}` : `An embassy lifts relations by ${num(emb.gain, 2)} a week for ${cost}, until they reach ${num(emb.end ?? 50, 0)}` })}>${icon(why ? 'lock' : 'diplomacy')}Improve relations <small>${esc(cost)}</small></button>`;
+}
+
+/** embassyHtml(emb) -> the card's embassy line: gain, goodwill earned, a stalled week; or the refusal in words. '' without data. Pure. */
+export function embassyHtml(emb) {
+  if (!emb) return '';
+  const gw = num(emb.goodwill ?? 0, 1), tip = 'Goodwill is what Improve relations has earned between you; it stays when the embassy ends and counts toward where relations head.';
+  if (emb.on) {
+    return `<p class="ig-row" title="${esc(tip)}">${icon('diplomacy')}<span>Embassy</span> ${emb.stalled
+      ? `<span class="tn tn-warn">${icon('warning', { size: 12 })}unpaid: the treasury is short, no gain this week</span>`
+      : `<span class="tn tn-pos">${icon('up-arrow', { size: 12 })}+${esc(num(emb.gain, 2))} a week</span>`} · <span class="num">goodwill ${esc(gw)} / ${esc(num(emb.max ?? 50, 0))}</span></p>`;
+  }
+  return emb.goodwill > 0 ? `<p class="ig-row" title="${esc(tip)}">${icon('diplomacy')}<span>Goodwill earned</span> <span class="num">${esc(gw)} / ${esc(num(emb.max ?? 50, 0))}</span></p>` : '';
+}
+
+/**
+ * tradeWithModel(store, tables, me, nid) -> { buy: [{ gid, name, value }], sell: [...] } the three largest goods you buy from and sell to
+ * nation nid, £ a week at your prices: the same border-crossing shipments as the Trade tab's partner charts (trade.js crossBorder). Pure.
+ */
+export function tradeWithModel(store, tables, me, nid) {
+  const st = store?.static, sn = st?.stateNation, ids = st?.ids ?? {};
+  if (!sn || !store?.snap?.trade) return null;
+  const by = { in: new Map(), out: new Map() };
+  for (const c of crossBorder(store, me)) {
+    if (c.other < 0 || ids.nations?.[sn[c.other]] !== nid) continue;
+    const gid = ids.goods?.[c.g];
+    if (gid) by[c.dir].set(gid, (by[c.dir].get(gid) ?? 0) + c.value);
+  }
+  const top = (m) => [...m].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([gid, value]) => ({ gid, name: goodName(tables, gid), value }));
+  return { buy: top(by.in), sell: top(by.out) };
+}
+
+/** tradeWithHtml(trade) -> "Trade with them": top goods you buy and sell, £ a week, each opening Trade > Tariffs on that good. Pure. */
+export function tradeWithHtml(trade) {
+  if (!trade) return '';
+  const row = (ic, ar, label, list) => `<p class="ig-row dp-tw">${icon(ic, { size: 14 })}<span>${label}</span> ${list.length ? list.map((g) => `<span class="dp-tg" title="${esc(`${g.name}: ${money(g.value)} a week. Open its tariffs`)}">${openLink('trade', { tab: 'tariff', good: g.gid }, `${icon(`g-${g.gid}`, { size: 16, label: g.name })}${esc(g.name)}`)} <b class="ar">${ar}</b><span class="num">${esc(money(g.value))}</span></span>`).join(' · ') : '<small class="lw-dim">nothing</small>'}</p>`;
+  return `<div class="vp-kv dp-rel-h">${icon('trade', { size: 14 })}<span class="k">Trade with them</span><small class="lw-dim">£ a week</small></div>`
+    + row('crate', '▼', 'You buy', trade.buy) + row('ship', '▲', 'You sell', trade.sell);
 }
 
 /**
@@ -165,13 +232,14 @@ const CSS = `.chip.rel { border-color: var(--rc); color: var(--rc); }
 .dp-f { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; } .dp-f button { font-size: 12px; padding: 1px 7px; } .dp-f button.on { outline: 1px solid var(--gold); }
 .dp-feed { list-style: none; margin: 0; padding: 0; } .dp-feed li { display: flex; gap: 5px; align-items: center; padding: 3px 4px; border-bottom: 1px solid #00000055; font-size: 12.5px; min-width: 0; }
 .dp-feed li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dp-feed b { flex: none; }
+.dp-need { opacity: .8; } .dp-embic { display: inline-flex; vertical-align: middle; margin-left: 3px; color: var(--gold); } .dp-tg { white-space: nowrap; } .dp-tw { align-items: baseline; }
 .dp-allmoves { align-self: flex-start; margin-top: 2px; } .lw-dim { color: var(--dim); }`;
 
 const TABS = [{ id: 'nations', label: 'Nations' }, { id: 'moves', label: 'Moves' }];
 
 let debts = {};
 let el = null, ctxRef = null, ST = vpState('nations'), unbind = null, onClick = null, lastKey = null, ag = null, agBusy = false;
-let movesBy = {}, movesWeek = -99, mvFilter = 'all';
+let movesBy = {}, movesWeek = -99, mvFilter = 'all', agDirty = null;   // agDirty: the week an embassy order was sent; the next week reloads the agreements
 
 const namesOf = (ctx) => {
   const rows = ctx.tables?.nations?.rows ?? [];
@@ -302,15 +370,15 @@ function nationsHtml(ctx, ids, names, rel, hide, snap) {
   const rows = ids.map((_, m) => m).filter((m) => m !== me && !hide.has(m)).map((m) => {
     const nid = ids[m], a = ag?.list?.find((x) => x.nation === nid);
     const ph = Number.isInteger(snap?.arrays?.phase?.[m]) ? PHASE_IDS[snap.arrays.phase[m]] : null;
-    return { m, nid, name: names[m], r: rel[me * nN + m], npacts: (a?.kind ? 1 : 0) + (a?.ally ? 1 : 0), w: !!ag?.wars?.some((x) => x.with === nid), ph };
+    return { m, nid, name: names[m], emb: ag?.embassy?.to?.[nid]?.on === true, r: rel[me * nN + m], npacts: (a?.kind ? 1 : 0) + (a?.ally ? 1 : 0), w: !!ag?.wars?.some((x) => x.with === nid), ph };
   });
   const sorted = vpSorted(rows, 'nations', ST, { name: (x) => x.name, rel: (x) => x.r, pacts: (x) => x.npacts, phase: (x) => (x.ph ? PH_ORDER[x.ph] : null) });
   const body = sorted.map((x) => {
     const t = x.ph ? phaseTone(x.ph) : null;
-    return vpRow(ST, { id: x.nid, ic: 'flag', name: esc(x.name), tip: `${x.name}: click to open its card`,
+    return vpRow(ST, { id: x.nid, ic: 'flag', name: `${esc(x.name)}${x.emb ? ` <span class="dp-embic" title="${esc('You keep an embassy there (Improve relations)')}">${icon('diplomacy', { size: 12, label: 'your embassy' })}</span>` : ''}`, tip: `${x.name}: click to open its card`,
       cols: [relMini(x.r), `<span title="${esc(x.w ? 'agreements held, and a tariff war' : 'agreements held with them')}">${icon('scroll', { size: 13 })}${esc(num(x.npacts, 0))}${x.w ? ` <span class="tn tn-neg">${icon('barred-gate', { size: 12 })}</span>` : ''}</span>`,
         t ? `<span class="${t.cls}" title="${esc(`credit phase: ${x.ph}`)}">${icon(PHASE_ICON[x.ph])}</span>` : '<span class="na">—</span>'],
-      more: nationCardHtml({ ids, names, me, m: x.m, rel, phase: snap?.arrays?.phase, conf: snap?.arrays?.conf, moves: movesBy[x.nid] ?? null, ctxName: namer(ctx), ag, debts: debts[x.nid] ?? null, tables: ctx.tables, hide,
+      more: nationCardHtml({ ids, names, me, m: x.m, rel, phase: snap?.arrays?.phase, conf: snap?.arrays?.conf, moves: movesBy[x.nid] ?? null, ctxName: namer(ctx), ag, debts: debts[x.nid] ?? null, tables: ctx.tables, hide, trade: tradeWithModel(ctx.store, ctx.tables, me, x.nid),
         igName: (g) => ctx.tables?.interest_groups?.rows?.find((r) => r.id === g)?.name ?? g }) });
   }).join('');
   return vpStrip('nations', [{ key: 'name', label: 'Nation', num: false }, { key: 'rel', label: 'Relation', tip: 'Relations with you' }, { key: 'pacts', label: 'Pacts', tip: 'Agreements held' }, { key: 'phase', label: 'Credit', tip: 'Credit phase' }], ST) + body;
@@ -361,6 +429,10 @@ export function mount(target, ctx) {
     if (mf) { mvFilter = mf.dataset.mf; redraw(); return; }
     const pr = e.target.closest('.dp-prop');
     if (pr && !pr.disabled) { ctxRef.send({ kind: 'proposeAgreement', args: { to: pr.dataset.to, kind: pr.dataset.kind } }); return; }
+    const im = e.target.closest('.dp-improve');
+    if (im && !im.disabled) { ctxRef.send({ kind: 'improveRelations', args: { to: im.dataset.to } }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
+    const rc = e.target.closest('.dp-recall');
+    if (rc) { ctxRef.send({ kind: 'recallEmbassy', args: { to: rc.dataset.to } }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
     const cl = e.target.closest('.dp-claim');
     if (cl) { claimDialog(cl.dataset.to); return; }
     const em = e.target.closest('.dp-emb');
@@ -412,8 +484,12 @@ export function update(snap, ctx) {
   if (!el) return;
   ctxRef = ctx;
   if ((snap?.week ?? 0) - movesWeek >= 4) loadMoves(ctx, snap?.week ?? 0);   // live, once a month
+  if (agDirty != null && (snap?.week ?? 0) > agDirty) {   // an embassy order was sent: the new state shows once it ran
+    agDirty = null;
+    ctx.detail('agreements', null, {}).then((g) => { ag = g; lastKey = null; if (el) draw(ctxRef.store.snap, ctxRef); }).catch(() => {});
+  }
   const key = JSON.stringify([Array.from(snap?.arrays?.relations ?? [], (v) => Math.round(v)), Array.from(snap?.arrays?.phase ?? []),
-    Array.from(snap?.arrays?.conf ?? [], (v) => Math.round(v))]);
+    Array.from(snap?.arrays?.conf ?? [], (v) => Math.round(v)), Object.values(ag?.embassy?.to ?? {}).map((x) => (x.on ? 1 : 0) + (x.stalled ? 2 : 0)).join('')]);
   if (key === lastKey) return;
   lastKey = key;
   draw(snap, ctx);

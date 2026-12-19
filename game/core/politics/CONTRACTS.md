@@ -15,7 +15,7 @@ Spec: `specs/P5-politics.md` (its Reconcile block wins), `specs/INDEX.md` R1-R32
 | `events.js` | L01 L02 H05 L06 L03 L07 L10 and the petition card; defiant actions; queued payments |
 | `revolution.js` | L11, concede / crush / regime falls, `pushLaws` |
 | `diplomacy.js` | `world.diplo`: relations, agreements, tariff wars, defaults, sway; the tariff / lending hooks |
-| `commands.js` | startCampaign, cancelCampaign, concede, patronage, decree (card only), proposeAgreement, cancelAgreement, retaliate, truce, set_law |
+| `commands.js` | startCampaign, cancelCampaign, concede, patronage, decree (card only), proposeAgreement, improveRelations, recallEmbassy, cancelAgreement, retaliate, truce, set_law |
 | `checks.js` | law-mirror, clout-sum, ranges, one-campaign |
 
 `core/stages/politics.js`: `initPolitics` (createSim), `runPolitics` (month end, after the book roll and research), the hooks of INDEX s.3, `COMMANDS`.

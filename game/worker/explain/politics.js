@@ -20,7 +20,7 @@ import { nationUnrest, SRC_R, SRC_L, turmoilLevel } from '../../core/politics/un
 import { odds, weeklyCost } from '../../core/politics/campaigns.js';
 import { stance } from '../../core/politics/groups.js';
 import { lawInfo, lawRow, lawGroupOf } from '../../core/politics/laws.js';
-import { tradeShare, liveEmbargo, relTargetOf } from '../../core/politics/diplomacy.js';
+import { goodwillOf, tradeShare, liveEmbargo, relTargetOf } from '../../core/politics/diplomacy.js';
 
 const PART_LABEL = { law: 'Laws in force (their stances)', custom: 'Long-standing laws they like', tax: 'Taxes', budget: 'Spending against need',
   works: 'Works programme and debt', cond: 'Living conditions (real wages, jobs, grain, profits)', phase: 'The credit cycle',
@@ -223,6 +223,7 @@ function relations(env, args, id) {
   parts.push(line('ally', 'Guarantee or alliance', 'shield', al === 2 ? DIPLO.ALLIANCE : al === 1 ? DIPLO.GUARANTEE : 0));
   parts.push(line('war', 'Tariff war', 'barred-gate', D.wars.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a)) ? DIPLO.WAR : 0));
   parts.push(line('embargo', 'Embargo', 'barred-gate', liveEmbargo(w, a, b) ? DIPLO.EMBARGO : 0));
+  parts.push(line('goodwill', 'Improve relations (embassies, kept)', 'diplomacy', goodwillOf(w, a, b)));
   parts.push(line('hegemon', 'Both wary of the leading power', 'crown', D.hegemon >= 0 && a !== D.hegemon && b !== D.hegemon ? DIPLO.HEGEMON : 0));
   parts.push(line('commission', 'Debt commission', 'scroll',
     D.commissions.some((c) => c.until > week && ((c.debtor === a && c.creditor === b) || (c.debtor === b && c.creditor === a))) ? DIPLO.COMMISSION : 0));

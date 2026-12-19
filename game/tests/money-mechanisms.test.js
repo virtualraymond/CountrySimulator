@@ -46,10 +46,10 @@ const spent = (world, n, line) => world.fiscal.spendTotal[n * N_LINE + line];
 
 // ---------------------------------------------------------------- 1. every treasury payment has a budget line
 
-test('budget lines: POLITICS 13 .. LICENCES 17 are obligation lines (N_LINE 18), with their recent average as need', () => {
-  assert.equal(LINE.POLITICS, 13); assert.equal(LINE.BUYOUT, 14); assert.equal(N_LINE, 18); assert.deepEqual([LINE.MIGRATION, LINE.BANK_RESCUE, LINE.LICENCES], [15, 16, 17]);
-  assert.deepEqual(LINE_IDS.slice(11), ['food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences']);
-  for (const l of [13, 14, 15, 16, 17]) assert.ok(OBL_LINES.includes(l));
+test('budget lines: POLITICS 13 .. LICENCES 17 are obligation lines (N_LINE 19), with their recent average as need', () => {
+  assert.equal(LINE.POLITICS, 13); assert.equal(LINE.BUYOUT, 14); assert.equal(N_LINE, 19); assert.deepEqual([LINE.MIGRATION, LINE.BANK_RESCUE, LINE.LICENCES, LINE.EMBASSIES], [15, 16, 17, 18]);
+  assert.deepEqual(LINE_IDS.slice(11), ['food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences', 'embassies']);
+  for (const l of [13, 14, 15, 16, 17, 18]) assert.ok(OBL_LINES.includes(l));
 });
 
 test('a law campaign, the press bureau and patronage are paid from the treasury and land on POLITICS', () => {

@@ -211,6 +211,7 @@ export const KEY_AXES = {
   'diplo.rel': ['nations', 'nations'], 'diplo.relTarget': ['nations', 'nations'], 'diplo.agree': ['nations', 'nations'],
   'diplo.pact': ['nations', 'nations'], 'diplo.ally': ['nations', 'nations'], 'diplo.sway': ['nations', 'nations'],
   'diplo.lendPrev': ['nations', 'nations'], 'diplo.strained': ['nations', 'nations'],
+  'diplo.embassy': ['nations', 'nations'], 'diplo.embassyStall': ['nations', 'nations'], 'diplo.embassyFrom': ['nations', 'nations'], 'diplo.goodwill': ['nations', 'nations'],
   'politics.weightS': ['states'], 'politics.unrest': ['states'], 'politics.loyal': ['states'], 'politics.rad': ['states'], 'politics.loy': ['states'],
   'politics.solPrev': ['states'], 'politics.headsPrev': ['states'], 'politics.fired': ['states'], 'politics.gainR': ['states'],
   'politics.gainL': ['states'], 'politics.evAcc': ['states'], 'politics.turmoilTax': ['states'], 'politics.buildMult': ['states'],

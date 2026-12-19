@@ -177,7 +177,9 @@ export const DIPLO = Object.freeze({ STEP: 0.99, TRADE_MULT: 50, TRADE_CAP: 20, 
   COMMISSION: -20, THRESH: { treaty: 20, pact: 40, union: 60, guarantee: 40, alliance: 60 }, LAPSE: 15, LIMIT: 3,
   LEND_REL: -25, FACTOR: [1, 0.7, 0.4, 0], PROTECT_POINTS: 0.25, WAR_SHARE: 0.10, WAR_ROUND_WEEKS: 13, TRUCE_REL: -40,
   EMBARGO_REL: -40, DEFAULT: [-30, 520], FORGIVE: [20, 260], ROUND: [-10, 104], CANCEL: [-10, 104],
-  COMMISSION_WEEKS: 520, SWAY_ORBIT: 60, SWAY_NO_WAR: 40, SWAY_UNION: 20 });
+  COMMISSION_WEEKS: 520, SWAY_ORBIT: 60, SWAY_NO_WAR: 40, SWAY_UNION: 20,
+  // Improve relations (V3 increase_relations: relations_progress_per_day 3 = +0.21 a week, relations_improvement_max 50, ends at amicable 50)
+  EMBASSY_COST: 0.0015, EMBASSY_GAIN: 0.21, EMBASSY_MAX: 50, EMBASSY_END_REL: 50, EMBASSY_RESERVE_WEEKS: 26 });
 export const AGREE_KIND = Object.freeze({ treaty: 1, pact: 2, union: 3, guarantee: 'g', alliance: 'a' });
 
 /** clamp(x, lo, hi). */

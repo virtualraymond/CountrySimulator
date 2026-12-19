@@ -18,7 +18,7 @@ import { G, NG, NLG, L, LG_IDS, CLOUT, CAMPAIGN, DIPLO, AGREE_KIND, EX, LG, GR }
 import { lawInfo, lawRow, lawOpen, windowOpen, reservesOk } from '../politics/laws.js';
 import { odds, stanceGains, outlook } from '../politics/campaigns.js';
 import { scoreOptions } from '../politics/enactevents.js';
-import { checkPropose } from '../politics/diplomacy.js';
+import { checkPropose, checkEmbassy, embassyCost, goodwillOf } from '../politics/diplomacy.js';
 import { TARIFF_LEVELS } from '../trade/tariffs.js';
 import { LAW_LEAN, LEAN_VALUE, PUSH_VALUE } from './personality.js';
 import { aiReason } from './reasons.js';
@@ -177,6 +177,7 @@ export function year(ctx, n, d) {
   let units = 1;
   if (ctx.world.politics && lawInfo(ctx.tables)) units += laws(ctx, n, d);
   if (ctx.world.diplo) units += pacts(ctx, n, d);
+  if (ctx.world.diplo?.embassy) units += embassies(ctx, n);
   return units;
 }
 
@@ -315,6 +316,42 @@ export function pactSaving(world, n, m, kind) {
   let v = 0;
   for (let g = 0; g < nG; g++) v += bookYear(world, m, n, g) * tM + bookYear(world, n, m, g) * tN;
   return v * Math.max(0, now - after) / (world.nations.par?.[n] || 1);
+}
+
+/**
+ * embassies(ctx, n) -> work units. Improve relations by the player's rules (checkEmbassy). Recall first: while the treasury
+ * holds under 2 weeks of the embassies' cost, recall the one with the least goodwill (it would leave n unable to pay).
+ * Open: the best partner whose treaty checkPropose refuses only for 'relations' (ratio = pactRatio on the treaty's saving,
+ * >= PACT_BAR) gets an embassy when the treasury holds >= 26 weeks of the cost of all embassies with it. No cap on the count.
+ */
+export function embassies(ctx, n) {
+  const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations, cost = embassyCost(world, n);
+  const mine = [];
+  for (let m = 0; m < nN; m++) if (m !== n && D.embassy[n * nN + m]) mine.push(m);
+  let units = 0;
+  while (mine.length && world.nations.treasury[n] < 2 * cost * mine.length) {
+    mine.sort((x, y) => goodwillOf(world, n, y) - goodwillOf(world, n, x) || y - x);
+    const m = mine.pop();
+    if (!issue(ctx, n, 'recallEmbassy', { to: nid(tables, m) })) break;
+    aiReason(ctx, n, 'cabinet', 'embassy_recall', { target: { type: 'nation', id: nid(tables, m) }, amount: cost,
+      because: [{ factor: 'treasury', value: world.nations.treasury[n] }] });
+    units++;
+  }
+  if (!(cost > 0) || world.nations.treasury[n] < DIPLO.EMBASSY_RESERVE_WEEKS * cost * (mine.length + 1)) return units;
+  const rev = world.nations.revenueYear?.[n] ?? 0;
+  let best = null;
+  for (let m = 0; m < nN; m++) {
+    if (m === n || (D.hegemon >= 0 && m === D.hegemon)) continue;
+    if (checkPropose(ctx, n, m, 'treaty') !== 'relations' || checkEmbassy(ctx, n, m)) continue;
+    const saving = pactSaving(world, n, m, 'treaty'), R = pactRatio({ saving, revenueYear: rev });
+    if (R >= PACT_BAR && (!best || R > best.R)) best = { m, R, saving };
+  }
+  if (best && issue(ctx, n, 'improveRelations', { to: nid(tables, best.m) })) {
+    aiReason(ctx, n, 'cabinet', 'embassy', { target: { type: 'nation', id: nid(tables, best.m) }, amount: best.R,
+      because: [{ factor: 'tariff_saving', value: best.saving }, { factor: 'ratio', value: best.R }, { factor: 'weekly_cost', value: cost }] });
+    units++;
+  }
+  return units;
 }
 
 /**

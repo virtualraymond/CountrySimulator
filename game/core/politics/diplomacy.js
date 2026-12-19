@@ -10,6 +10,10 @@ import { G, NG, NLG, L, EX, SQ, LG, GR, DIPLO, AGREE_KIND, clamp } from './const
 import { lawInfo, lawRow, addMemory } from './laws.js';
 import { stance } from './groups.js';
 import { writeOff } from '../finance/banks.js';
+import { HOLDER } from '../money.js';
+import { bookSpend } from '../fiscal/budget.js';
+import { LINE } from '../fiscal/consts.js';
+import { capitalState } from './campaigns.js';
 import { transferState, canTransfer, neighbours, statesOf, onTransfer } from './transfer.js';
 import { eventsOff } from '../stages/politics.js';   // runtime use only (import cycle with stages/politics.js is safe)
 
@@ -27,6 +31,7 @@ export function initDiplo(world, tables) {
     wars: [], warPts: [], memory: [], commissions: [], sway: new Float64Array(nn), hegemon: -1,
     prevTariff: Int8Array.from(world.nations.tariffLevel ?? new Int8Array(nN)), prevProtect: Array(nN).fill(''),
     defaultsSeen: 0, lendPrev: new Uint8Array(nn).fill(1), strained: new Uint8Array(nn),
+    embassy: new Uint8Array(nn), embassyStall: new Uint8Array(nn), embassyFrom: new Int32Array(nn), goodwill: new Float64Array(nn),   // Improve relations: a -> b active (a pays), its first week, goodwill a has earned toward b
   };
 }
 
@@ -465,6 +470,96 @@ function holds(world, holder, issuer) {
   return false;
 }
 
+// ---------------------------------------------------------------- improve relations (V3 increase_relations)
+
+/** goodwillOf(world, a, b) -> what Improve relations has earned between a and b (both directions summed; stays after the embassy ends). */
+export const goodwillOf = (world, a, b) => {
+  const D = world.diplo, nN = world.dims.nNations;
+  return D?.goodwill ? D.goodwill[a * nN + b] + D.goodwill[b * nN + a] : 0;
+};
+
+/** decentralized(tables, n) -> n is Unorganised territory (no government): no embassies from or to it. */
+export const decentralized = (tables, n) => { const r = tables.nations.rows[n]; return !r || r.playable === false || r.id === 'unclaimed'; };
+
+/** embassyCost(world, n) -> what one embassy of n costs a week: EMBASSY_COST x n's weekly output (as a campaign's cost). */
+export const embassyCost = (world, n) => DIPLO.EMBASSY_COST * (world.politics?.weekOutput?.[n] ?? 0);
+
+/** tariffWarBetween(D, a, b). */
+const tariffWarBetween = (D, a, b) => D.wars.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+
+/**
+ * checkEmbassy(ctx, a, b) -> null or why a may not open an embassy to b: self, decentralized, exists, relations (rel >= 50),
+ * goodwill (the 50 cap is reached), war (a tariff war between them), embargo (either side's).
+ */
+export function checkEmbassy(ctx, a, b) {
+  const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations, i = a * nN + b;
+  if (a === b) return 'self';
+  if (decentralized(tables, a) || decentralized(tables, b)) return 'decentralized';
+  if (D.embassy[i]) return 'exists';
+  if (D.rel[i] >= DIPLO.EMBASSY_END_REL) return 'relations';
+  if (goodwillOf(world, a, b) >= DIPLO.EMBASSY_MAX) return 'goodwill';
+  if (tariffWarBetween(D, a, b)) return 'war';
+  if (liveEmbargo(world, a, b)) return 'embargo';
+  return null;
+}
+
+/** openEmbassy(ctx, a, b) / endEmbassy(ctx, a, b, why): the pact switches. */
+export function openEmbassy(ctx, a, b) {
+  const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations, i = a * nN + b;
+  D.embassy[i] = 1; D.embassyFrom[i] = world.week;
+  ctx.reason({ kind: 'diplo', actor: { type: 'nation', id: nid(tables, a) }, act: 'embassy', target: { type: 'nation', id: nid(tables, b) },
+    amount: embassyCost(world, a), because: [{ factor: 'relations', value: D.rel[i] }, { factor: 'goodwill', value: goodwillOf(world, a, b) }] });
+}
+export function endEmbassy(ctx, a, b, why) {
+  const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations, i = a * nN + b;
+  if (!D.embassy[i]) return;
+  D.embassy[i] = 0;
+  ctx.reason({ kind: 'diplo', actor: { type: 'nation', id: nid(tables, a) }, act: 'embassy_end', target: { type: 'nation', id: nid(tables, b) },
+    amount: goodwillOf(world, a, b), because: [{ factor: why, value: 1 }, { factor: 'relations', value: D.rel[i] }] });
+  if (people.isHuman(world, a)) ctx.alert({ kind: 'embassy-ended', nation: nid(tables, a), with: nid(tables, b), why });
+}
+
+/**
+ * runEmbassies(ctx, w): each embassy a -> b, k = min(w, week + 1 - from) weekly steps. A paid week (the treasury holds the
+ * cost; paid to the capital's Professionals, booked on LINE.EMBASSIES) earns min(EMBASSY_GAIN, EMBASSY_MAX - goodwill),
+ * added to goodwill and straight to relations (both ways, clamped). An unpaid week earns nothing (reason once per stall).
+ * Ends (V3 requirement_to_maintain): relations >= 50, a tariff war, an embargo either way, the goodwill cap reached.
+ */
+export function runEmbassies(ctx, w) {
+  const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations;
+  if (!D.embassy) return;
+  for (let a = 0; a < nN; a++) for (let b = 0; b < nN; b++) {
+    const i = a * nN + b;
+    if (!D.embassy[i]) continue;
+    const j = b * nN + a, cost = embassyCost(world, a), cap = capitalState(world, tables, a);
+    const k = Math.max(0, Math.min(w, world.week + 1 - D.embassyFrom[i]));
+    let why = decentralized(tables, a) || decentralized(tables, b) ? 'decentralized' : '';
+    for (let s = 0; s < k && !why; s++) {
+      if (D.rel[i] >= DIPLO.EMBASSY_END_REL) { why = 'amicable'; break; }
+      if (world.nations.treasury[a] >= cost) {
+        if (cost > 0 && cap >= 0) {
+          const paid = people.hhPayIn(world, HOLDER.TREASURY, a, cap, cost, { prof: 'professionals' });
+          if (world.fiscal) bookSpend(world, a, LINE.EMBASSIES, paid);
+        }
+        D.embassyStall[i] = 0;
+        const gain = Math.min(DIPLO.EMBASSY_GAIN, DIPLO.EMBASSY_MAX - goodwillOf(world, a, b));
+        if (gain > 0) {
+          D.goodwill[i] += gain;
+          D.rel[i] = D.rel[j] = clamp(D.rel[i] + gain, -100, 100);
+        }
+        if (goodwillOf(world, a, b) >= DIPLO.EMBASSY_MAX - 1e-9) why = 'goodwill';
+        else if (D.rel[i] >= DIPLO.EMBASSY_END_REL) why = 'amicable';
+      } else if (!D.embassyStall[i]) {
+        D.embassyStall[i] = 1;
+        ctx.reason({ kind: 'diplo', actor: { type: 'nation', id: nid(tables, a) }, act: 'embassy_stall', target: { type: 'nation', id: nid(tables, b) }, amount: cost });
+      }
+    }
+    if (!why && tariffWarBetween(D, a, b)) why = 'war';
+    if (!why && liveEmbargo(world, a, b)) why = 'embargo';
+    if (why) { D.embassyStall[i] = 0; endEmbassy(ctx, a, b, why); }
+  }
+}
+
 /** relTargetOf(world, tables, a, b) -> Σ of the s.10.1 terms, clamped. */
 export function relTargetOf(world, tables, a, b) {
   const D = world.diplo, nN = world.dims.nNations, i = a * nN + b, week = world.week;
@@ -476,6 +571,7 @@ export function relTargetOf(world, tables, a, b) {
   if (D.wars.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a))) t += DIPLO.WAR;
   if (liveEmbargo(world, a, b)) t += DIPLO.EMBARGO;
   if (D.hegemon >= 0 && a !== D.hegemon && b !== D.hegemon) t += DIPLO.HEGEMON;
+  t += goodwillOf(world, a, b);
   const ctl = world.banks?.controls;
   if (ctl && ((ctl[a] && holds(world, b, a)) || (ctl[b] && holds(world, a, b)))) t += DIPLO.CONTROLS;
   if (D.commissions.some((c) => c.until > week && ((c.debtor === a && c.creditor === b) || (c.debtor === b && c.creditor === a)))) t += DIPLO.COMMISSION;
@@ -500,6 +596,8 @@ export function monthEnd(ctx, w) {
   let second = 0;
   for (let n = 0; n < nN; n++) if (n !== top && out[n] > second) second = out[n];
   D.hegemon = nN > 1 && out[top] > 0 && (out[top] > DIPLO.HEGEMON_NEXT * second || out[top] > DIPLO.HEGEMON_SHARE * total) ? top : -1;
+  // Improve relations: embassies pay and earn goodwill before the targets are read
+  runEmbassies(ctx, w);
   // relations
   const f = 1 - pow(DIPLO.STEP, w);
   for (let a = 0; a < nN; a++) for (let b = a + 1; b < nN; b++) {

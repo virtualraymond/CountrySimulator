@@ -48,7 +48,7 @@ import { meta as popMeta } from '../core/pop/state.js';
 import { regionProspects, pushOf, sailWeeks, yearOf } from '../core/pop/abroad.js';
 import { LAW, MIRROR, LG_IDS, DIPLO, G as IG_IDS_C } from '../core/politics/consts.js';
 import { seaRoute } from '../core/trade/overseas.js';
-import { claimPower, TERRITORY, answerScore } from '../core/politics/diplomacy.js';
+import { claimPower, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
@@ -688,7 +688,15 @@ function agreements(env) {
       .slice(0, 3).map((x) => ({ type: x.type, state: t.states.rows[x.state]?.id ?? null }));
     return { campaign, works, building };
   });
-  return { list, wars, risk: risk.slice(0, 6), warShare: DIPLO.WAR_SHARE, hegemon, sway, answers, thresh: DIPLO.THRESH, intents };
+  // Improve relations: the weekly cost, what an embassy earns, and for each nation whether yours is open, the goodwill it has
+  // earned (both ways) and why a new one is refused (checkEmbassy code) -> the nation card's button
+  const embassy = { cost: embassyCost(w, me), gain: DIPLO.EMBASSY_GAIN, max: DIPLO.EMBASSY_MAX, end: DIPLO.EMBASSY_END_REL, to: {} };
+  for (let b = 0; b < nN; b++) {
+    if (b === me) continue;
+    const on = D.embassy?.[me * nN + b] === 1;
+    embassy.to[nidOf(b)] = { on, goodwill: goodwillOf(w, me, b), stalled: on && D.embassyStall?.[me * nN + b] === 1, blocked: on ? null : checkEmbassy({ world: w, tables: t }, me, b) };
+  }
+  return { list, wars, risk: risk.slice(0, 6), warShare: DIPLO.WAR_SHARE, hegemon, sway, answers, thresh: DIPLO.THRESH, intents, embassy };
 }
 
 /**

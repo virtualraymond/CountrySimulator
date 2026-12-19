@@ -7,7 +7,7 @@ import { NG, NLG, L, SQ, REF, CLOUT, CAMPAIGN, DIPLO } from './consts.js';
 import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory, addUnrest } from './laws.js';
 import { odds, newCampaign, stanceGains } from './campaigns.js';
 import { composeOut } from './unrest.js';
-import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS, checkClaim, addClaim } from './diplomacy.js';
+import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS, checkClaim, addClaim, checkEmbassy, openEmbassy, endEmbassy } from './diplomacy.js';
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
 function nationOf(ctx, cmd) {
@@ -122,6 +122,26 @@ export const COMMANDS = {
     const code = checkPropose(ctx, n, m, kind);
     if (code) return reject(ctx, cmd, code);
     answerProposal(ctx, n, m, kind);
+  },
+
+  /** improveRelations { to }: V3 Improve relations, a one-sided embassy a -> to (core/politics/diplomacy.js runEmbassies). Rejects:
+   *  self, decentralized, exists, relations (already 50+), goodwill (cap reached), war (tariff war), embargo. */
+  improveRelations(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const m = ctx.tables.nations.index.get(cmd.args?.to);
+    if (m === undefined) return reject(ctx, cmd, 'bad_args');
+    const code = checkEmbassy(ctx, n, m);
+    if (code) return reject(ctx, cmd, code);
+    openEmbassy(ctx, n, m);
+  },
+
+  /** recallEmbassy { to }: ends the embassy; the goodwill earned stays. */
+  recallEmbassy(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const m = ctx.tables.nations.index.get(cmd.args?.to);
+    if (m === undefined || m === n) return reject(ctx, cmd, 'bad_args');
+    if (!ctx.world.diplo.embassy[n * ctx.world.dims.nNations + m]) return reject(ctx, cmd, 'none');
+    endEmbassy(ctx, n, m, 'recalled');
   },
 
   /** cancelAgreement { to, kind }: either side. */
