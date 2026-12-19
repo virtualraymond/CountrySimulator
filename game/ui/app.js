@@ -77,9 +77,9 @@ function shellHtml() {
   const nav = groups.map((g) => `<div class="rail-sep" aria-hidden="true"><span>${esc(g)}</span></div>` + SCREENS.filter((s) => onRail(s) && s.group === g)
     .map((s) => `<button type="button" class="rail-b" data-open="${esc(s.id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, 26)}<span class="rail-tip">${esc(s.name)}</span></button><span class="rail-cap" aria-hidden="true">${esc(s.name)}</span>`).join('')).join('');
   const dockB = (id, big) => { const s = screenById(id); if (!s) return '';
-    if (id === 'map') return `<span class="dk-mm"><button type="button" class="dk-b" data-mapmodes title="Map modes" aria-label="Map modes">${screenIcon(s, 30)}<span class="dk-l">Map</span></button><div id="dk-modes"></div></span>`;   // V3: the globe beside the dock opens the map-mode list (ui/map/map.js)
-    if (id === 'building') return `<button type="button" class="dk-b big" data-bar="construction" title="Construction" aria-label="Construction">${screenIcon(s, 56, true)}<span class="dk-l">Build</span></button>`;   // V3: the hammer opens the construction bar along the foot, nothing else
-    return `<button type="button" class="dk-b${big ? ' big' : ''}" data-open="${esc(id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, big ? 56 : 30, big)}<span class="dk-l">${esc(id === 'laws' ? 'Politics' : s.name)}</span></button>`; };
+    if (id === 'map') return `<span class="dk-mm"><button type="button" class="dk-b" data-mapmodes title="Map modes" aria-label="Map modes">${screenIcon(s, 22)}<span class="dk-l">Map</span></button><div id="dk-modes"></div></span>`;   // V3: the globe beside the dock opens the map-mode list (ui/map/map.js)
+    if (id === 'building') return `<button type="button" class="dk-b big" data-bar="construction" title="Construction" aria-label="Construction">${screenIcon(s, 36, true)}<span class="dk-l">Build</span></button>`;   // V3: the hammer opens the construction bar along the foot, nothing else
+    return `<button type="button" class="dk-b${big ? ' big' : ''}" data-open="${esc(id)}" title="${esc(s.name)}" aria-label="${esc(s.name)}">${screenIcon(s, big ? 36 : 22, big)}<span class="dk-l">${esc(id === 'laws' ? 'Politics' : s.name)}</span></button>`; };
   const dock = `<nav id="dock" aria-label="main actions">${dockB(DOCK_SMALL[0], false)}${DOCK_BIG.map((id) => dockB(id, true)).join('')}${dockB(DOCK_SMALL[1], false)}</nav>`;
   return `<div id="world"></div>
     <header id="topbar">
