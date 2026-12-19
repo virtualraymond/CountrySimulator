@@ -498,7 +498,7 @@ registerHooks({
   runCap: (world, b) => (world.fiscal ? world.buildings[b].runCap ?? 1 : 1),
   noteIncome: (world, band, id, amount) => noteIncome(world, band, id, amount),
   noteBuy: (world, s, g, cost) => noteDuty(world, s, g, cost),
-  reliefPerWorker: (world, s, p) => (world.fiscal ? reliefPerWorker(world, s, p) : 0),   // R23: k[poorRelief] x Wf(s) for a covered profession
+  reliefPerWorker: (world, s, p) => (world.fiscal ? reliefPerWorker(world, s, p) : 0),   // the income welfare tops a covered worker up to: k x Wf(s)
   taxActPassed: (ctx, n, tax) => {                                                 // R30: the budget act passed
     if (!ctx.world.fiscal) return;
     const t = taxIndex(tax);

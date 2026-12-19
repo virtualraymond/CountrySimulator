@@ -1,6 +1,7 @@
 // The Social Security institution (Victoria 3 institution_social_security; design/laws-interest-groups.md Welfare): under any
 // Welfare law but No Social Security a nation invests a level in it, from 1 up to a cap its techs raise, and the institution's
-// size moves toward that level. Relief to the jobless, the Welfare part of the wage target and the radicals from job losses
+// size moves toward that level. Welfare payments (every covered worker, employed or jobless, topped up to a share of the
+// wage; fiscal/budget.js reliefByProf), the Welfare part of the wage target and the radicals from job losses
 // scale with the size (V3 institution_modifier: each modifier counts once per institution level).
 //
 // Victoria 3 files this follows:
@@ -97,7 +98,7 @@ export function ssLevel(world, n) {
   return sz <= 0 ? 0 : Math.max(SOCSEC.MIN, Math.min(SOCSEC.MAX, sz));
 }
 
-/** reliefRate(step, level) -> welfare payments a jobless worker draws, as a share of the wage: (0.2 + the law's 0.1 under Old Age Pension) x level. Pure. */
+/** reliefRate(step, level) -> the share of the wage welfare payments top every covered worker up to: (0.2 + the law's 0.1 under Old Age Pension) x level. Pure. */
 export const reliefRate = (step, level) => (step > 0 ? (SOCSEC.WELFARE + (SOCSEC.STEP_WELFARE[step] ?? 0)) * level : 0);
 
 /** reliefK(world, n) -> nation n's relief share of the wage now: reliefRate at its institution level. */

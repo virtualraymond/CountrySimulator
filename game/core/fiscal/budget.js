@@ -10,6 +10,8 @@ import { Wf, noteIncome } from './taxes.js';
 import { hasTreasuryShare, treasuryFrac } from '../finance/shares.js';
 import { BAND } from './consts.js';
 import { reliefK } from './socialSecurity.js';
+import { linesOf } from '../labour/market.js';
+import { labourParams } from '../labour/params.js';
 
 const nid = (ctx, n) => ctx.tables.nations.rows[n]?.id ?? n;
 
@@ -283,22 +285,56 @@ export function reliefCovered(world, step, p) {
   return !!L?.wp?.[p];
 }
 
-/** reliefBase(world, tables, s, step) -> Wf(s) x J_cov(s): the wage base of the relief a step pays in s, J_cov = the jobless of the professions it covers. */
+/** reliefBase(world, tables, s, step) -> Wf(s) x J_cov(s): the jobless part of the welfare a step pays in s at a share of 1, J_cov = the jobless of the professions it covers. */
 export function reliefBase(world, tables, s, step) {
   return Wf(world, tables, s) * people.joblessIn(world, s, (p) => reliefCovered(world, step, p));
 }
 
-/** reliefNeed(world, tables, s) -> k(poorRelief) x reliefBase (weekly): k x Wf(s) x the jobless of the insured professions. */
+/**
+ * reliefByProf(world, tables, k, step, only = -1) -> F64 nS x nP: the weekly welfare payments of each covered profession of
+ * each state (of state only when only >= 0), Victoria 3 welfare payments (concepts_l_english concept_welfare_payments_desc:
+ * "paid by a country to all pops in the workforce that receive wages lower than the defined fraction of the normal wage"):
+ * every covered worker is topped up to k(n) x Wf(s), the jobless by all of it, the employed by what their building line's
+ * wage falls short. k is a share or (n) -> share. Relief is income, not a wage floor: wages and job moves compare wages
+ * alone, so the top-up gives no building a reason to cut pay (V3 BUILDING_WAGES_WELFARE_INCOME_FACTOR guards the same).
+ */
+export function reliefByProf(world, tables, k, step, only = -1) {
+  const nS = world.dims.nStates, nP = world.labour.wp.length, out = new Float64Array(nS * nP), nat = world.states.nation;
+  const kOf = typeof k === 'function' ? k : () => k, T = new Float64Array(nS), cov = new Uint8Array(nS * nP);
+  for (let s = 0; s < nS; s++) {
+    if (only >= 0 && s !== only) continue;
+    const n = nat[s], st = typeof step === 'number' ? step : world.nations.poorRelief[n], kk = kOf(n);
+    if (!(kk > 0) || !(st > 0)) continue;
+    T[s] = kk * Wf(world, tables, s);
+    for (let p = 0; p < nP; p++) if (reliefCovered(world, st, p)) { cov[s * nP + p] = 1; out[s * nP + p] = T[s] * people.joblessGroup(world, s, p); }
+  }
+  let LP = null;
+  for (const bd of world.buildings) {
+    const s = bd.state;
+    if (!(T[s] > 0) || bd.plot || bd.mothballed || bd.closed || !(bd.capacity > 0) || !bd.emp) continue;
+    LP ??= labourParams(tables);
+    const lines = linesOf(tables, LP, bd);
+    for (let l = 0; l < lines.length; l++) {
+      const E = bd.emp[l], g = s * nP + lines[l].p, w = (bd.wage ?? 0) * lines[l].lad;
+      if (E > 0 && cov[g] && w < T[s]) out[g] += (T[s] - w) * E;
+    }
+  }
+  return out;
+}
+
+/** reliefNeed(world, tables, s) -> the week's welfare payments in s at its nation's relief share and Welfare step (reliefByProf). */
 export function reliefNeed(world, tables, s) {
-  const step = world.nations.poorRelief[world.states.nation[s]];
-  const k = reliefK(world, world.states.nation[s]);   // the Social Security institution's relief share (socialSecurity.js)
+  const n = world.states.nation[s], k = reliefK(world, n);   // the Social Security institution's relief share (socialSecurity.js)
   if (!(k > 0)) return 0;
-  return k * reliefBase(world, tables, s, step);
+  const a = reliefByProf(world, tables, k, world.nations.poorRelief[n], s), nP = world.labour.wp.length;
+  let t = 0;
+  for (let p = 0; p < nP; p++) t += a[s * nP + p];
+  return t;
 }
 
 /**
- * reliefPerWorker(world, s, p) -> the reservation wage relief gives profession p in s: k(poorRelief) x Wf(s) when the step
- * in force covers p, else 0 (R23 wage floor; HOOKS.reliefPerWorker; Wf cached in fiscal.wf).
+ * reliefPerWorker(world, s, p) -> the weekly income welfare tops a covered worker of profession p in s up to: k x Wf(s)
+ * when the step in force covers p, else 0 (HOOKS.reliefPerWorker; Wf cached in fiscal.wf). Not a wage floor.
  */
 export function reliefPerWorker(world, s, p) {
   const step = world.nations.poorRelief[world.states.nation[s]];
@@ -342,7 +378,8 @@ export function runCaps(ctx) {
     need[n * N_LINE + LINE.INTEREST] = interestWeek(world, n);
     need[n * N_LINE + LINE.REPAY] = F.pace[n] * world.nations.debt[n];
   }
-  for (let s = 0; s < world.dims.nStates; s++) need[nat[s] * N_LINE + LINE.RELIEF] += reliefNeed(world, tables, s);
+  const rel = reliefByProf(world, tables, (n) => reliefK(world, n)), nPr = world.labour.wp.length;
+  for (let s = 0; s < world.dims.nStates; s++) for (let p = 0; p < nPr; p++) need[nat[s] * N_LINE + LINE.RELIEF] += rel[s * nPr + p];
   for (const site of world.sites ?? []) {
     if (site.done || site.abandoned || site.retool || site.ownerType !== HOLDER.TREASURY) continue;   // a retool site is pre-funded
     const line = site.purpose === 'state' ? LINE.STATE_WORKS : LINE.WORKS;
@@ -366,14 +403,16 @@ export function payBonus(ctx) {
   }
 }
 
-/** payRelief(ctx): weekly, each state: f x k x Wf(s) x J_cov(s), TREASURY -> the insured professions of s, split by their jobless. */
+/** payRelief(ctx): weekly, each state: f x its welfare payments (reliefByProf), TREASURY -> each covered profession of s, its own top-ups. */
 export function payRelief(ctx) {
-  const { world, tables } = ctx, nat = world.states.nation;
+  const { world, tables } = ctx, nat = world.states.nation, nP = world.labour.wp.length;
+  const rel = reliefByProf(world, tables, (n) => reliefK(world, n));
   for (let s = 0; s < world.dims.nStates; s++) {
-    const n = nat[s], amt = levelOf(world, n, LINE.RELIEF) * reliefNeed(world, tables, s);
-    if (!(amt > 0)) continue;
-    const step = world.nations.poorRelief[n];
-    bookSpend(world, n, LINE.RELIEF, people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, { jobless: (p) => reliefCovered(world, step, p) }), s);
+    const n = nat[s], f = levelOf(world, n, LINE.RELIEF);
+    if (!(f > 0)) continue;
+    let paid = 0;
+    for (let p = 0; p < nP; p++) { const amt = f * rel[s * nP + p]; if (amt > 0) paid += people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, { prof: p }); }
+    if (paid > 0) bookSpend(world, n, LINE.RELIEF, paid, s);
   }
 }
 

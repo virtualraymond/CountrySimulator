@@ -160,7 +160,7 @@ test('profit tax: BUILDING -> TREASURY at month end, capped by the building cash
   near(world.nations.treasury[A], tr1);
 });
 
-test('income upper band: OWNERS[n] -> TREASURY[n]; relief need = k x Wf x u x L; reliefPerWorker hook = k x Wf', () => {
+test('income upper band: OWNERS[n] -> TREASURY[n]; relief need >= k x Wf x u x L (plus top-ups of the low paid); reliefPerWorker hook = k x Wf', () => {
   const sim = fresh(), { world } = sim, F = world.fiscal;
   const ctx = ctxOf(sim, 1);
   F.on[A * N_TAX + TAX.INCOME] = 1;
@@ -173,7 +173,7 @@ test('income upper band: OWNERS[n] -> TREASURY[n]; relief need = k x Wf x u x L;
   const H = world.households, nP = T5.professions.rows.length, g = s * nP + 1;    // 10 of 100 Farmhands jobless
   world.labour.supply[g] = 100; H.employed[g] = 90; if (H.onPlot) H.onPlot[g] = 0;
   assert.ok(people.joblessGroup(world, s, 1) >= 10 - 1e-9);
-  near(reliefNeed(world, T5, s), 0.4 * Wf(world, T5, s) * people.joblessIn(world, s));   // parish relief covers every wage profession
+  assert.ok(reliefNeed(world, T5, s) >= 0.4 * Wf(world, T5, s) * people.joblessIn(world, s) - 1e-9);   // parish relief covers every wage profession
   F.wf[s] = Wf(world, T5, s);
   near(HOOKS.reliefPerWorker(world, s, 1), 0.4 * F.wf[s]);
 });

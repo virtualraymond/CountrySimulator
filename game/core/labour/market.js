@@ -438,7 +438,8 @@ export function signals(world, tables, b) {
 }
 
 /**
- * floorOf(world, LP, bd, lines) -> floor_b (s.5.2): max(BW_MIN x w0Fa, relief and law floors ÷ LADDER per line).
+ * floorOf(world, LP, bd, lines) -> floor_b (s.5.2): max(BW_MIN x w0Fa, the law floor ÷ LADDER per line). Welfare is no floor:
+ * Victoria 3 tops up low earners instead (fiscal/budget.js reliefByProf; Raymond, 19 Dec 2026).
  * Raymond, 17 Dec 2026 (evening): no floor tied to peasant income (was 1.1 x plot income, DEPEASANTING s.2; Victoria 3 has
  * none). Peasant income still sets the going wage through people moving: a peasant takes a job only for JOB_SWITCH x
  * the plot income (match), and a worker paid less than the plot leaves for it (separate).
@@ -448,7 +449,7 @@ export function floorOf(world, LP, bd, lines) {
   let f = P10.BW_MIN * (world.labour.w0Fa?.[s] ?? 0);
   for (const x of lines) {
     if (!(x.lad > 0)) continue;
-    const v = Math.max(HOOKS.reliefPerWorker(world, s, x.p), HOOKS.lawWageFloor(world, s, x.p)) / x.lad;
+    const v = HOOKS.lawWageFloor(world, s, x.p) / x.lad;
     if (v > f) f = v;
   }
   return f;
@@ -1128,7 +1129,7 @@ export function payWages(ctx) {
 /**
  * derive(ctx): stage 2i (s.5.9). wage[s, p] = Σ private lines of p: E x bw x LADDER ÷ Σ E (unchanged when nobody is
  * employed; Cottagers keep their plot value, set by setBudgets). Servants keep the P4 step: weekly toward t(D, L) (up
- * by RISE of the gap, down at once), the 1.5 x Hands cap, then max(., 0.99 x wageMonth, relief).
+ * by RISE of the gap, down at once), the 1.5 x Hands cap, then max(., 0.99 x wageMonth).
  */
 export function derive(ctx) {
   const { world, tables } = ctx;
@@ -1153,7 +1154,7 @@ export function derive(ctx) {
     let w2 = w;
     if (t > w) w2 = w + RISE * (t - w); else if (t < w) w2 = t;
     if (LP.svCap >= 0 && L.wage[o + LP.svCap] > 0) w2 = Math.min(w2, Math.max(SERVANT_CAP_MULT * L.wage[o + LP.svCap], w));
-    w2 = Math.max(w2, STICKY * L.wageMonth[g], HOOKS.reliefPerWorker(world, s, LP.sv));
+    w2 = Math.max(w2, STICKY * L.wageMonth[g]);
     L.wage[g] = w2;
     const noted = L.noted[g];
     if (noted > 0 ? Math.abs(w2 / noted - 1) >= WAGE_NOTE : w2 > 0) {
