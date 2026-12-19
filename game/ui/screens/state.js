@@ -414,7 +414,11 @@ function bThumb(type, size, label) {
 /** lvBadge(built, queued) -> Victoria 3's level count on a building picture: levels built, then "/ levels queued or under construction" (dim). */
 const lvBadge = (built, q) => `${esc(built)}${q > 0 ? `<small>/${esc(num(q, q < 10 && q !== Math.trunc(q) ? 1 : 0))}</small>` : ''}`;
 
-/** siteCard(t, it, ctx) -> one V3-style card: name strip, tile with level badge, profit, method icons, income / expenses, "+", staff bar. */
+/** v3Money(v, ex) -> Victoria 3's card figure: "£ 30.9", green when positive, red when negative, no arrow. */
+const v3Money = (v, ex) => (ok(v) ? `<span class="num ${v < 0 ? 'pf-neg' : 'pf-pos'}"${ex ? ` data-explain="${esc(ex)}" tabindex="0"` : ''}>£ ${esc(money(Math.abs(v)).replace(/^£/, ''))}</span>` : `<span class="na">—</span>`);
+
+/** siteCard(t, it, ctx) -> one Victoria 3 state-panel card: name tab; square picture with levels top-left, profit top-right, round
+ *  method plates down the right edge and a status pill at its foot; an inset box with income and expenses and a round "+"; the staff bar. */
 function siteCard(t, it, { A, own, under, known, site }) {
   const lvl = ok(it.levels) ? num(it.levels, it.levels < 10 && it.levels !== Math.trunc(it.levels) ? 1 : 0) : '—';
   const badge = lvBadge(lvl, under);
@@ -423,21 +427,23 @@ function siteCard(t, it, { A, own, under, known, site }) {
   const perW = ok(it.profit) && ok(emp) && emp > 0 ? it.profit / (emp * 1000) : null;
   const inc = A.bRevenue?.[it.i], exp = ok(A.bWages?.[it.i]) ? (A.bWages[it.i] ?? 0) + (A.bInputs?.[it.i] ?? 0) : null;
   const m = t.all?.find((q) => q.id === it.method);
-  const ms = site?.pms?.length ? pmPlates(site.pms, { size: 13, count: false })   // V3: one plate per method group
-    : m ? `<span class="bc-m" title="${esc(m.name)} (production method in use)">${icon(m.pm ?? m.art, { size: 22, label: m.name })}</span>` : '';
-  const empTxt = hasStaff ? `${kHeads(emp)} / ${kHeads(need)}` : it.plot ? 'family plots' : '—';
+  const ms = site?.pms?.length ? pmPlates(site.pms, { size: 18, count: false })   // V3: one plate per method group
+    : m ? `<span class="pms"><span class="pm" title="${esc(m.name)} (production method in use)">${icon(m.pm ?? m.art, { size: 18, label: m.name })}</span></span>` : '';
+  const empTxt = hasStaff ? (emp >= need * 0.995 ? kHeads(emp) : `${kHeads(emp)} / ${kHeads(need)}`) : it.plot ? 'family plots' : '—';
   const off = !own || t.type === 'plots' || !t.domestic;
   const why = !own ? 'foreign state: you cannot build here' : t.type === 'plots' ? 'subsistence farming grows by itself' : `Build one more ${t.name} level in ${it.stateName}`;
   const mark = it.closed ? 'closed' : it.mothballed ? 'mothballed' : it.strike ? 'on strike' : it.short ? 'short of inputs' : '';
+  const plus = off ? plannerBtn('bc-plus', '+', why, { type: t.type, state: it.sid, plan: true }, off)
+    : `<button type="button" class="bc-plus" data-build-direct="${esc(JSON.stringify({ type: t.type, state: it.sid }))}" title="Build one more level here">+</button>`;
   return `<div class="bc${it.closed ? ' closed' : ''}" data-b="${esc(it.id)}">`
+    + `<span class="bc-h" title="${esc(t.name)}">${esc(t.name)}</span>`
     + `<button type="button" class="bc-card" data-open-building="${esc(it.id)}" title="open the ${esc(t.name)} page${mark ? ` (${mark})` : ''}">`
-    + `<span class="bc-h">${esc(t.name)}</span>`
-    + `<span class="bc-art">${bThumb(t.type, 64, t.name)}<b class="bc-lv" data-explain="buse:${esc(it.id)}">${badge}</b>`
-    + `<span class="bc-pf">${arrowMoney(it.profit, `bprofit:${it.id}`)}<small class="num" title="profit a week per worker">${perW == null ? '—' : esc(money(perW))}/worker</small></span>`
-    + `<span class="bc-ms">${ms}</span>${mark ? `<i class="bc-st">${esc(mark)}</i>` : ''}</span>`
-    + `<span class="bc-ie"><span class="pf-pos" title="income this week">+${esc(ok(inc) ? money(inc) : '—')}</span><span class="pf-neg" title="expenses this week: wages and inputs">${MINUS}${esc(exp == null ? '—' : money(exp))}</span></span></button>`
-    + `<div class="bc-row">${off ? plannerBtn('bc-plus', '+', why, { type: t.type, state: it.sid, plan: true }, off) : `<button type="button" class="bc-plus" data-build-direct="${esc(JSON.stringify({ type: t.type, state: it.sid }))}" title="Build one more level here">+</button>`}`
-    + `<span class="bc-bar" data-explain="bstaff:${esc(it.id)}" title="staff employed / needed"><i style="width:${(fill * 100).toFixed(1)}%"></i><b>${esc(empTxt)}</b></span></div></div>`;
+    + `<span class="bc-art">${bThumb(t.type, 96, t.name)}<b class="bc-lv" data-explain="buse:${esc(it.id)}">${badge}</b>`
+    + `<span class="bc-pf" title="profit this week${perW == null ? '' : `; ${money(perW)} a worker`}">${v3Money(it.profit, `bprofit:${it.id}`)}</span>`
+    + `<span class="bc-ms">${ms}</span>${mark ? `<i class="bc-st">${esc(mark)}</i>` : ''}</span></button>`
+    + `<div class="bc-ie"><span class="bc-iev"><span class="pf-pos" title="income this week">£ +${esc(ok(inc) ? money(inc).replace(/^£/, '') : '—')}</span>`
+    + `<span class="pf-neg" title="expenses this week: wages and inputs">£ ${MINUS}${esc(exp == null ? '—' : money(exp).replace(/^£/, ''))}</span></span>${plus}</div>`
+    + `<span class="bc-bar" data-explain="bstaff:${esc(it.id)}" title="staff employed / needed"><i style="width:${(fill * 100).toFixed(1)}%"></i><b>${esc(empTxt)}</b></span></div>`;
 }
 
 /** newCard(type, name, x) -> a card for a building not yet open in this state (its first levels under way or queued): V3 shows it greyed with
@@ -446,18 +452,18 @@ function newCard(type, name, x, sid) {
   const f = ok(x.frac) ? Math.max(0, Math.min(1, x.frac)) : 0;
   const txt = x.place != null && !ok(x.frac) ? 'waiting in the construction queue' : x.stall > 0 ? `stalled ${num(x.stall)} wk` : `${pct(f)} built${ok(x.weeks) ? ` · ${num(x.weeks)} wk` : ''}`;
   return `<div class="bc bc-new" data-b="new:${esc(type)}">`
+    + `<span class="bc-h" title="${esc(name)}">${esc(name)}</span>`
     + `<button type="button" class="bc-card" data-open="building" data-args="${esc(JSON.stringify({ building: `new:${type}@${sid}` }))}" title="${esc(name)}: being built here. Open its page">`
-    + `<span class="bc-h">${esc(name)}</span>`
-    + `<span class="bc-art">${bThumb(type, 64, name)}<b class="bc-lv" title="0 levels built / ${esc(num(x.size))} queued or under construction">${lvBadge('0', x.size)}</b>`
+    + `<span class="bc-art">${bThumb(type, 96, name)}<b class="bc-lv" title="0 levels built / ${esc(num(x.size))} queued or under construction">${lvBadge('0', x.size)}</b>`
     + `<span class="bc-ms"></span><i class="bc-st">${icon('crane', { size: 12 })}being built</i></span></button>`
-    + `<div class="bc-row"><span class="bc-bar" title="work done on its first levels"><i style="width:${(f * 100).toFixed(1)}%"></i><b>${esc(txt)}</b></span></div></div>`;
+    + `<span class="bc-bar bc-bar-new" title="work done on its first levels"><i style="width:${(f * 100).toFixed(1)}%"></i><b>${esc(txt)}</b></span></div>`;
 }
 
 /** urbanRow(t, it, ctx) -> one compact line of the Urban strip: icon, name, level, profit, staff. */
 function urbanRow(t, it, { under }) {
   const lvl = ok(it.levels) ? num(it.levels, it.levels < 10 && it.levels !== Math.trunc(it.levels) ? 1 : 0) : '—';
-  return `<button type="button" class="ub" data-open-building="${esc(it.id)}" title="open the ${esc(t.name)} page">${icon(`b-${t.type}`, { size: 26, label: t.name })}<span class="ub-n">${esc(t.name)}</span>`
-    + `<b class="ub-l" title="levels built${under > 0 ? ` / ${num(under)} queued or under construction` : ''}">${lvBadge(lvl, under)}</b>${arrowMoney(it.profit, `bprofit:${it.id}`)}`
+  return `<button type="button" class="ub" data-open-building="${esc(it.id)}" title="open the ${esc(t.name)} page">${icon(`b-${t.type}`, { size: 26, label: t.name })}<span class="ub-n">${esc(t.name)} <small>size:</small> <b class="ub-l" title="levels built${under > 0 ? ` / ${num(under)} queued or under construction` : ''}">${lvBadge(lvl, under)}</b></span>`
+    + `<span></span>${v3Money(it.profit, `bprofit:${it.id}`)}`
     + `<span class="ub-s" title="staff employed / needed">${icon('worker', { size: 13 })}${esc(ok(it.emp) && ok(it.need) && it.need > 0 ? `${kHeads(it.emp)} / ${kHeads(it.need)}` : '—')}</span></button>`;
 }
 
