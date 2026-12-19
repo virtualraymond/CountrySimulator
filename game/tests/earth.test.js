@@ -22,6 +22,7 @@ test('Real Earth opens independently with complete country starts and reloads', 
   assert.equal(tables.nations.rows.length, 130);
   for (const n of tables.nations.rows) {
     assert.ok(n.playable);
+    assert.deepEqual(new Set(Object.keys(n.laws)), new Set(tables.laws.rows.map(law => law.group)));
     const states = tables.states.rows.filter(s => s.nation === n.id);
     assert.deepEqual(states.filter(s => s.capital).map(s => s.id), [n.capital]);
     assert.ok(Math.abs(n.pop - states.reduce((a,s) => a+s.pop,0)) < 1e-6);
