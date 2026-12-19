@@ -511,7 +511,7 @@ export function plannerHtml(ctx, q, view) {
     : 'Refused: ' + reason(result.reason)) : order.kind === 'state_build' ? 'Ordered: joins the construction queue when the week runs' : 'Order sent: it takes effect when the next week runs');
   const receipt = !order ? '' : `<article class="pn-receipt${result && !result.accepted ? ' bad' : ''}" role="status">${icon(result?.accepted ? 'check' : result ? 'warning' : 'timer', { size: 15 })}<strong>${esc(status)}</strong>
     <span class="pn-dim">${esc(order.label)}</span><button type="button" class="pn-x" data-plan-action="reset" title="Hide" aria-label="Hide">${icon('cross', { size: 12 })}</button></article>`;
-  return `<div class="pn-wrap"><section class="pn"><div class="pn-main">${heroHtml(ctx, q, view)}${receipt}${statesHtml(ctx, q, view)}${notesHtml(ctx, q, view)}${queueLine(q)}</div></section></div>`;
+  return `<div class="pn-wrap"><section class="pn"><div class="pn-main">${heroHtml(ctx, q, view)}${statesHtml(ctx, q, view)}${notesHtml(ctx, q, view)}${queueLine(q)}${receipt}</div></section></div>`;
 }
 
 // ---- styles, injected once (the market screen's way)
@@ -564,7 +564,8 @@ const CSS = `
 .pn-open { display: grid; gap: 6px } .pn-fixes button, .pn-open .pn-line button { min-height: 26px; padding: 2px 9px; font-size: 12px }
 .pn-facts { gap: 6px 14px } .pn-facts span { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--dim) } .pn-facts b { color: var(--ink) }
 /* the last order, one quiet line */
-.pn-receipt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 8px; background: #2c3a2a; border: 1px solid #5d8a4f; border-radius: 4px; font-size: 12.5px }
+/* last in the panel and sticky at its bottom edge: it floats in view without pushing the state table down */
+.pn-receipt { position: sticky; bottom: 6px; z-index: 2; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 8px; background: #2c3a2a; border: 1px solid #5d8a4f; border-radius: 4px; font-size: 12.5px; box-shadow: 0 2px 10px #000a }
 .pn-receipt.bad { background: #3a2a28; border-color: var(--neg) } .pn-receipt strong { font-weight: 600 }
 .pn button.pn-x { margin-left: auto; min-height: 0; width: 22px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center }
 /* under the table: investors, subsidy, queue line */
