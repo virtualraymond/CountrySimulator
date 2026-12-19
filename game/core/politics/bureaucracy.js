@@ -20,6 +20,8 @@ import { HOLDER } from '../money.js';
 import { eduStep, typesOf, effOf, PUB, EXAMINED } from '../progress/public.js';
 import { fx as principleFx, fxLines } from './principles.js';
 import * as people from '../people.js';
+import { levelRange as schoolRange } from '../progress/schools.js';
+import { lawStep as labourStep, levelRange as workplaceRange } from './workplace.js';
 
 export const BUR = Object.freeze({
   BASE: 100,                 // country_bureaucracy_add
@@ -71,11 +73,18 @@ export function nationPeople(world, tables, n) {
 
 /**
  * INSTITUTIONS: the registry of V3 institutions that cost Bureaucracy per investment level. Another institution (Social Security,
- * Workplace Safety, Health System) adds one entry: { id, level(world, n) -> its investment level, costMult(world, n) -> { mult, lines } }.
- * Used Bureaucracy and the hover lines sum over it.
+ * Workplace Safety, Health System) adds one entry: { id, level(world, n) -> its investment level, costMult(world, n) -> { mult, lines },
+ * range(world, n) -> [min, max] investment level its law allows, cmd: the command that sets it ({ level }), score: its V3 AI score
+ * (common/ai_strategies/00_default_strategy.txt, 10 for each) }. Used Bureaucracy and the hover lines sum over it; the AI's
+ * institution step (core/ai/treasury.js) chooses among it.
  */
+const NONE = Object.freeze({ mult: 0, lines: [] });
 export const INSTITUTIONS = [
-  { id: 'schools', level: (world, n) => world.schools?.level?.[n] ?? 0, costMult: (world, n) => costMultOf(world, n) },
+  { id: 'schools', level: (world, n) => world.schools?.level?.[n] ?? 0, costMult: (world, n) => costMultOf(world, n),
+    range: (world, n) => schoolRange(eduStep(world, n)), cmd: 'set_schools', score: 10 },
+  // institution_workplace_safety (core/politics/workplace.js): no V3 cost modifier names it
+  { id: 'workplace', level: (world, n) => world.workplace?.level?.[n] ?? 0, costMult: () => NONE,
+    range: (world, n) => workplaceRange(labourStep(world, n)), cmd: 'set_workplace_safety', score: 10 },
 ];
 
 /** costMultOf(world, n) -> { mult, lines }: the Schools institution's cost multiplier: Religious Schools -0.2 or Private Schools -0.4, plus the Advanced research principle. */
