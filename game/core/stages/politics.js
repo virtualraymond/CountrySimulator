@@ -60,7 +60,7 @@ export function initPolitics(world, tables) {
     researchMult: f64(nN, 1), campaignCostMult: f64(nN, 1), stateTaxMult: f64(nS, 1), bondRefuseUntil: new Int32Array(nN),
     moodOut: f64(nN * 4, 1), moodOffer: f64(nN * 4, 1), weekOutput: f64(nN), spent: f64(nN),
     campaign: Array(nN).fill(null), promises: [], memory: [], stanceMods: [], orgMods: [], orgMult: [], enactFired: [], mods: [], unrestAdds: [], priceCap: [],
-    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null), lawLayout: 2,   // saves/migrations.js remapLaws19Dec
+    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null), lawLayout: 3,   // saves/migrations.js remapLaws19Dec
     rev: new Int8Array(nN), revCool: new Int32Array(nN), boycott: new Uint8Array(nN), defiantCool: new Int32Array(nN * NG),
     grainRing: f64(nS * 60), grainPos: 0, grainYear: f64(nN * 4), grainN: 0, rwYear: f64(nN * nP * 4), rwN: 0,
     rwHist: f64(nS * 4, 1), profRing: f64(nN * 24), worksRing: f64(nN * 12), months: 0,

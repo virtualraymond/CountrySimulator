@@ -62,13 +62,33 @@ const LAW_REMAP_19DEC = Object.freeze({ 6: [0, 1, 1, 3], 8: [0, 1, 2, 2], 10: [1
 const ROWS_19DEC = Object.freeze({ 6: [0, 4], 8: [8, 4], 10: [10, 3] });   // [lg, old step count] -> old law rows
 
 /**
- * remapLaws19Dec(world) -> names remapped. A save with no politics.lawLayout predates the rework: its law steps (P.law and
- * the nations mirrors), campaign and promise steps and law-row indices (calc, demand, stanceMods) are carried to the new
- * steps; a step that no longer exists goes to its nearest. Run before fillMissing fills lawLayout.
+ * remapLaws19Dec(world) -> names remapped. A save with no politics.lawLayout predates the rework, one at layout 2 predates
+ * the removal of Public housing (19 Dec 2026, Raymond: it did nothing; its holders go to Rent controls): its law steps
+ * (P.law and the nations mirrors), campaign and promise steps and law-row indices (calc, demand, stanceMods) are carried
+ * to the new steps; a step that no longer exists goes to its nearest. Run before fillMissing fills lawLayout.
  */
 export function remapLaws19Dec(world) {
   const P = world.politics, nN = world.dims?.nNations;
-  if (!P || P.lawLayout !== undefined || !(nN > 0) || !P.law) return [];
+  if (!P || P.lawLayout >= 3 || !(nN > 0) || !P.law) return [];
+  if (P.lawLayout === undefined) remapRows(world, P, nN);
+  // layout 2 -> 3: Housing (law group 15) loses Public housing (step 3, law row 55): its holders go to Rent controls
+  const NLG15 = 16, h = world.nations?.housing;
+  for (let n = 0; n < nN; n++) if (P.law[n * NLG15 + 15] === 3) P.law[n * NLG15 + 15] = 2;
+  if (h) for (let n = 0; n < nN; n++) if (h[n] === 3) h[n] = 2;
+  for (const c of P.campaign ?? []) if (c && c.lg === 15 && c.target === 3) c.target = 2;
+  for (const pr of P.promises ?? []) if (pr.lg === 15 && pr.step === 3) pr.step = 2;
+  for (const m of P.stanceMods ?? []) if (m.step === 55) m.step = 54;
+  if (P.demand) for (let i = 0; i < P.demand.length; i++) if (P.demand[i] === 55) P.demand[i] = 54;
+  if (P.calc && P.calc.length % 56 === 0) {
+    const nb = P.calc.length / 56, c = new P.calc.constructor(nb * 55);
+    for (let b = 0; b < nb; b++) for (let r = 0; r < 55; r++) c[b * 55 + r] = P.calc[b * 56 + r];
+    P.calc = c;
+  }
+  P.lawLayout = 3;
+  return ['politics.law'];
+}
+
+function remapRows(world, P, nN) {
   const NLG = 16, mirror = { 6: 'poorRelief', 8: 'immigration', 10: 'press' };
   const step = (lg, s) => LAW_REMAP_19DEC[lg]?.[s] ?? s;
   for (let n = 0; n < nN; n++) for (const lg of [6, 8, 10]) P.law[n * NLG + lg] = step(lg, P.law[n * NLG + lg]);
@@ -86,8 +106,6 @@ export function remapLaws19Dec(world) {
     P.calc.fill(127);
     for (let b = 0; b < nb; b++) for (let r = 0; r < 56; r++) P.calc[b * 56 + rowMap[r]] = old[b * 56 + r];
   }
-  P.lawLayout = 2;
-  return ['politics.law'];
 }
 
 /** MIGRATIONS[n]: (envelope at version n, tables) -> envelope at version n + 1. Empty at v2 release. */

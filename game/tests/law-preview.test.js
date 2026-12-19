@@ -32,7 +32,7 @@ async function aurelith() {
 }
 
 const LAW_STEPS = { tariff: 3, poor_relief: 4, land_reform: 4, education: 4, public_spending: 3, press: 4, immigration: 3,
-  monetary_standard: 4, economic_system: 4, housing: 4 };
+  monetary_standard: 4, economic_system: 4, housing: 3 };
 
 test('every step of the money law groups: finite deltas, net = their sum, enactment and approval for the player', async () => {
   const { detail } = await aurelith();
@@ -61,4 +61,17 @@ test('previewHtml: net, enactment and approval lines; empty for nothing', () => 
   assert.doesNotMatch(html, /Leagues:/);
   assert.equal(previewHtml(null, igs), '');
   assert.equal(previewHtml({ lines: [], enact: null, approval: {} }, igs), '');
+});
+
+test('old saves: Public housing (removed 19 Dec 2026) goes to Rent controls; law rows and calc follow', async () => {
+  const { remapLaws19Dec } = await import('../saves/migrations.js');
+  const nN = 2, P = { lawLayout: 2, law: new Uint8Array(nN * 16), calc: new Int8Array(nN * 2 * 56).fill(1), demand: Int16Array.from([55, 3]),
+    stanceMods: [{ step: 55 }], campaign: [{ lg: 15, target: 3 }, null], promises: [] };
+  P.law[15] = 3; P.law[16 + 15] = 1;
+  const world = { dims: { nNations: nN }, politics: P, nations: { housing: Int8Array.from([3, 1]) } };
+  assert.deepEqual(remapLaws19Dec(world), ['politics.law']);
+  assert.equal(P.law[15], 2); assert.equal(P.law[31], 1); assert.deepEqual([...world.nations.housing], [2, 1]);
+  assert.equal(P.campaign[0].target, 2); assert.equal(P.stanceMods[0].step, 54); assert.deepEqual([...P.demand], [54, 3]);
+  assert.equal(P.calc.length, nN * 2 * 55); assert.equal(P.lawLayout, 3);
+  assert.deepEqual(remapLaws19Dec(world), []);
 });

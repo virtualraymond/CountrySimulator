@@ -56,7 +56,7 @@ export const POP = Object.freeze({
 });
 
 /** Housing law steps (nations.housing). */
-export const HOUSING = Object.freeze({ NONE: 0, CODES: 1, RENT_CONTROL: 2, PUBLIC: 3 });
+export const HOUSING = Object.freeze({ NONE: 0, CODES: 1, RENT_CONTROL: 2 });
 
 /** Start age mix (child / work / old), s.2. */
 export const MIX_FAMILY = Object.freeze([0.37, 0.56, 0.07]);
