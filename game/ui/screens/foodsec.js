@@ -16,8 +16,6 @@ import { POP } from '../../core/pop/params.js';
 import { HARVEST } from '../../core/events/harvest.js';
 
 export const FOOD_NEED = 'staple_food';
-/** A good is short in the filtered states when its supply is under this share of its demand (worker/famine.js uses the same 0.98). */
-export const SHORT_AT = 0.98;
 export const FAMINE_TIP = `A Famine is the result of a large part of the population in a state suffering from starvation. It is primarily a political classification: the people suffer from starvation whether or not a famine is declared, but a famine opens laws and decisions that a state in plain hunger does not. A famine is declared in a state if at least ${Math.round(POP.FAM_SHARE * 100)}% of the population is starving and at least ${Math.round(POP.FAM_SEVERE * 100)}% is suffering from severe starvation. Starving: food security under ${Math.round(POP.STARVE * 100)}%. Severe starvation: under ${Math.round(POP.SEVERE * 100)}%. Starvation cuts births and raises deaths.`;
 
 const lower = (s) => String(s ?? '').toLowerCase();
@@ -68,7 +66,6 @@ export function foodSecModel({ tables = null, snap = null, statik = null, me = 0
   for (let s = 0; s < nS; s++) {
     let people = 0;
     if (head) for (let p = 0; p < nP; p++) people += head[s * nP + p] || 0;
-    else if (okn(statik?.statePop?.[s])) people = statik.statePop[s];
     if (!(people > 0)) continue;
     const starve = A.starveS?.[s] ?? 0, severe = A.severeS?.[s] ?? 0;
     states.push({ s, id: sids[s], name: sname(s), nation: sn[s], people, starve, severe, famine: A.famineS?.[s] > 0 ? 1 : 0, fed: A.fed?.[s] });
@@ -80,17 +77,19 @@ export function foodSecModel({ tables = null, snap = null, statik = null, me = 0
   const sel = stateId ? pool.filter((x) => x.id === stateId) : pool;
   const nations = [...new Set(states.map((x) => x.nation))].sort((a, b) => (a === me ? -1 : b === me ? 1 : String(nat(a)).localeCompare(String(nat(b))))).map((n) => ({ n, name: nat(n) }));
   const goods = stapleGoods(tables);
-  // goods table: price = demand-weighted mean over the filtered states' markets; sell = supply, buy = demand (snapshot per state x good)
+  // goods table: price = demand-weighted mean over the filtered states' markets; sell = supply, buy = demand (snapshot per state x good);
+  // short = rationed (A.band +1, every stock in the state empty) in at least one filtered state: the test the Market screen uses
   const rows = goods.map((g) => {
     const gi = gids.indexOf(g.id);
-    let sell = 0, buy = 0, pw = 0, pn = 0, pu = 0, px = 0;
+    let sell = 0, buy = 0, pw = 0, pn = 0, pu = 0, px = 0, ration = 0;
     if (gi >= 0 && A.price) for (const x of sel) {
       const i = x.s * nG + gi, d = A.demand?.[i] ?? 0;
       sell += A.supply?.[i] ?? 0; buy += d;
+      if ((A.band?.[i] ?? 0) > 0) ration++;
       if (okn(A.price[i])) { pw += d; pn += d * A.price[i]; pu++; px += A.price[i]; }
     }
     const price = pw > 0 ? pn / pw : pu > 0 ? px / pu : null;
-    return { id: g.id, name: g.name, price, sell, buy, balance: sell - buy, short: buy > 0 && sell < buy * SHORT_AT };
+    return { id: g.id, name: g.name, price, sell, buy, balance: sell - buy, short: ration > 0, priced: buy > 0 && sell < buy * 0.98 && !(ration > 0) };
   });
   // contribution: what the households of the filtered states bought of each good (worker 'foodsec' detail, households' own orders filled).
   // No purchases read yet (first week, older worker): the bar says so rather than guess.
@@ -144,13 +143,13 @@ function tableHtml(m) {
     const sign = r.balance < 0 ? '▼ ' : r.balance > 0 ? '▲ ' : '';
     return `<tr class="fs-row" ${nav('good', { good: r.id, ...(m.filter.state ? { state: m.filter.state } : {}) })} role="link" tabindex="0" title="${esc(`Open ${r.name}`)}">`
       + `<td class="fs-g">${gicon(r.id, r.name)}<span>${esc(r.name)}</span></td>`
-      + `<td class="n" title="${tip(['Demand-weighted mean price over the markets of the states shown', 'Base price 1.0 is the 1836 mean'])}">${okn(r.price) ? esc(money(r.price)) : '—'}</td>`
-      + `<td class="${r.short ? 'tn tn-neg' : 'fs-dim'}" title="${tip([r.short ? `Supply (${qtyText(r.sell)}) is under ${Math.round(SHORT_AT * 100)}% of demand (${qtyText(r.buy)}) a week` : 'Supply meets demand'])}">${r.short ? `${icon('warning', { size: 13 })}Shortage` : 'No Shortage'}</td>`
+      + `<td class="n" title="${tip(['Average price: the mean over the markets of the states shown, weighted by what each wants', 'Each state\'s own base price differs; see Local Prices on the good for the rise or fall against base'])}">${okn(r.price) ? esc(money(r.price)) : '—'}</td>`
+      + `<td class="${r.short ? 'tn tn-neg' : 'fs-dim'}" title="${tip([r.short ? 'Rationed: every stock in at least one of these states is empty' : r.priced ? `Orders unfilled while stock remains (priced out): ${qtyText(r.sell)} offered against ${qtyText(r.buy)} wanted a week` : 'Every order is filled'])}">${r.short ? `${icon('warning', { size: 13 })}Shortage` : r.priced ? 'Priced out' : 'No Shortage'}</td>`
       + `<td class="n tn tn-${tone}" title="${tip([`Sell ${qtyText(r.sell)} minus buy ${qtyText(r.buy)} a week`])}">${sign}${esc(qtyText(Math.abs(r.balance)))}${bar}</td>`
       + `<td class="n" title="Goods offered for sale a week">${esc(qtyText(r.sell))}</td><td class="n" title="Goods wanted a week">${esc(qtyText(r.buy))}</td></tr>`;
   }).join('');
   return `<table class="fs-t kt"><caption>Staple Food consists of the following substitutable goods</caption>`
-    + `<thead><tr><th>Good</th><th class="n" title="Price per unit">Price</th><th>Shortage</th><th class="n" title="Sell minus buy orders">Balance</th><th class="n" title="Sell orders: goods offered a week">Sell</th><th class="n" title="Buy orders: goods wanted a week">Buy</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="fs-dim">${icon('info', { size: 13 })}No staple goods.</td></tr>`}</tbody></table>`;
+    + `<thead><tr><th>Good</th><th class="n" title="Average price per unit over the states shown, weighted by demand">Avg price</th><th>Shortage</th><th class="n" title="Sell minus buy orders">Balance</th><th class="n" title="Sell orders: goods offered a week">Sell</th><th class="n" title="Buy orders: goods wanted a week">Buy</th></tr></thead><tbody>${rows || `<tr><td colspan="6" class="fs-dim">${icon('info', { size: 13 })}No staple goods.</td></tr>`}</tbody></table>`;
 }
 
 function contributionHtml(m) {

@@ -154,23 +154,8 @@ export function levelFlow(ctx, { good, dir, level }) {
 
 const own = (store, me) => (store.static?.stateNation ?? []).map((n, s) => (n === me ? s : -1)).filter((s) => s >= 0);
 
-/**
- * crossBorder(store, me) -> one entry per live route that crosses your border: { g (good index), dir: 'out' | 'in', qty, value, other, route }.
- * qty is the route's smoothed actual shipments a week (snapshot `shipped`), never the flow its traders ask for; value prices it in your own
- * state at that end. A route between two of your own states is domestic trade, not an export (V3: exports leave the market).
- */
-export function crossBorder(store, me) {
-  const sn = store.static?.stateNation ?? [], A = store.snap?.arrays ?? {}, nG = store.static?.ids?.goods?.length ?? 0;
-  const out = [];
-  for (const r of store.snap?.trade?.routes ?? []) {
-    if (r.blocked || !(r.shipped > 0)) continue;
-    const srcMine = r.src >= 0 && sn[r.src] === me, dstMine = r.dst >= 0 && sn[r.dst] === me;
-    if (srcMine === dstMine) continue;
-    const at = srcMine ? r.src : r.dst;
-    out.push({ g: r.good, dir: srcMine ? 'out' : 'in', qty: r.shipped, value: r.shipped * (A.price?.[at * nG + r.good] ?? 0), other: srcMine ? r.dst : r.src, route: r });
-  }
-  return out;
-}
+import { crossBorder } from './crossborder.js';
+export { crossBorder };  // lives in crossborder.js so market.js can use it without an import cycle
 
 /** partnerOf(store, tables, x) -> { key, label, href } for a route's far end: its nation, or the overseas region. */
 function partnerOf(store, tables, x) {

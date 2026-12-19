@@ -131,7 +131,7 @@ const A = {
   'ai-lead': ['blue', 'flag', (a, N) => `${N.nation(a.nation)} takes a new course`, () => [L.diplomacy], false],
   'event-card': ['blue', 'cards', (a, N) => (N.notMe?.(a.nation) ? `${N.nation(a.nation)} faces a decision: ${N.event(a.event)}` : `A decision is waiting: ${N.event(a.event)}`), () => [], false],
   // forecasts (worker/forecast.js; bible s.17): amber with the timer icon, edge-triggered
-  'shortage-forecast': ['amber', 'timer', (a, N) => `${N.good(a.good)} in ${N.state(a.state)} is on course for the price ceiling in about ${num(a.weeks, 0)} week${a.weeks === 1 ? '' : 's'}`,
+  'shortage-forecast': ['amber', 'timer', (a, N) => `${N.good(a.good)} in ${N.state(a.state)} is on course to be rationed (every stock in the state empty) in about ${num(a.weeks, 0)} week${a.weeks === 1 ? '' : 's'}`,
     (a) => [{ screen: 'market', args: { good: a.good }, label: 'Good card', icon: 'market' }, st(a), L.trade]],
   'debt-nearing': ['amber', 'timer', (a, N) => `Debt in ${N.nation(a.nation)} is ${pct(a.debt_output)} of yearly output: a tax crisis comes at 80%`, () => [L.debt, L.budget]],
   'service-nearing': ['amber', 'timer', (a, N) => `Debt service takes ${pct(a.service_share)} of ${N.nation(a.nation)}'s revenue: default comes at 40%`, () => [L.debt, L.budget]],

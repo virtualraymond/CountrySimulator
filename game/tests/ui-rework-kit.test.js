@@ -114,3 +114,12 @@ test('history rings: 52 weeks per building and field, late buildings read null b
   assert.throws(() => hist.series({ field: 'bProfit', index: 3 }), /outside/);
   assert.ok(hist.info().fields.includes('bMade')); assert.deepEqual([...BUILDING_FIELDS], ['bProfit', 'bMade', 'bEmp']); assert.equal(WEEKS, 52);
 });
+
+test('price bands: priceTone and vsBase use the one fmt.js band set (0.75 / 0.9 / 1.15 / 1.3), as the map does', async () => {
+  const { band } = await import('../ui/kit/fmt.js');
+  const { vsBase } = await import('../ui/kit/pricetip.js');
+  for (const r of [0.5, 0.75, 0.85, 0.9, 1, 1.1, 1.15, 1.2, 1.3, 2]) {
+    assert.equal(priceTone(r * 10, 10), band(r).k, `tone at ${r}`);
+    assert.match(vsBase(r * 10, 10), new RegExp(`px-${band(r).k}`), `vsBase at ${r}`);
+  }
+});

@@ -3,7 +3,7 @@
 // (the colour always comes with the arrow and the percentage). Pure HTML strings (Node-testable); styles are in theme.css (.pc).
 //
 //   priceText(v)                        '£5.20' under £10, '£12.0' under £100, then money(): '£240', '£1.2k'
-//   priceTone(price, base)              'cheap' | 'low' | 'normal' | 'high' | 'dear' | null (same bands as vsBase / the map)
+//   priceTone(price, base)              'cheap' | 'low' | 'normal' | 'high' | 'dear' | null (fmt.js BANDS: 0.75 / 0.9 / 1.15 / 1.3, the one set vsBase and the map use)
 //   priceChip(price, base, { good, name, explain, open = true, bar = true, icon = true })
 //       good    id: shows the good's icon and, with open, a small ↗ that opens the good (Market, side panel from step 6)
 //       state   state id: the ↗ opens the good's side panel at that state's market (the building page passes its own state)
@@ -13,7 +13,7 @@
 
 import { esc } from './html.js';
 import { icon } from './icons.js';
-import { DASH, ARROW, MINUS, money, ok } from './fmt.js';
+import { DASH, ARROW, MINUS, money, ok, band } from './fmt.js';
 
 export function priceText(v) {
   if (!ok(v)) return DASH;
@@ -25,8 +25,7 @@ export function priceText(v) {
 
 export function priceTone(price, base) {
   if (!ok(price) || !ok(base) || base <= 0) return null;
-  const r = price / base;
-  return r < 0.75 ? 'cheap' : r < 0.99 ? 'low' : r <= 1.01 ? 'normal' : r < 1.3 ? 'high' : 'dear';
+  return band(price / base).k;
 }
 
 export function priceChip(price, base, { good = null, name = null, explain = null, open = true, bar = true, icon: withIcon = true, state = null } = {}) {

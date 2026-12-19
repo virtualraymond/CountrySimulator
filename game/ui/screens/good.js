@@ -150,10 +150,11 @@ export function mineHtml(m, d = {}) {
 export function hereHtml(m) {
   const h = m.here; if (!h) return '';
   const x = h.row, r = m.row, n = (v) => (ok(v) ? num(v) : DASH);
-  const vs = x && ok(x.price) && ok(r?.base) && r.base > 0 ? x.price / r.base - 1 : null;
+  const hb = x?.base ?? r?.base;   // this state's own base, as the Local Prices tab uses
+  const vs = x && ok(x.price) && ok(hb) && hb > 0 ? x.price / hb - 1 : null;
   const pr = vs == null ? 'No price here yet.' : Math.abs(vs) < 0.005 ? 'The price is at its base.' : `The price is ${Math.round(Math.abs(vs) * 100)}% ${vs > 0 ? 'over' : 'under'} base.`;
   const say = `Buildings in ${h.name} make ${n(x?.made)} a week and use ${n(x?.used)}. ${pr}${x && ok(x.price) ? ' Hover the price for what sets it.' : ''}`;
-  const chip = x && ok(x.price) ? priceChip(x.price, r?.base, { good: m.gid, name: m.name, explain: x.explain, open: false }) : DASH;
+  const chip = x && ok(x.price) ? priceChip(x.price, hb, { good: m.gid, name: m.name, explain: x.explain, open: false }) : DASH;
   const st = (y, what) => (y ? `<li><span>${what}</span><b>${esc(y.name)}</b>${y.sid === h.sid ? '<small>(here)</small>' : ''}<em>${esc(priceText(y.price))}</em></li>` : '');
   const b = m.buildType;
   const build = b && x?.host ? `<button type="button" class="gd-build" data-build-direct="${directArgs(b.type, h.sid)}" title="Build one level of ${esc(b.name)} in ${esc(h.name)}: more ${esc(m.name)} made where it is bought">${icon('crane', { size: 14 })}Build ${esc(b.name)} in ${esc(h.name)}</button>` : '';

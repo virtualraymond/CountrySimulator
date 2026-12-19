@@ -175,7 +175,7 @@ export function stateLabel(st, reply, { zoom = 1, name = '' } = {}) {
         ? `<span class="v">${esc(money(st.v))} <b>${arrow}</b>${flat ? '±0' : `${p > 0 ? '+' : MINUS}${esc(shown)}`}</span>`
         : `<span class="v"><b>${arrow}</b> ${esc(st.band)}</span>`;
     }
-  } else if (reply?.id === 'bottlenecks' && ok(st?.v) && st.v > 0) val = `<span class="v">${icon('crane', { size: 11 })}<b>${esc(st.label ?? '')}</b> <small>${esc(num(st.v, 0))} held a wk</small></span>`;
+  } else if (reply?.id === 'bottlenecks' && ok(st?.v) && st.v > 0) val = `<span class="v">${icon('crane', { size: 11 })}<b>${esc(st.label ?? '')}</b> <small>${esc(num(st.v, 0))} goods turned away a week</small></span>`;
   else if (reply?.id === 'freight' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
   else if (reply?.id === 'room' && st && st.band !== 'none') {
     const A = { 'room:up': ARROW.up, 'room:mid': '●', 'room:down': ARROW.down, 'room:full': '✕', 'room:absent': '∅', 'room:none': DASH }[st.band] ?? '';

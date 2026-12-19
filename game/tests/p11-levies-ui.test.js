@@ -367,7 +367,7 @@ test('night 3: state overview living standard is head-weighted; jobless share of
   const A = { pWl: [0, 0, 40, 80], pHead: [1, 1, 3, 1] };
   assert.equal(stateLiving(A, 1, 2), 50);
   assert.equal(stateLiving({}, 0, 2), undefined);
-  assert.ok(Math.abs(joblessShare(0.51, 192) - 0.51 / 192.51) < 1e-12);
+  assert.ok(Math.abs(joblessShare(0.51, 192.51) - 0.51 / 192.51) < 1e-12);
   assert.equal(joblessShare(undefined, 3), undefined);
 });
 

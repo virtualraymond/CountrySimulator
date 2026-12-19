@@ -35,7 +35,7 @@ import { worldShare, goodMarketRow, localRows, worldOrders, needsOf, typeRows, d
 // A policy cap can trigger rationing below the actual shortage threshold.
 export const inputBand = (price, base, band) => isShortage(band) ? 1 : band < 0 ? -1 : 0;
 export const inputFlag = band => band > 0
-  ? chip('neg', 'short', { icon: 'lid', title: 'Local price +75%. A short input halves output once.' })
+  ? chip('neg', 'short', { icon: 'lid', title: 'Rationed: every stock in the state is empty. A short input halves output once.' })
   : flagChip(band);
 
 export const CARD_WEEKS = 26;
@@ -182,7 +182,7 @@ function bigArt(id, size, label) {
 
 function topList(list, tables, gid) {
   if (!list?.length) return `<p class="na">${icon('info')}no market</p>`;
-  return `<ol class="gc-top5">${list.map((x) => `<li><span class="gc-st">${x.nid && iconTier(`fl-${x.nid}`) !== 'missing' ? icon(`fl-${x.nid}`, { size: 14, label: tables?.nations?.rows?.find((r) => r.id === x.nid)?.name ?? x.nid }) : icon('state', { size: 13 })}${stateLink(x.sid, stateLabel(tables, x.sid), { good: gid })}</span>${value(x.v, 'money', { explain: x.explain ?? priceId(x.sid, gid) })} ${bandChip(x.r)}${x.mark === 'ceiling' ? ` ${icon('lid', { label: 'at the ceiling' })}` : x.mark === 'floor' ? ` ${icon('pallet', { label: 'at the floor' })}` : ''}</li>`).join('')}</ol>`;
+  return `<ol class="gc-top5">${list.map((x) => `<li><span class="gc-st">${x.nid && iconTier(`fl-${x.nid}`) !== 'missing' ? icon(`fl-${x.nid}`, { size: 14, label: tables?.nations?.rows?.find((r) => r.id === x.nid)?.name ?? x.nid }) : icon('state', { size: 13 })}${stateLink(x.sid, stateLabel(tables, x.sid), { good: gid })}</span>${value(x.v, 'money', { explain: x.explain ?? priceId(x.sid, gid) })} ${bandChip(x.r)}${x.mark === 'ceiling' ? ` ${icon('lid', { label: 'rationed' })}` : x.mark === 'floor' ? ` ${icon('pallet', { label: 'glut' })}` : ''}</li>`).join('')}</ol>`;
 }
 
 /** Card tabs (V3 good panel: World Market / <Nation> Market / Local Prices). */

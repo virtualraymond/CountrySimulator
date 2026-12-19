@@ -511,6 +511,7 @@ function reserved(arrays, sim) {
   // P4 S
   put(arrays, 'jobless', copy(H?.jobless));
   if (w.markets.hhFill) {   // fed = heads-weighted households.foodFill (own plot + bought ÷ needed; what famine reads; P10 final check: was
+  put(arrays, 'labour', copy(H?.labour));   // per state: the labour force the unemployment rate divides by (core/fiscal/budget.js unemp)
     // the market's markets.hhFill[s, staple], which left out plot food); explain fed:s gives the same number
     const gS = stapleGood(t, labourParams(t)), a = f64(nS);
     for (let s = 0; s < nS; s++) a[s] = people.fedState(w, s, gS >= 0 ? w.markets.hhFill[s * nG + gS] : 1);

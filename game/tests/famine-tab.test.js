@@ -22,7 +22,8 @@ const f = (a) => Float64Array.from(a);
 // goods index: grain 0 fish 1 meat 2 groceries 3; states a b c d
 const snap = { arrays: {
   pHead: f([100, 100, 100, 50]), starveS: f([0.5, 0.4, 0.1, 0.9]), severeS: f([0.2, 0.1, 0, 0.5]), famineS: f([1, 0, 0, 1]), fed: f([0.4, 0.5, 0.9, 0.2]),
-  price: f([1, 2, 3, 4,  1, 2, 3, 4,  1, 2, 3, 4,  9, 9, 9, 9]), demand: f([50, 10, 10, 10,  50, 10, 10, 10,  0, 0, 0, 0,  5, 5, 5, 5]), supply: f([20, 30, 10, 10,  20, 30, 5, 10,  0, 0, 0, 0,  5, 5, 5, 5]) } };
+  price: f([1, 2, 3, 4,  1, 2, 3, 4,  1, 2, 3, 4,  9, 9, 9, 9]), demand: f([50, 10, 10, 10,  50, 10, 10, 10,  0, 0, 0, 0,  5, 5, 5, 5]), supply: f([20, 30, 10, 10,  20, 30, 5, 10,  0, 0, 0, 0,  5, 5, 5, 5]),
+  band: f([1, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0]) } };   // grain is rationed in state 0 (every stock empty): the only Shortage
 const detail = { bought: { s_a: { grain: 30, fish: 10 }, s_b: { grain: 10, fish: 10 }, s_c: {}, s_d: { grain: 99 } },
   harvest: { on: 1, regime: 'dry', blight: 'grain', states: { s_a: { disaster: 'drought', q: 0.9, dMult: 0.7 }, s_b: { disaster: 'none', q: 1, dMult: 1 }, s_c: { disaster: 'none', q: 1.1, dMult: 1 }, s_d: { disaster: 'none', q: 1, dMult: 1 } } } };
 const mk = (filter = {}, extra = {}) => foodSecModel({ tables, snap, statik, me: 0, detail, triage, filter, ...extra });
@@ -53,11 +54,11 @@ test('the filters: own nation by default, All Countries, each state of the count
 test('goods table: columns, demand-weighted price, shortage, balance, sell and buy, each row opens the good', () => {
   const h = htmlOf(mk());
   assert.match(h, /Staple Food consists of the following substitutable goods/);
-  for (const c of ['Price', 'Shortage', 'Balance', 'Sell', 'Buy']) assert.ok(h.includes(`>${c}</th>`), c);
+  for (const c of ['Avg price', 'Shortage', 'Balance', 'Sell', 'Buy']) assert.ok(h.includes(`>${c}</th>`), c);
   const rows = h.match(/<tr class="fs-row"[^]*?<\/tr>/g);
   assert.equal(rows.length, 4);
   assert.match(rows[0], /data-open="good" data-args="\{&quot;good&quot;:&quot;grain&quot;\}"/);
-  assert.match(rows[0], /Shortage/); assert.doesNotMatch(rows[0], /No Shortage/);   // sell 40 < buy 100 x 0.98
+  assert.match(rows[0], /Shortage/); assert.doesNotMatch(rows[0], /No Shortage/);   // rationed in a filtered state (A.band +1)
   assert.match(rows[1], /No Shortage/);                                              // fish: sell 60 >= buy 20
   const m = mk();
   assert.equal(m.rows[0].sell, 40); assert.equal(m.rows[0].buy, 100); assert.equal(m.rows[0].balance, -60);

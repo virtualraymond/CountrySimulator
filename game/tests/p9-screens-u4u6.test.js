@@ -10,6 +10,7 @@ import { createStore } from '../ui/store.js';
 import { PAIR_RE } from '../ui/kit/tone.js';
 import { INVEST } from '../core/finance/investment.js';
 import { LAW_CAPS, LEVEL_FRACTION, OVERRIDE_WEEKS as CORE_OVERRIDE_WEEKS, EXCEPTION } from '../core/trade/tariffs.js';
+import { crossBorder } from '../ui/screens/crossborder.js';
 import { comingChip, flagChip, DEMAND_GROWTH, priceId } from '../ui/kit/pricetip.js';
 import * as market from '../ui/screens/market.js';
 import * as goodcard from '../ui/screens/goodcard.js';
@@ -121,10 +122,10 @@ test('T5: market rows by category then services; V3 panel columns (good, rank, p
   // filters keep exactly the flagged rows
   const all = m.categories.flatMap((c) => c.rows);
   assert.deepEqual(all.filter((r) => market.keep(r, 'import')).map((r) => r.gid), all.filter((r) => r.imports > 0).map((r) => r.gid));
-  // national sums are over own states only (Σ shippedIn over own states)
-  const A = store.snap.arrays, nG = store.static.ids.goods.length, own = market.ownStates(store, store.me);
-  const g = store.static.ids.goods.indexOf(goods[0]);
-  assert.equal(all[0].imports, own.reduce((t, s) => t + A.shippedIn[s * nG + g], 0));
+  // the nation row counts border-crossing shipments only (trade.js crossBorder); a route between two own states is neither
+  const xb = crossBorder(store, store.me), g = store.static.ids.goods.indexOf(goods[0]);
+  assert.equal(all[0].imports, xb.filter((c) => c.g === g && c.dir === 'in').reduce((t, c) => t + c.qty, 0));
+  assert.equal(all[0].exports, xb.filter((c) => c.g === g && c.dir === 'out').reduce((t, c) => t + c.qty, 0));
 });
 
 test('T5: crane chip: red ▼ "+x% coming" above INVEST.DEMAND_GROWTH, neutral at or below, "new" for −1, none for 0', () => {

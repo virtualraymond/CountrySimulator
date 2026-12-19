@@ -109,8 +109,8 @@ export function stateLiving(A, s, nP) {
   return w > 0 ? t / w : undefined;
 }
 
-/** joblessShare(jobless, employed) -> jobless ÷ (employed + jobless) in staff units, or undefined. */
-export const joblessShare = (j, e) => (ok(j) && ok(e) && j + e > 0 ? j / (j + e) : undefined);
+/** joblessShare(jobless, labour) -> jobless ÷ the whole labour force (plot workers included), the topbar's unemployment (core/fiscal/budget.js unemp), or undefined. */
+export const joblessShare = (j, labour) => (ok(j) && ok(labour) && labour > 0 ? j / labour : undefined);
 
 const tile = (ic, big, label, tip) => `<div class="st sv-t" title="${esc(tip)}">${icon(ic, { size: 18 })}<b>${big}</b><span>${label}</span></div>`;
 const exn = (id, html) => `<span class="num ex" data-explain="${esc(id)}" tabindex="0">${html}</span>`;
@@ -121,7 +121,7 @@ const poolNeutral = (h) => h.replace(/class="st pool (warn|pos)"/, 'class="st po
 /** statTilesHtml(store, tables, m, x) -> the Overview's six stat tiles (UI rework s.9): GDP, population, standard of living, peasant pool, infrastructure use, taxation. */
 export function statTilesHtml(store, tables, m, x = {}) {
   const A = A_(store), s = m.s, ids = store.static.ids, nP = ids.professions?.length ?? 0;
-  const gdp = gdpYear(A, s), chg = yearDelta(x.gdp?.values), pop = popOf(A, s, nP), liv = stateLiving(A, s, nP), inf = infraUse(store, tables, s), tax = taxWeekOf(A, m.n);
+  const gdp = gdpYear(A, s), chg = yearDelta(x.gdp?.values), pop = popOf(A, s, nP), liv = stateLiving(A, s, nP), inf = infraUse(store, tables, s), tax = ok(A.taxState?.[s]) ? A.taxState[s] : null;
   const dash = '<span class="na">—</span>';
   const t = [];
   t.push(tile('gdp', ok(gdp) ? exn(`output:${m.sid}`, esc(money(gdp))) : dash, `GDP /yr${chg == null ? '' : ` <i class="${chg < 0 ? 'pf-neg' : 'pf-pos'}">${chg < 0 ? '▼' : '▲'} ${esc(pct(Math.abs(chg)))}</i>`}`,
@@ -130,7 +130,7 @@ export function statTilesHtml(store, tables, m, x = {}) {
   t.push(tile('level', liv !== undefined ? exn(`needs:${m.sid}`, esc(num(liv, 1))) : dash, 'standard of living', 'Head-weighted mean living-standard level of the professions (0 to 99)'));
   t.push(m.own ? poolNeutral(poolGaugeHtml(x.pool ?? null, { name: m.name })) : tile('plot', dash, 'peasant pool', 'The peasant pool is shown for your own states'));
   t.push(tile('rail', inf ? esc(pct(inf.used)) : dash, 'infrastructure used', inf ? `Transport works here (${num(inf.n)} buildings, ${num(inf.levels, 1)} levels): share of their capacity in use` : 'No railway, port or wagon yard built here'));
-  t.push(tile('coin', ok(tax) ? esc(money(tax)) : dash, 'taxes /wk', `Tax take of ${m.nationName} this week, all taxes (a nation figure: taxes are not kept per state)`));
+  t.push(tile('coin', ok(tax) ? esc(money(tax)) : dash, 'taxes /wk', `Taxes paid in ${m.name} this week (as on the Money screen's State books; upper-band income tax and tariffs are booked to the nation, not to a state)`));
   return `<div class="sv-tiles">${t.join('')}</div>`;
 }
 
@@ -182,11 +182,11 @@ function overview(store, tables, m, detail, x = {}) {
   out.push(kv('lid', 'Short here', short.length ? short.map((g) => `${goodChip(g, goodName(tables, g))}`).join(' ') : `<span class="num">${icon('check')}none</span>`));
   let top = `<p class="na">${icon('timer')}loading…</p>`;
   if (detail?.topGoods) {
-    top = table({ cols: [{ key: 'g', label: 'Good', icon: 'market' }, { key: 'p', label: 'Price', icon: 'coin' }, { key: 'm', label: 'Made / wanted', icon: null, num: true, title: 'made here a week / wanted here a week' }],
+    top = table({ cols: [{ key: 'g', label: 'Good', icon: 'market' }, { key: 'p', label: 'Price', icon: 'coin' }, { key: 'm', label: 'Offered / wanted', icon: null, num: true, title: 'sell orders here a week / buy orders here a week (as on the Markets tab)' }],
       rows: detail.topGoods.map((x) => {
         const g = ids.goods.indexOf(x.good), i = s * nG + g;
         return { key: x.good, cells: { g: goodChip(x.good, goodName(tables, x.good)), p: priceCell(A.price?.[i], A.lastPrice?.[i], { explain: priceId(m.sid, x.good) }),
-          m: `<span class="sv-mw">${value(x.made, 'qty', { icon: null })}<small>/</small>${value(x.demand, 'qty', { icon: null })}</span>` } };   // one column: the panel is narrow
+          m: `<span class="sv-mw">${value(A.supply?.[i] ?? x.made, 'qty', { icon: null })}<small>/</small>${value(x.demand, 'qty', { icon: null })}</span>` } };   // one column: the panel is narrow
       }), empty: 'No trade here yet' });
   }
   let diplo = '';
@@ -240,7 +240,7 @@ function markets(store, tables, m, sel) {
     const i = s * nG + g;
     if (!((A.supply?.[i] ?? 0) + (A.demand?.[i] ?? 0) > 0) && !((A.stock?.[i] ?? 0) > 0) && gid !== sel) continue;
     // night 3 (bible s.4 Markets: "local price, band word"): the band word otherwise; a short good says how much of what is wanted is offered (rationed)
-    const fl = (flagChip(A.band?.[i] ?? 0) + ((A.band?.[i] ?? 0) > 0 && A.demand?.[i] > 0 && ok(A.supply?.[i]) ? ` <small class="num" title="offered ÷ wanted at the ceiling: the share of orders filled">${esc(pct(Math.min(1, A.supply[i] / A.demand[i])))} filled</small>` : ''))
+    const fl = (flagChip(A.band?.[i] ?? 0) + ((A.band?.[i] ?? 0) > 0 && A.demand?.[i] > 0 && ok(A.fill?.[i]) ? ` <small class="num" title="bought ÷ wanted: the share of buy orders filled (rationed: every stock in the state is empty)">${esc(pct(Math.min(1, A.fill[i])))} filled</small>` : ''))
       || bandOf(A.price?.[i], A.goodsLocalBase?.[i] ?? store.static?.goodsBase?.[g]);
     rows.push({ key: gid, cls: gid === sel ? 'sel' : null, cells: {
       g: goodChip(gid, goodName(tables, gid)),
@@ -521,7 +521,7 @@ function buildings(store, tables, m) {
   const more = freshHtml || addCard ? `<div class="bgrid">${freshHtml}${addCard}</div>` : '';
   const body = groups || more ? groups + more : `<div class="empty">${icon('building', { size: 28 })}No buildings in this state</div>`;
   // footer: V3's bottom strip
-  const jl = A.jobless?.[m.s], sh = any ? joblessShare(jl, emp) : undefined, inf = infraUse(store, tables, m.s);
+  const jl = A.jobless?.[m.s], sh = joblessShare(jl, A.labour?.[m.s]), inf = infraUse(store, tables, m.s);
   const fcell = (ic, label, html) => `<span class="bf-c" title="${esc(label)}">${icon(ic, { size: 16 })}<small>${esc(label)}</small>${html}</span>`;
   const foot = `<div class="bfoot">`
     + fcell('worker', 'Jobseekers', ok(jl) ? `<span class="num ex" data-explain="jobless:${esc(m.sid)}" tabindex="0">${esc(kHeads(jl))}</span>` : notYet())
@@ -685,7 +685,7 @@ export function summaryHtml(store, m) {
   return `<div class="sv-sum">`
     + cell('people', 'people', ok(people) ? `<span class="num ex" data-explain="pop:${esc(m.sid)}" tabindex="0">${esc(num(people, people < 10 ? 1 : 0))}k</span>` : notYet())
     + cell('worker', 'staff in buildings', any ? `<span class="num" data-explain="jobless:${esc(m.sid)}">${esc(kHeads(emp))}</span>` : notYet())
-    + cell('hard-hat', (() => { const sh = any ? joblessShare(A.jobless?.[s], emp) : undefined; return sh !== undefined ? `unemployed (${pct(sh)} of workers)` : 'unemployed'; })(),
+    + cell('hard-hat', (() => { const sh = joblessShare(A.jobless?.[s], A.labour?.[s]); return sh !== undefined ? `unemployed (${pct(sh)} of the labour force)` : 'unemployed'; })(),
       ok(A.jobless?.[s]) ? `<span class="num ex" data-explain="jobless:${esc(m.sid)}" tabindex="0">${esc(kHeads(A.jobless[s]))}</span>` : notYet())   // night 3: was a bare "0.70"
     + cell('gdp', 'output a week', `<span class="num ex" data-explain="output:${esc(m.sid)}" tabindex="0">${esc(money(rev))}</span>`)
     + cell('coin', `profit of ${nb} buildings`, `<span class="num ex ${prof < 0 ? 'pf-neg' : 'pf-pos'}" data-explain="sprofit:${esc(m.sid)}" tabindex="0">${prof < 0 ? '▼' : ''}${esc(money(prof))}</span>`)

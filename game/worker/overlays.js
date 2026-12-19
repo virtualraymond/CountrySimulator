@@ -48,7 +48,7 @@ const PX_LEGEND = [
   { band: 'cheap', word: 'cheap (under 0.75×)', icon: '▼' }, { band: 'low', word: 'low (0.75–0.9×)', icon: '▼' },
   { band: 'normal', word: 'normal (0.9–1.15×)', icon: '·' }, { band: 'high', word: 'high (1.15–1.3×)', icon: '▲' },
   { band: 'dear', word: 'dear (1.3× and up)', icon: '▲' }, { band: 'none', word: 'no market', icon: '—' },
-  { band: 'ceiling', word: 'at the ceiling: hatching + lid', icon: 'lid' }, { band: 'floor', word: 'at the floor: dots + pallet', icon: 'pallet' },
+  { band: 'ceiling', word: 'rationed: hatching + lid', icon: 'lid' }, { band: 'floor', word: 'glut: dots + pallet', icon: 'pallet' },
 ];
 
 const goodIdx = (t, g) => {
@@ -293,7 +293,7 @@ function shortages(env) {
     states.push({ v: short.length, band: short.some((x) => x.vital) ? 'vital' : short.length ? 'short' : 'none',
       label: short.length ? short.map((x) => x.good).join(', ') : '—', mark: short.length ? 'lid' : null, goods: short });
   }
-  return { id: 'shortages', group: 'market', compare: 'Goods at the price ceiling (rationed)',
+  return { id: 'shortages', group: 'market', compare: 'Goods rationed (every stock in the state empty)',
     legend: [{ band: 'short', word: 'short: good icon + fill %', icon: 'lid' }, { band: 'vital', word: 'food or fuel short', icon: 'warning' },
       { band: 'none', word: 'nothing short', icon: '—' }], states };
 }
@@ -410,7 +410,8 @@ function jobless(env, args) {
     let jl = 0, wk = 0;
     for (let p = 0; p < LP.nP; p++) { if ((p0 >= 0 && p !== p0) || !LP.WP[p]) continue; jl += joblessOf(w, LP, s, p); wk += workers(w, LP, s, p); }
     if (!(wk > 0)) { states.push({ v: null, band: 'none', label: '—', mark: null, note: 'no workers' }); continue; }
-    const r = jl / wk;
+    // every profession: the topbar's own rate (people.jobless / people.labourForce, core/fiscal/budget.js unemp); one profession: its jobless / its workers
+    const r = p0 < 0 && people.labourForce(w, s) > 0 ? people.jobless(w, s) / people.labourForce(w, s) : jl / wk;
     states.push({ v: r, band: r > 0.15 ? 'jl-neg' : r > 0.05 ? 'jl-warn' : 'jl-ok', label: r, unit: 'pct', mark: r > 0.15 ? 'warning' : null, foreign: w.states.nation[s] !== env.me });
   }
   const pn = p0 >= 0 ? t.professions.rows[p0].name : null;

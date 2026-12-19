@@ -17,6 +17,7 @@ import { treemap } from '../kit/treemap.js';
 import { table } from '../kit/table.js';
 import { inputBand, buildingIcon } from './goodcard.js';
 import { worldShare } from './gmodel.js';
+import { crossBorder } from './crossborder.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
 import { coverWeeks, coverChip, stockSplit } from '../kit/cover.js';
 
@@ -105,6 +106,9 @@ export function marketModel(store, tables, me) {
     && (m.outputs ?? []).some((o) => o.good === gid) && (m.start || (m.needs ?? []).every(knows)));
   const makersOf = (gid) => (catalogue.output.get(gid) ?? []).map((type) => ({ type, name: bName(type), sites: sites.get(type) ?? 0, open: canMake(type, gid) }))
     .sort((a, b) => b.sites - a.sites);
+  // nation row Imports / Exports: shipments that cross your border only (trade.js crossBorder); a route between two of your states is neither
+  const border = [];
+  for (const c of crossBorder(store, me)) { const b = border[c.g] ??= { inQ: 0, inV: 0, outQ: 0, outV: 0 }; if (c.dir === 'in') { b.inQ += c.qty; b.inV += c.value; } else { b.outQ += c.qty; b.outV += c.value; } }
   for (let g = 0; g < nG; g++) {
     const gid = goods[g];
     if (svcSet.has(gid)) continue;   // test maps keep the freight services in the goods table: shown under services
@@ -120,7 +124,7 @@ export function marketModel(store, tables, me) {
       const j = s * nG + g;
       return t + A.demand[j] * Math.max(0, 1 - A.fill[j]);
     }, 0) : undefined;
-    const nc = A.nComing?.[me * nG + g];
+    const nc = A.nComing?.[me * nG + g], xb = border[g];
     const shelf = A.stock ? sumOver(A.stock, own, nG, g) : undefined, inStock = A.inStock ? sumOver(A.inStock, own, nG, g) : undefined;
     const storeQ = A.store ? sumOver(A.store, own, nG, g) : undefined, demandQ = sumOver(A.demand, own, nG, g);
     const stockAll = shelf === undefined ? undefined : shelf + (inStock ?? 0) + (storeQ ?? 0);
@@ -131,8 +135,8 @@ export function marketModel(store, tables, me) {
       supply: sumOver(A.supply, own, nG, g), demand: sumOver(A.demand, own, nG, g),
       stock: stockAll, shelf, inStock, store: storeQ, spoiled: A.spoiled ? sumOver(A.spoiled, own, nG, g) : undefined,
       cover: coverWeeks(stockAll, demandQ),   // weeks all stocks last at this week's orders
-      imports: sumOver(A.shippedIn, own, nG, g), exports: sumOver(A.shippedOut, own, nG, g),
-      wantedV: valueOf(A.demand), supplyV: valueOf(A.supply), madeV: valueOf(A.made ?? A.supply), world: worldShare(store, me, gid), importsV: valueOf(A.shippedIn), exportsV: valueOf(A.shippedOut),
+      imports: xb?.inQ ?? 0, exports: xb?.outQ ?? 0,   // border-crossing shipments only (as Trade); per-state rows keep every route
+      wantedV: valueOf(A.demand), supplyV: valueOf(A.supply), madeV: valueOf(A.made ?? A.supply), world: worldShare(store, me, gid), importsV: xb?.inV ?? 0, exportsV: xb?.outV ?? 0,
       coming: nc, comingExplain: nationId ? `coming:${nationId}:${gid}` : null,
       short: shortStates > 0, glut: glutStates > 0,
       explain: capId ? priceId(capId, gid) : null,
@@ -275,7 +279,7 @@ export function summaryHtml(model, sum) {
   const dir = ok(bal) && Math.abs(bal) >= 0.005 ? (bal > 0 ? 1 : -1) : 0;
   const lv = ok(sum.level) ? sum.level - 1 : null;
   return plateHtml({ icon: 'coin', big: made ? `${esc(money(sum.sold))}<i>/wk</i>` : first, label: 'GDP', tip: made ? 'What your states make a week, each state at its own price' : firstTip }, [
-    stat('trade', 'Balance', ok(bal) ? `${dir > 0 ? ARROW.up : dir < 0 ? ARROW.down : ARROW.flat} ${esc(money(Math.abs(bal)))}<i>/wk</i>` : made ? DASH : first, made ? 'Sell orders minus buy orders for goods in your states, a week, each state at its own price: the Balance column added up' : firstTip, dir > 0 ? 'pos' : dir < 0 ? 'neg' : ''),
+    stat('trade', 'Balance', ok(bal) ? `${dir > 0 ? ARROW.up : dir < 0 ? ARROW.down : ARROW.flat} ${esc(money(Math.abs(bal)))}<i>/wk</i>` : made ? DASH : first, made ? 'Sell orders minus buy orders for goods in your states, a week, each state at its own price. The gap of each good (offered minus wanted, in units) valued at the price of each state and summed' : firstTip, dir > 0 ? 'pos' : dir < 0 ? 'neg' : ''),
     stat('warning', 'goods short', ok(sum.short) ? esc(num(sum.short)) : DASH, `Goods and services rationed in at least one of your states: every stock there ran empty. The rows marked \u26a0${sum.short > 0 ? '. Click to show only them' : ''}`, sum.short > 0 ? 'warn mk-pick' : '', pick('short', sum.short)),
     stat('pallet', 'goods in glut', ok(sum.glut) ? esc(num(sum.glut)) : DASH, `Goods whose unsold stocks in at least one of your states exceed twice their normal cover${sum.glut > 0 ? '. Click to show only them' : ''}`, sum.glut > 0 ? 'mk-pick' : '', pick('glut', sum.glut)),
     stat('scales', 'price level', lv == null ? DASH : `${Math.abs(lv) < 0.0005 ? ARROW.flat : lv > 0 ? ARROW.up : ARROW.down} ${esc(pct(Math.abs(lv)))}`, 'What your people pay against normal 1836 prices (weighted by what they buy)'),
@@ -379,7 +383,7 @@ function unfilledOf(r) {
   const u = shown(r.unfilled), d = shown(r.demand);
   if (!(u > 0) || u < d * 0.005) return null;
   const gap = Math.max(0, d - shown(r.supply)), covered = Math.max(0, gap - u);
-  const tip = `${num(u)} of ${num(d)} wanted went unfilled a week (${pct(Math.max(0, 1 - u / d))} filled)${gap > 0 ? ` · shortage in Balance ${num(gap)}, of which imports filled ${num(covered)}` : ''}`;
+  const tip = `${num(u)} of ${num(d)} wanted went unfilled a week (${pct(Math.max(0, 1 - u / d))} filled)${gap > 0 ? ` · Balance shows ${num(gap)} more wanted than offered; ${num(covered)} of that was still bought from stocks beyond the sell orders` : ''}`;
   return { u, tip };
 }
 /** ufCell(r) -> units of buy orders left unfilled a week behind a warning mark (a dash when all were filled); the hover sets it against the balance's shortage. */

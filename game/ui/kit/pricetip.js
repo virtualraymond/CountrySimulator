@@ -18,7 +18,7 @@ import { CEILING } from '../../core/market/shortage.js';
 import { esc } from './html.js';
 import { icon } from './icons.js';
 import { value, chip } from './chips.js';
-import { pct, ok, ARROW, DASH, move } from './fmt.js';
+import { pct, ok, ARROW, DASH, move, band } from './fmt.js';
 
 /** INVEST.DEMAND_GROWTH (core/finance/investment.js): demand growth expected over a build (s.8 T5, s.13 item 15). */
 export const DEMAND_GROWTH = 0.03;
@@ -41,7 +41,8 @@ export function priceCell(price, last = null, { explain = null } = {}) {
   return ok(last) && ok(price) ? `${v} ${weekMove(price, last)}` : v;
 }
 
-const baseTone = (r) => (r < 0.75 ? 'cheap' : r < 0.99 ? 'low' : r <= 1.01 ? 'normal' : r < 1.3 ? 'high' : 'dear');
+// One set of price bands for every screen: fmt.js BANDS (0.75 / 0.9 / 1.15 / 1.3), the same the map uses.
+const baseTone = (r) => band(r).k;
 
 /** vsBase(price, base) -> '▼ −20%' green (below base) / '▲ +35%' red (above base); '±0' grey at base; '' if absent. */
 export function vsBase(price, base, { explain = null, title = 'against the base price' } = {}) {
@@ -108,8 +109,8 @@ a.lk:hover, a.lk:focus-visible { color: var(--gold-hi); text-decoration-color: v
 
 /** flagChip(b) -> ceiling / floor flag of a market (band array: +1 ceiling, −1 floor, 0 none -> ''). */
 export function flagChip(b, { service = false } = {}) {
-  if (b > 0) return chip('neg', service ? 'at ceiling' : 'short', { icon: 'lid', title: 'at the price ceiling: rationed' });
-  if (b < 0) return chip('info', service ? 'below cost' : 'glut', { icon: 'pallet', title: service ? 'running below cost (price floor)' : 'at the price floor' });
+  if (b > 0) return chip('neg', service ? 'at ceiling' : 'short', { icon: 'lid', title: 'rationed: every stock in the state is empty' });
+  if (b < 0) return chip('info', service ? 'below cost' : 'glut', { icon: 'pallet', title: service ? 'running below cost (price floor)' : 'glut: the shelf holds more than twice the cover at normal output' });
   return '';
 }
 
