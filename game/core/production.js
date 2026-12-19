@@ -15,6 +15,7 @@ import { coverOf, OUTPUT_WINDOW, PRICE } from './market/clearing.js';   // (impo
 import { CLS } from './market/rationing.js';
 import { at, listServices, mothCap, openCap } from './state.js';
 import * as households from './households.js';
+import * as dividends from './finance/dividends.js';
 import * as firms from './finance/firms.js';
 import { HOOKS, INCOME } from './hooks.js';
 import { dig } from './map/reserves.js';
@@ -830,6 +831,8 @@ export function noteSale(ctx, b, idx, isService, got, revenue) {
  *   else dividend = max((1 - k) x π_net if π_net > 0, avail - R*) clamped to [0, avail], k = the share that fills an
  *   empty reserve in 26 / 52 / 78 weeks at return 25% / 15% / 5% (profit ÷ costs), within 25-50% (reference).
  *   acct.dividend (negative = paid in by the owners), acct.retained = π_net - dividend, acct.svc = svc.
+ *   A private dividend is split as in Victoria 3 (finance/dividends.js): the owning professions' pool share to the
+ *   owners' pool, the rest to their household groups as income.
  * Income-tax base (firms audit Q6 (a)): per nation, HOOKS.noteIncome(UPPER) once a week with the owners' dividends less
  * the covers they paid in, floor 0.
  * Reasons: 'finance' reserve_low / reserve_full on the reserve share crossing 0.5 down / 1.0 up; 'cover' once a month
@@ -886,8 +889,8 @@ export function settle(ctx) {
       div = Math.min(Math.max(div, avail - Rs, 0), avail);
       const c0 = bd.cash;
       if (div > 0) {
-        pay(world, HOLDER.BUILDING, b, own.type, own.id, div);
-        if (own.type === HOLDER.OWNERS) upDiv[own.id] += div;
+        if (own.type === HOLDER.OWNERS) { dividends.payDividend(ctx, b, own.id, div); upDiv[own.id] += div; }
+        else pay(world, HOLDER.BUILDING, b, own.type, own.id, div);
       }
       const W = world.labour?.wk;                     // P10 s.12.3 statistics for the 'employment' check and the keys
       if (W) {
@@ -970,9 +973,9 @@ function settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover) {
       if (net > 0) div = (1 - depositShare(Rsh, net, roi)) * net;
       div = Math.min(Math.max(div, avail - Rsh, 0), avail);
       if (div > 0) {
-        pay(world, HOLDER.BUILDING, b, s.type, s.id, div);
+        if (s.type === HOLDER.OWNERS) { dividends.payDividend(ctx, b, s.id, div); upDiv[s.id] += div; }
+        else pay(world, HOLDER.BUILDING, b, s.type, s.id, div);
         s.cash -= div;
-        if (s.type === HOLDER.OWNERS) upDiv[s.id] += div;
       }
     }
     s.div = div;

@@ -307,7 +307,8 @@ test('settle (P10 s.6.1, owner Q2): dividend = max(kept share rule, cash above 4
   P.settle(ctx);
   assert.equal(a.acct.profit, 150);
   assert.equal(a.cash, 600);                       // 4 x 150 kept
-  close(world.nations.ownersCash[0], o0 + 400);
+  close(world.flows.divPool[0] + world.flows.divHH[0], 400);   // the V3 split (finance/dividends.js): pool + owners' income
+  close(world.nations.ownersCash[0], o0 + world.flows.divPool[0]);
   assert.equal(a.acct.dividend, 400); assert.equal(a.acct.retained, 150 - 400);
   assert.equal(b.acct.dividend, -50);              // a loss with no reserve: the owners pay it in (negative dividend)
   assert.equal(b.cash, 0); assert.equal(b.acct.profit, -50);

@@ -4,12 +4,14 @@
 // law mirrors, and one planning pass so week 0 already hires servants.
 
 import { makeBuilding } from '../state.js';
-import { labourParams, startWage, LAW_DEFAULTS, OWNERS_SPEND_WEEK, AVAIL_WEEKS, stapleGood, P10, wlOfLam, lamOfWl } from './params.js';
+import { labourParams, startWage, LAW_DEFAULTS, AVAIL_WEEKS, stapleGood, P10, wlOfLam, lamOfWl } from './params.js';
 import { startStaff, scratchOf, workers, profOf } from './market.js';
 import { initPlots } from './plots.js';
 import { recipeOf } from '../production.js';
 import { setBudgets, planServants, mixStep, capitalOf } from '../households.js';
 import { listServices } from '../state.js';
+import { privateFrac } from '../finance/shares.js';
+import { split } from '../finance/dividends.js';
 
 /** startHeads(world, tables, LP) -> F64 G of heads (thousands; test model: workers). */
 function startHeads(world, tables, LP) {
@@ -94,7 +96,7 @@ export function initPeople(world, tables) {
     tier: new Int8Array(nS), mix: f(nS * LP.needs.nSlots), avail: new Uint8Array(nS * nG), availK: new Uint8Array(nS * nK),
     labour: f(nS), jobless: f(nS), cpi: f(nS).fill(1),
     lit0: f(nS), staple: stapleGood(tables, LP),
-    wl: new Uint8Array(G), incE: f(G), rho: f(G).fill(1),          // P10 s.3.2 (onPlot, onPlotS, rural: initPlots)
+    wl: new Uint8Array(G).fill(P10.WL_MIN), incE: f(G), rho: f(G).fill(1),          // P10 s.3.2 (onPlot, onPlotS, rural: initPlots)
     // owner answer M1 / AUDIT-labour L5 (16 Dec 2026; set by setBudgets): expected level, a worker family's baskets and
     // saving rule per worker (the buildings' ρ), Basic basket per worker (Wage boards floor)
     wlE: f(G), payC: f(G * 4), payS: f(G), payB: f(G), basicCost: f(nS),
@@ -190,7 +192,7 @@ export function initPeople(world, tables) {
   for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s, true);
 
   // one planning pass (s.9; P10 s.5.8): start staff = need at run 1 filled by own then donor workers (startBuildings
-  // wage / emp / hireRate override), start income = wages of the employed (Cottagers: the plot, owners: their draw
+  // wage / emp / hireRate override), start income = wages of the employed (Cottagers: the plot, owners: their dividends
   // share), start cash, no orders -> svcWant for week 0, wl = the V3 wealth level of λ0, incE = I - S
   const ctx = { world, tables, scratch: {}, date: { weekOfMonth: 0, monthEnd: false }, reason() {}, alert() {}, week: 0 };
   const given = new Map();
@@ -200,13 +202,13 @@ export function initPeople(world, tables) {
     const g = s * nP + p;
     if (LP.WP[p]) H.incomeAcc[g] = L.wage[g] * H.employed[g];
   }
-  const lab = scratchOf(ctx);
+  // owners' start income: the dividend income their private levels' start margin (revE - costE) would pay them, split as
+  // in Victoria 3 (finance/dividends.js; a settled start's income memory replaces it, applyStartHouseholds)
   if (LP.pr >= 0 || LP.ge >= 0) {
-    const own = [LP.pr, LP.ge].filter((p) => p >= 0), hsN = new Float64Array(nN), nat = world.states.nation;
-    for (let s = 0; s < nS; s++) for (const p of own) hsN[nat[s]] += H.heads[s * nP + p];
-    for (let s = 0; s < nS; s++) for (const p of own) {
-      const g = s * nP + p, n = nat[s];
-      if (hsN[n] > 0) { lab.ownI[g] = OWNERS_SPEND_WEEK * Math.max(0, world.nations.ownersCash[n]) * H.heads[g] / hsN[n]; H.incomeAcc[g] = lab.ownI[g]; }
+    for (const bd of world.buildings) {
+      if (bd.plot || bd.closed || !(bd.revE > bd.costE)) continue;
+      const n = world.states.nation[bd.state], x = (bd.revE - bd.costE) * privateFrac(bd);
+      for (const [g, w] of split(world, tables, bd.type, bd.state, n).parts) H.incomeAcc[g] += x * w;
     }
   }
   setBudgets(ctx, { start: true });

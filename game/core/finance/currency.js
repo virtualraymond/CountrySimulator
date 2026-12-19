@@ -396,6 +396,20 @@ export function mintMetal(ctx, n, metal, qty, holderType, holderId) {
 }
 
 /**
+ * mintMoney(ctx, n, value, holderType, holderId) -> value: minting without metal (Raymond, 19 Dec 2026): MINT to the
+ * holder (deposits += value) and the banks hold it as base money like coin (banks.issued, as subsistence income), so
+ * vault metal, goldStock and minedWeek are untouched and the world's gold follows its timeline. The treasury's mint.
+ */
+export function mintMoney(ctx, n, value, holderType, holderId) {
+  if (!(value > 0)) return 0;
+  const B = ctx.world.banks;
+  bankOp(ctx, n, OP.MINT, holderType, holderId, value);
+  if (!B.issued || B.issued.length !== ctx.world.dims.nNations) B.issued = new Float64Array(ctx.world.dims.nNations);
+  B.issued[n] += value;
+  return value;
+}
+
+/**
  * mine(ctx): Aurelith gold and silver. Full tables: the mint buys the week's gold / silver output in each state
  * at the metal's par value (MINT to the selling building: vault metal +=, deposits +=). Test maps: nations with
  * goldMiner mine a fixed share of the timeline's week (PROVISIONAL), MINT to OWNERS[n]. flows.metalMade +=.

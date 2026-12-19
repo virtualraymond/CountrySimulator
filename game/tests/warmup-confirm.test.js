@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { dateOf } from '../core/state.js';
 import { createSim, COMMAND_HANDLERS } from '../core/tick.js';
-import { ownersDraw } from '../core/households.js';
+import { split } from '../core/finance/dividends.js';
 import { labourParams } from '../core/labour/params.js';
 import { N_TAX, N_LINE, LINE } from '../core/fiscal/consts.js';
 import * as treasury from '../core/ai/treasury.js';
@@ -17,7 +17,6 @@ import { dialsOf } from '../core/ai/personality.js';
 import { STAGE_A } from '../tools/stagea.js';
 import { stageTables } from '../tools/warmup.js';
 import { createWorld } from '../core/state.js';
-import { OWNERS_SPEND_WEEK } from '../core/labour/params.js';
 import { DISSAVE } from '../core/labour/params.js';
 import { TAX } from '../core/fiscal/consts.js';
 import { setBudgets } from '../core/households.js';
@@ -51,20 +50,13 @@ function ctxOf(sim, week = sim.world.week) {
     issue(c) { sent.push(c); } };
 }
 
-test('W1 (mechanism): a nation with no Proprietor or Gentry heads (the unclaimed lands) never draws its owners\' pool, so every dividend paid into it stays there', () => {
+test('W1 (mechanism): a nation with no Proprietor or Gentry heads (the unclaimed lands) has nobody to pay dividend income to, so every dividend goes into its owners\' pool', () => {
   const sim = fresh(), w = sim.world, H = w.households, LP = labourParams(T5), nP = LP.nP;
   // t5_b has no owner groups (as the unclaimed lands: Cottagers and Hands only, P8 D2); t5_a keeps its Proprietors
   for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === B) for (const p of [LP.pr, LP.ge]) H.heads[s * nP + p] = 0;
-  for (const p of [LP.pr, LP.ge]) for (let s = 0; s < w.dims.nStates; s++) H.cash[s * nP + p] = 0;
-  w.nations.ownersCash[A] = 1000; w.nations.ownersCash[B] = 1000;
-  let poolB = 1000;
-  for (let k = 0; k < 52; k++) {
-    ownersDraw(ctxOf(sim, k));
-    for (let s = 0; s < w.dims.nStates; s++) for (const p of [LP.pr, LP.ge]) H.cash[s * nP + p] = 0;   // the owners spend it all
-    w.nations.ownersCash[B] += 10; poolB += 10;                    // a dividend of 10 a week
-  }
-  assert.ok(Math.abs(w.nations.ownersCash[B] - poolB) < 1e-9, 'B: nothing drawn in a year: the pool only grows');
-  assert.ok(w.nations.ownersCash[A] < 1000 - 1, `A: its owners draw OWNERS_SPEND_WEEK of the pool a week (pool ${w.nations.ownersCash[A]})`);
+  const sB = w.states.nation.indexOf(B), sA = w.states.nation.indexOf(A);
+  assert.equal(split(w, T5, 'mill', sB, B).pool, 1, 'B: all to the pool');
+  assert.ok(split(w, T5, 'mill', sA, A).pool < 1, 'A: its owners are paid income (the V3 split, finance/dividends.js)');
 });
 
 test('W2 (mechanism, free trade): with taxes at their minimum and lines 0-7 at their cap, the stage A Treasury desk has no lever left: a surplus (e.g. tariff revenue, set by law) is hoarded', () => {
@@ -88,7 +80,7 @@ test('W2 (mechanism, free trade): with taxes at their minimum and lines 0-7 at t
   assert.equal(treasury.taxView(w, n).rate.length, N_TAX);
 });
 
-test('ANSWER W1 (c): the unclaimed lands have a few Proprietors and Gentry (a poor nation\'s share), in the start data and the warm-up seed, so their owners\' pool is drawn like any other', async () => {
+test('ANSWER W1 (c): the unclaimed lands have a few Proprietors and Gentry (a poor nation\'s share), in the start data and the warm-up seed, so their owners are paid dividend income like any other', async () => {
   const { tables: TA } = await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)]);
   const seed = stageTables(TA, 1), w = createWorld(seed), LP = labourParams(seed), nP = LP.nP, H = w.households;
   const u = seed.nations.index.get('unclaimed'), us = [];
@@ -101,15 +93,9 @@ test('ANSWER W1 (c): the unclaimed lands have a few Proprietors and Gentry (a po
   }
   assert.ok(own / all > 0.02 && own / all < 0.03, `owner share ${own / all}`);           // about 2.6% (Yorsevholm's rural states)
   for (const r of TA.startHouseholds.rows) if (/^(rosen|arard|casard):(proprietors|gentry)$/.test(r.id)) assert.ok(r.heads > 0, r.id);
-  for (let s = 0; s < w.dims.nStates; s++) for (const p of [LP.pr, LP.ge]) H.cash[s * nP + p] = 0;
-  w.nations.ownersCash[u] = 1000;
-  const ctx = { world: w, tables: seed, scratch: {}, reason() {}, alert() {} };
-  ownersDraw(ctx);
-  let got = 0;
-  for (const s of us) for (const p of [LP.pr, LP.ge]) got += H.cash[s * nP + p];
-  // I_n is read once per nation (REVIEW-MONEY-FLOW fix), so the three states draw exactly OWNERS_SPEND_WEEK of the pool
-  assert.ok(Math.abs(got - OWNERS_SPEND_WEEK * 1000) < 1e-9, `drawn ${got}`);
-  assert.ok(Math.abs(w.nations.ownersCash[u] - (1000 - got)) < 1e-9, 'money moved pool -> owners');
+  // a dividend earned there is their income like anywhere else (the V3 split of 19 Dec 2026, finance/dividends.js)
+  const sp = split(w, seed, 'farm', us[0], u);
+  assert.ok(sp.pool < 1 && sp.parts.every(([g]) => Math.floor(g / nP) === us[0]), 'paid to the owners of its own state');
 });
 
 test('ANSWER W2 (a): taxes at their minimum and lines 0-7 full, the Treasury desk\'s last surplus step lowers the tariff law one level a step (stage A desks, politics off)', () => {
@@ -136,24 +122,6 @@ test('ANSWER W2 (a): taxes at their minimum and lines 0-7 full, the Treasury des
   const sent = [];
   for (let k = 0; k < 14; k++) { const ctx = ctxOf(sim2, k); treasury.run(ctx, n, dialsOf(w2, T5, n), STAGE_A.DESKS); sent.push(...ctx.sent); }
   assert.ok(sent.some((c) => c.kind === 'set_spending') && !sent.some((c) => c.kind === 'setTariff'));
-});
-
-test('FIXED (REVIEW-MONEY-FLOW): households.ownersDraw reads I_n once per nation, so every owner group of a nation is topped up to its heads share of OWNERS_SPEND_WEEK x the pool, whatever its state\'s place in the loop', () => {
-  const sim = fresh(), w = sim.world, H = w.households, LP = labourParams(T5), nP = LP.nP;
-  const own = [LP.pr, LP.ge].filter((p) => p >= 0), ss = [];
-  for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === A) ss.push(s);
-  assert.ok(ss.length >= 2, 'a nation with two states or more');
-  let hs = 0;
-  for (const s of ss) for (const p of own) { H.cash[s * nP + p] = 0; hs += H.heads[s * nP + p]; }
-  w.nations.ownersCash[A] = 1000;
-  ownersDraw({ world: w, tables: T5, scratch: {}, reason() {}, alert() {} });
-  let got = 0;
-  for (const s of ss) for (const p of own) {
-    const g = s * nP + p, want = OWNERS_SPEND_WEEK * 1000 * H.heads[g] / hs;
-    assert.ok(Math.abs(H.cash[g] - want) < 1e-9, `${T5.states.rows[s].id}: ${H.cash[g]} vs ${want}`);
-    got += H.cash[g];
-  }
-  assert.ok(Math.abs(w.nations.ownersCash[A] + got - 1000) < 1e-9, 'money conserved');
 });
 
 test('FIXED (REVIEW-MONEY-FLOW): a slider line with no need (it spends nothing at any level, raiseLine never lifts it) does not block the W2 (a) tariff step', () => {

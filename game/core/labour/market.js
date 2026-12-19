@@ -3,7 +3,7 @@
 // bw x LADDER[p]) and staff as a stock per staff line (bd.emp[], su; recipe order).
 // labour.wage[s, p] is derived each week as the employment-weighted mean of the private buildings' pay (servants keep
 // their P4 market rule). Units: workers, staff, hired in staff units (su); heads in thousands (R1).
-// Stage 2 order (P10 s.4): ownersDraw -> needs -> decide -> separate -> match -> plots -> settleGroups -> payWages ->
+// Stage 2 order (P10 s.4): needs -> decide -> separate -> match -> plots -> settleGroups -> payWages ->
 // derive. Stage 5: recordWeek, monthEnd.
 
 import { HOLDER, pay } from '../money.js';
@@ -146,12 +146,12 @@ export function monthStart(ctx) {
 
 /**
  * scratchOf(ctx) -> this week's labour working data: svcPaid F64 G (servant cash wages paid by each employer group),
- * ownI F64 G (owners' draw share), coOwn F64 nS (Cottagers working Cottager-owned levels, su).
+ * coOwn F64 nS (Cottagers working Cottager-owned levels, su).
  */
 export function scratchOf(ctx) {
   const G = ctx.world.households.cash.length, nS = ctx.world.dims.nStates;
   if (!ctx.scratch.lab || ctx.scratch.lab.svcPaid.length !== G) {
-    ctx.scratch.lab = { svcPaid: new Float64Array(G), ownI: new Float64Array(G), coOwn: new Float64Array(nS) };
+    ctx.scratch.lab = { svcPaid: new Float64Array(G), coOwn: new Float64Array(nS) };
   }
   return ctx.scratch.lab;
 }

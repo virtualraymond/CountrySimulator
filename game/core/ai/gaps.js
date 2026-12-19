@@ -19,7 +19,7 @@
 
 import { projectSize, sizeOf, staffCap, minSizeOf, limitRoom, queuedLevels, siteLimit, INVEST } from '../finance/investment.js';
 import { mintingWeek } from '../fiscal/index.js';
-import { labourParams, OWNERS_SPEND_WEEK } from '../labour/params.js';
+import { labourParams } from '../labour/params.js';
 import { joblessOf } from '../labour/market.js';
 import { freePeasants } from '../labour/plots.js';
 import { HELD, ports, portCapacity } from '../trade/legs.js';
@@ -85,8 +85,8 @@ export function worksStateBuild(ctx, n, best, bar) {
  * People: the same level employs 1,000 (800 laborers + 100 clerks + 100 bureaucrats, level_scaled), so 500 a V3 point; a
  * V3 person is (our sector staff a point x V3_POINT ÷ 500) of our people.
  * Pool income: investment_pool_income is the money added to the pool for investment a week. Ours is the owners'
- * dividends net of covers (flows.payoutBase) less the income tax they paid and their net draw for spending (draws less
- * the month-end return, flows.ownersOut), averaged over POOL_EMA (our smoothing of the monthly return, not V3's).
+ * dividends net of covers (flows.payoutBase) less what was paid to their households as income (flows.divHH, the V3
+ * split, finance/dividends.js) and the income tax the pool paid, averaged over POOL_EMA (our smoothing, not V3's).
  * Government income is the treasury's weekly taxes and minting.
  */
 export const SECTOR = Object.freeze({
@@ -131,8 +131,8 @@ function siteMaterials(tables) {
 
 /**
  * notePoolIn(world): weekly, after taxes and the month-end return (investment stage). invest.poolIn[n] moves POOL_EMA
- * toward this week's pool income: payoutBase - owners' income tax - ownersOut (the draw for spending; tables without it,
- * the owners' weekly spending money OWNERS_SPEND_WEEK x pool). Created at this week's value.
+ * toward this week's pool income: payoutBase - divHH (dividend income paid to the owners' households) - the pool's
+ * income tax. Created at this week's value.
  */
 export function notePoolIn(world) {
   const inv = world.invest, nN = world.nations?.ownersCash?.length ?? 0;
@@ -146,8 +146,7 @@ export function notePoolIn(world) {
 }
 
 function poolInWeek(world, n) {
-  const out = world.flows.ownersOut ? world.flows.ownersOut[n] : OWNERS_SPEND_WEEK * Math.max(0, world.nations.ownersCash[n]);
-  return (world.flows.payoutBase?.[n] ?? 0) - (world.households?.ownTax?.[n] ?? 0) - out;
+  return (world.flows.payoutBase?.[n] ?? 0) - (world.flows.divHH?.[n] ?? 0) - (world.households?.ownTax?.[n] ?? 0);
 }
 
 /**

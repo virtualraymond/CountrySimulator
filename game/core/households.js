@@ -6,19 +6,19 @@
 // HOLDER.HOUSEHOLDS id = group g = s x nP + p. Heads in thousands (R1). Quantities per head per week = basket x
 // multipliers x RU x WF; costs C_k per group per week. Every payment is a money.pay between existing holders.
 //
-// Where it runs: stage 2b ownersDraw; stage 4 setBudgets (clearing step 1) -> postBuys / postServiceBuys / noteBuy
+// Where it runs: stage 4 setBudgets (clearing step 1) -> postBuys / postServiceBuys / noteBuy
 // inside clearing; stage 5 afterMarket (fills, level, realSpend, avail; month end: mix, owners' surplus) and,
 // after popWeekly, planServants.
 
-import { HOLDER, pay } from './money.js';
+import { HOLDER } from './money.js';
 import { HOOKS } from './hooks.js';
 import { CLS } from './market/rationing.js';
 import { listServices } from './state.js';
 import {
-  labourParams, WF, MIX_ADJ_BASE, MIX_ADJ_SCALED, MIX_ADJ_SCALE, OWNERS_SPEND_WEEK, DISSAVE, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
+  labourParams, WF, MIX_ADJ_BASE, MIX_ADJ_SCALED, MIX_ADJ_SCALE, DISSAVE, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
   CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP, basketAt, lamOfWl, wlOfLam, DEPENDENT_CONSUMPTION,
 } from './labour/params.js';
-import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
+import { workers, scratchOf, wageWeek } from './labour/market.js';
 import { landOf, cottageOf, subsistOf } from './labour/plots.js';
 import { landReformOf } from './labour/landReform.js';
 import { literacy } from './people.js';
@@ -248,38 +248,6 @@ function hh(ctx) {
   return ctx.scratch.hh;
 }
 
-/**
- * ownersDraw(ctx): stage 2b (s.7). I_n = OWNERS_SPEND_WEEK x max(0, ownersCash[n]) split over n's Proprietor and Gentry
- * groups by heads (I_g kept for setBudgets and the month-end return); draw = min(ownersCash, max(0, I_g - cash_g))
- * OWNERS[n] -> HOUSEHOLDS[g] (income).
- */
-export function ownersDraw(ctx) {
-  const { world, tables } = ctx;
-  const LP = labourParams(tables), nP = LP.nP, H = world.households, nat = world.states.nation;
-  const lab = scratchOf(ctx);
-  lab.ownI.fill(0);
-  const own = [LP.pr, LP.ge].filter((p) => p >= 0);
-  if (!own.length) return;
-  const hs = new Float64Array(world.dims.nNations);
-  for (let s = 0; s < nat.length; s++) for (const p of own) hs[nat[s]] += H.heads[s * nP + p];
-  // REVIEW-MONEY-FLOW fix (16 Dec 2026): I_n is read ONCE per nation from the pool before this week's draws (s.7); it
-  // was read per state from what the earlier states had left, so a nation's later states drew a little less
-  const In0 = new Float64Array(world.dims.nNations);
-  const out = (world.flows.ownersOut ??= new Float64Array(In0.length));   // net draw for spending (ai/gaps.js pool income)
-  for (let n = 0; n < In0.length; n++) In0[n] = OWNERS_SPEND_WEEK * Math.max(0, world.nations.ownersCash[n]);
-  for (let s = 0; s < nat.length; s++) {
-    const n = nat[s];
-    if (!(hs[n] > 0)) continue;
-    const In = In0[n];
-    for (const p of own) {
-      const g = s * nP + p, Ig = In * H.heads[g] / hs[n];
-      lab.ownI[g] = Ig;
-      const draw = Math.min(Math.max(0, world.nations.ownersCash[n]), Math.max(0, Ig - H.cash[g]));
-      if (draw > 0) { payToGroup(world, HOLDER.OWNERS, n, s, p, draw); out[n] += draw; }
-    }
-  }
-}
-
 /** basketAt(C, L): the cost of wealth level L in Victoria 3 points (labour/params.js). */
 export { basketAt };
 
@@ -404,10 +372,9 @@ export function setBudgets(ctx, opts = {}) {
         }
         est += share[p] * P * (si + (cot ? cot.cash : 0));
       }
-      // P10 s.7.2: I = incomeAcc (wages, plot sales and subsistence income); Proprietors / Gentry: their draw share ownI
-      // (incomeAcc holds only the top-up of their cash to it, i.e. last week's spending: reading that as income let the
-      // owners' level, and with it their spending, run down to nothing while the owners' pool kept the money)
-      const I = (LP.OWNER[p] ? lab.ownI[g] : H.incomeAcc[g]) + est;
+      // P10 s.7.2: I = incomeAcc (wages, plot sales and subsistence income; Proprietors / Gentry: their dividend income,
+      // the Victoria 3 split of 19 Dec 2026, finance/dividends.js)
+      const I = H.incomeAcc[g] + est;
       H.incomeLast[g] = I; H.incomeAcc[g] = 0;
       if (p === LP.co) Lb.wage[o + LP.co] = Wco > 0 ? I / Wco : 0;   // the Cottagers' income per worker
       if (!(heads > 0)) { H.budget[g] = 0; H.spendPlan[g] = 0; if (H.payC) H.payC.fill(0, g * 4, g * 4 + 4); continue; }
@@ -444,7 +411,7 @@ export function setBudgets(ctx, opts = {}) {
       // stand-in for "savings go to the banking sector" (labour.md s.9), kept in the game too (owner answer to
       // REVIEW-MONEY-FLOW Q4 (a), 16 Dec 2026: one bounded rule, no week-0 demand drop); world.warm.dissave overrides
       const dv = world.warm?.dissave ?? DISSAVE;
-      const dis = dv && !LP.OWNER[p] ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I)) : 0;
+      const dis = dv ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I)) : 0;
       const Y = I - S + dis;
       const id = `${tables.states.rows[s].id}:${LP.ids[p]}`;
       let want;
@@ -452,8 +419,7 @@ export function setBudgets(ctx, opts = {}) {
         // P4 s.9 start pass: the income-based spending of the old rule gives the start level λ0
         const W = LP.WP[p] ? workers(world, LP, s, p) : 0;
         const u = LP.WP[p] && W > 0 ? Math.max(0, Math.min(1, (W - H.employed[g] - (H.onPlot ? H.onPlot[g] : 0)) / W)) : 0;
-        if (LP.OWNER[p]) want = lab.ownI[g];
-        else if (p === LP.co) want = Math.max(0, Y);
+        if (LP.OWNER[p] || p === LP.co) want = Math.max(0, Y);
         else want = Math.max(0, Math.min(cashAv, Y + u * heads * H.spendRef[g]));
         const lam = plan(LP, Q, pr.Pn, C, heads, want, f).lam;
         H.wl[g] = lam >= 4 ? topLevel(C, want) : Math.max(P10.WL_MIN, Math.min(P10.WL_MAX, Math.floor(wlOfLam(lam) + 1e-9))); H.incE[g] = Y;
@@ -580,8 +546,7 @@ export function noteBuy(ctx, G, idx, ordered, got, cost) {
 
 /**
  * afterMarket(ctx): stage 5. foodFill, level (actual spending incl. servant wages), realSpend
- * (R5), avail (supply this week); month end: mix toward the supply-share targets (mixStep), owners' groups' cash above I_g
- * back to OWNERS[n].
+ * (R5), avail (supply this week); month end: mix toward the supply-share targets (mixStep).
  */
 export function afterMarket(ctx) {
   const { world, tables } = ctx;
@@ -609,14 +574,6 @@ export function afterMarket(ctx) {
   }
   if (!ctx.date?.monthEnd) return;
   for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s);
-  for (let s = 0; s < nS; s++) {
-    const n = world.states.nation[s];
-    for (const p of [LP.pr, LP.ge]) {
-      if (p < 0) continue;
-      const g = s * nP + p, extra = H.cash[g] - lab.ownI[g];
-      if (extra > 0) { pay(world, HOLDER.HOUSEHOLDS, g, HOLDER.OWNERS, n, extra); if (world.flows.ownersOut) world.flows.ownersOut[n] -= extra; }
-    }
-  }
 }
 
 /**

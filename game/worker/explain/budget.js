@@ -170,7 +170,7 @@ function works(env, args, id) {
 }
 
 /** mint:n -> this week's minting (flows.mintWeek): the larger of MINT.PER_STATE a state and output a year ÷ MINT.GDP_DIVISOR
- *  (at most MINT.GDP_CAP), cast as new gold coin into the treasury (core/fiscal/index.js mintWeekly). */
+ *  (at most MINT.GDP_CAP), new money without metal into the treasury (core/fiscal/index.js mintWeekly). */
 function mint(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   needFiscal(w);
@@ -186,7 +186,7 @@ function mint(env, args, id) {
   ];
   return { id, title: `Minting this week: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'coin', unit: 'money', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length,
-    hint: 'New gold coin cast each week: whichever is larger, the floor per state or the output share. It grows with the economy.',
+    hint: 'New money the treasury issues each week (no gold behind it): whichever is larger, the floor per state or the output share. It grows with the economy.',
     links: [`balance:${nid(t, n)}`] };
 }
 

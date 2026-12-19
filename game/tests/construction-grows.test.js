@@ -76,9 +76,10 @@ test('a huge site queue with a small pool and income: the sector stays at the mo
 test('pace: 1 + 5% of the points a week of government constructions at once; priority only under 0.75 x wanted', async () => {
   const { w, n, own, perLevel, setSv, cmds, ctx } = await setup();
   setSv(0, 1e6);
-  // a half-staffed sector, under 0.75 x wanted whatever the start makes (19 Dec 2026: the V3 start makes 0.8 x)
+  // a quarter-staffed sector, under 0.75 x wanted whatever the start makes (19 Dec 2026: the V3 start makes 0.8 x; since the V3
+  // dividend split the pool income term is only the reinvested share, so wanted is about the start's output)
   const runAt = (r) => { for (const b of w.buildings) if (b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n) b.run = r; };
-  runAt(0.5);
+  runAt(0.25);
   assert.ok(wantedConstruction(ctx, n).made < SECTOR.CRITICAL * wantedConstruction(ctx, n).want, 'set-up: critical');
   assert.equal(worksConstruction(ctx, n), true);
   assert.equal(cmds.at(-1).args.priority, true, 'critical: priority item');
@@ -92,7 +93,8 @@ test('pace: 1 + 5% of the points a week of government constructions at once; pri
   // a sector making 0.9 x wanted: an ordinary item
   const x = wantedConstruction(ctx, n);
   const bd = w.buildings.find((b) => b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n);
-  bd.capacity += Math.ceil((0.9 * x.want - x.made) / perLevel);
+  if (x.made > 0.9 * x.want) runAt(0.9 * x.want / x.made);   // the full start sector already makes more than wanted
+  else bd.capacity += Math.ceil((0.9 * x.want - x.made) / perLevel);
   const y = wantedConstruction(ctx, n);
   assert.ok(y.made >= SECTOR.CRITICAL * y.want && y.made < SECTOR.EXCESSIVE * y.want, `made ${y.made.toFixed(1)} of ${y.want.toFixed(1)}`);
   cmds.length = 0;
@@ -140,9 +142,9 @@ test('units: V3 terms in our points, a V3 pound from the full bill a point, pool
   w.invest.poolIn ??= new Float64Array(w.dims.nNations);
   w.invest.poolIn[n] = x.f * (SECTOR.POOL_FREE + 100 * SECTOR.POOL_PER);
   assert.ok(Math.abs(wantedConstruction(ctx, n).terms.pool - 100 * P) < 1e-6, 'pool term in our points');
-  // notePoolIn: dividends net of covers, less the owners' income tax and their net draw; averaged weekly
+  // notePoolIn: dividends net of covers, less the pool's income tax and the dividend income paid to the owners' households; averaged weekly
   w.flows.payoutBase[n] = 1000; w.households.ownTax ??= new Float64Array(w.dims.nNations); w.households.ownTax[n] = 100;
-  w.flows.ownersOut ??= new Float64Array(w.dims.nNations); w.flows.ownersOut[n] = 300;
+  w.flows.divHH ??= new Float64Array(w.dims.nNations); w.flows.divHH[n] = 300;
   w.invest.poolIn = null;
   notePoolIn(w);
   assert.equal(w.invest.poolIn[n], 600, 'created at this week\'s inflow');

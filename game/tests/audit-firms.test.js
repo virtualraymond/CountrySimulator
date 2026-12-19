@@ -8,6 +8,7 @@
 // Owner answers of 16 Dec 2026 (fixed here, see the report's FIXED marks): the reference oversupply rule replaces the
 // glut rule (goods and services) and makes Q1 and the freight asks (J (c)) moot; B1, B2, Q3 (a), Q4 (b), Q5 (a), Q6 (a).
 // B3 and Q2 (investment.js) were fixed by the investment fix (owner answers of 16 Dec 2026): FIXED below.
+import { labourParams } from '../core/labour/params.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -162,10 +163,13 @@ test('mothballed building: costs go to 0, so R* -> 0 and its reserve drains to t
   const { w, ctx, idx } = await world();
   const b = idx('t5_a1:mill'), bd = w.buildings[b], n = w.states.nation[bd.state];
   bd.revE = 100; bd.costE = 100; bd.cash = 400; bd.mothballed = true; bd.run = 0;
-  const own0 = w.nations.ownersCash[n];
+  // the owners: their pool and their households (the V3 dividend split, finance/dividends.js)
+  const LP = labourParams(ctx.tables), H = w.households;
+  const owners = () => { let x = w.nations.ownersCash[n]; for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) for (const p of [LP.pr, LP.ge]) if (p >= 0) x += H.cash[s * LP.nP + p]; return x; };
+  const own0 = owners();
   for (let k = 0; k < 40; k++) settleWeek(ctx, b, 0, 0);
   assert.ok(bd.cash < 0.01 * 400, `cash left ${bd.cash}`);
-  assert.ok(Math.abs(w.nations.ownersCash[n] - own0 - (400 - bd.cash)) < 1e-6);
+  assert.ok(Math.abs(owners() - own0 - (400 - bd.cash)) < 1e-6);
 });
 
 // ------------------------------------------------------------------ mothballing and reopening (firms, investment)

@@ -16,7 +16,7 @@ import { HOLDER } from '../money.js';
 import { MONTH_WEEKS } from '../state.js';
 import { registerHooks, HOOKS } from '../hooks.js';
 import * as bonds from '../finance/bonds.js';
-import { mintMetal, METAL } from '../finance/currency.js';
+import { mintMoney } from '../finance/currency.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, RATE, FISCAL, DUTY_GOODS, TAX_IDS, BAND_IDS, LINE_IDS } from './consts.js';
 import { collectWeekly, noteIncome, noteDuty, taxOpen, quarterOf, Wf, collection } from './taxes.js';
 import { runCaps, payBonus, payRelief, repay, monthRing, clampLevels, capOf, bookSpend, interestWeek,
@@ -34,8 +34,8 @@ const WEEKS_YEAR = 52;
  * Minting (Raymond, 17 Dec 2026; Victoria 3's rule: base_values country_minting_add + country_gdp x GDP ÷
  * COUNTRY_GDP_MODIFIER_DIVISOR, capped at COUNTRY_GDP_MODIFIER_MAX_MULTIPLIER). Each week every nation's treasury
  * gets the larger of MINT.PER_STATE for each state it owns and outputYear ÷ MINT.GDP_DIVISOR (at most MINT.GDP_CAP):
- * 500 a state is the floor, the output share takes over as the economy grows (Raymond, 17 Dec 2026). The mint casts
- * it as new gold coin (currency.mintMetal: vault gold +, flows.metalMade +), so the money and bullion checks hold.
+ * 500 a state is the floor, the output share takes over as the economy grows (Raymond, 17 Dec 2026). It is new money
+ * without metal (currency.mintMoney; Raymond, 19 Dec 2026): vault gold and the world's gold stock are untouched.
  * flows.mintWeek[n] records the week's minting for the budget screens (reset with the other flows each week).
  */
 export const MINT = Object.freeze({ PER_STATE: 500, GDP_DIVISOR: 1000, GDP_CAP: 200000 });
@@ -55,7 +55,7 @@ export function mintWeekly(ctx) {
   for (let s = 0; s < nat.length; s++) if (nat[s] >= 0 && nat[s] < nN) k[nat[s]]++;
   for (let n = 0; n < nN; n++) {
     const v = mintingWeek(w, n, k[n]);
-    if (v > 0) { mintMetal(ctx, n, METAL.GOLD, v * w.nations.par[n], HOLDER.TREASURY, n); w.flows.mintWeek[n] += v; }
+    if (v > 0) { mintMoney(ctx, n, v, HOLDER.TREASURY, n); w.flows.mintWeek[n] += v; }
   }
 }
 

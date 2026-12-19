@@ -235,13 +235,29 @@ export function collectWeekly(ctx) {
     book(world, n, TAX.INCOME, due, paid);
     stateBook(world, s, n, TAX.INCOME, due, paid, week);
   }
-  // income tax, upper band: building payouts to the owners' pool this week
+  // income tax, upper band: the owners' dividends this week (net of covers). Since the Victoria 3 dividend split (19 Dec
+  // 2026, finance/dividends.js) the owners' household groups pay it on the income they were paid (flows.divG), the
+  // owners' pool on its reinvested share (flows.divPool), each in proportion to what it received
+  const divG = world.flows.divG, divHH = world.flows.divHH, divPool = world.flows.divPool;
+  const nP = H ? H.cash.length / nS : 0;
   for (let n = 0; n < nN; n++) {
     if (!on(n, TAX.INCOME)) continue;
     const due = F.band[n * N_BAND + BAND.UPPER] * world.flows.payoutBase[n];
     if (!(due > 0)) continue;
-    const paid = Math.min(effNation(world, n, TAX.INCOME, week) * due, Math.max(0, world.nations.ownersCash[n]));
-    if (paid > 0) { pay(world, HOLDER.OWNERS, n, HOLDER.TREASURY, n, paid); if (H?.ownTax) H.ownTax[n] += paid; }
+    const e = effNation(world, n, TAX.INCOME, week) * due;
+    const hh = divHH?.[n] ?? 0, gross = hh + (divPool?.[n] ?? 0), fHH = gross > 0 ? hh / gross : 0;
+    let paid = 0;
+    if (fHH > 0 && divG && nP) {
+      for (let s = 0; s < nS; s++) {
+        if (world.states.nation[s] !== n) continue;
+        for (let p = 0; p < nP; p++) {
+          const x = divG[s * nP + p];
+          if (x > 0) paid += people.hhPayOut(world, s, HOLDER.TREASURY, n, e * fHH * x / hh, { prof: p }, TAX.INCOME);
+        }
+      }
+    }
+    const fromPool = Math.min(e * (1 - fHH), Math.max(0, world.nations.ownersCash[n]));
+    if (fromPool > 0) { pay(world, HOLDER.OWNERS, n, HOLDER.TREASURY, n, fromPool); paid += fromPool; if (H?.ownTax) H.ownTax[n] += fromPool; }
     book(world, n, TAX.INCOME, due, Math.max(0, paid));
   }
   // tariffs (P2, already in the treasury): copied for the reports and the bonds' revenue

@@ -14,7 +14,6 @@ export const GUARD = 0.9;                   // no market raise when the state's 
 // within-need shares move toward their supply-share target by at most BASE + SCALED x min(1, |gap| / SCALE) an
 // update (Victoria 3 defines MAX_DEMAND_ADJUSTMENT_BASE_AMOUNT / _SCALED_AMOUNT / _SCALE); one update a month
 export const MIX_ADJ_BASE = 0.01, MIX_ADJ_SCALED = 0.09, MIX_ADJ_SCALE = 1.0;
-export const OWNERS_SPEND_WEEK = 0.06 * WF; // owners' draw (Phase 1 rate, kept)
 // owner answer to REVIEW-MONEY-FLOW Q4 (a), 16 Dec 2026: households.setBudgets' dissave rule (was stage A only, the
 // warm-up's stand-in for the banks) runs in the game too: a non-owner group spends down cash above `weeks` of its weekly
 // income at `rate` a week (PROVISIONAL values of stage A), so savings stay bounded and 1836 starts at stage A's equilibrium
