@@ -46,12 +46,14 @@ export const GAPS = Object.freeze({ SUBSIDY_RATE: 0.05, SUBSIDY_WEEKS: 260, SUBS
 
 const legSizeOf = (ctx, l) => rail.legSize(ctx.world, ctx.tables, l) || 1;
 
-/** worksStateBuild(ctx, n, best, bar, spendS) -> true when a state_build was issued. best = { R, c } of works.run. */
-export function worksStateBuild(ctx, n, best, bar) {
+/** worksStateBuild(ctx, n, best, bar, audit) -> true when a state_build was issued. best = { R, c } of works.run. */
+export function worksStateBuild(ctx, n, best, bar, audit = null) {
+  const denied = why => { if (audit) audit.orderHold = why; return false; };
   const { world } = ctx, F = world.fiscal, ai = world.ai;
   if (!F || !best || !(best.R >= bar)) return false;
-  if (ai.band[n] === BAND.SHORT || ai.band[n] === BAND.FREEZE) return false;
-  if ((F.queue ?? []).some((q) => q.nation === n) || !govRoom(ctx, n)) return false;
+  if (ai.band[n] === BAND.SHORT || ai.band[n] === BAND.FREEZE) return denied('budget_band');
+  if ((F.queue ?? []).some((q) => q.nation === n)) return denied('waiting_queue');
+  if (!govRoom(ctx, n)) return denied('government_capacity');
   const c = best.c, u = c.perUnit;
   // investment audit M8 (a), 16 Dec 2026: sized by the private rule on the return (investment.sizeOf: projectSize(scale,
   // ret, hurdle), at least MIN_SIZE, a new line at most its import gap, under the level limit); was the benefit ratio R
@@ -62,10 +64,11 @@ export function worksStateBuild(ctx, n, best, bar) {
     args.size = size = Math.max(0.1, Math.min(size, c.maxSize) / legSizeOf(ctx, c.leg));
   } else {                     // owner decision (c) of 16 Dec 2026: no more than the free workers can staff (rule 1)
     args.size = size = staffCap(c, size);
-    if (size < minSizeOf(c)) return false;
+    if (size < minSizeOf(c)) return denied('minimum_size');
   }
-  if (stateBuild.check(ctx, n, args)) return false;
-  if (!issue(ctx, n, 'state_build', args)) return false;
+  const why = stateBuild.check(ctx, n, args);
+  if (why) return denied(why);
+  if (!issue(ctx, n, 'state_build', args)) return denied('order_rejected');
   aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: c.type, state: args.state }, amount: size,
     because: [{ factor: 'benefit_ratio', value: best.R }, { factor: 'bar', value: bar }, { factor: 'cost_unit', value: u.cost }] });
   return true;

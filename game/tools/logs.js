@@ -8,6 +8,7 @@
 //   --series <field[,field]>                 monthly series of nation fields (gdp, jobless, peasants, balWk, conf,
 //                                            mothShare, techs, rp, wIdx.hands, prices.grain, wages.hands ...)
 //   --state <id>                             monthly series of one state (pop, jobless, peasants, city, fed, gdpWk, moth)
+//   --builds [--good iron] [--nation ID] [--state ID]   construction audit at the local price ceiling
 //   --events <regex>                         event lines whose kind (k) matches, e.g. "retool|method" or "bank/"
 //   --cmds                                   every player order with its outcome
 //   --limit <n>                              lines printed for --events / --cmds (default 60)
@@ -273,14 +274,72 @@ export function cmdsText(data, limit = 60) {
     rows.slice(-limit).map((r) => `${r.date} ${r.ok ? 'ok ' : 'NO '}${r.k} ${r.why ?? ''} ${JSON.stringify(r.args ?? {})}`).join('\n');
 }
 
+// Return as it stood before the chosen project was added to the forecast.
+function returnAt(d, index) {
+  return d.changes?.find(x => x.after > index)?.before ?? d.ret;
+}
+
+export function buildsText(rows, { nation, good, state, limit = 10 } = {}) {
+  const pct = x => Number.isFinite(x) ? (100 * x).toFixed(3) + '%' : 'n/a';
+  const num = x => Number.isFinite(x) ? x.toFixed(2) : 'n/a';
+  const reason = d => ({
+    best_available_return: 'highest available return', limit: 'no room for another level',
+    site_limit: 'construction slots full (' + d.open + ' open against ' + num(d.limit) + ')',
+    state_return: 'local return ' + pct(d.localReturn) + ' below hurdle',
+    owners_cash: 'cash and credit insufficient', no_staff: 'too few available workers',
+    below_hurdle: 'return did not clear hurdle', different_output_method: 'current method does not produce this good',
+    low_employment: 'existing levels understaffed and not hiring',
+  })[d.why] ?? d.why;
+  const label = d => d.type + '@' + d.state;
+  const match = x => (!good || x.good === good) && (!state || x.state === state);
+  const result = [];
+  for (const r of rows) {
+    if (!r.caps || (nation && r.n !== nation)) continue;
+    const caps = r.caps.filter(match);
+    if (!caps.length && (good || state)) continue;
+    const lines = [r.date + ' ' + r.n + ' ' + r.source + (r.why ? ' ' + r.why : '')];
+    const selected = r.decisions.filter(d => d.selected);
+    if (!selected.length) lines.push('  No project selected');
+    for (const d of selected) lines.push((r.source === 'ai' ? '  AI preference ' : '  Pick ') + label(d) + ' ' + reason(d) + ' ' + pct(d.ret) +
+      ' hurdle ' + pct(d.hurdle) + ' annual profit ' + num(d.exp) + ' cost ' + num(d.cost) +
+      (d.skipped == null ? '' : ' skipped ' + d.skipped + ' blocked projects') +
+      (d.score == null ? '' : ' score ' + num(d.score) + ' bar ' + num(d.bar)));
+    for (const cap of caps) {
+      const prefix = '  +75% ' + cap.good + '@' + cap.state + (cap.rationed ? ' rationed' : ' unrationed');
+      if (cap.why) lines.push(prefix + ' ' + cap.why);
+      for (const x of r.excluded) if (x.good === cap.good && x.state === cap.state) lines.push(prefix + ' ' + x.type + ' ' + reason(x));
+      for (const [i, d] of r.decisions.entries()) {
+        if (d.state !== cap.state || !d.goods?.includes(cap.good)) continue;
+        const comparisons = [];
+        for (const [j, pick] of r.decisions.entries()) {
+          if (!pick.selected || j === i || (r.source === 'auto' && pick.site !== d.site)) continue;
+          if (r.source === 'owners' && j > i && d.selected) continue;
+          const ret = returnAt(d, j);
+          const rank = ret > pick.ret ? 'higher' : ret < pick.ret ? 'lower' : 'equal';
+          if (r.source === 'owners' && j < i && ret > pick.ret) comparisons.push('REVIEW higher return still in queue');
+          comparisons.push(rank + ' (' + pct(ret) + ') vs ' + label(pick) +
+            (r.source === 'owners' && j > i ? ' [already rejected]' : ''));
+        }
+        lines.push(prefix + ' ' + d.type + ' ' + reason(d) + ' return ' + pct(d.ret) +
+          ' hurdle ' + pct(d.hurdle) + ' annual profit ' + num(d.exp) + ' cost ' + num(d.cost) +
+          ' build years ' + num(d.T) + (d.run == null ? '' : ' expected utilisation ' + pct(d.run)) + (d.score == null ? '' : ' score ' + num(d.score)) +
+          (comparisons.length ? ' | ' + comparisons.join(', ') : ''));
+      }
+    }
+    result.push(lines.join('\n'));
+  }
+  return result.slice(-limit).join('\n') || 'No matching construction decisions';
+}
+
 function main(argv) {
   const opt = { limit: 60 };
   const pos = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--list') opt.list = true;
+    if (a === '--builds') opt.builds = true;
+    else if (a === '--list') opt.list = true;
     else if (a === '--cmds') opt.cmds = true;
-    else if (['--nation', '--series', '--state', '--events', '--limit', '--root'].includes(a)) opt[a.slice(2)] = argv[++i];
+    else if (['--good', '--nation', '--series', '--state', '--events', '--limit', '--root'].includes(a)) opt[a.slice(2)] = argv[++i];
     else pos.push(a);
   }
   const root = opt.root ? resolve(opt.root) : LOG_ROOT;
@@ -296,6 +355,21 @@ function main(argv) {
   if (pos[0]) dir = existsSync(pos[0]) ? resolve(pos[0]) : join(root, pos[0]);
   else dir = sessions(root)[0]?.dir;
   if (!dir || !existsSync(dir)) return `no session found (root ${root})`;
+  if (opt.builds) {
+    const files = readdirSync(dir).filter(x => /^builds(-\d{4})?\.jsonl$/.test(x)).sort().reverse();
+    // A dev server already running at upgrade time keeps these records in events.
+    if (existsSync(join(dir, 'events.jsonl'))) files.push('events.jsonl');
+    const rows = [];
+    for (const file of files) {
+      const text = readFileSync(join(dir, file), 'utf8');
+      const year = parseLines(file === 'events.jsonl' ? text.split('\n').filter(l => l.startsWith('{"t":"build",')).join('\n') : text).filter(r => r.caps &&
+        (!opt.nation || opt.nation === r.n) && ((!opt.good && !opt.state) ||
+          r.caps.some(c => (!opt.good || opt.good === c.good) && (!opt.state || opt.state === c.state))));
+      rows.unshift(...year.slice(-opt.limit));
+      if (rows.length >= opt.limit) break;
+    }
+    return buildsText(rows, opt);
+  }
   const data = readSession(dir);
   if (opt.series) return seriesText(data, opt.series.split(','), { nation: opt.nation });
   if (opt.state) return stateText(data, opt.state);

@@ -1,6 +1,6 @@
 // Tiny static dev server for the v2 game folder (no dependencies).
 //   node tools/serve.js [port]      default port 8790, serves lon/v2/game on http://127.0.0.1:<port>/
-// POST /log: the play log (worker/playlog.js, docs/ledger/LOGS.md). Body { session, files: { meta|nations|states|events: [line] } };
+// POST /log: the play log (worker/playlog.js, docs/ledger/LOGS.md). Body { session, files: { meta|nations|states|events|builds: [line] } };
 // each file's lines are appended to lon/v2/logs/<session>/<file>.jsonl (outside the served folder). A file stops growing at
 // LOG_FILE_MAX bytes (one 'capped' line is written); a body over LOG_BODY_MAX is refused.
 import { createServer } from 'node:http';
@@ -11,7 +11,7 @@ import { resolve, sep, extname, join } from 'node:path';
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const PORT = Number(process.argv[2] || process.env.PORT || 8790);
 export const LOG_ROOT = resolve(ROOT, '..', 'logs');
-export const LOG_FILES = Object.freeze(['meta', 'nations', 'states', 'events']);
+export const LOG_FILES = Object.freeze(['meta', 'nations', 'states', 'events', 'builds']);
 export const LOG_FILE_MAX = 200 * 1024 * 1024;   // a 64-year game writes about 60 MB of state lines
 export const LOG_BODY_MAX = 8 * 1024 * 1024;
 
@@ -29,9 +29,20 @@ export async function writeLog(batch, root = LOG_ROOT) {
   const dir = join(root, session);
   await mkdir(dir, { recursive: true });
   let written = 0;
-  for (const [name, lines] of Object.entries(batch.files ?? {})) {
+  const files = { ...batch.files };
+  if (Array.isArray(files.events)) {
+    const build = line => typeof line === 'string' && line.startsWith('{"t":"build",');
+    const builds = files.events.filter(build);
+    if (builds.length) {
+      files.events = files.events.filter(line => !build(line));
+      files.builds = builds;
+    }
+  }
+  for (const [name, lines] of Object.entries(files)) {
     if (!LOG_FILES.includes(name) || !Array.isArray(lines) || !lines.length) continue;
-    const file = join(dir, name + '.jsonl');
+    // Separate years keep decision records within the existing per-file limit.
+    const year = name === 'builds' && typeof lines[0] === 'string' && /"date":"(\d{4})-/.exec(lines[0])?.[1];
+    const file = join(dir, name + (year ? '-' + year : '') + '.jsonl');
     const size = (await stat(file).catch(() => null))?.size ?? 0;
     if (size >= LOG_FILE_MAX) continue;
     let text = lines.map((l) => (typeof l === 'string' ? l : JSON.stringify(l)).replace(/[\r\n]+/g, ' ')).join('\n') + '\n';

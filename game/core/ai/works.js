@@ -15,6 +15,7 @@
 // starts (investment.queuedCheck, M8). The nudges still read every candidate (they steer private investment, which
 // applies the rules itself).
 
+import { buildAudit } from '../finance/buildAudit.js';
 import { candidates, investorHold, sitePlan } from '../finance/investment.js';
 import { baseOf } from '../state.js';
 import { INFRA_TYPES } from '../fiscal/consts.js';
@@ -59,23 +60,35 @@ export function fillGovernment(ctx, n) {
   if (band === BAND.SHORT || band === BAND.FREEZE) return;
   let gap = stateBuild.governmentGap(ctx, n);
   if (!(gap > 1e-9)) return;
-  const all = candidates(ctx, n);
+  const audit = buildAudit(ctx, n, 'auto');
+  const all = candidates(ctx, n, n, audit);
   // Rail lines use the freight desk. The regular queue builds whole levels.
   const choices = all.filter(c => c.whole && c.leg === undefined && c.place.room >= 1);
+  const rejected = audit && new Map();
   while (gap > 1e-9) {
     let best = null;
     for (const c of choices) {
       if (investorHold(c) || (best && c.perUnit.ret <= best.perUnit.ret)) continue;
       best = c;
     }
-    if (!best) break;
+    if (!best) {
+      if (audit) for (const c of all) audit.record(c, rejected.get(c) ?? investorHold(c) ?? 'separate_queue');
+      break;
+    }
     const { state, type, place } = best;
     const args = { state: tables.states.rows[state].id, type, size: 1 };
-    if (stateBuild.check(ctx, n, args)) {
+    const why = stateBuild.check(ctx, n, args);
+    if (why) {
+      rejected?.set(best, why);
       place.room = 0;  // includes room reserved by waiting manual orders
       continue;
     }
     const i = stateBuild.startOrder(ctx, n, { state, type, size: 1 }, 1);
+    if (audit) for (const c of all) {
+      const reason = rejected.get(c) ?? (!c.whole || c.leg !== undefined ? 'separate_queue' : investorHold(c));
+      audit.record(c, c === best ? 'best_available_return' : reason ?? (c.perUnit.ret === best.perUnit.ret ? 'tie' : 'lower_return'),
+        { site: i }, c === best);
+    }
     gap -= sitePlan(world, tables, world.sites[i]);
     aiReason(ctx, n, 'works', 'build', { target: { type: 'building', id: type, state: args.state }, amount: 1,
       because: [{ factor: 'expected_return', value: best.perUnit.ret }, { factor: 'hurdle', value: best.perUnit.hurdle }] });
@@ -94,13 +107,15 @@ export function fillGovernment(ctx, n) {
     }
     place.room -= 1;
   }
+  audit?.finish();
 }
 
 /** run(ctx, n, d, opts) -> work units used. */
 export function run(ctx, n, d, { nudge = true } = {}) {
   const { world, tables } = ctx, ai = world.ai;
   if (!world.invest) return 1;
-  const all = candidates(ctx, n);
+  const audit = buildAudit(ctx, n, 'ai');
+  const all = candidates(ctx, n, n, audit);
   const ok = all.filter((c) => !investorHold(c));   // owner decision (c)
   // 6 states by price signal (ties: lower index)
   const states = [];
@@ -132,9 +147,11 @@ export function run(ctx, n, d, { nudge = true } = {}) {
   const top = pre.slice(0, d.K);
   const rng = ctx.rng.stream(`ai:${nid(tables, n)}`);           // = index.js aiStream
   let best = null;
+  const scores = audit && new Map();
   for (const p of top) {
     const e = noiseDraw(rng, d.a);
     const R = benefitRatio({ ...p.args, e });
+    scores?.set(p.c, { score: R, noise: e, ...p.args });
     if (!best || R > best.R) best = { R, c: p.c };
   }
   const idle = ai.band[n] === BAND.OVER || ai.band[n] === BAND.SURPLUS || worksOn;
@@ -150,7 +167,17 @@ export function run(ctx, n, d, { nudge = true } = {}) {
     }
   }
   worksConstruction(ctx, n);   // V3: a construction sector under its wanted output is queued first
-  worksStateBuild(ctx, n, best, bar);
+  const ordered = worksStateBuild(ctx, n, best, bar, audit);
+  if (audit) {
+    for (const c of all) {
+      const score = scores.get(c);
+      const why = investorHold(c) ?? (!keepS.has(c.state) ? 'state_shortlist' : !keepT.has(c.type) ? 'type_shortlist'
+        : !score ? 'outside_top_k' : c !== best?.c ? (score.score === best.R ? 'score_tie' : 'lower_score')
+        : best.R < bar ? 'below_bar' : ordered ? 'highest_score_ordered' : audit.orderHold ?? 'order_blocked');
+      audit.record(c, why, { ...score, bar }, c === best?.c);
+    }
+    audit.finish();
+  }
   worksBureaucracy(ctx, n);   // Government offices when Bureaucracy is short (V3: used above produced wastes taxes)
   worksFreight(ctx, n);   // ports, wagon yards and railways where freight turns goods away (17 Dec 2026)
   if (nudge) worksNudge(ctx, n, d, all, spendS(world, n));
