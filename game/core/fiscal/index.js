@@ -178,7 +178,6 @@ export function fiscalWeekly(ctx) {
   levies.runNudges(ctx);
   noteObligations(world);      // V3WAY s.1: the guarantee / export-subsidy / nudge lines' need = their 4-week average spend
   for (let n = 0; n < nN; n++) stateBuild.autoPause(ctx, n);   // the treasury hit 0 with auto-pause on: pause government construction
-  for (let n = 0; n < nN; n++) stateBuild.startQueued(ctx, n);   // every week: each queue item nothing holds starts; sites pay as they buy
   stateBuild.runProjects(ctx);
   abroad.runLoans(ctx);
   // interest due this week (paid by bonds.weekly at 6.4; booked on the INTEREST line from the same sum)

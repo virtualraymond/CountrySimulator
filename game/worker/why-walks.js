@@ -83,7 +83,7 @@ function buildLever(env, s, type) {
   const room = Math.floor((env.roomOf ? env.roomOf(s, type) : orderRoom({ world: sim.world, tables: t }, s, type)) + 1e-9);
   if (room < 1) return null;
   return lever('build', `Build 1 ${typeName(t, type)} in ${stateName(t, s)}`, { kind: 'state_build', args: { type, state: sid, size: 1 } },
-    { state: sid, type, size: 1, cost: `£${Math.round(q.cost ?? 0).toLocaleString('en-GB')} from the state works budget`, time: `about ${q.weeks ?? '?'} weeks to build`,
+    { state: sid, type, size: 1, cost: `£${Math.round(q.cost ?? 0).toLocaleString('en-GB')} from the Government Construction budget`, time: `about ${q.weeks ?? '?'} weeks to build`,
       side: 'the new levels need workers and inputs, and run costs a week' });
 }
 
@@ -322,7 +322,7 @@ function freightLever(env, ends) {
   const need = ends.filter((x) => x >= 0 && !isRegionEnd(x)).map((x) => c.states[x]?.needs?.find((n) => n.levels > 0 && n.mine !== false && n.goods >= 0.5)).find(Boolean);
   if (!need) return null;
   return lever('build', `Build ${need.levels} ${need.buildName} in ${need.name}`, { kind: 'state_build', args: { type: need.build, state: need.state, size: need.levels } },
-    { state: need.state, type: need.build, size: need.levels, cost: 'state works budget', time: 'months to build', side: 'the carriers need workers; the leg stays crowded until it opens', note: `freight turns ${r1(need.goods)} goods a week away` });
+    { state: need.state, type: need.build, size: need.levels, cost: 'Government Construction budget', time: 'months to build', side: 'the carriers need workers; the leg stays crowded until it opens', note: `freight turns ${r1(need.goods)} goods a week away` });
 }
 
 /**

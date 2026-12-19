@@ -171,7 +171,7 @@ function project(env, args, id) {
   const ret = rec?.because?.find((b) => b.factor === 'expected_return')?.value ?? null;
   return { id, title: `Project: ${t.buildings?.rows?.[t.buildings.index.get(site.type)]?.name ?? site.type} in ${t.states.rows[site.state]?.name ?? sid}`, icon: 'crane', unit: 'pct', value: ret, sum: false, lines,
     // night 3: a state works site has no investors' decision; it read "older than this session" in week 26 of a new game
-    hint: rec ? `From the investors' decision in week ${rec.week}.` : site.purpose === 'state' ? 'A state works site: queued by the government and paid from State works funding (Budget), not chosen by investors.'
+    hint: rec ? `From the investors' decision in week ${rec.week}.` : site.purpose === 'state' ? 'Government Construction. The treasury pays for this project as work proceeds.'
       : 'The decision record is older than this session (history is not saved).', links: [] };
 }
 

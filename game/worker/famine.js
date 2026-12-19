@@ -101,7 +101,7 @@ export function famineTriage(env) {
     const size = Math.max(1, Math.min(K, pick.room)), where = nameOf(pick.i);
     const q = pick.x;
     return lever('build', `Build ${size} ${nameOfType} in ${where}`, { kind: 'state_build', args: { type, state: q.state, size } },
-      { state: q.state, type, size, cost: `£${Math.round((q.cost ?? 0) * size).toLocaleString('en-GB')} from the state works budget`, time: `about ${q.weeks ?? '?'} weeks to build`,
+      { state: q.state, type, size, cost: `£${Math.round((q.cost ?? 0) * size).toLocaleString('en-GB')} from the Government Construction budget`, time: `about ${q.weeks ?? '?'} weeks to build`,
         side: 'the new levels need workers and inputs, and run costs a week', note: [own ? null : `${nameOf(s)} has no room: build in ${where}`, why, size < K ? `${K - size} more levels would be needed` : null].filter(Boolean).join('; ') || null });
   };
   const guarLever = (s, sid, why = null) => (overrides.some((o) => o.kind === 'guarantee' && o.nation === nid && o.state === sid && o.good === goodRow.id) ? null
@@ -238,7 +238,7 @@ export function famineTriage(env) {
         const need_ = [...srcs].map((x) => bnStates()[x]?.needs?.find((n) => n.levels > 0 && n.mine !== false && n.goods >= 0.5)).find(Boolean);
         const turned = freightLow.reduce((a, r) => a + r.flow * (1 - Math.min(...r.fill)) / Math.max(0.05, Math.min(...r.fill)), 0);
         const lv = need_ ? lever('build', `Build ${need_.levels} ${need_.buildName} in ${need_.name}`, { kind: 'state_build', args: { type: need_.build, state: need_.state, size: need_.levels } },
-          { state: need_.state, type: need_.build, size: need_.levels, cost: 'state works budget', time: 'months to build', side: 'the carriers need workers; the leg stays crowded until it opens', note: `freight turns ${num(need_.goods)} goods a week away` }) : null;
+          { state: need_.state, type: need_.build, size: need_.levels, cost: 'Government Construction budget', time: 'months to build', side: 'the carriers need workers; the leg stays crowded until it opens', note: `freight turns ${num(need_.goods)} goods a week away` }) : null;
         fin('supply', 'A3b', `freight is full: about ${num(need_ ? need_.goods : turned)} goods a week are turned away on the way to ${name}; ${num(short)} ${gName} a week short`,
           [lv, guarLever(s, sid), buildFor(s, K)], need_ ? [] : ['the freight levels needed are already being built or have no room']);
         continue;

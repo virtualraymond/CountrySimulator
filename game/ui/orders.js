@@ -153,7 +153,7 @@ const ACCEPTED_NOTE = {
   quarantine: ' In force from this week.',
   state_build_move: ' The Construction screen shows the new order.',
   state_site_cancel: ' Construction stopped. Any unspent cash went back to the treasury.',
-  state_build_cancel: ' It has left the State works queue.',
+  state_build_cancel: ' Removed from the Government Construction queue.',
   buy_held: ' The building is the state\'s from this week.',
   nationalize: ' The levels are the state\'s from this week.',
   downsize: ' The level is gone this week: its workers leave with it.',
@@ -181,7 +181,7 @@ export function createOrders(bus, tables = null) {
         const o = open.get(r.id);
         if (!o) continue;
         open.delete(r.id);
-        if (r.accepted) emit(o, 'accepted', { text: `Accepted: ${o.label}.${o.kind === 'issue_bond' ? ' Offered to buyers this week: what sold is on the Budget’s Assets tab (none sells in a default spell or over the credit limit).' : LATER.has(o.kind) ? ' It is in the State works queue: building starts when State works funding pays for it (Budget), and you will be told when it is done.' : ACCEPTED_NOTE[o.kind] ?? ' In force now.'}` });
+        if (r.accepted) emit(o, 'accepted', { text: `Accepted: ${o.label}.${o.kind === 'issue_bond' ? ' Offered to buyers this week: what sold is on the Budget’s Assets tab (none sells in a default spell or over the credit limit).' : LATER.has(o.kind) ? ' Added to the Government Construction queue. Open Construction to track progress.' : ACCEPTED_NOTE[o.kind] ?? ' In force now.'}` });
         else emit(o, 'rejected', { reason: r.reason, text: `Rejected: ${o.label}. Reason: ${reasonWords(r.reason)}.` });
       }
     },

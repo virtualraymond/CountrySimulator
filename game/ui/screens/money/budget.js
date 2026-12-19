@@ -28,7 +28,7 @@ export const TAX_SLOTS = Object.freeze([
 export const LINES = Object.freeze([
   ['admin', 'Administration', 'scroll'], ['education', 'Education', 'book'], ['health', 'Health', 'bandage'],
   ['police', 'Police', 'shield'], ['subsidies', 'Subsidies', 'coin'], ['infra', 'Infrastructure', 'rail'],
-  ['state_works', 'Government construction', 'building'], ['relief', 'Welfare', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
+  ['state_works', 'Government Construction', 'building'], ['relief', 'Welfare', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
   ['interest', 'Interest on bonds', 'scroll'], ['repay', 'Debt repayment', 'scroll'],
   ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Subventions', 'push-arrow'],
   ['politics', 'Politics: campaigns, patronage, press, settlements', 'scroll'], ['buyout', 'Nationalisation: compensation to private owners', 'building'],
@@ -371,7 +371,7 @@ export function spendControlsHtml(m, spend, funding = null) {
       const plan = funding?.cap ? `<div class="dl"><span class="k">Construction queue</span>${funding.queue.length} waiting</div><div class="dl">${funding.queue.map((q) => `<button type="button" data-open="planner" data-args="${esc(JSON.stringify({ state: q.state, type: q.type, plan: true }))}">${esc(typeName(m.tables, q.type))} · ${esc(stateName(m.tables, q.state))} × ${q.size}</button>`).join(' ')}</div>` : '';
       const pause = `<span class="v3stack">${v3Btn({ cmd: 'set_works_pause', args: { paused: true }, label: 'Pause All', slot: 'sw-pause', title: 'Pause every government construction: no new starts, no funding' })}`
         + `${v3Btn({ cmd: 'set_works_pause', args: { paused: false }, label: 'Resume All', slot: 'sw-pause', title: 'Resume government construction' })}</span>`;
-      return v3Row({ key: `sp:${k}`, name: 'Construction', mid: pause, val: valOf(i, k), pv: pvSlot('sw-pause'), cls: 'v3-cons',
+      return v3Row({ key: `sp:${k}`, name: label, mid: pause, val: valOf(i, k), pv: pvSlot('sw-pause'), cls: 'v3-cons',
         title: 'Paid week by week as government sites buy their construction points and materials.',
         detail: plan || `<div class="dl">${openBtn('works', {}, 'Open the construction queue', 'crane')}</div>` });
     }

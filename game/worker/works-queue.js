@@ -116,7 +116,7 @@ export function worksQueue(sim, me, hist = null) {
     const work = site.crewWeeks ? site.workDone / site.crewWeeks : null;
     const cost = { paid: site.paid ?? 0, week: site.payLast ?? 0, left: site.retool ? 0 : leftOf(site),
       payer: works.isStateSite(site) ? 'treasury' : site.foreclosed ? 'bank' : 'owners' };
-    for (const x of ['paid', 'week', 'left']) spend[side][x] += cost[x];
+    for (const x of ['paid', 'left']) spend[side][x] += cost[x];
     // railway: a stretch of a line, size = its track levels x leg size (buildings-construction.md)
     const leg = site.leg >= 0 ? { n: legSize(w, tables, site.leg), G: legGraph(tables) } : null;
     const rail = leg ? { levels: 1, track: leg.n > 0 ? site.size / leg.n : 0, to: stateId(site.end === 1 ? leg.G.from[site.leg] : leg.G.to[site.leg]) } : {};
@@ -145,7 +145,10 @@ export function worksQueue(sim, me, hist = null) {
     queued += (row ? crewPerUnit(row) : 0) * q.size * (q.leg >= 0 ? legSize(w, tables, q.leg) : 1);
   }
   const points = { made: eff.made, queued, weeks: queued > 0.05 && eff.made > 0.05 ? Math.ceil(queued / eff.made) : null };
-  return { week: w.week, eff, points, queue, spend, goods: goodsFor(sim, me, mine.map(([s]) => s), hist), pool: poolOf(w, me, hist),
+  const receipts = w.invest?.constructionReceipts?.filter(s => w.states.nation[s.state] === me);
+  const goods = goodsFor(sim, me, receipts ?? mine.map(([s]) => s), hist);
+  for (const side of ['gov', 'priv']) spend[side].week = goods[side].total;
+  return { week: w.week, eff, points, queue, spend, goods, pool: poolOf(w, me, hist),
     paused: works.worksPaused(w, me), cashHold: F?.worksPaused?.[me] !== 1 && works.worksPaused(w, me),
     autoPause: !!F?.worksAutoPause?.[me], autoBuild: !!w.ai?.autoBuild?.[me], privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
 }

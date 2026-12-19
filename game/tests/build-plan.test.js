@@ -63,7 +63,8 @@ test('a started government project can be cancelled from the queue or planner on
   // sector would have sold it, so the project is a started one.
   for (const x of w.sites) if (!x.done && !x.abandoned) x.workDone = 0.1 * x.crewWeeks;
   const queue = worksQueue(sim, 0), p = queue.sites.find(x => x.public);
-  assert.ok(p.work > 0 && p.cancel.cash > 0);
+  assert.ok(p.work > 0);
+  assert.equal(p.cancel.cash, 0, 'no advance to refund on an unfilled order');
   const rows = queue.sites.filter(x => x.public);   // each level is its own construction and its own row
   assert.equal(rows.length, 2); assert.equal(p.size, 1); assert.equal(p.cancel.levels, 2);
   const quote = await plan('wagons');

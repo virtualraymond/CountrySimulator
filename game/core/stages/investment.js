@@ -4,6 +4,7 @@
 // finance is on; runProgress (P6-paths: feeds, services, paths, verdict, losses, event cards) runs last every week.
 
 import * as investment from '../finance/investment.js';
+import { startQueued } from '../fiscal/statebuild.js';
 import { runProgress } from './progress.js';
 import { fillGovernment } from '../ai/works.js';
 import { notePoolIn } from '../ai/gaps.js';
@@ -13,6 +14,10 @@ export function runInvestmentStage(ctx) {
     investment.recordProfits(ctx);                     // 1. (state, type) profit month cells and rings
     notePoolIn(ctx.world);                             //    owners' pool income for investment (AI construction sector)
     investment.progress(ctx);                          // 2. sites: top-ups, draws, crews, materials, finish / abandon
+    // Admit the next orders against remaining work after this week's points land.
+    if (ctx.world.fiscal?.queue?.length) {
+      for (let n = 0; n < ctx.world.dims.nNations; n++) startQueued(ctx, n);
+    }
     if (ctx.date.monthEnd) investment.plan(ctx);       // 3. owners' pools rank and start projects
     const player = ctx.world.setup?.player;
     if (ctx.world.ai?.autoBuild?.[player]) fillGovernment(ctx, player);

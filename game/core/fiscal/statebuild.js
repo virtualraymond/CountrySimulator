@@ -89,7 +89,9 @@ export function shareAllows(ctx, n, type) {
     if (site.ownerType === HOLDER.TREASURY && site.purpose === 'state') { if (!isInfra(tables, site.type)) state += c; }
     else priv = true;
   }
-  return !priv || state < cap * all - 1e-9;
+  // Never hold back a replacement when the next week's points would go
+  // unused. The allocator still protects private demand at clearing.
+  return !priv || state < cap * all - 1e-9 || governmentGap(ctx, n) > 1e-9;
 }
 
 // The same two passes as queueSiteService: guarantee the state its law share,

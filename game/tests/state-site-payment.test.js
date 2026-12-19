@@ -30,25 +30,25 @@ const L = (F, n, l) => F.spendTotal[n * N_LINE + l];
 
 test('a state site pays as it buys: the treasury pays exactly what the site spends, its cash stays near 0', () => {
   const { sim, ctx, F, w } = setup();
-  cmd(ctx, 'state_build', { state: 't5_a0', type: 'wagons', size: 1 });
+  // Only a1 has an ironworks. An unfilled bid in a0 no longer counts as spending.
+  cmd(ctx, 'state_build', { state: 't5_a1', type: 'wagons', size: 1 });
   sb.startQueued(ctx, A);
   assert.equal(stateSites(w).length, 1);
   const site = stateSites(w)[0], i = w.sites.indexOf(site);
   assert.equal(site.cash, 0);
   const p0 = F.statePaid[A], l0 = L(F, A, LINE.STATE_WORKS);
-  let wagesIn = 0;
+  let totalPaid = 0;
   for (let k = 0; k < 6; k++) {
     const paid0 = F.statePaid[A];
     runWeek(sim, {});
     const paid = F.statePaid[A] - paid0;
     assert.ok(paid >= 0);
-    // no advance: the cash left is at most the orders the market did not fill this week (a week's payment), never a month's allowance
-    wagesIn += paid;
-    assert.ok(site.cash >= -1e-6 && site.cash <= wagesIn + 1e-6, `week ${k}: site cash ${site.cash} after paying ${wagesIn}`);
-    assert.ok(site.cash <= 200, `week ${k}: site cash ${site.cash}`);
+    totalPaid += paid;
+    assert.ok(Math.abs(site.cash) < 1e-6, `week ${k}: site cash ${site.cash}`);
+    assert.ok(Math.abs(paid - site.payLast) < 1e-6);
   }
   assert.ok(F.statePaid[A] - p0 > 0, 'the treasury paid for the work');
-  assert.ok(Math.abs((L(F, A, LINE.STATE_WORKS) - l0) - (F.statePaid[A] - p0)) < 1e-6 * Math.max(1, wagesIn), 'booked on STATE_WORKS');
+  assert.ok(Math.abs((L(F, A, LINE.STATE_WORKS) - l0) - (F.statePaid[A] - p0)) < 1e-6 * Math.max(1, totalPaid), 'booked on STATE_WORKS');
   assert.ok(i >= 0);
 });
 

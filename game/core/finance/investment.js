@@ -1905,6 +1905,22 @@ function sitesIn(ctx, s) {
   return x.by[s] ?? [];
 }
 
+// Reserve limited treasury cash only within this book. Settlement pays the
+// actual fill at its clearing price, so waiting sites never park an advance.
+function governmentOrder(world, site, want, price, reserved) {
+  const n = site.owner;
+  if (!world.fiscal?.worksAutoPause?.[n] || !(price > 0)) return want;
+  const used = reserved.get(n) ?? 0;
+  const qty = Math.min(want, (site.cash + Math.max(0, world.nations.treasury[n] - used)) / price);
+  reserved.set(n, used + Math.max(0, qty * price - site.cash));
+  return qty;
+}
+
+export function fundSitePurchase(ctx, i, cost) {
+  const site = ctx.world.sites[i];
+  if (cost > site.cash && stateFunded(ctx, site)) payShortfall(ctx, i, cost - site.cash);
+}
+
 export function postSiteBuys(ctx, book, s, g) {
   const { world, tables } = ctx;
   const sites = world.sites;
@@ -1913,7 +1929,10 @@ export function postSiteBuys(ctx, book, s, g) {
   const i0 = s * world.dims.nGoods + g, price = Math.max(world.markets.price[i0], world.markets.pe?.[i0] ?? 0);
   if (!(price > 0)) return;
   const bid = Math.max(price, sectorBid(world, s, g));
-  for (const i of sitesIn(ctx, s)) {
+  const indices = sitesIn(ctx, s);
+  if (!indices.length) return;
+  const reserved = new Map();
+  for (const i of indices) {
     const site = sites[i];
     if (!isLive(site)) continue;
     const w = site.want[id];
@@ -1921,11 +1940,11 @@ export function postSiteBuys(ctx, book, s, g) {
     const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
     // review 18 Dec 2026: budgeted at its own bid, the most it can pay (the clearing price is never above it), so it can't overdraw
     const b = bid * (site.priority ? INVEST.PRIORITY_BID : 1);
-    const qty = gov ? w : Math.min(w, Math.max(0, site.cash + site.credit) / b);
+    const qty = gov ? governmentOrder(world, site, w, b, reserved) : Math.min(w, Math.max(0, site.cash + site.credit) / b);
     if (!(qty > EPS)) continue;
     const short = qty * b - site.cash;
-    if (short > 0) { if (gov) payShortfall(ctx, i, short); else draw(ctx, i, short); }
-    const q = Math.min(qty, Math.max(0, site.cash) / b);
+    if (!gov && short > 0) draw(ctx, i, short);
+    const q = gov ? qty : Math.min(qty, Math.max(0, site.cash) / b);
     book.addBuyAt(HOLDER.SITE, i, q, b, CLS.SITE, -1, -1, -1);
   }
 }
@@ -1967,34 +1986,38 @@ export function sitePlan(world, tables, site) {
 }
 
 /**
- * postSiteServiceBuys(ctx, book, states, k): the clearing of construction points (CP) for a nation (services.clearConstruction;
+ * postSiteServiceBuys(ctx, book, states, price): the clearing of construction points (CP) for a nation (services.clearConstruction;
  * states = its states, or one state number). Every live site in those states posts a buy of its week's CP at the service
  * price (x 1.2 for a priority site), as postSiteBuys does for goods. What the pool cannot give it waits for a later week:
  * sites have no crews of their own (Raymond, 17 Dec 2026: points are national and fill the queue top down).
  * site.cpAsk = the CP it planned, site.cpPost = the CP it could pay for and posted.
  */
-export function postSiteServiceBuys(ctx, book, states, k) {
+export function postSiteServiceBuys(ctx, book, states, price) {
   const { world, tables } = ctx;
   const sites = world.sites;
   if (!sites?.length) return;
   const ss = Array.isArray(states) ? states : [states];
-  const price = world.services.price[ss[0] * (world.services.band.length / world.dims.nStates) + k];
-  if (!(price >= 0)) return;   // a point costs its goods (construction.pointCost): a method with none gives free points
+  if (!(price >= 0)) return;
+  const reserved = new Map(), ordered = [];
   for (let i = 0; i < sites.length; i++) {
+    if (ss.includes(sites[i].state) && isLive(sites[i])) ordered.push(i);
+  }
+  // Reserve scarce cash in the same priority order as the point allocator.
+  ordered.sort((a, b) => Number(!!sites[b].priority) - Number(!!sites[a].priority));
+  for (const i of ordered) {
     const site = sites[i];
-    if (!ss.includes(site.state) || !isLive(site)) continue;
     site.rate = projectRate(world, tables, site.state);
     site.weeks = buildWeeks(site.crewWeeks, site.rate);
     const w = sitePlan(world, tables, site);
     site.cpAsk = w; site.cpPost = 0;
     if (!(w > EPS)) continue;
     const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
-    const qty = gov ? w : affordablePoints(site, w, price);
+    const qty = gov ? governmentOrder(world, site, w, price, reserved) : affordablePoints(site, w, price);
     site.cpPost = qty;
     if (!(qty > EPS)) continue;
     const short = qty * price - site.cash;
-    if (short > 0) { if (gov) payShortfall(ctx, i, short); else draw(ctx, i, short); }
-    const q = price > 0 ? Math.min(qty, Math.max(0, site.cash) / price) : qty;
+    if (!gov && short > 0) draw(ctx, i, short);
+    const q = !gov && price > 0 ? Math.min(qty, Math.max(0, site.cash) / price) : qty;
     if (q > EPS) book.addBuyAt(HOLDER.SITE, i, q, price * (site.priority ? INVEST.PRIORITY_BID : 1), CLS.SITE, -1, -1, -1);
   }
 }
@@ -2068,6 +2091,10 @@ export function siteShortages(world, tables, site) {
 /** Stage 7.2. Work the construction points bought (short materials slow the pace, sitePace), and finish when the required points have been earned. */
 export function progress(ctx) {
   const { world, tables } = ctx;
+  // Keep this week's receipts independently of the live queue. Finishing,
+  // cancellation and year-end compaction must not erase purchases.
+  const receipts = [];
+  if (world.invest) world.invest.constructionReceipts = receipts;
   const sites = world.sites;
   const nG = world.dims.nGoods;
   for (let i = 0; i < sites.length; i++) {
@@ -2103,6 +2130,8 @@ export function progress(ctx) {
     site.payLast = site.payWk ?? 0;   // paid this week (noteSitePay), shown by the construction queue
     site.payWk = 0;
     site.payLastG = site.payWkG ?? null; site.payWkG = null;   // of which its own goods, by good id
+    if (site.payLast > 0) receipts.push({ state: s, ownerType: site.ownerType, purpose: site.purpose,
+      payLast: site.payLast, payLastG: site.payLastG });
     let arrived = false, fill = 1;
     for (const id of Object.keys(site.gotWeek)) {
       if (site.gotWeek[id] > EPS) arrived = true;

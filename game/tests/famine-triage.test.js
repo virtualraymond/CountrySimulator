@@ -167,7 +167,7 @@ test('the famine card: cause and size, the first lever large, two more small wit
   const T = { goods: { rows: [{ id: 'grain', name: 'Grain', need: 'staple' }] }, states: { rows: [{ id: 'ulsund', name: 'Ulsund' }, { id: 'halsund', name: 'Halsund' }] }, buildings: { rows: [{ id: 'farm', name: 'Grain farm' }] }, methods: { rows: [] } };
   const ban = { kind: 'export_ban', label: 'Ban Grain export from Ulsund (90 a week leaves)', state: 'ulsund', good: 'grain', cost: 'free', time: 'next week', side: 'Grain farm income in Ulsund falls',
     cmd: { kind: 'override', args: { kind: 'export_ban', state: 'ulsund', good: 'grain', weeks: 26 } } };
-  const build = { kind: 'build', label: 'Build 3 Grain farm in Halsund', state: 'halsund', good: 'grain', type: 'farm', size: 3, cost: '£2,400 from the state works budget', time: 'about 17 weeks to build', side: 'the new levels need workers',
+  const build = { kind: 'build', label: 'Build 3 Grain farm in Halsund', state: 'halsund', good: 'grain', type: 'farm', size: 3, cost: '£2,400 from the Government Construction budget', time: 'about 17 weeks to build', side: 'the new levels need workers',
     cmd: { kind: 'state_build', args: { type: 'farm', state: 'halsund', size: 3 } }, note: 'Ulsund has no room: build in Halsund' };
   const store = { kind: 'store', label: 'Stop the Grain store order in Ulsund (400 a week)', state: 'ulsund', good: 'grain', cost: 'free', time: 'next week', side: 'a bad harvest later is not cushioned',
     cmd: { kind: 'set_store_order', args: { state: 'ulsund', good: 'grain', qtyWeek: 0 } } };
@@ -184,7 +184,7 @@ test('the famine card: cause and size, the first lever large, two more small wit
   assert.match(html, /data-build-direct='\{&quot;type&quot;:&quot;farm&quot;,&quot;state&quot;:&quot;halsund&quot;,&quot;size&quot;:3\}'/);
   assert.match(html, /data-order='\{&quot;cmd&quot;:\{&quot;kind&quot;:&quot;set_store_order&quot;,&quot;args&quot;:\{&quot;state&quot;:&quot;ulsund&quot;,&quot;good&quot;:&quot;grain&quot;,&quot;qtyWeek&quot;:0\}\}\}'/);
   assert.ok(html.includes('Side effect: a bad harvest later is not cushioned'), 'side effect in the title');
-  assert.ok(html.includes('Cost: £2,400 from the state works budget') && html.includes('Takes: about 17 weeks to build'), 'cost and time in the title');
+  assert.ok(html.includes('Cost: £2,400 from the Government Construction budget') && html.includes('Takes: about 17 weeks to build'), 'cost and time in the title');
   assert.ok(html.includes('Side effect: Grain farm income in Ulsund falls'), 'the first lever\'s side effect under the line');
   assert.ok(html.includes('granary release is not available yet') && !/granary[^<]*<\/button>/.test(html), 'a missing lever is a note, never a button');
   assert.ok(html.includes('Fed 50% this week, 40% four weeks ago: recovering'));

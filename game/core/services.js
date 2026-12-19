@@ -148,10 +148,10 @@ export function clearService(ctx, book, s, k) {
   production.postBuys(ctx, book, s, k, true);
   households.postServiceBuys(ctx, book, s, k);
   const con = list[k]?.id === CONSTRUCTION;
-  if (con) investment.postSiteServiceBuys(ctx, book, s, k);   // building sites buy CP
   traders.postFreightBuys(ctx, book, s, k);   // Phase 2: freight for goods waiting on legs that start in s
   if (con) {
     sv.base[i] = pointCost(world, ctx.tables, s); sv.lastPrice[i] = sv.price[i]; sv.price[i] = sv.base[i];
+    investment.postSiteServiceBuys(ctx, book, s, sv.base[i]);
     clearing.clearBook(ctx, book);               // no price: every point at its cost, pro rata, then the queue below
     investment.queueSiteService(world, book);   // short sector: sites served in queue order, not pro rata
     clearing.settleBook(ctx, book, sv.price[i]);
@@ -228,13 +228,13 @@ export function clearConstruction(ctx, book, k) {
       for (let e = n0; e < book.nSell; e++) offer[j] += book.sQty[e];
     }
     for (const s of ss) { production.postBuys(ctx, book, s, k, true); households.postServiceBuys(ctx, book, s, k); }
-    investment.postSiteServiceBuys(ctx, book, ss, k);
     let w = 0, c = 0, plain = 0;
     for (let j = 0; j < ss.length; j++) {
       const cost = pointCost(world, tables, ss[j]);
       plain += cost; w += offer[j]; c += offer[j] * cost;
     }
     const base = w > 0 ? c / w : plain / ss.length;
+    investment.postSiteServiceBuys(ctx, book, ss, base);
     noteCpBill(world, tables, nat[s0], ss, w > 0 ? offer : null);
     sv.base[i0] = base;   // no price (Raymond, 17 Dec 2026, later): every point this week is paid at the nation's cost
     clearing.clearBook(ctx, book);

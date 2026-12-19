@@ -392,6 +392,7 @@ export function settleBook(ctx, book, price) {
     const got = bGot[i];
     if (!(got > 0)) continue;
     let cost = got * price;
+    if (bType[i] === HOLDER.SITE) investment.fundSitePurchase(ctx, bId[i], cost);
     const bN = holderNation(world, bType[i], bId[i]);
     for (let j = 0; j < nS; j++) {
       if (!(sGot[j] > 0)) continue;
