@@ -125,7 +125,8 @@ export class Book {
     this.sQty = grow(Float64Array, ns, this.sQty);     // units on the shelf
     this.sTag = grow(Int32Array, ns, this.sTag);
     this.sGot = grow(Float64Array, ns, this.sGot);     // units sold (set by clearing)
-    this.sF = grow(Float64Array, ns, this.sF);         // normal weekly output (-1 = unknown)
+    this.sF = grow(Float64Array, ns, this.sF);         // normal weekly SALES the ask reads (-1 = unknown)
+    this.sO = grow(Float64Array, ns, this.sO);         // normal weekly output (sell orders; -1 = as sF)
     this.sA = grow(Float64Array, ns, this.sA);         // normal price (0 = the local base)
     this.sT = grow(Float64Array, ns, this.sT);         // shelf trend, weeks of output (look-ahead)
   }
@@ -154,13 +155,14 @@ export class Book {
   addSell({ type, id, qty, tag = -1, F = -1, a = 0, trend = 0 }) {
     return this.addSellAt(type, id, qty, tag, F, a, trend);
   }
-  /** addSellAt(type, id, qty, tag, F, a, trend): addSell with plain arguments (qty = the shelf; F, a, trend optional). */
-  addSellAt(type, id, qty, tag, F = -1, a = 0, trend = 0) {
+  /** addSellAt(type, id, qty, tag, F, a, trend, out): addSell with plain arguments (qty = the shelf; F = its normal weekly
+   *  sales, which its ask reads; out = its normal weekly output, its sell orders, default F; F, a, trend, out optional). */
+  addSellAt(type, id, qty, tag, F = -1, a = 0, trend = 0, out = F) {
     if (!(qty > 0)) return -1;
     if (this.nSell === this.sQty.length) this._alloc(this.bQty.length, this.nSell * 2);
     const j = this.nSell++;
     this.sType[j] = type; this.sId[j] = id; this.sQty[j] = qty; this.sTag[j] = tag; this.sGot[j] = 0;
-    this.sF[j] = F; this.sA[j] = a; this.sT[j] = trend;
+    this.sF[j] = F; this.sA[j] = a; this.sT[j] = trend; this.sO[j] = out;
     this.sellTotal += qty;
     return j;
   }
@@ -259,7 +261,7 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
   const nB = book.nBuy, nS = book.nSell;
   // Victoria 3's price range: p* lies in [FLOOR, CEIL] x base (a service's own higher floor and a law's lower cap still apply)
   floor = Math.max(floor, base * PRICE.FLOOR); cap = Math.min(cap, base * PRICE.CEIL);
-  const { bType, bQty, bBid, bGot, sQty, sGot, sF, sA, sT } = book;
+  const { bType, bQty, bBid, bGot, sQty, sGot, sF, sA, sT, sO } = book;
   const inv = -1 / eta, td = LOOKAHEAD_WEEKS, tmin = Math.min(PRICE.CEIL, pow(SHELF_RATIO.MIN, inv));   // the top ask, in normal prices: the range's ceiling
   let total = 0, normal = 0;
   for (let j = 0; j < nS; j++) { total += sQty[j]; }
@@ -270,7 +272,7 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
   for (let j = 0; j < nS; j++) {
     const a = sA[j] > 0 ? sA[j] : base;
     const F = sF[j] >= 0 ? sF[j] : sQty[j] / cover;
-    A[j] = a; Fj[j] = F; normal += F;
+    A[j] = a; Fj[j] = F; normal += sO[j] >= 0 ? sO[j] : F;   // sell orders: normal output, not sales (a new good must not read 0)
     if (a < aMin) aMin = a;
     const t = a * tmin;
     if (t > top) top = t;
@@ -567,6 +569,20 @@ function sellerUpdates(ctx, book, p) {
   }
 }
 
+/**
+ * noteSales(ctx, book): every seller's normal sales (the 13-week average its ask reads, markets-trade.md: a seller's normal
+ * cover is weeks of its own sales) takes this week's units sold, sold-out or not: buildings in building.soldAvg[good],
+ * traders in trade.soldAvg. A seller with no shelf posts no entry and keeps its average.
+ */
+function noteSales(ctx, book) {
+  const { world, tables } = ctx;
+  const g = book.item, id = tables.goods.rows[g].id;
+  for (let j = 0; j < book.nSell; j++) {
+    if (book.sType[j] === HOLDER.BUILDING) production.noteSold(world.buildings[book.sId[j]], id, book.sGot[j]);
+    else if (book.sType[j] === HOLDER.TRADER) traders.noteTraderSold(world, book.sId[j], book.state, g, book.sGot[j]);
+  }
+}
+
 /** clearGood(ctx, book, s, g): one state x good, steps 1-6 above. The order of calls is fixed here. */
 export function clearGood(ctx, book, s, g) {
   const { world, tables } = ctx;
@@ -585,6 +601,7 @@ export function clearGood(ctx, book, s, g) {
   // a P5 price cap caps p*: wants over the offers at the cap are rationed by the law
   clearUniform(ctx, book, { base, cap: HOOKS.priceCap(world, s, g), cover, eta: etaOf(tables)[g] });
   settleBook(ctx, book, book.pStar);
+  noteSales(ctx, book);
   sellerUpdates(ctx, book, book.pStar);
   recordMarket(world, book, s, g);
   ctx.observe?.book?.(ctx, book);               // harness hook (read-only; null in the game)

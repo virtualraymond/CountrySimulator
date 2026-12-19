@@ -496,11 +496,26 @@ function normalOut(bd, id, made) {
 }
 
 /**
+ * normalSales(bd, id, F) -> the building's normal weekly sales of good id (building.soldAvg: the 13-week average of what it
+ * sold, markets-trade.md), which its ask reads; a building with no sales record starts at its normal output F, so a new
+ * building does not dump its first output. noteSold(bd, id, got) moves it toward this week's sales (clearing.noteSales).
+ */
+function normalSales(bd, id, F) {
+  const s = bd.soldAvg ?? (bd.soldAvg = {});
+  return s[id] ?? (s[id] = F);
+}
+export function noteSold(bd, id, got) {
+  const s = bd.soldAvg ?? (bd.soldAvg = {});
+  s[id] = s[id] == null ? got : s[id] + (got - s[id]) / OUTPUT_WINDOW;
+}
+
+/**
  * postSells(ctx, book, s, g): for each building in state s whose recipe outputs good g (dense order):
  *   inputFactor = the lowest share of its inputs' stock over its need (1 with none);
  *   made = perCap x capacity x run x inputFactor x world.mods.output[s,g] (x yield if yieldApplies);
  *   stocks.addHeld(made); flows.made += made; acct.made += made;
- *   book.addSell({ type: BUILDING, id: b, qty: its whole shelf, F: its normal weekly output, a: its normal price, trend }).
+ *   book.addSell({ type: BUILDING, id: b, qty: its whole shelf, F: its normal weekly sales, a: its normal price, trend,
+ *                  out: its normal weekly output (sell orders) }).
  * Every unit made goes onto the building's shelf first and leaves it only through the clearing (sold) or spoilage;
  * what it does not sell stays held. HOOKS.offerMult withholds a share of the shelf from the book (it stays held).
  */
@@ -529,11 +544,11 @@ export function postSells(ctx, book, s, g) {
       bd.acct.made += made;
       bd.acct.madeVal = (bd.acct.madeVal ?? 0) + made * (world.markets.pe?.[i] ?? 0);
     } else made = 0;
-    const F = normalOut(bd, id, made);
+    const O = normalOut(bd, id, made), F = normalSales(bd, id, O);
     let offer = stocks.heldOf(tables, bd, g);
     const fm = HOOKS.offerMult(world, s, b);         // P5-politics: goods withheld stay held (conserved)
     if (fm !== 1) offer *= fm;
-    book.addSellAt(HOLDER.BUILDING, b, offer, -1, F, bd.anchor?.[id] ?? 0, bd.trend?.[id] ?? 0);
+    book.addSellAt(HOLDER.BUILDING, b, offer, -1, F, bd.anchor?.[id] ?? 0, bd.trend?.[id] ?? 0, O);
   }
 }
 
@@ -554,8 +569,8 @@ function plotSell(ctx, book, b, g) {
     bd.acct.made += made;
   }
   const held = stocks.heldOf(tables, bd, g);
-  const F = normalOut(bd, tables.goods.rows[g].id, made);
-  if (held > 0) book.addSellAt(HOLDER.BUILDING, b, held, -1, F);
+  const id = tables.goods.rows[g].id, O = normalOut(bd, id, made);
+  if (held > 0) book.addSellAt(HOLDER.BUILDING, b, held, -1, normalSales(bd, id, O), 0, 0, O);
 }
 
 /**
@@ -574,8 +589,8 @@ function cottageSell(ctx, book, b, g) {
     bd.acct.madeF = (bd.acct.madeF ?? 0) + made;
   }
   const held = stocks.heldOf(tables, bd, g);
-  const F = normalOut(bd, tables.goods.rows[g].id, made);
-  if (held > 0) book.addSellAt(HOLDER.BUILDING, b, held, -1, F);
+  const id = tables.goods.rows[g].id, O = normalOut(bd, id, made);
+  if (held > 0) book.addSellAt(HOLDER.BUILDING, b, held, -1, normalSales(bd, id, O), 0, 0, O);
 }
 
 /** Output value and input cost per unit of capacity per week at the state's EXPECTED prices (pe: every decision reads it). */
@@ -933,17 +948,18 @@ export function remapBuildings(records, maps, tables) {
   for (const r of records) {
     const s = maps.states ? maps.states[r.state] : r.state;
     if (!(s >= 0)) continue;
-    const held = {}, inStock = {}, outAvg = {};
+    const held = {}, inStock = {}, outAvg = {}, soldAvg = {};
     for (const id of Object.keys(r.held ?? {}).sort()) if (tables.goods.index.has(id)) held[id] = r.held[id];
     for (const id of Object.keys(r.inStock ?? {}).sort()) if (tables.goods.index.has(id)) inStock[id] = r.inStock[id];
     for (const id of Object.keys(r.outAvg ?? {}).sort()) if (tables.goods.index.has(id)) outAvg[id] = r.outAvg[id];
+    for (const id of Object.keys(r.soldAvg ?? {}).sort()) if (tables.goods.index.has(id)) soldAvg[id] = r.soldAvg[id];
     let method = r.method, inFill = (r.inFill ?? []).slice();
     if (method != null && !byId.has(method)) {
       const fb = recipeOf(tables, { type: r.type, method: null });
       method = byId.has(fb.id) ? fb.id : null;
       inFill = [];
     }
-    out.push({ ...r, state: s, method, held, inStock, outAvg, inFill, acct: { ...r.acct } });
+    out.push({ ...r, state: s, method, held, inStock, outAvg, soldAvg, inFill, acct: { ...r.acct } });
   }
   return out;
 }

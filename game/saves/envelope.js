@@ -142,6 +142,7 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
   if (filled.includes('nations.tariffImp')) migrateTariffExceptions(world, tables);   // protect -> import +2, subsidise -> export -1
+  if (filled.includes('trade.soldAvg')) world.trade.soldAvg.fill(-1);   // no sales record: each starts at its normal inflow
   upgradeLevels(world);                                              // V3WAY s.5: whole levels on saves made before them
   if (preP10) upgradeP10(world, tables);
   else upgradeWl99(world);                                           // P10 saves with wl 0..40 -> 0..99, same λ

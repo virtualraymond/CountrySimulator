@@ -114,6 +114,7 @@ export function makeBuilding(tables, { id, type, state, capacity, method }) {
     cash: 0,           // working cash: revenue in, wages / inputs out; settled with owners weekly
     held: {},          // this building's SHELF: what it made and did not sell, by good id -> qty (part of world.stocks.qty)
     outAvg: {},        // normal weekly output per good id: 13-week average of the units it added to its shelf
+    soldAvg: {},       // normal weekly sales per good id: 13-week average of what it sold; its ask reads it (none: starts at outAvg)
     inStock: {},       // INPUT stock per good id (about 4 weeks of use; world.stocks.inQty); output is limited by it
     inFill: [],        // last fill share per recipe input slot (used for inputs cleared after the output)
     short: false,      // input factor below 0.95 last week (reason records on change only)
