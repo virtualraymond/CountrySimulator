@@ -4,12 +4,12 @@
 // specs/P6-paths-verdict.md s.5-6.
 //
 //   rp:<n>              Innovation a week (Victoria 3's rule): base + universities + laboratories + Strong patents − above the literacy cap
-//   techcost:<n>:<t>    cost now: base + early-decade extra − experience − spread (+ change since the month-end snapshot)
+//   techcost:<n>:<t>    cost now: base + Ahead of Time Penalty by skipped era − Schools cut − experience − spread (+ change since the snapshot)
 //   verdict:<n>:<m>     m = total | weight | pros | welfare | knowledge | stability | destiny: exact ledgers of the parts
 //   standing:<n>        100 × min(1, √(share of real output ÷ 20%))
 
 import { line, info, ledger, idx } from './lines.js';
-import { NSRC, costOf, litPctOf, PAT_STRONG_RP, innovationCap, innovationCapOf, capPrinciple, spreadMult } from '../../core/research/research.js';
+import { NSRC, costOf, aheadOf, AHEAD, litPctOf, PAT_STRONG_RP, innovationCap, innovationCapOf, capPrinciple, spreadMult } from '../../core/research/research.js';
 import { treeOf } from '../../core/research/tree.js';
 import { WEIGHTS, EARLY_CAP, TECHS_DEFAULT } from '../../core/progress/verdict.js';
 import { goalsOf, goalPoints } from '../../core/progress/paths.js';
@@ -43,22 +43,29 @@ function rp(env, args, id) {
     spark: { field: 'rpWeek', axis: 'N', index: n }, hint: 'Innovation a week, recomputed at month ends. Build universities to raise it; literacy raises the cap.', links };
 }
 
-/** techcost:n:t -> research.cost (month-end snapshot) = base × early × (1 − min(0.70, experience + spread)). */
+const ERA_YEARS = Object.freeze({ 1: 'before 1836', 2: '1836–61', 3: '1862–86', 4: '1887–1911' });   // V3 eras (tree.js V3_ERA)
+
+/** techcost:n:t -> research.cost (month-end snapshot) = base × (1 + Ahead of Time Penalty) × (1 − min(0.70, experience + spread)). */
 function techcost(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   needResearch(w);
   const tt = idx(t, 'techs', args[1]), tr = treeOf(t), nT = tr.nT, R = w.research;
   const v = R.cost[n * nT + tt], base = tr.baseCost[tt];
   const c = costOf(w, t, n, tt, dateOf(w.week, w.startYear).year);
-  const early = base * (c.early - 1), disc = Math.min(0.70, c.dExp + c.dSpr), cut = base * c.early * disc;
+  const a = aheadOf(w, t, n, tt), disc = Math.min(0.70, c.dExp + c.dSpr), cut = base * c.ahead * disc;
   const shareExp = c.dExp + c.dSpr > 0 ? c.dExp / (c.dExp + c.dSpr) : 0;
-  const parts = [line('base', 'Base cost (Era)', 'rp', base), line('early', 'Before its decade (+10% a year early)', 'calendar', early),
+  const gap = tr.era[tt];
+  const ahead = c.cost === 0 && v === 0 ? [] : [...a.skipped.map((k) => line(`ahead:${k.era}`,   // V3 Ahead of Time Penalty, one line per earlier era
+      `Ahead of time: ${k.count} unknown ${ERA_YEARS[k.era] ?? `era ${k.era}`} tech${k.count === 1 ? '' : 's'} in this branch × ${Math.round(AHEAD * 100)}%${gap - k.era > 1 ? ` × ${gap - k.era} eras apart` : ''}`,
+      'calendar', base * AHEAD * k.count * (gap - k.era))),
+    ...(a.mult ? [line('ahead:schools', 'Trade League principle: Advanced research, −5% of the penalty a Schools level', 'book', base * a.raw * a.mult)] : [])];
+  const parts = [line('base', 'Base cost (Era)', 'rp', base), ...ahead,
     line('exp', 'Experience: our buildings that use it', 'gear-run', -cut * shareExp), line('spread', 'Spread from nations that know it', 'diplomacy', -cut * (1 - shareExp))];
   const lines = ledger(v, parts, { key: 'snapshot', label: 'Change since the month-end cost snapshot', icon: 'timer' });
   const extra = [info('prog', 'Points already put in', 'rp', R.prog[n * nT + tt], { unit: 'qty' }),
-    info('left', 'Points left', 'rp', Math.max(0, v - R.prog[n * nT + tt]), { unit: 'qty' }), ...blocInfo(w, n, ['spread'])];   // Advanced research raises the spread discount
+    info('left', 'Points left', 'rp', Math.max(0, v - R.prog[n * nT + tt]), { unit: 'qty' }), ...blocInfo(w, n, ['spread', 'aheadPerSchool'])];   // Advanced research raises the spread discount and cuts the penalty
   return { id, title: `Cost of ${t.techs.rows[tt].name ?? t.techs.rows[tt].id}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true,
-    lines: [...lines, ...extra], extraInfo: extra.length, hint: v === 0 ? 'Already known.' : 'Discounts together are capped at 70%.', links: [`rp:${nid(t, n)}`] };
+    lines: [...lines, ...extra], extraInfo: extra.length, hint: v === 0 ? 'Already known.' : 'Learn the earlier techs of this branch to lower the Ahead of Time Penalty. Discounts together are capped at 70%.', links: [`rp:${nid(t, n)}`] };
 }
 
 const MEASURE_KEYS = ['weight', 'pros', 'welfare', 'knowledge', 'stability', 'destiny'];

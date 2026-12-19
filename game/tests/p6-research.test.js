@@ -7,7 +7,7 @@ import { hashWorld } from '../core/state.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
 import { treeOf, treeTotals, TIER } from '../core/research/tree.js';
-import { costOf, rateOf, litPctOf, innovationCap, spreadMult, PRESS_SPREAD, RESEARCH_CHECK } from '../core/research/research.js';
+import { costOf, aheadOf, AHEAD, rateOf, litPctOf, innovationCap, spreadMult, PRESS_SPREAD, RESEARCH_CHECK } from '../core/research/research.js';
 import { NLG, L as LG } from '../core/politics/consts.js';
 import { methodOpen, bestMethod, buildingOpen, lawOpen } from '../core/research/gates.js';
 import { bookIndex } from '../core/trade/book.js';
@@ -30,6 +30,25 @@ test('tree: 141 techs (11 V3 political-thought techs and Enclosure added, Academ
   assert.deepEqual(tr.warnings, []);
   const P33 = full.tables.techs.index.get('P-33');
   assert.deepEqual([...tr.expTypes[P33]], [full.tables.buildings.index.get('farm')]);
+});
+
+test('Ahead of Time Penalty (V3 TECH_AHEAD_OF_TIME_PENALTY_FACTOR 0.25): each unknown earlier-era tech of the branch adds 25% x eras apart; other branches and the same era add nothing', () => {
+  const w = createSim({ tables: T5, tablesHash: 'x', seed: '1', startYear: 1836 }).world;
+  const tr = treeOf(T5), nT = tr.nT, tech = w.nations.tech, rows = T5.techs.rows;
+  const ids = (br, tiers) => rows.map((r, i) => i).filter((i) => tr.real[i] && rows[i].branch === br && tiers.includes(rows[i].tier));
+  for (let u = 0; u < nT; u++) tech[u] = tr.era[u] <= 3 ? 1 : 0;          // nation 0 knows every 1836-86 tech
+  const p4 = ids('P', ['IV']).find((i) => !tech[i]) ?? ids('P', ['IV'])[0]; tech[p4] = 0;
+  const p6 = ids('P', ['VI'])[0], s4 = ids('S', ['IV'])[0];
+  const base = (t) => tr.baseCost[t], cost = (t) => costOf(w, T5, 0, t, 1836).cost;
+  near(cost(p6), base(p6) * (1 + AHEAD));                                // its one unknown era-3 production tech (p4), one era apart
+  const [a, b] = ids('P', ['I', 'II', 'III']); tech[a] = 0; tech[b] = 0;    // two unknown 1836-61 production techs, two eras before VI
+  near(cost(p6), base(p6) * (1 + AHEAD * (1 + 2 * 2)));
+  near(cost(p4), base(p4) * (1 + AHEAD * 2));                            // one era before IV
+  tech[s4] = 0; near(cost(s4), base(s4));                                // society: none skipped
+  const sk = aheadOf(w, T5, 0, p6).skipped;
+  assert.deepEqual(sk, [{ era: 2, count: 2 }, { era: 3, count: 1 }]);
+  const i1 = ids('P', ['II'])[0]; tech[i1] = 0;
+  assert.equal(aheadOf(w, T5, 0, ids('P', ['III'])[0]).raw, 0);          // same V3 era (1836-61): no penalty
 });
 
 // a hand-built world over the full tables: only nations.tech and the date matter to the gates
@@ -74,14 +93,14 @@ test('points: Victoria 3 Innovation, base 50 + universities, capped at 50 + 150 
   near(rateOf(w, T5, 0).produced, 55 * 1.10);
 });
 
-test('cost: each discount alone, the early penalty and the 70% cap', () => {
+test('cost: each discount alone and the 70% cap; the year alone adds nothing', () => {
   const mk = () => createSim({ tables: T5, tablesHash: 'x', seed: '1', startYear: 1836 }).world;
   const t = T('T-25'), nT = T5.techs.rows.length;
   const c = (w, year = 1836) => costOf(w, T5, 0, t, year).cost / (TIER.I / 400);   // in units where era I = 400
   let w = mk();
   assert.equal(w.research.exp[t], 0);                     // trade centre: not on the test model
   near(c(w), 400);
-  near(c(w, 1826), 800);                                 // ten whole years early: x2
+  near(c(w, 1826), 400);                                 // V3: no calendar penalty, only skipped techs
   w.research.exp[t] = 1; near(c(w), 260);                 // experience alone: 35%
   w = mk(); w.nations.tech[nT + t] = 1;                   // B knows it: neighbour 6% x absorb 30/60
   const k = spreadMult(w, 0, litPctOf(w, 0));             // V3 free-speech multiplier of A's Press step (no excess here)

@@ -562,7 +562,9 @@ export function foodHtml(f, { sort = null, opened = new Set(), shut = new Set() 
 export const UF_CAUSE = Object.freeze({
   blocked: { label: 'Blocked', ic: 'cross', tip: 'Routes that would bring it are blocked' },
   none: { label: 'No import route', ic: 'trade', tip: 'No trader finds a source that lands it here cheaper than the price you pay, after freight and duty' },
-  short: { label: 'Traders short', ic: 'ship', tip: 'Traders ordered more than they could buy or ship: the source ran short, freight was full, or they ran out of cash' },
+  // (a route's order is already cut to its freight and its traders' cash before it is posted, traders.js planFlows; so
+  // an order the source fills only in part means the source market itself sold out: more freight will not help)
+  short: { label: 'Sources sold out', ic: 'lid', tip: 'Traders could not buy all they ordered: the states they import from are sold out themselves. More freight will not help; more output will' },
   ramp: { label: 'Imports growing', ic: 'trend', tip: 'Imports move a quarter of the way to their target each week, so they are still catching up' },
   full: { label: 'Imports at full flow', ic: 'coin', tip: 'Every route already carries all that pays; the orders left are bids below what imports cost' },
 });

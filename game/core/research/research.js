@@ -19,7 +19,7 @@ import { NLG, L as LG } from '../politics/consts.js';
 import { fx as principleFx } from '../politics/principles.js';
 import { QUEUE } from './consts.js';
 
-export const EARLY = 0.10;            // cost +10% per whole calendar year before the tech's decade (design)
+export const AHEAD = 0.25;            // defines/00_defines.txt NTechnology TECH_AHEAD_OF_TIME_PENALTY_FACTOR = 0.25: per unknown tech of an earlier era in the branch, x eras apart
 // Innovation is Victoria 3's rule (Raymond 18 Dec 2026; design production-methods-tech.md): a base, plus universities,
 // capped by literacy; Innovation above the cap speeds tech spread. V3 files quoted per constant.
 export const BASE_RP = 50;            // static_modifiers/00_code_static_modifiers.txt base_values: country_weekly_innovation_add = 50
@@ -243,11 +243,34 @@ function updateExperience(world, tables) {
 
 // ---------------------------------------------------------------- costs (s.3)
 
-/** costOf(world, tables, n, t, year) -> { cost, early, dExp, dSpr } (cost 0 when known or not a research tech). */
-export function costOf(world, tables, n, t, year, pre = null) {
+/** schoolsLevel(world, n) -> nation n's Schools institution size, 0-5 (core/progress/schools.js; V3 MAX_INSTITUTION_INVESTMENT = 5),
+ *  which institution modifiers scale by; 0 without one. */
+export const schoolsLevel = (world, n) => world.schools?.size?.[n] ?? 0;
+
+/** aheadOf(world, tables, n, t) -> V3's Ahead of Time Penalty on tech t for nation n (design/production-methods-tech.md):
+ *  raw = 0.25 x Σ over the unknown techs of earlier V3 eras in its branch of (eras apart); pen = raw x (1 + mult), mult the
+ *  Advanced research principle's -5% a Schools level (V3 institution_modifier country_ahead_of_time_research_penalty_mult).
+ *  -> { pen, raw, mult, skipped: [{ era, count }] } (earliest era first). */
+export function aheadOf(world, tables, n, t) {
+  const tr = treeOf(tables), nT = tr.nT, tech = world.nations.tech, e = tr.era[t], b = tr.branch[t];
+  const count = new Uint16Array(e);
+  let sum = 0;
+  for (let u = 0; u < nT; u++) {
+    if (!tr.real[u] || tr.branch[u] !== b || tr.era[u] >= e || tech[n * nT + u] === 1) continue;
+    count[tr.era[u]]++; sum += e - tr.era[u];
+  }
+  const raw = AHEAD * sum, mult = Math.max(-1, principleFx(world, n, 'aheadPerSchool') * schoolsLevel(world, n));
+  const skipped = [];
+  for (let x = 0; x < e; x++) if (count[x]) skipped.push({ era: x, count: count[x] });
+  return { pen: raw * (1 + mult), raw, mult, skipped };
+}
+
+/** costOf(world, tables, n, t) -> { cost, ahead, dExp, dSpr } (cost 0 when known or not a research tech): base x (1 + Ahead of
+ *  Time Penalty) x (1 - min(0.70, experience + spread)). */
+export function costOf(world, tables, n, t, _year = 0, pre = null) {
   const tr = treeOf(tables), nT = tr.nT, nN = world.dims.nNations, R = world.research, tech = world.nations.tech;
-  if (!tr.real[t] || tech[n * nT + t] === 1) return { cost: 0, early: 1, dExp: 0, dSpr: 0 };
-  const early = 1 + EARLY * Math.max(0, tr.decadeYear[t] - year);
+  if (!tr.real[t] || tech[n * nT + t] === 1) return { cost: 0, ahead: 1, dExp: 0, dSpr: 0 };
+  const ahead = 1 + aheadOf(world, tables, n, t).pen;
   const dExp = EXP_MAX * R.exp[n * nT + t];
   let raw = 0;
   for (let m = 0; m < nN; m++) {
@@ -261,8 +284,8 @@ export function costOf(world, tables, n, t, year, pre = null) {
   if (h >= 0 && h !== n && patentsOf(world, h) === PATENTS.STRONG && world.week - R.firstWeek[t] < PAT_YEARS_W) pat *= PAT_STRONG;
   const litPct = pre ? pre.litPct[n] : litPctOf(world, n);
   const dSpr = Math.min(SPREAD_CAP, raw * spreadMult(world, n, litPct)) * pat * Math.min(1, litPct / ABSORB_LIT);
-  const cost = tr.baseCost[t] * early * (1 - Math.min(DISC_CAP, dExp + dSpr));
-  return { cost, early, dExp, dSpr };
+  const cost = tr.baseCost[t] * ahead * (1 - Math.min(DISC_CAP, dExp + dSpr));
+  return { cost, ahead, dExp, dSpr };
 }
 
 /** litPctOf(world, n) -> 100 x literate / people of nation n (0 with no people). */
@@ -360,7 +383,7 @@ function spend(ctx, n, w) {
       learn(ctx, n, t, 'research');
       const because = [                                    // the discounts of the paid (snapshot) cost, biggest first
         { factor: 'experience', value: EXP_MAX * R.exp[n * nT + t] }, { factor: 'spread', value: R.spread[n * nT + t] },
-        { factor: 'early', value: 1 + EARLY * Math.max(0, tr.decadeYear[t] - date.year) - 1 }].sort((a, b) => b.value - a.value);
+        { factor: 'ahead of time', value: aheadOf(world, tables, n, t).pen }].sort((a, b) => b.value - a.value);
       ctx.reason({ kind: 'research', actor: actor(tables, n), act: 'learn', target: target(tables, t), amount: cost, because });
       shift(q, o);
       continue;

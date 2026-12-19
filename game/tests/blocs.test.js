@@ -476,3 +476,28 @@ test('Advanced research 3 raises the innovation cap by 5 a Schools level (V3 pri
   near(L.find((l) => l.key === 'capv').value, rCap(three.world, 0));
   assert.ok(!explain({ sim: none, hist: null, me: 0 }, `rp:${nid}`).lines.some((l) => l.key.startsWith('bloc:innovCap')));
 });
+
+test('Advanced research 2-3 cut the Ahead of Time Penalty 5% a Schools level (V3 institution_modifier country_ahead_of_time_research_penalty_mult = -0.05); the tech cost hover shows each skipped era and the cut, adding up', async () => {
+  const { costOf, aheadOf, refresh } = await import('../core/research/research.js');
+  const { treeOf } = await import('../core/research/tree.js');
+  const two = aurelith({ advanced_research: 2 }), one = aurelith({ advanced_research: 1 }), none = aurelith(null);
+  const tr = treeOf(two.tables), nT = tr.nT, rows = two.tables.techs.rows;
+  const t = rows.findIndex((r, i) => tr.real[i] && r.branch === 'P' && r.tier === 'VI');
+  for (const s of [two, one, none]) {
+    s.world.schools = { level: new Array(s.world.dims.nNations).fill(4), size: new Array(s.world.dims.nNations).fill(4) };   // Schools level 4
+    for (let u = 0; u < nT; u++) s.world.nations.tech[u] = 0;                          // nation 0 knows nothing: every earlier production tech skipped
+    refresh(s.world, s.tables);
+  }
+  const a0 = aheadOf(none.world, none.tables, 0, t), a2 = aheadOf(two.world, two.tables, 0, t);
+  assert.ok(a0.raw > 0); near(a0.pen, a0.raw);
+  near(aheadOf(one.world, one.tables, 0, t).pen, a0.raw);                 // level 1 has no cut
+  near(a2.mult, -0.2); near(a2.pen, a0.raw * 0.8);
+  near(costOf(two.world, two.tables, 0, t).cost / costOf(none.world, none.tables, 0, t).cost, (1 + a0.raw * 0.8) / (1 + a0.raw), 1e-9);
+  const nid = two.tables.nations.rows[0].id, x = explain({ sim: two, hist: null, me: 0 }, `techcost:${nid}:${rows[t].id}`);
+  const parts = x.lines.filter((l) => !(x.extraInfo && x.lines.indexOf(l) >= x.lines.length - x.extraInfo));
+  assert.ok(parts.some((l) => l.key === 'ahead:2') && parts.some((l) => l.key === 'ahead:3'), JSON.stringify(parts.map((l) => l.key)));
+  const sv = (l) => l.sign * l.value;
+  near(sv(parts.find((l) => l.key === 'ahead:schools')), tr.baseCost[t] * a0.raw * -0.2, 1e-9);
+  near(parts.filter((l) => l.key.startsWith('ahead') || l.key === 'base').reduce((s, l) => s + sv(l), 0), tr.baseCost[t] * (1 + a2.pen), 1e-9);
+  assert.ok(x.lines.some((l) => l.key === 'bloc:aheadPerSchool:advanced_research'));
+});
