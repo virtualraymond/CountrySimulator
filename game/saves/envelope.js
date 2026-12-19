@@ -151,6 +151,12 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
   if (filled.includes('nations.tariffImp')) migrateTariffExceptions(world, tables);   // protect -> import +2, subsidise -> export -1
   if (filled.includes('trade.soldAvg')) world.trade.soldAvg.fill(-1);   // no sales record: each starts at its normal inflow
+  // 19 Dec 2026: the need list changed (small comforts split into V3's stimulants, intoxicants, luxury drinks): an older
+  // save's need-goods split has another slot count, so it takes a new game's split (re-formed by supply each month).
+  if (world.households?.mix && fresh.households?.mix && world.households.mix.length !== fresh.households.mix.length) {
+    world.households.mix = fresh.households.mix;
+    notes.push({ kind: 'save-needs-changed' });
+  }
   mergeTradePurse(world);
   upgradeLevels(world);                                              // V3WAY s.5: whole levels on saves made before them
   if (preP10) upgradeP10(world, tables);

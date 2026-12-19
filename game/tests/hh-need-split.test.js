@@ -17,7 +17,7 @@ const g = (id) => tables.goods.index.get(id);
 
 test('target = weight x clamp(supply share, min, max), normalised; price does not enter', () => {
   const w = createSim({ tables, seed: 'split', startYear: 1836 }).world, nG = w.dims.nGoods, s = 0;
-  const sc = need('small_comforts');
+  const sc = need('stimulants');
   for (const it of sc.items) w.markets.supply[s * nG + it.idx] = 0;
   w.markets.supply[s * nG + g('sugar')] = 90; w.markets.supply[s * nG + g('tea')] = 10;
   w.markets.price[s * nG + g('tea')] = 100;   // a dear good keeps its supply-share target
@@ -30,7 +30,7 @@ test('target = weight x clamp(supply share, min, max), normalised; price does no
 
 test('a good with no supply gets weight x min; with no targets the default takes it all', () => {
   const w = createSim({ tables, seed: 'split', startYear: 1836 }).world, nG = w.dims.nGoods, s = 0;
-  const fg = need('fine_goods'), sc = need('small_comforts');
+  const fg = need('fine_goods'), sc = need('stimulants');
   for (const it of [...fg.items, ...sc.items]) w.markets.supply[s * nG + it.idx] = 0;
   HH.mixStep(w, tables, LP, s, true);
   const m = (n, id) => w.households.mix[s * N.nSlots + slot(n, id)];
@@ -39,12 +39,12 @@ test('a good with no supply gets weight x min; with no targets the default takes
   assert.equal(silk.min, 0.1);
   assert.ok(Math.abs(m(fg, 'silk') - silk.weight * silk.min / tot) < 1e-9);
   assert.ok(m(fg, 'porcelain') > 0 && m(fg, 'luxury_furniture') > 0);
-  assert.equal(m(sc, 'sugar'), 1, 'small comforts: every min is 0, so the default takes it all');
+  assert.equal(m(sc, 'sugar'), 1, 'stimulants: every min is 0, so the default takes it all');
 });
 
 test('the mix moves at most 0.01 + 0.09 x the gap an update', () => {
   const w = createSim({ tables, seed: 'split', startYear: 1836 }).world, nG = w.dims.nGoods, s = 0;
-  const sc = need('small_comforts'), H = w.households, iS = s * N.nSlots + slot(sc, 'sugar'), iT = s * N.nSlots + slot(sc, 'tea');
+  const sc = need('stimulants'), H = w.households, iS = s * N.nSlots + slot(sc, 'sugar'), iT = s * N.nSlots + slot(sc, 'tea');
   for (const it of sc.items) { w.markets.supply[s * nG + it.idx] = 0; H.mix[s * N.nSlots + it.slot] = 0; }
   H.mix[iS] = 1;
   w.markets.supply[s * nG + g('tea')] = 10;   // tea alone on sale: target 1, gap 1

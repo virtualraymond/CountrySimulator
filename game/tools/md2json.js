@@ -265,21 +265,25 @@ function convertNeeds(goodsDoc, profDoc, resolve, sink, known = new Set()) {
     if (!m) { sink.skip(t, r, `needs: cannot read group and level from "${groupCell}"`); continue; }
     const goods = [], stateProvided = [];
     for (let part of plain(goodsCell).split('·').map((p) => p.trim()).filter(Boolean)) {
+      // "[min–max]": the good's min and max supply share (Victoria 3 pop_needs min/max_supply_share); absent = 0–1.
+      const band = /\[\s*(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*\]/.exec(part);
+      const shares = { max: band ? Number(band[2]) : 1, min: band ? Number(band[1]) : 0 };
+      part = part.replace(/\[[^\]]*\]/g, '').trim();
       const inner = /\(([^)]*)\)/.exec(part)?.[1] ?? '';
       part = part.replace(/\([^)]*\)/g, '').trim();
       const w = /^(.*?)\s+(\d+(?:\.\d+)?)$/.exec(part);
       const name = w ? w[1] : part, weight = w ? Number(w[2]) : null;
       const id = resolve(name);
-      if (known.has(id)) { goods.push({ good: id, weight }); continue; }
+      if (known.has(id)) { goods.push({ good: id, weight, ...shares }); continue; }
       // "gold and silver plate": goods.md s.1 files luxury plate under the gold and silver goods (rows 13-14).
       const alias = NEED_ALIASES[slug(name)];
-      if (alias) { for (const g of alias) goods.push({ good: g, weight }); continue; }
+      if (alias) { for (const g of alias) goods.push({ good: g, weight, ...shares }); continue; }
       // "travel fares (haulage, rail freight, shipping)": the bracket lists the goods or services that fill it.
       const list = inner.split(',').map((x) => resolve(x.trim())).filter(Boolean);
-      if (list.length > 1 && list.every((x) => known.has(x))) { for (const g of list) goods.push({ good: g, weight }); continue; }
+      if (list.length > 1 && list.every((x) => known.has(x))) { for (const g of list) goods.push({ good: g, weight, ...shares }); continue; }
       // "schooling and medicine (state-provided for now)": not goods (goods.md s.2 note); kept as a label only.
       if (/state[- ]provided/i.test(inner)) { stateProvided.push(name); continue; }
-      goods.push({ good: id, weight }); // unknown: the checker reports it as a dangling id
+      goods.push({ good: id, weight, ...shares }); // unknown: the checker reports it as a dangling id
     }
     const row = { id: slug(m[1]), name: m[1], level: Number(m[2]), source: src(t, r), goods, who: textOrNull(whoCell) };
     if (stateProvided.length) row.stateProvided = stateProvided;

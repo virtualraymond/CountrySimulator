@@ -188,6 +188,8 @@ const DONORS = {
   merchants: ['professionals'],
 };
 
+/** Victoria 3's stimulants, intoxicants and luxury drinks (pop_needs): below Hands, Cottagers and Servants buy half. */
+const COMFORTS = new Set(['stimulants', 'intoxicants', 'luxury_drinks']);
 /** Need multipliers M[p][need] (professions s.4); servants' staple / lodging / heat x (1 - e_sv) are applied at run time. */
 const NEED_MULT = {
   cottagers: { lodging: 0, heat_and_light: 0.5 },
@@ -300,7 +302,7 @@ function compileNeeds(tables, LP) {
       if (n.id === 'household_goods') {
         gate[p * nN + i] = p >= ord('operatives') && ord('operatives') >= 0 ? 1
           : ['farmers', 'servants', 'hands'].includes(pid) ? 0.5 : pid === 'cottagers' ? 0 : 1;
-      } else if (n.id === 'small_comforts') {
+      } else if (COMFORTS.has(n.id)) {
         gate[p * nN + i] = p >= ord('hands') && ord('hands') >= 0 ? 1
           : ['cottagers', 'servants'].includes(pid) ? 0.5 : 1;
       }
