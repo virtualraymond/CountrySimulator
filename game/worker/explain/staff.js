@@ -1,7 +1,7 @@
 // Explain entries: building staff and pay, family plots, type returns (P10 s.5-8, owner rules 1-2; specs/P10-employment.md
 // s.12.5 "building wage / reserve / staff lines shown"). Read-only: every number is a world field or the output of an
 // exported core helper (labour/market.js signals / floorOf / linesOf / workers / joblessOf, labour/plots.js landOf,
-// finance/investment.js candidates / investorHold).
+// finance/investment.js candidates / privateQuote).
 //
 // Ids (a building by its id or dense index; a state or nation by id or index):
 //   bstaff:<b>    what the building does next with its staff (hire, cut, lay off, ride out ...) and why
@@ -20,7 +20,7 @@ import { labourParams, P10, KEEP, DEP, HIRE_NOTE } from '../../core/labour/param
 import { linesOf, signals, floorOf, workers, decisionMargin, expectedWeek, staffTarget, staffStep, STAFF, pinOf } from '../../core/labour/market.js';
 import { landOf } from '../../core/labour/plots.js';
 import { hasArable, arableUsed } from '../../core/map/land.js';
-import { candidates, investorHold } from '../../core/finance/investment.js';
+import { candidates, privateQuote } from '../../core/finance/investment.js';
 import { HOLDER } from '../../core/money.js';
 import { openCap } from '../../core/state.js';
 import { salesShare } from '../../core/production.js';
@@ -256,6 +256,7 @@ function plots(env, args, id) {
 // ---------------------------------------------------------------- type returns (owner rule 1)
 
 export const HOLD_WORDS = Object.freeze({
+  owners_cash: 'insufficient pool cash and bank credit', minimum_size: 'below the minimum project size',
   below_hurdle: 'return not above the hurdle', no_imports: 'new line: buyers here order no more than the state already makes',
   state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
   limit: 'no room left (land, deposits or harbour)', no_staff: 'too few local workers for a new level',
@@ -278,12 +279,12 @@ export function typeReturns(world, tables, n) {
     capNT.set(bd.type, (capNT.get(bd.type) ?? 0) + openCap(bd));   // the nation's return reads its open levels (audit B1, B5)
   }
   for (const c of all) {
-    const hold = investorHold(c);
+    const hold = privateQuote({ world, tables }, n, c).why;
     const u = c.perUnit, gap = u.ret - u.hurdle;
     const r = by.get(c.type);
-    if (!r) {
+    if (!r || gap > r.gap) {
       by.set(c.type, { type: c.type, state: c.state, ret: u.ret, hurdle: u.hurdle, gap, hold, has: (capNT.get(c.type) ?? 0) > 0,
-        places: hold ? 0 : 1, exp: u.exp, cost: u.cost, raw: u.raw, signal: u.signal, coming: u.coming });
+        places: (r?.places ?? 0) + (hold ? 0 : 1), exp: u.exp, cost: u.cost, raw: u.raw, signal: u.signal, coming: u.coming });
     } else if (!hold) r.places += 1;
   }
   return [...by.values()];
@@ -298,21 +299,23 @@ function typeret(env, args, id) {
   if (w.invest?.profitRing) {
     const all = candidates({ world: w, tables: t }, n).filter((x) => x.type === type);
     const s = args[2] != null && args[2] !== '' ? idx(t, 'states', args[2]) : null;
-    c = s == null ? all[0] ?? null : all.find((x) => x.state === s) ?? null;
+    for (const x of all) privateQuote({ world: w, tables: t }, n, x);
+    const gap = x => x.perUnit.ret - x.perUnit.hurdle;
+    c = s == null ? all.sort((a, b) => gap(b) - gap(a))[0] ?? null : all.find((x) => x.state === s) ?? null;
   }
   if (!c) {
     return { id, title: `Return: ${name}`, icon: 'trend', unit: 'pct', value: null, sum: false, lines: [],
       hint: w.invest?.profitRing ? 'Investors of this nation cannot build this type now (law, technology or resource).' : 'Investment is not in this game.', links: [] };
   }
   const u = c.perUnit, sid = t.states.rows[c.state].id;
-  const hold = investorHold(c);
+  const hold = privateQuote({ world: w, tables: t }, n, c).why;
   const lines = [
-    info('exp', 'Expected profit a year per unit (the nation\'s 36 months of this type, or a new line\'s margin)', 'coin', u.exp, { unit: 'money' }),
+    info('exp', 'Expected annual profit per unit', 'coin', u.exp, { unit: 'money' }),
     info('cost', 'Cost to build a unit (construction and materials, + 10%)', 'crane', u.cost, { unit: 'money' }),
     info('raw', 'Return = profit ÷ cost', 'trend', u.raw, { unit: 'pct' }),
-    info('short', 'Scarce building materials: return × (1 − half the shortage signal), change', 'warning', u.ret - u.raw, { unit: 'pct' }),
+    info('short', 'Construction time adjustment', 'warning', u.ret - u.raw, { unit: 'pct' }),
     info('ret', 'Return', 'trend', u.ret, { unit: 'pct' }),
-    info('hurdle', 'Hurdle: cheapest loan rate + 4 points (+ laws)', 'hurdle', u.hurdle, { unit: 'pct' }),
+    info('hurdle', 'Required return from borrowing share × loan rate', 'hurdle', u.hurdle, { unit: 'pct' }),
     info('coming', 'Share of supply already being built (taken off the profit)', 'crane', u.coming, { unit: 'pct' }),
     info('place', `Best place: ${sid}${c.place?.newLine ? ' (a new line there)' : ''}`, 'state', null, { word: true }),
     info('verdict', hold ? `Held: ${HOLD_WORDS[hold] ?? hold}` : 'Investors would build it', hold ? 'warning' : 'check', null, { word: true }),

@@ -283,7 +283,7 @@ export function buildsText(rows, { nation, good, state, limit = 10 } = {}) {
   const pct = x => Number.isFinite(x) ? (100 * x).toFixed(3) + '%' : 'n/a';
   const num = x => Number.isFinite(x) ? x.toFixed(2) : 'n/a';
   const reason = d => ({
-    best_available_return: 'highest available return', limit: 'no room for another level',
+    highest_priority: 'highest eligible priority', best_available_return: 'highest available return', limit: 'no room for another level',
     site_limit: 'construction slots full (' + d.open + ' open against ' + num(d.limit) + ')',
     state_return: 'local return ' + pct(d.localReturn) + ' below hurdle',
     owners_cash: 'cash and credit insufficient', no_staff: 'too few available workers',

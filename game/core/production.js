@@ -779,6 +779,7 @@ export function postBuys(ctx, book, s, idx, isService) {
     let qty = tag === -2 ? ctx.scratch.carting[b] : perCap * running;
     const sec = tag >= 0 && isSector(ctx.tables, bd);
     if (sec) qty *= cpUse(ctx, P, s);                    // the construction sector buys materials only for the points wanted from it
+    const currentUse = qty;   // exclude stock replenishment from investment demand
     if (tag >= 0 && !isService && qty > 0 && !stocks.neverStored(ctx.tables)[idx]) {   // input stock: refill about 4 weeks of use over 4 weeks
       qty = Math.max(0, qty + (INPUT_WEEKS * qty - stocks.inOf(ctx.tables, bd, idx)) / INPUT_REFILL);
     }
@@ -804,7 +805,7 @@ export function postBuys(ctx, book, s, idx, isService) {
     if (tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = 0;   // a material counts as missing until noteBuy says what came
     if (tag >= 0 && isService) bd.inFill[tag] = 0;   // a service input counts as unfilled until noteBuy
     if (sec && !isService) noteSectorBid(world, s, idx, bid);   // sites bid the same for this good (investment.postSiteBuys)
-    book.addBuyAt(HOLDER.BUILDING, b, qty, bid, CLS.BUILDING, -1, r.typeIdx, tag);
+    book.addBuyAt(HOLDER.BUILDING, b, qty, bid, CLS.BUILDING, -1, r.typeIdx, tag, currentUse);
   }
 }
 

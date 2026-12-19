@@ -178,7 +178,7 @@ test('FIXED B5 ret_nt (full map units, 17 Dec 2026): a type the nation HAS is va
 
 test('equilibrium: a type at or below the hurdle is never built; well above it, a site starts (plan)', () => {
   const tables = makeTables();
-  for (const [gap, builds] of [[-0.05, false], [-1e-6, false], [0.15, true]]) {
+  for (const [gap, builds] of [[-0.10, false], [-0.05, false], [-1e-6, false], [0.15, true]]) {
     const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 100 }]);
     const ctx = ctxOf(tables, world, true);
     const c0 = cand(ctx, 0, 0, 'mill');
@@ -188,8 +188,11 @@ test('equilibrium: a type at or below the hurdle is never built; well above it, 
     const c = cand(ctx, 0, 0, 'mill');
     close(c.perUnit.ret, c.perUnit.hurdle + gap, 1e-9);
     assert.equal(inv.placeHold(c), builds ? null : 'below_hurdle');
+    const quote = inv.privateQuote(ctx, 0, c);
+    assert.equal(c.perUnit.hurdle, 0);
+    assert.equal(quote.why, c.perUnit.exp > 0 ? null : 'below_hurdle');
     inv.plan(ctx);
-    assert.equal(liveSites(world, 0, 'mill').length > 0, builds, `gap ${gap}`);
+    assert.equal(liveSites(world, 0, 'mill').length > 0, c.perUnit.exp > 0, `gap ${gap}`);
   }
 });
 
@@ -210,7 +213,7 @@ test('FIXED M1 equilibrium: every profitable, placeable type can start at least 
     const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 30 }]);   // scale 30
     const ctx = ctxOf(tables, world, true);
     const c0 = cand(ctx, 0, 0, 'mill');
-    const v = ringFor(c0, c0.perUnit.hurdle + 0.02);          // 2 points above the hurdle: profitable
+    const v = 0.02 * c0.perUnit.cost / (12 * 1.06); // two points above the cash hurdle
     setRing(world, tables, 0, 'mill', v, v);
     inv.plan(ctx);
     assert.ok(liveSites(world, 0, 'mill').length > 0, 'a profitable type with cash and room expands');
@@ -626,4 +629,49 @@ test('ANSWER N2 (a): AI state works sites keep their own 2-site pool per state, 
   world.sites = world.sites.filter((x) => x.ownerType === HOLDER.TREASURY);
   inv.plan(ctx);
   assert.ok(world.sites.some((x) => x.ownerType !== HOLDER.TREASURY && x.type === 'mill' && !x.done), 'the owners still build beside 2 state sites');
+});
+test('private cash can fund a positive four percent return below loan rates', () => {
+  const tables = makeTables(['mill']);
+  const world = worldWith(tables, [{ id: 'a', state: 0, capacity: 100 }]);
+  const ctx = ctxOf(tables, world, true);
+  const v = ringFor(cand(ctx, 0, 0, 'mill'), 0.04);
+  setRing(world, tables, 0, 'mill', v, v);
+  inv.plan(ctx);
+  assert.ok(liveSites(world, 0, 'mill').length);
+});
+
+test('private financing quotes use only the borrowed share and reserve nothing on rejection', () => {
+  const tables = makeTables(['mill']), world = worldWith(tables, []);
+  world.nations.banking.fill(banks.BANKING.CHARTERED);
+  world.banks = { conf: [100, 100] };
+  world.continent = { rate: 0.05 };
+  const ctx = ctxOf(tables, world), room = [100, 100];
+  const c = { whole: true, perUnit: { cost: 100, exp: 4, T: 0 }, place: { own: { ring: true, exp: 4 } } };
+  for (const cash of [100, 75, 50, 25, 0]) {
+    const q = inv.privateQuote(ctx, 0, c, cash, room);
+    close(q.loan, 100 - cash);
+    close(c.perUnit.hurdle, 0.07 * (100 - cash) / 100);
+    assert.equal(q.why, cash >= 50 ? null : 'below_hurdle');
+  }
+  c.perUnit.exp = banks.loanRate(0.05, 100) * 100;
+  assert.equal(inv.privateQuote(ctx, 0, c, 0, room).why, 'below_hurdle');
+  c.perUnit.exp = 4;
+  c.perUnit.T = 5;
+  assert.equal(inv.privateQuote(ctx, 0, c, 50, room).why, 'below_hurdle');
+  assert.equal(inv.privateQuote(ctx, 0, c, 50, [0, 0]).why, 'owners_cash');
+  assert.deepEqual(room, [100, 100]);
+  c.host = 1;
+  world.nations.par = [2, 1];
+  const abroad = inv.privateQuote(ctx, 0, c, 40, room);
+  close(abroad.equity, 40 * inv.hostRate(world, 0, 1));
+  assert.equal(abroad.lender.bank, 1);
+  assert.equal(abroad.why, null);
+  assert.equal(inv.privateQuote(ctx, 0, c, 0, room).why, 'below_hurdle');
+});
+
+test('shortage priority multiplies relief and scarce input effects independently', () => {
+  const score = (relief, worsens) => inv.privatePriority(4, 5000, 100, 50, 0, 0, relief, worsens).score;
+  close(score(true, false), 5 * score(false, false));
+  close(score(true, true), 0.05 * score(false, false));
+  close(score(false, true), 0.01 * score(false, false));
 });

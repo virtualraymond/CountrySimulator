@@ -56,6 +56,7 @@ export function nudgesHtml(m) {
 
 /** Why investors hold back from a type (core/finance/investment.js placeHold codes, staffCap). */
 export const HOLD_WORDS = Object.freeze({
+  owners_cash: 'insufficient pool cash and bank credit', minimum_size: 'below the minimum project size',
   below_hurdle: 'return is below what investors need', no_imports: 'new line: buyers here order no more than the state already makes',
   state_return: 'it does not pay in this state', mothballed: 'idle levels reopen first',
   limit: 'no room left (land, deposits or harbour)', no_staff: 'too few local workers for a new level',

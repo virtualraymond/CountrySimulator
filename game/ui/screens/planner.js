@@ -67,6 +67,7 @@ export function compareStates(ctx, quote) {
 
 // ---- investors' view: where the opportunity is, why investors act or wait, what you can do
 const HOLD = {
+  owners_cash: ['Insufficient financing', 'The investment pool cannot cover the level and no bank can lend the difference.'],
   below_hurdle: ['Balance too low', 'Investors expect too small a weekly balance for what a level costs, so they will not build it themselves. The government can still build it.'],
   limit: ['No room', 'Every level this state has room for is already built.'],
   no_imports: ['Not needed', 'The state already makes all it buys of this good, so a new level would have no buyers.'],
@@ -88,7 +89,11 @@ function fixHtml(ctx, inv, r, others) {
   const roomy = others.filter((x) => x.state !== r.state && (x.room == null || x.room >= inv.minSize));
   switch (r.hold) {
     case 'below_hurdle':
-      out.push(link('Lower the bank rate', 'money', { tab: 'central' }));
+      if (r.hurdle > 0) out.push(link('Review bank rate', 'money', { tab: 'central' }));
+      else out.push(link('View market', 'market', { good: mainGood(ctx.tables, t) }));
+      break;
+    case 'owners_cash':
+      out.push(link('Review credit', 'money', { tab: 'central' }));
       break;
     case 'limit':
       if (roomy.length) out.push(...roomy.slice(0, 3).map((x) => link(`See ${stateName(ctx.tables, x.state)} (has room)`, 'state', { state: x.state, tab: 'buildings' })));

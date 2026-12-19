@@ -71,7 +71,9 @@ test('play log: a month end writes meta, one line per nation and state, checks, 
     for (const d of r.decisions) {
       if (d.selected) {
         assert.ok(d.ret > d.hurdle);
-        if (d.bestRemaining != null) assert.ok(d.ret >= d.bestRemaining);
+        if (d.nextScore != null) assert.ok(d.score >= d.nextScore);
+        assert.equal(d.why, 'highest_priority');
+        assert.ok(Math.abs(d.hurdle - (d.funding.rate ?? 0) * d.loan / (d.loan + d.equity)) < 1e-10);
         assert.equal(w.sites[d.site].type, d.type);
       }
       if (d.T != null) assert.ok(Math.abs(d.ret - d.exp / (d.cost * (1 + d.hurdle * d.T))) < 1e-9);

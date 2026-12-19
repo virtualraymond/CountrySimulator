@@ -71,6 +71,7 @@ export class Book {
     const grow = (Old, n, old) => { const a = new Old(n); if (old) a.set(old.subarray(0, Math.min(old.length, n))); return a; };
     this.bType = grow(Int8Array, nb, this.bType);      // HOLDER type of the buyer
     this.bId = grow(Int32Array, nb, this.bId);         // holder id (building index, state, nation)
+    this.bUse = grow(Float64Array, nb, this.bUse);  // before input stock replenishment
     this.bQty = grow(Float64Array, nb, this.bQty);     // units ordered
     this.bBid = grow(Float64Array, nb, this.bBid);     // money per unit the buyer would pay (households: budget / units)
     this.bCls = grow(Int8Array, nb, this.bCls);        // rationing.CLS buyer class (Traditional / Planned)
@@ -101,11 +102,11 @@ export class Book {
   }
   /** addBuyAt(type, id, qty, bid, cls, prof, build, tag): addBuy with plain arguments (P10 speed-cold: the hot posters
    *  make no entry object; every argument given, -1 where addBuy's default applies). */
-  addBuyAt(type, id, qty, bid, cls, prof, build, tag) {
+  addBuyAt(type, id, qty, bid, cls, prof, build, tag, currentUse = qty) {
     if (!(qty > 0)) return -1;
     if (this.nBuy === this.bQty.length) this._alloc(this.nBuy * 2, this.sQty.length);
     const i = this.nBuy++;
-    this.bType[i] = type; this.bId[i] = id; this.bQty[i] = qty; this.bBid[i] = bid; this.bCls[i] = cls;
+    this.bType[i] = type; this.bId[i] = id; this.bQty[i] = qty; this.bUse[i] = currentUse; this.bBid[i] = bid; this.bCls[i] = cls;
     this.bProf[i] = prof; this.bBuild[i] = build; this.bTag[i] = tag; this.bGot[i] = 0;
     this.buyTotal += qty;
     return i;
@@ -460,6 +461,7 @@ export function settleBook(ctx, book, price) {
  */
 export function recordMarket(world, book, s, g) {
   const i = at(world, s, g);
+  let recurring = 0, short = 0, industrial = 0;
   let got = 0, hhQ = 0, hhGot = 0, local = 0;
   let exports = 0, seedWait = 0, wait = 0, expWait = 0, localWait = 0, budgetGap = 0, bidGap = 0, localWanted = 0;
   for (let b = 0; b < book.nBuy; b++) {
@@ -476,7 +478,13 @@ export function recordMarket(world, book, s, g) {
       const seed = world.trade?.routes?.[book.bTag[b]]?.seedFlow ?? 0;
       if (seed > 0) seedWait += Math.min(missing, seed);
     }
-    else { local += q; localWanted += eligible; localWait += missing; }
+    else {
+      local += q; localWanted += eligible; localWait += missing;
+      const use = Math.min(eligible, book.bUse?.[b] ?? q);
+      recurring += use;
+      short += Math.max(0, use - filled);
+      if (type === HOLDER.BUILDING) industrial += use;
+    }
     if (type === HOLDER.BUILDING || type === HOLDER.TRADER) wait += missing;
   }
   const m = world.markets;
@@ -487,6 +495,9 @@ export function recordMarket(world, book, s, g) {
   m.seedWaitAvg ??= new Float64Array(m.supply.length);
   m.exportAvg[i] += (exports - m.exportAvg[i]) / OUTPUT_WINDOW;
   m.seedWaitAvg[i] += (seedWait - m.seedWaitAvg[i]) / OUTPUT_WINDOW;
+  (m.recurring ??= new Float64Array(m.supply.length))[i] = recurring;
+  (m.useWait ??= new Float64Array(m.supply.length))[i] = short;
+  (m.buildingUse ??= new Float64Array(m.supply.length))[i] = industrial;
   (m.localWanted ??= new Float64Array(m.supply.length))[i] = localWanted;
   (m.localWait ??= new Float64Array(m.supply.length))[i] = localWait;
   (m.budgetGap ??= new Float64Array(m.supply.length))[i] = budgetGap;

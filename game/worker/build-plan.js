@@ -7,7 +7,7 @@ import { levelOf, bufferOf, capOf } from '../core/fiscal/budget.js';
 import { goodShortage } from '../core/market/shortage.js';
 import { HOLDER } from '../core/money.js';
 import { FISCAL, LINE } from '../core/fiscal/consts.js';
-import { projectCost, projectRate, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, investorHold, minSizeOf, LIMIT, levelLimit, limitRoom, queuedLevels } from '../core/finance/investment.js';
+import { projectCost, projectRate, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, privateQuote, minSizeOf, LIMIT, levelLimit, limitRoom, queuedLevels } from '../core/finance/investment.js';
 import { RAIL_TYPE, linesOn, bestLegAt, legSize } from '../core/trade/rail.js';
 import { siteCancellation } from './works-queue.js';
 import { legGraph } from '../core/trade/legs.js';
@@ -18,7 +18,7 @@ import { buildMult, fxTexts, buildCostKey } from '../core/politics/principles.js
 
 /**
  * investorView(sim, me, type) -> what private investors make of this type in each of your states (the same numbers
- * the monthly plan uses: candidates + investorHold): return, hurdle, the hold code, room under the level limit and what
+ * the monthly plan uses: candidates + privateQuote): return, hurdle, the hold code, room under the level limit and what
  * limits it (a deposit, a land slot, the harbour), whether the state imports the good, free workers. States where
  * investors may not build it at all carry no candidate (public type, missing technology).
  */
@@ -73,10 +73,10 @@ export function investorView(sim, me, type) {
     let hold = null, u = null, pl = null;
     if (c) {
       u = c.perUnit; pl = c.place;
-      hold = investorHold(c);
+      hold = privateQuote(ctx, me, c).why;
     }
     states.push({
-      state: st.id, candidate: !!c, hold,
+      state: st.id, candidate: !!c, hold, funding: c?.funding,
       ret: u?.ret ?? null, raw: u?.raw ?? null, rev: u?.rev ?? null, bal: u?.bal ?? null, hurdle: u?.hurdle ?? null, signal: u?.signal ?? null, coming: u?.coming ?? null,
       exp: u?.exp ?? null, cost: u?.cost ?? null, ownRet: pl?.own?.ret ?? null,
       newLine: !!pl?.newLine, imports: pl ? !!pl.imports : null, buys: pl?.buys ?? null, makes: pl?.makes ?? null,
