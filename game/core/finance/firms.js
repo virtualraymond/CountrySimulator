@@ -7,6 +7,7 @@
 // never writes a cash field or a bank total itself.
 
 import { HOLDER, pay, cashCell } from '../money.js';
+import { payAcross, fxRate, FX_FEE } from '../trade/tariffs.js';
 import { makeBuilding, mothCap, openCap } from '../state.js';
 import { P10 } from '../labour/params.js';
 import { normShares, syncOwner, reconcileCash, largestShare, heldShares, isMulti, newShare, levelsOfBuilding } from './shares.js';
@@ -286,10 +287,12 @@ export function cover(ctx, b, amount, sh) {
   const sub = sh && isMulti(bd) ? sh : null, mark = sub ?? bd;
   const own = sub ? { type: sub.type, id: sub.id } : ownerOf(world, bd);
   let paid = amount;
-  if (own.type === HOLDER.OWNERS) paid = Math.min(amount, Math.max(0, world.nations.ownersCash[own.id]));
+  // a foreign owner (foreign investment, politics/rank.js) covers through the exchange: k = what its money buys of the building's
+  const bn = world.states.nation[bd.state], abroad = own.type === HOLDER.OWNERS && own.id !== bn, k = abroad ? fxRate(world, own.id, bn) * (1 - FX_FEE) : 1;
+  if (own.type === HOLDER.OWNERS) paid = Math.min(amount, Math.max(0, world.nations.ownersCash[own.id]) * k);
   const capT = own.type === HOLDER.TREASURY && world.fiscal && capped(ctx.tables, world, own.id);
   if (capT) paid = Math.min(amount, Math.max(0, world.nations.treasury[own.id]));
-  if (paid > 0) pay(world, own.type, own.id, HOLDER.BUILDING, b, paid);
+  if (paid > 0) { if (abroad) payAcross(ctx, own.type, own.id, HOLDER.BUILDING, b, paid / k); else pay(world, own.type, own.id, HOLDER.BUILDING, b, paid); }
   if (paid > 0 && sub) sub.cash += paid;
   if (paid > 0 && world.fiscal && own.type === HOLDER.TREASURY) bookSpend(world, own.id, lineOf(ctx.tables, bd), paid, bd.state);
   // owner answer to REVIEW-MONEY-FLOW R2-Q4 (b), 16 Dec 2026: the unpaid part counts as the month's spending under the cap.
@@ -746,7 +749,7 @@ export function abandonSite(ctx, i) {
   const L = owed(loan);
   if (L > 0) banks.writeOff(ctx, loan, L, 'abandon');
   // P5-budget: the cash goes back to whoever funded the site (treasury for works / state sites)
-  if (site.cash > 0) pay(world, HOLDER.SITE, i, site.ownerType ?? HOLDER.OWNERS, site.owner, site.cash);
+  if (site.cash > 0) payAcross(ctx, HOLDER.SITE, i, site.ownerType ?? HOLDER.OWNERS, site.owner, site.cash);   // a foreign owner's money goes home through the exchange
   site.done = true;
   site.abandoned = true;
   ctx.reason({
@@ -909,7 +912,7 @@ export function finishRetool(ctx, i, rampWeeks) {
     // the retool loan financed the whole building's levels of its holder (Raymond, 18 Dec 2026)
     if (owed(loan) > 0) attachLoan(world, bd, { type: site.ownerType ?? HOLDER.OWNERS, id: site.owner, heldBy: null }, loan, null);
   }
-  if (site.cash > 0) pay(world, HOLDER.SITE, i, site.ownerType ?? HOLDER.OWNERS, site.owner, site.cash);
+  if (site.cash > 0) payAcross(ctx, HOLDER.SITE, i, site.ownerType ?? HOLDER.OWNERS, site.owner, site.cash);   // a foreign owner's money goes home through the exchange
   site.done = true;
   if (ctx.scratch) ctx.scratch.prod = null;
   return true;

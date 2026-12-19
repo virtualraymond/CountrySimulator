@@ -22,8 +22,7 @@ export const AGREEMENTS = Object.freeze([
 ]);
 const LEVEL = { treaty: 1, pact: 2 };
 const BLOC_WHY = { self: 'that is you', decentralized: 'no government', not_leader: 'you lead no Power Bloc', member: 'already in the bloc', gdp: 'their economy is not smaller than the leader\'s',
-  leverage: 'leverage advantage under 200', declined: 'they declined within 2 years', in_bloc: 'already in a bloc', minor: 'GDP is not above the average', cooldown: 'formed or tried within 24 months' };
-const IMPOSE_WHY = { same_law: 'they already have your Education System law', pending: 'a demand to them is open', cooldown: 'they refused within a year', gate: 'they can\'t enact that law', leader_law: 'your law changed', self: 'that is you' };
+  leverage: 'leverage advantage under 200', declined: 'they declined within 2 years', in_bloc: 'already in a bloc', minor: 'below Major Power rank', cooldown: 'formed or tried within 24 months' };
 const INVITE_LABEL = { base: 'V3 starting score', leverage: 'Your leverage advantage over them, halved (at most 200)', own: 'Their own bloc\'s cohesion', bloc: 'Your bloc\'s cohesion' };
 const ASK_LABEL = { base: 'V3 starting score', leverage: 'Their leverage advantage over you, halved (at most 200)', cohesion: 'Cohesion their bloc loses by taking you', trade: 'Trade between you', relations: 'Relations (50 amicable, 80 friendly)', dependence: 'Your dependence on them' };
 /** scoreLines(parts, labels, score, need) -> hover lines that add up to the score. Pure. */
@@ -106,17 +105,6 @@ export function countryActions(env, nid, sent = {}) {
     else if (o.reason) tile('bloc', label, 'crown', 'neg', BLOC_WHY[o.reason] ?? o.reason, `${tip} Blocked: ${BLOC_WHY[o.reason] ?? o.reason}.`);
     else tile('bloc', label, 'crown', o.score >= o.accept ? 'pos' : 'warn', `available · ${scoreTxt}`, `${tip}\n${scoreLines(o.parts, own ? INVITE_LABEL : ASK_LABEL, o.score, o.accept)}`,
       { cmd: own ? { kind: 'inviteToBloc', args: { target: nid } } : { kind: 'askToJoin', args: { leader: nid } }, sent: 'bloc', refresh: true, off: false });
-  }
-  // Demand Education System (V3 law imposition: the leader of a bloc holding Advanced research demands its own law of a member; politics/imposition.js)
-  const imp = B?.impose?.[nid];
-  if (imp && imp.reason !== 'principle' && imp.reason !== 'not_leader') {
-    const why = IMPOSE_WHY[imp.reason] ?? imp.reason, ch = `${Math.round((imp.chance ?? 0) * 100)}%`;
-    const tip = [`Demand that they adopt your Education System law, ${imp.lawName} (they have ${imp.cur}). They may enact it at once (+10% Success), put it off (then they can start no other law), or refuse (relations −30, Trade League cohesion −5). No new demand to them for a year after a refusal.`,
-      ...(imp.principle ?? []), `Chance a checkpoint moves the law on for them: ${ch}.`, 'Once the law is in force: relations +20.'].join('\n');
-    if (sent.impose != null && sent.impose >= G.week) tile('impose', 'Demand Education System', 'book', 'wait', 'sent: they answer next week', tip);
-    else if (imp.reason) tile('impose', 'Demand Education System', 'book', 'neg', why, `${tip}\nBlocked: ${why}.`);
-    else tile('impose', 'Demand Education System', 'book', imp.chance >= 0.2 ? 'pos' : 'warn', `available · ${imp.lawName}, ${ch} a checkpoint`, tip,
-      { cmd: { kind: 'imposeLaw', args: { target: nid } }, sent: 'impose', refresh: true, off: false });
   }
   // Embargo / Lift embargo
   if (G.ownEmbargo >= 0) tile('embargo', 'Lift embargo', 'barred-gate', 'active', 'embargo in force', 'Lift your embargo: trade with them may open again.', { cmd: { kind: 'override', args: { cancel: G.ownEmbargo } }, off: false });

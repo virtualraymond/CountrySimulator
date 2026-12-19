@@ -11,7 +11,6 @@ import { lawInfo, initLaws, syncMirrors, applyFx, runBuyout, addMemory, openWind
 import { computeLean, computeClout, computeApproval, updateMoods, moodOutputs, topDemands, drawLeaders, temperament,
   calcWants } from '../politics/groups.js';
 import { runCampaigns, checkPromises, budgetAct } from '../politics/campaigns.js';
-import { runImpositions } from '../politics/imposition.js';
 import { breadFlags, updateUnrest, composeOut, ensureTurmoil, addUnrest } from '../politics/unrest.js';
 import { runEvents, payQueue, defiant, rwLeague } from '../politics/events.js';
 import { updateRevolution, pushLaws } from '../politics/revolution.js';
@@ -19,6 +18,7 @@ import { runMovements } from '../politics/movements.js';
 import { initDiplo, monthEnd as diploMonthEnd, lendOpen, tariffFactor, tariffMonth } from '../politics/diplomacy.js';
 import { monthEnd as blocsMonthEnd } from '../politics/blocs.js';
 import { fx as principleFx } from '../politics/principles.js';
+import { updateRanks } from '../politics/rank.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
 import { lawMethods, principleMethods } from '../research/automethods.js';
 import { CARD } from '../finance/consts.js';
@@ -192,6 +192,7 @@ export function runPolitics(ctx) {
   // 2. diplomacy
   diploMonthEnd(ctx, w);
   blocsMonthEnd(ctx, w);                   // Power Blocs: leverage, cohesion and mandates drift w weeks (politics/blocs.js)
+  updateRanks(ctx.world, ctx.tables);       // country rank (politics/rank.js), read by Power Blocs and foreign investment
   // 3. mirrors; 4. clout (the first run recomputes leanings: a scenario's start block may have changed buildings)
   syncMirrors(world, P);
   P.syncWeek = week;
@@ -232,7 +233,6 @@ export function runPolitics(ctx) {
   if (!eventsOff(P)) for (let n = 0; n < nN; n++) updateRevolution(ctx, pin, n);
   // 11. campaigns, promises, buy-out
   runCampaigns(ctx, pin, w);
-  runImpositions(ctx);                                     // Power Bloc law imposition: law in force, lost rights, AI buttons
   checkPromises(world);
   for (let n = 0; n < nN; n++) runBuyout(ctx, n, w);
   // 12. effects, outputs, expiry, rings

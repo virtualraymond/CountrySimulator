@@ -18,6 +18,7 @@ import * as people from '../people.js';
 import { capitalState } from './campaigns.js';
 import { goodShortage } from '../market/shortage.js';
 import { sharesView } from '../finance/shares.js';
+import { rankOf, GREAT, MAJOR, MINOR } from './rank.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 
@@ -51,8 +52,8 @@ export function avgGdp(world, tables) {
   return r.length ? r.reduce((t, n) => t + gdpOf(world, n), 0) / r.length : 0;
 }
 
-/** isMajor(world, tables, n) -> GDP above the average of the non-decentralized nations (else minor). */
-export const isMajor = (world, tables, n) => !decentralized(tables, n) && gdpOf(world, n) > avgGdp(world, tables);
+/** isMajor(world, tables, n) -> a Great or Major Power (politics/rank.js): V3 country_can_form_power_bloc lets only these lead a bloc. */
+export const isMajor = (world, tables, n) => !decentralized(tables, n) && rankOf(world, tables, n) >= MAJOR;
 
 /** blocGdp(world, bloc) -> the members' total GDP. */
 export const blocGdp = (world, bloc) => bloc.members.reduce((t, m) => t + gdpOf(world, m), 0);
@@ -563,11 +564,15 @@ export function bestPrinciple(ctx, n) {
 /** mandateRate(world, tables, bloc) -> { weekly, rank, parts }: weekly mandate progress of an active bloc (power_bloc_mandate_progress_by_rank x the cohesion level's mult). */
 export function mandateRate(world, tables, bloc) {
   const M = BLOC.MANDATE, rank = blocRank(world, bloc);
-  let major = 0, minor = 0;
-  for (const m of bloc.members) if (m !== bloc.leader) (isMajor(world, tables, m) ? major++ : minor++);
-  const raw = Math.max(1, M.RANK_BASE - rank) + M.MAJOR * major + M.MINOR * minor;
+  let great = 0, major = 0, minor = 0;   // non-leader members by country rank (rank.js); Insignificant Powers add nothing
+  for (const m of bloc.members) {
+    if (m === bloc.leader) continue;
+    const r = rankOf(world, tables, m);
+    if (r === GREAT) great++; else if (r === MAJOR) major++; else if (r === MINOR) minor++;
+  }
+  const raw = Math.max(1, M.RANK_BASE - rank) + M.GREAT * great + M.MAJOR * major + M.MINOR * minor;
   const mult = 1 + cohesionLevel(bloc.cohesion)[2];
-  return { weekly: isActive(bloc) ? raw * mult : 0, raw, mult, rank, major, minor };
+  return { weekly: isActive(bloc) ? raw * mult : 0, raw, mult, rank, great, major, minor };
 }
 
 /**

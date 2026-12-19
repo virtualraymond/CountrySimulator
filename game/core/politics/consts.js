@@ -244,26 +244,8 @@ export const BLOC = Object.freeze({
   DECLINE_INVITE_REL: -50, DECLINE_JOIN_REL: -20, REL_AMICABLE: 50, REL_FRIENDLY: 80,     // decline_effect change_relations; RELATIONS_THRESHOLD_*
   COHESION_LEVELS: Object.freeze([[0, -0.5, -0.6], [20, -0.2, -0.3], [40, 0, -0.1], [60, 0.1, 0.1], [80, 0.2, 0.25]]),
   COH: { BASE: 15, SHORT: -5, TOP_GOOD: 3, GDP_SHARE: 50, DEP_MIN: 3.5, DEP_SCALE: 50, DEP_DIV: 5, MEMBER: -1 },   // identity_trade_league cohesion
-  MANDATE: { RANK_BASE: 6, MAJOR: 5, MINOR: 2, NEED: 2000, MAX: 3 },                      // power_bloc_mandate_progress_by_rank; mandate progress per mandate and the cap
+  MANDATE: { RANK_BASE: 6, GREAT: 10, MAJOR: 5, MINOR: 2, NEED: 2000, MAX: 3 },           // power_bloc_mandate_progress_by_rank, identity_trade_league per great / major / minor member; mandate progress per mandate and the cap
   TRADE_CAPACITY: 0.25,                                                                   // identity_trade_league state_trade_capacity_mult
-});
-
-/**
- * Law imposition in a Power Bloc (V3 laws/01_education_system can_impose with leader_modifier country_can_impose_same_lawgroup_education_system_in_power_bloc_bool;
- * on_actions on_impose_law; events/law_imposition_events.1; journal_entries/00_impose_law je_law_imposition; scripted_buttons/04_law_imposition_buttons;
- * static_modifiers impose_law_cooldown / foreign_legislative_interference(_enactment) / agreeable_to_imposition; defines NAI IMPOSE_LAW_MIN_ENACTMENT_CHANCE).
- */
-export const IMPOSE = Object.freeze({
-  COOLDOWN: 52,                                     // impose_law_cooldown days = 365
-  SUCCESS: 0.1,                                     // agreeable_to_imposition country_law_enactment_success_add
-  REFUSE_REL: -30, REFUSE_COH: -5,                  // law_imposition_events.1.c: change_relations -30, add_cohesion_percent -0.05
-  LATER_REL: -50, LATER_COH: -10,                   // button_refuse_law_imposition: change_relations -50, add_cohesion_percent -0.10
-  DONE_REL: 20,                                     // je_law_imposition outcome: change_relations 20
-  AI_MIN_CHANCE: 0.2,                               // IMPOSE_LAW_MIN_ENACTMENT_CHANCE
-  STEPS: Object.freeze([0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40]),   // law_imposition_events.1 a.1 / a.2 ai_chance: +10 (or -10) above each
-  BUTTON_STEPS: Object.freeze([0.1, 0.2, 0.3, 0.4, 0.5]),             // button_implement_law_imposition ai_chance: +10 / +20 / +30 / +40 / +50
-  AGE_WEEKS: Object.freeze([71, 143, 214, 286]),                      // button_refuse_law_imposition: journal_entry_age > 500 / 1000 / 1500 / 2000 days, +10 each
-  REL_NEUTRAL: 20, REL_POOR: -20, REL_COLD: -50,    // RELATIONS_THRESHOLD_CORDIAL (neutral is below it), _POOR, _COLD
 });
 
 /**
@@ -294,13 +276,13 @@ export const PRINCIPLES = Object.freeze({
     buildSpeed: { v3: 'state_construction_mult', label: 'Construction speed', fmt: 'pct' },
     uniCost: { v3: 'country_institution_cost_institution_schools_mult', label: 'Cost of building universities', fmt: 'pct' },
     noSchools: { v3: 'country_disallow_law_no_schools_bool', label: 'Members may not enact No Schools', fmt: 'flag' },
-    imposeEdu: { v3: 'leader_modifier country_can_impose_same_lawgroup_education_system_in_power_bloc_bool', label: 'Leader may demand its Education System law of members (politics/imposition.js)', fmt: 'flag' },
     spread: { v3: 'institution_modifier country_tech_spread_mult', label: 'Technology spread', fmt: 'pct' },
     aheadPerSchool: { v3: 'institution_modifier country_ahead_of_time_research_penalty_mult', label: 'Ahead of Time Penalty per Schools level', fmt: 'pct' },
     innovCap: { v3: 'institution_modifier country_weekly_innovation_max_add', label: 'Innovation cap a week per Schools level', fmt: 'add' },
     quota: { v3: 'state_migration_quota_mult', label: 'People who may leave a state a month (migration quota)', fmt: 'pct' },
     attract: { v3: 'country_mass_migration_attraction_mult', label: 'Pull of members\' states: border-crossing time divided by 1 + this', fmt: 'pct' },
     wide: { v3: 'power_bloc_allow_wider_migration_area_bool', label: 'No border-crossing time between members', fmt: 'flag' },
+    investLower: { v3: 'allows_foreign_investment_in_lower_rank', label: 'Members\' owners may build in fellow members of lower rank (politics/rank.js)', fmt: 'flag' },
   }),
   GROUPS: Object.freeze({
     food_standardization: { v3: 'principle_group_food_standardization', name: 'Food standardization', levels: [
@@ -316,8 +298,8 @@ export const PRINCIPLES = Object.freeze({
       none: [[1, 'power_bloc_trade_advantage_add 100', 'no per-good trade advantage here'], [2, 'power_bloc_customs_union_bool', 'a Power Bloc is always one customs union here (design/unrest-diplomacy.md)'],
         [3, 'country_ship_group_supply_ships_construction_efficiency_add', 'supply ships only supply fleets at sea and armies overseas (V3 concept_supply_ship): waits for war']] },
     foreign_investment: { v3: 'principle_group_foreign_investment', name: 'Foreign investment', levels: [
-      { depMult: 0.5 }, { depMult: 0.5 }, { depMult: 0.5 }],
-      none: [[2, 'country_nationalization_cost_non_members_mult -0.5', 'no nationalisation action exists'], [3, 'allows_foreign_investment_in_lower_rank', 'no rule limits investing in a nation of higher rank']] },
+      { depMult: 0.5 }, { depMult: 0.5 }, { depMult: 0.5, investLower: 1 }],
+      none: [[2, 'country_nationalization_cost_non_members_mult -0.5', 'no nationalisation action exists']] },
     transport: { v3: 'principle_group_transport', name: 'Transport', levels: [
       { infra: 0.1 }, { infra: 0.1, port: 0.2 }, { infra: 0.1, port: 0.2, eosCap: 10 }],
       none: [[3, 'a set of Railway methods', 'no such methods']] },
@@ -325,8 +307,8 @@ export const PRINCIPLES = Object.freeze({
       { carrierCost: -0.25 }, { carrierCost: -0.25, buildSpeed: 0.1 }, { carrierCost: -0.25, buildSpeed: 0.1 }],
       none: [[3, 'construction companies', 'no companies']] },
     advanced_research: { v3: 'principle_group_advanced_research', name: 'Advanced research', levels: [
-      { uniCost: -0.1, noSchools: 1, imposeEdu: 1, spread: 0.05 }, { uniCost: -0.25, noSchools: 1, imposeEdu: 1, spread: 0.05, aheadPerSchool: -0.05 }, { uniCost: -0.5, noSchools: 1, imposeEdu: 1, spread: 0.05, aheadPerSchool: -0.05, innovCap: 5 }],
-      none: [[1, 'country_institution_size_change_speed_institution_schools_mult +25% / +40% / +50%', 'no institutions that grow']] },
+      { uniCost: -0.1, noSchools: 1, spread: 0.05 }, { uniCost: -0.25, noSchools: 1, spread: 0.05, aheadPerSchool: -0.05 }, { uniCost: -0.5, noSchools: 1, spread: 0.05, aheadPerSchool: -0.05, innovCap: 5 }],
+      none: [[1, 'country_institution_size_change_speed_institution_schools_mult +25% / +40% / +50%', 'no institutions that grow'], [1, 'country_can_impose_same_lawgroup_education_system_in_power_bloc_bool', 'no way to impose a law on another nation']] },
     freedom_of_movement: { v3: 'principle_group_freedom_of_movement', name: 'Freedom of movement', levels: [
       { quota: 0.25 }, { quota: 0.25, attract: 0.5 }, { quota: 0.25, attract: 0.5, wide: 1 }],
       none: [[3, 'a University / Art Academy method that raises migration attraction', 'no such method']] },

@@ -94,14 +94,16 @@ export function leverageLines(l) {
 /** leverageHtml(blocs, nid, meId) -> "Leverage: yours over them N (advantage A)" with the generation lines on hover, and the nation's bloc. '' without a bloc view. Pure. */
 export function leverageHtml(B, nid, meId = null) {
   if (!B) return '';
-  const l = B.leverage?.[nid], of = B.of?.[nid];
+  const l = B.leverage?.[nid], of = B.of?.[nid], rk = B.ranks?.[nid];
   const bits = [];
+  if (rk) bits.push(`${icon('crown', { size: 13 })}<span title="${esc(rk.lines.join('\n'))}">${esc(rk.name)}</span>`);
+  if (rk?.invest) bits.push(`${icon('coin', { size: 13 })}<span class="tn tn-pos" title="${esc(rk.invest)}">your owners may build here</span>`);
   if (l) bits.push(`${icon('crown')}<span>Leverage over them</span> <span class="num ex${l.advantage >= 200 ? ' tn tn-pos' : ''}" data-explain="pull:${esc(meId)}:${esc(nid)}" tabindex="0" title="${esc(leverageLines(l).join('\n'))}">${esc(num(l.value, 0))}</span> <small class="lw-dim">advantage ${esc(f1(l.advantage))}</small>`);
   if (of) bits.push(`${icon('flag', { size: 13 })}<span title="${esc('The Power Bloc this nation belongs to (a Trade League)')}">in the bloc of ${esc(of === meId ? 'yours' : of)}</span>`);
   return bits.length ? `<p class="ig-row">${bits.join(' · ')}</p>` : '';
 }
 
-const FORM_WHY = { decentralized: 'no government', in_bloc: 'you are in a bloc already', minor: 'your GDP is not above the average of the nations', cooldown: 'you formed or tried to form one within 24 months' };
+const FORM_WHY = { decentralized: 'no government', in_bloc: 'you are in a bloc already', minor: 'only a Great or Major Power may form one (country rank)', cooldown: 'you formed or tried to form one within 24 months' };
 const LEAVE_WHY = { not_member: 'you are in no bloc', cooldown: 'you joined less than 6 months ago', leverage: 'the leader\'s leverage advantage over you is over 30' };
 
 /** cohesionLines(b) -> the hover lines of the bloc's cohesion target (V3 identity_trade_league), adding up to the target. Pure. */
@@ -116,7 +118,7 @@ export function cohesionLines(b) {
 /** mandateLines(b) -> the hover lines of the mandate progress. Pure. */
 export function mandateLines(b) {
   const r = b.rate;
-  return [`Rank ${r.rank}: ${num(Math.max(1, 6 - r.rank), 0)} a week`, `${r.major} major members x 5, ${r.minor} minor x 2`, `x ${num(r.mult, 2)} for the cohesion level`,
+  return [`Rank ${r.rank}: ${num(Math.max(1, 6 - r.rank), 0)} a week`, `Members: ${r.great ?? 0} Great Powers x 10, ${r.major} Major x 5, ${r.minor} Minor x 2`, `x ${num(r.mult, 2)} for the cohesion level`,
     `= ${num(r.weekly, 1)} a week; ${num(b.need, 0)} makes a mandate, at most ${b.maxMandates} held`, b.active ? '' : 'Inactive: a bloc needs 2 members'].filter(Boolean);
 }
 
@@ -442,9 +444,10 @@ function plateHtml(ctx, ids, rel, hide, nameOf) {
   const bl = ag?.blocs?.me?.bloc ?? null;
   const tiles = [
     vpTile(hg?.warn ? 'warning' : 'crown', esc(hg?.word ?? '—'), hg?.label ?? 'largest economy', hg?.tip ?? 'The continent\'s largest economy, and the hegemon rule.', hg?.warn ? 'warn' : ''),
+    !ag?.blocs?.ranks?.[ids[me]] ? '' : vpTile('crown', esc(ag.blocs.ranks[ids[me]].name), 'country rank', ag.blocs.ranks[ids[me]].lines.join('\n')),
     vpTile('scroll', esc(num(held.length, 0)), 'agreements', 'Treaties, trade agreements, guarantees and alliances you hold'),
     vpTile('barred-gate', esc(num(wars.length, 0)), 'tariff wars', 'Tariff wars you are fighting', wars.length ? 'neg' : ''),
-    !ag?.blocs ? '' : vpTile('crown', esc(bl ? num(bl.members.length, 0) : '—'), bl ? 'in your bloc' : 'no Power Bloc', bl ? `Members of the Trade League you belong to (${bl.active ? 'active' : 'inactive: needs a second member'}); cohesion ${num(bl.cohesion, 0)}` : 'You belong to no Trade League: form one below when your GDP is above the average'),
+    !ag?.blocs ? '' : vpTile('crown', esc(bl ? num(bl.members.length, 0) : '—'), bl ? 'in your bloc' : 'no Power Bloc', bl ? `Members of the Trade League you belong to (${bl.active ? 'active' : 'inactive: needs a second member'}); cohesion ${num(bl.cohesion, 0)}` : 'You belong to no Trade League: a Great or Major Power may form one below'),
   ].filter(Boolean);
   const blocHtml = blocPanelHtml(ag?.blocs, nameOf);
   return vpHead({ ic: 'diplomacy', big, label: 'average relations', tip: 'Average of your relations with the other nations. Relations run from −100 to +100: Hostile below −40, Cool below −10, Neutral below 30, Cordial below 60, Friendly from 60.' }, tiles) + blocHtml;

@@ -10,6 +10,9 @@
 // inside clearing (per state x good, and per state x service); settle at the end of the clearing stage.
 
 import { HOLDER, pay, issueSubsistence } from './money.js';
+
+/** parRate(world, a, b) -> one unit of a's money in b's (trade/tariffs.js fxRate, repeated to keep production's imports): owners abroad (foreign investment) count in their own money. */
+const parRate = (world, a, b) => (a === b || !world.nations.par ? 1 : world.nations.par[a] / world.nations.par[b]);
 import * as stocks from './market/stocks.js';
 import { coverOf, OUTPUT_WINDOW, PRICE } from './market/clearing.js';   // (import cycle: read at call time only)
 import { CLS } from './market/rationing.js';
@@ -883,7 +886,7 @@ export function settle(ctx) {
     } else if (avail < 0) {
       const amount = owned ? firms.cover(ctx, b, -avail) : -avail;
       if (!owned) pay(world, HOLDER.OWNERS, n, HOLDER.BUILDING, b, amount);
-      if (own.type === HOLDER.OWNERS) upCover[own.id] += amount;
+      if (own.type === HOLDER.OWNERS) upCover[own.id] += amount * parRate(world, world.states.nation[bd.state], own.id);
       div = -amount;
       bd.coverMonth = (bd.coverMonth ?? 0) + amount;
       bd.lossMonth = (bd.lossMonth ?? 0) + a.profit;
@@ -893,7 +896,7 @@ export function settle(ctx) {
       div = Math.min(Math.max(div, avail - Rs, 0), avail);
       const c0 = bd.cash;
       if (div > 0) {
-        if (own.type === HOLDER.OWNERS) { dividends.payDividend(ctx, b, own.id, div); upDiv[own.id] += div; }
+        if (own.type === HOLDER.OWNERS) upDiv[own.id] += dividends.payDividend(ctx, b, own.id, div);   // in the owners' money
         else if (own.type === HOLDER.TREASURY) dividends.payGovDividend(ctx, b, own.id, div);
         else pay(world, HOLDER.BUILDING, b, own.type, own.id, div);
       }
@@ -969,7 +972,7 @@ function settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover) {
       div = firms.heldSettle(ctx, b, avail, Rsh, s);
     } else if (avail < 0) {
       const amount = firms.cover(ctx, b, -avail, s);
-      if (s.type === HOLDER.OWNERS) upCover[s.id] += amount;
+      if (s.type === HOLDER.OWNERS) upCover[s.id] += amount * parRate(world, world.states.nation[bd.state], s.id);
       div = -amount;
       bd.coverMonth = (bd.coverMonth ?? 0) + amount;
       bd.lossMonth = (bd.lossMonth ?? 0) + profit;
@@ -978,7 +981,7 @@ function settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover) {
       if (net > 0) div = (1 - depositShare(Rsh, net, roi)) * net;
       div = Math.min(Math.max(div, avail - Rsh, 0), avail);
       if (div > 0) {
-        if (s.type === HOLDER.OWNERS) { dividends.payDividend(ctx, b, s.id, div); upDiv[s.id] += div; }
+        if (s.type === HOLDER.OWNERS) upDiv[s.id] += dividends.payDividend(ctx, b, s.id, div);   // in the owners' money
         else if (s.type === HOLDER.TREASURY) dividends.payGovDividend(ctx, b, s.id, div);
         else pay(world, HOLDER.BUILDING, b, s.type, s.id, div);
         s.cash -= div;

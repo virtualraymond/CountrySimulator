@@ -138,11 +138,6 @@ export const CODE_CHOICES = Object.freeze({
   BLOC_ASK: { default: [
     { id: 'A', label: 'Accept', text: 'they join your Trade League', chips: [], tone: 'good' },
     { id: 'B', label: 'Decline', text: 'relations −20, your leverage advantage over them resets', chips: ['−20'], chipTones: ['neg'], tone: 'bad' }] },
-  BLOC_IMPOSE: { default: [
-    { id: 'defer', label: 'Not now', text: 'the demand stays open on the Laws screen; until you enact it or refuse it you can start no other law', chips: [], tone: 'mixed' },
-    { id: 'enact', label: 'Enact it now', text: 'start enacting it with +10% Success; once begun, you can\'t abandon an enactment until the demand ends', chips: ['+10%'], chipTones: ['pos'], tone: 'good' },
-    { id: 'enact_cancel', label: 'Drop the current law and enact it', text: 'the law you are enacting is cancelled; this one starts with +10% Success', chips: ['+10%'], chipTones: ['pos'], tone: 'mixed' },
-    { id: 'refuse', label: 'Refuse', text: 'relations −30 with the leader, Trade League cohesion −5, no new demand for a year', chips: ['−30', '−5'], chipTones: ['neg', 'neg'], tone: 'bad' }] },
   M09: {
     default: [
       { id: 'reschedule', label: 'Reschedule', text: 'holders −20%, premium +3%', chips: ['−20%', '+3%'], chipTones: ['pos', 'neg'], tone: 'mixed' },
@@ -230,20 +225,11 @@ export function whereHtml(card, tables, stateIds = [], unrest = null) {
 }
 
 /** CARD_TITLES: titles of cards the code defines (no row in the events table). */
-export const CARD_TITLES = Object.freeze({ BLOC_INVITE: 'Trade League invitation', BLOC_ASK: 'Request to join your Trade League', BLOC_IMPOSE: 'Foreign legislative demand' });
+export const CARD_TITLES = Object.freeze({ BLOC_INVITE: 'Trade League invitation', BLOC_ASK: 'Request to join your Trade League' });
 const SCORE_LABEL = { base: 'Starting score', leverage: 'Leverage advantage (halved)', own: 'Your own bloc\'s cohesion', bloc: 'Their bloc\'s cohesion', cohesion: 'Cohesion lost by taking them in',
   trade: 'Trade between you', relations: 'Relations', dependence: 'Their dependence on you' };
 
 /** blocScoreHtml(card, nameOf) -> the score parts of a Power Bloc invitation or request card (what the answer would be if the game decided). '' for other cards. Pure. */
-/** imposeCardHtml(v, nameOf) -> the BLOC_IMPOSE card's line: who demands which law, its enactment chance, and the principle behind it (hover). Pure. */
-export function imposeCardHtml(v, nameOf = (x) => x) {
-  if (v?.kind !== 'impose') return '';
-  const tip = [`${nameOf(v.from)} leads your Trade League and demands its own Education System law of its members (Victoria 3 law imposition).`, ...(v.principle ?? []),
-    `Chance a checkpoint moves the law on: ${Math.round((v.chance ?? 0) * 100)}%, +${Math.round(v.success * 100)}% Success if you enact it now.`,
-    `Once the law is in force: relations +${v.done} with ${nameOf(v.from)}.`].join('\n');
-  return `<p class="cd-trig" title="${esc(tip)}">${icon('crown', { size: 13 })}<span>${esc(nameOf(v.from))} demands that you adopt <b>${esc(v.lawName)}</b> · chance a checkpoint moves it on <b>${Math.round((v.chance ?? 0) * 100)}%</b></span></p>`;
-}
-
 export function blocScoreHtml(card, nameOf = (x) => x) {
   const v = card?.view;
   if (!v?.parts) return '';
@@ -410,7 +396,7 @@ function render() {
     const ai = cardAlert.get(card.id);
     if (card.kind === 'enactment') { parts.push(enactCardHtml(card, { chosen: chosen.get(card.id) ?? null, weeksLeft: card.due != null ? card.due - (S.week ?? 0) : null, whyRef: ai != null ? `alert:${ai}` : null })); continue; }
     parts.push(eventCardHtml(card, row, { chosen: chosen.get(card.id) ?? null, weeksLeft: card.due != null ? card.due - (S.week ?? 0) : null,
-      whyRef: ai != null ? `alert:${ai}` : null, where: blocScoreHtml(card, (id) => C.tables?.nations?.rows?.find((r) => r.id === id)?.name ?? id) + imposeCardHtml(card.view, (id) => C.tables?.nations?.rows?.find((r) => r.id === id)?.name ?? id) + whereHtml(card, C.tables, S.static?.ids?.states ?? [], S.get('unrest')) }));
+      whyRef: ai != null ? `alert:${ai}` : null, where: blocScoreHtml(card, (id) => C.tables?.nations?.rows?.find((r) => r.id === id)?.name ?? id) + whereHtml(card, C.tables, S.static?.ids?.states ?? [], S.get('unrest')) }));
   }
   el.innerHTML = parts.length ? `<div class="cds" role="dialog" aria-label="decisions">${parts.join('')}</div>` : '';
 }

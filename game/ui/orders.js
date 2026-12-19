@@ -117,7 +117,7 @@ const REASONS = {
   maxed: 'that principle is at level 3', too_many: 'a bloc holds at most 4 principle groups', mandates: 'the bloc has no mandate to spend', unknown: 'no such principle group',
   closed_borders: 'Freedom of movement needs an immigration law other than Closed', bloc_members: 'members of one Power Bloc may not embargo each other (Market unification)',
   bloc_schools: 'your Power Bloc\'s Advanced research forbids the No Schools law',
-  declined: 'they declined within the last 2 years', in_bloc: 'you are in a Power Bloc already', minor: 'your GDP is not above the average', cooldown: 'it is too soon (24 months to form, 6 months after joining)', not_member: 'you are in no Power Bloc',
+  declined: 'they declined within the last 2 years', in_bloc: 'you are in a Power Bloc already', minor: 'only a Great or Major Power may form one', cooldown: 'it is too soon (24 months to form, 6 months after joining)', not_member: 'you are in no Power Bloc',
   decentralized: 'that territory has no government to open an embassy with',
   goodwill: 'the embassy has already earned all the goodwill it can (50)',
   embargo: 'an embargo stands between you',

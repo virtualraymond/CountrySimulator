@@ -511,122 +511,53 @@ test('laws scale leverage resistance by Victoria 3 country_leverage_resistance_m
   at(L.IMMIGRATION, 0); at(L.ECONOMIC_SYSTEM, 3); assert.ok(Math.abs(resistance(world, 0) - base * 1.75) < 1e-9);   // Closed Borders, Command Economy +25% each
 });
 
-// ---------------------------------------------------------------- law imposition (V3 Advanced research leader right; core/politics/imposition.js)
-import { joinBloc } from '../core/politics/blocs.js';
-import { checkImpose, imposeOf, interference, aiAsk, aiButtons, runImpositions, chance as imposeChance } from '../core/politics/imposition.js';
-import { IMPOSE } from '../core/politics/consts.js';
-import { fxTexts } from '../core/politics/principles.js';
-
-function imposeSetup(player) {
-  const sim = setup(), { world } = sim, ctx = ctxOf(sim), D = world.diplo, P = world.politics;
-  send(ctx, A, 'formBloc');
-  joinBloc(ctx, B, A, 'invite');
-  const bloc = blocLed(D, A);
-  bloc.cohesion = 70;
-  P.law[A * NLG + L.EDUCATION] = 1; P.law[B * NLG + L.EDUCATION] = 0;   // leader: Religious Schools, member: No Schools
-  P.campaign[A] = P.campaign[B] = null;
-  world.setup.player = player;
-  return { sim, world, ctx, D, P, bloc, nN: world.dims.nNations };
-}
-
-test('a bloc leader with Advanced research demands its Education System law; the player defers, may start no other law, then enacts it with +10% Success and may not cancel; in force: relations +20', () => {
-  const { world, ctx, D, P, bloc, nN } = imposeSetup(B);
-  assert.equal(checkImpose(ctx, A, B), 'principle');
-  bloc.principles = { advanced_research: 1 };
-  assert.equal(checkImpose(ctx, B, A), 'not_leader');
-  assert.equal(checkImpose(ctx, A, B), null);
-  assert.ok(fxTexts(world, A, ['imposeEdu']).some((t) => /Advanced research/.test(t)), 'the hover names the principle');
-  send(ctx, A, 'imposeLaw', { target: T5.nations.rows[B].id });
-  const x = imposeOf(world, B);
-  assert.equal(x.stage, 'ask'); assert.equal(x.step, 1);
-  const card = world.events.cards.find((c) => c.event === 'BLOC_IMPOSE' && c.nation === B);
-  assert.ok(card, 'the player answers on a card');
-  assert.equal(checkImpose(ctx, A, B), 'pending');
-  send(ctx, B, 'event_choose', { card: card.id, choice: 'defer' });
-  runCards(ctx);
-  assert.equal(x.stage, 'open'); assert.equal(interference(world, B), 'start');
-  const rel0 = D.rel[A * nN + B];
-  send(ctx, B, 'startCampaign', { lawGroup: 'press', step: lawInfo(T5).ids.find((id) => id.startsWith('press.') && P.law[B * NLG + L.PRESS] !== lawInfo(T5).stepOf[lawInfo(T5).ids.indexOf(id)]) });
-  assert.equal(P.campaign[B], null);
-  assert.ok(ctx.alerts.some((a) => a.kind === 'command-rejected' && a.code === 'foreign_interference'));
-  send(ctx, B, 'imposeAnswer', { choice: 'enact' });
-  const c = P.campaign[B];
-  assert.ok(c && c.lg === L.EDUCATION && c.target === 1);
-  assert.deepEqual(c.mods, [{ name: 'agreeable_to_imposition', success: IMPOSE.SUCCESS }]);
-  assert.equal(interference(world, B), 'cancel');
-  send(ctx, B, 'cancelCampaign');
-  assert.equal(P.campaign[B], c, 'the imposed enactment may not be cancelled');
-  P.law[B * NLG + L.EDUCATION] = 1; P.campaign[B] = null;              // the law passes
-  runImpositions(ctx);
-  assert.equal(imposeOf(world, B), null);
-  near(D.rel[A * nN + B], Math.min(100, rel0 + IMPOSE.DONE_REL));
-  assert.equal(checkImpose(ctx, A, B), 'same_law');
-});
-
-test('refusing the demand costs relations 30 and cohesion 5 and bars a new one for a year; refusing later costs 50 and 10; a lost right ends it and its enactment', () => {
-  const { world, ctx, D, P, bloc, nN } = imposeSetup(B);
-  bloc.principles = { advanced_research: 1 };
-  D.rel.fill(0);
-  send(ctx, A, 'imposeLaw', { target: T5.nations.rows[B].id });
-  const card = world.events.cards.find((c) => c.event === 'BLOC_IMPOSE');
-  send(ctx, B, 'event_choose', { card: card.id, choice: 'refuse' });
-  runCards(ctx);
-  assert.equal(imposeOf(world, B), null);
-  near(D.rel[A * nN + B], IMPOSE.REFUSE_REL); near(bloc.cohesion, 70 + IMPOSE.REFUSE_COH);
-  assert.equal(checkImpose(ctx, A, B), 'cooldown');
-  world.week += IMPOSE.COOLDOWN;
-  assert.equal(checkImpose(ctx, A, B), null);
-  // defer, then refuse from the open demand
-  send(ctx, A, 'imposeLaw', { target: T5.nations.rows[B].id });
-  const card2 = world.events.cards.find((c) => c.event === 'BLOC_IMPOSE' && c.choice === -1 && c.id !== card.id);
-  send(ctx, B, 'event_choose', { card: card2.id, choice: 'enact' });
-  runCards(ctx);
-  assert.ok(P.campaign[B]);
-  send(ctx, B, 'imposeAnswer', { choice: 'refuse' });
-  assert.equal(P.campaign[B], null); assert.equal(imposeOf(world, B), null);
-  near(D.rel[A * nN + B], IMPOSE.REFUSE_REL + IMPOSE.LATER_REL); near(bloc.cohesion, 70 + IMPOSE.REFUSE_COH + IMPOSE.LATER_COH);
-  // lost right: the leader drops the principle while the member enacts
-  world.week += IMPOSE.COOLDOWN;
-  world.setup.player = -1;
-  const x = { leader: A, target: B, lg: L.EDUCATION, step: 1, start: world.week, stage: 'ask', enacted: 0 };
-  D.impose.push(x);
-  ctx.world.diplo.imposeCool = [];
-  send(ctx, B, 'imposeAnswer', { choice: 'enact' });                     // not open yet: rejected
-  assert.equal(P.campaign[B], null);
-  x.stage = 'open';
-  send(ctx, B, 'imposeAnswer', { choice: 'enact' });
-  assert.ok(P.campaign[B]);
-  bloc.principles = {};
-  runImpositions(ctx);
-  assert.equal(imposeOf(world, B), null); assert.equal(P.campaign[B], null);
-  assert.ok(ctx.alerts.some((a) => a.act === 'impose_ended'));
-});
-
-test('AI answers follow V3 ai_chance: the popup weights by enactment chance, the open demand\'s buttons by chance and age; the AI leader demands only of No Schools members', () => {
-  const { world, ctx, D, P, bloc } = imposeSetup(-1);
-  bloc.principles = { advanced_research: 1 };
-  const x = { leader: A, target: B, lg: L.EDUCATION, step: 1, start: world.week, stage: 'ask', enacted: 0 };
-  D.impose = [x];
-  const ch = imposeChance(world, T5, B, L.EDUCATION, 1);
-  const a = aiAsk(ctx, x);
-  const n = IMPOSE.STEPS.filter((s) => ch > s).length;
-  assert.equal(a.weights.enact, 10 + 10 * n); assert.equal(a.weights.enact_cancel, 0); assert.equal(a.weights.defer, 5);
-  assert.equal(a.weights.refuse, ch < 0.1 ? 1 + 10 : 1);                 // relations 60 are above neutral: only the low-chance neutral term can't apply
-  x.stage = 'open';
-  const b = aiButtons(ctx, x);
-  assert.equal(b.refuse, -25 + 15);
-  world.week += 300;
-  assert.equal(aiButtons(ctx, x).refuse, -25 + 15 + 40);
-  D.impose = [];
-  // the AI leader: a member with No Schools and a chance of 20% or more gets the demand; one with schools does not
-  const issued = [];
-  const aiCtx = { ...ctx, issue: (cmd) => { issued.push(cmd); return true; } };
-  world.ai ??= {};
-  aiBlocs.run(aiCtx, A);
-  const asked = ctx.issued.concat(issued).some((c) => c.kind === 'imposeLaw');
-  assert.equal(asked, ch >= IMPOSE.AI_MIN_CHANCE);
-  P.law[B * NLG + L.EDUCATION] = 2;
-  issued.length = 0; ctx.issued.length = 0;
-  aiBlocs.run(aiCtx, A);
-  assert.ok(!ctx.issued.concat(issued).some((c) => c.kind === 'imposeLaw'));
+test('country rank as Victoria 3 (prestige from GDP against the average or the highest; a fall waits 26 weeks); Foreign investment 3 lets members build in lower-ranked members, paid through the exchange, dividends home', async () => {
+  const { rankOf, rankView, updateRanks, investRight, investHosts, GREAT, MAJOR, MINOR, INSIGNIFICANT } = await import('../core/politics/rank.js');
+  const { fxTexts } = await import('../core/politics/principles.js');
+  const { moneyTotal, HOLDER } = await import('../core/money.js');
+  const { payDividend } = await import('../core/finance/dividends.js');
+  const sim = aurelith({ foreign_investment: 3 }), w = sim.world, t = sim.tables, nN = w.dims.nNations, ctx = ctxOf(sim);
+  const real = []; for (let n = 0; n < nN; n++) if (t.nations.rows[n].playable !== false && t.nations.rows[n].id !== 'unclaimed') real.push(n);
+  const X = 1e6, gdp = (n, g) => { w.nations.outputYear[n] = g / w.nations.par[n]; };   // yearly GDP in gold
+  for (const n of real) gdp(n, X);
+  gdp(0, 3 * X); gdp(1, 0.3 * X);
+  assert.equal(rankOf(w, t, 0), GREAT);            // the highest: over 0.75 x the highest
+  assert.equal(rankOf(w, t, 1), INSIGNIFICANT);    // 0.1 x the highest, 0.26 x the average: under both Minor bars (0.15, 0.6)
+  assert.equal(rankOf(w, t, real[2]), MINOR);      // 0.33 x the highest, 0.87 x the average
+  assert.ok(rankView(w, t, 0).lines.some((l) => l.includes('Great Power: 5 x the average or 0.75 x the highest')));
+  // Foreign investment 3: 0 may build in 1 (lower rank), not 1 in 0; at level 2 neither
+  assert.equal(investRight(w, t, 0, 1), 'lower_rank'); assert.equal(investRight(w, t, 1, 0), null);
+  assert.deepEqual(investHosts(w, t, 0), [1]);
+  assert.deepEqual(fxTexts(w, 0, ['investLower']), ['Trade League principle: Foreign investment yes']);
+  const lvl2 = aurelith({ foreign_investment: 2 });
+  for (const n of real) lvl2.world.nations.outputYear[n] = w.nations.outputYear[n];
+  assert.equal(investRight(lvl2.world, t, 0, 1), null);
+  assert.ok(blocsView(w, t, 0).ranks[t.nations.rows[1].id].invest.includes('a lower rank'));
+  // the owners value projects in the host's states, at their own rate
+  const c = inv.candidates(ctx, 0, 1);
+  assert.ok(c.length > 0 && c.every((x) => w.states.nation[x.state] === 1 && x.host === 1));
+  // a foreign site is paid through the exchange: the host's money in the site, n's out of the pool (the 0.5% fee stays with n's owners), gold conserved
+  w.nations.par[1] = 2 * w.nations.par[0];
+  w.nations.ownersCash[0] = 1e6;
+  const before = moneyTotal(w);
+  const i = inv.startSite(ctx, { state: c[0].state, type: c[0].type, owner: 0, size: 1, cost: 100, equity: 100, loan: 0, bank: -1, rate: 0, priority: false });
+  near(w.sites[i].cash, 100, 1e-6);
+  near(1e6 - w.nations.ownersCash[0], 200, 1e-6);   // 100 / (0.5 x 0.995) paid, its 0.5% fee back
+  near(moneyTotal(w), before, 1e-6);
+  // dividends of a level held abroad go to the owners' nation, none to the host's households
+  const b = w.buildings.findIndex((bd) => !bd.closed && !bd.plot && w.states.nation[bd.state] === 1 && (bd.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS);
+  const bd = w.buildings[b]; bd.ownerNation = 0; bd.cash = 1000;
+  const nP = w.households.cash.length / w.dims.nStates;
+  const hhOf = (n) => { let v = 0; for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) for (let p = 0; p < nP; p++) v += w.households.cash[s * nP + p]; return v; };
+  const h0 = hhOf(0), h1 = hhOf(1);
+  near(payDividend(ctx, b, 0, 100), 200 * 0.995, 1e-6);   // in nation 0's money
+  near(bd.cash, 900, 1e-6);
+  assert.equal(hhOf(1), h1);
+  assert.ok(hhOf(0) > h0);
+  // a rank falls only after 26 weeks under 90% of its bar
+  updateRanks(w, t); assert.equal(w.diplo.rank[0], GREAT);
+  gdp(real[2], 5 * X);   // nation 0 is now 0.6 x the highest: under 0.9 x 0.75, but Major (0.5 x the highest)
+  w.week += 4; updateRanks(w, t); assert.equal(w.diplo.rank[0], GREAT);
+  w.week += 25; updateRanks(w, t); assert.equal(w.diplo.rank[0], GREAT);   // under the hold bar since 25 weeks
+  w.week += 1; updateRanks(w, t); assert.equal(w.diplo.rank[0], MAJOR);
 });

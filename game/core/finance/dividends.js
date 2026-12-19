@@ -31,6 +31,7 @@
 // puts it all in the pool. The income is booked in flows.divG (per group) and flows.divHH (per nation) for the upper
 // band income tax (fiscal/taxes.js); the pool's part in flows.divPool.
 import { HOLDER, pay } from '../money.js';
+import { payAcross } from '../trade/tariffs.js';
 import { labourParams } from '../labour/params.js';
 import { payToGroup } from '../labour/market.js';
 import { bankOp, OP } from './banks.js';
@@ -125,12 +126,12 @@ function flowsOf(world) {
 
 /**
  * payees(world, tables, s, n, p) -> [[state, share], ...] where profession p's income from a building in state s goes:
- * the group in s, else every group of p in nation n by heads; [] when n has none.
+ * the group in s, else every group of p in nation n by heads; [] when n has none. A building abroad (foreign investment) pays its owners'
+ * nation's groups by heads, never the host's.
  */
 function payees(world, s, n, p, nP) {
-  const H = world.households;
-  if (H.heads[s * nP + p] > 0) return [[s, 1]];
-  const nat = world.states.nation, out = [];
+  const H = world.households, nat = world.states.nation, out = [];
+  if (nat[s] === n && H.heads[s * nP + p] > 0) return [[s, 1]];
   let tot = 0;
   for (let t = 0; t < nat.length; t++) if (nat[t] === n && H.heads[t * nP + p] > 0) { out.push([t, H.heads[t * nP + p]]); tot += H.heads[t * nP + p]; }
   for (const x of out) x[1] /= tot;
@@ -174,19 +175,22 @@ export function payDividend(ctx, b, n, div) {
   const { world, tables } = ctx, bd = world.buildings[b], F = flowsOf(world);
   const nP = world.households.cash.length / world.dims.nStates;
   const { lost, made, parts } = split(world, tables, bd.type, bd.state, n);
+  // a building abroad (foreign investment, politics/rank.js): the whole dividend goes home through the exchange first, then splits in n's money
+  let from = HOLDER.BUILDING, id = b, d = div;
+  if (world.states.nation[bd.state] !== n) { d = payAcross(ctx, HOLDER.BUILDING, b, HOLDER.OWNERS, n, div); from = HOLDER.OWNERS; id = n; }
   let hh = 0;
   for (const [g, w] of parts) {
-    const x = div * w;
+    const x = d * w;
     if (!(x > 0)) continue;
-    payToGroup(world, HOLDER.BUILDING, b, Math.floor(g / nP), g % nP, x);
+    payToGroup(world, from, id, Math.floor(g / nP), g % nP, x);
     F.divG[g] += x; hh += x;
   }
-  const gone = loseMoney(ctx, HOLDER.BUILDING, b, n, div * lost) ? div * lost : 0;   // without banks: to the pool
-  const toPool = div - hh - gone;
-  if (toPool > 0) pay(world, HOLDER.BUILDING, b, HOLDER.OWNERS, n, toPool);
-  const minted = createMoney(ctx, n, div * made) ? div * made : 0;
+  const gone = loseMoney(ctx, from, id, n, d * lost) ? d * lost : 0;   // without banks: to the pool
+  const toPool = d - hh - gone;
+  if (toPool > 0 && from === HOLDER.BUILDING) pay(world, HOLDER.BUILDING, b, HOLDER.OWNERS, n, toPool);
+  const minted = createMoney(ctx, n, d * made) ? d * made : 0;
   F.divHH[n] += hh; F.divPool[n] += toPool + minted;
-  return div;
+  return d;
 }
 
 /**
