@@ -6,8 +6,8 @@ export default {
   id: 3, title: 'Supply chains', needs: [], skips: 1,
   steps: [
     // night 3: no iron alert shows in the first weeks of this world, so the iron price's own ledger also ticks the step
-    { id: 'why', showMe: '#alerts', tick: either(on('why'), on('pin', (p) => p.explainId === 'price:jorosum:iron')),
-      card: (c) => `Iron costs ${live(cell(c, 'price', 'jorosum', 'iron'))} in Jorosum and your steelworks is short of it. Run one week (Play, then Pause), then find out why: click the iron price of Jorosum (Markets tab of the state, or the Prices map mode) to pin its ledger, or press Why? on an alert in Needs your attention.` },
+    { id: 'why', showMe: '#tb-badges', tick: either(on('why'), on('pin', (p) => p.explainId === 'price:jorosum:iron')),
+      card: (c) => `Iron costs ${live(cell(c, 'price', 'jorosum', 'iron'))} in Jorosum and your steelworks is short of it. Run one week (Play, then Pause), then find out why: click the iron price of Jorosum (Markets tab of the state, or the Prices map mode) to pin its ledger, or open Current Situation (the alert medallions at the top) and press Why? on an alert.` },
     { id: 'overlay', tick: on('overlay', (p) => p.id === 'shortages'), card: 'Switch the map to the Shortages map mode.' },
     // night 3: was owed on a 'build' command no screen sends; Market economy: subsidy on the card (as ch1), or two state orders
     { id: 'build', tick: either(command('nudge', (a) => a.kind === 'subsidy' && a.type === 'ironmine'), builds('ironmine', 2)),

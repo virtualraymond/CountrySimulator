@@ -105,7 +105,7 @@ function shellHtml() {
       <main id="screen" tabindex="-1"></main>
     </section>
     <aside id="outliner"><div id="slot-conbar"></div><div class="ol-scroll">
-      <section class="ol-sec${foldedNow().has('alerts') ? ' folded' : ''}" data-sec="alerts"><button type="button" class="ol-h" data-fold="alerts"><span class="ol-chev" aria-hidden="true"></span>${icon('alert', { size: 14 })}Needs your attention<b id="ol-n"></b></button><div id="alerts" class="ol-body"><div id="slot-alerts"></div></div></section>
+      <div id="slot-alerts" hidden></div>
       <div id="slot-olmarket"></div><div id="slot-watch"></div><div id="slot-oligs"></div></div></aside>
     <aside id="drawer" hidden></aside>
     <div id="toasts"></div><div id="slot-cards"></div>`;

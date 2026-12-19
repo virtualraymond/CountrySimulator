@@ -5,7 +5,7 @@ import { on, command, either, weeks, nationVal, PHASE_NO, live } from '../runner
 export default {
   id: 9, title: 'Weathering a panic', needs: ['p4', 'p5'], skips: 2,
   steps: [
-    { id: 'why', tick: on('why'), card: (c) => `Confidence in Cascoren's banks is ${live(nationVal(c, 'conf'), 'qty')} of 100. Run one week (Play, then Pause) and press Why? on an alert in Needs your attention. A strain alert joins them once confidence falls 5 points in a quarter.` },   // night 3: no strain alert exists in the first weeks (banks.js: a 5-point drop against 3 month ends ago)
+    { id: 'why', tick: on('why'), card: (c) => `Confidence in Cascoren's banks is ${live(nationVal(c, 'conf'), 'qty')} of 100. Run one week (Play, then Pause) and press Why? on an alert in Current Situation (the alert medallions at the top). A strain alert joins them once confidence falls 5 points in a quarter.` },   // night 3: no strain alert exists in the first weeks (banks.js: a 5-point drop against 3 month ends ago)
     { id: 'panic', next: true, tick: (c) => nationVal(c, 'phase') === PHASE_NO.panic,
       card: 'When the panic comes the game pauses. Wait for it (or press Next).' },
     { id: 'card', tick: command('crisisCard'), card: "Choose a crisis card for Cascoren's banks. With no card, they are let fail." },
