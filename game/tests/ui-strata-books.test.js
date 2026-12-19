@@ -26,9 +26,7 @@ test('strata books: taxes per group add up to the treasury books; the columns sh
       for (let p = 0; p < nP; p++) sum += A.npTax[(n * nP + p) * 5 + k];
       if (k === TAX.INCOME) sum += A.ownTax?.[n] ?? 0;
       const booked = tw[n * N_TAX_SLOTS + k];
-      // land tax is also paid by farms from their own cash (taxes.buildingTax), not by any household: groups hold only their part
-      if (k === TAX.LAND) assert.ok(sum <= booked + 1e-6, `nation ${n} land tax: groups ${sum} over booked ${booked}`);
-      else assert.ok(Math.abs(sum - booked) <= 1e-6 * Math.max(1, booked), `nation ${n} tax ${k}: groups ${sum} vs booked ${booked}`);
+      assert.ok(Math.abs(sum - booked) <= 1e-6 * Math.max(1, booked), `nation ${n} tax ${k}: groups ${sum} vs booked ${booked}`);
     }
   }
 

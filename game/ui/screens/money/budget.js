@@ -104,7 +104,7 @@ export function factorOf(m) {
 }
 
 /** Tax rate ranges (core/fiscal/consts.js RATE; head tax is money a head a year, the rest shares). */
-export const TAX_RANGE = Object.freeze({ head: [0, 1.5], land: [0, 0.25], profit: [0, 0.2] });
+export const TAX_RANGE = Object.freeze({ head: [0, 1.5], land: [0, 1], profit: [0, 0.2] });
 /** Budget lines the player sets (set_spending: lines 0-7). */
 export const SETTABLE = 8;
 export const CHANGE_WEEKS = 9;   // "what changed": this week against 8 weeks ago
@@ -194,7 +194,7 @@ export function avg4(ser, week, now) {
 export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint = 0, tLevy = 0 }) {
   if (tTax == null || tSpend == null) return '';
   const week1 = weekBalance({ tax: tTax, levy: tLevy, mint: tMint, spend: tSpend }).bal;   // this week's balance, as the topbar, the head plate and the balance explain
-  // night 3: land and profit tax come at the month end, so a single week swings: week 26 read "Surplus £6.42 a week"
+  // night 3: profit tax comes at the month end, so a single week swings: week 26 read "Surplus £6.42 a week"
   // and week 25 "Deficit £0.93". The headline is this week's figure (as everywhere); the last 4 weeks' mean (one month end) is named beside it.
   const taxSer = m.get(`series:taxWeek:${m.me}`), spSer = m.get(`series:spendWeek:${m.me}`);
   const wk = m.week ?? m.snap?.week, t4 = avg4(taxSer, wk, tTax), s4 = avg4(spSer, wk, tSpend);
@@ -236,10 +236,10 @@ export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint = 0, tLe
     const unit = m.row('taxUnit', m.me, 5);
     const sug = on && rates && unit ? (raisable ?? []).map(([k, label], j) => { const t = TAX_SLOTS.findIndex((x) => x[0] === k), u = unit[t];
       if (!(u > 0)) return null;
-      const head = k === 'head', step = head ? 0.05 : 0.005, hi = TAX_RANGE[k][1], r = rates[t];
+      const head = k === 'head' || k === 'land', step = head ? 0.05 : 0.005, hi = TAX_RANGE[k][1], r = rates[t];
       const to = r4(Math.min(hi, Math.ceil((r + (-bal) / u) / step - 1e-9) * step)), gain = (to - r) * u;
       return to > r + 1e-9 ? { k, label, to, gain, head, covers: gain >= -bal - 0.005 } : null; }).filter(Boolean).sort((a, b) => b.gain - a.gain)[0] : null;
-    if (sug) why.push(`${icon('tax', { size: 13 })}${esc(sug.label)} to ${esc(sug.head ? `${fmtMoney(sug.to)} a head a year` : fmtPct(sug.to))} would bring in about <b class="chg-up">${esc(fmtMoney(sug.gain))} a week more</b>${sug.covers ? ', enough to close the deficit' : ` of the ${esc(fmtMoney(-bal))} short (its highest rate)`}.`);
+    if (sug) why.push(`${icon('tax', { size: 13 })}${esc(sug.label)} to ${esc(sug.head ? `${fmtMoney(sug.to)} per ${sug.k === 'land' ? 'worker' : 'head'} a year` : fmtPct(sug.to))} would bring in about <b class="chg-up">${esc(fmtMoney(sug.gain))} a week more</b>${sug.covers ? ', enough to close the deficit' : ` of the ${esc(fmtMoney(-bal))} short (its highest rate)`}.`);
     todo = [sug ? actButton({ cmd: 'set_tax', args: { tax: sug.k, rate: sug.to }, label: `Raise ${sug.label.toLowerCase()} to ${sug.head ? fmtMoney(sug.to) : fmtPct(sug.to)} (+${fmtMoney(sug.gain)} a week)`, icon: 'tax', slot: `tax-${sug.k}`, from: rates[TAX_SLOTS.findIndex((x) => x[0] === sug.k)], fmt: sug.head ? 'money-head' : 'pct' }) : '',
       offTaxes.length ? jumpBtn('taxes', `Switch on the ${offTaxes[0][1].toLowerCase()}`, 'tax') : raisable && !raisable.length ? '' : jumpBtn('taxes', sug ? 'Set another rate' : 'Raise a tax', 'tax'),
       cuttable ? jumpBtn('spending', 'Cut a spending line', 'coin') : '', debtLink,
@@ -288,7 +288,7 @@ const dashCol = (t = '') => `<span class="dim">${esc(t)}</span>`;
 export const TAX_COINS = Object.freeze([0.2, 0.4, 0.6, 0.8, 1]);
 /** Victoria 3's five wage levels for the spending lines: shares of need (the coins above your laws' limit are faded). */
 export const LINE_COINS = Object.freeze([0.25, 0.5, 0.75, 1, 1.5]);
-const TAX_SUB = { head: (r) => `${fmtMoney(r)} a head`, land: (r) => `${fmtPct(r)} of rents`, profit: (r) => `${fmtPct(r)} of profits` };
+const TAX_SUB = { head: (r) => `${fmtMoney(r)} a head`, land: (r) => `${fmtMoney(r)} per worker`, profit: (r) => `${fmtPct(r)} of profits` };
 /** fadedCoins(title) -> the five coins, faded and inert, as Victoria 3 shows a level you cannot set (a locked tax). */
 const fadedCoins = (title) => coinsHtml({ levels: TAX_COINS, cur: NaN, top: -1, attrs: () => null, label: () => title });
 
@@ -307,7 +307,7 @@ export function taxControlsHtml(m, taxes) {
       : `<div class="dl">${actButton({ cmd: 'set_tax_on', args: { tax: k, on: !on[t] }, label: on[t] ? 'Switch off' : 'Switch on', icon: on[t] ? 'cross' : 'check', slot: `tax-${k}`,
         title: on[t] ? '' : 'The first time may need a budget act in parliament.' })}</div>`;
     const offMid = locked ? fadedCoins(`Locked: ${String(m.tables?.techs?.rows?.find((r) => r.id === TAX_TECH[k])?.name ?? 'a technology').replace(/\s*\[[^\]]*\]/g, '')} needed`) : v3Btn({ cmd: 'set_tax_on', args: { tax: k, on: true }, label: 'Switch on', slot: `tax-${k}`, title: 'The first time may need a budget act in parliament.' });
-    const title = k === 'land' || k === 'profit' ? `${label}: paid at the month end.` : label;
+    const title = k === 'land' ? 'Peasants and Farmers pay weekly per worker and are exempt from head tax.' : k === 'profit' ? `${label}: paid at the month end.` : label;
     if (k === 'duty' || k === 'income') {
       // one stepper a band (income) or a dutiable good (duty); set_tax { band } / set_duty { good }
       const sub = (lbl, r, lo, hi, cmd, args) => {
@@ -327,19 +327,19 @@ export function taxControlsHtml(m, taxes) {
       const bands = on[t] && band ? `by band: ${band.map((x) => fmtPct(x, 1)).join(' / ')}` : (locked ? 'Locked' : 'Not collected');
       return v3Row({ key: `tax:${k}`, name: esc(label), sub: bands, mid: on[t] ? '' : offMid, val, title, pv: pvSlot(`tax-${k}`), detail: subs + sw });
     }
-    const head = k === 'head', [lo, hi] = TAX_RANGE[k] ?? [0, 1], r = rate[t];
+    const head = k === 'head' || k === 'land', [lo, hi] = TAX_RANGE[k] ?? [0, 1], r = rate[t];
     const step = head ? 0.05 : 0.005;
     const to = (d) => r4(Math.max(lo, Math.min(hi, r + d)));
     const mk = (d) => (to(d) === r4(r) ? null : cmdAttrs({ cmd: 'set_tax', args: { tax: k, rate: to(d) }, arg: 'rate', slot: `tax-${k}`, from: r, fmt: head ? 'money-head' : 'pct' }));
-    const txt = (x) => (head ? `${fmtMoney(x)} a head a year` : fmtPct(x));
-    const coins = coinsHtml({ levels: TAX_COINS.map((f) => r4(f * hi)), cur: r, label: (x) => `${label}: ${txt(x)}`,
+    const txt = (x) => k === 'land' ? `${fmtMoney(x)} per worker a year` : (head ? `${fmtMoney(x)} a head a year` : fmtPct(x));
+    const coins = coinsHtml({ levels: k === 'land' ? [0.4, 0.55, 0.7, 0.85, 1] : TAX_COINS.map((f) => r4(f * hi)), cur: r, label: (x) => `${label}: ${txt(x)}`,
       attrs: (x) => cmdAttrs({ cmd: 'set_tax', args: { tax: k, rate: x }, arg: 'rate', slot: `tax-${k}`, from: r, fmt: head ? 'money-head' : 'pct' }) });
     const shown = head ? r : r * 100;
     const input = numInput(m, `tax-${k}`, Math.round(shown * 100) / 100, { min: head ? lo : lo * 100, max: head ? hi : hi * 100, step: head ? 0.01 : 0.5, label: `${label} rate` });
-    const fine = on[t] ? `<div class="dl"><span class="k">Rate</span><span class="ctl">${stepHtml({ down: mk(-step), up: mk(step), text: esc(head ? fmtMoney(r) : fmtPct(r)), title: `${head ? 'A head a year' : 'Share'}; highest ${head ? fmtMoney(hi) : fmtPct(hi)}` })}</span></div>`
+    const fine = on[t] ? `<div class="dl"><span class="k">Rate</span><span class="ctl">${stepHtml({ down: mk(-step), up: mk(step), text: esc(head ? fmtMoney(r) : fmtPct(r)), title: `${k === 'land' ? 'Per worker a year' : head ? 'A head a year' : 'Share'}; highest ${head ? fmtMoney(hi) : fmtPct(hi)}` })}</span></div>`
       + `<div class="dl"><span class="k">Exact rate</span><span class="ctl">${input}${head ? '' : '%'} ${actButton({ cmd: 'set_tax', args: { tax: k }, input: `tax-${k}`, arg: 'rate', scale: head ? 1 : 0.01, label: 'Set', icon: 'check', slot: `tax-${k}`,
         from: r, fmt: head ? 'money-head' : 'pct' })}</span></div>` : '';
-    const lim = `<div class="dl"><span class="k">${head ? 'A head a year, highest' : 'Highest rate'}</span>${esc(head ? fmtMoney(hi) : fmtPct(hi))}</div>`;
+    const lim = `<div class="dl"><span class="k">${k === 'land' ? 'Per worker a year, highest' : head ? 'A head a year, highest' : 'Highest rate'}</span>${esc(head ? fmtMoney(hi) : fmtPct(hi))}</div>`;
     return v3Row({ key: `tax:${k}`, name: esc(label), sub: on[t] ? (TAX_SUB[k]?.(r) ?? '') : (locked ? 'Locked' : 'Not collected'), mid: on[t] ? coins : offMid, val, title, pv: pvSlot(`tax-${k}`), detail: fine + lim + sw });
   });
   const tLevy = m.v('levyWeek') ?? 0;

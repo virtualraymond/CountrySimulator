@@ -111,6 +111,8 @@ function taxrate(env, args, id) {
     lines.push(info('rate', `Duty, mean over ${c} goods`, 'tax', c ? sum / c : 0, { unit: 'pct' }));
   } else if (k === TAX.INCOME) {
     ['lower', 'middle', 'upper'].forEach((b, j) => lines.push(info(`band_${b}`, `Income band ${b}`, 'tax', F.band[n * 3 + j], { unit: 'pct' })));
+  } else if (k === TAX.LAND) {
+    lines.push(info('rate', 'Per Peasant or Farmer worker per year', 'tax', F.rate[n * N_TAX + k], { unit: 'money' }));
   } else if (k === TAX.HEAD) {
     lines.push(info('rate', `A head a year (against a ${FISCAL.HEAD_FARMHAND_YEAR} Laborer year)`, 'tax', F.rate[n * N_TAX + k], { unit: 'money' }));
   } else {
@@ -120,7 +122,7 @@ function taxrate(env, args, id) {
   const paid = F.revTotal[n * N_TAX_SLOTS + k], due = F.baseTotal[n * N_TAX_SLOTS + k];
   lines.push(info('paid', 'Paid since the start', 'coin', paid, { unit: 'money' }), info('due', 'Due since the start', 'scroll', due, { unit: 'money' }));
   return { id, title: `${TAX_LABEL[tid]}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'tax', unit: 'money', value: v, sum: false, lines,
-    hint: k === TAX.LAND || k === TAX.PROFIT ? 'Paid at month ends on the month\'s profit.' : 'Uncollected tax stays with the taxpayer.',
+    hint: k === TAX.LAND ? 'Collected weekly from Peasants and Farmers. They are exempt from head tax.' : k === TAX.HEAD ? 'Peasants and Farmers are exempt.' : k === TAX.PROFIT ? 'Paid at month ends on the month\'s profit.' : 'Uncollected tax stays with the taxpayer.',
     links: [`balance:${nid(t, n)}`] };
 }
 

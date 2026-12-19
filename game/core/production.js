@@ -871,7 +871,7 @@ export function settle(ctx) {
       const r = settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover);
       tax = r.tax; svc = r.svc; net = r.net; div = r.div;
     } else {
-    if (world.fiscal) {                               // P5-budget: land / profit tax on the month's profit
+    if (world.fiscal) {                               // P5-budget: profit tax on the month's profit
       bd.profitMonth = (bd.profitMonth ?? 0) + a.profit;
       if (monthEnd) { const c0 = bd.cash; fiscalTaxes.buildingTax(ctx, b); tax = c0 - bd.cash; }
     }

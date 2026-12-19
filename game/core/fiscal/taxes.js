@@ -1,5 +1,5 @@
-// Taxes: collection rate, ramp, effective rate, weekly collection (head, duties, income), building taxes (land,
-// profit) at month end, income and duty bases (P5-budget s.3; specs/P5-budget.md, Reconcile R7, R22, R25).
+// Taxes: collection rate, ramp, effective rate, weekly collection (head, land, duties, income),
+// building profit tax at month end, income and duty bases (P5-budget s.3; specs/P5-budget.md, Reconcile R7, R22, R25).
 // Money: households pay through people.hhPayOut (capped by their cash); buildings and owners through pay(). A tax is
 // never more than the payer holds: paid = min(eff x due, cash); the uncollected part stays with the payer.
 
@@ -8,9 +8,10 @@ import { dateOf } from '../state.js';
 import { privateFrac } from '../finance/shares.js';
 import * as people from '../people.js';
 import { wasteOf } from '../politics/bureaucracy.js';
+import { freePeasants } from '../labour/plots.js';
 import { labourParams } from '../labour/params.js';
 import { taxOpen as gateTaxOpen } from '../research/gates.js';
-import { TAX, N_TAX, N_TAX_SLOTS, TARIFF_SLOT, BAND, N_BAND, NEED_POINTS, FISCAL, TEST_FARMS, LAND_NOT_FARM } from './consts.js';
+import { TAX, N_TAX, N_TAX_SLOTS, TARIFF_SLOT, BAND, N_BAND, NEED_POINTS, FISCAL } from './consts.js';
 
 /** quarterOf(world, week) -> 4 x year + floor(month / 3) (calendar quarter, 13 weeks). */
 export function quarterOf(world, week = world.week) {
@@ -29,13 +30,6 @@ export function laborersProf(tables) {
 
 /** Wf(world, tables, s) -> Laborer wage per worker-unit per week in state s (s.3.2). */
 export const Wf = (world, tables, s) => people.wageWeek(world, tables, s, laborersProf(tables));
-
-/** isFarm(tables, type) -> land-tax building (test model farm / plantation; full tables group "Land: ..." except timber, fish). */
-export function isFarm(tables, type) {
-  if (!tables.methods) return TEST_FARMS.includes(type);
-  const row = tables.buildings?.rows[tables.buildings.index.get(type)];
-  return !!row && /^Land:/.test(row.group ?? '') && !LAND_NOT_FARM.includes(type);
-}
 
 /** ramp(F, n, t, week) -> 1 when the tax started on (onWeek -1), else min(1, 0.6 + 0.4 x (week - onWeek) / 52). */
 export function ramp(F, n, t, week) {
@@ -108,7 +102,7 @@ export function collection(world, tables, s) {
   return FISCAL.COLLECT_BASE + FISCAL.COLLECT_SPAN * r;
 }
 
-/** duesOf(world) -> Float64Array by state: this week's dues and rent proceeds of peasant plots (acct.revDues), the land-tax base of the Gentry. */
+/** duesOf(world) -> Float64Array by state: this week's dues and rent proceeds of peasant plots (acct.revDues). */
 export function duesOf(world) {
   const out = new Float64Array(world.dims.nStates);
   for (const bd of world.buildings) if (bd.plot && bd.acct?.revDues > 0) out[bd.state] += bd.acct.revDues;
@@ -152,26 +146,39 @@ export function noteDuty(world, s, g, cost) {
   if (d > 0) world.flows.dutyBase[s] += d * cost;
 }
 
-/**
- * taxUnitYield(world, tables, n, t) -> what one more whole unit of the rate of tax t would bring in a week (head: a unit of the head rate;
- * land: 100% of plot dues), at this week's base and collection, or NaN where the base is not weekly (profit tax is paid on the month's
- * profit at the month end, income and duty have bands and goods). Head and land tax are rate x base, so this is exact for them; the
- * Budget banner's suggested rate and its £ a week read it (the screen only multiplies it by the rate step).
- */
-export function taxUnitYield(world, tables, n, t) {
-  const nat = world.states.nation, week = world.week;
-  if (t === TAX.HEAD) {
-    let y = 0;
-    for (let s = 0; s < nat.length; s++) if (nat[s] === n) y += eff(world, n, s, t, week) * Wf(world, tables, s) / FISCAL.HEAD_FARMHAND_YEAR * people.adults(world, s);
-    return y;
+// Victoria 3 common/pop_types/{peasants,farmers}.txt: pays_land_tax = yes.
+// Their households are exempt from head tax even when the land levy is switched off.
+// Test economies without professions have only the aggregate head tax.
+function pollBases(world, tables, s, t, visit) {
+  if (!tables.methods) {
+    if (t === TAX.HEAD) visit('adults', Wf(world, tables, s) / FISCAL.HEAD_FARMHAND_YEAR * people.adults(world, s));
+    return;
   }
+  const L = labourParams(tables), H = world.households;
   if (t === TAX.LAND) {
-    const dues = duesOf(world);
-    let y = 0;
-    for (let s = 0; s < nat.length; s++) if (nat[s] === n && dues[s] > 0) y += eff(world, n, s, t, week) * dues[s];
-    return y;
+    if (L.co >= 0) visit({ prof: L.co }, freePeasants(world, tables, s) / 52);
+    if (L.fm >= 0) visit({ prof: L.fm }, H.employed[s * L.nP + L.fm] / 52);
+    return;
   }
-  return NaN;
+  const unit = Wf(world, tables, s) / FISCAL.HEAD_FARMHAND_YEAR;
+  for (let p = 0; p < L.nP; p++) {
+    if (p === L.co || p === L.fm) continue;
+    const g = s * L.nP + p, ages = world.pop?.on ? world.pop.n : null;
+    const adults = ages ? ages[g * 3 + 1] + ages[g * 3 + 2] : H.heads[g];
+    if (adults > 0) visit({ prof: p }, unit * adults);
+  }
+}
+
+/** Weekly yield per unit of the rate, before household cash limits. */
+export function taxUnitYield(world, tables, n, t) {
+  if (t !== TAX.HEAD && t !== TAX.LAND) return NaN;
+  const nat = world.states.nation;
+  let y = 0;
+  for (let s = 0; s < nat.length; s++) if (nat[s] === n) {
+    const e = eff(world, n, s, t);
+    pollBases(world, tables, s, t, (_, base) => { y += e * base; });
+  }
+  return y;
 }
 
 /**
@@ -201,29 +208,18 @@ export function collectWeekly(ctx) {
     book(world, n, TAX.DUTY, due, paid);
     stateBook(world, s, n, TAX.DUTY, due, paid, week);
   }
-  // head tax: rate x Wf(s) / 28.8 x adults, a week
   for (let s = 0; s < nS; s++) {
     const n = nat[s];
-    if (!on(n, TAX.HEAD)) continue;
-    const due = F.rate[n * N_TAX + TAX.HEAD] * Wf(world, tables, s) / FISCAL.HEAD_FARMHAND_YEAR * people.adults(world, s);
-    if (!(due > 0)) continue;
-    const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.HEAD, week) * due, 'adults', TAX.HEAD);
-    book(world, n, TAX.HEAD, due, paid);
-    stateBook(world, s, n, TAX.HEAD, due, paid, week);
-  }
-  // land tax on plot dues (17 Dec 2026, start revenue fix): the dues and rent the Gentry of s drew from peasant plots this
-  // week (production.settlePlot pays them acct.revDues), taxed at the land rate and paid by the Gentry (capped by cash)
-  const ge = tables.methods ? labourParams(tables).ge : -1;
-  if (ge >= 0) {
-    const duesBase = duesOf(world);
-    for (let s = 0; s < nS; s++) {
-      const n = nat[s];
-      if (!on(n, TAX.LAND) || !(duesBase[s] > 0)) continue;
-      const due = F.rate[n * N_TAX + TAX.LAND] * duesBase[s];
-      if (!(due > 0)) continue;
-      const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.LAND, week) * due, { prof: ge }, TAX.LAND);
-      book(world, n, TAX.LAND, due, paid);
-      stateBook(world, s, n, TAX.LAND, due, paid, week);
+    for (const t of [TAX.HEAD, TAX.LAND]) {
+      if (!on(n, t)) continue;
+      const rate = F.rate[n * N_TAX + t], e = eff(world, n, s, t, week);
+      pollBases(world, tables, s, t, (basis, base) => {
+        const due = rate * base;
+        if (!(due > 0)) return;
+        const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, e * due, basis, t);
+        book(world, n, t, due, paid);
+        stateBook(world, s, n, t, due, paid, week);
+      });
     }
   }
   // income tax, lower band: wages and crews paid in s this week
@@ -267,12 +263,12 @@ export function collectWeekly(ctx) {
 }
 
 /**
- * buildingTax(ctx, b): month end, called by production.settle before the cash checks. Land tax (farms) or profit tax
- * (other buildings) on max(0, profitMonth), BUILDING -> TREASURY of the state's nation, paid = min(eff x due, cash).
+ * buildingTax(ctx, b): month end, called by production.settle before the cash checks. Profit tax on all private buildings
+ * including farms on max(0, profitMonth), BUILDING -> TREASURY of the state's nation, paid = min(eff x due, cash).
  * Treasury-owned buildings pay neither. profitMonth restarts at 0 either way.
  */
 export function buildingTax(ctx, b) {
-  const { world, tables } = ctx, F = world.fiscal;
+  const { world } = ctx, F = world.fiscal;
   if (!F) return;
   const bd = world.buildings[b];
   const pm = bd.profitMonth ?? 0;
@@ -280,7 +276,7 @@ export function buildingTax(ctx, b) {
   const priv = privateFrac(bd);                    // Raymond, 18 Dec 2026: only the levels of private shares pay (a treasury share pays none)
   if (!(priv > 0)) return;
   const s = bd.state, n = world.states.nation[s];
-  const t = isFarm(tables, bd.type) ? TAX.LAND : TAX.PROFIT;
+  const t = TAX.PROFIT;
   if (!F.on[n * N_TAX + t]) return;
   const due = F.rate[n * N_TAX + t] * Math.max(0, pm) * priv;
   if (!(due > 0)) return;

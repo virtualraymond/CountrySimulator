@@ -16,7 +16,7 @@ const SRC = [new URL('data/tables/', ROOT), new URL('data/aurelith/', ROOT)];
 test('state books: taxes by state add up to the nation\'s state-paid taxes; spending by state stays within the budget', async () => {
   const { tables, hash } = await loadTables(SRC);
   const sim = createSim({ tables, tablesHash: hash, seed: 1 }), W = sim.world, F = W.fiscal;
-  for (let k = 0; k < 5; k++) runWeek(sim);              // past a month end: land and profit taxes are paid too
+  for (let k = 0; k < 5; k++) runWeek(sim);              // past a month end: profit tax is paid too
   const nN = W.dims.nNations, nS = W.dims.nStates, fl = W.flows;
   assert.equal(fl.taxState?.length, nS, 'taxes by state recorded');
   let checked = 0;

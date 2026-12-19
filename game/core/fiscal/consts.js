@@ -24,12 +24,11 @@ export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police',
 
 /** Start rates and ranges (s.3.1; income start = band minimums, D10). */
 export const RATE = Object.freeze({
-  START: Object.freeze([0.25, 0.10, 0, 0.05, 0]),          // head (money a head a year, design scale), land, duty slot, profit, income slot
+  START: Object.freeze([0.25, 0.55, 0, 0.05, 0]),          // head (money a head a year, design scale), land, duty slot, profit, income slot
   MIN: Object.freeze([0, 0, 0, 0, 0]),
-  // AI floor: Victoria 3's min_tax_level = low (ai_strategies/00_default_strategy.txt). V3 keeps each level's rate in its
-  // engine, so its five levels (very low .. very high) are spread evenly over our range, top = MAX: low = 2/5 of MAX.
-  AI_MIN: Object.freeze([0.6, 0.10, 0, 0, 0]),
-  MAX: Object.freeze([1.5, 0.25, 0.5, 0.20, 0]),            // head 1.5 = 5.2% of a Farmhand year a head (17 Dec 2026 start revenue fix; was 0.5)
+  // Low land tax follows Victoria 3 common/laws/01_taxation.txt. Head tax uses 40% of its cap.
+  AI_MIN: Object.freeze([0.6, 0.55, 0, 0, 0]),
+  MAX: Object.freeze([1.5, 1, 0.5, 0.20, 0]),            // head 1.5 = 5.2% of a Farmhand year a head (17 Dec 2026 start revenue fix; was 0.5)
   DUTY_START: 0.10, DUTY_MIN: 0, DUTY_MAX: 0.5,
   BAND_START: Object.freeze([0, 0.03, 0.05]),
   BAND_MIN: Object.freeze([0, 0.03, 0.05]),
@@ -52,10 +51,6 @@ export const LINE_OF_NAME = Object.freeze({ administration: LINE.ADMIN, admin: L
   health: LINE.HEALTH, infra: LINE.INFRA, infrastructure: LINE.INFRA });
 /** TREASURY-owned transport plants (non-public) book to INFRA; any other non-public TREASURY plant to STATE_WORKS (R12). */
 export const INFRA_TYPES = Object.freeze(['railway', 'port', 'wagons', 'wagonyard']);
-/** Farm types (land tax, never profit tax): test model; full tables group "Land: ..." except these. */
-export const TEST_FARMS = Object.freeze(['farm', 'plantation']);
-export const LAND_NOT_FARM = Object.freeze(['timbercamp', 'fishery']);
-
 export const FISCAL = Object.freeze({
   // collection (s.3.3)
   COLLECT_BASE: 0.60, COLLECT_SPAN: 0.35, RAMP_START: 0.6, RAMP_WEEKS: 52,

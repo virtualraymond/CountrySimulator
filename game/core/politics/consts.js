@@ -55,8 +55,8 @@ export const CLOUT = Object.freeze({ MARGINAL: 0.05, ORG_DECAY: 0.9 });
 
 export const APPROVAL = Object.freeze({
   MIN: -20, MAX: 20, LAW_CAP: 5, LAW_DIV: 2,
-  // TAX_UNITS (17 Dec 2026): head tax in £ a head a year (£0.75 = one stance point), the other taxes as shares
-  TAX_UNIT: 0.10, TAX_UNITS: Object.freeze([0.75, 0.10, 0.10, 0.10, 0.10]), TAX_CAP: 2, STAMP_UNIT: 0.05, BUDGET_UNIT: 0.25, BUDGET_CAP: 2,
+  // TAX_UNITS (17 Dec 2026): head tax in £ a head a year (£0.75 = one stance point), land per worker per year, other taxes as shares
+  TAX_UNIT: 0.10, TAX_UNITS: Object.freeze([0.75, 0.55, 0.10, 0.10, 0.10]), TAX_CAP: 2, STAMP_UNIT: 0.05, BUDGET_UNIT: 0.25, BUDGET_CAP: 2,
   SLUMP_JOBLESS: 0.055, DEBT_FROM: 0.5, DEBT_STEP: 0.1, DEBT_CAP: 3,
   RW_MULT: 20, RW_MIN: -3, RW_MAX: 2, LG_JOBLESS_FROM: 0.06, LG_JOBLESS_MULT: 50, LG_JOBLESS_CAP: 3,
   PHASE_FADE: 26, ORBIT: -2,
@@ -64,8 +64,8 @@ export const APPROVAL = Object.freeze({
 });
 /** Tax stances (s.5.4) per tax head, land, consumption (duty), profit, income; by group. */
 export const TAX_STANCE = Object.freeze([
-  [0, 1, 0, -1, -2, -1, 0, 0],       // head (17 Dec 2026: a poll tax falls on the poor; Landowners prefer it to land tax)
-  [1, -2, 0, 1, -1, 1, 0, 0],        // land
+  [0, 1, 0, -1, -2, -1, 0, 0],       // head (17 Dec 2026: a poll tax falls on the poor; Landowners favour it)
+  [1, 1, 0, 1, -2, 1, 0, 0],         // land falls on Rural Folk
   [0, 0, 0, -1, -1, 0, 0, 0],        // consumption
   [-2, 0, 0, 1, 0, 1, 0, 0],        // profit
   [-1, -1, 0, 2, 0, 1, 0, 0],       // income

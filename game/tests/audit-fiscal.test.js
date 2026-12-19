@@ -19,7 +19,7 @@ import * as cb from '../core/finance/centralbank.js';
 import { FINANCE_CHECKS, moneyBanksCheck } from '../core/finance/checks.js';
 import { moneyNation } from '../core/trade/checks.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_LINE, LINE, FISCAL, RATE } from '../core/fiscal/consts.js';
-import { collectWeekly, buildingTax, isFarm } from '../core/fiscal/taxes.js';
+import { collectWeekly, buildingTax } from '../core/fiscal/taxes.js';
 import { clampLevels, capToRevenue, repay, bufferOf, spellPartial as spellPartialOf, capped } from '../core/fiscal/budget.js';
 import { fund as worksFund } from '../core/fiscal/works.js';
 import { BANKING } from '../core/finance/banks.js';
@@ -77,14 +77,15 @@ test('taxes: head tax never takes more than households hold; the uncollected par
   assert.ok(w.nations.treasury[A] - before <= held + 1e-12);
 });
 
-test('taxes: land / profit tax only on a positive month profit, capped by the building cash', () => {
+test('taxes: farm profit tax only on a positive month profit, capped by the building cash', () => {
   const sim = fresh(), w = sim.world, F = w.fiscal, ctx = ctxOf(sim, 3);
-  const b = w.buildings.findIndex((x) => x.state === 0 && isFarm(T5, x.type));
+  const b = w.buildings.findIndex((x) => x.state === 0 && x.type === 'farm');
   const bd = w.buildings[b];
+  F.on[A * N_TAX + TAX.PROFIT] = 1;
   bd.cash = 1; bd.profitMonth = 1e6;
   const t0 = w.nations.treasury[A];
   buildingTax(ctx, b);
-  near(w.nations.treasury[A] - t0, 1);                               // due 0.10 x 1e6 x eff, paid = cash 1
+  near(w.nations.treasury[A] - t0, 1);                               // due 0.05 x 1e6 x eff, paid = cash 1
   near(bd.cash, 0);
   bd.cash = 100; bd.profitMonth = -500;
   buildingTax(ctx, b);
@@ -212,17 +213,13 @@ test('Treasury desk, deficit side: a bond-financed deficit is closed at the curr
 });
 
 test('F6 Treasury desk is two-sided: a lasting surplus brings taxes back toward balance and the cash stays within ~1.5 x band top', () => {
-  // Head + land taxes; balancing head rate with land at 0.10 is 0.30. Today: the deficit order raises the head tax
-  // (least clout: no group dislikes it) past balance while the cash refills to band low (integral wind-up: 0.39);
-  // the surplus order may only cut a tax some group dislikes (taxPick 'cut' needs weight > 0), so it cuts land to 0,
-  // the deficit order raises head again (0.47), and with land at 0 and no line to raise the surplus is hoarded
-  // without bound (cash ~75,000 = 2.9 x band top after 30 years and still rising). FIXED (owner answer M2 (a)): the
-  // surplus order cuts the highest rate when no hated tax can be cut; the deficit order stops at the current-rate gap.
-  const rows = deskLoop(30, { hb: 700 / 0.7, lb: 3000 });   // balancing head rate 0.70 with land at its 0.10 floor
+  // At the AI floor the fixed land base yields 300 a week, leaving 700 for head tax at 0.70.
+  const lb = 300 / RATE.AI_MIN[TAX.LAND];
+  const rows = deskLoop(30, { hb: 700 / 0.7, lb });
   const tail = rows.slice(-52 * 5);
   for (const r of tail) assert.ok(r.cash <= 1.5 * r.hi + 13 * 1000, `week ${r.k}: cash ${r.cash.toFixed(0)} > 1.5 x hi ${r.hi}`);
   const last = rows.at(-1);
-  assert.ok(Math.abs(last.rh * 700 / 0.7 + last.rl * 3000 - 1000) <= 0.05 * 1000, `revenue off balance: head ${last.rh} land ${last.rl}`);
+  assert.ok(Math.abs(last.rh * 700 / 0.7 + last.rl * lb - 1000) <= 0.05 * 1000, `revenue off balance: head ${last.rh} land ${last.rl}`);
 });
 
 test('works switch (AI): inputs that cross the thresholds every week never flip the programme (lag hysteresis)', () => {

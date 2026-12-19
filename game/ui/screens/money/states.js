@@ -98,5 +98,5 @@ export function html(m) {
   rows.push({ key: 'st:nation', title: 'Not paid in one state: income tax on owners\' payouts and tariffs; bond interest, repayment and bank rescues',
     cells: ['<i>Nation-wide</i>', '', v3Money(b.rest.spend, -1), v3Money(b.rest.tax, 1)] });
   return v3List({ big: true, cols: [['State', 'minmax(0, 1fr)'], ['Collection', '92px'], ['Expenses', '84px'], ['Taxes', '84px']], rows })
-    + noteHtml('timer', 'This week. Land and profit taxes are paid at the month end, so a state swings week to week.');
+    + noteHtml('timer', 'This week. Land tax is collected weekly. Profit tax arrives at month end.');
 }

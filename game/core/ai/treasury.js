@@ -191,7 +191,7 @@ export const BASE_EMA = 1 / 3;        // monthly smoothing of the measured tax b
 
 /**
  * trackBases(world, n, monthEnd): called every week before the orders; measures at month ends only, so a monthly tax
- * (land, profit: paid at the month end) is counted once a window. Per steppable tax t the revenue since the last
+ * (profit, paid at the month end) is counted once a window. Per steppable tax t the revenue since the last
  * month end (revTotal), ÷ the weeks since, ÷ the rate in force = its base (money a week per unit of rate), smoothed
  * (BASE_EMA a month) in ai.taxBaseE; the other revenue (duties, tariffs) a week likewise in ai.otherE. A tax at rate 0
  * keeps its last base. The first month end only records where revTotal stands (a whole month is measured from the

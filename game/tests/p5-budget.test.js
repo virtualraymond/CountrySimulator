@@ -35,7 +35,7 @@ test('start state: head, land, duty on (test gates); profit and income off; leve
   const F = fresh().world.fiscal;
   assert.deepEqual([...F.on.subarray(0, N_TAX)], [1, 1, 1, 0, 0]);
   assert.deepEqual([...F.onWeek.subarray(0, N_TAX)], [-1, -1, -1, -1, -1]);
-  near(F.rate[TAX.HEAD], 0.25); near(F.rate[TAX.LAND], 0.10); near(F.rate[TAX.PROFIT], 0.05);
+  near(F.rate[TAX.HEAD], 0.25); near(F.rate[TAX.LAND], 0.55); near(F.rate[TAX.PROFIT], 0.05);
   assert.equal(F.level[LINE.ADMIN], 1); assert.equal(F.level[LINE.WORKS], 1); assert.equal(F.level[LINE.REPAY], 0);
   near(F.pace[A], 0.015);
 });
@@ -67,7 +67,7 @@ test('commands: rates change any time, range, gate, budget act, forced budget', 
   near(F.rate[TAX.HEAD], 0.3);
   ctx = ctxOf(sim, 5);
   cmd(ctx, 'set_tax', { tax: 'head', rate: 0.35 });                // same quarter: no lock (Victoria 3)
-  cmd(ctx, 'set_tax', { tax: 'land', rate: 0.3 });                 // out of range (0-25%)
+  cmd(ctx, 'set_tax', { tax: 'land', rate: 1.01 });                 // out of range (£0–£1)
   cmd(ctx, 'set_tax_on', { tax: 'profit', on: true });             // gate closed on the test map
   cmd(ctx, 'set_spending', { line: 'admin', level: 1.2 });         // Frugal cap 1.00
   assert.deepEqual(rejects(ctx), ['range', 'locked', 'cap']);
@@ -139,7 +139,7 @@ test('head tax, duty, income lower band: HOUSEHOLDS[s] -> TREASURY[n], paid = mi
   for (let p = 0; p < nP; p++) assert.ok(H.cash[g0 + p] >= 0);
 });
 
-test('land / profit tax: BUILDING -> TREASURY at month end, capped by the building cash; treasury plants pay none', () => {
+test('profit tax: BUILDING -> TREASURY at month end, capped by the building cash; treasury plants pay none', () => {
   const sim = fresh(), { world } = sim, F = world.fiscal;
   const ctx = ctxOf(sim, 3);
   const b = world.buildings.findIndex((x) => x.id === 't5_a1:mill'), f = world.buildings.findIndex((x) => x.id === 't5_a1:farm');
@@ -149,10 +149,10 @@ test('land / profit tax: BUILDING -> TREASURY at month end, capped by the buildi
   world.buildings[f].profitMonth = 1000; world.buildings[f].cash = 10;
   const tr0 = world.nations.treasury[A];
   buildingTax(ctx, b);                                            // mill: profit tax 0.6 x 5% x 1000 = 30
-  buildingTax(ctx, f);                                            // farm: land tax 0.6 x 10% x 1000 = 60, cash 10
+  buildingTax(ctx, f);                                            // farm: profit tax 0.6 x 5% x 1000 = 30, cash 10
   near(world.nations.treasury[A] - tr0, 30 + 10);
-  near(F.revTotal[A * N_TAX_SLOTS + TAX.PROFIT], 30); near(F.baseTotal[A * N_TAX_SLOTS + TAX.PROFIT], 50);
-  near(F.revTotal[A * N_TAX_SLOTS + TAX.LAND], 10); near(F.baseTotal[A * N_TAX_SLOTS + TAX.LAND], 100);
+  near(F.revTotal[A * N_TAX_SLOTS + TAX.PROFIT], 40); near(F.baseTotal[A * N_TAX_SLOTS + TAX.PROFIT], 100);
+  near(F.revTotal[A * N_TAX_SLOTS + TAX.LAND], 0); near(F.baseTotal[A * N_TAX_SLOTS + TAX.LAND], 0);
   assert.equal(world.buildings[b].profitMonth, 0);
   world.buildings[b].ownerType = HOLDER.TREASURY; world.buildings[b].profitMonth = 1000;
   const tr1 = world.nations.treasury[A];

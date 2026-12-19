@@ -136,7 +136,7 @@ const LATER = {
   'ai.repay_pace': ['bank', 'info', (r, c) => `${who(r, c)} set its repay pace to ${amt(r, pct)}`],
   'ai.rate_target': ['bank', 'info', (r, c) => `${who(r, c)} aims for a bank rate of ${amt(r, pct)}`],
   // night 3: say the new rate (Recent moves read "changed its head tax" with no number); head tax is £ a head a year
-  'ai.tax': ['coin', 'info', (r, c) => `${who(r, c)} changed its ${what(r, c)} tax${typeof r.amount === 'number' && Number.isFinite(r.amount) ? ` to ${r.target?.id === 'head' ? `${money(r.amount)} a head a year` : pct(r.amount)}` : ''}`],
+  'ai.tax': ['coin', 'info', (r, c) => `${who(r, c)} changed its ${what(r, c)} tax${typeof r.amount === 'number' && Number.isFinite(r.amount) ? ` to ${r.target?.id === 'land' ? `${money(r.amount)} per worker a year` : r.target?.id === 'head' ? `${money(r.amount)} a head a year` : pct(r.amount)}` : ''}`],
   'ai.subsidise': ['coin', 'info', (r, c) => `${who(r, c)} subsidises ${what(r, c)}`],
   'ai.protect': ['shield', 'info', (r, c) => `${who(r, c)} protects ${what(r, c)} with a tariff`],
   // night 3: say which support was dropped (the Gazette read "dropped its support for Cloth (because: kind protect)")

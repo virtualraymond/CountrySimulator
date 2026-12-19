@@ -76,7 +76,7 @@ export function initFiscal(world, tables) {
   const testTech = new Uint8Array(nN * N_TAX);
   for (let n = 0; n < nN; n++) for (let t = 0; t < N_TAX; t++) testTech[n * N_TAX + t] = t <= TAX.DUTY ? 1 : 0;
   const F = {
-    testTech,
+    testTech, landPerWorker: true,
     on: new Uint8Array(nN * N_TAX), passed: new Uint8Array(nN * N_TAX), onWeek: new Int32Array(nN * N_TAX).fill(-1),
     rate: new Float64Array(nN * N_TAX), band: new Float64Array(nN * N_BAND), duty: new Float64Array(nN * nG),
     lastQ: new Int32Array(nN * N_TAX).fill(-1),

@@ -36,7 +36,9 @@ test('quoteTrade: every quote adds up (price + freight + duty - subvention + fee
 test('player goal: a route stopped by your own tariff; the lever the screen offers makes it pay next quote', () => {
   const sim = sim0(), w = sim.world, nG = w.dims.nGoods;
   w.nations.tariffLevel[0] = 2;   // Protectionism: import tariffs up to 50%
-  // a cross-border import that pays at no tariff but not at Maximum Tariffs
+  // The tariff lever is for inactive routes. Live ones report winding down first.
+  for (const route of w.trade.routes) route.flow = 0;
+  // an inactive cross-border import that pays at no tariff but not at Maximum Tariffs
   for (let g = 0; g < nG; g++) { tariffs.setLevel(w, 'import', 0, g, 0); }
   const free = quote(sim);
   const pick = free.flatMap((x) => x.imp.quotes.map((r) => ({ g: x.good, r }))).find(({ r }) => r.partner !== 0 && r.region < 0 && !r.block && r.pay > 0 && r.pay < 0.5 * r.parts.src * 0.9);

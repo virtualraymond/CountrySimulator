@@ -17,6 +17,7 @@ import { restoreRng } from '../core/rng.js';
 import { createSim } from '../core/tick.js';
 import { migrateTariffExceptions } from '../core/trade/tariffs.js';
 import { upgradeP10, upgradeWl99 } from '../core/labour/init.js';
+import { TAX, N_TAX } from '../core/fiscal/consts.js';
 import { encodeValue, decodeValue } from './codec.js';
 import { SAVE_VERSION, MIGRATIONS, SaveError, migrate, fillMissing, newGameFlags } from './migrations.js';
 
@@ -149,6 +150,15 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   const preP10 = isObj(world.labour) && !world.labour.p10;           // P10 s.12: per-building staff and wealth levels
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
+  if (filled.includes('fiscal.landPerWorker')) {
+    // Carry the old five positions (5–25%) to £0.40–£1 per worker. Preserve zero.
+    for (let n = 0; n < world.dims.nNations; n++) {
+      const i = n * N_TAX + TAX.LAND, rate = world.fiscal.rate[i];
+      if (rate > 0) world.fiscal.rate[i] = Math.round((0.25 + 3 * rate) * 1e6) / 1e6;
+      // Historical rent and head-tax yields no longer forecast the new bases.
+      if (world.ai?.taxBaseOk) for (const t of [TAX.HEAD, TAX.LAND, TAX.PROFIT]) world.ai.taxBaseOk[n * N_TAX + t] = 0;
+    }
+  }
   if (filled.includes('nations.tariffImp')) migrateTariffExceptions(world, tables);   // protect -> import +2, subsidise -> export -1
   if (filled.includes('trade.soldAvg')) world.trade.soldAvg.fill(-1);   // no sales record: each starts at its normal inflow
   // 19 Dec 2026: the need list changed (small comforts split into V3's stimulants, intoxicants, luxury drinks): an older
