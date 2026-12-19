@@ -354,7 +354,8 @@ export function stapleGood(tables, LP) {
 }
 
 /**
- * plotYieldDep(tables, LP, s, dues, cot) -> plot output per peasant su per week at fertility 1 (DEPEASANTING s.2): y in PI with
+ * plotYieldDep(tables, LP, s, dues, cot) -> plot output per peasant su per week at fertility 1 for tables without the plot grain row
+ * (plots.js plotGrainRate, Victoria 3's subsistence grain, replaces it; DEPEASANTING s.2): y in PI with
  * (1 - dues) y + cot = 1, cot = the cottage industry's income per peasant at base prices in PI (plots.js cottageStart; default
  * CASH_PI for tables without the cottage row), in staple at the local base price (a fixed output per peasant: no crowding,
  * arable land as in V3).

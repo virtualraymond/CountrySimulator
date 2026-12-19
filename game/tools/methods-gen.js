@@ -430,7 +430,11 @@ export function write(out) {
 // V3 default_building_subsistence_farm: goods_output_fabric_add = 0.5 per level of 5,000 peasants a week (the "# 10" beside it is
 // its value at cost 20, not a quantity); a staff unit is 1,000 workers, so x V3_QTY x 100 x 1,000 / 5,000 per 100 Cottagers, a month
 export const COTTAGE_FABRIC = r3(0.5 * V3_QTY * 100 * 1000 / 5000 * W2M);
+// The plot's own grain, the same row's goods_output_grain_add = 1.0 (design/economy-arc.md: the plot makes V3's subsistence grain, not
+// a surplus; core/labour/plots.js plotGrainRate reads it), at the same scale.
+export const PLOT_GRAIN = r3(1.0 * V3_QTY * 100 * 1000 / 5000 * W2M);
 export const COTTAGE = [
+  { id: 'plots.base.subsistence_farming', name: 'Subsistence farming', building: 'plots', group: 'base', step: 1, order: 1, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, engine: 'plots', delta: { inputs: [], outputs: [{ good: 'grain', qty: PLOT_GRAIN }], staff: [{ profession: 'cottagers', qty: 100 }] }, equipment: [] },
   { id: 'plots.secondary.none', name: 'None', building: 'plots', group: 'secondary', step: 0, order: 0, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, delta: { inputs: [], outputs: [], staff: [] }, equipment: [] },
   { id: 'plots.secondary.cottage_spinning', name: 'Cottage industry', building: 'plots', group: 'secondary', step: 1, order: 1, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, engine: 'plots', delta: { inputs: [], outputs: [{ good: 'fabric', qty: COTTAGE_FABRIC }], staff: [{ profession: 'cottagers', qty: 100 }] }, equipment: [] },
 ];

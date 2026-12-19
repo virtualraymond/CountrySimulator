@@ -28,6 +28,8 @@ import { hasArable, freeArable, plotLevelStaff } from '../map/land.js';
 
 /** The cottage industry's method row (tools/methods-gen.js COTTAGE: fabric out, no input, per level of Cottagers). */
 const COTTAGE_ROW = 'plots.secondary.cottage_spinning';
+/** The plot's grain row (tools/methods-gen.js PLOT_GRAIN: Victoria 3's subsistence farm grain, per level of Cottagers). */
+const GRAIN_ROW = 'plots.base.subsistence_farming';
 
 /** Start mix by archetype (DEPEASANTING s.1): peasant share of people, c = P0 / start peasant workers, towns share. */
 export const ARCH_MIX = Object.freeze({
@@ -84,8 +86,9 @@ export function initPlots(world, tables) {
     // plot land: the free arable land on the full map (refreshLand); else the start's P0 (a state without a rural flag
     // but with peasants keeps one plot per peasant)
     L.plotP0[s] = hasArable(tables, s) ? freeArable(world, tables, s) * plotLevelStaff(tables) : rural ? base : wCo;
-    // plot yield: the old reference for the test model; else y from the start dues so the start income is 1 PI (s.2)
-    L.plotYield[s] = LP.test ? plotYieldOf(tables, LP, s) : plotYieldDep(tables, LP, s, landReformOf(world, tables, s).dues, cottageStart(tables, s));
+    // plot yield: the old reference for the test model; else Victoria 3's subsistence grain (plotGrainRate); tables without that
+    // row keep y from the start dues so the start income is 1 PI (s.2)
+    L.plotYield[s] = LP.test ? plotYieldOf(tables, LP, s) : plotGrainRate(tables) ?? plotYieldDep(tables, LP, s, landReformOf(world, tables, s).dues, cottageStart(tables, s));
     L.pAvg[s] = priceOf(world, tables, s);
     L.plotWage[s] = (1 - landReformOf(world, tables, s).dues) * plotYieldNow(world, tables, s) * L.pAvg[s] + (LP.test ? 0 : cottageStart(tables, s) * piWeek(tables, s)) + subsistOf(world, tables, s);
   }
@@ -125,6 +128,17 @@ export function cottageRate(tables) {
   const row = tables.methodsteps ? stepRow(tables, COTTAGE_ROW) : null;
   const out = row?.delta.outputs.find((o) => o.good === 'fabric')?.qty, staff = row?.delta.staff?.find((x) => x.profession === 'cottagers')?.qty;
   return out > 0 && staff > 0 ? out / staff * 12 / 52 : null;
+}
+
+/**
+ * plotGrainRate(tables) -> staple per peasant worker (su) a week at fertility 1 from the plot's grain row (tools/methods-gen.js
+ * PLOT_GRAIN: Victoria 3's subsistence farm, 1 grain per 5,000 peasants a week; design/economy-arc.md), or null without the row
+ * or when the staple is not its good.
+ */
+export function plotGrainRate(tables) {
+  const row = tables.methodsteps ? stepRow(tables, GRAIN_ROW) : null, g = stapleGood(tables, labourParams(tables));
+  const o = row?.delta.outputs[0], staff = row?.delta.staff?.find((x) => x.profession === 'cottagers')?.qty;
+  return o && g >= 0 && tables.goods.rows[g].id === o.good && o.qty > 0 && staff > 0 ? o.qty / staff * 12 / 52 : null;
 }
 
 /**
