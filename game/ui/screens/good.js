@@ -69,7 +69,7 @@ export function soldBoughtHtml(m, hh = null) {
   const sOther = ok(r.supply) ? r.supply - sum(sellers, f?.sold) : null;
   const other = bit(sOther, r.supply) ? `<li><span class="gd-bt">${icon('plot', { size: 26 })}</span><span title="Sell orders not from the buildings above: subsistence farms selling their surplus, stocks">Other sellers</span><span></span><b>${est(sOther)}</b></li>` : '';
   const popQ = hh && ok(hh.qty) ? hh.qty : null;
-  const pops = popQ != null ? `<li><span class="gd-bt">${icon('people', { size: 26 })}</span><a class="lk" role="link" tabindex="0" data-open="population" data-args="{}">Pop Needs</a><span></span><b>${est(popQ)}</b></li>` : '';
+  const pops = popQ != null ? `<li><span class="gd-bt">${icon('people', { size: 22 })}</span><a class="lk" role="link" tabindex="0" data-open="population" data-args="{}">Pop Needs</a><span></span><b>${est(popQ)}</b></li>` : '';
   const bOther = ok(r.demand) ? r.demand - (popQ ?? 0) - sum(buyers, f?.bought) : null;
   const rest = bit(bOther, r.demand) ? `<li><span class="gd-bt">${icon('crate', { size: 26 })}</span><span title="Buy orders not from the pops and buildings above: traders buying to export, the state and its stores">${popQ != null ? 'Other buyers' : 'Pops and other buyers'}</span><span></span><b>${est(bOther)}</b></li>` : '';
   const col = (h, ord, total, rows, none) => `<div class="gd-col"><h4>${h}</h4><div class="gd-ord"><span>${ord}</span><b>${ok(total) ? esc(num(total)) : DASH}</b></div>`
@@ -95,19 +95,19 @@ export function ordersHtml(m, o) {
   const bRow = (id, amount, build) => {
     const t = types.get(id), name = bName(id);
     const plus = build && t && !t.locked ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(id)}" title="Build one level of ${esc(name)} in the best state">+<sup>${esc(num(t.levels))}</sup></button>` : '<span></span>';
-    return li(icon(buildingIcon(id), { size: 30, label: name }), `<a class="lk" role="link" tabindex="0" data-open="planner" data-args="${args({ type: id })}">${esc(name)}</a>`, amount, plus);
+    return li(icon(buildingIcon(id), { size: 24, label: name }), `<a class="lk" role="link" tabindex="0" data-open="planner" data-args="${args({ type: id })}">${esc(name)}</a>`, amount, plus);
   };
   const row = (r, side) => {
     switch (r.kind) {
       case 'building': return bRow(r.type, r.amount, side === 'sell');
-      case 'pops': return li(icon('people', { size: 26 }), `<a class="lk" role="link" tabindex="0" data-open="population" data-args="{}">Pop Needs</a>`, r.amount)
+      case 'pops': return li(icon('people', { size: 22 }), `<a class="lk" role="link" tabindex="0" data-open="population" data-args="{}">Pop Needs</a>`, r.amount)
         + sub(r.parts, (p) => esc(T?.professions?.rows?.find((x) => x.id === p.prof)?.name ?? p.prof));
-      case 'sites': return li(icon('crane', { size: 26 }), `<a class="lk" role="link" tabindex="0" data-open="works" data-args="{}" title="Materials ordered by building sites; opens the construction queue">Construction sites</a>`, r.amount)
+      case 'sites': return li(icon('crane', { size: 22 }), `<a class="lk" role="link" tabindex="0" data-open="works" data-args="{}" title="Materials ordered by building sites; opens the construction queue">Construction sites</a>`, r.amount)
         + sub(r.parts, (p) => esc(bName(p.type)));
       case 'store': return li(icon('basket', { size: 26 }), '<span title="Your state stores buying to fill their target">State stores</span>', r.amount);
-      case 'exports': return li(icon('ship', { size: 26 }), `<a class="lk" role="link" tabindex="0" data-open="trade" data-args="${args({ tab: 'trade', sect: 'routes' })}" title="Traders buying here to ship it by trade route; opens Trade">Trade routes out</a>`, r.amount)
+      case 'exports': return li(icon('ship', { size: 22 }), `<a class="lk" role="link" tabindex="0" data-open="trade" data-args="${args({ tab: 'trade', sect: 'routes' })}" title="Traders buying here to ship it by trade route; opens Trade">Trade routes out</a>`, r.amount)
         + sub(r.parts, (p) => where(p, ['to', 'to', 'route stopped']));
-      case 'imports': return li(icon('ship', { size: 26 }), `<a class="lk" role="link" tabindex="0" data-open="trade" data-args="${args({ tab: 'trade', sect: 'routes' })}" title="Goods landed by trade routes, offered from the traders' shelf; opens Trade">Trade routes in</a>`, r.amount)
+      case 'imports': return li(icon('ship', { size: 22 }), `<a class="lk" role="link" tabindex="0" data-open="trade" data-args="${args({ tab: 'trade', sect: 'routes' })}" title="Goods landed by trade routes, offered from the traders' shelf; opens Trade">Trade routes in</a>`, r.amount)
         + sub(r.parts, (p) => where(p, ['from', 'from', 'landed earlier (no route now)']));
       default: return li(icon('crate', { size: 26 }), esc(HOLDER_NAME[r.holder] ?? 'Other'), r.amount);
     }
@@ -139,7 +139,7 @@ export function mineHtml(m, d = {}) {
     + `<button type="button" data-act="ban" data-gid="${esc(m.gid)}" title="Ban exports for 26 weeks">${icon('shield', { size: 14 })}Ban exports</button>`)
     + (m.capId && !r.service ? `<button type="button" data-act="guarantee" data-gid="${esc(m.gid)}" data-cap="${esc(m.capId)}" title="Guarantee supply at the capital for 26 weeks">${icon('basket', { size: 14 })}Guarantee supply</button>` : '')
     + (m.buildType && m.local.some((x) => x.host) ? `<button type="button" class="gd-build" data-build-direct="${directArgs(m.buildType.type)}" title="Build one level of ${esc(m.buildType.name)} in the best state">${icon('crane', { size: 14 })}Build ${esc(m.buildType.name)}</button>` : '') + `</div>`;
-  return hereHtml(m) + `<div class="gd-mt"><span class="gd-med">${icon(`g-${m.gid}`, { size: 96, label: m.name })}</span><div class="gd-mb">${box}${rankHtml(m.share, m.nid)}</div></div>`
+  return hereHtml(m) + `<div class="gd-mt"><span class="gd-med">${icon(`g-${m.gid}`, { size: 56, label: m.name })}</span><div class="gd-mb">${box}${rankHtml(m.share, m.nid)}</div></div>`
     + taxTariffHtml(m.duty, tariffCtl(m)) + priceBoxHtml(d.series?.price, r.base, { loading: !d.series, label: `${m.name} price at the capital` }) + levers
     + vpSec(VP, 'partners', 'Best partners for this good', 'trade', '', partnersHtml(m, d.world?.ov))
     + (d.ord ? ordersHtml(m, d.ord) : soldBoughtHtml(m, d.hh));
@@ -213,7 +213,7 @@ export function worldHtml(m, w = {}) {
   const ov = w.ov, h = ov?.header ?? {}, med = h.median ?? ov?.median, wo = m.world ?? {};
   const top = ov ? topStates(ov, m.stateIds ?? []) : null;
   const li = (x) => `<li><span>${esc(stateName(m.tables, m.stateIds?.[x.s]) || m.stateIds?.[x.s])}</span><b>${esc(priceText(x.v))}</b></li>`;
-  return `<div class="gd-mt"><span class="gd-med">${icon(`g-${m.gid}`, { size: 96, label: m.name })}</span><div class="gd-mb">`
+  return `<div class="gd-mt"><span class="gd-med">${icon(`g-${m.gid}`, { size: 56, label: m.name })}</span><div class="gd-mb">`
     + mktBoxHtml({ title: 'World Market', price: ok(med) ? med : null, base: m.row?.base, supply: wo.supply, demand: wo.demand })
     + rankHtml(m.share, m.nid) + (ok(h.spread) ? `<div class="gd-dim">Most expensive state ÷ cheapest: ${esc(num(h.spread, 1))}×</div>` : '') + `</div></div>`
     + (top ? `<div class="gd-two"><section class="gd-sec"><h3>${icon('trend', { size: 16 })}Most expensive states</h3><ul class="gd-li">${top.dear.map(li).join('') || `<li class="gd-dim">${DASH}</li>`}</ul></section>`
@@ -257,33 +257,33 @@ export function goodHtml(m, ui = UI, d = {}) {
 }
 
 export const GOOD_CSS = KIT_CSS + GX_CSS + `
-.gd { display: grid; gap: 8px; container-type: inline-size; font-size: 14px; }
-.gd-head { position: relative; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 8px 40px; border-radius: 4px; text-align: center;
+.gd { display: grid; gap: 6px; container-type: inline-size; font-size: 13px; }
+.gd-head { position: relative; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 3px 36px; border-radius: 4px; text-align: center;
   background: linear-gradient(180deg, #3f5f7f, #24384c); border: 2px solid #b39a5c; box-shadow: inset 0 0 0 1px #000, 0 2px 6px #000a; }
-.gd-id { display: grid; justify-items: center; gap: 2px; min-width: 0; max-width: 100%; } .gd-id h2 { margin: 0; font: 700 26px var(--title); font-variant: small-caps; letter-spacing: .05em; color: #f4ecd6; text-shadow: 0 2px 3px #000; }
-.gd-sub { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; min-width: 0; white-space: nowrap; font-size: 16px; line-height: 1.5; color: #e7dcc0; } .gd-sub .gx-go { flex: none; } .gd-sub b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--gold-hi); font-weight: 600; }   /* one line: a long market name ends in … and the arrow stays beside it */ .gd-at { color: var(--dim); font-size: 12px; }
+.gd-id { display: grid; justify-items: center; gap: 2px; min-width: 0; max-width: 100%; } .gd-id h2 { margin: 0; font: 700 19px var(--title); font-variant: small-caps; letter-spacing: .05em; color: #f4ecd6; text-shadow: 0 2px 3px #000; }
+.gd-sub { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; min-width: 0; white-space: nowrap; font-size: 13px; line-height: 1.35; color: #e7dcc0; } .gd-sub .gx-go { flex: none; } .gd-sub b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--gold-hi); font-weight: 600; }   /* one line: a long market name ends in … and the arrow stays beside it */ .gd-at { color: var(--dim); font-size: 12px; }
 .gd-star { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 17px; color: var(--dim); }
 .gd-star.on { color: var(--gold-hi); }
-.gd-tabs { margin: 0; display: grid !important; grid-template-columns: repeat(4, 1fr); } .gd-tabs button { justify-content: center; font-size: 14px; }
+.gd-tabs { margin: 0; display: grid !important; grid-template-columns: repeat(4, 1fr); } .gd-tabs button { justify-content: center; font-size: 12.5px; line-height: 1.2; }
 .gd-body { display: grid; gap: 8px; align-content: start; }
-.gd-mt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
-.gd-med { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #4a2f55, #1c1222 75%); border: 4px solid #5c4a24; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--gold-lo), 0 6px 14px #000c; }
-.gd-mb { display: grid; gap: 8px; }
+.gd-mt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.gd-med { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #4a2f55, #1c1222 75%); border: 3px solid #5c4a24; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--gold-lo), 0 6px 14px #000c; }
+.gd-mb { display: grid; gap: 6px; }
 .gd-say { margin: 0; padding: 6px 8px; border-left: 3px solid var(--gold-lo); background: #ffffff0a; border-radius: 0 3px 3px 0; }
 .gd-sec { display: grid; gap: 5px; } .gd-sec h3 { display: flex; gap: 6px; align-items: center; margin: 0; padding: 4px 6px; font: 700 14px var(--title); font-variant: small-caps; color: var(--gold-hi); background: linear-gradient(90deg, #4a3a18, #2a2310); border: 1px solid var(--gold-lo); border-radius: 3px; }
 .gd-sec h3 small { margin-left: auto; font: 11px var(--serif); color: var(--dim); }
 .gd-dim { margin: 0; color: var(--dim); font-size: 12.5px; }
 .gd-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .gd-acts button { display: inline-flex; gap: 4px; align-items: center; min-height: 26px; padding: 0 8px; font-size: 12.5px; }
 .gd-sb { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-.gd-col { background: #0000002a; min-width: 0; } .gd-col h4 { margin: 0; padding: 5px; text-align: center; font: 18px var(--serif); color: #c9bfa5; background: linear-gradient(180deg, #3d4e5a, #2f3c45); border-bottom: 2px solid #6f6038; }
-.gd-ord { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 17px; color: #e7a85b; border-bottom: 1px solid #ffffff14; } .gd-ord b { color: #f4ecd6; }
-.gd-who { list-style: none; margin: 0; padding: 0; } .gd-who li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 3px 8px; border-bottom: 1px solid #ffffff10; }
-.gd-who li > b { font-weight: 600; } .gd-who li.gd-sub { grid-template-columns: minmax(0, 1fr) auto; padding: 1px 8px 1px 52px; font-size: 0.88em; opacity: 0.8; border-bottom: 0; } .gd-who li.gd-sub > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gd-who .lk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gd-bt { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 3px; background: #00000045; box-shadow: inset 0 0 0 1px #6f603866; }
-.gd-plus { position: relative; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-weight: 700; font-size: 16px; line-height: 1; }
+.gd-col { background: #0000002a; min-width: 0; } .gd-col h4 { margin: 0; padding: 3px; text-align: center; font: 14px var(--serif); color: #c9bfa5; background: linear-gradient(180deg, #3d4e5a, #2f3c45); border-bottom: 2px solid #6f6038; }
+.gd-ord { display: flex; justify-content: space-between; padding: 4px 8px; font-size: 14px; color: #e7a85b; border-bottom: 1px solid #ffffff14; } .gd-ord b { color: #f4ecd6; }
+.gd-who { list-style: none; margin: 0; padding: 0; } .gd-who li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 2px 8px; border-bottom: 1px solid #ffffff10; }
+.gd-who li > b { font-weight: 600; } .gd-who li.gd-sub { grid-template-columns: minmax(0, 1fr) auto; padding: 1px 8px 1px 44px; font-size: 0.88em; opacity: 0.8; border-bottom: 0; } .gd-who li.gd-sub > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gd-who .lk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-bt { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 3px; background: #00000045; box-shadow: inset 0 0 0 1px #6f603866; }
+.gd-plus { position: relative; width: 22px; height: 22px; padding: 0; border-radius: 50%; font-weight: 700; font-size: 14px; line-height: 1; }
 .gd-plus sup { position: absolute; top: -9px; right: -12px; font-size: 11px; color: var(--pos); font-weight: 600; }
 .gd-part li { display: grid !important; grid-template-columns: 70px 1fr auto 52px; gap: 6px; } .gd-part small { color: var(--dim); text-align: right; }
-.gd-mp { text-align: center; font: 22px var(--serif); color: #e7a85b; display: flex; gap: 8px; justify-content: center; align-items: center; } .gd-mp b { color: #f4ecd6; }
+.gd-mp { text-align: center; font: 16px var(--serif); color: #e7a85b; display: flex; gap: 8px; justify-content: center; align-items: center; } .gd-mp b { color: #f4ecd6; }
 /* Local Prices carries eight columns: the good panel is wider than the 440px side default, so the whole table fits without a scrollbar */
 #panel[data-kind="side"][data-screen="good"] { width: 640px }
 #app:has(#panel[data-kind="side"][data-screen="good"]:not([hidden])) #world .mp-bar, #app:has(#panel[data-kind="side"][data-screen="good"]:not([hidden])) #world .mp-sub { left: calc(var(--nav-w) + 640px + 12px); max-width: calc(var(--uiw) - var(--nav-w) - 640px - 500px) }
