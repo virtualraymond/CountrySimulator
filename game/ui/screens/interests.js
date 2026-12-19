@@ -4,6 +4,7 @@ import { esc } from '../kit/html.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { icon, iconTier } from '../kit/icons.js';
 import { notYet, chip, value, lockChip } from '../kit/chips.js';
+import { stateMood } from './radicals.js';
 import { pctBar } from '../kit/bar.js';
 import { tone } from '../kit/tone.js';
 import { num, pct, kHeads } from '../kit/fmt.js';
@@ -104,18 +105,26 @@ export function interestModel(tables, snap, me = 0, statik = null) {
 
 /** turmoilOf(snap, statik, me) -> { rad, loy }: people in your states who are radical / loyalist (heads as pHead), null when unknown. Pure. */
 export function turmoilOf(snap, statik, me) {
-  const un = snap?.arrays?.unrest, lo = snap?.arrays?.loyal, ph = snap?.arrays?.pHead;
-  const sn = statik?.stateNation, nS = sn?.length ?? 0, nP = statik?.ids?.professions?.length ?? 0;
-  if (!un || !ph || !nS || !nP || ph.length !== nS * nP) return { rad: null, loy: null };
-  let rad = 0, loy = 0;
+  const A = snap?.arrays ?? {}, sn = statik?.stateNation;
+  const nS = sn?.length ?? 0, nP = statik?.ids?.professions?.length ?? 0;
+  if (!nS || !nP || A.pHead?.length !== nS * nP) return { rad: null, loy: null };
+  const groups = A.radG?.length === nS * nP && A.loyG?.length === nS * nP;
+  let rad = 0, loy = 0, people = 0;
   for (let s = 0; s < nS; s++) {
     if (sn[s] !== me) continue;
-    let h = 0;
-    for (let p = 0; p < nP; p++) h += ph[s * nP + p] || 0;
-    rad += h * (un[s] || 0) / 100;
-    if (lo) loy += h * (lo[s] || 0);
+    if (groups) {
+      const m = stateMood(A, s, nP);
+      people += m.people; rad += m.rad; loy += m.loy;
+    } else {
+      // State-only snapshots store both shares as percentages.
+      let h = 0;
+      for (let p = 0; p < nP; p++) h += A.pHead[s * nP + p] || 0;
+      people += h;
+      rad += h * A.unrest?.[s] / 100;
+      loy += h * A.loyal?.[s] / 100;
+    }
   }
-  return { rad, loy: lo ? loy : null };
+  return { people, rad: Number.isFinite(rad) ? rad : null, loy: Number.isFinite(loy) ? loy : null };
 }
 
 /** splitGov(model, sort) -> { lead, gov, opp, marg }: the ruling group, then the groups content with you (Mood >= 0) make the
@@ -341,7 +350,7 @@ function standingHtml(model, split, me) {
   const bar = tot > 0 ? `<div class="ig-seg ig-seg-s">${split.gov.filter((c) => c.voice > 0).map((c) => `<span style="flex:${(c.voice / tot).toFixed(4)};--igc:var(--ig-${esc(c.id)})" title="${esc(`${c.name}: ${pct(c.voice)}`)}"></span>`).join('')}<span class="ig-seg-o" style="flex:${Math.max(0, 1 - govV / tot).toFixed(4)}" title="${esc(`opposition and marginalized: ${pct(tot - govV)}`)}"></span></div>` : '';
   const P=model.parliament, mask=proposal ?? P?.cabinet[me];
   const meter=mask ? legitimacyMeter(P,me,legitimacyBreakdown(P,me,mask),model.cards,P.members) : '';
-  const rl = (cls, ic, word, v, tip) => `<p class="ig-rl ${cls}" title="${esc(tip)}">${icon(ic, { size: 18 })}<span>${word}</span><b>${v == null ? notYet() : kHeads(v)}</b></p>`;
+  const rl = (cls, ic, word, v, tip) => `<button type="button" data-open="radicals" class="ig-rl ${cls}" title="${esc(tip)}">${icon(ic, { size: 18 })}<span>${word}</span><b>${v == null ? notYet() : kHeads(v) + (model.people > 0 ? ' · ' + pct(v / model.people) : '')}</b></button>`;
   return `<div class="ig-stand frame-card">${meter}<div class="ig-stand-h"><b>Government clout</b><span class="num">${model.hasVoice ? pct(govV) : '—'}</span></div>${bar}`
     + rl('ig-neg', 'unrest', 'Radicals', model.rad, 'People in your states who are radical: they raise turmoil')
     + rl('ig-pos', 'check', 'Loyalists', model.loy, 'People in your states who are loyal to the government')
@@ -524,7 +533,7 @@ const CSS = `.scr-interests{container-type:inline-size;--for:#86c46e;--against:#
 .ig-stand{padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:linear-gradient(180deg,#1d2a34,#141e26)}
 .ig-stand-h{display:flex;align-items:baseline}.ig-stand-h b{font:600 15px var(--title);color:#e8dfc6}.ig-stand-h .num{margin-left:auto;font:600 19px var(--serif);color:#f4ecd6}
 .ig-seg-s{height:12px}.ig-seg-o{background:#2a333a!important}
-.ig-rl{display:flex;gap:8px;align-items:center;margin:2px 0 0}.ig-rl span{flex:1}.ig-rl b{color:#f4ecd6;font-variant-numeric:tabular-nums}
+.ig-rl{background:none;border:0;padding:0;text-align:left;font:inherit;cursor:pointer;display:flex;gap:8px;align-items:center;margin:2px 0 0}.ig-rl:hover span{text-decoration:underline}.ig-rl span{flex:1}.ig-rl b{color:#f4ecd6;font-variant-numeric:tabular-nums}
 .ig-voting{margin:10px 12px;padding:8px 10px;border-left:3px solid var(--gold);font-size:13px;line-height:1.45;background:#0c182480}
 .ig-bloc>header,.ig-score,.ig-band{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .ig-bloc>header{background:linear-gradient(90deg,#31475a,#1e303d);padding:6px 10px;border-bottom:1px solid var(--gold-lo);color:#f2dfb1;font-size:13px}

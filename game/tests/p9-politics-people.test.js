@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as laws from '../ui/screens/laws.js';
+import { topbarModel } from '../ui/screens/topbar.js';
+import { radicalsModel } from '../ui/screens/radicals.js';
 import * as interests from '../ui/screens/interests.js';
 import * as diplomacy from '../ui/screens/diplomacy.js';
 import * as workforce from '../ui/screens/workforce.js';
@@ -34,11 +36,31 @@ const statik = { ids: { states: ['s0', 's1', 's2', 's3', 's4'], nations: ['a', '
   stateNation: [0, 0, 0, 1, 1], capital: [1, 3] };
 const nS = 5, nP = PROF.length;
 
+test('Government, top bar and Radicals agree despite older state percentages', () => {
+  const pHead = new Float64Array(nS * nP), radG = pHead.slice(), loyG = pHead.slice();
+  pHead[0] = 20000; pHead[nP + 1] = 40000; pHead[3 * nP] = 100000;
+  radG[nP + 1] = 0.45; loyG[0] = 0.006; loyG[3 * nP] = 1;
+  const arrays = { pHead, radG, loyG, unrest: [50, 50, 50], loyal: [0.2, 0.2, 0.2] };
+  const m = interests.interestModel(tables, { arrays }, 0, statik);
+  const bar = topbarModel(k => arrays[k], statik).people;
+  const detail = radicalsModel(tables, { arrays }, statik, 0);
+  assert.equal(m.rad, 18000); assert.equal(m.loy, 120);
+  assert.equal(m.rad, detail.rad); assert.equal(m.loy, detail.loy);
+  assert.equal(m.rad / m.people, bar.rad); assert.equal(m.loy / m.people, bar.loy);
+  const html = interests.interestsHtml(m);
+  assert.match(html, /18.0M · 30%/); assert.match(html, /120K · 0.2%/i);
+  assert.equal(html.match(/data-open="radicals"/g)?.length, 2);
+  delete arrays.loyG;
+  assert.equal(interests.turmoilOf({ arrays }, statik, 0).loy, 120);
+  delete arrays.loyal;
+  assert.equal(interests.turmoilOf({ arrays }, statik, 0).loy, null);
+});
+
 test('T15b Government tab: ruling group leads the Government pane, groups against you sit in Opposition, radicals and loyalists counted', () => {
   const voice = Float64Array.from([0.081, 0.26, 0.003, 0.42, 0.169, 0.067, 0.2, 0.2, 0.2, 0.2, 0.1, 0.1]);
   const mood = Int8Array.from([1, -1, -1, -2, 0, 1, 0, 0, 0, 0, 0, 0]);
   const pHead = new Float64Array(nS * nP).fill(10);
-  const unrest = Float64Array.from([50, 0, 0, 90, 90]), loyal = Float64Array.from([0, 0.5, 0, 0, 0]);
+  const unrest = Float64Array.from([50, 0, 0, 90, 90]), loyal = Float64Array.from([0, 50, 0, 0, 0]);
   const m = interests.interestModel(tables, { arrays: { voice, mood, ruling: Int8Array.from([3, 0]), pHead, unrest, loyal, law: new Int8Array(32) } }, 0, statik);
   const sp = interests.splitGov(m);
   assert.equal(sp.lead.id, m.cards[3].id);   // the ruling group leads even while angry
