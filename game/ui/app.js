@@ -59,7 +59,7 @@ function speedDial() {
 /** The dock (V3 bottom-right): four large buttons and two small ones; these screens leave the rail. */
 const DOCK_BIG = Object.freeze(['building', 'laws', 'diplomacy', 'trade']);
 const DOCK_SMALL = Object.freeze(['paths', 'map']);
-/** Rail and dock buttons wear the gold navigation symbol (ui-nav-<screen>, the Buildings filter style); else the older painting, else the glyph. */
+/** Rail and dock buttons wear their navigation painting (ui-nav-<screen>, Victoria 3's rail style, one vibrant colour each); else the older painting, else the glyph. */
 const DOCK_ART = Object.freeze({ building: 'ui-dock-construction', laws: 'ui-dock-laws', diplomacy: 'ui-dock-diplomacy', trade: 'ui-dock-trade' });
 const navIcon = (ids, fallback, size) => icon(ids.find((id) => id && iconTier(id) === 'art') ?? fallback, { size });
 const screenIcon = (s, size, dock = false) => navIcon([`ui-nav-${s.id}`, dock && DOCK_ART[s.id], `ui-rail-${s.id}`], s.icon, size);

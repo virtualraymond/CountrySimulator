@@ -49,8 +49,8 @@
  "totals": {
   "images": 650,
   "files": 1828,
-  "bytes": 33183366,
-  "firstScreenBytes": 6236298
+  "bytes": 33188342,
+  "firstScreenBytes": 6241274
  },
  "images": [
   {
@@ -24185,7 +24185,7 @@
     1254,
     1254
    ],
-   "sourceHash": "252e69b79927cddc1313f92d0f96dad1a8a93f3f3341d1851d54ef3c0de8eb86",
+   "sourceHash": "c937d9852734480cff1af41ebb56eb6e1e74aed9ca8231433b9855d5536c6359",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24194,8 +24194,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-building-48.webp",
-     "bytes": 2152,
-     "hash": "11091f214444faf2b7a05926fa3670d4aa2638aa232e915a60261622ebaab36d"
+     "bytes": 1906,
+     "hash": "fbf230ea4509655c1680343e3b609c279cce5639296afaaf67ae8275c709541b"
     },
     {
      "use": "icon",
@@ -24203,8 +24203,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-building-96.webp",
-     "bytes": 4482,
-     "hash": "b32c7595e5aafb4db6cdb01e055a2c10a1824abaee34e523213c0e28800bd297"
+     "bytes": 4582,
+     "hash": "d3b20cf550b26ae0cfac0d47db7a4aeeae2891aed7df6b34a6af14031e9592f6"
     }
    ]
   },
@@ -24214,29 +24214,29 @@
    "alpha": true,
    "source": "uiicons/ui-nav-diplomacy.png",
    "sourceSize": [
-    1254,
-    1254
+    1262,
+    1246
    ],
-   "sourceHash": "4482e42652ef69162693734d489e5b89df0576094ddf370a4f05cb89d03ff996",
+   "sourceHash": "645a23b3d083d124b869c0942dd6911980d8c4f17a24ef1815ae66981f8df59b",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
      "use": "icon",
      "scale": 1,
      "width": 48,
-     "height": 48,
+     "height": 47,
      "file": "uiicons/ui-nav-diplomacy-48.webp",
-     "bytes": 1606,
-     "hash": "f89faceda5e73292a4fbf1d75e801e52cce8275734186a205fe2aa5e6c8bb0a5"
+     "bytes": 1614,
+     "hash": "96c032b3549771c0dd65a0d92f6b8c3f2532e4f49c97000238cb0f8ce8e9853d"
     },
     {
      "use": "icon",
      "scale": 2,
      "width": 96,
-     "height": 96,
+     "height": 95,
      "file": "uiicons/ui-nav-diplomacy-96.webp",
-     "bytes": 3348,
-     "hash": "00a82d94c6eb9cf5334af730768b23bb208e7a4cdf155ec20ef7a4c7c29be7e1"
+     "bytes": 3556,
+     "hash": "c49e13e48b983b100527cb05979dd090b012d8403fac28e7e04a1e5d924db6bd"
     }
    ]
   },
@@ -24246,29 +24246,29 @@
    "alpha": true,
    "source": "uiicons/ui-nav-freight.png",
    "sourceSize": [
-    1254,
-    1254
+    1262,
+    1246
    ],
-   "sourceHash": "856f97eb2d96450092aada2e11bceebf74ef054c109cde957126d07ed8c96905",
+   "sourceHash": "07c73d7931baded34bb70371bf12aed2ad992e4ca8974963a9f7e91b45d4c18d",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
      "use": "icon",
      "scale": 1,
      "width": 48,
-     "height": 48,
+     "height": 47,
      "file": "uiicons/ui-nav-freight-48.webp",
-     "bytes": 1802,
-     "hash": "7aa053456cc8d36ca5aeb8e45b016662b7b2a772632bc6f40cecf3123afb1a4e"
+     "bytes": 1902,
+     "hash": "e9709fa686c974501acc738e18df449208a8ad39cd2bb8833b1c0e1e49ea3078"
     },
     {
      "use": "icon",
      "scale": 2,
      "width": 96,
-     "height": 96,
+     "height": 95,
      "file": "uiicons/ui-nav-freight-96.webp",
-     "bytes": 4312,
-     "hash": "b9dab2e280fead35753fa6b6b197e48407b25e1da2074838acd2f7f7007e9d96"
+     "bytes": 4606,
+     "hash": "40bb52ee6e7064930f2dfb4094aeddc1779fa5a3affbbaa13c754506e89070a7"
     }
    ]
   },
@@ -24281,7 +24281,7 @@
     1254,
     1254
    ],
-   "sourceHash": "a0e6769b11be754e7e363b983bc3feef8fcdc40dec60026c722cd179a29a2f9c",
+   "sourceHash": "a30eecf8e86a8a6f1397efee02b8586fe2909721bfad959fd55ae7a9c82bde71",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24290,8 +24290,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-gazette-48.webp",
-     "bytes": 1442,
-     "hash": "efb98ff4cbbe9858476fded36f96f221f76257dd20de9f96996c2ee5d60bf437"
+     "bytes": 1740,
+     "hash": "1218d94f328e1674ca78d273a6ba5b4051c7583a53ef361126c8f79f2b6937c7"
     },
     {
      "use": "icon",
@@ -24299,8 +24299,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-gazette-96.webp",
-     "bytes": 2584,
-     "hash": "bde5552a387d4858fed13800488d7b5225c835a1fdf45e7f07ce54caa5f2d0b1"
+     "bytes": 4238,
+     "hash": "251f588374fc0c75be49b1a4aaf0ff3eddc2f6e56d65c06a08fae551f286c129"
     }
    ]
   },
@@ -24313,7 +24313,7 @@
     1254,
     1254
    ],
-   "sourceHash": "23bc3cd14e7a829f0e1a475b53bf26b223e516ecfab036033ea7c30f65d4bf0d",
+   "sourceHash": "cc2398e3c3c2ca59193d60a334edc3cc1f6b9910fc5f983083afb82d79f02626",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24322,8 +24322,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-laws-48.webp",
-     "bytes": 1910,
-     "hash": "1d747eaa23aca2b71cca14b101544e847d397cd4f2e054b9e50ea945d7ffc12e"
+     "bytes": 2112,
+     "hash": "42bfc2bb676b3fc3b1f5969272680662d15b65ccc78169908ea63b63a6b8ce89"
     },
     {
      "use": "icon",
@@ -24331,8 +24331,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-laws-96.webp",
-     "bytes": 4300,
-     "hash": "e0e17f0c599802dfdd95c320cb81a75eb8a2bccd954e913247c77e18269e3b46"
+     "bytes": 4960,
+     "hash": "55d3d72cc191b74ab19af643f8a5d21f3d40a4f03acc9efe7ec1e6da1dd0e1ee"
     }
    ]
   },
@@ -24345,7 +24345,7 @@
     1254,
     1254
    ],
-   "sourceHash": "5bb1acebee4bb10dfdc1faac6fcba2fa1db269d4d29a0136b29223f4a8c1ba86",
+   "sourceHash": "0bb7ff36067ddace5c69a1c16b7842534cb9dc628a7da1e73adc82064ac0b0f1",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24354,8 +24354,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-log-48.webp",
-     "bytes": 1788,
-     "hash": "d21f8bdd76b6ea1dc30208a73c6a5e16057674d34dedf324de74c4f725c8e209"
+     "bytes": 1970,
+     "hash": "1abeb9545cf25dc437ab15903d5989a7e94f9c2b659c281eaa65874df9bac5a6"
     },
     {
      "use": "icon",
@@ -24363,8 +24363,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-log-96.webp",
-     "bytes": 4288,
-     "hash": "14a5f7dab2045b3e0bd23ce88f908bb04a4ac8ee625c3adb4e2b349acb5891a6"
+     "bytes": 4604,
+     "hash": "f77043df8ed5bdf6c45fa3443f5aacb2dc6d9c798d0c83a6fb9bdebf5398aa4e"
     }
    ]
   },
@@ -24374,29 +24374,29 @@
    "alpha": true,
    "source": "uiicons/ui-nav-map.png",
    "sourceSize": [
-    1312,
-    1199
+    1254,
+    1254
    ],
-   "sourceHash": "460a3bea3dd5d23169547db5f12b3e50d1a5943197e51e1a6e0b1c9ea0ba156b",
+   "sourceHash": "1b67b7974b5ab69a17bc67f2716bc33ee75ed7958d4e573f8092e39cbecbabb0",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
      "use": "icon",
      "scale": 1,
      "width": 48,
-     "height": 44,
+     "height": 48,
      "file": "uiicons/ui-nav-map-48.webp",
-     "bytes": 1568,
-     "hash": "40fe9092d12c7cdb9ee4008339b1bbbdf62fd01bb5732c7a1173870f8f4e2c4a"
+     "bytes": 1890,
+     "hash": "a8f0bb72b21972a7bbb76798e80ba4057251c4ca75f9f546d1d90581f96879e0"
     },
     {
      "use": "icon",
      "scale": 2,
      "width": 96,
-     "height": 88,
+     "height": 96,
      "file": "uiicons/ui-nav-map-96.webp",
-     "bytes": 3182,
-     "hash": "fba87e4e742ed01a97248fd8a30ac2906134a92ef9968aa0c3baa84138a07118"
+     "bytes": 4158,
+     "hash": "c4d0d3e656e119278b62e18919fb87e4119eb86b1f6bf9bfebfc637bfcf7e1c8"
     }
    ]
   },
@@ -24409,7 +24409,7 @@
     1254,
     1254
    ],
-   "sourceHash": "80e1fe5630d2e49bde7b9eba2f00c6e15a6995084ffccaac2a77321bbc2dbfa8",
+   "sourceHash": "bc34ccaf4ef93a3286e5ffdd862b51aab020aa0fd6bd9f0d4b4b65d806ac5a14",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24418,8 +24418,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-market-48.webp",
-     "bytes": 1968,
-     "hash": "8e76e62551bdcdcb086a3e12f8978844105577dd1804f03754db8f746eace044"
+     "bytes": 2238,
+     "hash": "68dd4421e3eef61eee573d45af4d7470e0e8b8fb0f84185c891f1207cbbf2cdc"
     },
     {
      "use": "icon",
@@ -24427,8 +24427,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-market-96.webp",
-     "bytes": 4206,
-     "hash": "86b653d31996ce7bdc6b146712a8037dabff1693b54ac4ea50bc979ea82a01f6"
+     "bytes": 5426,
+     "hash": "f18beaed8d0438b5080882c324f0f0b8bf3d225b1cf464973c5c697545a99f29"
     }
    ]
   },
@@ -24441,7 +24441,7 @@
     1254,
     1254
    ],
-   "sourceHash": "dae87b10680c996cbc0c942eae1132a1e61f7daa5690b7f2d15d9d407440add2",
+   "sourceHash": "e4deb51def7186ba774866b45d7a644611f2e2c7726703a065c2188547139153",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24450,8 +24450,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-money-48.webp",
-     "bytes": 1440,
-     "hash": "99ca213f7a9b563b457da8906daa52df18aacca3f84d35f6b43c1c7ff8ac6ab7"
+     "bytes": 1476,
+     "hash": "fb0750fee0e282edc001c375a0a1403dd0607fb0573eaf74e5546df0d1da9102"
     },
     {
      "use": "icon",
@@ -24459,8 +24459,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-money-96.webp",
-     "bytes": 3090,
-     "hash": "ffdd905abe0fff1fc0e1661736d96ad6c350cc463500f4281b06b627e8b56c23"
+     "bytes": 3272,
+     "hash": "47c75b9862c2228e335c47897296dedfb121e76f5541c95b15a1db68a13fbb1c"
     }
    ]
   },
@@ -24473,7 +24473,7 @@
     1254,
     1254
    ],
-   "sourceHash": "c0e24a47385de0e718c4e812b8172af00573efed81332441de129711e37eb2fc",
+   "sourceHash": "539daa2601f4dd8ba7d67b72f22154aa7f27a9d05145865fae01e926d88b552d",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24482,8 +24482,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-overseas-48.webp",
-     "bytes": 2356,
-     "hash": "be31c73dceb9aa19491ddec77d01de958fddc5a70a928d4af66824c754c06f41"
+     "bytes": 2186,
+     "hash": "14371f64d3d615d1b2c255b472964444ef5609a7ea67ba43c8e1b0570208e9a7"
     },
     {
      "use": "icon",
@@ -24491,8 +24491,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-overseas-96.webp",
-     "bytes": 5408,
-     "hash": "322149d60ba6d42b4e898925d25fd6b224d2f6154377b23e01b153558024e0eb"
+     "bytes": 5326,
+     "hash": "7a9b1660d1e31b5873dddd1cf86099283ff2237e08c941497bf57e2e021ffdd2"
     }
    ]
   },
@@ -24505,7 +24505,7 @@
     1254,
     1254
    ],
-   "sourceHash": "9f0ef93837fc67acf4b4f6917655b02e78711d122adfcdf177963d571696f2c2",
+   "sourceHash": "a28230521a265d90f34a2d72f6c8a64af544ba5165714b94ed84833444c28a12",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24514,8 +24514,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-paths-48.webp",
-     "bytes": 1428,
-     "hash": "5e822077c2141f929143b2f770c7aea8d1eb43a76996cc86ad6c24a076bc87f8"
+     "bytes": 1472,
+     "hash": "f60c97512b0336d613e01e8b813f4e7c6c5ec62f56420d4870f9e372ebd8c036"
     },
     {
      "use": "icon",
@@ -24523,8 +24523,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-paths-96.webp",
-     "bytes": 2752,
-     "hash": "acb0c579ecb09a46d8ef7776b4972473e9f088584562b2067afbb9976159801a"
+     "bytes": 3034,
+     "hash": "da426ef6b742cb96f13db4679e506058ec94ac36e4df8f4398a94c1ca73205a6"
     }
    ]
   },
@@ -24537,7 +24537,7 @@
     1254,
     1254
    ],
-   "sourceHash": "43092ed3e00e6ef5d19cdb68007e845637ece7bd5ca67096918918939235a566",
+   "sourceHash": "403848e1275fd9220c5a403c709f39cc1c1d5a88081eb67964dbdb4923b8912d",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24546,8 +24546,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-population-48.webp",
-     "bytes": 1790,
-     "hash": "30c99e5121bd4d0f48f12529982547adf2a9ab6c7bffe5e756c14ec687f1768c"
+     "bytes": 2036,
+     "hash": "832b63420fdabeaa1128c424533c079439ef7616e4538536ff5af1657fa44168"
     },
     {
      "use": "icon",
@@ -24555,8 +24555,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-population-96.webp",
-     "bytes": 3946,
-     "hash": "7d70e494d5eeeb816156bc39cba5c26f967c5dd247de8f813782c2c94cd6eff2"
+     "bytes": 5118,
+     "hash": "cf265353d7bb706482173be57e45db8792e6c275f96e1a7360f573fd7cc77c9d"
     }
    ]
   },
@@ -24569,7 +24569,7 @@
     1254,
     1254
    ],
-   "sourceHash": "8c2ce85f1334bfea8165568425e6a3fa38591a85a732acfa6e5c44aec07243d1",
+   "sourceHash": "cc502f34c9d0b471e4d9c8514af2edb3394f127218f25fde42434a1da1aed738",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24578,8 +24578,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-radicals-48.webp",
-     "bytes": 1674,
-     "hash": "c464c895160c8da9a38cf5b0fd0d114448a4be7c2de439ed7b011bf0746791e8"
+     "bytes": 1334,
+     "hash": "fcb323a44d3803dbbb42a742ca6aeedbb63796e2275aa5118224c1af09172637"
     },
     {
      "use": "icon",
@@ -24587,8 +24587,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-radicals-96.webp",
-     "bytes": 3718,
-     "hash": "d45a152399e873d51c299ad73a78f6ce41984c9e9be2eac747810f1e6cbfa67a"
+     "bytes": 3116,
+     "hash": "80b85831bd7ff52b69067a29f20caaf38be323f6a5a3a1ffc9c50da4c4109189"
     }
    ]
   },
@@ -24601,7 +24601,7 @@
     1254,
     1254
    ],
-   "sourceHash": "77d5f5105a2490ce3961d12238ba98d5436987cd5ccaed33de70b35054f82bc0",
+   "sourceHash": "8204b48e7ace9f8fbd93d4deeea24620d9ff6349299c4fcde274dc3b98e62733",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24610,8 +24610,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-saves-48.webp",
-     "bytes": 1316,
-     "hash": "0f00fcd763ab2567a12c5255e54690529f34bb183e893de1986044811a5ff6b7"
+     "bytes": 1446,
+     "hash": "2795cbd68502fa53ff703e991d041f067b59be6ca134710b26c7beebe564b60e"
     },
     {
      "use": "icon",
@@ -24619,8 +24619,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-saves-96.webp",
-     "bytes": 2854,
-     "hash": "0ef19a5cc77b58b15e4770096cd16581eff85712fa37236d07f2621982f5acf5"
+     "bytes": 3108,
+     "hash": "1532713fad3bdfab70c91d4bb1bf4aecc3b917f18066ef5c81cdc8a67ab7de95"
     }
    ]
   },
@@ -24633,7 +24633,7 @@
     1254,
     1254
    ],
-   "sourceHash": "f52528525f78f9fc8ba7e919a5d94d35e52e14e87c2d4a789345849ea9c895ed",
+   "sourceHash": "f78cadc0bb66411ee26232fc7675e3c4aa61c2f66a6ced8de141501d9d0493ca",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24642,8 +24642,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-settings-48.webp",
-     "bytes": 2306,
-     "hash": "789f2f25747f2b0c07dd081b181b61f1b1784971a5e5a8acab3e1988e88a9648"
+     "bytes": 1864,
+     "hash": "b032b732b3abc8264fe01888b18b6d70b1878bba7bb76e7b87e02f4dc900eae9"
     },
     {
      "use": "icon",
@@ -24651,8 +24651,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-settings-96.webp",
-     "bytes": 4880,
-     "hash": "b0d62b779fafb150e5e367472abe1ec1a6eff35f41fb2dfaec009ae7a4e41d45"
+     "bytes": 4170,
+     "hash": "44528f8acaaa90fe4558b66155236973c9a8f39f674391452214bd7fdb04f8c0"
     }
    ]
   },
@@ -24665,7 +24665,7 @@
     1254,
     1254
    ],
-   "sourceHash": "746bcb67fae26c1663a6d230256f15384ad5436c853497264b22a84715eadb83",
+   "sourceHash": "15a94691721d175f5b8746f97a18314b34c9e061bfea273f45bf94b4db9fcd42",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24674,8 +24674,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-setup-48.webp",
-     "bytes": 1638,
-     "hash": "bd841162739873c35a2417f822145e9268725d22939f6f635d508dba5c50be89"
+     "bytes": 1732,
+     "hash": "a43e5a46d9f77815e1cc397e4deb1ab4334ba1e5b6fce9a3b60ba2b81d10f704"
     },
     {
      "use": "icon",
@@ -24683,8 +24683,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-setup-96.webp",
-     "bytes": 3730,
-     "hash": "39209aed4d5fedc8397d6deaf2a25a0900c14c81c08d4115e2fd092ba01fb606"
+     "bytes": 3970,
+     "hash": "5bafef0c3cde0d6a4eff6696bf0db0e001dbe2501975f2b341bb53ef49fe3d4f"
     }
    ]
   },
@@ -24697,7 +24697,7 @@
     1254,
     1254
    ],
-   "sourceHash": "ba3c72dd0340fffa71a723f13a88cb115f8f0605a3908ab0e0698c61c47e1ad2",
+   "sourceHash": "72ec48855ca1545783039091a401aa4059f9c7e7d8b8f93d559c9088e124b169",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24706,8 +24706,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-state-48.webp",
-     "bytes": 1680,
-     "hash": "5b34d243079f186c2c377b51a87d9048a2fe9a9e0bef71305839b6a671742d86"
+     "bytes": 1744,
+     "hash": "d03ef6cd815395a54fd6981274e809ba7e970ac1d2ba631a42ba7ee94f1035c7"
     },
     {
      "use": "icon",
@@ -24715,8 +24715,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-state-96.webp",
-     "bytes": 3378,
-     "hash": "693fc236b37f1ec3f87721ea85a6342545132d10a048ab130cf83ba5065bca70"
+     "bytes": 4430,
+     "hash": "eaea1c7c264f4005b17307afbc46e9213d51ce09af828acef9d78707ca14f3b0"
     }
    ]
   },
@@ -24729,7 +24729,7 @@
     1254,
     1254
    ],
-   "sourceHash": "bc0992b53ec5eebe95765058a758fe4ae2ac7079ddeb214c460a2be819ba00b1",
+   "sourceHash": "e8f1a7cc10fa9fcd5bf5007433b5e22beede0c3809ac4b8c099ac9a3fe21404c",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24738,8 +24738,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-techtree-48.webp",
-     "bytes": 1786,
-     "hash": "51fc3e1834acb0ec61f160a8ed580112988516c36813fb3f40232ff9b5e2f402"
+     "bytes": 1498,
+     "hash": "f3aee2b69d6dbe9cfa9df6b9402c9c4c5a5cb35768755be83f0d97f8874086bc"
     },
     {
      "use": "icon",
@@ -24747,8 +24747,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-techtree-96.webp",
-     "bytes": 3790,
-     "hash": "0099abf8bc66c632cf50105ec8308134f6a00ef10aab152179fb800d35e37f32"
+     "bytes": 3254,
+     "hash": "d6e21b3548cac10b7395673ae8bd85cf97118cdab06a3f1d53d178794e9ad212"
     }
    ]
   },
@@ -24761,7 +24761,7 @@
     1254,
     1254
    ],
-   "sourceHash": "f6fe951598d8afe8672c501c3034060416cfe4b8e80daf688b685a5afdd3408b",
+   "sourceHash": "0523d1260b779f381da570e74cc4d82af9b098f54a44288ef947cd5ef96dbbd8",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24770,8 +24770,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-trade-48.webp",
-     "bytes": 2244,
-     "hash": "d1265669032ef77528cc7bf025a557421b8527ae4554e0136402301373cdf9e2"
+     "bytes": 2382,
+     "hash": "cd1adbea7648f7499f7f52c6c43c15655dc44ef062c70a16c279c8ca9370d7ba"
     },
     {
      "use": "icon",
@@ -24779,8 +24779,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-trade-96.webp",
-     "bytes": 5444,
-     "hash": "5980526faa0bdcdcde467b0cf0b694ae3ae59dd66b9e4fde1511cd22578de99a"
+     "bytes": 6052,
+     "hash": "2b6eef7b27dda1c79ee0b6667c255545a8e5dbf2b35d7f1335836c07c08d2d39"
     }
    ]
   },
@@ -24793,7 +24793,7 @@
     1254,
     1254
    ],
-   "sourceHash": "55dd6c0891e808248c5612fc86e46b456da88ec8b4391eb07dc544768511253b",
+   "sourceHash": "dd804a991506856ac8ab6d885eb8df9c9c9ff103a5053c971754b31bd3461b4b",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24802,8 +24802,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-verdict-48.webp",
-     "bytes": 2356,
-     "hash": "65dded715d782dea56e7d11b23cfbb9bcc3cd988f9f61b0a569d41ae0f657cf2"
+     "bytes": 2212,
+     "hash": "3f40d925c597ac786d20d20a4f544c88cb725e711fbd06c4876461f76cee2fd2"
     },
     {
      "use": "icon",
@@ -24811,8 +24811,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-verdict-96.webp",
-     "bytes": 5602,
-     "hash": "f4ba3bfb61ea5da6283416887a834eea7db55d69935f827f41f7af52ab31496b"
+     "bytes": 5548,
+     "hash": "cde69c983f632ad8cd89c670003287df940e5a43cb203b40b8324bfb383357d7"
     }
    ]
   },
@@ -24825,7 +24825,7 @@
     1254,
     1254
    ],
-   "sourceHash": "89d17f71ee444653274c3d2f339f8f0bf22b0bc32b39cf3ac320b6285e9b8c7a",
+   "sourceHash": "fec3e59ba821fb180d61e4b57ce22e834379758267c38bf015a4bb1745d5b4f4",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24834,8 +24834,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-why-48.webp",
-     "bytes": 2068,
-     "hash": "eb94464dea41780cbc7977c6026af29498fb703b49eae9d96929b88bc46d9876"
+     "bytes": 1330,
+     "hash": "b6b822cc0a45a13176f90ea14b448accca30f7f61139d8939b69d40f8bf06faf"
     },
     {
      "use": "icon",
@@ -24843,8 +24843,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-why-96.webp",
-     "bytes": 4542,
-     "hash": "1a7641f4aa8b108865e072179d97ee6d531deeb9e491d4bb7ce713b30dc24407"
+     "bytes": 2988,
+     "hash": "cf48c2e6ba1312adff7b13f29844b3a272f72bee98d802e6c67bea6267a6d4e6"
     }
    ]
   },
@@ -24857,7 +24857,7 @@
     1254,
     1254
    ],
-   "sourceHash": "0f64fe786ecc48f32d15012b60b677dbe193aea5dec345abfa70c47d2e06b2b5",
+   "sourceHash": "7bd075a7f1c7af39ce7d73427e86d7fb4be6ef6321cb7432bdbdb28e48086cee",
    "settings": "07ddc9cb76b80733",
    "files": [
     {
@@ -24866,8 +24866,8 @@
      "width": 48,
      "height": 48,
      "file": "uiicons/ui-nav-workforce-48.webp",
-     "bytes": 2310,
-     "hash": "b15febe1d76b6fc39865b19acafdb7385942b45c50c777d69a13c1b161f8c5b2"
+     "bytes": 2160,
+     "hash": "112f649dfc3b2471b6b05cd3deb6d325fedbe96498bf14422e362b97e1b8e416"
     },
     {
      "use": "icon",
@@ -24875,8 +24875,8 @@
      "width": 96,
      "height": 96,
      "file": "uiicons/ui-nav-workforce-96.webp",
-     "bytes": 5058,
-     "hash": "ce9418c69bf504d4babbb6f331f7d8c4de61b432bc04cf42fcadb77e2c6b13cf"
+     "bytes": 4738,
+     "hash": "75f7635b30e8b9f72b1453ca7bcc6d5ebdd68b59949bcda6650f0d144f5f32cb"
     }
    ]
   },

@@ -1,5 +1,5 @@
 """Paint the remaining icons with Codex image generation, in the style of each family's existing paintings.
-Families: ui (small interface icons, ui-ic-<id>, category uiic at 32/64 px, replacing the vector drawings, line drawings and glyphs),
+Families: ui (small interface icons, ui-ic-<id>, category uiic at 32/64 px; nav, the rail and dock buttons ui-nav-<screen>, replacing the vector drawings, line drawings and glyphs),
 ig (interest-group emblems), pf (profession figures). Each family reuses the prompt that painted its existing
 members (masters manifest) and attaches a sheet of eight of them as the style reference.
 Usage: python tools/art/gen_icons.py [family:id ...]   (no args = every icon without a master yet)
@@ -27,6 +27,7 @@ FAM = {
            "TRANSPARENT background, square, no text, no letters, no numbers (except a symbol the object names as the only one allowed), no "
            "border, no frame, no plate or disc behind it, no drop shadow on the ground. Match the attached sheet of icons in rendering, "
            "lighting and detail only, NOT in colour, and paint only the new object. Object: "),
+    "nav": None,   # filled below: the ui style, for the rail and dock buttons (ui-nav-<screen>, 48/96 px with the top-bar icons)
     "ig": ("ig-", "emblems", ["ig-ind", "ig-land", "ig-work", "ig-exchange", "ig-grange", "ig-leagues", "ig-millmasters", "ig-squires"],
            "a painted circular emblem medallion for an original 19th-century strategy game, oil-painting style, brass rim, centred, on a "
            "FULLY TRANSPARENT background, square, no text, no letters. Match the attached sheet of medallions in rim, rendering and "
@@ -39,6 +40,18 @@ FAM = {
            "lighting, but paint only the new person. Person: "),
 }
 
+# Rail and dock buttons follow Victoria 3's own rail and dock buttons (reference: crops of them from Raymond's screenshots);
+# the game draws the slate enamel disc and brass rim, so the painting is the object alone, each in its own vibrant colour.
+FAM["nav"] = ("ui-nav-", "uiicons", [],
+              "a navigation button symbol for an original 19th-century grand-strategy game. STYLE: match the attached reference of "
+              "Victoria 3's left-rail and dock buttons exactly in look: ONE small painted object, softly modelled like a miniature "
+              "gouache illustration, matte surfaces, gentle light from the upper left, clean simple shapes, a bold readable silhouette "
+              "at 24 pixels, slight three-quarter or front view, centred and filling about 80% of the frame. Paint ONLY the object: no "
+              "disc, no circle, no rim, no button, no plate behind it, on a FULLY TRANSPARENT background, square, no text, no letters, "
+              "no numbers. COLOUR: VIBRANT Victorian-era pigments, clear and jewel-like rather than muted; the object carries its own "
+              "signature colour, so every button differs from its neighbours. Object: ")
+NAV_REF = [r"C:/Users/virtu.RAYMONDPC/OneDrive/Desktop/Kingdom Simulator/design/v3-reference/crops/rail.png",
+           r"C:/Users/virtu.RAYMONDPC/OneDrive/Desktop/Kingdom Simulator/design/v3-reference/crops/dock.png"]
 REF_FOLDER = {"ui": "uiicons"}   # the ui family's reference paintings live with the top-bar icons
 
 S = {"ui": {
@@ -141,6 +154,29 @@ S = {"ui": {
  "st-short-staff": "a worker's flat cap hanging on an empty wooden chair",
  "filter-all": "three enamel tokens fanned out: a circle, a square and a diamond",
  "title": "a thick leather ledger book with brass corners and a ribbon bookmark, closed",
+}, "nav": {
+ "map": "a partly unfolded map with a small compass rose on it (meaning: the map)",
+ "state": "a town hall with a central clock tower (meaning: one state and its towns)",
+ "building": "a factory with a sawtooth roof and one tall smoking chimney (meaning: buildings)",
+ "market": "a market stall with a striped awning over stacked crates (meaning: the market)",
+ "trade": "balance scales with a crate on one pan and a coin on the other (meaning: trade)",
+ "freight": "a horse-drawn covered freight wagon seen from the side (meaning: freight and transport)",
+ "overseas": "a three-masted sailing ship on a small wave (meaning: overseas markets)",
+ "money": "a stack of coins beside a closed ledger book (meaning: the budget)",
+ "workforce": "a hammer crossed with a spade (meaning: workers and jobs)",
+ "population": "three head-and-shoulder busts of people side by side, the middle one in front (meaning: population)",
+ "radicals": "a raised clenched fist holding a burning torch (meaning: radicals and unrest)",
+ "laws": "a judge's gavel lying across a rolled law scroll (meaning: laws and politics)",
+ "diplomacy": "two hands clasped in a handshake (meaning: diplomacy)",
+ "techtree": "a light bulb with a small gear wheel at its base (meaning: technology)",
+ "verdict": "a laurel wreath tied with a ribbon (meaning: the final verdict and rank)",
+ "paths": "a signpost with two arms pointing different ways (meaning: national paths)",
+ "why": "a magnifying glass (meaning: why things happen)",
+ "log": "an open ledger book with a quill pen resting on it (meaning: the log of decisions)",
+ "gazette": "a folded newspaper (meaning: the gazette)",
+ "saves": "a closed iron-bound strongbox chest (meaning: saved games)",
+ "setup": "a pair of drafting compasses opened over a small sheet (meaning: a new game)",
+ "settings": "a gear wheel with a small wrench across it (meaning: settings)",
 }, "ig": {
  "petty_bourgeoisie": "a striped shop awning over a small shop front with a brass shop bell (petite bourgeoisie)",
  "armed_forces": "two crossed cavalry sabres over an officer's shako with a plume (armed forces)",
@@ -173,7 +209,14 @@ COLOUR = {
  "own-private": "chrome orange", "own-state": "mauveine purple", "st-losing": "scarlet", "st-mothballed": "slate lavender",
  "st-running": "emerald green", "st-short-inputs": "burnt orange", "st-short-staff": "cobalt blue",
  "filter-all": "three colours, one per token: crimson, emerald and cobalt",
- "reserve": "viridian green", "hurdle": "scarlet", "title": "crimson",
+ "reserve": "viridian green",
+ "nav:map": "ultramarine", "nav:state": "teal", "nav:building": "vermilion", "nav:market": "chrome yellow",
+ "nav:trade": "turquoise", "nav:freight": "burnt orange", "nav:overseas": "ultramarine", "nav:money": "emerald green",
+ "nav:workforce": "chrome orange", "nav:population": "magenta", "nav:radicals": "scarlet", "nav:laws": "mauveine purple",
+ "nav:diplomacy": "cerulean blue", "nav:techtree": "chrome yellow", "nav:verdict": "malachite green", "nav:paths": "viridian green",
+ "nav:why": "indigo", "nav:log": "ruby red", "nav:gazette": "turquoise", "nav:saves": "amber",
+ "nav:setup": "cobalt blue", "nav:settings": "slate violet",
+ "hurdle": "scarlet", "title": "crimson",
 }
 
 
@@ -183,6 +226,12 @@ def ref_path(fam):
 
 def make_ref(fam):
     from PIL import Image
+    if fam == "nav":   # the rail crop beside the dock crop on one sheet
+        rail, dock = (Image.open(p).convert("RGB") for p in NAV_REF)
+        rail = rail.resize((rail.width * 1100 // rail.height, 1100))
+        sheet = Image.new("RGB", (rail.width + dock.width + 20, 1100), (40, 48, 60))
+        sheet.paste(rail, (0, 0)); sheet.paste(dock, (rail.width + 20, 400))
+        sheet.save(ref_path(fam)); return
     names = FAM[fam][2]
     sheet = Image.new("RGBA", (4 * 320, 2 * 320), (40, 48, 60, 255))
     for i, n in enumerate(names):
@@ -197,7 +246,8 @@ def dest(fam, t):
 
 
 def prompt(fam, t):
-    tint = f". Signature colour: {COLOUR[t]}, the dominant colour of the object (enamel, paint, glass or cloth where it is not naturally that colour)" if fam == "ui" else ""
+    c = COLOUR.get(t) if fam == "ui" else COLOUR.get(f"nav:{t}") if fam == "nav" else None
+    tint = f". Signature colour: {c}, the dominant colour of the object (enamel, paint, glass or cloth where it is not naturally that colour)" if c else ""
     return HEAD + FAM[fam][3] + S[fam][t] + tint
 
 
