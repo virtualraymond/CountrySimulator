@@ -419,11 +419,12 @@ export const recipeOfType = (tables, id) => recipeOf(tables, { type: id });
  * live building of the type (new levels join it, firms.addLevels), else the method a new building opens on (openingMethod).
  * Owners value a level, and the forecast counts it, by what it will make, not by the type's first method (Raymond, 18 Dec 2026).
  * live: the live building's index when the caller knows it (-1: none); omitted, it is looked up.
+ * open: an openMixes memo (many asks while techs, laws and principles stay put); same answer without it.
  */
-export function levelRecipe(world, tables, type, s, live) {
+export function levelRecipe(world, tables, type, s, live, open = null) {
   const b = live ?? firms.liveRecord(world, type, s);
   if (b >= 0) return recipeOf(tables, world.buildings[b]);
-  const m = openingMethod(world, tables, world.states.nation[s], type, s);
+  const m = openingMethod(world, tables, world.states.nation[s], type, s, open);
   return (m != null && recipeById(tables, m)) || recipeOfType(tables, type);
 }
 
@@ -436,10 +437,10 @@ export const siteRecipe = (world, tables, site) => levelRecipe(world, tables, si
  * building, or per type x state when a new building would open. Same answers as levelRecipe / siteRecipe.
  */
 export function recipeMemo(world, tables) {
-  const live = firms.liveIndex(world), memo = new Map();
+  const live = firms.liveIndex(world), memo = new Map(), open = openMixes(world, tables);
   const level = (type, s, pref = null) => {
     const b = live(type, s, pref), k = b >= 0 ? b : type + '|' + s;
-    if (!memo.has(k)) memo.set(k, levelRecipe(world, tables, type, s, b));
+    if (!memo.has(k)) memo.set(k, levelRecipe(world, tables, type, s, b, open));
     return memo.get(k);
   };
   return { level, site: (site) => level(site.type, site.state, site.bOpen) };
@@ -1089,6 +1090,7 @@ export function candidates(ctx, n, h = n) {
   const fc = world.markets?.pe && world.flows?.made && tables.goods ? makeBook(ctx, h) : null;
   Object.defineProperty(out, 'fc', { value: fc });
   let nDem = null;
+  const openM = openMixes(world, tables);
   const nd = () => (nDem ??= nationDemand(ctx, h));
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== h) continue;
@@ -1097,7 +1099,7 @@ export function candidates(ctx, n, h = n) {
     for (let t = 0; t < nT; t++) {
       const row = rows[t];
       if (!buildable(world, tables, n, s, row)) continue;
-      const r = levelRecipe(world, tables, row.id, s, liveIdx[s * nT + t]), o = mainOut(r);   // the method the level will run
+      const r = levelRecipe(world, tables, row.id, s, liveIdx[s * nT + t], openM), o = mainOut(r);   // the method the level will run
       if (!o) continue;
       if (row.id === rail.RAIL_TYPE && world.legs && rail.bulkPerLevel(tables) > 0) {   // P10 rail lines: one candidate per leg at s, valued by its gap
         railCandidates(ctx, s, row, r, confK, wage, need, out);
@@ -1667,15 +1669,31 @@ export function switchCandidates(ctx, n, need) {
  * open to n there (techs, gates, river), the one that earns most at this week's prices and wages; null without a methods table.
  * Opening is a decision point like a tech unlock (Raymond 18 Dec 2026): after it the building moves up only when a tech is learned.
  */
-export function openingMethod(world, tables, n, type, s) {
+export function openingMethod(world, tables, n, type, s, open = null) {
   if (!tables.methods?.rows?.length) return null;
+  const ok = open ? open(n, type) : null;
   let best = null, bestM = -Infinity;
   for (const a of methodsOf(tables, type)) {
-    if (mixLock(world, tables, n, a.id, s)) continue;
+    if (ok ? !ok.has(a.id) || (needsRiver(tables, a.id) && !hasRiver(tables, s)) : mixLock(world, tables, n, a.id, s)) continue;
     const m = marginWeek(world, tables, s, a.recipe);
     if (m > bestM) { best = a.id; bestM = m; }
   }
   return best;
+}
+
+/**
+ * openMixes(world, tables) -> open(n, type): the Set of type's mix ids nation n may run anywhere (mixLock with no state), worked
+ * out once per nation x type (speed, 19 Dec 2026). mixLock's river check comes last, so open here and the state's river test
+ * give mixLock's answer for that state. Valid while no tech, law or principle changes: one caller's pass over the world.
+ */
+export function openMixes(world, tables) {
+  const memo = new Map();
+  return (n, type) => {
+    const k = n + '|' + type;
+    let ok = memo.get(k);
+    if (!ok) memo.set(k, ok = new Set(methodsOf(tables, type).filter((a) => !mixLock(world, tables, n, a.id)).map((a) => a.id)));
+    return ok;
+  };
 }
 
 /** ownersRetool(world, tables, n, bd) -> building bd is nation n's owners' to retool: open, staffed capacity, not a plot, held or
