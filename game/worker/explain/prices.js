@@ -1,6 +1,7 @@
 // Explain entries: prices and markets (P9 s.5.2 rows price, sprice, ration, glut). Read-only.
 
 import { line, info, ledger, idx } from './lines.js';
+import { ordersRows } from '../orders.js';
 import { listServices } from '../../core/state.js';
 import { fxRate, FX_FEE } from '../../core/trade/tariffs.js';
 import { TRADE, nationOfEnd, isRegionEnd, regionOf } from '../../core/trade/traders.js';
@@ -265,4 +266,36 @@ function plevelEntry(env, args, id) {
     hint: `Prices at ${cap} against normal 1836 prices, each good weighted by how much your people and buildings want of it. Services are not in it.` };
 }
 
-export const EXPLAIN = { plevel: plevelEntry, price: priceEntry, sprice: spriceEntry, ration: rationEntry, glut: glutEntry, oprice: opriceEntry };
+// Saves keep state totals even when the last week's individual orders aren't available.
+function marketOrders(env, [side, gid], id) {
+  const { world: w, tables: t } = env.sim, sell = side === 'sell', services = listServices(t);
+  const k = services.findIndex(r => r.id === gid), service = k >= 0;
+  const i = service ? k : idx(t, 'goods', gid), axis = service ? services : t.goods.rows;
+  const name = (service ? t.services?.rows[k] ?? t.goods.rows[services[k].good] : axis[i]).name ?? gid;
+  const market = service ? w.services : w.markets, values = sell ? market.supply : market.demand;
+  const states = [];
+  for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === env.me) {
+    const q = values[s * axis.length + i];
+    if (q > 0) states.push(line('state' + s, t.states.rows[s].name ?? t.states.rows[s].id, 'state', q));
+  }
+  const value = states.reduce((a, r) => a + r.value, 0);
+  const o = ordersRows(w, t, env.orders, service ? ~i : i, env.me);
+  const labels = { pops: ['Pop Needs', 'people'], sites: ['Construction sites', 'crane'], store: ['State stores', 'basket'],
+    imports: ['Trade routes in', 'ship'], exports: ['Trade routes out', 'ship'], freight: ['Trade routes', 'wagon'] };
+  const detailed = o.week != null && Math.abs(o[side + 'Total'] - value) <= 1e-9 * Math.max(1, value);
+  const parts = detailed ? o[side].map((r, j) => {
+    const [label, icon] = labels[r.kind] ?? (r.kind === 'building'
+      ? [r.type === 'plots' ? 'Subsistence Farming' : t.buildings.rows.find(b => b.id === r.type)?.name ?? r.type, 'factory']
+      : [{ 3: 'Owners', 4: 'State stores', 6: 'Construction sites', 7: 'Overseas buyers' }[r.holder] ?? 'Other', 'crate']);
+    return line(side + j, label, icon, r.amount);
+  }) : states.sort((a, b) => b.value - a.value);
+  const lines = ledger(value, parts, { key: 'rounding', label: 'Rounding', icon: 'info' });
+  const compare = detailed && sell && !service && Math.abs(o.normalTotal - value) >= 0.5;
+  if (compare) lines.push(info('normal', 'Normal output', 'factory', o.normalTotal));
+  return { id, title: name + (sell ? ' · Sell orders /wk' : ' · Buy orders /wk'), icon: sell ? 'supply' : 'demand',
+    unit: 'qty', value, sum: true, lines, extraInfo: compare ? 1 : 0,
+    hint: !value ? 'No orders this week.' : !detailed ? 'Weekly orders by state.' : sell
+      ? 'Units offered at this week’s price, including unsold offers.' : 'Units wanted, including unfilled orders.' };
+}
+
+export const EXPLAIN = { marketorders: marketOrders, plevel: plevelEntry, price: priceEntry, sprice: spriceEntry, ration: rationEntry, glut: glutEntry, oprice: opriceEntry };

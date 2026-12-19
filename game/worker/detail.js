@@ -1090,7 +1090,8 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'foodsec': return plain(foodsec(env));
     case 'problems': return plain(problems(env));
     case 'hhbuy': return hhbuy(env, args ?? {});
-    case 'orders': { const t = env.sim.tables, g = typeof args?.good === 'number' ? args.good : t.goods.index.get(args?.good);
+    case 'orders': { const t = env.sim.tables, k = listServices(t).findIndex(r => r.id === args?.good);
+      const g = k >= 0 ? ~k : typeof args?.good === 'number' ? args.good : t.goods.index.get(args?.good);
       if (g == null) throw new Error(`detail: unknown good "${args?.good}"`);
       return plain(ordersRows(env.sim.world, t, env.orders, g, env.me)); }
     case 'lawpreview': return lawPreview(env, args ?? {});

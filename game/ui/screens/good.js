@@ -21,7 +21,7 @@ import { directArgs } from '../kit/directbuild.js';
 import { needOf } from './planner.js';
 import { goodName, stateName, KIT_CSS, typeName } from '../kit/pricetip.js';
 import { vpState, vpSec, vpBind, vpCss } from '../kit/vpanel.js';
-import { goodCardAction, topStates, abroadHtml, goodFacts, buildingIcon, mktBoxHtml, rankHtml, producingHtml, consumedHtml, taxTariffHtml, priceBoxHtml, GX_CSS } from './goodcard.js';
+import { goodCardAction, topStates, abroadHtml, goodFacts, buildingIcon, orderAttrs, mktBoxHtml, rankHtml, producingHtml, consumedHtml, taxTariffHtml, priceBoxHtml, GX_CSS } from './goodcard.js';
 import { worldShare, goodMarketRow, localRows, usesRows, makerType, worldOrders, needsOf, typeRows, methodRows, dutyOf } from './gmodel.js';
 import { ownStates, capitalOf } from './market.js';
 import { tariffModel, levelControlHtml, levelFlow } from './trade.js';
@@ -104,6 +104,7 @@ export function ordersHtml(m, o) {
         + sub(r.parts, (p) => esc(T?.professions?.rows?.find((x) => x.id === p.prof)?.name ?? p.prof));
       case 'sites': return li(icon('crane', { size: 22 }), `<a class="lk" role="link" tabindex="0" data-open="works" data-args="{}" title="Materials ordered by building sites; opens the construction queue">Construction sites</a>`, r.amount)
         + sub(r.parts, (p) => esc(bName(p.type)));
+      case 'freight': return li(icon('wagon', { size: 22 }), '<span>Trade routes</span>', r.amount);
       case 'store': return li(icon('basket', { size: 26 }), '<span title="Your state stores buying to fill their target">State stores</span>', r.amount);
       case 'exports': return li(icon('ship', { size: 22 }), `<a class="lk" role="link" tabindex="0" data-open="trade" data-args="${args({ tab: 'trade', sect: 'routes' })}" title="Traders buying here to ship it by trade route; opens Trade">Trade routes out</a>`, r.amount)
         + sub(r.parts, (p) => where(p, ['to', 'to', 'route stopped']));
@@ -112,10 +113,10 @@ export function ordersHtml(m, o) {
       default: return li(icon('crate', { size: 26 }), esc(HOLDER_NAME[r.holder] ?? 'Other'), r.amount);
     }
   };
-  const col = (h, ord, tip, total, rows, none) => `<div class="gd-col"><h4>${h}</h4><div class="gd-ord" title="${tip}"><span>${ord}</span><b>${esc(num(total))}</b></div>`
+  const col = (side, h, ord, total, rows, none) => `<div class="gd-col"><h4>${h}</h4><div class="gd-ord"><span>${ord}</span><b ${orderAttrs(m.gid, side)}>${esc(num(total))}</b></div>`
     + (rows.length ? `<ul class="gd-who">${rows.join('')}</ul>` : `<p class="gd-dim">${none}</p>`) + `</div>`;
-  return `<div class="gd-sb">${col('Sold by', 'Normal output', 'Sellers\' normal weekly output in your states, last week: what each seller makes in an ordinary week. Sell orders (the market box above) are what was offered at this week\'s price, stocks included', o.sellTotal, o.sell.map((r) => row(r, 'sell')), `Nothing of yours sells ${esc(m.name)}.`)}`
-    + `${col('Bought by', 'Buy Orders', 'Units ordered in your states, last week', o.buyTotal, o.buy.map((r) => row(r, 'buy')), `No one of yours buys ${esc(m.name)}.`)}</div>`;
+  return `<div class="gd-sb">${col('sell', 'Sold by', 'Sell Orders', o.sellTotal, o.sell.map((r) => row(r, 'sell')), `Nothing of yours sells ${esc(m.name)}.`)}`
+    + `${col('buy', 'Bought by', 'Buy Orders', o.buyTotal, o.buy.map((r) => row(r, 'buy')), `No one of yours buys ${esc(m.name)}.`)}</div>`;
 }
 
 /** partnersHtml(m, ov) -> Best partners for this good: the dearest states abroad to sell to and the cheapest to buy from (prices overlay). */
@@ -134,7 +135,7 @@ export function partnersHtml(m, ov) {
 export function mineHtml(m, d = {}) {
   const r = m.row;
   if (!r) return `<p class="gd-dim">${icon('info', { size: 13 })}Not in your market yet.</p>`;
-  const box = mktBoxHtml({ title: marketName(m), price: r.price, base: r.base, supply: r.supply, demand: r.demand, explain: r.explain, open: ['market', { good: m.gid }] });
+  const box = mktBoxHtml({ gid: m.gid, title: marketName(m), price: r.price, base: r.base, supply: r.supply, demand: r.demand, explain: r.explain, open: ['market', { good: m.gid }] });
   const levers = `<div class="gd-acts">` + (r.service ? '' : `<button type="button" data-act="trade" data-gid="${esc(m.gid)}" title="Embargo or tariff steps for ${esc(m.name)}: opens Trade">${icon('tax', { size: 14 })}Embargo</button>`
     + `<button type="button" data-act="ban" data-gid="${esc(m.gid)}" title="Ban exports for 26 weeks">${icon('shield', { size: 14 })}Ban exports</button>`)
     + (m.capId && !r.service ? `<button type="button" data-act="guarantee" data-gid="${esc(m.gid)}" data-cap="${esc(m.capId)}" title="Guarantee supply at the capital for 26 weeks">${icon('basket', { size: 14 })}Guarantee supply</button>` : '')
@@ -326,7 +327,13 @@ export function createGoodPane() {
   async function fetchData(force = false) {
     if (!el || !gid) return;
     const store = ctx.store, wk = store.week ?? 0;
-    if (!force && data?.gid === gid && wk - (data.week ?? -99) < 4) return;
+    if (!force && data?.gid === gid && wk === data.week) return;
+    if (!force && data?.gid === gid && wk > data.week && wk - data.historyWeek < 4) {
+      const request = busy = {}, ord = await ctx.detail('orders', null, { good: gid }).catch(() => null);
+      if (busy !== request) return;
+      data = { ...data, week: wk, ord: ord?.week != null ? ord : null };
+      busy = null; draw(); return;
+    }
     const t = busy = {}, g = gid;
     const ids = store.static?.ids ?? {}, gi = ids.goods?.indexOf(g) ?? -1, nG = ids.goods?.length ?? 0, cap = capitalOf(store, ctx.me);
     const safe = (p) => p.catch(() => null);
@@ -338,7 +345,7 @@ export function createGoodPane() {
       safe(ctx.detail('orders', null, { good: g })),
     ]);
     if (busy !== t || g !== gid) return;
-    data = { gid: g, week: wk, series: sp ? { fromWeek: sp.fromWeek, price: sp.values?.[0] ?? [] } : null,
+    data = { gid: g, week: wk, historyWeek: wk, series: sp ? { fromWeek: sp.fromWeek, price: sp.values?.[0] ?? [] } : null,
       hh: hh?.rows ? hh : null, ord: ord?.week != null ? ord : null, world: { ov, abroad: Array.isArray(abroad) ? abroad : null } };
     busy = null; draw();
   }

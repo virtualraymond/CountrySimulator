@@ -304,6 +304,7 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
   // trades at p*
   let So = 0, Dw = 0;
   for (let j = 0; j < nS; j++) { const o = offer(j, p); sGot[j] = o; So += o; }
+  ctx.observe?.offers?.(ctx, book);   // sGot still holds individual offers before scaling to actual sales
   book.offerAtP = So;   // what sellers would sell at p* this week (markets.supply: a weekly flow, not the whole shelf)
   for (let i = 0; i < nB; i++) { const w = want(i, p); bGot[i] = w; Dw += w; }
   let sold = Dw;

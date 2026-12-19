@@ -15,7 +15,7 @@ import { comingChip, priceId, spriceId, goodName, stateName, openLink, stateLink
 import { priceChip, priceText } from '../kit/pricechip.js';
 import { treemap } from '../kit/treemap.js';
 import { table } from '../kit/table.js';
-import { inputBand, buildingIcon } from './goodcard.js';
+import { inputBand, buildingIcon, orderAttrs } from './goodcard.js';
 import { worldShare } from './gmodel.js';
 import { crossBorder } from './crossborder.js';
 import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.js';
@@ -454,7 +454,7 @@ function goodRow(r, sel, opened) {
   const cells = `<div class="c-good pn-nm"><b class="pn-chev"></b>${icon(r.service ? 'wagon' : `g-${r.gid}`, { size: 26, label: r.name })}<span class="pn-t">${nm}${chips ? `<small>${chips}</small>` : ''}</span></div>`
     + `<div class="c-price n">${priceCell(r)}</div>`
     + (dead ? `<div class="c-bal mk-none" style="grid-column: span 4" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
-      : `<div class="c-uf n">${r.service && !r.short ? '' : ufCell(r)}</div><div class="c-bal n">${balCell(r)}</div><div class="c-sell n mk-sbs" title="sell orders">${q(r.supply)}</div><div class="c-buy n mk-sbb" title="buy orders">${q(r.demand)}</div>`);
+      : `<div class="c-uf n">${r.service && !r.short ? '' : ufCell(r)}</div><div class="c-bal n">${balCell(r)}</div><div class="c-sell n mk-sbs" ${orderAttrs(r.gid, 'sell')}>${q(r.supply)}</div><div class="c-buy n mk-sbb" ${orderAttrs(r.gid, 'buy')}>${q(r.demand)}</div>`);
   return `<div class="pn-row mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${open ? ' open' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}"${r.service ? '' : ` data-good="${esc(r.gid)}"`} style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>${goodDetail(r)}</div>`;
 }
 
@@ -686,7 +686,7 @@ const CSS = () => `
 .mk-bn.mk-po { color: var(--dim); } .mk-wait { font-size: 12px; font-weight: 400; color: var(--dim); font-style: italic; }
 .st.mk-pick { cursor: pointer; } .st.mk-pick:hover, .st.mk-pick:focus-visible { outline: 1px solid var(--gold); outline-offset: -1px; }
 .mk-bn.sur { color: var(--pos); } .mk-bn.sho { color: var(--neg); } .mk-bn.even { color: var(--neutral); }
-.mk-sbs, .mk-sbb { display: block; line-height: 1.15; } .mk-sbb .num { font-weight: 400; color: #cfc6ad; } .mk-sbs .num, .mk-sbb .num { font-size: 12px; }
+.mk-sbs, .mk-sbb { display: block; line-height: 1.15; } .mk-sbb .num { font-weight: 400; color: #cfc6ad; } .mk-sbs .num, .mk-sbb .num { font-size: 12px; text-decoration: underline dotted; text-underline-offset: 3px; }
 .mk-do { display: inline-flex; gap: 6px; } .mk-act { padding: 2px 8px; gap: 4px; font: 12.5px var(--serif); border-radius: 2px; white-space: nowrap; }
 .mk-none { color: var(--dim); font-style: italic; font-size: 12px; text-align: right; } .mk-z { color: var(--dim); opacity: .6; }
 .mk-dead .pn-r1 > div:not(.c-good) { opacity: .6; }

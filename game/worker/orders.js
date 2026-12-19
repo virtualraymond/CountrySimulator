@@ -1,21 +1,18 @@
-// Who placed the orders in your market (Good page "Sold by" / "Bought by"; design ai-and-ui.md: every number adds up).
-// The worker passes ordersTally(...).observe to runWeek; clearing calls observe.book after each good's book is recorded
-// (core/market/clearing.js clearGood). Read-only: it copies quantities out of the book, it changes nothing.
-// The 'orders' detail reads the tally of the last week: every buy order and every sell order (the seller's normal weekly
-// output, as markets.sellOrd) of the player's states, one row per placer, so the rows add up to the column totals.
+// Read offers at the clearing price before unsold quantities are removed. The same book
+// contains the original buy orders, including bids that will go unfilled.
 
 import { HOLDER } from '../core/money.js';
 
-/** ordersTally(getMe) -> { observe: { book }, last() }: per good index g, this week's orders in the nation getMe()'s states. */
+/** ordersTally(getMe) -> { observe: { offers }, last() }: per good index g, this week's orders in the nation getMe()'s states. */
 export function ordersTally(getMe) {
-  let week = null, by = new Map();
-  const book = (ctx, b) => {
-    if (b.isService) return;
-    const w = ctx.world, s = b.state, g = b.item;
+  let source, nation, week = null, by = new Map();
+  const offers = (ctx, b) => {
+    const w = ctx.world, s = b.state, g = b.isService ? ~b.item : b.item;   // negative keys separate services from goods
     if (w.states.nation[s] !== getMe()) return;
-    if (w.week !== week) { week = w.week; by = new Map(); }
+    if (w !== source || getMe() !== nation || w.week !== week) { source = w; nation = getMe(); week = w.week; by = new Map(); }
     let e = by.get(g);
-    if (!e) by.set(g, e = { buy: new Map(), sell: new Map() });
+    if (!e) by.set(g, e = { buy: new Map(), sell: new Map(), normal: 0 });
+    e.normal += b.normalTotal ?? 0;
     const nP = ctx.tables.professions?.rows?.length || 1;
     const put = (m, k, q) => { if (q > 0) m.set(k, (m.get(k) ?? 0) + q); };
     for (let i = 0; i < b.nBuy; i++) {
@@ -24,18 +21,18 @@ export function ordersTally(getMe) {
       else if (t === HOLDER.BUILDING) put(e.buy, `building|${w.buildings[id]?.type}`, q);
       else if (t === HOLDER.SITE) put(e.buy, `site|${w.sites?.[id]?.type}`, q);
       else if (t === HOLDER.TREASURY) put(e.buy, 'store|', q);
-      else if (t === HOLDER.TRADER) put(e.buy, `route|${b.bTag[i]}`, q);
+      else if (t === HOLDER.TRADER) put(e.buy, b.isService ? 'freight|' : `route|${b.bTag[i]}`, q);
       else put(e.buy, `holder|${t}`, q);
     }
     for (let j = 0; j < b.nSell; j++) {
       const t = b.sType[j], id = b.sId[j];
-      const q = b.sO[j] >= 0 ? b.sO[j] : b.sF[j] >= 0 ? b.sF[j] : b.sQty[j] / (b.cover || 1);   // as clearUniform's normalTotal
+      const q = b.sGot[j];
       if (t === HOLDER.BUILDING) put(e.sell, `building|${w.buildings[id]?.type}`, q);
       else if (t === HOLDER.TRADER) put(e.sell, `import|${s}|${id}`, q);
       else put(e.sell, `holder|${t}`, q);
     }
   };
-  return { observe: { book }, last: () => (week == null ? null : { week, by }) };
+  return { observe: { offers }, last: (w = source, me = nation) => (week == null || w !== source || me !== nation ? null : { week, by }) };
 }
 
 /**
@@ -46,9 +43,9 @@ export function ordersTally(getMe) {
  * their flow; state null when no route lands it now).
  */
 export function ordersRows(world, tables, tally, g, me) {
-  const L = tally?.last?.();
+  const L = tally?.last?.(world, me);
   const e = L?.by.get(g);
-  if (!L) return { week: null, buy: [], sell: [], buyTotal: 0, sellTotal: 0 };
+  if (!L || L.week !== world.week - 1) return { week: null, buy: [], sell: [], buyTotal: 0, sellTotal: 0 };
   const routes = world.trade?.routes ?? [], S = tables.states.rows, N = tables.nations.rows, R = tables.overseas_regions?.rows ?? [];
   const P = tables.professions?.rows ?? [];
   const place = (x) => (x >= 0 ? { state: S[x]?.id ?? String(x), nation: N[world.states.nation[x]]?.id ?? null, own: world.states.nation[x] === me }
@@ -60,6 +57,7 @@ export function ordersRows(world, tables, tally, g, me) {
     if (kind === 'pop') into(pops, a, { prof: P[+a]?.id ?? a }, q);
     else if (kind === 'site') into(sites, a, { type: a }, q);
     else if (kind === 'route') { const d = routes[+a]?.dst; into(ex, String(d), d == null ? { state: null } : place(d), q); }
+    else if (kind === 'freight') buy.push({ kind, amount: q });
     else if (kind === 'store') buy.push({ kind: 'store', amount: q });
     else if (kind === 'holder') buy.push({ kind: 'other', holder: +a, amount: q });
     else buy.push({ kind, type: a, amount: q });
@@ -76,5 +74,5 @@ export function ordersRows(world, tables, tally, g, me) {
   const group = (list, kind, m) => { if (m.size) { const parts = [...m.values()].sort(by); list.push({ kind, amount: sum(parts), parts }); } };
   group(buy, 'pops', pops); group(buy, 'sites', sites); group(buy, 'exports', ex); group(sell, 'imports', im);
   buy.sort(by); sell.sort(by);
-  return { week: L.week, buyTotal: sum(buy), sellTotal: sum(sell), buy, sell };
+  return { week: L.week, normalTotal: e?.normal ?? 0, buyTotal: sum(buy), sellTotal: sum(sell), buy, sell };
 }

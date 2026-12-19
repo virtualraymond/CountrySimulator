@@ -317,8 +317,8 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
         <div class="gc-ph"><span>Price at ${stateLink(capId, model?.capName ?? 'the capital', { good: gid })}</span>${rbtn('map', 'prices on the map', `data-act="map" data-gid="${esc(gid)}"`)}${capId ? rbtn('pin', 'watch this price (set an alert in the Outliner)', `data-watch='${esc(JSON.stringify({ kind: 'price', good: gid, state: capId }))}'`) : ''}</div>
         <div class="gc-pbig">${priceCell(row.price, row.last, { explain: row.explain })}<span class="gc-vb">${vsBase(row.price, base)}${baseGauge(row.price, base, { width: 90 })}</span></div>
         <div class="gc-p3">${balanceBar(row.supply, row.demand, { width: 110 })}
-          <span title="sell orders: offered a week">${icon('supply', { size: 18, label: 'sell orders' })}${value(row.supply, 'qty', { icon: null })}</span>
-          <span title="buy orders: wanted a week">${icon('demand', { size: 18, label: 'buy orders' })}${value(row.demand, 'qty', { icon: null })}</span></div>
+          <span ${orderAttrs(gid, 'sell')}>${icon('supply', { size: 18, label: 'sell orders' })}${value(row.supply, 'qty', { icon: null })}</span>
+          <span ${orderAttrs(gid, 'buy')}>${icon('demand', { size: 18, label: 'buy orders' })}${value(row.demand, 'qty', { icon: null })}</span></div>
       </div>
       <div class="gc-tags">${cat ? `<span class="gchip" style="--gc:var(--gc-${esc(cat)})">${icon('market', { size: 13 })}${esc(cat)}</span>` : ''}${row.service ? flagChip(row.band, { service: true }) : inputFlag(row.band)}
         ${row.coming === undefined ? '' : comingChip(row.coming, { explain: row.comingExplain })}${exc ? chip('info', exc, { icon: 'shield', title: 'embargo in force' }) : ''}
@@ -467,6 +467,10 @@ const signedPct = (d) => (d == null ? '' : `<span class="gx-pc ${d > 0.005 ? 'up
 const qty = (v) => (ok(v) ? esc(num(v)) : 'N/A');
 const openArrow = (screen, args, title) => (screen ? `<button type="button" class="gx-go" data-open="${esc(screen)}" data-args="${esc(JSON.stringify(args ?? {}))}" title="${esc(title)}" aria-label="${esc(title)}">➔</button>` : '');
 
+export const orderAttrs = (gid, side) => gid
+  ? `data-explain="marketorders:${side}:${esc(gid)}" tabindex="0"`
+  : `title="${side === 'sell' ? 'Sell' : 'Buy'} orders a week"`;
+
 /** mktBoxHtml({ title, price, base, supply, demand, open: [screen, args], explain, na }) -> one V3 price box (N/A when it has no price). */
 export function mktBoxHtml(b) {
   const has = ok(b.price);
@@ -476,8 +480,8 @@ export function mktBoxHtml(b) {
   return `<div class="gx-box${any ? '' : ' na'}"><div class="gx-bt"><span>${esc(b.title)}</span>${has && b.open ? openArrow(b.open[0], b.open[1], `Open ${b.title}`) : ''}</div>`
     + `<div class="gx-bp">${has ? `<b${b.explain ? ` data-explain="${esc(b.explain)}" tabindex="0"` : ''}>${esc(money(b.price))}</b>${icon('coin', { size: 18 })}${signedPct(vsPct(b.price, b.base))}` : '<b>N/A</b>'}</div>`
     + `<div class="gx-b3"><span title="Balance: sell orders minus buy orders">${icon('scales', { size: 13, label: 'balance' })}<i class="${bal > 0 ? 'up' : bal < 0 ? 'dn' : ''}">${bal != null ? `${bal > 0 ? '+' : bal < 0 ? '−' : ''}${esc(num(Math.abs(bal)))}` : 'N/A'}</i></span>`
-    + `<span title="Sell orders a week">${icon('supply', { size: 13, label: 'sell orders' })}<u>${qty(b.supply)}</u></span>`
-    + `<span title="Buy orders a week">${icon('demand', { size: 13, label: 'buy orders' })}<u>${qty(b.demand)}</u></span></div></div>`;
+    + `<span ${orderAttrs(b.gid, 'sell')}>${icon('supply', { size: 13, label: 'sell orders' })}<u>${qty(b.supply)}</u></span>`
+    + `<span ${orderAttrs(b.gid, 'buy')}>${icon('demand', { size: 13, label: 'buy orders' })}<u>${qty(b.demand)}</u></span></div></div>`;
 }
 
 /** rankHtml(share, nid) -> "#4 Producer Worldwide" with your flag; '' when you make none. */
@@ -549,7 +553,7 @@ export async function hoverModel(ctx, gid, state = null) {
   return { gid, name: row.name ?? goodName(tables, gid), service: !!row.service, nid,
     local: local && ok(local.price) ? { title: `Local Price`, price: local.price, base: local.base ?? row.base, supply: local.offered, demand: local.wanted, explain: local.explain } : null,
     marketName: `${tables?.nations?.rows?.find((n) => n.id === nid)?.name ?? 'Your'} Market`,
-    market: { price: row.price, base: row.base, supply: row.supply, demand: row.demand, explain: row.explain },
+    market: { gid, price: row.price, base: row.base, supply: row.supply, demand: row.demand, explain: row.explain },
     world: { price: null, base: row.base, supply: wo.supply, demand: wo.demand },
     share: worldShare(store, me, gid), types: typeRows(store, tables, me, gid, 'output'), needs: needsOf(tables, gid),
     duty: row.service ? null : dutyOf(store, me, gid), tariff, series: null, loading: true, localName: state ? stateName(tables, state) : null };
@@ -618,7 +622,7 @@ export const GX_CSS = `
 .gx-pc.up { color: var(--neg); } .gx-pc.dn { color: var(--pos); }
 .gx-b3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding-top: 4px; border-top: 1px solid #ffffff1a; font-size: 13px; }
 .gx-b3 span { display: inline-flex; gap: 3px; align-items: center; justify-content: center; } .gx-b3 span + span { border-left: 1px solid #ffffff1a; }
-.gx-b3 i { font-style: normal; } .gx-b3 i.up { color: var(--pos); } .gx-b3 i.dn { color: #7fb6e6; } .gx-b3 u { text-underline-offset: 3px; text-decoration-color: #ffffff55; }
+.gx-b3 i { font-style: normal; } .gx-b3 i.up { color: var(--pos); } .gx-b3 i.dn { color: #7fb6e6; } .gx-b3 [data-explain] u { text-decoration: none; } .gx-b3 u { text-underline-offset: 3px; text-decoration-color: #ffffff55; }
 .gx-tr i { font-style: normal; font-size: 11px; } .gx-in { color: #5fc4d8; } .gx-out { color: #e79a4b; }
 .gx-go { padding: 0; font-size: 13px; color: #f4ecd6; background: radial-gradient(circle at 50% 35%, #6d9cc4, #3b6589 50%, #183049); border: 1px solid #c9a35a; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; }
 .gx-rank { display: flex; gap: 6px; align-items: center; font: 600 15px var(--serif); color: #f1e6c8; }
