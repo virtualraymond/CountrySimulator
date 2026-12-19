@@ -91,3 +91,40 @@ test('inside a side panel: Back when there is history, and Close; a Why? link fo
   assert.ok(has(menuFor({ why: 'alert:famine' }, env), { why: 'alert:famine' }));
   assert.equal(menuFor({}, env).items.length, 0, 'nothing under the pointer: no menu');
 });
+
+const idx = (rows) => ({ rows, index: new Map(rows.map((r, i) => [r.id, i])) });
+test('a good, as Victoria 3: Information, Outliner, its two tariff strips, then the types that make and use it with your levels', () => {
+  const e = {
+    me: 0,
+    tables: {
+      ...env.tables,
+      nations: { rows: [{ id: 'N0', name: 'Varenia' }] },
+      buildings: { rows: [{ id: 'farm', name: 'Grain farm' }, { id: 'mill', name: 'Food industries' }, { id: 'brew', name: 'Brewery', unlockTechs: ['t_brew'] }] },
+      methods: idx([
+        { id: 'farm_a', building: 'farm', outputs: [{ good: 'grain', qty: 10 }], inputs: [] },
+        { id: 'mill_a', building: 'mill', outputs: [], inputs: [{ good: 'grain', qty: 5 }] },
+        { id: 'brew_a', building: 'brew', outputs: [], inputs: [{ good: 'grain', qty: 3 }] },
+      ]),
+    },
+    store: {
+      ...env.store,
+      static: { ...env.store.static, ids: { ...env.store.static.ids, goods: ['grain'], techs: ['t_brew'] } },
+      lists: { buildings: [{ id: 7, type: 'farm', state: 0, method: 'farm_a' }, { id: 8, type: 'mill', state: 0, method: 'mill_a' }],
+        tariffs: { imp: [0], exp: [0], impWk: [-1e5], expWk: [-1e5], nG: 1, caps: [{ impT: 0.2, impS: 0.1, expT: 0.2, expS: 0.1 }] } },
+      snap: { arrays: { bLevels: [4, 2], tech: [0] } },
+    },
+  };
+  const m = menuFor({ open: 'good', args: { good: 'grain' } }, e);
+  assert.equal(m.title, 'Grain in the Varenia market');
+  assert.equal(m.items[0].label, 'Information');
+  assert.ok(has(m, { watch: { kind: 'price', good: 'grain', state: 'S1' } }));
+  const heads = m.items.filter((x) => x.sep).map((x) => x.title);
+  assert.deepEqual(heads, ['Tariffs', 'Produced in', 'Consumed in']);
+  assert.deepEqual(m.items.filter((x) => x.tariff).map((x) => x.tariff), ['import', 'export']);
+  const farm = m.items.find((x) => x.label === 'Grain farm'), mill = m.items.find((x) => x.label === 'Food industries'), brew = m.items.find((x) => x.label === 'Brewery');
+  assert.equal(farm.count, '4'); assert.deepEqual(farm.act, { open: ['building', { type: 'farm' }] });
+  assert.equal(mill.count, '2');
+  // none built and locked: dimmed, opens Construction (which names the technology it waits on)
+  assert.equal(brew.count, '0'); assert.ok(brew.dim); assert.deepEqual(brew.act, { open: ['planner', { type: 'brew' }] });
+  assert.ok(m.items.indexOf(mill) < m.items.indexOf(brew), 'open types before locked ones');
+});

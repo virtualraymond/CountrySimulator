@@ -7,9 +7,14 @@
 //
 //   menuFor(hit, env) -> { title, icon, items: [{ label, icon, act, off? }] }   pure, tested (tests/ui-ctxmenu.test.js)
 //   act: { open: [screen, args] } | { pin: explainId } | { why: ref } | { watch: w } | { back: true } | { close: true }
+//   a good's menu follows Victoria 3's goods menu: actions, then its Tariffs (an import and an export strip, { tariff: dir, good }),
+//   then Produced in / Consumed in: each building type with your levels (+ levels coming), which opens that type.
 //   installCtxMenu(ctx)                                                         browser only; returns uninstall()
 import { esc } from './html.js';
 import { icon } from './icons.js';
+import { usesRows } from '../screens/gmodel.js';
+import { siteModel } from '../screens/bmodel.js';
+import { tariffModel, levelControlHtml, LEVEL_STEPS } from '../screens/trade.js';
 
 const nameIn = (tables, table, id) => tables?.[table]?.rows?.find((r) => r.id === id)?.name ?? null;
 const words = (id) => String(id ?? '').replace(/[_.-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -51,15 +56,43 @@ export function watchOf(explainId, env) {
 const stable = (v) => (v && typeof v === 'object' ? (Array.isArray(v) ? `[${v.map(stable)}]` : `{${Object.keys(v).sort().map((k) => `${k}:${stable(v[k])}`)}}`) : JSON.stringify(v));
 const it = (label, ic, act, off = null) => ({ label, icon: ic, act, ...(off ? { off } : {}) });
 
+/** goodTypes(good, env, role) -> [{ type, name, levels, coming, locked }]: the building types whose method or step makes ('output') or uses
+ *  ('input') the good, with your levels on such a method and the levels queued or under construction there. Most levels first, locked last. */
+export function goodTypes(good, env, role) {
+  const { store, tables, me } = env, by = new Map(), via = new Set();
+  let rows = [], sites = [];
+  try { rows = usesRows(store, tables, me, good); } catch { return []; }   // tables not loaded yet
+  for (const r of rows) {
+    if (r.role !== role) continue;
+    const t = by.get(r.building) ?? { type: r.building, name: r.buildingName, levels: 0, coming: 0, locked: true };
+    t.locked = t.locked && r.locked; by.set(r.building, t); via.add(r.method);
+  }
+  try { sites = siteModel(store, tables, me); } catch { sites = []; }
+  for (const s of sites) {   // your buildings on a method (or with a step) that makes / uses it, as usesRows counts them
+    const t = by.get(s.type);
+    if (t && String(s.methodId ?? '').split('+').some((p) => via.has(p))) { t.levels += s.levels || 0; t.coming += s.pending || 0; }
+  }
+  return [...by.values()].sort((a, b) => Number(a.locked) - Number(b.locked) || (b.levels + b.coming) - (a.levels + a.coming) || a.name.localeCompare(b.name));
+}
+
+const typeRow = (t) => ({ label: t.name, icon: 'building', count: `${t.levels}${t.coming ? `+${t.coming}` : ''}`, dim: t.locked || (!t.levels && !t.coming),
+  act: { open: [t.levels > 0 ? 'building' : 'planner', { type: t.type }] }, ...(t.locked ? { tip: 'Locked: Construction names the technology it waits on' } : {}) });
+
 function goodItems(good, state, env) {
   const F = facts(env), T = env.tables, gName = nameIn(T, 'goods', good) ?? words(good);
   const at = state ?? F.capital(), atName = at ? (nameIn(T, 'states', at) ?? at) : null;
-  return { title: gName, icon: `g-${good}`, items: [
-    it(`Open ${gName}${state ? ` in ${atName}` : ''}`, 'market', { open: ['good', state ? { good, state } : { good }] }),
+  const nat = nameIn(T, 'nations', F.meNid) ?? env.store?.static?.nationNames?.[env.me] ?? null;
+  const made = goodTypes(good, env, 'output'), used = goodTypes(good, env, 'input');
+  const tariffs = env.store?.lists?.tariffs && (env.store?.static?.ids?.goods ?? []).includes(good) && !(env.store?.static?.ids?.services ?? []).includes(good);
+  return { title: nat ? `${gName} in the ${nat} market` : gName, icon: `g-${good}`, items: [
+    it(`Information${state ? ` in ${atName}` : ''}`, 'info', { open: ['good', state ? { good, state } : { good }] }),
+    at ? it(`Pin its price in ${atName} to the Outliner`, 'pin', { watch: { kind: 'price', good, state: at } }) : null,
     it('Prices on the map', 'map', { open: ['map', { overlay: 'prices', good }] }),
     it('Routes carrying it', 'wagon', { open: ['trade', { tab: 'routes', good }] }),
     it('Guarantee supply or ban exports', 'shield', { open: ['trade', { tab: 'overrides', good }] }),
-    at ? it(`Watch its price in ${atName}`, 'pin', { watch: { kind: 'price', good, state: at } }) : null,
+    ...(tariffs ? [{ sep: true, title: 'Tariffs' }, { tariff: 'import', good }, { tariff: 'export', good }] : []),
+    ...(made.length ? [{ sep: true, title: 'Produced in' }, ...made.map(typeRow)] : []),
+    ...(used.length ? [{ sep: true, title: 'Consumed in' }, ...used.map(typeRow)] : []),
   ].filter(Boolean) };
 }
 
@@ -159,8 +192,8 @@ export function menuFor(hit, env) {
   // one menu: the first section's title heads it; later sections follow a rule; the same act appears once
   const seen = new Set(), items = [];
   secs.forEach((s, k) => {
-    const fresh = s.items.filter((x) => { const key = stable(x.act ?? x.label); if (seen.has(key)) return false; seen.add(key); return true; });
-    if (!fresh.length) return;
+    const fresh = s.items.filter((x) => { if (x.sep || x.tariff) return true; const key = stable(x.act ?? x.label); if (seen.has(key)) return false; seen.add(key); return true; });
+    if (!fresh.some((x) => !x.sep)) return;
     if (k > 0 && items.length) items.push({ sep: true, title: s.title ?? null });
     items.push(...fresh);
   });
@@ -176,6 +209,16 @@ const CSS = `
 .cm button:hover:not([disabled]), .cm button:focus-visible { background: color-mix(in srgb, var(--gold) 22%, transparent); border-color: var(--gold); outline: none; }
 .cm button[disabled] { opacity: .55; cursor: default; }
 .cm button small { margin-left: auto; color: var(--dim); }
+.cm { max-height: 86vh; overflow-y: auto; } .cm.cm-wide { min-width: 330px; max-width: 400px; }
+.cm button.cm-dim { opacity: .6; } .cm button b.cm-n { margin-left: auto; padding-left: 12px; font-weight: 600; text-decoration: underline dotted; }
+.cm .cm-h { font-weight: 600; color: var(--gold-hi, var(--gold)); font-size: 12px; padding: 2px 8px 1px; }
+.cm .cm-tl { display: flex; gap: 6px; align-items: center; padding: 2px 6px; } .cm .cm-tl > span { width: 58px; color: var(--dim); font-size: 12px; display: flex; gap: 4px; align-items: center; }
+.cm .tl-ctl { display: flex; flex-wrap: wrap; gap: 1px; align-items: center; }
+.cm .tl-st { padding: 2px 3px; min-width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; gap: 1px; opacity: .55; border: 1px solid var(--line); border-radius: 4px; }
+.cm .tl-st i { font-size: 10px; font-style: normal; } .cm .tl-st.on { opacity: 1; border-color: var(--gold-hi, var(--gold)); box-shadow: inset 0 0 0 1px var(--gold); font-weight: 700; }
+.cm .tl-st.tn-pos { color: var(--pos); } .cm .tl-st.tn-warn { color: var(--warn, #d9a441); } .cm .tl-st.tn-neg { color: var(--neg); } .cm .tl-st:disabled { opacity: .25; }
+.cm .tl-lk, .cm .tl-net { font-size: 11.5px; margin-left: 4px; } .cm .tl-net.tn-pos { color: var(--pos); } .cm .tl-net.tn-neg { color: var(--neg); }
+.cm .cm-note { font-size: 11.5px; color: var(--dim); padding: 2px 8px 4px; max-width: 360px; }
 .cm hr { border: none; border-top: 1px solid var(--line); margin: 3px 2px; }
 .cm .cm-h { font-size: 11.5px; color: var(--dim); padding: 1px 8px; }`;
 
@@ -183,8 +226,27 @@ const CSS = `
 export function installCtxMenu(ctx) {
   if (typeof document === 'undefined') return () => {};
   if (!document.getElementById('cm-css')) { const s = document.createElement('style'); s.id = 'cm-css'; s.textContent = CSS; document.head.append(s); }
-  let box = null, acts = [];
-  const close = () => { box?.remove(); box = null; acts = []; };
+  let box = null, acts = [], shown = null, note = '';
+  const close = () => { box?.remove(); box = null; acts = []; shown = null; note = ''; };
+  const tariffRow = (x) => {   // one tariff strip of the good: the trade screen's seven-step control (ui/screens/trade.js)
+    const m = tariffModel(ctx.store, ctx.tables, ctx.me), row = m?.goods.find((g) => g.gid === x.good);
+    if (!row) return '';
+    const imp = x.tariff === 'import';
+    return `<div class="cm-tl"><span title="${imp ? 'Imports into your market' : 'Exports out of your market'}">${icon(imp ? 'crate' : 'ship', { size: 14 })}${imp ? 'Imports' : 'Exports'}</span>${levelControlHtml(m, row, x.tariff)}</div>`;
+  };
+  const render = (m) => {
+    acts = [];
+    box.className = `cm${m.items.some((x) => x.tariff || x.count != null) ? ' cm-wide' : ''}`;
+    box.innerHTML = (m.title ? `<b>${m.icon ? icon(m.icon, { size: 16 }) : ''}${esc(m.title)}</b>` : '')
+      + m.items.map((x, i) => {
+        if (x.sep) return `<hr>${x.title ? `<span class="cm-h">${esc(x.title)}</span>` : ''}`;
+        if (x.tariff) return tariffRow(x);
+        acts[i] = x.act;
+        const tip = x.off ?? x.tip ?? null;
+        return `<button type="button" role="menuitem" data-cm="${i}"${x.dim ? ' class="cm-dim"' : ''}${x.off ? ' disabled' : ''}${tip ? ` title="${esc(tip)}"` : ''}>${icon(x.icon, { size: 15 })}${esc(x.label)}`
+          + `${x.count != null ? `<b class="cm-n">${esc(x.count)}</b>` : ''}${x.off ? `<small>${esc(x.off)}</small>` : ''}</button>`;
+      }).join('') + (note ? `<div class="cm-note" role="status">${esc(note)}</div>` : '');
+  };
   const run = (act) => {
     if (act.open) ctx.open(act.open[0], act.open[1] ?? {});
     else if (act.pin) ctx.pin(act.pin);
@@ -212,13 +274,8 @@ export function installCtxMenu(ctx) {
     const m = menuFor(hit, { tables: ctx.tables, store: ctx.store, me: ctx.me });
     if (!m.items.length) return;
     box = document.createElement('div');
-    box.className = 'cm'; box.setAttribute('role', 'menu');
-    box.innerHTML = (m.title ? `<b>${m.icon ? icon(m.icon, { size: 16 }) : ''}${esc(m.title)}</b>` : '')
-      + m.items.map((x, i) => {
-        if (x.sep) return `<hr>${x.title ? `<span class="cm-h">${esc(x.title)}</span>` : ''}`;
-        acts[i] = x.act;
-        return `<button type="button" role="menuitem" data-cm="${i}"${x.off ? ` disabled title="${esc(x.off)}"` : ''}>${icon(x.icon, { size: 15 })}${esc(x.label)}${x.off ? `<small>${esc(x.off)}</small>` : ''}</button>`;
-      }).join('');
+    box.setAttribute('role', 'menu');
+    shown = m; render(m);
     document.body.append(box);
     const z = parseFloat(getComputedStyle(box).zoom) || 1, r = box.getBoundingClientRect();
     box.style.left = `${Math.max(4, Math.min(window.innerWidth - r.width - 4, e.clientX)) / z}px`;
@@ -229,6 +286,15 @@ export function installCtxMenu(ctx) {
   const onClick = (e) => {   // capture: a click in the menu never reaches the page under it
     if (!box || !box.contains(e.target)) return;
     e.stopPropagation();
+    const lv = e.target.closest?.('[data-lvl]');
+    if (lv) {   // a tariff step: send it and keep the menu open, so the player sees the order go in
+      if (lv.disabled || lv.getAttribute('aria-pressed') === 'true') return;
+      const level = Number(lv.dataset.lvl), dir = lv.dataset.dir;
+      ctx.send({ kind: 'setTariffLevel', args: { good: lv.dataset.good, dir, level } });
+      note = `Submitted: ${dir === 'import' ? 'imports' : 'exports'} to ${LEVEL_STEPS.find((s) => s.level === level)?.name ?? level}. It applies when the next week runs.`;
+      render(shown);
+      return;
+    }
     const b = e.target.closest?.('[data-cm]');
     if (!b || b.disabled) return;
     const act = acts[Number(b.dataset.cm)];
