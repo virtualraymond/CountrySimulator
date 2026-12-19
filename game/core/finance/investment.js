@@ -593,7 +593,7 @@ function noteTrade(ctx, inv) {
   for (let s = 0; s < nS; s++) {
     for (let g = 0; g < nG; g++) {
       const i = s * nG + g;
-      inv.buyAcc[s * nI + g] += m.buyLocal ? m.buyLocal[i] : m.demand[i];
+      inv.buyAcc[s * nI + g] += m.localWanted?.[i] ?? m.buyLocal?.[i] ?? m.demand[i];
       inv.makeAcc[s * nI + g] += f.made[i];
     }
     for (let k = 0; k < nK; k++) {
@@ -1016,7 +1016,7 @@ export function foreignNeed(world, tables, n) {
       reach[cls] = ok;
     }
     const ok = reach[cls];
-    for (let d = 0; d < nS; d++) if (ok[d]) { const i = d * nG + g; out[g] += m.buyLocal[i] * Math.max(0, 1 - m.fill[i]); }
+    for (let d = 0; d < nS; d++) if (ok[d]) { const i = d * nG + g; out[g] += m.localWait?.[i] ?? m.buyLocal[i] * Math.max(0, 1 - m.fill[i]); }
   }
   return out;
 }

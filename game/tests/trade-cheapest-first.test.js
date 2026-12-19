@@ -84,12 +84,15 @@ test('first exporter: a need no source has spare for becomes export orders where
   const { sim, world, routes } = setup((s) => 0.5 + 0.2 * s, []);   // no stock, no output anywhere: no source has spare
   const g = routes[0].good, m = world.markets;
   assert.ok(routes.length >= 2, `kept routes: ${routes.length}`);
-  m.buyLocal[at(world, 0, g)] = 100;   // the destination's own buyers want 100 a week
+  m.localWanted[at(world, 0, g)] = m.buyLocal[at(world, 0, g)] = 100;   // the destination's own buyers want 100 a week
   for (let w = 0; w < 13; w++) week(sim);
   const seeded = routes.reduce((a, r) => a + r.firstOrder, 0);
   assert.ok(Math.abs(seeded - 100) < 1e-6, `first-exporter orders ${seeded}`);
   for (const r of routes) assert.ok(r.anchor > 0 && r.order > 0, `route from ${r.src}: anchor ${r.anchor}, order ${r.order}`);
   // a need that is only other traders' orders seeds nothing: an unfilled export order never seeds another
+  m.localWanted[at(world, 0, g)] = 0; // buyers still order 100 but cannot pay this price
+  week(sim);
+  assert.equal(routes.reduce((a, r) => a + r.firstOrder, 0), 0);
   m.buyLocal[at(world, 0, g)] = 0;
   week(sim);
   assert.equal(routes.reduce((a, r) => a + r.firstOrder, 0), 0);

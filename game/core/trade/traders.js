@@ -571,7 +571,7 @@ function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, gr
   // "always profitable to be the first country exporting something"). It was: a good made nowhere near never got a maker.
   // Only the destination's own buyers' need is seeded (markets.buyLocal: traders' orders left out), so an unfilled export
   // order never seeds another (it spread a web of empty routes over every state).
-  const idleBy = new Map(), local = world.markets.buyLocal, maker = makerStates(world, tables);
+  const idleBy = new Map(), local = world.markets.localWanted ?? world.markets.buyLocal, maker = makerStates(world, tables);
   const seedOf = (c) => Math.min(need.get(c), Math.max(0, (local?.[c] ?? 0) - own[c]));
   for (const k of plan) {
     const r = routes[k], c = cellOf(r);
@@ -1577,7 +1577,7 @@ function stepFlows(ctx) {
       // market audit T5 (16 Dec 2026): served up to the full order (markets.md s.5): what the route landed plus what
       // the destination still could not get last week (was the unfilled order alone: the flow settled at half the gap)
       const i = at(world, route.dst, g);
-      target = base + world.markets.demand[i] * (1 - world.markets.fill[i]);
+      target = base + (world.markets.localWait?.[i] ?? world.markets.demand[i] * (1 - world.markets.fill[i]));
       losing = false;
     }
     const isNew = route.age === 0 && route.kept && route.margin > 0;
@@ -1976,10 +1976,14 @@ export function dispatch(ctx) {
   for (let ri = 0; ri < routes.length; ri++) {
     const r = routes[ri];
     const basis = basisOf(r);
+    r.freightWait = 0;
     if (!(basis > 0)) continue;
     let minFill = 1;
     minFill = minOf(r.fill, minFill); minFill = minOf(r.fillRoad, minFill); minFill = minOf(r.fillRail2, minFill);
-    if (minFill < 1) noteHeld(world, tables, graph, r, basis * (1 - minFill), heldWk);
+    if (minFill < 1) {
+      r.freightWait = basis * (1 - minFill);
+      noteHeld(world, tables, graph, r, r.freightWait, heldWk);
+    }
     r.carry = null;                                          // no carry cap (17 Dec 2026); clears one from an old save
     if (!(minFill > 0)) continue;
     const g = r.good, n = r.nation;

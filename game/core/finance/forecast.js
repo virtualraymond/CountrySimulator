@@ -69,7 +69,7 @@ export function makeBook(ctx, n) {
     if (world.states.nation[s] !== n) continue;
     for (let g = 0; g < nG; g++) {
       const i = s * nG + g;
-      buy[g] += m.buyLocal ? m.buyLocal[i] : m.demand[i]; sell[g] += f.made[i];
+      buy[g] += m.localWanted?.[i] ?? m.buyLocal?.[i] ?? m.demand[i]; sell[g] += f.made[i];
       if (f.shippedOut) { buy[g] += f.shippedOut[i]; sell[g] += f.shippedIn[i]; }   // shipments; within the nation they cancel below
     }
     for (let k = 0; k < nK; k++) { buy[nG + k] += sv?.demand?.[s * nK + k] ?? 0; sell[nG + k] += sv?.supply?.[s * nK + k] ?? 0; }

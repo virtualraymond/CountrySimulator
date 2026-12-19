@@ -5,9 +5,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim } from '../core/tick.js';
-import { dateOf, baseOf } from '../core/state.js';
+import { createWorld, dateOf, baseOf } from '../core/state.js';
 import * as inv from '../core/finance/investment.js';
-import { v3Price, queuedNote } from '../core/finance/forecast.js';
+import { makeBook, v3Price, queuedNote } from '../core/finance/forecast.js';
+import { Book, clearUniform, coverOf, etaOf } from '../core/market/clearing.js';
+import { HOLDER } from '../core/money.js';
+import { CLS } from '../core/market/rationing.js';
 import { recipeOf } from '../core/production.js';
 import { investorView, pendingOf } from '../worker/build-plan.js';
 
@@ -28,6 +31,26 @@ test('v3Price: Victoria 3 buy/sell price, 1 + 0.75 t, maxed at buy = 2 x sell', 
   assert.equal(v3Price(5, 7.5), 1 - 0.75 * 0.5);
   assert.equal(v3Price(3, 0), 1.75);
   assert.equal(v3Price(0, 0), 1);
+});
+
+test('investment prices a sustained grain surplus more sharply than the shelf after one sales window', async () => {
+  const { tables } = await loadTables(['testmodel', 'test5'].map(id => new URL('../maps/' + id + '/', import.meta.url)));
+  const world = createWorld(tables), ctx = { world, tables, scratch: {} };
+  const g = tables.goods.index.get('grain'), cover = coverOf(tables, g), eta = etaOf(tables, g);
+  world.markets.buyLocal[g] = world.flows.made[g] = 100;
+  const forecast = makeBook(ctx, world.states.nation[0]);
+  for (const extra of [0, 10, 25, 50]) {
+    // Begin at normal cover. Each week the 100 sales are replaced and only the extra output accumulates.
+    const b = new Book();
+    b.reset(0, g, false);
+    b.addSellAt(HOLDER.BUILDING, 0, cover * 100 + 13 * extra + 100, -1, 100, 0);
+    b.addBuyAt(HOLDER.BUILDING, 1, 100, 100, CLS.BUILDING, -1, 0, 0);
+    clearUniform(ctx, b, { base: 1, cover, eta });
+    const estimate = forecast.factor(g, 0, extra);
+    assert.ok(Math.abs(estimate - (1 - 0.75 * extra / 100)) < 1e-12);
+    assert.ok(Math.abs(b.pStar - (1 + extra / 100) ** -0.25) < 1e-6);
+    if (extra) assert.ok(estimate < b.pStar && b.pStar < 1);
+  }
 });
 
 /** a nation with a type that has 2+ buildable states and a plain good output: scarce good g, nobody makes it, the nation wants `want` units a week. */
@@ -131,6 +154,12 @@ test('the book counts the foreign need its routes reach, and new home output rep
   assert.ok(Math.abs(need - 9) < 1e-9, `foreign need ${need}`);
   let b = makeBook({ ...ctx, world: { ...w, week: w.week + 0.5 } }, n);
   assert.ok(Math.abs(b.buy[g] - 9) < 1e-9, 'unmet foreign orders are buy orders');
+  // The first live book separates unaffordable orders and exports from local rationing.
+  m.localWait = new Float64Array(m.demand.length);
+  m.localWait[j] = 2;
+  const corrected = makeBook({ ...ctx, world: { ...w, week: w.week + 0.6 } }, n);
+  assert.equal(corrected.buy[g], 2, 'only two eligible local units remain unfilled');
+  m.localWait[j] = 0;
   m.buyLocal[j] = 0; m.demand[j] = 0; m.fill[j] = 1;
   m.buyLocal[i0] = 30; f.shippedIn[i0] = 30;   // 30 bought at home, all imported
   b = makeBook({ ...ctx, world: { ...w, week: w.week + 0.75 } }, n);

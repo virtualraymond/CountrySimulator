@@ -5,7 +5,7 @@
 // the shelf runs down; buyers take the cheapest units first, so each state x good clears at ONE price p* (the law of one
 // price, emergent): the lowest price at which every shelf's offer covers what buyers want, kept inside Victoria 3's price range
 // (PRICE.FLOOR to PRICE.CEIL x the local base; 00_defines.txt PRICE_RANGE = 0.75).
-// Shortage = every shelf is empty and buyers still want more: rationed by the Economic system law (rationing.allocate).
+// Shortage = unmet eligible demand at the price ceiling: rationed by the Economic system law (rationing.allocate).
 //
 // Per (state, good), in the clearing stage, in this order (clearGood):
 //   1. book.reset
@@ -30,6 +30,12 @@ import * as investment from '../finance/investment.js';
 import { holderNation, payAcross, convert, FX_FEE } from '../trade/tariffs.js';
 
 import { CEILING } from './shortage.js';
+
+// Share the exact order curve between price discovery and the account of unmet demand.
+function wantedAt(type, qty, bid, price) {
+  if (price <= bid) return qty;
+  return type === HOLDER.HOUSEHOLDS ? qty * bid / price : 0;
+}
 
 // ---- parameters (docs/ledger/STOCK-MARKET-BUILD.md s.3) ----
 
@@ -241,11 +247,7 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
     const keep = Fj[j] * (cover * reserveRatio(p / A[j], eta, taper) - td * sT[j]);
     return keep > 0 ? Math.max(0, H - keep) : H;
   };
-  const want = (i, p) => {
-    const q = bQty[i], b = bBid[i];
-    if (bType[i] === HOLDER.HOUSEHOLDS) return p <= b ? q : q * b / p;
-    return p <= b ? q : 0;
-  };
+  const want = (i, p) => wantedAt(bType[i], bQty[i], bBid[i], p);
   // speed (19 Dec 2026): most shelves share a normal price (the local base), so reserveRatio(p / a) is worked out once per
   // run of equal a, not once per shelf; the same numbers as offer(j, p)
   const supply = (p) => {
@@ -452,30 +454,39 @@ export function settleBook(ctx, book, price) {
 }
 
 /**
- * recordMarket(world, book, s, g): markets.supply = sellTotal (the units on the shelves), demand = buyTotal, fill = bought /
+ * recordMarket(world, book, s, g): markets.supply = offers at the clearing price, demand = buyTotal, fill = bought /
  * buyTotal (1 when nothing was ordered), hhFill = households' got / ordered (1 when households ordered nothing), buyLocal =
  * units ordered by every buyer but the trade sectors (owner rule 2 of 16 Dec 2026: what the state itself wants).
  */
 export function recordMarket(world, book, s, g) {
   const i = at(world, s, g);
   let got = 0, hhQ = 0, hhGot = 0, local = 0;
+  let wait = 0, expWait = 0, localWait = 0, budgetGap = 0, bidGap = 0, localWanted = 0;
   for (let b = 0; b < book.nBuy; b++) {
-    got += book.bGot[b];
-    if (book.bType[b] === HOLDER.HOUSEHOLDS) { hhQ += book.bQty[b]; hhGot += book.bGot[b]; }
-    if (book.bType[b] !== HOLDER.TRADER) local += book.bQty[b];
+    const type = book.bType[b], q = book.bQty[b], filled = book.bGot[b];
+    const eligible = wantedAt(type, q, book.bBid[b], book.pStar);
+    const missing = Math.max(0, eligible - filled);
+    got += filled;
+    if (type === HOLDER.HOUSEHOLDS) {
+      hhQ += q; hhGot += filled;
+      budgetGap += q - eligible;
+    } else bidGap += q - eligible;
+    if (type === HOLDER.TRADER) expWait += missing;
+    else { local += q; localWanted += eligible; localWait += missing; }
+    if (type === HOLDER.BUILDING || type === HOLDER.TRADER) wait += missing;
   }
   const m = world.markets;
+  // Keep posted orders and household fulfilment intact. Only orders still willing
+  // to pay the clearing price can support a producer or a shipment at that price.
+  (m.localWanted ??= new Float64Array(m.supply.length))[i] = localWanted;
+  (m.localWait ??= new Float64Array(m.supply.length))[i] = localWait;
+  (m.budgetGap ??= new Float64Array(m.supply.length))[i] = budgetGap;
+  (m.bidGap ??= new Float64Array(m.supply.length))[i] = bidGap;
   m.supply[i] = book.offerAtP ?? book.sellTotal;
   // sell orders (Victoria 3's term): the sellers' normal weekly output, whether or not it sold; needs split by its share
   (m.sellOrd ??= new Float64Array(m.supply.length))[i] = book.normalTotal ?? 0;
   // building and export orders left unfilled this week (what a first maker of the good could sell at once; an export
   // order counts as Victoria 3 counts world-market demand, markets-trade.md 19 Dec 2026)
-  let wait = 0, expWait = 0;
-  for (let b = 0; b < book.nBuy; b++) {
-    const t = book.bType[b];
-    if (t === HOLDER.BUILDING || t === HOLDER.TRADER) wait += Math.max(0, book.bQty[b] - book.bGot[b]);
-    if (t === HOLDER.TRADER) expWait += Math.max(0, book.bQty[b] - book.bGot[b]);
-  }
   (m.bldWait ??= new Float64Array(m.supply.length))[i] = wait;
   (m.expWait ??= new Float64Array(m.supply.length))[i] = expWait;   // the export part of it
   m.demand[i] = book.buyTotal;
