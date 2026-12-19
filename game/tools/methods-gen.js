@@ -341,10 +341,14 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         ...(Sc.default ? { needs: [], needsText: 'start', start: true } : needsOf(Sc.tech)), openTech: false,
         delta: { inputs: [], outputs: [], staff: [] }, equipment: [],
         ...(Sc.forbiddenBy ? { forbiddenBy: Sc.forbiddenBy } : {}), ...(Sc.mortality ? { mortality: Sc.mortality } : {}),   // V3 disallowing_laws, building mortality
+        ...(Sc.on ? { on: true } : {}),                                                                            // start buildings run it (pm.js defaultsOn)
       };
       if (!Sc.default && Sc.v3 && !SERVICES.has(mainG)) {               // Victoria 3: its own quantities at the one scale (negative: less of a good)
-        row.delta.outputs = Object.entries(scaleV3(Sc.v3.out)).map(([g, v]) => ({ good: g, qty: r3(v) }));
-        row.delta.inputs = Object.entries(scaleV3(Sc.v3.in)).map(([g, v]) => ({ good: g, qty: r3(v) }));
+        row.delta.outputs = Object.entries(scaleV3(Sc.v3.out)).map(([g, v]) => ({ good: g, qty: r3(v) })).filter((x) => x.qty !== 0);
+        row.delta.inputs = Object.entries(scaleV3(Sc.v3.in)).map(([g, v]) => ({ good: g, qty: r3(v) })).filter((x) => x.qty !== 0);
+        // V3 staff of the step as a share of the base PM's: of technique 1's staff here (already at STAFF_PER_LEVEL)
+        const staff1 = t1.staff.reduce((a, x) => a + x.qty, 0);
+        row.delta.staff = Object.entries(Sc.v3.staff ?? {}).map(([p, share]) => ({ profession: p, qty: r3(share * staff1) }));
         row.v3 = Sc.v3.text;
       } else if (!Sc.default && Sc.v3) {                                // a service building: the delta's own output share and input/output value ratio
         // k = our money per V3 money at technique 1 (its main output against V3's base quantity of it); every output of the

@@ -87,7 +87,7 @@ export function investorView(sim, me, type) {
     });
   }
   return { type, public: !!row.public, fixed: isFixedType(type), unlockTechs: row.unlockTechs ?? [], limitKind, limitOf: lim?.[1] ?? null, minSize: minSizeOf(all[0]), states,
-    queued: all.length ? queuedNote(ctx, me, type) : [] };   // levels queued or building in your nation that the forecast counts (core/finance/forecast.js)
+    queued: all.length ? queuedNote(ctx, me, type, all[0].state) : [] };   // levels queued or building in your nation that the forecast counts (core/finance/forecast.js)
 }
 
 export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rate = .05, weeks = 260, receiptId } = {}) {

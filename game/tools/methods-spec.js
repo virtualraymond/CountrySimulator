@@ -35,10 +35,12 @@ const S = (id, name, tech, outFrac, gain, good, o = {}) => ({ id, name, tech, ou
 // (its disallowing_laws). No tech. Silk and vineyards have none in V3.
 const EXPLOIT_LAWS = ['working_hours.factory_acts', 'working_hours.wage_boards'];
 const XP = (text, mortality) => ({ ...SV('worker_exploitation', 'Worker exploitation', null, text, 0), forbiddenBy: EXPLOIT_LAWS, mortality });
-const SV = (id, name, tech, text, base) => {
+// opts.staff: { profession: the step's V3 employment / the base PM's } (a share of technique 1's staff); opts.on: start buildings
+// run this step (our default where Victoria 3's is another; core/pm.js defaultsOn)
+const SV = (id, name, tech, text, base, opts = {}) => {
   const side = (t) => Object.fromEntries([...t.matchAll(/([a-z_]+)(-?[\d.]+)/g)].map((m) => [m[1], +m[2]]));
   const [i, o] = text.split('>');
-  return { id, name, tech, v3: { in: side(i), out: side(o), base, text } };
+  return { id, name, tech, v3: { in: side(i), out: side(o), base, text, ...(opts.staff ? { staff: opts.staff } : {}) }, ...(opts.on ? { on: true } : {}) };
 };
 
 export const SPEC = {
@@ -158,8 +160,12 @@ export const SPEC = {
     alias: { 'garment.engine_workshop': ['garment.sewing_machines'], 'garment.band_knife_cutting_room': ['garment.sewing_machines'] },
   },
   furniture: {
-    fam: 'metal', unskilled: 'operatives', keep: ['furniture.joiners_benches', 'furniture.cabinet_makers_fine'], v3: V('wood30,fabric10>furniture45'),
+    fam: 'metal', unskilled: 'operatives', keep: ['furniture.joiners_benches'], v3: V('wood30,fabric10>furniture45'),
     rename: { 'furniture.joiners_benches': 'Handcrafted furniture' },
+    // Victoria 3 pmg_luxury_building_furniture_manufactory, pm_luxury_furniture (01_industry.txt:580): hardwood 15 for wood 15 (both
+    // timber here), furniture 25 into luxury furniture 25, shopkeepers +500 on the base PM's 5000. On at the start (Raymond, 18 Dec 2026).
+    secondary: [SV('luxury_furniture', 'Luxury furniture', null, 'wood-15,hardwood15>furniture-25,luxury_furniture25', 45, { staff: { merchants: 0.1 }, on: true })],
+    alias: { 'furniture.cabinet_makers_fine': ['furniture.joiners_benches', 'furniture.secondary.luxury_furniture'] },
     techniques: [T('Lathe', 'P-29', null, null, { id: 'furniture.lathe', v3: V('wood30,fabric10,tools5>furniture65'), legacy: 'steam_saws_and_lathes' }),
       T('Mechanized workshops', 'P-45', null, null, { id: 'furniture.mechanized_workshops', v3: V('wood50,fabric10,tools10>furniture110'), legacy: 'machine_made_sets' })],
   },

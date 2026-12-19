@@ -107,6 +107,24 @@ export function idOf(tables, p) {
   return id;
 }
 
+/**
+ * defaultsOn(tables, id) -> the mix a start building of method `id` runs: each step group still on its step 0 moves to the step
+ * its row marks `on` (a group whose default in our game is not Victoria 3's: luxury furniture, Raymond 18 Dec 2026), when gates
+ * allow. Step 0 stays the plain technique id, so old saves and ids keep their meaning; only start buildings take this.
+ */
+export function defaultsOn(tables, id) {
+  const p = partsOf(tables, id);
+  if (!p) return id;
+  let moved = false;
+  for (const g of STEP_GROUPS) {
+    const on = stepsOf(tables, p.type, g).find((r) => r.on);
+    if (!on || p[g] !== defaultStep(tables, p.type, g)?.id) continue;
+    const q = { ...p, [g]: on.id };
+    if (!gateFailures(tables, q).length) { p[g] = on.id; moved = true; }
+  }
+  return moved ? idOf(tables, p) : id;
+}
+
 /** canonical(tables, id) -> the method id with aliases resolved and defaults dropped; null for an unknown id. */
 export function canonical(tables, id) {
   const p = partsOf(tables, id);

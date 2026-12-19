@@ -8,7 +8,7 @@
 // building levels (private sites, the state queue, sites under way) and the candidate level itself.
 import { baseOf, listServices } from '../state.js';
 import { plotGood } from '../households.js';
-import { outPerUnit, recipeOfType } from './investment.js';
+import { outPerUnit, recipeOfType, levelRecipe } from './investment.js';
 import { RAIL_TYPE } from '../trade/rail.js';
 
 export const PRICE_RANGE = 0.75, MAX_RATIO = 2;
@@ -83,7 +83,7 @@ export function makeBook(ctx, n) {
   }
   const book = { n, buy, sell, qb, qs, queued: [], nG };
   book.add = (state, type, size) => {
-    const r = recipeOfType(tables, type);
+    const r = levelRecipe(world, tables, type, state);   // the method the queued levels will run
     if (!r || !(size > 0)) return;
     for (const [k, b, sl] of levelFlows(world, tables, state, r, size)) { qb[k] += b; qs[k] += sl; }
     book.queued.push({ state, type, size });
@@ -107,16 +107,17 @@ export function makeBook(ctx, n) {
   return book;
 }
 
-/** queuedNote(ctx, n, type) -> [{ type, levels }] the queued or building levels that share a good with `type`'s recipe (what its forecast counts), most levels first. */
-export function queuedNote(ctx, n, type) {
-  const { world, tables } = ctx, r = recipeOfType(tables, type);
+/** queuedNote(ctx, n, type, s) -> [{ type, levels }] the queued or building levels that share a good with the recipe a level of `type` in
+ * state s would run (the type's first method without s): what its forecast counts, most levels first. */
+export function queuedNote(ctx, n, type, s = null) {
+  const { world, tables } = ctx, r = s != null ? levelRecipe(world, tables, type, s) : recipeOfType(tables, type);
   if (!r) return [];
   const mine = new Set(); const nG = world.dims.nGoods;
   for (const o of r.outputs) mine.add(keyOf(o.item, nG));
   for (const x of [...r.inputs, ...r.runGoods]) mine.add(keyOf(x.item, nG));
   const by = new Map();
   for (const q of queuedOf(ctx, n)) {
-    const rq = recipeOfType(tables, q.type);
+    const rq = levelRecipe(world, tables, q.type, q.state);
     if (!rq) continue;
     const ks = [...rq.outputs.map((o) => keyOf(o.item, nG)), ...[...rq.inputs, ...rq.runGoods].map((x) => keyOf(x.item, nG))];
     if (ks.some((k) => mine.has(k))) by.set(q.type, (by.get(q.type) ?? 0) + q.size);

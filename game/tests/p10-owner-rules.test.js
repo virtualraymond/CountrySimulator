@@ -148,7 +148,9 @@ test('owner decision (c): the AI\'s state building projects follow the private i
       built++;
       const ctx = { world: sim.world, tables, rng: sim.rng, date: {}, scratch: wk.scratch, reason() {}, alert() {} };   // the week's hiring requests (staff count, 17 Dec 2026)
       const n = tables.nations.index.get(c.nation), s = tables.states.index.get(c.args.state);
+      sim.world.week -= 1;                                            // the AI chose in stage 10, before the week counter moved on
       const cand = candidates(ctx, n).find((x) => x.state === s && x.type === c.args.type);
+      sim.world.week += 1;
       assert.ok(cand, `${c.args.state} ${c.args.type}: a candidate`);
       assert.equal(placeHold(cand), null, `${c.args.state} ${c.args.type}: ${placeHold(cand)}`);
       assert.ok(c.args.size >= INVEST.MIN_SIZE && c.args.size <= staffCap(cand, Infinity) + 1e-9, `${c.args.type} size ${c.args.size}`);

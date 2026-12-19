@@ -17,7 +17,7 @@ import { initHarvest } from './events/harvest.js';
 import { labourParams, P10 } from './labour/params.js';
 import { linesOf, stateBw, expectedWeek, workers } from './labour/market.js';
 import { sumPlots } from './labour/plots.js';
-import { canonical } from './pm.js';
+import { canonical, defaultsOn } from './pm.js';
 import { initConstructionBase } from './finance/construction.js';
 
 export const STATE_SHAPE_VERSION = 1; // bump together with a save migration (saves/migrations.js)
@@ -206,6 +206,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     const s = tables.states.index.get(r.state);
     if (s === undefined) throw new Error(`createWorld: start building "${r.id}" has unknown state "${r.state}"`);
     const bd = makeBuilding(tables, { id: r.id, type: r.type, state: s, capacity: r.levels ?? r.jobs ?? 1, method: r.method });
+    if (typeof bd.method === 'string' && tables.methodsteps) bd.method = defaultsOn(tables, bd.method);   // step groups on by default (luxury furniture)
     // frozen start (P8-start s.6.4): built, working cash, average sales; held goods are set below (stock helpers)
     if (typeof r.built === 'number') { bd.built = r.built; bd.levels = levelsOf(Math.max(r.built, bd.capacity)); }
     if (typeof r.cash === 'number') bd.cash = r.cash;

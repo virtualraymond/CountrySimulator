@@ -39,8 +39,11 @@ function scarce(w, ctx, want) {
     const cs = inv.candidates(ctx, n).filter((c) => !c.leg && c.whole);
     const by = new Map();
     for (const c of cs) { if (!by.has(c.type)) by.set(c.type, []); by.get(c.type).push(c); }
-    for (const [type, list] of by) {
+    for (const [type, all] of by) {
+      // a type whose new levels run its first method in these states (owners value the method a level runs, inv.levelRecipe):
+      // one plain recipe, so the tuned good is what every candidate sells and nothing else in its recipe moves the forecast
       const r = recipeOf(AUR, { type }), o = r.outputs[0];
+      const list = all.filter((c) => inv.levelRecipe(w, AUR, type, c.state) === r);
       if (list.length < 3 || !o || o.item.kind !== 'good' || used.has(o.item.idx)) continue;
       const g = o.item.idx, st = list.map((c) => c.state);
       for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) { w.flows.made[s * nG + g] = 0; w.markets.buyLocal[s * nG + g] = 0; }

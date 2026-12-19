@@ -405,6 +405,22 @@ function revenueWeek(world, tables, s, r, outPrice = itemPrice) {
 
 export const recipeOfType = (tables, id) => recipeOf(tables, { type: id });
 
+/**
+ * levelRecipe(world, tables, type, s, live) -> the recipe a new level of `type` in state s will run: the method of the state's
+ * live building of the type (new levels join it, firms.addLevels), else the method a new building opens on (openingMethod).
+ * Owners value a level, and the forecast counts it, by what it will make, not by the type's first method (Raymond, 18 Dec 2026).
+ * live: the live building's index when the caller knows it (-1: none); omitted, it is looked up.
+ */
+export function levelRecipe(world, tables, type, s, live) {
+  const b = live ?? firms.liveRecord(world, type, s);
+  if (b >= 0) return recipeOf(tables, world.buildings[b]);
+  const m = openingMethod(world, tables, world.states.nation[s], type, s);
+  return (m != null && recipeById(tables, m)) || recipeOfType(tables, type);
+}
+
+/** siteRecipe(world, tables, site) -> the recipe a construction site's levels will run (levelRecipe; the building it joins first). */
+export const siteRecipe = (world, tables, site) => levelRecipe(world, tables, site.type, site.state, firms.liveRecord(world, site.type, site.state, site.bOpen));
+
 /** itemKey(item, nG): goods index, or nG + service index. */
 const itemKey = (item, nG) => (item.kind === 'good' ? item.idx : nG + item.idx);
 
@@ -483,7 +499,7 @@ export function init(world, tables) {
     const n = world.states.nation[s];
     for (let t = 0; t < nT; t++) {
       if (!(cap[s * nT + t] > 0)) continue;
-      const r = recipeOfType(tables, rows[t].id);
+      const r = levelRecipe(world, tables, rows[t].id, s);
       const m = marginWeek(world, tables, s, r) * 52 / 12;
       inv.profitRing.fill(m, (s * nT + t) * INVEST.RING, (s * nT + t + 1) * INVEST.RING);
       if (!(open[s * nT + t] > 0)) continue;
@@ -644,7 +660,7 @@ function freshRings(ctx, cap) {
       for (let i = 0; i < R - 1; i++) acc[i] += cap[c2] * inv.profitRing[c2 * R + i];
     }
     if (W > 0) for (let i = 0; i < R - 1; i++) inv.profitRing[o + i] = acc[i] / W;
-    else inv.profitRing.fill(marginWeek(world, tables, s, recipeOfType(tables, typeRows(tables)[t].id)) * 52 / 12, o, o + R - 1);
+    else inv.profitRing.fill(marginWeek(world, tables, s, levelRecipe(world, tables, typeRows(tables)[t].id, s)) * 52 / 12, o, o + R - 1);
   }
   last.set(cap);
 }
@@ -665,7 +681,7 @@ function outputNow(ctx) {
   }
   for (const site of world.sites) {
     if (!isLive(site) || site.retool) continue;
-    const r = recipeOfType(tables, site.type), o = mainOut(r);
+    const r = siteRecipe(world, tables, site), o = mainOut(r);
     if (o) bld[site.state * nI + itemKey(o.item, nG)] += site.size * outPerUnit(world, tables, site.state, r, o);
   }
   return { cur, bld, nI };
@@ -709,7 +725,7 @@ function sitesNow(ctx, nT, n) {
     const t = tables.buildings.index.get(site.type);
     if (t !== undefined) liveST[site.state * nT + t] += 1;
     if (!(nP > 0)) continue;
-    for (const x of recipeOfType(tables, site.type).staff) {
+    for (const x of siteRecipe(world, tables, site).staff) {
       const p = profOf(LP, x.prof);
       if (p >= 0) staffSP[site.state * nP + p] += site.size * x.perCap;
     }
@@ -939,10 +955,13 @@ export function candidates(ctx, n) {
   // capST = open capacity (K of the returns, scale of a present line); allST = every level, mothballed ones included
   // (a state with mothballed levels of a type has the type: no new line); mothST = mothballed capacity
   const capST = new Float64Array(nS * nT), allST = new Float64Array(nS * nT), mothST = new Float64Array(nS * nT);
-  for (const b of world.buildings) {
+  const liveIdx = new Int32Array(nS * nT).fill(-1);   // the live building new levels of (s, t) join (firms.liveRecord), -1: none
+  for (let i = 0; i < world.buildings.length; i++) {
+    const b = world.buildings[i];
     if (b.closed) continue;
     const t = tables.buildings?.index?.get(b.type);
     if (t === undefined) continue;
+    if (!b.plot && b.into == null && liveIdx[b.state * nT + t] < 0) liveIdx[b.state * nT + t] = i;
     capST[b.state * nT + t] += openCap(b);
     allST[b.state * nT + t] += b.capacity;
     if (!b.plot && !b.hold) mothST[b.state * nT + t] += mothCap(b);
@@ -978,7 +997,7 @@ export function candidates(ctx, n) {
     for (let t = 0; t < nT; t++) {
       const row = rows[t];
       if (!buildable(world, tables, n, s, row)) continue;
-      const r = recipeOfType(tables, row.id), o = mainOut(r);
+      const r = levelRecipe(world, tables, row.id, s, liveIdx[s * nT + t]), o = mainOut(r);   // the method the level will run
       if (!o) continue;
       if (row.id === rail.RAIL_TYPE && world.legs && rail.bulkPerLevel(tables) > 0) {   // P10 rail lines: one candidate per leg at s, valued by its gap
         railCandidates(ctx, s, row, r, confK, wage, need, out);
