@@ -179,7 +179,7 @@ export function localHtml(m) {
     { key: 'used', label: 'Used', num: true, sort: true, title: 'Used here a week' },
     { key: 'exp', label: 'Exports', num: true, sort: true, title: 'Shipped out of here by trade routes a week' },
     { key: 'bal', label: 'Balance', num: true, sort: true, title: 'Sell orders minus buy orders here a week, as on the Market screen: plus is surplus, minus is shortage. Traders count: imports landed here are on sale, exports are bought' }, { key: 'price', label: 'Local Price', num: true, sort: true, title: 'Local price and how far it is from base' },
-    { key: 'lv', label: 'Levels', num: true, sort: true, title: 'Levels of buildings here that make it; + builds one more here' }];
+    { key: 'lv', label: 'Levels', num: true, sort: true, title: 'Levels of buildings here that make it, then (+N) levels being built or queued; the + button builds one more here' }];
   const tr = rows.map((x) => {
     const d = ok(x.price) && ok(x.base) && x.base > 0 ? x.price / x.base - 1 : null;
     return {
@@ -189,7 +189,7 @@ export function localHtml(m) {
         imp: tradeCell(x.imp, 'in'), exp: tradeCell(x.exp, 'out'),
         bal: ok(x.offered) && ok(x.wanted) ? balanceBar(x.offered, x.wanted, { width: 54 }) : DASH,
         price: ok(x.price) ? `<span class="gd-lp"><span data-explain="${esc(x.explain)}" tabindex="0">${esc(priceText(x.price))}</span>${d == null ? '' : `<small class="${d > 0.005 ? 'up' : d < -0.005 ? 'dn' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${esc(pct(Math.abs(d)))}</small>`}${pctBar(d)}</span>` : DASH,
-        lv: `<span class="gd-lv"><b>${esc(num(x.levels))}</b>${b && x.host ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(b.type, x.sid)}" title="Build one level of ${esc(b.name)} in ${esc(x.name)}">+</button>` : ''}</span>`,
+        lv: `<span class="gd-lv"><b>${esc(num(x.levels))}</b><small${x.queued > 0 ? ` title="${esc(num(x.queued))} more being built or queued here"` : ''}>${x.queued > 0 ? `+${esc(num(x.queued))}` : ''}</small>${b && x.host ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(b.type, x.sid)}" title="Build one level of ${esc(b.name)} in ${esc(x.name)}">+</button>` : '<span></span>'}</span>`,
       } };
   });
   return `${head}<div class="gd-tbl">${table({ cols, rows: tr, sortId: 'good-local', cls: 'gd-lt', empty: 'No states of yours.' })}</div>`;
@@ -297,7 +297,11 @@ table.gd-lt tr.gd-here td { box-shadow: inset 0 2px 0 var(--gold), inset 0 -2px 
 .gd-lp { display: inline-grid; grid-template-columns: auto auto; gap: 0 6px; justify-items: end; align-items: center; } .gd-lp small.up { color: var(--neg); } .gd-lp small.dn { color: var(--pos); }
 .gd-pb { grid-column: 1 / -1; width: 80px; height: 5px; background: #00000080; border-radius: 3px; overflow: hidden; } .gd-pb i { display: block; height: 100%; } .gd-pb i.up { background: #e79a4b; } .gd-pb i.dn { background: #5fb0d8; }
 .gd-tr { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.gd-lv { display: inline-flex; gap: 6px; align-items: center; } .gd-lv .gd-plus { width: 22px; height: 22px; font-size: 14px; }
+/* Balance is a centred bar with its figure under it: centre its header too. Levels: built, queued (+N), build button in fixed
+   columns so every row's figures line up under the header */
+table.gd-lt th:nth-child(6), table.gd-lt td:nth-child(6), table.gd-lt th:nth-child(8), table.gd-lt td:nth-child(8) { text-align: center; }
+.gd-lv { display: inline-grid; grid-template-columns: 2.2em 2.6em 22px; gap: 4px; align-items: center; justify-items: end; vertical-align: middle; }
+.gd-lv small { justify-self: start; font-size: inherit; color: var(--pos); font-weight: 600; } .gd-lv .gd-plus { width: 22px; height: 22px; font-size: 14px; }
 .gd-band { margin: 2px 0; padding: 4px; text-align: center; font: 17px var(--serif); color: #c9bfa5; background: linear-gradient(180deg, #3d4e5a, #2f3c45); border-bottom: 2px solid #6f6038; }
 .gd-sub2 { padding: 3px 6px; color: var(--dim); font-size: 13px; border-top: 1px solid #ffffff14; }
 .gd-pm { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }

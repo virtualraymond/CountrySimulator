@@ -16,7 +16,7 @@
 
 import { ok } from '../kit/fmt.js';
 import { marketModel, ownStates, capitalOf } from './market.js';
-import { siteModel, processOf, currentMethod } from './bmodel.js';
+import { siteModel, processOf, currentMethod, comingOf } from './bmodel.js';
 import { knownFn } from './building.js';
 import { composeRow } from '../../core/pm.js';
 
@@ -64,6 +64,10 @@ export function localRows(store, tables, me, gid) {
     if (!m?.outputs?.some((x) => x.good === gid)) return;
     maker.set(b.state, (maker.get(b.state) ?? 0) + (A.bLevels?.[i] || A.bBuilt?.[i] || 0));
   });
+  // queued: levels of a type that can make the good being built or waiting in the construction queue (V3's "33 + 2")
+  const makes = new Set((tables?.methods?.rows ?? []).filter((m) => m.outputs?.some((x) => x.good === gid)).map((m) => m.building));
+  const queued = new Map();
+  for (const c of comingOf(store, me)) if (makes.has(c.type) && c.type !== 'plots') queued.set(c.state, (queued.get(c.state) ?? 0) + (c.size || 0));
   return ownStates(store, me).map((s) => {
     const k = s * nG + g, sid = ids.states?.[s], price = A.price?.[k];
     const made = A.made?.[k] ?? A.supply?.[k], used = A.used?.[k] ?? A.demand?.[k];
@@ -75,7 +79,7 @@ export function localRows(store, tables, me, gid) {
     const none = !(((A.supply?.[k] ?? 0) + (A.demand?.[k] ?? 0)) > 0) && !(price > 0);
     return { s, sid, name: tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid, mine: true, made, used, imp, exp, offered, wanted,
       balance: ok(offered) && ok(wanted) ? offered - wanted : null, price: none ? null : price, base: A.goodsLocalBase?.[k] ?? store.static?.goodsBase?.[g] ?? null,
-      off: ok(price) && ok(ref) && ref > 0 ? price / ref - 1 : null, levels: maker.get(s) ?? 0, explain: `price:${sid}:${gid}` };
+      off: ok(price) && ok(ref) && ref > 0 ? price / ref - 1 : null, levels: maker.get(s) ?? 0, queued: queued.get(s) ?? 0, explain: `price:${sid}:${gid}` };
   });
 }
 

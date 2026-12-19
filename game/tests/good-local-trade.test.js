@@ -21,3 +21,11 @@ test('Local Prices: imports and exports per state, balance is sell minus buy ord
   const html = localHtml({ local: rows, row: { price: 1 }, buildType: null });
   assert.match(html, /Imports/); assert.match(html, /Exports/); assert.match(html, /↓41/); assert.match(html, /↑41/);
 });
+
+test('Local Prices: Levels shows built + queued, the queue counting only types that make the good', () => {
+  const s = { ...store, snap: { ...store.snap, coming: [{ type: 'mill', state: 1, size: 2 }, { type: 'farm', state: 1, size: 5 }] } };
+  const t = { ...tables, methods: { rows: [{ id: 'm1', building: 'mill', outputs: [{ good: 'iron', qty: 1 }] }, { id: 'f1', building: 'farm', outputs: [{ good: 'grain', qty: 1 }] }] } };
+  const rows = localRows(s, t, 0, 'iron');
+  assert.equal(rows[0].queued, 0); assert.equal(rows[1].queued, 2, 'two mill levels coming in Beta; the farm makes no iron');
+  assert.match(localHtml({ local: rows, row: { price: 1 }, buildType: null }), /<b>0<\/b><small[^>]*>\+2<\/small>/);
+});
