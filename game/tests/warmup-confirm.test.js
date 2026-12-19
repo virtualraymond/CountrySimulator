@@ -11,7 +11,7 @@ import { dateOf } from '../core/state.js';
 import { createSim, COMMAND_HANDLERS } from '../core/tick.js';
 import { split } from '../core/finance/dividends.js';
 import { labourParams } from '../core/labour/params.js';
-import { N_TAX, N_LINE, LINE } from '../core/fiscal/consts.js';
+import { N_TAX, N_LINE, LINE, RATE } from '../core/fiscal/consts.js';
 import * as treasury from '../core/ai/treasury.js';
 import { dialsOf } from '../core/ai/personality.js';
 import { STAGE_A } from '../tools/stagea.js';
@@ -61,7 +61,7 @@ test('W1 (mechanism): a nation with no Proprietor or Gentry heads (the unclaimed
 
 test('W2 (mechanism, free trade): with taxes at their minimum and lines 0-7 at their cap, the stage A Treasury desk has no lever left: a surplus (e.g. tariff revenue, set by law) is hoarded', () => {
   const sim = fresh(), w = sim.world, F = w.fiscal, n = A, d = dialsOf(w, T5, n), ai = w.ai;
-  for (let t = 0; t < N_TAX; t++) F.rate[n * N_TAX + t] = 0;                  // every tax at its minimum (RATE.MIN 0)
+  for (let t = 0; t < N_TAX; t++) F.rate[n * N_TAX + t] = RATE.AI_MIN[t];      // every tax at the AI minimum (V3 min_tax_level = low)
   for (let l = 0; l <= LINE.RELIEF; l++) F.level[n * N_LINE + l] = 2;          // every line at or above its cap
   w.nations.debt[n] = 0;
   w.nations.treasury[n] = 1e6;                                                  // far above the band: 'surplus'
@@ -101,7 +101,7 @@ test('ANSWER W1 (c): the unclaimed lands have a few Proprietors and Gentry (a po
 test('ANSWER W2 (a): taxes at their minimum and lines 0-7 full, the Treasury desk\'s last surplus step lowers the tariff law one level a step (stage A desks, politics off)', () => {
   const sim = fresh(), w = sim.world, F = w.fiscal, n = A, d = dialsOf(w, T5, n);
   w.politics = null;                                                           // stage A: politics off
-  for (let t = 0; t < N_TAX; t++) F.rate[n * N_TAX + t] = 0;
+  for (let t = 0; t < N_TAX; t++) F.rate[n * N_TAX + t] = RATE.AI_MIN[t];
   for (let l = 0; l <= LINE.RELIEF; l++) F.level[n * N_LINE + l] = 2;
   w.nations.debt[n] = 0; w.nations.treasury[n] = 1e6;
   w.nations.tariffLevel[n] = 2;
@@ -116,7 +116,7 @@ test('ANSWER W2 (a): taxes at their minimum and lines 0-7 full, the Treasury des
   assert.equal(w.nations.tariffLevel[n], 0);
   // a line below its cap: the line is raised first, no tariff step
   const sim2 = fresh(), w2 = sim2.world, F2 = w2.fiscal;
-  for (let t = 0; t < N_TAX; t++) F2.rate[n * N_TAX + t] = 0;
+  for (let t = 0; t < N_TAX; t++) F2.rate[n * N_TAX + t] = RATE.AI_MIN[t];
   for (let l = 0; l <= LINE.RELIEF; l++) F2.level[n * N_LINE + l] = 2;
   F2.level[n * N_LINE + 0] = 0.5; F2.need[n * N_LINE + 0] = 1; w2.nations.debt[n] = 0; w2.nations.treasury[n] = 1e6; w2.nations.tariffLevel[n] = 2;
   const sent = [];
@@ -127,7 +127,7 @@ test('ANSWER W2 (a): taxes at their minimum and lines 0-7 full, the Treasury des
 test('FIXED (REVIEW-MONEY-FLOW): a slider line with no need (it spends nothing at any level, raiseLine never lifts it) does not block the W2 (a) tariff step', () => {
   const sim = fresh(), w = sim.world, F = w.fiscal, n = A, d = dialsOf(w, T5, n);
   w.politics = null;
-  for (let t = 0; t < N_TAX; t++) F.rate[n * N_TAX + t] = 0;
+  for (let t = 0; t < N_TAX; t++) F.rate[n * N_TAX + t] = RATE.AI_MIN[t];
   for (let l = 0; l <= LINE.RELIEF; l++) F.level[n * N_LINE + l] = 2;
   F.level[n * N_LINE + LINE.SUBSIDIES] = 0.3;                                   // scaled down by an earlier revenue cap
   w.nations.debt[n] = 0; w.nations.treasury[n] = 1e6; w.nations.tariffLevel[n] = 1;
@@ -149,7 +149,7 @@ test('FIXED (REVIEW-MONEY-FLOW): a slider line with no need (it spends nothing a
 function surplusWorld({ tariff = 0, politics = false } = {}) {
   const sim = fresh(), w = sim.world, F = w.fiscal;
   if (!politics) w.politics = null;
-  for (let t = 0; t < N_TAX; t++) F.rate[A * N_TAX + t] = 0;
+  for (let t = 0; t < N_TAX; t++) F.rate[A * N_TAX + t] = RATE.AI_MIN[t];
   for (let l = 0; l <= LINE.RELIEF; l++) F.level[A * N_LINE + l] = 2;
   w.nations.debt[A] = 0; w.nations.treasury[A] = 1e6; w.nations.tariffLevel[A] = tariff;
   return sim;
@@ -190,6 +190,7 @@ test('ANSWER Q1 (b) (REVIEW-MONEY-FLOW): an adopted income tax at its 5% floor i
   const s2 = open(surplusWorld());
   assert.ok(!runDesk(s2, 30, STAGE_A.DESKS).some((c) => c.kind === 'set_tax_on'), 'never in a surplus');
   const s3 = open(fresh()); s3.world.nations.treasury[A] = 0;
+  for (let t = 0; t < N_TAX; t++) s3.world.fiscal.rate[A * N_TAX + t] = RATE.AI_MIN[t];   // at the AI floor: no floor step (set_tax is not applied here)
   const on = runDesk(s3, 30, STAGE_A.DESKS).filter((c) => c.kind === 'set_tax_on' && c.args.on);
   assert.ok(on.length >= 1 && s3.world.ai.band[A] < 0, 'adopted while the band is short');
 });

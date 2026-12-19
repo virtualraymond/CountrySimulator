@@ -26,6 +26,9 @@ export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police',
 export const RATE = Object.freeze({
   START: Object.freeze([0.25, 0.10, 0, 0.05, 0]),          // head (money a head a year, design scale), land, duty slot, profit, income slot
   MIN: Object.freeze([0, 0, 0, 0, 0]),
+  // AI floor: Victoria 3's min_tax_level = low (ai_strategies/00_default_strategy.txt). V3 keeps each level's rate in its
+  // engine, so its five levels (very low .. very high) are spread evenly over our range, top = MAX: low = 2/5 of MAX.
+  AI_MIN: Object.freeze([0.6, 0.10, 0, 0, 0]),
   MAX: Object.freeze([1.5, 0.25, 0.5, 0.20, 0]),            // head 1.5 = 5.2% of a Farmhand year a head (17 Dec 2026 start revenue fix; was 0.5)
   DUTY_START: 0.10, DUTY_MIN: 0, DUTY_MAX: 0.5,
   BAND_START: Object.freeze([0, 0.03, 0.05]),

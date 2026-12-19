@@ -35,14 +35,14 @@ const actorNation = (who) => (who && ['nation', 'bank', 'owners', 'central', 'tr
 // night 3: factor-aware wording. "phase 100%", "cash 665.8", "deficit 100%" and "choice A" read as noise or wrong units.
 const PHASES = ['recovery', 'expansion', 'overheating', 'panic', 'depression'];
 const MONEY_F = /^(cash|band_high|band_low|gap_year|debt|treasury|spend|spend_week|revenue|cost|cost_\w+|war_cost|hole|face|loss12|amount)$/;
-const DIRECTION_F = new Set(['deficit', 'surplus', 'debt_output']);
+const DIRECTION_F = new Set(['deficit', 'surplus', 'debt_output', 'tax_floor']);
 // night 3 (Gazette read at week 52): engine factor names in plain words; "kind protect", "crews live 2.8",
 // "band high £205", "payers clout 1.1" and "premium standard 1.5%" read as code.
 export const FACTOR_WORDS = {
   band_high: 'upper cash band', band_low: 'lower cash band', crews_target: 'construction workers wanted', crews_live: 'construction workers at work',
   payers_clout: 'payers\u2019 clout', hated_per_pound: 'resentment per pound', premium_base: 'base premium',
   premium_standard: 'standard-credit premium', premium_low_conf: 'low-confidence premium', premium_debt: 'debt premium',
-  highest_rate: 'highest rate', score: 'case for it', bar: 'bar to act',
+  highest_rate: 'highest rate', tax_floor: 'minimum tax level', score: 'case for it', bar: 'bar to act',
   spend_week: 'spending a week', war_cost: 'cost of the war', cost_fail: 'cost of letting banks fail', cost_bailout: 'cost of a bail-out',
   hole: 'hole in the banks', weeks_low: 'weeks short of food', food_fill: 'food supplied', ban_weeks: 'weeks banned', premium_past_default: 'past-default premium',
   conf: 'bank confidence', profit_trend: 'profit trend', coming_share: 'share already being built', open_sites: 'sites open', site_limit: 'site limit', low_employment: 'levels under 80% employed', shortage_cut: 'shortage cut',

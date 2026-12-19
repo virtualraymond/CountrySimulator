@@ -173,7 +173,7 @@ export function taxView(world, n) {
     v.on[t] = t !== TAX.DUTY && F.on[i] ? 1 : 0;
     v.rate[t] = inc ? F.band[n * N_BAND + UPPER] : F.rate[i];
     v.max[t] = inc ? RATE.BAND_MAX[UPPER] : RATE.MAX[t];
-    v.min[t] = inc ? RATE.BAND_MIN[UPPER] : RATE.MIN[t];
+    v.min[t] = inc ? RATE.BAND_MIN[UPPER] : Math.max(RATE.MIN[t], RATE.AI_MIN[t]);   // AI never below V3's 'low'
     let wt = 0;
     for (let g = 0; g < NG; g++) wt += cloutOf(world, n, g) * Math.max(0, -TAX_STANCE[t][g]);
     v.weight[t] = wt;
@@ -287,6 +287,12 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
   const view = taxView(world, n);
   const revNow = currentRevenue(world, n, view);           // a year's taxes at today's rates (null until measured)
   const stepFree = w - ai.lastStep[n] >= QUARTER;
+  // V3 min_tax_level = low: a tax below the AI floor goes straight up to it (one change, at most one a tax a quarter)
+  for (let t = 0; t < N_TAX; t++) {
+    if (!view.on[t] || !(view.rate[t] < view.min[t] - 1e-9) || t === TAX.INCOME) continue;
+    // the week's later orders read the floor rate (commands apply next week; one change a tax a quarter)
+    if (taxStep(ctx, n, t, +1, 'tax_floor', view, [], Math.ceil(100 * (view.min[t] - view.rate[t]) - 1e-9))) view.rate[t] = view.min[t];
+  }
   if (ai.surplusWeeks[n] >= SURPLUS_WEEKS && stepFree) {
     let done = false;
     const amount = cash - hi;

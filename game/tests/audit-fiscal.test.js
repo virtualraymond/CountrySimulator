@@ -177,6 +177,7 @@ function deskLoop(years, { hb, lb, land = true }) {
   const sim = fresh(), w = sim.world, F = w.fiscal, nat = w.nations, n = A, S = 1000;
   const d = dialsOf(w, T5, n);
   if (!land) F.on[n * N_TAX + TAX.LAND] = 0;
+  F.rate[n * N_TAX + TAX.HEAD] = RATE.AI_MIN[TAX.HEAD];             // the AI floor (V3 min_tax_level = low)
   F.need.fill(0);                                                   // no underfunded line to raise (lines at their need)
   w.ai.override.spend = { [n]: S };
   nat.treasury[n] = 0; nat.outputYear[n] = 0; F.revTotal.fill(0);
@@ -201,10 +202,10 @@ function deskLoop(years, { hb, lb, land = true }) {
 test('Treasury desk, deficit side: a bond-financed deficit is closed at the current rates within 5 years, no wind-up past balance', () => {
   // Re-expected for owner answer M2 (16 Dec 2026): the deficit order stops once the gap at the CURRENT rates is closed,
   // so the head tax stops at balance (0.30, at most one point over) instead of 0.39 (cash no longer refilled by taxes).
-  const rows = deskLoop(5, { hb: 1000 / 0.3, lb: 0, land: false });   // head alone balances at 0.30
+  const rows = deskLoop(5, { hb: 1000 / 0.7, lb: 0, land: false });   // head alone balances at 0.70
   const last = rows.at(-1);
-  assert.ok(last.rh >= 0.30 - 1e-9 && last.rh <= 0.31 + 1e-9, `head ${last.rh}`);
-  assert.ok(rows.every((r) => r.rh <= 0.31 + 1e-9), 'never wound up past balance');
+  assert.ok(last.rh >= 0.70 - 1e-9 && last.rh <= 0.71 + 1e-9, `head ${last.rh}`);
+  assert.ok(rows.every((r) => r.rh <= 0.71 + 1e-9), 'never wound up past balance');
   // one step a quarter, at most DEFICIT_MAX_POINTS
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i].rh - rows[i - 1].rh <= 0.01 * treasury.DEFICIT_MAX_POINTS + 1e-9);
 });
@@ -216,11 +217,11 @@ test('F6 Treasury desk is two-sided: a lasting surplus brings taxes back toward 
   // the deficit order raises head again (0.47), and with land at 0 and no line to raise the surplus is hoarded
   // without bound (cash ~75,000 = 2.9 x band top after 30 years and still rising). FIXED (owner answer M2 (a)): the
   // surplus order cuts the highest rate when no hated tax can be cut; the deficit order stops at the current-rate gap.
-  const rows = deskLoop(30, { hb: 700 / 0.3, lb: 3000 });
+  const rows = deskLoop(30, { hb: 700 / 0.7, lb: 3000 });   // balancing head rate 0.70 with land at its 0.10 floor
   const tail = rows.slice(-52 * 5);
   for (const r of tail) assert.ok(r.cash <= 1.5 * r.hi + 13 * 1000, `week ${r.k}: cash ${r.cash.toFixed(0)} > 1.5 x hi ${r.hi}`);
   const last = rows.at(-1);
-  assert.ok(Math.abs(last.rh * 700 / 0.3 + last.rl * 3000 - 1000) <= 0.05 * 1000, `revenue off balance: head ${last.rh} land ${last.rl}`);
+  assert.ok(Math.abs(last.rh * 700 / 0.7 + last.rl * 3000 - 1000) <= 0.05 * 1000, `revenue off balance: head ${last.rh} land ${last.rl}`);
 });
 
 test('works switch (AI): inputs that cross the thresholds every week never flip the programme (lag hysteresis)', () => {
@@ -569,7 +570,7 @@ test('answer M2: surplus cuts the highest rate when no hated tax can be cut; the
 
 test('ANSWER N2 (b): the surplus order raises an underfunded line BEFORE it cuts the highest-rate tax; the cut comes once no line is short', () => {
   const sim = fresh(), w = sim.world, F = w.fiscal, n = A, d = dialsOf(w, T5, n), ai = w.ai;
-  F.on.fill(0, n * N_TAX, n * N_TAX + N_TAX); F.on[n * N_TAX + TAX.HEAD] = 1; F.rate[n * N_TAX + TAX.HEAD] = 0.30;   // no hated tax open
+  F.on.fill(0, n * N_TAX, n * N_TAX + N_TAX); F.on[n * N_TAX + TAX.HEAD] = 1; F.rate[n * N_TAX + TAX.HEAD] = 0.70;   // no hated tax open (above the 0.60 AI floor)
   // 17 Dec 2026: the head tax has opponents now (TAX_STANCE head row); their clout 0 keeps it unhated for this check
   const HS = TAX_STANCE[TAX.HEAD], nG = HS.length;
   if (!w.politics) w.politics = { clout: Float64Array.from({ length: w.dims.nNations * nG }, () => 1 / nG) };
@@ -591,7 +592,7 @@ test('ANSWER N2 (b): the surplus order raises an underfunded line BEFORE it cuts
   assert.equal(sent.length, 1);
   assert.equal(sent[0].kind, 'set_tax');
   assert.equal(sent[0].args.tax, 'head');
-  near(sent[0].args.rate, 0.29);
+  near(sent[0].args.rate, 0.69);
 });
 
 test('ANSWER N3 (b): an unsold week BELOW the credit limit (no buyer) is carried, no spell; only an unsold week AT the limit opens one', () => {
