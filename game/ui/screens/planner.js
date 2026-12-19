@@ -192,7 +192,7 @@ export function investorChip(ctx, q) {
   const go = inv.states.filter((r) => r.candidate && !r.hold);
   const lc = (st) => { const x = q.states?.find((y) => y.state === st); return x?.cost != null && q.size > 0 ? x.cost / q.size : null; };
   const best = inv.states.map((r) => ({ r, ...balOf(r, lc(r.state)) })).filter((x) => x.bal != null).sort((a, b) => b.bal - a.bal)[0];
-  const bestWhy = best ? ` Best expected balance ${money(best.bal)} a week per level, in ${stateName(tables, best.r.state)}${best.need != null ? `; investors want at least ${money(best.need)}` : ''}.` : '';
+  const bestWhy = best ? ` Best balance ${money(best.bal)} a week per level, in ${stateName(tables, best.r.state)}${best.adj != null && best.need != null ? `; investors count it as ${money(best.adj)} and want at least ${money(best.need)}` : ''}.` : '';
   if (go.length) {
     const where = go.length === 1 ? stateName(tables, go[0].state) : `${go.length} states`;
     return chipHtml('pos', `Investors will build in ${where}`, 'crane', `Private investors find it worth building in ${go.length} of your ${inv.states.length} states.${bestWhy}`);
@@ -227,12 +227,13 @@ const medianOf = (xs) => { const v = xs.filter((x) => Number.isFinite(x)).sort((
 /** PRESETS: the quantity buttons (Max builds up to the room a state has left). */
 export const PRESETS = [1, 5, 10, 'max'];
 
-/** balOf(inv) -> { bal, need }: a new level's expected Balance a week (V3: revenue − inputs − wages) = yearly return x cost per level / 52,
- *  and the Balance a week private investors want before they build (their hurdle x cost / 52). null where unknown. */
+/** balOf(inv) -> { bal, adj, need }: a new level's Balance a week as in Victoria 3 (revenue − wages − inputs, at today's prices);
+ *  the investors' view of it a week (their return x cost / 52: scaled by business confidence, cut for the money tied up while it is
+ *  built); and what they want before they build (their hurdle x cost / 52). null where unknown. */
 export function balOf(r, levelCost = null) {
   const ret = r?.ret ?? r?.ownRet ?? null, cost = r?.cost ?? levelCost;
   const ok = (x) => x != null && Number.isFinite(x);
-  return { bal: ok(ret) && ok(cost) ? ret * cost / 52 : null, need: ok(r?.hurdle) && ok(cost) ? r.hurdle * cost / 52 : null };
+  return { bal: ok(r?.bal) ? r.bal : null, adj: ok(ret) && ok(cost) ? ret * cost / 52 : null, need: ok(r?.hurdle) && ok(cost) ? r.hurdle * cost / 52 : null };
 }
 
 /** typeFigures(ctx, q) -> the figures on the stat tiles: best expected balance a week per level, V3 productivity of what stands (£ per worker a year), build time, cost per level. */
@@ -340,9 +341,9 @@ export function stateRows(ctx, q) {
     const ret = r?.ret ?? r?.ownRet ?? null, hurdle = r?.hurdle ?? null;
     const cap = r?.cap ?? null, roomLv = r?.room == null ? null : Math.floor(r.room + 1e-9);
     const block = blockOf(s, r, roomLv, cap), open = block?.key !== 'room';   // only a full state stops the government; the rest is the investors' view
-    const { bal, need } = balOf(r, s.cost != null && q.size > 0 ? s.cost / q.size : null);
-    const pw = r?.exp > 0 && r?.staffPerUnit > 0 ? r.exp / r.staffPerUnit : null;   // balance a year per 1,000 workers (the wage unit): expected yearly profit of a level / its staff in thousands
-    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, rev: r?.rev ?? null, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, need,
+    const { bal, adj, need } = balOf(r, s.cost != null && q.size > 0 ? s.cost / q.size : null);
+    const pw = bal != null && r?.staffPerUnit > 0 ? 52 * bal / r.staffPerUnit : null;   // Balance a year per 1,000 workers (the wage unit): a level's weekly Balance x 52 / its staff in thousands
+    return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, rev: r?.rev ?? null, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, adj, need,
       staffPool: r?.staffPool, staffPerUnit: r?.staffPerUnit, staffFree: r?.staffFree ?? null, staffProf: r?.staffProf ?? null, cost: s.cost, block, buildable: open && !s.reason, canBuild: !s.reason && block?.key !== 'room' };
   });
   const key = r => r.bal ?? -Infinity;
@@ -353,8 +354,9 @@ export function stateRows(ctx, q) {
  *  The tooltip says what private investors want before they build it themselves. */
 function balanceCell(r) {
   if (r.bal == null) return '<span class="pn-dim">—</span>';
-  const up = r.bal >= 0, inv = r.need == null ? '' : ` Private investors build it themselves only above ${money(r.need)} a week (${r.bal >= r.need ? 'met' : 'not met'}).`;
-  const tip = `Expected Balance of one new level: ${money(r.bal)} a week (revenue − inputs − wages).${inv}`;
+  const up = r.bal >= 0;
+  const inv = r.adj == null || r.need == null ? '' : ` Private investors count it as ${money(r.adj)} a week (scaled by business confidence, less the wait while it is built) and build it themselves only above ${money(r.need)} (${r.adj >= r.need ? 'met' : 'not met'}).`;
+  const tip = `Balance of one new level: ${money(r.bal)} a week${r.rev != null ? ` = revenue ${money(r.rev)} − wages and inputs ${money(r.rev - r.bal)}` : ' (revenue − wages − inputs)'}, at today's prices.${inv}`;
   return `<span class="pn-ret ${up ? 'ok' : 'bad'}" title="${esc(tip)}"><b>${up ? '▲' : '▼'} ${esc(money(r.bal))}</b></span>`;
 }
 
@@ -444,7 +446,7 @@ function statesHtml(ctx, q, view) {
   }).join('');
   const th = (k, label, tip, ic) => `<th ${sh(k, tip)}${k === 'name' ? ' class="l"' : ''}>${ic ? icon(ic, { size: 14, label }) : ''}<span>${label}</span>${sortMark(pnSort, k)}</th>`;
   return `<div class="pn-table"><table><thead><tr>${th('name', 'State', 'State', '')}${th('room', 'Levels', 'levels in use (this and other buildings sharing the land or deposit, and building sites) / whole levels the state has room for', 'barred-gate')}${th('staff', 'Workers', 'Local workers who could fill new jobs (✓ enough for one level)', 'worker')}`
-    + `${th('rev', 'Revenue', 'Revenue one new level adds a week: its output at today\'s prices, before inputs and wages', 'money')}${th('ret', 'Balance', 'Expected Balance of one new level a week: revenue − inputs − wages', 'coin')}${th('pw', '£/1k', 'Expected balance a year per 1,000 workers of a new level', '')}${th('inv', 'Inv.', 'What private investors make of this state', 'crane')}<th class="act"></th></tr></thead><tbody>${body}</tbody></table></div>
+    + `${th('rev', 'Revenue', 'Revenue one new level adds a week: its output at today\'s prices, before inputs and wages', 'money')}${th('ret', 'Balance', 'Balance of one new level a week, as in Victoria 3: revenue − wages − inputs, at today\'s prices', 'coin')}${th('pw', '£/1k', 'Balance a year per 1,000 workers of a new level', '')}${th('inv', 'Inv.', 'What private investors make of this state', 'crane')}<th class="act"></th></tr></thead><tbody>${body}</tbody></table></div>
     <p class="pn-dim">Best states first. <b>+</b> queues government construction there at once, paid from the construction budget; the government may build wherever there is room. Private investors build on their own when the balance pays for the cost. Click a row for materials, funding and fixes.</p>`;
 }
 

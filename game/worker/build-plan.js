@@ -42,7 +42,7 @@ export function investorView(sim, me, type) {
     }
     states.push({
       state: st.id, candidate: !!c, hold,
-      ret: u?.ret ?? null, raw: u?.raw ?? null, rev: u?.rev ?? null, hurdle: u?.hurdle ?? null, signal: u?.signal ?? null, coming: u?.coming ?? null,
+      ret: u?.ret ?? null, raw: u?.raw ?? null, rev: u?.rev ?? null, bal: u?.bal ?? null, hurdle: u?.hurdle ?? null, signal: u?.signal ?? null, coming: u?.coming ?? null,
       exp: u?.exp ?? null, cost: u?.cost ?? null, ownRet: pl?.own?.ret ?? null,
       newLine: !!pl?.newLine, imports: pl ? !!pl.imports : null, buys: pl?.buys ?? null, makes: pl?.makes ?? null,
       staffPool: pl?.staff?.pool ?? 0, staffFree: pl?.staff?.free != null && Number.isFinite(pl.staff.free) ? pl.staff.free : null, staffPerUnit: pl?.staff?.perCap ?? null,

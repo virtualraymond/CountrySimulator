@@ -914,10 +914,11 @@ export function candidates(ctx, n) {
       const raw = exp / cost, T = buildYears(world, tables, s, row);
       const ret = tiedReturn(exp, cost, need, T);
       const rev = newLine ? revenueWeek(world, tables, s, r, bestItemPrice) : revenueWeek(world, tables, s, r);   // same prices as exp
+      const bal = newLine ? marginWeek(world, tables, s, r, bestItemPrice) : marginWeek(world, tables, s, r);   // V3 Balance a week: revenue − wages − inputs
       const own = { exp: ownExp, ret: tiedReturn(ownExp, cost, need, T), ring: capNow > 0 };
       const scale = capNow > 0 ? capNow : Math.max(NEW_LINE_MIN, NEW_LINE_POP * pop);
       const room = limitRoom(ctx, s, row.id, used);   // arable levels: a new level takes peasant plot land (core/map/land.js)
-      out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, rev, signal, T, coming, trend, hurdle: need }, scale,
+      out.push({ state: s, type: row.id, whole: !isTestModel(row), perUnit: { exp, cost, ret, raw, rev, bal, signal, T, coming, trend, hurdle: need }, scale,
         place: { newLine, imports, buys, makes, gapUnits, own, moth: mothST[s * nT + t] > 0, room, staff, employ: employ(s, t) } });
     }
   }
@@ -951,7 +952,7 @@ function railCandidates(ctx, s, row, r, confK, wage, need, out) {
     const exp = 52 * f * margin * confK, raw = exp / cost;
     const ret = tiedReturn(exp, cost, need, T);
     out.push({ state: s, type: row.id, leg: x.leg, end: x.end, maxSize: x.size * x.gap / b1,
-      perUnit: { exp, cost, ret, raw, rev: f * revenue, signal, T, coming: 0, trend: 0, hurdle: need }, scale: x.size * Math.max(1, x.gap / b1),
+      perUnit: { exp, cost, ret, raw, rev: f * revenue, bal: f * margin, signal, T, coming: 0, trend: 0, hurdle: need }, scale: x.size * Math.max(1, x.gap / b1),
       // rail lines are placed by their traffic gap (P10-rail-lines), not by owner rules 1-2 (a leg is not a market)
       place: { newLine: false, imports: true, buys: 0, makes: 0, staff: { prof: -1, perCap: 0, free: Infinity } } });
   }

@@ -16,7 +16,7 @@ const ids = { goods: ['grain'], states: ['a', 'b', 'c', 'd'], techs: ['T-1'] };
 const store = { static: { ids, stateNation: [0, 0, 0, 0] }, snap: { arrays: { tech: new Uint8Array([0]) } }, lists: { buildings: [{ type: 'farm', state: 0 }, { type: 'farm', state: 1 }] } };
 const ctx = { tables, store, me: 0, args: { type: 'farm' } };
 const st = (state, extra = {}) => ({ state, reason: null, cost: 600, weeks: 60, need: 50, materials: [], projects: [], queued: 0, building: 0, ...extra });
-const iv = (state, extra = {}) => ({ state, candidate: true, hold: null, ret: 0.1, hurdle: 0.06, cap: 13, room: 8.4, staffFree: 4, staffProf: 'farmhands', ...extra });
+const iv = (state, extra = {}) => ({ state, candidate: true, hold: null, bal: 100 * (extra.ret ?? 0.1), ret: 0.1, hurdle: 0.06, cap: 13, room: 8.4, staffFree: 4, staffProf: 'farmhands', ...extra });
 const q = {
   type: 'farm', size: 1, room: 1e5, allocation: 0.1, queue: [{ state: 'b', type: 'farm', size: 1 }], maxQueue: 5, subsidy: { reason: null, eligible: 0 },
   states: [st('a'), st('b'), st('c'), st('d', { reason: 'not_own' })],
@@ -38,7 +38,8 @@ test('planner distinguishes a shortfall from zero and explains the local peasant
 test('rows: best expected balance first; only states the government may not build go last', () => {
   assert.deepEqual(stateRows(ctx, q).map((r) => r.state), ['c', 'b', 'a', 'd']);   // c: investors lack staff, the government may still build
   const r = stateRows(ctx, q).find((x) => x.state === 'b');
-  assert.ok(Math.abs(r.bal - 0.2 * 600 / 52) < 1e-9);                             // Balance/wk = return x cost per level / 52
+  assert.equal(r.bal, 20);                                                         // Balance/wk as in V3: the plain weekly margin
+  assert.ok(Math.abs(r.adj - 0.2 * 600 / 52) < 1e-9);                             // investors' view = return x cost per level / 52
   assert.ok(Math.abs(r.need - 0.06 * 600 / 52) < 1e-9);
 });
 
@@ -100,6 +101,8 @@ test('Build is one click: a square + button, no confirm dialog', () => {
   const rev = plannerHtml(ctx, { ...q, investors: { ...q.investors, states: [iv('a', { rev: 42 }), iv('b'), iv('c'), iv('d')] } }, view);
   assert.match(rev, /<span>Revenue<\/span>/);   // weekly revenue a new level adds, beside Balance
   assert.match(rev, /pn-rev[^>]*>\+£42</);
+  const bal = plannerHtml(ctx, { ...q, investors: { ...q.investors, states: [iv('a', { rev: 42, bal: 30 }), iv('b'), iv('c'), iv('d')] } }, view);
+  assert.match(bal, /Balance of one new level: £30 a week = revenue £42 − wages and inputs £12/);   // Revenue − Balance = wages and inputs
   assert.match(plannerHtml(ctx, q, { ...view, sent: { b: 2 } }), /pn-sent[^>]*>\+2</);
   // the +N keeps counting after the week runs: levels waiting in the queue and under construction add to the ones just ordered
   const q2 = { ...q, states: q.states.map(s => s.state === 'b' ? { ...s, queued: 3, building: 1 } : s) };
