@@ -99,6 +99,13 @@ export const techniqueRow = (tables, id) => tables.methods?.rows[tables.methods.
 export function partsOf(tables, id) {
   if (typeof id !== 'string') return null;
   const c = index(tables);
+  // speed (19 Dec 2026): partsOf is pure in (tables, id) and owners' method search calls it thousands of times a week
+  const memo = (c.parts ??= new Map());
+  if (!memo.has(id)) memo.set(id, partsOfRaw(tables, c, id));
+  const hit = memo.get(id);
+  return hit && { ...hit };
+}
+function partsOfRaw(tables, c, id) {
   const al = c.alias.get(id);
   const bits = al ? al.parts : id.split(SEP);
   const trow = techniqueRow(tables, bits[0]);

@@ -25,14 +25,11 @@ export function runSeed({ scenario, tables, tablesHash, seed, years = scenario.y
   // Phase 1-2 harness scenarios and their golden traces run without Phase 3 finance unless the scenario asks for it.
   const sim = createSim({ tables, tablesHash, seed: String(seed), startYear: scenario.startYear, finance: scenario.finance === true });
   sim.switches = { ...scenario.switches };
-  // "noTrade": Phase 1 samples run without Phase 2 traders: the trade sector's start cash goes back to the owners
-  // (money unchanged), so no route can buy and the Phase 1 measures see Phase 1 alone. Its start cash is 0 too, so the
-  // owners do not top it back up (market audit T7 of 16 Dec 2026, traders.settle).
-  if (scenario.noTrade && sim.world.trade) {
-    const own = sim.world.nations.ownersCash, cash = sim.world.trade.cash, start = sim.world.trade.startCash;
-    for (let n = 0; n < cash.length; n++) { own[n] += cash[n]; cash[n] = 0; if (start) start[n] = 0; }
-  }
-  const useStages = stages ?? withProbe(STAGES, scenario.probe);
+  // "noTrade": Phase 1 samples run without Phase 2 traders, so the Phase 1 measures see Phase 1 alone. Merchants have
+  // no purse of their own since 18 Dec 2026 (they pay from the owners' cash), so the freight stage is left out: no route
+  // is found or planned, and traders post no orders.
+  const base = scenario.noTrade ? STAGES.filter((st) => st.id !== 'freight') : STAGES;
+  const useStages = stages ?? withProbe(base, scenario.probe);
   // Ledger: the real stages run with every Phase 1 check (money and stock owners too); the Phase 0 probes
   // make stock and money from nothing on purpose, so they keep the default checks. "ledger" overrides.
   const ledgerKind = scenario.ledger ?? (scenario.probe ? 'default' : 'phase1');

@@ -805,6 +805,17 @@ export function liveRecord(world, type, state, pref = null) {
   return -1;
 }
 
+/** liveIndex(world) -> (type, state, pref) => liveRecord(world, type, state, pref), from one pass over the buildings (speed). */
+export function liveIndex(world) {
+  const B = world.buildings, first = new Map();
+  const ok = (x) => x && !x.closed && !x.plot && x.into == null;
+  for (let i = 0; i < B.length; i++) { const x = B[i]; if (ok(x)) { const k = x.type + '|' + x.state; if (!first.has(k)) first.set(k, i); } }
+  return (type, state, pref = null) => {
+    if (pref != null) { const x = B[pref]; if (ok(x) && x.type === type && x.state === state) return pref; }
+    return first.get(type + '|' + state) ?? -1;
+  };
+}
+
 /** The holder of a site's levels: { type, id, heldBy }: the owners (or the treasury for a state / works site) of nation site.owner; the lending bank for a foreclosed site. */
 function siteHolder(tables, site) {
   let type = site.ownerType ?? HOLDER.OWNERS;

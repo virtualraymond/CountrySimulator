@@ -291,7 +291,21 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
     if (bType[i] === HOLDER.HOUSEHOLDS) return p <= b ? q : q * b / p;
     return p <= b ? q : 0;
   };
-  const supply = (p) => { let t = 0; for (let j = 0; j < nS; j++) t += offer(j, p); return t; };
+  // speed (19 Dec 2026): most shelves share a normal price (the local base), so (p / a)^(-eta) is worked out once per
+  // run of equal a, not once per shelf; the same numbers as offer(j, p)
+  const supply = (p) => {
+    let t = 0, lastA = NaN, lastPow = 0;
+    for (let j = 0; j < nS; j++) {
+      const H = sQty[j];
+      if (!(H > 0)) continue;
+      const aj = A[j];
+      if (p >= aj * tmin) { t += H; continue; }
+      if (aj !== lastA) { lastA = aj; lastPow = pow(p / aj, -eta); }
+      const keep = Fj[j] * (cover * lastPow - td * sT[j]);
+      t += keep > 0 ? Math.max(0, H - keep) : H;
+    }
+    return t;
+  };
   const demand = (p) => { let t = 0; for (let i = 0; i < nB; i++) t += want(i, p); return t; };
 
   const sv = ctx.world.services;

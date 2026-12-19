@@ -398,8 +398,9 @@ function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase
   if (hi < 0) hi = 0;
   if (lo > 0) lo = 0;
   let D;
-  if (gap(0) > 0) D = gap(hi) >= 0 ? hi : halve(gap, 0, hi);
-  else D = gap(lo) <= 0 ? lo : halve(gap, lo, 0);
+  const g0 = gap(0);
+  if (g0 > 0) { const gh = gap(hi); D = gh >= 0 ? hi : solve(gap, 0, hi, g0, gh); }
+  else { const gl = gap(lo); D = gl <= 0 ? lo : solve(gap, lo, 0, gl, g0); }
   return D / H;
 }
 
@@ -493,6 +494,15 @@ function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, gr
   for (const c of need.keys()) need.set(c, Math.max(0, need.get(c)));
   const order = plan.slice().sort((a, b) => rateOf(routes[b], margins[b]) - rateOf(routes[a], margins[a]) || a - b);
   const share = new Float64Array(routes.length), done = new Uint8Array(routes.length);
+  // speed (19 Dec 2026): each destination's routes in booking order, so a tier scans its own destination only
+  const byCell = new Map(), posIn = new Int32Array(order.length);
+  for (let i = 0; i < order.length; i++) {
+    const c = cellOf(routes[order[i]]);
+    if (c < 0) continue;
+    let l = byCell.get(c);
+    if (!l) byCell.set(c, l = []);
+    posIn[i] = l.length; l.push(order[i]);
+  }
   for (let i = 0; i < order.length; i++) {
     const k = order[i], r = routes[k], c = cellOf(r);
     if (done[k]) continue;
@@ -500,10 +510,10 @@ function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, gr
     if (c < 0) { take(r, bases[k]); continue; }
     // the tier: this route (the cheapest left into its destination: one destination price, so the booking order is the
     // landed order) and every later route into the same destination landing within the minimum margin of it
-    const tier = [k], top = r.landed * (1 + TRADE.MIN_MARGIN);
-    for (let j = i + 1; j < order.length; j++) {
-      const q = order[j];
-      if (!done[q] && cellOf(routes[q]) === c && routes[q].landed <= top) { tier.push(q); done[q] = 1; }
+    const tier = [k], top = r.landed * (1 + TRADE.MIN_MARGIN), same = byCell.get(c);
+    for (let j = posIn[i] + 1; j < same.length; j++) {
+      const q = same[j];
+      if (!done[q] && routes[q].landed <= top) { tier.push(q); done[q] = 1; }
     }
     const N = need.get(c), w = tier.map((q) => Math.min(spareOf(routes[q]), N));
     const W = w.reduce((a, b) => a + b, 0);
@@ -564,9 +574,23 @@ function planJointly(world, tables, routes, plan, solo, margins, bases, extras, 
   return out;
 }
 
-/** halve(f, lo, hi) -> x in [lo, hi] with f(x) = 0 by 60 halvings, f decreasing, f(lo) > 0 > f(hi). */
-function halve(f, lo, hi) {
-  for (let k = 0; k < 60; k++) { const mid = 0.5 * (lo + hi); if (f(mid) > 0) lo = mid; else hi = mid; }
+/**
+ * solve(f, lo, hi, flo, fhi) -> x in [lo, hi] with f(x) = 0, f decreasing, flo = f(lo) > 0 >= fhi = f(hi). Illinois false
+ * position (speed, 19 Dec 2026: was 60 halvings, two shelf prices each, for every route every week): the bracket keeps
+ * the root, a stale end's value is halved so both ends move, and a step outside the bracket falls back to its middle.
+ * Stops when the bracket is within SOLVE_TOL of its size (the 60 halvings went 1e-18 deep), at most 60 steps.
+ */
+const SOLVE_TOL = 1e-12;
+function solve(f, lo, hi, flo, fhi) {
+  let side = 0;
+  for (let k = 0; k < 60; k++) {
+    if (hi - lo <= SOLVE_TOL * Math.max(1, Math.abs(lo), Math.abs(hi))) break;
+    let x = flo - fhi > 0 ? lo + (hi - lo) * flo / (flo - fhi) : 0.5 * (lo + hi);
+    if (!(x > lo && x < hi)) x = 0.5 * (lo + hi);
+    const fx = f(x);
+    if (fx > 0) { lo = x; flo = fx; if (side === 1) fhi *= 0.5; side = 1; }
+    else { hi = x; fhi = fx; if (side === -1) flo *= 0.5; side = -1; }
+  }
   return 0.5 * (lo + hi);
 }
 

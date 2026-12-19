@@ -8,7 +8,7 @@
 // building levels (private sites, the state queue, sites under way) and the candidate level itself.
 import { baseOf, listServices } from '../state.js';
 import { plotGood } from '../households.js';
-import { outPerUnit, recipeOfType, levelRecipe } from './investment.js';
+import { outPerUnit, recipeOfType, levelRecipe, recipeMemo } from './investment.js';
 import { RAIL_TYPE } from '../trade/rail.js';
 
 export const PRICE_RANGE = 0.75, MAX_RATIO = 2;
@@ -82,13 +82,15 @@ export function makeBook(ctx, n) {
     if (g >= 0) sell[g] = Math.max(0, sell[g] - bd.acct.eaten);
   }
   const book = { n, buy, sell, qb, qs, queued: [], nG };
+  let memo = recipeMemo(world, tables);   // speed: for the queued levels below only (later adds read the world as it is then)
   book.add = (state, type, size) => {
-    const r = levelRecipe(world, tables, type, state);   // the method the queued levels will run
+    const r = memo ? memo.level(type, state) : levelRecipe(world, tables, type, state);   // the method the queued levels will run
     if (!r || !(size > 0)) return;
     for (const [k, b, sl] of levelFlows(world, tables, state, r, size)) { qb[k] += b; qs[k] += sl; }
     book.queued.push({ state, type, size });
   };
   for (const q of queuedOf(ctx, n)) book.add(q.state, q.type, q.size);
+  memo = null;
   /** factor(k, ownBuy, ownSell) -> V3price(book + queued + own) / V3price(book): the forecast scale of item k. */
   book.factor = (k, ob = 0, os = 0) => v3Price(buy[k] + qb[k] + ob, sell[k] + qs[k] + os) / v3Price(buy[k], sell[k]);
   book.priceFn = (r, s, base, withOwn = true, extra = null) => {   // withOwn false: the queued levels alone (V3's expansion impact compares both)

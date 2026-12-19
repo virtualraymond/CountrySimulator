@@ -422,6 +422,21 @@ export function levelRecipe(world, tables, type, s, live) {
 /** siteRecipe(world, tables, site) -> the recipe a construction site's levels will run (levelRecipe; the building it joins first). */
 export const siteRecipe = (world, tables, site) => levelRecipe(world, tables, site.type, site.state, firms.liveRecord(world, site.type, site.state, site.bOpen));
 
+/**
+ * recipeMemo(world, tables) -> { level(type, s, pref), site(site) }: levelRecipe and siteRecipe for many asks while the world
+ * does not change (speed, 19 Dec 2026): the live buildings are found in one pass and each answer is worked out once per live
+ * building, or per type x state when a new building would open. Same answers as levelRecipe / siteRecipe.
+ */
+export function recipeMemo(world, tables) {
+  const live = firms.liveIndex(world), memo = new Map();
+  const level = (type, s, pref = null) => {
+    const b = live(type, s, pref), k = b >= 0 ? b : type + '|' + s;
+    if (!memo.has(k)) memo.set(k, levelRecipe(world, tables, type, s, b));
+    return memo.get(k);
+  };
+  return { level, site: (site) => level(site.type, site.state, site.bOpen) };
+}
+
 /** itemKey(item, nG): goods index, or nG + service index. */
 const itemKey = (item, nG) => (item.kind === 'good' ? item.idx : nG + item.idx);
 
@@ -680,9 +695,10 @@ function outputNow(ctx) {
     const r = recipeOf(tables, b), o = mainOut(r);
     if (o) cur[b.state * nI + itemKey(o.item, nG)] += openCap(b) * outPerUnit(world, tables, b.state, r, o);   // mothballed levels make nothing (owner answer E)
   }
+  const recipeAt = recipeMemo(world, tables).site;   // speed: one recipe per live building or type x state
   for (const site of world.sites) {
     if (!isLive(site) || site.retool) continue;
-    const r = siteRecipe(world, tables, site), o = mainOut(r);
+    const r = recipeAt(site), o = mainOut(r);
     if (o) bld[site.state * nI + itemKey(o.item, nG)] += site.size * outPerUnit(world, tables, site.state, r, o);
   }
   return { cur, bld, nI };
@@ -721,12 +737,15 @@ function sitesNow(ctx, nT, n) {
   const { world, tables } = ctx, nS = world.dims.nStates;
   const LP = labourParams(tables), nP = LP.nP;
   const liveST = new Float64Array(nS * nT), staffSP = new Float64Array(nS * Math.max(1, nP));
+  // speed (19 Dec 2026): candidates reads these only for nation n's states, so other nations' sites and buildings are
+  // skipped; a site's recipe (siteRecipe) is found once per live building, or per type x state when it opens a new one
+  const recipeAt = recipeMemo(world, tables).site;
   for (const site of world.sites ?? []) {
-    if (!isLive(site) || site.retool) continue;
+    if (!isLive(site) || site.retool || world.states.nation[site.state] !== n) continue;
     const t = tables.buildings.index.get(site.type);
     if (t !== undefined) liveST[site.state * nT + t] += 1;
     if (!(nP > 0)) continue;
-    for (const x of siteRecipe(world, tables, site).staff) {
+    for (const x of recipeAt(site).staff) {
       const p = profOf(LP, x.prof);
       if (p >= 0) staffSP[site.state * nP + p] += site.size * x.perCap;
     }
@@ -738,7 +757,7 @@ function sitesNow(ctx, nT, n) {
     const asked = ctx.scratch?.emp?.req, gotW = ctx.scratch?.emp?.got;
     for (let b = 0; b < world.buildings.length; b++) {
       const bd = world.buildings[b];
-      if (bd.plot || bd.closed || bd.mothballed || !(bd.capacity > 0)) continue;
+      if (bd.plot || bd.closed || bd.mothballed || !(bd.capacity > 0) || world.states.nation[bd.state] !== n) continue;
       const K = bd.capacity, share = openCap(bd) / K;
       if (!(share > 0)) continue;
       const run = Math.min(share, bd.runPlan ?? share);
@@ -1745,6 +1764,19 @@ function setWant(ctx, site) {
  * (Raymond, 17 Dec 2026: sites bid what the sector bids, and share with it). The site still pays the clearing price.
  * The part of the order not covered by cash is drawn on the credit line first (no money, no purchase).
  */
+/** sitesIn(ctx, s) -> indices of world.sites in state s, ascending (speed, 19 Dec 2026: clearing asks once per state x good;
+ *  rebuilt when the sites list is replaced or grows). */
+function sitesIn(ctx, s) {
+  const sites = ctx.world.sites, sc = scratchOf(ctx);
+  let x = sc.sitesByState;
+  if (!x || x.sites !== sites || x.len !== sites.length) {
+    const by = Array.from({ length: ctx.world.dims.nStates }, () => []);
+    for (let i = 0; i < sites.length; i++) by[sites[i].state]?.push(i);
+    x = sc.sitesByState = { sites, len: sites.length, by };
+  }
+  return x.by[s] ?? [];
+}
+
 export function postSiteBuys(ctx, book, s, g) {
   const { world, tables } = ctx;
   const sites = world.sites;
@@ -1753,9 +1785,9 @@ export function postSiteBuys(ctx, book, s, g) {
   const i0 = s * world.dims.nGoods + g, price = Math.max(world.markets.price[i0], world.markets.pe?.[i0] ?? 0);
   if (!(price > 0)) return;
   const bid = Math.max(price, sectorBid(world, s, g));
-  for (let i = 0; i < sites.length; i++) {
+  for (const i of sitesIn(ctx, s)) {
     const site = sites[i];
-    if (site.state !== s || !isLive(site)) continue;
+    if (!isLive(site)) continue;
     const w = site.want[id];
     if (!(w > EPS)) continue;
     const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
