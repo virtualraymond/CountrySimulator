@@ -40,10 +40,17 @@ function banksSection(m) {
   return banks.html(m);
 }
 
-/** Tabs in order: Victoria 3's Overview, States and Assets (our Debt tab), then Credit (central bank + banks), Currency, Investment. */
-export const TABS = Object.freeze([budget, states, debt, credit, currency, invest]);
-/** Old tab ids still opened by alerts, the top bar and other screens: 'central' and 'banks' are now the Credit tab. */
-const TAB_ALIAS = Object.freeze({ central: 'credit', banks: 'credit' });
+/** Capital: our investment, credit and currency tabs as one V3-style tab after Victoria 3's Overview, States and Assets. */
+export const capital = {
+  id: 'capital', name: 'Capital', icon: 'bank',
+  html: (m) => invest.html(m) + credit.html(m) + currency.html(m),
+  wants: (m) => [...(invest.wants?.(m) ?? []), ...credit.wants(m), ...(currency.wants?.(m) ?? [])],
+};
+
+/** Tabs in order, as Victoria 3's Budget panel: Overview, States, Assets (our Debt tab, id debt), Capital. */
+export const TABS = Object.freeze([budget, states, debt, capital]);
+/** Old tab ids still opened by alerts, the top bar and other screens: credit, central, banks, currency and invest are in Capital. */
+const TAB_ALIAS = Object.freeze({ central: 'capital', banks: 'capital', credit: 'capital', currency: 'capital', invest: 'capital' });
 export const tabKey = (t) => TAB_ALIAS[t] ?? t;
 export const tabById = (t) => TABS.find((x) => x.id === tabKey(t)) ?? null;
 
@@ -110,7 +117,7 @@ const CHEV = '<span class="msec-ch" aria-hidden="true"></span>';
  */
 export function cardHtml(title, ic, body, cls = '', o = {}) {
   const key = o.key ?? title, isShut = FOLD.has(key) ? FOLD.get(key) : (o.shut ?? DEFAULT_SHUT.has(title));
-  return `<section class="card msec ${esc(cls)}${isShut ? ' shut' : ''}" data-sec="${esc(key)}"${o.anchor ? ` data-anchor="${esc(o.anchor)}"` : ''}>`
+  return `<section class="card msec ${esc(cls)}${o.total ? ' has-t' : ''}${isShut ? ' shut' : ''}" data-sec="${esc(key)}"${o.anchor ? ` data-anchor="${esc(o.anchor)}"` : ''}>`
     + `<h3 class="msec-h" data-fold="${esc(key)}" role="button" tabindex="0" aria-expanded="${isShut ? 'false' : 'true'}">${CHEV}${icon(ic)}<span class="msec-n">${esc(title)}</span>${o.total ? `<span class="msec-t">${o.total}</span>` : ''}</h3>`
     + `<div class="msec-b">${body}</div></section>`;
 }
@@ -138,6 +145,64 @@ export function stepHtml({ down, up, text, title = '' }) {
   const b = (at, sign, word) => `<button type="button" class="stp-b" aria-label="${esc(word)}" ${at ? at : 'disabled'}>${sign}</button>`;
   return `<span class="stp"${title ? ` title="${esc(title)}"` : ''}>${b(down, '−', 'lower')}<b class="stp-v">${text}</b>${b(up, '+', 'raise')}</span>`;
 }
+/**
+ * v3Money(x, dir, { explain }) -> Victoria 3's money figure: the gold £, then the amount. dir 1 income (green +, red − when
+ * negative), -1 spending (red −), 0 plain. Nothing (|x| < 0.005) is grey with no sign.
+ */
+export function v3Money(x, dir = 0, { explain = null } = {}) {
+  if (!(typeof x === 'number' && Number.isFinite(x))) return '<span class="v3m v3m-zero">—</span>';
+  const z = Math.abs(x) < 0.005;
+  const k = z ? 'zero' : dir > 0 ? (x > 0 ? 'pos' : 'neg') : dir < 0 ? 'neg' : 'ink';
+  const sign = z ? '' : dir > 0 ? (x > 0 ? '+' : '−') : dir < 0 ? '−' : x < 0 ? '−' : '';
+  const num = String(fmtMoneyI(Math.abs(x))).replace(/^£\s*/, '');
+  const ex = explain ? ` ex" data-explain="${esc(explain)}" tabindex="0` : '';
+  return `<span class="v3m v3m-${k}${ex}"><i class="v3l" aria-hidden="true">£</i>${sign ? `<b class="ar">${sign}</b>` : ''}${esc(num)}</span>`;
+}
+
+/**
+ * coinsHtml({ levels, cur, attrs, top, label, title }) -> Victoria 3's five-coin level selector (copper, silver, silver
+ * stack, gold, gold stack). The coin nearest the level in force is framed; coins above `top` are faded and do nothing.
+ * attrs(level) -> the order attributes of that coin (cmdAttrs), or null.
+ */
+export function coinsHtml({ levels, cur, attrs, top = Infinity, label = (x) => String(x), title = '' }) {
+  let near = -1, d = Infinity;
+  if (typeof cur === 'number' && Number.isFinite(cur)) levels.forEach((l, i) => { const e = Math.abs(l - cur); if (e < d - 1e-12) { d = e; near = i; } });
+  return `<span class="cn" role="group"${title ? ` title="${esc(title)}"` : ''}>${levels.map((l, i) => {
+    const on = i === near, off = l > top + 1e-9, at = on || off ? null : attrs(l);
+    const tip = `${label(l)}${on && d > 1e-9 ? ': nearest to the rate in force (the exact rate is in the line)' : on ? ': in force' : off && top >= 0 ? ': above what your laws allow' : ''}`;
+    return `<button type="button" class="cn-b cn-${i + 1}${on ? ' on' : ''}${off ? ' off' : ''}" aria-label="${esc(tip)}" title="${esc(tip)}"${on ? ' aria-pressed="true"' : ''} ${at ?? 'disabled'}><i></i></button>`;
+  }).join('')}</span>`;
+}
+
+/**
+ * v3Row({ key, name, sub, mid, val, detail, title, pv, cls }) -> a Victoria 3 budget line: the orange name with a small grey
+ * line under it, a control in the middle (coins, buttons, icons), the money on the right; a click unfolds `detail`.
+ */
+export function v3Row({ key, name, sub = '', mid = '', val = '', detail = '', title = '', pv = '', cls = '' }) {
+  const open = OPEN.has(key);
+  return `<div class="mr v3r${open ? ' open' : ''}${detail ? ' has' : ''}${sub ? ' tall' : ''} ${esc(cls)}" data-rkey="${esc(key)}"${title ? ` title="${esc(title)}"` : ''}>`
+    + `<div class="mr-h"${detail ? ' data-unfold="1"' : ''}><span class="v3r-n"><span class="v3r-u">${name}</span>${sub ? `<small class="v3r-l">${sub}</small>` : ''}</span><span class="v3r-m">${mid}</span><span class="v3r-v">${val}</span></div>`
+    + (pv ? `<div class="mr-pv">${pv}</div>` : '') + (detail ? `<div class="mr-d">${detail}</div>` : '') + '</div>';
+}
+
+/**
+ * v3List({ cols, rows, big }) -> a Victoria 3 state list: a strip of dark header cells, then one blue button plate per row.
+ * cols: [[label, width]] (CSS grid widths); rows: [{ key, cells: [html], detail, title }].
+ */
+export function v3List({ cols, rows, big = false, empty = '' }) {
+  const grid = cols.map((c) => c[1]).join(' ');
+  const head = `<div class="v3hd" style="grid-template-columns:${grid}">${cols.map((c) => `<span>${esc(c[0])}</span>`).join('')}</div>`;
+  const body = rows.map((r) => {
+    const open = OPEN.has(r.key);
+    return `<div class="mr${open ? ' open' : ''}${r.detail ? ' has' : ''}" data-rkey="${esc(r.key)}"${r.title ? ` title="${esc(r.title)}"` : ''}><div class="mr-h" style="grid-template-columns:${grid}"${r.detail ? ' data-unfold="1"' : ''}>`
+      + r.cells.map((c, i) => `<span class="v3c${i ? '' : ' nm'}">${c}</span>`).join('') + `</div>${r.detail ? `<div class="mr-d">${r.detail}</div>` : ''}</div>`;
+  }).join('');
+  return `<div class="v3list${big ? ' big' : ''}">${head}${body || empty}</div>`;
+}
+
+/** v3Btn(o) -> actButton drawn as Victoria 3's blue button (Pause All, Resume All). */
+export const v3Btn = (o) => actButton(o).replace('<button type="button"', '<button type="button" class="v3btn"').replace(/<span class="ic[^"]*"[^>]*>(?:<[^>]+>[^<]*<\/[^>]+>|[^<])*<\/span>/, '');
+
 /** cmdAttrs({ cmd, args, slot, from, fmt, title ... }) -> the data attributes of an order button (same as actButton). */
 export function cmdAttrs(o) {
   const at = [`data-cmd="${esc(o.cmd)}"`];
@@ -374,48 +439,135 @@ const STYLE = `
 .money .adv-q { grid-template-columns: minmax(0, 1fr); }
 .money .cash-chart svg { max-width: 100%; } .money .cycle { max-width: 100%; }
 
-/* ---- Victoria 3 Budget look: the balance large and centred, blue section bands, gold-orange line names, coin steppers ---- */
-.money .mp-head { padding: 14px 10px 10px; background: radial-gradient(ellipse at 50% 35%, #3b4852 0%, #222c34 60%, #182027 100%); }
-.money .mp-big { display: block; align-self: stretch; width: 100%; text-align: center; font: 400 34px/1.05 var(--serif); text-shadow: 0 2px 3px #000c; }
-.money .mp-big .tn { display: inline-flex; align-items: baseline; gap: 2px; }
-.money .mp-big small { display: block; margin-top: 2px; text-shadow: none; }
-.money .card.msec.v3b { background: #1b232a; border: 1px solid #00000080; border-radius: 0; box-shadow: 0 2px 6px #0008; }
-.money .card.v3b > h3.msec-h { padding: 8px 12px; background: linear-gradient(180deg, #3e5a76 0%, #2a425a 55%, #22364a 100%); border-top: 1px solid #c9a55a99; border-bottom: 2px solid #c9a55a; font: 400 18px var(--serif); font-variant: normal; letter-spacing: .01em; color: #dfe5ea; text-shadow: 0 1px 2px #000; }
-.money .card.v3b > h3.msec-h > .ic { color: #e6c66f; }
-.money .card.v3b .msec-t { font: 400 17px var(--serif); }
-.money .card.v3b .msec-t small { font-size: 11px; color: var(--dim); }
-.money .card.v3b > .msec-b { padding: 2px 10px 6px; }
-.money .v3b .mr-hd { display: none; }                               /* V3 rows carry no column strip: the values say what they are */
-.money .v3b .mr { border-bottom: 1px solid #c9a55a2e; }
-.money .v3b .mr-h { min-height: 40px; padding: 4px 2px; grid-template-columns: 10px minmax(0, 1fr) 124px 82px; }
-.money .v3b .mr-n { font: 400 15.5px var(--serif); color: #eaa565; gap: 6px; }
-.money .v3b .mr-n .ic { color: #c9a55a; }
-.money .v3b .msec-ch { opacity: .45; }
-.money .v3b .mr-c.c2 { font: 400 15px var(--serif); }
-.money .v3b .mr-c.c2 .num:not(.tn) { color: var(--dim); }         /* nothing paid: grey, as V3's £0 */
-.money .v3b .mr-c.c1 > .dim { font-style: italic; }
-.money .v3b .stp { gap: 2px; padding: 2px 3px; border-radius: 15px; background: #070b0ecc; border: 1px solid #ffffff1a; box-shadow: inset 0 1px 3px #000; }
-.money .v3b .stp-v { min-width: 50px; color: #f1e6c8; font: 600 13px var(--serif); }
-.money .v3b .stp-b { width: 22px; height: 22px; min-width: 22px; padding: 0; border-radius: 50%; line-height: 20px; color: #1a1004; font-size: 15px; font-weight: 900; border: 1px solid #3a2a0c;
-  background: radial-gradient(circle at 35% 30%, #f6e3a2 0%, #c99b40 55%, #6d5019 100%); box-shadow: 0 1px 2px #000a; }
-.money .v3b .stp-b:hover:not(:disabled) { filter: brightness(1.15); box-shadow: 0 0 0 2px #e6c66f88; }
-.money .v3b .stp-b:disabled { filter: grayscale(1) brightness(.55); cursor: default; }
-.money .tabs button { font-size: 11.5px; }                          /* six tabs in the 440 px column */
-.money .v3b .mr-hd.v3hd { display: grid; grid-template-columns: minmax(0, 1fr) 124px 82px; padding: 4px 2px 3px 18px; font: 400 12.5px var(--serif); color: #cdbf9a; background: #0000004d; border-bottom: 1px solid #c9a55a66; }
-.money .v3b .mr-hd.v3hd .mr-c { text-align: right; }
-.money .v3b .mr-n a.lk { color: #eaa565; text-decoration: none; } .money .v3b .mr-n a.lk:hover { text-decoration: underline; }
-.money .v3b.as > .msec-b { padding: 8px 10px; }
-.money .as-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; position: relative; min-height: 34px; border: 1px solid #c9a55a88; border-radius: 3px; background: #0b0f12; overflow: hidden; margin: 4px 0; }
-.money .as-bl { position: relative; z-index: 2; padding: 0 12px; font: 400 15px var(--serif); color: #f1e6c8; text-shadow: 0 1px 2px #000; }
+/* ---- Victoria 3 Budget panel, close replica: top illustration with the weekly balance, four tabs, header bands
+   (title left, total right; centred when there is no total), 40 px lines (orange name, small grey line under it, a
+   control in the middle, the money right), five-coin level selectors, blue button plates for state lists, Assets bars
+   and entry boxes. Our own drawing: no Victoria 3 art. ---- */
+.money { --v3-or: #e8a35f; --v3-gold: #d9b35c; --v3-txt: #d6dde3; --v3-pos: #7fd37a; --v3-neg: #e5604f; --v3-dim: #8f9396;
+  --v3-band: linear-gradient(180deg, #3a5874 0%, #2b4560 50%, #22384f 100%); --v3-edge: #a98a4c; font: 15px/1.3 var(--serif); }
+.money .mp-head.v3-illu { position: relative; height: 96px; margin: 0 0 8px; padding: 0; border: 1px solid #00000099; border-radius: 0; box-shadow: inset 0 0 40px #000c;
+  background:
+    radial-gradient(ellipse 18% 30% at 12% 70%, #8d7a4a55, transparent 70%), radial-gradient(ellipse 14% 22% at 86% 35%, #8d7a4a4d, transparent 70%),
+    radial-gradient(circle at 20% 72%, #b59a5a33 0 6px, transparent 7px), radial-gradient(circle at 23% 66%, #b59a5a33 0 5px, transparent 6px),
+    radial-gradient(circle at 82% 40%, #b59a5a2e 0 6px, transparent 7px), radial-gradient(circle at 79% 30%, #b59a5a2e 0 5px, transparent 6px),
+    repeating-linear-gradient(125deg, #ffffff05 0 2px, transparent 2px 7px),
+    radial-gradient(ellipse at 50% 50%, #3b3f3a 0%, #262a29 55%, #181b1c 100%);
+  display: flex; align-items: center; justify-content: center; }
+.money .mp-head.v3-illu::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: linear-gradient(90deg, transparent, #a98a4c, transparent); }
+.money .mp-big { display: block; text-align: center; font: 400 40px/1 var(--serif); text-shadow: 0 2px 4px #000; }
+.money .mp-big .v3m { font-size: 40px; }
+.money .mp-big .v3l { font-size: 38px; }
+/* tabs */
+.money .tabs { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 6px; padding: 0 2px; border-bottom: 2px solid #8a6f3c; }
+.money .tabs button { flex: 1 1 0; min-width: 0; height: 40px; margin-bottom: -2px; padding: 0 4px; border: 1px solid #6e5a32; border-bottom: none; border-radius: 9px 9px 0 0;
+  background: linear-gradient(180deg, #33363a, #24272a); color: #9d9f9c; font: 400 17px var(--serif); font-variant: normal; letter-spacing: 0; text-transform: none; box-shadow: inset 0 1px 0 #ffffff14; justify-content: center; }
+.money .tabs button:hover { color: #d8d8d0; }
+.money .tabs button.on { background: linear-gradient(180deg, #4b4834, #34321f); border-color: #cfae62; color: #fff; font-weight: 700; box-shadow: inset 0 1px 0 #ffffff26, 0 -2px 6px #0008; }
+.money .tabs .ic { display: none; }
+/* sections: V3 header bands */
+.money .card, .money .card.msec, .money .card.msec.v3b { background: none; border: none; border-radius: 0; box-shadow: none; padding: 0; margin: 0 0 10px; }
+.money .card h3, .money .card h3.msec-h, .money .card.v3b > h3.msec-h { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; min-height: 40px; padding: 4px 12px; background: var(--v3-band);
+  border-top: 1px solid var(--v3-edge); border-bottom: 2px solid var(--v3-edge); font: 400 21px var(--serif); font-variant: normal; letter-spacing: .01em; color: var(--v3-txt); text-shadow: 0 1px 2px #000; }
+.money .card h3 > .ic, .money .msec-h > .ic, .money .msec-ch { display: none; }
+.money .msec-n { flex: 1 1 auto; }
+.money .msec:not(.has-t) > .msec-h .msec-n { text-align: center; color: var(--v3-or); }
+.money .card .msec-t, .money .card.v3b .msec-t { margin-left: auto; font: 400 21px var(--serif); color: var(--v3-txt); }
+.money .msec-b, .money .card.v3b > .msec-b { padding: 0 6px 4px; }
+.money .msec.shut > .msec-h { opacity: .85; }
+/* money figure: gold £ then the signed amount */
+.money .v3m { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; font: 400 17px var(--serif); color: var(--v3-txt); }
+.money .v3m .v3l { font-style: normal; font-weight: 700; color: var(--v3-gold); margin-right: 3px; font-size: 1.05em; text-shadow: 0 1px 1px #000; }
+.money .v3m .ar { font-weight: 400; }
+.money .v3m-pos { color: var(--v3-pos); } .money .v3m-neg { color: var(--v3-neg); } .money .v3m-zero { color: var(--v3-dim); } .money .v3m-zero .v3l { color: #8a7a55; }
+.money .v3m.ex { cursor: help; text-decoration: none; }
+/* lines */
+.money .mr { border-bottom: 1px solid #ffffff12; }
+.money .mr.v3r > .mr-h { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(66px, auto); align-items: center; gap: 6px; min-height: 40px; padding: 2px 6px; }
+.money .mr.v3r.tall > .mr-h { min-height: 52px; }
+.money .v3r-n { display: flex; flex-direction: column; min-width: 0; }
+.money .v3r-u { color: var(--v3-or); font: 400 16px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.money .v3r-u .ic { color: var(--v3-gold); }
+.money .v3r-l { color: #b9bcbd; font: 12.5px var(--sans, system-ui, sans-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.money .v3r-m { display: flex; align-items: center; gap: 6px; }
+.money .v3r-v { text-align: right; }
+.money .mr.has > .mr-h { cursor: pointer; } .money .mr.has > .mr-h:hover { background: #ffffff0a; }
+.money .mr-d { padding: 6px 10px 10px; margin: 0 4px 6px; background: #00000040; border: 1px solid #ffffff12; border-radius: 4px; font: 13px var(--sans, system-ui, sans-serif); }
+.money .mr-d .dl > .k { color: var(--v3-or); font-family: var(--serif); }
+/* five-coin level selector */
+.money .cn { display: inline-flex; align-items: center; gap: 0; padding: 2px 4px; height: 34px; border-radius: 19px; background: #0d1114; border: 1px solid #ffffff14; box-shadow: inset 0 2px 4px #000; }
+.money .cn-b { position: relative; width: 28px; height: 28px; min-width: 0; padding: 0; border: 2px solid transparent; border-radius: 5px; background: none; box-shadow: none; cursor: pointer; }
+.money .cn-b.on { border-color: #d8bb72; box-shadow: 0 0 6px #d8bb7255, inset 0 0 6px #d8bb7233; cursor: default; }
+.money .cn-b:disabled:not(.on) { cursor: default; }
+.money .cn-b.off { opacity: .3; }
+.money .cn-b:not(:disabled):hover { background: #ffffff10; }
+.money .cn-b i { position: absolute; left: 50%; top: 50%; width: 18px; height: 8px; transform: translate(-50%, -30%); border-radius: 50%; }
+.money .cn-1 i { background: radial-gradient(ellipse at 40% 35%, #e3a37a, #9a5a35 70%, #5e3218); box-shadow: 0 2px 0 #4a2612; }
+.money .cn-2 i { background: radial-gradient(ellipse at 40% 35%, #e9eef2, #9aa6b0 70%, #5b6770); box-shadow: 0 2px 0 #4a545c; }
+.money .cn-3 i { background: radial-gradient(ellipse at 40% 35%, #e9eef2, #9aa6b0 70%, #5b6770); box-shadow: 0 2px 0 #4a545c, 0 -3px 0 -1px #8d99a3, 0 -5px 0 -1px #c4ccd3; }
+.money .cn-4 i { background: radial-gradient(ellipse at 40% 35%, #fbe6a0, #d0a13e 70%, #80601c); box-shadow: 0 2px 0 #6a4e14; }
+.money .cn-5 i { background: radial-gradient(ellipse at 40% 35%, #fbe6a0, #d0a13e 70%, #80601c); box-shadow: 0 2px 0 #6a4e14, 0 -3px 0 -1px #b88d32, 0 -5px 0 -1px #e7c46a, 0 -8px 0 -1px #b88d32, 0 -10px 0 -1px #f0d27e; }
+/* V3 blue buttons (Pause All / Resume All) and small round icon buttons */
+.money .v3btn { display: inline-flex; align-items: center; justify-content: center; min-width: 124px; height: 26px; padding: 0 12px; border: 1px solid #b59a5e; border-radius: 2px;
+  background: linear-gradient(180deg, #3f4c8e, #283266); color: #e4e6f2; font: 400 16px var(--serif); box-shadow: inset 0 1px 0 #ffffff30, 0 1px 2px #000; }
+.money .v3btn .ic { display: none; }
+.money .v3btn:hover:not(:disabled) { filter: brightness(1.2); } .money .v3btn:disabled { opacity: .55; }
+.money .v3stack { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid #a98a4c66; background: #0000002a; }
+.money .rb { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid #1c2226;
+  background: radial-gradient(circle at 40% 35%, #47627c, #22374c 70%); box-shadow: 0 0 0 1px #8fa1b2aa, 0 2px 3px #000; }
+.money .rb .ic { width: 20px !important; height: 20px !important; }
+.money .rb.plus { font: 700 20px/1 var(--sans, system-ui, sans-serif); color: #e7d7a8; }
+.money .v3icons { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+/* state lists: header strip of dark cells, rows as blue button plates */
+.money .v3hd { display: grid; gap: 3px; margin: 2px 0 4px; }
+.money .v3hd > span { display: flex; align-items: center; justify-content: center; height: 30px; padding: 0 6px; background: linear-gradient(180deg, #23272a, #15181a); border: 1px solid #6f5d38; color: #d9cca8; font: 400 15px var(--serif); white-space: nowrap; overflow: hidden; }
+.money .v3hd > span.on { color: #e8a35f; }
+.money .v3list .mr { border: none; margin: 0 0 4px; }
+.money .v3list .mr > .mr-h { display: grid; gap: 3px; align-items: center; min-height: 40px; padding: 0 10px; border: 1px solid #0b0f14; border-radius: 4px;
+  background: linear-gradient(180deg, #485a74 0%, #3a4b63 48%, #33435a 100%); box-shadow: inset 0 1px 0 #ffffff30, inset 0 -1px 0 #00000055, 0 1px 2px #000a; }
+.money .v3list.big .mr > .mr-h { min-height: 48px; }
+.money .v3list .mr.has > .mr-h:hover { background: linear-gradient(180deg, #546985 0%, #445771 48%, #3b4d66 100%); }
+.money .v3list .v3c { text-align: right; white-space: nowrap; overflow: hidden; }
+.money .v3list .v3c.nm { text-align: left; color: #f2f2ee; font: 700 17px var(--serif); text-shadow: 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; }
+.money .v3list .v3c.nm a { color: inherit; text-decoration: none; }
+.money .v3list .v3c .v3m { font-size: 16px; }
+.money .ok-x { margin-left: 3px; font-weight: 700; } .money .ok-x.y { color: var(--v3-pos); } .money .ok-x.n { color: var(--v3-neg); }
+/* Assets: bars and entry boxes */
+.money .as-bar { display: flex; align-items: stretch; position: relative; height: 45px; margin: 6px 4px; border: 1px solid #000; border-radius: 3px; background: #121619; box-shadow: inset 0 2px 4px #000, 0 0 0 1px #6e5d3c; overflow: hidden; }
+.money .as-bl { position: relative; z-index: 2; display: flex; align-items: center; padding: 0 16px; min-width: 160px; background: linear-gradient(180deg, #c09245, #8f6a2b 55%, #6e4f1e); color: #f6ead0; font: 400 21px var(--serif); text-shadow: 0 1px 2px #000; box-shadow: 2px 0 4px #000a; }
 .money .as-bt { position: absolute; inset: 0; z-index: 0; }
-.money .as-bf { display: block; height: 100%; background: linear-gradient(180deg, #c9a14e, #8a6524); opacity: .85; }
-.money .as-bf.as-blue { background: linear-gradient(180deg, #4f7396, #2b4560); } .money .as-bf.as-warn { background: linear-gradient(180deg, #c98a2a, #7c4f12); } .money .as-bf.as-neg { background: linear-gradient(180deg, #b0503f, #6a2219); }
-.money .as-bv { position: relative; z-index: 2; justify-self: end; padding: 0 12px; font: 600 16px var(--serif); color: #f1e6c8; text-shadow: 0 1px 2px #000; white-space: nowrap; }
-.money .as-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; padding: 4px 12px; margin: 4px 0; border: 1px solid #ffffff22; border-radius: 3px; background: #0000003a; font: 400 15px var(--serif); }
-.money .as-k { color: #eaa565; } .money .as-v { font-weight: 600; }
-.money .as-loan { display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; font: 400 14px var(--serif); margin: 2px 0 6px; }
-.money .as-loan .as-k { color: #d8cfb8; }
-.money .as-do { margin-top: 6px; }
+.money .as-bf { display: block; height: 100%; opacity: .35; background: linear-gradient(180deg, #c09245, #6e4f1e); }
+.money .as-bf.as-blue { background: linear-gradient(180deg, #5b7ea3, #2b4560); } .money .as-bf.as-warn { background: linear-gradient(180deg, #c98a2a, #7c4f12); } .money .as-bf.as-neg { background: linear-gradient(180deg, #b0503f, #6a2219); }
+.money .as-bv { position: relative; z-index: 2; margin-left: auto; display: flex; align-items: center; padding: 0 14px; color: #fff; font: 400 21px var(--serif); text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.money .as-bv .v3m { font-size: 21px; color: #fff; }
+.money .as-row, .money .kvt { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 54px; margin: 6px 4px; padding: 6px 16px; border: 1px solid #8a8a8a66; border-radius: 7px;
+  background: linear-gradient(180deg, #1f2428, #181c1f); box-shadow: inset 0 1px 0 #ffffff12; font: 400 20px var(--serif); }
+.money .as-row.dark { min-height: 45px; border-radius: 3px; border-color: #000; box-shadow: inset 0 2px 4px #000, 0 0 0 1px #6e5d3c; background: #121619; }
+.money .as-k { color: var(--v3-or); white-space: nowrap; flex: none; } .money .as-v { color: #fff; text-align: right; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.money .as-v .chip, .money .kvt .chip { white-space: normal; max-width: 100%; height: auto; }
+.money .as-v .v3m { font-size: 20px; }
+.money .as-loan { display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; margin: 8px 0; font: 400 19px var(--serif); color: #dadcd8; }
+.money .as-loan .as-k { color: #dadcd8; } .money .as-loan .as-kv:last-child .as-k { color: var(--v3-or); }
+.money .as-loan b { color: #fff; font-weight: 400; }
+.money .as-plate { display: flex; align-items: center; justify-content: center; width: 250px; height: 64px; margin: 8px auto; border: 1px solid #000; border-radius: 3px; background: linear-gradient(180deg, #4a4f53, #2c3033); color: #ddd; font: 400 18px var(--serif); box-shadow: inset 0 1px 0 #ffffff22, 0 0 0 1px #6e5d3c; }
+.money .as-plate.neg { color: #ffd2c8; background: linear-gradient(180deg, #6a2a22, #3d1510); }
+.money .as-do { display: flex; justify-content: center; gap: 6px; margin: 6px 0; }
+/* our extra blocks in V3 form: key-value tiles as entry boxes, tables as dark strips */
+.money .kv { display: block; }
+.money .kvt { display: flex; min-height: 44px; font-size: 16px; }
+.money .kvt > .ic { display: none; }
+.money .kvt > span:nth-of-type(1) { color: var(--v3-or); font: 400 16px var(--serif); }
+.money .kvt > span:nth-of-type(1) { flex: none; }
+.money .kvt > span:nth-of-type(2) { color: #fff; font: 400 16px var(--serif); text-align: right; justify-content: flex-end; min-width: 0; }
+.money table.kt th { background: linear-gradient(180deg, #23272a, #15181a); color: #d9cca8; font: 400 13px var(--serif); border: 1px solid #6f5d38; }
+.money table.kt td { border-bottom: 1px solid #ffffff12; }
+/* the deficit line (ours: V3 shows the balance only) */
+.money .adv-line { margin: 0 4px 8px; border: 1px solid #a98a4c66; border-left: 4px solid var(--v3-neg); border-radius: 3px; background: #2a1715cc; font: 400 15px var(--serif); }
+.money .adv-line.adv-warn { border-left-color: #e0a040; background: #2a2015cc; }
+.money .adv-go { font: 400 14px var(--serif); }
+.money .stp-b { width: 24px; height: 24px; min-width: 24px; padding: 0; border-radius: 50%; border: 1px solid #3a2a0c; color: #1a1004; font-weight: 900; background: radial-gradient(circle at 35% 30%, #f6e3a2, #c99b40 55%, #6d5019); }
+.money .stp { gap: 4px; padding: 2px 4px; border-radius: 15px; background: #0d1114; border: 1px solid #ffffff14; }
+.money .stp-v { color: #f1e6c8; font: 600 14px var(--serif); min-width: 56px; }
+.money .note { color: #a9adae; }
 `;
 
 function ensureCss() {
@@ -434,19 +586,10 @@ export function pageHtml(m, tabId) {
   return headHtml(m) + `<div class="tabs" role="tablist">${tabs}</div><div class="mbody" data-tabbody="${esc(tab.id)}">${tab.html(m)}</div>`;
 }
 
-/** headHtml(m) -> the head plate under the title: the weekly balance large, then three small tiles (treasury, debt, credit confidence). */
+/** headHtml(m) -> Victoria 3's top illustration: the weekly balance, large and centred (its ledger on hover). */
 export function headHtml(m) {
   const b = budget.balanceOf(m);
-  const tile = (ic, big, label, title) => `<div class="mp-t" title="${esc(title)}">${icon(ic, { size: 18 })}<b>${big}</b><span class="l">${esc(label)}</span></div>`;
-  const T = m.v('treasury'), D = m.v('debt'), conf = m.v('conf');
-  const tT = fin(T) && T < 0 ? `<span class="tn tn-neg">${icon('warning', { size: 12, label: 'overdrawn' })}${esc(fmtMoneyI(T))}</span>` : fin(T) ? esc(fmtMoneyI(T)) : '—';
-  const x = debt.debtRatio(D, m.v('outputYear')), dk = debt.debtTone(x);
-  const tD = !fin(D) ? '—' : dk && dk !== 'neutral' ? `<span class="tn tn-${dk}">${icon('warning', { size: 12, label: 'heavy' })}${esc(fmtMoneyI(D))}</span>` : esc(fmtMoneyI(D));
-  const ph = central.PHASE_IDS[m.v('phase')] ?? null;
-  const tC = !fin(conf) ? '—' : `<span class="tn tn-${PHASE_TONE[ph] ?? 'neutral'}">${ph ? icon(PHASE_ICON[ph], { size: 12, label: ph }) : ''}${esc(String(Math.round(conf)))}</span>`;
-  return `<div class="mp-head"><div class="mp-big" title="${esc(b.title)}">${b.html}</div><div class="mp-tiles">`
-    + tile('treasury', tT, 'Treasury', 'Cash in the treasury') + tile('scroll', tD, 'Debt', 'Government bonds outstanding')
-    + tile('gauge', tC, ph ? `Credit, ${ph}` : 'Credit confidence', 'Credit confidence, 0 to 100; opens in the Credit tab') + `</div></div>`;
+  return `<div class="mp-head v3-illu" title="${esc(b.title)}"><div class="mp-big">${b.v3}</div></div>`;
 }
 
 // ---------------------------------------------------------------- screen (browser)

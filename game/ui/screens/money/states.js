@@ -6,7 +6,7 @@
 import { icon } from '../../kit/icons.js';
 import { esc } from '../../kit/html.js';
 import { value, notYet } from '../../kit/chips.js';
-import { cardHtml, rowHtml, openBtn, noteHtml } from './index.js';
+import { cardHtml, openBtn, noteHtml, v3Money, v3List } from './index.js';
 import { money as fmtMoney, pct as fmtPct } from '../../kit/fmt.js';
 import { TAX_SLOTS, LINES, signTone } from './budget.js';
 
@@ -57,46 +57,46 @@ function officeBtn(r) {
   return openBtn('planner', { state: r.id, type: 'tax_offices', plan: true }, 'Build tax offices here', 'building');
 }
 
-const stateLink = (r) => `<a class="lk" role="link" tabindex="0" data-open="state" data-args="${esc(JSON.stringify({ state: r.id }))}">${esc(r.name)}</a>`;
-const money = (x, dir) => value(x, 'money', { icon: null, ...signTone(x, dir) });
+const stateLink = (r) => `<a role="link" tabindex="0" data-open="state" data-args="${esc(JSON.stringify({ state: r.id }))}">${esc(r.name)}</a>`;
 
 function detailOf(r) {
-  const lost = r.waste + r.owed;
   return `<div class="dl">${icon('tax', { size: 13 })}${esc(collectionText(r))}</div>`
-    + `<div class="dl"><span class="k">Tax waste</span>${esc(fmtMoney(r.waste))}<span class="k">Uncollected</span>${esc(fmtMoney(r.owed))}${lost > 0.005 ? `<span class="k">Net of both</span>${esc(fmtMoney(r.tax - r.spend))}` : ''}</div>`
+    + `<div class="dl"><span class="k">Tax waste</span>${esc(fmtMoney(r.waste))}<span class="k">Uncollected</span>${esc(fmtMoney(r.owed))}</div>`
     + `<div class="dl">${officeBtn(r)} ${openBtn('state', { state: r.id }, 'Open state', 'map')}</div>`;
 }
 
-/** booksSection(b) -> the States section: a row per state (expenses, taxes), largest taxpayer first, then nation-wide. */
-export function booksSection(b) {
-  const rows = [...b.rows].sort((x, y) => y.tax - x.tax || y.spend - x.spend);
-  const head = `<div class="mr-hd v3hd"><span class="mr-n">State</span><span class="mr-c n">Expenses</span><span class="mr-c n">Taxes</span></div>`;
-  const body = rows.map((r) => rowHtml({ key: `st:${r.id}`, name: stateLink(r), cols: [money(r.spend, -1), money(r.tax, 1)], detail: detailOf(r),
-    title: `${r.name}: paid ${fmtMoney(r.tax)} in taxes, received ${fmtMoney(r.spend)} of spending this week` })).join('');
-  const rest = rowHtml({ key: 'st:nation', name: `${icon('flag', { size: 14 })}<i>Nation-wide</i>`, cols: [money(b.rest.spend, -1), money(b.rest.tax, 1)],
-    title: 'Not paid in one state: income tax on owners\' payouts and tariffs; bond interest, repayment and bank rescues' });
-  const tot = sum(rows.map((r) => r.tax)) + b.rest.tax - sum(rows.map((r) => r.spend)) - b.rest.spend;
-  return cardHtml('States', 'map', head + body + rest + noteHtml('timer', 'This week. Land and profit taxes are paid at the month end, so a state swings week to week.'), 'v3b',
-    { key: 'StateBooks', total: `${value(tot, 'money', { icon: null, ...signTone(Math.abs(tot), tot >= 0 ? 1 : -1) })}<small> a week</small>` });
-}
+/** full(r) -> true when the state's tax offices cover what the taxes on need (collection at its highest). */
+const full = (r) => !(r.need > 0) || (fin(r.cap) && r.cap >= r.need - 1e-9);
 
-/** wasteSection(b) -> V3's Tax Waste list: states losing taxes, most first; the uncollected share of what was due. */
-export function wasteSection(b) {
+/**
+ * unrealizedSection(m) -> Victoria 3's Unrealized Taxes (Overview, under the expenses): State | Tax Waste | Uncollected,
+ * states losing taxes, most first. Tax waste: due but not asked for (collection below full); uncollected: asked, not paid.
+ */
+export function unrealizedSection(m) {
+  const b = stateBooks(m);
+  if (!b?.rows.length) return '';
   const rows = b.rows.filter((r) => r.waste + r.owed > 0.005).sort((x, y) => (y.waste + y.owed) - (x.waste + x.owed));
   const lost = sum(rows.map((r) => r.waste + r.owed));
-  const head = `<div class="mr-hd v3hd"><span class="mr-n">State</span><span class="mr-c n">Tax waste</span><span class="mr-c n">Uncollected</span></div>`;
-  const body = rows.length ? rows.map((r) => {
-    const due = r.tax + r.waste + r.owed, share = due > 0 ? r.owed / due : 0;
-    const owed = r.owed > 0.005 ? `<span class="tn tn-neg">−${esc(fmtMoney(r.owed))} <small>(${esc(fmtPct(share, 1))})</small></span>` : `<span class="dim">${esc(fmtMoney(0))}</span>`;
-    return rowHtml({ key: `sw:${r.id}`, name: stateLink(r), cols: [money(r.waste, -1), owed], detail: detailOf(r),
-      title: 'Tax waste: due but not asked for, as the collection rate is below full. Uncollected: asked for, but the payers had not the cash.' });
-  }).join('') : noteHtml('check', 'No state lost taxes this week.');
-  return cardHtml('Tax waste', 'warning', head + body, 'v3b', { key: 'TaxWaste', total: lost > 0.005 ? `${value(lost, 'money', { icon: null, tone: 'neg', arrow: '−' })}<small> a week</small>` : '' });
+  const list = v3List({ cols: [['State', 'minmax(0, 1fr)'], ['Tax Waste', '96px'], ['Uncollected', '140px']],
+    rows: rows.map((r) => {
+      const due = r.tax + r.waste + r.owed, share = due > 0 ? r.owed / due : 0;
+      return { key: `sw:${r.id}`, detail: detailOf(r), title: 'Tax waste: due but not asked for, as collection is below full. Uncollected: asked for, but the payers had not the cash.',
+        cells: [stateLink(r), v3Money(r.waste, -1), `${v3Money(r.owed, -1)}${r.owed > 0.005 ? ` <span class="v3m v3m-neg">(−${esc(fmtPct(share, 1))})</span>` : ''}`] };
+    }), empty: noteHtml('check', 'No state lost taxes this week.') });
+  return cardHtml('Unrealized Taxes', 'warning', list, 'v3b', { key: 'TaxWaste', anchor: 'waste', total: v3Money(lost, -1) });
 }
 
+/** html(m) -> the States tab: State | Collection (✓ at its highest, ✗ short) | Expenses | Taxes, a plate per state. */
 export function html(m) {
   const b = stateBooks(m);
-  if (!b) return cardHtml('States', 'map', notYet(), 'v3b', { key: 'StateBooks' });
-  if (!b.rows.length) return cardHtml('States', 'map', noteHtml('info', 'This nation holds no states.'), 'v3b', { key: 'StateBooks' });
-  return booksSection(b) + wasteSection(b);
+  if (!b) return noteHtml('lock', 'State books: not yet (they fill from the first week).');
+  if (!b.rows.length) return noteHtml('info', 'This nation holds no states.');
+  const rows = [...b.rows].sort((x, y) => y.tax - x.tax || y.spend - x.spend).map((r) => ({
+    key: `st:${r.id}`, detail: detailOf(r), title: `${r.name}: paid ${fmtMoney(r.tax)} in taxes, received ${fmtMoney(r.spend)} of spending this week. ${collectionText(r)}`,
+    cells: [stateLink(r), fin(r.collect) ? `${esc(fmtPct(r.collect))}<b class="ok-x ${full(r) ? 'y' : 'n'}" aria-label="${full(r) ? 'at its highest' : 'short of tax offices'}">${full(r) ? '✓' : '✗'}</b>` : '—',
+      v3Money(r.spend, -1), v3Money(r.tax, 1)] }));
+  rows.push({ key: 'st:nation', title: 'Not paid in one state: income tax on owners\' payouts and tariffs; bond interest, repayment and bank rescues',
+    cells: ['<i>Nation-wide</i>', '', v3Money(b.rest.spend, -1), v3Money(b.rest.tax, 1)] });
+  return v3List({ big: true, cols: [['State', 'minmax(0, 1fr)'], ['Collection', '92px'], ['Expenses', '84px'], ['Taxes', '84px']], rows })
+    + noteHtml('timer', 'This week. Land and profit taxes are paid at the month end, so a state swings week to week.');
 }

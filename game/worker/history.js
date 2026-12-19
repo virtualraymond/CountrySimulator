@@ -38,6 +38,7 @@ export const HISTORY_FIELDS = Object.freeze({
   stockAll: 'C',   // all stocks of a good in a state: shelves and traders, input stocks, state stores (the Good screen's stock chart)
   outputYear: 'N',   // UI rework s.10: the top bar's GDP hover sparkline
   conf: 'N', treasury: 'N', bankRate: 'N', lendGrowth: 'N', debtRatio: 'N',
+  ownersCash: 'N',   // Budget Assets: the Investment Pool's weekly change
   // P4-P6 sparklines of the explain entries (p9-explain): absent before their phase -> NaN slots ('since' restarts)
   sOutput: 'S',   // UI rework s.10: state output a week (sum of building sales), the State panel's GDP chart
   jobless: 'S', fed: 'S', unrest: 'S', rpWeek: 'N', standing: 'N', farmShare: 'N',

@@ -25,7 +25,7 @@ const nameIn = (tables, table, id) => tables?.[table]?.rows?.find((r) => r.id ==
 const words = (id) => String(id ?? '').replace(/[_.-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const SCREEN_NAMES = {
   map: 'Map', state: 'State', building: 'Buildings', registry: 'Building Registry', planner: 'Construction', works: 'Construction queue',
-  good: 'Good', market: 'Market', trade: 'Trade', freight: 'Freight', overseas: 'Overseas', money: 'Money', workforce: 'Workforce',
+  good: 'Good', market: 'Market', trade: 'Trade', freight: 'Freight', overseas: 'Overseas', money: 'Budget', workforce: 'Workforce',
   population: 'Population', laws: 'Politics', interests: 'Politics', diplomacy: 'Diplomacy', techtree: 'Technology', verdict: 'Verdict',
   paths: 'National paths', why: 'Why?', log: 'Ledger log', gazette: 'The Gazette', saves: 'Saves', setup: 'New game',
 };

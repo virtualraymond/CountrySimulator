@@ -7,7 +7,7 @@ import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_LINE } from '../core/fiscal/consts.js';
 import { modelOf, TABS } from '../ui/screens/money/index.js';
-import { stateBooks, html as statesHtml } from '../ui/screens/money/states.js';
+import { stateBooks, html as statesHtml, unrealizedSection } from '../ui/screens/money/states.js';
 import { assetsHtml } from '../ui/screens/money/debt.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -54,9 +54,9 @@ test('States tab: a row per own state, the nation-wide rest, tax offices offered
   assert.deepEqual(b.rows.map((r) => r.id), ['a', 'b', 'd'], 'own states only');
   assert.equal(b.rest.tax, 20 - 14, 'nation-wide taxes = all taxes less those paid by a state');
   assert.equal(b.rest.spend, 7 - 4, 'nation-wide spending = all spending less that spent in a state');
-  const h = statesHtml(m);
+  const h = statesHtml(m) + unrealizedSection(m);
   assert.ok(TABS.some((t) => t.id === 'states' && t.name === 'States'), 'States tab listed');
-  assert.ok(h.includes('data-sec="StateBooks"') && h.includes('data-sec="TaxWaste"'), 'States and Tax waste sections');
+  assert.ok(h.includes('class="v3list big"') && h.includes('data-sec="TaxWaste"'), 'the States list and the Unrealized Taxes section');
   const offices = h.match(/tax_offices/g) ?? [];
   assert.equal(offices.length, 2, 'state a (2 of 5 points) offers tax offices in both lists; b is full; d sends no collection data');
   assert.ok(h.includes('&quot;state&quot;:&quot;a&quot;') && !h.includes('&quot;state&quot;:&quot;b&quot;,&quot;type&quot;'), 'the offer names the state');
@@ -64,6 +64,6 @@ test('States tab: a row per own state, the nation-wide rest, tax offices offered
 
 test('Assets block: reserves, investment pool, loans with the credit left', () => {
   const h = assetsHtml(fakeModel());
-  for (const w of ['Reserves', 'Investment pool', 'Interest rate', 'Principal', 'Remaining credit']) assert.ok(h.includes(w), w);
+  for (const w of ['Reserves', 'Investment Pool', 'Interest Rate', 'Principal', 'Remaining Credit']) assert.ok(h.includes(w), w);
   assert.ok(h.includes('£700') || h.includes('700'), 'credit left = limit less debt');
 });

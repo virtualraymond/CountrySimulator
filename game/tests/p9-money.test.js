@@ -40,8 +40,8 @@ test('static mirrors match the core (phase ids, crisis cards, gates, thresholds)
   assert.equal(invest.DEMAND_GROWTH, INVEST.DEMAND_GROWTH);
   assert.deepEqual([...debt.DEBT_MARKS], [BOND.CEILING, BOND.CRISIS]);
   assert.equal(debt.SERVICE.NEG, BOND.DEFAULT_SERVICE);
-  assert.equal(TABS.length, 6);   // V3 Budget panel: Overview, States, Assets (id debt), then Credit (central bank + banks), Currency, Investment
-  assert.deepEqual(TABS.map((t) => t.id), ['budget', 'states', 'debt', 'credit', 'currency', 'invest']);
+  assert.equal(TABS.length, 4);   // V3 Budget panel: Overview, States, Assets (id debt), Capital (investment, credit, currency)
+  assert.deepEqual(TABS.map((t) => t.id), ['budget', 'states', 'debt', 'capital']);
   for (const t of TABS) assert.ok(t.name && t.icon && typeof t.html === 'function', t.id);
 });
 

@@ -32,7 +32,7 @@ export const SCREENS = Object.freeze([
   { id: 'trade', slot: 'main', panel: 'side', map: { overlay: 'flows' }, group: 'Economy', icon: 'trade', name: 'Trade', pkg: 'U6', load: () => import('./screens/trade.js') },
   { id: 'freight', slot: 'main', panel: 'side', map: { overlay: 'bottlenecks' }, group: 'Economy', icon: 'wagon', name: 'Freight', pkg: 'U6', load: () => import('./screens/freight.js') },
   { id: 'overseas', slot: 'main', panel: 'side', map: { overlay: 'freight' }, group: 'Economy', icon: 'overseas', name: 'Overseas', pkg: 'U6', load: () => import('./screens/overseas.js') },
-  { id: 'money', slot: 'main', panel: 'side', map: { overlay: 'output' }, group: 'Economy', icon: 'money', name: 'Money', pkg: 'U7', load: () => import('./screens/money/index.js') },
+  { id: 'money', slot: 'main', panel: 'side', map: { overlay: 'output' }, group: 'Economy', icon: 'money', name: 'Budget', pkg: 'U7', load: () => import('./screens/money/index.js') },
   { id: 'workforce', slot: 'main', panel: 'side', map: { overlay: 'jobless' }, group: 'People', icon: 'worker', name: 'Workforce', pkg: 'U9', load: () => import('./screens/workforce.js') },
   { id: 'population', slot: 'main', panel: 'side', map: { overlay: 'living' }, group: 'People', icon: 'people', name: 'Population', pkg: 'U9', load: () => import('./screens/population.js') },
   { id: 'laws', slot: 'main', panel: 'full', group: 'Politics', icon: 'laws', name: 'Politics', pkg: 'U8', load: () => import('./screens/politics.js').then((m) => m.view('laws')) },   // Politics: Overview · Government · Laws · Steps (V3)

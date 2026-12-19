@@ -7,9 +7,9 @@ import { esc } from '../../kit/html.js';
 import { value, notYet, lockChip, chip, delta } from '../../kit/chips.js';
 import { table } from '../../kit/table.js';
 import { ratioGauge } from '../../kit/gauge.js';
-import { kvHtml, cardHtml, actButton, pvSlot, numInput, selectInput, noteHtml, adviceHtml, tabBtn, jumpBtn, openBtn } from './index.js';
+import { v3Money, kvHtml, cardHtml, actButton, pvSlot, numInput, selectInput, noteHtml, adviceHtml, tabBtn, jumpBtn, openBtn } from './index.js';
 import { money as fmtMoney, pct as fmtPct } from '../../kit/fmt.js';
-import { TAX_SLOTS, LINES, cashBand, factorOf, spanText } from './budget.js';
+import { TAX_SLOTS, LINES, cashBand, factorOf, spanText, treasuryRows } from './budget.js';
 
 export const id = 'debt';
 export const name = 'Assets';   // Victoria 3's Budget tab: reserves, the investment pool, loans; then our bonds
@@ -52,7 +52,9 @@ export function serviceHtml(sv) {
 }
 
 export function wants(m) {
-  return [{ key: `series:treasury:${m.me}`, what: 'series', args: { field: 'treasury', axis: 'N', index: m.me, weeks: 52 }, every: 1 },   // the Reserves change
+  return [{ key: `series:treasury:${m.me}`, what: 'series', args: { field: 'treasury', axis: 'N', index: m.me, weeks: 52 }, every: 1 },   // the Reserves change and the cash chart
+    { key: `series:ownersCash:${m.me}`, what: 'series', args: { field: 'ownersCash', axis: 'N', index: m.me, weeks: 2 }, every: 1 },   // the Investment Pool change
+    { key: `series:spendWeek:${m.me}`, what: 'series', args: { field: 'spendWeek', indices: LINES.map((_, k) => m.me * LINES.length + k), weeks: 9 }, every: 1 },   // the cash band's 4-week spending
     { key: `series:debtRatio:${m.me}`, what: 'series', args: { field: 'debtRatio', axis: 'N', index: m.me, weeks: 52 }, every: 4 },
     { key: `explain:bond:${m.meId}`, what: 'explain', id: `bond:${m.meId}`, every: 4 },
     // bible s.9.2 "interest turns --neg with ▲ only when it grows faster than tax": a year of taxes and of the interest line
@@ -198,30 +200,31 @@ export function barHtml(label, frac, text, { tone = 'gold', title = '' } = {}) {
 }
 
 /**
- * assetsHtml(m) -> the top of the tab as Victoria 3's Assets: the treasury against the cash band, the investment pool
- * (owners' cash, which builds private sites) and the loans block: rate of a new bond, credit limit, principal, credit left.
+ * assetsHtml(m) -> the top of the tab as Victoria 3's Assets: Treasury (the reserves bar, then our cash band and outlook),
+ * Investment Pool (owners' cash that builds private sites, with its change), Loans (a default plate while in one, the rate
+ * of a new bond and the credit limit, the principal, the credit left).
  */
 export function assetsHtml(m) {
   const T = m.v('treasury'), ser = m.get(`series:treasury:${m.me}`)?.values?.[0];
   const before = ser && ser.length >= 2 ? ser[ser.length - 2] : null;
   const spend = m.row('spendWeek', m.me, LINES.length), tSpend = spend ? spend.reduce((s, x) => s + x, 0) : null;
   const cb = cashBand(T, tSpend, factorOf(m).f), hi = ok(tSpend) && tSpend > 0 ? cb.hi * tSpend : null;
-  const chg = ok(T) && ok(before) ? T - before : null;
-  const chgTxt = ok(chg) && Math.abs(chg) > 0.005 ? ` <small class="tn tn-${chg > 0 ? 'pos' : 'neg'}">(${chg > 0 ? '+' : '−'}${esc(fmtMoney(Math.abs(chg)))})</small>` : '';
+  const chg = (a, b) => (ok(a) && ok(b) ? ` (${v3Money(a - b, 1)})` : '');
   const tTone = !ok(T) ? 'gold' : T < 0 ? 'neg' : cb.k === 'low' ? 'warn' : 'gold';
-  const treas = ok(T) ? barHtml('Reserves', hi ? T / hi : (T > 0 ? 1 : 0), `${T < 0 ? icon('warning', { size: 13, label: 'overdrawn' }) : ''}${esc(fmtMoney(T))}${chgTxt}`, { tone: tTone,
+  const treas = ok(T) ? barHtml('Reserves:', hi ? T / hi : (T > 0 ? 1 : 0), `${v3Money(T)}${chg(T, before)}`, { tone: tTone,
     title: `Cash in the treasury. The bar is full at the top of the cash band (${Math.round(cb.hi)} weeks of spending)${ok(cb.weeks) ? `; now ${spanText(cb.weeks)}` : ''}.` }) : notYet();
-  const pool = m.v('ownersCash');
-  const poolHtml = `<div class="as-row" title="Owners' cash waiting to be invested: it pays for the private building sites (Investment tab)."><span class="as-k">Investment pool:</span><span class="as-v">${ok(pool) ? `<span class="tn tn-pos">${esc(fmtMoney(pool))}</span>` : notYet()}</span></div>`;
+  const pool = m.v('ownersCash'), pser = m.get(`series:ownersCash:${m.me}`)?.values?.[0];
+  const pBefore = pser && pser.length >= 2 ? pser[pser.length - 2] : null;
+  const poolHtml = `<div class="as-row" title="Owners' cash waiting to be invested: it pays for the private building sites."><span class="as-k">Investment Pool:</span><span class="as-v">${ok(pool) ? `${v3Money(pool)}${chg(pool, pBefore)}` : notYet()}</span></div>`;
   const d = m.v('debt'), lim = m.v('creditLimit'), br = m.v('bankRate'), prem = m.v('premium');
   const rate = ok(br) && ok(prem) ? br + prem : null, left = ok(lim) && ok(d) ? lim - d : null;
   const kv = (k, v, t = '') => `<span class="as-kv" title="${esc(t)}"><span class="as-k">${esc(k)}</span> <b>${v}</b></span>`;
-  const loans = `<div class="as-loan">${kv('Interest rate:', ok(rate) ? esc(fmtPct(rate, 1)) : '—', 'Rate a new bond would pay: the bank rate plus the risk premium')}${kv('Credit:', ok(lim) ? esc(fmtMoney(lim)) : '—', 'Credit limit: no bond sells above it')}</div>`
-    + `<div class="as-row"><span class="as-k">Principal:</span><span class="as-v">${ok(d) ? `<span class="${d > 0 ? 'tn tn-neg' : ''}">${esc(fmtMoney(d))}</span>` : notYet()}</span></div>`
-    + (ok(left) ? barHtml('Remaining credit', lim > 0 ? left / lim : 0, `${esc(fmtMoney(Math.max(0, left)))} / ${esc(fmtMoney(lim))}`, { tone: left / lim < 0.2 ? 'neg' : left / lim < 0.5 ? 'warn' : 'blue',
-      title: 'Credit limit less the bonds outstanding: what you can still borrow' }) : '');
-  return cardHtml('Treasury', 'treasury', treas, 'v3b as', { key: 'AsTreasury' })
-    + cardHtml('Investment pool', 'coin', poolHtml, 'v3b as', { key: 'AsPool' })
+  const spell = m.v('spell') === 1 ? `<div class="as-plate neg" title="No bond sells and spending is capped at revenue until the debt is back under the credit limit.">In default</div>` : '';
+  const loans = spell + `<div class="as-loan">${kv('Interest Rate:', ok(rate) ? esc(fmtPct(rate, 1)) : '—', 'Rate a new bond would pay: the bank rate plus the risk premium')}${kv('Credit:', ok(lim) ? esc(fmtMoney(lim).replace(/^£/, '')) : '—', 'Credit limit: no bond sells above it')}</div>`
+    + `<div class="as-row dark"><span class="as-k">Principal:</span><span class="as-v">${ok(d) ? v3Money(d) : notYet()}</span></div>`
+    + `<div class="as-row" title="Credit limit less the bonds outstanding: what you can still borrow"><span class="as-k">Remaining Credit:</span><span class="as-v">${ok(left) ? `${v3Money(Math.max(0, left))} / ${esc(fmtMoney(lim).replace(/^£/, ''))}` : notYet()}</span></div>`;
+  return cardHtml('Treasury', 'treasury', treas + treasuryRows(m), 'v3b as', { key: 'AsTreasury' })
+    + cardHtml('Investment Pool', 'coin', poolHtml, 'v3b as', { key: 'AsPool' })
     + cardHtml('Loans', 'scroll', loans + `<div class="as-do">${jumpBtn('borrow', 'Issue or repay bonds', 'scroll')}</div>`, 'v3b as', { key: 'AsLoans' });
 }
 
