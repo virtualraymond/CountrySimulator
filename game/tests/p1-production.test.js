@@ -77,7 +77,7 @@ test('compileRecipes: full tables use months x 12/52 for flows, staff units unsc
   const wy = byId.get('wagonyard.horse_wagons');
   assert.equal(wy.outputs[0].item.kind, 'service');
   let sh = 0; for (const x of wy.inputs) sh += x.costShare; close(sh, 1);
-  close(wy.inputs.find((x) => tables.goods.rows[x.item.idx].id === 'grain').costShare, 4 * 2 / (4 * 2 + 0.8 * 1.8));
+  close(wy.inputs.find((x) => tables.goods.rows[x.item.idx].id === 'grain').costShare, 11.429 * 0.7 / (11.429 * 0.7 + 2.057 * 0.7));
   const school = byId.get('school#default');
   assert.equal(school.outputs.length, 0);
   assert.ok(school.staff.length > 0 && school.runGoods.length > 0);

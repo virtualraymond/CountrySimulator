@@ -57,17 +57,17 @@ test('the service, the building and its methods exist; the start has sector leve
   assert.equal(floorMult(AUR, K), 0.7, 'its floor is the running cost, as freight');
   const row = AUR.buildings.rows[AUR.buildings.index.get('construction')];
   assert.equal(row.build.crewWeeks, 2.2);   // Victoria 3's construction sector tier 25 x K (tools/construction-tiers.mjs, 18 Dec 2026)
-  assert.deepEqual(row.build.materials, [{ good: 'tools', qty: 2.2 }]);
+  assert.deepEqual(row.build.materials, [{ good: 'tools', qty: 6.29 }]);
   const base = recipeById(AUR, 'construction.timber_and_brick');
   assert.equal(base.outputs[0].item.idx, K);
   const hands = AUR.professions.index.get('hands');
   assert.ok(Math.abs(base.staff.find((x) => x.prof === hands).perCap - 13) < 1e-9, '13 Hands a level (20 x STAFF_PER_LEVEL 0.65, Raymond 18 Dec 2026)');
   const bill = fallbackBill(AUR).map((m) => [m.id, Math.round(m.q * 1e6) / 1e6]);
-  assert.deepEqual(bill, [['timber', 4.17], ['fabric', 1.390096]], 'the wooden-buildings bill per CP (Victoria 3: wood 75, fabric 25)');
+  assert.deepEqual(bill, [['timber', 11.914183], ['fabric', 3.971827]], 'the wooden-buildings bill per CP (Victoria 3: wood 75, fabric 25)');
   assert.ok(AUR.startBuildings.rows.some((r) => r.type === 'construction' && r.levels > 0));
   // a building's bill is its fittings: the timber, bricks and tools per CP moved into the sector's methods
   const ship = AUR.buildings.rows[AUR.buildings.index.get('shipyard')];
-  assert.deepEqual(ship.build.materials.map((m) => m.good + m.qty), ['timber53.92', 'tools24.72']);
+  assert.deepEqual(ship.build.materials.map((m) => m.good + m.qty), ['timber154.06', 'tools70.63']);
   // the base price starts from wages: a crew-week + the bill; the sector's cost per CP is 10-20% under the fallback's
   const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'p' }), w = sim.world, nG = w.dims.nGoods;
   const i = STATE * nK + K;
@@ -162,17 +162,17 @@ test('method switch: steel frame + electric cranes makes 8x CP per Hand (V3 10 :
   assert.ok(Math.abs(out(mix) / hands(mix) / (out(base) / hands(base)) - 8) < 1e-6, 'x5 (frame, V3) x 1.6 (cranes)');
   assert.equal(mix.staff.find((x) => x.profession === 'mechanics').qty, 0.65, '+0.39 mechanics (0.4 + 0.6 x STAFF_PER_LEVEL 0.65)');
   const per = (r, good) => (r.inputs.find((x) => x.good === good)?.qty ?? 0) / out(r);
-  assert.ok(Math.abs(per(mix, 'steel') - 0.55601) < 1e-6 && Math.abs(per(mix, 'electricity') - 0.5) < 1e-6, 'steel 0.556 and electricity 0.5 per CP (the old bill at equal value, one Victoria 3 scale)');
-  assert.ok(Math.abs(per(mix, 'glass') - 0.444808) < 1e-6 && Math.abs(per(mix, 'explosives') - 0.111202) < 1e-6 && Math.abs(per(mix, 'tools') - 0.222404) < 1e-6 && per(mix, 'timber') === 0, 'the rest of the frame bill per CP (Victoria 3: steel 50, glass 40, explosives 10, tools 20)');
+  assert.ok(Math.abs(per(mix, 'steel') - 1.588558) < 1e-6 && Math.abs(per(mix, 'electricity') - 1.429) < 1e-6, 'steel 1.589 and electricity 1.429 per CP (the old bill at equal value, one Victoria 3 scale)');
+  assert.ok(Math.abs(per(mix, 'glass') - 1.270846) < 1e-6 && Math.abs(per(mix, 'explosives') - 0.317712) < 1e-6 && Math.abs(per(mix, 'tools') - 0.635423) < 1e-6 && per(mix, 'timber') === 0, 'the rest of the frame bill per CP (Victoria 3: steel 50, glass 40, explosives 10, tools 20)');
   assert.equal(per(mix, 'coal'), 0);
   const steam = composeRow(AUR, 'construction.timber_and_brick+construction.power.steam');
-  assert.ok(Math.abs(out(steam) / out(base) - 1.3) < 1e-6 && Math.abs(per(steam, 'coal') - 0.333) < 1e-6, 'steam cranes: x1.3, coal 0.333 a CP');
+  assert.ok(Math.abs(out(steam) / out(base) - 1.3) < 1e-6 && Math.abs(per(steam, 'coal') - 0.952) < 1e-6, 'steam cranes: x1.3, coal 0.952 a CP');
   // the compiled weekly recipe a building runs
   const r = recipeOf(AUR, makeBuilding(AUR, { id: 'x', type: 'construction', state: STATE, capacity: 1, method: 'construction.steel_frame+construction.power.electric' }));
   assert.ok(Math.abs(r.outputs[0].perCap - 1.6 * 8) < 1e-6, '12.8 CP a level a week');
   const steel = AUR.goods.index.get('steel'), elec = AUR.goods.index.get('electricity');
   assert.ok(r.inputs.some((x) => x.item.idx === steel) && r.inputs.some((x) => x.item.idx === elec));
-  assert.ok(Math.abs(r.inputs.find((x) => x.item.idx === steel).perCap / r.outputs[0].perCap - 0.55601) < 1e-6);
+  assert.ok(Math.abs(r.inputs.find((x) => x.item.idx === steel).perCap / r.outputs[0].perCap - 1.588558) < 1e-6);
 });
 
 test('unsold sector capacity is not made, and a sector that loses is not mothballed (17 Dec 2026 closure rule; week 0 has no demand record, so it orders in full once)', () => {

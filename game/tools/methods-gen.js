@@ -60,8 +60,8 @@ const M2W = 12 / 52, W2M = 52 / 12;
 // service (railway: freight units) keep the per-building scale of before (fromV3Service).
 // Our goods are Victoria 3's since 18 Dec 2026 (design/goods-needs.md): legacy rows (tools/methods-legacy.json, frozen) that name a
 // retired good take its Victoria 3 successor at equal base value (RETIRED_TO); rows of building types no longer in buildings.json drop.
-export const V3_QTY = 0.35;                      // our quantity per level a week = V3 quantity x V3_QTY
-export const V3_PRICE = 0.1;                     // our basePrice = V3 cost x V3_PRICE
+export const V3_QTY = 1;                         // our quantity per level a week = V3 quantity x V3_QTY (V3's own)
+export const V3_PRICE = 0.035;                  // our basePrice = V3 cost x V3_PRICE (0.35 x 0.1: a level's money value is what it was at 0.35 quantities)
 export const V3P = { grain: 20, fish: 20, wood: 20, fabric: 20, coal: 30, groceries: 30, clothes: 30, furniture: 30, paper: 30, meat: 30, liquor: 30,
   sugar: 30, fertilizer: 30, iron: 40, copper: 40, lead: 40, sulfur: 50, hardwood: 40, rubber: 40, oil: 40, glass: 40, tools: 40, tobacco: 40, dye: 40,
   silk: 40, steel: 50, explosives: 50, wine: 50, tea: 50, coffee: 50, engines: 60, porcelain: 70, gold: 100, clippers: 60, steamers: 70,
@@ -139,7 +139,7 @@ export const POWER = {
     { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.14, equip: 'steel' },
     { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', share: 0.14, equip: 'engines' }],
   works: [MUSCLE,
-    { id: 'water', name: 'Water wheel', tech: 'P-27', good: null, qty: 0, equip: 'tools', equipQty: 4, river: true },
+    { id: 'water', name: 'Water wheel', tech: 'P-27', good: null, qty: 0, equip: 'tools', equipQty: 11.43, river: true },
     { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.33, equip: 'steel' },
     { id: 'electric', name: 'Electric motors', tech: 'P-06', good: 'electricity', share: 0.52, equip: 'engines' }],
   sea: [{ name: 'Sail and oar', default: true },
@@ -244,7 +244,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       if (!P || P.default) return { inputs: [], equipment: [] };
       const qty = P.qty ?? (P.share && P.good ? r3(P.share * B0 / (price[P.good] * M2W)) : 0);
       return { inputs: P.good ? [{ good: P.good, qty }] : [],
-        equipment: [{ good: P.equip, qty: r3(P.equipQty ?? (P.good ? qty * price[P.good] * EQUIP_MONTHS / price[P.equip] : 2)) }] };
+        equipment: [{ good: P.equip, qty: r3(P.equipQty ?? (P.good ? qty * price[P.good] * EQUIP_MONTHS / price[P.equip] : 2 / 0.35)) }] };
     };
     const retained = new Set([...tech.map((r) => r.id), ...S.keep]);
     const gated = [];                                                   // [technique spec, id]
