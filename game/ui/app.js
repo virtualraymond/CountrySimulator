@@ -3,7 +3,7 @@
 // except the date and the run state; everything else is a screen's job.
 //
 // URL options: ?map=aurelith|test5|mid12 (default aurelith), ?tables=<url> (default maps/testmodel/), ?nation=<id>, ?seed=,
-//   ?mode=main|worker, ?checks=0 (no weekly ledger checks: dev only), ?screen=<id> (first screen, default map), ?selfcheck=1 (G1-G6 report; &weeks=N steps first).
+//   ?mode=main|worker, ?checks=0 (no weekly ledger checks: dev only), ?screen=<id> (first screen; default title, or map with ?nation), ?selfcheck=1 (G1-G6 report; &weeks=N steps first).
 // Keys (R7, no others): Space pause/run, Escape close (dialog, then drawer), ? / H help, V / Shift+V overlay cycle,
 //   + / − zoom, [ / ] previous / next own state, Enter on a focused item. Space pauses everywhere except while typing in a text field.
 
@@ -477,7 +477,9 @@ async function boot() {
   claimPlayer(ctx, sim, store);   // no setup screen was used: this nation is the player's, not the AI's (ui/session.js)
   await mountSlots();
   { const mapDef = screenById('map'); worldMod = await mapDef.load(); worldMod.mount($('#world'), { ...ctx, args: {} }); }
-  const first = params.get('screen') || 'map';
+  // a plain URL opens the title screen (Continue, New game with the nation choice, tutorial), as a game's main menu;
+  // ?screen, ?nation or ?selfcheck open straight into the game as before
+  const first = params.get('screen') || (params.has('nation') || params.has('selfcheck') ? 'map' : 'title');
   if (first === 'map') closePanel(); else await open(first);
   draw();
   window.__lon = { sim, store, bus, ctx, open, closePanel, SCREENS, goBack };
