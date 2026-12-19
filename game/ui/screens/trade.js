@@ -5,14 +5,16 @@
 //              exports and imports by good; a good unfolds to its partner markets), Trade routes (20 largest, from the worker's Flows overlay,
 //              plus Railway savings), Trade orders (your overrides and the new-order form). Exports and imports are border-crossing route
 //              shipments (snapshot route.shipped), never the flow traders ask for and never trade between your own states.
-//   Tariffs    the national tariff level, exceptions in force.
+//   Tariffs    every good's import and export level (7 steps: Maximum Subventions .. Maximum Tariffs, as in Victoria 3), the Trade Policy
+//              caps in force, tariff income and subvention cost; embargoes in force. Each good is set on its own (no bulk action).
 //   Agreements treaties, tariff wars (truce button), retaliation risk.
-// Commands: `setTariff {level}`, `tariffException {good, kind}` (a preview first, every time: s.5.3), `override {...}` / `{cancel}`.
+// Commands: `setTariffLevel {good, dir, level}` (design/markets-trade.md), `tariffException {good, kind: 'embargo'|null}`, `override {...}` / `{cancel}`.
+// The Trade Policy step itself is a law (Laws screen); levels live in store.lists.tariffs, weekly net duties in snap.arrays dutyImp / dutyExp.
 // Each route row's text comes from its latest `trade` reason record (C2 s.6), never made up here.
 //
 // args: { tab?: 'trade' | 'tariff' | 'agreements' | a legacy id (overview, goods, routes, overrides, savings: opens that section), good?, state?, kind? }
 // Pure parts (Node-testable): TABS, EXC, exceptionFlow, byGoodModel, byGoodHtml, routesHtml, routeReasonMap, overridesHtml, tariffHtml,
-//   levelOf, crossBorder, overviewModel, overviewHtml, chartCard, goodsFilterHtml, agreementsHtml, savingsHtml, tradePlateHtml.
+//   LEVEL_STEPS, tariffModel, levelControlHtml, crossBorder, overviewModel, overviewHtml, chartCard, goodsFilterHtml, agreementsHtml, savingsHtml, tradePlateHtml.
 //
 // Rows: icon + name + at most three number columns; a click anywhere on a row unfolds the rest (and its buttons); every good, state,
 // region and nation name opens that panel (shell [data-open]; Back works).
@@ -42,34 +44,111 @@ export const TABS = Object.freeze([
 export const LEGACY_TABS = Object.freeze({ overview: { tab: 'trade', sect: 'ov' }, goods: { tab: 'trade', sect: 'io' }, routes: { tab: 'trade', sect: 'routes' },
   savings: { tab: 'trade', sect: 'routes' }, overrides: { tab: 'trade', sect: 'orders' } });
 
-/** Exception kinds (core/trade/tariffs.js EXCEPTION) with their icons (s.6 icons: shield, push-arrow, barred-gate). */
+/** Exception kinds (core/trade/tariffs.js EXCEPTION): only the embargo is left (protect / subsidise became per-good levels). */
 export const EXC = Object.freeze([
-  { kind: 'protect', label: 'Protect (tariff +25 points)', icon: 'shield' },
-  { kind: 'subsidise', label: 'Subsidise exports (10%)', icon: 'push-arrow' },
   { kind: 'embargo', label: 'Embargo', icon: 'barred-gate' },
 ]);
 const EXC_ICON = Object.fromEntries(EXC.map((e) => [e.kind, e.icon]));
 
-/** Tariff law steps (core/trade/tariffs.js TARIFF_LEVELS / TARIFF_LAW_IDS order). */
+/** Trade Policy steps (core/trade/tariffs.js LAW_CAPS / TARIFF_LAW_IDS order): name and the four caps. */
 export const LEVELS = Object.freeze([
-  { level: 0, rate: 0, label: 'Free Trade' }, { level: 1, rate: 0.10, label: 'Moderate' }, { level: 2, rate: 0.25, label: 'Protectionist' },
+  { level: 0, label: 'Free Trade', caps: { impT: 0, expT: 0, expS: 0.5, impS: 0.5 } },
+  { level: 1, label: 'Mercantilism', caps: { impT: 0.5, expT: 0.2, expS: 0.5, impS: 0.2 } },
+  { level: 2, label: 'Protectionism', caps: { impT: 0.5, expT: 0.5, expS: 0.5, impS: 0.5 } },
 ]);
+/** The seven steps of a good's import or export level (Victoria 3 tariff / subvention levels): fraction of the law's cap 0.25 / 0.5 / 1. */
+export const LEVEL_STEPS = Object.freeze([
+  { level: -3, name: 'Maximum Subventions', icon: 'push-arrow', tone: 'pos', frac: 1 },
+  { level: -2, name: 'High Subventions', icon: 'push-arrow', tone: 'pos', frac: 0.5 },
+  { level: -1, name: 'Low Subventions', icon: 'push-arrow', tone: 'pos', frac: 0.25 },
+  { level: 0, name: 'No Tariffs or Subventions', icon: 'cross', tone: 'neutral', frac: 0 },
+  { level: 1, name: 'Low Tariffs', icon: 'tax', tone: 'warn', frac: 0.25 },
+  { level: 2, name: 'High Tariffs', icon: 'tax', tone: 'warn', frac: 0.5 },
+  { level: 3, name: 'Maximum Tariffs', icon: 'tax', tone: 'neg', frac: 1 },
+]);
+const STEP = Object.fromEntries(LEVEL_STEPS.map((s) => [s.level, s]));
+const COOL = 13, GRACE = 1, NEVER = -1e5;   // core/trade/tariffs.js LEVEL_COOLDOWN_WEEKS / LEVEL_GRACE_WEEKS / NEVER_CHANGED
 export const OVERRIDE_WEEKS = 26;
 const ROUTES_SHOWN = 20;
 
-/** levelOf(tariffEntry) -> tariff level index from the `tariff:n:g` explain entry's 'level' line (null if absent). */
-export function levelOf(entry) {
-  const v = entry?.lines?.find((l) => l.key === 'level')?.value;
-  if (!ok(v)) return null;
-  const i = LEVELS.findIndex((x) => Math.abs(x.rate - v) < 1e-9);
-  return i >= 0 ? i : null;
+const signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `\u2212${-v}` : '0');
+
+/**
+ * rateOf(caps, dir, level) -> { rate, field } the share of the border value (imports) or export value a level costs (tariff) or pays (subvention) under
+ * the law's caps. rate 0 for level 0 or a zero cap; field names the cap ('impT' ...).
+ */
+export function rateOf(caps, dir, level) {
+  const field = (dir === 'import' ? 'imp' : 'exp') + (level > 0 ? 'T' : 'S');
+  return { rate: level === 0 ? 0 : (caps?.[field] ?? 0) * STEP[level].frac, field, cap: caps?.[field] ?? 0 };
 }
 
 /**
- * exceptionFlow(ctx, { good, kind }) -> true. Sends `tariffException` at once (kind null removes the exception).
+ * lockOf(wk, week) -> { locked, until, undoUntil } for a level whose cooldown cycle began at week wk (core/trade/tariffs.js levelLock): free
+ * for the first week after the change (undo), locked until 13 weeks after it.
+ */
+export function lockOf(wk, week) {
+  const age = week - (wk ?? NEVER);
+  if (!(wk > NEVER) || age >= COOL) return { locked: false, until: null, undoUntil: null };
+  if (age <= GRACE) return { locked: false, until: wk + COOL, undoUntil: wk + GRACE };
+  return { locked: true, until: wk + COOL, undoUntil: null };
+}
+
+/**
+ * tariffModel(store, tables, me) -> null (levels not sent yet) or { law, lawName, caps, week, goods: [{ gid, name, i, imp, exp, impLock, expLock, impNet, expNet, traded, exception }] }
+ * imp / exp are the levels (-3..+3), impLock / expLock lockOf(), impNet / expNet this week's tariff income (+) or subvention cost (-) on the good (A.dutyImp / dutyExp).
+ */
+export function tariffModel(store, tables, me) {
+  const L = store.lists?.tariffs, A = store.snap?.arrays ?? {}, ids = store.static?.ids ?? {}, nid = ids.nations?.[me];
+  if (!L || !ids.goods) return null;
+  const nG = L.nG ?? ids.goods.length, svc = new Set(ids.services ?? []), week = store.week ?? 0;
+  const law = Math.min(2, Math.max(0, A.tariffLaw?.[me] ?? 0));
+  const exc = new Map((store.lists?.exceptions ?? []).filter((e) => e.nation === nid).map((e) => [e.good, e.kind]));
+  const traded = new Set(crossBorder(store, me).map((c) => c.g));
+  const goods = [];
+  ids.goods.forEach((gid, i) => {
+    if (svc.has(gid)) return;
+    const k = me * nG + i;
+    goods.push({ gid, i, name: goodName(tables, gid), imp: L.imp?.[k] ?? 1, exp: L.exp?.[k] ?? 1, impLock: lockOf(L.impWk?.[k], week), expLock: lockOf(L.expWk?.[k], week),
+      impNet: A.dutyImp?.[k] ?? 0, expNet: A.dutyExp?.[k] ?? 0, traded: traded.has(i), exception: exc.get(gid) ?? null });
+  });
+  return { law, lawName: LEVELS[law]?.label ?? '', caps: L.caps?.[law] ?? LEVELS[law]?.caps, week, goods };
+}
+
+/**
+ * levelControlHtml(m, row, dir) -> the seven-step control of one good and direction: three subvention steps (green), None, three tariff steps (amber / red).
+ * The current step is pressed; a step titled with its name and its rate under the law in force; a cap of 0 greys the step with the law's reason; a level
+ * in its cooldown greys all of them, with a lock and the weeks left (or "undo until week N" inside the first week).
+ */
+export function levelControlHtml(m, row, dir) {
+  const cur = dir === 'import' ? row.imp : row.exp, lock = dir === 'import' ? row.impLock : row.expLock;
+  const word = (lv) => `${dir} ${lv > 0 ? 'tariffs' : 'subventions'}`;
+  const btns = LEVEL_STEPS.map((s) => {
+    const { rate, cap } = rateOf(m.caps, dir, s.level), pressed = s.level === cur;
+    let why = '', off = false;
+    if (s.level !== 0 && !(cap > 0)) { off = true; why = `${m.lawName} allows no ${word(s.level)}`; }
+    if (lock.locked && !pressed) { off = true; why = `Locked: can change again in ${Math.max(1, lock.until - m.week)} weeks (week ${lock.until})`; }
+    const title = s.level === 0 ? s.name : `${s.name}: ${pct(rate)} (${m.lawName} cap ${pct(cap)})`;
+    return `<button type="button" class="tl-st tn-${s.tone}${pressed ? ' on' : ''}" data-lvl="${s.level}" data-good="${esc(row.gid)}" data-dir="${dir}" aria-pressed="${pressed}"`
+      + `${off && !pressed ? ' disabled' : ''} title="${esc(why && !pressed ? `${s.name}. ${why}` : title)}">${icon(s.icon, { size: 13, label: s.name })}${s.level ? `<i>${Math.abs(s.level)}</i>` : ''}</button>`;
+  }).join('');
+  const lk = lock.locked ? `<span class="tl-lk" title="Can change again in ${Math.max(1, lock.until - m.week)} weeks (week ${lock.until})">${icon('lock', { size: 13, label: 'locked' })}${Math.max(1, lock.until - m.week)}w</span>`
+    : lock.undoUntil != null ? `<span class="tl-lk undo" title="Undo until week ${lock.undoUntil}: after that it is locked until week ${lock.until}">${icon('timer', { size: 13, label: 'undo' })}</span>` : '';
+  const net = dir === 'import' ? row.impNet : row.expNet;
+  const flow = Math.abs(net) > 5e-4 ? `<span class="tl-net tn-${net > 0 ? 'pos' : 'neg'}" title="${net > 0 ? 'Tariff income' : 'Subvention cost'} on this good this week">${net > 0 ? '+' : '\u2212'}${esc(money(Math.abs(net)))}</span>` : '';
+  return `<div class="tl-ctl" role="group" aria-label="${dir} level of ${esc(row.name)}: ${esc(STEP[cur]?.name ?? '')}">${btns}${lk}${flow}</div>`;
+}
+
+/**
+ * exceptionFlow(ctx, { good, kind }) -> true. Sends `tariffException` at once (kind null lifts the embargo).
  */
 export function exceptionFlow(ctx, { good, kind }) {
   ctx.send({ kind: 'tariffException', args: { good, kind } });
+  return true;
+}
+
+/** levelFlow(ctx, { good, dir, level }) -> true. Sends `setTariffLevel` at once (the core refuses a locked level; the toast says why). */
+export function levelFlow(ctx, { good, dir, level }) {
+  ctx.send({ kind: 'setTariffLevel', args: { good, dir, level } });
   return true;
 }
 
@@ -110,6 +189,8 @@ export function byGoodModel(store, tables, me) {
   const exc = new Map((store.lists?.exceptions ?? []).filter((e) => e.nation === nid).map((e) => [e.good, e.kind]));
   const rows = goods.map((gid) => (svc.has(gid) ? null : { gid, name: goodName(tables, gid), cat: tables?.goods?.rows?.find((r) => r.id === gid)?.category ?? null,
     exports: 0, imports: 0, expV: 0, impV: 0, partners: new Map(), explainTariff: nid ? `tariff:${nid}:${gid}` : null, exception: exc.get(gid) ?? null }));
+  const tm = tariffModel(store, tables, me), lv = new Map((tm?.goods ?? []).map((x) => [x.gid, x]));
+  for (const r of rows) if (r) { const x = lv.get(r.gid); if (x) { r.imp = x.imp; r.exp = x.exp; r.tm = tm; r.trow = x; } }
   for (const c of crossBorder(store, me)) {
     const row = rows[c.g];
     if (!row) continue;
@@ -126,7 +207,7 @@ const kv = (l, h, t = '') => `<div class="pn-kv"${t ? ` title="${esc(t)}"` : ''}
 const flowQ = (v, arrow) => (ok(v) && v > 5e-4 ? `<span class="num"><b class="ar">${arrow}</b> ${esc(num(v))}</span>` : `<span class="mk-z" title="none">${DASH}</span>`);
 const pLink = (p) => (p.href ? openLink(p.href.open, p.href.args, esc(p.label), { title: `open ${p.label}` }) : esc(p.label));
 
-const IO_COLS = [{ key: 'g', label: 'Good', title: 'Click a row to open it' }, { key: 'e', label: 'Exports', num: true, title: 'Shipped across your border a week' }, { key: 'i', label: 'Imports', num: true, title: 'Shipped in across your border a week' }, { key: 'x', label: 'Tariff', num: true, title: 'Standard national rate, or the exception on the good' }];
+const IO_COLS = [{ key: 'g', label: 'Good', title: 'Click a row to open it' }, { key: 'e', label: 'Exports', num: true, title: 'Shipped across your border a week' }, { key: 'i', label: 'Imports', num: true, title: 'Shipped in across your border a week' }, { key: 'x', label: 'Level', num: true, title: 'Import and export level on the good (+ tariffs, \u2212 subventions), or the embargo' }];
 const IO_CSS = 'minmax(0, 1fr) 58px 58px 76px';
 
 /** goodsFilterHtml(rows, cat, search) -> V3's Filters strip above the goods list: category toggles and a search box. */
@@ -142,7 +223,7 @@ export function goodsFilterHtml(rows, cat = 'all', search = '') {
  * byGoodHtml(rows, selected, { expanded, store, tables, sort, cat, search }) -> one row per good (icon + link and its main partners, exports,
  * imports, tariff); a row unfolds to its partners (V3's World Market tab of a good), the buildings that make it, and Tariff…, Routes, Orders.
  */
-export const TR_SORT = Object.freeze({ g: (r) => r.name, i: (r) => r.imports, e: (r) => r.exports, x: (r) => r.exception });
+export const TR_SORT = Object.freeze({ g: (r) => r.name, i: (r) => r.imports, e: (r) => r.exports, x: (r) => (r.exception ? 9 : (r.imp ?? 1) * 10 + (r.exp ?? 1)) });
 export function byGoodHtml(rows, selected = null, { expanded = new Set(), store = null, tables = null, sort = null, cat = 'all', search = '' } = {}) {
   const q = String(search ?? '').trim().toLowerCase();
   rows = sortRows(rows.filter((r) => (cat === 'all' || r.cat === cat) && (!q || r.name.toLowerCase().includes(q))), sort, TR_SORT);
@@ -163,9 +244,9 @@ export function byGoodHtml(rows, selected = null, { expanded = new Set(), store 
     }
     return `<div class="pn-row tr-row${r.gid === selected ? ' sel' : ''}${open ? ' open' : ''}${traded ? '' : ' tr-none'}" data-key="${esc(r.gid)}"><div class="pn-r1">`
       + `<div class="pn-nm"><b class="pn-chev"></b><span class="pn-t">${gName(r.gid, r.name)}${sub ? `<small class="tr-ps">${sub}</small>` : ''}</span></div><div class="n">${flowQ(r.exports, ARROW.up)}</div><div class="n">${flowQ(r.imports, ARROW.down)}</div>`
-      + `<div class="n">${r.exception ? `<span class="chip tn tn-info" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0">${icon(EXC_ICON[r.exception] ?? 'shield', { size: 13 })}${esc(r.exception)}</span>` : `<span class="mk-z" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0" title="the standard national rate">standard</span>`}</div></div>`
-      + `<div class="pn-det">${det}`
-      + `<div class="pn-acts"><button type="button" data-tariff="${esc(r.gid)}" title="Set a tariff exception on ${esc(r.name)}: protect, subsidise exports or embargo (a preview comes first)">${icon('tax', { size: 13 })}Tariff…</button>`
+      + `<div class="n">${r.exception ? `<span class="chip tn tn-info" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0">${icon(EXC_ICON[r.exception] ?? 'shield', { size: 13 })}${esc(r.exception)}</span>` : r.tm ? `<span class="tl-sum${r.imp === 1 && r.exp === 1 ? ' mk-z' : ''}" data-explain="${esc(r.explainTariff ?? '')}" tabindex="0" title="Import: ${esc(STEP[r.imp]?.name ?? '')}. Export: ${esc(STEP[r.exp]?.name ?? '')}">${ARROW.down}${signed(r.imp)} ${ARROW.up}${signed(r.exp)}</span>` : DASH}</div></div>`
+      + `<div class="pn-det">${det}${open && r.tm ? `<div class="tl-pair"><div><span class="tl-lb">${ARROW.down} Import</span>${levelControlHtml(r.tm, r.trow, 'import')}</div><div><span class="tl-lb">${ARROW.up} Export</span>${levelControlHtml(r.tm, r.trow, 'export')}</div></div>` : ''}`
+      + `<div class="pn-acts"><button type="button" data-exc="${r.exception ? '' : 'embargo'}" data-good="${esc(r.gid)}" title="${r.exception ? 'Lift the embargo on' : 'Embargo'} ${esc(r.name)}: every route of it across your border ${r.exception ? 'may open again' : 'stops'}">${icon('barred-gate', { size: 13 })}${r.exception ? 'Lift embargo' : 'Embargo'}</button>`
       + `<button type="button" data-open="trade" data-args="${esc(JSON.stringify({ tab: 'routes', good: r.gid }))}" title="See routes carrying ${esc(r.name)}">${icon('trade', { size: 13 })}Routes</button>`
       + `<button type="button" data-open="trade" data-args="${esc(JSON.stringify({ tab: 'overrides', good: r.gid }))}" title="Trade orders for ${esc(r.name)}">${icon('shield', { size: 13 })}Orders</button></div></div></div>`;
   });
@@ -257,33 +338,37 @@ export function routesHtml(store, tables, flows, reasonMap = new Map(), { good =
   return `<div class="tr-list" style="--cols:${RT_CSS}">${headHtml(RT_COLS, sort, 'trade-routes')}${rows.join('')}</div>`;
 }
 
-/** tariffHtml(store, tables, me, level, shut) -> the Tariffs tab: the national tariff steps, then the exceptions in force. */
-export function tariffHtml(store, tables, me, level, shut = new Set()) {
-  const nid = store.static?.ids?.nations?.[me], A = store.snap?.arrays ?? {};
+/** tariffHtml(store, tables, me, shut, filter) -> the Tariffs tab: the import and export level of every good (set one by one), then the embargoes in force. */
+export function tariffHtml(store, tables, me, shut = new Set(), { search = '' } = {}) {
+  const nid = store.static?.ids?.nations?.[me], m = tariffModel(store, tables, me);
   const exc = (store.lists?.exceptions ?? []).filter((e) => e.nation === nid);
-  // night 3: with politics running the tariff is the Tariff law (index 1 of LG_IDS); core rejects a direct set from the player
-  const asLaw = A.law !== undefined;
-  const levels = `<div class="tr-levels" role="group" aria-label="tariff level">${LEVELS.map((x) => `<button type="button" data-level="${x.level}"${level === x.level ? ' class="on" aria-pressed="true"' : ''}${asLaw && level !== x.level ? ' disabled title="The tariff is a law: enact this step in Laws"' : ''}>${icon(level === x.level ? 'check' : 'tax')}${esc(x.label)} ${esc(pct(x.rate))}</button>`).join('')}</div>`
-    + (level == null ? `<p class="pn-note">${icon('timer')}reading the current level…</p>` : '')
-    + (asLaw ? `<div class="pn-acts">${openLink('laws', { tab: 'laws', lg: 1 }, `${icon('scales')}Open Laws to change the tariff`)}</div>` : '');
-  const list = exc.length ? exc.map((e) => `<div class="pn-row tr-ex" data-key="${esc(e.good)}"><div class="pn-r1" style="--cols:minmax(0,1fr) auto 30px"><div class="pn-nm">${gName(e.good, goodName(tables, e.good))}</div>`
+  if (!m) return `<p class="pn-empty">${icon('timer')}reading the tariffs…</p>`;
+  const q = String(search ?? '').trim().toLowerCase();
+  const rows = m.goods.filter((r) => !q || r.name.toLowerCase().includes(q))
+    .sort((a, b) => (Math.abs(b.impNet) + Math.abs(b.expNet)) - (Math.abs(a.impNet) + Math.abs(a.expNet)) || (b.traded - a.traded) || a.name.localeCompare(b.name));
+  const lawLine = `<div class="tl-law"><b>${esc(m.lawName)}</b>: import tariff up to ${esc(pct(m.caps.impT))}, export tariff ${esc(pct(m.caps.expT))}, export subvention ${esc(pct(m.caps.expS))}, import subvention ${esc(pct(m.caps.impS))}.`
+    + ` ${openLink('laws', { tab: 'laws', lg: 1 }, `${icon('scales')}Open Laws`)}</div>`;
+  const head = `<div class="tl-head"><span>Good</span><span>${ARROW.down} Import</span><span>${ARROW.up} Export</span></div>`;
+  const list = rows.map((r) => `<div class="pn-row tl-row" data-key="${esc(r.gid)}"><div class="tl-nm${r.traded ? '' : ' tl-idle'}">${gName(r.gid, r.name)}</div>`
+    + `<div class="tl-pair"><div>${levelControlHtml(m, r, 'import')}</div><div>${levelControlHtml(m, r, 'export')}</div></div></div>`).join('');
+  const levels = `${lawLine}<label class="tr-srch tl-srch">${icon('why', { size: 15, label: 'search' })}<input type="search" data-lsearch placeholder="Search goods" value="${esc(search)}"></label>`
+    + `<div class="tl-list">${head}${list || `<p class="pn-empty">${icon('info')}No good matches.</p>`}</div>`;
+  const emb = exc.length ? exc.map((e) => `<div class="pn-row tr-ex" data-key="${esc(e.good)}"><div class="pn-r1" style="--cols:minmax(0,1fr) auto 30px"><div class="pn-nm">${gName(e.good, goodName(tables, e.good))}</div>`
     + `<div class="n"><span class="chip tn tn-info">${icon(EXC_ICON[e.kind] ?? 'shield', { size: 13 })}${esc(e.kind)}</span></div>`
-    + `<div class="n"><button type="button" class="rbtn" data-exc="" data-good="${esc(e.good)}" title="Remove the exception">${icon('cross', { size: 13, label: 'remove' })}</button></div></div></div>`).join('')
-    : `<p class="pn-empty">${icon('check')}No exceptions in force.</p>`;
-  const add = `<div class="pn-acts"><button type="button" data-open="trade" data-args="${esc(JSON.stringify({ tab: 'goods' }))}" title="Pick a good in Imports & exports, then Tariff…">${icon('tax', { size: 13 })}Set an exception on a good</button></div>`;
-  return sectHtml('tl', 'tax', 'National tariff', levels, { shut: shut.has('tl'), tip: `Charged on the border value (source price + freight before the border).${asLaw ? ' The tariff is a law: it moves by an enactment.' : ''}` })
-    + sectHtml('te', 'shield', 'Exceptions in force', list + add, { shut: shut.has('te'), extra: `<span class="pn-cnt">${num(exc.length)}</span>` });
+    + `<div class="n"><button type="button" class="rbtn" data-exc="" data-good="${esc(e.good)}" title="Lift the embargo">${icon('cross', { size: 13, label: 'lift' })}</button></div></div></div>`).join('')
+    : `<p class="pn-empty">${icon('check')}No embargoes in force.</p>`;
+  return sectHtml('tl', 'tax', 'Tariffs and subventions by good', levels, { shut: shut.has('tl'), tip: 'Each good has an import level and an export level, set on its own. A level takes a share of the Trade Policy law\'s cap (Low 25%, High 50%, Maximum 100%). Tariffs are paid by the traders to the treasury of the nation that charges them; subventions are paid by that treasury to the traders. A change locks for 13 weeks, except an undo inside the first week.' })
+    + sectHtml('te', 'barred-gate', 'Embargoes in force', emb + `<div class="pn-note">${icon('info')}Open a good in Goods and press Embargo to stop its trade across your border.</div>`, { shut: shut.has('te'), extra: `<span class="pn-cnt">${num(exc.length)}</span>` });
 }
 
-/** tariffPlateHtml(store, me, level) -> the Tariffs head plate: revenue as the big figure, then the level, subsidies and exceptions. */
-export function tariffPlateHtml(store, me, level) {
-  const A = store.snap?.arrays ?? {}, nid = store.static?.ids?.nations?.[me];
-  const n = (store.lists?.exceptions ?? []).filter((e) => e.nation === nid).length;
-  const lv = LEVELS[level];
-  return plateHtml({ icon: 'tax', big: ok(A.tariffWeek?.[me]) ? `${esc(money(A.tariffWeek[me]))}<i>/wk</i>` : DASH, label: 'tariff revenue', tip: 'Tariffs your treasury collected this week' }, [
-    tileHtml('scales', lv ? esc(`${lv.label}`) : DASH, 'national rate', lv ? `${lv.label}: ${pct(lv.rate)} on imports` : 'Reading the current level'),
-    tileHtml('push-arrow', ok(A.subsidyWeek?.[me]) ? esc(money(A.subsidyWeek[me])) : DASH, 'subsidies /wk', 'Export subsidies paid this week'),
-    tileHtml('shield', esc(num(n)), 'exceptions', 'Goods with a protection, subsidy or embargo in force'),
+/** tariffPlateHtml(store, tables, me) -> the Tariffs head plate: tariff income as the big figure, then the law, the subvention cost and the cooldowns. */
+export function tariffPlateHtml(store, tables, me) {
+  const A = store.snap?.arrays ?? {}, m = tariffModel(store, tables, me);
+  const locked = m ? m.goods.reduce((c, r) => c + (r.impLock.locked ? 1 : 0) + (r.expLock.locked ? 1 : 0), 0) : 0;
+  return plateHtml({ icon: 'tax', big: ok(A.tariffWeek?.[me]) ? `<span class="tn-pos">+${esc(money(A.tariffWeek[me]))}</span><i>/wk</i>` : DASH, label: 'tariff income', tip: 'Tariffs your treasury collected this week, imports and exports' }, [
+    tileHtml('scales', m ? esc(m.lawName) : DASH, 'Trade Policy', m ? `${m.lawName}: import tariff up to ${pct(m.caps.impT)}, export tariff ${pct(m.caps.expT)}, export subvention ${pct(m.caps.expS)}, import subvention ${pct(m.caps.impS)}` : 'Reading the current law'),
+    tileHtml('push-arrow', ok(A.subsidyWeek?.[me]) ? `<span class="tn-neg">\u2212${esc(money(A.subsidyWeek[me]))}</span>` : DASH, 'subventions /wk', 'Subventions your treasury paid this week, imports and exports'),
+    tileHtml('lock', esc(num(locked)), 'locked', 'Levels still locked after a change (13 weeks)'),
   ]);
 }
 
@@ -488,6 +573,17 @@ section.trs { display: block; }
 .tr-mg.tn-pos { color: var(--pos); } .tr-mg.tn-neg { color: var(--neg); }
 .tr-last { display: grid; gap: 2px; font-size: 12.5px; line-height: 1.25; }
 .tr-dim { color: var(--dim); display: flex; gap: 5px; align-items: center; font-size: 12.5px; }
+.tl-law { font-size: 13px; line-height: 1.3; margin: 2px 0 6px; } .tl-law a, .tl-law button { white-space: nowrap; }
+.tl-srch { margin: 2px 0 6px; } .tl-head { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 2px 2px; font-size: 12px; color: var(--dim); }
+.tl-head span:first-child { display: none; }
+.tl-row { padding: 4px 2px; cursor: default; } .tl-nm { display: flex; align-items: center; margin-bottom: 2px; } .tl-nm.tl-idle { opacity: .75; }
+.tl-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: start; } .tl-lb { font-size: 12px; color: var(--dim); display: block; margin-bottom: 1px; }
+.tl-ctl { display: flex; flex-wrap: wrap; gap: 1px; align-items: center; }
+.tl-st { padding: 2px 3px; min-width: 22px; height: 24px; display: inline-flex; align-items: center; justify-content: center; gap: 1px; opacity: .55; }
+.tl-st i { font-size: 10px; font-style: normal; } .tl-st.on { opacity: 1; border-color: var(--gold-hi); box-shadow: inset 0 0 0 1px var(--gold); font-weight: 700; }
+.tl-st.tn-pos { color: var(--pos); } .tl-st.tn-warn { color: var(--warn, #d9a441); } .tl-st.tn-neg { color: var(--neg); } .tl-st:disabled { opacity: .25; }
+.tl-lk { font-size: 11px; color: var(--dim); display: inline-flex; align-items: center; gap: 1px; margin-left: 3px; } .tl-net { font-size: 12px; margin-left: 4px; }
+.tl-sum { font-size: 12.5px; white-space: nowrap; }
 .tr-levels { display: grid; gap: 6px; margin: 4px 0 8px; } .tr-levels button { justify-content: center; padding: 7px; font-size: 14.5px; } .tr-levels button.on { border-color: var(--gold-hi); box-shadow: inset 0 0 0 1px var(--gold); font-weight: 600; }
 .rbtn.on { border-color: var(--gold-hi); background: radial-gradient(circle at 50% 35%, #f3d98c, #c39a3e 50%, #6a4b16); color: #2a1a05; opacity: 1; }
 .tr-seg { display: flex; gap: 4px; margin: 2px 0 6px; align-items: center; } .tr-seg button.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); font-weight: 600; }
@@ -522,7 +618,7 @@ function injectCss(key, css) {
   const st = document.createElement('style'); st.id = key; st.textContent = css; document.head.append(st);
 }
 
-let el = null, ctxR = null, tab = 'trade', good = null, level = null, levelWeek = -1, flows = null, flowsWeek = -1,
+let el = null, ctxR = null, tab = 'trade', good = null, tlSearch = '', flows = null, flowsWeek = -1,
   reasonMap = new Map(), reasonWeek = -99, busy = false, note = '', ovCost = null, ovWeek = -1, agData = null, agWeek = -1, svData = null, svWeek = -1;
 const expanded = new Set();   // goods unfolded in Imports & exports
 const unfolded = new Set();   // other unfolded rows, 'kind:key'
@@ -537,10 +633,6 @@ async function fetchFor(force = false) {
   if (!el || busy) return;
   const store = ctxR.store, ids = store.static.ids, w = store.week;
   const jobs = [];
-  if (tab === 'tariff' && (force || w - levelWeek >= 4 || level == null)) {
-    const g = ids.goods.find((x) => !(ids.services ?? []).includes(x)) ?? ids.goods[0];
-    jobs.push(ctxR.detail('explain', `tariff:${ctxR.meId}:${g}`).then((e) => { level = levelOf(e) ?? level; levelWeek = w; }).catch(() => { levelWeek = w; }));
-  }
   if (tab === 'trade') {
     const fj = (force || flowsWeek !== w) ? ctxR.detail('overlay', 'flows', {}).then((f) => { flows = f; flowsWeek = w; }).catch((e) => { flows = { error: e.message }; flowsWeek = w; }) : Promise.resolve();
     jobs.push(fj);
@@ -596,7 +688,7 @@ function drawHead() {
   const { store, tables, me } = ctxR;
   const box = el.querySelector('.tr-head');
   if (tab === 'trade') box.innerHTML = tradePlateHtml(store, me, overviewModel(store, tables, me));
-  else if (tab === 'tariff') box.innerHTML = tariffPlateHtml(store, me, level);
+  else if (tab === 'tariff') box.innerHTML = tariffPlateHtml(store, tables, me);
   else box.innerHTML = agreementsPlateHtml(agData);
 }
 
@@ -609,7 +701,7 @@ function drawBody() {
   const keepY = el.closest('#screen')?.scrollTop;
   switch (tab) {
     case 'trade': body.innerHTML = noteHtml() + tradeBody(store, tables, me); break;
-    case 'tariff': body.innerHTML = noteHtml() + tariffHtml(store, tables, me, level, shutBy.tariff); break;
+    case 'tariff': body.innerHTML = noteHtml() + tariffHtml(store, tables, me, shutBy.tariff, { search: tlSearch }); break;
     case 'agreements': body.innerHTML = noteHtml() + agreementsHtml(agData, tables, { shut: shutBy.agreements, opened: unfolded }); break;
     default: break;
   }
@@ -624,18 +716,6 @@ function drawTab() {
   el.querySelector('.tr-tabs').innerHTML = tabsHtml(tab);
   el.querySelector('.tr-body').innerHTML = '';   // a new visit draws a fresh order form
   drawBody();
-}
-
-/** The one Tariff… button of a By-good row: pick the kind of exception (or remove it); the exception is applied at once. */
-function tariffDialog(gid) {
-  const cur = byGoodModel(ctxR.store, ctxR.tables, ctxR.me).find((r) => r.gid === gid)?.exception ?? null;
-  const gn = goodName(ctxR.tables, gid);
-  const go = (kind) => {
-    exceptionFlow(ctxR, { good: gid, kind });
-    note = kind ? `Submitted: ${kind} on ${gn}. It applies from next week.` : `Submitted: remove the exception on ${gn}.`; good = gid; drawBody();
-  };
-  import('../kit/dialog.js').then(({ openDialog }) => openDialog({ title: `Tariff on ${gn}`, icon: 'tax', body: `<p>${cur ? `Now: <b>${esc(cur)}</b>.` : 'Now: the standard national rate.'} Pick an exception; it applies at once.</p>`,
-    actions: [...EXC.map((x) => ({ label: x.label, icon: x.icon, disabled: cur === x.kind, onClick: () => { go(x.kind); } })), ...(cur ? [{ label: 'Remove the exception', icon: 'cross', onClick: () => { go(null); } }] : []), { label: 'Cancel', icon: 'close' }] }));
 }
 
 function setTab(t, sect = null) {
@@ -675,21 +755,20 @@ function onClick(e) {
     if (!mt?.trade) { ctxR.open('market', { view: mt?.id ?? 'goods' }); return; }
     setTab(mt.trade); return;
   }
-  const tf = e.target.closest('[data-tariff]');
-  if (tf) { tariffDialog(tf.dataset.tariff); return; }
+  const lvb = e.target.closest('[data-lvl]');
+  if (lvb) {
+    if (lvb.disabled || lvb.getAttribute('aria-pressed') === 'true') return;
+    const g = lvb.dataset.good, dir = lvb.dataset.dir, l = Number(lvb.dataset.lvl);
+    lastOrder = ctxR.send({ kind: 'setTariffLevel', args: { good: g, dir, level: l } });
+    note = `Submitted: ${dir === 'import' ? 'imports' : 'exports'} of ${goodName(ctxR.tables, g)} to ${STEP[l]?.name ?? l}. It applies when the next week runs.`;
+    drawBody();
+    return;
+  }
   const x = e.target.closest('[data-exc]');
   if (x && !x.disabled) {
     const g = x.dataset.good, kind = x.dataset.exc || null;
     exceptionFlow(ctxR, { good: g, kind });
-    note = kind ? `Submitted: ${kind} on ${goodName(ctxR.tables, g)}. It applies from next week.` : `Submitted: remove the exception on ${goodName(ctxR.tables, g)}.`; good = g; drawBody();
-    return;
-  }
-  const lv = e.target.closest('[data-level]');
-  if (lv) {
-    const l = Number(lv.dataset.level);
-    lastOrder = ctxR.send({ kind: 'setTariff', args: { level: l } });
-    level = l; levelWeek = ctxR.store.week; note = `Submitted: tariff to ${LEVELS[l].label} (${pct(LEVELS[l].rate)}). It takes effect when the next week runs.`;
-    drawBody();
+    note = kind ? `Submitted: embargo on ${goodName(ctxR.tables, g)}. It applies from next week.` : `Submitted: lift the embargo on ${goodName(ctxR.tables, g)}.`; good = g; drawBody();
     return;
   }
   const c = e.target.closest('[data-cancel]');
@@ -720,6 +799,13 @@ function onClick(e) {
 
 /** Search goods: redraw only the list, so the box keeps its focus while typing. */
 function onInput(e) {
+  const li = e.target.closest?.('[data-lsearch]');
+  if (li && ctxR?.store?.snap) {
+    tlSearch = li.value;
+    const body = el.querySelector('.tl-list');
+    if (body) { const tmp = document.createElement('div'); tmp.innerHTML = tariffHtml(ctxR.store, ctxR.tables, ctxR.me, shutBy.tariff, { search: tlSearch }); const nl = tmp.querySelector('.tl-list'); if (nl) body.innerHTML = nl.innerHTML; }
+    return;
+  }
   const inp = e.target.closest?.('[data-tsearch]');
   if (!inp || !ctxR?.store?.snap) return;
   goodSearch = inp.value;

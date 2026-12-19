@@ -28,39 +28,82 @@ function setup() {
 const goldTotal = (w) => (w.nations.ownersCash[0] + w.nations.treasury[0] + w.households.cash[0] + w.households.cash[1])
   + (w.nations.ownersCash[1] + w.nations.treasury[1] + w.households.cash[2]) * w.nations.par[1];
 
-test('init, tariff rates and exceptions (markets s.6)', () => {
+test('init, tariff rates and embargo (markets-trade.md: per-good levels under the Trade Policy caps)', () => {
   const { world, tables, alerts, cmd } = setup();
   assert.deepEqual([...world.nations.tariffLevel], [1, 0]);
   assert.deepEqual([...world.nations.par], [1, 0.5]);
+  assert.ok(world.nations.tariffImp.every((v) => v === 1) && world.nations.tariffExp.every((v) => v === 1));   // Low Tariffs everywhere
   close(T.fxRate(world, 0, 1), 2); close(T.fxRate(world, 1, T.GOLD), 0.5);
   assert.equal(T.tariffRate(world, tables, 0, 0, 0), 0);          // internal
-  close(T.tariffRate(world, tables, 0, 1, 0), 0.10);
-  close(T.tariffRate(world, tables, 0, T.GOLD, 0), 0.10);         // overseas source is foreign
+  close(T.tariffRate(world, tables, 0, 1, 0), 0.5 * 0.25);        // Mercantilism: import cap 50% x Low (25%)
+  close(T.tariffRate(world, tables, 0, T.GOLD, 0), 0.125);        // overseas source is foreign
   assert.equal(T.tariffRate(world, tables, T.GOLD, 0, 0), 0);     // exports to regions: no tariff
-  cmd('na', 'tariffException', { good: 'grain', kind: 'protect' });
-  close(T.tariffRate(world, tables, 0, 1, 0), 0.35);
-  cmd('na', 'setTariff', { level: 2 });
-  close(T.tariffRate(world, tables, 0, 1, 0), 0.50);
-  cmd('na', 'tariffException', { good: 'grain', kind: 'embargo' });  // replaces protect
+  assert.equal(T.tariffRate(world, tables, 1, 0, 0), 0);          // nb is at Free Trade: cap 0
+  cmd('na', 'setTariff', { level: 2 });                           // Protectionism (politics off here): cap 50% both ways
+  close(T.tariffRate(world, tables, 0, 1, 0), 0.125);
+  cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 3 });
+  close(T.tariffRate(world, tables, 0, 1, 0), 0.5);               // Maximum Tariffs x 50%
+  cmd('na', 'tariffException', { good: 'grain', kind: 'embargo' });
   assert.equal(world.trade.exceptions.length, 1);
   assert.equal(T.tariffRate(world, tables, 0, 1, 0), -1);
-  cmd('nb', 'tariffException', { good: 'cloth', kind: 'subsidise' });
-  close(T.subsidyRate(world, tables, 1, 1), 0.10); assert.equal(T.subsidyRate(world, tables, 1, 0), 0);
-  cmd('na', 'tariffException', { good: 'cloth', kind: 'protect' });
-  cmd('na', 'tariffException', { good: 'cloth', kind: null });
-  assert.equal(world.trade.exceptions.filter((e) => e.nation === 'na').length, 1);
-  // cap = 2 + floor(2 / 6) = 2: a third exception is refused
-  cmd('na', 'tariffException', { good: 'cloth', kind: 'protect' });
-  world.trade.exceptions.push({ nation: 'na', good: 'x', kind: 'protect' });
-  cmd('na', 'tariffException', { good: 'cloth', kind: 'subsidise' });
-  assert.equal(alerts.at(-1).code, 'over_cap');
+  cmd('na', 'tariffException', { good: 'grain', kind: null });
+  assert.equal(world.trade.exceptions.length, 0);
+  cmd('nb', 'tariffException', { good: 'cloth', kind: 'protect' });
+  assert.equal(alerts.at(-1).code, 'bad_kind');                   // the protect / subsidise exceptions are gone
+  // export side: nb at Free Trade allows subventions up to 50%, no export tariff
+  cmd('nb', 'setTariffLevel', { good: 'cloth', dir: 'export', level: -2 });
+  close(T.subsidyRate(world, tables, 1, 1), 0.25); assert.equal(T.subsidyRate(world, tables, 1, 0), 0);
+  cmd('nb', 'setTariffLevel', { good: 'grain', dir: 'export', level: 3 });
+  assert.equal(T.exportTariffRate(world, tables, 1, 0), 0);       // Free Trade: export tariff cap 0
+  // rejects
+  cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 4 }); assert.equal(alerts.at(-1).code, 'bad_level');
+  cmd('na', 'setTariffLevel', { good: 'nope', dir: 'import', level: 1 }); assert.equal(alerts.at(-1).code, 'unknown_good');
+  cmd('na', 'setTariffLevel', { good: 'grain', dir: 'sideways', level: 1 }); assert.equal(alerts.at(-1).code, 'bad_dir');
+});
+
+test('a law change rescales the rates and keeps the levels', () => {
+  const { world, tables, cmd } = setup();
+  cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 2 });
+  close(T.tariffRate(world, tables, 0, 1, 0), 0.25);
+  cmd('na', 'setTariff', { level: 0 });                            // Free Trade: the level stays, the rate is 0
+  assert.equal(world.nations.tariffImp[0], 2); assert.equal(T.tariffRate(world, tables, 0, 1, 0), 0);
+  cmd('na', 'setTariff', { level: 2 });
+  assert.equal(world.nations.tariffImp[0], 2); close(T.tariffRate(world, tables, 0, 1, 0), 0.25);
+});
+
+test('cooldown: undo inside a week, locked after, free again 13 weeks after the change', () => {
+  const { world, cmd, alerts } = setup();
+  const lv = () => world.nations.tariffImp[0];
+  world.week = 20;
+  cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 3 }); assert.equal(lv(), 3);
+  world.week = 21;
+  cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 1 }); assert.equal(lv(), 1);     // undo inside the grace week
+  world.week = 22;
+  const n = alerts.length;
+  cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 2 });
+  assert.equal(lv(), 1); assert.equal(alerts.length, n + 1); assert.equal(alerts.at(-1).code, 'level_locked');
+  const lock = T.levelLock(world, 'import', 0, 0); assert.equal(lock.locked, true); assert.equal(lock.until, 33);
+  world.week = 32; cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 2 }); assert.equal(lv(), 1);
+  world.week = 33; cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 2 }); assert.equal(lv(), 2);
+  cmd('na', 'setTariffLevel', { good: 'cloth', dir: 'import', level: 2 }); assert.equal(world.nations.tariffImp[1], 2);   // each good has its own clock
+});
+
+test('save migration: protect -> import +2, subsidise -> export -1, embargo stays', () => {
+  const { world, tables } = setup();
+  world.trade.exceptions = [{ nation: 'na', good: 'grain', kind: 'protect' }, { nation: 'nb', good: 'cloth', kind: 'subsidise' }, { nation: 'na', good: 'cloth', kind: 'embargo' }];
+  assert.equal(T.migrateTariffExceptions(world, tables), 2);
+  assert.equal(world.nations.tariffImp[0 * 2 + 0], 2); assert.equal(world.nations.tariffExp[1 * 2 + 1], -1);
+  assert.deepEqual(world.trade.exceptions, [{ nation: 'na', good: 'cloth', kind: 'embargo' }]);
 });
 
 test('landedCost with tariff: markets worked example 5 shape (border value, duty, subsidy)', () => {
   const { world, tables } = setup();
   const p = T.landedCost({ srcPrice: 4, freight: { before: 1, after: 0.5 }, rateSrcToDst: T.fxRate(world, 1, 0),
     tariff: T.tariffRate(world, tables, 0, 1, 0) });
-  close(p.border, 5 * 0.5 / 0.995); close(p.duty, 0.1 * p.border); close(p.landed, p.border + 0.5 + p.duty + 0.03 * 2);
+  close(p.border, 5 * 0.5 / 0.995); close(p.duty, 0.125 * p.border); close(p.landed, p.border + 0.5 + p.duty + 0.03 * 2);
+  // an export subvention and an import subvention lower it; an export tariff raises it
+  const q = T.landedCost({ srcPrice: 4, freight: { before: 1, after: 0.5 }, rateSrcToDst: 0.5, tariff: 0, subsidy: 0.25, impSub: 0.1, expTariff: 0.2 });
+  close(q.landed, q.border + 0.5 + 0.2 * 4 * 0.5 - 0.25 * 4 * 0.5 - 0.1 * q.border + 0.03 * 4 * 0.5);
 });
 
 test('payAcross: fee, conversion, gold conserved, goldNet = nation cash change x par', () => {

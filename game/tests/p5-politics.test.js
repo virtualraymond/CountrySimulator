@@ -102,15 +102,15 @@ test('unrest step (radicals and loyalists): fired workers turn a tenth radical x
   assert.ok(P.unrest[a0] > 0 && P.unrest[a0] === 100 * (pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h, k) => x + h * P.rad[a0 * nP + k], 0) / pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h) => x + h, 0)));
 });
 
-test('agreement factor (s.10.2): pact x0.4 on Moderate 10% = 0.04; union 0; no agreement 1', () => {
+test('agreement factor (s.10.2): pact x0.4 on Mercantilism at Low Tariffs (12.5%) = 0.05; union 0; no agreement 1', () => {
   const sim = fresh(), { world, tables } = sim, D = world.diplo, nN = world.dims.nNations, ctx = ctxOf(sim);
   enact(ctx, A, L.TARIFF, 1, 'set');
   const grain = tables.goods.index.get('grain');
   assert.equal(agreementFactor(world, A, B), 1);
-  near(tariffRate(world, tables, A, B, grain), 0.10, 1e-15);
+  near(tariffRate(world, tables, A, B, grain), 0.125, 1e-15);
   D.agree[A * nN + B] = D.agree[B * nN + A] = 2;
   near(agreementFactor(world, A, B), 0.4, 1e-15);
-  near(tariffRate(world, tables, A, B, grain), 0.04, 1e-15);
+  near(tariffRate(world, tables, A, B, grain), 0.05, 1e-15);
   D.union[A] = D.union[B] = A;
   assert.equal(agreementFactor(world, A, B), 0);
 });

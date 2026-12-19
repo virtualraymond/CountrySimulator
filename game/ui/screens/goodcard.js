@@ -1,7 +1,7 @@
 // Good card (P9 U5; specs/P9-screens.md s.8 T5): one good in detail beside the Market table. Capital price with its
 // tooltip, 26-week sparkline (`series`), the five dearest and cheapest states from the worker's Prices overlay
 // (`overlay prices`, converted to the player's money, median reference), being built, imports / exports, and the
-// actions: tariff exception (opens Trade on the good: preview there), ban export, guarantee supply at the capital.
+// actions: tariffs and embargo (opens Trade on the good), ban export, guarantee supply at the capital.
 //
 //   loadGoodCard(ctx, gid) -> Promise<{ gid, series, overlay: { median, header, dear, cheap, capBand } }>
 //   goodCardHtml({ row, model, card, sent }) -> HTML (pure)
@@ -313,7 +313,7 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
           <span title="buy orders: wanted a week">${icon('demand', { size: 18, label: 'buy orders' })}${value(row.demand, 'qty', { icon: null })}</span></div>
       </div>
       <div class="gc-tags">${cat ? `<span class="gchip" style="--gc:var(--gc-${esc(cat)})">${icon('market', { size: 13 })}${esc(cat)}</span>` : ''}${row.service ? flagChip(row.band, { service: true }) : inputFlag(row.band)}
-        ${row.coming === undefined ? '' : comingChip(row.coming, { explain: row.comingExplain })}${exc ? chip('info', exc, { icon: 'shield', title: 'tariff exception in force' }) : ''}
+        ${row.coming === undefined ? '' : comingChip(row.coming, { explain: row.comingExplain })}${exc ? chip('info', exc, { icon: 'shield', title: 'embargo in force' }) : ''}
         <span class="gc-dim">${icon('coin', { size: 12 })}base ${esc(ok(base) ? money(base) : DASH)}</span></div>
     </div>`;
 
@@ -339,7 +339,7 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
       <div class="gc-sb">${userCol('output', gid, facts)}${userCol('input', gid, facts, card?.hh, tables)}</div>` : ''}
       <div class="gc-pol">
         <div><h4 class="gc-st">Trade policy</h4>${kv('tax', 'Tariff on imports', tariffHtml)}${kv('shield', 'Exception', exc ? chip('info', exc, { icon: 'shield' }) : `<span class="num">${icon('check')}none</span>`)}
-          <div class="gc-pa">${rbtn('shield', 'tariff exception…', `data-act="trade" data-gid="${esc(gid)}"`)}${rbtn('crossed-export', 'ban export', `data-act="ban" data-gid="${esc(gid)}"`)}${rbtn('padlocked-crate', 'guarantee supply at the capital', `data-act="guarantee" data-gid="${esc(gid)}" data-cap="${esc(capId)}"${capId ? '' : ' disabled'}`)}</div></div>
+          <div class="gc-pa">${rbtn('shield', 'tariffs and embargo…', `data-act="trade" data-gid="${esc(gid)}"`)}${rbtn('crossed-export', 'ban export', `data-act="ban" data-gid="${esc(gid)}"`)}${rbtn('padlocked-crate', 'guarantee supply at the capital', `data-act="guarantee" data-gid="${esc(gid)}" data-cap="${esc(capId)}"${capId ? '' : ' disabled'}`)}</div></div>
         <div><h4 class="gc-st">Stocks and trade</h4>
           ${row.service ? '' : `<span title="${esc(stockSplit(row))}">${kv('crate', 'Stocks and stores', value(row.stock, 'qty', { icon: 'crate' }))}</span>`}
           ${row.service ? '' : kv('timer', 'Weeks of cover', coverChip(row.cover, { title: "Weeks all stocks last at this week's orders" }))}

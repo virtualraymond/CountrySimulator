@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { dateOf } from '../core/state.js';
 import { createSim } from '../core/tick.js';
-import { moneyTotal } from '../core/money.js';
+import { moneyTotal, HOLDER } from '../core/money.js';
 import { LINE, N_LINE } from '../core/fiscal/consts.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 import { runNudges, fullSubsidyOf, CARRIERS, SUBSIDISED } from '../core/fiscal/levies.js';
@@ -87,4 +87,51 @@ test('bad input is refused; an old save\'s rate subsidy record becomes "type in 
   runNudges(ctx);
   assert.ok(fullSubsidyOf(world, A).includes('farm'));
   assert.equal(world.fiscal.nudges.length, 0);
+});
+
+// ---- per building (Victoria 3 SET_SUBSIDIZED): the order is on the building, any owner
+test('subsidise ONE state-owned building: its loss is paid, a sibling of the same type is not; money is conserved', () => {
+  const { world, ctx, send, alerts } = setup();
+  const [b1, b2] = world.buildings.filter((x) => x.type === 'mill' && world.states.nation[x.state] === A);
+  assert.ok(b1 && b2, 'two mills in nation A');
+  b1.ownerType = HOLDER.TREASURY;                       // state-owned: it was excluded before
+  send({ kind: 'subsidy', building: b1.id, on: true });
+  assert.deepEqual(alerts, []);
+  assert.equal(b1.subsidyOrder, true); assert.equal(b2.subsidyOrder, undefined);
+  assert.ok(!fullSubsidyOf(world, A).includes('mill'), 'the type list is untouched by a per-building order');
+  losing(b1, 90); losing(b2, 70);
+  const t0 = world.nations.treasury[A], m0 = moneyTotal(world);
+  runNudges(ctx);
+  assert.equal(b1.subsidised, true); assert.equal(b2.subsidised, undefined);
+  assert.ok(Math.abs(t0 - world.nations.treasury[A] - 90) < 1e-6, 'only the ordered building is paid');
+  assert.ok(Math.abs(moneyTotal(world) - m0) < 1e-6);
+  assert.equal(b1.subsidyWeek, 90);
+  // stopping it on this building only
+  send({ kind: 'subsidy', building: b1.id, on: false });
+  assert.equal(b1.subsidyOrder, false);
+  losing(b1, 90);
+  const t1 = world.nations.treasury[A];
+  runNudges(ctx);
+  assert.equal(world.nations.treasury[A], t1); assert.equal(b1.subsidised, false);
+});
+
+test('a type-wide order sets every building of the type in the nation and keeps the type list as the default; plots and the construction sector never', () => {
+  const { world, ctx, send, alerts } = setup();
+  const mills = world.buildings.filter((x) => x.type === 'mill' && world.states.nation[x.state] === A);
+  const foreign = world.buildings.find((x) => x.type === 'mill' && world.states.nation[x.state] === B);
+  send({ kind: 'subsidy', type: 'mill', on: true });
+  assert.ok(mills.every((b) => b.subsidyOrder === true));
+  assert.ok(fullSubsidyOf(world, A).includes('mill'));
+  assert.ok(!foreign || foreign.subsidyOrder === undefined, 'another nation\'s buildings are untouched');
+  send({ kind: 'subsidy', type: 'mill', on: false });
+  assert.ok(mills.every((b) => b.subsidyOrder === false));
+  send({ kind: 'subsidy', building: 'no-such-building', on: true });
+  send({ kind: 'subsidy', building: foreign?.id ?? mills[0].id + 'x', on: true });
+  assert.deepEqual(alerts.filter((a) => a.kind === 'command-rejected').map((a) => a.code), ['unknown_building', foreign ? 'not_own_building' : 'unknown_building']);
+  mills[0].closed = true;
+  losing(mills[0], 50);
+  const t0 = world.nations.treasury[A];
+  mills[0].subsidyOrder = true;
+  runNudges(ctx);
+  assert.equal(world.nations.treasury[A], t0, 'a closed building is never paid');
 });

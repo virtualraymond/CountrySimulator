@@ -34,11 +34,12 @@
         }
       },
       {
-        "kind": "tariffException",
+        "kind": "setTariffLevel",
         "nation": "t5_a",
         "args": {
           "good": "cloth",
-          "kind": "protect"
+          "dir": "import",
+          "level": 2
         }
       }
     ]

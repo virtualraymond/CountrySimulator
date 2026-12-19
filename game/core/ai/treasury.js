@@ -15,7 +15,7 @@ import { NG, TAX_STANCE, NLG, L as LAWG, LG_IDS, CLOUT } from '../politics/const
 import { aiReason } from './reasons.js';
 import { issue, joblessOf } from './util.js';
 import { tradeYear } from './trade.js';
-import { EXCEPTION, EXPORT_SUBSIDY } from '../trade/tariffs.js';
+import { DEFAULT_LEVEL, levelAt, levelLock, lawCap, subventionPart } from '../trade/tariffs.js';
 import { TARIFF_LAW_IDS, TARIFF_LEVELS } from '../trade/tariffs.js';
 import { ensureLevies } from '../fiscal/levies.js';
 import { lawOpen } from '../politics/laws.js';
@@ -350,9 +350,10 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
 }
 
 /**
- * obligationStep(ctx, n) -> true when it dropped an export-subsidy exception (V3WAY-17DEC s.1). Export subsidy spend > 0 and
- * (food guarantees + export subsidies, 4-week average need) > 10% of weekly revenue (revenueYear / 52): the costliest
- * subsidise exception (10% of its good's exports) goes, by the player's own command (tariffException, kind null). Never a
+ * obligationStep(ctx, n) -> true when it dropped a subvention (V3WAY-17DEC s.1). Subvention spend > 0 and
+ * (food guarantees + subventions, 4-week average need) > 10% of weekly revenue (revenueYear / 52): the costliest subvention
+ * in force (its rate x the good's yearly trade, exports or imports) goes back to Low Tariffs, by the same command the
+ * player uses (setTariffLevel; a level in its cooldown is skipped). Never a
  * guarantee. Also notes, once a quarter, when the guarantee line alone is over 25% of weekly revenue.
  */
 export const OBLIGATION_SHARE = 0.10, GUARANTEE_NOTE_SHARE = 0.25;
@@ -367,16 +368,17 @@ export function obligationStep(ctx, n) {
       because: [{ factor: 'guarantee_share', value: guar / rev }, { factor: 'guarantee_week', value: guar }, { factor: 'revenue_week', value: rev }] });
   }
   if (!(sub > 0) || !(guar + sub > OBLIGATION_SHARE * rev)) return false;
-  const id = tables.nations.rows[n].id;
-  let best = null, cost = -1;
-  for (const e of world.trade?.exceptions ?? []) {
-    if (e.nation !== id || e.kind !== EXCEPTION.SUBSIDISE) continue;
-    const g = tables.goods.index.get(e.good);
-    if (g === undefined) continue;
-    const c = EXPORT_SUBSIDY * tradeYear(world, n, g, 'out');
-    if (c > cost) { cost = c; best = e.good; }
+  const law = world.nations.tariffLevel?.[n] ?? 0;
+  let best = null, cost = -1, bestDir = null;
+  for (let g = 0; g < world.dims.nGoods; g++) {
+    for (const dir of ['export', 'import']) {
+      const lv = levelAt(world, dir, n, g);
+      if (lv >= 0 || levelLock(world, dir, n, g).locked) continue;
+      const c = subventionPart(lv, lawCap(law, dir === 'export' ? 'expS' : 'impS')) * tradeYear(world, n, g, dir === 'export' ? 'out' : 'in');
+      if (c > cost) { cost = c; best = tables.goods.rows[g].id; bestDir = dir; }
+    }
   }
-  if (best === null || !issue(ctx, n, 'tariffException', { good: best, kind: null })) return false;
+  if (best === null || !issue(ctx, n, 'setTariffLevel', { good: best, dir: bestDir, level: DEFAULT_LEVEL })) return false;
   aiReason(ctx, n, 'treasury', 'drop_subsidy', { target: { type: 'good', id: best }, amount: cost,
     because: [{ factor: 'obligations_share', value: (guar + sub) / rev }, { factor: 'bar', value: OBLIGATION_SHARE }, { factor: 'subsidy_week', value: sub }] });
   return true;

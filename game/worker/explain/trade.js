@@ -1,8 +1,8 @@
 // Explain entries: tariffs and exchange (P9 s.5.2 rows tariff, fx) and the tariff-exception preview (s.5.3). Read-only.
 
-import { line, info, ledger, idx } from './lines.js';
+import { info, ledger, idx } from './lines.js';
 import { liveRoute, endName, endLabel } from './prices.js';
-import { fxRate, FX_FEE, TARIFF_LEVELS, PROTECT_POINTS, exceptionKind, landedCost, EXPORT_SUBSIDY } from '../../core/trade/tariffs.js';
+import { fxRate, FX_FEE, LAW_CAPS, LEVEL_NAMES, levelAt, tariffPart, subventionPart, exceptionKind } from '../../core/trade/tariffs.js';
 import { nationOfEnd, isRegionEnd, TRADE } from '../../core/trade/traders.js';
 import { DIPLO } from '../../core/politics/consts.js';
 import { CEILING } from '../../core/market/shortage.js';
@@ -11,10 +11,11 @@ function tariffEntry(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables;
   const n = idx(t, 'nations', args[0]), g = idx(t, 'goods', args[1]);
   const r = liveRoute(w, g, (x) => x.dst >= 0 && w.states.nation[x.dst] === n && nationOfEnd(w, x.src) !== n);
-  const level = TARIFF_LEVELS[w.nations.tariffLevel?.[n] ?? 0] ?? 0;
+  const law = w.nations.tariffLevel?.[n] ?? 0, lvl = levelAt(w, 'import', n, g);
   const exc = exceptionKind(w, t, n, g);
-  const lines = [info('level', 'National tariff law', 'tax', level, { unit: 'pct' })];
-  if (exc) lines.push(info('exception', `Exception: ${exc}`, exc === 'protect' ? 'shield' : exc === 'embargo' ? 'barred-gate' : 'push-arrow', exc === 'protect' ? PROTECT_POINTS : null, { unit: 'pct' }));
+  const lines = [info('level', 'Import tariff cap of the Trade Policy law', 'tax', LAW_CAPS[law].impT, { unit: 'pct' }),
+    info('good_level', `Import level on this good: ${LEVEL_NAMES[lvl]}`, 'tax', lvl > 0 ? tariffPart(lvl, LAW_CAPS[law].impT) : -subventionPart(lvl, LAW_CAPS[law].impS), { unit: 'pct' })];
+  if (exc) lines.push(info('exception', `Exception: ${exc}`, 'barred-gate', null, { unit: 'pct' }));
   if (r) {
     lines.push(info('rate', 'Rate on this route (agreements, tariff wars included)', 'tax', r.tariff ?? 0, { unit: 'pct' }));
     lines.push(info('border', 'Border value (source + freight before the border)', 'coin', r.border ?? 0, { unit: 'money' }));
@@ -60,22 +61,12 @@ export function warRisk(w, n, g) {
 function previewException(env, { nation, good, kind }) {
   const { sim } = env, w = sim.world, t = sim.tables;
   const n = idx(t, 'nations', nation), g = idx(t, 'goods', good);
-  const risk = kind === 'protect' && n >= 0 && g >= 0 ? warRisk(w, n, g) : [];
+  const risk = [];   // an embargo starts no tariff war (detectWars reads import levels above Low Tariffs)
   const riskHint = risk.length ? ` Tariff war: ${risk.map((r) => `${t.nations.rows[r.b].name ?? t.nations.rows[r.b].id} sells ${Math.round(100 * r.share)}% of its exports to you in ${t.goods.rows[g].name ?? t.goods.rows[g].id}`).join('; ')}, so retaliation is certain.`
-    : kind === 'protect' ? ' No partner sells over 10% of its exports to you in this good: no tariff war.' : '';
+    : '';
   // night 3: the preview was the protect sum for all three kinds ("Embargo: landed cost with the exception £3.31 = now;
   // Home price ▲ up to £0.00"). Subsidise looks at the largest route OUT (it pays 10% of export value); embargo at the
   // flow the route in carries; protect keeps the landed-cost sum, with the room left for the home price said in words.
-  if (kind === 'subsidise') {
-    const o = liveRoute(w, g, (x) => x.src >= 0 && w.states.nation[x.src] === n && nationOfEnd(w, x.dst) !== n);
-    if (!o) return { title: 'Export subsidy', icon: 'push-arrow', lines: [], hint: 'Nothing goes out by a live route yet: the subsidy pays only on exports.' };
-    const flow = o.flow ?? 0, val = flow * (o.srcPrice ?? 0);
-    return { title: 'Export subsidy', icon: 'push-arrow', lines: [
-      info('flow_out', 'Exports by the largest route out, a week', 'trade', flow, { unit: 'qty' }),
-      info('src_price', 'Price at home', 'coin', o.srcPrice ?? 0, { unit: 'money' }),
-      info('cost', `Treasury pays ${Math.round(100 * EXPORT_SUBSIDY)}% of that, a week (more as exports grow)`, 'treasury', EXPORT_SUBSIDY * val, { unit: 'money' }),
-    ], hint: 'Paid from the treasury each week, outside the budget lines (Budget: "Also paid this week").' };
-  }
   const r = liveRoute(w, g, (x) => x.dst >= 0 && w.states.nation[x.dst] === n && nationOfEnd(w, x.src) !== n);
   if (!r) return { title: 'Tariff exception', icon: 'shield', lines: [], hint: `No goods come in by a live route: no first-order change.${riskHint}` };
   if (kind === 'embargo') {
@@ -87,19 +78,7 @@ function previewException(env, { nation, good, kind }) {
       info('price_here', 'Price there today', 'coin', price, { unit: 'money' }),
     ], hint: `Embargo: every route of this good across your border stops. Less supply at home: the price rises until home makers or other goods fill the gap.${riskHint}` };
   }
-  const srcN = nationOfEnd(w, r.src), fx = fxRate(w, srcN, n);
-  const before = Math.max(0, (r.border ?? 0) * (1 - FX_FEE) / fx - r.srcPrice);   // freight before the border, source money
-  const after = (r.freightUnit ?? 0) - before * fx;
-  const add = kind === 'protect' ? PROTECT_POINTS : 0;
-  const now = landedCost({ srcPrice: r.srcPrice, freight: { before, after }, rateSrcToDst: fx, tariff: r.tariff ?? 0, minMargin: TRADE.MIN_MARGIN });
-  const then = landedCost({ srcPrice: r.srcPrice, freight: { before, after }, rateSrcToDst: fx, tariff: (r.tariff ?? 0) + add, minMargin: TRADE.MIN_MARGIN });
-  const price = w.markets.price[r.dst * w.dims.nGoods + g];
-  return { title: 'Tariff exception', icon: 'shield', lines: [
-    line('landed_now', 'Landed cost now', 'coin', now.landed),
-    line('landed_then', 'Landed cost with the exception', 'coin', then.landed),
-    then.landed > price ? info('home', 'Room for the home price to rise', 'coin', then.landed - price)
-      : info('home', "Landed cost stays below today's price: no rise from this route", 'coin', null, { word: true }),
-  ], hint: ((kind === 'embargo' ? 'Embargo: the route stops.' : '') + riskHint).trim() || undefined };
+  return { title: 'Tariff exception', icon: 'shield', lines: [], hint: riskHint.trim() || undefined };
 }
 
 /**

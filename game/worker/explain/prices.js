@@ -61,7 +61,9 @@ export function importParts(sim, r, s) {
   if (srcN !== dstN) parts.push(line('fx_fee', 'Exchange fee', 'coin', (r.border ?? 0) * FX_FEE));
   if (srcN !== dstN) parts.push(line('tariff', 'Tariff', 'tax', (r.tariff ?? 0) * (r.border ?? 0),
     { link: `tariff:${sim.tables.nations.rows[dstN].id}:${goodId}` }));
-  if (r.subsidy) parts.push(line('subsidy', 'Export subsidy', 'coin', -r.subsidy * r.srcPrice * fx));
+  if (r.subsidy) parts.push(line('subsidy', 'Export subvention', 'coin', -r.subsidy * r.srcPrice * fx));
+  if (r.expTariff) parts.push(line('exp_tariff', 'Export tariff', 'tax', r.expTariff * r.srcPrice * fx));
+  if (r.impSub) parts.push(line('imp_subsidy', 'Import subvention', 'coin', -r.impSub * (r.border ?? 0)));
   parts.push(line('margin', "Traders' margin", 'trade', TRADE.MIN_MARGIN * r.srcPrice * fx));
   return parts;
 }

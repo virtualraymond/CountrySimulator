@@ -1,6 +1,5 @@
-// Stamp duties (T-31 / T-36) and investment nudges (subsidy, licence fee, return guarantee, invitation). Phase 10
-// scope-gaps: INDEX s.7 gaps "stamp duties", P7b "nudge"; design capital.md s.3.5, s.4, s.6 (taxes table),
-// tables/ai_personalities.md s.3.5, tech_tree.md T-31 / T-36.
+// Stamp duties (T-31 / T-36) and investment nudges (subsidy, licence fee, return guarantee, invitation). The subsidy is
+// per building, as in Victoria 3: design/ownership-investment.md ("A subsidy works as in Victoria 3").
 //
 // Stamp duties (F.stamp, nation x 2: 0 share issues, 1 new building):
 //   shares   0-5%, start 1%, open with T-31 (test model: never). P3 has no share issues yet, so its base is 0
@@ -15,9 +14,11 @@
 //   A building duty above 0 adds 1 collection need point per state (capital.md "stamp duties 1 per state").
 //
 // Nudges (F.nudges [] { id, nation, kind, type, state, building, rate, until }), weekly at 6.3b:
-//   subsidy  { type, on? }: not a nudge record: switches the type in or out of the nation's full-subsidy list
-//            (world.fiscal.fullSubsidy[n], see runFullSubsidies); on omitted = toggle. An old save's rate subsidy record is
-//            turned into "type is in the list" the first week it runs.
+//   subsidy  { building, on? } | { type, on? }: not a nudge record. Per building (Victoria 3 SET_SUBSIDIZED): sets
+//            bd.subsidyOrder. By type: sets bd.subsidyOrder on every building of the type in n AND switches the type in or
+//            out of the nation's list (world.fiscal.fullSubsidy[n]), the default for buildings built later. on omitted =
+//            toggle. See subsidisedOf / runFullSubsidies. An old save's rate subsidy record is turned into "type is in the
+//            list" the first week it runs.
 //   licence  { type, rate <= 0.10 }: each private building of the type in n -> TREASURY: rate x revenue (a levy). At
 //            most 1 at a time.
 //   guarantee { building }: a private building in n: TREASURY -> building max(0, 0.05 / 52 x book - profit this week)
@@ -59,6 +60,30 @@ export const SUBSIDISED = Object.freeze([...CARRIERS]);
 /** fullSubsidyOf(world, n) -> the building types nation n subsidises in full, as in Victoria 3: world.fiscal.fullSubsidy[n]
  *  once a nation has changed its list, else the carriers (no field in a new game, so old saves load unchanged). */
 export const fullSubsidyOf = (world, n) => world.fiscal?.fullSubsidy?.[n] ?? SUBSIDISED;
+
+/** subsidisedOf(world, n, bd) -> whether building bd (in nation n) is subsidised: its own order (bd.subsidyOrder), else its
+ *  type's place in the nation's list. Plots, closed buildings and the construction sector never are. */
+export function subsidisedOf(world, n, bd) {
+  if (bd.plot || bd.closed || bd.type === 'construction') return false;
+  return bd.subsidyOrder ?? fullSubsidyOf(world, n).includes(bd.type);
+}
+
+/** setBuildingSubsidy(world, n, a) -> buildings changed. a = { building: id, on? } (that building) or { type, on? } (every
+ *  building of the type in nation n, and the type's place in the list). on omitted = toggle (from the first building's state). */
+export function setBuildingSubsidy(world, n, a) {
+  const nat = world.states.nation;
+  if (a.building !== undefined) {
+    const bd = world.buildings.find((x) => x.id === a.building);
+    if (!bd || nat[bd.state] !== n) return 0;
+    bd.subsidyOrder = a.on ?? !subsidisedOf(world, n, bd);
+    return 1;
+  }
+  const on = a.on ?? !fullSubsidyOf(world, n).includes(a.type);
+  setFullSubsidy(world, n, a.type, on);
+  let c = 0;
+  for (const bd of world.buildings) if (bd.type === a.type && nat[bd.state] === n) { bd.subsidyOrder = on; c++; }
+  return c;
+}
 
 /** setFullSubsidy(world, n, type, on) -> the list after the change. Creates world.fiscal.fullSubsidy (one array a nation,
  *  each a copy of CARRIERS) only the first time any nation changes its list. */
@@ -160,8 +185,13 @@ export function checkNudge(ctx, n, a) {
   if (a.cancel !== undefined) return mine.some((x) => x.id === a.cancel) ? null : 'unknown_nudge';
   if (!NUDGE.KINDS.includes(a.kind)) return 'unknown_kind';
   const rateOk = (r) => typeof r === 'number' && Number.isFinite(r) && r > 0 && r <= NUDGE.RATE_MAX;
-  if (a.kind === 'subsidy') {      // full subsidy: on / off for the type; no rate, no limit
-    if (!tables.buildings?.index?.has(a.type)) return 'unknown_type';
+  if (a.kind === 'subsidy') {      // full subsidy: on / off for one building or for the type; no rate, no limit
+    if (a.building !== undefined) {
+      const bd = world.buildings.find((x) => x.id === a.building);
+      if (!bd) return 'unknown_building';
+      if (world.states.nation[bd.state] !== n) return 'not_own_building';
+      if (bd.plot || bd.closed || bd.type === 'construction') return 'closed';
+    } else if (!tables.buildings?.index?.has(a.type)) return 'unknown_type';
     if (a.on !== undefined && typeof a.on !== 'boolean') return 'range';
     return null;
   }
@@ -195,7 +225,7 @@ export function checkNudge(ctx, n, a) {
 export function addNudge(ctx, n, a) {
   const { world, tables } = ctx, F = ensureLevies(world);
   if (a.cancel !== undefined) { F.nudges = F.nudges.filter((x) => !(x.nation === n && x.id === a.cancel)); return a.cancel; }
-  if (a.kind === 'subsidy') { setFullSubsidy(world, n, a.type, a.on ?? !fullSubsidyOf(world, n).includes(a.type)); return null; }
+  if (a.kind === 'subsidy') { setBuildingSubsidy(world, n, a); return null; }
   const id = F.nudgeId++;
   const rec = { id, nation: n, kind: a.kind, type: a.type ?? null, state: -1, building: a.building ?? null, rate: a.rate ?? 0,
     until: world.week + (a.kind === 'guarantee' ? NUDGE.GUARANTEE_WEEKS : a.kind === 'invite' ? NUDGE.INVITE_WEEKS : (a.weeks > 0 ? a.weeks : 1e9)) };
@@ -210,7 +240,8 @@ export function addNudge(ctx, n, a) {
 }
 
 /**
- * runFullSubsidies(ctx): weekly at 6.3b, the Victoria 3 subsidy. A private building of a type in fullSubsidyOf(nation) is
+ * runFullSubsidies(ctx): weekly at 6.3b, the Victoria 3 subsidy. A building (any owner: private, state or bank-held) that
+ * subsidisedOf() says is subsidised (its own order, else its type in fullSubsidyOf(nation)) is
  * flagged bd.subsidised and the TREASURY pays its loss of the week (line SUBSIDIES; acct.profit += the payment). The
  * labour market reads the flag: a subsidised building never cuts wages or lays off for a loss and keeps hiring to full.
  */
@@ -218,7 +249,7 @@ export function runFullSubsidies(ctx) {
   const { world } = ctx, F = ensureLevies(world), nat = world.states.nation, B = world.buildings;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
-    const on = !bd.plot && !bd.closed && isPrivate(bd) && fullSubsidyOf(world, nat[bd.state]).includes(bd.type);
+    const on = subsidisedOf(world, nat[bd.state], bd);
     if (!on) { if (bd.subsidised) { bd.subsidised = false; bd.subsidyWeek = 0; } continue; }
     bd.subsidised = true;
     const loss = -(bd.acct?.profit ?? 0);

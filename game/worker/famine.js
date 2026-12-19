@@ -294,7 +294,7 @@ export function famineTriage(env) {
           const sub = stapleType && !fullSubsidyOf(w, me).includes(stapleType);
           fin('supply', 'A1b', `${typeName} here is ${pct(staff)} staffed (${lvl} levels); ${num(short)} ${gName} a week short`,
             [sub ? lever('subsidy', `Subsidise ${typeName} in full`, { kind: 'nudge', args: { kind: 'subsidy', type: stapleType, on: true } },
-              { state: sid, cost: 'the treasury covers every private farm\'s losses each week (Subsidies line)', time: 'next week', side: 'the Subsidies line grows while it runs; it applies to every state' }) : null,
+              { state: sid, cost: 'the treasury covers every farm\'s losses each week (Subsidies line)', time: 'next week', side: 'the Subsidies line grows while it runs; it applies to every state' }) : null,
               guarLever(s, sid), buildFor(s, K)]);
         } else {
           const rc = farms[0] ? recipeOf(t, farms[0]) : null;

@@ -5,7 +5,7 @@
 import { HOOKS } from '../hooks.js';
 import * as people from '../people.js';
 import { registerEvent, openCard } from '../events/cards.js';
-import { GOLD } from '../trade/tariffs.js';
+import { GOLD, levelAt, setLevel } from '../trade/tariffs.js';
 import { G, NG, NLG, L, EX, SQ, LG, GR, DIPLO, AGREE_KIND, clamp } from './consts.js';
 import { lawInfo, lawRow, addMemory } from './laws.js';
 import { stance } from './groups.js';
@@ -62,10 +62,11 @@ export function unionLevel(world, importer, exporter) {
   return world.nations.tariffLevel[D.union[importer]];
 }
 
-/** warPoints(world, importer, exporter, g) -> +0.25 while a warPts record (importer, exporter, g) exists. */
+/** warPoints(world, importer, exporter, g) -> +0.25 while a warPts record (importer, exporter, g) exists and the importer's
+ *  import level on g has not been raised to High Tariffs by the retaliation (the level carries it then). */
 export function warPoints(world, importer, exporter, g) {
   const D = world.diplo;
-  if (!D) return 0;
+  if (!D || levelAt(world, 'import', importer, g) >= 2) return 0;
   return D.warPts.some((w) => w.importer === importer && w.exporter === exporter && w.good === g) ? DIPLO.PROTECT_POINTS : 0;
 }
 
@@ -199,6 +200,7 @@ export function retaliate(ctx, b, a, good = -1) {
   if (g < 0) { let best = -1; for (let k = 0; k < nG; k++) { const v = bookYear(world, b, a, k); if (v > best) { best = v; g = k; } } }
   if (g < 0) return;
   if (!D.warPts.some((w) => w.importer === b && w.exporter === a && w.good === g)) D.warPts.push({ importer: b, exporter: a, good: g });
+  if (levelAt(world, 'import', b, g) < 2) setLevel(world, 'import', b, g, 2);   // the matching good's import level goes to High Tariffs (a locked level keeps the war points)
   D.memory.push({ a, b, value: DIPLO.ROUND[0], start: world.week, fade: DIPLO.ROUND[1], code: 'war_round' });
   const war = D.wars.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
   if (war) { war.rounds += 1; if (war.a === b) war.lastA = world.week; else war.lastB = world.week; }
@@ -218,7 +220,10 @@ function detectWars(ctx) {
   const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations, nG = world.dims.nGoods;
   for (let a = 0; a < nN; a++) {
     const lvl = world.nations.tariffLevel?.[a] ?? 0;
-    const prot = (world.trade?.exceptions ?? []).filter((e) => e.kind === 'protect' && e.nation === nid(tables, a)).map((e) => e.good).sort();
+    // "protect" = an import level above Low Tariffs (+1) on the good (per-good levels, markets-trade.md)
+    const prot = [];
+    for (let g = 0; g < nG; g++) if (levelAt(world, 'import', a, g) > 1) prot.push(tables.goods.rows[g].id);
+    prot.sort();
     const before = D.prevProtect[a] ? D.prevProtect[a].split(',') : [];
     let goods = null;
     if (lvl > D.prevTariff[a]) goods = null;

@@ -1,5 +1,5 @@
-// Tariffs, per-good exceptions, player overrides and exchange conversion (Phase 2, package C).
-// Contract: core/trade/CONTRACTS.md. Spec: markets.md s.5 (overrides), s.6 (tariffs, D6 PROVISIONAL), s.7 (rates).
+// Tariffs and subventions per good (levels -3..+3 under the Trade Policy caps), the embargo, player overrides and exchange conversion.
+// Rules: design/markets-trade.md ("Tariffs and subventions per good", "Trade Policy sets the caps"); contract: core/trade/CONTRACTS.md.
 // Every cross-border payment goes through payAcross: it converts at the fixed rate, takes the 0.5% fee and books the
 // gold that moves between nations (nations.goldNet), so the 'money-gold' and 'money-nation' checks hold.
 
@@ -9,14 +9,29 @@ import { shipMetal } from '../finance/currency.js';
 import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 
-/** Tariff law steps (laws ids tariff.free_trade_0 / moderate_10 / protectionist_25) -> rate on the border value. */
+/** Trade Policy law steps (laws ids tariff.free_trade_0 / moderate_10 = Mercantilism / protectionist_25). Ids stay for saves. */
 export const TARIFF_LAW_IDS = Object.freeze(['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25']);
-export const TARIFF_LEVELS = Object.freeze([0, 0.10, 0.25]);
+/** The four caps each Trade Policy step sets (Victoria 3 common/laws/01_trade_policy.txt; design/markets-trade.md "Trade Policy
+ *  sets the caps"): the rate at Maximum is the cap x 1.0; a good's level takes a fraction of it. */
+export const LAW_CAPS = Object.freeze([
+  Object.freeze({ impT: 0, expT: 0, expS: 0.5, impS: 0.5 }),      // Free Trade
+  Object.freeze({ impT: 0.5, expT: 0.2, expS: 0.5, impS: 0.2 }),  // Mercantilism
+  Object.freeze({ impT: 0.5, expT: 0.5, expS: 0.5, impS: 0.5 }),  // Protectionism
+]);
+/** Headline import-tariff cap by law step: the scale the law preview and the AI's pact savings compare steps on. */
+export const TARIFF_LEVELS = Object.freeze(LAW_CAPS.map((c) => c.impT));
+/** Per-good levels (Victoria 3 TARIFF_LEVEL_EFFECT_*, SUBVENTION_LEVEL_EFFECT_*): -3..-1 subventions, 0 none, +1..+3 tariffs.
+ *  Fraction of the cap by |level|: 0.25 / 0.5 / 1.0. Default +1 Low Tariffs (DEFAULT_IMPORT/EXPORT_TARIFFS). */
+export const LEVEL_FRACTION = Object.freeze([0, 0.25, 0.5, 1]);
+export const LEVEL_NAMES = Object.freeze({ '-3': 'Maximum Subventions', '-2': 'High Subventions', '-1': 'Low Subventions', 0: 'No Tariffs or Subventions',
+  1: 'Low Tariffs', 2: 'High Tariffs', 3: 'Maximum Tariffs' });
+export const DEFAULT_LEVEL = 1;
+export const LEVEL_GRACE_WEEKS = 1;      // TARIFF_LEVEL_COOLDOWN_GRACE_PERIOD_DAYS 7: any change inside the first week (undo)
+export const LEVEL_COOLDOWN_WEEKS = 13;  // TARIFF_LEVEL_COOLDOWN_MONTHS 3: locked until 13 weeks after the change
+export const NEVER_CHANGED = -1000000;
 
-/** Per-good exceptions (markets s.6.2). 'free_entry' is open point C: NOT built until Raymond says yes. */
-export const EXCEPTION = Object.freeze({ PROTECT: 'protect', SUBSIDISE: 'subsidise', EMBARGO: 'embargo' });
-export const PROTECT_POINTS = 0.25;   // protect: law level + 25 points
-export const EXPORT_SUBSIDY = 0.10;   // subsidise: treasury pays 10% of export value
+/** Per-good exceptions: only the embargo is left (the protect / subsidise exceptions became per-good levels). */
+export const EXCEPTION = Object.freeze({ EMBARGO: 'embargo' });
 export const FX_FEE = 0.005;          // exchange fee on every conversion (markets s.7)
 
 /** Player overrides (markets s.5). Each lasts OVERRIDE_WEEKS, then expires (alert 2 weeks before). */
@@ -28,7 +43,10 @@ export const GOLD = -1;
 
 /**
  * initTariffs(world, tables): adds (saved)
- *   nations.tariffLevel Int8Array (index into TARIFF_LEVELS; from nations row `tariff` law id, default 0 free trade)
+ *   nations.tariffLevel Int8Array (Trade Policy law step 0..2; from nations row `tariff` law id, default 0 free trade)
+ *   nations.tariffImp / tariffExp Int8Array nNations x nGoods (per-good import / export level -3..+3, default +1)
+ *   nations.tariffImpWk / tariffExpWk Int32Array nNations x nGoods (week the current cooldown cycle began; NEVER_CHANGED)
+ *   nations.dutyImp / dutyExp Float64Array nNations x nGoods (this week's net: tariff income +, subvention cost -; zeroed in planFlows)
  *   nations.par        Float64Array (gold per unit of currency; nations row `goldPar`, default 1; fixed until Phase 3)
  *   nations.goldNet    Float64Array (gold value received minus paid across borders since week 0; running total)
  *   nations.tariffWeek Float64Array (tariff revenue this week, own currency; zeroed by traders.planFlows)
@@ -45,6 +63,13 @@ export function initTariffs(world, tables) {
   nat.goldNet = new Float64Array(nN);
   nat.tariffWeek = new Float64Array(nN);
   nat.subsidyWeek = new Float64Array(nN);
+  const nG = world.dims.nGoods;
+  nat.tariffImp = new Int8Array(nN * nG).fill(DEFAULT_LEVEL);
+  nat.tariffExp = new Int8Array(nN * nG).fill(DEFAULT_LEVEL);
+  nat.tariffImpWk = new Int32Array(nN * nG).fill(NEVER_CHANGED);
+  nat.tariffExpWk = new Int32Array(nN * nG).fill(NEVER_CHANGED);
+  nat.dutyImp = new Float64Array(nN * nG);
+  nat.dutyExp = new Float64Array(nN * nG);
   tables.nations.rows.forEach((r, n) => {
     const t = TARIFF_LAW_IDS.indexOf(r.tariff);
     if (t >= 0) nat.tariffLevel[n] = t;
@@ -84,25 +109,51 @@ export function fxRate(world, fromNation, toNation) {
 /** convert(world, amount, fromNation, toNation) -> amount in `to` currency, no fee. DONE. */
 export const convert = (world, amount, fromNation, toNation) => amount * fxRate(world, fromNation, toNation);
 
+/** levelAt(world, dir, n, g) -> nation n's level (-3..+3) on good g, dir 'import' | 'export'. */
+export function levelAt(world, dir, n, g) {
+  const a = dir === 'import' ? world.nations.tariffImp : world.nations.tariffExp;
+  return a ? a[n * world.dims.nGoods + g] : DEFAULT_LEVEL;
+}
+const lawOf = (world, n) => world.nations.tariffLevel?.[n] ?? 0;
+/** lawCap(step, field) -> the Trade Policy step's cap ('impT' | 'expT' | 'expS' | 'impS'). */
+export const lawCap = (step, field) => (LAW_CAPS[step] ?? LAW_CAPS[0])[field];
+/** rateOf(level, cap) -> the rate a level gives under a cap (0 for the wrong sign). tariff: level > 0; subvention: level < 0. */
+export const tariffPart = (level, cap) => (level > 0 ? cap * LEVEL_FRACTION[Math.min(3, level)] : 0);
+export const subventionPart = (level, cap) => (level < 0 ? cap * LEVEL_FRACTION[Math.min(3, -level)] : 0);
+
 /**
- * tariffRate(world, tables, importer, exporter, g) -> share of the border value, or -1 when the good is embargoed
- * by the importer (exception EMBARGO).
+ * tariffRate(world, tables, importer, exporter, g) -> the import tariff, a share of the border value, or -1 when the good
+ * is embargoed by the importer (exception EMBARGO).
  * importer === exporter -> 0 (no internal tariffs). exporter GOLD (overseas) is a foreign source like any other.
- * rate = (TARIFF_LEVELS[level] + (PROTECT on g ? PROTECT_POINTS : 0) + war) x factor, where
- * { level, factor, war } = HOOKS.tariffFactor(world, importer, exporter, g) (P5-politics: customs-union level,
- * agreement factor treaty 0.7 / pact 0.4 / union 0, tariff-war points; default: own law level, 1, 0).
+ * rate = (impT cap of the law step x fraction of the importer's import level on g + war) x factor, where
+ * { level, factor, war } = HOOKS.tariffFactor(world, importer, exporter, g) (P5-politics: customs-union step,
+ * agreement factor treaty 0.7 / pact 0.4 / union 0, tariff-war points; default: own law step, 1, 0). Subvention levels
+ * give 0 here (importSubventionRate pays them).
  */
 export function tariffRate(world, tables, importer, exporter, g) {
   if (importer === exporter || importer === GOLD) return 0;      // no internal tariffs; exports to regions pay none
-  const ex = exceptionKind(world, tables, importer, g);
-  if (ex === EXCEPTION.EMBARGO) return -1;
+  if (exceptionKind(world, tables, importer, g) === EXCEPTION.EMBARGO) return -1;
   const tf = HOOKS.tariffFactor(world, importer, exporter, g);
-  return (TARIFF_LEVELS[tf.level] + (ex === EXCEPTION.PROTECT ? PROTECT_POINTS : 0) + tf.war) * tf.factor;
+  return (tariffPart(levelAt(world, 'import', importer, g), lawCap(tf.level, 'impT')) + tf.war) * tf.factor;
 }
 
-/** subsidyRate(world, tables, exporter, g) -> EXPORT_SUBSIDY if the exporter subsidises g, else 0. */
+/** subsidyRate(world, tables, exporter, g) -> the export subvention, a share of the export value (0 unless the exporter's
+ *  export level on g is negative). */
 export function subsidyRate(world, tables, exporter, g) {
-  return exceptionKind(world, tables, exporter, g) === EXCEPTION.SUBSIDISE ? EXPORT_SUBSIDY : 0;
+  if (exporter === GOLD) return 0;
+  return subventionPart(levelAt(world, 'export', exporter, g), lawCap(lawOf(world, exporter), 'expS'));
+}
+/** exportTariffRate(world, tables, exporter, g) -> the export tariff, a share of the export value (the trader pays the
+ *  exporter's treasury). */
+export function exportTariffRate(world, tables, exporter, g) {
+  if (exporter === GOLD) return 0;
+  return tariffPart(levelAt(world, 'export', exporter, g), lawCap(lawOf(world, exporter), 'expT'));
+}
+/** importSubventionRate(world, tables, importer, g) -> the import subvention, a share of the border value (the importer's
+ *  treasury pays the trader). */
+export function importSubventionRate(world, tables, importer, g) {
+  if (importer === GOLD) return 0;
+  return subventionPart(levelAt(world, 'import', importer, g), lawCap(lawOf(world, importer), 'impS'));
 }
 
 /**
@@ -116,17 +167,19 @@ export function subsidyRate(world, tables, exporter, g) {
  *   sub      = subsidy x srcPrice x rate
  *   margin   = minMargin x srcPrice x rate
  *   landed   = border + freight.after + duty - sub + margin
+ * Two more terms: expTariff (the exporter's export tariff, a share of srcPrice, adds to duty) and impSub (the importer's
+ * import subvention, a share of the border value, adds to sub).
  */
-export function landedCost({ srcPrice, freight, rateSrcToDst, tariff, subsidy = 0, minMargin = 0.03 }) {
-  return landedInto({}, srcPrice, freight.before, freight.after, rateSrcToDst, tariff, subsidy, minMargin);
+export function landedCost({ srcPrice, freight, rateSrcToDst, tariff, subsidy = 0, expTariff = 0, impSub = 0, minMargin = 0.03 }) {
+  return landedInto({}, srcPrice, freight.before, freight.after, rateSrcToDst, tariff, subsidy, minMargin, expTariff, impSub);
 }
 
 /** landedInto(o, srcPrice, before, after, rate, tariff, subsidy, minMargin) -> o with landedCost's parts written into it
  *  (border, duty, sub, margin, landed; the same sums). Phase 10 (speed): traders.routeCosts passes a kept object. */
-export function landedInto(o, srcPrice, before, after, rate, tariff, subsidy, minMargin) {
+export function landedInto(o, srcPrice, before, after, rate, tariff, subsidy, minMargin, expTariff = 0, impSub = 0) {
   const border = (srcPrice + before) * rate / (1 - FX_FEE);
-  const duty = tariff * border;
-  const sub = subsidy * srcPrice * rate;
+  const duty = tariff * border + expTariff * srcPrice * rate;
+  const sub = subsidy * srcPrice * rate + impSub * border;
   const margin = minMargin * srcPrice * rate;
   o.border = border; o.duty = duty; o.sub = sub; o.margin = margin; o.landed = border + after + duty - sub + margin;
   return o;
@@ -210,24 +263,45 @@ export function chargeTariff(ctx, nation, borderValue, rate, good) {
   if (duty > 0) {
     pay(ctx.world, HOLDER.TRADER, nation, HOLDER.TREASURY, nation, duty);
     ctx.world.nations.tariffWeek[nation] += duty;
+    const di = ctx.world.nations.dutyImp; if (di && good != null) di[nation * ctx.world.dims.nGoods + good] += duty;
     HOOKS.tariffMonth(ctx.world, nation, duty);   // P5-politics diplo.tariffMonth
   }
   return duty;
 }
 
 /**
- * paySubsidy(ctx, exporter, traderNation, exportValue, rate) -> amount.
- * TREASURY[exporter] -> TRADER[traderNation] via payAcross (crosses a border when the trader is foreign);
- * nations.subsidyWeek[exporter] += amount; booked on the EXPORT_SUBSIDY budget line (V3WAY-17DEC s.1).
+ * paySubsidy(ctx, payer, traderNation, value, rate, good, dir = 'export') -> amount.
+ * A subvention: TREASURY[payer] -> TRADER[traderNation] via payAcross (crosses a border when the trader is foreign).
+ * dir 'export': the exporter pays rate x the export value (its own currency); dir 'import': the importer pays
+ * rate x the border value. nations.subsidyWeek[payer] += amount and the per-good dutyExp / dutyImp go down; booked on the
+ * EXPORT_SUBSIDY budget line, shown as "Subventions" (design/markets-trade.md; the id is kept for saves).
  */
-export function paySubsidy(ctx, exporter, traderNation, exportValue, rate) {
-  const amount = rate > 0 && exportValue > 0 ? rate * exportValue : 0;   // exporter's currency
+export function paySubsidy(ctx, payer, traderNation, value, rate, good = null, dir = 'export') {
+  const amount = rate > 0 && value > 0 ? rate * value : 0;   // the payer's currency
   if (amount > 0) {
-    payAcross(ctx, HOLDER.TREASURY, exporter, HOLDER.TRADER, traderNation, amount);
-    ctx.world.nations.subsidyWeek[exporter] += amount;
-    if (ctx.world.fiscal) bookSpend(ctx.world, exporter, LINE.EXPORT_SUBSIDY, amount);
+    const world = ctx.world;
+    payAcross(ctx, HOLDER.TREASURY, payer, HOLDER.TRADER, traderNation, amount);
+    world.nations.subsidyWeek[payer] += amount;
+    const d = dir === 'import' ? world.nations.dutyImp : world.nations.dutyExp;
+    if (d && good != null) d[payer * world.dims.nGoods + good] -= amount;
+    if (world.fiscal) bookSpend(world, payer, LINE.EXPORT_SUBSIDY, amount);
   }
   return amount;
+}
+
+/**
+ * chargeExportTariff(ctx, exporter, traderNation, exportValue, rate, good) -> amount received (exporter's currency).
+ * The export tariff: TRADER[traderNation] -> TREASURY[exporter] via payAcross, rate x the export value (exporter's
+ * currency, converted for the trader); nations.tariffWeek[exporter] and dutyExp go up.
+ */
+export function chargeExportTariff(ctx, exporter, traderNation, exportValue, rate, good = null) {
+  const world = ctx.world;
+  const amount = rate > 0 && exportValue > 0 ? rate * exportValue : 0;
+  if (!(amount > 0)) return 0;
+  const got = payAcross(ctx, HOLDER.TRADER, traderNation, HOLDER.TREASURY, exporter, convert(world, amount, exporter, traderNation));
+  world.nations.tariffWeek[exporter] += got;
+  if (world.nations.dutyExp && good != null) world.nations.dutyExp[exporter * world.dims.nGoods + good] += got;
+  return got;
 }
 
 /**
@@ -279,17 +353,63 @@ export function guaranteeOf(world, tables, dstState, good) {
   return -1;
 }
 
-/** exceptionCap(world, tables, nation) -> 2 + floor(states owned / 6) (markets s.6.2). DONE. */
-export function exceptionCap(world, tables, nation) {
-  let owned = 0;
-  for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === nation) owned++;
-  return 2 + Math.floor(owned / 6);
+/**
+ * levelLock(world, dir, n, g) -> { locked, until, undoUntil } for the cooldown (Victoria 3 TARIFF_LEVEL_COOLDOWN): the first
+ * LEVEL_GRACE_WEEKS after the cycle began any change is free (undo); then the level is locked until LEVEL_COOLDOWN_WEEKS after
+ * it began. undoUntil is the last week a change is still free (null once the grace is over or if never changed).
+ */
+export function levelLock(world, dir, n, g) {
+  const wk = (dir === 'import' ? world.nations.tariffImpWk : world.nations.tariffExpWk)?.[n * world.dims.nGoods + g] ?? NEVER_CHANGED;
+  const age = world.week - wk;
+  if (wk <= NEVER_CHANGED || age >= LEVEL_COOLDOWN_WEEKS) return { locked: false, until: null, undoUntil: null };
+  if (age <= LEVEL_GRACE_WEEKS) return { locked: false, until: wk + LEVEL_COOLDOWN_WEEKS, undoUntil: wk + LEVEL_GRACE_WEEKS };
+  return { locked: true, until: wk + LEVEL_COOLDOWN_WEEKS, undoUntil: null };
+}
+
+/**
+ * setLevel(world, dir, n, g, level) -> null, or a reject code ('bad_level' | 'bad_dir' | 'level_locked'). The one rule for the
+ * player and the AI. Setting the level already in force is accepted and starts no cooldown.
+ */
+export function setLevel(world, dir, n, g, level) {
+  if (dir !== 'import' && dir !== 'export') return 'bad_dir';
+  if (!Number.isInteger(level) || level < -3 || level > 3) return 'bad_level';
+  const nat = world.nations, i = n * world.dims.nGoods + g;
+  const lv = dir === 'import' ? nat.tariffImp : nat.tariffExp, wk = dir === 'import' ? nat.tariffImpWk : nat.tariffExpWk;
+  if (lv[i] === level) return null;
+  const lock = levelLock(world, dir, n, g);
+  if (lock.locked) return 'level_locked';
+  if (lock.undoUntil === null) wk[i] = world.week;   // a change after the grace or the lock starts a new cycle; inside the grace the cycle stays
+  lv[i] = level;
+  return null;
+}
+
+/**
+ * migrateTariffExceptions(world, tables) -> number moved. Saves from before per-good levels hold exceptions
+ * protect / subsidise: protect -> import level +2 (High Tariffs), subsidise -> export level -1 (Low Subventions); embargoes stay.
+ * The level arrays of a save without them are already the new-game default (+1) by fillMissing.
+ */
+export function migrateTariffExceptions(world, tables) {
+  const list = world.trade?.exceptions;
+  if (!list || !list.some((e) => e.kind === 'protect' || e.kind === 'subsidise')) return 0;
+  const nat = world.nations, nG = world.dims.nGoods;
+  let moved = 0;
+  const keep = [];
+  for (const e of list) {
+    if (e.kind !== 'protect' && e.kind !== 'subsidise') { keep.push(e); continue; }
+    const n = tables.nations.index.get(e.nation), g = tables.goods.index.get(e.good);
+    if (n === undefined || g === undefined) continue;
+    if (e.kind === 'protect') nat.tariffImp[n * nG + g] = 2; else nat.tariffExp[n * nG + g] = -1;
+    moved++;
+  }
+  world.trade.exceptions = keep;
+  return moved;
 }
 
 /**
  * Command handlers (added to core/commands COMMANDS at integration; they set orders, never move money).
- *   setTariff     { level: 0|1|2 }                       (Phase 5 moves it behind the law campaign)
- *   tariffException { good, kind: EXCEPTION | null }     (null removes; refused over exceptionCap -> alert)
+ *   setTariff     { level: 0|1|2 }                       (the Trade Policy law step; Phase 5 moves it behind the law campaign)
+ *   setTariffLevel { good, dir: 'import'|'export', level: -3..3 }   (per good; cooldown; rejects 'level_locked' / 'bad_level')
+ *   tariffException { good, kind: 'embargo' | null }     (null removes)
  *   override      { kind: OVERRIDE, target?, good?, state?, leg?, weeks = 26 } | { cancel: index }
  * The scenario tool maps its `embargo` / `export_ban` shocks onto `override`.
  */
@@ -341,12 +461,17 @@ export const COMMANDS = Object.freeze({
     if (kind !== null && !Object.values(EXCEPTION).includes(kind)) return reject(ctx, cmd, 'bad_kind');
     const nid = tables.nations.rows[n].id;
     const rest = world.trade.exceptions.filter((e) => !(e.nation === nid && e.good === good));
-    if (kind !== null) {
-      const own = rest.reduce((c, e) => c + (e.nation === nid ? 1 : 0), 0);
-      if (own >= exceptionCap(world, tables, n)) return reject(ctx, cmd, 'over_cap');
-      rest.push({ nation: nid, good, kind });
-    }
+    if (kind !== null) rest.push({ nation: nid, good, kind });
     world.trade.exceptions = rest;
+  },
+
+  setTariffLevel(ctx, cmd) {
+    const n = cmdNation(ctx, cmd); if (n < 0) return;
+    const { good, dir, level } = cmd.args ?? {};
+    const g = ctx.tables.goods.index.get(good);
+    if (g === undefined) return reject(ctx, cmd, 'unknown_good');
+    const code = setLevel(ctx.world, dir, n, g, level);
+    if (code) reject(ctx, cmd, code);
   },
 
   override(ctx, cmd) {

@@ -13,6 +13,7 @@ import { upgradeShares } from '../core/finance/firms.js';
 import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
 import { createSim } from '../core/tick.js';
+import { migrateTariffExceptions } from '../core/trade/tariffs.js';
 import { upgradeP10, upgradeWl99 } from '../core/labour/init.js';
 import { encodeValue, decodeValue } from './codec.js';
 import { SAVE_VERSION, MIGRATIONS, SaveError, migrate, fillMissing, newGameFlags } from './migrations.js';
@@ -140,6 +141,7 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   const preP10 = isObj(world.labour) && !world.labour.p10;           // P10 s.12: per-building staff and wealth levels
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
+  if (filled.includes('nations.tariffImp')) migrateTariffExceptions(world, tables);   // protect -> import +2, subsidise -> export -1
   upgradeLevels(world);                                              // V3WAY s.5: whole levels on saves made before them
   if (preP10) upgradeP10(world, tables);
   else upgradeWl99(world);                                           // P10 saves with wl 0..40 -> 0..99, same λ
@@ -222,6 +224,8 @@ export const KEY_AXES = {
   'harvest.mult': ['states', 'goods'],
   'states.reserve': ['states', 'goods'], 'states.reserve0': ['states', 'goods'], 'states.reserveNote': ['states', 'goods'],
   'nations.par0': null,
+  'nations.tariffImp': ['nations', 'goods'], 'nations.tariffExp': ['nations', 'goods'], 'nations.tariffImpWk': ['nations', 'goods'],
+  'nations.tariffExpWk': ['nations', 'goods'], 'nations.dutyImp': ['nations', 'goods'], 'nations.dutyExp': ['nations', 'goods'],
 };
 // Sections without saved ids for their axis (Phase 1: services, per state x service): when the tables change
 // they restart from a new game's values (prices at base). TODO(saves): add services ids to envelope.ids.

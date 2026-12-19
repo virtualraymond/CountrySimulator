@@ -291,7 +291,7 @@ export function routeCosts(ctx, route, graph, u = null, out = null) {
     const cost = seaUnits > 0 ? seaUnits * servicePrice(world, p, serviceOfMode(tables, MODE.SEA)) : 0;
     before += convert(world, cost, world.states.nation[p], srcN);
   }
-  let landed, border = 0, tariff = 0, subsidy = 0, margin;
+  let landed, border = 0, tariff = 0, subsidy = 0, expTariff = 0, impSub = 0, margin;
   const fx = fxRate(world, srcN, dstN);
   if (srcN === dstN) {
     margin = TRADE.MIN_MARGIN * srcPrice;
@@ -299,23 +299,26 @@ export function routeCosts(ctx, route, graph, u = null, out = null) {
   } else {
     tariff = isRegionEnd(route.dst) ? 0 : Math.max(0, tariffOf(world, tables, dstN, srcN, g));
     subsidy = srcN === GOLD ? 0 : subsidyOf(world, tables, srcN, g);
+    // per-good levels (markets-trade.md): the exporter's export tariff and the importer's import subvention too
+    expTariff = srcN === GOLD ? 0 : tariffs.exportTariffRate(world, tables, srcN, g);
+    impSub = isRegionEnd(route.dst) ? 0 : tariffs.importSubventionRate(world, tables, dstN, g);
     // tariffs.landedCost's sums (landedInto), written into a kept object (Phase 10, speed: no objects per route)
-    const r = landedInto(LANDED, srcPrice, before, after, fx, tariff, subsidy, TRADE.MIN_MARGIN);
+    const r = landedInto(LANDED, srcPrice, before, after, fx, tariff, subsidy, TRADE.MIN_MARGIN, expTariff, impSub);
     landed = r.landed; border = r.border; margin = r.margin;
   }
   const costUnit = landed - margin;
   const costN = convert(world, costUnit, dstN, route.nation);
   if (out) {   // the caller's kept object (planFlows: copied onto the route at once by storeCosts)
     out.srcPrice = srcPrice; out.before = before; out.after = after; out.seaUnits = seaUnits; out.fx = fx;
-    out.tariff = tariff; out.subsidy = subsidy; out.border = border; out.landed = landed; out.costUnit = costUnit;
+    out.tariff = tariff; out.subsidy = subsidy; out.expTariff = expTariff; out.impSub = impSub; out.border = border; out.landed = landed; out.costUnit = costUnit;
     out.costN = costN;
     return out;
   }
-  return { srcPrice, before, after, seaUnits, fx, tariff, subsidy, border, landed, costUnit, costN };
+  return { srcPrice, before, after, seaUnits, fx, tariff, subsidy, expTariff, impSub, border, landed, costUnit, costN };
 }
 const LANDED = { border: 0, duty: 0, sub: 0, margin: 0, landed: 0 };
 /** costsOut() -> a fresh object of routeCosts' shape, for routeCosts(..., out) (one per planFlows call). */
-const costsOut = () => ({ srcPrice: 0, before: 0, after: 0, seaUnits: 0, fx: 0, tariff: 0, subsidy: 0, border: 0, landed: 0,
+const costsOut = () => ({ srcPrice: 0, before: 0, after: 0, seaUnits: 0, fx: 0, tariff: 0, subsidy: 0, expTariff: 0, impSub: 0, border: 0, landed: 0,
   costUnit: 0, costN: 0 });
 
 // Phase 10 (speed; same numbers): tariff and subsidy rates per (importer, exporter, good) are looked up once per
@@ -751,7 +754,7 @@ function makeRoute(tables, n, g, src, dst, path, sea) {
     seed: undefined, seedWeeks: undefined,                  // start routes only (startRoutes; arrive)
     fill: new Array(path.legs.length + (sea ? 1 : 0)).fill(0),
     guaranteed: -1, age: 0, blocked: null, kept: 1, noted: 0, carry: null,
-    costUnit: 0, costN: 0, border: 0, srcPrice: 0, tariff: 0, subsidy: 0, seaUnits: 0, freightUnit: 0,
+    costUnit: 0, costN: 0, border: 0, srcPrice: 0, tariff: 0, subsidy: 0, expTariff: undefined, impSub: undefined, seaUnits: 0, freightUnit: 0,
     // set later by allocateCapacity / planFlows; declared here so every route keeps one shape (Phase 10, speed).
     // undefined is not saved or hashed (JSON), so saves are unchanged.
     legMode: undefined, legShare: undefined, fillRoad: undefined, fillRail2: undefined,
@@ -893,7 +896,7 @@ function searchRoutes(ctx) {
   const { bulk } = goodFreight(tables);
   const kShip = serviceOfMode(tables, MODE.SEA);
   const lbCut = (lb) => lb * (1 - LB_EPS);
-  const subsidyN = new Float64Array(world.dims.nNations);
+  const subsidyN = new Float64Array(world.dims.nNations), impSubN = new Float64Array(world.dims.nNations);
   const parOf = (n) => (n === GOLD ? 1 : par[n]);
   const seaCost = (g, sea) => {   // shipping money per unit at the port (port state's currency), as routeCosts
     const u = seaUnitsOf(bulk[g], cls[g], sea);
@@ -918,6 +921,7 @@ function searchRoutes(ctx) {
       const floor = paths.floor;
       const pathOf = (a, b) => (a === b ? { legs: [], dir: [], modes: [] } : tracePath(paths, tables, nS, a, b));
       for (let n = 0; n < subsidyN.length; n++) subsidyN[n] = tariffs.subsidyRate(world, tables, n, g);
+      for (let n = 0; n < impSubN.length; n++) impSubN[n] = tariffs.importSubventionRate(world, tables, n, g);
       const bg = bulk[g];
       // per region and port: the region's ask in gold + shipping at the port in gold (lower-bound parts)
       const portSea = [];
@@ -934,9 +938,10 @@ function searchRoutes(ctx) {
         for (let s = 0; s < nS; s++) {
           if (s === d) continue;
           const sN = natOf[s], x = price[at(world, s, g)] * fxRate(world, sN, dN);
-          if (x >= pd) continue; // landed > src price
+          const cut = sN === dN ? 0 : impSubN[dN];   // an import subvention can take landed under the source price
+          if (x * (1 - cut) >= pd) continue; // landed > src price
           if (!(paths.cost[s * nS + d] < Infinity)) continue;
-          const lbc = x * (1 - (sN === dN ? 0 : subsidyN[sN])) + bg * floor[s * nS + d];
+          const lbc = (x * (1 - (sN === dN ? 0 : subsidyN[sN])) + bg * floor[s * nS + d]) * (1 - cut);
           if (lbc * (1 - LB_EPS) >= pd) continue;
           entries.push({ lb: lbc + TRADE.MIN_MARGIN * x, s, r: -1 });
         }
@@ -948,7 +953,7 @@ function searchRoutes(ctx) {
           const pl = [];
           ports[r].forEach(({ p }, j) => {
             if (p !== d && !(paths.cost[p * nS + d] < Infinity)) return;
-            const lbc = x + portSea[r][j] / pdN + (p === d ? 0 : bg * floor[p * nS + d]);
+            const lbc = (x + portSea[r][j] / pdN + (p === d ? 0 : bg * floor[p * nS + d])) * (1 - impSubN[dN]);
             pl.push({ lb: lbc + TRADE.MIN_MARGIN * x, j });
             if (lbc < min) min = lbc;
           });
@@ -1102,7 +1107,8 @@ export function cashScale(cash, needed) {
 /** storeCosts(route, c): copy routeCosts results onto the route record. */
 function storeCosts(world, route, c) {
   route.landed = c.landed; route.costUnit = c.costUnit; route.costN = c.costN; route.border = c.border;
-  route.srcPrice = c.srcPrice; route.tariff = c.tariff; route.subsidy = c.subsidy; route.seaUnits = c.seaUnits;
+  route.srcPrice = c.srcPrice; route.tariff = c.tariff; route.subsidy = c.subsidy;
+  route.expTariff = c.expTariff || undefined; route.impSub = c.impSub || undefined; route.seaUnits = c.seaUnits;
   route.freightUnit = c.before * c.fx + c.after;   // freight per unit in dst money (report: debug panels, scenarios)
   route.margin = dstPrice(world, route) - c.landed;
 }
@@ -1128,7 +1134,7 @@ export function planFlows(ctx) {
 function stepFlows(ctx) {
   const { world, tables } = ctx;
   const nat = world.nations, trade = world.trade, nN = world.dims.nNations;
-  nat.tariffWeek?.fill(0); nat.subsidyWeek?.fill(0); world.legs?.used?.fill(0);
+  nat.tariffWeek?.fill(0); nat.subsidyWeek?.fill(0); nat.dutyImp?.fill(0); nat.dutyExp?.fill(0); world.legs?.used?.fill(0);
   const graph = legGraph(tables), svc = modeServices(tables);
   // Phase 10 (speed): a route that is not kept, carries nothing (flow 0) and holds nothing (waiting 0) cannot start
   // again before the next search (only the search keeps a route; only a kept or guaranteed route gets a target), and
@@ -1181,7 +1187,7 @@ function stepFlows(ctx) {
     const base = stateState ? route.avg : toRegion ? (route.avg52 ?? route.flow) : (route.arrived ?? route.flow);
     // d landed / d source price (routeCosts / tariffs.landedInto): goods, duty and the minimum margin, less subsidy
     const conv = srcN === dstN ? 1 + TRADE.MIN_MARGIN
-      : c.fx * ((1 + c.tariff) / (1 - FX_FEE) + TRADE.MIN_MARGIN - c.subsidy);
+      : c.fx * ((1 + c.tariff - c.impSub) / (1 - FX_FEE) + TRADE.MIN_MARGIN - c.subsidy + c.expTariff);
     route.conv = conv;
     if (route.kept) {   // (P10 speed-cold: the target only for a kept route, the only one it moves)
       const margin = toRegion ? overseas.planBid(world, regionOf(route.dst), g) - c.landed : route.margin;
@@ -1593,9 +1599,14 @@ export function dispatch(ctx) {
     let duty = 0;
     if (srcN !== dstN) {
       if (!isRegionEnd(r.dst) && r.tariff > 0) duty = tariffs.chargeTariff(ctx, n, q * r.border, r.tariff, g);
+      if (!isRegionEnd(r.dst) && r.impSub > 0) tariffs.paySubsidy(ctx, dstN, n, q * r.border, r.impSub, g, 'import');
       // bilateral trade book (R15): gold value at the border, nation to nation (regions are not booked)
       if (srcN !== GOLD && dstN !== GOLD && !isRegionEnd(r.src) && !isRegionEnd(r.dst)) noteTrade(world, dstN, srcN, g, q * r.border * world.nations.par[dstN]);
-      if (srcN !== GOLD && r.subsidy > 0) tariffs.paySubsidy(ctx, srcN, n, q * r.srcPrice, r.subsidy);
+      if (srcN !== GOLD && r.subsidy > 0) tariffs.paySubsidy(ctx, srcN, n, q * r.srcPrice, r.subsidy, g, 'export');
+      if (srcN !== GOLD && r.expTariff > 0) {
+        tariffs.chargeExportTariff(ctx, srcN, n, q * r.srcPrice, r.expTariff, g);
+        duty += tariffs.convert(world, q * r.srcPrice * r.expTariff, srcN, n);   // the trader's spend, its own money
+      }
     }
     sp[n] += duty;
     if (r.sea && !r.sea.steam && r.sea.region != null && r.seaUnits > 0) {

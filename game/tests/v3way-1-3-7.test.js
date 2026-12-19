@@ -95,17 +95,18 @@ test('s1: set_spending refuses the two obligation lines', () => {
   assert.deepEqual(rejects(ctx), ['unknown_line', 'unknown_line']);
 });
 
-test('s1: treasury desk drops the costliest export-subsidy exception when obligations pass 10% of weekly revenue; never a guarantee', () => {
+test('s1: treasury desk drops the costliest subvention (back to Low Tariffs) when obligations pass 10% of weekly revenue; never a guarantee', () => {
   const sim = fresh(), { world, tables } = sim, ctx = ctxOf(sim, 30), F = world.fiscal, n = A;
   const id = tables.nations.rows[n].id, [g1, g2] = tables.goods.rows.filter((r) => r.kind !== 'freight' && r.id !== 'haulage').slice(0, 2).map((r) => r.id);
-  world.trade.exceptions = [{ nation: id, good: g1, kind: 'subsidise' }, { nation: id, good: g2, kind: 'subsidise' }];
+  const nG = world.dims.nGoods;
+  world.nations.tariffExp[n * nG + tables.goods.index.get(g1)] = -1; world.nations.tariffExp[n * nG + tables.goods.index.get(g2)] = -1;
   world.trade.book.year[(B * world.dims.nNations + n) * world.dims.nGoods + tables.goods.index.get(g2)] = 1000;   // g2 exports 1000 a year
   world.nations.revenueYear[n] = 52 * 1000;                                          // 1,000 a week
   F.need[n * N_LINE + LINE.EXPORT_SUBSIDY] = 60; F.need[n * N_LINE + LINE.FOOD_GUARANTEE] = 30;   // 9% of revenue: kept
   assert.equal(treasury.obligationStep(ctx, n), false);
   F.need[n * N_LINE + LINE.FOOD_GUARANTEE] = 50;                                     // 11%: drop one
   assert.equal(treasury.obligationStep(ctx, n), true);
-  assert.deepEqual(ctx.issued.at(-1), { kind: 'tariffException', nation: id, args: { good: g2, kind: null }, src: 'ai' });
+  assert.deepEqual(ctx.issued.at(-1), { kind: 'setTariffLevel', nation: id, args: { good: g2, dir: 'export', level: 1 }, src: 'ai' });
   F.need[n * N_LINE + LINE.EXPORT_SUBSIDY] = 0; F.need[n * N_LINE + LINE.FOOD_GUARANTEE] = 400;   // guarantee alone: never cancelled
   const k = ctx.issued.length;
   assert.equal(treasury.obligationStep(ctx, n), false);

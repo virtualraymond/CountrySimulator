@@ -1,9 +1,10 @@
 // Trade desk (specs/P7-ai.md s.7, P7a part). Weekly watch: food export bans and supply guarantees (P2 `override`);
-// 13-week review: per-good exceptions (P2 `tariffException` protect / subsidise), K best goods scored (difficulty K).
+// 13-week review: per-good import / export levels (`setTariffLevel`: protect = import level up, subsidise = export subvention;
+// design/markets-trade.md "Tariffs and subventions per good"), K best goods scored (difficulty K).
 // Counters ai.tw.* (nation x good, Int16) and ai.gw.* (per state) are updated by the watch every week.
 // P7b (wave 2): embargo (relations), truce, protection aimed at a hegemon or at the player's leading exports.
 
-import { OVERRIDE, EXCEPTION, PROTECT_POINTS, EXPORT_SUBSIDY, exceptionCap } from '../trade/tariffs.js';
+import { OVERRIDE, DEFAULT_LEVEL, levelAt, levelLock, lawCap, tariffPart, subventionPart } from '../trade/tariffs.js';
 import { buildWeight } from './personality.js';
 import { reviewScore, protectGainCost, subsidyGainCost, warCost } from './score.js';
 import * as people from '../people.js';
@@ -125,11 +126,17 @@ export function watch(ctx, n, d) {
   return 1;
 }
 
-/** reviewList(ctx, n, d) -> goods to review: own exceptions first, then candidates by weeks held (desc), at most K. */
+/** reviewList(ctx, n, d) -> goods to review: own levels and embargoes first, then candidates by weeks held (desc), at most K. */
 function reviewList(ctx, n, d) {
   const { world, tables } = ctx, tw = world.ai.tw, nG = world.dims.nGoods, id = nid(tables, n);
-  const own = (world.trade?.exceptions ?? []).filter((e) => e.nation === id).map((e) => tables.goods.index.get(e.good))
-    .filter((g) => g !== undefined);
+  const own = [];
+  for (let g = 0; g < nG; g++) {
+    if (levelAt(world, 'import', n, g) !== DEFAULT_LEVEL || levelAt(world, 'export', n, g) !== DEFAULT_LEVEL) own.push(g);
+  }
+  for (const e of world.trade?.exceptions ?? []) {
+    const g = e.nation === id ? tables.goods.index.get(e.good) : undefined;
+    if (g !== undefined && !own.includes(g)) own.push(g);
+  }
   const cand = [];
   for (let g = 0; g < nG; g++) {
     if (own.includes(g)) continue;
@@ -157,54 +164,76 @@ export function tradeYear(world, n, g, dir) {
   return t / par;
 }
 
-/** scores(ctx, n, g, d) -> { protect, subsidise } review scores (s.7; null when the rule's condition fails). */
+/** scores(ctx, n, g, d) -> { protect, protect3, subsidise, subsidise2 } review scores (s.7; null when the rule's condition fails).
+ *  protect / protect3: raising the import level to High / Maximum Tariffs (the rate added over Low, under the law's cap);
+ *  subsidise / subsidise2: export level to Low / High Subventions. A cap of 0 (Free Trade) gives null for tariffs. */
 export function scores(ctx, n, g, d) {
   const { world, tables } = ctx, tw = world.ai.tw, nG = world.dims.nGoods, k = n * nG + g;
   const rev = world.nations.revenueYear?.[n] ?? 0;
-  let protect = null, subsidise = null;
-  if (tw.loss[k] >= LOSS_WEEKS) {
+  let protect = null, protect3 = null, subsidise = null, subsidise2 = null;
+  const law = world.nations.tariffLevel?.[n] ?? 0, impT = lawCap(law, 'impT'), expS = lawCap(law, 'expS');
+  if (tw.loss[k] >= LOSS_WEEKS && impT > 0) {
     let losses = 0;
     for (const b of world.buildings) {
       if (world.states.nation[b.state] !== n || !(b.acct?.profit < 0) || buildWeight(d.arch, b.type) <= 1) continue;
       if (mainGood(tables, b) === g) losses += -b.acct.profit * 52;
     }
-    protect = reviewScore({ ...protectGainCost({ t: PROTECT_POINTS, imports: tradeYear(world, n, g, 'in'), losses }), revenueYear: rev });
+    const imports = tradeYear(world, n, g, 'in'), low = tariffPart(1, impT);
+    protect = reviewScore({ ...protectGainCost({ t: tariffPart(2, impT) - low, imports, losses }), revenueYear: rev });
+    protect3 = reviewScore({ ...protectGainCost({ t: tariffPart(3, impT) - low, imports, losses }), revenueYear: rev });
   }
   const S = world.ai.bandS[n];
-  if (tw.floor[k] >= FLOOR_WEEKS && (world.nations.subsidyWeek?.[n] ?? 0) <= SUBSIDY_CAP * S) {
-    subsidise = reviewScore({ ...subsidyGainCost({ rate: EXPORT_SUBSIDY, exports: tradeYear(world, n, g, 'out') }), revenueYear: rev });
+  if (tw.floor[k] >= FLOOR_WEEKS && (world.nations.subsidyWeek?.[n] ?? 0) <= SUBSIDY_CAP * S && expS > 0) {
+    const exports = tradeYear(world, n, g, 'out');
+    subsidise = reviewScore({ ...subsidyGainCost({ rate: subventionPart(-1, expS), exports }), revenueYear: rev });
+    subsidise2 = reviewScore({ ...subsidyGainCost({ rate: subventionPart(-2, expS), exports }), revenueYear: rev });
   }
-  return { protect, subsidise };
+  return { protect, protect3, subsidise, subsidise2 };
 }
 
-/** review(ctx, n, dials) -> work units (goods reviewed). Keep an exception at >= 1.0, add a new one at >= 1.2. */
+/** A raise to Maximum Tariffs / High Subventions needs the score to clear the add bar by this factor (no churn between steps). */
+export const BAR_STEP = 2;
+
+/** setTo(ctx, n, gid, dir, level, act, v, extra) -> true when the order was queued. Skipped while the level is locked. */
+function setTo(ctx, n, g, dir, level, act, v, run) {
+  const { world, tables } = ctx, gid = tables.goods.rows[g].id;
+  if (levelAt(world, dir, n, g) === level || levelLock(world, dir, n, g).locked) return false;
+  if (!issue(ctx, n, 'setTariffLevel', { good: gid, dir, level })) return false;
+  run.added.add(gid);
+  aiReason(ctx, n, 'trade', act, { target: { type: 'good', id: gid }, amount: v, because: [{ factor: 'score', value: v }, { factor: 'level', value: level }] });
+  return true;
+}
+
+/** review(ctx, n, dials) -> work units (goods reviewed). Per good: the import level (Low -> High -> Maximum Tariffs) and the
+ *  export level (Low -> High Subventions). A step up needs a score >= 1.2 (x2 for the second step), a level stays while it
+ *  scores >= 1.0 and falls back to Low Tariffs when it does not. A locked level (cooldown) is left alone. */
 export function review(ctx, n, d) {
-  const { world, tables } = ctx, id = nid(tables, n);
+  const { world, tables } = ctx;
   const list = reviewList(ctx, n, d);
-  // Commands are queued, not applied, so the desk keeps its own running count of exceptions this week (with the goods it
-  // added) and hands it to aims(): the two must not queue more than the cap between them (P7b desks: over_cap).
-  const run = { own: (world.trade?.exceptions ?? []).filter((e) => e.nation === id).length, added: new Set() };
-  const cap = exceptionCap(world, tables, n);
+  // Commands are queued, not applied, so the desk keeps the goods it queued this week; aims() must not queue the same one.
+  const run = { added: new Set() };
   for (const g of list) {
     const gid = tables.goods.rows[g].id;
-    const cur = (world.trade?.exceptions ?? []).find((e) => e.nation === id && e.good === gid)?.kind ?? null;
     if (world.ai.aimed.some((a) => a.n === n && a.good === gid)) continue;   // aimed (P7b aims): kept while its reason holds
     const sc = scores(ctx, n, g, d);
-    if (cur === EXCEPTION.PROTECT || cur === EXCEPTION.SUBSIDISE) {
-      const v = cur === EXCEPTION.PROTECT ? sc.protect : sc.subsidise;
-      if (!(v >= BAR_KEEP) && issue(ctx, n, 'tariffException', { good: gid, kind: null })) {
-        run.own--;
-        aiReason(ctx, n, 'trade', 'drop', { target: { type: 'good', id: gid }, amount: v ?? 0, because: [{ factor: 'score', value: v ?? 0 }, { factor: 'kind', value: cur }] });
-      }
-      continue;
+    const imp = levelAt(world, 'import', n, g), exp = levelAt(world, 'export', n, g);
+    // import side: Low (default) <-> High <-> Maximum
+    if (imp >= 2) {
+      const keep3 = imp === 3 && (sc.protect3 ?? -Infinity) >= BAR_KEEP, keep2 = (sc.protect ?? -Infinity) >= BAR_KEEP;
+      if (imp === 3 && !keep3) setTo(ctx, n, g, 'import', keep2 ? 2 : DEFAULT_LEVEL, 'drop', sc.protect3 ?? 0, run);
+      else if (imp === 2 && !keep2) setTo(ctx, n, g, 'import', DEFAULT_LEVEL, 'drop', sc.protect ?? 0, run);
+      else if (imp === 2 && (sc.protect3 ?? -Infinity) >= BAR_STEP * BAR_ADD) setTo(ctx, n, g, 'import', 3, 'protect', sc.protect3, run);
+    } else if (imp === DEFAULT_LEVEL && (sc.protect ?? -Infinity) >= BAR_ADD) {
+      setTo(ctx, n, g, 'import', 2, 'protect', sc.protect, run);
     }
-    if (cur !== null || run.own >= cap) continue;                  // an embargo exception, or no room
-    const p = sc.protect ?? -Infinity, s = sc.subsidise ?? -Infinity;
-    const kind = p >= s ? EXCEPTION.PROTECT : EXCEPTION.SUBSIDISE, v = Math.max(p, s);
-    if (v >= BAR_ADD && issue(ctx, n, 'tariffException', { good: gid, kind })) {
-      run.own++; run.added.add(gid);
-      aiReason(ctx, n, 'trade', kind === EXCEPTION.PROTECT ? 'protect' : 'subsidise', { target: { type: 'good', id: gid }, amount: v,
-        because: [{ factor: 'score', value: v }, { factor: 'bar', value: BAR_ADD }] });
+    // export side: Low Tariffs (default) <-> Low Subventions <-> High Subventions
+    if (exp <= -1) {
+      const keep2 = exp === -2 && (sc.subsidise2 ?? -Infinity) >= BAR_KEEP, keep1 = (sc.subsidise ?? -Infinity) >= BAR_KEEP;
+      if (exp === -2 && !keep2) setTo(ctx, n, g, 'export', keep1 ? -1 : DEFAULT_LEVEL, 'drop', sc.subsidise2 ?? 0, run);
+      else if (exp === -1 && !keep1) setTo(ctx, n, g, 'export', DEFAULT_LEVEL, 'drop', sc.subsidise ?? 0, run);
+      else if (exp === -1 && (sc.subsidise2 ?? -Infinity) >= BAR_STEP * BAR_ADD) setTo(ctx, n, g, 'export', -2, 'subsidise', sc.subsidise2, run);
+    } else if (exp === DEFAULT_LEVEL && (sc.subsidise ?? -Infinity) >= BAR_ADD) {
+      setTo(ctx, n, g, 'export', -1, 'subsidise', sc.subsidise, run);
     }
   }
   return Math.max(1, list.length) + diplo(ctx, n, d) + aims(ctx, n, d, run);
@@ -332,12 +361,11 @@ const homeMakes = (ctx, n, g) => ctx.world.buildings.some((b) => !b.closed && ct
  * aims(ctx, n, d) -> units (review, P7b; tbl-ai 3.6). Against a hegemon (P5 diplo.hegemon: 1.5x the next or 20% of
  * continent output): protect its top exports to n; reacting to the player (Standard / Hard; n among the 3 largest AI
  * economies): protect the player's top-3 exports whose share of continent exports passes 40% and that n buys from it.
- * Only goods n makes at home; at most 2 exceptions aimed at one nation; within the exception cap. Kept while the
+ * Only goods n makes at home; at most 2 goods aimed at one nation; import level High Tariffs (+2). Kept while the
  * reason holds (the review's score rule does not drop them), dropped when it ends.
  */
 export function aims(ctx, n, d, run = null) {
   const { world, tables } = ctx, ai = world.ai, id = nid(tables, n);
-  const ex = () => world.trade?.exceptions ?? [];
   const targets = aimTargets(ctx, n, d);
   let units = 1;
   // drop aimed exceptions whose reason ended
@@ -346,24 +374,24 @@ export function aims(ctx, n, d, run = null) {
     const g = tables.goods.index.get(a.good);
     if (t && t.goods.includes(g)) continue;
     ai.aimed = ai.aimed.filter((x) => x !== a);
-    if (ex().some((e) => e.nation === id && e.good === a.good && e.kind === EXCEPTION.PROTECT)
-      && issue(ctx, n, 'tariffException', { good: a.good, kind: null })) {
+    const ga = tables.goods.index.get(a.good);
+    if (ga !== undefined && levelAt(world, 'import', n, ga) === 2 && !levelLock(world, 'import', n, ga).locked
+      && issue(ctx, n, 'setTariffLevel', { good: a.good, dir: 'import', level: DEFAULT_LEVEL })) {
       aiReason(ctx, n, 'trade', 'drop', { target: { type: 'good', id: a.good }, because: [{ factor: a.why, value: 0 }] });
     }
   }
-  // run: the review's running count this week (queued adds and drops); without it, the applied list.
-  let own = run ? run.own : ex().filter((e) => e.nation === id).length;
+  // run: the goods the review queued this week; without it, an empty set.
   const added = run ? run.added : new Set();
-  const cap = exceptionCap(world, tables, n);
   for (const t of targets) {
     let count = ai.aimed.filter((x) => x.n === n && x.at === t.at).length;
     for (const g of t.goods) {
       units++;
-      if (count >= AIMED_MAX || own >= cap) break;
+      if (count >= AIMED_MAX) break;
       const gid = tables.goods.rows[g].id;
-      if (added.has(gid) || ex().some((e) => e.nation === id && e.good === gid) || !homeMakes(ctx, n, g)) continue;
-      if (issue(ctx, n, 'tariffException', { good: gid, kind: EXCEPTION.PROTECT })) {
-        own++; count++; added.add(gid);
+      if (added.has(gid) || levelAt(world, 'import', n, g) !== DEFAULT_LEVEL || lawCap(world.nations.tariffLevel?.[n] ?? 0, 'impT') <= 0
+        || levelLock(world, 'import', n, g).locked || !homeMakes(ctx, n, g)) continue;
+      if (issue(ctx, n, 'setTariffLevel', { good: gid, dir: 'import', level: 2 })) {
+        count++; added.add(gid);
         ai.aimed.push({ n, good: gid, at: t.at, why: t.why });
         aiReason(ctx, n, 'trade', 'protect', { target: { type: 'good', id: gid },
           because: [{ factor: t.why, value: 1 }, { factor: 'imports_from', value: bookYear(world, n, t.at, g) },

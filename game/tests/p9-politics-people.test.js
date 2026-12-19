@@ -66,7 +66,7 @@ test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, camp
   // a campaign record when the snapshot carries one
   const c = laws.lawModel(tables, { arrays: { law }, campaign: [{ lg: 1, target: 1, progress: 0.4, unpaid: 2 }, null] }, 0);
   const hc = laws.lawsHtml(c, tables);
-  assert.match(hc, /Moderate/); assert.match(hc, /40%/); assert.match(hc, /unpaid 2 wk/); assert.equal(pairsOk(hc), 0);
+  assert.match(hc, /Mercantilism/); assert.match(hc, /40%/); assert.match(hc, /unpaid 2 wk/); assert.equal(pairsOk(hc), 0);
 });
 
 test('T15 Interests: 6 cards in table colours; marginal (< 5% voice) dimmed with the word; mood words', () => {

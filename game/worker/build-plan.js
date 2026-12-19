@@ -117,8 +117,7 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
     states.push({ state, reason, leg, end, cost, weeks: duration, materials, queued, building, projects,
       outcome: outcomes?.get(type + '/' + s) ?? null });
   }
-  const eligible = w.buildings.filter(b => b.type === type && !b.closed && w.states.nation[b.state] === me
-    && (b.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS);
+  const eligible = w.buildings.filter(b => b.type === type && !b.closed && w.states.nation[b.state] === me);   // any owner: the subsidy is per building
   const weekly = eligible.reduce((sum,b) => sum - Math.min(0, b.acct?.profit ?? 0), 0);   // this week's losses the treasury would cover
   const active = (F?.nudges ?? []).filter(x => x.nation === me && x.kind === 'licence');
   if (F && fullSubsidyOf(w, me).includes(type)) active.push({ kind: 'subsidy', type });

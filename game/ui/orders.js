@@ -9,7 +9,7 @@
 //   reasonWords(code)                 -> plain words for a rejection code                              (pure)
 
 const KIND_WORDS = {
-  override: 'override', setTariff: 'tariff change', tariffException: 'tariff exception', state_build: 'state construction', state_build_move: 'move a state project', state_build_cancel: 'cancel a state project', set_works_pause: 'pause or resume government construction', set_works_autopause: 'auto-pause government construction',
+  override: 'override', setTariff: 'Trade Policy change', setTariffLevel: 'tariff or subvention level', tariffException: 'embargo', state_build: 'state construction', state_build_move: 'move a state project', state_build_cancel: 'cancel a state project', set_works_pause: 'pause or resume government construction', set_works_autopause: 'auto-pause government construction',
   buy_held: 'buy a bank-held building', nudge: 'investment nudge', setLaw: 'law change', campaign: 'law enactment', setMethod: 'production method change', set_method: 'production method change', research: 'research choice',
   // night 3: every kind the screens send, in words (toasts read "researchQueue", "set tax", "setBankRate")
   researchQueue: 'research queue', buyLicence: 'buy a licence', startCampaign: 'start a law enactment', cancelCampaign: 'abandon the law enactment',
@@ -40,8 +40,15 @@ export function orderLabel(cmd, tables = null) {
   }
   if (cmd?.kind === 'nudge') {
     if (a.cancel != null) return 'stop an investment nudge';
-    if (a.kind === 'subsidy') return `subsidise ${nameIn(tables, 'buildings', a.type)} (${Math.round((a.rate ?? 0) * 100)}% of sales)`;
+    if (a.kind === 'subsidy') {   // the treasury covers the loss, per building or for the whole type
+      const on = a.on !== false, what = a.building != null ? (a.buildingName ?? 'a building') : `every ${nameIn(tables, 'buildings', a.type)}`;
+      return `${on ? 'subsidise' : 'stop subsidising'} ${what} (the treasury covers its loss)`;
+    }
     if (a.kind === 'guarantee') return `guarantee the return of ${a.buildingName ?? 'a building'}`;
+  }
+  if (cmd?.kind === 'setTariffLevel') {
+    const names = { '-3': 'Maximum Subventions', '-2': 'High Subventions', '-1': 'Low Subventions', 0: 'No Tariffs or Subventions', 1: 'Low Tariffs', 2: 'High Tariffs', 3: 'Maximum Tariffs' };
+    return `set ${a.dir === 'export' ? 'exports' : 'imports'} of ${good ?? 'a good'} to ${names[a.level] ?? 'a new level'}`;
   }
   if (cmd?.kind === 'progress_setup' && a.difficulty === undefined && a.player != null) return `take over ${nameIn(tables, 'nations', a.player) ?? 'this nation'}`;
   if (cmd?.kind === 'issue_bond') return `issue ${Number.isFinite(a.face) ? `£${Math.round(a.face).toLocaleString('en-GB')} of ` : ''}${a.kind === 'perpetual' ? 'perpetual' : a.kind === '20y' ? '20-year' : '10-year'} bonds`;
@@ -86,6 +93,10 @@ const REASONS = {
   forced: 'a crisis has fixed it for now',
   cap: 'it is at its cap',
   over_cap: 'it would go over its cap',
+  level_locked: 'this level was changed less than 13 weeks ago (only the first week after a change can be undone)',
+  bad_level: 'the level must be between Maximum Subventions and Maximum Tariffs',
+  bad_dir: 'a level is set for imports or exports',
+  unknown_good: 'that good is not known',
   queue: 'the queue is full',
   site_gone: 'that project is no longer under construction',
   not_state_project: 'you can only cancel your own government construction',
