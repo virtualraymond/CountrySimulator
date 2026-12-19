@@ -43,6 +43,18 @@ export function compareTests(now,before) {
   }
   return diff;
 }
+// Only an observed pass can resolve a recorded failure.
+export function classify(rows,known) {
+  const key=r=>JSON.stringify([r.file,r.name]);
+  const failures=new Map(known.map(r=>[key(r),r.digest]));
+  const baseline=rows.map(r=>{
+    const digest=failures.get(key(r));
+    return {...r,state:digest?'failed':'passed',error:digest};
+  });
+  const hashed=rows.map(r=>({...r,error:r.error&&createHash('sha256').update(r.error).digest('hex')}));
+  const evidence=new Map(rows.map(r=>[key(r),r.error]));
+  return compareTests(hashed,baseline).map(r=>({...r,error:evidence.get(key(r))}));
+}
 function run(argv) {
   const child=spawnSync(process.execPath,argv,{cwd:game,encoding:'utf8',maxBuffer:128*1024*1024,
     env:{...process.env,LON_MAP_DIR:map},windowsHide:true});
@@ -98,10 +110,18 @@ cli(import.meta.url,async()=>{
   const baseline=o.baseline?JSON.parse(read(o.baseline).replace(/^\uFEFF/,'')):null;
   for(const r of [result,baseline].filter(Boolean)) if(r.version!==1||!Array.isArray(r.rows)||!r.rows.length||r.runtime!==result.runtime)
     throw Error('Incompatible or empty test results');
-  const diff=compareTests(result.rows,baseline?.rows??[]), counts={};
+  const known=JSON.parse(readFileSync(new URL('./ledger/known-failures.json',import.meta.url),'utf8'));
+  const reference=baseline??known;
+  const automatic=!baseline&&known.runtime===result.runtime;
+  const diff=automatic?classify(result.rows,known.failures):compareTests(result.rows,baseline?.rows??[]);
+  const counts={}, classifications={};
+  const label=s=>({reproduced:'known',fixed:'resolved'})[s]??s;
+  for(const d of diff) classifications[label(d.state)]=(classifications[label(d.state)]??0)+1;
+  diff.sort((a,b)=>Number(a.state==='reproduced')-Number(b.state==='reproduced'));
   for(const x of result.rows) counts[x.state]=(counts[x.state]??0)+1;
-  const lines=diff.slice(0,o.limit).map(x=>[x.state,x.file,x.name??x.id,x.error?.slice(0,o.details?1600:200)].join(' '));
-  print(o,{...result,counts,diff},[JSON.stringify(counts),...lines,diff.length>o.limit?'+ '+(diff.length-o.limit)+' more':'',
+  const lines=diff.slice(0,o.limit).map(x=>[label(x.state),x.file,o.details?x.name??x.id:(x.name??x.id).slice(0,85),o.details?x.error?.slice(0,1600):x.error?.replace(/\s+/g,' ').slice(0,120)].join(' '));
+  print(o,{...result,counts,diff,classifications,reference:reference.revision},[JSON.stringify(counts),
+    baseline||automatic?JSON.stringify(classifications)+" vs "+reference.revision:"Runtime differs from known failures. Supply --baseline.",...lines,diff.length>o.limit?'+ '+(diff.length-o.limit)+' more':'',
     result.mutations.length?'Paths changed during tests: '+result.mutations.join(', '):'',
     o.screen?'Code checks only. Inspect one layout screenshot after UI changes.':'']);
   if(counts.failed||result.mutations.length||diff.some(d=>d.state==='ambiguous duplicate')) process.exitCode=1;
