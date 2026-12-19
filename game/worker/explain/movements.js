@@ -24,6 +24,7 @@ function factorLabel(t, f) {
   if (f.startsWith('enacted:')) return `Enacted in the last year: ${name(f.slice(8))} (change in stance x ${MOV.ENACTED_STANCE})`;
   if (f === 'radical_supporters') return 'Radicals among its supporters';
   if (f === 'loyalist_supporters') return 'Loyalists among its supporters';
+  if (f === 'home_affairs') return 'Home Affairs';
   if (f === 'turmoil') return 'National turmoil x 0.5';
   return f;
 }

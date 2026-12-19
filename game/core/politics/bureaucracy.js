@@ -15,6 +15,7 @@
 // Ours: every state of a nation is incorporated. produced = 100 + Σ staffed effective levels of Government offices x their
 // method's Bureaucracy a level (V3 10 / 50 / 65 / 100; govBureaucracy, core/progress/public.js).
 
+import { SECURITY, securityRange } from './security.js';
 import { levelsOf } from '../state.js';
 import { HOLDER } from '../money.js';
 import { eduStep, typesOf, effOf, PUB, govBureaucracy } from '../progress/public.js';
@@ -95,6 +96,12 @@ export const INSTITUTIONS = [
 INSTITUTIONS.push({ id: 'health', level: (world, n) => world.health?.level?.[n] ?? 0, costMult: (world, n) => healthCost(world, n),
   range: (world, n, tables) => healthRange(world, tables, n), cmd: 'set_health', score: 10 });
 
+for (const id of Object.keys(SECURITY)) INSTITUTIONS.push({
+  id, level: (w,n) => w.security?.[id]?.level[n] ?? 0,
+  range: (w,n,t) => securityRange(w,t,n,id), cmd: 'set_' + id, score: 10,
+  costMult: () => ({ mult: 0, lines: [] }),
+});
+
 /** costMultOf(world, n) -> { mult, lines }: the Schools institution's cost multiplier: Religious Schools -0.2 or Private Schools -0.4, plus the Advanced research principle. */
 export function costMultOf(world, n) {
   const lines = [];
@@ -109,7 +116,8 @@ export function costMultOf(world, n) {
 /** levelCost(world, tables, n, id) -> bureaucracy one investment level of institution id (default Schools) costs nation n: max(10, incorporated people / 100,000) x (1 + its cost mult). */
 export function levelCost(world, tables, n, id = 'schools', people_ = null) {
   const p = people_ ?? nationPeople(world, tables, n), inst = INSTITUTIONS.find((i) => i.id === id);
-  return Math.max(BUR.INST_MIN, p * BUR.INST_PER_PERSON) * Math.max(0, 1 + (inst ? inst.costMult(world, n).mult : 0));
+  const elected = world.nations?.bureaucracy?.[n] === 3;
+  return Math.max(BUR.INST_MIN, p * BUR.INST_PER_PERSON) * (elected ? .85 : 1) * Math.max(0, 1 + (inst ? inst.costMult(world, n).mult : 0));
 }
 
 /** treasuryLevels(bd) -> the levels of building bd its treasury holds (whole levels; shares: the treasury's own, not bank-held). */
@@ -167,7 +175,7 @@ export function bureauOf(world, tables, n) {
   usedLines.push({ factor: 'treasury_buildings', value: tb * BUR.BUILDING_LEVEL, levels: tb }); used += tb * BUR.BUILDING_LEVEL;
   const d = produced > 0 ? Math.max(0, Math.min(1, (used - produced) / produced)) : 1;
   const s = produced > 0 ? Math.max(0, Math.min(1, 2 * (produced - used) / produced)) : 0;
-  return { produced, used, balance: produced - used, d, s, producedLines, usedLines, perLevel: per,
+  return { elected: world.nations?.bureaucracy?.[n] === 3, produced, used, balance: produced - used, d, s, producedLines, usedLines, perLevel: per,
     effects: { taxWaste: d, constructionMult: BUR.SURPLUS_BUILD * s },
     costLines: costMultOf(world, n).lines, principle: fxLines(world, n, 'schoolsCost') };
 }

@@ -25,10 +25,10 @@ export function turmoilStep(v) {
 
 export const turmoilWord = (v) => WORD[turmoilStep(v)];
 
-export function turmoilEffects(v) {
+export function turmoilEffects(v, relief = 0) {
   const k = turmoilStep(v);
   if (!k) return [];
-  const p = (x) => `${Math.round(100 * x)}%`;
+  const p = (x) => `${Math.round(100 * x * (1-relief))}%`;
   return [
     { icon: 'tax', label: 'Tax waste', value: `+${p(1 - UNREST.TAX[k - 1])}` },
     { icon: 'crane', label: 'Construction speed', value: `−${p(1 - UNREST.BUILD[k - 1])}` },
@@ -36,22 +36,22 @@ export function turmoilEffects(v) {
   ];
 }
 
-export function turmoilTitle(v) {
+export function turmoilTitle(v, relief = 0) {
   const k = turmoilStep(v);
   const steps = UNREST.CROSS.map((c) => `${c}%`).join(' / ');
   const head = `Turmoil ${Math.round(v)}%: the share of this state's people who are radicals.`;
   if (!k) return `${head} Under ${TURMOIL_FROM}% it has no effect.`;
-  return `${head} ${WORD[k][0].toUpperCase()}${WORD[k].slice(1)} (steps at ${steps}): ${turmoilEffects(v).map((e) => `${e.label.toLowerCase()} ${e.value}`).join(', ')}.`
-    + ' Strikes can break out; above 50% a revolution can organise.';
+  return `${head} ${WORD[k][0].toUpperCase()}${WORD[k].slice(1)} (steps at ${steps}): ${turmoilEffects(v, relief).map((e) => `${e.label.toLowerCase()} ${e.value}`).join(', ')}.`
+    + (relief ? ' Police reduce penalties by ' + Math.round(relief*100) + '%.' : '') + ' Strikes can break out.';
 }
 
-export function turmoilChip(v, sid) {
+export function turmoilChip(v, sid, relief = 0) {
   const k = turmoilStep(v);
   if (!k) return '';
-  return chip(k >= 2 ? 'neg' : 'warn', `${WORD[k]} · ${Math.round(v)}%`, { icon: 'unrest', explain: sid ? `unrest:${sid}` : null, title: turmoilTitle(v) });
+  return chip(k >= 2 ? 'neg' : 'warn', `${WORD[k]} · ${Math.round(v)}%`, { icon: 'unrest', explain: sid ? `unrest:${sid}` : null, title: turmoilTitle(v, relief) });
 }
 
 /** turmoilEffectsHtml(v) -> the penalty lines in force, one per effect ('' while calm). */
-export function turmoilEffectsHtml(v) {
-  return turmoilEffects(v).map((e) => `<span class="tm-fx" style="display:inline-flex;gap:3px;align-items:center;font-size:12px;margin-right:6px">${icon(e.icon, { size: 13 })}${esc(e.label)} <b class="tn-neg">${esc(e.value)}</b></span>`).join('');
+export function turmoilEffectsHtml(v, relief = 0) {
+  return turmoilEffects(v, relief).map((e) => `<span class="tm-fx" style="display:inline-flex;gap:3px;align-items:center;font-size:12px;margin-right:6px">${icon(e.icon, { size: 13 })}${esc(e.label)} <b class="tn-neg">${esc(e.value)}</b></span>`).join('');
 }

@@ -188,6 +188,10 @@ const LATER = {
   'ai.guarantee_cost': ['grain', 'warn', (r, c) => `${who(r, c)}: food guarantees cost ${amt(r, pct)} of revenue`],
   'ai.drop_subsidy': ['cross', 'neutral', (r, c) => `${who(r, c)} stopped subsidising ${what(r, c)} exports to cut the budget`],
   'ai.spend': ['coin', 'info', (r, c) => `${who(r, c)} raised ${what(r, c)} spending to ${amt(r, pct)}`],
+  ...Object.fromEntries(Object.entries({ police:'Police', home_affairs:'Home Affairs', health:'Health System', social_security:'Social Security' }).flatMap(([id,name]) => [
+    ['ai.'+id, ['book','pos',(r,c) => `${who(r,c)} raised ${name} investment to level ${amt(r,v=>num(v,0))}`]],
+    ['ai.'+id+'_cut', ['book','neg',(r,c) => `${who(r,c)} cut ${name} investment to level ${amt(r,v=>num(v,0))} to free Bureaucracy`]],
+  ])),
   'ai.schools': ['book', 'pos', (r, c) => `${who(r, c)} raised its investment in the Schools institution to level ${amt(r, (v) => num(v, 0))}`],
   'ai.schools_cut': ['book', 'neg', (r, c) => `${who(r, c)} cut its investment in the Schools institution to level ${amt(r, (v) => num(v, 0))}, to free Bureaucracy`],
   'ai.workplace': ['hard-hat', 'pos', (r, c) => `${who(r, c)} raised its investment in the Workplace Safety institution to level ${amt(r, (v) => num(v, 0))}`],

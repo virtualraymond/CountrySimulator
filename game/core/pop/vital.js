@@ -1,3 +1,4 @@
+import { securityEffects } from '../politics/security.js';
 import { resizeMood } from '../politics/loyalty.js';
 // Famine counters (weekly), births, deaths, ageing and the net natural cap (monthly): specs/P4-population.md s.5.
 // Births, deaths and ageing move no money (cash per head of the group changes).
@@ -121,6 +122,7 @@ export function month(ctx, I, C, mf) {
     const pcs = pinOf(world, tables, 'cityShare', s);
     const cs = pcs !== undefined ? pcs : C.cityShare[s];
     const slumK = world.nations.housing[nat[s]] === HOUSING.CODES ? POP.SLUM_D_CODES : POP.SLUM_D;
+    const policing = securityEffects(world,nat[s]).mortality * (world.politics?.unrest?.[s] ?? 0);
     const pr = principleFx(world, nat[s], 'mortality');          // Power Bloc principles: Food standardization (state_mortality_mult)
     const food = foodBonus(world,nat[s]);
     const born = new Float64Array(P);
@@ -146,7 +148,7 @@ export function month(ctx, I, C, mf) {
       } else if (c.city === 'sv') fC = C.svCity[s] * cityF + (1 - C.svCity[s]);
       // deaths follow the standard of living, not the food eaten (V3 mortality by SoL x starvation x our factors)
       // V3 state_mortality_mult adds up: the principle, the Health System's level and its wealth term (sol stands for wealth)
-      const mort = Math.max(0, 1 + pr + mortMult(world, nat[s], sol));
+      const mort = Math.max(0, 1 + pr + policing + mortMult(world, nat[s], sol));
       const D = v3Mortality(sol) * 12000 * hunger.deaths * fC * (1 + wm[g]) * mort;
       Pp.dRate[g] = D;
       const d = [0, 0, 0];

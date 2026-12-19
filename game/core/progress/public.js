@@ -15,6 +15,7 @@ import * as people from '../people.js';
 import { techniqueRow, techId } from '../pm.js';
 import { stateAccess, stepSize } from './schools.js';
 import { stepSize as workplaceStepSize } from '../politics/workplace.js';
+import { SECURITY, syncSecurity } from '../politics/security.js';
 import { update as bureauUpdate } from '../politics/bureaucracy.js';
 import { scrap } from '../finance/firms.js';
 import { stepSize as healthStepSize } from './health.js';
@@ -76,13 +77,21 @@ export function effOf(world, tables, b) {
   if (ti === undefined) return 0;
   const T = typesOf(tables);
   if (!T.pub[ti] || bd.closed || bd.mothballed) return 0;
-  return (bd.capacity / T.perLevel[ti]) * bd.run * people.staffFill(world, b) * inFactorOf(bd);
+  // Labour caps run at employed heads / full jobs. At initialization run is still the plan.
+  const staff = people.staffFill(world,b);
+  const staffed = T.kind[ti] === PUB.GOV ? Math.min(bd.run, (bd.runPlan ?? bd.run) * staff) : bd.run * staff;
+  return (bd.capacity / T.perLevel[ti]) * staffed * inFactorOf(bd);
 }
 
 /** eduStep(world, n) -> Education law step 0..4 (schools.js EDU) (nations.education mirror, R8 / R29; else the progress stand-in). */
 export function eduStep(world, n) {
   const m = world.nations.education;
   return m ? m[n] : world.progress.eduLaw[n];
+}
+
+export function officeOutput(world, tables, b, effective = effOf(world,tables,b)) {
+  const bd = world.buildings[b], rate = govBureaucracy(tables,bd);
+  return { effective, rate, points: effective * rate, staff: people.staffFill(world,b), inputs: inFactorOf(bd), run: bd.runPlan ?? bd.run };
 }
 
 /** outputs(ctx): s.4.3, every state; adminCap per nation. */
@@ -102,7 +111,8 @@ export function outputs(ctx) {
       case PUB.TRADE: trade[s] += e; break;
       case PUB.TAX: tax[s] += e; break;
       case PUB.GOV: {
-        svc.adminCap[world.states.nation[s]] += e * govBureaucracy(tables, bd);
+        bd.admin = officeOutput(world, tables, b, e);
+        svc.adminCap[world.states.nation[s]] += bd.admin.points;
         break;
       }
       default: break;                              // university: P6-research owns its research points
@@ -118,6 +128,8 @@ export function outputs(ctx) {
     svc.tradeSchool[s] = Math.min(TRADE_CAP, trade[s]);
     svc.collectCap[s] = tax[s];
   }
+  for (let n = 0; n < world.dims.nNations; n++)
+    for (const id of Object.keys(SECURITY)) syncSecurity(world,tables,n,id,true);
   bureauUpdate(world, tables);                     // Bureaucracy: produced (the adminCap above) against used (core/politics/bureaucracy.js)
 }
 

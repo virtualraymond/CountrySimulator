@@ -622,7 +622,7 @@ function draw3d() {
   if (un) for (let s = 0; s < g3.model.nS; s++) {
     if (!turmoilStep(un[s]) || !seat(s)) continue;
     const [x, y] = seat(s);
-    g3.labels.push({ x, y, dy: -20, mkt: true, html: `<span class="mp-tm${turmoilStep(un[s]) >= 2 ? ' hi' : ''}" title="${esc(`${nm[s] ?? ''}: ${turmoilTitle(un[s])}`)}">${icon('unrest', { size: 16, label: 'in turmoil' })}<b>${Math.round(un[s])}%</b></span>` });
+    g3.labels.push({ x, y, dy: -20, mkt: true, html: `<span class="mp-tm${turmoilStep(un[s]) >= 2 ? ' hi' : ''}" title="${esc(`${nm[s] ?? ''}: ${turmoilTitle(un[s],C.store.get('policeRelief')?.[s])}`)}">${icon('unrest', { size: 16, label: 'in turmoil' })}<b>${Math.round(un[s])}%</b></span>` });
   }
   g3.shapes = [];
   const titleOf = (t) => `<title>${esc(t)}</title>`;

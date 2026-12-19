@@ -173,7 +173,7 @@ function overview(store, tables, m, detail, x = {}) {
   out.push(kv('worker', 'Unemployed', value(A.jobless?.[s], 'heads', { icon: 'worker', explain: `jobless:${m.sid}` })));
   if (A.onPlot) out.push(kv('plot', 'In subsistence farming', value(A.onPlot[s], 'heads', { icon: 'plot', explain: `plots:${m.sid}` })));   // P10 owner Q1
   out.push(kv('grain', 'Fed (staple filled)', value(A.fed?.[s], 'pct', { icon: 'grain', explain: `fed:${m.sid}` })));
-  if (turmoilStep(A.unrest?.[s]) > 0) out.push(kv('unrest', 'Turmoil', `${turmoilChip(A.unrest[s], m.sid)} ${turmoilEffectsHtml(A.unrest[s])}`));   // V3: a state status, only while its effects apply (kit/turmoil.js)
+  if (turmoilStep(A.unrest?.[s]) > 0) out.push(kv('unrest', 'Turmoil', `${turmoilChip(A.unrest[s], m.sid, A.policeRelief?.[s])} ${turmoilEffectsHtml(A.unrest[s], A.policeRelief?.[s])}`));   // V3: a state status, only while its effects apply (kit/turmoil.js)
   // bible s.4 Overview: living standard and literacy (night 3)
   const nP = ids.professions?.length ?? 0, liv = stateLiving(A, s, nP);
   if (liv !== undefined) out.push(kv('level', A.pWl ? 'Standard of living (0–99)' : 'Standard of living', value(liv, 'qty', { icon: 'level', explain: `needs:${m.sid}` })));
@@ -694,7 +694,7 @@ export function summaryHtml(store, m) {
     + cell('gdp', 'output a week', `<span class="num ex" data-explain="output:${esc(m.sid)}" tabindex="0">${esc(money(rev))}</span>`)
     + cell('coin', `profit of ${nb} buildings`, `<span class="num ex ${prof < 0 ? 'pf-neg' : 'pf-pos'}" data-explain="sprofit:${esc(m.sid)}" tabindex="0">${prof < 0 ? '▼' : ''}${esc(money(prof))}</span>`)
     + cell('grain', 'fed', value(A.fed?.[s], 'pct', { icon: null, explain: `fed:${m.sid}`, ...fedTone(A.fed?.[s]) }))
-    + (turmoilStep(A.unrest?.[s]) > 0 ? cell('unrest', 'turmoil: radical share of the people', turmoilChip(A.unrest[s], m.sid)) : '')
+    + (turmoilStep(A.unrest?.[s]) > 0 ? cell('unrest', 'turmoil: radical share of the people', turmoilChip(A.unrest[s], m.sid, A.policeRelief?.[s])) : '')
     + `</div>`;
 }
 

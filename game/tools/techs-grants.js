@@ -76,6 +76,10 @@ export function grantsOf({ techs, methods, methodsteps, buildings, laws, movemen
   for (const b of buildings.rows) asList(b.unlockTechs).forEach((t, i) => add(t, { kind: 'building', id: b.id, name: b.name, upgrade: i > 0 || undefined }));
   for (const l of laws.rows) for (const t of asList(l.needs)) add(t, { kind: 'law', id: l.id, name: l.name });
   for (const m of asList(movements?.rows)) if (m.tech) add(m.tech, { kind: 'movement', id: m.id, name: m.name });
+  for (const [id,levels] of [['S-SEC1',2],['S-SEC2',1]])
+    add(id, G('budget','police_cap','Police investment cap +' + levels));
+  for (const id of ['S-AD7','S-AD8','S-SEC3','S-ST6','S-SEC4'])
+    add(id,G('budget','home_affairs_cap','Home Affairs investment cap +1'));
   for (const [t, gs] of Object.entries(MANUAL)) for (const g of gs) add(t, { ...g });
   return out;
 }
@@ -98,7 +102,19 @@ export function textOf(gs) {
   return parts.join('. ') + (parts.length ? '.' : '');
 }
 
+// Society research. Existing equivalents for central archives and planning follow methods-spec.
+const security = [
+  ['Bureaucracy', 'I', 1836, ['S-AD1'], 'tech_bureaucracy'],
+  ['Law Enforcement', 'I', 1836, ['S-SEC1'], 'law_enforcement'],
+  ['Identification Documents', 'IV', 1866, ['S-AD8'], 'identification_documents'],
+  ['Mass Surveillance', 'VI', 1888, ['S-ST6'], 'mass_surveillance'],
+];
 export function apply(tables) {
+  security.forEach(([name, tier, decade, needs, key], i) => {
+    const id = 'S-SEC' + (i+1), rows = tables.techs.rows, at = rows.findIndex(t => t.id === id);
+    rows[at < 0 ? rows.length : at] = { id, name, branch: 'S', strand: 'Administration',
+      source: 'Victoria 3 society: ' + key, decade, tier, startPool: false, needs, expFrom: 'government offices', anchor: name };
+  });
   const gr = grantsOf(tables);
   const missing = [];
   for (const t of tables.techs.rows) {

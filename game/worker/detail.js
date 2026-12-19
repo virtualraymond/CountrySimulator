@@ -58,7 +58,9 @@ import { schoolView } from '../core/progress/schools.js';
 import { healthView } from '../core/progress/health.js';
 import { WORKPLACE, workplaceLevel, workplaceView } from '../core/politics/workplace.js';
 import { ssView, ssLevel, reliefRate } from '../core/fiscal/socialSecurity.js';
-import { bureauOf } from '../core/politics/bureaucracy.js';
+import { securityView } from '../core/politics/security.js';
+import { officeOutput, govBureaucracy } from '../core/progress/public.js';
+import { bureauOf, levelCost } from '../core/politics/bureaucracy.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
 import { ordersRows } from './orders.js';
@@ -119,6 +121,7 @@ function building(env, id) {
   const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, id), bd = w.buildings[b];
   const rec = plain(bd);
   rec.index = b;
+  if (bd.type === 'government_offices') rec.admin = plain(bd.admin ?? officeOutput(w,t,b));
   rec.heldByGood = t.goods.rows.map((r) => bd.held?.[r.id] ?? 0);   // goods order
   rec.loans = (w.credit?.loans ?? []).filter((L) => L.bType === HOLDER.BUILDING && L.bId === b)
     .map((L) => ({ id: L.id, bank: L.bank, kind: L.kind, principal: L.principal, arrears: L.arrears, rate: L.rate, weekly: L.weekly,
@@ -251,7 +254,8 @@ function methodCards(env, b) {
       if (Math.abs(d) > 1e-9) staffDelta[id] = d;
     }
     const current = group === 'technique' ? curParts?.technique === row.id : (curParts?.[group] ?? null) === row.id;
-    return { id: row.id, name: row.name, group, step: row.step ?? row.order, mix, order: row.order, current: current || (!curParts && bd.method === row.id), open: !lock, lock,
+    return { ...(bd.type === 'government_offices' ? { bureaucracy: govBureaucracy(t,{method:mix}) } : {}),
+      id: row.id, name: row.name, group, step: row.step ?? row.order, mix, order: row.order, current: current || (!curParts && bd.method === row.id), open: !lock, lock,
       send, with: with_, needs: row.needs ?? [], needsText: row.needsText ?? '', wStar: row.wStar ?? null, inputs, outputs, staff, staffDelta,
       revenue, inputCost: inCost, wages, profit: revenue - inCost - wages };
   };
@@ -1123,6 +1127,11 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'health': return plain(healthView(env.sim.world, env.sim.tables, env.me));   // the Health System institution (core/progress/health.js)
     case 'workplace': return plain(workplaceView(env.sim.world, env.sim.tables, env.me));   // the Workplace Safety institution (core/politics/workplace.js)
     case 'socialSecurity': return plain(ssView(env.sim.world, env.sim.tables, env.me));   // the Social Security institution (core/fiscal/socialSecurity.js)
+    case 'police':
+    case 'home_affairs': {
+      const { world, tables } = env.sim;
+      return plain({ ...securityView(world,tables,env.me,what), cost: levelCost(world,tables,env.me,what) });
+    }
     case 'bureaucracy': return plain(bureauOf(env.sim.world, env.sim.tables, env.me));   // Bureaucracy: produced, used, effects (core/politics/bureaucracy.js)
     case 'campaignOdds': return campaignOdds(env, args ?? {});
     case 'movements': return plain(movementsView(env));      // Movements tab: movements, Authority, actions (explain/movements.js)

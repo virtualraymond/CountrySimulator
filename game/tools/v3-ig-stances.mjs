@@ -11,6 +11,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// Append only. Old saves index law rows by position.
+const securityLaws = [
+  ['no_police', 'No Police', 'No Police institution. Turmoil penalties apply in full.'],
+  ['local_police', 'Local Police', 'Each level reduces turmoil penalties by 15% and raises Landowner strength by 5%.', 'S-SEC1'],
+  ['dedicated_police', 'Dedicated Police Force', 'Two extra levels available. Each level reduces turmoil penalties by 10% and radicals from movements by 5%.', 'S-SEC2'],
+  ['militarized_police', 'Militarized Police Force', 'Dedicated policing plus 10% Armed Forces strength and higher mortality in turmoil per level.', 'S-SEC4'],
+  ['no_home_affairs', 'No Home Affairs', 'No Home Affairs institution. Revolutions organize at full speed.'],
+  ['national_guard', 'National Guard', 'Officers lose 25% strength. Each level cuts revolution progress by 10%, lowers activism by 3 points and raises Petty Bourgeoisie strength by 5%.', 'S-SEC2'],
+  ['secret_police', 'Secret Police', 'Officers gain 25% strength. Each level cuts revolution progress by 10% and lowers activism by 5 points.', 'S-AD8'],
+  ['guaranteed_liberties', 'Guaranteed Liberties', 'Each level cuts revolution progress by 10% and movement radicals by 5%, and adds 5% movement loyalists.'],
+].map(([id,name,effects,tech], i) => {
+  const group = i < 4 ? 'policing' : 'internal_security';
+  return { id: group + '.' + id, name, group, groupName: i < 4 ? 'Policing' : 'Internal Security',
+    groupOrder: i < 4 ? 20 : 21, order: i % 4 + 1, source: 'laws-interest-groups.md', effects,
+    stances: {}, calculated: [], needs: tech ? [tech] : [], needsText: tech ?? (i === 7 ? 'Right of Assembly or Protected Speech' : 'none') };
+});
+
 const argv = process.argv.slice(2);
 const WRITE = argv.includes('--write');
 const V3 = argv.includes('--v3') ? argv[argv.indexOf('--v3') + 1]
@@ -48,6 +65,7 @@ export const STEP = Object.freeze({
   'health_system.private_insurance': 'law_private_health_insurance', 'health_system.public_insurance': 'law_public_health_insurance',
   'bureaucracy.hereditary_bureaucrats': 'law_hereditary_bureaucrats', 'bureaucracy.military_bureaucrats': 'law_military_bureaucrats',
   'bureaucracy.appointed_bureaucrats': 'law_appointed_bureaucrats', 'bureaucracy.elected_bureaucrats': 'law_elected_bureaucrats',
+  ...Object.fromEntries(securityLaws.map(r => [r.id, 'law_' + r.id.split('.')[1]])),
   'church_and_state.state_religion': 'law_state_religion', 'church_and_state.freedom_of_conscience': 'law_freedom_of_conscience',
   'church_and_state.total_separation': 'law_total_separation', 'church_and_state.state_atheism': 'law_state_atheism',
 });
@@ -143,6 +161,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const igIds = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/tables/interest_groups.json'), 'utf8')).rows.map((r) => r.id);
   for (const file of ['data/tables/laws.json', 'maps/testmodel/laws.json']) {
     const full = path.join(ROOT, file), rows = JSON.parse(fs.readFileSync(full, 'utf8')).rows;
+    for (const row of securityLaws) {
+      const i = rows.findIndex(r => r.id === row.id);
+      rows[i < 0 ? rows.length : i] = { ...row };
+    }
     const changes = apply(rows, igIds, v3);
     console.log(`${file}: ${changes.length} stances change`);
     if (file.startsWith('data')) for (const [r, g, a, b] of changes) if (a !== undefined) console.log(`  ${r} ${g}: ${a} -> ${b}`);

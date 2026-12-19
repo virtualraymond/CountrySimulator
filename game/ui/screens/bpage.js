@@ -135,11 +135,20 @@ const signPct = (v) => `${v >= 0 ? '+' : MINUS}${pct(Math.abs(v))}`;
 const STACK = { cheap: 2, low: 3, normal: 4, high: 5, dear: 6 };
 export const coinStack = (t) => `<span class="bp-cs cs-${t ?? 'normal'}" aria-hidden="true">${'<i></i>'.repeat(STACK[t] ?? 4)}</span>`;
 
+function officeHtml(admin, mine) {
+  if (!admin) return '<p class="na">Calculating Bureaucracy…</p>';
+  const { effective, rate, points, staff, inputs, run } = admin;
+  const title = esc(`${num(effective,2)} effective levels × ${rate} points. Staffing ${pct(staff)}, operation ${pct(run)}, inputs ${pct(inputs)}. This capacity funds public services each week.`);
+  const output = `${icon('book',{size:16})} <b>+${esc(num(points,1))} Bureaucracy</b><br><small>${esc(num(effective,2))} levels × ${rate}</small>`;
+  return mine ? `<button class="bp-admin" type="button" data-open="laws" data-args="{&quot;tab&quot;:&quot;institutions&quot;}" title="${title}">${output}<br>Institutions →</button>`
+    : `<div class="bp-admin" title="${title}">${output}</div>`;
+}
+
 /** processHtml(store, tables, site, proc) -> Victoria 3's Process box: inputs on the left as pills (good icon, amount a week, its £
  *  for the whole building, the price mark: a coin stack against base, hover or click explains the price), Wages under them, an
  *  arrow, outputs on the right; per-level amounts are in each pill's hover. Weekly Balance in the band, Throughput at the foot.
  *  sv (the building detail's stockView): a line under the box when inputs bind; the stocks themselves are stockpileHtml's. */
-export function processHtml(store, tables, site, proc, sv = null) {
+export function processHtml(store, tables, site, proc, sv = null, admin = null) {
   const band = (right = '') => `<h3 class="bp-band">Process${right}</h3>`;
   if (!proc) return `<section class="bp-sec">${band()}<p class="na">${icon('info')}Family plots make food for the household: nothing is bought or sold.</p></section>`;
   const info = goodsInfo(store, tables, site), sid = site.stateId;
@@ -165,7 +174,7 @@ export function processHtml(store, tables, site, proc, sv = null) {
     + row('Wages', esc(money(proc.wages)), `Wages a week${ok(heads) ? ` for ${kHeads(heads / 1000)} workers` : ''}${ok(avg) ? `: ${money(avg)} per 1,000 workers` : ''}\nPer level: ${money(perLv(proc.wages))}`)
     + (fees ? row(fees > 0 ? 'Subsidy' : 'Licence fee', esc(sgn(fees)), fees > 0 ? 'Paid by the treasury to cover the loss of the week (or a guaranteed return)' : 'Licence fee paid to the treasury: a share of revenue') : '')
     + `</div><span class="bp-arrow" aria-hidden="true"></span><div class="bp-col">`
-    + (proc.outputs.length ? proc.outputs.map(line).join('') : `<p class="na">Nothing made last week.</p>`)
+    + (site.type === 'government_offices' ? officeHtml(admin, site.buildable) : proc.outputs.length ? proc.outputs.map(line).join('') : `<p class="na">Nothing made last week.</p>`)
     + `</div></div>${shortHtml(sv, proc)}<p class="bp-thr" data-explain="buse:${esc(site.id)}" tabindex="0" title="What limits its output: input supply and staff. Click to pin the breakdown.">Throughput: <b>${esc(pct(Math.min(1, proc.throughput)))}</b></p></section>`;
 }
 
@@ -326,7 +335,7 @@ function infoTab(ctx) {
   const bars = barsHtml(staff, ok(site.heads) && site.heads > 0 ? site.heads : null, A.bCash?.[i], A.bReserve?.[i]);
   return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, cash: A.bCash?.[i], proc, bstaff: d.bstaff?.error ? null : d.bstaff, nu: rec?.nudges, me: ctx.me, lv: rec?.levels })
     + methodSlotsHtml(tables, site, rec, bars)
-    + (rec?.trade ? `<section class="bp-sec"><h3 class="bp-band">Trade in this state</h3>${tradeHtml(tables, rec.trade, A.bCap?.[i])}</section>` : processHtml(store, tables, site, proc, rec?.stockView)) + stockpileHtml(tables, rec?.stockView, site.stateId) + hold
+    + (rec?.trade ? `<section class="bp-sec"><h3 class="bp-band">Trade in this state</h3>${tradeHtml(tables, rec.trade, A.bCap?.[i])}</section>` : processHtml(store, tables, site, proc, rec?.stockView, rec?.admin)) + stockpileHtml(tables, rec?.stockView, site.stateId) + hold
     + vacanciesHtml(rec) + ownersHtml(rec, site, store, tables, ctx.me);
 }
 
@@ -368,7 +377,7 @@ export function ioHtml(tables, c) {
   const ch = (x) => { const id = x.good.replace(/^service:/, ''); return `<span class="cp-g" title="${esc(goodName(tables, id))}">${icon(`g-${id}`, { size: 14, label: goodName(tables, id) })}${esc(num1(x.qty ?? 0))}</span>`; };
   const ins = (c.inputs ?? []).filter((x) => x.qty > 0), outs = (c.outputs ?? []).filter((x) => x.qty > 0);
   const heads = Object.values(c.staff ?? {}).reduce((a, x) => a + x, 0);
-  return `<span class="cp-io">${ins.length ? ins.map(ch).join(' ') : '<span class="na">no inputs</span>'} <i>${ARROW.right}</i> ${outs.length ? outs.map(ch).join(' ') : '<span class="na">nothing</span>'}</span>`
+  return `<span class="cp-io">${ins.length ? ins.map(ch).join(' ') : '<span class="na">no inputs</span>'} <i>${ARROW.right}</i> ${outs.length ? outs.map(ch).join(' ') : c.bureaucracy ? esc(c.bureaucracy)+' Bureaucracy / level' : '<span class="na">nothing</span>'}</span>`
     + `<span class="cp-x" title="Jobs, whole building">${icon('worker', { size: 13 })}${esc(kHeads(heads))}</span>`;
 }
 
@@ -383,7 +392,7 @@ export function effectHtml(tables, e, own = false) {
   if (!e.inputs.length && !e.outputs.length && !e.staff.length) return `<span class="na">${own ? 'no change: the base option' : 'no goods or jobs'}</span>`;
   const goods = own
     ? [e.inputs.length ? `<span class="cp-io">uses ${e.inputs.map((x) => g(x, 'used')).join(' ')}</span>` : '', e.outputs.length ? `<span class="cp-io">makes ${e.outputs.map((x) => g(x, 'made')).join(' ')}</span>` : '']
-    : [`<span class="cp-io">${e.inputs.length ? e.inputs.map((x) => g(x, 'used')).join(' ') : '<span class="na">no inputs</span>'} <i>${ARROW.right}</i> ${e.outputs.length ? e.outputs.map((x) => g(x, 'made')).join(' ') : '<span class="na">nothing</span>'}</span>`];
+    : [`<span class="cp-io">${e.inputs.length ? e.inputs.map((x) => g(x, 'used')).join(' ') : '<span class="na">no inputs</span>'} <i>${ARROW.right}</i> ${e.outputs.length ? e.outputs.map((x) => g(x, 'made')).join(' ') : e.bureaucracy ? esc(e.bureaucracy)+' Bureaucracy' : '<span class="na">nothing</span>'}</span>`];
   return goods.filter(Boolean).join('') + (e.staff.length ? `<span class="cp-io">${e.staff.map(j).join(' ')}</span>` : '');
 }
 
@@ -593,6 +602,8 @@ const CSS = `
 .bp .bp-arrow { justify-self: center; width: 26px; height: 26px; background: #4d9ccf; clip-path: polygon(0 32%, 52% 32%, 52% 4%, 100% 50%, 52% 96%, 52% 68%, 0 68%); filter: drop-shadow(0 1px 1px #000); }
 .bp .bp-gl { position: relative; display: flex; gap: 6px; align-items: center; height: 36px; padding: 0 8px 0 36px; background: linear-gradient(180deg, #3f5770, #263b51 55%, #1d2f42); border: 1px solid #000a; border-radius: 4px; box-shadow: inset 0 1px 0 #ffffff26, 0 2px 3px #000a; min-width: 0; font: 15px var(--serif); color: #e8eef3; }
 .bp .bp-gl .bp-gi { position: absolute; left: -8px; top: 50%; transform: translateY(-50%); line-height: 0; filter: drop-shadow(0 1px 2px #000); }
+.bp .bp-admin { display:block; height:auto; box-sizing:border-box; white-space:normal; width:100%; padding:8px; font:inherit; color:#f2d490; background:#192d40; border:1px solid #897249; border-radius:4px; }
+.bp button.bp-admin { cursor:pointer; }
 .bp .bp-gl [data-open] { cursor: pointer; } .bp .bp-gl .bp-q { font-weight: 400; font-variant-numeric: tabular-nums; }
 .bp .bp-gl .n { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; } .bp .bp-gl:hover { border-color: var(--gold-lo); }
 .bp .bp-pm { display: inline-flex; align-items: center; gap: 1px; padding: 0; border: 0; background: none; cursor: help; white-space: nowrap; color: #c3ccd4; }
