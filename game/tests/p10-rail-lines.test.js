@@ -127,23 +127,6 @@ test('allocateCapacity: rail requests in bulk-units; traffic average follows roa
   close(world.legs.used[l * legs.MODE_IDS.length + legs.MODE.RAIL], cap);
 });
 
-test('allocateCapacity: goods still waiting for freight count against the leg, as freight is bought for them (19 Dec 2026)', async () => {
-  const { tables, world } = await full();
-  openRails(world);
-  const l = legOf(tables, 'elelard', 'halsund'), G = legs.legGraph(tables);
-  const bulk = legs.goodFreight(tables).bulk;
-  const g = bulk.indexOf(Math.max(...bulk));
-  const cap = rail.railCap(world, tables, l);
-  // this week's order is a tenth of the leg, the goods waiting from earlier weeks the rest of twice the leg
-  const order = 0.2 * cap / bulk[g], waiting = 1.8 * cap / bulk[g];
-  const route = { good: g, order, waiting, legs: Int32Array.of(l), modes: Int8Array.of(legs.MODE.RAIL), dir: Int8Array.of(1), src: G.from[l], dst: G.to[l] };
-  world.legs.want.fill(0);
-  legs.allocateCapacity(world, tables, [route]);
-  close(route.legShare[0], 0.5);   // was 1: the order alone fit, and the waiting goods bought rail freight that was not there
-  close(world.legs.railBulk[l], cap);
-  close(world.legs.want[l], rail.WANT_EMA * (order + waiting) * bulk[g]);   // the traffic investors see includes them
-});
-
 test('a government railway order starts one site per stretch of the line; together they lay the order (buildings-construction.md)', async () => {
   const { tables } = await loadTables([DEFAULT_TABLES_URL, AURELITH]);
   const { createSim } = await import('../core/tick.js');

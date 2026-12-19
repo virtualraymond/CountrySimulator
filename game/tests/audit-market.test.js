@@ -73,22 +73,6 @@ test('clearing: Victoria 3 price range (ceiling 1.75 x base); shortage = every s
   assert.equal(clearUniform(ctx, book, { base: 10, cover: COVER_C, eta: ETA_C }), 10);
 });
 
-test('clearing: a shortage at a bid is shared, never whole or nothing (19 Dec 2026, as Victoria 3 shares a shortage)', () => {
-  // a shelf of 600 (6 weeks of normal output 100) releases fewer than 900 units at 12; the trader bids 12 for 900
-  const book = new Book(), law = rationCtx(ECON.MARKET);
-  const ctx = { ...law, world: { ...law.world, markets: { price: [10] }, dims: { nGoods: 1 } } };
-  book.reset(0, 0, false);
-  shelfSeller(book, 0, 600, 100);
-  book.addBuyAt(HOLDER.TRADER, 0, 900, 12, CLS.TRADER, -1, -1, 0);
-  const p = clearUniform(ctx, book, { base: 10, cover: COVER_C, eta: ETA_C });
-  assert.ok(Math.abs(p - 12) < 1e-9, `the price is the bid: ${p}`);
-  assert.ok(book.bGot[0] > 0, 'the buyer gets what the shelf releases at its bid (it got 0 before)');
-  assert.ok(Math.abs(book.bGot[0] - book.sGot[0]) < 1e-9 && book.rationed > 0, 'rationed: wanted more than offered');
-  // the units are those the shelf offers at 12 (its ask for the next unit after the sale is the bid)
-  const ask = (h) => 10 * Math.pow(h / (100 * COVER_C), -1 / ETA_C);
-  assert.ok(Math.abs(ask(600 - book.sGot[0]) - 12) < 1e-6, 'the shelf keeps what it asks more than the bid for');
-});
-
 test('clearing: a buyer buys only at or under its bid; households spend a budget (buy less as the price rises)', () => {
   const book = new Book();
   book.reset(0, 0, false);

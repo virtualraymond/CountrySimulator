@@ -683,11 +683,8 @@ function routePorts(route) {
 /**
  * allocateCapacity(world, tables, routes) -> Uint8Array(routes.length): 1 where a route's step modes or shares changed.
  * 1. Closed legs: a route over a closed leg gets order 0.
- * A route's request is the goods its freight is bought for this week: its order plus the goods still waiting from earlier
- * weeks (traders.postFreightBuys buys for both; counting the order alone read a leg with a pile of waiting goods as free,
- * so nothing went by road and the goods waited for rail freight that was never there, 19 Dec 2026).
- * 2. Coast: requests per port; over 40 x levels every route there is cut to the same share of its request, goods
- *    waiting first (the new order takes what is left); world.legs.portUsed / portFull.
+ * 2. Coast: requests (route.order) per port; over 40 x levels every route there is cut to the same share
+ *    (the goods wait); world.legs.portUsed / portFull.
  * 3. Land: requests per leg x planned mode (river / canal / rail); over capacity every route gets the same share
  *    on that mode and the rest goes by ROAD. Writes route.legMode (Int8Array: planned mode, ROAD when the share is 0)
  *    and route.legShare (Float64Array: share of the order on legMode; the rest by road), world.legs.used (both
@@ -695,7 +692,6 @@ function routePorts(route) {
  *    `full` changes, amount = overflow to road (or goods waiting at the port).
  * Route lists as pathOf: modes[i] COAST -> legs[i] = port state; SEA -> skipped.
  */
-const freightReq = (r) => (r.order > 0 ? r.order : 0) + (r.waiting > 0 ? r.waiting : 0);
 export function allocateCapacity(world, tables, routes, reason = null) {
   const L = world.legs, G = legGraph(tables), nS = world.dims.nStates;
   const P = ports(world, tables);
@@ -719,8 +715,7 @@ export function allocateCapacity(world, tables, routes, reason = null) {
     const r = routes[k], ps = routePorts(r);
     if (ps.length === 0) continue;
     pk.push(k); pp.push(ps);
-    const q = freightReq(r);
-    if (q > 0) for (let j = 0; j < ps.length; j++) portReq[ps[j]] += q;
+    if (r.order > 0) for (let j = 0; j < ps.length; j++) portReq[ps[j]] += r.order;
   }
   const portShare = new Float64Array(nS).fill(1);
   for (let p = 0; p < nS; p++) {
@@ -734,25 +729,23 @@ export function allocateCapacity(world, tables, routes, reason = null) {
     }
   }
   for (let a = 0; a < pk.length; a++) {
-    const r = routes[pk[a]], ps = pp[a], q = freightReq(r);
-    if (!(q > 0)) continue;
+    const r = routes[pk[a]], ps = pp[a];
+    if (!(r.order > 0)) continue;
     let sh = 1;
     for (let j = 0; j < ps.length; j++) sh = Math.min(sh, portShare[ps[j]]);
-    const w = r.waiting > 0 ? r.waiting : 0;
-    if (sh < 1 && r.order > 0) r.order = Math.max(0, Math.min(r.order, q * sh - w));
-    for (let j = 0; j < ps.length; j++) L.portUsed[ps[j]] += w + (r.order > 0 ? r.order : 0);
+    r.order *= sh;
+    for (let j = 0; j < ps.length; j++) L.portUsed[ps[j]] += r.order;
   }
   // 3. land (P10 rail lines: rail requests and the traffic average count bulk-units, order x bulk of the good)
   const req = new Float64Array(G.n * NM), bulk = goodFreight(tables).bulk, legacy = railNet(world, tables).legacy;
   const wk = new Float64Array(G.n);
   for (const r of routes) {
-    const q = freightReq(r);
-    if (!(q > 0)) continue;
+    if (!(r.order > 0)) continue;
     const modes = r.modes ?? [], b = bulk[r.good] ?? 1;
     for (let i = 0; i < modes.length; i++) {
       const m = modes[i];
-      if (m === MODE.ROAD || m === MODE.RAIL) wk[r.legs[i]] += q * b;
-      if (m > MODE.ROAD && m <= MODE.RAIL) req[r.legs[i] * NM + m] += m === MODE.RAIL && !legacy[r.legs[i]] ? q * b : q;
+      if (m === MODE.ROAD || m === MODE.RAIL) wk[r.legs[i]] += r.order * b;
+      if (m > MODE.ROAD && m <= MODE.RAIL) req[r.legs[i] * NM + m] += m === MODE.RAIL && !legacy[r.legs[i]] ? r.order * b : r.order;
     }
   }
   if (L.want) for (let l = 0; l < G.n; l++) L.want[l] += WANT_EMA * (wk[l] - L.want[l]);
@@ -777,7 +770,7 @@ export function allocateCapacity(world, tables, routes, reason = null) {
   // ROAD), differ from before this call, so traders.planFlows prices again only those routes.
   const changed = new Uint8Array(routes.length);
   for (let k = 0; k < routes.length; k++) {
-    const r = routes[k], modes = r.modes ?? [], n = modes.length, q = freightReq(r);
+    const r = routes[k], modes = r.modes ?? [], n = modes.length;
     const om = r.legMode, os = r.legShare;
     const reuse = !!om && !!os && ArrayBuffer.isView(om) && ArrayBuffer.isView(os) && om.length === n && os.length === n;
     const lm = reuse ? om : new Int8Array(n), ls = reuse ? os : new Float64Array(n);
@@ -786,13 +779,13 @@ export function allocateCapacity(world, tables, routes, reason = null) {
       const m = modes[i];
       let nm = m, ns = 1;
       if (m > MODE.RAIL || m === MODE.ROAD) {
-        if (m === MODE.ROAD && q > 0) L.used[r.legs[i] * NM + MODE.ROAD] += q;
+        if (m === MODE.ROAD && r.order > 0) L.used[r.legs[i] * NM + MODE.ROAD] += r.order;
       } else {
         const l = r.legs[i], sh = share[l * NM + m];
         nm = sh > 0 ? m : MODE.ROAD; ns = sh > 0 ? sh : 1;
-        if (q > 0) {
-          L.used[l * NM + m] += (m === MODE.RAIL && !legacy[l] ? q * (bulk[r.good] ?? 1) : q) * sh;   // P10: rail in bulk-units
-          L.used[l * NM + MODE.ROAD] += q * (1 - sh);
+        if (r.order > 0) {
+          L.used[l * NM + m] += (m === MODE.RAIL && !legacy[l] ? r.order * (bulk[r.good] ?? 1) : r.order) * sh;   // P10: rail in bulk-units
+          L.used[l * NM + MODE.ROAD] += r.order * (1 - sh);
         }
       }
       if (!diff) {   // read the old step before it is overwritten (lm may be om)
