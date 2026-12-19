@@ -92,17 +92,22 @@ for (const mode of ['open', 'queued', 'plan', 'fixed demand']) {
     }
     for (const b of w.buildings) {
       if (b.type !== 'ironmine' || w.states.nation[b.state] !== n) continue;
+      // Hold installed mine capacity constant across opening-map revisions.
+      // The comparison requires a viable alternative with actual deposit room.
+      b.capacity = b.levels = b.built = b.run = 1;
       const i = b.state * nG + iron;
       w.flows.made[i] = m.sellOrd[i] = 40 * b.capacity;
       m.localWait[i] -= w.flows.made[i];
     }
     const rank = () => {
       const cs = inv.candidates(ctx, n);
-      const camp = cs.find(c => c.type === 'timbercamp'), mine = cs.find(c => c.type === 'ironmine');
+      const camp = cs.find(c => c.type === 'timbercamp' && c.place.room >= 1);
+      const mine = cs.find(c => c.type === 'ironmine' && !inv.placeHold(c));
       assert.ok(camp && mine && mine.perUnit.ret > mine.perUnit.hurdle);
       return { camp, mine, run: camp.detail().at.run };
     };
     const before = rank();
+    assert.equal(inv.placeHold(before.camp), null);
     assert.ok(before.camp.perUnit.ret > before.mine.perUnit.ret && before.run > 0);
     if (mode === 'fixed demand') {
       // Repeatedly offer both opportunities after each commitment. No elapsed
