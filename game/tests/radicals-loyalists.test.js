@@ -179,3 +179,38 @@ test('weekly history retains a full year of endpoints across wraparound', () => 
   near(P.moodHistory[2*(53*s+1)+1],54);
   near(P.moodHistory[2*(53*s+2)+1],2);
 });
+
+import { legitimacyParts } from '../core/politics/elections.js';
+import { L, NLG } from '../core/politics/consts.js';
+test('including the ruler gives monarchy and autocracy bonuses once, independently of the cabinet leader', () => {
+  const t=setup(), n=t.world.states.nation[t.s], P=t.P;
+  P.governance[n]=1; P.law[n*NLG+L.FRANCHISE]=0;
+  P.headGroup[n]=1; P.ruling[n]=0;
+  near(legitimacyParts(P,n,1).head,0);
+  near(legitimacyParts(P,n,3).head,50);
+  P.law[n*NLG+L.FRANCHISE]=1;
+  near(legitimacyParts(P,n,3).head,20);
+  P.governance[n]=3;
+  near(legitimacyParts(P,n,3).head,0);
+});
+
+import { moveLivingConditions } from '../core/pop/move.js';
+import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
+
+test('a first hire inherits family living conditions and retains prior SoL through a mid-month save', () => {
+  const t=setup(), {sim,P,H,g,s,nP,fix,world}=t, a=s*nP+T5.professions.index.get('cottagers');
+  H.wl[a]=8; H.wl[g]=1; fix.heads[a]=100; fix.heads[g]=0;
+  t.month(); H.incE[a]=20; H.incE[g]=500; P.loy[a]=.2;
+  moveLivingConditions(world,a,g,10,100,0);
+  near(H.wl[g],8); near(H.incE[g],2); near(H.incE[a],18);
+  const restored=openEnvelope(parseSave(serialiseSave(makeEnvelope(sim))),{tables:T5,tablesHash:'h'}).sim.world.politics;
+  near(restored.origins[g][a],10); near(restored.loy[g],.2); near(restored.solPrev[a],8);
+});
+
+test('social security protects the same marginally hungry family from starvation radicals', () => {
+  const t=setup(), n=t.world.states.nation[t.s];
+  t.H.wl[t.g]=12; t.H.fE[t.g]=.39;
+  t.world.nations.poorRelief[n]=1;
+  t.world.socsec={size:new Float64Array(t.world.dims.nNations).fill(1)};
+  t.month(); near(t.P.rad[t.g],0);
+});

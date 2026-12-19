@@ -34,7 +34,7 @@ export function stateStarvation(world, s) {
   const H = world.households, out = { heads: 0, starving: 0, severe: 0 };
   if (!H?.heads) return out;
   const nP = H.heads.length / world.dims.nStates;
-  const food = foodBonus(world,world.states.nation[s]);
+  const food = foodBonus(world,world.states?.nation?.[s] ?? -1);
   for (let p = 0; p < nP; p++) {
     const g = s * nP + p, h = H.heads[g];
     if (!(h > 0)) continue;

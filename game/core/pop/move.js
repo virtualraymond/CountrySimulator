@@ -10,6 +10,24 @@ import { payAcross } from '../trade/tariffs.js';
 import { COL, NCOL_FLOW } from './params.js';
 import { syncHeads, groupN } from './state.js';
 
+// Smoothed spendable income is a total, unlike wealth and food security.
+// Do not leave a departing family's income history with the workers who stay.
+// An empty destination has no standard of its own for a new family to inherit.
+export function moveLivingConditions(world,from,to,count,source,dest) {
+  if (!(count > 0 && source > 0)) return;
+  const H=world.households;
+  if (H.incE) {
+    const income=H.incE[from]*Math.min(1,count/source);
+    H.incE[from]-=income;
+    H.incE[to]=(dest > 0 ? H.incE[to] : 0)+income;
+  }
+  if (!(dest > 0)) {
+    if (H.wl) H.wl[to]=H.wl[from];
+    if (H.fE) H.fE[to]=H.fE[from];
+  }
+  transferMood(world.politics,from,to,count,source,dest);
+}
+
 /**
  * familyTake(world, g, xWork, oldShare = 0.25) -> [child, work, old]: xWork working-age movers of group g with their
  * families: the same fraction of the children and oldShare x that fraction of the old (s.7, s.8.2).
@@ -36,7 +54,7 @@ export function moveGroup(ctx, from, to, take, opts = {}) {
   const M = t[0] + t[1] + t[2];
   if (!(M > 0)) return 0;
   const Nf = groupN(world, from), Nd = groupN(world, to);
-  transferMood(world.politics, from, to, M, Nf, Nd);
+  moveLivingConditions(world,from,to,M,Nf,Nd);
   // money: movers x cash per head of the source group
   const cash = world.households.cash[from];
   const amount = cash > 0 && Nf > 0 ? cash * M / Nf : 0;

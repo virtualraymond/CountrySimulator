@@ -1,5 +1,5 @@
 // Government, elections and opposition. Reform a coalition as a single order.
-import { PARTIES, blocMask, legitimacy, relevant } from '../../core/politics/elections.js';
+import { PARTIES, blocMask, legitimacy, legitimacyParts, relevant } from '../../core/politics/elections.js';
 import { esc } from '../kit/html.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { icon, iconTier } from '../kit/icons.js';
@@ -333,6 +333,10 @@ export function coalitionHtml(model) {
   if (!P) return '';
   const current = P.cabinet[n], mask = proposal ?? current, due = P.election[n];
   const points = legitimacy(P,n,mask);
+  const parts = legitimacyParts(P,n,mask), head = cards[P.headGroup?.[n]]?.name;
+  const sources = 'Clout '+parts.clout.toFixed(1)+' · Votes '+parts.votes.toFixed(1)
+    +' · Cabinet size '+parts.size+' · Taxes '+parts.taxes
+    +(head ? ' · Head of state ('+head+') +'+parts.head : '');
   const impact = points >= 90 ? 'Righteous · Enactment speed +25%' : points >= 75 ? 'Legitimate' :
     points >= 50 ? 'Contested · Opposition approval −1' : points >= 25 ?
       'Unacceptable · Enactment speed −25% · Opposition approval −2' : 'Illegitimate · Opposition approval −3';
@@ -358,7 +362,7 @@ export function coalitionHtml(model) {
   return '<div class="ig-coal"><strong>'+time+'</strong><div class="ig-parties">'+rows+'</div>'
     +'<div class="ig-act"><b>Legitimacy '+P.legitimacy[n]+(current !== mask ? ' → '+points : '')+'/100</b>'
     +'<button type="button" data-reform="'+mask+'" '+(!mask || current === mask ? 'disabled' : '')+'>Reform Government</button>'
-    +(mask !== current ? '<button type="button" data-coalition="'+current+'">Reset</button>' : '')+'</div><small>'+impact+'</small><br><small>'+warning+'</small></div>';
+    +(mask !== current ? '<button type="button" data-coalition="'+current+'">Reset</button>' : '')+'</div><small>'+esc(sources)+'</small><br><small>'+impact+'</small><br><small>'+warning+'</small></div>';
 }
 
 export function interestsHtml(model, me = 0, { open = null, gov = null, sort = null } = {}) {

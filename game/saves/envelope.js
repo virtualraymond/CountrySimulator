@@ -1,3 +1,6 @@
+import { ensureTurmoil, SRC_R, SRC_L } from '../core/politics/unrest.js';
+import { initHead, legitimacy } from '../core/politics/elections.js';
+import { pressure } from '../core/politics/loyalty.js';
 // The save envelope (ARCHITECTURE.md section 9, build_plan 6.4). No DOM, no Node APIs.
 //
 //   makeEnvelope(sim, { gameVersion, nation })    -> envelope (plain JSON-ready object, typed arrays encoded)
@@ -154,6 +157,26 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   if (nat?.lastDefault && nat.debt && nat.serviceYear && nat.revenueYear) {
     ensureServiceBreach(nat);
     delete nat.lastDefault;
+  }
+  // Pre-history saves hold 7 radical and 4 loyalist causes per state.
+  // Keep their last report, actual allegiance and pre-move living standards.
+  const P = world.politics;
+  if (P?.rad && !P.moodHistory && world.dims) {
+    const {nStates:ns,nNations:nn} = world.dims;
+    for (const [key,width,keys] of [['gainR',7,SRC_R],['gainL',4,SRC_L]]) {
+      const old=P[key];
+      if (old?.length !== width*ns) continue;
+      P[key]=new Float64Array(keys.length*ns);
+      for (let s=0;s<ns;s++) P[key].set(old.slice(s*width,(s+1)*width),s*keys.length);
+    }
+    ensureTurmoil(P,ns,nProfNow);
+    for (let g=0;g<P.headsPrev.length;g++) P.monthHeads[Math.floor(g/nProfNow)] += P.headsPrev[g];
+    P.taxPressure=Uint8Array.from({length:nn},(_,n)=>pressure(world,n));
+  }
+  if (P?.ruling && !P.headGroup) {
+    initHead(P,tables);
+    if (P.cabinet && P.legitimacy) for (let n=0;n<P.cabinet.length;n++)
+      P.legitimacy[n]=legitimacy(P,n,P.cabinet[n]);
   }
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });

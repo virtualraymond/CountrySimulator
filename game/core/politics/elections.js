@@ -1,6 +1,7 @@
 // Distribution of Power, party membership and government. See laws-interest-groups.md.
 // Weeks are measured from the franchise change, not from January of an election year.
 import { G, NG, NLG, L, MILL, SQ, DV, LG, GR, REF, PB, AF } from './consts.js';
+import { TAX_LEGITIMACY } from './loyalty.js';
 import { knows } from '../research/gates.js';
 import { isHuman } from '../people.js';
 import { addUnrest } from './unrest.js';
@@ -73,9 +74,16 @@ export function blocMask(P,n,g) {
   return mask;
 }
 
-import { TAX_LEGITIMACY } from './loyalty.js';
+// V3 governance principles and distribution of power. Ledger has no separate
+// ruler character. Keep the founding ruler's affiliation across cabinet
+// changes. Presidential elections and regime changes replace the incumbent.
+export function initHead(P,tables) {
+  const rows = tables.nations.rows;
+  P.governance = Uint8Array.from(rows, r => ({monarchy:1,presidential_republic:2,parliamentary_republic:3,none:4}[r.governance] ?? 1));
+  P.headGroup ??= Int8Array.from(P.ruling);
+}
 
-export function legitimacy(P,n,mask) {
+export function legitimacyParts(P,n,mask) {
   const fr = franchise(P,n);
   let power = 0, votes = 0, count = 0, seen = 0;
   for (let g=0;g<NG;g++) if (mask & bit(g)) {
@@ -83,9 +91,21 @@ export function legitimacy(P,n,mask) {
     power += P.clout[k]; votes += P.votes[k];
     if (!(seen & bit(g))) { count++; seen |= blocMask(P,n,g); }
   }
-  // No separate monarch or ideological distance in Ledger.
-  const points = power*[120,75,25][fr] + votes*[0,65,110][fr] - 20*Math.max(0,count-(fr ? 2 : 1));
-  return Math.max(0,Math.min(100,Math.round(points + (TAX_LEGITIMACY[P.taxPressure?.[n]] ?? 0))));
+  const kind = P.governance?.[n] ?? 0;
+  const head = P.headGroup?.[n] ?? -1;
+  const bonus = (fr === 0 ? 30 : 0) + (kind === 1 ? 20 : kind === 2 ? 10 : 0);
+  return {
+    clout: power*[120,75,25][fr],
+    votes: votes*([0,65,110][fr]+(kind === 2 ? 10 : kind === 3 ? 20 : 0)),
+    size: -20*Math.max(0,count-(fr ? 2 : 1)-(kind === 3 ? 1 : 0)),
+    head: head >= 0 && (mask & bit(head)) ? bonus : 0,
+    taxes: TAX_LEGITIMACY[P.taxPressure?.[n]] ?? 0,
+  };
+}
+
+export function legitimacy(P,n,mask) {
+  const total = Object.values(legitimacyParts(P,n,mask)).reduce((a,b)=>a+b,0);
+  return Math.max(0,Math.min(100,Math.round(total)));
 }
 
 export function reform(ctx,n,mask) {
@@ -185,6 +205,13 @@ export function updateGovernment(ctx,n,elected) {
   if (!P.cabinet[n]) {
     if (P.ruling[n] < 0) P.ruling[n] = lead;
     P.cabinet[n] = blocMask(P,n,P.ruling[n]);
+  }
+  if (!P.headGroup) initHead(P,ctx.tables);
+  if (P.headGroup[n] < 0) P.headGroup[n]=P.ruling[n];
+  if (elected && P.governance[n] === 2) {
+    let winner=0;
+    for (let g=1;g<NG;g++) if (P.votes[n*NG+g]>P.votes[n*NG+winner]) winner=g;
+    if (P.votes[n*NG+winner]>0) P.headGroup[n]=winner;
   }
   if (elected && !isHuman(world,n)) chooseGovernment(ctx,n);
   P.legitimacy[n] = legitimacy(P,n,P.cabinet[n]);

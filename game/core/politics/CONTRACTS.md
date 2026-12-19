@@ -31,4 +31,4 @@ gather -> diplomacy -> mirrors -> clout (first run: leanings, leaders, ruling) -
 - L06 moratorium writes `loan.pausedUntil`; P3 does not read it yet.
 - `lawWageFloor`: Wage boards = 1.2 x `households.basicCost[s]` (Basic basket per worker of the state's wage professions, written weekly by `households.setBudgets`, AUDIT-labour L5); union floor 0.
 - AI answers proposals at once (`aiAccepts`); L11 and other cards of AI nations are answered by P7's cabinet at the next cards step.
-- Scenario-tool `politics.fix` also takes `lsr` (living-standard ratio per state x profession) to pin the wage term of unrest.
+- Scenario-tool `politics.fix` also takes `lsr` (living-standard ratio per state x profession) to pin the ratio of actual to expected living standards. Monthly gains use SRC_R and SRC_L in state percentage points, weighted by monthHeads. Weekly history stores thousands of radicals and loyalists for each state at 53 endpoints.

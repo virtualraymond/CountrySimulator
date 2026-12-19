@@ -30,7 +30,7 @@ const fixAt = (fix, key, i) => (fix && fix[key] ? fix[key][i] : NaN);
 
 /**
  * gather(ctx) -> pin. Shapes: S x P arrays index s * nP + p; S arrays; nN arrays.
- *   heads, inc, lit, lsr (= ls / ls5, R5), rw (real-wage index = lsRatio), savings; wFarm, city, jobless, famine,
+ *   heads, inc, lit, expected (SoL points), lsr (actual / expected), rw (real-wage index = lsRatio), savings; wFarm, city, jobless, famine,
  *   yeoman, arable, deathRate, bread (-1 computed, 0 / 1 fixed); taxRate nN x 5, stampDuty, spendRatio, worksOn;
  *   weekOutput nN; unrestFix S (NaN = computed).
  */

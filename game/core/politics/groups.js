@@ -5,7 +5,8 @@ import { G, LG_IDS, NG, NLG, L, MILL, SQ, DV, LG, GR, REF, V3TYPE, V3STRATA, V3_
   BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, UNREST, LEADER, LEADER_SHIFT, LEADER_NAMES, clamp, CLS, GOV_LAW } from './consts.js';
 import { lawInfo, lawRow, lawOpen, classMap } from './laws.js';
 import * as gates from '../research/gates.js';
-import { allocatePolitics, electionStep, updateGovernment, blocMask } from './elections.js';
+import { pressure } from './loyalty.js';
+import { legitimacy, allocatePolitics, electionStep, updateGovernment, blocMask } from './elections.js';
 import { profInfo, nationJobless, stateHeads } from './inputs.js';
 import { starvation } from '../pop/starve.js';
 import { solOf } from '../people.js';
@@ -149,9 +150,6 @@ function orgModSum(P, n, p, week) {
   }
   return a;
 }
-
-
-import { pressure } from './loyalty.js';
 
 export function computeClout(ctx,pin) {
   const {world,scratch} = ctx, P = world.politics, {nNations:nn,nStates:ns} = world.dims;
@@ -543,6 +541,8 @@ export function temperament(ctx, n) {
 export function setRuling(ctx, n, g, why) {
   const { world, tables } = ctx, P = world.politics;
   P.cabinet[n] = blocMask(P,n,g); P.ruling[n] = g; P.rulingSince[n] = world.week;
+  if (P.headGroup) P.headGroup[n]=g;
+  P.legitimacy[n]=legitimacy(P,n,P.cabinet[n]);
   ctx.reason({ kind: 'politics', actor: { type: 'nation', id: nid(tables, n) }, act: 'ruling', target: { type: 'group', id: G[g] },
     amount: P.clout[n * NG + g], because: [{ factor: 'clout', value: P.clout[n * NG + g] }, { factor: 'why', value: why }] });
 }

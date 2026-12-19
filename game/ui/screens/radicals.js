@@ -180,10 +180,10 @@ function historyHtml(m,st) {
 function politicsHtml(m) {
   if (m.points == null) return '';
   const rate = legitimacyGain(m.points), delta = TAX_LEGITIMACY[m.tier];
-  return '<div class="vp-kv"><b>Legitimacy '+m.points+'/100</b><span>'
+  return '<div class="rl-government"><div class="vp-kv"><b>Legitimacy '+m.points+'/100</b><span>'
     +(rate ? (Math.abs(rate)*100).toFixed(2)+'% of members toward '+(rate>0?'loyalty':'radicalism')+' monthly' : 'No monthly effect')+'</span></div>'
     +(delta == null ? '' : '<div class="vp-kv" title="The highest equivalent band among active taxes sets pressure."><span>'+TAX_NAMES[m.tier]+' tax pressure</span><b>'+(delta>0?'+':'')+delta+' legitimacy</b></div>')
-    +'<div class="vp-acts">'+government()+taxes()+movements()+'</div>';
+    +'<div class="vp-acts">'+government()+taxes()+movements()+'</div></div>';
 }
 
 function causesHtml(m, st) {
@@ -262,6 +262,9 @@ export function radicalsHtml(m, st = vpState('overview')) {
 }
 
 const CSS = `
+.rl-government { padding: 8px 6px; line-height: 1.5; }
+.rl-government .vp-kv { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 8px; }
+.rl-government .vp-acts { display:flex; flex-wrap:wrap; gap:5px; margin-top:6px; }
 .rl-hot { padding: 3px 0; border-bottom: 1px solid #00000040; }
 `;
 

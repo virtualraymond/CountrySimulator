@@ -22,8 +22,7 @@ import { HOLDER, pay } from '../money.js';
 import { labourParams, P10, DEP, stapleGood, plotYieldDep, plotYieldOf, piWeek, par0OfState } from './params.js';
 import { workers } from './market.js';
 import { landReformOf, STEP_IDS } from './landReform.js';
-import { transferMood } from '../politics/loyalty.js';
-import { familyTake, moveGroup } from '../pop/move.js';
+import { familyTake, moveGroup, moveLivingConditions } from '../pop/move.js';
 import { stepRow } from '../pm.js';
 import { salesPlan } from '../production.js';   // (import cycle: read at call time only)
 import { hasArable, freeArable, plotLevelStaff } from '../map/land.js';
@@ -216,7 +215,7 @@ export function moveFamilies(ctx, s, from, to, wk) {
   if (!(Wf > 0)) return 0;
   const f = Math.min(1, wk / Wf), h = H.heads[gf] * f, amount = Math.max(0, H.cash[gf]) * f;
   if (amount > 0) pay(world, HOLDER.HOUSEHOLDS, gf, HOLDER.HOUSEHOLDS, gt, amount);
-  transferMood(world.politics,gf,gt,h,H.heads[gf],H.heads[gt]);
+  moveLivingConditions(world,gf,gt,h,H.heads[gf],H.heads[gt]);
   H.heads[gf] -= h; H.heads[gt] += h;
   return Wf * f;
 }

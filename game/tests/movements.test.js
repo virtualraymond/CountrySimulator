@@ -131,6 +131,24 @@ test('an obstinate movement (Activism over 0.5) turns a share of its supporters 
   assert.equal(statusOf({ activism: 0.8 }), 'revolutionary'); assert.equal(statusOf({ activism: 0.6 }), 'obstinate'); assert.equal(statusOf({ activism: 0.3 }), 'agitating');
 });
 
+test('passing a preferred law rewards supporters once and records the loyalty source', () => {
+  const s=setup();
+  s.month(3);
+  const m=mv(s,'labor');
+  assert.ok(m);
+  s.M.list=[m];
+  m.share.fill(.2); m.activism=0;
+  s.M.lawSeen[A*NLG+L.FRANCHISE]=0;
+  s.P.law[A*NLG+L.FRANCHISE]=2;
+  s.P.legitimacy[A]=90;
+  s.P.loy.fill(0); s.P.rad.fill(0); s.P.movementAcc.fill(0);
+  const g=s.pin.heads.findIndex((x,i)=>x>0 && s.world.states.nation[Math.floor(i/s.pin.nP)]===A);
+  s.month();
+  near(s.P.loy[g],.2*.25*1.33);
+  assert.ok(s.P.movementAcc[Math.floor(g/s.pin.nP)*4+2]>0);
+  s.month(); near(s.P.loy[g],.2*.25*1.33);
+});
+
 test('Authority: capacity from the laws, 200 a bolster or suppress, Free Speech gates the action, a law change cancels the newest', () => {
   const s = setup();
   s.month(3);

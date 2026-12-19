@@ -156,7 +156,7 @@ export function updateUnrest(ctx, pin, w, bread) {
   for (let s = 0; s < nS; s++) {
     const n = world.states.nation[s];
     if (n < 0) continue;
-    const relief = reliefJobless(world,n), rate = legitimacyGain(P.legitimacy?.[n] ?? 50);
+    const relief = reliefJobless(world,n), rate = P.governance?.[n] === 4 ? 0 : legitimacyGain(P.legitimacy?.[n] ?? 50);
     let Hs = 0;
     for (let p = 0; p < nP; p++) Hs += pin.heads[s * nP + p];
     const gr = P.gainR.subarray(s * SRC_R.length, (s + 1) * SRC_R.length), gl = P.gainL.subarray(s * SRC_L.length, (s + 1) * SRC_L.length);

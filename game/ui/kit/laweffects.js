@@ -67,8 +67,8 @@ const LEGIT = { clout: [120, 75, 25], votes: [0, 65, 110] };
 const franchise = (k, text) => [...(AUTHORITY_ADD.franchise[k] ? [['Authority', '+' + AUTHORITY_ADD.franchise[k]]] : []), ['Political clout', text],
   ...[[['Aristocrats', '+50% political strength']], [['Votes', 'Each adult at wealth 20 or more votes']], [['Votes', 'Every adult votes']]][k],
   ['Legitimacy', LEGIT.clout[k] + ' × the government’s share of clout' + (LEGIT.votes[k] ? ' + ' + LEGIT.votes[k] + ' × its share of votes' : '')],
-  ...(k ? [['Coalitions', 'Two parties or independents govern before each extra one costs 20 legitimacy']] : []),
-  ...[[soon('Head of state', '+30 legitimacy'), soon('Ideological incoherence', '+50% legitimacy penalty'), ['Officers', '+50% political strength']],
+  ...(k ? [['Coalitions', 'One more party or independent can govern before the 20 legitimacy penalty per extra group']] : []),
+  ...[[['Head of state', '+30 legitimacy when the ruler’s group is in government'], soon('Ideological incoherence', '+50% legitimacy penalty'), ['Officers', '+50% political strength']],
     [soon('Ideological incoherence', '+20% legitimacy penalty'), soon('Electoral confidence', 'Elections move it 20% less')], []][k]];
 const rows = {
   'economic_system.traditional_order': [construction(0), ['Shortages', 'State stores first, then elites, then other buyers'], ...pool(0), govDiv(0),
