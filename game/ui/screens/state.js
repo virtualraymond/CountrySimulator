@@ -30,7 +30,7 @@ import { pmPlates } from '../kit/buildrow.js';
 import { bindingChipHtml } from '../kit/peasants.js';
 import { money } from '../kit/fmt.js';
 import { kHeads } from './topbar.js';
-import { shortages } from './workforce.js';
+import { shortages, qualificationNote } from './workforce.js';
 import { relChip } from './diplomacy.js';
 import { priceChip } from '../kit/pricechip.js';
 import { treemap } from '../kit/treemap.js';
@@ -318,19 +318,18 @@ function workforce(store, tables, m, d = null) {
   const mv = (d?.moves ?? []).filter((x) => x.amount >= 0.05 && x.from && x.to);
   const schoolsBtn = (label) => `<button type="button" data-open="money" data-args='${esc(JSON.stringify({ tab: 'budget', highlight: 'schools' }))}'>${icon('book', { size: 13 })}${label}</button>`;   // the Schools institution (core/progress/schools.js) is set in the budget
   const plan = (type, label) => `<button type="button" data-open="planner" data-args='${esc(JSON.stringify({ type, plan: true, state: m.sid }))}'>${icon('crane', { size: 13 })}${label}</button>`;
-  const lever = (edu) => (/university/i.test(edu) ? plan('university', 'Build a university') : /apprenticeship|trade school/i.test(edu) ? plan('trade_school', 'Build a trade school') : /literate/i.test(edu) ? schoolsBtn('Raise Schools level') : '');
-  const need = (edu) => { const t = String(edu).replace(/^none;?\s*/, ''); return t ? `Needs ${t}` : 'No schooling needed'; };
+  const lever = (id) => /literacy/i.test(qualificationNote[id] ?? '') ? schoolsBtn('Raise Schools level') : '';
   const shortRow = (x) => {
     const join = mv.filter((y) => y.to === x.id).reduce((t, y) => t + y.amount, 0);
     return `<li class="sv-sh" style="--pf:var(--pf-${x.p})"><div class="sv-sh-h"><b>${esc(x.name)}</b><span class="tn tn-warn">short of ${esc(kHeads(x.gap))}</span>`
       + `<button type="button" class="lk" data-open="workforce" data-args='${esc(JSON.stringify({ prof: x.id, state: m.sid }))}' title="${esc(`Open Workforce on ${x.name} here`)}">${icon('worker', { size: 13 })}Workers</button></div>`
       + `<div class="sv-sh-f">${esc(kHeads(x.open))} jobs open · ${esc(kHeads(x.jobless ?? 0))} to fill them here${x.peasants ? ' (peasants included)' : ''} · ${x.near ? `nearest unemployed in ${esc(x.near.name)} (${esc(kHeads(x.near.jobless))})` : 'none unemployed in any state'}</div>`
-      + `<div class="sv-sh-n"><span>${icon('book', { size: 13 })}${esc(need(x.education))}</span>${join >= 0.05 ? `<span class="sv-sh-j">+${esc(num(join, 1))}k a month joining</span>` : ''}${lever(x.education)}</div></li>`;
+      + `<div class="sv-sh-n"><span>${icon('book', { size: 13 })}${esc(qualificationNote[x.id] ?? x.education)}</span>${join >= 0.05 ? `<span class="sv-sh-j">+${esc(num(join, 1))}k a month joining</span>` : ''}${lever(x.id)}</div></li>`;
   };
   const coveredOpen = sh.covered.reduce((t, x) => t + (x.open ?? 0), 0);
   const shortHtml = (sh.short.length ? `<div class="sect-h">${icon('warning')}Short of workers</div><ul class="sv-short">${sh.short.map(shortRow).join('')}</ul>` : '')
     + (sh.covered.length ? `<p class="sv-key" title="${esc(sh.covered.map((x) => `${x.name}: ${kHeads(x.open)} jobs open`).join('; '))}">${icon('info', { size: 13 })}${esc(kHeads(coveredOpen))} more jobs open; peasants here can fill them</p>` : '');
-  const acts = !m.own ? '' : `<p class="sv-wacts">${icon('book')}Train workers: ${schoolsBtn('Schools')}${plan('trade_school', 'Trade school')}<button type="button" data-open="laws">${icon('laws', { size: 13 })}Laws</button></p>`;
+  const acts = !m.own ? '' : `<p class="sv-wacts">${icon('book')}Train workers: ${schoolsBtn('Schools')}${plan('university', 'University')}<button type="button" data-open="laws">${icon('laws', { size: 13 })}Laws</button></p>`;
   const movesHtml = mv.length ? `<div class="sect-h" title="Thousands a month, as last noted">${icon('migration')}Moves between professions</div><ul class="sv-short">${mv.slice(0, 5).map((x) => `<li><b class="mv">+${esc(num(x.amount, 1))}k</b><span>a month: ${esc(prow(x.from)?.name ?? x.from)} → ${esc(prow(x.to)?.name ?? x.to)} <small>(week ${esc(String(x.week))})</small></span></li>`).join('')}</ul>` : '';
   const key = `<p class="sv-key" title="The figures under each profession name">${plots ? `${icon('plot', { size: 13 })}subsistence farming · ` : ''}${levels ? `${icon('level', { size: 13 })}standard of living · ` : ''}${icon('book', { size: 13 })}literacy</p>`;
   return mixBar(prof.map((pid, p) => ({ p, name: prow(pid)?.name ?? pid, h: A.pHead?.[s * nP + p] })))

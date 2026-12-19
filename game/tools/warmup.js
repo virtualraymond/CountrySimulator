@@ -60,7 +60,7 @@ import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { recipeOf } from '../core/production.js';
 import { labourParams, P10, DISSAVE as HH_DISSAVE } from '../core/labour/params.js';
-import { profOf, needs, match, floorOf, linesOf, expectedWeek } from '../core/labour/market.js';
+import { profOf, qualifiedWorkers, needs, match, floorOf, linesOf, expectedWeek } from '../core/labour/market.js';
 import { wageWeek } from '../core/households.js';
 import { isRegionEnd, regionOf } from '../core/trade/traders.js';
 import { parseVolume } from '../core/trade/overseas.js';
@@ -777,6 +777,11 @@ export function roomOf(world, LP) {
     for (let p = 0; p < nP; p++) {
       const l = L.supply[o + p];
       let free = WARM.ROOM_FULL * l - H.employed[o + p];
+      if (!LP.test) for (let q=0; q<nP; q++) {
+        if (!LP.WP[q] || q===p) continue;
+        const spare = Math.max(0, WARM.ROOM_FULL * L.supply[o+q] - H.employed[o+q]);
+        free += Math.min(qualifiedWorkers(world,LP,s,q,p),spare*LP.PW[p]/LP.PW[q]);
+      }
       for (const q of LP.donors[p]) free += Math.max(0, WARM.ROOM_FULL * L.supply[o + q] - H.employed[o + q]);
       const base = l > 0 ? l : free > 0 ? free : 0;
       room[o + p] = base > 0 ? Math.min(WARM.ROOM_CAP, Math.max(-WARM.ROOM_CAP, free / base)) : -WARM.ROOM_CAP;

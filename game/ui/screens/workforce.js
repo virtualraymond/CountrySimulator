@@ -63,7 +63,7 @@ export function shortages(rows, open, jobless, statik, own, names, nP, hireable 
   let pool = Math.max(0, hireable || 0);
   const short = [], covered = [];
   for (const x of out) {
-    if (/^none/.test(x.education) && x.id !== 'cottagers' && pool > 0) {
+    if (x.id === 'hands' && pool > 0) {
       const take = Math.min(pool, x.gap); pool -= take;
       if (x.gap - take < 1) { covered.push(x); continue; }
       x.jobless = (x.jobless ?? 0) + take; x.gap -= take; x.peasants = take;
@@ -143,10 +143,27 @@ export function fedHtml(v) {
 
 const plotSu = (v, explain = null) => (Number.isFinite(v) ? `<span class="num"${explain ? ` data-explain="${esc(explain)}"` : ''}>${icon('plot', { label: 'on subsistence farming' })}${esc(kHeads(v))}</span>` : notYet());
 
+// Destination names use the same profession IDs as the simulation.
+export const qualificationNote = {
+  hands: 'No qualification required.',
+  farmers: 'Wealth up to 30 counts. Peasants and Laborers qualify 2× faster.',
+  operatives: 'Literacy above 10%. Laborers qualify 2× faster.',
+  bookkeepers: 'Literacy increases qualifications. Laborers qualify 2× faster.',
+  mechanics: 'Literacy above 20%. Wealth helps. Machinists qualify 5× faster and Clerks 4×.',
+  professionals: 'Literacy above 20%. Wealth helps. Clerks and Aristocrats qualify 5× faster.',
+  bureaucrats: 'Literacy above 20%. Clerks and Clergymen qualify 5× faster.',
+  clergymen: 'Literacy above 20%. Academics and Aristocrats qualify 5× faster. Total Separation halves growth.',
+  officers: 'Literacy above 20%. Aristocrats qualify 5× faster.',
+  merchants: 'Wealth above 5. Clerks qualify 5× faster and Farmers 4×.',
+  proprietors: 'Wealth above 10 and a Financial District vacancy. Literacy helps. Shopkeepers and Engineers qualify 5× faster.',
+  gentry: 'Wealth of at least 15 and a Manor House vacancy. Farmers and Clergymen qualify 5× faster, Officers 3× and Bureaucrats 2×.',
+};
+
 /** profNote(r, model) -> the hover on a profession's name: its schooling, plus the Cottagers and Servants notes. */
 function profNote(r, model) {
   const parts = [];
-  if (r.education) parts.push(`Needs: ${r.education}`);
+  if (qualificationNote[r.id]) parts.push(qualificationNote[r.id]);
+  else if (r.education) parts.push(`Needs: ${r.education}`);
   if (r.id === 'cottagers') parts.push("Peasants work one plot of subsistence farming per state (its size is their workers). They sell none of it: the family eats what it grows and the surplus spoils. Farm buildings they invest in show on each state's Buildings list.");
   if (r.id === 'servants') {
     const fh = model.rows.find((q) => q.id === 'hands');
@@ -281,7 +298,7 @@ function profRowHtml(r, model, isOpen, info, tables, sort) {
   const body = `<div class="wf-more"><div class="wf-kv">`
     + kv('building', 'Vacancies', `${su(r.open)}${openRatioHtml(r.open, r.jobless)}`) + kv('plot', 'In subsistence farming', plotSu(r.onPlot, model.nid ? `plots:${model.nid}` : null))
     + (none ? '' : kv('coin', 'Real wage', owner ? '<span class="lw-dim">—</span>' : value(r.real, 'money', { explain: `realwage:${sid}:${r.p}` })) + kv('grain', 'Fed', fedHtml(r.fed)) + kv('book', 'Literacy', value(r.literacy, 'pct', { icon: null, explain: `literacy:${sid}:${r.p}` })))
-    + `</div>${linksRow(r, info, tables, 0, model)}${subRows(r, model, sort)}</div>`;
+    + `</div>${qualificationNote[r.id] ? `<p class="lw-dim">${esc(qualificationNote[r.id])}</p>` : ''}${linksRow(r, info, tables, 0, model)}${subRows(r, model, sort)}</div>`;
   return `<div class="wf-r open" data-prof="${esc(r.id)}" style="--gc:var(--pf-${r.p})">${head}${body}</div>`;
 }
 

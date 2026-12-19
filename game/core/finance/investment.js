@@ -19,7 +19,7 @@ import { wageWeek, plotGood, unmetStaple, makeable } from '../households.js';
 import { PE_SPEED } from '../market/clearing.js';
 import { freePeasants } from '../labour/plots.js';
 import { labourParams } from '../labour/params.js';
-import { siteFill, donors, payToGroup, profOf, joblessOf, linesOf } from '../labour/market.js';
+import { siteFill, donors, payToGroup, profOf, joblessOf, qualifiedWorkers, linesOf } from '../labour/market.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate, payAcross, FX_FEE } from '../trade/tariffs.js';
 import { investHosts } from '../politics/rank.js';
@@ -878,7 +878,7 @@ function sitesNow(ctx, nT, n) {
       for (let p = 0; p < nP && left > 0; p++) {
         const jobs = staffSP[s * nP + p];
         if (jobs > 0 && LP.WP[p] && p !== LP.sv)
-          left -= Math.max(0, jobs - localStaff(world, LP, s, p));
+          left -= Math.min(qualifiedWorkers(world,LP,s,LP.co,p), Math.max(0, jobs - localStaff(world, LP, s, p)));
       }
       peasants[s] = Math.max(0, left);
     }
@@ -888,6 +888,10 @@ function sitesNow(ctx, nT, n) {
 
 function localStaff(world, LP, s, p) {
   let free = joblessOf(world, LP, s, p) + (world.households.onPlot?.[s * LP.nP + p] ?? 0);
+  if (!LP.test) for (let q=0; q<LP.nP; q++) {
+    if (!LP.WP[q] || q===p) continue;
+    free += Math.min(qualifiedWorkers(world,LP,s,q,p),joblessOf(world,LP,s,q)*LP.PW[p]/LP.PW[q]);
+  }
   for (const q of LP.donors?.[p] ?? []) free += joblessOf(world, LP, s, q);
   return free;
 }
@@ -895,7 +899,7 @@ function localStaff(world, LP, s, p) {
 /**
  * staffRoom(ctx, s, r, staffSP, peasants) -> capacity units the free workers of state s could staff for recipe r (owner rule 1,
  * "where it can be staffed"): main line = the production staff line with the largest perCap, profession p;
- * free = jobless p + p on family plots (they take a wage job; s.8.4) + jobless of p's donor professions (P4 s.4.2)
+ * free = jobless p + p on family plots (they take a wage job; s.8.4) + qualified jobless workers in other professions
  * - staff promised to live sites in s - unfilled jobs of p in s's open buildings (audit M3, sitesNow)
  * -> { prof: p, perCap, pool, free: max(0, free) + available peasant pool (su) }; prof -1 (no limit) with no staff
  * line or no labour model. Capacity it can staff = free ÷ perCap.
@@ -909,10 +913,12 @@ function staffRoom(ctx, s, r, staffSP, peasants) {
   for (const x of r.staff) if (x.perCap > main.perCap) main = x;
   const p = profOf(LP, main.prof);
   if (p < 0 || !(main.perCap > 0)) return none;
-  const local = Math.max(0, localStaff(world, LP, s, p) - staffSP[s * nP + p]);
+  const available = localStaff(world, LP, s, p) - staffSP[s * nP + p];
+  const local = Math.max(0,available);
   // Potential recruits over the life of a level. Actual hires still face the
   // wage test and weekly land-reform quota in labour/market.js.
-  const pool = LP.WP[p] && p !== LP.sv ? peasants[s] : 0;
+  const reserved = Math.max(0,-available);
+  const pool = LP.co>=0 ? Math.min(peasants[s], Math.max(0, qualifiedWorkers(world,LP,s,LP.co,p)-reserved)) : 0;
   return { prof: p, perCap: main.perCap, free: local + pool, pool };
 }
 

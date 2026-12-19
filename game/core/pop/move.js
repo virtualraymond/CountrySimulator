@@ -4,6 +4,7 @@
 // (head-weighted), and books flows.pop in / out when the state changes. Emigrants and arrivals use takeOut / addIn
 // (their money is paid by abroad.js).
 
+import { transferQualifications } from './qualifications.js';
 import { transferMood, resizeMood } from '../politics/loyalty.js';
 import { HOLDER, pay } from '../money.js';
 import { payAcross } from '../trade/tariffs.js';
@@ -53,6 +54,7 @@ export function moveGroup(ctx, from, to, take, opts = {}) {
   for (let a = 0; a < 3; a++) t[a] = Math.max(0, Math.min(take[a], n[fo + a]));
   const M = t[0] + t[1] + t[2];
   if (!(M > 0)) return 0;
+  transferQualifications(Pp, from, to, t[1]);
   const Nf = groupN(world, from), Nd = groupN(world, to);
   moveLivingConditions(world,from,to,M,Nf,Nd);
   // money: movers x cash per head of the source group
@@ -87,6 +89,7 @@ export function moveGroup(ctx, from, to, take, opts = {}) {
 /** takeOut(world, g, take) -> [child, work, old] actually removed (emigrants, deaths). */
 export function takeOut(world, g, take) {
   const n = world.pop.n, o = g * 3, t = [0, 0, 0];
+  transferQualifications(world.pop, g, -1, Math.min(take[1], n[o+1]));
   for (let a = 0; a < 3; a++) {
     t[a] = Math.max(0, Math.min(take[a], n[o + a]));
     n[o + a] -= t[a];

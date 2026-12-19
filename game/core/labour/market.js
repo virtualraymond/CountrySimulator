@@ -19,6 +19,7 @@ import {
   WAGE_BOARDS_STEP, WAGE_BOARDS_SHARE, DISMISS_NOTE, DISMISS_ALERT, UNEMP_ALERT, stapleGood, P10, DEP, levelOfCost,
 } from './params.js';
 import { absorb, toPlot, plotWorkers, landOf, sumPlots, capPlots, settle, moveFamilies, freePeasants, refreshLand } from './plots.js';
+import { updateQualifications } from '../pop/qualifications.js';
 import { landReformOf, trackLandReform } from './landReform.js';
 
 const isLiveSite = (st) => !st.done && !st.abandoned;
@@ -112,6 +113,15 @@ export function siteFill(world, tables, s) {
   if (c) return c[s];
   const LP = labourParams(tables);
   return LP.ha >= 0 ? world.labour.fillProd[s * LP.nP + LP.ha] : 1;
+}
+
+// Upper bound in destination workers. Vacancies, pay, joblessness and
+// the weekly peasant quota are constraints on offers, not on qualifications.
+export function qualifiedWorkers(world, LP, s, q, p) {
+  if (q===p || !LP.WP[p] || p===LP.sv) return 0;
+  if (p===LP.ha) return Infinity;
+  const stock = world.pop?.qualifications;
+  return stock ? stock[(s*LP.nP+q)*LP.nP+p]*LP.PW[p] : 0;
 }
 
 /** joblessOf(world, LP, s, p) -> jobless su of profession p (workers - employed - on a family plot). */
@@ -736,6 +746,19 @@ function allocate(L, LP, s, D, avail, jl, un) {
 export function match(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, L = world.labour, H = world.households;
+  const skilled = !LP.test && world.pop?.on;
+  // Settled starts and old saves contain workers allocated outside their
+  // profession. Recognize only those already employed before seeding skills.
+  if (skilled && !world.pop.qualifications) {
+    for (let s=0; s<nS; s++) for (let p=0; p<nP; p++) {
+      for (const q of LP.openingDonors[p]) {
+        const held = L.from[(s*nP+p)*nP+q];
+        if (held>0 && LP.WP[q]) moveFamilies(ctx,s,q,p,held);
+      }
+    }
+    updateQualifications(world, tables, LP, 0);
+  }
+  const allocation = !world.pop?.on ? { ...LP, donors: LP.openingDonors } : LP;
   const e = emp(ctx), B = world.buildings;
   const byState = Array.from({ length: nS }, () => []);
   for (let b = 0; b < B.length; b++) {
@@ -761,7 +784,7 @@ export function match(ctx) {
     // 1. stocks
     D.fill(0);
     for (const x of lines) D[x.p] += B[x.b].emp[x.l];
-    allocate(L, LP, s, D, avail, jl, un);
+    allocate(L, allocation, s, D, avail, jl, un);
     for (let p = 0; p < nP; p++) {
       if (!(un[p] > 1e-12 * Math.max(1, D[p]))) continue;
       const k = D[p] > 0 ? (D[p] - un[p]) / D[p] : 0;
@@ -802,6 +825,26 @@ export function match(ctx) {
         jl[q] -= fillFrom(RL[p], jl[q]);
       }
     }
+    // A change of profession fills a real offer and moves the household.
+    // The same worker cannot be lent to another profession at reallocation.
+    const eligible = (q,p) => qualifiedWorkers(world,LP,s,q,p);
+    if (skilled) for (let p=0; p<nP; p++) {
+      if (!RL[p].some(x => open(x)>EPS)) continue;
+      const pool = new Float64Array(nP);
+      let available = 0;
+      for (let q=0; q<nP; q++) {
+        if (!LP.WP[q] || !(jl[q]>EPS)) continue;
+        pool[q] = Math.min(eligible(q,p),jl[q]/LP.PW[q]*LP.PW[p]);
+        available += pool[q];
+      }
+      const hired = fillFrom(RL[p],available);
+      if (!(hired>0)) continue;
+      for (let q=0; q<nP; q++) if (pool[q]>0) {
+        const source = hired*pool[q]/available/LP.PW[p]*LP.PW[q];
+        moveFamilies(ctx,s,q,p,source);
+        jl[q] -= source;
+      }
+    }
     // (b') DEPEASANTING s.3: hires from the peasant pool. A line paying >= JOB_SWITCH x peasant income takes free peasant
     // workers; they change profession with their families (moveFamilies). Serfdom: at most 0.2% of the peasant workers
     // leave a week (quotaHit when it stopped a hire: such vacancies are not counted toward a wage rise)
@@ -813,7 +856,7 @@ export function match(ctx) {
         if (!RL[p].length || !LP.WP[p] || p === LP.sv) continue;
         const el = RL[p].filter((x) => open(x) > EPS && B[x.b].wage * x.lad >= P10.JOB_SWITCH * L.plotWage[s]);
         if (!el.length) continue;
-        const room = Math.min(free, quota);
+        const room = Math.min(free, quota, eligible(LP.co,p));
         if (!(room > EPS)) continue;
         const gb = fillFrom(el, room);
         if (gb > 0) { moveFamilies(ctx, s, LP.co, p, gb); free -= gb; quota -= gb; }
@@ -844,8 +887,32 @@ export function match(ctx) {
           }
         }
       }
-      for (const x of rl) B[x.b].emp[x.l] += e.got[x.b][x.l];
+      // Defer adding this week's hires until all switches have been
+      // considered. Only incumbents can leave for a better-paid profession.
     }
+    if (skilled) for (const r of lines) {
+      if (!(open(r)>EPS)) continue;
+      for (const d of lines) {
+        if (!(open(r)>EPS)) break;
+        if (d.p===r.p || !LP.WP[d.p] || !(B[d.b].emp[d.l]>EPS)) continue;
+        const wage = B[d.b].wage*d.lad;
+        if (wage*P10.JOB_SWITCH > B[r.b].wage*r.lad) continue;
+        const key = d.b*4096+d.l;
+        if (!E0.has(key)) { E0.set(key,B[d.b].emp[d.l]); given.set(key,0); }
+        const ratio = LP.PW[r.p]/LP.PW[d.p];
+        const x = Math.min(open(r),eligible(d.p,r.p),ratio*B[d.b].emp[d.l],
+          ratio*(P10.POACH_MAX*E0.get(key)-given.get(key)));
+        if (!(x>EPS)) continue;
+        moveFamilies(ctx,s,d.p,r.p,x/ratio);
+        B[d.b].emp[d.l] -= x/ratio;
+        given.set(key,given.get(key)+x/ratio);
+        e.got[r.b][r.l] += x;
+        B[r.b].poachedMonth += x;
+        const base = wage/r.lad, old = B[r.b].poachFrom;
+        B[r.b].poachFrom = old>0 ? Math.min(old,base) : base;
+      }
+    }
+    for (const x of lines) B[x.b].emp[x.l] += e.got[x.b][x.l];
     // 3. crews (Hands, then the Hands' donors) and servants (own), afresh
     if (LP.ha >= 0 && e.crewNeed[s] > 0) {
       let left = e.crewNeed[s];
@@ -875,7 +942,7 @@ export function match(ctx) {
     for (const x of lines) D[x.p] += B[x.b].emp[x.l];
     if (LP.ha >= 0) D[LP.ha] += e.crewGot[s];
     if (LP.sv >= 0) D[LP.sv] += e.svGot[s];
-    allocate(L, LP, s, D, avail, jl, un);
+    allocate(L, allocation, s, D, avail, jl, un);
     for (let p = 0; p < nP; p++) e.J[o + p] = LP.WP[p] ? Math.max(0, jl[p]) : 0;
   }
   // Victoria 3 (00_ai.txt PRODUCTION_BUILDING_LOW_EMPLOYMENT_THRESHOLD "unless those buildings hired last week"): the week a

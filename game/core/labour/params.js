@@ -361,9 +361,9 @@ export function labourParams(tables) {
   });
   const co = idx('cottagers'), fm = idx('farmers'), bu = idx('bureaucrats'), sv = idx('servants'), ha = idx('hands');
   const op = idx('operatives'), pr = idx('proprietors'), ge = idx('gentry');
-  const donors = ids.map((id) => (DONORS[id] ?? []).map(idx).filter((q) => q >= 0));
+  const openingDonors = ids.map((id) => (DONORS[id] ?? []).map(idx).filter((q) => q >= 0));
   LP = {
-    test, nP, ids, PART, PW, LADDER, RATE, BLINE, WP, TOWN, OWNER, donors, strata,
+    test, nP, ids, PART, PW, LADDER, RATE, BLINE, WP, TOWN, OWNER, openingDonors, donors: test ? openingDonors : ids.map(() => []), strata,
     co, fm, bu, sv, ha, op, pr, ge,
     svCap: idx(SERVANT_CAP_PROF),                    // servants' wage cap profession (PROVISIONAL)
     generic: ha >= 0 ? ha : 0,                       // staff prof -1 (test model generic worker): Laborers
