@@ -267,3 +267,29 @@ test('weekly runs with PHASE1_CHECKS hold on test5 and mid12 (26 weeks)', async 
     for (const p of sim.world.markets.price) assert.ok(Number.isFinite(p) && p > 0);
   }
 });
+
+test('rejected bids and household budget limits are not orders a new producer can fill at this price', async () => {
+  const { world, ctx, G, tables } = await setup(), g = G('grain'), bk = new Book();
+  bk.reset(0, g, false);
+  bk.addBuy({ type: HOLDER.HOUSEHOLDS, id: 0, qty: 10, bid: 5, cls: CLS.HH });
+  bk.addBuy({ type: HOLDER.BUILDING, id: 1, qty: 7, bid: 9, cls: CLS.BUILDING });
+  bk.addBuy({ type: HOLDER.TRADER, id: 0, qty: 4, bid: 12, cls: CLS.TRADER });
+  bk.addBuy({ type: HOLDER.BUILDING, id: 2, qty: 8, bid: 10, cls: CLS.BUILDING });
+  bk.pStar = 10;
+  bk.bGot.set([3, 0, 1, 6]);
+  recordMarket(world, bk, 0, g);
+  const m = world.markets;
+  close(m.demand[g], 29); close(m.buyLocal[g], 25); close(m.localWanted[g], 13);
+  close(m.fill[g], 10 / 29); close(m.hhFill[g], 0.3);
+  close(m.budgetGap[g], 5); close(m.bidGap[g], 7);
+  close(m.localWait[g], 4); close(m.expWait[g], 3); close(m.bldWait[g], 5);
+  close(m.demand[g] * (1 - m.fill[g]), m.localWait[g] + m.expWait[g] + m.budgetGap[g] + m.bidGap[g]);
+  const { EXPLAIN } = await import('../worker/explain/prices.js');
+  world.week = 1;
+  m.price[g] = 10;
+  const entry = EXPLAIN.price({ sim: ctx }, [tables.states.rows[0].id, 'grain'], 'test');
+  for (const [key, q] of [['rationedQty', 7], ['budgetGap', 5], ['bidGap', 7]]) close(entry.lines.find(l => l.key === key).value, q);
+  bk.reset(0, g, false);
+  recordMarket(world, bk, 0, g);
+  for (const a of [m.localWait, m.localWanted, m.expWait, m.bidGap, m.budgetGap]) close(a[g], 0);
+});
