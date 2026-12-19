@@ -19,7 +19,7 @@ import { labourParams, lamOfWl, BASKET_WL } from '../core/labour/params.js';
 import { workers, joblessOf } from '../core/labour/market.js';
 import * as people from '../core/people.js';
 import { COL as PCOL, NCOL_MONTH, POP } from '../core/pop/params.js';
-import { DIPLO, UNREST } from '../core/politics/consts.js';
+import { UNREST } from '../core/politics/consts.js';
 import { turmoilLevel } from '../core/politics/unrest.js';
 import { eventsOff } from '../core/stages/politics.js';
 import { investorView } from './build-plan.js';
@@ -579,30 +579,25 @@ function migration(env) {
 const sname = (t, s) => t.states.rows[s].id;
 const nname = (t, n) => t.nations.rows[n].name ?? t.nations.rows[n].id;
 
-/** orbits(env): each nation in the orbit of the nation with the most sway over it, when that sway is SWAY_ORBIT+ (60). */
+/** orbits(env): the Power Blocs (V3 Trade League): each nation coloured by the bloc it belongs to, value = its leader's leverage over it (the leader: a flag). */
 function orbits(env) {
   const { sim } = env, w = sim.world, t = sim.tables, D = w.diplo, nN = w.dims.nNations;
-  if (!D?.sway) return { id: 'orbits', group: 'nation', locked: true, note: 'Sway is not tracked in this game.', legend: [], states: [] };
+  if (!D?.blocs) return { id: 'orbits', group: 'nation', locked: true, note: 'Power Blocs are not tracked in this game.', legend: [], states: [] };
   const lead = new Int16Array(nN).fill(-1), top = new Float64Array(nN), leaders = new Set();
-  for (let n = 0; n < nN; n++) for (let m = 0; m < nN; m++) {
-    if (m === n) continue;
-    const v = D.sway[m * nN + n];
-    if (v > top[n]) { top[n] = v; lead[n] = m; }
-  }
-  for (let n = 0; n < nN; n++) if (lead[n] >= 0 && top[n] >= DIPLO.SWAY_ORBIT) leaders.add(lead[n]);
+  for (const b of D.blocs) for (const m of b.members) { lead[m] = b.leader; top[m] = m === b.leader ? 0 : D.leverage[b.leader * nN + m]; if (b.members.length >= 2) leaders.add(b.leader); }
   const states = [];
   for (let s = 0; s < w.dims.nStates; s++) {
     const n = w.states.nation[s];
     if (!(n >= 0)) { states.push({ v: null, band: 'none', label: '—', mark: null, note: 'unclaimed' }); continue; }
-    const inOrbit = lead[n] >= 0 && top[n] >= DIPLO.SWAY_ORBIT;
-    states.push({ v: top[n], band: inOrbit ? `nation:${lead[n]}` : 'none', label: Math.round(top[n]), unit: 'qty',
-      mark: leaders.has(n) ? 'flag' : null,
-      note: inOrbit ? `in the Power Bloc of ${nname(t, lead[n])}` : `own course (top sway ${Math.round(top[n])}${lead[n] >= 0 ? `: ${nname(t, lead[n])}` : ''})`,
-      leader: inOrbit ? t.nations.rows[lead[n]].id : null, foreign: n !== env.me });
+    const inBloc = lead[n] >= 0;
+    states.push({ v: top[n], band: inBloc ? `nation:${lead[n]}` : 'none', label: Math.round(top[n]), unit: 'qty',
+      mark: lead[n] === n ? 'flag' : null,
+      note: !inBloc ? 'in no Power Bloc' : lead[n] === n ? `leads a Power Bloc` : `in the Power Bloc of ${nname(t, lead[n])} (its leverage over ${nname(t, n)} ${Math.round(top[n])} of 1,000)`,
+      leader: inBloc ? t.nations.rows[lead[n]].id : null, foreign: n !== env.me });
   }
-  return { id: 'orbits', group: 'nation', compare: `In the Power Bloc of the nation with the most sway over it (${DIPLO.SWAY_ORBIT}+ of 100: imports, bonds held, customs union)`,
-    legend: [{ band: 'none', word: `own course (sway under ${DIPLO.SWAY_ORBIT})`, icon: '—' },
-      ...[...leaders].sort((a, b) => a - b).map((m) => ({ band: `nation:${m}`, word: `Power Bloc of ${nname(t, m)}`, icon: 'crown' }))], states };
+  return { id: 'orbits', group: 'nation', compare: 'The Power Bloc each nation belongs to (a Trade League: members trade tariff-free; the value is the leader\'s leverage over the member, of 1,000)',
+    legend: [{ band: 'none', word: 'in no Power Bloc', icon: '—' },
+      ...[...new Set(D.blocs.map((b) => b.leader))].sort((a, b) => a - b).map((m) => ({ band: `nation:${m}`, word: `Power Bloc of ${nname(t, m)}`, icon: 'crown' }))], states };
 }
 
 /** weather(env): this year's harvest multiplier per state (q, 1 = normal), or the spring outlook before it is drawn. */

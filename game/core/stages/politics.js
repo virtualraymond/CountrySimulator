@@ -16,6 +16,7 @@ import { runEvents, payQueue, defiant, rwLeague } from '../politics/events.js';
 import { updateRevolution, pushLaws } from '../politics/revolution.js';
 import { runMovements } from '../politics/movements.js';
 import { initDiplo, monthEnd as diploMonthEnd, lendOpen, tariffFactor, tariffMonth } from '../politics/diplomacy.js';
+import { monthEnd as blocsMonthEnd } from '../politics/blocs.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
 import { lawMethods } from '../research/automethods.js';
 import { CARD } from '../finance/consts.js';
@@ -188,6 +189,7 @@ export function runPolitics(ctx) {
   for (let n = 0; n < nN; n++) P.weekOutput[n] = pin.weekOutput[n];
   // 2. diplomacy
   diploMonthEnd(ctx, w);
+  blocsMonthEnd(ctx, w);                   // Power Blocs: leverage, cohesion and mandates drift w weeks (politics/blocs.js)
   // 3. mirrors; 4. clout (the first run recomputes leanings: a scenario's start block may have changed buildings)
   syncMirrors(world, P);
   P.syncWeek = week;

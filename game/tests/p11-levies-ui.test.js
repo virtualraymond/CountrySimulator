@@ -96,11 +96,14 @@ test('overseas: region mood is boom at 1.5x the normal purse, bust at half, else
   assert.equal(regionMood(100, 100).word, 'steady'); assert.equal(regionMood(1, 0), null);
 });
 
-test('diplomacy: sway line shows both directions and marks the orbit side', async () => {
-  const { swayHtml } = await import('../ui/screens/diplomacy.js');
-  const h = swayHtml({ over: { b: 12 }, under: { b: 71 }, orbit: 60 }, 'b');
-  assert.match(h, /yours over them <span class="num">12/); assert.match(h, /theirs over you <span class="num tn tn-warn">[^]*?71<\/span>/); assert.match(h, /Power Bloc/);   // the orbit side is crown-marked; the line is in the hover
-  assert.equal(swayHtml({ over: {}, under: {} }, 'b'), '');
+test('diplomacy: leverage line shows my leverage and advantage; its hover lines add up to the generation', async () => {
+  const { leverageHtml, leverageLines } = await import('../ui/screens/diplomacy.js');
+  const l = { value: 310, target: 400, advantage: 230, own: 80, resistance: 50, gen: { base: 100, member: 300, dep: 200, depValue: 1, border: 150, agreement: 0, mult: 1, total: 750 } };
+  const h = leverageHtml({ leverage: { b: l }, of: { b: 'a' } }, 'b', 'a');
+  assert.match(h, /Leverage over them/); assert.match(h, /310/); assert.match(h, /advantage \+230/); assert.match(h, /tn-pos/);   // 200+ advantage: an invite is open
+  assert.equal(leverageHtml(null, 'b', 'a'), ''); assert.equal(leverageHtml({ leverage: {}, of: {} }, 'b', 'a'), '');
+  const lines = leverageLines(l);
+  assert.match(lines[0], /100/); assert.match(lines.at(-1), /invite needs 200/);
 });
 
 test('debt: spell banner names what ends it; outside a spell the credit-limit room', async () => {
@@ -148,18 +151,16 @@ test('verdict: trend against 5 years before the newest scored year, or the oldes
   assert.match(trendChip({ d: 5, from: 1838 }), /▲5(\.0)? since 1838/);
 });
 
-test('diplomacy: answer score line names the group parts both ways', async () => {
-  const { answerHtml } = await import('../ui/screens/diplomacy.js');
+test('diplomacy: answer line shows the V3 score parts, which add up in its hover', async () => {
+  const { answerHtml, answerLines } = await import('../ui/screens/diplomacy.js');
   assert.equal(answerHtml(null), '');
-  const h = answerHtml({ score: -0.12, parts: [{ id: 'millmasters', v: 0.1 }, { id: 'squires', v: -0.22 }, { id: 'grange', v: 0 }] }, (x) => x.toUpperCase());
-  assert.match(h, /refuses/); assert.match(h, /MILLMASTERS want freer trade \(\+0\.10\)/); assert.match(h, /SQUIRES want their tariffs kept \(−0\.22\)/);
-  assert.doesNotMatch(h, /GRANGE/);
-  assert.match(answerHtml({ score: 0, parts: [] }), /accepts/);
-});
-
-test('diplomacy: answer line for a Free trade nation says why it accepts', async () => {
-  const { answerHtml } = await import('../ui/screens/diplomacy.js');
-  assert.match(answerHtml({ score: 0, freeTrade: true, parts: [] }), /already Free Trade/);
+  const give = { base: -25, gdp: 2, trade: 3 }, receive = { base: -5, gdp: 4, trade: 6 }, parts = [{ id: 'millmasters', v: 5 }, { id: 'squires', v: -2.5 }, { id: 'grange', v: 0 }];
+  const ans = { give, receive, econ: -50, groups: 2.5, parts, score: -25 + 2 + 3 - 5 + 4 + 6 - 50 + 2.5 };
+  const h = answerHtml(ans, (x) => x.toUpperCase());
+  assert.match(h, /refuses/); assert.match(h, /−62\.5/); assert.match(h, /MILLMASTERS/); assert.doesNotMatch(h, /GRANGE/);
+  assert.match(answerLines(ans).join('\n'), /Planned economy: −50\.0/);
+  assert.match(answerHtml({ ...ans, econ: 0, score: 10 }), /accepts/);
+  assert.equal(answerHtml({ score: 1, parts: [] }), '');   // an old reply without the parts shows nothing
 });
 
 test('interests: voice chart waits for two year ends, then draws one line per Interest', async () => {

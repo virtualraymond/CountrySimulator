@@ -17,11 +17,19 @@ import { num, MINUS, money } from '../kit/fmt.js';
 export const AGREEMENTS = Object.freeze([
   { kind: 'treaty', label: 'Treaty', icon: 'scroll', rel: 20, tip: 'Tariffs between you cut to ×0.7 both ways.' },
   { kind: 'pact', label: 'Trade Agreement', icon: 'trade', rel: 40, tip: 'Tariffs between you cut to ×0.4 both ways.' },
-  { kind: 'union', label: 'Customs union', icon: 'diplomacy', rel: 60, tip: 'No tariffs between you at all; it also widens your sway over them.' },
   { kind: 'guarantee', label: 'Guarantee', icon: 'shield', rel: 40, tip: 'You guarantee their independence: relations rise (+25 to the relations target) and claims on them are harder.' },
   { kind: 'alliance', label: 'Alliance', icon: 'diplomacy', rel: 60, tip: 'A full alliance: relations rise (+30 to the relations target) and your claim power joins theirs.' },
 ]);
-const LEVEL = { treaty: 1, pact: 2, union: 3 };
+const LEVEL = { treaty: 1, pact: 2 };
+const BLOC_WHY = { self: 'that is you', decentralized: 'no government', not_leader: 'you lead no Power Bloc', member: 'already in the bloc', gdp: 'their economy is not smaller than the leader\'s',
+  leverage: 'leverage advantage under 200', declined: 'they declined within 2 years', in_bloc: 'already in a bloc', minor: 'GDP is not above the average', cooldown: 'formed or tried within 24 months' };
+const INVITE_LABEL = { base: 'V3 starting score', leverage: 'Your leverage advantage over them, halved (at most 200)', own: 'Their own bloc\'s cohesion', bloc: 'Your bloc\'s cohesion' };
+const ASK_LABEL = { base: 'V3 starting score', leverage: 'Their leverage advantage over you, halved (at most 200)', cohesion: 'Cohesion their bloc loses by taking you', trade: 'Trade between you', relations: 'Relations (50 amicable, 80 friendly)', dependence: 'Your dependence on them' };
+/** scoreLines(parts, labels, score, need) -> hover lines that add up to the score. Pure. */
+export function scoreLines(parts, labels, score, need) {
+  const f = (v) => `${v >= 0 ? '+' : MINUS}${num(Math.abs(Math.round(v * 10) / 10), 1)}`;
+  return `${Object.keys(labels).filter((k) => k in (parts ?? {})).map((k) => `${labels[k]}: ${f(parts[k])}`).join('\n')}\nScore ${num(score, 1)} (accepts at ${need} or more)`;
+}
 const EMB_WHY = { self: 'that is you', decentralized: 'no government to open an embassy with', exists: 'already open', relations: 'relations are already 50 or more',
   goodwill: 'the embassy has earned all the goodwill it can (50)', war: 'a tariff war stands between you', embargo: 'an embargo stands between you' };
 const PROPOSE_WHY = { limit: 'you hold as many trade agreements as you may', standard: 'standards of living are too far apart', exists: 'already signed', relations: 'relations are too low' };
@@ -83,8 +91,20 @@ export function countryActions(env, nid, sent = {}) {
     }
     const code = G.code?.[a.kind];
     if (code && code !== 'relations') { tile(a.kind, a.label, a.icon, 'neg', PROPOSE_WHY[code] ?? code, `${a.tip} Blocked: ${PROPOSE_WHY[code] ?? code}.`); continue; }
-    const yes = G.answer && Number.isFinite(G.answer.score) ? G.answer.freeTrade || G.answer.score >= 0 : null;
+    const trade = a.kind === 'treaty' || a.kind === 'pact';   // guarantees and alliances: they accept once relations pass the bar
+    const yes = !trade ? true : G.answer && Number.isFinite(G.answer.score) ? G.answer.score >= 0 : null;
     tile(a.kind, a.label, a.icon, yes === false ? 'warn' : 'pos', yes === false ? 'available · they will refuse' : yes ? 'available · they accept' : 'available', a.tip, { cmd, sent: a.kind, refresh: true, off: false });
+  }
+  // Power Bloc (V3 Trade League): invite them to yours, or ask to join theirs, with the acceptance score parts on the hover
+  const B = G.ag?.blocs, inv = B?.invite?.[nid], ask = B?.ask?.[nid];
+  if (B && (inv || ask) && !(B.of?.[nid] && B.of[nid] === B.of[env.store?.static?.ids?.nations?.[env.me]])) {
+    const own = !!inv, o = own ? inv : ask, label = own ? 'Invite to Power Bloc' : 'Ask to join Power Bloc';
+    const tip = `${own ? 'Invite them into your Trade League' : 'Ask to join their Trade League'}: members trade tariff-free, the leader's tariff faces outsiders.`;
+    const scoreTxt = `${o.score >= o.accept ? 'they accept' : 'they will refuse'} (${num(o.score, 0)} of ${o.accept})`;
+    if (sent.bloc != null && sent.bloc >= G.week) tile('bloc', label, 'crown', 'wait', 'sent: answer next week', `${tip} Your order goes in when this week runs.`);
+    else if (o.reason) tile('bloc', label, 'crown', 'neg', BLOC_WHY[o.reason] ?? o.reason, `${tip} Blocked: ${BLOC_WHY[o.reason] ?? o.reason}.`);
+    else tile('bloc', label, 'crown', o.score >= o.accept ? 'pos' : 'warn', `available · ${scoreTxt}`, `${tip}\n${scoreLines(o.parts, own ? INVITE_LABEL : ASK_LABEL, o.score, o.accept)}`,
+      { cmd: own ? { kind: 'inviteToBloc', args: { target: nid } } : { kind: 'askToJoin', args: { leader: nid } }, sent: 'bloc', refresh: true, off: false });
   }
   // Embargo / Lift embargo
   if (G.ownEmbargo >= 0) tile('embargo', 'Lift embargo', 'barred-gate', 'active', 'embargo in force', 'Lift your embargo: trade with them may open again.', { cmd: { kind: 'override', args: { cancel: G.ownEmbargo } }, off: false });
@@ -151,7 +171,7 @@ export function countryItems(env, nid) {
   const list = countryActions(env, nid, {}).filter((x) => x.cmd && !x.off);
   const byId = Object.fromEntries(list.map((x) => [x.id, x]));
   const pick = (ids) => ids.map((k) => byId[k]).find(Boolean);
-  const chosen = [byId.embassy, pick(['union', 'pact', 'treaty']), pick(['alliance', 'guarantee']), byId.truce, byId.embargo].filter(Boolean);
+  const chosen = [byId.embassy, pick(['pact', 'treaty']), pick(['alliance', 'guarantee']), byId.truce, byId.embargo].filter(Boolean);
   return chosen.map((x) => ({ label: x.id === 'embassy' || x.id === 'embargo' || x.id === 'truce' ? x.label : `Propose ${x.label}`, icon: x.icon, tip: x.tip, act: { send: x.cmd } }));
 }
 

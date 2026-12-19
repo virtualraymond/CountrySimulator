@@ -121,7 +121,7 @@ registerScenarioKeys('p5politics', {
       const pair = (k) => { const [a, b] = k.split('|'); return [idx(tables, 'nations', a, 'diplo'), idx(tables, 'nations', b, 'diplo')]; };
       for (const [k, x] of Object.entries(v.rel ?? {})) { const [a, b] = pair(k); D.rel[a * nN + b] = D.rel[b * nN + a] = x; }
       for (const [k, kind] of Object.entries(v.agree ?? {})) {
-        const [a, b] = pair(k), lvl = ['none', 'treaty', 'pact', 'union'].indexOf(kind);
+        const [a, b] = pair(k), lvl = ['none', 'treaty', 'pact'].indexOf(kind);
         if (lvl < 0) throw new Error(`diplo.agree: unknown kind "${kind}"`);
         D.agree[a * nN + b] = D.agree[b * nN + a] = lvl;
         D.pact[a * nN + b] = D.pact[b * nN + a] = lvl > 0 ? 1 : 0;

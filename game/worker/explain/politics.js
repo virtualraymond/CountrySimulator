@@ -11,7 +11,7 @@
 //   unrest:<s|n>       unrest 0..100: target terms Wg + J + B + A + S, law multiplier, gap still closing (s.7)
 //   lawstep:<n>:<lg>   the step in force: since, lock, window, every group's stance on it
 //   relations:<a>:<b>  −100..+100: target terms (s.10.1) + the gap still closing (1% a week)
-//   pull:<a>:<b>       sway of a over b (imports share + bonds held + customs union)
+//   pull:<a>:<b>       leverage of the Power Bloc a leads over b (generation lines, resistance, advantage)
 
 import { line, info, ledger, idx } from './lines.js';
 import { G, NG, NLG, LG_IDS, PARTS, APPROVAL, CLOUT, DIPLO, UNREST, CAMPAIGN, clamp } from '../../core/politics/consts.js';
@@ -20,12 +20,13 @@ import { nationUnrest, SRC_R, SRC_L, turmoilLevel } from '../../core/politics/un
 import { odds, weeklyCost } from '../../core/politics/campaigns.js';
 import { stance } from '../../core/politics/groups.js';
 import { lawInfo, lawRow, lawGroupOf } from '../../core/politics/laws.js';
+import { blocLed, genParts, leverageState, advantage } from '../../core/politics/blocs.js';
 import { goodwillOf, tradeShare, liveEmbargo, relTargetOf } from '../../core/politics/diplomacy.js';
 import { EXPLAIN as MOVEMENT_EXPLAIN } from './movements.js';
 
 const PART_LABEL = { law: 'Laws in force (their stances)', custom: 'Long-standing laws they like', tax: 'Taxes', budget: 'Spending against need',
   works: 'Works programme and debt', cond: 'Living conditions (real wages, jobs, grain, profits)', phase: 'The credit cycle',
-  memory: 'Remembered favours and grievances', orbit: 'Foreign pull',
+  memory: 'Remembered favours and grievances', orbit: 'In a Power Bloc',
   turmoil: 'Loyalists against radicals among their people (7.5 × the difference)' };
 const PART_ICON = { law: 'scales', custom: 'calendar', tax: 'tax', budget: 'coin', works: 'shovel-rail', cond: 'basket', phase: 'gauge',
   memory: 'scroll', orbit: 'diplomacy', turmoil: 'unrest' };
@@ -242,25 +243,31 @@ function relations(env, args, id) {
     lines: [...lines, ...extra], extraInfo: extra.length, hint: 'Targets are recomputed at month ends.', links: [`pull:${nid(t, b)}:${nid(t, a)}`, `pull:${nid(t, a)}:${nid(t, b)}`] };
 }
 
-/** pull:a:b -> sway of a over b = 100 × (b's imports from a ÷ b's imports + 1.5 × b's bonds held by a's banks ÷ b's debt) (+ union). */
+/**
+ * pull:a:b -> the leverage of the Power Bloc a leads over b (0-1,000): its generation lines (V3 power_bloc_leverage_gain) x the cohesion level, set against
+ * b's own resistance and the other blocs, and the advantage over the strongest rival. Value = the leverage now.
+ */
 function pull(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, a = nationOf(t, args[0]), b = nationOf(t, args[1]);
-  if (!w.diplo) throw new Error('explain: diplomacy (P5) is off in this game');
-  const D = w.diplo, nN = w.dims.nNations, v = D.sway[a * nN + b];
-  let held = 0;
-  for (const x of w.credit?.bonds ?? []) if (x.issuer === b && x.holderType === 'bank' && x.holder === a) held += x.face;
-  const debt = w.nations.debt?.[b] ?? 0;
-  const bonds = 100 * 1.5 * (debt > 0 ? held / debt : 0), union = D.union[b] === a ? DIPLO.SWAY_UNION : 0;
-  return { id, title: `Sway of ${nname(t, a)} over ${nname(t, b)}`, icon: 'diplomacy', unit: 'qty', value: v, sum: false,
-    lines: [info('imports', `Share of ${nname(t, b)}'s imports bought from ${nname(t, a)} (12 months, at the last month end)`, 'trade',
-      v < 100 ? Math.max(0, (v - bonds - union) / 100) : null, { unit: 'pct' }),
-    info('held', `${nname(t, b)} bonds held by ${nname(t, a)} banks`, 'scroll', held, { unit: 'money' }),
-      info('debt', `${nname(t, b)} debt`, 'treasury', debt, { unit: 'money' }),
-      info('union', `Customs-union leader: ${D.union[b] === a ? 'yes (+' + DIPLO.SWAY_UNION + ')' : 'no'}`, 'crown', null, { word: true }),
-      info('orbit', `Above ${APPROVAL.ORBIT_SWAY}: Landowners, Trade Unions and Rural Folk resent it`, 'warning', null, { word: true })],
-    hint: 'Sway = 100 × (share of imports from it + 1.5 × share of debt its banks hold), capped at 100; recomputed at month ends.',
+  if (!w.diplo?.blocs) throw new Error('explain: diplomacy (P5) is off in this game');
+  const D = w.diplo, nN = w.dims.nNations, bloc = blocLed(D, a);
+  const v = D.leverage[a * nN + b];
+  if (!bloc) return { id, title: `Leverage of ${nname(t, a)} over ${nname(t, b)}`, icon: 'diplomacy', unit: 'qty', value: 0, sum: false,
+    lines: [info('none', `${nname(t, a)} leads no Power Bloc`, 'crown', null, { word: true })], hint: 'Leverage belongs to the bloc a Trade League leader runs.', links: [`relations:${nid(t, a)}:${nid(t, b)}`] };
+  const g = genParts(w, t, bloc, b), st = leverageState(w, t), bi = D.blocs.indexOf(bloc);
+  const lines = g ? [info('base', 'Every bloc over every nation', 'diplomacy', g.base, { unit: 'qty' }),
+    info('member', `${nname(t, b)} is a member`, 'flag', g.member, { unit: 'qty' }),
+    info('dep', `Dependence on ${nname(t, a)} (${Math.round(g.depValue * 10) / 10} of 5: share of its buildings the leader's owners hold + share of its imports bought from it) x 200`, 'trade', g.dep, { unit: 'qty' }),
+    info('border', 'Borders the leader', 'map', g.border, { unit: 'qty' }),
+    info('agreement', 'Has a trade agreement with the leader', 'scroll', g.agreement, { unit: 'qty' }),
+    info('mult', `Cohesion level multiplier (cohesion ${Math.round(bloc.cohesion)})`, 'scales', g.mult, { unit: 'qty' }),
+    info('gen', 'Generation', 'trend', g.total, { unit: 'qty' })] : [];
+  lines.push(info('res', `${nname(t, b)}'s own resistance (25 + 25 a million people)`, 'people', st.res[b], { unit: 'qty' }),
+    info('target', 'Leverage it drifts toward (of 1,000)', 'trend', st.target(bi, b), { unit: 'qty' }),
+    info('adv', 'Advantage over the strongest of its own share and other blocs (an invite needs 200)', 'scales', advantage(w, t, a, b, st), { unit: 'qty' }));
+  return { id, title: `Leverage of ${nname(t, a)} over ${nname(t, b)}`, icon: 'diplomacy', unit: 'qty', value: v, sum: false, lines,
+    hint: 'Leverage drifts 2% of the gap a week toward 1,000 x generation / (own resistance + every bloc\'s generation); set at month ends.',
     links: [`relations:${nid(t, a)}:${nid(t, b)}`] };
 }
 
-void clamp;
 export const EXPLAIN = { voice, mood, wants, campaign, enactsuccess, enactstall, unrest, lawstep, relations, pull, ...MOVEMENT_EXPLAIN };

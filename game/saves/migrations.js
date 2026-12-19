@@ -55,6 +55,21 @@ export function restrideLines(world) {
   return done;
 }
 
+/**
+ * retireUnions(world) -> names changed. A save from before Power Blocs (no diplo.blocs) may hold two-nation customs unions (agreement level 3,
+ * diplo.union leaders) and the old sway matrix: every level-3 agreement drops to a trade agreement (level 2), diplo.union is reset to -1 (no blocs
+ * exist yet; the month end recomputes it) and sway goes. fillMissing then adds blocs, leverage, blocCooldown and declined. design/unrest-diplomacy.md.
+ */
+export function retireUnions(world) {
+  const D = world.diplo;
+  if (!D || D.blocs !== undefined) return [];
+  const done = [];
+  if (D.agree) { for (let i = 0; i < D.agree.length; i++) if (D.agree[i] === 3) { D.agree[i] = 2; if (!done.includes('diplo.agree')) done.push('diplo.agree'); } }
+  if (D.union) { D.union.fill(-1); done.push('diplo.union'); }
+  if (D.sway !== undefined) { delete D.sway; done.push('diplo.sway'); }
+  return done;
+}
+
 /** Law steps before the 19 Dec 2026 rework, by law group: old step -> new step. Welfare: Workhouses -> Poor Laws, Relief
  *  insurance -> Old Age Pension; Migration: Assisted passage -> No Migration Controls; Free Speech: Press bureau, Licensed
  *  press, Free press -> Censorship, Right of Assembly, Protected Speech (Outlawed Dissent is new at 0). */
@@ -203,7 +218,7 @@ export function fillMissing(world, fresh) {
     const [sec, k] = path.split('.');
     if (world[sec]?.[k] === undefined) throw new SaveError(`This save is damaged: ${path} is missing.`, 'damaged');
   }
-  const filled = [...remapLaws19Dec(world), ...remapGroups19Dec(world), ...restrideLines(world).map((x) => `restride:${x}`)];
+  const filled = [...retireUnions(world), ...remapLaws19Dec(world), ...remapGroups19Dec(world), ...restrideLines(world).map((x) => `restride:${x}`)];
   for (const [sec, val] of Object.entries(fresh)) {
     if (val === undefined) continue;
     if (!(sec in world) || world[sec] === undefined) { world[sec] = val; filled.push(sec); continue; }

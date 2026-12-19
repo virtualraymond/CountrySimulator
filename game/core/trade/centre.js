@@ -10,11 +10,15 @@ import { HOLDER } from '../money.js';
 import { initFirm } from '../finance/firms.js';
 import { normShares } from '../finance/shares.js';
 import { ensureStaff } from '../labour/market.js';
+import { BLOC } from '../politics/consts.js';
 
 export const TRADE_CENTRE = 'trade_centre';
 // Goods units a week (into plus out of the state) one level handles. Scaling constant, not Victoria 3's (its 10 trade capacity
 // per level would need about 2,900 levels here): fitted so the 1836 start needs about the levels the nine old centres had.
 export const UNITS_PER_LEVEL = 4800;
+/** perLevel(world, nation) -> goods units a week one level handles: UNITS_PER_LEVEL, 25% more in the states of an active Power Bloc's leader
+ *  (V3 identity_trade_league state_trade_capacity_mult 0.25; world.diplo.union[n] === n marks a leader of a bloc of 2+ members). */
+export const perLevel = (world, nation) => UNITS_PER_LEVEL * (nation >= 0 && world.diplo?.union?.[nation] === nation ? 1 + BLOC.TRADE_CAPACITY : 1);
 export const SPARE = 0.1;               // V3: shrink once 10% of the capacity is unused
 
 /** isFixedType(type) -> the type is never built, idled or demolished by anyone. */
@@ -38,8 +42,8 @@ export function stateTrade(world) {
 }
 
 /** resized(cap, units) -> the new capacity: up to the trade at once, down only once over SPARE of it is unused, to 10% spare. */
-export function resized(cap, units) {
-  const need = units / UNITS_PER_LEVEL;
+export function resized(cap, units, per = UNITS_PER_LEVEL) {
+  const need = units / per;
   if (need > cap) return need;
   if (need < cap * (1 - SPARE)) return need / (1 - SPARE);
   return cap;
@@ -77,7 +81,7 @@ export function ensureCentres(world, tables) {
   for (let s = 0; s < nS; s++) {
     if (have[s] >= 0) { owned(world, world.buildings[have[s]]); continue; }
     const b = world.buildings.length;
-    const bd = makeBuilding(tables, { id: `${tables.states.rows[s].id}:${TRADE_CENTRE}`, type: TRADE_CENTRE, state: s, capacity: units[s] / UNITS_PER_LEVEL });
+    const bd = makeBuilding(tables, { id: `${tables.states.rows[s].id}:${TRADE_CENTRE}`, type: TRADE_CENTRE, state: s, capacity: units[s] / perLevel(world, world.states.nation[s]) });
     world.buildings.push(bd);
     initFirm(world, tables, b);
     if (world.fiscal) bd.profitMonth = 0;
@@ -95,7 +99,7 @@ export function sizeCentres(ctx) {
   const units = stateTrade(world);
   for (const bd of world.buildings) {
     if (bd.type !== TRADE_CENTRE || bd.closed) continue;
-    const cap = resized(bd.capacity, units[bd.state]);
+    const cap = resized(bd.capacity, units[bd.state], perLevel(world, world.states.nation[bd.state]));
     if (cap !== bd.capacity) setCapacity(world, bd, cap);
   }
 }
@@ -124,5 +128,5 @@ export function tradeView(world, tables, s) {
     p[dir] += q; partners.set(key, p);
   }
   const big = (a, b) => (b.in + b.out) - (a.in + a.out);
-  return { units, need: units / UNITS_PER_LEVEL, goods: [...goods.values()].sort(big), partners: [...partners.values()].sort(big) };
+  return { units, need: units / perLevel(world, world.states.nation[s]), goods: [...goods.values()].sort(big), partners: [...partners.values()].sort(big) };
 }

@@ -1,6 +1,6 @@
 // Diplomacy (P9 U8; specs/P9-screens.md s.8 T19, design ui_screens.md s.15), in Victoria 3's nation-panel shape: a head plate
 // (our average standing, then tiles for the largest economy, agreements, tariff wars and your bloc), two tabs (Nations, Moves),
-// and one sortable row per nation that unfolds into its card: credit phase, agreements, sway, their answer, money between you,
+// and one sortable row per nation that unfolds into its card: credit phase, agreements, leverage, their answer, money between you,
 // intentions, private plans, its relations with the others, recent moves and the pact buttons. Relations are P5 `relations`
 // (NN, −100..100) with the word and signed number (VL --rel-*: Hostile < −40 ≤ Cool < −10 ≤ Neutral < 30 ≤ Cordial < 60 ≤ Friendly).
 // Agreements go to P5-politics `proposeAgreement { to, kind }`; embargo to P2 `override { kind: 'embargo' }`.
@@ -60,30 +60,86 @@ export function relMini(v) {
   return `<span class="chip rel rel-${b.k}" title="${esc(`${b.word}: relations ${relSigned(v)}`)}"><b class="ar">${b.ar}</b>${relSigned(v)}</span>`;
 }
 
-const sayIg = (p, w, igName) => `${igName(p.id)} ${w} (${p.v > 0 ? '+' : MINUS}${num(Math.abs(p.v), 2)})`;
+const f1 = (v) => `${v >= 0 ? '+' : MINUS}${num(Math.abs(Math.round(v * 10) / 10), 1)}`;
 
 /**
- * answerHtml(ans, igName) -> the nation's answer to a proposal once relations pass its line, one line with the score in its hover:
- * its Interests' clout x (stance on Free trade - stance on its own tariff law); accept iff the sum is 0 or more.
+ * answerLines(ans, igName) -> the hover lines that add up to the score (V3 trade privilege article, giving and receiving the cut, the economic
+ * system, the Interest Groups). Pure.
  */
-export function answerHtml(ans, igName = (x) => x) {
-  if (!ans || !Number.isFinite(ans.score)) return '';
-  const yes = ans.score >= 0;
-  const parts = (ans.parts ?? []).filter((p) => Math.abs(p.v) >= 0.005);
-  const pos = parts.filter((p) => p.v > 0).sort((a, b) => b.v - a.v).slice(0, 2), neg = parts.filter((p) => p.v < 0).sort((a, b) => a.v - b.v).slice(0, 2);
-  const why = [...pos.map((p) => sayIg(p, 'want freer trade', igName)), ...neg.map((p) => sayIg(p, 'want their tariffs kept', igName))].join('; ');
-  const tip = ans.freeTrade ? `Once relations reach a proposal's line they accept: their tariff law is already Free Trade, so no Interest Group objects.`
-    : `Once relations reach a proposal's line: score ${yes ? '+' : MINUS}${num(Math.abs(ans.score), 2)}${why ? `: ${why}` : ''}. They accept when the score is 0 or more.`;
-  const ok = ans.freeTrade || yes;
-  return `<p class="ig-row" title="${esc(tip)}">${icon(ok ? 'check' : 'cross')}<span class="tn tn-${ok ? 'pos' : 'neg'}">Their answer: ${ok ? 'accepts' : 'refuses'}</span></p>`;
+export function answerLines(ans, igName = (x) => x) {
+  const side = (name, x) => [`${name}: V3 starting score ${f1(x.base)}`, `${name}: relative GDP ${f1(x.gdp)}`, `${name}: trade between you, against the smaller economy ${f1(x.trade)}`];
+  const groups = (ans.parts ?? []).filter((p) => Math.abs(p.v) >= 0.005).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).map((p) => `${igName(p.id)}: Voice x stance on free trade x 12.5 ${f1(p.v)}`);
+  return [...side('Giving the cut', ans.give), ...side('Receiving the cut', ans.receive),
+    `One side has a Planned economy: ${f1(ans.econ)}`, `Interest Groups: ${f1(ans.groups)}`, ...groups.map((x) => `  ${x}`),
+    `Score ${f1(ans.score)}: they accept at 0 or more`];
 }
 
-/** swayHtml(sway, nid) -> "Sway: yours over them N · theirs over you M"; the Power Bloc line is in the hover. */
-export function swayHtml(sway, nid, meId = null) {
-  const o = sway.over?.[nid], u = sway.under?.[nid], line = sway.orbit ?? 60;
-  if (!Number.isFinite(o) || !Number.isFinite(u)) return '';
-  const part = (v, ex) => `<span class="num${v >= line ? ' tn tn-warn' : ''}${ex ? ` ex" data-explain="${esc(ex)}" tabindex="0` : ''}">${v >= line ? icon('crown', { size: 12 }) : ''}${esc(num(v, 0))}</span>`;
-  return `<p class="ig-row" title="${esc(`Sway is out of 100; a nation at ${num(line, 0)} or more is in the other's Power Bloc.`)}">${icon('crown')}Sway: yours over them ${part(o, meId ? `pull:${meId}:${nid}` : null)} · theirs over you ${part(u, meId ? `pull:${nid}:${meId}` : null)}</p>`;
+/** answerHtml(ans, igName) -> the nation's answer to a trade agreement once relations pass its line, with the score parts in its hover. */
+export function answerHtml(ans, igName = (x) => x) {
+  if (!ans || !Number.isFinite(ans.score) || !ans.give) return '';
+  const ok = ans.score >= 0;
+  const tip = `Once relations reach the proposal's line:\n${answerLines(ans, igName).join('\n')}`;
+  return `<p class="ig-row" title="${esc(tip)}">${icon(ok ? 'check' : 'cross')}<span class="tn tn-${ok ? 'pos' : 'neg'}">Their answer: ${ok ? 'accepts' : 'refuses'} (${esc(f1(ans.score))})</span></p>`;
+}
+
+/** leverageLines(l) -> the hover lines of the player's leverage over a nation: the generation terms, then what it is set against. Pure. */
+export function leverageLines(l) {
+  const g = l.gen;
+  return [...(g ? [`Every bloc over every nation: ${f1(g.base)}`, `A member: ${f1(g.member)}`, `Dependence ${num(g.depValue, 1)} of 5 x 200: ${f1(g.dep)}`, `Borders your leader: ${f1(g.border)}`,
+    `Trade agreement with you: ${f1(g.agreement)}`, `x ${num(g.mult, 2)} for your bloc's cohesion = generation ${num(g.total, 0)}`] : []),
+  `Leverage ${num(l.value, 0)} of 1,000, drifting toward ${num(l.target, 0)}; their own share ${num(l.own, 0)} (resistance ${num(l.resistance, 0)})`,
+  `Advantage over the strongest rival ${f1(l.advantage)}: an invite needs 200`];
+}
+
+/** leverageHtml(blocs, nid, meId) -> "Leverage: yours over them N (advantage A)" with the generation lines on hover, and the nation's bloc. '' without a bloc view. Pure. */
+export function leverageHtml(B, nid, meId = null) {
+  if (!B) return '';
+  const l = B.leverage?.[nid], of = B.of?.[nid];
+  const bits = [];
+  if (l) bits.push(`${icon('crown')}<span>Leverage over them</span> <span class="num ex${l.advantage >= 200 ? ' tn tn-pos' : ''}" data-explain="pull:${esc(meId)}:${esc(nid)}" tabindex="0" title="${esc(leverageLines(l).join('\n'))}">${esc(num(l.value, 0))}</span> <small class="lw-dim">advantage ${esc(f1(l.advantage))}</small>`);
+  if (of) bits.push(`${icon('flag', { size: 13 })}<span title="${esc('The Power Bloc this nation belongs to (a Trade League)')}">in the bloc of ${esc(of === meId ? 'yours' : of)}</span>`);
+  return bits.length ? `<p class="ig-row">${bits.join(' · ')}</p>` : '';
+}
+
+const FORM_WHY = { decentralized: 'no government', in_bloc: 'you are in a bloc already', minor: 'your GDP is not above the average of the nations', cooldown: 'you formed or tried to form one within 24 months' };
+const LEAVE_WHY = { not_member: 'you are in no bloc', cooldown: 'you joined less than 6 months ago', leverage: 'the leader\'s leverage advantage over you is over 30' };
+
+/** cohesionLines(b) -> the hover lines of the bloc's cohesion target (V3 identity_trade_league), adding up to the target. Pure. */
+export function cohesionLines(b) {
+  const p = b.targetParts ?? {};
+  return [`Starting level: ${f1(p.base)}`, `Goods short in the leader's capital (${p.nShort}): ${f1(p.short)}`, `Goods whose top producer is a member (${p.nTop}) x 3: ${f1(p.top)}`,
+    `Share of the continent's GDP (${num((p.share ?? 0) * 100, 0)}%) x 50: ${f1(p.gdp)}`, `Worst relation of a member with the leader (${num(p.worstRel, 0)}): ${f1(p.relations)}`,
+    `Worst member dependence on the leader (${num(p.worstDep, 1)} of 5, 3.5 is neutral): ${f1(p.dependence)}`, `Members x -1: ${f1(p.members)}`,
+    `Target ${num(b.target, 0)} (cohesion now ${num(b.cohesion, 0)}, moving 1 a week)`];
+}
+
+/** mandateLines(b) -> the hover lines of the mandate progress. Pure. */
+export function mandateLines(b) {
+  const r = b.rate;
+  return [`Rank ${r.rank}: ${num(Math.max(1, 6 - r.rank), 0)} a week`, `${r.major} major members x 5, ${r.minor} minor x 2`, `x ${num(r.mult, 2)} for the cohesion level`,
+    `= ${num(r.weekly, 1)} a week; ${num(b.need, 0)} makes a mandate, at most ${b.maxMandates} held`, b.active ? '' : 'Inactive: a bloc needs 2 members'].filter(Boolean);
+}
+
+/**
+ * blocPanelHtml(B, nameOf) -> the standing panel of the player's Power Bloc (Trade League): the bloc with its cohesion (target terms on hover), members,
+ * mandates and the Leave button; or the Form button with the reason it is unavailable. Pure.
+ */
+export function blocPanelHtml(B, nameOf = (x) => x) {
+  if (!B?.me) return '';
+  const m = B.me, b = m.bloc;
+  if (!b) {
+    const why = m.form ? FORM_WHY[m.form] ?? m.form : null;
+    return `<div class="dp-bloc"><button type="button" class="dp-form${why ? ' dp-low' : ''}" ${attrs({ disabled: !!why, title: why ? `Form a Trade League: ${why}` : 'Form a Trade League (Power Bloc): members trade tariff-free, outsiders face your tariff, your trade centres handle 25% more. It is active once a second nation joins.' })}>${icon(why ? 'lock' : 'crown')}Form a Trade League${why ? ` <small>${esc(why)}</small>` : ''}</button></div>`;
+  }
+  const lead = m.leads, lv = m.leave;
+  const leaveWhy = lv?.reason ? (lv.reason === 'leverage' ? `${LEAVE_WHY.leverage} (${f1(lv.advantage)})` : LEAVE_WHY[lv.reason] ?? lv.reason) : null;
+  const members = b.members.map((x) => esc(nameOf(x))).join(', ');
+  return `<div class="dp-bloc">`
+    + `<p class="ig-row" title="${esc(`A Trade League (V3 Power Bloc). ${b.active ? 'Active: members trade tariff-free and the leader\'s trade centres handle 25% more.' : 'Inactive until a second nation joins: no customs union, no leader bonus, no mandates.'}`)}">${icon('crown')}<b>${lead ? 'Your Trade League' : `Trade League of ${esc(nameOf(b.leader))}`}</b> <small class="lw-dim">${b.active ? `rank ${esc(String(b.rank))}` : 'inactive'} · ${esc(members)}</small></p>`
+    + `<p class="ig-row" title="${esc(cohesionLines(b).join('\n'))}">${icon('gauge')}<span>Cohesion</span> <span class="num tn tn-${b.cohesion >= 60 ? 'pos' : b.cohesion >= 40 ? 'info' : 'warn'}">${esc(num(b.cohesion, 0))}</span> <small class="lw-dim">heading to ${esc(num(b.target, 0))}</small></p>`
+    + `<p class="ig-row" title="${esc(mandateLines(b).join('\n'))}">${icon('scroll')}<span>Mandates</span> <span class="num">${esc(String(b.mandates))} of ${esc(String(b.maxMandates))}</span> <small class="lw-dim">${esc(num(b.progress, 0))} of ${esc(num(b.need, 0))}</small></p>`
+    + `<button type="button" class="dp-leave${leaveWhy ? ' dp-low' : ''}" ${attrs({ disabled: !!leaveWhy, title: leaveWhy ? `Leave: ${leaveWhy}` : lead ? 'Disband your Trade League: every member goes.' : 'Leave the Trade League.' })}>${icon(leaveWhy ? 'lock' : 'close')}${lead ? 'Disband the bloc' : 'Leave the bloc'}${leaveWhy ? ` <small>${esc(leaveWhy)}</small>` : ''}</button>`
+    + `</div>`;
 }
 
 /** relListHtml(ids, names, rel, n, hide) -> nation n's relations with every other nation, one compact chip each (the old matrix row). */
@@ -128,7 +184,7 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
     + (self || bare ? '' : dpKv('diplomacy', 'Relations', relChip(r, `relations:${ids[me]}:${nid}`)))
     + dpKv('bank', 'Credit', `${phHtml} ${icon('gauge', { size: 13 })}${value(conf?.[m], 'qty', { icon: null, explain: `conf:${nid}` })}`, 'Credit phase and bank confidence')
     + dpKv('scroll', 'Agreements', agLine)
-    + (self || !ag?.sway ? '' : swayHtml(ag.sway, nid, ids[me]))
+    + (self || !ag?.blocs ? '' : leverageHtml(ag.blocs, nid, ids[me]))
     + (self || bare || !ag?.answers ? '' : answerHtml(ag.answers[m], igName))
     + (self ? '' : debtsHtml(debts))
     + (self ? '' : embassyHtml(emb))
@@ -136,7 +192,7 @@ export function nationCardHtml({ ids, names, me, m, rel, phase, conf, moves, ctx
     + (ag?.intents ? intentionsHtml(ag.intents[m], tables) : '')
     + (self ? '' : (() => {   // private plans visible to pact partners only; the AI keeps no plan record to show yet
       const k = ag?.list?.find((x) => x.nation === nid)?.kind;
-      return `<p class="ig-row" title="${esc('Plans are shared with Trade Agreement partners only.')}">${lockChip(k === 'pact' || k === 'union' ? 'Private plans: not shared yet' : 'Private plans: hidden')}</p>`;
+      return `<p class="ig-row" title="${esc('Plans are shared with Trade Agreement partners only.')}">${lockChip(k === 'pact' ? 'Private plans: not shared yet' : 'Private plans: hidden')}</p>`;
     })())
     + `<div class="vp-kv dp-rel-h">${icon('flag', { size: 14 })}<span class="k">Their relations</span></div>${relListHtml(ids, names, rel, m, hide)}`
     + `<div class="vp-kv dp-rel-h">${icon('log', { size: 14 })}<span class="k">Recent moves</span></div>${movesHtml}${acts}</article>`;
@@ -343,14 +399,15 @@ function plateHtml(ctx, ids, rel, hide, nameOf) {
   const big = b ? `<span class="chip rel rel-${b.k}"><b class="ar">${b.ar}</b>${b.word} · ${relSigned(avg)}</span>` : '<span class="na">—</span>';
   const held = (ag?.list ?? []).filter((x) => x.kind || x.ally), wars = ag?.wars ?? [];
   const hg = hegemonText(ag?.hegemon, nameOf, ids[me]);
-  const bloc = ag?.sway?.over ? others.filter((m) => ag.sway.over[ids[m]] >= (ag.sway.orbit ?? 60)).length : null;
+  const bl = ag?.blocs?.me?.bloc ?? null;
   const tiles = [
     vpTile(hg?.warn ? 'warning' : 'crown', esc(hg?.word ?? '—'), hg?.label ?? 'largest economy', hg?.tip ?? 'The continent\'s largest economy, and the hegemon rule.', hg?.warn ? 'warn' : ''),
-    vpTile('scroll', esc(num(held.length, 0)), 'agreements', 'Treaties, trade agreements, unions, guarantees and alliances you hold'),
+    vpTile('scroll', esc(num(held.length, 0)), 'agreements', 'Treaties, trade agreements, guarantees and alliances you hold'),
     vpTile('barred-gate', esc(num(wars.length, 0)), 'tariff wars', 'Tariff wars you are fighting', wars.length ? 'neg' : ''),
-    bloc == null ? '' : vpTile('diplomacy', esc(num(bloc, 0)), 'in your bloc', `Nations your sway over reaches ${num(ag.sway.orbit ?? 60, 0)} of 100: they sit in your Power Bloc`),
+    !ag?.blocs ? '' : vpTile('crown', esc(bl ? num(bl.members.length, 0) : '—'), bl ? 'in your bloc' : 'no Power Bloc', bl ? `Members of the Trade League you belong to (${bl.active ? 'active' : 'inactive: needs a second member'}); cohesion ${num(bl.cohesion, 0)}` : 'You belong to no Trade League: form one below when your GDP is above the average'),
   ].filter(Boolean);
-  return vpHead({ ic: 'diplomacy', big, label: 'average relations', tip: 'Average of your relations with the other nations. Relations run from −100 to +100: Hostile below −40, Cool below −10, Neutral below 30, Cordial below 60, Friendly from 60.' }, tiles);
+  const blocHtml = blocPanelHtml(ag?.blocs, nameOf);
+  return vpHead({ ic: 'diplomacy', big, label: 'average relations', tip: 'Average of your relations with the other nations. Relations run from −100 to +100: Hostile below −40, Cool below −10, Neutral below 30, Cordial below 60, Friendly from 60.' }, tiles) + blocHtml;
 }
 
 function nationsHtml(ctx, ids, names, rel, hide, snap) {
@@ -478,6 +535,10 @@ export function mount(target, ctx) {
     if (im && !im.disabled) { ctxRef.send({ kind: 'improveRelations', args: { to: im.dataset.to } }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
     const rc = e.target.closest('.dp-recall');
     if (rc) { ctxRef.send({ kind: 'recallEmbassy', args: { to: rc.dataset.to } }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
+    const fm = e.target.closest('.dp-form');
+    if (fm && !fm.disabled) { ctxRef.send({ kind: 'formBloc', args: {} }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
+    const lb = e.target.closest('.dp-leave');
+    if (lb && !lb.disabled) { ctxRef.send({ kind: 'leaveBloc', args: {} }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
     const cl = e.target.closest('.dp-claim');
     if (cl) { claimDialog(cl.dataset.to); return; }
     const em = e.target.closest('.dp-emb');

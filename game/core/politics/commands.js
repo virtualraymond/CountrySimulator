@@ -8,6 +8,7 @@ import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory, addUnrest } f
 import { odds, newCampaign, stanceGains } from './campaigns.js';
 import { composeOut } from './unrest.js';
 import { movementById, setAction } from './movements.js';
+import { checkForm, checkInvite, checkAsk, checkLeave, formBloc, invite, askToJoin, leaveBloc } from './blocs.js';
 import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS, checkClaim, addClaim, checkEmbassy, openEmbassy, endEmbassy } from './diplomacy.js';
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
@@ -127,7 +128,7 @@ export const COMMANDS = {
   /** decree { lawGroup, step }: only from an L03 C / L07 C card, which apply their step themselves (R9). */
   decree(ctx, cmd) { reject(ctx, cmd, 'no_card'); },
 
-  /** proposeAgreement { to, kind }: treaty | pact | union | guarantee | alliance. */
+  /** proposeAgreement { to, kind }: treaty | pact | guarantee | alliance. */
   proposeAgreement(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const m = ctx.tables.nations.index.get(cmd.args?.to), kind = cmd.args?.kind;
@@ -135,6 +136,42 @@ export const COMMANDS = {
     const code = checkPropose(ctx, n, m, kind);
     if (code) return reject(ctx, cmd, code);
     answerProposal(ctx, n, m, kind);
+  },
+
+  /** formBloc: found a Trade League (Power Bloc, V3 power_bloc_identities). Rejects: decentralized, in_bloc, minor (GDP not above the average), cooldown (24 months). */
+  formBloc(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const code = checkForm(ctx, n);
+    if (code) return reject(ctx, cmd, code);
+    formBloc(ctx, n);
+  },
+
+  /** inviteToBloc { target }: the leader invites a nation; it answers at once by inviteScore. Rejects: see checkInvite. */
+  inviteToBloc(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const t = ctx.tables.nations.index.get(cmd.args?.target);
+    if (t === undefined) return reject(ctx, cmd, 'bad_args');
+    const code = checkInvite(ctx, n, t);
+    if (code) return reject(ctx, cmd, code);
+    invite(ctx, n, t);
+  },
+
+  /** askToJoin { leader }: ask a bloc leader for a place; it answers at once by askScore. Rejects: see checkAsk. */
+  askToJoin(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const L = ctx.tables.nations.index.get(cmd.args?.leader);
+    if (L === undefined) return reject(ctx, cmd, 'bad_args');
+    const code = checkAsk(ctx, n, L);
+    if (code) return reject(ctx, cmd, code);
+    askToJoin(ctx, n, L);
+  },
+
+  /** leaveBloc: leave the Power Bloc (the leader leaving disbands it). Rejects: not_member, cooldown (joined under 6 months ago), leverage (the leader's advantage over you is over 30). */
+  leaveBloc(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const code = checkLeave(ctx, n);
+    if (code) return reject(ctx, cmd, code);
+    leaveBloc(ctx, n);
   },
 
   /** improveRelations { to }: V3 Improve relations, a one-sided embassy a -> to (core/politics/diplomacy.js runEmbassies). Rejects:
@@ -165,7 +202,7 @@ export const COMMANDS = {
     if (m === undefined || m === n || !KINDS.includes(kind)) return reject(ctx, cmd, 'bad_args');
     const i = n * nN + m;
     const has = kind === 'guarantee' ? D.ally[i] === 1 || D.ally[m * nN + n] === 1 : kind === 'alliance' ? D.ally[i] === 2
-      : D.agree[i] === ['treaty', 'pact', 'union'].indexOf(kind) + 1;
+      : D.agree[i] === ['treaty', 'pact'].indexOf(kind) + 1;
     if (!has) return reject(ctx, cmd, 'none');
     if (kind === 'guarantee' && D.ally[i] !== 1) cancelAgreement(ctx, m, n, kind);
     else cancelAgreement(ctx, n, m, kind);

@@ -2,18 +2,16 @@
 // Phase 10 (REVIEW-W2 item 8). Read-only: numbers from world.diplo / world.politics / world.verdict and exported helpers
 // (diplomacy.aiAccepts, groups.stance, laws.lawInfo / lawRow, verdict.WEIGHTS).
 //
-//   answer:<a>:<b>:<kind>  how nation b answers a's proposal of `kind` (treaty, pact, union, guarantee, alliance):
-//                          the rule of P5-politics s.10.3 (aiAccepts): relations of b toward a at least the kind's bar,
-//                          and the Voice-weighted tariff stance of b's groups (free trade against b's own tariff law)
-//                          at least 0. Value: the word yes / no. Information lines (sum: false).
+//   answer:<a>:<b>:<kind>  how nation b answers a's proposal of `kind` (treaty, pact, guarantee, alliance):
+//                          the rule of design/unrest-diplomacy.md (aiAccepts): relations of b toward a at least the kind's bar,
+//                          and for a trade agreement V3's privilege score (answerScore) at least 0. Value: the word yes / no. Information lines (sum: false).
 //   gap:<n>                Verdict gap: n's total minus its rival's (the leader; for the leader, the runner-up), as the
 //                          six weighted measure differences (Σ weight_k x (n_k - rival_k)) + the early-end cap residual.
 
 import { line, info, ledger, idx } from './lines.js';
-import { G, NG, NLG, L, DIPLO } from '../../core/politics/consts.js';
-import { stance } from '../../core/politics/groups.js';
-import { lawInfo, lawRow } from '../../core/politics/laws.js';
-import { aiAccepts, KINDS } from '../../core/politics/diplomacy.js';
+import { G, NG, DIPLO, ANSWER } from '../../core/politics/consts.js';
+import { lawInfo } from '../../core/politics/laws.js';
+import { aiAccepts, answerScore, KINDS } from '../../core/politics/diplomacy.js';
 import { WEIGHTS } from '../../core/progress/verdict.js';
 
 const nid = (t, n) => t.nations.rows[n].id;
@@ -31,16 +29,19 @@ function answer(env, args, id) {
   if (!KINDS.includes(kind)) throw new Error(`explain answer: unknown agreement "${kind}" (${KINDS.join(', ')})`);
   const nN = w.dims.nNations, rel = w.diplo.rel[b * nN + a], bar = DIPLO.THRESH[kind];
   const lines = [info('rel', `Relations of ${t.nations.rows[b]?.name ?? nid(t, b)} toward ${t.nations.rows[a]?.name ?? nid(t, a)} (needs ${bar} or more)`, 'diplomacy', rel, { unit: 'qty', link: `relations:${nid(t, b)}:${nid(t, a)}` })];
-  const infoL = lawInfo(t);
-  let sum = 0;
-  if (infoL) {
-    const free = lawRow(infoL, L.TARIFF, 0), own = lawRow(infoL, L.TARIFF, w.politics.law[b * NLG + L.TARIFF]);
+  const trade = kind === 'treaty' || kind === 'pact';
+  if (trade && lawInfo(t)) {
+    const s = answerScore(w, t, b, a), f = (v) => `${v >= 0 ? '+' : ''}${Math.round(v * 10) / 10}`;
+    const p = (k, name, side) => [info(`${k}_base`, `${name}: V3's starting score`, 'scales', side.base, { unit: 'qty' }),
+      info(`${k}_gdp`, `${name}: the bigger economy of the two (asker's against theirs)`, 'trend', side.gdp, { unit: 'qty' }),
+      info(`${k}_trade`, `${name}: the trade between you, against the smaller economy`, 'trade', side.trade, { unit: 'qty' })];
+    lines.push(...p('give', 'Giving the cut', s.give), ...p('receive', 'Receiving the cut', s.receive));
+    lines.push(info('econ', 'Exactly one side has a Planned economy (-50)', 'scales', s.econ, { unit: 'qty' }));
     for (let g = 0; g < NG; g++) {
-      const c = w.politics.clout[b * NG + g], d = stance(w, t, b, g, free) - stance(w, t, b, g, own), v = c * d;
-      sum += v;
-      lines.push(info(`g_${G[g]}`, `${GROUP_LABEL[G[g]] ?? G[g]}: Clout ${Math.round(100 * c)}% x stance on freer trade ${d >= 0 ? '+' : ''}${d}`, 'people', v, { unit: 'qty' }));
+      const c = w.politics.clout[b * NG + g];
+      lines.push(info(`g_${G[g]}`, `${GROUP_LABEL[G[g]] ?? G[g]}: Clout ${Math.round(100 * c)}% x stance on freer trade, x ${ANSWER.GROUPS}`, 'people', s.groupParts[g], { unit: 'qty' }));
     }
-    lines.push(info('stance', 'Groups\' weighted stance on freer trade (needs 0 or more)', 'scales', sum, { unit: 'qty' }));
+    lines.push(info('score', `Total (needs 0 or more; groups ${f(s.groups)})`, 'scales', s.score, { unit: 'qty' }));
   }
   const yes = aiAccepts({ world: w, tables: t }, b, a, kind);
   const human = w.setup?.player === b;

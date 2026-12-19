@@ -1,0 +1,66 @@
+// Power Bloc desk (design/unrest-diplomacy.md "Power Blocs are V3's Trade League"): an AI nation uses the player's commands and the player's checks
+// and scores (politics/blocs.js), monthly. In order: a member leaves when allowed and its invite-accept score for its own bloc has fallen under 0;
+// a nation that can form a bloc forms one; a leader invites every nation whose invite would be accepted (largest leverage advantage first); a nation
+// outside any bloc asks the best leader whose answer would be yes and whose invite it would itself accept (score 10 or more). Nations the player
+// plays are neither invited nor asked: they answer by their own commands. Every act records a reason (cabinet desk).
+
+import { BLOC } from '../politics/consts.js';
+import { decentralized } from '../politics/diplomacy.js';
+import { blocOf, blocLed, checkForm, checkInvite, checkAsk, checkLeave, inviteScore, askScore, advantage } from '../politics/blocs.js';
+import { aiReason } from './reasons.js';
+import { issue, nid } from './util.js';
+
+/** cost(ctx, n) -> work units of one run. */
+export const cost = (ctx) => (ctx.world.diplo?.blocs && ctx.world.politics ? 1 + ctx.world.dims.nNations : 0);
+
+/** run(ctx, n) -> work units used. */
+export function run(ctx, n) {
+  const { world, tables } = ctx, D = world.diplo, ai = world.ai, nN = world.dims.nNations;
+  if (!D?.blocs || !world.politics || decentralized(tables, n)) return 0;
+  let units = 1;
+  const mine = blocOf(D, n);
+  if (mine && mine.leader !== n) {
+    const s = inviteScore(world, tables, mine.leader, n);
+    if (s && s.score < 0 && !checkLeave(ctx, n) && issue(ctx, n, 'leaveBloc', {})) {
+      aiReason(ctx, n, 'cabinet', 'bloc_leave', { target: { type: 'nation', id: nid(tables, mine.leader) }, amount: s.score,
+        because: [{ factor: 'leverage', value: s.parts.leverage }, { factor: 'bloc_cohesion', value: s.parts.bloc }, { factor: 'own_cohesion', value: s.parts.own }] });
+    }
+    return units;
+  }
+  if (!mine && !checkForm(ctx, n)) {
+    if (issue(ctx, n, 'formBloc', {})) aiReason(ctx, n, 'cabinet', 'bloc_form', { amount: 1, because: [{ factor: 'cooldown_weeks', value: BLOC.FORMATION_WEEKS }] });
+    return units;
+  }
+  const led = blocLed(D, n);
+  if (led) {
+    const list = [];
+    for (let t = 0; t < nN; t++) {
+      units++;
+      if (!ai.isAI[t] || checkInvite(ctx, n, t)) continue;
+      const s = inviteScore(world, tables, n, t);
+      if (s.score >= BLOC.ACCEPT) list.push({ t, s, adv: advantage(world, tables, n, t) });
+    }
+    list.sort((a, b) => b.adv - a.adv || a.t - b.t);
+    for (const { t, s, adv } of list) {
+      if (issue(ctx, n, 'inviteToBloc', { target: nid(tables, t) })) {
+        aiReason(ctx, n, 'cabinet', 'bloc_invite', { target: { type: 'nation', id: nid(tables, t) }, amount: s.score,
+          because: [{ factor: 'leverage_advantage', value: adv }, { factor: 'accept_score', value: s.score }] });
+      }
+    }
+    return units;
+  }
+  if (!mine) {
+    let best = null;
+    for (let L = 0; L < nN; L++) {
+      units++;
+      if (L === n || !ai.isAI[L] || !blocLed(D, L) || checkAsk(ctx, n, L)) continue;
+      const a = askScore(world, tables, L, n), i = inviteScore(world, tables, L, n);
+      if (a.score >= BLOC.ACCEPT && i.score >= BLOC.ACCEPT && (!best || i.score > best.i.score)) best = { L, a, i };
+    }
+    if (best && issue(ctx, n, 'askToJoin', { leader: nid(tables, best.L) })) {
+      aiReason(ctx, n, 'cabinet', 'bloc_ask', { target: { type: 'nation', id: nid(tables, best.L) }, amount: best.i.score,
+        because: [{ factor: 'own_accept_score', value: best.i.score }, { factor: 'leader_accept_score', value: best.a.score }] });
+    }
+  }
+  return units;
+}

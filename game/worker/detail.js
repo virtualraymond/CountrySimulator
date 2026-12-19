@@ -50,6 +50,7 @@ import { meta as popMeta } from '../core/pop/state.js';
 import { regionProspects, pushOf, sailWeeks, yearOf } from '../core/pop/abroad.js';
 import { LAW, MIRROR, LG_IDS, DIPLO, G as IG_IDS_C, NLG, L, WAGE_TARGET } from '../core/politics/consts.js';
 import { seaRoute } from '../core/trade/overseas.js';
+import { blocsView } from './blocview.js';
 import { claimPower, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf, checkPropose } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
@@ -647,7 +648,7 @@ function preview(env, args) {
 
 /**
  * agreements(env) -> bible Screens s.7 Agreements panel and the tariff-war risk line, for the player's nation:
- *   list  [{ nation, kind: treaty|pact|union|null, cut (tariff cut share), ally: guarantee|alliance|null, rel }]
+ *   list  [{ nation, kind: treaty|pact|null, cut (tariff cut share), ally: guarantee|alliance|null, rel }]
  *   wars  [{ with, good, since, rounds, rel }]
  *   risk  [{ nation, share, good }]: partners selling more than DIPLO.WAR_SHARE of their exports (trade book, this
  *         year) to you, so a tariff rise or protection would start a tariff war (core/politics/diplomacy.js detectWars)
@@ -676,7 +677,7 @@ function agreements(env) {
   if (!D) return { list: [], wars: [], risk: [] };
   const nidOf = (n) => t.nations.rows[n]?.id ?? n;
   const book = (imp, exp, g) => w.trade?.book?.year?.[(imp * nN + exp) * nG + g] ?? 0;
-  const KIND = [null, 'treaty', 'pact', 'union'];
+  const KIND = [null, 'treaty', 'pact'];
   const list = [];
   for (let b = 0; b < nN; b++) {
     if (b === me) continue;
@@ -708,16 +709,14 @@ function agreements(env) {
   for (let n = 0; n < nN; n++) if (n !== top && (out[n] ?? 0) > second) second = out[n];
   const hegemon = { nation: D.hegemon >= 0 ? nidOf(D.hegemon) : null, leader: nidOf(top), share: total > 0 ? out[top] / total : 0,
     ratio: second > 0 ? out[top] / second : null, next: DIPLO.HEGEMON_NEXT, shareLine: DIPLO.HEGEMON_SHARE, bonus: DIPLO.HEGEMON };
-  // bible s.15 nation card "sway both ways": over[nid] = my sway over that nation, under[nid] = its sway over me (0..100;
-  // orbit at DIPLO.SWAY_ORBIT)
-  const sway = D.sway ? { over: {}, under: {}, orbit: DIPLO.SWAY_ORBIT } : null;
-  if (sway) for (let o = 0; o < nN; o++) if (o !== me) { sway.over[nidOf(o)] = D.sway[me * nN + o] ?? 0; sway.under[nidOf(o)] = D.sway[o * nN + me] ?? 0; }
-  // bible s.15 "each answer's score": how each nation would answer any agreement once relations pass its line
+  // Power Blocs (V3 Trade League): the player's bloc, every bloc, leverage over each nation, invite and join-request scores
+  const blocs = D.blocs ? blocsView(w, t, me) : null;
+  // bible s.15 "each answer's score": how each nation would answer a trade agreement from the player (the named parts add up to the score)
   const igIds = (t.interest_groups?.rows ?? []).map((r) => r.id);
   const answers = Array.from({ length: nN }, (_, n) => {
     if (n === me) return null;
-    const s = answerScore(w, t, n);
-    return s ? { score: s.score, freeTrade: s.freeTrade, parts: s.parts.map((v, g) => ({ id: igIds[g] ?? String(g), v })) } : null;
+    const s = answerScore(w, t, n, me);
+    return { score: s.score, freeTrade: s.freeTrade, give: s.give, receive: s.receive, econ: s.econ, groups: s.groups, parts: s.groupParts.map((v, g) => ({ id: igIds[g] ?? String(g), v })) };
   });
   // night 3 (bible s.15 Intentions): each nation's public plans: its running law campaign (lg, step, progress) and the
   // head of its State works queue (announced public works). Private investment plans stay hidden (open point 21).
@@ -743,7 +742,7 @@ function agreements(env) {
   // country panel: why each agreement cannot be proposed to each nation right now (checkPropose code, null = open)
   const proposals = {};
   for (let b = 0; b < nN; b++) { if (b === me) continue; proposals[nidOf(b)] = {}; for (const k of Object.keys(DIPLO.THRESH)) proposals[nidOf(b)][k] = checkPropose({ world: w, tables: t }, me, b, k); }
-  return { list, wars, risk: risk.slice(0, 6), warShare: DIPLO.WAR_SHARE, hegemon, sway, answers, thresh: DIPLO.THRESH, intents, embassy, proposals };
+  return { list, wars, risk: risk.slice(0, 6), warShare: DIPLO.WAR_SHARE, hegemon, blocs, answers, thresh: DIPLO.THRESH, intents, embassy, proposals };
 }
 
 /**

@@ -1,12 +1,12 @@
 // Diplomacy (specs/P5-politics.md s.10, R13 / R15): relations, agreements, the tariff hook (agreement factor,
 // customs-union level, tariff-war points), tariff wars, defaults and debt commissions (relations only; P6-paths pays),
-// lendOpen, sway. Bilateral trade comes from world.trade.book (gold value, rolled before politics runs).
+// lendOpen. Power Blocs (V3's Trade League) are in blocs.js; D.union holds each nation's active bloc leader. Bilateral trade comes from world.trade.book (gold value, rolled before politics runs).
 
 import { HOOKS } from '../hooks.js';
 import * as people from '../people.js';
 import { registerEvent, openCard } from '../events/cards.js';
-import { GOLD, levelAt, setLevel } from '../trade/tariffs.js';
-import { G, NG, NLG, L, EX, SQ, LG, GR, DIPLO, AGREE_KIND, clamp } from './consts.js';
+import { GOLD, levelAt, setLevel, fxRate } from '../trade/tariffs.js';
+import { G, NG, NLG, L, EX, SQ, LG, GR, DIPLO, ANSWER, AGREE_KIND, clamp } from './consts.js';
 import { lawInfo, lawRow, addMemory } from './laws.js';
 import { stance } from './groups.js';
 import { writeOff } from '../finance/banks.js';
@@ -19,7 +19,7 @@ import { eventsOff } from '../stages/politics.js';   // runtime use only (import
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 const pow = (b, k) => { let r = 1; for (let i = 0; i < k; i++) r *= b; return r; };
-const KINDS = ['treaty', 'pact', 'union', 'guarantee', 'alliance'];
+const KINDS = ['treaty', 'pact', 'guarantee', 'alliance'];
 
 /** initDiplo(world): world.diplo (s.2). */
 export function initDiplo(world, tables) {
@@ -28,7 +28,8 @@ export function initDiplo(world, tables) {
     ids: tables.nations.rows.map((r) => r.id),
     rel: new Float64Array(nn), relTarget: new Float64Array(nn), agree: new Uint8Array(nn), pact: new Uint8Array(nn),
     ally: new Uint8Array(nn), union: new Int8Array(nN).fill(-1), tariffMonth: new Float64Array(nN),
-    wars: [], warPts: [], memory: [], commissions: [], sway: new Float64Array(nn), hegemon: -1,
+    wars: [], warPts: [], memory: [], commissions: [], hegemon: -1,
+    blocs: [], leverage: new Float64Array(nn), blocCooldown: new Int32Array(nN).fill(-100000), declined: [],   // Power Blocs (blocs.js): leverage[leader x nN + target], last formation attempt per nation, declined invites
     prevTariff: Int8Array.from(world.nations.tariffLevel ?? new Int8Array(nN)), prevProtect: Array(nN).fill(''),
     defaultsSeen: 0, lendPrev: new Uint8Array(nn).fill(1), strained: new Uint8Array(nn),
     embassy: new Uint8Array(nn), embassyStall: new Uint8Array(nn), embassyFrom: new Int32Array(nn), goodwill: new Float64Array(nn),   // Improve relations: a -> b active (a pays), its first week, goodwill a has earned toward b
@@ -53,7 +54,7 @@ export function lendOpen(world, m, n) {
   return !liveEmbargo(world, m, n);
 }
 
-/** agreementFactor(world, importer, exporter): 1 none, 0.7 treaty, 0.4 pact, 0 same customs union; GOLD (overseas) 1. */
+/** agreementFactor(world, importer, exporter): 1 none, 0.7 treaty, 0.4 pact, 0 same Power Bloc (D.union: the leader of an active bloc); GOLD (overseas) 1. */
 export function agreementFactor(world, importer, exporter) {
   const D = world.diplo;
   if (!D || exporter === GOLD || exporter < 0 || importer < 0) return 1;
@@ -61,7 +62,7 @@ export function agreementFactor(world, importer, exporter) {
   return DIPLO.FACTOR[D.agree[importer * world.dims.nNations + exporter]] ?? 1;
 }
 
-/** unionLevel(world, importer, exporter): importer in a union, exporter outside it: the leader's tariff level. */
+/** unionLevel(world, importer, exporter): importer in an active Power Bloc, exporter outside it: the bloc leader's tariff level. */
 export function unionLevel(world, importer, exporter) {
   const D = world.diplo, own = world.nations.tariffLevel[importer];
   if (!D || D.union[importer] < 0 || (exporter >= 0 && D.union[exporter] === D.union[importer])) return own;
@@ -82,7 +83,7 @@ export function tariffMonth(world, n, duty) { if (world.diplo) world.diplo.tarif
 
 // ---------------------------------------------------------------- agreements (s.10.2)
 
-const tradeKind = (kind) => kind === 'treaty' || kind === 'pact' || kind === 'union';
+const tradeKind = (kind) => kind === 'treaty' || kind === 'pact';
 
 function adminTechs(world, tables, n) {
   const T = tables.techs, tech = world.nations.tech;
@@ -99,37 +100,62 @@ export function checkPropose(ctx, a, b, kind) {
   const lvl = AGREE_KIND[kind];
   if (tradeKind(kind) ? D.agree[i] >= lvl : kind === 'guarantee' ? D.ally[i] >= 1 : D.ally[i] === 2) return 'exists';
   if (D.rel[i] < DIPLO.THRESH[kind]) return 'relations';
-  if (kind === 'union') {
-    const sa = world.nations.standard?.[a] ?? 2, sb = world.nations.standard?.[b] ?? 2;
-    if (Math.abs(sa - sb) > 1) return 'standard';
-  }
   if (tradeKind(kind) && D.agree[i] === 0) {
     for (const n of [a, b]) if (agreeCount(world, n) >= DIPLO.LIMIT + Math.floor(adminTechs(world, tables, n) / 3)) return 'limit';
   }
   return null;
 }
 
-/** aiAccepts(ctx, b, a, kind): threshold met and Σ_g clout_g x (stance(Free trade) - stance(own tariff step)) >= 0 (N). */
+/** aiAccepts(ctx, b, a, kind): b answers a's proposal: relations at the kind's bar, then (a trade agreement) answerScore >= 0. */
 export function aiAccepts(ctx, b, a, kind) {
-  const { world, tables } = ctx, P = world.politics, info = lawInfo(tables), nN = world.dims.nNations;
+  const { world, tables } = ctx, nN = world.dims.nNations;
   if (world.diplo.rel[b * nN + a] < DIPLO.THRESH[kind]) return false;
-  if (!info) return true;
-  return answerScore(world, tables, b).score >= 0;
+  if (kind !== 'treaty' && kind !== 'pact') return true;   // guarantees and alliances: the relations bar only
+  if (!lawInfo(tables)) return true;
+  return answerScore(world, tables, b, a).score >= 0;
+}
+
+/** mutualTrade(world, a, b) -> the 12-month goods trade between a and b, both ways (the trade book, as tradeShare reads it). */
+export function mutualTrade(world, a, b) {
+  const nG = world.dims.nGoods;
+  let t = 0;
+  for (let g = 0; g < nG; g++) t += bookYear(world, a, b, g) + bookYear(world, b, a, g);
+  return t;
+}
+
+/** hasPlanned(world, tables, n) -> n has the Planned economy law (law group economic_system). */
+export function hasPlanned(world, tables, n) {
+  const P = world.politics, info = lawInfo(tables);
+  if (!P || !info) return false;
+  return info.rows[lawRow(info, L.ECONOMIC_SYSTEM, P.law[n * NLG + L.ECONOMIC_SYSTEM])]?.id === 'economic_system.planned_economy';
 }
 
 /**
- * answerScore(world, tables, b) -> { score, parts[NG] }: nation b's answer to any agreement once relations pass the line
- * (s.10.3): each group's clout x (its stance on Free trade - its stance on b's tariff law); accept iff score >= 0.
- * Read-only; the Diplomacy card shows it (bible s.15 "each answer's score"). null without the laws table.
+ * answerScore(world, tables, b, a) -> { give, receive, econ, groups, groupParts[NG], score, freeTrade }: nation b's answer to a's
+ * trade agreement (treaty or pact), V3 common/treaty_articles/25_trade_privilege.txt scored as the privilege both ways. give / receive
+ * = { base, gdp, trade }. econ: ANSWER.PLANNED when exactly one side has the Planned economy. groups: ANSWER.GROUPS x each group's
+ * clout x (its stance on Free trade - its stance on b's tariff law). Accept at score >= 0. Read-only; the Diplomacy card shows the parts.
  */
-export function answerScore(world, tables, b) {
+/** gdpGold(world, n) -> n's yearly output in gold (outputYear is in n's own money; the trade book is in gold). */
+export const gdpGold = (world, n) => (world.nations.outputYear?.[n] ?? 0) * fxRate(world, n, GOLD);
+
+export function answerScore(world, tables, b, a) {
   const P = world.politics, info = lawInfo(tables);
-  if (!info || !P) return null;
-  const free = lawRow(info, L.TARIFF, 0), own = lawRow(info, L.TARIFF, P.law[b * NLG + L.TARIFF]);
-  const parts = new Array(NG).fill(0);
-  let t = 0;
-  for (let g = 0; g < NG; g++) { parts[g] = P.clout[b * NG + g] * (stance(world, tables, b, g, free) - stance(world, tables, b, g, own)); t += parts[g]; }
-  return { score: t, parts, freeTrade: own === free };
+  const ga = gdpGold(world, a), gb = gdpGold(world, b);
+  const cmp = ANSWER.REL_GDP * (ga - gb) / Math.max(ga, gb, 1e-9);
+  const minG = Math.max(ANSWER.GDP_FLOOR, Math.min(ga, gb)), tw = mutualTrade(world, a, b) / 52;
+  const side = (K) => ({ base: K.BASE, gdp: clamp(K.CMP * cmp, -K.CMP_MAX, K.CMP_MAX), trade: clamp(K.TRADE * tw / minG, K.TRADE_MIN, K.TRADE_MAX) });
+  const give = side(ANSWER.GIVE), receive = side(ANSWER.RECEIVE);
+  const econ = hasPlanned(world, tables, a) !== hasPlanned(world, tables, b) ? ANSWER.PLANNED : 0;
+  const groupParts = new Array(NG).fill(0);
+  let groups = 0, freeTrade = true;
+  if (P && info) {
+    const free = lawRow(info, L.TARIFF, 0), own = lawRow(info, L.TARIFF, P.law[b * NLG + L.TARIFF]);
+    freeTrade = own === free;
+    for (let g = 0; g < NG; g++) { groupParts[g] = ANSWER.GROUPS * P.clout[b * NG + g] * (stance(world, tables, b, g, free) - stance(world, tables, b, g, own)); groups += groupParts[g]; }
+  }
+  const score = give.base + give.gdp + give.trade + receive.base + receive.gdp + receive.trade + econ + groups;
+  return { give, receive, econ, groups, groupParts, score, freeTrade };
 }
 
 /** sign(ctx, a, b, kind): a proposed, b accepted. */
@@ -139,11 +165,6 @@ export function sign(ctx, a, b, kind) {
     const lvl = AGREE_KIND[kind];
     D.agree[a * nN + b] = D.agree[b * nN + a] = lvl;
     D.pact[a * nN + b] = D.pact[b * nN + a] = 1;
-    if (kind === 'union') {
-      const out = world.nations.outputYear;
-      const leader = D.union[b] >= 0 ? D.union[b] : D.union[a] >= 0 ? D.union[a] : ((out?.[a] ?? 0) >= (out?.[b] ?? 0) ? a : b);
-      D.union[a] = D.union[b] = D.union[leader] = leader;
-    }
   } else if (kind === 'guarantee') { if (D.ally[a * nN + b] < 1) D.ally[a * nN + b] = 1; }
   else D.ally[a * nN + b] = D.ally[b * nN + a] = 2;
   ctx.alert({ kind: 'agreement', nation: nid(tables, a), with: nid(tables, b), agreement: kind });
@@ -158,11 +179,6 @@ export function cancelAgreement(ctx, a, b, kind, act = 'cancel') {
   if (tradeKind(kind)) {
     D.agree[a * nN + b] = D.agree[b * nN + a] = 0;
     D.pact[a * nN + b] = D.pact[b * nN + a] = 0;
-    if (D.union[a] >= 0 && D.union[a] === D.union[b]) {
-      const leaver = D.union[a] === a ? b : a;
-      D.union[leaver] = -1;
-      if (!D.union.some((u, k) => u === D.union[a] && k !== D.union[a])) D.union[D.union[a]] = -1;
-    }
   } else if (kind === 'guarantee') { D.ally[a * nN + b] = 0; }
   else D.ally[a * nN + b] = D.ally[b * nN + a] = 0;
   D.memory.push({ a, b, value: DIPLO.CANCEL[0], start: world.week, fade: DIPLO.CANCEL[1], code: act });
@@ -197,7 +213,7 @@ registerEvent('T03', {
   },
 });
 
-const bookYear = (world, imp, exp, g) => world.trade?.book?.year[(imp * world.dims.nNations + exp) * world.dims.nGoods + g] ?? 0;
+export const bookYear = (world, imp, exp, g) => world.trade?.book?.year[(imp * world.dims.nNations + exp) * world.dims.nGoods + g] ?? 0;
 
 /** retaliate(ctx, b, a, good?): warPts { importer b, exporter a, good: b's largest import from a }, memory -10 over 104. */
 export function retaliate(ctx, b, a, good = -1) {
@@ -263,9 +279,9 @@ function aiWarMoves(ctx) {
   for (const w of [...D.wars]) {
     const rel = D.rel[w.a * nN + w.b];
     if (rel >= 0) continue;
-    if (!people.isHuman(world, w.b) && week - w.lastB >= DIPLO.WAR_ROUND_WEEKS && D.sway[w.a * nN + w.b] < DIPLO.SWAY_NO_WAR) retaliate(ctx, w.b, w.a);
+    if (!people.isHuman(world, w.b) && week - w.lastB >= DIPLO.WAR_ROUND_WEEKS ) retaliate(ctx, w.b, w.a);
     const hit = D.warPts.some((x) => x.importer === w.b && x.exporter === w.a);
-    if (hit && !people.isHuman(world, w.a) && week - w.lastA >= DIPLO.WAR_ROUND_WEEKS && D.sway[w.b * nN + w.a] < DIPLO.SWAY_NO_WAR) retaliate(ctx, w.a, w.b);
+    if (hit && !people.isHuman(world, w.a) && week - w.lastA >= DIPLO.WAR_ROUND_WEEKS ) retaliate(ctx, w.a, w.b);
   }
 }
 
@@ -432,10 +448,10 @@ function newDefaults(ctx) {
   D.defaultsSeen = list.length;
 }
 
-// ---------------------------------------------------------------- relations (s.10.1) and sway (s.10.6)
+// ---------------------------------------------------------------- relations (s.10.1)
 
 const borderCache = new WeakMap();
-function borders(tables, world) {
+export function borders(tables, world) {
   let b = borderCache.get(tables);
   if (b) return b;
   const nN = world.dims.nNations;
@@ -586,7 +602,7 @@ export function relTargetOf(world, tables, a, b) {
 
 /**
  * monthEnd(ctx, w): hegemon; relation targets and step (1 - 0.99^w); agreement lapse; tariff wars and AI moves;
- * defaults; commissions expire; sway; lendOpen flips; tariffMonth zeroed (s.3.2 step 2).
+ * defaults; commissions expire; lendOpen flips; tariffMonth zeroed (s.3.2 step 2).
  */
 export function monthEnd(ctx, w) {
   const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations, week = world.week;
@@ -594,7 +610,7 @@ export function monthEnd(ctx, w) {
   const out = world.nations.outputYear ?? new Float64Array(nN);
   // Unorganised territory has no economy or politics (V3 common/country_types decentralized: has_economy = no, has_politics = no)
   // and no diplomatic action may come from or go to it (every common/diplomatic_actions selectable / potential:
-  // NOT = { is_country_type = decentralized }): it is never the hegemon, never sways, never fights a tariff war
+  // NOT = { is_country_type = decentralized }): it is never the hegemon, never leads or joins a Power Bloc, never fights a tariff war
   const real = (n) => !decentralized(tables, n);
   let top = -1, total = 0;
   for (let n = 0; n < nN; n++) if (real(n)) { total += out[n]; if (top < 0 || out[n] > out[top]) top = n; }
@@ -634,21 +650,6 @@ export function monthEnd(ctx, w) {
   runClaims(ctx);
   D.commissions = D.commissions.filter((c) => c.until > week);
   D.memory = D.memory.filter((m) => week - m.start < m.fade);
-  // sway
-  const nG = world.dims.nGoods;
-  for (let n = 0; n < nN; n++) {
-    let imp = 0;
-    for (let m = 0; m < nN; m++) if (m !== n) for (let g = 0; g < nG; g++) imp += bookYear(world, n, m, g);
-    const debt = world.nations.debt?.[n] ?? 0;
-    for (let m = 0; m < nN; m++) {
-      if (m === n || !real(m) || !real(n)) { D.sway[m * nN + n] = 0; continue; }
-      let im = 0, held = 0;
-      for (let g = 0; g < nG; g++) im += bookYear(world, n, m, g);
-      for (const b of world.credit?.bonds ?? []) if (b.issuer === n && b.holderType === 'bank' && b.holder === m) held += b.face;
-      const v = 100 * ((imp > 0 ? im / imp : 0) + 1.5 * (debt > 0 ? held / debt : 0)) + (D.union[n] === m && m !== n ? DIPLO.SWAY_UNION : 0);
-      D.sway[m * nN + n] = Math.min(100, v);
-    }
-  }
   // lendOpen flips
   for (let m = 0; m < nN; m++) for (let n = 0; n < nN; n++) {
     if (m === n) continue;

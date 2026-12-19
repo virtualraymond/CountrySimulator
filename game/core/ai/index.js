@@ -13,6 +13,7 @@ import * as treasury from './treasury.js';
 import * as central from './central.js';
 import * as trade from './trade.js';
 import * as cabinet from './cabinet.js';
+import * as blocs from './blocs.js';
 import * as works from './works.js';
 import * as movements from './movements.js';
 import { NLG as N_LAW_GROUPS } from '../politics/consts.js';
@@ -203,6 +204,7 @@ const DESKS = Object.freeze([
   { id: 'works', due: (w, n) => (w + n) % 4 === 0, cost: works.cost, run: works.run },
   { id: 'crisis', due: () => true, cost: cabinet.crisisCost, run: cabinet.crisis },
   { id: 'cabinet', due: (w, n) => (w + 4 * n) % 52 === 0, cost: cabinet.yearCost, run: cabinet.year },
+  { id: 'blocs', due: (w, n) => (w + n) % 4 === 1, cost: blocs.cost, run: blocs.run },   // Power Blocs: form, invite, ask, leave, monthly
   { id: 'movements', due: (w, n) => (w + n) % 4 === 2, cost: movements.cost, run: movements.run },   // Authority on political movements, monthly
 ]);
 const DESK_BY_ID = new Map(DESKS.map((d) => [d.id, d]));

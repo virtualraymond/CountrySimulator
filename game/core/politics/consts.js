@@ -88,7 +88,7 @@ export const APPROVAL = Object.freeze({
   TAX_UNIT: 0.10, TAX_UNITS: Object.freeze([0.75, 0.10, 0.10, 0.10, 0.10]), TAX_CAP: 2, STAMP_UNIT: 0.05, BUDGET_UNIT: 0.25, BUDGET_CAP: 2,
   SLUMP_JOBLESS: 0.055, DEBT_FROM: 0.5, DEBT_STEP: 0.1, DEBT_CAP: 3,
   RW_MULT: 20, RW_MIN: -3, RW_MAX: 2, LG_JOBLESS_FROM: 0.06, LG_JOBLESS_MULT: 50, LG_JOBLESS_CAP: 3,
-  PHASE_FADE: 26, ORBIT_SWAY: 60, ORBIT: -2,
+  PHASE_FADE: 26, ORBIT: -2,
   PLEASED: 4, ANGRY: -5, DEFIANT: -8, DEFIANT_CLOUT: 0.15, STR_CLOUT: 0.25,
 });
 /** Tax stances (s.5.4) per tax head, land, consumption (duty), profit, income; by group. */
@@ -205,13 +205,45 @@ export const CHARTER = Object.freeze([
 
 export const DIPLO = Object.freeze({ STEP: 0.99, TRADE_MULT: 50, TRADE_CAP: 20, AGREE: [0, 10, 15, 25], GUARANTEE: 25,
   ALLIANCE: 30, BORDER: -10, WAR: -20, EMBARGO: -35, HEGEMON: 10, HEGEMON_NEXT: 1.5, HEGEMON_SHARE: 0.20, CONTROLS: -10,
-  COMMISSION: -20, THRESH: { treaty: 20, pact: 40, union: 60, guarantee: 40, alliance: 60 }, LAPSE: 15, LIMIT: 3,
+  COMMISSION: -20, THRESH: { treaty: 20, pact: 40, guarantee: 40, alliance: 60 }, LAPSE: 15, LIMIT: 3,
   LEND_REL: -25, FACTOR: [1, 0.7, 0.4, 0], PROTECT_POINTS: 0.25, WAR_SHARE: 0.10, WAR_ROUND_WEEKS: 13, TRUCE_REL: -40,
   EMBARGO_REL: -40, DEFAULT: [-30, 520], FORGIVE: [20, 260], ROUND: [-10, 104], CANCEL: [-10, 104],
-  COMMISSION_WEEKS: 520, SWAY_ORBIT: 60, SWAY_NO_WAR: 40, SWAY_UNION: 20,
+  COMMISSION_WEEKS: 520,
   // Improve relations (V3 increase_relations: relations_progress_per_day 3 = +0.21 a week, relations_improvement_max 50, ends at amicable 50)
   EMBASSY_COST: 0.0015, EMBASSY_GAIN: 0.21, EMBASSY_MAX: 50, EMBASSY_END_REL: 50, EMBASSY_RESERVE_WEEKS: 26 });
-export const AGREE_KIND = Object.freeze({ treaty: 1, pact: 2, union: 3, guarantee: 'g', alliance: 'a' });
+export const AGREE_KIND = Object.freeze({ treaty: 1, pact: 2, guarantee: 'g', alliance: 'a' });
+
+/**
+ * A nation's answer to a trade agreement (V3 common/treaty_articles/25_trade_privilege.txt ai_accept scores, counted as the
+ * privilege both ways since ours cut tariffs both ways; gdp = world.nations.outputYear, trade = the 12-month book both ways).
+ * give: -25, +-10 by relative GDP (x2), +1..10 by 50,000 x weekly trade / the smaller GDP. receive: -5, +-10 (x4), +1..25 by
+ * 100,000 x weekly trade / the smaller GDP. GDP_FLOOR is V3's 1,000,000 in our money. ECON: -50 when exactly one side has
+ * the Planned economy law. GROUPS: the groups' clout x stance on free trade x 12.5 (design/unrest-diplomacy.md).
+ */
+export const ANSWER = Object.freeze({
+  GDP_FLOOR: 30000, REL_GDP: 5,
+  GIVE: Object.freeze({ BASE: -25, CMP: 2, CMP_MAX: 10, TRADE: 50000, TRADE_MIN: 1, TRADE_MAX: 10 }),
+  RECEIVE: Object.freeze({ BASE: -5, CMP: 4, CMP_MAX: 10, TRADE: 100000, TRADE_MIN: 1, TRADE_MAX: 25 }),
+  PLANNED: -50, GROUPS: 12.5 });
+
+/**
+ * Power Blocs = V3's Trade League (common/defines NPowerBlocs, script_values/01_power_bloc_values.txt,
+ * power_bloc_identities identity_trade_league, cohesion_levels, diplomatic_actions 26 / 28; design/unrest-diplomacy.md).
+ * Leverage is on V3's 0-1,000 scale. Cohesion levels: [threshold, leverage generation mult, mandate progress mult].
+ */
+export const BLOC = Object.freeze({
+  FORMATION_WEEKS: 104, LEAVE_WEEKS: 26, MIN_MEMBERS: 2, DECLINE_WEEKS: 104,              // FORMATION_COOLDOWN_MONTHS 24, LEAVE_COOLDOWN_MONTHS 6, MIN_MEMBERS 2, catalyst_declined_bloc_invite 2 years
+  MAX_LEVERAGE: 1000, DRIFT: 0.02, DRIFT_MIN: 1,                                          // MAX_LEVERAGE, LEVERAGE_WEEKLY_DRIFT_FACTOR / _MIN
+  RES_BASE: 25, RES_PER_MILLION: 25, RES_MAX_MILLIONS: 100,                               // country leverage resistance: 25 + 25 a million people, population capped at 100 million
+  GEN: { BASE: 100, MEMBER: 300, DEP: 200, DEP_MAX: 5, BORDER: 150, AGREEMENT: 300 },     // power_bloc_leverage_gain
+  INVITE_ADVANTAGE: 200, LEAVE_ADVANTAGE: 30,                                             // leverage_threshold_to_invite, identity can_leave
+  INVITE_BASE: -100, ACCEPT: 10,                                                          // DIPLOMATIC_ACCEPTANCE_BASE, DIPLO_PROPOSAL_HALFWAY_RANDOM_ACCEPTANCE_THRESHOLD
+  DECLINE_INVITE_REL: -50, DECLINE_JOIN_REL: -20, REL_AMICABLE: 50, REL_FRIENDLY: 80,     // decline_effect change_relations; RELATIONS_THRESHOLD_*
+  COHESION_LEVELS: Object.freeze([[0, -0.5, -0.6], [20, -0.2, -0.3], [40, 0, -0.1], [60, 0.1, 0.1], [80, 0.2, 0.25]]),
+  COH: { BASE: 15, SHORT: -5, TOP_GOOD: 3, GDP_SHARE: 50, DEP_MIN: 3.5, DEP_SCALE: 50, DEP_DIV: 5, MEMBER: -1 },   // identity_trade_league cohesion
+  MANDATE: { RANK_BASE: 6, MAJOR: 5, MINOR: 2, NEED: 2000, MAX: 3 },                      // power_bloc_mandate_progress_by_rank; mandate progress per mandate and the cap
+  TRADE_CAPACITY: 0.25,                                                                   // identity_trade_league state_trade_capacity_mult
+});
 
 /** clamp(x, lo, hi). */
 export const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);

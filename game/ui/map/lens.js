@@ -52,7 +52,7 @@ export function valueText(reply, st) {
     case 'health': return ok(v) ? num(v, 0) : '';
     case 'unrest': return ok(v) && st.band !== 'none' ? `${num(v, 0)}% radical` : '';   // only states in turmoil
     case 'relations': return ok(v) ? `${v > 0 ? '+' : v < 0 ? MINUS : ''}${num(Math.abs(v), 0)}` : st.label === 'you' ? 'you' : '';
-    case 'orbits': return ok(v) ? `sway ${num(v, 0)}` : '';
+    case 'orbits': return st.mark === 'flag' ? 'leader' : ok(v) && st.band !== 'none' ? `leverage ${num(v, 0)}` : '';
     case 'output': return ok(v) ? money(v) : '';
     case 'resources': case 'terrain': return st.label && st.label !== DASH ? String(st.label) : '';
     default: return '';
@@ -92,7 +92,7 @@ const LENS = {
     acts: () => [open('Open Diplomacy', 'diplomacy', 'diplomacy')] },
   relations: { q: 'How each nation feels about you. Hostile neighbours block pacts and trade.', list: 'nations', sort: 'asc',
     acts: () => [open('Open Diplomacy', 'diplomacy', 'diplomacy')] },
-  orbits: { q: 'Which Power Bloc each nation leans to, and how strong the pull is.', list: 'nations', sort: 'desc',
+  orbits: { q: 'Which Power Bloc each nation belongs to, and how much leverage its leader holds over it.', list: 'nations', sort: 'desc',
     acts: () => [open('Open Diplomacy', 'diplomacy', 'diplomacy')] },
   terrain: { q: 'What land each state has: it decides what can be farmed or mined.', list: 'none',
     acts: () => [open('Construction', 'crane', 'planner')] },

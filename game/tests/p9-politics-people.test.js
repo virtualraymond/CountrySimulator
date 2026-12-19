@@ -127,10 +127,10 @@ test('T19 Diplomacy: relations words and signs, matrix, nation card with the pla
   assert.match(card, /Private plans: hidden/); assert.match(card, /Trade Agreement partners only/);   // night 3: public plans show as Intentions
   assert.match(card, /class="ic"[^>]*aria-label="locked"|aria-label="locked"/);
   assert.match(card, /panic/); assert.match(card, /wk 12/); assert.match(card, /zzz odd/);
-  assert.equal((card.match(/class="dp-prop/g) ?? []).length, 5);
-  for (const l of ['Treaty', 'Trade Agreement', 'Customs union', 'Guarantee', 'Alliance', 'Embargo', 'Claim a state']) assert.match(card, new RegExp(l), `${l} button stays in the unfolded nation card`);
+  assert.equal((card.match(/class="dp-prop/g) ?? []).length, 4);
+  for (const l of ['Treaty', 'Trade Agreement', 'Guarantee', 'Alliance', 'Embargo', 'Claim a state']) assert.match(card, new RegExp(l), `${l} button stays in the unfolded nation card`);
   // night 3: at relations −45 every proposal is below its line (20 to 60): locked with the reason, not sent to be rejected
-  assert.equal((card.match(/class="dp-prop dp-low"[^>]* disabled/g) ?? []).length, 5);
+  assert.equal((card.match(/class="dp-prop dp-low"[^>]* disabled/g) ?? []).length, 4);
   assert.match(card, /relations −?-?45: needs 20 or more/);
   assert.equal(pairsOk(card), 0);
   assert.doesNotMatch(card, BAD);

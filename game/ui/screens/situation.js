@@ -25,7 +25,7 @@ export const TITLES = Object.freeze({
   'treasury-overdrawn': 'Overdrawn {Treasury}', 'works-advice': 'Lasting {Unemployment}', 'budget-act': '{Budget Acts}',
   'relations-hit': 'Damaged {Relations}', 'default-card': '{Debt} Decision', 'forced-budget': 'Forced {Budget}', 'law-enacted': '{Laws} Enacted',
   'campaign-stalled': 'Stalled {Law Enactment}', 'campaign-failed': 'Failed {Law Enactment}', 'reserves-short': 'Short {Reserves}',
-  agreement: 'New {Agreements}', 'agreement-strained': 'Strained {Agreements}', 'embassy-ended': 'Ended {Embassy}', 'tariff-war': '{Tariff War}', 'secession-vote': '{Secession} Vote',
+  agreement: 'New {Agreements}', bloc: '{Power Blocs}', 'agreement-strained': 'Strained {Agreements}', 'embassy-ended': 'Ended {Embassy}', 'tariff-war': '{Tariff War}', 'secession-vote': '{Secession} Vote',
   'general-strike': '{General Strike}', strike: '{Strikes}', 'bread-riot': '{Bread Riots}', defiant: 'Defiant {Interest Groups}',
   'group-angry': 'Angry {Interest Groups}', temperament: 'New {Interest Group} Leaders', 'regime-fall': 'Fallen {Government}',
   'movement-formed': 'New {Political Movement}', 'revolution-brewing': 'Brewing {Revolution}', revolution: '{Revolution}', 'regime-danger': '{Regime} in Danger',

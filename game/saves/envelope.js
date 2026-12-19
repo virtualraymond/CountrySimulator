@@ -228,7 +228,7 @@ export const KEY_AXES = {
   'labour.wp': [], 'labour.unemp': ['nations'], 'labour.emancWeek': ['nations'], 'labour.lrPrev': ['nations'],
   'pop.ties': ['states', 'states'], 'pop.arrived': ['nations'], 'pop.immNoted': ['nations'], 'pop.regionChol': [],
   'diplo.rel': ['nations', 'nations'], 'diplo.relTarget': ['nations', 'nations'], 'diplo.agree': ['nations', 'nations'],
-  'diplo.pact': ['nations', 'nations'], 'diplo.ally': ['nations', 'nations'], 'diplo.sway': ['nations', 'nations'],
+  'diplo.pact': ['nations', 'nations'], 'diplo.ally': ['nations', 'nations'], 'diplo.leverage': ['nations', 'nations'], 'diplo.blocCooldown': ['nations'],
   'diplo.lendPrev': ['nations', 'nations'], 'diplo.strained': ['nations', 'nations'],
   'diplo.embassy': ['nations', 'nations'], 'diplo.embassyStall': ['nations', 'nations'], 'diplo.embassyFrom': ['nations', 'nations'], 'diplo.goodwill': ['nations', 'nations'],
   'politics.weightS': ['states'], 'politics.unrest': ['states'], 'politics.loyal': ['states'], 'politics.rad': ['states'], 'politics.loy': ['states'],

@@ -21,17 +21,17 @@ const env = (rel, ag, extra = {}) => ({ store: store(rel, extra.over, extra.week
 
 test('the grid lists every action with its status: available, needs relations, active, blocked', () => {
   const t = by(countryActions(env(REL(45), open({ emb: {} })), 'b'));
-  assert.deepEqual(Object.keys(t), ['embassy', 'treaty', 'pact', 'union', 'guarantee', 'alliance', 'embargo', 'claim']);   // truce only in a tariff war
-  // relations 45: treaty, trade agreement and guarantee are open (green, they accept); union and alliance need 60 (amber, weeks with an embassy)
+  assert.deepEqual(Object.keys(t), ['embassy', 'treaty', 'pact', 'guarantee', 'alliance', 'embargo', 'claim']);   // truce only in a tariff war
+  // relations 45: treaty, trade agreement and guarantee are open (green, they accept); alliance needs 60 (amber, weeks with an embassy)
   for (const k of ['treaty', 'pact', 'guarantee']) { assert.equal(t[k].tone, 'pos', k); assert.ok(t[k].cmd && !t[k].off, k); assert.match(t[k].status, /available · they accept/); }
   assert.deepEqual(t.pact.cmd, { kind: 'proposeAgreement', args: { to: 'b', kind: 'pact' } });
-  for (const k of ['union', 'alliance']) { assert.equal(t[k].tone, 'warn', k); assert.ok(t[k].off && !t[k].cmd, k); assert.match(t[k].status, /^needs 60 · ~72 wk with an embassy$/); }   // 15 / 0.21 = 71.4 -> 72
+  for (const k of ['alliance']) { assert.equal(t[k].tone, 'warn', k); assert.ok(t[k].off && !t[k].cmd, k); assert.match(t[k].status, /^needs 60 · ~72 wk with an embassy$/); }   // 15 / 0.21 = 71.4 -> 72
   assert.match(t.embassy.status, /^available · £1\.50 a week$/); assert.deepEqual(t.embassy.cmd, { kind: 'improveRelations', args: { to: 'b' } });
   assert.deepEqual(t.embargo.cmd, { kind: 'override', args: { kind: 'embargo', target: 'b' } }); assert.equal(t.claim.dialog, 'claim');
   // every tile has a hover line saying what it does
   for (const x of Object.values(t)) assert.ok(x.tip && x.tip.length > 15, x.id);
   assert.match(t.treaty.tip, /×0\.7/); assert.match(t.pact.tip, /×0\.4/); assert.match(t.embargo.tip, /−35/); assert.match(t.embassy.tip, /0\.21 a week, up to \+50/);
-  assert.deepEqual(AGREEMENTS.map((a) => a.rel), [20, 40, 60, 40, 60]);
+  assert.deepEqual(AGREEMENTS.map((a) => a.rel), [20, 40, 40, 60]);
 });
 
 test('active: signed agreements, the open embassy with its weekly cost, an embargo in force', () => {
@@ -40,18 +40,17 @@ test('active: signed agreements, the open embassy with its weekly cost, an embar
   assert.equal(t.embassy.label, 'Recall embassy'); assert.match(t.embassy.status, /active · \+0\.21 a week · £1\.50 a week/); assert.deepEqual(t.embassy.cmd, { kind: 'recallEmbassy', args: { to: 'b' } });
   for (const k of ['treaty', 'pact', 'guarantee']) { assert.equal(t[k].tone, 'active', k); assert.ok(t[k].off, `${k} is signed: nothing to click`); assert.match(t[k].status, /^active/); }
   assert.match(t.pact.status, /tariffs cut 60%/);
-  assert.equal(t.union.tone, 'pos'); assert.equal(t.alliance.tone, 'pos');   // a trade agreement does not fill the union slot; a guarantee not the alliance
+  assert.equal(t.alliance.tone, 'pos');   // a guarantee does not fill the alliance
   assert.equal(t.embargo.label, 'Lift embargo'); assert.deepEqual(t.embargo.cmd, { kind: 'override', args: { cancel: 0 } });
 });
 
 test('blocked: the reason in words (embassy refusal, agreement limit and standard), proposed waits for the answer, their refusal is flagged', () => {
-  const ag = open({ emb: { blocked: 'war' }, proposals: { b: { pact: 'limit', union: 'standard' } }, ag: { answers: [null, { score: -1, freeTrade: false, parts: [] }, null], wars: [{ with: 'b', rounds: 2, rel: -50 }] } });
+  const ag = open({ emb: { blocked: 'war' }, proposals: { b: { pact: 'limit' } }, ag: { answers: [null, { score: -1, freeTrade: false, parts: [] }, null], wars: [{ with: 'b', rounds: 2, rel: -50 }] } });
   const t = by(countryActions(env(REL(65), ag), 'b', { treaty: 5 }));
   assert.equal(t.embassy.tone, 'neg'); assert.match(t.embassy.status, /a tariff war stands between you/); assert.ok(t.embassy.off);
   assert.match(t.pact.status, /you hold as many trade agreements as you may/); assert.equal(t.pact.tone, 'neg'); assert.ok(t.pact.off);
-  assert.match(t.union.status, /standards of living/);
   assert.equal(t.treaty.tone, 'wait'); assert.match(t.treaty.status, /proposed: answer next week/); assert.ok(t.treaty.off);
-  assert.match(t.guarantee.status, /available · they will refuse/); assert.ok(!t.guarantee.off);   // still sendable, the answer is in the words
+  assert.match(t.guarantee.status, /available · they accept/); assert.ok(!t.guarantee.off);   // no trade score for a guarantee: the relations bar decides
   assert.equal(t.truce.tone, 'pos'); assert.deepEqual(t.truce.cmd, { kind: 'truce', args: { with: 'b' } });   // the tariff war shows Truce
   const low = by(countryActions(env(REL(-50), ag), 'b'));
   assert.equal(low.truce.tone, 'neg'); assert.match(low.truce.status, /below −40/); assert.ok(low.truce.off);
@@ -61,9 +60,9 @@ test('blocked: the reason in words (embassy refusal, agreement limit and standar
 
 test('the tiles render as buttons that carry their command; disabled ones cannot be clicked', () => {
   const html = actionsHtml(countryActions(env(REL(45), open()), 'b'));
-  assert.equal((html.match(/class="cp-tile/g) ?? []).length, 8);
+  assert.equal((html.match(/class="cp-tile/g) ?? []).length, 7);
   assert.match(html, /data-cp-cmd="[^"]*proposeAgreement/); assert.match(html, /data-cp-dialog="claim"/);
-  assert.equal((html.match(/class="cp-tile [^"]*cp-off"[^>]* disabled/g) ?? []).length, 2);   // union and alliance
+  assert.equal((html.match(/class="cp-tile [^"]*cp-off"[^>]* disabled/g) ?? []).length, 1);   // alliance
   assert.match(html, /tn-pos/); assert.match(html, /tn-warn/);
   assert.doesNotMatch(html, /undefined|NaN|\[object/);
 });
@@ -89,11 +88,11 @@ test('right-click a nation: the actions open now are listed, locked ones are not
   const e = env(REL(45), open());
   const m = menuFor({ open: 'diplomacy', args: { nation: 'b' } }, e);
   const labels = m.items.filter((x) => !x.sep).map((x) => x.label);
-  assert.deepEqual(labels, ['Improve relations', 'Propose Trade Agreement', 'Propose Guarantee', 'Embargo', 'Open Republic of Beta']);   // union / alliance locked: absent
+  assert.deepEqual(labels, ['Improve relations', 'Propose Trade Agreement', 'Propose Guarantee', 'Embargo', 'Open Republic of Beta']);   // alliance locked: absent
   assert.deepEqual(m.items.find((x) => x.label === 'Propose Trade Agreement').act, { send: { kind: 'proposeAgreement', args: { to: 'b', kind: 'pact' } } });
   assert.deepEqual(m.items.at(-1).act, { open: ['diplomacy', { nation: 'b' }] });
-  // the highest tier available is offered: at 65 it is the union and the alliance
-  assert.deepEqual(countryItems(env(REL(65), open()), 'b').map((x) => x.label), ['Improve relations', 'Propose Customs union', 'Propose Alliance', 'Embargo']);
+  // the highest tier available is offered: at 65 it is the trade agreement and the alliance
+  assert.deepEqual(countryItems(env(REL(65), open()), 'b').map((x) => x.label), ['Improve relations', 'Propose Trade Agreement', 'Propose Alliance', 'Embargo']);
   // an embassy open and an embargo in force: Recall and Lift take their place; a signed trade agreement is not offered again
   const ag = open({ emb: { on: true }, ag: { list: [{ nation: 'b', kind: 'pact', cut: 0.6, ally: null, rel: 45 }] } });
   assert.deepEqual(countryItems(env(REL(45), ag, { over: [{ kind: 'embargo', nation: 'a', target: 'b', until: 30 }] }), 'b').map((x) => x.label), ['Recall embassy', 'Propose Guarantee', 'Lift embargo']);
@@ -121,7 +120,7 @@ test('the worker replies the panel reads: proposals per nation, and breakdown ro
   const ask = async (what, id, args) => { out.length = 0; h.handle({ type: IN.DETAIL, what, id, args, reqId: 1 }); h.flush(); return out.find((m) => m.type === OUT.DETAIL)?.data; };
   const ag = await ask('agreements', null, {});
   const other = N.find((_, i) => i !== me);
-  assert.deepEqual(Object.keys(ag.proposals[other]).sort(), ['alliance', 'guarantee', 'pact', 'treaty', 'union']);
+  assert.deepEqual(Object.keys(ag.proposals[other]).sort(), ['alliance', 'guarantee', 'pact', 'treaty']);
   assert.ok(Object.values(ag.proposals[other]).every((v) => v === null || typeof v === 'string'));
   const e = await ask('explain', `relations:${N[me]}:${other}`);
   const b = relBreakdown(e);

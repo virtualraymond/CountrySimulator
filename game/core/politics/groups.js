@@ -311,8 +311,7 @@ export function computeApproval(ctx, pin, n) {
   const landTax = pin.taxRate[n * 5 + 1];
   let breadAny = false;
   for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n && ctx.scratch.politicsBread?.[s]) breadAny = true;
-  let orbit = false;
-  for (let m = 0; m < world.dims.nNations; m++) if (m !== n && world.diplo.sway[m * world.dims.nNations + n] > APPROVAL.ORBIT_SWAY) orbit = true;
+  const orbit = world.diplo.union[n] >= 0 && world.diplo.union[n] !== n;   // a non-leader member of an active Power Bloc
   const fix = P.fix?.approval;
   if (P.parts.length !== world.dims.nNations * NG * PARTS.length) P.parts = new Float64Array(world.dims.nNations * NG * PARTS.length);
   for (let g = 0; g < NG; g++) {
