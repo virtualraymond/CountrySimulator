@@ -504,8 +504,10 @@ export function foodModel(store, tables, me, model) {
   const A = store?.snap?.arrays ?? {}, ids = store?.static?.ids ?? {};
   const staples = model.categories.find((c) => c.cat === 'staple')?.rows ?? [];
   const own = ownStates(store, me);
-  const heads = store?.static?.statePop ?? null;
-  const states = own.map((s) => ({ sid: ids.states?.[s], name: stateName(tables, ids.states?.[s]), fed: A.fed?.[s], famine: A.starveS?.[s], inFamine: A.famineS?.[s], w: heads?.[s] ?? 1 }));
+  // weight each state by its people (pHead summed over professions), as Population's Fed, so unmet = 1 - Fed
+  const nP = ids.professions?.length ?? 0, nS = ids.states?.length ?? 0, ph = A.pHead && nP > 0 && A.pHead.length === nS * nP ? A.pHead : null;
+  const heads = (s) => { if (!ph) return 1; let t = 0; for (let p = 0; p < nP; p++) t += ph[s * nP + p] || 0; return t; };
+  const states = own.map((s) => ({ sid: ids.states?.[s], name: stateName(tables, ids.states?.[s]), fed: A.fed?.[s], famine: A.starveS?.[s], inFamine: A.famineS?.[s], w: heads(s) }));
   const wt = states.reduce((a, x) => a + (ok(x.fed) ? x.w : 0), 0);
   const hunger = wt > 0 ? states.reduce((a, x) => a + (ok(x.fed) ? x.w * Math.max(0, 1 - x.fed) : 0), 0) / wt : null;
   return { staples, states, hunger };
