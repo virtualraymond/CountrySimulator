@@ -437,7 +437,7 @@ export function moodOutputs(ctx, pin, n) {
 
 // ---------------------------------------------------------------- top demands (s.8)
 
-/** topDemands(ctx, people, pin, n): demand[n, g] = the open adjacent step with the largest stance gain > 0. */
+/** topDemands(ctx, people, pin, n): demand[n, g] = the eligible law with the largest stance gain > 0. */
 export function topDemands(ctx, people, pin, n) {
   const { world, tables } = ctx, P = world.politics, info = lawInfo(tables);
   const jobless = nationJobless(pin, world, n);
@@ -457,8 +457,7 @@ export function topDemands(ctx, people, pin, n) {
       && lawOpen(ctx, people, n, L.POOR_RELIEF, relief + 1).ok) best = lawRow(info, L.POOR_RELIEF, relief + 1);
     else for (let lg = 0; lg < NLG; lg++) {
       const cur = P.law[n * NLG + lg];
-      if (lg === L.HOUSING) { for (let st = 0; st < info.nSteps[lg]; st++) if (st !== cur) consider(lg, st); }
-      else { consider(lg, cur - 1); consider(lg, cur + 1); }
+      for (let st = 0; st < info.nSteps[lg]; st++) if (st !== cur) consider(lg, st);
     }
     const k = n * NG + g;
     if (P.demand[k] !== best) { P.demand[k] = best; P.demandSince[k] = world.week; }

@@ -14,8 +14,8 @@ import { defaultChoice, available } from '../events/cards.js';
 import { receivership } from '../progress/losses.js';
 import { cardCosts, pickCard, lawRatio, campaignOdds, pactRatio, BAND } from './score.js';
 import * as people from '../people.js';
-import { G, NG, NLG, L, LG_IDS, CLOUT, CAMPAIGN, DIPLO, AGREE_KIND, EX, LG, GR } from '../politics/consts.js';
-import { lawInfo, lawRow, lawOpen, windowOpen, reservesOk } from '../politics/laws.js';
+import { G, NG, NLG, LG_IDS, CLOUT, CAMPAIGN, DIPLO, AGREE_KIND } from '../politics/consts.js';
+import { lawInfo, lawRow, retryWeek, lawOpen, windowOpen, reservesOk } from '../politics/laws.js';
 import { odds, stanceGains, outlook } from '../politics/campaigns.js';
 import { scoreOptions } from '../politics/enactevents.js';
 import { checkPropose, checkEmbassy, embassyCost, goodwillOf } from '../politics/diplomacy.js';
@@ -166,7 +166,7 @@ export function goldCard(ctx, n, d, card, pick) {
 
 // ---------------------------------------------------------------- P7b: the yearly Cabinet (s.8, tbl-ai 3.1, 3.6)
 
-export const LAW_BAR = 1.2, ODDS_MIN = 0.40, CONCEDE_TO = 0.60, NO_REVERSAL = 520, ANGRY_CLOUT = 0.20, ANGRY_MULT = 1.5;
+export const LAW_BAR = 1.2, ODDS_MIN = 0.40, CONCEDE_TO = 0.60, ANGRY_CLOUT = 0.20, ANGRY_MULT = 1.5;
 export const WINDOW_MULT = 1.5, PACT_BAR = 1.2, PLAYER_BUYER = 1.25;
 
 /** yearCost(ctx, n) -> work units: 1 per law option + 1 per possible partner + 1. */
@@ -182,32 +182,25 @@ export function year(ctx, n, d) {
 }
 
 /**
- * lawValue(ctx, n, d, lg, step) -> { A, R, od, o } or null when the option is out (gate, lock, no supporter,
- * 10-year no-reversal, a live promise on the group, Planned economy without the Leagues ruling, Gold without reserves
- * or the Exchange, Paper money without the Grange). A = sum_g clout_g x stance gain_g + archetype lean (toward +,
+ * lawValue(ctx, n, d, lg, step) -> { A, R, od, o } or null when the option is out (research, retry date, a live promise or insufficient metal reserves). A = sum_g clout_g x stance gain_g + archetype lean (toward +,
  * away -) + temperament push (the ruling group's top demand); x1.5 when it is the top demand of the strongest Angry
  * group with 20%+ clout; x1.5 in a window. R = lawRatio, od = campaignOdds.
  */
 export function lawValue(ctx, n, d, lg, step) {
-  const { world, tables } = ctx, P = world.politics, ai = world.ai, info = lawInfo(tables), w = world.week, i = n * NLG + lg;
+  const { world, tables } = ctx, P = world.politics, info = lawInfo(tables), w = world.week, i = n * NLG + lg;
   const cur = P.law[i], row = lawRow(info, lg, step);
   if (row < 0 || step === cur) return null;
-  if (P.lockUntil[i] > w + 1) return null;
-  if (ai.lawFrom[i] === step && w - ai.lawAt[i] < NO_REVERSAL) return null;
+  if (retryWeek(world, tables, n, lg, step) > w + 1) return null;
   if (P.promises.some((pr) => pr.nation === n && pr.lg === lg && pr.step !== step && pr.by > w)) return null;
   if (!lawOpen(ctx, people, n, lg, step).ok) return null;
   const ruling = P.ruling[n], id = info.ids[row];
-  if (lg === L.ECONOMIC_SYSTEM && step === 3 && ruling !== LG) return null;
-  if (id === 'monetary_standard.gold_standard' && !reservesOk(world, n) && ruling !== EX) return null;
-  if (id === 'monetary_standard.paper_money' && ruling !== GR) return null;
+  if (world.nations.standard?.[n] === 3 && id.startsWith('monetary_standard.') && !reservesOk(world, n)) return null;
   const st = stanceGains(world, tables, n, lg, step);
-  let A = 0, sup = false;
+  let A = 0;
   for (let g = 0; g < NG; g++) {
     const c = P.clout[n * NG + g];
     A += c * st[g];
-    if (st[g] > 0 && c >= CLOUT.MARGINAL) sup = true;
   }
-  if (!sup) return null;
   const lean = LAW_LEAN[d.arch] ?? [];
   if (lean.includes(id)) A += LEAN_VALUE;
   if (lean.includes(info.ids[lawRow(info, lg, cur)])) A -= LEAN_VALUE;
@@ -225,7 +218,7 @@ export function lawValue(ctx, n, d, lg, step) {
 
 /** laws(ctx, n, d) -> units. No campaign: start the best one (R >= 1.2, odds >= 0.40, its expected cost payable from cash above the band low). A campaign: concede if it lifts odds past 0.60. */
 function laws(ctx, n, d) {
-  const { world, tables } = ctx, P = world.politics, ai = world.ai, info = lawInfo(tables), w = world.week;
+  const { world, tables } = ctx, P = world.politics, ai = world.ai, info = lawInfo(tables);
   const c = P.campaign[n];
   if (c) return concedeStep(ctx, n, c);
   // affordable: the expected campaign cost (0.012 x weekly output x cost mult x W) from cash above the band low
@@ -244,8 +237,6 @@ function laws(ctx, n, d) {
   if (!best) return units;
   const id = info.ids[lawRow(info, best.lg, best.step)];
   if (issue(ctx, n, 'startCampaign', { lawGroup: LG_IDS[best.lg], step: id })) {
-    const i = n * NLG + best.lg;
-    ai.lawFrom[i] = P.law[i]; ai.lawAt[i] = w;
     aiReason(ctx, n, 'cabinet', 'campaign', { target: { type: 'law', id }, amount: best.R,
       because: [{ factor: 'value_ratio', value: best.R }, { factor: 'odds', value: best.od }, { factor: 'support', value: best.o.S },
         { factor: 'weeks', value: best.o.W }] });

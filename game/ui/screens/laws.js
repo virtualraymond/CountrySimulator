@@ -101,12 +101,13 @@ export function lawModel(tables, snap, me = 0) {
   const campaign = campaignOf(snap, me);
   const groups = [];
   const byId = new Map();
-  for (const r of rows) {
+  for (const [row, r] of rows.entries()) {
     let g = byId.get(r.group);
     if (!g) { g = { id: r.group, name: r.groupName ?? r.group, order: r.groupOrder ?? groups.length + 1, steps: [] }; byId.set(r.group, g); groups.push(g); }
     const needs = known ? (r.needs ?? []).filter((id) => techs.has(id) && !known(id)) : [];
     const needNames = needs.map((id) => techs.get(id) ?? id);
-    g.steps.push({ id: r.id, name: r.name ?? r.id, order: r.order, stances: r.stances ?? {}, needs, needNames, effects: r.effects ?? '' });
+    const lock = snap?.arrays?.lawLock?.[me * rows.length + row] ?? 0;
+    g.steps.push({ lock, id: r.id, name: r.name ?? r.id, order: r.order, stances: r.stances ?? {}, needs, needNames, effects: r.effects ?? '' });
   }
   groups.sort((a, b) => a.order - b.order);
   for (const g of groups) g.steps.sort((a, b) => a.order - b.order);
@@ -117,9 +118,7 @@ export function lawModel(tables, snap, me = 0) {
     g.glyph = LG_GLYPH[g.id] ?? '📜';
     const v = hasLaw ? law[me * nLG + lg] : undefined;
     g.cur = Number.isInteger(v) && v >= 0 && v < g.steps.length ? v : null;
-    const lk = snap?.arrays?.lawLock?.[me * nLG + lg];
     g.busy = !!campaign;
-    g.lock = lk > 0 ? lk : 0;   // weeks this group stays locked after a change (LAW.LOCK_WEEKS)
   });
   const igs = tables?.interest_groups?.rows ?? [];
   const vs = snap?.arrays?.voice, nI = igs.length;
@@ -129,7 +128,7 @@ export function lawModel(tables, snap, me = 0) {
 
 /** canCampaign(group, step index) -> available for a new enactment on the Laws screen. */
 export function canCampaign(g, k) {
-  return g.cur != null && k !== g.cur && !g.busy && !(g.lock > 0) && !g.steps?.[k]?.needs?.length;
+  return g.cur != null && k !== g.cur && !g.busy && !g.steps?.[k]?.lock && !g.steps?.[k]?.needs?.length;
 }
 
 /** supportOf(step, igs, voice) -> { for, against, indiff (voice shares), igsFor, igsAgainst, igsIndiff: [{ r, s, v }], known }. */
@@ -196,7 +195,7 @@ export function enactPanel(c, groups, me = 0) {
     + `${c.stalled ? ` ${chip('neg', 'halted: the treasury cannot pay', { icon: 'warning' })}` : ''}</p>`
     + oppHtml(c)
     + `<p class="en-act"><button type="button" data-cancel="1">${icon('cross')}Abandon enactment</button>`
-    + `<small class="lw-dim">${(c.checks ?? 0) > 0 ? `${icon('lock', { size: 12 })}after a checkpoint, abandoning locks ${esc(lg?.name ?? 'this law group')} for ${yrs} years; money spent is gone` : 'money spent is gone'}</small></p></div>`;
+    + `<small class="lw-dim">${lg && (c.checks ?? 0) > 0 ? `${icon('lock', { size: 12 })}after a checkpoint, abandoning locks ${esc(target?.name ?? 'this law')} for ${yrs} years; money spent is gone` : 'money spent is gone'}</small></p></div>`;
 }
 
 function campaignPanel(model, me, groups) {
@@ -246,7 +245,6 @@ function lawCard(model, g, lg, me, igs = []) {
   const altWord = `${alts} ${alts === 1 ? 'alternative' : 'alternatives'}, ${open} can be enacted`;
   const status = camp ? `<span class="lw-st camp" title="enactment running: phases and setbacks">${icon('scales', { size: 13 })}enacting ${pips(camp.phase ?? 0, camp.phases ?? 3, 'ph')}${pips(camp.setbacks ?? 0, camp.maxSetbacks ?? 3, 'sb')}</span>`
     : g.cur == null ? `<span class="lw-st">${icon('lock', { size: 12 })}not yet</span>`
-    : g.lock > 0 ? `<span class="lw-st tn tn-warn" title="locked: a changed law for 26 weeks, a failed or abandoned enactment for 2 years">${icon('lock', { size: 12 })}${icon('timer', { size: 12 })}locked ${g.lock} wk</span>`
     : `<span class="lw-st" title="other laws in this group, and how many an enactment can reach now">${icon('scales', { size: 12 })}${altWord}</span>`;
   const sp = st && igs.length && model.voice ? supportOf(st, igs, model.voice) : null;
   const ig = (list) => list.slice(0, 4).map(({ r }) => igIcon(r)).join('');
@@ -345,7 +343,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
     const act = on ? `<span class="lw-tag on">${icon('check', { size: 13 })}Active law</span>`
       : tgt ? `<span class="lw-tag camp">${icon('scales', { size: 13 })}Enactment running</span> ${pips(camp.phase ?? 0, camp.phases ?? 3, 'ph')}${pips(camp.setbacks ?? 0, camp.maxSetbacks ?? 3, 'sb')}`
       : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}Enact</button>`
-      : model.hasLaw && g.lock > 0 && k !== g.cur ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'locked' })}locked ${g.lock} wk</small>`
+      : model.hasLaw && st.lock > 0 && k !== g.cur ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'locked' })}locked ${st.lock} wk</small>`
       : model.hasLaw && model.campaign ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'busy' })}one enactment at a time</small>`
       : '';
     const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
@@ -371,7 +369,7 @@ function boardHtml(model, igs, me) {
       const can = model.hasLaw && canCampaign(g, k);
       const top = on ? chip('pos', 'in force', { icon: 'check', explain: `lawstep:${me}:${lg}` })
         : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}Enact</button>` : '';
-      const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { label: 'needs research' })}${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
+      const needs = st.lock ? `<small class="lw-needs">${icon('lock')}Retry in ${st.lock} wk</small>` : st.needs?.length ? `<small class="lw-needs">${icon('lock', { label: 'needs research' })}${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
       return `<td class="lw-step${on ? ' on' : ''}"><div class="lw-name">${lawArt(st, g, 26)}${esc(st.name)}</div>${needs}${stanceDots(st, igs)}<div class="lw-act">${top}</div></td>`;
     }).join('');
     const pad = Math.max(0, 4 - g.steps.length);
@@ -636,7 +634,7 @@ export function enactDialogBody(g, st, o, igs = [], treasury = null) {
   return `<div class="en-dlg"><div class="en-top">${lawArt(st, g, 64)}<div><small>${esc(g.name)}</small><b>${esc(st.name)}</b></div></div>${effectsHtml(st)}`
     + `<p>${oddsHtml(o, treasury)}</p>`
     + (o && Number.isFinite(o.pass) ? `<h4 class="lw-sub">At each checkpoint</h4>${chanceBar(o)}` : '')
-    + `<p class="lw-dim">${icon('info')}Three advances pass the law; three setbacks fail it. Opposing groups' clout makes setbacks, more when they are Angry. A failed enactment, or one abandoned after a checkpoint, locks ${esc(g.name)} for 2 years. One enactment at a time.</p>`
+    + `<p class="lw-dim">${icon('info')}Three advances pass the law; three setbacks fail it. Opposing groups' clout makes setbacks, more when they are Angry. A failed enactment, or one abandoned after a checkpoint, locks only ${esc(st.name)} for 2 years. One enactment at a time.</p>`
     + (moved.length ? `<p>${icon('ig')}Approval if it passes: ${moved.map((r) => { const v = gains[r.id], m = stanceMark(v), t = tone(m.kind, { sign: m.sign });
       return `<span class="lw-dot ${t.cls}" title="${esc(`${r.name}: ${v > 0 ? '+' : ''}${v.toFixed(1)}`)}">${igIcon(r)}<b>${esc(`${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)}</b></span>`; }).join(' ')}</p>` : '')
     + `</div>`;
@@ -662,7 +660,7 @@ export function update(snap, ctx) {
   ctxRef = ctx;
   const model = lawModel(ctx.tables, snap, ctx.me);
   const vKey = model.voice ? Object.values(model.voice).map((v) => Math.round(v * 1000)) : null;
-  const key = JSON.stringify([model.groups.map((g) => [g.cur, g.lock, g.steps.map((st) => st.needs)]), model.hasLaw, model.campaign ?? 'x', vKey]);
+  const key = JSON.stringify([model.groups.map((g) => [g.cur, g.steps.map((st) => [st.lock, st.needs])]), model.hasLaw, model.campaign ?? 'x', vKey]);
   if (key === lastKey) return;          // redraw only when a law, eligibility, the campaign or a voice share (0.1%) changes
   lastKey = key;
   el.firstElementChild.innerHTML = lawsHtml(model, ctx.tables, { me: ctx.me, tab, open: openLg, previews });

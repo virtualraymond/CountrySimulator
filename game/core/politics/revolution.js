@@ -41,9 +41,7 @@ const reasonRev = (ctx, n, act, amount, because = []) => ctx.reason({ kind: 'eve
 const NAMED = { estates: 1, gold: 2, bimetallic: 1 };
 function charterStep(dir, cur, nSteps) {
   const aim = typeof dir === 'string' ? NAMED[dir] : dir > 0 ? nSteps - 1 : 0;
-  if (aim === cur) return -1;
-  const st = cur + (aim > cur ? 1 : -1);
-  return st >= 0 && st < nSteps ? st : -1;
+  return aim !== cur && aim >= 0 && aim < nSteps ? aim : -1;
 }
 
 /** concede(ctx, n, rebels): up to 3 charter steps in order of rebel clout (s.9 A). */
@@ -60,7 +58,7 @@ export function concede(ctx, n, rebels, movementId = null) {
       if (k >= REV.CHARTER_STEPS) break;
       if (moved.has(lg)) continue;
       const cur = P.law[n * NLG + lg], st = charterStep(dir, cur, info.nSteps[lg]);
-      if (st < 0 || (lg === L.ECONOMIC_SYSTEM && st === 3) || !lawOpen(ctx, people, n, lg, st).ok) continue;
+      if (st < 0 || !lawOpen(ctx, people, n, lg, st).ok) continue;
       enact(ctx, n, lg, st, 'charter', [{ factor: 'rebel', value: G[g] }]);
       moved.add(lg); k++;
     }
@@ -70,14 +68,14 @@ export function concede(ctx, n, rebels, movementId = null) {
   endRevolution(ctx, n, rebels, 'rebels', movementId, first ? [first.lg, first.step] : null);
 }
 
-/** movementStep(ctx, n, m) -> { lg, step, gain } | null: the one-step law change (open to the nation) the movement approves most. */
+/** movementStep(ctx, n, m) -> { lg, step, gain } | null: the law change (open to the nation) the movement approves most. */
 export function movementStep(ctx, n, m) {
   const { world, tables } = ctx, P = world.politics, info = lawInfo(tables);
   let best = null;
   for (let lg = 0; lg < NLG; lg++) {
     const cur = P.law[n * NLG + lg];
-    for (const st of [cur - 1, cur + 1]) {
-      if (st < 0 || st >= info.nSteps[lg] || (lg === L.ECONOMIC_SYSTEM && st === 3)) continue;
+    for (let st = 0; st < info.nSteps[lg]; st++) {
+      if (st === cur) continue;
       const gain = stanceOf(tables, m.type, lg, st) - stanceOf(tables, m.type, lg, cur);
       if (gain > 0 && (!best || gain > best.gain) && lawOpen(ctx, people, n, lg, st).ok) best = { lg, step: st, gain };
     }
@@ -153,10 +151,13 @@ function favourites(ctx, n, groups) {
   const { world, tables } = ctx, P = world.politics, info = lawInfo(tables), out = [];
   for (let lg = 0; lg < NLG; lg++) {
     const score = (st) => { let t = 0; for (const g of groups) t += P.clout[n * NG + g] * stance(world, tables, n, g, lawRow(info, lg, st)); return t; };
-    let best = 0, bs = -Infinity;
-    for (let st = 0; st < info.nSteps[lg]; st++) { const v = score(st); if (v > bs + 1e-12) { bs = v; best = st; } }
-    const cur = P.law[n * NLG + lg];
-    out.push({ lg, fav: best, gain: bs - score(cur) });
+    const cur = P.law[n * NLG + lg], base = score(cur);
+    let best = cur, bs = base;
+    for (let st = 0; st < info.nSteps[lg]; st++) {
+      const v = score(st);
+      if (v > bs + 1e-12 && lawOpen(ctx, people, n, lg, st).ok) { bs = v; best = st; }
+    }
+    out.push({ lg, fav: best, gain: bs - base });
   }
   return out;
 }
@@ -166,7 +167,7 @@ export function regimeFalls(ctx, pin, n, rebels, movementId = null) {
   const { world, tables } = ctx, P = world.politics;
   for (const f of favourites(ctx, n, rebels)) {
     const cur = P.law[n * NLG + f.lg];
-    if (f.fav !== cur) enact(ctx, n, f.lg, cur + (f.fav > cur ? 1 : -1), 'regime');
+    if (f.fav !== cur) enact(ctx, n, f.lg, f.fav, 'regime');
   }
   let top = rebels[0];
   for (const g of rebels) if (P.clout[n * NG + g] > P.clout[n * NG + top]) top = g;
@@ -179,7 +180,7 @@ export function regimeFalls(ctx, pin, n, rebels, movementId = null) {
   endRevolution(ctx, n, rebels, 'rebels', movementId, null);
 }
 
-/** pushLaws(ctx, n, k): HOOKS.pushLaws (P6-paths collapse): k law groups one step toward the winners (Angry groups, else the lead). */
+/** pushLaws(ctx, n, k): HOOKS.pushLaws (P6-paths collapse): the winners’ k most preferred eligible changes (Angry groups, else the lead). */
 export function pushLaws(ctx, n, k) {
   const P = ctx.world.politics;
   if (!P) return;
@@ -188,8 +189,7 @@ export function pushLaws(ctx, n, k) {
   const winners = angry.length ? angry : [Math.max(0, P.lead[n])];
   const favs = favourites(ctx, n, winners).filter((f) => f.fav !== P.law[n * NLG + f.lg]).sort((a, b) => b.gain - a.gain || a.lg - b.lg);
   for (const f of favs.slice(0, k)) {
-    const cur = P.law[n * NLG + f.lg];
-    enact(ctx, n, f.lg, cur + (f.fav > cur ? 1 : -1), 'regime');
+    enact(ctx, n, f.lg, f.fav, 'regime');
   }
 }
 

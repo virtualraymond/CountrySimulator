@@ -9,7 +9,7 @@ import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import { registerEvent, openCard } from '../events/cards.js';
 import { G, NG, NLG, L, MILL, SQ, EX, LG, GR, REF, CLS, EVENTS, DEFIANT, CAMPAIGN, LAW, clamp } from './consts.js';
-import { lawInfo, lawRow, enact, lawOpen, addMemory, addUnrest, openWindow, clsOf } from './laws.js';
+import { lawInfo, lawRow, enact, retryWeek, lawOpen, addMemory, addUnrest, openWindow, clsOf } from './laws.js';
 import { stance } from './groups.js';
 import { capitalState, weeklyCost, newCampaign, stanceGains } from './campaigns.js';
 import { profInfo, stateHeads, nationJobless } from './inputs.js';
@@ -162,7 +162,7 @@ registerEvent('L03', {
       if (!P.campaign[n]) {
         for (const lg of [L.COMBINATION, L.WORKING_HOURS]) {
           const st = P.law[n * NLG + lg] + 1;
-          if (st < info.nSteps[lg] && P.lockUntil[n * NLG + lg] <= week && lawOpen(ctx, people, n, lg, st).ok) { newCampaign(world, n, lg, st); break; }
+          if (st < info.nSteps[lg] && retryWeek(world, tables, n, lg, st) <= week && lawOpen(ctx, people, n, lg, st).ok) { newCampaign(world, n, lg, st); break; }
         }
       }
     } else {
@@ -188,7 +188,7 @@ registerEvent('L07', {
     const { g, row } = card.unit, lg = info.lgOf[row], step = info.stepOf[row];
     if (ch === 'A') addMemory(P, n, g, -2, 52, week, 'L07');
     else if (ch === 'B') {
-      if (!P.campaign[n] && P.lockUntil[n * NLG + lg] <= week) newCampaign(world, n, lg, step);
+      if (!P.campaign[n] && retryWeek(world, tables, n, lg, step) <= week) newCampaign(world, n, lg, step);
       else P.promises.push({ nation: n, group: g, lg, step, made: week, by: week + 260 });
       addMemory(P, n, g, 3, 52, week, 'L07');
     } else {

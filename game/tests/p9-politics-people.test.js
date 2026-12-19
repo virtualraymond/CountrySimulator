@@ -78,6 +78,12 @@ test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, dire
   assert.equal((html.match(/class="lw-go"/g) ?? []).length, nBtn);
   assert.equal(laws.canCampaign({ id: 'tariff', cur: 0 }, 2), true);
   assert.match(laws.groupHtml(m, tables, 1), /Protectionism.*?data-step="2"/s);
+  const lawLock = new Int32Array(tables.laws.rows.length);
+  lawLock[tables.laws.rows.findIndex((r) => r.id === 'tariff.moderate_10')] = 104;
+  const retry = laws.lawModel(tables, { arrays: { law, lawLock } });
+  assert.equal(laws.canCampaign(retry.groups[1], 1), false);
+  assert.equal(laws.canCampaign(retry.groups[1], 2), true);
+  assert.match(laws.groupHtml(retry, tables, 1), /locked 104 wk/);
   const research = { ...tables, techs: { rows: [{ id: 'S-ST1', name: 'Stock Exchange' }] } };
   const tech = new Uint8Array(research.techs.rows.length);
   const available = () => laws.canCampaign(laws.lawModel(research, { arrays: { law, tech } }).groups[0], 2);
@@ -94,7 +100,7 @@ test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, dire
     last: 'stall', pass: 0.1, adv: 0.2, stall: 0.3, debate: 0.4, win: 0.4, W: 30, stalled: 1 }, null] }, 0);
   const hc = laws.lawsHtml(c, tables);
   assert.match(hc, /Mercantilism/); assert.match(hc, /<b>40%<\/b><small>to pass/); assert.match(hc, /1 of 3: the law passes/); assert.match(hc, /2 of 3: 3 setbacks fail it — one more fails it/);
-  assert.match(hc, /in <b>5<\/b> paid weeks \(every 14\)/); assert.match(hc, /setback <b>30%/); assert.match(hc, /halted: the treasury cannot pay/); assert.match(hc, /locks Trade Policy for 2 years/);
+  assert.match(hc, /in <b>5<\/b> paid weeks \(every 14\)/); assert.match(hc, /setback <b>30%/); assert.match(hc, /halted: the treasury cannot pay/); assert.match(hc, /locks Mercantilism for 2 years/);
   assert.equal(pairsOk(hc), 0);
 });
 

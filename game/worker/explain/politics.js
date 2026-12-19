@@ -202,7 +202,6 @@ function lawstep(env, args, id) {
   if (lg < 0) throw new Error(`explain lawstep: unknown law group "${args[1]}"`);
   const P = w.politics, li = lawInfo(t), k = n * NLG + lg, step = P.law[k], row = li ? lawRow(li, lg, step) : -1;
   const lines = [info('since', 'In force since week', 'calendar', P.since[k], { unit: 'qty' })];
-  if (P.lockUntil[k] > w.week) lines.push(info('lock', 'No enactment before week', 'lock', P.lockUntil[k], { unit: 'qty' }));
   if (P.window[k] > w.week) lines.push(info('window', 'Window open (enactments take half the time) until week', 'timer', P.window[k], { unit: 'qty' }));
   if (row >= 0) for (let g = 0; g < NG; g++) {
     const st = stance(w, t, n, g, row);

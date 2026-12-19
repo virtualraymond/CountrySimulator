@@ -17,7 +17,6 @@ import * as blocs from './blocs.js';
 import * as works from './works.js';
 import { worksConstruction, worksFreight } from './gaps.js';
 import * as movements from './movements.js';
-import { NLG as N_LAW_GROUPS } from '../politics/consts.js';
 
 export const BAND_NONE = -128;        // ai.band before the first Treasury run
 export const U_MAX = 400;              // work units a week (PROV; ~6 ms on the reference laptop)
@@ -64,10 +63,8 @@ export function initAi(world, tables, rng) {
     stuckWeeks: i16(), stuck: new Uint8Array(nN),
     limMonth: new Int32Array(nN).fill(world.startYear * 12 - 1),   // last month end the lending limit was set for
     cardDone: new Uint8Array(nN),                          // crisis card issued in the current Panic
-    // P7b: Works plan (best scored option; P10 gaps.js queues it as state_build when the law allows), Cabinet law memory (10-year
-    // no-reversal: the step a campaign left and when), exceptions aimed at a hegemon or the player (tbl-ai 3.6).
+    // P7b: Works plan (best scored option; P10 gaps.js queues it as state_build when the law allows), exceptions aimed at a hegemon or the player (tbl-ai 3.6).
     planR: f64(), planType: Array(nN).fill(null), planState: new Int32Array(nN).fill(-1),
-    lawFrom: new Int8Array(nN * N_LAW_GROUPS).fill(-1), lawAt: new Int32Array(nN * N_LAW_GROUPS).fill(-1000000),
     aimed: [],                                             // { n, good, at, why: 'hegemon' | 'player' }
     embargoes: [],                                         // { n, target }: embargoes the AI placed (only these it renews / lifts)
     tw: { ceil: i16(nG), below: i16(nG), banWeeks: i16(nG), banCool: i16(nG), floor: i16(nG), loss: i16(nG) },

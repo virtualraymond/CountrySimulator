@@ -8,7 +8,7 @@ import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import { TAX_IDS } from '../research/gates.js';
 import { G, NG, NLG, L, LG_IDS, CAMPAIGN, TAX_STANCE, CLOUT, clamp } from './consts.js';
-import { lawInfo, lawRow, enact, lawOpen, windowOpen, reservesOk, addMemory } from './laws.js';
+import { lawInfo, lawRow, enact, delayRetry, lawOpen, windowOpen, reservesOk, addMemory } from './laws.js';
 import { stance } from './groups.js';
 import { drawEnactEvent } from './enactevents.js';
 import { movementOdds } from './movements.js';
@@ -113,11 +113,11 @@ export function newCampaign(world, n, lg, target) {
   return c;
 }
 
-/** failCampaign(ctx, n, c, code): the enactment fails (3rd setback): record cleared, the group locked COOLDOWN weeks, reason and alert. */
+/** failCampaign(ctx, n, c, code): the enactment fails (3rd setback): record cleared, the proposal locked COOLDOWN weeks, reason and alert. */
 export function failCampaign(ctx, n, c, code = 'setbacks') {
   const { world, tables } = ctx, P = world.politics;
   P.campaign[n] = null;
-  if (typeof c.lg === 'number') P.lockUntil[n * NLG + c.lg] = world.week + CAMPAIGN.COOLDOWN;
+  delayRetry(ctx, n, c);
   ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'fail', amount: c.spent,
     because: [{ factor: 'setbacks', value: c.setbacks }, { factor: 'checks', value: c.checks }] });
   ctx.alert({ kind: 'campaign-failed', nation: nid(tables, n), code });
@@ -143,7 +143,7 @@ function finish(ctx, n, c, o) {
  * runCampaigns(ctx, pin, w): for each nation with a campaign, k = min(w, week + 1 - start) weekly steps in order: pay c
  * (TREASURY -> Professionals of the capital, R7) or halt unpaid (the checkpoint clock waits); each paid week counts down
  * to the checkpoint, which draws pass / advance / stall / debate (V3). Passed: enacts (gates rechecked; leaving Paper for
- * a metal holds while the reserve rule fails, alert reserves-short). SETBACKS stalls: fails, group locked COOLDOWN weeks.
+ * a metal holds while the reserve rule fails, alert reserves-short). SETBACKS stalls: fails, proposal locked COOLDOWN weeks.
  */
 export function runCampaigns(ctx, pin, w) {
   const { world, tables } = ctx, P = world.politics, nN = world.dims.nNations;

@@ -10,7 +10,7 @@ import { gather } from '../core/politics/inputs.js';
 import { computeClout, computeLean, v3Weight } from '../core/politics/groups.js';
 import { odds, outlook, newCampaign, runCampaigns } from '../core/politics/campaigns.js';
 import { updateUnrest } from '../core/politics/unrest.js';
-import { openWindow, enact, applyFx } from '../core/politics/laws.js';
+import { lawInfo, lawRow, openWindow, enact, applyFx } from '../core/politics/laws.js';
 import { agreementFactor } from '../core/politics/diplomacy.js';
 import { tariffRate } from '../core/trade/tariffs.js';
 import { lawMirrorCheck, cloutSumCheck } from '../core/politics/checks.js';
@@ -32,16 +32,38 @@ test('Trade Policy can go straight between Free Trade and Protectionism in eithe
     const start = step => COMMAND_HANDLERS.startCampaign(ctx, { kind: 'startCampaign', nation: 't5_a', args: { lawGroup: 'tariff', step } });
     start(P.law[i]);
     assert.equal(ctx.alerts.pop()?.code, 'already_active');
-    P.lockUntil[i] = ctx.world.week + 1;
+    const info = lawInfo(T5), lock = A * info.nL + lawRow(info, L.TARIFF, target);
+    P.lockUntil[lock] = ctx.world.week + 1;
     start(target);
     assert.equal(ctx.alerts.pop()?.code, 'locked');
-    P.lockUntil[i] = 0;
+    P.lockUntil = new Int32Array(P.law.length).fill(104); // legacy save has no proposal identity
     start(target);
     assert.equal(P.campaign[A]?.target, target, JSON.stringify(ctx.alerts));
     assert.equal(P.law[i], 2 - target);
     start(1);
     assert.equal(ctx.alerts.pop()?.code, 'busy');
   }
+});
+
+test('all law alternatives can be proposed without extra prerequisites when research is available', () => {
+  const ctx = ctxOf(fresh()), P = ctx.world.politics, info = lawInfo(T5);
+  ctx.world.nations.tech?.fill(1);
+  P.clout.fill(0);
+  let changes = 0;
+  for (let lg = 0; lg < NLG; lg++) {
+    for (let from = 0; from < info.nSteps[lg]; from++) {
+      P.law[A * NLG + lg] = from;
+      for (let step = 0; step < info.nSteps[lg]; step++) {
+        if (step === from) continue;
+        const id = info.ids[lawRow(info, lg, step)];
+        COMMAND_HANDLERS.startCampaign(ctx, { kind: 'startCampaign', nation: 't5_a', args: { step: id } });
+        assert.equal(P.campaign[A]?.target, step, id + JSON.stringify(ctx.alerts));
+        P.campaign[A] = null;
+        changes++;
+      }
+    }
+  }
+  assert.equal(changes, info.nSteps.reduce((sum, count) => sum + count * (count - 1), 0));
 });
 
 function fixGroups(P, key, n, vals) {
@@ -80,13 +102,13 @@ test('enactment run: a checkpoint every 14 paid weeks; three setbacks fail it an
   step(13); assert.equal(c.checks, 0);
   step(1); assert.equal(c.checks, 1); assert.equal(c.setbacks, 1); assert.equal(c.last, 'stall');
   step(28); assert.equal(P.campaign[A], null);
-  assert.equal(P.lockUntil[A * NLG + L.TARIFF], world.week - 1 + 104);
+  assert.equal(P.lockUntil[A * lawInfo(T5).nL + lawRow(lawInfo(T5), L.TARIFF, 1)], world.week - 1 + 104);
   assert.ok(ctx.alerts.some((x) => x.kind === 'campaign-failed' && x.code === 'setbacks'));
-  P.lockUntil[A * NLG + L.TARIFF] = 0;
+  P.lockUntil[A * lawInfo(T5).nL + lawRow(lawInfo(T5), L.TARIFF, 1)] = 0;
   const c2 = newCampaign(world, A, L.TARIFF, 1); c2.start = world.week;
   step(14); assert.equal(c2.checks, 1);
   COMMAND_HANDLERS.cancelCampaign(ctx, { kind: 'cancelCampaign', nation: tables.nations.rows[A].id, args: {} });
-  assert.equal(P.campaign[A], null); assert.equal(P.lockUntil[A * NLG + L.TARIFF], world.week + 104);
+  assert.equal(P.campaign[A], null); assert.equal(P.lockUntil[A * lawInfo(T5).nL + lawRow(lawInfo(T5), L.TARIFF, 1)], world.week + 104);
 });
 
 test('clout worked example (s.5.2): Property franchise 19.642 / 29.068 / 10.381 / 1.331 %, V3 groups 4.245 / 8.988 / 8.807 %; Broad: Leagues 14.466, Squires 27.448', () => {

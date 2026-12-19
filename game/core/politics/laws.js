@@ -172,40 +172,40 @@ export function reservesOk(world, n) {
   return metal >= LAW.RESERVE_RATIO * notes;
 }
 
-/**
- * lawOpen(ctx, people, n, lg, step) -> { ok, code }: P6 tech gates (gates.lawOpen; no techs table -> met) and the
- * Phase 5 conditions of s.4.1. Gates are needed to start; losing one later never repeals.
- */
+/** Retry dates are per proposal. Older saves only recorded a group and cannot identify a failed proposal. */
+export function lawLocks(world, tables) {
+  const P = world.politics, size = world.dims.nNations * lawInfo(tables).nL;
+  return P.lockUntil?.length === size ? P.lockUntil : new Int32Array(size);
+}
+
+export function retryWeek(world, tables, n, lg, step) {
+  const info = lawInfo(tables);
+  return lawLocks(world, tables)[n * info.nL + lawRow(info, lg, step)];
+}
+
+export function delayRetry(ctx, n, c) {
+  if (typeof c.lg !== 'number') return;
+  const { world, tables } = ctx, info = lawInfo(tables);
+  const locks = world.politics.lockUntil = lawLocks(world, tables);
+  locks[n * info.nL + lawRow(info, c.lg, c.target)] = world.week + CAMPAIGN.COOLDOWN;
+}
+
+/** Eligibility follows research and binding league principles. */
 export function lawOpen(ctx, people, n, lg, step) {
-  const { world, tables } = ctx, P = world.politics, info = lawInfo(tables);
+  const { world, tables } = ctx, info = lawInfo(tables);
   const row = lawRow(info, lg, step);
   if (row < 0) return { ok: false, code: 'unknown_law' };
   if (!gates.lawOpen(world, tables, n, info.ids[row])) return { ok: false, code: 'gate' };
   if (lg === L.EDUCATION && step === 0 && principleFx(world, n, 'noSchools') > 0) return { ok: false, code: 'bloc_schools' };   // Advanced research: V3 country_disallow_law_no_schools_bool
-  if (lg === L.ECONOMIC_SYSTEM && step === 3 && !(P.clout[n * NG + 3] >= LAW.PLANNED_LEAGUES)) return { ok: false, code: 'gate' };
-  if (lg === L.COMBINATION && step === 2) {
-    const i = n * NLG + lg;
-    if (!(P.law[i] === 1 && world.week - P.since[i] >= LAW.UNIONS_RECOGNISE_AFTER)) return { ok: false, code: 'gate' };
-  }
-  if (lg === L.LAND_REFORM && step === 3) {
-    let any = false;
-    for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n && world.pop?.arable?.[s] > 0) any = true;
-    if (!any) return { ok: false, code: 'gate' };
-  }
-  if (lg === L.FRANCHISE && step === 2 && !(natLiteracy(world, tables, people, n) >= LAW.BROAD_LIT)) return { ok: false, code: 'gate' };
-  if (lg === L.IMMIGRATION && step === 3) {
-    const any = tables.states.rows.some((r, s) => world.states.nation[s] === n && r.harbour);
-    if (!any) return { ok: false, code: 'gate' };
-  }
   return { ok: true, code: null };
 }
 
 // ---------------------------------------------------------------- enactment (s.4.2)
 
 /**
- * enact(ctx, n, lg, step, how, because = []): law in force, mirrors, Planned buy-out start, lock (not for 'set'),
+ * enact(ctx, n, lg, step, how, because = []): law in force, mirrors, Planned buy-out start,
  * reason 'law' / 'enact', alert law-enacted, promise check (s.6.4). how: 'campaign' | 'decree' | 'charter' |
- * 'regime' | 'event' | 'set' (scenario / debug: no lock).
+ * 'regime' | 'event' | 'set' (scenario / debug).
  */
 export function enact(ctx, n, lg, step, how, because = []) {
   const { world, tables } = ctx, P = world.politics, info = lawInfo(tables), week = world.week;
@@ -214,7 +214,6 @@ export function enact(ctx, n, lg, step, how, because = []) {
   if (lg < 4) writeP13(world, n, lg, step);
   else writeMirror(world, n, lg, step);
   P.since[i] = week;
-  if (how !== 'set') P.lockUntil[i] = week + LAW.LOCK_WEEKS;
   if (lg === L.ECONOMIC_SYSTEM && step === 3 && old !== 3) startBuyout(world, tables, n);
   if (old !== step) lawMethods(ctx, n);   // a law that forbids or allows a production method (V3 disallowing_laws)
   const row = lawRow(info, lg, step);

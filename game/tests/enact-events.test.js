@@ -1,4 +1,5 @@
 // Law-enactment events (core/politics/enactevents.js): validator, draw at checkpoints, modifiers, effects, AI, explain.
+import { retryWeek } from '../core/politics/laws.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -128,6 +129,8 @@ test('phase effect reaching the last phase passes the law through the normal pat
   s.step(1);
   assert.equal(s.P.campaign[A], null);
   assert.equal(s.P.law[A * NLG + L.TARIFF], 1);
+  assert.equal(retryWeek(s.world, T5, A, L.TARIFF, 0), 0);
+  assert.equal(retryWeek(s.world, T5, A, L.TARIFF, 2), 0);
 });
 
 test('setback to 3 fails the enactment with the 104-week lock', () => {
@@ -135,7 +138,8 @@ test('setback to 3 fails the enactment with the 104-week lock', () => {
   s.step(14);
   answer(s, 'A');
   assert.equal(s.P.campaign[A], null);
-  assert.equal(s.P.lockUntil[A * NLG + L.TARIFF], s.world.week + 104);
+  assert.equal(retryWeek(s.world, T5, A, L.TARIFF, 1), s.world.week + 104);
+  assert.equal(retryWeek(s.world, T5, A, L.TARIFF, 2), 0);
   assert.ok(s.ctx.alerts.some((x) => x.kind === 'campaign-failed'));
 });
 

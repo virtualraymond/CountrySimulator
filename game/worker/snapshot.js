@@ -37,7 +37,7 @@ import { signals, siteFill } from '../core/labour/market.js';
 import { staffNumbers, typeReturns } from './explain/staff.js';
 import { capOf, unempNation } from '../core/fiscal/budget.js';
 import { odds, weeklyCost, stanceGains } from '../core/politics/campaigns.js';
-import { lawInfo, lawRow } from '../core/politics/laws.js';
+import { lawInfo, lawRow, lawLocks } from '../core/politics/laws.js';
 import { stance as igStance } from '../core/politics/groups.js';
 import { G as IG_IDS, NLG, CAMPAIGN as CAMP, EVENTS as POL_EVENTS } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
@@ -636,7 +636,11 @@ function reserved(arrays, sim) {
   // Radicals and Loyalists screen: radG / loyG radical and loyalist share of each group (state x profession); gainR / gainL
   // last month's gains by source per state, turmoil points (core/politics/unrest.js SRC_R / SRC_L)
   put(arrays, 'radG', copy(pol?.rad)); put(arrays, 'loyG', copy(pol?.loy)); put(arrays, 'gainR', copy(pol?.gainR)); put(arrays, 'gainL', copy(pol?.gainL));
-  if (pol?.lockUntil) { const a = f64(pol.lockUntil.length); for (let i = 0; i < a.length; i++) a[i] = Math.max(0, pol.lockUntil[i] - w.week); arrays.lawLock = a; }   // bible s.10: weeks a changed law stays locked
+  if (pol?.lockUntil) {
+    const locks = lawLocks(w, sim.tables), a = f64(locks.length);
+    for (let i = 0; i < a.length; i++) a[i] = Math.max(0, locks[i] - w.week);
+    arrays.lawLock = a;
+  }
   // P6
   const R = w.research;
   put(arrays, 'rpWeek', copy(R?.rate));

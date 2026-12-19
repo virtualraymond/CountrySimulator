@@ -144,8 +144,7 @@ export const LEADER_NAMES = Object.freeze([['ironmaster', 'cotton_liberal'], ['o
   ['schoolman', 'pamphleteer'], ['guild_master', 'radical_shopkeeper'], ['old_general', 'reforming_officer'],
   ['bishop', 'social_cleric']]);
 
-export const LAW = Object.freeze({ LOCK_WEEKS: 26, WINDOW_WEEKS: 52, UNIONS_RECOGNISE_AFTER: 260, BROAD_LIT: 0.30,
-  PLANNED_LEAGUES: 0.40, BUYOUT_WEEKS: 520, RESERVE_RATIO: 1 / 3, PRESS_UPKEEP: 0.0002, LAND_COMP_YEARS: 5 });
+export const LAW = Object.freeze({ WINDOW_WEEKS: 52, BUYOUT_WEEKS: 520, RESERVE_RATIO: 1 / 3, PRESS_UPKEEP: 0.0002, LAND_COMP_YEARS: 5 });
 
 /** Law effects this spec consumes (s.4.3), by step. Free Speech: Outlawed Dissent, Censorship, Right of Assembly, Protected
  *  Speech (its tech spread is research.js PRESS_SPREAD). Welfare: No Social Security, Poor Laws, Wage Subsidies, Old Age Pension;

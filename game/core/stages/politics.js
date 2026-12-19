@@ -52,7 +52,7 @@ export function initPolitics(world, tables) {
   const nP = profInfo(tables).nP, nL = info.nL;
   const f64 = (k, v = 0) => new Float64Array(k).fill(v);
   const P = world.politics = {
-    law: new Uint8Array(nN * NLG), since: new Int32Array(nN * NLG), lockUntil: new Int32Array(nN * NLG), window: new Int32Array(nN * NLG),
+    law: new Uint8Array(nN * NLG), since: new Int32Array(nN * NLG), lockUntil: new Int32Array(nN * info.nL), window: new Int32Array(nN * NLG),
     clout: f64(nN * NG), weightS: f64(nS * NG), approval: f64(nN * NG), parts: f64(nN * NG * PARTS.length), mood: new Int8Array(nN * NG),
     lean: f64(nN * nP * NG), calc: new Int8Array(nN * NG * nL).fill(127), demand: new Int16Array(nN * NG).fill(-1),
     demandSince: new Int32Array(nN * NG), leader: new Uint8Array(nN * NG).fill(LEADER.UNSET), retire: new Int32Array(nN * NG).fill(-1),

@@ -3,8 +3,8 @@
 // imply are queued and paid by the stage at the next month end. Reject -> alert 'command-rejected' with a code.
 
 import * as people from '../people.js';
-import { G, NG, NLG, L, SQ, REF, CLOUT, CAMPAIGN, DIPLO } from './consts.js';
-import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory, addUnrest } from './laws.js';
+import { G, NG, NLG, L, SQ, REF, CAMPAIGN, DIPLO } from './consts.js';
+import { lawInfo, lawGroupOf, stepOfId, retryWeek, delayRetry, lawOpen, enact, addMemory, addUnrest } from './laws.js';
 import { odds, newCampaign, stanceGains } from './campaigns.js';
 import { composeOut } from './unrest.js';
 import { movementById, setAction } from './movements.js';
@@ -71,13 +71,9 @@ export const COMMANDS = {
     const la = lawArgs(ctx, cmd); if (!la) return;
     const { world, tables } = ctx, P = world.politics, { lg, step } = la, i = n * NLG + lg, cur = P.law[i];
     if (P.campaign[n]) return reject(ctx, cmd, 'busy');
-    if (P.lockUntil[i] > world.week) return reject(ctx, cmd, 'locked');
+    if (retryWeek(world, tables, n, lg, step) > world.week) return reject(ctx, cmd, 'locked');
     if (step === cur) return reject(ctx, cmd, 'already_active');
     if (!lawOpen(ctx, people, n, lg, step).ok) return reject(ctx, cmd, 'gate');
-    const st = stanceGains(world, tables, n, lg, step);
-    let sup = false;
-    for (let g = 0; g < NG; g++) if (st[g] > 0 && P.clout[n * NG + g] >= CLOUT.MARGINAL) sup = true;
-    if (!sup) return reject(ctx, cmd, 'marginal_none');
     const c = newCampaign(world, n, lg, step);
     const o = odds(world, tables, n, lg, step, c);
     ctx.reason({ kind: 'law', actor: { type: 'nation', id: cmd.nation }, act: 'campaign',
@@ -85,12 +81,12 @@ export const COMMANDS = {
       because: [{ factor: 'support', value: o.S }, { factor: 'pass', value: o.pass }, { factor: 'stall', value: o.stall }, { factor: 'win', value: o.win }] });
   },
 
-  /** cancelCampaign {}: spent money is gone; after a checkpoint the group is locked CAMPAIGN.COOLDOWN weeks (V3). */
+  /** cancelCampaign {}: spent money is gone; after a checkpoint the proposal is locked CAMPAIGN.COOLDOWN weeks (V3). */
   cancelCampaign(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const P = ctx.world.politics, c = P.campaign[n];
     if (!c) return reject(ctx, cmd, 'none');
-    if (c.checks > 0 && typeof c.lg === 'number') P.lockUntil[n * NLG + c.lg] = ctx.world.week + CAMPAIGN.COOLDOWN;
+    if (c.checks > 0) delayRetry(ctx, n, c);
     P.campaign[n] = null;
   },
 

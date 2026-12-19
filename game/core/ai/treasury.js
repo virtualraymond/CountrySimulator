@@ -11,15 +11,14 @@ import { BAND, BAND_IDS, cashBand, bandState, spendBase, worksLevel, taxPick } f
 import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, LINE_IDS, RATE, TAX_IDS, DUTY_GOODS } from '../fiscal/consts.js';
 import { quarterOf, taxOpen } from '../fiscal/taxes.js';
 import { capOf } from '../fiscal/budget.js';
-import { NG, TAX_STANCE, NLG, L as LAWG, LG_IDS, CLOUT } from '../politics/consts.js';
+import { NG, TAX_STANCE, NLG, L as LAWG, LG_IDS } from '../politics/consts.js';
 import { aiReason } from './reasons.js';
 import { issue, joblessOf } from './util.js';
 import { tradeYear } from './trade.js';
 import { DEFAULT_LEVEL, levelAt, levelLock, lawCap, subventionPart } from '../trade/tariffs.js';
 import { TARIFF_LAW_IDS, TARIFF_LEVELS } from '../trade/tariffs.js';
 import { ensureLevies } from '../fiscal/levies.js';
-import { lawOpen } from '../politics/laws.js';
-import { stanceGains } from '../politics/campaigns.js';
+import { retryWeek, lawOpen } from '../politics/laws.js';
 import * as people from '../people.js';
 
 export const QUARTER = 13;            // one step a quarter per nation (surplus / deficit orders)
@@ -501,13 +500,8 @@ function tariffStep(ctx, n, view, cash, hi, direct = false) {
     return true;
   }
   const i = n * NLG + LAWG.TARIFF, cur = P.law[i], step = cur - 1;
-  if (!(step >= 0) || P.lockUntil[i] > world.week + 1 || !lawOpen(ctx, people, n, LAWG.TARIFF, step).ok) return false;
-  const st = stanceGains(world, tables, n, LAWG.TARIFF, step);
-  let sup = false;
-  for (let g = 0; g < NG; g++) if (st[g] > 0 && P.clout[n * NG + g] >= CLOUT.MARGINAL) sup = true;
-  if (!sup || !issue(ctx, n, 'startCampaign', { lawGroup: LG_IDS[LAWG.TARIFF], step: TARIFF_LAW_IDS[step] })) return false;
-  const ai = world.ai;
-  if (ai.lawFrom) { ai.lawFrom[i] = cur; ai.lawAt[i] = world.week; }
+  if (!(step >= 0) || retryWeek(world, tables, n, LAWG.TARIFF, step) > world.week + 1 || !lawOpen(ctx, people, n, LAWG.TARIFF, step).ok) return false;
+  if (!issue(ctx, n, 'startCampaign', { lawGroup: LG_IDS[LAWG.TARIFF], step: TARIFF_LAW_IDS[step] })) return false;
   aiReason(ctx, n, 'treasury', 'tariff_campaign', { target: { type: 'law', id: TARIFF_LAW_IDS[step] }, amount: step, because });
   return true;
 }
