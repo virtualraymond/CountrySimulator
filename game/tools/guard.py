@@ -145,6 +145,7 @@ def start(sid,task):
         if task:
             if not git('status','--porcelain',root=root) and git('rev-list','--count','v2..HEAD',root=root)=='0':
                 git('merge','--ff-only','v2',root=root)
+            job.pop('private',None)
             job['task']=task
             write(path,job)
             claim(job,'isolated')
@@ -166,7 +167,7 @@ def hook():
     root=Path(job['root'])
     if not root.exists(): return
     dirty=git('status','--porcelain',root=root)
-    if dirty or git('rev-list','--count','v2..HEAD',root=root)!='0':
+    if dirty or (git('rev-list','--count','v2..HEAD',root=root)!='0' and job.get('private')!=sha(root=root)):
         last=data.get('last_assistant_message') or ''
         if not last.lstrip('# *').startswith(('Blocked','🛑 ACTION NEEDED')):
             print(json.dumps({'decision':'block','reason':f'Unintegrated work in {root}. Commit your files and run guard.py submit from there.'}))
@@ -187,7 +188,7 @@ def checkout(repo,commit,d):
 
 def verify(ref,base=None):
     with tempfile.TemporaryDirectory(prefix='ledger-'+ref[:12]+'-') as tmp:
-        d=Path(tmp)
+        d=Path(tmp).resolve()
         root=checkout(LIVE,ref,d)
         game=root/'game'
         env=dict(os.environ,LON_MAP_DIR=str(DOC/'docs/ledger/map'))
@@ -337,7 +338,19 @@ def submit(rollback=None):
     drain()
     done=read(STATE/'history'/name)
     require('published' in done,done.get('error','Integration interrupted'))
+    require(not git('rev-list','--max-count=1','v2..'+job['tip']),'Submitted work missing from v2')
     print('Integrated',done['published'])
+
+def park(sid):
+    p=statepath(sid)
+    j=read(p)
+    root=Path(j['root'])
+    clean(root)
+    require(Path(git('rev-parse','--show-toplevel',root=Path.cwd()))==root,'Use your private checkout')
+    j['private']=sha(root=root)
+    write(p,j)
+    claim(j,'')
+    print('Saved private revision',j['private'])
 
 def status():
     print('v2',sha('v2'))
@@ -355,10 +368,11 @@ def status():
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('action',choices=('start','submit','drain','rollback','status','hook','overlap'))
+    parser.add_argument('action',choices=('start','private','submit','drain','rollback','status','hook','overlap'))
     parser.add_argument('args',nargs='*')
     opt=parser.parse_args()
     if opt.action=='start': print(start(*opt.args)/'game')
+    if opt.action=='private': park(*opt.args)
     if opt.action=='submit': submit()
     if opt.action=='drain': drain()
     if opt.action=='rollback': submit(*opt.args)
