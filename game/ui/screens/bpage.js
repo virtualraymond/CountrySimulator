@@ -61,7 +61,7 @@ export function headerHtml(site) {
 /** infoHtml(ctx) -> the top of the Information tab, as in Victoria 3: art with levels; rank in the nation and the world, average
  *  annual wage and status; the productivity box (history and value, coloured against the type's average); the action icons with
  *  levels and owners; the employment and cash bars. */
-function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff, bstaff }) {
+function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff, bstaff, nu, me }) {
   const idle = site.statusId, tn = site.typeName, built = site.levels + (site.building || 0);
   // short of staff says what the building is doing about it (the staff outlook: hiring, hiring paused, not hiring, laying off);
   // a click opens the why (bstaff)
@@ -90,10 +90,29 @@ function infoHtml({ site, rank, v, series, ownerWords, cash, proc, staff, bstaff
       + ib(`data-open="planner" data-args="${esc(JSON.stringify({ type: site.type, state: site.stateId, plan: true }))}"`, 'flag', 'Choose where and how many in Construction') : '')
     + ib(`data-open="map" data-args="${esc(JSON.stringify({ overlay: 'room', type: site.type }))}"`, 'map', 'Show room and return for this type on the map')
     + ib(`data-watch='${esc(JSON.stringify({ kind: 'building', building: site.id }))}'`, 'pin', 'Pin its weekly balance in the Outliner')
+    + subsidyIb(nu, me)
     + `<span class="bp-own" title="${esc(ownerWords)}">${ownerBar(site.owner)}</span>`
     + `<span class="bp-lv" title="${num(site.levels)} levels built, ${num(site.building || 0)} under construction${ok(site.cap) ? `; at most ${num(site.cap)} levels here (level limit)` : ''}">${icon('crane', { size: 14 })}<b>${num(site.levels)}</b>${site.building > 0 ? `<small>+${num(site.building)}</small>` : ''}${ok(site.cap) ? `/${num(site.cap)}` : ''}</span></div>`
     + `<div class="bp-bars"><div class="bp-bar" title="Employment: staff at work against the jobs its levels offer">${icon('worker', { size: 16 })}${meter(emp, 'staff', 'Employment')}<small>${staff?.need > 0 ? `${esc(kHeads(staff.emp))} / ${esc(kHeads(staff.need))}` : heads ? esc(kHeads(heads / 1000)) : DASH}</small></div>`
     + `<div class="bp-bar bp-cash" title="Cash the building holds">${icon('coin', { size: 16 })}<b>${ok(cash) ? esc(money(cash)) : DASH}</b><small>cash</small></div></div>`;
+}
+
+/** subsidyIb(nu, me) -> Victoria 3's subsidise toggle among the building's action icons: lit while the treasury covers
+ *  this building's loss (design/ownership-investment.md "A subsidy works as in Victoria 3"); nothing for another nation's
+ *  building or one that cannot be subsidised. The click goes through the page's data-nudge handler. Pure. */
+export function subsidyIb(nu, me) {
+  if (!nu || nu.nation !== me || nu.subsidy?.eligible === false) return '';
+  const on = !!nu.subsidy?.on, wait = nu.subsidy?.pending ? ' Ordered: takes effect at the next weekly tick.' : '', paid = nu.subsidy?.paid > 0 ? ` Last week it paid ${money(nu.subsidy.paid)}.` : '';
+  const tip = on ? `Subsidised: the treasury covers this building's loss each week, so it keeps its staff and wages.${paid} Press to stop.${wait}`
+    : `Subsidise: the treasury covers this building's loss each week, so it keeps its staff and wages. Booked on Subsidies.${wait}`;
+  return `<button type="button" class="bp-ib${on ? ' on' : ''}" data-nudge="${on ? 'unsubsidy' : 'subsidy'}" aria-pressed="${on}" title="${esc(tip)}" aria-label="${esc(tip)}">${icon('coin', { size: 18 })}</button>`;
+}
+
+/** subsidyShown(nu, want, id) -> the nudges block with a subsidy just ordered on this building shown as ordered (pending) until
+ *  the tick applies it; orders wait for the weekly tick, so the button answers the click at once. Pure. */
+export function subsidyShown(nu, want, id) {
+  if (!nu || !want || want.id !== id || !!nu.subsidy?.on === want.on) return nu;
+  return { ...nu, subsidy: { ...nu.subsidy, on: want.on, pending: true } };
 }
 
 /** v3Figures(site, avg) -> Victoria 3's figures for a building: productivity (£ per worker a year), and profitability = its
@@ -258,11 +277,12 @@ function infoTab(ctx) {
   const staff = ok(emp) && ok(need) ? { emp, need } : null;
   const v = v3Figures(site, ctx.avg ?? productivityAverages(store));
   const hold = holdBackHtml(tables, store.lists.buildings[i], site.stateId, d, A, i, rec?.staffShort);
-  return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, ownerWords, cash: A.bCash?.[i], proc, staff, bstaff: d.bstaff?.error ? null : d.bstaff })
+  return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, ownerWords, cash: A.bCash?.[i], proc, staff, bstaff: d.bstaff?.error ? null : d.bstaff, nu: rec?.nudges, me: ctx.me })
     + methodSlotsHtml(tables, site, rec) + processHtml(store, tables, site, proc, rec?.stockView) + stockpileHtml(tables, rec?.stockView, site.stateId) + hold;
 }
 
-export function tabHtml(tab, ctx) {
+export function tabHtml(tab, ctx0) {
+  const ctx = ctx0.subWant && ctx0.rec ? { ...ctx0, rec: { ...ctx0.rec, nudges: subsidyShown(ctx0.rec.nudges, ctx0.subWant, ctx0.site.id) } } : ctx0;
   const { rec, site, store, tables, me, d, series } = ctx;
   const body = tab === 'workforce' ? workforceTab(rec, site, tables) : tab === 'owners' ? ownersTab(rec, site, store, tables, me, d) : tab === 'modifiers' ? modifiersTab(d, site, store) : tab === 'history' ? historyTab(series) : infoTab(ctx);
   return `<section class="bp-sec bp-tabs"><div class="bp-tabbar" role="tablist">${TABS.map(([k, label, ic]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-tab="${k}">${icon(ic, { size: 14 })}${label}</button>`).join('')}</div><div class="bp-tabbody">${body}</div></section>`;
@@ -485,6 +505,7 @@ const CSS = `
 .bp .bp-prod.pos > b { color: var(--pos); } .bp .bp-prod.neg > b { color: var(--neg); } .bp .bp-prod .hc { margin: 0; } .bp .bp-prod :is(.hc-h, .hc-lg, .hc-k, .hc-x, .hc-read, .hc-rv, .hc-bt) { display: none; } .bp .bp-prod .na { font-size: 11px; padding: 10px 0; }
 .bp .bp-acts3 { display: flex; gap: 6px; align-items: center; padding: 6px 2px; border-top: 1px solid #ffffff14; }
 .bp .bp-ib { width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; justify-content: center; }
+.bp .bp-ib.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), inset 0 0 8px #d9b44a66; color: var(--gold); }
 .bp .bp-own { flex: 1; min-width: 40px; } .bp .bp-own .ob { width: 100%; }
 .bp .bp-lv { display: inline-flex; gap: 4px; align-items: center; padding: 3px 10px; background: #0007; border: 1px solid var(--gold-lo); border-radius: 12px; font-variant-numeric: tabular-nums; }
 .bp .bp-lv b { color: var(--gold-hi); }
@@ -523,6 +544,7 @@ function injectCss() {
 }
 
 export function createPage() {
+  let subWant = null;   // { id, on }: the subsidy just ordered here, shown until the weekly tick applies it
   let el = null, ctx = null, bi = -1, d = {}, rec = null, series = null, dWeek = -1, token = null, pending = null, pinned = null, card = null;
 
   const find = () => {
@@ -551,7 +573,7 @@ export function createPage() {
     const { sites, site } = find();
     if (!site) { el.innerHTML = `<section class="bp"><p>${icon('info')}This building is no longer available.</p></section>`; return; }
     const scroll = el.scrollTop;
-    el.innerHTML = `<section class="bp kr" data-screen="building">${pageHtml({ store: ctx.store, tables: ctx.tables, me: ctx.me, site, sites, rec, d, series, ui: UI, proc: processOf(ctx.store, ctx.tables, bi) })}</section>`;
+    el.innerHTML = `<section class="bp kr" data-screen="building">${pageHtml({ store: ctx.store, tables: ctx.tables, me: ctx.me, site, sites, rec, d, series, ui: UI, proc: processOf(ctx.store, ctx.tables, bi), subWant })}</section>`;
     el.scrollTop = scroll;
   }
 
@@ -584,6 +606,7 @@ export function createPage() {
     else if (btn.dataset.nudge === 'subsidy') args = { kind: 'subsidy', building: rb.id, on: true };
     else args = { kind: 'guarantee', building: rb.id };
     ctx.send({ kind: 'nudge', args: { ...args, buildingName: bname } });
+    if (args.kind === 'subsidy') { subWant = { id: rb.id, on: args.on }; draw(); }
   };
   const buyHeld = () => {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
@@ -624,7 +647,7 @@ export function createPage() {
   return {
     mount(target, context) {
       injectCss();
-      el = target; ctx = context; d = {}; rec = null; series = null; dWeek = -1; pending = null; pinned = null; card = null;
+      el = target; ctx = context; d = {}; rec = null; subWant = null; series = null; dWeek = -1; pending = null; pinned = null; card = null;
       const store = ctx.store, a = ctx.args?.building;
       bi = typeof a === 'number' ? a : /^\d+$/.test(String(a)) ? Number(a) : (store.lists?.buildings ?? []).findIndex((b) => b.id === a);
       if (ctx.args?.compare != null) UI.compare = !!ctx.args.compare;
