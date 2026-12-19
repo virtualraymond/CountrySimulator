@@ -46,14 +46,25 @@ test('shortage penalty: at most half, none when supplied', () => {
 test('1836 start: public buildings order and buy their materials, paid once by their owners', async () => {
   const { tables, hash } = await loadTables(FULL);
   const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
-  runWeek(sim); runWeek(sim);
-  const { world } = sim;
+  runWeek(sim);
+  const { world } = sim, charges = new Map();
+  runWeek(sim, { observe: { book(ctx, bk) {
+    for (let i = 0; i < bk.nBuy; i++) {
+      if (bk.bType[i] !== HOLDER.BUILDING || bk.bTag[i] > RUN_TAG(0)) continue;
+      const bd = world.buildings[bk.bId[i]];
+      charges.set(bd, (charges.get(bd) ?? 0) + bk.bGot[i] * bk.pStar);
+    }
+  } } });
   const pub = new Set(tables.buildings.rows.filter((r) => r.public).map((r) => r.id));
+  for (const bd of world.buildings) {
+    if (bd.type === 'government_offices' && !bd.method) assert.equal(bd.runFill?.length ?? 0, 0);
+  }
   let ordered = 0, filled = 0, paid = 0, trade = 0;
   for (const bd of world.buildings) {
-    if (!pub.has(bd.type) || bd.closed || !bd.runFill?.length) continue;
+    if (!pub.has(bd.type) || bd.closed || !charges.has(bd)) continue;
+    assert.ok(Math.abs(bd.acct.inputs - charges.get(bd)) < 1e-8, bd.id + ' pays for delivered materials once');
     ordered++;
-    if (bd.runFill.some((x) => x > 0)) filled++;
+    if (charges.get(bd) > 0) filled++;
     paid += bd.acct.inputs;
     if (bd.type === 'trade_centre') { trade++; assert.equal(bd.ownerType, HOLDER.OWNERS); }
     for (const x of bd.runFill) assert.ok(x >= 0 && x <= 1);

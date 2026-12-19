@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createWorld, makeBuilding, at, hashWorld } from '../core/state.js';
 import { HOLDER, moneyTotal, pay } from '../core/money.js';
-import { Book } from '../core/market/clearing.js';
+import { Book, clearUniform } from '../core/market/clearing.js';
 import { CLS } from '../core/market/rationing.js';
 import * as stocks from '../core/market/stocks.js';
 import * as P from '../core/production.js';
@@ -91,6 +91,28 @@ test('compileRecipes: full tables use months x 12/52 for flows, staff units unsc
 });
 
 // Market audit (owner answer of 16 Dec 2026, reference oversupply rule): no glut output cut; was the glut rule test.
+test('cloth mills respond to a demand shock through sales and stock even when prices move the other way', async () => {
+  const { world, tables, G, ctx } = await test5();
+  const g = G('cloth'), i = at(world, 0, g);
+  for (const demand of [5, 10, 15]) {
+    const bd = { held: { cloth: 70 }, soldAvg: { cloth: 10 } };
+    const book = new Book();
+    book.reset(0, g, false);
+    book.addSellAt(HOLDER.BUILDING, 0, 70, -1, 10, 0);
+    book.addBuyAt(HOLDER.BUILDING, 1, demand, 1e9, CLS.BUILDING, -1, 0, 0);
+    clearUniform(ctx, book, { base: 10, cover: 6, eta: 4 });
+    close(book.soldTotal, demand);
+    assert.equal(Math.sign(book.pStar - 10), Math.sign(demand - 10));
+    bd.held.cloth -= book.soldTotal;
+    P.noteSold(bd, 'cloth', book.soldTotal);
+    const sales = 10 + (demand - 10) / 13;
+    for (const quote of [2.5, 17.5]) {
+      world.markets.pe[i] = quote;
+      close(P.salesPlan(world, tables, bd, g, 20), sales + (6 * sales - bd.held.cloth) / 4);
+    }
+  }
+});
+
 test('plan: reference rule, every private building plans a full run whatever its sales and stock; no glut reasons', async () => {
   const { tables, world, ctx, reasons, G, bi } = await test5();
   const b = bi('t5_a0:farm'), bd = world.buildings[b];
@@ -244,9 +266,12 @@ test('input factor is the lowest stock share (stock / this week\'s need, at most
   assert.equal(P.inputFactor(world,tables,mk({}, []),sv).factor, 1);
 });
 
-test('running goods of a public building and carting: tags -1 / -2, booked as acct.inputs, carting from goods sold, halved with a railway', async () => {
+test('running goods of a public building and carting: tags -3 - slot / -2, a funded bid, booked as acct.inputs, carting from goods sold, halved with a railway', async () => {
   const F = await full();
   const { tables, world, ctx, G } = F;
+  const office = makeBuilding(tables, { id: 'gov', type: 'government_offices', state: 0, capacity: 1 });
+  office.runFill = [0];
+  world.buildings.push(office);
   world.buildings.push(makeBuilding(tables, { id: 'sch', type: 'tax_offices', state: 0, capacity: 2 }));
   const sch = world.buildings.length - 1;
   world.buildings.push(makeBuilding(tables, { id: 'f', type: 'farm', state: 0, capacity: 2 }));
@@ -254,10 +279,14 @@ test('running goods of a public building and carting: tags -1 / -2, booked as ac
   P.beginWeek(ctx);
   const book = new Book(); book.reset(0, G('paper'), false);
   P.postBuys(ctx, book, 0, G('paper'), false);
-  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -1);          // the farm has no running goods: only the tax offices' paper
+  assert.deepEqual(office.runFill, [], 'basic administration has no paper requirement or stale shortage');
+  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], P.RUN_TAG(0));   // the farm has no running goods: only the tax offices' paper
+  assert.ok(book.bBid[0] > 0);                                          // pricing audit 19 Dec 2026: public buildings bid, not 0
+  assert.equal(world.buildings[sch].runFill[0], 0);                      // missing until delivered
   assert.equal(book.bId[0], sch);
   close(book.bQty[0], 1 * W * 2);
-  P.noteBuy(ctx, sch, -1, book.bQty[0], book.bQty[0], 7);
+  P.noteBuy(ctx, sch, P.RUN_TAG(0), book.bQty[0], book.bQty[0] / 2, 7);
+  assert.equal(world.buildings[sch].runFill[0], 0.5);
   assert.equal(world.buildings[sch].acct.inputs, 7);
   // Carting: 0.01 x bulk per unit sold.
   const cart = 0.01 * tables.goods.rows[G('grain')].bulk * 50;
