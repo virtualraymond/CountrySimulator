@@ -1,15 +1,16 @@
 // Code map check: the area pages in docs/ledger/map/ (Kingdom Simulator folder) are the living index of this code.
 // Fails when a code file has no line in any page, or a page names a path that no longer exists.
 // A page covers a file by its path or file name in backticks, or covers a whole folder with `folder/*`.
-// node tools/map-check.mjs [mapDir]   (default: the map folder beside this repo; LON_MAP_DIR overrides)
+// node tools/map-check.mjs [mapDir]   (default: the workspace map in the user profile; LON_MAP_DIR overrides)
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_MAP_DIR = process.env.LON_MAP_DIR ||
-  join(GAME, '..', '..', '..', 'OneDrive', 'Desktop', 'Kingdom Simulator', 'docs', 'ledger', 'map');
+  join(homedir(), 'OneDrive', 'Desktop', 'Kingdom Simulator', 'docs', 'ledger', 'map');
 const ROOTS = ['core/', 'ui/', 'worker/', 'saves/', 'tables/', 'maps/', 'harness/', 'tools/', 'tutorial/', 'data/'];
 const CODE = /\.(js|mjs|css|html|py)$/;
 

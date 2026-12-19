@@ -1,0 +1,13 @@
+import { args,dataset,compatible,report } from './diagnostics/io.mjs';
+import { totals,differences,distribution } from './diagnostics/analysis.mjs';
+const o=args('compare BASE CANDIDATE [--metric currentUnmet] [--good iron]. Dataset directories. Flow sums and weekly stock sums. Grouped by location, not inferred actor identity.');
+const [a,b]=o.p.map(dataset);
+compatible(a.meta,b.meta);
+if(!a.meta.pass||!b.meta.pass)throw Error('Failed ledger or scenario');
+const left=totals(a.read(o),o),right=totals(b.read(o),o);
+if(!left.size&&!right.size)throw Error('No matching observations');
+const rows=differences(left,right,o.metric);
+if(o.metric&&![...left.values(),...right.values()].some(x=>o.metric in x))throw Error('Unknown or unavailable metric');
+const summary={};
+for(const metric of new Set(rows.map(x=>x.metric)))summary[metric]=distribution(rows.filter(x=>x.metric===metric).map(x=>x.delta));
+report(o,{commits:[a.meta.commit,b.meta.commit],groups:[left.size,right.size],units:'Flow and stock sums across weeks. Fill changes in points. Distribution of changed matched cells per metric.',summary},rows);
