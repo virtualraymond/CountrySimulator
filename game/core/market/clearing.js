@@ -86,7 +86,6 @@ export function etaOf(tables, g) {
   etaCache.set(tables, e);
   return g === undefined ? e : e[g];
 }
-    this.offerAtP = undefined;   // set only by clearUniform; a pro-rata book (construction points) reports sellTotal, never the last book's offer
 
 /**
  * shelfPrice(a, eta, shelf, F, cover) -> the ask for the next unit of a seller with `shelf` units left, normal output F a
@@ -136,6 +135,7 @@ export class Book {
     this.state = state; this.item = item; this.isService = isService;
     this.nBuy = 0; this.nSell = 0; this.buyTotal = 0; this.sellTotal = 0;
     this.pStar = 0; this.rationed = 0; this.soldTotal = 0; this.shelfLeft = 0; this.normalTotal = 0;
+    this.offerAtP = undefined;   // set only by clearUniform; a pro-rata book (construction points) reports sellTotal, never the last book's offer
   }
   /** addBuy({ type, id, qty, bid, cls, prof = -1, build = -1, tag = -1 }) -> entry index. qty <= 0 is ignored (-1). */
   addBuy({ type, id, qty, bid, cls, prof = -1, build = -1, tag = -1 }) {
