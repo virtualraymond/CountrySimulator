@@ -177,7 +177,7 @@ export function localHtml(m) {
     { key: 'imp', label: 'Imports', num: true, sort: true, title: 'Shipped here by trade routes a week, from your other states and abroad (it lands after its transit)' },
     { key: 'used', label: 'Used', num: true, sort: true, title: 'Used here a week' },
     { key: 'exp', label: 'Exports', num: true, sort: true, title: 'Shipped out of here by trade routes a week' },
-    { key: 'bal', label: 'Balance', num: true, sort: true, title: 'After trade: made plus imports, less used and exports' }, { key: 'price', label: 'Local Price', num: true, sort: true, title: 'Local price and how far it is from base' },
+    { key: 'bal', label: 'Balance', num: true, sort: true, title: 'Sell orders minus buy orders here a week, as on the Market screen: plus is surplus, minus is shortage. Traders count: imports landed here are on sale, exports are bought' }, { key: 'price', label: 'Local Price', num: true, sort: true, title: 'Local price and how far it is from base' },
     { key: 'lv', label: 'Levels', num: true, sort: true, title: 'Levels of buildings here that make it; + builds one more here' }];
   const tr = rows.map((x) => {
     const d = ok(x.price) && ok(x.base) && x.base > 0 ? x.price / x.base - 1 : null;

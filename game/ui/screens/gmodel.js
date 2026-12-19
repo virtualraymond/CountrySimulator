@@ -69,7 +69,9 @@ export function localRows(store, tables, me, gid) {
     const made = A.made?.[k] ?? A.supply?.[k], used = A.used?.[k] ?? A.demand?.[k];
     // trade (markets-trade.md): what routes sent here and out of here this week, every route, home states' included
     const imp = A.shippedIn?.[k] ?? 0, exp = A.shippedOut?.[k] ?? 0;
-    const offered = ok(made) ? made + imp : null, wanted = ok(used) ? used + exp : null;
+    // balance = sell orders minus buy orders, as the Market goods row (whose figure is these rows added up): `used` is what
+    // was bought, so made + imports - used - exports stays near zero however short the state is
+    const offered = A.supply?.[k] ?? null, wanted = A.demand?.[k] ?? null;
     const none = !(((A.supply?.[k] ?? 0) + (A.demand?.[k] ?? 0)) > 0) && !(price > 0);
     return { s, sid, name: tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid, mine: true, made, used, imp, exp, offered, wanted,
       balance: ok(offered) && ok(wanted) ? offered - wanted : null, price: none ? null : price, base: A.goodsLocalBase?.[k] ?? store.static?.goodsBase?.[g] ?? null,

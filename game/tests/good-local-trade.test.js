@@ -1,5 +1,5 @@
 // Local Prices shows trade (markets-trade.md, Screens): each state's row lists imports and exports beside what it makes and
-// uses, and its balance is after trade, so a state that imports no longer reads as a shortage while goods arrive.
+// uses; its balance is sell orders minus buy orders (traders included), the same figure the Market goods row adds up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { localRows } from '../ui/screens/gmodel.js';
@@ -10,14 +10,14 @@ const store = { static: { ids: { goods: ['iron'], states: ['a', 'b'], nations: [
   } }, lists: { buildings: [] } };
 const tables = { states: { rows: [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }] } };
 
-test('Local Prices: imports and exports per state, balance after trade', async () => {
+test('Local Prices: imports and exports per state, balance is sell minus buy orders', async () => {
   let rows = null;
   rows = localRows(store, tables, 0, 'iron');
   assert.ok(rows?.length === 2, 'rows for both states');
   const [a, b] = rows;
   assert.equal(a.imp, 41); assert.equal(b.exp, 41);
-  assert.equal(a.balance, 0 + 41 - 53, 'the importer: made + imports - used');
-  assert.equal(b.balance, 80 - 20 - 41, 'the exporter: made - used - exports');
+  assert.equal(a.balance, 41 - 53, 'the importer: sell orders - buy orders, a shortage even though all it got was used');
+  assert.equal(b.balance, 80 - 61, 'the exporter: sell orders - buy orders');
   const html = localHtml({ local: rows, row: { price: 1 }, buildType: null });
   assert.match(html, /Imports/); assert.match(html, /Exports/); assert.match(html, /↓41/); assert.match(html, /↑41/);
 });
