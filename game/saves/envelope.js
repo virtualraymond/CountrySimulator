@@ -182,6 +182,8 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   // from those households after upgrades, never from the new game's holdings.
   const rebuildMembership=P?.ruling && fresh.politics?.memberShares && !P.memberShares;
   if (rebuildMembership) P.memberShares=new Float64Array(nStatesSaved*nProfNow*NG);
+  // Older saves never tracked this weekly loss. It has no historical balance to reconstruct.
+  if (world.flows && world.dims) world.flows.treasuryDepositLoss ??= new Float64Array(world.dims.nNations);
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
   if (filled.includes('fiscal.landPerWorker')) {
