@@ -5,7 +5,7 @@ import { loadTables } from '../data/load.js';
 import { createSim } from '../core/tick.js';
 import { worksQueue } from '../worker/works-queue.js';
 import { buildPlan } from '../worker/build-plan.js';
-import { worksHtml } from '../ui/screens/works.js';
+import { worksHtml, sectorsHtml } from '../ui/screens/works.js';
 import { worksChip } from '../ui/screens/topbar.js';
 import { pmsOf } from '../ui/screens/bmodel.js';
 
@@ -29,7 +29,7 @@ test('the screen renders for an empty and a non-empty queue', () => {
       { type: 'wagons', state: 't5_a0', size: 3, public: false, work: .7, weeksLeft: 2, stalled: true, shortages: ['grain'] }] };
   const html = worksHtml(ctx, full, { busy: true });
   assert.match(html, /data-qmove="1"/); assert.match(html, /#3/, 'government rows are numbered: the site, then the two queued');
-  assert.match(html, /Government \(3\)/); assert.match(html, /Private \(1\)/); assert.match(html, /data-qclear/);
+  assert.match(html, /Government \(4\)/);   // counted in levels: each level is its own construction assert.match(html, /Private \(1\)/); assert.match(html, /data-qclear/);
   assert.doesNotMatch(html, /Waiting for materials/, 'the private stalled site sits on the Private tab');
   const ph = worksHtml(ctx, full, { tab: 'priv' });
   assert.match(ph, /Waiting for materials: /); assert.doesNotMatch(ph, /data-qmove|data-qclear/, 'private rows cannot be moved or cancelled');
@@ -58,7 +58,7 @@ test('levels of one building are one row; points made against queued carry the o
     sites: [{ type: 'wagons', state: 't5_a0', size: 35, all: 35, active: 2, got: 4, left: 700, allWeeks: 175, public: true, work: .6, weeksLeft: 3,
       stalled: false, shortages: [], cp: { got: 3, rate: 3, ahead: 0 }, cancel: { site: 34, started: 0, state: 't5_a0', type: 'wagons', size: 1, cash: 0, levels: 35 } }] };
   const html = worksHtml(ctx, q, {});
-  assert.match(html, /× 35/); assert.match(html, /2 building · 33 waiting/); assert.match(html, /60% of the next level built/);
+  assert.match(html, /class="wk-lv"[^>]*>×35</); assert.match(html, /2 building · 33 waiting/); assert.match(html, /60% of the next level built/);
   assert.match(html, /~200 weeks/); assert.match(html, /About 200 weeks for the whole queue/);
   assert.match(html, /data-build-direct="[^"]*construction[^"]*priority/);
   assert.match(html, /levels&quot;:35|levels":35/);
@@ -84,4 +84,14 @@ test('construction sectors by state: closed by default, open lists each state wi
   for (const m of plates) assert.ok(html.includes(m.name), m.name);
   const sw = worksHtml(ctx, { ...q, eff: { ...q.eff, sectors: [{ ...secs[0], to: 'construction.steel_frame+construction.power.electric', got: 0.4, shorts: [{ good: secs[0].shorts[0]?.good ?? 'iron', fill: 0.5 }] }] } }, { secOpen: true });
   assert.match(sw, /switching to/); assert.match(sw, /short of/);
+});
+
+test('each construction sector row orders a level in its own state and shows the levels it added', () => {
+  const tables = { buildings: { rows: [{ id: 'construction', name: 'Construction sector' }] }, states: { rows: [{ id: 'dorgaror', name: 'Dorgaror' }], index: new Map([['dorgaror', 0]]) } };
+  const e = { made: 10, full: 10, used: 10, run: 1, input: 1, levels: 3, shorts: [], dry: true,
+    sectors: [{ state: 'dorgaror', levels: 3, made: 10, full: 10, method: null, shorts: [] }] };
+  const q = { sites: [{ type: 'construction', state: 'dorgaror', size: 2, public: true }], queue: [{ type: 'construction', state: 'dorgaror', size: 1 }] };
+  const html = sectorsHtml(tables, e, true, q);
+  assert.match(html, /data-build-direct="\{&quot;type&quot;:&quot;construction&quot;,&quot;state&quot;:&quot;dorgaror&quot;,&quot;priority&quot;:true\}"/);
+  assert.match(html, /\+3 building/);
 });

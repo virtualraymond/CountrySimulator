@@ -45,8 +45,11 @@ function effLine(tables, e) {
 /** sectorsHtml(tables, e, isOpen) -> Victoria 3's construction sector breakdown under the points: a toggle line, then one row
  *  per state with a sector (levels, points made of full, its method plates, short inputs). A row opens that state's sector,
  *  where its methods switch (technique: the frame; power: site power) with their cost per point compared. */
-export function sectorsHtml(tables, e, isOpen) {
+export function sectorsHtml(tables, e, isOpen, q = null) {
   const rows = e?.sectors ?? [];
+  // government levels of the sector under construction or queued in each state: the row shows what its + button added
+  const ordered = (st) => (q?.sites ?? []).filter((x) => x.public && x.type === 'construction' && x.state === st).reduce((a, x) => a + (x.size ?? 1), 0)
+    + (q?.queue ?? []).filter((x) => x.type === 'construction' && x.state === st).reduce((a, x) => a + (x.size ?? 1), 0);
   if (!rows.length) return '';
   const head = `<button type="button" class="wk-sec-t" data-wsec aria-expanded="${isOpen ? 'true' : 'false'}" title="${isOpen ? 'Hide' : 'Show'} the construction sector in each state: its levels, points and production methods">`
     + `${icon('crane', { size: 14 })}<span>Construction sectors in <b>${num(rows.length)}</b> state${rows.length === 1 ? '' : 's'}</span>${icon(isOpen ? 'up-arrow' : 'down-arrow', { size: 12 })}</button>`;
@@ -59,12 +62,14 @@ export function sectorsHtml(tables, e, isOpen) {
     const tip = `${stateName(tables, r.state)}: ${num(r.levels)} level${r.levels === 1 ? '' : 's'}, ${p1(r.made)} of ${p1(r.full)} construction points a week.`
       + (short ? `\nShort of ${short} delivered.` : '') + (sw.length ? `\nSwitching to ${sw.join(', ')}: ${pct(r.got)} of the equipment in; it keeps its old methods until then.` : '')
       + '\nClick to open this construction sector: switch its methods and compare their cost per point.';
-    return `<li><button type="button" class="wk-sr" data-at-type="construction" data-at-state="${esc(r.state)}" title="${esc(tip)}">`
-      + `<span class="wk-sn">${esc(stateName(tables, r.state))}<small>${num(r.levels)} level${r.levels === 1 ? '' : 's'}</small></span>`
+    const add = ordered(r.state), nm = stateName(tables, r.state);
+    return `<li class="wk-sl"><button type="button" class="wk-sr" data-at-type="construction" data-at-state="${esc(r.state)}" title="${esc(tip)}">`
+      + `<span class="wk-sn">${esc(nm)}<small>${num(r.levels)} level${r.levels === 1 ? '' : 's'}${add > 0 ? ` <b class="wk-sq">+${num(add)} building</b>` : ''}</small></span>`
       + `<span class="wk-sp2"><b>${p1(r.made)}</b><small>of ${p1(r.full)} a week</small></span>`
       + `<span class="wk-pms">${plates}</span>`
       + (short || sw.length ? `<span class="wk-sx">${short ? `${icon('warning', { size: 12 })}short of ${esc(short)}` : ''}${sw.length ? `${short ? ' · ' : ''}${icon('wrench', { size: 12 })}switching to ${esc(sw.join(', '))}, ${pct(r.got)} in` : ''}</span>` : '')
-      + '</button></li>';
+      + '</button>'
+      + `<button type="button" class="wk-sadd" data-build-direct="${directArgs('construction', r.state, 1, true)}" title="${esc(`Build one construction sector level in ${nm}, first in the queue${add > 0 ? ` (${num(add)} already building or queued here)` : ''}`)}" aria-label="${esc(`Build one construction sector level in ${nm}`)}">${icon('crane', { size: 14 })}+1</button></li>`;
   });
   return `<div class="wk-sec">${head}<ul>${li.join('')}</ul></div>`;
 }
@@ -149,10 +154,10 @@ const SITE_TIP = 'Already under construction: it keeps its place at the top of t
 
 /** item(...) -> one Victoria 3 queue row: place, building icon, a progress bar
  *  carrying "Building in State" and its points a week and weeks left, then the controls. */
-const item = (n, type, state, tables, f, cls, nameHtml, right, tip, ctls) => `<li class="wk-r ${cls}">
+const item = (n, type, state, tables, f, cls, nameHtml, right, tip, ctls, count = 1) => `<li class="wk-r ${cls}">
     <span class="wk-no">#${num(n)}</span>
     <button type="button" class="wk-ic" data-at-type="${esc(type)}" data-at-state="${esc(state)}" title="Open this building">${icon(buildingIcon(type), { size: 28 })}</button>
-    <span class="wk-pb" title="${esc(tip)}"><i style="width:${(f * 100).toFixed(0)}%"></i><span class="wk-nm">${nameHtml}</span><span class="wk-rt">${right}</span></span>
+    <span class="wk-pb" title="${esc(tip)}"><i style="width:${(f * 100).toFixed(0)}%"></i><span class="wk-nm">${nameHtml}</span>${count > 1 ? `<b class="wk-lv" title="${num(count)} levels, each its own construction">×${num(count)}</b>` : ''}<span class="wk-rt">${right}</span></span>
     <span class="wk-ctl">${ctls}</span></li>`;
 
 const inState = (tables, type, state) => `${esc(typeName(tables, type))} in ${esc(stateName(tables, state))}`;
@@ -162,7 +167,7 @@ function siteRow(tables, s, n, busy, e = null) {
   const shorts = (s.shortages ?? []).map(g => goodName(tables, g)), needs = (s.needs ?? []).map(g => goodName(tables, g));
   const stall = !s.waiting && (s.stalled || shorts.length || needs.length);
   const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
-  const levels = (s.all ?? s.size) > 1 ? ` <small>× ${num(s.all ?? s.size)}${s.all > s.size ? ` · ${num(s.all - s.size)} running` : s.size > 1 ? ` · ${num(s.active ?? 0)} building · ${num(s.size - (s.active ?? 0))} waiting` : ''}</small>` : '';
+  const levels = (s.all ?? s.size) > 1 ? ` <small>${s.all > s.size ? `${num(s.all - s.size)} running` : s.size > 1 ? `${num(s.active ?? 0)} building · ${num(s.size - (s.active ?? 0))} waiting` : ''}</small>` : '';
   const m = shorts.length ? shorts : needs;
   const right = stall ? `<span class="wk-bad">${icon('warning', { size: 13 })}${m.length ? 'Materials' : 'Stalled'}</span>`
     : s.waiting ? '<span class="wk-dim">Queued</span>'
@@ -174,7 +179,7 @@ function siteRow(tables, s, n, busy, e = null) {
   const ctls = s.public
     ? `${['top', 'up', 'down', 'bottom'].map((d) => ctl('qmove-site', 0, d, SITE_TIP, true)).join('')}${siteCancelButton(s, busy, true)}`
     : `<span class="wk-own" title="${esc(PRIV_TIP)}">${icon('money', { size: 18 })}</span>`;
-  return item(n, s.type, s.state, tables, f, cls, inState(tables, s.type, s.state) + levels, right, tip, ctls);
+  return item(n, s.type, s.state, tables, f, cls, inState(tables, s.type, s.state) + levels, right, tip, ctls, s.all ?? s.size);
 }
 
 // why a waiting government project has not started (worker works-queue: statebuild.waitReason)
@@ -197,8 +202,8 @@ function queuedRow(tables, x, k, n, q, busy) {
     + ctl('qmove', k, 'down', why ?? `Move down in the construction queue: ${name} starts later\nAlt-click to move to bottom`, last)
     + ctl('qmove', k, 'bottom', why ?? `Move to bottom of the construction queue: ${name} starts last`, last)
     + ctl('qcancel', k, null, why ?? `Cancel construction of ${name}: nothing has been paid on it yet`, busy);
-  return item(n, x.type, x.state, tables, 0, 'gov wait', inState(tables, x.type, x.state) + (x.size > 1 ? ` <small>× ${num(x.size)}</small>` : ''),
-    `<span class="wk-dim">${esc(x.why ? WAIT_SHORT[x.why] ?? 'Queued' : 'Queued')}</span>`, tip, ctls);
+  return item(n, x.type, x.state, tables, 0, 'gov wait', inState(tables, x.type, x.state),
+    `<span class="wk-dim">${esc(x.why ? WAIT_SHORT[x.why] ?? 'Queued' : 'Queued')}</span>`, tip, ctls, x.size);
 }
 
 /** worksHtml(ctx, q, view) -> the whole panel, Victoria 3's construction queue: header with the time the queue takes, what
@@ -228,9 +233,9 @@ export function worksHtml(ctx, q, view = {}) {
     ${poolHtml(q)}
     ${consHtml(tables, q, view)}
     ${effLine(tables, e)}
-    ${sectorsHtml(tables, e, !!view.secOpen)}
+    ${sectorsHtml(tables, e, !!view.secOpen, q)}
     <div class="wk-fund"><span class="wk-dim">Funding</span>
-      ${fund('gov', 'crown', 'Government', gov.length + waiting.length, 'Show only government construction: paid by the treasury, can be reprioritized or cancelled')}
+      ${fund('gov', 'crown', 'Government', [...gov, ...waiting].reduce((a, x) => a + (x.all ?? x.size ?? 1), 0), 'Show only government construction: paid by the treasury, can be reprioritized or cancelled')}
       ${fund('priv', 'money', 'Private', priv.length, 'Show only private construction: paid by owners and their loans, cannot be reprioritized or cancelled')}${clear}</div>
     ${tab === 'priv' ? banHtml(q, view) : ''}
     ${rows.length ? `<ol class="wk-q">${rows.join('')}</ol>${pager}` : `<p class="wk-empty">${tab === 'gov' ? 'No government construction queued' : 'Nothing is under construction by private owners'}</p>`}
@@ -296,7 +301,9 @@ const CSS = `
 .wk-foot > span { display: inline-flex; align-items: center; gap: 10px } .wk-auto { display: inline-flex; align-items: center; gap: 5px; cursor: pointer }
 .wk-pause { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 4px; font-size: 12.5px }
 .wk-pause.on { border-color: var(--warn) } .wk-pause label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer }
-.wk-sec { display: grid; gap: 4px }
+.wk-sec { display: grid; gap: 4px } .wk-sl { display: flex; gap: 4px; align-items: stretch } .wk-sl .wk-sr { flex: 1; min-width: 0 }
+.wk-sadd { display: inline-flex; align-items: center; gap: 3px; padding: 0 8px; white-space: nowrap } .wk-sq { color: var(--pos); font-weight: 600 }
+.wk-lv { position: relative; flex: none; color: var(--gold-hi); font-size: 13px; text-shadow: 0 1px 2px #000 }
 .wk-sec-t { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left } .wk-sec-t span { flex: 1 } .wk-sec-t b { color: var(--gold-hi) }
 .wk-sr { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; grid-template-areas: "n p m" "x x x"; gap: 2px 8px; align-items: center; width: 100%; text-align: left; padding: 4px 8px }
 .wk-sn { grid-area: n; display: grid; min-width: 0 } .wk-sn small, .wk-sp2 small, .wk-pm small { color: var(--dim); font-size: 11px }
