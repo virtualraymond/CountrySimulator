@@ -26,9 +26,9 @@ export const TAX_SLOTS = Object.freeze([
   ['income', 'Income tax', 'tax'], ['tariffs', 'Tariffs', 'trade']]);
 /** Budget lines of flows.spendWeek (P5-budget LINE_IDS order). Static labels. */
 export const LINES = Object.freeze([
-  ['admin', 'Administration', 'scroll'], ['education', 'Education', 'book'], ['health', 'Health', 'bandage'],
+  ['admin', 'Administration', 'scroll'], ['education', 'Universities and trade schools', 'book'], ['health', 'Health', 'bandage'],
   ['police', 'Police', 'shield'], ['subsidies', 'Subsidies', 'coin'], ['infra', 'Infrastructure', 'rail'],
-  ['state_works', 'Government Construction', 'building'], ['relief', 'Welfare', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
+  ['state_works', 'Government Construction', 'building'], ['relief', 'Relief payments', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
   ['interest', 'Interest on bonds', 'scroll'], ['repay', 'Debt repayment', 'scroll'],
   ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Subventions', 'push-arrow'],
   ['politics', 'Politics: campaigns, patronage, press, settlements', 'scroll'], ['buyout', 'Nationalisation: compensation to private owners', 'building'],
@@ -114,11 +114,11 @@ export function wants(m) {
   return [{ key: 'stateWorks', what: 'buildPlan', every: 1 }, { key: `series:treasury:${m.me}`, what: 'series', args: { field: 'treasury', axis: 'N', index: m.me, weeks: 52 }, every: 1 },   // night 3: 52 for the cash chart
     { key: `series:taxWeek:${m.me}`, what: 'series', args: { field: 'taxWeek', indices: TAX_SLOTS.map((_, k) => m.me * nT + k), weeks: CHANGE_WEEKS }, every: 1 },   // night 3: the headline 4-week average reads the last 3 weeks
     { key: `series:spendWeek:${m.me}`, what: 'series', args: { field: 'spendWeek', indices: LINES.map((_, k) => m.me * nL + k), weeks: CHANGE_WEEKS }, every: 1 },   // night 3: the headline 4-week average reads the last 3 weeks
-    { key: 'levies', what: 'levies', every: 1 }, { key: 'schools', what: 'schools', every: 1 }, { key: 'bureaucracy', what: 'bureaucracy', every: 1 }];
+    { key: 'levies', what: 'levies', every: 1 }];
 }
 
 /**
- * schoolsRowHtml(m) -> the Schools institution row under the Education line (core/progress/schools.js, Victoria 3 institution_schools):
+ * schoolsRowHtml(m) -> the Schools institution row in Politics (core/progress/schools.js, Victoria 3 institution_schools):
  * the investment level with − / + (set_schools), the institution's size, the access it gives, its weekly cost and what one more level costs.
  */
 export function schoolsRowHtml(m) {
@@ -367,7 +367,7 @@ export function lineEffect(k, f) {
   const rt = under ? (f > 0 ? 'warn' : 'neg') : 'neutral';
   switch (k) {
     case 'admin': return { text: run('Tax offices and ministries'), tone: rt };
-    case 'education': return { text: `${run('Schools and universities')}; research at ${p(0.5 + 0.5 * Math.min(1, f))} speed`, tone: rt };
+    case 'education': return { text: `${run('Universities and trade schools')}; research at ${p(0.5 + 0.5 * Math.min(1, f))} speed`, tone: rt };
     case 'health': return { text: run('Hospitals and sanitation'), tone: rt };
     case 'infra': {
       if (!under) return { text: 'Railways, ports and telegraphs kept up in full', tone: 'neutral' };
@@ -392,6 +392,10 @@ export function spendControlsHtml(m, spend, funding = null) {
   const order = [6, ...LINES.map((_, i) => i).filter((i) => i !== 6)];   // V3 lists construction first
   return order.map((i) => {
     const [k, label] = LINES[i];
+    // Old saves can still report cash on retired lines. Keep the accounts complete.
+    if (k === 'police' || k === 'health') {
+      return spend?.[i] > 0.005 ? v3Row({ key: `sp:${k}`, name: label, val: valOf(i, k) }) : '';
+    }
     if (k === 'state_works') {
       const plan = funding?.cap ? `<div class="dl"><span class="k">Construction queue</span>${funding.queue.length} waiting</div><div class="dl">${funding.queue.map((q) => `<button type="button" data-open="planner" data-args="${esc(JSON.stringify({ state: q.state, type: q.type, plan: true }))}">${esc(typeName(m.tables, q.type))} · ${esc(stateName(m.tables, q.state))} × ${q.size}</button>`).join(' ')}</div>` : '';
       const pause = `<span class="v3stack">${v3Btn({ cmd: 'set_works_pause', args: { paused: true }, label: 'Pause All', slot: 'sw-pause', title: 'Pause every government construction: no new starts, no funding' })}`
@@ -420,12 +424,12 @@ export function spendControlsHtml(m, spend, funding = null) {
     const warn = eff.tone === 'warn' || eff.tone === 'neg' ? `${icon('warning', { size: 12, label: 'below full' })} ` : '';
     const detail = `<div class="dl"><span class="k">Level</span><span class="ctl">${stepHtml({ down: mk(-0.1), up: mk(0.1), text: esc(fmtPct(L)), title: `Your laws allow up to ${fmtPct(top)}${forced ? ' (a forced budget caps every line at 80%)' : ''}` })}</span></div><div class="dl">${esc(eff.text)}</div>`;
     const row = v3Row({ key: `sp:${k}`, name: esc(label), sub: `${warn}${esc(fmtPct(L))}: ${esc(eff.text)}`, mid: coins, val: valOf(i, k), title: eff.text, pv: pvSlot(`sp-${k}`), detail });
-    return k === 'education' ? row + schoolsRowHtml(m) : row;
+    return row;
   }).join('') + (m.v('treasury') < 0 ? `<p class="note" title="At each month end every line is cut to what that month's taxes cover after bond interest, less the overdraft.">${icon('warning')}Overdrawn: a raise lasts only until the month end.</p>` : '');
 }
 
 export function expensesSection(m, spend, tSpend, funding) {
-  return cardHtml('National Expenses', 'coin', bureaucracyRowHtml(m) + spendControlsHtml(m, spend, funding), 'v3b', { key: 'Expenses', anchor: 'spending', total: tSpend == null ? '' : v3Money(tSpend, -1, { explain: `outgo:${m.meId}` }) });
+  return cardHtml('National Expenses', 'coin', openBtn('laws', { tab: 'institutions' }, 'Institutions · Bureaucracy', 'book') + spendControlsHtml(m, spend, funding), 'v3b', { key: 'Expenses', anchor: 'spending', total: tSpend == null ? '' : v3Money(tSpend, -1, { explain: `outgo:${m.meId}` }) });
 }
 
 /**

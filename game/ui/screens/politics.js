@@ -4,10 +4,11 @@
 // Opened as 'laws' (Laws tab) or 'interests' (Government tab); see ui/screens.js.
 import * as laws from './laws.js';
 import * as interests from './interests.js';
+import { institutions } from './money/index.js';
 import * as movements from './movements.js';
 
-export const POL_TABS = Object.freeze([['overview', 'Overview'], ['government', 'Government'], ['laws', 'Laws'], ['board', 'Interest Groups'], ['movements', 'Movements']]);
-const modOf = (tab) => (tab === 'government' ? interests : tab === 'movements' ? movements : laws);
+export const POL_TABS = Object.freeze([['overview', 'Overview'], ['government', 'Government'], ['laws', 'Laws'], ['institutions', 'Institutions'], ['board', 'Interest Groups'], ['movements', 'Movements']]);
+const modOf = (tab) => (tab === 'institutions' ? institutions : tab === 'government' ? interests : tab === 'movements' ? movements : laws);
 
 /** startTab(defaultTab, args) -> the tab a visit opens on, from the link's args. Pure. */
 export function startTab(defaultTab, args = {}) {
@@ -21,7 +22,7 @@ export function tabsHtml(tab) {
   return `<nav class="pol-tabs" role="tablist">${POL_TABS.map(([k, n]) => `<button type="button" role="tab" class="pol-tab${k === tab ? ' on' : ''}" data-pol-tab="${k}" aria-selected="${k === tab}">${n}</button>`).join('')}</nav>`;
 }
 
-const CSS = '.scr-pol .lw-tabs,.scr-pol .lw-h2{display:none}';
+const CSS = '.scr-pol .pol-tabs{flex-wrap:wrap}.scr-pol .pol-tab{min-width:max-content}.scr-pol .lw-tabs,.scr-pol .lw-h2{display:none}';
 
 /** view(defaultTab) -> a screen module (mount, update, unmount, captureVisit, restoreVisit). */
 export function view(defaultTab) {
@@ -42,13 +43,14 @@ export function view(defaultTab) {
     id: defaultTab === 'government' ? 'interests' : 'laws',   // the registry id it is opened as (screens.js: laws, interests)
     mount(target, ctx) {
       el = target; ctxRef = ctx;
+      laws.ensureStyle('css-politics', laws.POLITICS_CSS);
       laws.ensureStyle('css-pol', CSS);
       el.innerHTML = `<section class="scr-pol">${tabsHtml(tab)}<div class="pol-body"></div></section>`;
       body = el.querySelector('.pol-body');
       onClick = (e) => {
         const t = e.target.closest('[data-pol-tab]');
         if (t) { if (t.dataset.polTab !== tab) show(t.dataset.polTab); return; }
-        const lt = tab !== 'government' && tab !== 'movements' ? laws.captureVisit().tab : tab;   // a link inside Laws may switch its tab (e.g. opening a law group)
+        const lt = modOf(tab) === laws ? laws.captureVisit().tab : tab;   // a link inside Laws may switch its tab (e.g. opening a law group)
         if (lt !== tab) { tab = lt; el.querySelector('.pol-tabs').outerHTML = tabsHtml(tab); }
       };
       el.firstElementChild.addEventListener('click', onClick);

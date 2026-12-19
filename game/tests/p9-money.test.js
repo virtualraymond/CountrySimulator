@@ -188,7 +188,7 @@ test('Budget panel: every tax and spending order still renders as a button, in t
     assert.ok(new RegExp(`data-cmd="set_tax"[^>]*&quot;tax&quot;:&quot;${k}&quot;,&quot;rate&quot;`).test(h), `${k}: rate stepper sends set_tax`);
     assert.ok(h.includes(`&quot;tax&quot;:&quot;${k}&quot;,&quot;on&quot;:false`), `${k}: switch off`);
   }
-  for (const k of ['admin', 'education', 'health', 'police', 'infra', 'relief']) {
+  for (const k of ['admin', 'education', 'infra', 'relief']) {
     assert.ok(h.includes(`&quot;line&quot;:&quot;${k}&quot;,&quot;level&quot;:1.1`) || h.includes(`&quot;line&quot;:&quot;${k}&quot;,&quot;level&quot;:0.9`), `${k}: level stepper sends set_spending`);
   }
   assert.ok(h.includes('data-cmd="set_works"'), 'works programme switch');

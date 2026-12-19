@@ -487,6 +487,11 @@ const STYLE = `
 .money .mr { border-bottom: 1px solid #ffffff12; }
 .money .mr.v3r > .mr-h { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(66px, auto); align-items: center; gap: 6px; min-height: 40px; padding: 2px 6px; }
 .money .mr.v3r.tall > .mr-h { min-height: 52px; }
+.money .inst-locked { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.money .inst-locked .mr.v3r > .mr-h { grid-template-columns: 1fr; }
+.money .inst-locked .v3r-m, .money .inst-locked .v3r-v { display: none; }
+.money[data-screen="institutions"] .mr.v3r > .mr-h { padding-block: 9px; }
+.money[data-screen="institutions"] .v3r-v { white-space: normal; }
 .money .v3r-n { display: flex; flex-direction: column; min-width: 0; }
 .money .v3r-u { color: var(--v3-or); font: 400 16px var(--serif); white-space: normal; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; }
 .money .v3r-u .ic { color: var(--v3-gold); }
@@ -621,7 +626,7 @@ function model(snap = lastSnap) {
 /** fetchWants(m): the detail replies the current tab reads (each at most once per `every` weeks). */
 function fetchWants(m) {
   const tab = tabById(tabId);
-  const wanted = [...(tab?.wants?.(m) ?? []), ...(tab === budget ? [] : budget.headWants(m))];   // the head plate reads the 4-week balance on every tab
+  const wanted = inPolitics ? institutions.wants() : [...(tab?.wants?.(m) ?? []), ...(tab === budget ? [] : budget.headWants(m))];   // the head plate reads the 4-week balance on every tab
   for (const w of wanted) {
     const have = cache.get(w.key);
     const every = w.every ?? 4;
@@ -642,7 +647,7 @@ function busy() {
 
 function render() {
   if (!root || !lastSnap || busy()) return;
-  const html = pageHtml(model(), tabId);
+  const html = inPolitics ? institutions.html(model()) : pageHtml(model(), tabId);
   if (html === lastHtml) return;
   lastHtml = html;
   root.innerHTML = html;
@@ -790,14 +795,40 @@ function onFocusOut(e) {
 export function captureVisit() { return { tabId }; }
 export function restoreVisit(v) { if (v?.tabId && tabById(v.tabId)) { tabId = tabKey(v.tabId); lastHtml = ''; } }
 
-export function mount(el, ctx) {
+// Politics uses the same order feedback, expandable rows and weekly details as Budget.
+const services = [
+  ['schools', 'education', budget.schoolsRowHtml],
+  ['health', 'health_system', budget.healthRowHtml],
+  ['workplace', 'working_hours', budget.workplaceRowHtml],
+  ['socialSecurity', 'poor_relief', budget.socialSecurityRowHtml],
+].filter(([, , row]) => row);
+
+export const institutions = {
+  mount(el, ctx) { mount(el, ctx, true); },
+  update, unmount,
+  wants: () => ['bureaucracy', ...services.map(([key]) => key)].map(key => ({ key, what: key, every: 1 })),
+  html(m) {
+    const rows = services.map(([key, group, row]) => {
+      const service = m.get(key);
+      if (!service) return '';
+      return service.max > 0 ? row(m)
+        : `<div class="inst-locked">${row(m)}${openBtn('laws', { group }, 'Review law', 'laws')}</div>`;
+    }).join('');
+    return cardHtml('Bureaucracy', 'scroll', budget.bureaucracyRowHtml(m), 'v3b')
+      + cardHtml('Institutions', 'book', rows, 'v3b');
+  },
+};
+let inPolitics = false;
+
+export function mount(el, ctx, politics = false) {
+  inPolitics = politics;
   ensureCss();
   ctxRef = ctx; lastHtml = ''; lastSnap = ctx.store?.snap ?? null;
   // alerts, the top-bar dial and other screens ask for 'credit', 'central' or 'banks': all open the Credit tab
-  const want = ctx.args?.tab;
+  const want = inPolitics ? null : ctx.args?.tab;
   if (ctx.args?.highlight === 'works') FOLD.set('Public works and auto-budget', false);
   if (want && tabById(want)) { tabId = tabKey(want); if (want === 'banks') FOLD.set('Banks by nation', false); }
-  el.innerHTML = `<section class="money" data-screen="money"></section>`;
+  el.innerHTML = `<section class="money" data-screen="${inPolitics ? 'institutions' : 'money'}"></section>`;
   root = el.firstElementChild;
   const r = root;
   r.addEventListener('click', onClick);
