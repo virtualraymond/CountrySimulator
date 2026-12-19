@@ -381,8 +381,8 @@ function shelvesOf(world, tables) {
  * planStock(...) -> the weekly flow change Dflow = D / ROUTE_HORIZON of a route: D is the transfer (goods, any sign) that
  * closes the gap between the two ends' prices, the stock-market rule of prototypes/stock-equilibrium posted.js routeFlows.
  * A state end's price at a shelf S is the cover formula a x (S / (F c*))^(-1/eta) (clearing.shelfPrice) with F the market's
- * normal sales (markets.flowAvg): the destination's shelf grows by D (and by the goods already in the pipe beyond what the
- * routes' flows will land: extra), the source's shrinks by D. A region end is linear: its slope x the change of flow (D / H).
+ * normal sales (markets.flowAvg): the destination's shelf grows by D (and by extra, its goods to come
+ * beyond its use: importNeeds), the source's shrinks by D. A region end is linear: its slope x the change of flow (D / H).
  * margin(D) = margin - drop(D) - conv x rise(D) (margin = destination price - landed, dst money; conv = d landed / d source
  * price). Monotone in D: solved by 60 halvings between the largest shipment back and the largest one out.
  * othersIn / othersOut (planJointly): the transfers the other routes plan this week into the destination and out of the
@@ -423,7 +423,52 @@ function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase
 }
 
 /**
- * planJointly(world, tables, routes, plan, solo, margins, bases, pipe, shelf) -> Float64Array: each planned route's target.
+ * importNeeds(world, tables, routes, plan, solo, bases, pipe, graph) -> { anchors, extras } (one value per route): the steady
+ * flow each kept route plans from, and the goods its destination gains, beyond its use, by the time this week's
+ * shipment lands. A state destination's import need N = its normal sales (markets.flowAvg, rationed buyers included) less
+ * its own buildings' normal output (outAvg) less what its solo routes (blocked, guaranteed) bring, at least 0. Its planned
+ * routes share N as their anchor in proportion to what they ship (route.avg; none shipping: anchor 0, the price gap
+ * starts them); extra = goods in its pipe - N x (transit weeks - 1). This is Sterman's supply-line rule: the anchor and
+ * the wanted pipe come from what the market uses, never from the routes' own flows, so a rising flow cannot plan itself
+ * higher (it did: 18 Dec 2026, imports ran to 20 times a market's use and then stopped until its shelf was empty).
+ * A region destination keeps its own base and no extra.
+ */
+function importNeeds(world, tables, routes, plan, solo, bases, pipe, graph) {
+  const nG = world.dims.nGoods, anchors = Float64Array.from(bases), extras = new Float64Array(routes.length);
+  const cellOf = (r) => (isRegionEnd(r.dst) ? -1 : r.dst * nG + r.good);
+  const need = new Map(), shipping = new Map();
+  for (const k of plan) {
+    const c = cellOf(routes[k]);
+    if (c >= 0) { need.set(c, 0); shipping.set(c, (shipping.get(c) ?? 0) + bases[k]); }
+  }
+  for (const k of solo) { const c = cellOf(routes[k]); if (c >= 0) need.set(c, 0); }
+  if (!need.size) return { anchors, extras };
+  const gIdx = tables.goods.index, own = new Map();
+  for (const b of world.buildings) {
+    const oa = b.outAvg;
+    if (!oa) continue;
+    for (const id in oa) {
+      const g = gIdx.get(id), c = b.state * nG + g;
+      if (g !== undefined && need.has(c)) own.set(c, (own.get(c) ?? 0) + oa[id]);
+    }
+  }
+  for (const c of need.keys()) need.set(c, world.markets.flowAvg[c] - (own.get(c) ?? 0));
+  for (const k of solo) { const c = cellOf(routes[k]); if (c >= 0) need.set(c, need.get(c) - bases[k]); }
+  for (const list of [plan, solo]) {
+    for (const k of list) {
+      const r = routes[k], c = cellOf(r);
+      if (c < 0) continue;
+      const N = Math.max(0, need.get(c));
+      extras[k] = (pipe.get(c) ?? 0) - N * Math.max(0, lagOf(r, graph) - 1);   // review 18 Dec: dispatch follows planning
+      if (list === plan) { const s = shipping.get(c); anchors[k] = s > 0 ? N * bases[k] / s : 0; }
+    }
+  }
+  return { anchors, extras };
+}
+
+/**
+ * planJointly(world, tables, routes, plan, solo, margins, bases, extras, shelf) -> Float64Array: each planned route's target,
+ * bases = each route's anchor and extras = its destination's goods to come (importNeeds).
  * Routes plan jointly (markets-trade.md, 18 Dec 2026): one shelf (a state market's or an overseas region's, one good)
  * is shared by every route into or out of it, whatever nation's traders run them, as Victoria 3 prices a good from all
  * its imports and exports together. The routes in plan (kept, can ship) book in order of margin over landed cost, the
@@ -436,12 +481,11 @@ function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase
 /** rateOf(route, margin) -> margin over landed cost: the booking order of planJointly and of the cash limit. */
 const rateOf = (r, m) => (r.landed > 0 ? m / r.landed : m);
 
-function planJointly(world, tables, routes, plan, solo, margins, bases, pipe, shelf) {
+function planJointly(world, tables, routes, plan, solo, margins, bases, extras, shelf) {
   const nGd = world.dims.nGoods, H = ROUTE_HORIZON, out = new Float64Array(routes.length);
   const one = (k, oIn, oOut) => {   // the weekly flow change of route k, the earlier plans given
     const r = routes[k];
-    return Math.max(-bases[k], planStock(world, tables, r, r.good, margins[k], r.conv,
-      isRegionEnd(r.dst) ? 0 : pipe.get(r.dst * nGd + r.good) ?? 0, shelf, bases[k], oIn, oOut));
+    return Math.max(-bases[k], planStock(world, tables, r, r.good, margins[k], r.conv, extras[k], shelf, bases[k], oIn, oOut));
   };
   for (const k of solo) out[k] = Math.max(0, bases[k] + one(k, 0, 0));
   const rate = (k) => rateOf(routes[k], margins[k]);
@@ -508,6 +552,7 @@ export function initTrade(world, tables) {
     held: new Float64Array(nNations * nStates * nGoods),
     inAvg: new Float64Array(nNations * nStates * nGoods),   // normal weekly inflow of landed goods: 13-week average of landings
     landed: new Float64Array(nNations * nStates * nGoods),  // goods landed this week (feeds inAvg; zeroed when read)
+    soldAvg: new Float64Array(nNations * nStates * nGoods).fill(-1), // normal weekly sales its ask reads: 13-week average (-1 = none yet)
     routes: [], lots: [], exceptions: [], overrides: [],
     noCash: new Uint8Array(nNations),
     boughtWeek: new Float64Array(nNations),
@@ -791,6 +836,7 @@ function makeRoute(tables, n, g, src, dst, path, sea) {
     seed: undefined, seedWeeks: undefined,                  // start routes only (startRoutes; arrive)
     fill: new Array(path.legs.length + (sea ? 1 : 0)).fill(0),
     guaranteed: -1, age: 0, blocked: null, kept: 1, noted: 0, carry: null,
+    anchor: 0,   // the steady flow the route planned from last week: its share of the destination's import need (importNeeds)
     costUnit: 0, costN: 0, border: 0, srcPrice: 0, tariff: 0, subsidy: 0, expTariff: undefined, impSub: undefined, seaUnits: 0, freightUnit: 0,
     // set later by allocateCapacity / planFlows; declared here so every route keeps one shape (Phase 10, speed).
     // undefined is not saved or hashed (JSON), so saves are unchanged.
@@ -1191,15 +1237,14 @@ function stepFlows(ctx) {
   const mayGuarantee = ov.some((o) => o.kind === tariffs.OVERRIDE.GUARANTEE);
   const us = new Array(routes.length);
   const cOut = costsOut();   // routeCosts' answer for one route at a time (copied onto the route by storeCosts)
-  // Stock market (18 Dec 2026): the shelves of every state market, and per (destination state, good) the goods in the pipe
-  // beyond what the routes' flows will land (the 4b451e7 joint planning: every route into a destination counts the others'
-  // goods): sum over those routes of (goods on lots + goods waiting - flow x transit weeks).
+  // Stock market (18 Dec 2026): the shelves of every state market, and per (destination state, good) the goods already in
+  // the pipe (every route into it, whatever nation runs it: goods on lots + goods bought and waiting for freight).
   const nGd = world.dims.nGoods, shelf = shelvesOf(world, tables), pipe = new Map(), lotQty = new Map();
   for (const l of world.trade.lots) if (!isRegionEnd(l.dst)) lotQty.set(l.route, (lotQty.get(l.route) ?? 0) + l.qty);
   for (const r of routes) {
     if (isRegionEnd(r.dst)) continue;
     const k = r.dst * nGd + r.good;
-    pipe.set(k, (pipe.get(k) ?? 0) + (lotQty.get(r.key) ?? 0) + r.waiting - r.flow * Math.max(0, lagOf(r, graph) - 1));   // review 18 Dec: dispatch follows planning
+    pipe.set(k, (pipe.get(k) ?? 0) + (lotQty.get(r.key) ?? 0) + r.waiting);
   }
 
   const bases = new Float64Array(routes.length), margins = new Float64Array(routes.length), plan = [], solo = [];
@@ -1236,7 +1281,8 @@ function stepFlows(ctx) {
     }
   }
   // every kept route that can ship plans against the shelves as the others' plans leave them (planJointly)
-  const targets = planJointly(world, tables, routes, plan, solo, margins, bases, pipe, shelf);
+  const { anchors, extras } = importNeeds(world, tables, routes, plan, solo, bases, pipe, graph);
+  const targets = planJointly(world, tables, routes, plan, solo, margins, anchors, extras, shelf);
 
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k], g = route.good, base = bases[k];
@@ -1254,6 +1300,7 @@ function stepFlows(ctx) {
       losing = false;
     }
     const isNew = route.age === 0 && route.kept && route.margin > 0;
+    route.anchor = anchors[k];
     route.target = target;
     if (stateState && route.kept && route.guaranteed < 0 && route.blocked == null) {
       // two state markets: the flow is the smoothed shipments plus the transfer's weekly share (posted.js routeFlows)
@@ -1411,8 +1458,8 @@ function flowReason(tables, route, act, amount, because) {
 /**
  * postSells(ctx, book, s, g): after production.postSells. Each nation n (dense order) posts its landed goods trade.held[n,s,g]
  * as a shelf, like a building's: book.addSell({ type: HOLDER.TRADER, id: n, qty: the whole shelf, F: its normal weekly
- * inflow (trade.inAvg: the 13-week average of what it landed; unknown while none has landed: the shelf is its normal cover),
- * tag: -3 }). The average takes this week's landings here (trade.landed), so every cell moves once a week.
+ * sales (trade.soldAvg, starting at its normal inflow), out: its normal weekly inflow (trade.inAvg: the 13-week average of
+ * what it landed; unknown while none has landed: the shelf is its normal cover), tag: -3 }). The average takes this week's landings here (trade.landed), so every cell moves once a week.
  */
 /** plannedInflow(ctx) -> Float64Array (nation x state x good, heldIndex): the summed smoothed ACTUAL shipments (route.avg, what
  *  dispatch sent) of the routes landing there (state destinations only), built once a week into ctx.scratch. Not route.flow:
@@ -1444,8 +1491,22 @@ export function postSells(ctx, book, s, g) {
       if (land > 0 || inAvg[k] > 0) { inAvg[k] += (land - inAvg[k]) / OUTPUT_WINDOW; landed[k] = 0; }
       if (inAvg[k] < 1e-12) inAvg[k] = 0;
     }
-    if (q > 0) book.addSellAt(HOLDER.TRADER, n, q, -3, F);
+    // the ask reads normal SALES (markets-trade.md): a flood landed on top of slow sales reads as many weeks of cover and
+    // sells off; with no sales record yet the average starts at the normal inflow, so new landings are not dumped
+    const sa = tr.soldAvg;
+    let S = F;
+    if (sa) { if (!(sa[k] >= 0) && F >= 0) sa[k] = F; if (sa[k] >= 0) S = sa[k]; }
+    if (q > 0) book.addSellAt(HOLDER.TRADER, n, q, -3, S, 0, 0, F);
   }
+}
+
+/** noteTraderSold(world, n, s, g, got): nation n's trade sector in state s moves its normal sales of g toward this week's
+ *  (clearing.noteSales); none yet: it starts at what it sold. */
+export function noteTraderSold(world, n, s, g, got) {
+  const sa = world.trade?.soldAvg;
+  if (!sa) return;
+  const k = heldIndex(world, n, s, g);
+  sa[k] = sa[k] >= 0 ? sa[k] + (got - sa[k]) / OUTPUT_WINDOW : got;
 }
 
 // seam-2 (speed on the full map: postBuys and postFreightBuys scanned every route for every state x good / service,

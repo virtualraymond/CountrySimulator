@@ -13,12 +13,19 @@ const G = (p) => new URL(`../${p}`, import.meta.url);
 test('AI nations start port sites where full ports turn goods away; freight items skip the private recheck', async () => {
   const { tables, hash } = await loadTables([G('data/tables/'), G('data/aurelith/')]);
   const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
-  for (let w = 0; w < 26; w++) runWeek(sim);
+  const orders = [];
+  for (let w = 0; w < 26; w++) {
+    for (const r of runWeek(sim).reasons) {
+      const f = r.because?.find((x) => x.factor === 'freight_capacity_ratio');
+      if (f) orders.push({ ratio: f.value, priority: r.because.find((x) => x.factor === 'priority').value === 1 });
+    }
+  }
   const ports = sim.world.sites.filter((x) => x.type === 'port' && !x.abandoned);
   assert.ok(ports.length > 0, 'at least one port site started by week 26');
   assert.ok(ports.every((x) => x.size <= 3), 'ordered in steps of at most 3 levels');
-  // Victoria 3's infrastructure thresholds: a carrier under CRITICAL x what is asked of it is a priority order
-  assert.ok(ports.some((x) => x.priority), 'a port under 0.8 x what is sent to it is built first');
+  // Victoria 3's infrastructure thresholds: a carrier under CRITICAL x what is asked of it is a priority order, never above
+  assert.ok(orders.length > 0, 'freight orders were issued');
+  for (const o of orders) assert.equal(o.priority, o.ratio < FREIGHT.CRITICAL, `ratio ${o.ratio}`);
   const ctx = { world: sim.world, tables, reason: () => {} };
   assert.deepEqual(queuedCheck(ctx, 0, { state: 0, type: 'port', size: 2, freight: 1 }), { size: 2 });
 });

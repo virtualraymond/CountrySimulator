@@ -34,7 +34,7 @@ test('joint booking: routes out of one stock never plan past it', () => {
     const out = new Map(), into = new Map(), count = new Map();
     for (const r of world.trade.routes) {
       if (traders.isRegionEnd(r.src) || traders.isRegionEnd(r.dst) || !r.kept || r.blocked != null || r.guaranteed >= 0) continue;
-      const D = (r.target - r.avg) * H, ks = r.src * nG + r.good, kd = r.dst * nG + r.good;
+      const D = (r.target - r.anchor) * H, ks = r.src * nG + r.good, kd = r.dst * nG + r.good;
       out.set(ks, (out.get(ks) ?? 0) + Math.max(0, D));
       into.set(kd, (into.get(kd) ?? 0) + Math.max(0, D));
       count.set(ks, (count.get(ks) ?? 0) + 1);
