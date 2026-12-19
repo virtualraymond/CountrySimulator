@@ -9,9 +9,9 @@ export const NG = G.length;
  *  and that type's typical strata (common/pop_types start_quality_of_life 5-7 lower, 10 middle, 20 upper). */
 export const V3TYPE = Object.freeze({ cottagers: 'peasants', servants: 'laborers', hands: 'laborers', farmers: 'farmers',
   operatives: 'machinists', mechanics: 'engineers', bookkeepers: 'clerks', bureaucrats: 'bureaucrats', merchants: 'shopkeepers',
-  professionals: 'academics', proprietors: 'capitalists', gentry: 'aristocrats' });
+  professionals: 'academics', proprietors: 'capitalists', gentry: 'aristocrats', clergymen: 'clergymen', officers: 'officers' });
 export const V3STRATA = Object.freeze({ capitalists: 'upper', aristocrats: 'upper', academics: 'middle', engineers: 'middle',
-  bureaucrats: 'middle', shopkeepers: 'middle', farmers: 'middle', clergymen: 'middle', officers: 'middle', laborers: 'lower',
+  bureaucrats: 'middle', shopkeepers: 'middle', farmers: 'middle', clergymen: 'middle', officers: 'upper', laborers: 'lower',
   machinists: 'lower', clerks: 'lower', peasants: 'lower', soldiers: 'lower' });
 /** Professions employed on the land (V3 bg_agriculture); laborers and servants work there in the share not in cities. */
 export const V3_FARM = Object.freeze({ cottagers: 1, farmers: 1, hands: -1, servants: -1 });
@@ -19,8 +19,8 @@ export const V3_FARM = Object.freeze({ cottagers: 1, farmers: 1, hands: -1, serv
 /** Law groups in laws groupOrder (= dense index lg). */
 export const LG_IDS = Object.freeze(['economic_system', 'tariff', 'monetary_standard', 'banking', 'working_hours',
   'combination', 'poor_relief', 'land_reform', 'immigration', 'education', 'press', 'public_spending', 'factory_smoke',
-  'franchise', 'patents', 'housing', 'health_system']);
-export const NLG = 17;
+  'franchise', 'patents', 'housing', 'health_system', 'bureaucracy', 'church_and_state']);
+export const NLG = 19;
 export const L = Object.freeze(Object.fromEntries(LG_IDS.map((id, i) => [id.toUpperCase(), i])));
 
 /** Victoria 3 country_leverage_resistance_mult by law step (laws/01_economic_system, 01_trade_policy, 02_migration, 02_free_speech). */
@@ -28,14 +28,23 @@ export const LEVERAGE_LAW = Object.freeze({ economic_system: [0.25, 0, 0, 0.25],
 
 /** Mirrors (R8): nations.<field> = step index, in law-group order. lg 0-3 are the P1-P3 fields. */
 export const MIRROR = Object.freeze(['econ', 'tariffLevel', 'standard', 'banking', 'hours', 'combination', 'poorRelief',
-  'landReform', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'housing', 'healthSystem']);
+  'landReform', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'housing', 'healthSystem', 'bureaucracy', 'churchState']);
 
 /** Land Reform step -> the movement step the migration out-limit reads (nations.movement is derived from it, V3WAY s.2):
  * Serfdom 0 (tied to the land), Tenant Farmers 1 (internal passports), Commercialized Agriculture and Homesteading 2 (free movement). */
 export const MOVEMENT_OF = Object.freeze([0, 1, 2, 2]);
 
 /** Test-map default step per law group (s.4.1; lg 0-3 come from the P1-P3 fields). */
-export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 2, 0, 1, 1, 1, 0, 0]);   // Health System: none (V3 history)
+export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 2, 0, 1, 1, 1, 0, 0, 2, 1]);   // Health System: none (V3 history); Bureaucracy: Appointed, Church and State: Freedom of Conscience (the commonest V3 start laws)
+
+/** Victoria 3 laws/00_bureaucracy.txt and 00_church_and_state.txt modifiers, by step (core/politics/groups.js computeClout):
+ *  POL_ADD country_<aristocrats | bureaucrats | officers>_pol_str_add per pop of that profession (gentry, bureaucrats, officers);
+ *  DEVOUT interest_group_ig_devout_pol_str_mult. Hereditary 15/5, Military 10/5/officers 5, Appointed 10/10, Elected 5/10;
+ *  State Religion +0.3, Freedom of Conscience +0.15, Total Separation 0, State Atheism -0.5. */
+export const GOV_LAW = Object.freeze({
+  POL_ADD: Object.freeze([{ gentry: 15, bureaucrats: 5 }, { gentry: 10, bureaucrats: 5, officers: 5 }, { gentry: 10, bureaucrats: 10 }, { gentry: 5, bureaucrats: 10 }]),
+  DEVOUT: Object.freeze([0.3, 0.15, 0, -0.5]),
+});
 
 /** Building classes (s.2 outMult): farm 0, mine 1, works 2, other 3. */
 export const CLS = Object.freeze({ FARM: 0, MINE: 1, WORKS: 2, OTHER: 3 });
@@ -47,7 +56,7 @@ export const PARTS = Object.freeze(['law', 'custom', 'tax', 'budget', 'works', '
 /** Profession ids used by name (professions table rows). */
 export const PROF = Object.freeze({ cottagers: 'cottagers', servants: 'servants', hands: 'hands', farmers: 'farmers',
   operatives: 'operatives', mechanics: 'mechanics', bookkeepers: 'bookkeepers', bureaucrats: 'bureaucrats', merchants: 'merchants',
-  professionals: 'professionals', proprietors: 'proprietors', gentry: 'gentry' });
+  professionals: 'professionals', proprietors: 'proprietors', gentry: 'gentry', clergymen: 'clergymen', officers: 'officers' });
 export const TOWN_PROFS = Object.freeze(['servants', 'hands', 'operatives', 'mechanics', 'bookkeepers', 'bureaucrats', 'merchants', 'professionals']);
 export const RURAL_PROFS = Object.freeze(['cottagers', 'farmers']);
 

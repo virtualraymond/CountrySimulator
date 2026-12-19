@@ -165,7 +165,7 @@ export function fold(id, ic, title, body, shut = new Set(), sub = '') {
 /** The three strata of Victoria 3: which professions belong to each. */
 export const STRATA = Object.freeze([
   { id: 'lower', name: 'Lower', icon: 'worker', profs: ['cottagers', 'servants', 'hands', 'operatives'] },
-  { id: 'middle', name: 'Middle', icon: 'book', profs: ['farmers', 'mechanics', 'bookkeepers', 'bureaucrats', 'merchants', 'professionals'] },
+  { id: 'middle', name: 'Middle', icon: 'book', profs: ['farmers', 'mechanics', 'bookkeepers', 'bureaucrats', 'clergymen', 'officers', 'merchants', 'professionals'] },
   { id: 'upper', name: 'Upper', icon: 'crown', profs: ['proprietors', 'gentry'], owners: true },
 ]);
 

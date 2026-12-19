@@ -869,6 +869,7 @@ export function noteSale(ctx, b, idx, isService, got, revenue) {
  * Reasons: 'finance' reserve_low / reserve_full on the reserve share crossing 0.5 down / 1.0 up; 'cover' once a month
  * per building whose owners paid in that month. Alert 'owners-overdrawn' at month end for every nation below 0.
  */
+const isActive0 = (bd) => !bd.closed && !bd.mothballed && bd.capacity > 0;
 export function settle(ctx) {
   const { world, tables } = ctx;
   const B = world.buildings;
@@ -880,6 +881,9 @@ export function settle(ctx) {
     const bd = B[b], a = bd.acct;
     const n = world.states.nation[bd.state];
     if (bd.plot) { settlePlot(ctx, b); continue; }
+    // a building with inputs and no output (Government offices, University: Victoria 3 methods whose product is not a good) has no seller to ask
+    // for its input factor: use this week's paper and refresh inFill / inFactor here, so a shortage costs throughput (public.js inFactorOf)
+    { const r = prep(ctx).recipes[b]; if (r.inputs.length && !r.outputs.length && isActive0(bd)) postingFactor(ctx, prep(ctx), bd, r, b); }
     const costs = a.wages + a.inputs;
     a.profit = a.revenue - costs;
     // Average weekly sales of the main output (a statistic: the held_weeks reason, the warm-up's start tables).

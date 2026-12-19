@@ -6,9 +6,10 @@
 // Sources (common/static_modifiers/00_code_static_modifiers.txt base_values country_authority_add = 100; laws/):
 //   governance (each nation's `governance` in nations.json: law_monarchy +200, law_presidential_republic +100, law_parliamentary_republic 0),
 //   Distribution of Power  law_autocracy 200 (crown_council), law_wealth_voting 100 (property_franchise), law_universal_suffrage 0,
+//   Church and State       law_state_religion 200, law_freedom_of_conscience 100, law_total_separation 0, law_state_atheism 200,
 //   Free Speech            law_outlawed_dissent 200, law_censorship 100, law_right_of_assembly 50, law_protected_speech 0,
 //   Economic System        law_command_economy country_authority_mult +0.25 (planned_economy).
-// Not ported: laws we lack (citizenship, church and state, bureaucracy, army...), techs (political_agitation +10%),
+// Not ported: laws we lack (citizenship, army...), techs (political_agitation +10%),
 // per-subject authority, institutions.
 
 import { NLG, L } from './consts.js';
@@ -24,6 +25,7 @@ export const governanceOf = (tables, n) => tables.nations?.rows?.[n]?.governance
 export const AUTHORITY_ADD = Object.freeze({
   franchise: [200, 100, 0],            // crown_council, property_franchise, broad_franchise
   press: [200, 100, 50, 0],            // outlawed_dissent, press_bureau, right_of_assembly, free_press
+  church_and_state: [200, 100, 0, 200], // state_religion, freedom_of_conscience, total_separation, state_atheism
 });
 /** laws/01_economic_system.txt law_command_economy country_authority_mult, by Economic System step. */
 export const AUTHORITY_MULT = Object.freeze({ economic_system: [0, 0, 0, 0.25] });
@@ -44,8 +46,9 @@ export function authorityOf(world, tables, n) {
   let add = AUTHORITY_BASE + gAdd;
   if (P) {
     const fr = AUTHORITY_ADD.franchise[P.law[n * NLG + L.FRANCHISE]] ?? 0, pr = AUTHORITY_ADD.press[P.law[n * NLG + L.PRESS]] ?? 0;
-    lines.push({ factor: 'distribution_of_power', value: fr }, { factor: 'free_speech', value: pr });
-    add += fr + pr;
+    const cs = AUTHORITY_ADD.church_and_state[P.law[n * NLG + L.CHURCH_AND_STATE]] ?? 0;
+    lines.push({ factor: 'distribution_of_power', value: fr }, { factor: 'free_speech', value: pr }, { factor: 'church_and_state', value: cs });
+    add += fr + pr + cs;
   }
   const mult = P ? (AUTHORITY_MULT.economic_system[P.law[n * NLG + L.ECONOMIC_SYSTEM]] ?? 0) : 0;
   const capacity = add * (1 + mult);

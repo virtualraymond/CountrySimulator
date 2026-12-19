@@ -1,8 +1,8 @@
 // Interests (specs/P5-politics.md s.5): leanings, clout, stances (calculated wants, leaders, stance mods), approval,
 // moods and their outputs, top demands, leaders and temperament. Pure reads of the world except world.politics.
 
-import { G, LG_IDS, NG, NLG, L, MILL, SQ, LG, GR, REF, V3TYPE, V3STRATA, V3_FARM, WAGE_TARGET, PARTS, CLOUT, APPROVAL, TAX_STANCE,
-  BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, UNREST, LEADER, LEADER_SHIFT, LEADER_NAMES, clamp, CLS } from './consts.js';
+import { G, LG_IDS, NG, NLG, L, MILL, SQ, DV, LG, GR, REF, V3TYPE, V3STRATA, V3_FARM, WAGE_TARGET, PARTS, CLOUT, APPROVAL, TAX_STANCE,
+  BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, UNREST, LEADER, LEADER_SHIFT, LEADER_NAMES, clamp, CLS, GOV_LAW } from './consts.js';
 import { lawInfo, lawRow, lawOpen, classMap } from './laws.js';
 import * as gates from '../research/gates.js';
 import { allocatePolitics, electionStep, updateGovernment, blocMask } from './elections.js';
@@ -73,6 +73,7 @@ const engagement = {
   peasants:[.1,.5], laborers:[.1,.7], farmers:[.4,.4], machinists:[.25,.6],
   engineers:[.5,1], clerks:[.2,.6], bureaucrats:[.5,.5], shopkeepers:[.3,.6],
   academics:[.7,.3], capitalists:[.7,.3], aristocrats:[.7,.3],
+  clergymen:[.5,.5], officers:[.7,.3],
 };
 // common/buy_packages/00_buy_packages.txt, wealth_1 through wealth_99.
 // Consecutive levels above 49 each add 25 political strength.
@@ -154,6 +155,10 @@ export function computeClout(ctx,pin) {
     // V3 Health System institution_modifier interest_group_ig_<devout | petty_bourgeoisie>_pol_str_mult 0.1 a level (progress/health.js)
     const hc = cloutAdd(world,n);
     if (hc) modifier[start+hc.group] += hc.value;
+    // V3 laws/00_church_and_state.txt interest_group_ig_devout_pol_str_mult: State Religion +0.3, Freedom of Conscience +0.15, State Atheism -0.5
+    modifier[start+DV] += GOV_LAW.DEVOUT[P.law[n*NLG+L.CHURCH_AND_STATE]] ?? 0;
+    // V3 laws/00_bureaucracy.txt country_<aristocrats | bureaucrats | officers>_pol_str_add: a flat add to each such pop's political strength
+    const govAdd = GOV_LAW.POL_ADD[P.law[n*NLG+L.BUREAUCRACY]] ?? {};
     const schools = P.law[n*NLG+L.EDUCATION] ? world.schools?.size?.[n] ?? 0 : 0;
     // V3 law_private_schools institution_modifier interest_group_ig_intelligentsia_pol_str_mult 0.1 a level (Reform Clubs)
     if (P.law[n*NLG+L.EDUCATION] === 2) modifier[start+REF] += .1*schools;
@@ -164,8 +169,8 @@ export function computeClout(ctx,pin) {
       population += h;
       // Ledger has household wealth levels and no separate dependents or acceptance tiers.
       const level = Number.isFinite(P.fix?.sol?.[i]) ? P.fix.sol[i] : world.households.wl?.[i] ?? solOf(world,i);
-      const add = ids[p] === 'professionals' ? 5*schools+[-5,0,5,10][P.law[n*NLG+L.PRESS]]
-        : ids[p] === 'farmers' && land === 3 ? .25 : 0;
+      const add = (govAdd[ids[p]] ?? 0) + (ids[p] === 'professionals' ? 5*schools+[-5,0,5,10][P.law[n*NLG+L.PRESS]]
+        : ids[p] === 'farmers' && land === 3 ? .25 : 0);
       const profession = fr === 0 && ids[p] === 'gentry' ? .5 :
         ids[p] === 'bureaucrats' && P.law[n*NLG+L.ECONOMIC_SYSTEM] === 3 ? .25 : 0;
       const power = Math.max(0,wealthStrength(level)+add)*(1+(s === capital ? .25 : 0)+profession);

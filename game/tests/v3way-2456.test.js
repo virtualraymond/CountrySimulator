@@ -8,7 +8,7 @@ import { solOf, famineFactor, lsRatio } from '../core/people.js';
 import { P10 } from '../core/labour/params.js';
 import { POP } from '../core/pop/params.js';
 import { INVEST, sizeOf, placeHold, shrinkToCash, minSizeOf, startSite } from '../core/finance/investment.js';
-import { UNI_RP, UNI_RP_ED4, LAB_RP, BASE_RP, CAP_BASE, CAP_LIT, SPREAD_V3_BASE, SPREAD_V3_LIT, SPREAD_EXCESS, PRESS_SPREAD, innovationCap } from '../core/research/research.js';
+import { UNI_RP, LAB_RP, BASE_RP, CAP_BASE, CAP_LIT, SPREAD_V3_BASE, SPREAD_V3_LIT, SPREAD_EXCESS, PRESS_SPREAD, innovationCap } from '../core/research/research.js';
 import { TIER } from '../core/research/tree.js';
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
 
@@ -116,7 +116,7 @@ test('s5: startSite on the full tables makes whole levels; new building = 1 leve
 test('s6: research pace is Victoria 3\'s: Innovation constants and tier costs', () => {
   // static_modifiers/00_code_static_modifiers.txt, production_methods/07_government.txt, laws/02_free_speech.txt
   assert.equal(BASE_RP, 50); assert.equal(CAP_BASE, 50); assert.equal(CAP_LIT, 150);
-  assert.equal(UNI_RP, 1); assert.equal(UNI_RP_ED4, 1.5); assert.equal(LAB_RP, 2);
+  assert.equal(UNI_RP, 1); assert.equal(LAB_RP, 2);
   assert.equal(SPREAD_V3_BASE, 25); assert.equal(SPREAD_V3_LIT, 75); assert.equal(SPREAD_EXCESS, 0.2);
   assert.deepEqual([...PRESS_SPREAD], [-0.15, -0.10, 0, 0.25]);
   near(innovationCap(30), 95); near(innovationCap(100), 200);

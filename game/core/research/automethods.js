@@ -143,7 +143,7 @@ export function principleMethods(ctx) {
 
 /**
  * lawMethods(ctx, n): after a law change in nation n (and once at the start), Victoria 3's disallowing_laws. Every building
- * of n running a step a law in force forbids switches that group back to its default step at once, the player's own
+ * of n running a step a law in force forbids switches that group to its first step no law forbids at once, the player's own
  * included (alert 'methods-law'). Every owners' building whose type has a step a law forbids elsewhere and that is now
  * open decides once, as after a learned tech (investment.upgradeOnUnlock: it switches only when that earns more).
  * Returns { forced, owners } counts.
@@ -165,9 +165,14 @@ export function lawMethods(ctx, n) {
     for (const g of stepGroupsOf(tables, p.type)) {
       const r = p[g] ? stepsOf(tables, p.type, g).find((x) => x.id === p[g]) : null;
       if (!r || !lawForbidding(world, tables, n, r)) continue;
-      const def = stepsOf(tables, p.type, g).find((x) => x.step === 0);
-      const q = { ...p, [g]: def?.id ?? null };
-      if (gateFailures(tables, q).length) continue;
+      // Victoria 3 moves to the group's first valid option: the lowest step no law forbids (step 0 itself may be forbidden)
+      let q = null;
+      for (const x of stepsOf(tables, p.type, g)) {
+        if (lawForbidding(world, tables, n, x)) continue;
+        const cand = { ...p, [g]: x.id };
+        if (!gateFailures(tables, cand).length) { q = cand; break; }
+      }
+      if (!q) continue;
       p = q; forced = true;
     }
     if (forced) {

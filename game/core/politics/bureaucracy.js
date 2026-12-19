@@ -12,12 +12,12 @@
 //   laws/01_education_system.txt law_religious_schools country_institution_cost_institution_schools_mult -0.2.
 //   concept_investment_level_desc: each investment level costs bureaucracy by the population of the incorporated states.
 //
-// Ours: every state of a nation is incorporated. produced = 100 + 10 x the nation's staffed effective levels of Government
-// offices (progress.svc.adminCap, which already carries the Examined civil service x1.4, core/progress/public.js).
+// Ours: every state of a nation is incorporated. produced = 100 + Σ staffed effective levels of Government offices x their
+// method's Bureaucracy a level (V3 10 / 50 / 65 / 100; govBureaucracy, core/progress/public.js).
 
 import { levelsOf } from '../state.js';
 import { HOLDER } from '../money.js';
-import { eduStep, typesOf, effOf, PUB, EXAMINED } from '../progress/public.js';
+import { eduStep, typesOf, effOf, PUB, govBureaucracy } from '../progress/public.js';
 import { fx as principleFx, fxLines } from './principles.js';
 import * as people from '../people.js';
 import { levelRange as healthRange, costMultOf as healthCost } from '../progress/health.js';
@@ -27,7 +27,6 @@ import { levelRange as socialRange } from '../fiscal/socialSecurity.js';
 
 export const BUR = Object.freeze({
   BASE: 100,                 // country_bureaucracy_add
-  GOV_LEVEL: 10,             // pm_simple_organization country_bureaucracy_add per staffed level
   STATE_BASE: 10,            // STATE_BUREAUCRACY_BASE_COST
   STATE_PER_PERSON: 1 / 25000, // STATE_BUREAUCRACY_POP_BASE_COST 4 per 100,000 people
   INST_MIN: 10,              // MINIMUM_INVESTMENT_COST
@@ -122,7 +121,7 @@ export function treasuryLevels(bd) {
 }
 
 /**
- * adminOf(world, tables, n) -> staffed Government offices levels of nation n, x1.4 under an Examined civil service: the adminCap
+ * adminOf(world, tables, n) -> Bureaucracy from nation n's Government offices (staffed levels x govBureaucracy): the adminCap
  * progress/public.js outputs stores weekly; stages/progress.js initProgress stores it once at creation, so week 1 reads the real supply.
  */
 export function adminOf(world, tables, n) {
@@ -132,7 +131,7 @@ export function adminOf(world, tables, n) {
     if (world.states.nation[bd.state] !== n) return;
     const ti = tables.buildings?.index?.get(bd.type);
     if (ti === undefined || !T.pub[ti] || T.kind[ti] !== PUB.GOV) return;
-    a += effOf(world, tables, b) * (tables.methods && bd.method && /examined/i.test(bd.method) ? EXAMINED : 1);
+    a += effOf(world, tables, b) * govBureaucracy(tables, bd);
   });
   return a;
 }
@@ -144,7 +143,7 @@ export function adminOf(world, tables, n) {
  * scales the +10% construction speed.
  */
 export function bureauOf(world, tables, n) {
-  const adm = world.progress?.svc?.adminCap?.[n] ?? 0, offices = BUR.GOV_LEVEL * adm;
+  const offices = world.progress?.svc?.adminCap?.[n] ?? 0;
   const producedLines = [{ factor: 'base', value: BUR.BASE }, { factor: 'government_offices', value: offices }];
   const produced = BUR.BASE + offices;
   const heads = people.stateSums(world).heads, B = bureauState(world, tables);

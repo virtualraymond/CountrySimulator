@@ -132,7 +132,7 @@ export function qtyList(s, bad) {
 }
 
 const PROF_CODES = { Co: 'cottagers', Fa: 'hands', Sv: 'servants', Ha: 'hands', Fm: 'farmers', Op: 'operatives', Me: 'mechanics',
-  Bk: 'bookkeepers', Bu: 'bureaucrats', Mr: 'merchants', Pf: 'professionals', Pr: 'proprietors', Ge: 'gentry' };
+  Bk: 'bookkeepers', Bu: 'bureaucrats', Mr: 'merchants', Pf: 'professionals', Pr: 'proprietors', Ge: 'gentry', Cl: 'clergymen', Of: 'officers' };
 
 /** "9 Fa, 0.5 Bk" -> [{profession, qty}]. Unknown codes are kept as written (the checker flags them). */
 export function staffList(s, bad) {

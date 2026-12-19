@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadV3, recipeText } from './v3-pms.mjs';
 import { PRINCIPLES } from '../core/politics/consts.js';
-import { BUILDING_MAP, OWN, EXTRA_TECHNIQUES, FUEL_ROWS, SERVICE_BASE, TECH_MAP, PM_TECH, EXPLOIT_LAWS, EXPLOIT_V3_LAWS, SKIP_PM, PROF, PROF_ORDER, KEEP_ID, ALIAS } from './methods-spec.js';
+import { BUILDING_MAP, OWN, EXTRA_TECHNIQUES, FUEL_ROWS, SERVICE_BASE, TECH_MAP, PM_TECH, LAW_MAP, LAW_GROUPS, PM_ORDER, SKIP_PM, PROF, PROF_ORDER, KEEP_ID, ALIAS } from './methods-spec.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -140,6 +140,16 @@ function replacements(rows, v3) {
   }
 }
 
+/** forbiddenBy of a V3 option (our law ids): its disallowing_laws, and for unlocking_laws every other step of their law group (LAW_MAP) */
+function lawsForbidding(p) {
+  const out = [];
+  for (const l of p.notLaws) for (const id of LAW_MAP[l] ?? []) if (!out.includes(id)) out.push(id);
+  const open = new Set(p.laws.flatMap((l) => LAW_MAP[l] ?? []));
+  for (const g of new Set([...open].map((id) => id.split('.')[0]))) {
+    for (const s of LAW_GROUPS[g] ?? []) { const id = `${g}.${s}`; if (!open.has(id) && !out.includes(id)) out.push(id); }
+  }
+  return out;
+}
 function emptyRec(p) { return !Object.keys(p.in).length && !Object.keys(p.out).length && !Object.keys(p.emp).length; }
 const ourGood = (g) => V3G[g] ?? g;
 const sumGood = (side) => { const r = {}; for (const [g, q] of Object.entries(side)) { const o = ourGood(g); r[o] = (r[o] ?? 0) + q; } return r; };
@@ -218,7 +228,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     }
     const v3b = BUILDING_MAP[b], gids = v3.buildings[v3b];
     if (!gids) throw new Error(`${b}: ${v3b} is not a V3 building`);
-    const cap = prev.capRatio[b];
+    const cap = prev.capRatio[b] ?? 0;                              // a building with no rows of before (public: no output) has no profit scale
     const oldT = prevM(b), oldS = prevS(b).filter((r) => r.group !== 'alias' && r.group !== 'retired');
     const liveS = oldS.filter((r) => !/\.(labour|power)\./.test(r.id));        // labour and power steps are gone (retired below)
 
@@ -247,7 +257,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       const prin = principleOf(p.principles);   // a Trade League principle option: open while the nation's bloc holds the group at that level
       if (p.principles?.length && !prin) why.push(`needs a V3 principle we lack: ${p.principles.join(',')}`);
       if (SKIP_PM[o.id]) why.push(SKIP_PM[o.id]);
-      if (p.laws.length) why.push(`needs law ${p.laws.join(',')}`);
+      if (p.laws.length && !p.laws.some((l) => LAW_MAP[l])) why.push(`needs law ${p.laws.join(',')}`);
       const lack = [...new Set([...Object.keys(p.in), ...Object.keys(p.out)].filter((g) => !(g in V3P) || !goodIds.has(ourGood(g))))];
       if (lack.length) why.push(`good we lack: ${lack.join(',')}`);
       let needs = [];
@@ -290,8 +300,8 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         outputs = [{ good: 'construction', qty: points * 52 / 12 }];
       }
       const r = { id: rid, name, building: b, group: 'technique', order: techRows.length + 1, source: 'tools/methods-gen.js', ...needsOf(inf.needs), openTech: false,
-        inputs: c.inputs, outputs, staff: staffOf(p.emp), v3: recipeText(p), v3pm: id, ...(FUEL_ROWS.includes(rid) ? { fuel: true } : {}), ...(inf.prin ? { principle: inf.prin } : {}), profit: 0, return: 0 };
-      if (b !== 'construction') { r.profit = r1(profit(r)); r.return = r1(r.profit / cap * 100) / 100; }
+        inputs: c.inputs, outputs, staff: staffOf(p.emp), v3: recipeText(p), v3pm: id, ...(FUEL_ROWS.includes(rid) ? { fuel: true } : {}), ...(inf.prin ? { principle: inf.prin } : {}), ...(p.bureaucracy ? { bureaucracy: p.bureaucracy } : {}), ...(p.innovation ? { innovation: p.innovation } : {}), profit: 0, return: 0 };
+      if (b !== 'construction' && cap) { r.profit = r1(profit(r)); r.return = r1(r.profit / cap * 100) / 100; }
       techRows.push(r);
     }
     for (const xid of EXTRA_TECHNIQUES[b] ?? []) { const r = prev.methods.find((x) => x.id === xid); techRows.push({ ...r, group: 'technique', order: techRows.length + 1 }); ids.add(xid); }
@@ -303,7 +313,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     const stepRows = [];
     let gOrder = 0;
     for (const gid of gids.slice(1)) {
-      const key = groupKey(gid), all = v3.groups[gid] ?? [];
+      const key = groupKey(gid), all = PM_ORDER[gid] ? [...PM_ORDER[gid], ...(v3.groups[gid] ?? []).filter((x) => !PM_ORDER[gid].includes(x))] : (v3.groups[gid] ?? []);
       const okIds = all.filter((id) => v3.pms[id] && !info.get(id).skip);
       for (const id of all) if (info.get(id)?.skip) skip(b, id, info.get(id).skip);
       const real = okIds.filter((id) => !emptyRec(v3.pms[id]));
@@ -333,7 +343,8 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
           delta: { inputs: c.inputs, outputs: c.outputs, staff: staffOf(p.emp) }, equipment: [], v3: recipeText(p), v3pm: id, ...(inf.prin ? { principle: inf.prin } : {}) };
         if (inf.prin) row.name = `${name} (${prinName(inf.prin)})`;
         // staff of a step is signed: the V3 employment of the option itself (automation options carry negative laborers)
-        if (p.notLaws.some((l) => EXPLOIT_V3_LAWS.includes(l))) row.forbiddenBy = EXPLOIT_LAWS;
+        const fb = lawsForbidding(p);
+        if (fb.length) row.forbiddenBy = fb;
         if (p.mortality) row.mortality = p.mortality;
         if (inf.today?.on) row.on = true;
         const hl = row.delta.staff.find((s) => s.profession === 'hands');

@@ -9,9 +9,10 @@
 //   tradeSchool = min(2, Σ eff(trade_school))                                 (P4 apprenticeship)
 //   no hospitals or sanitation works: the Health System institution (health.js, Victoria 3) acts on deaths instead
 //   collectCap  = Σ eff(tax_offices) per state (R11)                         (P5-budget cap(s))
-//   adminCap[n] = Σ eff(government_offices) x (1.4 with an Examined civil service method)   (P5 laws, campaigns)
+//   adminCap[n] = Σ eff(government_offices) x its method's Bureaucracy a level (govBureaucracy: V3 10 / 50 / 65 / 100)
 
 import * as people from '../people.js';
+import { techniqueRow, techId } from '../pm.js';
 import { stateAccess, stepSize } from './schools.js';
 import { stepSize as workplaceStepSize } from '../politics/workplace.js';
 import { update as bureauUpdate } from '../politics/bureaucracy.js';
@@ -23,7 +24,10 @@ export const CHILD_SHARE = 0.22;      // stand-in: children (5-14) ÷ people unt
 /** Building rows the institutions replaced (Victoria 3 has none): any left by an old save or the start tables close (retireOld). */
 export const RETIRED = Object.freeze(['school', 'hospital', 'sanitation_works']);
 export const TRADE_CAP = 2;
-export const EXAMINED = 1.4;          // Examined civil service method: x1.4 administration capacity
+export const GOV_BASE_BUREAUCRACY = 10;   // production_methods/07_government.txt pm_simple_organization country_bureaucracy_add
+/** govBureaucracy(tables, bd) -> Bureaucracy one staffed level of a Government offices produces: its technique's V3
+ *  country_bureaucracy_add (Simple Organization 10, Horizontal Drawer Cabinets 50, Vertical Filing Cabinets 65, Switchboards 100). */
+export const govBureaucracy = (tables, bd) => (bd.method && techniqueRow(tables, techId(tables, bd.method))?.bureaucracy) || GOV_BASE_BUREAUCRACY;
 
 /** Public building kinds (buildings.md s.9 ids). */
 export const PUB = Object.freeze({ NONE: 0, SCHOOL: 1, TRADE: 2, UNIVERSITY: 3, HOSPITAL: 4, SANITATION: 5, TAX: 6, GOV: 7 });
@@ -98,8 +102,7 @@ export function outputs(ctx) {
       case PUB.TRADE: trade[s] += e; break;
       case PUB.TAX: tax[s] += e; break;
       case PUB.GOV: {
-        const ex = methods && bd.method && /examined/i.test(bd.method) ? EXAMINED : 1;
-        svc.adminCap[world.states.nation[s]] += e * ex;
+        svc.adminCap[world.states.nation[s]] += e * govBureaucracy(tables, bd);
         break;
       }
       default: break;                              // university: P6-research owns its research points

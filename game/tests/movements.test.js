@@ -135,7 +135,7 @@ test('Authority: capacity from the laws, 200 a bolster or suppress, Free Speech 
   const s = setup();
   s.month(3);
   const P = s.P, set = (lg, v) => { P.law[A * NLG + lg] = v; };
-  set(L.FRANCHISE, 0); set(L.PRESS, 0); set(L.ECONOMIC_SYSTEM, 1);
+  set(L.FRANCHISE, 0); set(L.PRESS, 0); set(L.ECONOMIC_SYSTEM, 1); set(L.CHURCH_AND_STATE, 2);   // Total Separation adds no Authority
   let a = authorityOf(s.world, TAB, A);
   assert.equal(a.capacity, 100 + 200 + 200 + 200);                                   // base, monarchy, Autocracy, Outlawed Dissent
   near(sumLines(a.lines.map((l) => ({ sign: 1, value: l.value }))), a.capacity);

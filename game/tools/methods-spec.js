@@ -14,6 +14,7 @@ export const BUILDING_MAP = {
   chemworks: 'building_chemical_plant', explosives: 'building_explosives_factory', papermill: 'building_paper_mill', powerstation: 'building_power_plant',
   electrical: 'building_electrics_industry', motorworks: 'building_automotive_industry', shipyard: 'building_shipyard',
   railway: 'building_railway', port: 'building_port', construction: 'building_construction_sector',
+  government_offices: 'building_government_administration', university: 'building_university',   // public: no outputs (bureaucracy, tax capacity and innovation are not goods)
 };
 
 /** buildings Victoria 3 lacks: their technique rows are today's (tools/methods-prev.json), kept as they are; their old step ids retire */
@@ -37,6 +38,7 @@ export const TECH_MAP = {
   conveyors: ['P-52'], automatic_bottle_blowers: ['P-53'], dough_rollers: ['P-54'], canneries: ['P-40'], vacuum_canning: ['P-55'],
   fractional_distillation: ['P-44'], nitroglycerin: ['P-15'], dynamite: ['P-57'], gantry_cranes: ['T-12'], vulcanization: ['P-22'],
   concrete_dockyards: ['T-09'], urban_planning: ['S-AD8'], chemical_bleaching: ['P-46'], flash_freezing: ['P-55'],
+  centralization: ['S-AD7'], central_archives: ['S-AD8'], central_planning: ['S-ST6'], dialectics: ['S-ED5'], analytical_philosophy: ['S-ED7'],
 };
 
 /** our tech for a V3 option, before TECH_MAP and today's gate: the strand techs of ours that V3's shared engine and rail techs would
@@ -54,9 +56,27 @@ export const PM_TECH = {
   pm_rail_transport_building_logging_camp: ['T-11'], pm_rail_transport_building_oil_rig: ['T-11'], 'shipyard:pm_arc_welding_shipbuilding': ['T-22'],
 };
 
-/** V3 worker-exploitation options (disallowing_laws law_regulatory_bodies, law_worker_protections) are forbidden by these laws of ours */
-export const EXPLOIT_LAWS = ['working_hours.factory_acts', 'working_hours.wage_boards'];
-export const EXPLOIT_V3_LAWS = ['law_regulatory_bodies', 'law_worker_protections'];
+/** V3 law (common/laws) -> our law ids "group.step" it stands for. A V3 option's disallowing_laws become `forbiddenBy` these; its unlocking_laws are
+ *  forbiddenBy every other step of the law's group (laws.json steps; the bureaucracy and church_and_state groups are made with the law groups of step 2:
+ *  unknown ids are ignored by core/research/gates.js lawForbidding). A V3 law not here (communal administration, country laws) is dropped.
+ *  The worker-exploitation laws (law_regulatory_bodies, law_worker_protections) are both of our Working hours steps. */
+export const LAW_MAP = {
+  law_regulatory_bodies: ['working_hours.factory_acts', 'working_hours.wage_boards'], law_worker_protections: ['working_hours.factory_acts', 'working_hours.wage_boards'],
+  law_hereditary_bureaucrats: ['bureaucracy.hereditary_bureaucrats'], law_crownland_diets: ['bureaucracy.hereditary_bureaucrats'],
+  law_military_bureaucrats: ['bureaucracy.military_bureaucrats'], law_appointed_bureaucrats: ['bureaucracy.appointed_bureaucrats'],
+  law_elected_bureaucrats: ['bureaucracy.elected_bureaucrats'],
+  law_state_religion: ['church_and_state.state_religion'], law_freedom_of_conscience: ['church_and_state.freedom_of_conscience'],
+  law_total_separation: ['church_and_state.total_separation'], law_state_atheism: ['church_and_state.state_atheism'],
+};
+/** the steps of the law groups LAW_MAP names, in law order (an unlocking_laws option is forbiddenBy the group's other steps) */
+export const LAW_GROUPS = {
+  bureaucracy: ['hereditary_bureaucrats', 'military_bureaucrats', 'appointed_bureaucrats', 'elected_bureaucrats'],
+  church_and_state: ['state_religion', 'freedom_of_conscience', 'total_separation', 'state_atheism'],
+};
+/** options of a V3 group in OUR order, first = step 0 = the default (V3 lists the hereditary option first; our common case is the professional civil service) */
+export const PM_ORDER = {
+  pmg_government_administration_bureaucrat_professionalism: ['pm_professional_bureaucrats', 'pm_hereditary_bureaucrats', 'pm_military_bureaucrats'],
+};
 
 /** V3 options left out for a reason the generator cannot read from the files (it lists every other skip itself) */
 export const SKIP_PM = {
@@ -65,8 +85,8 @@ export const SKIP_PM = {
 
 /** V3 profession -> ours (a staff unit is 1,000 workers) */
 export const PROF = { laborers: 'hands', farmers: 'farmers', machinists: 'operatives', engineers: 'mechanics', clerks: 'bookkeepers', shopkeepers: 'merchants',
-  bureaucrats: 'bureaucrats', academics: 'professionals', capitalists: 'proprietors', aristocrats: 'gentry', peasants: 'cottagers' };
-export const PROF_ORDER = ['hands', 'farmers', 'cottagers', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'bureaucrats', 'professionals', 'proprietors', 'gentry'];
+  bureaucrats: 'bureaucrats', clergymen: 'clergymen', officers: 'officers', academics: 'professionals', capitalists: 'proprietors', aristocrats: 'gentry', peasants: 'cottagers' };
+export const PROF_ORDER = ['hands', 'farmers', 'cottagers', 'operatives', 'mechanics', 'bookkeepers', 'merchants', 'bureaucrats', 'clergymen', 'officers', 'professionals', 'proprietors', 'gentry'];
 
 /** an old row id of ours kept for a V3 option the matcher (recipe, then name, then first of the ladder) cannot find: { old id: V3 production method } */
 export const KEEP_ID = {

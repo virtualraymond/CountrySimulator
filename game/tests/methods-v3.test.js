@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { loadV3 } from '../tools/v3-pms.mjs';
-import { BUILDING_MAP, PROF, TECH_MAP } from '../tools/methods-spec.js';
+import { BUILDING_MAP, PROF, TECH_MAP, PM_ORDER } from '../tools/methods-spec.js';
 import { V3P, V3G, V3_QTY, W0, groupKey, build } from '../tools/methods-gen.js';
 
 const V3 = loadV3();
@@ -66,7 +66,7 @@ test('every mapped building has every V3 group that is not on the skip list; ste
       assert.ok(rows.length >= 2, `${b} has group ${key} (${gid})`);
       assert.equal(rows[0].step, 0, `${b} ${key}: step 0 is first`);
       // step 0 is V3's empty option, or V3's default itself where the group has no empty option (19 Dec 2026: no invented None)
-      if (rows[0].v3pm && !rows[0].id.endsWith('.none')) assert.equal(rows[0].v3pm, V3.groups[gid][0], `${b} ${key}: step 0 is V3's default`);
+      if (rows[0].v3pm && !rows[0].id.endsWith('.none')) assert.equal(rows[0].v3pm, PM_ORDER[gid]?.[0] ?? V3.groups[gid][0], `${b} ${key}: step 0 is V3's default (or the first of our PM_ORDER)`);
       else assert.deepEqual(rows[0].delta.outputs.concat(rows[0].delta.inputs, rows[0].delta.staff), [], `${b} ${key}: step 0 has no effect`);
       assert.ok(rows.every((r) => r.groupName && r.groupOrder >= 1 && r.groupOrder === rows[0].groupOrder), `${b} ${key}: name and order`);
       for (const r of rows.slice(1)) assert.ok(V3.groups[gid].includes(r.v3pm), `${r.id}: ${r.v3pm} is an option of ${gid}`);

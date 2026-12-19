@@ -25,7 +25,7 @@ export const id = 'workforce';
 
 /** Profession glyphs (professions ids), drawn in the profession colour --pf-<row index>. */
 export const PF_GLYPH = Object.freeze({
-  cottagers: '🏡', farmers: '🌾', servants: '🧹', hands: '⚒', operatives: '🧵', mechanics: '🔧', bookkeepers: '📒', bureaucrats: '🏛',
+  cottagers: '🏡', farmers: '🌾', servants: '🧹', hands: '⚒', operatives: '🧵', mechanics: '🔧', bookkeepers: '📒', bureaucrats: '🏛', clergymen: '⛪', officers: '🎖',
   merchants: '💼', professionals: '🎓', proprietors: '🏭', gentry: '🎩',
 });
 export const pfIcon = (pid, name, p) => iconTier(`pf-${pid}`) === 'art' ? icon(`pf-${pid}`, { size: 22, label: name }) : `<span class="ic ic-glyph" role="img" aria-label="${esc(name)}" style="color:var(--pf-${p})">${PF_GLYPH[pid] ?? '👷'}</span>`;

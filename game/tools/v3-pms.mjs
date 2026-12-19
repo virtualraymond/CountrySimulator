@@ -49,6 +49,10 @@ export function loadV3(dir = V3_DIR) {
     for (const x of body.matchAll(/building_employment_(\w+?)_add\s*=\s*(-?[\d.]+)/g)) p.emp[x[1]] = +x[2];
     const mort = body.match(/building_(\w+?)_mortality_mult\s*=\s*(-?[\d.]+)/);
     if (mort) p.mortality = +mort[2];
+    // country modifiers our model reads per method: Bureaucracy (government offices) and Innovation (universities), per staffed level
+    const bur = body.match(/country_bureaucracy_add\s*=\s*(-?[\d.]+)/), inn = body.match(/country_weekly_innovation_add\s*=\s*(-?[\d.]+)/);
+    if (bur) p.bureaucracy = +bur[1];
+    if (inn) p.innovation = +inn[1];
     pms[id] = p;
   }
   return { dir, buildings, groups, pms };

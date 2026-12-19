@@ -54,24 +54,24 @@ test('T15b Government tab: ruling group leads the Government pane, groups agains
   assert.doesNotMatch(html, BAD);
 });
 
-test('T14 Laws: 17 rows, stance marks icon + ▲/▼/·, step in force lit, direct enactment and research locks, Joint-stock and Taxation pointers', () => {
+test('T14 Laws: 19 rows, stance marks icon + ▲/▼/·, step in force lit, direct enactment and research locks, Joint-stock and Taxation pointers', () => {
   const none = laws.lawModel(tables, { arrays: {} }, 0);
-  assert.equal(none.groups.length, 17);
+  assert.equal(none.groups.length, 19);
   assert.equal(none.hasLaw, false);
   const h0 = laws.lawsHtml(none, tables);
   assert.doesNotMatch(h0, BAD);
   assert.match(h0, /not yet/);
   assert.doesNotMatch(h0, /class="lw-go"/, 'no campaign buttons without laws in force');
-  const law = new Uint8Array(2 * 17); law[17 + 1] = 2;     // nation b: protectionist; nation a all step 0
+  const law = new Uint8Array(2 * 19); law[19 + 1] = 2;     // nation b: protectionist; nation a all step 0
   law[15] = 0;
   const m = laws.lawModel(tables, { arrays: { law } }, 0);
   assert.ok(m.hasLaw);
   assert.equal(m.groups[1].id, 'tariff'); assert.equal(m.groups[1].cur, 0);
   const html = laws.lawsHtml(m, tables);
-  assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 17);
-  assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 17);
+  assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 19);
+  assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 19);
   // stance marks: 57 steps x 6 Interests, each an icon + sign
-  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 60 * 8);   // 60 law steps (4 of them Health System) x 8 interest groups
+  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 68 * 8);   // 68 law steps (4 of them Health System, 8 Bureaucracy and Church and State) x 8 interest groups
   assert.deepEqual([2, 1, 0, -1, -2].map((v) => laws.stanceMark(v).sign), ['▲▲', '▲', '·', '▼', '▼▼']);
   assert.equal(laws.stanceMark(2).kind, 'pos'); assert.equal(laws.stanceMark(-1).kind, 'neg'); assert.equal(laws.stanceMark(0).kind, 'neutral');
   const nBtn = m.groups.reduce((t, g) => t + g.steps.length - 1, 0);
@@ -162,7 +162,7 @@ test('T16b Workforce: every old action still renders (map chips, state picker, l
   assert.match(pool, /Aldia/); assert.match(pool, /Leave at/); assert.match(pool, /tn tn-warn/); assert.doesNotMatch(pool, /tn-neg/);
 });
 
-test('T16 Workforce: 12 rows in table order, national sums of own states, Cottagers and Servants extra lines; wrong-axis arrays shown as not yet', () => {
+test('T16 Workforce: one row per profession in table order, national sums of own states, Cottagers and Servants extra lines; wrong-axis arrays shown as not yet', () => {
   const none = workforce.workforceModel(tables, { arrays: {} }, statik, 0);
   const h0 = workforce.workforceHtml(none);
   assert.doesNotMatch(h0, BAD); assert.match(h0, /not yet/);
@@ -176,7 +176,7 @@ test('T16 Workforce: 12 rows in table order, national sums of own states, Cottag
   assert.equal(m.rows[2].wage, 12);
   assert.equal(m.rows[0].jobless, undefined);
   const html = workforce.workforceHtml(m);
-  assert.equal((html.match(/<div class="wf-r" data-prof=/g) ?? []).length, 12);
+  assert.equal((html.match(/<div class="wf-r" data-prof=/g) ?? []).length, PROF.length);
   const order = [...html.matchAll(/<div class="wf-r" data-prof="([a-z_]+)"/g)].map((x) => x[1]);
   assert.deepEqual(order, PROF);
   assert.match(html, /data-prof="cottagers"[\s\S]*?title="[^"]*Peasants work one plot of subsistence farming per state[^"]*surplus spoils/);   // batch 3: the note is a hover, not a row

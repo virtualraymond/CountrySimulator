@@ -70,9 +70,9 @@ export const PRESS_FACTOR = Object.freeze([0.5, 0.4, 0.3, 0]);
 /** Our profession -> the V3 pop type whose weights it takes (servants have no V3 type: laborers' weights, Raymond 19 Dec 2026). */
 export const V3TYPE = Object.freeze({ cottagers: 'peasants', servants: 'laborers', hands: 'laborers', farmers: 'farmers', operatives: 'machinists',
   mechanics: 'engineers', bookkeepers: 'clerks', bureaucrats: 'bureaucrats', merchants: 'shopkeepers', professionals: 'academics',
-  proprietors: 'capitalists', gentry: 'aristocrats' });
+  proprietors: 'capitalists', gentry: 'aristocrats', clergymen: 'clergymen', officers: 'officers' });
 const STRATA = Object.freeze({ capitalists: 'upper', aristocrats: 'upper', academics: 'middle', engineers: 'middle', bureaucrats: 'middle',
-  shopkeepers: 'middle', farmers: 'middle', clergymen: 'middle', officers: 'middle', laborers: 'lower', machinists: 'lower', clerks: 'lower',
+  shopkeepers: 'middle', farmers: 'middle', clergymen: 'middle', officers: 'upper', laborers: 'lower', machinists: 'lower', clerks: 'lower',
   peasants: 'lower', soldiers: 'lower' });
 const RURAL = Object.freeze(['cottagers', 'farmers']);
 

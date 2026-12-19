@@ -46,6 +46,10 @@ export const STEP = Object.freeze({
   'franchise.broad_franchise': 'law_universal_suffrage',
   'health_system.none': 'law_no_health_system', 'health_system.charitable': 'law_charitable_health_system',
   'health_system.private_insurance': 'law_private_health_insurance', 'health_system.public_insurance': 'law_public_health_insurance',
+  'bureaucracy.hereditary_bureaucrats': 'law_hereditary_bureaucrats', 'bureaucracy.military_bureaucrats': 'law_military_bureaucrats',
+  'bureaucracy.appointed_bureaucrats': 'law_appointed_bureaucrats', 'bureaucracy.elected_bureaucrats': 'law_elected_bureaucrats',
+  'church_and_state.state_religion': 'law_state_religion', 'church_and_state.freedom_of_conscience': 'law_freedom_of_conscience',
+  'church_and_state.total_separation': 'law_total_separation', 'church_and_state.state_atheism': 'law_state_atheism',
 });
 const APPROVE = { strongly_approve: 2, approve: 1, neutral: 0, disapprove: -1, strongly_disapprove: -2 };
 

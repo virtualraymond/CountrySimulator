@@ -14,7 +14,7 @@ import { methodOpen } from './gates.js';
 import * as people from '../people.js';
 import { processOrders, payRoyalties } from './licences.js';
 import { tradeYear } from '../trade/book.js';
-import { techId } from '../pm.js';
+import { techId, techniqueRow } from '../pm.js';
 import { NLG, L as LG } from '../politics/consts.js';
 import { fx as principleFx } from '../politics/principles.js';
 import { schoolsLevel } from '../progress/schools.js';
@@ -27,8 +27,8 @@ export const AHEAD = 0.25;            // defines/00_defines.txt NTechnology TECH
 export const BASE_RP = 50;            // static_modifiers/00_code_static_modifiers.txt base_values: country_weekly_innovation_add = 50
 export const CAP_BASE = 50;           // same: country_weekly_innovation_max_add = 50
 export const CAP_LIT = 150;           // country_literacy_rate (scales with literacy): country_weekly_innovation_max_add = 150
-export const UNI_RP = 1;              // production_methods/07_government.txt pm_scholastic_education: 1 per staffed level
-export const UNI_RP_ED4 = 1.5;        // pm_philosophy_department (our S-ED4): 1.5 per staffed level
+export const UNI_RP = 1;              // production_methods/07_government.txt pm_scholastic_education: 1 per staffed level (a university's
+                                      // own Innovation is its method's: Philosophy department 1.5, Analytical philosophy 2; methods.json)
 export const LAB_RP = 2;              // pm_analytical_philosophy_department: 2 (our laboratory takes V3's top university method)
 export const SPREAD_V3_BASE = 25;     // base_values: country_tech_spread_add = 25
 export const SPREAD_V3_LIT = 75;      // country_literacy_rate: country_tech_spread_add = 75 (x literacy)
@@ -136,8 +136,7 @@ function refreshLiteracy(world, tables) {
  * rate = Σ src = min(produced, cap), produced = (base + universities + laboratories) x Strong patents. */
 export function rateOf(world, tables, n) {
   const tr = treeOf(tables), R = world.research, sn = world.states.nation;
-  const knowsId = (id) => { const t = tables.techs?.index.get(id); return t !== undefined && world.nations.tech[n * tr.nT + t] === 1; };
-  const uniRP = knowsId('S-ED4') ? UNI_RP_ED4 : UNI_RP;
+  const uniRP = UNI_RP;
   const fundK = 0.5 + 0.5 * R.fund[n];
   let uni = R.extraUni[n] * uniRP * fundK, lab = 0;
   const B = world.buildings;
@@ -147,7 +146,8 @@ export function rateOf(world, tables, n) {
     const ty = tables.buildings?.index?.get(bd.type) ?? -1;
     if (ty < 0) continue;
     // x the shortage penalty of their paper, glass and furniture (progress/public.js inFactorOf; pricing audit, 19 Dec 2026)
-    if (ty === tr.uniType) uni += bd.capacity * people.staffFill(world, b) * inFactorOf(bd) * uniRP * fundK;
+    // a university's Innovation a staffed level is its method's (V3 Scholastic 1, Philosophy department 1.5, Analytical philosophy 2)
+    if (ty === tr.uniType) uni += bd.capacity * people.staffFill(world, b) * inFactorOf(bd) * (techniqueRow(tables, techId(tables, bd.method))?.innovation || uniRP) * fundK;
     else if (ty === tr.labType) lab += bd.capacity * people.staffFill(world, b) * inFactorOf(bd) * LAB_RP;
   }
   const raw = BASE_RP + uni + lab;

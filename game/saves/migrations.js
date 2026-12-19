@@ -85,8 +85,9 @@ const ROWS_19DEC = Object.freeze({ 6: [0, 4], 8: [8, 4], 10: [10, 3] });   // [l
  */
 export function remapLaws19Dec(world) {
   const P = world.politics, nN = world.dims?.nNations;
-  if (!P || P.lawLayout >= 4 || !(nN > 0) || !P.law) return [];
-  if (P.lawLayout >= 3) return restrideHealth(P, nN);
+  if (!P || P.lawLayout >= 5 || !(nN > 0) || !P.law) return [];
+  if (P.lawLayout >= 4) return restrideGovernment(P, nN);
+  if (P.lawLayout >= 3) { restrideHealth(P, nN); return restrideGovernment(P, nN); }
   if (P.lawLayout === undefined) remapRows(world, P, nN);
   // layout 2 -> 3: Housing (law group 15) loses Public housing (step 3, law row 55): its holders go to Rent controls
   const NLG15 = 16, h = world.nations?.housing;
@@ -103,7 +104,7 @@ export function remapLaws19Dec(world) {
   }
   P.lawLayout = 3;
   restrideHealth(P, nN);
-  return ['politics.law'];
+  return restrideGovernment(P, nN);
 }
 
 /**
@@ -122,6 +123,28 @@ export function restrideHealth(P, nN) {
     P[k] = b;
   }
   P.lawLayout = 4;
+  return ['politics.law'];
+}
+
+/**
+ * restrideGovernment(P, nN) -> names remapped. Layout 4 -> 5 (19 Dec 2026, Raymond: Victoria 3's Bureaucracy and Church and State law
+ * groups): groups 17 bureaucracy and 18 church_and_state are appended, so the per-group arrays (law, since, window) go from 17 to 19
+ * a nation. Old nations land on Appointed Bureaucrats (step 2) and Freedom of Conscience (step 1), the start laws (consts.js
+ * DEFAULT_STEP), not on step 0. The eight law rows are appended to laws.json (padLawRows); the mirrors come from fillMissing.
+ */
+export function restrideGovernment(P, nN) {
+  const A = 17, B = 19, START = [2, 1];
+  for (const k of ['law', 'since', 'window']) {
+    const a = P[k];
+    if (!a || a.length !== nN * A) continue;
+    const b = new a.constructor(nN * B);
+    for (let n = 0; n < nN; n++) {
+      for (let lg = 0; lg < A; lg++) b[n * B + lg] = a[n * A + lg];
+      if (k === 'law') for (let i = 0; i < START.length; i++) b[n * B + A + i] = START[i];
+    }
+    P[k] = b;
+  }
+  P.lawLayout = 5;
   return ['politics.law'];
 }
 

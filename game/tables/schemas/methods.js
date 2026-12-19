@@ -11,7 +11,7 @@ export default {
     start: { type: 'bool', required: true },                 // available in 1836 without a tech
     openTech: { type: 'bool' },                              // "Open: no tech yet" in the design
     inputs: qtyList(),
-    outputs: { ...qtyList(), required: true, nonEmpty: true },
+    outputs: { ...qtyList(), required: true },                // a private building's method makes something (tables/check.js); a public building's (Government offices, University) makes nothing
     staff: { ...staffList, required: true },
     profit: { type: 'number' },
     return: { type: 'number' },

@@ -14,7 +14,7 @@ import { checkRow } from './schema.js';
 import { mapChecks } from './map-checks.js';
 
 const EXPECTED_COUNTS = { professions: 11, techs: 129, interest_groups: 9, difficulty: 3 };
-const EXPECTED_LAW_GROUPS = 17;
+const EXPECTED_LAW_GROUPS = 19;
 
 function rowsOf(t) {
   if (!t) return null;
@@ -78,7 +78,9 @@ export function checkTables(tables, { partial = false, schemas = SCHEMAS } = {})
       if (!m.building) { errors.push(`${L('methods', m)}: method has no building`); continue; }
       const b = buildings.get(m.building);
       if (!b) { errors.push(`${L('methods', m)}: method has no building ("${m.building}" does not exist)`); continue; }
-      if (b.public) errors.push(`${L('methods', m)}: public building "${b.id}" cannot have market methods`);
+      // a public building's methods (V3 government_administration, university) set its staff and goods; what it makes (Bureaucracy, research) is not a good
+      if (b.public && (m.outputs || []).length) errors.push(`${L('methods', m)}: public building "${b.id}" cannot make goods`);
+      if (!b.public && !(m.outputs || []).length) errors.push(`${L('methods', m)}.outputs: the list is empty`);
       if (!methodsOf.has(b.id)) methodsOf.set(b.id, []);
       methodsOf.get(b.id).push(m);
       if (m.start && m.needs && m.needs.length) warnings.push(`${L('methods', m)}: marked "start" but also needs ${m.needs.join(', ')}`);

@@ -131,7 +131,7 @@ test('an old save (16 law groups) is restrided: its laws keep their place, Healt
   const keep = P.law.slice();
   P.law = law; P.since = since; P.window = win; P.lawLayout = 3;
   remapLaws19Dec(w);
-  assert.equal(P.lawLayout, 4); assert.equal(P.law.length, nN * NLG);
+  assert.equal(P.lawLayout, 5); assert.equal(P.law.length, nN * NLG);
   for (let n = 0; n < nN; n++) {
     for (let lg = 0; lg < old; lg++) { assert.equal(P.law[n * NLG + lg], keep[n * NLG + lg]); assert.equal(P.since[n * NLG + lg], 7 + lg); }
     assert.equal(P.law[n * NLG + L.HEALTH_SYSTEM], 0);

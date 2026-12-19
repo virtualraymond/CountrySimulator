@@ -56,6 +56,9 @@ test('every production method of every building can be switched to', async () =>
   w.nations.tech.fill(1);
   const n = w.states.nation[0], nation = tables.nations.rows[n].id;
   const { NLG, L: LG } = await import('../core/politics/consts.js');
+  const { lawForbidding } = await import('../core/research/gates.js'), { partsOf } = await import('../core/pm.js');
+  // Bureaucracy and Church and State forbid some steps whatever their state (V3 disallowing_laws): a law-locked card is right to be locked
+  const lawLocked = (mix) => Object.values(partsOf(tables, mix) ?? {}).some((id) => typeof id === 'string' && lawForbidding(w, tables, n, tables.methodsteps.rows.find((r) => r.id === id)));
   w.politics.law[n * NLG + LG.WORKING_HOURS] = 0;   // Labor Rights: No Workers' Rights, so no law forbids a method (Worker exploitation)
   // a Trade League holding every principle group at level 3, so the principle methods (Transport 3 trains, Food standardization 3 canning) are open too
   const { PRINCIPLES } = await import('../core/politics/consts.js'), { syncUnion } = await import('../core/politics/blocs.js');
@@ -74,7 +77,7 @@ test('every production method of every building can be switched to', async () =>
     const cardsAt = (mix) => { bd.method = mix; return answerDetail({ sim, me: n }, { what: 'building', id: bd.id }).methods.groups.flatMap((g) => g.cards); };
     const mixes = legalMixes(tables, type).map((p) => idOf(tables, p));
     for (const cur of mixes) for (const c of cardsAt(cur)) {
-      if (c.current) continue;
+      if (c.current || c.lock?.code === 'law') continue;
       const tag = `${type}@${s} ${cur} -> ${c.id}`;
       const lt = pmTarget(tables, cur, c.id, c.group, Object.assign(() => true, { principle: () => true }), s);
       if (!lt.lockText !== c.open || (c.open && lt.mix !== c.mix)) problems.push(`${tag}: list says ${lt.lockText || lt.mix}, page says ${c.open ? c.mix : c.lock.text}`);
@@ -91,7 +94,7 @@ test('every production method of every building can be switched to', async () =>
     }
     const seen = new Set([canonical(tables, makeBuilding(tables, { id: 'x', type, state: s, capacity: 1 }).method)]), q = [...seen];
     while (q.length) for (const c of cardsAt(q.shift())) if (c.open && !c.current && !seen.has(c.mix)) { seen.add(c.mix); q.push(c.mix); }
-    for (const id of mixes) if (!seen.has(id) && !(s === dry && needsRiver(tables, id))) problems.push(`${type}@${s} ${id}: not reachable from the start method`);
+    for (const id of mixes) if (!seen.has(id) && !lawLocked(id) && !(s === dry && needsRiver(tables, id))) problems.push(`${type}@${s} ${id}: not reachable from the start method`);
     w.buildings.pop();
   }
   assert.deepEqual(problems.slice(0, 10), []);

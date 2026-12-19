@@ -234,7 +234,7 @@ export function levelOfCost(C, Y, o = 0) {
  * shopkeepers / engineers middle, owners upper. Our mechanics (fitters, smiths) sit with the reference machinists. */
 const STRATA = {
   cottagers: 'lower', servants: 'lower', hands: 'lower', operatives: 'lower', mechanics: 'lower',
-  farmers: 'middle', bookkeepers: 'middle', bureaucrats: 'middle', merchants: 'middle', professionals: 'middle', proprietors: 'upper', gentry: 'upper',
+  farmers: 'middle', bookkeepers: 'middle', bureaucrats: 'middle', clergymen: 'middle', officers: 'upper', merchants: 'middle', professionals: 'middle', proprietors: 'upper', gentry: 'upper',
 };
 
 /**
@@ -285,6 +285,8 @@ const PROF_ROWS = {
   mechanics:     { part: 0.45, ladder: 3.9,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
   bookkeepers:   { part: 0.45, ladder: 1.95,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
   bureaucrats:   { part: 0.45, ladder: 5.2,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  clergymen:     { part: 0.45, ladder: 3.9,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
+  officers:      { part: 0.45, ladder: 6.5,  rate: 0.08, bline: 'C0',   seeks: true,  town: true,  pw: 0.45 / 0.56 },
   merchants:     { part: 0.45, ladder: 3.9,  rate: 0.15, bline: 'zero', seeks: true,  town: true,  pw: 0.45 / 0.56 },
   professionals: { part: 0.45, ladder: 5.2,  rate: 0.10, bline: 'zero', seeks: true,  town: true,  pw: 0.45 / 0.56 },
   proprietors:   { part: 0,    ladder: null, rate: 0,    bline: 'none', seeks: false, town: true,  pw: 0 },
@@ -302,6 +304,8 @@ const DONORS = {
   bookkeepers: ['merchants', 'professionals'],
   bureaucrats: ['bookkeepers', 'merchants', 'professionals'],
   merchants: ['professionals'],
+  clergymen: ['bookkeepers', 'professionals'],
+  officers: ['bureaucrats', 'merchants'],
 };
 
 /** Victoria 3's stimulants, intoxicants and luxury drinks (pop_needs): below Hands, Cottagers and Servants buy half. */

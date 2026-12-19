@@ -23,7 +23,7 @@ export function slotsOf(tables) {
   let L = slotCache.get(tables);
   if (L) return L;
   const M = meta(tables);
-  const { co, fm, sv, ha, op, me, bk, bu, mr, pf, pr, ge } = M;
+  const { co, fm, sv, ha, op, me, bk, bu, cl, of, mr, pf, pr, ge } = M;
   L = [];
   const add = (rule, from, to, o) => { if (from >= 0 && to >= 0 && from !== to) L.push({ rule, from, to, act: 'promote', base: 'all', gap: false, open: false, ...o }); };
   // One leave rule (economy-arc.md): a peasant leaves the land only by being hired (labour match), so no rule here moves peasants.
@@ -40,6 +40,10 @@ export function slotsOf(tables) {
   add('P3', bk, bu, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
   add('P3', mr, bu, { rate: 0.005, gap: true, base: 'lit', litOne: true, open: true });
   add('P3', pf, bu, { rate: 0.005, gap: true, base: 'lit', litOne: true, open: true });
+  add('P3', bk, cl, { rate: 0.005, gap: true, base: 'lit', litOne: true, open: true });
+  add('P3', pf, cl, { rate: 0.005, gap: true, base: 'lit', litOne: true, open: true });
+  add('P3', bu, of, { rate: 0.005, gap: true, base: 'lit', litOne: true, open: true });
+  add('P3', mr, of, { rate: 0.005, gap: true, base: 'lit', litOne: true, open: true });
   add('P4', sv, ha, { rate: 0.03, gap: true, open: true });
   add('P4', sv, op, { rate: 0.03, gap: true, open: true });
   add('P5', sv, mr, { rate: 0.003, base: 'lit', litOne: true, open: true, cond: 'savings' });

@@ -38,6 +38,11 @@ const schools = share => [['Schools institution', share + '% education access pe
   ['Academics', '+5 political strength per level']];
 const health = cost => [['Health System institution', 'Invest 1 to 5 levels (Teaching hospitals, Public health boards, Trained nursing, Filtered water and Microbe science raise the cap)'],
   ['Funding', 'Each level costs Bureaucracy' + (cost ? `, ${cost}` : '') + ', not money']];
+// Bureaucracy (V3 00_bureaucracy.txt) and Church and State (00_church_and_state.txt): who the Government offices and Universities employ
+// (forbiddenBy on their method steps), the political strength adds (core/politics/consts.js GOV_LAW) and the Authority add.
+const staffOf = (offices, uni) => [['Government offices staff', offices], ['Universities staff', uni]];
+const bureau = (who, pol) => [['Government offices staff', who], ['Political strength', pol]];
+const faith = (offices, uni, devout, authority) => [...staffOf(offices, uni), ...(devout ? [['Political strength', devout]] : []), ...(authority ? [['Authority', authority]] : [])];
 const publicSchools = [...schools(12.5), ['Literacy', 'Grows +0.12 percentage points a year at any level'],
   soon('Assimilation', '+12.5% per level'), soon('Education fervour', '+5 per level')];
 // Free Speech (V3 02_free_speech.txt), by step.
@@ -145,6 +150,18 @@ const rows = {
   'housing.no_housing_rules': [['City mortality', 'Up to +20% from slums']],
   'housing.building_codes': [['City mortality', 'Up to +10% from slums']],
   'housing.rent_controls': [['Rent ceiling', '1.2× the state’s five-year average rent']],
+  'bureaucracy.hereditary_bureaucrats': [...bureau('250 Aristocrats and 250 Bureaucrats', 'Aristocrats +15, Bureaucrats +5'), soon('Bureaucracy cost of population', '−25%')],
+  'bureaucracy.military_bureaucrats': [...bureau('250 Officers and 250 Bureaucrats', 'Aristocrats +10, Bureaucrats +5, Officers +5'), soon('Bureaucracy cost of population', '−25%')],
+  'bureaucracy.appointed_bureaucrats': [...bureau('500 Bureaucrats', 'Aristocrats +10, Bureaucrats +10'), soon('Tax capacity', '+25%')],
+  'bureaucracy.elected_bureaucrats': [...bureau('500 Bureaucrats', 'Aristocrats +5, Bureaucrats +10'), soon('Bureaucracy investment cost', '−15%')],
+  'church_and_state.state_religion': [...faith('Religious administration only: 250 Clergymen a level', 'Religious academia only: 250 Clergymen a level', 'Devout +30%', '+200'),
+    soon('Wages', 'State religion +10%, other religions −10%'), soon('Acceptance', 'State religion +25, shared faith group −10, no shared trait −25'), soon('Conversion', 'Every form allowed')],
+  'church_and_state.freedom_of_conscience': [...faith('Religious or secular administration', 'Religious or secular academia', 'Devout +15%', '+100'),
+    soon('Wages', 'State religion +5%, other religions −5%'), soon('Acceptance', 'State religion +20, shared trait +15, shared faith group +5'), soon('Conversion', 'Second-rate citizen and full acceptance cultures protected')],
+  'church_and_state.total_separation': [...faith('Secular administration only', 'Secular academia only', null, null),
+    soon('Acceptance', '+15 for every religion'), soon('Conversion', 'Forbidden')],
+  'church_and_state.state_atheism': [...faith('Secular administration only', 'Secular academia only', 'Devout −50%', '+200'),
+    soon('Acceptance', 'State religion +15, shared faith group −5, no shared trait −10'), soon('Conversion', '+25% towards no religion')],
   'health_system.none': [['Health System institution', 'None: no public health care']],
   'health_system.charitable': [...health('−20%'), ['Mortality', '−3% per level'], ['Food security', '+2% per level'], ['Political strength', 'Devout +10% per level'], soon('Pollution harm to health', '−10% per level')],
   'health_system.private_insurance': [...health('−40%'), ['Mortality', '−0.2% per level for each point of standard of living'], ['Upper strata standard of living', '+0.5 per level'], ['Political strength', 'Petty Bourgeoisie +10% per level'], soon('Pollution harm to health', '−10% per level')],

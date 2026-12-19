@@ -21,9 +21,9 @@ const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1
 const schooled = () => { for (let n = 0; n < W.dims.nNations; n++) if (eduStep(W, n) >= 1 && W.states.nation.includes(n)) return n; throw new Error('none'); };
 const N = schooled();
 
-test('produced = 100 + 10 x staffed Government offices levels; used = states + schools + treasury building levels; the lines add up', () => {
+test('produced = 100 + staffed Government offices levels x their method Bureaucracy a level; used = states + schools + treasury building levels; the lines add up', () => {
   const v = bureauOf(W, tables, N), adm = W.progress.svc.adminCap[N];
-  near(v.produced, BUR.BASE + BUR.GOV_LEVEL * adm);
+  near(v.produced, BUR.BASE + adm);
   near(v.producedLines.reduce((t, l) => t + l.value, 0), v.produced);
   near(v.usedLines.reduce((t, l) => t + l.value, 0), v.used);
   let states = 0, k = 0;
@@ -49,20 +49,20 @@ test('a nation starts near Victoria 3\'s balance: produced about 1.1 x used, no 
 
 test('a deficit adds tax waste d = (used - produced) / produced, capped at 1; a surplus gives up to +10% state construction', () => {
   const adm = W.progress.svc.adminCap, was = adm[N], used = bureauOf(W, tables, N).used;
-  adm[N] = (0.5 * used - BUR.BASE) / BUR.GOV_LEVEL;            // produced = used / 2: twice production
+  adm[N] = (0.5 * used - BUR.BASE);            // produced = used / 2: twice production
   update(W, tables);
   near(W.bureau.d[N], 1); assert.equal(W.bureau.s[N], 0); near(wasteOf(W, N), 1);
-  adm[N] = (0.8 * used - BUR.BASE) / BUR.GOV_LEVEL;            // produced = 0.8 used: a quarter short
+  adm[N] = (0.8 * used - BUR.BASE);            // produced = 0.8 used: a quarter short
   update(W, tables);
   near(W.bureau.d[N], 0.25);
   const s = [...W.states.nation].findIndex((x) => x === N);
   const base = (() => { W.bureau.d[N] = 0; return eff(W, N, s, TAX.HEAD); })();
   W.bureau.d[N] = 0.25;
   near(eff(W, N, s, TAX.HEAD), base * 0.75);
-  adm[N] = (2 * used - BUR.BASE) / BUR.GOV_LEVEL;              // produced = 2 x used
+  adm[N] = (2 * used - BUR.BASE);              // produced = 2 x used
   update(W, tables);
   near(W.bureau.s[N], 1); near(buildMultOf(W, N), 1.1);
-  adm[N] = (1.25 * used - BUR.BASE) / BUR.GOV_LEVEL;           // half way (2 x 0.25 / 1.25 = 0.4 ... see below)
+  adm[N] = (1.25 * used - BUR.BASE);           // half way (2 x 0.25 / 1.25 = 0.4 ... see below)
   update(W, tables);
   near(W.bureau.s[N], 2 * 0.25 / 1.25, 1e-6); near(buildMultOf(W, N), 1 + 0.1 * W.bureau.s[N], 1e-9);
   adm[N] = was; update(W, tables);

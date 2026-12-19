@@ -130,6 +130,9 @@ SVG.gdp = SVG.building;
 // credit phases (bible s.21: bandage, upward arrow, flame, broken bank, cracked coin); a phase with art keeps its art
 for (const [ph, d] of [['ph-recovery', 'bandage'], ['ph-expansion', 'up-arrow'], ['ph-overheating', 'flame'], ['ph-panic', 'broken-bank'], ['ph-depression', 'cracked-coin']]) if (!SVG[ph]) SVG[ph] = SVG[d];
 SVG['not-yet'] = SVG.lock;
+// professions without painted art (Victoria 3 pop types added 19 Dec 2026): a cross for Clergymen, a star for Officers
+SVG['pf-clergymen'] = '<path d="M10 2h4v6h6v4h-6v10h-4V12H4V8h6z"/>';
+SVG['pf-officers'] = '<path d="M12 2l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 16.8 6.1 20.1l1.3-6.6L2.5 8.9l6.6-.8z"/>';
 
 /** Unicode glyphs (third tier). */
 const GLYPH = {

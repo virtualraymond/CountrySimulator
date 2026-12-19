@@ -37,7 +37,7 @@ export const id = 'laws';
 export const LG_GLYPH = Object.freeze({
   economic_system: '⚙', tariff: '🛃', monetary_standard: '🪙', banking: '🏦', working_hours: '⏱', combination: '✊',
   poor_relief: '🍲', land_reform: '🌾', immigration: '🧳', education: '📖', press: '📰', public_spending: '🏗',
-  factory_smoke: '🏭', franchise: '🗳', patents: '💡', housing: '🏠', health_system: '⚕',
+  factory_smoke: '🏭', franchise: '🗳', patents: '💡', housing: '🏠', health_system: '⚕', bureaucracy: '🗂', church_and_state: '⛪',
 });
 /** Interest glyphs (interest_groups ids), drawn in the Interest's own colour (--ig-<id>). */
 export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', exchange: '🏦', leagues: '✊', grange: '🌾', reform_clubs: '📢',
@@ -45,7 +45,7 @@ export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', ex
 
 /** The three category columns of the laws grid (law group ids) with their banner art. */
 export const LAW_COLUMNS = Object.freeze([
-  { id: 'state', name: 'Power Structure', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration'] },
+  { id: 'state', name: 'Power Structure', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration', 'bureaucracy', 'church_and_state'] },
   { id: 'economy', name: 'Economy', banner: 'bn-bank', groups: ['economic_system', 'tariff', 'monetary_standard', 'banking', 'patents', 'land_reform'] },
   { id: 'society', name: 'Human Rights', banner: 'bn-street', groups: ['working_hours', 'combination', 'poor_relief', 'education', 'health_system', 'factory_smoke', 'housing'] },
 ]);

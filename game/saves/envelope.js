@@ -136,7 +136,7 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   // has the old column count, and the ids of professions are not kept in a save: refuse it clearly (checkShape would say "damaged").
   const nProfNow = Math.max(1, tables.professions?.rows?.length ?? 0), nStatesSaved = world?.dims?.nStates;
   if (nStatesSaved > 0 && world.households?.cash && world.households.cash.length !== nStatesSaved * nProfNow) {
-    throw new SaveError('This save was made with an older list of professions (Farm Laborers are now Laborers; Farmers and Bureaucrats are new); start a new game.', 'professions-changed');
+    throw new SaveError('This save was made with an older list of professions (Farm Laborers are now Laborers; Farmers, Bureaucrats, Clergymen and Officers are new); start a new game.', 'professions-changed');
   }
   const nowIds = idsOf(tables);
   if (ID_TABLES.some((t) => !sameList(cur.ids[t], nowIds[t]))) {

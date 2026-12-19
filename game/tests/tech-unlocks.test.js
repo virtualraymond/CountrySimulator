@@ -68,7 +68,7 @@ test('tree, hover and discovery count the same direct grants, including projects
   assert.match(treeUnlocksHtml(tables, 'P-39'), /−1.5 Laborers per level/);
   assert.match(treeUnlocksHtml(tables, 'T-29'), /data-open="laws".*banking.*5 effects if enacted/);
   assert.match(treeUnlocksHtml(tables, 'T-02'), /2 unlocks.*Canal project.*River dredging/);
-  assert.match(treeUnlocksHtml(tables, 'S-PT1'), /No direct unlocks.*Leads to Psychiatry/);
+  assert.match(treeUnlocksHtml(tables, 'S-PT1'), /2 unlocks.*Total Separation.*State Atheism/);
   assert.match(treeUnlocksHtml(tables, 'S-ED5'), /Method upgrade.*University/);
 });
 
