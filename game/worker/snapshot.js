@@ -297,6 +297,15 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bInFactor, bOwn, bBank, bBankPrice, bBankDebt, bShareN, bStatePct,
   };
   if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });
+  {   // construction paid this week per nation, government and private sites (the construction queue's Goods for Construction chart)
+    const conGov = new Float32Array(w.dims.nNations), conPriv = new Float32Array(w.dims.nNations);
+    for (const site of w.sites ?? []) {
+      const n = w.states.nation[site.state];
+      if (!(n >= 0) || site.done || site.abandoned || !(site.payLast > 0)) continue;
+      (site.ownerType === HOLDER.TREASURY && site.purpose === 'state' ? conGov : conPriv)[n] += site.payLast;
+    }
+    Object.assign(arrays, { conGov, conPriv });
+  }
   {   // UI rework s.10: output a week per state (sum of building sales): the State screen's GDP and its 52-week ring
     const so = f64(nS); for (let i = 0; i < nB; i++) so[B[i].state] += bRevenue[i]; arrays.sOutput = so;
   }

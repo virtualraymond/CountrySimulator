@@ -31,3 +31,22 @@ test('sites record what they pay; the queue sums it per side', () => {
   }
   assert.ok(checked > 0, 'projects under way');
 });
+
+test('Goods for Construction: each side\'s goods and wages add up to what its sites paid this week, and the hover renders', async () => {
+  const { goodsTipHtml } = await import('../ui/screens/works.js');
+  const sim = createSim({ tables, tablesHash: hash, seed: 'wg' });
+  for (let k = 0; k < 6; k++) runWeek(sim);
+  let checked = 0;
+  for (let n = 0; n < sim.world.nations.ownersCash.length; n++) {
+    const q = worksQueue(sim, n);
+    for (const side of ['gov', 'priv']) {
+      const o = q.goods[side], parts = o.wage + o.lines.reduce((a, x) => a + x.value, 0);
+      assert.ok(Math.abs(o.total - q.spend[side].week) < 1e-6 * Math.max(1, o.total), `${side} total is the week's spend`);
+      assert.ok(Math.abs(parts - o.total) < 0.01 * o.lines.length + 1e-6 * Math.max(1, o.total), `${side} lines add up (${parts} vs ${o.total})`);
+      if (o.total > 0) checked++;
+    }
+    const html = goodsTipHtml(tables, q);
+    assert.match(html, /Goods for Construction/); assert.match(html, /Government Construction:/); assert.match(html, /Private Construction:/);
+  }
+  assert.ok(checked > 0, 'some side paid for construction');
+});

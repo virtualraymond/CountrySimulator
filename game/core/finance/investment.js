@@ -1826,12 +1826,16 @@ export function queueSiteService(world, book, share = null) {
   fill(gov, g); fill(priv, p);
 }
 
-/** noteSitePay(ctx, i, cost): money site i paid this week for construction points or materials (paid: since it started). */
-export function noteSitePay(ctx, i, cost) {
+/**
+ * noteSitePay(ctx, i, cost, g = -1): money site i paid this week for construction points or materials (paid: since it
+ * started); g >= 0: a good it bought for itself (payWkG by good id: the construction queue's Goods for Construction).
+ */
+export function noteSitePay(ctx, i, cost, g = -1) {
   const site = ctx.world.sites[i];
   if (!site || !(cost > 0)) return;
   site.paid = (site.paid ?? 0) + cost;
   site.payWk = (site.payWk ?? 0) + cost;
+  if (g >= 0) { const id = ctx.tables.goods.rows[g].id; (site.payWkG ??= {})[id] = (site.payWkG[id] ?? 0) + cost; }
 }
 
 /** noteSiteService(ctx, i, units): the SITE branch of a service settlement: CP bought by site i (progress adds them to workDone). */
@@ -1897,6 +1901,7 @@ export function progress(ctx) {
     site.ownLast = 0;
     site.payLast = site.payWk ?? 0;   // paid this week (noteSitePay), shown by the construction queue
     site.payWk = 0;
+    site.payLastG = site.payWkG ?? null; site.payWkG = null;   // of which its own goods, by good id
     let arrived = false, fill = 1;
     for (const id of Object.keys(site.gotWeek)) {
       if (site.gotWeek[id] > EPS) arrived = true;

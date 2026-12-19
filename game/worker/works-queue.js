@@ -78,7 +78,7 @@ export function siteCancellation(sim, me, site) {
  * that building in the state, so cancelling can take one level or all of them.
  * points: { made (a week, efficiency), queued (points every project under way and waiting still needs), weeks (queued / made) }
  */
-export function worksQueue(sim, me) {
+export function worksQueue(sim, me, hist = null) {
   const { tables, world: w } = sim;
   const stateId = (s) => tables.states.rows[s].id;
   const F = w.fiscal ?? null;
@@ -145,8 +145,56 @@ export function worksQueue(sim, me) {
     queued += (row ? crewPerUnit(row) : 0) * q.size * (q.leg >= 0 ? legSize(w, tables, q.leg) : 1);
   }
   const points = { made: eff.made, queued, weeks: queued > 0.05 && eff.made > 0.05 ? Math.ceil(queued / eff.made) : null };
-  return { week: w.week, eff, points, queue, spend,
+  return { week: w.week, eff, points, queue, spend, goods: goodsFor(sim, me, mine.map(([s]) => s), hist), pool: poolOf(w, me, hist),
     paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
+}
+
+/**
+ * goodsFor(sim, me, sites, hist) -> Victoria 3's Goods for Construction: what government and private construction paid this
+ * week, by good. { gov, priv } each { total, lines: [{ good, value }] (most first), wage }: a site's own goods (fittings,
+ * materials) as it bought them, its construction points split by what one point cost (world.scratchCpBill: the crew wage
+ * and the bill's goods, which add up to the point's cost). total = everything the side's sites paid (site.payLast).
+ * chart: { fromWeek, values } the last 52 weeks of both sides together (history rings conGov + conPriv), or null.
+ */
+export function goodsFor(sim, me, sites, hist) {
+  const { world: w } = sim;
+  const bill = w.scratchCpBill?.[me] ?? null;
+  const per = bill ? bill.wage + Object.values(bill.goods).reduce((a, x) => a + x, 0) : 0;
+  const side = () => ({ total: 0, wage: 0, by: new Map() });
+  const out = { gov: side(), priv: side() };
+  for (const site of sites) {
+    const o = out[works.isStateSite(site) ? 'gov' : 'priv'], paid = site.payLast ?? 0;
+    if (!(paid > 0)) continue;
+    o.total += paid;
+    let own = 0;
+    for (const [id, v] of Object.entries(site.payLastG ?? {})) { own += v; o.by.set(id, (o.by.get(id) ?? 0) + v); }
+    const pts = Math.max(0, paid - own);   // the rest paid its construction points
+    if (!(pts > 0)) continue;
+    if (!(per > 0)) { o.wage += pts; continue; }
+    o.wage += pts * bill.wage / per;
+    for (const [id, v] of Object.entries(bill.goods)) o.by.set(id, (o.by.get(id) ?? 0) + pts * v / per);
+  }
+  const fin = (o) => ({ total: o.total, wage: o.wage, lines: [...o.by].filter(([, v]) => v > 0.005).map(([good, value]) => ({ good, value })).sort((a, b) => b.value - a.value) });
+  let chart = null;
+  if (hist) {
+    try {
+      const g = hist.series({ field: 'conGov', index: me, weeks: 52 }), p = hist.series({ field: 'conPriv', index: me, weeks: 52 });
+      const a = g?.values?.[0] ?? [], b = p?.values?.[0] ?? [];
+      chart = { fromWeek: g.fromWeek, values: a.map((x, i) => (Number.isFinite(x) || Number.isFinite(b[i]) ? (Number.isFinite(x) ? x : 0) + (Number.isFinite(b[i]) ? b[i] : 0) : null)) };
+    } catch { chart = null; }
+  }
+  return { gov: fin(out.gov), priv: fin(out.priv), chart };
+}
+
+/** poolOf(w, me, hist) -> Victoria 3's Investment Pool line: { cash: the owners' money, change: since last week (null before a week) }. */
+function poolOf(w, me, hist) {
+  const cash = w.nations.ownersCash?.[me] ?? 0;
+  let change = null;
+  try {
+    const v = hist?.series({ field: 'ownersCash', index: me, weeks: 2 })?.values?.[0] ?? [];
+    if (v.length === 2 && Number.isFinite(v[0]) && Number.isFinite(v[1])) change = v[1] - v[0];
+  } catch { change = null; }
+  return { cash, change };
 }
 
 /** perLevel(rows) -> one row per site; a one-level government site's cancel carries how many of its building the state builds. */

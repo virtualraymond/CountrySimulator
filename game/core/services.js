@@ -17,7 +17,7 @@ import * as households from './households.js';
 import { HOOKS } from './hooks.js';
 import * as traders from './trade/traders.js';
 import * as investment from './finance/investment.js';
-import { CONSTRUCTION, initConstructionBase, ownCostPerCp } from './finance/construction.js';
+import { CONSTRUCTION, initConstructionBase, ownCostPerCp, crewWage, fallbackBill } from './finance/construction.js';
 
 export { listServices };
 
@@ -190,6 +190,25 @@ export function clearServices(ctx, book) {
  * state, weighted by the points its sectors offer; a plain mean when none offer). Price, base, band, supply, demand and
  * fill are then the same in every state of the nation. States with no nation clear on their own as before.
  */
+/**
+ * noteCpBill(world, tables, n, ss, offer): what one point cost nation n this week, in parts that add up to the base above:
+ * the crew wage and each good of the bill, weighted as the base is (by the points each state offers, else plainly).
+ * world.scratchCpBill[n] = { wage, goods: { id: money per point } }; not saved, rebuilt every week (the construction queue's
+ * Goods for Construction splits each side's points by it).
+ */
+function noteCpBill(world, tables, n, ss, offer) {
+  const nG = world.dims.nGoods, bill = fallbackBill(tables), out = { wage: 0, goods: {} };
+  let W = 0;
+  for (let j = 0; j < ss.length; j++) W += offer ? offer[j] : 1;
+  if (!(W > 0)) return;
+  for (let j = 0; j < ss.length; j++) {
+    const f = (offer ? offer[j] : 1) / W, s = ss[j];
+    out.wage += f * crewWage(world, tables, s);
+    for (const m of bill) out.goods[m.id] = (out.goods[m.id] ?? 0) + f * m.q * world.markets.price[s * nG + m.g];
+  }
+  (world.scratchCpBill ??= [])[n] = out;
+}
+
 export function clearConstruction(ctx, book, k) {
   const { world, tables } = ctx;
   const nS = world.dims.nStates, nat = world.states.nation, sv = world.services;
@@ -217,6 +236,7 @@ export function clearConstruction(ctx, book, k) {
       plain += cost; w += offer[j]; c += offer[j] * cost;
     }
     const base = w > 0 ? c / w : plain / ss.length;
+    noteCpBill(world, tables, nat[s0], ss, w > 0 ? offer : null);
     sv.base[i0] = base;   // no price (Raymond, 17 Dec 2026, later): every point this week is paid at the nation's cost
     clearing.clearBook(ctx, book);
     const n = nat[s0], share = world.politics ? world.lawFx?.stateBuild?.[n] : undefined;   // the law's state share of construction

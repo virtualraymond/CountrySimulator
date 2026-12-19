@@ -12,6 +12,9 @@ import { openBuildingAt } from '../kit/buildlink.js';
 import { directArgs } from '../kit/directbuild.js';
 import { morph } from './morph.js';
 import { pmsOf } from './bmodel.js';
+import { registerTip } from '../kit/tooltip.js';
+import { histChart } from '../kit/histchart.js';
+import { BUILDING_ART } from '../kit/building-art.js';
 
 export const id = 'works';
 
@@ -112,30 +115,70 @@ function costText(s) {
     + `Still to pay: about ${money(c.left)} at today's prices. This week: ${money(c.week)}. Paid by ${PAYER[c.payer] ?? c.payer}.`;
 }
 
-/** poolHtml(q) -> Victoria 3's strip above the queue: what private and government construction pay this week (hover: the rest). */
-function poolHtml(q) {
-  const sp = q.spend;
-  if (!sp) return '';
-  const half = (k, name, who, x) => `<span class="wk-pl ${k}" title="${esc(`${name} construction is paid by ${who}.\nThis week: ${money(x.week)}.\nPaid so far on the projects now under way: ${money(x.paid)}.\nStill to pay to finish them, at today's prices: about ${money(x.left)} (${money(x.paid + x.left)} in all).`)}">`
-    + `${icon(k === 'gov' ? 'crown' : 'money', { size: 14 })}${esc(name)}: <b>${esc(money(x.week))}</b> <small>this week · ${esc(money(x.left))} to finish</small></span>`;
-  return `<div class="wk-pool">${half('priv', 'Private', 'owners and their loans', sp.priv)}${half('gov', 'Government', 'the treasury', sp.gov)}</div>`;
+/** goodsTipHtml(tables, q) -> Victoria 3's Goods for Construction hover: the week's total, then government and private
+ *  construction each with its total and "£x spent on <good>" (most first), the crew wages the points paid, and the last 52
+ *  weeks of the total (worker works-queue goodsFor). The lines of a side add up to its total. */
+export function goodsTipHtml(tables, q) {
+  const G = q?.goods;
+  if (!G) return '<div class="tip wk-gt"><h4>Goods for Construction</h4><p>No data yet: advance one week.</p></div>';
+  const neg = (v) => `<b class="wk-neg">${esc(money(-v))}</b>`;
+  const side = (name, o) => `<h5>${esc(name)}:</h5><div class="wk-gl">Total: ${neg(o.total)}</div>`
+    + (o.total > 0.005 ? '' : '<div class="wk-gl wk-dim">Nothing this week</div>')
+    + o.lines.map((x) => `<div class="wk-gl">${neg(x.value)} spent on ${icon(`g-${x.good}`, { size: 18, label: goodName(tables, x.good) })}<span>${esc(goodName(tables, x.good))}</span></div>`).join('')
+    + (o.wage > 0.005 ? `<div class="wk-gl">${neg(o.wage)} paid to ${icon('crane', { size: 18 })}<span>construction workers</span></div>` : '');
+  const total = G.gov.total + G.priv.total;
+  const chart = G.chart ? histChart([{ label: 'Construction Goods', values: G.chart.values }], { fromWeek: G.chart.fromWeek, title: 'Construction Goods', width: 300, height: 90 }) : '';
+  return `<div class="tip wk-gt"><h4>Goods for Construction</h4><div class="wk-gl">Total: ${neg(total)}</div><hr>`
+    + side('Government Construction', G.gov) + side('Private Construction', G.priv)
+    + `<p class="wk-dim">Sites pay for their construction points (the bill of goods and the crew's wages a point costs this week) and for the goods they buy themselves.</p>`
+    + `${chart}</div>`;
 }
 
-/** consHtml(tables, q, view) -> the construction line: points used of points made a week (Victoria 3's used/base), pause, and
- *  the order that adds points: construction sector levels, queued first (a level ordered last would wait behind what it speeds up). */
-function consHtml(tables, q, view) {
-  const e = q.eff, p = q.points;
+/** sectorHtml(tables, q, view) -> Victoria 3's Construction Sector block: the sector's painting with its levels, its title
+ *  (click: the sector in each state), the build button with the levels on order, points used / made, and what construction
+ *  paid this week (hover: Goods for Construction). */
+function sectorHtml(tables, q, view) {
+  const e = q.eff, sp = q.spend ?? { gov: { week: 0 }, priv: { week: 0 } };
+  const ordered = (q.sites ?? []).filter((x) => x.public && x.type === 'construction').reduce((a, x) => a + (x.size ?? 1), 0)
+    + (q.queue ?? []).filter((x) => x.type === 'construction').reduce((a, x) => a + (x.size ?? 1), 0);
+  const cost = sp.gov.week + sp.priv.week;
+  return `<section class="wk-sector">
+    <button type="button" class="wk-sart" data-wsec title="${esc(`${num(e?.levels ?? 0)} construction sector levels in the nation. Click to show the sector in each state.`)}">${icon(BUILDING_ART.construction ?? 'crane', { size: 96 })}<b>${num(e?.levels ?? 0)}</b></button>
+    <div class="wk-sbody">
+      <button type="button" class="wk-stitle" data-wsec aria-expanded="${view.secOpen ? 'true' : 'false'}">${icon(view.secOpen ? 'down-arrow' : 'back', { size: 14 })}<span>Construction Sector</span></button>
+      <div class="wk-sline">
+        <button type="button" class="wk-sbuild" data-build-direct="${directArgs('construction', null, 1, true)}" title="${esc(`Order one construction sector level, first in the queue: more points a week for every project${ordered ? `\n${num(ordered)} level${ordered === 1 ? '' : 's'} already on order` : ''}`)}">${icon('crane', { size: 22 })}${ordered ? `<b>${num(ordered)}</b>` : '<b class="wk-plus">+</b>'}</button>
+        <span class="wk-cpv" title="${esc(e ? effTitle(tables, e) : 'Construction points')}">${icon('crane', { size: 18 })}<b>${e ? p1(e.used) : '—'}/${e ? p1(e.made) : '—'}</b></span>
+        <span class="wk-cost" data-explain="wkgoods:">${esc(money(-cost))}</span>
+      </div>
+    </div></section>`;
+}
+
+/** investHtml(q) -> Victoria 3's Investment Pool line: the owners' money and its change since last week, and how many private
+ *  projects are under way. */
+function investHtml(q) {
+  const P = q.pool;
+  const nPriv = (q.sites ?? []).filter((s) => !s.public).length;
+  const ch = P?.change == null ? '' : ` <span class="${P.change < 0 ? 'wk-neg' : 'wk-pos'}">(${P.change < 0 ? '' : '+'}${esc(money(P.change))})</span>`;
+  return `<div class="wk-inv"><span title="Investment Pool: the money private owners hold to build with (their cash). Private projects start only with their full cost in hand, from this and their loans.">Investment Pool: <b class="wk-pos">${esc(money(P?.cash ?? 0))}</b>${ch}</span>`
+    + `<span title="Private projects under construction">${num(nPriv)} Private</span></div>`;
+}
+
+/** msgHtml(tables, q, view) -> the line under the pool (Victoria 3's "... Waiting for funding"): what holds the queue now. */
+function msgHtml(tables, q, view) {
+  const L = [];
   const paused = view.pend?.paused ?? !!q.paused;
-  const pz = paused ? 'Resume: waiting projects start again and sites are paid' : 'Pause government construction: no new starts and no payments to government sites (they stall once their cash runs out). Nothing is lost.';
-  return `<div class="wk-cons${paused ? ' on' : ''}">
-    <span class="wk-cp" title="${esc(e ? effTitle(tables, e) : 'Construction points')}">${icon('crane', { size: 16 })}Construction <b>${e ? p1(e.used) : '—'}</b> / <b>${e ? p1(e.made) : '—'}</b></span>
-    <button type="button" data-build-direct="${directArgs('construction', null, 1, true)}" title="Order one construction sector level, first in the queue: more points a week for every project">${icon('crane', { size: 13 })}Build construction sector</button>
-    <button type="button" class="wk-pz" data-wpause="${paused ? 0 : 1}" title="${esc(pz)}">${icon(paused ? 'play' : 'pause', { size: 14 })}${paused ? 'Resume' : 'Pause'}</button>
-    ${paused ? `<span class="wk-warn">${icon('pause', { size: 13 })}Government construction is paused${view.pend && 'paused' in view.pend ? ' (from next week)' : ''}.</span>` : ''}
-    ${p && p.queued > 0.05 && (p.weeks == null || p.weeks > 52) ? `<span class="wk-warn">${icon('warning', { size: 13 })}${p.weeks == null ? 'Nothing is being built' : `About ${num(p.weeks)} weeks for the whole queue`}: build construction sector levels to build faster.</span>` : ''}</div>`;
+  if (paused) L.push(`Government construction is paused${view.pend && 'paused' in view.pend ? ' (from next week)' : ''}`);
+  const w0 = (q.queue ?? []).find((x) => x.why);
+  if (!paused && w0) L.push(`${inState(tables, w0.type, w0.state)} waits: ${esc(WAIT_SHORT[w0.why] ?? 'Queued')}`);
+  const waiting = (q.sites ?? []).filter((s) => s.waiting).length;
+  if (waiting) L.push(`${num(waiting)} project${waiting === 1 ? '' : 's'} waiting for construction points`);
+  const p = q.points;
+  if (p && p.queued > 0.05 && (p.weeks == null || p.weeks > 52)) L.push(p.weeks == null ? 'Nothing is being built' : `About ${num(p.weeks)} weeks for the whole queue: build construction sector levels`);
+  return L.length ? `<div class="wk-msg">${L.map((x) => `<p>${x}</p>`).join('')}</div>` : '';
 }
 
-/** etaHtml(q) -> the header's right text (Victoria 3's estimated construction time): weeks left in the whole queue. */
+/** etaHtml(q) -> the queue header's right text (Victoria 3's estimated construction time): weeks left in the whole queue. */
 function etaHtml(q) {
   const p = q.points;
   if (!p || !(p.queued > 0.05)) return '';
@@ -144,10 +187,9 @@ function etaHtml(q) {
   return `<span class="wk-eta${p.weeks == null || p.weeks > 52 ? ' slow' : ''}" title="${esc(tip)}">${icon('timer', { size: 14 })}${p.weeks == null ? '—' : `~${num(p.weeks)} weeks`}</span>`;
 }
 
-const ARROW = { up: 'up-arrow', down: 'down-arrow', top: 'up-arrow', bottom: 'down-arrow' };
-const glyph = (dir) => !dir ? icon('cross', { size: 13 })
-  : dir === 'top' || dir === 'bottom' ? `<span class="wk-end ${dir}">${icon(ARROW[dir], { size: 12 })}</span>` : icon(ARROW[dir], { size: 13 });   // arrow to a bar
-const ctl = (data, k, dir, title, dis) => `<button type="button" data-${data}="${k}"${dir ? ` data-dir="${dir}"` : ''} title="${esc(title)}"${dis ? ' disabled' : ''}>${glyph(dir)}</button>`;
+const ARROW = { up: 'up-arrow', down: 'down-arrow' };
+const glyph = (dir) => icon(dir ? ARROW[dir] : 'cross', { size: 14 });
+const ctl = (data, k, dir, title, dis) => `<button type="button" class="wk-rb" data-${data}="${k}"${dir ? ` data-dir="${dir}"` : ''} title="${esc(title)}"${dis ? ' disabled' : ''}>${glyph(dir)}</button>`;
 const PAGE = 10;   // rows a page (Victoria 3 pages its queues: Previous page, Page n/m, Next page)
 const SITE_TIP = 'Already under construction: it keeps its place at the top of the queue.';
 
@@ -171,14 +213,14 @@ function siteRow(tables, s, n, busy, e = null) {
   const m = shorts.length ? shorts : needs;
   const right = stall ? `<span class="wk-bad">${icon('warning', { size: 13 })}${m.length ? 'Materials' : 'Stalled'}</span>`
     : s.waiting ? '<span class="wk-dim">Queued</span>'
-    : `<span class="wk-al">${icon('crane', { size: 13 })}${p1(s.cp?.got ?? 0)}</span><span class="wk-wl">${s.weeksLeft != null ? `${num(s.weeksLeft)} wk` : '—'}</span>`;
+    : `<span class="wk-al">${icon('crane', { size: 13 })}${p1(s.cp?.got ?? 0)}</span><span class="wk-wl">${s.weeksLeft != null ? `${num(s.weeksLeft)}w` : '—'}</span>`;
   const tip = (s.to != null ? `${typeName(tables, s.type)} from ${stateName(tables, s.state)} to ${stateName(tables, s.to)}, one stretch of the line (${num(s.track ?? 0, 2)} of a track level, its own construction): ${pct(f)} built\n`
     : `${typeName(tables, s.type)} in ${stateName(tables, s.state)}: ${s.work == null ? '' : pct(f) + (s.size > 1 ? ' of the next level built' : ' built')}\n`)
     + (stall ? (m.length ? `Waiting for materials: ${m.join(', ')}.\n` : 'Work has stopped.\n') : '')
     + `${barTitle(tables, s, e)}${s.cost ? '\n\n' + costText(s) : ''}`;
   const cls = `${s.public ? 'gov' : 'priv'}${stall ? ' stall' : s.waiting ? ' wait' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}`;
   const ctls = s.public
-    ? `${['top', 'up', 'down', 'bottom'].map((d) => ctl('qmove-site', 0, d, SITE_TIP, true)).join('')}${siteCancelButton(s, busy, true)}`
+    ? `${['up', 'down'].map((d) => ctl('qmove-site', 0, d, SITE_TIP, true)).join('')}${siteCancelButton(s, busy, true).replace('<button type="button"', '<button type="button" class="wk-rb"')}`
     : '';
   return item(n, s.type, s.state, tables, f, cls, (s.to != null ? `${esc(typeName(tables, s.type))} ${esc(stateName(tables, s.state))} to ${esc(stateName(tables, s.to))}` : inState(tables, s.type, s.state)) + levels, right, tip, ctls, lv);
 }
@@ -198,18 +240,19 @@ function queuedRow(tables, x, k, n, q, busy) {
     + (x.why ? WAIT_WHY[x.why] ?? '' : 'It starts when construction points and the budget reach it.');
   const n0 = (q.queue ?? []).length;
   const first = busy || k === 0, last = busy || k === n0 - 1;
-  const ctls = ctl('qmove', k, 'top', why ?? `Move to top of the construction queue: ${name} starts next`, first)
-    + ctl('qmove', k, 'up', why ?? `Move up in the construction queue: ${name} starts sooner\nAlt-click to move to top`, first)
+  const ctls = ctl('qmove', k, 'up', why ?? `Move up in the construction queue: ${name} starts sooner\nAlt-click to move to top`, first)
     + ctl('qmove', k, 'down', why ?? `Move down in the construction queue: ${name} starts later\nAlt-click to move to bottom`, last)
-    + ctl('qmove', k, 'bottom', why ?? `Move to bottom of the construction queue: ${name} starts last`, last)
     + ctl('qcancel', k, null, why ?? `Cancel construction of ${name}: nothing has been paid on it yet`, busy);
   return item(n, x.type, x.state, tables, 0, 'gov wait', inState(tables, x.type, x.state),
     `<span class="wk-dim">${esc(x.why ? WAIT_SHORT[x.why] ?? 'Queued' : 'Queued')}</span>`, tip, ctls, x.size);
 }
 
-/** worksHtml(ctx, q, view) -> the whole panel, Victoria 3's construction queue: header with the time the queue takes, what
- *  construction costs this week, construction points used / made, the funding filter (government / private) with Clear
- *  queue, one numbered row per project. q is null until the first reply; view.busy locks the queue buttons; view.tab picks the funding. */
+/** worksHtml(ctx, q, view) -> the whole panel in Victoria 3's form (gui/construction_queue.gui): the National Queue tab; the
+ *  Construction Sector block (levels, points used / made, what construction paid this week, hover: Goods for Construction);
+ *  the Investment Pool line and what holds the queue; then the Construction Queue: Clear queue, the funding filters
+ *  (government / private) and one filter per building type queued, and one numbered row per project with move up / move
+ *  down / cancel. q is null until the first reply; view.busy locks the queue buttons; view.tab picks the funding, view.type a
+ *  building type. */
 export function worksHtml(ctx, q, view = {}) {
   const tables = ctx.tables;
   if (!q) return '<div class="wk"><p class="wk-dim">Loading the construction queue…</p></div>';
@@ -217,34 +260,49 @@ export function worksHtml(ctx, q, view = {}) {
   const gov = sites.filter(s => s.public), priv = sites.filter(s => !s.public);   // both in the pool's order (works-queue)
   const e = q.eff ?? null, busy = !!view.busy;
   const tab = view.tab ?? (gov.length + waiting.length === 0 && priv.length ? 'priv' : 'gov');   // opens on the side that has projects
-  const all = tab === 'gov'   // row builders, so only the page shown is rendered
-    ? [...gov.map((s, i) => () => siteRow(tables, s, i + 1, busy, e)), ...waiting.map((x, k) => () => queuedRow(tables, x, k, gov.length + k + 1, q, busy))]
-    : priv.map((s, i) => () => siteRow(tables, s, i + 1, false, e));
+  const types = [...new Set((tab === 'gov' ? [...gov, ...waiting] : priv).map((x) => x.type))];
+  const type = types.includes(view.type) ? view.type : null;
+  const keep = (x) => !type || x.type === type;
+  const all = tab === 'gov'   // row builders, so only the page shown is rendered; numbers stay the queue's places
+    ? [...gov.map((s, i) => [s, () => siteRow(tables, s, i + 1, busy, e)]), ...waiting.map((x, k) => [x, () => queuedRow(tables, x, k, gov.length + k + 1, q, busy)])]
+      .filter(([x]) => keep(x)).map(([, f]) => f)
+    : priv.map((s, i) => [s, () => siteRow(tables, s, i + 1, false, e)]).filter(([x]) => keep(x)).map(([, f]) => f);
   const pages = Math.max(1, Math.ceil(all.length / PAGE)), page = Math.min(pages - 1, Math.max(0, view.page?.[tab] ?? 0));
   const rows = all.slice(page * PAGE, page * PAGE + PAGE).map((f) => f());
   const pager = pages > 1 ? `<div class="wk-pg">
       <button type="button" data-wpage="${page - 1}" data-ptab="${tab}" title="Previous page"${page === 0 ? ' disabled' : ''}>${icon('back', { size: 13 })}</button>
       <span>Page ${num(page + 1)}/${num(pages)} <small>· ${num(all.length)} projects</small></span>
       <button type="button" data-wpage="${page + 1}" data-ptab="${tab}" title="Next page"${page === pages - 1 ? ' disabled' : ''}><span class="wk-fl">${icon('back', { size: 13 })}</span></button></div>` : '';
-  const fund = (k, ic, name, n, tip) => `<button type="button" class="wk-tab${tab === k ? ' on' : ''}" data-wtab="${k}" aria-pressed="${tab === k}" title="${esc(tip)}">${icon(ic, { size: 14 })}${name} (${num(n)})</button>`;
-  const clear = tab === 'gov' && waiting.length
-    ? `<button type="button" class="wk-clr" data-qclear title="${esc(busy ? 'Order sent: advance one week' : 'Clear queue: cancel every government construction that has no progress yet (the queued ones). Nothing has been paid on them.')}"${busy ? ' disabled' : ''}>${icon('cross', { size: 13 })}Clear queue</button>` : '';
+  const nGov = [...gov, ...waiting].reduce((a, x) => a + (x.all ?? x.size ?? 1), 0);
+  const fund = (k, ic, name, n, tip) => `<button type="button" class="wk-rf${tab === k ? ' on' : ''}" data-wtab="${k}" aria-pressed="${tab === k}" title="${esc(`${name} (${num(n)})\n${tip}`)}">${icon(ic, { size: 24 })}</button>`;
+  const clear = tab === 'gov' && waiting.length && !busy
+    ? `<button type="button" class="wk-rf wk-clr" data-qclear title="Clear queue: cancel every government construction that has no progress yet (the queued ones). Nothing has been paid on them.">${icon('crane', { size: 24 })}<i>${icon('cross', { size: 30 })}</i></button>`
+    : `<button type="button" class="wk-rf wk-clr" disabled title="${esc(busy ? 'Order sent: advance one week' : 'Clear queue: nothing is waiting to start')}">${icon('crane', { size: 24 })}<i>${icon('cross', { size: 30 })}</i></button>`;
+  const tfil = types.length > 1 ? `<div class="wk-tf">${types.map((t) => `<button type="button" class="wk-rf${type === t ? ' on' : ''}" data-wtype="${esc(t)}" aria-pressed="${type === t}" title="${esc(type === t ? `Showing only ${typeName(tables, t)}: click to show every project` : `Show only ${typeName(tables, t)}`)}">${icon(buildingIcon(t), { size: 24 })}</button>`).join('')}</div>` : '';
   return `<div class="wk">
-    <header class="wk-hd"><h2>${icon('crane', { size: 22 })}Construction Queue</h2>${etaHtml(q)}</header>
-    ${poolHtml(q)}
-    ${consHtml(tables, q, view)}
+    <nav class="wk-tabs"><span class="on">National Queue</span></nav>
+    ${sectorHtml(tables, q, view)}
+    ${view.secOpen ? sectorsHtml(tables, e, true, q).replace(/<button type="button" class="wk-sec-t"[\s\S]*?<\/button>/, '') : ''}
+    ${investHtml(q)}
+    ${msgHtml(tables, q, view)}
     ${effLine(tables, e)}
-    ${sectorsHtml(tables, e, !!view.secOpen, q)}
-    <div class="wk-fund"><span class="wk-dim">Funding</span>
-      ${fund('gov', 'crown', 'Government', [...gov, ...waiting].reduce((a, x) => a + (x.all ?? x.size ?? 1), 0), 'Show only government construction: paid by the treasury, can be reprioritized or cancelled')}
-      ${fund('priv', 'money', 'Private', priv.length, 'Show only private construction: paid by owners and their loans, cannot be reprioritized or cancelled')}${clear}</div>
+    <div class="wk-qh"><h3>Construction Queue</h3>${clear}<span class="wk-fund">${fund('gov', 'crown', 'Government', nGov, 'Show government construction: paid by the treasury, can be reprioritized or cancelled')}${fund('priv', 'money', 'Private', priv.length, 'Show private construction: paid by owners and their loans; it cannot be cancelled or reprioritized')}</span></div>
+    ${tfil}
+    <div class="wk-filt">${icon('back', { size: 14 })}<span>Filters</span><b>${tab === 'gov' ? 'Government' : 'Private'}${type ? ` · ${esc(typeName(tables, type))}` : ''}</b>${etaHtml(q)}</div>
     ${tab === 'priv' ? banHtml(q, view) : ''}
     ${rows.length ? `<ol class="wk-q">${rows.join('')}</ol>${pager}` : `<p class="wk-empty">${tab === 'gov' ? 'No government construction queued' : 'Nothing is under construction by private owners'}</p>`}
     <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}${tab === 'gov'
-      ? 'Construction points go to projects from the top, each at full pace, until they run out; your Economic system law sets the government’s share and either side’s unused points go to the other. Each level is its own construction and runs as soon as it is built.'
+      ? 'Construction points go to projects from the top, each at full pace, until they run out; your Economic system law sets the government’s share and either side’s unused points go to the other. Alt-click an arrow to move to the top or bottom.'
       : 'Private owners choose what to build by expected profit and pay from their cash and loans; their projects share the nation’s construction points.'}</p>
-    <div class="wk-foot">${autoHtml(q, view)}<span>${open('Construction budget', 'money', { tab: 'budget' })}
+    <div class="wk-foot">${pauseHtml(q, view)}${autoHtml(q, view)}<span>${open('Construction budget', 'money', { tab: 'budget' })}
       <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></span></div></div>`;
+}
+
+/** pauseHtml(q, view) -> pause / resume government construction (set_works_pause). */
+function pauseHtml(q, view) {
+  const paused = view.pend?.paused ?? !!q.paused;
+  const pz = paused ? 'Resume: waiting projects start again and sites are paid' : 'Pause government construction: no new starts and no payments to government sites (they stall once their cash runs out). Nothing is lost.';
+  return `<button type="button" class="wk-pz" data-wpause="${paused ? 0 : 1}" title="${esc(pz)}">${icon(paused ? 'play' : 'pause', { size: 14 })}${paused ? 'Resume' : 'Pause'}</button>`;
 }
 
 /** autoHtml(q, view) -> the auto-pause at £0 toggle; view.pend shows orders not yet run. */
@@ -262,55 +320,77 @@ function banHtml(q, view) {
 }
 
 const CSS = `
-.wk { display: grid; gap: 8px; padding: 10px 12px; font-variant-numeric: tabular-nums; min-width: 0 }
-.wk h2, .wk p { margin: 0 }
-.wk ol, .wk ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
-.wk-dim { color: var(--dim); font-size: 12px } .wk-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-size: 12px; flex-basis: 100% }
-.wk-hd { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(90deg, #00000070, #00000020); border-bottom: 2px solid var(--gold) }
-.wk-hd h2 { display: flex; align-items: center; gap: 8px; flex: 1; color: var(--gold-hi); font-size: 19px }
-.wk-eta { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; cursor: help } .wk-eta.slow { color: var(--warn) }
-.wk-pool { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; background: #00000030; border-block: 1px solid var(--line); font-size: 12.5px }
-.wk-pl { display: inline-flex; align-items: center; gap: 4px; cursor: help } .wk-pl b { color: var(--gold-hi) } .wk-pl small { color: var(--dim) }
-.wk-pl.gov > :first-child { color: var(--info) } .wk-pl.priv > :first-child { color: var(--pos) }
-.wk-cons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 10px; background: #00000028; border: 1px solid var(--line); border-radius: 4px; font-size: 13px }
-.wk-cons.on { border-color: var(--warn) }
-.wk-cp { display: inline-flex; align-items: center; gap: 5px; flex: 1; cursor: help } .wk-cp b { color: var(--gold-hi) }
-.wk-cons button, .wk-fund button, .wk-go { display: inline-flex; align-items: center; gap: 5px; font-size: 12px }
+.wk { display: grid; gap: 6px; padding: 8px 10px; font-variant-numeric: tabular-nums; min-width: 0 }
+.wk h2, .wk h3, .wk p { margin: 0 }
+.wk ol, .wk ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
+.wk-dim { color: var(--dim); font-size: 12px } .wk-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-size: 12px }
+.wk-neg { color: #e0533f } .wk-pos { color: #7fc35a }
+.wk-tabs { display: flex; gap: 4px; border-bottom: 2px solid #8a7440 }
+.wk-tabs span { padding: 6px 22px; font: 600 15px var(--serif, Georgia, serif); color: #f1e3bd; background: linear-gradient(180deg, #3d4d5f, #26313d); border: 1px solid #8a7440; border-bottom: 0; border-radius: 8px 8px 0 0 }
+.wk-sector { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px; background: linear-gradient(180deg, #2c3946, #222c36); border: 1px solid #5a6b7c }
+.wk-sart { position: relative; display: grid; place-items: center; width: 96px; height: 96px; padding: 0; overflow: hidden; background: #111; border: 2px solid #7c6a45; border-radius: 4px; cursor: pointer }
+.wk-sart img, .wk-sart svg { width: 100%; height: 100% ; object-fit: cover }
+.wk-sart b { position: absolute; left: 4px; bottom: 2px; font: 700 20px var(--serif, Georgia, serif); color: #e8e0cc; text-shadow: 0 0 3px #000, 0 1px 2px #000 }
+.wk-sbody { display: grid; gap: 8px; min-width: 0 }
+.wk-stitle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 8px; text-align: left; font: 600 18px var(--serif, Georgia, serif); color: #f1e3bd; background: linear-gradient(90deg, #00000055, #00000010); border: 0; border-bottom: 1px solid #ffffff1a }
+.wk-stitle > :first-child { color: #c9a75a }
+.wk-sline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.wk-sbuild { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: linear-gradient(180deg, #4a5563, #2c333c); border: 2px solid #7c6a45; border-radius: 4px }
+.wk-sbuild b { position: absolute; top: -2px; right: 2px; font-size: 12px; color: #e8e0cc; text-shadow: 0 1px 2px #000 } .wk-sbuild .wk-plus { color: #7fc35a; font-size: 15px }
+.wk-cpv { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; font: 600 17px var(--serif, Georgia, serif); color: #f1e3bd; background: #00000045; border-radius: 3px; cursor: help }
+.wk-cost { margin-left: auto; padding: 4px 12px; font: 600 17px var(--serif, Georgia, serif); color: #e0533f; background: #00000045; border-radius: 3px; cursor: help }
+.wk-inv { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; font: 15px var(--serif, Georgia, serif); color: #e0b25c; background: linear-gradient(180deg, #2d4b55, #233a43) }
+.wk-inv b { font-weight: 600 } .wk-inv > span:last-child { color: #f1e3bd; font-weight: 600 }
+.wk-msg { display: grid; gap: 2px; padding: 6px 12px; text-align: center; font: 14px var(--serif, Georgia, serif); color: #e8d27a; background: linear-gradient(180deg, #2a3e4a, #22323c) }
+.wk-msg p:not(:first-child) { color: #e8e0cc }
 .wk-eff { display: flex; align-items: center; gap: 5px; color: var(--warn); font-size: 12px; cursor: help }
-.wk-fund { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 2px; border-top: 1px solid var(--line) }
-.wk-tab { opacity: .6 } .wk-tab.on { opacity: 1; border-color: var(--gold); color: var(--gold-hi) }
-.wk-clr { margin-left: auto }
-.wk-r { display: grid; grid-template-columns: 22px 30px minmax(0, 1fr) auto; align-items: center; gap: 6px; height: 40px; padding: 0 4px; background: #00000030; border: 1px solid #ffffff12 }
-.wk-r.gov { border-left: 3px solid var(--info) } .wk-r.priv { border-left: 3px solid var(--pos) }
-.wk-no { color: var(--dim); font-size: 11px; text-align: right }
-.wk-ic { display: grid; place-items: center; width: 30px; height: 34px; padding: 0; background: none; border: 0; cursor: pointer }
-.wk-pb { position: relative; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; overflow: hidden; background: #00000066; border: 1px solid #ffffff18; border-radius: 3px; cursor: help }
-.wk-pb > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #5f8a4ccc, #3c6030cc) }
-.wk-r.slow .wk-pb > i { background: linear-gradient(180deg, #a98b3fcc, #75602acc) } .wk-r.stall .wk-pb > i { background: linear-gradient(180deg, #a5603acc, #70401fcc) }
-.wk-r.wait .wk-pb { background: repeating-linear-gradient(45deg, #ffffff0c 0 6px, #00000055 6px 12px) } .wk-r.wait .wk-nm { color: var(--dim) }
-.wk-nm, .wk-rt { position: relative; text-shadow: 0 1px 2px #000 }
-.wk-nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px } .wk-nm small { color: var(--dim); font-size: 11.5px }
-.wk-rt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap } .wk-al { display: inline-flex; align-items: center; gap: 3px }
-.wk-wl { min-width: 32px; text-align: right } .wk-bad { display: inline-flex; align-items: center; gap: 3px; color: var(--warn) }
-.wk-ctl { display: inline-flex; gap: 1px; justify-content: flex-end } .wk-ctl button { display: grid; place-items: center; width: 22px; height: 28px; padding: 0 }
-.wk-end { display: grid; place-items: center; padding: 0 1px } .wk-end.top { border-top: 2px solid currentColor } .wk-end.bottom { border-bottom: 2px solid currentColor }
+.wk-qh { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(90deg, #314052, #26313d); border-block: 2px solid #8a7440 }
+.wk-qh h3 { font: 600 19px var(--serif, Georgia, serif); color: #e0b25c }
+.wk-fund { display: inline-flex; gap: 4px; margin-left: auto }
+.wk-tf { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap }
+.wk-rf { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #4b5a6a, #1e2731); border: 2px solid #8a7440; box-shadow: inset 0 0 0 1px #00000080; opacity: .7 }
+.wk-rf.on, .wk-rf:hover:not(:disabled) { opacity: 1; border-color: #e0c070 } .wk-rf:disabled { opacity: .35 }
+.wk-clr i { position: absolute; inset: 0; display: grid; place-items: center; color: #d23b2b }
+.wk-filt { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font: 16px var(--serif, Georgia, serif); color: #9aa3ad; background: linear-gradient(90deg, #2f3640, #262c34) }
+.wk-filt > :first-child { color: #c9a75a; transform: scaleX(-1) } .wk-filt b { margin-left: auto; color: #e0b25c; font-weight: 600 }
+.wk-eta { display: inline-flex; align-items: center; gap: 4px; font: 13px var(--sans, inherit); color: #cfd6dc; cursor: help } .wk-eta.slow { color: var(--warn) }
+.wk-r { display: grid; grid-template-columns: 34px 46px minmax(0, 1fr) auto; align-items: center; gap: 6px; height: 50px; padding: 0 4px; background: #1d242c; border: 1px solid #ffffff0f }
+.wk-no { color: #cfd6dc; font: 16px var(--serif, Georgia, serif); text-align: right }
+.wk-ic { display: grid; place-items: center; width: 46px; height: 46px; padding: 0; background: linear-gradient(180deg, #4a5563, #2c333c); border: 1px solid #7c6a45; border-radius: 3px; cursor: pointer }
+.wk-pb { position: relative; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 14px; overflow: hidden; background: #151a20; border: 2px solid #3d4a57; border-radius: 6px; cursor: help }
+.wk-pb > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #3f8db0, #1f5d7a) }
+.wk-r.slow .wk-pb > i { background: linear-gradient(180deg, #9b8a44, #6b5c26) } .wk-r.stall .wk-pb > i { background: linear-gradient(180deg, #a5603a, #70401f) }
+.wk-r.wait .wk-pb > i { background: #3f8db040 }
+.wk-nm, .wk-rt, .wk-lv { position: relative; text-shadow: 0 1px 2px #000 }
+.wk-nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 17px var(--serif, Georgia, serif); color: #f1e3bd } .wk-nm small { color: #cfd6dc; font: 12px var(--sans, inherit) }
+.wk-rt { display: inline-flex; align-items: center; gap: 10px; font: 16px var(--serif, Georgia, serif); color: #e8e0cc; white-space: nowrap } .wk-al { display: inline-flex; align-items: center; gap: 4px }
+.wk-wl { min-width: 34px; text-align: right } .wk-bad { display: inline-flex; align-items: center; gap: 3px; color: var(--warn) } .wk-r.wait .wk-dim { color: #b8c0c8; font-size: 14px }
+.wk-lv { flex: none; color: #e0b25c; font-size: 14px }
+.wk-ctl { display: inline-flex; gap: 4px; justify-content: flex-end; min-width: 132px } .wk-ctl:empty { display: none }
+#panel[data-kind="side"]:has(.wk) { width: 520px }   /* Victoria 3's construction panel is wider than its other side panels */
+.wk-rb { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; color: #e8d27a; background: radial-gradient(circle at 50% 35%, #4b5a6a, #1e2731); border: 2px solid #8a7440 }
+.wk-rb[data-qcancel], .wk-rb[data-site-cancel] { color: #e8e0cc } .wk-rb:disabled { opacity: .3 } .wk-rb:hover:not(:disabled) { border-color: #e0c070 }
 .wk-pg { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12.5px } .wk-pg small { color: var(--dim) }
 .wk-pg button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0 } .wk-fl { display: grid; transform: scaleX(-1) }
 .wk-empty { padding: 14px; text-align: center; color: var(--dim); background: #00000028; border: 1px dashed var(--line) }
-.wk-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px }
+.wk-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; padding-top: 4px; border-top: 1px solid var(--line) }
 .wk-foot > span { display: inline-flex; align-items: center; gap: 10px } .wk-auto { display: inline-flex; align-items: center; gap: 5px; cursor: pointer }
+.wk-foot button { display: inline-flex; align-items: center; gap: 5px; font-size: 12px }
 .wk-pause { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 4px; font-size: 12.5px }
 .wk-pause.on { border-color: var(--warn) } .wk-pause label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer }
 .wk-sec { display: grid; gap: 4px } .wk-sl { display: flex; gap: 4px; align-items: stretch } .wk-sl .wk-sr { flex: 1; min-width: 0 }
 .wk-sadd { display: inline-flex; align-items: center; gap: 3px; padding: 0 8px; white-space: nowrap } .wk-sq { color: var(--pos); font-weight: 600 }
-.wk-lv { position: relative; flex: none; color: var(--gold-hi); font-size: 13px; text-shadow: 0 1px 2px #000 }
-.wk-sec-t { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left } .wk-sec-t span { flex: 1 } .wk-sec-t b { color: var(--gold-hi) }
 .wk-sr { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; grid-template-areas: "n p m" "x x x"; gap: 2px 8px; align-items: center; width: 100%; text-align: left; padding: 4px 8px }
 .wk-sn { grid-area: n; display: grid; min-width: 0 } .wk-sn small, .wk-sp2 small, .wk-pm small { color: var(--dim); font-size: 11px }
 .wk-sp2 { grid-area: p; display: grid; justify-items: end } .wk-sp2 b { color: var(--gold-hi) }
 .wk-pms { grid-area: m; display: inline-flex; gap: 6px } .wk-pm { display: grid; justify-items: center; max-width: 76px; text-align: center; line-height: 1.1 }
 .wk-sx { grid-area: x; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--warn); font-size: 11.5px }
 .wk .lnk { padding: 0; background: none; border: 0; color: var(--info); cursor: pointer; font: inherit } .wk .lnk:hover { text-decoration: underline }
+.wk-gt { display: grid; gap: 3px; min-width: 300px; font: 15px var(--sans, inherit); color: #e8e0cc }
+.wk-gt h4 { margin: 0; font-size: 17px; color: #e0b25c } .wk-gt h5 { margin: 8px 0 0; font-size: 15px; font-weight: 400; color: #e0b25c }
+.wk-gt hr { width: 70%; margin: 6px 0; border: 0; border-top: 1px solid #ffffff22 } .wk-gt p { margin: 6px 0 0; font-size: 11.5px }
+.wk-gl { display: flex; align-items: center; gap: 6px; padding-left: 8px } .wk-gt > .wk-gl:nth-of-type(1) { padding-left: 0 }
+.wk-gt .hc { margin-top: 8px; padding: 6px; background: #2a2f36; border: 1px solid #ffffff22 }
 `;
 function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-works')) return;
@@ -319,6 +399,7 @@ function injectCss() {
 
 // ---- the screen
 let root, ctx, view, data, request = 0, snapWeek = null, fetchedWeek;
+registerTip('wkgoods', () => (ctx && data ? goodsTipHtml(ctx.tables, data) : null));
 // patched in place, not rebuilt: rebuilding every icon each week made the panel flash (morph.js)
 function paint() { const y = root.scrollTop; morph(root, worksHtml(ctx, data, view)); root.scrollTop = y; }
 
@@ -359,7 +440,9 @@ function click(e) {
   if (at) { openBuildingAt(ctx, at.dataset.atType, at.dataset.atState); return; }
   if (e.target.closest('[data-wsec]')) { view.secOpen = !view.secOpen; paint(); return; }
   const tb = e.target.closest('[data-wtab]');
-  if (tb) { view.tab = tb.dataset.wtab; paint(); return; }
+  if (tb) { view.tab = tb.dataset.wtab; view.type = null; paint(); return; }
+  const ty = e.target.closest('[data-wtype]');
+  if (ty) { view.type = view.type === ty.dataset.wtype ? null : ty.dataset.wtype; paint(); return; }
   const clr = e.target.closest('[data-qclear]');
   if (clr) { if (!clr.disabled) clearQueue(); return; }
   const pz = e.target.closest('[data-wpause]');
