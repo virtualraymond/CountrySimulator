@@ -6,8 +6,7 @@
 // decade. Layout from techlayout.js (pure): columns = the 6 decades, rows = strands; every `needs` edge inside the
 // branch is drawn as a smooth bronze curve (edgeCurve); a need in another branch is a small emblem mark on the node.
 // Node: round medallion (art of what it unlocks, else the branch emblem), name, tier (the P6 `techcost` entry is the
-// cost tooltip), queue place, rival flags (nations with tech = 1), unlock icons from `unlockIds` (plus the tax,
-// joint-stock and central-bank tool marks), a gold check when known. States: Known (lit, check), Studying (rp, blue,
+// cost tooltip), queue place, rival flags (nations with tech = 1), direct unlock count, a gold check when known. States: Known (lit, check), Studying (rp, blue,
 // progress bar), Available (all needs known: bright, gold border), Locked (dimmed, lock), Queued (#n); "ahead of its
 // time" (warn + timer) when the year is before the tech's decade. Hover lights the whole needs chain back and forward.
 // Click selects: the side panel shows the `tech` detail (who knows it, its cost for you) and the queue buttons
@@ -15,23 +14,20 @@
 // Reads: static labels from the techs table (R1), NT `tech`, N `rpWeek`, `studying`, `studyLeft` with ?. (R8).
 
 import { esc } from '../kit/html.js';
-import { icon, iconTier } from '../kit/icons.js';
+import { icon } from '../kit/icons.js';
 import { lockChip, value } from '../kit/chips.js';
 import { tone } from '../kit/tone.js';
 import { ok, clean, num, money } from '../kit/fmt.js';
 import { layoutDown, chainOf, techStates, edgeElbow, LANE_NAMES, LANES } from './techlayout.js';
 import { uiScale } from '../kit/scale.js';
-import { techArt } from '../kit/techunlocks.js';
+import { registerTip } from '../kit/tooltip.js';
+import { techArt, unlockCount, treeUnlocksHtml, unlockTipHtml } from '../kit/techunlocks.js';
 import { TIER } from '../../core/research/tree.js';
 import { typeName } from '../kit/pricetip.js';
 import { knownIn } from '../kit/known.js';
 import { QUEUE } from '../../core/research/consts.js';
 
 export const id = 'techtree';
-const MAX_UNLOCK_ICONS = 5;
-const TAX = new Set(['T-36', 'T-42']);
-const JOINT = new Set(['T-31', 'T-33', 'T-37', 'T-45']);
-const CB_TOOLS = new Set(['T-29', 'T-38', 'T-44']);
 const EMBLEM = Object.freeze({ P: 'tc-production', T: 'tc-statecraft', S: 'tc-society' });
 const BRANCH_TINT = Object.freeze({ P: 'var(--tc-production)', T: 'var(--tc-statecraft)', S: 'var(--tc-society)' });
 const OPTS = Object.freeze({ nodeW: 176, nodeH: 72, gapX: 14, gapY: 24, eraGap: 30, eraH: 30, padX: 22, padY: 8 });
@@ -137,8 +133,7 @@ const CSS = `
 .tt-node .nm { font: 600 12px/1.1 var(--serif); color: #efe6cf; text-shadow: 0 1px 1px #000; padding-right: 4px; hyphens: auto; overflow-wrap: break-word; }   /* a long single word (Superphosphate) breaks with a hyphen instead of being cut */
 .tt-node .r2 { display: flex; gap: 4px; align-items: center; color: var(--dim); flex-wrap: wrap; row-gap: 1px; }
 .tt-node .r2 .tier { font: 600 12px var(--title); color: #cdbb8a; padding: 0 4px; border: 1px solid #6f603888; border-radius: 2px; background: #0005; text-decoration: none; }
-.tt-node .r2 .ul { display: inline-flex; gap: 2px; align-items: center; }
-.tt-node .r2 .ul .ic { width: 13px !important; height: 13px !important; }
+.tt-node .r2 .ul { color: #f4da9b; font-size: 12px; white-space: nowrap; }
 .tt-node .q { color: var(--gold-hi); font-weight: 700; display: inline-flex; gap: 2px; align-items: center; }
 .tt-node .rv { display: inline-flex; gap: 2px; align-items: center; }
 .tt-node .sw, .tt-side .sw { display: inline-block; width: 7px; height: 7px; border-radius: 50%; border: 1px solid #0008; }
@@ -172,16 +167,23 @@ const CSS = `
 .tt-side .needs { display: flex; gap: 4px; flex-wrap: wrap; }
 .tt-side .needs button { font-size: 11.5px; padding: 1px 7px; }
 .tt-side small { color: var(--dim); }
-.tt-side .ulk { display: flex; gap: 4px; flex-wrap: wrap; }
+.tt-side .ulk { list-style: none; padding: 0; margin: 0; flex: none; }
+.tt-side .ulk li { text-decoration: none; display: flex; align-items: start; gap: 7px; padding: 6px 3px; border-bottom: 1px solid #ffffff20; line-height: 1.35; overflow-wrap: anywhere; }
+.tt-side .ulk li:hover, .tt-side .ulk li:focus-visible { background: var(--row-hi); }
+.tt-side .ulk li[data-open] { cursor: pointer; }
+.tt-side .ulk b { text-decoration: underline dotted #f4da9b80; text-underline-offset: 3px; display: block; color: var(--gold-hi); font-size: 13px; }
+.tt-side .tu-impact { display: block; color: #c8dfeb; margin-top: 2px; }
+.tt-side .ulk small { font-size: 12px; color: #c6d2da; }
 .tt-side .tt-eco { list-style: none; padding: 0; margin: 2px 0; display: grid; gap: 3px; font-size: 12.5px; }
 .tt-side .tt-eco li { display: flex; gap: 5px; align-items: baseline; }
 .tt-side .tt-eco b.pos { color: #a8e0a0; }
-.tt-side .ulk .ic { width: 26px !important; height: 26px !important; }
+.tt-side .ulk .ic { flex: none; margin-top: 2px; }
 .tt-side .qlist { display: flex; flex-direction: column; gap: 3px; }
 .tt-side .qlist div { display: flex; gap: 6px; align-items: center; padding: 3px 6px; background: var(--row); border: 1px solid #6f603866; border-radius: 2px; cursor: pointer; }
 @media (max-width: 1250px) { .tt-side { width: 220px; } .tt-ban { grid-template-columns: 1fr 1fr auto; } }
 `;
 
+let unlockTables;
 let el = null, ctxRef = null, rows = [], L = null, byId = new Map(), states = new Map(), sig = '', sel = null, queue = [];
 let chains = new Map(), selDetail = null, selWeek = null, studyCost = null, studyCostFor = null, hoverOff = null, loading = null;
 let hov = null;                 // the tech under the pointer (the right column previews it while none is picked)
@@ -227,31 +229,6 @@ const medal = (r, size, cls = '') => {
   return `<span class="tt-med ${cls}">${a ? icon(a, { size, label: r.name ?? r.id }) : emblem(r.branch, size)}</span>`;
 };
 
-function unlockIcon(uid) {
-  const t = ctxRef.tables ?? {};
-  if (t.buildings?.index?.has(uid)) {
-    const nm = t.buildings.rows[t.buildings.index.get(uid)].name ?? uid;
-    return icon(iconTier(`b-${uid}`) === 'art' ? `b-${uid}` : 'building', { label: nm });
-  }
-  if (t.goods?.index?.has(uid)) {
-    const nm = t.goods.rows[t.goods.index.get(uid)].name ?? uid;
-    return icon(iconTier(`g-${uid}`) !== 'missing' ? `g-${uid}` : 'crate', { label: nm });
-  }
-  if (t.methods?.index?.has(uid)) return icon('gear-run', { label: t.methods.rows[t.methods.index.get(uid)].name ?? uid });
-  return icon('scroll', { label: String(uid).replace(/_/g, ' ') });
-}
-
-function unlocksHtml(r, max = MAX_UNLOCK_ICONS) {
-  const marks = [];
-  if (TAX.has(r.id)) marks.push(icon('tax', { label: 'new tax' }));
-  if (JOINT.has(r.id)) marks.push(icon('scroll', { label: 'joint-stock step' }));
-  if (CB_TOOLS.has(r.id)) marks.push(icon('bank', { label: 'central bank tool' }));
-  const ids = r.unlockIds ?? [];
-  for (const u of ids.slice(0, max)) marks.push(unlockIcon(u));
-  if (ids.length > max) marks.push(`<small>+${ids.length - max}</small>`);
-  return marks.join('');
-}
-
 const STATE_LOOK = {
   known: () => ({ cls: tone('pos', { icon: 'check' }).cls, ic: 'check', word: 'known' }),
   studying: () => ({ cls: tone('info', { icon: 'rp' }).cls, ic: 'rp', word: 'studying' }),
@@ -288,7 +265,7 @@ function nodeInner(r, st) {
     + `<div class="r2"><span class="tier" data-explain="techcost:${esc(meId)}:${esc(r.id)}" title="Era ${esc(tierText(r))}: base cost ${esc(num(baseRp(r)))} Innovation (early study adds to it; experience, spread and licences take off; click for yours)">${esc(r.tier)}${(r.modifiers ?? []).length ? `<small> ${esc(r.modifiers.join(' '))}</small>` : ''}${baseRp(r) > 0 ? `<small class="rp"> ${esc(rpShort(baseRp(r)).replace(' rp', ''))}</small>` : ''}</span>`
     + `${st.queued ? `<span class="q">${icon('log', { size: 12, label: 'queued' })}#${st.queued}</span>` : ''}`
     + `${st.ahead ? `<span class="${tone('warn', { icon: 'timer' }).cls}" title="ahead of its time">${icon('timer', { size: 12 })}</span>` : ''}`
-    + `<span class="ul">${unlocksHtml(r, Math.max(0, 2 - (other.length ? 1 : 0)))}</span>${xb}${rivalsHtml(st.rivals)}</div></div>`];
+    + `<span class="ul">${r.grants?.length ? unlockCount(r.grants.length) : 'Prerequisite'}</span>${xb}${rivalsHtml(st.rivals)}</div></div>`];
   if (st.state === 'known') parts.push(`<span class="ck">${icon('check', { label: look.word })}</span>`);
   else if (st.state === 'locked' || st.state === 'none') parts.push(`<span class="lk">${icon('lock', { label: look.word })}</span>`);
   else if (st.state === 'available') parts.push(`<span class="sr">${look.word}</span>`);
@@ -336,16 +313,11 @@ function hoverCardHtml(tid) {
   const r = byId.get(tid), st = states.get(tid) ?? { state: 'none', queued: 0, rivals: [] };
   const look = STATE_LOOK[st.state]();
   const needs = (r.needs ?? []).map((n) => { const s2 = STATE_LOOK[states.get(n)?.state ?? 'none'](); return `<span>${icon(s2.ic, { size: 12, label: s2.word })}${esc(byId.get(n)?.name ?? n)}${byId.get(n)?.branch !== r.branch ? ` ${emblem(byId.get(n)?.branch, 12)}` : ''}</span>`; }).join('');
-  const t = ctxRef.tables ?? {};
-  const nameOf = (u) => t.buildings?.index?.has(u) ? t.buildings.rows[t.buildings.index.get(u)].name : t.goods?.index?.has(u) ? t.goods.rows[t.goods.index.get(u)].name
-    : t.methods?.index?.has(u) ? t.methods.rows[t.methods.index.get(u)].name : String(u).replace(/_/g, ' ');
-  const ul = (r.unlockIds ?? []).slice(0, 8).map((u) => `<span>${unlockIcon(u)}${esc(nameOf(u) ?? u)}</span>`).join('');
-  const more = (r.unlockIds ?? []).length > 8 ? `<span class="hc-f">and ${(r.unlockIds.length - 8)} more</span>` : '';
   const rv = st.rivals?.length ? `<div class="hc-r">${icon('flag')}Known by ${esc(st.rivals.map(nationName).join(', '))}</div>` : '';
   return `<div class="hc-t">${medal(r, 34)}<div><b>${esc(r.name ?? r.id)}</b><small>${esc(r.decade)}s · ${esc(r.strand ?? '')} · Era ${esc(tierText(r))}</small></div></div>`
     + `<div class="hc-r"><span class="${look.cls}">${icon(look.ic)}${esc(look.word)}</span>${st.queued ? `<span>${icon('log')}queued #${st.queued}</span>` : ''}${st.ahead ? `<span class="${tone('warn', { icon: 'timer' }).cls}">${icon('timer')}ahead of its time</span>` : ''}</div>`
     + (needs ? `<div class="hc-h">Needs</div><div class="hc-n">${needs}</div>` : '')
-    + (ul || TAX.has(r.id) || JOINT.has(r.id) || CB_TOOLS.has(r.id) ? `<div class="hc-h">Unlocks</div><div class="hc-u">${ul}${more}${TAX.has(r.id) ? `<span>${icon('tax')}a new tax</span>` : ''}${JOINT.has(r.id) ? `<span>${icon('scroll')}a joint-stock step</span>` : ''}${CB_TOOLS.has(r.id) ? `<span>${icon('bank')}a central bank tool</span>` : ''}</div>` : '')
+    + treeUnlocksHtml(unlockTables, r.id, true)
     + rv + `<div class="hc-f">${r.anchor ? esc(r.anchor) + ' ' : ''}Click for its cost and the queue.</div>`;
 }
 
@@ -435,7 +407,7 @@ const LEGEND = () => `<div class="tt-legend" aria-label="legend">`
   + `<span class="${tone('warn', { icon: 'timer' }).cls}">${icon('timer', { size: 12 })}Ahead of its time</span>`
   + `<span>${icon('flag', { size: 12 })}Rivals know it</span>`
   + `<span>${emblem('S', 12)}Needs a tech of another branch</span>`
-  + `<span>${icon('building', { size: 12 })}${icon('tax', { size: 12 })}${icon('bank', { size: 12 })}Unlocks</span></div>`;
+  + `<span>${icon('info', { size: 12 })}Select a technology for unlock details</span></div>`;
 
 function queueHtml() {
   if (!queue.length) return `<p><small>The queue is empty.</small></p>`;
@@ -472,7 +444,7 @@ function sideHtml() {
   } else acts.push(`<button type="button" data-q="add" ${queue.length >= QUEUE ? 'disabled' : ''}>${icon('log')}Add to research queue (${queue.length}/${QUEUE})</button>`);
   out.push(`<div class="acts">${acts.join('')}</div>`);
   if ((r.needs ?? []).length) out.push(`<div class="sect-h">${icon('back')}Needs</div><div class="needs">${r.needs.map((n) => { const s2 = states.get(n); const lk = STATE_LOOK[s2?.state ?? 'none'](); return `<button type="button" data-pick="${esc(n)}">${icon(lk.ic, { label: lk.word })}${esc(byId.get(n)?.name ?? n)}</button>`; }).join('')}</div>`);
-  if (r.unlocks) out.push(`<div class="sect-h">${icon('play')}Unlocks</div><div class="ulk">${unlocksHtml(r, 12)}</div><p><small>${esc(r.unlocks)}</small></p>`);
+  out.push(treeUnlocksHtml(unlockTables, r.id));
   // priority 8: what the new methods would do for the player's own buildings at today's prices (worker techEconomy)
   const eco = (d?.economy ?? []).filter((x) => x.sites > 0);
   if (eco.length) {
@@ -675,6 +647,8 @@ export function mount(target, ctx) {
   techRows(ctx).then((rs) => {
     if (el !== target) return;
     rows = rs; byId = new Map(rows.map((r) => [r.id, r])); chains = new Map();
+    unlockTables = { ...ctx.tables, techs: { rows, index: new Map(rows.map((r, i) => [r.id, i])) } };
+    registerTip('unlock', rest => unlockTipHtml(unlockTables, rest));
     const simIds = ctx.store?.static?.ids?.techs ?? [];
     states = techStates({ rows, simIds, tech: ctx.store?.get('tech') ?? null, me: ctx.me, studying: -1, queue, year: ctx.store?.date?.year ?? null });
     const want = ctx.args?.tech && byId.has(ctx.args.tech) ? byId.get(ctx.args.tech).branch : ctx.args?.branch ?? lastBranch;

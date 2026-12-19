@@ -21,6 +21,15 @@ import { pct, money } from '../kit/fmt.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { openDialog } from '../kit/dialog.js';
 
+import { lawEffects, effectCount } from '../kit/laweffects.js';
+
+function effectsHtml(st) {
+  const rows = lawEffects(st);
+  const count = `<strong class="lw-count">${effectCount(rows)}</strong>`;
+  return count + (rows.length ? `<dl class="lw-effects">${rows.map(([label, value]) =>
+    `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : '');
+}
+
 export const id = 'laws';
 
 /** Law-group glyphs (law group ids, laws table): fallback when the bronze statuette art is missing. */
@@ -240,7 +249,7 @@ function lawCard(model, g, lg, me, igs = []) {
   const support = sp ? `<span class="lw-sup">${sp.igsFor.length ? `<span class="tn tn-pos" title="Interest groups for this law">${icon('check', { size: 12 })}${ig(sp.igsFor)}</span>` : ''}${sp.igsAgainst.length ? `<span class="tn tn-neg" title="Interest groups against this law">${icon('warning', { size: 12 })}${ig(sp.igsAgainst)}</span>` : ''}</span>` : '';
   return `<div class="lw-card" role="button" tabindex="0" data-open-lg="${lg}" aria-label="${esc(`${g.name}: ${st?.name ?? 'not yet'}`)}">`
     + `<span${attrs({ class: 'lw-card-art', 'data-explain': ex })}>${lawArt(st ?? g.steps[0], g, 84)}</span>`
-    + `<span class="lw-card-t"><small>${esc(g.name)}</small><b>${esc(st?.name ?? '—')}</b>${status}${support}</span>`
+    + `<span class="lw-card-t"><small>${esc(g.name)}${st ? ` · ${effectCount(lawEffects(st))}` : ''}</small><b>${esc(st?.name ?? '—')}</b>${status}${support}</span>`
     + `</div>`;
 }
 
@@ -322,7 +331,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
     + `<h3${attrs({ 'data-explain': model.hasLaw ? `lawstep:${me}:${lg}` : null })}>${esc(cur?.name ?? g.name)}</h3></div></div>`
     + (sp ? medalRow('for', 'For', sp.for, sp.igsFor, sp.known) + medalRow('indiff', 'Indifferent', sp.indiff, sp.igsIndiff, sp.known) + medalRow('against', 'Against', sp.against, sp.igsAgainst, sp.known)
       + (sp.known ? '' : `<p>${notYet('clout shares')}</p>`) : `<p>${notYet()}</p>`)
-    + (cur ? `<h4 class="lw-sub">Effects</h4><p class="lw-eff">${esc(cur.effects)}</p>` : '')
+    + (cur ? effectsHtml(cur) : '')
     + (camp ? `<h4 class="lw-sub">${icon('scales', { size: 13 })}Enactment</h4>${enactPanel(camp, model.groups, me)}` : '')
     + `</aside>`;
   const cards = g.steps.map((st, k) => {
@@ -338,7 +347,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
     const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
     return `<article class="lw-alt${on ? ' on' : ''}${!on && !can && !tgt ? ' far' : ''}" data-step-k="${k}">`
       + `${on ? '<span class="lw-arrow" aria-hidden="true"></span>' : ''}${lawArt(st, g, 54)}`
-      + `<div class="lw-alt-t"><b>${esc(st.name)}</b><span class="lw-alt-a">${act} ${needs}</span><small class="lw-alt-e">${esc(st.effects)}</small>${on ? '' : previewHtml(noEnact(previews?.get(`${g.id}:${k}`), can), igs)}`
+      + `<div class="lw-alt-t"><b>${esc(st.name)}</b><span class="lw-alt-a">${act} ${needs}</span>${effectsHtml(st)}${on ? '' : previewHtml(noEnact(previews?.get(`${g.id}:${k}`), can), igs)}`
       + `<span class="lw-alt-ig">${igs.map((r) => { const m = stanceMark(st.stances?.[r.id]); return `<span class="lw-ist lw-${m.kind}" title="${esc(`${r.name}: ${m.word}`)}">${igMedal(r, 22)}<b>${m.sign}</b></span>`; }).join('')}</span></div>`
       + `${supportBars(supportOf(st, igs, model.voice))}</article>`;
   }).join('');
@@ -482,7 +491,13 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .lw-bar{position:relative;display:block;width:96px;height:6px;border-radius:3px;background:#0007;overflow:hidden;box-shadow:inset 0 1px 1px #000a}
 .lw-for{--k:var(--for)}.lw-against{--k:var(--against)}.lw-indiff{--k:var(--indiff)}
 .scr-laws .sg{color:var(--k);font-weight:700}
-.lw-sub{margin:12px 0 2px;font-size:14px;color:#c9bfa5;font-variant:small-caps}.lw-eff{margin:0;color:#e6dcc4;font-size:13.5px}
+.lw-sub{margin:12px 0 2px;font-size:14px;color:#c9bfa5;font-variant:small-caps}
+.lw-count{display:block;font:600 13px/1.4 var(--serif);color:var(--gold-hi);margin-top:4px}
+.lw-effects{margin:0;background:#10182055;font:13px/1.36 var(--serif);color:#fff8e8;overflow-wrap:anywhere}
+.lw-effects>div{display:grid;grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:10px;padding:4px 8px;border-top:1px solid #fff2}
+.lw-effects dt{color:#f4da9b;font-weight:600}.lw-effects dd{margin:0}
+.lw-active .lw-effects>div{grid-template-columns:1fr;gap:1px}
+@media(max-width:950px){.lw-effects>div{grid-template-columns:1fr;gap:1px}}
 .lw-campnote{display:flex;gap:6px;align-items:center;margin-top:8px}
 .en-panel{display:flex;flex-direction:column;gap:6px}.en-top{display:flex;gap:10px;align-items:center}.en-top>div{display:flex;flex-direction:column;flex:1}.en-top small{color:var(--dim)}.en-top b{font-size:16px;color:var(--gold-hi)}
 .en-win{display:flex;flex-direction:column;align-items:center;padding:2px 8px;border:1px solid currentColor;border-radius:4px;line-height:1.1}.en-win b{font-size:18px;color:inherit}
@@ -500,7 +515,7 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .lw-alt.far{filter:saturate(.5) brightness(.8)}
 .lw-arrow{position:absolute;left:-13px;top:50%;margin-top:-14px;border-style:solid;border-width:14px 11px 14px 0;border-color:transparent var(--gold) transparent transparent}
 .lw-alt-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.lw-alt-t>b{font:600 19px var(--serif);color:#f4ecd6;text-shadow:0 1px 2px #000}
-.lw-alt-a{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.lw-alt-e{color:#b9c2c8;font-size:12.5px}
+.lw-alt-a{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .lw-prev{margin:4px 0 2px;padding:4px 6px;border-left:3px solid var(--gold-lo);background:#00000030;font-size:12.5px}.lw-prev>small{color:var(--dim);display:flex;gap:4px;align-items:center}.lw-prev-l{display:flex;gap:5px;align-items:baseline}.lw-prev-l b{color:var(--gold-hi)}.lw-prev-l s{color:var(--dim);text-decoration:none}.lw-prev-l i{color:var(--dim);font-size:11.5px}.lw-prev-l.tn-neg b{color:#ffb0a0}.lw-prev-l.tn-pos b{color:#a8e0a0}
 .lw-alt-ig{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}.lw-ist{display:inline-flex;gap:2px;align-items:center;font-size:11px}
 .lw-ist.lw-pos b{color:var(--for)}.lw-ist.lw-neg b{color:var(--against)}.lw-ist.lw-neutral{opacity:.55}
@@ -613,7 +628,7 @@ export function oddsHtml(o, treasury = null) {
 export function enactDialogBody(g, st, o, igs = [], treasury = null) {
   const gains = o?.gains ?? {};
   const moved = igs.filter((r) => Math.abs(gains[r.id] ?? 0) >= 0.05);
-  return `<div class="en-dlg"><div class="en-top">${lawArt(st, g, 64)}<div><small>${esc(g.name)}</small><b>${esc(st.name)}</b><span class="lw-dim">${esc(st.effects ?? '')}</span></div></div>`
+  return `<div class="en-dlg"><div class="en-top">${lawArt(st, g, 64)}<div><small>${esc(g.name)}</small><b>${esc(st.name)}</b></div></div>${effectsHtml(st)}`
     + `<p>${oddsHtml(o, treasury)}</p>`
     + (o && Number.isFinite(o.pass) ? `<h4 class="lw-sub">At each checkpoint</h4>${chanceBar(o)}` : '')
     + `<p class="lw-dim">${icon('info')}Three advances pass the law; three setbacks fail it. Opposing groups' clout makes setbacks, more when they are Angry. A failed enactment, or one abandoned after a checkpoint, locks ${esc(g.name)} for 2 years. One enactment at a time.</p>`

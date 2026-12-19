@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
-import { techUnlocks, techUnlocksHtml, techLeadsTo } from '../ui/kit/techunlocks.js';
+import { techUnlocks, techUnlocksHtml, techLeadsTo, treeUnlocksHtml, unlockCount } from '../ui/kit/techunlocks.js';
 
 const { tables } = await loadTables();
 
@@ -51,4 +51,42 @@ test('every method unlock explains itself, every step group (methodsteps) includ
     assert.ok(it.lines.length >= 2, `${r.id}: ${it.title}`);   // more than the "switch to it" hint
   const thresher = techUnlocks(tables, 'P-39').items[0];
   assert.match(thresher.lines.join(' '), /Uses: \+8\.7 Tools, \+4\.3 Coal.*Hires: −1\.5 Laborers/);
+});
+
+test('tree, hover and discovery count the same direct grants, including projects without building icons', () => {
+  for (const r of tables.techs.rows.filter(r => r.tier !== 'retired')) {
+    const n = r.grants.length;
+    const side = treeUnlocksHtml(tables, r.id);
+    for (const html of [side, treeUnlocksHtml(tables, r.id, true), techUnlocksHtml(tables, r.id)]) {
+      assert.ok(html.includes(unlockCount(n)), r.id);
+      assert.doesNotMatch(html, /undefined|\[object Object\]/, r.id);
+    }
+    assert.equal((side.match(/data-explain="unlock:/g) ?? []).length, n, r.id);
+  }
+  assert.match(treeUnlocksHtml(tables, 'P-01'), /8 unlocks.*Atmospheric engine pump.*For Coal/i);
+  assert.match(treeUnlocksHtml(tables, 'P-01'), /Coal \+60% vs. Picks and shovels/);
+  assert.match(treeUnlocksHtml(tables, 'P-39'), /−1.5 Laborers per level/);
+  assert.match(treeUnlocksHtml(tables, 'T-29'), /data-open="laws".*banking.*5 effects if enacted/);
+  assert.match(treeUnlocksHtml(tables, 'T-02'), /2 unlocks.*Canal project.*River dredging/);
+  assert.match(treeUnlocksHtml(tables, 'S-PT1'), /No direct unlocks.*Leads to Psychiatry/);
+  assert.match(treeUnlocksHtml(tables, 'S-ED5'), /Method upgrade.*University/);
+});
+
+test('law choices, confirmation and research show the same named effects, including neutral laws', async () => {
+  const { lawModel, groupHtml, enactDialogBody } = await import('../ui/screens/laws.js');
+  const { lawEffects, effectCount } = await import('../ui/kit/laweffects.js');
+  const model = lawModel(tables, { arrays: { law: new Uint8Array(16) } });
+  for (const [lg, g] of model.groups.entries()) {
+    const comparison = groupHtml(model, tables, lg);
+    for (const step of g.steps) {
+      const rows = lawEffects(step);
+      const dialog = enactDialogBody(g, step, null);
+      assert.equal((dialog.match(/<dt>/g) ?? []).length, rows.length, step.id);
+      assert.ok(dialog.includes(effectCount(rows)) && comparison.includes(effectCount(rows)), step.id);
+      assert.doesNotMatch(dialog, /Victoria 3|Decided|money\.md|s\.4|Not yet in the game/);
+      for (const [label] of rows) assert.ok(comparison.includes(`<dt>${label}</dt>`), step.id);
+    }
+  }
+  assert.equal(effectCount(lawEffects({id: 'patents.registry'})), 'No special effects');
+  assert.match(techUnlocks(tables, 'T-29').items.find(i => i.name === 'Paper money').lines.join(' '), /Bond premium · \+1\.5/);
 });
