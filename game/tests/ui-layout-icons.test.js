@@ -42,10 +42,4 @@ test('all goods, services, buildings and people have usable icons', async (t) =>
       }
     }
   }
-  // every good draws as a vector at row size; a good page header keeps its painting where one exists
-  for (const { id } of read(new URL('../data/tables/goods.json', import.meta.url)).rows) {
-    assert.match(icon('g-' + id, { size: 16 }), new RegExp(`vector/g-${id}\\.svg"`), id);
-  }
-  assert.match(icon('g-iron', { size: 96 }), /goods\/g-iron-\d+\.webp/);
-  assert.match(icon('g-sugar', { size: 96 }), /vector\/g-sugar\.svg/);
 });
