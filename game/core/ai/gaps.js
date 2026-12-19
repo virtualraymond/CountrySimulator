@@ -74,17 +74,15 @@ export function worksStateBuild(ctx, n, best, bar) {
  * construction points a week): 2 + 8 x GDP / 2M (at most 10; the free construction every V3 country gets from GDP, which
  * our nations lack, so the sector must make it), + (investment_pool_income - 7,500) / 750, + fixed_income / 5,000 (at most
  * 200), + total_population / 2M (at most 100), + 10 from 2M people. V3 ranks and strategies add nothing (no ranks here).
- * Units: want is turned into our points (x INVEST.V3_POINT: one of our points is 1 / V3_POINT = 11.5 V3 points,
- * tools/construction-tiers.mjs) and compared with what the sector makes, in our points.
  * Money: V3 pm_wooden_buildings (common/production_methods/13_construction.txt) makes 2 construction a level
  * (country_construction_add = 2) from 25 fabric + 75 wood (goods_input_*_add) at base cost 20 each
  * (common/goods/00_goods.txt), so a V3 point is 1,000 of goods at base prices, and that is all a V3 building costs. Our
  * building pays its points at the sector's goods (the service base price) plus its site materials, so our full bill of a
  * point is that base price + the mean site materials a point (buildings.json build.materials ÷ crewWeeks over the rows
- * with a V3 tier, at base prices). One of our points is 1 / V3_POINT V3 points, so a V3 pound is
- * (our full bill a point x V3_POINT ÷ 1,000) of our money.
+ * with a V3 tier, at base prices). A V3 pound is
+ * (our full bill a point ÷ 1,000) of our money.
  * People: the same level employs 1,000 (800 laborers + 100 clerks + 100 bureaucrats, level_scaled), so 500 a V3 point; a
- * V3 person is (our sector staff a point x V3_POINT ÷ 500) of our people.
+ * V3 person is (our sector staff a point ÷ 500) of our people.
  * Pool income: investment_pool_income is the money added to the pool for investment a week. Ours is the owners'
  * dividends net of covers (flows.payoutBase) less what was paid to their households as income (flows.divHH, the V3
  * split, finance/dividends.js) and the income tax the pool paid, averaged over POOL_EMA (our smoothing, not V3's).
@@ -109,10 +107,10 @@ function sectorLevel(tables) {
   return { perLevel: (mrow?.outputs?.[0]?.qty ?? 0) * 12 / 52, staff: (mrow?.staff ?? []).reduce((t, x) => t + (x.qty ?? 0), 0) };
 }
 
-/** v3People(tables) -> V3 people one of our people stands for: 500 ÷ V3_POINT a point of ours ÷ our staff a point. */
+/** v3People(tables) -> V3 people one of our people stands for: 500 a point of ours ÷ our staff a point. */
 function v3People(tables) {
   const { perLevel, staff } = sectorLevel(tables);
-  return staff > 0 ? SECTOR.V3_CP_STAFF / INVEST.V3_POINT * perLevel / staff : 0;
+  return staff > 0 ? SECTOR.V3_CP_STAFF * perLevel / staff : 0;
 }
 
 /** siteMaterials(tables) -> [{ g, q }]: the mean site materials a construction point over the buildings with a V3 tier. */
@@ -152,7 +150,7 @@ function poolInWeek(world, n) {
 
 /**
  * wantedConstruction(ctx, n) -> { want, made, cp, f, poolIn, terms: { gdp, pool, income, pop } } or null, all points in
- * ours: V3's wanted construction a week for nation n (above, x V3_POINT), the points its sector can make now (V3's actual
+ * ours: V3's wanted construction a week for nation n (above), the points its sector can make now (V3's actual
  * output: open levels x staffing x the input factor, so a level short of materials makes less; siteLimit's cp) and its
  * open capacity (siteLimit's cap). f is our money a V3 pound, poolIn the pool income a week used.
  */
@@ -168,7 +166,7 @@ export function wantedConstruction(ctx, n) {
   if (!(K > 0) || !(sectorLevel(tables).perLevel > 0)) return null;
   let bill = K;
   for (const m of siteMaterials(tables)) bill += m.q * baseOf(world, tables, s0, m.g);
-  const S = SECTOR, P = INVEST.V3_POINT, f = bill * P / S.V3_CP_COST;   // our money a V3 pound
+  const S = SECTOR, f = bill / S.V3_CP_COST;   // our money a V3 pound
   const gdp = Math.min(S.GDP_MAX, S.GDP_MIN + S.GDP_K * Math.max(0, world.nations.outputYear?.[n] ?? 0) / f / S.GDP_PER);
   const poolIn = world.invest?.poolIn?.length > n ? world.invest.poolIn[n] : poolInWeek(world, n);
   const pool = Math.max(0, poolIn / f - S.POOL_FREE) / S.POOL_PER;
@@ -177,7 +175,7 @@ export function wantedConstruction(ctx, n) {
   const people = pop * v3People(tables);
   const popT = Math.min(S.POP_MAX, people / S.POP_PER) + (people >= S.POP_KICK ? S.KICK : 0);
   const lim = siteLimit(ctx, n);   // made: V3's actual output (open, staffed levels at their materials' input factor)
-  const terms = { gdp: gdp * P, pool: pool * P, income: income * P, pop: popT * P };
+  const terms = { gdp, pool, income, pop: popT };
   return { want: terms.gdp + terms.pool + terms.income + terms.pop, made: lim.cp, cp: lim.cap, f, poolIn, terms };
 }
 

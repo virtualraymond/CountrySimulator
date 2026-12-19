@@ -25,7 +25,7 @@ const BARE = { ...AUR, startBuildings: mkTable(AUR.startBuildings.rows.filter((r
 const STATE = AUR.states.index.get('elelard');
 const K = serviceOf(AUR), nK = listServices(AUR).length;
 
-/** a world with one wagon yard site (17 CP) in elelard over 3 weeks; ample: the state's sector is 12 levels. */
+/** a world with one wagon yard site (200 CP) in elelard; ample: the state's sector is 12 levels. */
 function withSite(tables, { ample = false } = {}) {
   const sim = createSim({ tables, tablesHash: hash, seed: 'cs' }), w = sim.world, n = w.states.nation[STATE];
   // one level unless ample (the start had one level a state until 17 Dec 2026 night; it is now sized to the first year's demand)
@@ -36,7 +36,6 @@ function withSite(tables, { ample = false } = {}) {
   const ctx = { world: w, tables, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
   const cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
   const i = inv.startSite(ctx, { state: STATE, type: 'wagonyard', owner: n, size: 1, cost, equity: cost, loan: 0, bank: -1 });
-  w.sites[i].weeks = 3;
   return { sim, w, site: w.sites[i], ctx };
 }
 /** runs weeks until the site is done (its materials are taken as delivered, see below). */
@@ -56,14 +55,14 @@ test('the service, the building and its methods exist; the start has sector leve
   assert.ok(K >= 0, 'the construction service');
   assert.equal(floorMult(AUR, K), 0.7, 'its floor is the running cost, as freight');
   const row = AUR.buildings.rows[AUR.buildings.index.get('construction')];
-  assert.equal(row.build.crewWeeks, 2.2);   // Victoria 3's construction sector tier 25 x K (tools/construction-tiers.mjs, 18 Dec 2026)
+  assert.equal(row.build.crewWeeks, 25);
   assert.deepEqual(row.build.materials, [], 'points only, as Victoria 3 (required_construction)');
   const base = recipeById(AUR, 'construction.timber_and_brick');
   assert.equal(base.outputs[0].item.idx, K);
   const hands = AUR.professions.index.get('hands');
   assert.ok(Math.abs(base.staff.find((x) => x.prof === hands).perCap - 0.8) < 1e-9, '0.8 Hands a level (V3 construction sector: 800 laborers of 1,000 a staff unit, 18 Dec 2026)');
   const bill = fallbackBill(AUR).map((m) => [m.id, Math.round(m.q * 1e6) / 1e6]);
-  assert.deepEqual(bill, [['fabric', 15.624953], ['timber', 46.875002]], 'the wooden-buildings bill per CP (Victoria 3: wood 75, fabric 25, at one scale: 3.93 x the bill of before)');
+  assert.deepEqual(bill, [['fabric', 12.499962], ['timber', 37.5]], 'the wooden-buildings bill per CP (Victoria 3: wood 75, fabric 25)');
   assert.ok(AUR.startBuildings.rows.some((r) => r.type === 'construction' && r.levels > 0));
   // a building's own bill keeps no construction goods (19 Dec 2026): timber and tools come with every point, as V3's
   // wood and tools; goods that belong to the building (a railway's steel) stay
@@ -122,13 +121,12 @@ function weeksOf(sim, sites, n) {
 }
 
 test('a short national sector serves sites in queue order, each at its full weekly rate; the later ones wait', () => {
-  const S = withSite(FED);                          // one level on wooden buildings: about 1.6 CP a week, less than one site's weekly rate
+  const S = withSite(FED);                          // one level on wooden buildings: 2 CP a week, less than one site's weekly rate
   const { w, ctx, sim } = S, n = w.states.nation[STATE];
   for (const b of w.buildings) if (b.type === 'construction') b.method = 'construction.timber_and_brick';
   const cost = inv.projectCost(ctx, 'wagonyard', STATE, 1);
   const j = inv.startSite(ctx, { state: STATE, type: 'wagonyard', owner: n, size: 1, cost, equity: cost, loan: 0, bank: -1 });
   const first = S.site, second = w.sites[j];
-  second.weeks = 3;
   assert.ok(first.crewWeeks / first.weeks > 2, 'a site wants more than the sector makes');
   weeksOf(sim, [first, second], 8);
   assert.ok(first.workDone > 0, 'the oldest site gets the points');

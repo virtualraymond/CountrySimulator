@@ -106,7 +106,7 @@ test('Build orders given this week count at once: each + lowers the next level\'
   const id = (s) => AUR.states.rows[s].id, nat = AUR.nations.rows[f.n].id;
   const bal = () => investorView(sim, f.n, f.type).states.find((x) => x.state === id(f.states[1])).bal;
   const seen = [bal()];
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < 8 && seen.at(-1) >= 0; k++) {
     for (let i = 0; i < 4; i++) sim.inbox.push({ kind: 'state_build', nation: nat, args: { type: f.type, state: id(f.states[0]), size: 1 } });
     seen.push(bal());
   }

@@ -283,7 +283,12 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       ids.add(rid);
       const c = convert(b, p, false);
       let outputs = c.outputs;
-      if (b === 'construction') outputs = inf.today?.outputs ?? [];       // our output (construction points per level) stays; V3's methods make none
+      if (b === 'construction') {
+        // 13_construction.txt country_construction_add is weekly, our flow tables are monthly.
+        const points = { pm_wooden_buildings: 2, pm_iron_frame_buildings: 5, pm_steel_frame_buildings: 10, pm_arc_welded_buildings: 15 }[id];
+        if (!points) throw new Error('Missing construction output for ' + id);
+        outputs = [{ good: 'construction', qty: points * 52 / 12 }];
+      }
       const r = { id: rid, name, building: b, group: 'technique', order: techRows.length + 1, source: 'tools/methods-gen.js', ...needsOf(inf.needs), openTech: false,
         inputs: c.inputs, outputs, staff: staffOf(p.emp), v3: recipeText(p), v3pm: id, ...(FUEL_ROWS.includes(rid) ? { fuel: true } : {}), ...(inf.prin ? { principle: inf.prin } : {}), profit: 0, return: 0 };
       if (b !== 'construction') { r.profit = r1(profit(r)); r.return = r1(r.profit / cap * 100) / 100; }

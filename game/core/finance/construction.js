@@ -5,10 +5,26 @@
 import { listServices, baseOf } from '../state.js';
 import { labourParams } from '../labour/params.js';
 import { wageWeek } from '../households.js';
+import { knows } from '../research/gates.js';
 import { recipeOf } from '../production.js';
 
 export const CONSTRUCTION = 'construction';
 export const BASE_METHOD = 'construction.timber_and_brick';
+
+// Victoria 3 base 10 + Urbanization 10, then Urban Planning, Modern Sewerage,
+// Steel-Frame Buildings and Elevator each unlock another five points per project.
+const PROGRESS_TECHS = ['S-AD8', 'S-HE5', 'P-14', 'T-12'];
+export function projectRate(world, tables, state) {
+  let rate = 20;
+  if (tables?.techs && world?.nations?.tech) {
+    for (const tech of PROGRESS_TECHS) if (knows(world, tables, world.states.nation[state], tech)) rate += 5;
+  }
+  return rate;
+}
+
+export function siteRate(site) {
+  return Math.min(site.rate ?? 20, Math.max(0, site.crewWeeks - site.workDone));
+}
 
 const kCache = new WeakMap();
 /** serviceOf(tables) -> the index of the construction service, or -1 (test models, tables without it). */

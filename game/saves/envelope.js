@@ -166,7 +166,7 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   if (merged) notes.push({ kind: 'save-merged-buildings', count: merged });
   const centres = ensureCentres(world, tables);                      // one trade centre per state, the owners' (markets-trade.md)
   if (centres) notes.push({ kind: 'save-trade-centres', count: centres });
-  repaceSites(world);                                                // sites under way take the current build pace (buildings-construction.md)
+  repaceSites(world, tables);                                                // sites under way take the current build pace (buildings-construction.md)
 
   checkShape(world, tables);
 

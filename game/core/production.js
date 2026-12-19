@@ -23,7 +23,7 @@ import * as fiscalTaxes from './fiscal/taxes.js';
 import { serviceDue } from './finance/banks.js';
 import { P10, depositShare, labourParams } from './labour/params.js';
 import { cottageOf, subsistOf, plotWorkers } from './labour/plots.js';
-import { CONSTRUCTION, serviceOf, noteSectorBid } from './finance/construction.js';
+import { CONSTRUCTION, serviceOf, noteSectorBid, siteRate } from './finance/construction.js';
 import { composeRow, stapleMaker } from './pm.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
@@ -718,7 +718,7 @@ function cpUse(ctx, P, s) {
     let sites = 0;
     for (const site of world.sites ?? []) {
       if (!ss.includes(site.state) || site.done || site.abandoned || site.retool || !(site.crewWeeks > 0)) continue;
-      sites += Math.min(site.crewWeeks / Math.max(1, site.weeks), Math.max(0, site.crewWeeks - site.workDone));
+      sites += siteRate(site);
     }
     want = Math.max(want, sites);
     u = cap > 0 ? Math.min(1, want / cap) : 0;

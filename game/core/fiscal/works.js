@@ -21,12 +21,12 @@ export const isWorksSite = (site) => !site.done && !site.abandoned && site.owner
 /** crewSize(tables) -> staff units per crew: 1 job on the test model, 20 Hands on full tables. */
 export const crewSize = (tables) => (tables.methods ? FISCAL.CREW_FULL : FISCAL.CREW_TEST);
 
-/** liveCrews(world, s) -> Σ live works sites in s of crewWeeks / weeks; and their count. */
+/** liveCrews(world, s) -> Σ live works sites in s of remaining weekly demand; and their count. */
 export function liveCrews(world, s) {
   let c = 0, k = 0;
   for (const site of world.sites ?? []) {
     if (site.state !== s || !isWorksSite(site)) continue;
-    c += site.crewWeeks / Math.max(1, site.weeks); k += 1;
+    c += investment.siteRate(site); k += 1;
   }
   return { crews: c, count: k };
 }

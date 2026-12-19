@@ -71,7 +71,8 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   const n = AUR.nations.index.get('wensolmark');
   // the pool pays as far as it reaches and only the shortfall is borrowed (Raymond, 18 Dec 2026), so these cases take the banks
   // out: an empty pool and no bank room funds nothing; every placeable project that beats the rate joins the unfunded queue
-  const mkDry = () => { const r = mk(); r.w.banks.room.fill(0); return r; };
+  const bigSector = (w) => { for (const b of w.buildings) if (b.type === 'construction' && w.states.nation[b.state] === n) { b.capacity = 1000; b.built = 1000; } };
+  const mkDry = () => { const r = mk(); bigSector(r.w); r.w.banks.room.fill(0); return r; };
   {
     const { w, ctx } = mkDry();
     w.nations.ownersCash[n] = 0;
@@ -83,10 +84,8 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   }
   // a thin pool funds the best ones and leaves a queue; the funded return order never rises (a large sector lifts the site
   // limit, so the pool is what binds here; the limit has its own test, site-limit.test.js)
-  const bigSector = (w) => { for (const b of w.buildings) if (b.type === 'construction' && w.states.nation[b.state] === n) { b.capacity = 1000; b.built = 1000; } };
   const { w, ctx, reasons } = mkDry();
-  bigSector(w);
-  w.nations.ownersCash[n] = 3000;
+  w.nations.ownersCash[n] = 30000;
   const had = w.sites.length;
   inv.plan(ctx);
   const mine = w.sites.slice(had).filter((s) => s.owner === n);
@@ -97,7 +96,6 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   for (let i = 1; i < rets.length; i++) assert.ok(rets[i - 1] >= rets[i] - 1e-12, 'funded best return per pound first');
   // a fat pool clears the queue (or most of it)
   const fat = mkDry();
-  bigSector(fat.w);
   fat.w.nations.ownersCash[n] = 1e9;
   inv.plan(fat.ctx);
   assert.ok(fat.w.invest.unfunded[n] < w.invest.unfunded[n], 'more money, a shorter queue');

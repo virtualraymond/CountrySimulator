@@ -27,7 +27,7 @@ import * as rail from '../trade/rail.js';
 import { makeBook } from './forecast.js';
 import { stateFunded, payShortfall, isStateSite } from '../fiscal/statebuild.js';
 import { LIMIT } from '../map/land.js';
-import { CONSTRUCTION, serviceOf, cpPrice, meanCpPrice, noteCpPrice, sectorBid, pointCost, pointQty } from './construction.js';
+import { CONSTRUCTION, serviceOf, cpPrice, meanCpPrice, noteCpPrice, sectorBid, pointCost, pointQty, projectRate, siteRate } from './construction.js';
 import { DEMAND_GROWTH } from './consts.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
@@ -39,13 +39,8 @@ export const INVEST = Object.freeze({
   METHOD_LOCK_WEEKS: 8,     // method switches (DEPEASANTING s.8): no second switch of a building for 8 weeks (as commands set_method)
   EQUIP_SHARE: 0.5,         // equipment bill of a switch when the methods table lists none: 50% of the building's per-level material bill
   DEMAND_GROWTH,            // demand growth expected over a build (finance/consts.js)
-  // Build pace and site limit, as in Victoria 3 (Raymond, 18 Dec 2026). A V3 project takes at most 20 construction a week
-  // (00_code_static_modifiers.txt country_max_weekly_construction_progress_add 10, + 10 from urbanization, which the 1836
-  // starting tech tiers grant); our point is V3_POINT V3 construction (tools/construction-tiers.mjs K), so a site takes at
-  // most SITE_RATE points a week and a level's weeks are its points / SITE_RATE. V3 opens 1 + 0.05 x construction a week
-  // (00_ai.txt CONSTRUCTION_MAX_NUM_PRODUCTION_BUILDING_CONSTRUCTIONS_BASE / _SCALED): 1 + 0.05 / V3_POINT x points here.
-  V3_PER_CP: 0.05, V3_PROJECT_MAX: 20, V3_POINT: 0.0871, SITE_RATE: 20 * 0.0871,
-  SITES_BASE: 1, SITES_PER_CP: 0.05 / 0.0871,   // private production sites open <= 1 + V3_PER_CP / V3_POINT x points a week
+  // Victoria 3 00_ai.txt, production and government construction limits.
+  SITE_RATE: 20, SITES_BASE: 1, SITES_PER_CP: 0.05,
   SIZE_K: 0.02, SIZE_STEPS: 5, SIZE_STEP: 0.05, // size = scale x 0.02 x min(5, (return - hurdle) / 0.05)
   MIN_SIZE: 0.5,            // under half a unit (planned) the project waits
   COST_MARKUP: 1.1,         // cost estimate x 1.1
@@ -108,22 +103,32 @@ function buildYears(world, tables, s, row) {
   let fill = 1;
   for (const mt of matPerUnit(tables, row)) fill = Math.min(fill, inv.fillLast[s * nG + mt.g]);
   for (const mt of pointQty(world, tables, s)) fill = Math.min(fill, inv.fillLast[s * nG + mt.g]);
-  return buildWeeks(crewPerUnit(row)) / 52 / Math.max(INVEST.FILL_FLOOR, fill);
+  return buildWeeks(crewPerUnit(row), projectRate(world, tables, s)) / 52 / Math.max(INVEST.FILL_FLOOR, fill);
 }
 
-/**
- * buildWeeks(crewWeeks) -> whole weeks a level takes at Victoria 3's pace: its V3 construction (points / V3_POINT, to the
- * whole point) / V3_PROJECT_MAX a week, rounded up as V3's last partial week (cost 600 -> 30 weeks, 25 -> 2), at least one.
- */
-export function buildWeeks(crewWeeks) {
-  return Math.max(1, Math.ceil(Math.round(crewWeeks / INVEST.V3_POINT) / INVEST.V3_PROJECT_MAX));
+export { projectRate, siteRate };
+export function buildWeeks(points, rate = INVEST.SITE_RATE) {
+  return Math.max(1, Math.ceil(points / rate));
 }
 
-/** repaceSites(world): on loading a save, every live construction site takes the current pace (buildWeeks of its points per unit). */
-export function repaceSites(world) {
+// Old saves and the frozen start priced projects in scaled units. Keep the paid
+// fraction, historical spending and the order's original bloc discount.
+export function repaceSites(world, tables) {
   for (const site of world.sites ?? []) {
     if (site.done || site.abandoned || site.retool || !(site.crewWeeks > 0) || !(site.size > 0)) continue;
-    site.weeks = buildWeeks(site.crewWeeks / site.size);
+    const build = tables?.buildings?.rows[tables.buildings.index.get(site.type)]?.build;
+    if (build && site.rate == null) {
+      // Only these four building types could carry a construction discount.
+      const old = { port: 34.8, wagonyard: 17, railway: 69.7, university: 34.8 }[site.type];
+      const levels = site.sizeAll ?? site.size;
+      const discount = old ? Math.min(1, site.crewWeeks / (levels * old)) : 1;
+      const points = build.crewWeeks * levels * discount;
+      site.workDone = points * ((site.workDone ?? 0) / site.crewWeeks);
+      site.crewWeeks = points;
+      site.cpLast = 0;
+    }
+    site.rate = projectRate(world, tables, site.state);
+    site.weeks = buildWeeks(site.crewWeeks, site.rate);
   }
 }
 
@@ -554,6 +559,7 @@ export function loadStartSites(world, tables) {
     }
     world.sites.push(site);
   }
+  repaceSites(world, tables);
 }
 
 /**
@@ -1798,11 +1804,12 @@ export function startSite(ctx, spec) {
   if (rt) for (const id of Object.keys(rt.mats)) { mat[id] = rt.mats[id]; got[id] = 0; want[id] = 0; gotWeek[id] = 0; }
   else for (const mt of matPerUnit(tables, row)) { mat[mt.id] = mt.q * spec.size * (spec.bloc ?? 1); got[mt.id] = 0; want[mt.id] = 0; gotWeek[mt.id] = 0; }
   const cpu = rt ? 0 : crewPerUnit(row) * (spec.bloc ?? 1);
+  const rate = projectRate(world, tables, spec.state);
   const site = {
     id: i, type: spec.type, state: spec.state, nation: world.states.nation[spec.state], owner: spec.owner,
     size: spec.size, cost: spec.cost, crewWeeks: cpu * spec.size, workDone: 0,
     mat, got, want, gotWeek, fb: {}, cpWk: 0, cpLast: 0, ownLast: 0, cpSector: 0, cpOwn: 0,   // fb: materials owed for fallback work; cp*: CP bought this week / last week from the sector, done by own crews
-    weeks: rt ? 1 : buildWeeks(cpu), age: 0, stall: 0, stuck: 0, cash: 0,
+    rate, weeks: rt ? 1 : buildWeeks(cpu * spec.size, rate), age: 0, stall: 0, stuck: 0, cash: 0,
     loanId: -1, credit: 0, priority: !!spec.priority, done: false, abandoned: false,
   };
   if (rt) site.retool = { b: rt.b, method: rt.method };
@@ -1830,7 +1837,7 @@ export function startSite(ctx, spec) {
 
 /** setWant(ctx, site): materials follow work: cumulative target = mat x min(1, (workDone + this week's crews) / crewWeeks). */
 function setWant(ctx, site) {
-  const crewWk = site.crewWeeks > 0 ? site.crewWeeks / Math.max(1, site.weeks) : 0;
+  const crewWk = site.crewWeeks > 0 ? siteRate(site) : 0;
   const frac = site.crewWeeks > 0 ? Math.min(1, (site.workDone + crewWk) / site.crewWeeks) : Math.min(1, (site.age + 1) / Math.max(1, site.weeks));
   const fb = site.fb;   // fallback crews' materials (timber, cloth) are owed in full once the work is done; the bill's fittings follow the work
   for (const id of Object.keys(site.mat)) {
@@ -1903,7 +1910,7 @@ export function affordablePoints(site, plan, price) {
 export function sitePlan(world, tables, site) {
   if (!(site.crewWeeks > 0) || site.retool) return 0;
   const remaining = Math.max(0, site.crewWeeks - site.workDone);
-  return Math.min(site.crewWeeks / Math.max(1, site.weeks) * sitePace(site), remaining);
+  return Math.min(projectRate(world, tables, site.state) * sitePace(site), remaining);
 }
 
 /**
@@ -1923,6 +1930,8 @@ export function postSiteServiceBuys(ctx, book, states, k) {
   for (let i = 0; i < sites.length; i++) {
     const site = sites[i];
     if (!ss.includes(site.state) || !isLive(site)) continue;
+    site.rate = projectRate(world, tables, site.state);
+    site.weeks = buildWeeks(site.crewWeeks, site.rate);
     const w = sitePlan(world, tables, site);
     site.cpAsk = w; site.cpPost = 0;
     if (!(w > EPS)) continue;
@@ -2003,7 +2012,7 @@ export function siteShortages(world, tables, site) {
     && goodShortage(world, tables, site.state, tables.goods.index.get(id)));
 }
 
-/** Stage 7.2. Work the construction points bought (short materials slow the pace, sitePace), and finish on work and elapsed time. */
+/** Stage 7.2. Work the construction points bought (short materials slow the pace, sitePace), and finish when the required points have been earned. */
 export function progress(ctx) {
   const { world, tables } = ctx;
   const sites = world.sites;
@@ -2068,7 +2077,7 @@ export function progress(ctx) {
     const queued = (site.cpPost ?? 0) > EPS;
     site.cpPostLast = site.cpPost ?? 0;   // the CP it posted this week (0: its materials or cash held it, not the pool)
     site.cpAsk = 0; site.cpPost = 0;
-    const idle = site.retool ? !arrived : site.workDone < DONE_SHARE * site.crewWeeks && !(bought > EPS) && !arrived && !queued;   // a retool waits on its goods
+    const idle = site.retool ? !arrived : site.workDone + EPS < site.crewWeeks && !(bought > EPS) && !arrived && !queued;   // a retool waits on its goods
     site.stuck = idle ? site.stuck + 1 : 0;
     // 17 Dec 2026: a stalled site is never abandoned. With a loan owed the bank takes it over (firms.foreclose; a method
     // switch only pays its cash to the bank and keeps waiting); with none it waits. Once per stall: stuck restarts at 0.
@@ -2080,12 +2089,12 @@ export function progress(ctx) {
       const need = left * TOPUP_MARGIN - site.cash - site.credit;
       if (need > 0) site.credit += need;
     }
-    // Levels are built one by one (Raymond, 17 Dec 2026): each level whose share of the work and of the time is done opens
+    // Levels are built one by one (Raymond, 17 Dec 2026): each level whose share of the work is done opens
     // and runs now; the last one opens below with the loan and cash. Not for method switches, railway track (laid on its
     // leg as a whole) or a site the bank has taken over.
     if (!site.retool && !site.foreclosed && site.type !== rail.RAIL_TYPE && !(site.leg >= 0) && site.size > 1) {
       const all = site.sizeAll ?? site.size;
-      const share = Math.min(1, site.workDone / (DONE_SHARE * site.crewWeeks), site.age / Math.max(1, site.weeks));
+      const share = Math.min(1, site.workDone / site.crewWeeks);
       const k = Math.min(Math.floor(all * share + 1e-9), all - 1) - (all - site.size);
       if (k > 0) {
         const b = firms.openLevels(ctx, i, k);
@@ -2093,7 +2102,7 @@ export function progress(ctx) {
       }
     }
     const equipped = !site.retool || Object.keys(site.mat).every((id) => site.got[id] >= DONE_SHARE * site.mat[id] - EPS);
-    if (equipped && site.workDone >= DONE_SHARE * site.crewWeeks && site.age >= site.weeks) {
+    if (equipped && site.workDone + EPS >= site.crewWeeks && (site.crewWeeks > 0 || site.age >= site.weeks)) {
       if (site.retool) {
         const R = rampWeeks(world, tables, site);
         if (firms.finishRetool(ctx, i, R)) ctx.reason({ kind: 'invest', actor: { type: 'owners', id: n }, act: 'method', target: { type: 'building', id: site.type }, where: { state: s }, amount: R / (52 / 12) });

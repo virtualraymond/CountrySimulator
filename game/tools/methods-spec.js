@@ -42,6 +42,7 @@ export const TECH_MAP = {
 /** our tech for a V3 option, before TECH_MAP and today's gate: the strand techs of ours that V3's shared engine and rail techs would
  * leave empty, by era and strand (19 Dec 2026). Key `building:pm` or a pm id for every building that has it. */
 export const PM_TECH = {
+  pm_steel_frame_buildings: ['P-14'], pm_arc_welded_buildings: ['P-06', 'P-57'],
   'steelworks:pm_watertube_boiler_building_steel_mill': ['P-10'], 'steelworks:pm_rotary_valve_engine_building_steel_mill': ['P-51'],
   pm_rail_transport_mine: ['P-50'], 'goldmine:pm_diesel_pump_building_gold_mine': ['P-17'],
   pm_diesel_pump_building_coal_mine: ['P-58'], pm_diesel_pump_building_iron_mine: ['P-58'], pm_diesel_pump_building_sulfur_mine: ['P-58'], pm_diesel_pump_building_copper_mine: ['P-58'],
@@ -70,6 +71,7 @@ export const PROF_ORDER = ['hands', 'farmers', 'cottagers', 'operatives', 'mecha
 /** an old row id of ours kept for a V3 option the matcher (recipe, then name, then first of the ladder) cannot find: { old id: V3 production method } */
 export const KEEP_ID = {
   'port.sailing_quays': 'pm_basic_port', 'construction.timber_and_brick': 'pm_wooden_buildings', 'construction.iron_framing': 'pm_iron_frame_buildings',
+  'construction.steel_frame': 'pm_steel_frame_buildings', 'construction.arc_welded': 'pm_arc_welded_buildings',
 };
 
 /** an old id that is no row now and has a better target than the rank match: the parts of its alias (a technique, then steps) */

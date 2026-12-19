@@ -114,15 +114,14 @@ export function governmentGap(ctx, n) {
  * Forced privatisation under Laissez-Faire (Raymond, 19 Dec 2026; V3 common/laws/01_economic_system.txt law_laissez_faire
  * country_force_privatization_bool = yes). Price per level, V3 common/defines/00_defines.txt PRIVATIZATION_PER_LEVEL_COST =
  * 250 a construction point (MIN_FAKE_CONSTRUCTION_COST = 100 points at least). A V3 construction point is 1,000 of goods at
- * base prices (ai/gaps.js SECTOR.V3_CP_COST), so the price is 250 / 1,000 of the level's build cost at base prices; a type's
- * V3 points a level = build.crewWeeks / INVEST.V3_POINT. The conversion awaits Raymond's confirmation.
+ * base prices (ai/gaps.js SECTOR.V3_CP_COST), so the price is 250 / 1,000 of the level's build cost at base prices.
  */
 export const PRIVATIZE = Object.freeze({ PER_POINT: 250, POINT_COST: 1000, MIN_POINTS: 100 });
 
 /** privatizationPrice(world, tables, bd) -> the fixed price of one level of building bd (our money, base prices). */
 export function privatizationPrice(world, tables, bd) {
   const row = tables.buildings.rows[tables.buildings.index.get(bd.type)];
-  const pts = (row?.build?.crewWeeks ?? 0) / investment.INVEST.V3_POINT;
+  const pts = row?.build?.crewWeeks ?? 0;
   const lv = levelsOfBuilding(bd);
   const perLevel = lv > 0 ? unitBuildCost(world, tables, bd.type, bd.state, { base: true }) * bd.capacity / lv : 0;
   const floor = pts > 0 && pts < PRIVATIZE.MIN_POINTS ? PRIVATIZE.MIN_POINTS / pts : 1;

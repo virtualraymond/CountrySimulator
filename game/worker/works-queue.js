@@ -112,7 +112,7 @@ export function worksQueue(sim, me, hist = null) {
     const side = works.isStateSite(site) ? 'gov' : 'priv', ahead = ahead2[side];
     const row = tables.buildings?.rows[tables.buildings.index.get(site.type)];
     const crew = row ? crewPerUnit(row) : 0;
-    const weeks = crew > 0 ? buildWeeks(crew) : null;
+    const weeks = crew > 0 ? buildWeeks(crew, site.rate) : null;
     const work = site.crewWeeks ? site.workDone / site.crewWeeks : null;
     const cost = { paid: site.paid ?? 0, week: site.payLast ?? 0, left: site.retool ? 0 : leftOf(site),
       payer: works.isStateSite(site) ? 'treasury' : site.foreclosed ? 'bank' : 'owners' };
@@ -131,7 +131,7 @@ export function worksQueue(sim, me, hist = null) {
       // held by its own materials: it ordered no points this week because none of its next week's materials had arrived
       needs: work != null && work < 1 && !site.retool && !((site.cpLast ?? 0) > 0) && !((site.cpPostLast ?? 0) > 0) && !site.stall
         ? Object.keys(site.want ?? {}).filter((id) => site.want[id] > 1e-9) : [],
-      cp: site.crewWeeks > 0 ? { got: site.cpLast ?? 0, rate: site.crewWeeks / Math.max(1, site.weeks ?? 1), ahead, priority: !!site.priority } : null,
+      cp: site.crewWeeks > 0 ? { got: site.cpLast ?? 0, rate: site.rate ?? INVEST.SITE_RATE, ahead, priority: !!site.priority } : null,
       stalled: !!site.stall, stuck: site.stuck ?? 0, limit: INVEST.STUCK_WEEKS,
       shortages: siteShortages(w, tables, site),
     });
@@ -207,10 +207,10 @@ function perLevel(rows) {
   });
 }
 
-/** pace(site, weeks) -> weeks left at this week's construction points (cpLast), never under the build time still to run; null when none came. */
+/** pace(site, weeks) -> weeks left at this week's construction points (cpLast), null when none came. */
 function pace(site, weeks) {
   const left = Math.max(0, site.crewWeeks - site.workDone), cp = site.cpLast ?? 0;
   if (!(left > 0)) return Math.max(1, Math.ceil((site.weeks ?? weeks) - (site.age ?? 0)));
   if (!(cp > 0)) return null;
-  return Math.max(1, Math.ceil(left / cp), Math.ceil((site.weeks ?? weeks) - (site.age ?? 0)));
+  return Math.max(1, Math.ceil(left / cp));
 }

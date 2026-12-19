@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { worksConstruction, wantedConstruction, govRoom, notePoolIn, SECTOR } from '../core/ai/gaps.js';
-import { INVEST } from '../core/finance/investment.js';
 import { CONSTRUCTION, serviceOf } from '../core/finance/construction.js';
 import { capitalState } from '../core/ai/util.js';
 import { labourParams } from '../core/labour/params.js';
@@ -69,7 +68,7 @@ test('a huge site queue with a small pool and income: the sector stays at the mo
   // more pool income (minting alone fills V3's 200 cap on government income): wanted rises and the sector grows to it
   w.invest.poolIn[n] = w1.f * (SECTOR.POOL_FREE + 200 * SECTOR.POOL_PER);   // 200 V3 points' worth a week (f: our money a V3 pound)
   const w2 = wantedConstruction(ctx, n);
-  assert.ok(w2.want > w1.want + 199 * INVEST.V3_POINT, `pool income raises wanted: ${w1.want.toFixed(2)} -> ${w2.want.toFixed(2)}`);
+  assert.ok(w2.want > w1.want + 199, `pool income raises wanted: ${w1.want.toFixed(2)} -> ${w2.want.toFixed(2)}`);
   const L1 = levels();
   walk();
   const made2 = wantedConstruction(ctx, n).made;
@@ -98,7 +97,12 @@ test('pace: 1 + 5% of the points a week of government constructions at once; pri
   const x = wantedConstruction(ctx, n);
   const bd = w.buildings.find((b) => b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n);
   if (x.made > 0.9 * x.want) runAt(0.9 * x.want / x.made);   // the full start sector already makes more than wanted
-  else bd.capacity += Math.ceil((0.9 * x.want - x.made) / perLevel);
+  else {
+    const before = x.made;
+    bd.capacity += 1;
+    const effective = wantedConstruction(ctx, n).made - before;
+    bd.capacity += Math.ceil((0.9 * x.want - x.made) / effective) - 1;
+  }
   const y = wantedConstruction(ctx, n);
   assert.ok(y.made >= SECTOR.CRITICAL * y.want && y.made < SECTOR.EXCESSIVE * y.want, `made ${y.made.toFixed(1)} of ${y.want.toFixed(1)}`);
   cmds.length = 0;
@@ -138,16 +142,16 @@ test('placement: a populous state with no sector first, then the capital; a stat
 
 test('units: V3 terms in our points, a V3 pound from the full bill a point, pool income from dividends less tax and draw', async () => {
   const { w, tables, n, own, ctx } = await setup();
-  const P = INVEST.V3_POINT, x = wantedConstruction(ctx, n);
+  const x = wantedConstruction(ctx, n);
   assert.ok(Math.abs(x.want - (x.terms.gdp + x.terms.pool + x.terms.income + x.terms.pop)) < 1e-9, 'want is the sum of its terms');
-  assert.ok(x.terms.gdp <= SECTOR.GDP_MAX * P + 1e-9, 'the GDP term is at most 10 V3 points, in our points');
-  // f: the sector's goods a point at base prices plus the mean site materials a point, x V3_POINT / 1,000
+  assert.ok(x.terms.gdp <= SECTOR.GDP_MAX + 1e-9, 'the GDP term is at most 10 V3 points, in our points');
+  // f: the sector's goods a point at base prices plus the mean site materials a point, / 1,000
   const K = w.services.base[own[0] * (w.services.band.length / w.dims.nStates) + serviceOf(tables)];
-  assert.ok(x.f > K * P / SECTOR.V3_CP_COST, 'site materials are in the bill');
-  // pool: 100 V3 points' worth of pool income past the free 7,500 -> 100 x V3_POINT of ours
+  assert.ok(x.f > K / SECTOR.V3_CP_COST, 'site materials are in the bill');
+  // pool: 100 V3 points' worth of pool income past the free 7,500 -> 100 of ours
   w.invest.poolIn ??= new Float64Array(w.dims.nNations);
   w.invest.poolIn[n] = x.f * (SECTOR.POOL_FREE + 100 * SECTOR.POOL_PER);
-  assert.ok(Math.abs(wantedConstruction(ctx, n).terms.pool - 100 * P) < 1e-6, 'pool term in our points');
+  assert.ok(Math.abs(wantedConstruction(ctx, n).terms.pool - 100) < 1e-6, 'pool term in our points');
   // notePoolIn: dividends net of covers, less the pool's income tax and the dividend income paid to the owners' households; averaged weekly
   w.flows.payoutBase[n] = 1000; w.households.ownTax ??= new Float64Array(w.dims.nNations); w.households.ownTax[n] = 100;
   w.flows.divHH ??= new Float64Array(w.dims.nNations); w.flows.divHH[n] = 300;

@@ -23,6 +23,8 @@ test('weekly auto-build fills the staffed sector after private and manual work, 
   w.setup = { ...w.setup, player: n };
   const nation = tables.nations.rows[n].id;
   COMMANDS.set_auto_build(ctx, { nation, args: { on: true } });
+  // Leave a known gap even when the settled start carries more work than this week's capacity.
+  w.sites = w.sites.filter(x => w.states.nation[x.state] !== n);
   const before = w.sites.length;
   w.nations.treasury[n] = 0;
   fillGovernment(ctx, n);
@@ -49,8 +51,9 @@ test('law protects private demand and releases the rest, counting only unfinishe
   const ctx = { world, tables }, n = tables.nations.rows.findIndex(r => r.playable !== false);
   const state = world.states.nation.indexOf(n), points = siteLimit(ctx, n).staffed;
   assert.ok(points > 0);
-  const privateSite = { state, crewWeeks: points, weeks: 1, workDone: 0, cash: 1e9, credit: 0 };
-  world.sites = [privateSite];
+  const privateSites = Array.from({ length: Math.ceil(points / INVEST.SITE_RATE) }, () =>
+    ({ state, crewWeeks: 200, weeks: 10, workDone: 0, cash: 1e9, credit: 0 }));
+  world.sites = [...privateSites];
   stateBuild.startOrder({ ...ctx, reason() {} }, n, { state, type: CONSTRUCTION, size: 1 }, 1);
   const manual = world.sites.at(-1);
   manual.workDone = manual.crewWeeks - 0.25;
@@ -58,7 +61,8 @@ test('law protects private demand and releases the rest, counting only unfinishe
     world.lawFx.stateBuild[n] = share;
     assert.ok(Math.abs(stateBuild.governmentGap(ctx, n) - (points * share - 0.25)) < 1e-7);
   }
-  privateSite.workDone = points - 1;
+  for (const site of privateSites) site.workDone = site.crewWeeks;
+  privateSites[0].workDone -= 1;
   assert.ok(Math.abs(stateBuild.governmentGap(ctx, n) - (points - 1.25)) < 1e-7);
 });
 

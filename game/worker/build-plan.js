@@ -7,7 +7,7 @@ import { levelOf, bufferOf, capOf } from '../core/fiscal/budget.js';
 import { goodShortage } from '../core/market/shortage.js';
 import { HOLDER } from '../core/money.js';
 import { FISCAL, LINE } from '../core/fiscal/consts.js';
-import { projectCost, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, investorHold, minSizeOf, LIMIT, levelLimit, limitRoom, queuedLevels } from '../core/finance/investment.js';
+import { projectCost, projectRate, buildWeeks, crewPerUnit, matPerUnit, siteShortages, INVEST, candidates, investorHold, minSizeOf, LIMIT, levelLimit, limitRoom, queuedLevels } from '../core/finance/investment.js';
 import { RAIL_TYPE, linesOn, bestLegAt, legSize } from '../core/trade/rail.js';
 import { siteCancellation } from './works-queue.js';
 import { legGraph } from '../core/trade/legs.js';
@@ -120,7 +120,7 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
     const leg = link?.leg ?? null;
     const end = link ? stateId(link.end ? legGraph(tables).from[leg] : legGraph(tables).to[leg]) : null;
     const k = buildMult(w, type, s);   // Trade League principles: a port, wagon yard, railway or university site needs fewer materials and points (as startSite)
-    const duration = crew > 0 ? buildWeeks(crew * k) : null;
+    const duration = crew > 0 ? buildWeeks(crew * k, projectRate(w, tables, s)) : null;
     const cost = duration && size > 0 && (!rail || link)
       ? projectCost(ctx, type, s, size * (link?.size ?? 1)) : null;   // the principle cut is in it
     const materials = row && cost != null ? matPerUnit(tables,row).map(m => ({

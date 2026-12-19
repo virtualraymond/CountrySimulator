@@ -66,10 +66,10 @@ test('worked numbers: expected profit, hurdle, tied-up return, build time, shrin
   close(inv.shortageSignal(1), 0);
   close(inv.shortageSignal(0), 1);
   close(inv.tiedReturn(0.14, 1, 0.1, 1), 0.14 / 1.1);
-  // Build time at V3's pace (18 Dec 2026): V3 construction (points / 0.0871) / 20 a week, rounded up, at least a week, no cap.
-  assert.equal(inv.buildWeeks(25), 15);
+  // A project can use 20 points per week at the start.
+  assert.equal(inv.buildWeeks(25), 2);
   assert.equal(inv.buildWeeks(0), 1);
-  assert.equal(inv.buildWeeks(1000), 575);
+  assert.equal(inv.buildWeeks(1000), 50);
   // Owners short of cash: built smaller in proportion; under half a unit it waits.
   assert.deepEqual(inv.shrinkToCash(2, 400, 300), { size: 1.5, equity: 300 });
   assert.deepEqual(inv.shrinkToCash(2, 400, 50), { size: 0, equity: 0 });
@@ -87,12 +87,12 @@ test('candidates: return at today\'s prices, cost with materials and crews, hurd
   const cost = (86.66666666666666 * 5 + 20 * 50) * 1.1;      // crews at wage 5 + 20 iron at 50, x 1.1
   close(c.perUnit.exp, E);
   close(c.perUnit.cost, cost);
-  close(c.perUnit.T, 50 / 52);                                 // 86.7 crew-weeks: a 50-week build at V3's pace, materials all arriving
-  close(c.perUnit.ret, E / (cost * (1 + 0.086 * 50 / 52)));   // the money is tied up 50 weeks at the hurdle (collapse B2)
+  close(c.perUnit.T, 5 / 52);                                 // 86.7 crew-weeks: a 5-week build at V3's pace, materials all arriving
+  close(c.perUnit.ret, E / (cost * (1 + 0.086 * 5 / 52)));   // the money is tied up 5 weeks at the hurdle (collapse B2)
   close(c.perUnit.hurdle, 0.086);                             // the loan rate alone: no premium (DEPEASANTING s.8)
   assert.equal(c.perUnit.signal, 0);
   assert.equal(c.scale, 10);                                  // a present line: its own capacity (investment audit M2 (a), 16 Dec 2026; was max(10, 5, 3% of 1000))
-  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 10 * 0.02 * Math.min(5, (E / (cost * (1 + 0.086 * 50 / 52)) - 0.086) / 0.05));
+  close(inv.projectSize(c.scale, c.perUnit.ret, c.perUnit.hurdle), 10 * 0.02 * Math.min(5, (E / (cost * (1 + 0.086 * 5 / 52)) - 0.086) / 0.05));
   // Sorted best first by return per pound.
   const list = inv.candidates(ctx, 0);
   for (let i = 1; i < list.length; i++) {
@@ -111,7 +111,7 @@ test('candidates: an iron shortage lengthens the build (T) but not the cost (col
   world.invest.priceLast[0 * world.dims.nGoods + iron] = 87.5;
   const c = inv.candidates(ctxOf(tables, world), 0).find((x) => x.state === 0 && x.type === 'mill');
   const cost = (86.66666666666666 * 5 + 20 * 50) * 1.1;
-  const T = 50 / 52 / 0.9;
+  const T = 5 / 52 / 0.9;
   close(c.perUnit.signal, 1);
   close(c.perUnit.cost, cost);
   close(c.perUnit.T, T);
@@ -222,15 +222,15 @@ test('plan -> startSite -> progress: owners pay, start limit, shrink, crews paid
     const unit = (86.66666666666666 * 5 + 20 * 50) * 1.1;
     close(site.size, 1500 / unit);
     close(site.cash, 1500);
-    assert.equal(site.weeks, 50);                             // 86.7 crew-weeks at V3's pace
+    assert.equal(site.weeks, 5);                             // 86.7 crew-weeks at V3's pace
     assert.ok(ctx.reasons.some((r) => r.act === 'build' && r.target.id === 'mill'));
     assert.ok(ctx.reasons.some((r) => r.act === 'shrink' && r.target.id === 'mill'));
-    for (let w = 0; w < 10; w++) {
+    for (let w = 0; w < site.weeks - 1; w++) {
       site.gotWeek.iron = site.want.iron; site.got.iron += site.want.iron; // materials arrive as wanted
       site.cpWk = site.crewWeeks / site.weeks;   // the nation's points reach it (no own crews)
       inv.progress(ctxOf(tables, world));
     }
-    assert.ok(site.workDone > 0);
+    assert.ok(site.workDone > 0 && !site.done); // compare the site ledger before its cash passes to the building
     const after = world.nations.ownersCash[0] + world.households.cash[0] + world.sites.reduce((a, x) => a + x.cash, 0);
     close(after, before);
   });
