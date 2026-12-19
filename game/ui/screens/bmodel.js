@@ -1,14 +1,14 @@
 // Building data for the rework screens (UI rework steps 3-5, docs/ledger/UI-REWORK.md s.2-5). Pure: no DOM, Node-testable.
-// Turns the worker snapshot (arrays bProfit, bRevenue, bInputs, bWages, bUpkeep, bEmp, bNeed, bReserve, bOwn, ...) and the tables
+// Turns the worker snapshot (arrays bProfit, bRevenue, bInputs, bWages, bEmp, bNeed, bReserve, bOwn, ...) and the tables
 // into the plain descriptors the kit rows take (ui/kit/buildrow.js), so the Buildings panel, the Registry, the Building page and the
 // Construction table all read one model.
 //
 //   siteModel(store, tables, me, { state?, any? }) -> [site]   every building of the nation (or of one state; any: every nation's), buildingRow() descriptors plus:
-//       i (index), sector, statusId, heads (staff), revenue, inputs, wages, upkeep, buildCost, ratios (ratiosOf), ownerKind
+//       i (index), sector, statusId, heads (staff), revenue, inputs, wages, buildCost, ratios (ratiosOf), ownerKind
 //   typeModel(sites, tables) -> [type]                  typeRow() descriptors plus: sector, items (its sites), buildCost
 //   totalsOf(sites, store, me) -> { levels, building, staff, profit, unfunded }   the stat tiles of the Buildings panel
-//   processOf(store, tables, i) -> { inputs, outputs, wages, upkeep, profit, throughput }   per good, at last week's accounts: the
-//       method's recipe gives the mix, the building's own accounts (revenue, inputs, wages, upkeep) give the totals, so the lines add up
+//   processOf(store, tables, i) -> { inputs, outputs, wages, profit, throughput }   per good, at last week's accounts: the
+//       method's recipe gives the mix, the building's own accounts (revenue, inputs, wages) give the totals, so the lines add up
 //   STATUS (id -> label), statusOf(...), sectorOfType(tables, type)
 //   pmsOf(tables, type, mix, known, state) -> [pm]   Victoria 3's production-method plates: one per method group the type has
 //       (technique; power, labour, secondary where the type has 2+ options), the active option, and `fresh` = the later options
@@ -168,10 +168,10 @@ export function processOf(store, tables, i) {
     const k = sum > 0 && ok(total) ? total / sum : (raw.length && ok(total) && total === 0 ? 0 : 1);
     return raw.map((x) => ({ ...x, qty: x.qty * k, value: x.value * k }));
   };
-  const rev = A.bRevenue?.[i], inp = A.bInputs?.[i], wages = A.bWages?.[i] ?? 0, upkeep = A.bUpkeep?.[i] ?? 0;
+  const rev = A.bRevenue?.[i], inp = A.bInputs?.[i], wages = A.bWages?.[i] ?? 0;
   const inputs = side(m.inputs, inp), outputs = side(m.outputs, rev);
-  const profit = (ok(rev) ? rev : 0) - (ok(inp) ? inp : 0) - wages - upkeep;
-  return { method: m.id, inputs, outputs, wages, upkeep, revenue: rev ?? 0, inputCost: inp ?? 0, profit, throughput: run * (ok(A.bInFactor?.[i]) ? A.bInFactor[i] : 1), cap };   // staffed run x input factor, the value of the buse breakdown
+  const profit = (ok(rev) ? rev : 0) - (ok(inp) ? inp : 0) - wages;
+  return { method: m.id, inputs, outputs, wages, revenue: rev ?? 0, inputCost: inp ?? 0, profit, throughput: run * (ok(A.bInFactor?.[i]) ? A.bInFactor[i] : 1), cap };   // staffed run x input factor, the value of the buse breakdown
 }
 
 /** siteModel(store, tables, me, { state, owner }) -> [site] (see the header). */
@@ -200,7 +200,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
     const avgs = { typeAvg: avg.byType.get(b.type)?.avg ?? null, allAvg: avg.all };
     const ratios = ratiosOf({ profitWeek: profit, revenueWeek: rev, inputsWeek: inp, staff: heads, ...avgs });
     out.push({
-      buildable: st.stateNation?.[b.state] === me, i, id: b.id, type: b.type, typeName: typeName(tables, b.type), sector: sectorOf(tables, b.type), group: groupOf(tables, b.type), stateId: sids[b.state], stateIdx: b.state,
+      buildable: st.stateNation?.[b.state] === me, i, id: b.id, sub: b.sub ? 1 : 0, type: b.type, typeName: typeName(tables, b.type), sector: sectorOf(tables, b.type), group: groupOf(tables, b.type), stateId: sids[b.state], stateIdx: b.state,
       stateName: tables?.states?.rows?.find((r) => r.id === sids[b.state])?.name ?? sids[b.state],
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
       levels, cap: A.bMax?.[i] >= 0 ? A.bMax[i] : null, building: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
@@ -208,7 +208,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
       pms: withSwitch(pmsOf(tables, b.type, b.mix ?? b.method, known, b.state), b.to ? pmsOf(tables, b.type, b.to, null, b.state) : null, b.got),
       switching: b.to ? { to: b.to, got: b.got ?? 0 } : null,
       staff, cash: clamp01(A.bReserve?.[i]), profitWeek: profit, productivity: ratios.productivity, ratios, heads, revenue: rev, inputs: inp,
-      wages: A.bWages?.[i], upkeep: A.bUpkeep?.[i], buildCost, avgs, status: STATUS[statusId], statusId, methodId: m?.id ?? null,
+      wages: A.bWages?.[i], buildCost, avgs, status: STATUS[statusId], statusId, methodId: m?.id ?? null,
     });
   });
   return out;

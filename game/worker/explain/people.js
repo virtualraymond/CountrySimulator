@@ -81,7 +81,7 @@ function wage(env, args, id) {
   const v = L.wage[g];
   const lines = ledger(v, [line('month_start', 'Wage at the start of the month', 'calendar', L.wageMonth[g])],
     { key: 'this_month', label: 'Moved this month (vacancies vs job seekers, drift, floors)', icon: 'trend' });
-  const D = L.openUp[g] + L.openProd[g], Lw = LP.WP[p] ? workers(w, LP, s, p) : 0;
+  const D = L.openProd[g], Lw = LP.WP[p] ? workers(w, LP, s, p) : 0;
   const has12 = L.months >= 1 && L.va12[s] > 0, share12 = has12 ? L.wb12[s] / L.va12[s] : null;
   const pf = LP.co >= 0 && p !== LP.sv && H.heads[s * LP.nP + LP.co] > 0 ? plotFloor(w, t, s) : 0;
   const extra = [

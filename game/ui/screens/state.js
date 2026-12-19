@@ -363,7 +363,7 @@ function people(store, tables, m) {
   return ratesHtml(A, s, store.static?.ids?.professions?.length ?? 0, m.sid) + `<div class="sv-in">${PEOPLE.map(([f, label, ic, unit, ex]) => kv(ic, label, value(A[f]?.[s], unit, { icon: unit === 'money' ? 'coin' : ic, explain: ex ? `${ex}:${m.sid}` : null }))).join('')}</div>`;
 }
 
-/** statusChips(i, A) -> closed / mothballed / idle (warn + timer, decay explain) / short of inputs (B arrays). */
+/** statusChips(i, A) -> closed / mothballed / idle (warn + timer, use explain) / short of inputs (B arrays). */
 /** bandOf(price, base) -> the price band chip (cheap … dear) from price ÷ base; '' when either is missing. Night 3. */
 const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 export const bandOf = (price, base) => (ok(price) && ok(base) && base > 0 ? bandChip(price / base) : '');
@@ -373,7 +373,7 @@ export function statusChips(A, i, bid) {
   const out = [];
   if (A.bMothballed?.[i]) out.push(chip('info', 'mothballed', { icon: 'gear-idle' }));
   const run = A.bRun?.[i];
-  if (ok(run) && run < 1 && (A.bBuilt?.[i] ?? 0) > 0) out.push(chip('warn', `idle ${pct(1 - run)}`, { icon: 'timer', explain: `decay:${bid}` }));
+  if (ok(run) && run < 1 && (A.bBuilt?.[i] ?? 0) > 0) out.push(chip('warn', `idle ${pct(1 - run)}`, { icon: 'timer', explain: `buse:${bid}` }));
   if (A.bShort?.[i]) out.push(chip('warn', 'short of inputs', { icon: 'gear-short', explain: `buse:${bid}` }));
   return out.join(' ') || chip('pos', 'running', { icon: 'gear-run' });
 }
@@ -417,7 +417,7 @@ function siteCard(t, it, { A, own, under, known, site }) {
   const emp = it.emp, need = it.need, hasStaff = ok(emp) && ok(need) && need > 0;
   const fill = hasStaff ? Math.max(0, Math.min(1, emp / need)) : ok(it.run) ? it.run : 0;
   const perW = ok(it.profit) && ok(emp) && emp > 0 ? it.profit / (emp * 1000) : null;
-  const inc = A.bRevenue?.[it.i], exp = ok(A.bWages?.[it.i]) ? (A.bWages[it.i] ?? 0) + (A.bInputs?.[it.i] ?? 0) + (A.bUpkeep?.[it.i] ?? 0) : null;
+  const inc = A.bRevenue?.[it.i], exp = ok(A.bWages?.[it.i]) ? (A.bWages[it.i] ?? 0) + (A.bInputs?.[it.i] ?? 0) : null;
   const m = t.all?.find((q) => q.id === it.method);
   const ms = site?.pms?.length ? pmPlates(site.pms, { size: 13, count: false })   // V3: one plate per method group
     : m ? `<span class="bc-m" title="${esc(m.name)} (production method in use)">${icon(m.pm ?? m.art, { size: 22, label: m.name })}</span>` : '';
@@ -431,7 +431,7 @@ function siteCard(t, it, { A, own, under, known, site }) {
     + `<span class="bc-art">${bThumb(t.type, 64, t.name)}<b class="bc-lv" data-explain="buse:${esc(it.id)}">${esc(badge)}</b>`
     + `<span class="bc-pf">${arrowMoney(it.profit, `bprofit:${it.id}`)}<small class="num" title="profit a week per worker">${perW == null ? '—' : esc(money(perW))}/worker</small></span>`
     + `<span class="bc-ms">${ms}</span>${mark ? `<i class="bc-st">${esc(mark)}</i>` : ''}</span>`
-    + `<span class="bc-ie"><span class="pf-pos" title="income this week">+${esc(ok(inc) ? money(inc) : '—')}</span><span class="pf-neg" title="expenses this week: wages, inputs, upkeep">${MINUS}${esc(exp == null ? '—' : money(exp))}</span></span></button>`
+    + `<span class="bc-ie"><span class="pf-pos" title="income this week">+${esc(ok(inc) ? money(inc) : '—')}</span><span class="pf-neg" title="expenses this week: wages and inputs">${MINUS}${esc(exp == null ? '—' : money(exp))}</span></span></button>`
     + `<div class="bc-row">${off ? plannerBtn('bc-plus', '+', why, { type: t.type, state: it.sid, plan: true }, off) : `<button type="button" class="bc-plus" data-build-direct="${esc(JSON.stringify({ type: t.type, state: it.sid }))}" title="Build one more level here">+</button>`}`
     + `<span class="bc-bar" data-explain="bstaff:${esc(it.id)}" title="staff employed / needed"><i style="width:${(fill * 100).toFixed(1)}%"></i><b>${esc(empTxt)}</b></span></div></div>`;
 }

@@ -27,7 +27,7 @@ function requests(ready, week) {
   const b0 = ready.buildings[0]?.id ?? '0';
   const reqs = [
     ['explain', `price:${st.states[1]}:${st.goods[1]}`], ['explain', `bprofit:${b0}`], ['explain', `buse:${b0}`],
-    ['explain', `decay:${b0}`], ['explain', `sprice:${st.states[0]}:${st.services[0]}`], ['explain', `ration:${st.states[0]}:${st.goods[1]}`],
+    ['explain', `sprice:${st.states[0]}:${st.services[0]}`], ['explain', `ration:${st.states[0]}:${st.goods[1]}`],
     ['explain', `glut:${st.states[0]}:${st.goods[1]}`], ['explain', `tariff:${st.nations[0]}:${st.goods[1]}`],
     ['explain', `fx:${st.nations[0]}:${st.nations[1]}`], ['explain', `conf:${st.nations[0]}`], ['explain', `phase:${st.nations[0]}`],
     ['explain', `health:${st.nations[0]}`], ['explain', `bond:${st.nations[0]}`], ['explain', `debt:${st.nations[0]}`],

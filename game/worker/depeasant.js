@@ -91,7 +91,7 @@ export function hiresOf(env, bd) {
 function wageOfStaff(w, t, bd) {
   const LP = labourParams(t), prof = (q) => (q < 0 ? LP.generic : q);
   const r = recipeOf(t, bd); let tot = 0, i = 0;
-  for (const x of [...r.staff, ...r.upkeepStaff]) { tot += (bd.emp?.[i] ?? 0) * w.labour.wage[bd.state * LP.nP + prof(x.prof)]; i++; }
+  for (const x of r.staff) { tot += (bd.emp?.[i] ?? 0) * w.labour.wage[bd.state * LP.nP + prof(x.prof)]; i++; }
   return tot;
 }
 
@@ -121,11 +121,11 @@ export function methodExtras(env, bd, cards, rows) {
     const saved = Object.entries(c.staffDelta ?? {}).filter(([, d]) => d < -1e-9).sort((a, b) => a[1] - b[1])[0];
     if (saved) {
       const pid = t.professions.index.get(saved[0]), wU = pid === undefined ? 0 : wageWeek(w, t, s, pid);
-      const rest = (x) => x.inputCost + x.upkeep + x.wages - (x.staff[saved[0]] ?? 0) * wU - x.revenue;   // costs but the unskilled wage, less revenue
+      const rest = (x) => x.inputCost + x.wages - (x.staff[saved[0]] ?? 0) * wU - x.revenue;   // costs but the unskilled wage, less revenue
       const dL = (cur.staff[saved[0]] ?? 0) - (c.staff[saved[0]] ?? 0);
       if (dL > 1e-9 && wU > 0) { const wStar = (rest(c) - rest(cur)) / dL; c.unskilled = { prof: saved[0], wStar, wageNow: wU, pays: wU >= wStar }; }
     }
-    // profit at a wage level f x today's: fixed - f x wages, where fixed = revenue - inputs - upkeep (wages are the only part that moves)
+    // profit at a wage level f x today's: fixed - f x wages, where fixed = revenue - inputs (wages are the only part that moves)
     const wC = cur.wages, wM = c.wages, fixedM = c.profit + c.wages, fixedC = cur.profit + cur.wages;
     const staffC = Object.values(cur.staff).reduce((x, y) => x + y, 0), wavg = staffC > 0 ? wC / staffC : 0;
     if (Math.abs(wC - wM) < 1e-9) c.breakEven = { any: fixedM >= fixedC ? 'always' : 'never', wageNow: wavg, pays: fixedM > fixedC };

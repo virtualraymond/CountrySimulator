@@ -1,6 +1,6 @@
 // Shares of a building (Raymond, 18 Dec 2026: one building per type per state, owned in shares as in Victoria 3).
 // A building's levels belong to holders as shares counted in whole levels: a nation's owners, its treasury, or a bank (a
-// bank-held share, heldBy = the bank's nation index). Staff, wages, method, wear and idle levels belong to the whole building.
+// bank-held share, heldBy = the bank's nation index). Staff, wages, method and idle levels belong to the whole building.
 //   bd.shares = [{ type, id, lv, book, cash, loanIds, missedMonths, arrearsWeek, heldBy? , div? }]
 // Sum of lv = bd.levels. One share per (type, id, heldBy).
 // Two modes, so every one-share building behaves exactly as before the change:

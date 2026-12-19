@@ -28,7 +28,7 @@ import { labourParams, KEEP, DEP } from '../core/labour/params.js';
 import { ECON, listServices, dateOf, baseOf, mothCap, openCap } from '../core/state.js';
 import { levelOf } from '../core/finance/firms.js';
 import { RETOOL_WEEKS, METHOD_LOCK_WEEKS } from '../core/commands/index.js';
-import { TARIFF_LEVELS } from '../core/trade/tariffs.js';
+import { TARIFF_LEVELS, LEVEL_FRACTION } from '../core/trade/tariffs.js';
 import { FISCAL, TAX, N_TAX, LINE, N_LINE, LINE_IDS } from '../core/fiscal/consts.js';
 import { duesOf, eff as taxEff } from '../core/fiscal/taxes.js';
 import { landReformOf, DUES_CAP } from '../core/labour/landReform.js';
@@ -50,7 +50,7 @@ import { LAW, MIRROR, LG_IDS, DIPLO, G as IG_IDS_C } from '../core/politics/cons
 import { seaRoute } from '../core/trade/overseas.js';
 import { claimPower, TERRITORY, answerScore } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
-import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf } from '../core/fiscal/levies.js';
+import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
 
 /** plain(x) -> a JSON-safe deep copy (typed arrays -> arrays, Maps -> objects, non-finite -> null). */
@@ -136,7 +136,7 @@ function workforceOf(env, bd) {
   const by = new Map();
   lines.forEach((l, k) => {
     const o = by.get(l.p) ?? { p: l.p, full: 0, employed: 0, need: 0 }, f = l.perCap * cap;
-    o.full += f; o.employed += bd.emp?.[k] ?? 0; o.need += !on ? 0 : l.up ? f * ru : f * Math.max(ru, KEEP);
+    o.full += f; o.employed += bd.emp?.[k] ?? 0; o.need += !on ? 0 : f * Math.max(ru, KEEP);
     by.set(l.p, o);
   });
   const H = env.hhBuy, n = w.states.nation[s];
@@ -152,7 +152,7 @@ function workforceOf(env, bd) {
 }
 
 /**
- * nudgesOf(env, bd) -> priority 4: whether the building's type is in the nation's full-subsidy list and the return guarantee on this building that
+ * nudgesOf(env, bd) -> priority 4: whether this building is subsidised (its own order, else its type in the nation's full-subsidy list; `paid` = last week's payment) and the return guarantee on this building that
  * the owning nation runs (world.fiscal.nudges, core/fiscal/levies.js), with the limits, so the building page can offer
  * or cancel them. private: only private buildings take a guarantee or a subsidy payment.
  */
@@ -160,7 +160,8 @@ function nudgesOf(env, bd) {
   const w = env.sim.world, n = w.states.nation[bd.state], all = (w.fiscal?.nudges ?? []).filter((x) => x.nation === n);
   const gua = all.find((x) => x.kind === 'guarantee' && x.building === bd.id) ?? null;
   return { nation: n, private: (bd.ownerType ?? HOLDER.OWNERS) === HOLDER.OWNERS && !bd.plot,
-    subsidy: { on: fullSubsidyOf(w, n).includes(bd.type), carrier: CARRIERS.includes(bd.type) }, guarantee: gua && { id: gua.id, until: gua.until },
+    subsidy: { on: subsidisedOf(w, n, bd), typeOn: fullSubsidyOf(w, n).includes(bd.type), carrier: CARRIERS.includes(bd.type), paid: bd.subsidyWeek ?? 0,
+      eligible: !bd.plot && !bd.closed && bd.type !== 'construction' }, guarantee: gua && { id: gua.id, until: gua.until },
     rateMax: NUDGE.RATE_MAX,
     guaranteeReturn: NUDGE.GUARANTEE_RETURN, guaranteeYears: NUDGE.GUARANTEE_WEEKS / 52, book: bd.book ?? 0, week: w.week };
 }
@@ -230,13 +231,8 @@ function methodCards(env, b) {
     const outputs = r.outputs.map((o) => ({ good: goodId(o.item), qty: o.perCap * cap * y, value: o.perCap * cap * y * price(o.item) }));
     const inputs = r.inputs.map((x) => ({ good: goodId(x.item), qty: x.perCap * cap, cost: x.perCap * cap * price(x.item) }));
     const staff = staffBy(r);
-    const upkeepStaff = {};   // night 3: the upkeep crew (labour upkeepFill), shown apart from the production staff
-    for (const x of r.upkeepStaff ?? []) { const id = x.prof >= 0 ? P.rows[x.prof].id : 'workers'; upkeepStaff[id] = (upkeepStaff[id] ?? 0) + x.perCap * cap; }
     let wages = 0;
     for (const x of r.staff) wages += x.perCap * cap * wageWeek(w, t, s, x.prof);
-    let upkeep = 0;
-    for (const x of r.upkeepStaff) upkeep += x.perCap * cap * wageWeek(w, t, s, x.prof);
-    for (const x of r.upkeepGoods) upkeep += x.perCap * cap * price(x.item);
     const revenue = outputs.reduce((a, o) => a + o.value, 0), inCost = inputs.reduce((a, x) => a + x.cost, 0);
     const staffDelta = {};
     for (const id of new Set([...Object.keys(staff), ...Object.keys(curStaff)])) {
@@ -245,8 +241,8 @@ function methodCards(env, b) {
     }
     const current = group === 'technique' ? curParts?.technique === row.id : (curParts?.[group] ?? null) === row.id;
     return { id: row.id, name: row.name, group, step: row.step ?? row.order, mix, order: row.order, current: current || (!curParts && bd.method === row.id), open: !lock, lock,
-      send, with: with_, needs: row.needs ?? [], needsText: row.needsText ?? '', wStar: row.wStar ?? null, inputs, outputs, staff, upkeepStaff, staffDelta,
-      revenue, inputCost: inCost, wages, upkeep, profit: revenue - inCost - wages - upkeep };
+      send, with: with_, needs: row.needs ?? [], needsText: row.needsText ?? '', wStar: row.wStar ?? null, inputs, outputs, staff, staffDelta,
+      revenue, inputCost: inCost, wages, profit: revenue - inCost - wages };
   };
   const groups = [];
   for (const g of GROUPS) {
@@ -330,7 +326,8 @@ function lawPreview(env, { group, step, nation } = {}) {
   const nS = w.dims.nStates, mine = [];
   for (let s = 0; s < nS; s++) if (w.states.nation[s] === n) mine.push(s);
   if (LG_IDS[lg] === 'tariff') {
-    const r0 = TARIFF_LEVELS[now] ?? 0, r1 = TARIFF_LEVELS[step] ?? 0, duty0 = N.tariffWeek?.[n] ?? 0;
+    // the law sets caps; goods sit at Low Tariffs (a quarter of the cap) unless changed: the headline compares steps there
+    const r0 = (TARIFF_LEVELS[now] ?? 0) * LEVEL_FRACTION[1], r1 = (TARIFF_LEVELS[step] ?? 0) * LEVEL_FRACTION[1], duty0 = N.tariffWeek?.[n] ?? 0;
     let base = r0 > 0 ? duty0 / r0 : null, note = 'at last week\u2019s imports, before traders react';
     if (base == null) {   // free trade now: the bilateral book (gold, nation-to-nation; overseas regions are not booked)
       const b = w.trade?.book, nN = w.dims.nNations, nG = w.dims.nGoods;
@@ -373,8 +370,7 @@ function lawPreview(env, { group, step, nation } = {}) {
 
 /**
  * staffShortOf(env, bd) -> [{ prof, need, employed, short, joblessHere, nearest: { state, jobless } | null }]: per
- * profession, the staff the building wants this week (the staffNumbers rule: production lines at max(run, KEEP),
- * upkeep lines at run) against those it has, for professions short by more than 5%; the jobless of that profession in
+ * profession, the staff the building wants this week (the staffNumbers rule: lines at max(run, KEEP)) against those it has, for professions short by more than 5%; the jobless of that profession in
  * its state and the own state with the most of them (priority 5 / bible s.11 "Short of 400 Mechanics").
  */
 function staffShortOf(env, bd) {
@@ -382,7 +378,7 @@ function staffShortOf(env, bd) {
   if (bd.plot || bd.mothballed || bd.closed || !(bd.capacity > 0) || !Array.isArray(bd.emp)) return [];
   const LP = labourParams(t), lines = linesOf(t, LP, bd), ru = bd.run ?? 0, by = new Map();
   lines.forEach((x, l) => {
-    const f = x.perCap * bd.capacity, need = x.up ? f * ru : f * Math.max(ru, KEEP);
+    const f = x.perCap * bd.capacity, need = f * Math.max(ru, KEEP);
     const o = by.get(x.p) ?? { need: 0, employed: 0 };
     o.need += need; o.employed += bd.emp[l] ?? 0; by.set(x.p, o);
   });

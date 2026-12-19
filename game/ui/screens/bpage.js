@@ -1,7 +1,7 @@
 // Building page (side panel) and method comparison, in Victoria 3's layout (reference/ui/v3/buildings/building-information.jpg):
 // header (name, "Building in <state>"), then tabs Information / Workforce / Owners / Modifiers / History. Information: art, ranks,
 // average wage, productivity box; action icons, owners, levels; employment and cash bars; method slots (icon tiles, dropdown per
-// group); Process (inputs, wages, upkeep -> outputs, weekly balance, throughput); what holds it back. A method slot opens its dropdown;
+// group); Process (inputs, wages -> outputs, weekly balance, throughput); what holds it back. A method slot opens its dropdown;
 // "Compare" opens the comparison: one row per method (output <- inputs, staff, profit at today's prices, change against the active
 // one, break-even wage, locked by), with a V3-style prediction card on hover (click pins it). A switch is free and instant (17 Dec 2026).
 //
@@ -107,7 +107,7 @@ export function v3Figures(site, avg) {
 
 const signPct = (v) => `${v >= 0 ? '+' : MINUS}${pct(Math.abs(v))}`;
 
-/** processHtml(store, tables, site, proc) -> Victoria 3's Process box: inputs (and wages, upkeep) on the left, an arrow, outputs on
+/** processHtml(store, tables, site, proc) -> Victoria 3's Process box: inputs (and wages) on the left, an arrow, outputs on
  *  the right, each a good icon, its amount a week and its £ for the whole building, then its price against base as a signed % (as V3 shows it; hover or
  *  click explains the price); per-level amounts are in each row's hover. The weekly balance in the title, throughput at the foot.
  *  sv (the building detail's stockView): a line under the box when inputs bind; the stocks themselves are stockpileHtml's. */
@@ -128,15 +128,14 @@ export function processHtml(store, tables, site, proc, sv = null) {
   const heads = ok(site.heads) ? site.heads : null, avg = heads > 0 ? proc.wages * 1000 / heads : null;   // £ a week per 1,000 workers, the game's wage unit
   const bal = proc.profit;
   const cost = (ic, label, small, v, tip) => `<div class="bp-gl bp-cost" title="${esc(tip)}"><span class="bp-g">${icon(ic, { size: 18, label })}${esc(label)}</span><small>${small}</small><span class="n rt-down">${MINUS}${esc(money(v))}</span></div>`;
-  const sum = `${money(proc.revenue)} − ${money(proc.inputCost)} − ${money(proc.wages)} − ${money(proc.upkeep)}`;
-  return `<section class="bp-sec bp-proc"><h3>${icon('gear-run', { size: 16 })}Process<span class="bp-balh" data-explain="bprofit:${esc(site.id)}" tabindex="0" title="Balance a week = ${esc(sum)} (revenue − inputs − wages − upkeep)">Weekly balance: <b class="${toneOf(bal)}">${upDown(bal)} ${esc(sgn(bal))}</b></span></h3>`
+  const sum = `${money(proc.revenue)} − ${money(proc.inputCost)} − ${money(proc.wages)}`;
+  return `<section class="bp-sec bp-proc"><h3>${icon('gear-run', { size: 16 })}Process<span class="bp-balh" data-explain="bprofit:${esc(site.id)}" tabindex="0" title="Balance a week = ${esc(sum)} (revenue − inputs − wages)">Weekly balance: <b class="${toneOf(bal)}">${upDown(bal)} ${esc(sgn(bal))}</b></span></h3>`
     + `<div class="bp-io"><div class="bp-col">`
     + (proc.inputs.length ? proc.inputs.map((x) => line(x, -1)).join('') : `<p class="na">No inputs: labour and land.</p>`)
     + cost('worker', 'Wages', ok(heads) ? `${esc(kHeads(heads / 1000))}${ok(avg) ? ` · ${esc(money(avg))}/1k` : ''}` : '', proc.wages, `Wages a week${ok(avg) ? `: ${money(avg)} per 1,000 workers` : ''}\nPer level: ${money(perLv(proc.wages))}${ok(heads) ? `, ${kHeads(perLv(heads) / 1000)} workers` : ''}`)
-    + cost('wrench', 'Upkeep', `${num(site.levels)} lv`, proc.upkeep, `Upkeep a week for its levels\nPer level: ${money(perLv(proc.upkeep))}`)
     + `</div><span class="bp-arrow" aria-hidden="true">➜</span><div class="bp-col">`
     + (proc.outputs.length ? proc.outputs.map((x) => line(x, 1)).join('') : `<p class="na">Nothing made last week.</p>`)
-    + `</div></div>${shortHtml(sv, proc)}<p class="bp-thr" data-explain="buse:${esc(site.id)}" tabindex="0" title="What limits its output: input supply, staff and wear. Click to pin the breakdown.">${icon('gauge', { size: 14 })}Throughput <b>${esc(pct(Math.min(1, proc.throughput)))}</b> ⓘ</p></section>`;
+    + `</div></div>${shortHtml(sv, proc)}<p class="bp-thr" data-explain="buse:${esc(site.id)}" tabindex="0" title="What limits its output: input supply and staff. Click to pin the breakdown.">${icon('gauge', { size: 14 })}Throughput <b>${esc(pct(Math.min(1, proc.throughput)))}</b> ⓘ</p></section>`;
 }
 
 /** stockpileHtml(tables, sv, sid) -> the building's Stockpile section (design/markets-trade.md "Prices and stocks"): one row per
@@ -240,14 +239,11 @@ function ownersTab(rec, site, store, tables, me, d) {
 
 function modifiersTab(d, site, store) {
   const A = store.snap?.arrays ?? {}, i = site.i, line = (ic, label, val, src) => `<div class="bp-mod">${icon(ic, { size: 14 })}<span>${esc(label)}</span><b>${val}</b><small>${esc(src)}</small></div>`;
-  const outM = A.bOutM?.[i], uf = A.bUpkFill?.[i], built = A.bBuilt?.[i], cap = A.bCap?.[i];
-  const lost = ok(built) && built > 0 && ok(cap) ? Math.max(0, built - cap) / built : null;
+  const outM = A.bOutM?.[i];
   return `<div class="bp-mods">`
     + line('gauge', 'Output run', esc(pct(Math.min(1, A.bRun?.[i] ?? 0))), 'staff, inputs and idle levels (below)')
     + (ok(outM) ? line('warning', 'Turmoil, laws and events', outM >= 0.995 ? '±0' : `${MINUS}${esc(pct(1 - outM))}`, 'Interest Groups, laws, strikes') : '')
-    + (ok(uf) ? line('wrench', 'Upkeep crew at work', esc(pct(uf)), 'workers who keep it up; unmanned it wears') : '')
-    + (lost != null ? line('wrench', 'Capacity worn away', lost > 0.005 ? `${MINUS}${esc(pct(lost))}` : '±0', 'idle weeks and missing upkeep') : '')
-    + `</div>${ledgerHtml(d.buse)}${ledgerHtml(d.decay)}${d.bstaff ? ledgerHtml(d.bstaff) : ''}`;
+    + `</div>${ledgerHtml(d.buse)}${d.bstaff ? ledgerHtml(d.bstaff) : ''}`;
 }
 
 export const TABS = [['info', 'Information', 'info'], ['workforce', 'Workforce', 'worker'], ['owners', 'Owners', 'ig'], ['modifiers', 'Modifiers', 'scales'], ['history', 'History', 'trend']];
@@ -339,13 +335,13 @@ export function pmDropHtml(tables, site, rec, g) {
 
 /** predictCard(card, cur, store, tables, site, lvl) -> the V3-style method tooltip: the active method's totals, or what switching to `card` changes.
  *  { active, name, group, lvl, balance: [now, after], made/used: [{ good, name, qty:[now, after], price:[now, after] }],
- *    jobs: [{ prof, qty:[now, after] }], upkeep: [a, b], bill, ramp, lock } */
+ *    jobs: [{ prof, qty:[now, after] }], bill, ramp, lock } */
 export function predictCard(card, cur, store, tables, site, lvl = 1, group = '') {
   const info = goodsInfo(store, tables, site), active = card.id === cur.id;
   const goods = new Set([...card.outputs.map((x) => x.good), ...card.inputs.map((x) => x.good), ...cur.outputs.map((x) => x.good), ...cur.inputs.map((x) => x.good)]);
   const q = (xs, g, f = 'qty') => xs.find((x) => x.good === g)?.[f] ?? 0;
   const px = new Map();
-  let after = -(card.wages ?? 0) - (card.upkeep ?? 0);
+  let after = -(card.wages ?? 0);
   for (const g of goods) {
     const i = info(g), dS = q(card.outputs, g) - q(cur.outputs, g), dD = q(card.inputs, g) - q(cur.inputs, g);
     // today's price moved by the switch's own effect: the formula's after/before ratio, not the formula's level (today's price is
@@ -363,7 +359,7 @@ export function predictCard(card, cur, store, tables, site, lvl = 1, group = '')
     balance: [cur.profit, active ? cur.profit : after], made: row(card.outputs, cur.outputs).filter((x) => x.qty[0] > 0 || x.qty[1] > 0),
     used: row(card.inputs, cur.inputs).filter((x) => x.qty[0] > 0 || x.qty[1] > 0),
     jobs: profs.map((prof) => ({ prof, qty: [cur.staff?.[prof] ?? 0, card.staff?.[prof] ?? 0] })).filter((j) => j.qty[0] > 0.0005 || j.qty[1] > 0.0005),
-    upkeep: [cur.upkeep ?? 0, card.upkeep ?? 0], bill: card.equipCost ?? 0, ramp: card.rampMonths,
+    bill: card.equipCost ?? 0, ramp: card.rampMonths,
     lock: !card.open && !active ? lockTextOf(card) : '',
   };
 }
@@ -377,7 +373,7 @@ export function ownPart(on, base, store, tables, site, lvl = 1, group = '') {
 }
 
 /** predictHtml(p, tables) -> the card, in Victoria 3's order: name, weekly balance (and its change), goods production, goods consumption,
- *  employment (increased / decreased when switching), then upkeep, the switch bill and what unlocks it. Every amount per level
+ *  employment (increased / decreased when switching), then the switch bill and what unlocks it. Every amount per level
  *  (the page around it shows the building's totals). */
 export function predictHtml(p, tables) {
   const L = p.lvl, prof = (id) => tables?.professions?.rows?.find((r) => r.id === id)?.name ?? id;
@@ -422,8 +418,6 @@ export function predictHtml(p, tables) {
       : `<div class="pr-r pr-bal"><span>Predicted weekly balance</span><span><b>${esc(money(p.balance[1] / L))}</b> <b class="${toneOf(dBal)}">(${esc(sgn(dBal / L))} from current)</b></span></div>`)
     + `<hr class="pr-hr">`
     + sec('Goods production', made) + sec('Goods consumption', used) + jobs
-    + (p.active ? `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q"><b>${esc(money(p.upkeep[1] / L))}</b></span></div>`
-      : `<div class="pr-s">Upkeep</div><div class="pr-r">${icon('wrench', { size: 15 })}<span class="pr-n">Upkeep a week</span><span class="pr-q">${esc(money(p.upkeep[0] / L))} ${ARROW.right} <b>${esc(money(p.upkeep[1] / L))}</b></span></div>`)
     + (p.lock ? `<div class="pr-lock">${icon('lock', { size: 13 })}${esc(p.lock)}</div>` : '')
     + `<div class="pr-f">Per level, a week${p.active ? '' : ' · prices after the market responds'}</div>`;
 }
@@ -541,10 +535,10 @@ export function createPage() {
     if (!force && (dWeek === store.week || token?.week === store.week)) return;
     const t = token = { week: store.week };
     const bid = store.lists.buildings[bi].id, get = (what, x, a) => ctx.detail(what, x, a).catch((e) => ({ error: e.message }));
-    const [r, bprofit, buse, decay, bstaff, sp, sm, se] = await Promise.all([get('building', String(bi)), get('explain', `bprofit:${bid}`), get('explain', `buse:${bid}`), get('explain', `decay:${bid}`), get('explain', `bstaff:${bid}`),
+    const [r, bprofit, buse, bstaff, sp, sm, se] = await Promise.all([get('building', String(bi)), get('explain', `bprofit:${bid}`), get('explain', `buse:${bid}`), get('explain', `bstaff:${bid}`),
       seriesOf(ctx, 'bProfit', bi).catch(() => null), seriesOf(ctx, 'bMade', bi).catch(() => null), seriesOf(ctx, 'bEmp', bi).catch(() => null)]);
     if (token !== t) return;
-    rec = r?.error ? null : r; d = { rec, bprofit, buse, decay, bstaff };
+    rec = r?.error ? null : r; d = { rec, bprofit, buse, bstaff };
     series = sp ? { fromWeek: sp.fromWeek, profit: sp.values?.[0], made: sm?.values?.[0], emp: se?.values?.[0] } : null;
     dWeek = t.week; token = null;
     if (pending && rec?.method === pending) pending = null;
@@ -584,9 +578,9 @@ export function createPage() {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
     const bname = typeName(ctx.tables, rb.type);
     let args;
-    if (btn.dataset.nudge === 'unsubsidy') args = { kind: 'subsidy', type: rb.type, on: false };
+    if (btn.dataset.nudge === 'unsubsidy') args = { kind: 'subsidy', building: rb.id, on: false };
     else if (btn.dataset.nudgeCancel != null) args = { cancel: Number(btn.dataset.nudgeCancel) };
-    else if (btn.dataset.nudge === 'subsidy') args = { kind: 'subsidy', type: rb.type, on: true };
+    else if (btn.dataset.nudge === 'subsidy') args = { kind: 'subsidy', building: rb.id, on: true };
     else args = { kind: 'guarantee', building: rb.id };
     ctx.send({ kind: 'nudge', args: { ...args, buildingName: bname } });
   };

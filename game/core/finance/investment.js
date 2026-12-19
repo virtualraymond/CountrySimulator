@@ -388,9 +388,8 @@ function marginWeek(world, tables, s, r, outPrice = itemPrice) {
   let m = 0;
   for (const o of r.outputs) m += outPerUnit(world, tables, s, r, o) * outPrice(world, tables, s, o.item);
   for (const x of r.inputs) m -= x.perCap * itemPrice(world, tables, s, x.item);
-  for (const x of r.upkeepGoods) m -= x.perCap * itemPrice(world, tables, s, x.item);
+  for (const x of r.runGoods) m -= x.perCap * itemPrice(world, tables, s, x.item);
   for (const x of r.staff) m -= x.perCap * wageWeek(world, tables, s, x.prof);
-  for (const x of r.upkeepStaff) m -= x.perCap * wageWeek(world, tables, s, x.prof);
   return m;
 }
 
@@ -781,7 +780,7 @@ function staffRoom(ctx, s, r, staffSP, peasants) {
 
 /**
  * employNow(ctx, nT, n) -> (s, t) => { share, hired } | null: Victoria 3's low-employment rule (Raymond, 18 Dec 2026). share =
- * staff ÷ full staff over the open levels of type t in state s (every line, upkeep staff too); hired = any of those buildings
+ * staff ÷ full staff over the open levels of type t in state s (every line); hired = any of those buildings
  * hired this or last week (labour/market.js match, hiredWk). null with no open staffed levels or no labour model.
  */
 function employNow(ctx, nT, n) {

@@ -1,7 +1,7 @@
-// Firms by vintage: covers, arrears, default, bankruptcy, mothballing, scrap (Phase 3, package C).
+// Firms by vintage: covers, arrears, default, bankruptcy, mothballing, auto-downsize and closure (Phase 3, package C).
 // Contract: core/finance/CONTRACTS.md s.2 (clearing 5 cover hook, stage 6.5), s.5. Spec: money.md s.6 (bankruptcy
 // triggers, owned there), capital.md s.2.4 (mothball, sale at up to 50% off, 10% closed, bank failure),
-// s.2.3 (idle decay, scrap below 40%). Test-model form: model3.py default().
+// s.2.3 (no wear; Victoria 3 auto-downsize of empty levels). Test-model form: model3.py default().
 // Each finished project is its own building record (a vintage) with its own loans, so vintages fail one by one.
 // Money: every move is money.pay (holder to holder) or a bank op (banks.bankOp / newLoan / writeOff); this file
 // never writes a cash field or a bank total itself.
@@ -29,7 +29,13 @@ export const FIRM = Object.freeze({
   REOPEN_LEVEL: 1,          // capacity units a month-end reopening gives back (one level; owner answer E): full tables
   TEST_LEVEL_SHARE: 0.1,    // test model (capacity in jobs): one level = 10% of the building's built capacity (firms
                             // audit Q5 (a), owner 16 Dec 2026); a buildings row's own `levelSize` wins (levelOf)
-  SCRAP_SHARE: 0.40,        // idle capacity below 40% of built -> scrapped (closed)
+  // Auto-downsize (Victoria 3 common/defines/00_defines.txt:397-401: AUTO_DOWNSIZE_BUILDING_MIN_EMPTY_PRIVATE_LEVELS = 1.0,
+  // AUTO_DOWNSIZE_BUILDING_MIN_EMPTY_FRACTION = 0.1, AUTO_DOWNSIZE_BUILDING_MONTHS_TO_WAIT = 6): a private building with at least
+  // DOWNSIZE_MIN_EMPTY_LEVELS empty levels AND at least DOWNSIZE_MIN_EMPTY_SHARE of its levels empty, for DOWNSIZE_MONTHS month ends
+  // in a row, loses one level (the next level needs another DOWNSIZE_MONTHS).
+  DOWNSIZE_MIN_EMPTY_LEVELS: 1,
+  DOWNSIZE_MIN_EMPTY_SHARE: 0.10,
+  DOWNSIZE_MONTHS: 6,
   COVER_MOTH_WEEKS: 4,      // unused since the 17 Dec 2026 closure rule (was owner answer I3: an uncovered loss mothballed a level)
                             // per building (the labour cooldown P10.COOL); was every week, a cascade once the pool was empty
 });
@@ -58,8 +64,14 @@ export const missedStep = (missedMonths, hadArrears) => (hadArrears ? missedMont
 /** isDefault(missedMonths) -> true at 3 or more. DONE. */
 export const isDefault = (missedMonths) => missedMonths >= FIRM.MISSED_MONTHS;
 
-/** shouldScrap(capacity, built, run) -> idle (run 0) and capacity < 40% of built. DONE. */
-export const shouldScrap = (capacity, built, run) => run <= 0 && capacity < FIRM.SCRAP_SHARE * built;
+/** emptyLevels(bd) -> levels of a building not at work: levels x (1 - run x staffFill) (mothballed levels are inside run). */
+export const emptyLevels = (bd) => (bd.levels ?? 0) * (1 - (bd.run ?? 0) * (bd.staffFill ?? 1));
+
+/** downsizeDue(bd) -> this month's measure counts: at least DOWNSIZE_MIN_EMPTY_LEVELS empty AND DOWNSIZE_MIN_EMPTY_SHARE of the levels. */
+export function downsizeDue(bd) {
+  const e = emptyLevels(bd);
+  return e >= FIRM.DOWNSIZE_MIN_EMPTY_LEVELS - 1e-9 && e >= FIRM.DOWNSIZE_MIN_EMPTY_SHARE * (bd.levels ?? 0) - 1e-9;
+}
 
 // ---------------------------------------------------------------- small helpers
 
@@ -309,7 +321,7 @@ function shareArrears(world, bd, monthStart, sh) {
 
 /**
  * weekly(ctx): stage 6.5. Loss weeks and mothballing (reason 'mothball'); month end: missedStep for every
- * building and site with arrears this month, isDefault -> bankrupt; shouldScrap -> scrap.
+ * building and site with arrears this month, isDefault -> bankrupt; then the auto-downsize count of every private building.
  * Sites: their loan record's missedMonths is counted (reason 'missed'); a site defaults only by the 52 stalled
  * weeks rule (investment.progress -> abandonSite), money s.6.
  */
@@ -325,7 +337,7 @@ export function weekly(ctx) {
  * mothballStep(ctx): weekly loss weeks and mothballing (the first step of weekly): an open non-plot building whose
  * margin EMA is below 0 this week (revE < costE: the signal the wage rules use; firms audit Q3 (a), owner answer of
  * 16 Dec 2026: one profitable week no longer restarts the count of a building losing on average) counts a loss week,
- * else 0; whatever its run (firms audit B1: a building planned or staffed down to run 0 still pays its staff, upkeep and
+ * else 0; whatever its run (firms audit B1: a building planned or staffed down to run 0 still pays its staff and
  * loans). Since the 17 Dec 2026 closure rule it only counts: no mothballing (labour decide() lays off instead). Also run alone by the warm-up's stage A
  * (owner Q8 of 16 Dec 2026, tools/stagea.js), which has no firms stage.
  */
@@ -372,7 +384,7 @@ export function mothballLevel(ctx, b, because = []) {
 /**
  * reopenLevel(ctx, b, because = []) -> capacity units reopened (0 when none is mothballed): owner answer E of 16 Dec 2026
  * (money.md s.7 "a mothballed level ... can reopen"): ONE mothballed level (levelOf with REOPEN_LEVEL, at most the
- * mothballed capacity) runs again; what idle decay took from it stays lost (capital.md s.2.3). The callers check the
+ * mothballed capacity) runs again. The callers check the
  * gates once a month (game: investment.reopen; warm-up: tools/warmup.js reopenStep). Staff are hired back by the labour
  * rules (no money moves): firms audit B2 (16 Dec 2026), the building restarts like a new vintage: its margin EMAs are
  * set to the expected full-run week of its open levels at today's prices and its wage (labour expectedWeek, as
@@ -408,7 +420,7 @@ export function reopenLevel(ctx, b, because = []) {
  * its own months with arrears and defaults alone (bankrupt: only the levels its loans financed go to the bank). A one-share
  * building behaves as before. Buildings (firms audit B4, kept): with the owners' pool floored at 0 (cover, audit Q4 (b)) a share
  * whose owners cannot cover it is left short of its loan service (arrears at stage 6.3) or below 0 cash, so this missed-months path
- * to bankrupt is live again. Wear then scraps worn levels one by one (scrapLevel); the whole building only when no level is left.
+ * to bankrupt is live again. Empty levels then downsize one by one (downsizeLevel, Victoria 3 auto-downsize); the whole building closes only when no level is left.
  */
 function monthStep(ctx, B, world, tables) {
   const monthStart = world.week - (ctx.date.weekOfMonth ?? 0);
@@ -439,13 +451,17 @@ function monthStep(ctx, B, world, tables) {
     syncOwner(bd, world.week);
     for (const sh of dflt) bankrupt(ctx, b, sh);
   }
-  // owner answer NQ5 (c) of 16 Dec 2026 (REVIEW-MONEY-FLOW s.8.5): the idle rule never scraps a public building (its
-  // run is its budget line's level, runCaps: a line at 0 runs it at 0 without making it idle plant)
+  // Victoria 3 auto-downsize (see FIRM.DOWNSIZE_*): never a public or treasury-owned building (its run is its budget line's level,
+  // runCaps: a line at 0 runs it at 0 without making it idle plant); the test model counts jobs, not levels.
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
-    if (bd.closed || bd.plot || stateOwnedRow(tables, bd.type)) continue;
-    while (wornLevel(tables, bd)) scrapLevel(ctx, b);
-    if (shouldScrap(bd.capacity, bd.built, bd.run)) scrap(ctx, b);
+    if (bd.closed || bd.plot || bd.ownerType === HOLDER.TREASURY || stateOwnedRow(tables, bd.type) || !(bd.levels > 0)) continue;
+    if (typeof tables.buildings?.rows[tables.buildings.index?.get(bd.type)]?.output === 'string') continue;
+    if (!downsizeDue(bd)) { bd.emptyMonths = 0; continue; }
+    bd.emptyMonths = (bd.emptyMonths ?? 0) + 1;
+    if (bd.emptyMonths < FIRM.DOWNSIZE_MONTHS) continue;
+    bd.emptyMonths = 0;
+    if (bd.levels >= 2) downsizeLevel(ctx, b); else scrap(ctx, b);   // the last level goes: the building closes
   }
   const S = world.sites ?? [];
   for (let i = 0; i < S.length; i++) {
@@ -745,7 +761,7 @@ export function abandonSite(ctx, i) {
  * openVintage(ctx, i) -> building index. A finished site becomes a new building record (makeBuilding + initFirm,
  * vintage = week, book = site cost, its loan converted to a 520-week term loan of the building: kind 'term',
  * borrower BUILDING, start = week, weekly = principal / 520); the site's cash left goes to the building;
- * site.done = true. Upkeep starts (production). Reason 'finish' is written by investment.
+ * site.done = true. Production starts. Reason 'finish' is written by investment.
  */
 export function openVintage(ctx, i) {
   const { world, tables } = ctx;
@@ -851,7 +867,7 @@ function addLevels(ctx, i, k) {
     bd.purpose = site.purpose;
   }
   if (world.fiscal) {
-    bd.runCap = 1; bd.upkeepFund = 1; bd.profitMonth = 0;
+    bd.runCap = 1; bd.profitMonth = 0;
     if (stateOwnedRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;
   }
   if (key.heldBy != null) { bd.bankHeld = true; bd.heldBy = key.heldBy; bd.heldSince = world.week; }
@@ -932,34 +948,23 @@ export function scrap(ctx, b) {
   });
 }
 
-/** Wear that scraps a level: the capacity lost to wear reaches this share of one level (Raymond, 18 Dec 2026; was: 60% of the whole building). */
-export const WEAR_LEVEL = 0.60;
-
-/** wornLevel(tables, bd) -> true when a building with more than one level has lost WEAR_LEVEL of a level's capacity to wear (full tables only). */
-export function wornLevel(tables, bd) {
-  if (bd.plot || bd.closed || !((bd.levels ?? 0) >= 2)) return false;
-  const row = tables.buildings?.rows[tables.buildings.index?.get(bd.type)];
-  if (typeof row?.output === 'string') return false;   // the test model counts jobs, not levels
-  return (bd.built ?? bd.capacity) - bd.capacity >= WEAR_LEVEL - 1e-9;
-}
-
 /**
- * scrapLevel(ctx, b): one worn level of a building is scrapped (Raymond, 18 Dec 2026: the merged building wears level by level; the
- * whole building closes only when no level is left, scrap). levels - 1, built - 1; the worn level takes its wear with it (capacity
- * - (1 - wear of one level)); taken from the largest share (ties: the first), with its book. A share left with no level is dropped:
- * a treasury share's hole and loans go to its treasury, the loans of a private share are written off. Reason 'scrap_level'.
+ * downsizeLevel(ctx, b): one empty level of a building is removed (Victoria 3 auto-downsize; the whole building closes only when
+ * no level is left, scrap). levels - 1, built - 1, capacity - 1; taken from the largest share (ties: the first), with its book. A
+ * share left with no level is dropped: a treasury share's hole and loans go to its treasury, the loans of a private share are
+ * written off. Reason 'downsize'.
  */
-export function scrapLevel(ctx, b) {
+export function downsizeLevel(ctx, b) {
   const { world, tables } = ctx;
   const bd = world.buildings[b];
   const S = normShares(world, bd);
   reconcileCash(bd);
-  const lost = Math.max(0, (bd.built ?? bd.capacity) - bd.capacity), w = Math.min(lost, 1);
+  const empty = emptyLevels(bd);
   const multi = S.length > 1;
   let sh = S[0];
   for (const s of S) if (s.lv > sh.lv) sh = s;
   const lvBefore = bd.levels;
-  bd.capacity = Math.max(0, bd.capacity - (1 - w));
+  bd.capacity = Math.max(0, bd.capacity - 1);
   bd.built -= 1; bd.levels = lvBefore - 1;
   if (bd.moth > bd.capacity) bd.moth = bd.capacity;
   let written = 0;
@@ -982,8 +987,8 @@ export function scrapLevel(ctx, b) {
   const own = ownerOf(world, bd);
   ctx.reason({
     kind: 'default', actor: { type: own.type === HOLDER.TREASURY ? 'nation' : 'owners', id: nationId(tables, sh.id) },
-    act: 'scrap_level', target: { type: 'building', id: bd.id }, amount: written,
-    because: [{ factor: 'wear', value: lost }, { factor: 'levels', value: bd.levels }],
+    act: 'downsize', target: { type: 'building', id: bd.id }, amount: written,
+    because: [{ factor: 'empty_levels', value: empty }, { factor: 'levels', value: bd.levels }],
   });
 }
 
@@ -1012,7 +1017,7 @@ export function mergeInto(world, tables, keep, gone) {
   K.held = sumMap(K.held, G.held); K.inStock = sumMap(K.inStock, G.inStock); K.outAvg = sumMap(K.outAvg, G.outAvg);
   for (const f of ['revE', 'costE', 'sales']) if (typeof G[f] === 'number') K[f] = sumNum(K[f], G[f]);
   if (K.acct && G.acct) for (const f of Object.keys(G.acct)) K.acct[f] = sumNum(K.acct[f], G.acct[f]);
-  for (const f of ['profitMonth', 'coverMonth', 'lossMonth', 'decayMonth']) if (typeof G[f] === 'number') K[f] = sumNum(K[f], G[f]);
+  for (const f of ['profitMonth', 'coverMonth', 'lossMonth']) if (typeof G[f] === 'number') K[f] = sumNum(K[f], G[f]);
   K.cash += G.cash;
   K.opened = Math.min(K.opened ?? Infinity, G.opened ?? Infinity); if (!Number.isFinite(K.opened)) delete K.opened;
   for (const id of G.loanIds ?? []) { const l = loanById(world, id); if (l) l.bId = keep; }

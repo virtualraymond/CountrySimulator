@@ -45,20 +45,6 @@ test('E: 26 loss weeks no longer mothball (17 Dec 2026 closure rule); the loss w
   assert.equal(reasons.filter((r) => r.act === 'mothball').length, 0);
 });
 
-test('E: mothballed levels run 0, have no staff and wear at the idle rate (one week of the game)', async () => {
-  const { tables, sim, w } = await sim5();
-  runWeek(sim);
-  const b = idx(w, 't5_a1:mill'), bd = w.buildings[b], K = bd.capacity;
-  bd.moth = K / 2;
-  const m0 = bd.moth;
-  runWeek(sim);
-  assert.ok(bd.runPlan <= (K - m0) / K + 1e-12, `planned run ${bd.runPlan} <= open share ${(K - m0) / K}`);
-  assert.ok(bd.run <= (K - m0) / K + 1e-12);
-  assert.ok(Math.abs(bd.capStaff - (K - m0)) < 1e-9 * K, 'staff lines sized on the open levels');
-  assert.ok(bd.moth < m0 && bd.moth > 0.99 * m0, 'mothballed levels wear at the idle rate');
-  assert.ok(bd.moth <= bd.capacity);
-});
-
 test('E: reopenLevel gives back one level; the game reopens one a month with no return test (collapse B4)', async () => {
   const { tables, w } = await sim5();
   const b = idx(w, 't5_a1:mill'), bd = w.buildings[b];

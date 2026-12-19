@@ -64,7 +64,7 @@ export function staffNumbers(world, tables, bd) {
   for (let l = 0; l < lines.length; l++) {
     const f = lines[l].perCap * cap, e = same ? bd.emp[l] ?? 0 : 0;
     full += f; E += e; per.push({ E: e, full: f });
-    need += !on ? 0 : lines[l].up ? f * ru : f * Math.max(ru, KEEP);
+    need += !on ? 0 : f * Math.max(ru, KEEP);
   }
   return { E, need, full, per };
 }
@@ -181,9 +181,9 @@ function bmargin(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, args), bd = w.buildings[b];
   const sig = bd.plot ? null : signals(w, t, b), a = bd.acct ?? {};
   const lines = bd.plot ? [] : [info('rev', 'Sales, smoothed (about 4 weeks)', 'coin', bd.revE ?? 0, { unit: 'money' }),
-    info('cost', 'Costs, smoothed: wages, inputs, upkeep', 'wrench', bd.costE ?? 0, { unit: 'money' }),
+    info('cost', 'Costs, smoothed: wages and inputs', 'wrench', bd.costE ?? 0, { unit: 'money' }),
     info('rev_week', 'Sales this week', 'coin', a.revenue ?? 0, { unit: 'money' }),
-    info('cost_week', 'Costs this week', 'wrench', (a.wages ?? 0) + (a.inputs ?? 0) + (a.upkeep ?? 0), { unit: 'money' }),
+    info('cost_week', 'Costs this week', 'wrench', (a.wages ?? 0) + (a.inputs ?? 0), { unit: 'money' }),
     info('bands', `Bands: losing at ${Math.round(P10.M_CUT * 100)}% or less, hires at ${Math.round(P10.M_HIRE * 100)}%, raises wages at ${Math.round(P10.M_RAISE * 100)}%`, 'scales', null, { word: true })];
   return { id, title: `Margin: ${bName(bd, t)}`, icon: 'margin', unit: 'pct', value: sig ? sig.m : null, sum: false, lines,
     hint: plotNote(bd) ?? 'Before loan service and taxes.', links: bd.plot ? [] : [`bprofit:${bd.id}`, `bstaff:${bd.id}`] };

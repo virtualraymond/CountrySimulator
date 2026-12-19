@@ -2,7 +2,7 @@
 //
 // Building page (args.building): a hero row card (painted thumbnail with the level count, name, state link, status,
 // profit), the production-method tiles, the action medallions, then collapsible sections: profit ledger
-// (`bprofit:b`), use (`buse:b`), capacity with the worn part hatched ("−x%"), staff and pay (P10: `bWage`, `bMargin`,
+// (`bprofit:b`), use (`buse:b`), capacity, staff and pay (P10: `bWage`, `bMargin`,
 // `bReserve`, `bEmp` / `bNeed`, the `bstaff:b` outlook chip), goods held, method inputs and outputs,
 // loans, owners, and the same building type in your other states (nested rows).
 // Comparisons and plans retain the good and location of the originating report.
@@ -35,7 +35,6 @@ import { createPage } from './bpage.js';
 import { pmsOf, knownOf } from './bmodel.js';
 import { pmPlates } from '../kit/buildrow.js';
 import { kHeads } from './topbar.js';   // night 3: staff units (1 su = 1,000 workers) said as heads
-import { DECAY_MONTH, DECAY_MONTH_WORKS, isWorks } from '../../core/production.js';   // night 3: the idle wear rate (bible s.5)
 
 /** Sort keys of the registry (type rows, and the state rows inside an open type). */
 export const BR_SORT = Object.freeze({ name: (t) => t.name, sites: (t) => t.n, levels: (t) => t.levels, profit: (t) => t.pMax });
@@ -170,19 +169,9 @@ function methodTiles(t, item, known) {
 }
 
 /**
- * upkeepHtml(f) -> the share of its upkeep crew at work this week (core/labour/market.js upkeepFill; production.js decay: wear runs at
- * capacity x (1 - run x upkeepFill) x the type's rate, so missing upkeep wears a running building). Night 3.
- */
-export function upkeepHtml(f) {
-  if (!ok(f)) return notYet();
-  const t = f >= 0.95 ? '' : f >= 0.6 ? ' tn tn-warn' : ' tn tn-neg';
-  return `<span class="num${t}" title="share of its upkeep crew at work this week (the workers who keep it up); the unmanned share wears as if idle">${esc(pct(f))}</span>${f < 0.95 ? ' <small>short: wears faster</small>' : ''}`;
-}
-
-/**
  * holdBackHtml(tables, b, sid, d, A, i) -> priority 4: one advice strip "What holds this building back" built from the
  * explain entries already fetched (buse: input fills and throughput; bstaff: employed / needed) and the B arrays
- * (run, capacity lost to wear, profit). Each cause carries a button to the screen that can fix it. '' when nothing does.
+ * (run, profit). Each cause carries a button to the screen that can fix it. '' when nothing does.
  * Pure.
  */
 export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false) {
@@ -218,13 +207,8 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false
   else if (A.bStrike?.[i]) items.push(`<li>${icon('warning', { size: 14 })}<span><b class="tn-neg">On strike</b>: its workers have stopped work, so it makes nothing while it still pays wages and buys inputs. Strikes end on their own; calmer approvals and lower turmoil make them rarer.</span>${go('interests', {}, 'Interest Groups', 'scales')}</li>`);
   else if (ok(om) && om < 0.95 && A.bRun?.[i] > 0) items.push(`<li>${icon('warning', { size: 14 })}<span>Turmoil, laws or events cut its output to <b>${esc(pct(om))}</b>.</span>${go('interests', {}, 'Interest Groups', 'scales')}</li>`);
   const built = A.bBuilt?.[i], cap = A.bCap?.[i];
-  // scrapped (firms.scrap: shouldScrap, idle and worn under SCRAP_SHARE) sets capacity 0 and closed: say so, not "worn away by idle weeks"
-  if (A.bClosed?.[i]) items.push(`<li>${icon('cross', { size: 14 })}<span><b class="tn-neg">Scrapped</b>: closed for good (it wore down while idle). Its ${esc(num(built ?? 0, 0))} ${Math.round(built ?? 0) === 1 ? 'level stands' : 'levels stand'} empty and its loans were written off (the Log lists it under defaults).</span>${go('planner', { type: b.type, state: sid }, 'Build again here', 'shovel-rail')}</li>`);
-  // night 3: a running building short of upkeep crew wears too (production.decay: 1 - run x upkeepFill), not only idle weeks
-  const uf = A.bUpkFill?.[i], running = (A.bRun?.[i] ?? 0) > 0.05, upShort = ok(uf) && uf < 0.95 && running;
-  if (!A.bClosed?.[i] && ok(built) && built > 0 && ok(cap) && (built - cap) / built > 0.05 && upShort) items.push(`<li>${icon('wrench', { size: 14 })}<span><b>${esc(pct((built - cap) / built))}</b> of its capacity is worn away: it runs, but only <b>${esc(pct(uf))}</b> of its upkeep crew is at work, and the unmanned part wears it as if idle.</span>${go('workforce', {}, 'Workforce', 'worker')}</li>`);
-  else if (!A.bClosed?.[i] && upShort && uf < 0.6) items.push(`<li>${icon('wrench', { size: 14 })}<span>Only <b>${esc(pct(uf))}</b> of its upkeep crew is at work, so it wears while it runs.</span>${go('workforce', {}, 'Workforce', 'worker')}</li>`);
-  else if (!upShort && ok(built) && built > 0 && ok(cap) && (built - cap) / built > 0.05) items.push(`<li>${icon('wrench', { size: 14 })}<span><b>${esc(pct((built - cap) / built))}</b> of its capacity is worn away by idle weeks; running it again stops the wear.</span></li>`);
+  // closed (firms.scrap: the last empty level downsized, or bankrupt) sets capacity 0 and closed
+  if (A.bClosed?.[i]) items.push(`<li>${icon('cross', { size: 14 })}<span><b class="tn-neg">Closed</b>: its last level went unused for months and the building closed for good. Its ${esc(num(built ?? 0, 0))} ${Math.round(built ?? 0) === 1 ? 'level stands' : 'levels stand'} empty and its loans were written off (the Log lists it under defaults).</span>${go('planner', { type: b.type, state: sid }, 'Build again here', 'shovel-rail')}</li>`);
   const prof = A.bProfit?.[i];
   if (ok(prof) && prof < 0) items.push(`<li>${icon('coin', { size: 14 })}<span>It made a <b class="tn-neg">loss</b> of ${esc(money(-prof))} this week.</span>${b.method ? `<button type="button" class="gbtn" data-jump-sect="method">${icon('gear-run', { size: 14 })}Compare production methods</button>` : ''}</li>`);
   if (!items.length) return '';
@@ -232,15 +216,19 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false
 }
 
 /**
- * nudgeBtns(nu, me, typeLabel) -> priority 4 (screens bible s.5 "subsidise; guarantee return"): buttons for the
- * subsidy on this building type (full: the treasury covers its losses) and a return guarantee on this building, or to cancel them; nothing
- * for another nation's building or a state-owned one. nu = the building detail's nudges block. Pure.
+ * nudgeBtns(nu, me, typeLabel) -> priority 4 (screens bible s.5 "subsidise; guarantee return"): a Subsidise / Stop subsidy button for THIS
+ * building (any owner: the treasury covers its loss, as Victoria 3's per-building subsidy) and, for a private building, a return guarantee, or
+ * to cancel them; nothing for another nation's building, a plot or a closed one. nu = the building detail's nudges block. Pure.
  */
 export function nudgeBtns(nu, me, typeLabel) {
-  if (!nu || nu.nation !== me || !nu.private) return '';
+  if (!nu || nu.nation !== me) return '';
   const b = (attrs, ic, label, title = '') => `<button type="button" class="gbtn"${title ? ` title="${esc(title)}"` : ''} ${attrs}>${icon(ic, { size: 15 })}${esc(label)}</button>`;
-  const sub = nu.subsidy?.on ? b(`data-nudge="unsubsidy"`, 'coin', `Stop subsidy${nu.subsidy.carrier ? ' (on by default)' : ''}`, `The treasury covers every private ${typeLabel}'s losses each week, so it keeps its staff and wages. Booked on the Subsidies spending line. Press to stop.`)
-    : b(`data-nudge="subsidy"`, 'coin', `Subsidise ${typeLabel}`, `The treasury covers this building type's losses each week, so it keeps its staff and wages. Booked on the Subsidies spending line.`);
+  const why = "The treasury covers this building's loss each week, so it keeps its staff and wages. Booked on Subsidies.";
+  const paid = nu.subsidy?.paid > 0 ? ` Last week it paid ${money(nu.subsidy.paid)}.` : '';
+  const sub = nu.subsidy?.eligible === false ? ''
+    : nu.subsidy?.on ? b(`data-nudge="unsubsidy"`, 'coin', `Stop subsidy${nu.subsidy.paid > 0 ? ` (paid ${money(nu.subsidy.paid)} last week)` : ''}`, `${why}${paid} Press to stop.${nu.subsidy.carrier ? ' Wagon yards, railways and ports start subsidised.' : ''}`)
+    : b(`data-nudge="subsidy"`, 'coin', 'Subsidise', why);
+  if (!nu.private) return sub;
   const gua = nu.guarantee ? b(`data-nudge-cancel="${esc(String(nu.guarantee.id))}" data-nudge-what="the return guarantee"`, 'shield', 'Stop guarantee')
     : b(`data-nudge="guarantee"`, 'shield', `Guarantee a ${pct(nu.guaranteeReturn)} return`, `For ${num(nu.guaranteeYears)} years the treasury tops up the owners' return to ${pct(nu.guaranteeReturn)} a year of the book value when profit falls short.`);
   return sub + gua;
@@ -281,7 +269,7 @@ export function levelsHtml(lv) {
     const dis = !!(why || off);
     return `<button type="button" class="gbtn" data-set-idle="${op}"${dis ? ` disabled title="${esc(why || reason)}"` : ''}>${icon(ic, { size: 14 })}${label}</button>`;
   };
-  return `<div class="bd-levels"><p>${icon('gear-run')}<b>${esc(num(lv.levels ?? Math.round(lv1b(total))))}</b> levels · <b>${lv1(lv.idle)}</b> idle · staffing <b>${esc(pct(lv.staffing ?? 1))}</b> <small>(open levels keep their staff and upkeep; how hard they run is shown under Wear while idle)</small></p>`
+  return `<div class="bd-levels"><p>${icon('gear-run')}<b>${esc(num(lv.levels ?? Math.round(lv1b(total))))}</b> levels · <b>${lv1(lv.idle)}</b> idle · staffing <b>${esc(pct(lv.staffing ?? 1))}</b> <small>(open levels keep their staff; how hard they run is shown under Idle)</small></p>`
     + (lv.hold ? `<p>${icon('lock')}Held idle by you: owners will not reopen it.</p>` : '')
     + `<div class="bd-levels-b">${btn('idle', 'Idle one level', 'gear-idle', nothingOpen, 'no level is open')}${btn('open', 'Reopen one level', 'gear-run', nothingIdle, 'nothing is idle')}</div>`
     + (why ? `<p class="na">${icon('ig')}${esc(why.charAt(0).toUpperCase() + why.slice(1))}.</p>` : '') + `</div>`;
@@ -318,9 +306,8 @@ export function methodCardsHtml(mc, tables, bd, pending = null) {
       + `<div class="mc-r"><span class="mc-k">${icon('crate', { size: 13 })}Makes</span><span>${outs}</span></div>`
       + `<div class="mc-r"><span class="mc-k">${icon('trade', { size: 13 })}Uses</span><span>${ins}</span></div>`
       + `<div class="mc-r"><span class="mc-k">${icon('worker', { size: 13 })}Staff</span><span>${staff}</span></div>`
-      + (Object.keys(c.upkeepStaff ?? {}).length ? `<div class="mc-r"><span class="mc-k" title="upkeep crew: workers who keep it up; unmanned, it wears as if idle">${icon('wrench', { size: 13 })}Upkeep</span><span>${Object.entries(c.upkeepStaff).map(([p, q]) => `<span class="mc-st">${icon('worker', { size: 13 })}${esc(PROF_NAME(tables, p))} <b>${esc(kHeads(q))}</b></span>`).join('')}</span></div>` : '')
       + (replaced || added ? `<div class="mc-r"><span class="mc-k"></span><span>${replaced}${added}</span></div>` : '')
-      + `<div class="mc-p" title="revenue ${esc(money(c.revenue))} − inputs ${esc(money(c.inputCost))} − wages ${esc(money(c.wages))} − upkeep ${esc(money(c.upkeep ?? 0))}, at full run and today's local prices">`
+      + `<div class="mc-p" title="revenue ${esc(money(c.revenue))} − inputs ${esc(money(c.inputCost))} − wages ${esc(money(c.wages))}, at full run and today's local prices">`
       + `${icon('coin', { size: 14 })}<span class="num${c.profit < 0 ? ' tn-neg' : ''}">${esc(money(c.profit))}</span><small>a week</small>`
       + (c.current ? '' : `<span class="num mc-d ${tone}">${signed(money, dP) === '±0' ? '' : dP >= 0 ? '▲ ' : '▼ '}${esc(signed(money, dP))}</span>`) + `</div>`
       + (c.current ? (ok(c.rampMonths) ? `<div class="mc-cost"><span title="Months a switch to this method would take to reach full output at the nation's know-how">${icon('timer', { size: 13 })}Learning ramp if switched to: <b>${esc(num(c.rampMonths, 1))} months</b></span></div>` : '') : methodCostHtml(c, (g) => g.replace(/^service:/, ''))) + `</div>`;
@@ -333,7 +320,7 @@ function statusMark(it) {
   if (it.closed) return chip('neg', 'closed', { icon: 'cross' });
   const out = [];
   if (it.mothballed) out.push(chip('info', 'mothballed', { icon: 'gear-idle' }));
-  if (ok(it.run) && it.run < 1 && (it.levels ?? 0) > 0) out.push(chip('warn', `idle ${pct(1 - it.run)}`, { icon: 'timer', explain: `decay:${it.id}` }));
+  if (ok(it.run) && it.run < 1 && (it.levels ?? 0) > 0) out.push(chip('warn', `idle ${pct(1 - it.run)}`, { icon: 'timer', explain: `buse:${it.id}` }));
   if (it.short) out.push(chip('warn', 'short', { icon: 'gear-short', explain: `buse:${it.id}` }));
   if (it.strike) out.push(chip('neg', 'strike', { icon: 'warning', title: 'on strike: makes nothing' }));
   return out.join('');
@@ -446,7 +433,7 @@ export function supplyHtml(store, tables, me, i, mc = null) {
   return `<table class="kt bd-sup"><thead><tr><th ${sortAttrs('bd-sup', 'good', supSort, 'Good')}>Good${sortMark(supSort, 'good')}</th><th class="n" ${sortAttrs('bd-sup', 'qty', supSort, 'A week')}>A week${sortMark(supSort, 'qty')}</th><th class="n" ${sortAttrs('bd-sup', 'price', supSort, 'Price here')}>Price here${sortMark(supSort, 'price')}</th><th class="n" ${sortAttrs('bd-sup', 'value', supSort, 'Value')}>Value${sortMark(supSort, 'value')}</th><th>At home</th><th></th></tr></thead><tbody>`
     + block('inputs', 'input', 'Inputs', 'At home: the building types that make this input (your sites). Click one to see where, and whether to build more.')
     + block('outputs', 'output', 'Outputs', 'At home: the building types that use this output (your sites): your own customers.')
-    + `</tbody></table><p class="na">${icon('info')}Amounts at a full run of ${card ? 'its capacity today (after wear), as the production method card' : `${esc(num(levels, 1))} level${levels === 1 ? '' : 's'}`}; prices in ${esc(stateName(tables, sid))}.</p>`;
+    + `</tbody></table><p class="na">${icon('info')}Amounts at a full run of ${card ? 'its capacity today, as the production method card' : `${esc(num(levels, 1))} level${levels === 1 ? '' : 's'}`}; prices in ${esc(stateName(tables, sid))}.</p>`;
 }
 
 /** buildingIndex(store, args, me) -> index in lists.buildings (B axis); default: first building in an own state. */
@@ -465,14 +452,14 @@ export function buildingIndex(store, args, me) {
   return own >= 0 ? own : list.length ? 0 : -1;
 }
 
-/** idleChip(A, i, bid) -> idle share > 0 ⇒ --warn "idle" + timer (decay explain); closed / mothballed words. */
+/** idleChip(A, i, bid) -> idle share > 0 ⇒ --warn "idle" + timer (use explain); closed / mothballed words. */
 export function idleChip(A, i, bid) {
   if (A.bClosed?.[i]) return chip('neg', 'closed', { icon: 'cross' });
   const run = A.bRun?.[i];
   const parts = [];
   if (A.bMothballed?.[i]) parts.push(chip('info', 'mothballed', { icon: 'gear-idle' }));
   if (A.bStrike?.[i]) parts.push(chip('neg', 'on strike', { icon: 'warning', title: 'its workers have stopped work: it makes nothing' }));
-  if (ok(run) && run < 1 && (A.bBuilt?.[i] ?? 0) > 0) parts.push(chip('warn', `idle ${pct(1 - run)}`, { icon: 'timer', explain: `decay:${bid}`, title: 'idle capacity wears out: see the decay ledger' }));
+  if (ok(run) && run < 1 && (A.bBuilt?.[i] ?? 0) > 0) parts.push(chip('warn', `idle ${pct(1 - run)}`, { icon: 'timer', explain: `buse:${bid}`, title: 'idle levels: six months with a level empty and it is downsized (Victoria 3)' }));
   return parts.join(' ') || chip('pos', 'running', { icon: 'gear-run' });
 }
 
@@ -520,13 +507,12 @@ export function headerHtml(store, tables, i) {
     + `<span class="bd-big"><span class="num">${esc(ok(A.bCash?.[i]) ? money(A.bCash[i]) : '—')}</span><small>cash</small></span></div></div></div>`;
 }
 
-/** pageHtml(store, tables, me, i, d) -> the page body. d = { rec, bprofit, buse, decay, bstaff } (detail replies; any may be null). */
+/** pageHtml(store, tables, me, i, d) -> the page body. d = { rec, bprofit, buse, bstaff } (detail replies; any may be null). */
 export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const b = store.lists.buildings[i], A = store.snap?.arrays ?? {}, bid = b.id;
   const shut = ui.shut ?? new Set();
   const rec = d.rec && !d.rec.error ? d.rec : null;
   const built = A.bBuilt?.[i], cap = A.bCap?.[i];
-  const lost = ok(built) && built > 0 && ok(cap) ? Math.max(0, built - cap) / built : null;
   const sect = (key, ic, title, body, extra = '') => `<div class="bd-sect${shut.has(key) ? ' shut' : ''}"><button type="button" class="sect-h br-sh" data-toggle-sect="${key}" aria-expanded="${!shut.has(key)}"><span class="chev">${shut.has(key) ? '›' : '⌄'}</span>${icon(ic, { size: 16 })}${esc(title)}${extra}</button><div class="bd-in">${body}</div></div>`;
   // A site plan does not imply a transfer of ownership.
   const model = registryModel(store, tables, me, { state: b.state });
@@ -543,17 +529,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const kv = (ic, label, html) => `<div class="bd-kv">${icon(ic)}<span>${esc(label)}</span>${html}</div>`;
   const capBlock = `${capacityBar(cap, built)}`
     + kv('gear-run', 'Built', value(built, 'qty', { icon: 'gear-run' }))
-    + kv('wrench', 'Lost to wear', lost == null ? notYet() : lost > 0 && /[1-9]/.test(pct(lost)) ? `<span class="num tn tn-warn">${icon('wrench')}${MINUS}${esc(pct(lost))}</span>` : `<span class="num">±0</span>`)
-    + kv('timer', 'Wear while idle', idleChip(A, i, bid))
-    // bible s.5 "a decay timer ('losing 0.4% of capacity a month; −5% a year if still idle'; railways 0.25%)" (production.js)
-    + (() => {
-      const run = A.bRun?.[i], row = tables?.buildings?.rows?.find((x) => x.id === b.type);
-      if (b.plot || !row || !ok(run) || !(run < 1) || !((A.bBuilt?.[i] ?? 0) > 0)) return '';
-      const mo = isWorks(row) ? DECAY_MONTH_WORKS : DECAY_MONTH, yr = 1 - (1 - mo) ** 12;
-      return kv('timer', 'Idle wear', `<span class="num tn tn-warn" title="only the idle share wears; running capacity is kept up by its upkeep">${icon('wrench')}${MINUS}${esc(pct(mo))} a month <small>(${MINUS}${esc(pct(yr))} a year while idle)</small></span>`);
-    })()
-    + kv('wrench', 'Lost this month', value(A.bDecay?.[i], 'qty', { icon: 'wrench', explain: `decay:${bid}` }))
-    + (b.plot ? '' : kv('wrench', 'Upkeep crew present', upkeepHtml(A.bUpkFill?.[i])));
+    + kv('timer', 'Idle', idleChip(A, i, bid));
   // staff: the P1 staff fill; P10 per-building wage, margin, reserve, employed / needed and the hiring / lay-off outlook
   const p10 = !!A.bWage && !b.plot;
   const fill = ok(A.bEmp?.[i]) && ok(A.bNeed?.[i]) && A.bNeed[i] > 0 ? Math.min(1, A.bEmp[i] / A.bNeed[i]) : null;

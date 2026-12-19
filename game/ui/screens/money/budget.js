@@ -27,7 +27,7 @@ export const LINES = Object.freeze([
   ['police', 'Police', 'shield'], ['subsidies', 'Subsidies', 'coin'], ['infra', 'Infrastructure', 'rail'],
   ['state_works', 'Government construction', 'building'], ['relief', 'Welfare', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
   ['interest', 'Interest on bonds', 'scroll'], ['repay', 'Debt repayment', 'scroll'],
-  ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Export subsidies', 'push-arrow'],
+  ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Subventions', 'push-arrow'],
   ['politics', 'Politics: campaigns, patronage, press, settlements', 'scroll'], ['buyout', 'Buy-out of private owners', 'building'],
   ['assisted_passage', 'Assisted passage fares', 'ship'], ['bank_rescue', 'Bank rescues', 'broken-bank'], ['licences', 'Patent licences', 'book']]);
 /** Obligation lines (no slider), from this index of LINES: what sets each. */
@@ -277,9 +277,8 @@ export function revenueSection(m, taxes, tIn) {
 
 /**
  * lineEffect(k, f) -> { text, tone } plain words for what level f does (bible s.9.1 "one plain-words effect"), from the
- * engine rules: core/fiscal/budget.js runCaps (admin / education / health run at most f; infra upkeep f), payBonus
- * (f > 1: (f - 1) x wages as a pay bonus), infraDecay (f < 1: capacity x 0.004 x (1 - f) a month; rail, port, works
- * 0.0025), payRelief (f x the relief owed), research.js (speed 0.5 + 0.5 x min(1, f)). Police and Subsidies: no engine
+ * engine rules: core/fiscal/budget.js runCaps (admin / education / health and public infrastructure run at most f), payBonus
+ * (f > 1: (f - 1) x wages as a pay bonus), payRelief (f x the relief owed), research.js (speed 0.5 + 0.5 x min(1, f)). Police and Subsidies: no engine
  * rule reads their level yet (reported to the owner). Pure.
  */
 export function lineEffect(k, f) {

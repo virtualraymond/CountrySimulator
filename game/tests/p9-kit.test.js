@@ -46,14 +46,14 @@ test('K2: exact-sum display: no rounding line when the shown parts add up; a nam
 });
 
 test('K3: every kind/act in C1 s.6, C2 s.6, C3 s.8 has a template; unknown records never blank', () => {
-  const need = ['produce.cut', 'produce.raise', 'produce.short', 'produce.supplied', 'decay.decay', 'finance.cover', 'price.ceiling',
+  const need = ['produce.cut', 'produce.raise', 'produce.short', 'produce.supplied', 'finance.cover', 'price.ceiling',
     'price.floor', 'price.normal', 'ration.ration',
     'trade.route', 'trade.drop', 'trade.start', 'trade.stop', 'trade.raise', 'trade.cut', 'trade.blocked', 'trade.no_cash', 'trade.cash_ok',
     'finance.guarantee', 'trade.sell_overseas', 'trade.buy_overseas', 'overseas.glut', 'overseas.normal', 'overseas.thin_purse',
     'overseas.barter', 'freight.full', 'freight.free',
     'lend.loan', 'lend.call', 'lend.resume', 'bank.phase', 'bank.panic', 'bank.calm', 'bank.contagion', 'bank.fail', 'bank.recap',
     'bank.run', 'bank.return', 'bank.crisis', 'invest.build', 'invest.shrink', 'invest.hold', 'invest.finish', 'invest.stall',
-    'invest.resume', 'invest.abandon', 'default.missed', 'default.bankrupt', 'default.sold', 'default.foreclose', 'default.mothball', 'default.scrap',
+    'invest.resume', 'invest.abandon', 'default.missed', 'default.bankrupt', 'default.sold', 'default.foreclose', 'default.mothball', 'default.scrap', 'default.downsize',
     'central.rate', 'central.limit', 'central.lolr', 'central.lolr_repaid', 'bond.issue', 'bond.reschedule',
     'bond.partial_default', 'bond.default', 'fx.era', 'fx.float'];
   for (const k of need) {
@@ -107,7 +107,7 @@ test('chips: absent values show — + lock "not yet" (R8); toned values carry th
   assert.throws(() => value(0.1, 'pct', { tone: 'neg' }), /icon, a sign or a word/);
   assert.match(value(0.1, 'pct', { tone: 'neg', arrow: '▼' }), /▼/);
   assert.match(delta(110, 100), /▲/);
-  assert.match(capacityBar(90, 100), /worn/);
+  assert.match(capacityBar(100, 100), /capacity 100 of 100 built/);
   assert.ok(!BAD.test(table({ cols: [{ key: 'a', label: 'A' }], rows: [] })));
   assert.match(spark([1, null, 3, 2]), /<path/);
 });

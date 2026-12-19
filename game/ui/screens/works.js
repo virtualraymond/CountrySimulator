@@ -1,6 +1,7 @@
-// Construction queue (Victoria 3's): every project in your states in one place. Government sites under way, then the waiting
-// queue (move up / down, cancel: state_build_move / state_build_cancel, as Construction does), then private sites under way.
-// Reads the worksQueue detail (worker/works-queue.js), refreshed each week.
+// Construction queue in Victoria 3's form (its gui/construction_queue.gui): header with the time the queue takes, what
+// construction costs this week, points used / made, a Government / Private funding filter with Clear queue, then one numbered
+// 40px row per project: building icon, a progress bar carrying "Building in State", points a week and weeks left, and move up /
+// move down / cancel on government rows (state_build_move / state_build_cancel). Reads worksQueue (worker/works-queue.js) weekly.
 import { esc } from '../kit/html.js';
 import { num, pct, money } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
@@ -17,11 +18,6 @@ export const id = 'works';
 const typeName = (tables, type) => tables?.buildings?.rows?.find(b => b.id === type)?.name ?? type;
 const open = (name, screen, args = {}) =>
   `<button type="button" class="lnk" data-open="${screen}" data-args="${esc(JSON.stringify(args))}">${esc(name)}</button>`;
-
-const bLink = (tables, type, state) =>   // the building of this type in this state: its page, or its "being built" card in the state (kit/buildlink.js)
-  `<button type="button" class="lnk" data-at-type="${esc(type)}" data-at-state="${esc(state)}" title="Open this building">${esc(typeName(tables, type))}</button>`;
-
-const tile = (ic, big, label, title) => `<div class="wk-tile" title="${esc(title)}">${icon(ic, { size: 22 })}<b>${big}</b><span>${esc(label)}</span></div>`;
 
 const p1 = (x) => (Math.round(x * 10) / 10).toLocaleString();
 
@@ -44,19 +40,6 @@ function effLine(tables, e) {
   const lost = e.full * e.run * (1 - e.input);
   const names = e.shorts.slice(0, 3).map((x) => `${goodName(tables, x.good)} ${pct(x.fill)}`).join(', ');
   return `<p class="wk-eff" title="${esc(effTitle(tables, e))}">${icon('warning', { size: 13 })}Construction at ${pct(e.made / e.full)}: short of ${esc(names)} delivered, −${p1(lost)} points a week for every project in the queue.</p>`;
-}
-
-/** pointsLine(q) -> points the nation makes a week against the points every project still needs, and the order that closes the
- *  gap: construction sector levels, queued first (a level ordered at the end would wait behind everything it is meant to speed up). */
-function pointsLine(q) {
-  const p = q.points;
-  if (!p || !(p.queued > 0.05)) return '';
-  const slow = p.weeks == null || p.weeks > 52;
-  const tip = `Every project under way or waiting, government and private, still needs ${p1(p.queued)} construction points in all.\n`
-    + `The nation makes ${p1(p.made)} a week, so the whole queue takes ${p.weeks == null ? 'for ever' : 'about ' + num(p.weeks) + ' weeks'} at this pace.\n`
-    + 'More construction sector levels make more points a week. The button orders one level in your best state and puts it first in the queue.';
-  return `<p class="wk-pts${slow ? ' slow' : ''}" title="${esc(tip)}">${icon(slow ? 'warning' : 'crane', { size: 14 })}<span><b>${p1(p.made)}</b> points made a week · <b>${p1(p.queued)}</b> queued · ${p.weeks == null ? 'nothing is being built' : `about <b>${num(p.weeks)}</b> weeks for the whole queue`}</span>
-    <button type="button" data-build-direct="${directArgs('construction', null, 1, true)}" title="Order one construction sector level, first in the queue: more points a week for every project">${icon('crane', { size: 13 })}Build construction sector</button></p>`;
 }
 
 /** sectorsHtml(tables, e, isOpen) -> Victoria 3's construction sector breakdown under the points: a toggle line, then one row
@@ -116,103 +99,139 @@ function barTitle(tables, s, e) {
 
 const PAYER = { treasury: 'the treasury (government)', owners: 'its private owners (their cash and loan)', bank: 'the bank that took it over' };
 
-/** costLine(s) -> a project's cost: the whole of it (paid + still to pay at today's prices), what is paid, this week, and who pays. */
-function costLine(s) {
+/** costText(s) -> a project's cost for its hover text: the whole of it, what is paid, still to pay, this week, and who pays. */
+function costText(s) {
   const c = s.cost;
   if (!c) return '';
-  const total = c.paid + c.left;
-  const tip = `Cost of this project: about ${money(total)} in all.\nPaid so far: ${money(c.paid)} (construction points and materials).\n`
-    + `Still to pay: about ${money(c.left)} at today's prices (points still to build at their cost, materials not yet delivered).\n`
-    + `This week: ${money(c.week)}.\nPaid by ${PAYER[c.payer] ?? c.payer}.`;
-  return `<span class="wk-cost" title="${esc(tip)}">${icon('coin', { size: 13 })}<b>${esc(money(total))}</b> cost · ${esc(money(c.paid))} paid · ${esc(money(c.left))} to go`
-    + ` · ${esc(money(c.week))} this week<i class="wk-who ${esc(c.payer)}">${c.payer === 'treasury' ? 'Government' : c.payer === 'bank' ? 'Bank' : 'Private'}</i></span>`;
+  return `Cost: about ${money(c.paid + c.left)} in all. Paid so far: ${money(c.paid)} (construction points and materials).\n`
+    + `Still to pay: about ${money(c.left)} at today's prices. This week: ${money(c.week)}. Paid by ${PAYER[c.payer] ?? c.payer}.`;
 }
 
-/** spendHtml(q) -> who pays for construction: this week, paid so far and still to pay, government and private side by side. */
-function spendHtml(q) {
+/** poolHtml(q) -> Victoria 3's strip above the queue: what private and government construction pay this week (hover: the rest). */
+function poolHtml(q) {
   const sp = q.spend;
   if (!sp) return '';
-  const col = (k, name, who, x) => `<div class="wk-sp ${k}" title="${esc(`${name} construction is paid by ${who}. This week: ${money(x.week)}. Paid so far on the projects now under way: ${money(x.paid)}. Still to pay to finish them, at today's prices: about ${money(x.left)}.`)}">
-      <h4>${esc(name)} <small>${esc(who)}</small></h4>
-      <div><b>${esc(money(x.week))}</b><span>this week</span></div><div><b>${esc(money(x.left))}</b><span>to finish</span></div><div><b>${esc(money(x.paid + x.left))}</b><span>total cost</span></div></div>`;
-  return `<div class="wk-spend">${col('gov', 'Government', 'the treasury', sp.gov)}${col('priv', 'Private', 'owners and their loans', sp.priv)}</div>`;
+  const half = (k, name, who, x) => `<span class="wk-pl ${k}" title="${esc(`${name} construction is paid by ${who}.\nThis week: ${money(x.week)}.\nPaid so far on the projects now under way: ${money(x.paid)}.\nStill to pay to finish them, at today's prices: about ${money(x.left)} (${money(x.paid + x.left)} in all).`)}">`
+    + `${icon(k === 'gov' ? 'crown' : 'money', { size: 14 })}${esc(name)}: <b>${esc(money(x.week))}</b> <small>this week · ${esc(money(x.left))} to finish</small></span>`;
+  return `<div class="wk-pool">${half('priv', 'Private', 'owners and their loans', sp.priv)}${half('gov', 'Government', 'the treasury', sp.gov)}</div>`;
 }
 
-/** siteRow(tables, s, busy, e) -> one project under way: icon, building, state, levels, progress bar, time left or stalled. */
-function siteRow(tables, s, busy, e = null) {
-  const shorts = (s.shortages ?? []).map(g => goodName(tables, g));
-  const needs = (s.needs ?? []).map(g => goodName(tables, g));
+/** consHtml(tables, q, view) -> the construction line: points used of points made a week (Victoria 3's used/base), pause, and
+ *  the order that adds points: construction sector levels, queued first (a level ordered last would wait behind what it speeds up). */
+function consHtml(tables, q, view) {
+  const e = q.eff, p = q.points;
+  const paused = view.pend?.paused ?? !!q.paused;
+  const pz = paused ? 'Resume: waiting projects start again and sites are paid' : 'Pause government construction: no new starts and no payments to government sites (they stall once their cash runs out). Nothing is lost.';
+  return `<div class="wk-cons${paused ? ' on' : ''}">
+    <span class="wk-cp" title="${esc(e ? effTitle(tables, e) : 'Construction points')}">${icon('crane', { size: 16 })}Construction <b>${e ? p1(e.used) : '—'}</b> / <b>${e ? p1(e.made) : '—'}</b></span>
+    <button type="button" data-build-direct="${directArgs('construction', null, 1, true)}" title="Order one construction sector level, first in the queue: more points a week for every project">${icon('crane', { size: 13 })}Build construction sector</button>
+    <button type="button" class="wk-pz" data-wpause="${paused ? 0 : 1}" title="${esc(pz)}">${icon(paused ? 'play' : 'pause', { size: 14 })}${paused ? 'Resume' : 'Pause'}</button>
+    ${paused ? `<span class="wk-warn">${icon('pause', { size: 13 })}Government construction is paused${view.pend && 'paused' in view.pend ? ' (from next week)' : ''}.</span>` : ''}
+    ${p && p.queued > 0.05 && (p.weeks == null || p.weeks > 52) ? `<span class="wk-warn">${icon('warning', { size: 13 })}${p.weeks == null ? 'Nothing is being built' : `About ${num(p.weeks)} weeks for the whole queue`}: build construction sector levels to build faster.</span>` : ''}</div>`;
+}
+
+/** etaHtml(q) -> the header's right text (Victoria 3's estimated construction time): weeks left in the whole queue. */
+function etaHtml(q) {
+  const p = q.points;
+  if (!p || !(p.queued > 0.05)) return '';
+  const tip = `Estimated construction time\nEvery project under way or waiting, government and private, still needs ${p1(p.queued)} construction points.\n`
+    + `The nation makes ${p1(p.made)} a week, so the whole queue takes ${p.weeks == null ? 'for ever' : 'about ' + num(p.weeks) + ' weeks'} at this pace.`;
+  return `<span class="wk-eta${p.weeks == null || p.weeks > 52 ? ' slow' : ''}" title="${esc(tip)}">${icon('timer', { size: 14 })}${p.weeks == null ? '—' : `~${num(p.weeks)} weeks`}</span>`;
+}
+
+const ctl = (data, k, dir, title, dis) => `<button type="button" data-${data}="${k}"${dir ? ` data-dir="${dir}"` : ''} title="${esc(title)}"${dis ? ' disabled' : ''}>${icon(dir === 'up' ? 'up-arrow' : dir === 'down' ? 'down-arrow' : 'cross', { size: 13 })}</button>`;
+const PRIV_TIP = 'Private construction\nThis queue item is funded by private owners and cannot be cancelled or reprioritized.';
+const SITE_TIP = 'Already under construction: it keeps its place at the top of the queue.';
+
+/** item(...) -> one Victoria 3 queue row: place, building icon, a progress bar
+ *  carrying "Building in State" and its points a week and weeks left, then the controls. */
+const item = (n, type, state, tables, f, cls, nameHtml, right, tip, ctls) => `<li class="wk-r ${cls}">
+    <span class="wk-no">#${num(n)}</span>
+    <button type="button" class="wk-ic" data-at-type="${esc(type)}" data-at-state="${esc(state)}" title="Open this building">${icon(buildingIcon(type), { size: 28 })}</button>
+    <span class="wk-pb" title="${esc(tip)}"><i style="width:${(f * 100).toFixed(0)}%"></i><span class="wk-nm">${nameHtml}</span><span class="wk-rt">${right}</span></span>
+    <span class="wk-ctl">${ctls}</span></li>`;
+
+const inState = (tables, type, state) => `${esc(typeName(tables, type))} in ${esc(stateName(tables, state))}`;
+
+/** siteRow(tables, s, n, busy, e) -> a project under way: its bar is the level at the front; right side points this week and weeks left. */
+function siteRow(tables, s, n, busy, e = null) {
+  const shorts = (s.shortages ?? []).map(g => goodName(tables, g)), needs = (s.needs ?? []).map(g => goodName(tables, g));
   const stall = !s.waiting && (s.stalled || shorts.length || needs.length);
-  const status = stall
-    ? (() => { const m = shorts.length ? shorts : needs; return `<span class="wk-stall" title="${esc(m.length ? 'Waiting for ' + m.join(', ') : 'Work has stopped')}">${icon('warning', { size: 13 })}${m.length ? 'materials: ' + esc(m.slice(0, 2).join(', ')) + (m.length > 2 ? '…' : '') : 'stalled'}</span>`; })()
-    : s.waiting ? `<span class="wk-dim" title="Construction points are national and go to the queue from the top; this project gets them once those above it are served">${icon('timer', { size: 13 })}waiting for points</span>`
-    : s.weeksLeft != null ? `<span>${icon('timer', { size: 13 })}${num(s.weeksLeft)} wk left</span>` : '<span class="wk-dim">—</span>';
   const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
-  return `<li class="wk-r">${icon(buildingIcon(s.type), { size: 24 })}
-    <span class="wk-n">${bLink(tables, s.type, s.state)} · ${open(stateName(tables, s.state), 'state', { state: s.state, tab: 'buildings' })} × ${num(s.all ?? s.size)}${s.all > s.size ? ` <span class="wk-dim" title="Levels open one by one: each finished level already runs">${icon('gear-run', { size: 12 })}${num(s.all - s.size)} running</span>` : ''}${s.size > 1 && !(s.all > s.size) ? ` <span class="wk-dim" title="Each level is its own construction and opens when it is built. The bar shows the level at the front.">${icon('crane', { size: 12 })}${num(s.active ?? 0)} building · ${num(s.size - (s.active ?? 0))} waiting</span>` : ''}</span>
-    <span class="wk-bar${stall ? ' stall' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}" title="${esc(barTitle(tables, s, e))}"><i style="width:${(f * 100).toFixed(0)}%"></i></span>
-    <span class="wk-pc" title="${esc(barTitle(tables, s, e))}">${s.work == null ? '—' : pct(f) + (s.size > 1 ? ' next level' : ' built')}</span>${status}
-    ${s.cancel ? `<span class="wk-act">${siteCancelButton(s, busy)}</span>` : ''}${costLine(s)}</li>`;
+  const levels = (s.all ?? s.size) > 1 ? ` <small>× ${num(s.all ?? s.size)}${s.all > s.size ? ` · ${num(s.all - s.size)} running` : s.size > 1 ? ` · ${num(s.active ?? 0)} building · ${num(s.size - (s.active ?? 0))} waiting` : ''}</small>` : '';
+  const m = shorts.length ? shorts : needs;
+  const right = stall ? `<span class="wk-bad">${icon('warning', { size: 13 })}${m.length ? 'Materials' : 'Stalled'}</span>`
+    : s.waiting ? '<span class="wk-dim">Queued</span>'
+    : `<span class="wk-al">${icon('crane', { size: 13 })}${p1(s.cp?.got ?? 0)}</span><span class="wk-wl">${s.weeksLeft != null ? `${num(s.weeksLeft)} wk` : '—'}</span>`;
+  const tip = `${typeName(tables, s.type)} in ${stateName(tables, s.state)}: ${s.work == null ? '' : pct(f) + (s.size > 1 ? ' of the next level built' : ' built')}\n`
+    + (stall ? (m.length ? `Waiting for materials: ${m.join(', ')}.\n` : 'Work has stopped.\n') : '')
+    + `${barTitle(tables, s, e)}${s.cost ? '\n\n' + costText(s) : ''}`;
+  const cls = `${s.public ? 'gov' : 'priv'}${stall ? ' stall' : s.waiting ? ' wait' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}`;
+  const ctls = s.public
+    ? `${ctl('qmove-site', 0, 'up', SITE_TIP, true)}${ctl('qmove-site', 0, 'down', SITE_TIP, true)}${siteCancelButton(s, busy, true)}`
+    : `<span class="wk-own" title="${esc(PRIV_TIP)}">${icon('money', { size: 18 })}</span>`;
+  return item(n, s.type, s.state, tables, f, cls, inState(tables, s.type, s.state) + levels, right, tip, ctls);
 }
 
 // why a waiting government project has not started (worker works-queue: statebuild.waitReason)
-const WAIT_SHORT = { paused: 'paused', share: 'law share full', private_site: 'slot taken' };
+const WAIT_SHORT = { paused: 'Paused', share: 'Law share full', private_site: 'Slot taken' };
 const WAIT_WHY = {
   paused: 'Government construction is paused.',
   share: 'Your Economic system law caps the government’s share of construction while private owners are building. It starts when private sites finish or the law changes.',
   private_site: 'A private site under construction in this state uses the last free level for this building. If no room is left when it finishes, this project is dropped.',
 };
 
-/** worksHtml(ctx, q, view) -> the whole screen. q is null until the first reply; view.busy locks the queue buttons. */
+/** queuedRow(tables, x, k, n, q, busy) -> a government project waiting to start: move up / down, cancel (nothing paid on it yet). */
+function queuedRow(tables, x, k, n, q, busy) {
+  const name = `${typeName(tables, x.type)} in ${stateName(tables, x.state)}`, why = busy ? 'Order sent: advance one week' : null;
+  const tip = `${name} × ${num(x.size)}: queued, place ${num(k + 1)} of ${num(q.maxQueue)} waiting.\n`
+    + (x.why ? WAIT_WHY[x.why] ?? '' : 'It starts when construction points and the budget reach it.');
+  const n0 = (q.queue ?? []).length;
+  const ctls = ctl('qmove', k, 'up', why ?? `Move up in the construction queue: ${name} starts sooner`, busy || k === 0)
+    + ctl('qmove', k, 'down', why ?? `Move down in the construction queue: ${name} starts later`, busy || k === n0 - 1)
+    + ctl('qcancel', k, null, why ?? `Cancel construction of ${name}: nothing has been paid on it yet`, busy);
+  return item(n, x.type, x.state, tables, 0, 'gov wait', inState(tables, x.type, x.state) + (x.size > 1 ? ` <small>× ${num(x.size)}</small>` : ''),
+    `<span class="wk-dim">${esc(x.why ? WAIT_SHORT[x.why] ?? 'Queued' : 'Queued')}</span>`, tip, ctls);
+}
+
+/** worksHtml(ctx, q, view) -> the whole panel, Victoria 3's construction queue: header with the time the queue takes, what
+ *  construction costs this week, construction points used / made, the funding filter (government / private) with Clear
+ *  queue, one numbered row per project. q is null until the first reply; view.busy locks the queue buttons; view.tab picks the funding. */
 export function worksHtml(ctx, q, view = {}) {
   const tables = ctx.tables;
   if (!q) return '<div class="wk"><p class="wk-dim">Loading the construction queue…</p></div>';
   const sites = q.sites ?? [], waiting = q.queue ?? [];
   const gov = sites.filter(s => s.public), priv = sites.filter(s => !s.public);   // both in the pool's order (works-queue)
-  const e = q.eff ?? null;
-  const busy = !!view.busy, off = no => (busy || no ? ' disabled' : '');
-  const tools = waiting.map((x, k) => {
-    const name = `${typeName(tables, x.type)} in ${stateName(tables, x.state)}`, why = busy ? 'Order sent: advance one week' : null;
-    return `<li class="wk-r">${icon(buildingIcon(x.type), { size: 24 })}
-      <span class="wk-n">${bLink(tables, x.type, x.state)} · ${open(stateName(tables, x.state), 'state', { state: x.state, tab: 'buildings' })} × ${num(x.size)}</span>
-      <span class="wk-bar wait"><i style="width:0"></i></span><span class="wk-pc"${x.why ? ` title="${esc(WAIT_WHY[x.why] ?? '')}"` : ''}>${x.why ? esc(WAIT_SHORT[x.why] ?? 'waiting') : 'waiting'}</span>
-      <span class="wk-q">${icon('timer', { size: 13 })}place ${num(k + 1)} of ${num(q.maxQueue)}</span>
-      <span class="wk-act">
-        <button type="button" data-qmove="${k}" data-dir="up" title="${esc(why ?? 'Start sooner: move ' + name + ' up one place')}"${off(k === 0)}>${icon('up-arrow', { size: 13 })}</button>
-        <button type="button" data-qmove="${k}" data-dir="down" title="${esc(why ?? 'Start later: move ' + name + ' down one place')}"${off(k === waiting.length - 1)}>${icon('down-arrow', { size: 13 })}</button>
-        <button type="button" data-qcancel="${k}" title="${esc(why ?? 'Cancel ' + name + ': nothing has been paid on it yet')}"${off(false)}>${icon('cross', { size: 13 })}</button></span></li>`;
-  });
-  const list = (rows, empty) => rows.length ? `<ul>${rows.join('')}</ul>` : `<p class="wk-dim">${empty}</p>`;
+  const e = q.eff ?? null, busy = !!view.busy;
+  const tab = view.tab ?? (gov.length + waiting.length === 0 && priv.length ? 'priv' : 'gov');   // opens on the side that has projects
+  const rows = tab === 'gov'
+    ? [...gov.map((s, i) => siteRow(tables, s, i + 1, busy, e)), ...waiting.map((x, k) => queuedRow(tables, x, k, gov.length + k + 1, q, busy))]
+    : priv.map((s, i) => siteRow(tables, s, i + 1, false, e));
+  const fund = (k, ic, name, n, tip) => `<button type="button" class="wk-tab${tab === k ? ' on' : ''}" data-wtab="${k}" aria-pressed="${tab === k}" title="${esc(tip)}">${icon(ic, { size: 14 })}${name} (${num(n)})</button>`;
+  const clear = tab === 'gov' && waiting.length
+    ? `<button type="button" class="wk-clr" data-qclear title="${esc(busy ? 'Order sent: advance one week' : 'Clear queue: cancel every government construction that has no progress yet (the queued ones). Nothing has been paid on them.')}"${busy ? ' disabled' : ''}>${icon('cross', { size: 13 })}Clear queue</button>` : '';
   return `<div class="wk">
-    <h2>${icon('timer', { size: 22 })}Construction queue</h2>
-    <div class="wk-tiles">
-      ${tile('crane', `${num(gov.length)} <small>+ ${num(priv.length)}</small>`, 'under way', `${gov.length} government and ${priv.length} private projects under way`)}
-      ${tile('timer', `${num(waiting.length)} <small>of ${num(q.maxQueue)}</small>`, 'waiting', 'Government projects waiting to start (held by a pause, the law share or a private site)')}
-      ${e ? tile('crane', `${p1(e.made)} <small>${pct(e.full > 0 ? e.made / e.full : 1)}</small>`, 'points a week', effTitle(tables, e)) : ''}
-    </div>
-    ${spendHtml(q)}
-    ${pointsLine(q)}
-    ${sectorsHtml(tables, e, !!view.secOpen)}
+    <header class="wk-hd"><h2>${icon('crane', { size: 22 })}Construction Queue</h2>${etaHtml(q)}</header>
+    ${poolHtml(q)}
+    ${consHtml(tables, q, view)}
     ${effLine(tables, e)}
-    ${pauseHtml(q, view)}
-    <p class="wk-line">${open('Open construction budget', 'money', { tab: 'budget' })}
-      <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></p>
-    <section><h3>Government</h3>
-      ${list([...gov.map(s => siteRow(tables, s, busy, e)), ...tools], 'No government projects.')}
-      <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}The nation's construction points go to projects from the top, each at full pace, until they run out. Your Economic system law sets the government's share; private projects get the rest, and either side's unused points go to the other. Each level is its own construction and starts running as soon as it is built. Waiting projects start in order as the budget pays for them. Cancelling a waiting project costs nothing.</p></section>
-    <section><h3>Private</h3>
-      ${banHtml(q, view)}
-      ${list(priv.map(s => siteRow(tables, s, false, e)), 'Investors are building nothing now.')}</section></div>`;
+    ${sectorsHtml(tables, e, !!view.secOpen)}
+    <div class="wk-fund"><span class="wk-dim">Funding</span>
+      ${fund('gov', 'crown', 'Government', gov.length + waiting.length, 'Show only government construction: paid by the treasury, can be reprioritized or cancelled')}
+      ${fund('priv', 'money', 'Private', priv.length, 'Show only private construction: paid by owners and their loans, cannot be reprioritized or cancelled')}${clear}</div>
+    ${tab === 'priv' ? banHtml(q, view) : ''}
+    ${rows.length ? `<ol class="wk-q">${rows.join('')}</ol>` : `<p class="wk-empty">${tab === 'gov' ? 'No government construction queued' : 'Nothing is under construction by private owners'}</p>`}
+    <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}${tab === 'gov'
+      ? 'Construction points go to projects from the top, each at full pace, until they run out; your Economic system law sets the government’s share and either side’s unused points go to the other. Each level is its own construction and runs as soon as it is built.'
+      : 'Private owners choose what to build by expected profit and pay from their cash and loans; their projects share the nation’s construction points.'}</p>
+    <div class="wk-foot">${autoHtml(q, view)}<span>${open('Construction budget', 'money', { tab: 'budget' })}
+      <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></span></div></div>`;
 }
 
-/** pauseHtml(q, view) -> pause / resume government construction and the auto-pause at £0 toggle; view.pend shows orders not yet run. */
-function pauseHtml(q, view) {
-  const paused = view.pend?.paused ?? !!q.paused, auto = view.pend?.autoPause ?? !!q.autoPause;
-  const tip = paused ? 'Resume: waiting projects start again and sites are paid' : 'Pause: no new starts and no payments to government sites (they stall once their cash runs out). Nothing is lost.';
-  return `<div class="wk-pause${paused ? ' on' : ''}">
-      <button type="button" data-wpause="${paused ? 0 : 1}" title="${esc(tip)}">${icon(paused ? 'play' : 'pause', { size: 14 })}${paused ? 'Resume construction' : 'Pause construction'}</button>
-      <label title="When the treasury reaches £0, government construction pauses and stays paused until you resume it. Payments never take the treasury below £0."><input type="checkbox" data-wauto${auto ? ' checked' : ''}> Pause automatically when the treasury reaches £0</label>
-      ${paused ? `<span class="wk-warn">${icon('pause', { size: 13 })}Government construction is paused${view.pend && 'paused' in view.pend ? ' (from next week)' : ''}.</span>` : ''}</div>`;
+/** autoHtml(q, view) -> the auto-pause at £0 toggle; view.pend shows orders not yet run. */
+function autoHtml(q, view) {
+  const auto = view.pend?.autoPause ?? !!q.autoPause;
+  return `<label class="wk-auto" title="When the treasury reaches £0, government construction pauses and stays paused until you resume it. Payments never take the treasury below £0."><input type="checkbox" data-wauto${auto ? ' checked' : ''}> Pause automatically when the treasury reaches £0</label>`;
 }
 
 /** banHtml(q, view) -> debug toggle: ban private construction in every nation (set_private_ban); sites under way finish. */
@@ -224,43 +243,43 @@ function banHtml(q, view) {
 }
 
 const CSS = `
-.wk-dbg { margin-bottom: 6px; border-style: dashed }
-.wk-cost { grid-area: c; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--dim); font-size: 12px }
-.wk-cost b { color: var(--gold-hi) }
-.wk-who { margin-left: auto; font-style: normal; padding: 0 6px; border-radius: 8px; font-size: 11px; border: 1px solid var(--line) }
-.wk-who.treasury { color: var(--info); border-color: var(--info) } .wk-who.owners { color: var(--pos); border-color: var(--pos) } .wk-who.bank { color: var(--warn); border-color: var(--warn) }
-.wk-spend { display: grid; grid-template-columns: 1fr 1fr; gap: 6px }
-.wk-sp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 6px; padding: 6px 8px; background: #00000030; border: 1px solid var(--line); border-radius: 5px; border-top: 3px solid var(--line) }
-.wk-sp.gov { border-top-color: var(--info) } .wk-sp.priv { border-top-color: var(--pos) }
-.wk-sp h4 { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--gold) } .wk-sp h4 small { color: var(--dim); font-weight: 400 }
-.wk-sp div { display: grid; justify-items: center } .wk-sp b { font-size: 15px } .wk-sp span { color: var(--dim); font-size: 11px }
-.wk-pause { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: #00000028; font-size: 12.5px }
-.wk-pause.on { border-color: var(--warn) } .wk-pause button { display: inline-flex; align-items: center; gap: 5px }
-.wk-pause label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer } .wk-pause .wk-warn { flex-basis: 100%; display: inline-flex; gap: 5px; align-items: center }
-.wk { display: grid; gap: 12px; padding: 10px 12px; font-variant-numeric: tabular-nums; min-width: 0 }
-.wk h2, .wk h3, .wk p { margin: 0 } .wk h2 { display: flex; align-items: center; gap: 8px; color: var(--gold-hi); font-size: 20px }
-.wk h3 { color: var(--gold); text-transform: uppercase; letter-spacing: .06em; font-size: 12px; margin-bottom: 4px }
-.wk section { display: grid; gap: 4px; padding: 8px 10px; background: #00000028; border: 1px solid var(--line); border-radius: 5px }
-.wk ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px }
-.wk-dim { color: var(--dim); font-size: 12px } .wk-warn { color: var(--warn); font-size: 12px }
-.wk-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px }
-.wk-tile { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; background: #00000030; border: 1px solid var(--line); border-radius: 5px }
-.wk-tile b { font-size: 18px } .wk-tile small { color: var(--dim); font-weight: 400; font-size: 12px } .wk-tile span { color: var(--dim); font-size: 11px }
-.wk-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
-.wk-go { display: inline-flex; align-items: center; gap: 5px }
-.wk-r { display: grid; grid-template-columns: 24px minmax(0, 1fr) 90px auto; grid-template-areas: "i n n n" ". b p s" ". c c c"; gap: 3px 8px; align-items: center; padding: 3px 0; border-bottom: 1px solid #ffffff10 }
-.wk-r > :nth-child(1) { grid-area: i } .wk-n { grid-area: n; min-width: 0 } .wk-bar { grid-area: b } .wk-pc { grid-area: p; color: var(--dim); font-size: 12px }
-.wk-r > :nth-child(5) { grid-area: s; justify-self: end; font-size: 12px }
-.wk-r:has(.wk-act) { grid-template-areas: "i n n a" ". b p s" ". c c c" }
-.wk-act { grid-area: a; display: inline-flex; gap: 3px; justify-content: flex-end }
-.wk-act button { display: inline-flex; align-items: center; gap: 3px; font-size: 12px }
-.wk-bar { height: 10px; background: #00000066; border-radius: 5px; overflow: hidden } .wk-bar i { display: block; height: 100%; background: var(--pos) }
-.wk-bar.stall i { background: var(--warn) } .wk-bar.wait { background: repeating-linear-gradient(45deg, #ffffff14 0 6px, #00000055 6px 12px) }
-.wk-stall { color: var(--warn) } .wk-q { color: var(--dim) }
-.wk-bar.slow i { background: var(--gold) } .wk-eff { display: flex; align-items: center; gap: 5px; color: var(--warn); font-size: 12px; cursor: help }
-.wk-pts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 5px; background: #00000028; font-size: 12.5px }
-.wk-pts.slow { border-color: var(--warn) } .wk-pts.slow > svg, .wk-pts.slow > .ic { color: var(--warn) } .wk-pts span { flex: 1 1 220px; min-width: 0 } .wk-pts b { color: var(--gold-hi) }
-.wk-pts button { display: inline-flex; align-items: center; gap: 5px } .wk-pts button.built { border-color: var(--pos); color: var(--pos) }
+.wk { display: grid; gap: 8px; padding: 10px 12px; font-variant-numeric: tabular-nums; min-width: 0 }
+.wk h2, .wk p { margin: 0 }
+.wk ol, .wk ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
+.wk-dim { color: var(--dim); font-size: 12px } .wk-warn { display: inline-flex; align-items: center; gap: 4px; color: var(--warn); font-size: 12px; flex-basis: 100% }
+.wk-hd { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(90deg, #00000070, #00000020); border-bottom: 2px solid var(--gold) }
+.wk-hd h2 { display: flex; align-items: center; gap: 8px; flex: 1; color: var(--gold-hi); font-size: 19px }
+.wk-eta { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; cursor: help } .wk-eta.slow { color: var(--warn) }
+.wk-pool { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; background: #00000030; border-block: 1px solid var(--line); font-size: 12.5px }
+.wk-pl { display: inline-flex; align-items: center; gap: 4px; cursor: help } .wk-pl b { color: var(--gold-hi) } .wk-pl small { color: var(--dim) }
+.wk-pl.gov > :first-child { color: var(--info) } .wk-pl.priv > :first-child { color: var(--pos) }
+.wk-cons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 10px; background: #00000028; border: 1px solid var(--line); border-radius: 4px; font-size: 13px }
+.wk-cons.on { border-color: var(--warn) }
+.wk-cp { display: inline-flex; align-items: center; gap: 5px; flex: 1; cursor: help } .wk-cp b { color: var(--gold-hi) }
+.wk-cons button, .wk-fund button, .wk-go { display: inline-flex; align-items: center; gap: 5px; font-size: 12px }
+.wk-eff { display: flex; align-items: center; gap: 5px; color: var(--warn); font-size: 12px; cursor: help }
+.wk-fund { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 2px; border-top: 1px solid var(--line) }
+.wk-tab { opacity: .6 } .wk-tab.on { opacity: 1; border-color: var(--gold); color: var(--gold-hi) }
+.wk-clr { margin-left: auto }
+.wk-r { display: grid; grid-template-columns: 22px 30px minmax(0, 1fr) auto; align-items: center; gap: 6px; height: 40px; padding: 0 4px; background: #00000030; border: 1px solid #ffffff12 }
+.wk-r.gov { border-left: 3px solid var(--info) } .wk-r.priv { border-left: 3px solid var(--pos) }
+.wk-no { color: var(--dim); font-size: 11px; text-align: right }
+.wk-ic { display: grid; place-items: center; width: 30px; height: 34px; padding: 0; background: none; border: 0; cursor: pointer }
+.wk-pb { position: relative; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; overflow: hidden; background: #00000066; border: 1px solid #ffffff18; border-radius: 3px; cursor: help }
+.wk-pb > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #5f8a4ccc, #3c6030cc) }
+.wk-r.slow .wk-pb > i { background: linear-gradient(180deg, #a98b3fcc, #75602acc) } .wk-r.stall .wk-pb > i { background: linear-gradient(180deg, #a5603acc, #70401fcc) }
+.wk-r.wait .wk-pb { background: repeating-linear-gradient(45deg, #ffffff0c 0 6px, #00000055 6px 12px) } .wk-r.wait .wk-nm { color: var(--dim) }
+.wk-nm, .wk-rt { position: relative; text-shadow: 0 1px 2px #000 }
+.wk-nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px } .wk-nm small { color: var(--dim); font-size: 11.5px }
+.wk-rt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap } .wk-al { display: inline-flex; align-items: center; gap: 3px }
+.wk-wl { min-width: 32px; text-align: right } .wk-bad { display: inline-flex; align-items: center; gap: 3px; color: var(--warn) }
+.wk-ctl { display: inline-flex; gap: 2px; justify-content: flex-end } .wk-ctl button { display: grid; place-items: center; width: 26px; height: 28px; padding: 0 }
+.wk-own { display: grid; place-items: center; width: 24px; height: 28px; color: var(--pos); cursor: help }
+.wk-empty { padding: 14px; text-align: center; color: var(--dim); background: #00000028; border: 1px dashed var(--line) }
+.wk-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px }
+.wk-foot > span { display: inline-flex; align-items: center; gap: 10px } .wk-auto { display: inline-flex; align-items: center; gap: 5px; cursor: pointer }
+.wk-pause { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 4px; font-size: 12.5px }
+.wk-pause.on { border-color: var(--warn) } .wk-pause label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer }
 .wk-sec { display: grid; gap: 4px }
 .wk-sec-t { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left } .wk-sec-t span { flex: 1 } .wk-sec-t b { color: var(--gold-hi) }
 .wk-sr { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto; grid-template-areas: "n p m" "x x x"; gap: 2px 8px; align-items: center; width: 100%; text-align: left; padding: 4px 8px }
@@ -304,10 +323,22 @@ function queueOrder(kind, k, dir) {
   };
   return send();
 }
+/** clearQueue() -> Victoria 3's Clear queue: cancel every waiting government project, last first so each index still holds. */
+function clearQueue() {
+  const q = data?.queue ?? [];
+  if (!q.length || view.busy) return;
+  view.busy = true;
+  for (let k = q.length - 1; k >= 0; k--) ctx.send({ kind: 'state_build_cancel', args: { index: k, state: q[k].state, type: q[k].type } });
+  paint();
+}
 function click(e) {
   const at = e.target.closest('[data-at-type]');
   if (at) { openBuildingAt(ctx, at.dataset.atType, at.dataset.atState); return; }
   if (e.target.closest('[data-wsec]')) { view.secOpen = !view.secOpen; paint(); return; }
+  const tb = e.target.closest('[data-wtab]');
+  if (tb) { view.tab = tb.dataset.wtab; paint(); return; }
+  const clr = e.target.closest('[data-qclear]');
+  if (clr) { if (!clr.disabled) clearQueue(); return; }
   const pz = e.target.closest('[data-wpause]');
   if (pz) { const paused = pz.dataset.wpause === '1'; view.pend = { ...view.pend, paused }; ctx.send({ kind: 'set_works_pause', args: { paused } }); paint(); return; }
   const mv = e.target.closest('[data-qmove]');

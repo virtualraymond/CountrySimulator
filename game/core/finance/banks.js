@@ -205,7 +205,7 @@ export const fx = (world, n, m) => (n === m ? 1 : parOf(world, n) / parOf(world,
 const silverPriceOf = (world) => world.continent?.bullion?.silverPrice ?? 1 / 15.5;
 /** Everything a bank has lent (own currency): home loans, claims abroad, bonds. The capital-ratio and yardstick base. */
 export const lendBook = (B, n) => B.loans[n] + B.foreign[n] + B.bondsHeld[n] + B.foreignBonds[n];
-const weekCosts = (b) => (b && b.acct ? b.acct.wages + b.acct.inputs + b.acct.upkeep : 0);
+const weekCosts = (b) => (b && b.acct ? b.acct.wages + b.acct.inputs : 0);
 
 /** holderNationOf(world, type, id) -> nation of a money holder or borrower (BORROWER.BANK: the nation itself); -1 overseas. */
 export function holderNationOf(world, type, id) {

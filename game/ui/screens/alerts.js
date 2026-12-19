@@ -66,7 +66,6 @@ const words = (x) => String(x ?? '').replace(/_/g, ' ');
 const A = {
   // C1 (markets, production)
   'owners-overdrawn': ['amber', 'coin', (a, N) => `Owners in ${N.nation(a.nation)} are overdrawn (${money(a.amount)})`, () => [L.invest, L.market]],
-  'building-worn': ['amber', 'wrench', (a, N) => `${N.building ? N.building(a.building) : a.building} has worn down to ${num(a.capacity)} of ${num(a.built)} built`, (a) => [bld(a), L.invest]],
   // C2 (trade)
   'override-expiring': ['amber', 'timer', (a, N) => `Your ${words(a.override)}${a.good ? ` on ${N.good(a.good)}` : ''} ends in 2 weeks`, () => [L.overrides]],
   'override-expired': ['blue', 'info', (a, N) => `Your ${words(a.override)}${a.good ? ` on ${N.good(a.good)}` : ''} has ended`, () => [L.overrides]],
@@ -143,7 +142,7 @@ const A = {
 export const ALERTS = Object.freeze(Object.fromEntries(Object.entries(A).map(([k, [sev, ic, text, levers, bar = true]]) => [k, Object.freeze({ sev, icon: ic, text, levers, bar })])));
 
 /** The alert kinds the core contracts name (C1 s.6 market, C2 trade, C3 s.8 finance): each needs text + levers (test). */
-export const CONTRACT_ALERTS = Object.freeze(['owners-overdrawn', 'building-worn', 'override-expiring', 'override-expired', 'command-rejected',
+export const CONTRACT_ALERTS = Object.freeze(['owners-overdrawn', 'override-expiring', 'override-expired', 'command-rejected',
   'command-unknown', 'panic', 'strain', 'continent-crisis', 'bank-failure', 'tax-crisis', 'gold-drain']);
 
 /** names(tables) -> N: ids or indices to player names (static labels, R1). */

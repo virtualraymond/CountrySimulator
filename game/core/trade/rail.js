@@ -2,7 +2,7 @@
 //
 // A railway level is built on one leg and owned by the railway of one end state. world.legs.railOwn holds the track
 // levels per (leg, end). Leg capacity and the sellers of rail freight on a leg are worked out from the owning states'
-// railway buildings (their capacity x railfreight output), so decay, bankruptcy and scrapping shrink the lines with
+// railway buildings (their capacity x railfreight output), so bankruptcy, downsizing and closure shrink the lines with
 // no extra bookkeeping. A leg with no owned levels but map railLevels > 0 is a legacy leg (old rules).
 
 import { legGraph, legTerrain, MODE_FACTOR, CAPACITY } from './legs.js';

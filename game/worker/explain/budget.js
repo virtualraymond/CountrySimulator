@@ -22,7 +22,7 @@ import { MINT } from '../../core/fiscal/index.js';
 const TAX_LABEL = { head: 'Head tax', land: 'Land tax', duty: 'Duties', profit: 'Profit tax', income: 'Income tax', tariffs: 'Tariffs' };
 export const LINE_LABEL = { admin: 'Administration', education: 'Education', health: 'Health', police: 'Police', subsidies: 'Subsidies',
   infra: 'Infrastructure', state_works: 'State works', relief: 'Welfare', works: 'Works programme', interest: 'Interest on bonds',
-  repay: 'Debt repayment', food_guarantee: 'Food guarantees', export_subsidy: 'Export subsidies',
+  repay: 'Debt repayment', food_guarantee: 'Food guarantees', export_subsidy: 'Subventions',
   politics: 'Politics: campaigns, patronage, press, settlements', buyout: 'Buy-out of private owners',
   assisted_passage: 'Assisted passage fares', bank_rescue: 'Bank rescues', licences: 'Patent licences' };
 const LINE_ICON = { admin: 'scroll', education: 'book', health: 'bandage', police: 'shield', subsidies: 'coin', infra: 'rail',

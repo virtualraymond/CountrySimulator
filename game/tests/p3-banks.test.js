@@ -20,7 +20,7 @@ function setup({ bankLoans = 1000, banking = 'banking.chartered_banks' } = {}) {
     nations: tbl([{ id: 'na', ownersCash: 1000, treasury: 500, bankLoans, banking }, { id: 'nb', ownersCash: 500 }]),
   };
   const world = createWorld(tables);
-  const acct = { wages: 20, inputs: 20, upkeep: 10 };
+  const acct = { wages: 30, inputs: 20 };
   world.buildings.push({ state: 0, cash: 300, capacity: 3, acct: { ...acct } }, { state: 0, cash: 200, capacity: 1, acct: { ...acct } });
   banks.initFinance(world, tables, createRng(1));
   const ctx = { tables, world, date: { monthEnd: false }, reasons: [], alerts: [],

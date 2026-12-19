@@ -9,7 +9,7 @@ import { loadTables } from '../data/load.js';
 import { createStore } from '../ui/store.js';
 import { PAIR_RE } from '../ui/kit/tone.js';
 import { INVEST } from '../core/finance/investment.js';
-import { TARIFF_LEVELS, OVERRIDE_WEEKS as CORE_OVERRIDE_WEEKS, EXCEPTION } from '../core/trade/tariffs.js';
+import { LAW_CAPS, LEVEL_FRACTION, OVERRIDE_WEEKS as CORE_OVERRIDE_WEEKS, EXCEPTION } from '../core/trade/tariffs.js';
 import { comingChip, flagChip, DEMAND_GROWTH, priceId } from '../ui/kit/pricetip.js';
 import * as market from '../ui/screens/market.js';
 import * as goodcard from '../ui/screens/goodcard.js';
@@ -90,7 +90,9 @@ before(async () => {
 
 test('T5: constants match the core (being-built mark, tariff steps, override weeks, exception kinds)', () => {
   assert.equal(DEMAND_GROWTH, INVEST.DEMAND_GROWTH);
-  assert.deepEqual(trade.LEVELS.map((x) => x.rate), [...TARIFF_LEVELS]);
+  assert.deepEqual(trade.LEVELS.map((x) => x.caps), LAW_CAPS.map((c) => ({ ...c })));
+  assert.deepEqual(trade.LEVEL_STEPS.map((s) => s.frac), [1, 0.5, 0.25, 0, 0.25, 0.5, 1]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => LEVEL_FRACTION[i]), [0, 0.25, 0.5, 1]);
   assert.equal(trade.OVERRIDE_WEEKS, CORE_OVERRIDE_WEEKS);
   assert.deepEqual(trade.EXC.map((x) => x.kind).sort(), Object.values(EXCEPTION).sort());
 });
@@ -205,29 +207,27 @@ test('T3: state view: opens on the last tab used; default state = capital; every
 
 // ---------------------------------------------------------------- T4 building page
 
-test('T4: building page: idle ⇒ warn "idle" + timer; worn capacity hatched with −x%; planner replaces disabled actions', async () => {
+test('T4: building page: idle ⇒ warn "idle" + timer; planner replaces disabled actions', async () => {
   const A = store.snap.arrays, list = store.lists.buildings;
   assert.equal(building.buildingIndex(store, {}, store.me), list.findIndex((b) => store.static.stateNation[b.state] === store.me));
   assert.equal(building.buildingIndex(store, { building: list[3].id }, store.me), 3);
-  let idle = -1, worn = -1;
+  let idle = -1;
   for (let i = 0; i < list.length; i++) {
     if (idle < 0 && !A.bClosed[i] && A.bBuilt[i] > 0 && A.bRun[i] < 1) idle = i;
-    if (worn < 0 && A.bBuilt[i] > 0 && A.bCap[i] < A.bBuilt[i]) worn = i;
   }
   assert.ok(idle >= 0, 'a building with idle capacity on test5 by week 13');
   const chipHtml = building.idleChip(A, idle, list[idle].id);
   assert.match(chipHtml, /tn-warn/); assert.match(chipHtml, /idle/); assert.match(chipHtml, /data-ic="timer"/);
-  assert.match(chipHtml, new RegExp(`data-explain="decay:${list[idle].id}"`));
-  for (const i of [idle, worn].filter((x) => x >= 0)) {
+  assert.match(chipHtml, new RegExp(`data-explain="buse:${list[idle].id}"`));
+  for (const i of [idle]) {
     const bid = list[i].id;
     const d = { rec: await detail('building', String(i)), bprofit: await detail('explain', `bprofit:${bid}`),
-      buse: await detail('explain', `buse:${bid}`), decay: await detail('explain', `decay:${bid}`) };
+      buse: await detail('explain', `buse:${bid}`) };
     const html = building.headerHtml(store, tables, i) + building.pageHtml(store, tables, store.me, i, d);
     clean(`building ${bid}`, html);
     if (list[i].type !== 'plots' && !list[i].plot) assert.match(html, /data-open="planner"/);
     assert.doesNotMatch(html, /disabled title="not yet:/);
     assert.match(html, new RegExp(`data-explain="bprofit:${bid}"`));
-    if (i === worn) { assert.match(html, /class="lost"/); assert.match(html, /−\d/); }
   }
   // the profit ledger shows the bprofit lines in order with the exact total
   const e = await detail('explain', `bprofit:${list[0].id}`);
@@ -237,10 +237,13 @@ test('T4: building page: idle ⇒ warn "idle" + timer; worn capacity hatched wit
 
 // ---------------------------------------------------------------- T6 trade
 
-test('T6: a tariff exception is sent at once, no dialog; remove sends kind null', () => {
+test('T6: an embargo is sent at once, no dialog; lifting sends kind null; a level step sends setTariffLevel', () => {
   ctx.sent.length = 0;
-  assert.equal(trade.exceptionFlow(ctx, { good: 'cloth', kind: 'protect' }), true);
-  assert.deepEqual(ctx.sent, [{ kind: 'tariffException', args: { good: 'cloth', kind: 'protect' } }]);
+  assert.equal(trade.exceptionFlow(ctx, { good: 'cloth', kind: 'embargo' }), true);
+  assert.deepEqual(ctx.sent, [{ kind: 'tariffException', args: { good: 'cloth', kind: 'embargo' } }]);
+  ctx.sent.length = 0;
+  trade.levelFlow(ctx, { good: 'cloth', dir: 'import', level: 3 });
+  assert.deepEqual(ctx.sent, [{ kind: 'setTariffLevel', args: { good: 'cloth', dir: 'import', level: 3 } }]);
   ctx.sent.length = 0;
   trade.exceptionFlow(ctx, { good: 'cloth', kind: null });
   assert.deepEqual(ctx.sent, [{ kind: 'tariffException', args: { good: 'cloth', kind: null } }]);
@@ -266,15 +269,18 @@ test('T6: routes: 20 largest by flow × landed (worker Flows order); row text fr
 });
 
 test('T6: tariff panel, by-good, overrides render clean; tariff level read from the tariff explain entry; override form rules', async () => {
-  const e = await detail('explain', `tariff:${ctx.meId}:grain`);
-  const lv = trade.levelOf(e);
-  assert.equal(lv, 0, 'test5 starts at free trade');
-  const tp = trade.tariffHtml(store, tables, store.me, lv);
+  const m = trade.tariffModel(store, tables, store.me);
+  assert.ok(m, 'the levels reach the store (lists.tariffs)');
+  assert.equal(m.law, 0, 'test5 starts at free trade');
+  const tp = trade.tariffHtml(store, tables, store.me);
   clean('tariff', tp);
-  assert.match(tp, /data-level="0" class="on"/);
+  assert.match(tp, /data-lvl="1"[^>]*data-dir="import"[^>]*aria-pressed="true"/, 'Low Tariffs is the default level and is pressed');
+  assert.match(tp, /Free Trade allows no import tariffs/, 'a step with a zero cap says why under the law in force');
+  assert.equal((tp.match(/data-lvl=/g) ?? []).length % 14, 0, 'seven steps in each of two directions, per good');
+  clean('tariff plate', trade.tariffPlateHtml(store, tables, store.me));
   clean('by good', trade.byGoodHtml(trade.byGoodModel(store, tables, store.me), 'grain'));
   clean('overrides', trade.overridesHtml(store, tables, store.me));
-  assert.match(trade.byGoodHtml(trade.byGoodModel(store, tables, store.me), null), /data-tariff="[a-z_]+"[\s\S]*Routes[\s\S]*Orders/, 'tariff exception, routes and trade-order buttons sit in the unfolded By-good row');
+  assert.match(trade.byGoodHtml(trade.byGoodModel(store, tables, store.me), null), /data-exc="embargo"[\s\S]*Routes[\s\S]*Orders/, 'embargo, routes and trade-order buttons sit in the unfolded By-good row');
   assert.match(trade.overridesHtml(store, tables, store.me), /data-act="override"/, 'the new trade order form keeps its Place order button');
   assert.deepEqual(trade.overrideArgs({ kind: 'guarantee', state: 't5_a1', good: 'grain', weeks: '26' }), { kind: 'guarantee', state: 't5_a1', good: 'grain', weeks: 26 });
   assert.ok(trade.overrideArgs({ kind: 'guarantee', state: '', good: 'grain', weeks: 26 }).error);

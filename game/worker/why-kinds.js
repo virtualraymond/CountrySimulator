@@ -9,8 +9,8 @@ export function isDecisionRec(rec) {
   return DECISION_KINDS.has(rec.kind) || DECISION.has(`${rec.kind}.${rec.act}`);
 }
 
-/** Record kinds whose actor or target is a building instance (finance covers and reserves, produce cuts and shortages, decay, closures). */
-const BUILDING_KINDS = new Set(['finance', 'produce', 'decay', 'default']);
+/** Record kinds whose actor or target is a building instance (finance covers and reserves, produce cuts and shortages, closures). */
+const BUILDING_KINDS = new Set(['finance', 'produce', 'default']);
 
 /** buildingIdOf(rec) -> the building instance id a record is about, or null. */
 export function buildingIdOf(rec) {

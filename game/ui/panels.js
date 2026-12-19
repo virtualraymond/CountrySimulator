@@ -11,7 +11,7 @@ const GOOD_ICON = {
   haulage: '🐴', railfreight: '🚂', shipping: '⛵',
 };
 const BUILDING_ICON = { farm: '🚜', plantation: '🌱', mill: '🏭', ironworks: '🔥', wagons: '🐴', railway: '🚂' };
-const REASON_ICON = { price: '💲', ration: '⚖', produce: '⚙', decay: '🧱', finance: '💰', service: '🛎', trade: '🔀', freight: '🚚', overseas: '🌊' };
+const REASON_ICON = { price: '💲', ration: '⚖', produce: '⚙', finance: '💰', service: '🛎', trade: '🔀', freight: '🚚', overseas: '🌊' };
 BUILDING_ICON.port = '⚓';
 const MODE_ICON = { road: '🐴', river: '🛶', canal: '〰', rail: '🚂', coast: '⚓', sea: '⛵' };
 const FREIGHT = ['haulage', 'railfreight', 'shipping'];

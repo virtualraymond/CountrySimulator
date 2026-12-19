@@ -16,7 +16,6 @@ export default {
       cost: { type: 'number', min: 0 },
       months: { type: 'number', min: 0 },
     } },
-    upkeep: { type: 'object', of: { staff: staffList, materials: qtyList(), cost: { type: 'number', min: 0 } } },
     staff: staffList,                                        // public buildings: staff per level
     materials: qtyList(),                                    // public buildings: materials per month
     effect: text,

@@ -1,11 +1,10 @@
-// Budget lines (P5-budget s.5.1, s.5.3): line of a building, line caps on public buildings (runCap / upkeepFund),
-// bonus wages, poor relief, infrastructure decay, interest booking, repayment, the unemployment ring.
+// Budget lines (P5-budget s.5.1, s.5.3): line of a building, line caps on public buildings (runCap),
+// bonus wages, poor relief, interest booking, repayment, the unemployment ring.
 // Money: every payment is pay() from TREASURY[n] or people.hhPayIn (households), booked in flows.spendWeek.
 
 import { HOLDER } from '../money.js';
 import * as people from '../people.js';
 import * as bonds from '../finance/bonds.js';
-import { isWorks } from '../production.js';
 import { LINE, N_LINE, LINE_OF_TYPE, LINE_OF_NAME, INFRA_TYPES, FISCAL, N_TAX_SLOTS } from './consts.js';
 import { Wf, noteIncome } from './taxes.js';
 import { hasTreasuryShare, treasuryFrac } from '../finance/shares.js';
@@ -307,7 +306,7 @@ export function interestWeek(world, n) {
 
 /**
  * runCaps(ctx): every TREASURY-owned building: ADMIN / EDUCATION / HEALTH public rows run at most min(1, f) next week
- * (bd.runCap); INFRA pays upkeep x min(1, f) (bd.upkeepFund). EDUCATION writes research.fund[n] = min(1, f) when the
+ * (bd.runCap), and so do the public rows of the INFRA line; INFRA method buildings are paid what their costs exceed their revenue. EDUCATION writes research.fund[n] = min(1, f) when the
  * field exists (P6). Public rows created without an owner type become TREASURY-owned (R11). Also the weekly need report.
  */
 export function runCaps(ctx) {
@@ -321,13 +320,10 @@ export function runCaps(ctx) {
     if (!(fr > 0)) continue;
     const n = bd.ownerNation ?? nat[bd.state], line = lineOf(tables, bd);
     const f = levelOf(world, n, line), a = bd.acct;
-    const costs = (a.wages + a.inputs + a.upkeep) * fr;
-    if (line === LINE.ADMIN || line === LINE.EDUCATION || line === LINE.HEALTH) {
+    const costs = (a.wages + a.inputs) * fr;
+    if (line === LINE.ADMIN || line === LINE.EDUCATION || line === LINE.HEALTH || (line === LINE.INFRA && isPublicRow(tables, bd.type))) {
       bd.runCap = Math.min(1, f);
       need[n * N_LINE + line] += costs / Math.max(bd.run, 0.01);
-    } else if (line === LINE.INFRA) {
-      bd.upkeepFund = Math.min(1, f);
-      need[n * N_LINE + line] += Math.max(0, costs - a.revenue * fr);
     } else need[n * N_LINE + line] += Math.max(0, costs - a.revenue * fr);
   }
   const fund = world.research?.fund;
@@ -369,19 +365,6 @@ export function payRelief(ctx) {
     if (!(amt > 0)) continue;
     const step = world.nations.poorRelief[n];
     bookSpend(world, n, LINE.RELIEF, people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, { jobless: (p) => reliefCovered(world, step, p) }));
-  }
-}
-
-/** infraDecay(ctx): month end: INFRA buildings funded below 1 lose capacity x D x (1 - min(1, f)) (D 0.004; works 0.0025). */
-export function infraDecay(ctx) {
-  const { world, tables } = ctx, nat = world.states.nation;
-  for (const bd of world.buildings) {
-    if (bd.ownerType !== HOLDER.TREASURY || lineOf(tables, bd) !== LINE.INFRA || bd.closed) continue;
-    const n = bd.ownerNation ?? nat[bd.state], f = Math.min(1, levelOf(world, n, LINE.INFRA));
-    if (!(f < 1)) continue;
-    const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
-    const D = row && (isWorks(row) || ['railway', 'port'].includes(bd.type)) ? FISCAL.INFRA_DECAY_WORKS : FISCAL.INFRA_DECAY;
-    bd.capacity -= bd.capacity * D * (1 - f);
   }
 }
 

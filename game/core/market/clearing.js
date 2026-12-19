@@ -9,7 +9,7 @@
 // Per (state, good), in the clearing stage, in this order (clearGood):
 //   1. book.reset
 //   2. sells:  production.postSells (output goes onto the building's shelf; the whole shelf is posted), traders.postSells
-//   3. buys:   production.postBuys (input stocks, upkeep materials), households.postBuys, stores, traders, sites
+//   3. buys:   production.postBuys (input stocks, public buildings' running goods), households.postBuys, stores, traders, sites
 //   4. clearUniform (p*, who buys and sells how much; rationing by law when every shelf is empty)
 //   5. settleBook  (money and goods at p*; inputs go into the buyer's input stock)
 //   6. recordMarket, updatePrice (price = p*, expected price moves half way to it, band)
@@ -114,7 +114,7 @@ export class Book {
     this.bCls = grow(Int8Array, nb, this.bCls);        // rationing.CLS buyer class (Traditional / Planned)
     this.bProf = grow(Int16Array, nb, this.bProf);     // profession index or -1
     this.bBuild = grow(Int16Array, nb, this.bBuild);   // buildings-table index of the buyer's type or -1 (decrees)
-    this.bTag = grow(Int32Array, nb, this.bTag);       // poster's own tag (e.g. recipe input slot; -1 upkeep; -2 carting)
+    this.bTag = grow(Int32Array, nb, this.bTag);       // poster's own tag (e.g. recipe input slot; -1 running goods; -2 carting)
     this.bGot = grow(Float64Array, nb, this.bGot);     // units received (set by clearing)
     this.sType = grow(Int8Array, ns, this.sType);
     this.sId = grow(Int32Array, ns, this.sId);
@@ -165,7 +165,7 @@ export class Book {
 /**
  * goodEdges(tables) -> Array<number[]>: for each good, the goods indices used as inputs by any recipe that
  * makes it. Full tables: every row of `methods` (all methods, so the order does not change when a method is
- * switched); test model: buildings rows `output` + `inputsPerUnit`. Upkeep materials are not edges (they are
+ * switched); test model: buildings rows `output` + `inputsPerUnit`. Running goods are not edges (they are
  * bought at their own good's turn; a shortfall has no effect in Phase 1). Inputs that are not goods (services)
  * are skipped. Edge lists keep table order and drop duplicates.
  */
@@ -380,7 +380,7 @@ export function clearBook(ctx, book) {
  * For each buy entry with bGot > 0: buyer pays bGot x price, split over sellers in proportion to sGot
  * (money.pay; buyer -> seller). Goods: stocks.takeHeld from each selling building (sGot); for goods books,
  * a building buying a recipe input puts it into its INPUT STOCK (stocks.addIn: no `used` until production takes it),
- * flows.used += units bought by other users (upkeep materials, households, owners), or stocks.addStore for TREASURY buyers.
+ * flows.used += units bought by other users (running goods, households, owners), or stocks.addStore for TREASURY buyers.
  * Calls production.noteBuy / production.noteSale / households.noteBuy for the per-holder records.
  * Building arguments `b` of noteBuy / noteSale are indices into world.buildings.
  * Services books move no goods (services.js records sold).

@@ -278,35 +278,6 @@ test('reopen: a reopened building hires its open levels (it is not stuck on its 
     assert.ok(req.reduce((x, y) => x + y, 0) > 0, `no hiring request after reopening (margin ${m}, reserve ${bd.cash})`);
   });
 
-test('idle decay: capacity never rises, 0 <= moth <= capacity and open capacity >= 0 for any run, upkeep fill and moth', async () => {
-  const { w, ctx } = await world();
-  const B = w.buildings.filter((x) => !x.plot);
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-  P.beginWeek(ctx);
-  for (const bd of B) { bd.moth = rnd() * bd.capacity; }
-  for (let wk = 0; wk < 300; wk++) {
-    const before = B.map((bd) => [bd.capacity, openCap(bd)]);
-    for (const bd of B) { const open = openCap(bd) / bd.capacity; bd.run = rnd() * open; bd.upkeepFill = rnd(); }
-    ctx.date = { monthEnd: wk % 4 === 3 };
-    P.decay(ctx);
-    B.forEach((bd, i) => {
-      assert.ok(bd.capacity <= before[i][0] + 1e-12 && bd.capacity >= 0);
-      assert.ok(mothCap(bd) >= 0 && (bd.moth ?? 0) <= bd.capacity + 1e-9, `${bd.id}: moth ${bd.moth} <= K ${bd.capacity}`);
-      assert.ok(openCap(bd) >= -1e-12);
-    });
-  }
-});
-
-test('idle decay: a fully idle building falls below the 40% scrap line in about 19 years (0.4% a month)', async () => {
-  const { w, ctx, idx } = await world();
-  const b = idx('t5_a1:mill'), bd = w.buildings[b];
-  bd.mothballed = true; P.beginWeek(ctx);
-  let wk = 0;
-  while (bd.capacity >= FIRM.SCRAP_SHARE * bd.built && wk < 5000) { bd.run = 0; P.decay(ctx); wk += 1; }
-  assert.ok(wk > 900 && wk < 1100, `${wk} weeks`);
-});
-
 test('FIXED B3 (investment fix) K of the type return: profit per unit over OPEN capacity (owner decision after answer I: mothballed levels out of K)', async () => {
     const { tables, w, idx } = await world();
     const b = idx('t5_a1:mill'), bd = w.buildings[b], inv = w.invest;

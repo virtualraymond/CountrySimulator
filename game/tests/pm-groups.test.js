@@ -446,7 +446,7 @@ test('owners\' switch lock: 8 weeks give or take 4 per building, the first windo
   assert.equal(investment.nextSwitchWeek({ methodWeek: 30 }, 7), investment.nextSwitchWeek({ methodWeek: 30 }, 7), 'fixed: a run replays the same');
 });
 
-// No machinery before the machine works: no building's upkeep asks for it, and a method, a step or a building's bill asks
+// No machinery before the machine works: a method, a step or a building's bill asks
 // for it only when one of its techs is the machine works' own tech or comes after it in the tree.
 test('machinery is asked for only once the machine works can open', () => {
   const techs = new Map(tables.techs.rows.map((t) => [t.id, t]));
@@ -455,7 +455,6 @@ test('machinery is asked for only once the machine works can open', () => {
   const early = (r) => !(r.needs ?? []).some((id) => after(id));
   const uses = (list) => (list ?? []).some((x) => x.good === 'machinery');
   const bad = [];
-  for (const b of tables.buildings.rows) if (uses(b.upkeep?.materials)) bad.push(`${b.id} upkeep`);
   for (const b of tables.buildings.rows) if ((uses(b.build?.materials) || uses(b.build?.fullBill)) && early({ needs: b.unlockTechs })) bad.push(`${b.id} build`);
   for (const r of tables.methods.rows) if (early(r) && uses(r.inputs)) bad.push(r.id);
   for (const r of tables.methodsteps.rows) if (early(r) && (uses(r.delta?.inputs) || uses(r.equipment))) bad.push(r.id);

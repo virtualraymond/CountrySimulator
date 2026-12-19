@@ -16,7 +16,7 @@ import * as people from '../core/people.js';
 import { MODE, MODE_IDS, legCapacity } from '../core/trade/legs.js';
 import { PHASE_IDS, BANK, backed, bankRateOf, reservesValue } from '../core/finance/banks.js';
 import { lendGrowth, climate, aiRateTarget, CB as CBK } from '../core/finance/centralbank.js';
-import { fxRate, GOLD } from '../core/trade/tariffs.js';
+import { fxRate, GOLD, LAW_CAPS } from '../core/trade/tariffs.js';
 import { HOLDER } from '../core/money.js';
 import { heldPrice } from '../core/finance/firms.js';
 import { heldShares, treasuryFrac } from '../core/finance/shares.js';
@@ -37,7 +37,7 @@ import { lawInfo, lawRow } from '../core/politics/laws.js';
 import { stance as igStance } from '../core/politics/groups.js';
 import { G as IG_IDS, NLG, CAMPAIGN as CAMP, EVENTS as POL_EVENTS } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
-import { fullSubsidyOf } from '../core/fiscal/levies.js';
+import { fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { LIMIT, levelLimit } from '../core/finance/investment.js';
 import { arableUsed, hasArable } from '../core/map/land.js';
 import { plotWorkers } from '../core/labour/plots.js';
@@ -251,7 +251,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bSold = f64(nB), bHeld = f64(nB), bShort = new Int8Array(nB);
   const bVintage = new Int32Array(nB), bArrears = f64(nB), bMissed = new Int32Array(nB), bMothballed = new Uint8Array(nB), bOutM = f64(nB), bStrike = new Uint8Array(nB),
     bClosed = new Uint8Array(nB), bDebt = f64(nB), bRevenue = f64(nB), bWages = f64(nB), bInputs = f64(nB),
-    bUpkeep = f64(nB), bDecay = f64(nB), bUpkFill = f64(nB), bInFactor = f64(nB), bOwn = new Uint8Array(nB), bBank = new Uint8Array(nB), bBankPrice = f64(nB), bBankDebt = f64(nB), bShareN = new Uint8Array(nB), bStatePct = f64(nB);   // bBank: held by the bank (price: what it sells for)   // bOwn: 0 private owners, 1 the state, 2 a foreign owner (UI rework: owner bar)
+    bInFactor = f64(nB), bOwn = new Uint8Array(nB), bBank = new Uint8Array(nB), bBankPrice = f64(nB), bBankDebt = f64(nB), bShareN = new Uint8Array(nB), bStatePct = f64(nB);   // bBank: held by the bank (price: what it sells for)   // bOwn: 0 private owners, 1 the state, 2 a foreign owner (UI rework: owner bar)
   const bWage = f64(nB).fill(NaN), bEmp = f64(nB).fill(NaN), bNeed = f64(nB).fill(NaN), bMargin = f64(nB).fill(NaN), bReserve = f64(nB).fill(NaN);
   const p10 = !!w.labour?.p10;
   const debtOf = loansByBuilding(w);
@@ -271,7 +271,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     bMothballed[i] = b.mothballed ? 1 : 0; bClosed[i] = b.closed ? 1 : 0; bDebt[i] = debtOf.get(i) ?? 0;
     bRevenue[i] = b.acct.revenue ?? 0; bWages[i] = b.acct.wages ?? 0; bInputs[i] = b.acct.inputs ?? 0;
     bOwn[i] = b.ownerType === HOLDER.TREASURY ? 1 : b.ownerNation != null && b.ownerNation !== w.states.nation[b.state] ? 2 : 0;
-    bUpkeep[i] = b.acct.upkeep ?? 0; bDecay[i] = b.decayMonth ?? 0; bUpkFill[i] = b.upkeepFill ?? 1; bInFactor[i] = b.inFactor ?? 1;   // input factor (production.inputFactor): the label shows run x this, as the buse breakdown
+    bInFactor[i] = b.inFactor ?? 1;   // input factor (production.inputFactor): the label shows run x this, as the buse breakdown
     bShareN[i] = b.plot ? 0 : Math.max(1, b.shares?.length ?? 1); bStatePct[i] = b.plot ? 0 : treasuryFrac(b);   // Raymond, 18 Dec 2026: shares of a building (detail has the list)
     if ((b.bankHeld || heldShares(b).length) && !b.closed) { bBank[i] = 1; try { const hp = heldPrice(w, t, i); bBankPrice[i] = hp.price; bBankDebt[i] = hp.debt; } catch { /* no price tables */ } }
     if (p10 && !b.plot && Array.isArray(b.emp)) {
@@ -290,7 +290,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     ownersCash: f(w.nations.ownersCash), treasury: f(w.nations.treasury),
     econ: Int8Array.from(w.nations.econ),
     bCap, bBuilt, bLevels, bMax, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
-    bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bUpkeep, bDecay, bUpkFill, bInFactor, bOwn, bBank, bBankPrice, bBankDebt, bShareN, bStatePct,
+    bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bInFactor, bOwn, bBank, bBankPrice, bBankDebt, bShareN, bStatePct,
   };
   if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });
   {   // UI rework s.10: output a week per state (sum of building sales): the State screen's GDP and its 52-week ring
@@ -370,6 +370,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   put(arrays, 'par', copy(N.par)); put(arrays, 'standard', copy(N.standard)); put(arrays, 'banking', copy(N.banking));
   put(arrays, 'goldNet', copy(N.goldNet)); put(arrays, 'tech', copy(N.tech));
   put(arrays, 'tariffWeek', copy(N.tariffWeek)); put(arrays, 'subsidyWeek', copy(N.subsidyWeek));
+  put(arrays, 'tariffLaw', copy(N.tariffLevel)); put(arrays, 'dutyImp', copy(N.dutyImp)); put(arrays, 'dutyExp', copy(N.dutyExp));
   put(arrays, 'treasuryOut', copy(w.flows.treasuryOut));
   reserved(arrays, sim);
   const alerts = w.alerts.splice(0);   // the host's drain (ARCHITECTURE s.3; alerts are outside hashWorld)
@@ -439,7 +440,7 @@ function reserved(arrays, sim) {
   }
   put(arrays, 'pLiving', copy(H?.level));
   put(arrays, 'pLiteracy', copy(P?.lit));
-  if (L?.openUp && L?.openProd) { const a = f64(L.openUp.length); for (let i = 0; i < a.length; i++) a[i] = L.vacant ? L.vacant[i] : L.openUp[i] * (1 - (L.fillUp?.[i] ?? 1)) + L.openProd[i] * (1 - (L.fillProd?.[i] ?? 1)); arrays.pOpen = a; }   // posts asked for and not filled (openUp / openProd are every post a building could hold)
+  if (L?.openProd) { const a = f64(L.openProd.length); for (let i = 0; i < a.length; i++) a[i] = L.vacant ? L.vacant[i] : L.openProd[i] * (1 - (L.fillProd?.[i] ?? 1)); arrays.pOpen = a; }   // posts asked for and not filled (openProd = every post a building could hold)
   // P4 S
   put(arrays, 'jobless', copy(H?.jobless));
   if (w.markets.hhFill) {   // fed = heads-weighted households.foodFill (own plot + bought ÷ needed; what famine reads; P10 final check: was
@@ -695,13 +696,16 @@ export function switchesOf(world) {
 
 /** createListWatch() -> { next(sim) }: the lists that changed since the last call (first call: all), else null. */
 export function createListWatch() {
-  const last = { buildings: null, exceptions: null, overrides: null, cards: null, subsidies: null };
+  const last = { buildings: null, exceptions: null, overrides: null, cards: null, subsidies: null, tariffs: null };
   return {
     next(sim) {
       const w = sim.world;
       const now = {
-        buildings: (() => { const sw = switchesOf(w); return w.buildings.map((b, i) => ({ id: b.id, type: b.type, state: b.state, method: techId(sim.tables, b.method), mix: b.method, ...(b.into != null ? { into: b.into } : {}), ...sw.get(i) })); })(),   // method = the technique (what the lists and goods screens group by); mix = the whole method id (core/pm.js)
+        buildings: (() => { const sw = switchesOf(w); return w.buildings.map((b, i) => ({ id: b.id, type: b.type, state: b.state, method: techId(sim.tables, b.method), mix: b.method, ...(b.into != null ? { into: b.into } : {}), ...(subsidisedOf(w, w.states.nation[b.state], b) ? { sub: 1 } : {}), ...sw.get(i) })); })(),   // method = the technique (what the lists and goods screens group by); mix = the whole method id (core/pm.js)
         exceptions: w.trade?.exceptions ?? [],
+        // per-good levels (core/trade/tariffs.js): import / export level (-3..+3) and the week the cooldown began, nation x good
+        tariffs: w.nations.tariffImp ? { imp: Array.from(w.nations.tariffImp), exp: Array.from(w.nations.tariffExp),
+          impWk: Array.from(w.nations.tariffImpWk), expWk: Array.from(w.nations.tariffExpWk), caps: LAW_CAPS, nG: w.dims.nGoods } : null,
         subsidies: Array.from({ length: w.dims.nNations }, (_, n) => [...fullSubsidyOf(w, n)]),   // building types each nation subsidises in full
         overrides: w.trade?.overrides ?? [],
         cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c) })),   // night 3

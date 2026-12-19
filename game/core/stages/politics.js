@@ -167,7 +167,7 @@ function pushRings(ctx, pin, w) {
   for (const b of world.buildings) {
     const n = world.states.nation[b.state];
     if (n < 0 || !b.acct) continue;
-    const pr = (b.acct.revenue - b.acct.inputs - b.acct.wages - (b.acct.upkeep ?? 0)) * w;   // this week x w (N)
+    const pr = (b.acct.revenue - b.acct.inputs - b.acct.wages) * w;   // this week x w (N)
     prof[n] += pr;
     if ((P.typeCls[b.type] ?? CLS.OTHER) === CLS.WORKS) works[n] += pr;
   }

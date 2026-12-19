@@ -803,10 +803,10 @@ export function allocateCapacity(world, tables, routes, reason = null) {
 /**
  * runningCostFloor(world, tables, s, k) -> floor multiplier of base for freight service k in state s.
  * Carriers = buildings in s with capacity > 0 whose recipe outputs service k. Running cost per unit at full use
- * = sum over carriers of capacity x (wages of staff and upkeep staff + method inputs and upkeep materials at s's
+ * = sum over carriers of capacity x (wages of staff + method inputs at s's
  * prices) / sum of capacity x output per capacity; divided by services.base[s,k] and clamped to
  * [0.25, 0.999 x 1.75]. No carrier in s -> FREIGHT_FLOOR (0.7). Method inputs (fodder, coal) count as
- * running materials beside the upkeep materials (markets s.3.4 "wages + upkeep materials").
+ * running costs (markets s.3.4 "wages + materials").
  */
 export function runningCostFloor(world, tables, s, k) {
   const nK = nServicesOf(world), nG = world.dims.nGoods;
@@ -819,9 +819,8 @@ export function runningCostFloor(world, tables, s, k) {
     if (!o || !(o.perCap > 0)) continue;
     let c = 0;
     for (const x of r.staff) c += wageWeek(world, tables, s, x.prof) * x.perCap;
-    for (const x of r.upkeepStaff) c += wageWeek(world, tables, s, x.prof) * x.perCap;
     for (const x of r.inputs) c += price(x.item) * x.perCap;
-    for (const x of r.upkeepGoods) c += price(x.item) * x.perCap;
+    for (const x of r.runGoods) c += price(x.item) * x.perCap;
     cost += c * b.capacity;
     out += o.perCap * b.capacity;
   }

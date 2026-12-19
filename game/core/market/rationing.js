@@ -15,7 +15,7 @@ export const CLS = Object.freeze({
   STORE: 0,      // crown and army stores (TREASURY buyer)
   ELITE: 1,      // Gentry and Proprietors' households, owners' pool
   HH: 2,         // all other households
-  BUILDING: 3,   // building inputs and upkeep materials
+  BUILDING: 3,   // building inputs and running goods
   TRADER: 4,     // Phase 2
   SITE: 5,       // Phase 3 building sites
 });

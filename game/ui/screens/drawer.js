@@ -188,7 +188,7 @@ const LINK_KIND = { egap: 'Gap to Expected Standard of Living', route: 'Trade ro
   pull: 'Sway', mix: 'What people buy', output: 'Output', literacy: 'Literacy', migration: 'Migration', realwage: 'Real wage', pool: "Investment Pool",
   vital: 'Population rate', works: 'Works programme', bmargin: 'Margin', breserve: 'Reserve', bstaff: 'Staff', bwage: 'Wages paid', health: 'Bank health',
   lawstep: 'Law', mood: 'Approval', standing: 'Prestige', taxrate: 'Tax rate', techcost: 'Tech cost', voice: 'Clout', wants: 'Wants', crisis: 'Crisis',
-  gold: 'Gold', coming: 'Coming', project: 'Project', glut: 'Glut', oprice: 'Overseas price', fx: 'Exchange rate', typeret: 'Return by type', decay: 'Wear',
+  gold: 'Gold', coming: 'Coming', project: 'Project', glut: 'Glut', oprice: 'Overseas price', fx: 'Exchange rate', typeret: 'Return by type',
   moves: 'Profession moves', answer: 'Answer', gap: 'Gap to the leader', pop: 'People', sprofit: 'Building profit', gdp: 'Output a year', plevel: 'Price level' };
 /** linkLabel(id, tables) -> "Trade route: Elelard → old realms, grain" (pure). The owner nation of a route is dropped. */
 export function linkLabel(id, tables = null) {

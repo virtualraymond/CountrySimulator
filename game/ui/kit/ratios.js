@@ -2,7 +2,7 @@
 // rows, the Registry and the building page. Pure; no new simulation data.
 //
 //   Revenue          = sales, £ a week
-//   Balance          = revenue − inputs − wages − upkeep, £ a week (the profit the sim already records)
+//   Balance          = revenue − inputs − wages, £ a week (the profit the sim already records)
 //   Productivity     = (revenue − inputs) ÷ workers × 52, £ a year per 1,000 workers (the game's wage unit: bWage is per 1,000 a week)
 //   Profitability    = Productivity ÷ the worker-weighted average Productivity of the same type in the world − 1 (±%)
 //   Profitability (all) = the same against every building in the world
@@ -34,7 +34,7 @@ export const RATIO_COLS = Object.freeze([
 ]);
 
 /** BALANCE_TITLE / balanceTip(revenue) -> the Balance cell's tooltip, with the revenue it comes from. */
-export const BALANCE_TITLE = 'Balance a week = revenue − inputs − wages − upkeep.';
+export const BALANCE_TITLE = 'Balance a week = revenue − inputs − wages.';
 export const balanceTip = (revenue) => `${BALANCE_TITLE}${ok(revenue) ? ` Revenue ${money(revenue)} a week.` : ''}`;
 
 const signed = (txt, v) => `<span class="rt ${v > 0 ? 'rt-up' : v < 0 ? 'rt-down' : 'rt-flat'}"><b class="ar">${v > 0 ? ARROW.up : v < 0 ? ARROW.down : ARROW.flat}</b>${esc(txt)}</span>`;

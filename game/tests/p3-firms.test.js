@@ -32,16 +32,12 @@ async function setup() {
 /** Month-end weeks of the first year (dateOf), for stepping the month-end tests. */
 const MONTH_ENDS = Array.from({ length: 52 }, (_, w) => w).filter((w) => dateOf(w).monthEnd);
 
-test('missed months: 3 in a row default, a paid month resets; scrap only idle and under 40% of built', () => {
+test('missed months: 3 in a row default, a paid month resets', () => {
   // 3 missed months -> default; a paid month resets the count
   assert.equal(firms.missedStep(firms.missedStep(firms.missedStep(0, true), true), true), 3);
   assert.equal(firms.isDefault(3), true);
   assert.equal(firms.isDefault(2), false);
   assert.equal(firms.missedStep(2, false), 0);
-  // scrap below 40% of built, only while idle
-  assert.equal(firms.shouldScrap(39, 100, 0), true);
-  assert.equal(firms.shouldScrap(39, 100, 0.5), false);
-  assert.equal(firms.shouldScrap(40, 100, 0), false);
 });
 
 test('initFirm: vintage -1, book = capacity x unit build cost at base prices (test model: iron + labour)', async () => {
@@ -83,7 +79,7 @@ test('cover (P10 owner Q2, floor Q4 (b)): the owners pay the loss in up to their
   close(world.nations.ownersCash[n], 0);
 });
 
-test('weekly: 26 loss weeks no longer mothball (closure rule); idle under 40% of built -> scrap', async () => {
+test('weekly: 26 loss weeks no longer mothball (closure rule); capacity does not wear', async () => {
   const { world, ctx, reasons, bi } = await setup();
   const b = bi('t5_a0:mill'), bd = world.buildings[b], K = bd.capacity;
   assert.ok(K > 1);
@@ -97,12 +93,10 @@ test('weekly: 26 loss weeks no longer mothball (closure rule); idle under 40% of
   assert.equal(bd.run, 1);
   assert.equal(bd.lossWeeks, 26);
   assert.equal(reasons.filter((r) => r.act === 'mothball' && r.target.id === bd.id).length, 0);
-  bd.run = 0; bd.capacity = 0.39 * bd.built;
-  world.week = MONTH_ENDS[6]; ctx.date = dateOf(world.week);
-  firms.weekly(ctx);
-  assert.equal(bd.closed, true);
-  assert.equal(bd.capacity, 0);
-  assert.equal(reasons.filter((r) => r.act === 'scrap').length, 1);
+  bd.run = 0;                                              // idle for months: no wear, and the test model has no levels to downsize
+  for (let k = 0; k < 8; k++) { world.week = MONTH_ENDS[k]; ctx.date = dateOf(world.week); firms.weekly(ctx); }
+  assert.equal(bd.closed, false);
+  assert.equal(bd.capacity, K);
 });
 
 test('bankruptcy: 3 missed months -> the bank holds the building (nothing written off, capacity unchanged, no sale, no scrap)', async () => {

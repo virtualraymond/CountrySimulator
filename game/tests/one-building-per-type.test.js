@@ -92,10 +92,10 @@ test('the state screen lists one card per type per state: an absorbed record is 
 });
 
 /** Run one settle week of building 0 with a profitable week. */
-function weekOf(world, ctx, { revenue = 1000, wages = 100, inputs = 100, upkeep = 0, cash = 5000 } = {}) {
+function weekOf(world, ctx, { revenue = 1000, wages = 100, inputs = 100, cash = 5000 } = {}) {
   const bd = world.buildings[0];
   bd.cash = cash;
-  Object.assign(bd.acct, { revenue, wages, inputs, upkeep });
+  Object.assign(bd.acct, { revenue, wages, inputs });
   production.settle(ctx);
 }
 
@@ -190,19 +190,59 @@ test('a defaulted loan hands the bank only the levels it paid for; the sale merg
   assert.ok(bd.loanIds.includes(L2.id), 'the healthy loan stays');
 });
 
-test('wear scraps whole levels: 60% of a level lost scrapes one, the building closes only when none is left', () => {
+// Victoria 3 auto-downsize (common/defines/00_defines.txt:397-401): at least 1 empty level AND 10% of the levels empty, 6 months in a row, loses one level.
+function downsizeSetup(levels = 10) {
   const { world, ctx, tables } = setup();
   delete tables.buildings.rows[tables.buildings.index.get('mill')].output;   // full tables count levels (the test model counts jobs)
   const bd = world.buildings[0];
+  bd.capacity = levels; bd.built = levels; bd.levels = levels;
   firms.normShares(world, bd);
-  bd.capacity = 10 - 0.7;                                             // 0.7 of a level worn away
+  return { world, ctx, bd };
+}
+/** One month end with the building at run `run` (staffed in full). */
+function monthEnd(ctx, bd, run) {
+  bd.run = run; bd.staffFill = 1;
   ctx.date = { monthEnd: true, month: 0, weekOfMonth: 3 };
   firms.weekly(ctx);
-  assert.equal(bd.levels, 9); near(bd.built, 9);
-  assert.equal(sumLv(bd), 9);
-  assert.ok(bd.capacity <= bd.built + 1e-9 && bd.capacity > 8);
+}
+
+test('auto-downsize: 6 month ends with 1+ empty level and 10%+ of the levels empty remove one level; 5 do not', () => {
+  const { ctx, bd } = downsizeSetup(10);
+  for (let m = 0; m < 5; m++) monthEnd(ctx, bd, 0.5);
+  assert.equal(bd.levels, 10); assert.equal(bd.emptyMonths, 5);
+  assert.ok(!ctx.reasons.some((r) => r.act === 'downsize'));
+  monthEnd(ctx, bd, 0.5);                                              // the sixth
+  assert.equal(bd.levels, 9); near(bd.built, 9); near(bd.capacity, 9);
+  assert.equal(sumLv(bd), 9); assert.equal(bd.emptyMonths, 0);
   assert.ok(!bd.closed);
-  assert.ok(ctx.reasons.some((r) => r.act === 'scrap_level'));
+  assert.equal(ctx.reasons.filter((r) => r.act === 'downsize').length, 1);
+  for (let m = 0; m < 5; m++) monthEnd(ctx, bd, 0.5);                  // the next level needs another 6 months
+  assert.equal(bd.levels, 9);
+  monthEnd(ctx, bd, 0.5);
+  assert.equal(bd.levels, 8);
+});
+
+test('auto-downsize: a month below either threshold resets the count (under 1 empty level, or under 10% of the levels)', () => {
+  const { ctx, bd } = downsizeSetup(10);
+  for (let m = 0; m < 5; m++) monthEnd(ctx, bd, 0.5);
+  monthEnd(ctx, bd, 0.95);                                             // 0.5 empty level: under 1
+  assert.equal(bd.emptyMonths, 0);
+  for (let m = 0; m < 5; m++) monthEnd(ctx, bd, 0.5);
+  assert.equal(bd.levels, 10);
+  const big = downsizeSetup(30);                                       // 2 empty levels of 30 = 6.7%: under 10%
+  for (let m = 0; m < 12; m++) monthEnd(big.ctx, big.bd, 28 / 30);
+  assert.equal(big.bd.levels, 30); assert.equal(big.bd.emptyMonths, 0);
+});
+
+test('auto-downsize: never a public or treasury-owned building; the last level goes -> the building closes', () => {
+  const pub = downsizeSetup(10);
+  pub.bd.ownerType = HOLDER.TREASURY;
+  for (let m = 0; m < 12; m++) monthEnd(pub.ctx, pub.bd, 0);
+  assert.equal(pub.bd.levels, 10); assert.ok(!pub.bd.closed);
+  const one = downsizeSetup(1);
+  for (let m = 0; m < 6; m++) monthEnd(one.ctx, one.bd, 0);
+  assert.equal(one.bd.closed, true); assert.equal(one.bd.capacity, 0);
+  assert.equal(one.ctx.reasons.filter((r) => r.act === 'scrap').length, 1);
 });
 
 test('a world with duplicate records merges: mergeInto and the load migration (upgradeShares)', () => {

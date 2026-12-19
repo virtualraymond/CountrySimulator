@@ -19,10 +19,10 @@ export function supplyDemand(supply, demand) {
 
 export function capacityBar(capacity, built) {
   if (!ok(capacity) || !ok(built) || built <= 0) return `<span class="cap na">${DASH}</span>`;
-  const lost = Math.max(0, built - capacity), share = lost / built;
+  const share = 0;   // no wear: capacity is what was built
   return `<span class="cap" role="img" aria-label="capacity ${num(capacity)} of ${num(built)} built">`
     + `<span class="cap-bar"><i class="ok" style="width:${((1 - share) * 100).toFixed(1)}%"></i><i class="lost" style="width:${(share * 100).toFixed(1)}%"></i></span>`
-    + `${icon('gear-run')}${num(capacity)}${lost > 0 && /[1-9]/.test(pct(share)) ? ` <small class="tn tn-warn">${icon('wrench')}${MINUS}${pct(share)} worn</small>` : ''}</span>`;
+    + `${icon('gear-run')}${num(capacity)}</span>`;
 }
 
 export function pctBar(v, { max = 1, marks = [] } = {}) {

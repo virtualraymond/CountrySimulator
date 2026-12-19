@@ -419,11 +419,11 @@ function walkNear(env, s, g, out, hist) {
     return;
   }
   const makes = (b) => { try { return recipeOf(t, b).outputs.some((o) => o.item.kind === 'good' && o.item.idx === g); } catch { return false; } };
-  const recsPS = reasonsOf(env, { kinds: ['produce', 'decay'], from });
-  const bd = w.buildings.find((b) => b.state === s && makes(b) && recsPS.some((r) => r.actor?.id === b.id && (r.kind === 'decay' || r.act === 'cut' || r.act === 'short')));
+  const recsPS = reasonsOf(env, { kinds: ['produce'], from });
+  const bd = w.buildings.find((b) => b.state === s && makes(b) && recsPS.some((r) => r.actor?.id === b.id && (r.act === 'cut' || r.act === 'short')));
   if (!bd) { add(out, { week: w.week, icon: 'gear-short', label: 'Less made here', value: dMade < 0 ? dMade : (su.at(-1) ?? 0) - (su[0] ?? 0), unit: 'qty', ref: null }); out.stop = 'start'; return; }
   const rec = recsPS.find((r) => r.actor?.id === bd.id);
-  if (!add(out, recLink(rec, rec.kind === 'decay' ? 'wrench' : 'gear-short', `${bName(t, bd)}: ${rec.kind === 'decay' ? 'worn' : rec.act}`))) return;
+  if (!add(out, recLink(rec, 'gear-short', `${bName(t, bd)}: ${rec.act}`))) return;
   const wg = rec.act === 'short' && rec.target?.type === 'good' ? t.goods.index.get(rec.target.id) ?? -1 : -1;
   if (wg >= 0 && wg !== g) { walkPrice(env, s, wg, out); return; }
   out.stop = 'event';
@@ -465,9 +465,9 @@ export function walkBuilding(env, bd, out) {
   }
   const pos = terms.filter((x) => x.v > 0).sort((x, y) => y.v - x.v), sum = pos.reduce((x, y) => x + y.v, 0);
   if (!pos.length) {
-    const costs = [['wages', wages, `explain:bwage:${bd.id}`, 'Wages'], ['inputs', inp, `explain:bprofit:${bd.id}`, 'Inputs'], ['upkeep', a.upkeep ?? 0, `explain:bprofit:${bd.id}`, 'Upkeep']].sort((x, y) => y[1] - x[1]);
+    const costs = [['wages', wages, `explain:bwage:${bd.id}`, 'Wages'], ['inputs', inp, `explain:bprofit:${bd.id}`, 'Inputs']].sort((x, y) => y[1] - x[1]);
     const c = costs[0];
-    if (rev > 0 && c[1] > 0) add(out, { week: w.week, icon: c[0] === 'wages' ? 'worker' : c[0] === 'inputs' ? 'crate' : 'wrench', label: `${c[3]} ${c[0] === 'upkeep' ? 'takes' : 'take'} ${pct(c[1] / rev)} of sales`, value: -c[1], unit: 'money', ref: c[2] });
+    if (rev > 0 && c[1] > 0) add(out, { week: w.week, icon: c[0] === 'wages' ? 'worker' : 'crate', label: `${c[3]} take ${pct(c[1] / rev)} of sales`, value: -c[1], unit: 'money', ref: c[2] });
     else add(out, { week: w.week, icon: 'gauge', label: 'It sold nothing this week', value: rev, unit: 'money', ref: `explain:buse:${bd.id}` });
     out.stop = 'start';
     return;

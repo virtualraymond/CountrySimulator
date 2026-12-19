@@ -7,7 +7,7 @@
 //     b = { id, type, typeName?, stateName, stateId?, owner?: { private, state, foreign } (shares 0..1), levels, cap?, building? (levels being built),
 //           methods?: [{ id, name, icon? }], staff? (0..1 filled), cash? (0..1 of the cash it wants to hold), profitWeek (the Balance), revenue? (£/wk, in the Balance tooltip), productivity? (V3: £ a year per 1,000 workers),
 //           status?: 'running' | 'short of inputs' | 'short of staff' | 'losing money' | 'mothballed',
-//           process?: { inputs: [{ good, name, qty, value }], outputs: [{ good, name, qty, value }], wages?, upkeep? } }  (£ per week)
+//           process?: { inputs: [{ good, name, qty, value }], outputs: [{ good, name, qty, value }], wages? } }  (£ per week)
 //   typeRow(t) -> one type with its sites summed:
 //     t = { id, name, levels, building?, sites?, methods?: [{ id, name, icon?, count }], prodLo?, prodHi?, profitWeek, ratios?: ratiosOf(...), buildable?: bool }
 //     buttons on hover: Build (opens Construction on this type), Show on map, Pin (data-act="show" / "pin": the screen handles these two)
@@ -51,7 +51,7 @@ const levelsText = (b) => `${num(b.levels)}${ok(b.cap) ? `/${num(b.cap)}` : ''}$
 export function processLine(p) {
   if (!p) return '';
   const side = (xs = []) => xs.map((x) => `<span class="pl-i">${x.good ? icon(`g-${x.good}`, { size: 14, label: x.name ?? x.good }) : ''}${esc(x.name ?? x.good ?? '')} ${esc(num(x.qty))} <b>${esc(money(x.value))}</b></span>`).join('<span class="pl-p">+</span>');
-  const extra = [ok(p.wages) ? `wages ${money(p.wages)}` : null, ok(p.upkeep) ? `upkeep ${money(p.upkeep)}` : null].filter(Boolean);
+  const extra = [ok(p.wages) ? `wages ${money(p.wages)}` : null].filter(Boolean);
   return `<div class="pl">${side(p.inputs) || '<span class="pl-i na">no inputs</span>'}<span class="pl-a" aria-hidden="true">→</span>${side(p.outputs) || '<span class="pl-i na">no output</span>'}${extra.length ? `<span class="pl-x">${esc(extra.join(' · '))}</span>` : ''}</div>`;
 }
 
@@ -107,7 +107,7 @@ export function typeRow(t) {
     + pms
     + `<span class="tr-act">`
     + `<button type="button" class="rb" data-act="show" data-type="${esc(t.id)}" title="Show on map" aria-label="Show on map">${icon('map', { size: 15 })}</button>`
-    + (t.subsidised == null ? '' : `<button type="button" class="rb${t.subsidised ? ' built' : ''}" data-act="subsidy" data-type="${esc(t.id)}" aria-pressed="${t.subsidised}" title="${t.subsidised ? `Subsidised: the treasury covers every private ${esc(t.name)}'s weekly loss. Press to stop` : `Subsidise: the treasury covers every private ${esc(t.name)}'s weekly loss`}" aria-label="${t.subsidised ? 'Stop subsidy' : 'Subsidise'}">${icon('coin', { size: 15 })}</button>`)
+    + (t.subsidised == null ? '' : `<button type="button" class="rb${t.subsidised ? ' built' : ''}" data-act="subsidy" data-type="${esc(t.id)}" aria-pressed="${t.subsidised}" title="${t.subsidised ? `Subsidised: the treasury covers the weekly loss of every ${esc(t.name)}. Press to stop them all` : `Subsidise every ${esc(t.name)}: the treasury covers each one's weekly loss`}" aria-label="${t.subsidised ? 'Stop subsidy' : 'Subsidise'}">${icon('coin', { size: 15 })}</button>`)
     + `<button type="button" class="rb" data-act="pin" data-type="${esc(t.id)}" title="Pin to the outliner" aria-label="Pin to the outliner">${icon('pin', { size: 15 })}</button>`
     + (t.buildable === false ? '' : `<button type="button" class="rb" data-open="planner" data-args="${args({ type: t.id })}" title="Choose a state to build in" aria-label="Choose a state to build in">${icon('flag', { size: 15 })}</button>`)
     + (t.buildable === false ? '' : `<button type="button" class="rb rb-add" data-build-direct="${args({ type: t.id })}" title="Build one level in the best state" aria-label="Build one level in the best state">+</button>`)

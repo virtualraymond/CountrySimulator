@@ -61,14 +61,14 @@ test('held: production.settle routes a held building to the bank (no cover, no d
   const { world, ctx, bd } = s;
   const oc = world.nations.ownersCash[0];
   // a profitable week: revenue 400 against costs 100
-  bd.cash = 1e5; Object.assign(bd.acct, { revenue: 400, wages: 60, inputs: 30, upkeep: 10 });
+  bd.cash = 1e5; Object.assign(bd.acct, { revenue: 400, wages: 70, inputs: 30 });
   const owed0 = debtOf(s);
   production.settle(ctx);
   assert.equal(world.nations.ownersCash[0], oc, 'no dividend');
   assert.ok(debtOf(s) < owed0 - 100, 'profit repaid the loan');
   assert.equal(bd.acct.dividend, 0);
   // a losing week: cash below the loan service -> the bank lends the gap, the owners pay nothing in
-  bd.cash = -40; Object.assign(bd.acct, { revenue: 0, wages: 40, inputs: 0, upkeep: 0 });
+  bd.cash = -40; Object.assign(bd.acct, { revenue: 0, wages: 40, inputs: 0 });
   const owed1 = debtOf(s);
   production.settle(ctx);
   assert.equal(world.nations.ownersCash[0], oc, 'owners put nothing in');

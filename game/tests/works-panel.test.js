@@ -24,12 +24,17 @@ test('the screen renders for an empty and a non-empty queue', () => {
   const ctx = { tables };
   assert.match(worksHtml(ctx, null, {}), /Loading/);
   const empty = worksQueue(sim, 0);
-  assert.match(worksHtml(ctx, empty, {}), /Construction queue/);
+  assert.match(worksHtml(ctx, empty, {}), /Construction Queue/);
   const full = { ...empty, queue: [{ state: 't5_a0', type: 'wagons', size: 2 }, { state: 't5_a0', type: 'wagons', size: 1 }],
     sites: [{ type: 'wagons', state: 't5_a0', size: 1, public: true, work: .4, weeksLeft: 5, stalled: false, shortages: [] },
       { type: 'wagons', state: 't5_a0', size: 3, public: false, work: .7, weeksLeft: 2, stalled: true, shortages: ['grain'] }] };
   const html = worksHtml(ctx, full, { busy: true });
-  assert.match(html, /data-qmove="1"/); assert.match(html, /materials: /); assert.doesNotMatch(html, /no budget/);
+  assert.match(html, /data-qmove="1"/); assert.match(html, /#3/, 'government rows are numbered: the site, then the two queued');
+  assert.match(html, /Government \(3\)/); assert.match(html, /Private \(1\)/); assert.match(html, /data-qclear/);
+  assert.doesNotMatch(html, /Waiting for materials/, 'the private stalled site sits on the Private tab');
+  const ph = worksHtml(ctx, full, { tab: 'priv' });
+  assert.match(ph, /Waiting for materials: /); assert.doesNotMatch(ph, /data-qmove|data-qclear/, 'private rows cannot be moved or cancelled');
+  assert.match(ph, /cannot be cancelled or reprioritized/);
   assert.match(worksChip({ underway: 2, waiting: 1 }), /2 under way/);
 });
 
@@ -39,11 +44,11 @@ test('levels of one building are one row; points made against queued carry the o
     sites: [{ type: 'wagons', state: 't5_a0', size: 35, all: 35, active: 2, got: 4, left: 700, allWeeks: 175, public: true, work: .6, weeksLeft: 3,
       stalled: false, shortages: [], cp: { got: 3, rate: 3, ahead: 0 }, cancel: { site: 34, started: 0, state: 't5_a0', type: 'wagons', size: 1, cash: 0, levels: 35 } }] };
   const html = worksHtml(ctx, q, {});
-  assert.match(html, /× 35/); assert.match(html, /2 building · 33 waiting/); assert.match(html, /60% next level/);
-  assert.match(html, /<b>4<\/b> points made a week · <b>800<\/b> queued · about <b>200<\/b> weeks/);
+  assert.match(html, /× 35/); assert.match(html, /2 building · 33 waiting/); assert.match(html, /60% of the next level built/);
+  assert.match(html, /~200 weeks/); assert.match(html, /About 200 weeks for the whole queue/);
   assert.match(html, /data-build-direct="[^"]*construction[^"]*priority/);
   assert.match(html, /levels&quot;:35|levels":35/);
-  assert.doesNotMatch(worksHtml(ctx, { ...q, points: { made: 4, queued: 0, weeks: null } }, {}), /wk-pts/);
+  assert.doesNotMatch(worksHtml(ctx, { ...q, points: { made: 4, queued: 0, weeks: null } }, {}), /wk-eta/);
 });
 
 test('construction sectors by state: closed by default, open lists each state with its technique and power methods and opens it', async () => {

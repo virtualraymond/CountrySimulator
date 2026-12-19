@@ -39,7 +39,6 @@ function startHeads(world, tables, LP) {
   for (const bd of world.buildings) {
     const r = recipeOf(tables, bd);
     for (const x of r.staff) D[bd.state * nP + profOf(LP, x.prof)] += x.perCap * bd.capacity;
-    for (const x of r.upkeepStaff) D[bd.state * nP + profOf(LP, x.prof)] += x.perCap * bd.capacity;
   }
   for (let s = 0; s < nS; s++) {
     let sum = 0;
@@ -114,7 +113,7 @@ export function initPeople(world, tables) {
   }
 
   const L = world.labour = {
-    wage: f(G), wageMonth: f(G), noted: f(G), openUp: f(G), openProd: f(G), vacant: f(G), hired: f(G), fillUp: f(G).fill(1),
+    wage: f(G), wageMonth: f(G), noted: f(G), openProd: f(G), vacant: f(G), hired: f(G),
     fillProd: f(G).fill(1), from: f(nS * nP * nP), supply: f(G), wp: Uint8Array.from(LP.WP), profIds: [...LP.ids],
     vaMonth: f(nS), wbMonth: f(nS), va12: f(nS), wb12: f(nS), months: 0, plotYield: f(nS), svLast: f(nS), unemp: f(nN),
     // P10 s.3.3: start Farmhand wage (the absolute bw floor), plot statistics, crews' fill, this week's statistics,
@@ -127,13 +126,13 @@ export function initPeople(world, tables) {
   if (LP.co >= 0) {
     tables.states.rows.forEach((row, s) => {
       const bd = makeBuilding(tables, { id: `${row.id}:plots`, type: 'plots', state: s, capacity: workers(world, LP, s, LP.co), method: null });
-      bd.plot = true; delete bd.levels; bd.ownerGroup = -1; bd.staffFill = 1; bd.upkeepFill = 1;
-      bd.acct.upkeepWages = 0; bd.acct.eaten = 0; bd.acct.spoiled = 0;   // spoiled: owner rule 3 (subsistence surplus)
+      bd.plot = true; delete bd.levels; bd.ownerGroup = -1; bd.staffFill = 1;
+      bd.acct.eaten = 0; bd.acct.spoiled = 0;   // spoiled: owner rule 3 (subsistence surplus)
       world.buildings.push(bd);
     });
   }
   for (const bd of world.buildings) {
-    bd.acct.upkeepWages ??= 0; bd.acct.eaten ??= 0;
+    bd.acct.eaten ??= 0;
     if (bd.plot) bd.acct.spoiled ??= 0;
     if (bd.ownerGroup === undefined) bd.ownerGroup = -1;
   }

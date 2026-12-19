@@ -7,13 +7,13 @@ const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
 export const shortageCut = (sig) => 1 - 0.5 * clamp(sig, 0, 1);
 
 /**
- * benefitRatio({ G, U, Hf, H, sig, wt, e, cost }) -> R = (G - U) x Hf x H x (1 - 0.5 sig) x wt x (1 + e) / cost (s.8).
- * G yearly revenue less inputs, U yearly upkeep, H horizon years, cost build cost. cost <= 0 -> 0. DONE.
- * Worked: G 2,000, U 400, cost 10,000, H 10, Hf 1, sig 0.4, wt 1.2, e +0.05 -> 1.6128.
+ * benefitRatio({ G, Hf, H, sig, wt, e, cost }) -> R = G x Hf x H x (1 - 0.5 sig) x wt x (1 + e) / cost (s.8).
+ * G yearly revenue less inputs and wages, H horizon years, cost build cost. cost <= 0 -> 0. DONE.
+ * Worked: G 1,600, cost 10,000, H 10, Hf 1, sig 0.4, wt 1.2, e +0.05 -> 1.6128.
  */
-export function benefitRatio({ G, U, Hf = 1, H, sig = 0, wt = 1, e = 0, cost }) {
+export function benefitRatio({ G, Hf = 1, H, sig = 0, wt = 1, e = 0, cost }) {
   if (!(cost > 0)) return 0;
-  return (G - U) * Hf * H * shortageCut(sig) * wt * (1 + e) / cost;
+  return G * Hf * H * shortageCut(sig) * wt * (1 + e) / cost;
 }
 
 /**

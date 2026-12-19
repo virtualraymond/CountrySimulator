@@ -27,7 +27,7 @@ const dear = (X, sid, gid, x = 2) => { const i = X.s(sid) * X.nG + X.g(gid); X.w
 
 test('a record about a losing building walks to a price, a use or a staff link', async () => {
   const X = await boot(), bd = mill(X, 'm12_a2');
-  Object.assign(bd.acct, { profit: -600, revenue: 1000, inputs: 800, wages: 500, upkeep: 100 });
+  Object.assign(bd.acct, { profit: -600, revenue: 1000, inputs: 800, wages: 500 });
   bd.run = 1; bd.inFactor = 0.4; bd.inFill = [0.3]; bd.staffFill = 1;
   const rec = { week: X.w.week, i: 0, kind: 'finance', act: 'cover', actor: { type: 'owners', id: X.nid }, target: { type: 'building', id: bd.id }, amount: 600, because: [{ factor: 'loss', value: 600 }] };
   X.hist.reasonAt = (wk, i) => (wk === rec.week && i === 0 ? rec : null);

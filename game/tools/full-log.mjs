@@ -4,7 +4,7 @@
 // A line: { year, totals, wages, types: { <building type>: {...} }, goods: { <good>: {...} }, services, sites }.
 //   types:  buildings, levels (capacity), built, jobs (at full staff), filled, pausedEmpty (empty jobs in a building in a
 //           hiring pause), lowMarginEmpty (empty jobs, margin under 15%, no pause), margin (mean, clamped -2..1), losing
-//           (share of staffed buildings), and year sums: made, sold, revenue, wages, inputs, upkeep, layoffs, rises, falls.
+//           (share of staffed buildings), and year sums: made, sold, revenue, wages, inputs, layoffs, rises, falls.
 //   services: made / wanted (the last week), price (mean of price / base), shortStates (wanted over 1.1 x made).
 //   goods:  made / wanted (market, the last week), price (mean of price / base over states), dear (states >= 1.5x), cheap
 //           (<= 0.8x), routes, carried (a week), freightShort (routes under 90% freight), losingRoutes, freightUnit (mean),
@@ -27,7 +27,7 @@ const w = sim.world, nS = w.dims.nStates, nG = w.dims.nGoods, nK = w.services.ba
 const goodId = (i) => tables.goods.rows[i].id, r2 = (x) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
 const profs = tables.professions.rows.map((p) => p.id);
 let Y = {}, B = {}, weeks = 0;                       // year sums per type; buyers per good per type
-const typ = (t) => (Y[t] ??= { made: 0, sold: 0, revenue: 0, wages: 0, inputs: 0, upkeep: 0, layoffs: 0, rises: 0, falls: 0, floors: 0 });
+const typ = (t) => (Y[t] ??= { made: 0, sold: 0, revenue: 0, wages: 0, inputs: 0, layoffs: 0, rises: 0, falls: 0, floors: 0 });
 const byId = new Map();
 function week() {
   const r = runWeek(sim); weeks++;
@@ -40,7 +40,7 @@ function week() {
   for (const bd of w.buildings) {
     if (bd.plot || bd.closed || !(bd.capacity > 0)) continue;
     const y = typ(bd.type), a = bd.acct;
-    y.made += a.made; y.sold += a.sold; y.revenue += a.revenue; y.wages += a.wages; y.inputs += a.inputs; y.upkeep += a.upkeep;
+    y.made += a.made; y.sold += a.sold; y.revenue += a.revenue; y.wages += a.wages; y.inputs += a.inputs;
     const lines = LM.linesOf(tables, LP, bd); let f = 0, e = 0;
     for (let l = 0; l < lines.length; l++) { f += lines[l].perCap * bd.capacity; e += bd.emp?.[l] ?? 0; }
     const staff = f > 0 ? Math.min(1, e / f) : 1, rec = recipeOf(tables, bd);

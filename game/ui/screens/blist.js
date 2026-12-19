@@ -57,7 +57,7 @@ export function tilesHtml(t) {
     + bit(`<b>${num(t.levels)}</b> levels`, 'Levels built in your nation')
     + bit(`<b>${num(t.building)}</b> ${icon('crane', { size: 12, label: 'under construction' })} building`, 'Levels under construction, private and government')
     + bit(`<b>${esc(kHeads(t.staff / 1000))}</b> ${icon('worker', { size: 12, label: 'workers' })} staff`, 'Workers employed in your buildings')
-    + bit(`<b class="${up ? 'rt-up' : 'rt-down'}">${up ? ARROW.up : ARROW.down} ${esc(money(t.profit))}</b>/wk`, 'Balance of all your buildings last week: revenue − inputs − wages − upkeep')
+    + bit(`<b class="${up ? 'rt-up' : 'rt-down'}">${up ? ARROW.up : ARROW.down} ${esc(money(t.profit))}</b>/wk`, 'Balance of all your buildings last week: revenue − inputs − wages')
     + (t.unfunded > 0 ? bit(`<b class="bl-warn">${icon('warning', { size: 12, label: 'warning' })} ${num(t.unfunded)} unfunded</b>`, 'Construction projects stalled for want of money') : '')
     + `</div>`;
 }
@@ -186,11 +186,14 @@ export function registryBodyHtml({ all, sites, types, totals }, f = UI) {
   return `${head}<div class="rg-scroll">${table({ cols: REG_COLS.map((c) => (c.key === 'sel' ? { ...c, label: '' } : c)), rows, sortId: 'registry', cls: 'rg-t', empty: 'No building matches. Clear the search or a filter.' })}</div>${bulkHtml(f)}`;
 }
 
-/** withSubsidy(t, list) -> the type with subsidised true/false (in the player's full-subsidy list), or null when none of its
- *  buildings is privately owned (a subsidy pays only private ones) or the list has not arrived. Pure. */
+/** withSubsidy(t, list) -> the type with subsidised true when every one of its buildings is subsidised (each building carries its own order;
+ *  the type's coin acts on all of them), false otherwise; the nation's default list answers while the buildings do not say. null for a type
+ *  with no building of the player's. Pure. */
 export function withSubsidy(t, list) {
-  const priv = t.items?.some((s) => s.ownerKind === 'private');
-  return { ...t, subsidised: priv && Array.isArray(list) ? list.includes(t.id) : null };
+  const items = (t.items ?? []).filter((s) => s.sub !== undefined);
+  if (!(t.items?.length)) return { ...t, subsidised: null };
+  if (items.length === t.items.length) return { ...t, subsidised: items.every((s) => s.sub === 1) };
+  return { ...t, subsidised: Array.isArray(list) ? list.includes(t.id) : null };
 }
 
 function bulkHtml(f) {
@@ -412,7 +415,7 @@ export function createList(kind) {
   const input = (e) => { if (e.target.dataset?.bl === 'q') { UI.q = e.target.value; paint(); } };
   const key = (e) => { if (e.key === 'Escape' && dd) { closeDd(); return; } const th = e.target.closest?.('[data-sort-scope="bl"]'); if (th && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); th.click(); } };
 
-  // ---- the type row's coin: start or stop the full subsidy for that type (same order as the building page's button)
+  // ---- the type row's coin: start or stop the subsidy of every building of that type (the building page's button acts on one building)
   function subsidyDialog(type, on) {
     const name = siteModel(ctx.store, ctx.tables, ctx.me).find((s) => s.type === type)?.typeName ?? type;
     ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type, on: !on, buildingName: name } });
@@ -427,9 +430,9 @@ export function createList(kind) {
     import('../kit/dialog.js').then(({ openDialog }) => {
       if (what === 'subsidy') {
         const names = types.map((t) => picked.find((s) => s.type === t).typeName);
-        const bulk = (on) => types.forEach((t) => ctx.send({ kind: 'nudge', args: { kind: 'subsidy', type: t, on, buildingName: picked.find((s) => s.type === t).typeName } }));
-        openDialog({ title: `Subsidy for ${names.length === 1 ? `every ${names[0]}` : `${names.length} building types`}`, icon: 'coin',
-          body: `<p>${icon('coin')}The treasury covers the losses of every private building of ${esc(names.join(', '))} in your nation each week, so they keep their staff and wages. Booked on the Subsidies spending line. Wagon yards, railways and ports are subsidised from the start.</p><p>${icon('info')}It is one policy for the whole type, not for the ticked rows only. There is no limit on the number of types.</p>`,
+        const bulk = (on) => picked.forEach((s) => ctx.send({ kind: 'nudge', args: { kind: 'subsidy', building: s.id, on, buildingName: s.typeName } }));   // one order a ticked building
+        openDialog({ title: `Subsidy for ${num(picked.length)} building${picked.length === 1 ? '' : 's'}`, icon: 'coin',
+          body: `<p>${icon('coin')}The treasury covers the loss of each ticked building (${esc(names.join(', '))}), whoever owns it, each week, so it keeps its staff and wages. Booked on the Subsidies spending line. Wagon yards, railways and ports start subsidised.</p><p>${icon('info')}Only the ticked buildings change: each building has its own subsidy. The coin on a type row acts on every building of that type.</p>`,
           actions: [{ label: 'Start subsidy', icon: 'check', kind: 'info', onClick: () => bulk(true) }, { label: 'Stop subsidy', icon: 'cross', onClick: () => bulk(false) }, { label: 'Cancel', icon: 'cross' }] });
         return;
       }

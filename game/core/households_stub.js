@@ -1,7 +1,7 @@
 // Households and wages: Phase 1 STAND-INS (build_plan Phase 1: fixed households and fixed wages).
 // Replaced in Phase 4 (professions, labour market, needs). Keep the exported names so Phase 4 can swap the file.
 // Contract: core/market/CONTRACTS.md. Owner: package C (rationing) unless the lead assigns it elsewhere
-// (written by package B, production and upkeep, on the lead's assignment).
+// (written by package B, production, on the lead's assignment).
 //
 // Wave 0 (specs/INDEX.md s.1): HOLDER.HOUSEHOLDS is one money holder per state and profession, id = group
 // g = s x nProf + p (households.cash / budget are G = nStates x nProf long; nProf = professions rows, 1 without a

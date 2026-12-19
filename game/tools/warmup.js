@@ -14,7 +14,7 @@
 // are no-ops (private cover = owners), harvest quality 1 and overseas prices at reference (cycleOn 0). Between
 // weeks the tool (never the game) grows building capacity monthly by each type's return in its nation against the
 // investors' hurdle h_A (step 2, owner rule 1: placed in states whose own return clears h_A and staff exist; no building shrinks but by
-// the game's idle decay), opens new lines where a state imports the good (step 3, owner rule 2), moves
+// auto-downsize), opens new lines where a state imports the good (step 3, owner rule 2), moves
 // people between wage professions (step 4) and, only as a sanity guard, rescales money when the year's price index
 // leaves [0.5, 1.5] (step 5). From year `--from` it runs the s.11.2 pass test each year end (owner Q7: T1 investment
 // direction and T3-T7; T2, returns against the hurdle, is reported, not tested); two passing years in a row freeze
@@ -99,7 +99,7 @@ export const WARM = Object.freeze({
   // ret_st >= h_A, with no mothballed level of the type left there (investment audit answers, 16 Dec 2026: replaces the
   // sells gate, month run >= GROW_RUN; K = open levels) and that have labour room, each at most its room (<= ROOM_CAP)
   // and its level limit. GROW_RUN is kept as data only (old reports). No building
-  // shrinks by the step: a losing one loses capacity only by the game's idle decay (0.4% a month at run 0)
+  // shrinks by the step: a losing one loses capacity only by the game's auto-downsize (a level after six empty months)
   GROW_K: 0.2, GROW_MAX: 0.02, GROW_RUN: 0.75,
   // step 3: a start-method type absent from a state (under NEW_DEAD levels there: a line that shrank to almost
   // nothing counts as absent; one above it is not topped up, so a losing line cannot be re-opened every month) opens
@@ -397,7 +397,7 @@ function makersOf(tables) {
 /**
  * constructionGoods(tables) -> Set of good indexes (COLLAPSE-STAGE2 target 1): every good in the build bill of a type that
  * can be built at the start (buildings row start: true, build.materials) or in the fallback crews' bill, and every good
- * needed, directly or through other inputs, to make one (inputs and upkeep goods of the start methods that make it).
+ * needed, directly or through other inputs, to make one (inputs and running goods of the start methods that make it).
  */
 export function constructionGoods(tables) {
   const gi = tables.goods.index, set = new Set();
@@ -406,7 +406,7 @@ export function constructionGoods(tables) {
   const makers = makersOf(tables), todo = [...set];
   while (todo.length) {
     const g = todo.pop();
-    for (const t of makers.get(g) ?? []) for (const rc of t.all) for (const x of [...rc.inputs, ...rc.upkeepGoods]) {
+    for (const t of makers.get(g) ?? []) for (const rc of t.all) for (const x of [...rc.inputs, ...rc.runGoods]) {
       if (x.item.kind === 'good' && !set.has(x.item.idx)) { set.add(x.item.idx); todo.push(x.item.idx); }
     }
   }
@@ -494,7 +494,7 @@ function demandOf(sim, stages, weeks, measure, each = null) {
  * start, no game rule). `tables` hold the start buildings (startBuildings rows) and D the measured orders of everyone
  * who is not a building (demandOf: households hh and building sites per state, overseas sales less overseas purchases
  * for the continent). For each good of opts.goods:
- *   required = Σ the buildings' inputs and upkeep goods at full run (exact: recipe x levels) + D
+ *   required = Σ the buildings' inputs and running goods at full run (exact: recipe x levels) + D
  *   made     = Σ the buildings' outputs at full run (yield and output modifiers in) + what the family plots sell (measured)
  * While required exceeds made, one whole level of a type that makes the good (start method, makersOf) is added in the
  * state that is shortest of it (its own required less its own made; states of a nation short of it before the others),
@@ -509,9 +509,9 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
   const LP = labourParams(tables), nP = LP.nP, nS = world.dims.nStates, nG = world.dims.nGoods, nat = world.states.nation, nN = world.dims.nNations;
   const makers = makersOf(tables);
   const need = new Float64Array(nS * nG), made = new Float64Array(nS * nG);
-  const flows = (bd, r, k) => {     // k levels of bd: + its inputs and upkeep goods, + its outputs
+  const flows = (bd, r, k) => {     // k levels of bd: + its inputs and running goods, + its outputs
     const s = bd.state;
-    for (const x of [...r.inputs, ...r.upkeepGoods]) if (x.item.kind === 'good') need[s * nG + x.item.idx] += k * x.perCap;
+    for (const x of [...r.inputs, ...r.runGoods]) if (x.item.kind === 'good') need[s * nG + x.item.idx] += k * x.perCap;
     for (const o of r.outputs) {
       if (o.item.kind !== 'good') continue;
       let q = o.perCap * (world.mods?.output?.[s * nG + o.item.idx] ?? 1);
@@ -527,7 +527,7 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
   const heads = new Float64Array(nS * nP), adds = new Map();
   const staffOf = (r) => {          // heads per profession one level takes from the peasants
     const h = new Float64Array(nP);
-    for (const x of [...r.staff, ...r.upkeepStaff]) { const p = profOf(LP, x.prof); if (p >= 0 && LP.PART[p] > 0) h[p] += x.perCap / LP.PART[p] / WARM.FIT_FILL; }
+    for (const x of r.staff) { const p = profOf(LP, x.prof); if (p >= 0 && LP.PART[p] > 0) h[p] += x.perCap / LP.PART[p] / WARM.FIT_FILL; }
     return h;
   };
   const short = (g) => { let a = (D.exp[g] ?? 0) - (D.imp[g] ?? 0); for (let s = 0; s < nS; s++) a += need[s * nG + g] - made[s * nG + g]; return a; };
@@ -610,10 +610,10 @@ export function supplyPlan(tables, D, { goods, cott, pop, extra = null, househol
   return { adds, heads, left: [...stuck].map(([g, w]) => ({ good: gid(g), short: short(g), why: w })), rows };
 }
 
-/** chainGoods(tables) -> the goods the sizing rule balances: the construction goods and every good a start building buys (inputs, upkeep goods). */
+/** chainGoods(tables) -> the goods the sizing rule balances: the construction goods and every good a start building buys (inputs, running goods). */
 export function chainGoods(tables) {
   const set = constructionGoods(tables), world = createWorld(tables, { startYear: WARM.START_YEAR });
-  for (const bd of world.buildings) { if (bd.plot) continue; const r = recipeOf(tables, bd); for (const x of [...r.inputs, ...r.upkeepGoods]) if (x.item.kind === 'good') set.add(x.item.idx); }
+  for (const bd of world.buildings) { if (bd.plot) continue; const r = recipeOf(tables, bd); for (const x of [...r.inputs, ...r.runGoods]) if (x.item.kind === 'good') set.add(x.item.idx); }
   return set;
 }
 
@@ -667,7 +667,7 @@ export function seedSchools(tables, hash, log = () => {}) {
     before += have; after += Math.max(have, want);
     if (!(want > have + 1e-9)) continue;
     adds.set(row?.id ?? id, { id: row?.id ?? id, state: s, type: 'school', add: want - have, isNew: !row });
-    for (const x of [...r.staff, ...r.upkeepStaff]) { const p = profOf(LP, x.prof); if (p >= 0 && LP.PART[p] > 0) heads[s * nP + p] += (want - have) * x.perCap / LP.PART[p] / WARM.FIT_FILL; }
+    for (const x of r.staff) { const p = profOf(LP, x.prof); if (p >= 0 && LP.PART[p] > 0) heads[s * nP + p] += (want - have) * x.perCap / LP.PART[p] / WARM.FIT_FILL; }
   }
   log(`schools (COLLAPSE-STAGE2 target 3): levels ${before.toFixed(2)} -> ${after.toFixed(2)} in ${nS} states; ${heads.reduce((a, x) => a + x, 0).toFixed(0)} heads of staff from the peasants`);
   return applyPlan(tables, { adds, heads });
@@ -884,9 +884,8 @@ function marginWeekAt(world, tables, s, r, price) {
     m += q * price(o.item);
   }
   for (const x of r.inputs) m -= x.perCap * price(x.item);
-  for (const x of r.upkeepGoods) m -= x.perCap * price(x.item);
+  for (const x of r.runGoods) m -= x.perCap * price(x.item);
   for (const x of r.staff) m -= x.perCap * wageWeek(world, tables, s, x.prof);
-  for (const x of r.upkeepStaff) m -= x.perCap * wageWeek(world, tables, s, x.prof);
   return m;
 }
 
@@ -937,7 +936,7 @@ function newLines(world, tables, LP, room, Mo, hA, lines, retNT = new Map()) {
     if (old) { old.capacity += best.size; old.built = Math.max(old.built, old.capacity); old.levels = Math.max(old.levels ?? 1, Math.max(1, Math.ceil(old.built - 1e-6))); }
     else {
       const bd = makeBuilding(tables, { id: world.buildings.some((x) => x.id === id) ? `${id}:w${world.week}` : id, type: best.t.type, state: s, capacity: best.size, method: best.t.at(s).method });
-      bd.ownerGroup = -1; bd.staffFill = 1; bd.upkeepFill = 1; bd.acct.upkeepWages = 0; bd.acct.eaten = 0;
+      bd.ownerGroup = -1; bd.staffFill = 1; bd.acct.eaten = 0;
       world.buildings.push(bd);       // labour.needs gives it the P10 fields next week (bw = state mean, staff 0, hires)
     }
     lines.push({ week: world.week, state: tables.states.rows[s].id, nation: n, type: best.t.type, size: best.size, ret: best.ret });
@@ -1064,7 +1063,7 @@ export function movePeople(world, LP, moved) {
     if (WARM.MOVE_COTTAGERS && co >= 0 && LP.PART[co] > 0) sur[co] = Math.max(0, H.heads[o + co] * LP.PART[co]);   // Cottagers are not a wage profession (supply 0): heads x PART
     for (const p of ps) {
       const jobless = L.supply[o + p] - H.employed[o + p];
-      let U = Math.max(0, L.openUp[o + p] + L.openProd[o + p] - L.hired[o + p]) + Math.max(0, slack * L.supply[o + p] - jobless);
+      let U = Math.max(0, L.openProd[o + p] - L.hired[o + p]) + Math.max(0, slack * L.supply[o + p] - jobless);
       if (!(U > 1e-9) || sur[p] > 0) continue;
       const donors = [...ps, ...(co >= 0 ? [co] : [])]
         .filter((q) => q !== p && sur[q] > 1e-9 && (q !== co || L.wage[o + co] < L.wage[o + p]))
@@ -1503,7 +1502,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
     const slot13 = w % WARM.PROFIT_WEEKS, slot52 = w % WARM.LOAN_WEEKS;
     world.buildings.forEach((bd, b) => {
       if (bd.plot) return;
-      Y.rev += bd.acct.revenue; Y.wag += bd.acct.wages + (bd.acct.upkeepWages ?? 0);
+      Y.rev += bd.acct.revenue; Y.wag += bd.acct.wages;
       bs.ring13[b][slot13] = bd.acct.profit; bs.n13[b] = Math.min(WARM.PROFIT_WEEKS, bs.n13[b] + 1);
       bs.ring52[b][slot52] = bd.acct.profit;
       bs.profY[b] += bd.acct.profit; bs.wkY[b] += 1;
@@ -1556,7 +1555,7 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
       for (const t of types) {
         t.dec = { up: 0, down: 0, lines: 0, own: 0, moth: 0, room: 0, limit: 0, reopen: 0 };
         for (const [k, D] of Y.dec) if (k.slice(k.indexOf('|') + 1) === t.type) for (const f of Object.keys(t.dec)) t.dec[f] += D[f];
-        t.decay = (t.cap - t.cap0) - t.dec.up - t.dec.down - t.dec.lines;     // the game's own idle decay (production.decay)
+        t.decay = (t.cap - t.cap0) - t.dec.up - t.dec.down - t.dec.lines;     // what the step did not add or remove (the game's auto-downsize)
       }
       const retAt = (bd) => types.find((t) => t.type === bd.type)?.byN.get(world.states.nation[bd.state])?.ret;   // T7 (Q4)
       let capMove = 0, capTotal = 0, mothK = 0, privCap = 0, resLowCap = 0, wCap = 0, wLn = 0, nPriv = 0, nLate = 0, hurdleCap = 0, resLowAll = 0;

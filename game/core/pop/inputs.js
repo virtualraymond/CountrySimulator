@@ -90,7 +90,7 @@ export function read(ctx) {
       I.u[g] = Math.min(1, Math.max(0, pu !== undefined ? pu : u));
       let open = 0;
       if (L?.vacant) open = L.vacant[g];                                        // posts asked for and not filled (not every post a building could hold)
-      else if (L && L.openUp && L.openProd && L.hired) open = Math.max(0, L.openUp[g] + L.openProd[g] - L.hired[g]);
+      else if (L && L.openProd && L.hired) open = Math.max(0, L.openProd[g] - L.hired[g]);
       const po = pinOf(world, tables, 'openings', s, p);
       I.openings[g] = po !== undefined ? po : open;
       const pf = pinOf(world, tables, 'fed', s, p);

@@ -4,7 +4,7 @@
 //
 // Rules: a hook reads the world and returns a number / flag, or records a note in the owner's own state. A hook
 // never moves money or goods (that stays in pay / payAcross / bankOp and the stock helpers at the call site).
-// Registered by (INDEX s.3): P5-budget runCap, upkeepFund, noteIncome, noteBuy, reliefPerWorker, taxActPassed;
+// Registered by (INDEX s.3): P5-budget runCap, noteIncome, noteBuy, reliefPerWorker, taxActPassed;
 // P5-politics outMult, offerMult, priceCap, tariffFactor, tariffMonth, confAdd, confSpeed, noteFailure, lendOpen,
 // premiumAdd, bondRefuse, investMult, hurdleAdd, privateInvest, lawWageFloor, budgetAct, pushLaws;
 // P4-population rentCap; P6-paths onRegimeFall, mark, startCommission.
@@ -16,8 +16,6 @@ const DEFAULTS = Object.freeze({
   // ---- production (core/production.js)
   /** runCap(world, b) -> cap on building b's planned run this week (P5-budget lines; 1 = no cap). production.plan. */
   runCap: () => 1,
-  /** upkeepFund(world, b) -> share of b's upkeep staff and upkeep materials paid this week (P5-budget). */
-  upkeepFund: () => 1,
   /** outMult(world, s, b) -> output multiplier of building b in state s (P5-politics unrest, laws). production.postSells. */
   outMult: () => 1,
   /** offerMult(world, s, b) -> share of b's offer posted (the rest stays held, P5-politics). production.postSells. */

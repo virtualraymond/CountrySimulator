@@ -1,7 +1,7 @@
-// Explain entries: buildings (P9 s.5.2 rows bprofit, buse, decay). Read-only.
+// Explain entries: buildings (P9 s.5.2 rows bprofit, buse). Read-only.
 
 import { line, info, ledger, buildingIdx } from './lines.js';
-import { recipeOf, isWorks, DECAY_MONTH, DECAY_MONTH_WORKS, WEEKS_PER_MONTH } from '../../core/production.js';
+import { recipeOf } from '../../core/production.js';
 import { listServices } from '../../core/state.js';
 
 /** bname(t, bd) -> "Grain farm in Elelard" for titles (ids stay in links). */
@@ -14,7 +14,6 @@ function bprofit(env, args, id) {
     line('revenue', 'Sales', 'coin', a.revenue ?? 0),
     line('wages', 'Wages', 'worker', -(a.wages ?? 0)),
     line('inputs', 'Inputs', 'crate', -(a.inputs ?? 0)),
-    line('upkeep', 'Upkeep', 'wrench', -(a.upkeep ?? 0)),
   ], { key: 'other', label: 'Other (interest, taxes, covers)', icon: 'coin' });
   const r = recipeOf(sim.tables, bd), s = bd.state;
   const links = r.inputs.filter((x) => x.item.kind === 'good').map((x) => `price:${sim.tables.states.rows[s].id}:${itemId(sim.tables, x.item)}`);
@@ -38,19 +37,6 @@ function buse(env, args, id) {
   });
   lines.push(info('factor', 'Throughput · the lowest input delivered', 'gauge', factor, { unit: 'pct' }));
   return { id, title: `Use: ${bname(sim.tables, bd)}`, icon: 'gauge', unit: 'pct', value: bd.run * factor, sum: false, lines, links };
-}
-
-function decay(env, args, id) {
-  const { sim } = env, w = sim.world, t = sim.tables, b = buildingIdx(w, args), bd = w.buildings[b];
-  const row = t.buildings?.rows?.[t.buildings.index.get(bd.type)];
-  const rate = row && isWorks(row) ? DECAY_MONTH_WORKS : DECAY_MONTH;
-  let keep = 1; for (let k = 0; k < 12; k++) keep *= 1 - rate;
-  const yearIdle = 1 - keep;
-  return { id, title: `Wear while idle: ${bname(sim.tables, bd)}`, icon: 'timer', unit: 'qty', value: bd.decayMonth ?? 0, sum: false,
-    lines: [info('capacity', 'Capacity', 'gear-run', bd.capacity), info('idle', 'Idle share (1 − run)', 'gear-idle', 1 - bd.run, { unit: 'pct' }),
-      info('rate', 'Wear a month when fully idle', 'wrench', rate, { unit: 'pct' }), info('weeks', 'Weeks a month', 'timer', WEEKS_PER_MONTH),
-      info('year', 'A year fully idle', 'timer', yearIdle, { unit: 'pct' })],
-    links: [`buse:${bd.id}`] };
 }
 
 /**
@@ -88,8 +74,8 @@ function sprofit(env, args, id) {
   const lines = rows.slice(0, 10).map(([bd, v]) => line(`b:${bd.id}`, nm(bd.type), `b-${bd.type}`, v, { link: `bprofit:${bd.id}` }));
   if (rows.length > 10) lines.push(line('rest', `${rows.length - 10} other buildings`, 'building', rows.slice(10).reduce((a, [, v]) => a + v, 0)));
   return { id, title: `Building profit: ${t.states.rows[s].name ?? t.states.rows[s].id}`, icon: 'coin', unit: 'money', value: total, sum: true, lines,
-    links: [`output:${t.states.rows[s].id}`], hint: 'Sales less wages, inputs, upkeep and the rest, this week. Each building opens its own ledger.' };
+    links: [`output:${t.states.rows[s].id}`], hint: 'Sales less wages, inputs and the rest, this week. Each building opens its own ledger.' };
 }
 
-export const EXPLAIN = { bprofit, buse, decay, output, sprofit };
+export const EXPLAIN = { bprofit, buse, output, sprofit };
 void ledger;

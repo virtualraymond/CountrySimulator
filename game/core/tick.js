@@ -32,7 +32,7 @@ function runPoliticsSlot(ctx) {
 // cadence: 'weekly' every week; 'monthly' on the last week of each month (date.monthEnd);
 // 'staggered' every week, and the stage itself handles nation i when i % 4 === date.weekOfMonth % 4.
 export const STAGES = Object.freeze([
-  { id: 'production', cadence: 'weekly', phase: 1, run: runProduction },    // harvest and production, upkeep
+  { id: 'production', cadence: 'weekly', phase: 1, run: runProduction },    // harvest and production
   { id: 'labour', cadence: 'weekly', phase: 4, run: runLabour },   // wages and hiring
   { id: 'freight', cadence: 'weekly', phase: 2, run: runFreightStage }, // freight and trade flows
   { id: 'clearing', cadence: 'weekly', phase: 1, run: runClearing },      // state market clearing, inputs before outputs

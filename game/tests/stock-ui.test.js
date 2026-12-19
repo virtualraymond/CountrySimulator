@@ -38,7 +38,7 @@ test('building stock view: a short input shows its weeks, its cost in output and
   assert.equal(shortHtml(sv.factor >= 0.9995 ? sv : { ...sv, factor: 1 }, null), '', 'no line when inputs do not bind');
 
   const store = { snap: { arrays: {} }, static: { ids: { goods: [] } }, lists: { buildings: [] } };
-  const proc = { inputs: [{ good: inp.good, name: 'X', qty: 1, value: 1 }], outputs: [], wages: 0, upkeep: 0, profit: 0, revenue: 0, inputCost: 0, throughput: 0.6, cap: 1 };
+  const proc = { inputs: [{ good: inp.good, name: 'X', qty: 1, value: 1 }], outputs: [], wages: 0, profit: 0, revenue: 0, inputCost: 0, throughput: 0.6, cap: 1 };
   assert.match(processHtml(store, t, { id: 'b', stateId: 's', levels: 1 }, proc, short), /bp-short/, 'the Process box names the binding input');
 });
 

@@ -63,7 +63,7 @@ test('V3 figures: revenue, balance, productivity a year per 1,000 workers, profi
 test('building row and type row: the columns of the design, unfold line, escaped text, hover buttons', () => {
   const b = { id: 'b7', type: 'textile_mill', typeName: 'Textile <mill>', stateName: 'Elelard', stateId: 'elelard', owner: { private: 0.7, state: 0.3 }, levels: 12, cap: 40, building: 2,
     methods: [{ id: 'loom', name: 'Steam power looms' }], staff: 0.97, cash: 0.4, profitWeek: 349, productivity: 121,
-    process: { inputs: [{ good: 'cotton', name: 'Cotton', qty: 150, value: 780 }], outputs: [{ good: 'cloth', name: 'Cloth', qty: 180, value: 1764 }], wages: 386, upkeep: 62 } };
+    process: { inputs: [{ good: 'cotton', name: 'Cotton', qty: 150, value: 780 }], outputs: [{ good: 'cloth', name: 'Cloth', qty: 180, value: 1764 }], wages: 386 } };
   const h = buildingRow(b);
   for (const re of [/Elelard/, /12\/40/, /\+2/, /70% private/, /30% state/, /mt-staff/, /mt-cash/, /£349/, /£121/, /br-proc/, /Cotton 150/, /→/, /wages £386/, /Textile &lt;mill&gt;/]) assert.match(h, re);
   assert.doesNotMatch(h, BAD); assert.match(buildingRow(b, { open: true }), /br-open/);

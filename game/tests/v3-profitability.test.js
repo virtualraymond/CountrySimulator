@@ -1,5 +1,5 @@
 // Victoria 3 figures on the building page: Productivity = (revenue − inputs) ÷ workers × 52; Profitability = Productivity against the
-// worker-weighted average of the same type and of every building in the world; Balance = revenue − inputs − wages (− upkeep).
+// worker-weighted average of the same type and of every building in the world; Balance = revenue − inputs − wages.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { v3Productivity, productivityAverages } from '../ui/screens/bmodel.js';

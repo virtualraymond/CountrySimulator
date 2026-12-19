@@ -75,7 +75,7 @@ export function run(ctx, n, d) {
     const H = d.H * (LONG_ROUTE_ARCH.has(d.arch) && ROUTE_TYPES.has(c.type) ? 1.25 : 1);
     let wt = buildWeight(d.arch, c.type);
     if (worksOn && INFRA_TYPES.includes(c.type)) wt *= 1 + 0.5 * jobless;            // labour-heavy works while the programme is on
-    const args = { G: c.perUnit.exp, U: 0, Hf: d.Hf, H, sig: c.perUnit.signal, wt, cost: c.perUnit.cost };
+    const args = { G: c.perUnit.exp, Hf: d.Hf, H, sig: c.perUnit.signal, wt, cost: c.perUnit.cost };
     pre.push({ c, args, R0: benefitRatio(args) });
   }
   pre.sort((a, b) => b.R0 - a.R0 || a.c.state - b.c.state || (a.c.type < b.c.type ? -1 : a.c.type > b.c.type ? 1 : 0));

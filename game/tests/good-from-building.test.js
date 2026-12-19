@@ -35,7 +35,7 @@ test('the price chip link opens the good at a state only when given one', () => 
   assert.deepEqual(opens(html), [{ good: 'iron', state: 'halsund' }]);
 });
 
-test('every input and output row of a building opens its good at that building\'s state; wages and upkeep do not', () => {
+test('every input and output row of a building opens its good at that building\'s state; wages do not', () => {
   const sites = siteModel(store, tables, store.me).filter((s) => processOf(store, tables, s.i)?.inputs?.length);
   assert.ok(sites.length > 0, 'a building of yours with inputs');
   const s = sites[0], proc = processOf(store, tables, s.i);

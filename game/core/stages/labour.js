@@ -2,12 +2,10 @@
 // sticky floor); owners' draw; (b) needs; (c) one decision per building (wage, lay-off, hiring request); (d)
 // separations (idle, excess, lay-offs, quits to a plot); (e) matching (stocks, requests incl. poaching and plot
 // rehiring, crews, servants, allocation); (f) the jobless left go to rural family plots, then the group sums; (g) wage
-// payments (buildings, then servants); (h) idle decay (P1 rule extended by the upkeep fill); (i) derived state wages
-// and the servants' wage step. initShape (= initPeople, core/labour/init.js): createWorld after initTrade.
+// payments (buildings, then servants); (i) derived state wages and the servants' wage step. initShape (= initPeople, core/labour/init.js): createWorld after initTrade.
 
 import * as market from '../labour/market.js';
 import { ownersDraw } from '../households.js';
-import { decay } from '../production.js';
 import { initPeople } from '../labour/init.js';
 
 export const COMMANDS = {};
@@ -23,7 +21,6 @@ export function runLabour(ctx) {
   market.plotsStep(ctx);                                    // (f)
   market.settleGroups(ctx);
   market.payWages(ctx);                                     // (g)
-  decay(ctx);                                               // (h)
   market.derive(ctx);                                       // (i)
 }
 

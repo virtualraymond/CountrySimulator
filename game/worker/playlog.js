@@ -40,7 +40,7 @@ export const KEY_GOODS = Object.freeze(['grain', 'potatoes', 'meat', 'fish', 'ti
  * Everything else (investment, method switches, mothballing, banks, laws, budget, AI acts, research, events, harvests,
  * defaults, wars) is written as an event line.
  */
-export const QUIET = new Set(['trade', 'ration', 'price', 'profession', 'migrate/move', 'migrate/cap', 'decay', 'produce',
+export const QUIET = new Set(['trade', 'ration', 'price', 'profession', 'migrate/move', 'migrate/cap', 'produce',
   'finance/cover', 'finance/reserve_low', 'finance/reserve_full', 'wage', 'plots', 'needs', 'fire/excess', 'fire/quit',
   'hire', 'freight', 'cottagers', 'politics/pleased', 'politics/angry', 'invest/hold', 'lend/loan', 'harvest/quality',
   'unrest', 'disease']);

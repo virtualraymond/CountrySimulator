@@ -53,7 +53,7 @@ test('method cards: current lit, locked needs, replaced workers, switch button o
   const { methodCardsHtml } = await import('../ui/screens/building.js');
   const tables = { goods: { rows: [{ id: 'grain', name: 'Grain' }] }, professions: { rows: [{ id: 'farmhands', name: 'Farmhands' }] } };
   const card = (id, extra) => ({ id, name: id, inputs: [], outputs: [{ good: 'grain', qty: 10 }], staff: { farmhands: 5 }, staffDelta: {},
-    revenue: 10, inputCost: 0, wages: 5, upkeep: 0, profit: 5, open: true, current: false, needs: [], needsText: '', ...extra });
+    revenue: 10, inputCost: 0, wages: 5, profit: 5, open: true, current: false, needs: [], needsText: '', ...extra });
   const mc = { nation: 0, canSwitch: true, lockLeft: 0, retool: 0, retoolWeeks: 4, retoolShare: 0.5,
     cards: [card('a', { current: true }), card('b', { profit: 7, staffDelta: { farmhands: -2 } }), card('c', { open: false, needsText: 'P-1 Steam' })] };
   const h = methodCardsHtml(mc, tables, {});

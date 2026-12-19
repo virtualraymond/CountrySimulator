@@ -1,16 +1,15 @@
-// Production: buildings x methods from the tables; inputs, outputs, jobs; upkeep; idle decay.
-// Contract: core/market/CONTRACTS.md. Owner: package B (production and upkeep).
+// Production: buildings x methods from the tables; inputs, outputs, jobs. No wear and no standing charges beyond inputs and wages (Victoria 3).
+// Contract: core/market/CONTRACTS.md. Owner: package B (production).
 //
 // Units. Full tables (buildings.md): flows per level per MONTH; weekly = monthly x 12 / 52; capacity in levels;
 // staff in staff units per level (a head count, not a flow: never scaled). Test model (maps/testmodel): one
 // implicit recipe per building type, outPerJobWeek per job per WEEK, inputsPerUnit per unit of output, capacity
-// in jobs, 1 worker per job, no upkeep, decay = wearWeek. compileRecipes turns both into the same weekly Recipe.
+// in jobs, 1 worker per job. compileRecipes turns both into the same weekly Recipe.
 //
-// Where it runs: plan / payWages / decay in the production stage; postSells / postBuys / noteBuy / noteSale
+// Where it runs: plan / payWages in the production stage; postSells / postBuys / noteBuy / noteSale
 // inside clearing (per state x good, and per state x service); settle at the end of the clearing stage.
 
 import { HOLDER, pay, issueSubsistence } from './money.js';
-import { pow } from './dmath.js';
 import * as stocks from './market/stocks.js';
 import { coverOf, OUTPUT_WINDOW } from './market/clearing.js';   // (import cycle: read at call time only)
 import { CLS } from './market/rationing.js';
@@ -28,18 +27,6 @@ import { composeRow } from './pm.js';
 
 export const WEEKS_PER_MONTH = 52 / 12;
 const MONTH_TO_WEEK = 12 / 52;
-/** Idle decay per month of idle capacity (decided): 0.4%; railways, canals and other works 0.25%. */
-export const DECAY_MONTH = 0.004;
-export const DECAY_MONTH_WORKS = 0.0025;
-// monthly share -> weekly share, compounded so that 52/12 weeks lose exactly the monthly share (as the test maps).
-export const monthShareToWeek = (m) => 1 - pow(1 - m, MONTH_TO_WEEK);
-/**
- * isWorks(buildingsRow): full-table buildings that decay at the works rate (implementation choice): the
- * Transport group except wagon yards (railways, ports, canals when added) and every public building.
- */
-export function isWorks(row) {
-  return (row.group === 'Transport' && row.id !== 'wagonyard') || row.public === true;
-}
 /**
  * Stock market (18 Dec 2026; replaces the 16 Dec reference oversupply rule and its lost-unsold goods). There is no glut
  * output cut: every building plans to run all its open levels (run 1, capped only by its budget line and its mothballed
@@ -65,7 +52,6 @@ export const RUN_NOTE = 0.05;
 /** Orders scale to the scarcest other input: 25% headroom, never below 10% (collapse stage 1 A). */
 /** An input worth at most this share of the outputs at base is a supply (markMinor; warm-up priming only). */
 export const MINOR_INPUT = 0.15;
-export const WORN_SHARE = 0.4;
 /** Output share while a building retools after a method change (commands set_method; PM-DESIGN s.3: 50%). */
 export const RETOOL_SHARE = 0.5;
 /**
@@ -88,9 +74,7 @@ export function rampFactor(bd, week) {
  *   inputs:  { item: ItemRef, perCap: number, costShare: number }[], // units per unit of capacity per week at full run
  *   outputs: { item: ItemRef, perCap: number }[],
  *   staff:   { prof: number, perCap: number }[],        // prof = professions index, -1 = generic worker (test model)
- *   upkeepStaff: { prof: number, perCap: number }[],    // paid for running capacity (capacity x run)
- *   upkeepGoods: { item: ItemRef, perCap: number }[],   // bought weekly for running capacity
- *   decayWeek: number,                                  // share of IDLE capacity lost per week
+ *   runGoods: { item: ItemRef, perCap: number }[],      // public buildings (no methods): their materials, bought weekly for running capacity
  *   yieldApplies: boolean,                              // farms: x state farmYield (test model) / fertility
  * }} Recipe
  * costShare_i = base price x perCap of input i over that sum for all inputs (markets.md s.2 "share of input cost").
@@ -98,8 +82,7 @@ export function rampFactor(bd, week) {
 
 const recipeCache = new WeakMap();
 const EMPTY = (type) => Object.freeze({
-  id: `${type}#none`, type, typeIdx: -1, inputs: [], outputs: [], staff: [], upkeepStaff: [], upkeepGoods: [],
-  decayWeek: 0, yieldApplies: false,
+  id: `${type}#none`, type, typeIdx: -1, inputs: [], outputs: [], staff: [], runGoods: [], yieldApplies: false,
 });
 
 function resolver(tables) {
@@ -140,7 +123,7 @@ function markMinor(inputs, outputs, base) {
 }
 
 function freezeRecipe(r) {
-  for (const k of ['inputs', 'outputs', 'staff', 'upkeepStaff', 'upkeepGoods']) {
+  for (const k of ['inputs', 'outputs', 'staff', 'runGoods']) {
     for (const x of r[k]) { if (x.item) Object.freeze(x.item); Object.freeze(x); }
     Object.freeze(r[k]);
   }
@@ -151,7 +134,7 @@ function freezeRecipe(r) {
  * compileRecipes(tables) -> { byId: Map<string, Recipe>, list: Recipe[] } (cached per tables object).
  * Item ids resolve to a service first (listServices), else a good.
  * Full tables: one recipe per methods row; a building type with no methods rows (public buildings) gets
- * '<type>#default': its staff as staff, its materials as upkeep goods, no output.
+ * '<type>#default': its staff as staff, its materials as running goods (runGoods), no output.
  * Test model (buildings rows with `output`): '<type>#default'.
  */
 export function compileRecipes(tables) {
@@ -179,13 +162,11 @@ export function compileRecipes(tables) {
         inputs: withShares(inputs, base),
         outputs: typeof b.output === 'string' ? [{ item: item(b.output, where), perCap: per }] : [],
         // staffProf (P4-labour s.11: test buildings name their profession); -1 = generic worker (Farmhands)
-        staff: [{ prof: tables.professions?.index?.get(b.staffProf) ?? -1, perCap: 1 }], upkeepStaff: [], upkeepGoods: [],
-        decayWeek: b.wearWeek ?? monthShareToWeek(DECAY_MONTH),
+        staff: [{ prof: tables.professions?.index?.get(b.staffProf) ?? -1, perCap: 1 }], runGoods: [],
         yieldApplies: !!b.yieldApplies,
       });
       return;
     }
-    const decayWeek = monthShareToWeek(isWorks(b) ? DECAY_MONTH_WORKS : DECAY_MONTH);
     const yieldApplies = /arable|pasture/i.test(b.limit ?? '');
     const where = `building "${b.id}"`;
     // P8-start s.6.6 (issue D4): one global staff multiplier from the start tables (startMeta row staffMult, written by
@@ -198,9 +179,8 @@ export function compileRecipes(tables) {
     if (!ms.length) {
       add({
         id: `${b.id}#default`, type: b.id, typeIdx, inputs: [], outputs: [],
-        staff: staffOf(b.staff, where), upkeepStaff: staffOf(b.upkeep?.staff, where),
-        upkeepGoods: goodsOf(b.upkeep?.materials, where).concat(goodsOf(b.materials, where)),
-        decayWeek, yieldApplies,
+        staff: staffOf(b.staff, where), runGoods: goodsOf(b.materials, where),
+        yieldApplies,
       });
       return;
     }
@@ -212,9 +192,8 @@ export function compileRecipes(tables) {
         inputs: markMinor(withShares(goodsOf(m.inputs, w, staffMult), base), outputs, base),
         outputs,
         staff: staffOf(m.staff, w, staffMult),
-        upkeepStaff: staffOf(b.upkeep?.staff, where, staffMult),
-        upkeepGoods: goodsOf(b.upkeep?.materials, where, staffMult),
-        decayWeek, yieldApplies,
+        runGoods: [],
+        yieldApplies,
       };
     };
     build.set(b.id, make);
@@ -293,7 +272,7 @@ function prep(ctx) {
       if (o.item.kind === 'service' && o.item.idx === kRail && B[b].capacity > 0) rail[s] = 1;
     }
     r.inputs.forEach((x, i) => (x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)].push([b, i, x.perCap]));
-    for (const x of r.upkeepGoods) (x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)].push([b, -1, x.perCap]);
+    for (const x of r.runGoods) (x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)].push([b, -1, x.perCap]);
     if (kCart >= 0) buyK[s * nK + kCart].push([b, -2, 0]);
   }
   if (!ctx.scratch.carting || ctx.scratch.carting.length !== B.length) ctx.scratch.carting = new Float64Array(B.length);
@@ -308,8 +287,8 @@ export function beginWeek(ctx) {
     if (bd.retool > 0) bd.retool -= 1;               // learning ramp: weeks left (display; this week counts)
     if (bd.ramp && ctx.world.week >= bd.ramp.w0 + bd.ramp.len) delete bd.ramp;
     const a = bd.acct;
-    a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.upkeep = 0; a.profit = 0;
-    a.upkeepWages = 0; a.eaten = 0;   // P4-labour: upkeep staff wages (inside upkeep), plot food eaten by the Cottagers
+    a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.profit = 0;
+    a.eaten = 0;   // P4-labour: plot food eaten by the Cottagers
     if (bd.plot) { a.revDues = 0; a.revFood = 0; a.revFab = 0; a.madeF = 0; a.subsist = 0; }   // plot sales: dues / families' grain, homespun; subsistence income
     a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
     if (bd.plot) a.spoiled = 0;                  // subsistence plot (owner rule 3, 16 Dec 2026): surplus spoiled this week
@@ -361,39 +340,6 @@ export function plan(ctx) {
       bd.runNoted = run;
     }
     bd.run = run;
-  }
-}
-
-/**
- * decay(ctx): stage 2f (moved from stage 1 by P4-labour s.4.3): lost = capacity x (1 - run x upkeepFill) x decayWeek
- * (the unmanned upkeep share of running capacity wears at the idle rate; upkeepFill 1 without upkeep staff = the
- * Phase 1 rule). Plots never decay.
- * At month end: one reason per building that lost capacity that month; alert 'building-worn' when capacity
- * fell below 40% of built during that month (scrap rule is buildings.md's; Phase 3 acts on it).
- */
-export function decay(ctx) {
-  const { world } = ctx;
-  const { recipes } = prep(ctx);
-  const B = world.buildings;
-  const monthEnd = !!ctx.date?.monthEnd;
-  for (let b = 0; b < B.length; b++) {
-    const bd = B[b];
-    if (bd.plot) continue;
-    const lost = bd.capacity * (1 - bd.run * (bd.upkeepFill ?? 1)) * recipes[b].decayWeek;
-    // owner answer E: mothballed levels are idle (run 0 on them), so they wear at the idle rate inside `lost`
-    if (bd.moth > 0) bd.moth = Math.max(0, bd.moth - bd.moth * recipes[b].decayWeek);
-    if (lost > 0) { bd.capacity -= lost; bd.decayMonth += lost; }
-    if (monthEnd && bd.decayMonth > 0) {
-      ctx.reason({
-        kind: 'decay', actor: { type: 'building', id: bd.id }, act: 'decay', amount: bd.decayMonth,
-        because: [{ factor: 'idle_share', value: 1 - bd.run * (bd.upkeepFill ?? 1) }],
-      });
-      const limit = WORN_SHARE * bd.built;
-      if (bd.capacity < limit && bd.capacity + bd.decayMonth >= limit) {
-        ctx.alert({ kind: 'building-worn', building: bd.id, type: bd.type, capacity: bd.capacity, built: bd.built });
-      }
-      bd.decayMonth = 0;
-    }
   }
 }
 
@@ -686,9 +632,9 @@ const isSector = (tables, bd) => bd.type === CONSTRUCTION && serviceOf(tables) >
  *            goods that cannot be kept: just use), tag = input slot, cls BUILDING; services: qty = use;
  *            bid = value added per unit of this input = (output value - other inputs' cost) / perCap at the
  *            state's expected prices (the most it could pay for the input and still cover its materials);
- *   upkeep:  qty = perCap x capacity x run, tag = -1, bid = value added of the running capacity / qty;
+ *   running goods (public buildings): qty = perCap x capacity x run, tag = -1, bid = value added of the running capacity / qty;
  *   carting (service 'haulage' only): qty = ctx.scratch.carting[b] (0.01 x bulk per unit sold, halved when the
- *            state has a railway; markets s.1.2), tag = -2, bid as upkeep.
+ *            state has a railway; markets s.1.2), tag = -2, bid as running goods.
  * A building always orders its full need (17 Dec 2026: the stage 1 rule that cut orders to the scarcest input trapped
  * itself, as nothing extra was shipped to a building that ordered less; a shortage now costs throughput only). Sets inFill[slot] = 0 when ordered; settleBook's noteBuy then writes got / ordered, so an input
  * that finds no seller (no noteBuy call) counts as unfilled.
@@ -703,7 +649,6 @@ export function postBuys(ctx, book, s, idx, isService) {
     let qty = tag === -2 ? ctx.scratch.carting[b] : perCap * running;
     const sec = tag >= 0 && isSector(ctx.tables, bd);
     if (sec) qty *= cpUse(ctx, P, s);                    // the construction sector buys materials only for the points wanted from it
-    if (tag === -1) qty *= HOOKS.upkeepFund(world, b);  // upkeep materials paid by the line (P5-budget; 1 = all)
     if (tag >= 0 && !isService && qty > 0 && !stocks.neverStored(ctx.tables)[idx]) {   // input stock: refill about 4 weeks of use over 4 weeks
       qty = Math.max(0, qty + (INPUT_WEEKS * qty - stocks.inOf(ctx.tables, bd, idx)) / INPUT_REFILL);
     }
@@ -736,12 +681,11 @@ export function postServiceSells(ctx, book, s, k) {
 }
 
 /** noteBuy(ctx, b, tag, ordered, got, cost): inFill[tag] = got / ordered for a service input (tag >= 0; a goods input's share is
- *  the stock share inputFactor sets); acct.upkeep (tag -1) or acct.inputs (inputs, carting) += cost. */
+ *  the stock share inputFactor sets); acct.inputs (inputs, running goods, carting) += cost. */
 export function noteBuy(ctx, b, tag, ordered, got, cost) {
   const bd = ctx.world.buildings[b];
   if (tag >= 0 && prep(ctx).recipes[b].inputs[tag]?.item.kind === 'service') bd.inFill[tag] = ordered > 0 ? Math.min(1, got / ordered) : 1;
-  if (tag === -1) bd.acct.upkeep += cost;
-  else bd.acct.inputs += cost;
+  bd.acct.inputs += cost;
 }
 
 /** noteSale(ctx, b, idx, isService, got, revenue): acct.sold, acct.revenue; goods: scratch.carting[b] += carting need. */
@@ -770,7 +714,7 @@ export function noteSale(ctx, b, idx, isService, got, revenue) {
 /**
  * settle(ctx): end of the clearing stage, each building in dense order (P10 s.6.1, owner decisions Q2 and Q4 of
  * 16 Dec 2026; replaces the 4-week buffer payout):
- *   costs = wages + inputs + upkeep; acct.profit = revenue - costs; revE / costE EMAs (MARGIN_EMA); R* = RES_WEEKS x costE;
+ *   costs = wages + inputs; acct.profit = revenue - costs; revE / costE EMAs (MARGIN_EMA); R* = RES_WEEKS x costE;
  *   month end (fiscal): buildingTax, tax_b = what it paid; svc = Σ banks.serviceDue of the building's loans (0
  *   without finance); π_net = profit - svc - tax_b;
  *   avail = cash - svc < 0: the owners (treasury for a state-owned building) pay -avail in: a negative dividend
@@ -795,7 +739,7 @@ export function settle(ctx) {
     const bd = B[b], a = bd.acct;
     const n = world.states.nation[bd.state];
     if (bd.plot) { settlePlot(ctx, b); continue; }
-    const costs = a.wages + a.inputs + a.upkeep;
+    const costs = a.wages + a.inputs;
     a.profit = a.revenue - costs;
     // Average weekly sales of the main output (a statistic: the held_weeks reason, the warm-up's start tables).
     const sold = a.mainSold ?? 0;
@@ -875,7 +819,7 @@ export function settle(ctx) {
 
 /**
  * settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover) -> { tax, svc, net, div }: the owners' side of settle for a building with several
- * shares (Raymond, 18 Dec 2026). The building's own operations (wages, inputs, upkeep, profit, reserve target Rs) are unchanged and
+ * shares (Raymond, 18 Dec 2026). The building's own operations (wages, inputs, profit, reserve target Rs) are unchanged and
  * whole. Then: the month's tax on the private levels (taxes.buildingTax, paid by the private shares by levels); the cash drift since
  * last week is split over the shares by levels; each share, on its slice (profit, Rs and the loss are its levels' fraction of the
  * building's), pays its own loan service (its loans), and then with today's rule: bank-held share: heldSettle; avail < 0: cover from its

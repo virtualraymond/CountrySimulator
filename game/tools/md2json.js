@@ -369,12 +369,6 @@ function parseBuildingLine(bld, para, sink) {
     bld.build = { crewWeeks: Number(bm[1]), materials: qtyList(bm[2], bad), cost: num(bm[3]), months: Number(bm[4]) };
     for (const p of bad) sink.note(where, `buildings ${bld.id} build bill: ${p}`);
   } else sink.note(where, `buildings ${bld.id}: cannot read the "Build:" part`);
-  const um = /Upkeep per level:\s*staff\s*(.*?);\s*materials\s*(.*?)\s*\(£([\d.]+)\)/.exec(t);
-  if (um) {
-    const bad = [];
-    bld.upkeep = { staff: staffList(um[1], bad), materials: qtyList(um[2], bad), cost: Number(um[3]) };
-    for (const p of bad) sink.note(where, `buildings ${bld.id} upkeep: ${p}`);
-  } else sink.note(where, `buildings ${bld.id}: cannot read the "Upkeep per level:" part`);
 }
 
 function convertPublicBuildings(b, buildings, sink) {

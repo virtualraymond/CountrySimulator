@@ -32,7 +32,7 @@ async function writeIfChanged(url, text) {
 
 const W = 12 / 52;                                   // months per week
 const perWeek = (x) => x * W;                        // a monthly rate -> weekly
-const shareWeek = (m) => 1 - Math.pow(1 - m, W);     // a monthly share (wear, spoilage) -> weekly
+const shareWeek = (m) => 1 - Math.pow(1 - m, W);     // a monthly share (spoilage) -> weekly
 const SCHEMA = 1;
 
 // ---- goods: clearing order (inputs before outputs), as the model's GOODS with freight split in three
@@ -71,7 +71,6 @@ const buildings = Object.entries(BT).map(([id, b]) => ({
   inputsPerUnit: b.inp,                              // units of input per unit of output (model: per unit)
   buildIron: b.iron,                                 // iron per job of new capacity (one-off)
   buildLabourWeeks: b.clab / W,                      // construction worker-weeks per job (model: worker-months)
-  wearWeek: shareWeek(id === 'railway' ? 0.0025 : 0.004),
   yieldApplies: id === 'farm',                       // state farmYield and the yearly harvest scale output
   fromYear: b.fromYear ?? null,
   restricted: id === 'plantation' || id === 'ironworks',   // only where the state's `allowed` lists it
@@ -82,7 +81,7 @@ const PUBLIC = [['school', 4, 'education'], ['trade_school', 4.5, 'education'], 
   ['government_offices', 7, 'administration']];
 for (const [id, jobsPerLevel, line] of PUBLIC) {
   buildings.push({ id, public: true, line, jobsPerLevel, outPerJobWeek: 0, inputsPerUnit: {}, buildIron: 0, buildLabourWeeks: 0,
-    wearWeek: shareWeek(0.004), yieldApplies: false, fromYear: null, restricted: false });
+    yieldApplies: false, fromYear: null, restricted: false });
 }
 
 // Test needs (P4-labour s.11): per head per month, levels subsistence / basic / comfortable / prosperous.

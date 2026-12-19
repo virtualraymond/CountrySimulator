@@ -1,10 +1,10 @@
 // Labour market (specs/P10-employment.md parts A and D, owner decisions of 16 Dec 2026; P4-labour s.4 where P10 keeps
 // it). One wage per building (bd.wage = bw, money per Farmhand-equivalent su per week; a worker of profession p is paid
-// bw x LADDER[p]) and staff as a stock per staff line (bd.emp[], su; production lines then upkeep lines, recipe order).
+// bw x LADDER[p]) and staff as a stock per staff line (bd.emp[], su; recipe order).
 // labour.wage[s, p] is derived each week as the employment-weighted mean of the private buildings' pay (servants keep
 // their P4 market rule). Units: workers, staff, hired in staff units (su); heads in thousands (R1).
 // Stage 2 order (P10 s.4): ownersDraw -> needs -> decide -> separate -> match -> plots -> settleGroups -> payWages ->
-// production.decay -> derive. Stage 5: recordWeek, monthEnd.
+// derive. Stage 5: recordWeek, monthEnd.
 
 import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
@@ -176,7 +176,7 @@ export function targetWage(w, D, Lw) {
 
 const linesCache = new WeakMap();
 /**
- * linesOf(tables, LP, bd) -> [{ p, lad, perCap, up }]: the building's staff lines, production then upkeep (recipe
+ * linesOf(tables, LP, bd) -> [{ p, lad, perCap }]: the building's staff lines (recipe
  * order). p = labour-market profession (a Cottager-owned level's Farmhand line counts Cottager workers as its own
  * profession, s.5.3 notes), lad = the pay ladder of the recipe's profession.
  */
@@ -184,11 +184,9 @@ export function linesOf(tables, LP, bd) {
   const r = recipeOf(tables, bd), co = isCoOwned(LP, bd);
   if (!co && linesCache.has(r)) return linesCache.get(r);
   const out = [];
-  for (const [arr, up] of [[r.staff, false], [r.upkeepStaff, true]]) {
-    for (const x of arr) {
-      const q = profOf(LP, x.prof);
-      out.push({ p: co && q === LP.fa ? LP.co : q, lad: LP.LADDER[q], perCap: x.perCap, up });
-    }
+  for (const x of r.staff) {
+    const q = profOf(LP, x.prof);
+    out.push({ p: co && q === LP.fa ? LP.co : q, lad: LP.LADDER[q], perCap: x.perCap });
   }
   if (!co) linesCache.set(r, out);
   return out;
@@ -221,7 +219,7 @@ export function expectedWeek(world, tables, bd, lines, bw) {
     rev += q * price(o.item);
   }
   for (const x of r.inputs) cost += x.perCap * price(x.item);
-  for (const x of r.upkeepGoods) cost += x.perCap * price(x.item);
+  for (const x of r.runGoods) cost += x.perCap * price(x.item);
   for (const x of lines) cost += x.perCap * bw * x.lad;
   return { rev: rev * bd.capacity, cost: cost * bd.capacity };
 }
@@ -229,7 +227,7 @@ export function expectedWeek(world, tables, bd, lines, bw) {
 /**
  * expectedShort(world, tables, bd, lines, bw) -> { rev, cost }: the full-staff week at the expected prices and wage bw when the
  * building gets of each input what the state's market delivered last month (goods: invest.fillLast, the mean fill of the
- * market; services: services.fill; 1 with no record). Output = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x the lowest share (production.inputFactor); each input is paid for as far as it arrives; upkeep and wages in full.
+ * market; services: services.fill; 1 with no record). Output = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x the lowest share (production.inputFactor); each input is paid for as far as it arrives; wages and running goods in full.
  */
 export function expectedShort(world, tables, bd, lines, bw) {
   const r = recipeOf(tables, bd), s = bd.state, nG = world.dims.nGoods;
@@ -246,7 +244,7 @@ export function expectedShort(world, tables, bd, lines, bw) {
     rev += q * price(o.item);
   }
   rev *= MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) * low;
-  for (const x of r.upkeepGoods) cost += x.perCap * price(x.item);
+  for (const x of r.runGoods) cost += x.perCap * price(x.item);
   for (const x of lines) cost += x.perCap * bw * x.lad;
   return { rev: rev * bd.capacity, cost: cost * bd.capacity };
 }
@@ -314,7 +312,7 @@ export function nationMean(world, tables, LP) {
   return num;
 }
 
-/** needs(ctx): stage 2b (s.5.1). full = perCap x cap; need = full x max(run, KEEP) (production) / full x run (upkeep); idle 0. */
+/** needs(ctx): stage 2b (s.5.1). full = perCap x cap; need = full x max(run, KEEP); idle 0. */
 export function needs(ctx) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), e = emp(ctx), B = world.buildings;
@@ -334,7 +332,7 @@ export function needs(ctx) {
     if (bd.moth > 0 && on) { const K = cap; cap = openCap(bd); ru = cap > 0 ? Math.min(1, ru * K / cap) : 0; }
     for (let l = 0; l < n; l++) {
       full[l] = lines[l].perCap * cap;
-      need[l] = !on ? 0 : lines[l].up ? full[l] * ru : full[l] * Math.max(ru, KEEP);
+      need[l] = !on ? 0 : full[l] * Math.max(ru, KEEP);
     }
     e.full[b] = full; e.need[b] = need; e.req[b] = new Float64Array(n); e.got[b] = new Float64Array(n);
     bd.capStaff = cap;
@@ -968,7 +966,7 @@ export function plotsStep(ctx) {
 
 /**
  * settleGroups(ctx): end of stage 2e/2f: openings (Σ need + crews + servants), hired, supply, fills per group; employed
- * (wage jobs) and jobless (W - employed - on a plot) per group and state; plots' size; buildings' run, staff and upkeep
+ * (wage jobs) and jobless (W - employed - on a plot) per group and state; plots' size; buildings' run and staff
  * fills; 'hire' reasons on staffFill crossing 0.95.
  */
 export function settleGroups(ctx) {
@@ -978,17 +976,17 @@ export function settleGroups(ctx) {
   coOwnOf(world, tables, LP, lab.coOwn);
   if (!L.coOwnS || L.coOwnS.length !== nS) L.coOwnS = new Float64Array(nS);
   L.coOwnS.set(lab.coOwn);
-  L.openUp.fill(0); L.openProd.fill(0);
-  if (!L.vacant || L.vacant.length !== L.openUp.length) L.vacant = new Float64Array(L.openUp.length);   // posts asked for this week and not filled
+  L.openProd.fill(0);
+  if (!L.vacant || L.vacant.length !== L.openProd.length) L.vacant = new Float64Array(L.openProd.length);   // posts asked for this week and not filled
   L.vacant.fill(0);
-  const G = nS * nP, eUp = new Float64Array(G), eProd = new Float64Array(G);
+  const G = nS * nP, eProd = new Float64Array(G);
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
     if (!isActive(bd)) continue;
     const lines = linesOf(tables, LP, bd), o = bd.state * nP;
     for (let l = 0; l < lines.length; l++) {
       const g = o + lines[l].p;
-      if (lines[l].up) { L.openUp[g] += e.need[b][l]; eUp[g] += bd.emp[l]; } else { L.openProd[g] += e.need[b][l]; eProd[g] += bd.emp[l]; }
+      L.openProd[g] += e.need[b][l]; eProd[g] += bd.emp[l];
       L.vacant[g] += Math.max(0, (e.req[b]?.[l] ?? 0) - (e.got[b]?.[l] ?? 0));
     }
   }
@@ -1003,7 +1001,6 @@ export function settleGroups(ctx) {
       const g = o + p, W = LP.WP[p] ? workers(world, LP, s, p) : 0;
       L.hired[g] = h;
       L.supply[g] = W;
-      L.fillUp[g] = L.openUp[g] > 0 ? Math.min(1, eUp[g] / L.openUp[g]) : 1;
       L.fillProd[g] = L.openProd[g] > 0 ? Math.min(1, eProd[g] / L.openProd[g]) : 1;
       H.employed[g] = em;
       pop += H.heads[g];
@@ -1018,19 +1015,18 @@ export function settleGroups(ctx) {
       bd.capacity = plotWorkers(world, tables, s, lab.coOwn[s]);
       bd.built = Math.max(bd.built ?? 0, bd.capacity);
       bd.run = bd.capacity > 0 ? 1 : 0;
-      bd.staffFill = 1; bd.upkeepFill = 1;
+      bd.staffFill = 1;
       continue;
     }
-    if (!isActive(bd)) { bd.upkeepFill = 1; continue; }
+    if (!isActive(bd)) continue;
     const lines = linesOf(tables, LP, bd), need = e.need[b], E = bd.emp;
-    let sp = 0, sf = 0, se = 0, up = 0, uf = 0, worst = -1, wf = Infinity;
+    let sp = 0, sf = 0, se = 0, worst = -1, wf = Infinity;
     for (let l = 0; l < lines.length; l++) {
       const x = lines[l], f = need[l] > 0 ? Math.min(1, E[l] / need[l]) : 1;
-      if (x.up) { up += x.perCap; uf += x.perCap * f; continue; }
       sp += x.perCap; sf += x.perCap * f; se += x.perCap * E[l];
       if (f < wf) { wf = f; worst = x.p; }
     }
-    const staffFill = sp > 0 ? sf / sp : 1, upkeepFill = up > 0 ? uf / up : 1;
+    const staffFill = sp > 0 ? sf / sp : 1;
     const ru = bd.runPlan ?? bd.run;
     bd.run = sp > 0 && bd.capacity > 0 ? Math.min(ru, se / (sp * bd.capacity)) : ru;
     const prev = bd.staffFill ?? 1;
@@ -1039,17 +1035,17 @@ export function settleGroups(ctx) {
       ctx.reason({
         kind: 'hire', actor: { type: 'building', id: bd.id }, act: staffFill < HIRE_NOTE ? 'short' : 'staffed',
         target: { type: 'profession', id: LP.ids[worst] }, amount: staffFill,
-        because: [{ factor: 'openings', value: L.openUp[o + worst] + L.openProd[o + worst] },
+        because: [{ factor: 'openings', value: L.openProd[o + worst] },
           { factor: 'jobseekers', value: workers(world, LP, s, worst) }],
       });
     }
-    bd.staffFill = staffFill; bd.upkeepFill = upkeepFill;
+    bd.staffFill = staffFill;
   }
 }
 
 /**
- * payWages(ctx): stage 2g (s.5.8). Each line: E x bw x LADDER (upkeep lines x HOOKS.upkeepFund) BUILDING -> the groups
- * filling the profession (from / hired); acct.wages / upkeep / upkeepWages; noteIncome LOWER. Idle staff are paid.
+ * payWages(ctx): stage 2g (s.5.8). Each line: E x bw x LADDER BUILDING -> the groups
+ * filling the profession (from / hired); acct.wages; noteIncome LOWER. Idle staff are paid.
  * Then servants: employer group -> Servants, svcHired = fill x svcWant, cut to cash / wage when short (P4 unchanged).
  */
 export function payWages(ctx) {
@@ -1060,20 +1056,16 @@ export function payWages(ctx) {
     const bd = B[b];
     if (!isActive(bd)) continue;
     const lines = linesOf(tables, LP, bd), s = bd.state, E = bd.emp;
-    let w = 0, u = 0;
-    const fund = lines.some((x) => x.up) ? HOOKS.upkeepFund(world, b) : 1;
+    let w = 0;
     for (let l = 0; l < lines.length; l++) {
       const x = lines[l];
       let amt = E[l] * bd.wage * x.lad;
-      if (x.up) amt *= fund;
       if (!(amt > 0)) continue;
       payDonors(world, HOLDER.BUILDING, b, s, x.p, amt);
-      if (x.up) u += amt; else w += amt;
+      w += amt;
     }
     bd.acct.wages += w;
-    bd.acct.upkeep += u;
-    bd.acct.upkeepWages = (bd.acct.upkeepWages ?? 0) + u;
-    if (w + u > 0) HOOKS.noteIncome(world, INCOME.LOWER, s, w + u);
+    if (w > 0) HOOKS.noteIncome(world, INCOME.LOWER, s, w);
   }
   H.svcHired.fill(0);
   const svcPaid = lab.svcPaid;
@@ -1183,7 +1175,7 @@ export function startStaff(ctx, given = new Map()) {
 
 /**
  * recordWeek(ctx): stage 5. Private buildings (not plots, not TREASURY-owned): vaMonth += profit + wages +
- * upkeepWages (= revenue - inputs - upkeep goods), wbMonth += wages + upkeepWages (statistics).
+ * wages (= revenue - inputs), wbMonth += wages (statistics).
  */
 export function recordWeek(ctx) {
   const { world } = ctx, L = world.labour;
@@ -1191,7 +1183,7 @@ export function recordWeek(ctx) {
     if (bd.plot || bd.closed) continue;
     const pf = privateFrac(bd);                     // only the private shares' levels count (Raymond, 18 Dec 2026)
     if (!(pf > 0)) continue;
-    const a = bd.acct, wb = a.wages + (a.upkeepWages ?? 0);
+    const a = bd.acct, wb = a.wages;
     L.vaMonth[bd.state] += (a.profit + wb) * pf;
     L.wbMonth[bd.state] += wb * pf;
   }

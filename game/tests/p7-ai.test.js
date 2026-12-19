@@ -18,8 +18,8 @@ const T5 = t5.tables;
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
 test('s.8 benefit ratio: railway G 2,000, U 400, cost 10,000, H 10, sig 0.4, wt 1.2, e +0.05 -> 1.6128', () => {
-  near(benefitRatio({ G: 2000, U: 400, Hf: 1, H: 10, sig: 0.4, wt: 1.2, e: 0.05, cost: 10000 }), 1.6128);
-  assert.equal(benefitRatio({ G: 1, U: 0, H: 1, cost: 0 }), 0);
+  near(benefitRatio({ G: 1600, Hf: 1, H: 10, sig: 0.4, wt: 1.2, e: 0.05, cost: 10000 }), 1.6128);
+  assert.equal(benefitRatio({ G: 1, H: 1, cost: 0 }), 0);
   near(expectedPrice({ p: 10, qNew: 10, supply: 100, x: 0.05, floor: 2.5 }), 10 * (1 - 0.075 - 0.05));
   assert.equal(expectedPrice({ p: 10, qNew: 200, supply: 100, floor: 2.5 }), 2.5);
 });

@@ -2,7 +2,7 @@
 //   initFiscal(world, tables): createSim after initFinance (finance on; createSim({ fiscal: false }) skips it).
 //   fiscalWeekly(ctx): stage 6.3b (stages/finance.js), between banks.service and bonds.weekly, in the order of s.4:
 //     (1) taxes collected; (2) line caps for next week, public-building bonus, poor relief, interest booked;
-//     (3) month end: unemployment ring, works switch / target / sites / funding, infrastructure decay, repayment;
+//     (3) month end: unemployment ring, works switch / target / sites / funding, repayment;
 //     issue_bond orders (every week); (4) interest and tax rings, year-end values.
 //   COMMANDS: set_tax_on, set_tax, set_duty, set_spending, set_works, set_repay, repay_now, issue_bond (s.7). Commands only
 //   set fields; money moves at 6.3b. The M09 default card are answered with event_choose (R9).
@@ -10,7 +10,7 @@
 //   set_stamp and nudge (levies.js: stamp duties T-31 / T-36, subsidy, licence fee, guarantee, invitation),
 //   lend_abroad (abroad.js: government loans abroad). Their weekly steps run at 6.3b after the taxes (stamps, nudges,
 //   projects, loans); the queue starts and funds at the month end after the works programme.
-// Hooks registered here (INDEX s.3): runCap, upkeepFund, noteIncome, noteBuy, reliefPerWorker, taxActPassed.
+// Hooks registered here (INDEX s.3): runCap, noteIncome, noteBuy, reliefPerWorker, taxActPassed.
 
 import { HOLDER } from '../money.js';
 import { MONTH_WEEKS } from '../state.js';
@@ -19,7 +19,7 @@ import * as bonds from '../finance/bonds.js';
 import { mintMetal, METAL } from '../finance/currency.js';
 import { TAX, N_TAX, N_TAX_SLOTS, N_BAND, LINE, N_LINE, RATE, FISCAL, DUTY_GOODS, TAX_IDS, BAND_IDS, LINE_IDS } from './consts.js';
 import { collectWeekly, noteIncome, noteDuty, taxOpen, quarterOf, Wf, collection } from './taxes.js';
-import { runCaps, payBonus, payRelief, infraDecay, repay, monthRing, clampLevels, capOf, bookSpend, interestWeek,
+import { runCaps, payBonus, payRelief, repay, monthRing, clampLevels, capOf, bookSpend, interestWeek,
   isPublicRow, stateOwnedRow, reliefPerWorker, capped, capToRevenue, ensureMonth, spellPartial, noteObligations, OBL_LINES } from './budget.js';
 import { aiSwitch, target, fund } from './works.js';
 import './events.js';                                    // registers the M09 card handler
@@ -61,7 +61,7 @@ export function mintWeekly(ctx) {
 
 /**
  * initFiscal(world, tables): world.fiscal (s.2), the law mirrors nations.publicSpending / poorRelief when absent (R8),
- * the flows the taxes and lines book into, line fields on every building (runCap, upkeepFund, profitMonth), public rows
+ * the flows the taxes and lines book into, line fields on every building (runCap, profitMonth), public rows
  * TREASURY-owned (R11). Start taxes: head, land, duty on where the gate is open (no ramp: onWeek -1).
  */
 export function initFiscal(world, tables) {
@@ -136,7 +136,7 @@ export function initFiscal(world, tables) {
   startBudget(world, tables);
   for (let s = 0; s < nS; s++) F.wf[s] = Wf(world, tables, s);
   for (const bd of world.buildings) {
-    bd.runCap = 1; bd.upkeepFund = 1; bd.profitMonth = 0;
+    bd.runCap = 1; bd.profitMonth = 0;
     if (stateOwnedRow(tables, bd.type)) bd.ownerType = HOLDER.TREASURY;    // R11: public rows (and the construction sector) are the treasury's
   }
   for (const site of world.sites ?? []) { site.ownerType ??= HOLDER.OWNERS; site.purpose ??= 'private'; }
@@ -188,7 +188,6 @@ export function fiscalWeekly(ctx) {
       fund(ctx, n, next);
       stateBuild.privatize(ctx, n);
     }
-    infraDecay(ctx);
     for (let n = 0; n < nN; n++) repay(ctx, n, MONTH_WEEKS[date.month]);
   }
   // named-project bonds (issue_bond), sold the week they are ordered
@@ -468,7 +467,6 @@ export const COMMANDS = {
 
 registerHooks({
   runCap: (world, b) => (world.fiscal ? world.buildings[b].runCap ?? 1 : 1),
-  upkeepFund: (world, b) => (world.fiscal ? world.buildings[b].upkeepFund ?? 1 : 1),
   noteIncome: (world, band, id, amount) => noteIncome(world, band, id, amount),
   noteBuy: (world, s, g, cost) => noteDuty(world, s, g, cost),
   reliefPerWorker: (world, s, p) => (world.fiscal ? reliefPerWorker(world, s, p) : 0),   // R23: k[poorRelief] x Wf(s) for a covered profession

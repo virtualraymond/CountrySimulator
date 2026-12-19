@@ -69,10 +69,9 @@ test('investors: expected profit, hurdle, shortage, pipeline, size, shrink (mone
   close(m.recent12, 10); close(m.older24, 8);
 });
 
-test('firms: 3 missed months, scrap below 40% (money s.6, capital s.2.4)', () => {
+test('firms: 3 missed months (money s.6, capital s.2.4)', () => {
   assert.equal(firms.missedStep(2, true), 3); assert.equal(firms.missedStep(2, false), 0);
   assert.ok(firms.isDefault(3) && !firms.isDefault(2));
-  assert.ok(firms.shouldScrap(39, 100, 0) && !firms.shouldScrap(39, 100, 1) && !firms.shouldScrap(41, 100, 0));
 });
 
 test('central bank: rate 2-10% by 0.5 point, AI rules, LOLR to solvent banks only (money s.10)', () => {

@@ -1,4 +1,4 @@
-// Package B (Phase 1): production and upkeep, plus the households stand-in. Contract: core/market/CONTRACTS.md.
+// Package B (Phase 1): production (no upkeep, no wear), plus the households stand-in. Contract: core/market/CONTRACTS.md.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -46,7 +46,7 @@ async function full() {
   return { tables, world, G: (id) => tables.goods.index.get(id), ...mkCtx(tables, world) };
 }
 
-test('compileRecipes: test model recipes are weekly, per job, with cost shares, services and wear', async () => {
+test('compileRecipes: test model recipes are weekly, per job, with cost shares and services', async () => {
   const { tables } = await test5();
   const { byId, list } = P.compileRecipes(tables);
   assert.equal(P.compileRecipes(tables).byId, byId, 'cached per tables object');
@@ -57,23 +57,20 @@ test('compileRecipes: test model recipes are weekly, per job, with cost shares, 
   close(mill.inputs[0].perCap, row.outPerJobWeek * 3);
   assert.equal(mill.inputs[0].costShare, 1);
   assert.deepEqual(mill.staff, [{ prof: tables.professions.index.get('operatives'), perCap: 1 }]);   // staffProf (P4-labour s.11)
-  assert.equal(mill.decayWeek, row.wearWeek);
-  close(mill.decayWeek, P.DECAY_MONTH * W, 1e-3);
+  assert.deepEqual(mill.runGoods, []); assert.equal(mill.decayWeek, undefined);
   assert.equal(byId.get('wagons#default').outputs[0].item.kind, 'service');
   assert.equal(byId.get('farm#default').yieldApplies, true);
-  close(byId.get('railway#default').decayWeek, P.DECAY_MONTH_WORKS * W, 1e-3);
   assert.ok(Object.isFrozen(mill) && Object.isFrozen(mill.inputs[0]));
 });
 
-test('compileRecipes: full tables use months x 12/52 for flows, staff units unscaled, upkeep, works decay', async () => {
+test('compileRecipes: full tables use months x 12/52 for flows, staff units unscaled, no upkeep', async () => {
   const { tables } = await full();
   const { byId } = P.compileRecipes(tables);
   const f = byId.get('farm.open_fields');
   close(f.outputs[0].perCap, tables.methods.rows.find((m) => m.id === 'farm.open_fields').outputs[0].qty * W);
   assert.deepEqual(f.staff.map((x) => [tables.professions.rows[x.prof].id, x.perCap]), [['farmhands', 5.85], ['bookkeepers', 0.325]]);
-  assert.deepEqual(f.upkeepStaff.map((x) => [tables.professions.rows[x.prof].id, x.perCap]), [['farmhands', 0.5]]);
-  assert.deepEqual(f.upkeepGoods.map((x) => [tables.goods.rows[x.item.idx].id, +(x.perCap / W).toFixed(9)]), [['timber', 0.5], ['tools', 0.2]]);
-  close(f.decayWeek, P.monthShareToWeek(0.004)); close(1 - Math.pow(1 - f.decayWeek, 52 / 12), 0.004, 1e-12); // exactly 0.4% a month
+  assert.equal(f.upkeepStaff, undefined); assert.equal(f.upkeepGoods, undefined); assert.equal(f.decayWeek, undefined);   // Victoria 3: no upkeep, no wear
+  assert.deepEqual(f.runGoods, []);
   assert.equal(f.yieldApplies, true);
   const rot = byId.get('farm.crop_rotation');
   assert.equal(rot.inputs.length, 1); close(rot.inputs[0].costShare, 1);
@@ -81,13 +78,9 @@ test('compileRecipes: full tables use months x 12/52 for flows, staff units unsc
   assert.equal(wy.outputs[0].item.kind, 'service');
   let sh = 0; for (const x of wy.inputs) sh += x.costShare; close(sh, 1);
   close(wy.inputs.find((x) => tables.goods.rows[x.item.idx].id === 'grain').costShare, 4 * 2 / (4 * 2 + 0.8 * 1.8));
-  for (const r of P.compileRecipes(tables).list) {
-    if (r.type === 'railway' || r.type === 'port') close(r.decayWeek, P.monthShareToWeek(0.0025));
-    if (r.type === 'wagonyard' || r.type === 'steelworks') close(r.decayWeek, P.monthShareToWeek(0.004));
-  }
   const school = byId.get('school#default');
   assert.equal(school.outputs.length, 0);
-  assert.ok(school.staff.length > 0 && school.upkeepGoods.length > 0);
+  assert.ok(school.staff.length > 0 && school.runGoods.length > 0);
   // makeBuilding picks the start method; recipeOf falls back when a method is gone.
   const b = makeBuilding(tables, { id: 'x', type: 'farm', state: 0, capacity: 2 });
   assert.equal(P.recipeOf(tables, b).id, 'farm.open_fields');
@@ -145,47 +138,13 @@ test('payWages (labour stage, P10): staff stock x building wage to the groups by
   const nPF = F.tables.professions.rows.length, pi = (id) => F.tables.professions.index.get(id), FL = F.world.labour;
   const w = (id) => FL.wage[nPF + pi(id)];
   // a new building: bw = Σ perCap x wage / LADDER ÷ Σ perCap at the state's wages, staff 0 -> requests 5% of full staff
-  let wl = 0, ul = 0;
+  let wl = 0;
   const L = LM.linesOf(F.tables, labourParams(F.tables), fb);
   L.forEach((x, l) => assert.ok(fb.emp[l] >= 0 && fb.emp[l] <= 0.05 * x.perCap * 2 + 1e-12, `line ${l}: ${fb.emp[l]}`));
   assert.ok(fb.emp[0] > 0);
-  L.forEach((x, l) => { const amt = fb.emp[l] * fb.wage * x.lad; if (x.up) ul += amt; else wl += amt; });
+  L.forEach((x, l) => { wl += fb.emp[l] * fb.wage * x.lad; });
   close(fb.acct.wages, wl);
-  close(fb.acct.upkeep, ul);
-  close(fb.acct.upkeepWages, fb.acct.upkeep);
   close(w('farmhands'), 0.8 * 1.15 * 2.4 * W);     // DEPEASANTING s.2: the start wage is 1.15 PI, 1 PI = 0.8 x the old anchor
-});
-
-test('decay: only idle capacity decays; month-end reason; building-worn alert once when crossing 40%', async () => {
-  const { world, ctx, reasons, alerts, bi } = await test5();
-  const b = bi('t5_a1:mill'), bd = world.buildings[b];
-  const cap0 = bd.capacity;
-  P.beginWeek(ctx); P.decay(ctx);
-  assert.equal(bd.capacity, cap0, 'full run: no decay');
-  bd.run = 0.25;
-  P.decay(ctx);
-  const rate = P.recipeOf(ctx.tables, bd).decayWeek;
-  close(bd.capacity, cap0 - cap0 * 0.75 * rate);
-  assert.equal(reasons.length, 0, 'no reason before month end');
-  ctx.date = { monthEnd: true };
-  P.decay(ctx);
-  assert.equal(reasons.length, 1);
-  assert.equal(reasons[0].kind, 'decay'); assert.equal(reasons[0].act, 'decay');
-  close(reasons[0].amount, cap0 - bd.capacity);
-  close(reasons[0].because[0].value, 0.75);
-  assert.equal(bd.decayMonth, 0);
-  assert.equal(alerts.length, 0);
-  bd.capacity = 0.4 * bd.built + 1e-9; bd.run = 0;
-  P.decay(ctx);
-  assert.deepEqual(alerts.map((a) => a.kind), ['building-worn']);
-  P.decay(ctx);
-  assert.equal(alerts.length, 1, 'alert only when crossing');
-  // A month of idleness costs about 0.4% (4-5 weeks of 0.4% x 12/52).
-  const x = { ...bd, capacity: 100, run: 0, decayMonth: 0 };
-  ctx.world.buildings[b] = x; ctx.date = { monthEnd: false };
-  for (let i = 0; i < 52; i++) P.decay(ctx);
-  close(100 - x.capacity, 100 * (1 - (1 - rate) ** 52));
-  assert.ok(Math.abs((100 - x.capacity) - 4.7) < 0.1, `a year idle loses about 4.7%: ${100 - x.capacity}`);
 });
 
 test('postSells: output goes onto the shelf and the WHOLE shelf is offered with its normal output (no offer-back share)', async () => {
@@ -283,19 +242,21 @@ test('input factor is the lowest stock share (stock / this week\'s need, at most
   assert.equal(P.inputFactor(world,tables,mk({}, []),sv).factor, 1);
 });
 
-test('upkeep materials and carting: tags -1 / -2, acct.upkeep, carting from goods sold, halved with a railway', async () => {
+test('running goods of a public building and carting: tags -1 / -2, booked as acct.inputs, carting from goods sold, halved with a railway', async () => {
   const F = await full();
   const { tables, world, ctx, G } = F;
+  world.buildings.push(makeBuilding(tables, { id: 'sch', type: 'school', state: 0, capacity: 2 }));
+  const sch = world.buildings.length - 1;
   world.buildings.push(makeBuilding(tables, { id: 'f', type: 'farm', state: 0, capacity: 2 }));
   const f = world.buildings.length - 1;   // after the Cottagers' plots (P4-labour: one per state, appended at the start)
   P.beginWeek(ctx);
   const book = new Book(); book.reset(0, G('timber'), false);
   P.postBuys(ctx, book, 0, G('timber'), false);
-  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -1);
-  close(book.bQty[0], 0.5 * W * 2);
-  assert.ok(book.bBid[0] > 0);
-  P.noteBuy(ctx, f, -1, book.bQty[0], book.bQty[0], 7);
-  assert.equal(world.buildings[f].acct.upkeep, 7); assert.equal(world.buildings[f].acct.inputs, 0);
+  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -1);          // the farm has no running goods: only the school's timber
+  assert.equal(book.bId[0], sch);
+  close(book.bQty[0], 0.3 * W * 2);
+  P.noteBuy(ctx, sch, -1, book.bQty[0], book.bQty[0], 7);
+  assert.equal(world.buildings[sch].acct.inputs, 7);
   // Carting: 0.01 x bulk per unit sold.
   const cart = 0.01 * tables.goods.rows[G('grain')].bulk * 50;
   P.noteSale(ctx, f, G('grain'), false, 50, 100);
@@ -336,7 +297,7 @@ test('settle (P10 s.6.1, owner Q2): dividend = max(kept share rule, cash above 4
   const m0 = moneyTotal(world);
   const a = world.buildings[bi('t5_a0:farm')], b = world.buildings[bi('t5_b3:mill')];
   pay(world, HOLDER.OWNERS, 0, HOLDER.BUILDING, bi('t5_a0:farm'), 1000);
-  a.acct.revenue = 300; a.acct.wages = 100; a.acct.inputs = 20; a.acct.upkeep = 30;
+  a.acct.revenue = 300; a.acct.wages = 130; a.acct.inputs = 20;
   // EMAs at this week's values: R* = 4 x 150 = 600; return 150 / 150 = 1 -> 26-week fill, k = max(0.25, 600 / (26 x 150))
   // = 0.25: rule 0.75 x 150 = 112.5 < cash above the cap 1000 - 600 = 400 -> dividend 400, cash 600
   a.revE = 300; a.costE = 150; b.revE = 0; b.costE = 50;

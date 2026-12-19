@@ -22,7 +22,7 @@ function goodTables() {
     ],
     buildings: [{ id: 'farm', name: 'Grain farm', group: 'Land', public: false, start: true, unlockTechs: [],
       build: { crewWeeks: 25, materials: [{ good: 'tools', qty: 12 }], cost: 661, months: 14 },
-      upkeep: { staff: [{ profession: 'farmhands', qty: 0.5 }], materials: [], cost: 3.7 } }],
+    }],
     methods: [
       { id: 'farm.open', name: 'Open fields', building: 'farm', order: 1, needs: [], start: true, inputs: [], outputs: [{ good: 'grain', qty: 17 }], staff: [{ profession: 'farmhands', qty: 9 }] },
       { id: 'farm.rotation', name: 'Crop rotation', building: 'farm', order: 2, needs: ['P-01'], start: false, inputs: [{ good: 'tools', qty: 0.4 }], outputs: [{ good: 'grain', qty: 21 }], staff: [{ profession: 'farmhands', qty: 8.5 }] },

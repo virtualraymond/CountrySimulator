@@ -252,10 +252,10 @@ test('night 3: holdBackHtml names a strike and a politics output cut', async () 
   assert.equal(holdBackHtml({}, { type: 'textile' }, 's', {}, { bStrike: [0], bOutM: [1], bRun: [1] }, 0), '');
 });
 
-test('night 3: a scrapped building does not also read "On strike"', async () => {
+test('night 3: a closed building does not also read "On strike"', async () => {
   const { holdBackHtml } = await import('../ui/screens/building.js');
   const h = holdBackHtml({}, { type: 'textile' }, 's', {}, { bStrike: [1], bOutM: [0], bRun: [1], bClosed: [1], bBuilt: [1] }, 0);
-  assert.match(h, /Scrapped/);
+  assert.match(h, /Closed/);
   assert.doesNotMatch(h, /On strike/);
 });
 
@@ -371,23 +371,6 @@ test('night 3: state overview living standard is head-weighted; jobless share of
   assert.equal(joblessShare(undefined, 3), undefined);
 });
 
-test('night 3: building page shows the upkeep supplied (short upkeep wears a running building)', async () => {
-  const { upkeepHtml } = await import('../ui/screens/building.js');
-  assert.match(upkeepHtml(0.44), /tn-neg/); assert.match(upkeepHtml(0.44), /wears faster/);
-  assert.match(upkeepHtml(0.8), /tn-warn/);
-  assert.doesNotMatch(upkeepHtml(1), /wears faster/);
-});
-
-test('night 3: holdBackHtml blames short upkeep (not idle weeks) for wear on a running building', async () => {
-  const { holdBackHtml } = await import('../ui/screens/building.js');
-  const A = { bRun: [1], bBuilt: [2], bCap: [1.8], bUpkFill: [0.43], bProfit: [1] };
-  const h = holdBackHtml({}, { id: 'x', type: 'timbercamp' }, 's', {}, A, 0);
-  assert.match(h, /only <b>43%<\/b> of its upkeep crew is at work/);   // upkeepFill is the upkeep crew (labour/market.js), not goods
-  assert.doesNotMatch(h, /idle weeks/);
-  const h2 = holdBackHtml({}, { id: 'x', type: 'timbercamp' }, 's', {}, { ...A, bRun: [0], bUpkFill: [1] }, 0);
-  assert.match(h2, /idle weeks/);
-});
-
 test('night 3: the Why? drawer says an alert in words', async () => {
   const { sayAlerts, trailHtml } = await import('../ui/screens/drawer.js');
   const { names } = await import('../ui/screens/alerts.js');
@@ -463,12 +446,6 @@ test('night 3: the famine alert names the starving profession', async () => {
   const { alertInfo, names } = await import('../ui/screens/alerts.js');
   const tables = { states: { rows: [{ id: 'kq', name: 'Kelquinsund' }] }, professions: { rows: [{ id: 'hands', name: 'Hands' }] } };
   assert.match(alertInfo({ kind: 'famine', state: 'kq', profession: 'hands', fed: 0.03 }, names(tables)).text, /Famine in Kelquinsund: Hands fed 3/);
-});
-
-test('night 3: the worn-down alert names the building ("ethay:trade_centre" was raw)', async () => {
-  const { alertInfo, names } = await import('../ui/screens/alerts.js');
-  const tables = { states: { rows: [{ id: 'ethay', name: 'Ethay' }] }, buildings: { rows: [{ id: 'trade_centre', name: 'Trade centre' }] } };
-  assert.match(alertInfo({ kind: 'building-worn', building: 'ethay:trade_centre', capacity: 0.4, built: 1 }, names(tables)).text, /^Trade centre in Ethay has worn down/);
 });
 
 test('night 3: ledger lines rounded to whole pounds print as whole pounds ("£6", not "£6.00" for £5.69)', async () => {

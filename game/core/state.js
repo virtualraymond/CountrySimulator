@@ -107,21 +107,21 @@ export function makeBuilding(tables, { id, type, state, capacity, method }) {
   } else if (typeof method === 'string' && tables.methodsteps) method = canonical(tables, method) ?? method;   // an id of before the rework -> its technique + steps
   return {
     id, type, method, state,
-    capacity,          // current capacity (float; idle decay lowers it)
-    built: capacity,   // capacity when built / last repaired (scrap rule: below 40% of this)
+    capacity,          // current capacity (float; changes only by construction and downsizing)
+    built: capacity,   // built capacity (levels as built; no wear, so it follows capacity)
     levels: levelsOf(capacity), // whole levels built (V3WAY s.5); capacity (float, <= levels) is the size in use; plots have none
-    run: 1,            // planned run rate 0..1 this week (production.plan); idle share = 1 - run decays
-    cash: 0,           // working cash: revenue in, wages / inputs / upkeep out; settled with owners weekly
+    run: 1,            // planned run rate 0..1 this week (production.plan); idle share = 1 - run
+    cash: 0,           // working cash: revenue in, wages / inputs out; settled with owners weekly
     held: {},          // this building's SHELF: what it made and did not sell, by good id -> qty (part of world.stocks.qty)
     outAvg: {},        // normal weekly output per good id: 13-week average of the units it added to its shelf
     inStock: {},       // INPUT stock per good id (about 4 weeks of use; world.stocks.inQty); output is limited by it
     inFill: [],        // last fill share per recipe input slot (used for inputs cleared after the output)
     short: false,      // input factor below 0.95 last week (reason records on change only)
-    decayMonth: 0,     // capacity lost to idle decay so far this month (reason at month end, then 0)
+    emptyMonths: 0,    // consecutive months with empty levels (auto-downsize, firms.monthStep)
     sales: null,       // average weekly sales of the main output (production glut rule); null = no week yet
     runNoted: 1,       // run rate at the last 'produce' cut/raise reason (reasons on moves of 0.05 or more)
     coverMonth: 0, lossMonth: 0, // owners' covers and the covered weeks' losses so far this month (reason at month end)
-    acct: { made: 0, sold: 0, mainSold: 0, revenue: 0, wages: 0, inputs: 0, upkeep: 0, profit: 0, dividend: 0, retained: 0, svc: 0 }, // this week's account (reset by production.beginWeek; P10 dividend / retained / svc)
+    acct: { made: 0, sold: 0, mainSold: 0, revenue: 0, wages: 0, inputs: 0, profit: 0, dividend: 0, retained: 0, svc: 0 }, // this week's account (reset by production.beginWeek; P10 dividend / retained / svc)
   };
 }
 
@@ -130,7 +130,7 @@ export function makeBuilding(tables, { id, type, state, capacity, method }) {
  * mothballed level ... can reopen"). building.moth = capacity units mothballed (absent = 0; set only once a level is
  * mothballed, so saves and hashes of buildings that never lost 26 weeks are unchanged); building.mothballed = every
  * level mothballed (run 0, no staff; the old whole-building flag, kept for screens and old saves). Mothballed levels
- * are inside capacity (they are idle: no staff, no upkeep, idle decay), run 0 on them, and out of K (open capacity)
+ * are inside capacity (they are idle: no staff), run 0 on them, and out of K (open capacity)
  * wherever a type's return or its run per unit is measured.
  * mothCap(bd) -> mothballed capacity in [0, capacity]; openCap(bd) -> capacity - mothCap (the levels that may run).
  */

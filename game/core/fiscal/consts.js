@@ -62,7 +62,6 @@ export const FISCAL = Object.freeze({
   CAP: Object.freeze([1.00, 1.25, 1.50]),   // slider cap by Public spending law step (Frugal, Public works, Grand projects)
   RELIEF_K: Object.freeze([0, 0.4, 0.18, 0.6]), // poor relief law: none, parish, workhouses (0.3 x 0.6), insurance
   RELIEF_EXCLUDE: Object.freeze([[], [], [], ['servants', 'cottagers']]), // wage professions a step does NOT cover: insurance insures the trades
-  INFRA_DECAY: 0.004, INFRA_DECAY_WORKS: 0.0025, // month-end decay of underfunded infrastructure (buildings.md rule 3)
   // works programme (s.5.2)
   WORKS_ON: 0.07, WORKS_OFF: 0.055,         // auto switch on avg3
   WORKS_SHARE: 0.6, WORKS_FLOOR: 0.03,      // J* = level x 0.6 x max(0, u - 0.03) x L / CREW
