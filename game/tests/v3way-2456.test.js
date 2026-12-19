@@ -24,9 +24,21 @@ test('s2: one weekly rate for all land laws', () => {
 
 // a minimal world for the standard-of-living rules
 const mock = (wl, fE, famine = 0) => ({
-  households: { wl: Uint8Array.of(wl), fE: Float64Array.of(fE), heads: Float64Array.of(1), realSpend: Float64Array.of(10) },
+  households: { cash: Float64Array.of(0), wl: Uint8Array.of(wl), fE: Float64Array.of(fE), heads: Float64Array.of(1), realSpend: Float64Array.of(10) },
   pop: { on: true, famine: Uint8Array.of(famine), E: Float64Array.of(10) },
   dims: { nStates: 1 },
+});
+
+// These two historical case names identify the regressions we guard against.
+// A food shortfall used to subtract wealth and then scale real spending again.
+test('s4: sol = wl - 10 (1 - fE), clamped, phi = sol / wl scales lsr', () => {
+  for (const [wl, fed, famine] of [[15, 1, 0], [15, 0.8, 0], [3, 0.5, 0], [20, 0.9, 1], [0, 0.5, 0]]) {
+    const w = mock(wl, fed, famine);
+    near(solOf(w, 0), wl);
+    near(lsRatio(w, 0, 0), 1);
+    w.households.realSpend[0] = 7;
+    near(lsRatio(w, 0, 0), 0.7);
+  }
 });
 
 test('s4: food security does not subtract wealth a second time', () => {
@@ -35,7 +47,7 @@ test('s4: food security does not subtract wealth a second time', () => {
   near(solOf({ ...mock(99, 0.8), health: { solAdd: [1] } }, 0), 99);
 });
 
-test('s4: weekly fed share moves 25% toward the fill; wealth is independent of fill', async () => {
+test('s4: weekly fed share moves 25% toward the fill; the standard falls with it', async () => {
   const { tables } = await loadTables(SRC);
   const sim = createSim({ tables, seed: 'v3', startYear: 1836 });
   const H = sim.world.households;
