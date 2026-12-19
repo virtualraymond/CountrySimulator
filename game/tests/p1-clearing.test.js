@@ -170,6 +170,25 @@ test('settleBook: buyers pay price x got split over sellers; goods leave held; u
   assert.deepEqual(world.stocks.qty, q0); assert.deepEqual(world.flows.used, u0);
 });
 
+test('export demand counts affordable orders and only the unfilled seed, then decays after closure', async () => {
+  const { world } = await setup();
+  const b = book3(), m = world.markets, i = at(world, 0, 0);
+  world.trade = { routes: [{ seedFlow: 6 }] };
+  b.addBuy({ type: HOLDER.TRADER, id: 0, tag: 0, qty: 13, bid: 10, cls: CLS.TRADER });
+  b.addBuy({ type: HOLDER.TRADER, id: 0, tag: 0, qty: 50, bid: 9, cls: CLS.TRADER });
+  b.pStar = 10;
+  b.bGot[0] = 10;
+  b.soldTotal = 10;
+  recordMarket(world, b, 0, 0);
+  close(m.exportAvg[i], 1);
+  close(m.seedWaitAvg[i], 3 / 13);
+  b.reset(0, 0, false);
+  world.trade.routes = [];
+  recordMarket(world, b, 0, 0);
+  close(m.exportAvg[i], 12 / 13);
+  close(m.seedWaitAvg[i], 3 * 12 / 169);
+});
+
 test('recordMarket: supply, demand, fill and households fill', async () => {
   const { world, ctx } = await setup();
   const b = book3();

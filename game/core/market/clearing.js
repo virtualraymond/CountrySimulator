@@ -461,7 +461,7 @@ export function settleBook(ctx, book, price) {
 export function recordMarket(world, book, s, g) {
   const i = at(world, s, g);
   let got = 0, hhQ = 0, hhGot = 0, local = 0;
-  let wait = 0, expWait = 0, localWait = 0, budgetGap = 0, bidGap = 0, localWanted = 0;
+  let exports = 0, seedWait = 0, wait = 0, expWait = 0, localWait = 0, budgetGap = 0, bidGap = 0, localWanted = 0;
   for (let b = 0; b < book.nBuy; b++) {
     const type = book.bType[b], q = book.bQty[b], filled = book.bGot[b];
     const eligible = wantedAt(type, q, book.bBid[b], book.pStar);
@@ -471,13 +471,22 @@ export function recordMarket(world, book, s, g) {
       hhQ += q; hhGot += filled;
       budgetGap += q - eligible;
     } else bidGap += q - eligible;
-    if (type === HOLDER.TRADER) expWait += missing;
+    if (type === HOLDER.TRADER) {
+      exports += eligible; expWait += missing;
+      const seed = world.trade?.routes?.[book.bTag[b]]?.seedFlow ?? 0;
+      if (seed > 0) seedWait += Math.min(missing, seed);
+    }
     else { local += q; localWanted += eligible; localWait += missing; }
     if (type === HOLDER.BUILDING || type === HOLDER.TRADER) wait += missing;
   }
   const m = world.markets;
   // Keep posted orders and household fulfilment intact. Only orders still willing
   // to pay the clearing price can support a producer or a shipment at that price.
+  // Subtract components on the same time scale as flowAvg, including zero-order weeks.
+  m.exportAvg ??= new Float64Array(m.supply.length);
+  m.seedWaitAvg ??= new Float64Array(m.supply.length);
+  m.exportAvg[i] += (exports - m.exportAvg[i]) / OUTPUT_WINDOW;
+  m.seedWaitAvg[i] += (seedWait - m.seedWaitAvg[i]) / OUTPUT_WINDOW;
   (m.localWanted ??= new Float64Array(m.supply.length))[i] = localWanted;
   (m.localWait ??= new Float64Array(m.supply.length))[i] = localWait;
   (m.budgetGap ??= new Float64Array(m.supply.length))[i] = budgetGap;
