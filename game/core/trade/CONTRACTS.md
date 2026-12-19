@@ -81,7 +81,7 @@ Goods in transit are counted at their **destination** cell from dispatch. Transi
 
 - `world.legs`: `railLevels` F64 (per leg; map legs `railLevels`, default 0), `canal` U8, `closed` U8 (override), `used` F64 (leg × 6 modes, goods this week), `full` U8 (leg × mode, over capacity last week). The static graph (`legGraph`) is rebuilt from tables, never saved.
 - `world.trade`: `held` F64 (nation × state × good), `routes` [], `lots` [] (record shapes in `traders.js`), `exceptions` [] and `overrides` [] (ids, not indices; shapes in `tariffs.js`), `noCash` U8, `moneyIn`/`moneyOut` F64 (nation: this week), `weekIn`/`weekOut` F64 (last week).
-- `world.nations`: `tariffLevel` I8 (from nations `tariff` law id; default free trade), `par` F64, `goldNet` F64, `tariffWeek` F64, `subsidyWeek` F64.
+- `world.nations`: `tariffLevel` I8 (from nations `tariff` law id; default free trade), tariffImp and tariffExp I8 per good (Low Tariffs where permitted, otherwise None. A zero cap clears only that sign and direction, including its cooldown, on enactment and load. Lifting the cap leaves it at None), `par` F64, `goldNet` F64, `tariffWeek` F64, `subsidyWeek` F64.
 - `world.flows`: `shippedOut`, `shippedIn` (state × good; zeroed each tick).
 - `world.services.floor` F64 (state × service): freight 0.7 until the first month end, then the carriers' running cost ÷ base (markets s.3.4); others 0.25.
 - `world.continent.overseas`: `side`, `ref`, `price`, `normal`, `pool`, `inbound`, `shipped`/`bought` rings (region × good × 52), `purse`, `normalPurse`, `cycle`, `cycleOn`, `wkRefill`, `wkBought`, `wkSent`, `wkSold`, `wkSpoil` (shapes in `overseas.js`). Created at the end of week 0 from 52 × week 0 output (PROVISIONAL until the converged start).

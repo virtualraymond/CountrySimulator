@@ -4,7 +4,7 @@
 // Counters ai.tw.* (nation x good, Int16) and ai.gw.* (per state) are updated by the watch every week.
 // P7b (wave 2): embargo (relations), truce, protection aimed at a hegemon or at the player's leading exports.
 
-import { OVERRIDE, DEFAULT_LEVEL, levelAt, levelLock, lawCap, tariffPart, subventionPart } from '../trade/tariffs.js';
+import { OVERRIDE, defaultLevel, levelAt, levelLock, lawCap, tariffPart, subventionPart } from '../trade/tariffs.js';
 import { buildWeight } from './personality.js';
 import { reviewScore, protectGainCost, subsidyGainCost, warCost } from './score.js';
 import * as people from '../people.js';
@@ -133,7 +133,8 @@ function reviewList(ctx, n, d) {
   const { world, tables } = ctx, tw = world.ai.tw, nG = world.dims.nGoods, id = nid(tables, n);
   const own = [];
   for (let g = 0; g < nG; g++) {
-    if (levelAt(world, 'import', n, g) !== DEFAULT_LEVEL || levelAt(world, 'export', n, g) !== DEFAULT_LEVEL) own.push(g);
+    const imp = levelAt(world, 'import', n, g), exp = levelAt(world, 'export', n, g);
+    if (imp > 1 || imp < 0 || exp > 1 || exp < 0) own.push(g);
   }
   for (const e of world.trade?.exceptions ?? []) {
     const g = e.nation === id ? tables.goods.index.get(e.good) : undefined;
@@ -180,7 +181,7 @@ export function scores(ctx, n, g, d) {
       if (world.states.nation[b.state] !== n || !(b.acct?.profit < 0) || buildWeight(d.arch, b.type) <= 1) continue;
       if (mainGood(tables, b) === g) losses += -b.acct.profit * 52;
     }
-    const imports = tradeYear(world, n, g, 'in'), low = tariffPart(1, impT);
+    const imports = tradeYear(world, n, g, 'in'), low = tariffPart(Math.min(1, levelAt(world, 'import', n, g)), impT);
     protect = reviewScore({ ...protectGainCost({ t: tariffPart(2, impT) - low, imports, losses }), revenueYear: rev });
     protect3 = reviewScore({ ...protectGainCost({ t: tariffPart(3, impT) - low, imports, losses }), revenueYear: rev });
   }
@@ -208,10 +209,11 @@ function setTo(ctx, n, g, dir, level, act, v, run) {
 
 /** review(ctx, n, dials) -> work units (goods reviewed). Per good: the import level (Low -> High -> Maximum Tariffs) and the
  *  export level (Low -> High Subventions). A step up needs a score >= 1.2 (x2 for the second step), a level stays while it
- *  scores >= 1.0 and falls back to Low Tariffs when it does not. A locked level (cooldown) is left alone. */
+ *  scores >= 1.0 and otherwise returns to the legal default. A locked level (cooldown) is left alone. */
 export function review(ctx, n, d) {
   const { world, tables } = ctx;
   const list = reviewList(ctx, n, d);
+  const impDefault = defaultLevel(world, n, 'import'), expDefault = defaultLevel(world, n, 'export');
   // Commands are queued, not applied, so the desk keeps the goods it queued this week; aims() must not queue the same one.
   const run = { added: new Set() };
   for (const g of list) {
@@ -222,19 +224,19 @@ export function review(ctx, n, d) {
     // import side: Low (default) <-> High <-> Maximum
     if (imp >= 2) {
       const keep3 = imp === 3 && (sc.protect3 ?? -Infinity) >= BAR_KEEP, keep2 = (sc.protect ?? -Infinity) >= BAR_KEEP;
-      if (imp === 3 && !keep3) setTo(ctx, n, g, 'import', keep2 ? 2 : DEFAULT_LEVEL, 'drop', sc.protect3 ?? 0, run);
-      else if (imp === 2 && !keep2) setTo(ctx, n, g, 'import', DEFAULT_LEVEL, 'drop', sc.protect ?? 0, run);
+      if (imp === 3 && !keep3) setTo(ctx, n, g, 'import', keep2 ? 2 : impDefault, 'drop', sc.protect3 ?? 0, run);
+      else if (imp === 2 && !keep2) setTo(ctx, n, g, 'import', impDefault, 'drop', sc.protect ?? 0, run);
       else if (imp === 2 && (sc.protect3 ?? -Infinity) >= BAR_STEP * BAR_ADD) setTo(ctx, n, g, 'import', 3, 'protect', sc.protect3, run);
-    } else if (imp === DEFAULT_LEVEL && (sc.protect ?? -Infinity) >= BAR_ADD) {
+    } else if ((imp === 0 || imp === impDefault) && (sc.protect ?? -Infinity) >= BAR_ADD) {
       setTo(ctx, n, g, 'import', 2, 'protect', sc.protect, run);
     }
     // export side: Low Tariffs (default) <-> Low Subventions <-> High Subventions
     if (exp <= -1) {
       const keep2 = exp === -2 && (sc.subsidise2 ?? -Infinity) >= BAR_KEEP, keep1 = (sc.subsidise ?? -Infinity) >= BAR_KEEP;
-      if (exp === -2 && !keep2) setTo(ctx, n, g, 'export', keep1 ? -1 : DEFAULT_LEVEL, 'drop', sc.subsidise2 ?? 0, run);
-      else if (exp === -1 && !keep1) setTo(ctx, n, g, 'export', DEFAULT_LEVEL, 'drop', sc.subsidise ?? 0, run);
+      if (exp === -2 && !keep2) setTo(ctx, n, g, 'export', keep1 ? -1 : expDefault, 'drop', sc.subsidise2 ?? 0, run);
+      else if (exp === -1 && !keep1) setTo(ctx, n, g, 'export', expDefault, 'drop', sc.subsidise ?? 0, run);
       else if (exp === -1 && (sc.subsidise2 ?? -Infinity) >= BAR_STEP * BAR_ADD) setTo(ctx, n, g, 'export', -2, 'subsidise', sc.subsidise2, run);
-    } else if (exp === DEFAULT_LEVEL && (sc.subsidise ?? -Infinity) >= BAR_ADD) {
+    } else if ((exp === 0 || exp === expDefault) && (sc.subsidise ?? -Infinity) >= BAR_ADD) {
       setTo(ctx, n, g, 'export', -1, 'subsidise', sc.subsidise, run);
     }
   }
@@ -379,7 +381,7 @@ export function aims(ctx, n, d, run = null) {
     ai.aimed = ai.aimed.filter((x) => x !== a);
     const ga = tables.goods.index.get(a.good);
     if (ga !== undefined && levelAt(world, 'import', n, ga) === 2 && !levelLock(world, 'import', n, ga).locked
-      && issue(ctx, n, 'setTariffLevel', { good: a.good, dir: 'import', level: DEFAULT_LEVEL })) {
+      && issue(ctx, n, 'setTariffLevel', { good: a.good, dir: 'import', level: defaultLevel(world, n, 'import') })) {
       aiReason(ctx, n, 'trade', 'drop', { target: { type: 'good', id: a.good }, because: [{ factor: a.why, value: 0 }] });
     }
   }
@@ -391,7 +393,7 @@ export function aims(ctx, n, d, run = null) {
       units++;
       if (count >= AIMED_MAX) break;
       const gid = tables.goods.rows[g].id;
-      if (added.has(gid) || levelAt(world, 'import', n, g) !== DEFAULT_LEVEL || lawCap(world.nations.tariffLevel?.[n] ?? 0, 'impT') <= 0
+      if (added.has(gid) || ![0, 1].includes(levelAt(world, 'import', n, g)) || lawCap(world.nations.tariffLevel?.[n] ?? 0, 'impT') <= 0
         || levelLock(world, 'import', n, g).locked || !homeMakes(ctx, n, g)) continue;
       if (issue(ctx, n, 'setTariffLevel', { good: gid, dir: 'import', level: 2 })) {
         count++; added.add(gid);

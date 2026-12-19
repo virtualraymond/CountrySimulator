@@ -15,7 +15,7 @@ import { NG, TAX_STANCE, NLG, L as LAWG, LG_IDS } from '../politics/consts.js';
 import { aiReason } from './reasons.js';
 import { issue, joblessOf } from './util.js';
 import { tradeYear } from './trade.js';
-import { DEFAULT_LEVEL, levelAt, levelLock, lawCap, subventionPart } from '../trade/tariffs.js';
+import { defaultLevel, levelAt, levelLock, lawCap, subventionPart } from '../trade/tariffs.js';
 import { TARIFF_LAW_IDS, TARIFF_LEVELS } from '../trade/tariffs.js';
 import { ensureLevies } from '../fiscal/levies.js';
 import { retryWeek, campaignOpen } from '../politics/laws.js';
@@ -366,7 +366,7 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
 /**
  * obligationStep(ctx, n) -> true when it dropped a subvention (V3WAY-17DEC s.1). Subvention spend > 0 and
  * (food guarantees + subventions, 4-week average need) > 10% of weekly revenue (revenueYear / 52): the costliest subvention
- * in force (its rate x the good's yearly trade, exports or imports) goes back to Low Tariffs, by the same command the
+ * in force (its rate x the good's yearly trade, exports or imports) returns to the legal default, by the same command the
  * player uses (setTariffLevel; a level in its cooldown is skipped). Never a
  * guarantee. Also notes, once a quarter, when the guarantee line alone is over 25% of weekly revenue.
  */
@@ -392,7 +392,7 @@ export function obligationStep(ctx, n) {
       if (c > cost) { cost = c; best = tables.goods.rows[g].id; bestDir = dir; }
     }
   }
-  if (best === null || !issue(ctx, n, 'setTariffLevel', { good: best, dir: bestDir, level: DEFAULT_LEVEL })) return false;
+  if (best === null || !issue(ctx, n, 'setTariffLevel', { good: best, dir: bestDir, level: defaultLevel(world, n, bestDir) })) return false;
   aiReason(ctx, n, 'treasury', 'drop_subsidy', { target: { type: 'good', id: best }, amount: cost,
     because: [{ factor: 'obligations_share', value: (guar + sub) / rev }, { factor: 'bar', value: OBLIGATION_SHARE }, { factor: 'subsidy_week', value: sub }] });
   return true;

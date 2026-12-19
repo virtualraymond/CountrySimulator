@@ -32,7 +32,7 @@ test('init, tariff rates and embargo (markets-trade.md: per-good levels under th
   const { world, tables, alerts, cmd } = setup();
   assert.deepEqual([...world.nations.tariffLevel], [1, 0]);
   assert.deepEqual([...world.nations.par], [1, 0.5]);
-  assert.ok(world.nations.tariffImp.every((v) => v === 1) && world.nations.tariffExp.every((v) => v === 1));   // Low Tariffs everywhere
+  for (const levels of [world.nations.tariffImp, world.nations.tariffExp]) assert.deepEqual([...levels], [1, 1, 0, 0]);
   close(T.fxRate(world, 0, 1), 2); close(T.fxRate(world, 1, T.GOLD), 0.5);
   assert.equal(T.tariffRate(world, tables, 0, 0, 0), 0);          // internal
   close(T.tariffRate(world, tables, 0, 1, 0), 0.5 * 0.25);        // Mercantilism: import cap 50% x Low (25%)
@@ -61,14 +61,15 @@ test('init, tariff rates and embargo (markets-trade.md: per-good levels under th
   cmd('na', 'setTariffLevel', { good: 'grain', dir: 'sideways', level: 1 }); assert.equal(alerts.at(-1).code, 'bad_dir');
 });
 
-test('a law change rescales the rates and keeps the levels', () => {
+test('a zero cap clears the order and its cooldown permanently', () => {
   const { world, tables, cmd } = setup();
   cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 2 });
   close(T.tariffRate(world, tables, 0, 1, 0), 0.25);
-  cmd('na', 'setTariff', { level: 0 });                            // Free Trade: the level stays, the rate is 0
-  assert.equal(world.nations.tariffImp[0], 2); assert.equal(T.tariffRate(world, tables, 0, 1, 0), 0);
+  cmd('na', 'setTariff', { level: 0 });                            // Free Trade: the level resets
+  assert.equal(world.nations.tariffImp[0], 0); assert.equal(T.tariffRate(world, tables, 0, 1, 0), 0);
   cmd('na', 'setTariff', { level: 2 });
-  assert.equal(world.nations.tariffImp[0], 2); close(T.tariffRate(world, tables, 0, 1, 0), 0.25);
+  assert.equal(world.nations.tariffImp[0], 0); close(T.tariffRate(world, tables, 0, 1, 0), 0);
+  assert.equal(world.nations.tariffImpWk[0], T.NEVER_CHANGED);
 });
 
 test('cooldown: undo inside a week, locked after, free again 13 weeks after the change', () => {

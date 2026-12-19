@@ -4,7 +4,7 @@
 
 import { hashValue } from './hash.js';
 import { initTrade, seedPipeline, initTraderStocks } from './trade/traders.js';
-import { TARIFF_LAW_IDS } from './trade/tariffs.js';
+import { applyTradeLaw, TARIFF_LAW_IDS } from './trade/tariffs.js';
 import { initBook } from './trade/book.js';
 import { initCards } from './events/cards.js';
 import { initShape as initPeople } from './stages/labour.js';
@@ -359,7 +359,7 @@ function applyStartTrade(world, tables) {
       world.nations.ownersCash[n] = (r.ownersCash ?? 0) + (r.traderCash ?? 0);
       world.nations.treasury[n] = r.treasury ?? 0;
       // owner answer W2 (a) of 16 Dec 2026: the tariff law the stage A Treasury desk left (warm-up freeze)
-      if (r.tariff != null && TARIFF_LAW_IDS.includes(r.tariff)) world.nations.tariffLevel[n] = TARIFF_LAW_IDS.indexOf(r.tariff);
+      if (r.tariff != null && TARIFF_LAW_IDS.includes(r.tariff)) applyTradeLaw(world, n, TARIFF_LAW_IDS.indexOf(r.tariff), true);
     }
   }
   const nG = world.dims.nGoods, nS = world.dims.nStates;

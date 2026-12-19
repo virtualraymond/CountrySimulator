@@ -45,7 +45,7 @@ export const GOLD = -1;
 /**
  * initTariffs(world, tables): adds (saved)
  *   nations.tariffLevel Int8Array (Trade Policy law step 0..2; from nations row `tariff` law id, default 0 free trade)
- *   nations.tariffImp / tariffExp Int8Array nNations x nGoods (per-good import / export level -3..+3, default +1)
+ *   nations.tariffImp / tariffExp Int8Array nNations x nGoods (per-good import / export level -3..+3, default +1 where legal, else 0)
  *   nations.tariffImpWk / tariffExpWk Int32Array nNations x nGoods (week the current cooldown cycle began; NEVER_CHANGED)
  *   nations.dutyImp / dutyExp Float64Array nNations x nGoods (this week's net: tariff income +, subvention cost -; zeroed in planFlows)
  *   nations.par        Float64Array (gold per unit of currency; nations row `goldPar`, default 1; fixed until Phase 3)
@@ -65,15 +65,15 @@ export function initTariffs(world, tables) {
   nat.tariffWeek = new Float64Array(nN);
   nat.subsidyWeek = new Float64Array(nN);
   const nG = world.dims.nGoods;
-  nat.tariffImp = new Int8Array(nN * nG).fill(DEFAULT_LEVEL);
-  nat.tariffExp = new Int8Array(nN * nG).fill(DEFAULT_LEVEL);
+  nat.tariffImp = new Int8Array(nN * nG);
+  nat.tariffExp = new Int8Array(nN * nG);
   nat.tariffImpWk = new Int32Array(nN * nG).fill(NEVER_CHANGED);
   nat.tariffExpWk = new Int32Array(nN * nG).fill(NEVER_CHANGED);
   nat.dutyImp = new Float64Array(nN * nG);
   nat.dutyExp = new Float64Array(nN * nG);
   tables.nations.rows.forEach((r, n) => {
     const t = TARIFF_LAW_IDS.indexOf(r.tariff);
-    if (t >= 0) nat.tariffLevel[n] = t;
+    applyTradeLaw(world, n, Math.max(0, t), true);
     if (typeof r.goldPar === 'number' && r.goldPar > 0) nat.par[n] = r.goldPar;
   });
   world.trade ??= {};
@@ -113,11 +113,37 @@ export const convert = (world, amount, fromNation, toNation) => amount * fxRate(
 /** levelAt(world, dir, n, g) -> nation n's level (-3..+3) on good g, dir 'import' | 'export'. */
 export function levelAt(world, dir, n, g) {
   const a = dir === 'import' ? world.nations.tariffImp : world.nations.tariffExp;
-  return a ? a[n * world.dims.nGoods + g] : DEFAULT_LEVEL;
+  return a ? a[n * world.dims.nGoods + g] : defaultLevel(world, n, dir);
 }
 const lawOf = (world, n) => world.nations.tariffLevel?.[n] ?? 0;
 /** lawCap(step, field) -> the Trade Policy step's cap ('impT' | 'expT' | 'expS' | 'impS'). */
 export const lawCap = (step, field) => (LAW_CAPS[step] ?? LAW_CAPS[0])[field];
+/** Only the cap for this direction and sign controls a per-good setting. */
+export function legalLevel(caps, dir, level) {
+  const cap = dir === 'import' ? (level > 0 ? caps.impT : caps.impS) : (level > 0 ? caps.expT : caps.expS);
+  return cap > 0 ? level : 0;
+}
+
+export const defaultLevel = (world, n, dir) => legalLevel(LAW_CAPS[lawOf(world, n)], dir, DEFAULT_LEVEL);
+
+/** Starting law overrides choose defaults. Later changes and save loads only clear prohibited orders. */
+export function applyTradeLaw(world, n, step, opening = false) {
+  const nat = world.nations, caps = LAW_CAPS[step], size = world.dims.nGoods;
+  nat.tariffLevel[n] = step;
+  for (const [dir, levels, weeks] of [['import', nat.tariffImp, nat.tariffImpWk], ['export', nat.tariffExp, nat.tariffExpWk]]) {
+    if (!levels) continue;
+    for (let i = n * size; i < (n + 1) * size; i++) {
+      const next = legalLevel(caps, dir, opening ? DEFAULT_LEVEL : levels[i]);
+      if (next !== levels[i]) {
+        levels[i] = next;
+        weeks[i] = NEVER_CHANGED;
+      }
+    }
+  }
+  if (!caps.impT && world.ai?.aimed) world.ai.aimed = world.ai.aimed.filter(a => a.n !== n);
+  if (!caps.impT && world.diplo?.warPts) world.diplo.warPts = world.diplo.warPts.filter(w => w.importer !== n);
+}
+
 /** rateOf(level, cap) -> the rate a level gives under a cap (0 for the wrong sign). tariff: level > 0; subvention: level < 0. */
 export const tariffPart = (level, cap) => (level > 0 ? cap * LEVEL_FRACTION[Math.min(3, level)] : 0);
 export const subventionPart = (level, cap) => (level < 0 ? cap * LEVEL_FRACTION[Math.min(3, -level)] : 0);
@@ -135,6 +161,7 @@ export function tariffRate(world, tables, importer, exporter, g) {
   if (importer === exporter || importer === GOLD) return 0;      // no internal tariffs; exports to regions pay none
   if (exceptionKind(world, tables, importer, g) === EXCEPTION.EMBARGO) return -1;
   const tf = HOOKS.tariffFactor(world, importer, exporter, g);
+  if (!lawCap(lawOf(world, importer), 'impT') || !lawCap(tf.level, 'impT')) return 0;
   return (tariffPart(levelAt(world, 'import', importer, g), lawCap(tf.level, 'impT')) + tf.war) * tf.factor;
 }
 
@@ -368,7 +395,7 @@ export function levelLock(world, dir, n, g) {
 }
 
 /**
- * setLevel(world, dir, n, g, level) -> null, or a reject code ('bad_level' | 'bad_dir' | 'level_locked'). The one rule for the
+ * setLevel(world, dir, n, g, level) -> null, or a reject code ('bad_level' | 'bad_dir' | 'law' | 'level_locked'). The one rule for the
  * player and the AI. Setting the level already in force is accepted and starts no cooldown.
  */
 export function setLevel(world, dir, n, g, level) {
@@ -376,6 +403,7 @@ export function setLevel(world, dir, n, g, level) {
   if (!Number.isInteger(level) || level < -3 || level > 3) return 'bad_level';
   const nat = world.nations, i = n * world.dims.nGoods + g;
   const lv = dir === 'import' ? nat.tariffImp : nat.tariffExp, wk = dir === 'import' ? nat.tariffImpWk : nat.tariffExpWk;
+  if (legalLevel(LAW_CAPS[lawOf(world, n)], dir, level) !== level) return 'law';
   if (lv[i] === level) return null;
   const lock = levelLock(world, dir, n, g);
   if (lock.locked) return 'level_locked';
@@ -387,7 +415,7 @@ export function setLevel(world, dir, n, g, level) {
 /**
  * migrateTariffExceptions(world, tables) -> number moved. Saves from before per-good levels hold exceptions
  * protect / subsidise: protect -> import level +2 (High Tariffs), subsidise -> export level -1 (Low Subventions); embargoes stay.
- * The level arrays of a save without them are already the new-game default (+1) by fillMissing.
+ * The level arrays of a save without them are already at the new-game defaults by fillMissing.
  */
 export function migrateTariffExceptions(world, tables) {
   const list = world.trade?.exceptions;
@@ -451,7 +479,7 @@ export const COMMANDS = Object.freeze({
     // direct set skipped the campaign. AI nations campaign too (ai/treasury 'campaign'); only stage A (politics off)
     // and the unclaimed land (no Cabinet) still set it here.
     if (ctx.world.politics && n === ctx.world.setup?.player && level !== ctx.world.nations.tariffLevel[n]) return reject(ctx, cmd, 'law');
-    ctx.world.nations.tariffLevel[n] = level;
+    applyTradeLaw(ctx.world, n, level);
   },
 
   tariffException(ctx, cmd) {

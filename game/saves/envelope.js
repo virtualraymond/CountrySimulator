@@ -22,7 +22,7 @@ import { initBases } from '../core/services.js';
 import { restoreRng } from '../core/rng.js';
 import { createSim } from '../core/tick.js';
 import { ensureServiceBreach } from '../core/finance/bonds.js';
-import { migrateTariffExceptions } from '../core/trade/tariffs.js';
+import { applyTradeLaw, migrateTariffExceptions } from '../core/trade/tariffs.js';
 import { upgradeP10, upgradeWl99 } from '../core/labour/init.js';
 import { TAX, N_TAX } from '../core/fiscal/consts.js';
 import { encodeValue, decodeValue } from './codec.js';
@@ -196,6 +196,7 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
     }
   }
   if (filled.includes('nations.tariffImp')) migrateTariffExceptions(world, tables);   // protect -> import +2, subsidise -> export -1
+  world.nations.tariffLevel?.forEach((step, n) => applyTradeLaw(world, n, step));
   if (filled.includes('trade.soldAvg')) world.trade.soldAvg.fill(-1);   // no sales record: each starts at its normal inflow
   // 19 Dec 2026: the need list changed (small comforts split into V3's stimulants, intoxicants, luxury drinks): an older
   // save's need-goods split has another slot count, so it takes a new game's split (re-formed by supply each month).

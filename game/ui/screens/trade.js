@@ -103,16 +103,17 @@ export function tariffModel(store, tables, me) {
   if (!L || !ids.goods) return null;
   const nG = L.nG ?? ids.goods.length, svc = new Set(ids.services ?? []), week = store.week ?? 0;
   const law = Math.min(2, Math.max(0, A.tariffLaw?.[me] ?? 0));
+  const caps = L.caps?.[law] ?? LEVELS[law].caps;
   const exc = new Map((store.lists?.exceptions ?? []).filter((e) => e.nation === nid).map((e) => [e.good, e.kind]));
   const traded = new Set(crossBorder(store, me).map((c) => c.g));
   const goods = [];
   ids.goods.forEach((gid, i) => {
     if (svc.has(gid)) return;
     const k = me * nG + i;
-    goods.push({ gid, i, name: goodName(tables, gid), imp: L.imp?.[k] ?? 1, exp: L.exp?.[k] ?? 1, impLock: lockOf(L.impWk?.[k], week), expLock: lockOf(L.expWk?.[k], week),
+    goods.push({ gid, i, name: goodName(tables, gid), imp: L.imp?.[k] ?? (caps.impT ? 1 : 0), exp: L.exp?.[k] ?? (caps.expT ? 1 : 0), impLock: lockOf(L.impWk?.[k], week), expLock: lockOf(L.expWk?.[k], week),
       impNet: A.dutyImp?.[k] ?? 0, expNet: A.dutyExp?.[k] ?? 0, traded: traded.has(i), exception: exc.get(gid) ?? null });
   });
-  return { law, lawName: LEVELS[law]?.label ?? '', caps: L.caps?.[law] ?? LEVELS[law]?.caps, week, goods };
+  return { law, lawName: LEVELS[law]?.label ?? '', caps, week, goods };
 }
 
 /**

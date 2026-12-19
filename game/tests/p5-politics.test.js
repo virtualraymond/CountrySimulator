@@ -12,7 +12,7 @@ import { odds, outlook, newCampaign, runCampaigns } from '../core/politics/campa
 import { updateUnrest } from '../core/politics/unrest.js';
 import { lawInfo, lawRow, openWindow, enact, applyFx } from '../core/politics/laws.js';
 import { agreementFactor } from '../core/politics/diplomacy.js';
-import { tariffRate } from '../core/trade/tariffs.js';
+import { setLevel, tariffRate } from '../core/trade/tariffs.js';
 import { lawMirrorCheck, cloutSumCheck } from '../core/politics/checks.js';
 import { COMMAND_HANDLERS } from '../core/tick.js';
 import { reliefJobless } from '../core/fiscal/socialSecurity.js';
@@ -201,6 +201,8 @@ test('agreement factor (s.10.2): pact x0.4 on Mercantilism at Low Tariffs (12.5%
   const sim = fresh(), { world, tables } = sim, D = world.diplo, nN = world.dims.nNations, ctx = ctxOf(sim);
   enact(ctx, A, L.TARIFF, 1, 'set');
   const grain = tables.goods.index.get('grain');
+  assert.equal(tariffRate(world, tables, A, B, grain), 0, 'leaving Free Trade does not impose a tariff');
+  assert.equal(setLevel(world, 'import', A, grain, 1), null);
   assert.equal(agreementFactor(world, A, B), 1);
   near(tariffRate(world, tables, A, B, grain), 0.125, 1e-15);
   D.agree[A * nN + B] = D.agree[B * nN + A] = 2;
@@ -208,6 +210,9 @@ test('agreement factor (s.10.2): pact x0.4 on Mercantilism at Low Tariffs (12.5%
   near(tariffRate(world, tables, A, B, grain), 0.05, 1e-15);
   D.union[A] = D.union[B] = A;
   assert.equal(agreementFactor(world, A, B), 0);
+  enact(ctx, A, L.TARIFF, 0, 'set');
+  enact(ctx, A, L.TARIFF, 1, 'set');
+  assert.equal(world.nations.tariffImp[A * world.dims.nGoods + grain], 0);
 });
 
 test('hooks: outMult / offerMult read the class slots; confSpeed by Press; budgetAct and pushLaws registered', () => {

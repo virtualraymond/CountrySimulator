@@ -5,7 +5,7 @@
 import { HOOKS } from '../hooks.js';
 import * as people from '../people.js';
 import { registerEvent, openCard } from '../events/cards.js';
-import { GOLD, levelAt, setLevel, fxRate } from '../trade/tariffs.js';
+import { GOLD, lawCap, levelAt, setLevel, fxRate } from '../trade/tariffs.js';
 import { G, NG, NLG, L, MILL, SQ, LG, GR, DIPLO, ANSWER, AGREE_KIND, clamp } from './consts.js';
 import { lawInfo, lawRow, addMemory } from './laws.js';
 import { stance } from './groups.js';
@@ -218,6 +218,7 @@ export const bookYear = (world, imp, exp, g) => world.trade?.book?.year[(imp * w
 /** retaliate(ctx, b, a, good?): warPts { importer b, exporter a, good: b's largest import from a }, memory -10 over 104. */
 export function retaliate(ctx, b, a, good = -1) {
   const { world, tables } = ctx, D = world.diplo, nG = world.dims.nGoods;
+  if (!lawCap(world.nations.tariffLevel[b], 'impT')) return;
   let g = good;
   if (g < 0) { let best = -1; for (let k = 0; k < nG; k++) { const v = bookYear(world, b, a, k); if (v > best) { best = v; g = k; } } }
   if (g < 0) return;

@@ -276,7 +276,12 @@ test('T6: tariff panel, by-good, overrides render clean; tariff level read from 
   assert.equal(m.law, 0, 'test5 starts at free trade');
   const tp = trade.tariffHtml(store, tables, store.me);
   clean('tariff', tp);
-  assert.match(tp, /data-lvl="1"[^>]*data-dir="import"[^>]*aria-pressed="true"/, 'Low Tariffs is the default level and is pressed');
+  for (const dir of ['import', 'export']) {
+    const html = trade.levelControlHtml(m, m.goods[0], dir);
+    assert.match(html, /data-lvl="0"[^>]*aria-pressed="true"/);
+    assert.equal((html.match(/data-lvl="[123]"[^>]*disabled/g) ?? []).length, 3);
+    assert.doesNotMatch(html, /data-lvl="-[123]"[^>]*disabled/);
+  }
   assert.match(tp, /Free Trade allows no import tariffs/, 'a step with a zero cap says why under the law in force');
   assert.equal((tp.match(/data-lvl=/g) ?? []).length % 14, 0, 'seven steps in each of two directions, per good');
   clean('tariff plate', trade.tariffPlateHtml(store, tables, store.me));

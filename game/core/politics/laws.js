@@ -7,6 +7,7 @@
 // landReform, immigration, education, press, publicSpending, smoke, franchise, patents, housing} = step
 // index, written by initLaws / enact only; nations.pressFree = 1 iff Protected Speech (s.2; P6 reads it as a flag).
 
+import { applyTradeLaw } from '../trade/tariffs.js';
 import * as gates from '../research/gates.js';
 import { lawMethods } from '../research/automethods.js';
 import { hasPrivateShare } from '../finance/shares.js';
@@ -106,10 +107,10 @@ function p13Step(world, n, lg) {
 }
 
 /** writeP13(world, n, lg, step): the P1-P3 field of law groups 0..3 (only fields that exist; finance off has none). */
-function writeP13(world, n, lg, step) {
+function writeP13(world, n, lg, step, opening = false) {
   const nat = world.nations;
   if (lg === L.ECONOMIC_SYSTEM) nat.econ[n] = step;
-  else if (lg === L.TARIFF) { if (nat.tariffLevel) nat.tariffLevel[n] = step; }
+  else if (lg === L.TARIFF) { if (nat.tariffLevel) applyTradeLaw(world, n, step, opening); }
   else if (lg === L.MONETARY_STANDARD) { if (nat.standard && world.continent?.bullion) switchStandard(world, n, step); }
   else if (lg === L.BANKING) {
     if (nat.banking) nat.banking[n] = step;
@@ -132,7 +133,7 @@ export function initLaws(world, tables, P) {
       let step = -1;
       const id = given[LG_IDS[lg]];
       if (id !== undefined && info) step = stepOfId(info, lg, id);
-      if (step >= 0 && lg < 4) writeP13(world, n, lg, step);
+      if (step >= 0 && lg < 4) writeP13(world, n, lg, step, true);
       if (step < 0) step = lg < 4 ? p13Step(world, n, lg) : DEFAULT_STEP[lg];
       P.law[n * NLG + lg] = step;
       writeMirror(world, n, lg, step);
