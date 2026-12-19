@@ -7,7 +7,7 @@ import { LG_IDS, NLG } from '../core/politics/consts.js';
 import { openingLaws } from '../tools/map-convert.js';
 import { gather } from '../core/politics/inputs.js';
 import { computeClout } from '../core/politics/groups.js';
-import { L, NG } from '../core/politics/consts.js';
+import { L, NG, MILL } from '../core/politics/consts.js';
 import { EXPLAIN } from '../worker/explain/politics.js';
 import { tipHtml } from '../ui/kit/tooltip.js';
 import { entryHtml } from '../ui/screens/drawer.js';
@@ -22,6 +22,7 @@ test('all nine nations open under Traditionalism and Autocracy with restricted r
   for (const row of playable) {
     const { id, laws } = row;
     const n = tables.nations.index.get(id);
+    assert.ok(world.politics.clout[n*NG+MILL] < .05, id+' Industrialists must open below 5%');
     assert.deepEqual(laws, { ...openingLaws(id, row.techs), monetary_standard: row.monetaryStandard }, id);
     assert.equal(row.economicSystem, laws.economic_system);
     assert.equal(row.tariff, laws.tariff);

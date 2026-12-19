@@ -208,7 +208,7 @@ export function initPeople(world, tables) {
     for (const bd of world.buildings) {
       if (bd.plot || bd.closed || !(bd.revE > bd.costE)) continue;
       const n = world.states.nation[bd.state], x = (bd.revE - bd.costE) * privateFrac(bd);
-      for (const [g, w] of split(world, tables, bd.type, bd.state, n).parts) H.incomeAcc[g] += x * w;
+      for (const [g, w] of split(world, tables, bd.type, bd.state, n, bd).parts) H.incomeAcc[g] += x * w;
     }
   }
   setBudgets(ctx, { start: true });

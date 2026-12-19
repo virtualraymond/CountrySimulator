@@ -10,6 +10,33 @@ import { mintWeekly, mintingWeek } from '../core/fiscal/index.js';
 import { labourParams } from '../core/labour/params.js';
 import * as production from '../core/production.js';
 import { split, gentryShare, contribution, payGovDividend, payDividend } from '../core/finance/dividends.js';
+import { capitalistGrowth, capitalistJobs } from '../core/pop/professions.js';
+import { HOLDER } from '../core/money.js';
+
+test('founding workshops pay staff and only private expansions hire capitalists', async () => {
+  const {tables} = await loadTables(['tables','aurelith'].map(d=>new URL('../data/'+d+'/',import.meta.url)));
+  const w = createSim({tables,seed:'owners',startYear:1836}).world;
+  const p = tables.professions.index.get('operatives'), q = tables.professions.index.get('hands');
+  const n = w.states.nation[0], share = {type:HOLDER.OWNERS,id:n,lv:2};
+  const b = {type:'toolworks',state:0,levels:2,foundingLevels:2,empP:[p,q],emp:[3,1],shares:[share]};
+  w.buildings = [b];
+  const dividend = () => split(w,tables,b.type,0,n,b);
+  const jobs = () => capitalistJobs(w,tables)[0];
+  close(jobs(),0,'no district');
+  close(dividend().pool,.075,'machinists contribute 10% of their share');
+  close(dividend().parts.find(([g])=>g===q)[1],.25,'laborers receive their share');
+  b.levels++; share.lv++;
+  close(jobs(),.05,'50 jobs in one new level');
+  const {pool,parts,lost} = dividend();
+  close(pool+lost+parts.reduce((sum,[,x])=>sum+x,0),1,'whole dividend');
+  share.lv--; b.shares.push({type:HOLDER.TREASURY,id:n,lv:1});
+  close(jobs(),0,'public expansion');
+  share.lv++; b.shares.pop(); share.heldBy=n;
+  close(jobs(),0,'bank collateral');
+  assert.equal(capitalistGrowth(10,1,true),-2);
+  assert.equal(capitalistGrowth(20,.5,false),3);
+  assert.equal(capitalistGrowth(20,.5,true),15);
+});
 
 const ctxOf = (sim) => ({ world: sim.world, tables: sim.tables, rng: sim.rng, scratch: {}, date: dateOf(sim.world.week, sim.world.startYear),
   reason() {}, alert() {} });
@@ -85,6 +112,7 @@ test('government dividends and efficiency losses (V3; Raymond 19 Dec 2026): Inte
   a = snap(); payGovDividend(ctx, b, n, 1000); z = snap();
   close(z.pool - a.pool, 1000, 'Laissez-Faire reinvests it all');
   w.nations.econ[n] = 0;                                             // Traditionalism: a Proprietors' building
+  bd.foundingLevels = 0;                                            // wholly funded by financial districts
   a = snap(); payDividend(ctx, b, n, 1000); z = snap();
   close(a.dep - z.dep, 150, 'half of the 30% contribution vanishes');
   close(z.pool - a.pool, 150, 'half reaches the pool');

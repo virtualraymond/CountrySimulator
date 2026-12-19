@@ -206,6 +206,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     const s = tables.states.index.get(r.state);
     if (s === undefined) throw new Error(`createWorld: start building "${r.id}" has unknown state "${r.state}"`);
     const bd = makeBuilding(tables, { id: r.id, type: r.type, state: s, capacity: r.levels ?? r.jobs ?? 1, method: r.method });
+    if (r.foundingLevels > 0) bd.foundingLevels = r.foundingLevels;
     if (typeof bd.method === 'string' && tables.methodsteps) bd.method = defaultsOn(tables, bd.method);   // step groups on by default (luxury furniture)
     // frozen start (P8-start s.6.4): built, working cash, average sales; held goods are set below (stock helpers)
     if (typeof r.built === 'number') { bd.built = r.built; bd.levels = levelsOf(Math.max(r.built, bd.capacity)); }

@@ -34,7 +34,7 @@ import { LINE } from './consts.js';
 import { privatizationPrice, PRIVATIZE } from './statebuild.js';
 import { normShares, findShare, newShare, syncOwner, levelsOfBuilding } from '../finance/shares.js';
 import { loanById } from '../finance/firms.js';
-import { split, gentryShare } from '../finance/dividends.js';
+import { split, ownership } from '../finance/dividends.js';
 import { labourParams } from '../labour/params.js';
 import { payToGroup } from '../labour/market.js';
 import { payAcross } from '../trade/tariffs.js';
@@ -136,14 +136,20 @@ export function offer(world, tables, bd, n) {
 }
 
 /** pushRadicals(world, tables, m, type, frac): frac of the owning professions of nation m turn radical, by their ownership share of type. */
-function pushRadicals(world, tables, m, type, frac) {
+function pushRadicals(world, tables, m, bd, frac) {
   const P = world.politics;
   if (!P?.unrest || !(frac > 0)) return;
-  const LP = labourParams(tables), nP = LP.nP, sg = gentryShare(type, econOf(world, m));
+  const LP = labourParams(tables), nP = LP.nP;
+  const {capital,land,workers} = ownership(world,bd,m,bd.type,econOf(world,m));
   const fr = new Float64Array(nP);
-  if (LP.pr >= 0) fr[LP.pr] = 1 - sg;
-  if (LP.ge >= 0) fr[LP.ge] = sg;
+  if (LP.pr >= 0) fr[LP.pr] = capital;
+  if (LP.ge >= 0) fr[LP.ge] = land;
   for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === m) addUnrest(P, s, 100 * Math.min(1, frac), fr);
+  if (workers?.length) {
+    fr.fill(0);
+    for (const [p,f] of workers) fr[p]=f;
+    addUnrest(P,bd.state,100*Math.min(1,frac),fr);
+  }
 }
 
 /** payOwners(ctx, n, m, bd, amount, toPool): the treasury of n pays nation m's owners: toPool to their pool, the rest as income. */
@@ -153,7 +159,7 @@ function payOwners(ctx, n, m, bd, amount, toPool) {
   let from = HOLDER.TREASURY, id = n, a = amount, pool = toPool;
   if (m !== n) { a = payAcross(ctx, HOLDER.TREASURY, n, HOLDER.OWNERS, m, amount); pool = a * toPool / amount; from = HOLDER.OWNERS; id = m; }
   const nP = world.households.cash.length / world.dims.nStates;
-  const { parts } = split(world, tables, bd.type, bd.state, m);
+  const { parts } = split(world, tables, bd.type, bd.state, m, bd);
   const w = parts.reduce((x, [, v]) => x + v, 0), income = a - pool;
   let paidOut = 0;
   if (w > 0) for (const [g, v] of parts) {
@@ -181,6 +187,11 @@ export function nationalize(ctx, n, id, levels = Infinity, paid = true, owner = 
   if (q.code) return q.code;
   if (q.total > 0 && !(world.nations.treasury[n] >= q.total)) return 'no_funds';
   const S = bd.shares;
+  // Buy the oldest domestic levels first. Price and compensate the ownership
+  // actually bought, before changing the building's remaining private shares.
+  const bought = Math.min(q.owners.get(n)?.levels ?? 0,bd.foundingLevels ?? 0);
+  const purchase = bought ? {...bd, shares:[], levels:q.owners.get(n).levels, foundingLevels:bought} : bd;
+  if (bought) bd.foundingLevels -= bought;
   let T = findShare(bd, HOLDER.TREASURY, n);
   if (!T) { T = newShare(HOLDER.TREASURY, n, 0); S.push(T); }
   for (const { share: O, k } of q.picks) {
@@ -192,8 +203,8 @@ export function nationalize(ctx, n, id, levels = Infinity, paid = true, owner = 
   syncOwner(bd, world.week);
   const econ = econOf(world, n), nN = world.dims.nNations, D = world.diplo;
   for (const [m, o] of q.owners) {
-    if (o.pay > 0) { payOwners(ctx, n, m, bd, o.pay, o.pool); if (world.fiscal) bookSpend(world, n, LINE.BUYOUT, o.pay, bd.state); }
-    pushRadicals(world, tables, m, bd.type, o.rad);
+    if (o.pay > 0) { payOwners(ctx, n, m, purchase, o.pay, o.pool); if (world.fiscal) bookSpend(world, n, LINE.BUYOUT, o.pay, bd.state); }
+    pushRadicals(world, tables, m, purchase, o.rad);
     if (m !== n && D?.rel) {
       const d = NATIONALIZE.REL_PER_LEVEL * o.levels * (paid ? 1 : NATIONALIZE.UNPAID_MULT);
       D.rel[n * nN + m] = D.rel[m * nN + n] = Math.max(-100, Math.min(100, D.rel[n * nN + m] + d));

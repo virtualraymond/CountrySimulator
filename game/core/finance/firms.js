@@ -984,6 +984,7 @@ export function downsizeLevel(ctx, b) {
   const lvBefore = bd.levels;
   bd.capacity = Math.max(0, bd.capacity - 1);
   bd.built -= 1; bd.levels = lvBefore - 1;
+  if (bd.foundingLevels > bd.levels) bd.foundingLevels = bd.levels;
   if (bd.moth > bd.capacity) bd.moth = bd.capacity;
   let written = 0;
   if (multi) {
@@ -1025,6 +1026,7 @@ export function mergeInto(world, tables, keep, gone) {
   if (keep === gone) return;
   const K = world.buildings[keep], G = world.buildings[gone];
   const SK = normShares(world, K), SG = normShares(world, G);
+  if (G.foundingLevels) K.foundingLevels = (K.foundingLevels ?? 0) + G.foundingLevels;
   for (const sh of [...SK, ...SG]) for (const id of sh.loanIds) { const l = loanById(world, id); if (l && l.lv == null) l.lv = sh.lv; }
   const eK = Array.isArray(K.emp) ? K.emp.reduce((a, x) => a + x, 0) : 0, eG = Array.isArray(G.emp) ? G.emp.reduce((a, x) => a + x, 0) : 0;
   if (eK + eG > 0 && K.wage > 0 && G.wage > 0) K.wage = (K.wage * eK + G.wage * eG) / (eK + eG);

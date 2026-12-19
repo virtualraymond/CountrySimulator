@@ -47,6 +47,32 @@ const PROP_SCORE = Object.freeze({ agriculture: 0.5, ranching: 0.5, plantations:
 export const PROP_TRAD = Object.freeze({ ranching: 0.5, plantations: 0.5, logging: 0.5, rubber: 0.5, fishing: 0.5, whaling: 0.5, arts: 0.5 });
 export const CONTRIBUTION = Object.freeze({ PROPRIETORS: 0.30, GENTRY: 0.20 });
 const ECON_TRADITIONAL = 0, ECON_MARKET = 1;   // state.js ECON (not imported: state.js imports the stages)
+// Victoria 3 static_modifiers/00_code_static_modifiers, investment_pool_contribution_add.
+const WORKER_CONTRIBUTION = { operatives:.1, farmers:.1, mechanics:.15, bureaucrats:.15, merchants:.2, clergymen:.2 };
+
+// Local estates and workshops keep their founding levels. Later investments use the law's scores.
+export function foundingShare(world, bd, n) {
+  if (!bd?.foundingLevels || world.states.nation[bd.state] !== n) return 0;
+  const levels = bd.shares?.length > 1 ? bd.shares.reduce((a,h)=>a+(h.type===HOLDER.OWNERS && h.id===n && h.heldBy==null ? h.lv : 0),0) : bd.levels;
+  return levels ? Math.min(1,bd.foundingLevels / levels) : 0;
+}
+
+export function ownership(world, bd, n, type, econ) {
+  const old = foundingShare(world,bd,n), sg = gentryShare(type,econ);
+  const capital = (1-old)*(1-sg), land = (1-old)*sg;
+  if (old && !['agriculture','ranching','plantations','rubber'].includes(GROUP[type])) {
+    const staff = new Map();
+    let total = 0;
+    for (let i=0;i<(bd.emp?.length ?? 0);i++) {
+      const p = bd.empP?.[i], count = bd.emp[i];
+      if (!(count>0 && p>=0)) continue;
+      staff.set(p,(staff.get(p) ?? 0)+count);
+      total += count;
+    }
+    return {capital, land, workers:Array.from(staff,([p,x])=>[p,old*x/total]), vacant:total ? 0 : old};
+  }
+  return {capital, land:land+old};
+}
 // by state.js ECON index: Traditionalism, Laissez-Faire, Interventionism, Command Economy
 export const GOV = Object.freeze({ REINVEST: [0.25, 1.0, 0.5, 0], EFF_BASE: 0.25, EFF_LAW: [0, 0, 0.25, 0.4] });
 
@@ -144,13 +170,18 @@ function payees(world, s, n, p, nP) {
  * private building of `type` in state s of nation n, the share the building pays the pool, the share lost to pool
  * efficiency, the new money the pool gets on top (private minting) and each household group's income share.
  */
-export function split(world, tables, type, s, n) {
+export function split(world, tables, type, s, n, bd) {
   const LP = labourParams(tables), nP = LP.nP, econ = world.nations.econ?.[n] ?? ECON_MARKET;
-  const sg = gentryShare(type, econ);
-  const prof = [[LP.pr, 1 - sg, false], [LP.ge, sg, true]].filter(([p, sh]) => p >= 0 && sh > 0);
-  let pool = 0;
+  const {land, capital, workers, vacant} = ownership(world, bd, n, type, econ);
+  const prof = [[LP.pr, capital, false], [LP.ge, land, true]].filter(([p, sh]) => p >= 0 && sh > 0);
+  let pool = vacant ?? 0;
   let lost = 0, made = 0;
   const parts = [], spare = [];
+  for (const [p,f] of workers ?? []) {
+    const r = WORKER_CONTRIBUTION[tables.professions.rows[p].id] ?? 0;
+    pool += f*r;
+    parts.push([s*nP+p,f*(1-r)]);
+  }
   for (const [p, sh, gentry] of prof) {
     const r = contribution(gentry, econ), l = lostShare(gentry, econ), c = createdShare(gentry, econ), keep = 1 - r - l + c;
     pool += sh * (r - c); lost += sh * l; made += sh * c;
@@ -162,7 +193,7 @@ export function split(world, tables, type, s, n) {
     const other = [LP.pr, LP.ge].filter((p) => p >= 0).map((p) => payees(world, s, n, p, nP).map(([t, w]) => [t * nP + p, w])).find((l) => l.length);
     if (other) for (const [g, w] of other) parts.push([g, x * w]); else pool += x;
   }
-  if (!prof.length) { pool = 1; lost = 0; made = 0; }   // no owning professions in the tables: all to the pool
+  if (!prof.length && !workers) { pool = 1; lost = 0; made = 0; }
   return { pool, lost, made, parts };
 }
 
@@ -175,7 +206,7 @@ export function payDividend(ctx, b, n, div) {
   if (!(div > 0)) return 0;
   const { world, tables } = ctx, bd = world.buildings[b], F = flowsOf(world);
   const nP = world.households.cash.length / world.dims.nStates;
-  const { lost, made, parts } = split(world, tables, bd.type, bd.state, n);
+  const { lost, made, parts } = split(world, tables, bd.type, bd.state, n, bd);
   // a building abroad (foreign investment, politics/rank.js): the whole dividend goes home through the exchange first, then splits in n's money
   let from = HOLDER.BUILDING, id = b, d = div;
   if (world.states.nation[bd.state] !== n) { d = payAcross(ctx, HOLDER.BUILDING, b, HOLDER.OWNERS, n, div); from = HOLDER.OWNERS; id = n; }

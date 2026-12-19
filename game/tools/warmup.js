@@ -1647,6 +1647,7 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
     const sm = { inStock: qm(bd.inStock), outAvg: qm(bd.outAvg), soldAvg: qm(bd.soldAvg) };
     for (const k of Object.keys(sm)) if (!sm[k]) delete sm[k];
     startBuildings.push({ id: bd.id, state: sid(bd.state), type: bd.type, ...(bd.method ? { method: bd.method } : {}),
+      ...(bd.foundingLevels > 0 ? { foundingLevels: bd.foundingLevels } : {}),
       levels: sig(bd.capacity), built: sig(bd.built), cash: sig(bd.cash), held, ...(bd.sales != null ? { sales: sig(bd.sales) } : {}),
       // owner answer J (16 Dec 2026): a service building's sales EMA, so 1836 opens at its stage A run (production.svcRun)
       ...(bd.svcSales != null ? { svcSales: sig(Math.max(0, bd.svcSales)) } : {}), loan: loan[b], ...p10, ...fm, ...sm });

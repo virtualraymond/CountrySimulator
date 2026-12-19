@@ -24,6 +24,8 @@ import { LG_IDS, NLG } from '../core/politics/consts.js';
 import { bureauOf, BUR, treasuryLevels } from '../core/politics/bureaucracy.js';
 import { govBureaucracy } from '../core/progress/public.js';
 import { RULE_START, settledWeeks } from './start-guard.mjs';
+import { levelsOf } from '../core/state.js';
+import { stateOwnedRow } from '../core/fiscal/budget.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -61,7 +63,25 @@ const tables = { ...seed, startBuildings: { ...seed.startBuildings, rows: struct
 // Measure the other public buildings and institutions the opening actually has,
 // excluding the offices themselves. Construction during settlement changes their cost.
 const { startCampaign, suspendGold, setStandard, ...handlers } = COMMAND_HANDLERS;
-const forecast = createSim({ tables:seed, tablesHash:hash, seed:'1', startYear:1836 });
+// Victoria 3 history/buildings/11_east_asia, Qing start. Estates own the farms,
+// workshops own themselves. No inherited financial districts. Preserve the
+// families, their assets and age mix before the two years of normal hiring.
+const households = new Map(tables.startHouseholds.rows.map(r=>[r.id,r]));
+for (const state of seed.states.rows) {
+  if (!seed.nations.rows[seed.nations.index.get(state.nation)].playable) continue;
+  const a = households.get(state.id+':proprietors'), b = households.get(state.id+':gentry');
+  if (!a?.heads || !b) continue;
+  const mix = (x,y) => (x*a.heads+y*b.heads)/(a.heads+b.heads);
+  for (const k of ['young','work','old']) b.ages[k] = mix(a.ages[k],b.ages[k]);
+  b.lit = mix(a.lit,b.lit);
+  for (const k of ['heads','cash','incE']) { b[k] += a[k]; a[k] = 0; }
+}
+for (const b of tables.startBuildings.rows) {
+  const state = seed.states.rows[seed.states.index.get(b.state)];
+  if (seed.nations.rows[seed.nations.index.get(state.nation)].playable && !stateOwnedRow(seed,b.type))
+    b.foundingLevels = levelsOf(Math.max(b.built ?? 0,b.levels));
+}
+const forecast = createSim({ tables:structuredClone(tables), tablesHash:hash, seed:'1', startYear:1836 });
 for (let w=0;w<WEEKS;w++) runWeek(forecast,{handlers});
 const opening = forecast.world;
 const additions = [];

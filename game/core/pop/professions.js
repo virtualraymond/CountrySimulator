@@ -9,6 +9,31 @@ import { meta } from './state.js';
 import { moveGroup, familyTake } from './move.js';
 import { lowerJobs } from './inputs.js';
 import { labourParams } from '../labour/params.js';
+import { HOLDER } from '../money.js';
+import { foundingShare, gentryShare } from '../finance/dividends.js';
+
+// V3 pop_types/capitalists.txt. The scripted divisor is 5 despite the comment.
+export function capitalistGrowth(wealth, literacy, favored) {
+  return wealth > 10 ? ((wealth-10)/5 + 2*literacy)*(favored ? 5 : 1) : -2;
+}
+
+// V3 pm_financial_district_privately_owned: 50 capitalists per level, in thousands.
+// Domestic investors hire locally. Foreign holdings hire in the owner's capital.
+export function capitalistJobs(world,tables) {
+  const jobs = new Float64Array(world.dims.nStates);
+  for (const b of world.buildings) {
+    if (b.plot || b.closed || b.bankHeld || !(b.levels>0)) continue;
+    const home = world.states.nation[b.state];
+    for (const h of b.shares ?? []) {
+      if (h.type!==HOLDER.OWNERS || h.heldBy!=null) continue;
+      const s = h.id===home ? b.state : tables.states.index.get(tables.nations.rows[h.id].capital);
+      if (s==null) continue;
+      const district = (1-foundingShare(world,b,h.id))*(1-gentryShare(b.type,world.nations.econ[h.id]));
+      jobs[s] += .05*h.lv*district;
+    }
+  }
+  return jobs;
+}
 
 /** Land Reform law steps (nations.landReform mirror, P5-politics; test-map default 3 homesteading: no dues, free land open). */
 const TENURE = { SERFDOM: 0, TENANT: 1, COMMERCIAL: 2, HOMESTEAD: 3 };
@@ -51,9 +76,9 @@ export function slotsOf(tables) {
   add('P6', op, me, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
   for (const f of [...(old ? [co] : []), sv, ha, op, me]) for (const t of [bk, mr]) add('P7', f, t, { rate: 0.01, gap: true, base: 'lit', litOne: true, open: true });
   // P8 literate -> professionals: 0 until P6 adds university places (no slot)
-  add('P9', mr, pr, { rate: 0.002, cond: 'X' });
-  add('P9', me, pr, { rate: 0.002, cond: 'X' });
-  add('P10', ge, pr, { rate: 0.002, cond: 'X' });
+  add('P9', mr, pr, { cond: 'capitalist' });
+  add('P9', me, pr, { cond: 'capitalist' });
+  add('P10', ge, pr, { cond: 'capitalist' });
   add('P11', pr, ge, { rate: 0.001, cond: 'Xestates' });
   add('P12', sv, ha, { rate: 0.008 });
   for (let p = 0; p < M.nP; p++) if (!NON_WAGE.includes(M.ids[p]) && p !== sv) add('D1', p, co, { rate: 0.05, base: 'jobless', act: 'demote', cond: 'land' });
@@ -79,6 +104,9 @@ export function month(ctx, I, mf) {
   const { world, tables } = ctx;
   const M = meta(tables), Pp = world.pop, S = world.dims.nStates, P = M.nP, n = Pp.n, nat = world.states.nation;
   const L = slotsOf(tables);
+  const jobs = M.pr>=0 ? capitalistJobs(world,tables) : null;
+  const initial = !Pp.capitalistQualifications;
+  const qualified = Pp.capitalistQualifications ??= new Float64Array(S*P);
   const tenure = world.nations.landReform;
   // poor months of proprietors and gentry (level < 3 Comfortable)
   for (let s = 0; s < S; s++) for (const p of [M.pr, M.ge]) {
@@ -101,7 +129,13 @@ export function month(ctx, I, mf) {
       switch (r.cond) {
         case 'plot': ok = I.wage[s * P + r.to] > 1.2 * I.plotIncome[s]; break;
         case 'savings': ok = cashHead >= POP.SAVINGS_WEEKS * I.spendWeek[gf]; break;
-        case 'X': ok = cashHead >= X; break;
+        case 'capitalist': {
+          // V3 defines QUALIFICATIONS_UPDATE_FACTOR and QUALIFICATIONS_NUM_MONTHS_AT_START.
+          const growth = capitalistGrowth(world.households.wl?.[gf] ?? 0,Pp.lit[gf],r.from!==M.ge);
+          qualified[gf] = Math.max(0,Math.min(work,qualified[gf]+work*growth*.0003*(initial ? 60 : mf)));
+          x[i] = growth>0 ? qualified[gf] : 0;
+          continue;
+        }
         case 'Xestates': ok = cashHead >= X && ten <= TENURE.COMMERCIAL; break;      // landed-estate regimes (Serfdom, Tenant Farmers, Commercialized)
         case 'land': ok = Pp.freeLand[s] > 0; break;
         case 'noland': ok = !(Pp.freeLand[s] > 0); break;
@@ -124,6 +158,15 @@ export function month(ctx, I, mf) {
       if (r.split === 'lit') v *= lit; else if (r.split === 'illit') v *= 1 - lit;
       if (r.from === M.co && ten === TENURE.SERFDOM) v *= POP.BONDED;
       x[i] = Math.min(v, work);
+    }
+    if (jobs) {
+      const free = Math.max(0,jobs[s]/M.pw[M.pr] - n[(s*P+M.pr)*3+1]);
+      let want = 0;
+      for (let i=0;i<L.length;i++) if (L[i].to===M.pr) want+=x[i];
+      for (let i=0;i<L.length;i++) if (L[i].to===M.pr) {
+        if (want>free) x[i]*=free/want;
+        qualified[s*P+L[i].from]-=x[i];
+      }
     }
     // openings: Σ x x PW[q] <= openings_q (pro rata over the rules that need openings)
     const want = new Float64Array(P);

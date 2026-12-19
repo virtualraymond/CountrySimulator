@@ -15,6 +15,7 @@ export const startBuildings = {
   table: 'startBuildings', required: false,
   fields: {                       // test maps' startBuildings (jobs) share the table name: levels or jobs
     id: str, state: { type: 'ref', table: 'states', required: true }, type: { type: 'ref', table: 'buildings', required: true },
+    foundingLevels: { type: 'int', min: 0 },
     method: { type: 'ref', table: ['methods', 'methodsteps'], parts: '+' }, levels: num0, jobs: num0, built: num0, cash: num, held: qtyMap, sales: num0, loan: num0,
     wage: num0, emp: { type: 'any' }, hireRate: { type: 'number', min: 0, max: 1 },   // P10 s.3.1: bw, staff per line, hiring rate
     lossWeeks: { type: 'int', min: 0 }, mothballed: { type: 'bool' },   // owner Q8 (16 Dec 2026): stage A's firms loss weeks / mothball
