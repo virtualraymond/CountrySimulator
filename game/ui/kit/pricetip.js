@@ -71,7 +71,7 @@ export const openLink = (screen, args, html, { title = null } = {}) =>
   `<a class="lk" role="link" tabindex="0" data-open="${esc(screen)}" data-args="${esc(JSON.stringify(args ?? {}))}"${title ? ` title="${esc(title)}"` : ''}>${html}</a>`;
 export const goodLink = (gid, name, { icon: withIcon = false } = {}) =>
   openLink('market', { good: gid }, `${withIcon ? icon(`g-${gid}`, { label: name }) : ''}${esc(name)}`, { title: `open ${name}` });
-export const stateLink = (sid, name, { tab = 'markets', good = null } = {}) =>
+export const stateLink = (sid, name, { tab = 'prices', good = null } = {}) =>
   openLink('state', { state: sid, tab, ...(good ? { good } : {}) }, esc(name), { title: `open ${name}` });
 export const buildingLink = (bid, name) => openLink('building', { building: bid }, esc(name), { title: `open this ${name}` });
 

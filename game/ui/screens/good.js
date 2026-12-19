@@ -84,7 +84,7 @@ export function partnersHtml(m, ov) {
   const top = topStates(ov, m.stateIds ?? [], 40);
   const abroad = (l) => l.filter((x) => !mine.has(x.sid)).slice(0, 3);
   const sell = ok(ref) ? abroad(top.dear).filter((x) => x.v > ref) : [], buy = ok(ref) ? abroad(top.cheap).filter((x) => x.v < ref) : [];
-  const li = (x, verb) => `<li><span>${verb}</span><a class="lk" role="link" tabindex="0" data-open="state" data-args="${args({ state: x.sid, tab: 'markets', good: m.gid })}">${esc(stateName(m.tables, x.sid))}</a><b>${esc(priceText(x.v))}</b><small>${x.v > ref ? '+' : '−'}${esc(pct(Math.abs(x.v / ref - 1)))}</small></li>`;
+  const li = (x, verb) => `<li><span>${verb}</span><a class="lk" role="link" tabindex="0" data-open="state" data-args="${args({ state: x.sid, tab: 'prices', good: m.gid })}">${esc(stateName(m.tables, x.sid))}</a><b>${esc(priceText(x.v))}</b><small>${x.v > ref ? '+' : '−'}${esc(pct(Math.abs(x.v / ref - 1)))}</small></li>`;
   if (!sell.length && !buy.length) return `<p class="gd-dim">No partner pays more or sells for less than your market right now.</p>`;
   return `<ul class="gd-li gd-part">${sell.map((x) => li(x, 'Sell to')).join('')}${buy.map((x) => li(x, 'Buy from')).join('')}</ul>`;
 }

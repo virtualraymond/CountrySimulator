@@ -1,5 +1,5 @@
-// State view (P9 U4; specs/P9-screens.md s.8 T3): six tabs: Overview, Markets, Workforce, People and city, Buildings,
-// Land and works. Reads the `state` detail (top goods, sites; re-requested once a week while open) and the C / SV / S /
+// State view (P9 U4; design/ai-and-ui.md): Victoria 3's five tabs: Overview, Buildings, Population, Local Prices,
+// Information. Old tab ids (markets, workforce, people, land) still open their new tab. Reads the `state` detail (top goods, sites; re-requested once a week while open) and the C / SV / S /
 // SP / B snapshot arrays. Opens on the last tab used. A foreign state is read-only (no action buttons) and shows the
 // diplomacy block (P5 relations, "not yet" until P5). Actions (own states only): guarantee supply
 // (`override {kind:'guarantee', state, good}`), ban export (`override {kind:'export_ban', good}`), store order
@@ -24,7 +24,6 @@ import { table } from '../kit/table.js';
 import { priceCell, flagChip, priceId, spriceId, goodName, stateName, nationName } from '../kit/pricetip.js';
 import { registryModel, knownFn, buildingArt } from './building.js';
 import { siteModel } from './bmodel.js';
-import { filterSites, filtersHtml, injectListCss } from './blist.js';
 import { pmPlates } from '../kit/buildrow.js';
 import { bindingChipHtml } from '../kit/peasants.js';
 import { money } from '../kit/fmt.js';
@@ -36,26 +35,29 @@ import { treemap } from '../kit/treemap.js';
 import { histChart, bindHistCharts, seriesOf } from '../kit/histchart.js';
 import { poolGaugeHtml } from '../kit/peasants.js';
 import { POP } from '../../core/pop/params.js';
+import { isArable } from '../../core/map/land.js';
 import { gdpYear, popOf, professionItems, infraUse, taxWeekOf, yearDelta, eatFromPlots } from './smodel.js';
 
 export const id = 'state';
 
 export const TABS = Object.freeze([
   { id: 'overview', label: 'Overview', short: 'Overview', icon: 'state' },
-  { id: 'markets', label: 'Markets', short: 'Markets', icon: 'market' },
-  { id: 'workforce', label: 'Workforce', short: 'Workforce', icon: 'worker' },
-  { id: 'people', label: 'People and city', short: 'People', icon: 'people' },
   { id: 'buildings', label: 'Buildings', short: 'Buildings', icon: 'building' },
-  { id: 'land', label: 'Land and construction', short: 'Land', icon: 'terrain' },
+  { id: 'population', label: 'Population', short: 'Population', icon: 'people' },
+  { id: 'prices', label: 'Local Prices', short: 'Local Prices', icon: 'market' },
+  { id: 'info', label: 'Information', short: 'Information', icon: 'terrain' },
 ]);
 const TAB_IDS = TABS.map((t) => t.id);
+/** Tab ids from before the V3 five (links and saved views may still carry them). */
+export const TAB_ALIAS = Object.freeze({ markets: 'prices', workforce: 'population', people: 'population', land: 'info' });
+const tabOf = (t) => TAB_ALIAS[t] ?? t;
 
 let lastTab = 'overview';   // "opens on last tab used" (T3): kept across mounts for the session
 
 /** pickTab(args, last) -> args.tab when valid, else the last tab used, else 'overview'. */
 export function pickTab(args, last) {
-  if (args?.tab && TAB_IDS.includes(args.tab)) return args.tab;
-  return TAB_IDS.includes(last) ? last : 'overview';
+  if (args?.tab && TAB_IDS.includes(tabOf(args.tab))) return tabOf(args.tab);
+  return TAB_IDS.includes(tabOf(last)) ? tabOf(last) : 'overview';
 }
 
 /** stateIndex(store, args, me) -> state index from args.state (id or index), else the player's capital. */
@@ -395,7 +397,6 @@ export function sortPairs(pairs, sort) {
     return sg * (typeof x === 'string' ? x.localeCompare(y) : y - x);
   });
 }
-const sortStrip = (sort) => `<div class="bsort" role="group" aria-label="sort buildings"><small>Sort</small>${B_SORTS.map(([k, label]) => { const on = sort?.key === k, hi = on && sort.dir === 1; return `<button type="button" class="bs${on ? ' on' : ''}" data-bsort="${k}" title="sort by ${esc(label)}${on ? (hi ? ': high to low, click for low to high' : ': low to high, click to clear') : ''}">${esc(label)}${on ? (hi ? ' ▼' : ' ▲') : ''}</button>`; }).join('')}</div>`;
 
 // ---- V3-style Buildings tab: urban strip, grid of building cards, "+" card, footer strip
 const BG_ORDER = [['land', 'Agriculture and land'], ['mines', 'Mines, quarries and kilns'], ['works', 'Works and factories'], ['transport', 'Transport'], ['public', 'Public and state buildings']];
@@ -460,6 +461,16 @@ function urbanRow(t, it, { under }) {
     + `<span class="ub-s" title="staff employed / needed">${icon('worker', { size: 13 })}${esc(ok(it.emp) && ok(it.need) && it.need > 0 ? `${kHeads(it.emp)} / ${kHeads(it.need)}` : '—')}</span></button>`;
 }
 
+/** arableRow(tables, m, A, it) -> V3's Agriculture head row: undeveloped arable land (free levels), peasants' income, plot jobs worked. */
+function arableRow(tables, m, A, it) {
+  const N = tables?.states?.rows?.find((r) => r.id === m.sid)?.slots?.arable, used = A.arableUsed?.[m.s];
+  const free = Number.isFinite(N) && ok(used) ? Math.max(0, N - used) : null;
+  return `<button type="button" class="ub ub-arable" data-open-building="${esc(it.id)}" title="peasant plots on the arable land no farm, plantation or ranch holds">${icon('b-plots', { size: 26, label: 'Undeveloped arable land' })}`
+    + `<span class="ub-n">Undeveloped arable land: <b class="num">${free == null ? '—' : esc(num(free, free < 10 ? 1 : 0))}</b></span>`
+    + arrowMoney(it.profit, `bprofit:${it.id}`)
+    + `<span class="ub-s" title="peasants working the plots">${icon('worker', { size: 13 })}${value(A.onPlot?.[m.s], 'heads', { icon: null, explain: `plots:${m.sid}` })}</span><span></span></button>`;
+}
+
 function buildings(store, tables, m) {
   const A = A_(store), model = registryModel(store, tables, m.me, { state: m.s });
   const known = knownFn(store, m.me);
@@ -470,24 +481,24 @@ function buildings(store, tables, m) {
   const types = model.sectors.flatMap((s) => s.types);
   let emp = 0, any = false;
   for (const t of types) for (const it of t.items) if (ok(it.emp)) { emp += it.emp; any = true; }
-  // filters: the Buildings panel's rows over this state's buildings (family plots are no building type there: shown only when no filter is set)
-  injectListCss();
-  const all = siteModel(store, tables, m.me, { state: m.s, any: true }), byId = new Map(all.map((x) => [String(x.id), x]));
-  const filtering = B_FILTERS.some((k) => (buildingsUi[k] ?? 'all') !== 'all');
-  const keep = new Set(filterSites(all, { ...buildingsUi, q: '' }).map((x) => String(x.id)));
-  const pass = (it) => !filtering || keep.has(String(it.id));
   const ctx = { A, own: m.own, known };
-  // urban strip (town services), then one grid per sector
-  const urban = model.sectors.find((s) => s.id === 'town')?.types ?? [];
-  const sort = buildingsUi.sort, pairsOf = (ts) => ts.flatMap((t) => t.items.filter(pass).map((it) => ({ t, it, under: take(t.type) })));
-  const urbanHtml = urban.length ? sect('urban', 'building', 'Urban buildings', sortPairs(pairsOf(urban), sort).map((x) => urbanRow(x.t, x.it, { under: x.under })).join(''), `<small>${urban.reduce((a, t) => a + t.n, 0)}</small>`) : '';
+  // Victoria 3's sections (gui/states_panel_buildings.gui): Urban Buildings (town services as rows, then works), Resource
+  // (capped rural: mines, timber, fish), Agriculture (undeveloped arable land row, then buildings on arable land), Development.
+  const sec = (id) => model.sectors.find((x) => x.id === id)?.types ?? [];
+  const pairsOf = (ts) => ts.flatMap((t) => t.items.map((it) => ({ t, it, under: take(t.type) })));
   const card = (x) => siteCard(x.t, x.it, { ...ctx, under: x.under, site: byId.get(String(x.it.id)) });
-  const groups = sort?.key ? sortPairs(BG_ORDER.flatMap(([id]) => pairsOf(model.sectors.find((x) => x.id === id)?.types ?? [])), sort).map(card).join('')
-    : BG_ORDER.map(([id, name]) => {
-      const s = model.sectors.find((x) => x.id === id);
-      const ps = s ? pairsOf(s.types) : [];
-      return ps.length ? `<div class="bg-cap">${esc(name)}</div>` + ps.map(card).join('') : '';
-    }).join('');
+  const all = siteModel(store, tables, m.me, { state: m.s, any: true }), byId = new Map(all.map((x) => [String(x.id), x]));
+  const town = sec('town'), land = sec('land');
+  const plots = land.filter((t) => t.type === 'plots'), farms = land.filter((t) => t.type !== 'plots' && isArable(t.type));
+  const res = [...sec('mines'), ...land.filter((t) => t.type !== 'plots' && !isArable(t.type))];
+  const grid = (ps) => (ps.length ? `<div class="bgrid">${ps.map(card).join('')}</div>` : '');
+  const count = (ts) => `<small>${esc(num(ts.reduce((a, t) => a + t.n, 0)))}</small>`;
+  const vsect = (key, ic, title, ts, head = '') => { const ps = pairsOf(ts); return ps.length || head ? sect(`b-${key}`, ic, title, head + grid(ps), count(ts)) : ''; };
+  const urbanTs = [...town, ...sec('works')];
+  const urbanHtml = urbanTs.length ? sect('b-urban', 'building', 'Urban Buildings', pairsOf(town).map((x) => urbanRow(x.t, x.it, { under: x.under })).join('') + grid(pairsOf(sec('works'))), count(urbanTs)) : '';
+  const groups = urbanHtml + vsect('res', 'g-raw', 'Resource', res)
+    + vsect('agri', 'grain', 'Agriculture', farms, pairsOf(plots).map((x) => arableRow(tables, m, A, x.it)).join(''))
+    + vsect('dev', 'rail', 'Development', [...sec('transport'), ...sec('public')]);
   // buildings not yet open here: their first levels under way or queued (no building record until a level is finished)
   const have = new Set(types.map((t) => t.type)), fresh = new Map();
   for (const x of [...sites, ...(detail?.index === m.s ? detail.queued ?? [] : [])]) {
@@ -501,9 +512,8 @@ function buildings(store, tables, m) {
   const rows = tables?.buildings?.rows ?? [];
   const buildable = rows.filter((r) => r.id !== 'plots' && !r.public && !/^Public/.test(r.group ?? '')).length;
   const addCard = m.own ? `<div class="bc bc-add">${plannerBtn('bc-addb', `<span class="plus">+</span><b>${esc(num(buildable))}</b><small>building types</small>`, `Open the planner for ${m.name}: ${buildable} building types can be built here`, { state: m.sid, plan: true }, false)}</div>` : '';
-  const filt = all.length ? filtersHtml(all, buildingsUi) : '';
-  const none = filtering && !groups ? `<p class="bl-empty">${icon('info', { size: 14 })}No building here matches. Clear a filter.</p>` : '';
-  const grid = groups || freshHtml || addCard || filtering ? `${filt}${groups ? sortStrip(sort) : ''}${none}<div class="bgrid">${groups}${freshHtml}${addCard}</div>` : `<div class="empty">${icon('building', { size: 28 })}No buildings in this state</div>`;
+  const more = freshHtml || addCard ? `<div class="bgrid">${freshHtml}${addCard}</div>` : '';
+  const body = groups || more ? groups + more : `<div class="empty">${icon('building', { size: 28 })}No buildings in this state</div>`;
   // footer: V3's bottom strip
   const jl = A.jobless?.[m.s], sh = any ? joblessShare(jl, emp) : undefined, inf = infraUse(store, tables, m.s);
   const fcell = (ic, label, html) => `<span class="bf-c" title="${esc(label)}">${icon(ic, { size: 16 })}<small>${esc(label)}</small>${html}</span>`;
@@ -513,7 +523,7 @@ function buildings(store, tables, m) {
     + fcell('rail', 'Infrastructure', inf ? `<span class="num" title="Transport works here (${esc(num(inf.n))} buildings, ${esc(num(inf.levels, 1))} levels): share of their capacity in use">${esc(pct(inf.used))}</span>` : `<span class="na" title="No railway, port or wagon yard built here">—</span>`)
     + fcell('hard-hat', 'Unemployed', sh !== undefined ? `<span class="num ex" data-explain="jobless:${esc(m.sid)}" tabindex="0">${esc(pct(sh))}</span>` : notYet())
     + (binding && m.own ? bindingChipHtml(binding) : '') + `</div>`;
-  return urbanHtml + grid + foot;
+  return body + foot;
 }
 
 function land(store, tables, m, detail) {
@@ -613,12 +623,11 @@ export function landFactsHtml(row = {}, harvest = null) {
 
 /** tabHtml(tab, store, tables, m, detail, good) -> the body of one tab. */
 export function tabHtml(tab, store, tables, m, detail = null, good = null, extra = {}) {
-  switch (tab) {
-    case 'markets': return markets(store, tables, m, good);
-    case 'workforce': return workforce(store, tables, m, detail);
-    case 'people': return people(store, tables, m);
+  switch (tabOf(tab)) {
+    case 'prices': return markets(store, tables, m, good);
+    case 'population': return people(store, tables, m) + workforce(store, tables, m, detail);
     case 'buildings': return buildings(store, tables, m);
-    case 'land': return land(store, tables, m, detail);
+    case 'info': return land(store, tables, m, detail);
     default: return overview(store, tables, m, detail, extra);
   }
 }
@@ -720,6 +729,7 @@ const CSS = `
 .sv-rate .num { text-align: right; }
 .sv-sect { margin-bottom: 4px; min-width: 0; }
 .sv-sect .sect-h { margin: 6px 0 4px; }
+.sv-sect .sect-h[data-toggle-sect^="b-"] { display: flex; width: 100%; justify-content: center; gap: 6px; font-size: 15px; } /* V3's Buildings tab section banners */
 .sv-sect.shut > .sv-in { display: none; }
 .sv-in { padding: 0 2px; overflow-x: auto; }
 .sv-kv { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 4px 8px; margin-bottom: 2px; flex-wrap: wrap; background: var(--row); box-shadow: inset 0 1px 0 #ffffff10, 0 1px 2px #0007; }

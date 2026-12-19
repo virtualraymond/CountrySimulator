@@ -166,7 +166,7 @@ test('T5: good card: 26-week series and top-5 dearest / cheapest from the Prices
 
 test('T3: state view: opens on the last tab used; default state = capital; every tab renders clean, own and foreign', async () => {
   assert.equal(stateV.pickTab({}, 'buildings'), 'buildings');
-  assert.equal(stateV.pickTab({ tab: 'land' }, 'buildings'), 'land');
+  assert.equal(stateV.pickTab({ tab: 'land' }, 'buildings'), 'info');
   assert.equal(stateV.pickTab({ tab: 'nope' }, 'nope'), 'overview');
   assert.equal(stateV.stateIndex(store, {}, store.me), store.static.capital[store.me]);
   assert.equal(stateV.stateIndex(store, { state: 't5_b4' }, store.me), store.static.ids.states.indexOf('t5_b4'));
@@ -195,7 +195,8 @@ test('T3: state view: opens on the last tab used; default state = capital; every
   const bt = stateV.tabHtml('buildings', store, tables, m);
   for (const b of bs) assert.ok(bt.includes(`data-explain="bprofit:${b.id}"`), `profit tooltip ${b.id}`);
   // filters (Raymond, 18 Dec 2026): a Sector filter keeps only that sector's cards; clearing it brings every card back
-  assert.match(bt, /data-bl-f="sector"/, 'the Filters block is on the tab');
+  assert.doesNotMatch(bt, /data-bl-f="sector"/, 'V3 has no Filters block on this tab');
+  assert.match(bt, /Undeveloped arable land/, 'V3 Agriculture head row');
   const cards = (h) => [...h.matchAll(/class="bc-card" data-open-building="([^"]+)"/g)].map((x) => x[1]);
   const sec = building.registryModel(store, tables, store.me, { state: ownS }).sectors.find((x) => x.id !== 'town' && x.types.some((t) => t.type !== 'plots'));
   stateV.buildingsUi.sector = sec.id;

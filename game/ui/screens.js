@@ -23,7 +23,7 @@ export const SCREENS = Object.freeze([
   { id: 'drawer', slot: 'drawer', icon: 'why', name: 'Explain', pkg: 'U11', load: () => import('./screens/drawer.js') },
   // main screens, in nav order (group = nav heading)
   { id: 'map', slot: 'main', group: 'Economy', icon: 'map', name: 'Map', pkg: 'U3', load: () => import('./map/map.js') },
-  { id: 'state', slot: 'main', panel: 'side', map: (a) => (a.tab === 'markets' && a.good ? { overlay: 'prices', good: a.good } : { overlay: 'political' }), group: 'Economy', icon: 'state', name: 'State', pkg: 'U4', load: () => import('./screens/state.js') },
+  { id: 'state', slot: 'main', panel: 'side', map: (a) => ((a.tab === 'prices' || a.tab === 'markets') && a.good ? { overlay: 'prices', good: a.good } : { overlay: 'political' }), group: 'Economy', icon: 'state', name: 'State', pkg: 'U4', load: () => import('./screens/state.js') },
   { id: 'building', slot: 'main', panel: 'side', map: (a, store) => { const t = a.type ?? (a.building != null ? store?.lists?.buildings?.find((b) => b.id === a.building)?.type ?? store?.lists?.buildings?.[a.building]?.type : null); return t && t !== 'plots' ? { overlay: 'room', type: t } : null; }, group: 'Economy', icon: 'building', name: 'Buildings', pkg: 'U4', load: () => import('./screens/building.js') },
   { id: 'registry', slot: 'main', panel: 'full', group: 'Economy', icon: 'building', name: 'Building Registry', pkg: 'U4', nav: false, load: () => import('./screens/registry.js') },
   { id: 'planner', slot: 'main', panel: 'side', map: (a) => (a.type ? { overlay: 'room', type: a.type } : null), group: 'Economy', icon: 'crane', name: 'Construction', pkg: 'U4', nav: false, load: () => import('./screens/planner.js') },

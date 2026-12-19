@@ -164,7 +164,7 @@ export function emigrationHtml(em, tables) {
   const head = `<div class="vp-chips os-line" title="${esc(`This year so far. ${hasLast ? `Last year: ${ppl(tot('last', 'out'))} left, ${ppl(tot('last', 'in'))} arrived, ${ppl(tot('last', 'back'))} came back.` : ''}`)}">${icon('calendar', { size: 14 })}${line('year')}</div>`;
   const rows = em.states.map((r) => ({ r, name: stateName(tables, r.state) }));
   const sRows = vpSorted(rows, 'emig', ST, { name: (x) => x.name, out: (x) => x.r.year.out, inn: (x) => x.r.year.in, back: (x) => x.r.year.back }).map(({ r, name }) => vpRow(ST, { id: `e:${r.state}`,
-    name: `<button type="button" class="lnk" data-open="state" data-args='${esc(JSON.stringify({ state: r.state, tab: 'people' }))}'>${esc(name)}</button>`,
+    name: `<button type="button" class="lnk" data-open="state" data-args='${esc(JSON.stringify({ state: r.state, tab: 'population' }))}'>${esc(name)}</button>`,
     cols: [`<span class="tn tn-neg">▼ ${ppl(r.year.out)}</span>`, `<span class="tn tn-pos">▲ ${ppl(r.year.in)}</span>`, ppl(r.year.back)],
     more: `<div class="vp-kv"><span class="k">Last year</span>▼ ${ppl(r.last.out)} left · ▲ ${ppl(r.last.in)} arrived · ${ppl(r.last.back)} came back</div>` })).join('');
   const states = rows.length ? vpStrip('emig', [{ key: 'name', label: 'State', num: false }, { key: 'out', label: 'Left' }, { key: 'inn', label: 'Arrived' }, { key: 'back', label: 'Back', tip: 'Came back' }], ST) + sRows : vpEmpty(`${icon('check')}Nobody has left or arrived yet.`);

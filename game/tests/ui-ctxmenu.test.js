@@ -35,7 +35,7 @@ test('a good: open it, see prices on the map, trade orders, watch its price at t
 test('a state: its tabs, and Build here only in your own states', () => {
   const own = menuFor({ open: 'state', args: { state: 'S1' } }, env);
   assert.equal(own.title, 'Northmark');
-  for (const tab of ['markets', 'workforce', 'buildings', 'people']) assert.ok(has(own, { open: ['state', { state: 'S1', tab }] }), tab);
+  for (const tab of ['buildings', 'population', 'prices']) assert.ok(has(own, { open: ['state', { state: 'S1', tab }] }), tab);
   assert.ok(has(own, { open: ['planner', { state: 'S1' }] }));
   const foreign = menuFor({ open: 'state', args: { state: 'S2' } }, env);
   const b = foreign.items.find((x) => /Build here/.test(x.label ?? ''));

@@ -377,7 +377,7 @@ export function compositionHtml(model, shut = new Set()) {
 function stateRowHtml(r, isOpen, model) {
   const mark = r.famine?.famine ? `<span class="tn tn-neg" title="famine: ${pct(r.famine.share)} of people starving, ${pct(r.famine.severe)} severely">${icon('warning', { size: 13 })}</span>`
     : r.famine?.share > 0 ? `<span class="tn tn-warn" title="${pct(r.famine.share)} of people are starving">${icon('warning', { size: 13 })}</span>` : '';
-  const head = `<div class="pp-gr pp-rh"><span class="pp-nm"><b class="pp-ch">${isOpen ? '⌄' : '›'}</b><button type="button" class="pp-open" ${nav('state', { state: r.id, tab: 'people' })} title="Open ${esc(r.name)}">${icon('state', { size: 14 })}${esc(r.name)}</button>${mark}</span>`
+  const head = `<div class="pp-gr pp-rh"><span class="pp-nm"><b class="pp-ch">${isOpen ? '⌄' : '›'}</b><button type="button" class="pp-open" ${nav('state', { state: r.id, tab: 'population' })} title="Open ${esc(r.name)}">${icon('state', { size: 14 })}${esc(r.name)}</button>${mark}</span>`
     + `<span class="n">${Number.isFinite(r.people) ? esc(kHeads(r.people)) : '—'}</span><span class="n">${livingMini(r.living, `needs:${r.id}`)}</span><span class="n">${fedMini(r.fed)}</span>`
     + `<span class="n">${Number.isFinite(r.jobless) ? `<span class="num ex" data-explain="jobless:${esc(r.id)}" tabindex="0">${esc(kHeads(r.jobless))}</span>` : DASHT}</span></div>`;
   if (!isOpen) return `<div class="pp-r" data-state="${esc(r.id)}">${head}</div>`;

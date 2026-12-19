@@ -421,7 +421,7 @@ export function supplyHtml(store, tables, me, i, mc = null) {
       <td class="n">${g >= 0 ? priceCell(price, A.lastPrice?.[k], { explain: priceId(sid, x.good) }) : '—'} ${g >= 0 ? flagChip(A.band?.[k] ?? 0) : ''}</td>
       <td class="n">${ok(price) ? esc(money(qty * price)) : '—'}</td>
       <td><span class="bd-gos">${others.length ? typeBtns(others, x.good, role === 'input' ? 'output' : 'input') : `<small class="na">${role === 'input' ? 'nobody makes it' : 'no building uses it'}</small>`}</span></td>
-      <td><span class="bd-gos">${ob('trade', { tab: 'routes', good: x.good }, icon('trade', { size: 15 }), `routes carrying ${goodName(tables, x.good)}`)}${ob('state', { state: sid, tab: 'markets', good: x.good }, icon('state', { size: 15 }), `${goodName(tables, x.good)} in ${stateName(tables, sid)}'s market`)}</span></td></tr>`;
+      <td><span class="bd-gos">${ob('trade', { tab: 'routes', good: x.good }, icon('trade', { size: 15 }), `routes carrying ${goodName(tables, x.good)}`)}${ob('state', { state: sid, tab: 'prices', good: x.good }, icon('state', { size: 15 }), `${goodName(tables, x.good)} in ${stateName(tables, sid)}'s market`)}</span></td></tr>`;
   };
   const block = (key, role, label, who) => {
     const val = (x) => { const g = goods.indexOf(x.good), q = (x.qty ?? 0) * (card ? 1 : levels), p = g >= 0 ? A.price?.[s * nG + g] : undefined; return { q, p: ok(p) ? p : null, v: ok(p) ? q * p : null }; };

@@ -340,7 +340,7 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
     const st = (facts?.states ?? []).slice().sort((a, b) => (b.price ?? 0) - (a.price ?? 0));
     body = `<h4 class="gc-band">Prices in your states</h4>` + (st.length ? `<ul class="gc-loc">${st.map((s) => `<li>${icon('state', { size: 18 })}<span class="gc-ln">${stateLink(s.sid, s.name, { good: gid })}${inputFlag(s.band)}</span>`
       + `<span class="gc-lp">${priceCell(s.price, s.last, { explain: s.explain })}</span><span class="gc-lb">${vsBase(s.price, s.base ?? base)}${baseGauge(s.price, s.base ?? base, { width: 64 })}</span>`
-      + `${balanceBar(s.supply, s.demand, { width: 80 })}${rbtn('state', `See ${s.name}`, openArgs('state', { state: s.sid, tab: 'markets', good: gid }))}</li>`).join('')}</ul>` : `<p class="gc-none">${icon('info')}no states</p>`);
+      + `${balanceBar(s.supply, s.demand, { width: 80 })}${rbtn('state', `See ${s.name}`, openArgs('state', { state: s.sid, tab: 'prices', good: gid }))}</li>`).join('')}</ul>` : `<p class="gc-none">${icon('info')}no states</p>`);
   } else {
     body = `${facts ? `<small class="gc-dim">${icon('info')}${facts.opening ? 'No weekly activity recorded yet. Sites show installed capacity.' : 'Site inputs show recipe requirements at this output. Actual deliveries may be lower. Totals show recorded quantities.'}</small>
       <div class="gc-sb">${userCol('output', gid, facts)}${userCol('input', gid, facts, card?.hh, tables)}</div>` : ''}

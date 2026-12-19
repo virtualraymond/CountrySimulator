@@ -176,7 +176,7 @@ function subRows(r, model, sort = null) {
     const sid = model.stateIds[x.s] ?? '';
     const none = !(x.heads >= 0.05);
     const wage = none ? '<span class="lw-dim">none here</span>' : ownerProf(r) && !(x.wage > 0) ? `<span class="lw-dim">${/land/.test(r.education) ? 'rent' : 'dividends'}</span>` : value(x.wage, 'money', { explain: `wage:${sid}:${r.p}` });
-    return `<div class="wf-gr wf-sr"><button type="button" class="wf-st" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: sid, tab: 'workforce' }) })}>${icon('state', { size: 13 })}${esc(model.stateNames?.[x.s] ?? sid)}</button>`
+    return `<div class="wf-gr wf-sr"><button type="button" class="wf-st" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: sid, tab: 'population' }) })}>${icon('state', { size: 13 })}${esc(model.stateNames?.[x.s] ?? sid)}</button>`
       + `<span class="n">${heads(x.heads)}</span><span class="n">${su(x.jobless, `jobless:${sid}`)}</span><span class="n">${wage}</span></div>`;
   }).join('');
   return `<div class="wf-bs"><div class="wf-gr wf-sr wf-bsh"><span>By state</span><span class="n">People</span><span class="n">Jobless</span><span class="n">Wage</span></div>${lines}</div>`;
@@ -195,7 +195,7 @@ export function linksRow(r, info, tables, cols, model = null) {
   const buy = (info?.rows ?? []).slice(0, 6).map((g) => `<button type="button" class="lk" ${attrs({ 'data-open': 'market', 'data-args': JSON.stringify({ good: g.good }) })}>${goodChip(g.good, gn(g.good))} <small>${esc(pct(g.share))}</small></button>`).join(' ');
   const bs = (r.byState ?? []).filter((x) => Number.isFinite(x.open) || Number.isFinite(x.jobless));
   const nm = (x) => model?.stateNames?.[x.s] ?? model?.stateIds?.[x.s] ?? String(x.s);
-  const sl = (x) => `<button type="button" class="lk" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: model?.stateIds?.[x.s], tab: 'workforce' }) })}>${esc(nm(x))}</button>`;
+  const sl = (x) => `<button type="button" class="lk" ${attrs({ 'data-open': 'state', 'data-args': JSON.stringify({ state: model?.stateIds?.[x.s], tab: 'population' }) })}>${esc(nm(x))}</button>`;
   const opens = bs.filter((x) => x.open > 0.5).sort((a, b) => b.open - a.open).slice(0, 3);
   const idle = bs.filter((x) => x.jobless > 0.5).sort((a, b) => b.jobless - a.jobless).slice(0, 3);
   const mismatch = opens.length && idle.length && opens[0].s !== idle[0].s ? ` <span class="tn tn-info" title="Vacancies and unemployed are in different states: people move with migration (Population), or build where they live.">${icon('info', { size: 12 })}apart</span>` : '';

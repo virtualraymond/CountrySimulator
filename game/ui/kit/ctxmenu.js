@@ -129,10 +129,9 @@ function stateItems(state, env) {
   const F = facts(env), name = nameIn(env.tables, 'states', state) ?? state, mine = F.mine(state);
   return { title: name, icon: 'state', items: [
     it('Open the state', 'state', { open: ['state', { state }] }),
-    it('Its markets', 'market', { open: ['state', { state, tab: 'markets' }] }),
-    it('Its workforce', 'worker', { open: ['state', { state, tab: 'workforce' }] }),
     it('Its buildings', 'building', { open: ['state', { state, tab: 'buildings' }] }),
-    it('Its people and city', 'people', { open: ['state', { state, tab: 'people' }] }),
+    it('Its population', 'people', { open: ['state', { state, tab: 'population' }] }),
+    it('Its local prices', 'market', { open: ['state', { state, tab: 'prices' }] }),
     mine ? it('Build here…', 'crane', { open: ['planner', { state }] }) : it('Build here', 'crane', null, 'your states only'),
   ] };
 }
