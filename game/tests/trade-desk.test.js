@@ -8,7 +8,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import * as traders from '../core/trade/traders.js';
 import * as tariffs from '../core/trade/tariffs.js';
 import { answerDetail } from '../worker/detail.js';
-import { quoteStatus, deskModel, deskListHtml, actsHtml, tariffFix, blockedHtml } from '../ui/screens/tradedesk.js';
+import { quoteStatus, deskModel, deskListHtml, actsHtml, tariffFix, blockedHtml, ledgerHtml, profitOf, costOf, leversOf, bestMoves, movesHtml, gapBarHtml } from '../ui/screens/tradedesk.js';
 import { rateOf, LEVELS } from '../ui/screens/trade.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
@@ -108,7 +108,8 @@ test('desk model and lists: short and surplus from the Market rows, at most four
   const T = { states: { rows: [{ id: 'd', name: 'Dee' }] }, nations: { rows: [{ id: 'other', name: 'Other' }] } };
   const html = deskListHtml(m.short, 'imp', { tables: T, opened: new Set(['imp:grain']), done: new Map([['imp:grain', { what: 'Build Wagon yard', week: 3, pay: -0.09, qk: 's>d' }]]) });
   assert.equal((html.match(/<div class="pn-hd">(.*?)<\/div><\/div>/)?.[1].match(/<div/g) ?? []).length, 4, 'header: four columns');
-  assert.match(html, /Build Wagon yard \(wk 3\)/, 'the last lever pulled shows on the row with what the route pays now');
+  assert.match(html, /Build Wagon yard \(wk 3\) \u00b7 profit before \u2212£0\.09, now <b>\u2212£0\.06<\/b>/, 'the last lever pulled shows on the row: profit before and now');
+  assert.match(html, /Revenue<\/span><span class="n"[^>]*>Cost<\/span>/, 'partner lines read revenue, cost, profit');
   assert.match(html, /Into Dee/);
   assert.match(blockedHtml(m, { tables: T }), /Freight <b>1<\/b>/);
 });
@@ -126,4 +127,35 @@ test('a good row leads with the largest route that still pays, not a larger one 
   const m = deskModel(mm, [{ good: 'ore', imp: { at: 'd', need: 10, quotes: [big, ok] }, exp: { at: 'd', spare: 0, quotes: [] } }]);
   assert.equal(m.short[0].best.src, 'b');
   assert.equal(m.short[0].st.key, 'running');
+});
+
+test('a route reads as an account: revenue, each cost, cost, profit (revenue - cost), and the weekly profit when running; levers show before and after', () => {
+  const q = Q({ flow: 10, buyer: 1.37, pay: -0.01, landed: 1.38, parts: { src: 1.21, freight: 0.04, fee: 0.01, impDuty: 0.06, expDuty: 0, sub: 0, margin: 0.06 } });
+  assert.ok(Math.abs(costOf(q) - 1.32) < 1e-9); assert.ok(Math.abs(profitOf(q) - 0.05) < 1e-9);
+  const T = { states: { rows: [{ id: 's', name: 'Ess' }, { id: 'd', name: 'Dee' }] } };
+  const led = ledgerHtml(q, 'imp', T);
+  for (const re of [/Revenue: sells in Dee/, /Buy in Ess/, /Freight<\/span><b>£0\.04/, /Tariff, yours<\/span><b>£0\.06/, /Cost<\/span><b>£1\.32/, /Profit<\/span><b>\+£0\.05/, /Carried 10 a week<\/span><b>\+£0\.50 \/wk/]) assert.match(led, re);
+  const tq = Q({ buyer: 1.2, pay: -0.1, parts: { src: 1, freight: 0.1, fee: 0.01, impDuty: 0.16, expDuty: 0, sub: 0, margin: 0.03 } });
+  const st = quoteStatus(tq, 'imp'), trow = { imp: 3, exp: 1, impLock: { locked: false }, expLock: { locked: false } };
+  const html = actsHtml(tq, st, { tables: {}, row: { gid: 'g', name: 'G' }, dir: 'imp', trows: new Map([['g', trow]]), caps: LEVELS[2].caps, rateOf, steps: {} });
+  assert.match(html, /Your tariff £0\.16 <b class="ar">\u2192<\/b> <b>£0\.0\d<\/b> a unit \u00b7 profit \u2212£0\.07 <b class="ar">\u2192<\/b> <b>\+£0\.0\d<\/b>/);
+});
+
+test('levers carry their weekly money and catch; Best moves ranks them; the bar splits the price gap', () => {
+  const trow = { imp: 3, exp: 1, impLock: { locked: false }, expLock: { locked: false } };
+  const blocked = Q({ src: 'a', buyer: 1.2, pay: -0.1, parts: { src: 1, freight: 0.1, fee: 0.01, impDuty: 0.16, expDuty: 0, sub: 0, margin: 0.03 } });
+  const running = Q({ src: 'b', flow: 10, parts: { src: 1, freight: 0.05, fee: 0.01, impDuty: 0.04, expDuty: 0, sub: 0, margin: 0.03 } });
+  const row = { gid: 'g', name: 'G', dir: 'imp', qty: 20, side: { at: 'd' }, quotes: [blocked, running] };
+  const ctx = { tables: {}, row, dir: 'imp', trows: new Map([['g', trow]]), caps: LEVELS[2].caps, rateOf, steps: {} };
+  const t = leversOf(blocked, quoteStatus(blocked, 'imp'), ctx).find((l) => l.kind === 'tariff');
+  assert.ok(t.perWeek > 0 && t.upTo, 'a priced ceiling: the shortage a week x the profit after the cut');
+  assert.match(t.side, /Tariff income \u2212£0\.\d\d\/wk on routes running now\. Locked 13 weeks/, 'the catch: duty given up on the running route, and the lock');
+  const stop = leversOf(running, quoteStatus(running, 'imp'), { ...ctx, nid: 'me' }).find((l) => l.kind === 'stop');
+  assert.ok(stop.perWeek < 0); assert.match(stop.side, /10 a week less G here/);
+  const m = { short: [row], spare: [] }, mv = bestMoves(m, ctx);
+  assert.equal(mv.length, 1); assert.equal(mv[0].l.kind, 'tariff', 'Stop is never a best move');
+  assert.match(movesHtml(mv, ctx), /data-lvl="\d"/);
+  const bar = gapBarHtml(blocked);
+  assert.match(bar, /Gap £0\.20/); assert.match(bar, /Loss £0\.07/); assert.match(bar, /td-gapm/);
+  assert.match(gapBarHtml(Q({ buyer: 0.9 })), /No price gap/);
 });

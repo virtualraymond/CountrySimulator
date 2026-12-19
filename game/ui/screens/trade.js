@@ -1,6 +1,6 @@
 // Trade (P9 U6; specs/P9-screens.md s.8 T6), the second half of the Market panel (V3 nation-panel pattern, 440 px side panel).
 // Tabs (shared strip with Market): Goods, Trade, Food, Tariffs, Agreements; Goods and Food open the Market, the rest are drawn here.
-//   Trade      head plate (trade balance, exports, imports, partners, tariff revenue), then the desk (tradedesk.js: Short goods, Surplus goods,
+//   Trade      head plate (trade balance, exports, imports, partners, tariff revenue), then the desk (tradedesk.js: Best moves, Short goods, Surplus goods,
 //              Blocked trade with Railway savings, each route quote with its lever), then V3's Trade tab sections, folded by default:
 //              Charts (six cards two by two: exports | imports, supply surplus | deficit, export | import partners), Goods (filters, then
 //              exports and imports by good; a good unfolds to its partner markets), Trade routes (20 largest, from the worker's Flows overlay,
@@ -30,7 +30,7 @@ import { treemapLayout, TM_COLORS } from '../kit/treemap.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { priceId, goodName, stateName, nationName, goodLink, stateLink, openLink, typeName } from '../kit/pricetip.js';
 import { MK_TABS, CAT_NAMES, tabsHtml, buildingCatalogue, ownSites, plateHtml, tileHtml, sectHtml, headHtml, ensurePanelCss, marketModel } from './market.js';
-import { deskModel, deskListHtml, blockedHtml, wantedGoods, DESK_CSS } from './tradedesk.js';
+import { deskModel, deskListHtml, blockedHtml, wantedGoods, bestMoves, movesHtml, DESK_CSS } from './tradedesk.js';
 import { buildingIcon } from './goodcard.js';
 
 export const id = 'trade';
@@ -639,7 +639,7 @@ async function fetchFor(force = false) {
           where: { from: endId(st, a.src), to: endId(st, a.dst) }, limit: 1 }).catch(() => [])));
       }).then((rs) => { reasonMap = routeReasonMap(rs.flat()); reasonWeek = w; }).catch(() => { reasonWeek = w; }));
     }
-    if ((sectOpen('need') || sectOpen('spare') || sectOpen('block')) && (force || deskWeek !== w)) {
+    if ((sectOpen('moves') || sectOpen('need') || sectOpen('spare') || sectOpen('block')) && (force || deskWeek !== w)) {
       const goods = wantedGoods(marketModel(store, ctxR.tables, ctxR.me));
       jobs.push(ctxR.detail('tradeDesk', null, { goods }).then((d) => { desk = d; deskWeek = w; }).catch((e) => { desk = []; deskWeek = w; note = `Route quotes failed: ${e.message}`; }));
     }
@@ -675,7 +675,10 @@ function tradeBody(store, tables, me) {
   const dctx = { tables, opened: unfolded, done, loading: !desk, trows: new Map((tm?.goods ?? []).map((x) => [x.gid, x])), caps: tm?.caps, rateOf, steps: STEP, nid,
     overrides: (store.lists?.overrides ?? []).map((o, i) => ({ o, i })).filter((x) => x.o.nation === nid) };
   const savings = `<div class="tr-sub" title="Road legs inside your borders where a railway would save most freight a year, at today's flows and prices">${icon('rail', { size: 15 })}Where a railway would save most</div>${savingsHtml(svData, tables, knownOf(store, me), unfolded)}`;
-  return sectHtml('need', 'basket', 'Short goods', deskListHtml(dm.short, 'imp', dctx), { shut: shut.has('need'), extra: `<span class="pn-cnt">${num(dm.short.length)}</span>`,
+  const moves = bestMoves(dm, dctx);
+  return sectHtml('moves', 'check', 'Best moves this week', movesHtml(moves, dctx), { shut: shut.has('moves'), extra: `<span class="pn-cnt">${num(moves.length)}</span>`,
+    tip: 'Your tariffs, embargoes and orders that stand between a short or surplus good and a route that would pay, most profit a week first. One click each; the effect applies next week' })
+    + sectHtml('need', 'basket', 'Short goods', deskListHtml(dm.short, 'imp', dctx), { shut: shut.has('need'), extra: `<span class="pn-cnt">${num(dm.short.length)}</span>`,
     tip: 'Goods your states lack, worth most first. Unfold one for every partner that could sell it: the cost of the route a unit, whether it pays, what stops it, and the lever on it' })
     + sectHtml('spare', 'pallet', 'Surplus goods', deskListHtml(dm.spare, 'exp', dctx), { shut: shut.has('spare'), extra: `<span class="pn-cnt">${num(dm.spare.length)}</span>`,
       tip: 'Goods your states offer beyond their use. Unfold one for every buyer: the cost of the route a unit, whether it pays, what stops it, and the lever on it' })
@@ -797,6 +800,8 @@ function onClick(e) {
     drawBody();
     return;
   }
+  const qf = !e.target.closest('button, a, input, select') && e.target.closest('.td-q1')?.closest('[data-qf]');
+  if (qf) { const k = qf.dataset.qf; if (unfolded.has(k)) unfolded.delete(k); else unfolded.add(k); drawBody(); return; }   // a desk route line: its account and levers
   // a click anywhere on a row unfolds it
   if (e.target.closest('button, a, input, select, [data-explain], .pn-det, label')) return;
   const rw = e.target.closest('.pn-row[data-key]');
