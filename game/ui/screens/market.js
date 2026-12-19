@@ -12,7 +12,7 @@ import { icon } from '../kit/icons.js';
 import { value, chip } from '../kit/chips.js';
 import { ok, num, pct, money, qtyText, ARROW, DASH, MINUS } from '../kit/fmt.js';
 import { comingChip, priceId, spriceId, goodName, stateName, openLink, stateLink, KIT_CSS, typeName } from '../kit/pricetip.js';
-import { priceChip } from '../kit/pricechip.js';
+import { priceChip, priceText } from '../kit/pricechip.js';
 import { treemap } from '../kit/treemap.js';
 import { table } from '../kit/table.js';
 import { inputBand, buildingIcon } from './goodcard.js';
@@ -91,6 +91,9 @@ export function marketModel(store, tables, me) {
   const nationId = ids.nations?.[me];
   const A = store.snap?.arrays ?? {};
   const svcSet = new Set(services);
+  // shortAt(list, price, base): the row's price is the capital's; a good short only elsewhere shows the short state's price (the +75% ceiling)
+  const shortAt = (list, price, base, at) => (list.length === 0 || list.includes(cap) ? null
+    : { name: stateName(tables, ids.states?.[list[0]]), price: price?.[at(list[0])], base: base(at(list[0])), n: list.length });
   const rowsById = new Map((tables?.goods?.rows ?? []).map((r) => [r.id, r]));
   const cats = [];
   const byCat = new Map();
@@ -113,7 +116,7 @@ export function marketModel(store, tables, me) {
     const i = cap * nG + g;
     const baseAt = j => A.goodsLocalBase?.[j] ?? store.static?.goodsBase?.[g] ?? row?.basePrice;
     const bandAt = j => inputBand(A.price?.[j], baseAt(j), A.band?.[j]);
-    const shortStates = own.filter(s => bandAt(s * nG + g) > 0).length;
+    const shortList = own.filter(s => bandAt(s * nG + g) > 0), shortStates = shortList.length;
     const glutStates = A.band ? own.filter(s => A.band[s * nG + g] < 0).length : 0;
     const unfilled = A.fill && A.demand ? own.reduce((t, s) => {
       const j = s * nG + g;
@@ -133,7 +136,7 @@ export function marketModel(store, tables, me) {
       imports: xb?.inQ ?? 0, exports: xb?.outQ ?? 0,   // border-crossing shipments only (as Trade); per-state rows keep every route
       wantedV: valueOf(A.demand), supplyV: valueOf(A.supply), madeV: valueOf(A.made ?? A.supply), world: worldShare(store, me, gid), importsV: xb?.inV ?? 0, exportsV: xb?.outV ?? 0,
       coming: nc, comingExplain: nationId ? `coming:${nationId}:${gid}` : null,
-      short: shortStates > 0, glut: glutStates > 0,
+      short: shortStates > 0, glut: glutStates > 0, shortAt: shortAt(shortList, A.price, baseAt, (s) => s * nG + g),
       explain: capId ? priceId(capId, gid) : null,
     });
   }
@@ -147,7 +150,8 @@ export function marketModel(store, tables, me) {
       supply: sumOver(A.sSupply, own, nK, k), demand: sumOver(A.sDemand, own, nK, k),
       wantedV: A.sDemand && A.sPrice ? own.reduce((t, s) => t + (A.sDemand[s * nK + k] || 0) * (A.sPrice[s * nK + k] || 0), 0) : undefined,
       supplyV: A.sSupply && A.sPrice ? own.reduce((t, s) => t + (A.sSupply[s * nK + k] || 0) * (A.sPrice[s * nK + k] || 0), 0) : undefined,
-      shortStates: own.filter(s => serviceBand(s * nK + k) > 0).length, glutStates: A.sBand ? own.filter(s => A.sBand[s * nK + k] < 0).length : 0,
+      shortStates: own.filter(s => serviceBand(s * nK + k) > 0).length,
+      shortAt: shortAt(own.filter(s => serviceBand(s * nK + k) > 0), A.sPrice, (j) => A.sBase?.[j], (s) => s * nK + k), glutStates: A.sBand ? own.filter(s => A.sBand[s * nK + k] < 0).length : 0,
       short: own.some(s => serviceBand(s * nK + k) > 0), glut: anyOver(A.sBand, own, nK, k, (b) => b < 0),
       explain: capId ? spriceId(capId, kid) : null });
   }
@@ -426,12 +430,23 @@ function goodDetail(r) {
   return `<div class="pn-det"><div class="pn-kvs">${kvs.join('')}</div>${mk ? `<div class="pn-kv"><span>Made by</span>${mk}</div>` : ''}${btns}</div>`;
 }
 
+/** priceCell(r) -> the capital's price, or for a good short only outside the capital the short state's price at its ceiling. */
+function priceCell(r) {
+  const x = r.shortAt;
+  if (x && ok(x.price)) {
+    const more = x.n > 1 ? ` and ${x.n - 1} other state${x.n > 2 ? 's' : ''} of yours` : '';
+    const title = `Short in ${x.name}${more}: the price there is at its +75% ceiling and buyers still go without. In your capital it is ${ok(r.price) ? priceText(r.price) : DASH}`;
+    return priceChip(x.price, x.base, { good: r.gid, name: r.name, open: false, icon: false, title });
+  }
+  return ok(r.price) ? priceChip(r.price, r.base, { good: r.gid, name: r.name, explain: r.explain, open: false, icon: false }) : DASH;
+}
+
 function goodRow(r, sel, opened) {
   const dead = noMarket(r), open = opened?.has(r.gid);
   const chips = r.service || !ok(r.coming) || r.coming === 0 ? '' : comingChip(r.coming, { explain: r.comingExplain });
   const nm = r.service ? `<b>${esc(r.name)}</b>` : openLink('good', { good: r.gid }, esc(r.name), { title: `Open ${r.name}` });
   const cells = `<div class="c-good pn-nm"><b class="pn-chev"></b>${icon(r.service ? 'wagon' : `g-${r.gid}`, { size: 26, label: r.name })}<span class="pn-t">${nm}${chips ? `<small>${chips}</small>` : ''}</span></div>`
-    + `<div class="c-price n">${ok(r.price) ? priceChip(r.price, r.base, { good: r.gid, name: r.name, explain: r.explain, open: false, icon: false }) : DASH}</div>`
+    + `<div class="c-price n">${priceCell(r)}</div>`
     + (dead ? `<div class="c-bal mk-none" style="grid-column: span 4" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
       : `<div class="c-uf n">${r.service && !r.short ? '' : ufCell(r)}</div><div class="c-bal n">${balCell(r)}</div><div class="c-sell n mk-sbs" title="sell orders">${q(r.supply)}</div><div class="c-buy n mk-sbb" title="buy orders">${q(r.demand)}</div>`);
   return `<div class="pn-row mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${open ? ' open' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}"${r.service ? '' : ` data-good="${esc(r.gid)}"`} style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>${goodDetail(r)}</div>`;

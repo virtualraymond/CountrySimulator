@@ -28,7 +28,7 @@ export function priceTone(price, base) {
   return band(price / base).k;
 }
 
-export function priceChip(price, base, { good = null, name = null, explain = null, open = true, bar = true, icon: withIcon = true, state = null } = {}) {
+export function priceChip(price, base, { good = null, name = null, explain = null, open = true, bar = true, icon: withIcon = true, state = null, title = null } = {}) {
   const tone = priceTone(price, base);
   const ic = good && withIcon ? icon(`g-${good}`, { size: 16, label: name ?? good }) : '';
   const attrs = explain ? ` data-explain="${esc(explain)}" tabindex="0"` : '';
@@ -39,5 +39,5 @@ export function priceChip(price, base, { good = null, name = null, explain = nul
   const x = Math.max(0, Math.min(100, 50 + 50 * (r - 1) / 0.75)), lo = Math.min(50, x), w = Math.abs(x - 50);
   const gauge = bar ? `<i class="pc-bar"><u class="pcf-${tone}" style="left:${lo.toFixed(1)}%;width:${w.toFixed(1)}%"></u><s></s></i>` : '';
   const go = good && open ? `<a class="pc-go" role="link" tabindex="0" data-open="${state ? 'good' : 'market'}" data-args="${esc(JSON.stringify(state ? { good, state } : { good }))}" title="open ${esc(name ?? good)}">↗</a>` : '';
-  return `<span class="pc px-${tone}"${attrs} title="${esc(`${priceText(price)} against a base of ${priceText(base)}`)}">${ic}<b class="pc-p">${priceText(price)}</b><span class="pc-d">${dTxt}</span>${gauge}</span>${go}`;
+  return `<span class="pc px-${tone}"${attrs} title="${esc(title ?? `${priceText(price)} against a base of ${priceText(base)}`)}">${ic}<b class="pc-p">${priceText(price)}</b><span class="pc-d">${dTxt}</span>${gauge}</span>${go}`;
 }

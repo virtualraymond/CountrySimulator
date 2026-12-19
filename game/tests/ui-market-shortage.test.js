@@ -47,6 +47,15 @@ test('noncapital shortage (band 1) is counted once; the national table shows no 
   assert.match(card,/Multiple shortages apply this cut only once/);
 });
 
+// 19 Dec 2026: a row marked short shows the price where it is short (+75%), not the capital's calmer price.
+test('a good short only outside the capital shows that state\'s ceiling price in its row', () => {
+  const {model,row} = example(35, [0,1,1]);
+  assert.equal(row.shortAt.name !== undefined, true); assert.equal(row.shortAt.price, 35);
+  const html = marketHtml(model,'short');
+  assert.match(html, /\+?75%/); assert.match(html, /Short in [^:]*: the price there is at its \+75% ceiling/);
+  const calm = example(35, [1,0,1]).row; assert.equal(calm.shortAt, null, 'capital short: the capital price already is the ceiling');
+});
+
 // 18 Dec 2026: the head plate's "goods short" and the rows' warning mark are one rule (price at the ceiling in a state, 19 Dec 2026); priced-out orders carry no mark.
 test('goods short counts exactly the rows marked short, and its tile filters the list to them', () => {
   const { summaryHtml } = market;
