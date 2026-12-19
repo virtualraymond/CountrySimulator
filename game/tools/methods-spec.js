@@ -46,6 +46,7 @@ export const PM_TECH = {
   pm_rail_transport_mine: ['P-50'], 'goldmine:pm_diesel_pump_building_gold_mine': ['P-17'],
   pm_diesel_pump_building_coal_mine: ['P-58'], pm_diesel_pump_building_iron_mine: ['P-58'], pm_diesel_pump_building_sulfur_mine: ['P-58'], pm_diesel_pump_building_copper_mine: ['P-58'],
   'pm_ammonia-soda_process': ['P-25'],
+  pm_handsewn_clothes: [],   // V3 textile mill opens with manufacturies, which every nation starts with: open at the start (Raymond, 19 Dec 2026)
   pm_dye_workshops: ['P-30'], pm_mechanized_looms: ['P-48'], pm_automatic_power_looms: ['P-49'],
   pm_sheep_farms: ['P-36'], pm_fertilization: ['P-38'], pm_vacuum_canning: ['P-55'],
   pm_steam_rail_transport: ['P-59'], centrifugal_machine_sugar: ['P-60'], pm_compression_ignition_tractors: ['P-61'],

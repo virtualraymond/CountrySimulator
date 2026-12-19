@@ -21,12 +21,12 @@ const T5 = Object.freeze({ ...t5.tables, techs: Object.freeze({ table: 'techs', 
 const T = (id) => T5.techs.index.get(id);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
-test('tree: 141 techs (11 V3 political-thought techs and Enclosure added, Academia is S-ED4, 19 Dec 2026), totals per decade and 1,497,500 in all (S-LB3 retired 19 Dec 2026; P-16 P-19 P-21 P-27 P-32 P-47 retired, no cost, 18 Dec 2026; P-28 P-37 T-04 retired 19 Dec 2026) (S-AD8 moved from 1888 tier VI to 1866 tier IV, 18 Dec 2026; P-35 retired 18 Dec 2026, tier II, no cost; V3 era costs 10,000 / 12,500 / 15,000, 18 Dec 2026; no cost modifiers since TECH-REWORK)', () => {
+test('tree: 141 techs (11 V3 political-thought techs and Enclosure added, Academia is S-ED4, 19 Dec 2026), totals per decade and 1,487,500 in all (S-LB3 and P-31 retired 19 Dec 2026; P-16 P-19 P-21 P-27 P-32 P-47 retired, no cost, 18 Dec 2026; P-28 P-37 T-04 retired 19 Dec 2026) (S-AD8 moved from 1888 tier VI to 1866 tier IV, 18 Dec 2026; P-35 retired 18 Dec 2026, tier II, no cost; V3 era costs 10,000 / 12,500 / 15,000, 18 Dec 2026; no cost modifiers since TECH-REWORK)', () => {
   const tr = treeOf(full.tables);
   assert.equal(tr.nT, 141);
   const { total, byDecade } = treeTotals(full.tables);
-  assert.equal(total, 1497500);
-  assert.deepEqual(byDecade, { 1836: 240000, 1846: 230000, 1856: 230000, 1866: 287500, 1876: 225000, 1888: 285000 });
+  assert.equal(total, 1487500);
+  assert.deepEqual(byDecade, { 1836: 240000, 1846: 230000, 1856: 220000, 1866: 287500, 1876: 225000, 1888: 285000 });
   assert.deepEqual(tr.warnings, []);
   const P33 = full.tables.techs.index.get('P-33');
   assert.deepEqual([...tr.expTypes[P33]], [full.tables.buildings.index.get('farm')]);
@@ -46,11 +46,9 @@ test('gates: methodOpen with two needs, bestMethod, buildingOpen, lawOpen', () =
   assert.equal(methodOpen(gateWorld(['P-23', 'P-01']), tb, 0, m), true);
   assert.equal(methodOpen(gateWorld([]), tb, 0, 'garment.sewing_machines'), false);   // needs P-45
   assert.equal(methodOpen(gateWorld(['P-45']), tb, 0, 'garment.sewing_machines'), true);
-  assert.equal(bestMethod(gateWorld(['P-31']), tb, 0, 'garment'), tb.methods.index.get('garment.sewing_rooms'));
-  assert.equal(bestMethod(gateWorld(['P-31', 'P-45']), tb, 0, 'garment'), tb.methods.index.get('garment.sewing_machines'));
-  assert.equal(bestMethod(gateWorld([]), tb, 0, 'garment'), -1);
-  assert.equal(buildingOpen(gateWorld([]), tb, 0, 'garment'), false);              // start building, no open method (D10)
-  assert.equal(buildingOpen(gateWorld(['P-31']), tb, 0, 'garment'), true);
+  assert.equal(bestMethod(gateWorld([]), tb, 0, 'garment'), tb.methods.index.get('garment.sewing_rooms'));   // V3 manufacturies: open at the start
+  assert.equal(bestMethod(gateWorld(['P-45']), tb, 0, 'garment'), tb.methods.index.get('garment.sewing_machines'));
+  assert.equal(buildingOpen(gateWorld([]), tb, 0, 'garment'), true);
   assert.equal(buildingOpen(gateWorld([]), tb, 0, 'electrical'), false);
   assert.equal(buildingOpen(gateWorld(['T-21']), tb, 0, 'electrical'), true);      // telephones open it
   assert.equal(buildingOpen(gateWorld([]), tb, 0, 'university'), true);            // start row; S-ED4/5 are upgrades (D11)
