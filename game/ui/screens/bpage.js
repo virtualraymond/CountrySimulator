@@ -23,6 +23,8 @@ import { methodCostHtml, hiresHtml, rampNote } from '../kit/peasants.js';
 import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml, tradeHtml } from './building.js';
 import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages, stepIconId } from './bmodel.js';
 import { stepRow } from '../../core/pm.js';
+import { expandTip } from './planner.js';
+import { registerTip } from '../kit/tooltip.js';
 
 export const UI = { tab: 'info', compare: false, pm: null };   // pm: the method group whose dropdown is open
 
@@ -81,7 +83,7 @@ function infoHtml({ site, rank, v, series, cash, proc, bstaff, nu, me, lv }) {
   const fixed = site.type === 'trade_centre';   // one per state, sized by its trade (markets-trade.md)
   const why = fixed ? 'Every state has one trade centre: it follows the state\'s trade each month and is never built, idled or demolished' : !lv ? 'Loading…' : lv.closed ? 'Closed for good' : !lv.canChange ? 'Owners decide (private building outside a Command Economy)' : !(lv.open > 0) ? 'No level is open' : '';
   const minus = `<button type="button" class="bp-lvb" data-set-idle="idle"${why ? ` disabled` : ''} title="${esc(why || 'Idle one level: it keeps the level but stops its staff and inputs')}" aria-label="Idle one level">${MINUS}</button>`;
-  const plus = site.buildable && !fixed ? `<button type="button" class="bp-lvb" data-build-direct="${esc(JSON.stringify({ type: site.type, state: site.stateId }))}" title="Build one more level here" aria-label="Build one more level">+</button>`
+  const plus = site.buildable && !fixed ? `<button type="button" class="bp-lvb" data-build-direct="${esc(JSON.stringify({ type: site.type, state: site.stateId }))}" data-explain="bpx:${esc(site.stateId)}" aria-label="Build one more level">+</button>`
     : `<button type="button" class="bp-lvb" disabled title="${fixed ? 'Every state has one trade centre: it follows the state\'s trade each month and is never built, idled or demolished' : 'No more levels can be built here'}">+</button>`;
   const fill = ok(site.cap) && site.cap > 0 ? Math.min(1, site.levels / site.cap) : 1;
   const lvTip = `${num(site.levels)} levels built, ${num(site.building || 0)} under construction${ok(site.cap) ? `; at most ${num(site.cap)} levels here (level limit)` : ''}`;
@@ -609,6 +611,11 @@ export function injectCss() {
   const st = document.createElement('style'); st.id = 'css-bpage'; st.textContent = CSS; document.head.append(st);
 }
 
+// the + hover: Construction's expansion tip for this type and state (planner.js expandTip), from a buildPlan quote fetched with the page
+const PLAN = { ctx: null, q: null };
+registerTip('bpx', (state) => (PLAN.q && PLAN.ctx ? expandTip(PLAN.ctx, PLAN.q, { size: 1 }, state, 'Click to queue 1 level here, paid from the construction budget.')
+  : `<div class="tip pn-tip"><div class="tip-hint">${icon('info')}Loading the forecast…</div></div>`));
+
 export function createPage() {
   let subWant = null;   // { id, on }: the subsidy just ordered here, shown until the weekly tick applies it
   let el = null, ctx = null, bi = -1, d = {}, rec = null, series = null, dWeek = -1, token = null, pending = null, pinned = null, card = null;
@@ -624,10 +631,12 @@ export function createPage() {
     if (!force && (dWeek === store.week || token?.week === store.week)) return;
     const t = token = { week: store.week };
     const bid = store.lists.buildings[bi].id, get = (what, x, a) => ctx.detail(what, x, a).catch((e) => ({ error: e.message }));
-    const [r, bprofit, buse, bstaff, sp, sm, se] = await Promise.all([get('building', String(bi)), get('explain', `bprofit:${bid}`), get('explain', `buse:${bid}`), get('explain', `bstaff:${bid}`),
-      seriesOf(ctx, 'bProfit', bi).catch(() => null), seriesOf(ctx, 'bMade', bi).catch(() => null), seriesOf(ctx, 'bEmp', bi).catch(() => null)]);
+    const type = store.lists.buildings[bi].type;
+    const [r, bprofit, buse, bstaff, sp, sm, se, plan] = await Promise.all([get('building', String(bi)), get('explain', `bprofit:${bid}`), get('explain', `buse:${bid}`), get('explain', `bstaff:${bid}`),
+      seriesOf(ctx, 'bProfit', bi).catch(() => null), seriesOf(ctx, 'bMade', bi).catch(() => null), seriesOf(ctx, 'bEmp', bi).catch(() => null), get('buildPlan', type, { size: 1 })]);
     if (token !== t) return;
     rec = r?.error ? null : r; d = { rec, bprofit, buse, bstaff };
+    PLAN.ctx = ctx; PLAN.q = plan?.error ? null : plan;
     series = sp ? { fromWeek: sp.fromWeek, profit: sp.values?.[0], made: sm?.values?.[0], emp: se?.values?.[0] } : null;
     dWeek = t.week; token = null;
     if (pending && rec?.method === pending) pending = null;
@@ -713,6 +722,7 @@ export function createPage() {
   return {
     mount(target, context) {
       injectCss();
+      PLAN.q = null;
       el = target; ctx = context; d = {}; rec = null; subWant = null; series = null; dWeek = -1; pending = null; pinned = null; card = null;
       const store = ctx.store, a = ctx.args?.building;
       bi = typeof a === 'number' ? a : /^\d+$/.test(String(a)) ? Number(a) : (store.lists?.buildings ?? []).findIndex((b) => b.id === a);

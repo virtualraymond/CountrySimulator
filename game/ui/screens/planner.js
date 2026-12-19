@@ -479,9 +479,9 @@ function resCell(ctx, id) {
   const st = ctx.tables.states.rows.find((x) => x.id === id), dep = (Array.isArray(st?.deposits) ? st.deposits : []).filter((d) => d && d.known > 0);
   return dep.slice(0, 4).map((d) => `<span title="${esc(`${goodName(ctx.tables, d.good)}: ${num(d.known, 0)} level${d.known === 1 ? '' : 's'} known`)}">${icon(`g-${d.good}`, { size: 18, label: goodName(ctx.tables, d.good) })}</span>`).join('');
 }
-/** expandTip(state) -> the hover of a + (Victoria 3 CAN_EXPAND_BUILDING_TOOLTIP, localization/english line 6311): earnings
+/** expandTip(c, q, v, state, hint?) -> the hover of a + (Construction rows and the building page's level control; hint replaces the click line) (Victoria 3 CAN_EXPAND_BUILDING_TOOLTIP, localization/english line 6311): earnings
  *  and productivity predicted, construction, goods produced and consumed per level, jobs, labour, investors, how to click. */
-export function expandTip(c, q, v, state) {
+export function expandTip(c, q, v, state, hint = null) {
   const r = stateRows(c, q).find((x) => x.state === state);
   if (!r) return null;
   const e = expandNow(r, v), face = buildFace(c, q, r, v), type = typeName(c, q.type);
@@ -506,7 +506,7 @@ export function expandTip(c, q, v, state) {
   if (labour) out.push(`<div class="tip-s">Available Labor:</div>${row('worker', esc(labour))}`);
   const iv = r.block && !r.block.good ? `${r.block.label}: ${r.block.why}` : r.inv?.candidate && !r.block ? 'Private investors will build here on their own.' : '';
   if (iv) out.push(row('crane', esc(iv), ' info'));
-  out.push(`<div class="tip-hint">${icon('info')}${esc(face.off ? face.why : `Click to queue ${num(face.size)} level${face.size === 1 ? '' : 's'} (Levels above sets how many).`)}</div>`);
+  out.push(`<div class="tip-hint">${icon('info')}${esc(face.off ? face.why : hint ?? `Click to queue ${num(face.size)} level${face.size === 1 ? '' : 's'} (Levels above sets how many).`)}</div>`);
   return `<div class="tip pn-tip">${out.join('')}</div>`;
 }
 registerTip('pnx', (state) => (quote && ctx ? expandTip(ctx, quote, view, state) : null));
@@ -647,7 +647,6 @@ const CSS = `
 .pn-free b { font-weight: 600 } .pn-free i { font-style: normal; margin-left: 3px; font-weight: 700 } .pn-free i.ok { color: #9ff08a } .pn-free i.bad { color: #ff8a7a }
 .pn-ret b { font-size: 13px } .pn-ret.ok b { color: #a9f59a } .pn-ret.bad b { color: #ff9a8a }
 .pn-res { white-space: nowrap } .pn-res span { display: inline-flex; vertical-align: middle; margin-right: 2px }
-.pn-tip { max-width: 420px } .pn-tip .tip-s { color: var(--dim); margin-top: 6px } .pn-tip b.pos { color: #a9f59a } .pn-tip b.neg { color: #ff9a8a } .pn-tip small { color: var(--dim) }
 .pn-iv { display: inline-flex; vertical-align: middle } .pn-iv.yes { color: #a9f59a } .pn-iv.warn { color: var(--warn) } .pn-iv.hold { color: #d8cfc4 }
 .pn button.pn-build { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; min-height: 0; padding: 0; font: 700 20px/1 var(--body, sans-serif); color: #fff; border: 1px solid #9fb6d0; border-radius: 3px; background: linear-gradient(180deg, #4d73a5, #2f5080 55%, #24406a); box-shadow: inset 0 1px 0 #ffffff33, 0 1px 2px #0008 }
 .pn button.pn-build:hover { filter: brightness(1.2) } .pn button.pn-build:active { transform: translateY(1px) }

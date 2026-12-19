@@ -345,6 +345,8 @@ table.kt .empty-row { color: var(--dim); }
 .tip { background: var(--noise), linear-gradient(180deg, #4a2c24 0%, #3a201a 50%, #2e1813 100%); border: 1.5px solid var(--gold); outline: 1px solid #000; border-radius: 2px; padding: 8px 11px; box-shadow: 0 8px 22px #000c, inset 0 0 0 1px #f6e3a622; font-size: 13px; }
 .tip-h { font-family: var(--title); font-variant: small-caps; color: #fbf3dc; border-bottom: 1px solid #c9a96a66; padding-bottom: 3px; }
 .tip-r + .tip-more, .tip-r + .tip-band, .tip-r + .tip-hint { border-top: 1px solid #c9a96a33; padding-top: 3px; }
+/* the expansion hover of a + (planner.js expandTip): Construction rows and the building page */
+.pn-tip { max-width: 420px } .pn-tip .tip-s { color: var(--dim); margin-top: 6px } .pn-tip b.pos { color: #a9f59a } .pn-tip b.neg { color: #ff9a8a } .pn-tip small { color: var(--dim) }
 .kw { color: var(--kw); }
 .tip-h { font-weight: 700; display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 .tip-vs { font-size: 12px; margin: -2px 0 4px; } .tip-vs .ar { margin-right: 1px; }   /* night 3: price tooltip headline (bible s.6.3) */

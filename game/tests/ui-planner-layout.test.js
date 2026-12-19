@@ -91,6 +91,7 @@ test('Victoria 3 columns: Levels built, room in its tooltip; Earnings turns red 
   assert.match(tip, /Increased Employment:[\s\S]*farmhands/);
   assert.match(tip, /Click to queue 1 level/);
   assert.match(cell(view), /data-explain="pnx:b"/);   // the + shows it on hover
+  assert.match(expandTip(ctx, q3, { size: 1 }, 'b', 'Click to queue 1 level here.'), /Predicted Earnings[\s\S]*Click to queue 1 level here\./);   // the building page's + (bpage.js bpx) reuses it
 });
 
 test('picker: a tab per group (the chosen building\'s open), site badge, cost, locked card greyed with its tech', () => {
