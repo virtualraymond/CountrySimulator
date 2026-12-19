@@ -23,6 +23,7 @@ import { staplePick } from './population.js';
 import { bestActHtml, leverTitle } from '../kit/acts.js';
 import { qtyText } from '../kit/fmt.js';
 import { POP } from '../../core/pop/params.js';
+import { installSituation, situationHtml, rowKey } from './situation.js';
 
 // night 3: 'The Leagues' already has its article ("The The Leagues are angry")
 const theGroup = (n) => (/^the /i.test(String(n)) ? n : `The ${n}`);
@@ -275,7 +276,7 @@ export function badgesHtml(groups) {
   const WORD = { red: 'act soon', amber: 'worth fixing', blue: 'news' };
   return ['red', 'amber', 'blue'].map((sev) => {
     const n = groups.filter((g) => g.sev === sev).length;
-    return n ? `<button type="button" class="al-md ${sev}" data-al-sev="${sev}" title="${n} ${WORD[sev]}: show in the outliner">${n}${sev === 'blue' ? '' : '<i>!</i>'}</button>` : '';
+    return n ? `<button type="button" class="al-md ${sev}" data-al-sev="${sev}" title="${n} ${WORD[sev]}: open Current Situation">${n}${sev === 'blue' ? '' : '<i>!</i>'}</button>` : '';
   }).join('');
 }
 
@@ -304,6 +305,7 @@ function injectCss() {
 const FEED_MAX = 3000;
 let el = null, C = null, offs = [], feed = [], count = 0, dismissed = new Map(), snooze = new Map(), openRed = false, dirty = true, lastWeek = null, seenReady = null;
 const mySent = new Map();   // command kind -> week the player last sent it
+let sit = null, rowGone = new Map();   // the Current Situation popover (situation.js); 'kind|row' -> last alert index dismissed there
 
 function scopeOpts() {
   const S = C.store, stc = S.static ?? {};
@@ -383,10 +385,11 @@ function render() {
     const s = sIds.indexOf(a.state);
     return s < 0 ? a : { ...a, info: { ...a.info, text: famineText(a, NN, { fed: A.fed[s], share: A.famineS ? A.famineS[s] : 0 }) } };
   };
-  const list = [...feed, ...standingFamine(week)].map(fresh).filter((a) => a.info.bar && a.mine !== false && !snooze.has(a.kind) && !(dismissed.get(a.kind) >= a.index));
+  const list = [...feed, ...standingFamine(week)].map(fresh).filter((a) => a.info.bar && a.mine !== false && !snooze.has(a.kind) && !(dismissed.get(a.kind) >= a.index) && !(rowGone.get(`${a.kind}|${rowKey(a)}`) >= a.index));
   const groups = groupAlerts(list, { week });
   wantTriage(groups, week);
   el.innerHTML = barHtml(groups, { snoozed: snooze.size, open: openRed, tables: C.tables, triage });
+  sit?.update((folded) => situationHtml(list, { tables: C.tables, triage, folded, meId: C.meId }));
   const bd = typeof document !== 'undefined' && document.getElementById('tb-badges');
   if (bd) bd.innerHTML = badgesHtml(groups);
   const on = typeof document !== 'undefined' && document.getElementById('ol-n');
@@ -398,6 +401,12 @@ export function mount(target, ctx) {
   installActs(ctx);   // Guarantee / Ban export / works buttons (data-order) work anywhere on the page
   import('./why.js').then((m) => m.installWhyActs?.(ctx)).catch(() => {});   // acting buttons on Why? chains in the Explain drawer
   el = target; C = ctx; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); triage = null; triageWeek = -1; dirty = true; seenReady = ctx.store.readyMsg;
+  rowGone = new Map();
+  sit = installSituation(ctx, {
+    dismissRow: (kind, key) => { rowGone.set(`${kind}|${key}`, count - 1); dirty = true; render(); },
+    snooze: (kind) => { snooze.set(kind, (ctx.store.week ?? 0) + SNOOZE_WEEKS); dirty = true; render(); },
+    refresh: () => { dirty = true; render(); },
+  });
   take(ctx.store.readyMsg?.full?.alerts ?? []);            // the ready snapshot's alerts are history indices 0..k-1
   const host = el;
   const onClick = (e) => {
@@ -422,7 +431,7 @@ export function mount(target, ctx) {
     ctx.store.subscribe((snap, S) => {                                 // every snapshot, even ones a frame skips
       // P10 final check: a new READY in the same page (new game, load, tutorial: ui/session.js restart) starts a new
       // feed, so the bar never shows the previous game's alerts
-      if (S?.readyMsg !== seenReady) { seenReady = S?.readyMsg; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); mySent.clear(); triage = null; triageWeek = -1; dirty = true; }
+      if (S?.readyMsg !== seenReady) { seenReady = S?.readyMsg; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); mySent.clear(); rowGone = new Map(); triage = null; triageWeek = -1; dirty = true; }
       take(snap?.alerts);
     }),
     ctx.bus.on('alertsFeed', (p) => p?.reply?.(feed.slice())),
@@ -436,4 +445,4 @@ export function update(snap) {
   render();
 }
 
-export function unmount() { for (const f of offs) f?.(); offs = []; if (el) el.innerHTML = ''; el = null; C = null; }
+export function unmount() { for (const f of offs) f?.(); offs = []; sit?.off?.(); sit = null; if (el) el.innerHTML = ''; el = null; C = null; }

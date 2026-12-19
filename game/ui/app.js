@@ -380,8 +380,8 @@ async function boot() {
 
   app.addEventListener('click', (e) => {
     if (e.target.closest('#panel [data-close]')) { userClose(); return; }
-    const md = e.target.closest('#tb-badges [data-al-sev]');   // a medallion: bring its first row into view in the outliner and flash it
-    if (md) { const row = document.querySelector(`#outliner .al[data-sev="${md.dataset.alSev}"]`); if (row) { row.scrollIntoView({ block: 'nearest' }); row.animate([{ background: '#f2d27a40' }, { background: 'transparent' }], 900); } return; }
+    const md = e.target.closest('#tb-badges [data-al-sev]');   // a medallion opens Current Situation (V3) at its severity (screens/situation.js)
+    if (md) { bus.emit('situation', { sev: md.dataset.alSev }); return; }
     if (e.target.closest('#panel [data-back]')) { goBack(); return; }
     if (e.target.closest('#dock [data-bar]')) {   // the dock's Construction button toggles the bar
       import('./screens/planner.js').then((pm) => { barMod = pm;
