@@ -1,7 +1,7 @@
 // Interaction review priorities 6-7: the People map lenses (jobless, wages, living) and the Watching list.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addWatch, tripped, readWatch, watchHtml, MAX_WATCH } from '../ui/screens/watch.js';
+import { addWatch, tripped, readWatch, watchHtml, MAX_WATCH, MAX_GOODS } from '../ui/screens/watch.js';
 import { createHost } from '../worker/host.js';
 import { IN, OUT } from '../worker/protocol.js';
 
@@ -30,8 +30,11 @@ test('watch: add keeps no duplicates, default conditions, alert trips above / be
   assert.deepEqual(l[0].cond, { op: 'below', v: 0 });
   l = addWatch(l, { kind: 'price', good: 'grain', state: 's1' });
   assert.equal(l[1].cond, null, 'a price has no default alert');
-  for (let i = 0; i < 12; i++) l = addWatch(l, { kind: 'price', good: `g${i}`, state: 's1' });
-  assert.equal(l.length, MAX_WATCH);
+  for (let i = 0; i < 30; i++) l = addWatch(l, { kind: 'price', good: `g${i}`, state: 's1' });
+  assert.equal(l.filter((w) => w.kind === 'price').length, MAX_GOODS, 'pinned goods have their own cap');
+  assert.equal(l[0].kind, 'treasury', 'pinning goods never pushes out another row');
+  for (let i = 0; i < 12; i++) l = addWatch(l, { kind: 'building', building: `b${i}` });
+  assert.equal(l.filter((w) => w.kind !== 'price').length, MAX_WATCH);
   assert.equal(tripped({ cond: { op: 'below', v: 0 } }, -1), true);
   assert.equal(tripped({ cond: { op: 'above', v: 2 } }, 1), false);
   assert.equal(tripped({ cond: null }, 5), false);

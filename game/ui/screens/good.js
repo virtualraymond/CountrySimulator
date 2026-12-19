@@ -1,87 +1,107 @@
-// Good page (UI rework step 7, docs/ledger/UI-REWORK.md s.7; pictures: reference/ui/mockups/market-goods.png, good-local-prices.png).
-// A side panel for one good (screen 'good': 440 px, the map in price mode with £ and % labels), or the left pane beside the Market table
-// (market.js mounts a second instance). Tabs by scope: My market, Local prices, Uses, World.
-//   My market: price chip at the capital, balance bar, sell / buy / stocks / exports, the plain sentence, 52-week history (price; supply and
-//     demand), Producers and Users as the shared building rows with Build, taxes and tariffs.
-//   Local prices: one row per state of yours; sortable; click a row to find the state on the map.
-//   Uses: the methods that make or use it, locked ones greyed with their technology.   World: continent median, spread, abroad.
-// Pure parts (Node-testable): goodHtml(model, ui) and the tab functions; the data come from gmodel.js and the worker's detail replies.
+// Good panel in Victoria 3's layout (design ai-and-ui.md; pictures: Raymond's V3 Fine Art screenshots, 18 Dec 2026).
+// A side panel for one good (screen 'good': the map in price mode). Head plate "<Good> in the <Nation> Market ➔" with the pin star, then
+// V3's four tabs in its order:
+//   World Market: the world box (continent median, every state's sell and buy orders), your producer rank, dearest and cheapest states, overseas.
+//   <Nation> Market: medallion and market box, rank, Consumption Taxes | Tariffs (the tariff steps act), Market Price chart, levers,
+//     a foldable "Best partners for this good", then "Sold by" (sell orders, each building type with + to build) and "Bought by"
+//     (buy orders, Pop Needs, each building type that uses it).
+//   Local Prices: "Market Price: £X", a sortable row per state of yours: supply, demand, balance, local price against base, levels with + to build.
+//   Applications: "Can be produced by" building tiles, a foldable "Production Methods producing <good>" (active with counts, then not
+//     currently active), "Can be used by" building tiles and the pop needs that consume it.
+// Pure parts (Node-testable): goodHtml(model, ui, data) and the tab functions; the data come from gmodel.js, goodcard.js goodFacts and the
+// worker's detail replies (series, prices overlay, hhbuy, overseas prices).
 
 import { esc } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
-import { ok, num, pct, money, DASH, ARROW } from '../kit/fmt.js';
+import { ok, num, pct, DASH } from '../kit/fmt.js';
 import { priceChip, priceText } from '../kit/pricechip.js';
 import { balanceBar } from '../kit/bar.js';
-import { buildingRow, bindBuildRows } from '../kit/buildrow.js';
-import { histChart, bindHistCharts, seriesOf } from '../kit/histchart.js';
 import { table } from '../kit/table.js';
 import { directArgs } from '../kit/directbuild.js';
-import { goodName, priceId, stateName, KIT_CSS } from '../kit/pricetip.js';
-import { goodCardAction, topStates, abroadHtml } from './goodcard.js';
-import { worldShare, goodSentence, goodMarketRow, localRows, producerSites, usesRows, sumSeries, makerType } from './gmodel.js';
+import { goodName, stateName, KIT_CSS } from '../kit/pricetip.js';
+import { vpState, vpSec, vpBind, vpCss } from '../kit/vpanel.js';
+import { goodCardAction, topStates, abroadHtml, goodFacts, buildingIcon, mktBoxHtml, rankHtml, producingHtml, consumedHtml, taxTariffHtml, priceBoxHtml, GX_CSS } from './goodcard.js';
+import { worldShare, goodMarketRow, localRows, usesRows, makerType, worldOrders, needsOf, typeRows, methodRows, dutyOf } from './gmodel.js';
 import { ownStates, capitalOf } from './market.js';
-import { coverChip, stockSplit } from '../kit/cover.js';
+import { tariffModel, levelControlHtml, levelFlow } from './trade.js';
+import { priceWatches } from './watch.js';
 
-export const GOOD_TABS = Object.freeze([['mine', 'My market', 'market'], ['local', 'Local prices', 'state'], ['uses', 'Uses', 'gear-run'], ['world', 'World', 'scales']]);
+export const GOOD_TABS = Object.freeze([['world', 'World Market', 'scales'], ['mine', 'Market', 'market'], ['local', 'Local Prices', 'state'], ['apps', 'Applications', 'gear-run']]);
 export const UI = { tab: 'mine' };
+const VP = vpState();
 
-const tile = (cls, big, small, tip, at = '') => `<div class="st ${cls}" title="${esc(tip)}"${at}><b>${big}</b><span>${small}</span></div>`;
 const args = (a) => esc(JSON.stringify(a));
+const marketName = (m) => `${m.nationName} Market`;
 
-/** headerHtml(m) -> portrait, name, category chip, rank line, and the price chip with its base line. */
+/** headerHtml(m) -> V3 head plate: the good's name, "in the <Nation> Market" with the open arrow, and the pin star. */
 export function headerHtml(m) {
-  const r = m.row, sh = m.share;
-  const rank = ok(sh?.rank) && ok(sh?.share) ? `<span class="gd-rank" title="Your rank among the nations by output of ${esc(m.name)}, and your share of the world's output">${icon('trend', { size: 13 })}#${num(sh.rank)} · ${esc(pct(sh.share))} of world output</span>` : '';
-  const h = m.here?.row, atHere = h && ok(h.price);   // opened from a building: its state's price, so the page matches the number clicked
-  const chip = atHere ? priceChip(h.price, r?.base, { good: m.gid, name: m.name, explain: h.explain, open: false })
-    : r ? priceChip(r.price, r.base, { good: m.gid, name: m.name, explain: m.capId ? priceId(m.capId, m.gid) : null, open: false }) : '';
-  return `<header class="gd-head" title="Right-click anywhere on this page: the buildings that make ${esc(m.name)}"><span class="gd-art">${icon(`g-${m.gid}`, { size: 64, label: m.name })}</span>`
-    + `<div class="gd-id"><h2>${esc(m.name)}</h2><div class="gd-chips"><span class="gd-cat" style="--gc:var(--gc-${esc(r?.cat ?? 'goods')})">${icon('market', { size: 12 })}${esc(r?.cat ?? 'good')}</span>${rank}</div></div>`
-    + `<div class="gd-price">${chip}<small>price ${atHere ? 'in' : 'at'} ${esc(atHere ? m.here.name : m.capName)} · base ${ok(r?.base) ? esc(priceText(r.base)) : DASH}</small></div></header>`;
+  const pinned = !!m.pinned;
+  const star = m.capId ? `<button type="button" class="gd-star${pinned ? ' on' : ''}" ${pinned ? `data-unwatch='${esc(JSON.stringify({ kind: 'price', good: m.gid }))}'` : `data-watch='${esc(JSON.stringify({ kind: 'price', good: m.gid, state: m.capId }))}'`} title="${pinned ? 'Unpin from the Outliner' : 'Pin to the Outliner (Goods)'}" aria-pressed="${pinned}">${pinned ? '★' : '☆'}</button>` : '';
+  const at = m.here?.row && ok(m.here.row.price) ? `<small class="gd-at">price in ${esc(m.here.name)}</small>` : '';
+  return `<header class="gd-head" title="Right-click anywhere on this page: the buildings that make ${esc(m.name)}">${icon(`g-${m.gid}`, { size: 34, label: m.name })}`
+    + `<div class="gd-id"><h2>${esc(m.name)}</h2><span class="gd-sub">in the <b>${esc(marketName(m))}</b><button type="button" class="gx-go" data-open="market" data-args="${args({ good: m.gid })}" title="Open the ${esc(marketName(m))}">➔</button></span>${at}</div>${star}</header>`;
 }
 
-export function tabsHtml(tab) {
-  return `<div class="bp-tabbar gd-tabs" role="tablist">${GOOD_TABS.map(([k, label, ic]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-gtab="${k}">${icon(ic, { size: 14 })}${label}</button>`).join('')}</div>`;
+export function tabsHtml(tab, nation = 'Your') {
+  return `<div class="bp-tabbar gd-tabs" role="tablist">${GOOD_TABS.map(([k, label]) => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-gtab="${k}">${esc(k === 'mine' ? `${nation} ${label}` : label)}</button>`).join('')}</div>`;
 }
 
-const buildRowHtml = (s) => buildingRow(s).replace(/<\/div><\/div>$/, `<a class="lk br-go" role="link" tabindex="0" data-open="building" data-args="${args({ building: s.id })}">Open this building ↗</a></div></div>`);
-
-/** sitesHtml(title, ic, sites, build) -> a Producers / Users section of shared building rows; build = { type } adds the Build button. */
-export function sitesHtml(title, ic, sites, build = null, note = '') {
-  const shown = sites.slice(0, 12), lv = sites.reduce((a, s) => a + (s.levels || 0), 0);
-  return `<section class="gd-sec"><h3>${icon(ic, { size: 16 })}${esc(title)}<small>${num(sites.length)} site${sites.length === 1 ? '' : 's'} · ${num(lv)} levels</small>`
-    + (build ? `<button type="button" class="gd-build" data-build-direct="${directArgs(build.type)}" title="Build one level of ${esc(build.name)} in the best state">${icon('crane', { size: 14 })}Build</button>` : '')
-    + `</h3>${shown.length ? `<div class="kr gd-rows" role="table">${shown.map(buildRowHtml).join('')}</div>` : `<p class="gd-dim">${icon('info', { size: 13 })}${esc(note || 'None of your buildings.')}</p>`}`
-    + `${sites.length > shown.length ? `<p class="gd-dim">+${num(sites.length - shown.length)} more: Building Registry lists them all.</p>` : ''}</section>`;
+/** tariffCtl(m) -> { imp, exp, net } for taxTariffHtml, or null when the snapshot has no tariff levels (or it is a service). */
+function tariffCtl(m) {
+  const t = m.tariff; if (!t) return null;
+  return { imp: levelControlHtml(t.m, t.row, 'import'), exp: levelControlHtml(t.m, t.row, 'export'), net: (t.row.impNet ?? 0) + (t.row.expNet ?? 0) };
 }
 
-/** mineHtml(m, d) -> the My market tab. d = { series: { fromWeek, price, supply, demand, stock }, tariff, startYear }. */
+/** soldBoughtHtml(m, hh) -> V3's two columns: Sold by (sell orders, each maker type with + to build) and Bought by (buy orders, Pop Needs, users). */
+export function soldBoughtHtml(m, hh = null) {
+  const r = m.row, f = m.facts, est = (v) => (ok(v) ? `≈${esc(num(v))}` : DASH);
+  const amt = (list, type) => list?.find((x) => x.type === type)?.amount;
+  const typeRow = (t, amount, build) => `<li><span class="gd-bt">${icon(buildingIcon(t.type), { size: 30, label: t.name })}</span>`
+    + `<a class="lk" role="link" tabindex="0" data-open="${t.levels > 0 ? 'building' : 'planner'}" data-args="${args({ type: t.type })}">${esc(t.name)}</a>`
+    + (build && !t.locked ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(t.type)}" title="Build one level of ${esc(t.name)} in the best state">+<sup>${esc(num(t.levels))}</sup></button>` : '<span></span>')
+    + `<b>${est(amount)}</b></li>`;
+  const sellers = m.makers.filter((t) => t.levels > 0 || amt(f?.sold, t.type) > 0);
+  const buyers = m.users.filter((t) => t.levels > 0 || amt(f?.bought, t.type) > 0);
+  // the rows share the order totals above them: what the listed buildings and pops do not account for is one "other" row
+  const sum = (ts, list) => ts.reduce((t, x) => t + (amt(list, x.type) || 0), 0);
+  const bit = (v, tot) => ok(v) && ok(tot) && v > 0.005 * Math.max(1, tot);
+  const sOther = ok(r.supply) ? r.supply - sum(sellers, f?.sold) : null;
+  const other = bit(sOther, r.supply) ? `<li><span class="gd-bt">${icon('plot', { size: 26 })}</span><span title="Sell orders not from the buildings above: subsistence farms selling their surplus, stocks">Other sellers</span><span></span><b>${est(sOther)}</b></li>` : '';
+  const popQ = hh && ok(hh.qty) ? hh.qty : null;
+  const pops = popQ != null ? `<li><span class="gd-bt">${icon('people', { size: 26 })}</span><a class="lk" role="link" tabindex="0" data-open="population" data-args="{}">Pop Needs</a><span></span><b>${est(popQ)}</b></li>` : '';
+  const bOther = ok(r.demand) ? r.demand - (popQ ?? 0) - sum(buyers, f?.bought) : null;
+  const rest = bit(bOther, r.demand) ? `<li><span class="gd-bt">${icon('crate', { size: 26 })}</span><span title="Buy orders not from the pops and buildings above: traders buying to export, the state and its stores">${popQ != null ? 'Other buyers' : 'Pops and other buyers'}</span><span></span><b>${est(bOther)}</b></li>` : '';
+  const col = (h, ord, total, rows, none) => `<div class="gd-col"><h4>${h}</h4><div class="gd-ord"><span>${ord}</span><b>${ok(total) ? esc(num(total)) : DASH}</b></div>`
+    + (rows ? `<ul class="gd-who">${rows}</ul>` : `<p class="gd-dim">${none}</p>`) + `</div>`;
+  return `<div class="gd-sb">${col('Sold by', 'Sell Orders', r.supply, sellers.map((t) => typeRow(t, amt(f?.sold, t.type), true)).join('') + other, `Nothing of yours makes ${esc(m.name)}.`)}`
+    + `${col('Bought by', 'Buy Orders', r.demand, pops + buyers.map((t) => typeRow(t, amt(f?.bought, t.type), false)).join('') + rest, `No one of yours buys ${esc(m.name)}.`)}</div>`;
+}
+
+/** partnersHtml(m, ov) -> Best partners for this good: the dearest states abroad to sell to and the cheapest to buy from (prices overlay). */
+export function partnersHtml(m, ov) {
+  if (!ov) return `<p class="gd-dim">${icon('timer', { size: 13 })}Loading…</p>`;
+  const mine = new Set(m.ownIds ?? []), ref = m.row?.price;
+  const top = topStates(ov, m.stateIds ?? [], 40);
+  const abroad = (l) => l.filter((x) => !mine.has(x.sid)).slice(0, 3);
+  const sell = ok(ref) ? abroad(top.dear).filter((x) => x.v > ref) : [], buy = ok(ref) ? abroad(top.cheap).filter((x) => x.v < ref) : [];
+  const li = (x, verb) => `<li><span>${verb}</span><a class="lk" role="link" tabindex="0" data-open="state" data-args="${args({ state: x.sid, tab: 'markets', good: m.gid })}">${esc(stateName(m.tables, x.sid))}</a><b>${esc(priceText(x.v))}</b><small>${x.v > ref ? '+' : '−'}${esc(pct(Math.abs(x.v / ref - 1)))}</small></li>`;
+  if (!sell.length && !buy.length) return `<p class="gd-dim">No partner pays more or sells for less than your market right now.</p>`;
+  return `<ul class="gd-li gd-part">${sell.map((x) => li(x, 'Sell to')).join('')}${buy.map((x) => li(x, 'Buy from')).join('')}</ul>`;
+}
+
+/** mineHtml(m, d) -> the <Nation> Market tab. d = { series: { price }, world: { ov }, hh }. */
 export function mineHtml(m, d = {}) {
   const r = m.row;
   if (!r) return `<p class="gd-dim">${icon('info', { size: 13 })}Not in your market yet.</p>`;
-  const bal = ok(r.supply) && ok(r.demand) ? r.supply - r.demand : null;
-  const tiles = `<div class="bl-tiles gd-tiles">`
-    + tile('', ok(r.supply) ? esc(num(r.supply)) : DASH, 'sell /wk', 'Offered for sale a week in your states')
-    + tile('', ok(r.demand) ? esc(num(r.demand)) : DASH, 'buy /wk', 'Wanted a week in your states')
-    + tile('', ok(r.stock) ? esc(num(r.stock)) : DASH, 'stocks', `All stocks in your states\n${stockSplit(r)}`)
-    + tile('', coverChip(r.cover), 'weeks of cover', "Weeks all stocks last at this week's orders: under 3 is low, under 1 a shortage is near")
-    + tile(ok(r.exports) && r.exports > 0 ? 'pos' : '', ok(r.exports) ? `${r.exports > 0 ? `${ARROW.up} ` : ''}${esc(num(r.exports))}` : DASH, 'exports /wk', 'Shipped out of your states a week')
-    + tile(ok(r.imports) && r.imports > 0 ? 'gold' : '', ok(r.imports) ? `${r.imports > 0 ? `${ARROW.down} ` : ''}${esc(num(r.imports))}` : DASH, 'imports /wk', 'Shipped into your states a week') + `</div>`;
-  const s = d.series, fw = s?.fromWeek ?? 0, sy = d.startYear ?? 1836;
-  const charts = s ? histChart([{ label: 'price', values: s.price ?? [] }], { fromWeek: fw, startYear: sy, base: r.base, width: 400, height: 84, title: 'Price', fmt: priceText })
-    + histChart([{ label: 'supply', values: s.supply ?? [], color: '#78b4e6' }, { label: 'demand', values: s.demand ?? [], color: '#d9725f' }], { fromWeek: fw, startYear: sy, width: 400, height: 84, title: 'Supply and demand', shared: true, fmt: num })
-    + histChart([{ label: 'stocks', values: s.stock ?? [], color: '#c9a35a' }], { fromWeek: fw, startYear: sy, width: 400, height: 84, title: 'Stocks', fmt: num })
-    : `<p class="gd-dim">${icon('timer', { size: 13 })}Loading the history…</p>`;
-  const tax = d.tariff ? `Tariff ${esc(pct(d.tariff.rate))}` : 'No tariff';
-  const buildable = m.buildType;
-  return hereHtml(m) + `<div class="gd-bal">${icon('scales', { size: 15 })}<span>Balance</span>${balanceBar(r.supply, r.demand, { width: 150 })}${bal != null && bal > 0 && r.glut ? `<span class="gd-flag tn tn-pos">${icon('pallet', { size: 12 })}cheap</span>` : r.short ? `<span class="gd-flag tn tn-neg">${icon('basket', { size: 12 })}short</span>` : ''}</div>`
-    + tiles + `<p class="gd-say">${esc(goodSentence(m.name, r))}</p><section class="gd-sec gd-charts">${charts}</section>`
-    + sitesHtml('Producers', 'building', m.producers, buildable, `Nothing of yours makes ${m.name}.`)
-    + sitesHtml('Users', 'gear-run', m.users, null, `Nothing of yours uses ${m.name}.`)
-    + `<section class="gd-sec"><h3>${icon('flag', { size: 16 })}Taxes and tariffs</h3><div class="gd-acts"><span>${tax}</span>`
-    + `<button type="button" data-act="trade" data-gid="${esc(m.gid)}" title="Tariff exception for ${esc(m.name)}: opens Trade">${icon('tax', { size: 14 })}Tariff exception</button>`
-    + `<button type="button" data-act="ban" data-gid="${esc(m.gid)}" title="Ban exports for 26 weeks">${icon('shield', { size: 14 })}Ban exports</button>`
-    + (m.capId ? `<button type="button" data-act="guarantee" data-gid="${esc(m.gid)}" data-cap="${esc(m.capId)}" title="Guarantee supply at the capital for 26 weeks">${icon('basket', { size: 14 })}Guarantee supply</button>` : '') + `</div></section>`;
+  const box = mktBoxHtml({ title: marketName(m), price: r.price, base: r.base, supply: r.supply, demand: r.demand, explain: r.explain, open: ['market', { good: m.gid }] });
+  const levers = `<div class="gd-acts">` + (r.service ? '' : `<button type="button" data-act="trade" data-gid="${esc(m.gid)}" title="Embargo or tariff steps for ${esc(m.name)}: opens Trade">${icon('tax', { size: 14 })}Embargo</button>`
+    + `<button type="button" data-act="ban" data-gid="${esc(m.gid)}" title="Ban exports for 26 weeks">${icon('shield', { size: 14 })}Ban exports</button>`)
+    + (m.capId && !r.service ? `<button type="button" data-act="guarantee" data-gid="${esc(m.gid)}" data-cap="${esc(m.capId)}" title="Guarantee supply at the capital for 26 weeks">${icon('basket', { size: 14 })}Guarantee supply</button>` : '')
+    + (m.buildType ? `<button type="button" class="gd-build" data-build-direct="${directArgs(m.buildType.type)}" title="Build one level of ${esc(m.buildType.name)} in the best state">${icon('crane', { size: 14 })}Build ${esc(m.buildType.name)}</button>` : '') + `</div>`;
+  return hereHtml(m) + `<div class="gd-mt"><span class="gd-med">${icon(`g-${m.gid}`, { size: 96, label: m.name })}</span><div class="gd-mb">${box}${rankHtml(m.share, m.nid)}</div></div>`
+    + taxTariffHtml(m.duty, tariffCtl(m)) + priceBoxHtml(d.series?.price, r.base, { loading: !d.series, label: `${m.name} price at the capital` }) + levers
+    + vpSec(VP, 'partners', 'Best partners for this good', 'trade', '', partnersHtml(m, d.world?.ov))
+    + soldBoughtHtml(m, d.hh);
 }
 
 /** hereHtml(m) -> "In <state>": the market the page was opened for (from a building's input or output row): its price and why,
@@ -103,45 +123,50 @@ export function hereHtml(m) {
     + `<div class="gd-acts">${build}<button type="button" data-gtab="local">${icon('state', { size: 14 })}Compare your states</button></div></section>`;
 }
 
-/** localHtml(m) -> the Local prices tab: a sortable table, one row per state of yours. */
+const pctBar = (d) => (d == null ? '' : `<span class="gd-pb"><i class="${d > 0 ? 'up' : 'dn'}" style="width:${Math.min(100, Math.abs(d) * 100).toFixed(0)}%"></i></span>`);
+
+/** localHtml(m) -> the Local Prices tab: "Market Price: £X" and a sortable row per state of yours. */
 export function localHtml(m) {
-  const rows = m.local, r = m.row;
-  const head = `<p class="gd-note">Market price at ${esc(m.capName)} <b>${r ? esc(priceText(r.price)) : DASH}</b> · ${num(rows.length)} states${rows.length ? ` · spread ${esc(pct(Math.min(...rows.map((x) => x.off ?? 0))))} … ${esc(pct(Math.max(...rows.map((x) => x.off ?? 0))))}` : ''}</p>`;
-  const cols = [{ key: 'state', label: 'State', sort: true }, { key: 'made', label: 'Made', num: true, sort: true, title: 'Made here a week' }, { key: 'used', label: 'Used', num: true, sort: true, title: 'Used here a week' },
-    { key: 'bal', label: 'Balance', num: true, sort: true, title: 'Made minus used here' }, { key: 'price', label: 'Local £', num: true, sort: true }, { key: 'off', label: 'vs market', num: true, sort: true, title: 'Local price against the market price at the capital' },
-    { key: 'lv', label: 'Makers', num: true, sort: true, title: 'Levels of buildings here that make it' }];
-  const tr = rows.map((x) => ({
-    key: x.sid, cls: x.sid === m.here?.sid ? 'gd-lrow gd-here' : 'gd-lrow', sv: { state: x.name.toLowerCase(), made: x.made ?? null, used: x.used ?? null, bal: x.balance ?? null, price: x.price ?? null, off: x.off ?? null, lv: x.levels },
-    cells: {
-      state: `<b>${esc(x.name)}</b>`, made: ok(x.made) && x.made > 0 ? esc(num(x.made)) : DASH, used: ok(x.used) && x.used > 0 ? esc(num(x.used)) : DASH,
-      bal: ok(x.balance) ? `<span class="${x.balance > 0 ? 'rt-up' : x.balance < 0 ? 'rt-down' : ''}">${x.balance > 0 ? ARROW.up : x.balance < 0 ? ARROW.down : ARROW.flat} ${esc(num(Math.abs(x.balance)))}</span>` : DASH,
-      price: ok(x.price) ? `<span data-explain="${esc(x.explain)}" tabindex="0">${esc(priceText(x.price))}</span>` : DASH,
-      off: !ok(x.off) ? DASH : Math.abs(x.off) < 0.005 ? '· 0%' : `<span class="${x.off > 0 ? 'rt-down' : 'rt-up'}">${x.off > 0 ? ARROW.up : ARROW.down} ${esc(pct(Math.abs(x.off)))}</span>`,
-      lv: x.levels > 0 ? `${icon('building', { size: 13 })}${esc(num(x.levels))}` : DASH,
-    } }));
-  return `${head}<div class="gd-tbl">${table({ cols, rows: tr, sortId: 'good-local', cls: 'gd-lt', empty: 'No states of yours.' })}</div><p class="gd-dim">${icon('map', { size: 13 })}The map shows the same: £ and % from the market price. Hover a state for the lines that make its price.</p>`;
+  const rows = m.local, r = m.row, b = m.buildType;
+  const head = `<div class="gd-mp">Market Price: <b>${r ? esc(priceText(r.price)) : DASH}</b>${icon('coin', { size: 20 })}</div>`;
+  const cols = [{ key: 'state', label: 'State', sort: true }, { key: 'made', label: 'Supply', num: true, sort: true, title: 'Sell orders here a week' }, { key: 'used', label: 'Demand', num: true, sort: true, title: 'Buy orders here a week' },
+    { key: 'bal', label: 'Balance', num: true, sort: true, title: 'Supply minus demand here' }, { key: 'price', label: 'Local Price', num: true, sort: true, title: 'Local price and how far it is from base' },
+    { key: 'lv', label: 'Levels', num: true, sort: true, title: 'Levels of buildings here that make it; + builds one more here' }];
+  const tr = rows.map((x) => {
+    const d = ok(x.price) && ok(x.base) && x.base > 0 ? x.price / x.base - 1 : null;
+    return {
+      key: x.sid, cls: x.sid === m.here?.sid ? 'gd-lrow gd-here' : 'gd-lrow', sv: { state: x.name.toLowerCase(), made: x.made ?? null, used: x.used ?? null, bal: x.balance ?? null, price: x.price ?? null, lv: x.levels },
+      cells: {
+        state: `<b class="gd-sn">${esc(x.name)}</b>`, made: ok(x.made) ? esc(num(x.made)) : DASH, used: ok(x.used) ? esc(num(x.used)) : DASH,
+        bal: ok(x.made) && ok(x.used) ? balanceBar(x.made, x.used, { width: 54 }) : DASH,
+        price: ok(x.price) ? `<span class="gd-lp"><span data-explain="${esc(x.explain)}" tabindex="0">${esc(priceText(x.price))}</span>${d == null ? '' : `<small class="${d > 0.005 ? 'up' : d < -0.005 ? 'dn' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${esc(pct(Math.abs(d)))}</small>`}${pctBar(d)}</span>` : DASH,
+        lv: `<span class="gd-lv"><b>${esc(num(x.levels))}</b>${b ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(b.type, x.sid)}" title="Build one level of ${esc(b.name)} in ${esc(x.name)}">+</button>` : ''}</span>`,
+      } };
+  });
+  return `${head}<div class="gd-tbl">${table({ cols, rows: tr, sortId: 'good-local', cls: 'gd-lt', empty: 'No states of yours.' })}</div>`;
 }
 
-/** usesHtml(m) -> the Uses tab: methods that make it and methods that use it, locked ones greyed with their technology. */
-export function usesHtml(m) {
-  const sec = (role, title, ic) => {
-    const list = m.uses.filter((u) => u.role === role);
-    return `<section class="gd-sec"><h3>${icon(ic, { size: 16 })}${title}<small>${num(list.length)} method${list.length === 1 ? '' : 's'}</small></h3>`
-      + (list.length ? `<ul class="gd-uses">${list.map((u) => `<li class="${u.locked ? 'lk-off' : ''}" ${u.locked ? `title="needs ${esc(u.needs.join(', '))}"` : ''}>${icon(`b-${u.building}`, { size: 24, label: u.buildingName })}`
-        + `<a class="lk" role="link" tabindex="0" data-open="building" data-args="${args({ type: u.building })}">${esc(u.buildingName)}</a><span class="gd-m">${esc(u.methodName)}</span><b>${esc(num(u.qty))}<small>/lvl</small></b>`
-        + (u.locked ? `<span class="gd-lock">${icon('lock', { size: 12 })}${u.needs.map((t) => `<a class="lk" role="link" tabindex="0" data-open="techtree" data-args="${args({ tech: t })}">${esc(t)}</a>`).join(', ')}</span>` : `<span class="gd-n">${num(u.sites)} site${u.sites === 1 ? '' : 's'}</span>`) + `</li>`).join('')}</ul>` : `<p class="gd-dim">${icon('info', { size: 13 })}No building ${role === 'output' ? 'makes' : 'uses'} it.</p>`) + `</section>`;
-  };
-  return sec('output', 'Made by', 'building') + sec('input', 'Used by', 'gear-run') + `<p class="gd-dim">${icon('info', { size: 13 })}Peasants and pops use some goods too; they are not listed here.</p>`;
+/** appsHtml(m) -> the Applications tab: Can be produced by, Production Methods producing <good>, Can be used by. */
+export function appsHtml(m) {
+  const pm = (u) => `<li class="${u.locked ? 'lk-off' : ''}"${u.locked ? ` title="needs ${esc(u.needs.join(', '))}"` : ''}>${icon(buildingIcon(u.building), { size: 22, label: u.buildingName })}`
+    + `${u.sites > 0 ? `<b>${esc(num(u.sites))}</b>` : ''}<span>${esc(u.methodName)}</span><small>${esc(u.buildingName)} · ${esc(num(u.qty))}/lvl</small>`
+    + (u.locked ? `<span class="gd-lock">${icon('lock', { size: 12 })}${u.needs.map((t) => `<a class="lk" role="link" tabindex="0" data-open="techtree" data-args="${args({ tech: t })}">${esc(m.tables?.techs?.rows?.find((r) => r.id === t)?.name ?? t)}</a>`).join(', ')}</span>` : '') + `</li>`;
+  const { active, idle } = m.methods;
+  const pms = (active.length ? `<ul class="gd-pm">${active.map(pm).join('')}</ul>` : '')
+    + (idle.length ? `<div class="gd-sub2">Not currently active</div><ul class="gd-pm">${idle.map(pm).join('')}</ul>` : '');
+  return `<div class="gd-band">Can be produced by</div>${producingHtml(m.name, m.makers, { build: true, label: '' })}`
+    + vpSec(VP, 'pms', `Production Methods producing ${esc(m.name)}`, 'gear-run', '', pms || `<p class="gd-dim">No production method makes it.</p>`)
+    + `<div class="gd-band">Can be used by</div>${m.users.length ? producingHtml(m.name, m.users, { build: true, label: '' }) : ''}${consumedHtml(m.needs)}`;
 }
 
-/** worldHtml(m, w) -> the World tab. w = { ov (overlay prices reply), abroad (overseas rows) }. */
+/** worldHtml(m, w) -> the World Market tab. w = { ov (overlay prices reply), abroad (overseas rows) }. */
 export function worldHtml(m, w = {}) {
-  const ov = w.ov, h = ov?.header ?? {};
+  const ov = w.ov, h = ov?.header ?? {}, med = h.median ?? ov?.median, wo = m.world ?? {};
   const top = ov ? topStates(ov, m.stateIds ?? []) : null;
   const li = (x) => `<li><span>${esc(stateName(m.tables, m.stateIds?.[x.s]) || m.stateIds?.[x.s])}</span><b>${esc(priceText(x.v))}</b></li>`;
-  return `<div class="bl-tiles gd-tiles">${tile('', ok(h.median) ? esc(priceText(h.median)) : DASH, 'continent median', 'Median price among the states with a market for it')}`
-    + tile('', ok(h.spread) ? `${esc(num(h.spread, 1))}×` : DASH, 'spread', 'Dearest state ÷ cheapest state')
-    + tile('', ok(m.row?.price) && ok(h.median) && h.median > 0 ? `${m.row.price >= h.median ? ARROW.up : ARROW.down} ${esc(pct(Math.abs(m.row.price / h.median - 1)))}` : DASH, 'you vs median', 'Your capital against the continent median') + `</div>`
+  return `<div class="gd-mt"><span class="gd-med">${icon(`g-${m.gid}`, { size: 96, label: m.name })}</span><div class="gd-mb">`
+    + mktBoxHtml({ title: 'World Market', price: ok(med) ? med : null, base: m.row?.base, supply: wo.supply, demand: wo.demand })
+    + rankHtml(m.share, m.nid) + (ok(h.spread) ? `<div class="gd-dim">Dearest state ÷ cheapest: ${esc(num(h.spread, 1))}×</div>` : '') + `</div></div>`
     + (top ? `<div class="gd-two"><section class="gd-sec"><h3>${icon('trend', { size: 16 })}Dearest states</h3><ul class="gd-li">${top.dear.map(li).join('') || `<li class="gd-dim">${DASH}</li>`}</ul></section>`
       + `<section class="gd-sec"><h3>${icon('trend', { size: 16 })}Cheapest states</h3><ul class="gd-li">${top.cheap.map(li).join('') || `<li class="gd-dim">${DASH}</li>`}</ul></section></div>` : `<p class="gd-dim">${icon('timer', { size: 13 })}Loading…</p>`)
     + (w.abroad ? abroadHtml(w.abroad, m.gid) : '');
@@ -157,50 +182,75 @@ export function hereOf(local, state) {
 
 /** goodModel(store, tables, me, gid, state?) -> everything the page draws that comes from the snapshot (pure). */
 export function goodModel(store, tables, me, gid, state = null) {
-  const ids = store.static?.ids ?? {}, cap = capitalOf(store, me), capId = ids.states?.[cap];
+  const ids = store.static?.ids ?? {}, cap = capitalOf(store, me), capId = ids.states?.[cap], nid = ids.nations?.[me];
   const row = goodMarketRow(store, tables, me, gid);
   const local = localRows(store, tables, me, gid);
   const uses = usesRows(store, tables, me, gid);
   const mk = uses.filter((u) => u.role === 'output' && !u.locked).sort((a, b) => b.sites - a.sites)[0];
-  const typeOf = new Map(); for (const u of uses) typeOf.set(u.building, u.buildingName);
-  return { gid, name: goodName(tables, gid), row, share: worldShare(store, me, gid), cap, capId, capName: stateName(tables, capId), stateIds: ids.states ?? [], tables,
-    local, producers: producerSites(store, tables, me, gid, 'output'), users: producerSites(store, tables, me, gid, 'input'), uses,
+  let tariff = null;
+  if (row && !row.service) { const tm = tariffModel(store, tables, me), tr = tm?.goods.find((x) => x.gid === gid); if (tr) tariff = { m: tm, row: tr }; }
+  return { gid, name: goodName(tables, gid), row, share: worldShare(store, me, gid), cap, capId, capName: stateName(tables, capId), stateIds: ids.states ?? [], tables, nid,
+    nationName: tables?.nations?.rows?.find((n) => n.id === nid)?.name ?? 'Your', ownIds: ownStates(store, me).map((s) => ids.states?.[s]),
+    local, uses, makers: typeRows(store, tables, me, gid, 'output'), users: typeRows(store, tables, me, gid, 'input'), methods: methodRows(store, tables, me, gid),
+    needs: needsOf(tables, gid), duty: row?.service ? null : dutyOf(store, me, gid), tariff, world: worldOrders(store, gid),
+    facts: row && !row.service ? goodFacts(store, tables, me, gid) : null,
     buildType: mk ? { type: mk.building, name: mk.buildingName } : null, ...hereOf(local, state) };
 }
 
 export function goodHtml(m, ui = UI, d = {}) {
   if (!m.row) return `<section class="gd kr"><p class="gd-dim">${icon('info', { size: 13 })}This good is not in the market yet.</p></section>`;
-  const body = ui.tab === 'local' ? localHtml(m) : ui.tab === 'uses' ? usesHtml(m) : ui.tab === 'world' ? worldHtml(m, d.world) : mineHtml(m, d);
-  return `<section class="gd kr" data-screen="good">${headerHtml(m)}${tabsHtml(ui.tab)}<div class="gd-body">${body}</div></section>`;
+  const tab = ui.tab === 'uses' ? 'apps' : ui.tab;
+  const body = tab === 'local' ? localHtml(m) : tab === 'apps' ? appsHtml(m) : tab === 'world' ? worldHtml(m, d.world) : mineHtml(m, d);
+  return `<section class="gd gx kr" data-screen="good">${headerHtml(m)}${tabsHtml(tab, m.nationName)}<div class="gd-body">${body}</div></section>`;
 }
 
-export const GOOD_CSS = KIT_CSS + `
-.gd { display: grid; gap: 8px; container-type: inline-size; }
-.gd-head { display: grid; grid-template-columns: 68px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 4px; background: linear-gradient(180deg, #34424c, #232d34); border: 1px solid #6f603866; }
-.gd-art .ic { filter: drop-shadow(0 2px 3px #000c); } .gd-id h2 { margin: 0; font: 700 20px var(--title); font-variant: small-caps; letter-spacing: .04em; color: var(--gold-hi); }
-.gd-chips { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; color: var(--dim); }
-.gd-cat { display: inline-flex; gap: 4px; align-items: center; padding: 0 7px; border-radius: 9px; border: 1px solid var(--gc, #6f6038); color: #f1e6c8; text-transform: capitalize; }
-.gd-rank { display: inline-flex; gap: 4px; align-items: center; }
-.gd-price { display: grid; justify-items: end; gap: 2px; } .gd-price small { color: var(--dim); font-size: 11px; text-align: right; } .gd-price .pc { font-size: 15px; }
-.gd-tabs { margin: 0; } .gd-tabs button { display: inline-flex; gap: 5px; align-items: center; }
+export const GOOD_CSS = KIT_CSS + GX_CSS + `
+.gd { display: grid; gap: 8px; container-type: inline-size; font-size: 14px; }
+.gd-head { position: relative; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 8px 40px; border-radius: 4px; text-align: center;
+  background: linear-gradient(180deg, #3f5f7f, #24384c); border: 2px solid #b39a5c; box-shadow: inset 0 0 0 1px #000, 0 2px 6px #000a; }
+.gd-id { display: grid; justify-items: center; gap: 2px; } .gd-id h2 { margin: 0; font: 700 26px var(--title); font-variant: small-caps; letter-spacing: .05em; color: #f4ecd6; text-shadow: 0 2px 3px #000; }
+.gd-sub { display: block; font-size: 16px; line-height: 1.5; color: #e7dcc0; } .gd-sub .gx-go { vertical-align: middle; margin-left: 6px; } .gd-sub b { color: var(--gold-hi); font-weight: 600; } .gd-at { color: var(--dim); font-size: 12px; }
+.gd-star { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 17px; color: var(--dim); }
+.gd-star.on { color: var(--gold-hi); }
+.gd-tabs { margin: 0; display: grid !important; grid-template-columns: repeat(4, 1fr); } .gd-tabs button { justify-content: center; font-size: 14px; }
 .gd-body { display: grid; gap: 8px; align-content: start; }
-.gd-bal { display: flex; gap: 8px; align-items: center; } .gd-bal > span:nth-child(2) { color: var(--dim); } .gd-flag { display: inline-flex; gap: 3px; align-items: center; padding: 0 7px; border-radius: 9px; border: 1px solid var(--tc, #888); color: var(--tc, #ddd); font-size: 12px; }
-.gd-tiles { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); margin: 0; }
+.gd-mt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.gd-med { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #4a2f55, #1c1222 75%); border: 4px solid #5c4a24; box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--gold-lo), 0 6px 14px #000c; }
+.gd-mb { display: grid; gap: 8px; }
 .gd-say { margin: 0; padding: 6px 8px; border-left: 3px solid var(--gold-lo); background: #ffffff0a; border-radius: 0 3px 3px 0; }
 .gd-sec { display: grid; gap: 5px; } .gd-sec h3 { display: flex; gap: 6px; align-items: center; margin: 0; padding: 4px 6px; font: 700 14px var(--title); font-variant: small-caps; color: var(--gold-hi); background: linear-gradient(90deg, #4a3a18, #2a2310); border: 1px solid var(--gold-lo); border-radius: 3px; }
-.gd-sec h3 small { margin-left: auto; font: 11px var(--serif); color: var(--dim); } .gd-sec h3 .gd-build { margin-left: 8px; display: inline-flex; gap: 4px; align-items: center; min-height: 22px; padding: 0 8px; font-size: 12px; }
-.gd-charts { gap: 8px; } .gd-dim, .gd-note { margin: 0; color: var(--dim); font-size: 12px; } .gd-note b { color: #f1e6c8; }
-.gd-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .gd-acts > span { color: var(--dim); } .gd-acts button { display: inline-flex; gap: 4px; align-items: center; min-height: 24px; padding: 0 8px; font-size: 12px; }
-.gd-rows .br { cursor: pointer; } .br-go { display: inline-block; margin-top: 4px; font-size: 12px; }
-.gd-tbl { overflow: auto; } table.gd-lt { width: 100%; border-spacing: 0 2px; font-size: 12.5px; } table.gd-lt th { padding: 3px 5px; font: 600 11px var(--serif); color: var(--dim); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--gold-lo); cursor: pointer; }
-table.gd-lt th.n, table.gd-lt td.n { text-align: right; } table.gd-lt td { padding: 3px 5px; height: 28px; background: var(--row, #2a343b); font-variant-numeric: tabular-nums; } table.gd-lt tr.gd-lrow { cursor: pointer; } table.gd-lt tr.gd-lrow:hover td { background: var(--row-hi, #35424b); }
-table.gd-lt .rt-up { color: var(--pos); } table.gd-lt .rt-down { color: var(--neg); }
-.gd-uses, .gd-li { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; } .gd-uses li { display: grid; grid-template-columns: 26px minmax(0, 1.3fr) minmax(0, 1fr) 56px auto; gap: 6px; align-items: center; padding: 3px 6px; background: var(--row, #2a343b); border-radius: 3px; }
-.gd-uses li.lk-off { opacity: .5; filter: grayscale(.5); } .gd-uses .gd-m, .gd-uses small, .gd-n { color: var(--dim); font-size: 12px; } .gd-uses b { text-align: right; } .gd-lock { display: inline-flex; gap: 3px; align-items: center; font-size: 11.5px; }
+.gd-sec h3 small { margin-left: auto; font: 11px var(--serif); color: var(--dim); }
+.gd-dim { margin: 0; color: var(--dim); font-size: 12.5px; }
+.gd-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .gd-acts button { display: inline-flex; gap: 4px; align-items: center; min-height: 26px; padding: 0 8px; font-size: 12.5px; }
+.gd-sb { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.gd-col { background: #0000002a; min-width: 0; } .gd-col h4 { margin: 0; padding: 5px; text-align: center; font: 18px var(--serif); color: #c9bfa5; background: linear-gradient(180deg, #3d4e5a, #2f3c45); border-bottom: 2px solid #6f6038; }
+.gd-ord { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 17px; color: #e7a85b; border-bottom: 1px solid #ffffff14; } .gd-ord b { color: #f4ecd6; }
+.gd-who { list-style: none; margin: 0; padding: 0; } .gd-who li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 3px 8px; border-bottom: 1px solid #ffffff10; }
+.gd-who li > b { font-weight: 600; } .gd-who .lk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-bt { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 3px; background: #00000045; box-shadow: inset 0 0 0 1px #6f603866; }
+.gd-plus { position: relative; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-weight: 700; font-size: 16px; line-height: 1; }
+.gd-plus sup { position: absolute; top: -9px; right: -12px; font-size: 11px; color: var(--pos); font-weight: 600; }
+.gd-part li { display: grid !important; grid-template-columns: 70px 1fr auto 52px; gap: 6px; } .gd-part small { color: var(--dim); text-align: right; }
+.gd-mp { text-align: center; font: 22px var(--serif); color: #e7a85b; display: flex; gap: 8px; justify-content: center; align-items: center; } .gd-mp b { color: #f4ecd6; }
+.gd-tbl { overflow: auto; } table.gd-lt { width: 100%; border-spacing: 0 3px; font-size: 13px; }
+table.gd-lt th { padding: 4px 5px; font: 600 12px var(--serif); color: #e7dcc0; text-align: left; white-space: nowrap; background: linear-gradient(180deg, #3d4e5a, #2f3c45); cursor: pointer; }
+table.gd-lt th.n, table.gd-lt td.n { text-align: right; } table.gd-lt td { padding: 3px 5px; height: 34px; background: linear-gradient(180deg, #3a4954, #2c363e); font-variant-numeric: tabular-nums; }
+table.gd-lt td:first-child { background: linear-gradient(180deg, #3e5e8a, #2a4466); } .gd-sn { font-weight: 500; color: #e7e2d4; }
+table.gd-lt tr.gd-lrow { cursor: pointer; } table.gd-lt tr.gd-lrow:hover td { filter: brightness(1.15); }
+table.gd-lt tr.gd-here td { box-shadow: inset 0 2px 0 var(--gold), inset 0 -2px 0 var(--gold); }
+.gd-lp { display: inline-grid; grid-template-columns: auto auto; gap: 0 6px; justify-items: end; align-items: center; } .gd-lp small.up { color: var(--neg); } .gd-lp small.dn { color: var(--pos); }
+.gd-pb { grid-column: 1 / -1; width: 80px; height: 5px; background: #00000080; border-radius: 3px; overflow: hidden; } .gd-pb i { display: block; height: 100%; } .gd-pb i.up { background: #e79a4b; } .gd-pb i.dn { background: #5fb0d8; }
+.gd-lv { display: inline-flex; gap: 6px; align-items: center; } .gd-lv .gd-plus { width: 22px; height: 22px; font-size: 14px; }
+.gd-band { margin: 2px 0; padding: 4px; text-align: center; font: 17px var(--serif); color: #c9bfa5; background: linear-gradient(180deg, #3d4e5a, #2f3c45); border-bottom: 2px solid #6f6038; }
+.gd-sub2 { padding: 3px 6px; color: var(--dim); font-size: 13px; border-top: 1px solid #ffffff14; }
+.gd-pm { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.gd-pm li { display: grid; grid-template-columns: 26px auto minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 4px 8px; border-radius: 3px; background: linear-gradient(180deg, #3a4954, #2c363e); }
+.gd-pm li > b { color: #f4ecd6; } .gd-pm li > small { color: var(--dim); font-size: 11.5px; } .gd-pm li.lk-off { opacity: .6; }
+.gd-pm li:not(:has(b)) { grid-template-columns: 26px minmax(0, 1fr) auto; } .gd-lock { grid-column: 1 / -1; display: inline-flex; gap: 3px; align-items: center; font-size: 11.5px; }
 .gd-here-sec { padding: 6px; border: 1px solid var(--gold-lo); border-radius: 4px; background: #ffffff06; } .gd-here-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .gd-here-row .pc { font-size: 15px; }
 .gd-ends li { gap: 6px; } .gd-ends li span { color: var(--dim); flex: 1; } .gd-ends small { color: var(--dim); } .gd-ends em { font-style: normal; min-width: 48px; text-align: right; }
-table.gd-lt tr.gd-here td { background: #4a3a18; } table.gd-lt tr.gd-here td:first-child { box-shadow: inset 3px 0 var(--gold); }
-.gd-li li { display: flex; justify-content: space-between; padding: 3px 6px; background: var(--row, #2a343b); border-radius: 3px; } .gd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gd-li { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; } .gd-li li { display: flex; justify-content: space-between; gap: 6px; padding: 3px 6px; background: var(--row, #2a343b); border-radius: 3px; } .gd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gd .gx-tiles .gx-tile { cursor: pointer; }
 `;
 
 function injectCss() {
@@ -210,7 +260,7 @@ function injectCss() {
 
 /** createGoodPane() -> { mount(el, ctx), update(snap, ctx), unmount(), setGood(gid) }; one instance per mounted pane. */
 export function createGoodPane() {
-  let el = null, ctx = null, gid = null, at = null, data = null, busy = null, unHc = null, unRows = null;
+  let el = null, ctx = null, gid = null, at = null, data = null, busy = null, unVp = null;
 
   async function fetchData(force = false) {
     if (!el || !gid) return;
@@ -218,49 +268,46 @@ export function createGoodPane() {
     if (!force && data?.gid === gid && wk - (data.week ?? -99) < 4) return;
     const t = busy = {}, g = gid;
     const ids = store.static?.ids ?? {}, gi = ids.goods?.indexOf(g) ?? -1, nG = ids.goods?.length ?? 0, cap = capitalOf(store, ctx.me);
-    const own = ownStates(store, ctx.me).map((s) => s * nG + gi);
     const safe = (p) => p.catch(() => null);
-    const [sp, ss, sd, ov, tar, abroad, sk] = await Promise.all([
-      safe(seriesOf(ctx, 'price', cap * nG + gi)), safe(seriesOf(ctx, 'supply', own)), safe(seriesOf(ctx, 'demand', own)),
+    const [sp, ov, abroad, hh] = await Promise.all([
+      gi < 0 ? null : safe(ctx.detail('series', null, { field: 'price', indices: [cap * nG + gi], weeks: 52 })),
       safe(ctx.detail('overlay', 'prices', { good: g, ref: 'median' })),
-      ctx.meId ? safe(ctx.detail('explain', `tariff:${ctx.meId}:${g}`)) : Promise.resolve(null),
       safe(ctx.detail('overseasPrices', null, { good: g })),
-      safe(seriesOf(ctx, 'stockAll', own)),
+      safe(ctx.detail('hhbuy', null, { good: g })),
     ]);
     if (busy !== t || g !== gid) return;
-    const rate = tar?.lines?.find((l) => l.key === 'level')?.value;
-    data = { gid: g, week: wk, startYear: store.static?.startYear ?? 1836,
-      series: sp ? { fromWeek: sp.fromWeek, price: sp.values?.[0] ?? [], supply: sumSeries(ss?.values ?? []), demand: sumSeries(sd?.values ?? []), stock: sumSeries(sk?.values ?? []) } : null,
-      tariff: ok(rate) ? { rate } : null, world: { ov, abroad: Array.isArray(abroad) ? abroad : null } };
+    data = { gid: g, week: wk, series: sp ? { fromWeek: sp.fromWeek, price: sp.values?.[0] ?? [] } : null,
+      hh: hh?.rows ? hh : null, world: { ov, abroad: Array.isArray(abroad) ? abroad : null } };
     busy = null; draw();
   }
 
   function draw() {
     if (!el || !ctx.store.snap || !gid) return;
-    const open = [...el.querySelectorAll('.br-open')].map((b) => b.dataset.bid);
     const top = el.scrollTop;
     const m = goodModel(ctx.store, ctx.tables, ctx.me, gid, at);
+    m.pinned = priceWatches().some((w) => w.good === gid);
     el.innerHTML = goodHtml(m, UI, data?.gid === gid ? data : {});
-    for (const b of el.querySelectorAll('.br')) if (open.includes(b.dataset.bid)) { b.classList.add('br-open'); b.setAttribute('aria-expanded', 'true'); }
     el.scrollTop = top;
   }
 
   const click = (e) => {
+    if (e.target.closest('[data-watch],[data-unwatch]')) { setTimeout(draw, 0); return; }   // watch.js stores the pin; redraw the star
     const t = e.target.closest('[data-gtab]');
     if (t) { UI.tab = t.dataset.gtab; draw(); return; }
+    const lv = e.target.closest('[data-lvl]');
+    if (lv) { if (!lv.disabled && lv.getAttribute('aria-pressed') !== 'true') levelFlow(ctx, { good: lv.dataset.good, dir: lv.dataset.dir, level: Number(lv.dataset.lvl) }); return; }
     const a = e.target.closest('[data-act]');
     if (a) { goodCardAction(ctx, a.dataset.act, { gid: a.dataset.gid, capId: a.dataset.cap }); return; }
     const row = e.target.closest('tr.gd-lrow');   // click anywhere on a state row: find the state on the map
     if (row && !e.target.closest('a, button, [data-explain]')) ctx.bus?.emit('select', { type: 'state', id: row.dataset.key });
   };
 
-  // Right-click: a building row or link opens that building; anywhere else, the buildings that make the good (the Buildings panel at
+  // Right-click: a building link opens that building type; anywhere else, the buildings that make the good (the Buildings panel at
   // that type), or Construction for it when you have none yet (it names the technology a locked one waits on).
   const menu = (e) => {
     if (!gid) return;
     e.preventDefault();
-    const row = e.target.closest('.br[data-bid]'), lk = e.target.closest('[data-open="building"][data-args]');
-    if (row) { ctx.open('building', { building: row.dataset.bid }); return; }
+    const lk = e.target.closest('[data-open="building"][data-args]');
     if (lk) { ctx.open('building', JSON.parse(lk.dataset.args)); return; }
     const t = makerType(ctx.store, ctx.tables, ctx.me, gid);
     if (t) ctx.open(t.sites > 0 ? 'building' : 'planner', { type: t.type });   // none yet: Construction, which names a missing tech
@@ -268,20 +315,25 @@ export function createGoodPane() {
 
   return {
     mount(target, context) {
-      el = target; ctx = context; injectCss(); data = null; busy = null;
+      el = target; ctx = context; injectCss(); vpCss('vp-css'); data = null; busy = null;
       gid = ctx.args?.good ?? null; at = ctx.args?.state ?? null;
       el.addEventListener('click', click); el.addEventListener('contextmenu', menu);
-      unHc = bindHistCharts(el); unRows = bindBuildRows(el, (id) => ctx.open('building', { building: id }));
+      unVp = vpBind(el, VP, draw);
       if (ctx.store.snap) { draw(); fetchData(true); }
     },
     setGood(g) { if (g === gid) return; gid = g; at = null; data = null; draw(); fetchData(true); },
-    update(snap, context) { if (!el) return; ctx = { ...ctx, ...context }; if (context?.args?.good && context.args.good !== gid) { gid = context.args.good; data = null; } if (context?.args) at = context.args.state ?? null; draw(); fetchData(false); },
+    update(snap, context) {
+      if (!el) return; ctx = { ...ctx, ...context };
+      if (context?.args?.good && context.args.good !== gid) { gid = context.args.good; data = null; }
+      if (context?.args) at = context.args.state ?? null;
+      draw(); fetchData(false);
+    },
     unmount() {
       if (!el) return;
-      el.removeEventListener('click', click); el.removeEventListener('contextmenu', menu); unHc?.(); unRows?.(); el.innerHTML = ''; el = null; busy = null; data = null;
+      el.removeEventListener('click', click); el.removeEventListener('contextmenu', menu); unVp?.(); el.innerHTML = ''; el = null; busy = null; data = null;
     },
     captureVisit() { return { tab: UI.tab }; },
-    restoreVisit(v) { if (v?.tab) UI.tab = v.tab; },
+    restoreVisit(v) { if (v?.tab) UI.tab = v.tab === 'uses' ? 'apps' : v.tab; },
   };
 }
 

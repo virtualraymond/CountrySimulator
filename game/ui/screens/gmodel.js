@@ -8,6 +8,11 @@
 //   makerType(store, tables, me, gid) -> { type, name, sites, locked } | null   the building type that makes it: most of your buildings, else the first open one
 //   sumSeries(values) -> [number|null]   week-by-week sum of several state series
 //   goodMarketRow(store, tables, me, gid) -> the Market table's row for the good (marketModel), or null
+//   worldOrders(store, gid) -> { supply, demand }   sell and buy orders summed over every state's market, all nations (V3 World Market box)
+//   needsOf(tables, gid) -> [{ id, name, from, to }]   the pop needs whose basket holds the good, from the first to the last standard of living that buys it
+//   typeRows(store, tables, me, gid, role) -> [{ type, name, levels, sites, locked, needs }]   building types whose method makes ('output') or uses it, with your levels
+//   methodRows(store, tables, me, gid) -> { active: [row], idle: [row] }   production methods making it: the ones your buildings run (with counts), then the rest
+//   dutyOf(store, me, gid) -> number | null   your consumption tax rate on the good (A.dutyRate), null when the snapshot has none
 
 import { ok } from '../kit/fmt.js';
 import { marketModel, ownStates, capitalOf } from './market.js';
@@ -64,7 +69,7 @@ export function localRows(store, tables, me, gid) {
     const made = A.made?.[k] ?? A.supply?.[k], used = A.used?.[k] ?? A.demand?.[k];
     const none = !(((A.supply?.[k] ?? 0) + (A.demand?.[k] ?? 0)) > 0) && !(price > 0);
     return { s, sid, name: tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid, mine: true, made, used,
-      balance: ok(made) && ok(used) ? made - used : null, price: none ? null : price,
+      balance: ok(made) && ok(used) ? made - used : null, price: none ? null : price, base: A.goodsLocalBase?.[k] ?? store.static?.goodsBase?.[g] ?? null,
       off: ok(price) && ok(ref) && ref > 0 ? price / ref - 1 : null, levels: maker.get(s) ?? 0, explain: `price:${sid}:${gid}` };
   });
 }
@@ -126,4 +131,45 @@ export function sumSeries(values) {
     for (const v of values) if (ok(v?.[i])) { t += v[i]; any = true; }
     return any ? t : null;
   });
+}
+
+export function worldOrders(store, gid) {
+  const A = store?.snap?.arrays ?? {}, g = goodIdx(store, gid), nG = store?.static?.ids?.goods?.length ?? 0, nS = store?.static?.stateNation?.length ?? 0;
+  if (g < 0 || !A.supply || !A.demand) return { supply: null, demand: null };
+  let supply = 0, demand = 0;
+  for (let s = 0; s < nS; s++) { supply += A.supply[s * nG + g] || 0; demand += A.demand[s * nG + g] || 0; }
+  return { supply, demand };
+}
+
+const STANDARDS = [['subsistence', 'Subsistence'], ['basic', 'Basic'], ['comfortable', 'Comfortable'], ['prosperous', 'Prosperous']];
+export function needsOf(tables, gid) {
+  return (tables?.needs?.rows ?? []).filter((n) => n.goods?.some((x) => x.good === gid)).map((n) => {
+    const on = STANDARDS.filter(([k]) => n.basket?.[k] > 0).map(([, w]) => w);
+    return { id: n.id, name: n.name, from: on[0] ?? null, to: on[on.length - 1] ?? null };
+  });
+}
+
+export function typeRows(store, tables, me, gid, role = 'output') {
+  const lv = new Map();
+  for (const s of producerSites(store, tables, me, gid, role)) lv.set(s.type, (lv.get(s.type) ?? 0) + (s.levels || 0));
+  const by = new Map();
+  for (const u of usesRows(store, tables, me, gid)) {
+    if (u.role !== role) continue;
+    const t = by.get(u.building) ?? { type: u.building, name: u.buildingName, levels: lv.get(u.building) ?? 0, sites: 0, locked: true, needs: u.needs };
+    t.sites += u.sites;
+    if (!u.locked) { t.locked = false; t.needs = []; }
+    by.set(u.building, t);
+  }
+  return [...by.values()].sort((a, b) => b.levels - a.levels || Number(a.locked) - Number(b.locked) || a.name.localeCompare(b.name));
+}
+
+export function methodRows(store, tables, me, gid) {
+  const out = usesRows(store, tables, me, gid).filter((u) => u.role === 'output');
+  return { active: out.filter((u) => u.sites > 0).sort((a, b) => b.sites - a.sites), idle: out.filter((u) => !(u.sites > 0)) };
+}
+
+export function dutyOf(store, me, gid) {
+  const A = store?.snap?.arrays ?? {}, g = goodIdx(store, gid), nG = store?.static?.ids?.goods?.length ?? 0;
+  const v = g >= 0 ? A.dutyRate?.[me * nG + g] : undefined;
+  return ok(v) ? v : null;
 }

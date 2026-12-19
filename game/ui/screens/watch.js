@@ -9,7 +9,10 @@
 //   readWatch(w, env) -> { label, v, unit, open, missing }
 //   tripped(w, v) -> true | false          (no condition or no value -> false)
 //   watchHtml(rows, { adding }) -> HTML    (pure; tests)
-//   addWatch(list, w) -> list              (no duplicates; at most MAX_WATCH)
+//   addWatch(list, w) -> list              (no duplicates; at most MAX_GOODS pinned goods and MAX_WATCH other rows)
+//   dropGood(list, gid) -> list             (unpins a good: [data-unwatch] anywhere, the Goods section's star)
+//   priceWatches() -> [w]                    the pinned goods (kind 'price'): the outliner's Goods section (olgoods.js) shows them,
+//                                            so this section lists only the other kinds; a change emits bus 'watch'
 
 import { esc, attrs } from '../kit/html.js';
 import { icon } from '../kit/icons.js';
@@ -17,6 +20,7 @@ import { money, num, pct } from '../kit/fmt.js';
 
 export const id = 'watch';
 export const MAX_WATCH = 8;
+export const MAX_GOODS = 24;
 const KEY = 'lon.watch.v1';
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -67,8 +71,12 @@ export const sameWatch = (a, b) => a.kind === b.kind && a.good === b.good && a.s
 export function addWatch(list, w) {
   if (!KINDS[w?.kind] || list.some((x) => sameWatch(x, w))) return list;
   const cond = w.cond ?? KINDS[w.kind].def ?? null;
-  return [...list, { ...w, cond: cond ? { ...cond } : null }].slice(-MAX_WATCH);
+  const next = [...list, { ...w, cond: cond ? { ...cond } : null }], isGood = (x) => x.kind === 'price';
+  const same = next.filter((x) => isGood(x) === isGood(w));
+  return same.length > (isGood(w) ? MAX_GOODS : MAX_WATCH) ? next.filter((x) => x !== same[0]) : next;
 }
+
+export const dropGood = (list, gid) => list.filter((x) => !(x.kind === 'price' && x.good === gid));
 
 export function readWatch(w, env) {
   const K = KINDS[w.kind];
@@ -144,6 +152,9 @@ const key = () => `${KEY}:${C?.meId ?? C?.me ?? 0}`;
 // nation's watches stayed on screen)
 let loadedKey = null;
 function load() { loadedKey = key(); try { list = JSON.parse(globalThis.localStorage?.getItem(loadedKey) ?? '[]') ?? []; } catch { list = []; } }
+export const priceWatches = () => list.filter((w) => w.kind === 'price');
+export const watchesOf = () => list;
+export function setGoodCond(gid, cond) { for (const w of list) if (w.kind === 'price' && w.good === gid) w.cond = cond; save(); C?.bus?.emit('watch', {}); }
 function save() { try { globalThis.localStorage?.setItem(key(), JSON.stringify(list)); } catch { /* private mode */ } }
 /** isWatched(w) -> whether the Outliner holds this watch now; unwatch(w) takes it out (the right-click menu's Pin / Unpin, ui/kit/ctxmenu.js). */
 export function isWatched(w) { if (C && key() !== loadedKey) load(); return list.some((x) => sameWatch(x, w)); }
@@ -159,15 +170,15 @@ function env(snap) { return { snap: snap ?? C.store.snap, store: C.store, tables
 function draw(snap) {
   if (!el) return;
   const e = env(snap);
-  const rows = list.map((w, i) => { const r = readWatch(w, e); return { w, r, hit: tripped(w, r.v), i }; });
-  for (const x of rows) {   // a condition that turns true: one notice; it re-arms once false again
+  const all = list.map((w, i) => { const r = readWatch(w, e); return { w, r, hit: tripped(w, r.v), i }; });
+  for (const x of all) {   // a condition that turns true: one notice; it re-arms once false again
     const k = JSON.stringify([x.w.kind, x.w.good, x.w.state, x.w.building]);
     if (x.hit && !hits.has(k)) { hits.add(k); C.bus?.emit('notice', { tone: 'bad', icon: 'warning', text: `${x.r.label}: ${fmt(x.r.v, x.r.unit)}, ${x.w.cond.op} your alert at ${fmt(x.w.cond.v, x.r.unit)}` }); }
     if (!x.hit) hits.delete(k);
   }
   const focus = document.activeElement && el.contains(document.activeElement) ? document.activeElement : null;
   if (focus && focus.matches('input, select')) return;   // do not redraw under a field the player is editing
-  el.innerHTML = watchHtml(rows, { adding, open: openRow });
+  el.innerHTML = watchHtml(all.filter((x) => x.w.kind !== 'price'), { adding, open: openRow });   // pinned goods: the Goods section
 }
 
 export function mount(target, ctx) {
@@ -175,14 +186,25 @@ export function mount(target, ctx) {
   if (!document.getElementById('watch-css')) { const s = document.createElement('style'); s.id = 'watch-css'; s.textContent = CSS; document.head.append(s); }
   load();
   const onDoc = (e) => {   // a [data-watch] button anywhere (good card, building page, the + menu here)
+    const u = e.target.closest('[data-unwatch]');
+    if (u) {
+      e.stopPropagation();
+      const g = JSON.parse(u.dataset.unwatch).good;
+      list = dropGood(list, g); save(); openRow = -1;
+      C.bus?.emit('notice', { tone: 'good', icon: 'pin', text: `Unpinned from the Outliner: ${rowName(C.tables, 'goods', g)}` });
+      C.bus?.emit('watch', {});
+      draw();
+      return;
+    }
     const b = e.target.closest('[data-watch]');
     if (!b) return;
     e.stopPropagation();
     const w = JSON.parse(b.dataset.watch);
-    const before = list.length;
+    const had = list.some((x) => sameWatch(x, w));
     list = addWatch(list, w); save();
     adding = false;
-    C.bus?.emit('notice', { tone: 'good', icon: 'pin', text: list.length > before ? `Added to the Outliner: ${readWatch(w, env()).label}` : 'Already in the Outliner' });
+    C.bus?.emit('notice', { tone: 'good', icon: 'pin', text: !had ? `Added to the Outliner: ${readWatch(w, env()).label}` : 'Already in the Outliner' });
+    C.bus?.emit('watch', {});
     draw();
   };
   const onClick = (e) => {

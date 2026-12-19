@@ -13,6 +13,11 @@
 //
 // Look (V3 good panel): painted good in a gold-ringed medallion, price block (week change, against base, gauge),
 // market rows, trade policy, price chart, sold-by / bought-by lists with building art, continent spread, actions.
+//
+// Victoria 3 good pieces (design ai-and-ui.md), shared by the hover card and the good panel (good.js):
+//   mktBoxHtml(box) -> a price box: title with open arrow, £ price and % against base, then balance, sell orders, buy orders
+//   rankHtml(share, nid) / producingHtml(name, types) / consumedHtml(needs) / taxTariffHtml(duty, tariff) / priceBoxHtml(values, base)
+//   goodHoverHtml(h) -> the hover card on any good link ([data-open="good"]); hoverModel(ctx, gid, state) -> h; attachGoodHover(ctx) (browser)
 
 import { isShortage } from '../../core/market/shortage.js';
 import { esc } from '../kit/html.js';
@@ -23,7 +28,9 @@ import { spark } from '../kit/spark.js';
 import { ok, num, pct, money, DASH } from '../kit/fmt.js';
 import { balanceBar } from '../kit/bar.js';
 import { iconTier } from '../kit/icons.js';
-import { priceCell, flagChip, comingChip, priceId, vsBase, baseGauge, stateLink } from '../kit/pricetip.js';
+import { priceCell, flagChip, comingChip, priceId, vsBase, baseGauge, stateLink, goodName, stateName } from '../kit/pricetip.js';
+import { uiScale } from '../kit/scale.js';
+import { worldShare, goodMarketRow, localRows, worldOrders, needsOf, typeRows, dutyOf } from './gmodel.js';
 
 // A policy cap can trigger rationing below the actual shortage threshold.
 export const inputBand = (price, base, band) => isShortage(band) ? 1 : band < 0 ? -1 : 0;
@@ -451,3 +458,187 @@ export function goodCardAction(ctx, act, { gid, capId }, done = () => {}) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------
+// Victoria 3 good pieces: the hover card and the good panel draw the same boxes. Every number comes from the snapshot models.
+
+const vsPct = (price, base) => (ok(price) && ok(base) && base > 0 ? price / base - 1 : null);
+const signedPct = (d) => (d == null ? '' : `<span class="gx-pc ${d > 0.005 ? 'up' : d < -0.005 ? 'dn' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.round(Math.abs(d) * 100)}%</span>`);
+const qty = (v) => (ok(v) ? esc(num(v)) : 'N/A');
+const openArrow = (screen, args, title) => (screen ? `<button type="button" class="gx-go" data-open="${esc(screen)}" data-args="${esc(JSON.stringify(args ?? {}))}" title="${esc(title)}" aria-label="${esc(title)}">➔</button>` : '');
+
+/** mktBoxHtml({ title, price, base, supply, demand, open: [screen, args], explain, na }) -> one V3 price box (N/A when it has no price). */
+export function mktBoxHtml(b) {
+  const has = ok(b.price);
+  let bal = ok(b.supply) && ok(b.demand) ? b.supply - b.demand : null;
+  if (bal != null && !/[1-9]/.test(num(Math.abs(bal)))) bal = 0;
+  const any = has || ok(b.supply) || ok(b.demand);
+  return `<div class="gx-box${any ? '' : ' na'}"><div class="gx-bt"><span>${esc(b.title)}</span>${has && b.open ? openArrow(b.open[0], b.open[1], `Open ${b.title}`) : ''}</div>`
+    + `<div class="gx-bp">${has ? `<b${b.explain ? ` data-explain="${esc(b.explain)}" tabindex="0"` : ''}>${esc(money(b.price))}</b>${icon('coin', { size: 18 })}${signedPct(vsPct(b.price, b.base))}` : '<b>N/A</b>'}</div>`
+    + `<div class="gx-b3"><span title="Balance: sell orders minus buy orders">${icon('scales', { size: 13, label: 'balance' })}<i class="${bal > 0 ? 'up' : bal < 0 ? 'dn' : ''}">${bal != null ? `${bal > 0 ? '+' : bal < 0 ? '−' : ''}${esc(num(Math.abs(bal)))}` : 'N/A'}</i></span>`
+    + `<span title="Sell orders a week">${icon('supply', { size: 13, label: 'sell orders' })}<u>${qty(b.supply)}</u></span>`
+    + `<span title="Buy orders a week">${icon('demand', { size: 13, label: 'buy orders' })}<u>${qty(b.demand)}</u></span></div></div>`;
+}
+
+/** rankHtml(share, nid) -> "#4 Producer Worldwide" with your flag; '' when you make none. */
+export function rankHtml(share, nid = null) {
+  if (!ok(share?.rank) || !(share.own > 0)) return '';
+  const flag = nid && iconTier(`fl-${nid}`) !== 'missing' ? icon(`fl-${nid}`, { size: 16 }) : icon('flag', { size: 14 });
+  return `<div class="gx-rank" title="Your rank among the nations by output, ${esc(pct(share.share ?? 0))} of the world's">${flag}<u>#${esc(num(share.rank))} Producer Worldwide</u></div>`;
+}
+
+/** producingHtml(name, types, { build }) -> "Producing <good>:" and a tile per building type that makes it (levels; greyed when locked). */
+export function producingHtml(name, types, { build = false, label = 'Producing' } = {}) {
+  const head = label ? `<span class="gx-l">${esc(label)} ${esc(name)}:</span>` : '';
+  if (!types?.length) return `<div class="gx-prod">${head}<span class="gx-dim">No building makes it.</span></div>`;
+  return `<div class="gx-prod">${head}<div class="gx-tiles">${types.map((t) => {
+    const tip = t.locked ? `${t.name}: needs ${t.needs.join(', ')}` : `${t.name}: ${num(t.levels)} levels of yours`;
+    const inner = `${icon(buildingIcon(t.type), { size: 40, label: t.name })}${t.levels > 0 ? `<b>${esc(num(t.levels))}</b>` : ''}${t.locked ? `<s>${icon('lock', { size: 11 })}</s>` : ''}`;
+    return build ? `<button type="button" class="gx-tile${t.locked ? ' off' : ''}" data-open="${t.levels > 0 ? 'building' : 'planner'}" data-args="${esc(JSON.stringify({ type: t.type }))}" title="${esc(tip)}">${inner}<em>${esc(t.name)}</em></button>`
+      : `<span class="gx-tile${t.locked ? ' off' : ''}" title="${esc(tip)}">${inner}</span>`;
+  }).join('')}</div></div>`;
+}
+
+/** consumedHtml(needs) -> "Consumed by Pops of Comfortable to Prosperous standards (Fine goods)", one clause per need. */
+export function consumedHtml(needs) {
+  if (!needs?.length) return `<div class="gx-cons">${icon('people', { size: 14 })}No pop need buys it: only buildings use it.</div>`;
+  return `<div class="gx-cons">${needs.map((n) => `Consumed by <em>Pops</em> of <em>Standards</em> <b>${esc(n.from ?? '')}</b>${n.to && n.to !== n.from ? ` to <b>${esc(n.to)}</b>` : ''} (<em>${esc(n.name)}</em>)`).join('<br>')}</div>`;
+}
+
+/** taxTariffHtml(duty, tariff) -> the Consumption Taxes | Tariffs block. tariff = { imp, exp, net } with the two step controls (trade.js levelControlHtml), or null. */
+export function taxTariffHtml(duty, tariff) {
+  if (duty == null && !tariff) return '';
+  const tax = `<div class="gx-tax"><h5>Consumption Taxes</h5>${duty != null && duty > 0 ? `<span class="gx-taxv">${icon('tax', { size: 22 })}<b>${esc(pct(duty))}</b></span>` : `<span class="gx-taxv none" title="No consumption tax on this good">${icon('tax', { size: 26 })}</span>`}</div>`;
+  const tar = tariff ? `<div class="gx-tar"><h5>Tariffs<b>${ok(tariff.net) ? `${tariff.net < 0 ? '−' : ''}${esc(money(Math.abs(tariff.net)))}` : ''}</b></h5>`
+    + `<div class="gx-tr"><span title="Imports">${icon('crate', { size: 18, label: 'imports' })}<i class="gx-in">◀</i></span>${tariff.imp}</div>`
+    + `<div class="gx-tr"><span title="Exports">${icon('crate', { size: 18, label: 'exports' })}<i class="gx-out">▶</i></span>${tariff.exp}</div></div>` : '';
+  return `<div class="gx-tt">${tax}${tar}</div>`;
+}
+
+/** priceBoxHtml(values, base) -> the Market Price box: the chart, or "No historical data". */
+export function priceBoxHtml(values, base, { loading = false, label = 'market price' } = {}) {
+  const have = (values ?? []).filter(ok).length;
+  const inner = have >= 2 ? priceChart(values, { base, width: 420, height: 110, label }) : `<div class="gx-nohist">${loading ? 'Loading…' : 'No historical data'}</div>`;
+  return `<div class="gx-chart"><h5>Market Price</h5>${inner}</div>`;
+}
+
+/** goodHoverHtml(h) -> the V3 hover card: header, Local / Market / World boxes, rank, producing, consumed by, taxes and tariffs, price chart. */
+export function goodHoverHtml(h) {
+  if (!h) return '';
+  return `<div class="gx gx-hover" data-good-hover="${esc(h.gid)}"><div class="gx-head"><span class="gx-med">${bigArt(`g-${h.gid}`, 40, h.name)}</span><h4>${esc(h.name)}</h4><span class="gx-kind">${h.service ? 'Service' : 'Good'}</span><span class="gx-go" aria-hidden="true">➔</span></div>`
+    + `<div class="gx-boxes">${mktBoxHtml({ title: 'Local Price', ...(h.local ?? {}) })}${mktBoxHtml({ title: h.marketName, ...(h.market ?? {}) })}${mktBoxHtml({ title: 'World Market', ...(h.world ?? {}) })}</div>`
+    + rankHtml(h.share, h.nid) + producingHtml(h.name, h.types) + consumedHtml(h.needs) + taxTariffHtml(h.duty, h.tariff)
+    + priceBoxHtml(h.series, h.market?.base, { loading: h.loading }) + `</div>`;
+}
+
+/** hoverModel(ctx, gid, state) -> h (sync part; series and world price arrive in fillHover). */
+export async function hoverModel(ctx, gid, state = null) {
+  const { store, tables, me } = ctx;
+  const row = goodMarketRow(store, tables, me, gid);
+  if (!row) return null;
+  const ids = store.static?.ids ?? {}, nid = ids.nations?.[me];
+  const local = state ? localRows(store, tables, me, gid).find((x) => x.sid === state) : null;
+  const wo = worldOrders(store, gid);
+  let tariff = null;
+  if (!row.service) {
+    try {
+      const T = await import('./trade.js'), tm = T.tariffModel(store, tables, me), tr = tm?.goods.find((x) => x.gid === gid);
+      if (tr) tariff = { imp: T.levelControlHtml(tm, tr, 'import'), exp: T.levelControlHtml(tm, tr, 'export'), net: (tr.impNet ?? 0) + (tr.expNet ?? 0) };
+    } catch { tariff = null; }
+  }
+  return { gid, name: row.name ?? goodName(tables, gid), service: !!row.service, nid,
+    local: local && ok(local.price) ? { title: `Local Price`, price: local.price, base: local.base ?? row.base, supply: local.made, demand: local.used, explain: local.explain } : null,
+    marketName: `${tables?.nations?.rows?.find((n) => n.id === nid)?.name ?? 'Your'} Market`,
+    market: { price: row.price, base: row.base, supply: row.supply, demand: row.demand, explain: row.explain },
+    world: { price: null, base: row.base, supply: wo.supply, demand: wo.demand },
+    share: worldShare(store, me, gid), types: typeRows(store, tables, me, gid, 'output'), needs: needsOf(tables, gid),
+    duty: row.service ? null : dutyOf(store, me, gid), tariff, series: null, loading: true, localName: state ? stateName(tables, state) : null };
+}
+
+/** fillHover(ctx, h) -> h with the 26-week price at the capital and the continent median as the World Market price. */
+export async function fillHover(ctx, h) {
+  const ids = ctx.store.static?.ids ?? {}, g = ids.goods?.indexOf(h.gid) ?? -1, nG = ids.goods?.length ?? 0, cap = ctx.store.static?.capital?.[ctx.me] ?? 0;
+  const [sr, ov] = await Promise.all([
+    g < 0 ? null : ctx.detail('series', null, { field: 'price', axis: 'C', index: Math.max(0, cap) * nG + g, weeks: CARD_WEEKS }).catch(() => null),
+    ctx.detail('overlay', 'prices', { good: h.gid, ref: 'median' }).catch(() => null),
+  ]);
+  const med = ov?.header?.median ?? ov?.median;
+  return { ...h, series: sr?.values?.[0] ?? null, loading: false, world: { ...h.world, price: ok(med) ? med : null } };
+}
+
+/** attachGoodHover(ctx): pointing at any good link for a moment shows the V3 hover card beside it (browser only). */
+export function attachGoodHover(ctx) {
+  if (typeof document === 'undefined' || document.getElementById('gx-hover-box')) return;
+  if (!document.getElementById('css-gx')) { const st = document.createElement('style'); st.id = 'css-gx'; st.textContent = GX_CSS; document.head.append(st); }
+  const box = document.createElement('div'); box.id = 'gx-hover-box'; box.hidden = true; box.setAttribute('role', 'tooltip'); document.body.append(box);
+  let cur = null, timer = 0, seq = 0;
+  const hide = () => { clearTimeout(timer); cur = null; seq++; box.hidden = true; };
+  const place = (el) => {
+    const z = uiScale(), r = el.getBoundingClientRect(), w = box.offsetWidth * z, hgt = box.offsetHeight * z;
+    let left = r.right + 10; if (left + w > window.innerWidth - 4) left = Math.max(4, r.left - w - 10);
+    const top = Math.max(4, Math.min(window.innerHeight - hgt - 4, r.top - 20));
+    box.style.left = `${left / z}px`; box.style.top = `${top / z}px`;
+  };
+  const show = async (el) => {
+    const raw = el.dataset.args ?? '';
+    let a; try { a = JSON.parse(raw); } catch { a = { good: raw }; }
+    if (typeof a === 'string') a = { good: a };
+    if (!a?.good || !ctx.store?.snap) return;
+    const my = ++seq;
+    let h = await hoverModel(ctx, a.good, a.state ?? null);
+    if (my !== seq || !h) return;
+    box.innerHTML = goodHoverHtml(h); box.hidden = false; place(el);
+    h = await fillHover(ctx, h);
+    if (my !== seq) return;
+    box.innerHTML = goodHoverHtml(h); place(el);
+  };
+  document.addEventListener('pointerover', (e) => {
+    const el = e.target instanceof Element ? e.target.closest('[data-open="good"]') : null;
+    if (el === cur) return;
+    if (!el || e.target.closest('[data-explain]')) { if (cur) hide(); return; }
+    hide(); cur = el;
+    if (el.hasAttribute('title')) { el.dataset.gxTitle = el.getAttribute('title'); el.removeAttribute('title'); }
+    timer = setTimeout(() => show(el), 350);
+  });
+  document.addEventListener('pointerdown', hide, true);
+  document.addEventListener('wheel', hide, { passive: true, capture: true });
+}
+
+export const GX_CSS = `
+.gx { --gx-bg: linear-gradient(180deg, #3b3346, #2b2533); color: #e9e2cf; }
+.gx-hover { width: 560px; padding: 8px 10px 10px; display: grid; gap: 7px; background: var(--gx-bg); border: 2px solid #8a7440; border-radius: 4px; box-shadow: 0 0 0 1px #000, 0 10px 24px #000d; font-size: 14px; }
+#gx-hover-box { position: fixed; z-index: 9000; pointer-events: none; }
+.gx-head { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; border-bottom: 1px solid #ffffff1c; }
+.gx-head h4 { flex: 1; margin: 0; font: 600 22px var(--title); color: #f4ecd6; } .gx-kind { color: var(--gold-hi); font-size: 14px; }
+.gx-med { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #3b4a52, #10171b); border: 3px solid #5c4a24; box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--gold-lo); }
+.gx-boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.gx-box { padding: 5px 8px; border: 1px solid #6f6038; border-radius: 3px; background: #00000038; box-shadow: inset 0 0 10px #0008; }
+.gx-box.na { opacity: .55; } .gx-bt { display: flex; align-items: center; justify-content: space-between; color: var(--gold-hi); font: 15px var(--serif); min-height: 22px; }
+.gx-bp { display: flex; align-items: center; gap: 6px; margin: 2px 0 4px; } .gx-bp b { font-size: 22px; font-weight: 600; color: #fff2cf; } .gx-bp .gx-pc { margin-left: auto; font-size: 15px; }
+.gx-pc.up { color: var(--neg); } .gx-pc.dn { color: var(--pos); }
+.gx-b3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding-top: 4px; border-top: 1px solid #ffffff1a; font-size: 13px; }
+.gx-b3 span { display: inline-flex; gap: 3px; align-items: center; justify-content: center; } .gx-b3 span + span { border-left: 1px solid #ffffff1a; }
+.gx-b3 i { font-style: normal; } .gx-b3 i.up { color: var(--pos); } .gx-b3 i.dn { color: #7fb6e6; } .gx-b3 u { text-underline-offset: 3px; text-decoration-color: #ffffff55; }
+.gx-tr i { font-style: normal; font-size: 11px; } .gx-in { color: #5fc4d8; } .gx-out { color: #e79a4b; }
+.gx-go { padding: 0; font-size: 13px; color: #f4ecd6; background: radial-gradient(circle at 50% 35%, #6d9cc4, #3b6589 50%, #183049); border: 1px solid #c9a35a; width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; }
+.gx-rank { display: flex; gap: 6px; align-items: center; font: 600 15px var(--serif); color: #f1e6c8; }
+.gx-prod { display: grid; gap: 4px; } .gx-l { color: var(--dim); font-size: 14px; } .gx-dim { color: var(--dim); font-size: 13px; }
+.gx-tiles { display: flex; flex-wrap: wrap; gap: 6px; }
+.gx-tile { position: relative; display: inline-grid; justify-items: center; padding: 2px; min-width: 48px; border: 1px solid #6f6038; border-radius: 3px; background: #00000040; color: inherit; }
+.gx-tile b { position: absolute; top: 1px; right: 3px; font-size: 12px; color: var(--pos); text-shadow: 0 1px 2px #000; } .gx-tile s { position: absolute; top: 2px; left: 3px; }
+.gx-tile em { font-style: normal; font-size: 11.5px; max-width: 90px; text-align: center; line-height: 1.1; } .gx-tile.off { opacity: .45; filter: grayscale(.8); }
+.gx-cons { font-size: 13.5px; line-height: 1.5; } .gx-cons em { font-style: normal; color: #e7a85b; } .gx-cons b { color: #fff; }
+.gx-tt { display: grid; grid-template-columns: minmax(110px, .7fr) 2fr; border: 1px solid #4c4126; border-radius: 3px; background: #0000002e; }
+.gx-tt h5 { margin: 0 0 4px; font: 15px var(--serif); color: #e7a85b; text-align: center; display: flex; justify-content: space-between; gap: 6px; } .gx-tt h5 b { color: #f4ecd6; }
+.gx-tax { padding: 6px 8px; display: grid; justify-items: center; align-content: start; } .gx-tax h5 { justify-content: center; } .gx-tar { padding: 6px 8px; border-left: 1px solid #ffffff14; display: grid; gap: 3px; }
+.gx-taxv { display: inline-flex; gap: 4px; align-items: center; width: 46px; height: 46px; justify-content: center; border-radius: 50%; border: 2px solid #6f6038; background: radial-gradient(#2f4a5a, #14212a); }
+.gx-taxv.none { opacity: .7; } .gx-taxv b { font-size: 12px; }
+.gx-tr { display: flex; gap: 6px; align-items: center; } .gx-tr > span { display: inline-flex; align-items: center; width: 36px; }
+.gx-tr .tl-ctl { display: flex; gap: 2px; align-items: center; background: #00000040; border-radius: 12px; padding: 1px 4px; }
+.gx-tr .tl-st { padding: 2px 3px; min-width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; gap: 1px; opacity: .55; }
+.gx-tr .tl-st i { font-size: 10px; font-style: normal; } .gx-tr .tl-st.on { opacity: 1; border-color: var(--gold-hi); box-shadow: inset 0 0 0 1px var(--gold); font-weight: 700; }
+.gx-tr .tl-st.tn-pos { color: var(--pos); } .gx-tr .tl-st.tn-warn { color: var(--warn, #d9a441); } .gx-tr .tl-st.tn-neg { color: var(--neg); } .gx-tr .tl-st:disabled { opacity: .25; }
+.gx-tr .tl-lk, .gx-tr .tl-net { font-size: 11px; color: var(--dim); margin-left: 3px; }
+.gx-chart { padding: 6px 8px; border: 1px solid #5c4f2c; border-radius: 3px; background: linear-gradient(180deg, #3a3a33, #2a2a25); box-shadow: inset 0 0 12px #0009; }
+.gx-chart h5 { margin: 0 0 4px; text-align: center; font: 15px var(--serif); color: #c9bfa5; } .gx-chart .gc-chart text { fill: var(--dim); font: 10.5px var(--serif); }
+.gx-nohist { padding: 22px; text-align: center; color: #c9bfa5; background: repeating-linear-gradient(0deg, #0000 0 15px, #ffffff0a 15px 16px), repeating-linear-gradient(90deg, #0000 0 15px, #ffffff0a 15px 16px), #00000040; }
+`;

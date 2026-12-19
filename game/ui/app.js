@@ -106,7 +106,7 @@ function shellHtml() {
     </section>
     <aside id="outliner"><div id="slot-conbar"></div><div class="ol-scroll">
       <div id="slot-alerts" hidden></div>
-      <div id="slot-olmarket"></div><div id="slot-watch"></div><div id="slot-oligs"></div></div></aside>
+      <div id="slot-olmarket"></div><div id="slot-olgoods"></div><div id="slot-watch"></div><div id="slot-oligs"></div></div></aside>
     <aside id="drawer" hidden></aside>
     <div id="toasts"></div><div id="slot-cards"></div>`;
 }
@@ -184,6 +184,7 @@ async function boot() {
   import('./kit/directbuild.js').then((m) => m.installDirectBuild(ctx));   // Build and + buttons build at once (owner rule)
   ctx.back = () => goBack(); ctx.close = () => userClose(); ctx.canBack = () => history.length > 0;
   import('./kit/ctxmenu.js').then((m) => m.installCtxMenu(ctx));   // right-click menus on links and numbers (design/ai-and-ui.md)
+  import('./screens/goodcard.js').then((m) => m.attachGoodHover(ctx));   // V3 hover card on every good link (design/ai-and-ui.md)
   const history = [];
   let visitToken = 0;
   ctx.returnToMarketList = () => {
