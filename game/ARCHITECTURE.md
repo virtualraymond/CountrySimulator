@@ -165,6 +165,8 @@ Live now: `goods` (made - used = change in stocks + goods in transit, per state 
 
 ## 8. Worker message protocol (`worker/protocol.js`)
 
+One name, one meaning: a field means the same in the world, the protocol and the screens, and a screen never re-derives a game fact core already defines. A building's `method` is always the whole mix (`technique` is sent beside it for grouping); what it makes or uses is read only through `core/pm.js` `methodRow` (test `process-mix`).
+
 Every message is `{ type, ... }`. Commands are queued into `sim.inbox` and applied at the start of the next week, so the game, the harness and a replay see the same order.
 
 | Direction | type | fields |
