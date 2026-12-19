@@ -208,8 +208,8 @@ export const GOOD_CSS = KIT_CSS + GX_CSS + `
 .gd { display: grid; gap: 8px; container-type: inline-size; font-size: 14px; }
 .gd-head { position: relative; display: flex; gap: 10px; align-items: center; justify-content: center; padding: 8px 40px; border-radius: 4px; text-align: center;
   background: linear-gradient(180deg, #3f5f7f, #24384c); border: 2px solid #b39a5c; box-shadow: inset 0 0 0 1px #000, 0 2px 6px #000a; }
-.gd-id { display: grid; justify-items: center; gap: 2px; } .gd-id h2 { margin: 0; font: 700 26px var(--title); font-variant: small-caps; letter-spacing: .05em; color: #f4ecd6; text-shadow: 0 2px 3px #000; }
-.gd-sub { display: block; font-size: 16px; line-height: 1.5; color: #e7dcc0; } .gd-sub .gx-go { vertical-align: middle; margin-left: 6px; } .gd-sub b { color: var(--gold-hi); font-weight: 600; } .gd-at { color: var(--dim); font-size: 12px; }
+.gd-id { display: grid; justify-items: center; gap: 2px; min-width: 0; max-width: 100%; } .gd-id h2 { margin: 0; font: 700 26px var(--title); font-variant: small-caps; letter-spacing: .05em; color: #f4ecd6; text-shadow: 0 2px 3px #000; }
+.gd-sub { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; min-width: 0; white-space: nowrap; font-size: 16px; line-height: 1.5; color: #e7dcc0; } .gd-sub .gx-go { flex: none; } .gd-sub b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--gold-hi); font-weight: 600; }   /* one line: a long market name ends in … and the arrow stays beside it */ .gd-at { color: var(--dim); font-size: 12px; }
 .gd-star { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 17px; color: var(--dim); }
 .gd-star.on { color: var(--gold-hi); }
 .gd-tabs { margin: 0; display: grid !important; grid-template-columns: repeat(4, 1fr); } .gd-tabs button { justify-content: center; font-size: 14px; }
