@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
-import { sizeRows, apportion, perLevel, SIZED } from '../tools/start-size.mjs';
+import { sizeRows, apportion, perLevel, eosStart, SIZED } from '../tools/start-size.mjs';
 
 test('apportion: shares by weight, largest remainder, never above a cap', () => {
   assert.deepEqual(apportion(5, [3, 1, 1], [4, 4, 4]), [3, 1, 1]);
@@ -24,9 +24,10 @@ test('start-size: each nation keeps just the toolworks and steelworks its start 
       const had = rows0.filter((r) => r.type === type && nationOf(r) === n);
       if (!had.length) continue;
       const kept = rows.filter((r) => r.type === type && nationOf(r) === n);
-      const use = rows.filter((r) => r.type !== type && nationOf(r) === n).reduce((a, r) => a + r.levels * perLevel(tables, r, good, 'inputs'), 0);
-      const made = kept.reduce((a, r) => a + r.levels * perLevel(tables, r, good, 'outputs'), 0);
-      const one = Math.max(...had.map((r) => perLevel(tables, r, good, 'outputs')));
+      const use = rows.filter((r) => r.type !== type && nationOf(r) === n).reduce((a, r) => a + r.levels * eosStart(tables, r) * perLevel(tables, r, good, 'inputs'), 0);   // economy of scale both sides, as sizeRows
+      // sizeRows's measure: levels x one level's output at the largest maker's economy of scale
+      const one = Math.max(...had.map((r) => eosStart(tables, r) * perLevel(tables, r, good, 'outputs')));
+      const made = kept.reduce((a, r) => a + r.levels, 0) * one;
       const hadLv = had.reduce((a, r) => a + r.levels, 0), keptLv = kept.reduce((a, r) => a + r.levels, 0);
       assert.ok(keptLv <= hadLv, `${n} ${type}: ${keptLv} levels kept of ${hadLv}`);
       if (keptLv < hadLv) {   // trimmed: covers the use, with less than one level to spare

@@ -92,8 +92,9 @@ test('cottage industry (s.4, TECH-REWORK s.3): fabric out with no input; q = the
   const base = world.markets.base[i], free = freePeasants(world, tables, s);
   world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i];
   const full = cottageOf(world, tables, s);
-  near(full.q, 0.1, 1e-4);                                     // 0.5 per 5,000 peasants = 0.1 per su of 1,000 workers
-  near(full.q, cottageRate(tables));
+  near(cottageRate(tables), 0.1, 1e-4);                        // 0.5 per 5,000 peasants = 0.1 per su of 1,000 workers
+  // the families spin only what sells (Raymond, 18 Dec 2026): up to the row's rate
+  assert.ok(full.q > 0 && full.q <= cottageRate(tables) + 1e-9, `${full.q} of ${cottageRate(tables)}`);
   near(full.made, full.q * free);
   near(full.cash, full.q * base);
   assert.equal(full.wool, 0);
