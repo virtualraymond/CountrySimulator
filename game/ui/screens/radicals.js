@@ -9,6 +9,8 @@
 //
 //   radicalsModel(tables, snap, statik, me) -> { people, rad, loy, neutral, dRad, dLoy, srcR, srcL, profs, igs, states } (pure)
 //   radicalsHtml(model, st) -> HTML (pure)
+//   stateMood(snap arrays, s, nP) -> one state's { people, rad, loy, neutral, srcR, srcL, dRad, dLoy } (pure); stateMoodHtml(mood, sid) -> its State panel section body
+//   rlBar(radShare, loyShare) -> the radical | neutral | loyal strip
 
 import { esc } from '../kit/html.js';
 import { icon, iconTier } from '../kit/icons.js';
@@ -63,15 +65,13 @@ export function radicalsModel(tables, snap, statik, me) {
   for (const k of SRC_R) m.srcR[k] = 0;
   for (const k of SRC_L) m.srcL[k] = 0;
   for (const s of own) {
-    let h = 0, r = 0, l = 0;
     for (let p = 0; p < nP; p++) {
       const g = s * nP + p, hh = fin(head[g]);
-      h += hh; r += hh * fin(R[g]); l += hh * fin(Lo[g]);
       pH[p] += hh; pR[p] += hh * fin(R[g]); pL[p] += hh * fin(Lo[g]);
     }
-    // last month's gains are turmoil points (percent of the state's people): to people, x heads / 100
-    if (A.gainR?.length === nS * SRC_R.length) SRC_R.forEach((k, i) => { m.srcR[k] += fin(A.gainR[s * SRC_R.length + i]) * h / 100; });
-    if (A.gainL?.length === nS * SRC_L.length) SRC_L.forEach((k, i) => { m.srcL[k] += fin(A.gainL[s * SRC_L.length + i]) * h / 100; });
+    const sm = stateMood(A, s, nP), h = sm.people, r = sm.rad, l = sm.loy;
+    for (const k of SRC_R) m.srcR[k] += sm.srcR[k];
+    for (const k of SRC_L) m.srcL[k] += sm.srcL[k];
     m.people += h; m.rad += r; m.loy += l;
     const share = h > 0 ? r / h : 0, turmoil = Number.isFinite(A.unrest?.[s]) ? A.unrest[s] : 100 * share;
     m.states.push({ s, id: sRow(s)?.id ?? String(s), name: sRow(s)?.name ?? String(s), people: h, rad: r, loy: l, share, lshare: h > 0 ? l / h : 0, turmoil, step: turmoilStep(turmoil) });
@@ -94,12 +94,32 @@ export function radicalsModel(tables, snap, statik, me) {
   return m;
 }
 
+/** stateMood(A, s, nP) -> one state's radicals, loyalists and neutrals (thousands of people) and last month's change by cause. Pure. */
+export function stateMood(A, s, nP) {
+  const head = A?.pHead, R = A?.radG, Lo = A?.loyG;
+  const o = { ready: false, people: 0, rad: 0, loy: 0, neutral: 0, srcR: {}, srcL: {}, dRad: 0, dLoy: 0 };
+  for (const k of SRC_R) o.srcR[k] = 0;
+  for (const k of SRC_L) o.srcL[k] = 0;
+  if (!head || !R || !Lo || !nP || s < 0 || R.length < (s + 1) * nP || head.length < (s + 1) * nP) return o;
+  o.ready = true;
+  for (let p = 0; p < nP; p++) { const g = s * nP + p, hh = fin(head[g]); o.people += hh; o.rad += hh * fin(R[g]); o.loy += hh * fin(Lo[g]); }
+  const nS = Math.round(head.length / nP);
+  // last month's gains are turmoil points (percent of the state's people): to people, x heads / 100
+  if (A.gainR?.length === nS * SRC_R.length) SRC_R.forEach((k, i) => { o.srcR[k] = fin(A.gainR[s * SRC_R.length + i]) * o.people / 100; });
+  if (A.gainL?.length === nS * SRC_L.length) SRC_L.forEach((k, i) => { o.srcL[k] = fin(A.gainL[s * SRC_L.length + i]) * o.people / 100; });
+  o.neutral = Math.max(0, o.people - o.rad - o.loy);
+  o.dRad = Object.values(o.srcR).reduce((a, b) => a + b, 0);
+  o.dLoy = Object.values(o.srcL).reduce((a, b) => a + b, 0);
+  return o;
+}
+
 // ---------------------------------------------------------------- HTML
 
 const signed = (v) => `${v >= 0 ? '+' : '−'}${kHeads(Math.abs(v))}`;
 const tone = (v, upIsBad) => (Math.abs(v) < 0.0005 ? '' : (v > 0) === upIsBad ? 'tn-neg' : 'tn-pos');
 
 /** bar(r, l) -> a V3 radical | neutral | loyal strip. */
+export function rlBar(r, l) { return bar(r, l); }
 function bar(r, l) {
   const w = (x) => `${Math.max(0, Math.min(100, 100 * x)).toFixed(1)}%`;
   return `<span class="rl-bar" title="${esc(`radicals ${pct(r)} · neutral ${pct(Math.max(0, 1 - r - l))} · loyalists ${pct(l)}`)}"><i class="r" style="width:${w(r)}"></i><i class="n" style="width:${w(Math.max(0, 1 - r - l))}"></i><i class="l" style="width:${w(l)}"></i></span>`;
@@ -147,6 +167,34 @@ function groupTable(rows, scope, st, { ic, label, link }) {
   return vpStrip(scope, [{ key: 'name', label, num: false }, { key: 'rad', label: 'Radicals' }, { key: 'share', label: 'Share', tip: 'Radicals as a share of these people' }, { key: 'loy', label: 'Loyalists' }], st) + body;
 }
 
+/**
+ * stateMoodHtml(mood, sid) -> the State panel's Radicals and Loyalists body (V3 state tooltip: radicals, loyalists, neutrals
+ * and the month's change): the strip, the three counts with their share, last month's change by cause with its lever,
+ * and the way into the country screen. Pure.
+ */
+export function stateMoodHtml(o, sid) {
+  if (!o?.ready) return vpEmpty('Radicals and loyalists are not tracked in this game.');
+  const sh = (x) => (o.people > 0 ? x / o.people : 0);
+  const kv = (ic, label, val, tip, cls = '') => `<div class="sv-kv" title="${esc(tip)}"><span>${icon(ic)}${esc(label)}</span><span class="num${cls ? ` ${cls}` : ''}">${val}</span></div>`;
+  const delta = (v, upIsBad) => (Math.abs(v) < 0.0005 ? '' : ` <small class="${tone(v, upIsBad)}">${esc(signed(v))} last month</small>`);
+  const rShare = sh(o.rad);
+  let out = `<div class="sv-kv rl-st">${bar(rShare, sh(o.loy))}</div>`
+    + kv('unrest', 'Radicals', `${esc(kHeads(o.rad))} · ${esc(pct(rShare))}${delta(o.dRad, true)}`, `People here who oppose the government. Past ${TURMOIL_FROM}% the state is in turmoil.`, rShare >= TURMOIL_FROM / 100 ? 'tn-neg' : '')
+    + kv('crown', 'Loyalists', `${esc(kHeads(o.loy))} · ${esc(pct(sh(o.loy)))}${delta(o.dLoy, false)}`, 'People here who back the government')
+    + kv('people', 'Neutral', `${esc(kHeads(o.neutral))} · ${esc(pct(sh(o.neutral)))}`, 'Neither radical nor loyal');
+  const rows = SRC_R.filter((k) => Math.abs(o.srcR[k]) >= 0.0005).sort((a, b) => o.srcR[b] - o.srcR[a]);
+  const rowsL = SRC_L.filter((k) => Math.abs(o.srcL[k]) >= 0.0005).sort((a, b) => o.srcL[b] - o.srcL[a]);
+  if (rows.length || rowsL.length) {
+    out += `<div class="rl-why"><b>${icon('why', { size: 14 })}What moved them last month</b>`
+      + rows.map((k) => { const c = CAUSE_R[k], v = o.srcR[k], acts = v > 0 ? c.acts() : [];
+        return `<div class="rl-c" title="${esc(c.help)}">${icon(c.icon, { size: 14 })}<span>${esc(c.word)}</span><b class="${tone(v, true)}">${esc(signed(v))} radicals</b>${acts.length ? `<span class="vp-acts">${acts.join('')}</span>` : ''}</div>`; }).join('')
+      + rowsL.map((k) => { const c = CAUSE_L[k], v = o.srcL[k];
+        return `<div class="rl-c" title="${esc(c.help)}">${icon(c.icon, { size: 14 })}<span>${esc(c.word)}</span><b class="${tone(v, false)}">${esc(signed(v))} loyalists</b></div>`; }).join('')
+      + `</div>`;
+  } else out += `<div class="rl-why"><small>${icon('check', { size: 13 })}No one changed side here last month.</small></div>`;
+  return out + `<div class="vp-acts">${go('radicals', { tab: 'states' }, 'All states', 'unrest', 'Open Radicals and Loyalists, by state')}<button type="button" data-why="explain:unrest:${esc(sid)}" title="What turned people radical here">${icon('why', { size: 13 })}Why?</button></div>`;
+}
+
 const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'profs', label: 'Professions' }, { id: 'igs', label: 'Interest Groups' }, { id: 'states', label: 'States' }];
 
 export function radicalsHtml(m, st = vpState('overview')) {
@@ -163,8 +211,6 @@ export function radicalsHtml(m, st = vpState('overview')) {
 }
 
 const CSS = `
-.rl-bar { display: flex; width: 100%; max-width: 260px; height: 8px; border: 1px solid #0008; background: #0004; }
-.rl-bar i { display: block; height: 100%; } .rl-bar .r { background: var(--neg, #c0533f); } .rl-bar .n { background: #8a8a8a55; } .rl-bar .l { background: var(--pos, #5f9e57); }
 .rl-hot { padding: 3px 0; border-bottom: 1px solid #00000040; }
 `;
 

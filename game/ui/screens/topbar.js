@@ -19,6 +19,7 @@ import { campaignOf, lawModel } from './laws.js';
 import { weekBalance, weekFigures } from './weekbal.js';
 import { enactCard, enactCardHtml, ENACT_CARD_CSS } from './enactcard.js';
 import { ownStatesOf } from '../kit/own.js';
+import { rlBar } from './radicals.js';
 
 export const id = 'topbar';
 
@@ -95,9 +96,16 @@ export function topbarModel(get, { me = 0, meId = null, ids = {}, stateNation = 
   const ph = get('pHead'), lit = get('literacy'), un = get('unrest'), nS = stateNation.length;
   if (ph && nS && own.length) {
     const nP = Math.round(ph.length / nS);
-    let pop = 0, l = 0, u = 0;
-    for (const s of own) { let h = 0; for (let p = 0; p < nP; p++) h += ph[s * nP + p] || 0; pop += h; if (lit) l += h * (lit[s] || 0); if (un) u += h * (un[s] || 0); }
-    m.people = { pop, literacy: lit && pop > 0 ? l / pop : undefined, unrest: un && pop > 0 ? u / pop : undefined };
+    // radicals and loyalists: head-weighted shares of each state x profession group (snapshot radG / loyG), as the Radicals screen counts them
+    const rg = get('radG'), lg = get('loyG'), rl = rg && lg && rg.length === nS * nP && lg.length === nS * nP;
+    let pop = 0, l = 0, u = 0, rad = 0, loy = 0;
+    for (const s of own) {
+      let h = 0;
+      for (let p = 0; p < nP; p++) { const hh = ph[s * nP + p] || 0; h += hh; if (rl) { rad += hh * (rg[s * nP + p] || 0); loy += hh * (lg[s * nP + p] || 0); } }
+      pop += h; if (lit) l += h * (lit[s] || 0); if (un) u += h * (un[s] || 0);
+    }
+    m.people = { pop, literacy: lit && pop > 0 ? l / pop : undefined, unrest: un && pop > 0 ? u / pop : undefined,
+      rad: rl && pop > 0 ? rad / pop : undefined, loy: rl && pop > 0 ? loy / pop : undefined };
   } else m.people = {};
   return m;
 }
@@ -180,7 +188,11 @@ export function topbarHtml(m) {
   small('population', { tab: 'famine' }, art('ui-food', 'grain', 'food', 20), food, 'Share of your people starving (under 40% food security), and states in famine: opens Population › Food Security (why each state starves and what to do)');
   // radicals: share of your people (heads-weighted radical share of own states); opens Radicals and Loyalists. Turmoil itself is a
   // state status (state panel and map marker, kit/turmoil.js), not a national number.
-  if (ok(P.unrest)) small('radicals', null, art('ui-unrest', 'unrest', 'radicals', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 25 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}% radical</span>`), 'Radicals: share of your people who oppose the government. Opens Radicals and Loyalists');
+  if (ok(P.rad) && ok(P.loy)) {
+    const rc = P.rad >= 0.25 ? 'tn tn-neg' : P.rad >= 0.10 ? 'tn tn-warn' : '';
+    small('radicals', null, art('ui-unrest', 'unrest', 'radicals and loyalists', 20), ex(`unrest:${m.nid}`, `<span class="tb-rl"><span class="${rc}">${esc(pct(P.rad))} radical</span><span class="tn tn-pos">${icon('crown', { size: 12 })}${esc(pct(P.loy))} loyal</span>${rlBar(P.rad, P.loy)}</span>`),
+      `Radicals ${pct(P.rad)} oppose the government, loyalists ${pct(P.loy)} back it, ${pct(Math.max(0, 1 - P.rad - P.loy))} neutral. Opens Radicals and Loyalists`);
+  } else if (ok(P.unrest)) small('radicals', null, art('ui-unrest', 'unrest', 'radicals', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 25 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}% radical</span>`), 'Radicals: share of your people who oppose the government. Opens Radicals and Loyalists');
   if (m.works) r2.push(worksChip(m.works));
   if (m.binding) r2.push(bindingChipHtml(m.binding));   // DEPEASANTING s.9: what limits growth now
   r2.push(item('interests', null, m.voice ? voiceRing(m.voice, m.nid) : `${icon('ig', { label: 'clout' })}${notYet()}`, 'Interest Groups: clout and approval').replace('class="tb-i"', 'class="tb-i tb-s"'));

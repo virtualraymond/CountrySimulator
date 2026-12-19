@@ -1,7 +1,8 @@
 // Radicals and Loyalists screen and turmoil as a state status (19 Dec 2026, design/unrest-diplomacy.md Turmoil).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { radicalsModel, radicalsHtml } from '../ui/screens/radicals.js';
+import { radicalsModel, radicalsHtml, stateMood, stateMoodHtml } from '../ui/screens/radicals.js';
+import { topbarModel } from '../ui/screens/topbar.js';
 import { turmoilStep, turmoilChip, turmoilEffects, TURMOIL_FROM } from '../ui/kit/turmoil.js';
 import { vpState } from '../ui/kit/vpanel.js';
 import { SRC_R, SRC_L } from '../core/politics/unrest.js';
@@ -61,4 +62,18 @@ test('turmoil status: nothing under the first step, then V3 state_turmoil / _hig
   assert.deepEqual([24, 25, 50, 75].map(turmoilStep), [0, 1, 2, 3]);
   assert.deepEqual(turmoilEffects(60).map((e) => e.value), ['+50%', '−50%', '−25%']);   // tax waste, construction, migration pull
   assert.match(turmoilChip(80, 'a'), /extreme turmoil/);
+});
+
+test('the State panel splits one state into radicals, loyalists and neutrals, with last month\'s causes', () => {
+  const o = stateMood(snap().arrays, 1, 2);
+  assert.equal(o.people, 50); assert.ok(Math.abs(o.rad - 24) < 1e-9); assert.ok(Math.abs(o.loy - 2) < 1e-9); assert.ok(Math.abs(o.neutral - 24) < 1e-9);
+  assert.ok(Math.abs(o.dRad - 4.5) < 1e-9, 'hunger +5k less 0.5k diluted');
+  const h = stateMoodHtml(o, 'b');
+  for (const w of ['Radicals', 'Loyalists', 'Neutral', 'Hunger', 'rl-bar', 'data-open="radicals"']) assert.ok(h.includes(w), w);
+  assert.ok(!stateMood({}, 1, 2).ready);
+});
+
+test('the top bar shows the radical and the loyal share of your people', () => {
+  const A = snap().arrays, m = topbarModel((f) => A[f], { me: 0, stateNation: statik.stateNation, ids: statik.ids });
+  assert.ok(Math.abs(m.people.rad - 33 / 150) < 1e-9); assert.ok(Math.abs(m.people.loy - 7 / 150) < 1e-9);
 });

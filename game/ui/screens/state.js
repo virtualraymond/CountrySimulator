@@ -11,6 +11,7 @@
 
 import { buildingCatalogue } from './market.js';
 import { turmoilStep, turmoilChip, turmoilEffectsHtml } from '../kit/turmoil.js';
+import { stateMood, stateMoodHtml } from './radicals.js';
 import { buildingIcon } from './goodcard.js';
 import { stapleBuilding } from '../kit/acts.js';
 import { directArgs } from '../kit/directbuild.js';
@@ -567,7 +568,7 @@ function land(store, tables, m, detail) {
     + kv('building', 'Can only be built here', allowed.length ? allowed.map((b) => `${icon(`b-${b}`, { label: b })}${esc(b)}`).join(', ') : `<span>${icon('info')}none</span>`)
     + kv('shovel-rail', 'Government construction', works)
     + landLevelsHtml(store, tables, m, A)
-    + `</div></div>${sect('sites', 'crane', 'Being built', sites, detail?.sites ? `<small>${num(detail.sites.length + (detail.queued?.length ?? 0))}</small>` : '')}</div>`;
+    + `</div></div>${sect('mood', 'unrest', 'Radicals and Loyalists', stateMoodHtml(stateMood(A, store.static?.ids?.states?.indexOf(m.sid) ?? -1, store.static?.ids?.professions?.length ?? 0), m.sid))}${sect('sites', 'crane', 'Being built', sites, detail?.sites ? `<small>${num(detail.sites.length + (detail.queued?.length ?? 0))}</small>` : '')}</div>`;
 }
 
 // night 3: bible s.4 Land tab "fertility 0.7–1.3×, climate, harvest ×": the map row's climate, fertility and risks, and
