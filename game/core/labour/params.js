@@ -124,6 +124,42 @@ export const V3_PKG = Object.freeze([0, 151, 165, 181, 200, 221, 241, 265, 290, 
   209873, 230862, 253945, 279341, 307271, 337997, 371795, 408974, 449873, 494855, 544340, 598775, 658652, 724514, 796964, 876659,
   964324, 1060754, 1166832, 1283512, 1411862, 1553047, 1708352]);
 export const BASKET_WL = Object.freeze([5, 10, 15, 25]);
+/**
+ * V3_NEED_PKG[need][L - 25]: Victoria 3's buy-package value of one popneed at wealth L = 25..99 (common/buy_packages/
+ * 00_buy_packages.txt, per 10,000 pops a week), for the popneeds whose value grows above wealth 25 and whose goods our needs
+ * hold (V3_NEEDS_OF). Read by aboveTopWeights: how a household's spending above the last table basket splits over needs.
+ */
+export const V3_NEED_PKG = Object.freeze({
+  luxury_items: Object.freeze([247, 281, 330, 379, 425, 515, 589, 669, 769, 883, 993, 1098, 1222, 1359, 1497, 1687, 1822, 1997, 2173, 2380, 2646, 2888, 3065, 3378, 3614, 3982, 4430, 4830, 5267, 5687, 6261, 6762, 7373, 7965, 8767, 9648, 10718, 11795, 13103, 14419, 15866, 17459, 19210, 21136, 23255, 25586, 28150, 30971, 34074, 37486, 41240, 45370, 49912, 54909, 60406, 66452, 73102, 80418, 88465, 97317, 107055, 117765, 129547, 142508, 156764, 172446, 189696, 208671, 229544, 252503, 277759, 305541, 336100, 369716, 406693]),
+  luxury_drinks: Object.freeze([184, 202, 226, 245, 270, 289, 317, 347, 385, 426, 430, 476, 530, 589, 649, 675, 754, 826, 931, 1020, 1078, 1177, 1297, 1429, 1590, 1752, 1772, 1932, 2107, 2275, 2504, 2705, 2949, 3186, 3507, 3859, 4287, 4718, 5241, 5768, 6347, 6983, 7684, 8455, 9302, 10235, 11260, 12388, 13629, 14995, 16496, 18148, 19965, 21964, 24162, 26581, 29241, 32167, 35386, 38927, 42822, 47106, 51819, 57003, 62706, 68978, 75878, 83468, 91817, 101001, 111104, 122216, 134440, 147886, 162677]),
+  free_movement: Object.freeze([74, 82, 91, 115, 127, 165, 181, 223, 247, 274, 331, 366, 407, 453, 499, 562, 628, 689, 776, 850, 980, 1070, 1179, 1299, 1446, 1593, 1772, 1932, 2107, 2275, 2504, 2705, 2949, 3186, 3507, 3859, 4287, 4718, 5241, 5768, 6347, 6983, 7684, 8455, 9302, 10235, 11260, 12388, 13629, 14995, 16496, 18148, 19965, 21964, 24162, 26581, 29241, 32167, 35386, 38927, 42822, 47106, 51819, 57003, 62706, 68978, 75878, 83468, 91817, 101001, 111104, 122216, 134440, 147886, 162677]),
+  communication: Object.freeze([25, 28, 31, 33, 36, 63, 91, 124, 137, 152, 199, 220, 244, 272, 349, 450, 565, 689, 776, 850, 980, 1070, 1179, 1299, 1446, 1593, 1772, 1932, 2107, 2275, 2504, 2705, 2949, 3186, 3507, 3859, 4287, 4718, 5241, 5768, 6347, 6983, 7684, 8455, 9302, 10235, 11260, 12388, 13629, 14995, 16496, 18148, 19965, 21964, 24162, 26581, 29241, 32167, 35386, 38927, 42822, 47106, 51819, 57003, 62706, 68978, 75878, 83468, 91817, 101001, 111104, 122216, 134440, 147886, 162677]),
+  intoxicants: Object.freeze([120, 134, 148, 164, 181, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216]),
+  household_items: Object.freeze([147, 161, 183, 196, 209, 209, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+});
+/**
+ * V3_NEEDS_OF[our need id] -> the Victoria 3 popneeds it stands for above wealth 25, matched by goods: fine goods = luxury items,
+ * modern goods (motorcars, telephones) = free movement and communication. V3's services, leisure and luxury food have no
+ * need of ours (no goods for them), so their part falls to the needs that do (Raymond, 19 Dec 2026).
+ */
+export const V3_NEEDS_OF = Object.freeze({
+  fine_goods: ['luxury_items'], luxury_drinks: ['luxury_drinks'], modern_goods: ['free_movement', 'communication'],
+  intoxicants: ['intoxicants'], household_goods: ['household_items'],
+});
+
+/**
+ * aboveTopWeights(N, L, out) -> out[i] = Σ over need i's V3 popneeds of max(0, package at wealth L - package at wealth 25):
+ * the share of spending above the last table basket (V3 wealth 25) that need i takes at wealth L, unnormalised (V3 buy
+ * packages; linear between whole levels; L capped at 99; L <= 25 reads 26, where the split starts).
+ */
+export function aboveTopWeights(N, L, out = new Float64Array(N.nN)) {
+  const top = BASKET_WL[3], x = Math.min(P10.WL_MAX, Math.max(top + 1, L)) - top, i = Math.min(Math.floor(x), P10.WL_MAX - top - 1), f = x - i;
+  out.fill(0);
+  N.v3.forEach((ks, n) => {
+    for (const k of ks) { const a = V3_NEED_PKG[k]; out[n] += Math.max(0, a[i] + f * (a[i + 1] - a[i]) - a[0]); }
+  });
+  return out;
+}
 /** Victoria 3 DEPENDENT_CONSUMPTION_RATIO (common/defines/00_defines.txt): a dependent (not in the workforce) consumes this share of a working adult's needs. */
 export const DEPENDENT_CONSUMPTION = 0.5;
 
@@ -392,7 +428,7 @@ function compileNeeds(tables, LP) {
   const find = (id) => list.findIndex((n) => n.id === id);
   return {
     list, nN, nSlots: slot, Bq, mult, gate, DS,
-    staple: find('staple_food'), lodging: find('lodging'), fine: find('fine_goods'),
+    staple: find('staple_food'), lodging: find('lodging'), fine: find('fine_goods'), v3: list.map((n) => V3_NEEDS_OF[n.id] ?? []),
     household: find('household_goods'),
   };
 }

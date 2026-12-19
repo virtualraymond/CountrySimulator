@@ -17,6 +17,7 @@ import { listServices } from './state.js';
 import {
   labourParams, WF, MIX_ADJ_BASE, MIX_ADJ_SCALED, MIX_ADJ_SCALE, DISSAVE, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
   CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP, basketAt, lamOfWl, wlOfLam, DEPENDENT_CONSUMPTION,
+  aboveTopWeights, levelOfCost,
 } from './labour/params.js';
 import { workers, scratchOf, wageWeek } from './labour/market.js';
 import { landOf, cottageOf, subsistOf } from './labour/plots.js';
@@ -228,8 +229,18 @@ export function plan(LP, Q, Pn, C, heads, X, f) {
   }
   for (let i = 0; i < nN; i++) Qh[i] = Q.q[i * 4 + 3];
   let spend = C[3];
+  // above the last table basket (V3 wealth 25) the extra splits over needs as Victoria 3's buy packages grow at the
+  // wealth X affords (aboveTopWeights), among the needs with goods on sale; none: the fine goods take it all
   const E = X - C[3], fine = N.fine;
-  if (E > 0 && fine >= 0 && Pn[fine] > 0) { Qh[fine] += f * E / (heads * Pn[fine]); spend += f * E; }
+  if (E > 0) {
+    const w = aboveTopWeights(N, levelOfCost(C, X));
+    let tot = 0;
+    for (let i = 0; i < nN; i++) if (Pn[i] > 0 && w[i] > 0) tot += w[i];
+    if (tot > 0) {
+      for (let i = 0; i < nN; i++) if (Pn[i] > 0 && w[i] > 0) Qh[i] += f * E * (w[i] / tot) / (heads * Pn[i]);
+      spend += f * E;
+    } else if (fine >= 0 && Pn[fine] > 0) { Qh[fine] += f * E / (heads * Pn[fine]); spend += f * E; }
+  }
   return { lam: 4, Qh, ds: Q.ds[3], spend };
 }
 
