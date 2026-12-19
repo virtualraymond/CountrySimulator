@@ -6,8 +6,9 @@
 // in year one. Victoria 3's 1836 start places tooling workshops and steel mills where they are used (91 and 18 levels in the
 // whole world, in a few states), not in every state.
 // Rule, per nation, tools first (toolworks buy steel), then steel:
-//   use = what every start building of the nation buys of the good a week at full staff (its start method's inputs);
-//   levels = ceil(use / one maker level's weekly output at the nation's start method);
+//   use = what every start building of the nation buys of the good a week at full staff (its start method's inputs, times its
+//   economy of scale);
+//   levels = ceil(use / one maker level's weekly output at the nation's start method, times the largest maker's economy of scale);
 //   those levels go to the nation's states in order of their own use (largest remainder), never above a state's present
 //   levels. A trimmed building keeps its share of staff, shelf and sales; one left with no level is removed (its workers are
 //   jobless in their group, as start-refit does; its cash goes to the nation's largest kept maker).
@@ -17,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { loadTables } from '../data/load.js';
 import { makeBuilding } from '../core/state.js';
 import { recipeOf } from '../core/production.js';
+import { hasEos, eosLevels, EOS } from '../core/scale.js';
 import { ruleSetStartOnly } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,6 +33,9 @@ export function perLevel(tables, row, good, side) {
   const r = recipeOf(tables, makeBuilding(tables, { id: row.id, type: row.type, state: s, capacity: 1, method: row.method }));
   return (r[side] ?? []).reduce((a, x) => a + (x.item.kind === 'good' && x.item.idx === g ? x.perCap : 0), 0);
 }
+
+/** eosStart(tables, row) -> the row's economy-of-scale throughput at the start (core/scale.js; base level cap, no start tech raises it). */
+export const eosStart = (tables, row) => (hasEos(tables, row.type) ? 1 + EOS.PER_LEVEL * eosLevels(row.levels, EOS.BASE_CAP) : 1);
 
 /** apportion(total, weights, caps) -> integer shares of `total` by weight (largest remainder), each at most its cap. */
 export function apportion(total, weights, caps) {
@@ -64,9 +69,9 @@ export function sizeRows(tables, rows0) {
       const makers = rows.filter((r) => r.type === type && nationOf(r) === n);
       if (!makers.length) continue;
       const use = new Map();
-      for (const r of rows) if (r.type !== type && nationOf(r) === n) use.set(r.state, (use.get(r.state) ?? 0) + (r.levels ?? 0) * perLevel(tables, r, good, 'inputs'));
+      for (const r of rows) if (r.type !== type && nationOf(r) === n) use.set(r.state, (use.get(r.state) ?? 0) + (r.levels ?? 0) * eosStart(tables, r) * perLevel(tables, r, good, 'inputs'));
       const total = [...use.values()].reduce((a, x) => a + x, 0);
-      const out = Math.max(...makers.map((r) => perLevel(tables, r, good, 'outputs')));
+      const out = Math.max(...makers.map((r) => eosStart(tables, r) * perLevel(tables, r, good, 'outputs')));
       const want = out > 0 ? Math.ceil(total / out - 1e-9) : 0;
       const had = makers.reduce((a, r) => a + (r.levels ?? 0), 0);
       const keep = apportion(want, makers.map((r) => use.get(r.state) ?? 0), makers.map((r) => r.levels ?? 0));

@@ -8,6 +8,7 @@ import { queuedCheck } from '../core/finance/investment.js';
 import { freightNeeds, worksFreight, FREIGHT } from '../core/ai/gaps.js';
 import { portCapacity, ports } from '../core/trade/legs.js';
 import { COMMAND_HANDLERS } from '../core/tick.js';
+import { isStateSite } from '../core/fiscal/statebuild.js';
 import { BAND } from '../core/ai/score.js';
 import { atS } from '../core/services.js';
 import { listServices } from '../core/state.js';
@@ -26,6 +27,7 @@ test('AI nations start port sites where full ports turn goods away; freight item
   assert.ok(s >= 0 && kS >= 0, 'an AI nation has a port');
   const n = world.states.nation[s];
   world.fiscal.queue = world.fiscal.queue.filter((q) => q.nation !== n);
+  world.sites = world.sites.filter((x) => !(isStateSite(x) && world.states.nation[x.state] === n));   // the settled start carries state sites under way: free the desk's room and the port
   world.ai.band[n] = BAND.IN;
   world.nations.treasury[n] = Math.max(world.nations.treasury[n], 1e7);
   world.services.demand[atS(world, s, kS)] = 1e6;            // ships asked for far beyond what the port makes
