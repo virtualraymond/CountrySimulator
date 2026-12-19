@@ -74,11 +74,19 @@ export function noteObligations(world) {
   }
 }
 
-/** bookSpend(world, n, line, amount): flows.spendWeek, spendTotal; the month's spending (buffer) leaves REPAY out. */
-export function bookSpend(world, n, line, amount) {
+/**
+ * bookSpend(world, n, line, amount, s = -1): flows.spendWeek, spendTotal; the month's spending (buffer) leaves REPAY out.
+ * s: the state the money went to, for the Budget panel's States tab (flows.spendState, display only); -1 nation-wide.
+ */
+export function bookSpend(world, n, line, amount, s = -1) {
   if (!(amount > 0)) return;
   const F = world.fiscal, i = n * N_LINE + line;
   world.flows.spendWeek[i] += amount;
+  if (s >= 0) {
+    const nS = world.dims.nStates;
+    if (!world.flows.spendState || world.flows.spendState.length !== nS) world.flows.spendState = new Float64Array(nS);
+    world.flows.spendState[s] += amount;
+  }
   F.spendTotal[i] += amount;
   if (line !== LINE.REPAY) F.spendMonth[n] += amount;
   if (line <= LINE.RELIEF) ensureMonth(F, world.dims.nNations).lineMonth[n] += amount;
@@ -352,7 +360,7 @@ export function payBonus(ctx) {
     if (!(f > 1)) continue;
     const bonus = (f - 1) * bd.acct.wages;
     const paid = people.hhPayIn(world, HOLDER.TREASURY, n, bd.state, bonus, 'wages');
-    bookSpend(world, n, line, paid);
+    bookSpend(world, n, line, paid, bd.state);
     noteIncome(world, BAND.LOWER, bd.state, paid);
   }
 }
@@ -364,7 +372,7 @@ export function payRelief(ctx) {
     const n = nat[s], amt = levelOf(world, n, LINE.RELIEF) * reliefNeed(world, tables, s);
     if (!(amt > 0)) continue;
     const step = world.nations.poorRelief[n];
-    bookSpend(world, n, LINE.RELIEF, people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, { jobless: (p) => reliefCovered(world, step, p) }));
+    bookSpend(world, n, LINE.RELIEF, people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, { jobless: (p) => reliefCovered(world, step, p) }), s);
   }
 }
 

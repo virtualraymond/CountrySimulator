@@ -138,7 +138,7 @@ export function fund(ctx, n, nextMonth) {
       const x = w * f;
       if (!(x > 0)) continue;
       pay(world, HOLDER.TREASURY, n, HOLDER.SITE, i, x);
-      bookSpend(world, n, LINE.WORKS, x);
+      bookSpend(world, n, LINE.WORKS, x, world.sites[i]?.state ?? -1);
       paid += x;
     }
     F.worksPaid[n] += paid;
@@ -152,7 +152,7 @@ export function fund(ctx, n, nextMonth) {
   F.worksIssued[n] += sold >= tot * (1 - 1e-9) ? tot : sold;
   for (const [i, w] of wants) {
     pay(world, HOLDER.TREASURY, n, HOLDER.SITE, i, w);
-    bookSpend(world, n, LINE.WORKS, w);
+    bookSpend(world, n, LINE.WORKS, w, world.sites[i]?.state ?? -1);
   }
   F.worksPaid[n] += tot;                                   // Σ w in the same order as tot (no float drift vs worksIssued)
 }

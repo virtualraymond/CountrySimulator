@@ -322,7 +322,7 @@ test('night 3: deficit advice does not offer "Raise a tax" with every tax at its
   const taxes = [7.5, 0, 0, 0, 0], spend = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17];
   const h = JSON.stringify(budgetAdvice(m, { tTax: 7.5, tSpend: 17, cb: cashBand(-6700, 17), taxes, spend }));
   assert.doesNotMatch(h, /Raise a tax/);
-  assert.doesNotMatch(h, /Open Debt to issue bonds/);
+  assert.doesNotMatch(h, /Open Assets to issue bonds/);
   assert.match(h, /at the maximum/);
   assert.match(h, /no bonds sell in a default/);
 });

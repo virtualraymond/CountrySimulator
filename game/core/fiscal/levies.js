@@ -256,7 +256,7 @@ export function runFullSubsidies(ctx) {
     bd.subsidyWeek = loss > 0 ? loss : 0;   // this week's payment, for the Budget tab's breakdown (worker/detail.js levies)
     if (!(loss > 0)) continue;
     const n = nat[bd.state];
-    pay(world, HOLDER.TREASURY, n, HOLDER.BUILDING, b, loss); bookSpend(world, n, LINE.SUBSIDIES, loss); F.subsidyTotal[n] += loss;
+    pay(world, HOLDER.TREASURY, n, HOLDER.BUILDING, b, loss); bookSpend(world, n, LINE.SUBSIDIES, loss, bd.state); F.subsidyTotal[n] += loss;
     bd.acct.profit += loss;
   }
 }
@@ -289,7 +289,7 @@ export function runNudges(ctx) {
       if (b < 0 || nat[B[b].state] !== n) { x.until = w; continue; }
       const bd = B[b], short = NUDGE.GUARANTEE_RETURN / 52 * (bd.book ?? 0) - (bd.acct?.profit ?? 0);
       if (short > 0) {
-        pay(world, HOLDER.TREASURY, n, HOLDER.BUILDING, b, short); bookSpend(world, n, LINE.SUBSIDIES, short); F.subsidyTotal[n] += short;
+        pay(world, HOLDER.TREASURY, n, HOLDER.BUILDING, b, short); bookSpend(world, n, LINE.SUBSIDIES, short, bd.state); F.subsidyTotal[n] += short;
         if (bd.acct) bd.acct.profit += short;
       }
     }

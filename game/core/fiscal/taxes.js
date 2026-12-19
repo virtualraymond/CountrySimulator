@@ -122,6 +122,20 @@ export function book(world, n, slot, due, paid) {
   world.flows.taxWeek[i] += paid;
 }
 
+/**
+ * stateBook(world, s, n, t, due, paid, week): the Budget panel's States tab (display only, never read by the model):
+ * flows.taxState[s] what s paid, wasteState[s] what the collection rate did not ask for (due less eff x due: tax offices,
+ * the ramp-in, state tax relief), owedState[s] what was asked and not paid (payers short of cash).
+ */
+export function stateBook(world, s, n, t, due, paid, week = world.week) {
+  const fl = world.flows, nS = world.dims.nStates;
+  if (!fl.taxState || fl.taxState.length !== nS) { fl.taxState = new Float64Array(nS); fl.wasteState = new Float64Array(nS); fl.owedState = new Float64Array(nS); }
+  const asked = eff(world, n, s, t, week) * due;
+  fl.taxState[s] += Math.max(0, paid);
+  fl.wasteState[s] += Math.max(0, due - asked);
+  fl.owedState[s] += Math.max(0, asked - paid);
+}
+
 /** noteIncome(world, band, id, amount): income-tax bases: LOWER (id state) flows.wageBase, UPPER (id nation) flows.payoutBase. */
 export function noteIncome(world, band, id, amount) {
   if (!world.fiscal || !(amount > 0)) return;
@@ -162,6 +176,7 @@ export function collectWeekly(ctx) {
     if (!on(n, TAX.DUTY) || !(due > 0)) continue;
     const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.DUTY, week) * due, 'cash', TAX.DUTY);
     book(world, n, TAX.DUTY, due, paid);
+    stateBook(world, s, n, TAX.DUTY, due, paid, week);
   }
   // head tax: rate x Wf(s) / 28.8 x adults, a week
   for (let s = 0; s < nS; s++) {
@@ -171,6 +186,7 @@ export function collectWeekly(ctx) {
     if (!(due > 0)) continue;
     const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.HEAD, week) * due, 'adults', TAX.HEAD);
     book(world, n, TAX.HEAD, due, paid);
+    stateBook(world, s, n, TAX.HEAD, due, paid, week);
   }
   // land tax on plot dues (17 Dec 2026, start revenue fix): the dues and rent the Gentry of s drew from peasant plots this
   // week (production.settlePlot pays them acct.revDues), taxed at the land rate and paid by the Gentry (capped by cash)
@@ -184,6 +200,7 @@ export function collectWeekly(ctx) {
       if (!(due > 0)) continue;
       const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.LAND, week) * due, { prof: ge }, TAX.LAND);
       book(world, n, TAX.LAND, due, paid);
+      stateBook(world, s, n, TAX.LAND, due, paid, week);
     }
   }
   // income tax, lower band: wages and crews paid in s this week
@@ -194,6 +211,7 @@ export function collectWeekly(ctx) {
     if (!(due > 0)) continue;
     const paid = people.hhPayOut(world, s, HOLDER.TREASURY, n, eff(world, n, s, TAX.INCOME, week) * due, 'wages', TAX.INCOME);
     book(world, n, TAX.INCOME, due, paid);
+    stateBook(world, s, n, TAX.INCOME, due, paid, week);
   }
   // income tax, upper band: building payouts to the owners' pool this week
   for (let n = 0; n < nN; n++) {
@@ -230,4 +248,5 @@ export function buildingTax(ctx, b) {
   const paid = Math.min(eff(world, n, s, t) * due, Math.max(0, bd.cash));
   if (paid > 0) pay(world, HOLDER.BUILDING, b, HOLDER.TREASURY, n, paid);
   book(world, n, t, due, Math.max(0, paid));
+  stateBook(world, s, n, t, due, paid);
 }

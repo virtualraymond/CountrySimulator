@@ -121,7 +121,7 @@ export function dangerHtml(L, profName = (x) => x, nid = null) {
   const rk = L.defaults >= 1 ? 'neg' : 'neutral';
   const rec = `<p><b>${icon('scroll')}Receivership</b> <span class="vd-segs">${seg(L.defaults)}</span> <span class="tn tn-${rk}${exA(`debt:${nid}`)}">${L.defaults >= 1 ? icon('warning', { size: 12 }) : ''}${num(L.defaults, 0)} of 2 defaults in ten years</span>`
     + `${L.defaults >= 1 && L.untilYear != null ? ` <small title="one more default before ${L.untilYear} ends the game on Standard">· last in ${L.lastYear}</small>` : ''}`
-    + ` <button type="button" data-open="money" data-args='{"tab":"debt"}'>${icon('scroll')}Open Debt</button></p>`;
+    + ` <button type="button" data-open="money" data-args='{"tab":"debt"}'>${icon('scroll')}Open Assets</button></p>`;
   const tw = L.treasuryWeeks, ck = tw == null ? 'neutral' : tw < L.collapseWeeks ? 'neg' : tw < 8 ? 'warn' : 'pos';
   const uk = L.unrest == null ? 'neutral' : L.unrest >= L.dangerUnrest ? 'neg' : L.unrest >= 30 ? 'warn' : 'pos';
   const col = `<p><b>${icon('warning')}Collapse</b> <span class="tn tn-${ck}${exA(`balance:${nid}`)}">${tw == null ? notYet() : tw < 0 ? 'treasury overdrawn' : `${tw >= 104 ? spanText(tw) : `${num(tw, 1)} weeks`} of spending in the treasury`}</span>`

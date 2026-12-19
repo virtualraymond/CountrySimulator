@@ -61,7 +61,7 @@ export function banksAdvice(m) {
     rebuilding: 'After a failure the banks rebuild capital before lending normally again.',
   }[h.health];
   const todo = h.health === 'sound' ? [tabBtn('invest', 'Open Investment to see what investors build', 'building')]
-    : [tabBtn('central', 'Open credit tools', 'bank'), tabBtn('budget', 'Open Budget: works programme', 'shovel-rail'), tabBtn('debt', 'Open Debt to check room for a bailout', 'treasury')];
+    : [tabBtn('central', 'Open credit tools', 'bank'), tabBtn('budget', 'Open Overview: works programme', 'shovel-rail'), tabBtn('debt', 'Open Assets to check room for a bailout', 'treasury')];
   return adviceHtml({ tone, title: `Our banks: ${HEALTH[h.health].word}`, meaning: esc(meaning), why, todo });
 }
 

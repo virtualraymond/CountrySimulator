@@ -323,7 +323,7 @@ registerEvent('H08', {
     const amt = RELIEF_SHARE * loss * RELIEF_WEEKS * farmIncomeWeek(world, tables, s);
     if (!(amt > 0)) return;
     const paid = people.hhPayIn(world, HOLDER.TREASURY, n, s, amt, 'heads');
-    bookSpend(world, n, LINE.RELIEF, paid);
+    bookSpend(world, n, LINE.RELIEF, paid, s);
     ctx.reason({ kind: 'budget', actor: { type: 'nation', id: nationId(tables, n) }, act: 'flood_relief', where: { state: s }, amount: paid,
       because: [{ factor: 'loss', value: loss }, { factor: 'farm_income_week', value: amt / Math.max(1e-12, RELIEF_SHARE * loss * RELIEF_WEEKS) }] });
   },

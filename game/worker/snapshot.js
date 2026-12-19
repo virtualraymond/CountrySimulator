@@ -23,7 +23,7 @@ import { heldShares, treasuryFrac } from '../core/finance/shares.js';
 import { HOOKS } from '../core/hooks.js';
 import { offeredChoices } from '../core/events/cards.js';
 import { taxOpen } from '../core/research/gates.js';
-import { quarterOf, duesOf } from '../core/fiscal/taxes.js';
+import { quarterOf, duesOf, capacity, needPoints } from '../core/fiscal/taxes.js';
 import { limitOf } from '../core/finance/bonds.js';
 import { labourParams, stapleGood } from '../core/labour/params.js';
 import { COL, NCOL_MONTH, POP as POP_P } from '../core/pop/params.js';
@@ -569,7 +569,16 @@ function reserved(arrays, sim) {
   // P5
   const F = w.flows;
   put(arrays, 'taxWeek', copy(F.taxWeek)); put(arrays, 'spendWeek', copy(F.spendWeek));
-  put(arrays, 'mintWeek', copy(F.mintWeek));   // minting this week (core/fiscal mintWeekly)
+  put(arrays, 'mintWeek', copy(F.mintWeek));
+  // Budget States tab (core/fiscal stateBook, bookSpend s): taxes paid, tax waste, uncollected and spending by state this week;
+  // the collection rate and its tax-office points against the need points of the taxes on, by state
+  put(arrays, 'taxState', copy(F.taxState)); put(arrays, 'wasteState', copy(F.wasteState)); put(arrays, 'owedState', copy(F.owedState));
+  put(arrays, 'spendState', copy(F.spendState));
+  if (w.fiscal?.collect) {
+    const nS = w.dims.nStates, cap = f64(nS), need = f64(nS);
+    for (let s = 0; s < nS; s++) { const n = w.states.nation[s]; if (n < 0) continue; cap[s] = capacity(w, t, s); need[s] = needPoints(w, n, s); }
+    Object.assign(arrays, { collect: copy(w.fiscal.collect), collectCap: cap, collectNeed: need });
+  }   // minting this week (core/fiscal mintWeekly)
   put(arrays, 'works', w.fiscal?.works ? Uint8Array.from(w.fiscal.works) : undefined);
   // Budget controls: which taxes are on, their rates (n x 5, TAX_IDS order), spending levels (n x 11, LINE_IDS order),
   // the level cap by law and the forced-budget flag (n)

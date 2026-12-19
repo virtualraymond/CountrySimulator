@@ -92,7 +92,7 @@ export function cashBandHtml(cb) {
 }
 
 /** factorOf(m) -> archetype cash-band factor from the tables (static), else 1 with a note. */
-function factorOf(m) {
+export function factorOf(m) {
   const arch = m.tables?.nations?.rows?.[m.me]?.archetype;
   const row = arch ? m.tables?.archetypes?.rows?.find((r) => r.id === arch) : null;
   return typeof row?.cashBand === 'number' ? { f: row.cashBand, from: row.name ?? arch } : { f: 1, from: null };
@@ -166,7 +166,7 @@ export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint = 0 }) {
   if (!moves.length) why.push(`${icon('timer', { size: 13 })}No change in the last weeks yet (history fills week by week).`);
   const works = m.v('works') === 1;
   // night 3: in a default spell no bond sells (finance/bonds.js), so borrowing is not offered as a fix
-  const debtLink = m.v('spell') === 1 ? tabBtn('debt', 'Open Debt (no bonds sell in a default)', 'cracked-coin') : tabBtn('debt', 'Open Debt to issue bonds', 'scroll');
+  const debtLink = m.v('spell') === 1 ? tabBtn('debt', 'Open Assets (no bonds sell in a default)', 'cracked-coin') : tabBtn('debt', 'Open Assets to issue bonds', 'scroll');
   let tone, title, meaning, todo;
   if (bal < 0) {
     tone = cb.k === 'low' ? 'neg' : 'warn';
@@ -192,7 +192,7 @@ export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint = 0 }) {
     title = bal > 0 ? `Surplus of ${fmtMoney(bal)} a week${thisWeek}` : `Budget balanced${thisWeek}`;
     meaning = `Taxes cover spending. ${cb.k === 'high' ? `The treasury holds ${spanText(cb.weeks)} of spending, above the band: idle money could work for you.` : ''}`;
     todo = cb.k === 'high'
-      ? [jumpBtn('spending', 'Raise spending', 'book'), jumpBtn('taxes', 'Cut a tax', 'tax'), tabBtn('debt', 'Open Debt to repay early', 'scroll'), openBtn('planner', { type: 'railway', plan: true }, 'Build a railway', 'building')]
+      ? [jumpBtn('spending', 'Raise spending', 'book'), jumpBtn('taxes', 'Cut a tax', 'tax'), tabBtn('debt', 'Open Assets to repay early', 'scroll'), openBtn('planner', { type: 'railway', plan: true }, 'Build a railway', 'building')]
       : [jumpBtn('spending', 'Change spending', 'coin'), jumpBtn('taxes', 'Change taxes', 'tax')];
   }
   return statusHtml({ tone, title, meaning, why, todo });

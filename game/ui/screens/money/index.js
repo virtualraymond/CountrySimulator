@@ -19,6 +19,7 @@ import { tipHtml } from '../../kit/tooltip.js';
 import { money as fmtMoneyI, pct as fmtPctI } from '../../kit/fmt.js';
 import * as budget from './budget.js';
 import * as debt from './debt.js';
+import * as states from './states.js';
 import * as central from './central.js';
 import * as banks from './banks.js';
 import * as currency from './currency.js';
@@ -28,7 +29,7 @@ import { PHASE_ICON, PHASE_TONE } from '../../kit/tone.js';
 
 export const id = 'money';
 
-/** The Credit tab: the central bank and the banks as two foldable sections (V3 keeps one Budget panel; five tabs at most). */
+/** The Credit tab: the central bank and the banks as two foldable sections (V3 keeps one Budget panel). */
 export const credit = {
   id: 'credit', name: 'Credit', icon: 'gauge',
   html: (m) => central.html(m) + banksSection(m),
@@ -39,8 +40,8 @@ function banksSection(m) {
   return banks.html(m);
 }
 
-/** Tabs in order: Budget, Debt, Credit (central bank + banks), Currency, Investment. */
-export const TABS = Object.freeze([budget, debt, credit, currency, invest]);
+/** Tabs in order: Victoria 3's Overview, States and Assets (our Debt tab), then Credit (central bank + banks), Currency, Investment. */
+export const TABS = Object.freeze([budget, states, debt, credit, currency, invest]);
 /** Old tab ids still opened by alerts, the top bar and other screens: 'central' and 'banks' are now the Credit tab. */
 const TAB_ALIAS = Object.freeze({ central: 'credit', banks: 'credit' });
 export const tabKey = (t) => TAB_ALIAS[t] ?? t;
@@ -399,6 +400,22 @@ const STYLE = `
   background: radial-gradient(circle at 35% 30%, #f6e3a2 0%, #c99b40 55%, #6d5019 100%); box-shadow: 0 1px 2px #000a; }
 .money .v3b .stp-b:hover:not(:disabled) { filter: brightness(1.15); box-shadow: 0 0 0 2px #e6c66f88; }
 .money .v3b .stp-b:disabled { filter: grayscale(1) brightness(.55); cursor: default; }
+.money .tabs button { font-size: 11.5px; }                          /* six tabs in the 440 px column */
+.money .v3b .mr-hd.v3hd { display: grid; grid-template-columns: minmax(0, 1fr) 124px 82px; padding: 4px 2px 3px 18px; font: 400 12.5px var(--serif); color: #cdbf9a; background: #0000004d; border-bottom: 1px solid #c9a55a66; }
+.money .v3b .mr-hd.v3hd .mr-c { text-align: right; }
+.money .v3b .mr-n a.lk { color: #eaa565; text-decoration: none; } .money .v3b .mr-n a.lk:hover { text-decoration: underline; }
+.money .v3b.as > .msec-b { padding: 8px 10px; }
+.money .as-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; position: relative; min-height: 34px; border: 1px solid #c9a55a88; border-radius: 3px; background: #0b0f12; overflow: hidden; margin: 4px 0; }
+.money .as-bl { position: relative; z-index: 2; padding: 0 12px; font: 400 15px var(--serif); color: #f1e6c8; text-shadow: 0 1px 2px #000; }
+.money .as-bt { position: absolute; inset: 0; z-index: 0; }
+.money .as-bf { display: block; height: 100%; background: linear-gradient(180deg, #c9a14e, #8a6524); opacity: .85; }
+.money .as-bf.as-blue { background: linear-gradient(180deg, #4f7396, #2b4560); } .money .as-bf.as-warn { background: linear-gradient(180deg, #c98a2a, #7c4f12); } .money .as-bf.as-neg { background: linear-gradient(180deg, #b0503f, #6a2219); }
+.money .as-bv { position: relative; z-index: 2; justify-self: end; padding: 0 12px; font: 600 16px var(--serif); color: #f1e6c8; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.money .as-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; padding: 4px 12px; margin: 4px 0; border: 1px solid #ffffff22; border-radius: 3px; background: #0000003a; font: 400 15px var(--serif); }
+.money .as-k { color: #eaa565; } .money .as-v { font-weight: 600; }
+.money .as-loan { display: flex; justify-content: center; gap: 22px; flex-wrap: wrap; font: 400 14px var(--serif); margin: 2px 0 6px; }
+.money .as-loan .as-k { color: #d8cfb8; }
+.money .as-do { margin-top: 6px; }
 `;
 
 function ensureCss() {

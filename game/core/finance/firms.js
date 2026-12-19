@@ -229,7 +229,7 @@ function takeOver(ctx, b, all, only) {
       const x = l ? (all ? owed(l) : Math.max(0, l.arrears ?? 0)) : 0;
       if (!(x > 0)) continue;
       pay(world, HOLDER.TREASURY, own.id, HOLDER.BUILDING, b, x);
-      if (world.fiscal && line >= 0) bookSpend(world, own.id, line, x);
+      if (world.fiscal && line >= 0) bookSpend(world, own.id, line, x, bd.state);
       banks.bankOp(ctx, l.bank, banks.OP.REPAY, HOLDER.BUILDING, b, x, l);
       paid += x;
     }
@@ -292,7 +292,7 @@ export function cover(ctx, b, amount, sh) {
   if (capT) paid = Math.min(amount, Math.max(0, world.nations.treasury[own.id]));
   if (paid > 0) pay(world, own.type, own.id, HOLDER.BUILDING, b, paid);
   if (paid > 0 && sub) sub.cash += paid;
-  if (paid > 0 && world.fiscal && own.type === HOLDER.TREASURY) bookSpend(world, own.id, lineOf(ctx.tables, bd), paid);
+  if (paid > 0 && world.fiscal && own.type === HOLDER.TREASURY) bookSpend(world, own.id, lineOf(ctx.tables, bd), paid, bd.state);
   // owner answer to REVIEW-MONEY-FLOW R2-Q4 (b), 16 Dec 2026: the unpaid part counts as the month's spending under the cap.
   // Review fix (round 3): settle calls cover every week with the building's WHOLE shortfall (the hole carried in plus the
   // week's loss), so only what the hole grew by since the last week's cover is booked (bd.unpaid / unpaidWk); the hole

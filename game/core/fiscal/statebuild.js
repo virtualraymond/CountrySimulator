@@ -138,7 +138,7 @@ export function buyHeld(ctx, n, id) {
   if (!(world.nations.treasury[n] >= price)) return 'no_funds';
   sellHeldTo(ctx, b, { type: HOLDER.TREASURY, id: n }, price);
   const line = lineOf(tables, bd);
-  if (world.fiscal && line >= 0) bookSpend(world, n, line, price);
+  if (world.fiscal && line >= 0) bookSpend(world, n, line, price, bd.state);
   return null;
 }
 
@@ -407,7 +407,7 @@ export function payShortfall(ctx, i, amount) {
   if (!(amount > 1e-9)) { autoPause(ctx, n); return 0; }
   pay(world, HOLDER.TREASURY, n, HOLDER.SITE, i, amount);
   F.statePaid[n] += amount;
-  bookSpend(world, n, LINE.STATE_WORKS, amount);
+  bookSpend(world, n, LINE.STATE_WORKS, amount, site.state);
   bookSite(world, n, amount);
   autoPause(ctx, n);
   return amount;
@@ -457,7 +457,7 @@ export function runProjects(ctx) {
     if (F.worksPaused[p.nation] && world.states.nation[p.state] === p.nation) { keep.push(p); continue; }   // paused: no pay, no progress
     if (world.states.nation[p.state] === p.nation) {
       const paid = people.hhPayIn(world, HOLDER.TREASURY, p.nation, p.state, p.perWeek, 'heads');
-      bookSpend(world, p.nation, LINE.STATE_WORKS, paid);
+      bookSpend(world, p.nation, LINE.STATE_WORKS, paid, p.state);
       bookSite(world, p.nation, paid);
       ensureState(world).statePaid[p.nation] += paid;
       p.weeks -= world.politics?.buildMult?.[p.state] ?? 1;   // turmoil slows state works (politics.buildMult)
