@@ -121,12 +121,13 @@ test('shortage = the market was rationed (band 1), not a price level', () => {
   assert.equal(goodShortage(world, {}, 1, 0), false);
 });
 
-test('shelf price: the ask rises as the shelf runs down, a x (shelf / (F c))^(-1/eta), clamped to 0.05..20 of normal cover and to 0.25..1.75 x a', () => {
+test('shelf price: the ask rises as the shelf runs down, a x (shelf / (F c))^(-1/eta), a shelf of at least 0.05 normal cover, no upper clamp (18 Dec 2026), the ask in 0.25..1.75 x a', () => {
   assert.ok(Math.abs(shelfPrice(10, 4, 600, 100, 6) - 10) < 1e-9);                // a normal shelf asks the normal price
   assert.ok(Math.abs(shelfPrice(10, 4, 300, 100, 6) - 10 * Math.pow(0.5, -0.25)) < 1e-9);
   assert.ok(shelfPrice(10, 4, 0, 100, 6) > shelfPrice(10, 4, 100, 100, 6));
   assert.ok(Math.abs(shelfPrice(10, 4, 0, 100, 6) - 17.5) < 1e-9);   // an empty shelf: the top ask, the range's ceiling (0.05^-0.25 = 2.1 is above it)
-  assert.ok(Math.abs(shelfPrice(10, 4, 1e9, 100, 6) - 10 * Math.pow(20, -0.25)) < 1e-9);
+  assert.ok(Math.abs(shelfPrice(10, 4, 600 * 100, 100, 6) - 10 * Math.pow(100, -0.25)) < 1e-9);   // 100 x cover: past the old 20 x cap
+  assert.ok(Math.abs(shelfPrice(10, 4, 1e9, 100, 6) - 2.5) < 1e-9);   // a huge shelf: the floor
   assert.ok(Math.abs(shelfPrice(10, 0.5, 1e9, 100, 6) - 2.5) < 1e-9);   // a glutted shelf: the floor, 0.25 x a
 });
 

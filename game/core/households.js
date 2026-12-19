@@ -631,7 +631,8 @@ export function afterMarket(ctx) {
 
 /**
  * mixStep(world, tables, LP, s, snap = false): the Victoria 3 split of a need's spending between its goods. Target of
- * good j ∝ weight_j × clamp(share_j, min_j, max_j), share_j = its supply in the state market ÷ the supply of the
+ * good j ∝ weight_j × clamp(share_j, min_j, max_j), share_j = its sell orders in the state market (the sellers' normal weekly
+ * output, sold or not: V3 common/pop_needs/00_pop_needs.txt "market Sell Order share") ÷ those of the
  * need's goods some nation can make (price does not enter); a good no nation can make gets 0; when every target is
  * 0 the need's default (its first good) takes it all. The mix moves toward the target by at most MIX_ADJ_BASE +
  * MIX_ADJ_SCALED × min(1, |gap| ÷ MIX_ADJ_SCALE) an update (Victoria 3 defines), once a month; snap sets it
@@ -639,7 +640,9 @@ export function afterMarket(ctx) {
  */
 export function mixStep(world, tables, LP, s, snap = false) {
   const N = LP.needs, H = world.households, nG = world.dims.nGoods, nK = lookups(tables, LP).nK, can = makeable(world, tables);
-  const sup = (it) => (it.kind === 'good' ? world.markets.supply[s * nG + it.idx] : world.services.supply[s * nK + it.idx]) || 0;
+  // sell orders, not units sold at the clearing price: a good nobody buys yet sells nothing, so a sales share kept it out of the mix for ever
+  const mo = world.markets.sellOrd ?? world.markets.supply, so = world.services.sellOrd ?? world.services.supply;
+  const sup = (it) => (it.kind === 'good' ? mo[s * nG + it.idx] : so[s * nK + it.idx]) || 0;
   for (const n of N.list) {
     const t = new Float64Array(n.items.length);
     const ok = (it) => it.kind !== 'good' || can[it.idx] === 1;

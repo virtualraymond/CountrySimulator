@@ -14,7 +14,8 @@ import { partsOf, idOf, legalMixes, stepsOf, stepRow, needsRiver, hasRiver, fuel
 import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
 import { goodShortage } from '../market/shortage.js';
 import { baseOf, listServices, openCap, mothCap } from '../state.js';
-import { wageWeek, plotGood, unmetStaple } from '../households.js';
+import { wageWeek, plotGood, unmetStaple, makeable } from '../households.js';
+import { PE_SPEED } from '../market/clearing.js';
 import { freePeasants } from '../labour/plots.js';
 import { labourParams } from '../labour/params.js';
 import { siteFill, donors, payToGroup, profOf, joblessOf, linesOf } from '../labour/market.js';
@@ -354,7 +355,7 @@ function bestItemPrice(world, tables, s, item) {
   for (let m = 0; m < nS; m++) {
     if (m === s) continue;
     const c = P.cost[s * nS + m];
-    if (!(c < Infinity)) continue;
+    if (!(c < Infinity) || !(world.markets.demand[m * nG + g] > 0)) continue;   // a market where nobody orders the good sells nothing, whatever its old price
     const net = (world.markets.pe[m * nG + g] - gf.bulk[g] * c) * (par ? par[nat[m]] / ps : 1);
     if (net > best) best = net;
   }
@@ -534,10 +535,11 @@ function noteTrade(ctx, inv) {
   }
   const um = unmetStaple(ctx);
   if (um) for (let s = 0; s < nS; s++) for (let g = 0; g < nG; g++) inv.buyAcc[s * nI + g] += um[s * nG + g];
+  // a plot sells all it makes on the market (economy-arc.md): only what its families eat off it is no supply
   for (const bd of world.buildings) {
-    if (!bd.plot || !(bd.acct?.made > 0)) continue;
+    if (!bd.plot || !(bd.acct?.eaten > 0)) continue;
     const g = plotGood(tables);
-    if (g >= 0) inv.makeAcc[bd.state * nI + g] = Math.max(0, inv.makeAcc[bd.state * nI + g] - bd.acct.made);
+    if (g >= 0) inv.makeAcc[bd.state * nI + g] = Math.max(0, inv.makeAcc[bd.state * nI + g] - bd.acct.eaten);
   }
 }
 
@@ -555,6 +557,7 @@ export function recordProfits(ctx) {
     if (t !== undefined) inv.profitCell[b.state * nT + t] += p;
     if (!b.plot) inv.natProfit[nat[b.state]] += p;   // a family plot's eaten food is no bank profit (the nation's profit ring is confidence's input)
   }
+  noteSellThrough(world, tables, inv, nT);
   // Market memory for investors: 12-month mean price, this month's fill, nation output + net imports.
   const m = world.markets, f = world.flows;
   for (let i = 0; i < nS * nG; i++) {
@@ -806,6 +809,93 @@ function employNow(ctx, nT, n) {
 }
 
 /**
+ * noteSellThrough(world, tables, inv, nT): weekly, per nation x type, the buildings' revenue (what they sold, at the price it
+ * sold for) and their output at the expected price, each smoothed as the expected price is (PE_SPEED a week); the first
+ * week seeds them. sellThrough = revenue ÷ output value, at most 1: the share of a level's output that really sells.
+ */
+function noteSellThrough(world, tables, inv, nT) {
+  const nN = world.dims.nNations, nat = world.states.nation, L = nN * nT;
+  if (!inv.stRev || inv.stRev.length !== L) { inv.stRev = new Float64Array(L); inv.stMade = new Float64Array(L); inv.stSeen = new Uint8Array(L); }
+  const wr = new Float64Array(L), wm = new Float64Array(L);
+  for (const b of world.buildings) {
+    if (b.closed || b.plot) continue;
+    const t = tables.buildings?.index?.get(b.type);
+    if (t === undefined) continue;
+    const c = nat[b.state] * nT + t;
+    wr[c] += b.acct?.revenue ?? 0; wm[c] += b.acct?.madeVal ?? 0;
+  }
+  for (let c = 0; c < L; c++) {
+    if (!(wm[c] > 0)) continue;
+    if (!inv.stSeen[c]) { inv.stRev[c] = wr[c]; inv.stMade[c] = wm[c]; inv.stSeen[c] = 1; continue; }
+    inv.stRev[c] += PE_SPEED * (wr[c] - inv.stRev[c]);
+    inv.stMade[c] += PE_SPEED * (wm[c] - inv.stMade[c]);
+  }
+}
+
+/** sellThrough(inv, n, t, nT) -> the smoothed share of type t's output nation n's levels sell (0..1), or null before any is known. */
+export function sellThrough(inv, n, t, nT) {
+  const c = n * nT + t;
+  if (!inv.stSeen?.[c] || !(inv.stMade[c] > 0)) return null;
+  return Math.min(1, Math.max(0, inv.stRev[c] / inv.stMade[c]));
+}
+
+/**
+ * nationDemand(ctx, n) -> { spend (per need: the nation's households' spending a week on its goods), ord (per good: the
+ * nation's sell orders, markets.sellOrd), wait (per good: building orders left unfilled), svcWait (per service: orders
+ * unfilled), pe (per good: the nation's mean expected price, weighted by sell orders) }. Read by sellThroughNew.
+ */
+export function nationDemand(ctx, n) {
+  const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length;
+  const LP = labourParams(tables), N = LP.needs, H = world.households, nP = LP.nP, m = world.markets, sv = world.services;
+  const spend = new Float64Array(N.list.length), ord = new Float64Array(nG), wait = new Float64Array(nG), svcWait = new Float64Array(nK);
+  const goodSpend = new Float64Array(nG);
+  for (let s = 0; s < nS; s++) {
+    if (world.states.nation[s] !== n) continue;
+    for (let g = 0; g < nG; g++) {
+      const i = s * nG + g;
+      ord[g] += m.sellOrd?.[i] ?? 0; wait[g] += m.bldWait?.[i] ?? 0;
+      if (H?.buyG) for (let p = 0; p < nP; p++) goodSpend[g] += H.buyG[(s * nP + p) * nG + g];
+    }
+    for (let k = 0; k < nK; k++) { const i = s * nK + k; svcWait[k] += Math.max(0, (sv?.demand?.[i] ?? 0) - (sv?.sold?.[i] ?? 0)); }
+  }
+  N.list.forEach((nd, j) => { for (const it of nd.items) if (it.kind === 'good') spend[j] += goodSpend[it.idx]; });
+  return { spend, ord, wait, svcWait, N };
+}
+
+/**
+ * sellThroughNew(ctx, D, s, r, o, book) -> the share of one new level's output o that would sell, for a type the nation has no
+ * open level of (Raymond, 18 Dec 2026). Units it could sell a week: building orders for the good left unfilled, plus for each
+ * need the good serves, the households' spending on that need x the good's share of it under Victoria 3's split by sell-order
+ * share once this level's output (and the nation's queued levels') is in (common/pop_needs/00_pop_needs.txt: weight x
+ * clamp(share, min_supply_share, max_supply_share), renormalised), at the expected price in s; capped by the level's output.
+ * A service output: the nation's unfilled orders for it.
+ */
+export function sellThroughNew(ctx, D, s, r, o, book = null) {
+  const { world, tables } = ctx, nG = world.dims.nGoods;
+  const q = outPerUnit(world, tables, s, r, o);
+  if (!(q > 0)) return 0;
+  if (o.item.kind !== 'good') return Math.min(1, (D.svcWait[o.item.idx] ?? 0) / q);
+  const g = o.item.idx, can = makeable(world, tables), pe = world.markets.pe[s * nG + g];
+  const qd = q + (book?.qs?.[g] ?? 0);
+  let units = D.wait[g];
+  D.N.list.forEach((nd, j) => {
+    if (!(D.spend[j] > 0) || !nd.items.some((it) => it.kind === 'good' && it.idx === g) || !(pe > 0)) return;
+    const ok = (it) => it.kind === 'good' && (can[it.idx] === 1 || it.idx === g);
+    let S = 0;
+    for (const it of nd.items) if (ok(it)) S += Math.max(0, D.ord[it.idx]) + (it.idx === g ? qd : 0);
+    let tot = 0, mine = 0;
+    for (const it of nd.items) {
+      if (!ok(it)) continue;
+      const sup = Math.max(0, D.ord[it.idx]) + (it.idx === g ? qd : 0);
+      const w = it.weight * Math.min(it.max, Math.max(it.min, S > 0 ? sup / S : 0));
+      tot += w; if (it.idx === g) mine += w;
+    }
+    if (tot > 0) units += D.spend[j] * (mine / tot) / pe;
+  });
+  return Math.min(1, units / q);
+}
+
+/**
  * candidates(ctx, n) -> [{ state, type, perUnit: { exp, cost, ret, signal, coming, hurdle }, scale, place }] sorted by
  * return - hurdle, best first, dense order on ties. Owner rule 1 (16 Dec 2026): exp is the TYPE's across nation n (the
  * per-unit ring of its states weighted by their OPEN capacity: mothballed levels out of K, owner answer to the
@@ -865,6 +955,8 @@ export function candidates(ctx, n) {
   // Forecast prices (Raymond, 18 Dec 2026; forecast.js): the nation's queued and building levels count against today's prices; test-model rows keep today's
   const fc = world.markets?.pe && world.flows?.made && tables.goods ? makeBook(ctx, n) : null;
   Object.defineProperty(out, 'fc', { value: fc });
+  let nDem = null;
+  const nd = () => (nDem ??= nationDemand(ctx, n));
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
     const wage = cpCost(world, tables, s);
@@ -886,10 +978,19 @@ export function candidates(ctx, n) {
       let trend = 0;
       const ringed = natCap[t] > 0 && !newLine;
       if (ringed) { const { recent12, older24 } = ringMeans(natRing.subarray(t * R, (t + 1) * R)); trend = recent12 - older24; }
-      const useFc = fc && !isTestModel(row);
+      const useFc = fc && !isTestModel(row), useSt = !isTestModel(row) && !!world.markets?.sellOrd;
       const value = (book) => {
         const P = (base) => (book ? book.priceFn(r, s, base) : base);
-        const inP = P(itemPrice), outL = P(itemPrice), outN = newLine ? P(bestItemPrice) : outL, outB = P(bestItemPrice);
+        // Owners count only what will sell (Raymond, 18 Dec 2026): output x sell-through, the nation's existing levels' realized
+        // sales, or for a type the nation lacks, the households' and buildings' orders it could take (sellThroughNew)
+        // (before the first market week there are no sales to read: today's full output, as test-model rows keep)
+        const stK = new Map();
+        if (useSt) {
+          const st = natCap[t] > 0 ? sellThrough(inv, n, t, nT) : null;
+          for (const x of r.outputs) stK.set(itemKey(x.item, nG), st ?? sellThroughNew(ctx, nd(), s, r, x, book));
+        }
+        const S = (f) => (w, tt, s2, item) => f(w, tt, s2, item) * (stK.get(itemKey(item, nG)) ?? 1);
+        const inP = P(itemPrice), outL = S(P(itemPrice)), outN = newLine ? S(P(bestItemPrice)) : outL, outB = S(P(bestItemPrice));
         const newLineExp = INVEST.NEW_LINE * 52 * marginWeek(world, tables, s, r, outB, inP) * confK;
         const here = 52 * marginWeek(world, tables, s, r, outL, inP) * confK;
         return { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: revenueWeek(world, tables, s, r, outN), bal: marginWeek(world, tables, s, r, outN, inP) };

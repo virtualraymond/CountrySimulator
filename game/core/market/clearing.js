@@ -47,8 +47,9 @@ export const OUTPUT_WINDOW = 13;
 export const PE_SPEED = 0.5;
 /** Price flexibility: a shelf at half its normal cover asks 2^(1/ETA) x the normal price. */
 export const ETA = 4;
-/** The ask formula is clamped to a shelf between SHELF_RATIO.MIN and MAX times the normal cover. */
-export const SHELF_RATIO = Object.freeze({ MIN: 0.05, MAX: 20 });
+/** The ask formula reads a shelf of at least SHELF_RATIO.MIN times the normal cover (the top ask). A fuller shelf always asks less,
+ *  down to the range's floor: no upper clamp (Raymond, 18 Dec 2026, markets-trade.md). */
+export const SHELF_RATIO = Object.freeze({ MIN: 0.05 });
 /** Normal cover c* (weeks of normal sales a shelf holds): services and never-stored goods 0.2 (base price at 80% use); Fast spoilage 2;
  *  grain 13; everything else 6. A goods row can set `cover` (and `eta`). */
 export const SERVICE_COVER = 0.2;   // review 18 Dec 2026: at 0.5 a carrier offered only half its capacity at base (haulage sat at 1.6x)
@@ -88,13 +89,13 @@ export function etaOf(tables, g) {
 
 /**
  * shelfPrice(a, eta, shelf, F, cover) -> the ask for the next unit of a seller with `shelf` units left, normal output F a
- * week and normal cover `cover`: a x (shelf / (F x cover))^(-1/eta), the ratio clamped to [SHELF_RATIO.MIN, MAX] and the ask to
+ * week and normal cover `cover`: a x (shelf / (F x cover))^(-1/eta), the ratio at least SHELF_RATIO.MIN and the ask in
  * [PRICE.FLOOR, PRICE.CEIL] x a. Also a
  * trader's estimate of a market's price from its total shelf and normal sales.
  */
 export function shelfPrice(a, eta, shelf, F, cover) {
   const norm = F * cover;
-  const r = norm > 0 ? Math.min(SHELF_RATIO.MAX, Math.max(SHELF_RATIO.MIN, shelf / norm)) : (shelf > 0 ? SHELF_RATIO.MAX : SHELF_RATIO.MIN);
+  const r = norm > 0 ? Math.max(SHELF_RATIO.MIN, shelf / norm) : (shelf > 0 ? Infinity : SHELF_RATIO.MIN);
   return Math.min(a * PRICE.CEIL, Math.max(a * PRICE.FLOOR, a * pow(r, -1 / eta)));
 }
 
@@ -244,7 +245,7 @@ export function clearingOrder(tables) {
  * clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover, eta }) -> p*; sets book.bGot and book.sGot.
  * Seller j (a shelf of H = sQty units, normal output F = sF, normal price a = sA or base) sells at price p
  *   offer_j(p) = H                                   if p >= a x min(CEIL, SHELF_RATIO.MIN^(-1/eta))
- *              = max(0, H - keep_j(p))               otherwise,   keep_j(p) = F x (cover x min(MAX, (p/a)^(-eta)) - Td x trend)
+ *              = max(0, H - keep_j(p))               otherwise,   keep_j(p) = F x (cover x (p/a)^(-eta) - Td x trend)
  * (the shelf it wants to keep at that price: its ask for the next unit is the inverse). A buyer wants its whole order when p
  * is at or under its bid, nothing above; households spend a budget: min(qty, qty x bid / p). p* = the lowest p at which
  * the offers cover the wants (60 bisection steps on log p), at least the lowest ask on the shelves and at least `floor`;
@@ -280,7 +281,7 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
     const H = sQty[j];
     if (!(H > 0)) return 0;
     if (p >= A[j] * tmin) return H;
-    const keep = Fj[j] * (cover * Math.min(SHELF_RATIO.MAX, pow(p / A[j], -eta)) - td * sT[j]);
+    const keep = Fj[j] * (cover * pow(p / A[j], -eta) - td * sT[j]);
     return keep > 0 ? Math.max(0, H - keep) : H;
   };
   const want = (i, p) => {
@@ -478,6 +479,12 @@ export function recordMarket(world, book, s, g) {
   }
   const m = world.markets;
   m.supply[i] = book.offerAtP ?? book.sellTotal;
+  // sell orders (Victoria 3's term): the sellers' normal weekly output, whether or not it sold; needs split by its share
+  (m.sellOrd ??= new Float64Array(m.supply.length))[i] = book.normalTotal ?? 0;
+  // building orders left unfilled this week (what a first maker of the good could sell at once)
+  let wait = 0;
+  for (let b = 0; b < book.nBuy; b++) if (book.bType[b] === HOLDER.BUILDING) wait += Math.max(0, book.bQty[b] - book.bGot[b]);
+  (m.bldWait ??= new Float64Array(m.supply.length))[i] = wait;
   m.demand[i] = book.buyTotal;
   if (m.buyLocal) m.buyLocal[i] = local;
   m.fill[i] = book.buyTotal > 0 ? Math.min(1, got / book.buyTotal) : 1;

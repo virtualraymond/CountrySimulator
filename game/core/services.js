@@ -106,6 +106,7 @@ export function recordService(world, book, s, k) {
   let sold = 0;
   for (let b = 0; b < book.nBuy; b++) sold += book.bGot[b];
   sv.supply[i] = book.offerAtP ?? book.sellTotal;
+  (sv.sellOrd ??= new Float64Array(sv.supply.length))[i] = book.normalTotal ?? 0;   // sell orders: capacity offered (needs split by it)
   sv.demand[i] = book.buyTotal;
   sv.sold[i] = sold;
   sv.fill[i] = book.buyTotal > 0 ? sold / book.buyTotal : 1;

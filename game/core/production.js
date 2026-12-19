@@ -288,6 +288,7 @@ export function beginWeek(ctx) {
     if (bd.ramp && ctx.world.week >= bd.ramp.w0 + bd.ramp.len) delete bd.ramp;
     const a = bd.acct;
     a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.profit = 0;
+    a.madeVal = 0;   // this week's output at the expected price (investors' sell-through: revenue ÷ madeVal)
     a.eaten = 0;   // P4-labour: plot food eaten by the Cottagers
     if (bd.plot) { a.revDues = 0; a.revFood = 0; a.revFab = 0; a.madeF = 0; a.subsist = 0; }   // plot sales: dues / families' grain, homespun; subsistence income
     a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
@@ -526,6 +527,7 @@ export function postSells(ctx, book, s, g) {
       stocks.addHeld(world, tables, bd, g, made);
       world.flows.made[i] += made;
       bd.acct.made += made;
+      bd.acct.madeVal = (bd.acct.madeVal ?? 0) + made * (world.markets.pe?.[i] ?? 0);
     } else made = 0;
     const F = normalOut(bd, id, made);
     let offer = stocks.heldOf(tables, bd, g);
@@ -676,6 +678,7 @@ export function postServiceSells(ctx, book, s, k) {
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
     const factor = postingFactor(ctx, P, bd, r);
     const q = o.perCap * bd.capacity * bd.run * factor * (isSector(ctx.tables, bd) ? cpUse(ctx, P, s) : 1);
+    if (q > 0) bd.acct.madeVal = (bd.acct.madeVal ?? 0) + q * (world.services.pe?.[s * P.nK + k] ?? 0);
     book.addSellAt(HOLDER.BUILDING, b, q, -1, q);   // a service shelf is this week's capacity; its normal output is that capacity
   }
 }

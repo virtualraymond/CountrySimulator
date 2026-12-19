@@ -49,8 +49,9 @@ export function queuedOf(ctx, n) {
 }
 
 /**
- * makeBook(ctx, n) -> the nation's weekly book per item (goods, then services): buy (orders of its own buyers) and sell
- * (made, less the family plots' subsistence), as noteTrade keeps them; qb / qs the queued levels' inputs and outputs.
+ * makeBook(ctx, n) -> the nation's weekly book per item (goods, then services): buy (orders of its own buyers, plus its net
+ * exports: goods shipped out of its states beyond those shipped in) and sell (made, less what plot families eat off the plot,
+ * plus net imports: a plot sells its grain on the market like any seller); qb / qs the queued levels' inputs and outputs.
  * book.add(state, type, size) counts one more level; book.priceFn(r, s, base) -> the price function of a candidate level.
  */
 export function makeBook(ctx, n) {
@@ -59,13 +60,22 @@ export function makeBook(ctx, n) {
   const m = world.markets, f = world.flows, sv = world.services;
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
-    for (let g = 0; g < nG; g++) { buy[g] += m.buyLocal ? m.buyLocal[s * nG + g] : m.demand[s * nG + g]; sell[g] += f.made[s * nG + g]; }
+    for (let g = 0; g < nG; g++) {
+      const i = s * nG + g;
+      buy[g] += m.buyLocal ? m.buyLocal[i] : m.demand[i]; sell[g] += f.made[i];
+      if (f.shippedOut) { buy[g] += f.shippedOut[i]; sell[g] += f.shippedIn[i]; }   // shipments; within the nation they cancel below
+    }
     for (let k = 0; k < nK; k++) { buy[nG + k] += sv?.demand?.[s * nK + k] ?? 0; sell[nG + k] += sv?.supply?.[s * nK + k] ?? 0; }
   }
+  if (f.shippedOut) for (let g = 0; g < nG; g++) {   // keep only the net: exports count as orders, imports as supply
+    let o = 0, i = 0;
+    for (let s = 0; s < nS; s++) if (world.states.nation[s] === n) { o += f.shippedOut[s * nG + g]; i += f.shippedIn[s * nG + g]; }
+    const both = Math.min(o, i); buy[g] -= both; sell[g] -= both;
+  }
   for (const bd of world.buildings) {
-    if (!bd.plot || !(bd.acct?.made > 0) || world.states.nation[bd.state] !== n) continue;
+    if (!bd.plot || !(bd.acct?.eaten > 0) || world.states.nation[bd.state] !== n) continue;
     const g = plotGood(tables);
-    if (g >= 0) sell[g] = Math.max(0, sell[g] - bd.acct.made);
+    if (g >= 0) sell[g] = Math.max(0, sell[g] - bd.acct.eaten);
   }
   const book = { n, buy, sell, qb, qs, queued: [], nG };
   book.add = (state, type, size) => {
