@@ -2,7 +2,7 @@
 // trade book roll and before politics (tick.js). Every unlock is read live through gates.js; learn() only sets the bit.
 //
 // world.research (saved; nT = techs rows, nN nations, nS states):
-//   prog F64 nN x nT, pool F64 nN, queue I16 nN x 4 (-1 empty), auto U8 nN, rate F64 nN, src F64 nN x 5,
+//   prog F64 nN x nT, pool F64 nN, queue I16 nN x 4 (-1 empty), auto U8 nN, rate F64 nN, src F64 nN x 5 (base, universities, laboratories, patents, above the cap),
 //   exp F64 nN x nT, cost F64 nN x nT, spread F64 nN x nT, lit F64 nS, extraUni F64 nN, fund F64 nN,
 //   first I16 nT, firstWeek I32 nT, orders [], licences [], royaltyMonth F64 nN, orderSeq,
 //   idle U8 nN (research-idle alert sent), statWeek / added / paid / sunk (this month's point flows, RESEARCH_CHECK)
@@ -15,15 +15,21 @@ import * as people from '../people.js';
 import { processOrders, payRoyalties } from './licences.js';
 import { tradeYear } from '../trade/book.js';
 import { techId } from '../pm.js';
+import { NLG, L as LG } from '../politics/consts.js';
 
 export const EARLY = 0.10;            // cost +10% per whole calendar year before the tech's decade (design)
-export const UNI_RP = 10;             // RP a week per university level (design)
-export const UNI_RP_ED4 = 15;         // with S-ED4 (design)
-export const LAB_RP = 8;              // per research laboratory level (design)
-export const PUB_STEP = 40000;        // 1 RP per 40,000 literate people (V3WAY s.6)
-export const PUB_KNEE = 1000000;      // square-rooted above 1 million (V3WAY s.6; continuous at the knee, P)
-export const PRESS_SHARE = 0.25;      // press: 0.25 x public RP (P)
-export const ACADEMY_RP = 8;          // per nation (P)
+// Innovation is Victoria 3's rule (Raymond 18 Dec 2026; design production-methods-tech.md): a base, plus universities,
+// capped by literacy; Innovation above the cap speeds tech spread. V3 files quoted per constant.
+export const BASE_RP = 50;            // static_modifiers/00_code_static_modifiers.txt base_values: country_weekly_innovation_add = 50
+export const CAP_BASE = 50;           // same: country_weekly_innovation_max_add = 50
+export const CAP_LIT = 150;           // country_literacy_rate (scales with literacy): country_weekly_innovation_max_add = 150
+export const UNI_RP = 1;              // production_methods/07_government.txt pm_scholastic_education: 1 per staffed level
+export const UNI_RP_ED4 = 1.5;        // pm_philosophy_department (our S-ED4): 1.5 per staffed level
+export const LAB_RP = 2;              // pm_analytical_philosophy_department: 2 (our laboratory takes V3's top university method)
+export const SPREAD_V3_BASE = 25;     // base_values: country_tech_spread_add = 25
+export const SPREAD_V3_LIT = 75;      // country_literacy_rate: country_tech_spread_add = 75 (x literacy)
+export const SPREAD_EXCESS = 0.2;     // excess_innovation: country_tech_spread_add = 0.2 per point above the cap
+export const PRESS_SPREAD = Object.freeze([-0.15, -0.10, 0.25]);   // laws/02_free_speech.txt country_tech_spread_mult: outlawed dissent, right of assembly, protected speech = our Press steps
 export const PAT_STRONG_RP = 1.10;    // Strong patents: research x1.10 (design)
 export const EXP_MAX = 0.35;          // full experience discount (design)
 export const EXP_FULL = 40;           // levels for full experience (P)
@@ -95,9 +101,15 @@ export function literate(world, n) {
   return { L, people: P };
 }
 
-/** publicRP(L) -> L / 40,000 up to 1 million literate; 25 x sqrt(L / 1 M) above (continuous). */
-export function publicRP(L) {
-  return L <= PUB_KNEE ? L / PUB_STEP : (PUB_KNEE / PUB_STEP) * Math.sqrt(L / PUB_KNEE);
+/** innovationCap(litPct) -> V3's weekly cap: 50 + 150 x literacy share. */
+export const innovationCap = (litPct) => CAP_BASE + CAP_LIT * Math.max(0, Math.min(100, litPct)) / 100;
+
+/** spreadMult(world, n, litPct) -> V3's spread multiplier on our spread discount: the free-speech law step, and Innovation
+ * above the cap (excess_innovation adds 0.2 spread a point onto V3's base 25 + 75 x literacy: the same share here). */
+export function spreadMult(world, n, litPct) {
+  const press = 1 + (PRESS_SPREAD[world.politics?.law?.[n * NLG + LG.PRESS]] ?? 0);   // no politics (test worlds): x1
+  const excess = Math.max(0, -(world.research?.src?.[n * NSRC + 4] ?? 0));
+  return press * (1 + SPREAD_EXCESS * excess / (SPREAD_V3_BASE + SPREAD_V3_LIT * litPct / 100));
 }
 
 /** R6: refresh research.lit from people.literacy (heads-weighted over professions) when world.pop exists. */
@@ -111,7 +123,8 @@ function refreshLiteracy(world, tables) {
   }
 }
 
-/** rateOf(world, tables, n) -> { rate, src: [uni, lab, public, press, academy] } RP a week. */
+/** rateOf(world, tables, n) -> { rate, src: [base, uni, lab, patents, above cap (<= 0)], produced, cap } RP a week;
+ * rate = Σ src = min(produced, cap), produced = (base + universities + laboratories) x Strong patents. */
 export function rateOf(world, tables, n) {
   const tr = treeOf(tables), R = world.research, sn = world.states.nation;
   const knowsId = (id) => { const t = tables.techs?.index.get(id); return t !== undefined && world.nations.tech[n * tr.nT + t] === 1; };
@@ -127,12 +140,11 @@ export function rateOf(world, tables, n) {
     if (ty === tr.uniType) uni += bd.capacity * people.staffFill(world, b) * uniRP * fundK;
     else if (ty === tr.labType) lab += bd.capacity * people.staffFill(world, b) * LAB_RP;
   }
-  const pub = publicRP(literate(world, n).L);
-  const pressOn = knowsId('S-PR1') && (world.nations.pressFree?.[n] ?? 1) === 1;
-  const press = pressOn ? PRESS_SHARE * pub : 0;
-  const src = [uni, lab, pub, press, ACADEMY_RP];
-  const sum = uni + lab + pub + press + ACADEMY_RP;
-  return { rate: sum * (patentsOf(world, n) === PATENTS.STRONG ? PAT_STRONG_RP : 1), src };
+  const raw = BASE_RP + uni + lab;
+  const produced = raw * (patentsOf(world, n) === PATENTS.STRONG ? PAT_STRONG_RP : 1);
+  const cap = innovationCap(litPctOf(world, n));
+  const rate = Math.min(produced, cap);
+  return { rate, src: [BASE_RP, uni, lab, produced - raw, rate - produced], produced, cap };
 }
 
 function computeSources(world, tables) {
@@ -241,7 +253,7 @@ export function costOf(world, tables, n, t, year, pre = null) {
   const h = R.first[t];
   if (h >= 0 && h !== n && patentsOf(world, h) === PATENTS.STRONG && world.week - R.firstWeek[t] < PAT_YEARS_W) pat *= PAT_STRONG;
   const litPct = pre ? pre.litPct[n] : litPctOf(world, n);
-  const dSpr = Math.min(SPREAD_CAP, raw) * pat * Math.min(1, litPct / ABSORB_LIT);
+  const dSpr = Math.min(SPREAD_CAP, raw * spreadMult(world, n, litPct)) * pat * Math.min(1, litPct / ABSORB_LIT);
   const cost = tr.baseCost[t] * early * (1 - Math.min(DISC_CAP, dExp + dSpr));
   return { cost, early, dExp, dSpr };
 }

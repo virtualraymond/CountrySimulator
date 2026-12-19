@@ -394,7 +394,7 @@ function bannerHtml() {
   let nKnown = 0;
   for (const st of states.values()) if (st.state === 'known') nKnown++;
   const inno = `<span class="tt-lbl">Innovation</span><span class="tt-inno-v">${rp === undefined ? lockChip('not yet') : value(rp, 'qty', { icon: 'rp', explain: `rp:${meId}` })}</span>`
-    + `<small>Innovation a week</small><small>${icon('tech', { size: 12 })}${num(nKnown)} / ${num(rows.length)} known</small>`
+    + `<small>Innovation a week${ctxRef.store?.get('rpCap', me) > 0 ? `, cap ${num(Math.round(ctxRef.store.get('rpCap', me)))}` : ''}</small><small>${icon('tech', { size: 12 })}${num(nKnown)} / ${num(rows.length)} known</small>`
     + (researchOn() ? `<button type="button" class="tt-auto${autoOn() ? ' on' : ''}" data-auto-pm aria-pressed="${autoOn()}" title="${esc(`When on, every tech you learn moves your buildings to the newest production method it opens, as if you switched them by hand; their owners keep it. The newest method is not always the most profitable: labour-saving steps pay only once wages are high.`)}">${icon(autoOn() ? 'check' : 'gear-run', { size: 12 })}Auto-upgrade methods: ${autoOn() ? 'on' : 'off'}</button>` : '');
   return `<div class="tt-cur">${cur}</div><div class="tt-latest">${latest}</div><div class="tt-inno">${inno}</div>`;
 }

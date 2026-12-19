@@ -3,38 +3,42 @@
 // litPctOf; verdict WEIGHTS, EARLY_CAP; paths goalsOf, goalPoints). Formulas: specs/P6-research.md s.3,
 // specs/P6-paths-verdict.md s.5-6.
 //
-//   rp:<n>              RP a week: exact ledger of the five sources (research.src) + the Strong-patents bonus
+//   rp:<n>              Innovation a week (Victoria 3's rule): base + universities + laboratories + Strong patents − above the literacy cap
 //   techcost:<n>:<t>    cost now: base + early-decade extra − experience − spread (+ change since the month-end snapshot)
 //   verdict:<n>:<m>     m = total | weight | pros | welfare | knowledge | stability | destiny: exact ledgers of the parts
 //   standing:<n>        100 × min(1, √(share of real output ÷ 20%))
 
 import { line, info, ledger, idx } from './lines.js';
-import { NSRC, costOf, litPctOf, PAT_STRONG_RP } from '../../core/research/research.js';
+import { NSRC, costOf, litPctOf, PAT_STRONG_RP, innovationCap, spreadMult } from '../../core/research/research.js';
 import { treeOf } from '../../core/research/tree.js';
 import { WEIGHTS, EARLY_CAP, TECHS_DEFAULT } from '../../core/progress/verdict.js';
 import { goalsOf, goalPoints } from '../../core/progress/paths.js';
 import { dateOf } from '../../core/state.js';
 
-const SRC = [['uni', 'Universities', 'book'], ['lab', 'Laboratories', 'gear-run'], ['public', 'Literate people (1 Innovation per 100,000)', 'people'],
-  ['press', 'Protected Speech (a quarter of the public share)', 'scroll'], ['academy', 'Academies', 'laurel']];
+const SRC = [['base', 'Base', 'laurel'], ['uni', 'Universities (1 a staffed level, 1.5 with The research seminar)', 'book'],
+  ['lab', 'Laboratories (2 a staffed level)', 'gear-run'], ['patents', `Strong patents (× ${PAT_STRONG_RP})`, 'scroll'],
+  ['cap', 'Above the literacy cap (goes to tech spread)', 'lock']];
 const nationOf = (t, x) => idx(t, 'nations', x);
 const nid = (t, n) => t.nations.rows[n].id;
 const needResearch = (w) => { if (!w.research) throw new Error('explain: research (P6) is off in this game (no techs table)'); };
 const needVerdict = (w) => { if (!w.verdict || !w.progress) throw new Error('explain: the Verdict (P6) is off in this game'); };
 
-/** rp:n -> research.rate = Σ src × (1.10 under Strong patents); the residual is the patents bonus. */
+/** rp:n -> research.rate = Σ src (base, universities, laboratories, patents, minus what is above the cap). */
 function rp(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
   needResearch(w);
   const R = w.research, v = R.rate[n];
-  const parts = SRC.map(([k, label, ic], i) => line(k, label, ic, R.src[n * NSRC + i]));
-  const lines = ledger(v, parts, { key: 'patents', label: `Strong patents (× ${PAT_STRONG_RP})`, icon: 'scroll' });
-  const extra = [info('lit', 'People who read', 'book', litPctOf(w, n) / 100, { unit: 'pct' }),
+  const parts = SRC.map(([k, label, ic], i) => line(k, label, ic, R.src[n * NSRC + i])).filter((p, i) => i < 2 || Math.abs(R.src[n * NSRC + i]) > 1e-9);   // base and universities always
+  const lines = ledger(v, parts, { key: 'rounding', label: 'Rounding', icon: 'info' });
+  const lit = litPctOf(w, n), over = Math.max(0, -R.src[n * NSRC + 4]);
+  const extra = [info('capv', 'Cap: 50 + 150 × people who read', 'lock', innovationCap(lit), { unit: 'qty' }),
+    info('lit', 'People who read', 'book', lit / 100, { unit: 'pct' }),
+    ...(over > 0 ? [info('spread', 'Tech spread from Innovation above the cap and the Press law', 'diplomacy', spreadMult(w, n, lit) - 1, { unit: 'pct' })] : []),
     info('fund', 'Education funding (budget slider, universities run at half when unfunded)', 'coin', R.fund[n], { unit: 'pct' })];
   const nT = treeOf(t).nT, head = R.queue[n * (R.queue.length / w.dims.nNations)];
   const links = head >= 0 && head < nT ? [`techcost:${nid(t, n)}:${t.techs.rows[head].id}`] : [];
   return { id, title: `Research: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra], extraInfo: extra.length,
-    spark: { field: 'rpWeek', axis: 'N', index: n }, hint: 'Innovation a week, recomputed at month ends.', links };
+    spark: { field: 'rpWeek', axis: 'N', index: n }, hint: 'Innovation a week, recomputed at month ends. Build universities to raise it; literacy raises the cap.', links };
 }
 
 /** techcost:n:t -> research.cost (month-end snapshot) = base × early × (1 − min(0.70, experience + spread)). */

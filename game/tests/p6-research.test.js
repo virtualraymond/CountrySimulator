@@ -7,7 +7,8 @@ import { hashWorld } from '../core/state.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
 import { treeOf, treeTotals, TIER } from '../core/research/tree.js';
-import { costOf, publicRP, rateOf, RESEARCH_CHECK } from '../core/research/research.js';
+import { costOf, rateOf, litPctOf, innovationCap, spreadMult, PRESS_SPREAD, RESEARCH_CHECK } from '../core/research/research.js';
+import { NLG, L as LG } from '../core/politics/consts.js';
 import { methodOpen, bestMethod, buildingOpen, lawOpen } from '../core/research/gates.js';
 import { bookIndex } from '../core/trade/book.js';
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
@@ -57,20 +58,22 @@ test('gates: methodOpen with two needs, bestMethod, buildingOpen, lawOpen', () =
   assert.equal(lawOpen(gateWorld(['S-ST1']), tb, 0, 'economic_system.mixed_economy'), true);
 });
 
-test('points: public RP knee and the test5 rates (V3WAY s.6)', () => {
-  near(publicRP(810000), 20.25);
-  near(publicRP(1000000), 25);
-  near(publicRP(2000000), 25 * Math.sqrt(2));
-  near(publicRP(8000000), 25 * Math.sqrt(8));
-  near(publicRP(353000) + 8, 16.8250);   // Joror (spec check: about 16.8 RP a week)
+test('points: Victoria 3 Innovation, base 50 + universities, capped at 50 + 150 x literacy, the excess speeding spread', () => {
   const sim = createSim({ tables: T5, tablesHash: 'x', seed: '1', startYear: 1836 });
-  // P4-labour s.9 adds Proprietors (1% of nation pop) in each capital: A pop 2,727k -> public 8.181; B 2,020k -> 6.06 (seam-1)
-  near(rateOf(sim.world, T5, 0).rate, 8.181 * 100000 / 40000 + 8);
-  near(rateOf(sim.world, T5, 1).rate, 6.06 * 100000 / 40000 + 8);
-  sim.world.research.extraUni[0] = 5;
-  near(rateOf(sim.world, T5, 0).rate, 8.181 * 100000 / 40000 + 8 + 50);   // 5 extra uni levels x 10
-  sim.world.nations.patents = Uint8Array.from([2, 1]);
-  near(rateOf(sim.world, T5, 0).rate, (8.181 * 100000 / 40000 + 8 + 50) * 1.10);
+  const w = sim.world, lit = litPctOf(w, 0);
+  near(innovationCap(lit), 50 + 1.5 * lit);
+  near(innovationCap(30), 95);                                       // V3 at 30% literacy
+  near(rateOf(w, T5, 0).rate, 50);                                   // base only: no universities, no public share
+  w.research.extraUni[0] = 5;
+  near(rateOf(w, T5, 0).produced, 55);                               // 5 staffed levels x 1 (pm_scholastic_education)
+  w.research.extraUni[0] = 1000;
+  const r = rateOf(w, T5, 0);
+  near(r.rate, innovationCap(lit)); near(r.src.reduce((a, b) => a + b, 0), r.rate);   // capped; the ledger adds up
+  w.research.src[4] = r.src[4];                                      // excess above the cap -> spread x (1 + 0.2 x excess / (25 + 75 x lit))
+  const press = 1 + PRESS_SPREAD[w.politics.law[LG.PRESS]];        // laws/02_free_speech.txt by our Press step
+  near(spreadMult(w, 0, lit), press * (1 + 0.2 * (1050 - innovationCap(lit)) / (25 + 0.75 * lit)));
+  w.research.extraUni[0] = 5; w.nations.patents = Uint8Array.from([2, 1]);
+  near(rateOf(w, T5, 0).produced, 55 * 1.10);
 });
 
 test('cost: each discount alone, the early penalty and the 70% cap', () => {
@@ -83,15 +86,17 @@ test('cost: each discount alone, the early penalty and the 70% cap', () => {
   near(c(w, 1826), 800);                                 // ten whole years early: x2
   w.research.exp[t] = 1; near(c(w), 260);                 // experience alone: 35%
   w = mk(); w.nations.tech[nT + t] = 1;                   // B knows it: neighbour 6% x absorb 30/60
-  near(c(w), 388);
+  const k = spreadMult(w, 0, litPctOf(w, 0));             // V3 free-speech multiplier of A's Press step (no excess here)
+  near(k, 1 + PRESS_SPREAD[w.politics.law[LG.PRESS]]);
+  near(c(w), 400 * (1 - 0.06 * k * 0.5));
   for (let s = 0; s < 3; s++) w.research.lit[s] = 0.6;    // full absorption
-  near(c(w), 376);
-  w.diplo = { pact: Uint8Array.from([0, 1, 1, 0]) }; near(c(w), 360);     // + pact 4%
+  near(c(w), 400 * (1 - 0.06 * k));
+  w.diplo = { pact: Uint8Array.from([0, 1, 1, 0]) }; near(c(w), 400 * (1 - 0.10 * k));     // + pact 4%
   w.diplo = null;
-  w.trade.book.year[bookIndex(w, 0, 1, 0)] = 1e6; near(c(w), 336);       // + trade 0.01 x 10
-  w.nations.patents = Uint8Array.from([0, 1]); near(c(w), 400 * (1 - 0.16 * 1.5));   // own Patents none: x1.5 after the cap
+  w.trade.book.year[bookIndex(w, 0, 1, 0)] = 1e6; near(c(w), 400 * (1 - 0.16 * k));       // + trade 0.01 x 10
+  w.nations.patents = Uint8Array.from([0, 1]); near(c(w), 400 * (1 - 0.16 * k * 1.5));   // own Patents none: x1.5 after the cap
   w.nations.patents = Uint8Array.from([1, 2]); w.research.first[t] = 1; w.research.firstWeek[t] = 0;
-  near(c(w), 400 * (1 - 0.16 * 0.5));                    // inventor's Strong patents halve the spread
+  near(c(w), 400 * (1 - 0.16 * k * 0.5));                // inventor's Strong patents halve the spread
   w.research.first[t] = -1; w.nations.patents = null;
   w.trade.book.year[bookIndex(w, 0, 1, 0)] = 1e8;         // spread capped at 40%
   near(c(w), 240);
@@ -103,7 +108,7 @@ function runYears(sim, weeks, ledger) { for (let k = 0; k < weeks; k++) runWeek(
 test('point conservation over 24 months with learning, a licence and auto-pick', () => {
   const sim = createSim({ tables: T5, tablesHash: 'x', seed: '1', startYear: 1836 });
   const nT = T5.techs.rows.length;
-  sim.world.research.extraUni[0] = 400; sim.world.research.extraUni[1] = 160;   // extra universities so they learn within the window
+  sim.world.research.pool[0] = 30000; sim.world.research.pool[1] = 12000;   // banked Innovation so they learn within the window (the V3 cap stops extra universities doing it)
   sim.world.nations.tech[nT + T('T-25')] = 1;
   sim.world.nations.treasury[0] = 10000;
   sim.inbox.push({ kind: 'researchQueue', nation: 't5_a', args: { ids: ['P-33', 'S-ED1'] }, seq: 0 },
@@ -118,7 +123,7 @@ test('point conservation over 24 months with learning, a licence and auto-pick',
 
 test('save -> load -> 52 weeks: same hash as the unbroken run (research on)', () => {
   const a = createSim({ tables: T5, tablesHash: 'h', seed: '7', startYear: 1836 });
-  a.world.research.extraUni[0] = 150;   // extra universities so it learns within the window
+  a.world.research.pool[0] = 12000;   // banked Innovation so it learns within the window
   a.inbox.push({ kind: 'researchQueue', nation: 't5_a', args: { ids: ['T-25'] }, seq: 0 });
   runYears(a, 20);
   const env = parseSave(serialiseSave(makeEnvelope(a)));

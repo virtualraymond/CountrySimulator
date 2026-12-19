@@ -8,7 +8,7 @@ import { solOf, famineFactor, lsRatio } from '../core/people.js';
 import { P10 } from '../core/labour/params.js';
 import { POP } from '../core/pop/params.js';
 import { INVEST, sizeOf, placeHold, shrinkToCash, minSizeOf, startSite } from '../core/finance/investment.js';
-import { publicRP, UNI_RP, UNI_RP_ED4, LAB_RP, ACADEMY_RP } from '../core/research/research.js';
+import { UNI_RP, UNI_RP_ED4, LAB_RP, BASE_RP, CAP_BASE, CAP_LIT, SPREAD_V3_BASE, SPREAD_V3_LIT, SPREAD_EXCESS, PRESS_SPREAD, innovationCap } from '../core/research/research.js';
 import { TIER } from '../core/research/tree.js';
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
 
@@ -113,12 +113,13 @@ test('s5: startSite on the full tables makes whole levels; new building = 1 leve
   assert.ok(Math.abs(bd.capacity - cap0 - 1) < 1e-9); assert.ok(Math.abs(bd.built - cap0 - 1) < 1e-9); assert.equal(bd.levels, lv0 + 1);
 });
 
-test('s6: research pace constants, public RP and tier costs', () => {
-  assert.equal(ACADEMY_RP, 8); assert.equal(UNI_RP, 10); assert.equal(UNI_RP_ED4, 15); assert.equal(LAB_RP, 8);
-  near(publicRP(400000), 10);
-  near(publicRP(1000000), 25);
-  near(publicRP(4000000), 50);
-  near(publicRP(1000000 + 1) - publicRP(1000000), 0, 1e-4);   // continuous at the knee
+test('s6: research pace is Victoria 3\'s: Innovation constants and tier costs', () => {
+  // static_modifiers/00_code_static_modifiers.txt, production_methods/07_government.txt, laws/02_free_speech.txt
+  assert.equal(BASE_RP, 50); assert.equal(CAP_BASE, 50); assert.equal(CAP_LIT, 150);
+  assert.equal(UNI_RP, 1); assert.equal(UNI_RP_ED4, 1.5); assert.equal(LAB_RP, 2);
+  assert.equal(SPREAD_V3_BASE, 25); assert.equal(SPREAD_V3_LIT, 75); assert.equal(SPREAD_EXCESS, 0.2);
+  assert.deepEqual([...PRESS_SPREAD], [-0.15, -0.10, 0.25]);
+  near(innovationCap(30), 95); near(innovationCap(100), 200);
   assert.deepEqual({ ...TIER }, { I: 10000, II: 10000, III: 10000, IV: 12500, V: 12500, VI: 15000 });   // V3's era costs, 18 Dec 2026
-  near(publicRP(353000) + ACADEMY_RP, 16.825);                // Joror: about 16.8 RP a week from the public and its academy
+  near(TIER.I / BASE_RP / 52, 3.85, 0.01);                   // a start tech on the base alone: under 4 years
 });

@@ -24,6 +24,7 @@ import { HOOKS } from '../core/hooks.js';
 import { offeredChoices } from '../core/events/cards.js';
 import { enactView } from '../core/politics/enactevents.js';
 import { taxOpen } from '../core/research/gates.js';
+import { innovationCap, litPctOf } from '../core/research/research.js';
 import { quarterOf, duesOf, capacity, needPoints } from '../core/fiscal/taxes.js';
 import { limitOf } from '../core/finance/bonds.js';
 import { labourParams, stapleGood } from '../core/labour/params.js';
@@ -611,10 +612,12 @@ function reserved(arrays, sim) {
   put(arrays, 'voice', copy(pol?.clout)); put(arrays, 'lean', copy(pol?.lean));   // lean: nation x profession x interest, % (yearly, s.5.1)
   put(arrays, 'mood', copy(pol?.mood)); put(arrays, 'law', copy(pol?.law));
   put(arrays, 'unrest', copy(pol?.unrest)); put(arrays, 'relations', copy(w.diplo?.rel));
+  put(arrays, 'loyal', copy(pol?.loyal)); put(arrays, 'ruling', copy(pol?.ruling));   // loyal: state loyalist share; ruling: nation -> group leading the government
   if (pol?.lockUntil) { const a = f64(pol.lockUntil.length); for (let i = 0; i < a.length; i++) a[i] = Math.max(0, pol.lockUntil[i] - w.week); arrays.lawLock = a; }   // bible s.10: weeks a changed law stays locked
   // P6
   const R = w.research;
   put(arrays, 'rpWeek', copy(R?.rate));
+  if (R) { const c = f64(w.dims.nNations); for (let n = 0; n < c.length; n++) c[n] = innovationCap(litPctOf(w, n)); arrays.rpCap = c; }   // V3 cap: 50 + 150 x literacy
   if (R) arrays.autoMethods = R.autoPM ? Uint8Array.from(R.autoPM) : new Uint8Array(w.dims.nNations);   // setAutoMethods
   if (R?.queue) {
     const nN = w.dims.nNations, a = new Int32Array(nN).fill(-1), left = f64(nN);
