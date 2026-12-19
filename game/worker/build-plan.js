@@ -14,6 +14,7 @@ import { legGraph } from '../core/trade/legs.js';
 import { queuedNote } from '../core/finance/forecast.js';
 import { listServices } from '../core/state.js';
 import { isFixedType } from '../core/trade/centre.js';
+import { buildCut, fxTexts, buildCostKey } from '../core/politics/principles.js';
 
 /**
  * investorView(sim, me, type) -> what private investors make of this type in each of your states (the same numbers
@@ -118,11 +119,12 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
     const link = rail ? bestLegAt(w, tables, s) : null;
     const leg = link?.leg ?? null;
     const end = link ? stateId(link.end ? legGraph(tables).from[leg] : legGraph(tables).to[leg]) : null;
-    const duration = crew > 0 ? buildWeeks(crew) : null;
+    const k = Math.max(0.1, 1 - buildCut(w, type, s));   // Trade League principles take a share off a port, wagon yard, railway or university site (as startSite)
+    const duration = crew > 0 ? buildWeeks(crew * k) : null;
     const cost = duration && size > 0 && (!rail || link)
-      ? projectCost(ctx, type, s, size * (link?.size ?? 1)) : null;
+      ? projectCost(ctx, type, s, size * (link?.size ?? 1)) * k : null;
     const materials = row && cost != null ? matPerUnit(tables,row).map(m => ({
-      good:m.id, shortage:goodShortage(w,tables,s,m.g), qty:m.q * size * (link?.size ?? 1),
+      good:m.id, shortage:goodShortage(w,tables,s,m.g), qty:m.q * size * (link?.size ?? 1) * k,
     })) : [];
     const queued = queue.reduce((n,q) => q.state === state && q.type === type ? n + q.size : n, 0);
     let building = 0;
@@ -160,6 +162,7 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
   const reason = F ? checkNudge(ctx, me, { kind: 'subsidy', type }) : 'no_fiscal';
   return {
     type, size, week: w.week, states, ...funding,
+    principles: fxTexts(w, me, [buildCostKey(type), 'buildSpeed'].filter(Boolean)),   // hover lines of the cost and the time ("Trade League principle: Construction +10%")
     subsidy: { reason, active, eligible: eligible.length, weekly }, receipt: receipts?.get(receiptId) ?? null,
     investors: investorView(sim, me, type),
   };

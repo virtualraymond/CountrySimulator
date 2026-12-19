@@ -57,6 +57,12 @@ test('every production method of every building can be switched to', async () =>
   const n = w.states.nation[0], nation = tables.nations.rows[n].id;
   const { NLG, L: LG } = await import('../core/politics/consts.js');
   w.politics.law[n * NLG + LG.WORKING_HOURS] = 0;   // Labor Rights: No Workers' Rights, so no law forbids a method (Worker exploitation)
+  // a Trade League holding every principle group at level 3, so the principle methods (Transport 3 trains, Food standardization 3 canning) are open too
+  const { PRINCIPLES } = await import('../core/politics/consts.js'), { syncUnion } = await import('../core/politics/blocs.js');
+  const other = n === 0 ? 1 : 0;
+  w.diplo.blocs.push({ leader: n, members: [n, other], cohesion: 50, mandateProgress: 0, mandates: 0, formed: 0, joined: { [n]: 0, [other]: 0 },
+    principles: Object.fromEntries(Object.keys(PRINCIPLES.GROUPS).map((g) => [g, 3])), free: 0, principleWeek: -1e9 });
+  syncUnion(w.diplo);
   const own = [...w.states.nation.keys()].filter((s) => w.states.nation[s] === n);
   const riv = own.find((s) => hasRiver(tables, s)), dry = own.find((s) => !hasRiver(tables, s));
   assert.ok(riv != null && dry != null, 'the nation has a river state and a dry one');
@@ -70,7 +76,7 @@ test('every production method of every building can be switched to', async () =>
     for (const cur of mixes) for (const c of cardsAt(cur)) {
       if (c.current) continue;
       const tag = `${type}@${s} ${cur} -> ${c.id}`;
-      const lt = pmTarget(tables, cur, c.id, c.group, () => true, s);
+      const lt = pmTarget(tables, cur, c.id, c.group, Object.assign(() => true, { principle: () => true }), s);
       if (!lt.lockText !== c.open || (c.open && lt.mix !== c.mix)) problems.push(`${tag}: list says ${lt.lockText || lt.mix}, page says ${c.open ? c.mix : c.lock.text}`);
       if (!c.open) {
         const ok = (c.lock.code === 'river' && s === dry) || (c.lock.code === 'gate' && gateFailures(tables, replacePart(tables, cur, c.id)).every((f) => f.group === c.group));

@@ -4,6 +4,7 @@ import { line, info, ledger, buildingIdx } from './lines.js';
 import { recipeOf } from '../../core/production.js';
 import { listServices } from '../../core/state.js';
 import { blocInfo } from './blocfx.js';
+import { blocOutKey } from '../../core/stages/politics.js';
 
 /** bname(t, bd) -> "Grain farm in Elelard" for titles (ids stay in links). */
 const bname = (t, bd) => `${t.buildings?.rows?.[t.buildings.index.get(bd.type)]?.name ?? bd.type} in ${t.states.rows[bd.state]?.name ?? bd.state}`;
@@ -37,6 +38,8 @@ function buse(env, args, id) {
     if (hit && x.item.kind === 'good') links.push(`price:${t.states.rows[bd.state].id}:${name}`);
   });
   lines.push(info('factor', 'Throughput · the lowest input delivered', 'gauge', factor, { unit: 'pct' }));
+  const bk = blocOutKey(w, t, bd);   // Trade League principles that raise what this building makes (port, wagon yard and railway capacity, farms, private works)
+  if (bk) lines.push(...blocInfo(w, w.states.nation[bd.state], [bk]));
   return { id, title: `Use: ${bname(sim.tables, bd)}`, icon: 'gauge', unit: 'pct', value: bd.run * factor, sum: false, lines, links };
 }
 

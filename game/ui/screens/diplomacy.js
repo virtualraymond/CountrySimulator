@@ -85,7 +85,7 @@ export function answerHtml(ans, igName = (x) => x) {
 /** leverageLines(l) -> the hover lines of the player's leverage over a nation: the generation terms, then what it is set against. Pure. */
 export function leverageLines(l) {
   const g = l.gen;
-  return [...(g ? [`Every bloc over every nation: ${f1(g.base)}`, `A member: ${f1(g.member)}`, `Dependence ${num(g.depValue, 1)} of 5 x 200: ${f1(g.dep)}`, `Borders your leader: ${f1(g.border)}`,
+  return [...(g ? [`Every bloc over every nation: ${f1(g.base)}`, `A member: ${f1(g.member)}`, `Dependence ${num(g.depValue, 1)} of 5 x 200: ${f1(g.dep)}`, ...(g.depLines ?? []).map((x) => `  ${x}`), `Borders your leader: ${f1(g.border)}`,
     `Trade agreement with you: ${f1(g.agreement)}`, `x ${num(g.mult, 2)} for your bloc's cohesion = generation ${num(g.total, 0)}`] : []),
   `Leverage ${num(l.value, 0)} of 1,000, drifting toward ${num(l.target, 0)}; their own share ${num(l.own, 0)} (resistance ${num(l.resistance, 0)})`,
   `Advantage over the strongest rival ${f1(l.advantage)}: an invite needs 200`];
@@ -121,7 +121,21 @@ export function mandateLines(b) {
 }
 
 const PRINC_WHY = { not_leader: 'only the leader buys principles', maxed: 'already at level 3', too_many: 'a bloc holds at most 4 groups', cooldown: 'a new group waits 13 weeks after the last pick',
-  mandates: 'no mandate to spend', closed_borders: 'needs an immigration law other than Closed', identity: 'a Trade League cannot take it (Victoria 3)', unknown: 'unknown group' };
+  mandates: 'no mandate to spend', closed_borders: 'needs an immigration law other than Closed', identity: 'a Trade League cannot take it (Victoria 3)', unknown: 'unknown group',
+  not_held: 'not held', held: 'already held' };
+
+/** changeHtml(g, P) -> a held group's Remove button and Swap list (V3: a mandate each; not within 13 weeks of the group's pick). Pure. */
+function changeHtml(g, P) {
+  const c = g.change;
+  if (!c) return '';
+  const why = (code) => (code === 'cooldown' ? `picked under ${P.cooldown} weeks ago (${c.weeksLeft} left)` : PRINC_WHY[code] ?? code);
+  const rm = ` <button type="button" class="dp-prx${c.remove ? ' dp-low' : ''}" ${attrs({ disabled: !!c.remove, 'data-group': g.id,
+    title: c.remove ? `Remove: ${why(c.remove)}` : `Remove ${g.name} for ${P.cost} mandate: its effects end for every member this week` })}>${icon(c.remove ? 'lock' : 'cross')}Remove</button>`;
+  const open = c.into.filter((x) => !x.code);
+  const sw = ` <select class="dp-prs" ${attrs({ 'data-group': g.id, disabled: !open.length, title: open.length ? `Swap ${g.name} for another group at level 1, for ${P.cost} mandate`
+    : `Swap: ${why(c.remove ?? c.into[0]?.code ?? 'too_many')}` })}><option value="">Swap for…</option>${c.into.map((x) => `<option ${attrs({ value: x.id, disabled: !!x.code })}>${esc(x.name)}${x.code && x.code !== c.remove ? ` — ${esc(why(x.code))}` : ''}</option>`).join('')}</select>`;
+  return rm + sw;
+}
 
 /** principleTip(g, P) -> the hover text of one principle group: every level's effects, and the V3 effects this game has no system for. Pure. */
 export function principleTip(g, P) {
@@ -139,7 +153,7 @@ export function principlesHtml(P, b, lead) {
     const eff = g.level > 0 ? g.levels[g.level - 1].effects.map((e) => `${e.label} ${e.text}`).join('; ') : '';
     return `<div class="ig-row dp-pg" title="${esc(principleTip(g, P))}">${icon(g.level > 0 ? 'check' : 'scroll')}<b>${esc(g.name)}</b> <span class="num tn tn-${g.level > 0 ? 'pos' : 'info'}">${g.level}/${P.top}</span>`
       + (lead ? ` <button type="button" class="dp-pr${why ? ' dp-low' : ''}" ${attrs({ disabled: !!why, 'data-group': g.id, title: why ? `${up ? 'Upgrade' : 'Adopt'}: ${why}` : `${up ? 'Upgrade to level' : 'Adopt at level'} ${g.level + 1} for ${cost}` })}>${icon(why ? 'lock' : 'up-arrow')}${up ? 'Upgrade' : 'Adopt'} <small>${esc(why ?? cost)}</small></button>` : '')
-      + (eff ? ` <small class="lw-dim">${esc(eff)}</small>` : '') + `</div>`;
+      + (lead ? changeHtml(g, P) : '') + (eff ? ` <small class="lw-dim">${esc(eff)}</small>` : '') + `</div>`;
   }).join('');
   const tip = `Principles (V3): a mandate buys a group at level 1 or one more level, at most ${P.max} groups; a new group waits ${P.cooldown} weeks after the last pick (${P.weeksLeft} left); one free level at formation (${P.free} left). Hover a group for what each level does.`;
   return `<details class="dp-princ" open title="${esc(tip)}"><summary>${icon('scroll')}Principles <small class="lw-dim">${held} of ${P.max} groups${P.free ? ', 1 free pick' : ''}</small></summary>${rows}</details>`;
@@ -565,6 +579,8 @@ export function mount(target, ctx) {
     if (fm && !fm.disabled) { ctxRef.send({ kind: 'formBloc', args: {} }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
     const pg = e.target.closest('.dp-pr');
     if (pg && !pg.disabled) { ctxRef.send({ kind: 'adoptPrinciple', args: { group: pg.dataset.group } }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
+    const px = e.target.closest('.dp-prx');
+    if (px && !px.disabled) { ctxRef.send({ kind: 'changePrinciple', args: { group: px.dataset.group } }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
     const lb = e.target.closest('.dp-leave');
     if (lb && !lb.disabled) { ctxRef.send({ kind: 'leaveBloc', args: {} }); agDirty = ctxRef.store.snap?.week ?? 0; return; }
     const cl = e.target.closest('.dp-claim');
@@ -575,6 +591,7 @@ export function mount(target, ctx) {
     }
   };
   el.addEventListener('click', onClick);
+  el.addEventListener('change', onSwap);
   draw(ctx.store.snap, ctx);
   loadMoves(ctx, ctx.store.week ?? 0);
 }
@@ -630,7 +647,14 @@ export function update(snap, ctx) {
   draw(snap, ctx);
 }
 
+/** onSwap(e): a held principle's Swap list sends changePrinciple { group, into }. */
+function onSwap(e) {
+  const ps = e.target.closest?.('.dp-prs');
+  if (ps && ps.value && ctxRef) { ctxRef.send({ kind: 'changePrinciple', args: { group: ps.dataset.group, into: ps.value } }); agDirty = ctxRef.store.snap?.week ?? 0; }
+}
+
 export function unmount() {
+  if (el) el.removeEventListener('change', onSwap);
   if (el && onClick) el.removeEventListener('click', onClick);
   if (el && onRow) el.removeEventListener('click', onRow, true);
   unbind?.(); unbind = null;

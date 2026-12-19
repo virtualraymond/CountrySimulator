@@ -24,6 +24,7 @@ import { HOOKS } from '../core/hooks.js';
 import { offeredChoices } from '../core/events/cards.js';
 import { enactView } from '../core/politics/enactevents.js';
 import { blocCardView } from './blocview.js';
+import { blocOfActive } from '../core/politics/principles.js';
 import { taxOpen } from '../core/research/gates.js';
 import { innovationCap, litPctOf } from '../core/research/research.js';
 import { quarterOf, duesOf, capacity, needPoints, taxUnitYield } from '../core/fiscal/taxes.js';
@@ -396,6 +397,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     week: w.week,
     date: dateOf(w.week, w.startYear),
     me,
+    principles: { ...(blocOfActive(w, me)?.principles ?? {}) },   // the player's active Trade League principles { group: level } (methods they open: kit/known.js)
     arrays,
     cont: { contRate: w.continent?.rate ?? null, crisisCount: w.continent?.crisis?.count ?? 0,
       over: w.progress?.over ? { ...w.progress.over } : null, verdictFinal: w.verdict?.final ?? 0,

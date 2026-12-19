@@ -7,7 +7,8 @@
 // the central-bank tools stay closed (centralbank.hasTech, P3 unchanged).
 
 import { partsOf, stepGroupsOf, stepRow, gateFailures, gateText, techniqueRow, needsRiver, hasRiver } from '../pm.js';
-import { LG_IDS, NLG } from '../politics/consts.js';
+import { LG_IDS, NLG, PRINCIPLES } from '../politics/consts.js';
+import { blocOfActive, levelOf } from '../politics/principles.js';
 
 export const TAX_IDS = Object.freeze(['head', 'land', 'duty', 'profit', 'income']);
 /** Tech each tax needs (P6-research s.6 / tech_tree S-AD1, T-28, T-36, T-42); drawback rides with duty. */
@@ -29,21 +30,37 @@ export function knows(world, tables, n, t) {
   return world.nations.tech[n * T.rows.length + i] === 1;
 }
 
-/** rowOpen(row, known) -> a methods or methodsteps row is open: not openTech, and (start, or every needs known). known: (techId) => bool, or null when there is no research data (then nothing is gated). The one rule of methodOpen, stepOpen and the screens. */
-export const rowOpen = (r, known) => !!r && !r.openTech && (r.start || !known || (r.needs ?? []).every((t) => known(t)));
+/** rowOpen(row, known) -> a methods or methodsteps row is open: not openTech, its Trade League principle held (row.principle { group, level }: known.principle(pr);
+ *  V3 unlocking_principles, is_hidden_when_unavailable), and (start, or every needs known). known: (techId) => bool, or null when there is no research data (then no
+ *  tech is gated; a principle row stays shut). The one rule of methodOpen, stepOpen and the screens. */
+export const rowOpen = (r, known) => !!r && !r.openTech && (!r.principle || !!known?.principle?.(r.principle))
+  && (r.start || !known || (r.needs ?? []).every((t) => known(t)));
+
+/** principleHeld(world, n, pr) -> nation n's active Trade League holds principle group pr.group at pr.level or higher (true for no pr). */
+export const principleHeld = (world, n, pr) => !pr || levelOf(blocOfActive(world, n), pr.group) >= pr.level;
+/** principleText(pr) -> "needs the Trade League principle Transport 3". */
+export const principleText = (pr) => `needs the Trade League principle ${PRINCIPLES.GROUPS[pr.group]?.name ?? pr.group} ${pr.level}`;
+
+/** knowsFn(world, tables, n) -> the known function of rowOpen for nation n (techs, and .principle from its bloc). */
+function knowsFn(world, tables, n) {
+  const k = tables.techs ? (t) => knows(world, tables, n, t) : null;
+  if (k) k.principle = (pr) => principleHeld(world, n, pr);
+  return k;
+}
 
 /** methodOpen(world, tables, n, m) -> !openTech && (start || every needs known). No techs or no methods table: open. */
 export function methodOpen(world, tables, n, m) {
-  if (!tables.techs || !tables.methods) return true;
+  if (!tables.methods) return true;
   const row = tables.methods.rows[idx(tables.methods, m)];
   if (!row) return false;
-  return rowOpen(row, (t) => knows(world, tables, n, t));
+  if (!tables.techs) return principleHeld(world, n, row.principle);
+  return rowOpen(row, knowsFn(world, tables, n));
 }
 
 /** stepOpen(world, tables, n, step) -> a methodsteps row is open: not openTech, and (start, or every needs known). */
 export function stepOpen(world, tables, n, step) {
-  if (!tables.techs) return true;
-  return rowOpen(step, (t) => knows(world, tables, n, t));
+  if (!tables.techs) return principleHeld(world, n, step?.principle);
+  return rowOpen(step, knowsFn(world, tables, n));
 }
 
 /** lawSteps(tables) -> Map law id -> { lg, step, name } (law steps are the rows of a group in `order`, from 0). */
@@ -83,6 +100,12 @@ export function lawForbidding(world, tables, n, row) {
 export function mixLock(world, tables, n, id, state) {
   const p = partsOf(tables, id);
   if (!p) return { code: 'unknown', text: 'unknown method', group: null };
+  const tr = techniqueRow(tables, p.technique);
+  if (tr?.principle && !principleHeld(world, n, tr.principle)) return { code: 'principle', text: principleText(tr.principle), group: 'technique' };
+  for (const g of stepGroupsOf(tables, p.type)) {
+    const r = p[g] ? stepRow(tables, p[g]) : null;
+    if (r?.principle && !principleHeld(world, n, r.principle)) return { code: 'principle', text: principleText(r.principle), group: g };
+  }
   if (!methodOpen(world, tables, n, p.technique)) return { code: 'tech', text: `needs ${techniqueRow(tables, p.technique)?.needsText ?? 'a technology'}`, group: 'technique' };
   for (const g of stepGroupsOf(tables, p.type)) {
     const r = p[g] ? stepRow(tables, p[g]) : null;

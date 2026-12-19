@@ -19,7 +19,7 @@ import { initDiplo, monthEnd as diploMonthEnd, lendOpen, tariffFactor, tariffMon
 import { monthEnd as blocsMonthEnd } from '../politics/blocs.js';
 import { fx as principleFx } from '../politics/principles.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
-import { lawMethods } from '../research/automethods.js';
+import { lawMethods, principleMethods } from '../research/automethods.js';
 import { CARD } from '../finance/consts.js';
 
 export const COMMANDS = POLITICS_COMMANDS;
@@ -201,6 +201,7 @@ export function runPolitics(ctx) {
   computeClout(ctx, pin);
   if (!P.started) { for (let n = 0; n < nN; n++) drawLeaders(ctx, pin, n, true); P.started = 1; }
   if (!P.lawPM) { for (let n = 0; n < nN; n++) lawMethods(ctx, n); P.lawPM = 1; }   // the start laws' method gates (V3 disallowing_laws); older saves once
+  principleMethods(ctx);   // Trade League principle methods take the place of the ones they replace while held, and give way when not (V3 replacement_if_valid)
   // 5. year end
   if (date.month === 11) yearly(ctx, pin);
   // 6. edges, approval, moods, defiant actions, mood outputs, demands
@@ -259,14 +260,16 @@ function kindOf(tables, type) {
   }
   return k;
 }
+/** blocOutKey(world, tables, bd) -> the principle effect on building bd's output (agri, port, infra, company), or null (no bloc, none, or a works not privately owned). */
+export function blocOutKey(world, tables, bd) {
+  if (!world.diplo?.blocs?.length) return null;
+  const k = kindOf(tables, bd.type), n = world.states.nation[bd.state];
+  if (k === null || !(n >= 0)) return null;
+  return k === 'company' && !privateOf(world, tables, bd, n) ? null : k;
+}
 function blocOut(world, tables, bd) {
-  if (!world.diplo?.blocs?.length) return 1;
-  const k = kindOf(tables, bd.type);
-  if (k === null) return 1;
-  const n = world.states.nation[bd.state];
-  if (!(n >= 0)) return 1;
-  if (k === 'company' && !privateOf(world, tables, bd, n)) return 1;
-  return 1 + principleFx(world, n, k);
+  const k = blocOutKey(world, tables, bd);
+  return k === null ? 1 : 1 + principleFx(world, world.states.nation[bd.state], k);
 }
 
 registerHooks({

@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadV3, recipeText } from './v3-pms.mjs';
+import { PRINCIPLES } from '../core/politics/consts.js';
 import { BUILDING_MAP, OWN, EXTRA_TECHNIQUES, FUEL_ROWS, SERVICE_BASE, TECH_MAP, PM_TECH, EXPLOIT_LAWS, EXPLOIT_V3_LAWS, SKIP_PM, PROF, PROF_ORDER, KEEP_ID, ALIAS } from './methods-spec.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -116,7 +117,28 @@ export const groupKey = (gid) => gid.replace(/^pmg_/, '').replace(/_building_[a-
 const parseText = (t) => { const side = (s) => Object.fromEntries([...(s ?? '').matchAll(/([a-z_]+)(-?[\d.]+)/g)].map((m) => [m[1], +m[2]])); const [i, o] = t.split('>'); return { in: side(i), out: side(o) }; };
 const canon = (rec) => JSON.stringify([Object.entries(rec.in).sort(), Object.entries(rec.out).sort()]);
 const PRIN = /_principle_/;
+/** principleOf(list) -> { group, level } of V3 unlocking_principles (any one of them: the lowest level of a group we have), or null.
+ *  'principle_transport_3' -> { group: 'transport', level: 3 } (consts.js PRINCIPLES; design/unrest-diplomacy.md Power Blocs). */
+export function principleOf(list) {
+  let best = null;
+  for (const x of list ?? []) {
+    const m = /^principle_(\w+)_(\d)$/.exec(x);
+    if (m && PRINCIPLES.GROUPS[m[1]] && (!best || +m[2] < best.level)) best = { group: m[1], level: +m[2] };
+  }
+  return best;
+}
+const prinName = (pr) => `${PRINCIPLES.GROUPS[pr.group].name} ${pr.level}`;
 
+
+/** replacements(rows, v3): a principle row that a V3 option names in replacement_if_valid takes that option's row as `replaces` (it runs in its place while
+ *  the principle is held, and gives way when it is not: core/research/principlemethods.js) and that row's tech gate (V3 lists the same technology). */
+function replacements(rows, v3) {
+  for (const r of rows) {
+    if (!r.principle) continue;
+    const base = rows.find((x) => x !== r && v3.pms[x.v3pm]?.replacement === r.v3pm);
+    if (base) { r.replaces = base.id; r.needs = [...base.needs]; r.needsText = base.needsText; if (base.start) r.start = true; }
+  }
+}
 
 function emptyRec(p) { return !Object.keys(p.in).length && !Object.keys(p.out).length && !Object.keys(p.emp).length; }
 const ourGood = (g) => V3G[g] ?? g;
@@ -222,7 +244,8 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       if (!p) { info.set(o.id, { skip: 'not in the V3 files' }); continue; }
       const today = hit.get(o.id);
       if (/^slave_exploitation/.test(o.id)) why.push('slavery');
-      if (PRIN.test(o.id)) why.push('needs a V3 principle (law line) we lack');
+      const prin = principleOf(p.principles);   // a Trade League principle option: open while the nation's bloc holds the group at that level
+      if (p.principles?.length && !prin) why.push(`needs a V3 principle we lack: ${p.principles.join(',')}`);
       if (SKIP_PM[o.id]) why.push(SKIP_PM[o.id]);
       if (p.laws.length) why.push(`needs law ${p.laws.join(',')}`);
       const lack = [...new Set([...Object.keys(p.in), ...Object.keys(p.out)].filter((g) => !(g in V3P) || !goodIds.has(ourGood(g))))];
@@ -240,7 +263,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         const miss = p.techs.filter((t) => !TECH_MAP[t]);
         if (miss.length) why.push(`V3 tech with no tech of ours: ${miss.join(',')}`); else needs = [...new Set(p.techs.flatMap((t) => TECH_MAP[t]))];
       }
-      info.set(o.id, { skip: why.join('; ') || null, needs, today });
+      info.set(o.id, { skip: why.join('; ') || null, needs, today, prin });
     }
 
     // ---- technique group: V3's first group
@@ -255,19 +278,25 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       if (emptyRec(p)) continue;
       if (inf.skip) { skip(b, id, inf.skip); continue; }
       if (SERVICE_BASE[b] && !svcK[b]) continue;
-      const name = pmTitle(id);
-      const rid = inf.today?.id ?? uid(`${b}.${slug(name)}`, taken);
+      const name = inf.prin ? `${pmTitle(id)} (${prinName(inf.prin)})` : pmTitle(id);
+      const rid = inf.today?.id ?? uid(inf.prin ? `${b}.${pmSlug(id)}` : `${b}.${slug(name)}`, taken);
       ids.add(rid);
       const c = convert(b, p, false);
       let outputs = c.outputs;
-      if (b === 'construction') outputs = inf.today?.outputs ?? [];       // our output (construction points per level) stays; V3's methods make none
+      if (b === 'construction') {
+        // 13_construction.txt country_construction_add is weekly, our flow tables are monthly.
+        const points = { pm_wooden_buildings: 2, pm_iron_frame_buildings: 5, pm_steel_frame_buildings: 10, pm_arc_welded_buildings: 15 }[id];
+        if (!points) throw new Error('Missing construction output for ' + id);
+        outputs = [{ good: 'construction', qty: points * 52 / 12 }];
+      }
       const r = { id: rid, name, building: b, group: 'technique', order: techRows.length + 1, source: 'tools/methods-gen.js', ...needsOf(inf.needs), openTech: false,
-        inputs: c.inputs, outputs, staff: staffOf(p.emp), v3: recipeText(p), v3pm: id, ...(FUEL_ROWS.includes(rid) ? { fuel: true } : {}), profit: 0, return: 0 };
+        inputs: c.inputs, outputs, staff: staffOf(p.emp), v3: recipeText(p), v3pm: id, ...(FUEL_ROWS.includes(rid) ? { fuel: true } : {}), ...(inf.prin ? { principle: inf.prin } : {}), profit: 0, return: 0 };
       if (b !== 'construction') { r.profit = r1(profit(r)); r.return = r1(r.profit / cap * 100) / 100; }
       techRows.push(r);
     }
     for (const xid of EXTRA_TECHNIQUES[b] ?? []) { const r = prev.methods.find((x) => x.id === xid); techRows.push({ ...r, group: 'technique', order: techRows.length + 1 }); ids.add(xid); }
     if (!techRows.length) throw new Error(`${b}: no technique left`);
+    replacements(techRows, v3);
     out.methods.push(...techRows);
 
     // ---- step groups
@@ -301,7 +330,8 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         const rid = inf.today?.id ?? uid(`${b}.${key}.${slug(name)}`, tk);
         const c = convert(b, p, true);
         const row = { id: rid, name, building: b, ...ginfo, step: ++n, order: n, source: 'tools/methods-gen.js', ...needsOf(inf.needs), openTech: false,
-          delta: { inputs: c.inputs, outputs: c.outputs, staff: staffOf(p.emp) }, equipment: [], v3: recipeText(p), v3pm: id };
+          delta: { inputs: c.inputs, outputs: c.outputs, staff: staffOf(p.emp) }, equipment: [], v3: recipeText(p), v3pm: id, ...(inf.prin ? { principle: inf.prin } : {}) };
+        if (inf.prin) row.name = `${name} (${prinName(inf.prin)})`;
         // staff of a step is signed: the V3 employment of the option itself (automation options carry negative laborers)
         if (p.notLaws.some((l) => EXPLOIT_V3_LAWS.includes(l))) row.forbiddenBy = EXPLOIT_LAWS;
         if (p.mortality) row.mortality = p.mortality;
@@ -315,6 +345,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         tk.add(rid);
       }
     }
+    replacements(stepRows, v3);
     out.steps.push(...stepRows);
 
     // ---- ids of before that are no row now: aliases (a technique plus steps) and retired steps

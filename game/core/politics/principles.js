@@ -41,13 +41,32 @@ export function fx(world, n, key) {
 
 /** fxLines(world, n, key) -> [{ group, name, level, value }] the groups behind fx (tooltip lines: "Trade League principle: Food standardization +10%"). */
 export function fxLines(world, n, key) {
-  const b = world.diplo?.blocs?.length ? blocOfActive(world, n) : null, out = [];
-  if (!b?.principles) return out;
-  for (const g in b.principles) {
-    const value = blockOf(g, b.principles[g])[key] ?? 0;
-    if (value) out.push({ group: g, name: PRINCIPLES.GROUPS[g].name, level: b.principles[g], value });
+  return blocFxLines(world.diplo?.blocs?.length ? blocOfActive(world, n) : null, key);
+}
+
+/** blocFxLines(bloc, key) -> fxLines of one bloc (active or not): the groups that carry effect key. */
+export function blocFxLines(bloc, key) {
+  const out = [];
+  if (!bloc?.principles) return out;
+  for (const g in bloc.principles) {
+    const value = blockOf(g, bloc.principles[g])[key] ?? 0;
+    if (value) out.push({ group: g, name: PRINCIPLES.GROUPS[g].name, level: bloc.principles[g], value });
   }
   return out;
+}
+
+/** fxTexts(world, n, keys) -> the tooltip lines ("Trade League principle: Construction +10%") of nation n's bloc for the effect keys. */
+export const fxTexts = (world, n, keys) => keys.flatMap((k) => fxLines(world, n, k).map((l) => principleLine(l, k)));
+
+/** buildCostKey(type) -> the effect that cuts a new site of the building type (Internal trade: ports; Construction: wagon yards and railways;
+ *  Advanced research: universities), or null. */
+export const buildCostKey = (type) => (type === 'port' ? 'portCost' : type === 'wagonyard' || type === 'railway' ? 'carrierCost' : type === 'university' ? 'uniCost' : null);
+
+/** buildCut(world, type, s) -> the share of a new site's cost (materials, points, money) in state s its nation's bloc takes off (0 none). One rule for
+ *  the site (finance/investment.js startSite) and every quote of it (worker/build-plan.js). */
+export function buildCut(world, type, s) {
+  const k = buildCostKey(type);
+  return k && world.diplo?.blocs?.length ? -fx(world, world.states.nation[s], k) : 0;
 }
 
 /** embargoBarred(world, a, b) -> true when a and b are members of one active bloc that holds a group with noEmbargo (Market unification). */

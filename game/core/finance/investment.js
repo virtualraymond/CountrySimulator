@@ -21,7 +21,7 @@ import { labourParams } from '../labour/params.js';
 import { siteFill, donors, payToGroup, profOf, joblessOf, linesOf } from '../labour/market.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
-import { fx as principleFx } from '../politics/principles.js';
+import { fx as principleFx, buildCut } from '../politics/principles.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
 import { makeBook } from './forecast.js';
@@ -1745,9 +1745,7 @@ export function startSite(ctx, spec) {
   }
   // Power Bloc principles (consts.js PRINCIPLES): a port costs less (Internal trade), wagon yards and railways less (Construction), a university less (Advanced research):
   // the whole site (materials, points, money) scales by what the nation's bloc gives; a method switch (retool) is not a build.
-  const cut = spec.retool || !world.diplo?.blocs?.length ? 0 : -(spec.type === 'port' ? principleFx(world, world.states.nation[spec.state], 'portCost')
-    : spec.type === 'wagonyard' || spec.type === 'railway' ? principleFx(world, world.states.nation[spec.state], 'carrierCost')
-    : spec.type === 'university' ? principleFx(world, world.states.nation[spec.state], 'uniCost') : 0);
+  const cut = spec.retool ? 0 : buildCut(world, spec.type, spec.state);
   if (cut > 0) { const k = Math.max(0.1, 1 - cut); spec = { ...spec, cost: spec.cost * k, equity: (spec.equity ?? 0) * k, loan: (spec.loan ?? 0) * k, bloc: k }; }
   const i = world.sites.length;
   const mat = {}, got = {}, want = {}, gotWeek = {}, rt = spec.retool;   // rt: a method switch (equipment bill, no crews)

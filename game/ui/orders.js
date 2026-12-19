@@ -18,7 +18,7 @@ const KIND_WORDS = {
   setBankRate: 'bank rate change', setLendingLimit: 'lending limit', setForeignLimit: 'foreign lending limit',
   capitalControls: 'capital controls', suspendGold: 'gold standard suspension', press_claim: 'claim on a state', movement_bolster: 'bolstering a movement', movement_suppress: 'suppressing a movement', movement_cancel_action: 'ending a movement action', proposeAgreement: 'proposal',
   improveRelations: 'embassy (Improve relations)', recallEmbassy: 'recall of an embassy',
-  formBloc: 'Trade League (Power Bloc)', adoptPrinciple: 'Power Bloc principle', inviteToBloc: 'invitation to your Power Bloc', askToJoin: 'request to join a Power Bloc', leaveBloc: 'leaving the Power Bloc',
+  formBloc: 'Trade League (Power Bloc)', adoptPrinciple: 'Power Bloc principle', changePrinciple: 'Power Bloc principle change', inviteToBloc: 'invitation to your Power Bloc', askToJoin: 'request to join a Power Bloc', leaveBloc: 'leaving the Power Bloc',
   truce: 'truce offer', quarantine: 'quarantine', crisisCard: 'crisis choice', event_choose: 'event choice', choose_path: 'national path choice',
   progress_setup: 'game setup', set_works: 'works programme', set_auto_budget: 'auto-budget', set_auto_build: 'auto-build', setAutoMethods: 'auto-upgrade of production methods',
 };
@@ -144,6 +144,7 @@ const ACCEPTED_NOTE = {
   askToJoin: ' They answered this week: the Diplomacy screen shows whether you joined or were refused (a refusal costs relations).',
   leaveBloc: ' You have left: the Diplomacy screen shows it.',
   adoptPrinciple: ' The principle is in force for every member: the Diplomacy screen lists what it changes.',
+  changePrinciple: ' The change is in force for every member from this week.',
   improveRelations: ' The embassy is open: it costs its weekly upkeep and lifts relations about 0.2 a week until they reach 50.',
   press_claim: ' The claim stands: the Diplomacy screen shows it.',
   quarantine: ' In force from this week.',

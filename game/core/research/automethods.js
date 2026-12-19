@@ -12,7 +12,7 @@
 // method in use (ownersAfterLearning). On price alone they make only fuel choices (investment.js switchCandidates).
 
 import { groupsOf, stepGroupsOf, partsOf, idOf, canonical, stepsOf, techniqueRow, reachParts, hasRiver, gateFailures } from '../pm.js';
-import { mixLock, methodOpen, stepOpen, lawForbidding } from './gates.js';
+import { mixLock, methodOpen, stepOpen, lawForbidding, principleHeld } from './gates.js';
 import * as firms from '../finance/firms.js';
 import * as investment from '../finance/investment.js';
 
@@ -85,6 +85,60 @@ export function ownersAfterLearning(ctx, n, learned) {
     if (ids.length && investment.upgradeOnUnlock(ctx, n, b, ids)) count++;
   });
   return count;
+}
+
+/** principleRows(tables) -> Map building type -> [{ g, row }] its Trade League principle rows (technique and steps; row.principle), cached per tables. */
+const prinCache = new WeakMap();
+function principleRows(tables) {
+  let m = prinCache.get(tables);
+  if (m) return m;
+  m = new Map();
+  const add = (g, r) => { if (r.principle) { if (!m.has(r.building)) m.set(r.building, []); m.get(r.building).push({ g, row: r }); } };
+  for (const r of tables.methods?.rows ?? []) add('technique', r);
+  for (const r of tables.methodsteps?.rows ?? []) if (r.group !== 'alias' && r.group !== 'retired') add(r.group, r);
+  prinCache.set(tables, m);
+  return m;
+}
+
+/**
+ * principleMethods(ctx): weekly, Victoria 3's principle production methods (unlocking_principles, replacement_if_valid; consts.js PRINCIPLES). A building
+ * running a principle row its nation's active bloc no longer holds falls back: to the row it replaces, else to the highest open step below it in the group.
+ * A building running a row that a principle row replaces (row.replaces) moves to that principle row once the bloc holds it and its techs are known, the
+ * player's own included (V3 makes the swap itself). A free, instant switch (firms.switchNow). Returns the number of buildings moved.
+ */
+export function principleMethods(ctx) {
+  const { world, tables } = ctx;
+  const P = tables.methods ? principleRows(tables) : null;
+  if (!P?.size) return 0;
+  const busy = investment.liveRetools(world);
+  let moved = 0;
+  world.buildings.forEach((bd, b) => {
+    const list = P.get(bd.type);
+    if (!list || bd.closed || bd.plot || busy.has(b)) return;
+    const n = world.states.nation[bd.state];
+    let p = partsOf(tables, bd.method);
+    if (!p || !(n >= 0)) return;
+    const q = { ...p };
+    for (const { g, row } of list) {
+      const cur = q[g];
+      if (cur === row.id && !principleHeld(world, n, row.principle)) {   // lost: give way
+        if (row.replaces) q[g] = row.replaces;
+        else {
+          const below = stepsOf(tables, p.type, g).filter((r) => !r.principle && rank(g, r) < rank(g, row) && stepOpen(world, tables, n, r)).sort((x, y) => rank(g, y) - rank(g, x));
+          q[g] = below[0]?.id ?? stepsOf(tables, p.type, g).find((r) => r.step === 0)?.id ?? null;
+        }
+      } else if (row.replaces && cur === row.replaces && (g === 'technique' ? methodOpen(world, tables, n, row.id) : stepOpen(world, tables, n, row))) {
+        q[g] = row.id;   // held: take the base row's place
+      }
+    }
+    const id = idOf(tables, q);
+    if (id === canonical(tables, bd.method) || gateFailures(tables, q).length || mixLock(world, tables, n, id, bd.state)) return;
+    firms.switchNow(ctx, b, id);
+    ctx.reason({ kind: 'invest', actor: { type: 'nation', id: tables.nations.rows[n].id }, act: 'retool', target: { type: 'building', id: bd.type },
+      where: { state: bd.state }, amount: 0, because: [{ factor: 'principle', value: 1 }] });
+    moved++;
+  });
+  return moved;
 }
 
 /**

@@ -463,8 +463,58 @@ export function adoptPrinciple(ctx, n, group) {
   bloc.principles ??= {};
   bloc.principles[group] = levelOf(bloc, group) + 1;
   bloc.principleWeek = world.week;
+  (bloc.groupWeek ??= {})[group] = world.week;   // V3: a picked or upgraded principle cannot be changed for PRINCIPLE_SELECTION_COOLDOWN_DAYS
   syncUnion(world.diplo);
   note(ctx, 'bloc', n, -1, up ? 'bloc_principle_upgraded' : 'bloc_principle_added', [{ factor: 'level', value: bloc.principles[group] }, { factor: 'mandates_spent', value: cost }]);
+}
+
+/**
+ * checkChange(ctx, n, group, into) -> null or why n's bloc may not remove the held group (into null) or swap it for the group `into` at level 1. V3
+ * (notification_power_bloc_principle_removed / _exchanged: a mandate each; PRINCIPLE_SELECTION_COOLDOWN_DAYS 90: a principle picked or upgraded cannot be changed
+ * for 13 weeks): not_leader, unknown, not_held, held (into is held already), cooldown, identity, closed_borders (as checkAdopt for `into`), mandates.
+ */
+export function checkChange(ctx, n, group, into = null) {
+  const { world } = ctx, bloc = blocLed(world.diplo, n);
+  if (!bloc) return 'not_leader';
+  if (!PRINCIPLES.GROUPS[group] || (into !== null && !PRINCIPLES.GROUPS[into])) return 'unknown';
+  if (levelOf(bloc, group) === 0) return 'not_held';
+  if (into !== null && levelOf(bloc, into) > 0) return 'held';
+  if (world.week - (bloc.groupWeek?.[group] ?? -1e9) < PRINCIPLES.COOLDOWN_WEEKS) return 'cooldown';
+  if (into === 'market_unification') return 'identity';
+  if (into === 'freedom_of_movement' && world.politics?.law?.[n * NLG + LAW.IMMIGRATION] === 0) return 'closed_borders';
+  if (!(bloc.mandates >= PRINCIPLES.COST)) return 'mandates';
+  return null;
+}
+
+/** changePrinciple(ctx, n, group, into): checkChange passed: a mandate, the group goes; `into` (if given) comes in at level 1 and its cooldown starts. */
+export function changePrinciple(ctx, n, group, into = null) {
+  const { world } = ctx, bloc = blocLed(world.diplo, n), was = levelOf(bloc, group);
+  bloc.mandates -= PRINCIPLES.COST;
+  delete bloc.principles[group];
+  if (bloc.groupWeek) delete bloc.groupWeek[group];
+  if (into !== null) { bloc.principles[into] = 1; (bloc.groupWeek ??= {})[into] = world.week; bloc.principleWeek = world.week; }
+  syncUnion(world.diplo);
+  note(ctx, 'bloc', n, -1, into !== null ? 'bloc_principle_swapped' : 'bloc_principle_removed', [{ factor: 'level', value: was }, { factor: 'mandates_spent', value: PRINCIPLES.COST }]);
+}
+
+/**
+ * swapPick(ctx, n) -> { group, into, weight, held } the AI leader's swap, or null: with all MAX groups held, a held level-1 group whose V3 ai_weight (as a new
+ * pick) is under half the best group it may swap into goes for it (half: a group the ruling group merely stopped favouring stays; the 13-week cooldown stops flip-flops).
+ */
+export function swapPick(ctx, n) {
+  const { world } = ctx, bloc = blocLed(world.diplo, n);
+  if (!bloc || heldGroups(bloc).length < PRINCIPLES.MAX) return null;
+  let best = null;
+  for (const g of heldGroups(bloc)) {
+    if (levelOf(bloc, g) !== 1) continue;
+    const held = newWeight(world, n, bloc, g);
+    for (const x of GROUP_IDS) {
+      if (checkChange(ctx, n, g, x)) continue;
+      const weight = newWeight(world, n, bloc, x);
+      if (weight > 2 * held && (!best || weight - held > best.weight - best.held)) best = { group: g, into: x, weight, held };
+    }
+  }
+  return best;
 }
 
 /**
@@ -473,8 +523,12 @@ export function adoptPrinciple(ctx, n, group) {
  * x0.5 for the sibling trade group already held, x0.5 for Freedom of movement under passports and quotas. V3 strategy multipliers have no counterpart here.
  */
 export function principleWeight(world, n, bloc, group) {
+  return levelOf(bloc, group) > 0 ? PRINCIPLES.AI.UPGRADE : newWeight(world, n, bloc, group);
+}
+
+/** newWeight(world, n, bloc, group) -> V3 ai_weight of the group as a new pick (principleWeight without the upgrade weight). */
+export function newWeight(world, n, bloc, group) {
   const A = PRINCIPLES.AI, a = A[group], P = world.politics;
-  if (levelOf(bloc, group) > 0) return A.UPGRADE;
   let w = a.base;
   if (a.gov && a.gov.includes(P?.ruling?.[n])) w += a.govAdd;
   if (a.lawAdd && ((a.tariffStep !== undefined && P?.law?.[n * NLG + LAW.TARIFF] === a.tariffStep) || (a.planned && P?.law?.[n * NLG + LAW.ECONOMIC_SYSTEM] === 3))) w += a.lawAdd;

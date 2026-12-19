@@ -8,7 +8,7 @@
 
 import { BLOC } from '../politics/consts.js';
 import { decentralized } from '../politics/diplomacy.js';
-import { blocOf, blocLed, checkForm, checkInvite, checkAsk, checkLeave, inviteScore, askScore, advantage, bestPrinciple } from '../politics/blocs.js';
+import { blocOf, blocLed, checkForm, checkInvite, checkAsk, checkLeave, inviteScore, askScore, advantage, bestPrinciple, swapPick } from '../politics/blocs.js';
 import * as people from '../people.js';
 import { aiReason } from './reasons.js';
 import { issue, nid } from './util.js';
@@ -36,7 +36,10 @@ export function run(ctx, n) {
   }
   const led = blocLed(D, n);
   if (led) {
-    if (led.free > 0 || led.mandates > 0) {
+    const swap = led.mandates > 0 ? swapPick(ctx, n) : null;   // same checks as the player's swap (checkChange)
+    if (swap && issue(ctx, n, 'changePrinciple', { group: swap.group, into: swap.into })) {
+      aiReason(ctx, n, 'cabinet', 'bloc_principle_swap', { amount: swap.weight, because: [{ factor: 'ai_weight', value: swap.weight }, { factor: 'ai_weight_held', value: swap.held }] });
+    } else if (led.free > 0 || led.mandates > 0) {
       const pick = bestPrinciple(ctx, n);
       if (pick && issue(ctx, n, 'adoptPrinciple', { group: pick.group })) {
         aiReason(ctx, n, 'cabinet', 'bloc_principle', { amount: pick.weight, because: [{ factor: 'ai_weight', value: pick.weight }, { factor: 'mandates', value: led.mandates }] });

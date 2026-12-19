@@ -17,6 +17,16 @@ import { COL, NCOL_FLOW } from '../core/pop/params.js';
 import { perLevel, resized, UNITS_PER_LEVEL } from '../core/trade/centre.js';
 import * as aiBlocs from '../core/ai/blocs.js';
 import { fillMissing } from '../saves/migrations.js';
+import { checkChange, swapPick } from '../core/politics/blocs.js';
+import { buildCut } from '../core/politics/principles.js';
+import { tradeView } from '../core/trade/centre.js';
+import { buildPlan } from '../worker/build-plan.js';
+import { explain } from '../worker/explain/index.js';
+import { blocsView } from '../worker/blocview.js';
+import { principlesHtml } from '../ui/screens/diplomacy.js';
+import { methodOpen, stepOpen, mixLock } from '../core/research/gates.js';
+import { principleMethods } from '../core/research/automethods.js';
+import { switchNow } from '../core/finance/firms.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
@@ -323,4 +333,113 @@ test('an old save with a two-nation customs union loads: the union drops to a tr
   assert.equal(D.union[A], -1); assert.equal(D.union[B], -1); assert.equal(D.sway, undefined);
   assert.deepEqual(D.blocs, []); assert.equal(D.leverage.length, nN * nN); assert.ok(filled.includes('diplo.blocs'));
   assert.equal(agreementFactor(world, A, B), 0.4);
+});
+
+// ---------------------------------------------------------------- principles: hover lines, change, production methods (Aurelith tables)
+
+const GT = (p) => new URL(`../${p}`, import.meta.url);
+const AUR = await loadTables([GT('data/tables/'), GT('data/aurelith/')]);
+/** an Aurelith sim with nations 0 and 1 in an active bloc led by 0 holding `principles` (none: no bloc). */
+function aurelith(principles) {
+  const sim = createSim({ tables: AUR.tables, tablesHash: AUR.hash, seed: '1', startYear: 1836 });
+  if (principles) {
+    const D = sim.world.diplo;
+    D.blocs.push({ leader: 0, members: [0, 1], cohesion: 50, mandateProgress: 0, mandates: 0, formed: 0, joined: { 0: 0, 1: 0 }, principles, free: 0, principleWeek: -1e9 });
+    syncUnion(D);
+  }
+  return sim;
+}
+
+test('every number a principle changes shows "Trade League principle: <name> <effect>": build cost and time, trade-centre capacity, route cost, tech spread, migration, building output', () => {
+  const held = { construction: 2, internal_trade: 3, external_trade: 1, advanced_research: 1, freedom_of_movement: 2 };
+  const sim = aurelith(held), base = aurelith(null), { world, tables } = sim, env = { sim, hist: null, me: 0 };
+  // construction: a port costs 25% less (Internal trade 3), the quote says so with the speed of Construction 2; the site charges what the quote shows
+  const q = buildPlan({ sim, me: 0 }, 'port'), q0 = buildPlan({ sim: base, me: 0 }, 'port');
+  assert.deepEqual(q.principles, ['Trade League principle: Internal trade -25%', 'Trade League principle: Construction +10%']);
+  assert.deepEqual(q0.principles, []);
+  const s = q.states.find((x) => x.cost != null), s0 = q0.states.find((x) => x.state === s.state);
+  near(s.cost / s0.cost, 0.75, 1e-9);
+  near(buildCut(world, 'port', tables.states.index.get(s.state)), 0.25);
+  // trade centre: one level handles 25% more for the leader (identity) and 25% more for External trade; both are named
+  const st = world.buildings.find((b) => b.type === 'trade_centre' && world.states.nation[b.state] === 0).state;
+  const tv = tradeView(world, tables, st);
+  near(tv.per, UNITS_PER_LEVEL * 1.5); assert.deepEqual(tv.lines, ['Trade League leader +25%', 'Trade League principle: External trade +25%']);
+  // explain entries: research spread, the cost of a tech, migration, a port's output
+  const keys = (id) => explain(env, id).lines.map((l) => l.key);
+  const nid = tables.nations.rows[0].id;
+  assert.ok(keys(`rp:${nid}`).includes('bloc:spread:advanced_research'));
+  assert.ok(keys(`techcost:${nid}:${tables.techs.rows[0].id}`).includes('bloc:spread:advanced_research'));
+  const mig = keys(`migration:${tables.states.rows[st].id}`);
+  assert.ok(mig.includes('bloc:quota:freedom_of_movement') && mig.includes('bloc:attract:freedom_of_movement'));
+  const port = world.buildings.findIndex((b) => b.type === 'port' && world.states.nation[b.state] === 0);
+  const pl = explain(env, `buse:${world.buildings[port].id ?? port}`).lines.find((l) => l.key === 'bloc:port:internal_trade');
+  assert.ok(pl, 'the port\'s use names Internal trade'); assert.equal(pl.label, 'Trade League principle: Internal trade +10%');
+  // a member's route: the freight cost line is followed by External trade (traders' freight divided by 1.25)
+  runWeek(sim);
+  const r = world.trade.routes.find((x) => x.nation === 0 || x.nation === 1);
+  assert.ok(r, 'a member route'); assert.ok(keys(`route:${r.key}`).includes('bloc:tradeAdv:external_trade'));
+});
+
+test('a leader removes or swaps a principle as V3 allows: a mandate, never within 13 weeks of the group\'s pick; the player\'s panel offers both; the AI swaps a group it no longer wants', () => {
+  const sim = setup(), { world } = sim;
+  const { ctx, bloc } = bloc2(sim);
+  send(ctx, A, 'adoptPrinciple', { group: 'food_standardization' });
+  assert.equal(checkChange(ctx, A, 'food_standardization'), 'cooldown');
+  assert.equal(checkChange(ctx, A, 'transport'), 'not_held');
+  assert.equal(checkChange(ctx, B, 'food_standardization'), 'not_leader');
+  world.week += PRINCIPLES.COOLDOWN_WEEKS;
+  assert.equal(checkChange(ctx, A, 'food_standardization', 'transport'), 'mandates');
+  bloc.mandates = 2;
+  assert.equal(checkChange(ctx, A, 'food_standardization', 'market_unification'), 'identity');
+  assert.equal(checkChange(ctx, A, 'food_standardization', 'food_standardization'), 'held');
+  // the panel: Remove open, Swap lists each group with its reason
+  const P = blocsView(world, sim.tables, A).principles, g = P.groups.find((x) => x.id === 'food_standardization');
+  assert.equal(g.change.remove, null); assert.equal(g.change.into.find((x) => x.id === 'transport').code, null);
+  assert.equal(g.change.into.find((x) => x.id === 'market_unification').code, 'identity');
+  const html = principlesHtml(P, blocLed(world.diplo, A), true);
+  assert.ok(html.includes('dp-prx') && html.includes('dp-prs'), 'the bloc panel shows Remove and Swap');
+  // swap: Food standardization goes, Transport comes in at level 1, the member's numbers follow at once
+  send(ctx, A, 'changePrinciple', { group: 'food_standardization', into: 'transport' });
+  assert.deepEqual(bloc.principles, { transport: 1 }); assert.equal(bloc.mandates, 1);
+  near(principleFx(world, B, 'agri'), 0); near(principleFx(world, B, 'infra'), 0.1);
+  assert.equal(checkChange(ctx, A, 'transport'), 'cooldown', 'the swapped-in group starts its own cooldown');
+  world.week += PRINCIPLES.COOLDOWN_WEEKS;
+  send(ctx, A, 'changePrinciple', { group: 'transport' });
+  assert.deepEqual(bloc.principles, {}); assert.equal(bloc.mandates, 0); near(principleFx(world, B, 'infra'), 0);
+  // AI: four groups held at level 1; External trade weighs 50 (half: Internal trade held; no free trade) while industrialists rule and favour Foreign investment (200)
+  Object.assign(bloc, { principles: { internal_trade: 1, external_trade: 1, food_standardization: 1, transport: 1 }, groupWeek: {}, mandates: 1, free: 0 });
+  world.politics.ruling[A] = 0; world.politics.law[A * NLG + L.TARIFF] = 2;   // protectionism: no free-trade add for External trade
+  const pick = swapPick(ctx, A);
+  assert.deepEqual([pick.group, pick.into], ['external_trade', 'foreign_investment']);
+  ctx.issued.length = 0; aiBlocs.run(ctx, A);
+  assert.deepEqual(ctx.issued.find((c) => c.kind === 'changePrinciple')?.args, { group: 'external_trade', into: 'foreign_investment' });
+});
+
+test('principle production methods: Transport 3 trains take the steam trains\' place while held and give way when not; Food standardization 3 canning is open only with it', () => {
+  const sim = aurelith({ transport: 3 }), { world, tables } = sim, ctx = ctxOf(sim);
+  const M = (id) => tables.methods.rows.find((r) => r.id === id);
+  // the generator maps the four V3 options that match ours (tools/methods-gen.js); the trade centre and university ones have no match
+  assert.deepEqual(M('railway.steam_trains_principle_transport_3').principle, { group: 'transport', level: 3 });
+  assert.equal(M('railway.steam_trains_principle_transport_3').replaces, 'railway.steel_rails');
+  assert.equal(M('railway.electric_trains_principle_transport_3').replaces, 'railway.electric_trains');
+  assert.equal(M('railway.diesel_trains_principle_transport_3').replaces, 'railway.diesel_trains');
+  const can = tables.methodsteps.rows.find((r) => r.building === 'cannery' && r.principle);
+  assert.deepEqual(can.principle, { group: 'food_standardization', level: 3 });
+  assert.equal(tables.methods.rows.concat(tables.methodsteps.rows).filter((r) => r.principle).length, 4);
+  // the gate: tech known, principle held by nation 0, not by nation 2
+  const nT = tables.techs.rows.length, t15 = tables.techs.index.get('T-15');
+  for (const n of [0, 2]) world.nations.tech[n * nT + t15] = 1;
+  assert.equal(methodOpen(world, tables, 0, 'railway.steam_trains_principle_transport_3'), true);
+  assert.equal(methodOpen(world, tables, 2, 'railway.steam_trains_principle_transport_3'), false);
+  assert.deepEqual(mixLock(world, tables, 2, 'railway.steam_trains_principle_transport_3'), { code: 'principle', text: 'needs the Trade League principle Transport 3', group: 'technique' });
+  assert.equal(stepOpen(world, tables, 0, can), false, 'Food standardization 3 is not held');
+  // the replacement: nation 0's railway on steam trains moves to the principle trains, and back when the principle goes
+  const b = world.buildings.findIndex((x) => x.type === 'railway' && world.states.nation[x.state] === 0);
+  switchNow(ctx, b, 'railway.steel_rails');
+  assert.equal(principleMethods(ctx), 1);
+  assert.ok(world.buildings[b].method.startsWith('railway.steam_trains_principle_transport_3'));
+  world.diplo.blocs[0].principles = { transport: 2 };
+  assert.equal(principleMethods(ctx), 1);
+  assert.ok(world.buildings[b].method.startsWith('railway.steel_rails'));
+  assert.equal(principleMethods(ctx), 0, 'nothing moves twice');
 });

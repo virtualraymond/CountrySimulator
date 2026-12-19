@@ -7,7 +7,8 @@
 // loadV3(dir?) -> { dir, buildings: { id: [groupId] }, groups: { id: [pmId] }, pms: { id: { in, out, emp, techs, laws, notLaws } } }
 //   in / out  goods per level a week (goods_input_/goods_output_<good>_add; negative allowed)
 //   emp       employment per level (building_employment_<pop>_add; negative on automation options)
-//   techs     unlocking_technologies; laws / notLaws: unlocking_laws / disallowing_laws
+//   techs     unlocking_technologies; laws / notLaws: unlocking_laws / disallowing_laws; principles: unlocking_principles (Power Bloc, any one of them);
+//             replacement: replacement_if_valid (the option that takes this one's place while it is valid)
 // null when the Victoria 3 folder is missing (another machine): callers skip.
 
 import fs from 'node:fs';
@@ -41,7 +42,8 @@ export function loadV3(dir = V3_DIR) {
   for (const [id, body] of Object.entries(B)) { const g = list(body, 'production_method_groups'); if (g.length) buildings[id] = g; }
   for (const [id, body] of Object.entries(G)) groups[id] = list(body, 'production_methods');
   for (const [id, body] of Object.entries(P)) {
-    const p = { in: {}, out: {}, emp: {}, techs: list(body, 'unlocking_technologies'), laws: list(body, 'unlocking_laws'), notLaws: list(body, 'disallowing_laws') };
+    const p = { in: {}, out: {}, emp: {}, techs: list(body, 'unlocking_technologies'), laws: list(body, 'unlocking_laws'), notLaws: list(body, 'disallowing_laws'),
+      principles: list(body, 'unlocking_principles'), replacement: body.match(/\breplacement_if_valid\s*=\s*(\w+)/)?.[1] ?? null };
     for (const x of body.matchAll(/goods_input_(\w+?)_add\s*=\s*(-?[\d.]+)/g)) p.in[x[1]] = +x[2];
     for (const x of body.matchAll(/goods_output_(\w+?)_add\s*=\s*(-?[\d.]+)/g)) p.out[x[1]] = +x[2];
     for (const x of body.matchAll(/building_employment_(\w+?)_add\s*=\s*(-?[\d.]+)/g)) p.emp[x[1]] = +x[2];

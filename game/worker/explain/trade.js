@@ -6,6 +6,7 @@ import { fxRate, FX_FEE, LAW_CAPS, LEVEL_NAMES, levelAt, tariffPart, subventionP
 import { nationOfEnd, isRegionEnd, TRADE } from '../../core/trade/traders.js';
 import { DIPLO } from '../../core/politics/consts.js';
 import { CEILING } from '../../core/market/shortage.js';
+import { blocInfo } from './blocfx.js';
 
 function tariffEntry(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables;
@@ -101,6 +102,8 @@ function routeEntry(env, args, id) {
     info('tariff', 'Tariff rate', 'tax', r.tariff ?? 0, { unit: 'pct' }),
     info('margin', "Buyer's price less landed cost, a unit", 'trade', r.margin ?? 0, { unit: 'money' }),
     info('landed', 'Landed cost a unit', 'coin', r.landed ?? 0, { unit: 'money' }),
+    // External trade: the traders' freight cost divided by 1 + the trade advantage (core/trade/traders.js routeCosts)
+    ...(() => { const nn = typeof r.nation === 'number' ? r.nation : t.nations.index?.get(r.nation) ?? -1; return nn >= 0 ? blocInfo(w, nn, ['tradeAdv']) : []; })(),
   ];
   return { id, title: `${g.name ?? g.id}: ${srcL} → ${dstL}`, icon: 'trade', unit: 'qty', value: r.flow ?? 0, sum: false, lines,   // night 3: the headline is the flow a week (it was freight a unit, which is a line below)
     // night 3: Dorgaror → Kelquinsund grain sat at 5 a week while Kelquinsund starved: the buyer's price is capped at

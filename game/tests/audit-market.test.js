@@ -546,7 +546,7 @@ test('port capacity counts only OPEN port levels (mothballed levels carry nothin
 test('railway capacity (rail.railNet) counts only OPEN levels of a working railway', async () => {
   const src = await import('node:fs').then((fs) => fs.readFileSync(new URL('../core/trade/rail.js', import.meta.url), 'utf8'));
   assert.match(src, /const open = b\.closed \? 0 : openCap\(b\);/);   // the open-capacity read (whole-map path, no small fixture)
-  assert.match(src, /out\[b\.state\] \+= open \* railOut\(tables, b\);/);
+  assert.match(src, /out\[b\.state\] \+= open \* railOut\(tables, b\)/);   // (times the Trade League infrastructure principle, if any)
 });
 
 // ---------- 9. Overseas purses refill from the world's mines (O1), the price cap (B10), an empty market (Q4) ----------

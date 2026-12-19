@@ -508,6 +508,7 @@ export function tradeHtml(tables, tv, cap) {
   const use = ok(cap) && cap > 0 ? tv.need / cap : null;
   const head = `<p class="bd-note">${icon('info')}Every route into or out of this state, a week. The centre grows as soon as the trade needs more than its size and shrinks once a tenth of it is unused; the owners pay its staff and paper.</p>`
     + `<div class="bd-kv">${icon('trade')}<span>Goods carried a week</span>${value(tv.units, 'qty', { icon: 'trade' })}</div>`
+    + (ok(tv.per) ? `<div class="bd-kv" title="${esc([`${num(tv.base)} goods a week a level`, ...(tv.lines ?? [])].join('\n'))}">${icon('trade')}<span>Goods one level handles a week</span>${value(tv.per, 'qty', { icon: 'trade' })}</div>` : '')
     + `<div class="bd-kv">${icon('gear-run')}<span>Size the trade needs</span>${value(tv.need, 'qty', { icon: 'gear-run' })}${use != null ? ` <small>${pct(use)} of its size</small>` : ''}</div>`;
   if (!tv.goods.length) return head + `<p class="na">${icon('info')}No routes touch this state.</p>`;
   const goods = table({ sortId: 'bd-trade-goods', cols: [{ key: 'g', sort: true, label: 'Good', icon: 'crate' }, { key: 'i', sort: true, label: 'In', icon: 'ship', num: true },

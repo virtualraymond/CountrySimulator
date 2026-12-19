@@ -11,7 +11,7 @@ import { initFirm } from '../finance/firms.js';
 import { normShares } from '../finance/shares.js';
 import { ensureStaff } from '../labour/market.js';
 import { BLOC } from '../politics/consts.js';
-import { fx as principleFx } from '../politics/principles.js';
+import { fx as principleFx, fxTexts } from '../politics/principles.js';
 
 export const TRADE_CENTRE = 'trade_centre';
 // Goods units a week (into plus out of the state) one level handles. Scaling constant, not Victoria 3's (its 10 trade capacity
@@ -130,5 +130,8 @@ export function tradeView(world, tables, s) {
     p[dir] += q; partners.set(key, p);
   }
   const big = (a, b) => (b.in + b.out) - (a.in + a.out);
-  return { units, need: units / perLevel(world, world.states.nation[s]), goods: [...goods.values()].sort(big), partners: [...partners.values()].sort(big) };
+  const n = world.states.nation[s], per = perLevel(world, n);
+  // why one level handles what it does: the Trade League leader's identity, then each principle (External trade)
+  const lines = [...(n >= 0 && world.diplo?.union?.[n] === n ? [`Trade League leader +${Math.round(BLOC.TRADE_CAPACITY * 100)}%`] : []), ...(n >= 0 ? fxTexts(world, n, ['tradeCap']) : [])];
+  return { units, per, base: UNITS_PER_LEVEL, lines, need: units / per, goods: [...goods.values()].sort(big), partners: [...partners.values()].sort(big) };
 }

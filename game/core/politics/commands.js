@@ -8,7 +8,8 @@ import { lawInfo, lawGroupOf, stepOfId, lawOpen, enact, addMemory, addUnrest } f
 import { odds, newCampaign, stanceGains } from './campaigns.js';
 import { composeOut } from './unrest.js';
 import { movementById, setAction } from './movements.js';
-import { checkForm, checkInvite, checkAsk, checkLeave, checkAdopt, formBloc, invite, askToJoin, leaveBloc, adoptPrinciple } from './blocs.js';
+import { checkForm, checkInvite, checkAsk, checkLeave, checkAdopt, formBloc, invite, askToJoin, leaveBloc, adoptPrinciple, checkChange, changePrinciple } from './blocs.js';
+import { principleMethods } from '../research/automethods.js';
 import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS, checkClaim, addClaim, checkEmbassy, openEmbassy, endEmbassy } from './diplomacy.js';
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
@@ -174,6 +175,18 @@ export const COMMANDS = {
     const code = checkAdopt(ctx, n, group);
     if (code) return reject(ctx, cmd, code);
     adoptPrinciple(ctx, n, group);
+    principleMethods(ctx);   // a principle method (Transport 3 trains, Food standardization 3 canning) takes its place now; month ends catch leaving and disbanding
+  },
+
+  /** changePrinciple { group, into? }: the bloc's leader removes a held group, or swaps it for `into` at level 1, for a mandate (V3). Rejects: see checkChange. */
+  changePrinciple(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const group = cmd.args?.group, into = cmd.args?.into ?? null;
+    if (typeof group !== 'string' || (into !== null && typeof into !== 'string')) return reject(ctx, cmd, 'bad_args');
+    const code = checkChange(ctx, n, group, into);
+    if (code) return reject(ctx, cmd, code);
+    changePrinciple(ctx, n, group, into);
+    principleMethods(ctx);
   },
 
   /** leaveBloc: leave the Power Bloc (the leader leaving disbands it). Rejects: not_member, cooldown (joined under 6 months ago), leverage (the leader's advantage over you is over 30). */

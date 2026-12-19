@@ -252,6 +252,9 @@ export function typeFigures(ctx, q, rows = stateRows(ctx, q)) {
     perLevel:medianOf((q.states ?? []).map((s) => (s.cost != null && q.size > 0 ? s.cost / q.size : null))) };
 }
 
+/** blocTip(q) -> " Trade League principle: Construction -25%. …" (the quote's principle lines on its cost and time; empty without a bloc). */
+const blocTip = (q) => ((q?.principles ?? []).length ? ` ${q.principles.join('. ')}.` : '');
+
 /** costHtml(ctx, q, b, per, weeks) -> Victoria 3's "⚒ 200 Construction" line under the prompt: the cost of ONE level, large and gold,
  *  then "per level · N weeks to build". The tooltip says what the money buys and how it differs by state. */
 export function costHtml(ctx, q, b, per, weeks) {
@@ -260,7 +263,7 @@ export function costHtml(ctx, q, b, per, weeks) {
   const m = (q?.states ?? []).find((s) => s.materials?.length)?.materials ?? [];
   const mats = m.length ? ` the materials (${m.map((x) => `${goodName(ctx.tables, x.good)} ${num(x.qty / Math.max(1, q.size))}`).join(', ')}) at local prices and` : '';
   const spread = lo != null && hi - lo >= 1 ? ` It differs by state with local prices: ${money(lo)} to ${money(hi)}.` : '';
-  const tip = `Construction cost of one level: about ${money(per)}, paid from the construction budget while it is built. It buys${mats} pays the construction workers.${spread}${weeks ? ` One level takes ${num(weeks)} weeks.` : ''}${b?.build?.cost != null ? ` At standard prices it costs ${money(b.build.cost)} (the figure on the building card).` : ''}`;
+  const tip = `Construction cost of one level: about ${money(per)}, paid from the construction budget while it is built. It buys${mats} pays the construction workers.${spread}${weeks ? ` One level takes ${num(weeks)} weeks.` : ''}${b?.build?.cost != null ? ` At standard prices it costs ${money(b.build.cost)} (the figure on the building card).` : ''}${blocTip(q)}`;
   return `<div class="pn-cost" title="${esc(tip)}">${icon('crane', { size: 20 })}<b>${esc(money(per))}</b><span>Construction</span></div>`
     + `<div class="pn-costsub">per level${weeks ? ` · ${num(weeks)} weeks to build` : ''}</div>`;
 }
@@ -444,7 +447,7 @@ function unfoldHtml(ctx, q, r, view) {
   const alt = s.reason === 'locked' ? link('Open Technology', 'techtree', {}) : (s.reason === 'law' || s.reason === 'law_share') ? link('Open Laws (Economic System)', 'laws', { tab: 'laws' }) : '';
   const mats = (s.materials ?? []).length ? `<div class="pn-line"><span class="pn-dim">Materials for ${num(q.size)} level${q.size === 1 ? '' : 's'}</span> ${s.materials.map(m => link(goodName(tables, m.good) + ' × ' + num(m.qty), 'market', { good: m.good })).join(' ')}</div>` : '';
   const short = (s.materials ?? []).filter(m => m.shortage).map(m => goodName(tables, m.good));
-  const fund = s.reason ? '' : `<div class="pn-line pn-facts"><span title="Paid week by week from the treasury, at that week's prices">${icon('coin', { size: 14 })}Cost today <b>${esc(money(s.cost))}</b>, paid week by week from the treasury</span>${s.weeks ? `<span>${icon('timer', { size: 14 })}Takes <b>${num(s.weeks)} weeks</b></span>` : ''}${s.end ? `<span>${icon('rail', { size: 14 })}Rail to ${esc(stateName(tables, s.end))}</span>` : ''}</div>`;
+  const fund = s.reason ? '' : `<div class="pn-line pn-facts"><span title="${esc(`Paid week by week from the treasury, at that week's prices.${blocTip(q)}`)}">${icon('coin', { size: 14 })}Cost today <b>${esc(money(s.cost))}</b>, paid week by week from the treasury</span>${s.weeks ? `<span>${icon('timer', { size: 14 })}Takes <b>${num(s.weeks)} weeks</b></span>` : ''}${s.end ? `<span>${icon('rail', { size: 14 })}Rail to ${esc(stateName(tables, s.end))}</span>` : ''}</div>`;
   const shortage = short.length ? `<div class="pn-line pn-warn">${icon('warning', { size: 14 })}${esc(short.join(', '))} rationed (every stock in the state is empty): building runs at half speed.</div>` : '';
   const projects = (s.projects ?? []).map(p => `<div class="pn-line">${icon('crane', { size: 14 })}${p.public ? 'Government' : 'Private'} project${p.levels > 1 ? ` × ${num(p.levels)} levels, the next` : ''} ${p.stalled ? 'stalled, short of money' : 'under construction'}${p.work == null ? '' : ': ' + pct(p.work) + ' done'}${p.cp && (p.cp.bought > 0 || p.cp.own > 0) ? `<span class="pn-dim" title="Construction points this week: bought from construction sectors in the state, and done by the project's own crews (dearer)"> · this week ${num(p.cp.bought, 1)} points from the sector, ${num(p.cp.own, 1)} by own crews</span>` : ''}${siteCancelButton(p, view.queueBusy)}</div>`).join('');
   const out = s.outcome ? `<div class="pn-line pn-dim">Last government project here (week ${s.outcome.week}): ${s.outcome.cancelled ? 'cancelled' : s.outcome.abandoned ? 'abandoned after ' + s.outcome.stuck + ' weeks without progress' : 'completed'}</div>` : '';

@@ -387,6 +387,7 @@ function migration(env, args, id) {
   const extra = [
     ...topRest(sumBy(inRecs, (r) => r.actor?.id), 'from', 'From'),
     ...topRest(sumBy(recs.filter((r) => r.act === 'move' && r.target?.type === 'state'), (r) => r.target.id), 'to', 'To'),
+    ...blocInfo(w, w.states.nation[s], ['quota', 'attract', 'wide']),   // Freedom of movement: who may leave a month, the pull of members' states
   ];
   // moves out are limited each month (core/pop/migration.js run): R_W x weeks in the month x people x the movement-law factor
   const N = stateN(w, s), mvl = w.nations.movement?.[w.states.nation[s]] ?? POP.LAW_DEFAULTS.movement;

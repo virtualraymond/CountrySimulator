@@ -24,7 +24,7 @@ import { levelsAt } from '../kit/levels.js';
 import { buildingCore } from '../kit/bcore.js';
 import { typeName, goodName, stateName } from '../kit/pricetip.js';
 import { knownOf } from '../kit/known.js';
-import { rowOpen } from '../../core/research/gates.js';
+import { rowOpen, principleText } from '../../core/research/gates.js';
 
 export const STATUS = Object.freeze({
   running: 'running', 'short-inputs': 'short of inputs', 'short-staff': 'short of staff', losing: 'losing money', mothballed: 'mothballed',
@@ -99,7 +99,7 @@ export function pmOptions(tables, type, group, known = null, state = null) {
     const noRiver = state != null && tables?.states?.rows && needsRiver(tables, idOf(tables, { ...p, [group]: r.id })) && !hasRiver(tables, state);
     const open = rowOpen(r, known) && !noRiver;
     return { id: r.id, name: r.name, icon: group === 'technique' ? methodIconId(r) : stepIconId(r, group), open,
-      lockText: open ? '' : noRiver ? 'needs a river here' : `needs ${String(r.needsText ?? '').replace(/\b[A-Z]{1,2}-\d+[a-z]?\s*/g, '') || 'a technology'}` };
+      lockText: open ? '' : noRiver ? 'needs a river here' : r.principle && !known?.principle?.(r.principle) ? principleText(r.principle) : `needs ${String(r.needsText ?? '').replace(/\b[A-Z]{1,2}-\d+[a-z]?\s*/g, '') || 'a technology'}` };
   });
 }
 
@@ -112,7 +112,7 @@ export function pmTarget(tables, mix, id, group, known = null, state = null) {
   const r = reachParts(tables, p, group, (row) => rowOpen(row, known) && river(row));
   const to = idOf(tables, r.parts), row = group === 'technique' ? methodRows(tables, p.type).find((x) => x.id === r.parts.technique) : stepsOf(tables, p.type, group).find((x) => x.id === r.parts[group]);
   const noRiver = state != null && tables?.states?.rows && needsRiver(tables, to) && !hasRiver(tables, state);
-  const lockText = !rowOpen(row, known) ? `needs ${String(row?.needsText ?? '').replace(/\b[A-Z]{1,2}-\d+[a-z]?\s*/g, '') || 'a technology'}`
+  const lockText = row?.principle && !known?.principle?.(row.principle) ? principleText(row.principle) : !rowOpen(row, known) ? `needs ${String(row?.needsText ?? '').replace(/\b[A-Z]{1,2}-\d+[a-z]?\s*/g, '') || 'a technology'}`
     : r.blocked ? (r.blocked.group === group ? ownGateText(tables, r.blocked) : gateText(tables, r.blocked)) : noRiver ? 'needs a river here' : '';
   return { mix: to, with: r.with, lockText };
 }

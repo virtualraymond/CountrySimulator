@@ -14,6 +14,7 @@ import { treeOf } from '../../core/research/tree.js';
 import { WEIGHTS, EARLY_CAP, TECHS_DEFAULT } from '../../core/progress/verdict.js';
 import { goalsOf, goalPoints } from '../../core/progress/paths.js';
 import { dateOf } from '../../core/state.js';
+import { blocInfo } from './blocfx.js';
 
 const SRC = [['base', 'Base', 'laurel'], ['uni', 'Universities (1 a staffed level, 1.5 with The research seminar)', 'book'],
   ['lab', 'Laboratories (2 a staffed level)', 'gear-run'], ['patents', `Strong patents (× ${PAT_STRONG_RP})`, 'scroll'],
@@ -34,7 +35,7 @@ function rp(env, args, id) {
   const extra = [info('capv', 'Cap: 50 + 150 × people who read', 'lock', innovationCap(lit), { unit: 'qty' }),
     info('lit', 'People who read', 'book', lit / 100, { unit: 'pct' }),
     ...(over > 0 ? [info('spread', 'Tech spread from Innovation above the cap and the Press law', 'diplomacy', spreadMult(w, n, lit) - 1, { unit: 'pct' })] : []),
-    info('fund', 'Education funding (budget slider, universities run at half when unfunded)', 'coin', R.fund[n], { unit: 'pct' })];
+    info('fund', 'Education funding (budget slider, universities run at half when unfunded)', 'coin', R.fund[n], { unit: 'pct' }), ...blocInfo(w, n, ['spread'])];
   const nT = treeOf(t).nT, head = R.queue[n * (R.queue.length / w.dims.nNations)];
   const links = head >= 0 && head < nT ? [`techcost:${nid(t, n)}:${t.techs.rows[head].id}`] : [];
   return { id, title: `Research: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true, lines: [...lines, ...extra], extraInfo: extra.length,
@@ -54,7 +55,7 @@ function techcost(env, args, id) {
     line('exp', 'Experience: our buildings that use it', 'gear-run', -cut * shareExp), line('spread', 'Spread from nations that know it', 'diplomacy', -cut * (1 - shareExp))];
   const lines = ledger(v, parts, { key: 'snapshot', label: 'Change since the month-end cost snapshot', icon: 'timer' });
   const extra = [info('prog', 'Points already put in', 'rp', R.prog[n * nT + tt], { unit: 'qty' }),
-    info('left', 'Points left', 'rp', Math.max(0, v - R.prog[n * nT + tt]), { unit: 'qty' })];
+    info('left', 'Points left', 'rp', Math.max(0, v - R.prog[n * nT + tt]), { unit: 'qty' }), ...blocInfo(w, n, ['spread'])];   // Advanced research raises the spread discount
   return { id, title: `Cost of ${t.techs.rows[tt].name ?? t.techs.rows[tt].id}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'rp', unit: 'qty', value: v, sum: true,
     lines: [...lines, ...extra], extraInfo: extra.length, hint: v === 0 ? 'Already known.' : 'Discounts together are capped at 70%.', links: [`rp:${nid(t, n)}`] };
 }

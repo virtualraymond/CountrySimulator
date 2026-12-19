@@ -2,10 +2,10 @@
 // generation lines, each nation's invite-accept score and each leader's join-request score, and why each act is open or not. Read-only (core/politics/blocs.js).
 
 import { BLOC, PRINCIPLES } from '../core/politics/consts.js';
-import { GROUP_IDS, levelOf, blockOf, effectText } from '../core/politics/principles.js';
+import { GROUP_IDS, levelOf, blockOf, effectText, blocFxLines, principleLine } from '../core/politics/principles.js';
 import { decentralized } from '../core/politics/diplomacy.js';
 import { blocOf, blocLed, isActive, blocGdp, blocRank, cohesionLevel, cohesionTarget, mandateRate, genParts, leverageState, advantage,
-  inviteScore, askScore, checkForm, checkInvite, checkAsk, checkLeave, isMajor, resistance, checkAdopt, adoptCost, principleWeight } from '../core/politics/blocs.js';
+  inviteScore, askScore, checkForm, checkInvite, checkAsk, checkLeave, isMajor, resistance, checkAdopt, adoptCost, principleWeight, checkChange } from '../core/politics/blocs.js';
 
 const round = (v) => (Number.isFinite(v) ? Math.round(v * 100) / 100 : 0);
 
@@ -36,7 +36,7 @@ export function blocsView(w, t, me) {
     if (led) {
       const bi = D.blocs.indexOf(led), g = genParts(w, t, led, n), s = inviteScore(w, t, me, n);
       leverage[nid] = { value: round(D.leverage[me * nN + n]), target: round(st.target(bi, n)), advantage: round(advantage(w, t, me, n, st)), own: round(st.own[n]), resistance: round(resistance(w, n)),
-        gen: g ? { base: g.base, member: g.member, dep: round(g.dep), depValue: round(g.depValue), border: g.border, agreement: g.agreement, mult: round(g.mult), total: round(g.total) } : null };
+        gen: g ? { base: g.base, member: g.member, dep: round(g.dep), depValue: round(g.depValue), depLines: blocFxLines(led, 'depMult').map((l) => principleLine(l, 'depMult')), border: g.border, agreement: g.agreement, mult: round(g.mult), total: round(g.total) } : null };
       invite[nid] = { reason: checkInvite(ctx, me, n), score: round(s.score), parts: Object.fromEntries(Object.entries(s.parts).map(([k, v]) => [k, round(v)])), accept: BLOC.ACCEPT };
     }
     const b = blocLed(D, n);
@@ -62,6 +62,9 @@ function principlesView(w, ctx, me, led) {
     const g = PRINCIPLES.GROUPS[id];
     return { id, name: g.name, v3: g.v3, level: led ? levelOf(led, id) : 0, weight: led ? Math.round(principleWeight(w, me, led, id)) : null,
       adopt: led ? { code: checkAdopt(ctx, me, id), cost: adoptCost(led, id) } : null,
+      // a held group: remove it, or swap it for an unheld group at level 1 (V3: a mandate; not within 13 weeks of its pick)
+      change: led && levelOf(led, id) > 0 ? { remove: checkChange(ctx, me, id, null), weeksLeft: Math.max(0, PRINCIPLES.COOLDOWN_WEEKS - (w.week - (led.groupWeek?.[id] ?? -1e9))),
+        into: GROUP_IDS.filter((x) => levelOf(led, x) === 0).map((x) => ({ id: x, name: PRINCIPLES.GROUPS[x].name, code: checkChange(ctx, me, id, x) })) } : null,
       levels: g.levels.map((_, i) => ({ level: i + 1,
         effects: Object.entries(blockOf(id, i + 1)).map(([key, value]) => ({ key, label: E[key].label, v3: E[key].v3, value, text: effectText(key, value) })),
         none: g.none.filter((x) => x[0] === i + 1).map((x) => ({ v3: x[1], why: x[2] })) })) };
