@@ -15,7 +15,6 @@ import { money, pct, num, ok, MINUS, ARROW, kHeads } from '../kit/fmt.js';
 import { tone } from '../kit/tone.js';
 import { cashBand, spanText } from './money/budget.js';
 import { bindingChipHtml, PEAS_CSS } from '../kit/peasants.js';
-import { POP } from '../../core/pop/params.js';
 import { campaignOf, lawModel } from './laws.js';
 import { enactCard, enactCardHtml, ENACT_CARD_CSS } from './enactcard.js';
 
@@ -26,7 +25,6 @@ export const PHASE_IDS = Object.freeze(['recovery', 'expansion', 'overheating', 
 /** Mood by value (P5 politics.mood: −2 defiant .. 1 pleased) -> word + glyph (s.0 R9 "Mood"). */
 export const MOOD_WORDS = Object.freeze({ '-2': ['angry', '✕', 'neg'], '-1': ['unhappy', '✕', 'neg'], 0: ['neutral', '·', 'neutral'], 1: ['happy', '▲', 'pos'] });
 
-const FED_WARN = 0.9, FED_FAMINE = POP.STARVE;     // UI s.2 Food: under 90% warn, under the starvation line (core/pop/params.js, Victoria 3's 40%) neg
 
 const CSS = `
 .tb { display: flex; gap: 6px; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
@@ -83,12 +81,20 @@ export function topbarModel(get, { me = 0, meId = null, ids = {}, stateNation = 
   const op = get('onPlot');   // P10 owner Q1: on family plots, at work (shown beside the jobless)
   m.jobless = { count: jl ? own.reduce((a, s) => a + (jl[s] ?? 0), 0) : undefined, works: at(get('works'), me) ? 1 : 0,
     onPlot: op ? own.reduce((a, s) => a + (op[s] ?? 0), 0) : undefined, rate: at(get('joblessRate'), me) };
-  const fed = get('fed');
-  if (fed && own.length) {
-    let worst = own[0];
-    for (const s of own) if (fed[s] < fed[worst]) worst = s;
-    m.food = { fed: fed[worst], state: ids.states?.[worst] ?? String(worst) };
-  } else m.food = { fed: undefined };
+  // Raymond 18 Dec: the food figure is the share of our people starving (under 40% food security, Victoria 3), head-weighted
+  // over own states, the same number as Population › Food Security's donut; famines = own states in famine (35% / 15%)
+  const stv = get('starveS'), fam = get('famineS'), hd = get('pHead'), nP = ids.professions?.length ?? 0;
+  if (stv && own.length) {
+    let people = 0, starving = 0, famines = 0, worst = own[0];
+    for (const s of own) {
+      let h = 0;
+      if (hd && nP) for (let p = 0; p < nP; p++) h += hd[s * nP + p] || 0; else h = 1;
+      people += h; starving += h * (stv[s] || 0);
+      if (fam?.[s] > 0) famines++;
+      if ((stv[s] || 0) > (stv[worst] || 0)) worst = s;
+    }
+    m.food = { starving: people > 0 ? starving / people : 0, famines, state: ids.states?.[worst] ?? String(worst) };
+  } else m.food = { starving: undefined };
   // V3 top block extras: GDP, debt, people, literacy, unrest; bars measure us against the best nation
   const best = (f) => { const a = get(f); if (!a) return undefined; let b = 0; for (const v of a) if (Number.isFinite(v) && v > b) b = v; return b; };
   m.econ = { gdp: at(get('outputYear'), me), gReal: at(get('gdpReal'), me), gNom: at(get('gdpNominal'), me), gdpBest: best('outputYear'), debt: at(get('debt'), me), rev: at(get('revenueYear'), me) };
@@ -172,14 +178,14 @@ export function topbarHtml(m) {
   if (J.works) warn.push(`<span class="tb-badge tn tn-info" data-open="money" data-args='{"tab":"budget"}' title="public works running: opens the Budget">${icon('shovel-rail', { label: 'public works' })}public works</span>`);
   const F = m.food;
   let food;
-  if (!ok(F.fed)) food = notYet();
+  if (!ok(F.starving)) food = notYet();
   else {
-    const k = F.fed < FED_FAMINE ? 'neg' : F.fed < FED_WARN ? 'warn' : null;
+    const k = F.famines > 0 ? 'neg' : F.starving > 0 ? 'warn' : null;
     const t = k ? tone(k, { icon: 'warning' }) : null;
-    food = ex(`fed:${F.state}`, `${t ? `<span class="${t.cls}">${icon('warning', { size: 12 })}` : '<span>'}${esc(pct(F.fed))} fed</span>`);   // "76% fed", not "76% short" (read as 76% missing); the tone and icon carry the warning
+    food = ex(`fed:${F.state}`, `${t ? `<span class="${t.cls}">${icon('warning', { size: 12 })}` : '<span>'}${esc(pct(F.starving))} starving${F.famines > 0 ? `, ${F.famines} famine${F.famines > 1 ? 's' : ''}` : ''}</span>`);
   }
   // Raymond 17 Dec: the famine number is the way in to the Famine tab (causes and relief per state), not a card
-  small('population', { tab: 'famine' }, art('ui-food', 'grain', 'food', 20), food, 'Fed in your worst state: opens Population › Famine (why each state starves and what to do)');
+  small('population', { tab: 'famine' }, art('ui-food', 'grain', 'food', 20), food, 'Share of your people starving (under 40% food security), and states in famine: opens Population › Food Security (why each state starves and what to do)');
   // unrest 0..100 (heads-weighted over own states; explain unrest:<nation>)
   if (ok(P.unrest)) small('interests', null, art('ui-unrest', 'unrest', 'unrest', 20), ex(`unrest:${m.nid}`, `<span class="${P.unrest >= 30 ? 'tn tn-neg' : P.unrest >= 10 ? 'tn tn-warn' : ''}">${esc(num(P.unrest, 0))}</span>`), 'Turmoil (0 to 100)');
   if (m.works) r2.push(worksChip(m.works));

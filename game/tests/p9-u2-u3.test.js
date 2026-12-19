@@ -145,16 +145,16 @@ test('U2 T1: missing phases show "—" + lock "not yet"; present ones carry unit
   assert.ok(!BAD.test(text(none)));
   assert.ok((none.match(/not yet/g) ?? []).length >= 6, 'treasury, credit, voice, research, standing, jobless, food');
   const arrays = { treasury: [500], conf: [60], phase: [1], panic: [0], strain: [0], voice: [0.5, 0.5], mood: [1, -1], rpWeek: [3.2], studying: [0],
-    studyLeft: [40], standing: [12], jobless: [10, 5, 99], works: [1], fed: [0.95, 0.58, 0.5] };
-  const m = topbarModel((f) => arrays[f], { me: 0, meId: 'n0', ids: { interests: ['a', 'b'], techs: ['T-1'], states: ['s0', 's1', 's2'] }, stateNation: [0, 0, 1], treasuryWeek: -25 });
+    studyLeft: [40], standing: [12], jobless: [10, 5, 99], works: [1], starveS: [0, 0.4, 0.9], famineS: [0, 1, 1], pHead: [100, 0, 300, 0, 50, 50] };
+  const m = topbarModel((f) => arrays[f], { me: 0, meId: 'n0', ids: { interests: ['a', 'b'], techs: ['T-1'], states: ['s0', 's1', 's2'], professions: ['p0', 'p1'] }, stateNation: [0, 0, 1], treasuryWeek: -25 });
   assert.equal(m.jobless.count, 15, 'own states only');
-  assert.equal(m.food.fed, 0.58); assert.equal(m.food.state, 's1');
+  assert.equal(m.food.starving, 0.3, 'head-weighted over own states: (100 x 0 + 300 x 0.4) / 400'); assert.equal(m.food.famines, 1); assert.equal(m.food.state, 's1');
   const html = topbarHtml(m);
   assert.ok(!BAD.test(text(html)));
   for (const ex of ['balance:n0', 'conf:n0', 'voice:n0:[a-z_]+', 'rp:n0', 'standing:n0', 'jobless:n0', 'fed:s1']) assert.match(html, new RegExp(`data-explain="${ex}"`));
   assert.match(html, /tn tn-neg[^>]*><b class="ar">▼<\/b>−£25/, 'weekly change: neg with ▼ and −');
   assert.match(html, /shovel-rail/, 'works badge');
-  assert.match(html, /famine/, 'fed under the famine line (0.6): famine word + warning');
+  assert.match(html, /tn-neg[^>]*>.*30% starving, 1 famine</, 'starving share, famines counted, neg when a state is in famine');
   assert.match(html, /data-open="population" data-args="[^"]*famine/, 'the food number opens the Famine tab');
   assert.match(html, /data-open="interests"/); assert.match(html, /data-open="techtree"/);
 });
