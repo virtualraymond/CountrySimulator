@@ -52,7 +52,7 @@ const L = {
   diplomacy: { screen: 'diplomacy', args: {}, label: 'Diplomacy', icon: 'diplomacy' },
   workforce: { screen: 'workforce', args: {}, label: 'Workforce', icon: 'worker' },
   population: { screen: 'population', args: {}, label: 'Population', icon: 'people' },
-  famine: { screen: 'population', args: { tab: 'famine' }, label: 'Famine', icon: 'grain' },   // Raymond 18 Dec: a famine alert leads to the Famine tab
+  famine: { screen: 'population', args: { tab: 'food' }, label: 'Food Security', icon: 'grain' },   // Raymond 18 Dec: a famine alert leads to the Food Security tab
   tech: { screen: 'techtree', args: {}, label: 'Technology', icon: 'tech' },
   verdict: { screen: 'verdict', args: {}, label: 'Verdict', icon: 'verdict' },
   paths: { screen: 'paths', args: {}, label: 'Paths', icon: 'paths' },
@@ -86,7 +86,7 @@ const A = {
   'mine-exhausted': ['amber', 'g-raw', (a, N) => `The ${N.good(a.good)} deposit in ${N.state(a.state)} is worked out`, (a) => [st(a), L.invest]],
   'disease-pressure': ['amber', 'warning', (a, N) => `Disease pressure is high in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],
   cholera: ['red', 'warning', (a, N) => `Cholera in ${N.state(a.state)}`, (a) => [st(a), L.population, L.budget]],
-  famine: ['red', 'grain', (a, N) => `Famine in ${N.state(a.state)}: ${a.profession != null && N.prof ? `${N.prof(a.profession)} ` : ''}fed ${pct(a.fed)}`, (a) => [L.famine, st(a), a.state != null ? { acts: true, state: a.state, screen: 'state', args: { state: a.state, tab: 'markets' }, label: 'Act', icon: 'shield' } : null]],   // workflow audit: Guarantee / Ban export / Build the staple's building, right on the card
+  famine: ['red', 'grain', (a, N) => `Famine in ${N.state(a.state)}: ${a.starving != null ? `${pct(a.starving)} starving, ${pct(a.severe ?? 0)} severely` : `fed ${pct(a.fed)}`}`, (a) => [L.famine, st(a), a.state != null ? { acts: true, state: a.state, screen: 'state', args: { state: a.state, tab: 'markets' }, label: 'Act', icon: 'shield' } : null]],   // workflow audit: Guarantee / Ban export / Build the staple's building, right on the card
   // P5 (budget, politics, diplomacy)
   'treasury-overdrawn': ['red', 'treasury', (a, N) => `The treasury of ${N.nation(a.nation)} is overdrawn${a.amount != null ? ` (${money(a.amount)})` : ''}`, () => [L.budget, L.debt]],
   'works-advice': ['amber', 'shovel-rail', (a, N) => `Unemployment in ${N.nation(a.nation)} has stayed past the works line (${pct(a.avg3)})`, () => [L.works, L.workforce]],
@@ -173,16 +173,14 @@ export function alertInfo(a, N = names(null)) {
 
 /**
  * famineText(a, N, now) -> the famine card's line, with the state's numbers agreeing (workflow audit 17 Dec).
- * now = { fed, share } of the state this week (snapshot fed; famineS = share of people flagged in famine). Famine starts after
- * FAM_WEEKS under FAM_IN fed and ends after FAM_WEEKS_OUT above FAM_OUT (core/pop/vital.js famineWeek), so a state can be well fed and still flagged.
+ * now = { starving, severe } of the state this week (snapshot starveS / severeS: shares of its people under 40% / 20% food security);
+ * a state is in famine at 35% and 15% (Victoria 3, core/pop/starve.js), so the line gives both shares.
  */
-const LIFT = `${POP.FAM_WEEKS_OUT} weeks above ${pct(POP.FAM_OUT)} fed`;
 export function famineText(a, N, now = null) {
-  const where = N.state(a.state), nm = a.profession != null && N.prof ? `${N.prof(a.profession)} ` : '';
-  if (!now || !(now.fed >= 0)) return `Famine in ${where}: ${nm}fed ${pct(a.fed)}`;
-  const still = now.share >= 0.05 ? `; ${pct(now.share)} of people ${now.fed > POP.FAM_OUT ? 'still ' : ''}in famine` : '';
-  const tail = now.share >= 0.05 && now.fed > POP.FAM_OUT ? `, which lifts after ${LIFT}` : now.share >= 0.05 ? ` (it lifts after ${LIFT})` : '';
-  return `Famine in ${where}: fed ${pct(now.fed)} now${still}${tail}`;
+  const where = N.state(a.state);
+  const x = now && now.starving >= 0 ? now : a.starving >= 0 ? a : null;
+  if (!x) return `Famine in ${where}: fed ${pct(a.fed)}`;
+  return `Famine in ${where}: ${pct(x.starving)} starving, ${pct(x.severe ?? 0)} severely`;
 }
 
 /** isMine(a, opts) -> true (about the player), false (about a rival), null (continent-wide / no owner). */
@@ -243,13 +241,13 @@ export function recoveryText(x) {
 function famineRowHtml(g, triage, tables) {
   const N = names(tables), top = triage[0];
   const line = (x) => `${x.name}: ${kHeads(x.hungry)} hungry${x.short >= 0.5 ? `, ${qtyText(x.short)} ${x.goodName} a week short` : ''}`;
-  const sub = famineText({ state: top.state }, N, { fed: top.fed, share: top.share });
+  const sub = famineText({ state: top.state }, N, { starving: top.share, severe: top.severe ?? 0 });
   const notes = (top.notes ?? []).map((n) => `<small class="al-note">${esc(n)}</small>`).join('');
   const why1 = top.best ? `<small class="al-fx">${esc(leverTitle(top.best))}</small>` : '<small class="al-fx">No order needed: it lifts by itself.</small>';
   const others = triage.slice(1).map((x) => `<div class="al-s" data-state="${esc(x.state)}"><span>${esc(line(x))}. Cause: ${esc(x.text)}. ${esc(recoveryText(x))}.</span>${bestActHtml(tables, x.best)}</div>`).join('');
   return `<span class="al-t"><b>Famine in ${esc(top.name)}: ${esc(kHeads(top.hungry))} hungry${top.short >= 0.5 ? `, ${esc(qtyText(top.short))} ${esc(top.goodName)} a week short` : ''}.</b> Cause: ${esc(top.text)}.`
     + `<small class="al-sub">${esc(sub)}. ${esc(recoveryText(top))}.</small>${why1}${notes}${others}</span>${countChip(g)}`
-    + `<span class="al-a"><button type="button" class="al-lv"${attrs({ 'data-open': 'population', 'data-args': JSON.stringify({ tab: 'famine' }) })}>${icon('grain')}Open Famine</button>${bestActHtml(tables, top.best, { main: true })}${(top.also ?? []).slice(0, 2).map((b) => bestActHtml(tables, b)).join('')}`;
+    + `<span class="al-a"><button type="button" class="al-lv"${attrs({ 'data-open': 'population', 'data-args': JSON.stringify({ tab: 'food' }) })}>${icon('grain')}Open Food Security</button>${bestActHtml(tables, top.best, { main: true })}${(top.also ?? []).slice(0, 2).map((b) => bestActHtml(tables, b)).join('')}`;
 }
 
 export function barHtml(groups, { maxRed = MAX_RED, snoozed = 0, open = false, tables = null, triage = null } = {}) {
@@ -335,21 +333,21 @@ function take(alerts) {
 /**
  * standingFamine(week) -> famine alerts for the player's states that are still in famine after their alert aged out.
  * night 3: core raises 'famine' once, when it starts (core/pop/vital.js note); a red alert keeps 13 weeks, so at week 45
- * Kelquinsund (fed 19%, 85% of its people in famine) had dropped off the bar. The snapshot's famineS (share of people in
- * famine) keeps it there. It carries the index of the state's last real famine alert, so a dismiss still hides it.
+ * Kelquinsund (fed 19%) had dropped off the bar. The snapshot's famineS (0/1, the state is
+ * in famine) keeps it there. It carries the index of the state's last real famine alert, so a dismiss still hides it.
  */
 function standingFamine(week) {
   const A = C.store.snap?.arrays, fs = A?.famineS, ids = C.store.static?.ids?.states, sn = C.store.static?.stateNation;
   if (!fs || !ids || !sn) return [];
   const N = names(C.tables, C.meId), out = [];
   for (let s = 0; s < fs.length; s++) {
-    if (sn[s] !== C.me || !(fs[s] >= 0.05)) continue;
+    if (sn[s] !== C.me || !(fs[s] > 0)) continue;
     let last = null;
     for (let i = feed.length - 1; i >= 0; i--) if (feed[i].kind === 'famine' && feed[i].state === ids[s]) { last = feed[i]; break; }
     if (last && week - (last.week ?? 0) <= SEV.red.keep) continue;          // its own alert is still on the bar
-    const rec = { kind: 'famine', state: ids[s], fed: A.fed?.[s], week, index: last?.index ?? -1, mine: true, standing: true, whyRef: `explain:fed:${ids[s]}` };
+    const rec = { kind: 'famine', state: ids[s], fed: A.fed?.[s], starving: A.starveS?.[s], severe: A.severeS?.[s], week, index: last?.index ?? -1, mine: true, standing: true, whyRef: `explain:fed:${ids[s]}` };
     const info = alertInfo(rec, N);
-    rec.info = info;   // render() words it with this week's fed and famine share (famineText)
+    rec.info = info;   // render() words it with this week's starving shares (famineText)
     out.push(rec);
   }
   return out;
@@ -380,10 +378,10 @@ function render() {
   const week = C.store.week ?? 0;
   for (const [k, until] of snooze) if (until <= week) snooze.delete(k);
   const A = C.store.snap?.arrays, sIds = C.store.static?.ids?.states, NN = names(C.tables, C.meId);
-  const fresh = (a) => {   // a famine card reads this week's fed and famine share, not the week it was raised
+  const fresh = (a) => {   // a famine card reads this week's starving shares, not the week it was raised
     if (a.kind !== 'famine' || !A?.fed || !sIds) return a;
     const s = sIds.indexOf(a.state);
-    return s < 0 ? a : { ...a, info: { ...a.info, text: famineText(a, NN, { fed: A.fed[s], share: A.famineS ? A.famineS[s] : 0 }) } };
+    return s < 0 ? a : { ...a, info: { ...a.info, text: famineText(a, NN, A.starveS ? { starving: A.starveS[s], severe: A.severeS?.[s] ?? 0 } : null) } };
   };
   const list = [...feed, ...standingFamine(week)].map(fresh).filter((a) => a.info.bar && a.mine !== false && !snooze.has(a.kind) && !(dismissed.get(a.kind) >= a.index) && !(rowGone.get(`${a.kind}|${rowKey(a)}`) >= a.index));
   const groups = groupAlerts(list, { week });

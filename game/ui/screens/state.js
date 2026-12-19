@@ -662,9 +662,9 @@ export function summaryHtml(store, m) {
     if (ok(A.bProfit?.[i])) prof += A.bProfit[i];
   });
   // night 3: the two danger figures carry a tone and a word (they were plain even at "unrest 100", "fed 61%")
-  // night 3: "15% hungry / fed" read oddly; a state in famine (snapshot famineS, share of its people) says so
+  // night 3: "15% hungry / fed" read oddly; a state in famine (snapshot famineS flag; starveS the share starving) says so
   const famS = A.famineS?.[s];
-  const fedTone = (f) => (!ok(f) ? {} : f < 0.8 ? { tone: 'neg', word: famS > 0.005 ? `famine (${pct(famS)} of people in it)` : f < POP.FAM_IN ? 'under the famine line' : 'hungry' } : f < 0.95 ? { tone: 'warn', word: 'short' } : {});
+  const fedTone = (f) => (!ok(f) ? {} : f < 0.8 ? { tone: 'neg', word: famS > 0 ? `famine (${pct(A.starveS?.[s] ?? 0)} starving)` : f < POP.STARVE ? 'starving' : 'hungry' } : f < 0.95 ? { tone: 'warn', word: 'short' } : {});
   const unrestTone = (u) => (!ok(u) ? {} : u >= 60 ? { tone: 'neg', word: 'high' } : u >= 35 ? { tone: 'warn', word: 'uneasy' } : {});
   const cell = (ic, label, html) => `<div class="sv-fig"><span class="medal">${icon(ic, { size: 20 })}</span><div><b>${html}</b><small>${esc(label)}</small></div></div>`;
   return `<div class="sv-sum">`

@@ -106,7 +106,6 @@ export function planOut(ctx, I, mf, LW, date, berth) {
       const u = I.u[g], m = mobility(world, tables, I, s, p);
       const classes = p === M.ha || M.ha < 0 ? [{ mobile: u * work + m * (1 - u) * work, q: p }]
         : [{ mobile: m * (1 - u) * work, q: p }, { mobile: u * work, q: M.ha }];
-      const push = Pp.famine[g] ? POP.FAMINE_PUSH : 1;
       for (const cl of classes) {
         if (!(cl.mobile > 0)) continue;
         let best = null;
@@ -123,7 +122,7 @@ export function planOut(ctx, I, mf, LW, date, berth) {
           }
         }
         if (!best) continue;
-        const rate = Math.min(1, POP.MIG_K * best.gap * push * mf);
+        const rate = Math.min(1, POP.MIG_K * best.gap * mf);
         const xw = rate * cl.mobile;
         const take = familyTake(world, g, xw);
         const fare = best.sw * I.wage[best.pt.t * P + (M.ha >= 0 ? M.ha : p)] * MONTH_TO_WEEK;
@@ -132,7 +131,7 @@ export function planOut(ctx, I, mf, LW, date, berth) {
         if (fare > 0 && Mv > cash / fare) { const k = cash / fare / Mv; for (let a = 0; a < 3; a++) take[a] *= k; }
         out.push({ kind: 'emig', s, p, g, r: best.r, t: best.pt.t, steam: best.pt.steam, take, xw, fare, n: nn,
           taxWorker: mv === 1 ? POP.EXIT_WEEKS * I.wage[g] * MONTH_TO_WEEK : 0,
-          gap: best.gap, pHome, pDest: best.pDest, cost: best.cost, chain: best.chain, land: 0, famine: Pp.famine[g] });
+          gap: best.gap, pHome, pDest: best.pDest, cost: best.cost, chain: best.chain, land: 0 });
       }
     }
   }

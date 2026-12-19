@@ -62,7 +62,7 @@ export function initPopShape(world, tables) {
     city: F(G), slum: F(G),      // rent-paying city people / slum dwellers per group
     E: F(G), lsExpect: F(G),     // 5-year consumption memory (real spend per head per month), points added to ls
     fedSum: F(G),                // month sum of weekly fed shares
-    famCnt: new Int16Array(G), famine: new Uint8Array(G), poorMonths: new Int16Array(G),
+    famState: new Uint8Array(S), poorMonths: new Int16Array(G),
     dRate: F(G),                 // last month's normal death rate (per thousand a year, before the net cap; report)
     places: F(S), cov: F(S), pressure: F(S), crowd: F(S), // H (thousand places), sanitation cover, pressure, kappa
     lodgAcc: F(S), trafficAcc: F(S), portAcc: F(S),       // month accumulators

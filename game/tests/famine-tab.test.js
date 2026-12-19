@@ -1,139 +1,142 @@
-// The Famine tab on Population (17 Dec 2026): pure HTML and model tests, as the other ui tests (no browser, no long run).
+// The Food Security tab on Population (18 Dec 2026, replaces the Famine tab): pure HTML and model tests, no browser, no long run.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHost } from '../worker/host.js';
 import { IN } from '../worker/protocol.js';
 import { overlay } from '../worker/overlays.js';
 import * as pop from '../ui/screens/population.js';
+import { foodSecModel, foodSecHtml, foodSecBadge, harvestRows, FAMINE_TIP } from '../ui/screens/foodsec.js';
 
 const lever = (kind, label, cmd, x = {}) => ({ kind, label, cmd, state: 'a', good: 'grain', cost: '£100', time: 'next week', side: 'a side effect', note: null, ...x });
-const T = (state, name, hungry, x = {}) => ({ state, name, hungry, short: 12, need: 40, fed: 0.6, fedThen: 0.5, share: 0.5, good: 'grain', goodName: 'Grain', cause: 'supply', code: 'A2', text: '9 Grain a week leaves for Tenia', notes: [], best: null, also: [], ...x });
+const tx = (state, name, x = {}) => ({ state, name, hungry: 30, short: 12, need: 40, fed: 0.3, fedThen: 0.5, share: 0.5, severe: 0.2, good: 'grain', goodName: 'Grain', cause: 'supply', code: 'A2', text: '9 Grain a week leaves for Tenia', notes: [], best: null, also: [], ...x });
 const triage = [
-  T('s_b', 'Bravia', 30, { best: lever('export_ban', 'Ban Grain export from Bravia', { kind: 'override', args: { kind: 'export_ban', state: 's_b', good: 'grain', weeks: 26 } }), also: [lever('build', 'Build 3 Farm in Bravia', { kind: 'state_build', args: { type: 'farm', state: 's_b', size: 3 } }, { type: 'farm', size: 3, state: 's_b' })] }),
-  T('s_a', 'Aldia', 90, { fed: 0.4, fedThen: 0.5, code: 'A1e', text: 'the Grain harvest here is cut 40%', notes: ['granary release is not available yet', 'it ends by itself'], best: null }),
-  T('s_c', 'Cormia', 10, { fed: 0.92, share: 0.3, code: 'D', cause: 'lag', text: 'recovering: fed 92%', fedThen: null }),
+  tx('s_b', 'Bravia', { best: lever('export_ban', 'Ban Grain export from Bravia', { kind: 'override', args: { kind: 'export_ban', state: 's_b', good: 'grain', weeks: 26 } }), also: [lever('build', 'Build 3 Farm in Bravia', { kind: 'state_build', args: { type: 'farm', state: 's_b', size: 3 } }, { type: 'farm', size: 3 })] }),
+  tx('s_a', 'Aldia', { notes: ['granary release is not available yet', 'it ends by itself'] }),
 ];
-const model = { rows: [], staple: 'grain', banLeft: 0, nat: null, lit: null };
-const mrow = (id, name, fed, weeks = 0, famine = false) => ({ s: 0, id, name, people: 10, profs: null, fed, famine: { weeks, famine, share: famine ? 0.4 : 0 }, jobless: 0 });
-const rowsOf = (html) => (html.match(/class="fam-row/g) ?? []).length;
-const listOf = (html) => html.match(/<div class="fam-list"[^]*?<\/div>(?=<div class="fam-detail")/)[0];
-const detailOf = (html) => html.slice(html.indexOf('<div class="fam-detail"'));
+const tables = { goods: { rows: [{ id: 'grain', name: 'Grain' }, { id: 'fish', name: 'Fish' }, { id: 'meat', name: 'Meat' }, { id: 'groceries', name: 'Groceries' }] },
+  needs: { rows: [{ id: 'staple_food', goods: [{ good: 'grain', weight: 1 }, { good: 'fish', weight: 0.9 }, { good: 'meat', weight: 1.3 }, { good: 'groceries', weight: 1.1 }] }] },
+  nations: { rows: [{ id: 'n0', name: 'Aurel' }, { id: 'n1', name: 'Tenia' }] },
+  states: { rows: [{ id: 's_a', name: 'Aldia' }, { id: 's_b', name: 'Bravia' }, { id: 's_c', name: 'Cormia' }, { id: 's_d', name: 'Denia' }] } };
+const statik = { ids: { states: ['s_a', 's_b', 's_c', 's_d'], goods: ['grain', 'fish', 'meat', 'groceries'], professions: ['p'], nations: ['n0', 'n1'] }, stateNation: [0, 0, 0, 1] };
+const f = (a) => Float64Array.from(a);
+// goods index: grain 0 fish 1 meat 2 groceries 3; states a b c d
+const snap = { arrays: {
+  pHead: f([100, 100, 100, 50]), starveS: f([0.5, 0.4, 0.1, 0.9]), severeS: f([0.2, 0.1, 0, 0.5]), famineS: f([1, 0, 0, 1]), fed: f([0.4, 0.5, 0.9, 0.2]),
+  price: f([1, 2, 3, 4,  1, 2, 3, 4,  1, 2, 3, 4,  9, 9, 9, 9]), demand: f([50, 10, 10, 10,  50, 10, 10, 10,  0, 0, 0, 0,  5, 5, 5, 5]), supply: f([20, 30, 10, 10,  20, 30, 5, 10,  0, 0, 0, 0,  5, 5, 5, 5]) } };
+const detail = { bought: { s_a: { grain: 30, fish: 10 }, s_b: { grain: 10, fish: 10 }, s_c: {}, s_d: { grain: 99 } },
+  harvest: { on: 1, regime: 'dry', blight: 'grain', states: { s_a: { disaster: 'drought', q: 0.9, dMult: 0.7 }, s_b: { disaster: 'none', q: 1, dMult: 1 }, s_c: { disaster: 'none', q: 1.1, dMult: 1 }, s_d: { disaster: 'none', q: 1, dMult: 1 } } } };
+const mk = (filter = {}, extra = {}) => foodSecModel({ tables, snap, statik, me: 0, detail, triage, filter, ...extra });
+const htmlOf = (m) => foodSecHtml(m, { tables });
 const nBtn = (h) => (h.match(/<button/g) ?? []).length;
-const tabN = (h) => Number(h.match(/<b class="pp-n">(\d+)<\/b>/)?.[1] ?? 0);
 
-test('the list renders worst first, one row per state, with no buttons but the open-state icon', () => {
-  const html = pop.famineTabHtml(triage, model, null, { goods: { rows: [] } });
-  assert.equal(rowsOf(html), 3);
-  const list = listOf(html);
-  assert.ok(list.indexOf('Aldia') < list.indexOf('Bravia') && list.indexOf('Bravia') < list.indexOf('Cormia'), 'worst (most hungry) first');
-  assert.equal(nBtn(list), 3, 'one open-state icon per row, nothing else');
-  assert.equal((list.match(/<button[^>]*class="fam-go"/g) ?? []).length, 3);
-  assert.doesNotMatch(list, /data-order|data-build-direct|data-why/);
-  assert.match(list, /fam-row on"[^>]*data-fam-sel="s_a"/, 'default selection is the worst state');
-  assert.match(list, /▲10/); assert.match(list, /▼10/);
+test('banner: no famine, and famine named in red; the tooltip is the definition with the game numbers', () => {
+  const calm = foodSecModel({ tables, snap: { arrays: { ...snap.arrays, famineS: f([0, 0, 0, 0]) } }, statik, me: 0, detail, triage });
+  assert.match(htmlOf(calm), /No Ongoing <span class="fs-gold">Famines<\/span>/);
+  const bad = htmlOf(mk());
+  assert.match(bad, /fs-banner bad/); assert.match(bad, /<span class="fs-gold">Famine<\/span> in Aldia/); assert.doesNotMatch(bad, /Aldia, /);
+  assert.match(FAMINE_TIP, /at least 35% of the population is starving and at least 15% is suffering from severe starvation/);
+  assert.ok(htmlOf(mk({ country: 'all' })).includes('Famine</span> in Aldia, Denia'));
 });
 
-test('trend shows only from 3 points; the tab badge equals the header N (every state listed: famine or under 80% fed)', () => {
-  const small = [T('s_a', 'Aldia', 9, { fed: 0.52, fedThen: 0.5 }), T('s_b', 'Bravia', 5, { share: 0.04, fedThen: 0.6 })];
-  assert.doesNotMatch(listOf(pop.famineTabHtml(small, model)), /▲|▼/);
-  const html = pop.populationScreenHtml(model, { tab: 'famine', triage: small });
-  assert.equal(tabN(html), 2);   // both listed states count (layout check 17 Dec: "0 in famine" beside a 74%-fed state read as a bug)
-  assert.match(html, />2<\/b><span>Hungry states/); assert.match(html, /1 of them in famine/);
-  const all = pop.populationScreenHtml(model, { tab: 'famine', triage });
-  assert.equal(tabN(all), triage.length); assert.match(all, new RegExp(`>${triage.length}</b><span>Hungry states`));
-  assert.match(all, /[\d.,k]+ people<\/b><span>Hungry<\/span>/); assert.match(all, /title="[^"]*unit of Grain per week|title="[^"]*units of Grain per week/);
+test('the filters: own nation by default, All Countries, each state of the country; unknown state falls back to all states', () => {
+  const m = mk();
+  assert.deepEqual(m.sel.map((x) => x.id), ['s_a', 's_b', 's_c']);
+  assert.deepEqual(mk({ country: 'all' }).sel.map((x) => x.id), ['s_a', 's_b', 's_c', 's_d']);
+  assert.deepEqual(mk({ country: 1 }).sel.map((x) => x.id), ['s_d']);
+  assert.deepEqual(mk({ state: 's_b' }).sel.map((x) => x.id), ['s_b']);
+  assert.equal(mk({ state: 's_d' }).filter.state, null, 'a state of another country is not in the pool');
+  const h = htmlOf(m);
+  assert.match(h, /Staple Food Pop Need/); assert.match(h, /data-fs-country/); assert.match(h, /data-fs-state/); assert.match(h, /All Countries/); assert.match(h, /<option value="" selected>All States/);
+  assert.match(htmlOf(mk({ state: 's_b' })), /<option value="s_b" selected>Bravia/);
 });
 
-test('detail of the default state: cause, breakdown, notes, one card per lever, Recommended on the first', () => {
-  const bravia = { ...triage[0], got: 28, plot: 3, out: 9, priceX: 1.8, notes: ['the freight levels needed are already being built'] };
-  const html = pop.famineTabHtml([bravia], model, null, null);
-  const d = detailOf(html);
-  assert.match(d, /Bravia: 60% fed, 30k hungry/); assert.match(d, /Up 10 points in 4 weeks/);
-  assert.match(d, /Why they go hungry/); assert.match(d, /9 Grain a week leaves for Tenia/);
-  assert.match(d, /Need a week<\/dt><dd class="num">40 Grain/); assert.match(d, /Got<\/dt><dd class="num">28 Grain/); assert.match(d, /Short<\/dt><dd class="num">12 Grain/);
-  assert.match(d, /Own plot food<\/dt><dd class="num">3(?:\.0)? Grain/); assert.match(d, /Shipped out<\/dt><dd class="num">9(?:\.0)? Grain/); assert.match(d, /Price × base<\/dt><dd class="num">1.8×/);
-  assert.match(d, /the freight levels needed are already being built/);
-  assert.match(d, /data-why="explain:fed:s_b"/); assert.match(d, /Why\? \(full chain\)/);
-  assert.equal((d.match(/<li class="fam-card/g) ?? []).length, 2, 'one card per lever');
-  assert.equal((d.match(/Recommended/g) ?? []).length, 1);
-  assert.ok(d.indexOf('Recommended') < d.indexOf('Build 3 Farm'), 'best card first');
-  assert.match(d, /£100/); assert.match(d, /next week/); assert.match(d, /a side effect/);
+test('goods table: columns, demand-weighted price, shortage, balance, sell and buy, each row opens the good', () => {
+  const h = htmlOf(mk());
+  assert.match(h, /Staple Food consists of the following substitutable goods/);
+  for (const c of ['Price', 'Shortage', 'Balance', 'Sell', 'Buy']) assert.ok(h.includes(`>${c}</th>`), c);
+  const rows = h.match(/<tr class="fs-row"[^]*?<\/tr>/g);
+  assert.equal(rows.length, 4);
+  assert.match(rows[0], /data-open="good" data-args="\{&quot;good&quot;:&quot;grain&quot;\}"/);
+  assert.match(rows[0], /Shortage/); assert.doesNotMatch(rows[0], /No Shortage/);   // sell 40 < buy 100 x 0.98
+  assert.match(rows[1], /No Shortage/);                                              // fish: sell 60 >= buy 20
+  const m = mk();
+  assert.equal(m.rows[0].sell, 40); assert.equal(m.rows[0].buy, 100); assert.equal(m.rows[0].balance, -60);
+  assert.equal(m.rows[1].price, 2); assert.ok(m.rows[0].short && !m.rows[1].short);
+  assert.match(rows[0], /▼/); assert.match(rows[1], /▲/);
+  assert.ok((h.match(/<tr class="fs-row"[^>]*title="/g) ?? []).length === 4 && (rows[0].match(/title="/g) ?? []).length >= 5, 'every number has a tooltip');
 });
 
-test('each enabled card has exactly one button with the lever\'s own order', () => {
-  const d = detailOf(pop.famineTabHtml([triage[0]], model));
-  const cards = d.split('<li class="fam-card').slice(1);
-  assert.equal(cards.length, 2);
-  for (const c of cards) assert.equal(nBtn(c), 1);
-  assert.match(cards[0], /act-main[^>]*data-order='\{&quot;override&quot;:\{&quot;kind&quot;:&quot;export_ban&quot;,&quot;state&quot;:&quot;s_b&quot;,&quot;good&quot;:&quot;grain&quot;,&quot;weeks&quot;:26\}\}'[^>]*>[^<]*(?:<[^>]+>)*Ban</);
-  assert.match(cards[1], /data-build-direct='\{&quot;type&quot;:&quot;farm&quot;,&quot;state&quot;:&quot;s_b&quot;,&quot;size&quot;:3\}'/);
-  assert.match(cards[1], />Build</);
+test('contribution bar: one segment per good sized by the households\' purchases, share in the tooltip; no purchases yet shows an empty bar, not a guess', () => {
+  const m = mk();
+  assert.ok(m.haveBought);
+  assert.deepEqual(m.contribution.map((c) => Math.round(c.share * 100)), [67, 33, 0, 0]);
+  const bar = htmlOf(m).match(/<div class="fs-contrib"[^]*?<\/div>/)[0];
+  assert.equal((bar.match(/class="fs-seg"/g) ?? []).length, 2);
+  assert.match(bar, /Grain: 67% of the Staple Food need/); assert.match(bar, /40 bought by households last week/);
+  const w = foodSecModel({ tables, snap, statik, me: 0, detail: null, triage });
+  assert.ok(!w.haveBought); assert.equal((htmlOf(w).match(/class="fs-seg"/g) ?? []).length, 0); assert.match(htmlOf(w), /Nothing bought yet/);
 });
 
-test('a lever that does not exist is a greyed locked card, not a button', () => {
-  const d = detailOf(pop.famineTabHtml([triage[1]], model));
-  assert.match(d, /<li class="fam-card pp-lock lock">[^]*granary release is not available yet/);
-  const lock = d.match(/<li class="fam-card pp-lock lock">[^]*?<\/li>/)[0];
-  assert.equal(nBtn(lock), 0);
-  assert.doesNotMatch(d, /data-order|data-build-direct/);
-  assert.match(d, /it ends by itself/, 'a plain note stays an info line');
+test('harvest conditions and the starvation donut with its legend', () => {
+  const m = mk(), h = htmlOf(m);
+  assert.deepEqual(m.harvest.map((x) => x.name), ['Drought', 'Poor harvest', 'Dry run of years', 'Blight (Grain)']);
+  assert.match(h, /Harvest Conditions/); assert.match(h, /Drought/); assert.match(h, /▼ 30%/);
+  assert.match(htmlOf(mk({ state: 's_c' })), /Harvest Conditions<\/h3><ul class="fs-hl">(?!.*Drought)/);
+  assert.match(htmlOf(foodSecModel({ tables, snap, statik, me: 0, detail: null, triage })), /Harvest Conditions<\/h3><p class="fs-dim">[^]*None/);
+  assert.equal(harvestRows({ harvest: { on: 0 } }, m.sel).length, 0);
+  // own people 300: starving 50+40+10 = 100 (33%), severe 20+10+0 = 30 (10%), mild 70, none 200
+  assert.deepEqual([m.donut.people, m.donut.none, m.donut.mild, m.donut.severe].map(Math.round), [300, 200, 70, 30]);
+  assert.match(h, /<svg class="fs-donut"/); assert.equal((h.match(/class="fs-arc /g) ?? []).length, 3);
+  assert.match(h, /No starvation<\/span><b class="num">[^<]*<\/b><small>67%/); assert.match(h, /Mild starvation[^]*?23%/); assert.match(h, /Severe starvation[^]*?10%/);
 });
 
-test('selecting another state switches the detail panel; the cause label is plain text', () => {
-  const html = pop.famineTabHtml(triage, model, 's_c');
-  assert.match(detailOf(html), /Cormia: 92% fed/); assert.doesNotMatch(detailOf(html), /Aldia:/);
-  assert.match(listOf(html), /fam-row on"[^>]*data-fam-sel="s_c"/);
-  assert.match(detailOf(pop.famineTabHtml(triage, model, 'nope')), /Aldia: 40% fed/, 'unknown selection falls back to the worst');
-  assert.match(listOf(html), /<span class="fam-c tn tn-neg">[^]*Shipped abroad/);
-  assert.match(pop.causeTip(triage[0]), /^Shipped abroad: 9 Grain a week leaves for Tenia/);
+test('starving states: worst first, name opens the state, row sets the filter, famine chip', () => {
+  const m = mk({ country: 'all' }), h = htmlOf(m);
+  const list = h.match(/<ul class="fs-sl">[^]*?<\/ul>/)[0];
+  assert.ok(list.indexOf('Aldia') < list.indexOf('Denia') && list.indexOf('Denia') < list.indexOf('Bravia') && list.indexOf('Bravia') < list.indexOf('Cormia'), 'famine states first, then by people starving');
+  assert.match(list, /data-fs-pick="s_a"/); assert.match(list, /data-open="state" data-args="\{&quot;state&quot;:&quot;s_a&quot;\}"/);
+  assert.equal((list.match(/>Famine</g) ?? []).length, 2);
+  assert.doesNotMatch(htmlOf(foodSecModel({ tables, snap: { arrays: { ...snap.arrays, starveS: f([0, 0, 0, 0]), severeS: f([0, 0, 0, 0]), famineS: f([0, 0, 0, 0]) } }, statik, me: 0, detail, triage })), /Starving states/);
 });
 
-test('no absolute positioning in the Famine tab markup', () => {
-  assert.doesNotMatch(pop.famineTabHtml(triage, model), /position:\s*absolute/);
+test('What you can do: the worst state\'s cards, Recommended on the first, Why? link; a selected state switches it', () => {
+  const m = mk({ country: 'own' });   // worst own state with a triage entry: Aldia (no levers) is first in the list, Bravia has the cards
+  const h = htmlOf(mk({ state: 's_b' }));
+  assert.match(h, /What you can do in Bravia/); assert.match(h, /50% starving, 20% severely/);
+  assert.equal((h.match(/<li class="fam-card/g) ?? []).length, 2); assert.equal((h.match(/Recommended/g) ?? []).length, 1);
+  assert.ok(h.indexOf('Recommended') < h.indexOf('Build 3 Farm'));
+  assert.match(h, /data-why="explain:fed:s_b"/); assert.match(h, /Why\? \(full chain\)/);
+  assert.match(htmlOf(mk({ state: 's_a' })), /fam-card pp-lock lock[^]*granary release is not available yet/);
+  assert.equal(m.target, 's_a');
+  assert.match(foodSecHtml(mk({}, { triage: null }), { tables }), /Reading the granaries/);
+  assert.match(htmlOf(mk({ state: 's_c' })), /Nothing to do/);
 });
 
-test('empty state: No famine plus the three lowest fed with their watch weeks', () => {
-  const m = { ...model, rows: [mrow('x1', 'Xa', 0.99), mrow('x2', 'Xb', 0.85, 3), mrow('x3', 'Xc', 0.9, 1), mrow('x4', 'Xd', 0.97)] };
-  const html = pop.famineTabHtml([], m);
-  assert.match(html, /No famine\. States closest to it:/);
-  assert.equal((html.match(/<li>/g) ?? []).length, 3);
-  assert.ok(html.indexOf('Xb') < html.indexOf('Xc') && !html.includes('Xa'));
-  assert.match(html, /famine watch 3 of 12 weeks/);
-});
-
-test('Every old Population action still renders: relief, quarantine, build, workers, Laws, Famine tab', () => {
-  const m = { ...model, rows: [mrow('s_a', 'Aldia', 0.4, 8, true)] };
-  const ov = pop.populationHtml(m);
-  assert.doesNotMatch(ov, /pp-ban|Ban grain exports/i);
-  assert.match(ov, /Laws: housing and migration/); assert.match(ov, /data-open="laws"/);
-  const st = pop.statesHtml(m, new Set(['s_a']));
-  assert.match(st, /Quarantine the ports/); assert.match(st, /Lift the quarantine/); assert.match(st, /Build tenements/i); assert.match(st, /Build sanitation works/i); assert.match(st, /Build hospital/i);
-  assert.match(st, /See workers/); assert.match(st, /Guarantee grain supply/); assert.match(st, /data-pp-tab="famine"/);
-  assert.doesNotMatch(pop.statesHtml(m), /Quarantine the ports/, 'folded rows show only the figures');
-  assert.match(pop.headHtml(m, 1), /Fed, 1 in famine/);
-});
-
-test('args.tab = famine opens the Famine tab; the screen shows its tab bar', () => {
-  assert.equal(pop.startTab({ tab: 'famine' }), 'famine');
+test('tab badge = own states in famine; the old tab key and the alerts\' args open Food Security; no absolute positioning', () => {
+  assert.equal(foodSecBadge(mk()), 1);
+  const model = { rows: [{ s: 0, id: 's_a', name: 'Aldia', people: 10, fed: 0.4, famine: { famine: true, share: 0.5, severe: 0.2 } }, { s: 1, id: 's_b', name: 'Bravia', people: 10, fed: 0.5, famine: { famine: false, share: 0.4, severe: 0.1 } }], staple: 'grain' };
+  assert.equal(pop.famineCount(model), 1);
+  const html = pop.populationScreenHtml(model, { tab: 'food', food: mk(), tables });
+  assert.match(html, /data-pp-tab="food"[^>]*aria-selected="true"/); assert.match(html, /Food Security <b class="pp-n"[^>]*>1<\/b>/);
+  assert.doesNotMatch(html, /data-pp-tab="famine"/);
+  assert.equal(pop.startTab({ tab: 'famine' }), 'food'); assert.equal(pop.startTab({ tab: 'food' }), 'food');
   assert.equal(pop.startTab({}), 'overview'); assert.equal(pop.startTab(undefined), 'overview');
-  const m = { ...model, rows: [mrow('s_a', 'Aldia', 0.4, 8, true)] };
-  const f = pop.populationScreenHtml(m, { tab: 'famine', triage });
-  assert.match(f, /data-pp-tab="famine"[^>]*aria-selected="true"/); assert.equal(rowsOf(f), 3);
-  const o = pop.populationScreenHtml(m, { tab: 'overview' });
-  assert.match(o, /data-pp-tab="overview"[^>]*aria-selected="true"/); assert.equal(rowsOf(o), 0);
-  assert.match(pop.populationScreenHtml(m, { tab: 'famine', triage: null }), /Reading the granaries/);
+  assert.match(pop.populationScreenHtml(model, { tab: 'overview' }), /data-pp-tab="overview"[^>]*aria-selected="true"/);
+  assert.doesNotMatch(html, /position:\s*absolute/);
+  assert.match(pop.statesHtml(model, new Set(['s_a'])), /data-pp-tab="food"/);
+  assert.match(pop.headHtml(model, 1), /Fed, 1 in famine/);
 });
 
-test('famine overlay: a state under 80% fed is neg and marked "fed N%"; 80-95% warn; 95%+ none', async () => {
+test('famine overlay: bands by fed share; a state in famine (core flag) is marked "fed N%"', async () => {
   const h = createHost({ post: () => {} });
   const G = new URL('../', import.meta.url);
   await h.handle({ type: IN.INIT, seed: '1', sources: [new URL('maps/testmodel/', G).href, new URL('maps/mid12/', G).href], checks: false });
   const w = h.sim.world, nP = w.households.heads.length / w.dims.nStates;
-  const set = (s, f) => { for (let p = 0; p < nP; p++) w.households.foodFill[s * nP + p] = f; };
+  const set = (s, v) => { for (let p = 0; p < nP; p++) w.households.foodFill[s * nP + p] = v; };
   const live = [...Array(w.dims.nStates).keys()].filter((s) => { let x = 0; for (let p = 0; p < nP; p++) x += w.households.heads[s * nP + p]; return x > 0; });
   assert.ok(live.length >= 3);
   const [a, b, c] = live; set(a, 0.5); set(b, 0.9); set(c, 1);
-  if (w.pop?.on) for (let p = 0; p < nP; p++) w.pop.famine[a * nP + p] = 1;
+  if (w.pop?.on) w.pop.famState[a] = 1;
   const o = overlay({ sim: h.sim, me: 0 }, 'famine');
   assert.equal(o.group, 'people'); assert.equal(o.states[a].band, 'jl-neg'); assert.equal(o.states[b].band, 'jl-warn'); assert.equal(o.states[c].band, 'jl-ok');
   if (w.pop?.on) { assert.equal(o.states[a].label, 'fed 50%'); assert.equal(o.states[a].mark, 'warning'); }

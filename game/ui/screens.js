@@ -15,6 +15,7 @@ export const SCREENS = Object.freeze([
   { id: 'conbar', slot: 'conbar', icon: 'crane', name: 'Construction strip', pkg: 'U2', load: () => import('./screens/conbar.js') },
   { id: 'watch', slot: 'watch', icon: 'pin', name: 'Outliner', pkg: 'U2', load: () => import('./screens/watch.js') },
   { id: 'olmarket', slot: 'olmarket', icon: 'market', name: 'Outliner: Markets', pkg: 'U2', load: () => import('./screens/olmarket.js') },
+  { id: 'olgoods', slot: 'olgoods', icon: 'crate', name: 'Outliner: Goods', pkg: 'U2', load: () => import('./screens/olgoods.js') },
   { id: 'oligs', slot: 'oligs', icon: 'interests', name: 'Outliner: Interest Groups', pkg: 'U2', load: () => import('./screens/oligs.js') },
   { id: 'alerts', slot: 'alerts', icon: 'alert', name: 'Alerts', pkg: 'U2', load: () => import('./screens/alerts.js') },
   { id: 'toasts', slot: 'toasts', icon: 'alert', name: 'Toasts', pkg: 'U2', load: () => import('./screens/toasts.js') },

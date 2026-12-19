@@ -7,12 +7,12 @@
 //     cmd is the command the UI sends (ctx.send(cmd)), so a test can send the same one through the host.
 //   env = { sim, me, hhBuy?, hist?, roomOf?(state index, type) -> levels (tests: the test rows have no level limit) }; sorted by hungry (thousands of people) descending; player's states only.
 //
-// A state is listed when its famine share (people.famine) is >= 5% or its fed share is under 80%.
+// A state is listed when it is in famine (people.famine: 35% of its people starving and 15% severely, Victoria 3's definition; docs: design/population-migration.md),
+// or 5% or more of its people starve (households.fE under 40%), or its fed share is under 80%. `share` = people starving, `severe` = severely, `famine` = the state flag.
 //   hungry = Σ professions heads × (1 − foodFill)                         (thousands of people)
 //   short  = env.hhBuy.stapleShort[s] = Σ groups max(0, max(stapleQ+eatG, stapleNeed) − (stapleGot+eatG))   (goods a week, the core's own)
 //            (without hhBuy, e.g. a test that did not run a week: Σ heads × staple per head × (1 − foodFill))
 // Cause, in this order (first match wins; field names are the world's own):
-//   D lag      fed > 90% but the famine flag still stands (weeks above FAM_OUT: pop.famCnt).                         no order
 //   P afford   stapleOrd < 80% of stapleNeed while what was ordered was mostly filled (stapleGot ≥ 90% of stapleQ), and the price is
 //              not both dear (≥ 1.5× base) and short of supply (that is P2: supply, below).   -> works programme, cut the head tax
 //   B2 stores  households got < 95% of the staple (markets.hhFill) and the player's store order (nations.storeOrders) is ≥ a quarter of the gap -> store order to 0
@@ -41,9 +41,9 @@ import { isRegionEnd } from '../core/trade/traders.js';
 import { FISCAL, TAX } from '../core/fiscal/consts.js';
 import { buildPlan } from './build-plan.js';
 import { overlay } from './overlays.js';
-import { POP } from '../core/pop/params.js';
+import { starvation } from '../core/pop/starve.js';
 
-export const FILL_ON_SALE = 0.95, FAMINE_SHARE = POP.FAM_STATE_SHARE, FED_LOW = 0.8, FED_OK = 0.9, SIGNIF = 0.25;
+export const FILL_ON_SALE = 0.95, LIST_SHARE = 0.05, FED_LOW = 0.8, SIGNIF = 0.25;
 const pct = (x) => `${Math.round(100 * x)}%`;
 const num = (x) => (x >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
 const ECON_WORD = { [ECON.TRADITIONAL]: 'Traditional order', [ECON.MARKET]: 'Market economy', [ECON.MIXED]: 'Mixed economy', [ECON.PLANNED]: 'Planned economy' };
@@ -76,7 +76,7 @@ export function famineTriage(env) {
   if (g < 0 || !(LP.needs.staple >= 0)) return [];
   const goodRow = t.goods.rows[g], gName = goodRow.name ?? goodRow.id;
   const nid = t.nations.rows[me]?.id, F = w.fiscal;
-  const wp = w.labour?.wp, famine = w.pop?.on ? w.pop.famine : null, famCnt = w.pop?.on ? w.pop.famCnt : null;
+  const wp = w.labour?.wp;
   const hh = env.hhBuy?.stapleShort?.length === nS ? env.hhBuy : null;
   const nameOf = (s) => t.states.rows[s].name ?? t.states.rows[s].id;
   const profName = (p) => t.professions?.rows?.[p]?.name ?? t.professions?.rows?.[p]?.id ?? 'households';
@@ -138,12 +138,14 @@ export function famineTriage(env) {
   const out = [];
   for (let s = 0; s < nS; s++) {
     if (w.states.nation[s] !== me) continue;
-    let heads = 0, hungry = 0, fam = 0, short0 = 0, need0 = 0, wageShort = 0, plotShort = 0, worst = -1, worstS = 0, weeksUp = 0, plotNeed = 0;
+    let heads = 0, hungry = 0, fam = 0, short0 = 0, need0 = 0, wageShort = 0, plotShort = 0, worst = -1, worstS = 0, plotNeed = 0, sev = 0;
     for (let p = 0; p < nP; p++) {
       const k = s * nP + p, h = H.heads[k];
       if (!(h > 0)) continue;
       heads += h;
-      if (famine?.[k]) { fam += h; weeksUp = Math.max(weeksUp, famCnt?.[k] ?? 0); }
+      const lv = H.fE ? starvation(H.fE[k]).level : 0;   // V3 food security of the group
+      if (lv >= 1) fam += h;
+      if (lv >= 2) sev += h;
       const miss = h * (1 - H.foodFill[k]), q = groupQ(w, LP, s, p, 0).q[LP.needs.staple * 4];
       need0 += h * q;
       if (!wp?.[p]) plotNeed += h * q;
@@ -155,8 +157,8 @@ export function famineTriage(env) {
       if (sh > worstS) { worstS = sh; worst = p; }
     }
     if (!(heads > 0)) continue;
-    const share = fam / heads, fed = people.fedState(w, s, 1);
-    if (!(share >= FAMINE_SHARE || fed < FED_LOW)) continue;
+    const share = fam / heads, severe = sev / heads, inFam = people.famine(w, s) > 0, fed = people.fedState(w, s, 1);
+    if (!(inFam || share >= LIST_SHARE || fed < FED_LOW)) continue;
     const sid = t.states.rows[s].id, name = nameOf(s), i = s * nG + g;
     const short = hh ? hh.stapleShort[s] : short0, need = hh ? hh.stapleNeed[s] : need0;
     const price = w.markets.lastPrice?.[i] ?? w.markets.price[i], base = baseOf(w, t, s, g), pr = base > 0 ? price / base : 1;
@@ -164,17 +166,12 @@ export function famineTriage(env) {
     const K = Math.max(1, Math.ceil(short / Math.max(1e-9, perLevel(w, t, s, stapleType, g)) - 1e-9));
     const jobless = (H.jobless?.[s] ?? 0) / Math.max(1e-9, H.labour?.[s] ?? 0);
     const shipped = routes.reduce((a, r) => (r.src === s && r.good === g && r.flow > 0 && !r.blocked ? a + r.flow : a), 0);   // breakdown fields for the Famine tab
-    const base_ = { state: sid, name, hungry, short, need, got: Math.max(0, need - short), plot: hh ? hh.plotEat[s] : 0, out: shipped, priceX: pr, fed, fedThen: hist(s), share, good: goodRow.id, goodName: gName, notes: [] };
+    const base_ = { state: sid, name, hungry, short, need, got: Math.max(0, need - short), plot: hh ? hh.plotEat[s] : 0, out: shipped, priceX: pr, fed, fedThen: hist(s), share, severe, famine: inFam, good: goodRow.id, goodName: gName, notes: [] };
     const fin = (cause, code, text, cand, notes = []) => {
       const c = cand.filter(Boolean);
       out.push({ ...base_, cause, code, text, notes, best: c[0] ?? null, also: c.slice(1, 3) });
     };
 
-    // ---- D: the lag before the flag lifts
-    if (fed > FED_OK) {
-      fin('lag', 'D', `recovering: fed ${pct(fed)}, ${pct(share)} of people still flagged; the flag lifts after ${POP.FAM_WEEKS_OUT} weeks above ${pct(POP.FAM_OUT)} (${Math.min(POP.FAM_WEEKS_OUT, weeksUp)} of ${POP.FAM_WEEKS_OUT} so far)`, []);
-      continue;
-    }
     // ---- P: can't afford (the households ordered well under their need and got what they ordered)
     const ord = hh ? hh.stapleOrd[s] : null, got = hh ? hh.stapleGot[s] : 0, eat = hh ? hh.plotEat[s] : 0;
     const dearAndShort = pr >= 1.5 && w.markets.supply[i] < w.markets.demand[i] * 0.98;

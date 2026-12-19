@@ -22,6 +22,7 @@ import { COL as PCOL, NCOL_MONTH } from '../core/pop/params.js';
 import { DIPLO } from '../core/politics/consts.js';
 import { eventsOff } from '../core/stages/politics.js';
 import { investorView } from './build-plan.js';
+import { stateStarvation } from '../core/pop/starve.js';
 
 /** [id, group, player name, phase that fills it (null = data now)] in menu order; V cycles inside a group. */
 const LIST = [
@@ -664,18 +665,16 @@ function health(env) {
     explain: (s) => (Number.isFinite(states[s].v) && sim.world.states.nation[s] >= 0 ? `disease:${sim.tables.states.rows[s].id}` : null) };
 }
 
-/** famine(env): fed share per state (people.fedState): 95% or more none, 80-95% warn, under 80% neg; a state with people flagged in famine is marked "fed N%". */
+/** famine(env): fed share per state (people.fedState): 95% or more none, 80-95% warn, under 80% neg; a state in famine (35% of its people starving, 15% severely: Victoria 3) is marked "fed N%". */
 function famine(env) {
   const { sim } = env, w = sim.world, t = sim.tables, H = w.households;
   if (!H?.heads) return peopleOff('famine', 'Households are not tracked in this game.');
-  const nP = H.heads.length / w.dims.nStates, F = w.pop?.on ? w.pop.famine : null;
   const states = Array.from({ length: w.dims.nStates }, (_, s) => {
-    let heads = 0, fam = 0;
-    for (let p = 0; p < nP; p++) { const h = H.heads[s * nP + p] || 0; heads += h; if (F?.[s * nP + p]) fam += h; }
-    if (!(heads > 0)) return { v: null, band: 'none', label: '—', mark: null };
-    const v = people.fedState(w, s, 1), share = fam / heads, inFamine = share >= 0.05;
+    const st = stateStarvation(w, s);
+    if (!(st.heads > 0)) return { v: null, band: 'none', label: '—', mark: null };
+    const v = people.fedState(w, s, 1), inFamine = people.famine(w, s) > 0;
     return { v, band: v < 0.8 ? 'jl-neg' : v < 0.95 ? 'jl-warn' : 'jl-ok', label: inFamine ? `fed ${Math.round(v * 100)}%` : v, ...(inFamine ? {} : { unit: 'pct' }),
-      mark: inFamine ? 'warning' : null, note: inFamine ? `${Math.round(share * 100)}% of people in famine` : null, foreign: w.states.nation[s] !== env.me };
+      mark: inFamine ? 'warning' : null, note: inFamine ? `famine: ${Math.round(st.starving / st.heads * 100)}% of people starving, ${Math.round(st.severe / st.heads * 100)}% severely` : null, foreign: w.states.nation[s] !== env.me };
   });
   return { id: 'famine', group: 'people', compare: 'Share of people fed in each state; states in famine are marked',
     legend: [{ band: 'jl-ok', word: '95% or more fed', icon: '·' }, { band: 'jl-warn', word: '80-95% fed', icon: '▲' }, { band: 'jl-neg', word: 'under 80% fed', icon: 'warning' }], states,

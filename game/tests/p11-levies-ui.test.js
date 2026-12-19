@@ -291,14 +291,14 @@ test('night 3: a rival\'s event card note names the rival; the player\'s reads "
   assert.equal(alertInfo({ kind: 'event-card', event: 'H01', nation: 'b' }, names(tables)).text, 'A decision is waiting: Poor outlook');
 });
 
-test('night 3: the famine mark follows core\'s famine state, not a count of weeks the screen was open', async () => {
+test('night 3: the famine mark follows core\'s famine flag and starving shares', async () => {
   const { coreFamine, fedCell } = await import('../ui/screens/population.js');
-  const A = { famineS: [0.6, 0, 0], famCntS: [0, 5, 0] };
-  assert.deepEqual(coreFamine(A, 0), { weeks: 12, famine: true, share: 0.6 });
-  assert.deepEqual(coreFamine(A, 1), { weeks: 5, famine: false, share: 0 });
-  assert.equal(coreFamine({}, 0), null);
-  assert.match(fedCell(0.37, coreFamine(A, 0)), /famine · 60% of people/);
-  assert.match(fedCell(0.7, coreFamine(A, 1)), /famine watch 5\/12/);
+  const A = { famineS: [1, 0, 0], starveS: [0.6, 0.1, 0], severeS: [0.2, 0, 0] };
+  assert.deepEqual(coreFamine(A, 0), { famine: true, share: 0.6, severe: 0.2 });
+  assert.deepEqual(coreFamine(A, 1), { famine: false, share: 0.1, severe: 0 });
+  assert.deepEqual(coreFamine({}, 0), { famine: false, share: 0, severe: 0 });
+  assert.match(fedCell(0.37, coreFamine(A, 0)), /famine · 60% starving/);
+  assert.match(fedCell(0.7, coreFamine(A, 1)), /10% starving/);
   assert.doesNotMatch(fedCell(0.99, coreFamine(A, 2)), /famine/);
 });
 
@@ -442,10 +442,10 @@ test('night 3: interest turns red with ▲ only when it grows faster than tax (b
   assert.doesNotMatch(interestBarsHtml(20, 115, { k: 'neg' }, slow), /db-bf neg/);
 });
 
-test('night 3: the famine alert names the starving profession', async () => {
+test('night 3: the famine alert names the starving shares', async () => {
   const { alertInfo, names } = await import('../ui/screens/alerts.js');
   const tables = { states: { rows: [{ id: 'kq', name: 'Kelquinsund' }] }, professions: { rows: [{ id: 'hands', name: 'Hands' }] } };
-  assert.match(alertInfo({ kind: 'famine', state: 'kq', profession: 'hands', fed: 0.03 }, names(tables)).text, /Famine in Kelquinsund: Hands fed 3/);
+  assert.match(alertInfo({ kind: 'famine', state: 'kq', starving: 0.41, severe: 0.18 }, names(tables)).text, /Famine in Kelquinsund: 41% starving, 18% severely/);
 });
 
 test('night 3: ledger lines rounded to whole pounds print as whole pounds ("£6", not "£6.00" for £5.69)', async () => {

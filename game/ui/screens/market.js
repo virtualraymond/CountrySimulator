@@ -499,13 +499,13 @@ export function gdpHtml(model, open = false) {
   return sectHtml('gdp', 'gdp', 'GDP composition', `<div class="pn-tm">${treemap(items, { w: 400, h: 130, top: 5, fmt: money, title: '' })}</div>`, { shut: !open, tip: "Each good's share of what your states make a week" });
 }
 
-/** foodModel(store, tables, me, model) -> { staples: [row], states: [{ sid, name, fed, famine }], hunger } (pure). */
+/** foodModel(store, tables, me, model) -> { staples: [row], states: [{ sid, name, fed, famine (share starving), inFamine (0/1) }], hunger } (pure). */
 export function foodModel(store, tables, me, model) {
   const A = store?.snap?.arrays ?? {}, ids = store?.static?.ids ?? {};
   const staples = model.categories.find((c) => c.cat === 'staple')?.rows ?? [];
   const own = ownStates(store, me);
   const heads = store?.static?.statePop ?? null;
-  const states = own.map((s) => ({ sid: ids.states?.[s], name: stateName(tables, ids.states?.[s]), fed: A.fed?.[s], famine: A.famineS?.[s], w: heads?.[s] ?? 1 }));
+  const states = own.map((s) => ({ sid: ids.states?.[s], name: stateName(tables, ids.states?.[s]), fed: A.fed?.[s], famine: A.starveS?.[s], inFamine: A.famineS?.[s], w: heads?.[s] ?? 1 }));
   const wt = states.reduce((a, x) => a + (ok(x.fed) ? x.w : 0), 0);
   const hunger = wt > 0 ? states.reduce((a, x) => a + (ok(x.fed) ? x.w * Math.max(0, 1 - x.fed) : 0), 0) / wt : null;
   return { staples, states, hunger };
@@ -513,9 +513,9 @@ export function foodModel(store, tables, me, model) {
 
 /** foodPlateHtml(f) -> the Food tab's head plate: how much of the staple need is unmet, states in famine, staples short. */
 export function foodPlateHtml(f) {
-  const fam = f.states.filter((x) => ok(x.famine) && x.famine > 0).length, short = f.staples.filter((r) => r.short).length;
+  const fam = f.states.filter((x) => x.inFamine > 0).length, short = f.staples.filter((r) => r.short).length;
   return plateHtml({ icon: 'basket', big: ok(f.hunger) ? esc(pct(f.hunger)) : DASH, label: 'of the staple need unmet', tip: 'Peasants eat first from their own plots and buy only the rest, so a dear staple hurts the towns more than the countryside' }, [
-    tileHtml('warning', esc(num(fam)), 'states in famine', 'States where some people have no staple food at all', fam > 0 ? 'neg' : ''),
+    tileHtml('warning', esc(num(fam)), 'states in famine', 'States in famine: 35% of the people starving (under 40% food security) and 15% severely (under 20%)', fam > 0 ? 'neg' : ''),
     tileHtml('crate', esc(num(short)), 'staples short', 'Staple goods at least one of your states cannot get enough of', short > 0 ? 'warn' : ''),
   ]);
 }
@@ -525,7 +525,7 @@ export function foodHtml(f, { sort = null, opened = new Set(), shut = new Set() 
   const rows = sortRows(f.staples, sort, MK_SORT);
   const srows = f.states.map((x) => ({ key: x.sid, sv: { state: x.name.toLowerCase(), fed: x.fed ?? null, hungry: ok(x.fed) ? 1 - x.fed : null, famine: x.famine ?? null },
     cells: { state: stateLink(x.sid, x.name), fed: ok(x.fed) ? esc(pct(Math.min(1, x.fed))) : DASH, hungry: ok(x.fed) ? esc(pct(Math.max(0, 1 - x.fed))) : DASH,
-      famine: ok(x.famine) && x.famine > 0 ? `<span class="tn tn-neg">${icon('warning', { size: 13 })}${esc(pct(x.famine))}</span>` : `<span class="mk-z">none</span>` } }));
+      famine: ok(x.famine) && x.famine > 0 ? `<span class="tn ${x.inFamine > 0 ? 'tn-neg' : 'tn-warn'}" title="${x.inFamine > 0 ? 'Famine: ' : ''}${esc(pct(x.famine))} of the people are starving (food security under 40%)">${icon('warning', { size: 13 })}${esc(pct(x.famine))}</span>` : `<span class="mk-z">none</span>` } }));
   const sc = [{ key: 'state', label: 'State', sort: true }, { key: 'fed', label: 'Fed', num: true, sort: true, title: 'Share of the staple need met: plot food plus what is bought' }, { key: 'hungry', label: 'Hungry', num: true, sort: true, title: 'Share of the staple need not met' }, { key: 'famine', label: 'Famine', num: true, sort: true, title: 'Share of people in famine' }];
   return `<div class="mk-food">`
     + sectHtml('f-staples', 'market', 'Staple goods', `<div class="mk" style="--cols:${COLS_CSS}">${headHtml(COLS, sort, 'market')}${rows.map((r) => goodRow(r, null, opened)).join('') || `<div class="pn-empty">${icon('info')}No staple goods.</div>`}</div>`, { shut: shut.has('f-staples') })

@@ -137,7 +137,7 @@ export function moveCost(world, s, t, LW) {
 export const chain = (c, ties, N) => c * (1 - POP.CHAIN * Math.min(1, N > 0 ? ties / (POP.CHAIN_SHARE * N) : 0));
 
 /**
- * plan(ctx, I, mf, LW) -> exits [{ kind: 'move', s, p, g, t, q, take, xw, gap, pHome, pDest, cost, chain, land, famine }]
+ * plan(ctx, I, mf, LW) -> exits [{ kind: 'move', s, p, g, t, q, take, xw, gap, pHome, pDest, cost, chain, land, }]
  * (internal and between nations, s.8.1-8.2), before the out-cap.
  */
 export function plan(ctx, I, mf, LW) {
@@ -170,7 +170,6 @@ export function plan(ctx, I, mf, LW) {
       const classes = low[p]
         ? [{ mobile: u * work + m * (1 - u) * work, qs: [p, ...ext.filter((q) => q !== p)], land: true }]
         : [{ mobile: m * (1 - u) * work, qs: [p], land: false }, { mobile: u * work, qs: [p, ...ext], land: true }];
-      const push = Pp.famine[g] ? POP.FAMINE_PUSH : 1;
       for (const cl of classes) {
         if (!(cl.mobile > 0)) continue;
         if (!mcDone) {
@@ -193,11 +192,11 @@ export function plan(ctx, I, mf, LW) {
         const bk = BEST.k;
         const best = { t: bt, q: opts[bk].q, land: opts[bk].land, gap: BEST.gap, pDest: BEST.pd, cost: mcW[bt], chain: mcCh[bt], cross: mcX[bt] === 1 };
         const entry = best.cross ? POP.IMM_LAW[world.nations.immigration[nat[best.t]]] ?? 1 : 1;
-        const rate = Math.min(1, POP.MIG_K * best.gap * push * entry * mf);
+        const rate = Math.min(1, POP.MIG_K * best.gap * entry * mf);
         const xw = rate * cl.mobile;
         if (!(xw > 0)) continue;
         out.push({ kind: 'move', s, p, g, t: best.t, q: best.q, take: familyTake(world, g, xw), xw, gap: best.gap, pHome,
-          pDest: best.pDest, cost: best.cost, chain: best.chain, land: best.land ? 1 : 0, famine: Pp.famine[g] });
+          pDest: best.pDest, cost: best.cost, chain: best.chain, land: best.land ? 1 : 0 });
       }
     }
   }
@@ -283,8 +282,7 @@ export function run(ctx, exits, mf, date) {
       const target = d < S ? { type: 'state', id: tables.states.rows[d].id } : { type: 'region', id: meta(tables).regions[d - S].id };
       ctx.reason({ kind: 'migrate', actor: { type: 'state', id: tables.states.rows[s].id }, act: d < S ? 'move' : 'emigrate', target, amount: v,
         because: e ? [{ factor: 'gap', value: e.gap }, { factor: 'p_home', value: e.pHome }, { factor: 'p_dest', value: e.pDest },
-          { factor: 'cost_weeks', value: e.cost }, { factor: 'chain', value: e.chain }, { factor: 'land', value: e.land ?? 0 },
-          { factor: 'famine', value: e.famine }] : [] });
+          { factor: 'cost_weeks', value: e.cost }, { factor: 'chain', value: e.chain }, { factor: 'land', value: e.land ?? 0 }] : [] });
     }
   }
   if (Pp.switch.overseas) distressMonth(ctx, mf);        // DEPEASANTING s.7: distress emigration (after the moves)

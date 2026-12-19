@@ -140,19 +140,20 @@ test('B2: the treasury\'s own store order takes the staple -> stop it; fed recov
   assert.ok(b.fed1 < 0.2, `left alone it stays down (${b.fed1.toFixed(2)})`);
 });
 
-test('D: fed over 90% but still flagged -> recovering, no order; the card says so', async () => {
+test('a state in famine (35% starving, 15% severe: Victoria 3) is listed with its starving shares and the flag; food security over 40% is not listed', async () => {
   const X = await boot(), { w, nP } = X, s = X.idx('m12_a4');
   await X.weeks(1);
-  for (let p = 0; p < nP; p++) { const k = s * nP + p; if (w.households.heads[k] > 0) { w.households.foodFill[k] = 0.97; w.pop.famine[k] = 1; w.pop.famCnt[k] = 3; } }
+  for (let p = 0; p < nP; p++) { const k = s * nP + p; if (w.households.heads[k] > 0) { w.households.foodFill[k] = 0.1; w.households.fE[k] = 0.1; } }
+  w.pop.famState[s] = 1;
   const x = famineTriage({ sim: X.sim, me: 0 }).find((y) => y.state === 'm12_a4');
-  assert.equal(x.code, 'D'); assert.equal(x.cause, 'lag'); assert.equal(x.best, null);
-  assert.match(x.text, /recovering: fed 97%, \d+% of people still flagged; the flag lifts after 4 weeks above 75% \(3 of 4 so far\)/);
+  assert.ok(x, 'listed'); assert.equal(x.famine, true); assert.ok(x.share >= 0.35 && x.severe >= 0.15, `starving ${x.share}, severe ${x.severe}`);
+  assert.notEqual(x.code, 'D'); assert.notEqual(x.cause, 'lag');
 });
 
 test('no one starving: empty list; the detail answers as plain JSON; without hhBuy the gap is estimated from foodFill', async () => {
   const X = await boot(), { w, nP, nG, g } = X;
   await X.weeks(1);
-  for (let s = 0; s < w.dims.nStates; s++) for (let p = 0; p < nP; p++) { w.households.foodFill[s * nP + p] = 1; if (w.pop?.famine) w.pop.famine[s * nP + p] = 0; }
+  for (let s = 0; s < w.dims.nStates; s++) for (let p = 0; p < nP; p++) { w.households.foodFill[s * nP + p] = 1; if (w.households.fE) w.households.fE[s * nP + p] = 1; }
   assert.deepEqual(famineTriage({ sim: X.sim, me: 0 }), []);
   const s = X.idx('m12_a1');
   for (let p = 0; p < nP; p++) if (w.households.heads[s * nP + p] > 0) w.households.foodFill[s * nP + p] = 0.5;

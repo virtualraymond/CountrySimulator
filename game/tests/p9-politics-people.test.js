@@ -175,29 +175,18 @@ test('T16 Workforce: 11 rows in table order, national sums of own states, Cottag
   assert.equal(workforce.workforceModel(tables, { arrays: { pWage } }, statik, 0, 3).at, 1, 'a foreign state falls back to the capital');
 });
 
-test('T17 Population: famine = fed < 0.6 for 12 weeks running ⇒ neg + warning; a gap restarts the count', () => {
-  const w = population.createFamineWatch();
+test('T17 Population: famine = the core flag (35% starving and 15% severely) ⇒ neg + warning; some starving ⇒ warn + warning', () => {
   const fed = Float64Array.from([0.5, 1, 0.59, 0.5, 0.5]);
-  for (let wk = 1; wk <= 11; wk++) population.famineStep(w, wk, fed);
-  assert.deepEqual([0, 1, 2].map((s) => population.famineOf(w, s).famine), [false, false, false]);
-  population.famineStep(w, 11, fed);               // same week twice counts once
-  assert.equal(population.famineOf(w, 0).weeks, 11);
-  population.famineStep(w, 12, fed);
-  assert.deepEqual([0, 1, 2].map((s) => population.famineOf(w, s).famine), [true, false, true]);
-  const fedCell = population.fedCell(0.7, population.famineOf(w, 0), 'fed:s0');
+  const F = { famineS: Float64Array.from([1, 0, 0, 0, 0]), starveS: Float64Array.from([0.5, 0.2, 0, 0, 0]), severeS: Float64Array.from([0.2, 0, 0, 0, 0]) };
+  assert.deepEqual([0, 1, 2].map((s) => population.coreFamine(F, s).famine), [true, false, false]);
+  const fedCell = population.fedCell(0.3, population.coreFamine(F, 0), 'fed:s0');
   assert.match(fedCell, /tn-neg/); assert.match(fedCell, /aria-label="warning"/); assert.match(fedCell, /famine/);
-  const watchCell = population.fedCell(0.7, { weeks: 3, famine: false }, 'fed:s0');
-  assert.match(watchCell, /tn-warn/); assert.match(watchCell, /aria-label="timer"/);
-  population.famineStep(w, 14, fed);               // week 13 missed: restart
-  assert.equal(population.famineOf(w, 0).weeks, 1);
-  population.famineStep(w, 15, Float64Array.from([0.9, 1, 1, 1, 1]));
-  assert.equal(population.famineOf(w, 0).weeks, 0);
-
-  const w2 = population.createFamineWatch();
-  for (let wk = 1; wk <= 12; wk++) population.famineStep(w2, wk, fed);
+  const watchCell = population.fedCell(0.7, population.coreFamine(F, 1), 'fed:s1');
+  assert.match(watchCell, /tn-warn/); assert.match(watchCell, /aria-label="warning"/); assert.match(watchCell, /20% starving/);
+  assert.doesNotMatch(population.fedCell(0.99, population.coreFamine(F, 2)), /famine|starving/);
   const pHead = new Float64Array(nS * nP).fill(2);
-  const snap = { arrays: { fed, pHead, unrest: Float64Array.from([70, 40, 5, 0, 0]), disease: Int16Array.from([0, 3, 0, 0, 0]) } };
-  const m = population.populationModel({ ...tables, states: { rows: [] } }, snap, statik, 0, w2);
+  const snap = { arrays: { ...F, fed, pHead, unrest: Float64Array.from([70, 40, 5, 0, 0]), disease: Int16Array.from([0, 3, 0, 0, 0]) } };
+  const m = population.populationModel({ ...tables, states: { rows: [] } }, snap, statik, 0);
   assert.equal(m.rows.length, 3);
   assert.equal(m.rows[0].people, 2 * nP);
   const html = population.populationScreenHtml(m, { tab: 'states', open: new Set(m.rows.map((r) => r.id)) }) + population.populationHtml(m);

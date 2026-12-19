@@ -398,6 +398,7 @@ export function summariseHouseholds(sim, sc) {
   //   stapleShortG[s*nP+p] = the same per group (who is short)
   const stapleShort = new Float64Array(nS), stapleNeed = new Float64Array(nS), stapleGot = new Float64Array(nS), stapleOrd = new Float64Array(nS), plotEat = new Float64Array(nS);
   const stapleShortG = new Float64Array(nS * nP);
+  const qtyS = new Float64Array(nS * nG);   // households' purchases this week per state x good (Food Security tab: what the staple need was bought as)
   if (sc.stapleNeed && sc.stapleQ && sc.stapleGot) {
     for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) {
       const k = s * nP + p, eat = sc.eatG?.[k] ?? 0, q = sc.stapleQ[k] + eat, need = sc.stapleNeed[k], got = sc.stapleGot[k];
@@ -412,11 +413,11 @@ export function summariseHouseholds(sim, sc) {
       const o = (s * nP + p) * nG, t = (n * nP + p) * nG;
       for (let g = 0; g < nG; g++) {
         const q = sc.got[o + g];
-        if (q > 0) { qty[t + g] += q; val[t + g] += q * w.markets.price[s * nG + g]; }
+        if (q > 0) { qty[t + g] += q; val[t + g] += q * w.markets.price[s * nG + g]; qtyS[s * nG + g] += q; }
         const wq = sc.qG?.[o + g];
         if (wq > 0) want[t + g] += wq;
       }
     }
   }
-  return { week: w.week, nP, nG, qty, val, want, stapleShort, stapleNeed, stapleGot, stapleOrd, plotEat, stapleShortG };
+  return { week: w.week, nP, nG, qty, qtyS, val, want, stapleShort, stapleNeed, stapleGot, stapleOrd, plotEat, stapleShortG };
 }

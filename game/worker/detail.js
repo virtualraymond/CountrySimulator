@@ -397,6 +397,29 @@ function staffShortOf(env, bd) {
   return out.sort((a, c) => c.short - a.short);
 }
 
+/**
+ * foodsec(env) -> { week, bought, harvest }: what the Food Security tab needs beyond the snapshot. bought[stateId][goodId] = what the households
+ * of the state bought last week (env.hhBuy.qtyS; of the staple need's goods only); harvest = { regime, blight, states: { stateId: { disaster, q } } }
+ * from world.harvest (core/events/harvest.js): the continent's wet / dry run, the blighted crop, each state's disaster and yield multiplier.
+ */
+function foodsec(env) {
+  const w = env.sim.world, t = env.sim.tables, H = env.hhBuy, nG = w.dims.nGoods, nS = w.dims.nStates;
+  const need = (t.needs?.rows ?? []).find((r) => r.id === 'staple_food');
+  const gs = (need?.goods ?? []).map((x) => t.goods.index.get(x.good)).filter((g) => g != null);
+  const bought = {};
+  for (let s = 0; s < nS; s++) {
+    const o = {};
+    if (H?.qtyS) for (const g of gs) if (H.qtyS[s * nG + g] > 0) o[t.goods.rows[g].id] = H.qtyS[s * nG + g];
+    bought[t.states.rows[s].id] = o;
+  }
+  const hv = w.harvest, states = {};
+  if (hv?.on) {
+    const D = ['none', 'flood', 'drought', 'frost'];
+    for (let s = 0; s < nS; s++) states[t.states.rows[s].id] = { disaster: D[hv.disaster[s]] ?? 'none', q: hv.q[s], dMult: hv.dMult[s] };
+  }
+  return { week: H?.week ?? null, bought, harvest: { on: hv?.on ? 1 : 0, regime: ['normal', 'wet', 'dry'][hv?.regime ?? 0], blight: hv && hv.blightGood >= 0 ? t.goods.rows[hv.blightGood].id : null, states } };
+}
+
 function hhbuy(env, { good, prof, nation } = {}) {
   const H = env.hhBuy, w = env.sim.world, t = env.sim.tables;
   const n = nation == null ? env.me : (typeof nation === 'number' ? nation : t.nations.index.get(nation));
@@ -1001,6 +1024,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'building': return building(env, id);
     case 'depeasant': return plain(depeasant(env));
     case 'famine': return plain(famineTriage(env));
+    case 'foodsec': return plain(foodsec(env));
     case 'problems': return plain(problems(env));
     case 'hhbuy': return hhbuy(env, args ?? {});
     case 'lawpreview': return lawPreview(env, args ?? {});

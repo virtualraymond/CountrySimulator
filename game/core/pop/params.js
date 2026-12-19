@@ -4,17 +4,17 @@
 
 export const POP = Object.freeze({
   // s.5.2 births (per thousand a year)
-  B0: 46, FB_LO: 0.7, LIT_B: 0.25, CITY_B: 0.15, FRONTIER: 0.10,
+  B0: 46, LIT_B: 0.25, CITY_B: 0.15, FRONTIER: 0.10,
   // s.5.3 deaths: base 30 (Q8 adopted: 30 instead of 32), floor 14, age multipliers child / work / old
   D0: 21, DMIN: 9, MAGE: Object.freeze([1.5, 0.4, 3.1]),
   CITY_D: 1.25, COVER_D: 0.25, SLUM_D: 0.2, SLUM_D_CODES: 0.1,
   // s.5.3 net natural cap per group (share a year): births - normal deaths in [NET_LO, NET_HI]
   NET_LO: -0.04, NET_HI: 0.03,
-  // s.5.4 famine counters: on after FAM_WEEKS under FAM_IN fed, off after FAM_WEEKS_OUT above FAM_OUT (Raymond 18 Dec 2026: was 8 weeks
-  // under 0.80 and 8 above 0.90; hunger short of famine already lowers standard of living through the fed share)
-  FAM_IN: 0.60, FAM_OUT: 0.75, FAM_WEEKS: 12, FAM_WEEKS_OUT: 4,
-  // a state is in famine when this share of its people are in groups in famine (was: any one group, however small)
-  FAM_STATE_SHARE: 0.05,
+  // s.5.4 starvation, Victoria 3's (common/defines/00_defines.txt NPops, static_modifiers starvation_penalty): a group starves under
+  // STARVE fed share, severely under SEVERE; births and deaths move with s = clamp((STARVE - fE) / STARVE, 0, 1); a state is in
+  // famine when FAM_SHARE of its people starve and FAM_SEVERE of them starve severely (this week, no counters)
+  STARVE: 0.4, SEVERE: 0.2, FAM_SHARE: 0.35, FAM_SEVERE: 0.15,
+  STARVE_BIRTH: 0.7, STARVE_DEATH: 0.6, SEVERE_BIRTH: 0.9, SEVERE_DEATH: 1.0,
   // s.5.5 ageing a year
   UP_CHILD: 0.049, UP_WORK: 0.013,
   // s.6 cities, Lodging, health
@@ -28,7 +28,7 @@ export const POP = Object.freeze({
   // s.7 professions
   GAP_CAP: 2, BOARD: 0.3, SAVINGS_WEEKS: 26, X_MONTHS: 10, POOR_LEVEL: 3, BONDED: 0.25,
   // s.8 migration
-  MIG_K: 0.02, LS_K: 0.02, HOME_FLOOR: 0.1, FAMINE_PUSH: 3, OLD_SHARE: 0.25, RENT_WORKERS: 0.45,
+  MIG_K: 0.02, LS_K: 0.02, HOME_FLOOR: 0.1, OLD_SHARE: 0.25, RENT_WORKERS: 0.45,
   BORDER_WEEKS: 13, STRANGE_WEEKS: 39, EXIT_WEEKS: 8, MAX_LEGS: 8, LAW_MULT: Object.freeze([4, 2, 1]),
   CHAIN: 0.5, CHAIN_SHARE: 0.05,
   // memoryless monthly move-out limit (V3WAY s.2): out_max = R_W x weeks in the month x N x LAW_OUT[movement law step]

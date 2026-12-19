@@ -14,6 +14,7 @@ import { targetWage, shareTarget, plotFloor, workers, linesOf } from '../../core
 import { statePrices, groupQ, costs, nProfOf } from '../../core/households.js';
 import * as people from '../../core/people.js';
 import { COL, NCOL_MONTH, POP } from '../../core/pop/params.js';
+import { stateStarvation } from '../../core/pop/starve.js';
 import { stateN } from '../../core/pop/state.js';
 import { listServices } from '../../core/state.js';
 import { HOLDER } from '../../core/money.js';
@@ -282,8 +283,7 @@ function literacy(env, args, id) {
     hint: 'Share of people who read: each profession weighted by its people.', links: [] };
 }
 
-/** fed:s -> heads-weighted fed share of the state's groups (households.foodFill: own plot + bought ÷ needed; the famine
- *  counters read it), each profession's own share and the famine counters; markets.hhFill when nobody lives there. */
+/** fed:s -> heads-weighted fed share of the state's groups (households.foodFill: own plot + bought ÷ needed), each profession's own share and the starvation shares; markets.hhFill when nobody lives there. */
 function fed(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]), LP = labourParams(t), H = w.households;
   const g = stapleGood(t, LP), nG = w.dims.nGoods;
@@ -294,8 +294,12 @@ function fed(env, args, id) {
     if (H.heads[k] > 0) lines.push(info(`p_${pid(t, p)}`, `${pname(t, p)}: staple (own plot + bought) ÷ needed`, 'grain', H.foodFill[k], { unit: 'pct' }));
   }
   if (w.pop?.on) {
-    let fam = 0; for (let p = 0; p < LP.nP; p++) fam += w.pop.famine[s * LP.nP + p] ? 1 : 0;
-    lines.push(info('famine', `Professions in famine (fed < ${Math.round(POP.FAM_IN * 100)}% for ${POP.FAM_WEEKS} weeks)`, 'warning', fam, { unit: 'qty' }));
+    const st = stateStarvation(w, s);   // Victoria 3 food security: starving under 40% fed, severe under 20%; famine at 35% and 15% of the people
+    if (st.heads > 0) {
+      lines.push(info('starving', `People starving (food security under ${Math.round(POP.STARVE * 100)}%; famine at ${Math.round(POP.FAM_SHARE * 100)}%)`, 'warning', st.starving / st.heads, { unit: 'pct' }));
+      lines.push(info('severe', `People severely starving (under ${Math.round(POP.SEVERE * 100)}%; famine at ${Math.round(POP.FAM_SEVERE * 100)}%)`, 'warning', st.severe / st.heads, { unit: 'pct' }));
+    }
+    lines.push(info('famine', 'State in famine', 'warning', w.pop.famState?.[s] ? 1 : 0, { unit: 'qty' }));
   }
   const gid = g >= 0 ? t.goods.rows[g].id : null;
   return { id, title: `Fed in ${sname(t, s)}`, icon: 'grain', unit: 'pct', value: v, sum: false, lines: lines.slice(0, 12),

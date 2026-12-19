@@ -41,6 +41,7 @@ import { fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { LIMIT, levelLimit } from '../core/finance/investment.js';
 import { arableUsed, hasArable } from '../core/map/land.js';
 import { plotWorkers } from '../core/labour/plots.js';
+import { stateStarvation } from '../core/pop/starve.js';
 
 const HOLDER_NAME = Object.fromEntries(Object.entries(HOLDER).map(([k, v]) => [v, k.toLowerCase()]));
 const NM = MODE_IDS.length;   // modes per leg in world.legs.used / full
@@ -545,22 +546,16 @@ function reserved(arrays, sim) {
       Object.assign(arrays, { ageS: ages, slumS: slum });
     }
   }
-  // night 3 (bible s.13 famine status): core's own famine state (pop/vital.js famineWeek, per state x profession), so the
-  // screen does not keep a second count: famineS = share of the state's people in groups in famine; famCntS = the longest
-  // run (weeks under the famine line, POP.FAM_IN) of a group not yet in famine
-  if (P?.famine && P?.famCnt && w.households?.heads?.length === P.famine.length) {
-    const hh = w.households.heads, nPp = hh.length / nS, fs = f64(nS), fc = f64(nS);
+  // famine status (Victoria 3 food security, pop/starve.js): per state starveS = share of its people in starving groups (households.fE
+  // under 40%), severeS = share in severely starving groups (under 20%), famineS = 0/1 the state is in famine (pop.famState)
+  if (P && w.households?.heads) {
+    const starveS = f64(nS), severeS = f64(nS), famineS = f64(nS);
     for (let s = 0; s < nS; s++) {
-      let h = 0, f = 0, c = 0;
-      for (let p = 0; p < nPp; p++) {
-        const g = s * nPp + p, x = hh[g];
-        if (!(x > 0)) continue;
-        h += x;
-        if (P.famine[g]) f += x; else if (P.famCnt[g] > c) c = P.famCnt[g];
-      }
-      fs[s] = h > 0 ? f / h : 0; fc[s] = c;
+      const st = stateStarvation(w, s);
+      if (st.heads > 0) { starveS[s] = st.starving / st.heads; severeS[s] = st.severe / st.heads; }
+      famineS[s] = P.famState?.[s] ? 1 : 0;
     }
-    Object.assign(arrays, { famineS: fs, famCntS: fc });
+    Object.assign(arrays, { starveS, severeS, famineS });
   }
   if (P) {   // rent = the lodging service price
     const k = listServices(t).findIndex((r) => r.id === 'lodging'), nK = listServices(t).length;

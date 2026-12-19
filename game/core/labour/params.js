@@ -100,7 +100,7 @@ export const P10 = Object.freeze({
   // was 10-15% at 40 levels). λ (basket position 0..4) = wl ÷ WL_PER, WL_PER = 99 / 4 = 24.75 levels a table basket
   // (the four baskets sit at wl 24.75 / 49.5 / 74.25 / 99).
   WL_MAX: 99, WL_PER: 24.75,
-  FE_RATE: 0.25, SOL_HUNGER: 50, SOL_FAMINE_CAP: 24,   // V3WAY s.4: fed share fE moves 25% a week to foodFill; sol = wl - 50 (1 - fE), <= 24 in famine
+  FE_RATE: 0.25, SOL_HUNGER: 50,    // V3WAY s.4: fed share fE moves 25% a week to foodFill; sol = wl - 50 (1 - fE)
   WL_EMA: 0.25,              // own (spec s.2): spendable income smoothed over ~4 weeks before levels move
   CLIMB: 1.02, HOLD: 0.98, UP_K: 0.2, DOWN_K: 0.1, DEEP: 0.75, DEEP_K: 0.5,   // reference level steps
   // Expected living standard (owner Q6): reference = strata base 5 / 10 / 15 + 5 x literacy, on a scale whose starving

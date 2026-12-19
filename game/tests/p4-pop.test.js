@@ -7,7 +7,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import { dateOf, hashWorld, makeBuilding } from '../core/state.js';
 import { HOLDER, moneyTotal } from '../core/money.js';
 import { HOOKS } from '../core/hooks.js';
-import { fB, fD, fI, famineWeek, month as vitalMonth } from '../core/pop/vital.js';
+import { fI, famineWeek, month as vitalMonth } from '../core/pop/vital.js';
 import { read } from '../core/pop/inputs.js';
 import { update as cityUpdate } from '../core/pop/city.js';
 import { moveGroup, familyTake } from '../core/pop/move.js';
@@ -40,10 +40,7 @@ function ctxOf(sim, week = 3) {
 }
 const MF4 = 4 * 12 / 52;
 
-test('factors: fB, fD (piecewise), fI (DE15)', () => {
-  assert.equal(fB(1.2), 1); assert.equal(fB(0.5), 0.7); near(fB(0.85), 0.85);
-  near(fD(1), 1); near(fD(0.85), 1.3); near(fD(0.7), 2); near(fD(0.55), 3); near(fD(0.4), 4); near(fD(0.1), 4); near(fD(1.3), 1);
-  near(fD(0.775), 1.65);
+test('factors: fI (DE15); the famine-side factors are in famine-v3.test.js', () => {
   near(fI(1), 1); near(fI(0), 1.05); near(fI(0.8), 1.02); near(fI(1.5), 0.9); near(fI(2.5), 0.75); near(fI(3), 0.7); near(fI(9), 0.6);
 });
 
@@ -71,7 +68,7 @@ test('vital: one 4-week month of births, deaths and ageing (s.5.2-5.5; base birt
 test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts births', () => {
   const sim = fresh({ 't5_a1:farmhands': [370, 560, 70], 't5_b3:farmhands': [370, 560, 70] });
   const w = sim.world;
-  w.pop.pin = { fed: { t5_a1: 0.55, t5_b3: 1 }, sol: { t5_a1: 0, t5_b3: 30 }, lit: { '*': 0 }, r: { '*': 1, t5_b3: 0 }, cityShare: { '*': 0 } };   // sol 0: death factor 4
+  w.pop.pin = { fed: { t5_a1: 0.3, t5_b3: 1 }, sol: { t5_a1: 0, t5_b3: 30 }, lit: { '*': 0 }, r: { '*': 1, t5_b3: 0 }, cityShare: { '*': 0 } };   // sol 0: death factor 4
   w.nations.health[1] = 0.3;                         // b3: D = max(9, 21 x 0.3) = 9; births 46 x 1.05 x 1.10 (frontier)
   w.pop.freeLand[S('t5_b3')] = 1000;                 //   = 46.2 a thousand: births - deaths above +3% -> births cut
   const ctx = ctxOf(sim);
@@ -84,20 +81,22 @@ test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts birth
   assert.equal(w.pop.dRate[g('t5_b3', 'fa')], 9);
 });
 
-test('famine: 12 weeks below 0.60 -> on (alert, reason); 4 weeks above 0.75 -> off (s.5.4)', () => {
+test('famine (V3): a state flips on when 35% of its people starve and 15% severely, off the week it does not (s.5.4)', () => {
   const sim = fresh({ 't5_a0:hands': [0, 100, 0] });
-  const w = sim.world, ctx = ctxOf(sim), G = g('t5_a0', 'ha');
-  w.pop.pin = { fed: { '*': 0.59 } };
-  for (let i = 0; i < 11; i++) famineWeek(ctx);
-  assert.equal(w.pop.famine[G], 0);
+  const w = sim.world, ctx = ctxOf(sim), s = S('t5_a0'), G = g('t5_a0', 'ha');
+  syncTotals(w);
+  w.households.fE[G] = 0.3;                          // starving, not severe: no famine
   famineWeek(ctx);
-  assert.equal(w.pop.famine[G], 1);
+  assert.equal(w.pop.famState[s], 0);
+  w.households.fE[G] = 0.1;                          // severe: the whole state is in famine at once, no counters
+  famineWeek(ctx);
+  assert.equal(w.pop.famState[s], 1);
   assert.equal(ctx.alerts.filter((a) => a.kind === 'famine').length, 1);
-  w.pop.pin = { fed: { '*': 0.76 } };
-  for (let i = 0; i < 3; i++) famineWeek(ctx);
-  assert.equal(w.pop.famine[G], 1);
   famineWeek(ctx);
-  assert.equal(w.pop.famine[G], 0);
+  assert.equal(ctx.alerts.filter((a) => a.kind === 'famine').length, 1, 'one alert, when it turns on');
+  w.households.fE[G] = 0.5;
+  famineWeek(ctx);
+  assert.equal(w.pop.famState[s], 0);
   assert.deepEqual(ctx.reasons.map((r) => r.act), ['famine', 'fed']);
 });
 

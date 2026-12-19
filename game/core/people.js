@@ -1,7 +1,7 @@
 // People façade (specs/INDEX.md s.3, R7, R31; owner P4-labour). Every package outside P4 reads people and pays
 // households through these names. P4-labour's bodies: groups per state x profession (HOLDER.HOUSEHOLDS id = group
 // g = s x nProf + p), heads in thousands (R1), wages and jobs from core/labour/market.js. P4-population's fields
-// (pop.lit, pop.city, pop.famine, pop.E, households.adults) are read when present; their stand-ins otherwise.
+// (pop.lit, pop.city, pop.famState, pop.E, households.adults) are read when present; their stand-ins otherwise.
 
 import { HOLDER, pay } from './money.js';
 import { nProfOf } from './households.js';
@@ -67,41 +67,32 @@ export function fedState(world, s, fallback = 1) {
   return h > 0 ? f / h : fallback;
 }
 
-/** famine(world, s) -> 1 while POP.FAM_STATE_SHARE or more of s's people are in groups in famine (P4-population pop.famine), else 0. */
+/** famine(world, s) -> 1 while state s is in famine (pop.famState, set weekly by pop/vital.js famineWeek: 35% of its people starving and 15% severely, Victoria 3's definition), else 0. */
 export function famine(world, s) {
-  const f = world.pop?.on ? world.pop.famine : null;
-  if (!f) return 0;
-  if (f.length === world.dims.nStates) return f[s] > 0 ? 1 : 0;
-  const nP = nProfOf(world), heads = world.households.heads;
-  let all = 0, fam = 0;
-  for (let p = 0; p < nP; p++) { const g = s * nP + p, h = heads[g]; if (h > 0) { all += h; if (f[g] > 0) fam += h; } }
-  return all > 0 && fam / all >= POP.FAM_STATE_SHARE ? 1 : 0;
+  const f = world.pop?.on ? world.pop.famState : null;
+  return f && f[s] > 0 ? 1 : 0;
 }
 
-/** famineHeads(world, s) -> people (thousands) of s in groups in famine (pop.famine); 0 without P4-population. */
+/** famineHeads(world, s) -> all people (thousands) of s while s is in famine, else 0. */
 export function famineHeads(world, s) {
-  const f = world.pop?.on ? world.pop.famine : null;
-  if (!f) return 0;
+  if (!famine(world, s)) return 0;
   const nP = nProfOf(world), heads = world.households.heads;
-  if (f.length === world.dims.nStates) { let all = 0; if (f[s] > 0) for (let p = 0; p < nP; p++) all += Math.max(0, heads[s * nP + p]); return all; }
-  let fam = 0;
-  for (let p = 0; p < nP; p++) { const g = s * nP + p; if (f[g] > 0 && heads[g] > 0) fam += heads[g]; }
-  return fam;
+  let all = 0;
+  for (let p = 0; p < nP; p++) all += Math.max(0, heads[s * nP + p]);
+  return all;
 }
 
 /** cpi(world, s) -> Basic basket at this week's prices ÷ at base prices (households.cpi, R5). */
 export const cpi = (world, s) => world.households.cpi[s];
 
 /**
- * solOf(world, g) -> standard of living of group g (V3WAY s.4): clamp(wl - 50 x (1 - fE), 0, 99), at most 24 while the
- * group is in famine. wl stays the spending level (basket, rho); sol is how well people live.
+ * solOf(world, g) -> standard of living of group g (V3WAY s.4): clamp(wl - 50 x (1 - fE), 0, 99); the
+ * hunger moves it through fE. wl stays the spending level (basket, rho); sol is how well people live.
  */
 export function solOf(world, g) {
   const H = world.households, wl = H.wl?.[g] ?? 0;
   const fE = H.fE ? H.fE[g] : 1;
-  let sol = Math.max(0, Math.min(P10.WL_MAX, wl - P10.SOL_HUNGER * (1 - fE)));
-  if (world.pop?.on && world.pop.famine?.[g]) sol = Math.min(sol, P10.SOL_FAMINE_CAP);
-  return sol;
+  return Math.max(0, Math.min(P10.WL_MAX, wl - P10.SOL_HUNGER * (1 - fE)));
 }
 
 /** famineFactor(world, g) -> phi = min(1, sol ÷ wl) (1 when fed or wl = 0): scales lsr and the migration ls term. */

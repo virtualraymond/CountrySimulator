@@ -3,26 +3,15 @@
 
 import { POP, HOUSING, COL, NCOL_FLOW } from './params.js';
 import { meta, groupN } from './state.js';
+import { starvation, stateStarvation, famineOfShares } from './starve.js';
 import { fedWeek, pinOf } from './inputs.js';
 import { weekWatch } from './distress.js';
 import { solOf } from '../people.js';
 import { partsOf, stepRow } from '../pm.js';
 import { recipeOf } from '../production.js';
 
+export { starvation };
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
-
-/** fB(fed): birth factor of the month's fed share = clamp(fed, 0.7, 1). */
-export const fB = (fed) => clamp(fed, POP.FB_LO, 1);
-
-/** fD(fed): death factor, piecewise linear: >= 1: 1; 0.85: 1.3; 0.70: 2.0; 0.55: 3.0; 0.40 and below: 4.0. */
-export function fD(fed) {
-  if (fed >= 1) return 1;
-  if (fed >= 0.85) return 1 + (1 - fed) / 0.15 * 0.3;
-  if (fed >= 0.70) return 1.3 + (0.85 - fed) / 0.15 * 0.7;
-  if (fed >= 0.55) return 2.0 + (0.70 - fed) / 0.15 * 1.0;
-  if (fed >= 0.40) return 3.0 + (0.55 - fed) / 0.15 * 1.0;
-  return 4.0;
-}
 
 /**
  * fS(sol): death factor from the standard of living (Raymond, 17 Dec 2026: deaths follow the standard of living only;
@@ -45,39 +34,32 @@ export function fI(r) {
 }
 
 /**
- * famineWeek(ctx): weekly counters per group with people (s.5.4) and the month fed sum. Not in famine: fed < FAM_IN ->
- * cnt + 1, else 0; FAM_WEEKS -> famine on (alert famine, reason). In famine: fed > FAM_OUT -> cnt + 1, else 0; FAM_WEEKS_OUT -> famine off.
+ * famineWeek(ctx): weekly, per state: the month fed sum per group, then this week's famine flag (pop.famState) = Victoria 3's
+ * definition: at least FAM_SHARE of the state's people in groups starving (households.fE under STARVE) and at least FAM_SEVERE
+ * severely (under SEVERE). No counters, no lag. The flag turning on raises the famine alert (and a reason), turning off a 'fed' reason.
  */
 export function famineWeek(ctx) {
   const { world, tables } = ctx;
   weekWatch(ctx);                                  // DEPEASANTING s.7: weeks below Subsistence (distress emigration)
   const M = meta(tables), Pp = world.pop, S = world.dims.nStates, P = M.nP;
+  if (!Pp.famState || Pp.famState.length !== S) Pp.famState = new Uint8Array(S);   // saves from before the state flag
   for (let s = 0; s < S; s++) {
     for (let p = 0; p < P; p++) {
       const g = s * P + p;
-      if (!(groupN(world, g) > 0)) { Pp.famCnt[g] = 0; continue; }
-      const fw = fedWeek(world, tables, s, p);
-      Pp.fedSum[g] += fw;
-      if (!Pp.famine[g]) {
-        Pp.famCnt[g] = fw < POP.FAM_IN ? Pp.famCnt[g] + 1 : 0;
-        if (Pp.famCnt[g] >= POP.FAM_WEEKS) { Pp.famine[g] = 1; Pp.famCnt[g] = 0; note(ctx, s, p, 'famine', fw); }
-      } else {
-        Pp.famCnt[g] = fw > POP.FAM_OUT ? Pp.famCnt[g] + 1 : 0;
-        if (Pp.famCnt[g] >= POP.FAM_WEEKS_OUT) { Pp.famine[g] = 0; Pp.famCnt[g] = 0; note(ctx, s, p, 'fed', fw); }
-      }
+      if (groupN(world, g) > 0) Pp.fedSum[g] += fedWeek(world, tables, s, p);
     }
+    const st = stateStarvation(world, s);
+    const on = st.heads > 0 && famineOfShares(st.starving / st.heads, st.severe / st.heads) ? 1 : 0;
+    if (on !== Pp.famState[s]) { Pp.famState[s] = on; note(ctx, s, on ? 'famine' : 'fed', st); }
   }
 }
 
-function note(ctx, s, p, act, fw) {
-  const { tables, world } = ctx;
-  const sid = tables.states.rows[s].id, pid = meta(tables).ids[p];
-  const g = s * world.pop.nP + p, weeks = world.pop.weeksAcc + 1;
-  ctx.reason({ kind: 'pop', actor: { type: 'state', id: sid }, act, target: { type: 'profession', id: pid }, amount: fw,
-    because: [{ factor: 'fed_avg', value: world.pop.fedSum[g] / weeks }, { factor: 'weeks', value: act === 'fed' ? POP.FAM_WEEKS_OUT : POP.FAM_WEEKS }] });
-  // night 3: groups of under 10 people (Gentry of 0.7 people in Joryorvale) swing between fed 0 and 1 week to week and raised
-  // red famine alerts; the famine state and reason record stay, only the alert needs 10 people or more
-  if (act === 'famine' && groupN(world, g) >= 0.01) ctx.alert({ kind: 'famine', state: sid, profession: pid, fed: fw });
+function note(ctx, s, act, st) {
+  const { tables } = ctx;
+  const sid = tables.states.rows[s].id, starving = st.starving / st.heads, severe = st.severe / st.heads;
+  ctx.reason({ kind: 'pop', actor: { type: 'state', id: sid }, act, target: { type: 'state', id: sid }, amount: starving,
+    because: [{ factor: 'starving', value: starving }, { factor: 'severe', value: severe }] });
+  if (act === 'famine') ctx.alert({ kind: 'famine', state: sid, starving, severe, fed: 1 - starving });
 }
 
 /**
@@ -135,10 +117,11 @@ export function month(ctx, I, C, mf) {
       const N = n[o] + n[o + 1] + n[o + 2];
       if (!(N > 0)) { Pp.dRate[g] = 0; continue; }
       const c = M.prof[p];
-      const fed = I.fed[g];
+      const pfe = pinOf(world, tables, 'fed', s, p);
+      const fE = pfe !== undefined ? pfe : world.households.fE ? world.households.fE[g] : 1, hunger = starvation(fE);   // V3 starvation_penalty: births x, deaths x
       const pr = pinOf(world, tables, 'r', s, p);
       const r = pr !== undefined ? pr : refInc > 0 ? I.realIncome[g] / refInc : 1;
-      const B = POP.B0 * fB(fed) * (1 - POP.LIT_B * Pp.lit[g]) * (1 - POP.CITY_B * cs) * fI(r) * frontier * c.births;
+      const B = POP.B0 * hunger.births * (1 - POP.LIT_B * Pp.lit[g]) * (1 - POP.CITY_B * cs) * fI(r) * frontier * c.births;
       let births = B / 1000 * N * k;
       // city death factor (s.5.3): city groups (1.25 - 0.25 cov)(1 + 0.2 slumShare); servants by svCity; country 1
       const cityF = POP.CITY_D - POP.COVER_D * cov;
@@ -150,7 +133,7 @@ export function month(ctx, I, C, mf) {
       // deaths follow the standard of living, not the food eaten (a group with no spending level yet: factor 1)
       const ps = pinOf(world, tables, 'sol', s, p);
       const sol = ps !== undefined ? ps : (world.households.wl?.[g] > 0 ? solOf(world, g) : -1);
-      const D = Math.max(POP.DMIN, POP.D0 * (sol >= 0 ? fS(sol) : 1) * health * fC) * (1 + wm[g]);
+      const D = Math.max(POP.DMIN, POP.D0 * (sol >= 0 ? fS(sol) : 1) * hunger.deaths * health * fC) * (1 + wm[g]);
       Pp.dRate[g] = D;
       const d = [0, 0, 0];
       let deaths = 0;

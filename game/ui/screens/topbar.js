@@ -26,7 +26,7 @@ export const PHASE_IDS = Object.freeze(['recovery', 'expansion', 'overheating', 
 /** Mood by value (P5 politics.mood: −2 defiant .. 1 pleased) -> word + glyph (s.0 R9 "Mood"). */
 export const MOOD_WORDS = Object.freeze({ '-2': ['angry', '✕', 'neg'], '-1': ['unhappy', '✕', 'neg'], 0: ['neutral', '·', 'neutral'], 1: ['happy', '▲', 'pos'] });
 
-const FED_WARN = 0.9, FED_FAMINE = POP.FAM_IN;     // UI s.2 Food: under 90% warn, under the famine line (core/pop/params.js) neg
+const FED_WARN = 0.9, FED_FAMINE = POP.STARVE;     // UI s.2 Food: under 90% warn, under the starvation line (core/pop/params.js, Victoria 3's 40%) neg
 
 const CSS = `
 .tb { display: flex; gap: 6px; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
