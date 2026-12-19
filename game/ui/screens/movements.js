@@ -13,7 +13,7 @@ import { pct } from '../kit/fmt.js';
 
 export const id = 'movements';
 
-const ICON = { royalist_absolutist: 'crown', royalist_constitutional: 'crown', labor: 'worker', socialist: 'flag', anarchist: 'unrest', communist: 'flag',
+export const ICON = { royalist_absolutist: 'crown', royalist_constitutional: 'crown', labor: 'worker', socialist: 'flag', anarchist: 'unrest', communist: 'flag',
   fascist: 'shield', corporatist: 'bank', liberal: 'scales', radical: 'flame', nihilist: 'warning', positivist: 'book', land_reform: 'grain',
   feminist: 'people', reactionary: 'lock', modernizer: 'tech' };
 const STATUS = { quiet: ['neutral', 'check', 'Quiet'], agitating: ['info', 'info', 'Agitating'], obstinate: ['warn', 'warning', 'Obstinate'], revolutionary: ['neg', 'alert', 'Revolutionary'] };
@@ -68,7 +68,7 @@ export function movementsHtml(v) {
   return `${authorityHtml(v)}<div class="mv-list">${list}</div>`;
 }
 
-const CSS = `.scr-mv{padding:10px 14px}.mv-auth{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:8px 10px;margin-bottom:10px;border:1px solid var(--line,#3a3a3a);border-radius:3px}
+export const CSS = `.scr-mv{padding:10px 14px}.mv-auth{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:8px 10px;margin-bottom:10px;border:1px solid var(--line,#3a3a3a);border-radius:3px}
 .mv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px}.mv-card{border:1px solid var(--line,#3a3a3a);border-radius:3px;padding:8px 10px;background:var(--row,transparent)}
 .mv-card header{display:flex;align-items:center;gap:8px}.mv-card h4{margin:0;flex:1;font:600 17px/1.2 var(--serif)}.mv-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:4px 0}.mv-row>*{flex:none}.mv-row>small{white-space:nowrap}.mv-row>small.mv-pop{flex:1 1 160px;white-space:normal}
 .mv-row>span:first-child{width:62px;color:var(--dim)}.mv-bar{position:relative;display:inline-block;width:110px}.mv-bar .pb{width:110px}.mv-tg{position:absolute;top:-3px;width:0;height:14px;border-left:2px dashed var(--info)}

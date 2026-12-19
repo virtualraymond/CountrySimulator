@@ -1,5 +1,5 @@
 // Government, elections and opposition. Reform a coalition as a single order.
-import { PARTIES, blocMask, legitimacyBreakdown, alternatives, relevant } from '../../core/politics/elections.js';
+import { PARTIES, blocMask, legitimacyLevel, legitimacyBreakdown, alternatives, relevant } from '../../core/politics/elections.js';
 import { esc } from '../kit/html.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { icon, iconTier } from '../kit/icons.js';
@@ -81,7 +81,7 @@ export function interestModel(tables, snap, me = 0, statik = null) {
   const hasMood = !!mood && mood.length >= (me + 1) * nI;
   const lm = lawModel(tables, snap, me);
   const a = snap?.arrays;
-  const parliament = a?.cabinet && a.party && a.law && a.voice ? { ...a, clout:a.voice, ideology:a.ideology ?? {[me]:snap.government?.positions}, ruler:snap.government?.ruler } : null;
+  const parliament = a?.cabinet && a.party && a.law && a.voice ? { ...a, clout:a.voice, members:snap.government?.allegiance?.reduce((t,x)=>t+x.people,0), ideology:a.ideology ?? {[me]:snap.government?.positions}, ruler:snap.government?.ruler } : null;
   const cards = rows.map((r, g) => {
     const v = hasVoice ? voice[me * nI + g] : undefined;
     const laws = lm.groups.map((gr, lg) => {
@@ -292,13 +292,57 @@ function rulerHtml(gov, lead, hasRuler=false) {
     + `</div></div>`;
 }
 
+const signed=x=>(x>0?'+':'')+Number(x.toFixed(2));
+const ranges=[[0,24],[25,49],[50,74],[75,89],[90,100]];
+
+export function legitimacyMeter(P,n,b,cards,members) {
+  const kind=['','Monarchy','Presidential Republic','Parliamentary Republic'][P.governance?.[n]] ?? 'Government';
+  const franchise=['Autocracy','Wealth Voting','Universal Suffrage'][P.law[n*NLG+L.FRANCHISE]];
+  const labels={clout:'Government clout · '+(b.power*100).toFixed(2)+'%'+' \u00d7 '+b.cloutWeight,votes:'Election votes · '+pct(b.votes),
+    head:'Head of state · '+(cards[b.head]?.name ?? ''),size:'Government size · '+b.entities.length+' of '+b.allowed,
+    taxes:'Tax pressure',confidence:'Electoral confidence',imposition:'Fulfilled law imposition'};
+  const line=(name,x)=>`<span class="po-line"><span>${esc(name)}</span><b class="${x<0?'po-bad':x>0?'po-good':''}">${signed(x)}</b></span>`;
+  const reasons=Object.entries(labels).map(([k,name])=>line(name,b.parts[k])).join('');
+  const clashes=b.conflicts.map(c=>line(c.group ?? c.law,-c.points)+
+    '<small>'+esc(c.law)+' · '+c.positions.map(([g,x])=>esc(cards[g]?.name)+' '+signed(x)).join(' / ')+'</small>').join('');
+  const modifiers=[[kind,b.modifiers.government],[franchise,b.modifiers.power]].map(([name,m])=>
+    '<div>'+signed(m*100)+'% from '+esc(name)+'</div>').join('');
+  const nested=`<details data-po-id="conflict" data-gov-detail="conflict"><summary>Ideological incompatibility <b>${signed(b.parts.incoherence)}</b></summary>
+    <div class="po-inset">${clashes || 'No conflicts in government.'}<hr>${modifiers}
+    <small>Each law group counts its largest disagreement. The party leader moderates other members’ positions.</small></div></details>`;
+  const segments=ranges.map(([lo,hi])=>{
+    const level=legitimacyLevel(lo), active=b.level===level;
+    const effects=[lo===0?'A supporting movement is required to pass laws.':'',
+      level.speed?signed(level.speed*100)+'% enactment speed':'',
+      level.opposition?signed(level.opposition)+' opposition approval':'',
+      level.radicals?'+'+Math.round(level.radicals*100)+'% radicals from movements':'',
+      level.loyalists?'+'+Math.round(level.loyalists*100)+'% loyalists from movements':'',
+      active && b.gain && members ? kHeads(Math.abs(b.gain)*members)+' members move toward '+(b.gain>0?'loyalty':'radicalism')+' per month before limits.':
+        lo<50?'Below 50, each missing point moves 0.06% of members toward radicalism monthly.':
+        lo>=75?'Each point above 74 moves 0.05% of members toward loyalty monthly.':'No monthly change from legitimacy.'];
+    return `<div class="po-segment" style="flex:${Math.min(100,hi+1)-lo}">
+      <button type="button" data-band="${lo}" aria-label="${level.name} government, ${lo} to ${hi}" aria-expanded="false" class="${active?'active':''}" style="--fill:${Math.max(0,Math.min(100,(b.score-lo)*100/(Math.min(100,hi+1)-lo)))}%"></button>
+      <div class="po-tip"><button type="button" data-po-close aria-label="Close explanation">×</button><strong>${level.name} Government ${active?'<em>Currently active</em>':''}</strong>
+      <p>${lo}–${hi} legitimacy · Currently ${b.score}</p><hr>
+      ${effects.filter(Boolean).map(x=>'<div>'+x+'</div>').join('')}
+      <hr><b>Why your score is ${b.score}</b>${reasons}${nested}
+      ${line('Total before rounding and limits',b.total)}
+      <small>Legitimacy stays between 0 and 100.</small></div></div>`;
+  }).join('');
+  return `<div class="po-meter"><strong>${b.level.name} Government ${b.score}</strong>
+    <div class="po-track">${segments}</div>
+    <small>Legitimacy · Select a band to inspect its effects</small></div>`;
+}
+
 /** standingHtml(model, split) -> the government's share of clout (a bar in each group's colour) and the nation's radicals and loyalists. */
 function standingHtml(model, split, me) {
   const tot = model.cards.reduce((t, c) => t + (Number.isFinite(c.voice) ? c.voice : 0), 0);
   const govV = split.gov.reduce((t, c) => t + (Number.isFinite(c.voice) ? c.voice : 0), 0);
   const bar = tot > 0 ? `<div class="ig-seg ig-seg-s">${split.gov.filter((c) => c.voice > 0).map((c) => `<span style="flex:${(c.voice / tot).toFixed(4)};--igc:var(--ig-${esc(c.id)})" title="${esc(`${c.name}: ${pct(c.voice)}`)}"></span>`).join('')}<span class="ig-seg-o" style="flex:${Math.max(0, 1 - govV / tot).toFixed(4)}" title="${esc(`opposition and marginalized: ${pct(tot - govV)}`)}"></span></div>` : '';
+  const P=model.parliament, mask=proposal ?? P?.cabinet[me];
+  const meter=mask ? legitimacyMeter(P,me,legitimacyBreakdown(P,me,mask),model.cards,P.members) : '';
   const rl = (cls, ic, word, v, tip) => `<p class="ig-rl ${cls}" title="${esc(tip)}">${icon(ic, { size: 18 })}<span>${word}</span><b>${v == null ? notYet() : kHeads(v)}</b></p>`;
-  return `<div class="ig-stand frame-card"><div class="ig-stand-h"><b>Government clout</b><span class="num">${model.hasVoice ? pct(govV) : '—'}</span></div>${bar}`
+  return `<div class="ig-stand frame-card">${meter}<div class="ig-stand-h"><b>Government clout</b><span class="num">${model.hasVoice ? pct(govV) : '—'}</span></div>${bar}`
     + rl('ig-neg', 'unrest', 'Radicals', model.rad, 'People in your states who are radical: they raise turmoil')
     + rl('ig-pos', 'check', 'Loyalists', model.loy, 'People in your states who are loyal to the government')
     + `</div>`;
@@ -328,11 +372,11 @@ function govLawsHtml(lead) {
   return fold(`Laws the ${esc(lead.name)} want`, want, true) + fold(`Laws in force they back`, keep, false);
 }
 
-/** parlHtml(model, me) -> parliament: 100 seats shared by clout, each count opening its voice ledger. */
+/** parlHtml(model, me) -> parliament: 100 seats shared by clout (illustrative), each count opening its voice ledger. */
 function parlHtml(model, me) {
   const seats = seatsOf(model.cards);
   if (!seats.length) return '';
-  return `<div class="ig-parlw frame-card"><h4 class="sect-h">${icon('verdict')}Parliament <small class="ig-dim">100 seats shared by clout</small></h4>${parliamentSvg(seats)}`
+  return `<div class="ig-parlw frame-card"><h4 class="sect-h">${icon('verdict')}Parliament <small class="ig-dim">100 seats shared by clout (illustrative)</small></h4>${parliamentSvg(seats)}`
     + `<div class="ig-pleg">${seats.map((g) => { const k = model.cards.findIndex((c) => c.id === g.id), ex = me != null && k >= 0 ? ` class="ex" data-explain="voice:${esc(me)}:${k}" tabindex="0"` : '';
       return `<span><i style="background:var(--ig-${esc(g.id)})"></i>${esc(g.name)} <b${ex}>${g.seats}</b></span>`; }).join('')}</div></div>`;
 }
@@ -375,8 +419,6 @@ export function coalitionHtml(model) {
     c.positions.map(([g,s])=>group(g)+' '+signed(s)).join(' · ')+'</small></p>').join('');
   const sources='<details data-gov-detail="points"><summary>Legitimacy breakdown · '+signed(b.total)+' → '+points+'</summary>'+breakdown+
     b.entities.slice(b.allowed).map(m=>'<small>−20 · '+names(m)+'</small><br>').join('')+conflicts+'</details>';
-  const meter='<div class="ig-meter" role="meter" aria-label="Legitimacy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+points+'"><i style="left:'+points+'%"></i></div>'+
-    '<div class="ig-scale"><span>0</span><span>25</span><span>50</span><span>75</span><span>90</span><span>100</span></div>';
   const losses=Object.entries(parts).filter(([,x])=>x<0).sort((a,b)=>a[1]-b[1]);
   const cause=losses.length ? '<p class="ig-cost">'+losses.map(([k,x])=>labels[k]+' '+signed(x)).join(' · ')+'</p>' : '';
   const limit=b.total<0 ? 'The total is '+signed(b.total)+'. Legitimacy cannot fall below 0.' :
@@ -409,7 +451,7 @@ export function coalitionHtml(model) {
   return '<div class="ig-coal"><div class="ig-act"><strong>'+time+'</strong>'+buttons+'</div>'+info
     +'<div class="ig-score"><span>Legitimacy</span><b>'+before.score+(draft ? ' → '+points : '')+'/100</b></div>'
     +'<small>Legitimacy measures how well your government represents the country. It affects lawmaking and public loyalty.</small>'
-    +(mask ? meter+impact+sources+why : '<p>Add a party or independent from the opposition.</p>')
+    +(mask ? impact+sources+why : '<p>Add a party or independent from the opposition.</p>')
     +(editing ? '<p><small>'+warning+'</small></p>'+(suggestions?'<h4 class="sect-h">Quick reform</h4><div class="ig-parties">'+suggestions+'</div>':'') : '')
     +`<div class="ig-act"><button data-open="money" data-args='{"tab":"budget"}'>Review taxes</button><button data-open="laws" data-args='{"tab":"movements"}'>Movements</button></div></div>`;
 }
@@ -459,13 +501,16 @@ export function interestsHtml(model, me = 0, { open = null, gov = null, sort = n
     + `<button type="button" class="ig-reform" data-open="laws" data-args="{}">${icon('laws')}Enact a Law</button></section>`;
   const margHtml = sp.marg.length ? `<details class="ig-marg"${sp.marg.some((c) => open?.has?.(c.id)) ? ' open' : ''}><summary>${icon('warning')}Marginalized Interest Groups (${sp.marg.length}) <small class="ig-dim">Cannot back an enactment</small></summary>${draw(sp.marg)}</details>` : '';
   const right = `<section class="ig-pane ig-oppp"><header class="ig-ph"><h3></h3>${sortStrip(sort)}<span>${icon('warning', { size: 18 })}Opposition</span></header>`
-    + `${P ? '' : parlHtml(model, me)}<div class="ig-voting">Opposition groups have no law vote. They can still win elections, join movements and react to laws.</div><div class="ig-list">${draw(sp.opp) || '<p class="ig-dim ig-pad">No group opposes you</p>'}</div>${margHtml}</section>`;
+    + `${parlHtml(model, me)}<div class="ig-voting">Opposition groups have no law vote. They can still win elections, join movements and react to laws.</div><div class="ig-list">${draw(sp.opp) || '<p class="ig-dim ig-pad">No group opposes you</p>'}</div>${margHtml}</section>`;
   return `<h2 class="ig-h2">${icon('interests', { size: 20 })}Interest Groups</h2>${note}<div class="ig-v3">${left}${right}</div>`;
 }
 
 const CSS = `.scr-interests{container-type:inline-size;--for:#86c46e;--against:#d9695a}
 .ig-wants{list-style:none;margin:4px 0 6px;padding:0;font-size:12.5px;display:flex;flex-direction:column;gap:2px}.ig-wants li{background:none}
-.ig-v3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.ig-v3 .ig-stand:has(.po-meter){overflow:visible;position:relative;z-index:2}
+.ig-stand .po-tip{left:auto;right:0;width:min(390px,58cqw)}
+@container (max-width:600px){.ig-stand .po-tip{width:100%}}
+.ig-v3{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:14px;align-items:start}
 .ig-pane{border:1px solid var(--gold-lo);border-radius:3px;background:linear-gradient(180deg,#1a2630ee,#111a21f4),var(--bn-parliament,none) center/cover;box-shadow:inset 0 0 0 1px #f6e3a612,0 4px 12px #0008;padding-bottom:12px}
 .ig-ph{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:38px;padding:4px 14px;border-bottom:1px solid var(--gold-lo);background:linear-gradient(180deg,#34485a,#1f2c37)}
 .ig-ph h3{margin:0;font:600 22px var(--title);color:#f4ecd6;text-shadow:0 1px 2px #000;border-bottom:1px solid #f4ecd655}
@@ -561,8 +606,10 @@ const open = new Set();
 
 function draw(snap, ctx) {
   const model = interestModel(ctx.tables, snap, ctx.me, ctx.store?.static);
+  const band=el.querySelector('[data-band][aria-expanded=true]')?.dataset.band;
   const expanded=Array.from(el.querySelectorAll('details[data-gov-detail][open]'),x=>x.dataset.govDetail);
   el.firstElementChild.innerHTML = interestsHtml(model, ctx.me, { open, gov: govOf(ctx), sort: igSort }) + voiceChartHtml(voiceYrs, ctx.tables?.interest_groups?.rows ?? []);
+  if (band) el.querySelector('[data-band="'+band+'"]')?.setAttribute('aria-expanded','true');
   for (const x of el.querySelectorAll('details[data-gov-detail]')) x.open=expanded.includes(x.dataset.govDetail);
 }
 

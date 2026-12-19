@@ -111,6 +111,12 @@ export function radicalsModel(tables, snap, statik, me) {
       +'</b></div><div class="vp-kv"><span>Expected last month</span><b>'+ (expected[x.p]/x.people).toFixed(2)
       +'</b></div><div class="vp-acts">'+work()+taxes()+'</div>';
   }
+  if (snap.government?.nation===me && snap.government.allegiance) {
+    m.igs=snap.government.allegiance.filter(x=>x.people>0).map(x=>({...x,
+      name:tables?.interest_groups?.rows?.find(r=>r.id===x.id)?.name ?? x.id,
+      share:x.rad/x.people,lshare:x.loy/x.people}));
+    return m;
+  }
   // by interest group: each profession's radicals and loyalists split by its leaning (snapshot lean, nation x profession x group, %)
   const lean = A.lean, NG = lean && nP ? Math.round(lean.length / (nN * nP)) : 0;
   if (NG > 0 && lean.length === nN * nP * NG) {

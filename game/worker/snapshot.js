@@ -699,7 +699,19 @@ function governmentView(world,tables,n) {
     const lg=info.lgOf[i], target=info.stepOf[i];
     if (P.law[n*NLG+lg]!==target) votes[info.ids[i]]=Array.from(stanceGains(world,tables,n,lg,target));
   }
-  return {nation:n,ruler:P.rulers?.[n],positions:P.ideology?.[n],blocked,votes};
+  // Loyalty is counted in thousands, weighted by local group membership.
+  const allegiance=IG_IDS.map(id=>({id,people:0,rad:0,loy:0}));
+  const heads=world.households.heads, np=heads.length/world.dims.nStates;
+  if (P.memberShares) for (let s=0;s<world.dims.nStates;s++) if (world.states.nation[s]===n)
+    for (let p=0;p<np;p++) {
+      const i=s*np+p;
+      for (let g=0;g<IG_IDS.length;g++) {
+        const h=heads[i]*P.memberShares[i*IG_IDS.length+g], a=allegiance[g];
+        a.people+=h; a.rad+=h*P.rad[i]; a.loy+=h*P.loy[i];
+      }
+    }
+  return {nation:n,ruler:P.rulers?.[n],positions:P.ideology?.[n],blocked,votes,
+    allegiance:P.memberShares ? allegiance : null};
 }
 
 // ---------------------------------------------------------------- ready.static (s.3.1)
