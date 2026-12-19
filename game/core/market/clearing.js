@@ -3,7 +3,8 @@
 //
 // Every building keeps what it made and did not sell on its own shelf (building.held); its ask for the next unit rises as
 // the shelf runs down; buyers take the cheapest units first, so each state x good clears at ONE price p* (the law of one
-// price, emergent): the lowest price at which every shelf's offer covers what buyers want. No floor or ceiling.
+// price, emergent): the lowest price at which every shelf's offer covers what buyers want, kept inside Victoria 3's price range
+// (PRICE.FLOOR to PRICE.CEIL x the local base; 00_defines.txt PRICE_RANGE = 0.75).
 // Shortage = every shelf is empty and buyers still want more: rationed by the Economic system law (rationing.allocate).
 //
 // Per (state, good), in the clearing stage, in this order (clearGood):
@@ -55,8 +56,9 @@ export const COVER = Object.freeze({ default: 6, fast: 2, grain: 13 });
 /** Bisection steps on log p. */
 const BISECT = 60;
 
-/** Kept for freight and display only (carrier running-cost floor, services' fallback floor, price bands in screens):
- *  clearing itself has no floor and no ceiling. */
+/** Victoria 3's price range (common/defines/00_defines.txt PRICE_RANGE = 0.75): every state price and every ask lies between
+ *  base x (1 - 0.75) and base x (1 + 0.75). Over the ceiling the wants beyond the offers are rationed; at the floor sellers keep
+ *  the unsold stock on the shelf. A service's own floor (carrier running cost) applies when higher. */
 export const PRICE = Object.freeze({ FLOOR: 0.25, CEIL: CEILING });
 
 const coverCache = new WeakMap();
@@ -86,13 +88,14 @@ export function etaOf(tables, g) {
 
 /**
  * shelfPrice(a, eta, shelf, F, cover) -> the ask for the next unit of a seller with `shelf` units left, normal output F a
- * week and normal cover `cover`: a x (shelf / (F x cover))^(-1/eta), the ratio clamped to [SHELF_RATIO.MIN, MAX]. Also a
+ * week and normal cover `cover`: a x (shelf / (F x cover))^(-1/eta), the ratio clamped to [SHELF_RATIO.MIN, MAX] and the ask to
+ * [PRICE.FLOOR, PRICE.CEIL] x a. Also a
  * trader's estimate of a market's price from its total shelf and normal sales.
  */
 export function shelfPrice(a, eta, shelf, F, cover) {
   const norm = F * cover;
   const r = norm > 0 ? Math.min(SHELF_RATIO.MAX, Math.max(SHELF_RATIO.MIN, shelf / norm)) : (shelf > 0 ? SHELF_RATIO.MAX : SHELF_RATIO.MIN);
-  return a * pow(r, -1 / eta);
+  return Math.min(a * PRICE.CEIL, Math.max(a * PRICE.FLOOR, a * pow(r, -1 / eta)));
 }
 
 /**
@@ -240,7 +243,7 @@ export function clearingOrder(tables) {
 /**
  * clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover, eta }) -> p*; sets book.bGot and book.sGot.
  * Seller j (a shelf of H = sQty units, normal output F = sF, normal price a = sA or base) sells at price p
- *   offer_j(p) = H                                   if p >= a x SHELF_RATIO.MIN^(-1/eta)
+ *   offer_j(p) = H                                   if p >= a x min(CEIL, SHELF_RATIO.MIN^(-1/eta))
  *              = max(0, H - keep_j(p))               otherwise,   keep_j(p) = F x (cover x min(MAX, (p/a)^(-eta)) - Td x trend)
  * (the shelf it wants to keep at that price: its ask for the next unit is the inverse). A buyer wants its whole order when p
  * is at or under its bid, nothing above; households spend a budget: min(qty, qty x bid / p). p* = the lowest p at which
@@ -253,8 +256,10 @@ export function clearingOrder(tables) {
  */
 export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover, eta }) {
   const nB = book.nBuy, nS = book.nSell;
+  // Victoria 3's price range: p* lies in [FLOOR, CEIL] x base (a service's own higher floor and a law's lower cap still apply)
+  floor = Math.max(floor, base * PRICE.FLOOR); cap = Math.min(cap, base * PRICE.CEIL);
   const { bType, bQty, bBid, bGot, sQty, sGot, sF, sA, sT } = book;
-  const inv = -1 / eta, td = LOOKAHEAD_WEEKS, tmin = pow(SHELF_RATIO.MIN, inv);
+  const inv = -1 / eta, td = LOOKAHEAD_WEEKS, tmin = Math.min(PRICE.CEIL, pow(SHELF_RATIO.MIN, inv));   // the top ask, in normal prices: the range's ceiling
   let total = 0, normal = 0;
   for (let j = 0; j < nS; j++) { total += sQty[j]; }
   // per-seller constants: normal price, normal output, the price above which the whole shelf is offered

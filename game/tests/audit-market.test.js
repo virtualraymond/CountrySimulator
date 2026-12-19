@@ -49,12 +49,12 @@ test('clearing: one price; cheapest units first (a fuller shelf sells more); eve
   assert.ok(Math.abs(ask(600 - book.sGot[0]) - p) < 1e-6 * p && Math.abs(ask(1200 - book.sGot[1]) - p) < 1e-6 * p);
 });
 
-test('clearing: no floor or ceiling; shortage = every shelf empty, rationed by law; unsold stays on the shelf', () => {
+test('clearing: Victoria 3 price range (ceiling 1.75 x base); shortage = every shelf empty, rationed by law; unsold stays on the shelf', () => {
   const book = new Book(), law = rationCtx(ECON.MARKET);
   const ctx = { ...law, world: { ...law.world, markets: { price: [10] }, dims: { nGoods: 1 } } };
   book.reset(0, 0, false);
   shelfSeller(book, 0, 50, 100);
-  book.addBuyAt(HOLDER.BUILDING, 0, 80, 30, CLS.BUILDING, -1, 0, 0);   // bids 30, above the top ask (21)
+  book.addBuyAt(HOLDER.BUILDING, 0, 80, 30, CLS.BUILDING, -1, 0, 0);   // bids 30, above the ceiling ask (17.5)
   book.addBuyAt(HOLDER.BUILDING, 1, 80, 90, CLS.BUILDING, -1, 0, 0);  // bids 90
   clearUniform(ctx, book, { base: 10, cover: COVER_C, eta: ETA_C });
   assert.ok(book.rationed > 0, 'wanted more than every shelf holds');
@@ -121,12 +121,13 @@ test('shortage = the market was rationed (band 1), not a price level', () => {
   assert.equal(goodShortage(world, {}, 1, 0), false);
 });
 
-test('shelf price: the ask rises as the shelf runs down, a x (shelf / (F c))^(-1/eta), clamped to 0.05..20 of normal cover', () => {
+test('shelf price: the ask rises as the shelf runs down, a x (shelf / (F c))^(-1/eta), clamped to 0.05..20 of normal cover and to 0.25..1.75 x a', () => {
   assert.ok(Math.abs(shelfPrice(10, 4, 600, 100, 6) - 10) < 1e-9);                // a normal shelf asks the normal price
   assert.ok(Math.abs(shelfPrice(10, 4, 300, 100, 6) - 10 * Math.pow(0.5, -0.25)) < 1e-9);
   assert.ok(shelfPrice(10, 4, 0, 100, 6) > shelfPrice(10, 4, 100, 100, 6));
-  assert.ok(Math.abs(shelfPrice(10, 4, 0, 100, 6) - 10 * Math.pow(0.05, -0.25)) < 1e-9);   // an empty shelf: the top ask
+  assert.ok(Math.abs(shelfPrice(10, 4, 0, 100, 6) - 17.5) < 1e-9);   // an empty shelf: the top ask, the range's ceiling (0.05^-0.25 = 2.1 is above it)
   assert.ok(Math.abs(shelfPrice(10, 4, 1e9, 100, 6) - 10 * Math.pow(20, -0.25)) < 1e-9);
+  assert.ok(Math.abs(shelfPrice(10, 0.5, 1e9, 100, 6) - 2.5) < 1e-9);   // a glutted shelf: the floor, 0.25 x a
 });
 
 

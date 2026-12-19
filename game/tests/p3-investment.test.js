@@ -66,9 +66,9 @@ test('worked numbers: expected profit, hurdle, tied-up return, build time, shrin
   close(inv.shortageSignal(1), 0);
   close(inv.shortageSignal(0), 1);
   close(inv.tiedReturn(0.14, 1, 0.1, 1), 0.14 / 1.1);
-  // Build time: about points / 0.6 weeks, at least 5 months, at most 30 (18 Dec 2026).
+  // Build time: points / 0.6 weeks, at least a week, at most 30 months (18 Dec 2026).
   assert.equal(inv.buildWeeks(25), 42);   // 0.6 points a week per level, 18 Dec 2026
-  assert.equal(inv.buildWeeks(0), 22);
+  assert.equal(inv.buildWeeks(0), 1);
   assert.equal(inv.buildWeeks(1000), 130);
   // Owners short of cash: built smaller in proportion; under half a unit it waits.
   assert.deepEqual(inv.shrinkToCash(2, 400, 300), { size: 1.5, equity: 300 });

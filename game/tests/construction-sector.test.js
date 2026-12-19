@@ -56,8 +56,8 @@ test('the service, the building and its methods exist; the start has sector leve
   assert.ok(K >= 0, 'the construction service');
   assert.equal(floorMult(AUR, K), 0.7, 'its floor is the running cost, as freight');
   const row = AUR.buildings.rows[AUR.buildings.index.get('construction')];
-  assert.equal(row.build.crewWeeks, 20);
-  assert.deepEqual(row.build.materials, [{ good: 'tools', qty: 20 }]);
+  assert.equal(row.build.crewWeeks, 2.2);   // Victoria 3's construction sector tier 25 x K (tools/construction-tiers.mjs, 18 Dec 2026)
+  assert.deepEqual(row.build.materials, [{ good: 'tools', qty: 2.2 }]);
   const base = recipeById(AUR, 'construction.timber_and_brick');
   assert.equal(base.outputs[0].item.idx, K);
   const hands = AUR.professions.index.get('hands');
@@ -67,7 +67,7 @@ test('the service, the building and its methods exist; the start has sector leve
   assert.ok(AUR.startBuildings.rows.some((r) => r.type === 'construction' && r.levels > 0));
   // a building's bill is its fittings: the timber, bricks and tools per CP moved into the sector's methods
   const ship = AUR.buildings.rows[AUR.buildings.index.get('shipyard')];
-  assert.deepEqual(ship.build.materials.map((m) => m.good + m.qty), ['timber56.7', 'tools26']);
+  assert.deepEqual(ship.build.materials.map((m) => m.good + m.qty), ['timber53.92', 'tools24.72']);
   // the base price starts from wages: a crew-week + the bill; the sector's cost per CP is 10-20% under the fallback's
   const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'p' }), w = sim.world, nG = w.dims.nGoods;
   const i = STATE * nK + K;

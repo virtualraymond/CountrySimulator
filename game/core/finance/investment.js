@@ -53,7 +53,7 @@ export const INVEST = Object.freeze({
   // Raymond, 17 Dec 2026: faster, not wider: three construction points a week per level, so weeks = points / 3, 1 to 6 months
   // (the queue's points go to fewer sites at once instead of spreading over many slow ones).
   // Raymond, 18 Dec 2026: construction 5x slower per project: 0.6 points a week per level, so weeks = points / 0.6, 5 to 30 months.
-  MONTHS_MIN: 5, MONTHS_MAX: 30, MONTHS_BASE_CW: 13, MONTHS_PER_CW: 20 / 52,
+  MONTHS_MIN: 5, MONTHS_FLOOR: 0.25, MONTHS_MAX: 30, MONTHS_BASE_CW: 13, MONTHS_PER_CW: 20 / 52,
   PRIORITY_BID: 1.2,        // state priority projects pay 20% more for materials
   RING: 36,                 // months of profit kept per (state, type)
   // Owner decisions of 16 Dec 2026 (rules 1 and 2, reference investment): a type is judged by its return across the
@@ -112,10 +112,10 @@ function buildYears(world, tables, s, row) {
   return buildWeeks(crewPerUnit(row)) / 52 / Math.max(INVEST.FILL_FLOOR, fill);
 }
 
-/** buildWeeks(crewWeeks) -> whole weeks: months = clamp(5 + 20/52 x (crewWeeks - 13), 5, 30), x 52/12, rounded (about points / 0.6). DONE. */
+/** buildWeeks(crewWeeks) -> whole weeks: months = clamp(5 + 20/52 x (crewWeeks - 13), 0.25, 30), x 52/12, rounded (points / 0.6; the floor is a week, so the cheapest Victoria 3 tiers take points / 0.6 too). DONE. */
 export function buildWeeks(crewWeeks) {
   const months = clamp(INVEST.MONTHS_MIN + INVEST.MONTHS_PER_CW * (crewWeeks - INVEST.MONTHS_BASE_CW),
-    INVEST.MONTHS_MIN, INVEST.MONTHS_MAX);
+    INVEST.MONTHS_FLOOR, INVEST.MONTHS_MAX);
   return Math.round(months * 52 / 12);
 }
 

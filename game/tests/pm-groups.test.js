@@ -422,9 +422,9 @@ test('the cottage secondary of the plots exists and makes fabric from nothing', 
 test('owners leave alone a building whose method the player set (Raymond 17 Dec 2026, as in Victoria 3)', () => {
   // Owners switch only on a fuel choice (two techniques both marked fuel). Since the V3 steel methods (18 Dec 2026) no private building
   // has one in the real tables (steelworks has one fuel row, powerstation is public), so the pin is tested on a copy of the tables
-  // with a second fuel-marked steelworks technique (the Bessemer row, a better one than the charcoal forge).
+  // with a second fuel-marked steelworks technique (the Bessemer row with double the steel: it pays at the start's prices, in the price range steel is cheap and iron dear).
   const bess = tables.methods.rows[tables.methods.index.get('steelworks.bessemer_process')];
-  const rows = [...tables.methods.rows, { ...bess, id: 'steelworks.fuel_test', needs: [], fuel: true, order: 99 }];
+  const rows = [...tables.methods.rows, { ...bess, id: 'steelworks.fuel_test', needs: [], fuel: true, order: 99, outputs: bess.outputs.map((o) => ({ ...o, qty: o.qty * 2 })) }];
   const t2 = { ...tables, methods: { ...tables.methods, rows, index: new Map(rows.map((r, i) => [r.id, i])) } };
   const sim = createSim({ tables: t2, seed: 'pmg-pin', startYear: 1836 }), w = sim.world, ctx = ctxOf(sim);
   KNOW_ALL(w);
