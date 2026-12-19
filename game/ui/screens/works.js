@@ -174,7 +174,12 @@ function msgHtml(tables, q, view) {
   if (waiting) L.push(`${num(waiting)} project${waiting === 1 ? '' : 's'} waiting for construction points`);
   const p = q.points;
   if (p && p.queued > 0.05 && (p.weeks == null || p.weeks > 52)) L.push(p.weeks == null ? 'Nothing is being built' : `About ${num(p.weeks)} weeks for the whole queue: build construction sector levels`);
-  return L.length ? `<div class="wk-msg">${L.map((x) => `<p>${x}</p>`).join('')}</div>` : '';
+  // One fixed-height line, always present, so messages coming and going never move the queue below it:
+  // the first message shows, the rest count as "+n" and every one is in the tooltip.
+  const tip = L.map((x) => x.replace(/<[^>]*>/g, '')).join('\n');
+  return L.length
+    ? `<div class="wk-msg" title="${esc(tip)}"><p>${L[0]}</p>${L.length > 1 ? `<b>+${num(L.length - 1)}</b>` : ''}</div>`
+    : `<div class="wk-msg ok"><p>${(q.sites ?? []).length + (q.queue ?? []).length ? 'Every project has its construction points' : 'Nothing under construction'}</p></div>`;
 }
 
 /** etaHtml(q) -> the queue header's right text (Victoria 3's estimated construction time): weeks left in the whole queue. */
@@ -346,8 +351,10 @@ const CSS = `
 .wk-cost { margin-left: auto; padding: 3px 10px; font: 600 14px var(--serif, Georgia, serif); color: #e0533f; background: #00000045; border-radius: 3px; cursor: help }
 .wk-inv { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; font: 13px var(--serif, Georgia, serif); color: #e0b25c; background: linear-gradient(180deg, #2d4b55, #233a43) }
 .wk-inv b { font-weight: 600 } .wk-inv > span:last-child { color: #f1e3bd; font-weight: 600 }
-.wk-msg { display: grid; gap: 2px; padding: 5px 10px; text-align: center; font: 13px var(--serif, Georgia, serif); color: #e8d27a; background: linear-gradient(180deg, #2a3e4a, #22323c) }
-.wk-msg p:not(:first-child) { color: #e8e0cc }
+.wk-msg { display: flex; justify-content: center; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; padding: 0 10px; font: 13px var(--serif, Georgia, serif); color: #e8d27a; background: linear-gradient(180deg, #2a3e4a, #22323c) }
+.wk-msg p { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.wk-msg b { flex: none; color: #e8e0cc; font-size: 12px }
+.wk-msg.ok { color: #9aa7ad }
 .wk-eff { display: flex; align-items: center; gap: 5px; color: var(--warn); font-size: 12px; cursor: help }
 .wk-qh { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: linear-gradient(90deg, #314052, #26313d); border-block: 2px solid #8a7440 }
 .wk-qh h3 { font: 600 16px var(--serif, Georgia, serif); color: #e0b25c }
