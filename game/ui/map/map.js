@@ -48,6 +48,11 @@ const CSS = `
 .mp-body { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 10px; }
 .mp-view { position: relative; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #101a20; max-height: 70vh; }
 .mp-zoom { position: relative; }
+#world .mp-view.atlas { inset: var(--topbar-h) var(--outliner-w) 70px var(--nav-w); display: flex; }
+.atlas .mp-zoom { flex: none; margin: auto; }
+.atlas .mp-zoom path.cell { stroke-width: .55; }
+.atlas .mp-zoom path.cell.me { stroke: #ffe691; stroke-width: 1.4; }
+.atlas .mp-lb { font-weight: 600; letter-spacing: .03em; }
 .mp-zoom svg { display: block; width: 100%; height: auto; }
 .mp-zoom path.cell { stroke: #0b1216; stroke-width: 1.5; cursor: pointer; }
 .mp-zoom path.cell:hover { stroke: var(--gold); stroke-width: 2.5; }
@@ -320,7 +325,10 @@ function drawMap() {
   if (!lay) return;
   const st = C.store.static ?? {};
   const colours = st.nationColour ?? [];
+  const atlas = !!st.geometry?.[0]?.rings;
+  const political = atlas && view.overlay === 'political';
   const nm = names();
+  const owner = (s) => C.tables.nations.rows[st.stateNation[s]]?.name;
   const states = reply && !reply.locked ? reply.states ?? [] : [];
   const W = lay.width, H = lay.height;
   const at = (x, total) => `${((x / total) * 100).toFixed(2)}%`;
@@ -331,7 +339,7 @@ function drawMap() {
     const s = c.s, data = states[s];
     const sty = cellStyle(data ?? { band: 'none' }, { nationColour: colours });
     const sid = st.ids?.states?.[s] ?? String(s);
-    const title = `${nm[s] ?? sid}${data?.note ? `: ${data.note}` : ''}`;
+    const title = `${atlas ? owner(s) + ' · ' : ''}${nm[s] ?? sid}${data?.note ? `: ${data.note}` : ''}`;
     const mine = st.stateNation?.[s] === meN();
     return `<path class="cell${mine ? ' me' : ''}" d="${c.path}" fill="${esc(reply ? sty.fill : '#33434d')}"${attrs({ 'data-s': s, 'data-explain': data?.explain ?? null })}><title>${esc(title)}</title></path>`
       + (sty.pattern ? `<path d="${c.path}" fill="url(#mp-${sty.pattern})" pointer-events="none"/>` : '');
@@ -367,17 +375,32 @@ function drawMap() {
       extra.push(`<span class="mp-ar" style="left:${at(hx, W)};top:${at(hy, H)}">${icon(`g-${a.good}`, { size: 14, label: a.good })}${a.sea ? icon('ship', { size: 12 }) : ''}</span>`);
     }
   }
-  const labels = lay.cells.map((c) => `<span class="mp-lb" style="left:${at(c.cx, W)};top:${at(c.cy, H)}">${stateLabel(states[c.s] ?? { band: 'none' }, reply, { zoom: priceLabels() ? 9 : zoomFactor(), name: nm[c.s] ?? '' })}</span>`).join('');
+  // Keep densely packed states selectable. SVG titles still identify every island.
+  const visible = [];
+  const viewport = el.querySelector('.mp-view');
+  viewport.classList.toggle('atlas', atlas);
+  const pixels = zoomFactor() * viewport.clientWidth / W;
+  const candidates = atlas ? [...lay.cells].sort((a, b) => {
+    const priority = (c) => (st.stateNation[c.s] === meN() ? 1e9 : 0) + C.tables.nations.rows[st.stateNation[c.s]].pop;
+    return priority(b) - priority(a);
+  }) : lay.cells;
+  const labels = candidates.filter((c) => {
+    if (!st.geometry?.[c.s]?.rings) return true;
+    if (political && !C.tables.states.rows[c.s].capital) return false;
+    if (visible.some((p) => Math.abs(p.cx-c.cx)*pixels < 110 && Math.abs(p.cy-c.cy)*pixels < 42)) return false;
+    visible.push(c);
+    return true;
+  }).map((c) => `<span class="mp-lb" style="left:${at(c.cx, W)};top:${at(c.cy, H)}">${stateLabel(states[c.s] ?? { band: 'none' }, reply, { zoom: priceLabels() ? 9 : zoomFactor(), name: political ? owner(c.s) : nm[c.s] ?? '' })}</span>`).join('');
   const zoomEl = el.querySelector('.mp-zoom');
   zoomEl.style.width = `${(zoomFactor() * 100).toFixed(0)}%`;
-  zoomEl.innerHTML = `<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="map: ${esc(overlayById(view.overlay)?.name ?? '')}">${defs}${cells}${lines}</svg>`
+  zoomEl.innerHTML = `<svg fill-rule="evenodd" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="map: ${esc(overlayById(view.overlay)?.name ?? '')}">${defs}${cells}${lines}</svg>`
     + `<div class="mp-labels">${labels}${extra.join('')}</div>`;
   drawHead();
 }
 
 /** Map modes whose colours need no key (V3: the political map has no legend; names, pins and the hover chip say it all). */
 export const NO_LEGEND = Object.freeze(['political']);
-function needsLegend() { return !g3 || !NO_LEGEND.includes(view.overlay) || !!reply?.locked; }
+function needsLegend() { return (!g3 && !C?.store?.static?.geometry?.[0]?.rings) || !NO_LEGEND.includes(view.overlay) || !!reply?.locked; }
 
 function drawHead() {
   const st = C.store.static ?? {};
@@ -1159,7 +1182,15 @@ export function mount(target, ctx) {
   request();
 }
 
-export function update(snap) {
+export function update(snap, ctx) {
+  if (el && ctx && C?.tables !== ctx.tables) {
+    const target = el;
+    unmount();
+    view.zoom = 0;
+    view.overlay = 'political';
+    lastWeek = null;
+    mount(target, { ...ctx, args: {} });
+  }
   if (g3?.sized && C && meN() !== homeMe && (C.store.static?.stateNation?.length ?? 0) > 0) {
     homeView();
     Object.assign(g3, { dirty: true, palSig: null, nationSig: null, pinSig: null, linesKey: null });   // own-nation tint and labels redraw

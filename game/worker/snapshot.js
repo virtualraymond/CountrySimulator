@@ -747,7 +747,7 @@ export function staticOf(sim) {
     legs: (t.legs?.rows ?? []).map((r) => ({ id: r.id, from: stateIdx(r.from), to: stateIdx(r.to) })),
     capital: nations.map((r) => stateIdx(r.capital)),
     nationColour: nations.map((r, n) => r.colour ?? NATION_COLOURS[n % NATION_COLOURS.length]),
-    geometry: hasXY ? states.map((r) => ({ x: r.x, y: r.y, poly: r.poly ?? null })) : gridGeometry(w),
+    geometry: hasXY ? states.map((r) => ({ x: r.x, y: r.y, poly: r.poly ?? null, ...(r.rings ? { rings: r.rings } : {}) })) : gridGeometry(w),
     regions: (t.overseas_regions?.rows ?? []).map((r) => r.id),
   };
 }

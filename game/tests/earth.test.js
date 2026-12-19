@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTables } from '../data/load.js';
+import { check } from '../tables/check.js';
+import { createSim } from '../core/tick.js';
+import { staticOf } from '../worker/snapshot.js';
+import { layout } from '../ui/map/geometry.js';
+import { DEFAULT_MAP, MAPS } from '../ui/session.js';
+import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
+
+test('Real Earth opens independently with complete country starts and reloads', async () => {
+  assert.equal(DEFAULT_MAP, 'aurelith');
+  const map = MAPS.find(m => m.id === 'earth');
+  assert.equal(map.name, 'Real Earth');
+  const { tables, hash } = await loadTables([map.tables, map.map].map(p => new URL('../' + p, import.meta.url)), { check });
+  const sim = createSim({ tables, tablesHash: hash, seed: '1836' });
+  const meta = staticOf(sim);
+  const { cells } = layout(meta.geometry);
+  assert.equal(cells.length, 216);
+  assert.ok(cells.every(c => c.path.startsWith('M') && !c.path.includes('NaN')));
+  assert.ok(cells[tables.states.index.get('idn')].path.split('M').length > 3);
+  assert.equal(tables.nations.rows.length, 130);
+  for (const n of tables.nations.rows) {
+    assert.ok(n.playable);
+    const states = tables.states.rows.filter(s => s.nation === n.id);
+    assert.deepEqual(states.filter(s => s.capital).map(s => s.id), [n.capital]);
+    assert.ok(Math.abs(n.pop - states.reduce((a,s) => a+s.pop,0)) < 1e-6);
+    assert.ok(tables.startBuildings.rows.some(b => b.state === n.capital && b.type === 'construction'));
+    for (const [group,id] of Object.entries(n.laws)) assert.equal(tables.laws.rows[tables.laws.index.get(id)].group, group);
+  }
+  assert.equal(Math.round(sim.world.households.heads.reduce((a,b) => a+b,0)*1000), 1190906448);
+  assert.equal(tables.states.rows[tables.states.index.get('tex')].nation, 'mex');
+  const saved = parseSave(serialiseSave(makeEnvelope(sim, { nation: 'gbr' })));
+  assert.equal(saved.nation, 'gbr');
+  assert.deepEqual(openEnvelope(saved, { tables, tablesHash: hash }).sim.world.dims, sim.world.dims);
+});

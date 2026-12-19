@@ -41,6 +41,10 @@ export function layout(geometry, { width = 1000, pad = 0.6 } = {}) {
   const g = geometry ?? [];
   if (!g.length) return { width, height: width * 0.6, scale: 1, cells: [] };
   const xs = g.map((p) => p.x), ys = g.map((p) => p.y);
+  // Include distant islands and the outer coastline in the viewport.
+  for (const p of g) for (const ring of p.rings ?? []) for (const [x, y] of ring) {
+    xs.push(x); ys.push(y);
+  }
   const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
   const scale = width / Math.max(1e-9, x1 - x0);
   const height = Math.max(1, (y1 - y0) * scale);
@@ -65,7 +69,8 @@ export function layout(geometry, { width = 1000, pad = 0.6 } = {}) {
       }
     }
     const [cx, cy] = P[s];
-    return { s, poly, cx, cy, path: poly.length ? `M${poly.map(([x, y]) => `${round(x)} ${round(y)}`).join('L')}Z` : '' };
+    const rings = p.rings?.map((ring) => ring.map(([x, y]) => [(x - x0) * scale, (y - y0) * scale])) ?? [poly];
+    return { s, poly, cx, cy, path: rings.map((ring) => ring.length ? `M${ring.map(([x, y]) => `${round(x)} ${round(y)}`).join('L')}Z` : '').join('') };
   });
   return { width, height, scale, cells };
 }

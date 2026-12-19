@@ -7,7 +7,7 @@ import { icon } from '../kit/icons.js';
 import { chip, lockChip } from '../kit/chips.js';
 import { MAPS, runningMap, sourcesOf, restart } from '../session.js';
 import { FORK_NAMES, startHtml } from './paths.js';
-import { money, num } from '../kit/fmt.js';
+import { money, num, kHeads } from '../kit/fmt.js';
 
 export const id = 'setup';
 
@@ -33,11 +33,22 @@ export function archetypeCard(tables, nid) {
   const n = tables?.nations?.rows?.indexOf(r) ?? -1;
   const states = (tables?.states?.rows ?? []).filter((s) => s.nation === nid || s.owner === nid || s.nation === n).length;
   const forks = FORK_NAMES[r.archetype];
-  const tr = st?.treasury, debt = st?.debt;
+  const tr = st?.treasury ?? r.treasury, debt = st?.debt;
   return `<div class="su-arch"><h3>${icon('flag')}${esc(r.name ?? nid)}${a ? ` <small>· ${esc(a.name)}</small>` : ''}</h3>`
     + (forks ? `<p>${icon('paths')}Mid-game paths (choose once, 1851–1865): <b>${esc(forks[0])}</b> or <b>${esc(forks[1])}</b></p>` : '')
     + `<p>${icon('coin')}Starts with ${typeof tr === 'number' ? `<b>${esc(money(tr))}</b> in the treasury` : 'no treasury figure'}${typeof debt === 'number' && debt > 1 ? `, <span class="tn tn-warn">${esc(money(debt))} of debt</span>` : ', no debt'}${states ? ` · ${num(states, 0)} states` : ''}</p>`
-    + startHtml(r.archetype) + (a?.lawLean ? `<p><small>${icon('laws')}Leans to: ${esc(a.lawLean)}</small></p>` : '') + '</div>';
+    + (tables.states?.rows?.[0]?.rings ? industryCard(tables, nid) : startHtml(r.archetype)) + (a?.lawLean ? `<p><small>${icon('laws')}Leans to: ${esc(a.lawLean)}</small></p>` : '') + '</div>';
+}
+
+function industryCard(tables, nation) {
+  const levels = new Map();
+  for (const b of tables.startBuildings.rows) {
+    if (tables.states.rows[tables.states.index.get(b.state)].nation !== nation) continue;
+    levels.set(b.type, (levels.get(b.type) ?? 0) + b.levels);
+  }
+  const top = [...levels].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  return `<p>Largest industries · ${top.map(([type, count]) =>
+    esc(tables.buildings.rows[tables.buildings.index.get(type)]?.name ?? type) + ' × ' + count).join(' · ')}</p>`;
 }
 
 /** playable(rows) -> nation rows a player can take (not the unclaimed territory). */
@@ -58,10 +69,14 @@ async function tablesFor(map) {
 
 async function draw() {
   if (!el) return;
-  const tables = await tablesFor(form.map).catch(() => null);
+  const selected = form.map;
+  const tables = await tablesFor(selected).catch(() => null);
+  if (selected !== form.map) return;
   if (!el) return;
   const rows = playable(tables?.nations?.rows ?? []);
   if (!rows.some((r) => r.id === form.nation)) form.nation = rows[0]?.id ?? null;
+  const large = rows.length > 20;
+  const chosen = rows.find((r) => r.id === form.nation);
   const arch = (r) => tables?.archetypes?.rows?.find((a) => a.id === r.archetype)?.name ?? null;
   const dials = (d) => {
     const row = tables?.difficulty?.rows?.find((x) => x.id === d.table) ?? ctxRef?.tables?.difficulty?.rows?.find((x) => x.id === d.table);
@@ -70,7 +85,12 @@ async function draw() {
   };
   el.querySelector('.su-body').innerHTML = `
     <fieldset><legend>${icon('map')}Map</legend>${MAPS.map((m) => `<label><input type="radio" name="su-map" value="${esc(m.id)}"${m.id === form.map ? ' checked' : ''}> ${icon('map')}${esc(m.name)}</label>`).join('<br>')}</fieldset>
-    <fieldset><legend>${icon('flag')}Nation</legend>${rows.length ? rows.map((r) => `<label><input type="radio" name="su-nation" value="${esc(r.id)}"${r.id === form.nation ? ' checked' : ''}> ${icon('flag')}<b>${esc(r.name ?? r.id)}</b>${arch(r) ? ` <small>${icon('paths')}${esc(arch(r))}</small>` : ''}</label>`).join('<br>') : lockChip('no nations on this map')}</fieldset>
+    <fieldset><legend>${icon('flag')}Nation</legend>${large ? `
+      <label>Play as <select name="su-nation" style="max-width:100%;color:inherit;background:#17232d">
+        ${rows.map((r) => `<option value="${esc(r.id)}"${chosen === r ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}
+      </select></label>
+      <p>${num(rows.length)} playable nations · ${esc(arch(chosen) ?? '')} · ${kHeads(chosen.pop)} people · ${Math.round(chosen.literacy*100)}% literacy</p>
+      ${selected === 'earth' ? '<small>1836 historical scenario with approximate borders, regional groupings and estimated starting industries and laws.</small>' : ''}` : rows.length ? rows.map((r) => `<label><input type="radio" name="su-nation" value="${esc(r.id)}"${r.id === form.nation ? ' checked' : ''}> ${icon('flag')}<b>${esc(r.name ?? r.id)}</b>${arch(r) ? ` <small>${icon('paths')}${esc(arch(r))}</small>` : ''}</label>`).join('<br>') : lockChip('no nations on this map')}</fieldset>
     ${archetypeCard(tables, form.nation)}
     <fieldset><legend>${icon('setup')}Difficulty</legend>${DIFFS.map((d) => `<label><input type="radio" name="su-diff" value="${d.id}"${d.id === form.difficulty ? ' checked' : ''}> ${icon(d.icon)}<b>${esc(d.name)}</b> <small>${esc(d.about)}</small> ${dials(d)}</label>`).join('<br>')}</fieldset>
     <fieldset><legend>${icon('calendar')}Seed</legend><label>${icon('info')}Same seed, same world: <input type="text" name="su-seed" value="${esc(form.seed)}" size="10" maxlength="20"></label></fieldset>
@@ -79,7 +99,9 @@ async function draw() {
 
 function onChange(e) {
   const t = e.target;
-  if (t.name === 'su-map') { form.map = t.value; draw(); }
+  if (t.name === 'su-map') { form.map = t.value;
+    el.querySelector('[data-su="start"]').disabled = true;
+    draw(); }
   else if (t.name === 'su-nation') { form.nation = t.value; draw(); }
   else if (t.name === 'su-diff') form.difficulty = t.value;
   else if (t.name === 'su-seed') form.seed = t.value.replace(/[^\w-]/g, '') || '1';

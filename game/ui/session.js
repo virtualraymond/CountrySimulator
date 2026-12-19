@@ -1,3 +1,4 @@
+import { customMaps } from '../data/custom-maps.js';
 // Game session helpers (P9 U13 + U12): start a new game, save, load and start a tutorial chapter in the running page
 // without a reload. The page shell (ui/app.js) publishes { sim, store, ctx, open } as window.__lon; these helpers
 // send protocol messages through it (IN.INIT / IN.SAVE / IN.LOAD, worker/protocol.js) and hand the new READY to the
@@ -16,9 +17,10 @@ import { loadTables } from '../data/load.js';
 export const DEFAULT_MAP = 'aurelith';
 
 export const MAPS = Object.freeze([
+  { id: 'aurelith', name: 'Aurelith (the continent)', tables: 'data/tables/', map: 'data/aurelith/' },
+  ...customMaps,
   { id: 'test5', name: 'Test model: 5 states', tables: 'maps/testmodel/', map: 'maps/test5/' },
   { id: 'mid12', name: 'Test model: 12 states', tables: 'maps/testmodel/', map: 'maps/mid12/' },
-  { id: 'aurelith', name: 'Aurelith (the continent)', tables: 'data/tables/', map: 'data/aurelith/' },
 ]);
 
 const lon = () => {
