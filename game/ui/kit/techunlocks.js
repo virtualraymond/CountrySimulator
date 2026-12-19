@@ -3,7 +3,11 @@
 // laws, goods and professions tables. Pure (tests); cards.js opens it with openDialog.
 //
 //   techUnlocks(tables, techId) -> { name, decade, anchor, items: [{ kind, icon, title, lines: [text] }] }
-//   techUnlocksHtml(tables, techId) -> dialog body HTML
+//   techUnlocksHtml(tables, techId) -> dialog body HTML, laid out as Victoria 3's "<tech> Unlocked" pop-up: the tech's
+//     medallion with its era numeral and its note, then "Unlocks <method> for <building> (Production Method)" lines and
+//     "Leads to <tech> (Technology)" lines; each line's hover carries the detail (inputs, outputs, staff, where to act).
+//   techArt(tables, row) -> the art id that best shows what a tech brings, or null (shared with the tech tree)
+//   techLeadsTo(tables, techId) -> the tech rows that need this one
 
 import { esc } from './html.js';
 import { icon, iconTier } from './icons.js';
@@ -42,7 +46,7 @@ function methodItem(T, g) {
     }
   }
   lines.push('Switch to it on the building’s page (production method slots).');
-  return { kind: 'method', icon: 'gear-run', title: `${bName}: ${g.name ?? m?.name ?? g.id} (${GROUP_WORD[g.group ?? m?.group] ?? g.group ?? 'method'})`, lines };
+  return { kind: 'method', icon: 'gear-run', name: g.name ?? m?.name ?? g.id, building: bName, title: `${bName}: ${g.name ?? m?.name ?? g.id} (${GROUP_WORD[g.group ?? m?.group] ?? g.group ?? 'method'})`, lines };
 }
 
 function buildingItem(T, g) {
@@ -55,7 +59,7 @@ function buildingItem(T, g) {
   if (b?.build?.months) lines.push(`Takes about ${num(b.build.months)} months to build${b.build.materials?.length ? `, with ${list(T, 'goods', 'good', b.build.materials)}` : ''}.`);
   lines.push('Build it from the Construction panel; private investors may build it too.');
   const ic = iconTier(`b-${g.id}`) === 'art' ? `b-${g.id}` : 'building';
-  return { kind: 'building', icon: ic, title: `New building: ${g.name ?? b?.name ?? g.id}`, lines };
+  return { kind: 'building', icon: ic, name: g.name ?? b?.name ?? g.id, title: `New building: ${g.name ?? b?.name ?? g.id}`, lines };
 }
 
 function lawItem(T, g) {
@@ -63,13 +67,13 @@ function lawItem(T, g) {
   const lines = [];
   if (l?.effects) lines.push(l.effects);
   lines.push('It can now be enacted from the Laws screen.');
-  return { kind: 'law', icon: 'scroll', title: `${l?.groupName ? `${l.groupName} law` : 'New law'}: ${g.name ?? l?.name ?? g.id}`, lines };
+  return { kind: 'law', icon: 'scroll', name: g.name ?? l?.name ?? g.id, title: `${l?.groupName ? `${l.groupName} law` : 'New law'}: ${g.name ?? l?.name ?? g.id}`, lines };
 }
 
 const OTHER = {
-  project: { icon: 'building', word: 'New works project', line: 'The government can now start it from the Construction panel.' },
-  budget: { icon: 'coin', word: 'New budget line', line: 'Set its funding on the Money screen.' },
-  order: { icon: 'log', word: 'New action', line: 'It is now available to your government.' },
+  project: { icon: 'building', word: 'New works project', kindWord: 'Works Project', line: 'The government can now start it from the Construction panel.' },
+  budget: { icon: 'coin', word: 'New budget line', kindWord: 'Budget Line', line: 'Set its funding on the Money screen.' },
+  order: { icon: 'log', word: 'New action', kindWord: 'Action', line: 'It is now available to your government.' },
 };
 
 /** techUnlocks(tables, techId) -> { name, decade, anchor, items } (null when the tech is unknown). */
@@ -83,7 +87,7 @@ export function techUnlocks(T, techId) {
     else if (g.kind === 'law') items.push(lawItem(T, g));
     else {
       const o = OTHER[g.kind] ?? { icon: 'info', word: 'Unlocked', line: '' };
-      items.push({ kind: g.kind, icon: o.icon, title: `${o.word}: ${g.name ?? g.id}`, lines: o.line ? [o.line] : [] });
+      items.push({ kind: g.kind, icon: o.icon, name: g.name ?? g.id, kindWord: o.kindWord ?? 'Unlock', title: `${o.word}: ${g.name ?? g.id}`, lines: o.line ? [o.line] : [] });
     }
   }
   // buildings first, then methods, laws and the rest: the biggest news on top
@@ -92,20 +96,80 @@ export function techUnlocks(T, techId) {
   return { name: r.name ?? r.id, decade: r.decade ?? null, anchor: r.anchor ?? '', summary: r.unlocks ?? '', items };
 }
 
+const EMBLEM = Object.freeze({ P: 'tc-production', T: 'tc-statecraft', S: 'tc-society' });
+const KIND_WORD = { method: 'Production Method', building: 'Building', law: 'Law' };
+
+/** techArt(tables, row) -> the art id that best shows what the tech brings (first unlocked building / good with art), else null. */
+export function techArt(T, r) {
+  const t = T ?? {};
+  for (const u of r?.unlockIds ?? []) {
+    if (t.buildings?.index?.has(u) && iconTier(`b-${u}`) === 'art') return `b-${u}`;
+    if (t.goods?.index?.has(u) && iconTier(`g-${u}`) !== 'missing') return `g-${u}`;
+  }
+  return null;
+}
+
+/** techLeadsTo(tables, techId) -> the (shown) tech rows that list this tech among their needs. */
+export const techLeadsTo = (T, id) => (T?.techs?.rows ?? []).filter((r) => r.tier !== 'retired' && (r.needs ?? []).includes(id));
+
+const kw = (w) => `(<span class="tu-k">${esc(w)}</span>)`;
+const tip = (lines) => esc(lines.join('\n'));
+
 /** techUnlocksHtml(tables, techId) -> the dialog body. */
 export function techUnlocksHtml(T, techId) {
   const u = techUnlocks(T, techId);
   if (!u) return `<p>Your scholars learned a new technology.</p>`;
-  const head = `<p>Your scholars have learned <b>${esc(u.name)}</b>${u.decade ? ` (a tech of ${esc(u.decade)})` : ''}. The game is paused so you can read what it opens.</p>`
-    + (u.anchor ? `<p><small>${icon('info', { size: 12 })}${esc(u.anchor)}</small></p>` : '');
-  const body = u.items.length
-    ? `<ul class="tu-list">${u.items.map((it) => `<li>${icon(it.icon, { size: 20 })}<div><b>${esc(it.title)}</b>${it.lines.map((l) => `<br><small>${esc(l)}</small>`).join('')}</div></li>`).join('')}</ul>`
-    : `<p>${esc(u.summary || 'It opens the way to later technologies.')}</p>`;
-  return head + body;
+  const r = rowOf(T, 'techs', techId);
+  const art = techArt(T, r);
+  const med = art ? icon(art, { size: 132, label: u.name }) : icon(EMBLEM[r?.branch] ?? 'tech', { size: 96, label: u.name });
+  const sub = [r?.decade ? `${r.decade}s` : '', r?.strand ?? ''].filter(Boolean).join(' · ');
+  const hero = `<div class="tu-hero"><span class="tu-med"><span class="tu-art">${med}</span>${r?.tier ? `<b class="tu-tier">${esc(r.tier)}</b>` : ''}</span>`
+    + `<div class="tu-note"><p>${esc(u.anchor || u.summary || 'It opens the way to later technologies.')}</p>${sub ? `<small>${esc(sub)}</small>` : ''}</div></div>`;
+  const lines = u.items.map((it) => {
+    const body = it.kind === 'method'
+      ? `Unlocks <b>${esc(it.name)}</b> for <b>${esc(it.building)}</b> ${kw(KIND_WORD.method)}`
+      : `Unlocks <b>${esc(it.name)}</b> ${kw(KIND_WORD[it.kind] ?? it.kindWord ?? 'Unlock')}`;
+    const open = it.kind === 'law' ? ' data-open="laws" data-args="{}" tabindex="0"' : '';
+    return `<li class="tu-${esc(it.kind)}"${open} title="${tip([it.title, ...it.lines])}">${body}</li>`;
+  });
+  for (const n of techLeadsTo(T, techId)) {
+    const args = esc(JSON.stringify({ tech: n.id }));
+    lines.push(`<li class="tu-lead" data-open="techtree" data-args="${args}" tabindex="0" title="${tip([`${n.name ?? n.id}${n.decade ? ` (${n.decade}s, Era ${n.tier})` : ''}`, n.unlocks ?? '', 'Opens it in the tech tree.'].filter(Boolean))}">`
+      + `Leads to <b>${esc(n.name ?? n.id)}</b> ${kw('Technology')}</li>`);
+  }
+  return hero + `<div class="tu-h">Unlocks</div>`
+    + (lines.length ? `<ul class="tu-list">${lines.join('')}</ul>` : `<p class="tu-none">${esc(u.summary || 'Nothing new yet; it opens the way to later technologies.')}</p>`);
 }
 
 export const TECH_UNLOCKS_CSS = `
-.tu-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 60vh; overflow-y: auto; }
-.tu-list li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--gold-lo); }
-.tu-list li small { color: var(--dim); }
+.dlg.tu-dlg { width: min(720px, 94vw); max-width: none; padding: 0; background: radial-gradient(120% 80% at 50% 0%, #3a3b3c, #232425 70%), var(--noise);
+  border: 3px solid #b8954f; border-image: none; border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000, inset 0 0 0 4px #5c4a2a66, 0 20px 50px #000e; }
+.tu-dlg .dlg-h { position: relative; justify-content: center; margin: -3px -3px 0; padding: 20px 64px 22px; border: 3px solid #c9a55a; border-radius: 4px 4px 14px 14px;
+  background: linear-gradient(#4a5a72, #2a3446 55%, #1c2433); box-shadow: inset 0 0 0 2px #000a, inset 0 2px 0 #ffffff2a, 0 4px 10px #000c; }
+.tu-dlg .dlg-h h2 { flex: none; font: 600 34px var(--title); font-variant: normal; letter-spacing: .5px; color: #f6e3a6; text-align: center; text-shadow: 0 2px 3px #000, 0 0 12px #000a; }
+.tu-dlg .dlg-x { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(#3b4b64, #1a2232); border: 2px solid #c9a55a; box-shadow: 0 0 0 1px #000, 0 2px 6px #000; cursor: pointer; color: #f2d27a; }
+.tu-dlg .dlg-x:hover { border-color: #f6e3a6; }
+.tu-dlg .dlg-b { margin: 0; padding: 22px 26px 8px; max-height: 66vh; overflow-y: auto; }
+.tu-hero { display: flex; align-items: center; gap: 26px; padding: 16px 22px; border: 2px solid #4a4c50; border-radius: 4px;
+  background: linear-gradient(90deg, #1f2a33 0%, #2b3640 40%, #3a4048 100%); box-shadow: inset 0 0 30px #000c, 0 1px 0 #ffffff14; }
+.tu-med { position: relative; flex: none; width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; overflow: visible;
+  background: radial-gradient(#2e3a3a, #141a1c 75%); border: 5px solid #b48a44; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000, inset 0 0 22px #000, 0 0 0 6px #6f5a2f88, 0 4px 12px #000; }
+.tu-art { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: grid; place-items: center; }
+.tu-art > .ic { filter: drop-shadow(0 3px 3px #000c); }
+.tu-tier { position: absolute; left: -10px; bottom: -6px; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  font: 600 22px var(--title); color: #eadbb6; background: radial-gradient(#3a3026, #1b1612); border: 2px solid #8a6c3a; box-shadow: 0 0 0 1px #000, 0 2px 5px #000; }
+.tu-note p { margin: 0; font: 19px/1.55 var(--serif); color: #b9b6ad; }
+.tu-note small { display: block; margin-top: 8px; color: #8b8a84; font: 14px var(--serif); }
+.tu-h { margin: 22px 0 6px; font: 19px var(--serif); color: #a9a69c; }
+.tu-list { list-style: none; margin: 0; padding: 0; }
+.tu-list li { font: 19px/1.6 var(--serif); color: #c8c3b4; cursor: help; }
+.tu-list li b { font-weight: 400; color: #f4e7a8; }
+.tu-list li .tu-k { color: #f0a46e; }
+.tu-list li[data-open] { cursor: pointer; } .tu-list li[data-open]:hover b, .tu-list li:focus-visible b { text-decoration: underline; }
+.tu-none { color: #a9a69c; font: 17px var(--serif); }
+.tu-dlg .dlg-a { justify-content: center; padding: 10px 0 24px; }
+.tu-dlg .dlg-a button { min-width: 300px; padding: 8px 24px; font: 20px var(--serif); color: #d9d2bd; border: 1px solid #8a96a8; border-radius: 3px;
+  background: linear-gradient(#4c5d78, #2c3850 60%, #222c40); box-shadow: inset 0 1px 0 #ffffff30, 0 0 0 1px #000, 0 3px 6px #000a; }
+.tu-dlg .dlg-a button:hover { border-color: #f2d27a; color: #fff; }
 `;

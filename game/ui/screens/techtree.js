@@ -21,6 +21,7 @@ import { tone } from '../kit/tone.js';
 import { ok, clean, num, money } from '../kit/fmt.js';
 import { layoutDown, chainOf, techStates, edgeElbow, LANE_NAMES, LANES } from './techlayout.js';
 import { uiScale } from '../kit/scale.js';
+import { techArt } from '../kit/techunlocks.js';
 import { TIER } from '../../core/research/tree.js';
 
 export const id = 'techtree';
@@ -218,14 +219,7 @@ const branchName = (b) => (b === 'T' ? 'Transport and money' : LANE_NAMES[b] ?? 
 const emblem = (b, size) => icon(EMBLEM[b] ?? 'tech', { size, label: `${branchName(b)} branch` });
 
 /** artFor(r) -> the art id that best shows what the tech brings (first unlocked building / good with art), else null. */
-function artFor(r) {
-  const t = ctxRef.tables ?? {};
-  for (const u of r.unlockIds ?? []) {
-    if (t.buildings?.index?.has(u) && iconTier(`b-${u}`) === 'art') return `b-${u}`;
-    if (t.goods?.index?.has(u) && iconTier(`g-${u}`) !== 'missing') return `g-${u}`;
-  }
-  return null;
-}
+const artFor = (r) => techArt(ctxRef.tables, r);
 const medal = (r, size, cls = '') => {
   const a = artFor(r);
   return `<span class="tt-med ${cls}">${a ? icon(a, { size, label: r.name ?? r.id }) : emblem(r.branch, size)}</span>`;

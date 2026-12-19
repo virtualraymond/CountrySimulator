@@ -63,8 +63,10 @@ function pauseWith(a) {
 /** The tech-learned pop-up: everything the tech unlocked, explained (ui/kit/techunlocks.js). */
 function techPopup(techId) {
   const ctx = C;
-  openDialog({ title: `Technology learned: ${nameFn(ctx.tables)('tech', techId) || techId}`, icon: 'rp', body: techUnlocksHtml(ctx.tables, techId),
-    actions: [{ label: 'Open the tech tree', icon: 'tech', onClick: () => ctx.open?.('techtree', {}) }, { label: 'Close', icon: 'close' }] });
+  const close = openDialog({ title: `${nameFn(ctx.tables)('tech', techId) || techId} Unlocked`, icon: null, cls: 'tu-dlg', body: techUnlocksHtml(ctx.tables, techId),
+    actions: [{ label: 'OK' }] });
+  // a linked line (a later tech, the laws) opens its screen through app.js's [data-open] handler; the pop-up gets out of the way
+  for (const a of document.querySelectorAll('.tu-dlg [data-open]')) a.addEventListener('click', () => close());
 }
 
 // Effect chips (bible s.18): "unrest +15", "relations −10", "£ cost". The sign alone does not say good or bad, so the

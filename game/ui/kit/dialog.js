@@ -1,6 +1,6 @@
 // Dialogs (event and crisis cards, info and real choices; never a yes/cancel confirmation). Browser only (DOM). Escape closes the top dialog (app.js, R7).
 //
-//   openDialog({ title, icon, body (HTML), actions: [{ label, icon, kind, disabled, onClick }] }) -> close()
+//   openDialog({ title, icon (null: none), cls (extra class on the box), body (HTML), actions: [{ label, icon, kind, disabled, onClick }] }) -> close()
 //   closeTop() -> true if a dialog was closed
 //   dialogHtml(opts) -> the same markup as a string (pure; tests)
 
@@ -15,7 +15,7 @@ export function dialogHtml({ title, icon: ic = 'info', body = '', actions = [] }
     const t = a.kind && a.kind !== 'neutral' ? tone(a.kind, { icon: a.icon ?? null, word: a.icon ? null : a.label }) : null;
     return `<button type="button" data-i="${i}"${t ? ` class="${t.cls}"` : ''}${a.disabled ? ' disabled' : ''}>${a.icon ? icon(a.icon) : ''}${esc(a.label)}</button>`;
   }).join('');
-  return `<div class="dlg-h">${icon(ic, { size: 20 })}<h2>${esc(title)}</h2><button type="button" class="dlg-x" aria-label="close">${icon('close')}</button></div>`
+  return `<div class="dlg-h">${ic ? icon(ic, { size: 20 }) : ''}<h2>${esc(title)}</h2><button type="button" class="dlg-x" aria-label="close">${icon('close')}</button></div>`
     + `<div class="dlg-b">${body}</div><div class="dlg-a">${btns}</div>`;
 }
 
@@ -23,7 +23,7 @@ export function openDialog(opts) {
   const wrap = document.createElement('div');
   wrap.className = 'dlg-wrap';
   const box = document.createElement('div');
-  box.className = 'dlg'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+  box.className = opts.cls ? `dlg ${opts.cls}` : 'dlg'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
   box.innerHTML = dialogHtml(opts);
   wrap.append(box);
   document.body.append(wrap);
