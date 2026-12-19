@@ -74,6 +74,8 @@ export const MARK_ICON = Object.freeze({
 
 const TERRAIN_TINT = ['#7f9a62', '#a89a6a', '#8c8f99', '#6f8f7f', '#b2a27a', '#7d8a6a', '#94a0a8', '#a08a72'];
 const BASE = '#33434d';
+/** Sequential scale for depth:0..4 (low to high): one step of lightness apart each, readable on the paper map and in the key. */
+const DEPTH = ['#efe2b0', '#bfd38a', '#74b47f', '#35868a', '#1f4f6e'];
 
 /** tint(word) -> a fixed colour for a terrain word (same word, same colour). */
 function tint(word) {
@@ -88,7 +90,7 @@ export function bandFill(band, nationColour = []) {
   if (['cheap', 'low', 'normal', 'high', 'dear'].includes(b)) return `var(--px-${b === 'normal' ? 'norm' : b})`;
   if (b.startsWith('nation:')) return nationColour[Number(b.slice(7))] ?? BASE;
   if (b.startsWith('terrain:')) return tint(b.slice(8));
-  if (b.startsWith('depth:')) return `color-mix(in srgb, var(--gold) ${20 + 18 * Number(b.slice(6))}%, ${BASE})`;
+  if (b.startsWith('depth:')) return DEPTH[Number(b.slice(6))] ?? BASE;
   if (b.startsWith('pf:')) return `var(--pf-${b.slice(3)}, ${BASE})`;
   if (b.startsWith('ph:')) return `var(--ph-${b.slice(3)}, ${BASE})`;
   if (b.startsWith('room:')) return { up: 'color-mix(in srgb, var(--pos) 70%, #2a3a2a)', mid: 'color-mix(in srgb, var(--warn) 55%, #3a3a2a)', down: 'color-mix(in srgb, var(--neg) 75%, #3a2a2a)', full: '#59616a', absent: '#3e4247' }[b.slice(5)] ?? BASE;

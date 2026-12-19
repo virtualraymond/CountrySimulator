@@ -11,6 +11,7 @@ import { OVERLAY_MENU, GROUPS, cycle, lockedSet, cellStyle } from '../ui/map/ove
 import { layout, polyArea } from '../ui/map/geometry.js';
 import { legendEntries, legendHtml } from '../ui/map/legend.js';
 import { pricesHeader, stateLabel, argsFor } from '../ui/map/map.js';
+import { LENS, lensCardHtml, keyHtml, rankRows } from '../ui/map/lens.js';
 import { topbarHtml, topbarModel, PHASE_IDS } from '../ui/screens/topbar.js';
 import { ALERTS, CONTRACT_ALERTS, alertInfo, groupAlerts, barHtml, isMine, names } from '../ui/screens/alerts.js';
 import { toastOf, toastHtml } from '../ui/screens/toasts.js';
@@ -107,6 +108,18 @@ test('U3 T2: every overlay with data has a compare line and a legend naming ever
     for (const st of r.states) assert.ok(named.has(st.band), `${o.id}: band "${st.band}" is named in the legend`);
     for (const st of r.states) { const sty = cellStyle(st, { nationColour: ready.static.nationColour }); assert.ok(sty.fill && !BAD.test(sty.fill), `${o.id}: fill`); }
     for (const e of legendEntries(r)) assert.ok(e.word && (e.icon || e.glyph), `${o.id}: entry ${e.band} has a word and a symbol`);
+    // the map-mode card: its question, the key, the states ranked with a value each (own states only where it lists yours), a way to act
+    const spec = LENS[o.id];
+    assert.ok(spec?.q, `${o.id}: the card says what the mode answers`);
+    const env = { overlay: o.id, name: o.name, icon: o.icon, stateIds: ready.static.ids.states, stateNames: ready.static.ids.states, stateNation: ready.static.stateNation,
+      nationIds: ready.static.ids.nations, nationNames: ready.static.ids.nations, me: 0, tables: {}, good: r.good, nationColour: ready.static.nationColour };
+    const card = lensCardHtml(r, { ...env, key: keyHtml(r, legendEntries(r), ready.static.nationColour) });
+    assert.ok(!BAD.test(text(card)), `${o.id}: card text clean`);
+    assert.match(card, /data-open=|data-build-direct=/, `${o.id}: the card carries a button that acts`);
+    for (const row of rankRows(r, env)) {
+      assert.ok(row.text, `${o.id}: ranked row ${row.sid} shows its value`);
+      if (spec.list === 'mine') assert.equal(row.n, 0, `${o.id}: lists only your states`);
+    }
     if (o.id === 'prices') {
       const h = text(pricesHeader(r, { goodName: r.good }));
       assert.match(h, /continent median/); assert.match(h, /spread/); assert.ok(!BAD.test(h));

@@ -156,6 +156,7 @@ void main(){
   float bd = D.a * 12.;     // distance to the nearest state edge (map px)
   uint idc = idAt(ivec2(floor(p)));
   vec3 base = paper * vec3(1., .99, .96);
+  base = mix(base, vec3(lum(base)) * vec3(.9, .9, .86), uDark * .75);   // market map: grey paper under the data colours, never over them
   float a = clamp(w.a * uWash, 0., 1.);
   vec3 nc = w.rgb;
   if (inMap && idc > 0u) {
@@ -169,7 +170,6 @@ void main(){
   float rim = (1. - smoothstep(.0, 3.2, min(nd, sd))) * a * uPaint;
   lc = mix(lc, nc * .7, rim * .62);
   lc = mix(lc, nc * .5, (1. - smoothstep(.0, .55, nd)) * a * .45 * uPaint);
-  lc = mix(lc, vec3(lum(lc)) * vec3(.9, .9, .86), uDark * .75);   // market map: grey paper
   // ---- painted mountains (ui/map/layers.js mountainsCanvas): grey shading tinted with the land's own colour
   vec4 M = texture(tMtn, uv);
   if (M.a > .002) {

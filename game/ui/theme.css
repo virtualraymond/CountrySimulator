@@ -491,11 +491,11 @@ table.kt .empty-row { color: var(--dim); }
 #world .mp-sub:not(:empty) { padding: 4px 8px; background: #0e1a22e6; border: 1px solid var(--gold-lo); }
 #world .mp-head { position: absolute; z-index: 6; left: calc(var(--nav-w) + 16px); bottom: 110px; max-width: 520px; padding: 6px 10px; background: #0e1a22e6; border: 1px solid var(--gold-lo); }
 #world .mp-head:empty { display: none; }
-#world .mp-legend { position: absolute; z-index: 6; right: 10px; bottom: 104px; width: 260px; }
-/* night 3: the outliner (z 12, right column) covered the lens legend, so only its last rows showed; with the outliner up, the legend sits just left of it */
-#app:has(#outliner:not(:empty)) #world .mp-legend { right: calc(var(--outliner-w) + 18px); }
-#app:has(#panel:not([hidden])[data-size="full"]) #world .mp-legend { right: 10px; }   /* workflow audit: only a full panel hides the outliner; with a wide panel open the legend stays left of it (it sat behind Needs your attention) */
-#world .lg { max-height: calc(var(--uih) * .36); border-radius: 0; background: var(--noise), linear-gradient(180deg, #24343f, #19242c); border: 2px solid transparent; border-image: var(--gold-edge) 1; box-shadow: 0 6px 18px #000c; }
+/* the map-mode card (ui/map/lens.js): bottom-left above the dock, beside a side panel when one is open; full and wide panels cover the map */
+#world .mp-legend { position: absolute; z-index: 6; left: calc(var(--nav-w) + 12px); bottom: 104px; width: 350px; }
+#app:has(#panel:not([hidden])[data-kind="side"]) #world .mp-legend { left: calc(var(--nav-w) + 452px); }
+#app:has(#panel:not([hidden]):not([data-kind="side"])) #world .mp-legend { display: none; }
+#world .lc { max-height: calc(var(--uih, 100vh) - var(--topbar-h, 90px) - 130px); }
 #app:has(#panel:not([hidden])) #world .mp-head { display: none; }
 
 #screen .dup-title { display: none; }

@@ -18,12 +18,15 @@ import { runningMap } from '../session.js';
 import { money, pct, ARROW, MINUS, DASH, ok, num } from '../kit/fmt.js';
 import { layout, legLine, edgePoint } from './geometry.js';
 import { OVERLAY_MENU, GROUPS, cycle, lockedSet, cellStyle, overlayById } from './overlays.js';
-import { legendHtml } from './legend.js';
+import { legendEntries, buildListHtml } from './legend.js';
+import { lensCardHtml, keyHtml, valueText, signedPct } from './lens.js';
+import { installActs } from '../kit/acts.js';
 import { buildModel, nationField, borderField } from './painted.js';
 import { createGlobe } from './gl3d.js';
 import { linesCanvas, labelsCanvas, mountainsCanvas } from './layers.js';
 import { computeTerrain } from './terrain.js';
 import { methodRow } from '../../core/pm.js';
+import { goodName } from '../kit/pricetip.js';
 
 export const id = 'map';
 
@@ -84,8 +87,45 @@ const CSS = `
 .mp-menu button { justify-content: flex-start; }
 /* world map, V3 look: no legend for maps that need no scale; a small one for data maps */
 #world .mp-legend:empty { display: none; }
-#world .mp-legend { width: 210px; }
-#world .mp-legend .lg { max-height: 26vh; font-size: 11.5px; padding: 6px 8px; gap: 2px; }
+/* map-mode card (lens.js): what the mode answers, its choices, the key with state counts, your states ranked with an action each, the next steps */
+.lc { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; overflow-y: auto; font-size: 13px; color: #e4ddc8;
+  background: var(--noise), linear-gradient(180deg, #24343f, #19242c); border: 2px solid transparent; border-image: var(--gold-edge) 1; box-shadow: 0 6px 18px #000c; }
+.lc-h { display: flex; gap: 8px; align-items: flex-start; }
+.lc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lc-t b { font: 600 16px/1.2 var(--title, var(--serif)); color: #f3e6a8; }
+.lc-t span { color: #b9b2a2; font-size: 12.5px; line-height: 1.3; }
+.lc-x { display: inline-flex; gap: 4px; align-items: center; padding: 3px 7px; font-size: 12px; flex: none; }
+.lc-c { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lc-c button.on { outline: 2px solid var(--gold); outline-offset: -2px; color: #f6e3a6; }
+.lc-pick { display: inline-flex; gap: 6px; align-items: center; flex: 1 1 100%; }
+.lc-pick select { flex: 1; min-width: 0; font: 14px var(--serif); padding: 4px 6px; color: #e4ddc8; background: #13202a; border: 1px solid var(--gold-lo); }
+.lc .lg-top { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; } .lc .lg-top small { color: var(--dim); }
+.lc-s { font-size: 12.5px; color: #cfc7b3; line-height: 1.45; padding: 6px 8px; background: #0b151c80; border-left: 3px solid var(--gold-lo); }
+.lc-key { display: flex; flex-direction: column; gap: 5px; }
+.lc-cmp, .lc-lh { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: #a29c90; }
+.lc-lh small { text-transform: none; letter-spacing: 0; }
+.lc-ramp { display: flex; gap: 2px; }
+.lc-step { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lc-step i { display: grid; place-items: center; height: 20px; font: 700 12px/1 'Segoe UI', sans-serif; font-style: normal; color: #fff; border: 1px solid #0007; text-shadow: 0 0 2px #000, 0 0 3px #000; }
+.lc-step span { font-size: 11px; line-height: 1.2; color: #cfc7b3; text-align: center; }
+.lc-step small { display: block; font-size: 10px; color: #a29c90; }
+.lc-step.zero { opacity: .55; }
+.lc-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+.lc-k { display: flex; gap: 5px; align-items: center; font-size: 12px; min-width: 0; }
+.lc-k .w { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc-k .n { color: #f3e6a8; font-variant-numeric: tabular-nums; }
+.lc-list { display: flex; flex-direction: column; gap: 2px; }
+.lc-r { display: flex; gap: 8px; align-items: center; padding: 4px 6px; cursor: pointer; border: 1px solid transparent; background: #0b151c60; }
+.lc-r:hover, .lc-r:focus-visible { border-color: var(--gold-lo); background: #2b4256; outline: none; }
+.lc-r .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px var(--serif); }
+.lc-r .v { font-variant-numeric: tabular-nums; color: #f3e6a8; white-space: nowrap; }
+.lc-ra { display: inline-flex; gap: 3px; align-items: center; padding: 2px 7px; font-size: 12px; flex: none; }
+.lc-ra .ic, .lc-act .ic { flex: none; }
+.lc-more, .lc-note { color: var(--dim); font-size: 12px; display: flex; gap: 5px; align-items: center; }
+.lc-f { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px solid #f6e3a630; }
+.lc-act { display: inline-flex; gap: 5px; align-items: center; padding: 5px 10px; font: 13.5px var(--serif); color: #f6e3a6; background: linear-gradient(180deg, #4a6a3c, #2c4424); border: 1px solid var(--gold-lo); }
+.lc-act:hover { filter: brightness(1.15); }
+.lc .lg-bn { padding: 4px 0; }
 /* hover chip (V3: "[flag] Vologda (Incorporated State) in Russia"): dark, gold frame, colour-coded sans-serif */
 .mp-chip { position: absolute; left: 0; top: 0; z-index: 7; pointer-events: none; display: none; align-items: center; gap: 6px; white-space: nowrap;
   padding: 4px 10px 4px 6px; font: 600 14px/1.25 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; color: #b9b2a2;
@@ -164,31 +204,19 @@ export function stateLabel(st, reply, { zoom = 1, name = '' } = {}) {
   const goods = reply?.id === 'shortages' && st?.goods?.length
     ? st.goods.slice(0, 3).map((g) => `${icon(`g-${g.good}`, { size: 13, label: g.good })}<span class="v">${esc(pct(g.fill))}</span>${g.vital ? icon('warning', { size: 11 }) : ''}${g.hardHat ? icon('hard-hat', { size: 11 }) : ''}`).join(' ')
     : '';
-  let val = '';
+  let t = '';
   if (reply?.id === 'prices') {
-    if (!st || st.band === 'none') val = `<span class="v">${DASH} no market</span>`;
-    else {
-      const p = ok(st.pct) ? st.pct : 0;
-      const shown = pct(Math.abs(p));
-      const flat = shown === pct(0);
-      const arrow = flat ? '·' : p > 0 ? ARROW.up : ARROW.down;
-      val = zoom >= LABEL_ZOOM
-        ? `<span class="v">${esc(money(st.v))} <b>${arrow}</b>${flat ? '±0' : `${p > 0 ? '+' : MINUS}${esc(shown)}`}</span>`
-        : `<span class="v"><b>${arrow}</b> ${esc(st.band)}</span>`;
-    }
-  } else if (reply?.id === 'bottlenecks' && ok(st?.v) && st.v > 0) val = `<span class="v">${icon('crane', { size: 11 })}<b>${esc(st.label ?? '')}</b> <small>${esc(num(st.v, 0))} goods turned away a week</small></span>`;
-  else if (reply?.id === 'freight' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
-  else if (reply?.id === 'room' && st && st.band !== 'none') {
-    const A = { 'room:up': ARROW.up, 'room:mid': '●', 'room:down': ARROW.down, 'room:full': '✕', 'room:absent': '∅', 'room:none': DASH }[st.band] ?? '';
-    const lv = `${num(st.levels ?? 0, 0)}${ok(st.cap) ? `/${num(st.cap, 0)}` : ''}`;
-    val = st.band === 'room:absent' ? `<span class="v"><b>∅</b> none here</span>` : st.band === 'room:full' ? `<span class="v">${esc(lv)} <b>✕</b> full</span>` : `<span class="v">${esc(lv)} <b>${A}</b> ${ok(st.ret) ? esc(pct(st.ret)) : DASH}</span>`;
-  } else if (reply?.id === 'industry' && ok(st?.idleShare) && st.idleShare > 0) val = `<span class="v">${esc(pct(st.idleShare))} idle</span>`;
-  else if (reply?.id === 'jobless' && ok(st?.v)) val = `<span class="v">${esc(pct(st.v))} unemployed</span>`;
-  else if (reply?.id === 'wages' && ok(st?.v)) val = `<span class="v">${icon('coin', { size: 11 })}${esc(money(st.v))}</span>`;
-  else if (reply?.id === 'living' && ok(st?.v)) val = `<span class="v">${esc(num(st.v, 0))}</span>`;
-  else if (reply?.id === 'confidence' && st?.label) val = `<span class="v">${esc(st.label)} ${ok(st.v) ? esc(num(st.v, 0)) : ''}</span>`;
+    // far out the change against the reference alone (arrow and %), close in the price as well; never a band word
+    if (!st || st.band === 'none') t = `${DASH} no market`;
+    else t = zoom >= LABEL_ZOOM ? valueText(reply, st) : signedPct(ok(st.pct) ? st.pct : 0);
+  } else if (reply?.id === 'bottlenecks') {
+    if (ok(st?.v) && st.v > 0) return `<span class="nm">${esc(name)}</span><span class="v">${icon('crane', { size: 11 })}<b>${esc(st.label ?? '')}</b> <small>${esc(num(st.v, 0))} goods turned away a week</small></span>`;
+  } else if (!NO_VALUE.includes(reply?.id) && reply?.id !== 'shortages') t = valueText(reply, st);
+  const val = t ? `<span class="v">${esc(t)}</span>` : '';
   return `<span class="nm">${esc(name)}</span>${ics || goods ? `<span class="ics">${ics}${goods}</span>` : ''}${val}`;
 }
+/** Lenses whose colours or pins already say it all on the map (their values are in the card's list). */
+const NO_VALUE = ['political', 'terrain', 'resources', 'flows', 'railways', 'freight'];
 
 // ------------------------------------------------------------------ screen state
 
@@ -239,12 +267,14 @@ function setPicker(open) {
   el?.querySelector('.mp')?.classList.toggle('picking', openGroup);
 }
 
-function subHtml() {
+/** controlsHtml(): the lens's own choices, inside its card (a good, a freight service, a profession, idle only). */
+function controlsHtml() {
   if (view.overlay === 'prices') {
     const rows = goodRows();
     const cats = [...new Set(rows.map((r) => r.cat))];
-    return `<span class="goods" role="group" aria-label="good">${cats.map((c) => rows.filter((r) => r.cat === c).map((r) =>
-      `<button type="button" data-good="${esc(r.id)}" class="${view.good === r.id ? 'on' : ''}" style="border-left:3px solid var(--gc-${esc(c)}, var(--line))">${icon(`g-${r.id}`, { label: r.name })}${esc(r.name)}</button>`).join('')).join('')}</span>`;
+    const pick = `<label class="lc-pick">${icon(`g-${view.good}`, { size: 18 })}<select data-lc-good aria-label="good">${cats.map((c) => `<optgroup label="${esc(c[0].toUpperCase() + c.slice(1))}">${rows.filter((r) => r.cat === c)
+      .map((r) => `<option value="${esc(r.id)}"${view.good === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+    return pick + legendTop();
   }
   if (view.overlay === 'freight') {
     return FREIGHT.map(([k, n, i]) => `<button type="button" data-svc="${k}" class="${view.service === k ? 'on' : ''}">${icon(i)}${esc(n)}</button>`).join('');
@@ -252,13 +282,10 @@ function subHtml() {
   if (view.overlay === 'wages' || view.overlay === 'jobless' || view.overlay === 'living') {
     // priority 6: one profession, or (jobless, living) everyone
     const P = C?.tables?.professions?.rows ?? [];
-    const all = view.overlay === 'wages' ? '' : `<button type="button" data-prof="" class="${!view.prof ? 'on' : ''}">${icon('people')}Everyone</button>`;
+    const all = view.overlay === 'wages' ? '' : `<option value=""${!view.prof ? ' selected' : ''}>Everyone</option>`;
     const cur = view.overlay === 'wages' ? (view.prof ?? 'hands') : view.prof;
-    return all + P.filter((r) => view.overlay !== 'wages' || !['proprietors', 'gentry', 'cottagers'].includes(r.id)).map((r) => `<button type="button" data-prof="${esc(r.id)}" class="${cur === r.id ? 'on' : ''}">${esc(r.name)}</button>`).join('');
-  }
-  if (view.overlay === 'room') {
-    const nm = reply?.id === 'room' ? reply.typeName : null;
-    return `<span class="goods">${icon('crane')}<b>${esc(nm ?? 'Pick a building')}</b> <small>room and return: levels built / cap · return a year</small></span>`;
+    return `<label class="lc-pick">${icon('worker', { size: 18 })}<select data-lc-prof aria-label="profession">${all}${P.filter((r) => view.overlay !== 'wages' || !['proprietors', 'gentry', 'cottagers'].includes(r.id))
+      .map((r) => `<option value="${esc(r.id)}"${cur === r.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>`;
   }
   if (view.overlay === 'industry') {
     return `<button type="button" data-idle="1" class="${view.idleOnly ? 'on' : ''}">${icon('warning')}${view.idleOnly ? 'Showing idle only' : 'Show idle only'}</button>`;
@@ -268,26 +295,14 @@ function subHtml() {
 
 function legendTop() {
   if (view.overlay !== 'prices') return '';
-  return `<div class="lg-top" role="group" aria-label="compare against">${[['median', 'Continent median', 'scales'], ['capital', 'Your capital', 'flag']]
+  return `<div class="lg-top" role="group" aria-label="compare against"><small>against</small>${[['median', 'Continent median', 'scales'], ['capital', 'Your capital', 'flag']]
     .map(([k, n, i]) => `<button type="button" data-ref="${k}" class="${view.ref === k ? 'on' : ''}">${icon(i)}${esc(n)}</button>`).join('')}</div>`;
 }
 
 function drawChrome() {
   if (!el) return;
   setPicker(openGroup);
-  el.querySelector('.mp-sub').innerHTML = subHtml();
-  stackHead();
-}
-
-/**
- * stackHead(): the lens header (.mp-head) and the good strip (.mp-sub) are both pinned near the bottom-left above the dock, so on the
- * Prices lens the header covered the strip's first goods (night 3). Lift the header above the strip when the strip shows;
- * both share the same CSS zoom, so the strip's offsetHeight is in the header's units.
- */
-function stackHead() {
-  const sub = el?.querySelector('.mp-sub'), head = el?.querySelector('.mp-head');
-  if (!sub || !head) return;
-  head.style.bottom = sub.innerHTML.trim() && sub.offsetHeight > 0 ? `${104 + sub.offsetHeight + 6}px` : '';
+  el.querySelector('.mp-sub').innerHTML = '';
 }
 
 const zoomFactor = () => (g3 ? 1 + g3.globe.cam.zoom * 3 : ZOOMS[view.zoom] ?? 1);
@@ -359,14 +374,27 @@ export const NO_LEGEND = Object.freeze(['political']);
 function needsLegend() { return !g3 || !NO_LEGEND.includes(view.overlay) || !!reply?.locked; }
 
 function drawHead() {
-  const colours = C.store.static?.nationColour ?? [];
-  const head = el.querySelector('.mp-head');
+  const st = C.store.static ?? {};
+  const colours = st.nationColour ?? [];
   const o = overlayById(view.overlay);
-  if (reply?.id === 'prices' && !reply.locked) head.innerHTML = pricesHeader(reply, { goodName: goodRows().find((r) => r.id === reply.good)?.name });
-  else head.innerHTML = `${icon(o?.icon ?? 'map')}<b>${esc(o?.name ?? '')}</b>${reply?.locked ? lockChip(`not yet${o?.phase ? `: ${o.phase}` : ''}`) : ''}`;
-  // V3 shows no legend on the political map; data maps get a small one (the flat fallback map keeps it always)
-  el.querySelector('.mp-legend').innerHTML = needsLegend() ? legendHtml(reply, { nationColour: colours, top: legendTop() }) : '';
-  stackHead();
+  el.querySelector('.mp-head').innerHTML = '';
+  const host = el.querySelector('.mp-legend');
+  if (!needsLegend()) { host.innerHTML = ''; return; }
+  const live = reply && !reply.locked && reply.id === view.overlay ? reply : reply?.locked ? reply : null;
+  const entries = live && !live.locked ? legendEntries(live) : [];
+  const gLabel = view.good != null ? goodName(C?.tables, view.good) : view.good;
+  const nIds = st.ids?.nations ?? [];
+  // keep the list's scroll and focus across the weekly redraw
+  const keep = host.querySelector('.lc')?.scrollTop ?? 0;
+  host.innerHTML = lensCardHtml(live, {
+    overlay: view.overlay, name: o?.name, icon: o?.icon, controls: controlsHtml(),
+    stateIds: st.ids?.states ?? [], stateNames: names(), stateNation: st.stateNation ?? [], nationIds: nIds, nationNames: nIds.map((_, n) => nationShort(n)),
+    me: meN(), tables: C.tables, good: view.good, goodName: gLabel, type: view.type, typeName: live?.typeName ?? null, nationColour: colours,
+    summary: live?.id === 'prices' ? pricesHeader(live, { goodName: gLabel }) : '',
+    key: entries.length ? keyHtml(live, entries, colours) : '', extra: live ? buildListHtml(live) : '',
+  });
+  const card = host.querySelector('.lc');
+  if (card) card.scrollTop = keep;
 }
 
 // ------------------------------------------------------------------ 3D map (maps with a geometry.json: Aurelith)
@@ -961,7 +989,7 @@ function openMenu(s, x, y) {
   };
   const good = view.overlay === 'prices' ? view.good : view.overlay === 'shortages' ? shortGood() : null;
   const hasUnrest = C.store.get('unrest') !== undefined;
-  const gName = good ? (C.tables?.goods?.rows?.find((r) => r.id === good)?.name ?? good) : null;
+  const gName = good ? goodName(C.tables, good) : null;
   menuEl = document.createElement('div');
   menuEl.className = 'mp-menu'; menuEl.setAttribute('role', 'menu');
   menuEl.style.left = `${Math.min(window.innerWidth - 250, x)}px`; menuEl.style.top = `${Math.min(window.innerHeight - 170, y)}px`;
@@ -1040,8 +1068,17 @@ export function mount(target, ctx) {
     const sv = e.target.closest('[data-svc]');
     if (sv) { followSaved = null; view.service = sv.dataset.svc; setOverlay('freight'); return; }
     if (e.target.closest('[data-idle]')) { followSaved = null; view.idleOnly = !view.idleOnly; setOverlay('industry'); return; }
-    const pf = e.target.closest('.mp-sub [data-prof]');
-    if (pf) { followSaved = null; view.prof = pf.dataset.prof || null; setOverlay(view.overlay); return; }
+    const why = e.target.closest('[data-lc-why]');
+    if (why) { ctx.why(why.dataset.lcWhy); return; }
+    if (e.target.closest('.lc button, .lc select, .lc a')) return;   // the card's own buttons (open, build, order) act at the shell
+    const row = e.target.closest('[data-lc-state]');
+    if (row) {
+      if (row.dataset.lcNation) { ctx.open('diplomacy', { nation: row.dataset.lcNation }); return; }
+      ctx.bus.emit('select', { type: 'state', id: row.dataset.lcState });
+      setSelected3(Number(row.dataset.s));
+      ctx.open('state', view.overlay === 'prices' ? { state: row.dataset.lcState, tab: 'prices', good: view.good } : { state: row.dataset.lcState });
+      return;
+    }
     if (g3?.suppress) return;   // the end of a drag, not a click
     const s = cellAt(e);
     if (s >= 0) {
@@ -1063,6 +1100,18 @@ export function mount(target, ctx) {
   const escKey = (e) => { if (e.key === 'Escape') { closeMenu(); if (openGroup) setPicker(false); } };
   const host = el;
   host.addEventListener('click', click);
+  // the card's pickers (a good, a profession) and its list: hovering a row lights its state on the map
+  const change = (e) => {
+    const g = e.target.closest('select[data-lc-good]');
+    if (g) { followSaved = null; view.good = g.value; setOverlay('prices'); return; }
+    const pf = e.target.closest('select[data-lc-prof]');
+    if (pf) { followSaved = null; view.prof = pf.value || null; setOverlay(view.overlay); }
+  };
+  const rowOver = (e) => { const r = e.target.closest?.('[data-lc-state]'); if (r && g3) setHover3(Number(r.dataset.s)); };
+  const rowOut = (e) => { if (e.target.closest?.('[data-lc-state]') && !e.relatedTarget?.closest?.('[data-lc-state]') && g3) setHover3(-1); };
+  const rowKey = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-lc-state]')) { e.preventDefault(); e.target.click(); } };
+  host.addEventListener('change', change); host.addEventListener('pointerover', rowOver); host.addEventListener('pointerout', rowOut); host.addEventListener('keydown', rowKey);
+  installActs(ctx);
   const picker = pickerEl();
   const pickClick = (e) => { if (e.target.closest('[data-grp], [data-ov]')) click(e); };   // the list only: never a map cell
   picker?.addEventListener('click', pickClick);
@@ -1070,7 +1119,8 @@ export function mount(target, ctx) {
   document.addEventListener('pointerdown', outside);
   document.addEventListener('keydown', escKey);
   offs = [
-    () => host.removeEventListener('click', click), () => picker?.removeEventListener('click', pickClick), () => setPicker(false),
+    () => host.removeEventListener('click', click), () => host.removeEventListener('change', change), () => host.removeEventListener('pointerover', rowOver),
+    () => host.removeEventListener('pointerout', rowOut), () => host.removeEventListener('keydown', rowKey), () => picker?.removeEventListener('click', pickClick), () => setPicker(false),
     ctx.bus.on('mapmodes', () => setPicker(!openGroup)), () => host.removeEventListener('contextmenu', ctxMenu),
     () => document.removeEventListener('pointerdown', outside), () => document.removeEventListener('keydown', escKey),
     ctx.bus.on('overlay', (p) => {
