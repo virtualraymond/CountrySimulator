@@ -34,6 +34,7 @@ async function world() {
   const sim = createSim({ tables, tablesHash: 'h', seed: 'audit-firms', startYear: 1836 });
   const w = sim.world;
   for (const bd of w.buildings) bd.loanIds = [];
+  w.nations.econ.fill(2);   // Interventionism: dividends neither lose nor create money here (law efficiency: dividend-split test)
   const reasons = [], alerts = [];
   const ctx = { world: w, tables, scratch: {}, date: { monthEnd: false }, reason: (r) => reasons.push(r), alert: (a) => alerts.push(a) };
   const idx = (id) => w.buildings.findIndex((b) => b.id === id);
