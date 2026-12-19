@@ -38,3 +38,14 @@ test('government +N counts every queued project, orders just sent included', () 
   const many = { queue: Array.from({ length: MAX_TILES + 2 }, () => ({ type: 'wagons', state: 't5_a0', size: 1 })), sites: [] };
   assert.match(conbarHtml({ tables }, many).split('data-kind="priv"')[0], /cb-m[^>]*>\+9</);
 });
+
+test('government pause is separate from opening the queue and reflects pending and settled orders', () => {
+  const strip = (q, pending) => conbarHtml({ tables }, q, [], pending);
+  assert.match(strip({}), /data-works-pause="1"[^]*Pause government construction<\/button>[^]*data-open="works"/);
+  assert.match(strip({}, true), /data-works-pause="0"[^]*Resume government construction[^]*Pauses next week/);
+  assert.doesNotMatch(strip({ paused: true }), /Pauses next week/);
+  assert.match(strip({ paused: true }, false), /data-works-pause="1"[^]*Resumes next week/);
+  const auto = strip({ paused: true, cashHold: true });
+  assert.match(auto, /Awaiting funds/);
+  assert.doesNotMatch(auto, /data-works-pause/);
+});

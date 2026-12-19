@@ -10,6 +10,7 @@ import { buildingIcon } from './goodcard.js';
 import { siteCancelButton, cancelSite } from '../kit/sitecancel.js';
 import { openBuildingAt } from '../kit/buildlink.js';
 import { directArgs } from '../kit/directbuild.js';
+import { pendingPause } from './conbar.js';
 import { morph } from './morph.js';
 import { pmsOf } from './bmodel.js';
 import { registerTip } from '../kit/tooltip.js';
@@ -512,10 +513,14 @@ function injectCss() {
 }
 
 // ---- the screen
-let root, ctx, view, data, request = 0, snapWeek = null, fetchedWeek;
+let offPause, root, ctx, view, data, request = 0, snapWeek = null, fetchedWeek;
 registerTip('wkgoods', () => (ctx && data ? goodsTipHtml(ctx.tables, data) : null));
 // patched in place, not rebuilt: rebuilding every icon each week made the panel flash (morph.js)
-function paint() { const y = root.scrollTop; morph(root, worksHtml(ctx, data, view)); root.scrollTop = y; }
+function paint() {
+  const y = root.scrollTop, paused = pendingPause();
+  morph(root, worksHtml(ctx, data, paused == null ? view : { ...view, pend: { ...view.pend, paused } }));
+  root.scrollTop = y;
+}
 
 async function refresh() {
   const token = ++request;
@@ -599,6 +604,9 @@ function click(e) {
 export function mount(target, context) {
   root = target; ctx = context; data = null; view = { busy: false }; fetchedWeek = undefined;
   injectCss();
+  offPause = ctx.bus?.on?.('command', c => {
+    if (c.kind === 'set_works_pause') paint();
+  });
   root.innerHTML = worksHtml(ctx, null, view);
   root.addEventListener('click', click);
   root.addEventListener('change', change);
@@ -634,4 +642,4 @@ export function update(snap, context) {
   // the queue changes once a week: fetch then, not on every snapshot
   if (snap?.week !== fetchedWeek) { fetchedWeek = snap?.week; refresh(); }
 }
-export function unmount() { request++; root?.removeEventListener('click', click); root?.removeEventListener('change', change); root = null; }
+export function unmount() { offPause?.(); request++; root?.removeEventListener('click', click); root?.removeEventListener('change', change); root = null; }

@@ -42,24 +42,26 @@ function rowHtml(tables, kind, sites, waiting = [], paused = null) {
     <span class="cb-s">${shown.length ? shown.map(([p, w]) => tileHtml(tables, p, w)).join('') : `<em>${kind === 'gov' ? 'Nothing queued' : 'Investors are building nothing'}</em>`}</span>
     ${kind === 'gov' && waiting.length
     ? `<span class="cb-m" title="${esc(`${waiting.length} project${waiting.length === 1 ? '' : 's'} queued${more ? `, ${more} not shown` : ''}`)}">+${num(waiting.length)}</span>`
-    : `<span class="cb-m" title="${more ? esc(`${more} more not shown`) : ''}">${more ? `+${num(more)}` : ''}</span>`}
-    ${kind === 'gov' ? pauseBtn(paused) : '<span></span>'}</div>`;
+    : `<span class="cb-m" title="${more ? esc(`${more} more not shown`) : ''}">${more ? `+${num(more)}` : ''}</span>`}</div>`;
 }
 
-/** pauseBtn(paused) -> the government row's pause / resume button (set_works_pause). */
-function pauseBtn(paused) {
-  if (paused === 'cash') return '<span title="Government construction resumes when the treasury is positive">Auto</span>';
-  const tip = paused ? 'Resume government construction' : 'Pause government construction: no new starts and no payments to its sites (they stall once their cash runs out)';
-  return `<button type="button" class="cb-p${paused ? ' on' : ''}" data-works-pause="${paused ? 0 : 1}" title="${esc(tip)}" aria-label="${esc(tip)}">${icon(paused ? 'play' : 'pause', { size: 14 })}</button>`;
+// Keep the action outside the queue link so pointer and keyboard activation do only one thing.
+function pauseBtn(q, pending) {
+  if (q.cashHold) return '<div class="cb-hold">Government construction paused · Awaiting funds</div>';
+  const paused = pending ?? !!q.paused;
+  const tip = paused ? 'Resume government starts and payments next week.'
+    : 'Stop new government starts and payments next week. Sites can use remaining funds. Progress is kept and private construction continues.';
+  const notice = paused !== !!q.paused ? `<div class="cb-hold" role="status">${paused ? 'Pauses' : 'Resumes'} next week</div>` : '';
+  return `<button type="button" class="cb-p${paused ? ' on' : ''}" data-works-pause="${paused ? 0 : 1}" title="${esc(tip)}">${icon(paused ? 'play' : 'pause', { size: 14, label: '' })}${paused ? 'Resume' : 'Pause'} government construction</button>${notice}`;
 }
 
 /** conbarHtml(ctx, q, sent) -> the strip; '' until the first reply. q is the worksQueue detail; sent: build orders not yet in it. */
-export function conbarHtml(ctx, q, sent = []) {
+export function conbarHtml(ctx, q, sent = [], pending = null) {
   if (!q) return '';
   const tables = ctx.tables, sites = q.sites ?? [];
   const gov = sites.filter(s => s.public);
   const priv = sites.filter(s => !s.public).sort((a, b) => (b.work ?? 0) - (a.work ?? 0));
-  return `<div class="cb" data-open="works" role="button" tabindex="0" aria-label="Construction queue">${rowHtml(tables, 'gov', gov, [...(q.queue ?? []), ...sent], q.cashHold ? 'cash' : q.paused)}${rowHtml(tables, 'priv', priv)}</div>`;
+  return `${pauseBtn(q, pending)}<div class="cb" data-open="works" role="button" tabindex="0" aria-label="Construction queue">${rowHtml(tables, 'gov', gov, [...(q.queue ?? []), ...sent], q.cashHold || (pending ?? q.paused))}${rowHtml(tables, 'priv', priv)}</div>`;
 }
 
 const CSS = `
@@ -67,8 +69,9 @@ const CSS = `
 .cb { display: grid; gap: 3px; padding: 5px 6px; cursor: pointer; font-variant-numeric: tabular-nums;
   background: linear-gradient(180deg, #3b4a59, #26313c); border-bottom: 2px solid var(--gold-lo) }
 .cb:hover { filter: brightness(1.12) }
-.cb-r { display: grid; grid-template-columns: 62px minmax(0, 1fr) 34px 26px; gap: 5px; align-items: center }
-.cb-p { width: 26px; height: 26px; min-height: 0; padding: 0; display: grid; place-items: center; border-radius: 50% }
+.cb-r { display: grid; grid-template-columns: 62px minmax(0, 1fr) 34px; gap: 5px; align-items: center }
+.cb-p { width: 100%; min-height: 30px; padding: 4px; display: flex; justify-content: center; align-items: center; gap: 5px; font-size: 13px; white-space: normal }
+.cb-hold { text-align: center; font-size: 12px; padding: 3px; color: var(--warn); background: #26313c }
 .cb-p.on { color: var(--warn); border-color: var(--warn) }
 .cb-r.pz .cb-k { color: var(--warn) } .cb-r.pz .cb-s { opacity: .55 }
 .cb-k, .cb-m { display: flex; align-items: center; justify-content: center; gap: 4px; height: 34px; border-radius: 3px;
@@ -94,10 +97,13 @@ function injectCss() {
 
 // ---- the slot
 let el = null, C = null, data = null, fetchedWeek, request = 0, offCmd = null;
+// The queue can open between a click and the next weekly snapshot.
+let pending = null;
+export function pendingPause() { return pending; }
 let sent = [];   // build orders sent since the reply was asked for: { type, state, size, sent: true, week }
-const paint = () => { if (el && C) morph(el, conbarHtml(C, data, sent)); };
+const paint = () => { if (el && C) morph(el, conbarHtml(C, data, sent, pending)); };
 const onCommand = (c) => {
-  if (c?.kind === 'set_works_pause' && data) { data = { ...data, paused: !!c.args?.paused }; paint(); return; }   // shown at once; the order runs next week
+  if (c?.kind === 'set_works_pause') { pending = !!c.args?.paused; paint(); return; }   // shown at once; the order runs next week
   if (c?.kind !== 'state_build' || !c.args?.type) return;
   sent.push({ front: c.args.front, type: c.args.type, state: c.args.state, size: c.args.size ?? 1, sent: true, week: fetchedWeek });
   paint();
@@ -130,6 +136,6 @@ export function mount(target, ctx) {
 export function update(snap, ctx) {
   if (!el) return;
   C = ctx;
-  if (snap?.week !== fetchedWeek) { fetchedWeek = snap?.week; refresh(); }
+  if (snap?.week !== fetchedWeek) { pending = null; fetchedWeek = snap?.week; refresh(); }
 }
-export function unmount() { request++; offCmd?.(); offCmd = null; sent = []; el?.removeEventListener('keydown', key); el?.removeEventListener('click', clickPause); if (el) el.innerHTML = ''; el = null; C = null; }
+export function unmount() { request++; pending = null; offCmd?.(); offCmd = null; sent = []; el?.removeEventListener('keydown', key); el?.removeEventListener('click', clickPause); if (el) el.innerHTML = ''; el = null; C = null; }
