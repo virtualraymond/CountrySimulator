@@ -8,8 +8,8 @@
 //   menuFor(hit, env) -> { title, icon, items: [{ label, icon, act, off? }] }   pure, tested (tests/ui-ctxmenu.test.js)
 //   act: { open: [screen, args] } | { pin: explainId } | { why: ref } | { watch: w } | { back: true } | { close: true }
 //   a good's menu follows Victoria 3's goods menu: actions, then its Tariffs (an import and an export strip, { tariff: dir, good }),
-//   then Produced in / Consumed in: "Expand <type>" builds one level at once in the best state (as every Build button,
-//   ui/kit/directbuild.js), and its count (your levels + levels coming) opens them. Pin / Unpin follows the Outliner;
+//   then Produced in / Consumed in: "Expand <type>" opens Construction on that type, where the player picks the state, and
+//   its count (your levels + levels coming) opens them. Pin / Unpin follows the Outliner;
 //   Add / Remove Consumption Tax sets the good's consumption duty (set_duty, dutiable goods only).
 //   env.watched(w) -> bool (optional) says whether a watch is in the Outliner now.
 //   installCtxMenu(ctx)                                                         browser only; returns uninstall()
@@ -19,7 +19,6 @@ import { usesRows } from '../screens/gmodel.js';
 import { siteModel } from '../screens/bmodel.js';
 import { tariffModel, levelControlHtml, LEVEL_STEPS } from '../screens/trade.js';
 import { isWatched, unwatch } from '../screens/watch.js';
-import { buildOne } from './directbuild.js';
 import { DUTY_GOODS, RATE, TAX } from '../../core/fiscal/consts.js';
 
 const nameIn = (tables, table, id) => tables?.[table]?.rows?.find((r) => r.id === id)?.name ?? null;
@@ -84,8 +83,8 @@ export function goodTypes(good, env, role) {
 }
 
 // Victoria 3's row: "Expand <type>" (builds one level now) and, on the right, your levels + levels coming, which open them.
-const typeRow = (t) => ({ label: `Expand ${t.name}`, icon: 'crane', type: t.type, name: t.name, count: `${t.levels}${t.coming ? `+${t.coming}` : ''}`,
-  dim: !t.locked && !t.levels && !t.coming, act: { build: t.type },
+const typeRow = (good, role) => (t) => ({ label: `Expand ${t.name}`, icon: 'crane', type: t.type, name: t.name, count: `${t.levels}${t.coming ? `+${t.coming}` : ''}`,
+  dim: !t.locked && !t.levels && !t.coming, act: { open: ['planner', { type: t.type, good, role }] },
   countAct: { open: [t.levels + t.coming > 0 ? 'building' : 'planner', { type: t.type }] },
   countTip: t.levels + t.coming > 0 ? `Your ${t.name}: ${t.levels} levels${t.coming ? `, ${t.coming} queued or under construction` : ''}. Open them` : `You have no ${t.name}: open Construction`,
   ...(t.locked ? { off: `needs ${(t.needs ?? []).join(', ') || 'a technology'}` } : {}) });
@@ -121,8 +120,8 @@ function goodItems(good, state, env) {
     it('Routes carrying it', 'wagon', { open: ['trade', { tab: 'routes', good }] }),
     it('Guarantee supply or ban exports', 'shield', { open: ['trade', { tab: 'overrides', good }] }),
     ...(tariffs ? [{ sep: true, title: 'Tariffs' }, { tariff: 'import', good }, { tariff: 'export', good }] : []),
-    ...(made.length ? [{ sep: true, title: 'Produced in' }, ...made.map(typeRow)] : []),
-    ...(used.length ? [{ sep: true, title: 'Consumed in' }, ...used.map(typeRow)] : []),
+    ...(made.length ? [{ sep: true, title: 'Produced in' }, ...made.map(typeRow(good, 'output'))] : []),
+    ...(used.length ? [{ sep: true, title: 'Consumed in' }, ...used.map(typeRow(good, 'input'))] : []),
   ].filter(Boolean) };
 }
 
@@ -287,7 +286,7 @@ export function installCtxMenu(ctx) {
         acts[i] = x.act;
         if (x.countAct) {   // an Expand row: the action on the left, the count (a link to the levels) on the right
           acts2[i] = x.countAct;
-          return `<div class="cm-x"><button type="button" role="menuitem" data-cm="${i}"${x.dim ? ' class="cm-dim"' : ''}${x.off ? ' disabled' : ''} title="${esc(x.off ? `${x.label}: ${x.off}` : `Build one level of ${x.name} now, in the best state for it`)}">${icon(x.icon, { size: 15 })}${esc(x.label)}${x.off ? `<small>${esc(x.off)}</small>` : ''}</button>`
+          return `<div class="cm-x"><button type="button" role="menuitem" data-cm="${i}"${x.dim ? ' class="cm-dim"' : ''}${x.off ? ' disabled' : ''} title="${esc(x.off ? `${x.label}: ${x.off}` : `Open Construction on ${x.name}: pick the state to build in`)}">${icon(x.icon, { size: 15 })}${esc(x.label)}${x.off ? `<small>${esc(x.off)}</small>` : ''}</button>`
             + `<button type="button" role="menuitem" class="cm-n" data-cm2="${i}" title="${esc(x.countTip ?? '')}">${esc(x.count)}</button></div>`;
         }
         const tip = x.off ?? x.tip ?? null;
@@ -347,16 +346,6 @@ export function installCtxMenu(ctx) {
     const b = e.target.closest?.('[data-cm]');
     if (!b || b.disabled) return;
     const act = acts[Number(b.dataset.cm)];
-    if (act?.build) {   // Expand: order one level now and keep the menu open with the result
-      b.disabled = true;
-      buildOne(ctx, act.build).then((r) => {
-        if (!box) return;
-        const nm = nameIn(ctx.tables, 'buildings', act.build) ?? words(act.build);
-        note = r.ok ? `Ordered: one level of ${nm} in ${nameIn(ctx.tables, 'states', r.state) ?? r.state}. It shows as +1 once the week runs.` : `${nm}: ${r.why ?? 'cannot be built now'}`;
-        render(shown);
-      }, () => { if (box) { note = 'The order could not be sent.'; render(shown); } });
-      return;
-    }
     if (act?.duty || act?.unwatch || act?.watch) {   // Consumption tax and Pin / Unpin: done here, the menu redraws to show the new state
       if (act.duty) { ctx.send({ kind: 'set_duty', args: act.duty }); note = `Submitted: consumption tax ${act.duty.rate > 0 ? `of ${Math.round(act.duty.rate * 100)}%` : 'removed'}. It applies when the next week runs.`; }
       else run(act);

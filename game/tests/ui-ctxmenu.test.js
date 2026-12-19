@@ -64,7 +64,7 @@ test('a profession, a law group, a technology, a nation, a plain screen', () => 
   assert.equal(menuFor({ open: 'laws', args: { group: 'trade' } }, env).title, 'Trade Policy');
   assert.ok(has(menuFor({ open: 'techtree', args: { tech: 'steam' } }, env), { open: ['techtree', { tech: 'steam' }] }));
   assert.ok(has(menuFor({ open: 'diplomacy', args: { nation: 'N1' } }, env), { open: ['diplomacy', { nation: 'N1' }] }));
-  assert.equal(label(menuFor({ open: 'money', args: { tab: 'budget' } }, env), { open: ['money', { tab: 'budget' }] }), 'Open Money');
+  assert.equal(label(menuFor({ open: 'money', args: { tab: 'budget' } }, env), { open: ['money', { tab: 'budget' }] }), 'Open Budget');
 });
 
 test('a number: explain, Why?, watch; a price number also names its good', () => {
@@ -128,8 +128,8 @@ test('a good, as Victoria 3: Information, Outliner, its two tariff strips, then 
   assert.deepEqual(heads, ['Tariffs', 'Produced in', 'Consumed in']);
   assert.deepEqual(m.items.filter((x) => x.tariff).map((x) => x.tariff), ['import', 'export']);
   const farm = m.items.find((x) => x.label === 'Expand Grain farm'), mill = m.items.find((x) => x.label === 'Expand Food industries'), brew = m.items.find((x) => x.label === 'Expand Brewery');
-  // Expand builds one level now; the count opens your levels (Construction when you have none)
-  assert.equal(farm.count, '4'); assert.deepEqual(farm.act, { build: 'farm' }); assert.deepEqual(farm.countAct, { open: ['building', { type: 'farm' }] });
+  // Expand opens Construction on the type (the player picks the state); the count opens your levels (Construction when you have none)
+  assert.equal(farm.count, '4'); assert.deepEqual(farm.act, { open: ['planner', { type: 'farm', good: 'grain', role: 'output' }] }); assert.deepEqual(farm.countAct, { open: ['building', { type: 'farm' }] });
   assert.equal(mill.count, '2');
   assert.equal(brew.count, '0'); assert.match(brew.off, /^needs /); assert.deepEqual(brew.countAct, { open: ['planner', { type: 'brew' }] });
   assert.ok(m.items.indexOf(mill) < m.items.indexOf(brew), 'open types before locked ones');
