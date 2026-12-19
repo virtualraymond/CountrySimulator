@@ -176,7 +176,7 @@ export function topbarHtml(m) {
   else {
     const k = F.fed < FED_FAMINE ? 'neg' : F.fed < FED_WARN ? 'warn' : null;
     const t = k ? tone(k, { icon: 'warning' }) : null;
-    food = ex(`fed:${F.state}`, `${t ? `<span class="${t.cls}">${icon('warning', { size: 12 })}` : '<span>'}${esc(pct(F.fed))}${k === 'neg' ? ' famine' : k === 'warn' ? ' short' : ''}</span>`);
+    food = ex(`fed:${F.state}`, `${t ? `<span class="${t.cls}">${icon('warning', { size: 12 })}` : '<span>'}${esc(pct(F.fed))} fed</span>`);   // "76% fed", not "76% short" (read as 76% missing); the tone and icon carry the warning
   }
   // Raymond 17 Dec: the famine number is the way in to the Famine tab (causes and relief per state), not a card
   small('population', { tab: 'famine' }, art('ui-food', 'grain', 'food', 20), food, 'Fed in your worst state: opens Population › Famine (why each state starves and what to do)');
