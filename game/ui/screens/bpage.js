@@ -17,7 +17,7 @@ import { ownerBar, meter } from '../kit/buildrow.js';
 import { histChart, seriesOf, bindHistCharts } from '../kit/histchart.js';
 import { CEILING } from '../../core/market/shortage.js';
 import { value, chip } from '../kit/chips.js';
-import { coverChip, weeksText } from '../kit/cover.js';
+import { weeksText } from '../kit/cover.js';
 import { tone } from '../kit/tone.js';
 import { goodName, stateName, priceId } from '../kit/pricetip.js';
 import { methodCostHtml, hiresHtml, rampNote } from '../kit/peasants.js';
@@ -110,8 +110,7 @@ const signPct = (v) => `${v >= 0 ? '+' : MINUS}${pct(Math.abs(v))}`;
 /** processHtml(store, tables, site, proc) -> Victoria 3's Process box: inputs (and wages, upkeep) on the left, an arrow, outputs on
  *  the right, each a good icon, its amount a week and its £ for the whole building, then its price against base as a signed % (as V3 shows it; hover or
  *  click explains the price); per-level amounts are in each row's hover. The weekly balance in the title, throughput at the foot.
- *  sv (the building detail's stockView): under each input its weeks on hand and the output it costs when short, under each
- *  output its unsold shelf in weeks and the ask it sets (design/markets-trade.md "Prices and stocks"). */
+ *  sv (the building detail's stockView): a line under the box when inputs bind; the stocks themselves are stockpileHtml's. */
 export function processHtml(store, tables, site, proc, sv = null) {
   if (!proc) return `<section class="bp-sec"><h3>${icon('gear-run', { size: 16 })}Process</h3><p class="na">${icon('info')}Family plots make food for the household: nothing is bought or sold.</p></section>`;
   const info = goodsInfo(store, tables, site), sid = site.stateId;
@@ -124,8 +123,7 @@ export function processHtml(store, tables, site, proc, sv = null) {
     const go = ` data-open="good" data-args="${esc(JSON.stringify({ good: x.good, state: sid }))}" title="${esc(tip)}"`;
     const d = ok(g.price) && ok(g.base) && g.base > 0 ? g.price / g.base - 1 : null;
     const mark = tone ? `<span class="bp-pm px-${tone}" data-explain="${esc(priceId(sid, x.good))}" tabindex="0" title="${esc(`${money(g.price)} each, ${d >= 0 ? '+' : MINUS}${pct(Math.abs(d))} against base. Click to see why.`)}">${d != null ? signPct(d) : '·'}</span>` : '';
-    return `<div class="bp-gl"><span class="bp-g"${go}>${icon(`g-${x.good}`, { size: 22, label: x.name })}<b>${esc(num1(x.qty))}</b></span><span class="n ${sign > 0 ? 'rt-up' : 'rt-down'}"${go}>${esc(money(x.value))}</span>${mark}</div>`
-      + stockLine(sv, x, sign, go);
+    return `<div class="bp-gl"><span class="bp-g"${go}>${icon(`g-${x.good}`, { size: 22, label: x.name })}<b>${esc(num1(x.qty))}</b></span><span class="n ${sign > 0 ? 'rt-up' : 'rt-down'}"${go}>${esc(money(x.value))}</span>${mark}</div>`;
   };
   const heads = ok(site.heads) ? site.heads : null, avg = heads > 0 ? proc.wages * 1000 / heads : null;   // £ a week per 1,000 workers, the game's wage unit
   const bal = proc.profit;
@@ -141,30 +139,38 @@ export function processHtml(store, tables, site, proc, sv = null) {
     + `</div></div>${shortHtml(sv, proc)}<p class="bp-thr" data-explain="buse:${esc(site.id)}" tabindex="0" title="What limits its output: input supply, staff and wear. Click to pin the breakdown.">${icon('gauge', { size: 14 })}Throughput <b>${esc(pct(Math.min(1, proc.throughput)))}</b> ⓘ</p></section>`;
 }
 
-/** stockLine(sv, x, sign, go) -> the stock line under a Process row: an input's weeks on hand (toned when under its weekly need,
- *  with the output that shortfall costs), an output's unsold shelf in weeks of output and the ask it sets against the normal
- *  price. Clicking it opens the good, where Build and Import act on it. '' without stock data. */
-export function stockLine(sv, x, sign, go = '') {
-  if (!sv) return '';
-  if (sign < 0) {
-    const s = sv.inputs?.find((y) => y.good === x.good);
-    if (!s) return '';
-    if (s.service) return '';
-    const cost = (1 - (s.fill ?? 1)) * (1 - (sv.floor ?? 0.5));
-    const tip = `Input stock ${num1(s.stock)} = ${weeksText(s.weeks)} of this week's need (${num1(s.need)} a week); buildings keep about four weeks.`
-      + `\nOutput = ${pct(sv.floor ?? 0.5)} + the rest × the scarcest input's stock over the week's need${cost > 0.0005 ? `: this one costs ${pct(cost)} of output` : ''}.\nClick: open its market to build or import more.`;
-    const t = cost > 0.0005 ? tone(s.fill < 0.5 ? 'neg' : 'warn', { icon: 'warning' }) : null;
-    return `<div class="bp-stk"${go.replace(/ title="[^"]*"/, '')} title="${esc(tip)}">${icon('crate', { size: 13 })}on hand ${coverChip(s.weeks)}`
-      + (t ? ` <span class="${t.cls}">${icon('warning', { size: 13 })}output ${MINUS}${esc(pct(cost))}</span>` : '') + `</div>`;
-  }
-  const s = sv.outputs?.find((y) => y.good === x.good);
-  if (!s || !ok(s.weeks)) return '';
-  const d = ok(s.ask) ? s.ask - 1 : null, glut = ok(d) && d < -0.1, scarce = ok(d) && d > 0.1;
-  const t = glut ? tone('warn', { icon: 'warning' }) : null;
-  const tip = `Unsold ${num1(s.held)} = ${weeksText(s.weeks)} of its normal output (${num1(s.normal)} a week); a normal shelf holds ${weeksText(s.cover)}.`
-    + `\nA fuller shelf asks less: it asks ${ok(s.ask) ? pct(s.ask) : '—'} of its normal price.${glut ? '\nUnsold goods are piling up: find buyers with an export route, or cut output.' : ''}\nClick: open its market.`;
-  return `<div class="bp-stk"${go.replace(/ title="[^"]*"/, '')} title="${esc(tip)}">${icon('crate', { size: 13 })}unsold <b class="num">${esc(weeksText(s.weeks))}</b>`
-    + (ok(d) && Math.abs(d) >= 0.005 ? ` · asks <span class="${t ? t.cls : 'num'}">${t ? icon('warning', { size: 13 }) : ''}${scarce ? ARROW.up : glut || d < 0 ? ARROW.down : ''}${esc(signPct(d))}</span>` : '') + `</div>`;
+/** stockpileHtml(tables, sv, sid) -> the building's Stockpile section (design/markets-trade.md "Prices and stocks"): one row per
+ *  good it holds, inputs first: units held, a bar whose gold mark is the normal level (inputs: the weeks a building keeps; outputs:
+ *  the good's normal cover), the weeks it holds, and what it does now: a short input costs output, an overfull shelf asks less.
+ *  A row opens the good at this state, where Build and Import act on it. '' without stock data. */
+export function stockpileHtml(tables, sv, sid) {
+  const ins = (sv?.inputs ?? []).filter((y) => !y.service && ok(y.weeks)), outs = (sv?.outputs ?? []).filter((y) => ok(y.weeks));
+  if (!ins.length && !outs.length) return '';
+  const floor = sv.floor ?? 0.5;
+  const row = (good, role, qty, weeks, normal, status, kind, tip) => {
+    const name = goodName(tables, good), w = Math.max(0, Math.min(1, weeks / (2 * normal)));
+    const go = ` data-open="good" data-args="${esc(JSON.stringify({ good, state: sid }))}"`;
+    return `<div class="bp-sk"${go} title="${esc(`${tip}\nClick: open ${name} here, to build or import more.`)}">${icon(`g-${good}`, { size: 22, label: name })}`
+      + `<span class="bp-skn">${esc(name)}<small>${role}</small> <b class="num">${esc(num1(qty))}</b></span>`
+      + `<span class="bp-skbar" aria-label="${esc(`${weeksText(weeks)} against a normal ${weeksText(normal)}`)}"><i class="${kind ? `tn-${kind}` : ''}" style="width:${(w * 100).toFixed(1)}%"></i><em></em></span>`
+      + `<span class="bp-skw num">${esc(weeksText(weeks))} <small>/ ${esc(weeksText(normal))}</small></span>`
+      + (status ? `<span class="bp-sks">${status}</span>` : '') + `</div>`;
+  };
+  const rows = ins.map((y) => {
+    const cost = (1 - (y.fill ?? 1)) * (1 - floor), kind = cost > 0.0005 ? (y.fill < 0.5 ? 'neg' : 'warn') : null;
+    const status = kind ? chip(kind, `short: output ${MINUS}${pct(cost)}`, { icon: 'warning' }) : '';
+    return row(y.good, 'input', y.stock, y.weeks, y.normal ?? 4, status, kind,
+      `Input stock: ${num1(y.stock)} = ${weeksText(y.weeks)} of this week's need (${num1(y.need)} a week). Buildings keep about ${weeksText(y.normal ?? 4)}.`
+      + `\nOutput = ${pct(floor)} + the rest × the scarcest input's stock over the week's need${cost > 0.0005 ? `: this one costs ${pct(cost)}` : ''}.`);
+  }).concat(outs.map((y) => {
+    const d = ok(y.ask) ? y.ask - 1 : null, glut = ok(d) && d < -0.05, low = ok(d) && d > 0.05;
+    const status = glut ? chip('warn', `piling up: asks ${MINUS}${pct(-d)}`, { icon: 'warning' }) : low ? chip('info', `low: asks +${pct(d)}`, { sign: ARROW.up }) : '';
+    return row(y.good, 'unsold', y.held, y.weeks, y.cover, status, glut ? 'warn' : null,
+      `Unsold: ${num1(y.held)} = ${weeksText(y.weeks)} of its normal output (${num1(y.normal)} a week); a normal shelf holds ${weeksText(y.cover)}.`
+      + `\nA fuller shelf asks less, an emptier one more: it asks ${ok(y.ask) ? pct(y.ask) : DASH} of its normal price.${glut ? '\nFind buyers (an export route) or cut output.' : ''}`);
+  }));
+  return `<section class="bp-sec bp-stock"><h3>${icon('crate', { size: 16 })}Stockpile</h3>`
+    + `<p class="bp-skh">Goods held here, in weeks of use or output; the gold mark is the normal level.</p>${rows.join('')}</section>`;
 }
 
 /** shortHtml(sv, proc) -> one line when inputs bind: output held to the input factor, naming the scarcest input. */
@@ -257,7 +263,7 @@ function infoTab(ctx) {
   const v = v3Figures(site, ctx.avg ?? productivityAverages(store));
   const hold = holdBackHtml(tables, store.lists.buildings[i], site.stateId, d, A, i, rec?.staffShort);
   return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, ownerWords, cash: A.bCash?.[i], proc, staff, bstaff: d.bstaff?.error ? null : d.bstaff })
-    + methodSlotsHtml(tables, site, rec) + processHtml(store, tables, site, proc, rec?.stockView) + hold;
+    + methodSlotsHtml(tables, site, rec) + processHtml(store, tables, site, proc, rec?.stockView) + stockpileHtml(tables, rec?.stockView, site.stateId) + hold;
 }
 
 export function tabHtml(tab, ctx) {
@@ -501,7 +507,16 @@ const CSS = `
 .bp .bp-gl .n { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; } .bp .bp-gl:hover { border-color: var(--gold-lo); }
 .bp .bp-cost { background: #0005; } .bp .bp-cost small { color: var(--dim); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bp .bp-balh { margin-left: auto; font: 13px var(--serif); font-variant: normal; color: var(--fg, #ddd); cursor: help; }
-.bp .bp-stk { display: flex; gap: 4px; align-items: center; padding: 0 6px 3px 30px; font-size: 11px; color: var(--ink-dim, #b9c2c9); cursor: pointer; }
+.bp .bp-sk { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(70px, 34%) auto; gap: 2px 8px; align-items: center; padding: 4px 6px; margin: 3px 0; background: linear-gradient(180deg, #2e3d4a, #1f2a33); border: 1px solid #ffffff1a; border-radius: 4px; cursor: pointer; }
+.bp .bp-sk:hover { border-color: var(--gold); }
+.bp .bp-skn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bp .bp-skn small { color: var(--ink-dim, #b9c2c9); margin-left: 4px; }
+.bp .bp-skbar { position: relative; height: 8px; background: #0e151b; border: 1px solid #ffffff22; border-radius: 4px; }
+.bp .bp-skbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #6f9fc4; }
+.bp .bp-skbar i.tn-warn { background: var(--warn, #d9a441); } .bp .bp-skbar i.tn-neg { background: var(--neg, #d9725f); }
+.bp .bp-skbar em { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; background: var(--gold); }
+.bp .bp-skw { white-space: nowrap; text-align: right; } .bp .bp-skw small { color: var(--ink-dim, #b9c2c9); }
+.bp .bp-sks { grid-column: 2 / -1; font-size: 12px; }
+.bp .bp-skh { margin: 0 0 4px; font-size: 12px; color: var(--ink-dim, #b9c2c9); }
 .bp .bp-short { margin: 4px 0 0; padding: 2px 6px; font-size: 12px; }
 .bp .bp-thr { margin: 0; padding: 2px 6px 4px; text-align: right; color: var(--gold); }
 .bp .bp-thr b { color: var(--gold-hi); }

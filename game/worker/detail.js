@@ -18,7 +18,7 @@ import { HOLDER } from '../core/money.js';
 import { MODE_IDS, MODE, legGraph, legCost, legCapacity, freightUnitsAt, goodFreight } from '../core/trade/legs.js';
 import { serviceIndex, nServicesOf } from '../core/services.js';
 import { RAIL_SERVICE } from '../core/trade/rail.js';
-import { recipeOf, recipeById, yieldOf, RETOOL_SHARE, MIN_THROUGHPUT } from '../core/production.js';
+import { recipeOf, recipeById, yieldOf, RETOOL_SHARE, MIN_THROUGHPUT, INPUT_WEEKS } from '../core/production.js';
 import { coverOf, etaOf, shelfPrice } from '../core/market/clearing.js';
 import { neverStored } from '../core/market/stocks.js';
 import { mixLock, stepOpen } from '../core/research/gates.js';
@@ -79,7 +79,7 @@ const buildingIdx = (w, x) => {
 
 /**
  * stockViewOf(tables, bd) -> what the building's stocks mean for the player (design/markets-trade.md "Prices and stocks"):
- *   inputs:  [{ good, service, stock, need, weeks, fill }] - goods slots: units in the input stock, this week's need at its
+ *   inputs:  [{ good, service, stock, need, weeks, normal, fill }] (normal: the weeks a building keeps, INPUT_WEEKS) - goods slots: units in the input stock, this week's need at its
  *            run, weeks on hand, the share of the need in stock (the input factor reads the lowest); service slots: the delivered share
  *   outputs: [{ good, held, normal, weeks, cover, ask }] - unsold units on the shelf, normal weekly output, weeks of it held,
  *            the good's normal cover, and the ask as a share of the normal price (the shelf-price formula)
@@ -94,7 +94,7 @@ export function stockViewOf(tables, bd) {
     if (!(x.perCap > 0)) return;
     if (x.item.kind !== 'good') { inputs.push({ good: svcs[x.item.idx]?.id, service: true, fill: bd.inFill?.[k] ?? 1 }); return; }
     const id = tables.goods.rows[x.item.idx].id, stock = bd.inStock?.[id] ?? 0, need = x.perCap * running;
-    inputs.push({ good: id, service: !!never[x.item.idx], stock, need, weeks: need > 0 ? stock / need : null, fill: need > 0 ? Math.min(1, stock / need) : 1 });
+    inputs.push({ good: id, service: !!never[x.item.idx], stock, need, weeks: need > 0 ? stock / need : null, normal: INPUT_WEEKS, fill: need > 0 ? Math.min(1, stock / need) : 1 });
   });
   for (const o of r.outputs) {
     if (o.item.kind !== 'good' || never[o.item.idx]) continue;
