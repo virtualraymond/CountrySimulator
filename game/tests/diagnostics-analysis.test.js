@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { shelfPrice, priceAfter } from '../core/market/curve.js';
 import { staffStep } from '../core/labour/market.js';
 import { lendingRoom } from '../core/finance/banks.js';
-import { compatible, pct } from '../tools/diagnostics/io.mjs';
+import { args, compatible, pct } from '../tools/diagnostics/io.mjs';
 import { violations, totals, differences, stability } from '../tools/diagnostics/analysis.mjs';
 import { forecasts,errors } from '../tools/diagnostics/returns.mjs';
 import { definitions } from '../tools/diagnostics/references.mjs';
@@ -71,5 +71,7 @@ test('shelf shock, restored orders, hiring recovery and credit exhaustion exerci
 test('reference reader preserves repeated definitions, ancestry, quoted comments and lines',()=>{
   const rows=[...definitions('group = {\\n rule = 2 # first\\n rule = "a#b" }\\n x = 3'.replaceAll('\\n','\n'))];
   assert.deepEqual(rows.map(r=>r.path),['group','group/rule','group/rule','x']);
+  assert.equal([...definitions('outer =\n{ inner = 2 }')][1].path,'outer/inner');
+  assert.throws(()=>args('invariants RUN',['--good','iron']),/Unknown option/);
   assert.equal(rows[2].value,'"a#b"');assert.equal(rows[1].line,2);
 });

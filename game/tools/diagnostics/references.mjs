@@ -5,14 +5,22 @@ import { join } from 'node:path';
 // triggers, modifiers, variables or executable engine code.
 export function* definitions(text) {
   const path=[];
+  let pending;
   for(const [n,line] of text.split(/\r?\n/).entries()){
     const parts=line.match(/"(?:\\.|[^"\\])*"|#.*|[{}=]|[^\s{}="#]+/g)??[];
     const comment=parts.at(-1)?.startsWith('#')?parts.pop().slice(1).trim():undefined;
+    if(pending&&parts.length){
+      const value=parts.shift();
+      yield {...pending,value};
+      if(value==='{')path.push(pending.key);
+      pending=null;
+    }
     for(let j=0;j<parts.length;j++){
       const key=parts[j];
       if(key==='}'){path.pop();continue}
       if(key==='{'){path.push('?');continue}
-      if(parts[j+1]!=='='||!parts[j+2])continue;
+      if(parts[j+1]!=='=')continue;
+      if(!parts[j+2]){pending={line:n+1,path:[...path,key].join('/'),key,comment};break}
       const value=parts[j+2];
       yield {line:n+1,path:[...path,key].join('/'),key,value,comment};
       if(value==='{')path.push(key);

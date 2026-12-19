@@ -8,12 +8,21 @@ import { createHash } from 'node:crypto';
 export const schema = 2;
 export const digest = data => createHash('sha256').update(data).digest('hex');
 export function args(usage, argv = process.argv.slice(2)) {
+  const name=usage.split(' ')[0];
+  const filters='nation state good building week';
+  const accepted={
+    observe:'profile scenario seed good state nation building',
+    compare:filters+' metric',convergence:filters+' dataset metric target tolerance',
+    explain:filters+' dataset','forecast-audit':filters+' dataset window',
+    invariants:'dataset',stress:'domain','v3-reference':'root'
+  }[name];
+  if(accepted==null)throw Error('Unknown command '+name);
   const options = {};
-  for (const key of 'help full json summary failures-only all all-fixtures'.split(' ')) options[key]={type:'boolean'};
-  for (const key of 'good state nation building week dataset profile scenario seed limit metric target tolerance window root domain system'.split(' ')) options[key]={type:'string'};
+  for (const key of ['help','full','json',...(name==='stress'?['all','all-fixtures']:name==='invariants'?['all']:[])]) options[key]={type:'boolean'};
+  for (const key of (accepted+' limit').split(' ')) options[key]={type:'string'};
   const {values:v,positionals:p}=parseArgs({args:argv, options, allowPositionals:true});
   if (v.help) {
-    console.log(usage+'\nReports: --full | --limit N | --json. Dataset filters: --week 1-13 --nation ID --state ID --good ID --building TYPE.');
+    console.log(usage+'\nOptions: '+Object.keys(options).map(k=>'--'+k).join(' '));
     process.exit(0);
   }
   if (v.week && !/^\d+(-\d+)?$/.test(v.week)) throw Error('Use --week N or N-M');
