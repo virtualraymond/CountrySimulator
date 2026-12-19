@@ -110,10 +110,10 @@ const rows = {
     soon('Dependants', 'Income +20% of the wage per level'), soon('Working adults', '−1% of the population per level'), soon('Dependants’ political participation', '+2% per level')],
   // Land Reform (V3 01_land_reform.txt; Homesteading is law_peasant_proprietorship)
   'land_reform.serfdom': [['Dues', 'Aristocrats receive 25% of plot output'], ['Subsistence income', '−25%'], ['Leaving the land', 'At most 0.2% of peasant workers each week'], ['Emancipation', 'Redemption dues of 12.5% for 20 years after repeal, total dues capped at 25%'],
-    ['Landowners', '+25% political strength'], soon('Peasant migration', 'Peasants cannot move to other states or emigrate'),
+    ['Landowners', '+25% political strength'], ['Peasant migration', 'Peasants cannot move to other states or emigrate'],
     soon('Subsistence land', 'Subsistence farms keep at least 75% of arable land'), soon('Subsistence jobs', 'Subsistence farms keep at least 50% of their jobs filled')],
   'land_reform.tenant_farmers': [['Rent', 'Aristocrats receive 15% of plot output'], ['Leaving the land', 'No weekly quota'],
-    ['Landowners', '+25% political strength'], soon('Peasant migration', 'Peasants cannot move to other states'), soon('Subsistence land', 'Subsistence farms keep at least 25% of arable land')],
+    ['Landowners', '+25% political strength'], ['Peasant migration', 'Peasants can emigrate but cannot move between states at home'], soon('Subsistence land', 'Subsistence farms keep at least 25% of arable land')],
   'land_reform.commercialized_agriculture': [['Plot dues', 'None except outstanding redemption dues'], ['Leaving the land', 'No weekly quota'],
     soon('Farm buyouts', 'Financial districts +75% likely to buy farms')],
   'land_reform.homesteading': [['Plot dues', 'None except outstanding redemption dues'], ['Leaving the land', 'No weekly quota'], ['Farmer support', 'Shifts toward Landowners and the Petite Bourgeoisie'],

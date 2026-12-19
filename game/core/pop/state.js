@@ -45,7 +45,6 @@ function ensureNations(world) {
   const N = world.dims.nNations, nat = world.nations;
   for (const [k, v] of Object.entries(POP.LAW_DEFAULTS)) if (!nat[k]) nat[k] = new Int8Array(N).fill(v);
   if (!nat.quarantine) nat.quarantine = new Uint8Array(N);
-  if (!nat.consent) nat.consent = new Uint8Array(N);
 }
 
 /** initPopShape(world, tables): world.pop (zero people), flows.pop, households.heads / adults, nation fields. */

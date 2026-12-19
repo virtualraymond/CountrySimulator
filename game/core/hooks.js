@@ -6,7 +6,7 @@
 // never moves money or goods (that stays in pay / payAcross / bankOp and the stock helpers at the call site).
 // Registered by (INDEX s.3): P5-budget runCap, noteIncome, noteBuy, reliefPerWorker, taxActPassed;
 // P5-politics outMult, offerMult, priceCap, tariffFactor, tariffMonth, confAdd, confSpeed, noteFailure, lendOpen,
-// premiumAdd, bondRefuse, investMult, hurdleAdd, privateInvest, lawWageFloor, budgetAct, pushLaws;
+// premiumAdd, bondRefuse, investMult, privateInvest, lawWageFloor, budgetAct, pushLaws;
 // P4-population rentCap; P6-paths onRegimeFall, mark, startCommission.
 
 /** Income bands for noteIncome (= P5-budget BAND: lower = wages and crews by state, upper = owners' payouts by nation). */
@@ -57,8 +57,6 @@ const DEFAULTS = Object.freeze({
   // ---- investment (core/finance/investment.js)
   /** investMult(world, n) -> multiplier of the owners' monthly commit cap of nation n (P5-politics). */
   investMult: () => 1,
-  /** hurdleAdd(world, n) -> points (yearly share) added to the investors' hurdle in n (P5-politics laws). */
-  hurdleAdd: () => 0,
   /** privateInvest(world, n) -> 0 stops private starts in n (Planned economy), 1 allows them (P5-politics). */
   privateInvest: () => 1,
   // ---- wage floors (called by P4-labour's updateWages)

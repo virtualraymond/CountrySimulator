@@ -309,7 +309,6 @@ registerHooks({
   premiumAdd: (world, n) => (NO(world) ? 0 : world.politics.premiumAdd[n]),
   bondRefuse: (world, n) => (NO(world) ? false : world.week < world.politics.bondRefuseUntil[n]),
   investMult: (world, n) => (NO(world) ? 1 : world.politics.investMult[n]),
-  hurdleAdd: (world, n) => (NO(world) ? 0 : FX.hurdleAdd[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
   privateInvest: (world, n) => (NO(world) ? 1 : FX.privateInvest[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
   /** lawWageFloor(world, s, p): the Basic basket per worker at last week's prices (households.basicCost[s]) x (1 + each
    *  institution's level x its law's wage target) (V3 building_minimum_wage_mult): Labor Rights at the Workplace Safety

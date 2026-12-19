@@ -10,6 +10,7 @@ import { payAcross } from '../trade/tariffs.js';
 import { OVERSEAS } from '../trade/overseas.js';
 import { ports, PORT_TYPE } from '../trade/legs.js';
 import { portLevelsOf } from './disease.js';
+import { canMigrate } from '../labour/landReform.js';
 import { prospects, homeProspects, mobility, chain, UNREACHABLE } from './migration.js';
 
 const MONTH_TO_WEEK = 12 / 52;
@@ -91,14 +92,13 @@ export function planOut(ctx, I, mf, LW, date, berth) {
   if (!plist.length || !M.nR || !(Pp.ref.handWage > 0)) return out;
   const Pr = (r, q) => regionProspects(world, tables, r, q, y);
   for (let s = 0; s < S; s++) {
-    const nn = nat[s], mv = world.nations.movement[nn];
-    if (mv === 0) continue;                                         // exit Banned
+    const nn = nat[s];
     const Ns = stateN(world, s);
     const own = plist.filter((pt) => nat[pt.t] === nn && LW[s * S + pt.t] < UNREACHABLE);
     if (!own.length) continue;
     for (let p = 0; p < P; p++) {
       const g = s * P + p, work = n[g * 3 + 1];
-      if (!(work > 0)) continue;
+      if (!(work > 0) || !canMigrate(world, tables, nn, p === M.co, true)) continue;
       const pHome = homeProspects(world, tables, I, s, p);
       if (!(pHome > 0)) continue;
       const u = I.u[g], m = mobility(world, tables, I, s, p);
@@ -113,7 +113,7 @@ export function planOut(ctx, I, mf, LW, date, berth) {
           for (const pt of own) {
             const sw = sailWeeks(world, tables, pt.t, r, pt.steam);
             if (sw < 0) continue;
-            const c = (LW[s * S + pt.t] + sw) * POP.LAW_MULT[mv] + POP.STRANGE_WEEKS + (mv === 1 ? POP.EXIT_WEEKS : 0);
+            const c = LW[s * S + pt.t] + sw + POP.STRANGE_WEEKS;
             const ch = chain(c, Pp.abroad[s * M.nR + r], Ns);
             const gap = pd / pHome - 1 - ch / 52;
             if (gap > 0 && (!best || gap > best.gap)) best = { r, pt, sw, gap, pDest: pd, cost: c, chain: ch };
@@ -128,7 +128,6 @@ export function planOut(ctx, I, mf, LW, date, berth) {
         const cash = Math.max(0, world.households.cash[g]);
         if (fare > 0 && Mv > cash / fare) { const k = cash / fare / Mv; for (let a = 0; a < 3; a++) take[a] *= k; }
         out.push({ kind: 'emig', s, p, g, r: best.r, t: best.pt.t, steam: best.pt.steam, take, xw, fare, n: nn,
-          taxWorker: mv === 1 ? POP.EXIT_WEEKS * I.wage[g] * MONTH_TO_WEEK : 0,
           gap: best.gap, pHome, pDest: best.pDest, cost: best.cost, chain: best.chain, land: 0 });
       }
     }
@@ -141,9 +140,9 @@ export function planOut(ctx, I, mf, LW, date, berth) {
 }
 
 /**
- * emigrate(ctx, e, take) -> emigrants. Money (s.10): exit tax HOUSEHOLDS -> TREASURY[n] (Taxed); fare -> the port
+ * emigrate(ctx, e, take) -> emigrants. Money (s.10): fare -> the port
  * state's port buildings pro rata capacity (sail port: CARRIER_SHARE of it -> OVERSEAS[r]); savings movers x (cash per
- * head - fare - tax per head) >= 0 -> OVERSEAS[r]. Memories abroad, abroad5, abroad10 += emigrants.
+ * head - fare) >= 0 -> OVERSEAS[r]. Memories abroad, abroad5, abroad10 += emigrants.
  */
 export function emigrate(ctx, e, take) {
   const { world, tables } = ctx;
@@ -154,8 +153,6 @@ export function emigrate(ctx, e, take) {
   const Mv = t[0] + t[1] + t[2];
   if (!(Mv > 0)) return 0;
   let left = cash0;
-  const tax = Math.min(left, e.taxWorker * t[1]);
-  if (tax > 0) { pay(world, HOLDER.HOUSEHOLDS, g, HOLDER.TREASURY, e.n, tax); left -= tax; }
   const fare = Math.min(left, Mv * e.fare);
   if (fare > 0) {
     const carrier = e.steam ? 0 : OVERSEAS.CARRIER_SHARE * fare, home = fare - carrier;
@@ -170,7 +167,7 @@ export function emigrate(ctx, e, take) {
     if (carrier > 0 && world.continent?.overseas) payAcross(ctx, HOLDER.HOUSEHOLDS, g, HOLDER.OVERSEAS, e.r, carrier);
     left -= fare;
   }
-  const savings = Math.min(left, Math.max(0, Mv * (cashHead - e.fare) - tax));
+  const savings = Math.min(left, Math.max(0, Mv * (cashHead - e.fare)));
   if (savings > 0 && world.continent?.overseas) payAcross(ctx, HOLDER.HOUSEHOLDS, g, HOLDER.OVERSEAS, e.r, savings);
   world.flows.pop[e.s * NCOL_FLOW + COL.EMIG] += Mv;
   const k = e.s * R + e.r;

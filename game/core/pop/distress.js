@@ -6,6 +6,7 @@
 // cash -> the region's purse (world.continent.overseas.purse, HOLDER.OVERSEAS) and the pop.distressCash counter.
 // Weekly counter: weekWatch(ctx) (called from vital.famineWeek). Monthly: month(ctx, mf) (called from migration.run).
 
+import { canMigrate } from '../labour/landReform.js';
 import { POP, COL, NCOL_FLOW } from './params.js';
 import { meta, groupN } from './state.js';
 import { takeOut, familyTake } from './move.js';
@@ -64,7 +65,7 @@ export function month(ctx, mf) {
   for (let s = 0; s < S; s++) {
     for (const p of groupsOf(M)) {
       const g = s * M.nP + p, work = Pp.n[g * 3 + 1];
-      if (!(work > 0)) continue;
+      if (!(work > 0) || !canMigrate(world, tables, world.states.nation[s], p === M.co, true)) continue;
       let scale = 0;
       if (Pp.subWeeks[g] >= DISTRESS.WEEKS) scale = clamp(1 - solOf(world, g) / DISTRESS.SUBSISTENCE, 0, 1);
       if (!(scale > 0)) continue;

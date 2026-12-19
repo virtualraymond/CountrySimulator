@@ -30,9 +30,6 @@ export const LEVERAGE_LAW = Object.freeze({ economic_system: [0.25, 0, 0, 0.25],
 export const MIRROR = Object.freeze(['econ', 'tariffLevel', 'standard', 'banking', 'hours', 'combination', 'poorRelief',
   'landReform', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'housing', 'healthSystem', 'bureaucracy', 'churchState']);
 
-/** Land Reform step -> the movement step the migration out-limit reads (nations.movement is derived from it, V3WAY s.2):
- * Serfdom 0 (tied to the land), Tenant Farmers 1 (internal passports), Commercialized Agriculture and Homesteading 2 (free movement). */
-export const MOVEMENT_OF = Object.freeze([0, 1, 2, 2]);
 
 /** Test-map default step per law group (s.4.1; lg 0-3 come from the P1-P3 fields). */
 export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 2, 0, 1, 1, 1, 0, 0, 2, 1]);   // Health System: none (V3 history); Bureaucracy: Appointed, Church and State: Freedom of Conscience (the commonest V3 start laws)
@@ -128,8 +125,8 @@ export const LAW = Object.freeze({ WINDOW_WEEKS: 52, RESERVE_RATIO: 1 / 3, PRESS
  *  Speech (its tech spread is research.js PRESS_SPREAD). Welfare's effects scale with the Social Security institution
  *  (fiscal/socialSecurity.js: relief share, reliefJobless = 1 - relief share / 2). */
 export const FX = Object.freeze({
+  privateInvest: [1, 1, 1, 0], stateBuild: [0.75, 0.25, 0.5, 0.9], privatize: [0, 1, 0, 0],
   loanRate: [1, 0.75, 1, 1],   // V3 01_economic_system.txt law_laissez_faire country_loan_interest_rate_mult = -0.25
-  hurdleAdd: [0.02, 0, 0, 0], privateInvest: [1, 1, 1, 0], stateBuild: [0.75, 0.25, 0.5, 0.9], privatize: [0, 1, 0, 0],
   hoursUnrest: [1, 1, 0.9], combUnrest: [1, 1, 0.7],
   pressUnrest: [0.5, 0.6, 1, 1.2], confSpeed: [0.75, 0.75, 1, 1.25],
   smokeWorks: [1.03, 1, 0.96],

@@ -3,6 +3,7 @@
 // over every exit (internal, cross-border, overseas: abroad.planOut), then the moves in dense order (state,
 // profession, destination). Internal passage is a cost in the decision only, never paid (DE12).
 
+import { canMigrate } from '../labour/landReform.js';
 import { POP, LOW_PROFS, RENT_PAYERS } from './params.js';
 import { meta, stateN } from './state.js';
 import { pinOf } from './inputs.js';
@@ -111,29 +112,23 @@ export function homeProspects(world, tables, I, s, p) {
   return Math.max(prospects(world, tables, I, s, p, plotHome(world, tables, s, p)), floor);
 }
 
-/** mobility(world, tables, I, s, p) -> m_p (cottagers: yeoman share at 0.5; Tied to the land: co / fm 0 unless consent). */
+/** mobility(world, tables, I, s, p) -> m_p (cottagers: yeoman share at 0.5). */
 export function mobility(world, tables, I, s, p) {
-  const M = meta(tables), c = M.prof[p], n = world.states.nation[s];
-  if ((p === M.co || p === M.fm) && world.nations.movement[n] === 0 && !world.nations.consent[n]) return 0;
+  const M = meta(tables), c = M.prof[p];
   if (p === M.co) { const y = I.yeomanShare[s]; return (1 - y) * c.m + y * (c.mYeoman ?? c.m); }
   return c.m;
 }
 
-/**
- * moveCost(world, s, t, LW) -> { weeks, cross, banned }: passage x law multiplier + border 13 + exit fee 8 (Taxed);
- * exit Banned (movement step 0) -> banned for moves to another nation (R8).
- */
+/** Route cost in weeks of pay. Land Reform affects eligibility, never the fare. */
 export function moveCost(world, s, t, LW) {
   const S = world.dims.nStates, nat = world.states.nation;
   const pass = LW[s * S + t];
   if (pass >= BIG) return { weeks: BIG, cross: false, banned: true };
-  const mv = world.nations.movement[nat[s]];
   const cross = nat[s] !== nat[t];
-  let w = pass * POP.LAW_MULT[mv];
+  let w = pass;
   if (cross) {
-    if (mv === 0) return { weeks: BIG, cross, banned: true };
     // Freedom of movement (consts.js PRINCIPLES): no border time between members of one bloc (wide); into a member's state it shrinks by 1 + attraction
-    const border = POP.BORDER_WEEKS + (mv === 1 ? POP.EXIT_WEEKS : 0);
+    const border = POP.BORDER_WEEKS;
     w += world.diplo?.blocs?.length ? (principleFx(world, nat[t], 'wide') > 0 && sameBloc(world, nat[s], nat[t]) ? 0 : border / (1 + principleFx(world, nat[t], 'attract'))) : border;
   }
   return { weeks: w, cross, banned: false };
@@ -173,9 +168,10 @@ export function plan(ctx, I, mf, LW) {
   for (let s = 0; s < S; s++) {
     const Ns = stateN(world, s);
     let mcDone = false;
+    const local = canMigrate(world, tables, nat[s], true, false), foreign = canMigrate(world, tables, nat[s], true, true);
     for (let p = 0; p < P; p++) {
       const g = s * P + p, o = g * 3, work = n[o + 1];
-      if (!(work > 0)) continue;
+      if (!(work > 0) || (p === M.co && !local && !foreign)) continue;
       const pHome = homeProspects(world, tables, I, s, p);
       if (!(pHome > 0)) continue;
       const u = I.u[g], m = mobility(world, tables, I, s, p);
@@ -200,7 +196,7 @@ export function plan(ctx, I, mf, LW) {
         if (cl.land && M.co >= 0) opts.push({ q: M.co, land: true });
         opts.sort((a, b) => a.q - b.q || (a.land ? 1 : 0) - (b.land ? 1 : 0));
         const oCol = opts.map((op) => (op.land ? P : op.q));
-        const bt = bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol);
+        const bt = bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol, p === M.co && !local ? mcX : null);
         if (bt < 0) continue;
         const bk = BEST.k;
         const best = { t: bt, q: opts[bk].q, land: opts[bk].land, gap: BEST.gap, pDest: BEST.pd, cost: mcW[bt], chain: mcCh[bt], cross: mcX[bt] === 1 };
@@ -224,11 +220,11 @@ export function plan(ctx, I, mf, LW) {
  * first months of a game); the same comparisons in the same order.
  */
 const BEST = { k: -1, gap: 0, pd: 0 };
-function bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol) {
+function bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol, crossOnly) {
   let bt = -1, bk = -1, bg = 0, bp = 0;
   const nO = oCol.length;
   for (let t = 0; t < S; t++) {
-    if (t === s || !mcOk[t]) continue;
+    if (t === s || !mcOk[t] || (crossOnly && !crossOnly[t])) continue;
     const ch = mcCh[t], base = t * (P + 1);
     for (let k = 0; k < nO; k++) {
       const pd = Pd[base + oCol[k]];
@@ -244,9 +240,13 @@ function bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol) {
 /** Destination key of an exit for the dense order and the reason memory (states 0..S-1, regions S + r). */
 const destKey = (S, e) => (e.kind === 'move' ? e.t : S + e.r);
 
+/** Shared monthly allowance for ordinary migration. Freedom of Movement increases it. */
+export function moveLimit(world, s, population, mf = 1) {
+  return POP.R_W * (mf * 52 / 12) * population * (1 + principleFx(world, world.states.nation[s], 'quota'));
+}
+
 /**
- * run(ctx, exits, mf, date): memoryless monthly out-limit and in-limit per state (R_W x weeks in the month x N_s x LAW_OUT[movement
- * law]; over -> every exit of s scaled by one factor; reason 'cap' on change), then the moves in dense order (state,
+ * run(ctx, exits, mf, date): apply the state's allowance, then the moves in dense order (state,
  * profession, destination). Internal ties += movers. Writes the migrate reasons.
  */
 export function run(ctx, exits, mf, date) {
@@ -257,8 +257,7 @@ export function run(ctx, exits, mf, date) {
   const scale = new Float64Array(S).fill(1);
   for (let s = 0; s < S; s++) {
     const N = stateN(world, s);
-    const mv = world.nations.movement?.[world.states.nation[s]] ?? POP.LAW_DEFAULTS.movement;
-    const capM = POP.R_W * (mf * 52 / 12) * N * POP.LAW_OUT[mv] * (1 + principleFx(world, world.states.nation[s], 'quota'));   // x Freedom of movement (state_migration_quota_mult)
+    const capM = moveLimit(world, s, N, mf);
     if (tot[s] > 0) scale[s] = Math.min(1, capM / tot[s]);
     const was = Pp.outNoted[s] < 1, now = tot[s] > 0 && scale[s] < 1;
     if (was !== now) {

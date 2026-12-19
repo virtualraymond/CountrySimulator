@@ -705,10 +705,6 @@ export function createPage() {
     if (args.kind === 'subsidy') { subWant = { id: rb.id, on: args.on }; draw(); }
   };
   const buyHeld = () => {
-  const downsize = () => {
-    const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
-    ctx.send({ kind: 'downsize', args: { building: rb.id, buildingName: typeName(ctx.tables, rb.type) } });
-  };
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
     const bname = typeName(ctx.tables, rb.type);
     ctx.send({ kind: 'buy_held', args: { building: rb.id, buildingName: bname } });
@@ -718,13 +714,16 @@ export function createPage() {
     const bname = typeName(ctx.tables, rb.type);
     ctx.send({ kind: 'set_idle', args: { building: rb.id, op, buildingName: bname } });
   };
+  const downsize = () => {
+    const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
+    ctx.send({ kind: 'downsize', args: { building: rb.id, buildingName: typeName(ctx.tables, rb.type) } });
+  };
   const switchMethod = (btn) => {
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
     const method = btn.dataset.setMethod, name = btn.dataset.methodName, c = (rec?.methods?.groups?.flatMap((g) => g.cards) ?? rec?.methods?.cards)?.find((x) => x.id === method || x.send === method), bname = typeName(ctx.tables, rb.type);
     const go = () => { pending = c?.mix ?? method; ctx.send({ kind: 'set_method', args: { building: rb.id, method, methodName: name, buildingName: bname } }); hideCard(); draw(); };
     go();
   };
-    const dz = t.closest('[data-downsize]'); if (dz && !dz.disabled) { downsize(); return; }
 
   const click = (e) => {
     const t = e.target;
@@ -737,6 +736,7 @@ export function createPage() {
       return;
     }
     const ng = t.closest('[data-nudge],[data-nudge-cancel]'); if (ng) { nudge(ng); return; }
+    const bh = t.closest('[data-buy-held]'); if (bh) { buyHeld(); return; }
     const nz = t.closest('[data-nationalize]');
     if (nz) {
       const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
@@ -744,8 +744,8 @@ export function createPage() {
       ctx.send({ kind: 'nationalize', args: { building: rb.id, levels, paid: nz.dataset.nationalize !== 'unpaid', buildingName: typeName(ctx.tables, rb.type) } });
       return;
     }
-    const bh = t.closest('[data-buy-held]'); if (bh) { buyHeld(); return; }
     const sm = t.closest('[data-set-method]'); if (sm) { switchMethod(sm); return; }
+    const dz = t.closest('[data-downsize]'); if (dz && !dz.disabled) { downsize(); return; }
     const si = t.closest('[data-set-idle]'); if (si && !si.disabled) { setIdle(si.dataset.setIdle); return; }
     const js = t.closest('[data-jump-sect]'); if (js) { UI.compare = true; draw(); return; }
     const row = t.closest('.cp[data-card]');

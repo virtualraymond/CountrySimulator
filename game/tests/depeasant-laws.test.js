@@ -1,5 +1,5 @@
 // Depeasanting, politics / AI / investment / population part (docs DEPEASANTING.md s.5, 7, 8): the Land Reform law group,
-// the migration out-limit mapped from it, farm levels taking plot land, the investment hurdle gap on land buildings and
+// peasant migration, farm levels taking plot land, the investment hurdle gap on land buildings and
 // distress emigration (heads and cash conserved). Small direct checks, no long runs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,10 +10,11 @@ import { moneyTotal } from '../core/money.js';
 import { fullArable } from './fixtures/full-arable.js';
 import { refreshLand } from '../core/labour/plots.js';
 import { freeArable, plotLevelStaff } from '../core/map/land.js';
-import { LG_IDS, NLG, L, MOVEMENT_OF } from '../core/politics/consts.js';
+import { LG_IDS, NLG, L } from '../core/politics/consts.js';
 import { lawInfo, lawRow, writeMirror } from '../core/politics/laws.js';
 import * as inv from '../core/finance/investment.js';
-import { POP } from '../core/pop/params.js';
+import { canMigrate } from '../core/labour/landReform.js';
+import { moveLimit } from '../core/pop/migration.js';
 import { syncTotals, meta } from '../core/pop/state.js';
 import { weekWatch, month as distressMonth, DISTRESS } from '../core/pop/distress.js';
 import { solOf } from '../core/people.js';
@@ -55,13 +56,21 @@ test('Land Reform replaces land_tenure and movement: 19 groups, four steps in or
   }
 });
 
-test('migration out-limit maps from Land Reform: Serfdom tied (x0.25), Tenant Farmers passports (x0.5), the rest free (x1)', () => {
-  assert.deepEqual([...MOVEMENT_OF], [0, 1, 2, 2]);
-  const sim = createSim({ tables: AUR, seed: 'dl', startYear: 1836 });
-  const w = sim.world, n = AUR.nations.index.get('ulith');
-  const out = [];
-  for (const step of [0, 1, 2, 3]) { writeMirror(w, n, L.LAND_REFORM, step); out.push(POP.LAW_OUT[w.nations.movement[n]]); }
-  assert.deepEqual(out, [0.25, 0.5, 1, 1]);
+test('Land Reform restricts peasant destinations without shrinking the state allowance', () => {
+  const { world: w } = createSim({ tables: AUR, seed: 'dl', startYear: 1836 });
+  for (let n = 0; n < w.dims.nNations; n++) {
+    const s = w.states.nation.indexOf(n);
+    if (s < 0) continue;
+    const limit = moveLimit(w, s, 10000);
+    for (const step of [0, 1, 2, 3]) {
+      writeMirror(w, n, L.LAND_REFORM, step);
+      assert.equal(moveLimit(w, s, 10000), limit);
+      for (const abroad of [false, true]) {
+        assert.ok(canMigrate(w, AUR, n, false, abroad));
+        assert.equal(canMigrate(w, AUR, n, true, abroad), abroad ? step !== 0 : step >= 2);
+      }
+    }
+  }
 });
 
 test('arable land (V3): a farm level takes peasant plot land under every Land Reform law; no room past the arable pool', () => {

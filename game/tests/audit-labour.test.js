@@ -611,6 +611,21 @@ test('migration (internal): rate = 0.02 x net gap x mf of the mobile; the flow f
   assert.equal(back.length, 0);
 });
 
+test('a peasant chooses the best legal destination while a laborer can move under every land law', () => {
+  const sim = popSim({ 't5_a2:cottagers': [0, 1000, 0], 't5_a2:hands': [0, 1000, 0] });
+  const ctx = ctxOf(sim, 3), w = sim.world, LW = landWeeks(w, T5), M = meta(T5);
+  const I = inputs(ctx, { t5_a2: 100, t5_a1: 300, t5_b3: 200 });
+  const home = S('t5_a2'), n = w.states.nation[home];
+  I.wage[home * M.nP + M.co] = 100;
+  I.u[home * M.nP + M.co] = 1;
+  for (const step of [0, 1, 2, 3]) {
+    w.nations.landReform[n] = step;
+    const exits = migPlan(ctx, I, MF4, LW);
+    assert.equal(exits.find(e => e.p === M.ha)?.t, S('t5_a1'));
+    assert.equal(exits.find(e => e.p === M.co)?.t, [undefined, S('t5_b3'), S('t5_a1'), S('t5_a1')][step]);
+  }
+});
+
 test('migration: a peasant job draws only where plots have free jobs; arrivals as peasants are capped at them; the jobless may take them', () => {
   const s0 = popSim({ 't5_a0:cottagers': [0, 1000, 0], 't5_a0:hands': [0, 1000, 0], 't5_b4:gentry': [0, 1e6, 0] });
   const ctx = ctxOf(s0, 3), w = s0.world, LW = landWeeks(w, T5), M = meta(T5), a0 = S('t5_a0'), a2 = S('t5_a2');
@@ -647,7 +662,7 @@ test('M4: home prospects = wage x employed share + plot income x plot share: plo
   assert.ok(flowOf(inputs(ctx, base, { t5_a0: 0.4 })) > ref * 1.5);
 });
 
-test('migration (cross-border): border 13 weeks, the destination\'s immigration factor (Passports 0.6); monthly out-limit R_W x weeks x N x law factor; in-limit less 5% of the destination\'s unemployed a week', () => {
+test('migration (cross-border): border 13 weeks, the destination\'s immigration factor (Passports 0.6); monthly out-limit R_W x weeks x N; in-limit less 5% of the destination\'s unemployed a week', () => {
   const s0 = popSim({ 't5_a2:hands': [0, 1000, 0] });
   const ctx = ctxOf(s0, 3), w = s0.world, LW = landWeeks(w, T5), a2 = S('t5_a2'), b3 = S('t5_b3');
   const mc = moveCost(w, a2, b3, LW);
@@ -658,34 +673,26 @@ test('migration (cross-border): border 13 weeks, the destination\'s immigration 
   assert.equal(ex.length, 1); assert.equal(ex[0].t, b3);
   const gap = (par(b3) * 300) / (par(a2) * 100) - 1 - mc.weeks / 52;
   near(ex[0].xw, Math.min(1, POP.MIG_K * gap * POP.IMM_LAW[w.nations.immigration[w.states.nation[b3]]] * MF4) * 1000, 1e-9);
-  // caps: a huge gap moves everyone in the plan; run() moves at most R_W x weeks x N x LAW_OUT of the state's people this month
+  // caps: a huge gap moves everyone in the plan; run() moves at most R_W x weeks x N of the state's people this month
   // in-limit (Victoria 3 "from or to a state", less 5% of the target's unemployed a week): with the destination's
-  // unemployed at R_W x N / U_IN nobody may move in
-  const big0 = migPlan(ctx, inputs(ctx, { t5_a0: 1, t5_a1: 1, t5_a2: 1, t5_b3: 1e6, t5_b4: 1 }), MF4, LW).filter((e) => e.s === a2);
-  const jl = w.households.jobless[b3], N0 = stateN(w, a2);
-  let meanN = 0;
-  for (let t = 0; t < w.dims.nStates; t++) meanN += stateN(w, t) / w.dims.nStates;
-  w.households.jobless[b3] = POP.R_W * meanN / POP.U_IN;
-  migRun(ctx, big0, MF4, ctx.date);
+  // unemployed at R_W x the mean state's people / U_IN nobody may move in
+  const meanOf = () => { let m = 0; for (let t = 0; t < w.dims.nStates; t++) m += stateN(w, t) / w.dims.nStates; return m; };
+  const N0 = stateN(w, a2);
+  w.households.jobless[b3] = POP.R_W * meanOf() / POP.U_IN;
+  migRun(ctx, migPlan(ctx, inputs(ctx, { t5_a0: 1, t5_a1: 1, t5_a2: 1, t5_b3: 1e6, t5_b4: 1 }), MF4, LW).filter((e) => e.s === a2), MF4, ctx.date);
   near(N0 - stateN(w, a2), 0, 1e-9);
-  w.households.jobless.fill(0);   // the out-limit alone below: the destination has no unemployed
-  void jl;
+  w.households.jobless.fill(0);   // the out-limit below: the destination has no unemployed
   const big = migPlan(ctx, inputs(ctx, { t5_a0: 1, t5_a1: 1, t5_a2: 1, t5_b3: 1e6, t5_b4: 1 }), MF4, LW).filter((e) => e.s === a2);
   const N = stateN(w, a2);
   migRun(ctx, big, MF4, ctx.date);
-  const lawOut = POP.LAW_OUT[w.nations.movement[w.states.nation[a2]]];
-  let mN = 0;
-  for (let t = 0; t < w.dims.nStates; t++) mN += stateN(w, t) / w.dims.nStates;
-  const lim = Math.min(POP.R_W * (MF4 * 52 / 12) * N * lawOut, POP.R_W * (MF4 * 52 / 12) * mN);   // out-limit, or the in-limit of b3 (no unemployed) when lower
+  const lim = Math.min(POP.R_W * (MF4 * 52 / 12) * N, POP.R_W * (MF4 * 52 / 12) * meanOf());   // out-limit, or b3's in-limit when lower
   assert.ok(N - stateN(w, a2) <= lim + 1e-9);
   near(N - stateN(w, a2), lim, 1e-9);
   assert.ok(w.pop.outNoted[a2] < 1, 'capped tag set');
   // memoryless: nothing about earlier months changes the limit (a second run next month moves the same share again)
   const N2 = stateN(w, a2);
   migRun(ctx, migPlan(ctx, inputs(ctx, { t5_a0: 1, t5_a1: 1, t5_a2: 1, t5_b3: 1e6, t5_b4: 1 }), MF4, LW).filter((e) => e.s === a2), MF4, ctx.date);
-  let mN2 = 0;
-  for (let t = 0; t < w.dims.nStates; t++) mN2 += stateN(w, t) / w.dims.nStates;
-  near(N2 - stateN(w, a2), Math.min(POP.R_W * (MF4 * 52 / 12) * N2 * lawOut, POP.R_W * (MF4 * 52 / 12) * mN2), 1e-9);
+  near(N2 - stateN(w, a2), Math.min(POP.R_W * (MF4 * 52 / 12) * N2, POP.R_W * (MF4 * 52 / 12) * meanOf()), 1e-9);
 });
 
 void KEEP;

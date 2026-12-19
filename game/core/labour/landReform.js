@@ -14,6 +14,13 @@ export const DUES_CAP = 0.25;
 export const STEP_IDS = Object.freeze(['serfdom', 'tenant_farmers', 'commercialized_agriculture', 'homesteading']);
 const LEGACY_ID = Object.freeze({ bonded_tenancy: 0, estates_enclosure: 1, common_land: 1, settlers_grants: 3 });
 
+/** V3 01_land_reform.txt restricts peasant migration, separately from hiring off a plot.
+ * Interstate moves inside a nation are internal. Foreign and overseas moves are mass migration. */
+export function canMigrate(world, tables, n, peasant, international) {
+  if (!peasant) return true;
+  return stepOf(world, tables, n) >= (international ? 1 : 2);
+}
+
 /** stepOf(world, tables, n) -> land reform step index 0..3 of nation n, or 2 (no dues) when no law says. */
 export function stepOf(world, tables, n) {
   const nat = world.nations, P = world.politics;

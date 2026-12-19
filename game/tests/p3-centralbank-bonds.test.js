@@ -127,6 +127,28 @@ function bondWorld() {
   return s;
 }
 
+test('debt service triggers once per crisis and can relapse within a year', () => {
+  const { world, ctx } = bondWorld(), nat = world.nations;
+  world.buildings.push({ state: 0, cash: 0, acct: { revenue: 10, inputs: 0 } });
+  nat.treasury[0] = -100;
+  nat.ownersCash[0] = 2000;
+  at(ctx, 1); bonds.weekly(ctx);
+  assert.equal(nat.debt[0], 100);
+  nat.treasury[0] = 100;
+  nat.tariffWeek = new Float64Array(2);
+  function check(week, revenue) {
+    at(ctx, week);
+    assert.equal(ctx.date.monthEnd, true);
+    nat.tariffWeek[0] = nat.revAvg[0] = revenue;
+    bonds.weekly(ctx);
+    return world.credit.defaults.length;
+  }
+  assert.equal(check(3, 0.1), 1);
+  assert.equal(check(7, 0.1), 1);
+  assert.equal(check(12, 5), 1);
+  assert.equal(check(16, 0.1), 2);
+});
+
 test('bonds: a deficit is sold to the owners pool (15% of its cash) at bank rate + premium; money conserved (money s.12)', () => {
   const { world, ctx, reasons } = bondWorld();
   // owner answer K (a), 16 Dec 2026: the credit limit is hard (0.5 x output); value added 10 a week gives it room (260)
