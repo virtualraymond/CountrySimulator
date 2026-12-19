@@ -2,7 +2,7 @@
 // HOW BIG the gap is in units the player acts in, and two or three ranked orders (cost, time to work, side effect). Read-only on the world.
 //
 //   famineTriage(env) -> [{ state, name, hungry, short, need, got, plot, out, priceX, fed, fedThen, share, good, goodName,
-//                           cause: 'lag'|'afford'|'outbid'|'stores'|'supply'|'plots', code, text, notes: [string], best, also: [lever] }]
+//                           cause: 'lag'|'afford'|'outbid'|'stores'|'granary'|'supply'|'plots', code, text, notes: [string], best, also: [lever] }]
 //   lever = { kind, label, state, good, cmd: { kind, args } | null, cost, time, side, note?, type?, size? }
 //     cmd is the command the UI sends (ctx.send(cmd)), so a test can send the same one through the host.
 //   env = { sim, me, hhBuy?, hist?, roomOf?(state index, type) -> levels (tests: the test rows have no level limit) }; sorted by hungry (thousands of people) descending; player's states only.
@@ -16,6 +16,7 @@
 //   P afford   stapleOrd < 80% of stapleNeed while what was ordered was mostly filled (stapleGot ≥ 90% of stapleQ), and the price is
 //              not both dear (≥ 1.5× base) and short of supply (that is P2: supply, below).   -> works programme, cut the head tax
 //   B2 stores  households got < 95% of the staple (markets.hhFill) and the player's store order (nations.storeOrders) is ≥ a quarter of the gap -> store order to 0
+//   B3 granary hhFill < 95% and the state's own store (stocks.store) holds ≥ a quarter of the gap -> release order (qtyWeek < 0) of the gap a week
 //   B1 outbid  hhFill < 95%, the price at the ceiling (markets.band) and the market's fill (markets.fill) ≥ 10 points above hhFill -> Laws / Guarantee
 //   A supply   hhFill < 95% (else the hungry are on plots: C), split by the first that holds:
 //     A2  routes (trade.routes) out of the state with flow: to another nation or a region (Ban export), to a state of the player (close the leg,
@@ -181,6 +182,15 @@ export function famineTriage(env) {
       fin('stores', 'B2', `your stores take ${num(so.qtyWeek)} ${gName} a week here; households get ${pct(hhFill)} of what they ordered`,
         [lever('store', `Stop the ${gName} store order in ${name} (${num(so.qtyWeek)} a week)`, { kind: 'set_store_order', args: { state: sid, good: goodRow.id, qtyWeek: 0 } },
           { state: sid, side: 'the crown stores stop filling: a bad harvest later is not cushioned' }), guarLever(s, sid)]);
+      continue;
+    }
+    // ---- B3: the state's own store holds the staple (a granary): open it (stores.postSells sells it on the market)
+    const held = w.stocks.store?.[i] ?? 0, open = (so?.qtyWeek ?? 0) < 0;
+    if (wantFill && !open && held >= SIGNIF * Math.max(1, short)) {
+      const rel = Math.min(held, Math.max(1, short));
+      fin('granary', 'B3', `your stores hold ${num(held)} ${gName} here while households get ${pct(hhFill)} of what they ordered`,
+        [lever('store', `Open the granary in ${name}: release ${num(rel)} ${gName} a week`, { kind: 'set_store_order', args: { state: sid, good: goodRow.id, qtyWeek: -rel } },
+          { state: sid, side: `the store empties in about ${num(Math.ceil(held / rel))} weeks: a later bad harvest is not cushioned`, note: 'sold at the going price; the treasury gets the money' }), guarLever(s, sid)]);
       continue;
     }
     // ---- B1: outbid at the ceiling
