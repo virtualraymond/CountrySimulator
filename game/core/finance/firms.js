@@ -924,7 +924,12 @@ export function finishRetool(ctx, i, rampWeeks) {
  */
 export function switchNow(ctx, b, method) {
   const { world } = ctx, bd = world.buildings[b];
+  // A switch can follow hiring. Capture old occupations even in an older save,
+  // then immediately release staff in excess of the new recipe's jobs.
+  const staffed = world.labour?.p10 && Array.isArray(bd.emp) && !bd.plot;
+  if (staffed && !bd.empP) ensureStaff(world, ctx.tables, bd);
   bd.method = method;
+  if (staffed) ensureStaff(world, ctx.tables, bd, null, true);
   bd.ramp = null;
   bd.retool = 0;
   bd.methodWeek = world.week;

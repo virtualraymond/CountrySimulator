@@ -56,3 +56,23 @@ test('method switch: staff carry over by profession, the surplus is fired, nobod
   }
   assert.ok(found > 0, 'a staffed building with a method that changes its staff lines');
 });
+
+test('a passenger service ending after hiring releases surplus staff immediately even with identical professions', async () => {
+  const { switchNow } = await import('../core/finance/firms.js');
+  const { tables } = await loadTables(SRC);
+  const { world } = createSim({ tables, seed:'crew', startYear:1836 });
+  const LP = labourParams(tables), b = world.buildings.findIndex(x=>x.type==='railway');
+  const bd = world.buildings[b];
+  bd.method = 'railway.iron_rails+railway.passenger_trains.wooden_passenger_carriages';
+  ensureStaff(world,tables,bd);
+  const full = () => linesOf(tables,LP,bd).map(x=>x.perCap*bd.capacity);
+  bd.emp = full();
+  const before = bd.emp.slice(), fired = bd.firedMonth ?? 0;
+  switchNow({world,tables},b,'railway.iron_rails');
+  const kept = full().map((x,i)=>Math.min(x,before[i]));
+  const lost = before.reduce((a,x,i)=>a+x-kept[i],0);
+  assert.ok(lost>0);
+  assert.deepEqual(bd.emp,kept);
+  ensureStaff(world,tables,bd);
+  assert.ok(Math.abs(bd.firedMonth-fired-lost)<1e-9);
+});

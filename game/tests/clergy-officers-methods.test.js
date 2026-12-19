@@ -31,7 +31,7 @@ test('Clergymen and Officers are professions with V3 wage weights (x our Laborer
   assert.equal(V3TYPE.clergymen, 'clergymen');
   assert.equal(V3TYPE.officers, 'officers');
   assert.equal(V3STRATA.clergymen, 'middle');
-  assert.equal(V3STRATA.officers, 'upper');
+  assert.equal(V3STRATA.officers, 'middle'); // pop_typically_counts_as_middle_strata
   assert.equal(prof('clergymen').education, 'literate');
   assert.equal(prof('officers').education, 'literate');
 });

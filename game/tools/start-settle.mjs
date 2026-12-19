@@ -14,12 +14,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadTables } from '../data/load.js';
-import { createSim, runWeek } from '../core/tick.js';
+import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { labourParams } from '../core/labour/params.js';
 import { HOLDER } from '../core/money.js';
 import { START_TABLES } from '../tables/schemas/index.js';
 import { freeze, reloadCheck, writeTables, loansOn } from './warmup.js';
 import { addMakers } from './start-makers.mjs';
+import { LG_IDS, NLG } from '../core/politics/consts.js';
 import { bureauOf, BUR, treasuryLevels } from '../core/politics/bureaucracy.js';
 import { govBureaucracy } from '../core/progress/public.js';
 import { RULE_START, settledWeeks } from './start-guard.mjs';
@@ -57,7 +58,12 @@ if (seed.startMeta?.rows[0]?.settledWeeks > 0) throw new Error('start-settle: th
 // Leave the original seed intact. Released staff keep their households and cash.
 const tables = { ...seed, startBuildings: { ...seed.startBuildings, rows: structuredClone(seed.startBuildings.rows) },
   startHouseholds: { ...seed.startHouseholds, rows: structuredClone(seed.startHouseholds.rows) } };
-const opening = createSim({ tables:seed, tablesHash:hash, seed:'1', startYear:1836 }).world;
+// Measure the other public buildings and institutions the opening actually has,
+// excluding the offices themselves. Construction during settlement changes their cost.
+const { startCampaign, suspendGold, setStandard, ...handlers } = COMMAND_HANDLERS;
+const forecast = createSim({ tables:seed, tablesHash:hash, seed:'1', startYear:1836 });
+for (let w=0;w<WEEKS;w++) runWeek(forecast,{handlers});
+const opening = forecast.world;
 const additions = [];
 for (const [n,nation] of seed.nations.rows.entries()) {
   if (!nation.playable) continue;
@@ -81,16 +87,22 @@ if (process.argv.includes('--plan')) {
 }
 const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 }), world = sim.world;
 const nN = world.dims.nNations, nid = (n) => tables.nations.rows[n].id;
-const tech0 = Array.from(world.nations.tech), laws0 = JSON.stringify(world.politics?.law ?? null);
+const tech0 = Array.from(world.nations.tech), laws0 = Array.from(world.politics.law);
 const sum = (a) => Array.from(a).reduce((x, y) => x + y, 0);
 const out0 = sum(world.nations.outAvg ?? []);
-for (let w = 0; w < WEEKS; w++) runWeek(sim);
+// Leave enactment to the player. Otherwise the economy settles under laws
+// that disappear at reload, including tariffs and the currency standard.
+for (let w = 0; w < WEEKS; w++) runWeek(sim,{handlers});
 
 // what the start cannot carry: techs learned and laws changed during the run (the start's are design data)
 const learned = [];
 for (let i = 0; i < tech0.length; i++) if (world.nations.tech[i] !== tech0[i]) learned.push(i);
 if (learned.length) console.log(`start-settle: WARNING ${learned.length} techs changed during the run; the start keeps its own`);
-if (JSON.stringify(world.politics?.law ?? null) !== laws0) console.log('start-settle: WARNING laws changed during the run; the start keeps its own');
+const changed = laws0.flatMap((v,i) => {
+  const n = Math.floor(i/NLG), step = world.politics.law[i];
+  return tables.nations.rows[n].playable && v !== step ? [nid(n)+' '+LG_IDS[i%NLG]+' '+v+' -> '+step] : [];
+});
+if (changed.length) throw Error('start-settle: laws changed during settlement: '+changed.join(', '));
 
 // construction sites under way are written as they stand (startSites); a site's bank loan is settled from its cash
 const siteLoans = sum(Object.values(loansOn(world, HOLDER.SITE)));
@@ -103,10 +115,6 @@ const run = { sim, tables, LP, profit52: [], HA: { rate: 0 }, staff: { mult: met
   history: [{ pi: meta.priceIndex }], converged: true, hA: meta.hurdle };
 const fr = freeze(run, { realLoans: true, topUp: false });
 fr.tables.startMeta[0].settledWeeks = WEEKS;
-for (const r of fr.tables.startNations) {
-  const n = tables.nations.rows[tables.nations.index.get(r.id)];
-  if (n.playable) r.tariff = n.laws.tariff;
-}
 console.log(`start-settle: ${WEEKS} weeks; output a week ${out0.toFixed(0)} -> ${sum(world.nations.outAvg).toFixed(0)}; ${world.buildings.length} buildings`);
 console.log(`start-settle: ${sites} sites under way carried (their loans ${siteLoans.toFixed(0)} settled from their cash); other loans not carried ${JSON.stringify(other)}`);
 for (let n = 0; n < nN; n++) {

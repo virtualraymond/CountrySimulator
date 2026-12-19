@@ -260,7 +260,7 @@ export function expectedShort(world, tables, bd, lines, bw) {
  * added building, an old save; s.3.1): bw from the state's wages, staff 0 (it hires), hire rate 5%, revE / costE the
  * expected full-run week. A recipe whose staff lines changed (method switch) keeps its workers by profession (carryStaff).
  */
-export function ensureStaff(world, tables, bd, opened = null) {
+export function ensureStaff(world, tables, bd, opened = null, methodChanged = false) {
   if (bd.plot) return;
   const LP = labourParams(tables), lines = linesOf(tables, LP, bd);
   if (!Array.isArray(bd.emp)) {
@@ -274,7 +274,7 @@ export function ensureStaff(world, tables, bd, opened = null) {
     }
     bd.firedMonth ??= 0; bd.excessMonth ??= 0; bd.poachedMonth ??= 0; bd.quitMonth ??= 0; bd.poachFrom ??= 0;
     bd.acct.dividend ??= 0; bd.acct.retained ??= 0; bd.acct.svc ??= 0;
-  } else carryStaff(world, LP, bd, lines);
+  } else carryStaff(world, LP, bd, lines, methodChanged);
   bd.empP = lines.map((x) => x.p);
   bd.opened ??= opened ?? world.week;
 }
@@ -286,13 +286,14 @@ export function ensureStaff(world, tables, bd, opened = null) {
  * its new lines in order up to their full staff (open capacity); the rest lose their job (noteFired). bd.empP holds each line's
  * profession; a record without it (older saves) keeps its staff when the line count is unchanged, else starts at 0.
  */
-function carryStaff(world, LP, bd, lines) {
+function carryStaff(world, LP, bd, lines, methodChanged) {
   const old = bd.empP, n = lines.length;
   if (!Array.isArray(old) || old.length !== bd.emp.length) {
     if (bd.emp.length !== n) bd.emp = new Array(n).fill(0);
     return;
   }
-  if (old.length === n && old.every((p, l) => p === lines[l].p)) return;
+  // Passenger transport, for example, changes job counts without changing occupations.
+  if (!methodChanged && old.length === n && old.every((p, l) => p === lines[l].p)) return;
   const pool = new Map();
   for (let l = 0; l < old.length; l++) if (bd.emp[l] > 0) pool.set(old[l], (pool.get(old[l]) ?? 0) + bd.emp[l]);
   const cap = Math.max(0, bd.moth > 0 ? openCap(bd) : bd.capacity), E = new Array(n).fill(0);

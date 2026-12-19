@@ -12,6 +12,7 @@ import { TAX, N_TAX, N_TAX_SLOTS, N_LINE, LINE, FISCAL } from '../core/fiscal/co
 import { ramp, eff, collection, needPoints, collectWeekly, buildingTax, Wf } from '../core/fiscal/taxes.js';
 import { reliefNeed } from '../core/fiscal/budget.js';
 import { COMMANDS } from '../core/fiscal/index.js';
+import { NG, MILL, SQ } from '../core/politics/consts.js';
 import { HOOKS } from '../core/hooks.js';
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
 
@@ -76,6 +77,10 @@ test('commands: rates change any time, range, gate, budget act, forced budget', 
   cmd(ctx, 'set_tax', { tax: 'head', rate: 0.4 });
   near(F.rate[TAX.HEAD], 0.4);
   F.testTech[A * N_TAX + TAX.PROFIT] = 1;
+  // Exactly half opposed passes without a campaign. The map's clout is not a fixture.
+  const clout = sim.world.politics.clout;
+  clout.fill(0,A*NG,(A+1)*NG);
+  clout[A*NG+MILL] = clout[A*NG+SQ] = .5;
   cmd(ctx, 'set_tax_on', { tax: 'profit', on: true });
   assert.equal(F.on[TAX.PROFIT], 1); assert.equal(F.passed[TAX.PROFIT], 1); assert.equal(F.onWeek[TAX.PROFIT], 13);
   // a budget act that goes to a campaign leaves the tax off until taxActPassed (R30)

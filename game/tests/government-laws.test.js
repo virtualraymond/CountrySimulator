@@ -23,7 +23,7 @@ const ACA = 'university.university_academia';
 const BU = ['hereditary_bureaucrats', 'military_bureaucrats', 'appointed_bureaucrats', 'elected_bureaucrats'];
 const CS = ['state_religion', 'freedom_of_conscience', 'total_separation', 'state_atheism'];
 
-test('two groups after Health System: 19 groups, steps in V3 order, start Appointed and State Religion', () => {
+test('two groups after Health System: 19 groups, steps in V3 order, start Appointed and Freedom of Conscience', () => {
   assert.equal(NLG, 19); assert.equal(NLG, LG_IDS.length);
   assert.equal(LG_IDS[17], 'bureaucracy'); assert.equal(LG_IDS[18], 'church_and_state');
   assert.equal(L.BUREAUCRACY, 17); assert.equal(L.CHURCH_AND_STATE, 18);
@@ -32,6 +32,10 @@ test('two groups after Health System: 19 groups, steps in V3 order, start Appoin
   assert.deepEqual(info.rowOf[L.BUREAUCRACY].map((i) => tables.laws.rows[i].id), BU.map((s) => `bureaucracy.${s}`));
   assert.deepEqual(info.rowOf[L.CHURCH_AND_STATE].map((i) => tables.laws.rows[i].id), CS.map((s) => `church_and_state.${s}`));
   assert.equal(DEFAULT_STEP[17], 2); assert.equal(DEFAULT_STEP[18], 1);
+  // Exercise the default start separately from the playable nations' State Religion.
+  const defaults = { ...tables, nations:{...tables.nations, rows:tables.nations.rows.map(r=>({...r,laws:{...r.laws,church_and_state:'church_and_state.freedom_of_conscience'}}))} };
+  const old = createSim({ tables:defaults, seed:'gl1', startYear:1836 }).world;
+  assert.ok(old.nations.churchState.every(s=>s===1));
   const { world: w } = createSim({ tables, seed: 'gl1', startYear: 1836 });
   for (let n = 0; n < w.dims.nNations; n++) {
     const church = tables.nations.rows[n].playable ? 0 : DEFAULT_STEP[L.CHURCH_AND_STATE];
