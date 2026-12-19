@@ -378,7 +378,7 @@ test('households stand-in, full tables: needs basket within budget shares; lodgi
   poolCash(world);
   const B = H.basketOf(tables);
   assert.equal(B.test, false);
-  assert.deepEqual(['grain', 'cloth', 'timber', 'furniture', 'sugar'].map((id) => !!B.goods[G(id)]), [true, true, true, true, true]);
+  assert.deepEqual(['grain', 'fabric', 'timber', 'furniture', 'sugar'].map((id) => !!B.goods[G(id)]), [true, true, true, true, true]);
   const kL = tables.services.index.get('lodging'), kS = tables.services.index.get('shoptrade');
   assert.ok(B.services[kL]);
   H.setBudgets(ctx);
@@ -446,7 +446,7 @@ test('whole weeks with PHASE1_CHECKS: test5 and mid12 make goods, pay wages, kee
   }
 });
 
-test('night 3: a two-output method (stock: meat + wool) makes both goods; the second posting reads the cached input factor as a number', async () => {
+test('night 3: a two-output method (stock: meat + fabric) makes both goods; the second posting reads the cached input factor as a number', async () => {
   const { tables, world, ctx, G } = await full();
   world.buildings.push(makeBuilding(tables, { id: 'r', type: 'stock', state: 0, capacity: 1, method: 'stock.fenced_pasture' }));
   const bd = world.buildings.at(-1);
@@ -457,6 +457,6 @@ test('night 3: a two-output method (stock: meat + wool) makes both goods; the se
   book.reset(0, G('meat'), false); P.postSells(ctx, book, 0, G('meat'));
   const afterMeat = bd.acct.made;
   assert.ok(afterMeat > 0, 'meat made');
-  book.reset(0, G('wool'), false); P.postSells(ctx, book, 0, G('wool'));
-  assert.ok(bd.acct.made > afterMeat, `wool made too (was NaN -> 0): ${bd.acct.made} vs ${afterMeat}`);
+  book.reset(0, G('fabric'), false); P.postSells(ctx, book, 0, G('fabric'));
+  assert.ok(bd.acct.made > afterMeat, `fabric made too (was NaN -> 0): ${bd.acct.made} vs ${afterMeat}`);
 });

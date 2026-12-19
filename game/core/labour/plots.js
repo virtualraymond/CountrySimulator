@@ -25,7 +25,7 @@ import { familyTake, moveGroup } from '../pop/move.js';
 import { stepRow } from '../pm.js';
 import { hasArable, freeArable, plotLevelStaff } from '../map/land.js';
 
-/** The cottage industry's method row (tools/methods-gen.js COTTAGE: wool in, cloth out, per level of Cottagers). */
+/** The cottage industry's method row (tools/methods-gen.js COTTAGE: fabric out, no input, per level of Cottagers). */
 const COTTAGE_ROW = 'plots.secondary.cottage_spinning';
 
 /** Start mix by archetype (DEPEASANTING s.1): peasant share of people, c = P0 / start peasant workers, towns share. */
@@ -119,8 +119,8 @@ export function subsistOf(world, tables, s) {
 /**
 
  * cottageOf(world, tables, s) -> { q, made, cash, price, wool } (s.4): fabric per free peasant worker a week.
- * The method is the secondary row 'Home spinning and hand weaving' of the plots (TECH-REWORK s.3): wool in, cloth out, the wool
- * valued at the state's market price (own sheep, but the market is what the peasant gives up). A cloth made nets
+ * The method is the secondary row 'Home spinning and hand weaving' of the plots (TECH-REWORK s.3): fabric out, no wool input any more, the wool
+ * valued at the state's market price (own sheep, but the market is what the peasant gives up). A fabric made nets
  * margin = fabric price - wool per cloth x wool price. q = 0.1 PI ÷ the base margin, whatever the price: Victoria 3's home
  * workshops make a fixed amount per worker (12_subsistence.txt, workforce_scaled); unsold fabric stays on the plot's shelf like any
  * seller's (production cottageSell), so it shrinks only as peasants leave the plot (Raymond 18 Dec 2026); made = q x free peasant workers; cash = q x margin (income per peasant); wool = the wool they use a week.
@@ -130,13 +130,13 @@ export function cottageOf(world, tables, s) {
   const none = { q: 0, made: 0, cash: 0, price: 0, wool: 0 };
   const LP = labourParams(tables);
   if (LP.test || LP.co < 0) return none;
-  const g = tables.goods.index.get('cloth');
+  const g = tables.goods.index.get('fabric');
   if (g === undefined) return none;
   const nG = world.dims.nGoods, i = s * nG + g;
   const price = world.markets.pe[i], base = world.markets.base ? world.markets.base[i] : (tables.goods.rows[g].basePrice ?? 1);
   if (!(price > 0) || !(base > 0)) return none;
   const row = tables.methodsteps ? stepRow(tables, COTTAGE_ROW) : null;
-  const gW = tables.goods.index.get('wool'), cloth = row?.delta.outputs.find((o) => o.good === 'cloth')?.qty, wool = row?.delta.inputs.find((o) => o.good === 'wool')?.qty;
+  const gW = tables.goods.index.get('wool'), cloth = row?.delta.outputs.find((o) => o.good === 'fabric')?.qty, wool = row?.delta.inputs.find((o) => o.good === 'wool')?.qty;
   const woolPer = row && gW !== undefined && cloth > 0 && wool > 0 ? wool / cloth : 0;   // wool a cloth uses (0: no row, free fabric)
   const priceW = woolPer > 0 ? world.markets.pe[s * nG + gW] : 0;
   const baseW = woolPer > 0 ? (world.markets.base ? world.markets.base[s * nG + gW] : (tables.goods.rows[gW].basePrice ?? 0)) : 0;

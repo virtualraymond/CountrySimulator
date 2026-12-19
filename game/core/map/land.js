@@ -11,10 +11,10 @@ import { recipeOf } from '../production.js';
  * when given) or ['dep', good] a deposit. A type with no entry is unlimited; ports and shipyards need a harbour.
  */
 export const LIMIT = Object.freeze({
-  farm: ['slot', 'arable'], potfarm: ['slot', 'arable'],
+  farm: ['slot', 'arable'],
   cottonp: ['slot', 'arable', 'cotton'], sugarp: ['slot', 'arable', 'sugar'], tobaccop: ['slot', 'arable', 'tobacco'],
   teap: ['slot', 'arable', 'tea'], coffeep: ['slot', 'arable', 'coffee'], silkp: ['slot', 'arable', 'silk'],
-  spicep: ['slot', 'arable', 'spice'], vineyard: ['slot', 'arable', 'vine'], stock: ['slot', 'arable', 'pasture'],
+  vineyard: ['slot', 'arable', 'vine'], stock: ['slot', 'arable', 'pasture'],
   timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'],
   rubberp: ['dep', 'rubber'], coalmine: ['dep', 'coal'], ironmine: ['dep', 'iron'], goldmine: ['dep', 'gold'],
   silvermine: ['dep', 'silver'], sulfurpit: ['dep', 'sulphur'], derrick: ['dep', 'oil'], coppermine: ['dep', 'copper'],

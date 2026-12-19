@@ -7,7 +7,7 @@
 // icon, arrow or sign; no keyboard shortcuts are added.
 
 const GOOD_ICON = {
-  grain: '🌾', cotton: '☁', cloth: '🧵', iron: '⛓', coal: '⚫', wood: '🪵', fish: '🐟', meat: '🥩',
+  grain: '🌾', fabric: '🧵', iron: '⛓', coal: '⚫', wood: '🪵', fish: '🐟', meat: '🥩',
   haulage: '🐴', railfreight: '🚂', shipping: '⛵',
 };
 const BUILDING_ICON = { farm: '🚜', plantation: '🌱', mill: '🏭', ironworks: '🔥', wagons: '🐴', railway: '🚂' };

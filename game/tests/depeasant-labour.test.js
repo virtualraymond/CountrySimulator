@@ -81,23 +81,23 @@ test('plot income (s.2; Victoria 3 subsistence, Raymond 18 Dec 2026): start y gi
   near(subsistOf(world, tables, s), DEP.SUBSIST_PI * piWeek(tables, s));
 });
 
-test('cottage industry (s.4, TECH-REWORK s.3): wool in, cloth out; q = 0.1 PI ÷ the base margin whatever the price (Victoria 3 home workshops); the margin is the cash', async () => {
+test('cottage industry (s.4, TECH-REWORK s.3): fabric out with no input; q = 0.1 PI ÷ the base price whatever the price (Victoria 3 home workshops); the sale price is the cash', async () => {
   const { world, tables, LP, s } = await game();
-  const nG = world.dims.nGoods, gC = tables.goods.index.get('cloth'), gW = tables.goods.index.get('wool'), i = s * nG + gC, L = world.labour;
+  const nG = world.dims.nGoods, gC = tables.goods.index.get('fabric'), i = s * nG + gC;
   const row = tables.methodsteps.rows[tables.methodsteps.index.get('plots.secondary.cottage_spinning')];
-  const r = row.delta.inputs[0].qty / row.delta.outputs[0].qty;   // wool a cloth uses
-  const base = world.markets.base[i], wool = world.markets.price[s * nG + gW], free = freePeasants(world, tables, s);
-  const bm = base - r * world.markets.base[s * nG + gW];                       // the base margin
+  assert.equal(row.delta.inputs.length, 0, 'home spinning has no wool input any more');
+  assert.equal(row.delta.outputs[0].good, 'fabric');
+  const base = world.markets.base[i], free = freePeasants(world, tables, s);
   world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i];
   const full = cottageOf(world, tables, s);
-  near(full.q, DEP.CASH_PI * piWeek(tables, s) / bm);
+  near(full.q, DEP.CASH_PI * piWeek(tables, s) / base);
   near(full.made, full.q * free);
-  near(full.cash, full.q * (base - r * wool));
-  const at = (k) => { world.markets.price[i] = r * wool + k * bm; world.markets.pe[i] = world.markets.price[i]; return cottageOf(world, tables, s); };   // cloth price giving margin k x the base margin
+  near(full.cash, full.q * base);
+  assert.equal(full.wool, 0);
+  const at = (k) => { world.markets.price[i] = k * base; world.markets.pe[i] = world.markets.price[i]; return cottageOf(world, tables, s); };   // fabric price at k x base
   for (const k of [0.6, 0.4, 0.2]) near(at(k).q, full.q);       // no taper: a fixed amount a worker, as Victoria 3
-  world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i]; world.markets.price[s * nG + gW] = 2 * wool; world.markets.pe[s * nG + gW] = world.markets.price[s * nG + gW];   // dear wool: the margin is what is left
-  assert.ok(cottageOf(world, tables, s).cash < full.cash);
-  world.markets.price[s * nG + gW] = wool; world.markets.pe[s * nG + gW] = world.markets.price[s * nG + gW];
+  assert.ok(at(0.5).cash < full.cash, 'a cheaper fabric pays the cottagers less');
+  world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i];
   void LP;
 });
 
@@ -129,7 +129,7 @@ test('hire from the pool (s.2, s.3): a building paying >= 1.1 x peasant income t
     let bd = null;
     if (withWorks) {
       // a large new works: its requests exceed the jobless, so the pool is the candidate
-      const type = tables.buildings.rows.find((r) => /textile|mill|works/.test(r.id) && !r.public)?.id ?? 'textile';
+      const type = 'garment';
       bd = makeBuilding(tables, { id: 'pool_test', type, state: s, capacity: 2000 });
       world.buildings.push(bd);
     }

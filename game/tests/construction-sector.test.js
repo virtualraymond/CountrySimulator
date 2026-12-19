@@ -63,7 +63,7 @@ test('the service, the building and its methods exist; the start has sector leve
   const hands = AUR.professions.index.get('hands');
   assert.ok(Math.abs(base.staff.find((x) => x.prof === hands).perCap - 13) < 1e-9, '13 Hands a level (20 x STAFF_PER_LEVEL 0.65, Raymond 18 Dec 2026)');
   const bill = fallbackBill(AUR).map((m) => [m.id, Math.round(m.q * 1e6) / 1e6]);
-  assert.deepEqual(bill, [['timber', 4.6333], ['cloth', 0.5055]], 'the wooden-buildings bill per CP (Victoria 3: wood 75, fabric 25)');
+  assert.deepEqual(bill, [['timber', 4.6333], ['fabric', 0.505529]], 'the wooden-buildings bill per CP (Victoria 3: wood 75, fabric 25)');
   assert.ok(AUR.startBuildings.rows.some((r) => r.type === 'construction' && r.levels > 0));
   // a building's bill is its fittings: the timber, bricks and tools per CP moved into the sector's methods
   const ship = AUR.buildings.rows[AUR.buildings.index.get('shipyard')];

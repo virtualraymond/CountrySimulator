@@ -6,13 +6,13 @@ import { techUnlocks, techUnlocksHtml } from '../ui/kit/techunlocks.js';
 
 const { tables } = await loadTables();
 
-test('Dynamo: one item per grant, the building first, methods with what they use, make and hire', () => {
-  const u = techUnlocks(tables, 'P-04');
-  const r = tables.techs.rows[tables.techs.index.get('P-04')];
+test('Telephone exchanges: one item per grant, the building first, methods with what they use, make and hire', () => {
+  const u = techUnlocks(tables, 'T-21');
+  const r = tables.techs.rows[tables.techs.index.get('T-21')];
   assert.equal(u.items.length, r.grants.length);
   assert.equal(u.items[0].kind, 'building');
-  assert.match(u.items[0].title, /Electrical works/);
-  const lamps = u.items.find((i) => /Lamps and wire/.test(i.title));
+  assert.match(u.items[0].title, /Electrics industry/);
+  const lamps = u.items.find((i) => /Telephones/.test(i.title));
   assert.ok(lamps.lines.some((l) => l.startsWith('Uses:')) && lamps.lines.some((l) => l.startsWith('Makes:')) && lamps.lines.some((l) => l.startsWith('Hires:')));
 });
 

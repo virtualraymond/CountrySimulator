@@ -49,9 +49,9 @@ export const ETA = 4;
 /** The ask formula is clamped to a shelf between SHELF_RATIO.MIN and MAX times the normal cover. */
 export const SHELF_RATIO = Object.freeze({ MIN: 0.05, MAX: 20 });
 /** Normal cover c* (weeks of normal sales a shelf holds): services and never-stored goods 0.2 (base price at 80% use); Fast spoilage 2;
- *  grain and potatoes 13; everything else 6. A goods row can set `cover` (and `eta`). */
+ *  grain 13; everything else 6. A goods row can set `cover` (and `eta`). */
 export const SERVICE_COVER = 0.2;   // review 18 Dec 2026: at 0.5 a carrier offered only half its capacity at base (haulage sat at 1.6x)
-export const COVER = Object.freeze({ default: 6, fast: 2, grain: 13, potatoes: 13 });
+export const COVER = Object.freeze({ default: 6, fast: 2, grain: 13 });
 /** Bisection steps on log p. */
 const BISECT = 60;
 

@@ -150,8 +150,8 @@ test('FIXED B5 ret_nt (full map units, 17 Dec 2026): a type the nation HAS is va
     const n = 0, nT = tables.buildings.rows.length;
     const lv = new Map();
     for (const b of w.buildings) if (!b.plot && !b.closed && w.states.nation[b.state] === n) lv.set(b.type, (lv.get(b.type) ?? 0) + b.capacity);
-    const c = inv.candidates(ctx(), n).find((x) => x.leg === undefined && !x.place.newLine && lv.get(x.type) >= inv.INVEST.MIN_SIZE && lv.get(x.type) < 5);
-    assert.ok(c, 'nation 0 has a type with 0.5-5 levels');
+    const c = inv.candidates(ctx(), n).find((x) => x.leg === undefined && !x.place.newLine && tables.methods.rows.some((m) => m.building === x.type && m.outputs.some((o) => tables.goods.index.has(o.good))) && lv.get(x.type) >= inv.INVEST.MIN_SIZE && lv.get(x.type) < 5);
+    assert.ok(c, 'nation 0 has a type with 0.5-5 levels that makes a priced good (a service has no price to move)');
     const t = tIdx(tables, c.type);
     const setAll = (v) => { for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) w.invest.profitRing.fill(v, (s * nT + t) * R, (s * nT + t + 1) * R); };
     setAll(0); const r0 = cand(ctx(), n, c.state, c.type).perUnit;

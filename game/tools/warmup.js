@@ -137,7 +137,7 @@ export const WARM = Object.freeze({
   MOVE_COTTAGERS: true,
   // fitStart: the share of a profession's workers the start buildings may need, the most a building grows, the whole level that may
   // overshoot the offer, and the Engel order of the rounding
-  FIT_FILL: 0.95, FIT_UP: 1.5, FIT_OVER: 0.10, FIT_ORDER: ['farm', 'potfarm', 'fishery', 'textile', 'woolmill', 'garment', 'timbercamp', 'coalmine', 'shops'],
+  FIT_FILL: 0.95, FIT_UP: 1.5, FIT_OVER: 0.10, FIT_ORDER: ['farm', 'fishery', 'garment', 'timbercamp', 'coalmine', 'shops'],
   MEASURE_FROM: 8, MEASURE_END: 34,
   SIZE_WEEKS: 52, SIZE_MEASURE: 8, SIZE_MIN: 0.1, SIZE_ROUNDS: 6, SIZE_ROUND: 0,
   // COLLAPSE-STAGE2: balanceSupply's rounds before stage A; at the freeze, the rounds and weeks of the game year that measures the building sites' orders

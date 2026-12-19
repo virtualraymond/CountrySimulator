@@ -55,14 +55,14 @@ export const CLASS_MODE = Object.freeze([
 
 /**
  * bulkClassOf(row) -> CLS. DONE. row.bulkClass if given ('bulk'|'general'|'fine'|'local'), else from goods.md:
- * row.local or a service -> LOCAL; id 'ships' or bulk null with sailsItself -> SELF; bulk >= 0.8 BULK;
+ * row.local or a service -> LOCAL; id 'clippers' / 'steamers' or bulk null with sailsItself -> SELF; bulk >= 0.8 BULK;
  * bulk <= 0.1 FINE; else GENERAL.
  */
 export function bulkClassOf(row) {
   const named = { bulk: CLS.BULK, general: CLS.GENERAL, fine: CLS.FINE, local: CLS.LOCAL, self: CLS.SELF };
   if (typeof row.bulkClass === 'string' && row.bulkClass in named) return named[row.bulkClass];
   if (row.local === true || row.kind === 'freight' || row.kind === 'service') return CLS.LOCAL;
-  if (row.id === 'ships') return CLS.SELF;
+  if (row.id === 'clippers' || row.id === 'steamers') return CLS.SELF;
   if (typeof row.bulk !== 'number') return CLS.LOCAL;
   if (row.bulk >= 0.8) return CLS.BULK;
   if (row.bulk <= 0.1) return CLS.FINE;

@@ -38,8 +38,7 @@ test('a good with no supply gets weight x min; with no targets the default takes
   const tot = fg.items.reduce((a, it) => a + it.weight * it.min, 0), silk = item(fg, 'silk');
   assert.equal(silk.min, 0.1);
   assert.ok(Math.abs(m(fg, 'silk') - silk.weight * silk.min / tot) < 1e-9);
-  assert.ok(m(fg, 'porcelain') > 0 && m(fg, 'finefurniture') > 0);
-  assert.equal(m(fg, 'spices'), 0);
+  assert.ok(m(fg, 'porcelain') > 0 && m(fg, 'luxury_furniture') > 0);
   assert.equal(m(sc, 'sugar'), 1, 'small comforts: every min is 0, so the default takes it all');
 });
 

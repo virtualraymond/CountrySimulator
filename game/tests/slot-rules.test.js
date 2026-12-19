@@ -9,7 +9,7 @@ import { loadTables } from '../data/load.js';
 
 const rows = JSON.parse(readFileSync(new URL('../data/aurelith/states.json', import.meta.url))).rows;
 const tables = { states: { rows }, buildings: { rows: [], index: new Map() } };
-const AG = ['farm', 'potfarm', 'cottonp', 'sugarp', 'tobaccop', 'teap', 'coffeep', 'silkp', 'spicep', 'vineyard', 'stock'];
+const AG = ['farm', 'cottonp', 'sugarp', 'tobaccop', 'teap', 'coffeep', 'silkp', 'vineyard', 'stock'];
 
 test('states.json land follows the geography rule (tools/slot-rules.js)', () => {
   for (const s of rows) {
@@ -36,7 +36,7 @@ test('a crop grows only where the climate has it; it shares the arable pool with
   const cold = rows.findIndex((s) => s.climate === 'Cold north');
   const sub = rows.findIndex((s) => s.climate === 'Subtropical humid');
   assert.ok(cold >= 0 && sub >= 0);
-  for (const t of ['teap', 'coffeep', 'spicep', 'cottonp']) {
+  for (const t of ['teap', 'coffeep', 'cottonp']) {
     assert.equal(levelLimit(tables, { type: t, state: cold }), 0, t);
     assert.equal(levelLimit(tables, { type: t, state: sub }), rows[sub].slots.arable, t);
   }
@@ -51,9 +51,9 @@ test('a crop grows only where the climate has it; it shares the arable pool with
   assert.ok(nations.size >= 3 && nations.has('yorsevholm'), [...nations].join());
 });
 
-test('tea, coffee, silk and spice: revenue per level equals tobacco', async () => {
+test('tea, coffee and silk: revenue per level equals tobacco', async () => {
   const full = (await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)])).tables;
-  for (const [m, g] of [['teap.hand_plucked_gardens', 'tea'], ['coffeep.shade_groves', 'coffee'], ['silkp.mulberry_groves', 'silk'], ['spicep.garden_plots', 'spices']]) {
+  for (const [m, g] of [['teap.hand_plucked_gardens', 'tea'], ['coffeep.shade_groves', 'coffee'], ['silkp.mulberry_groves', 'silk']]) {
     const row = full.methods.rows[full.methods.index.get(m)], out = row.outputs[0];
     assert.equal(out.good, g);
     assert.ok(Math.abs(out.qty * full.goods.rows[full.goods.index.get(g)].basePrice - 45.6) < 0.1, m);

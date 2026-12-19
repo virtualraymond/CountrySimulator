@@ -83,17 +83,17 @@ export const diffIndex = (d) => clamp(Number.isInteger(d) ? d : 1, 0, 2);
  * ids; missing = 1.0; clamp 0.7-1.6. Test-model types read the v2 type they stand for (TEST_ALIAS).
  */
 const RAW_WEIGHT = Object.freeze({
-  merchant_admiralty: { fishery: 1.4, cannery: 1.4, port: 1.5, furniture: 1.15, textile: 1.1, coalmine: 0.8, ironmine: 0.8, goldmine: 0.9 },
-  forge_kingdom: { steelworks: 1.3, toolworks: 1.25, machineworks: 1.3, coalmine: 1.15, ironmine: 1.15, railway: 1.4, powerstation: 1.2, motorworks: 1.3, chemworks: 1.1, furniture: 1.1, textile: 1.1 },
+  merchant_admiralty: { fishery: 1.4, cannery: 1.4, port: 1.5, furniture: 1.15, garment: 1.1, coalmine: 0.8, ironmine: 0.8, goldmine: 0.9 },
+  forge_kingdom: { steelworks: 1.3, toolworks: 1.25, machineworks: 1.3, coalmine: 1.15, ironmine: 1.15, railway: 1.4, powerstation: 1.2, motorworks: 1.3, chemworks: 1.1, furniture: 1.1, garment: 1.1 },
   granary_crown: { farm: 1.5, chemworks: 1.3, cannery: 1.25, timbercamp: 1.1, furniture: 1.1, steelworks: 0.85, machineworks: 0.85 },
-  planters_republic: { cottonp: 1.6, rubberp: 1.6, textile: 1.3, farm: 1, cannery: 1.1, steelworks: 0.8, machineworks: 0.8 },
-  bullion_state: { goldmine: 1.6, coalmine: 1.3, ironmine: 1.3, sulfurpit: 1.3, derrick: 1.3, chemworks: 1.1, stock_exchange: 1.5, textile: 0.85, furniture: 0.85 },
+  planters_republic: { cottonp: 1.6, rubberp: 1.6, garment: 1.3, farm: 1, cannery: 1.1, steelworks: 0.8, machineworks: 0.8 },
+  bullion_state: { goldmine: 1.6, coalmine: 1.3, ironmine: 1.3, sulfurpit: 1.3, derrick: 1.3, chemworks: 1.1, stock_exchange: 1.5, garment: 0.85, furniture: 0.85 },
   lyceum_realm: { university: 2, powerstation: 1.25, machineworks: 1.2, chemworks: 1.2, hospital: 1.3, stock_exchange: 1.1 },
   frontier_union: { farm: 1.2, timbercamp: 1.3, coalmine: 1.1, ironmine: 1.1, goldmine: 1.15, railway: 1.2, furniture: 1.1, machineworks: 0.85 },
-  teeming_empire: { textile: 1.3, furniture: 1.3, farm: 1.2, cottonp: 1.2, railway: 1.2, cannery: 1.1, university: 0.8 },
-  counting_house_republic: { furniture: 1.2, textile: 1.1, machineworks: 1.2, stock_exchange: 1.6, university: 1.2, powerstation: 1.15, farm: 0.7, coalmine: 0.8, ironmine: 0.8 },
+  teeming_empire: { garment: 1.3, furniture: 1.3, farm: 1.2, cottonp: 1.2, railway: 1.2, cannery: 1.1, university: 0.8 },
+  counting_house_republic: { furniture: 1.2, garment: 1.1, machineworks: 1.2, stock_exchange: 1.6, university: 1.2, powerstation: 1.15, farm: 0.7, coalmine: 0.8, ironmine: 0.8 },
 });
-const TEST_ALIAS = Object.freeze({ mill: 'textile', plantation: 'cottonp', ironworks: 'steelworks', wagons: 'wagonyard' });
+const TEST_ALIAS = Object.freeze({ mill: 'garment', plantation: 'cottonp', ironworks: 'steelworks', wagons: 'wagonyard' });
 
 /** buildWeight(archId, type) -> weight 0.7-1.6 (1 when not listed). */
 export function buildWeight(archId, type) {

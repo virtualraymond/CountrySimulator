@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILE = path.join(GAME, 'data/aurelith/startBuildings.json');
-const RAW = new Set(['coalmine', 'ironmine', 'coppermine', 'sulfurpit', 'timbercamp', 'farm', 'potfarm', 'fishery', 'stock']);
+const RAW = new Set(['coalmine', 'ironmine', 'coppermine', 'sulfurpit', 'timbercamp', 'farm', 'fishery', 'stock']);
 const K = 1 / 1.5;
 const sig = (x) => Number(x.toPrecision(6));
 const raw = fs.readFileSync(FILE, 'utf8'), crlf = raw.includes('\r\n');

@@ -11,7 +11,7 @@ const { tables } = await loadTables();
 test('farm: one plate per group, the active option; no dot without the technology', () => {
   const known = () => false;
   const pms = pmsOf(tables, 'farm', 'farm.crop_rotation', known);
-  assert.deepEqual(pms.map((p) => p.group), ['technique', 'labour'], 'no power plate (the group is gone, 18 Dec 2026), no secondary plate (farm has none: not a Victoria 3 method)');
+  assert.deepEqual(pms.map((p) => p.group), ['technique', 'labour', 'secondary'], 'no power plate (the group is gone, 18 Dec 2026); the secondary plate is the Victoria 3 potato distillery');
   assert.ok(pms.find((p) => p.group === 'labour').none, 'labour on its none step');
   assert.ok(pms.every((p) => p.fresh.length === 0), 'nothing opened yet');
 });
@@ -40,8 +40,8 @@ test('state row keeps Victoria 3 order: state, productivity, levels, owner, menu
 test('building groups: Government, Rural, Industrial tabs (Victoria 3 group filter)', async () => {
   const { groupOf } = await import('../ui/screens/bmodel.js');
   const { filtersHtml, filterSites, UI } = await import('../ui/screens/blist.js');
-  for (const [t, g] of [['school', 'government'], ['railway', 'government'], ['port', 'government'], ['farm', 'rural'], ['coalmine', 'rural'], ['textile', 'industrial'], ['tenements', 'industrial']]) assert.equal(groupOf(tables, t), g, t);
-  const sites = [['farm', 'rural'], ['farm', 'rural'], ['school', 'government'], ['textile', 'industrial']].map(([type, group], i) => ({ id: `b${i}`, type, group, sector: 'x', statusId: 'running', ownerKind: 'private', typeName: type, stateName: 's', methods: [] }));
+  for (const [t, g] of [['school', 'government'], ['railway', 'government'], ['port', 'government'], ['farm', 'rural'], ['coalmine', 'rural'], ['garment', 'industrial'], ['tenements', 'industrial']]) assert.equal(groupOf(tables, t), g, t);
+  const sites = [['farm', 'rural'], ['farm', 'rural'], ['school', 'government'], ['garment', 'industrial']].map(([type, group], i) => ({ id: `b${i}`, type, group, sector: 'x', statusId: 'running', ownerKind: 'private', typeName: type, stateName: 's', methods: [] }));
   assert.deepEqual(filterSites(sites, { ...UI, group: 'rural', sector: 'all', status: 'all', owner: 'all', q: '' }).map((s) => s.type), ['farm', 'farm']);
   const h = filtersHtml(sites, { group: 'government' });
   assert.match(h, /data-bl-f="group" data-v="government" aria-pressed="true"/); assert.match(h, /title="Rural · 1 building type"/); assert.match(h, /title="All groups · 3 building types"/);

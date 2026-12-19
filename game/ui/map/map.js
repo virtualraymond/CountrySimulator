@@ -465,7 +465,7 @@ function setLines3d() {
 /** pinsFor(s) -> up to 3 art ids of a state's main goods (V3 resource pins): what its start buildings make (by value),
  *  then known deposits, then its land slots. Static (start data), computed once per mount. */
 const GOOD_ART = { sulphur: 'sulfur' };
-const SLOT_GOOD = { arable: 'grain', forest: 'timber', fish: 'fish', cotton: 'cotton', rubber: 'rubber' };
+const SLOT_GOOD = { arable: 'grain', forest: 'timber', fish: 'fish', cotton: 'fabric', rubber: 'rubber' };
 function computePins() {
   const T = C.tables ?? {};
   const rows = T.states?.rows ?? [];

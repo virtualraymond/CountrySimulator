@@ -47,5 +47,12 @@ export const GOODS_SVG = {
   'g-railfreight': shape(blue,'M2 4h8v11H2zm8 5h10v7H10zM15 3h4v7h-4z')+shape('#233748','M4 6h4v5H4z')+line(gold,'M2 15h19')+wheel(6,17,4)+wheel(17,17,4),
   'g-service': disc(12,5,2,gold)+shape('#c4d2d9','M3 16Q4 7 12 7T21 16z')+line('#fff','M6 14q1-4 5-5')+podium,
   'g-shipping': shape(gold,'M2 7h8v7H2zm9-5h8v12h-8z')+line(rust,'M3 8l6 5m3-9 6 9m0-9-6 9')+hull,
+  'g-engines': disc(12,12,9,'#8795a5')+disc(12,12,5,'#35415a')+line(gold,'M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10l3 3M20 4l-3 3M7 17l-3 3',2)+disc(12,12,2,gold),
+  'g-luxury_furniture': shape('#c04742','M5 17V7Q5 1 12 1T19 7v10z')+line(gold,'M5 21v-9m14 9v-9M5 17h14',2)+disc(4,12,3,gold)+disc(20,12,3,gold)+disc(12,7,1,cream),
+  'g-groceries': shape('#c6965b','M3 10h18l-2 11H5z')+line(gold,'M7 10l3-7m7 7l-3-7',2)+disc(9,14,2,red)+disc(14,14,2,green)+disc(12,18,2,gold),
+  'g-telephones': shape('#39291c','M3 14h18v7H3z')+line(gold,'M4 10Q12 2 20 10',3)+shape(cream,'M9 14h6v3H9z')+disc(7,18,1,gold)+disc(17,18,1,gold),
+  'g-fabric': shape(blue,'M3 3h14l4 3v15H7l-4-3z')+line(cream,'M3 8h14M7 13h14M7 18h14M3 3v15',1.2)+shape(gold,'M17 3l4 3-4 0z'),
+  'g-clippers': line(gold,'M11 2v14')+shape(cream,'M9 4L2 13h7zm4-1q7 4 8 10h-8z')+hull,
+  'g-steamers': shape('#97aabb','M7 3h4v6H7zM13 5h4v4h-4z')+line('#35415a','M7 3h4M13 5h4')+shape('#c4d2d9','M4 9h16v5H4z')+hull+line('#ddd','M3 2q3-1 4 1',1.2),
   'g-shoptrade': shape('#c6965b','M3 8h18v13H3z')+shape('#344454','M5 12h7v6H5zm10 0h4v9h-4z')+shape(red,'M4 3h16l3 7H1z')+shape(cream,'M7 3h3l-1 7H5zm7 0h3l2 7h-4z'),
 };

@@ -11,13 +11,13 @@ import { at, listServices } from '../state.js';
 /**
  * spoilRates(tables) -> Float64Array(nGoods): share of stock lost per week (cached per tables object).
  * Test model goods: row.spoilWeek. Full goods: spoil "Slow" 0.002, "Slow (0.4%/wk)" 0.004, "Fast" 0.03,
- * "Never stored" (electricity, towngas) 1: what is not sold in the week is lost, like a service; anything else 0.
+ * "Never stored" (electricity) 1: what is not sold in the week is lost, like a service; anything else 0.
  * Services are never stored (0; they never reach stock). Tech P-43 halving: Phase 6.
  */
 export const SPOIL_CLASS = Object.freeze({ 'Slow': 0.002, 'Slow (0.4%/wk)': 0.004, 'Fast': 0.03, 'Never stored': 1 });
 const rateCache = new WeakMap();
 const neverCache = new WeakMap();
-/** neverStored(tables) -> Uint8Array(nGoods): 1 for goods that cannot be kept (spoil "Never stored": electricity, towngas). */
+/** neverStored(tables) -> Uint8Array(nGoods): 1 for goods that cannot be kept (spoil "Never stored": electricity). */
 export function neverStored(tables) {
   let m = neverCache.get(tables);
   if (!m) { m = Uint8Array.from(tables.goods.rows, (row) => (row.spoil === 'Never stored' ? 1 : 0)); neverCache.set(tables, m); }

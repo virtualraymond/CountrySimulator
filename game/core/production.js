@@ -259,7 +259,7 @@ function prep(ctx) {
   const rail = new Uint8Array(nS);
   const cell = (it, s) => (it.kind === 'good' ? s * nG + it.idx : s * nK + it.idx);
   const plotGood = households.plotGood(tables);
-  const cottageG = labourParams(tables).test ? -1 : (tables.goods.index.get('cloth') ?? -1);
+  const cottageG = labourParams(tables).test ? -1 : (tables.goods.index.get('fabric') ?? -1);
   for (let b = 0; b < B.length; b++) {
     const r = recipes[b], s = B[b].state;
     if (B[b].plot) {                                                                   // plots (P4-labour s.6)
@@ -471,7 +471,7 @@ export function initStocks(world, tables) {
  * their ask starts at the normal price.
  */
 export function initPlotStocks(world, tables) {
-  const cover = coverOf(tables), fa = world.markets.flowAvg, gS = households.plotGood(tables), gC = tables.goods.index.get('cloth');
+  const cover = coverOf(tables), fa = world.markets.flowAvg, gS = households.plotGood(tables), gC = tables.goods.index.get('fabric');
   for (const bd of world.buildings) {
     if (!bd.plot) continue;
     for (const [g, F] of [[gS, households.plotMade(world, tables, bd)], [gC, gC === undefined ? 0 : cottageOf(world, tables, bd.state).made]]) {
