@@ -135,15 +135,16 @@ export const V3_NEED_PKG = Object.freeze({
   free_movement: Object.freeze([74, 82, 91, 115, 127, 165, 181, 223, 247, 274, 331, 366, 407, 453, 499, 562, 628, 689, 776, 850, 980, 1070, 1179, 1299, 1446, 1593, 1772, 1932, 2107, 2275, 2504, 2705, 2949, 3186, 3507, 3859, 4287, 4718, 5241, 5768, 6347, 6983, 7684, 8455, 9302, 10235, 11260, 12388, 13629, 14995, 16496, 18148, 19965, 21964, 24162, 26581, 29241, 32167, 35386, 38927, 42822, 47106, 51819, 57003, 62706, 68978, 75878, 83468, 91817, 101001, 111104, 122216, 134440, 147886, 162677]),
   communication: Object.freeze([25, 28, 31, 33, 36, 63, 91, 124, 137, 152, 199, 220, 244, 272, 349, 450, 565, 689, 776, 850, 980, 1070, 1179, 1299, 1446, 1593, 1772, 1932, 2107, 2275, 2504, 2705, 2949, 3186, 3507, 3859, 4287, 4718, 5241, 5768, 6347, 6983, 7684, 8455, 9302, 10235, 11260, 12388, 13629, 14995, 16496, 18148, 19965, 21964, 24162, 26581, 29241, 32167, 35386, 38927, 42822, 47106, 51819, 57003, 62706, 68978, 75878, 83468, 91817, 101001, 111104, 122216, 134440, 147886, 162677]),
   intoxicants: Object.freeze([120, 134, 148, 164, 181, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216, 216]),
+  luxury_food: Object.freeze([74, 84, 103, 147, 199, 265, 317, 347, 385, 426, 464, 549, 611, 680, 749, 843, 879, 964, 1009, 1105, 1274, 1391, 1533, 1689, 1879, 2070, 2126, 2319, 2528, 2730, 2755, 2975, 3244, 3505, 3857, 3859, 4287, 4718, 5241, 5768, 6347, 6983, 7684, 8455, 9302, 10235, 11260, 12388, 13629, 14995, 16496, 18148, 19965, 21964, 24162, 26581, 29241, 32167, 35386, 38927, 42822, 47106, 51819, 57003, 62706, 68978, 75878, 83468, 91817, 101001, 111104, 122216, 134440, 147886, 162677]),
   household_items: Object.freeze([147, 161, 183, 196, 209, 209, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 238, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
 });
 /**
  * V3_NEEDS_OF[our need id] -> the Victoria 3 popneeds it stands for above wealth 25, matched by goods: fine goods = luxury items,
- * modern goods (motorcars, telephones) = free movement and communication. V3's services, leisure and luxury food have no
- * need of ours (no goods for them), so their part falls to the needs that do (Raymond, 19 Dec 2026).
+ * modern goods (motorcars, telephones) = free movement and communication. V3's services and leisure have no need of
+ * ours (no goods for them), so their part falls to the needs that do (Raymond, 19 Dec 2026).
  */
 export const V3_NEEDS_OF = Object.freeze({
-  fine_goods: ['luxury_items'], luxury_drinks: ['luxury_drinks'], modern_goods: ['free_movement', 'communication'],
+  fine_goods: ['luxury_items'], luxury_drinks: ['luxury_drinks'], luxury_food: ['luxury_food'], modern_goods: ['free_movement', 'communication'],
   intoxicants: ['intoxicants'], household_goods: ['household_items'],
 });
 
