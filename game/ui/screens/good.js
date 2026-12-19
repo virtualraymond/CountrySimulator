@@ -17,6 +17,7 @@ import { ok, num, pct, DASH } from '../kit/fmt.js';
 import { priceChip, priceText } from '../kit/pricechip.js';
 import { balanceBar } from '../kit/bar.js';
 import { table } from '../kit/table.js';
+import { shortcuts } from './planner.js';
 import { directArgs } from '../kit/directbuild.js';
 import { needOf } from './planner.js';
 import { goodName, stateName, KIT_CSS, typeName } from '../kit/pricetip.js';
@@ -193,7 +194,8 @@ export function localHtml(m) {
         lv: `<span class="gd-lv"><b>${esc(num(x.levels))}</b><small${x.queued > 0 ? ` title="${esc(num(x.queued))} more being built or queued here"` : ''}>${x.queued > 0 ? `+${esc(num(x.queued))}` : ''}</small>${b && x.host ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(b.type, x.sid)}" title="Build one level of ${esc(b.name)} in ${esc(x.name)}">+</button>` : '<span></span>'}</span>`,
       } };
   });
-  return `${head}<div class="gd-tbl">${table({ cols, rows: tr, sortId: 'good-local', cls: 'gd-lt', empty: 'No states of yours.' })}</div>`;
+  const keys = b && rows.some(x => x.host) ? `<div class="gd-keys">${esc(shortcuts)}</div>` : '';
+  return `${head}${keys}<div class="gd-tbl">${table({ cols, rows: tr, sortId: 'good-local', cls: 'gd-lt', empty: 'No states of yours.' })}</div>`;
 }
 
 /** appsHtml(m) -> the Applications tab: Can be produced by, Production Methods producing <good>, Can be used by. */
@@ -263,6 +265,7 @@ export const GOOD_CSS = KIT_CSS + GX_CSS + `
   background: linear-gradient(180deg, #3f5f7f, #24384c); border: 2px solid #b39a5c; box-shadow: inset 0 0 0 1px #000, 0 2px 6px #000a; }
 .gd-id { display: grid; justify-items: center; gap: 2px; min-width: 0; max-width: 100%; } .gd-id h2 { margin: 0; font: 700 19px var(--title); font-variant: small-caps; letter-spacing: .05em; color: #f4ecd6; text-shadow: 0 2px 3px #000; }
 .gd-sub { display: flex; align-items: center; justify-content: center; gap: 5px; max-width: 100%; min-width: 0; white-space: nowrap; font-size: 13px; line-height: 1.35; color: #e7dcc0; } .gd-sub .gx-go { flex: none; } .gd-sub b { min-width: 0; white-space: normal; overflow-wrap: anywhere; color: var(--gold-hi); font-weight: 600; }   /* one line: a long market name ends in … and the arrow stays beside it */ .gd-at { color: var(--dim); font-size: 12px; }
+.gd-star, .gd-plus { justify-content: center; }
 .gd-star { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 17px; color: var(--dim); }
 .gd-star.on { color: var(--gold-hi); }
 .gd-tabs { margin: 0; display: grid !important; grid-template-columns: repeat(4, 1fr); } .gd-tabs button { justify-content: center; font-size: 12.5px; line-height: 1.2; }
@@ -289,18 +292,19 @@ export const GOOD_CSS = KIT_CSS + GX_CSS + `
 #panel[data-kind="side"][data-screen="good"] { width: 640px }
 #app:has(#panel[data-kind="side"][data-screen="good"]:not([hidden])) #world .mp-bar, #app:has(#panel[data-kind="side"][data-screen="good"]:not([hidden])) #world .mp-sub { left: calc(var(--nav-w) + 640px + 12px); max-width: calc(var(--uiw) - var(--nav-w) - 640px - 500px) }
 #app:has(#panel[data-kind="side"][data-screen="good"]:not([hidden])) #outliner { max-width: calc(var(--uiw) - var(--nav-w) - 640px - 40px) }
+.gd-keys { text-align: center; color: var(--dim); font-size: 12px; }
 .gd-tbl { overflow: auto; } table.gd-lt { width: 100%; border-spacing: 0 3px; font-size: 13px; }
 table.gd-lt th { padding: 4px 5px; font: 600 12px var(--serif); color: #e7dcc0; text-align: left; white-space: nowrap; background: linear-gradient(180deg, #3d4e5a, #2f3c45); cursor: pointer; }
 table.gd-lt th.n, table.gd-lt td.n { text-align: right; } table.gd-lt td { padding: 3px 5px; height: 34px; background: linear-gradient(180deg, #3a4954, #2c363e); font-variant-numeric: tabular-nums; }
 table.gd-lt td:first-child { background: linear-gradient(180deg, #3e5e8a, #2a4466); } .gd-sn { font-weight: 500; color: #e7e2d4; }
 table.gd-lt tr.gd-lrow { cursor: pointer; } table.gd-lt tr.gd-lrow:hover td { filter: brightness(1.15); }
 table.gd-lt tr.gd-here td { box-shadow: inset 0 2px 0 var(--gold), inset 0 -2px 0 var(--gold); }
-.gd-lp { display: inline-grid; grid-template-columns: auto auto; gap: 0 6px; justify-items: end; align-items: center; } .gd-lp small.up { color: var(--neg); } .gd-lp small.dn { color: var(--pos); }
-.gd-pb { grid-column: 1 / -1; width: 80px; height: 5px; background: #00000080; border-radius: 3px; overflow: hidden; } .gd-pb i { display: block; height: 100%; } .gd-pb i.up { background: #e79a4b; } .gd-pb i.dn { background: #5fb0d8; }
+.gd-lp { display: inline-grid; grid-template-columns: minmax(40px, auto) minmax(34px, auto); gap: 0 6px; justify-items: end; align-items: center; } .gd-lp small.up { color: var(--neg); } .gd-lp small.dn { color: var(--pos); }
+.gd-pb { grid-column: 1 / -1; width: 100%; height: 5px; background: #00000080; border-radius: 3px; overflow: hidden; } .gd-pb i { display: block; height: 100%; } .gd-pb i.up { background: #e79a4b; } .gd-pb i.dn { background: #5fb0d8; }
 .gd-tr { white-space: nowrap; font-variant-numeric: tabular-nums; }
-/* Balance is a centred bar with its figure under it: centre its header too. Levels: built, queued (+N), build button in fixed
+/* Centre the composite columns. Levels: built, queued (+N), build button in fixed
    columns so every row's figures line up under the header */
-table.gd-lt th:nth-child(6), table.gd-lt td:nth-child(6), table.gd-lt th:nth-child(8), table.gd-lt td:nth-child(8) { text-align: center; }
+table.gd-lt :is(th, td):nth-child(n+6) { text-align: center; }
 .gd-lv { display: inline-grid; grid-template-columns: 2.2em 2.6em 22px; gap: 4px; align-items: center; justify-items: end; vertical-align: middle; }
 .gd-lv small { justify-self: start; font-size: inherit; color: var(--pos); font-weight: 600; } .gd-lv .gd-plus { width: 22px; height: 22px; font-size: 14px; }
 .gd-band { margin: 2px 0; padding: 4px; text-align: center; font: 17px var(--serif); color: #c9bfa5; background: linear-gradient(180deg, #3d4e5a, #2f3c45); border-bottom: 2px solid #6f6038; }

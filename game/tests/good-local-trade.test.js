@@ -29,3 +29,12 @@ test('Local Prices: Levels shows built + queued, the queue counting only types t
   assert.equal(rows[0].queued, 0); assert.equal(rows[1].queued, 2, 'two mill levels coming in Beta; the farm makes no iron');
   assert.match(localHtml({ local: rows, row: { price: 1 }, buildType: null }), /<b>0<\/b><small[^>]*>\+2<\/small>/);
 });
+
+test('Local Prices explains queue shortcuts only when a state has a build button', () => {
+  const m = { local: localRows(store, tables, 0, 'iron'), row: { price: 1 }, buildType: { type: 'mine', name: 'Mine' } };
+  assert.doesNotMatch(localHtml(m), /Ctrl|data-build-direct/);
+  m.local[1].host = true;
+  const html = localHtml(m);
+  assert.match(html, /Ctrl\+click queues 10.*Alt\+click puts 1 first.*Ctrl\+Alt\+click puts 10 first/);
+  assert.match(html, /data-build-direct="[^"]*state&quot;:&quot;b&quot;/);
+});
