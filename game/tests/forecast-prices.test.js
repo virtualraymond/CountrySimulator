@@ -54,7 +54,7 @@ test('investment prices a sustained grain surplus more sharply than the shelf af
 });
 
 /** a nation with a type that has 2+ buildable states and a plain good output: scarce good g, nobody makes it, the nation wants `want` units a week. */
-function scarce(w, ctx, want) {
+function scarce(w, ctx, want, anchor = 0) {
   const nG = w.dims.nGoods;
   const used = new Set();   // goods some building takes as an input: its queued levels would add demand, so the test uses a good nobody consumes
   for (const row of AUR.buildings.rows) { const r = recipeOf(AUR, { type: row.id }); for (const x of [...r.inputs, ...r.runGoods]) if (x.item.kind === 'good') used.add(x.item.idx); }
@@ -79,7 +79,7 @@ function scarce(w, ctx, want) {
       let lo = 0, hi = 1;
       for (let i = 0; i < 40; i++) {
         const m = (lo + hi) / 2; setM(m);
-        const u = inv.candidates(ctx, n).find((c) => c.type === type && c.state === st[0]).perUnit;
+        const u = inv.candidates(ctx, n).find((c) => c.type === type && c.state === st[anchor]).perUnit;
         if (u.ret > 1.5 * u.hurdle) hi = m; else lo = m;
       }
       setM(hi);
@@ -91,6 +91,28 @@ function scarce(w, ctx, want) {
   throw new Error('no nation with a plain type');
 }
 const levels = (w, n, type, state, k) => { for (let i = 0; i < k; i++) w.sites.push({ id: w.sites.length, type, state, nation: n, owner: n, size: 1, done: false, abandoned: false }); };
+
+test('queued expansions scale both sides of production on existing levels, only within their state', () => {
+  const { w, ctx } = mk(), type = 'toolworks';
+  const bd = w.buildings.find(b => b.type === type), state = bd.state, n = w.states.nation[state];
+  bd.levels = 2;
+  w.sites = [];
+  w.fiscal.queue = [];
+  const book = makeBook(ctx, n), r = inv.levelRecipe(w, AUR, type, state);
+  const other = w.states.nation.findIndex((owner, i) => owner === n && i !== state);
+  assert.ok(other >= 0);
+  const away = book.marginal(other, type);
+  const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-8, x + ' vs ' + y);
+  close(book.marginal(state, type), 1.04);
+  book.add(state, type, 3);
+  const delta = 5 * 1.04 - 2 * 1.01, o = r.outputs[0], input = r.inputs[0];
+  close(book.qs[o.item.idx], delta * inv.outPerUnit(w, AUR, state, r, o));
+  close(book.qb[input.item.idx], delta * input.perCap);
+  assert.equal(book.levels(state, type), 5);
+  close(book.marginal(state, type), 1.10);
+  assert.equal(book.marginal(other, type), away);
+  assert.equal(bd.levels, 2);
+});
 
 test('queued levels of a scarce good lower the next level\'s forecast in that state and in the others', () => {
   const { w, ctx } = mk();
@@ -110,7 +132,11 @@ test('queued levels of a scarce good lower the next level\'s forecast in that st
 test('plan() stops starting levels of a scarce good once the forecast return falls below the hurdle', () => {
   const started = (want) => {
     const { w, ctx } = mk();
-    const f = scarce(w, ctx, want);
+    // With scale, the largest incumbent can clear the hurdle alone. Tune
+    // the second opportunity so the wide market really can fund several.
+    const f = scarce(w, ctx, want, 1);
+    if (want > 100) assert.ok(inv.candidates(ctx, f.n).filter(c =>
+      c.type === f.type && !inv.placeHold(c)).length >= 2);
     w.nations.ownersCash[f.n] = 1e12;
     // construction for every passing project (the site limit, 1 + 0.05 x weekly V3 construction, would otherwise fill with better returns first)
     for (const b of w.buildings) if (b.type === 'construction' && w.states.nation[b.state] === f.n) b.capacity *= 20;
