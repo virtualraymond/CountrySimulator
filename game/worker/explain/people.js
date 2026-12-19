@@ -308,14 +308,13 @@ function fed(env, args, id) {
     links: gid ? [`price:${sid(t, s)}:${gid}`, `ration:${sid(t, s)}:${gid}`] : [] };
 }
 
-/** disease:s -> cholera weeks left, sanitation pressure and cover, the last outbreak record. */
+/** disease:s -> cholera weeks left, disease pressure, the last outbreak record. */
 function disease(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateOf(t, args[0]);
   needPop(w);
   const P = w.pop, rec = env.hist?.reasons({ kinds: ['disease'], actor: { id: sid(t, s) }, limit: 1 })?.[0] ?? null;
   const lines = [info('weeks', 'Cholera: weeks left of the outbreak', 'warning', P.cholera[s], { unit: 'weeks' }),
-    info('pressure', 'Sanitation pressure (0-100)', 'gauge', P.pressure[s], { unit: 'qty' }),
-    info('cover', 'Sanitation cover of city people', 'bandage', P.cov[s], { unit: 'pct' }),
+    info('pressure', 'Disease pressure (0-100)', 'gauge', P.pressure[s], { unit: 'qty' }),
     info('slum', 'Share of city people in slums (last month)', 'state', P.month[s * NCOL_MONTH + COL.SLUM], { unit: 'pct' }),
     info('epi', 'Died of epidemics last month', 'cross', P.month[s * NCOL_MONTH + COL.EPI], { unit: 'qty' })];
   for (const b of rec?.because ?? []) lines.push(info(`b_${b.factor}`, `Last outbreak (wk ${rec.week}): ${b.factor.replace(/_/g, ' ')}`, 'info', b.value, { unit: 'qty' }));
@@ -357,7 +356,7 @@ function deaths(env, args, id) {
   const extra = [info('rate', 'Death rate a year per 1,000 (people-weighted)', 'cross', N > 0 ? r / N : null, { unit: 'qty' }),
     info('births', 'Born last month', 'people', P.month[o + COL.BORN], { unit: 'qty' }), ...blocInfo(w, w.states.nation[s], ['mortality'])];
   return { id, title: `Deaths in ${sname(t, s)} last month`, icon: 'cross', unit: 'qty', value: died + epi, sum: true, lines: [...lines, ...extra],
-    extraInfo: extra.length, hint: 'Hunger raises deaths up to 4 times; city slums and poor sanitation add more.',
+    extraInfo: extra.length, hint: 'Hunger raises deaths up to 4 times; city slums add more; the Health System lowers them.',
     links: [`fed:${sid(t, s)}`, `disease:${sid(t, s)}`] };
 }
 

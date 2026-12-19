@@ -1,7 +1,7 @@
 // Starvation and famine, as Victoria 3 defines them (common/defines/00_defines.txt NPops FOOD_SECURITY_STARVATION_THRESHOLD 0.4,
 // FOOD_SECURITY_SEVERE_STARVATION_THRESHOLD 0.2, FAMINE_POPULATION_SHARE_IN_STARVATION 0.35, ..._IN_SEVERE_STARVATION 0.15;
 // common/static_modifiers/00_code_static_modifiers.txt starvation_penalty / severe_starvation_penalty). docs: design/population-migration.md
-// Food security of a group = households.fE (the smoothed fed share). Pure; no world import.
+// Food security of a group = households.fE (the smoothed fed share) + the Health System's state_food_security_add. No world import.
 
 import { POP } from './params.js';
 
@@ -28,11 +28,12 @@ export function stateStarvation(world, s) {
   const H = world.households, out = { heads: 0, starving: 0, severe: 0 };
   if (!H?.heads) return out;
   const nP = H.heads.length / world.dims.nStates;
+  const food = world.health?.food?.[world.states.nation[s]] ?? 0;   // Health System state_food_security_add (progress/health.js)
   for (let p = 0; p < nP; p++) {
     const g = s * nP + p, h = H.heads[g];
     if (!(h > 0)) continue;
     out.heads += h;
-    const lv = H.fE ? starvation(H.fE[g]).level : 0;
+    const lv = H.fE ? starvation(H.fE[g] + food).level : 0;
     if (lv >= 1) out.starving += h;
     if (lv >= 2) out.severe += h;
   }

@@ -70,8 +70,9 @@ test('old saves: Public housing (removed 19 Dec 2026) goes to Rent controls; law
   P.law[15] = 3; P.law[16 + 15] = 1;
   const world = { dims: { nNations: nN }, politics: P, nations: { housing: Int8Array.from([3, 1]) } };
   assert.deepEqual(remapLaws19Dec(world), ['politics.law']);
-  assert.equal(P.law[15], 2); assert.equal(P.law[31], 1); assert.deepEqual([...world.nations.housing], [2, 1]);
+  assert.equal(P.law[15], 2); assert.equal(P.law[17 + 15], 1); assert.deepEqual([...world.nations.housing], [2, 1]);   // restrided to 17 groups (Health System)
+  assert.equal(P.law.length, nN * 17); assert.equal(P.law[16], 0); assert.equal(P.law[17 + 16], 0);
   assert.equal(P.campaign[0].target, 2); assert.equal(P.stanceMods[0].step, 54); assert.deepEqual([...P.demand], [54, 3]);
-  assert.equal(P.calc.length, nN * 2 * 55); assert.equal(P.lawLayout, 3);
+  assert.equal(P.calc.length, nN * 2 * 55); assert.equal(P.lawLayout, 4);   // appended rows are padded later (padLawRows)
   assert.deepEqual(remapLaws19Dec(world), []);
 });

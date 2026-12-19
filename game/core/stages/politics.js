@@ -22,6 +22,8 @@ import { fx as principleFx } from '../politics/principles.js';
 import { updateRanks } from '../politics/rank.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
 import { lawMethods, principleMethods } from '../research/automethods.js';
+import { minWageMult } from '../politics/workplace.js';
+import { ssLevel } from '../fiscal/socialSecurity.js';
 import { CARD } from '../finance/consts.js';
 
 export const COMMANDS = POLITICS_COMMANDS;
@@ -65,7 +67,7 @@ export function initPolitics(world, tables) {
     researchMult: f64(nN, 1), campaignCostMult: f64(nN, 1), stateTaxMult: f64(nS, 1), bondRefuseUntil: new Int32Array(nN),
     moodOut: f64(nN * 4, 1), moodOffer: f64(nN * 4, 1), weekOutput: f64(nN), spent: f64(nN),
     campaign: Array(nN).fill(null), promises: [], memory: [], stanceMods: [], orgMods: [], orgMult: [], enactFired: [], mods: [], unrestAdds: [], priceCap: [],
-    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null), lawLayout: 3, igLayout: 3,   // saves/migrations.js remapLaws19Dec, remapGroups19Dec
+    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null), lawLayout: 4, igLayout: 3, eduLayout: 1,   // saves/migrations.js remapLaws19Dec, remapGroups19Dec, addPrivateSchools
     rev: new Int8Array(nN), revCool: new Int32Array(nN), boycott: new Uint8Array(nN), defiantCool: new Int32Array(nN * NG),
     grainRing: f64(nS * 60), grainPos: 0, grainYear: f64(nN * 4), grainN: 0, rwYear: f64(nN * nP * 4), rwN: 0,
     rwHist: f64(nS * 4, 1), profRing: f64(nN * 24), worksRing: f64(nN * 12), months: 0,
@@ -309,8 +311,10 @@ registerHooks({
   investMult: (world, n) => (NO(world) ? 1 : world.politics.investMult[n]),
   hurdleAdd: (world, n) => (NO(world) ? 0 : FX.hurdleAdd[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
   privateInvest: (world, n) => (NO(world) ? 1 : FX.privateInvest[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
-  /** lawWageFloor(world, s, p): the Basic basket per worker at last week's prices (households.basicCost[s]) x (1 + levels x
-   *  the wage target of Labor Rights and Welfare in force), WAGE_TARGET (V3 building_minimum_wage_mult). Servants and
+  /** lawWageFloor(world, s, p): the Basic basket per worker at last week's prices (households.basicCost[s]) x (1 + each
+   *  institution's level x its law's wage target) (V3 building_minimum_wage_mult): Labor Rights at the Workplace Safety
+   *  institution's level (politics/workplace.js minWageMult), Welfare at the Social Security
+   *  institution's level (fiscal/socialSecurity.js ssLevel). Servants and
    *  Cottagers are not covered. Per worker's pay (labour floorOf divides by the line's LADDER). */
   lawWageFloor(world, s, p) {
     const P = world.politics;
@@ -319,8 +323,8 @@ registerHooks({
     if (n < 0) return 0;
     const id = p === undefined ? null : world.labour?.profIds?.[p];
     if (id === 'servants' || id === 'cottagers') return 0;
-    const t = (WAGE_TARGET.HOURS[P.law[n * NLG + L.WORKING_HOURS]] ?? 0) + (WAGE_TARGET.RELIEF[P.law[n * NLG + L.POOR_RELIEF]] ?? 0);
-    return t > 0 ? (1 + WAGE_TARGET.INSTITUTION_LEVELS * t) * (world.households.basicCost?.[s] ?? 0) : 0;
+    const t = minWageMult(world, n) + ssLevel(world, n) * (WAGE_TARGET.RELIEF[P.law[n * NLG + L.POOR_RELIEF]] ?? 0);
+    return t > 0 ? (1 + t) * (world.households.basicCost?.[s] ?? 0) : 0;
   },
   budgetAct: (ctx, n, tax) => budgetAct(ctx, n, tax),
   pushLaws: (ctx, n, k) => pushLaws(ctx, n, k),

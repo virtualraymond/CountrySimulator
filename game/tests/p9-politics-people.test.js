@@ -54,24 +54,24 @@ test('T15b Government tab: ruling group leads the Government pane, groups agains
   assert.doesNotMatch(html, BAD);
 });
 
-test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, direct enactment and research locks, Joint-stock and Taxation pointers', () => {
+test('T14 Laws: 17 rows, stance marks icon + ▲/▼/·, step in force lit, direct enactment and research locks, Joint-stock and Taxation pointers', () => {
   const none = laws.lawModel(tables, { arrays: {} }, 0);
-  assert.equal(none.groups.length, 16);
+  assert.equal(none.groups.length, 17);
   assert.equal(none.hasLaw, false);
   const h0 = laws.lawsHtml(none, tables);
   assert.doesNotMatch(h0, BAD);
   assert.match(h0, /not yet/);
   assert.doesNotMatch(h0, /class="lw-go"/, 'no campaign buttons without laws in force');
-  const law = new Uint8Array(2 * 16); law[16 + 1] = 2;     // nation b: protectionist; nation a all step 0
+  const law = new Uint8Array(2 * 17); law[17 + 1] = 2;     // nation b: protectionist; nation a all step 0
   law[15] = 0;
   const m = laws.lawModel(tables, { arrays: { law } }, 0);
   assert.ok(m.hasLaw);
   assert.equal(m.groups[1].id, 'tariff'); assert.equal(m.groups[1].cur, 0);
   const html = laws.lawsHtml(m, tables);
-  assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 16);
-  assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 16);
+  assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 17);
+  assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 17);
   // stance marks: 57 steps x 6 Interests, each an icon + sign
-  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 55 * 8);   // 55 law steps x 8 interest groups
+  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 60 * 8);   // 60 law steps (4 of them Health System) x 8 interest groups
   assert.deepEqual([2, 1, 0, -1, -2].map((v) => laws.stanceMark(v).sign), ['▲▲', '▲', '·', '▼', '▼▼']);
   assert.equal(laws.stanceMark(2).kind, 'pos'); assert.equal(laws.stanceMark(-1).kind, 'neg'); assert.equal(laws.stanceMark(0).kind, 'neutral');
   const nBtn = m.groups.reduce((t, g) => t + g.steps.length - 1, 0);

@@ -39,11 +39,13 @@ export const STEP = Object.freeze({
   'immigration.closed': 'law_closed_borders', 'immigration.passports_and_quotas': 'law_migration_controls',
   'immigration.open_door': 'law_no_migration_controls',
   'education.no_public_schools': 'law_no_schools', 'education.parish_schools': 'law_religious_schools',
-  'education.board_schools': 'law_public_schools',
+  'education.private_schools': 'law_private_schools', 'education.board_schools': 'law_public_schools',
   'press.outlawed_dissent': 'law_outlawed_dissent', 'press.press_bureau': 'law_censorship',
   'press.right_of_assembly': 'law_right_of_assembly', 'press.free_press': 'law_protected_speech',
   'franchise.crown_council': 'law_autocracy', 'franchise.property_franchise': 'law_wealth_voting',
   'franchise.broad_franchise': 'law_universal_suffrage',
+  'health_system.none': 'law_no_health_system', 'health_system.charitable': 'law_charitable_health_system',
+  'health_system.private_insurance': 'law_private_health_insurance', 'health_system.public_insurance': 'law_public_health_insurance',
 });
 const APPROVE = { strongly_approve: 2, approve: 1, neutral: 0, disapprove: -1, strongly_disapprove: -2 };
 

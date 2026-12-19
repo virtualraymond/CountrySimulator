@@ -107,7 +107,7 @@ export function month(ctx, C, mf, weeks) {
   const start = (t, src, from) => {
     if (active[t] || Pp.cholera[t] > 0 || Pp.immune[t] > world.week) return;
     Pp.cholera[t] = POP.SEASON; Pp.immune[t] = world.week + POP.IMMUNE_WEEKS; Pp.cholSrc[t] = src; Pp.cholDead[t] = 0;
-    const rec = { source: src, from, pressure: Pp.pressure[t], slum_share: C.Pr[t] > 0 ? C.Ps[t] / C.Pr[t] : 0, cover: Pp.cov[t] };
+    const rec = { source: src, from, pressure: Pp.pressure[t], slum_share: C.Pr[t] > 0 ? C.Ps[t] / C.Pr[t] : 0 };
     const because = [{ factor: 'source', value: src }, { factor: src === 3 ? 'from' : 'region', value: from },
       { factor: 'pressure', value: rec.pressure }, { factor: 'slum_share', value: rec.slum_share }, { factor: 'cover', value: rec.cover }];
     ctx.reason({ kind: 'disease', actor: { type: 'state', id: tables.states.rows[t].id }, act: 'cholera', because });

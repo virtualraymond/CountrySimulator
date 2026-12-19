@@ -46,7 +46,12 @@ export const MANUAL = {
   'T-44': [G('budget', 'bank_limits', 'Lending limit')],
   'T-45': [G('budget', 'holding_companies', 'Holding companies')],
   'S-HE1': [G('budget', 'vaccination', 'Vaccination budget line')],
-  'S-HE9': [G('budget', 'public_health_lab', 'Public health laboratory (budget line)')],
+  'S-HE9': [G('budget', 'public_health_lab', 'Public health laboratory (budget line)'), G('budget', 'health_system_cap', 'Health System institution: one more investment level')],
+  // V3 country_institution_health_system_max_investment_add +1 (core/progress/health.js HEALTH.CAP_TECHS)
+  'S-HE2': [G('budget', 'health_system_cap', 'Health System institution: one more investment level')],
+  'S-HE4': [G('budget', 'health_system_cap', 'Health System institution: one more investment level')],
+  'S-HE6': [G('budget', 'health_system_cap', 'Health System institution: one more investment level')],
+  'S-HE8': [G('budget', 'health_system_cap', 'Health System institution: one more investment level')],
   'S-ST1': [G('budget', 'statistics_office', 'Statistics office (budget line)'), G('order', 'census', 'Census order')],
   'S-ST4': [G('budget', 'price_index', 'Cost-of-living index (statistics line)')],
   'S-AD2': [G('budget', 'inspectors', 'Inspectors budget line')],

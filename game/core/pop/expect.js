@@ -7,7 +7,7 @@
 import { POP } from './params.js';
 import { meta, groupN } from './state.js';
 import { eduStep } from '../progress/public.js';
-import { SCHOOLS } from '../progress/schools.js';
+import { SCHOOLS, EDU, byWealth, groupAccess } from '../progress/schools.js';
 
 /** month(ctx, I, mf, date) */
 export function month(ctx, I, mf, date) {
@@ -29,8 +29,10 @@ export function month(ctx, I, mf, date) {
       for (let s = 0; s < S; s++) for (let p = 0; p < P; p++) {
         const g = s * P + p, n = world.states.nation[s];
         // Public Schools and Compulsory Primary School add state_literacy_growth_add (V3 law_public_schools), 12 x it in a year
-        const grow = n >= 0 && world.progress?.eduLaw && eduStep(world, n) >= 2 ? SCHOOLS.LIT_GROWTH : 0;
-        Pp.lit[g] = Math.min(1, Math.max(0, Pp.lit[g] + POP.LIT_STEP * (sr[s] - Pp.lit[g]) + grow));
+        const grow = n >= 0 && world.progress?.eduLaw && eduStep(world, n) >= EDU.PUBLIC ? SCHOOLS.LIT_GROWTH : 0;
+        // Private Schools: each pop's own access by its wealth (V3 state_education_access_wealth_add), not the state's mean
+        const acc = n >= 0 && byWealth(world, n) ? groupAccess(world, tables, n, g) : sr[s];
+        Pp.lit[g] = Math.min(1, Math.max(0, Pp.lit[g] + POP.LIT_STEP * (acc - Pp.lit[g]) + grow));
       }
     }
   }

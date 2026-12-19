@@ -36,7 +36,7 @@ test('produced = 100 + 10 x staffed Government offices levels; used = states + s
   for (const bd of W.buildings) if (nat[bd.state] === N) tb += treasuryLevels(bd);
   near(v.usedLines.find((l) => l.factor === 'treasury_buildings').value, tb);
   near(v.balance, v.produced - v.used);
-  assert.deepEqual(INSTITUTIONS.map((i) => i.id), ['schools']);
+  assert.deepEqual(INSTITUTIONS.map((i) => i.id).slice(0, 2), ['schools', 'workplace']);
 });
 
 test('a nation starts near Victoria 3\'s balance: produced about 1.1 x used, no waste', () => {
@@ -68,9 +68,10 @@ test('a deficit adds tax waste d = (used - produced) / produced, capped at 1; a 
   adm[N] = was; update(W, tables);
 });
 
-test('a Schools level costs max(10, people / 100,000) x (1 + mult): Religious Schools -20%; the level, not the size, is charged', () => {
+test('a Schools level costs max(10, people / 100,000) x (1 + mult): Religious Schools -20%, Private Schools -40%; the level, not the size, is charged', () => {
   const p = nationPeople(W, tables, N), base = Math.max(10, p / 100000);
-  W.nations.education[N] = 2; near(levelCost(W, tables, N), base);
+  W.nations.education[N] = 3; near(levelCost(W, tables, N), base);
+  W.nations.education[N] = 2; near(levelCost(W, tables, N), base * 0.6);
   W.nations.education[N] = 1; near(levelCost(W, tables, N), base * 0.8);
   const S = schoolState(W, tables);
   S.level[N] = 3; S.size[N] = 1.2;

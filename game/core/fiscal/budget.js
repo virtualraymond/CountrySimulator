@@ -9,6 +9,7 @@ import { LINE, N_LINE, LINE_OF_TYPE, LINE_OF_NAME, INFRA_TYPES, FISCAL, N_TAX_SL
 import { Wf, noteIncome } from './taxes.js';
 import { hasTreasuryShare, treasuryFrac } from '../finance/shares.js';
 import { BAND } from './consts.js';
+import { reliefK } from './socialSecurity.js';
 
 const nid = (ctx, n) => ctx.tables.nations.rows[n]?.id ?? n;
 
@@ -277,7 +278,7 @@ export function avgU(world, n, k) {
  * (every wage profession under a Welfare step that pays relief). No Social Security: none.
  */
 export function reliefCovered(world, step, p) {
-  if (!((FISCAL.RELIEF_K[step] ?? 0) > 0)) return false;
+  if (!(step > 0)) return false;
   const L = world.labour;
   return !!L?.wp?.[p];
 }
@@ -290,7 +291,7 @@ export function reliefBase(world, tables, s, step) {
 /** reliefNeed(world, tables, s) -> k(poorRelief) x reliefBase (weekly): k x Wf(s) x the jobless of the insured professions. */
 export function reliefNeed(world, tables, s) {
   const step = world.nations.poorRelief[world.states.nation[s]];
-  const k = FISCAL.RELIEF_K[step] ?? 0;
+  const k = reliefK(world, world.states.nation[s]);   // the Social Security institution's relief share (socialSecurity.js)
   if (!(k > 0)) return 0;
   return k * reliefBase(world, tables, s, step);
 }
@@ -302,7 +303,7 @@ export function reliefNeed(world, tables, s) {
 export function reliefPerWorker(world, s, p) {
   const step = world.nations.poorRelief[world.states.nation[s]];
   if (!reliefCovered(world, step, p)) return 0;
-  return (FISCAL.RELIEF_K[step] ?? 0) * world.fiscal.wf[s];
+  return reliefK(world, world.states.nation[s]) * world.fiscal.wf[s];
 }
 
 /** interestWeek(world, n) -> Σ rate / 52 x face over n's bonds (the coupons bonds.weekly pays this week). */

@@ -6482,7 +6482,7 @@
      "enacting": [
       "education.no_public_schools",
       "education.parish_schools",
-      "education.board_schools"
+      "education.private_schools"
      ]
     },
     {
@@ -7018,6 +7018,7 @@
     {
      "enacting": [
       "education.parish_schools",
+      "education.private_schools",
       "education.board_schools"
      ]
     }

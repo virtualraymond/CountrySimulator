@@ -17,9 +17,13 @@
 
 import { levelsOf } from '../state.js';
 import { HOLDER } from '../money.js';
-import { eduStep } from '../progress/public.js';
+import { eduStep, typesOf, effOf, PUB, EXAMINED } from '../progress/public.js';
 import { fx as principleFx, fxLines } from './principles.js';
 import * as people from '../people.js';
+import { levelRange as healthRange, costMultOf as healthCost } from '../progress/health.js';
+import { levelRange as schoolRange } from '../progress/schools.js';
+import { lawStep as labourStep, levelRange as workplaceRange } from './workplace.js';
+import { levelRange as socialRange } from '../fiscal/socialSecurity.js';
 
 export const BUR = Object.freeze({
   BASE: 100,                 // country_bureaucracy_add
@@ -30,6 +34,7 @@ export const BUR = Object.freeze({
   INST_PER_PERSON: 1 / 100000, // an institution level: 1 per 100,000 incorporated people, at least 10
   BUILDING_LEVEL: 1,         // BUILDING_LEVEL_BUREAUCRACY_COST
   SCHOOLS_RELIGIOUS: -0.2,   // law_religious_schools country_institution_cost_institution_schools_mult
+  SCHOOLS_PRIVATE: -0.4,     // law_private_schools country_institution_cost_institution_schools_mult
   SURPLUS_BUILD: 0.10,       // efficient_bureaucracy state_construction_mult
 });
 
@@ -70,17 +75,33 @@ export function nationPeople(world, tables, n) {
 
 /**
  * INSTITUTIONS: the registry of V3 institutions that cost Bureaucracy per investment level. Another institution (Social Security,
- * Workplace Safety, Health System) adds one entry: { id, level(world, n) -> its investment level, costMult(world, n) -> { mult, lines } }.
- * Used Bureaucracy and the hover lines sum over it.
+ * Workplace Safety, Health System) adds one entry: { id, level(world, n) -> its investment level, costMult(world, n) -> { mult, lines },
+ * range(world, n) -> [min, max] investment level its law allows, cmd: the command that sets it ({ level }), score: its V3 AI score
+ * (common/ai_strategies/00_default_strategy.txt, 10 for each) }. Used Bureaucracy and the hover lines sum over it; the AI's
+ * institution step (core/ai/treasury.js) chooses among it.
  */
+const NONE = Object.freeze({ mult: 0, lines: [] });
 export const INSTITUTIONS = [
-  { id: 'schools', level: (world, n) => world.schools?.level?.[n] ?? 0, costMult: (world, n) => costMultOf(world, n) },
+  { id: 'schools', level: (world, n) => world.schools?.level?.[n] ?? 0, costMult: (world, n) => costMultOf(world, n),
+    range: (world, n) => schoolRange(eduStep(world, n)), cmd: 'set_schools', score: 10 },
+  // institution_workplace_safety (core/politics/workplace.js): no V3 cost modifier names it
+  { id: 'workplace', level: (world, n) => world.workplace?.level?.[n] ?? 0, costMult: () => NONE,
+    range: (world, n) => workplaceRange(labourStep(world, n)), cmd: 'set_workplace_safety', score: 10 },
+  // institution_social_security (core/fiscal/socialSecurity.js): no V3 law or tech changes its cost; its cap comes from techs, so range reads the tables
+  { id: 'social_security', level: (world, n) => world.socsec?.level?.[n] ?? 0, costMult: () => ({ mult: 0, lines: [] }),
+    range: (world, n, tables) => socialRange(world, tables, n), cmd: 'set_social_security', score: 10 },
 ];
 
-/** costMultOf(world, n) -> { mult, lines }: the Schools institution's cost multiplier: Religious Schools -0.2 plus the Advanced research principle. */
+// institution_health_system (core/progress/health.js): Charitable -20%, Private Health Insurance -40%; its cap comes from techs
+INSTITUTIONS.push({ id: 'health', level: (world, n) => world.health?.level?.[n] ?? 0, costMult: (world, n) => healthCost(world, n),
+  range: (world, n, tables) => healthRange(world, tables, n), cmd: 'set_health', score: 10 });
+
+/** costMultOf(world, n) -> { mult, lines }: the Schools institution's cost multiplier: Religious Schools -0.2 or Private Schools -0.4, plus the Advanced research principle. */
 export function costMultOf(world, n) {
   const lines = [];
-  if (eduStep(world, n) === 1) lines.push({ factor: 'religious_schools', value: BUR.SCHOOLS_RELIGIOUS });
+  const st = eduStep(world, n);   // Education steps: 1 Religious, 2 Private (progress/schools.js EDU)
+  if (st === 1) lines.push({ factor: 'religious_schools', value: BUR.SCHOOLS_RELIGIOUS });
+  else if (st === 2) lines.push({ factor: 'private_schools', value: BUR.SCHOOLS_PRIVATE });
   const pr = principleFx(world, n, 'schoolsCost');
   if (pr) lines.push({ factor: 'advanced_research', value: pr });
   return { mult: lines.reduce((t, l) => t + l.value, 0), lines };
@@ -98,6 +119,22 @@ export function treasuryLevels(bd) {
   if ((bd.shares?.length ?? 0) > 1) return bd.shares.reduce((t, s) => t + (s.type === HOLDER.TREASURY && s.heldBy == null ? s.lv : 0), 0);
   if (bd.ownerType !== HOLDER.TREASURY) return 0;
   return bd.levels > 0 ? bd.levels : levelsOf(Math.max(bd.built ?? 0, bd.capacity ?? 0));
+}
+
+/**
+ * adminOf(world, tables, n) -> staffed Government offices levels of nation n, x1.4 under an Examined civil service: the adminCap
+ * progress/public.js outputs stores weekly; stages/progress.js initProgress stores it once at creation, so week 1 reads the real supply.
+ */
+export function adminOf(world, tables, n) {
+  const T = typesOf(tables);
+  let a = 0;
+  world.buildings.forEach((bd, b) => {
+    if (world.states.nation[bd.state] !== n) return;
+    const ti = tables.buildings?.index?.get(bd.type);
+    if (ti === undefined || !T.pub[ti] || T.kind[ti] !== PUB.GOV) return;
+    a += effOf(world, tables, b) * (tables.methods && bd.method && /examined/i.test(bd.method) ? EXAMINED : 1);
+  });
+  return a;
 }
 
 /**

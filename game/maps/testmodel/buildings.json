@@ -11,8 +11,8 @@
   {"id":"school","public":true,"line":"education","jobsPerLevel":4,"outPerJobWeek":0,"inputsPerUnit":{},"buildIron":0,"buildLabourWeeks":0,"yieldApplies":false,"fromYear":null,"restricted":false},
   {"id":"trade_school","public":true,"line":"education","jobsPerLevel":4.5,"outPerJobWeek":0,"inputsPerUnit":{},"buildIron":0,"buildLabourWeeks":0,"yieldApplies":false,"fromYear":null,"restricted":false},
   {"id":"university","public":true,"line":"education","jobsPerLevel":10,"outPerJobWeek":0,"inputsPerUnit":{},"buildIron":0,"buildLabourWeeks":0,"yieldApplies":false,"fromYear":null,"restricted":false},
-  {"id":"hospital","public":true,"line":"health","jobsPerLevel":8,"outPerJobWeek":0,"inputsPerUnit":{},"buildIron":0,"buildLabourWeeks":0,"yieldApplies":false,"fromYear":null,"restricted":false},
-  {"id":"sanitation_works","public":true,"line":"health","jobsPerLevel":4.3,"outPerJobWeek":0,"inputsPerUnit":{},"buildIron":0,"buildLabourWeeks":0,"yieldApplies":false,"fromYear":null,"restricted":false},
+  {"id":"hospital","retired":true,"public":true,"line":"health","jobsPerLevel":8,"outPerJobWeek":0,"inputsPerUnit":{},"buildIron":0,"buildLabourWeeks":0,"yieldApplies":false,"fromYear":null,"restricted":false},
+  {"id":"sanitation_works","retired":true,"public":true,"line":"health","jobsPerLevel":4.3,"outPerJobWeek":0,"inputsPerUnit":{},"buildIron":0,"buildLabourWeeks":0,"yieldApplies":false,"fromYear":null,"restricted":false},
   {"id":"tax_offices","public":true,"line":"administration","jobsPerLevel":5.5,"outPerJobWeek":0,"inputsPerUnit":{},"buildIron":0,"buildLabourWeeks":0,"yieldApplies":false,"fromYear":null,"restricted":false},
   {"id":"government_offices","public":true,"line":"administration","jobsPerLevel":7,"outPerJobWeek":0,"inputsPerUnit":{},"buildIron":0,"buildLabourWeeks":0,"yieldApplies":false,"fromYear":null,"restricted":false}
 ] }

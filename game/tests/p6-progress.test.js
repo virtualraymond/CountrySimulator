@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { HOOKS } from '../core/hooks.js';
-import { sanCover } from '../core/progress/public.js';
 import { accessOf, SCHOOLS } from '../core/progress/schools.js';
 import { receivership, isCollapse, MARKS } from '../core/progress/losses.js';
 import { goalPoints, progressOf, GOALS } from '../core/progress/paths.js';
@@ -16,15 +15,12 @@ const t5 = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS
 const near = (a, b, eps = 1e-12) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 const W = (y, m = 0) => (y - 1836) * 52 + m;
 
-test('school access = RATE x size; sanCover; 0 people -> full cover', () => {
+test('school access = RATE x size', () => {
   near(accessOf(1, 1), SCHOOLS.RATE[1]);                                   // no teachers or school buildings: rate x size
   near(accessOf(1, 2), SCHOOLS.RATE[1] * 2);
   near(accessOf(3, 5), Math.min(1, SCHOOLS.RATE[3] * 5));                  // capped at 1
   near(accessOf(2, 3), SCHOOLS.RATE[2] * 3);
   near(accessOf(0, 5), 0);                                                 // No Schools
-  near(sanCover(1, 40000), 0.5);
-  near(sanCover(3, 40000), 1);
-  near(sanCover(0, 0), 1);
 });
 
 test('Receivership: verdict.md s.3.1 cases A, B, C (partial / full count; reschedules do not)', () => {

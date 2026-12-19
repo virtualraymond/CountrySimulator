@@ -30,11 +30,14 @@ const bank = [['Reserves', '25% of deposits'], ['Capital', '8% of loans']];
 const protection = [['Plantations', 'Worker exploitation ends immediately'],
   soon('Workplace Safety institution', 'Working conditions −20% per level')];
 // Welfare (V3 02_welfare.txt): the three upper steps bring the Social Security institution (+2% food security a level).
-const relief = k => [['Jobless relief', (k === 3 ? '50%' : '40%') + ' of local wages, paid by the treasury'],
-  ['Job loss', pct(1 - FX.reliefJobless[k]) + ' fewer new radicals'], soon('Food security', (k === 3 ? '+3%' : '+2%') + ' per Social Security level')];
+const relief = k => [['Social Security institution', 'Invest 1 to 5 levels (Democracy, Egalitarianism, Social insurance and Feminism raise the cap); each level costs Bureaucracy'],
+  ['Jobless relief', (k === 3 ? '30%' : '20%') + ' of local wages per Social Security level, paid by the treasury'],
+  ['Job loss', 'Fewer new radicals: half the relief share'], soon('Food security', (k === 3 ? '+3%' : '+2%') + ' per Social Security level')];
 // Education System (V3 01_education_system.txt): the Schools institution also gives Academics +5 political strength a level.
 const schools = share => [['Schools institution', share + '% education access per level (1 to 5)'], ['Funding', 'Each level costs Bureaucracy, not money'],
   ['Academics', '+5 political strength per level']];
+const health = cost => [['Health System institution', 'Invest 1 to 5 levels (Teaching hospitals, Public health boards, Trained nursing, Filtered water and Microbe science raise the cap)'],
+  ['Funding', 'Each level costs Bureaucracy' + (cost ? `, ${cost}` : '') + ', not money']];
 const publicSchools = [...schools(12.5), ['Literacy', 'Grows +0.12 percentage points a year at any level'],
   soon('Assimilation', '+12.5% per level'), soon('Education fervour', '+5 per level')];
 // Free Speech (V3 02_free_speech.txt), by step.
@@ -97,8 +100,8 @@ const rows = {
   'combination.unions_recognised': [['Wage protection', 'Machinist and Engineer wages cannot fall where they make up at least 15% of workers'], ['Turmoil', '−30%'], ['Strike chance', '−50%'], ['Strike settlement', '+5% wages through bargaining']],
   'poor_relief.none': [['Jobless relief', 'No state payments'], ['Job loss', 'Full rate of new radicals']],
   'poor_relief.parish_relief': [...relief(1), soon('Political strength from welfare', '−15% per Social Security level')],
-  'poor_relief.wage_subsidies': [...relief(2), ['Wage floor', '1.2× the Basic basket, 1.4× with Workers’ Protections']],
-  'poor_relief.old_age_pension': [...relief(3), ['Wage floor', '1.3× the Basic basket, 1.5× with Workers’ Protections'],
+  'poor_relief.wage_subsidies': [...relief(2), ['Wage floor', 'Basic basket +10% per Social Security level, more with Workers’ Protections']],
+  'poor_relief.old_age_pension': [...relief(3), ['Wage floor', 'Basic basket +15% per Social Security level, more with Workers’ Protections'],
     soon('Dependants', 'Income +20% of the wage per level'), soon('Working adults', '−1% of the population per level'), soon('Dependants’ political participation', '+2% per level')],
   // Land Reform (V3 01_land_reform.txt; Homesteading is law_peasant_proprietorship)
   'land_reform.serfdom': [['Dues', 'Aristocrats receive 25% of plot output'], ['Subsistence income', '−25%'], ['Leaving the land', 'At most 0.2% of peasant workers each week'], ['Emancipation', 'Redemption dues of 12.5% for 20 years after repeal, total dues capped at 25%'],
@@ -117,7 +120,10 @@ const rows = {
   'immigration.open_door': [['Arrivals', 'Normal rate'], ...leverage('immigration', 2)],
   'education.no_public_schools': [['Schools institution', 'None: no schooling']],
   'education.parish_schools': [...schools(10), ['Political support', 'Increases attraction to the Devout'],
-    soon('Schools cost', '−20% institution cost'), soon('Conversion', '+20% per level'), soon('Clergy', '+5 political strength per level')],
+    ['Schools cost', '−20% institution cost'], soon('Conversion', '+20% per level'), soon('Clergy', '+5 political strength per level')],
+  'education.private_schools': [['Schools institution', '0.5% education access per level (1 to 5) for each wealth level of a pop: the well-off are schooled first'],
+    ['Funding', 'Each level costs Bureaucracy, not money'], ['Schools cost', '−40% institution cost'], ['Academics', '+5 political strength per level'],
+    ['Reform Clubs', '+10% political strength per level']],
   'education.board_schools': publicSchools,
   'education.compulsory_schooling': publicSchools,
   'press.outlawed_dissent': press(0),
@@ -139,6 +145,10 @@ const rows = {
   'housing.no_housing_rules': [['City mortality', 'Up to +20% from slums']],
   'housing.building_codes': [['City mortality', 'Up to +10% from slums']],
   'housing.rent_controls': [['Rent ceiling', '1.2× the state’s five-year average rent']],
+  'health_system.none': [['Health System institution', 'None: no public health care']],
+  'health_system.charitable': [...health('−20%'), ['Mortality', '−3% per level'], ['Food security', '+2% per level'], ['Political strength', 'Devout +10% per level'], soon('Pollution harm to health', '−10% per level')],
+  'health_system.private_insurance': [...health('−40%'), ['Mortality', '−0.2% per level for each point of standard of living'], ['Upper strata standard of living', '+0.5 per level'], ['Political strength', 'Petty Bourgeoisie +10% per level'], soon('Pollution harm to health', '−10% per level')],
+  'health_system.public_insurance': [...health(null), ['Mortality', '−5% per level'], ['Standard of living', '+0.5 per level'], soon('Pollution harm to health', '−15% per level')],
 };
 
 // What the game does first, then Victoria 3's effects it does not simulate yet.

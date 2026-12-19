@@ -13,7 +13,7 @@ const KIND_WORDS = {
   buy_held: 'buy a bank-held building', nationalize: 'nationalisation', nudge: 'investment nudge', setLaw: 'law change', campaign: 'law enactment', setMethod: 'production method change', set_method: 'production method change', research: 'research choice',
   // night 3: every kind the screens send, in words (toasts read "researchQueue", "set tax", "setBankRate")
   researchQueue: 'research queue', buyLicence: 'buy a licence', startCampaign: 'start a law enactment', cancelCampaign: 'abandon the law enactment',
-  concede: 'concession', patronage: 'patronage', set_tax: 'tax rate change', set_tax_on: 'tax switched', set_spending: 'spending level', set_schools: 'Schools institution level',
+  concede: 'concession', patronage: 'patronage', set_tax: 'tax rate change', set_tax_on: 'tax switched', set_spending: 'spending level', set_schools: 'Schools institution level', set_health: 'Health System institution level', set_workplace_safety: 'Workplace Safety institution level',
   set_repay: 'repayment pace', repay_now: 'early repayment', set_stamp: 'stamp duty change', set_duty: 'duty rate change', set_store_order: 'store order',
   setBankRate: 'bank rate change', setLendingLimit: 'lending limit', setForeignLimit: 'foreign lending limit',
   capitalControls: 'capital controls', suspendGold: 'gold standard suspension', press_claim: 'claim on a state', reform_government: 'reforming government', movement_bolster: 'bolstering a movement', movement_suppress: 'suppressing a movement', movement_cancel_action: 'ending a movement action', proposeAgreement: 'proposal',

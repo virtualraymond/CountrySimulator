@@ -46,7 +46,6 @@ function ensureNations(world) {
   for (const [k, v] of Object.entries(POP.LAW_DEFAULTS)) if (!nat[k]) nat[k] = new Int8Array(N).fill(v);
   if (!nat.quarantine) nat.quarantine = new Uint8Array(N);
   if (!nat.consent) nat.consent = new Uint8Array(N);
-  if (!nat.health) nat.health = new Float64Array(N).fill(1);
 }
 
 /** initPopShape(world, tables): world.pop (zero people), flows.pop, households.heads / adults, nation fields. */
@@ -64,7 +63,7 @@ export function initPopShape(world, tables) {
     fedSum: F(G),                // month sum of weekly fed shares
     famState: new Uint8Array(S), poorMonths: new Int16Array(G),
     dRate: F(G),                 // last month's normal death rate (per thousand a year, before the net cap; report)
-    places: F(S), cov: F(S), pressure: F(S), crowd: F(S), // H (thousand places), sanitation cover, pressure, kappa
+    places: F(S), pressure: F(S), crowd: F(S), // H (thousand places), pressure, kappa
     lodgAcc: F(S), trafficAcc: F(S), portAcc: F(S),       // month accumulators
     rentAvg: F(S), rentCap: F(S), freeLand: F(S),
     cholera: new Int16Array(S), immune: new Int32Array(S), cholSrc: new Int8Array(S), cholDead: F(S),

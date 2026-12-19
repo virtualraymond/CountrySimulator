@@ -78,7 +78,7 @@ test('vital: net cap floor (-4% a year) scales normal deaths; ceiling cuts birth
   const sim = fresh({ 't5_a1:farmers': [370, 560, 70], 't5_b3:farmers': [370, 560, 70] });
   const w = sim.world;
   w.pop.pin = { fed: { t5_a1: 0, t5_b3: 1 }, sol: { t5_a1: 0, t5_b3: 10 }, lit: { '*': 0 }, cityShare: { '*': 0 } };   // a1 sol 0, starving: births 54 x (1 - SEVERE_BIRTH), deaths 66 x (1 + SEVERE_DEATH) a thousand
-  w.nations.health[1] = 0.3;                         // b3 at SoL 10: births 54 x 1.10 (frontier) = 59.4 a thousand, deaths 0.00281 x 12000 x 0.3 = 10.1:
+  w.health = { mort: [0, -0.7], mortW: [0, 0], food: [0, 0] };   // Health System state_mortality_mult -0.7 in b3's nation (x 0.3); b3 at SoL 10: births 54 x 1.10 (frontier) = 59.4 a thousand, deaths 0.00281 x 12000 x 0.3 = 10.1:
   w.pop.freeLand[S('t5_b3')] = 1000;                 //   births - deaths above +3% -> births cut
   const ctx = ctxOf(sim);
   const I = read(ctx);
@@ -144,7 +144,7 @@ test('moveGroup: cash per head, literacy and E head-weighted, flows in / out, pa
 test('city: pressure worked example (Pr 280, H 154, fed 1, cover 0, traffic 15 -> 42; hungry 69.5) and rent cap hook', () => {
   const sim = fresh({ 't5_a1:hands': [0, 280, 0] });
   const w = sim.world;
-  w.pop.pin = { places: { t5_a1: 154 }, housed: { t5_a1: 280 }, fed: { '*': 1 }, cov: { '*': 0 }, traffic: { '*': 15 } };
+  w.pop.pin = { places: { t5_a1: 154 }, housed: { t5_a1: 280 }, fed: { '*': 1 }, traffic: { '*': 15 } };
   let ctx = ctxOf(sim), I = read(ctx);
   cityUpdate(ctx, I, MF4);
   const s = S('t5_a1');

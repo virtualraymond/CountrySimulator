@@ -58,10 +58,7 @@ export const FISCAL = Object.freeze({
   CAP_POINTS_PER_LEVEL: 1,                  // collection points per tax-office level (D11, P)
   // lines (s.5)
   CAP: Object.freeze([1.00, 1.25, 1.50]),   // slider cap by Public spending law step (Frugal, Public works, Grand projects)
-  // Welfare law: No Social Security, Poor Laws, Wage Subsidies, Old Age Pension. Victoria 3 pays welfare through
-  // institution_social_security (state_welfare_payments_add 0.2 a level), counted at 2 levels (politics WAGE_TARGET);
-  // law_old_age_pension adds 0.1 (laws/02_welfare.txt).
-  RELIEF_K: Object.freeze([0, 0.4, 0.4, 0.5]),
+  // Welfare relief share: the Social Security institution's level x 0.2 (+0.1 under Old Age Pension), fiscal/socialSecurity.js reliefK.
   // works programme (s.5.2)
   WORKS_ON: 0.07, WORKS_OFF: 0.055,         // auto switch on avg3
   WORKS_SHARE: 0.6, WORKS_FLOOR: 0.03,      // J* = level x 0.6 x max(0, u - 0.03) x L / CREW

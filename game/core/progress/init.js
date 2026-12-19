@@ -63,7 +63,7 @@ export function initProgress(world, tables, registryIds = []) {
     spendRing: f64(nN * 13), spendWeeks: 0, spend13: f64(),
     eduLaw,                                      // stand-in for the Education law (R29: nations.education when present)
     svc: {                                       // s.4.3 outputs, per state (R11: collectCap per state)
-      places: f64(nS), schoolRate: f64(nS), tradeSchool: f64(nS), hospCover: f64(nS), sanCover: f64(nS).fill(1),
+      places: f64(nS), schoolRate: f64(nS), tradeSchool: f64(nS),
       collectCap: f64(nS), adminCap: f64(),
     },
     defSeen: 0,                                  // credit.defaults entries already scanned
