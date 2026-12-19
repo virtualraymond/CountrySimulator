@@ -35,7 +35,7 @@ export function balanceBar(supply, demand, { width = 120 } = {}) {
   if (!ok(supply) || !ok(demand)) return `<span class="bal na">${DASH}</span>`;
   const gap = supply - demand, top = Math.max(supply, demand, 1e-9);
   const w = Math.min(50, Math.abs(gap) / top * 50);
-  const even = num(Math.abs(gap)) === num(0);
+  const even = !/[1-9]/.test(num(Math.abs(gap)));   // a gap that prints as 0.00 is even: no sign, no colour
   const k = even ? 'even' : gap > 0 ? 'sur' : 'sho';
   const word = even ? 'balanced' : gap > 0 ? 'surplus' : 'shortage';
   const ic = even ? 'scales' : gap > 0 ? 'pallet' : 'basket';
