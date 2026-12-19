@@ -13,10 +13,18 @@
 // levels are split between the two by those scores: Gentry share = gentry score ÷ (gentry + proprietors).
 //
 // Contribution (V3 common/static_modifiers/00_code_static_modifiers.txt): state_capitalists_investment_pool_contribution_add
-// = 0.30, state_aristocrats_ = 0.20, times 1 + the economic law's investment_pool_efficiency_mult
-// (common/laws/01_economic_system.txt: law_traditionalism -0.5 both, law_laissez_faire capitalists +0.25,
-// law_interventionism and law_command_economy none). V3 loses the inefficient part; our money has named sinks only
-// (design/money-credit.md), so it stays with the owners as income.
+// = 0.30, state_aristocrats_ = 0.20 of the dividend leaves the owners; the pool gets it times 1 + the economic law's
+// investment_pool_efficiency_mult (common/laws/01_economic_system.txt: law_traditionalism -0.5 both, law_laissez_faire
+// capitalists +0.25, law_interventionism and law_command_economy none). The part lost to efficiency vanishes, as in V3
+// (Raymond, 19 Dec 2026; loseMoney). V3 creates the Laissez-Faire bonus from nothing; we take it from the owners' income
+// (a creation is not a ruled money source).
+//
+// Government dividends (state-owned levels; V3 static_modifiers country_government_dividends_efficiency_add = 0.25,
+// 01_economic_system.txt country_government_dividends_reinvestment_add / _efficiency_add): the law's reinvestment share
+// goes to the nation's investment pool (Traditionalism 0.25, Laissez-Faire 1.0, Interventionism 0.5, Command 0); of the
+// rest the treasury gets the efficiency share (0.25, Interventionism 0.5, Command 0.65) and the remainder vanishes.
+// V3's tech bonuses (central_planning, modern_financial_instruments) and waste states (administrative_overburden,
+// government_owned_debt) have no counterpart here yet.
 //
 // Where the income goes: the owning profession's household group in the building's state; a state without that
 // profession pays it nation-wide by heads; a nation without it pays the other owning profession; a nation with neither
@@ -25,6 +33,7 @@
 import { HOLDER, pay } from '../money.js';
 import { labourParams } from '../labour/params.js';
 import { payToGroup } from '../labour/market.js';
+import { bankOp, OP } from './banks.js';
 
 const GROUP = Object.freeze({
   farm: 'agriculture', stock: 'ranching',
@@ -36,6 +45,8 @@ const PROP_SCORE = Object.freeze({ agriculture: 0.5, ranching: 0.5, plantations:
 const PROP_TRAD = Object.freeze({ ranching: 0.5, plantations: 0.5, logging: 0.5, rubber: 0.5, fishing: 0.5, whaling: 0.5, arts: 0.5 });
 export const CONTRIBUTION = Object.freeze({ PROPRIETORS: 0.30, GENTRY: 0.20 });
 const ECON_TRADITIONAL = 0, ECON_MARKET = 1;   // state.js ECON (not imported: state.js imports the stages)
+// by state.js ECON index: Traditionalism, Laissez-Faire, Interventionism, Command Economy
+export const GOV = Object.freeze({ REINVEST: [0.25, 1.0, 0.5, 0], EFF_BASE: 0.25, EFF_LAW: [0, 0, 0.25, 0.4] });
 
 /** gentryShare(type, econ) -> the share of a building type's private levels the Gentry own (V3 investment scores). */
 export function gentryShare(type, econ) {
@@ -46,11 +57,41 @@ export function gentryShare(type, econ) {
   return g / (g + c);
 }
 
-/** contribution(gentry, econ) -> the share of a profession's dividend that goes to the investment pool. */
+/** contribution(gentry, econ) -> the share of a profession's dividend that reaches the investment pool. */
 export function contribution(gentry, econ) {
   const base = gentry ? CONTRIBUTION.GENTRY : CONTRIBUTION.PROPRIETORS;
-  const eff = econ === ECON_TRADITIONAL ? -0.5 : econ === ECON_MARKET && !gentry ? 0.25 : 0;
-  return base * Math.max(0, 1 + eff);
+  return base * Math.max(0, 1 + poolEfficiency(gentry, econ));
+}
+
+/** lostShare(gentry, econ) -> the share of a profession's dividend contributed but lost to pool efficiency (vanishes). */
+export function lostShare(gentry, econ) {
+  const base = gentry ? CONTRIBUTION.GENTRY : CONTRIBUTION.PROPRIETORS;
+  return base * Math.min(1, Math.max(0, -poolEfficiency(gentry, econ)));
+}
+
+function poolEfficiency(gentry, econ) {
+  return econ === ECON_TRADITIONAL ? -0.5 : econ === ECON_MARKET && !gentry ? 0.25 : 0;
+}
+
+/** govSplit(econ) -> { pool, treasury, lost } shares of a government dividend. */
+export function govSplit(econ) {
+  const r = GOV.REINVEST[econ] ?? 0, e = Math.min(1, GOV.EFF_BASE + (GOV.EFF_LAW[econ] ?? 0));
+  return { pool: r, treasury: (1 - r) * e, lost: (1 - r) * (1 - e) };
+}
+
+/**
+ * loseMoney(ctx, type, id, n, x) -> true when x of holder (type, id)'s money vanished (Victoria 3: dividends lost to
+ * efficiency; Raymond, 19 Dec 2026, design/money-credit.md): bank op WASTE (deposits and the banks' base money fall).
+ * Without banks (test maps) there is no deposit to cut: false, and the caller leaves the money with its recipient.
+ */
+export function loseMoney(ctx, type, id, n, x) {
+  const w = ctx.world;
+  if (!(x > 0) || !w.fin || !w.banks?.deposits) return false;
+  bankOp(ctx, n, OP.WASTE, type, id, x);
+  const F = w.flows;
+  if (!F.divLost || F.divLost.length !== w.dims.nNations) F.divLost = new Float64Array(w.dims.nNations);
+  F.divLost[n] += x;
+  return true;
 }
 
 function flowsOf(world) {
@@ -76,28 +117,30 @@ function payees(world, s, n, p, nP) {
 }
 
 /**
- * split(world, tables, type, s, n) -> { pool, parts: [[g, share], ...] }: of one pound of dividend from a private
- * building of `type` in state s of nation n, the share for the pool and each household group's income share.
+ * split(world, tables, type, s, n) -> { pool, lost, parts: [[g, share], ...] }: of one pound of dividend from a private
+ * building of `type` in state s of nation n, the share for the pool, the share lost to pool efficiency and each household
+ * group's income share.
  */
 export function split(world, tables, type, s, n) {
   const LP = labourParams(tables), nP = LP.nP, econ = world.nations.econ?.[n] ?? ECON_MARKET;
   const sg = gentryShare(type, econ);
   const prof = [[LP.pr, 1 - sg, false], [LP.ge, sg, true]].filter(([p, sh]) => p >= 0 && sh > 0);
   let pool = 0;
+  let lost = 0;
   const parts = [], spare = [];
   for (const [p, sh, gentry] of prof) {
-    const r = contribution(gentry, econ);
-    pool += sh * r;
+    const r = contribution(gentry, econ), l = lostShare(gentry, econ), keep = 1 - r - l;
+    pool += sh * r; lost += sh * l;
     const to = payees(world, s, n, p, nP);
-    if (to.length) for (const [t, w] of to) parts.push([t * nP + p, sh * (1 - r) * w]);
-    else spare.push(sh * (1 - r));
+    if (to.length) for (const [t, w] of to) parts.push([t * nP + p, sh * keep * w]);
+    else spare.push(sh * keep);
   }
   for (const x of spare) {                          // a nation without this profession: the other owning profession
     const other = [LP.pr, LP.ge].filter((p) => p >= 0).map((p) => payees(world, s, n, p, nP).map(([t, w]) => [t * nP + p, w])).find((l) => l.length);
     if (other) for (const [g, w] of other) parts.push([g, x * w]); else pool += x;
   }
-  if (!prof.length) pool = 1;                       // no owning professions in the tables: all to the pool
-  return { pool, parts };
+  if (!prof.length) { pool = 1; lost = 0; }        // no owning professions in the tables: all to the pool
+  return { pool, lost, parts };
 }
 
 /**
@@ -109,7 +152,7 @@ export function payDividend(ctx, b, n, div) {
   if (!(div > 0)) return 0;
   const { world, tables } = ctx, bd = world.buildings[b], F = flowsOf(world);
   const nP = world.households.cash.length / world.dims.nStates;
-  const { pool, parts } = split(world, tables, bd.type, bd.state, n);
+  const { lost, parts } = split(world, tables, bd.type, bd.state, n);
   let hh = 0;
   for (const [g, w] of parts) {
     const x = div * w;
@@ -117,8 +160,26 @@ export function payDividend(ctx, b, n, div) {
     payToGroup(world, HOLDER.BUILDING, b, Math.floor(g / nP), g % nP, x);
     F.divG[g] += x; hh += x;
   }
-  const toPool = div - hh;
+  const gone = loseMoney(ctx, HOLDER.BUILDING, b, n, div * lost) ? div * lost : 0;   // without banks: to the pool
+  const toPool = div - hh - gone;
   if (toPool > 0) pay(world, HOLDER.BUILDING, b, HOLDER.OWNERS, n, toPool);
   F.divHH[n] += hh; F.divPool[n] += toPool;
+  return div;
+}
+
+/**
+ * payGovDividend(ctx, b, n, div): a dividend of building b's state-owned levels (treasury n): the law's reinvestment
+ * share to the investment pool (OWNERS[n]), the efficiency share of the rest to the treasury, the remainder vanishes
+ * (loseMoney; without banks it goes to the treasury). Books flows.govPool, govTreasury per nation.
+ */
+export function payGovDividend(ctx, b, n, div) {
+  if (!(div > 0)) return 0;
+  const w = ctx.world, F = w.flows, nN = w.dims.nNations, g = govSplit(w.nations.econ?.[n] ?? ECON_MARKET);
+  if (!F.govPool || F.govPool.length !== nN) { F.govPool = new Float64Array(nN); F.govTreasury = new Float64Array(nN); }
+  const pool = div * g.pool, gone = loseMoney(ctx, HOLDER.BUILDING, b, n, div * g.lost) ? div * g.lost : 0;
+  if (pool > 0) pay(w, HOLDER.BUILDING, b, HOLDER.OWNERS, n, pool);
+  const tr = div - pool - gone;
+  if (tr > 0) pay(w, HOLDER.BUILDING, b, HOLDER.TREASURY, n, tr);
+  F.govPool[n] += pool; F.govTreasury[n] += tr;
   return div;
 }

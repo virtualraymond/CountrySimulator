@@ -104,19 +104,17 @@ test('shares: a private and a treasury share split the dividend by levels', () =
   finishSite(ctx, { size: 10, ownerType: HOLDER.TREASURY });          // 10 owners' levels + 10 treasury levels
   const bd = world.buildings[0];
   assert.equal(bd.shares.length, 2);
-  const oc = world.nations.ownersCash[0], tr = world.nations.treasury[0];
+  // each share's dividend then goes its own way (private: the V3 split; treasury: V3 government dividends, dividends.js)
   weekOf(world, ctx);
-  const dO = world.nations.ownersCash[0] - oc, dT = world.nations.treasury[0] - tr;
-  assert.ok(dO > 0 && dT > 0, 'both are paid');
-  near(dO, dT);                                                       // equal levels, equal slices
-  near(bd.acct.dividend, dO + dT);
   const sh = bd.shares.map((s) => s.div);
+  assert.ok(sh[0] > 0 && sh[1] > 0, 'both are paid');
+  near(sh[0], sh[1]);                                                 // equal levels, equal slices
   near(sh[0] + sh[1], bd.acct.dividend);
   // a 3-to-1 split pays 3-to-1
   const w2 = setup(); finishSite(w2.ctx, { size: 30, ownerType: HOLDER.TREASURY });
-  const o2 = w2.world.nations.ownersCash[0], t2 = w2.world.nations.treasury[0];
   weekOf(w2.world, w2.ctx);
-  near((w2.world.nations.treasury[0] - t2) / (w2.world.nations.ownersCash[0] - o2), 3);
+  const s2 = w2.world.buildings[0].shares, tS = s2.find((s) => s.type === HOLDER.TREASURY), oS = s2.find((s) => s.type !== HOLDER.TREASURY);
+  near(tS.div / oS.div, 3);
 });
 
 test('shares: a loss is covered per share, each from its own holder', () => {

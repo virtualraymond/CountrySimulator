@@ -63,10 +63,11 @@ export const BANK = Object.freeze({
 export const OP = Object.freeze({
   LEND: 0, INTEREST: 1, REPAY: 2, WRITE_OFF: 3, DIVIDEND: 4, BOND_BUY: 5, COUPON: 6, REDEEM: 7,
   MINT: 8, PRINT: 9, CUT: 10, RECAP: 11, BAILOUT: 12, REVAL: 13,
+  WASTE: 14,   // money that vanishes as in Victoria 3 (dividends lost to efficiency, finance/dividends.js; Raymond, 19 Dec 2026)
 });
 export const OP_IDS = Object.freeze(Object.keys(OP));
 /** Sign of each op on the holders' money (+1 creates, -1 destroys, 0 none). The 'money-banks' check uses it. */
-export const OP_MONEY = Object.freeze([+1, -1, -1, 0, +1, +1, -1, -1, +1, +1, -1, -1, -1, 0]);
+export const OP_MONEY = Object.freeze([+1, -1, -1, 0, +1, +1, -1, -1, +1, +1, -1, -1, -1, 0, -1]);
 
 /** Credit phases (money s.9). Strain is an alert, not a phase. */
 export const PHASE = Object.freeze({ RECOVERY: 0, EXPANSION: 1, OVERHEATING: 2, PANIC: 3, DEPRESSION: 4 });
@@ -356,7 +357,7 @@ export function initFinance(world, tables, rng = null) {
 /**
  * bankOp(ctx, n, op, holderType, holderId, amount, loan = null) -> amount booked.
  * n: the bank whose books move (the lender for a loan record, bond.holder for a bond record, the nation itself for
- * DIVIDEND / MINT / PRINT / CUT / RECAP / BAILOUT / REVAL). amount is in the currency of the loan (loan.cur), of the
+ * DIVIDEND / MINT / PRINT / CUT / RECAP / BAILOUT / REVAL / WASTE). amount is in the currency of the loan (loan.cur), of the
  * bond (its issuer), else n's. Holder cash and deposits move at the holder's nation (holderNationOf), booked in
  * flows.bankOp[op x nN + that nation] (WRITE_OFF / REVAL: at n). A claim abroad is booked at n in n's currency (x fx).
  * Foreign loan records (not bonds: bonds.js ships those) also ship the matching metal here (currency.shipMetal:
@@ -368,6 +369,9 @@ export function initFinance(world, tables, rng = null) {
 export function bankOp(ctx, n, op, holderType, holderId, amount, loan = null) {
   if (op === OP.REVAL ? amount === 0 || !Number.isFinite(amount) : !(amount > 0)) return 0;
   const world = ctx.world, B = world.banks, nN = world.dims.nNations;
+  if (world.flows.bankOp.length < OP_IDS.length * nN) {   // a save from before an op was added
+    const g = new Float64Array(OP_IDS.length * nN); g.set(world.flows.bankOp); world.flows.bankOp = g;
+  }
   const sign = OP_MONEY[op];
   const isBond = loan != null && loan.face !== undefined;
   const interbank = loan != null && !isBond && loan.bType === BORROWER.BANK;
@@ -423,6 +427,7 @@ export function bankOp(ctx, n, op, holderType, holderId, amount, loan = null) {
     case OP.DIVIDEND: B.capital[n] -= amount; break;
     case OP.MINT: break;                                     // currency adds the vault metal itself
     case OP.PRINT: B.cbDebt[n] -= amount; break;
+    case OP.WASTE: (B.issued ??= new Float64Array(nN))[n] -= amount; break;   // the base money behind the vanished deposits goes with them
     case OP.CUT: case OP.RECAP: case OP.BAILOUT: case OP.REVAL: B.capital[n] += amount; break;
     default: throw new Error(`bankOp: unknown op ${op}`);
   }

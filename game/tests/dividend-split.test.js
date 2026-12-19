@@ -9,7 +9,7 @@ import { dateOf } from '../core/state.js';
 import { mintWeekly, mintingWeek } from '../core/fiscal/index.js';
 import { labourParams } from '../core/labour/params.js';
 import * as production from '../core/production.js';
-import { split, gentryShare, contribution } from '../core/finance/dividends.js';
+import { split, gentryShare, contribution, payGovDividend, payDividend } from '../core/finance/dividends.js';
 
 const ctxOf = (sim) => ({ world: sim.world, tables: sim.tables, rng: sim.rng, scratch: {}, date: dateOf(sim.world.week, sim.world.startYear),
   reason() {}, alert() {} });
@@ -65,4 +65,27 @@ test('dividends: a Proprietors-owned building pays 30% into the owners\' pool an
   assert.equal(gentryShare('steelworks', 0), 0, 'works are the Proprietors\' under any law');
   close(contribution(false, 0), 0.15, 'Traditionalism halves the pool share (V3 efficiency -50%)');
   close(contribution(false, 1), 0.375, 'Laissez-Faire: Proprietors +25%');
+});
+
+test('government dividends and efficiency losses (V3; Raymond 19 Dec 2026): Interventionism reinvests half, the treasury gets a quarter, a quarter vanishes; Traditionalism loses half of a private contribution', async () => {
+  const { tables, hash } = await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)]);
+  const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 }), w = sim.world, ctx = ctxOf(sim);
+  const b = w.buildings.findIndex((bd) => !bd.plot && !bd.closed && bd.type === 'steelworks') >= 0
+    ? w.buildings.findIndex((bd) => !bd.plot && !bd.closed && bd.type === 'steelworks') : w.buildings.findIndex((bd) => !bd.plot && !bd.closed);
+  const bd = w.buildings[b], n = w.states.nation[bd.state];
+  bd.cash += 2000;
+  const snap = () => ({ pool: w.nations.ownersCash[n], tr: w.nations.treasury[n], dep: w.banks.deposits[n], iss: w.banks.issued?.[n] ?? 0, cash: bd.cash });
+  w.nations.econ[n] = 2;                                             // Interventionism
+  let a = snap();
+  payGovDividend(ctx, b, n, 1000);
+  let z = snap();
+  close(z.pool - a.pool, 500, 'reinvested 0.5'); close(z.tr - a.tr, 250, 'treasury: 0.5 x efficiency 0.5');
+  close(a.dep - z.dep, 250, 'a quarter of the money is gone'); close(a.iss - z.iss, 250, 'and the base money behind it');
+  w.nations.econ[n] = 1;                                             // Laissez-Faire: all reinvested
+  a = snap(); payGovDividend(ctx, b, n, 1000); z = snap();
+  close(z.pool - a.pool, 1000, 'Laissez-Faire reinvests it all');
+  w.nations.econ[n] = 0;                                             // Traditionalism: a Proprietors' building
+  a = snap(); payDividend(ctx, b, n, 1000); z = snap();
+  close(a.dep - z.dep, 150, 'half of the 30% contribution vanishes');
+  close(z.pool - a.pool, 150, 'half reaches the pool');
 });

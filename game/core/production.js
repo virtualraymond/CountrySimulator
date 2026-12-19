@@ -832,7 +832,8 @@ export function noteSale(ctx, b, idx, isService, got, revenue) {
  *   empty reserve in 26 / 52 / 78 weeks at return 25% / 15% / 5% (profit ÷ costs), within 25-50% (reference).
  *   acct.dividend (negative = paid in by the owners), acct.retained = π_net - dividend, acct.svc = svc.
  *   A private dividend is split as in Victoria 3 (finance/dividends.js): the owning professions' pool share to the
- *   owners' pool, the rest to their household groups as income.
+ *   owners' pool, the rest to their household groups as income; a state-owned one as V3's government dividends (the
+ *   law's reinvestment to the pool, the efficiency share to the treasury; dividends.js).
  * Income-tax base (firms audit Q6 (a)): per nation, HOOKS.noteIncome(UPPER) once a week with the owners' dividends less
  * the covers they paid in, floor 0.
  * Reasons: 'finance' reserve_low / reserve_full on the reserve share crossing 0.5 down / 1.0 up; 'cover' once a month
@@ -890,6 +891,7 @@ export function settle(ctx) {
       const c0 = bd.cash;
       if (div > 0) {
         if (own.type === HOLDER.OWNERS) { dividends.payDividend(ctx, b, own.id, div); upDiv[own.id] += div; }
+        else if (own.type === HOLDER.TREASURY) dividends.payGovDividend(ctx, b, own.id, div);
         else pay(world, HOLDER.BUILDING, b, own.type, own.id, div);
       }
       const W = world.labour?.wk;                     // P10 s.12.3 statistics for the 'employment' check and the keys
@@ -974,6 +976,7 @@ function settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover) {
       div = Math.min(Math.max(div, avail - Rsh, 0), avail);
       if (div > 0) {
         if (s.type === HOLDER.OWNERS) { dividends.payDividend(ctx, b, s.id, div); upDiv[s.id] += div; }
+        else if (s.type === HOLDER.TREASURY) dividends.payGovDividend(ctx, b, s.id, div);
         else pay(world, HOLDER.BUILDING, b, s.type, s.id, div);
         s.cash -= div;
       }
