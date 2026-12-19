@@ -737,22 +737,7 @@ let visit = null;
 export function captureVisit() { return impl?.captureVisit?.() ?? null; }
 export function restoreVisit(data) { visit = data; impl?.restoreVisit?.(data); }
 
-/** siteOfType(store, me, type) -> the id of your biggest building of this type (most levels), or null when you have none. A type
-  link (a good's makers and users, Sold by / Bought by, right-click) opens that building's page, never the general Buildings panel. */
-export function siteOfType(store, me, type) {
-  const st = store?.static ?? {}, A = store?.snap?.arrays ?? {};
-  let best = null, top = -1;
-  (store?.lists?.buildings ?? []).forEach((b, i) => {
-    if (b.type !== type || b.plot || b.into != null || st.stateNation?.[b.state] !== me) return;
-    const lv = A.bLevels?.[i] || A.bBuilt?.[i] || 0;
-    if (lv > top) { top = lv; best = b.id; }
-  });
-  return best;
-}
-
 export function mount(target, ctx) {
-  const sole = ctx.args?.building == null && ctx.args?.type != null ? siteOfType(ctx.store, ctx.me, ctx.args.type) : null;
-  if (sole != null) ctx = { ...ctx, args: { building: sole } };
   const page = ctx.args?.building != null;
   injectCss('css-building', CSS + SORT_CSS);
   injectCss('css-mcards', PEAS_CSS);

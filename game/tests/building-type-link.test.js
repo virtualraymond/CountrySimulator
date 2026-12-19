@@ -1,23 +1,23 @@
-// A building-type link (a good's Applications tiles, Sold by / Bought by rows, right-click) opens your biggest building of that
-// type on its page, never the general Buildings panel.
+// A building-type link (a good's Applications tiles, Sold by / Bought by rows) opens the Buildings panel narrowed to that type,
+// each state's building listed, with a button back to every type.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { siteOfType } from '../ui/screens/building.js';
+import { filterSites, typeChipHtml } from '../ui/screens/blist.js';
 
-const store = {
-  static: { stateNation: [0, 0, 1] },
-  snap: { arrays: { bLevels: [1, 9, 2, 5, 0, 3] } },
-  lists: { buildings: [
-    { id: 10, type: 'paper_mill', state: 0 },
-    { id: 11, type: 'paper_mill', state: 2 },                 // a foreign one, bigger: not yours
-    { id: 12, type: 'textile_mill', state: 0 }, { id: 13, type: 'textile_mill', state: 1 },
-    { id: 14, type: 'farm', state: 0, into: 15 }, { id: 15, type: 'farm', state: 1 },   // absorbed record is no building
-  ] },
-};
+const base = { type: null, q: '', group: 'all', sector: 'all', status: 'all', owner: 'all' };
+const sites = [
+  { type: 'timbercamp', typeName: 'Timber camp', stateName: 'Dorgaror', methods: [] },
+  { type: 'timbercamp', typeName: 'Timber camp', stateName: 'Elelard', methods: [] },
+  { type: 'farm', typeName: 'Grain farm', stateName: 'Dorgaror', methods: [] },
+];
+const tables = { buildings: { rows: [{ id: 'timbercamp', name: 'Timber camp' }] } };
 
-test('a type link opens your one building of it', () => {
-  assert.equal(siteOfType(store, 0, 'paper_mill'), 10);
-  assert.equal(siteOfType(store, 0, 'farm'), 15);
+test('narrowed to a type: only that type, in every state', () => {
+  assert.deepEqual(filterSites(sites, { ...base, type: 'timbercamp' }).map((s) => s.stateName), ['Dorgaror', 'Elelard']);
+  assert.equal(filterSites(sites, base).length, 3);
 });
-test('with several, the biggest one', () => assert.equal(siteOfType(store, 0, 'textile_mill'), 13));
-test('none: null (the caller opens Construction)', () => assert.equal(siteOfType(store, 0, 'steel_mill'), null));
+test('the chip names the type and offers every type back', () => {
+  const h = typeChipHtml(tables, { ...base, type: 'timbercamp' });
+  assert.match(h, /Timber camp/); assert.match(h, /data-bl-type-clear/);
+  assert.equal(typeChipHtml(tables, base), '');
+});

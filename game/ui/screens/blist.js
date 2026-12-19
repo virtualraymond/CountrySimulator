@@ -20,12 +20,13 @@ import { RATIO_COLS, ratioCells, BALANCE_TITLE, balanceTip } from '../kit/ratios
 import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, knownOf, sectorOfType } from './bmodel.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
-export const UI = { q: '', group: 'all', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set(), filters: true };   // view: the Registry opens on Victoria 3's rows
+export const UI = { type: null, q: '', group: 'all', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set(), filters: true };   // view: the Registry opens on Victoria 3's rows
 
 /** filterSites(sites, f) -> the sites that match the search words, sector, status and owner. */
 export function filterSites(sites, f = UI) {
   const words = String(f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   return sites.filter((s) => {
+    if (f.type && s.type !== f.type) return false;   // a building-type link: that type only, each state's building
     if (f.group && f.group !== 'all' && s.group !== f.group) return false;
     if (f.sector !== 'all' && s.sector !== f.sector) return false;
     if (f.status !== 'all' && s.statusId !== f.status) return false;
@@ -101,6 +102,13 @@ export function searchHtml(f = UI, { registry = false } = {}) {
   return `<div class="bl-tools"><label class="bl-search">${icon('search', { size: 14 })}<input type="search" data-bl="q" placeholder="Search…" value="${esc(f.q)}" aria-label="search buildings by type, state, owner or method"></label>`
     + (registry ? `<span class="bl-seg" role="group" aria-label="layout"><button type="button" data-bl-view="type" class="${f.view === 'type' ? 'on' : ''}">${icon('building', { size: 14 })}By type</button><button type="button" data-bl-view="flat" class="${f.view === 'flat' ? 'on' : ''}">${icon('list', { size: 14 })}Table</button></span>` : '')
     + `</div>`;
+}
+
+/** typeChipHtml(tables, ui) -> when a building-type link narrowed the panel to one type: its name, with a button back to every type. */
+export function typeChipHtml(tables, f = UI) {
+  if (!f.type) return '';
+  const name = tables?.buildings?.rows?.find((r) => r.id === f.type)?.name ?? f.type;
+  return `<div class="bl-typechip">${icon(`b-${f.type}`, { size: 22, label: name })}<b>${esc(name)}</b><span>in every state</span><button type="button" class="rbtn" data-bl-type-clear title="Show every building type">Show all ✕</button></div>`;
 }
 
 /** controlsHtml(all, ui, { registry }) -> search, the Filters block and, in the Registry, the bar legend. */
@@ -251,7 +259,7 @@ const CSS = `
 .bl .bl-con { display: flex; width: 100%; justify-content: center; align-items: center; gap: 6px; min-height: 0; margin: -2px 0 6px; padding: 2px 8px; border: 0; border-radius: 0; background: none; box-shadow: none; font: 14px var(--serif); color: var(--gold); cursor: pointer }
 .bl .bl-con b { color: #fff; font-weight: 700 } .bl .bl-con:hover { color: var(--gold-hi) } .bl .bl-con .bl-warn { display: inline-flex; align-items: center; gap: 3px }
 .bl .bl-go { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--gold); background: radial-gradient(circle at 35% 30%, #5d7a96, #2b4258 70%); color: #fff; font-size: 12px; line-height: 1 }
-.bl:not(.rg) .bl-tools { justify-content: center } .bl:not(.rg) .bl-search { flex: 0 1 72% }
+.bl:not(.rg) .bl-tools { justify-content: center } .bl:not(.rg) .bl-search { flex: 0 1 72% } .bl-typechip { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 6px 10px; border: 1px solid var(--gold, #c9a24a); border-radius: 6px } .bl-typechip span { opacity: .75 } .bl-typechip button { margin-left: auto; white-space: nowrap }
 .bl-filt { margin: 0 0 6px; border: 1px solid #3f4a55; border-radius: 3px; background: #0004 }
 .bl-fh { display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 6px; min-height: 0; padding: 3px 8px; border: 0; border-radius: 0; background: none; box-shadow: none; font: 13px var(--serif); color: var(--dim); cursor: pointer }
 .bl-fh .chev { width: 12px; color: var(--gold) } .bl-fh small { margin-left: auto; font: 600 12.5px var(--serif); color: #e6dfc8 } .bl-fh:hover { color: var(--gold-hi) }
@@ -276,7 +284,7 @@ export function createList(kind) {
 
   const model = () => {
     const all = siteModel(ctx.store, ctx.tables, ctx.me);
-    const sites = filterSites(all, UI);
+    const sites = filterSites(all, registry ? { ...UI, type: null } : UI);
     return { all, sites, types: typeModel(sites, ctx.tables).map((t) => withSubsidy(t, ctx.store.lists?.subsidies?.[ctx.me])), totals: totalsOf(all, ctx.store, ctx.me) };
   };
 
@@ -308,10 +316,10 @@ export function createList(kind) {
     const top = el.querySelector('.bl-top');
     if (!top.querySelector('[data-bl="q"]')) top.innerHTML = `<div class="bl-conbox"></div>${searchHtml(UI)}<div class="bl-filtbox"></div><div class="bl-stripbox"></div>`;
     top.querySelector('.bl-conbox').innerHTML = conHtml(m.totals);
-    top.querySelector('.bl-filtbox').innerHTML = filtersHtml(m.all, UI);
+    top.querySelector('.bl-filtbox').innerHTML = typeChipHtml(ctx.tables, UI) + filtersHtml(m.all, UI);
     top.querySelector('.bl-stripbox').innerHTML = strip(UI.sort, PANEL_COLS);
     el.querySelector('.bl-list').innerHTML = listHtml(m.types, UI);
-    if (focus) { el.querySelector(`.bl-list [data-tg="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: 'start' }); }
+    if (focus) el.querySelector('.bl-listwrap')?.scrollTo?.({ top: 0 });
   };
 
   /** placeProc(): the Registry's unfolded process rows sit under their data row (put back after a redraw or a re-sort). */
@@ -378,6 +386,7 @@ export function createList(kind) {
 
   const click = (e) => {
     const t = e.target;
+    if (t.closest('[data-bl-type-clear]')) { UI.type = null; paint(); return; }
     const pick = t.closest('.bl-pmdd [data-pick]'); if (pick) { if (!pick.disabled) dd?._pick(pick.dataset.pick); return; }
     if (t.closest('.bl-pmdd')) return;
     const plate = t.closest('.pm[data-group]'); if (plate && el.contains(plate)) { e.stopPropagation(); openDd(plate); return; }
@@ -459,7 +468,7 @@ export function createList(kind) {
   return {
     mount(target, context) {
       injectCss();
-      el = target; ctx = context; focus = registry ? null : ctx.args?.type ?? null; skeleton(); UI.sel = new Set(registry ? UI.sel : []);
+      el = target; ctx = context; focus = registry ? null : ctx.args?.type ?? null; if (!registry) UI.type = focus; skeleton(); UI.sel = new Set(registry ? UI.sel : []);
       el.addEventListener('click', click); el.addEventListener('change', change); el.addEventListener('input', input); el.addEventListener('keydown', key);
       el.dataset.pmdd = '1'; unbindRows = bindBuildRows(el, openPage);
       if (ctx.store.snap) paint();
@@ -470,7 +479,7 @@ export function createList(kind) {
       for (const [ev, fn] of [['click', click], ['change', change], ['input', input], ['keydown', key]]) el.removeEventListener(ev, fn);
       unbindRows?.(); clearTimeout(procTimer); el = null;
     },
-    captureVisit() { return { q: UI.q, group: UI.group, sector: UI.sector, status: UI.status, owner: UI.owner, sort: UI.sort, open: [...UI.open], rowsOpen: [...UI.rowsOpen], shut: [...UI.shut], view: UI.view, filters: UI.filters }; },
-    restoreVisit(d) { if (!d) return; Object.assign(UI, { q: d.q, group: d.group ?? 'all', sector: d.sector, status: d.status, owner: d.owner, sort: d.sort, view: d.view, filters: d.filters !== false, open: new Set(d.open), rowsOpen: new Set(d.rowsOpen), shut: new Set(d.shut) }); },
+    captureVisit() { return { type: UI.type, q: UI.q, group: UI.group, sector: UI.sector, status: UI.status, owner: UI.owner, sort: UI.sort, open: [...UI.open], rowsOpen: [...UI.rowsOpen], shut: [...UI.shut], view: UI.view, filters: UI.filters }; },
+    restoreVisit(d) { if (!d) return; Object.assign(UI, { type: d.type ?? null, q: d.q, group: d.group ?? 'all', sector: d.sector, status: d.status, owner: d.owner, sort: d.sort, view: d.view, filters: d.filters !== false, open: new Set(d.open), rowsOpen: new Set(d.rowsOpen), shut: new Set(d.shut) }); },
   };
 }
