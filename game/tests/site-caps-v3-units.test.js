@@ -72,3 +72,11 @@ test('Victoria 3 sector outputs and the four increases to weekly project progres
     assert.equal(sitePlan(world, tables, { ...site, matFill: 0 }), rate / 2);
   }
 });
+
+test('under a construction penalty a site still finishes: its last order covers what is left after the penalty', () => {
+  // V3 state_construction_mult scales the weekly progress; an order of only what is left left a sliver every week (0 points, 1 week, for ever)
+  const world = { states: { nation: [0] }, politics: { buildMult: [0.5] } };
+  const site = { state: 0, crewWeeks: 25, workDone: 24 };
+  assert.equal(sitePlan(world, {}, site), 2, 'one point left at half speed orders two');
+  assert.equal(sitePlan(world, {}, { ...site, workDone: 0 }), 20, 'the weekly rate still caps the order');
+});

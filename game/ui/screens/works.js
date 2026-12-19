@@ -41,7 +41,7 @@ function effLine(tables, e) {
   if (!e || !(e.full > 0) || !e.shorts.length) return '';
   const lost = e.full * e.run * (1 - e.input);
   const names = e.shorts.slice(0, 3).map((x) => `${goodName(tables, x.good)} ${pct(x.fill)}`).join(', ');
-  return `<p class="wk-eff" title="${esc(effTitle(tables, e))}">${icon('warning', { size: 13 })}Construction at ${pct(e.made / e.full)}: short of ${esc(names)} delivered, −${p1(lost)} points a week for every project in the queue.</p>`;
+  return `<p class="wk-eff" title="${esc(effTitle(tables, e))}">${icon('warning', { size: 13 })}Construction at ${pct(e.made / e.full)}: short of ${esc(names)} delivered, so the nation makes ${p1(lost)} fewer points a week for the whole queue.</p>`;
 }
 
 /** sectorsHtml(tables, e, isOpen) -> Victoria 3's construction sector breakdown under the points: a toggle line, then one row

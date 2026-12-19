@@ -1979,11 +1979,23 @@ export function ownersToSite(ctx, n, i, amount) {
   return payAcross(ctx, HOLDER.OWNERS, n, HOLDER.SITE, i, from);
 }
 
-/** sitePlan(world, tables, site) -> construction points the site means to work this week: the weekly rate x sitePace (at most what is left). */
+/**
+ * siteSpeed(world, s) -> V3's state_construction_mult on the weekly construction progress in state s: turmoil (politics.buildMult),
+ * the Construction principle and a Bureaucracy surplus. A point bought does this much work (progress()).
+ */
+export function siteSpeed(world, s) {
+  const n = world.states?.nation?.[s];
+  return (world.politics?.buildMult?.[s] ?? 1) * (1 + (world.diplo?.blocs?.length && n != null ? principleFx(world, n, 'buildSpeed') : 0))
+    * (n != null ? buildMultOf(world, n) : 1);
+}
+
+/** sitePlan(world, tables, site) -> construction points the site orders this week: the weekly rate x sitePace, at most what finishes it
+ *  (what is left / siteSpeed: under a penalty an order of only what is left would leave a sliver every week and never finish). */
 export function sitePlan(world, tables, site) {
   if (!(site.crewWeeks > 0) || site.retool) return 0;
   const remaining = Math.max(0, site.crewWeeks - site.workDone);
-  return Math.min(projectRate(world, tables, site.state) * sitePace(site), remaining);
+  const k = siteSpeed(world, site.state);
+  return Math.min(projectRate(world, tables, site.state) * sitePace(site), k > 0 ? remaining / k : remaining);
 }
 
 // Queue position is independent of the price premium on priority bids.
@@ -2125,7 +2137,7 @@ export function progress(ctx) {
     // own crews; points are national and fill the queue top down, so a site past the pool's reach waits). Short materials
     // slow the site through sitePace (the 50% rule) when it posts; they do not stop it.
     // state_turmoil: construction speed x 0.67 / 0.5 / 0.25 at turmoil 25 / 50 / 75 (the points are still paid for; politics.buildMult)
-    const bought = Math.min((site.cpWk ?? 0) * (world.politics?.buildMult?.[s] ?? 1) * (1 + (world.diplo?.blocs?.length ? principleFx(world, world.states.nation[s], 'buildSpeed') : 0)) * buildMultOf(world, world.states.nation[s]), remaining);   // x Construction (state_construction_mult) x Bureaucracy surplus (efficient_bureaucracy)
+    const bought = Math.min((site.cpWk ?? 0) * siteSpeed(world, s), remaining);   // x state_construction_mult (siteSpeed)
     site.cpWk = 0;
     if (bought > 0) {
       site.workDone = Math.min(site.crewWeeks, site.workDone + bought);
