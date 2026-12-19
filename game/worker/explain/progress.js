@@ -33,7 +33,7 @@ function rp(env, args, id) {
   const lines = ledger(v, parts, { key: 'rounding', label: 'Rounding', icon: 'info' });
   const lit = litPctOf(w, n), over = Math.max(0, -R.src[n * NSRC + 4]);
   const extra = [info('capv', `Cap: 50 + 150 × people who read${capPrinciple(w, n) > 0 ? ' + Trade League principle (below)' : ''}`, 'lock', innovationCapOf(w, n), { unit: 'qty' }),
-    ...(capPrinciple(w, n) > 0 ? [info('bloc:innovCap', `Trade League principle: Advanced research +5 a Schools level × ${w.institutions.schools[n]}`, 'crown', capPrinciple(w, n), { unit: 'qty' })] : []),
+    ...(capPrinciple(w, n) > 0 ? [info('bloc:innovCap', `Trade League principle: Advanced research +5 a Schools level × ${Math.round(w.schools.size[n] * 100) / 100}`, 'crown', capPrinciple(w, n), { unit: 'qty' })] : []),
     info('lit', 'People who read', 'book', lit / 100, { unit: 'pct' }),
     ...(over > 0 ? [info('spread', 'Tech spread from Innovation above the cap and the Press law', 'diplomacy', spreadMult(w, n, lit) - 1, { unit: 'pct' })] : []),
     info('fund', 'Education funding (budget slider, universities run at half when unfunded)', 'coin', R.fund[n], { unit: 'pct' }), ...blocInfo(w, n, ['spread'])];

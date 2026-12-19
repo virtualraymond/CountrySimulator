@@ -462,7 +462,7 @@ test('Advanced research 3 raises the innovation cap by 5 a Schools level (V3 pri
   const { innovationCapOf: rCap, innovationCap, litPctOf, rateOf } = await import('../core/research/research.js');
   const { effectText } = await import('../core/politics/principles.js');
   const three = aurelith({ advanced_research: 3 }), two = aurelith({ advanced_research: 2 }), none = aurelith(null);
-  for (const s of [three, two, none]) s.world.institutions = { schools: new Array(s.world.dims.nNations).fill(2) };   // Schools level 2
+  for (const s of [three, two, none]) s.world.schools = { level: new Array(s.world.dims.nNations).fill(2), size: new Array(s.world.dims.nNations).fill(2) };   // Schools level 2
   const lit = litPctOf(three.world, 0);
   near(rCap(none.world, 0), innovationCap(lit)); near(rCap(two.world, 0), innovationCap(lit)); near(rCap(three.world, 0), innovationCap(lit) + 10);
   const noSchools = aurelith({ advanced_research: 3 }); near(rCap(noSchools.world, 0), innovationCap(lit));      // no Schools institution: nothing

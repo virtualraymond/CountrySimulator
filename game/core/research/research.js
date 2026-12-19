@@ -107,7 +107,7 @@ export function literate(world, n) {
 export const innovationCap = (litPct) => CAP_BASE + CAP_LIT * Math.max(0, Math.min(100, litPct)) / 100;
 /** capPrinciple(world, n) -> what Advanced research 3 adds to nation n's weekly cap: 5 a Schools institution level (V3 power_bloc_principles
  *  principle_advanced_research_3 institution_modifier country_weekly_innovation_max_add = 5; an institution_modifier applies once per level). */
-export const capPrinciple = (world, n) => principleFx(world, n, 'innovCap') * (world.institutions?.schools?.[n] ?? 0);
+export const capPrinciple = (world, n) => principleFx(world, n, 'innovCap') * (world.schools?.size?.[n] ?? 0);   // Schools institution size, 0-5 (core/progress/schools.js)
 /** innovationCapOf(world, n) -> nation n's weekly cap: innovationCap(literacy) + capPrinciple. */
 export const innovationCapOf = (world, n) => innovationCap(litPctOf(world, n)) + capPrinciple(world, n);
 
