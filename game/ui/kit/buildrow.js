@@ -99,7 +99,8 @@ export function typeRow(t) {
   const listed = offers.filter((s) => s.sale.on).length;
   const allOn = listed > 0 && listed === offers.length;
   const locked = !offers.some((s) => !s.sale.blocked && !s.sale.forced);
-  const action = locked ? offers[0]?.sale.forced ? 'Laissez-Faire requires privatization' : 'Command Economy bars private purchases'
+  const forced = locked && allOn;
+  const action = locked ? forced ? forcedSaleLabel : 'Command Economy bars private purchases'
     : allOn ? 'Stop privatizing current and future state levels in the shown buildings' : 'Privatize current and future state levels in the shown buildings';
   const range = ok(t.prodLo) && ok(t.prodHi) ? (Math.round(t.prodLo) === Math.round(t.prodHi) ? esc(money(t.prodLo)) : `<span class="tr-lo">${esc(money(t.prodLo))}</span> - <span class="tr-hi">${esc(money(t.prodHi))}</span>`) : DASH;
   const c = t.ratios ?? {};
@@ -113,7 +114,7 @@ export function typeRow(t) {
     + pms
     + `<span class="tr-act">`
     + `<button type="button" class="rb" data-act="show" data-type="${esc(t.id)}" title="Show on map" aria-label="Show on map">${icon('map', { size: 15 })}</button>`
-    + (!offers.length ? '' : `<button type="button" class="rb${listed ? ' built' : ''}" data-act="privatize" data-type="${esc(t.id)}" aria-pressed="${listed && !allOn ? 'mixed' : allOn}" title="${action}. ${listed} of ${offers.length} listed." aria-label="${action}"${locked ? ' disabled' : ''}>${icon(allOn ? 'check' : 'trade', { size: 15 })}</button>`)
+    + (!offers.length ? '' : `<button type="button" class="rb${forced ? ' on sale-forced' : ''}${listed ? ' built' : ''}" data-act="privatize" data-type="${esc(t.id)}" aria-pressed="${listed && !allOn ? 'mixed' : allOn}" title="${action}. ${listed} of ${offers.length} listed." aria-label="${action}"${locked ? ' disabled' : ''}>${forced ? forcedSaleMark() : icon(allOn ? 'check' : 'trade', { size: 15 })}</button>`)
     + (t.subsidised == null ? '' : `<button type="button" class="rb${t.subsidised ? ' built' : ''}" data-act="subsidy" data-type="${esc(t.id)}" aria-pressed="${t.subsidised}" title="${t.subsidised ? `Subsidised: the treasury covers the weekly loss of every ${esc(t.name)}. Press to stop them all` : `Subsidise every ${esc(t.name)}: the treasury covers each one's weekly loss`}" aria-label="${t.subsidised ? 'Stop subsidy' : 'Subsidise'}">${icon('coin', { size: 15 })}</button>`)
     + `<button type="button" class="rb" data-act="pin" data-type="${esc(t.id)}" title="Pin to the outliner" aria-label="Pin to the outliner">${icon('pin', { size: 15 })}</button>`
     + (t.buildable === false ? '' : `<button type="button" class="rb" data-open="planner" data-args="${args({ type: t.id })}" title="Choose a state to build in" aria-label="Choose a state to build in">${icon('flag', { size: 15 })}</button>`)
@@ -121,15 +122,18 @@ export function typeRow(t) {
     + `</span></div>`;
 }
 
+const forcedSaleLabel = 'Privatization ON · Locked by Laissez-Faire';
+const forcedSaleMark = () => `<span aria-hidden="true">ON</span><i aria-hidden="true">${icon('lock', { size: 11 })}</i>`;
+
 export function saleButton(site, page = false) {
   if (site.buildable === false) return '';
   const offer = site.sale, on = !!offer?.on, locked = !offer || offer.blocked || offer.forced;
   const label = !offer ? site.owner?.state ? 'Privatize · Public buildings and infrastructure stay in state hands' : 'Privatize · No eligible state levels' : offer.blocked ? 'Privatize · Command Economy bars private purchases'
-    : offer.forced ? 'Privatization required by Laissez-Faire' : on ? 'Privatization on · Stop offering state levels' : 'Privatize · Offer current and future state levels';
+    : offer.forced ? forcedSaleLabel : on ? 'Privatization on · Stop offering state levels' : 'Privatize · Offer current and future state levels';
   const tip = [label, offer && !offer.blocked && (offer.levels ? `${offer.levels} state level${offer.levels === 1 ? '' : 's'} at ${money(offer.price)} each. The investment pool buys profitable levels at month-end and pays the treasury. Future state levels are included.`
-      : 'No state levels yet. When enabled, future state levels go up for sale automatically. Private levels are unaffected.'),
+      : 'No state levels yet. ' + (on ? 'Future state levels go up for sale automatically.' : 'Turn on to offer future state levels automatically.')),
     !offer?.blocked && offer?.wait, offer?.pending && 'Ordered for next week.'].filter(Boolean).join(' ');
-  return `<button type="button" class="${page ? 'bp-ib' : 'rb'}${on ? ' on built' : ''}" data-sale="${esc(site.id)}" aria-pressed="${on}" title="${esc(tip)}" aria-label="${esc(label)}"${locked ? ' disabled' : ''}>${icon(on ? 'check' : 'trade', { size: page ? 18 : 15 })}</button>`;
+  return `<button type="button" class="${page ? 'bp-ib' : 'rb'}${offer?.forced ? ' sale-forced' : ''}${on ? ' on built' : ''}" data-sale="${esc(site.id)}" aria-pressed="${on}" title="${esc(tip)}" aria-label="${esc(label)}"${locked ? ' disabled' : ''}>${offer?.forced ? forcedSaleMark() : icon(on ? 'check' : 'trade', { size: page ? 18 : 15 })}</button>`;
 }
 
 /** stateRow(b, { hi }): Victoria 3's per-state row under an unfolded type, in its order. Line 1: state plate, productivity (green

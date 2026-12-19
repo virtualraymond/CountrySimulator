@@ -192,7 +192,7 @@ export function registryBodyHtml({ all, sites, types, totals }, f = UI) {
   const head = tilesHtml(totals) + controlsHtml(all ?? sites, f, { registry: true });
   if (f.view === 'type') return `${head}${strip(f.sort, PANEL_COLS)}<div class="bl-list">${listHtml(types, f)}</div>`;
   const rows = registryRows(sortSites(sites, { key: 'profit', dir: -1 }), f);
-  return `${head}<div class="rg-scroll">${table({ cols: REG_COLS.map((c) => (c.key === 'sel' ? { ...c, label: '' } : c)), rows, sortId: 'registry', cls: 'rg-t', empty: 'No building matches. Clear the search or a filter.' })}</div>${bulkHtml(f)}`;
+  return `${head}<div class="rg-scroll">${table({ cols: REG_COLS.map((c) => (c.key === 'sel' ? { ...c, label: '' } : c)), rows, sortId: 'registry', cls: 'rg-t', empty: 'No building matches. Clear the search or a filter.' })}</div>${bulkHtml(f, all ?? sites)}`;
 }
 
 /** withSubsidy(t, list) -> the type with subsidised true when every one of its buildings is subsidised (each building carries its own order;
@@ -205,12 +205,15 @@ export function withSubsidy(t, list) {
   return { ...t, subsidised: Array.isArray(list) ? list.includes(t.id) : null };
 }
 
-function bulkHtml(f) {
+export function bulkHtml(f, sites) {
+  const forced = sites.some((s) => s.sale?.forced);
+  const canChange = sites.some((s) => f.sel.has(s.id) && s.sale && !s.sale.blocked && !s.sale.forced);
   const n = f.sel.size;
   return `<div class="rg-bulk${n ? ' on' : ''}" role="toolbar" aria-label="bulk actions"><b>${n ? `${num(n)} selected` : 'Tick rows for bulk actions'}</b>`
     + `<button type="button" data-bulk="method"${n ? '' : ' disabled'}>${icon('gear-run', { size: 14 })}Switch method…</button>`
     + `<button type="button" data-bulk="subsidy"${n ? '' : ' disabled'}>${icon('coin', { size: 14 })}Subsidise…</button>`
-    + `<button type="button" data-bulk="privatize"${n ? '' : ' disabled'}>${icon('trade', { size: 14 })}Privatize…</button>`
+    + (forced ? `<button type="button" class="on" data-bulk="privatize" disabled title="Laissez-Faire requires privatization of eligible buildings">${icon('lock', { size: 14 })}Privatization ON · Laissez-Faire</button>`
+      : `<button type="button" data-bulk="privatize"${canChange ? '' : ' disabled'}>${icon('trade', { size: 14 })}Privatize…</button>`)
     + `<button type="button" data-bulk="map"${n ? '' : ' disabled'}>${icon('map', { size: 14 })}Show on map</button>`
     + `<span class="bl-hint">Every column sorts · click a row to open its building page</span></div>`;
 }
@@ -309,7 +312,6 @@ export function createList(kind) {
       const sc = body.querySelector('.rg-scroll'); if (sc) sc.scrollTop = scroll;
       if (focus === 'q') { const q = body.querySelector('[data-bl="q"]'); q.focus(); q.setSelectionRange(caret, caret); }
       placeProc();
-      el.querySelector('.rg-bulk')?.replaceWith(Object.assign(document.createElement('div'), { innerHTML: bulkHtml(UI) }).firstChild);
       return;
     }
     if (focus) {   // show the type: unfold it, open its band, and clear the filters only when they hide it
@@ -454,7 +456,7 @@ export function createList(kind) {
     const c = e.target.closest('[data-bl]');
     if (c && c.dataset.bl !== 'q') { UI[c.dataset.bl] = c.value; paint(); return; }
     const box = e.target.closest('[data-sel]');
-    if (box) { if (box.checked) UI.sel.add(box.dataset.sel); else UI.sel.delete(box.dataset.sel); box.closest('tr')?.classList.toggle('rg-sel', box.checked); el.querySelector('.rg-bulk')?.replaceWith(Object.assign(document.createElement('div'), { innerHTML: bulkHtml(UI) }).firstChild); }
+    if (box) { if (box.checked) UI.sel.add(box.dataset.sel); else UI.sel.delete(box.dataset.sel); box.closest('tr')?.classList.toggle('rg-sel', box.checked); el.querySelector('.rg-bulk')?.replaceWith(Object.assign(document.createElement('div'), { innerHTML: bulkHtml(UI, siteModel(ctx.store, ctx.tables, ctx.me)) }).firstChild); }
   };
   const input = (e) => { if (e.target.dataset?.bl === 'q') { UI.q = e.target.value; paint(); } };
   const key = (e) => { if (e.key === 'Escape' && dd) { closeDd(); return; } const th = e.target.closest?.('[data-sort-scope="bl"]'); if (th && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); th.click(); } };

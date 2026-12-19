@@ -704,6 +704,9 @@ button.gbtn:hover:not([disabled]) { background: none; filter: brightness(1.2); }
 .kr .br { grid-template-columns: 34px minmax(80px, 1.3fr) 70px auto 50px 50px 60px 54px; } .kr .br-cash, .kr .br-pw { display: block !important; }
 @container (max-width: 560px) { .kr .br { grid-template-columns: 34px minmax(70px, 1.2fr) 66px auto 44px 44px 58px 46px; font-size: 12px; } }
 .rb { display: inline-grid; place-items: center; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--gold); background: radial-gradient(circle at 35% 30%, #5d7a96, #2b4258 70%); box-shadow: inset 0 1px 0 #fff5, 0 1px 3px #000c; color: #fff; font-weight: 700; line-height: 1; }
+button.sale-forced.on[disabled] { position: relative; overflow: visible; background: #174734; color: #d5ffdd; border-color: #85c995; font: 700 10px/1 sans-serif; cursor: help; }
+button.sale-forced.on[disabled] > span { font: 700 10px/1 sans-serif; }
+button.sale-forced > i { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: #16232d; color: var(--gold-hi); box-shadow: 0 0 0 1px var(--gold); }
 .rb:hover { border-color: var(--gold-hi); filter: brightness(1.15); } .rb.built { border-color: var(--pos); } .rb-plus { width: 20px; height: 20px; margin-left: 4px; font-size: 15px; vertical-align: middle; }
 .rg-scroll { overflow: auto; max-height: max(160px, var(--uih) - 300px); } .rg-ty { display: inline-flex; gap: 6px; align-items: center; } .rg-o { display: grid; gap: 1px; min-width: 90px; } .rg-o small { color: var(--dim); font-size: 11px; }
 .rg .kt tbody tr { cursor: pointer; } .rg .kt tr.rg-sel td { background: #5a481f55; } .rg-proc td { background: #0004; padding: 4px 12px 6px 44px; }

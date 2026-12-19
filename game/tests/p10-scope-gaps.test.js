@@ -16,10 +16,10 @@ import { COMMANDS as POL } from '../core/politics/commands.js';
 import { createListWatch } from '../worker/snapshot.js';
 import { openVintage } from '../core/finance/firms.js';
 import { saleButton, typeRow } from '../ui/kit/buildrow.js';
-import { registryRows } from '../ui/screens/blist.js';
+import { bulkHtml, registryRows } from '../ui/screens/blist.js';
 import { orderSale } from '../ui/screens/bmodel.js';
 import { saleOffer, privatize, privatizationPrice, isInfra, startQueued, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
-import { chargeStamps, runNudges, STAMP, LEVY } from '../core/fiscal/levies.js';
+import { checkNudge, chargeStamps, runNudges, STAMP, LEVY } from '../core/fiscal/levies.js';
 import { runLoans, borrowRate, order as orderLoan } from '../core/fiscal/abroad.js';
 import { transferState, canTransfer, neighbours } from '../core/politics/transfer.js';
 import { landState } from '../core/politics/diplomacy.js';
@@ -308,8 +308,14 @@ test('Privatize lists just the selected building, allows withdrawal and transfer
   assert.equal(offer().on, false);
   assert.match(registryRows([site()])[0].cells.owner, /No state levels yet/);
   world.lawFx.privatize[A] = 1;
-  assert.match(saleButton(site()), /aria-pressed="true".*disabled/);
+  for (const html of [saleButton(site(), true), registryRows([site()])[0].cells.owner, typeRow({ items: [site()], methods: [] })]) {
+    assert.match(html, /sale-forced[^>]*aria-pressed="true"[^>]*Locked by Laissez-Faire[^>]*disabled>.*>ON</);
+  }
+  const selection = { sel: new Set([bd.id]) };
+  assert.match(bulkHtml(selection, [site()]), /data-bulk="privatize" disabled.*Laissez-Faire/);
+  assert.equal(checkNudge(ctx, A, { kind: 'privatize', building: bd.id, on: false }), 'law');
   world.lawFx.privatize[A] = 0;
+  assert.match(bulkHtml(selection, [site()]), /data-bulk="privatize">/);
   orderSale(ui, site(), true);
   assert.equal(offer().on, true);
   world.sites.push({ id: 99001, type: bd.type, state: bd.state, owner: A, ownerType: HOLDER.TREASURY,
