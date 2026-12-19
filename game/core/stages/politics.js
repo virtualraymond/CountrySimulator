@@ -23,6 +23,7 @@ import { updateRanks } from '../politics/rank.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
 import { lawMethods, principleMethods } from '../research/automethods.js';
 import { minWageMult } from '../politics/workplace.js';
+import { ssLevel } from '../fiscal/socialSecurity.js';
 import { CARD } from '../finance/consts.js';
 
 export const COMMANDS = POLITICS_COMMANDS;
@@ -312,7 +313,8 @@ registerHooks({
   privateInvest: (world, n) => (NO(world) ? 1 : FX.privateInvest[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
   /** lawWageFloor(world, s, p): the Basic basket per worker at last week's prices (households.basicCost[s]) x (1 + each
    *  institution's level x its law's wage target) (V3 building_minimum_wage_mult): Labor Rights at the Workplace Safety
-   *  institution's level (politics/workplace.js minWageMult), Welfare at WAGE_TARGET.INSTITUTION_LEVELS. Servants and
+   *  institution's level (politics/workplace.js minWageMult), Welfare at the Social Security
+   *  institution's level (fiscal/socialSecurity.js ssLevel). Servants and
    *  Cottagers are not covered. Per worker's pay (labour floorOf divides by the line's LADDER). */
   lawWageFloor(world, s, p) {
     const P = world.politics;
@@ -321,7 +323,7 @@ registerHooks({
     if (n < 0) return 0;
     const id = p === undefined ? null : world.labour?.profIds?.[p];
     if (id === 'servants' || id === 'cottagers') return 0;
-    const t = minWageMult(world, n) + WAGE_TARGET.INSTITUTION_LEVELS * (WAGE_TARGET.RELIEF[P.law[n * NLG + L.POOR_RELIEF]] ?? 0);
+    const t = minWageMult(world, n) + ssLevel(world, n) * (WAGE_TARGET.RELIEF[P.law[n * NLG + L.POOR_RELIEF]] ?? 0);
     return t > 0 ? (1 + t) * (world.households.basicCost?.[s] ?? 0) : 0;
   },
   budgetAct: (ctx, n, tax) => budgetAct(ctx, n, tax),

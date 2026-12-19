@@ -207,13 +207,41 @@ export function workplaceRowHtml(m) {
 }
 
 /**
+ * socialSecurityRowHtml(m) -> the Social Security institution row in Politics (core/fiscal/socialSecurity.js, Victoria 3
+ * institution_social_security): the investment level with − / + (set_social_security), the size, the relief and wage target it gives
+ * (hover lines that add up), its Bureaucracy cost and what one more level costs, and the techs behind the cap.
+ */
+export function socialSecurityRowHtml(m) {
+  const S = m.get('socialSecurity');
+  if (!S) return '';
+  const off = !(S.max > 0), lv = S.level, to = (d) => Math.max(S.min, Math.min(S.max, lv + d));
+  const mk = (d) => (off || to(d) === lv ? null : cmdAttrs({ cmd: 'set_social_security', args: { level: to(d) }, slot: 'socialSecurity' }));
+  const capTxt = (S.capLines ?? []).map((l) => `${l.factor.replace(/_/g, ' ')} +${l.value}`).join(', ');
+  const ctl = stepHtml({ down: mk(-1), up: mk(1), text: off ? 'none' : `${lv} of ${S.max}`,
+    title: off ? 'No Social Security law: no institution. Pass a Welfare law to invest in it' : `Investment level ${S.min} to ${S.max} (${capTxt || 'no tech yet: 1'}; at most 5); the size moves about one level a year toward it` });
+  const bur = (x) => `${(Math.round(x * 10) / 10).toLocaleString('en')} Bureaucracy`;
+  const sub = off ? 'No Social Security law: the jobless get nothing from the state' : `Size ${S.size.toFixed(2)}: relief ${fmtPct(S.relief, 0)} of the wage to the jobless${S.wageTarget > 0 ? `, wage floor +${fmtPct(S.wageTarget, 0)}` : ''}`;
+  const name = { social_security: 'Social Security institution', old_age_pension: 'Old Age Pension law' };
+  const rl = (S.reliefLines ?? []).map((l) => `${name[l.factor] ?? l.factor}: ${fmtPct(l.per, 0)} x level ${l.level.toFixed(2)} = ${fmtPct(l.value, 0)}`);
+  const hover = off ? '' : ['Relief, share of the local wage', ...rl, `= ${fmtPct(S.relief, 0)}`,
+    ...(S.wagePer > 0 ? [`Wage floor: ${fmtPct(S.wagePer, 0)} x level ${S.eff.toFixed(2)} = +${fmtPct(S.wageTarget, 0)} on the Basic basket`] : []),
+    `New radicals from job losses: 1 - ${fmtPct(S.relief, 0)} / 2 = ${fmtPct(S.jobless, 0)}`].join('\n');
+  const detail = off ? '' : rl.map((x) => `<div class="dl">${esc(x)}</div>`).join('')
+    + `<div class="dl"><span class="k">Cost of one level</span>${esc(bur(S.costLevel))}</div>`
+    + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${esc(bur(S.costNext))} in all</div>` : `<div class="dl">At the cap: ${esc(capTxt || 'research Democracy to raise it')}</div>`)
+    + `<div class="dl">The size grows ${fmtPct(S.speed * 52, 0)} of a level a year. A level costs Bureaucracy for the whole investment level, not the size: ${esc(bur(S.costLevel))} for ${esc(Math.round(S.people / 1000).toLocaleString('en'))} thousand people.</div>`;
+  return v3Row({ key: 'sp:socialSecurity', name: `${icon('life-ring', { size: 14 })} Social Security institution`, sub: esc(sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
+    title: hover || 'Victoria 3 Social Security institution', pv: pvSlot('socialSecurity'), detail });
+}
+
+/**
  * bureaucracyRowHtml(m) -> the Bureaucracy panel (core/politics/bureaucracy.js, Victoria 3 country_bureaucracy): produced, used, balance, what the
  * balance does now, a hover whose lines add up, and a button to build Government offices in the capital (state_build, as the construction screen).
  */
 export function bureaucracyRowHtml(m) {
   const B = m.get('bureaucracy');
   if (!B) return '';
-  const f = (x) => (Math.round(x * 10) / 10).toLocaleString('en'), label = { base: 'Base', government_offices: 'Government offices (staffed levels x 10)', states: 'States', schools: 'Schools institution', health: 'Health System institution', workplace: 'Workplace Safety institution', treasury_buildings: 'Treasury-owned building levels' };
+  const f = (x) => (Math.round(x * 10) / 10).toLocaleString('en'), label = { base: 'Base', government_offices: 'Government offices (staffed levels x 10)', states: 'States', schools: 'Schools institution', health: 'Health System institution', workplace: 'Workplace Safety institution', social_security: 'Social Security institution', treasury_buildings: 'Treasury-owned building levels' };
   const lines = (arr, sign) => arr.map((l) => `${label[l.factor] ?? l.factor}: ${sign}${f(l.value)}`);
   const hover = ['Produced', ...lines(B.producedLines, '+'), `= ${f(B.produced)}`, 'Used', ...lines(B.usedLines, ''), `= ${f(B.used)}`, `Balance ${f(B.balance)}`].join('\n');
   const eff = B.d > 0 ? `Short: ${fmtPct(B.d, 0)} extra waste on taxes and government dividends` : B.s > 0 ? `Surplus: state construction +${fmtPct(B.effects.constructionMult, 1)}` : 'Balanced: no waste, no construction bonus';

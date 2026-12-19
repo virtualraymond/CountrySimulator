@@ -23,6 +23,7 @@ import * as people from '../people.js';
 import { levelRange as healthRange, costMultOf as healthCost } from '../progress/health.js';
 import { levelRange as schoolRange } from '../progress/schools.js';
 import { lawStep as labourStep, levelRange as workplaceRange } from './workplace.js';
+import { levelRange as socialRange } from '../fiscal/socialSecurity.js';
 
 export const BUR = Object.freeze({
   BASE: 100,                 // country_bureaucracy_add
@@ -86,6 +87,9 @@ export const INSTITUTIONS = [
   // institution_workplace_safety (core/politics/workplace.js): no V3 cost modifier names it
   { id: 'workplace', level: (world, n) => world.workplace?.level?.[n] ?? 0, costMult: () => NONE,
     range: (world, n) => workplaceRange(labourStep(world, n)), cmd: 'set_workplace_safety', score: 10 },
+  // institution_social_security (core/fiscal/socialSecurity.js): no V3 law or tech changes its cost; its cap comes from techs, so range reads the tables
+  { id: 'social_security', level: (world, n) => world.socsec?.level?.[n] ?? 0, costMult: () => ({ mult: 0, lines: [] }),
+    range: (world, n, tables) => socialRange(world, tables, n), cmd: 'set_social_security', score: 10 },
 ];
 
 // institution_health_system (core/progress/health.js): Charitable -20%, Private Health Insurance -40%; its cap comes from techs

@@ -105,7 +105,7 @@ test('wage floor: a wage under the floor is lifted at once (no cooldown); the re
   near(bd.wage, P10.BW_MIN * world.labour.w0Fa[S('t5_a1')]);
   assert.equal(bd.cool, 0);
   // the relief floor is a share (< 1) of the state's mean Farmhand wage, which the floored building itself is part of:
-  // a fixed point w = max(own, k x mean(w, others)) <= max(own, others) for k < 1, so no upward spiral (FISCAL.RELIEF_K max 0.6)
+  // a fixed point w = max(own, k x mean(w, others)) <= max(own, others) for k < 1, so no upward spiral (relief share k = 0.2-0.3 x the Social Security level, fiscal/socialSecurity.js)
 });
 
 test('FIXED L5: households.basicCost = the Basic basket per worker of the wage professions; under Workers\' Protections the floor is (1 + 0.1 x the Workplace Safety level) x it per worker', () => {

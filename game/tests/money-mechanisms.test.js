@@ -12,6 +12,9 @@ import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { HOLDER } from '../core/money.js';
 import { workplaceLevel } from '../core/politics/workplace.js';
 import { HOOKS } from '../core/hooks.js';
+import { reliefK, reliefRate, ssLevel } from '../core/fiscal/socialSecurity.js';
+/** withInstitution(world, n, size): a Social Security institution of this size, as a Welfare law brings (tests set the law by hand). */
+const withInstitution = (world, n, size = 2) => { world.socsec.level[n] = size; world.socsec.size[n] = size; };
 import * as bonds from '../core/finance/bonds.js';
 import * as people from '../core/people.js';
 import { N_LINE, LINE, LINE_IDS, FISCAL, N_TAX, N_BAND } from '../core/fiscal/consts.js';
@@ -181,45 +184,50 @@ async function aurelith() {
   return { sim, world, LP, s, n: world.states.nation[s], ctx: ctxOf(sim) };
 }
 
-test('Poor Laws and Wage Subsidies: the need equals the old k x Wf x u x L (a start of Aurelith)', async () => {
+test('Poor Laws and Wage Subsidies: the need equals k x Wf x u x L, k = 0.2 x the Social Security level (a start of Aurelith)', async () => {
   const { world, s, n } = await aurelith();
+  withInstitution(world, n);
   for (const step of [1, 2]) {
     world.nations.poorRelief[n] = step;
     for (let t = 0; t < world.dims.nStates; t++) {
       if (world.states.nation[t] !== n) continue;
       world.fiscal.wf[t] = Wf(world, TA, t);
-      const old = FISCAL.RELIEF_K[step] * Wf(world, TA, t) * unemp(world, t) * Math.max(0, people.labourForce(world, t));
+      near(reliefK(world, n), 0.2 * ssLevel(world, n), 1e-12);
+      const old = reliefK(world, n) * Wf(world, TA, t) * unemp(world, t) * Math.max(0, people.labourForce(world, t));
       near(reliefNeed(world, TA, t), old, 1e-9);
     }
   }
   assert.ok(reliefNeed(world, TA, s) > 0 || people.jobless(world, s) === 0);
 });
 
-test('Old Age Pension: every wage profession is covered, at 0.5 x Wf (Victoria 3 welfare payments +0.1)', async () => {
+test('Old Age Pension: every wage profession is covered, at 0.3 x level x Wf (Victoria 3 welfare payments 0.2 + 0.1 a level)', async () => {
   const { world, LP, s, n } = await aurelith();
   for (const step of [1, 2, 3]) for (const p of [LP.ha, LP.sv, LP.op].filter((x) => x >= 0)) assert.equal(reliefCovered(world, step, p), !!LP.WP[p]);
   assert.equal(reliefCovered(world, 0, LP.ha), false);
   const wf = world.fiscal.wf[s] = Wf(world, TA, s);
-  world.nations.poorRelief[n] = 3;
-  near(reliefNeed(world, TA, s), 0.5 * reliefBase(world, TA, s, 3));
-  near(reliefPerWorker(world, s, LP.ha), 0.5 * wf);
+  world.nations.poorRelief[n] = 3; withInstitution(world, n);
+  const lv = ssLevel(world, n);
+  assert.ok(lv >= 1);
+  near(reliefNeed(world, TA, s), 0.3 * lv * reliefBase(world, TA, s, 3));
+  near(reliefPerWorker(world, s, LP.ha), 0.3 * lv * wf);
   world.nations.poorRelief[n] = 1;
-  near(reliefPerWorker(world, s, LP.sv), 0.4 * wf); near(HOOKS.reliefPerWorker(world, s, LP.sv), 0.4 * wf);
+  near(reliefPerWorker(world, s, LP.sv), 0.2 * lv * wf); near(HOOKS.reliefPerWorker(world, s, LP.sv), 0.2 * lv * wf);
   world.nations.poorRelief[n] = 0;
   assert.equal(reliefPerWorker(world, s, LP.ha), 0);
 });
 
-test('law wage floor: the Basic basket x (1 + Workplace Safety level x Labor Rights target + 2 x Welfare target); Servants and Cottagers uncovered', async () => {
+test('law wage floor: the Basic basket x (1 + Workplace Safety level x Labor Rights target + Social Security level x Welfare target); Servants and Cottagers uncovered', async () => {
   const { world, LP, s, n } = await aurelith();
-  const P = world.politics, NLG = 16, basket = world.households.basicCost[s] = 2;
-  const floor = (hours, relief, p = LP.ha) => { P.law[n * NLG + 4] = hours; P.law[n * NLG + 6] = relief; return HOOKS.lawWageFloor(world, s, p); };
+  const P = world.politics, basket = world.households.basicCost[s] = 2;
+  const floor = (hours, relief, p = LP.ha) => { P.law[n * NLG + L.WORKING_HOURS] = hours; P.law[n * NLG + L.POOR_RELIEF] = relief; return HOOKS.lawWageFloor(world, s, p); };
   assert.equal(floor(0, 1), 0); assert.equal(floor(1, 0), 0);
+  withInstitution(world, n); const lv = ssLevel(world, n);
   floor(2, 0); const wl = workplaceLevel(world, n);
   assert.ok(wl >= 1);
   near(floor(2, 1), (1 + 0.1 * wl) * basket);   // Workers' Protections alone (0.1 a Workplace Safety level)
-  near(floor(0, 2), 1.2 * basket);   // Wage Subsidies alone (0.1)
-  near(floor(0, 3), 1.3 * basket);   // Old Age Pension (0.15)
-  near(floor(2, 3), (1.3 + 0.1 * wl) * basket);
+  near(floor(0, 2), (1 + 0.1 * lv) * basket);   // Wage Subsidies alone (0.1 a level)
+  near(floor(0, 3), (1 + 0.15 * lv) * basket);   // Old Age Pension (0.15 a level)
+  near(floor(2, 3), (1 + 0.15 * lv + 0.1 * wl) * basket);
   assert.equal(floor(2, 3, LP.sv), 0); if (LP.co >= 0) assert.equal(floor(2, 3, LP.co), 0);
 });
 
@@ -227,7 +235,7 @@ test('law preview prices each relief step: k x Wf x the jobless it covers', asyn
   const { sim, world, LP, s, n } = await aurelith();
   const H = world.households, L_ = world.labour, nP = LP.nP;
   H.employed[s * nP + LP.sv] = 0; if (H.onPlot) H.onPlot[s * nP + LP.sv] = 0; L_.supply[s * nP + LP.sv] = 80;     // many jobless Servants: every step covers them
-  world.nations.poorRelief[n] = 1;
+  world.nations.poorRelief[n] = 1; withInstitution(world, n);
   const env = { sim, me: n };
   const pv = answerDetail(env, { what: 'lawpreview', args: { nation: TA.nations.rows[n].id, group: 'poor_relief', step: 3 } });
   const line = pv.lines.find((x) => /Relief bill/.test(x.text));
@@ -235,8 +243,9 @@ test('law preview prices each relief step: k x Wf x the jobless it covers', asyn
   let b1 = 0, b3 = 0;
   for (let t = 0; t < world.dims.nStates; t++) if (world.states.nation[t] === n) { b1 += reliefBase(world, TA, t, 1); b3 += reliefBase(world, TA, t, 3); }
   near(b3, b1, 1e-9);
-  near(line.was, 0.4 * b1, 1e-6); near(line.value, 0.5 * b3, 1e-6);
-  near(line.delta, -(0.5 * b3 - 0.4 * b1), 1e-6);
+  const k1 = reliefRate(1, ssLevel(world, n)), k3 = reliefRate(3, ssLevel(world, n));   // both at today's Social Security level
+  near(line.was, k1 * b1, 1e-6); near(line.value, k3 * b3, 1e-6);
+  near(line.delta, -(k3 * b3 - k1 * b1), 1e-6);
 });
 
 // ---------------------------------------------------------------- 4. md2json never overwrites a hand-edited table

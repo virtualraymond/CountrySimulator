@@ -9,7 +9,7 @@
 //   3. Hunger (fed share < 0.4): rate and cap interpolated (0.4: 0.002 / 0.15, 0.2: 0.008 / 0.5, 0: 0.02 / 0.75), pushed
 //      toward radical while rad is under the cap.
 //   4. Job loss: 10% of the people laid off or mothballed out of work (politics.fired, noted in labour/market.js) turn
-//      radical once: 0.1 x fired / heads x the Welfare factor (lawFx.reliefJobless).
+//      radical once: 0.1 x fired / heads x the Welfare factor (fiscal/socialSecurity.js reliefJobless).
 //   Radical gains of 1-4 are multiplied by lawFx.unrestMult (Press, Combination, Working hours); loyal gains are not.
 //   5. One-off events (addUnrest: petitions, patrons, lockouts, revolution drop): x / 100 of every group pushed at once.
 //   6. Growth dilutes: newcomers are neutral, rad and loy shrink by heads / headsPrev.
@@ -21,6 +21,7 @@
 import { NG, NLG, L, REF, UNREST, CLS, NCLS, clamp } from './consts.js';
 import { profInfo } from './inputs.js';
 import * as people from '../people.js';
+import { reliefJobless } from '../fiscal/socialSecurity.js';
 
 /** Reasons of the month's gains, in the order of politics.gainR / gainL. */
 export const SRC_R = Object.freeze(['sol_fall', 'below_expected', 'hunger', 'fired', 'events', 'cooled', 'diluted']);
@@ -132,7 +133,7 @@ export function updateUnrest(ctx, pin, w, bread) {
   for (let s = 0; s < nS; s++) {
     const n = world.states.nation[s];
     if (n < 0) continue;
-    const relief = world.lawFx?.reliefJobless?.[n] ?? 1, mult = world.lawFx?.unrestMult?.[n] ?? 1;
+    const relief = reliefJobless(world, n), mult = world.lawFx?.unrestMult?.[n] ?? 1;
     let Hs = 0;
     for (let p = 0; p < nP; p++) Hs += pin.heads[s * nP + p];
     const gr = P.gainR.subarray(s * SRC_R.length, (s + 1) * SRC_R.length), gl = P.gainL.subarray(s * SRC_L.length, (s + 1) * SRC_L.length);

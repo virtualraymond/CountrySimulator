@@ -116,18 +116,18 @@ export const LEADER_NAMES = Object.freeze([['ironmaster', 'cotton_liberal'], ['o
 export const LAW = Object.freeze({ WINDOW_WEEKS: 52, RESERVE_RATIO: 1 / 3, PRESS_UPKEEP: 0.0002, LAND_COMP_YEARS: 5 });
 
 /** Law effects this spec consumes (s.4.3), by step. Free Speech: Outlawed Dissent, Censorship, Right of Assembly, Protected
- *  Speech (its tech spread is research.js PRESS_SPREAD). Welfare: No Social Security, Poor Laws, Wage Subsidies, Old Age Pension;
- *  reliefJobless = 1 - relief share / 2 (fiscal RELIEF_K). */
+ *  Speech (its tech spread is research.js PRESS_SPREAD). Welfare's effects scale with the Social Security institution
+ *  (fiscal/socialSecurity.js: relief share, reliefJobless = 1 - relief share / 2). */
 export const FX = Object.freeze({
   loanRate: [1, 0.75, 1, 1],   // V3 01_economic_system.txt law_laissez_faire country_loan_interest_rate_mult = -0.25
   hurdleAdd: [0.02, 0, 0, 0], privateInvest: [1, 1, 1, 0], stateBuild: [0.75, 0.25, 0.5, 0.9], privatize: [0, 1, 0, 0],
-  hoursUnrest: [1, 1, 0.9], combUnrest: [1, 1, 0.7], reliefJobless: [1, 0.8, 0.8, 0.75],
+  hoursUnrest: [1, 1, 0.9], combUnrest: [1, 1, 0.7],
   pressUnrest: [0.5, 0.6, 1, 1.2], confSpeed: [0.75, 0.75, 1, 1.25],
   smokeWorks: [1.03, 1, 0.96],
 });
 /** Wage floor (Victoria 3 building_minimum_wage_mult, "Building Wage Target"): laws/02_welfare.txt law_wage_subsidies 0.1,
- *  law_old_age_pension 0.15, an institution modifier counted at INSTITUTION_LEVELS, the level our laws stand for (fiscal RELIEF_K:
- *  Poor Laws 0.4 = 2 x institution_social_security's state_welfare_payments_add 0.2). Labor Rights' law_worker_protections 0.1 is
+ *  law_old_age_pension 0.15, institution modifiers counted at the Social Security institution's level (fiscal/socialSecurity.js
+ *  ssLevel). INSTITUTION_LEVELS is only groups.js v3Weight's default Schools level. Labor Rights' law_worker_protections 0.1 is
  *  in politics/workplace.js (WORKPLACE.MIN_WAGE, a Workplace Safety level). Floor = Basic basket x (1 + the sum), 0 when it is 0. */
 export const WAGE_TARGET = Object.freeze({ RELIEF: [0, 0, 0.1, 0.15], INSTITUTION_LEVELS: 2 });
 

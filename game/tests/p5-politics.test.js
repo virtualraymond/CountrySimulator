@@ -15,6 +15,7 @@ import { agreementFactor } from '../core/politics/diplomacy.js';
 import { tariffRate } from '../core/trade/tariffs.js';
 import { lawMirrorCheck, cloutSumCheck } from '../core/politics/checks.js';
 import { COMMAND_HANDLERS } from '../core/tick.js';
+import { reliefJobless } from '../core/fiscal/socialSecurity.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
@@ -180,8 +181,8 @@ test('unrest step (radicals and loyalists): fired workers turn a tenth radical x
   const pin = gather(ctx);
   updateUnrest(ctx, pin, 4, bread);
   const F = world.lawFx;
-  near(P.rad[ga], 0.1 * 0.1 * F.reliefJobless[A] * F.unrestMult[A], 1e-12);
-  near(P.rad[gb], 0.1 * 0.1 * F.reliefJobless[B] * F.unrestMult[B], 1e-12);
+  near(P.rad[ga], 0.1 * 0.1 * reliefJobless(world, A) * F.unrestMult[A], 1e-12);
+  near(P.rad[gb], 0.1 * 0.1 * reliefJobless(world, B) * F.unrestMult[B], 1e-12);
   near(F.unrestMult[B] / F.unrestMult[A], 0.6, 1e-12);
   assert.equal(P.fired[ga], 0);
   assert.ok(P.unrest[a0] > 0 && Math.abs(P.unrest[a0] - 100 * (pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h, k) => x + h * P.rad[a0 * nP + k], 0) / pin.heads.slice(a0 * nP, a0 * nP + nP).reduce((x, h) => x + h, 0))) < 1e-9);

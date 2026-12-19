@@ -22,7 +22,7 @@ function setup(prof = 'hands') {
   P.fix = { lsr: new Float64Array(nS * nP).fill(1), heads: new Float64Array(nS * nP).fill(NaN) };
   P.fix.heads[g] = 100;
   const n = world.states.nation[s];
-  world.lawFx.reliefJobless[n] = 1; world.lawFx.unrestMult[n] = 1;
+  world.nations.poorRelief[n] = 0; world.lawFx.unrestMult[n] = 1;   // No Social Security: every job loss counts
   const ctx = ctxOf(sim), H = world.households;
   H.fE.fill(1);
   const month = () => updateUnrest(ctx, gather(ctx), 4, new Uint8Array(nS));
