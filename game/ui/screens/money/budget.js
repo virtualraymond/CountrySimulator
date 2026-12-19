@@ -31,13 +31,13 @@ export const LINES = Object.freeze([
   ['state_works', 'Government construction', 'building'], ['relief', 'Welfare', 'life-ring'], ['works', 'Works programme', 'shovel-rail'],
   ['interest', 'Interest on bonds', 'scroll'], ['repay', 'Debt repayment', 'scroll'],
   ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Subventions', 'push-arrow'],
-  ['politics', 'Politics: campaigns, patronage, press, settlements', 'scroll'], ['buyout', 'Buy-out of private owners', 'building'],
+  ['politics', 'Politics: campaigns, patronage, press, settlements', 'scroll'], ['buyout', 'Nationalisation: compensation to private owners', 'building'],
   ['bank_rescue', 'Bank rescues', 'broken-bank'], ['licences', 'Patent licences', 'book'],
   ['embassies', 'Embassies', 'diplomacy']]);
 /** Obligation lines (no slider), from this index of LINES: what sets each. */
 const OBLIGATION_FROM = 11;
 const OBLIGATION_NOTE = Object.freeze({ food_guarantee: 'set by your trade orders', export_subsidy: 'set by your trade orders',
-  politics: 'set by your law campaigns, press bureau and events', buyout: 'set by the Planned-economy buy-out',
+  politics: 'set by your law campaigns, press bureau and events', buyout: 'set by the buildings you nationalise',
   bank_rescue: 'set by bank failures you rescue', licences: 'set by the licences you buy',
   embassies: 'set by the embassies you keep (Diplomacy)' });
 

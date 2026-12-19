@@ -92,7 +92,7 @@ test('law choices, confirmation and research show the same named effects, includ
   }
   assert.equal(effectCount(lawEffects({id: 'patents.registry'})), 'No special effects');
   // Economic System lists every Victoria 3 effect (01_economic_system.txt), the unbuilt ones marked
-  assert.match(effectCount(lawEffects({ id: 'economic_system.market_economy' })), /^6 effects · 3 not yet in the game$/);
+  assert.match(effectCount(lawEffects({ id: 'economic_system.market_economy' })), /^7 effects · 2 not yet in the game$/);
   assert.ok(lawEffects({ id: 'economic_system.market_economy' }).some(([l, v]) => l === 'Government loan interest' && v.startsWith('−25%')));
   // every other V3-matched group lists its Victoria 3 effects too (common/laws/*.txt), live rows before unbuilt ones
   for (const id of ['tariff.moderate_10', 'poor_relief.parish_relief', 'land_reform.serfdom', 'education.board_schools', 'press.outlawed_dissent']) {

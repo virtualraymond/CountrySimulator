@@ -253,7 +253,7 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
     const avgs = { typeAvg: avg.byType.get(b.type)?.avg ?? null, allAvg: avg.all };
     const ratios = ratiosOf({ profitWeek: profit, revenueWeek: rev, inputsWeek: inp, staff: heads, ...avgs });
     out.push({
-      buildable: st.stateNation?.[b.state] === me, i, id: b.id, sale: st.stateNation?.[b.state] === me ? shownSale(store, b) : undefined, sub: b.sub ? 1 : 0, type: b.type, typeName: typeName(tables, b.type), sector: sectorOf(tables, b.type), group: groupOf(tables, b.type), stateId: sids[b.state], stateIdx: b.state,
+      buildable: st.stateNation?.[b.state] === me, i, id: b.id, sale: st.stateNation?.[b.state] === me ? shownSale(store, b) : undefined, nat: st.stateNation?.[b.state] === me ? b.nat : undefined, sub: b.sub ? 1 : 0, type: b.type, typeName: typeName(tables, b.type), sector: sectorOf(tables, b.type), group: groupOf(tables, b.type), stateId: sids[b.state], stateIdx: b.state,
       stateName: stateName(tables, sids[b.state]),
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
       levels, cap: c.limit, queued: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],

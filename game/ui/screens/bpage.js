@@ -199,7 +199,25 @@ export function ownersHtml(rec, site, store, tables, me) {
     rows: rec.loans.map((L) => ({ key: String(L.id), cells: { k: `${icon('bank')}${esc(L.kind ?? 'loan')}${L.foreign ? ` ${chip('info', 'foreign', { icon: 'flag' })}` : ''}`, p: value(L.principal, 'money'), r: value(L.rate, 'pct', { icon: 'trend' }), w: value(L.weekly, 'money') } })) }) : '';
   return `<section class="bp-sec bp-owners"><h3 class="bp-band">Owners</h3>${bar}${table0}`
     + `<div class="bp-fin">${kv('coin', 'Cash', esc(ok(A.bCash?.[i]) ? money(A.bCash[i]) : DASH))}${kv('bank', 'Debt (loans + arrears)', esc(ok(A.bDebt?.[i]) ? money(A.bDebt[i]) : DASH))}</div>`
-    + loans + `<div class="bp-acts">${nudgeBtns(rec.nudges, me, typeName(tables, site.type))}</div>${levelsHtml(rec.levels)}</section>`;
+    + loans + `<div class="bp-acts">${nudgeBtns(rec.nudges, me, typeName(tables, site.type))}</div>${natHtml(site.nat)}${levelsHtml(rec.levels)}</section>`;
+}
+
+/** natLine(l) -> one hover line of a nationalisation quote (fiscal/nationalize.js quote lines). */
+const natLine = (l) => `${l.label}: ${l.fmt === 'money' ? money(l.value) : l.fmt === 'pct' ? signPct(l.value) : signed(l.value)}`;
+
+/** natHtml(nat) -> Victoria 3's Nationalise action under the owners: how many private levels, the price per level, a level count,
+ *  then Nationalise (paid) and, under Command Economy, Without compensation; the hover lists what sets the price and what follows.
+ *  '' when the state may not nationalise anything here. Pure. */
+export function natHtml(nat) {
+  if (!nat?.levels) return '';
+  const tip = (nat.lines ?? []).map(natLine).join('\n');
+  if (nat.code === 'law') return `<div class="bp-acts bp-nat"><button type="button" class="gbtn" disabled title="Market Economy forbids nationalisation">${icon('lock', { size: 14 })}Nationalise · Market Economy forbids it</button></div>`;
+  const opts = Array.from({ length: nat.levels }, (_, k) => `<option value="${k + 1}"${k + 1 === nat.levels ? ' selected' : ''}>${k + 1}</option>`).join('');
+  return `<div class="bp-acts bp-nat" title="${esc(tip)}"><span>${icon('flag', { size: 14 })}${esc(num(nat.levels))} private level${nat.levels === 1 ? '' : 's'} · ${esc(money(nat.perLevel))} a level</span>`
+    + `<select data-nat-levels aria-label="Levels to nationalise">${opts}</select>`
+    + `<button type="button" class="gbtn" data-nationalize="paid" title="${esc(tip)}">${icon('coin', { size: 14 })}Nationalise</button>`
+    + (nat.unpaid ? `<button type="button" class="gbtn" data-nationalize="unpaid" title="${esc('Without compensation: owners are paid nothing; three times the radicals and relations hit.\n' + tip)}">${icon('cross', { size: 14 })}Without compensation</button>` : '')
+    + `</div>`;
 }
 
 /** stockpileHtml(tables, sv, sid) -> the building's Stockpile section (design/markets-trade.md "Prices and stocks"): one row per
@@ -719,6 +737,13 @@ export function createPage() {
       return;
     }
     const ng = t.closest('[data-nudge],[data-nudge-cancel]'); if (ng) { nudge(ng); return; }
+    const nz = t.closest('[data-nationalize]');
+    if (nz) {
+      const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
+      const levels = Number(nz.closest('.bp-nat')?.querySelector('[data-nat-levels]')?.value) || 1;
+      ctx.send({ kind: 'nationalize', args: { building: rb.id, levels, paid: nz.dataset.nationalize !== 'unpaid', buildingName: typeName(ctx.tables, rb.type) } });
+      return;
+    }
     const bh = t.closest('[data-buy-held]'); if (bh) { buyHeld(); return; }
     const sm = t.closest('[data-set-method]'); if (sm) { switchMethod(sm); return; }
     const si = t.closest('[data-set-idle]'); if (si && !si.disabled) { setIdle(si.dataset.setIdle); return; }

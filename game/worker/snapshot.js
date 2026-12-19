@@ -42,6 +42,7 @@ import { stance as igStance } from '../core/politics/groups.js';
 import { G as IG_IDS, NLG, CAMPAIGN as CAMP, EVENTS as POL_EVENTS } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
 import { saleOffer } from '../core/fiscal/statebuild.js';
+import { offer as natOffer } from '../core/fiscal/nationalize.js';
 import { fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { LIMIT, levelLimit } from '../core/finance/investment.js';
 import { arableUsed, hasArable } from '../core/map/land.js';
@@ -793,7 +794,7 @@ export function createListWatch() {
     next(sim) {
       const w = sim.world;
       const now = {
-        buildings: (() => { const sw = switchesOf(w); return w.buildings.map((b, i) => ({ id: b.id, type: b.type, state: b.state, method: b.method, technique: techId(sim.tables, b.method), ...(b.into != null ? { into: b.into } : {}), ...(subsidisedOf(w, w.states.nation[b.state], b) ? { sub: 1 } : {}), sale: saleOffer(w, sim.tables, b, w.states.nation[b.state]), ...sw.get(i) })); })(),   // method = the whole method id (core/pm.js methodRow reads it); technique = its technique, what the lists group by
+        buildings: (() => { const sw = switchesOf(w); return w.buildings.map((b, i) => ({ id: b.id, type: b.type, state: b.state, method: b.method, technique: techId(sim.tables, b.method), ...(b.into != null ? { into: b.into } : {}), ...(subsidisedOf(w, w.states.nation[b.state], b) ? { sub: 1 } : {}), sale: saleOffer(w, sim.tables, b, w.states.nation[b.state]), nat: natOffer(w, sim.tables, b, w.states.nation[b.state]), ...sw.get(i) })); })(),   // method = the whole method id (core/pm.js methodRow reads it); technique = its technique, what the lists group by
         exceptions: w.trade?.exceptions ?? [],
         // per-good levels (core/trade/tariffs.js): import / export level (-3..+3) and the week the cooldown began, nation x good
         tariffs: w.nations.tariffImp ? { imp: Array.from(w.nations.tariffImp), exp: Array.from(w.nations.tariffExp),

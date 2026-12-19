@@ -18,6 +18,7 @@ import * as works from './works.js';
 import { worksPaused } from '../fiscal/statebuild.js';
 import { worksConstruction, worksFreight } from './gaps.js';
 import * as movements from './movements.js';
+import * as nationalize from './nationalize.js';
 
 export const BAND_NONE = -128;        // ai.band before the first Treasury run
 export const U_MAX = 400;              // work units a week (PROV; ~6 ms on the reference laptop)
@@ -205,6 +206,7 @@ const DESKS = Object.freeze([
   { id: 'cabinet', due: (w, n) => (w + 4 * n) % 52 === 0, cost: cabinet.yearCost, run: cabinet.year },
   { id: 'blocs', due: (w, n) => (w + n) % 4 === 1, cost: blocs.cost, run: blocs.run },   // Power Blocs: form, invite, ask, leave, monthly
   { id: 'movements', due: (w, n) => (w + n) % 4 === 2, cost: movements.cost, run: movements.run },   // Authority on political movements, monthly
+  { id: 'nationalize', due: (w, n) => (w + n) % 4 === 3, cost: nationalize.cost, run: nationalize.run },   // Command Economy buys private levels out (V3), monthly
 ]);
 const DESK_BY_ID = new Map(DESKS.map((d) => [d.id, d]));
 

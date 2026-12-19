@@ -25,7 +25,7 @@ const TAX_LABEL = { head: 'Head tax', land: 'Land tax', duty: 'Duties', profit: 
 export const LINE_LABEL = { admin: 'Administration', education: 'Education', health: 'Health', police: 'Police', subsidies: 'Subsidies',
   infra: 'Infrastructure', state_works: 'State works', relief: 'Welfare', works: 'Works programme', interest: 'Interest on bonds',
   repay: 'Debt repayment', food_guarantee: 'Food guarantees', export_subsidy: 'Subventions',
-  politics: 'Politics: campaigns, patronage, press, settlements', buyout: 'Buy-out of private owners',
+  politics: 'Politics: campaigns, patronage, press, settlements', buyout: 'Nationalisation: compensation to private owners',
   bank_rescue: 'Bank rescues', licences: 'Patent licences', embassies: 'Embassies' };
 const LINE_ICON = { admin: 'scroll', education: 'book', health: 'bandage', police: 'shield', subsidies: 'coin', infra: 'rail',
   state_works: 'building', relief: 'life-ring', works: 'shovel-rail', interest: 'scroll', repay: 'scroll', food_guarantee: 'grain', export_subsidy: 'push-arrow',
@@ -141,7 +141,7 @@ function spend(env, args, id) {
       : l === LINE.EMBASSIES ? 'The weekly upkeep of every embassy you keep (Improve relations, Diplomacy): paid as it comes, ahead of the sliders.'
       : l === LINE.LICENCES ? 'Patent licences bought from another nation (the seller books it as income): paid at once, ahead of the sliders.'
       : l === LINE.POLITICS ? 'Law campaigns (a weekly cost while one runs), patronage, the press bureau\'s upkeep, lockout mediation and garrisons: paid as they come, ahead of the sliders.'
-        : l === LINE.BUYOUT ? 'The Planned-economy buy-out of private buildings at book value: paid as the buy-out runs, ahead of the sliders.'
+        : l === LINE.BUYOUT ? 'Compensation paid to private owners for nationalised building levels (Victoria 3 price by law): paid when you nationalise, ahead of the sliders.'
           : l <= LINE.HEALTH ? 'Covers the running deficit of public buildings; a level above 1 pays their staff a bonus.' : undefined;
   return { id, title: `${LINE_LABEL[lid]}: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: LINE_ICON[lid], unit: 'money', value: v, sum: false, lines, hint,
     links: [`balance:${nid(t, n)}`, ...(l === LINE.WORKS ? [`works:${nid(t, n)}`] : []), ...(l >= LINE.INTEREST ? [`debt:${nid(t, n)}`] : [])] };

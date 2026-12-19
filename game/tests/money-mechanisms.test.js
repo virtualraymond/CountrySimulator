@@ -22,7 +22,7 @@ import { gather } from '../core/politics/inputs.js';
 import { enact } from '../core/politics/laws.js';
 import { newCampaign, runCampaigns } from '../core/politics/campaigns.js';
 import { payQueue } from '../core/politics/events.js';
-import { runBuyout } from '../core/politics/laws.js';
+import { nationalize, ownerShares } from '../core/fiscal/nationalize.js';
 import { labourParams } from '../core/labour/params.js';
 import { restrideLines } from '../saves/migrations.js';
 import { handEdited, writeTables } from '../tools/md2json.js';
@@ -74,17 +74,16 @@ test('a law campaign, the press bureau and patronage are paid from the treasury 
   near(spent(world, A, LINE.POLITICS) - s2, 700);
 });
 
-test('the Planned-economy buy-out lands on BUYOUT (and may leave the treasury negative)', () => {
-  const sim = fresh(), { world, tables } = sim, ctx = ctxOf(sim, 5), P = world.politics;
-  P.law[A * NLG + L.ECONOMIC_SYSTEM] = 3;
-  P.buy[A] = { total: 1e9 };
-  world.nations.treasury[A] = 0;
-  runBuyout(ctx, A, 520);
-  const paid = -world.nations.treasury[A];
-  assert.ok(paid > 0, 'private buildings were bought');
+test('nationalisation compensation lands on BUYOUT', () => {
+  const sim = fresh(), { world, tables } = sim, ctx = ctxOf(sim, 5);
+  world.nations.econ[A] = 3;
+  world.nations.treasury[A] = 1e9;
+  const bd = world.buildings.find((b) => ownerShares(world, tables, b, A).length);
+  assert.equal(nationalize(ctx, A, bd.id, Infinity, true), null);
+  const paid = 1e9 - world.nations.treasury[A];
+  assert.ok(paid > 0, 'private levels were bought');
   near(spent(world, A, LINE.BUYOUT), paid);
-  assert.equal(world.buildings.filter((b) => b.ownerType === HOLDER.TREASURY).length > 0, true);
-  assert.ok(tables);
+  assert.equal(bd.ownerType, HOLDER.TREASURY);
 });
 
 test('capToRevenue: POLITICS and BUYOUT count as spending paid first (the Q term), like food guarantees', () => {

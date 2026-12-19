@@ -10,7 +10,7 @@
 
 const KIND_WORDS = {
   override: 'override', setTariff: 'Trade Policy change', setTariffLevel: 'tariff or subvention level', tariffException: 'embargo', state_build: 'state construction', state_build_move: 'move a state project', state_build_cancel: 'cancel a state project', set_works_pause: 'pause or resume government construction', set_works_autopause: 'auto-pause government construction',
-  buy_held: 'buy a bank-held building', nudge: 'investment nudge', setLaw: 'law change', campaign: 'law enactment', setMethod: 'production method change', set_method: 'production method change', research: 'research choice',
+  buy_held: 'buy a bank-held building', nationalize: 'nationalisation', nudge: 'investment nudge', setLaw: 'law change', campaign: 'law enactment', setMethod: 'production method change', set_method: 'production method change', research: 'research choice',
   // night 3: every kind the screens send, in words (toasts read "researchQueue", "set tax", "setBankRate")
   researchQueue: 'research queue', buyLicence: 'buy a licence', startCampaign: 'start a law enactment', cancelCampaign: 'abandon the law enactment',
   concede: 'concession', patronage: 'patronage', set_tax: 'tax rate change', set_tax_on: 'tax switched', set_spending: 'spending level', set_schools: 'Schools institution level',
@@ -61,6 +61,7 @@ export function orderLabel(cmd, tables = null) {
   if (cmd?.kind === 'set_works') return a.on ? 'start the works programme' : 'stop the works programme';
   if (cmd?.kind === 'set_method') return `switch to ${a.methodName ?? nameIn(tables, 'methods', a.method) ?? 'another production method'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
   if (cmd?.kind === 'buy_held') return `buy the bank-held ${a.buildingName ?? 'building'} for the state`;
+  if (cmd?.kind === 'nationalize') return `nationalise ${a.levels ?? 'all'} level${a.levels === 1 ? '' : 's'} of the ${a.buildingName ?? 'building'}${a.paid === false ? ' without compensation' : ''}`;
   if (cmd?.kind === 'downsize') return `downsize${a.buildingName ? ` ${a.buildingName}` : ''} by a level`;
   if (cmd?.kind === 'set_idle') return `${a.op === 'open' ? 'reopen a level' : 'idle a level'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
   const base = KIND_WORDS[cmd?.kind] ?? String(cmd?.kind ?? 'order').replace(/_/g, ' ');
@@ -73,6 +74,8 @@ const REASONS = {
   bank_holds: 'the bank holds this building until it is sold',
   fixed: 'a trade centre follows its state\'s trade: nobody builds, idles or demolishes it',
   not_for_sale: 'the bank does not hold this building',
+  unpaid_law: 'only Command Economy may nationalise without compensation',
+  nothing: 'no private levels are left to nationalise here',
   no_funds: 'the treasury cannot pay the full price yet',
   private_owners_choose: 'private owners choose this building\'s production method (you can switch state-owned buildings, or any under a Command Economy)',
   changed_recently: 'this building changed production method less than 8 weeks ago',
@@ -152,6 +155,7 @@ const ACCEPTED_NOTE = {
   state_site_cancel: ' Construction stopped. Any unspent cash went back to the treasury.',
   state_build_cancel: ' It has left the State works queue.',
   buy_held: ' The building is the state\'s from this week.',
+  nationalize: ' The levels are the state\'s from this week.',
   downsize: ' The level is gone this week: its workers leave with it.',
 };
 

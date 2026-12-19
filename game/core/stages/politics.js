@@ -7,7 +7,7 @@ import { registerHooks } from '../hooks.js';
 import * as people from '../people.js';
 import { NG, NLG, L, CLS, NCLS, LEADER, FX, PHASE, PARTS, WAGE_TARGET } from '../politics/consts.js';
 import { gather, profInfo } from '../politics/inputs.js';
-import { lawInfo, initLaws, syncMirrors, applyFx, runBuyout, addMemory, openWindow, expire, classMap, privateOf } from '../politics/laws.js';
+import { lawInfo, initLaws, syncMirrors, applyFx, addMemory, openWindow, expire, classMap, privateOf } from '../politics/laws.js';
 import { computeClout, computeApproval, updateMoods, moodOutputs, topDemands, drawLeaders, temperament,
   calcWants } from '../politics/groups.js';
 import { runCampaigns, checkPromises, budgetAct } from '../politics/campaigns.js';
@@ -232,11 +232,10 @@ export function runPolitics(ctx) {
   if (!eventsOff(P)) runEvents(ctx, pin, bread);
   // 10. revolution
   if (!eventsOff(P)) for (let n = 0; n < nN; n++) updateRevolution(ctx, pin, n);
-  // 11. campaigns, promises, buy-out
+  // 11. campaigns, promises (Command Economy nationalises through the AI desk / the player's command)
   runCampaigns(ctx, pin, w);
   runImpositions(ctx);                                     // Power Bloc law imposition: law in force, lost rights, AI buttons
   checkPromises(world);
-  for (let n = 0; n < nN; n++) runBuyout(ctx, n, w);
   // 12. effects, outputs, expiry, rings
   applyFx(world, P);
   composeOut(world, tables);

@@ -25,6 +25,7 @@ import { aiSwitch, target, fund } from './works.js';
 import './events.js';                                    // registers the M09 card handler
 import * as stateBuild from './statebuild.js';
 import * as levies from './levies.js';
+import { nationalize } from './nationalize.js';
 import * as abroad from './abroad.js';
 
 export { TAX, BAND, LINE } from './consts.js';
@@ -413,6 +414,16 @@ export const COMMANDS = {
   buy_held(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const code = stateBuild.buyHeld(ctx, n, cmd.args?.building);
+    if (code) reject(ctx, cmd, code);
+  },
+  /**
+   * nationalize { building, levels?, paid? (default true), owner? (owners' nation index) }: the treasury buys out private levels as
+   * Victoria 3 (fiscal/nationalize.js). Rejects: unknown_building, not_own_building, law, unpaid_law, nothing, range, no_funds.
+   */
+  nationalize(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const a = cmd.args ?? {};
+    const code = nationalize(ctx, n, a.building, a.levels ?? Infinity, a.paid !== false, a.owner ?? null);
     if (code) reject(ctx, cmd, code);
   },
   /**

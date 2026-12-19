@@ -681,3 +681,22 @@ test('country rank as Victoria 3 (prestige from GDP against the average or the h
   w.week += 25; updateRanks(w, t); assert.equal(w.diplo.rank[0], GREAT);   // under the hold bar since 25 weeks
   w.week += 1; updateRanks(w, t); assert.equal(w.diplo.rank[0], MAJOR);
 });
+
+test('Foreign investment 2 and 3 halve the nationalisation price of levels owned outside the bloc (V3 country_nationalization_cost_non_members_mult -0.5), and the quote says so', async () => {
+  const { quote, basePrice } = await import('../core/fiscal/nationalize.js');
+  const { normShares } = await import('../core/finance/shares.js');
+  const { HOLDER } = await import('../core/money.js');
+  const priced = (lvl, owner) => {
+    const sim = aurelith(lvl ? { foreign_investment: lvl } : null), w = sim.world, t = sim.tables;
+    const bd = w.buildings.find((b) => !b.plot && !b.closed && w.states.nation[b.state] === 0 && b.type !== 'trade_centre'
+      && !t.buildings.rows[t.buildings.index.get(b.type)]?.public && normShares(w, b).length === 1 && normShares(w, b)[0].type === HOLDER.OWNERS && basePrice(w, t, b) > 0);
+    normShares(w, bd)[0].id = owner; bd.ownerNation = owner; w.nations.econ[0] = 2;
+    return { q: quote(w, t, 0, bd, 1), base: basePrice(w, t, bd) };
+  };
+  const out = priced(2, 2), member = priced(2, 1), one = priced(1, 2), three = priced(3, 2);
+  near(out.q.total, 0.5 * out.base); near(three.q.total, 0.5 * three.base);
+  near(member.q.total, member.base); near(one.q.total, one.base);
+  assert.ok(out.q.lines.some((l) => l.label.startsWith('Trade League principle: Foreign investment') && l.value === -0.5));
+  assert.ok(!member.q.lines.some((l) => l.label.startsWith('Trade League principle')));
+  assert.equal(PRINCIPLES.GROUPS.foreign_investment.none.length, 0);   // every effect of the group now acts
+});

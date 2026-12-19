@@ -37,8 +37,9 @@ import { landReformOf, DUES_CAP } from '../core/labour/landReform.js';
 import { BOND } from '../core/finance/bonds.js';
 import { reliefBase, reliefCovered } from '../core/fiscal/budget.js';
 import { joblessIn, solOf } from '../core/people.js';
-import { privateOf, lawInfo, lawGroupOf, stepOfId } from '../core/politics/laws.js';
-import { sharesView, privateBook } from '../core/finance/shares.js';
+import { lawInfo, lawGroupOf, stepOfId } from '../core/politics/laws.js';
+import { ownerShares as natShares, basePrice as natBase, NATIONALIZE } from '../core/fiscal/nationalize.js';
+import { sharesView } from '../core/finance/shares.js';
 import { odds as campaignOddsOf, weeklyCost as campaignCostOf, stanceGains as campaignGainsOf } from '../core/politics/campaigns.js';
 import { gather as politicsGather } from '../core/politics/inputs.js';
 import { COL, NCOL_FLOW } from '../core/pop/params.js';
@@ -280,7 +281,7 @@ function methodCards(env, b) {
  * Interaction review priority 8 (screens bible s.10 "step preview with economic effects"): what the step would touch in
  * the nation's economy now, read from this week's numbers and the law's own constants, for the groups where that is
  * plain arithmetic: tariff (duty at last week's imports), poor relief (cost at this week's jobless), economic system
- * (Planned: the buy-out bill). Other groups: no lines (the law's effects text stands). Same imports / jobless assumed:
+ * (Planned: what nationalising every private level would cost). Other groups: no lines (the law's effects text stands). Same imports / jobless assumed:
  * the lines say "before people react".
  */
 /** lawPreviewMore(env, w, t, n, lg, now, step, mine, out): the treasury lines of the groups beyond tariff, relief and Planned. */
@@ -398,9 +399,14 @@ function lawPreview(env, { group, step, nation } = {}) {
     }
     out.lines.push({ icon: 'treasury', tone: k1 > k0 ? 'neg' : 'pos', text: `Relief bill for this week\u2019s unemployed (about ${jl >= 1 ? `${jl < 10 ? jl.toFixed(1) : Math.round(jl)}k` : Math.round(jl * 1000)} people covered)`, value: b1 * k1, was: b0 * k0, unit: 'money_week', note: 'at this week\u2019s unemployed and wages, before people react', delta: -(b1 * k1 - b0 * k0) });
   } else if (LG_IDS[lg] === 'economic_system' && step === ECON.PLANNED) {
-    let total = 0, count = 0;
-    for (const b of w.buildings) if (privateOf(w, t, b, n)) { total += b.book == null ? b.capacity : privateBook(b); count++; }
-    out.lines.push({ icon: 'treasury', tone: 'neg', text: `Buy out ${count} private buildings at book value`, value: total, unit: 'money', perWeek: total / LAW.BUYOUT_WEEKS, note: `paid from the treasury over ${Math.round(LAW.BUYOUT_WEEKS / 52)} years`, delta: -total / LAW.BUYOUT_WEEKS });
+    // V3: Command Economy halves the nationalisation price and allows it without compensation; its AI nationalises, the player chooses
+    let total = 0, count = 0, levels = 0;
+    for (const b of w.buildings) {
+      const S = natShares(w, t, b, n); if (!S.length) continue;
+      const lv = S.reduce((a, s) => a + s.lv, 0);
+      total += natBase(w, t, b) * (1 + NATIONALIZE.COST_MULT[ECON.PLANNED]) * lv; levels += lv; count++;
+    }
+    out.lines.push({ icon: 'treasury', tone: 'neg', text: `Nationalise ${levels} private levels in ${count} buildings: this much with compensation, nothing without`, value: total, unit: 'money', note: 'each building\u2019s Owners panel; the AI takes 5 levels a building a month' });
   }
   lawPreviewMore(env, w, t, n, lg, now, step, mine, out);
   lawMethodLines(w, t, n, lg, now, step, mine, out);

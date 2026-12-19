@@ -113,7 +113,7 @@ export const LEADER_NAMES = Object.freeze([['ironmaster', 'cotton_liberal'], ['o
   ['bishop', 'social_cleric'], ['union_secretary', 'firebrand'], ['prairie_tribune', 'thrift_farmer'],
   ['schoolman', 'pamphleteer'], ['guild_master', 'radical_shopkeeper'], ['old_general', 'reforming_officer']]);
 
-export const LAW = Object.freeze({ WINDOW_WEEKS: 52, BUYOUT_WEEKS: 520, RESERVE_RATIO: 1 / 3, PRESS_UPKEEP: 0.0002, LAND_COMP_YEARS: 5 });
+export const LAW = Object.freeze({ WINDOW_WEEKS: 52, RESERVE_RATIO: 1 / 3, PRESS_UPKEEP: 0.0002, LAND_COMP_YEARS: 5 });
 
 /** Law effects this spec consumes (s.4.3), by step. Free Speech: Outlawed Dissent, Censorship, Right of Assembly, Protected
  *  Speech (its tech spread is research.js PRESS_SPREAD). Welfare: No Social Security, Poor Laws, Wage Subsidies, Old Age Pension;
@@ -266,6 +266,7 @@ export const PRINCIPLES = Object.freeze({
     quota: { v3: 'state_migration_quota_mult', label: 'People who may leave a state a month (migration quota)', fmt: 'pct' },
     attract: { v3: 'country_mass_migration_attraction_mult', label: 'Pull of members\' states: border-crossing time divided by 1 + this', fmt: 'pct' },
     wide: { v3: 'power_bloc_allow_wider_migration_area_bool', label: 'No border-crossing time between members', fmt: 'flag' },
+    natNonMember: { v3: 'country_nationalization_cost_non_members_mult', label: 'Cost of nationalising levels owned outside the bloc (fiscal/nationalize.js)', fmt: 'pct' },
     investLower: { v3: 'allows_foreign_investment_in_lower_rank', label: 'Members\' owners may build in fellow members of lower rank (politics/rank.js)', fmt: 'flag' },
   }),
   GROUPS: Object.freeze({
@@ -282,8 +283,8 @@ export const PRINCIPLES = Object.freeze({
       none: [[1, 'power_bloc_trade_advantage_add 100', 'no per-good trade advantage here'], [2, 'power_bloc_customs_union_bool', 'a Power Bloc is always one customs union here (design/unrest-diplomacy.md)'],
         [3, 'country_ship_group_supply_ships_construction_efficiency_add', 'supply ships only supply fleets at sea and armies overseas (V3 concept_supply_ship): waits for war']] },
     foreign_investment: { v3: 'principle_group_foreign_investment', name: 'Foreign investment', levels: [
-      { depMult: 0.5 }, { depMult: 0.5 }, { depMult: 0.5, investLower: 1 }],
-      none: [[2, 'country_nationalization_cost_non_members_mult -0.5', 'no nationalisation action exists']] },
+      { depMult: 0.5 }, { depMult: 0.5, natNonMember: -0.5 }, { depMult: 0.5, natNonMember: -0.5, investLower: 1 }],
+      none: [] },
     transport: { v3: 'principle_group_transport', name: 'Transport', levels: [
       { infra: 0.1 }, { infra: 0.1, port: 0.2 }, { infra: 0.1, port: 0.2, eosCap: 10 }],
       none: [[3, 'a set of Railway methods', 'no such methods']] },

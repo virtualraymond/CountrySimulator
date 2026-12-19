@@ -7,12 +7,9 @@
 // landReform, immigration, education, press, publicSpending, smoke, franchise, patents, housing} = step
 // index, written by initLaws / enact only; nations.movement is derived from landReform (MOVEMENT_OF) there too; nations.pressFree = 1 iff Protected Speech (s.2; P6 reads it as a flag).
 
-import { HOLDER, pay } from '../money.js';
-import { bookSpend } from '../fiscal/budget.js';
-import { LINE } from '../fiscal/consts.js';
 import * as gates from '../research/gates.js';
 import { lawMethods } from '../research/automethods.js';
-import { hasPrivateShare, privateBook, normShares, syncOwner } from '../finance/shares.js';
+import { hasPrivateShare } from '../finance/shares.js';
 import { switchStandard, STANDARD } from '../finance/currency.js';
 import { fx as principleFx } from './principles.js';
 import { G, NG, NLG, LG_IDS, MIRROR, MOVEMENT_OF, DEFAULT_STEP, L, LAW, FX, CAMPAIGN, CLS, clamp } from './consts.js';
@@ -203,7 +200,7 @@ export function lawOpen(ctx, people, n, lg, step) {
 // ---------------------------------------------------------------- enactment (s.4.2)
 
 /**
- * enact(ctx, n, lg, step, how, because = []): law in force, mirrors, Planned buy-out start,
+ * enact(ctx, n, lg, step, how, because = []): law in force, mirrors (Command Economy nationalises through fiscal/nationalize.js),
  * reason 'law' / 'enact', alert law-enacted, promise check (s.6.4). how: 'campaign' | 'decree' | 'charter' |
  * 'regime' | 'event' | 'set' (scenario / debug).
  */
@@ -214,7 +211,6 @@ export function enact(ctx, n, lg, step, how, because = []) {
   if (lg < 4) writeP13(world, n, lg, step);
   else writeMirror(world, n, lg, step);
   P.since[i] = week;
-  if (lg === L.ECONOMIC_SYSTEM && step === 3 && old !== 3) startBuyout(world, tables, n);
   if (old !== step) lawMethods(ctx, n);   // a law that forbids or allows a production method (V3 disallowing_laws)
   const row = lawRow(info, lg, step);
   ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'enact',
@@ -231,39 +227,11 @@ export function enact(ctx, n, lg, step, how, because = []) {
   P.promises = keep;
 }
 
-// ---------------------------------------------------------------- Planned buy-out and land compensation (s.4.4)
+// ---------------------------------------------------------------- Private buildings and land compensation (s.4.4)
 
 const isPublicRow = (tables, b) => !!tables.buildings?.rows[tables.buildings.index.get(b.type)]?.public;
 export const privateOf = (world, tables, b, n) => world.states.nation[b.state] === n && !b.closed
   && hasPrivateShare(b) && !isPublicRow(tables, b);
-
-function startBuyout(world, tables, n) {
-  let total = 0;
-  for (const b of world.buildings) if (privateOf(world, tables, b, n)) total += b.book == null ? b.capacity : privateBook(b);
-  world.politics.buy[n] = total > 0 ? { total } : null;
-}
-
-/** runBuyout(ctx, n, w): month end. Buy private buildings in dense order until this month's purchases reach total x w / 520. */
-export function runBuyout(ctx, n, w) {
-  const { world, tables } = ctx, P = world.politics, buy = P.buy[n];
-  if (!buy) return;
-  if (P.law[n * NLG + L.ECONOMIC_SYSTEM] !== 3) { P.buy[n] = null; return; }
-  const budget = buy.total * w / LAW.BUYOUT_WEEKS;
-  let spent = 0, left = false;
-  for (const b of world.buildings) {
-    if (!privateOf(world, tables, b, n)) continue;
-    if (spent >= budget) { left = true; break; }
-    const book = b.book == null ? b.capacity : privateBook(b);   // the book of the private shares
-    pay(world, HOLDER.TREASURY, n, HOLDER.OWNERS, n, book);     // treasury may go negative (Part A bonds cover)
-    if (world.fiscal) bookSpend(world, n, LINE.BUYOUT, book);    // the budget's BUYOUT line (spending paid first under a cap)
-    for (const sh of normShares(world, b)) if (sh.type !== HOLDER.TREASURY && sh.heldBy == null) { sh.type = HOLDER.TREASURY; sh.id = n; }   // Raymond, 18 Dec 2026: the private shares become the treasury's share
-    syncOwner(b, world.week);                                    // R12: P5-budget routes TREASURY-owned buildings
-    spent += book;
-    ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'buyout',
-      target: { type: 'building', id: b.id }, amount: book });
-  }
-  if (!left && !world.buildings.some((b) => privateOf(world, tables, b, n))) P.buy[n] = null;
-}
 
 /**
  * compensate(ctx, n, bookValue): land reform (P4 moves farm levels Gentry -> Cottagers). A P3 bond record held by
