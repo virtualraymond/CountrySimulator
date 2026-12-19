@@ -143,6 +143,21 @@ const GLYPH = {
   sun: '☀', moon: '☾', plot: '🌱', hire: '➕', layoff: '➖', reserve: '🏺', margin: '±', level: '📶', hurdle: '⛳',
 };
 
+/** line-drawn id -> painted screen icon of the same object (null: only its own ui-ic-<id> painting, when made). */
+const PAINTED = {
+  coin: 'ui-rail-money', money: 'ui-rail-money', treasury: 'ui-treasury', tax: null, gold: null,
+  map: 'ui-rail-map', state: 'ui-rail-state', building: 'ui-rail-building', market: 'ui-rail-market', trade: 'ui-rail-trade',
+  overseas: 'ui-rail-overseas', laws: 'ui-rail-laws', interests: 'ui-rail-interests', diplomacy: 'ui-rail-diplomacy',
+  tech: 'ui-rail-techtree', rp: 'ui-research', people: 'ui-population', worker: 'ui-rail-workforce', log: 'ui-rail-log',
+  gazette: 'ui-rail-gazette', paths: 'ui-rail-paths', verdict: 'ui-rail-verdict', laurel: 'ui-rail-verdict', save: 'ui-rail-saves',
+  setup: 'ui-rail-setup', book: 'ui-literacy', grain: 'ui-food', unrest: 'ui-unrest', bank: 'ui-bankrate', crate: 'ui-rail-market',
+  expansion: 'ui-expansion',
+  ...Object.fromEntries(['timer', 'warning', 'alert', 'crane', 'lock', 'flag', 'scales', 'scroll', 'ship', 'plot', 'gear-run', 'trend',
+    'crown', 'calendar', 'basket', 'shield', 'barred-gate', 'wrench', 'flame', 'bandage', 'cracked-coin', 'life-ring', 'crossed-export',
+    'padlocked-crate', 'wagon', 'rail', 'road', 'river', 'canal', 'migration', 'supply', 'demand', 'terrain', 'sun', 'moon', 'hard-hat',
+    'shovel-rail', 'lid', 'pallet', 'gauge', 'broken-bank', 'cards', 'pin'].map((k) => [k, null])),
+};
+
 /** loadArt(manifestUrl) -> number of icons registered from the art manifest (art/manifest.json). */
 export async function loadArt(manifestUrl) {
   const res = await fetch(manifestUrl);
@@ -157,6 +172,12 @@ export async function loadArt(manifestUrl) {
     ART.set(img.id, { sizes: sq.map((f) => [f.width, artBase + f.file]) });
     if (img.id === 'g-sulfur' && !ART.has('g-sulphur')) ART.set('g-sulphur', ART.get(img.id));
     n++;
+  }
+  // Painted art replaces the line drawings: a dedicated ui-ic-<id> painting first, else the painted screen icon of the
+  // same object. Controls (close, back, play, check, cross, info, arrows) keep their flat glyphs on purpose.
+  for (const [id, painted] of Object.entries(PAINTED)) {
+    const hit = [`ui-ic-${id}`, painted].find((a) => a && ART.has(a));
+    if (hit) ART.set(id, ART.get(hit));
   }
   // Resolve the long simulation IDs everywhere, including state rows and tech unlocks.
   // Each building type's own still-life icon (bi-<type>, art/bicons) first, else the nearest shared painting.
