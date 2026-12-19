@@ -95,6 +95,12 @@ export const pmPlates = (pms = [], opts) => `<span class="pms">${pms.map((x) => 
  *  buttons (show on map, subsidise, pin, choose a state to build in and, last, + build a level in the best state). Balance and the ratios are in the
  *  row's tooltip. */
 export function typeRow(t) {
+  const offers = (t.items ?? []).filter((s) => s.sale);
+  const listed = offers.filter((s) => s.sale.on).length;
+  const allOn = listed > 0 && listed === offers.length;
+  const locked = !offers.some((s) => !s.sale.blocked && !s.sale.forced);
+  const action = locked ? offers[0]?.sale.forced ? 'Laissez-Faire requires privatization' : 'Command Economy bars private purchases'
+    : allOn ? 'Withdraw all shown buildings of this type from sale' : 'Privatize the state levels of all shown buildings of this type';
   const range = ok(t.prodLo) && ok(t.prodHi) ? (Math.round(t.prodLo) === Math.round(t.prodHi) ? esc(money(t.prodLo)) : `<span class="tr-lo">${esc(money(t.prodLo))}</span> - <span class="tr-hi">${esc(money(t.prodHi))}</span>`) : DASH;
   const c = t.ratios ?? {};
   const args = (a) => esc(JSON.stringify(a));
@@ -107,11 +113,22 @@ export function typeRow(t) {
     + pms
     + `<span class="tr-act">`
     + `<button type="button" class="rb" data-act="show" data-type="${esc(t.id)}" title="Show on map" aria-label="Show on map">${icon('map', { size: 15 })}</button>`
+    + (!offers.length ? '' : `<button type="button" class="rb${listed ? ' built' : ''}" data-act="privatize" data-type="${esc(t.id)}" aria-pressed="${listed && !allOn ? 'mixed' : allOn}" title="${action}. ${listed} of ${offers.length} listed." aria-label="${action}"${locked ? ' disabled' : ''}>${icon(allOn ? 'check' : 'trade', { size: 15 })}</button>`)
     + (t.subsidised == null ? '' : `<button type="button" class="rb${t.subsidised ? ' built' : ''}" data-act="subsidy" data-type="${esc(t.id)}" aria-pressed="${t.subsidised}" title="${t.subsidised ? `Subsidised: the treasury covers the weekly loss of every ${esc(t.name)}. Press to stop them all` : `Subsidise every ${esc(t.name)}: the treasury covers each one's weekly loss`}" aria-label="${t.subsidised ? 'Stop subsidy' : 'Subsidise'}">${icon('coin', { size: 15 })}</button>`)
     + `<button type="button" class="rb" data-act="pin" data-type="${esc(t.id)}" title="Pin to the outliner" aria-label="Pin to the outliner">${icon('pin', { size: 15 })}</button>`
     + (t.buildable === false ? '' : `<button type="button" class="rb" data-open="planner" data-args="${args({ type: t.id })}" title="Choose a state to build in" aria-label="Choose a state to build in">${icon('flag', { size: 15 })}</button>`)
     + (t.buildable === false ? '' : `<button type="button" class="rb rb-add" data-build-direct="${args({ type: t.id })}" title="Build one level in the best state" aria-label="Build one level in the best state">+</button>`)
     + `</span></div>`;
+}
+
+export function saleButton(site, page = false) {
+  if (site.buildable === false) return '';
+  const offer = site.sale, on = !!offer?.on, locked = !offer || offer.blocked || offer.forced;
+  const label = !offer ? site.owner?.state ? 'Privatize · Public buildings and infrastructure stay in state hands' : 'Privatize · No eligible state levels' : offer.blocked ? 'Privatize · Command Economy bars private purchases'
+    : offer.forced ? 'Privatization required by Laissez-Faire' : on ? 'For sale · Withdraw state levels' : 'Privatize · Offer state levels for sale';
+  const tip = [label, offer && !offer.blocked && `${offer.levels} state level${offer.levels === 1 ? '' : 's'} at ${money(offer.price)} each. The investment pool buys profitable levels at month-end and pays the treasury.`,
+    !offer?.blocked && offer?.wait, offer?.pending && 'Ordered for next week.'].filter(Boolean).join(' ');
+  return `<button type="button" class="${page ? 'bp-ib' : 'rb'}${on ? ' on built' : ''}" data-sale="${esc(site.id)}" aria-pressed="${on}" title="${esc(tip)}" aria-label="${esc(label)}"${locked ? ' disabled' : ''}>${icon(on ? 'check' : 'trade', { size: page ? 18 : 15 })}</button>`;
 }
 
 /** stateRow(b, { hi }): Victoria 3's per-state row under an unfolded type, in its order. Line 1: state plate, productivity (green
@@ -128,6 +145,7 @@ export function stateRow(b, { hi = false } = {}) {
     + `<span class="sr-prod${hi ? ' hi' : ''}" title="${esc(RATIO_COLS[2].title)}">${ok(b.productivity) ? esc(money(b.productivity)) : DASH}</span>`
     + `<span class="sr-lv" title="${esc(`${num(lv)} levels${b.queued > 0 ? ` (+${num(b.queued)} being built)` : ''}${ok(b.cap) ? ` of at most ${num(b.cap)} here (level limit)` : ''}; ${full} of ${pips} staffed`)}"><b>${num(lv)}${b.queued > 0 ? `<small>+${num(b.queued)}</small>` : ''}${ok(b.cap) ? `<small class="sr-max">/${num(b.cap)}</small>` : ''}</b><span class="sr-pips">${Array.from({ length: pips }, (_, k) => `<i class="${k < full ? 'on' : ''}"></i>`).join('')}</span></span>`
     + `<span class="sr-own sr-own-${own[0]}" title="${esc(own[1])}">${icon(own[0] === 'state' ? 'flag' : 'coin', { size: 14, label: own[1] })}</span>`
+    + saleButton(b)
     + (b.buildable === false || !b.stateId || !b.type ? '' : `<button type="button" class="rb rb-add sr-add" data-build-direct="${esc(JSON.stringify({ type: b.type, state: b.stateId }))}" title="${esc(`Queue one more level in ${b.stateName ?? 'this state'}`)}" aria-label="Queue one more level in this state">+</button>`)
     + `<button type="button" class="rb sr-menu" data-open="building" data-args="${esc(JSON.stringify({ building: b.id }))}" title="Open the building page" aria-label="Open the building page">≡</button></span>`
     + `<span class="sr-2">${pms}<span class="sr-bars">`

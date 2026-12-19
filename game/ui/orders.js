@@ -42,6 +42,7 @@ export function orderLabel(cmd, tables = null) {
   }
   if (cmd?.kind === 'nudge') {
     if (a.cancel != null) return 'stop an investment nudge';
+    if (a.kind === 'privatize') return a.on ? `offer ${a.buildingName ?? 'state levels'} for private purchase` : `withdraw ${a.buildingName ?? 'state levels'} from sale`;
     if (a.kind === 'subsidy') {   // the treasury covers the loss, per building or for the whole type
       const on = a.on !== false, what = a.building != null ? (a.buildingName ?? 'a building') : `every ${nameIn(tables, 'buildings', a.type)}`;
       return `${on ? 'subsidise' : 'stop subsidising'} ${what} (the treasury covers its loss)`;

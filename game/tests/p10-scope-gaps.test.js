@@ -13,7 +13,11 @@ import * as investment from '../core/finance/investment.js';
 import { LINE, N_LINE, FISCAL } from '../core/fiscal/consts.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 import { COMMANDS as POL } from '../core/politics/commands.js';
-import { privatize, privatizationPrice, isInfra, startQueued, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
+import { createListWatch } from '../worker/snapshot.js';
+import { saleButton, typeRow } from '../ui/kit/buildrow.js';
+import { registryRows } from '../ui/screens/blist.js';
+import { orderSale } from '../ui/screens/bmodel.js';
+import { saleOffer, privatize, privatizationPrice, isInfra, startQueued, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
 import { chargeStamps, runNudges, STAMP, LEVY } from '../core/fiscal/levies.js';
 import { runLoans, borrowRate, order as orderLoan } from '../core/fiscal/abroad.js';
 import { transferState, canTransfer, neighbours } from '../core/politics/transfer.js';
@@ -252,6 +256,52 @@ test('state_build law share (V3 numbers): private construction never refuses the
   startQueued(ctx, A, 1, 4);
   assert.deepEqual(F.queue.map((q) => q.type), ['mill']);
   assert.equal(world.sites.at(-1).type, 'wagons');
+});
+
+test('Privatize lists just the selected building, allows withdrawal and transfers affordable state levels', () => {
+  const sim = fresh(), { world } = sim, ctx = ctxOf(sim, 3);
+  const sites = world.buildings.filter((x) => world.states.nation[x.state] === A && !x.plot && !x.closed && x.capacity > 0 && !isInfra(T5, x.type)).slice(0, 2);
+  const [bd, other] = sites;
+  for (const x of sites) {
+    Object.assign(x, { ownerType: HOLDER.TREASURY, ownerNation: A, revE: 100, costE: 50, levels: 3, loanIds: [] });
+    delete x.shares;
+  }
+  world.lawFx.privateInvest[A] = 1;
+  world.lawFx.privatize[A] = 0;
+  const offer = () => saleOffer(world, T5, bd, A);
+  const site = () => ({ id: bd.id, sale: offer(), typeName: bd.type, methods: [], owner: {} });
+  const ui = { store: { week: 3 }, send: (c) => cmd(ctx, c.kind, c.args) };
+  const price = offer().price;
+  world.nations.ownersCash[A] = 1.5 * price;
+  assert.match(saleButton(site(), true), /aria-pressed="false"/);
+  const watch = createListWatch();
+  watch.next(sim);
+  orderSale(ui, site(), true);
+  assert.equal(watch.next(sim).buildings.find((x) => x.id === bd.id).sale.on, true);
+  assert.match(typeRow({ items: [site()], methods: [] }), /data-act="privatize"[^>]*aria-pressed="true"/);
+  assert.match(registryRows([site()])[0].cells.owner, /aria-pressed="true"/);
+  orderSale(ui, site(), false);
+  privatize(ctx, A);
+  assert.equal(offer().levels, 3);
+  orderSale(ui, site(), true);
+  bd.revE = 0;
+  privatize(ctx, A);
+  assert.equal(offer().levels, 3);
+  bd.revE = 100;
+  const before = world.nations.treasury[A];
+  privatize(ctx, A);
+  near(world.nations.treasury[A] - before, price, 1e-9);
+  assert.equal(offer().levels, 2);
+  assert.equal(saleOffer(world, T5, other, A).levels, 3);
+  world.nations.ownersCash[A] = 10 * price;
+  world.lawFx.privateInvest[A] = 0;
+  assert.match(saleButton(site()), /disabled/);
+  privatize(ctx, A);
+  assert.equal(offer().levels, 2);
+  world.lawFx.privateInvest[A] = 1;
+  privatize(ctx, A);
+  assert.equal(offer(), undefined);
+  assert.equal(bd.saleNation, undefined);
 });
 
 test('privatize: under Laissez-faire the owners\' pool buys the state\'s levels at the V3 price (250 / 1,000 of base build cost a level), as far as its cash reaches, money conserved; other steps do nothing', () => {

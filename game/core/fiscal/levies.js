@@ -29,6 +29,7 @@
 //   Levies (stamp duties, licence fees) are booked in flows.levyWeek[n] and F.levyTotal (nation x 3: shares,
 //   building, licence) and counted in the 52-week tax ring.
 
+import { saleOffer } from './statebuild.js';
 import { HOLDER, pay } from '../money.js';
 import { payAcross } from '../trade/tariffs.js';
 import { knows } from '../research/gates.js';
@@ -43,7 +44,7 @@ export const STAMP = Object.freeze({
 });
 export const LEVY = Object.freeze({ SHARES: 0, BUILDING: 1, LICENCE: 2, N: 3 });
 export const NUDGE = Object.freeze({
-  KINDS: Object.freeze(['subsidy', 'licence', 'guarantee']),
+  KINDS: Object.freeze(['privatize', 'subsidy', 'licence', 'guarantee']),
   RATE_MAX: 0.10, LICENCES: 1,
   GUARANTEE_RETURN: 0.05, GUARANTEE_WEEKS: 1040, GUARANTEE_YEARS_REVENUE: 2,
 });
@@ -186,6 +187,15 @@ export function checkNudge(ctx, n, a) {
   const { world, tables } = ctx, F = ensureLevies(world), mine = F.nudges.filter((x) => x.nation === n);
   if (a.cancel !== undefined) return mine.some((x) => x.id === a.cancel) ? null : 'unknown_nudge';
   if (!NUDGE.KINDS.includes(a.kind)) return 'unknown_kind';
+  if (a.kind === 'privatize') {
+    if (typeof a.on !== 'boolean') return 'range';
+    const bd = world.buildings.find((x) => x.id === a.building);
+    if (!bd) return 'unknown_building';
+    if (world.states.nation[bd.state] !== n) return 'not_own_building';
+    const offer = saleOffer(world, tables, bd, n);
+    if (!offer) return 'not_for_sale';
+    return offer.forced || offer.blocked ? 'law' : null;
+  }
   const rateOk = (r) => typeof r === 'number' && Number.isFinite(r) && r > 0 && r <= NUDGE.RATE_MAX;
   if (a.kind === 'subsidy') {      // full subsidy: on / off for one building or for the type; no rate, no limit
     if (a.building !== undefined) {
@@ -223,6 +233,12 @@ export function checkNudge(ctx, n, a) {
 export function addNudge(ctx, n, a) {
   const { world } = ctx, F = ensureLevies(world);
   if (a.cancel !== undefined) { F.nudges = F.nudges.filter((x) => !(x.nation === n && x.id === a.cancel)); return a.cancel; }
+  if (a.kind === 'privatize') {
+    const bd = world.buildings.find((x) => x.id === a.building);
+    if (a.on) bd.saleNation = n;
+    else delete bd.saleNation;
+    return null;
+  }
   if (a.kind === 'subsidy') { setBuildingSubsidy(world, n, a); return null; }
   const id = F.nudgeId++;
   const rec = { id, nation: n, kind: a.kind, type: a.type ?? null, state: -1, building: a.building ?? null, rate: a.rate ?? 0,

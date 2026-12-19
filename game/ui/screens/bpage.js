@@ -21,7 +21,8 @@ import { tone } from '../kit/tone.js';
 import { goodName, stateName, nationName, priceId } from '../kit/pricetip.js';
 import { methodCostHtml, hiresHtml, rampNote } from '../kit/peasants.js';
 import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml, tradeHtml } from './building.js';
-import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages, stepIconId, pmEffect } from './bmodel.js';
+import { saleButton } from '../kit/buildrow.js';
+import { orderSale, siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages, stepIconId, pmEffect } from './bmodel.js';
 import { stepRow } from '../../core/pm.js';
 
 export const UI = { tab: 'info', compare: false, pm: null };   // pm: the method group whose dropdown is open
@@ -86,6 +87,7 @@ function infoHtml({ site, rank, v, series, cash, proc, bstaff, nu, me, lv }) {
     + ib(`data-open="map" data-args="${esc(JSON.stringify({ overlay: 'room', type: site.type }))}"`, 'map', 'Show room and return for this type on the map')
     + ib(`data-watch='${esc(JSON.stringify({ kind: 'building', building: site.id }))}'`, 'pin', 'Pin its weekly balance in the Outliner')
     + subsidyIb(nu, me)
+    + saleButton(site, true)
     + `<span class="bp-lvc" title="${esc(lvTip)}">${minus}<span class="bp-lvn"><b>${num(site.levels)}${site.queued > 0 ? `<small>+${num(site.queued)}</small>` : ''}</b><i><em style="width:${(fill * 100).toFixed(1)}%"></em></i></span>${plus}</span>`
     + `<button type="button" class="bp-ib bp-menu" data-compare="1" title="Compare production methods" aria-label="Compare production methods">${icon('scales', { size: 18 })}</button></div>`;
 }
@@ -711,6 +713,11 @@ export function createPage() {
     const tab = t.closest('[data-tab]'); if (tab) { UI.tab = tab.dataset.tab; draw(); return; }
     const pg = t.closest('[data-pmg]'); if (pg) { const g = pg.dataset.pmg || null; UI.pm = UI.pm === g ? null : g; pinned = null; hideCard(); draw(); return; }
     const cmp = t.closest('[data-compare]'); if (cmp) { UI.compare = cmp.dataset.compare === '1'; UI.pm = null; hideCard(); draw(); return; }
+    if (t.closest('[data-sale]')) {
+      const { site } = find();
+      if (site?.sale) { orderSale(ctx, site, !site.sale.on); draw(); }
+      return;
+    }
     const ng = t.closest('[data-nudge],[data-nudge-cancel]'); if (ng) { nudge(ng); return; }
     const bh = t.closest('[data-buy-held]'); if (bh) { buyHeld(); return; }
     const sm = t.closest('[data-set-method]'); if (sm) { switchMethod(sm); return; }

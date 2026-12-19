@@ -16,7 +16,7 @@
 // (state and private). Only while private construction is live or waiting (a live private site, or investors' unfunded queue
 // world.invest.unfunded > 0) does a queued project wait at its start once the state's non-infrastructure share of that total
 // is already at the cap; with no private construction the state may use all of it. Private construction never refuses the
-// order itself: it is queued and waits (not dropped). No privatisation command exists. No politics: open.
+// order itself: it is queued and waits (not dropped). No politics: open.
 //
 // Named projects (no building row exists for a levee or irrigation): { nation, state, kind, weeks, perWeek } paid
 // weekly TREASURY -> the state's households (the crews' wages, basis 'heads'), booked STATE_WORKS; done ->
@@ -129,8 +129,24 @@ export function privatizationPrice(world, tables, bd) {
   return PRIVATIZE.PER_POINT / PRIVATIZE.POINT_COST * perLevel * floor;
 }
 
+// Read-only for the snapshot. A single share mirrors the building, but a minority treasury holding lives in shares.
+export function saleOffer(world, tables, bd, n) {
+  const share = bd.shares?.length > 1 ? findShare(bd, HOLDER.TREASURY, n)
+    : bd.ownerType === HOLDER.TREASURY && (bd.ownerNation ?? world.states.nation[bd.state]) === n && !bd.bankHeld ? bd : null;
+  if (!share || bd.closed || bd.plot || !(bd.capacity > 0) || isInfra(tables, bd.type)) return;
+  const levels = share === bd ? levelsOfBuilding(bd) : share.lv;
+  if (!(levels > 0)) return;
+  const forced = world.lawFx?.privatize?.[n] > 0;
+  const blocked = !world.politics || world.lawFx?.privateInvest?.[n] === 0;
+  const price = privatizationPrice(world, tables, bd);
+  const wait = share.loanIds?.length && levels === 1 ? 'The last level secures a loan.'
+    : !(bd.revE > bd.costE) ? 'Waiting for a profit.'
+    : !(price > 0) || world.nations.ownersCash[n] < price ? 'Waiting for investment funds.' : '';
+  return { levels, price, wait, forced, blocked, on: !blocked && (forced || bd.saleNation === n) };
+}
+
 /**
- * privatize(ctx, n): month end, Laissez-faire only (FX.privatize), before the owners' new projects (fiscal runs before
+ * privatize(ctx, n): month end, listed buildings (all under Laissez-faire), before the owners' new projects (fiscal runs before
  * investment.plan): the owners' pool buys the state's (TREASURY) levels of non-infrastructure buildings, level by level, best
  * profit per level first among those earning more than they cost (revE > costE), as far as its cash reaches, at
  * privatizationPrice. The treasury is paid; the levels move from the treasury's share to the owners' (with their slice of the
@@ -138,11 +154,13 @@ export function privatizationPrice(world, tables, bd) {
  */
 export function privatize(ctx, n) {
   const { world, tables } = ctx;
-  if (!(world.lawFx?.privatize?.[n] > 0) || !world.politics) return;
+  if (!world.politics || world.lawFx?.privateInvest?.[n] === 0) return;
+  const forced = world.lawFx?.privatize?.[n] > 0;
   const tShareOf = (bd) => normShares(world, bd).find((s) => s.type === HOLDER.TREASURY && s.id === n && s.heldBy == null);
   const list = [];
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
+    if (!forced && (bd.saleNation !== n || world.states.nation[bd.state] !== n)) continue;
     if (bd.closed || bd.plot || !(bd.capacity > 0) || isInfra(tables, bd.type) || !(bd.revE > bd.costE)) continue;
     if (bd.ownerType !== HOLDER.TREASURY && !((bd.shares?.length ?? 0) > 1)) continue;
     if (!tShareOf(bd)) continue;
@@ -161,7 +179,7 @@ export function privatize(ctx, n) {
     const c = T.cash * f, bk = T.book * f;
     T.lv -= k; T.cash -= c; T.book -= bk;
     O.lv += k; O.cash += c; O.book += k * price;
-    if (T.lv === 0) S.splice(S.indexOf(T), 1);
+    if (T.lv === 0) { S.splice(S.indexOf(T), 1); delete bd.saleNation; }
     syncOwner(bd, world.week);
     ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'privatized', target: { type: 'building', id: bd.type },
       where: { state: bd.state }, amount: k * price, because: [{ factor: 'levels', value: k }, { factor: 'price_level', value: price }, { factor: 'return', value: r }] });

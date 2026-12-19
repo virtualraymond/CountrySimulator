@@ -15,9 +15,9 @@ import { icon } from '../kit/icons.js';
 import { money, num, ok, DASH, ARROW, kHeads } from '../kit/fmt.js';
 import { sortRows, nextSort, sortAttrs, sortMark } from '../kit/sort.js';
 import { table } from '../kit/table.js';
-import { stateRow, typeRow, pmPlates, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
+import { saleButton, stateRow, typeRow, pmPlates, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
 import { RATIO_COLS, ratioCells, BALANCE_TITLE, balanceTip } from '../kit/ratios.js';
-import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, pmEffect, knownOf, sectorOfType } from './bmodel.js';
+import { orderSale, BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, pmEffect, knownOf, sectorOfType } from './bmodel.js';
 import { effectHtml } from './bpage.js';
 import { typeName } from '../kit/pricetip.js';
 
@@ -176,7 +176,7 @@ export function registryRows(sites, f = UI) {
         sel: `<input type="checkbox" data-sel="${esc(s.id)}"${f.sel?.has(s.id) ? ' checked' : ''} aria-label="select ${esc(s.typeName)} in ${esc(s.stateName)}">`,
         type: `<span class="rg-ty" data-bid="${esc(s.id)}">${icon(`b-${s.type}`, { size: 28, label: s.typeName })}<b>${esc(s.typeName)}</b><button type="button" class="rb rg-page" data-open="building" data-args="${esc(JSON.stringify({ building: s.id }))}" title="Open the building page" aria-label="Open the building page">${icon('book', { size: 14 })}</button></span>`,
         state: `<button type="button" class="lnk" data-open="state" data-args="${esc(JSON.stringify({ state: s.stateId, tab: 'buildings' }))}">${esc(s.stateName)}</button>`,
-        owner: `<span class="rg-o">${ownerBar(s.owner)}<small>${esc(ownerWords(s.owner))}</small></span>`,
+        owner: `<span class="rg-ty">${saleButton(s)}<span class="rg-o">${ownerBar(s.owner)}<small>${esc(ownerWords(s.owner))}</small></span></span>`,
         levels: `${num(s.levels)}${s.queued > 0 ? ` <small class="br-bld" title="levels under construction">+${num(s.queued)} ${icon('crane', { size: 11, label: 'building' })}</small>` : ''}`,
         methods: s.pms?.length ? pmPlates(s.pms, { size: 22, count: false }) : `<span class="br-ms">${s.methods.map((m) => `<span class="br-m" title="${esc(m.name)}">${icon(m.icon, { size: 22, label: m.name })}</span>`).join('')}</span>`,
         staff: meter(s.staff, 'staff', 'staff filled'), cash: meter(s.cash, 'cash', 'cash held'),
@@ -211,6 +211,7 @@ function bulkHtml(f) {
   return `<div class="rg-bulk${n ? ' on' : ''}" role="toolbar" aria-label="bulk actions"><b>${n ? `${num(n)} selected` : 'Tick rows for bulk actions'}</b>`
     + `<button type="button" data-bulk="method"${n ? '' : ' disabled'}>${icon('gear-run', { size: 14 })}Switch method…</button>`
     + `<button type="button" data-bulk="subsidy"${n ? '' : ' disabled'}>${icon('coin', { size: 14 })}Subsidise…</button>`
+    + `<button type="button" data-bulk="privatize"${n ? '' : ' disabled'}>${icon('trade', { size: 14 })}Privatize…</button>`
     + `<button type="button" data-bulk="map"${n ? '' : ' disabled'}>${icon('map', { size: 14 })}Show on map</button>`
     + `<span class="bl-hint">Every column sorts · click a row to open its building page</span></div>`;
 }
@@ -418,9 +419,20 @@ export function createList(kind) {
     if (t.closest('[data-bl-fold]')) { UI.filters = UI.filters === false; paint(); return; }
     const v = t.closest('[data-bl-view]');
     if (v) { UI.view = v.dataset.blView; paint(); return; }
+    const sale = t.closest('[data-sale]');
+    if (sale) {
+      const site = siteModel(ctx.store, ctx.tables, ctx.me).find((s) => String(s.id) === sale.dataset.sale);
+      if (site?.sale) { orderSale(ctx, site, !site.sale.on); paint(); }
+      return;
+    }
     const act = t.closest('[data-act]');
     if (act && act.dataset.type) {
       if (act.dataset.act === 'show') showOnMap(act.dataset.type);
+      else if (act.dataset.act === 'privatize') {
+        const on = act.getAttribute('aria-pressed') !== 'true';
+        for (const site of model().sites) if (site.type === act.dataset.type) orderSale(ctx, site, on);
+        paint();
+      }
       else if (act.dataset.act === 'subsidy') subsidyDialog(act.dataset.type, act.getAttribute('aria-pressed') === 'true');
       else if (act.dataset.act === 'pin') {   // the Outliner pins one building: the type's most profitable site
         const best = siteModel(ctx.store, ctx.tables, ctx.me).filter((s) => s.type === act.dataset.type).sort((a, b) => (b.profitWeek ?? -Infinity) - (a.profitWeek ?? -Infinity))[0];
@@ -460,6 +472,17 @@ export function createList(kind) {
     const types = [...new Set(picked.map((s) => s.type))];
     if (what === 'map') { showOnMap(types.length === 1 ? types[0] : null); return; }
     import('../kit/dialog.js').then(({ openDialog }) => {
+      if (what === 'privatize') {
+        const eligible = picked.filter((s) => s.sale && !s.sale.blocked && !s.sale.forced);
+        const actions = [true, false].filter((on) => eligible.some((s) => s.sale.on !== on)).map((on) => ({
+          label: on ? 'Offer for sale' : 'Withdraw from sale', icon: on ? 'trade' : 'cross',
+          onClick: () => { eligible.forEach((s) => orderSale(ctx, s, on)); paint(); },
+        }));
+        openDialog({ title: 'Privatize state levels', icon: 'trade',
+          body: `<p>${eligible.length} of ${picked.length} selected buildings can change. Only eligible state levels are affected. The investment pool buys profitable levels at month-end as funds allow. Withdrawing keeps unsold levels in state hands.</p>`,
+          actions: [...actions, { label: 'Cancel', icon: 'cross' }] });
+        return;
+      }
       if (what === 'subsidy') {
         const names = types.map((t) => picked.find((s) => s.type === t).typeName);
         const bulk = (on) => picked.forEach((s) => ctx.send({ kind: 'nudge', args: { kind: 'subsidy', building: s.id, on, buildingName: s.typeName } }));   // one order a ticked building
