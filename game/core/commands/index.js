@@ -6,7 +6,7 @@
 //   set_economic_system { nation, args: { law } }           law: traditional | market | mixed | planned (or a laws id)
 //   set_plan_order      { nation, args: { order } }         Planned economy priority list (rationing.PLAN_DEFAULT tokens) or null
 //   set_decree          { nation, args: { good, buildingType, on } }   Traditional order standing decree (one per good)
-//   set_store_order     { nation, args: { state, good, qtyWeek } }     standing treasury buy order; qtyWeek 0 removes it
+//   set_store_order     { nation, args: { state, good, qtyWeek } }     standing treasury buy order (qtyWeek < 0: release from the store); 0 removes it
 //   set_output_mod      { nation: null, args: { state, good, mult } }  output multiplier (harvest shocks; scenario acts)
 // Phase 2 commands (core/trade/tariffs.js COMMANDS): setTariff { level }, tariffException { good, kind },
 //   override { kind: embargo | export_ban | guarantee | close_leg, target?, good?, state?, leg?, weeks } | { cancel }
@@ -100,10 +100,10 @@ export const COMMANDS = {
     if (s === undefined) return reject(ctx, cmd, 'unknown_state');
     if (world.states.nation[s] !== n) return reject(ctx, cmd, 'not_own_state');
     if (!tables.goods.index.has(good)) return reject(ctx, cmd, 'unknown_good');
-    if (!(qtyWeek >= 0) || !Number.isFinite(qtyWeek)) return reject(ctx, cmd, 'bad_qty');
+    if (!Number.isFinite(qtyWeek)) return reject(ctx, cmd, 'bad_qty');
     const nid = tables.nations.rows[n].id;
     const list = world.nations.storeOrders.filter((o) => !(o.nation === nid && o.state === state && o.good === good));
-    if (qtyWeek > 0) list.push({ nation: nid, state, good, qtyWeek });
+    if (qtyWeek !== 0) list.push({ nation: nid, state, good, qtyWeek });   // < 0: release that much a week from the store
     world.nations.storeOrders = list;
   },
 

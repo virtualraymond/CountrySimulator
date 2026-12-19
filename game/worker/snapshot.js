@@ -286,6 +286,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   const m = w.markets, sv = w.services;
   const arrays = {
     ...(m.base ? { goodsLocalBase: f(m.base) } : {}),
+    ...(m.sellOrd ? { sellOrd: f(m.sellOrd) } : {}),   // sell orders: the sellers' normal weekly output (the building page's price forecast)
     price: f(m.price), lastPrice: f(m.lastPrice), band: Int8Array.from(m.band), supply: f(m.supply), demand: f(m.demand),
     fill: f(m.fill), stock: f(w.stocks.qty), store: f(w.stocks.store), ...(w.stocks.inQty ? { inStock: f(w.stocks.inQty) } : {}), made: f(w.flows.made), spoiled: f(w.flows.spoiled),
     sPrice: f(sv.price), sLastPrice: f(sv.lastPrice), sBase: f(sv.base), sBand: Int8Array.from(sv.band),

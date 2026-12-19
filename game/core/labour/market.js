@@ -9,6 +9,7 @@
 import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { recipeOf, MIN_THROUGHPUT, salesShare } from '../production.js';
+import { stopped } from '../production.js';
 import { openCap } from '../state.js';
 import { privateFrac } from '../finance/shares.js';
 import { CONSTRUCTION } from '../finance/construction.js';
@@ -252,7 +253,7 @@ export function expectedShort(world, tables, bd, lines, bw) {
 /**
  * ensureStaff(world, tables, bd, opened): gives a building record the P10 fields it lacks (a new vintage, a scenario's
  * added building, an old save; s.3.1): bw from the state's wages, staff 0 (it hires), hire rate 5%, revE / costE the
- * expected full-run week. A recipe whose line count changed (method switch) restarts its staff at 0.
+ * expected full-run week. A recipe whose staff lines changed (method switch) keeps its workers by profession (carryStaff).
  */
 export function ensureStaff(world, tables, bd, opened = null) {
   if (bd.plot) return;
@@ -268,8 +269,36 @@ export function ensureStaff(world, tables, bd, opened = null) {
     }
     bd.firedMonth ??= 0; bd.excessMonth ??= 0; bd.poachedMonth ??= 0; bd.quitMonth ??= 0; bd.poachFrom ??= 0;
     bd.acct.dividend ??= 0; bd.acct.retained ??= 0; bd.acct.svc ??= 0;
-  } else if (bd.emp.length !== lines.length) bd.emp = new Array(lines.length).fill(0);
+  } else carryStaff(world, LP, bd, lines);
+  bd.empP = lines.map((x) => x.p);
   bd.opened ??= opened ?? world.week;
+}
+
+/**
+ * carryStaff(world, LP, bd, lines): a recipe whose staff lines changed (a method switch) keeps its workers by profession, as
+ * Victoria 3 counts a building's employees per profession and fires only the over-represented ones (common/defines/00_defines.txt
+ * EMPLOYMENT_PROPORTIONALITY_FIRING_EXTRA_TOLERANCE, DEFAULT_MAX_HIRING_RATE "per profession"): each profession's workers fill
+ * its new lines in order up to their full staff (open capacity); the rest lose their job (noteFired). bd.empP holds each line's
+ * profession; a record without it (older saves) keeps its staff when the line count is unchanged, else starts at 0.
+ */
+function carryStaff(world, LP, bd, lines) {
+  const old = bd.empP, n = lines.length;
+  if (!Array.isArray(old) || old.length !== bd.emp.length) {
+    if (bd.emp.length !== n) bd.emp = new Array(n).fill(0);
+    return;
+  }
+  if (old.length === n && old.every((p, l) => p === lines[l].p)) return;
+  const pool = new Map();
+  for (let l = 0; l < old.length; l++) if (bd.emp[l] > 0) pool.set(old[l], (pool.get(old[l]) ?? 0) + bd.emp[l]);
+  const cap = Math.max(0, bd.moth > 0 ? openCap(bd) : bd.capacity), E = new Array(n).fill(0);
+  for (let l = 0; l < n; l++) {
+    const left = pool.get(lines[l].p) ?? 0;
+    if (!(left > 0)) continue;
+    E[l] = Math.min(left, lines[l].perCap * cap);
+    pool.set(lines[l].p, left - E[l]);
+  }
+  for (const [p, x] of pool) if (x > 0) { noteFired(world, LP.nP, bd.state, p, x); bd.firedMonth = (bd.firedMonth ?? 0) + x; }
+  bd.emp = E;
 }
 
 // ---------------------------------------------------------------- weekly working data
@@ -1059,7 +1088,7 @@ export function payWages(ctx) {
   const lab = scratchOf(ctx), e = emp(ctx), B = world.buildings;
   for (let b = 0; b < B.length; b++) {
     const bd = B[b];
-    if (!isActive(bd)) continue;
+    if (!isActive(bd) || stopped(world, b)) continue;   // strikers draw no wages (design/unrest-diplomacy.md)
     const lines = linesOf(tables, LP, bd), s = bd.state, E = bd.emp;
     let w = 0;
     for (let l = 0; l < lines.length; l++) {

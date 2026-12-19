@@ -403,7 +403,11 @@ function useInputs(ctx, bd, r, scale, factor) {
   }
 }
 
-function postingFactor(ctx, P, bd, r) {
+/** stopped(world, b) -> building b makes nothing this week (a strike: HOOKS.outMult 0, design/unrest-diplomacy.md): it uses
+ *  and buys no inputs, and its striking staff draw no wages (labour/market.js payWages). */
+export const stopped = (world, b) => HOOKS.outMult(world, world.buildings[b].state, b) === 0;
+
+function postingFactor(ctx, P, bd, r, b) {
   // A building's output, and what its inputs are used for, is settled once a week: a multi-output method straddles
   // several markets' clearing, and a building with inputs is asked by each output.
   // night 3: the cache holds inputFactor's object; returning it made output x object = NaN -> 0 for the second good of a
@@ -412,7 +416,7 @@ function postingFactor(ctx, P, bd, r) {
   if (hit) return hit.factor;
   const scale = r.inputs.length && isSector(ctx.tables, bd) ? cpUse(ctx, P, bd.state) : 1;
   const f = inputFactor(ctx.world, ctx.tables, bd, r, scale);
-  if (r.inputs.length) { P.factors.set(bd, f); useInputs(ctx, bd, r, scale, f.factor); }
+  if (r.inputs.length) { P.factors.set(bd, f); if (!stopped(ctx.world, b)) useInputs(ctx, bd, r, scale, f.factor); }
   const short = f.factor < SHORT_FILL;
   bd.acct.shortInputs = f.shortages;
   if (short !== bd.short) {
@@ -570,7 +574,7 @@ export function postSells(ctx, book, s, g) {
     const bd = world.buildings[b], r = P.recipes[b];
     if (bd.plot) { plotSell(ctx, book, b, g); continue; }
     const o = r.outputs.find((x) => x.item.kind === 'good' && x.item.idx === g);
-    const factor = postingFactor(ctx, P, bd, r);
+    const factor = postingFactor(ctx, P, bd, r, b);
     let made = o.perCap * bd.capacity * bd.run * factor * mod;
     if (r.yieldApplies) made *= yieldOf(world, tables, s);
     const om = HOOKS.outMult(world, s, b);           // P5-politics unrest / laws (1 = none)
@@ -701,6 +705,7 @@ export function postBuys(ctx, book, s, idx, isService) {
   const list = isService ? P.buyK[s * P.nK + idx] : P.buyG[s * world.dims.nGoods + idx];
   for (const [b, tag, perCap] of list) {
     const bd = world.buildings[b], r = P.recipes[b];
+    if (tag !== -2 && stopped(world, b)) { if (tag >= 0) bd.inFill[tag] = 1; continue; }   // a struck building orders no inputs
     const running = bd.capacity * bd.run;
     let qty = tag === -2 ? ctx.scratch.carting[b] : perCap * running;
     const sec = tag >= 0 && isSector(ctx.tables, bd);
@@ -734,7 +739,7 @@ export function postServiceSells(ctx, book, s, k) {
   for (const b of P.sellK[s * P.nK + k]) {
     const bd = world.buildings[b], r = P.recipes[b];
     const o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
-    const factor = postingFactor(ctx, P, bd, r);
+    const factor = postingFactor(ctx, P, bd, r, b);
     const q = o.perCap * bd.capacity * bd.run * factor * (isSector(ctx.tables, bd) ? cpUse(ctx, P, s) : 1);
     if (q > 0) bd.acct.madeVal = (bd.acct.madeVal ?? 0) + q * (world.services.pe?.[s * P.nK + k] ?? 0);
     book.addSellAt(HOLDER.BUILDING, b, q, -1, q);   // a service shelf is this week's capacity; its normal output is that capacity

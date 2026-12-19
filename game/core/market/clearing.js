@@ -41,63 +41,15 @@ export const LOOKAHEAD_WEEKS = 0;
 export const NORMAL_PRICE_DRIFT = 0;
 /** Smoothing of a seller's weekly shelf change (the trend the look-ahead reads). */
 export const TREND_SMOOTH = 0.3;
-/** Weeks of the average a seller's normal output (and a market's normal sales) is measured over. */
-export const OUTPUT_WINDOW = 13;
 /** Expected price: pe += PE_SPEED x (p* - pe) each week. Every decision reads pe. */
 export const PE_SPEED = 0.5;
-/** Price flexibility: a shelf at half its normal cover asks 2^(1/ETA) x the normal price. */
-export const ETA = 4;
-/** The ask formula reads a shelf of at least SHELF_RATIO.MIN times the normal cover (the top ask). A fuller shelf always asks less,
- *  down to the range's floor: no upper clamp (Raymond, 18 Dec 2026, markets-trade.md). */
-export const SHELF_RATIO = Object.freeze({ MIN: 0.05 });
-/** Normal cover c* (weeks of normal sales a shelf holds): services and never-stored goods 0.2 (base price at 80% use); Fast spoilage 2;
- *  grain 13; everything else 6. A goods row can set `cover` (and `eta`). */
-export const SERVICE_COVER = 0.2;   // review 18 Dec 2026: at 0.5 a carrier offered only half its capacity at base (haulage sat at 1.6x)
-export const COVER = Object.freeze({ default: 6, fast: 2, grain: 13 });
 /** Bisection steps on log p. */
 const BISECT = 60;
 
-/** Victoria 3's price range (common/defines/00_defines.txt PRICE_RANGE = 0.75): every state price and every ask lies between
- *  base x (1 - 0.75) and base x (1 + 0.75). Over the ceiling the wants beyond the offers are rationed; at the floor sellers keep
- *  the unsold stock on the shelf. A service's own floor (carrier running cost) applies when higher. */
-export const PRICE = Object.freeze({ FLOOR: 0.25, CEIL: CEILING });
+// the shelf price curve and its parameters live in curve.js (the building page's price forecast reads them without the clearing)
+export { ETA, SHELF_RATIO, SERVICE_COVER, COVER, PRICE, OUTPUT_WINDOW, coverOf, etaOf, shelfPrice } from './curve.js';
+import { SHELF_RATIO, PRICE, OUTPUT_WINDOW, coverOf, etaOf, shelfPrice } from './curve.js';
 
-const coverCache = new WeakMap();
-/** coverOf(tables) -> Float64Array(nGoods): normal cover c* in weeks per good (cached per tables object); coverOf(tables, g) -> one good's. */
-export function coverOf(tables, g) {
-  let c = coverCache.get(tables);
-  if (c) return g === undefined ? c : c[g];
-  c = Float64Array.from(tables.goods.rows, (row) => {
-    if (typeof row.cover === 'number' && row.cover > 0) return row.cover;
-    if (row.spoil === 'Never stored') return SERVICE_COVER;
-    if (COVER[row.id] !== undefined && row.id !== 'default' && row.id !== 'fast') return COVER[row.id];
-    if (row.spoil === 'Fast' || (typeof row.spoilWeek === 'number' && row.spoilWeek >= 0.03)) return COVER.fast;
-    return COVER.default;
-  });
-  coverCache.set(tables, c);
-  return g === undefined ? c : c[g];
-}
-const etaCache = new WeakMap();
-/** etaOf(tables) -> Float64Array(nGoods): price flexibility per good (default ETA); etaOf(tables, g) -> one good's. */
-export function etaOf(tables, g) {
-  let e = etaCache.get(tables);
-  if (e) return g === undefined ? e : e[g];
-  e = Float64Array.from(tables.goods.rows, (row) => (typeof row.eta === 'number' && row.eta > 0 ? row.eta : ETA));
-  etaCache.set(tables, e);
-  return g === undefined ? e : e[g];
-}
-
-/**
- * shelfPrice(a, eta, shelf, F, cover) -> the ask for the next unit of a seller with `shelf` units left, normal output F a
- * week and normal cover `cover`: a x (shelf / (F x cover))^(-1/eta), the ratio at least SHELF_RATIO.MIN and the ask in
- * [PRICE.FLOOR, PRICE.CEIL] x a. Also a
- * trader's estimate of a market's price from its total shelf and normal sales.
- */
-export function shelfPrice(a, eta, shelf, F, cover) {
-  const norm = F * cover;
-  const r = norm > 0 ? Math.max(SHELF_RATIO.MIN, shelf / norm) : (shelf > 0 ? Infinity : SHELF_RATIO.MIN);
-  return Math.min(a * PRICE.CEIL, Math.max(a * PRICE.FLOOR, a * pow(r, -1 / eta)));
-}
 
 /**
  * Order book for one (state, item) at a time. Structure of arrays, reused across all books in a week
@@ -472,6 +424,7 @@ export function settleBook(ctx, book, price) {
     if (!(sGot[j] > 0)) continue;
     if (sType[j] === HOLDER.BUILDING) stocks.takeHeld(world, tables, world.buildings[sId[j]], g, sGot[j]);
     else if (sType[j] === HOLDER.TRADER) traders.takeTraderHeld(world, sId[j], s, g, sGot[j]);
+    else if (sType[j] === HOLDER.TREASURY) stocks.takeStore(world, s, g, sGot[j]);
     else throw new Error(`clearing: seller type ${sType[j]} holds no stock`);
   }
   const k = sold / bought;
@@ -616,6 +569,7 @@ export function clearGood(ctx, book, s, g) {
   book.reset(s, g, false);
   production.postSells(ctx, book, s, g);
   traders.postSells(ctx, book, s, g);          // landed goods are shelves with their own normal inflow (Phase 2)
+  stores.postSells(ctx, book, s, g);           // release orders: the treasury sells from its state stores
   production.postBuys(ctx, book, s, g, false);
   households.postBuys(ctx, book, s, g);
   stores.postBuys(ctx, book, s, g);

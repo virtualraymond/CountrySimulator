@@ -5,7 +5,7 @@
 // "Compare" opens the comparison: one row per method (output <- inputs, staff, profit at today's prices, change against the active
 // one, break-even wage, locked by), with a V3-style prediction card on hover (click pins it). A switch is free and instant (17 Dec 2026).
 //
-// Pure parts (Node-testable): pageHtml, headerHtml, processHtml, methodSlotsHtml, compareHtml, predictCard, predictHtml, tabHtml, priceAfter.
+// Pure parts (Node-testable): pageHtml, headerHtml, processHtml, methodSlotsHtml, compareHtml, predictCard, predictHtml, tabHtml.
 // The controller (createPage) fetches the `building` detail, the explain entries and the 52-week rings once a week while open.
 
 import { esc } from '../kit/html.js';
@@ -14,7 +14,7 @@ import { money, num, pct, ok, DASH, ARROW, MINUS, signed, kHeads } from '../kit/
 import { table } from '../kit/table.js';
 import { priceChip, priceTone } from '../kit/pricechip.js';
 import { histChart, seriesOf, bindHistCharts } from '../kit/histchart.js';
-import { CEILING } from '../../core/market/shortage.js';
+import { priceAfter, coverOf, etaOf } from '../../core/market/curve.js';
 import { value, chip } from '../kit/chips.js';
 import { weeksText } from '../kit/cover.js';
 import { tone } from '../kit/tone.js';
@@ -31,24 +31,14 @@ const sgn = (v, f = money) => (Math.abs(v) < 0.005 ? '±0' : `${v > 0 ? '+' : MI
 const upDown = (v) => (Math.abs(v) < 0.005 ? '·' : v > 0 ? ARROW.up : ARROW.down);
 const toneOf = (v) => (Math.abs(v) < 0.005 ? '' : v > 0 ? 'rt-up' : 'rt-down');
 
-/** priceAfter(price, base, supply, demand, dSupply, dDemand) -> the price the market clearing rule would quote after the change
- *  (core/market/clearing.js targetPrice: base x (1 + 0.75 x (buy - sell) / min(buy, sell)), between 0.25x and the ceiling). */
-export function priceAfter(base, supply, demand, dSupply = 0, dDemand = 0) {
-  const sell = Math.max(0, supply + dSupply), buy = Math.max(0, demand + dDemand);
-  if (!(base > 0)) return null;
-  if (buy <= 0 && sell <= 0) return base;
-  if (buy <= 0) return base * 0.25;
-  if (sell <= 0) return base * CEILING;
-  return Math.min(base * CEILING, Math.max(base * 0.25, base * (1 + 0.75 * (buy - sell) / Math.min(buy, sell))));
-}
-
 // ---------------------------------------------------------------- the page
 
 const goodsInfo = (store, tables, site) => {
   const A = store.snap?.arrays ?? {}, gids = store.static?.ids?.goods ?? [], nG = gids.length, s = site.stateIdx;
   return (g) => {
     const gi = gids.indexOf(g), k = s * nG + gi;
-    return gi < 0 ? { price: null, base: null } : { gi, price: A.price?.[k], base: A.goodsLocalBase?.[k] ?? store.static?.goodsBase?.[gi] ?? tables?.goods?.rows?.find((r) => r.id === g)?.basePrice, supply: A.supply?.[k], demand: A.demand?.[k] };
+    const curve = tables?.goods?.rows && gi < tables.goods.rows.length ? { cover: coverOf(tables, gi), eta: etaOf(tables, gi) } : {};
+    return gi < 0 ? { price: null, base: null } : { gi, price: A.price?.[k], base: A.goodsLocalBase?.[k] ?? store.static?.goodsBase?.[gi] ?? tables?.goods?.rows?.find((r) => r.id === g)?.basePrice, supply: A.sellOrd?.[k] ?? A.supply?.[k], demand: A.demand?.[k], ...curve };
   };
 };
 
@@ -416,10 +406,11 @@ export function predictCard(card, cur, store, tables, site, lvl = 1, group = '')
   let after = -(card.wages ?? 0);
   for (const g of goods) {
     const i = info(g), dS = q(card.outputs, g) - q(cur.outputs, g), dD = q(card.inputs, g) - q(cur.inputs, g);
-    // today's price moved by the switch's own effect: the formula's after/before ratio, not the formula's level (today's price is
-    // smoothed, so the formula with no change already differs from it, and that gap read as a price the switch caused)
-    const f0 = ok(i.base) && ok(i.supply) && ok(i.demand) ? priceAfter(i.base, i.supply, i.demand, 0, 0) : null;
-    const f1 = f0 > 0 ? priceAfter(i.base, i.supply, i.demand, dS, dD) : null;
+    // today's price moved by the switch's own effect: next week's clearing (core/market/curve.js priceAfter) with and without the
+    // change, as a ratio (the book with no change already differs from today's price, and that gap must not read as the switch's)
+    const x = { base: i.base, price: i.price, F: i.supply, D: i.demand, cover: i.cover, eta: i.eta };
+    const f0 = ok(i.base) && ok(i.supply) && ok(i.demand) && i.cover > 0 ? priceAfter(x) : null;
+    const f1 = f0 > 0 ? priceAfter({ ...x, dS, dD }) : null;
     const p1 = ok(i.price) && f0 > 0 && ok(f1) ? i.price * f1 / f0 : i.price;
     px.set(g, { before: i.price, after: p1 });
     after += q(card.outputs, g) * (p1 ?? 0) - q(card.inputs, g) * (p1 ?? 0);
