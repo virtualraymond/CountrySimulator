@@ -14,9 +14,7 @@ const L = {
   on: true,
   stamp: [{ kind: 'shares', rate: 0.01, max: 0.05, open: false, tech: 'T-31', quarter: false, collected: 0 },
     { kind: 'building', rate: 0.02, max: 0.10, open: true, tech: 'T-36', quarter: false, collected: 1234 }],
-  nudges: [{ id: 3, kind: 'subsidy', type: 'mill', state: null, building: null, rate: 0.05, until: null },
-    { id: 4, kind: 'invite', type: null, state: 's1', building: null, rate: 0, until: 270 }],
-  inviteLeft: { s0: 0, s1: 260 },
+  nudges: [{ id: 3, kind: 'subsidy', type: 'mill', state: null, building: null, rate: 0.05, until: null }],
 };
 
 test('stamp duties: a locked duty shows its tech; an open one a set row sending set_stamp in fractions', () => {
@@ -28,12 +26,11 @@ test('stamp duties: a locked duty shows its tech; an open one a set row sending 
   assert.match(stampHtml(model({ ...L, stamp: [{ ...L.stamp[1], quarter: true }] })), /class="stp-b" aria-label="raise" data-cmd="set_stamp"/, 'no quarterly lock: the stepper stays after a change');
 });
 
-test('nudges: running nudges listed with Stop (not for invitations), state names, invite row with cooldowns', () => {
+test('nudges: running nudges listed with Stop; no invitation row', () => {
   const h = nudgesHtml(model(L));
   assert.match(h, /Subsidy/); assert.match(h, /Mill/); assert.match(h, /until stopped/);
-  assert.match(h, /&quot;cancel&quot;:3/); assert.ok(!/&quot;cancel&quot;:4/.test(h), 'an invitation cannot be stopped');
-  assert.match(h, /One/); assert.match(h, /again in 5 yr/);
-  assert.match(h, /data-cmd="nudge"[^>]*&quot;kind&quot;:&quot;invite&quot;/);
+  assert.match(h, /&quot;cancel&quot;:3/);
+  assert.ok(!/invite/i.test(h), 'no invitation to investors');
   assert.match(nudgesHtml(model({ ...L, nudges: [] })), /No incentives running/);
 });
 

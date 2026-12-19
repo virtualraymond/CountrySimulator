@@ -1,4 +1,4 @@
-// Stamp duties (T-31 / T-36) and investment nudges (subsidy, licence fee, return guarantee, invitation). The subsidy is
+// Stamp duties (T-31 / T-36) and investment nudges (subsidy, licence fee, return guarantee). The subsidy is
 // per building, as in Victoria 3: design/ownership-investment.md ("A subsidy works as in Victoria 3").
 //
 // Stamp duties (F.stamp, nation x 2: 0 share issues, 1 new building):
@@ -23,9 +23,8 @@
 //            most 1 at a time.
 //   guarantee { building }: a private building in n: TREASURY -> building max(0, 0.05 / 52 x book - profit this week)
 //            for 20 years; line SUBSIDIES. Guaranteed book <= 2 years of revenue (tbl-ai 3.5).
-//   invite   { state }: one every 5 years per state; investors' pool x 1.2 for 5 years in n (politics mods field
-//            'investMult'). PROVISIONAL: the design's "foreign pools see a 2-point lower hurdle in that state" needs
-//            per-state foreign investors, which P3 does not have; the hook is per nation.
+//   No invitation to investors (19 Dec 2026): owners commit their whole pool, so a larger pool share did nothing, and
+//            Victoria 3 has no such lever. An old save's 'invite' record and mod are dropped (ensureLevies).
 //   cancel   { id }: ends a nudge.
 //   Levies (stamp duties, licence fees) are booked in flows.levyWeek[n] and F.levyTotal (nation x 3: shares,
 //   building, licence) and counted in the 52-week tax ring.
@@ -44,10 +43,9 @@ export const STAMP = Object.freeze({
 });
 export const LEVY = Object.freeze({ SHARES: 0, BUILDING: 1, LICENCE: 2, N: 3 });
 export const NUDGE = Object.freeze({
-  KINDS: Object.freeze(['subsidy', 'licence', 'guarantee', 'invite']),
+  KINDS: Object.freeze(['subsidy', 'licence', 'guarantee']),
   RATE_MAX: 0.10, LICENCES: 1,
   GUARANTEE_RETURN: 0.05, GUARANTEE_WEEKS: 1040, GUARANTEE_YEARS_REVENUE: 2,
-  INVITE_WEEKS: 260, INVITE_MULT: 1.2,
 });
 
 const nid = (ctx, n) => ctx.tables.nations.rows[n]?.id ?? n;
@@ -107,7 +105,11 @@ export function ensureLevies(world) {
   if (!F.subsidyTotal || F.subsidyTotal.length !== nN) F.subsidyTotal = new Float64Array(nN);
   F.nudges ??= [];
   F.nudgeId ??= 1;
-  F.invited ??= {};                                  // state index -> week of the last invitation
+  if (F.invited) {                                   // an old save's invitations (the lever is gone)
+    delete F.invited;
+    F.nudges = F.nudges.filter((x) => x.kind !== 'invite');
+    if (world.politics?.mods) world.politics.mods = world.politics.mods.filter((m) => m.code !== 'invite');
+  }
   if (!world.flows.levyWeek || world.flows.levyWeek.length !== nN) world.flows.levyWeek = new Float64Array(nN);
   return F;
 }
@@ -214,27 +216,17 @@ export function checkNudge(ctx, n, a) {
     if (held > NUDGE.GUARANTEE_YEARS_REVENUE * revenueYear(world, n)) return 'limit';
     return null;
   }
-  const s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
-  if (s === undefined || world.states.nation[s] !== n) return 'not_own';
-  const last = F.invited[s];
-  if (last !== undefined && world.week - last < NUDGE.INVITE_WEEKS) return 'cooldown';
   return null;
 }
 
-/** addNudge(ctx, n, a) -> nudge id (after checkNudge); cancel removes. invite pushes the politics mod at once. */
+/** addNudge(ctx, n, a) -> nudge id (after checkNudge); cancel removes. */
 export function addNudge(ctx, n, a) {
-  const { world, tables } = ctx, F = ensureLevies(world);
+  const { world } = ctx, F = ensureLevies(world);
   if (a.cancel !== undefined) { F.nudges = F.nudges.filter((x) => !(x.nation === n && x.id === a.cancel)); return a.cancel; }
   if (a.kind === 'subsidy') { setBuildingSubsidy(world, n, a); return null; }
   const id = F.nudgeId++;
   const rec = { id, nation: n, kind: a.kind, type: a.type ?? null, state: -1, building: a.building ?? null, rate: a.rate ?? 0,
-    until: world.week + (a.kind === 'guarantee' ? NUDGE.GUARANTEE_WEEKS : a.kind === 'invite' ? NUDGE.INVITE_WEEKS : (a.weeks > 0 ? a.weeks : 1e9)) };
-  if (a.kind === 'invite') {
-    const s = typeof a.state === 'number' ? a.state : tables.states.index.get(a.state);
-    rec.state = s;
-    F.invited[s] = world.week;
-    world.politics?.mods?.push({ nation: n, state: -1, field: 'investMult', cls: -1, mult: NUDGE.INVITE_MULT, until: rec.until, code: 'invite' });
-  }
+    until: world.week + (a.kind === 'guarantee' ? NUDGE.GUARANTEE_WEEKS : (a.weeks > 0 ? a.weeks : 1e9)) };
   F.nudges.push(rec);
   return id;
 }

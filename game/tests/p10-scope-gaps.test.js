@@ -86,7 +86,7 @@ test('stamp duty on new building: 5% x cost x collection, once per private site;
   near(F.levyTotal[A * LEVY.N + LEVY.BUILDING], paid);                   // once only
 });
 
-test('nudges: licence fee 5% of revenue from private buildings (levy, acct.profit), limits, invite mod', () => {
+test('nudges: licence fee 5% of revenue from private buildings (levy, acct.profit), limits; no invitation', () => {
   const sim = fresh(), { world } = sim, F = world.fiscal, ctx = ctxOf(sim, 1);
   const b = world.buildings.findIndex((x) => x.type === 'mill' && world.states.nation[x.state] === A);
   assert.ok(b >= 0);
@@ -106,9 +106,7 @@ test('nudges: licence fee 5% of revenue from private buildings (levy, acct.profi
   cmd(ctx, 'nudge', { cancel: id });
   assert.equal(F.nudges.filter((x) => x.nation === A).length, 0);
   cmd(ctx, 'nudge', { kind: 'invite', state: 't5_a0' });
-  cmd(ctx, 'nudge', { kind: 'invite', state: 't5_a0' });
-  assert.equal(rejects(ctx).at(-1), 'cooldown');
-  assert.ok(world.politics.mods.some((m) => m.code === 'invite' && m.nation === A && m.field === 'investMult' && m.mult === 1.2));
+  assert.equal(rejects(ctx).at(-1), 'unknown_kind', 'the invitation lever is gone (owners commit their whole pool)');
 });
 
 test('lend_abroad is refused (no_state_loans, V3WAY s.7); an old save\'s loan is still paid across at 6.3b (0.5% fee) and serviced: i = owed x r / 12, due = i + orig / 120', () => {

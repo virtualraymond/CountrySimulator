@@ -10,7 +10,7 @@ import { value, notYet, chip, goodChip } from '../../kit/chips.js';
 import { table, rowsFromHtml } from '../../kit/table.js';
 import { pctBar } from '../../kit/bar.js';
 import { pct } from '../../kit/fmt.js';
-import { kvHtml, cardHtml, noteHtml, adviceHtml, tabBtn, actButton, selectInput } from './index.js';
+import { kvHtml, cardHtml, noteHtml, adviceHtml, tabBtn, actButton } from './index.js';
 import { DEMAND_GROWTH } from '../../../core/finance/consts.js';
 
 export const id = 'invest';
@@ -31,11 +31,10 @@ const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 
 export function wants() { return [{ key: 'levies', what: 'levies', every: 1 }]; }
 
-const NUDGE_TEXT = { subsidy: ['coin', 'Subsidy'], licence: ['tax', 'Licence fee'], guarantee: ['shield', 'Return guarantee'], invite: ['flag', 'Invitation to investors'] };
+const NUDGE_TEXT = { subsidy: ['coin', 'Subsidy'], licence: ['tax', 'Licence fee'], guarantee: ['shield', 'Return guarantee'] };
 
 /**
- * nudgesHtml(m) -> "Your incentives" (bible s.9.6 Actions: subsidise, guarantee a return, invite foreign investment): the
- * running nudges with Stop, and an invite row (one per state every 5 years: investors' pool x1.2 for 5 years).
+ * nudgesHtml(m) -> "Your incentives" (bible s.9.6 Actions: subsidise, guarantee a return): the running nudges with Stop.
  * Subsidies, licence fees and guarantees are offered on each building's page.
  */
 export function nudgesHtml(m) {
@@ -44,21 +43,15 @@ export function nudgesHtml(m) {
   const wk = m.week ?? 0;
   const rows = L.nudges.map((x) => {
     const [ic, word] = NUDGE_TEXT[x.kind] ?? ['info', x.kind];
-    const sIdx = (sid) => { const i = m.ids.states?.indexOf(sid) ?? -1; return i >= 0 ? i : sid; };
-    const what = x.kind === 'invite' ? stateLink(m, sIdx(x.state)) : x.kind === 'guarantee' ? esc(String(x.building)) : typeLink(m, x.type);
-    const rate = x.kind === 'subsidy' || x.kind === 'licence' ? `${pct(x.rate, 0)} of sales` : x.kind === 'guarantee' ? '5% a year on book' : 'pool ×1.2';
+    const what = x.kind === 'guarantee' ? esc(String(x.building)) : typeLink(m, x.type);
+    const rate = x.kind === 'subsidy' || x.kind === 'licence' ? `${pct(x.rate, 0)} of sales` : '5% a year on book';
     const left = x.until == null ? 'until stopped' : `${Math.max(0, Math.ceil((x.until - wk) / 52 * 10) / 10)} years left`;
-    const stop = x.kind === 'invite' ? '' : actButton({ cmd: 'nudge', args: { cancel: x.id }, label: 'Stop', icon: 'cross' });
+    const stop = actButton({ cmd: 'nudge', args: { cancel: x.id }, label: 'Stop', icon: 'cross' });
     return `<tr><td>${icon(ic, { size: 14 })}${esc(word)}</td><td>${what}</td><td>${esc(rate)}</td><td>${esc(left)}</td><td>${stop}</td></tr>`;
   }).join('');
   const list = rows ? `<div class="tblwrap">${table({ sortId: 'incent', cols: [{ key: 'a', sort: true, label: 'Incentive' }, { key: 'b', sort: true, label: 'On' }, { key: 'c', sort: true, label: 'Rate' }, { key: 'd', sort: true, label: 'Time' }, { key: 'e', label: '' }], rows: rowsFromHtml(5, rows) })}</div>`
     : `<p class="note">No incentives running. Subsidies, licence fees and return guarantees are set on a building's page.</p>`;
-  const opts = Object.entries(L.inviteLeft ?? {}).map(([sid, left]) => [sid, `${m.sName(m.ids.states?.indexOf(sid) ?? sid)}${left > 0 ? ` (again in ${Math.ceil(left / 52 * 10) / 10} yr)` : ''}`]);
-  const open = Object.entries(L.inviteLeft ?? {}).find(([, left]) => left === 0);
-  const invite = opts.length ? `<p>${icon('flag', { size: 14 })}<b>Invite foreign investment</b> into ${selectInput(m, 'inviteState', opts, open?.[0] ?? opts[0][0], 'state to invite investors to')} `
-    + `${actButton({ cmd: 'nudge', args: { kind: 'invite' }, input: 'inviteState', arg: 'state', label: 'Invite investors', icon: 'flag', disabled: !open })}</p>`
-    + `<p class="note">Investors' pool ×1.2 for 5 years; one invitation per state every 5 years.</p>` : '';
-  return cardHtml('Your incentives', 'coin', list + invite);
+  return cardHtml('Your incentives', 'coin', list);
 }
 
 /** Why investors hold back from a type (core/finance/investment.js placeHold codes, staffCap). */

@@ -448,7 +448,7 @@ export const COMMANDS = {
     levies.setStamp(ctx, n, a);
   },
   /**
-   * nudge { kind: subsidy | licence (type, rate) | guarantee (building) | invite (state) } or { cancel: id } (levies.js).
+   * nudge { kind: subsidy | licence (type, rate) | guarantee (building) } or { cancel: id } (levies.js).
    * Rejects: unknown_kind, unknown_type, unknown_building, unknown_nudge, range, duplicate, limit, not_own, cooldown.
    */
   nudge(ctx, cmd) {
