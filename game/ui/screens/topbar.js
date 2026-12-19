@@ -270,7 +270,7 @@ function enactSlot(snap) {
     host.insertBefore(box, after ? after.nextSibling : host.firstChild);
   }
   const g = typeof c.lg === 'number' ? lawModel(C.tables, snap, C.me).groups[c.lg] : null;
-  const html = enactCardHtml(enactCard(c, g));
+  const html = enactCardHtml(enactCard(c, g, C.meId ?? C.me));
   if (box.innerHTML !== html) box.innerHTML = html;
 }
 

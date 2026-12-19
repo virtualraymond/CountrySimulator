@@ -3,7 +3,8 @@
 // Consideration, Adoption) ticked as they pass, Negotiate (opponents still open to a concession or patronage; opens the
 // law, where Concede and Pay patronage are) and the Setbacks circles. Placed at the top of the outliner by topbar.js.
 //
-//   enactCard(c, g) -> the card's model from the snapshot's campaign record and its law group (laws.js lawModel), or null
+//   Success and Stall carry their breakdown tooltips (explain enactsuccess / enactstall, V3's "This is due to").
+//   enactCard(c, g, nid) -> the card's model from the snapshot's campaign record and its law group (laws.js lawModel), or null
 //   enactCardHtml(e) -> HTML (pure)
 
 import { esc, attrs } from '../kit/html.js';
@@ -15,7 +16,7 @@ export const PHASE_NAMES = Object.freeze(['Introduction', 'Consideration', 'Adop
 
 const ok = (v) => typeof v === 'number' && Number.isFinite(v);
 
-export function enactCard(c, g) {
+export function enactCard(c, g, nid = null) {
   if (!c) return null;
   const step = g?.steps?.[c.target] ?? null;
   const open = Array.isArray(c.opp) ? c.opp.filter((o) => !o.conceded && !o.patron).length : null;
@@ -23,7 +24,7 @@ export function enactCard(c, g) {
     lg: g ? c.lg : null, group: g, step, name: step?.name ?? (typeof c.lg === 'string' ? `${c.lg.slice(4)} tax` : '—'),
     phase: c.phase ?? 0, phases: c.phases ?? 3, setbacks: c.setbacks ?? 0, max: c.maxSetbacks ?? 3,
     success: ok(c.pass) && ok(c.adv) ? c.pass + c.adv : null, pass: c.pass, adv: c.adv, stall: c.stall, debate: c.debate,
-    win: c.win, next: c.next ?? c.interval ?? null, interval: c.interval ?? null, halted: !!c.stalled, open,
+    win: c.win, next: c.next ?? c.interval ?? null, interval: c.interval ?? null, halted: !!c.stalled, open, nid,
   };
 }
 
@@ -33,6 +34,7 @@ export function enactCardHtml(e) {
   const odds = ok(e.success) ? `At the next checkpoint: passes ${pct(e.pass)}, advances a phase ${pct(e.adv)}, debated ${pct(e.debate)}, setback ${pct(e.stall)}.` : '';
   const tip = `${e.group ? `${e.group.name}: ` : ''}${e.name}. ${odds}${ok(e.win) ? ` ${pct(e.win)} chance it passes in the end.` : ''}`
     + `${e.halted ? ' Halted: the treasury cannot pay its weekly cost.' : ok(e.next) ? ` Next checkpoint in ${e.next} paid week${e.next === 1 ? '' : 's'}.` : ''} Opens the law`;
+  const ex = (kind) => (e.nid != null ? ` data-explain="${esc(`${kind}:${e.nid}`)}" tabindex="0"` : '');
   const n = Math.max(e.phases, PHASE_NAMES.length);
   const phases = Array.from({ length: e.phases }, (_, i) => {
     const done = i < e.phase, cur = i === e.phase;
@@ -41,10 +43,10 @@ export function enactCardHtml(e) {
   const clock = ok(e.next) && ok(e.interval) && e.interval > 0 ? Math.max(0, Math.min(1, (e.interval - e.next) / e.interval)) : null;
   const circles = Array.from({ length: e.max }, (_, i) => `<i${i < e.setbacks ? ' class="on"' : ''}></i>`).join('');
   return `<section class="ec" data-n="${n}">`
-    + `<button type="button" class="ec-main"${attrs({ 'data-open': 'laws', 'data-args': args, title: tip })}>`
+    + `<button type="button" class="ec-main"${attrs({ 'data-open': 'laws', 'data-args': args, title: e.nid != null ? null : tip, 'aria-label': tip })}>`
     + `<span class="ec-med">${e.group ? lawArt(e.step, e.group, 54) : icon('tax', { size: 30 })}</span>`
     + `<span class="ec-t"><span class="ec-n">Enacting <b>${esc(e.name)}</b></span>`
-    + `<span class="ec-o">${ok(e.success) ? `Success: <b class="pos">${esc(pct(e.success))}</b>` : ''}${ok(e.stall) ? ` Stall: <b class="neg">${esc(pct(e.stall))}</b>` : ''}`
+    + `<span class="ec-o">${ok(e.success) ? `Success: <b class="pos"${ex('enactsuccess')}>${esc(pct(e.success))}</b>` : ''}${ok(e.stall) ? ` Stall: <b class="neg"${ex('enactstall')}>${esc(pct(e.stall))}</b>` : ''}`
     + `${e.halted ? ` <b class="neg">${icon('warning', { size: 12 })}halted</b>` : ''}</span></span>`
     + `<span class="ec-phs">${phases}</span>`
     + (clock != null ? `<span class="ec-clk" title="next checkpoint"><i style="width:${Math.round(clock * 100)}%"></i></span>` : '')

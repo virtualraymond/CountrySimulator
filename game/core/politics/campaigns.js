@@ -42,17 +42,22 @@ export function stanceGains(world, tables, n, lg, target) {
  * stall = opposing non-marginal clout x mood mult (a concession halves one, patronage zeroes one). interval: CHECK_WEEKS,
  * halved in a window, x LEAD_PLEASED_W when a Pleased leading group gains. win: the chance the law passes from the
  * campaign's phase and setbacks; W: expected weeks to the end (pass or fail). S: net support -1..1 (reports).
+ * Parts (explain): supG[g] support term, stallG[g] stall term before the cap, stallM[g] its mood mult, conc[g] 1 when
+ * conceded, pat[g] 1 when silenced, sup (total), f (pass and advance scaled to fit beside the stall).
  */
 export function odds(world, tables, n, lg, target, camp = null) {
   const P = world.politics, st = stanceGains(world, tables, n, lg, target);
   let S = 0, sup = 0, stall = 0;
+  const supG = new Float64Array(NG), stallG = new Float64Array(NG), stallM = new Float64Array(NG), conc = new Uint8Array(NG), pat = new Uint8Array(NG);
   for (let g = 0; g < NG; g++) {
     const k = n * NG + g, c = P.clout[k], md = P.mood[k], w = clamp(st[g] / 2, -1, 1);
     S += c * w * ((st[g] > 0 && md === 1) || (st[g] < 0 && md < 0) ? CAMPAIGN.PLEASED_M : 1);
     if (c < CLOUT.MARGINAL) continue;
-    if (st[g] > 0) sup += c * w * (md === 1 ? CAMPAIGN.PLEASED_M : 1);
-    else if (st[g] < 0 && !camp?.patron?.includes(g)) {
-      stall += c * (CAMPAIGN.STALL_MOOD[md] ?? 0.5) * (camp?.conceded?.includes(g) ? CAMPAIGN.CONCEDE : 1);
+    if (st[g] > 0) { supG[g] = c * w * (md === 1 ? CAMPAIGN.PLEASED_M : 1); sup += supG[g]; }
+    else if (st[g] < 0 && camp?.patron?.includes(g)) pat[g] = 1;
+    else if (st[g] < 0) {
+      conc[g] = camp?.conceded?.includes(g) ? 1 : 0; stallM[g] = CAMPAIGN.STALL_MOOD[md] ?? 0.5;
+      stallG[g] = c * stallM[g] * (conc[g] ? CAMPAIGN.CONCEDE : 1); stall += stallG[g];
     }
   }
   S = clamp(S, -1, 1);
@@ -62,10 +67,11 @@ export function odds(world, tables, n, lg, target, camp = null) {
   const interval = Math.max(1, Math.round(CAMPAIGN.CHECK_WEEKS * (half ? CAMPAIGN.HALF : 1) * (boost ? CAMPAIGN.LEAD_PLEASED_W : 1)));
   stall = clamp(stall, 0, CAMPAIGN.STALL_MAX);
   let pass = CAMPAIGN.PASS0 + CAMPAIGN.PASS_S * clamp(sup, 0, 1), adv = CAMPAIGN.ADVANCE * pass;
-  if (pass + adv > 1 - stall) { const f = (1 - stall) / (pass + adv); pass *= f; adv *= f; }
+  let f = 1;
+  if (pass + adv > 1 - stall) { f = (1 - stall) / (pass + adv); pass *= f; adv *= f; }
   const debate = Math.max(0, 1 - pass - adv - stall);
   const { win, checks } = outlook(pass, adv, stall, camp?.phase ?? 0, camp?.setbacks ?? 0);
-  return { S, interval, pass, adv, stall, debate, win, W: checks * interval, st };
+  return { S, interval, pass, adv, stall, debate, win, W: checks * interval, st, supG, stallG, stallM, conc, pat, sup, f };
 }
 
 /** outlook(pass, adv, stall, phase, setbacks) -> { win, checks }: chance to pass and expected checkpoints left (debate loops). */

@@ -7,6 +7,7 @@
 //   mood:<n>:<g>       approval −10..+10: exact ledger of its nine parts (politics.parts) + the clamp; the mood word
 //   wants:<n>:<g>      the group's top demand and its stances
 //   campaign:<n>       progress of the running campaign with its odds (s.6.1)
+//   enactsuccess:<n>   Success at the next checkpoint (pass + advance) by supporting group; enactstall:<n> Stall by opposing group
 //   unrest:<s|n>       unrest 0..100: target terms Wg + J + B + A + S, law multiplier, gap still closing (s.7)
 //   lawstep:<n>:<lg>   the step in force: since, lock, window, every group's stance on it
 //   relations:<a>:<b>  −100..+100: target terms (s.10.1) + the gap still closing (1% a week)
@@ -113,6 +114,46 @@ function campaign(env, args, id) {
     links: typeof c.lg === 'number' ? [`lawstep:${nid(t, n)}:${LG_IDS[c.lg]}`] : [] };
 }
 
+const PCT = (x) => `${Math.round(x * 1000) / 10}%`;
+
+/** enactsuccess:n -> Success at the next checkpoint (pass + advance, V3 enactment card): the base and each supporting group's clout × stance × mood. */
+function enactsuccess(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needPol(w);
+  const c = w.politics.campaign[n];
+  if (!c) return { id, title: 'Success chance', icon: 'check', unit: 'pct', value: null, sum: false, lines: [], hint: 'No enactment is running.', links: [] };
+  const o = odds(w, t, n, c.lg, c.target, c), P = w.politics, k = 1 + CAMPAIGN.ADVANCE, scale = o.sup > 1 ? 1 / o.sup : 1;
+  const parts = [line('base', 'Base chance', 'scales', k * CAMPAIGN.PASS0)];
+  for (let g = 0; g < NG; g++) {
+    if (!(o.supG[g] > 0)) continue;
+    const md = P.mood[n * NG + g];
+    parts.push(line(`g_${G[g]}`, `${gName(t, g)}: clout ${PCT(P.clout[n * NG + g])} × stance${md === 1 ? ' (×1.25 from Happy)' : ''}`, 'ig', k * CAMPAIGN.PASS_S * o.supG[g] * scale, { link: `mood:${nid(t, n)}:${G[g]}` }));
+  }
+  const lines = ledger(o.pass + o.adv, parts, { key: 'rounding', label: 'Rounding', labelNeg: 'Scaled down to leave room for the stall chance', icon: 'down' });
+  return { id, title: 'Success chance', icon: 'check', unit: 'pct', value: o.pass + o.adv, sum: true, lines,
+    hint: `From supporting Interest Groups. Of this, ${PCT(o.pass)} passes the law at once and ${PCT(o.adv)} advances it a phase.`,
+    links: [`enactstall:${nid(t, n)}`, `campaign:${nid(t, n)}`] };
+}
+
+/** enactstall:n -> Stall (setback) chance at the next checkpoint: each opposing group's clout × its mood multiplier (V3 IG_NEUTRAL 0.5 / UNHAPPY 1 / ANGRY 1.5). */
+function enactstall(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needPol(w);
+  const c = w.politics.campaign[n];
+  if (!c) return { id, title: 'Stall chance', icon: 'warning', unit: 'pct', value: null, sum: false, lines: [], hint: 'No enactment is running.', links: [] };
+  const o = odds(w, t, n, c.lg, c.target, c), P = w.politics, parts = [];
+  for (let g = 0; g < NG; g++) {
+    if (o.pat[g]) { parts.push(line(`p_${G[g]}`, `${gName(t, g)}: silenced by patronage`, 'coin', 0)); continue; }
+    if (!(o.stallG[g] > 0)) continue;
+    const md = P.mood[n * NG + g];
+    parts.push(line(`g_${G[g]}`, `${gName(t, g)}: clout ${PCT(P.clout[n * NG + g])} (×${o.stallM[g]} from ${MOOD_WORD[md] ?? 'Neutral'}${o.conc[g] ? ', ×0.5 conceded' : ''})`, 'ig', o.stallG[g], { link: `mood:${nid(t, n)}:${G[g]}` }));
+  }
+  const lines = ledger(o.stall, parts, { key: 'rounding', label: 'Rounding', labelNeg: `Capped at ${PCT(CAMPAIGN.STALL_MAX)}`, icon: 'lock' });
+  return { id, title: 'Stall chance', icon: 'warning', unit: 'pct', value: o.stall, sum: true, lines,
+    hint: `From opposing Interest Groups by approval; groups under ${PCT(CLOUT.MARGINAL)} clout do not count. ${CAMPAIGN.SETBACKS} setbacks fail the enactment; a concession halves one group, patronage silences one.`,
+    links: [`enactsuccess:${nid(t, n)}`, `campaign:${nid(t, n)}`] };
+}
+
 /** unrest:s -> turmoil = the month's radical gains by source + radicals carried; unrest:n -> heads-weighted national mean. */
 function unrest(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables;
@@ -216,4 +257,4 @@ function pull(env, args, id) {
 }
 
 void clamp;
-export const EXPLAIN = { voice, mood, wants, campaign, unrest, lawstep, relations, pull };
+export const EXPLAIN = { voice, mood, wants, campaign, enactsuccess, enactstall, unrest, lawstep, relations, pull };
