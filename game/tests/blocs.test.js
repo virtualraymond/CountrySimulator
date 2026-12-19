@@ -465,7 +465,7 @@ test('Advanced research 3 raises the innovation cap by 5 a Schools level (V3 pri
   for (const s of [three, two, none]) s.world.schools = { level: new Array(s.world.dims.nNations).fill(2), size: new Array(s.world.dims.nNations).fill(2) };   // Schools level 2
   const lit = litPctOf(three.world, 0);
   near(rCap(none.world, 0), innovationCap(lit)); near(rCap(two.world, 0), innovationCap(lit)); near(rCap(three.world, 0), innovationCap(lit) + 10);
-  const noSchools = aurelith({ advanced_research: 3 }); near(rCap(noSchools.world, 0), innovationCap(lit));      // no Schools institution: nothing
+  const noSchools = aurelith({ advanced_research: 3 }); noSchools.world.schools = { level: new Array(noSchools.world.dims.nNations).fill(0), size: new Array(noSchools.world.dims.nNations).fill(0) }; near(rCap(noSchools.world, 0), innovationCap(lit));      // no Schools institution: nothing
   for (const s of [three, none]) s.world.research.extraUni[0] = 1e4;          // produce far above the cap
   const r3 = rateOf(three.world, three.tables, 0), r0 = rateOf(none.world, none.tables, 0);
   near(r3.rate - r0.rate, 10); near(r3.cap, rCap(three.world, 0)); near(r3.src.reduce((a, b) => a + b, 0), r3.rate);
