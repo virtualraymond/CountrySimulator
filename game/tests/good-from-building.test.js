@@ -79,3 +79,18 @@ test('the Throughput label is the staffed run times the input factor, the value 
     assert.match(processHtml(store, tables, s, processOf(store, tables, s.i)), /Throughput <b>[^<]*50%/);
   } finally { A.bInFactor[s.i] = keep; }
 });
+
+test('a building\'s output line shows what it made, not what it sold off its shelf; its money still adds up to the revenue', () => {
+  const A = store.snap.arrays;
+  const s = siteModel(store, tables, store.me).find((x) => processOf(store, tables, x.i)?.outputs?.length && A.bMade[x.i] > 0);
+  assert.ok(s, 'a building of yours that made something');
+  const units = (p) => p.outputs.reduce((a, x) => a + x.qty, 0), money = (p) => p.outputs.reduce((a, x) => a + x.value, 0);
+  const before = processOf(store, tables, s.i), keep = A.bRevenue[s.i];
+  assert.ok(Math.abs(units(before) - A.bMade[s.i]) < 1e-6 * Math.max(1, A.bMade[s.i]), 'output units = made');
+  A.bRevenue[s.i] = keep * 0.5 + 1;   // a week it sold less off the shelf: same run, same made
+  try {
+    const after = processOf(store, tables, s.i);
+    assert.ok(Math.abs(units(after) - units(before)) < 1e-9, 'sales do not change the units made');
+    assert.ok(Math.abs(money(after) - A.bRevenue[s.i]) < 1e-6, 'output values add up to the revenue');
+  } finally { A.bRevenue[s.i] = keep; }
+});

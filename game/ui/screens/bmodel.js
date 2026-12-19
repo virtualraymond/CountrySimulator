@@ -7,8 +7,8 @@
 //       i (index), sector, statusId, heads (staff), revenue, inputs, wages, buildCost, ratios (ratiosOf), ownerKind
 //   typeModel(sites, tables) -> [type]                  typeRow() descriptors plus: sector, items (its sites), buildCost
 //   totalsOf(sites, store, me) -> { levels, building, staff, profit, unfunded }   the stat tiles of the Buildings panel
-//   processOf(store, tables, i) -> { inputs, outputs, wages, profit, throughput }   per good, at last week's accounts: the
-//       method's recipe gives the mix, the building's own accounts (revenue, inputs, wages) give the totals, so the lines add up
+//   processOf(store, tables, i) -> { inputs, outputs, wages, profit, throughput }   per good, at last week's accounts: qty is
+//       what was used and made (recipe x run x input factor, outputs at bMade); value is the money booked, so the lines add up
 //   STATUS (id -> label), statusOf(...), sectorOfType(tables, type)
 //   pmsOf(tables, type, mix, known, state) -> [pm]   Victoria 3's production-method plates: one per method group the type has
 //       (technique; power, labour, secondary where the type has 2+ options), the active option, and `fresh` = the later options
@@ -162,25 +162,34 @@ export function processOf(store, tables, i) {
   const cap = A.bCap?.[i] ?? 0, run = ok(A.bRun?.[i]) ? A.bRun[i] : 1, s = b.state;
   const price = (g) => { const gi = gids.indexOf(g); return gi >= 0 ? (A.price?.[s * nG + gi] ?? 0) : 0; };
   const nameOf = (g) => tables?.goods?.rows?.find((r) => r.id === g)?.name ?? g;
-  const side = (xs, total) => {
-    const raw = (xs ?? []).filter((x) => x.qty > 0).map((x) => ({ good: x.good, name: nameOf(x.good), qty: x.qty * cap * run, price: price(x.good), value: x.qty * cap * run * price(x.good) }));
-    const sum = raw.reduce((a, x) => a + x.value, 0);
-    const k = sum > 0 && ok(total) ? total / sum : (raw.length && ok(total) && total === 0 ? 0 : 1);
-    return raw.map((x) => ({ ...x, qty: x.qty * k, value: x.value * k }));
+  // qty = the goods that went through the process this week: staffed run x input factor x the recipe (production.useInputs),
+  // outputs scaled to the building's own made (yield, ramp, reserves, unrest); value = the money booked this week (sales off
+  // the shelf, purchases into stock), split by the lines' worth at the state price, so the lines add up to the balance.
+  // Never qty = money / price: that is sales and purchases, which the shelves decouple from output and use.
+  const f = run * (ok(A.bInFactor?.[i]) ? A.bInFactor[i] : 1);
+  const side = (xs, total, units = null) => {
+    const raw = (xs ?? []).filter((x) => x.qty > 0).map((x) => ({ good: x.good, name: nameOf(x.good), qty: x.qty * cap * f, price: price(x.good) }));
+    const units0 = raw.reduce((a, x) => a + x.qty, 0);
+    const q = ok(units) && units0 > 0 ? units / units0 : 1;
+    const worth = raw.reduce((a, x) => a + x.qty * q * x.price, 0);
+    return raw.map((x) => {
+      const qty = x.qty * q, w = qty * x.price;
+      const value = !ok(total) ? w : worth > 0 ? total * w / worth : (raw.length ? total / raw.length : 0);
+      return { ...x, qty, value };
+    });
   };
   const rev = A.bRevenue?.[i], inp = A.bInputs?.[i], wages = A.bWages?.[i] ?? 0;
-  const inputs = side(m.inputs, inp), outputs = side(m.outputs, rev);
+  const inputs = side(m.inputs, inp), outputs = side(m.outputs, rev, A.bMade?.[i]);
   const profit = (ok(rev) ? rev : 0) - (ok(inp) ? inp : 0) - wages;
-  return { method: m.id, inputs, outputs, wages, revenue: rev ?? 0, inputCost: inp ?? 0, profit, throughput: run * (ok(A.bInFactor?.[i]) ? A.bInFactor[i] : 1), cap };   // staffed run x input factor, the value of the buse breakdown
+  return { method: m.id, inputs, outputs, wages, revenue: rev ?? 0, inputCost: inp ?? 0, profit, throughput: f, cap };   // staffed run x input factor, the value of the buse breakdown
 }
 
 /** siteModel(store, tables, me, { state, owner }) -> [site] (see the header). */
 export function siteModel(store, tables, me, { state = null, any = false } = {}) {
   const A = store.snap?.arrays ?? {}, st = store.static ?? {}, list = store.lists?.buildings ?? [];
   const sids = st.ids?.states ?? [];
-  const sites = store.month?.sites ?? [];
-  const building = new Map();   // "type|state index" -> levels under construction (private and state projects of the nation)
-  for (const s of sites) if (s.nation === me) building.set(`${s.type}|${s.state}`, (building.get(`${s.type}|${s.state}`) ?? 0) + (s.size || 0));
+  const building = new Map();   // "type|state index" -> levels queued or under construction (the weekly snapshot's coming list)
+  for (const s of comingOf(store, me)) building.set(`${s.type}|${s.state}`, (building.get(`${s.type}|${s.state}`) ?? 0) + (s.size || 0));
   const out = [], seen = new Set(), avg = productivityAverages(store), known = knownOf(store, me);
   list.forEach((b, i) => {
     if (b.plot || b.type === 'plots' || b.into != null) return;   // an absorbed record is no card (one building per type per state)
@@ -255,12 +264,16 @@ export function typeModel(sites, tables) {
   return out.sort((a, b) => b.levels - a.levels);
 }
 
+/** comingOf(store, me) -> [{ type, state, size }] levels queued or under construction: the weekly snapshot's list, else (an old
+ *  snapshot) the month's live sites of the nation. */
+const comingOf = (store, me) => store.snap?.coming ?? (store.month?.sites ?? []).filter((s) => s.nation === me);
+
 /** totalsOf(sites, store, me) -> the Buildings panel stat tiles. */
 export function totalsOf(sites, store, me) {
   const ps = (store.month?.sites ?? []).filter((s) => s.nation === me);
   return {
     levels: sites.reduce((a, s) => a + (s.levels || 0), 0),
-    building: ps.reduce((a, s) => a + (s.size || 0), 0),
+    building: comingOf(store, me).reduce((a, s) => a + (s.size || 0), 0),
     staff: sites.reduce((a, s) => a + (ok(s.heads) ? s.heads : 0), 0),
     profit: sites.reduce((a, s) => a + (ok(s.profitWeek) ? s.profitWeek : 0), 0),
     unfunded: ps.filter((s) => s.stall).length,
