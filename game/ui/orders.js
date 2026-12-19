@@ -16,7 +16,7 @@ const KIND_WORDS = {
   concede: 'concession', patronage: 'patronage', set_tax: 'tax rate change', set_tax_on: 'tax switched', set_spending: 'spending level', set_schools: 'Schools institution level',
   set_repay: 'repayment pace', repay_now: 'early repayment', set_stamp: 'stamp duty change', set_duty: 'duty rate change', set_store_order: 'store order',
   setBankRate: 'bank rate change', setLendingLimit: 'lending limit', setForeignLimit: 'foreign lending limit',
-  capitalControls: 'capital controls', suspendGold: 'gold standard suspension', press_claim: 'claim on a state', movement_bolster: 'bolstering a movement', movement_suppress: 'suppressing a movement', movement_cancel_action: 'ending a movement action', proposeAgreement: 'proposal',
+  capitalControls: 'capital controls', suspendGold: 'gold standard suspension', press_claim: 'claim on a state', reform_government: 'reforming government', movement_bolster: 'bolstering a movement', movement_suppress: 'suppressing a movement', movement_cancel_action: 'ending a movement action', proposeAgreement: 'proposal',
   improveRelations: 'embassy (Improve relations)', recallEmbassy: 'recall of an embassy',
   formBloc: 'Trade League (Power Bloc)', adoptPrinciple: 'Power Bloc principle', changePrinciple: 'Power Bloc principle change', inviteToBloc: 'invitation to your Power Bloc', askToJoin: 'request to join a Power Bloc', leaveBloc: 'leaving the Power Bloc',
   truce: 'truce offer', quarantine: 'quarantine', crisisCard: 'crisis choice', event_choose: 'event choice', choose_path: 'national path choice',

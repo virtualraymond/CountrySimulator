@@ -1,3 +1,4 @@
+import { allocatePolitics, politicalRank } from '../core/politics/elections.js';
 // Save migrations: the chain that carries an old save forward to the current SAVE_VERSION.
 //
 // PATTERN (build_plan 6.4; kept forever, never edited after a release):
@@ -103,29 +104,53 @@ export function remapLaws19Dec(world) {
   return ['politics.law'];
 }
 
-/**
- * remapGroups19Dec(world) -> names remapped. A save with no politics.igLayout has six interest groups; Petite Bourgeoisie, Armed
- * Forces and Devout (19 Dec 2026) take indices 6-8, so every array strided by group goes from 6 to 9 slots per entry: the old
- * groups keep their values, the new ones start empty (no clout, no leader, no demand) and their leanings are computed at the
- * next month end (leanNow). Run before fillMissing fills igLayout.
- */
+// Six- and nine-group saves. Move Devout into slot 2 and transfer old financial
+// interests to Industrialists. Keep the stored national and state totals intact.
 export function remapGroups19Dec(world) {
   const P = world.politics, nN = world.dims?.nNations, nS = world.dims?.nStates;
-  if (!P || P.igLayout >= 2 || !(nN > 0) || !P.clout || P.clout.length !== nN * 6) return [];
-  const OLD = 6, NEW = 9;
-  const restride = (a, outer, fill = 0) => {
-    if (!a || !(a.length > 0) || a.length % (outer * OLD) !== 0) return a;
+  const OLD = P?.clout?.length / nN, NEW = 8;
+  if (![6,9].includes(OLD)) return [];
+  const id = g => g === 2 ? 0 : g === 8 ? 2 : g;
+  const restride = (a, outer, fill = 0, sum = false) => {
+    if (!a?.length || a.length % (outer * OLD)) return a;
     const inner = a.length / (outer * OLD), b = new a.constructor(outer * NEW * inner).fill(fill);
-    for (let o = 0; o < outer; o++) for (let i = 0; i < OLD * inner; i++) b[o * NEW * inner + i] = a[o * OLD * inner + i];
+    for (let o=0;o<outer;o++) for (let g=0;g<OLD;g++) for (let j=0;j<inner;j++) {
+      const k = (o*NEW+id(g))*inner+j, value = a[(o*OLD+g)*inner+j];
+      if (g !== 2) b[k] = value;
+      else if (sum) b[k] += value;
+    }
     return b;
   };
   const nP = P.lean && P.lean.length % (nN * OLD) === 0 ? P.lean.length / (nN * OLD) : 0;
   for (const [k, fill] of [['clout', 0], ['approval', 0], ['parts', 0], ['mood', 0], ['calc', 127], ['demand', -1],
-    ['demandSince', 0], ['leader', 255], ['retire', -1], ['defiantCool', 0]]) P[k] = restride(P[k], nN, fill);
-  P.weightS = restride(P.weightS, nS);
-  if (nP) P.lean = restride(P.lean, nN * nP);
+    ['demandSince', 0], ['leader', 255], ['retire', -1], ['defiantCool', 0]]) P[k] = restride(P[k], nN, fill, k === "clout");
+  P.weightS = restride(P.weightS, nS, 0, true);
+  if (nP) P.lean = restride(P.lean, nN * nP, 0, true);
   if (P.trig?.L07) P.trig.L07 = restride(P.trig.L07, nN);
-  P.igLayout = 2; P.leanNow = 1;
+  for (const a of [P.lead,P.ruling,world.ai?.lead,world.ai?.leadPrev,world.ai?.override?.lead])
+    if (a) for (let n=0;n<a.length;n++) a[n] = id(a[n]);
+  for (const list of [P.memory,P.promises,P.orgMult,P.stanceMods])
+    for (const item of list ?? []) item.group = id(item.group);
+  for (const c of P.campaign ?? []) if (c) for (const key of ['patron','conceded'])
+    if (c[key]) c[key] = c[key].map(id);
+  if (P.mov) {
+    P.mov.ig = [];
+    for (const m of P.mov.list ?? []) {
+      m.igSupport = restride(m.igSupport,1);
+      for (const key of ['supports','influences']) m[key] = [...new Set((m[key] ?? []).map(id))];
+    }
+  }
+  for (const card of world.events?.cards ?? []) {
+    if (card.unit?.rebels) card.unit.rebels = [...new Set(card.unit.rebels.map(id))];
+    if (card.unit?.roles) for (const key of Object.keys(card.unit.roles)) card.unit.roles[key] = id(card.unit.roles[key]);
+  }
+  if (P.temper) P.temper.fill(-1);
+  allocatePolitics(P,nN);
+  for (let n=0;n<nN;n++) {
+    if (P.ruling?.[n] >= 0) P.cabinet[n] = 1 << P.ruling[n];
+    for (let g=0;g<NEW;g++) P.rank[n*NEW+g] = politicalRank(0,P.clout[n*NEW+g]);
+  }
+  P.igLayout = 3; P.leanNow = 1;
   return ['politics.groups'];
 }
 

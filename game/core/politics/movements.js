@@ -1,3 +1,4 @@
+import { relevant } from '../politics/elections.js';
 // Political movements (Victoria 3 common/political_movements, common/defines NPolitics): people who back an ideology
 // organise into a movement per nation; it has Support, Activism (V3 "radicalism"), an effect on law enactment, on the
 // interest groups and on revolution (revolution.js). Data per type: data/tables/movements.json (hand-authored port of
@@ -149,7 +150,7 @@ function modernization(env, kind) {
   if (kind === 'critical' || kind === 'focus') return trad || serf;   // country_has_laws_in_need_of_critical_modernization / country_should_exclusively_focus_on_modernization
   return trad || serf || lawIs(env, 'education.no_public_schools');   // country_has_laws_in_need_of_modernization (+ law_no_schools)
 }
-const igNotMarginal = (env, id) => { const g = G.indexOf(id); return env.P.clout[env.n * NG + g] >= CLOUT.MARGINAL; };
+const igNotMarginal = (env, id) => { const g = G.indexOf(id); return relevant(env.P,env.n*NG+g); };
 
 /** evalCond(env, c) -> bool. env: { world, tables, P, M, info, n, pin } plus the group fields while weighing a pop group. */
 export function evalCond(env, c) {

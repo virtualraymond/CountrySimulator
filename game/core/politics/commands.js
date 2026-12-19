@@ -36,7 +36,12 @@ function movementAct(ctx, cmd, kind) {
   if (code) reject(ctx, cmd, code);
 }
 
+import { reform } from './elections.js';
 export const COMMANDS = {
+  reform_government(ctx,cmd) {
+    const n = nationOf(ctx,cmd);
+    if (n >= 0 && !reform(ctx,n,cmd.args?.mask)) reject(ctx,cmd,'invalid_coalition');
+  },
   /** debug_political_events { off } (debug, Politics screen; Raymond, 18 Dec 2026): off = no political events, defiant
    *  actions or revolutions in any nation (stages/politics.js), no money events (progress/events.js), no harvest cards
    *  and no tariff-war card. Turning them off also ends the strikes and event

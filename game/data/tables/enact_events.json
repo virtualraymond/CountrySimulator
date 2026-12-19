@@ -2234,7 +2234,7 @@
        "moodAtMost": "unhappy"
       },
       {
-       "group": "exchange",
+       "group": "millmasters",
        "ruling": false,
        "moodAtMost": "unhappy"
       },
@@ -4807,7 +4807,7 @@
        "cloutAtLeast": 0.05
       },
       {
-       "group": "exchange",
+       "group": "millmasters",
        "as": "A",
        "cloutAtLeast": 0.05
       },
@@ -4835,7 +4835,7 @@
       },
       {
        "approval": {
-        "who": "exchange",
+        "who": "millmasters",
         "value": -3,
         "weeks": 260
        }

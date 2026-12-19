@@ -36,9 +36,10 @@ const ctxOf = (sim, x = 0.62) => ({ world: sim.world, tables: sim.tables, rng: {
 function setup(events, x = 0.62) {
   setEnactEvents({ events }, T5);
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 }), { world } = sim, P = world.politics;
+  P.legitimacy[A] = 60; // Contested government, no enactment speed modifier.
   P.eventsOff = 0;                                     // political events on (new games start with them off)
   P.leader[A * NG + 0] = 0;
-  fixGroups(P, 'clout', A, [0.1, 0.6, 0, 0.2, 0, 0.1, 0, 0, 0]);   // p5-politics: pass 0.2, advance 0.4, stall 0.05
+  fixGroups(P, 'clout', A, [0.1, 0.6, 0, 0.2, 0, 0.1, 0, 0]);   // p5-politics: pass 0.2, advance 0.4, stall 0.05
   fixGroups(P, 'approval', A, new Array(NG).fill(0));
   const ctx = ctxOf(sim, x), c = newCampaign(world, A, L.TARIFF, 1), pin = gather(ctx);
   const step = (k) => { for (let i = 0; i < k; i++) { runCampaigns(ctx, pin, 1); world.week += 1; } };
@@ -180,7 +181,7 @@ test('enactsuccess ledger still sums exactly with enactment modifiers', () => {
 
 test('roles inside any bind the first holding branch; an unbound role skips its effect', () => {
   const s = setup([ev('EE_any', [opt({ approval: { who: 'B', value: -1, weeks: 52 } }, { approval: { who: 'A', value: 1, weeks: 52 } })],
-    { desc: '{A}.', needs: [{ any: [{ group: 'squires', as: 'A' }, { group: 'exchange', as: 'B' }] }] })]);
+    { desc: '{A}.', needs: [{ any: [{ group: 'squires', as: 'A' }, { group: 'millmasters', as: 'B' }] }] })]);
   s.step(14);
   const card = s.world.events.cards[0];
   assert.deepEqual(card.unit.roles, { A: G.indexOf('squires') });
@@ -202,7 +203,7 @@ test('text: verbs and pronouns agree with the group name; possessives and articl
     desc: '{A} {A:opposes|oppose} it on {A:its|their} own terms; {A}\'s men and the ruling {A} wait.', because: 'So.' });
   const s = setup([T]);
   const view = (g) => enactView(s.ctx, { event: 'EE_text', nation: A, unit: { ev: 'EE_text', roles: { A: g }, lg: s.c.lg, target: s.c.target } }).desc;
-  assert.equal(view(G.indexOf('exchange')), 'The Exchange opposes it on its own terms; the Exchange\'s men and the ruling Exchange wait.');
+  assert.equal(view(G.indexOf('millmasters')), 'Industrialists oppose it on their own terms; Industrialists\' men and the ruling Industrialists wait.');
   assert.equal(view(G.indexOf('squires')), 'Landowners oppose it on their own terms; Landowners\' men and the ruling Landowners wait.');
   assert.throws(() => validateEvents({ events: [{ ...T, desc: '{A:opposes}' }] }, T5), /bad placeholder/);
 });

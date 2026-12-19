@@ -1,3 +1,4 @@
+import { relevant } from '../politics/elections.js';
 // Revolution, the L11 situation (V3 civil war, common/defines NPolitics CIVIL_WAR_*; specs/P5-politics.md s.9 for the
 // outcomes). A political movement (movements.js) with Activism >= 0.75 starts organising a revolution; every 8 weeks a
 // checkpoint moves its progress towards the movement's Activism (at most +0.25, at most -0.10); organising stops and
@@ -112,7 +113,7 @@ export function endRevolution(ctx, n, rebels, winner, movementId, charter) {
   if (winner === 'rulers') losers = rebels;
   else if (charter) {
     const rowC = lawRow(lawInfo(tables), charter[0], P.law[n * NLG + charter[0]]);
-    losers = loyal.filter((g) => P.clout[n * NG + g] >= 0.05 && stance(world, tables, n, g, rowC) > 0);   // groups that liked the order the charter replaced
+    losers = loyal.filter((g) => relevant(P,n*NG+g) && stance(world, tables, n, g, rowC) > 0);   // groups that liked the order the charter replaced
   }
   const win = winner === 'rebels' ? rebels : loyal;
   reduceRadicals(ctx, n, (p) => CW.END_RADICALS + CW.LOST_RADICALS * memberShare(world, PI, n, p, losers) + CW.WON_RADICALS * memberShare(world, PI, n, p, win));

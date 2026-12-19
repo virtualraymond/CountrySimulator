@@ -71,7 +71,7 @@ test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, dire
   assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 16);
   assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 16);
   // stance marks: 57 steps x 6 Interests, each an icon + sign
-  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 55 * 9);   // 55 law steps x 9 interest groups
+  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 55 * 8);   // 55 law steps x 8 interest groups
   assert.deepEqual([2, 1, 0, -1, -2].map((v) => laws.stanceMark(v).sign), ['▲▲', '▲', '·', '▼', '▼▼']);
   assert.equal(laws.stanceMark(2).kind, 'pos'); assert.equal(laws.stanceMark(-1).kind, 'neg'); assert.equal(laws.stanceMark(0).kind, 'neutral');
   const nBtn = m.groups.reduce((t, g) => t + g.steps.length - 1, 0);
@@ -104,22 +104,22 @@ test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, dire
   assert.equal(pairsOk(hc), 0);
 });
 
-test('T15 Interests: 9 cards in table colours; marginal (< 5% voice) dimmed with the word; mood words', () => {
+test('T15 Interests: 8 cards in table colours; marginal (< 5% voice) dimmed with the word; mood words', () => {
   const none = interests.interestModel(tables, { arrays: {} }, 0);
   const h0 = interests.interestsHtml(none, 0);
-  assert.equal((h0.match(/class="ig-card/g) ?? []).length, 9);
+  assert.equal((h0.match(/class="ig-card/g) ?? []).length, 8);
   assert.doesNotMatch(h0, BAD); assert.match(h0, /not yet/);
   const voice = Float64Array.from([0.081, 0.2, 0.003, 0.32, 0.169, 0.067, 0.06, 0.05, 0.05, 0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.05, 0.05, 0]);
   const mood = Int8Array.from([1, 0, -1, -2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   const m = interests.interestModel(tables, { arrays: { voice, mood } }, 0);
-  assert.deepEqual(m.cards.map((c) => c.marginal), [false, false, true, false, false, false, false, false, false]);
+  assert.deepEqual(m.cards.map((c) => c.marginal), [false, false, true, false, false, false, false, false]);
   const html = interests.interestsHtml(m, 0);
   assert.equal((html.match(/class="ig-card marginal"/g) ?? []).length, 1);
-  assert.match(html, /data-ig="exchange"[^>]*>[\s\S]*?Marginalized: cannot enact/);
+  assert.match(html, /data-ig="devout"[^>]*>[\s\S]*?Marginalized: cannot enact/);
   for (const r of tables.interest_groups.rows) assert.ok(html.includes(`--ig-${r.id}`), r.id);
   assert.deepEqual([-2, -1, 0, 1].map((v) => interests.moodOf(v).word), ['Angry', 'Unhappy', 'Neutral', 'Happy']);
   assert.equal(interests.moodOf(undefined), null);
-  assert.match(html, /Happy: private investment up/);
+  assert.match(html, /Happy: private investment and bank confidence rise/);
   assert.equal(pairsOk(html), 0);
   assert.doesNotMatch(html, BAD);
 });

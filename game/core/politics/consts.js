@@ -1,14 +1,10 @@
 // Politics constants and small shared helpers (specs/P5-politics.md; every number of the spec as a named constant).
 // P = provisional (tune in build), N = new in the spec. Internal names keep clout / approval (UI: Voice / Mood).
 
-/** Interest groups in interest_groups row order (= dense index g). Victoria 3's eight plus The Exchange; the first six keep
- *  their old ids. Saves from before the three V3 groups are restrided by saves/migrations.js remapGroups19Dec (igLayout). */
-export const G = Object.freeze(['millmasters', 'squires', 'exchange', 'leagues', 'grange', 'reform_clubs', 'petty_bourgeoisie',
-  'armed_forces', 'devout']);
-export const MILL = 0, SQ = 1, EX = 2, LG = 3, GR = 4, REF = 5, PB = 6, AF = 7, DV = 8;
-export const NG = 9;
-/** The interest groups whose leanings are Victoria 3's pop weights (groups.js v3Weight), not the table's. */
-export const V3_LEAN = Object.freeze([PB, AF, DV]);
+// Devout occupy the former financial group's slot. Preserve the other seven save IDs.
+export const G = Object.freeze(['millmasters', 'squires', 'devout', 'leagues', 'grange', 'reform_clubs', 'petty_bourgeoisie', 'armed_forces']);
+export const MILL = 0, SQ = 1, DV = 2, LG = 3, GR = 4, REF = 5, PB = 6, AF = 7;
+export const NG = G.length;
 /** Our profession -> the Victoria 3 pop type whose weights it takes (servants have no V3 type: laborers', Raymond 19 Dec 2026),
  *  and that type's typical strata (common/pop_types start_quality_of_life 5-7 lower, 10 middle, 20 upper). */
 export const V3TYPE = Object.freeze({ cottagers: 'peasants', servants: 'laborers', hands: 'laborers', farmers: 'farmers',
@@ -55,61 +51,33 @@ export const PROF = Object.freeze({ cottagers: 'cottagers', servants: 'servants'
 export const TOWN_PROFS = Object.freeze(['servants', 'hands', 'operatives', 'mechanics', 'bookkeepers', 'bureaucrats', 'merchants', 'professionals']);
 export const RURAL_PROFS = Object.freeze(['cottagers', 'farmers']);
 
-/** Franchise weight F_p by Franchise step (Crown / Property / Broad), professions.md s.6 (s.5.2). */
-export const FRANCHISE = Object.freeze({
-  cottagers: [0.1, 0.5, 1.0], servants: [0, 0, 0.7], hands: [0.05, 0.2, 1.0], farmers: [0.1, 0.5, 1.0],
-  operatives: [0.05, 0.3, 1.0], mechanics: [0.1, 0.7, 1.0], bookkeepers: [0.2, 0.9, 1.0], bureaucrats: [0.2, 0.9, 1.0], merchants: [0.4, 1.0, 1.0],
-  professionals: [0.5, 1.0, 1.0], proprietors: [0.8, 1.0, 1.0], gentry: [1.0, 1.0, 1.0],
-});
-/** Organisation base (professions.md s.6, 1836 column), by profession id. */
-export const ORG_BASE = Object.freeze({ cottagers: 0.6, servants: 0.5, hands: 0.6, farmers: 0.6, operatives: 0.8,
-  mechanics: 1.0, bookkeepers: 0.9, bureaucrats: 1.0, merchants: 1.0, professionals: 1.1, proprietors: 1.2, gentry: 1.3 });
-
-export const CLOUT = Object.freeze({
-  SPARE_FLOOR: 0.6,      // spare income above 0.6 x Laborer wage
-  SPARE_WEIGHT: 2.0,     // weight = (heads x F + 2 x spare) x org
-  ORG_MIN: 0.25, ORG_MAX: 1.5,
-  LIT_ORG: 0.4, CITY_ORG: 0.2,
-  HANDS_PORT_ORG: 0.1,   // Hands in states with a mine or port building
-  SLUMP_ORG: 0.05,       // per 5 points of national jobless above 10% (Hands, Operatives, Mechanics)
-  SLUMP_FROM: 0.10, SLUMP_STEP: 0.05,
-  MARGINAL: 0.05,
-  ORG_DECAY: 0.9,        // decaying orgMods x 0.9^(years since)
-  CROWN_COTTAGER: 0.1, CROWN_YEOMAN: 0.4,
-});
-
-/** Organisation law mods (s.4.3). */
-export const ORG_LAW = Object.freeze({
-  COMBINATION: [-0.2, 0.15, 0.3],          // Hands / Operatives / Mechanics, by Combination step
-  PRESS: [-0.3, -0.25, 0, 0.15],           // all professions, by Free Speech step (Outlawed Dissent, Censorship, Right of Assembly, Protected Speech)
-  LEAGUES_HOURS: 0.1,                      // Leagues professions at Factory acts and Wage boards
-});
+export const CLOUT = Object.freeze({ MARGINAL: 0.05, ORG_DECAY: 0.9 });
 
 export const APPROVAL = Object.freeze({
-  MIN: -10, MAX: 10, LAW_CAP: 6, LAW_DIV: 6, CUSTOM_PER: 0.25, CUSTOM_CAP: 2, CUSTOM_WEEKS: 1040,
+  MIN: -20, MAX: 20, LAW_CAP: 5, LAW_DIV: 2,
   // TAX_UNITS (17 Dec 2026): head tax in £ a head a year (£0.75 = one stance point), the other taxes as shares
   TAX_UNIT: 0.10, TAX_UNITS: Object.freeze([0.75, 0.10, 0.10, 0.10, 0.10]), TAX_CAP: 2, STAMP_UNIT: 0.05, BUDGET_UNIT: 0.25, BUDGET_CAP: 2,
   SLUMP_JOBLESS: 0.055, DEBT_FROM: 0.5, DEBT_STEP: 0.1, DEBT_CAP: 3,
   RW_MULT: 20, RW_MIN: -3, RW_MAX: 2, LG_JOBLESS_FROM: 0.06, LG_JOBLESS_MULT: 50, LG_JOBLESS_CAP: 3,
   PHASE_FADE: 26, ORBIT: -2,
-  PLEASED: 4, ANGRY: -5, DEFIANT: -8, DEFIANT_CLOUT: 0.15, STR_CLOUT: 0.25,
+  PLEASED: 5, ANGRY: -5, DEFIANT: -10, DEFIANT_CLOUT: 0.15, STR_CLOUT: 0.25,
 });
 /** Tax stances (s.5.4) per tax head, land, consumption (duty), profit, income; by group. */
 export const TAX_STANCE = Object.freeze([
-  [0, 1, 0, -1, -2, -1, 0, 0, 0],       // head (17 Dec 2026: a poll tax falls on the poor; Landowners prefer it to land tax)
-  [1, -2, 0, 1, -1, 1, 0, 0, 0],        // land
-  [0, 0, 0, -1, -1, 0, 0, 0, 0],        // consumption
-  [-2, 0, -1, 1, 0, 1, 0, 0, 0],        // profit
-  [-1, -1, -2, 2, 0, 1, 0, 0, 0],       // income
+  [0, 1, 0, -1, -2, -1, 0, 0],       // head (17 Dec 2026: a poll tax falls on the poor; Landowners prefer it to land tax)
+  [1, -2, 0, 1, -1, 1, 0, 0],        // land
+  [0, 0, 0, -1, -1, 0, 0, 0],        // consumption
+  [-2, 0, 0, 1, 0, 1, 0, 0],        // profit
+  [-1, -1, 0, 2, 0, 1, 0, 0],       // income
 ]);   // Petite Bourgeoisie, Armed Forces, Devout: 0 (Victoria 3 has stances on tax systems, not on tax heads)
-export const BUDGET_STANCE = Object.freeze([0, -1, -1, 1, 0, 0.5, 0, 0, 0]);
+export const BUDGET_STANCE = Object.freeze([0, -1, 0, 1, 0, 0.5, 0, 0]);
 /** IG s.5.2 credit-phase approval, by PHASE (RECOVERY, EXPANSION, OVERHEATING, PANIC, DEPRESSION) x group. */
 export const PHASE_APPROVAL = Object.freeze([
-  [1, 0, 1, 0, 0, 0, 0, 0, 0],
-  [2, 0, 2, 1, 0, 0, 0, 0, 0],
-  [1, -1, 2, 0, 0, 0, 0, 0, 0],        // Grange -1 only if farm debt high (absent: 0)
-  [-2, -1, -3, -1, -1, -1, -1, -1, -1],   // Exchange -1 instead of -3 if central.lent > 0
-  [-2, -1, -1, -3, -3, -1, -1, -1, -1],   // a panic and a depression anger nearly all (laws-interest-groups.md)
+  [1, 0, 0, 0, 0, 0, 0, 0],
+  [2, 0, 0, 1, 0, 0, 0, 0],
+  [1, -1, 0, 0, 0, 0, 0, 0],        // Grange -1 only if farm debt high (absent: 0)
+  [-2, -1, -1, -1, -1, -1, -1, -1],
+  [-2, -1, -1, -3, -3, -1, -1, -1],   // a panic and a depression anger nearly all (laws-interest-groups.md)
 ]);
 export const PHASE = Object.freeze({ RECOVERY: 0, EXPANSION: 1, OVERHEATING: 2, PANIC: 3, DEPRESSION: 4 });
 
@@ -134,18 +102,16 @@ export const LEADER = Object.freeze({ RETIRE_MIN: 15, RETIRE_SPAN: 11, FIT: 0.6,
 export const LEADER_SHIFT = Object.freeze([
   [[[1, 2], [11, 1]], [[1, 0], [5, 0]]],
   [[[10, 1], [6, 1]], [[7, 1], [9, 2]]],
-  [[[2, 2], [3, 3]], [[3, 1], [11, 2]]],
+  [[[9, 1], [10, 1]], [[6, 2], [4, 1]]],
   [[[5, 2], [4, 3]], [[0, 3], [13, 2]]],
   [[[2, 1], [11, 1]], [[0, 2], [11, 0]]],
   [[[9, 3], [14, 1]], [[10, 3], [13, 2]]],
   [[[1, 2], [5, 0]], [[13, 2], [10, 3]]],
   [[[13, 0], [10, 1]], [[9, 2], [0, 2]]],
-  [[[9, 1], [10, 1]], [[6, 2], [4, 1]]],
 ]);
 export const LEADER_NAMES = Object.freeze([['ironmaster', 'cotton_liberal'], ['old_squire', 'improving_landlord'],
-  ['banker', 'company_promoter'], ['union_secretary', 'firebrand'], ['prairie_tribune', 'thrift_farmer'],
-  ['schoolman', 'pamphleteer'], ['guild_master', 'radical_shopkeeper'], ['old_general', 'reforming_officer'],
-  ['bishop', 'social_cleric']]);
+  ['bishop', 'social_cleric'], ['union_secretary', 'firebrand'], ['prairie_tribune', 'thrift_farmer'],
+  ['schoolman', 'pamphleteer'], ['guild_master', 'radical_shopkeeper'], ['old_general', 'reforming_officer']]);
 
 export const LAW = Object.freeze({ WINDOW_WEEKS: 52, BUYOUT_WEEKS: 520, RESERVE_RATIO: 1 / 3, PRESS_UPKEEP: 0.0002, LAND_COMP_YEARS: 5 });
 
@@ -182,7 +148,7 @@ export const CAMPAIGN = Object.freeze({ COST: 0.006,   // COST halved 17 Dec 202
 export const UNREST = Object.freeze({ GRAIN_RING: 60, BREAD_RATIO: 1.4, SCALE: 1, IMPACT: 0.03, IMPACT_PEASANT: 0.01,
   DAMP_FROM: 15, DAMP_TO: 30, DAMP_MAX: 9, BELOW_RATE: 0.003, BELOW_CAP: 0.075, FIRED: 0.1,
   HUNGER: [[0, 0.02, 0.75], [0.2, 0.008, 0.5], [0.4, 0.002, 0.15]],    // fed share: [from, rate, cap]; linear between rows, none from 0.4
-  CROSS: [25, 50, 75], TAX: [0.75, 0.5, 0.25], BUILD: [0.67, 0.5, 0.25], PULL: [0.85, 0.75, 0.5], APPROVAL: 7.5 });
+  CROSS: [25, 50, 75], TAX: [0.75, 0.5, 0.25], BUILD: [0.67, 0.5, 0.25], PULL: [0.85, 0.75, 0.5], APPROVAL: 15 });
 
 export const EVENTS = Object.freeze({ COOL_STATE: 104, COOL_NATION: 156, STRIKE_U: 25, STRIKE_U_ANGRY: 15,
   STRIKE_RIOT: 10, STRIKE_WEEKS: 4, STRIKE_SPAN: 9, RECOGNISED_P: 0.5, WAGE_SETTLE: 1.05, WAGE_CONCEDE: 1.10,
@@ -197,13 +163,12 @@ export const REV = Object.freeze({ ANGRY: 0.5, UNREST: 50, BREW: 3, FIRE: 6, COO
 export const CHARTER = Object.freeze([
   [[1, +1], [5, -1], [4, -1]],
   [[7, 'estates'], [10, -1], [13, -1]],
-  [[2, 'gold'], [3, +1], [11, -1]],
+  [[10, -1], [6, +1], [13, -1]],
   [[5, +1], [4, +1], [6, +1]],
   [[2, 'bimetallic'], [7, +1], [13, +1]],
   [[10, +1], [13, +1], [9, +1]],
   [[1, +1], [13, +1], [5, -1]],
   [[13, -1], [10, -1], [11, +1]],
-  [[10, -1], [6, +1], [13, -1]],
 ]);
 
 export const DIPLO = Object.freeze({ STEP: 0.99, TRADE_MULT: 50, TRADE_CAP: 20, AGREE: [0, 10, 15, 25], GUARANTEE: 25,

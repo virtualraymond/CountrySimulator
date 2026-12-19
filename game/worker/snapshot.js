@@ -629,6 +629,8 @@ function reserved(arrays, sim) {
     if (nL === LINE_IDS.length) { const a = f64(nN); for (let n = 0; n < nN; n++) a[n] = F.spendWeek[n * nL + k]; arrays.worksWeek = a; }
   }
   const pol = w.politics;
+  for (const key of ['cabinet','rank','party','votes','election','campaigning','momentum','legitimacy','freeReform','approval','supporters'])
+    put(arrays, key, copy(pol?.[key]));
   put(arrays, 'voice', copy(pol?.clout)); put(arrays, 'lean', copy(pol?.lean));   // lean: nation x profession x interest, % (yearly, s.5.1)
   put(arrays, 'mood', copy(pol?.mood)); put(arrays, 'law', copy(pol?.law));
   put(arrays, 'unrest', copy(pol?.unrest)); put(arrays, 'relations', copy(w.diplo?.rel));

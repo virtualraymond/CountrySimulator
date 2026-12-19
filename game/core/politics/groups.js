@@ -1,16 +1,15 @@
 // Interests (specs/P5-politics.md s.5): leanings, clout, stances (calculated wants, leaders, stance mods), approval,
 // moods and their outputs, top demands, leaders and temperament. Pure reads of the world except world.politics.
 
-import { G, LG_IDS, NG, NLG, L, MILL, SQ, EX, LG, GR, REF, V3_LEAN, V3TYPE, V3STRATA, V3_FARM, WAGE_TARGET, PARTS, FRANCHISE, ORG_BASE, CLOUT, ORG_LAW, APPROVAL, TAX_STANCE,
-  BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, UNREST, LEADER, LEADER_SHIFT, LEADER_NAMES, TOWN_PROFS, clamp, CLS } from './consts.js';
-import { lawInfo, lawRow, lawOpen, clsOf, classMap } from './laws.js';
+import { G, LG_IDS, NG, NLG, L, MILL, SQ, LG, GR, REF, V3TYPE, V3STRATA, V3_FARM, WAGE_TARGET, PARTS, CLOUT, APPROVAL, TAX_STANCE,
+  BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, UNREST, LEADER, LEADER_SHIFT, LEADER_NAMES, clamp, CLS } from './consts.js';
+import { lawInfo, lawRow, lawOpen, classMap } from './laws.js';
 import * as gates from '../research/gates.js';
-import { privateBook } from '../finance/shares.js';
+import { allocatePolitics, electionStep, updateGovernment, blocMask } from './elections.js';
 import { profInfo, nationJobless, stateHeads } from './inputs.js';
 import { solOf } from '../people.js';
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
-const LEAGUE_PROFS = ['hands', 'operatives', 'mechanics'];
 
 // ---------------------------------------------------------------- stance (s.5.3)
 
@@ -24,7 +23,7 @@ function rawStance(world, info, n, g, row) {
   for (const m of P.stanceMods) if (m.nation === n && m.group === g && m.step === row && m.until > world.week) s += m.add;
   if (world.banks?.phase?.[n] === PHASE.DEPRESSION) {
     if (g === MILL && row === info.rowOf[L.TARIFF][2]) s += 1;
-    if (g === EX && row === info.rowOf[L.PUBLIC_SPENDING][0]) s += 1;
+    if (g === MILL && row === info.rowOf[L.PUBLIC_SPENDING][0]) s += 1;
   }
   return s;
 }
@@ -36,17 +35,6 @@ export function stance(world, tables, n, g, row) {
 
 // ---------------------------------------------------------------- leanings (s.5.1, yearly)
 
-/** stateClass value: book of n's private buildings by class (farm, mine, works, other). */
-function assetsByClass(world, tables, n) {
-  const out = [0, 0, 0, 0];
-  for (const b of world.buildings) {
-    if (world.states.nation[b.state] !== n || b.closed) continue;
-    if (tables.buildings?.rows[tables.buildings.index.get(b.type)]?.public) continue;
-    out[clsOf(tables, b)] += b.book == null ? (b.ownerType === 4 ? 0 : b.capacity) : privateBook(b);   // the private shares' book only (Raymond, 18 Dec 2026)
-  }
-  return out;
-}
-
 /**
  * v3Weight(type, sol, lit, farm, homestead, religiousSchools) -> Victoria 3 pop weights [industrialists, landowners,
  * trade_unions, rural_folk, intelligentsia, petty_bourgeoisie, armed_forces, devout] of a pop of V3 type `type` at standard of
@@ -54,7 +42,7 @@ function assetsByClass(world, tables, n) {
  * pop_weight that our world can hold (no cultures: every pop accepted; no clergy, officers, soldiers or arms works yet; no
  * leader popularity or in-government multipliers). Each total is floored at 0.
  */
-export function v3Weight(type, sol, lit, farm, homestead, religiousSchools) {
+export function v3Weight(type, sol, lit, farm, homestead, religiousSchools, size = WAGE_TARGET.INSTITUTION_LEVELS) {
   const strata = V3STRATA[type] ?? 'lower', is = (t) => (type === t ? 1 : 0);
   // 00_industrialists.txt: capitalists 250 + SoL, engineers 50 + 2 SoL, shopkeepers 25 + 2.5 SoL
   const ind = is('capitalists') * (250 + sol) + is('engineers') * (50 + 2 * sol) + is('shopkeepers') * (25 + 2.5 * sol);
@@ -74,99 +62,66 @@ export function v3Weight(type, sol, lit, farm, homestead, religiousSchools) {
   // 00_armed_forces.txt: POP_NOT_DISCRIMINATED 25, aristocrats 5, officers 250, soldiers 100
   const af = 25 + is('aristocrats') * 5 + is('officers') * 250 + is('soldiers') * 100;
   // 00_devout.txt: base 25, clergymen 250, peasants 100; x (1 + schools institution level / 10) under law_religious_schools; -15 x literacy
-  const dv = (25 + is('clergymen') * 250 + is('peasants') * 100) * (religiousSchools ? 1 + WAGE_TARGET.INSTITUTION_LEVELS / 10 : 1) - 15 * lit;
+  const dv = (25 + is('clergymen') * 250 + is('peasants') * 100) * (religiousSchools ? 1 + size / 10 : 1) - 15 * lit;
   return [ind, land, tu, rf, intel, pb, af, dv].map((x) => Math.max(0, x));
 }
-const V3_COL = Object.freeze({ [V3_LEAN[0]]: 5, [V3_LEAN[1]]: 6, [V3_LEAN[2]]: 7 });   // our V3-led groups -> v3Weight column
 
-/** v3Shares(ctx, pin, n) -> F64 nP x V3_LEAN.length: heads-weighted share of each profession Victoria 3 gives those groups. */
-function v3Shares(ctx, pin, n) {
-  const { world, tables } = ctx, P = world.politics, PI = profInfo(tables), nP = PI.nP, nV = V3_LEAN.length;
-  const homestead = P.law[n * NLG + L.LAND_REFORM] === 3, rel = P.law[n * NLG + L.EDUCATION] === 1;
-  const out = new Float64Array(nP * nV), hp = new Float64Array(nP);
-  for (let s = 0; s < pin.nS; s++) {
-    if (world.states.nation[s] !== n) continue;
-    for (let p = 0; p < nP; p++) {
-      const id = PI.ids[p] ?? '', type = V3TYPE[id], g = s * nP + p, h = pin.heads[g];
-      if (!type || !(h > 0)) continue;
-      const fs = P.fix?.sol?.[g], fl = P.fix?.lit?.[g];   // politics.fix (scenario / test) replaces computed values
-      const sol = Number.isFinite(fs) ? fs : solOf(world, g), lit = Number.isFinite(fl) ? fl : pin.lit[g], f = V3_FARM[id] ?? 0;
-      const fc = P.fix?.city?.[s], city = Number.isFinite(fc) ? fc : pin.city[s];
-      const farmShare = f === 1 ? 1 : f === -1 ? 1 - clamp(city, 0, 1) : 0;
-      const wf = v3Weight(type, sol, lit, true, homestead, rel), wt = v3Weight(type, sol, lit, false, homestead, rel);
-      let tot = 0; const w = wf.map((x, i) => { const v = farmShare * x + (1 - farmShare) * wt[i]; tot += v; return v; });
-      if (!(tot > 0)) continue;
-      hp[p] += h;
-      for (let k = 0; k < nV; k++) out[p * nV + k] += h * w[V3_COL[V3_LEAN[k]]] / tot;
-    }
-  }
-  for (let p = 0; p < nP; p++) if (hp[p] > 0) for (let k = 0; k < nV; k++) out[p * nV + k] /= hp[p];
-  return out;
+// common/pop_types. Attraction is normalized inside each state and profession before
+// aggregation. Unaligned people contribute neither wealth nor votes to an IG.
+const engagement = {
+  peasants:[.1,.5], laborers:[.1,.7], farmers:[.4,.4], machinists:[.25,.6],
+  engineers:[.5,1], clerks:[.2,.6], bureaucrats:[.5,.5], shopkeepers:[.3,.6],
+  academics:[.7,.3], capitalists:[.7,.3], aristocrats:[.7,.3],
+};
+// common/buy_packages/00_buy_packages.txt, wealth_1 through wealth_99.
+// Consecutive levels above 49 each add 25 political strength.
+const strength = [0,.03,.04,.05,.1,.15,.25,.35,.45,.6,.75,.9,1.4,1.9,2.4,4.6,6.8,9,12,15,18,
+  22,26,30,34,39,44,49,54,59,65,71,77,83,89,95,102,109,116,123,130,140,150,160,170,185,200,215,230,250];
+export function wealthStrength(wealth) {
+  const level = clamp(Math.floor(wealth),0,99);
+  return level <= 49 ? strength[level] : 250+25*(level-49);
 }
-
-/** computeLean(ctx, pin, n): politics.lean[n, p, g] (percent, rows sum 100), steps 1-5 of s.5.1. Petite Bourgeoisie, Armed
- *  Forces and Devout take the share of each profession Victoria 3's pop weights give them (v3Weight); the other six split the rest
- *  by the table's leanings, drift and ownership. */
-export function computeLean(ctx, pin, n) {
-  const { world, tables } = ctx, P = world.politics, PI = profInfo(tables), nP = PI.nP;
-  const igRows = tables.interest_groups?.rows ?? [];
-  // yeoman share (heads-weighted over the nation's cottagers)
-  let yh = 0, yy = 0;
-  for (let s = 0; s < pin.nS; s++) {
-    if (world.states.nation[s] !== n || PI.cottagers < 0) continue;
-    const h = pin.heads[s * nP + PI.cottagers]; yh += h; yy += h * pin.yeoman[s];
-  }
-  const y = yh > 0 ? yy / yh : 0;
-  const tenure = P.law[n * NLG + L.LAND_REFORM];
-  const v3 = v3Shares(ctx, pin, n), nV = V3_LEAN.length;
-  for (let p = 0; p < nP; p++) {
-    const pid = PI.ids[p] ?? '';
-    const lean = new Float64Array(NG);
-    if (pid === 'proprietors') {
-      const a = assetsByClass(world, tables, n);
-      const bk = a[0] + a[1] + a[2] + a[3];
-      if (bk > 0) {
-        const ex = a[3] + Math.max(0, world.banks?.capital?.[n] ?? 0);
-        const tot = a[0] + a[1] + a[2] + ex;
-        lean[SQ] = 100 * a[0] / tot; lean[MILL] = 100 * (a[1] + a[2]) / tot; lean[EX] = 100 * ex / tot;
-      } else { lean[MILL] = 60; lean[EX] = 30; lean[SQ] = 10; }
-    } else {
-      let sum = 0;
-      for (let g = 0; g < NG; g++) {
-        const v = V3_LEAN.includes(g) ? 0 : igRows[g]?.leanings?.[pid];
-        lean[g] = typeof v === 'number' ? v : 0; sum += lean[g];
+const column = [0,1,7,2,3,4,5,6];
+export function computeLean(ctx,pin,n) {
+  const { world, tables } = ctx, P = world.politics, PI = profInfo(tables), np = PI.nP;
+  const start = n*np*NG, size = pin.nS*np*NG;
+  const local = ctx.scratch.localSupport ??= new Float64Array(size);
+  const heads = new Float64Array(np);
+  const agitation = gates.knows(world,tables,n,"S-PT12");
+  P.lean.fill(0,start,start+np*NG);
+  for (let s=0;s<pin.nS;s++) if (world.states.nation[s] === n) {
+    for (let p=0;p<np;p++) {
+      const i = s*np+p, h = pin.heads[i], id = PI.ids[p], type = V3TYPE[id];
+      if (!type || !h) continue;
+      heads[p] += h;
+      const fix = P.fix, pick = (a,k,f) => Number.isFinite(a?.[k]) ? a[k] : f;
+      const sol = pick(fix?.sol,i,solOf(world,i)), lit = pick(fix?.lit,i,pin.lit[i]);
+      const rural = V3_FARM[id] === -1 ? 1-clamp(pick(fix?.city,s,pin.city[s]),0,1) : V3_FARM[id] ?? 0;
+      const weights = farm => v3Weight(type,sol,lit,farm,P.law[n*NLG+L.LAND_REFORM] === 3,P.law[n*NLG+L.EDUCATION] === 1,world.schools?.size?.[n]);
+      const country = weights(true), town = weights(false);
+      // pop_potential gates precede pop_weight in common/interest_groups.
+      const land = P.law[n*NLG+L.LAND_REFORM];
+      const upper = V3STRATA[type] === 'upper';
+      if (upper) town[2] = country[2] = town[3] = country[3] = town[5] = country[5] = 0;
+      if (land !== 2 || V3STRATA[type] !== 'lower' || type === 'peasants') country[2] = 0;
+      if (land < 2 || V3STRATA[type] !== 'middle') country[5] = 0;
+      if (lit <= .25 || !['academics','aristocrats','bureaucrats','capitalists','clerks','engineers'].includes(type))
+        town[4] = country[4] = 0;
+      const [base,factor] = engagement[type];
+      const active = clamp((base+factor*lit)*(agitation && ['clerks','engineers','farmers','laborers','machinists','peasants'].includes(type) ? 1.5 : 1)*(1+orgModSum(P,n,p,world.week)),0,1);
+      let total = 0;
+      for (let g=0;g<NG;g++) {
+        const j = column[g], loyalty = P.cabinet?.[n] & (1<<g) ? P.loy?.[i] : P.rad?.[i];
+        total += local[i*NG+g] = (country[j]*rural+town[j]*(1-rural))*(1+.25*(loyalty ?? 0));
       }
-      if (!(sum > 0)) for (let g = 0; g < NG; g++) lean[g] = V3_LEAN.includes(g) ? 0 : 100 / (NG - nV);
-      if (pid === 'cottagers') { lean[SQ] -= 10 * y; lean[GR] += 10 * y; }
-      if (pid === 'farmers' && tenure === 0) { lean[SQ] += 15; lean[GR] -= 15; }
-      if (pid !== 'gentry' && P.rwN >= 4) {               // drift on the 3-year real-wage change
-        const r0 = P.rwYear[(n * nP + p) * 4], r3 = P.rwYear[(n * nP + p) * 4 + 3];
-        const D = r3 > 0 ? r0 / r3 - 1 : 0;
-        const shift = Math.min(20, 100 * Math.abs(D));
-        if (shift > 0) {
-          const to = D < 0 ? (pid === 'cottagers' || pid === 'farmers' ? GR : LG) : (pid === 'merchants' ? EX : REF);
-          if (D > 0 || pid === 'cottagers' || pid === 'farmers' || TOWN_PROFS.includes(pid)) {
-            const others = 100 - lean[to], moved = Math.min(shift, others);
-            if (others > 0) for (let g = 0; g < NG; g++) if (g !== to) lean[g] -= moved * lean[g] / others;
-            lean[to] += moved;
-          }
-        }
+      for (let g=0;g<NG;g++) {
+        const fraction = local[i*NG+g] *= total ? active/total : 0;
+        P.lean[start+p*NG+g] += 100*h*fraction;
       }
-      for (let g = 0; g < NG; g++) if (lean[g] < 0) lean[g] = 0;
-      let t = 0; for (let g = 0; g < NG; g++) t += lean[g];
-      if (t > 0) for (let g = 0; g < NG; g++) lean[g] *= 100 / t;
     }
-    let vs = 0;
-    for (let k = 0; k < nV; k++) vs += v3[p * nV + k];
-    if (vs > 0) {
-      for (let g = 0; g < NG; g++) lean[g] *= 1 - vs;
-      for (let k = 0; k < nV; k++) lean[V3_LEAN[k]] = 100 * v3[p * nV + k];
-    }
-    P.lean.set(lean, (n * nP + p) * NG);
   }
+  for (let p=0;p<np;p++) if (heads[p]) for (let g=0;g<NG;g++) P.lean[start+p*NG+g] /= heads[p];
 }
-
-// ---------------------------------------------------------------- clout (s.5.2, monthly)
 
 function orgModSum(P, n, p, week) {
   let a = 0;
@@ -179,77 +134,69 @@ function orgModSum(P, n, p, week) {
   return a;
 }
 
-/** minePort(world, tables) -> U8 nS: state has a mine-class or port building. */
-function minePort(world, tables) {
-  const out = new Uint8Array(world.dims.nStates);
-  for (const b of world.buildings) if (!b.closed && (b.type === 'port' || clsOf(tables, b) === CLS.MINE)) out[b.state] = 1;
-  return out;
-}
 
-/**
- * computeClout(ctx, pin): weightS[s, g], clout[n, g] (s.5.2); scratch.wPG F64 nN x nP x NG (weight by profession and
- * group, for approval's real-wage term). politics.fix.clout overrides per entry.
- */
-export function computeClout(ctx, pin) {
-  const { world, tables } = ctx, P = world.politics, PI = profInfo(tables), nP = PI.nP, week = world.week;
-  const nN = world.dims.nNations, nS = world.dims.nStates;
-  const wPG = new Float64Array(nN * nP * NG), wSPG = new Float64Array(nS * nP * NG);
-  ctx.scratch.politicsWPG = wPG;
-  ctx.scratch.politicsWSPG = wSPG;     // weight by state, profession and group: approval's radicals / loyalists line
-  const mp = minePort(world, tables);
-  P.weightS.fill(0);
-  const total = new Float64Array(nN), byG = new Float64Array(nN * NG);
-  const slumpN = new Float64Array(nN);
-  for (let n = 0; n < nN; n++) slumpN[n] = Math.max(0, nationJobless(pin, world, n) - CLOUT.SLUMP_FROM);
-  for (let s = 0; s < nS; s++) {
-    const n = world.states.nation[s];
-    if (n < 0) continue;
-    const fr = P.law[n * NLG + L.FRANCHISE], comb = P.law[n * NLG + L.COMBINATION];
-    const press = P.law[n * NLG + L.PRESS], hours = P.law[n * NLG + L.WORKING_HOURS];
-    const y = pin.yeoman[s], wF = pin.wFarm[s];
-    for (let p = 0; p < nP; p++) {
-      const i = s * nP + p, h = pin.heads[i];
+export function computeClout(ctx,pin) {
+  const {world,scratch} = ctx, P = world.politics, {nNations:nn,nStates:ns} = world.dims;
+  const {ids,nP:np} = profInfo(ctx.tables), size = nn*NG;
+  if (!P.party) allocatePolitics(P,nn);
+  const wPG = scratch.politicsWPG = new Float64Array(size*np);
+  const local = scratch.politicsWSPG = new Float64Array(ns*np*NG);
+  const wealth = new Float64Array(size), ballots = new Float64Array(size), modifier = new Float64Array(size).fill(1);
+  for (const m of P.orgMult ?? []) if (m.until > world.week) modifier[m.nation*NG+m.group] += m.mult;
+  P.weightS.fill(0); P.supporters.fill(0);
+  for (let n=0;n<nn;n++) {
+    computeLean(ctx,pin,n);
+    const fr = P.law[n*NLG+L.FRANCHISE], start = n*NG;
+    const capital = ctx.tables.states.index.get(ctx.tables.nations.rows[n]?.capital);
+    const land = P.law[n*NLG+L.LAND_REFORM];
+    if (land < 2) modifier[start+SQ] += .25;
+    const schools = P.law[n*NLG+L.EDUCATION] ? world.schools?.size?.[n] ?? 0 : 0;
+    let population = 0;
+    for (let s=0;s<ns;s++) if (world.states.nation[s] === n) for (let p=0;p<np;p++) {
+      const i = s*np+p, h = pin.heads[i];
       if (!(h > 0)) continue;
-      const pid = PI.ids[p] ?? '';
-      let F = FRANCHISE[pid]?.[fr] ?? 1;
-      if (pid === 'cottagers' && fr === 0) F = CLOUT.CROWN_COTTAGER + CLOUT.CROWN_YEOMAN * y;
-      let spare = wF > 0 ? h * Math.max(0, pin.inc[i] - CLOUT.SPARE_FLOOR * wF) / wF : 0;
-      if (pid === 'cottagers') spare *= 1 + y;
-      const league = LEAGUE_PROFS.includes(pid);
-      let org = (ORG_BASE[pid] ?? 1) + orgModSum(P, n, p, week)
-        + CLOUT.LIT_ORG * (pin.lit[i] - P.lit0[i]) + CLOUT.CITY_ORG * (pin.city[s] - P.city0[s])
-        + ORG_LAW.PRESS[press];
-      if (league) org += ORG_LAW.COMBINATION[comb] + (hours >= 1 ? ORG_LAW.LEAGUES_HOURS : 0) - slumpN[n];
-      if (pid === 'hands' && mp[s]) org += CLOUT.HANDS_PORT_ORG;
-      org = clamp(org, CLOUT.ORG_MIN, CLOUT.ORG_MAX);
-      const headW = h * F * org, incW = CLOUT.SPARE_WEIGHT * spare * org;
-      const lo = (n * nP + p) * NG;
-      for (let g = 0; g < NG; g++) {
-        let v = (pid === 'merchants' ? headW : headW + incW) * P.lean[lo + g] / 100;
-        if (pid === 'merchants' && g === EX) v += incW;
-        P.weightS[s * NG + g] += v;
-        wPG[lo + g] += v;
-        wSPG[i * NG + g] = v;
-        byG[n * NG + g] += v;
-        total[n] += v;
+      population += h;
+      // Ledger has household wealth levels and no separate dependents or acceptance tiers.
+      const level = Number.isFinite(P.fix?.sol?.[i]) ? P.fix.sol[i] : world.households.wl?.[i] ?? solOf(world,i);
+      const add = ids[p] === 'professionals' ? 5*schools+[-5,0,5,10][P.law[n*NLG+L.PRESS]]
+        : ids[p] === 'farmers' && land === 3 ? .25 : 0;
+      const profession = fr === 0 && ids[p] === 'gentry' ? .5 :
+        ids[p] === 'bureaucrats' && P.law[n*NLG+L.ECONOMIC_SYSTEM] === 3 ? .25 : 0;
+      const power = Math.max(0,wealthStrength(level)+add)*(1+(s === capital ? .25 : 0)+profession);
+      const vote = fr === 2 || (fr === 1 && level >= 20) ? 50 : 0;
+      for (let g=0;g<NG;g++) {
+        const k = start+g, members = h*scratch.localSupport[i*NG+g];
+        P.supporters[k] += members;
+        wealth[k] += local[i*NG+g] = power*members;
+        ballots[k] += vote*members;
       }
     }
-  }
-  if (P.orgMult?.length) {                  // enactment events: a group's organisation x (1 + sum mult), feeding its clout
-    const add = new Float64Array(nN * NG);
-    for (const m of P.orgMult) if (m.until > week && m.nation >= 0 && m.nation < nN) add[m.nation * NG + m.group] += m.mult;
-    for (let n = 0; n < nN; n++) {
-      total[n] = 0;
-      for (let g = 0; g < NG; g++) { byG[n * NG + g] *= Math.max(0, 1 + add[n * NG + g]); total[n] += byG[n * NG + g]; }
+    if (population) for (let g=0;g<NG;g++) P.supporters[start+g] /= population;
+    // Initial setup has no RNG. Start the first campaign at the first live month end.
+    const elected = ctx.rng ? electionStep(ctx,n,ballots) : false;
+    let total = 0;
+    for (let g=0;g<NG;g++) {
+      const k = start+g;
+      modifier[k] = Math.max(0,modifier[k]);
+      total += (wealth[k]+P.elected[k])*modifier[k];
     }
-  }
-  const fix = P.fix?.clout;
-  for (let n = 0; n < nN; n++) {
-    for (let g = 0; g < NG; g++) {
-      const k = n * NG + g;
-      P.clout[k] = total[n] > 0 ? byG[k] / total[n] : 1 / NG;
-      if (fix && !Number.isNaN(fix[k])) P.clout[k] = fix[k];
+    for (let g=0;g<NG;g++) {
+      const k = start+g, fixed = P.fix?.clout?.[k];
+      P.clout[k] = Number.isFinite(fixed) ? fixed : total ? (wealth[k]+P.elected[k])*modifier[k]/total : 1/NG;
     }
+    // Allocate fixed election strength to current supporters for the state and approval breakdowns.
+    for (let s=0;s<ns;s++) if (world.states.nation[s] === n) for (let p=0;p<np;p++) {
+      const i = s*np+p;
+      if (!pin.heads[i]) continue;
+      for (let g=0;g<NG;g++) {
+        const k = start+g, count = P.supporters[k]*population;
+        const fraction = count ? pin.heads[i]*scratch.localSupport[i*NG+g]/count : 0;
+        const strength = local[i*NG+g] = (local[i*NG+g]+fraction*P.elected[k])*modifier[k];
+        wPG[(n*np+p)*NG+g] += strength;
+        P.weightS[s*NG+g] += strength;
+      }
+    }
+    updateGovernment(ctx,n,elected);
   }
 }
 
@@ -285,7 +232,7 @@ function profitTerm(P, n) {
 
 /**
  * turmoilPart(world, wSPG, n, g, nP): V3 gives +15 approval when all of a group's political strength is loyalist and -15 when
- * all radical; our scale is half V3's: 7.5 x (loyal share - radical share), the shares weighted by the group's weight in each
+ * all radical; 15 x (loyal share - radical share), the shares weighted by the group's weight in each
  * state x profession of the nation (computeClout's wSPG). 0 before the first turmoil update.
  */
 export function turmoilPart(world, wSPG, n, g, nP) {
@@ -317,16 +264,17 @@ export function computeApproval(ctx, pin, n) {
   for (let g = 0; g < NG; g++) {
     const k = n * NG + g, parts = new Float64Array(PARTS.length);
     // law and custom
-    let sum = 0, custom = 0;
+    let sum = 0;
     for (let lg = 0; lg < NLG; lg++) {
       const row = lawRow(info, lg, P.law[n * NLG + lg]);
       if (row < 0) continue;
       const st = clamp(rawStance(world, info, n, g, row), -2, 2);
       sum += st;
-      if (st > 0 && week - P.since[n * NLG + lg] >= APPROVAL.CUSTOM_WEEKS) custom += APPROVAL.CUSTOM_PER;
     }
     parts[0] = clamp(2 * sum / APPROVAL.LAW_DIV, -APPROVAL.LAW_CAP, APPROVAL.LAW_CAP);
-    parts[1] = Math.min(APPROVAL.CUSTOM_CAP, custom);
+    const legitimacy = P.legitimacy[n];
+    const opposition = legitimacy < 25 ? -3 : legitimacy < 50 ? -2 : legitimacy < 75 ? -1 : 0;
+    parts[1] = P.cabinet[n] & (1<<g) ? 0 : opposition - (P.rank[k] === 2 ? 1 : 0);
     // taxes (customs left out; stamp duty 0, R22)
     let tax = 0;
     for (let t = 0; t < 5; t++) tax += clamp(TAX_STANCE[t][g] * pin.taxRate[n * 5 + t] / APPROVAL.TAX_UNITS[t], -APPROVAL.TAX_CAP, APPROVAL.TAX_CAP);
@@ -335,7 +283,7 @@ export function computeApproval(ctx, pin, n) {
     // works programme and debt
     let works = 0;
     if (pin.worksOn[n] && slump) works += g === LG ? 2 : g === GR ? 1 : g === SQ && landTax > 0 ? -1 : 0;
-    if (g === EX && out > 0) works -= Math.min(APPROVAL.DEBT_CAP, Math.max(0, (debt / out - APPROVAL.DEBT_FROM) / APPROVAL.DEBT_STEP));
+    if ((g === MILL || g === SQ) && out > 0) works -= Math.min(APPROVAL.DEBT_CAP, Math.max(0, (debt / out - APPROVAL.DEBT_FROM) / APPROVAL.DEBT_STEP));
     parts[4] = works;
     // conditions (N)
     let rwW = 0, rwS = 0;
@@ -356,7 +304,7 @@ export function computeApproval(ctx, pin, n) {
     // credit phase: full while in phase, the ended phase fading over 26 weeks
     let ph = 0;
     const lent = (world.central?.lent?.[n] ?? 0) > 0;
-    const phaseVal = (f) => (f === PHASE.PANIC && g === EX && lent ? -1 : PHASE_APPROVAL[f]?.[g] ?? 0);
+    const phaseVal = (f) => (f === PHASE.PANIC && g === MILL && lent ? -1 : PHASE_APPROVAL[f]?.[g] ?? 0);
     if (phase >= 0) ph += phaseVal(phase);
     if (P.endedPhase[n] >= 0 && P.endedPhase[n] !== phase) {
       const f = 1 - (week - P.phaseEnd[n]) / APPROVAL.PHASE_FADE;
@@ -378,16 +326,16 @@ export function computeApproval(ctx, pin, n) {
 
 // ---------------------------------------------------------------- moods and outputs (s.5.4-5.5)
 
-export const strOf = (P, n, g) => Math.min(1, P.clout[n * NG + g] / APPROVAL.STR_CLOUT);
+export const strOf = (P, n, g) => [.5, 1, 2][P.rank[n * NG + g]];
 
 /** updateMoods(ctx, n) -> [g entering Defiant]. Reason on change (3 largest parts). */
 export function updateMoods(ctx, n) {
   const { world, tables } = ctx, P = world.politics, entering = [];
   for (let g = 0; g < NG; g++) {
     const k = n * NG + g, A = P.approval[k];
-    const m = A <= APPROVAL.DEFIANT && P.clout[k] >= APPROVAL.DEFIANT_CLOUT ? -2 : A <= APPROVAL.ANGRY ? -1 : A >= APPROVAL.PLEASED ? 1 : 0;
+    const m = A <= APPROVAL.DEFIANT ? -2 : A <= APPROVAL.ANGRY ? -1 : A >= APPROVAL.PLEASED ? 1 : 0;
     if (m === P.mood[k]) continue;
-    if (m === -2) entering.push(g);
+    if (m === -2 && P.clout[k] >= APPROVAL.DEFIANT_CLOUT) entering.push(g);
     P.mood[k] = m;
     const parts = PARTS.map((id, i) => ({ factor: id, value: P.parts[k * PARTS.length + i] }))
       .sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 3);
@@ -401,21 +349,21 @@ export function updateMoods(ctx, n) {
 /** moodOutputs(ctx, pin, n): investMult, confAdd, premiumAdd, farmTaxMult, researchMult, campaignCostMult, moodOut / moodOffer (s.5.5). */
 export function moodOutputs(ctx, pin, n) {
   const { world } = ctx, P = world.politics, week = world.week;
-  let inv = 1, conf = 0, prem = 0, farmTax = 1, research = 1;
+  let bankMood = 0, inv = 1, conf = 0, prem = 0, farmTax = 1, research = 1;
   const out = [1, 1, 1, 1], offer = [1, 1, 1, 1];
   for (let g = 0; g < NG; g++) {
     const md = P.mood[n * NG + g], str = strOf(P, n, g);
     if (md === 1) {
       if (g === MILL) inv *= 1 + MOOD.MILL_PLEASED * str;
       if (g === SQ) out[CLS.FARM] *= 1 + MOOD.SQ_PLEASED * str;
-      if (g === EX) conf += MOOD.EX_PLEASED * str;
+      if (g === MILL || g === SQ) bankMood += Math.min(1,str) / 2;
       if (g === LG) { out[CLS.WORKS] *= 1 + MOOD.LG_PLEASED * str; out[CLS.MINE] *= 1 + MOOD.LG_PLEASED * str; }
       if (g === GR) out[CLS.FARM] *= 1 + MOOD.GR_PLEASED * str;
       if (g === REF) research *= 1 + MOOD.REF_PLEASED * str;
     } else if (md < 0) {
       if (g === MILL) inv *= 1 - MOOD.MILL_ANGRY * str;
       if (g === SQ) farmTax = 1 - MOOD.SQ_ANGRY_TAX * str;
-      if (g === EX) { conf -= MOOD.EX_ANGRY * str; prem += MOOD.EX_ANGRY_PREMIUM * str; }
+      if (g === MILL || g === SQ) bankMood -= Math.min(1,str) / 2;
       if (g === GR) offer[CLS.FARM] *= 1 - MOOD.GR_ANGRY_OFFER * str;
     }
   }
@@ -423,6 +371,8 @@ export function moodOutputs(ctx, pin, n) {
   let u = 0, h = 0;
   for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) { const x = stateHeads(pin, s); u += x * P.unrest[s]; h += x; }
   const avgU = h > 0 ? u / h : 0;
+  conf += bankMood * (bankMood > 0 ? MOOD.EX_PLEASED : MOOD.EX_ANGRY);
+  prem += Math.max(0,-bankMood) * MOOD.EX_ANGRY_PREMIUM;
   conf -= Math.min(MOOD.UNREST_CONF_CAP, MOOD.UNREST_CONF_MULT * Math.max(0, avgU - MOOD.UNREST_CONF_FROM));
   // timed mods of nation fields
   for (const m of P.mods) {
@@ -476,7 +426,6 @@ function fitType(ctx, pin, n, g) {
       return calc(info.rowOf[L.TARIFF][2]) > calc(info.rowOf[L.TARIFF][0]) ? 0 : 1;
     }
     case SQ: return grainRatio(world, pin, n) > 1.0 ? 1 : 0;
-    case EX: return phase === PHASE.EXPANSION || phase === PHASE.OVERHEATING ? 1 : 0;
     case LG: return P.law[n * NLG + L.COMBINATION] === 0 || nationJobless(pin, world, n) > 0.10 ? 1 : 0;
     case GR: {
       const y = (k) => P.grainYear[n * 4 + k];
@@ -509,7 +458,7 @@ export function drawLeaders(ctx, pin, n, first) {
   }
 }
 
-/** temperament(ctx, n): lead (argmax clout), ruling (lead held 104 weeks), temper; reasons and alert on change. */
+/** temperament(ctx, n): lead (argmax clout), ruling (cabinet leader), temper; reasons and alert on change. */
 export function temperament(ctx, n) {
   const { world, tables } = ctx, P = world.politics, week = world.week;
   let lead = 0;
@@ -521,7 +470,6 @@ export function temperament(ctx, n) {
     ctx.reason({ kind: 'politics', actor, act: 'lead', target: { type: 'group', id: G[lead] }, amount: P.clout[n * NG + lead], because });
   }
   if (P.ruling[n] < 0) { P.ruling[n] = lead; P.rulingSince[n] = 0; }
-  else if (P.ruling[n] !== lead && week - P.leadSince[n] >= LEADER.RULE_WEEKS) setRuling(ctx, n, lead, 'lead');
   const t = P.ruling[n] * 2 + P.leader[n * NG + P.ruling[n]];
   if (P.temper[n] !== t) {
     const was = P.temper[n];
@@ -533,10 +481,10 @@ export function temperament(ctx, n) {
   }
 }
 
-/** setRuling(ctx, n, g, why): ruling group changes (lead held 104 weeks, or a regime fall). */
+/** setRuling(ctx, n, g, why): ruling group changes (regime fall). */
 export function setRuling(ctx, n, g, why) {
   const { world, tables } = ctx, P = world.politics;
-  P.ruling[n] = g; P.rulingSince[n] = world.week;
+  P.cabinet[n] = blocMask(P,n,g); P.ruling[n] = g; P.rulingSince[n] = world.week;
   ctx.reason({ kind: 'politics', actor: { type: 'nation', id: nid(tables, n) }, act: 'ruling', target: { type: 'group', id: G[g] },
     amount: P.clout[n * NG + g], because: [{ factor: 'clout', value: P.clout[n * NG + g] }, { factor: 'why', value: why }] });
 }
@@ -595,8 +543,8 @@ export function calcWants(ctx, pin, n) {
     [MILL, L.PATENTS, T && rank !== 1, rank === 0 ? { 2: 2 } : { 0: 1, 2: -1 }, null],
     [SQ, L.TARIFF, grainExporter, { 0: 2, 1: 0, 2: -1 }, null],
     [SQ, L.IMMIGRATION, arable, { 2: 1 }, null],
-    [EX, L.MONETARY_STANDARD, owe > own, { 1: 1, 2: 1 }, null],
-    [EX, L.PUBLIC_SPENDING, rev > 0 && service > 0.15 * rev, { 0: 2, 2: -2 }, { 0: 1, 1: 1 }],
+    [MILL, L.MONETARY_STANDARD, owe > own, { 1: 1, 2: 1 }, null],
+    [MILL, L.PUBLIC_SPENDING, rev > 0 && service > 0.15 * rev, { 0: 2, 2: -2 }, { 0: 1, 1: 1 }],
     [LG, L.ECONOMIC_SYSTEM, P.clout[n * NG + LG] >= 0.40 && lawOpenTech(ctx, n, L.ECONOMIC_SYSTEM, 3), { 3: 2 }, null],
     [LG, L.TARIFF, jobless > 0.10 && allImp > 0, { 0: -1, 2: 1 }, null],
     [LG, L.IMMIGRATION, jobless < 0.04, { 1: 1, 2: -1 }, null],

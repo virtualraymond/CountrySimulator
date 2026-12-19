@@ -8,7 +8,7 @@ import * as people from '../people.js';
 import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import { registerEvent, openCard } from '../events/cards.js';
-import { G, NG, NLG, L, MILL, SQ, EX, LG, GR, REF, CLS, EVENTS, DEFIANT, CAMPAIGN, LAW, clamp } from './consts.js';
+import { G, NG, NLG, L, MILL, SQ, LG, GR, REF, CLS, EVENTS, DEFIANT, CAMPAIGN, LAW, clamp } from './consts.js';
 import { lawInfo, lawRow, enact, retryWeek, lawOpen, addMemory, addUnrest, openWindow, clsOf } from './laws.js';
 import { stance } from './groups.js';
 import { capitalState, weeklyCost, newCampaign, stanceGains } from './campaigns.js';
@@ -125,7 +125,7 @@ registerEvent('L06', {
         const b = ln.bType === HOLDER.BUILDING ? world.buildings[ln.bId] : null;
         if (b && world.states.nation[b.state] === n && clsOf(tables, b) === CLS.FARM) ln.pausedUntil = week + EVENTS.MORATORIUM;
       }
-      addMemory(P, n, EX, -3, EVENTS.MEM_WEEKS, week, 'L06');
+      addMemory(P, n, MILL, -3, EVENTS.MEM_WEEKS, week, 'L06');
     } else seedLoans(ctx, n, farms, -1, 'L06');
   },
 });
@@ -253,7 +253,7 @@ export function defiant(ctx, pin, n, g) {
   reasonEvent(ctx, n, 'defiant', g, [{ factor: 'group', value: G[g] }]);
   if (g === MILL) P.mods.push({ nation: n, state: -1, field: 'investMult', cls: -1, mult: 0, until: week + DEFIANT.CAPITAL_STRIKE, code: 'capital_strike' });
   else if (g === SQ) P.boycott[n] = 1;
-  else if (g === EX) {
+  if ((g === MILL || g === SQ) && week >= P.bondRefuseUntil[n]) {
     P.bondRefuseUntil[n] = week + DEFIANT.RUN_WEEKS;
     P.mods.push({ nation: n, state: -1, field: 'premiumAdd', cls: -1, add: DEFIANT.RUN_PREMIUM, until: week + DEFIANT.RUN_WEEKS, code: 'run' });
   } else if (g === LG) {

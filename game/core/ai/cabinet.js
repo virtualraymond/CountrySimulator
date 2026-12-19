@@ -1,3 +1,4 @@
+import { relevant } from '../politics/elections.js';
 // Cabinet desk, P7a part (specs/P7-ai.md s.6 and R9): the crisis window, every week. (1) Crisis card: an AI nation
 // in a Panic (banks.panic = 1) with no card played (central.card = 0) plays the cheapest card, or its personality's
 // default when that costs at most 10% more (crisisCard { card }); Bullion's lend-then-suspend default plays `lend` and
@@ -257,7 +258,7 @@ function concedeStep(ctx, n, c) {
   let g = -1;
   for (let k = 0; k < NG; k++) {
     const cl = P.clout[n * NG + k];
-    if (o.st[k] < 0 && cl >= CLOUT.MARGINAL && !c.patron?.includes(k) && (g < 0 || cl > P.clout[n * NG + g])) g = k;
+    if (o.st[k] < 0 && relevant(P,n*NG+k) && !c.patron?.includes(k) && (g < 0 || cl > P.clout[n * NG + g])) g = k;
   }
   if (g < 0) return 1;
   const o2 = odds(world, tables, n, c.lg, c.target, { ...c, conceded: [g] });

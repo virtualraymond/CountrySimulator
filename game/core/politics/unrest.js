@@ -104,7 +104,7 @@ function stateShares(P, s, nP, w) {
  * addUnrest(P, s, d): a one-off event. |d| / 100 of every group of state s is pushed toward radical (d > 0) or loyal (d < 0)
  * at once (laws multiply nothing); turmoil, loyalists and the turmoil effects follow.
  */
-export function addUnrest(P, s, d) {
+export function addUnrest(P, s, d, fractions = null) {
   if (!P?.unrest || !d) return;
   const nS = P.unrest.length;
   if (!P.rad || P.rad.length % nS) ensureTurmoil(P, nS, P.lit0.length / nS);
@@ -113,7 +113,7 @@ export function addUnrest(P, s, d) {
   for (let p = 0; p < nP; p++) h += P.headsPrev[s * nP + p];
   for (let p = 0; p < nP; p++) {
     const g = s * nP + p, w = h > 0 ? P.headsPrev[g] / h : 1 / nP;
-    const [gain, lost] = pushGroup(P.rad, P.loy, g, x, toRad);
+    const [gain, lost] = pushGroup(P.rad, P.loy, g, x * (fractions?.[p] ?? 1), toRad);
     if (toRad) { P.evAcc[s * 4] += 100 * w * gain; P.evAcc[s * 4 + 3] += 100 * w * lost; }
     else { P.evAcc[s * 4 + 2] += 100 * w * gain; P.evAcc[s * 4 + 1] += 100 * w * lost; }
   }

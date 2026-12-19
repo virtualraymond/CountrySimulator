@@ -4,7 +4,7 @@
 // diplomacy.tradeShare / liveEmbargo). Internal names clout / approval show as Voice / Mood.
 //
 //   voice:<n>:<g>      Voice share: exact ledger by state (Σ_s weightS[s,g] ÷ Σ_s,g weightS = clout)
-//   mood:<n>:<g>       approval −10..+10: exact ledger of its nine parts (politics.parts) + the clamp; the mood word
+//   mood:<n>:<g>       approval −20..+20: exact ledger of its nine parts (politics.parts) + the clamp; the mood word
 //   wants:<n>:<g>      the group's top demand and its stances
 //   campaign:<n>       progress of the running campaign with its odds (s.6.1)
 //   enactsuccess:<n>   Success at the next checkpoint (pass + advance) by supporting group; enactstall:<n> Stall by opposing group
@@ -24,7 +24,7 @@ import { blocLed, genParts, leverageState, advantage } from '../../core/politics
 import { goodwillOf, tradeShare, liveEmbargo, relTargetOf } from '../../core/politics/diplomacy.js';
 import { EXPLAIN as MOVEMENT_EXPLAIN } from './movements.js';
 
-const PART_LABEL = { law: 'Laws in force (their stances)', custom: 'Long-standing laws they like', tax: 'Taxes', budget: 'Spending against need',
+const PART_LABEL = { law: 'Laws in force (their stances)', custom: 'Opposition and legitimacy', tax: 'Taxes', budget: 'Spending against need',
   works: 'Works programme and debt', cond: 'Living conditions (real wages, jobs, grain, profits)', phase: 'The credit cycle',
   memory: 'Remembered favours and grievances', orbit: 'In a Power Bloc',
   turmoil: 'Loyalists against radicals among their people (7.5 × the difference)' };
@@ -58,19 +58,19 @@ function voice(env, args, id) {
   if (tot > 0) for (let s = 0; s < nS; s++) if (w.states.nation[s] === n && P.weightS[s * NG + g] > 0) parts.push(line(`s_${sid(t, s)}`, `Backers in ${sname(t, s)}`, 'state', P.weightS[s * NG + g] / tot));
   const v = P.clout[n * NG + g];
   const lines = ledger(v, parts, { key: 'other', label: tot > 0 ? 'Set by a scenario' : 'No political weight yet: an even share', icon: 'info' });
-  const extra = [info('marginal', `Marginalized below ${Math.round(CLOUT.MARGINAL * 100)}%: cannot enact, strike or block`, 'warning', CLOUT.MARGINAL, { unit: 'pct' })];
+  const extra = [info('marginal', `Marginalized below 4%, influential again at 5%. Government and party members stay relevant.`, 'warning', CLOUT.MARGINAL, { unit: 'pct' })];
   return { id, title: `Clout: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'pct', value: v, sum: true, lines: [...lines, ...extra],
-    extraInfo: extra.length, hint: 'Weight = (people × franchise + 2 × spare income) × organisation, split by leaning; recomputed at month ends.',
+    extraInfo: extra.length, hint: 'Supporters contribute wealth and the last election’s voting strength. Clout is the national share of total strength.',
     links: [`mood:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
 }
 
-/** mood:n:g -> approval = clamp(Σ ten parts, −10, 10) (s.5.4); mood +1 at ≥ 4, −1 at ≤ −5, −2 at ≤ −8 with voice ≥ 15%. */
+/** mood:n:g -> approval = clamp(Σ ten parts, −20, 20) (s.5.4); mood +1 at ≥ 4, −1 at ≤ −5, −2 at ≤ −8 with voice ≥ 15%. */
 function mood(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]), g = groupOf(t, args[1]);
   needPol(w);
   const P = w.politics, k = n * NG + g, A = P.approval[k];
   const parts = PARTS.map((p, i) => line(p, PART_LABEL[p], PART_ICON[p], P.parts[k * PARTS.length + i]));
-  const lines = ledger(A, parts, { key: 'clamp', label: 'Kept within −10..+10 (or set by a scenario)', icon: 'lock' });
+  const lines = ledger(A, parts, { key: 'clamp', label: 'Kept within −20..+20 (or set by a scenario)', icon: 'lock' });
   const extra = [info('mood', `Approval: ${MOOD_WORD[P.mood[k]] ?? '?'} (happy ≥ ${APPROVAL.PLEASED}, unhappy ≤ −${-APPROVAL.ANGRY}, angry ≤ −${-APPROVAL.DEFIANT})`, 'ig', null, { word: true })];
   return { id, title: `Approval: ${gName(t, g)} in ${nname(t, n)}`, icon: 'ig', unit: 'qty', value: A, sum: true, lines: [...lines, ...extra],
     extraInfo: extra.length, hint: 'Recomputed at month ends.', links: [`voice:${nid(t, n)}:${G[g]}`, `wants:${nid(t, n)}:${G[g]}`] };
@@ -156,7 +156,7 @@ function enactstall(env, args, id) {
   for (const m of o.movS ?? []) parts.push(line(`mv_${m.id}`, `${m.name}: support ${PCT(m.value)} (it opposes this law, Activism over 25%)`, 'people', m.value));
   const lines = ledger(o.stall, parts, { key: 'rounding', label: 'Rounding', labelNeg: `Capped at ${PCT(CAMPAIGN.STALL_MAX)}`, icon: 'lock' });
   return { id, title: 'Stall chance', icon: 'warning', unit: 'pct', value: o.stall, sum: true, lines,
-    hint: `From opposing Interest Groups by approval; groups under ${PCT(CLOUT.MARGINAL)} clout do not count. ${CAMPAIGN.SETBACKS} setbacks fail the enactment; a concession halves one group, patronage silences one.`,
+    hint: `From opposing Interest Groups by approval; marginalized groups do not count. ${CAMPAIGN.SETBACKS} setbacks fail the enactment; a concession halves one group, patronage silences one.`,
     links: [`enactsuccess:${nid(t, n)}`, `campaign:${nid(t, n)}`] };
 }
 

@@ -58,7 +58,6 @@ export function archDials(tables, id) {
 export const TEMPER = Object.freeze({
   millmasters: Object.freeze({ H: 1.10, B: 0.90, C: 1.15, r: -0.005, repay: 0.015, worksOn: 0.07 }),
   squires: Object.freeze({ H: 0.90, B: 1.10, C: 0.85, r: 0, repay: 0.015, worksOn: 0.07 }),
-  exchange: Object.freeze({ H: 1.00, B: 1.20, C: 0.80, r: 0.005, repay: 0.020, worksOn: 0.07 }),
   leagues: Object.freeze({ H: 0.90, B: 0.80, C: 1.10, r: -0.005, repay: 0.015, worksOn: 0.065 }),
   grange: Object.freeze({ H: 1.00, B: 1.00, C: 1.10, r: -0.005, repay: 0.015, worksOn: 0.07 }),
   reform_clubs: Object.freeze({ H: 1.20, B: 1.00, C: 1.00, r: 0, repay: 0.015, worksOn: 0.07 }),

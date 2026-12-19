@@ -68,13 +68,13 @@ test('s.6 crisis cards (D 300,000, capital 7,000, loss12 7,000): hole 11,800; gr
   assert.equal(pickCard(lolr, ['fail', 'bailout', 'lend'], 'fail'), 'lend');
 });
 
-test('s.2 dials: Bullion under the Exchange at once (R20): B = 1.6 x 1.2 = 1.92; rate shift clamped to +-1 point', () => {
+test('s.2 dials: Bullion under Industrialists uses the industrial temperament', () => {
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836, fiscal: false });
   const w = sim.world;
   w.ai.arch[0] = ARCH_IDS.indexOf('bullion_state');
-  w.ai.lead[0] = T5.interest_groups.index.get('exchange');
+  w.ai.lead[0] = T5.interest_groups.index.get('millmasters');
   const d = dialsOf(w, T5, 0);
-  near(d.B, 1.92); near(d.r, 0.01); near(d.repay, 0.02); near(d.C, 0.1 * 0.8);
+  near(d.B, 1.44); near(d.r, 0); near(d.repay, 0.015); near(d.C, 0.1 * 1.15);
   assert.equal(d.crisis, 'lend_then_suspend');
   w.ai.lead[0] = -1;
   const g = dialsOf(w, T5, 0);
@@ -87,11 +87,12 @@ test('s.2 dials: Bullion under the Exchange at once (R20): B = 1.6 x 1.2 = 1.92;
   assert.equal(ARCH_IDS[w.ai.arch[1]], 'granary_crown');
 });
 
-test('s.4.2 Treasury desk: set_repay { 0.015, keep 20.8 weeks } once; repay_now { cash - hi } after 13 weeks in surplus', () => {
+test('s.4.2 Treasury desk: set_repay { 0.015, Industrialist cabinet, keep 18.72 weeks } once; repay_now { cash - hi } after 13 weeks in surplus', () => {
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836, fiscal: true });
   const w = sim.world;
   if (!w.fiscal) return;                                     // P5-budget not built: the desk issues nothing (gated)
   w.ai.arch[0] = ARCH_IDS.indexOf('bullion_state');
+  w.ai.lead[0] = T5.interest_groups.index.get("millmasters"); // B = 1.6 × 0.9
   w.ai.override.spend = { 0: 1000 };
   w.nations.treasury[0] = 80000;
   w.nations.debt[0] = 20000;
@@ -102,15 +103,15 @@ test('s.4.2 Treasury desk: set_repay { 0.015, keep 20.8 weeks } once; repay_now 
     w.week = k;
     treasury.run(ctx, 0, dialsOf(w, T5, 0));
   }
-  assert.equal(w.ai.bandLo[0], 20800);
-  assert.equal(w.ai.bandHi[0], 41600);
+  near(w.ai.bandLo[0], 18720);
+  near(w.ai.bandHi[0], 37440);
   const repay = sent.filter((c) => c.kind === 'set_repay');
   assert.equal(repay.length, 1);
-  assert.deepEqual(repay[0].args, { pace: 0.015, keep: 13 * 1.6 });
+  assert.deepEqual(repay[0].args, { pace: 0.015, keep: 13 * (1.6 * 0.9) });
   assert.equal(repay[0].src, 'ai');
   const now = sent.filter((c) => c.kind === 'repay_now');
   assert.equal(now.length, 1);                                // week 12: the 13th week in surplus
-  near(now[0].args.amount, 80000 - 41600);
+  near(now[0].args.amount, 80000 - 37440);
   assert.equal(w.ai.surplusWeeks[0], 0);
   assert.equal(w.ai.lastStep[0], 12);
 });

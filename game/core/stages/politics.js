@@ -8,7 +8,7 @@ import * as people from '../people.js';
 import { NG, NLG, L, CLS, NCLS, LEADER, FX, PHASE, PARTS, WAGE_TARGET } from '../politics/consts.js';
 import { gather, profInfo } from '../politics/inputs.js';
 import { lawInfo, initLaws, syncMirrors, applyFx, runBuyout, addMemory, openWindow, expire, classMap, privateOf } from '../politics/laws.js';
-import { computeLean, computeClout, computeApproval, updateMoods, moodOutputs, topDemands, drawLeaders, temperament,
+import { computeClout, computeApproval, updateMoods, moodOutputs, topDemands, drawLeaders, temperament,
   calcWants } from '../politics/groups.js';
 import { runCampaigns, checkPromises, budgetAct } from '../politics/campaigns.js';
 import { runImpositions } from '../politics/imposition.js';
@@ -65,7 +65,7 @@ export function initPolitics(world, tables) {
     researchMult: f64(nN, 1), campaignCostMult: f64(nN, 1), stateTaxMult: f64(nS, 1), bondRefuseUntil: new Int32Array(nN),
     moodOut: f64(nN * 4, 1), moodOffer: f64(nN * 4, 1), weekOutput: f64(nN), spent: f64(nN),
     campaign: Array(nN).fill(null), promises: [], memory: [], stanceMods: [], orgMods: [], orgMult: [], enactFired: [], mods: [], unrestAdds: [], priceCap: [],
-    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null), lawLayout: 3, igLayout: 2,   // saves/migrations.js remapLaws19Dec, remapGroups19Dec
+    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null), lawLayout: 3, igLayout: 3,   // saves/migrations.js remapLaws19Dec, remapGroups19Dec
     rev: new Int8Array(nN), revCool: new Int32Array(nN), boycott: new Uint8Array(nN), defiantCool: new Int32Array(nN * NG),
     grainRing: f64(nS * 60), grainPos: 0, grainYear: f64(nN * 4), grainN: 0, rwYear: f64(nN * nP * 4), rwN: 0,
     rwHist: f64(nS * 4, 1), profRing: f64(nN * 24), worksRing: f64(nN * 12), months: 0,
@@ -87,7 +87,7 @@ export function initPolitics(world, tables) {
   P.lit0.set(pin.lit); P.city0.set(pin.city);
   if (world.banks?.phase) for (let n = 0; n < nN; n++) P.prevPhase[n] = world.banks.phase[n];
   if (world.continent?.crisis) P.prevCrisisWeek = world.continent.crisis.lastWeek;
-  for (let n = 0; n < nN; n++) { computeLean(ctx, pin, n); P.weekOutput[n] = pin.weekOutput[n]; }
+  for (let n = 0; n < nN; n++) { P.weekOutput[n] = pin.weekOutput[n]; }
   computeClout(ctx, pin);
   applyFx(world, P);
   composeOut(world, tables);
@@ -157,7 +157,7 @@ function yearly(ctx, pin) {
   }
   P.grainN = Math.min(4, P.grainN + 1);
   P.rwN = Math.min(4, P.rwN + 1);
-  for (let n = 0; n < nN; n++) { computeLean(ctx, pin, n); calcWants(ctx, pin, n); drawLeaders(ctx, pin, n, false); }
+  for (let n = 0; n < nN; n++) { calcWants(ctx, pin, n); drawLeaders(ctx, pin, n, false); }
 }
 
 /** pushRings(ctx, pin, w): month-end rings (grain price, League real wage, nation profit, works profit). */
@@ -200,9 +200,9 @@ export function runPolitics(ctx) {
   if (!P.started) {               // P4-population's init runs after this package's: literacy and city share at the first month end
     P.lit0.set(pin.lit); P.city0.set(pin.city);
   }
-  if (!P.started || P.leanNow) { for (let n = 0; n < nN; n++) computeLean(ctx, pin, n); P.leanNow = 0; }   // leanNow: a save given new groups
-  computeClout(ctx, pin);
+  P.leanNow = 0;
   if (!P.started) { for (let n = 0; n < nN; n++) drawLeaders(ctx, pin, n, true); P.started = 1; }
+  computeClout(ctx, pin);
   if (!P.lawPM) { for (let n = 0; n < nN; n++) lawMethods(ctx, n); P.lawPM = 1; }   // the start laws' method gates (V3 disallowing_laws); older saves once
   principleMethods(ctx);   // Trade League principle methods take the place of the ones they replace while held, and give way when not (V3 replacement_if_valid)
   // 5. year end
@@ -298,7 +298,7 @@ registerHooks({
     for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n) addUnrest(P, s, 10);
     const cb = P.lawRows.central, fb = P.lawRows.free;
     if (cb >= 0) {
-      P.stanceMods.push({ nation: n, group: 2, step: cb, add: 1, until: week + 520, code: 'bank_failure' });
+      P.stanceMods.push({ nation: n, group: 0, step: cb, add: 1, until: week + 520, code: 'bank_failure' });
       P.stanceMods.push({ nation: n, group: 3, step: cb, add: 1, until: week + 260, code: 'bank_failure' });
       P.stanceMods.push({ nation: n, group: 5, step: cb, add: 1, until: week + 260, code: 'bank_failure' });
     }

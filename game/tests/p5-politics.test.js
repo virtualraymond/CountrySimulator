@@ -7,7 +7,7 @@ import { createSim } from '../core/tick.js';
 import { HOOKS } from '../core/hooks.js';
 import { NG, NLG, L, G, NCLS } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
-import { computeClout, computeLean, v3Weight } from '../core/politics/groups.js';
+import { wealthStrength, computeClout, computeLean, v3Weight } from '../core/politics/groups.js';
 import { odds, outlook, newCampaign, runCampaigns } from '../core/politics/campaigns.js';
 import { updateUnrest } from '../core/politics/unrest.js';
 import { lawInfo, lawRow, openWindow, enact, applyFx } from '../core/politics/laws.js';
@@ -75,8 +75,9 @@ function fixGroups(P, key, n, vals) {
 test('enactment odds (V3 checkpoints): pass 0.05 + 0.25 x support 0.6 = 0.2, advance 0.4, stall 0.1 x 0.5 = 0.05; a window halves the 14-week interval', () => {
   const sim = fresh(), { world, tables } = sim, P = world.politics;
   P.leader[A * NG + 0] = 0;                                   // Ironmaster: no free-trade shift on the Millmasters
+  P.legitimacy[A] = 60; // Contested government, no speed modifier.
   // Free Trade -> Mercantilism (V3 ideology stances): Landowners +2 (strength 1) support, Industrialists -1 oppose, the rest 0
-  fixGroups(P, 'clout', A, [0.1, 0.6, 0, 0.2, 0, 0.1, 0, 0, 0]);
+  fixGroups(P, 'clout', A, [0.1, 0.6, 0, 0.2, 0, 0.1, 0, 0]);
   fixGroups(P, 'approval', A, new Array(NG).fill(0));
   const c = newCampaign(world, A, L.TARIFF, 1);
   const o = odds(world, tables, A, L.TARIFF, 1, c);
@@ -92,8 +93,9 @@ test('enactment odds (V3 checkpoints): pass 0.05 + 0.25 x support 0.6 = 0.2, adv
 test('enactment run: a checkpoint every 14 paid weeks; three setbacks fail it and lock the group 104 weeks; stopping after a checkpoint locks it too', () => {
   const sim = fresh(), { world, tables } = sim, P = world.politics;
   P.leader[A * NG + 0] = 0;
+  P.legitimacy[A] = 60; // Contested government, no speed modifier.
   // Free Trade -> Mercantilism (V3 ideology stances): Landowners +2 (strength 1) support, Industrialists -1 oppose, the rest 0
-  fixGroups(P, 'clout', A, [0.1, 0.6, 0, 0.2, 0, 0.1, 0, 0, 0]);
+  fixGroups(P, 'clout', A, [0.1, 0.6, 0, 0.2, 0, 0.1, 0, 0]);
   fixGroups(P, 'approval', A, new Array(NG).fill(0));
   const ctx = ctxOf(sim, { rng: { stream: () => ({ next: () => 0.62 }) } });   // 0.62: between pass + advance (0.6) and + stall (0.65)
   const pin = { weekOutput: new Float64Array(world.dims.nNations) };
@@ -111,7 +113,7 @@ test('enactment run: a checkpoint every 14 paid weeks; three setbacks fail it an
   assert.equal(P.campaign[A], null); assert.equal(P.lockUntil[A * lawInfo(T5).nL + lawRow(lawInfo(T5), L.TARIFF, 1)], world.week + 104);
 });
 
-test('clout worked example (s.5.2): Property franchise 19.642 / 29.068 / 10.381 / 1.331 %, V3 groups 4.245 / 8.988 / 8.807 %; Broad: Leagues 14.466, Squires 27.448', () => {
+test('Wealth Voting excludes level 10, Universal Suffrage enfranchises the same supporters at the election', () => {
   const sim = fresh(), { world, tables } = sim, P = world.politics;
   const ctx = ctxOf(sim);
   enact(ctx, A, L.FRANCHISE, 1, 'set'); enact(ctx, A, L.COMBINATION, 1, 'set'); enact(ctx, A, L.PRESS, 2, 'set');
@@ -136,16 +138,26 @@ test('clout worked example (s.5.2): Property franchise 19.642 / 29.068 / 10.381 
   for (let n = 0; n < world.dims.nNations; n++) computeLean(ctx, pin, n);
   computeClout(ctx, pin);
   const c = (g) => P.clout[A * NG + G.indexOf(g)];
-  near(c('millmasters'), 0.19642, 1e-4); near(c('squires'), 0.29068, 1e-4); near(c('leagues'), 0.10381, 1e-4); near(c('reform_clubs'), 0.01331, 1e-4);
-  near(c('petty_bourgeoisie'), 0.04245, 1e-4); near(c('armed_forces'), 0.08988, 1e-4); near(c('devout'), 0.08807, 1e-4);
-  
-  let t = 0; for (let g = 0; g < NG; g++) t += P.clout[A * NG + g];
-  near(t, 1, 1e-12);
-  enact(ctx, A, L.FRANCHISE, 2, 'set');
-  pin = run();
-  computeClout(ctx, pin);
-  near(c('leagues'), 0.14466, 1e-4); near(c('squires'), 0.27448, 1e-4);
-  
+  const first = c('leagues');
+  // This fixture has no technology table. Give the Liberal Party its Empiricism unlock.
+  ctx.tables = {...tables,techs:{rows:[{id:'S-PT1'}],index:new Map([['S-PT1',0]])}};
+  world.nations.tech = new Uint8Array(world.dims.nNations).fill(1);
+  const total = () => P.clout.slice(A*NG,(A+1)*NG).reduce((x,y)=>x+y,0);
+  near(total(),1);
+  near(P.lean.slice((A*nP+pid('hands'))*NG,(A*nP+pid('hands')+1)*NG).reduce((x,y)=>x+y,0),31);
+  world.week = P.election[A]; computeClout(ctx,pin);
+  assert.equal(P.votes.slice(A*NG,(A+1)*NG).reduce((x,y)=>x+y,0),0);
+  enact(ctx,A,L.FRANCHISE,0,'set'); computeClout(ctx,pin);
+  assert.equal(P.election[A],-1);
+  enact(ctx,A,L.FRANCHISE,2,'set'); computeClout(ctx,pin);
+  const election = P.election[A];
+  assert.equal(election,world.week+26);
+  world.week = election; computeClout(ctx,pin);
+  near(P.votes.slice(A*NG,(A+1)*NG).reduce((x,y)=>x+y,0),1);
+  assert.ok(P.elected[A*NG+G.indexOf('leagues')] > 0);
+  assert.notEqual(c('leagues'),first);
+  assert.equal(P.election[A],election+208);
+  near(total(),1);
 });
 
 test('unrest step (radicals and loyalists): fired workers turn a tenth radical x relief x the law multiplier; Censorship x0.6', () => {
@@ -218,18 +230,18 @@ test('V3 pop weights (common/interest_groups pop_weight): peasants, shopkeepers,
   assert.deepEqual(v3Weight('farmers', 10, 0.2, true, true, false), [0, 43.75, 0, 300, 0, 55, 25, 22]);   // Homesteading
 });
 
-test('old saves: six-group politics arrays gain Petite Bourgeoisie, Armed Forces and Devout (empty) at indices 6-8', async () => {
+test('six-group saves preserve clout and transfer the former financial group to Industrialists', async () => {
   const { remapGroups19Dec } = await import('../saves/migrations.js');
   const nN = 2, nS = 3, nP = 2, nL = 4, seq = (C, k) => C.from({ length: k }, (_, i) => i + 1);
   const P = { clout: seq(Float64Array, nN * 6), leader: seq(Uint8Array, nN * 6), demand: seq(Int16Array, nN * 6),
     calc: seq(Int8Array, nN * 6 * nL), weightS: seq(Float64Array, nS * 6), lean: seq(Float64Array, nN * nP * 6), trig: { L07: seq(Uint8Array, nN * 6) } };
   const world = { dims: { nNations: nN, nStates: nS }, politics: P };
   assert.deepEqual(remapGroups19Dec(world), ['politics.groups']);
-  assert.deepEqual([...P.clout], [1, 2, 3, 4, 5, 6, 0, 0, 0, 7, 8, 9, 10, 11, 12, 0, 0, 0]);
-  assert.deepEqual([...P.leader.slice(6, 9)], [255, 255, 255]); assert.deepEqual([...P.demand.slice(15)], [-1, -1, -1]);
-  assert.equal(P.calc.length, nN * 9 * nL); assert.equal(P.calc[9 * nL], 6 * nL + 1); assert.equal(P.calc[6 * nL], 127);
-  assert.equal(P.weightS.length, nS * 9); assert.equal(P.weightS[9], 7); assert.equal(P.lean.length, nN * nP * 9); assert.equal(P.lean[9], 7);
-  assert.equal(P.trig.L07.length, nN * 9); assert.equal(P.igLayout, 2); assert.equal(P.leanNow, 1);
+  assert.deepEqual([...P.clout], [4,2,0,4,5,6,0,0,16,8,0,10,11,12,0,0]);
+  assert.equal(P.leader[2],255); assert.equal(P.demand[15],-1);
+  assert.equal(P.calc.length,nN*8*nL); assert.equal(P.calc[8*nL],6*nL+1); assert.equal(P.calc[6*nL],127);
+  assert.equal(P.weightS.length,nS*8); assert.equal(P.weightS[8],16); assert.equal(P.lean.length,nN*nP*8); assert.equal(P.lean[8],16);
+  assert.equal(P.trig.L07.length,nN*8); assert.equal(P.igLayout,3); assert.equal(P.leanNow,1);
   assert.deepEqual(remapGroups19Dec(world), []);
 });
 
@@ -243,4 +255,69 @@ test('Laissez-Faire cuts government loan interest 25% on new bonds (V3 country_l
   assert.equal(loanRateMult(world, 1), 1);
   assert.equal(loanRateMult({}, 0), 1);
   assert.ok(Math.abs(bondRate(0.04, 0.02, loanRateMult(world, 0)) - 0.045) < 1e-12);
+});
+
+test('Political strength follows the wealth brackets through level 99',()=>{
+  assert.deepEqual([1,10,19.9,20,49,50,99].map(wealthStrength),[.03,.75,15,18,250,275,1500]);
+});
+
+test('Debt at 70% of annual output costs both owner groups two approval and only one banking premium', async () => {
+  const { computeApproval, moodOutputs } = await import('../core/politics/groups.js');
+  const { MILL, SQ, PARTS, MOOD } = await import('../core/politics/consts.js');
+  const ctx = ctxOf(fresh()), { world } = ctx, P = world.politics, pin = gather(ctx);
+  computeClout(ctx,pin);
+  world.nations.outputYear[A] = 100;
+  world.nations.debt[A] = 50;
+  computeApproval(ctx,pin,A);
+  const before = P.parts.slice();
+  world.nations.debt[A] = 70;
+  computeApproval(ctx,pin,A);
+  for (let g=0;g<NG;g++) {
+    const i = (A*NG+g)*PARTS.length+PARTS.indexOf('works');
+    near(P.parts[i]-before[i],g===MILL || g===SQ ? -2 : 0);
+  }
+  for (const g of [MILL,SQ]) { P.mood[A*NG+g] = -1; P.rank[A*NG+g] = 2; }
+  moodOutputs(ctx,pin,A);
+  near(P.premiumAdd[A],MOOD.EX_ANGRY_PREMIUM);
+});
+
+test('Party coalitions cannot split, one free reform after voting, then dismissed supporters radicalize', async () => {
+  const { politicalRank, reform, electionStep, updateGovernment } = await import('../core/politics/elections.js');
+  const { interestModel, interestsHtml, splitGov } = await import('../ui/screens/interests.js');
+  const { COMMANDS } = await import('../core/politics/commands.js');
+  assert.deepEqual([politicalRank(0,.045),politicalRank(1,.045),politicalRank(1,.19),politicalRank(2,.19)], [0,1,1,2]);
+  const ctx = ctxOf(fresh()), { world } = ctx, P = world.politics;
+  world.setup = {...world.setup,player:A};
+  P.law[A*NLG+L.FRANCHISE] = 2;
+  P.rank.fill(1); P.cabinet[A] = 1; P.ruling[A] = 0;
+  P.leader.fill(0); P.supporters.fill(.1);
+  const votes = new Float64Array(P.clout.length);
+  votes[A*NG+1] = 100;
+  electionStep(ctx,A,votes);
+  const incumbent = P.cabinet[A];
+  world.week = P.election[A];
+  updateGovernment(ctx,A,electionStep(ctx,A,votes));
+  assert.equal(P.cabinet[A],incumbent);
+  assert.equal(P.votes[A*NG+1],1);
+  assert.equal(reform(ctx,A,2),false);
+  const before = P.rad.slice();
+  const mask = (1<<1)|(1<<6)|(P.party[A*NG+2] === P.party[A*NG+1] ? 4 : 0);
+  COMMANDS.reform_government(ctx,{nation:T5.nations.rows[A].id,args:{mask}});
+  assert.equal(P.cabinet[A],mask);
+  assert.deepEqual(P.rad,before);
+  const model = interestModel(T5,{week:world.week,arrays:{...P,voice:P.clout}},A);
+  assert.ok(splitGov(model).gov.some(c=>c.id==='squires'));
+  assert.match(interestsHtml(model,A),/Conservative Party/);
+  assert.match(interestsHtml(model,A),/Reform Government/);
+  assert.equal(reform(ctx,A,incumbent),true);
+  assert.ok(P.rad.some((v,i)=>v>before[i]));
+});
+
+test('Nine-group save keeps Devout distinct from old bondholders and migrates financial memories',async()=>{
+  const {remapGroups19Dec} = await import('../saves/migrations.js');
+  const P = {igLayout:2,clout:Float64Array.from([.1,.1,.2,.1,.1,.1,.1,.1,.1]),ruling:[8],memory:[{group:2}]};
+  const world = {dims:{nNations:1,nStates:1},politics:P};
+  remapGroups19Dec(world);
+  near(P.clout[0],.3); near(P.clout[2],.1); assert.equal(P.memory[0].group,0);
+  assert.equal(P.ruling[0],2); assert.equal(P.cabinet[0],4);
 });

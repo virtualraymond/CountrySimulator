@@ -1,15 +1,5 @@
-// Interests (P9 U8; specs/P9-screens.md s.8 T15, design ui_screens.md s.11), politics "government" layout (Victoria 3's
-// Government tab, design/v3-reference 8): two panes. Government: the head of state with the group leading the government,
-// the government's clout and the nation's radicals and loyalists, then the ruling group and the groups content with you,
-// and the laws the ruling group wants (each opens its law group). Opposition: parliament, then the groups against you
-// (by Mood); marginal ones (voice under 5%, CLOUT.MARGINAL) folded at the foot.
-// A row: enamel medallion (ig-<id>), name, Mood word (P5 `mood` NI, −2..+1) and what it does to the economy now
-// (P5-politics s.5.5, in words), the laws in force they feel most strongly about, Voice % with its bar (P5 `voice` NI),
-// the leader's portrait (pt-<id>). The chevron opens the details: story and backers, wants, stance on every law group,
-// members by profession (pf-<id>; heads in your states × the table leanings). Fields read with ?. (R8).
-//
-// Pure builders (Node-testable): interestModel(tables, snap, me, statik), interestsHtml(model, me, { open }), moodOf(v).
-
+// Government, elections and opposition. Reform a coalition as a single order.
+import { PARTIES, blocMask, legitimacy, relevant } from '../../core/politics/elections.js';
 import { esc } from '../kit/html.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { icon, iconTier } from '../kit/icons.js';
@@ -17,7 +7,7 @@ import { notYet, chip, value, lockChip } from '../kit/chips.js';
 import { pctBar } from '../kit/bar.js';
 import { tone } from '../kit/tone.js';
 import { num, pct, kHeads } from '../kit/fmt.js';
-import { G as IG_ORDER, CLOUT } from '../../core/politics/consts.js';
+import { G as IG_ORDER, CLOUT, NLG, L } from '../../core/politics/consts.js';
 import { lawModel, lawArt, igMedal, stanceMark, POLITICS_CSS, ensureStyle, applyBanners } from './laws.js';
 
 export const id = 'interests';
@@ -32,7 +22,8 @@ const glyph = (g, label, colourVar = null, size = 16) =>
  * Mood words (R9 table: Hostile · Angry · Uneasy · Content · Pleased) for politics.mood (−2 defiant, −1 angry,
  * 0 content, +1 pleased). "Uneasy" needs the approval score, which the snapshot does not carry yet.
  */
-export function moodOf(v) {
+export function moodOf(v, approval) {
+  if (approval >= 10) return { k:'pleased', word:'Loyal', kind:'pos', icon:'check', face:'☺' };
   if (!Number.isFinite(v)) return null;
   if (v <= -2) return { k: 'hostile', word: 'Angry', kind: 'neg', icon: 'warning', face: '😠' };
   if (v === -1) return { k: 'angry', word: 'Unhappy', kind: 'neg', icon: 'cross', face: '☹' };
@@ -42,12 +33,11 @@ export function moodOf(v) {
 
 /** What a mood does now (P5-politics s.5.5; strength grows with voice up to 25%). Words only: the numbers are P5's. */
 export const MOOD_EFFECT = Object.freeze({
-  millmasters: { pleased: 'private investment up (to +30%)', angry: 'private investment down (to −50%); lockouts possible' },
-  squires: { pleased: 'farm output up (to +5%)', angry: 'farm taxes collected down (to −15%)' },
-  exchange: { pleased: 'bank confidence up (to +5)', angry: 'bank confidence down (to −10); bonds cost more (to +1 point)' },
-  leagues: { pleased: 'works and mine output up (to +3%)', angry: 'strikes start sooner' },
-  grange: { pleased: 'farm output up (to +4%)', angry: 'grain held back from market (to −10%)' },
-  reform_clubs: { pleased: 'research up (to +8%)', angry: 'turmoil rises faster (to +20%)' },
+  millmasters: { pleased: 'private investment and bank confidence rise', angry: 'private investment falls, credit tightens' },
+  squires: { pleased: 'farm output and bank confidence rise', angry: 'farm taxes fall, credit tightens' },
+  leagues: { pleased: 'works and mine output rise', angry: 'strikes start sooner' },
+  grange: { pleased: 'farm output rises', angry: 'grain held back from market' },
+  reform_clubs: { pleased: 'research accelerates', angry: 'turmoil rises faster' },
   petty_bourgeoisie: { pleased: 'backs the laws it wants harder (support x1.25)', angry: 'stalls the laws it opposes harder' },
   armed_forces: { pleased: 'backs the laws it wants harder (support x1.25)', angry: 'stalls the laws it opposes harder' },
   devout: { pleased: 'backs the laws it wants harder (support x1.25)', angry: 'stalls the laws it opposes harder' },
@@ -90,6 +80,8 @@ export function interestModel(tables, snap, me = 0, statik = null) {
   const hasVoice = !!voice && voice.length >= (me + 1) * nI;
   const hasMood = !!mood && mood.length >= (me + 1) * nI;
   const lm = lawModel(tables, snap, me);
+  const a = snap?.arrays;
+  const parliament = a?.cabinet && a.party && a.law && a.voice ? { ...a, clout:a.voice } : null;
   const cards = rows.map((r, g) => {
     const v = hasVoice ? voice[me * nI + g] : undefined;
     const laws = lm.groups.map((gr, lg) => {
@@ -100,13 +92,14 @@ export function interestModel(tables, snap, me = 0, statik = null) {
     });
     return {
       id: r.id, name: r.name ?? r.id, short: r.short ?? '', story: r.story ?? '', backers: r.backers ?? '', row: r,
-      voice: v, mood: hasMood ? mood[me * nI + g] : undefined, marginal: Number.isFinite(v) && v < MARGINAL,
+      voice: v, mood: hasMood ? mood[me * nI + g] : undefined, rank: a?.rank?.[me*nI+g], party: a?.party?.[me*nI+g], approval: a?.approval?.[me*nI+g],
+      marginal: parliament ? !relevant(parliament,me*nI+g) : Number.isFinite(v) && v < MARGINAL,
       laws, members: membersOf(tables, snap, statik, me, r, leanYrs),
     };
   });
   const rl = snap?.arrays?.ruling;
   const ruling = rl && rl.length > me && rl[me] >= 0 && rl[me] < nI ? rl[me] : -1;
-  return { cards, hasVoice, hasMood, hasLaw: lm.hasLaw, ruling, ...turmoilOf(snap, statik, me) };
+  return { cards, parliament, me, week:snap?.week ?? 0, hasVoice, hasMood, hasLaw: lm.hasLaw, ruling, ...turmoilOf(snap, statik, me) };
 }
 
 /** turmoilOf(snap, statik, me) -> { rad, loy }: people in your states who are radical / loyalist (heads as pHead), null when unknown. Pure. */
@@ -133,13 +126,15 @@ export function splitGov(model, sort = null) {
   const lead = model.ruling >= 0 ? model.cards[model.ruling] : null;
   const rest = model.cards.filter((c) => c !== lead);
   const main = rest.filter((c) => !c.marginal);
-  const sup = model.hasMood ? main.filter((c) => (c.mood ?? 0) >= 0) : [];
-  const opp = model.hasMood ? main.filter((c) => (c.mood ?? 0) < 0) : main;
+  const mask = model.parliament?.cabinet[model.me];
+  const inside = c => mask & (1 << model.cards.indexOf(c));
+  const sup = mask ? main.filter(inside) : model.hasMood ? main.filter((c) => (c.mood ?? 0) >= 0) : [];
+  const opp = mask ? main.filter(c => !inside(c)) : model.hasMood ? main.filter((c) => (c.mood ?? 0) < 0) : main;
   return { lead, gov: (lead ? [lead] : []).concat(ord(sup)), opp: ord(opp), marg: ord(rest.filter((c) => c.marginal)) };
 }
 
 function moodHtml(c, me, g) {
-  const m = moodOf(c.mood);
+  const m = moodOf(c.mood,c.approval);
   if (!m) return notYet();
   return m.kind === 'neutral'
     ? `<span class="chip tn tn-neutral ig-mood" data-explain="mood:${me}:${g}">${m.icon ? icon(m.icon) : ''}${m.word}</span>`
@@ -147,12 +142,12 @@ function moodHtml(c, me, g) {
 }
 
 function effHtml(c) {
-  const m = moodOf(c.mood);
+  const m = moodOf(c.mood,c.approval);
   if (!m) return '';
   if (m.k === 'pleased' || m.k === 'angry' || m.k === 'hostile') {
     return `<span class="ig-eff">${icon(m.kind === 'pos' ? 'check' : 'warning', { size: 13 })}${esc(m.word)}: ${esc(MOOD_EFFECT[c.id]?.[m.k === 'pleased' ? 'pleased' : 'angry'] ?? '')}${m.k === 'hostile' ? '; may act against you (defiant)' : ''}</span>`;
   }
-  return `<span class="ig-eff ig-dim">${icon('info', { size: 13 })}Happy: no effect on the economy now.</span>`;
+  return `<span class="ig-eff ig-dim">${icon('info', { size: 13 })}Neutral · No active economic effect.</span>`;
 }
 
 /** The laws in force an Interest feels most strongly about (V3 trait / want icons). */
@@ -244,11 +239,11 @@ let trendWeek = -99, trendBusy = false, voiceYrs = null, leanYrs = null;   // vo
 
 function card(c, me, g, model, open) {
   const isOpen = open?.has?.(c.id);
-  const marg = (c.marginal ? chip('warn', 'Marginalized: cannot enact', { icon: 'warning' }) : '')
+  const marg = (c.rank === 2 ? chip('pos','Powerful') : '') + (c.marginal ? chip('warn', 'Marginalized: cannot enact', { icon: 'warning' }) : '')
     + (g === model.ruling ? chip('pos', 'Leads the government', { icon: 'crown' }) : '');
   return `<article class="ig-card${c.marginal ? ' marginal' : ''}" style="--igc:var(--ig-${esc(c.id)})" data-ig="${esc(c.id)}">`
     + `<div class="ig-row" data-ig-x="${esc(c.id)}">${igMedal(c.row ?? { id: c.id, name: c.name }, 54)}`
-    + `<div class="ig-main"><h3>${esc(c.name)}</h3>${lawIcons(c)}<div class="ig-sub">${moodHtml(c, me, g)} ${marg}</div>${effHtml(c)}</div>`
+    + `<div class="ig-main"><h3>${esc(c.name)}</h3><small>${c.party >= 0 ? PARTIES[c.party]+' Party · ' : ''}${Number.isFinite(c.approval) ? 'Approval '+c.approval.toFixed(1) : ''}</small>${lawIcons(c)}<div class="ig-sub">${moodHtml(c, me, g)} ${marg}</div>${effHtml(c)}</div>`
     + `<div class="ig-voice"><span class="ig-vlab">${icon('ig', { size: 13 })}Clout</span>${value(c.voice, 'pct', { icon: null, explain: `voice:${me}:${g}` })}`
     + `${Number.isFinite(c.voice) ? pctBar(c.voice, { max: 0.5, marks: [MARGINAL] }) : ''}${trendHtml(voiceTrend(trends[g]))}</div>`
     + `<button type="button" class="ig-x${isOpen ? ' on' : ''}" data-ig-x="${esc(c.id)}" aria-expanded="${!!isOpen}" aria-controls="ig-more-${esc(c.id)}" title="details">${isOpen ? '▾' : '▸'}</button>`
@@ -332,27 +327,61 @@ const IG_SORT = { name: (c) => c.name, voice: (c) => c.voice, mood: (c) => c.moo
 let igSort = { key: null, dir: -1 };   // the sort strip, kept for the session
 const sortStrip = (sort) => `<p class="ig-sortbar"><span class="ig-dim">Sort</span>${[['voice', 'Clout'], ['mood', 'Mood'], ['name', 'Name']].map(([k, l]) => `<button type="button" class="sm" ${sortAttrs('interests', k, sort, l)}>${l}${sortMark(sort, k)}</button>`).join('')}</p>`;
 
+let proposal = null;
+export function coalitionHtml(model) {
+  const {parliament:P,me:n,week,cards} = model;
+  if (!P) return '';
+  const current = P.cabinet[n], mask = proposal ?? current, due = P.election[n];
+  const points = legitimacy(P,n,mask);
+  const impact = points >= 90 ? 'Righteous · Enactment speed +25%' : points >= 75 ? 'Legitimate' :
+    points >= 50 ? 'Contested · Opposition approval −1' : points >= 25 ?
+      'Unacceptable · Enactment speed −25% · Opposition approval −2' : 'Illegitimate · Opposition approval −3';
+  const time = due < 0 ? (P.law[n*NLG+L.FRANCHISE] ? 'Campaign begins at month end' : 'Autocracy · No elections')
+    : (P.campaigning[n] ? 'Campaign underway' : 'Next election')+' · '+Math.max(0,due-week)+' weeks to vote';
+  const free = P.freeReform[n] > week;
+  let seen = 0, rows = '';
+  for (let g=0;g<cards.length;g++) {
+    if (cards[g].marginal || (seen & (1<<g))) continue;
+    const bloc = blocMask(P,n,g), inOffice = !!(mask & bloc), id = cards[g].party;
+    seen |= bloc;
+    let votes = 0;
+    const names = cards.filter((c,i) => {
+      if (!(bloc & (1<<i))) return false;
+      votes += P.votes[n*cards.length+i]; return true;
+    }).map(c=>c.name).join(', ');
+    const label = id >= 0 ? PARTIES[id]+' Party' : names;
+    const result = id < 0 ? '' : (P.campaigning[n] ? ' · Momentum ×'+P.momentum[n*cards.length+g].toFixed(2) : ' · '+pct(votes)+' votes');
+    rows += '<button type="button" class="ig-party" aria-pressed="'+inOffice+'" data-coalition="'+(mask^bloc)+'"><span>'+esc(label+result)+'</span><small>'+esc(id >= 0 ? names : 'Independent')+'</small></button>';
+  }
+  const warning = free ? 'One free reform · '+(P.freeReform[n]-week)+' weeks left' :
+    'Removing a group pushes 25% of its supporters toward radicalism.';
+  return '<div class="ig-coal"><strong>'+time+'</strong><div class="ig-parties">'+rows+'</div>'
+    +'<div class="ig-act"><b>Legitimacy '+P.legitimacy[n]+(current !== mask ? ' → '+points : '')+'/100</b>'
+    +'<button type="button" data-reform="'+mask+'" '+(!mask || current === mask ? 'disabled' : '')+'>Reform Government</button>'
+    +(mask !== current ? '<button type="button" data-coalition="'+current+'">Reset</button>' : '')+'</div><small>'+impact+'</small><br><small>'+warning+'</small></div>';
+}
+
 export function interestsHtml(model, me = 0, { open = null, gov = null, sort = null } = {}) {
   const note = model.hasVoice ? '' : `<p class="note tn tn-neutral">${icon('lock')}Clout and Approval: not yet (the politics system is not running).</p>`;
   const idx = new Map(model.cards.map((c, g) => [c.id, g]));
   const draw = (L) => L.map((c) => card(c, me, idx.get(c.id), model, open)).join('');
   const sp = splitGov(model, sort), g = gov ?? {};
   const left = `<section class="ig-pane ig-govp"><header class="ig-ph"><h3>${esc(g.name ?? 'Your nation')}</h3><span>${icon('crown', { size: 18 })}Government</span></header>`
-    + `<div class="ig-top">${rulerHtml(g, sp.lead)}${standingHtml(model, sp, me)}</div>`
+    + `<div class="ig-top">${rulerHtml(g, sp.lead)}${standingHtml(model, sp, me)}</div>${coalitionHtml(model)}`
     + `<div class="ig-list">${draw(sp.gov) || '<p class="ig-dim ig-pad">No group backs the government</p>'}</div>`
     + `<div class="ig-folds">${govLawsHtml(sp.lead)}</div>`
     + `<button type="button" class="ig-reform" data-open="laws" data-args="{}">${icon('laws')}Enact a Law</button></section>`;
-  const margHtml = sp.marg.length ? `<details class="ig-marg"${sp.marg.some((c) => open?.has?.(c.id)) ? ' open' : ''}><summary>${icon('warning')}Marginalized Interest Groups (${sp.marg.length}) <small class="ig-dim">under 5% clout: cannot back an enactment</small></summary>${draw(sp.marg)}</details>` : '';
+  const margHtml = sp.marg.length ? `<details class="ig-marg"${sp.marg.some((c) => open?.has?.(c.id)) ? ' open' : ''}><summary>${icon('warning')}Marginalized Interest Groups (${sp.marg.length}) <small class="ig-dim">Cannot back an enactment</small></summary>${draw(sp.marg)}</details>` : '';
   const right = `<section class="ig-pane ig-oppp"><header class="ig-ph"><h3></h3>${sortStrip(sort)}<span>${icon('warning', { size: 18 })}Opposition</span></header>`
     + `${parlHtml(model, me)}<div class="ig-list">${draw(sp.opp) || '<p class="ig-dim ig-pad">No group opposes you</p>'}</div>${margHtml}</section>`;
   return `<h2 class="ig-h2">${icon('interests', { size: 20 })}Interest Groups</h2>${note}<div class="ig-v3">${left}${right}</div>`;
 }
 
-const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
+const CSS = `.scr-interests{container-type:inline-size;--for:#86c46e;--against:#d9695a}
 .ig-wants{list-style:none;margin:4px 0 6px;padding:0;font-size:12.5px;display:flex;flex-direction:column;gap:2px}.ig-wants li{background:none}
 .ig-v3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
 .ig-pane{border:1px solid var(--gold-lo);border-radius:3px;background:linear-gradient(180deg,#1a2630ee,#111a21f4),var(--bn-parliament,none) center/cover;box-shadow:inset 0 0 0 1px #f6e3a612,0 4px 12px #0008;padding-bottom:12px}
-.ig-ph{display:flex;align-items:center;gap:10px;min-height:38px;padding:4px 14px;border-bottom:1px solid var(--gold-lo);background:linear-gradient(180deg,#34485a,#1f2c37)}
+.ig-ph{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:38px;padding:4px 14px;border-bottom:1px solid var(--gold-lo);background:linear-gradient(180deg,#34485a,#1f2c37)}
 .ig-ph h3{margin:0;font:600 22px var(--title);color:#f4ecd6;text-shadow:0 1px 2px #000;border-bottom:1px solid #f4ecd655}
 .ig-ph>span{margin-left:auto;display:inline-flex;gap:6px;align-items:center;font:600 17px var(--title);font-variant:small-caps;letter-spacing:.04em;color:#cfc6ae}
 .ig-ph .ig-sortbar{margin:0 0 0 8px;font-size:12px}
@@ -365,6 +394,11 @@ const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
 .ig-stand-h{display:flex;align-items:baseline}.ig-stand-h b{font:600 15px var(--title);color:#e8dfc6}.ig-stand-h .num{margin-left:auto;font:600 19px var(--serif);color:#f4ecd6}
 .ig-seg-s{height:12px}.ig-seg-o{background:#2a333a!important}
 .ig-rl{display:flex;gap:8px;align-items:center;margin:2px 0 0}.ig-rl span{flex:1}.ig-rl b{color:#f4ecd6;font-variant-numeric:tabular-nums}
+.ig-coal{margin:8px 12px;padding:10px;border:1px solid var(--gold-lo);background:#101a24bd}
+.ig-parties{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:4px;margin:8px 0}
+.ig-party{overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:start;text-align:left;white-space:normal;height:auto;padding:6px;font-size:13px}
+.ig-party[aria-pressed=true]{border-color:#dbbd76;background:#344d49}.ig-party[aria-pressed=true] span:before{content:'✓ ';color:#ffdb92}
+.ig-coal small{font-size:12px;color:#c1c7c9}.ig-coal .ig-act{justify-content:space-between;margin-bottom:4px}
 .ig-list{display:flex;flex-direction:column;padding:0 6px}.ig-pad{padding:10px 14px}
 .ig-folds{padding:8px 12px 0}.ig-fold{border-top:1px solid #ffffff14}
 .ig-fold summary{cursor:pointer;padding:7px 4px;font:500 15px var(--serif);color:#cfc6ae}.ig-fold summary b{color:#f4ecd6}
@@ -415,6 +449,9 @@ const CSS = `.scr-interests{--for:#86c46e;--against:#d9695a}
 .ig-mem-r small{color:var(--dim)}.ig-mem-r b{text-align:right;font-variant-numeric:tabular-nums}
 .ig-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .ig-marg{margin-top:12px;border-top:1px solid var(--gold-lo)}.ig-marg summary{cursor:pointer;display:flex;gap:6px;align-items:center;padding:6px 10px;font:600 15px var(--title);font-variant:small-caps;color:#e8b86a}
+@container (max-width:1000px){.ig-v3{grid-template-columns:1fr}}
+@container (max-width:600px){.ig-top,.ig-v3 .ig-more{grid-template-columns:1fr}.ig-row{flex-wrap:wrap}.ig-pt{display:none}.ig-main{min-width:130px}}
+@container (min-width:1001px) and (max-width:1220px){.ig-top{grid-template-columns:1fr}}
 @media (max-width:1150px){.ig-cols,.ig-v3,.ig-top{grid-template-columns:1fr}}`;
 
 let el = null, lastKey = null, ctxRef = null, onClick = null;
@@ -443,7 +480,16 @@ export function mount(target, ctx) {
   el.innerHTML = '<section class="scr-interests"></section>';
   applyBanners(el.firstElementChild);
   if (ctx?.args?.ig) open.add(ctx.args.ig);
+  proposal = null;
   onClick = (e) => {
+    const b = e.target.closest('[data-coalition],[data-reform]');
+    if (b && ctxRef) {
+      if (b.hasAttribute('data-reform')) {
+        ctxRef.send({kind:'reform_government',args:{mask:Number(b.dataset.reform)}});
+        proposal = null;
+      } else proposal = Number(b.dataset.coalition);
+      draw(ctxRef.store.snap,ctxRef); return;
+    }
     const so = e.target.closest('[data-sort-scope="interests"]');
     if (so && ctxRef) { igSort = nextSort(igSort, so.dataset.sort, so.dataset.sort !== 'name'); draw(ctxRef.store.snap, ctxRef); return; }
     const x = e.target.closest('[data-ig-x]');
@@ -473,7 +519,7 @@ export function update(snap, ctx) {
   loadTrends(ctx);
   const model = interestModel(ctx.tables, snap, ctx.me);
   const law = snap?.arrays?.law;
-  const key = JSON.stringify([model.cards.map((c) => [c.voice, c.mood]), model.ruling, snap?.arrays?.unrest ? Array.from(snap.arrays.unrest) : null, law ? Array.from(law) : null, open.size ? snap?.week : 0]);
+  const key = JSON.stringify([model.cards.map((c) => [c.voice, c.mood]), model.ruling, model.parliament?.cabinet[ctx.me], snap?.week, snap?.arrays?.unrest ? Array.from(snap.arrays.unrest) : null, law ? Array.from(law) : null, open.size ? snap?.week : 0]);
   if (key === lastKey) return;
   lastKey = key;
   draw(snap, ctx);

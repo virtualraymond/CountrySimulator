@@ -13,7 +13,7 @@ import { buildSnapshot } from '../worker/snapshot.js';
 import * as verdict from '../ui/screens/verdict.js';
 import { chooseCard } from '../core/ai/cabinet.js';
 import { dialsOf, ARCH_IDS } from '../core/ai/personality.js';
-import { EX, SQ } from '../core/politics/consts.js';
+import { MILL, SQ } from '../core/politics/consts.js';
 import '../core/politics/diplomacy.js'; // registers P5_DEFAULT
 
 const MAPS = new URL('../maps/', import.meta.url);
@@ -81,7 +81,7 @@ test('item 4: a creditor answers a Receivership default with the debt commission
   const sim = newSim(), { world } = sim, ctx = { world, tables: T5 };
   const m = 0, n = 1;
   world.ai.arch[m] = ARCH_IDS.indexOf('granary_crown');
-  world.politics.ruling[m] = EX;
+  world.politics.ruling[m] = MILL;
   const d = dialsOf(world, T5, m);
   const card = (week) => ({ id: 1, event: 'P5_DEFAULT', nation: m, unit: { debtor: n }, week, choice: -1 });
   world.credit.defaults = [{ nation: n, week: 100, kind: 'partial' }];

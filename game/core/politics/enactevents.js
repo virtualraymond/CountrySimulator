@@ -1,3 +1,4 @@
+import { relevant } from '../politics/elections.js';
 // Law-enactment events (Victoria 3 fires one random event at each checkpoint that advances, debates or stalls).
 // Data: table enact_events, data/tables/enact_events.json (hand-authored, rows = events; schema in the spec: id, v3, group, when, needs, title, desc, because,
 // options[{ text, effects }]). This file loads and validates it, draws an event after a checkpoint, evaluates the
@@ -236,12 +237,12 @@ function groupOk(env, g, cd) {
   if ('stance' in cd) {
     const s = stance(world, tables, n, g, rowT);
     if (cd.stance === 'support' ? !(s > 0) : cd.stance === 'oppose' ? !(s < 0) : s !== 0) return false;
-    if (!('group' in cd) && P.clout[k] < CLOUT.MARGINAL) return false;
+    if (!('group' in cd) && !relevant(P,k)) return false;
   }
   if ('mood' in cd && P.mood[k] !== MOODS[cd.mood]) return false;
   if ('moodAtMost' in cd && !(P.mood[k] <= MOODS[cd.moodAtMost])) return false;
   if ('moodAtLeast' in cd && !(P.mood[k] >= MOODS[cd.moodAtLeast])) return false;
-  if ('ruling' in cd && (P.ruling[n] === g) !== cd.ruling) return false;
+  if ('ruling' in cd && !!(P.cabinet[n] & (1<<g)) !== cd.ruling) return false;
   if ('cloutAtLeast' in cd && !(P.clout[k] >= cd.cloutAtLeast)) return false;
   return true;
 }
@@ -366,7 +367,7 @@ export function drawEnactEvent(ctx, pin, n, c, result, r) {
 
 const lawName = (info, row) => info.rows[row]?.name ?? info.ids[row];
 
-const SINGULAR = new Set(['exchange']);                  // group names taking a singular verb ("The Exchange opposes")
+const SINGULAR = new Set();
 
 /**
  * resolveText(ctx, card, s): {A} {B} group names ("the Exchange" inside a sentence; {A}'s -> "Landowners'" after an s),
@@ -401,7 +402,7 @@ function whoGroups(ctx, n, c, roles, who) {
   if (G.includes(who)) return [G.indexOf(who)];
   const { world, tables } = ctx, P = world.politics, st = stanceGains(world, tables, n, c.lg, c.target), out = [];
   for (let g = 0; g < NG; g++) {
-    if (P.clout[n * NG + g] < CLOUT.MARGINAL) continue;
+    if (!relevant(P,n*NG+g)) continue;
     if (who === 'supporters' ? st[g] > 0 : st[g] < 0) out.push(g);
   }
   return out;

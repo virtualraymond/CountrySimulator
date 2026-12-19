@@ -6,7 +6,7 @@ import { HOOKS } from '../hooks.js';
 import * as people from '../people.js';
 import { registerEvent, openCard } from '../events/cards.js';
 import { GOLD, levelAt, setLevel, fxRate } from '../trade/tariffs.js';
-import { G, NG, NLG, L, EX, SQ, LG, GR, DIPLO, ANSWER, AGREE_KIND, clamp } from './consts.js';
+import { G, NG, NLG, L, MILL, SQ, LG, GR, DIPLO, ANSWER, AGREE_KIND, clamp } from './consts.js';
 import { lawInfo, lawRow, addMemory } from './laws.js';
 import { stance } from './groups.js';
 import { writeOff } from '../finance/banks.js';
@@ -300,7 +300,7 @@ export function answerProposal(ctx, a, b, kind) {
 
 registerEvent('P5_DEFAULT', {
   choices: [
-    { id: 'C', needs: (ctx, m) => people.isHuman(ctx.world, m) || ctx.world.politics.ruling[m] === EX },
+    { id: 'C', needs: (ctx, m) => people.isHuman(ctx.world, m) || ctx.world.politics.ruling[m] === MILL },
     { id: 'B' },
     { id: 'A', needs: (ctx, m) => people.isHuman(ctx.world, m) },
     // Phase 10 (INDEX s.7, politics.md s.6): land for debt. Last in the list, so no default ever picks it (PROVISIONAL:
@@ -311,7 +311,7 @@ registerEvent('P5_DEFAULT', {
     const { world, tables } = ctx, D = world.diplo, m = card.nation, n = card.unit.debtor, week = world.week, P = world.politics;
     if (ch === 'A') {
       D.memory.push({ a: m, b: n, value: DIPLO.FORGIVE[0], start: week, fade: DIPLO.FORGIVE[1], code: 'forgive' });
-      addMemory(P, m, EX, -3, 104, week, 'forgive');
+      addMemory(P, m, MILL, -3, 104, week, 'forgive');
     } else if (ch === 'B') {
       for (const b of world.credit?.bonds ?? []) if (b.issuer === n && b.holderType === 'bank' && b.holder === m) { b.term *= 2; b.rate *= 0.5; }
     } else if (ch === 'D') {

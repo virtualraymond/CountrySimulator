@@ -6,7 +6,7 @@ import { enactCard, enactCardHtml } from '../ui/screens/enactcard.js';
 
 const g = { id: 'tariff', name: 'Trade Policy', steps: [{ id: 'a', name: 'Free Trade' }, { id: 'b', name: 'Mercantilism' }] };
 const c = { lg: 1, target: 1, phase: 2, phases: 3, setbacks: 1, maxSetbacks: 3, pass: 0.24, adv: 0.5, stall: 0.02, debate: 0.24, win: 0.9,
-  next: 4, interval: 14, opp: [{ id: 'squires', conceded: false, patron: false }, { id: 'exchange', conceded: true, patron: false }] };
+  next: 4, interval: 14, opp: [{ id: 'squires', conceded: false, patron: false }, { id: 'millmasters', conceded: true, patron: false }] };
 
 test('enactment card: Success = pass + advance, Stall, two phases ticked and Adoption current, Negotiate 1, one setback, opens the law', () => {
   const e = enactCard(c, g);

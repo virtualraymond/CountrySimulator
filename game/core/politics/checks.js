@@ -49,7 +49,7 @@ export const rangesCheck = {
     const bad = (arr, lo, hi, name) => {
       for (let i = 0; i < arr.length; i++) if (!(arr[i] >= lo && arr[i] <= hi)) { out.push(brk(world, 'ranges', `${name}[${i}]`, `${lo}..${hi}`, arr[i])); return; }
     };
-    bad(P.approval, -10, 10, 'politics.approval');
+    bad(P.approval, -20, 20, 'politics.approval');
     bad(P.unrest, 0, 100, 'politics.unrest');
     bad(P.outMult, 0, 1.2, 'politics.outMult');
     bad(P.offerMult, 0, 1.2, 'politics.offerMult');

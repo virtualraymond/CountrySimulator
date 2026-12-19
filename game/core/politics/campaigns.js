@@ -1,3 +1,4 @@
+import { relevant } from '../politics/elections.js';
 // Campaigns (specs/P5-politics.md s.6; V3 checkpoints, laws-interest-groups.md): odds (pure), weekly payments and checkpoint draws, enactment,
 // concessions, patronage and budget acts (R30). One campaign per nation at a time.
 
@@ -54,7 +55,7 @@ export function odds(world, tables, n, lg, target, camp = null) {
   for (let g = 0; g < NG; g++) {
     const k = n * NG + g, c = P.clout[k], md = P.mood[k], w = clamp(st[g] / 2, -1, 1);
     S += c * w * ((st[g] > 0 && md === 1) || (st[g] < 0 && md < 0) ? CAMPAIGN.PLEASED_M : 1);
-    if (c < CLOUT.MARGINAL) continue;
+    if (!relevant(P,k)) continue;
     if (st[g] > 0) { supG[g] = c * w * (md === 1 ? CAMPAIGN.PLEASED_M : 1); sup += supG[g]; }
     else if (st[g] < 0 && camp?.patron?.includes(g)) pat[g] = 1;
     else if (st[g] < 0) {
@@ -69,7 +70,8 @@ export function odds(world, tables, n, lg, target, camp = null) {
   const half = typeof lg === 'string' || (typeof lg === 'number' && windowOpen(P, n, lg, world.week));
   const lead = P.lead[n];
   const boost = lead >= 0 && st[lead] > 0 && P.mood[n * NG + lead] === 1;
-  let mSucc = 0, mSpeed = 0;                      // enactment modifiers (events): V3 add_enactment_modifier
+  const legitimacy = P.legitimacy?.[n] ?? 50;
+  let mSucc = 0, mSpeed = legitimacy >= 90 ? .25 : legitimacy >= 25 && legitimacy < 50 ? -.25 : 0;                      // enactment modifiers (events): V3 add_enactment_modifier
   for (const m of camp?.mods ?? []) { mSucc += m.success ?? 0; mSpeed += m.speed ?? 0; }
   const interval = Math.max(1, Math.round(CAMPAIGN.CHECK_WEEKS * (half ? CAMPAIGN.HALF : 1) * (boost ? CAMPAIGN.LEAD_PLEASED_W : 1) / Math.max(0.1, 1 + mSpeed)));
   stall = clamp(stall, 0, CAMPAIGN.STALL_MAX);
