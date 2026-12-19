@@ -340,7 +340,7 @@ export function piWeek(tables, s) {
 }
 
 /** par0OfState(tables, s) -> nations row par0 of state s's nation (P8-map s.4.1), 1 when absent. */
-function par0OfState(tables, s) {
+export function par0OfState(tables, s) {
   const n = tables.nations.index.get(tables.states.rows[s].nation);
   const v = n === undefined ? undefined : tables.nations.rows[n].par0;
   return typeof v === 'number' && v > 0 ? v : 1;
@@ -354,14 +354,16 @@ export function stapleGood(tables, LP) {
 }
 
 /**
- * plotYieldDep(tables, LP, s, dues) -> plot output per peasant su per week at fertility 1 (DEPEASANTING s.2): y in PI with
- * (1 - dues) y + 0.1 = 1, in staple at the local base price (a fixed output per peasant: no crowding, arable land as in V3).
+ * plotYieldDep(tables, LP, s, dues, cot) -> plot output per peasant su per week at fertility 1 (DEPEASANTING s.2): y in PI with
+ * (1 - dues) y + cot = 1, cot = the cottage industry's income per peasant at base prices in PI (plots.js cottageStart; default
+ * CASH_PI for tables without the cottage row), in staple at the local base price (a fixed output per peasant: no crowding,
+ * arable land as in V3).
  */
-export function plotYieldDep(tables, LP, s, dues) {
+export function plotYieldDep(tables, LP, s, dues, cot = DEP.CASH_PI) {
   const g = stapleGood(tables, LP);
   if (g < 0) return 0;
   const base = (tables.goods.rows[g].basePrice ?? 1) / par0OfState(tables, s);
-  const y = (1 - DEP.CASH_PI) / (1 - dues);
+  const y = Math.max(0, 1 - cot) / (1 - dues);
   return y * piWeek(tables, s) / base;
 }
 

@@ -421,10 +421,11 @@ export function write(out) {
 
 // Subsistence farming (peasant plots; no building row; core/labour/plots.js cottageOf reads this row): the cottage-industry secondary
 // method. Fabric with no inputs, as Victoria 3's subsistence farms (common/production_methods/12_subsistence.txt goods_output_fabric_add),
-// per 100 Cottagers a month, at the one Victoria 3 scale (COTTAGE_FABRIC below; the core pays cottagers DEP.CASH_PI of a PI a week
-// whatever this row says). It pays while fabric is dear and peasant time is cheap. No rule ends it. (Wool spinning retired 18 Dec 2026.)
-// V3: 10 fabric per 5,000 peasants a week (12_subsistence.txt), at the one scale: x V3_QTY, per 100 Cottagers a month
-export const COTTAGE_FABRIC = r3(10 * V3_QTY * 100 / 5000 * W2M);
+// per 100 Cottagers a month, at the one Victoria 3 scale (COTTAGE_FABRIC below; core/labour/plots.js cottageRate makes this a fixed
+// amount per peasant worker). It pays while fabric is dear and peasant time is cheap. No rule ends it. (Wool spinning retired 18 Dec 2026.)
+// V3 default_building_subsistence_farm: goods_output_fabric_add = 0.5 per level of 5,000 peasants a week (the "# 10" beside it is
+// its value at cost 20, not a quantity); a staff unit is 1,000 workers, so x V3_QTY x 100 x 1,000 / 5,000 per 100 Cottagers, a month
+export const COTTAGE_FABRIC = r3(0.5 * V3_QTY * 100 * 1000 / 5000 * W2M);
 export const COTTAGE = [
   { id: 'plots.secondary.none', name: 'None', building: 'plots', group: 'secondary', step: 0, order: 0, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, delta: { inputs: [], outputs: [], staff: [] }, equipment: [] },
   { id: 'plots.secondary.cottage_spinning', name: 'Cottage industry', building: 'plots', group: 'secondary', step: 1, order: 1, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, engine: 'plots', delta: { inputs: [], outputs: [{ good: 'fabric', qty: COTTAGE_FABRIC }], staff: [{ profession: 'cottagers', qty: 100 }] }, equipment: [] },

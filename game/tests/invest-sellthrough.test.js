@@ -20,6 +20,7 @@ const mk = () => {
   return { w: sim.world, ctx };
 };
 const nT = AUR.buildings.rows.length;
+const near = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
 test('a fuller shelf keeps lowering the ask, down to the floor of the price range', () => {
   const a = 10, F = 100, cov = 6;
@@ -86,3 +87,26 @@ test('a cannery with no groceries made yet is valued by what households spend on
   assert.ok(t !== undefined);
 });
 
+
+test('a new good is credited the households\' spending on it, not that spending at today\'s price re-priced at the forecast floor', () => {
+  const { w, ctx } = mk();
+  const LP = labourParams(AUR), nG = w.dims.nGoods, nP = LP.nP;
+  const nd = LP.needs.list[LP.needs.staple], grain = nd.items[0].idx, gro = AUR.goods.index.get('groceries');
+  w.households.buyG ??= new Float64Array(w.households.cash.length * nG);
+  w.markets.sellOrd ??= new Float64Array(w.dims.nStates * nG);
+  for (let s = 0; s < w.dims.nStates; s++) { w.households.buyG[(s * nP) * nG + grain] = 10; w.markets.sellOrd[s * nG + grain] = 1000; w.markets.sellOrd[s * nG + gro] = 0; }
+  const r = recipeOf(AUR, { type: 'cannery' }), o = r.outputs[0], s = 0, n = w.states.nation[s];
+  const D = inv.nationDemand(ctx, n), q = inv.outPerUnit(w, AUR, s, r, o);
+  // the money: a price-free share of staple spending; at any agreed price p, units x p = that money (plus unfilled orders x p)
+  const money = inv.newOrders(ctx, D, s, r, o, null, () => 1).st * q * 1 - D.wait[gro];
+  assert.ok(money > 0 && money < q, `money ${money}`);
+  for (const c of [0.4, 0.8, 1.2]) {
+    const d = inv.newOrders(ctx, D, s, r, o, null, () => c);
+    near(d.st * q * c, Math.min(q * c, money + D.wait[gro] * c), 1e-6);
+    near(d.add * c, money - D.gSpend[gro], 1e-6);   // the new orders it puts in the book
+  }
+  // a price that falls as orders fall (the forecast): solved where the price and the orders agree
+  const b0 = w.markets.base[s * nG + gro], pr = (u) => Math.max(0.25 * b0, Math.min(1.75 * b0, b0 * u / q));
+  const d = inv.newOrders(ctx, D, s, r, o, null, pr), p = pr(d.add);
+  near(d.st * q * p, Math.min(q * p, money + D.wait[gro] * p), 1e-4);
+});

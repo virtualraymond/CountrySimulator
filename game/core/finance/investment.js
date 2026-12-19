@@ -842,7 +842,7 @@ export function sellThrough(inv, n, t, nT) {
 /**
  * nationDemand(ctx, n) -> { spend (per need: the nation's households' spending a week on its goods), ord (per good: the
  * nation's sell orders, markets.sellOrd), wait (per good: building orders left unfilled), svcWait (per service: orders
- * unfilled), pe (per good: the nation's mean expected price, weighted by sell orders) }. Read by sellThroughNew.
+ * unfilled), gSpend (per good: the nation's households' spending on it this week) }. Read by newOrders.
  */
 export function nationDemand(ctx, n) {
   const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length;
@@ -859,27 +859,30 @@ export function nationDemand(ctx, n) {
     for (let k = 0; k < nK; k++) { const i = s * nK + k; svcWait[k] += Math.max(0, (sv?.demand?.[i] ?? 0) - (sv?.sold?.[i] ?? 0)); }
   }
   N.list.forEach((nd, j) => { for (const it of nd.items) if (it.kind === 'good') spend[j] += goodSpend[it.idx]; });
-  return { spend, ord, wait, svcWait, N };
+  return { spend, ord, wait, svcWait, gSpend: goodSpend, N };
 }
 
 /**
- * sellThroughNew(ctx, D, s, r, o, book) -> the share of one new level's output o that would sell, for a type the nation has no
- * open level of (Raymond, 18 Dec 2026). Units it could sell a week: building orders for the good left unfilled, plus for each
- * need the good serves, the households' spending on that need x the good's share of it under Victoria 3's split by sell-order
- * share once this level's output (and the nation's queued levels') is in (common/pop_needs/00_pop_needs.txt: weight x
- * clamp(share, min_supply_share, max_supply_share), renormalised), at the expected price in s; capped by the level's output.
- * A service output: the nation's unfilled orders for it.
+ * newOrders(ctx, D, s, r, o, book, pr) -> { st, add } for one new level's output o, for a type the nation has no open level of
+ * (Raymond, 18 Dec 2026). The money households would spend on the good: for each need it serves, their spending on that need x
+ * the good's share of it under Victoria 3's split by sell-order share once this level's output (and the nation's queued
+ * levels') is in (common/pop_needs/00_pop_needs.txt: weight x clamp(share, min_supply_share, max_supply_share), renormalised).
+ * Households spend money, so the units they buy = that money ÷ the price; the price is the forecast one with the orders this
+ * level draws counted in the book (V3: the pops' new buy orders set its price), solved so price and orders agree:
+ * p = pr(add(p)) on [0.25, 1.75] x base (pr(add) -> the forecast price with add extra orders; null: today's price, no book).
+ * st = (building orders left unfilled + the households' units) ÷ the level's output, at most 1; add = the households' orders
+ * beyond what they buy of the good today (the book already holds those). A service output: the nation's unfilled orders.
  */
-export function sellThroughNew(ctx, D, s, r, o, book = null) {
+export function newOrders(ctx, D, s, r, o, book = null, pr = null) {
   const { world, tables } = ctx, nG = world.dims.nGoods;
   const q = outPerUnit(world, tables, s, r, o);
-  if (!(q > 0)) return 0;
-  if (o.item.kind !== 'good') return Math.min(1, (D.svcWait[o.item.idx] ?? 0) / q);
+  if (!(q > 0)) return { st: 0, add: 0 };
+  if (o.item.kind !== 'good') return { st: Math.min(1, (D.svcWait[o.item.idx] ?? 0) / q), add: 0 };
   const g = o.item.idx, can = makeable(world, tables), pe = world.markets.pe[s * nG + g];
   const qd = q + (book?.qs?.[g] ?? 0);
-  let units = D.wait[g];
+  let money = 0;
   D.N.list.forEach((nd, j) => {
-    if (!(D.spend[j] > 0) || !nd.items.some((it) => it.kind === 'good' && it.idx === g) || !(pe > 0)) return;
+    if (!(D.spend[j] > 0) || !nd.items.some((it) => it.kind === 'good' && it.idx === g)) return;
     const ok = (it) => it.kind === 'good' && (can[it.idx] === 1 || it.idx === g);
     let S = 0;
     for (const it of nd.items) if (ok(it)) S += Math.max(0, D.ord[it.idx]) + (it.idx === g ? qd : 0);
@@ -890,10 +893,21 @@ export function sellThroughNew(ctx, D, s, r, o, book = null) {
       const w = it.weight * Math.min(it.max, Math.max(it.min, S > 0 ? sup / S : 0));
       tot += w; if (it.idx === g) mine += w;
     }
-    if (tot > 0) units += D.spend[j] * (mine / tot) / pe;
+    if (tot > 0) money += D.spend[j] * (mine / tot);
   });
-  return Math.min(1, units / q);
+  const more = Math.max(0, money - (D.gSpend?.[g] ?? 0));   // spending beyond today's: the new orders
+  const at = (p) => (p > 0 ? { st: Math.min(1, (D.wait[g] + money / p) / q), add: more / p } : { st: Math.min(1, D.wait[g] / q), add: 0 });
+  if (!pr || !(more > 0)) return at(pr ? pr(0) : pe);
+  const b0 = baseOf(world, tables, s, g);
+  let lo = 0.25 * b0, hi = 1.75 * b0;   // forecast range (forecast.js); pr(more / p) - p falls as p rises
+  if (pr(more / lo) <= lo) return at(lo);
+  if (pr(more / hi) >= hi) return at(hi);
+  for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (pr(more / m) > m) lo = m; else hi = m; }
+  return at((lo + hi) / 2);
 }
+
+/** sellThroughNew(ctx, D, s, r, o, book) -> newOrders(...).st at today's price (no forecast): the share of the output that would sell. */
+export const sellThroughNew = (ctx, D, s, r, o, book = null) => newOrders(ctx, D, s, r, o, book).st;
 
 /**
  * candidates(ctx, n) -> [{ state, type, perUnit: { exp, cost, ret, signal, coming, hurdle }, scale, place }] sorted by
@@ -980,15 +994,23 @@ export function candidates(ctx, n) {
       if (ringed) { const { recent12, older24 } = ringMeans(natRing.subarray(t * R, (t + 1) * R)); trend = recent12 - older24; }
       const useFc = fc && !isTestModel(row), useSt = !isTestModel(row) && !!world.markets?.sellOrd;
       const value = (book, withOwn = true, lines = false) => {
-        const P = (base) => (book ? book.priceFn(r, s, base, withOwn) : base);
         // Owners count only what will sell (Raymond, 18 Dec 2026): output x sell-through, the nation's existing levels' realized
-        // sales, or for a type the nation lacks, the households' and buildings' orders it could take (sellThroughNew)
+        // sales, or for a type the nation lacks, the households' spending and buildings' orders it could take (newOrders), the
+        // households' new orders counted in the forecast book so the price and the units they buy agree
         // (before the first market week there are no sales to read: today's full output, as test-model rows keep)
-        const stK = new Map();
+        const stK = new Map(), extra = new Map();
         if (useSt) {
           const st = natCap[t] > 0 ? sellThrough(inv, n, t, nT) : null;
-          for (const x of r.outputs) stK.set(itemKey(x.item, nG), st ?? sellThroughNew(ctx, nd(), s, r, x, book));
+          for (const x of r.outputs) {
+            const k = itemKey(x.item, nG);
+            if (st !== null) { stK.set(k, st); continue; }
+            const pr = book && x.item.kind === 'good' ? (u) => book.priceFn(r, s, itemPrice, withOwn, new Map([[k, u]]))(world, tables, s, x.item) : null;
+            const d = newOrders(ctx, nd(), s, r, x, book, pr);
+            stK.set(k, d.st);
+            if (d.add > 0) extra.set(k, d.add);
+          }
         }
+        const P = (base) => (book ? book.priceFn(r, s, base, withOwn, extra) : base);
         const S = (f) => (w, tt, s2, item) => f(w, tt, s2, item) * (stK.get(itemKey(item, nG)) ?? 1);
         const inP = P(itemPrice), outL = S(P(itemPrice)), outN = newLine ? S(P(bestItemPrice)) : outL, outB = S(P(bestItemPrice));
         const newLineExp = INVEST.NEW_LINE * 52 * marginWeek(world, tables, s, r, outB, inP) * confK;

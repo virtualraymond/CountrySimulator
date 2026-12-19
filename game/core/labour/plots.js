@@ -18,7 +18,7 @@
 // the pool move whole families (moveFamilies).
 
 import { HOLDER, pay } from '../money.js';
-import { labourParams, P10, DEP, stapleGood, plotYieldDep, plotYieldOf, piWeek } from './params.js';
+import { labourParams, P10, DEP, stapleGood, plotYieldDep, plotYieldOf, piWeek, par0OfState } from './params.js';
 import { workers } from './market.js';
 import { landReformOf, STEP_IDS } from './landReform.js';
 import { familyTake, moveGroup } from '../pop/move.js';
@@ -84,9 +84,9 @@ export function initPlots(world, tables) {
     // but with peasants keeps one plot per peasant)
     L.plotP0[s] = hasArable(tables, s) ? freeArable(world, tables, s) * plotLevelStaff(tables) : rural ? base : wCo;
     // plot yield: the old reference for the test model; else y from the start dues so the start income is 1 PI (s.2)
-    L.plotYield[s] = LP.test ? plotYieldOf(tables, LP, s) : plotYieldDep(tables, LP, s, landReformOf(world, tables, s).dues);
+    L.plotYield[s] = LP.test ? plotYieldOf(tables, LP, s) : plotYieldDep(tables, LP, s, landReformOf(world, tables, s).dues, cottageStart(tables, s));
     L.pAvg[s] = priceOf(world, tables, s);
-    L.plotWage[s] = (1 - landReformOf(world, tables, s).dues) * plotYieldNow(world, tables, s) * L.pAvg[s] + (LP.test ? 0 : DEP.CASH_PI * piWeek(tables, s)) + subsistOf(world, tables, s);
+    L.plotWage[s] = (1 - landReformOf(world, tables, s).dues) * plotYieldNow(world, tables, s) * L.pAvg[s] + (LP.test ? 0 : cottageStart(tables, s) * piWeek(tables, s)) + subsistOf(world, tables, s);
   }
 }
 
@@ -117,14 +117,37 @@ export function subsistOf(world, tables, s) {
 }
 
 /**
+ * cottageRate(tables) -> fabric per peasant worker (su) a week from the cottage row (tools/methods-gen.js COTTAGE: Victoria 3's
+ * subsistence farm, 0.5 fabric per 5,000 peasants a week; the row is per 100 Cottagers a month), or null without the row.
+ */
+export function cottageRate(tables) {
+  const row = tables.methodsteps ? stepRow(tables, COTTAGE_ROW) : null;
+  const out = row?.delta.outputs.find((o) => o.good === 'fabric')?.qty, staff = row?.delta.staff?.find((x) => x.profession === 'cottagers')?.qty;
+  return out > 0 && staff > 0 ? out / staff * 12 / 52 : null;
+}
 
+/**
+ * cottageStart(tables, s) -> the cottage industry's income per peasant worker a week at the state's base prices, in PI: the
+ * row's fabric x (fabric - its wool) at the local base (par0); DEP.CASH_PI without the row. The start plot yield leaves room for it.
+ */
+export function cottageStart(tables, s) {
+  const q = cottageRate(tables), g = tables.goods?.index?.get('fabric');
+  if (q === null || g === undefined) return DEP.CASH_PI;
+  const row = stepRow(tables, COTTAGE_ROW), gW = tables.goods.index.get('wool');
+  const cloth = row.delta.outputs.find((o) => o.good === 'fabric').qty, wool = row.delta.inputs.find((o) => o.good === 'wool')?.qty ?? 0;
+  const par = par0OfState(tables, s), base = (tables.goods.rows[g].basePrice ?? 1) / par;
+  const baseW = wool > 0 && gW !== undefined ? (tables.goods.rows[gW].basePrice ?? 0) / par : 0;
+  return q * Math.max(0, base - wool / cloth * baseW) / piWeek(tables, s);
+}
+
+/**
  * cottageOf(world, tables, s) -> { q, made, cash, price, wool } (s.4): fabric per free peasant worker a week.
  * The method is the secondary row 'Home spinning and hand weaving' of the plots (TECH-REWORK s.3): fabric out, no wool input any more, the wool
  * valued at the state's market price (own sheep, but the market is what the peasant gives up). A fabric made nets
- * margin = fabric price - wool per cloth x wool price. q = 0.1 PI ÷ the base margin, whatever the price: Victoria 3's home
- * workshops make a fixed amount per worker (12_subsistence.txt, workforce_scaled); unsold fabric stays on the plot's shelf like any
+ * margin = fabric price - wool per cloth x wool price. q = the row's fabric per worker (cottageRate), whatever the price: Victoria 3's
+ * subsistence farms make a fixed amount per worker (12_subsistence.txt, workforce_scaled); unsold fabric stays on the plot's shelf like any
  * seller's (production cottageSell), so it shrinks only as peasants leave the plot (Raymond 18 Dec 2026); made = q x free peasant workers; cash = q x margin (income per peasant); wool = the wool they use a week.
- * Without the row (old tables) the fabric costs nothing, as before the rework.
+ * Without the row (old tables): q = 0.1 PI ÷ the base margin and the fabric costs nothing, as before the rework.
  */
 export function cottageOf(world, tables, s) {
   const none = { q: 0, made: 0, cash: 0, price: 0, wool: 0 };
@@ -143,7 +166,7 @@ export function cottageOf(world, tables, s) {
   const margin = price - woolPer * priceW, baseMargin = base - woolPer * baseW;
   if (!(baseMargin > 0)) return none;
   const free = freePeasants(world, tables, s);
-  const q0 = DEP.CASH_PI * piWeek(tables, s) / baseMargin;
+  const q0 = cottageRate(tables) ?? DEP.CASH_PI * piWeek(tables, s) / baseMargin;
   return { q: q0, made: q0 * free, cash: q0 * Math.max(0, margin), price, wool: q0 * woolPer };
 }
 

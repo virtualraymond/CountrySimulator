@@ -7,7 +7,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
 import { moneyTotal } from '../core/money.js';
 import { labourParams, DEP, piWeek, plotYieldDep } from '../core/labour/params.js';
-import { landOf, cottageOf, moveFamilies, freePeasants, refreshLand, capPlots, plotWorkers, subsistOf } from '../core/labour/plots.js';
+import { landOf, cottageOf, cottageRate, cottageStart, moveFamilies, freePeasants, refreshLand, capPlots, plotWorkers, subsistOf } from '../core/labour/plots.js';
 import { freeArable, arableUsed, plotLevelStaff } from '../core/map/land.js';
 import { recipeOf } from '../core/production.js';
 import { landReformOf } from '../core/labour/landReform.js';
@@ -56,12 +56,14 @@ test('arable land (V3): plot jobs = free arable levels x half a farm level\'s st
 
 test('plot income (s.2; Victoria 3 subsistence, Raymond 18 Dec 2026): start y gives 1 PI, and plotWage = last week\'s sales per plot worker + subsistence income (3/4 under Serfdom)', async () => {
   const { tables, LP, sim, world, s, n } = await game();
-  // y: (1 - dues) y + 0.1 = 1, a fixed output per peasant (no crowding)
+  // y: (1 - dues) y + cottage income = 1, a fixed output per peasant (no crowding)
   const base = world.markets.base[s * world.dims.nGoods + tables.goods.index.get('grain')];
-  const yPI = (d) => plotYieldDep(tables, LP, s, d) * base / piWeek(tables, s);
-  near((1 - 0.15) * yPI(0.15) + DEP.CASH_PI, 1);
-  near((1 - 0.25) * yPI(0.25) + DEP.CASH_PI, 1);
-  near(yPI(0), 0.9);                                           // no dues: y = 0.9
+  const cot = cottageStart(tables, s);
+  const yPI = (d) => plotYieldDep(tables, LP, s, d, cot) * base / piWeek(tables, s);
+  near((1 - 0.15) * yPI(0.15) + cot, 1);
+  near((1 - 0.25) * yPI(0.25) + cot, 1);
+  near(yPI(0), 1 - cot);                                       // no dues: y = 1 - the cottage income
+  near(cot, cottageRate(tables) * base * (tables.goods.rows[tables.goods.index.get("fabric")].basePrice / tables.goods.rows[tables.goods.index.get('grain')].basePrice) / piWeek(tables, s));
   // a week with Serfdom: the income formula holds against the plot's own made and the 13-week price
   world.nations.landReform[n] = 0;
   const g = tables.goods.index.get('grain'), plot = world.buildings.findIndex((b) => b.plot && b.state === s);
@@ -81,7 +83,7 @@ test('plot income (s.2; Victoria 3 subsistence, Raymond 18 Dec 2026): start y gi
   near(subsistOf(world, tables, s), DEP.SUBSIST_PI * piWeek(tables, s));
 });
 
-test('cottage industry (s.4, TECH-REWORK s.3): fabric out with no input; q = 0.1 PI ÷ the base price whatever the price (Victoria 3 home workshops); the sale price is the cash', async () => {
+test('cottage industry (s.4, TECH-REWORK s.3): fabric out with no input; q = the row fabric per worker whatever the price (Victoria 3 subsistence farm: 0.5 per 5,000 peasants a week); the sale price is the cash', async () => {
   const { world, tables, LP, s } = await game();
   const nG = world.dims.nGoods, gC = tables.goods.index.get('fabric'), i = s * nG + gC;
   const row = tables.methodsteps.rows[tables.methodsteps.index.get('plots.secondary.cottage_spinning')];
@@ -90,7 +92,8 @@ test('cottage industry (s.4, TECH-REWORK s.3): fabric out with no input; q = 0.1
   const base = world.markets.base[i], free = freePeasants(world, tables, s);
   world.markets.price[i] = base; world.markets.pe[i] = world.markets.price[i];
   const full = cottageOf(world, tables, s);
-  near(full.q, DEP.CASH_PI * piWeek(tables, s) / base);
+  near(full.q, 0.1, 1e-4);                                     // 0.5 per 5,000 peasants = 0.1 per su of 1,000 workers
+  near(full.q, cottageRate(tables));
   near(full.made, full.q * free);
   near(full.cash, full.q * base);
   assert.equal(full.wool, 0);

@@ -55,7 +55,8 @@ export function queuedOf(ctx, n) {
  * makeBook(ctx, n) -> the nation's weekly book per item (goods, then services): buy (orders of its own buyers, plus its net
  * exports: goods shipped out of its states beyond those shipped in) and sell (made, less what plot families eat off the plot,
  * plus net imports: a plot sells its grain on the market like any seller); qb / qs the queued levels' inputs and outputs.
- * book.add(state, type, size) counts one more level; book.priceFn(r, s, base) -> the price function of a candidate level.
+ * book.add(state, type, size) counts one more level; book.priceFn(r, s, base, extra) -> the price function of a candidate level
+ * (extra: Map item key -> buy orders the level draws, as households' new orders for a good the nation does not make yet).
  */
 export function makeBook(ctx, n) {
   const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length, nI = nG + nK;
@@ -90,9 +91,10 @@ export function makeBook(ctx, n) {
   for (const q of queuedOf(ctx, n)) book.add(q.state, q.type, q.size);
   /** factor(k, ownBuy, ownSell) -> V3price(book + queued + own) / V3price(book): the forecast scale of item k. */
   book.factor = (k, ob = 0, os = 0) => v3Price(buy[k] + qb[k] + ob, sell[k] + qs[k] + os) / v3Price(buy[k], sell[k]);
-  book.priceFn = (r, s, base, withOwn = true) => {   // withOwn false: the queued levels alone (V3's expansion impact compares both)
+  book.priceFn = (r, s, base, withOwn = true, extra = null) => {   // withOwn false: the queued levels alone (V3's expansion impact compares both)
     const own = new Map();
     if (withOwn) for (const [k, b, sl] of levelFlows(world, tables, s, r, 1)) { const o = own.get(k) ?? [0, 0]; o[0] += b; o[1] += sl; own.set(k, o); }
+    if (withOwn && extra) for (const [k, u] of extra) { const o = own.get(k) ?? [0, 0]; o[0] += u; own.set(k, o); }
     return (w, t, s2, item) => {
       const k = keyOf(item, nG), o = own.get(k) ?? [0, 0];
       const p = base(w, t, s2, item) * book.factor(k, o[0], o[1]);
