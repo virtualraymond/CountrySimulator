@@ -145,7 +145,11 @@ const GLYPH = {
 
 /** Vector icons in art/vector/<id>.svg: drawn for 14-32 px (thick shapes, dark rim, bright metallic light), the house
 // style for small icons. They win over paintings, which turn to mud at text size. */
-const VECTOR = ['coin'];
+const VECTOR = [
+  'alert', 'bandage', 'bank', 'barred-gate', 'basket', 'book', 'broken-bank', 'bulb', 'calendar', 'canal', 'capitol', 'cards', 'check', 'coin', 'cracked-coin', 'crane', 'crate', 'cross', 'crossed-export', 'crown', 'demand', 'factory', 'flag', 'flame', 'gauge', 'gear-run', 'globe', 'gold', 'hard-hat', 'info', 'laurel', 'lid', 'life-ring', 'lock', 'migration', 'moon', 'newspaper', 'padlocked-crate', 'pallet', 'people', 'pin', 'plot', 'rail', 'river', 'road', 'scales', 'scroll', 'shield', 'ship', 'shovel-rail', 'signpost', 'sun', 'supply', 'tax', 'terrain', 'timer', 'trend', 'wagon', 'warning', 'wheat', 'worker', 'wrench',
+];
+/** game id -> the vector file that draws it (tools/art/vector_icons.py ALIAS). */
+const VECTOR_ALIAS = { money: 'coin', treasury: 'coin', market: 'crate', trade: 'scales', laws: 'scroll', map: 'globe', state: 'capitol', building: 'factory', tech: 'bulb', rp: 'bulb', log: 'book', gazette: 'newspaper', paths: 'signpost', verdict: 'laurel', grain: 'wheat', save: 'scroll' };
 
 /** line-drawn id -> painted screen icon of the same object (null: only its own ui-ic-<id> painting, when made). */
 const PAINTED = {
@@ -184,6 +188,7 @@ export async function loadArt(manifestUrl) {
     if (hit) ART.set(id, ART.get(hit));
   }
   for (const id of VECTOR) ART.set(id, { sizes: [[512, `${artBase}vector/${id}.svg`]] });
+  for (const [id, f] of Object.entries(VECTOR_ALIAS)) ART.set(id, ART.get(f));
   // Resolve the long simulation IDs everywhere, including state rows and tech unlocks.
   // Each building type's own still-life icon (bi-<type>, art/bicons) first, else the nearest shared painting.
   for (const [type, painting] of Object.entries(BUILDING_ART)) {
