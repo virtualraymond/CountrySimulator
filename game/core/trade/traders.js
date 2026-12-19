@@ -26,7 +26,7 @@ export const TRADE = Object.freeze({
   SHRINK: 0.25,        // a losing route shrinks by a quarter a week
   NEW_FLOW: 5,         // a new route starts at 5 units a week
   MIN_MARGIN: 0.03,    // trader's minimum margin, share of the source price
-  KEEP: 3,             // live routes per (destination state, good)
+  KEEP: 3,             // the cheapest sources always kept per (destination state, good); more while short of volume (findRoutes)
   MAX_LEGS: 8,         // land legs searched from each source
   ROUTE_EVERY: 4,      // each destination's routes are searched every 4 weeks (findRoutes: by slices on large maps)
   STAGGER_STATES: 16,  // Phase 10 stagger (speed, PROVISIONAL): the search is split into min(ROUTE_EVERY, ceil(states / 16))
@@ -985,16 +985,37 @@ function searchRoutes(ctx) {
     const u = seaUnitsOf(bulk[g], cls[g], sea);
     return u > 0 ? u * servicePrice(world, sea.port, kShip) : 0;
   };
-  /** insertTop(top, cand): keep `top` sorted as cands.sort below (landed, then src), at most KEEP entries. */
+  /** insertTop(top, cand): keep `top` sorted by landed cost, then source index (every candidate priced). */
   const insertTop = (top, cand) => {
     let i = top.length;
     while (i > 0 && (top[i - 1].c.landed > cand.c.landed
       || (top[i - 1].c.landed === cand.c.landed && top[i - 1].route.src > cand.route.src))) i--;
-    if (i >= TRADE.KEEP) return;
     top.splice(i, 0, cand);
-    if (top.length > TRADE.KEEP) top.pop();
   };
   const byLb = (a, b) => a.lb - b.lb;
+  // Volume (Raymond, 18 Dec 2026, markets-trade.md): beyond the KEEP cheapest, sources are added cheapest first until
+  // their spare goods cover the destination's import need, so a cheap source with little stock cannot hide a dearer one
+  // with plenty. spare = stock above the source's own normal cover over the planning horizon + its output beyond its own
+  // use (normal sales less what routes already take out); need = normal sales less own output (as importNeeds, solo
+  // routes left out). An overseas region's spare is unlimited: its price rises with the volume instead.
+  const flowAvg = world.markets.flowAvg, stockS = shelvesOf(world, tables), covG = coverOf(tables);
+  const ownOut = new Float64Array(nS * nG), takenOut = new Float64Array(nS * nG);
+  for (const b of world.buildings) {
+    const oa = b.outAvg;
+    if (!oa) continue;
+    for (const id in oa) { const gg = tables.goods.index.get(id); if (gg !== undefined) ownOut[b.state * nG + gg] += oa[id]; }
+  }
+  for (const r of trade.routes) if (!isRegionEnd(r.src)) takenOut[r.src * nG + r.good] += r.avg ?? r.flow;
+  const spareOf = (s, g) => {
+    const i = s * nG + g, F = flowAvg[i];
+    return Math.max(0, stockS[i] - covG[g] * F) / ROUTE_HORIZON + Math.max(0, ownOut[i] - (F - takenOut[i]));
+  };
+  /** coveredAt(top, N) -> the first index whose cumulated spare reaches N, or -1. */
+  const coveredAt = (top, N) => {
+    let cum = 0;
+    for (let k = 0; k < top.length; k++) { cum += top[k].spare; if (cum >= N) return k; }
+    return -1;
+  };
 
   candidateUnits = true;
   try {
@@ -1045,16 +1066,19 @@ function searchRoutes(ctx) {
           entries.push({ lb: pl[0].lb, s: -1, r, pl });
         }
         entries.sort(byLb);
-        const top = [];
+        const top = [], N = Math.max(0, flowAvg[d * nG + g] - ownOut[d * nG + g]);
         for (const e of entries) {
-          if (top.length >= TRADE.KEEP && lbCut(e.lb) > top[TRADE.KEEP - 1].c.landed) break;
+          // stop once the kept set is final: its last member (the KEEP-th, or the one whose spare covers N if later) is
+          // cheaper than any candidate left
+          const m = coveredAt(top, N), q = Math.max(m, TRADE.KEEP - 1);
+          if (m >= 0 && q < top.length && lbCut(e.lb) > top[q].c.landed) break;
           if (e.r < 0) {
             const path = pathOf(e.s, d);
             if (!path) continue;
             const route = makeRoute(tables, dN, g, e.s, d, path, null);
             if (blockOf(ctx, route) != null) continue;
             const c = routeCosts(ctx, route, graph);
-            if (worth(route, c)) insertTop(top, { route, c });
+            if (worth(route, c)) insertTop(top, { route, c, spare: spareOf(e.s, g) });
             continue;
           }
           // region r: the cheapest port (first in state order on a tie), then its block and worth tests
@@ -1068,9 +1092,11 @@ function searchRoutes(ctx) {
             const c = routeCosts(ctx, route, graph);
             if (!best || c.landed < best.c.landed || (c.landed === best.c.landed && j < bestJ)) { best = { route, c }; bestJ = j; }
           }
-          if (best && blockOf(ctx, best.route) == null && worth(best.route, best.c)) insertTop(top, best);
+          if (best && blockOf(ctx, best.route) == null && worth(best.route, best.c)) insertTop(top, { ...best, spare: Infinity });
         }
-        for (let k = 0; k < top.length; k++) keepRoute(top[k]);
+        // the KEEP cheapest, then every source with spare up to the one that covers N (all of them if none does)
+        const m = coveredAt(top, N), last = m < 0 ? top.length - 1 : Math.max(m, TRADE.KEEP - 1);
+        for (let k = 0; k <= last && k < top.length; k++) if (k < TRADE.KEEP || top[k].spare > 0) keepRoute(top[k]);
       }
       // Exports overseas, run by the source nation.
       for (let r = 0; r < nR; r++) {
