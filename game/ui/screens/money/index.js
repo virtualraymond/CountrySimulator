@@ -372,6 +372,33 @@ const STYLE = `
 .money .cb-nb { min-width: 0; } .money .cards { grid-template-columns: minmax(0, 1fr); }
 .money .adv-q { grid-template-columns: minmax(0, 1fr); }
 .money .cash-chart svg { max-width: 100%; } .money .cycle { max-width: 100%; }
+
+/* ---- Victoria 3 Budget look: the balance large and centred, blue section bands, gold-orange line names, coin steppers ---- */
+.money .mp-head { padding: 14px 10px 10px; background: radial-gradient(ellipse at 50% 35%, #3b4852 0%, #222c34 60%, #182027 100%); }
+.money .mp-big { display: block; align-self: stretch; width: 100%; text-align: center; font: 400 34px/1.05 var(--serif); text-shadow: 0 2px 3px #000c; }
+.money .mp-big .tn { display: inline-flex; align-items: baseline; gap: 2px; }
+.money .mp-big small { display: block; margin-top: 2px; text-shadow: none; }
+.money .card.msec.v3b { background: #1b232a; border: 1px solid #00000080; border-radius: 0; box-shadow: 0 2px 6px #0008; }
+.money .card.v3b > h3.msec-h { padding: 8px 12px; background: linear-gradient(180deg, #3e5a76 0%, #2a425a 55%, #22364a 100%); border-top: 1px solid #c9a55a99; border-bottom: 2px solid #c9a55a; font: 400 18px var(--serif); font-variant: normal; letter-spacing: .01em; color: #dfe5ea; text-shadow: 0 1px 2px #000; }
+.money .card.v3b > h3.msec-h > .ic { color: #e6c66f; }
+.money .card.v3b .msec-t { font: 400 17px var(--serif); }
+.money .card.v3b .msec-t small { font-size: 11px; color: var(--dim); }
+.money .card.v3b > .msec-b { padding: 2px 10px 6px; }
+.money .v3b .mr-hd { display: none; }                               /* V3 rows carry no column strip: the values say what they are */
+.money .v3b .mr { border-bottom: 1px solid #c9a55a2e; }
+.money .v3b .mr-h { min-height: 40px; padding: 4px 2px; grid-template-columns: 10px minmax(0, 1fr) 124px 82px; }
+.money .v3b .mr-n { font: 400 15.5px var(--serif); color: #eaa565; gap: 6px; }
+.money .v3b .mr-n .ic { color: #c9a55a; }
+.money .v3b .msec-ch { opacity: .45; }
+.money .v3b .mr-c.c2 { font: 400 15px var(--serif); }
+.money .v3b .mr-c.c2 .num:not(.tn) { color: var(--dim); }         /* nothing paid: grey, as V3's £0 */
+.money .v3b .mr-c.c1 > .dim { font-style: italic; }
+.money .v3b .stp { gap: 2px; padding: 2px 3px; border-radius: 15px; background: #070b0ecc; border: 1px solid #ffffff1a; box-shadow: inset 0 1px 3px #000; }
+.money .v3b .stp-v { min-width: 50px; color: #f1e6c8; font: 600 13px var(--serif); }
+.money .v3b .stp-b { width: 22px; height: 22px; min-width: 22px; padding: 0; border-radius: 50%; line-height: 20px; color: #1a1004; font-size: 15px; font-weight: 900; border: 1px solid #3a2a0c;
+  background: radial-gradient(circle at 35% 30%, #f6e3a2 0%, #c99b40 55%, #6d5019 100%); box-shadow: 0 1px 2px #000a; }
+.money .v3b .stp-b:hover:not(:disabled) { filter: brightness(1.15); box-shadow: 0 0 0 2px #e6c66f88; }
+.money .v3b .stp-b:disabled { filter: grayscale(1) brightness(.55); cursor: default; }
 `;
 
 function ensureCss() {

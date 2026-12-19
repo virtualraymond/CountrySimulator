@@ -13,7 +13,7 @@ import { money as fmtMoney, pct as fmtPct } from '../../kit/fmt.js';
 import { treemap } from '../../kit/treemap.js';
 
 export const id = 'budget';
-export const name = 'Budget';
+export const name = 'Overview';   // Victoria 3's first Budget tab
 const ICON = 'treasury';
 export { ICON as icon };
 
@@ -222,6 +222,8 @@ export function balanceOf(m) {
 export const headWants = (m) => wants(m).filter((w) => /^series:(taxWeek|spendWeek):\d+$/.test(w.key));
 
 const r4 = (x) => Math.round(x * 1e4) / 1e4;
+/** signTone(amt, dir) -> value() options as in Victoria 3's budget: money in green with +, money out red with −, nothing grey. */
+export const signTone = (amt, dir) => (Number.isFinite(amt) && amt > 0.005 ? { tone: dir > 0 ? 'pos' : 'neg', arrow: dir > 0 ? '+' : '−' } : {});
 const dashCol = (t = '') => `<span class="dim">${esc(t)}</span>`;
 
 /** taxControlsHtml(m, taxes) -> the Revenue section: one row per tax (rate stepper, £ a week); the rest unfolds from the row. */
@@ -232,7 +234,7 @@ export function taxControlsHtml(m, taxes) {
   const tMint = m.v('mintWeek') ?? 0;
   const items = TAX_SLOTS.map(([k, label, ic], t) => {
     const amt = k === 'tariffs' ? taxes?.[5] : taxes?.[t];
-    const cell = taxes && Number.isFinite(amt) ? value(amt, 'money', { icon: null, explain: k === 'tariffs' ? null : `taxrate:${m.meId}:${k}` }) : notYet();
+    const cell = taxes && Number.isFinite(amt) ? value(amt, 'money', { icon: null, explain: k === 'tariffs' ? null : `taxrate:${m.meId}:${k}`, ...signTone(amt, 1) }) : notYet();
     if (k === 'tariffs') return { label, amt, rate: null, html: rowHtml({ key: 'tax:tariffs', name: `${icon(ic)}${esc(label)}`, cols: [dashCol('per good'), cell], title: 'Tariffs are set per good in the trade screen' }) };
     const off = !on[t] ? ` <small class="tn tn-neutral">off</small>` : '';
     const title = k === 'land' || k === 'profit' ? `${label}: paid at the month end.` : label;
@@ -265,14 +267,14 @@ export function taxControlsHtml(m, taxes) {
     const lim = `<div class="dl"><span class="k">${head ? 'A head a year, highest' : 'Highest rate'}</span>${esc(head ? fmtMoney(hi) : fmtPct(hi))}</div>`;
     return { label, amt, rate: r, html: rowHtml({ key: `tax:${k}`, name, title, cols: [rateCol, cell], pv: pvSlot(`tax-${k}`), detail: lim + exact + sw }) };
   });
-  if (tMint > 0 || taxes) items.push({ label: 'Minting', amt: tMint, rate: null, html: rowHtml({ key: 'tax:mint', name: `${icon('coin')}Minting`, cols: [dashCol(), value(tMint, 'money', { icon: null, explain: `mint:${m.meId}` })], title: 'Coin minted this week counts as income' }) });
+  if (tMint > 0 || taxes) items.push({ label: 'Minting', amt: tMint, rate: null, html: rowHtml({ key: 'tax:mint', name: `${icon('coin')}Minting`, cols: [dashCol(), value(tMint, 'money', { icon: null, explain: `mint:${m.meId}`, ...signTone(tMint, 1) })], title: 'Coin minted this week counts as income' }) });
   const rows = sortedBy('tax', items, { name: (i) => i.label, rate: (i) => i.rate, amt: (i) => i.amt }).map((i) => i.html).join('');
   return sortHead('tax', [['name', 'Tax'], ['rate', 'Rate'], ['amt', 'A week']]) + rows;
 }
 
 /** revenueSection(m, taxes, tIn) -> the foldable Revenue section with its total on the header line. */
 export function revenueSection(m, taxes, tIn) {
-  return cardHtml('Revenue', 'tax', taxControlsHtml(m, taxes), '', { anchor: 'taxes', total: tIn == null ? '' : `${value(tIn, 'money', { icon: null })}<small> a week</small>` });
+  return cardHtml('National Revenue', 'tax', taxControlsHtml(m, taxes), 'v3b', { key: 'Revenue', anchor: 'taxes', total: tIn == null ? '' : `${value(tIn, 'money', { icon: null, ...signTone(tIn, 1) })}<small> a week</small>` });
 }
 
 /**
@@ -309,7 +311,7 @@ export function spendControlsHtml(m, spend, funding = null) {
   const lvl = m.row('spendLevel', m.me, LINES.length), cap = m.v('spendCap'), forced = m.v('forcedBudget') === 1;
   if (!lvl) return noteHtml('lock', 'Spending controls: not yet on this map.');
   const top = forced ? 0.8 : (Number.isFinite(cap) ? cap : 1);
-  const cellOf = (i, k) => (spend ? value(spend[i], 'money', { icon: null, explain: `spend:${m.meId}:${k}` }) : notYet());
+  const cellOf = (i, k) => (spend ? value(spend[i], 'money', { icon: null, explain: `spend:${m.meId}:${k}`, ...signTone(spend[i], -1) }) : notYet());
   const items = LINES.map(([k, label, ic], i) => {
     const amt = spend?.[i];
     if (i >= OBLIGATION_FROM) return { label, amt, lv: null, html: rowHtml({ key: `sp:${k}`, name: `${icon(ic)}${esc(label)}`, cols: [dashCol(), cellOf(i, k)], title: `${label}: ${OBLIGATION_NOTE[k] ?? 'set by your orders'}` }) };
@@ -334,7 +336,7 @@ export function spendControlsHtml(m, spend, funding = null) {
 }
 
 export function expensesSection(m, spend, tSpend, funding) {
-  return cardHtml('Expenses', 'coin', spendControlsHtml(m, spend, funding), '', { anchor: 'spending', total: tSpend == null ? '' : `${value(tSpend, 'money', { icon: null })}<small> a week</small>` });
+  return cardHtml('National Expenses', 'coin', spendControlsHtml(m, spend, funding), 'v3b', { key: 'Expenses', anchor: 'spending', total: tSpend == null ? '' : `${value(tSpend, 'money', { icon: null, ...signTone(tSpend, -1) })}<small> a week</small>` });
 }
 
 
