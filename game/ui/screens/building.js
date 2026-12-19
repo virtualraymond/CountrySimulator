@@ -265,7 +265,7 @@ export function levelsHtml(lv) {
   const total = lv.open + lv.idle;
   const lv1b = (x) => x / lv.level;
   const nothingOpen = !(lv.open > 0), nothingIdle = !(lv.idle > 0);
-  const why = lv.closed ? 'closed for good' : !lv.canChange ? 'owners decide (private building outside a Command Economy)' : '';
+  const why = lv.closed ? 'closed for good' : lv.fixed ? 'it follows its state\'s trade each month: nobody idles it' : !lv.canChange ? 'owners decide (private building outside a Command Economy)' : '';
   const btn = (op, label, ic, off, reason) => {
     const dis = !!(why || off);
     return `<button type="button" class="gbtn" data-set-idle="${op}"${dis ? ` disabled title="${esc(why || reason)}"` : ''}>${icon(ic, { size: 14 })}${label}</button>`;
@@ -509,6 +509,24 @@ export function headerHtml(store, tables, i) {
 }
 
 /** pageHtml(store, tables, me, i, d) -> the page body. d = { rec, bprofit, buse, bstaff } (detail replies; any may be null). */
+/** tradeHtml(tables, tv, cap): the trade centre's view of its state's trade (markets-trade.md): use of its size, goods in and out, partners. */
+export function tradeHtml(tables, tv, cap) {
+  const use = ok(cap) && cap > 0 ? tv.need / cap : null;
+  const head = `<p class="bd-note">${icon('info')}Every route into or out of this state, a week. The centre grows as soon as the trade needs more than its size and shrinks once a tenth of it is unused; the owners pay its staff and paper.</p>`
+    + `<div class="bd-kv">${icon('trade')}<span>Goods carried a week</span>${value(tv.units, 'qty', { icon: 'trade' })}</div>`
+    + `<div class="bd-kv">${icon('gear-run')}<span>Size the trade needs</span>${value(tv.need, 'qty', { icon: 'gear-run' })}${use != null ? ` <small>${pct(use)} of its size</small>` : ''}</div>`;
+  if (!tv.goods.length) return head + `<p class="na">${icon('info')}No routes touch this state.</p>`;
+  const goods = table({ sortId: 'bd-trade-goods', cols: [{ key: 'g', sort: true, label: 'Good', icon: 'crate' }, { key: 'i', sort: true, label: 'In', icon: 'ship', num: true },
+    { key: 'o', sort: true, label: 'Out', icon: 'ship', num: true }, { key: 'v', sort: true, label: 'Value', icon: 'coin', num: true }],
+  rows: tv.goods.slice(0, 15).map((x) => ({ key: x.good, cells: { g: marketLink(tables, x.good, ''), i: num(x.in), o: num(x.out), v: money(x.value) },
+    sv: { g: x.good, i: x.in, o: x.out, v: x.value } })) });
+  const partners = table({ sortId: 'bd-trade-partners', cols: [{ key: 'p', sort: true, label: 'Partner', icon: 'state' }, { key: 'i', sort: true, label: 'From', icon: 'ship', num: true },
+    { key: 'o', sort: true, label: 'To', icon: 'ship', num: true }],
+  rows: tv.partners.slice(0, 10).map((x) => ({ key: x.state ?? `r${x.region}`, cells: { p: esc(x.name ?? '?'), i: num(x.in), o: num(x.out) }, sv: { p: x.name ?? '', i: x.in, o: x.out } })) });
+  return head + goods + partners
+    + `<p><button type="button" data-open="trade" data-args='${esc(JSON.stringify({ tab: 'trade', sect: 'routes' }))}'>${icon('trade', { size: 15 })}Open the Trade screen</button></p>`;
+}
+
 export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const b = store.lists.buildings[i], A = store.snap?.arrays ?? {}, bid = b.id;
   const shut = ui.shut ?? new Set();
@@ -522,7 +540,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const known = knownFn(store, me);
   const sid = store.static.ids.states[b.state];
   const context = ui.good ? marketLink(tables, ui.good, ui.role === 'input' ? 'Input ' : 'Output ') : '';
-  const links = b.type === 'plots' || b.plot ? '' : plannerLink(b.type, undefined, false, 'Build in another state', ui)
+  const links = b.type === 'plots' || b.plot || b.type === 'trade_centre' ? '' : plannerLink(b.type, undefined, false, 'Build in another state', ui)
     + (store.static.stateNation[b.state] === me ? plannerLink(b.type, sid, true, 'Build more here', ui) : '');
   const mapBtn = `<button type="button" data-open="map" data-args='${esc(JSON.stringify({ overlay: 'industry' }))}' title="Building capacity and idle share in every state">${icon('map', { size: 15 })}Show industry on map</button>`;
   const acts = `<div class="bd-acts">${context}${links}${nudgeBtns(rec?.nudges, me, typeName(tables, b.type))}${mapBtn}<button type="button" data-watch='${esc(JSON.stringify({ kind: 'building', building: b.id }))}' title="Pin its weekly profit in the Outliner, with an alert when it falls below zero">${icon('pin', { size: 15 })}Pin to Outliner</button></div>`;

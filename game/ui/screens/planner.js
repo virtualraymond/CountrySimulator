@@ -32,6 +32,7 @@ const reasons = {
   no_leg: 'No rail connection here can take another level.',
   bad_leg: 'This rail connection cannot be built. Try another state.',
   unknown_type: 'The government cannot build this building.',
+  fixed: 'A trade centre is never built or demolished: every state has one, sized each month to the goods its routes carry in and out. The owners pay its staff and paper from the cash their traders spend.',
   unknown_state: 'This state is no longer available.',
   range: 'The number of levels is out of range.',
   duplicate: 'This building type is already subsidised.',
@@ -188,6 +189,7 @@ export function investorChip(ctx, q) {
   if (!inv) return '';
   const { tables, store, me } = ctx, known = knownFn(store, me);
   const techName = (x) => tables.techs?.rows?.find((r) => r.id === x)?.name ?? x;
+  if (inv.fixed) return chipHtml('info', 'Every state has one', 'trade', reasons.fixed);
   if (inv.public) return chipHtml('info', 'Only the government builds this', 'treasury', 'Private investors never build this type. Pick a state below and press Build.');
   const missing = (inv.unlockTechs ?? []).filter((x) => known && !known(x));
   if (missing.length) return chipHtml('neg', `Locked: research ${missing.map(techName).join(', ')}`, 'lock', 'Nobody can build it until you research ' + missing.map(techName).join(', ') + '.');

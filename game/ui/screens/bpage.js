@@ -20,7 +20,7 @@ import { weeksText } from '../kit/cover.js';
 import { tone } from '../kit/tone.js';
 import { goodName, stateName, nationName, priceId } from '../kit/pricetip.js';
 import { methodCostHtml, hiresHtml, rampNote } from '../kit/peasants.js';
-import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml } from './building.js';
+import { holdBackHtml, nudgeBtns, levelsHtml, ledgerHtml, tradeHtml } from './building.js';
 import { siteModel, rankOf, methodRows, methodIconId, processOf, typeName, v3Productivity, productivityAverages, stepIconId } from './bmodel.js';
 import { stepRow } from '../../core/pm.js';
 
@@ -78,10 +78,11 @@ function infoHtml({ site, rank, v, series, cash, proc, bstaff, nu, me, lv }) {
   const spark = have ? histChart([{ label: 'balance', values: series.profit }], { fromWeek: series.fromWeek ?? 0, base: 0, width: 120, height: 46, fmt: money }) : `<span class="na">No historical data</span>`;
   const ib = (attrs, ic, tip) => `<button type="button" class="bp-ib" ${attrs} title="${esc(tip)}" aria-label="${esc(tip)}">${icon(ic, { size: 18 })}</button>`;
   // Victoria 3's level control: − idles a level (where the nation may), + builds one more, the bar shows levels against the limit
-  const why = !lv ? 'Loading…' : lv.closed ? 'Closed for good' : !lv.canChange ? 'Owners decide (private building outside a Command Economy)' : !(lv.open > 0) ? 'No level is open' : '';
+  const fixed = site.type === 'trade_centre';   // one per state, sized by its trade (markets-trade.md)
+  const why = fixed ? 'Every state has one trade centre: it follows the state\'s trade each month and is never built, idled or demolished' : !lv ? 'Loading…' : lv.closed ? 'Closed for good' : !lv.canChange ? 'Owners decide (private building outside a Command Economy)' : !(lv.open > 0) ? 'No level is open' : '';
   const minus = `<button type="button" class="bp-lvb" data-set-idle="idle"${why ? ` disabled` : ''} title="${esc(why || 'Idle one level: it keeps the level but stops its staff and inputs')}" aria-label="Idle one level">${MINUS}</button>`;
-  const plus = site.buildable ? `<button type="button" class="bp-lvb" data-build-direct="${esc(JSON.stringify({ type: site.type, state: site.stateId }))}" title="Build one more level here" aria-label="Build one more level">+</button>`
-    : `<button type="button" class="bp-lvb" disabled title="No more levels can be built here">+</button>`;
+  const plus = site.buildable && !fixed ? `<button type="button" class="bp-lvb" data-build-direct="${esc(JSON.stringify({ type: site.type, state: site.stateId }))}" title="Build one more level here" aria-label="Build one more level">+</button>`
+    : `<button type="button" class="bp-lvb" disabled title="${fixed ? 'Every state has one trade centre: it follows the state\'s trade each month and is never built, idled or demolished' : 'No more levels can be built here'}">+</button>`;
   const fill = ok(site.cap) && site.cap > 0 ? Math.min(1, site.levels / site.cap) : 1;
   const lvTip = `${num(site.levels)} levels built, ${num(site.building || 0)} under construction${ok(site.cap) ? `; at most ${num(site.cap)} levels here (level limit)` : ''}`;
   return `<div class="bp-info"><span class="bp-art" title="${esc(`${num(site.levels)} levels built${site.building > 0 ? ` / ${num(site.building)} queued or under construction` : ''}`)}">${icon(`b-${site.type}`, { size: 92, label: tn })}</span><div class="bp-facts">`
@@ -91,7 +92,7 @@ function infoHtml({ site, rank, v, series, cash, proc, bstaff, nu, me, lv }) {
     + `<div class="bp-fact">${st}</div></div>`
     + `<div class="bp-prod ${v.vsType > 0.005 ? 'pos' : v.vsType < -0.005 ? 'neg' : ''}" title="${esc(profTip)}">${spark}<b>${ok(v.prod) ? esc(money(v.prod)) : DASH}</b><small>productivity${ok(v.vsType) ? ` · ${esc(signPct(v.vsType))} vs ${esc(tn)}` : ''}</small></div></div>`
     + `<div class="bp-acts3">`
-    + (site.buildable ? ib(`data-open="planner" data-args="${esc(JSON.stringify({ type: site.type, state: site.stateId, plan: true }))}"`, 'flag', 'Choose where and how many in Construction') : '')
+    + (site.buildable && !fixed ? ib(`data-open="planner" data-args="${esc(JSON.stringify({ type: site.type, state: site.stateId, plan: true }))}"`, 'flag', 'Choose where and how many in Construction') : '')
     + ib(`data-open="map" data-args="${esc(JSON.stringify({ overlay: 'room', type: site.type }))}"`, 'map', 'Show room and return for this type on the map')
     + ib(`data-watch='${esc(JSON.stringify({ kind: 'building', building: site.id }))}'`, 'pin', 'Pin its weekly balance in the Outliner')
     + subsidyIb(nu, me)
@@ -312,7 +313,8 @@ function infoTab(ctx) {
   const hold = holdBackHtml(tables, store.lists.buildings[i], site.stateId, d, A, i, rec?.staffShort);
   const bars = barsHtml(staff, ok(site.heads) && site.heads > 0 ? site.heads : null, A.bCash?.[i], A.bReserve?.[i]);
   return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, cash: A.bCash?.[i], proc, bstaff: d.bstaff?.error ? null : d.bstaff, nu: rec?.nudges, me: ctx.me, lv: rec?.levels })
-    + methodSlotsHtml(tables, site, rec, bars) + processHtml(store, tables, site, proc, rec?.stockView) + stockpileHtml(tables, rec?.stockView, site.stateId) + hold
+    + methodSlotsHtml(tables, site, rec, bars)
+    + (rec?.trade ? `<section class="bp-sec"><h3 class="bp-band">Trade in this state</h3>${tradeHtml(tables, rec.trade, A.bCap?.[i])}</section>` : processHtml(store, tables, site, proc, rec?.stockView)) + stockpileHtml(tables, rec?.stockView, site.stateId) + hold
     + vacanciesHtml(rec) + ownersHtml(rec, site, store, tables, ctx.me);
 }
 

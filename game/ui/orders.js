@@ -68,6 +68,7 @@ export function orderLabel(cmd, tables = null) {
 const REASONS = {
   owners_no_funds: 'the owners cannot pay the retooling bill yet',
   bank_holds: 'the bank holds this building until it is sold',
+  fixed: 'a trade centre follows its state\'s trade: nobody builds, idles or demolishes it',
   not_for_sale: 'the bank does not hold this building',
   no_funds: 'the treasury cannot pay the full price yet',
   private_owners_choose: 'private owners choose this building\'s production method (you can switch state-owned buildings, or any under a Command Economy)',

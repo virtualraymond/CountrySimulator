@@ -18,6 +18,7 @@ import { HOLDER } from '../core/money.js';
 import { MODE_IDS, MODE, legGraph, legCost, legCapacity, freightUnitsAt, goodFreight } from '../core/trade/legs.js';
 import { serviceIndex, nServicesOf } from '../core/services.js';
 import { RAIL_SERVICE } from '../core/trade/rail.js';
+import { TRADE_CENTRE, tradeView } from '../core/trade/centre.js';
 import { recipeOf, recipeById, yieldOf, RETOOL_SHARE, MIN_THROUGHPUT, INPUT_WEEKS } from '../core/production.js';
 import { coverOf, etaOf, shelfPrice } from '../core/market/clearing.js';
 import { neverStored } from '../core/market/stocks.js';
@@ -122,6 +123,7 @@ function building(env, id) {
   rec.staffShort = staffShortOf(env, bd);
   rec.workforce = workforceOf(env, bd);
   rec.stockView = stockViewOf(t, bd);
+  if (bd.type === TRADE_CENTRE) rec.trade = tradeView(w, t, bd.state);   // the state's trade view (markets-trade.md)
   return rec;
 }
 
@@ -178,7 +180,7 @@ function levelsOf(env, bd) {
   // V3WAY s.5: levels = whole levels built; staffing = capacity x staffFill / levels (share of the built levels' jobs filled)
   const levels = bd.levels ?? Math.max(1, Math.ceil((bd.built ?? bd.capacity ?? 0) - 1e-6));
   return { open: openCap(bd), idle: mothCap(bd), level: levelOf(t, bd), levels, staffing: Math.min(1, Math.max(0, (bd.capacity > 0 ? bd.capacity : 0) * (bd.staffFill ?? 1) / levels)), hold: bd.hold === true, closed: !!bd.closed,
-    canChange: n === env.me && (stateOwned || w.nations.econ?.[n] === ECON.PLANNED), nation: n };
+    canChange: n === env.me && bd.type !== TRADE_CENTRE && (stateOwned || w.nations.econ?.[n] === ECON.PLANNED), fixed: bd.type === TRADE_CENTRE, nation: n };
 }
 
 /**

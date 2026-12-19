@@ -30,6 +30,7 @@ import { unitBuildCost, heldPrice, sellHeldTo } from '../finance/firms.js';
 import { normShares, syncOwner, heldShares } from '../finance/shares.js';
 import { buildingOpen } from '../research/gates.js';
 import * as rail from '../trade/rail.js';
+import { isFixedType } from '../trade/centre.js';
 import { LINE, INFRA_TYPES } from './consts.js';
 import { lineOf, bookSpend, bookSite, stateOwnedRow } from './budget.js';
 
@@ -157,6 +158,7 @@ export function check(ctx, n, a) {
   if (s === undefined || s < 0 || s >= world.dims.nStates) return 'unknown_state';
   if (world.states.nation[s] !== n) return 'not_own';
   if (!tables.buildings?.index?.has(a.type)) return 'unknown_type';
+  if (isFixedType(a.type)) return 'fixed';                             // one trade centre per state, never built (markets-trade.md)
   if (!buildingOpen(world, tables, n, a.type)) return 'locked';
   if (a.size !== undefined && !(typeof a.size === 'number' && Number.isFinite(a.size) && a.size > 0)) return 'range';
   const row = tables.buildings.rows[tables.buildings.index.get(a.type)];

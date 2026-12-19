@@ -19,6 +19,7 @@ import { PLAN_DEFAULT } from '../market/rationing.js';
 import { mixLock } from '../research/gates.js';
 import { replacePart, idOf, canonical } from '../pm.js';
 import { HOLDER } from '../money.js';
+import { isFixedType } from '../trade/centre.js';
 import { lineOf, bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import { COMMANDS as TRADE_COMMANDS } from '../trade/tariffs.js';
@@ -148,6 +149,7 @@ export const COMMANDS = {
     const bd = world.buildings[b];
     if (world.states.nation[bd.state] !== n || bd.plot) return reject(ctx, cmd, 'not_own_building');
     if (bd.closed) return reject(ctx, cmd, 'closed');
+    if (isFixedType(bd.type)) return reject(ctx, cmd, 'fixed');   // a trade centre follows its state's trade (markets-trade.md)
     if (op !== 'idle' && op !== 'open') return reject(ctx, cmd, 'bad_op');
     const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
     const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;

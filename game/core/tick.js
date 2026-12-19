@@ -22,9 +22,11 @@ import { initProgress } from './stages/progress.js';
 import { runAi, initAi } from './stages/ai.js';
 import { initFiscal } from './fiscal/index.js';
 import { roll as rollBook } from './trade/book.js';
+import { ensureCentres, sizeCentres } from './trade/centre.js';
 
-/** Politics slot (month end, specs/INDEX.md s.2 stage 9): trade book roll -> research -> politics. */
+/** Politics slot (month end, specs/INDEX.md s.2 stage 9): trade centres follow the month's trade -> trade book roll -> research -> politics. */
 function runPoliticsSlot(ctx) {
+  sizeCentres(ctx);
   rollBook(ctx.world, ctx.date.month);
   runResearch(ctx);
   runPolitics(ctx);
@@ -68,6 +70,7 @@ export function createSim({ tables, tablesHash, seed, startYear, finance = true,
   if (pop) initPop(world, tables, rng);
   initProgress(world, tables);
   initAi(world, tables, rng);
+  ensureCentres(world, tables);                     // one trade centre per state, the owners' (markets-trade.md)
   return { tables, tablesHash, world, rng, inbox: [] };
 }
 

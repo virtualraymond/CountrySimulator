@@ -13,6 +13,7 @@ import { siteCancellation } from './works-queue.js';
 import { legGraph } from '../core/trade/legs.js';
 import { queuedNote } from '../core/finance/forecast.js';
 import { listServices } from '../core/state.js';
+import { isFixedType } from '../core/trade/centre.js';
 
 /**
  * investorView(sim, me, type) -> what private investors make of this type in each of your states (the same numbers
@@ -85,7 +86,7 @@ export function investorView(sim, me, type) {
       expand: c?.detail ? expandOf(tables, c.detail()) : null,
     });
   }
-  return { type, public: !!row.public, unlockTechs: row.unlockTechs ?? [], limitKind, limitOf: lim?.[1] ?? null, minSize: minSizeOf(all[0]), states,
+  return { type, public: !!row.public, fixed: isFixedType(type), unlockTechs: row.unlockTechs ?? [], limitKind, limitOf: lim?.[1] ?? null, minSize: minSizeOf(all[0]), states,
     queued: all.length ? queuedNote(ctx, me, type) : [] };   // levels queued or building in your nation that the forecast counts (core/finance/forecast.js)
 }
 
