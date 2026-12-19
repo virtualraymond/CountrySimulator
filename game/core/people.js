@@ -84,27 +84,20 @@ export function famineHeads(world, s) {
 export const cpi = (world, s) => world.households.cpi[s];
 
 /**
- * solOf(world, g) -> standard of living of group g (V3WAY s.4): clamp(wl - 50 x (1 - fE) + Health System add, 0, 99); the
- * hunger moves it through fE. wl stays the spending level (basket, rho); sol is how well people live.
+ * Living standard is wealth plus explicit modifiers. V3 starvation_penalty
+ * affects vital rates. Hunger also has its own monthly radicalisation rule.
  */
 export function solOf(world, g) {
   const H = world.households, wl = H.wl?.[g] ?? 0;
-  const fE = H.fE ? H.fE[g] : 1;
   const add = world.health?.solAdd?.[g] ?? 0;   // Health System state_(upper_strata_)standard_of_living_add (progress/health.js)
-  return Math.max(0, Math.min(P10.WL_MAX, wl - P10.SOL_HUNGER * (1 - fE) + add));
+  return Math.max(0, Math.min(P10.WL_MAX, wl + add));
 }
 
-/** famineFactor(world, g) -> phi = min(1, sol ÷ wl) (1 when fed or wl = 0): scales lsr and the migration ls term. */
-export function famineFactor(world, g) {
-  const wl = world.households.wl?.[g] ?? 0;
-  return wl > 0 ? Math.min(1, solOf(world, g) / wl) : 1;
-}
-
-/** lsRatio(world, s, p) -> phi x realSpend ÷ P4-population's 5-year expectation pop.E (R5); 1 without it. */
+/** lsRatio(world, s, p) -> realSpend ÷ P4-population's 5-year expectation pop.E (R5); 1 without it. */
 export function lsRatio(world, s, p) {
   const E = world.pop?.on ? world.pop.E : null, g = groupOf(world, s, p);
   if (!E || E.length !== world.households.heads.length || !(E[g] > 0)) return 1;
-  return famineFactor(world, g) * world.households.realSpend[g] / E[g];
+  return world.households.realSpend[g] / E[g];
 }
 
 /** staffFill(world, b) -> share of building b's production staff filled this week (1 before the first hiring). */

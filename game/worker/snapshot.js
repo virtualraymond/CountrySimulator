@@ -157,7 +157,7 @@ function copy(a) {
   return undefined;
 }
 const f64 = (n) => new Float64Array(n);
-/** solArray(w, H) -> the standard of living per group (people.solOf: wl lowered by hunger, V3WAY s.4); undefined without wl. */
+/** solArray(w, H) -> the standard of living per group (people.solOf: wealth plus Health System effects); undefined without wl. */
 function solArray(w, H) {
   if (!H?.wl) return undefined;
   const a = f64(H.wl.length);

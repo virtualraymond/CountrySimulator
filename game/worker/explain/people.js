@@ -10,6 +10,7 @@
 import { line, info, ledger, idx } from './lines.js';
 import { blocInfo } from './blocfx.js';
 import { HOOKS } from '../../core/hooks.js';
+import { taxExpectation, pressure } from '../../core/politics/loyalty.js';
 import { labourParams, stapleGood, STICKY, RISE, GUARD, WAGE_NOTE, P10, expectedWl, lamOfWl } from '../../core/labour/params.js';
 import { targetWage, shareTarget, plotFloor, workers, linesOf } from '../../core/labour/market.js';
 import { statePrices, groupQ, costs, nProfOf } from '../../core/households.js';
@@ -205,7 +206,7 @@ function needsState(env, args, id) {
   for (let p = 0; p < nP; p++) {
     const hd = H.heads[s * nP + p] || 0;
     if (!(hd > 0.0005)) continue;
-    const v = H.wl ? people.solOf(w, s * nP + p) : L[s * nP + p];   // V3WAY s.4: hunger lowers it
+    const v = H.wl ? people.solOf(w, s * nP + p) : L[s * nP + p];
     a += v * hd; h += hd;
     const pr = t.professions?.rows?.[p];
     rows.push({ hd, l: info(`p:${pr?.id ?? p}`, `${pr?.name ?? `profession ${p}`}: ${Math.round(hd * 1000).toLocaleString('en-GB')} people`, 'level', v,
@@ -224,11 +225,12 @@ function needs(env, args, id) {
   const lam = H.level[g], hasWl = !!H.wl;
   const lines = [];
   if (hasWl) {
-    const Wg = LP.WP[p] ? workers(w, LP, s, p) : 0;
-    const sub = p === LP.co ? 1 : LP.WP[p] && Wg > 0 && H.onPlot ? Math.min(1, H.onPlot[g] / Wg) : 0;
-    const wlE = expectedWl(LP, p, people.literacy(w, s, p), sub);
+    const Wg = workers(w, LP, s, p);
+    const plots = p === LP.co ? Wg - (w.labour.coOwnS?.[s] ?? 0) : H.onPlot?.[g] ?? 0;
+    const tax = taxExpectation(pressure(w, w.states.nation[s]), LP.strata[p]);
+    const wlE = expectedWl(LP, p, people.literacy(w, s, p), Wg > 0 ? plots / Wg : 0) + tax;
     lines.push(info('basket', 'Pop Needs position (1 Subsistence = level 5, 2 Basic = 10, 3 Comfortable = 15, 4 Prosperous = 25)', 'basket', lamOfWl(H.wl[g]), { unit: 'ratio' }),
-      info('expected', 'Expected level for this profession (strata and literacy)', 'level', wlE, { unit: 'qty' }),
+      info('expected', 'Expected level from class, literacy, subsistence work and taxes', 'level', wlE, { unit: 'qty' }),
       info('rho', "Level ÷ employers' target (2/3 of expected): raise at 0.9 or less, cut at 1.2 or more", 'scales', H.rho?.[g] ?? null, { unit: 'ratio' }));
   }
   lines.push(info('income', 'Income a head this week', 'coin', heads > 0 ? H.incomeLast[g] / heads : 0, { unit: 'money' }),
@@ -243,7 +245,7 @@ function needs(env, args, id) {
   const word = lam >= 4 ? 'Prosperous and above' : lam >= 1 ? `${LEVEL_WORDS[Math.min(3, Math.floor(lam))]} reached` : 'Below Subsistence';
   if (hasWl) {
     const wl = H.wl[g], sol = people.solOf(w, g), b = Math.floor(lamOfWl(wl));
-    if (sol < wl) lines.push(info('hunger', 'Lowered by hunger (fed share over recent weeks)', 'grain', sol - wl, { unit: 'qty' }));
+    if (sol !== wl) lines.push(info('health', 'Health System effect on living standard', 'level', sol - wl, { unit: 'qty' }));
     const at = b >= 4 ? 'Prosperous' : b >= 1 ? `${LEVEL_WORDS[b - 1]} Pop Needs reached` : 'below the Subsistence Pop Needs';
     return { id, title: `Standard of Living: ${pname(t, p)} in ${sname(t, s)}`, icon: 'level', unit: 'qty', value: sol, sum: false, lines,
       hint: `Level ${Math.round(sol)} of 99 (spending level ${wl}): ${at}. It climbs or falls a few levels a week as income covers the next level of Pop Needs or not.`,

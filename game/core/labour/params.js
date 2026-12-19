@@ -100,7 +100,7 @@ export const P10 = Object.freeze({
   // 0..99; the four table baskets are V3's wealth 5 / 10 / 15 / 25 buy packages (BASKET_WL), and the cost between them
   // follows V3's package cost curve (V3_PKG; basketAt, lamOfWl).
   WL_MAX: 99, WL_MIN: 1,    // V3 NUM_WEALTH_LEVELS 99: buy packages wealth_1..wealth_99, no wealth 0
-  FE_RATE: 0.25, SOL_HUNGER: 10,    // V3WAY s.4 (own): fed share fE moves 25% a week to foodFill; sol = wl - 10 (1 - fE): two baskets of V3 points
+  FE_RATE: 0.25,             // food security follows staple fill separately from wealth
   WL_EMA: 0.25,              // own (spec s.2): spendable income smoothed over ~4 weeks before levels move
   CLIMB: 1.02, HOLD: 0.98, UP_K: 0.2, DOWN_K: 0.1, DEEP: 0.75, DEEP_K: 0.5,   // reference level steps
   // Expected standard of living, Victoria 3's (common/static_modifiers/00_code_static_modifiers.txt: state_lower /

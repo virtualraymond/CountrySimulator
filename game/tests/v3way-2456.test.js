@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { levelsOf } from '../core/state.js';
-import { solOf, famineFactor, lsRatio } from '../core/people.js';
+import { solOf, lsRatio } from '../core/people.js';
 import { P10 } from '../core/labour/params.js';
 import { POP } from '../core/pop/params.js';
 import { INVEST, sizeOf, placeHold, shrinkToCash, minSizeOf, startSite } from '../core/finance/investment.js';
@@ -29,18 +29,13 @@ const mock = (wl, fE, famine = 0) => ({
   dims: { nStates: 1 },
 });
 
-test('s4: sol = wl - 10 (1 - fE), clamped, phi = sol / wl scales lsr', () => {
-  near(solOf(mock(15, 1), 0), 15);
-  near(solOf(mock(15, 0.8), 0), 13);
-  near(solOf(mock(3, 0.5), 0), 0);                     // clamped at 0
-  near(solOf(mock(20, 0.9, 1), 0), 19);                // no famine cap (Victoria 3 has none): hunger acts through fE alone
-  assert.equal(famineFactor(mock(15, 1), 0), 1);
-  near(famineFactor(mock(15, 0.8), 0), 13 / 15);
-  assert.equal(famineFactor(mock(0, 0.5), 0), 1);
-  near(famineFactor(mock(20, 0.9, 1), 0), 19 / 20);
+test('s4: food security does not subtract wealth a second time', () => {
+  for (const fed of [1, 0.8, 0.4, 0.2, 0]) near(solOf(mock(3, fed), 0), 3);
+  near(solOf({ ...mock(15, 0.8), health: { solAdd: [1] } }, 0), 16);
+  near(solOf({ ...mock(99, 0.8), health: { solAdd: [1] } }, 0), 99);
 });
 
-test('s4: weekly fed share moves 25% toward the fill; the standard falls with it', async () => {
+test('s4: weekly fed share moves 25% toward the fill; wealth is independent of fill', async () => {
   const { tables } = await loadTables(SRC);
   const sim = createSim({ tables, seed: 'v3', startYear: 1836 });
   const H = sim.world.households;
@@ -49,7 +44,7 @@ test('s4: weekly fed share moves 25% toward the fill; the standard falls with it
   runWeek(sim);
   for (let g = 0; g < H.fE.length; g++) {
     assert.ok(H.fE[g] >= 0 && H.fE[g] <= 1 + 1e-12);
-    assert.ok(solOf(sim.world, g) <= H.wl[g] + 1e-12);
+    near(solOf(sim.world, g), Math.min(99, H.wl[g] + (sim.world.health?.solAdd?.[g] ?? 0)));
   }
   assert.equal(P10.FE_RATE, 0.25);
 });

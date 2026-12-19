@@ -164,7 +164,7 @@ export function worksSwitch(ctx, n, d) {
 const cloutOf = (world, n, g) => world.politics?.clout?.[n * NG + g] ?? 1 / NG;
 
 /** taxView(world, n) -> { on, rate, max, min, weight, base } per tax (taxPick input). Duty never stepped (per good). */
-export function taxView(world, n) {
+export function taxView(world, n, emergency = false) {
   const F = world.fiscal, w1 = Math.max(1, world.week + 1);
   const v = { on: new Uint8Array(N_TAX), rate: new Float64Array(N_TAX), max: new Float64Array(N_TAX), min: new Float64Array(N_TAX),
     weight: new Float64Array(N_TAX), base: new Float64Array(N_TAX) };
@@ -172,7 +172,10 @@ export function taxView(world, n) {
     const i = n * N_TAX + t, inc = t === TAX.INCOME;
     v.on[t] = t !== TAX.DUTY && F.on[i] ? 1 : 0;
     v.rate[t] = inc ? F.band[n * N_BAND + UPPER] : F.rate[i];
-    v.max[t] = inc ? RATE.BAND_MAX[UPPER] : RATE.MAX[t];
+    const legal = inc ? RATE.BAND_MAX[UPPER] : RATE.MAX[t];
+    // V3 00_default_strategy: normal maximum High, Very High in financial
+    // emergencies. Match the levels used by politics/loyalty.pressure.
+    v.max[t] = emergency || t === TAX.DUTY ? legal : t === TAX.PROFIT ? 0.15 : 0.85 * legal;
     v.min[t] = inc ? RATE.BAND_MIN[UPPER] : Math.max(RATE.MIN[t], RATE.AI_MIN[t]);   // AI never below V3's 'low'
     let wt = 0;
     for (let g = 0; g < NG; g++) wt += cloutOf(world, n, g) * Math.max(0, -TAX_STANCE[t][g]);
@@ -255,7 +258,9 @@ function taxStep(ctx, n, t, dir, why, view, extra = [], points = 1) {
   const { world } = ctx, F = world.fiscal;
   if (F.lastQ[n * N_TAX + t] === quarterOf(world, world.week + 1)) return false;   // P5: one change a tax a quarter
   let rate = Math.round((view.rate[t] + 0.01 * points * dir) * 1e6) / 1e6;
-  if (dir > 0 && view.max[t] > 0) rate = Math.max(Math.min(rate, view.max[t]), Math.round((view.rate[t] + 0.01) * 1e6) / 1e6);
+  if (dir > 0) rate = Math.min(rate, view.max[t]);
+  else rate = Math.max(rate, view.min[t]);
+  if (dir * (rate - view.rate[t]) <= 1e-9) return false;
   const args = t === TAX.INCOME ? { tax: 'income', band: 'upper', rate } : { tax: TAX_IDS[t], rate };
   if (!issue(ctx, n, 'set_tax', args)) return false;
   world.ai.lastTax[n] = world.week;
@@ -284,7 +289,9 @@ function taxStep(ctx, n, t, dir, why, view, extra = [], points = 1) {
  */
 function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noTariff = false) {
   const { world } = ctx, ai = world.ai, F = world.fiscal, nat = world.nations, w = world.week;
-  const view = taxView(world, n);
+  const out = nat.outputYear?.[n] ?? 0, debt = nat.debt?.[n] ?? 0;
+  const emergency = st === BAND.FREEZE || (out > 0 && debt / out >= DEBT_GUARD);
+  const view = taxView(world, n, emergency);
   const revNow = currentRevenue(world, n, view);           // a year's taxes at today's rates (null until measured)
   const stepFree = w - ai.lastStep[n] >= QUARTER;
   // V3 min_tax_level = low: a tax below the AI floor goes straight up to it (one change, at most one a tax a quarter)
@@ -292,6 +299,19 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
     if (!view.on[t] || !(view.rate[t] < view.min[t] - 1e-9) || t === TAX.INCOME) continue;
     // the week's later orders read the floor rate (commands apply next week; one change a tax a quarter)
     if (taxStep(ctx, n, t, +1, 'tax_floor', view, [], Math.ceil(100 * (view.min[t] - view.rate[t]) - 1e-9))) view.rate[t] = view.min[t];
+  }
+  // Retire exceptional rates one tax per quarter once normal reserves and
+  // current receipts cover spending. This includes inherited save rates.
+  if (!emergency && stepFree && st !== BAND.SHORT && (revNow ?? nat.revenueYear?.[n] ?? 0) >= 52 * S) {
+    for (let t = 0; t < N_TAX; t++) {
+      if (!view.on[t] || view.rate[t] <= view.max[t] + 1e-9) continue;
+      const points = 100 * (view.rate[t] - view.max[t]);
+      if (taxStep(ctx, n, t, -1, 'tax_recovery', view, [], points)) {
+        ai.lastStep[n] = w;
+        ai.surplusWeeks[n] = 0;
+        return;
+      }
+    }
   }
   if (ai.surplusWeeks[n] >= SURPLUS_WEEKS && stepFree) {
     let done = false;
@@ -338,7 +358,6 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
     else if (t < 0 && gap > 0 && institutionStep(ctx, n, -1, gap)) ai.lastStep[n] = w;   // no tax left to raise: one institution level fewer
   }
   // Debt guard (s.4.3): debt / outputYear >= 0.7 -> +1 point a quarter.
-  const out = nat.outputYear?.[n] ?? 0, debt = nat.debt?.[n] ?? 0;
   if (out > 0 && debt / out >= DEBT_GUARD && w - ai.lastTax[n] >= QUARTER) {
     const t = taxPick(view, 'raise');
     if (t >= 0) taxStep(ctx, n, t, +1, 'debt_output', view, [{ factor: 'debt_output', value: debt / out }]);
