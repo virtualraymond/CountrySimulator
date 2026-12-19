@@ -40,7 +40,7 @@ export const COMMANDS = {
 export function initShape(world, tables) { initPopShape(world, tables); }
 
 /** initPop(world, tables, rng): start people (createSim, pop on). */
-export function initPop(world, tables, rng) { initPopState(world, tables, rng); }
+export function initPop(world, tables, rng) { initPopState(world, tables, rng); city.seedCity(world, tables); }
 
 /** popWeekly(ctx): famine counters and the month fed sum; Lodging sold, traffic and port use accumulators. */
 export function popWeekly(ctx) {

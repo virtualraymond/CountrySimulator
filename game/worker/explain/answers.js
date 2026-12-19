@@ -17,8 +17,7 @@ import { aiAccepts, KINDS } from '../../core/politics/diplomacy.js';
 import { WEIGHTS } from '../../core/progress/verdict.js';
 
 const nid = (t, n) => t.nations.rows[n].id;
-const GROUP_LABEL = { millmasters: 'Industrialists', squires: 'Landowners', exchange: 'Exchange', leagues: 'Trade Unions', grange: 'Rural Folk', reform_clubs: 'Intelligentsia',
-  petty_bourgeoisie: 'Petite Bourgeoisie', armed_forces: 'Armed Forces', devout: 'Devout' };
+const GROUP_LABEL = { millmasters: 'Industrialists', squires: 'Landowners', exchange: 'Exchange', leagues: 'Trade Unions', grange: 'Rural Folk', reform_clubs: 'Intelligentsia' };
 const MEASURES = ['weight', 'pros', 'welfare', 'knowledge', 'stability', 'destiny'];
 const MEASURE_LABEL = { weight: 'Weight', pros: 'Prosperity', welfare: 'Welfare', knowledge: 'Knowledge', stability: 'Stability', destiny: 'Destiny' };
 const MEASURE_ICON = { weight: 'scales', pros: 'trend', welfare: 'worker', knowledge: 'book', stability: 'flag', destiny: 'paths' };

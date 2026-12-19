@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+// The start, settled on the full game's rules (Raymond, 19 Dec 2026): the current start runs as the game runs it (finance,
+// investment, banks, AI, politics on) until the first weeks' climb is gone, then tools/warmup.js freeze writes that world
+// as the start, so week 0 reads as a running economy (output and revenue seeds, staff, prices, stocks, people).
+//   node tools/start-settle.mjs [--weeks 104] [--dry] [--out dir]
+// Whole years only, so the calendar and the harvest season match the 1 January start. Written as the game left it:
+// buildings' own loans (no rebase), owners' pools not moved between nations, the banks' profit ring at the run's last year. Research, laws and politics are not written: the run must not change
+// them (checked). Sites under way are written too (startSites), so construction carries on in week 1. reloadCheck then loads
+// the written tables and compares.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadTables } from '../data/load.js';
+import { createSim, runWeek } from '../core/tick.js';
+import { labourParams } from '../core/labour/params.js';
+import { HOLDER } from '../core/money.js';
+import { START_TABLES } from '../tables/schemas/index.js';
+import { freeze, reloadCheck, writeTables, loansOn } from './warmup.js';
+
+const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const WEEKS = +arg('--weeks', 104), DRY = process.argv.includes('--dry');
+if (!(WEEKS > 0) || WEEKS % 52) throw new Error('start-settle: --weeks must be whole years (52, 104, ...)');
+const SRC = path.join(GAME, 'data/aurelith'), OUT = path.resolve(arg('--out', SRC));
+const dir = (d) => pathToFileURL(d + path.sep);
+
+const { tables, hash } = await loadTables([dir(path.join(GAME, 'data/tables')), dir(SRC)]);
+const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 }), world = sim.world;
+const nN = world.dims.nNations, nid = (n) => tables.nations.rows[n].id;
+const tech0 = Array.from(world.nations.tech), laws0 = JSON.stringify(world.politics?.laws ?? null);
+const sum = (a) => Array.from(a).reduce((x, y) => x + y, 0);
+const out0 = sum(world.nations.outAvg ?? []);
+for (let w = 0; w < WEEKS; w++) runWeek(sim);
+
+// what the start cannot carry: techs learned and laws changed during the run (the start's are design data)
+const learned = [];
+for (let i = 0; i < tech0.length; i++) if (world.nations.tech[i] !== tech0[i]) learned.push(i);
+if (learned.length) console.log(`start-settle: WARNING ${learned.length} techs changed during the run; the start keeps its own`);
+if (JSON.stringify(world.politics?.laws ?? null) !== laws0) console.log('start-settle: WARNING laws changed during the run; the start keeps its own');
+
+// construction sites under way are written as they stand (startSites); a site's bank loan is settled from its cash
+const siteLoans = sum(Object.values(loansOn(world, HOLDER.SITE)));
+const sites = world.sites.filter((x) => !x.done && !x.abandoned).length;
+const other = {};
+for (const l of world.credit?.loans ?? []) if (l.bType !== HOLDER.BUILDING && l.bType !== HOLDER.SITE && l.principal > 0) other[l.bType] = (other[l.bType] ?? 0) + l.principal;
+
+const LP = labourParams(tables), meta = tables.startMeta.rows[0];
+const run = { sim, tables, LP, profit52: [], HA: { rate: 0 }, staff: { mult: meta.staffMult }, years: (meta.years ?? 0) + WEEKS / 52,
+  history: [{ pi: meta.priceIndex }], converged: true, hA: meta.hurdle };
+const fr = freeze(run, { realLoans: true, topUp: false });
+fr.tables.startMeta[0].settledWeeks = WEEKS;
+console.log(`start-settle: ${WEEKS} weeks; output a week ${out0.toFixed(0)} -> ${sum(world.nations.outAvg).toFixed(0)}; ${world.buildings.length} buildings`);
+console.log(`start-settle: ${sites} sites under way carried (their loans ${siteLoans.toFixed(0)} settled from their cash); other loans not carried ${JSON.stringify(other)}`);
+for (let n = 0; n < nN; n++) {
+  const r = fr.tables.startNations[n];
+  console.log(`  ${nid(n).padEnd(11)} output ${(+r.outputWeek || 0).toFixed(0).padStart(7)} revenue ${(+r.revenueWeek || 0).toFixed(0).padStart(6)} treasury ${(+r.treasury).toFixed(0).padStart(8)} debt ${(+r.debt || 0).toFixed(0).padStart(6)} loans ${(+r.bankLoans).toFixed(0)}`);
+}
+
+// write (a copy of the map folder when --dry), then reload and compare
+const dest = DRY ? fs.mkdtempSync(path.join(process.env.TEMP ?? process.env.TMPDIR ?? '/tmp', 'settle-')) : OUT;
+if (dest !== SRC) for (const f of fs.readdirSync(SRC)) if (f.endsWith('.json')) fs.copyFileSync(path.join(SRC, f), path.join(dest, f));
+await writeTables(dest, fr.tables);
+const mf = JSON.parse(fs.readFileSync(path.join(dest, 'manifest.json'), 'utf8'));
+mf.tables = [...mf.tables.filter((n) => !START_TABLES.includes(n)), ...START_TABLES];
+fs.writeFileSync(path.join(dest, 'manifest.json'), JSON.stringify(mf, null, 2) + '\n');
+const { tables: T2 } = await loadTables([dir(path.join(GAME, 'data/tables')), dir(dest)]);
+const bad = reloadCheck(T2, fr.tables);
+console.log(`start-settle: reload ${bad.length ? 'FAILS: ' + bad.slice(0, 12).join('; ') + (bad.length > 12 ? ` (+${bad.length - 12})` : '') : 'matches'}`);
+console.log(`start-settle: ${DRY ? 'dry run, written to ' + dest : 'wrote ' + Object.keys(fr.tables).join(', ')}`);
+if (bad.length) process.exitCode = 1;

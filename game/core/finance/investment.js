@@ -528,6 +528,31 @@ export function init(world, tables) {
   inv.capLast = open;
   world.invest = inv;
   world.sites = [];
+  loadStartSites(world, tables);
+}
+
+/** Site fields a startSites row does not carry in rec: its place in the world (id, state, nation, owner, type) and its
+ * bank loan (a start site has none; its loan, if any, was settled into its owner's cash by the freeze). */
+export const SITE_OWN_FIELDS = Object.freeze(['id', 'type', 'state', 'nation', 'owner', 'loanId', 'credit', 'done', 'abandoned', 'retool']);
+
+/** loadStartSites(world, tables): the frozen start's construction sites under way (startSites, tools/start-settle.mjs), in
+ * their queue order, as the run left them (banks.initFinance loads them first, so the start deposits count their cash). */
+export function loadStartSites(world, tables) {
+  const rows = tables.startSites?.rows;
+  if (!rows?.length) return;
+  const bIdx = new Map(world.buildings.map((b, i) => [b.id, i]));
+  for (const r of rows) {
+    const s = tables.states.index.get(r.state), n = tables.nations.index.get(r.owner);
+    if (s === undefined || n === undefined) throw new Error(`startSites "${r.id}": unknown state or owner`);
+    const site = { ...structuredClone(r.rec), id: world.sites.length, type: r.type, state: s, nation: world.states.nation[s], owner: n,
+      loanId: -1, credit: 0, done: false, abandoned: false };
+    if (r.retool) {
+      const b = bIdx.get(r.retool.building);
+      if (b === undefined) throw new Error(`startSites "${r.id}": unknown building ${r.retool.building}`);
+      site.retool = { b, method: r.retool.method };
+    }
+    world.sites.push(site);
+  }
 }
 
 /**

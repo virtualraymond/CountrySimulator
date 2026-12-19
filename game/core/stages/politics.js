@@ -60,7 +60,7 @@ export function initPolitics(world, tables) {
     researchMult: f64(nN, 1), campaignCostMult: f64(nN, 1), stateTaxMult: f64(nS, 1), bondRefuseUntil: new Int32Array(nN),
     moodOut: f64(nN * 4, 1), moodOffer: f64(nN * 4, 1), weekOutput: f64(nN), spent: f64(nN),
     campaign: Array(nN).fill(null), promises: [], memory: [], stanceMods: [], orgMods: [], orgMult: [], enactFired: [], mods: [], unrestAdds: [], priceCap: [],
-    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null), lawLayout: 3, igLayout: 2,   // saves/migrations.js remapLaws19Dec, remapGroups19Dec
+    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null), lawLayout: 3,   // saves/migrations.js remapLaws19Dec
     rev: new Int8Array(nN), revCool: new Int32Array(nN), boycott: new Uint8Array(nN), defiantCool: new Int32Array(nN * NG),
     grainRing: f64(nS * 60), grainPos: 0, grainYear: f64(nN * 4), grainN: 0, rwYear: f64(nN * nP * 4), rwN: 0,
     rwHist: f64(nS * 4, 1), profRing: f64(nN * 24), worksRing: f64(nN * 12), months: 0,
@@ -192,8 +192,8 @@ export function runPolitics(ctx) {
   P.syncWeek = week;
   if (!P.started) {               // P4-population's init runs after this package's: literacy and city share at the first month end
     P.lit0.set(pin.lit); P.city0.set(pin.city);
+    for (let n = 0; n < nN; n++) computeLean(ctx, pin, n);
   }
-  if (!P.started || P.leanNow) { for (let n = 0; n < nN; n++) computeLean(ctx, pin, n); P.leanNow = 0; }   // leanNow: a save given new groups
   computeClout(ctx, pin);
   if (!P.started) { for (let n = 0; n < nN; n++) drawLeaders(ctx, pin, n, true); P.started = 1; }
   if (!P.lawPM) { for (let n = 0; n < nN; n++) lawMethods(ctx, n); P.lawPM = 1; }   // the start laws' method gates (V3 disallowing_laws); older saves once

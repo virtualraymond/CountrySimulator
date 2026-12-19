@@ -413,6 +413,9 @@ function applyStartHouseholds(world, tables) {
     const wl = typeof r.wlV3 === 'number' ? r.wlV3 : typeof r.wl === 'number' ? Math.floor(wlOfLam(r.wl / (P10.WL_MAX / 4)) + 1e-9) : null;
     if (wl !== null && H.wl) { H.wl[g] = Math.max(1, wl); H.lvlNote[g] = Math.floor(lamOfWl(wl)); }
     if (typeof r.incE === 'number' && H.incE) H.incE[g] = r.incE;
+    // a settled start's income memory (tools/start-settle.mjs): this month's income so far and last month's, as the run left them
+    if (typeof r.incAcc === 'number') H.incomeAcc[g] = r.incAcc;
+    if (typeof r.incLast === 'number') H.incomeLast[g] = r.incLast;
     if (typeof r.onPlot === 'number' && H.onPlot) { H.onPlot[g] = r.onPlot; plots = true; }
   }
   // P10 s.8: the start pass (labour init) ran before the frozen plot workers were set: jobless = W - employed - on a plot

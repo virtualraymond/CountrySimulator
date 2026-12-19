@@ -449,6 +449,12 @@
     {"id":"ethay:construction","state":"ethay","type":"construction","method":"construction.iron_framing","levels":2,"built":2,"cash":400,"held":{},"sales":1.62364e-11,"loan":0},
     {"id":"roslunora:construction","state":"roslunora","type":"construction","method":"construction.iron_framing","levels":2,"built":2,"cash":400,"held":{},"sales":1.62364e-11,"loan":0},
     {"id":"alverane:construction","state":"alverane","type":"construction","method":"construction.iron_framing","levels":2,"built":2,"cash":400,"held":{},"sales":1.62364e-11,"loan":0},
-    {"id":"joryorvale:construction","state":"joryorvale","type":"construction","method":"construction.iron_framing","levels":2,"built":2,"cash":400,"held":{},"sales":1.62364e-11,"loan":0}
+    {"id":"joryorvale:construction","state":"joryorvale","type":"construction","method":"construction.iron_framing","levels":2,"built":2,"cash":400,"held":{},"sales":1.62364e-11,"loan":0},
+    {"id":"elelard:university","state":"elelard","type":"university","levels":7.5,"built":7.5,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.340203,"emp":[45,15,15],"hireRate":0.05},
+    {"id":"tirlunith:university","state":"tirlunith","type":"university","levels":1.2,"built":1.2,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.458644,"emp":[7.2,2.4,2.4],"hireRate":0.05},
+    {"id":"valquinvale:university","state":"valquinvale","type":"university","levels":7.5,"built":7.5,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.469691,"emp":[45,15,15],"hireRate":0.05},
+    {"id":"jorosum:university","state":"jorosum","type":"university","levels":1.4,"built":1.4,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.694373,"emp":[8.4,2.8,2.8],"hireRate":0.05},
+    {"id":"garbrisund:university","state":"garbrisund","type":"university","levels":1.4,"built":1.4,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.492308,"emp":[8.4,2.8,2.8],"hireRate":0.05},
+    {"id":"ethay:university","state":"ethay","type":"university","levels":1.2,"built":1.2,"cash":0,"held":{},"sales":0,"loan":0,"wage":0.514356,"emp":[7.2,2.4,2.4],"hireRate":0.05}
   ]
 }

@@ -91,6 +91,8 @@ const START_TECHS = Object.freeze({
   bullion_state: T4, granary_crown: T4,                                                        // tier 4
   teeming_empire: T5,                                                                          // tier 5
 });
+/** TIER_OF[archetype] -> the V3 start tech tier (1-5) of its start techs above. */
+export const TIER_OF = Object.freeze(Object.fromEntries(Object.entries(START_TECHS).map(([k, v]) => [k, [T1, T2, T3, T4, T5].indexOf(v) + 1])));
 const FARM_SIDE = new Set(['cottagers', 'farmers', 'gentry']);
 /**
  * Owner answer W1 (c) of 16 Dec 2026: the unclaimed lands also get a few owner-class people, so `households.ownersDraw`

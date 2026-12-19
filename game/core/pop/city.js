@@ -52,6 +52,23 @@ export function cityPeople(world, tables, s) {
 }
 
 /**
+ * seedCity(world, tables): the start's rent payers (pop.city), by the rule update() applies at every month end, so towns buy
+ * lodging from week 1. Without it no one paid rent until the first month end: lodging went unsold for four weeks, its
+ * price fell to the floor, and the rent memory started there.
+ */
+export function seedCity(world, tables) {
+  const Pp = world.pop;
+  if (!Pp?.on || !Pp.n || !Pp.city) return;
+  const M = meta(tables), P = M.nP, S = world.dims.nStates, n = Pp.n;
+  const payer = new Uint8Array(P);
+  for (const id of RENT_PAYERS) { const p = M.ids.indexOf(id); if (p >= 0) payer[p] = 1; }
+  for (let s = 0; s < S; s++) for (let p = 0; p < P; p++) {
+    const g = s * P + p, o = g * 3;
+    Pp.city[g] = payer[p] ? n[o] + n[o + 1] + n[o + 2] : 0;
+  }
+}
+
+/**
  * update(ctx, I, mf) -> C (I.first: the first month end, rent memory starts at the price) = { svCity, Pc, Pr, Ps, cityShare } (F64 S). Writes pop.city, slum, places, cov, crowd,
  * pressure, rentAvg, rentCap (s.6.1-6.4).
  */

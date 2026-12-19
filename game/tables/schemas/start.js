@@ -15,17 +15,19 @@ export const startBuildings = {
   table: 'startBuildings', required: false,
   fields: {                       // test maps' startBuildings (jobs) share the table name: levels or jobs
     id: str, state: { type: 'ref', table: 'states', required: true }, type: { type: 'ref', table: 'buildings', required: true },
-    method: { type: 'ref', table: 'methods' }, levels: num0, jobs: num0, built: num0, cash: num, held: qtyMap, sales: num0, loan: num0,
+    method: { type: 'ref', table: ['methods', 'methodsteps'], parts: '+' }, levels: num0, jobs: num0, built: num0, cash: num, held: qtyMap, sales: num0, loan: num0,
     wage: num0, emp: { type: 'any' }, hireRate: { type: 'number', min: 0, max: 1 },   // P10 s.3.1: bw, staff per line, hiring rate
     lossWeeks: { type: 'int', min: 0 }, mothballed: { type: 'bool' },   // owner Q8 (16 Dec 2026): stage A's firms loss weeks / mothball
     moth: num0,   // owner answer E (16 Dec 2026): mothballed levels (capacity units) of a building not mothballed whole
     svcSales: num0,   // owner answer J (16 Dec 2026): a service building's sales EMA (production.svcRun), frozen from stage A
+    inStock: qtyMap, outAvg: qtyMap, soldAvg: qtyMap,   // a settled start's stock market (production.loadStocks)
   },
 };
 export const startHouseholds = {
   table: 'startHouseholds', required: false,
   fields: { id: str, heads: num0, cash: num, wage: num0, spendRef: num0,   // id 'state:profession'
     wl: { type: 'int', min: 0, max: 99 }, wlNorm: num0, incE: num, onPlot: num0,   // P10 s.3.2
+    incAcc: num, incLast: num,   // a settled start's income this month so far and last month (core/state.js applyStartHouseholds)
     // owner answer to WARMUP-REPORT Q-A (a), 16 Dec 2026: the group's people by age as shares of its heads (young, work,
     // old; stage A's migration moved them away from the profession's family mix) and its literacy (15+); the game's
     // initPop loads them instead of re-splitting the heads by the family mix
@@ -35,12 +37,14 @@ export const startHouseholds = {
 /** P10 s.8.1: per state rural flag and plot land (su); written by the P10 warm-up (s.11.3 step 6). */
 export const startStates = {
   table: 'startStates', required: false,
-  fields: { id: { type: 'ref', table: 'states', required: true }, rural: { type: 'bool' }, plotP0: num0 },
+  fields: { id: { type: 'ref', table: 'states', required: true }, rural: { type: 'bool' }, plotP0: num0,
+    plotHeld: qtyMap, plotOutAvg: qtyMap, plotSoldAvg: qtyMap },   // a settled start's plot stock market (production.initPlotStocks)
 };
 export const startMarkets = {
   table: 'startMarkets', required: false,
   fields: { id: str, price: { type: 'number', min: 0, required: true }, lastPrice: num0, store: num0, traderHeld: qtyMap,
-    supply: num0, demand: num0, buyLocal: num0, fill: num0, hhFill: num0 },
+    supply: num0, demand: num0, buyLocal: num0, fill: num0, hhFill: num0,
+    flowAvg: num0, traderIn: qtyMap, traderSold: qtyMap },   // a settled start's normal sales, traders' inflow and sales
 };
 export const startNations = {
   table: 'startNations', required: false,
@@ -87,5 +91,13 @@ export const startOverseas = {
 export const startMeta = {
   table: 'startMeta', required: false,
   fields: { id: str, staffMult: { type: 'number', min: 0.1 }, years: num0, priceIndex: num0, seed: { type: 'string' }, startYear: num0, converged: { type: 'bool' },
-    hurdle: num0, verified: { type: 'bool' } },   // P10 s.11: stage A hurdle h_A; stage B verification passed
+    hurdle: num0, verified: { type: 'bool' },   // P10 s.11: stage A hurdle h_A; stage B verification passed
+    settledWeeks: num0 },   // tools/start-settle.mjs: weeks the start ran on the full game's rules before it was written
+};
+/** Construction sites under way at the freeze (tools/start-settle.mjs; investment.loadStartSites): owner a nation id, rec the
+ * site record's own fields (investment.SITE_OWN_FIELDS excepted), retool the building id and method of a method switch. */
+export const startSites = {
+  table: 'startSites', required: false,
+  fields: { id: str, state: { type: 'ref', table: 'states', required: true }, type: { type: 'ref', table: 'buildings', required: true },
+    owner: { type: 'ref', table: 'nations', required: true }, rec: { type: 'any' }, retool: { type: 'any' } },
 };

@@ -88,32 +88,6 @@ export function remapLaws19Dec(world) {
   return ['politics.law'];
 }
 
-/**
- * remapGroups19Dec(world) -> names remapped. A save with no politics.igLayout has six interest groups; Petite Bourgeoisie, Armed
- * Forces and Devout (19 Dec 2026) take indices 6-8, so every array strided by group goes from 6 to 9 slots per entry: the old
- * groups keep their values, the new ones start empty (no clout, no leader, no demand) and their leanings are computed at the
- * next month end (leanNow). Run before fillMissing fills igLayout.
- */
-export function remapGroups19Dec(world) {
-  const P = world.politics, nN = world.dims?.nNations, nS = world.dims?.nStates;
-  if (!P || P.igLayout >= 2 || !(nN > 0) || !P.clout || P.clout.length !== nN * 6) return [];
-  const OLD = 6, NEW = 9;
-  const restride = (a, outer, fill = 0) => {
-    if (!a || !(a.length > 0) || a.length % (outer * OLD) !== 0) return a;
-    const inner = a.length / (outer * OLD), b = new a.constructor(outer * NEW * inner).fill(fill);
-    for (let o = 0; o < outer; o++) for (let i = 0; i < OLD * inner; i++) b[o * NEW * inner + i] = a[o * OLD * inner + i];
-    return b;
-  };
-  const nP = P.lean && P.lean.length % (nN * OLD) === 0 ? P.lean.length / (nN * OLD) : 0;
-  for (const [k, fill] of [['clout', 0], ['approval', 0], ['parts', 0], ['mood', 0], ['calc', 127], ['demand', -1],
-    ['demandSince', 0], ['leader', 255], ['retire', -1], ['defiantCool', 0]]) P[k] = restride(P[k], nN, fill);
-  P.weightS = restride(P.weightS, nS);
-  if (nP) P.lean = restride(P.lean, nN * nP);
-  if (P.trig?.L07) P.trig.L07 = restride(P.trig.L07, nN);
-  P.igLayout = 2; P.leanNow = 1;
-  return ['politics.groups'];
-}
-
 function remapRows(world, P, nN) {
   const NLG = 16, mirror = { 6: 'poorRelief', 8: 'immigration', 10: 'press' };
   const step = (lg, s) => LAW_REMAP_19DEC[lg]?.[s] ?? s;
@@ -203,7 +177,7 @@ export function fillMissing(world, fresh) {
     const [sec, k] = path.split('.');
     if (world[sec]?.[k] === undefined) throw new SaveError(`This save is damaged: ${path} is missing.`, 'damaged');
   }
-  const filled = [...remapLaws19Dec(world), ...remapGroups19Dec(world), ...restrideLines(world).map((x) => `restride:${x}`)];
+  const filled = [...remapLaws19Dec(world), ...restrideLines(world).map((x) => `restride:${x}`)];
   for (const [sec, val] of Object.entries(fresh)) {
     if (val === undefined) continue;
     if (!(sec in world) || world[sec] === undefined) { world[sec] = val; filled.push(sec); continue; }

@@ -447,6 +447,7 @@ export function yieldOf(world, tables, s) {
  * kept start with an empty shelf. Plots keep their own stock rules. Stock helpers only, so the ledger seals whole.
  */
 export function initStocks(world, tables) {
+  if (settledStart(tables)) { loadStocks(world, tables); return; }
   const cover = coverOf(tables), never = stocks.neverStored(tables), fa = world.markets.flowAvg;
   for (const bd of world.buildings) {
     if (bd.plot) continue;
@@ -474,12 +475,52 @@ export function initStocks(world, tables) {
   if (bl) for (let i = 0; i < fa.length; i++) if (bl[i] > fa[i]) fa[i] = bl[i];
 }
 
+/** settledStart(tables) -> true when the start was written from a running game (tools/start-settle.mjs: startMeta
+ * settledWeeks): it carries its own stock market, which loads as written instead of the normal-cover start above. */
+export function settledStart(tables) { return (tables.startMeta?.rows?.[0]?.settledWeeks ?? 0) > 0; }
+
+/** loadStocks(world, tables): a settled start's stock market as the run left it: every building's input stock, normal
+ * output and normal sales (startBuildings inStock / outAvg / soldAvg; shelves are its held, loaded by createWorld) and every
+ * market's normal sales (startMarkets flowAvg). */
+function loadStocks(world, tables) {
+  const fa = world.markets.flowAvg;
+  (tables.startBuildings?.rows ?? []).forEach((r, b) => {
+    const bd = world.buildings[b];
+    if (!bd || bd.plot) return;
+    bd.outAvg = { ...(r.outAvg ?? {}) };
+    bd.soldAvg = { ...(r.soldAvg ?? {}) };
+    for (const [id, q] of Object.entries(r.inStock ?? {})) {
+      const g = tables.goods.index.get(id);
+      if (g === undefined) throw new Error(`createWorld: start building "${r.id}" stocks unknown input "${id}"`);
+      stocks.addIn(world, tables, bd, g, q);
+    }
+  });
+  if (fa) for (const r of tables.startMarkets?.rows ?? []) {
+    if (!(r.flowAvg > 0)) continue;
+    const k = r.id.lastIndexOf(':'), s = tables.states.index.get(r.id.slice(0, k)), g = tables.goods.index.get(r.id.slice(k + 1));
+    if (s !== undefined && g !== undefined) fa[at(world, s, g)] = r.flowAvg;
+  }
+}
+
 /**
  * initPlotStocks(world, tables): the plots, made after initStocks (labour init), start like every seller (Raymond 18 Dec
  * 2026: plots sell like any seller): a shelf of c* weeks of their week's grain and homespun, outAvg and flowAvg set, so
  * their ask starts at the normal price.
  */
 export function initPlotStocks(world, tables) {
+  if (settledStart(tables)) {
+    // a settled start: each state's plot shelf, normal output and sales as the run left them (startStates plotHeld /
+    // plotOutAvg / plotSoldAvg); the markets' normal sales already count them (loadStocks)
+    const rows = new Map((tables.startStates?.rows ?? []).map((r) => [r.id, r]));
+    for (const bd of world.buildings) {
+      if (!bd.plot) continue;
+      const r = rows.get(tables.states.rows[bd.state].id);
+      for (const [id, q] of Object.entries(r?.plotHeld ?? {})) stocks.addHeld(world, tables, bd, tables.goods.index.get(id), q);
+      bd.outAvg = { ...(r?.plotOutAvg ?? {}) };
+      bd.soldAvg = { ...(r?.plotSoldAvg ?? {}) };
+    }
+    return;
+  }
   const cover = coverOf(tables), fa = world.markets.flowAvg, gS = households.plotGood(tables), gC = tables.goods.index.get('fabric');
   for (const bd of world.buildings) {
     if (!bd.plot) continue;

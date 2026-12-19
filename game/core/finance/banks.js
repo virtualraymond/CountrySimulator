@@ -269,6 +269,7 @@ export function initFinance(world, tables, rng = null) {
     foreignLimit: f64().fill(0.2), controls: new Uint8Array(nN), defaults: [],
   };
   world.sites = [];
+  investment.loadStartSites(world, tables);   // a settled start's sites under way: their cash is part of the start deposits
   world.continent.rate = BANK.CONTINENT_RATE;
   world.continent.crisis = { panicWeek: new Int32Array(nN).fill(NO_WEEK), count: 0, lastWeek: NO_WEEK };
   world.flows.bankOp = new Float64Array(OP_IDS.length * nN);

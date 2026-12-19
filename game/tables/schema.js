@@ -9,7 +9,8 @@
 //   'int'     integer, optional min / max
 //   'bool'    true / false
 //   'enum'    one of `values`
-//   'ref'     id of a row in `table` (a string or an array of table names: any of them)
+//   'ref'     id of a row in `table` (a string or an array of table names: any of them); with `parts`, a string of such ids
+//             joined by it (a building's method mix: 'a+b', core/pm.js canonical)
 //   'refs'    array of such ids
 //   'list'    array of objects, each checked against `of` (a map of field specs)
 //   'object'  one object checked against `of`
@@ -91,6 +92,7 @@ function checkObject(obj, fields, path, ctx, out) {
 function checkRef(value, spec, path, ctx, out) {
   const tables = Array.isArray(spec.table) ? spec.table : [spec.table];
   if (typeof value !== 'string' || !value) { out.push(`${path}: should be an id from ${tables.join(' or ')}, got ${show(value)}`); return; }
+  if (spec.parts && value.includes(spec.parts)) { for (const v of value.split(spec.parts)) checkRef(v, { table: spec.table }, path, ctx, out); return; }
   const loaded = tables.filter((t) => ctx.has(t));
   if (loaded.length === 0) return; // the target table is not loaded (partial check): nothing to resolve against
   if (!loaded.some((t) => ctx.hasId(t, value))) out.push(`${path}: ${show(value)} is not a ${tables.join(' or ')} id (dangling reference)`);

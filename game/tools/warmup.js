@@ -63,8 +63,8 @@ import { profOf, needs, match, floorOf, linesOf, expectedWeek } from '../core/la
 import { wageWeek } from '../core/households.js';
 import { isRegionEnd, regionOf } from '../core/trade/traders.js';
 import { parseVolume } from '../core/trade/overseas.js';
-import { projectCost, hurdle, INVEST, levelLimit } from '../core/finance/investment.js';
-import { loanRate, bankRateOf, BANK, BANKING } from '../core/finance/banks.js';
+import { projectCost, hurdle, INVEST, levelLimit, SITE_OWN_FIELDS } from '../core/finance/investment.js';
+import { loanRate, bankRateOf, BANK, BANKING, initFinance } from '../core/finance/banks.js';
 import { HOLDER } from '../core/money.js';
 import { START_TABLES } from '../tables/schemas/index.js';
 import { plotGood } from '../core/households.js';
@@ -1621,7 +1621,9 @@ export async function runWarmup({ years = WARM.YEARS, from = WARM.FROM, log = ()
 }
 
 /** freeze(run) -> { tables: { name: rows }, loans: { nation: { bankLoans, service, profit } } } (P8 s.6.4, P10 s.11.3 step 6). */
-export function freeze(run) {
+/** freeze(run, { realLoans, topUp }): realLoans writes each building's own loans (the game's, tools/start-settle.mjs) instead of
+ * the profit52 rebase; topUp false leaves every owners' pool where the run left it. */
+export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
   const { sim, tables, profit52 } = run, world = sim.world;
   // the last month end moved people between professions (movePeople) after the week's labour match: one more match
   // (the game's own rule, as the start pass runs it) so the written staff fits the written heads and reloads as written
@@ -1629,7 +1631,7 @@ export function freeze(run) {
   needs(ctx); match(ctx);
   // owner answer NQ7 (d) of 16 Dec 2026: every owners' pool below its fair pool T is topped up to T from the pools above T
   // in proportion (stagea.topUpPools; money moved, not created; reported), before the loan rebase reads the holders' cash
-  const topUp = topUpPools(ctx);
+  const topUp = doTopUp ? topUpPools(ctx) : { k: 0, T: [], before: [], after: [], transfers: [] };
   const nS = world.dims.nStates, nG = world.dims.nGoods, nN = world.dims.nNations, LP = run.LP, nP = LP.nP;
   const sid = (s) => tables.states.rows[s].id, gid = (g) => tables.goods.rows[g].id, nid = (n) => tables.nations.rows[n].id;
   // (1) trader goods: only what traders hold for sale (trade.held). The freight pipeline stays a pipeline: each route's
@@ -1645,8 +1647,10 @@ export function freeze(run) {
   const wN = new Float64Array(nN), loan = new Float64Array(world.buildings.length), loansN = new Float64Array(nN), profitN = new Float64Array(nN);
   world.buildings.forEach((bd, b) => { wN[world.states.nation[bd.state]] += wB[b]; if (!bd.plot) profitN[world.states.nation[bd.state]] += profit52[b]; });
   const RATE = run.HA.rate;                                   // the cheapest start loan rate (P10 s.11.1)
+  const lent = realLoans ? loansOn(world, HOLDER.BUILDING) : null;
   world.buildings.forEach((bd, b) => {
     const n = world.states.nation[bd.state];
+    if (lent) { loan[b] = sig(lent[b] ?? 0); loansN[n] += loan[b]; return; }
     const banking = tables.nations.rows[n].banking !== 'banking.no_banking';   // no banks, no old loans
     // PROVISIONAL (Phase 10): s.6.5's own check (service <= 50% of profit) caps each building's loan
     const cap = WARM.SERVICE_SHARE * Math.max(0, profit52[b]) / (RATE + 0.10);
@@ -1666,10 +1670,14 @@ export function freeze(run) {
     // owner answer E: per-level mothballing, the mothballed levels as moth (whole building: mothballed too)
     const mk = mothCap(bd);
     const fm = { ...(bd.mothballed ? { mothballed: true } : {}), ...(mk > 0 && !bd.mothballed ? { moth: sig(mk) } : {}), ...(bd.lossWeeks > 0 ? { lossWeeks: bd.lossWeeks } : {}) };
+    // the stock market as it stands (production.loadStocks reads it on a settled start): input stocks, normal output and sales
+    const qm = (m) => { const o = {}; for (const [k, v] of Object.entries(m ?? {})) if (v > 0) o[k] = sig(v); return Object.keys(o).length ? o : null; };
+    const sm = { inStock: qm(bd.inStock), outAvg: qm(bd.outAvg), soldAvg: qm(bd.soldAvg) };
+    for (const k of Object.keys(sm)) if (!sm[k]) delete sm[k];
     startBuildings.push({ id: bd.id, state: sid(bd.state), type: bd.type, ...(bd.method ? { method: bd.method } : {}),
       levels: sig(bd.capacity), built: sig(bd.built), cash: sig(bd.cash), held, ...(bd.sales != null ? { sales: sig(bd.sales) } : {}),
       // owner answer J (16 Dec 2026): a service building's sales EMA, so 1836 opens at its stage A run (production.svcRun)
-      ...(bd.svcSales != null ? { svcSales: sig(Math.max(0, bd.svcSales)) } : {}), loan: loan[b], ...p10, ...fm });
+      ...(bd.svcSales != null ? { svcSales: sig(Math.max(0, bd.svcSales)) } : {}), loan: loan[b], ...p10, ...fm, ...sm });
   });
   const H = world.households, L = world.labour, startHouseholds = [];
   for (let s = 0; s < nS; s++) for (let p = 0; p < nP; p++) {
@@ -1677,10 +1685,17 @@ export function freeze(run) {
     // P10 s.3.2: wealth level, income EMA, plot workers (wlNorm is not written: owner Q6 sets the expected level by
     // profession and literacy, not a memory); owner answer Q-A (a): the age split and literacy (agesRow)
     startHouseholds.push({ id: `${sid(s)}:${LP.ids[p]}`, heads: sig(H.heads[g]), cash: sig(H.cash[g]), wage: sig(L.wage[g]), spendRef: sig(H.spendRef[g]),
-      wlV3: H.wl[g], incE: sig(H.incE[g]), onPlot: sig(H.onPlot?.[g] ?? 0), ...agesRow(world, g) });
+      wlV3: H.wl[g], incE: sig(H.incE[g]), onPlot: sig(H.onPlot?.[g] ?? 0), ...agesRow(world, g),
+      ...(realLoans ? { incAcc: sig(H.incomeAcc[g]), incLast: sig(H.incomeLast[g]) } : {}) });
   }
   const startStates = [];
-  for (let s = 0; s < nS; s++) startStates.push({ id: sid(s), rural: !!H.rural?.[s], plotP0: sig(L.plotP0?.[s] ?? 0) });
+  const plotOf = new Map(world.buildings.filter((bd) => bd.plot).map((bd) => [bd.state, bd]));
+  const qm2 = (m) => { const o = {}; for (const [k, v] of Object.entries(m ?? {})) if (v > 0) o[k] = sig(v); return Object.keys(o).length ? o : null; };
+  for (let s = 0; s < nS; s++) {
+    const pl = plotOf.get(s), sm = { plotHeld: qm2(pl?.held), plotOutAvg: qm2(pl?.outAvg), plotSoldAvg: qm2(pl?.soldAvg) };
+    for (const k of Object.keys(sm)) if (!sm[k]) delete sm[k];
+    startStates.push({ id: sid(s), rural: !!H.rural?.[s], plotP0: sig(L.plotP0?.[s] ?? 0), ...sm });
+  }
   const startMarkets = [], m = world.markets;
   for (let s = 0; s < nS; s++) for (let g = 0; g < nG; g++) {
     const i = s * nG + g, row = { id: `${sid(s)}:${gid(g)}`, price: sig(m.price[i]), lastPrice: sig(m.lastPrice[i]) };
@@ -1692,6 +1707,15 @@ export function freeze(run) {
     const th = {};
     for (let n = 0; n < nN; n++) { const q = tHeld[(n * nS + s) * nG + g]; if (q > 0) th[nid(n)] = sig(q); }
     if (Object.keys(th).length) row.traderHeld = th;
+    if (m.flowAvg?.[i] > 0) row.flowAvg = sig(m.flowAvg[i]);
+    const tIn = {}, tSold = {};
+    for (let n = 0; n < nN; n++) {
+      const k = (n * nS + s) * nG + g;
+      if (world.trade.inAvg?.[k] > 0) tIn[nid(n)] = sig(world.trade.inAvg[k]);
+      if (world.trade.soldAvg?.[k] >= 0 && (world.trade.inAvg?.[k] > 0 || tHeld[k] > 0)) tSold[nid(n)] = sig(world.trade.soldAvg[k]);
+    }
+    if (Object.keys(tIn).length) row.traderIn = tIn;
+    if (Object.keys(tSold).length) row.traderSold = tSold;
     startMarkets.push(row);
   }
   const svcIds = tables.services.rows.map((r) => r.id), nK = svcIds.length, sv = world.services;
@@ -1724,6 +1748,9 @@ export function freeze(run) {
       ...(dF[n] > 0 ? { debt: sig(dF[n]), debtRate: sig(dR[n] / dF[n]), debtWeeks: Math.round(dW[n] / dF[n]) } : {}),
       // V3WAY-17DEC s.3: the 13-week averages of the week's value added and revenue (outputYear / revenueYear = 52 x these)
       ...(world.nations.avgSet?.[n] ? { outputWeek: sig(world.nations.outAvg[n]), revenueWeek: sig(world.nations.revAvg[n]) } : {}),
+      // the banks' profit ring (confidence's profit surprise) reloads at the run's own last year of monthly profit, not at
+      // full-capacity margins (banks.initFinance reads profitMonth)
+      ...(realLoans && world.banks?.profitRing ? { profitMonth: sig(world.banks.profitRing.subarray(n * 36 + 24, n * 36 + 36).reduce((a, x) => a + x, 0) / 12) } : {}),
       ...budgetRow(world.fiscal, n), ...tariffRow(world, tables, n) });
   }
   const flows = new Map();
@@ -1759,12 +1786,23 @@ export function freeze(run) {
       startOverseas.push({ id: `${reg.id}:${gid(g)}`, pool: sig(o.pool[i]), price: sig(o.price[i]), normal: sig(o.normal[i]) });
     }
   });
+  // construction sites under way, in queue order (investment.loadStartSites): a site's bank loan is settled from its cash
+  // (the bank books are rebuilt from the holders' cash at load), so a start site owes nothing
+  const siteLoan = loansOn(world, HOLDER.SITE), startSites = [];
+  world.sites.forEach((x, i) => {
+    if (x.done || x.abandoned) return;
+    const rec = {};
+    for (const [k, v] of Object.entries(x)) if (!SITE_OWN_FIELDS.includes(k)) rec[k] = typeof v === 'number' ? sig(v) : v;
+    rec.cash = sig(x.cash - (siteLoan[i] ?? 0));
+    startSites.push({ id: `${sid(x.state)}:${x.type}:${startSites.length}`, state: sid(x.state), type: x.type, owner: nid(x.owner), rec,
+      ...(x.retool ? { retool: { building: world.buildings[x.retool.b].id, method: x.retool.method } } : {}) });
+  });
   const last = run.history.at(-1);
   const startMeta = [{ id: 'aurelith', staffMult: run.staff.mult, years: run.years, priceIndex: sig(last?.pi ?? 1), seed: WARM.SEED, startYear: 1836,
     converged: run.converged, hurdle: sig(run.hA) }];
   const poolTopUp = { k: topUp.k, nations: topUp.T.map((T, n) => ({ id: nid(n), T, before: topUp.before[n], after: topUp.after[n] })),
     transfers: topUp.transfers.map((x) => ({ from: nid(x.from), to: nid(x.to), gold: x.gold })) };
-  return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startLots, startOverseas, startMeta, startStates }, loans, landed, abroad, holes, poolTopUp };
+  return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startLots, startOverseas, startMeta, startStates, startSites }, loans, landed, abroad, holes, poolTopUp };
 }
 
 /**
@@ -1884,7 +1922,14 @@ export function tariffRow(world, tables, n) {
   return { tariff: TARIFF_LAW_IDS[world.nations.tariffLevel[n]] };
 }
 
-/** reloadCheck(tablesWithStart, frozen) -> mismatches (createWorld from the written tables vs the frozen rows, 6 s.f.). */
+/** reloadCheck(tablesWithStart, frozen) -> mismatches (createWorld from the written tables vs the frozen rows, 6 s.f.; shelves excepted). */
+/** loansOn(world, bType) -> { [holder id]: principal + arrears } of the open bank loans of that holder type. */
+export function loansOn(world, bType) {
+  const out = {};
+  for (const l of world.credit?.loans ?? []) if (l.bType === bType && l.principal + (l.arrears ?? 0) > 0) out[l.bId] = (out[l.bId] ?? 0) + l.principal + (l.arrears ?? 0);
+  return out;
+}
+
 export function reloadCheck(tables, frozen) {
   const w = createWorld(tables), out = [];
   const nG = w.dims.nGoods, close = (a, b) => Math.abs(a - b) <= 5e-6 * Math.max(1, Math.abs(a), Math.abs(b));
@@ -1896,7 +1941,7 @@ export function reloadCheck(tables, frozen) {
     if ((r.sales != null && !close(bd.sales ?? NaN, r.sales)) || (r.svcSales != null && !close(bd.svcSales ?? NaN, r.svcSales))) out.push(`building ${r.id}: sales`);
     if (!!bd.mothballed !== !!r.mothballed || (bd.lossWeeks ?? 0) !== (r.lossWeeks ?? 0) || !close(bd.mothballed ? 0 : mothCap(bd), r.moth ?? 0)) out.push(`building ${r.id}: mothballed / loss weeks`);
     if (Array.isArray(r.emp) && (!Array.isArray(bd.emp) || bd.emp.length !== r.emp.length || r.emp.some((x, l) => !close(bd.emp[l], x)))) out.push(`building ${r.id}: staff`);
-    for (const [g, q] of Object.entries(r.held)) if (!close(bd.held[g] ?? 0, q)) out.push(`building ${r.id}: held ${g}`);
+    // shelves are not compared: createWorld's initStocks sets every shelf to its normal cover by rule (stock market, 18 Dec 2026)
   });
   for (const r of frozen.startMarkets) {
     const k = r.id.lastIndexOf(':'), s = tables.states.index.get(r.id.slice(0, k)), g = tables.goods.index.get(r.id.slice(k + 1));
@@ -1923,9 +1968,9 @@ export function reloadCheck(tables, frozen) {
   });
   // the freight pipeline loads as written: route waiting and lots in transit (startLots), goods only
   const wantWait = (frozen.startFlows ?? []).reduce((a, r) => a + (r.waiting ?? 0), 0), haveWait = w.trade.routes.reduce((a, r) => a + r.waiting, 0)
-    // a waiting row whose route is not seeded (flow 0 at the freeze) loads as trader stock at its source (seedPipeline)
-    + w.trade.held.reduce((a, q) => a + q, 0) - (frozen.startMarkets ?? []).reduce((a, r) => a + Object.values(r.traderHeld ?? {}).reduce((x, q) => x + q, 0), 0);
-  if (!close(wantWait, haveWait)) out.push(`trade: route waiting ${haveWait} (wrote ${wantWait})`);
+;   // a row whose route is not seeded loads as trader stock at its source (seedPipeline), which initTraderStocks then
+    // tops up to its normal cover by rule, so only the routes' own waiting is compared (it may fall short, never exceed)
+  if (haveWait > wantWait * (1 + 5e-6) + 5e-6) out.push(`trade: route waiting ${haveWait} (wrote ${wantWait})`);
   const wantLots = (frozen.startLots ?? []).reduce((a, r) => a + r.qty, 0), haveLots = w.trade.lots.reduce((a, l) => a + l.qty, 0);
   if (!close(wantLots, haveLots)) out.push(`trade: lots in transit ${haveLots} (wrote ${wantLots})`);
   bonds.init(w, tables);                                       // the start debt is loaded by the bond book (finance on)
@@ -1942,6 +1987,11 @@ export function reloadCheck(tables, frozen) {
     if (!same(b.taxOn, r.taxOn) || !same(b.taxRate, r.taxRate) || !same(b.bands, r.bands)) out.push(`nation ${r.id}: taxes`);
     if (!same(b.lines, r.lines) || !close(b.repayPace, r.repayPace) || !close(b.repayKeep, r.repayKeep)) out.push(`nation ${r.id}: budget lines / repayment`);
   });
+  if (frozen.startSites?.length) {                // construction sites under way load with finance (investment.init)
+    const w2 = createWorld(tables);
+    initFinance(w2, tables, createRng('reload'));
+    if (w2.sites.length !== frozen.startSites.length || frozen.startSites.some((r, i) => !close(w2.sites[i].cash, r.rec.cash) || !close(w2.sites[i].workDone ?? 0, r.rec.workDone ?? 0))) out.push('sites');
+  }
   return out;
 }
 
@@ -2350,7 +2400,7 @@ export function reportOf(run, fr, wrote, reload, B, ms) {
   return L.join('\n');
 }
 
-async function writeTables(out, frTables) {
+export async function writeTables(out, frTables) {
   for (const [name, rows] of Object.entries(frTables)) {
     const body = `{\n  "table": "${name}",\n  "schemaVersion": 1,\n  "generatedBy": "tools/warmup.js (specs/P10-employment.md s.11.3)",\n  "rows": [\n${rows.map((r) => '    ' + JSON.stringify(r)).join(',\n')}\n  ]\n}\n`;
     await writeFile(path.join(out, `${name}.json`), body);
