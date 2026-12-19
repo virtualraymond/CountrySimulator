@@ -31,7 +31,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SPEC } from './methods-spec.js';
+import { SPEC, V } from './methods-spec.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -53,6 +53,29 @@ export const STAFF_PER_LEVEL = 0.65;
 export const EQUIP_MONTHS = 24;                 // equipment bill of a step = its capital-goods input x 24 months
 export { SPEC };
 const M2W = 12 / 52, W2M = 52 / 12;
+// Victoria 3 recipes (Raymond, 18 Dec 2026: rebalance on Victoria 3). A spec recipe V('tools5,coal10>iron40') is in V3 goods and
+// quantities (common/production_methods). It becomes ours by value share: outputs = the base row's calibrated output x V3's
+// output-value ratio to the building's base recipe; input value = our output value x V3's input/output value ratio (V3 prices,
+// goods/00_goods.txt), split by each input's V3 value share and bought at our prices. Stand-ins for V3 goods we lack are V3G.
+export const V3P = { grain: 20, fish: 20, wood: 20, fabric: 20, coal: 30, groceries: 30, clothes: 30, furniture: 30, paper: 30, meat: 30, liquor: 30,
+  sugar: 30, fertilizer: 30, iron: 40, copper: 40, lead: 40, sulfur: 40, hardwood: 40, rubber: 40, oil: 40, glass: 40, tools: 40, tobacco: 40, dye: 40,
+  silk: 40, steel: 50, explosives: 50, wine: 50, tea: 50, coffee: 50, engines: 60, porcelain: 70, gold: 100, clippers: 60, steamers: 70,
+  transportation: 30, merchant_marine: 50, electricity: 30, automobiles: 100, potatoes: 20, cotton: 20 };
+export const V3G = { wood: 'timber', hardwood: 'timber', fabric: 'cloth', engines: 'machinery', clippers: 'ships', steamers: 'ships', groceries: 'canned',
+  sulfur: 'sulphur', transportation: 'railfreight', merchant_marine: 'shipping', automobiles: 'autos', dye: 'sulphur', lead: 'copper' };
+export { V };
+const val3 = (m) => Object.entries(m).reduce((a, [g, q]) => a + q * V3P[g], 0);
+const byOurs = (m) => { const r = {}; for (const [g, q] of Object.entries(m)) { const o = V3G[g] ?? g; r[o] = (r[o] ?? 0) + q * V3P[g]; } return r; };
+/** our inputs and outputs of V3 recipe `rec`, given the base row's outputs and the building's base V3 recipe */
+function fromV3(rec, base3, baseOuts, price) {
+  for (const g of [...Object.keys(rec.in), ...Object.keys(rec.out)]) if (!(g in V3P)) throw new Error(`V3 price missing: ${g}`);
+  const o3 = byOurs(rec.out), b3 = byOurs(base3.out);
+  const outputs = baseOuts.map((o) => (o3[o.good] != null && b3[o.good] ? { good: o.good, qty: r3(o.qty * o3[o.good] / b3[o.good]) } : { ...o }));
+  const ourVal = outputs.filter((o) => o3[o.good] != null).reduce((a, o) => a + o.qty * price[o.good], 0);
+  const inVal = ourVal * val3(rec.in) / val3(rec.out), tin = val3(rec.in);
+  const inputs = Object.entries(byOurs(rec.in)).map(([g, v]) => ({ good: g, qty: r3(inVal * v / tin / price[g]) }));
+  return { inputs, outputs };
+}
 
 const MUSCLE = { name: 'Muscle', default: true };
 /** Energy presets by level (gate / needsPower n = level n); `share` = its weekly fuel cost as a share of the building's unskilled
@@ -143,7 +166,15 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     const capRatio = capRatioOf[b] ?? t1.profit / t1.return;                             // capital per level behind the table's `return`
     let order = 0;
     const tech = [];                                                    // technique rows of this building, in order
-    const kept = (k) => ({ ...legacyRows.find((r) => r.id === k), group: 'technique', ...((S.river ?? []).includes(k) ? { river: true } : {}), ...((S.fuel ?? []).includes(k) ? { fuel: true } : {}) });
+    const kept = (k) => {
+      const r = { ...legacyRows.find((x) => x.id === k), group: 'technique', ...((S.river ?? []).includes(k) ? { river: true } : {}), ...((S.fuel ?? []).includes(k) ? { fuel: true } : {}) };
+      const rec = k === t1.id ? S.v3 : S.v3keep?.[k];                 // Victoria 3 recipe of a kept row: its inputs by value share
+      if (rec) { Object.assign(r, fromV3(rec, rec, r.outputs, price)); r.v3 = rec.text; r.source = 'tools/methods-gen.js'; }
+      if (S.rename?.[k]) r.name = S.rename[k];
+      if (S.needs?.[k]) Object.assign(r, needsOf(S.needs[k]));
+      if (rec || S.needs?.[k]) { r.profit = r1(profit(r)); r.return = r1(r.profit / capRatio * 100) / 100; }
+      return r;
+    };
     tech.push({ ...kept(t1.id), order: ++order });
     // other kept rows (another crop or product) sit below the chain, so the chain's top stays "the best method"
     for (const k of S.keep.slice(1)) tech.push({ ...kept(k), order: ++order });
@@ -185,20 +216,24 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       for (const x of fuelAt(T.gate ?? 0).inputs) if (x.good !== T.newInput && !inputs.some((y) => y.good === x.good)) inputs.push({ ...x });
       const cand = { outputs, inputs, staff };
       const ni = T.newInput;
-      const base = profit(cand), goal = profit(prev) * (1 + TECH_GAIN);
-      const q = (base - goal) / price[ni];
-      if (!(q > 0)) throw new Error(`${id}: no room for ${ni} (profit ${base.toFixed(2)} at output x${T.mult} vs goal ${goal.toFixed(2)}: raise mult)`);
-      const have = cand.inputs.find((x) => x.good === ni);
-      if (have) have.qty = r3(have.qty + q); else cand.inputs.push({ good: ni, qty: r3(q) });
+      let q = 0;
+      if (T.v3) Object.assign(cand, fromV3(T.v3, S.v3, tech[0].outputs, price));   // Victoria 3: its own recipe, no solved input
+      else {
+        const base = profit(cand), goal = profit(prev) * (1 + TECH_GAIN);
+        q = (base - goal) / price[ni];
+        if (!(q > 0)) throw new Error(`${id}: no room for ${ni} (profit ${base.toFixed(2)} at output x${T.mult} vs goal ${goal.toFixed(2)}: raise mult)`);
+        const have = cand.inputs.find((x) => x.good === ni);
+        if (have) have.qty = r3(have.qty + q); else cand.inputs.push({ good: ni, qty: r3(q) });
+      }
       const rowT = {
         id, name: T.name, building: b, group: 'technique', order: ++order, source: 'tools/methods-gen.js',
         ...needsOf(T.tech), openTech: false, inputs: cand.inputs, outputs: cand.outputs, staff: cand.staff,
-        ...((S.fuel ?? []).includes(id) ? { fuel: true } : {}), profit: 0, return: 0,
+        ...((S.fuel ?? []).includes(id) ? { fuel: true } : {}), ...(T.v3 ? { v3: T.v3.text } : {}), profit: 0, return: 0,
       };
       rowT.profit = r1(profit(rowT)); rowT.return = r1(rowT.profit / capRatio * 100) / 100;
       tech.push(rowT); retained.add(id);
       gated.push([T, id]);
-      out.report.push(`${b} technique ${T.name}: output x${T.mult}, new input ${ni} ${r3(q)}, profit gain ${(((profit(rowT) / profit(prev)) - 1) * 100).toFixed(1)}%`);
+      out.report.push(T.v3 ? `${b} technique ${T.name}: V3 ${T.v3.text}, profit gain ${(((profit(rowT) / profit(prev)) - 1) * 100).toFixed(1)}%` : `${b} technique ${T.name}: output x${T.mult}, new input ${ni} ${r3(q)}, profit gain ${(((profit(rowT) / profit(prev)) - 1) * 100).toFixed(1)}%`);
       prev = rowT;
     }
     for (const r of tech) out.methods.push(r);
@@ -250,7 +285,13 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         ...(Sc.default ? { needs: [], needsText: 'start', start: true } : needsOf(Sc.tech)), openTech: false,
         delta: { inputs: [], outputs: [], staff: [] }, equipment: [],
       };
-      if (!Sc.default) {
+      if (!Sc.default && Sc.v3) {                                       // Victoria 3: the delta's own output share and input/output value ratio
+        const dq = r3(Q1 * Sc.v3.out[Sc.v3.good] / Sc.v3.base), spend = dq * price[mainG] * val3(Sc.v3.in) / (Sc.v3.out[Sc.v3.good] * V3P[Sc.v3.good]);
+        const ins = byOurs(Sc.v3.in), tin = val3(Sc.v3.in);
+        row.delta.outputs = [{ good: mainG, qty: dq }];
+        row.delta.inputs = Object.entries(ins).map(([g, v]) => ({ good: g, qty: r3(spend * v / tin / price[g]) }));
+        row.v3 = Sc.v3.text;
+      } else if (!Sc.default) {
         const og = Sc.outGood ?? mainG, dq = r3(Sc.outQty ?? Q1 * Sc.outFrac), rev = dq * price[og], spend = rev - Sc.gain * P1;
         if (!(spend > 0)) throw new Error(`${id}: no room for inputs`);
         row.delta.outputs = [{ good: og, qty: dq }];
@@ -262,6 +303,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     // old power step ids (saves of before 18 Dec 2026 name them in a mix): retired, a mix skips them
     const powerIds = new Set((powerSpec ?? []).map((P) => `${b}.power.${P.default ? 'muscle' : P.id}`));
     for (const id of powerIds) out.steps.push({ id, building: b, group: 'retired', note: 'migration: the Power group was removed 18 Dec 2026' });
+    for (const id of S.retired ?? []) out.steps.push({ id, building: b, group: 'retired', note: 'migration: not a Victoria 3 method, removed 18 Dec 2026' });
 
     // ---- aliases: every legacy id that is not a row any more names a technique plus the steps its gates need
     const alias = {};

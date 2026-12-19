@@ -20,13 +20,13 @@ const T5 = Object.freeze({ ...t5.tables, techs: Object.freeze({ table: 'techs', 
 const T = (id) => T5.techs.index.get(id);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
-test('tree: 129 techs, totals per decade and 361,500 x COST_SCALE in all (P-35 retired 18 Dec 2026, tier II, no cost; V3WAY s.6 tier costs 400/900/1800/3000/5000/7000; no cost modifiers since TECH-REWORK; x COST_SCALE since 17 Dec 2026)', () => {
+test('tree: 129 techs, totals per decade and 357,500 x COST_SCALE in all (S-AD8 moved from 1888 tier VI to 1866 tier IV, 18 Dec 2026; P-35 retired 18 Dec 2026, tier II, no cost; V3WAY s.6 tier costs 400/900/1800/3000/5000/7000; no cost modifiers since TECH-REWORK; x COST_SCALE since 17 Dec 2026)', () => {
   const tr = treeOf(full.tables);
   assert.equal(tr.nT, 129);
   const { total, byDecade } = treeTotals(full.tables);
-  assert.equal(total, 361500 * COST_SCALE);
+  assert.equal(total, 357500 * COST_SCALE);
   const K = (o) => Object.fromEntries(Object.entries(o).map(([y, v]) => [y, v * COST_SCALE]));
-  assert.deepEqual(byDecade, K({ 1836: 10000, 1846: 20700, 1856: 37800, 1866: 63000, 1876: 90000, 1888: 140000 }));
+  assert.deepEqual(byDecade, K({ 1836: 10000, 1846: 20700, 1856: 37800, 1866: 66000, 1876: 90000, 1888: 133000 }));
   assert.deepEqual(tr.warnings, []);
   const P33 = full.tables.techs.index.get('P-33');
   assert.deepEqual([...tr.expTypes[P33]], [full.tables.buildings.index.get('farm')]);
@@ -41,9 +41,9 @@ function gateWorld(known) {
 }
 
 test('gates: methodOpen with two needs, bestMethod, buildingOpen, lawOpen', () => {
-  const tb = full.tables, m = 'rubberp.groves_and_smoke_house';                   // needs P-22 and P-38
-  assert.equal(methodOpen(gateWorld(['P-38']), tb, 0, m), false);
-  assert.equal(methodOpen(gateWorld(['P-38', 'P-22']), tb, 0, m), true);
+  const tb = full.tables, m = 'tobaccop.electric_rollers';                   // needs P-41 and P-04 (Victoria 3 rollers: engines and electricity)
+  assert.equal(methodOpen(gateWorld(['P-04']), tb, 0, m), false);
+  assert.equal(methodOpen(gateWorld(['P-04', 'P-41']), tb, 0, m), true);
   assert.equal(methodOpen(gateWorld(['P-21']), tb, 0, 'cementworks.rotary_kilns'), false);   // needs P-16 (it had no tech before the rework)
   assert.equal(methodOpen(gateWorld(['P-21', 'P-16']), tb, 0, 'cementworks.rotary_kilns'), true);
   assert.equal(bestMethod(gateWorld(['P-27']), tb, 0, 'textile'), tb.methods.index.get('textile.water_frames_and_hand_looms'));

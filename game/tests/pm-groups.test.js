@@ -13,7 +13,7 @@ import { mixLock, stepOpen } from '../core/research/gates.js';
 import * as investment from '../core/finance/investment.js';
 import { partsOf, idOf, composeRow, legalMixes, gateFailures, gateText, canonical, stepsOf, techniqueRow, needsRiver, hasRiver, GROUPS, fuelSwitch } from '../core/pm.js';
 import { unlockOptions } from '../core/research/automethods.js';
-import { BANDS, W0, TECH_GAIN, RAW_BUILDINGS, RAW_OUTPUT, STAFF_PER_LEVEL } from '../tools/methods-gen.js';
+import { BANDS, W0, TECH_GAIN, RAW_BUILDINGS, RAW_OUTPUT, STAFF_PER_LEVEL, SPEC, V, V3P, V3G } from '../tools/methods-gen.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables } = await loadTables(SRC);
@@ -33,6 +33,25 @@ function costWeek(row, skip) {
 }
 const revenueWeek = (row) => row.outputs.reduce((a, o) => a + o.qty * price(o.good) * 12 / 52, 0);
 const profitWeek = (row) => revenueWeek(row) - costWeek(row);
+// ---- Victoria 3 rows (18 Dec 2026, "rebalance on Victoria 3"): a row with a `v3` text follows V3's recipe by value, not the old rule
+const v3Our = (m) => { const r = {}; for (const [g, q] of Object.entries(m)) { const o = V3G[g] ?? g; r[o] = (r[o] ?? 0) + q * V3P[g]; } return r; };
+const sumv = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+/** a V3 row obeys V3: main output = technique 1's output x V3's output-value ratio to the building's base recipe; the value of its
+ *  inputs / the value of its outputs at OUR base prices = V3's ratio at V3 prices; each input's share of the input value = V3's share */
+function assertV3Row(t, t1, base3, what) {
+  const rec = V(t.v3), o3 = v3Our(rec.out), b3 = v3Our(base3.out), i3 = v3Our(rec.in);
+  const g = t.outputs[0].good;
+  if (o3[g] != null && b3[g]) assert.ok(Math.abs(t.outputs[0].qty - t1.outputs[0].qty * o3[g] / b3[g]) <= 0.002 * Math.max(1, t1.outputs[0].qty), `${what}: output ${t.outputs[0].qty} vs base x V3 ratio`);
+  const outVal = t.outputs.filter((o) => o3[o.good] != null).reduce((a, o) => a + o.qty * price(o.good), 0);
+  const inVal = t.inputs.reduce((a, x) => a + x.qty * price(x.good), 0);
+  const want = sumv(i3) / sumv(o3);
+  assert.ok(Math.abs(inVal / outVal - want) <= 0.03 * want + 0.002, `${what}: input/output value ${(inVal / outVal).toFixed(3)} vs V3 ${want.toFixed(3)}`);
+  for (const [good, v] of Object.entries(i3)) {
+    const share = (t.inputs.find((x) => x.good === good)?.qty ?? 0) * price(good) / inVal;
+    assert.ok(Math.abs(share - v / sumv(i3)) <= 0.03, `${what}: ${good} share ${share.toFixed(3)} vs V3 ${(v / sumv(i3)).toFixed(3)}`);
+  }
+  assert.equal(t.inputs.length, Object.keys(i3).length, `${what}: inputs are exactly V3's goods`);
+}
 const labourTypes = [...new Set(tables.methodsteps.rows.filter((r) => r.group === 'labour' && r.step > 0).map((r) => r.building))];
 /** the mix of technique 1 with labour step `l` (the Power group is gone: a labour step carries its own fuel) */
 const mixOf = (type, l) => {
@@ -92,14 +111,25 @@ test('no labour step is profitable at the start wage w0 (the profit of the step 
   }
 });
 
-test('each technique step swaps in a good or uses more of one, makes 30-80% more per level, and gains 40% at base prices (every building; Victoria 3)', () => {
+test('each technique step swaps in a good or uses more of one, makes 30-80% more per level, and gains 40% at base prices (every building; Victoria 3); a row with a v3 field follows V3\'s recipe by value instead', () => {
   const genTypes = [...new Set(tables.methods.rows.filter((m) => m.source === 'tools/methods-gen.js').map((m) => m.building))];
   assert.ok(genTypes.length >= 43, `${genTypes.length} buildings have generated technique steps`);
+  let v3Steps = 0, oldSteps = 0;
   for (const type of genTypes) {
-    const ts = tables.methods.rows.filter((m) => m.building === type && m.source === 'tools/methods-gen.js').sort((x, y) => x.order - y.order);
-    assert.ok(ts.length >= 1);
-    let prev = tables.methods.rows.find((m) => m.building === type && m.order === 1);
+    const kept = new Set(SPEC[type].keep);                       // kept rows (default and other products) are not ladder steps
+    const ts = tables.methods.rows.filter((m) => m.building === type && m.source === 'tools/methods-gen.js' && !kept.has(m.id)).sort((x, y) => x.order - y.order);
+    const t1 = tables.methods.rows.find((m) => m.building === type && m.order === 1);
+    if (SPEC[type].v3) assertV3Row(t1, t1, SPEC[type].v3, `${type} technique 1`);
+    for (const k of kept) { const r = tables.methods.rows.find((m) => m.id === k); if (r.v3) assertV3Row(r, r, V(r.v3), r.id); }
+    let prev = t1;
     for (const t of ts) {
+      if (t.v3) {                                                // Victoria 3: output and input/output value follow V3's recipe
+        v3Steps++;
+        assertV3Row(t, t1, SPEC[type].v3, t.id);
+        assert.ok(t.outputs[0].qty > prev.outputs[0].qty * 0.999, `${t.id}: a later technique does not make less`);
+        prev = t; continue;
+      }
+      oldSteps++;
       const have = new Map(prev.inputs.map((x) => [x.good, x.qty]));
       const k = t.outputs[0].qty / prev.outputs[0].qty;
       assert.ok(k >= 1.3 - 1e-3 && k <= 1.8 + 1e-3, `${t.id}: output x${k.toFixed(2)}`);
@@ -114,12 +144,13 @@ test('each technique step swaps in a good or uses more of one, makes 30-80% more
       prev = t;
     }
   }
+  assert.ok(v3Steps >= 20 && oldSteps >= 5, `${v3Steps} V3 steps, ${oldSteps} old-rule steps`);
 });
 
 test('effective recipe = technique + the deltas of the other groups\' steps (a labour step burns its own fuel); the compiled recipe is that, weekly', () => {
-  const id = 'farm.crop_rotation+farm.labour.2+farm.secondary.guano';
-  const row = composeRow(tables, id), t = techniqueRow(tables, 'farm.crop_rotation');
-  const steps = ['farm.labour.2', 'farm.secondary.guano'].map((x) => tables.methodsteps.rows[tables.methodsteps.index.get(x)]);
+  const id = 'textile.power_looms+textile.labour.2+textile.secondary.dye_house';
+  const row = composeRow(tables, id), t = techniqueRow(tables, 'textile.power_looms');
+  const steps = ['textile.labour.2', 'textile.secondary.dye_house'].map((x) => tables.methodsteps.rows[tables.methodsteps.index.get(x)]);
   const sum = (list, key, k) => (list.find((x) => x[key] === k)?.qty ?? 0);
   for (const g of new Set([...t.inputs, ...steps.flatMap((s) => s.delta.inputs)].map((x) => x.good))) {
     assert.ok(Math.abs(sum(row.inputs, 'good', g) - (sum(t.inputs, 'good', g) + steps.reduce((a, s) => a + sum(s.delta.inputs, 'good', g), 0))) < 1e-5, `input ${g}`);
@@ -128,17 +159,18 @@ test('effective recipe = technique + the deltas of the other groups\' steps (a l
     assert.ok(Math.abs(sum(row.staff, 'profession', p) - (sum(t.staff, 'profession', p) + steps.reduce((a, s) => a + sum(s.delta.staff, 'profession', p), 0))) < 1e-5, `staff ${p}`);
   }
   assert.ok(Math.abs(row.outputs[0].qty - (t.outputs[0].qty + steps[1].delta.outputs[0].qty)) < 1e-5, 'output');
-  assert.ok(sum(row.inputs, 'good', 'coal') >= steps[0].delta.inputs.find((x) => x.good === 'coal').qty - 1e-9, 'steam threshing burns its coal itself, with no power step');
+  assert.ok(sum(row.inputs, 'good', 'coal') >= steps[0].delta.inputs.find((x) => x.good === 'coal').qty - 1e-9, 'steam looms burn its coal itself, with no power step');
   const r = recipeById(tables, id);
-  assert.equal(r.type, 'farm');
+  assert.equal(r.type, 'textile');
   assert.equal(recipeById(tables, id), r, 'the same object every time');
-  const farmhands = tables.professions.index.get('farmhands');
-  assert.ok(Math.abs(r.staff.find((x) => x.prof === farmhands).perCap - sum(row.staff, 'profession', 'farmhands')) < 1e-9, 'staff is the composed staff (staffMult 1 here)');
+  const unsk = t.staff[0].profession, farmhands = tables.professions.index.get(unsk);
+  assert.ok(Math.abs(r.staff.find((x) => x.prof === farmhands).perCap - sum(row.staff, 'profession', unsk)) < 1e-9, 'staff is the composed staff (staffMult 1 here)');
   assert.ok(Math.abs(r.outputs[0].perCap - row.outputs[0].qty * 12 / 52) < 1e-9, 'output per week');
 });
 
 test('1836 defaults reproduce today\'s recipes exactly; kept rows (default and other products) are unchanged', () => {
-  const same = (a, b) => assert.deepEqual({ i: a.inputs, o: a.outputs, s: a.staff }, { i: b.inputs, o: b.outputs, s: b.staff }, a.id);
+  // a row with a `v3` field keeps today's outputs and staff but takes V3's inputs (checked by value in the technique-step test); the others are unchanged whole
+  const same = (a, b) => assert.deepEqual({ i: a.v3 ? null : a.inputs, o: a.outputs, s: a.staff }, { i: a.v3 ? null : b.inputs, o: b.outputs, s: b.staff }, a.id);
   const byId = new Map(tables.methods.rows.map((m) => [m.id, m]));
   const specTypes = new Set(tables.methods.rows.filter((m) => m.source === 'tools/methods-gen.js').map((m) => m.building));
   for (const l of legacy.rows) {
@@ -175,14 +207,16 @@ test('1836 defaults reproduce today\'s recipes exactly; kept rows (default and o
 });
 
 test('migration: an old method id maps to its technique step with the matching labour and secondary steps; old power step ids are dropped', () => {
-  assert.deepEqual(partsOf(tables, 'farm.horse_machinery_new'), { type: 'farm', technique: 'farm.crop_rotation', power: null, labour: 'farm.labour.1', secondary: 'farm.secondary.none' });
+  assert.deepEqual(partsOf(tables, 'farm.horse_machinery_new'), { type: 'farm', technique: 'farm.crop_rotation', power: null, labour: 'farm.labour.1', secondary: null });
   assert.equal(canonical(tables, 'farm.steam_threshing_new'), 'farm.crop_rotation+farm.labour.2');
   assert.equal(canonical(tables, 'textile.self_acting_spinning_new'), 'textile.power_looms+textile.labour.1');
   assert.equal(canonical(tables, 'farm.open_fields'), 'farm.open_fields', 'an unchanged id stays');
   assert.equal(canonical(tables, 'no.such'), null);
   // an old save's mix that names a retired power step resolves to the mix without it
   assert.equal(canonical(tables, 'farm.crop_rotation+farm.power.horse+farm.labour.1'), 'farm.crop_rotation+farm.labour.1');
-  assert.equal(canonical(tables, 'farm.crop_rotation+farm.power.steam+farm.labour.2+farm.secondary.guano'), 'farm.crop_rotation+farm.labour.2+farm.secondary.guano');
+  assert.equal(canonical(tables, 'textile.power_looms+textile.power.steam+textile.labour.2+textile.secondary.dye_house'), 'textile.power_looms+textile.labour.2+textile.secondary.dye_house');
+  // farm has no secondary group since 18 Dec 2026 (not a Victoria 3 method): its old secondary ids are retired rows, and a mix naming one loads without it
+  assert.equal(canonical(tables, 'farm.crop_rotation+farm.labour.2+farm.secondary.guano'), 'farm.crop_rotation+farm.labour.2');
   assert.equal(canonical(tables, 'textile.water_frames_and_hand_looms+textile.power.water'), 'textile.water_frames_and_hand_looms', 'a power step alone leaves the bare technique');
   assert.equal(partsOf(tables, 'farm.crop_rotation+farm.power.oil+farm.labour.3').power, null);
   // every legacy id that no longer is a technique row has an alias that resolves to a legal mix, and no alias names a power step
@@ -271,15 +305,15 @@ test('set_method: no gates, a step id replaces its group only, a retired power i
 test('a step not yet known is locked by its tech; no gate follows it (stepOpen / mixLock)', () => {
   const sim = createSim({ tables, seed: 'pmg2', startYear: 1836 }), w = sim.world;
   w.nations.tech.fill(0);
-  const guano = tables.methodsteps.rows[tables.methodsteps.index.get('farm.secondary.guano')];
+  const guano = tables.methodsteps.rows[tables.methodsteps.index.get('coalmine.secondary.blasting')];
   assert.equal(stepOpen(w, tables, 0, guano), false);
-  const l = mixLock(w, tables, 0, 'farm.open_fields+farm.secondary.guano');
+  const l = mixLock(w, tables, 0, 'coalmine.pick_and_basket+coalmine.secondary.blasting');
   assert.equal(l.code, 'tech');
-  assert.equal(mixLock(w, tables, 0, 'farm.open_fields+farm.labour.3').code, 'tech', 'a labour step is locked by its tech alone');
-  assert.equal(mixLock(w, tables, 0, 'farm.open_fields+farm.labour.3').group, 'labour');
+  assert.equal(mixLock(w, tables, 0, 'coalmine.pick_and_basket+coalmine.labour.3').code, 'tech', 'a labour step is locked by its tech alone');
+  assert.equal(mixLock(w, tables, 0, 'coalmine.pick_and_basket+coalmine.labour.3').group, 'labour');
   KNOW_ALL(w);
-  assert.equal(mixLock(w, tables, 0, 'farm.open_fields+farm.secondary.guano'), null);
-  assert.equal(mixLock(w, tables, 0, 'farm.open_fields+farm.labour.3'), null, 'no gate: once the tech is known the step is open with its fuel');
+  assert.equal(mixLock(w, tables, 0, 'coalmine.pick_and_basket+coalmine.secondary.blasting'), null);
+  assert.equal(mixLock(w, tables, 0, 'coalmine.pick_and_basket+coalmine.labour.3'), null, 'no gate: once the tech is known the step is open with its fuel');
 });
 
 test('owners\' choice (18 Dec 2026): on price only fuel choices; a labour step comes at its tech unlock, and only when it pays', () => {
@@ -317,10 +351,10 @@ test('owners\' choice (18 Dec 2026): on price only fuel choices; a labour step c
 });
 
 test('fuel choices: only two techniques both marked fuel; any other step is a ladder step', () => {
-  assert.equal(fuelSwitch(tables, 'steelworks.charcoal_forge', 'steelworks.coke_furnace_and_puddling'), true);
-  assert.equal(fuelSwitch(tables, 'steelworks.coke_furnace_and_puddling', 'steelworks.charcoal_forge'), true);
+  // steelworks keeps only the V3 steel methods since 18 Dec 2026: its old coke and hot-blast ids are aliases of the charcoal forge, so no fuel choice is left there
+  assert.equal(fuelSwitch(tables, 'steelworks.charcoal_forge', 'steelworks.coke_furnace_and_puddling'), false, 'an alias of the same row');
   assert.equal(fuelSwitch(tables, 'powerstation.coal_dynamos', 'powerstation.water_turbines_river_sites'), true);
-  assert.equal(fuelSwitch(tables, 'steelworks.coke_furnace_and_puddling', 'steelworks.hot_blast_furnace_new'), false, 'a ladder technique');
+  assert.equal(fuelSwitch(tables, 'steelworks.charcoal_forge', 'steelworks.bessemer_process'), false, 'a ladder technique');
   const t = 'textile.' + tables.methods.rows.find((r) => r.building === 'textile' && r.order === 1).id.split('.')[1];
   const l1 = stepsOf(tables, 'textile', 'labour').find((r) => r.step === 1).id;
   assert.equal(fuelSwitch(tables, t, `${t}+${l1}`), false, 'a labour step');
@@ -334,8 +368,11 @@ test('fuel choices: only two techniques both marked fuel; any other step is a la
 const techRows = tables.techs.rows;
 test('every tech unlocks something concrete (a method, building, law step, budget instrument, map project or order); none carries a % or a cost modifier', () => {
   const kinds = new Set(['method', 'building', 'law', 'budget', 'project', 'order']);
+  // known exceptions (18 Dec 2026, rebalance on Victoria 3): their Victoria 3 counterparts gate no method, building or law we model, and a tech gets no invented unlock
+  const NOTHING_YET = new Set(['P-10', 'P-17', 'P-22', 'P-25', 'P-26', 'P-28', 'P-36', 'P-38', 'T-04', 'T-11', 'T-18']);
   for (const t of techRows) {
     if (t.tier === 'retired') continue;   // kept only so saves load (P-35, 18 Dec 2026)
+    if (NOTHING_YET.has(t.id)) { assert.ok(!t.grants?.length, `${t.id} now unlocks something: take it off the exceptions list`); continue; }
     assert.ok(Array.isArray(t.grants) && t.grants.length >= 1, `${t.id} ${t.name} unlocks nothing`);
     for (const g of t.grants) assert.ok(kinds.has(g.kind) && g.id && g.name, `${t.id}: grant ${JSON.stringify(g)}`);
     assert.ok(!('modifiers' in t), `${t.id}: no cost modifiers`);
@@ -368,7 +405,7 @@ test('labour steps hang on Works-branch techs: one tech per step per family, the
   assert.equal(labourTypes.length, Object.values(famOf).flat().length, 'every building with labour steps is in a family');
   for (const type of labourTypes) assert.equal(stepsOf(tables, type, 'power').length, 0, `${type}: no power steps`);
   assert.ok(stepsOf(tables, 'construction', 'power').some((st) => st.step > 0 && st.needs.length), 'the construction power steps keep their techs');
-  for (const [id, tech] of [['tobaccop.flue_curing', 'P-22'], ['garment.band_knife_cutting_room', 'P-32'], ['explosives.smokeless_powders', 'P-25'], ['powerstation.steam_turbines', 'P-62'], ['cementworks.rotary_kilns', 'P-16'], ['motorworks.standard_parts_line', 'P-52']]) {
+  for (const [id, tech] of [['tobaccop.flue_curing', 'P-41'], ['garment.sewing_machines', 'P-45'], ['explosives.ammonia_soda', 'P-15'], ['powerstation.steam_turbines', 'P-62'], ['cementworks.rotary_kilns', 'P-16'], ['motorworks.coach_built_motorcars', 'P-05']]) {
     const m = tables.methods.rows[tables.methods.index.get(id)];
     assert.ok(m, id);
     assert.equal(m.openTech, false, `${id} is not "no tech yet"`);
@@ -423,10 +460,16 @@ test('the cottage secondary of the plots exists and spins wool into cloth', () =
 });
 
 test('owners leave alone a building whose method the player set (Raymond 17 Dec 2026, as in Victoria 3)', () => {
-  const sim = createSim({ tables, seed: 'pmg-pin', startYear: 1836 }), w = sim.world, ctx = ctxOf(sim);
+  // Owners switch only on a fuel choice (two techniques both marked fuel). Since the V3 steel methods (18 Dec 2026) no private building
+  // has one in the real tables (steelworks has one fuel row, powerstation is public), so the pin is tested on a copy of the tables
+  // with a second fuel-marked steelworks technique (the Bessemer row, a better one than the charcoal forge).
+  const bess = tables.methods.rows[tables.methods.index.get('steelworks.bessemer_process')];
+  const rows = [...tables.methods.rows, { ...bess, id: 'steelworks.fuel_test', needs: [], fuel: true, order: 99 }];
+  const t2 = { ...tables, methods: { ...tables.methods, rows, index: new Map(rows.map((r, i) => [r.id, i])) } };
+  const sim = createSim({ tables: t2, seed: 'pmg-pin', startYear: 1836 }), w = sim.world, ctx = ctxOf(sim);
   KNOW_ALL(w);
   for (let n = 0; n < w.nations.econ.length; n++) w.nations.econ[n] = ECON.MARKET;
-  // a steelworks back on its dearer fuel (the start runs the best method known, so it has no switch of its own to make)
+  // a steelworks back on the charcoal forge (the start runs the best method known, so it has no switch of its own to make)
   for (const bd of w.buildings) if (bd.type === 'steelworks' && !bd.plot && bd.capacity > 0) bd.method = 'steelworks.charcoal_forge';
   let hit = null;
   for (let n = 0; n < w.nations.econ.length && !hit; n++) { const c = investment.switchCandidates(ctx, n, -Infinity)[0]; if (c) hit = { n, b: c.b }; }

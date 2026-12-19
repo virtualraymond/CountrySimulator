@@ -73,7 +73,7 @@ test('compileRecipes: full tables use months x 12/52 for flows, staff units unsc
   assert.deepEqual(f.runGoods, []);
   assert.equal(f.yieldApplies, true);
   const rot = byId.get('farm.crop_rotation');
-  assert.equal(rot.inputs.length, 1); close(rot.inputs[0].costShare, 1);
+  assert.equal(rot.inputs.length, 2, 'fertilizer and tools: Victoria 3 soil-enriching farming (tools2, fertilizer5)'); close(rot.inputs.reduce((a, x) => a + x.costShare, 0), 1);
   const wy = byId.get('wagonyard.horse_wagons');
   assert.equal(wy.outputs[0].item.kind, 'service');
   let sh = 0; for (const x of wy.inputs) sh += x.costShare; close(sh, 1);

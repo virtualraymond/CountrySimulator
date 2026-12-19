@@ -11,7 +11,7 @@ const { tables } = await loadTables();
 test('farm: one plate per group, the active option; no dot without the technology', () => {
   const known = () => false;
   const pms = pmsOf(tables, 'farm', 'farm.crop_rotation', known);
-  assert.deepEqual(pms.map((p) => p.group), ['technique', 'labour', 'secondary'], 'no power plate (the group is gone, 18 Dec 2026)');
+  assert.deepEqual(pms.map((p) => p.group), ['technique', 'labour'], 'no power plate (the group is gone, 18 Dec 2026), no secondary plate (farm has none: not a Victoria 3 method)');
   assert.ok(pms.find((p) => p.group === 'labour').none, 'labour on its none step');
   assert.ok(pms.every((p) => p.fresh.length === 0), 'nothing opened yet');
 });
