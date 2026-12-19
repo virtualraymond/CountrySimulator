@@ -402,7 +402,7 @@ export function payQueue(ctx, pin, w) {
   const { world, tables } = ctx, P = world.politics, nN = world.dims.nNations;
   for (let i = 0; i < w; i++) {
     for (let n = 0; n < nN; n++) {
-      if (P.law[n * NLG + L.PRESS] !== 0) continue;
+      if (P.law[n * NLG + L.PRESS] > 1) continue;   // censors: Outlawed Dissent and Censorship
       const cap = capitalState(world, tables, n), amt = LAW.PRESS_UPKEEP * pin.weekOutput[n];
       if (cap >= 0 && amt > 0) {
         const paid = people.hhPayIn(world, HOLDER.TREASURY, n, cap, amt, { prof: 'professionals' });

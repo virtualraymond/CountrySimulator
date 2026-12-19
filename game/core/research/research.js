@@ -30,7 +30,7 @@ export const LAB_RP = 2;              // pm_analytical_philosophy_department: 2 
 export const SPREAD_V3_BASE = 25;     // base_values: country_tech_spread_add = 25
 export const SPREAD_V3_LIT = 75;      // country_literacy_rate: country_tech_spread_add = 75 (x literacy)
 export const SPREAD_EXCESS = 0.2;     // excess_innovation: country_tech_spread_add = 0.2 per point above the cap
-export const PRESS_SPREAD = Object.freeze([-0.15, -0.10, 0.25]);   // laws/02_free_speech.txt country_tech_spread_mult: outlawed dissent, right of assembly, protected speech = our Press steps
+export const PRESS_SPREAD = Object.freeze([-0.15, -0.10, 0, 0.25]);   // laws/02_free_speech.txt country_tech_spread_mult by Free Speech step: outlawed dissent, censorship, right of assembly, protected speech
 export const PAT_STRONG_RP = 1.10;    // Strong patents: research x1.10 (design)
 export const EXP_MAX = 0.35;          // full experience discount (design)
 export const EXP_FULL = 40;           // levels for full experience (P)

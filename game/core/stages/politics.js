@@ -5,7 +5,7 @@
 import { MONTH_WEEKS } from '../state.js';
 import { registerHooks } from '../hooks.js';
 import * as people from '../people.js';
-import { NG, NLG, L, CLS, NCLS, LEADER, FX, PHASE, PARTS } from '../politics/consts.js';
+import { NG, NLG, L, CLS, NCLS, LEADER, FX, PHASE, PARTS, WAGE_TARGET } from '../politics/consts.js';
 import { gather, profInfo } from '../politics/inputs.js';
 import { lawInfo, initLaws, syncMirrors, applyFx, runBuyout, addMemory, openWindow, expire, classMap } from '../politics/laws.js';
 import { computeLean, computeClout, computeApproval, updateMoods, moodOutputs, topDemands, drawLeaders, temperament,
@@ -60,7 +60,7 @@ export function initPolitics(world, tables) {
     researchMult: f64(nN, 1), campaignCostMult: f64(nN, 1), stateTaxMult: f64(nS, 1), bondRefuseUntil: new Int32Array(nN),
     moodOut: f64(nN * 4, 1), moodOffer: f64(nN * 4, 1), weekOutput: f64(nN), spent: f64(nN),
     campaign: Array(nN).fill(null), promises: [], memory: [], stanceMods: [], orgMods: [], orgMult: [], enactFired: [], mods: [], unrestAdds: [], priceCap: [],
-    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null),
+    cool: [], strikes: [], queue: [], buy: Array(nN).fill(null), lawLayout: 2,   // saves/migrations.js remapLaws19Dec
     rev: new Int8Array(nN), revCool: new Int32Array(nN), boycott: new Uint8Array(nN), defiantCool: new Int32Array(nN * NG),
     grainRing: f64(nS * 60), grainPos: 0, grainYear: f64(nN * 4), grainN: 0, rwYear: f64(nN * nP * 4), rwN: 0,
     rwHist: f64(nS * 4, 1), profRing: f64(nN * 24), worksRing: f64(nN * 12), months: 0,
@@ -271,15 +271,18 @@ registerHooks({
   investMult: (world, n) => (NO(world) ? 1 : world.politics.investMult[n]),
   hurdleAdd: (world, n) => (NO(world) ? 0 : FX.hurdleAdd[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
   privateInvest: (world, n) => (NO(world) ? 1 : FX.privateInvest[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
-  /** lawWageFloor: Wage boards = 1.2 x the Basic basket per worker at last week's prices (households.basicCost[s], written
-   *  by households.setBudgets since AUDIT-labour L5; was never written, so the floor was 0). Per worker's pay (labour
-   *  floorOf divides by the line's LADDER). */
-  lawWageFloor(world, s) {
+  /** lawWageFloor(world, s, p): the Basic basket per worker at last week's prices (households.basicCost[s]) x (1 + levels x
+   *  the wage target of Labor Rights and Welfare in force), WAGE_TARGET (V3 building_minimum_wage_mult). Servants and
+   *  Cottagers are not covered. Per worker's pay (labour floorOf divides by the line's LADDER). */
+  lawWageFloor(world, s, p) {
     const P = world.politics;
     if (!P) return 0;
     const n = world.states.nation[s];
-    if (n < 0 || P.law[n * NLG + L.WORKING_HOURS] !== 2) return 0;
-    return FX.minWageBasket[2] * (world.households.basicCost?.[s] ?? 0);
+    if (n < 0) return 0;
+    const id = p === undefined ? null : world.labour?.profIds?.[p];
+    if (id === 'servants' || id === 'cottagers') return 0;
+    const t = (WAGE_TARGET.HOURS[P.law[n * NLG + L.WORKING_HOURS]] ?? 0) + (WAGE_TARGET.RELIEF[P.law[n * NLG + L.POOR_RELIEF]] ?? 0);
+    return t > 0 ? (1 + WAGE_TARGET.INSTITUTION_LEVELS * t) * (world.households.basicCost?.[s] ?? 0) : 0;
   },
   budgetAct: (ctx, n, tax) => budgetAct(ctx, n, tax),
   pushLaws: (ctx, n, k) => pushLaws(ctx, n, k),

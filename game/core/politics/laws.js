@@ -5,7 +5,7 @@
 // Mirrors (R8): politics.law[n, lg] is the step in force; nations.{econ, tariffLevel, standard, banking} stay the
 // P1-P3 source of truth (syncMirrors copies them back each month end); nations.{hours, combination, poorRelief,
 // landReform, immigration, education, press, publicSpending, smoke, franchise, patents, housing} = step
-// index, written by initLaws / enact only; nations.movement is derived from landReform (MOVEMENT_OF) there too; nations.pressFree = 1 iff Free press (s.2; P6 reads it as a flag).
+// index, written by initLaws / enact only; nations.movement is derived from landReform (MOVEMENT_OF) there too; nations.pressFree = 1 iff Protected Speech (s.2; P6 reads it as a flag).
 
 import { HOLDER, pay } from '../money.js';
 import { bookSpend } from '../fiscal/budget.js';
@@ -97,7 +97,7 @@ export function writeMirror(world, n, lg, step) {
   if (lg < 4) return;
   mirrorArray(world, MIRROR[lg])[n] = step;
   if (lg === L.LAND_REFORM) mirrorArray(world, 'movement')[n] = MOVEMENT_OF[step] ?? 2;
-  if (lg === L.PRESS) mirrorArray(world, 'pressFree')[n] = step === 2 ? 1 : 0;
+  if (lg === L.PRESS) mirrorArray(world, 'pressFree')[n] = step === 3 ? 1 : 0;
 }
 
 /** p13Step(world, n, lg) -> the step of law groups 0..3 from the P1-P3 fields (defaults when the field is absent). */
@@ -286,7 +286,7 @@ export function compensate(ctx, n, bookValue) {
 export function applyFx(world, P) {
   const nN = world.dims.nNations;
   const F = world.lawFx ??= {};
-  for (const k of ['hurdleAdd', 'privateInvest', 'stateBuild', 'privatize', 'coops', 'unrestMult', 'reliefJobless', 'smokeWorks',
+  for (const k of ['hurdleAdd', 'privateInvest', 'stateBuild', 'privatize', 'unrestMult', 'reliefJobless', 'smokeWorks',
     'confSpeed', 'pressUnrest']) if (!F[k] || F[k].length !== nN) F[k] = new Float64Array(nN);
   if (!F.emigMult || F.emigMult.length !== nN) F.emigMult = new Float64Array(nN).fill(1);
   for (let n = 0; n < nN; n++) {
@@ -295,7 +295,6 @@ export function applyFx(world, P) {
     F.privateInvest[n] = FX.privateInvest[s(L.ECONOMIC_SYSTEM)];
     F.stateBuild[n] = FX.stateBuild[s(L.ECONOMIC_SYSTEM)];   // the state's guaranteed construction share (V3), private first
     F.privatize[n] = FX.privatize[s(L.ECONOMIC_SYSTEM)];     // Laissez-faire sells one state building a month; no nationalisation action exists, so none to ban
-    F.coops[n] = FX.coops[s(L.ECONOMIC_SYSTEM)];
     F.pressUnrest[n] = FX.pressUnrest[s(L.PRESS)];
     F.unrestMult[n] = FX.pressUnrest[s(L.PRESS)] * FX.combUnrest[s(L.COMBINATION)] * FX.hoursUnrest[s(L.WORKING_HOURS)];
     F.reliefJobless[n] = FX.reliefJobless[s(L.POOR_RELIEF)];

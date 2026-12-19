@@ -118,7 +118,7 @@ test('s6: research pace is Victoria 3\'s: Innovation constants and tier costs', 
   assert.equal(BASE_RP, 50); assert.equal(CAP_BASE, 50); assert.equal(CAP_LIT, 150);
   assert.equal(UNI_RP, 1); assert.equal(UNI_RP_ED4, 1.5); assert.equal(LAB_RP, 2);
   assert.equal(SPREAD_V3_BASE, 25); assert.equal(SPREAD_V3_LIT, 75); assert.equal(SPREAD_EXCESS, 0.2);
-  assert.deepEqual([...PRESS_SPREAD], [-0.15, -0.10, 0.25]);
+  assert.deepEqual([...PRESS_SPREAD], [-0.15, -0.10, 0, 0.25]);
   near(innovationCap(30), 95); near(innovationCap(100), 200);
   assert.deepEqual({ ...TIER }, { I: 10000, II: 10000, III: 10000, IV: 12500, V: 12500, VI: 15000 });   // V3's era costs, 18 Dec 2026
   near(TIER.I / BASE_RP / 52, 3.85, 0.01);                   // a start tech on the base alone: under 4 years

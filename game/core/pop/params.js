@@ -3,10 +3,14 @@
 // mf = month fraction = MONTH_WEEKS[month] x 12/52 ("x a month" -> x x mf; "x a year" -> x x mf / 12).
 
 export const POP = Object.freeze({
-  // s.5.2 births (per thousand a year)
-  B0: 46, LIT_B: 0.25, CITY_B: 0.15, FRONTIER: 0.10,
-  // s.5.3 deaths: base 30 (Q8 adopted: 30 instead of 32), floor 14, age multipliers child / work / old
-  D0: 21, DMIN: 9, MAGE: Object.freeze([1.5, 0.4, 3.1]),
+  // Births and deaths: Victoria 3's base birthrate and mortality a month by standard of living in V3 points
+  // (common/defines/00_defines.txt "Pop Growth Constants"; vital.js v3Birth, v3Mortality). Our own factors multiply them:
+  // births by literacy, city share, spare land and profession; deaths by city, health law, working conditions; ages.
+  V3_GROWTH: Object.freeze({ MIN_BIRTH: 0.0006, MAX_BIRTH: 0.0045, MIN_MORT: 0.00045, MAX_MORT: 0.0055,
+    EQ_SOL: 5, TRANS_SOL: 10, MAX_SOL: 15, STABLE_SOL: 25, TRANS_BIRTH_MULT: 1, MAX_GROWTH_MORT_MULT: 0.35 }),
+  LIT_B: 0.25, CITY_B: 0.15, FRONTIER: 0.10,
+  // deaths: age multipliers child / work / old
+  MAGE: Object.freeze([1.5, 0.4, 3.1]),
   CITY_D: 1.25, COVER_D: 0.25, SLUM_D: 0.2, SLUM_D_CODES: 0.1,
   // s.5.3 net natural cap per group (share a year): births - normal deaths in [NET_LO, NET_HI]
   NET_LO: -0.04, NET_HI: 0.03,
@@ -35,9 +39,9 @@ export const POP = Object.freeze({
   R_W: 0.0023, LAW_OUT: Object.freeze([0.25, 0.5, 1]),
   LEG_ROAD: 1, LEG_RAIL: 0.25, LEG_WATER: 0.5,
   // R8: Immigration law factor (laws.md): Closed, Passports, Open, Assisted (+ treasury fare when Assisted)
-  IMM_LAW: Object.freeze([0.1, 0.6, 1.0, 1.0]),
+  IMM_LAW: Object.freeze([0.1, 0.6, 1.0]),
   // s.8.3-8.5 overseas
-  BERTHS_PER_LEVEL: 10, TEST_PORT_LEVEL: 40, ASSIST_FARE: 0.4, IMM_CASH_WEEKS: 4,
+  BERTHS_PER_LEVEL: 10, TEST_PORT_LEVEL: 40, IMM_CASH_WEEKS: 4,
   ARRIVE_AGES: Object.freeze([0.20, 0.75, 0.05]),
   RETURN_RATE: 0.0025, RETURN_YEARS: 12, INCOME_SHARE: 0.45, REMIT: 0.05,
   DECAY_ABROAD: 240, DECAY_5: 60, DECAY_10: 120,

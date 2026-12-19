@@ -1,5 +1,5 @@
 {
-  "about": "P5-politics s.5.2 clout worked example on t5_a0 (Property franchise, Unions tolerated, Licensed press, no buildings: Proprietors 60/30/10); week 20 Franchise -> Broad seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
+  "about": "P5-politics s.5.2 clout worked example on t5_a0 (Property franchise, Unions tolerated, Right of Assembly, no buildings: Proprietors 60/30/10); week 20 Franchise -> Broad seam-2 (wave 2 join): AI off (start.ai.nations []), because P7b now changes taxes, works, laws and crisis cards for every nation the scenario does not pin, which moves the numbers this scenario checks.",
   "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1, "ledger": "all",
   "start": {
     "ai": { "nations": [] },
@@ -8,7 +8,7 @@
       { "op": "remove", "id": "t5_a0:wagons" }, { "op": "remove", "id": "t5_a1:farm" }, { "op": "remove", "id": "t5_a1:mill" },
       { "op": "remove", "id": "t5_a1:ironworks" }, { "op": "remove", "id": "t5_a1:wagons" }, { "op": "remove", "id": "t5_a2:farm" },
       { "op": "remove", "id": "t5_a2:mill" }, { "op": "remove", "id": "t5_a2:wagons" } ],
-    "laws": { "t5_a": { "franchise": "property_franchise", "combination": "unions_tolerated", "press": "licensed_press" } },
+    "laws": { "t5_a": { "franchise": "property_franchise", "combination": "unions_tolerated", "press": "right_of_assembly" } },
     "politics": { "fix": {
       "heads": { "t5_a0": { "*": 0, "hands": 900, "gentry": 10, "proprietors": 10 }, "t5_a1": { "*": 0 }, "t5_a2": { "*": 0 } },
       "income": { "t5_a0": { "hands": 1.05, "gentry": 20, "proprietors": 30 } },

@@ -22,7 +22,7 @@ export const MIRROR = Object.freeze(['econ', 'tariffLevel', 'standard', 'banking
 export const MOVEMENT_OF = Object.freeze([0, 1, 2, 2]);
 
 /** Test-map default step per law group (s.4.1; lg 0-3 come from the P1-P3 fields). */
-export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 1, 0, 1, 1, 1, 0]);
+export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 2, 0, 1, 1, 1, 0]);
 
 /** Building classes (s.2 outMult): farm 0, mine 1, works 2, other 3. */
 export const CLS = Object.freeze({ FARM: 0, MINE: 1, WORKS: 2, OTHER: 3 });
@@ -64,7 +64,7 @@ export const CLOUT = Object.freeze({
 /** Organisation law mods (s.4.3). */
 export const ORG_LAW = Object.freeze({
   COMBINATION: [-0.2, 0.15, 0.3],          // Hands / Operatives / Mechanics, by Combination step
-  PRESS: [-0.25, 0, 0.15],                 // all professions, by Press step
+  PRESS: [-0.3, -0.25, 0, 0.15],           // all professions, by Free Speech step (Outlawed Dissent, Censorship, Right of Assembly, Protected Speech)
   LEAGUES_HOURS: 0.1,                      // Leagues professions at Factory acts and Wage boards
 });
 
@@ -113,11 +113,11 @@ export const LEADER = Object.freeze({ RETIRE_MIN: 15, RETIRE_SPAN: 11, FIT: 0.6,
  */
 export const LEADER_SHIFT = Object.freeze([
   [[[1, 2], [11, 1]], [[1, 0], [5, 0]]],
-  [[[10, 0], [6, 1]], [[7, 1], [9, 2]]],
+  [[[10, 1], [6, 1]], [[7, 1], [9, 2]]],
   [[[2, 2], [3, 3]], [[3, 1], [11, 2]]],
   [[[5, 2], [4, 3]], [[0, 3], [13, 2]]],
   [[[2, 1], [11, 1]], [[0, 2], [11, 0]]],
-  [[[9, 3], [14, 1]], [[10, 2], [13, 2]]],
+  [[[9, 3], [14, 1]], [[10, 3], [13, 2]]],
 ]);
 export const LEADER_NAMES = Object.freeze([['ironmaster', 'cotton_liberal'], ['old_squire', 'improving_landlord'],
   ['banker', 'company_promoter'], ['union_secretary', 'firebrand'], ['prairie_tribune', 'thrift_farmer'],
@@ -126,14 +126,21 @@ export const LEADER_NAMES = Object.freeze([['ironmaster', 'cotton_liberal'], ['o
 export const LAW = Object.freeze({ LOCK_WEEKS: 26, WINDOW_WEEKS: 52, UNIONS_RECOGNISE_AFTER: 260, BROAD_LIT: 0.30,
   PLANNED_LEAGUES: 0.40, BUYOUT_WEEKS: 520, RESERVE_RATIO: 1 / 3, PRESS_UPKEEP: 0.0002, LAND_COMP_YEARS: 5 });
 
-/** Law effects this spec consumes (s.4.3), by step. */
+/** Law effects this spec consumes (s.4.3), by step. Free Speech: Outlawed Dissent, Censorship, Right of Assembly, Protected
+ *  Speech (its tech spread is research.js PRESS_SPREAD). Welfare: No Social Security, Poor Laws, Wage Subsidies, Old Age Pension;
+ *  reliefJobless = 1 - relief share / 2 (fiscal RELIEF_K). */
 export const FX = Object.freeze({
-  hurdleAdd: [0.02, 0, 0, 0], privateInvest: [1, 1, 1, 0], stateBuild: [0.75, 0.25, 0.5, 0.9], privatize: [0, 1, 0, 0], coops: [0, 0, 1, 1],
-  hoursUnrest: [1, 1, 0.9], combUnrest: [1, 1, 0.7], reliefJobless: [1, 0.8, 0.7, 0.4],
-  pressUnrest: [0.6, 1, 1.2], pressResearch: [0.5, 1, 1.5], prestigeWeek: [-0.01, 0, 0], confSpeed: [0.75, 1, 1.25],
-  greatWorks: [0, 0, 1], smokeWorks: [1.03, 1, 0.96], smokeHarm: [1.5, 1, 0],
-  minWageBasket: [0, 0, 1.2],
+  hurdleAdd: [0.02, 0, 0, 0], privateInvest: [1, 1, 1, 0], stateBuild: [0.75, 0.25, 0.5, 0.9], privatize: [0, 1, 0, 0],
+  hoursUnrest: [1, 1, 0.9], combUnrest: [1, 1, 0.7], reliefJobless: [1, 0.8, 0.8, 0.75],
+  pressUnrest: [0.5, 0.6, 1, 1.2], confSpeed: [0.75, 0.75, 1, 1.25],
+  smokeWorks: [1.03, 1, 0.96],
 });
+/** Wage floor (Victoria 3 building_minimum_wage_mult, "Building Wage Target"): laws/02_labor_rights.txt law_worker_protections
+ *  0.1; laws/02_welfare.txt law_wage_subsidies 0.1, law_old_age_pension 0.15. Both are institution modifiers, so they count
+ *  at INSTITUTION_LEVELS, the level our laws stand for (fiscal RELIEF_K: Poor Laws 0.4 = 2 x institution_social_security's
+ *  state_welfare_payments_add 0.2). Floor = Basic basket x (1 + levels x the sum), 0 when the sum is 0: Workers' Protections
+ *  alone 1.2x the basket. */
+export const WAGE_TARGET = Object.freeze({ HOURS: [0, 0, 0.1], RELIEF: [0, 0, 0.1, 0.15], INSTITUTION_LEVELS: 2 });
 
 /** Enactment (V3 00_defines.txt NPolitics): a checkpoint every CHECK_WEEKS (LAW_ENACTMENT_DEFAULT_BASE_DAYS 100) draws
     pass / advance (ADVANCE x pass, LAW_ENACTMENT_ADVANCE_FACTOR) / stall / debate; PHASES advances pass (LAW_ENACTMENT_MAX_PHASES),
@@ -146,9 +153,9 @@ export const CAMPAIGN = Object.freeze({ COST: 0.006,   // COST halved 17 Dec 202
   BROKEN: -4, BROKEN_WEEKS: 260, PATRON_MULT: 10, PATRON_REF: -2, PATRON_WEEKS: 104, PATRON_UNREST: 2,
   PATRON_UNREST_WEEKS: 26, BUDGET_OPP: 0.5 });
 
-/** Radicals and loyalists (V3 pops; header of unrest.js). SCALE: 4 of our living-standard points = 1 V3 point.
+/** Radicals and loyalists (V3 pops; header of unrest.js). SCALE 1: standard of living is in V3 points (19 Dec 2026).
     TURMOIL levels 25 / 50 / 75 (V3 state_turmoil / _high / _extreme): tax take, construction speed, migration pull. */
-export const UNREST = Object.freeze({ GRAIN_RING: 60, BREAD_RATIO: 1.4, SCALE: 0.25, IMPACT: 0.03, IMPACT_PEASANT: 0.01,
+export const UNREST = Object.freeze({ GRAIN_RING: 60, BREAD_RATIO: 1.4, SCALE: 1, IMPACT: 0.03, IMPACT_PEASANT: 0.01,
   DAMP_FROM: 15, DAMP_TO: 30, DAMP_MAX: 9, BELOW_RATE: 0.003, BELOW_CAP: 0.075, FIRED: 0.1,
   HUNGER: [[0, 0.02, 0.75], [0.2, 0.008, 0.5], [0.4, 0.002, 0.15]],    // fed share: [from, rate, cap]; linear between rows, none from 0.4
   CROSS: [25, 50, 75], TAX: [0.75, 0.5, 0.25], BUILD: [0.67, 0.5, 0.25], PULL: [0.85, 0.75, 0.5], APPROVAL: 7.5 });

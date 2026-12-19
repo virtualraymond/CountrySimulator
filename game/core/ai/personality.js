@@ -169,7 +169,7 @@ export const LAW_LEAN = Object.freeze({
   bullion_state: ['monetary_standard.gold_standard', 'banking.chartered_banks', 'banking.central_bank'],
   lyceum_realm: ['education.board_schools', 'education.compulsory_schooling', 'press.free_press'],
   frontier_union: ['land_reform.homesteading', 'immigration.open_door'],
-  teeming_empire: ['economic_system.traditional_order', 'poor_relief.workhouses'],
+  teeming_empire: ['economic_system.traditional_order', 'poor_relief.parish_relief'],
   counting_house_republic: ['economic_system.market_economy', 'monetary_standard.gold_standard', 'banking.central_bank'],
 });
 export const LEAN_VALUE = 0.25;      // archetype lean, in clout-weighted stance points (PROV)

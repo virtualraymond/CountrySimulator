@@ -23,26 +23,71 @@ import { N_LINE } from '../core/fiscal/consts.js';
 export const SAVE_VERSION = 1;
 
 /**
- * restrideLines(world) -> names re-strided. V3WAY-17DEC s.1: the budget has 19 lines (11, 13, 15: food guarantees and export
- * subsidies, then politics and buy-out, then fares, bank rescues and licences). A save made with 11, 13, 15 or 18 has every nNations x 11 (13, 15, 18) array short of the stride;
- * each is copied into the new stride, the new lines at 0. Arrays already at the new length are left alone.
+ * restrideLines(world) -> names re-strided. The budget has 18 lines (V3WAY-17DEC s.1 added food guarantees and export
+ * subsidies, politics and buy-out, fares, bank rescues, licences and embassies; the fares line went with Assisted passage,
+ * 19 Dec 2026). A save made with 11, 13 or 15 lines has every nNations x 11 (13, 15) array short of the stride: each is
+ * copied into the new stride, the new lines at 0. A 19-line save drops line 15 (fares). Arrays at the new length are left alone.
  */
 export function restrideLines(world) {
   const nN = world.dims?.nNations;
   if (!(nN > 0)) return [];
-  const done = [];
+  const done = [], preEmbassy = !!world.diplo && world.diplo.embassy === undefined;   // an 18-line save made before embassies
   const fix = (obj, key, name) => {
     const a = obj?.[key];
-    if (!ArrayBuffer.isView(a) || a.length === nN * N_LINE) return;
-    const old = [11, 13, 15, 18].find((o) => o < N_LINE && a.length === nN * o);
+    if (!ArrayBuffer.isView(a) || (a.length === nN * N_LINE && !preEmbassy)) return;
+    const old = [11, 13, 15, 19].find((o) => a.length === nN * o) ?? (preEmbassy && a.length === nN * 18 ? 18 : 0);
     if (!old) return;
     const b = new a.constructor(nN * N_LINE);
-    for (let n = 0; n < nN; n++) for (let l = 0; l < old; l++) b[n * N_LINE + l] = a[n * old + l];
+    // 18 (before embassies) and 19 lines both hold fares at 15: drop it, the lines after move down one
+    if (old >= 18) { for (let n = 0; n < nN; n++) for (let l = 0; l < old - 1; l++) b[n * N_LINE + l] = a[n * old + (l < 15 ? l : l + 1)]; }
+    else for (let n = 0; n < nN; n++) for (let l = 0; l < old; l++) b[n * N_LINE + l] = a[n * old + l];
     obj[key] = b; done.push(name);
   };
   fix(world.fiscal, 'level', 'fiscal.level'); fix(world.fiscal, 'need', 'fiscal.need'); fix(world.fiscal, 'spendTotal', 'fiscal.spendTotal');
   fix(world.flows, 'spendWeek', 'flows.spendWeek');
+  const o = world.fiscal?.obl4;   // obligation ring nN x lines x 4 weeks: drop the fares line (k 5 of 10, or of 9 before embassies)
+  const ok = ArrayBuffer.isView(o) ? (o.length === nN * 10 * 4 ? 10 : preEmbassy && o.length === nN * 9 * 4 ? 9 : 0) : 0;
+  if (ok) {
+    const b = new o.constructor(nN * 9 * 4);
+    for (let n = 0; n < nN; n++) for (let k = 0; k < ok - 1; k++) for (let w = 0; w < 4; w++) b[(n * 9 + k) * 4 + w] = o[(n * ok + (k < 5 ? k : k + 1)) * 4 + w];
+    world.fiscal.obl4 = b; done.push('fiscal.obl4');
+  }
   return done;
+}
+
+/** Law steps before the 19 Dec 2026 rework, by law group: old step -> new step. Welfare: Workhouses -> Poor Laws, Relief
+ *  insurance -> Old Age Pension; Migration: Assisted passage -> No Migration Controls; Free Speech: Press bureau, Licensed
+ *  press, Free press -> Censorship, Right of Assembly, Protected Speech (Outlawed Dissent is new at 0). */
+const LAW_REMAP_19DEC = Object.freeze({ 6: [0, 1, 1, 3], 8: [0, 1, 2, 2], 10: [1, 2, 3] });
+const ROWS_19DEC = Object.freeze({ 6: [0, 4], 8: [8, 4], 10: [10, 3] });   // [lg, old step count] -> old law rows
+
+/**
+ * remapLaws19Dec(world) -> names remapped. A save with no politics.lawLayout predates the rework: its law steps (P.law and
+ * the nations mirrors), campaign and promise steps and law-row indices (calc, demand, stanceMods) are carried to the new
+ * steps; a step that no longer exists goes to its nearest. Run before fillMissing fills lawLayout.
+ */
+export function remapLaws19Dec(world) {
+  const P = world.politics, nN = world.dims?.nNations;
+  if (!P || P.lawLayout !== undefined || !(nN > 0) || !P.law) return [];
+  const NLG = 16, mirror = { 6: 'poorRelief', 8: 'immigration', 10: 'press' };
+  const step = (lg, s) => LAW_REMAP_19DEC[lg]?.[s] ?? s;
+  for (let n = 0; n < nN; n++) for (const lg of [6, 8, 10]) P.law[n * NLG + lg] = step(lg, P.law[n * NLG + lg]);
+  for (const [lg, f] of Object.entries(mirror)) { const a = world.nations?.[f]; if (a) for (let n = 0; n < nN; n++) a[n] = step(+lg, a[n]); }
+  for (const c of P.campaign ?? []) if (c && typeof c.lg === 'number') c.target = step(c.lg, c.target);
+  for (const pr of P.promises ?? []) if (typeof pr.lg === 'number') pr.step = step(pr.lg, pr.step);
+  // law rows: old table 56 rows with Welfare at 21-24, Migration 29-32, Free Speech 37-39; new: Migration 29-31, Free Speech 36-39
+  const rowMap = new Int16Array(56);
+  for (let r = 0; r < 56; r++) rowMap[r] = r < 21 ? r : r <= 24 ? 21 + step(6, r - 21) : r <= 28 ? r : r <= 32 ? 29 + step(8, r - 29) : r <= 36 ? r - 1 : r <= 39 ? 36 + step(10, r - 37) : r;
+  const row = (r) => (r >= 0 && r < 56 ? rowMap[r] : r);
+  for (const m of P.stanceMods ?? []) m.step = row(m.step);
+  if (P.demand) for (let i = 0; i < P.demand.length; i++) P.demand[i] = row(P.demand[i]);
+  if (P.calc && P.calc.length % 56 === 0) {
+    const old = P.calc.slice(), nb = P.calc.length / 56;
+    P.calc.fill(127);
+    for (let b = 0; b < nb; b++) for (let r = 0; r < 56; r++) P.calc[b * 56 + rowMap[r]] = old[b * 56 + r];
+  }
+  P.lawLayout = 2;
+  return ['politics.law'];
 }
 
 /** MIGRATIONS[n]: (envelope at version n, tables) -> envelope at version n + 1. Empty at v2 release. */
@@ -114,7 +159,7 @@ export function fillMissing(world, fresh) {
     const [sec, k] = path.split('.');
     if (world[sec]?.[k] === undefined) throw new SaveError(`This save is damaged: ${path} is missing.`, 'damaged');
   }
-  const filled = restrideLines(world).map((x) => `restride:${x}`);
+  const filled = [...remapLaws19Dec(world), ...restrideLines(world).map((x) => `restride:${x}`)];
   for (const [sec, val] of Object.entries(fresh)) {
     if (val === undefined) continue;
     if (!(sec in world) || world[sec] === undefined) { world[sec] = val; filled.push(sec); continue; }

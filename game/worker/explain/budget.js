@@ -26,10 +26,10 @@ export const LINE_LABEL = { admin: 'Administration', education: 'Education', hea
   infra: 'Infrastructure', state_works: 'State works', relief: 'Welfare', works: 'Works programme', interest: 'Interest on bonds',
   repay: 'Debt repayment', food_guarantee: 'Food guarantees', export_subsidy: 'Subventions',
   politics: 'Politics: campaigns, patronage, press, settlements', buyout: 'Buy-out of private owners',
-  assisted_passage: 'Assisted passage fares', bank_rescue: 'Bank rescues', licences: 'Patent licences', embassies: 'Embassies' };
+  bank_rescue: 'Bank rescues', licences: 'Patent licences', embassies: 'Embassies' };
 const LINE_ICON = { admin: 'scroll', education: 'book', health: 'bandage', police: 'shield', subsidies: 'coin', infra: 'rail',
   state_works: 'building', relief: 'life-ring', works: 'shovel-rail', interest: 'scroll', repay: 'scroll', food_guarantee: 'grain', export_subsidy: 'push-arrow',
-  politics: 'scroll', buyout: 'building', assisted_passage: 'ship', bank_rescue: 'broken-bank', licences: 'book', embassies: 'diplomacy' };
+  politics: 'scroll', buyout: 'building', bank_rescue: 'broken-bank', licences: 'book', embassies: 'diplomacy' };
 const SLOT_IDS = [...TAX_IDS, 'tariffs'];
 
 const needFiscal = (w) => { if (!w.fiscal || !w.flows.taxWeek) throw new Error('explain: the budget (P5) is off in this game'); };
@@ -137,7 +137,6 @@ function spend(env, args, id) {
   if (l === LINE.REPAY) lines.push(info('pace', 'Repayment pace (share of debt a month)', 'timer', F.pace[n], { unit: 'pct' }));
   const hint = l === LINE.RELIEF ? 'Relief = level × need; need = the law\'s share of a Laborer wage × the unemployed.'
     : l === LINE.INTEREST ? 'Coupons due on bonds: fixed (skipping them is default).'
-      : l === LINE.MIGRATION ? 'The treasury\'s share of each arrival\'s fare under Assisted passage: paid as people arrive, ahead of the sliders.'
       : l === LINE.BANK_RESCUE ? 'Cash put into a failing bank when you choose the bailout: paid at once, ahead of the sliders.'
       : l === LINE.EMBASSIES ? 'The weekly upkeep of every embassy you keep (Improve relations, Diplomacy): paid as it comes, ahead of the sliders.'
       : l === LINE.LICENCES ? 'Patent licences bought from another nation (the seller books it as income): paid at once, ahead of the sliders.'

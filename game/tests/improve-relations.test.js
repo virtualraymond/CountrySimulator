@@ -114,15 +114,18 @@ test('the commands reject self, decentralized, exists, relations, war and embarg
   assert.equal(rejected(sim, cmd('improveRelations', { to: 't5_b' }), 'improveRelations', { ...T5, nations: { ...T5.nations, rows } }), 'decentralized');
 });
 
-test('an old save with 18-line budget arrays and no embassy arrays migrates to 19 lines and gets zeroed embassy arrays', () => {
+test('an old save with 18-line budget arrays (fares, no embassies) migrates to 18 lines without fares and gets zeroed embassy arrays', () => {
   const sim = fresh(), { world } = sim, nN = world.dims.nNations, old = sim.world;
-  const shrink = (a) => { const b = new Float64Array(nN * 18); for (let n = 0; n < nN; n++) for (let l = 0; l < 18; l++) b[n * 18 + l] = a[n * N_LINE + l]; return b; };
+  world.fiscal.level[LINE.BANK_RESCUE] = 0.7;
+  // the layout before embassies: lines 0-14, fares at 15, bank rescues and licences at 16-17
+  const shrink = (a) => { const b = new Float64Array(nN * 18); for (let n = 0; n < nN; n++) for (let l = 0; l < 18; l++) b[n * 18 + l] = l === 15 ? 9 : a[n * N_LINE + (l < 15 ? l : l - 1)]; return b; };
   world.fiscal.level = shrink(world.fiscal.level); world.fiscal.need = shrink(world.fiscal.need);
   world.fiscal.spendTotal = shrink(world.fiscal.spendTotal); world.flows.spendWeek = shrink(world.flows.spendWeek);
   for (const k of ['embassy', 'embassyFrom', 'embassyStall', 'goodwill']) delete world.diplo[k];
   const done = fillMissing(world, fresh().world);
   assert.equal(world.fiscal.level.length, nN * N_LINE); assert.equal(world.flows.spendWeek.length, nN * N_LINE);
   assert.equal(world.fiscal.level[LINE.EMBASSIES], 0);   // restride zero-fills the new line
+  assert.equal(world.fiscal.level[LINE.BANK_RESCUE], 0.7);   // fares dropped, the lines after moved down
   assert.ok(done.includes('diplo.embassy') && done.includes('diplo.goodwill'));
   assert.equal(world.diplo.embassy.length, nN * nN); assert.equal(world.diplo.goodwill.reduce((a, b) => a + b, 0), 0);
   assert.equal(restrideLines(world).length, 0); assert.equal(old, world);

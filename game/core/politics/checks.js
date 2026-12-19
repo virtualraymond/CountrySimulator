@@ -19,7 +19,7 @@ export const lawMirrorCheck = {
         if (f[n] !== v) { out.push(brk(world, 'law-mirror', `nation:${tables.nations.rows[n].id} ${MIRROR[lg]}`, v, f[n])); return out; }
       }
       const pf = world.nations.pressFree;
-      if (pf && pf[n] !== (P.law[n * NLG + 10] === 2 ? 1 : 0)) out.push(brk(world, 'law-mirror', `nation:${tables.nations.rows[n].id} pressFree`, P.law[n * NLG + 10] === 2 ? 1 : 0, pf[n]));
+      if (pf && pf[n] !== (P.law[n * NLG + 10] === 3 ? 1 : 0)) out.push(brk(world, 'law-mirror', `nation:${tables.nations.rows[n].id} pressFree`, P.law[n * NLG + 10] === 3 ? 1 : 0, pf[n]));
     }
     return out;
   },

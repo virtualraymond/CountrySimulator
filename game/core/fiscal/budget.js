@@ -51,7 +51,7 @@ export function ensureMonth(F, nN) {
  * (BANK_RESCUE) patent licences bought (LICENCES) and the embassies kept (EMBASSIES). Their need is the average of the last 4 weeks' spending
  * (F.obl4, nN x 3 x 4, kept by noteObligations at the end of 6.3b: subsidyWeek is zeroed in planFlows before runCaps).
  */
-export const OBL_LINES = Object.freeze([LINE.SUBSIDIES, LINE.FOOD_GUARANTEE, LINE.EXPORT_SUBSIDY, LINE.POLITICS, LINE.BUYOUT, LINE.MIGRATION, LINE.BANK_RESCUE, LINE.LICENCES, LINE.EMBASSIES]);
+export const OBL_LINES = Object.freeze([LINE.SUBSIDIES, LINE.FOOD_GUARANTEE, LINE.EXPORT_SUBSIDY, LINE.POLITICS, LINE.BUYOUT, LINE.BANK_RESCUE, LINE.LICENCES, LINE.EMBASSIES]);
 const OBL_WEEKS = 4;
 function oblRing(world) {
   const F = world.fiscal, nN = world.dims.nNations;
@@ -274,12 +274,12 @@ export function avgU(world, n, k) {
 
 /**
  * reliefCovered(world, step, p) -> the poor relief step insures profession p: a wage profession (not Peasants, Gentry...)
- * that the step does not exclude (FISCAL.RELIEF_EXCLUDE: relief insurance leaves out Servants and Cottagers). No relief: none.
+ * (every wage profession under a Welfare step that pays relief). No Social Security: none.
  */
 export function reliefCovered(world, step, p) {
   if (!((FISCAL.RELIEF_K[step] ?? 0) > 0)) return false;
   const L = world.labour;
-  return !!L?.wp?.[p] && !(FISCAL.RELIEF_EXCLUDE[step] ?? []).includes(L.profIds[p]);
+  return !!L?.wp?.[p];
 }
 
 /** reliefBase(world, tables, s, step) -> Wf(s) x J_cov(s): the wage base of the relief a step pays in s, J_cov = the jobless of the professions it covers. */

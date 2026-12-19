@@ -414,7 +414,7 @@ function fitType(ctx, pin, n, g) {
       const y = (k) => P.grainYear[n * 4 + k];
       return P.grainN >= 4 && y(0) < y(1) && y(1) < y(2) && y(2) < y(3) ? 0 : 1;
     }
-    default: return P.law[n * NLG + L.PRESS] === 2 ? 0 : 1;
+    default: return P.law[n * NLG + L.PRESS] === 3 ? 0 : 1;
   }
 }
 
@@ -531,10 +531,10 @@ export function calcWants(ctx, pin, n) {
     [EX, L.PUBLIC_SPENDING, rev > 0 && service > 0.15 * rev, { 0: 2, 2: -2 }, { 0: 1, 1: 1 }],
     [LG, L.ECONOMIC_SYSTEM, P.clout[n * NG + LG] >= 0.40 && lawOpenTech(ctx, n, L.ECONOMIC_SYSTEM, 3), { 3: 2 }, null],
     [LG, L.TARIFF, jobless > 0.10 && allImp > 0, { 0: -1, 2: 1 }, null],
-    [LG, L.IMMIGRATION, jobless < 0.04, { 1: 1, 2: 0, 3: -1 }, null],
+    [LG, L.IMMIGRATION, jobless < 0.04, { 1: 1, 2: -1 }, null],
     [LG, L.FACTORY_SMOKE, dh > 0 && dr / dh > 30, { 2: 1 }, null],
     [GR, L.TARIFF, grainExporter, { 0: 2, 1: 0, 2: -1 }, null],
-    [GR, L.IMMIGRATION, P.law[n * NLG + L.LAND_REFORM] === 3, { 2: 1, 3: 2 }, null],
+    [GR, L.IMMIGRATION, P.law[n * NLG + L.LAND_REFORM] === 3, { 2: 2 }, null],
   ];
   for (const [g, lg, on, tv, fv] of rules) {
     const vals = on ? tv : fv ?? {};

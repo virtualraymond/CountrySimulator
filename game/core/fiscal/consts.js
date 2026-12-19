@@ -17,10 +17,10 @@ export const BAND_IDS = Object.freeze(['lower', 'middle', 'upper']);
  *  FOOD_GUARANTEE and EXPORT_SUBSIDY (V3WAY-17DEC s.1) are obligation lines: no slider, set by the trade orders. */
 export const LINE = Object.freeze({ ADMIN: 0, EDUCATION: 1, HEALTH: 2, POLICE: 3, SUBSIDIES: 4, INFRA: 5, STATE_WORKS: 6,
   RELIEF: 7, WORKS: 8, INTEREST: 9, REPAY: 10, FOOD_GUARANTEE: 11, EXPORT_SUBSIDY: 12, POLITICS: 13, BUYOUT: 14,
-  MIGRATION: 15, BANK_RESCUE: 16, LICENCES: 17, EMBASSIES: 18 });
-export const N_LINE = 19;
+  BANK_RESCUE: 15, LICENCES: 16, EMBASSIES: 17 });
+export const N_LINE = 18;
 export const LINE_IDS = Object.freeze(['admin', 'education', 'health', 'police', 'subsidies', 'infra', 'state_works',
-  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy', 'politics', 'buyout', 'assisted_passage', 'bank_rescue', 'licences', 'embassies']);
+  'relief', 'works', 'interest', 'repay', 'food_guarantee', 'export_subsidy', 'politics', 'buyout', 'bank_rescue', 'licences', 'embassies']);
 
 /** Start rates and ranges (s.3.1; income start = band minimums, D10). */
 export const RATE = Object.freeze({
@@ -60,8 +60,10 @@ export const FISCAL = Object.freeze({
   CAP_POINTS_PER_LEVEL: 1,                  // collection points per tax-office level (D11, P)
   // lines (s.5)
   CAP: Object.freeze([1.00, 1.25, 1.50]),   // slider cap by Public spending law step (Frugal, Public works, Grand projects)
-  RELIEF_K: Object.freeze([0, 0.4, 0.18, 0.6]), // poor relief law: none, parish, workhouses (0.3 x 0.6), insurance
-  RELIEF_EXCLUDE: Object.freeze([[], [], [], ['servants', 'cottagers']]), // wage professions a step does NOT cover: insurance insures the trades
+  // Welfare law: No Social Security, Poor Laws, Wage Subsidies, Old Age Pension. Victoria 3 pays welfare through
+  // institution_social_security (state_welfare_payments_add 0.2 a level), counted at 2 levels (politics WAGE_TARGET);
+  // law_old_age_pension adds 0.1 (laws/02_welfare.txt).
+  RELIEF_K: Object.freeze([0, 0.4, 0.4, 0.5]),
   // works programme (s.5.2)
   WORKS_ON: 0.07, WORKS_OFF: 0.055,         // auto switch on avg3
   WORKS_SHARE: 0.6, WORKS_FLOOR: 0.03,      // J* = level x 0.6 x max(0, u - 0.03) x L / CREW

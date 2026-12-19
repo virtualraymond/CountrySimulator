@@ -31,7 +31,7 @@ async function aurelith() {
   return hostP;
 }
 
-const LAW_STEPS = { tariff: 3, poor_relief: 4, land_reform: 4, education: 4, public_spending: 3, press: 3, immigration: 4,
+const LAW_STEPS = { tariff: 3, poor_relief: 4, land_reform: 4, education: 4, public_spending: 3, press: 4, immigration: 3,
   monetary_standard: 4, economic_system: 4, housing: 4 };
 
 test('every step of the money law groups: finite deltas, net = their sum, enactment and approval for the player', async () => {

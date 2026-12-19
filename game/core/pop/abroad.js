@@ -6,8 +6,6 @@ import { POP, COL, NCOL_FLOW } from './params.js';
 import { meta, groupN, stateN } from './state.js';
 import { takeOut, addIn, familyTake } from './move.js';
 import { HOLDER, pay } from '../money.js';
-import { bookSpend } from '../fiscal/budget.js';
-import { LINE } from '../fiscal/consts.js';
 import { payAcross } from '../trade/tariffs.js';
 import { OVERSEAS } from '../trade/overseas.js';
 import { ports, PORT_TYPE } from '../trade/legs.js';
@@ -223,13 +221,6 @@ export function inflow(ctx, I, mf, date, berthLeft) {
           addIn(world, t * P + q, POP.ARRIVE_AGES.map((a) => a * Iq), prof.lit);
           const gold = Math.min(purseLeft(r), Iq * POP.IMM_CASH_WEEKS * regionProspects(world, tables, r, q, y) * MONTH_TO_WEEK);
           if (gold > 0) payAcross(ctx, HOLDER.OVERSEAS, r, HOLDER.HOUSEHOLDS, t * P + q, gold);
-        }
-        if (law === 3 && o) {      // Assisted passage: the treasury pays about £1 a head
-          const fare = Math.min(Math.max(0, world.nations.treasury[nn]), I0 * POP.ASSIST_FARE * I.wfh[t]);
-          if (fare > 0) {
-            payAcross(ctx, HOLDER.TREASURY, nn, HOLDER.OVERSEAS, r, fare);
-            if (world.fiscal) bookSpend(world, nn, LINE.MIGRATION, fare);           // the budget's assisted-passage line
-          }
         }
         fl[t * NCOL_FLOW + COL.IMMIG] += I0;
         Pp.arrived[nn * M.nR + r] += I0;

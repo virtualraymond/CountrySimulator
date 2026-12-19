@@ -70,7 +70,7 @@ test('enactment run: a checkpoint every 14 paid weeks; three setbacks fail it an
 test('clout worked example (s.5.2): Property franchise 24.210 / 37.255 / 14.222 / 1.823 %; Broad: Leagues 19.818, Squires 35.617', () => {
   const sim = fresh(), { world, tables } = sim, P = world.politics;
   const ctx = ctxOf(sim);
-  enact(ctx, A, L.FRANCHISE, 1, 'set'); enact(ctx, A, L.COMBINATION, 1, 'set'); enact(ctx, A, L.PRESS, 1, 'set');
+  enact(ctx, A, L.FRANCHISE, 1, 'set'); enact(ctx, A, L.COMBINATION, 1, 'set'); enact(ctx, A, L.PRESS, 2, 'set');
   world.buildings = world.buildings.filter((b) => world.states.nation[b.state] !== A);
   const nP = tables.professions.rows.length, nS = world.dims.nStates, pid = (id) => tables.professions.index.get(id);
   P.fix = { heads: new Float64Array(nS * nP).fill(NaN), income: new Float64Array(nS * nP).fill(NaN), jobless: new Float64Array(nS).fill(NaN) };
@@ -97,10 +97,10 @@ test('clout worked example (s.5.2): Property franchise 24.210 / 37.255 / 14.222 
   near(c('leagues'), 0.19818, 1e-4); near(c('squires'), 0.35617, 1e-4);
 });
 
-test('unrest step (radicals and loyalists): fired workers turn a tenth radical x relief x the law multiplier; Press bureau x0.6', () => {
+test('unrest step (radicals and loyalists): fired workers turn a tenth radical x relief x the law multiplier; Censorship x0.6', () => {
   const sim = fresh(), { world, tables } = sim, P = world.politics, ctx = ctxOf(sim);
-  enact(ctx, A, L.POOR_RELIEF, 1, "set"); enact(ctx, A, L.PRESS, 1, 'set');
-  enact(ctx, B, L.POOR_RELIEF, 1, "set"); enact(ctx, B, L.PRESS, 0, 'set');
+  enact(ctx, A, L.POOR_RELIEF, 1, "set"); enact(ctx, A, L.PRESS, 2, 'set');   // Right of Assembly x1
+  enact(ctx, B, L.POOR_RELIEF, 1, "set"); enact(ctx, B, L.PRESS, 1, 'set');   // Censorship x0.6
   const nS = world.dims.nStates, nP = tables.professions.rows.length;
   P.fix = { lsr: new Float64Array(nS * nP).fill(1) };
   P.mood.fill(0);

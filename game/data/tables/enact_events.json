@@ -2829,7 +2829,7 @@
     },
     {
      "has": [
-      "press.licensed_press",
+      "press.right_of_assembly",
       "press.free_press"
      ]
     },
@@ -3064,7 +3064,7 @@
    "needs": [
     {
      "enacting": [
-      "press.licensed_press",
+      "press.right_of_assembly",
       "press.free_press"
      ]
     },
@@ -3137,7 +3137,7 @@
     },
     {
      "has": [
-      "press.licensed_press",
+      "press.right_of_assembly",
       "press.free_press"
      ]
     },
@@ -3307,7 +3307,7 @@
    "needs": [
     {
      "enacting": [
-      "press.licensed_press",
+      "press.right_of_assembly",
       "press.free_press"
      ]
     },
@@ -3374,7 +3374,7 @@
     },
     {
      "has": [
-      "press.licensed_press",
+      "press.right_of_assembly",
       "press.free_press"
      ]
     },
@@ -3602,7 +3602,7 @@
    "needs": [
     {
      "enacting": [
-      "press.licensed_press",
+      "press.right_of_assembly",
       "press.free_press"
      ]
     },
@@ -3660,7 +3660,7 @@
    "needs": [
     {
      "enacting": [
-      "press.licensed_press",
+      "press.right_of_assembly",
       "press.free_press"
      ]
     },
@@ -3983,7 +3983,7 @@
    "needs": [
     {
      "enacting": [
-      "press.licensed_press",
+      "press.right_of_assembly",
       "press.free_press"
      ]
     },
@@ -4041,7 +4041,7 @@
    "needs": [
     {
      "enacting": [
-      "press.licensed_press"
+      "press.right_of_assembly"
      ]
     },
     {
@@ -4989,7 +4989,7 @@
     {
      "enacting": [
       "poor_relief.none",
-      "poor_relief.relief_insurance"
+      "poor_relief.old_age_pension"
      ]
     }
    ],
@@ -5054,7 +5054,7 @@
    "needs": [
     {
      "enacting": [
-      "poor_relief.relief_insurance"
+      "poor_relief.old_age_pension"
      ]
     },
     {
@@ -5828,8 +5828,7 @@
    "needs": [
     {
      "enacting": [
-      "poor_relief.parish_relief",
-      "poor_relief.workhouses"
+      "poor_relief.parish_relief"
      ]
     }
    ],
@@ -5894,7 +5893,7 @@
     {
      "enacting": [
       "poor_relief.none",
-      "poor_relief.relief_insurance"
+      "poor_relief.old_age_pension"
      ]
     }
    ],
@@ -6188,8 +6187,7 @@
    "needs": [
     {
      "enacting": [
-      "immigration.open_door",
-      "immigration.assisted_passage"
+      "immigration.open_door"
      ]
     },
     {
@@ -6258,7 +6256,7 @@
     {
      "enacting": [
       "poor_relief.none",
-      "poor_relief.relief_insurance"
+      "poor_relief.old_age_pension"
      ]
     }
    ],
@@ -7248,7 +7246,7 @@
    "needs": [
     {
      "enacting": [
-      "poor_relief.relief_insurance"
+      "poor_relief.old_age_pension"
      ]
     },
     {
