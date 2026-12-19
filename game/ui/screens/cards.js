@@ -233,6 +233,28 @@ export function eventCardHtml(card, row, { chosen = null, weeksLeft = null, whyR
     + `${chosen ? `<p class="cd-trig">${icon('check')}Chosen: ${esc(chosen)}; it takes effect next week.</p>` : `<p class="cd-trig">${icon('info')}If you do not choose, the first option that is open is taken.</p>`}</div>`;
 }
 
+/**
+ * enactCardHtml(card, { chosen, weeksLeft, whyRef }) -> a law-enactment event card (core/politics/enactevents.js view: the
+ * title, description, "Because" line, and each option with its effects as chips; options the game cannot offer are locked).
+ */
+export function enactCardHtml(card, { chosen = null, weeksLeft = null, whyRef = null } = {}) {
+  const v = card.view;
+  if (!v) return '';
+  const body = v.options.map((o) => {
+    const shut = o.open === false;
+    const chips = o.lines.map((l) => chipHtml(l.text, l.tone)).join('');
+    return `<button type="button" class="cd-opt${chosen === o.id ? ' on' : ''}"${shut ? ' disabled title="not open: the treasury cannot pay for it"' : ` data-choose="${esc(o.id)}" data-card="${card.id}"`}>`
+      + `<b>${esc(o.id)}) ${esc(o.text)}</b>${shut ? lockChip('not open') : ''}${chips ? `<span class="cd-chips">${chips}</span>` : ''}</button>`;
+  }).join('');
+  const t = tone('warn', { icon: 'timer' });
+  return `<div class="cd" data-cardid="${card.id}"><div class="cd-h"><span class="cd-med">${icon('scales', { size: 22, label: 'enactment event' })}</span><h3>${esc(v.title)}</h3>`
+    + (weeksLeft != null ? `<span class="chip ${t.cls}">${icon('timer')}${esc(String(Math.max(0, weeksLeft)))} wk to choose</span>` : '')
+    + (whyRef ? `<button type="button" data-why="${esc(whyRef)}">${icon('why')}Why?</button>` : '')
+    + (chosen ? `<button type="button" class="cd-x" data-close-card="${card.id}" title="Close this card" aria-label="close">${icon('close', { size: 14 })}Close</button>` : '')
+    + `</div><p>${esc(v.desc)}</p><p class="cd-trig">${icon('info')}Because: ${esc(v.because)}</p><div class="cd-opts">${body}</div>`
+    + `${chosen ? `<p class="cd-trig">${icon('check')}Chosen: ${esc(chosen)}; it takes effect next week.</p>` : `<p class="cd-trig">${icon('info')}If you do not choose, the first option that is open is taken.</p>`}</div>`;
+}
+
 /** noticeHtml(n) -> the "made no choice in X: Y was taken" notice (cards.js keeps it until closed), with links to the Log and the Why? trail. */
 export function noticeHtml(n) {
   return `<div class="cd cd-note" data-noteid="${esc(n.id)}"><div class="cd-h"><span class="cd-med">${icon('scroll', { size: 20, label: 'decided for you' })}</span><h3>${esc(n.text)}</h3>`
@@ -348,6 +370,7 @@ function render() {
     if (card.nation !== me || closed.has(card.id)) continue;
     const row = rows.find((r) => r.id === card.event) ?? null;
     const ai = cardAlert.get(card.id);
+    if (card.kind === 'enactment') { parts.push(enactCardHtml(card, { chosen: chosen.get(card.id) ?? null, weeksLeft: card.due != null ? card.due - (S.week ?? 0) : null, whyRef: ai != null ? `alert:${ai}` : null })); continue; }
     parts.push(eventCardHtml(card, row, { chosen: chosen.get(card.id) ?? null, weeksLeft: card.due != null ? card.due - (S.week ?? 0) : null,
       whyRef: ai != null ? `alert:${ai}` : null, where: whereHtml(card, C.tables, S.static?.ids?.states ?? [], S.get('unrest')) }));
   }

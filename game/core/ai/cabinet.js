@@ -16,7 +16,8 @@ import { cardCosts, pickCard, lawRatio, campaignOdds, pactRatio, BAND } from './
 import * as people from '../people.js';
 import { G, NG, NLG, L, LG_IDS, CLOUT, CAMPAIGN, DIPLO, AGREE_KIND, EX, LG, GR } from '../politics/consts.js';
 import { lawInfo, lawRow, lawOpen, windowOpen, reservesOk } from '../politics/laws.js';
-import { odds, stanceGains } from '../politics/campaigns.js';
+import { odds, stanceGains, outlook } from '../politics/campaigns.js';
+import { scoreOptions } from '../politics/enactevents.js';
 import { checkPropose } from '../politics/diplomacy.js';
 import { TARIFF_LEVELS } from '../trade/tariffs.js';
 import { LAW_LEAN, LEAN_VALUE, PUSH_VALUE } from './personality.js';
@@ -79,7 +80,7 @@ export function crisis(ctx, n, d) {
     const choice = chooseCard(ctx, n, d, card);
     if (choice == null) continue;
     if (issue(ctx, n, 'event_choose', { card: card.id, choice })) {
-      aiReason(ctx, n, 'cabinet', 'event', { target: { type: 'event', id: card.event }, amount: card.id, because: [{ factor: 'choice', value: choice }] });
+      aiReason(ctx, n, 'cabinet', 'event', { target: { type: 'event', id: card.event }, amount: card.id, because: [{ factor: 'choice', value: choice }, ...(card.kind === 'enactment' ? enactWhy(ctx, card, choice) : [])] });
     }
   }
   return units;
@@ -101,6 +102,7 @@ const COMMISSION_ARCH = new Set(['counting_house_republic', 'bullion_state']);
 export function chooseCard(ctx, n, d, card) {
   const { world } = ctx, nat = world.nations;
   const pick = (id) => (available(ctx, card, id) ? id : defaultChoice(ctx, card));
+  if (card.kind === 'enactment') return enactChoice(ctx, card, pick);
   if (card.event === 'M07') return goldCard(ctx, n, d, card, pick);
   if (card.event === 'M09') {
     const out = nat.outputYear?.[n] ?? 0, rev = nat.revenueYear?.[n] ?? 0;
@@ -121,6 +123,25 @@ export function chooseCard(ctx, n, d, card) {
     return pick(wantC ? 'C' : 'B');
   }
   return defaultChoice(ctx, card);
+}
+
+/**
+ * enactChoice(ctx, card, pick) -> the open option with the best chance that the law passes (outlook after the option's
+ * modifiers, phase and setback steps); an option that costs the ruling group approval is skipped while another remains.
+ */
+export function enactChoice(ctx, card, pick) {
+  const sc = scoreOptions(ctx, card, odds, outlook).filter((o) => o.open);
+  if (!sc.length) return pick(null);
+  const pool = sc.some((o) => !o.loss) ? sc.filter((o) => !o.loss) : sc;
+  let best = pool[0];
+  for (const o of pool) if (o.win > best.win + 1e-12) best = o;
+  return best.id;
+}
+
+/** enactWhy(ctx, card, choice) -> reason factors for an AI enactment-card answer (win chance after the option, ruling-group loss). */
+export function enactWhy(ctx, card, choice) {
+  const o = scoreOptions(ctx, card, odds, outlook).find((x) => x.id === choice);
+  return o ? [{ factor: 'win', value: o.win }, { factor: 'ruling_loss', value: o.loss ? 1 : 0 }] : [];
 }
 
 /**

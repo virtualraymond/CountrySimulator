@@ -3,6 +3,7 @@
 // A package fills a stage by putting its code in core/stages/<id>.js and importing it here.
 
 import { createWorld, dateOf } from './state.js';
+import { ensureEnactEvents } from './politics/enactevents.js';
 import { createRng } from './rng.js';
 import { LedgerError } from './ledger.js';
 import { runProduction } from './stages/production.js';
@@ -63,6 +64,7 @@ export function createSim({ tables, tablesHash, seed, startYear, finance = true,
   if (fin && fiscal) initFiscal(world, tables);
   initResearch(world, tables);
   initPolitics(world, tables);
+  ensureEnactEvents(tables);
   if (pop) initPop(world, tables, rng);
   initProgress(world, tables);
   initAi(world, tables, rng);

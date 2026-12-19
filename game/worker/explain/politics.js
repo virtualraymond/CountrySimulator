@@ -101,6 +101,7 @@ function campaign(env, args, id) {
     info('phase', `Phase reached (of ${CAMPAIGN.PHASES}; the last one passes the law)`, 'up', c.phase ?? 0, { unit: 'qty' }),
     info('setbacks', `Setbacks (${CAMPAIGN.SETBACKS} fail the enactment)`, 'down', c.setbacks ?? 0, { unit: 'qty' }),
     info('next', 'Paid weeks to the next checkpoint', 'timer', c.next ?? o.interval, { unit: 'weeks' }),
+    ...(o.mSpeed ? [info('speed', `Checkpoints ${PCT(Math.abs(o.mSpeed))} ${o.mSpeed > 0 ? 'faster' : 'slower'} (${(o.mods ?? []).filter((m) => m.speed).map((m) => m.name).join(', ')})`, 'timer', o.interval, { unit: 'weeks' })] : []),
     info('pass', 'At a checkpoint: chance the law passes', 'check', o.pass, { unit: 'pct' }),
     info('adv', 'At a checkpoint: chance it advances a phase', 'up', o.adv, { unit: 'pct' }),
     info('stall', 'At a checkpoint: chance of a setback (opposing clout by mood)', 'down', o.stall, { unit: 'pct' }),
@@ -129,6 +130,7 @@ function enactsuccess(env, args, id) {
     const md = P.mood[n * NG + g];
     parts.push(line(`g_${G[g]}`, `${gName(t, g)}: clout ${PCT(P.clout[n * NG + g])} × stance${md === 1 ? ' (×1.25 from Happy)' : ''}`, 'ig', k * CAMPAIGN.PASS_S * o.supG[g] * scale, { link: `mood:${nid(t, n)}:${G[g]}` }));
   }
+  for (const [i, m] of (c.mods ?? []).entries()) if (m.success) parts.push(line(`m_${i}`, `From past checkpoints: ${m.name}`, 'scroll', m.success, {}));
   const lines = ledger(o.pass + o.adv, parts, { key: 'rounding', label: 'Rounding', labelNeg: 'Scaled down to leave room for the stall chance', icon: 'down' });
   return { id, title: 'Success chance', icon: 'check', unit: 'pct', value: o.pass + o.adv, sum: true, lines,
     hint: `From supporting Interest Groups. Of this, ${PCT(o.pass)} passes the law at once and ${PCT(o.adv)} advances it a phase.`,
