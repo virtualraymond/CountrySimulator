@@ -493,6 +493,16 @@ const STYLE = `
 .money .v3r-l { color: #b9bcbd; font: 12.5px var(--sans, system-ui, sans-serif); white-space: normal; overflow-wrap: anywhere; }
 .money .v3r-m { display: flex; align-items: center; gap: 6px; }
 .money .v3r-v { text-align: right; }
+/* Bureaucracy reports quantities instead of a single price. Give its action a separate line. */
+.money .mr.v3r[data-rkey="sp:bureaucracy"] > .mr-h {
+  grid-template-columns: 1fr 44%;
+  grid-template-areas: "name totals" "build build";
+  padding-block: 6px;
+}
+.money [data-rkey="sp:bureaucracy"] .v3r-n { grid-area: name; }
+.money [data-rkey="sp:bureaucracy"] .v3r-v { grid-area: totals; }
+.money [data-rkey="sp:bureaucracy"] .v3r-m { grid-area: build; }
+.money [data-rkey="sp:bureaucracy"] .v3r-m:empty { display: none; }
 .money .mr.has > .mr-h { cursor: pointer; } .money .mr.has > .mr-h:hover { background: #ffffff0a; }
 .money .mr-d { padding: 6px 10px 10px; margin: 0 4px 6px; background: #00000040; border: 1px solid #ffffff12; border-radius: 4px; font: 13px var(--sans, system-ui, sans-serif); }
 .money .mr-d .dl > .k { color: var(--v3-or); font-family: var(--serif); }
