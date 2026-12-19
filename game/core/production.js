@@ -1052,9 +1052,11 @@ function settlePlot(ctx, b) {
   for (let p = 0; p < nP; p++) if (sh[p] > 0) { last = p; tot += sh[p]; }
   const fam = Math.min(Math.max(0, bd.cash), Math.max(0, (a.revFood ?? 0) + (a.revFab ?? 0)));
   const si = Pw > 0 ? subsistOf(world, tables, s) : 0, n = world.states.nation[s];
+  let famLeft = fam;
   const toGroup = (p, part) => {
     const g = s * nP + p;
-    const x = p === last || last < 0 ? Math.min(fam * part, bd.cash) : fam * part;
+    const x = Math.max(0, Math.min(p === last || last < 0 ? famLeft : fam * part, famLeft, bd.cash));   // the last group takes the remainder (no rounding overdraft)
+    famLeft -= x;
     if (x > 0) { pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, g, x); H.incomeAcc[g] += x; HOOKS.noteIncome(world, INCOME.LOWER, s, x); }
     const y = si * Pw * part;
     if (y > 0) { issueSubsistence(world, n, HOLDER.HOUSEHOLDS, g, y); H.incomeAcc[g] += y; a.subsist += y; }
@@ -1067,7 +1069,7 @@ function settlePlot(ctx, b) {
   const cash = bd.cash;
   for (let p = 0; p < nP; p++) {
     if (!(sh[p] > 0)) continue;
-    const x = p === last ? bd.cash : cash * sh[p] / tot;
+    const x = p === last ? bd.cash : Math.min(cash * sh[p] / tot, bd.cash);
     if (x > 0) pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * nP + p, x);
   }
 }

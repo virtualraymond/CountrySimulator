@@ -498,20 +498,18 @@ test('expected level (owner Q6, rule 3) and rho: V3 strata base 5 / 10 / 15 + 5 
 
 // ------------------------------------------------------------------ 6. family plots (s.8, owner rule 3, Q5)
 
-test('plots absorb: the jobless excess over 3% of workers falls 10% a week to the friction level; the plot jobs P0 cap it', () => {
-  const s0 = sim(), { world } = s0, H = world.households, L = world.labour, a0 = S('t5_a0'), g = gi(a0, 'farmers');
-  const W = LM.workers(world, LP, a0, LP.ids.indexOf('farmers'));
-  H.onPlot.fill(0); L.plotP0[a0] = 1e6;                            // plenty of plot jobs: the cap does not bind
+test('plots absorb as V3 subsistence hiring: every jobless taken at once while the week\'s hiring (10% of the plot jobs P0) allows, no friction; the free jobs cap it', () => {
+  const s0 = sim(), { world } = s0, H = world.households, a0 = S('t5_a0'), g = gi(a0, 'farmers');
+  H.onPlot.fill(0); world.labour.plotP0[a0] = 1e6;                // plenty of plot jobs: neither the rate nor the room binds
   const J = new Float64Array(H.heads.length); J[g] = 200;
-  let prevEx = 200 - 0.03 * W;
-  for (let w = 0; w < 120; w++) {
-    absorb(ctxOf(s0), J, new Float64Array(world.dims.nStates));
-    const ex = Math.max(0, J[g] - 0.03 * W);
-    near(ex, 0.9 * prevEx, 1e-9);
-    near(J[g] + H.onPlot[g], 200);                                   // nobody lost
-    prevEx = ex;
-  }
-  assert.ok(J[g] - 0.03 * W < 1e-3);
+  absorb(ctxOf(s0), J, new Float64Array(world.dims.nStates));
+  near(J[g], 0); near(H.onPlot[g], 200);                            // all hired in one week, nobody lost
+  // the week's hiring: at most HIRE_MAX x P0 a week
+  const sR = sim(), HR = sR.world.households, P0 = LM.workers(sR.world, LP, a0, LP.co) + 1000;
+  HR.onPlot.fill(0); sR.world.labour.plotP0[a0] = P0;
+  const JR = new Float64Array(HR.heads.length); JR[g] = 5 * P10.HIRE_MAX * P0;
+  absorb(ctxOf(sR), JR, new Float64Array(sR.world.dims.nStates));
+  near(HR.onPlot[g], Math.min(1000, P10.HIRE_MAX * P0));
   // cap: 10 su of plot jobs -> at most 10 su on the plot, the 'plots-full' alert once
   const s1 = sim(), H1 = s1.world.households, c1 = ctxOf(s1);
   s1.world.labour.plotP0[a0] = 10; H1.onPlot.fill(0);
@@ -523,7 +521,6 @@ test('plots absorb: the jobless excess over 3% of workers falls 10% a week to th
   const J2 = new Float64Array(H1.heads.length); J2[gi(S('t5_a1'), 'farmers')] = 100;
   absorb(c1, J2, new Float64Array(s1.world.dims.nStates));
   near(J2[gi(S('t5_a1'), 'farmers')], 100);
-  void L;
 });
 
 test('plot output: y per worker up to the plot jobs P0, nothing past them (a fixed output per peasant, no crowding)', () => {
@@ -612,6 +609,22 @@ test('migration (internal): rate = 0.02 x net gap x mf of the mobile; the flow f
   // no flow both ways between the same pair
   const back = migPlan(ctx, inputs(ctx, base), MF4, LW).filter((e) => e.s === S('t5_a2') && e.t === S('t5_a0'));
   assert.equal(back.length, 0);
+});
+
+test('migration: a peasant job draws only where plots have free jobs; arrivals as peasants are capped at them; the jobless may take them', () => {
+  const s0 = popSim({ 't5_a0:cottagers': [0, 1000, 0], 't5_a0:hands': [0, 1000, 0], 't5_b4:gentry': [0, 1e6, 0] });
+  const ctx = ctxOf(s0, 3), w = s0.world, LW = landWeeks(w, T5), M = meta(T5), a0 = S('t5_a0'), a2 = S('t5_a2');
+  const I = inputs(ctx, { t5_a0: 100, t5_a1: 100, t5_a2: 100, t5_b3: 100, t5_b4: 100 }, { t5_a0: 0.5 });
+  I.wage[a0 * M.nP + M.co] = 100; I.wage[a2 * M.nP + M.co] = 300;    // a2's plots pay three times home
+  I.plotRoom.fill(0);
+  assert.ok(!migPlan(ctx, I, MF4, LW).some((e) => e.t === a2 && e.q === M.co), 'full plots draw no peasants');
+  I.plotRoom[a2] = 5;
+  const ex = migPlan(ctx, I, MF4, LW).filter((e) => e.t === a2 && e.q === M.co);
+  assert.ok(ex.some((e) => e.p === M.co) && ex.some((e) => e.p === M.ha), 'peasants and the jobless take free plot jobs');
+  const co0 = w.pop.n[(a2 * M.nP + M.co) * 3 + 1];
+  w.households.jobless.fill(0);                                        // no unemployed, many people (b4's Gentry): the in-limit does not bind
+  migRun(ctx, ex, MF4, dateOf(3));
+  near((w.pop.n[(a2 * M.nP + M.co) * 3 + 1] - co0) * M.pw[M.co], 5, 1e-6);   // exactly the free jobs
 });
 
 test('M4: home prospects = wage x employed share + plot income x plot share: plot workers paid the wage push out like the employed', () => {

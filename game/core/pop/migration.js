@@ -154,6 +154,9 @@ export function plan(ctx, I, mf, LW) {
   for (let t = 0; t < S; t++) {
     const pull = world.politics?.pullMult?.[t] ?? 1;           // state_turmoil: migration pull into a state x 0.85 / 0.75 / 0.5 (politics.pullMult)
     for (let q = 0; q < P; q++) Pd[t * (P + 1) + q] = pull * prospects(world, tables, I, t, q);
+    // a Peasant's job is a free plot job (population-migration.md; Victoria 3 counts only available subsistence jobs,
+    // 00_defines.txt MIGRATION_PULL_FROM_AVAILABLE_SUBSISTENCE_EMPLOYMENT): a state whose plots are full offers none
+    if (M.co >= 0 && !(I.plotRoom[t] > 0)) { Pd[t * (P + 1) + M.co] = 0; Pd[t * (P + 1) + P] = 0; }
     Pd[t * (P + 1) + P] = pull * prospects(world, tables, I, t, -1);
   }
   const low = new Uint8Array(P);
@@ -192,7 +195,8 @@ export function plan(ctx, I, mf, LW) {
             mcCh[t] = chain(mc.weeks, Pp.ties[s * S + t], Ns);
           }
         }
-        const opts = cl.qs.map((q) => ({ q, land: false }));
+        // the jobless may take a free plot job anywhere they can reach, as Victoria 3's unemployed are hired by subsistence buildings
+        const opts = (cl.land && M.co >= 0 && !cl.qs.includes(M.co) ? [...cl.qs, M.co] : cl.qs).map((q) => ({ q, land: false }));
         if (cl.land && M.co >= 0) opts.push({ q: M.co, land: true });
         opts.sort((a, b) => a.q - b.q || (a.land ? 1 : 0) - (b.land ? 1 : 0));
         const oCol = opts.map((op) => (op.land ? P : op.q));
@@ -205,7 +209,7 @@ export function plan(ctx, I, mf, LW) {
         const xw = rate * cl.mobile;
         if (!(xw > 0)) continue;
         out.push({ kind: 'move', s, p, g, t: best.t, q: best.q, take: familyTake(world, g, xw), xw, gap: best.gap, pHome,
-          pDest: best.pDest, cost: best.cost, chain: best.chain, land: best.land ? 1 : 0 });
+          pDest: best.pDest, cost: best.cost, chain: best.chain, land: best.land ? 1 : 0, room: I.plotRoom[best.t] });
       }
     }
   }
@@ -276,13 +280,17 @@ export function run(ctx, exits, mf, date) {
     const capIn = (mf * 52 / 12) * Math.max(0, POP.R_W * meanN - POP.U_IN * (world.households.jobless?.[t] ?? 0));
     sIn[t] = Math.min(1, capIn / inn[t]);
   }
+  // arrivals as Peasants (after both limits) fill at most the destination's free plot jobs (e.room, from plan): the rest of those exits stay home
+  const Mt = meta(tables), coIn = new Float64Array(S), coRoom = new Float64Array(S);
+  if (Mt.co >= 0) for (const e of exits) if (e.kind === 'move' && e.q === Mt.co) { coIn[e.t] += e.take[1] * scale[e.s] * sIn[e.t] * Mt.pw[Mt.co]; coRoom[e.t] = e.room ?? 0; }
+  const coK = (e) => (e.kind === 'move' && e.q === Mt.co && coIn[e.t] > coRoom[e.t] ? coRoom[e.t] / coIn[e.t] : 1);
   exits.sort((a, b) => a.s - b.s || a.p - b.p || destKey(S, a) - destKey(S, b) || (a.q ?? 0) - (b.q ?? 0));
   const done = new Float64Array(S);
   const flow = new Float64Array(S * (S + R)), info = new Array(S * (S + R));
   for (let s = 0; s < S; s++) for (let t = 0; t < S; t++) Pp.ties[s * S + t] -= Pp.ties[s * S + t] * mf / POP.DECAY_ABROAD;
   for (const e of exits) {
     const f = scale[e.s] * (e.kind === 'move' ? sIn[e.t] : 1);
-    const take = e.take.map((v) => v * f);
+    const take = e.take.map((v) => v * f * coK(e));
     let m = 0;
     if (e.kind === 'move') {
       m = moveGroup(ctx, e.g, e.t * P + e.q, take);

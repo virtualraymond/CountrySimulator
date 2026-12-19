@@ -106,7 +106,6 @@ export const P10 = Object.freeze({
   // Expected standard of living, Victoria 3's (common/static_modifiers/00_code_static_modifiers.txt: state_lower /
   // middle / upper_strata_expected_sol_add 5 / 10 / 15, state_expected_sol_from_literacy 5), unscaled.
   EXP_STRATA: Object.freeze({ lower: 5, middle: 10, upper: 15 }), EXP_LIT: 5,
-  PLOT_RATE: 0.10, PLOT_FRICTION: 0.03,          // own (spec s.2): plots take 10% of the excess jobless a week
   PLOT_BASE: 0.10,                               // own (spec s.2): plot land of a rural state (test model)
   RURAL_SHARE: 0.5,                              // own (spec s.2)
   SUB_LIT: 0.25,             // reference (owner rule 3, 16 Dec 2026): literacy adds only 25% as much to the expected

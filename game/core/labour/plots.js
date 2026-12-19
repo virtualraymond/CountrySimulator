@@ -5,7 +5,8 @@
 // Arable land, as in V3 (design/buildings-construction.md, Raymond 18 Dec 2026): P0 is the state's arable land no
 // agricultural building holds, in plot levels of half a farm level's staff (core/map/land.js, refreshLand weekly). No
 // crowding: each peasant makes a fixed output, made = y x min(P, P0); peasants beyond the jobs are unemployed (capPlots).
-// Moves: the jobless reach a plot at PLOT_RATE of the excess over the search friction a week (stage 2f, after hiring);
+// Moves: the plot hires the jobless of every profession as Victoria 3's subsistence building does (stage 2f, after hiring):
+// up to HIRE_MAX of its full staff a week (00_defines.txt DEFAULT_MAX_HIRING_RATE), no search friction, into its free jobs;
 // employed workers quit to a plot paying >= JOB_SWITCH x their wage (owner Q5; at most POACH_MAX of a line a week,
 // stage 2d); plot workers take a wage job paying >= JOB_SWITCH x the plot income (hiring source (b), stage 2e).
 // No money and no goods move here: plot output is the plot building's (production.plotSell). Victoria 3's subsistence
@@ -264,34 +265,31 @@ export function toPlot(ctx, s, q, x) {
 }
 
 /**
- * absorb(ctx, J): stage 2f (s.8.2), rural states after hiring, crews and servants. J = F64 G of jobless su left.
- * move_q = PLOT_RATE x max(0, J_q - PLOT_FRICTION x W_q), scaled down to the free plot jobs (P0 - P).
+ * absorb(ctx, J): stage 2f, rural states after hiring, crews and servants. J = F64 G of jobless su left. The family plot is
+ * Victoria 3's subsistence building: any unemployed pop may be hired there (pop_types/peasants.txt can_always_hire), at most
+ * HIRE_MAX of its full staff P0 a week (00_defines.txt DEFAULT_MAX_HIRING_RATE), into its free jobs P0 - P; every jobless
+ * profession pro rata. Was an own rule: 10% of the jobless above a 3% search friction a week, which left jobless beside free land.
  */
 export function absorb(ctx, J, coOwnS) {
   const { world, tables } = ctx;
-  const LP = labourParams(tables), nP = LP.nP, H = world.households, L = world.labour;
+  const LP = labourParams(tables), nP = LP.nP, L = world.labour;
   for (let s = 0; s < world.dims.nStates; s++) {
-    if (!H.rural[s]) continue;
+    if (!world.households.rural[s]) continue;
     const o = s * nP, cap = landOf(world, tables, s);
-    const P = plotWorkers(world, tables, s, coOwnS[s]);
+    const room = Math.max(0, cap - plotWorkers(world, tables, s, coOwnS[s]));
     let tot = 0;
-    const mv = new Float64Array(nP);
-    for (let q = 0; q < nP; q++) {
-      if (!LP.WP[q]) continue;
-      mv[q] = P10.PLOT_RATE * Math.max(0, J[o + q] - P10.PLOT_FRICTION * workers(world, LP, s, q));
-      tot += mv[q];
-    }
+    for (let q = 0; q < nP; q++) if (LP.WP[q] && J[o + q] > 0) tot += J[o + q];
     if (!(tot > 0)) continue;
-    const k = P + tot > cap ? Math.max(0, cap - P) / tot : 1;
-    for (let q = 0; q < nP; q++) {
-      if (!(mv[q] > 0)) continue;
-      const m = toPlot(ctx, s, q, mv[q] * k);
+    const k = Math.min(1, Math.min(room, P10.HIRE_MAX * cap) / tot);
+    for (let q = 0; q < nP && k > 0; q++) {
+      if (!LP.WP[q] || !(J[o + q] > 0)) continue;
+      const m = toPlot(ctx, s, q, J[o + q] * k);
       J[o + q] -= m; L.plotIn[s] += m;
     }
-    if (k < 1 && !L.plotFull[s]) {
+    if (tot > room && !L.plotFull[s]) {
       L.plotFull[s] = 1;
       ctx.alert({ kind: 'plots-full', state: tables.states.rows[s].id, amount: cap });
-    } else if (k >= 1 && L.plotFull[s] && P + tot < cap) L.plotFull[s] = 0;
+    } else if (tot < room && L.plotFull[s]) L.plotFull[s] = 0;
   }
 }
 

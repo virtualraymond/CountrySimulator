@@ -7,6 +7,7 @@
 //   pressure (city.js), spendWeek (spending per head per week).
 
 import { meta } from './state.js';
+import { landOf, plotWorkers } from '../labour/plots.js';
 import { wageWeek, incomeWeek, cpi as facadeCpi, fed as facadeFed, famineFactor } from '../people.js';
 
 const MONTH = 52 / 12;
@@ -66,7 +67,7 @@ export function read(ctx) {
   const F = () => new Float64Array(G);
   const I = { wage: F(), u: F(), openings: F(), fed: F(), lit: Pp.lit, realSpend: F(), realIncome: F(), ls: F(), level: F(),
     spendWeek: F(), wfh: new Float64Array(S), plotIncome: new Float64Array(S), yeomanShare: new Float64Array(S),
-    rent: new Float64Array(S), cpi: new Float64Array(S), hhId: (s, p) => s * P + p };
+    rent: new Float64Array(S), cpi: new Float64Array(S), plotRoom: new Float64Array(S), hhId: (s, p) => s * P + p };
   const weeks = Pp.weeksAcc > 0 ? Pp.weeksAcc : 1;
   const n = Pp.n;
   const own = (k, g) => (H[k] instanceof Float64Array && H[k].length === G ? H[k][g] : undefined);
@@ -120,6 +121,9 @@ export function read(ctx) {
     const pys = pinOf(world, tables, 'yeomanShare', s);
     const tier = L?.yeomanShare;
     I.yeomanShare[s] = pys !== undefined ? pys : tier instanceof Float64Array ? tier[s] : 0;
+    // free plot jobs (su): the state's plot land less the peasants working it; a newcomer is a Peasant only on one of these
+    const ppr = pinOf(world, tables, 'plotRoom', s);
+    I.plotRoom[s] = ppr !== undefined ? ppr : L && M.co >= 0 && H.onPlot ? Math.max(0, landOf(world, tables, s) - plotWorkers(world, tables, s, L.coOwnS?.[s] ?? 0)) : 0;
   }
   return I;
 }
