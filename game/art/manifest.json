@@ -40,13 +40,17 @@
   "pmicons/icon": [
    32,
    64
+  ],
+  "uiic/icon": [
+   32,
+   64
   ]
  },
  "totals": {
-  "images": 558,
-  "files": 1634,
-  "bytes": 32648028,
-  "firstScreenBytes": 5700960
+  "images": 650,
+  "files": 1828,
+  "bytes": 33183366,
+  "firstScreenBytes": 6236298
  },
  "images": [
   {
@@ -5338,6 +5342,106 @@
    ]
   },
   {
+   "id": "ig-armed_forces",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-armed_forces.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "bf5cf8c2e9c8b0b95903144bda475cbd8d17017917b9c83fa7aae165029bfc56",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-armed_forces-48.webp",
+     "bytes": 2134,
+     "hash": "ac653eb93b543d522d865ec0106e2682a6d885c86eabae477c5b3278b4d91b31"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-armed_forces-96.webp",
+     "bytes": 5538,
+     "hash": "4237b63b46dce13fbd523f4f775f4cd3a54455dbe761a298b756a91bb53a732c"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-armed_forces-128.webp",
+     "bytes": 8322,
+     "hash": "fb3032e24bbf4425bbcdcf366a47347e4167002a744bac66cb793b1186fb388d"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-armed_forces-256.webp",
+     "bytes": 22124,
+     "hash": "d5af03a63e4ee93a74cbf7a0bdf5c8899851d317a707acae6b5319d865800417"
+    }
+   ]
+  },
+  {
+   "id": "ig-devout",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-devout.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "cb62f020740f282ab8f3ef434c74ca56ffa4a52e38b58a4ee75f6a656c153e36",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-devout-48.webp",
+     "bytes": 2100,
+     "hash": "947bfb08e573d3f3a95da15780b381ee2b5a3de7f7512ee1f7ef51afbf6021c0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-devout-96.webp",
+     "bytes": 5434,
+     "hash": "86b4ab381cd123f6862b480bf1a510e1b8aafa8ee0f8e51343c2355b9366de3b"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-devout-128.webp",
+     "bytes": 8116,
+     "hash": "4bcbc2a847cd5c69b85d56436b098435b6babcb57914dfcf2e029aed76865d40"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-devout-256.webp",
+     "bytes": 21124,
+     "hash": "95ba6c9f0ca058080999fb23874f4316b946b6894166eb46657236c600b3f35a"
+    }
+   ]
+  },
+  {
    "id": "ig-exchange",
    "category": "emblems",
    "alpha": true,
@@ -5634,6 +5738,56 @@
      "file": "emblems/ig-millmasters-256.webp",
      "bytes": 21412,
      "hash": "30bd6c4f4aa3bbaac04c6ef9da77e9445c65eb45c1df23f20c8c9bd79254bf80"
+    }
+   ]
+  },
+  {
+   "id": "ig-petty_bourgeoisie",
+   "category": "emblems",
+   "alpha": true,
+   "source": "emblems/ig-petty_bourgeoisie.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d312c49998363b2789f7b894484c03ea965641bfb327e8913676fd57c783956c",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "emblems/ig-petty_bourgeoisie-48.webp",
+     "bytes": 2222,
+     "hash": "d278117cb1b2988698b41d45ed166e6951ad43486d43217982150d4410049448"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "emblems/ig-petty_bourgeoisie-96.webp",
+     "bytes": 5658,
+     "hash": "faae4cb066c669ff5904322f8ef32770fb726e4411919238bb8104420ac4a58d"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "emblems/ig-petty_bourgeoisie-128.webp",
+     "bytes": 8546,
+     "hash": "6d799b59a376905f3a0447b563ad152d0e1be50a7fd465314597a20bc2a847bf"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "emblems/ig-petty_bourgeoisie-256.webp",
+     "bytes": 21892,
+     "hash": "9950ceed93b37039423ec69ad74527a9a281c44fa86c88db6b5aaa37f514a281"
     }
    ]
   },
@@ -13632,7 +13786,7 @@
     1254,
     1254
    ],
-   "sourceHash": "52c75f6d081499cb235be45c289a7ab491b0471ae13008d40d72cf28216ebb12",
+   "sourceHash": "d67254c1447528b81f2179de32fb7a998da105746592cbd708562b939f36f910",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -13641,8 +13795,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-brewery.steam_mash_house-32.webp",
-     "bytes": 1016,
-     "hash": "7178a856dc110244f2be12ac5f646d748b16fcc32775b3a16ef22b23f72f4f0b"
+     "bytes": 1224,
+     "hash": "774f2e8d6c3c9d3de1f7aef49454d0b4f8b77e53f7ad25ecc9046f6c8e77a05e"
     },
     {
      "use": "icon",
@@ -13650,8 +13804,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-brewery.steam_mash_house-64.webp",
-     "bytes": 2246,
-     "hash": "6c7c1f01b845877d3fc1ed8dfa3957e7ca71398a41c91ae1a01b34be65bda418"
+     "bytes": 2882,
+     "hash": "98af6fcdd75f0b3bef2f5989757b5a0e5b2b7e07e159e2569912b1267e78db1f"
     }
    ]
   },
@@ -13792,7 +13946,7 @@
     1254,
     1254
    ],
-   "sourceHash": "4d65138e6cbb8ddd7a78343150e9851950b2d93d594aa4deebf23aff354ebe34",
+   "sourceHash": "73e991d2e2992b879d38a371ba0986604dfc080c5e8697ef160c1e71184946a2",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -13801,8 +13955,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-cannery.retort_lines-32.webp",
-     "bytes": 976,
-     "hash": "7ff43d38eef37894625d726af61de9baa9793ac1a77f0f7c5741233ef594b716"
+     "bytes": 1116,
+     "hash": "1af67d5e246740cf86437a3ac34e9d8edbc0f1200f37df2bd9faab6ebdff99de"
     },
     {
      "use": "icon",
@@ -13810,8 +13964,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-cannery.retort_lines-64.webp",
-     "bytes": 2086,
-     "hash": "b5e95093318e7672874b0c162c56bfa3d257626d6fecfb0cd2b482eabccf0677"
+     "bytes": 2556,
+     "hash": "b4559007f57324d2c7ca014104d88dca916bd696660c26814ae59397c6b16605"
     }
    ]
   },
@@ -14048,7 +14202,7 @@
     1254,
     1254
    ],
-   "sourceHash": "1042e8eade9fda81df7e87bcafbdbc6883146d05448300037c8fa25944bc4d30",
+   "sourceHash": "5e1cdd61f5acc8315a5ed0a56111ca78ad0334e5a17b2923591f5df995dfb338",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -14057,8 +14211,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-chemworks.electrolytic_works-32.webp",
-     "bytes": 998,
-     "hash": "9a8641594c51d13dd795b254259738d867fbc5326fca8ddde4a7fe5f0181539b"
+     "bytes": 1136,
+     "hash": "228890ffa3111a3aaf4069c925c4d784974654d679ef6bfc2ade85fae8b10e2a"
     },
     {
      "use": "icon",
@@ -14066,8 +14220,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-chemworks.electrolytic_works-64.webp",
-     "bytes": 1826,
-     "hash": "62df1b5452481faf3a80633820d9fd1687675200e20625d4322a50fd89854278"
+     "bytes": 2624,
+     "hash": "bac5af863cf9b5b7636955ecb66231aff8f58d4e50415c2cc9f792adeee19d34"
     }
    ]
   },
@@ -14336,7 +14490,7 @@
     1254,
     1254
    ],
-   "sourceHash": "a835b9f7907e49ba35f7f54e217ca3bda8b474bf901def95be72a31a48bc93fa",
+   "sourceHash": "66ce458896bd3632b6ae0ed25d59ff8f13ad9df5db6da690f79b46137ff8371e",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -14345,8 +14499,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-construction.iron_framing-32.webp",
-     "bytes": 708,
-     "hash": "0309ce11a074a22b9c1882c5993bdfbff3859a48345d40187679b8fef117322a"
+     "bytes": 992,
+     "hash": "8d55a0d6946c0de089285a9d0b3091947e9b2aef0c228b072eca8dc7e7f5da6d"
     },
     {
      "use": "icon",
@@ -14354,8 +14508,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-construction.iron_framing-64.webp",
-     "bytes": 1206,
-     "hash": "97fb3274fb066d095a717f253e8376f836522e8dacd29f11a33f7ca7c8aebe82"
+     "bytes": 2090,
+     "hash": "153524b2fb265575e65a31c5fd1b715519fc57e7e130db23ee076fb3bb9f6ffa"
     }
    ]
   },
@@ -14368,7 +14522,7 @@
     1254,
     1254
    ],
-   "sourceHash": "1743bb2aee535180378542ce31a70ba2767513c2663b2503387b4a178507c4ba",
+   "sourceHash": "f4c15611a9dc66d194114a8ceed1e25ed4b23721db9b395f96c6d90ba829560f",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -14377,8 +14531,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-construction.reinforced_concrete-32.webp",
-     "bytes": 944,
-     "hash": "95f7e4a30f000c65970d2fdd63d44b187262ef5c3dfe7a3e4a78f4adfc6cb9be"
+     "bytes": 1036,
+     "hash": "bc8645f0eb06becaa5d671beb3ed566eab4c472c444281e202d1830c4a3fdc92"
     },
     {
      "use": "icon",
@@ -14386,8 +14540,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-construction.reinforced_concrete-64.webp",
-     "bytes": 1634,
-     "hash": "d2e4ae1a4ed7ec5fc902e5e75e1b2bd150271ba85aac62de77e3c15868d7556e"
+     "bytes": 2340,
+     "hash": "7ddce5a873dbbe207a1b8bba4ed896600bc9febe84804faefc55753d2234d2ed"
     }
    ]
   },
@@ -14400,7 +14554,7 @@
     1254,
     1254
    ],
-   "sourceHash": "5e1e4557dd48740d595912f923486ba931b09b510b862a4171f9b5216cfb26e1",
+   "sourceHash": "f5a1be893e538770e9512e2c7389d465fa6afd62ca94febed022af6bd3561893",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -14409,8 +14563,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-construction.steel_frame-32.webp",
-     "bytes": 1434,
-     "hash": "508058068b25a374383148ad4e1511017a27acff6e2baf4fe6cb148c68899aa2"
+     "bytes": 1328,
+     "hash": "0fd1171ecdeef8fd7b04848aefcdd99cbbe752b2ee916ca32861ec94eaf67888"
     },
     {
      "use": "icon",
@@ -14418,8 +14572,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-construction.steel_frame-64.webp",
-     "bytes": 3190,
-     "hash": "12f8c4f2dcc820b96c1b1089ba018f3e9474331ae24ecc8dfd634dffd5bbe36d"
+     "bytes": 3242,
+     "hash": "19491b349ae8a4f04aeddc179fb53db339fa962d5af7857ae9fb12706bb5b532"
     }
    ]
   },
@@ -14432,7 +14586,7 @@
     1254,
     1254
    ],
-   "sourceHash": "0ecae0fe3814152453d018c792f970c53bc3d4175253671cae38f5bcc157306a",
+   "sourceHash": "c3a2c33d897b65f33fbcbf74606806b65f556f65fbbeab53ed4575e0e51d297f",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -14441,8 +14595,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-construction.timber_and_brick-32.webp",
-     "bytes": 1062,
-     "hash": "da524bd56f7e7919c8ea6ee3bad2662debc0205e3125e43534d801f148233f93"
+     "bytes": 1180,
+     "hash": "9af664cecd9f42409cfd6cb8babef7115d72b5c56f8d1a73aa3dfd1a9be452eb"
     },
     {
      "use": "icon",
@@ -14450,8 +14604,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-construction.timber_and_brick-64.webp",
-     "bytes": 2184,
-     "hash": "4311de336b3fb230b090e4899c359e55aef6dd41f51fe336113fae1f83d308f5"
+     "bytes": 2506,
+     "hash": "13c5d1233b3d1e5be3cb54f47b92e890af8679732b64ad093b65cf66ee6f60d4"
     }
    ]
   },
@@ -16192,7 +16346,7 @@
     1254,
     1254
    ],
-   "sourceHash": "c58d7bebf468bfda1c88453a4bd5d90f5b6de595add8de16035294e671c46e22",
+   "sourceHash": "3f2668030dd25d343e012e4ad671829e6c83ccf16c4eab4b49abe9690f7b58d6",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16201,8 +16355,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-machineworks.electric_machine_shop-32.webp",
-     "bytes": 1072,
-     "hash": "3e57d7a498fd301b5b47eb5ec68fb180cbe9ca1154eb2cbf699e85d77866a18e"
+     "bytes": 1134,
+     "hash": "3fe870d97e1e39defdd47b2a68848879cf3c87220da6a1a1afd05a03ba79b06e"
     },
     {
      "use": "icon",
@@ -16210,8 +16364,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-machineworks.electric_machine_shop-64.webp",
-     "bytes": 2204,
-     "hash": "7fcc23504d89fde5cabcd5d79dbb5490aad3331aab610fea89e180f0fab821e9"
+     "bytes": 2426,
+     "hash": "16000ea180d78fd19dbac1f122ee4b21ccdfbdcea119bee5f6a64274d909b281"
     }
    ]
   },
@@ -16416,7 +16570,7 @@
     1254,
     1254
    ],
-   "sourceHash": "73e1db8ebd652c3312c795f43edd307a9344e01047ff4f5aa8c988e3802b35dc",
+   "sourceHash": "26cae2dd1de5ffeb654a25965c7591c11863816a85f36b954b16a6e2d60db366",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16425,8 +16579,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-motorworks.standard_parts_line-32.webp",
-     "bytes": 1166,
-     "hash": "8cc921b1eb20b07f39861917c8f24f368025328540150847423667c5a1439208"
+     "bytes": 1450,
+     "hash": "1dd1a973fd6d90ec0a68acdd9a2b2c0df4a0ec17768f5e79e1da059d8ede748c"
     },
     {
      "use": "icon",
@@ -16434,8 +16588,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-motorworks.standard_parts_line-64.webp",
-     "bytes": 2464,
-     "hash": "477e1cd24f1c3e5f3ba308b3f1fb2b140accc90a870f228b6c80df4927bef0ed"
+     "bytes": 3870,
+     "hash": "09c284b467df3db02ae9724d5e2d8e0d9e66d0c663f023138807ad104a94bb83"
     }
    ]
   },
@@ -16608,7 +16762,7 @@
     1254,
     1254
    ],
-   "sourceHash": "0c88876ced507e3fad5b4fdae4c8e3c419ee7d0e97122d32d0a3484492cc361f",
+   "sourceHash": "100ad8df0495ccf33466309f03a45fcbd17f9f29b08fec6ed6c1a831da81f26d",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16617,8 +16771,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-port.steam_cranes-32.webp",
-     "bytes": 1214,
-     "hash": "7faec74ac31da2aa08abd24e5e72e4c2fa61cc202cd1156b5ed945eba306411b"
+     "bytes": 1370,
+     "hash": "5d325c894a50c1e2521e33be774902be0a1af364c52dd0e591d7c29d435e6a54"
     },
     {
      "use": "icon",
@@ -16626,8 +16780,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-port.steam_cranes-64.webp",
-     "bytes": 2552,
-     "hash": "4662975b034e77a04c33d495cc3b16b0e45de88c131ab062e9a7fd1f574caad3"
+     "bytes": 3062,
+     "hash": "79fba0c20c95a4006f10df7fb9a40ba83c29ec99569c4856713d3e72647bf27a"
     }
    ]
   },
@@ -16768,7 +16922,7 @@
     1254,
     1254
    ],
-   "sourceHash": "1f6ad30f386dafe7b8e6ffda8ef6ad8abe1defbc59a6138386dc01bad3078d72",
+   "sourceHash": "73c3ed711416e5afddcd6644c2a3a6c06c6a271554286dd32207e9331e5321ca",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16777,8 +16931,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-pottery.jigger_machines-32.webp",
-     "bytes": 932,
-     "hash": "6345b438c2197222f3dccf13518fab0fddff84291de9b4994c51e75658ba5d42"
+     "bytes": 1264,
+     "hash": "b1370f04537df5d3430a6f377ce9b1d8587cbf60c443d2c22c3abf6ba2652fe8"
     },
     {
      "use": "icon",
@@ -16786,8 +16940,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-pottery.jigger_machines-64.webp",
-     "bytes": 1856,
-     "hash": "deed1a00e9912c1dda66a1cf0a238d4a34e64c56c664625efa56c934db17313f"
+     "bytes": 3028,
+     "hash": "15c218a9e9863dd6b4a4c7618e86558a7cfca1557c00baab6f9fd06e76f64922"
     }
    ]
   },
@@ -16864,7 +17018,7 @@
     1254,
     1254
    ],
-   "sourceHash": "ad42661505fd314d24855abf19a7be810059fb717941ad004fb852de9d685f9e",
+   "sourceHash": "39bde9ea796a03a93fd6338b66beaa4875dfdd1dbd27d080c4d64898df1ca6a8",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -16873,8 +17027,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-powerstation.compound_steam_sets-32.webp",
-     "bytes": 992,
-     "hash": "53f0b4e4d6ce1f8c38260b33aab18391dfbb5679c8dba192648b9abfd2b4ab5a"
+     "bytes": 1374,
+     "hash": "ceb6e2e7ec9d8ed5c9189977f27cdf3906e4b7e081ff60014e9e8ecb677fedfc"
     },
     {
      "use": "icon",
@@ -16882,8 +17036,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-powerstation.compound_steam_sets-64.webp",
-     "bytes": 2058,
-     "hash": "a7afe0cf5f9d5c35d4bfb91acb15558739573c7a00ca0809567870c917156b03"
+     "bytes": 3290,
+     "hash": "38f33b22bf86c47766594f12a5b33703ee6dc871d576d5d093cb183931230936"
     }
    ]
   },
@@ -16992,7 +17146,7 @@
     1254,
     1254
    ],
-   "sourceHash": "3513584e1a7bf9f8ebf95a128be5e3ef81559102116a03515fb48de7e704e7a9",
+   "sourceHash": "3e83851ead435752d0fae456ada7e8c8deea66c9742402809238e7d330e22c50",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -17001,8 +17155,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-railway.compound_locomotives-32.webp",
-     "bytes": 1246,
-     "hash": "378c8b7197bb9cfca21b07ca25b4deb2bc9c74eacc96ba2794703c644cbc0090"
+     "bytes": 1248,
+     "hash": "2bc02b835199c1de7f6fa839cd0b3ec201cd602512bcef8974cca24cb4b515e9"
     },
     {
      "use": "icon",
@@ -17010,8 +17164,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-railway.compound_locomotives-64.webp",
-     "bytes": 2738,
-     "hash": "1e01aa812e62979dcaae2b0ce2fcc3b880cb3bb1285f07119905fcb986a19053"
+     "bytes": 3232,
+     "hash": "a6f90e467dafcbcb63f69e3ecbad0827490b80120b838f44b2dbd468ebab5391"
     }
    ]
   },
@@ -17312,7 +17466,7 @@
     1254,
     1254
    ],
-   "sourceHash": "47d7c72c466392c1250de7a14ee8eae428d9be0b63d499dadf328ef4b1271528",
+   "sourceHash": "db852456829253607406caef5126ff91f8136209215f225dd1349ef4fc456a8e",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -17321,8 +17475,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-shipyard.steel_hulls-32.webp",
-     "bytes": 1088,
-     "hash": "9d526127efa00570e2ffca0e1d2be770b44eed846197f4da01c739bf586ee073"
+     "bytes": 920,
+     "hash": "03bcbd038138861f010c033961b7acbd9f50d2bd9d7b9ae8c1a7a8d90c9ff80c"
     },
     {
      "use": "icon",
@@ -17330,8 +17484,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-shipyard.steel_hulls-64.webp",
-     "bytes": 2124,
-     "hash": "896e37d6175b275873b7b592ca1dce5855eaa5e893ced482b2ac0770454e1744"
+     "bytes": 2112,
+     "hash": "faa2f17309050d5977e5846a3aa49b599dc5b3232f73ff894e505040c3c352ce"
     }
    ]
   },
@@ -17408,7 +17562,7 @@
     1254,
     1254
    ],
-   "sourceHash": "28712e1c62967a16d75050a3d991a47141f3ae2f46e4593c1d5dcec61c34e703",
+   "sourceHash": "e70e06e3379b886067ee80fc9c868cadc3f91405057a87da2e8710d7991f36f7",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -17417,8 +17571,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-shops.co_operative_stores-32.webp",
-     "bytes": 912,
-     "hash": "44daef4264da5af9854386c93f01f7335a1b3dd2e03d2d7c08a86c77c1d898bc"
+     "bytes": 1344,
+     "hash": "d31dd6b1e9364b909e24957f80ef8f85379e519ebbc524d51c173ff520c98eac"
     },
     {
      "use": "icon",
@@ -17426,8 +17580,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-shops.co_operative_stores-64.webp",
-     "bytes": 1722,
-     "hash": "12daabbccf9a1120f091bc526b23b85eaf6d62c45a9fc02d78e350d581dc0464"
+     "bytes": 3448,
+     "hash": "76b83de4a1ab832c8bb68c20d933eec5751a7940e0f2a2f3873777f0f6bc25f5"
     }
    ]
   },
@@ -17664,7 +17818,7 @@
     1254,
     1254
    ],
-   "sourceHash": "d73e0b1c2f82a0e9b8bbf745c5588821891bc30fd2a94fecf586c45893040bd2",
+   "sourceHash": "60a959e2ac1251a603f5ba37dd5fcaf36178be2ddeffe72e9614d34dfdba30e0",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -17673,8 +17827,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-steelworks.bessemer_converters-32.webp",
-     "bytes": 892,
-     "hash": "520af947287942bb2cc91ce84477941f27c54613596edf8f201e7e39badc5b34"
+     "bytes": 1154,
+     "hash": "87441e014ec0acf138b41a326d2c8fbc95d5f6ac42005eb96b64672a5d2e4852"
     },
     {
      "use": "icon",
@@ -17682,8 +17836,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-steelworks.bessemer_converters-64.webp",
-     "bytes": 1730,
-     "hash": "b818892f1db66a161f254223c27d222251688e4b9d325cb340552cca06191869"
+     "bytes": 2580,
+     "hash": "c8626c7152bdd4e1de0ee4c761b0f92796a2eb058bc6f162054a252afa26e6f8"
     }
    ]
   },
@@ -17856,7 +18010,7 @@
     1254,
     1254
    ],
-   "sourceHash": "59e985ccecbec0d565bab37b651bf23de5ed7de75206ab5f18d38a1748458cad",
+   "sourceHash": "22adb71270c11e1361fc108283288b1e11edd2991ca04ec9ac8664fe6bce8742",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -17865,8 +18019,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-steelworks.open_hearth_furnaces-32.webp",
-     "bytes": 986,
-     "hash": "99b93c0e06acdbed2105d2ab09f91204aaa0db5a92729222e97623fef90f0633"
+     "bytes": 1050,
+     "hash": "02557e2cbc2239d10ed9b6b1ccc32f5d91b4192f25d98bc7c92ff85b8e2a050e"
     },
     {
      "use": "icon",
@@ -17874,8 +18028,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-steelworks.open_hearth_furnaces-64.webp",
-     "bytes": 1854,
-     "hash": "107144c12b53925b4884a6cc98888bae118ac904b9b954d29c0a73f366ec58c8"
+     "bytes": 2342,
+     "hash": "254ef5b9290df44b454dbc5d7cf9b131658cea348eea8819a7546dfd5b03a709"
     }
    ]
   },
@@ -18784,7 +18938,7 @@
     1254,
     1254
    ],
-   "sourceHash": "05cfd186bc7f813cb9d72f4eca220f9b6ade4d9b48823a5dda33ab8e30766d6b",
+   "sourceHash": "58018d314ccaf05992aea4026d8d7b7502427a553a29d49142b2c6c8196e687a",
    "settings": "92014730fad4f7c0",
    "files": [
     {
@@ -18793,8 +18947,8 @@
      "width": 32,
      "height": 32,
      "file": "pmicons/pm-toolworks.machine_tool_shop-32.webp",
-     "bytes": 1134,
-     "hash": "b7ccf451e905f03ad1e039627af02f8b42b8b310a1188c522bc4aaa342d4ed53"
+     "bytes": 1042,
+     "hash": "f2ecaddca3d04fcf884eb4066407bd073589732a126d502361c290dc885306a4"
     },
     {
      "use": "icon",
@@ -18802,8 +18956,8 @@
      "width": 64,
      "height": 64,
      "file": "pmicons/pm-toolworks.machine_tool_shop-64.webp",
-     "bytes": 2132,
-     "hash": "d2a0dff22b71100737d8545f70e81810458a4f2b3714b35df6ca39cbf4b25a84"
+     "bytes": 2432,
+     "hash": "854ae98d70396f66d0d2cec7c36ee20e03163bd285b179998f99400377f35aa0"
     }
    ]
   },
@@ -19548,6 +19702,56 @@
    ]
   },
   {
+   "id": "pf-bureaucrats",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-bureaucrats.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5efdd194efe78011a84f4171661aa317fa10ed8d4127fe534fa49699208fe01c",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-bureaucrats-48.webp",
+     "bytes": 2024,
+     "hash": "f1819ca7d17b38385379a89ac5ef6e5cee18ca5ed908ddba5455adbcaf63b4fd"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-bureaucrats-96.webp",
+     "bytes": 5178,
+     "hash": "7e663663e0c9bb6a23c6a5f9dfb137e2263fe060a84807e02b1777a3588f6553"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-bureaucrats-128.webp",
+     "bytes": 7708,
+     "hash": "1434f109a226b1030ed322c8ba91e4c5be34b718a64dd5873c00d8ac2d810a44"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-bureaucrats-256.webp",
+     "bytes": 19840,
+     "hash": "ddf52974b98935923c7a14ecba3ba7acab1f0523bb81f27bf200922bcbe188c0"
+    }
+   ]
+  },
+  {
    "id": "pf-cottagers",
    "category": "professions",
    "alpha": true,
@@ -19594,6 +19798,56 @@
      "file": "professions/pf-cottagers-256.webp",
      "bytes": 18296,
      "hash": "4a4f2958e3008b82ebc5fd22cdd6b27d37521aca6a665ba28a0854d97f7ac505"
+    }
+   ]
+  },
+  {
+   "id": "pf-farmers",
+   "category": "professions",
+   "alpha": true,
+   "source": "professions/pf-farmers.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "bbd1bef776ce2a4d6fd226a4c779abaaf6bb3357eda724e8333a236c9058147b",
+   "settings": "099b9694305470fb",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "professions/pf-farmers-48.webp",
+     "bytes": 2338,
+     "hash": "c1c8222a8cb6882a84efb4b2d5af522ee9ea80526318d29dbb079c485700746f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "professions/pf-farmers-96.webp",
+     "bytes": 6644,
+     "hash": "0c7ee8253c1fa3c347a109c03fa3693637ed33321f243be4230c15f9bf6d399b"
+    },
+    {
+     "use": "emblem",
+     "scale": 1,
+     "width": 128,
+     "height": 128,
+     "file": "professions/pf-farmers-128.webp",
+     "bytes": 10088,
+     "hash": "ce1d77de1bcc3bdadefcf2dcad6d86c49ed9fdf5ade24df278fe506c59f42464"
+    },
+    {
+     "use": "emblem",
+     "scale": 2,
+     "width": 256,
+     "height": 256,
+     "file": "professions/pf-farmers-256.webp",
+     "bytes": 27518,
+     "hash": "6fb04b6f158521feee8bb0a66d3c307c9cfaf79aa9ad5b1b1ad8f1e7900b88e3"
     }
    ]
   },
@@ -20531,6 +20785,3174 @@
    ]
   },
   {
+   "id": "ui-ic-alert",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-alert.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "41f91113df664119e4dff3abec0dca6e8f0c19fc895cf2385c32a353fb41b4be",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-alert-32.webp",
+     "bytes": 1024,
+     "hash": "2ea9c137408d4c09b135eae30b72234f4256719d1ed07512949c3ef6921af62c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-alert-64.webp",
+     "bytes": 2250,
+     "hash": "e93584cb56b6c7fdcb7d3553b8c0054bb2e6c5d2521def0ad4b61413d77209f4"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-back",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-back.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "21507b687bd17499c4e0997e55af9a8bc5524cf4d03bf878c911b1a624a86a37",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-back-32.webp",
+     "bytes": 924,
+     "hash": "8ce36bc95e58d42286ab5dbee6be1a3ce362ace12a1c75874232ec408fa86120"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-back-64.webp",
+     "bytes": 1958,
+     "hash": "fe60dac035cbbdfae9e599529a65180aaf9f77188ce98e312628da74a6291237"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-bandage",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-bandage.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "17166b3c2d4987f856fa45ab4dc5d27c16a09d4c393ef08c8741e4ef7117f715",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-bandage-32.webp",
+     "bytes": 1096,
+     "hash": "45a4d6ba4d28fdcd42b3ed09da53510e86cbfe4b7dc40858fc6d0fa4e3f8c268"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-bandage-64.webp",
+     "bytes": 2674,
+     "hash": "65c852edfb467995055108f6739c14b98925865e1ebbdfeba6098b62b45047c7"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-bank",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-bank.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "544a30528adbe5d777850b997dd0648b2f5bf07bd01462a3cef137771f57168e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-bank-32.webp",
+     "bytes": 1130,
+     "hash": "1897275fd777db98ee6b98cecfc2b610fbf0beff6bd921777a0866bc6fd30b61"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-bank-64.webp",
+     "bytes": 2752,
+     "hash": "96e1dab0273272e399133df395bb8667c0b0ece662f578979ac3b8dd0e5d8a17"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-barred-gate",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-barred-gate.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "151962ab4a1866745868dd2c3e0baad97917cb22f99615033a0a9dd0b206fd28",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-barred-gate-32.webp",
+     "bytes": 1500,
+     "hash": "decc38b3ea3af2e2d95f9e2eee6b0def4e1bab85bfae01eeebb61787d9747ead"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-barred-gate-64.webp",
+     "bytes": 4540,
+     "hash": "45517e4804878f87c2bf8dc34a7e1d014a6a38a52d7e1048b216aa950d74e247"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-basket",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-basket.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a4a7bc0c56868bf6005c1e9202abd07b0e3f508f7ce0ecc227b768f9b1ba6d37",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-basket-32.webp",
+     "bytes": 1306,
+     "hash": "9c8443579f11be81e387186fdf1850f1c0a9fbed0e40174e57e15f9e4db5a5f4"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-basket-64.webp",
+     "bytes": 3636,
+     "hash": "6a4e4cfc6d5f6bd70f7d75a10677c609a0fdd710572395cabdf435e26468b5ec"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-bg-development",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-bg-development.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b004273e9c909118d1421021567a33cd28559eefff36e4d0e439c1a9f0acba79",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-bg-development-32.webp",
+     "bytes": 1016,
+     "hash": "90e33bcb6853eb7ace51a5c2f9f484d0a14f1956f2963e784b8ee4f18bc31b34"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-bg-development-64.webp",
+     "bytes": 2004,
+     "hash": "c0df71cc580676e62734b10485f9f31938d785cb0e459323b40ac337c419db90"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-bg-rural",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-bg-rural.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "83d64755f02cdb2bfbf89fb410c60a4f79b54d78987ae8cc7194797a46b7eacc",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-bg-rural-32.webp",
+     "bytes": 1326,
+     "hash": "5ad700ee6a04e27e6ae7e13cb03ff90724b2c5520e5bcbb37bc9a46cb1111c93"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-bg-rural-64.webp",
+     "bytes": 3516,
+     "hash": "3d0a8b68bbe960c535711e04fc5c56fa132bfdf06fb17a3cc71a934257748674"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-bg-urban",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-bg-urban.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4ceda500de6a16e6e450fe1bad13ba30fc05da2b29e7c95818027b8535ea9f71",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-bg-urban-32.webp",
+     "bytes": 1088,
+     "hash": "529e88445967804cdbaaad89c1a6362ae992e1f4fb40649f9a6bc5f27be8b114"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-bg-urban-64.webp",
+     "bytes": 3020,
+     "hash": "e5a88d8cf18c89fc4275866da30d27e40eb306e8c78eb3c180a9b0028bc3f12e"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-book",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-book.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "41d95bbec1fc54f361e20e7397205f9a1f2e05662a2eeb555618f3cfb937e6d3",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-book-32.webp",
+     "bytes": 1056,
+     "hash": "5cb1ac2e9f6272f252a5e05415d5be11baf66141359a6bb9ab2343f1a173c9ee"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-book-64.webp",
+     "bytes": 2254,
+     "hash": "0e8cc31a40ca9f2e58d470cf0c1cdfd1fe4454e404abb59623e8ab384b7ca1a2"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-broken-bank",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-broken-bank.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ecc2d98a6ed1e45cbab0e14465c35210da7c1c3817d5095efdc2cf450aa48c3d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-broken-bank-32.webp",
+     "bytes": 1134,
+     "hash": "9f1b5245eeac51b8db1ea0fe84e62697f810abf635a9930b3aa7a1c79b8c8543"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-broken-bank-64.webp",
+     "bytes": 3112,
+     "hash": "9e08aa305685c1995a58fdeaad9e71612d3139b67dfdff8452ef95354a047270"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-bulb",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-bulb.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0c2435d97d9fd62f385a74612640f8943f09ecac25bcfc3f3bbbd9ccd4077d3b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-bulb-32.webp",
+     "bytes": 1004,
+     "hash": "1a742c7fb3a168769e9917ed45ee5ad9a31728613bcd0a35a9e0c5e491a05c91"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-bulb-64.webp",
+     "bytes": 2316,
+     "hash": "2524c379159866c90252f7108c38c7f31e2b90993f4d3cce9fc094f04d40af4a"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-calendar",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-calendar.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ca833f3d9d4da1eefc1a08e16454c4cf63b7dd22e1d00f1a130d096b351d1280",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-calendar-32.webp",
+     "bytes": 1168,
+     "hash": "6dcfef193089e7f9201b3476706b2438e1654d170a707c8ba39ddff175a8aa97"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-calendar-64.webp",
+     "bytes": 2898,
+     "hash": "0b7e7e167fee408c575974d5519f0ecab5e4bb88eff8cac51eca7fb38ed662ed"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-canal",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-canal.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4c6cbc8757201431034d8993d4a24f9e1bc91cbeebf6a6460f27fd3fad7ca5ed",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-canal-32.webp",
+     "bytes": 1234,
+     "hash": "901549d45c01e992ffcacce09d5740d453e3fb1b6db9a6f36467e75bd1e93b09"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-canal-64.webp",
+     "bytes": 3152,
+     "hash": "8f9c078173013132418afc559b2004d8e94ee00cf0486cfba56984808fe9d961"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-capitol",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-capitol.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "67f68e03794657ec22433cf509897b72860320debda791703b5af3495ed89ea7",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-capitol-32.webp",
+     "bytes": 1098,
+     "hash": "06a0e7ce15a0facbfa7be25b7f0495babbc4d7e76ba1619d9cba3dc2d3817eb5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-capitol-64.webp",
+     "bytes": 2672,
+     "hash": "b36642cff5dc5d55dfedbe208d20b1d0c7e132017d9e58473245d1e0aecce2c4"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-cards",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-cards.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "2a76937e70b43e86be7d76acf736f3c78042957b9027ae00e5ad0039feace0bc",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-cards-32.webp",
+     "bytes": 1146,
+     "hash": "866ca733e6583260768e8207e83285ac5120435427fe0d2726236f40535fdce7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-cards-64.webp",
+     "bytes": 2636,
+     "hash": "48987e385be94a0d789d98349ffdae6729bb901da63738089edaf177b9b93368"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-check",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-check.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5503d6f7178c840d702da44b99918048f8c94f2bed227eb67cbeb41024b274ca",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-check-32.webp",
+     "bytes": 976,
+     "hash": "5aeaedf1cf4b90c9ec70253bb2c5680e457867e993269528fd8a282340eaaa4d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-check-64.webp",
+     "bytes": 1962,
+     "hash": "96a32c1a1345d9efe4a53ad94bc4d1fc9653f9c0d7a1034bc0a15a516dc4b8b2"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-close",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-close.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "98574e2642805e830c171cf7ae45d460d59e3b7646f2bb64adeaebd24a801b19",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-close-32.webp",
+     "bytes": 1100,
+     "hash": "e7b7ec2fb669d2a4e563f160ac054bd9bc39020517620163a705b324aaa4e83b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-close-64.webp",
+     "bytes": 2426,
+     "hash": "9b6cd59dcd4b883a201cb6c3284b8287ca86d6f2490feed3e5cc5f666b1faf6e"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-coin",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-coin.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "fd52bbc5a3f75060a3c0ca700f913df17982e3c103a5f36e3f65e31b99d6c9b3",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-coin-32.webp",
+     "bytes": 1130,
+     "hash": "7d7690a891f46041888007a4cc9bc7641fbedbc91f6b7f26a173240ba5cd5d7e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-coin-64.webp",
+     "bytes": 2660,
+     "hash": "ab89bb587b8deeeb0cf3d25d2b6b4bad8b77cbb0dc217d8910d4cbbc79960ed6"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-cracked-coin",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-cracked-coin.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "2981db6ce6e9e7850506a5bd92a456e57c043f2168c12bf81b272973c4c6a487",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-cracked-coin-32.webp",
+     "bytes": 1238,
+     "hash": "e91a7f9e07e4620811a0b04f1024c849afbf55abccd7e49f623950837842cbf1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-cracked-coin-64.webp",
+     "bytes": 3066,
+     "hash": "037e7c8b284f997c24b1984d188f28507b4819ad205e8a4e5b6bc523f9f85f0c"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-crane",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-crane.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "38b48eba8306dd8dea0d6c04b89f4b6263294ff8d444c766e544210d18ce848a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-crane-32.webp",
+     "bytes": 1370,
+     "hash": "9f7e982fe1c72d2239262762f0ab5f7b10923bbf8ba02a51fe0336f3388dd089"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-crane-64.webp",
+     "bytes": 3334,
+     "hash": "c7c9447cea5fd7f8eb5f9bf193d2fc7124e929b20e56975198297302da2a62ae"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-crate",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-crate.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8503448aab3afff6d17ca0bdc12b910c843c85f02b79df6af307e664b41c0053",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-crate-32.webp",
+     "bytes": 1078,
+     "hash": "9962850fb7864c1cbebc658ddceb0ae11943090ba82ecc32fdc53eb6849558a0"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-crate-64.webp",
+     "bytes": 2540,
+     "hash": "fdc2e2e25e12ce84027a46de21bcf628c8df7b5c2362dff8acb9e6a890364e34"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-cross",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-cross.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "075edb73b0e2959fb79daba3584040c3c93d744ea77e9b9b05f9ed811577283c",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-cross-32.webp",
+     "bytes": 1116,
+     "hash": "c9ef63c8b5abe714a2f8ccac0c3969aa77a52eee53cb0518280502291c00f94c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-cross-64.webp",
+     "bytes": 2736,
+     "hash": "372fef67e25274b6cf9dd58cd11b879e07b505994a7e17307af9cbf27da8e440"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-crossed-export",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-crossed-export.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "391575fb7c582c61ab4e3ac68dd61da0bf2522185d9225403f5b767124fbfcd4",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-crossed-export-32.webp",
+     "bytes": 1124,
+     "hash": "29e20d9e61e92711881d89e754232d39be74382901fa216eabf3c3ec56d818ab"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-crossed-export-64.webp",
+     "bytes": 2998,
+     "hash": "bf5aca62c20602b0a7532619f84f0905df996db57a25deea49c5accfccf74deb"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-crown",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-crown.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "de220a8824eb7334e640bd9e4fbf881c02edef37d0a1f178a1c7f6648adf8416",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-crown-32.webp",
+     "bytes": 1290,
+     "hash": "64db45ba8d46da54958c056318dbf2dda1ca3c96e02be2ce6f26323a24d55936"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-crown-64.webp",
+     "bytes": 3568,
+     "hash": "40b93095e3ff40c4ca6d171d23b228246e8c8f5b6e32da2b2287f3927810fa92"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-demand",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-demand.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "83ccd7e4769abf546664316eb83fa9ac00819078749ed9e9fb93714b649878cd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-demand-32.webp",
+     "bytes": 1254,
+     "hash": "dc2c4cfeb56dbb8cccff20d2401cc66c2edf6bfc08e37c54c492ada3355f2d22"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-demand-64.webp",
+     "bytes": 3182,
+     "hash": "c6c35e782d78599b47e39e3bc201c12c7856972c94f1bcabe17e7a4372469336"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-down-arrow",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-down-arrow.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ed5195a0b9eb741c03f5d12496fbd4c8fb2f2f249d666fb8b45993de7a3d0aa8",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-down-arrow-32.webp",
+     "bytes": 870,
+     "hash": "77bdc1e7ae553aa924717cc4cf4dee50b78435090c5a3262754e0fe93c5a1835"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-down-arrow-64.webp",
+     "bytes": 1674,
+     "hash": "8200d5e1be574257b721c00d4e81ce7acc224aea4fe1898d0ab29a3271327679"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-factory",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-factory.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7148b2ac923b2504abcbedbb031b57f6759f74474fe56f4286328e456c3c569e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-factory-32.webp",
+     "bytes": 1228,
+     "hash": "976767b914a7957eea2a701b442a44113712ef6253ad259b01548a52a1a8f72e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-factory-64.webp",
+     "bytes": 3334,
+     "hash": "da45aa582691b14c1a92fad0736badcac56587f719e705c0d55131abb234d7bb"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-filter-all",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-filter-all.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "efd6a5f39a78054cd41b1a61ff3dc4d5ec2f81c7cd1a49e2edd78b3a95d36dba",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-filter-all-32.webp",
+     "bytes": 1166,
+     "hash": "fee4bd61ae5cd23775f29308e3eee80826c7eb676becc27733e168700af45a96"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-filter-all-64.webp",
+     "bytes": 2666,
+     "hash": "b8309d9f65bd850626059fd79ac2a574792c124a76610884f46c0902fbc0ce25"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-flag",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-flag.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "044e8af435d414f84471aded65cb880028d1c8d3e601151bfb873e493dfb9434",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-flag-32.webp",
+     "bytes": 892,
+     "hash": "c48304d40945b4620aa3132c6423a3531d0a6121379ddc42056b1796c41b5c2f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-flag-64.webp",
+     "bytes": 1800,
+     "hash": "b8af5e5efd03995812aa73191ef721629a31aa769d2ca632f27987d08f7b3cb4"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-flame",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-flame.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "98c7f966243f8e5d58ae9d7ffdd8450aa319166325955a3f1f25f4e013b4170b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-flame-32.webp",
+     "bytes": 1048,
+     "hash": "89ee96f95634da090daa88c567613da26ff65c8c3b19d506fdb852d1711b699d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-flame-64.webp",
+     "bytes": 2218,
+     "hash": "27d33d539c41c22d932e3cfd32a3ae8d75fae4e5cd39cee65f671343744efcb1"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-g-raw",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-g-raw.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "13c45ece4b5b31ea9e1383e18ceb783c59af7ff84bce653a738400d166aef097",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-g-raw-32.webp",
+     "bytes": 1116,
+     "hash": "60cf6d73874f08ee981619fde7c6b1c977559d95b4a464be9dab8dce66ba4d25"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-g-raw-64.webp",
+     "bytes": 2890,
+     "hash": "e5cb1dc6f1e34bd38854761e7acbf6577728a62514ad70d39d9cf03b94e5d548"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-gauge",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-gauge.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9379a171346f5212fcfeceb71e55c5ebb746e9a09a154a96cd83e1c8f3520604",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-gauge-32.webp",
+     "bytes": 998,
+     "hash": "58105fdd126b145b8b08ec34b477675ee3b039f0f7f414a6536dcb3e57102e65"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-gauge-64.webp",
+     "bytes": 2324,
+     "hash": "59d7e09b82dd26a2ac40ed23f13e75c09ae4d32cd283efcebdd6b7f0debf9919"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-gdp",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-gdp.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f26aabe974be8f9681f9d5e077d149501bda94187f0d6e1204d62766524014a5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-gdp-32.webp",
+     "bytes": 1098,
+     "hash": "85a4d809966968e238428ccceb5a61c3ce060bc60d80ef6f8c619dff925639c8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-gdp-64.webp",
+     "bytes": 2942,
+     "hash": "924e1349206805f5b20cb86defe86796639d78502e712591ff76471eab50c2da"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-gear-idle",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-gear-idle.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3df3658b4bd32c4eaf5931229c2c6b29e7118527a478a657f47d233d812809a9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-gear-idle-32.webp",
+     "bytes": 1476,
+     "hash": "11255f90a4118d6f76865d113bead22054f70dc1076d3d8f6837190108ec1510"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-gear-idle-64.webp",
+     "bytes": 4274,
+     "hash": "6e0a9dc070c8a626e08f5bc781d167d29a5fe104474c8bde61ddb650fc137f94"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-gear-run",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-gear-run.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5cb1273934818cc44e24698107b6752883fbcb096516338d2fd18b070714c8b4",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-gear-run-32.webp",
+     "bytes": 1544,
+     "hash": "de84b9341c179f4a3047d3ba66eb25c63ea7c012102a3088d5f064d1daaa6e20"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-gear-run-64.webp",
+     "bytes": 4462,
+     "hash": "461305b989378035af6274044b1a03d5edc30953b776230bdc6510629226702b"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-gear-short",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-gear-short.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b966dde5c6150d8d8279c2270b987801997d5e353af0d96b48ce9a389dbd96e7",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-gear-short-32.webp",
+     "bytes": 1412,
+     "hash": "d7fa110be2264966bd71bd566ffa68124b260e4f5270c54fdaa2452e93f4ccfa"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-gear-short-64.webp",
+     "bytes": 3900,
+     "hash": "88765b242cddafc192332ad7ab5278e5a7ef5a20f62cd1c9db4aece6f226f3ef"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-globe",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-globe.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9a050919b9392638f5754764d9f1c8d43c6c41db17e7525f0e0d013503f317a8",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-globe-32.webp",
+     "bytes": 1180,
+     "hash": "87089d720ea2b960ed317ff07352b58bc42b7e93e8f4dd8421cffa3fa0b5e9ae"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-globe-64.webp",
+     "bytes": 2712,
+     "hash": "09ae01736057d828cf6d6829452073ddb16a6701434c6dff8b57f5dbf9b5e375"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-gold",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-gold.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c875ec8c6ce3c2b0eeb0f0f4a3a7b334cda9f68fd4e866aacdb41f359911a5c1",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-gold-32.webp",
+     "bytes": 1048,
+     "hash": "ee413d6b1d13f9699e24e0f5401d2335c54a62007cdcade96eb3d44951bf039d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-gold-64.webp",
+     "bytes": 2402,
+     "hash": "43fd176470f784686efa32d0d9cdee4737f2438bfec147ccc79cf55079785029"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-grid",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-grid.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "624563f09439d3d1a37c223189e7047334743efc17853ceaab07c155db3b22bd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-grid-32.webp",
+     "bytes": 1058,
+     "hash": "517eeaf1fe16e253da5b961ee0fceabcd1ea2d0f72b205cef1609af327a3c0fe"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-grid-64.webp",
+     "bytes": 2560,
+     "hash": "063d8591cb3a7e8efec2734bbca02116fd7aacb9b7df9b90d2365009d95366bf"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-hard-hat",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-hard-hat.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5082f09ba02a1b1c70fa3327006640ee7e8019f22fb58dfff39c96f7e5522f36",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-hard-hat-32.webp",
+     "bytes": 1118,
+     "hash": "96b689c0abba20889371a497161927bf9bbd11a7dda6d9dc5c5e6b611cb3515b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-hard-hat-64.webp",
+     "bytes": 2638,
+     "hash": "7e5731eed26776f693063002b322a706cda0e7071ef6d691835bf807426a27e5"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-help",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-help.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "28293f28e427e328df7e75e9dcb6176b681d30f9886fd18c43ee40eb8fa31d92",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-help-32.webp",
+     "bytes": 1210,
+     "hash": "42e8024c0ceabd4821d82f4c4fe7bb45d33b84fb75b2038beb5d4a86be164493"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-help-64.webp",
+     "bytes": 3058,
+     "hash": "985b49733ddfd46ca627c82354fa80bc660aef10f5260e8d2edca3821b2609c7"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-hire",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-hire.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "70cc0af0813d03cf5390836794e3b7c5a06c6bafee551deac987becc96809334",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-hire-32.webp",
+     "bytes": 1068,
+     "hash": "8e9827758cb41ff4a15043d508ea53dfc5d85d6f42bfe940aacebec9940cce52"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-hire-64.webp",
+     "bytes": 2322,
+     "hash": "ef3d4ed10d950b474589c2901f6b4878049e482d2a5ced27790dcfc843bf57c1"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-hurdle",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-hurdle.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "dd6de41be117e99d1ea9bf19722aee932ecbbcf1446ec3e1b140668c5408ce0a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-hurdle-32.webp",
+     "bytes": 1320,
+     "hash": "2f1a4ba52287047e32cecc552d5c3a27aa8f178b61e4c6128acc9757595c9cf1"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-hurdle-64.webp",
+     "bytes": 3082,
+     "hash": "e9b5308d801fdac09a20a4cd203ae6a6be81c2a66a82454a026bd095034b195f"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-ig",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-ig.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e92d4c1387a3d9a5f76060149d98a1cc2eaf308d97385faba2f6578799ac4ea8",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-ig-32.webp",
+     "bytes": 932,
+     "hash": "a819aa55fcffa39debc84c69ee2e300a2cb1fbfb75d5db48ea9322b070dbfed5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-ig-64.webp",
+     "bytes": 1800,
+     "hash": "6653ea0d9c33d6310aed93c02b15c49fadf839beadc5c119fc77fc245fb925fd"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-info",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-info.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "406f02443ea4f6e453b15d36ba3e31adc74b2ed5200134850565f1dc8cfbdea5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-info-32.webp",
+     "bytes": 1236,
+     "hash": "6ac4131d4952c70be25ec73354cb419498677c91ff3d5e5449d6d262756f313c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-info-64.webp",
+     "bytes": 2740,
+     "hash": "a2daa6b3d9b1919e11e7af7984ca51c3de691b6a3202214cbddc7126f044eabe"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-laurel",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-laurel.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "671de012931c7bf827b8997646a57583074ba227d3ccf9689781a15209ad7428",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-laurel-32.webp",
+     "bytes": 1468,
+     "hash": "efc663dc3778567eec6a3a59ddb7acdddd45b8f9f5f4c5141e906a4aef91a3ee"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-laurel-64.webp",
+     "bytes": 3948,
+     "hash": "870985340bfa7707ef017c576d0726654df564effc100b48edce4ae6a6f6b2b9"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-layoff",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-layoff.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b9cbdee9d48424ee714f534a03fb6e069f336982a2d73ea21a2676249bb5fd1e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-layoff-32.webp",
+     "bytes": 1202,
+     "hash": "208638824e8f1b5dbe0a52d63b16767a7e51527fba4aee8b153866f240a7b48a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-layoff-64.webp",
+     "bytes": 3016,
+     "hash": "f4b79d7b7ebf75a0e674b8124b0df819a75fe2c62139ac2f94c245c2d8e4b9c6"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-level",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-level.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "40da18cb2795a0e3936613c590f4c2703ad71892f578adc69718c1ab4ca9248e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-level-32.webp",
+     "bytes": 820,
+     "hash": "e2a0d74a33c46f341c012f4f3a83a47c9c716de8d162d221b8e70a0c237cf4f8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-level-64.webp",
+     "bytes": 1534,
+     "hash": "4e32ecdb1b9df4a349c41c95a804433179ab2a05e08ac0930a4a4d3019608d96"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-lid",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-lid.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "54fdc6a62b4cea9dcd731c13e39b06d586ee63dda1c62d867778a4a0f2e22130",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-lid-32.webp",
+     "bytes": 1092,
+     "hash": "21a7e85459a0ec21a80086b63a24a0f741ee2590ca3f9ed33a93836f0e52cc77"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-lid-64.webp",
+     "bytes": 2766,
+     "hash": "28f76276868161591baf25f4037233e4754dc74ac0d9fd0efcdf40ac1e5116dd"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-life-ring",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-life-ring.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5b27de922b738bfe489ce052a5e43c47a78a294740127f86901016e4b70014e1",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-life-ring-32.webp",
+     "bytes": 1364,
+     "hash": "e428c49645936d640ebae240d18463d91597988ef7a25d7d1419911cc540dcbb"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-life-ring-64.webp",
+     "bytes": 3308,
+     "hash": "f1096d5e905fdde18bc3a8bb9aa7f62123879d40d0c9ddde3ff4e4deaab423dc"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-lock",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-lock.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ab31b1f0cce17f1c14c5eb6d4e2124febfd6df0e1cb6950d469042189e9d3454",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-lock-32.webp",
+     "bytes": 1236,
+     "hash": "27411c93f24671db3323d2c89eaa95368336df17ff2d42ca6abdbdfe94bfcb7d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-lock-64.webp",
+     "bytes": 2878,
+     "hash": "8719bccc883edcb0f19e3b486566549b18259feeed7789b15940ab5b22aec0d9"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-margin",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-margin.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b42a0baabc043e92ba564117afbd79dcbd1c4017c90b181d74ff5dd408a096b2",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-margin-32.webp",
+     "bytes": 1076,
+     "hash": "098c38917312661b30de6cac98e2097b30755df51bb82a2905b388c0dc5ff24d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-margin-64.webp",
+     "bytes": 2878,
+     "hash": "3ed90d4a5ab29e85b682a019da12d22a34284b1f7d2cce831c5a63733cec992b"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-menu",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-menu.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5cedbc0569ade02e14fc3a643205a3fb27b2db4d3146e5ea17658189eb394bf7",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-menu-32.webp",
+     "bytes": 916,
+     "hash": "054fce1ec4520bb21a4b8335fb9548e9a33e44fae2f9724e3ec1bafd2adbf4aa"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-menu-64.webp",
+     "bytes": 2004,
+     "hash": "610d95064cfe70f07a9ea729ae52e7880a3875546c08e741ea065e54638da0e0"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-migration",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-migration.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "dbe2d3485e30ff307aace6bf67a1c177c18360fc54ce80572c1732c66016cb44",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-migration-32.webp",
+     "bytes": 1114,
+     "hash": "1e1ebb1b1cf84a9207b9774b5d37b1b4e9358474a739439f34d6b2fdfc14cb48"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-migration-64.webp",
+     "bytes": 2750,
+     "hash": "68efde4410a5a700b23806d0790001147241649350f5fa7545f7245d814d61c3"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-moon",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-moon.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "873e9cbeeeb6d42b90b34002af786b01064855a0532685ee41ac7a03e6cc7050",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-moon-32.webp",
+     "bytes": 1068,
+     "hash": "88d9ef26da245b03980a929908c4df2c5b98e484987ed4be201c9fc5b724ed6a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-moon-64.webp",
+     "bytes": 2428,
+     "hash": "c295872de92ac918b6cd109927db1ad690115266158c214b25b9676ab3abed64"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-newspaper",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-newspaper.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "cd8f4acc7065741448ff1b50d17f3d85c9af50e89e927ad60215a7c89639a1cd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-newspaper-32.webp",
+     "bytes": 982,
+     "hash": "4a9ef816bb180ddd5c6663445fd318f5fd0fd5c36f68de917386aba237b32fba"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-newspaper-64.webp",
+     "bytes": 2298,
+     "hash": "3988a122c1f221860a3789711be0c04b6a926d89f27de28ac7dbce6185e4fa5b"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-own-foreign",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-own-foreign.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "919f3d3bd866cfcccbe405fdd4ba2c3513a615e9fb9324f8ee7f4c355dbaadf0",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-own-foreign-32.webp",
+     "bytes": 1266,
+     "hash": "b0096b73af876578ae4a4174a2740516d485be32744261c04f85c79a82a90e01"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-own-foreign-64.webp",
+     "bytes": 3194,
+     "hash": "cd545aaa907634a8363cb75199f1b589652e964dfd916c11ad531eadd452d456"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-own-private",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-own-private.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f1e078ec262bb6b865b1f864ba13fa43c3c2b0084f780a5ee743dc12cea0fddf",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-own-private-32.webp",
+     "bytes": 1090,
+     "hash": "6980d17b94e64629bd6b5b2e044e90a39d802cac26051cc48c055405e8a6a30d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-own-private-64.webp",
+     "bytes": 2510,
+     "hash": "c3f7d726ca87f4ba4b2efa585c7410bdfa0e78291e54b2462f24eaae3e99c8ce"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-own-state",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-own-state.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "33c8f0154052e4ec0c0121f4527c200655782d04ac70185e3b81fbc0c0a9a334",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-own-state-32.webp",
+     "bytes": 1058,
+     "hash": "de6d425c2d731a7774299b5ce2be26be22f372d9a5ae74b9684e9380104663c9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-own-state-64.webp",
+     "bytes": 2352,
+     "hash": "077b80a2660ec4ddf707c4b0c005020a0e2b02cb7f9bcc247157898ab5a4e16a"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-padlocked-crate",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-padlocked-crate.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "b0ee0eb69e1a40d135a99f5a83b618effba16d990dac94c4712f3fb18bed9115",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-padlocked-crate-32.webp",
+     "bytes": 1054,
+     "hash": "faca72daab9fc2c03f0516d8a2c00022308a9b36ba83c4a006f4608f1947410c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-padlocked-crate-64.webp",
+     "bytes": 2944,
+     "hash": "013f1b4ea1d5dfaf6a000f2fbc08b8203135504f3749adf166cdfb07b0bbdd21"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-pallet",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-pallet.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8ae8537ace3fd5c871cea7d9f70df0bfec264cdaa932ffe07bb08d5c43b113ce",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-pallet-32.webp",
+     "bytes": 1286,
+     "hash": "da15a0f5ebe3acd243c0f03468e4fe83b14029d09a5c7bf2706def9859499d21"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-pallet-64.webp",
+     "bytes": 3412,
+     "hash": "f5e55b974daf8f066129e342c5ddbb3b7adbbba27963b0efa79aea1469a868d4"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-pause",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-pause.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9cb314717b738af45f23cd3fdbd553da765c2cda6669cda590a36f791d141443",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-pause-32.webp",
+     "bytes": 896,
+     "hash": "2935588c914248823349a7443ac7c368f5ca08afe600d5074d889bd7a18a9e66"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-pause-64.webp",
+     "bytes": 1750,
+     "hash": "d6dc9951676db23511054ed03dd4d1811d112f6de0b968b1ce3425ccecbbf9b3"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-people",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-people.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d1f536c13030bad08893285c2cf0ee2b5233c1b88f6b3a57a1a7092f8a8b9673",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-people-32.webp",
+     "bytes": 1282,
+     "hash": "7b27be27353c6db97544d6102f0f30511355b0bf7215a92a1572e208414df87c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-people-64.webp",
+     "bytes": 3398,
+     "hash": "4d34c9eb404aa8e6a0ec0c083f7692346404a343b57e1e9fc793460c2f3dc16a"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-pin",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-pin.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "234cd22427b9d5ec31ca5db8d8330b9954b8c05607e754ff33a4efc13dfa6a39",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-pin-32.webp",
+     "bytes": 966,
+     "hash": "7deb5476551b4550351e101a85e354f8f84c95b1665c8811b9b95a36a0133f79"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-pin-64.webp",
+     "bytes": 1938,
+     "hash": "ebf6239056814b26a1ef12f48b5ea7f273b0660f75cc43d8911a487598100322"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-play",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-play.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "550458bba3ee9e0394987d452f0319c8f0ed5689e6fe0ae616112ff93d678e20",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-play-32.webp",
+     "bytes": 910,
+     "hash": "72d2ea896fa55eab94c65c188d8aaf7e9c201830b32e5320dfafae598ef1a281"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-play-64.webp",
+     "bytes": 1694,
+     "hash": "1820aa5c64b985a267c522d5c1c7df62ba609beea548b39fd4802b409290da0e"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-plot",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-plot.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "19eff524b1b7e5aebdbbf4997885252049a88b97ad2d5e38ae9fe9a7b55e9f2f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-plot-32.webp",
+     "bytes": 1148,
+     "hash": "2f6b5907edd7898cc3197f6011d07d8bcaebf1f9afcaaf98417f888cfd74d7cc"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-plot-64.webp",
+     "bytes": 2742,
+     "hash": "15e9028238dba6fcf50eb552f983b58fa28db3a28ffce10f0621e3e9686de0d6"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-push-arrow",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-push-arrow.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4a37c148356d8f3ea7fc0548e3e78a2dc0abd0c5d8a638072b914d904045b595",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-push-arrow-32.webp",
+     "bytes": 966,
+     "hash": "c0e7b4ef899d44954b6c5f25dc9d4a0ef8deeab32c6ce1bf2112922a6fad478a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-push-arrow-64.webp",
+     "bytes": 2002,
+     "hash": "5d5954adf91f2c4958eb980acee7257f8dfc5f3067f9525b9ab2ea13377878ca"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-rail",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-rail.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f0be2017fc1544a377ebbe07988938e1d9099ed467314dcf3d55a31d80bf760f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-rail-32.webp",
+     "bytes": 1312,
+     "hash": "24b6a88a812a43546772e89d7034e28d42691e5e195b6ce16a647681709dbba3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-rail-64.webp",
+     "bytes": 3290,
+     "hash": "75795e4a9fa6e632bee9e33214e490f8502f3f3547ef9037392222a029810e02"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-reserve",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-reserve.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c011a8bfdddceb31fed6c9f68d9fc63eba275526f38034419763c92142ec4c60",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-reserve-32.webp",
+     "bytes": 1040,
+     "hash": "da1449ba0bea948a4bb3bd2a402738a8337785f786ca462c67abea4bbe9f3cc9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-reserve-64.webp",
+     "bytes": 2502,
+     "hash": "1a99253df91eeec7d235b99d041e30b579b70e0566e6dfdd3ee4d0a65180f6b2"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-river",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-river.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "96a5b202086aea5d1df3e2e4ab4c231281cd8481c9b51403c3a1d0ffe6a1223d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-river-32.webp",
+     "bytes": 1246,
+     "hash": "8d595cc9e9753e52829bb307942f900384d23325b8a059f04f188086958da9a3"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-river-64.webp",
+     "bytes": 3266,
+     "hash": "348fd48e35b33eca4a0d94ccc86fdfb44fdb6d53f8a679b9a3eb33f43b2c8c98"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-road",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-road.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4ca48786b500bde66f4fb73eb88af4fc7052291a16d0d906a4df2e7a6eb06d18",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-road-32.webp",
+     "bytes": 1256,
+     "hash": "d4dd4e414bda7bd4d20a2e4a51f09ab0f15760a84a088a2e7970e98e86ad56fb"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-road-64.webp",
+     "bytes": 3012,
+     "hash": "699dd69b1e00463c9208f69e7b811947be2894b652f605e79135feb23e10bab9"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-scales",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-scales.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4aed962f8fc9bd95d1744f6793f040ef5951be539af5969f3be35268a0bc23a5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-scales-32.webp",
+     "bytes": 1510,
+     "hash": "a7ad861f9635b08a8967ee59266e9f886ee3572edc81111206812c25f2b4a399"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-scales-64.webp",
+     "bytes": 3954,
+     "hash": "09a2cd427561847b4397fcdb5438616ffa3c4840c3f5117d2e35fd83069386fc"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-scroll",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-scroll.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d7758c15236fe3f7ca387221b915598d97f94d3589e052ade4ae66f6b07edb1d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-scroll-32.webp",
+     "bytes": 1150,
+     "hash": "e442469ab380153d1c33c0315eee743bd101c779e3267eef8907e5a121e68afc"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-scroll-64.webp",
+     "bytes": 2848,
+     "hash": "52521876c9f2eb13b51c0116e6390ef85be60f518897c53fecd0686b8220c7a8"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-search",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-search.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "52442be983306b40917db55f3c09be6da0bfa37f29cc384d6ab7a527586c1641",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-search-32.webp",
+     "bytes": 1020,
+     "hash": "7453428fb5dd3126e0c172b8f7e967a72daaba32954d47732c3ddab86336bfd9"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-search-64.webp",
+     "bytes": 2254,
+     "hash": "aaea7c655055599c0c93310904401c1b7d3a32757112937913a9108a40d583f8"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-shield",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-shield.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "fee328651367635f337a65146df2131832488cd26f93f78b1a925bfc288d61a5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-shield-32.webp",
+     "bytes": 972,
+     "hash": "8bd022a0a1ab47ef1b2b749297ae5bba6191ff2a6437d21a61f7d0a8874c2777"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-shield-64.webp",
+     "bytes": 2236,
+     "hash": "2b3f54758076cc9c11e9f861912d53e634c20712a8a21cf5a5445ea19ebcb7b9"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-ship",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-ship.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "60ab6181d7b6cd252e5e48364881abb3c289e94d5cad12d11deb9287a8666e5f",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-ship-32.webp",
+     "bytes": 1482,
+     "hash": "d98257dd8c6f597edf10ca02172b920d4dba3e0a0c222d112c1a7c2a45bb7aa8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-ship-64.webp",
+     "bytes": 3918,
+     "hash": "dd49bb0dbac9384b646b8f6aa03321884ecd1860b940f53f614c217ad61f0360"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-shovel-rail",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-shovel-rail.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "00165bd6d491aa84b448246804dc13cff553867ac0467c391e5f0ef46477cf0a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-shovel-rail-32.webp",
+     "bytes": 1394,
+     "hash": "ed4aedb5bd84e091559088224c8c0c6e94fc11230593d30eb9e19017071e8292"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-shovel-rail-64.webp",
+     "bytes": 3610,
+     "hash": "d0b4f8a7e477bea97fe6386461a57efc14bd5dacec305a85871955eedd272229"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-signpost",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-signpost.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4587af2fe199aad42face0a12610a9e9353bd926dadba543864d82d5ae548a6a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-signpost-32.webp",
+     "bytes": 1040,
+     "hash": "b0f0fde61a7f7942156f5e4b2e7350466c343b07f503af79bc1f940f631a4c44"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-signpost-64.webp",
+     "bytes": 2192,
+     "hash": "60157840fefdd9acf31979f8f4e1362242fe123f709dc824c31666a2438243a5"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-losing",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-st-losing.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "765c8af287bf052c63d29f7efa169bfbe260d5fda0bc18faceaf3d0e9cb4bcc9",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-st-losing-32.webp",
+     "bytes": 1080,
+     "hash": "da7c88a59042cbdbc84a0cde97be3b6ca1e2d88a1e73addfcc6f568d11e80e23"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-st-losing-64.webp",
+     "bytes": 2476,
+     "hash": "678a8de984fb38642952c30126c1332690de045b8841b7bade3fd92b70b16c07"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-mothballed",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-st-mothballed.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9f901a93760b1f494312d1afa56e054f89bde8d6368e6d72c17b50d8f951517e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-st-mothballed-32.webp",
+     "bytes": 1440,
+     "hash": "850f91e4ec2462c9814d625fc9701e44ab9b5315647139b88dea29edb4ee0fb6"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-st-mothballed-64.webp",
+     "bytes": 3940,
+     "hash": "b05c1aa1f5e2bc73e556a3e7d927dc974f5b88cbf4734aa32055a895ebd7c67f"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-running",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-st-running.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "959df258da7c07b09e05987036d3609abbb66068158e70fcdda95a59f3df34ce",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-st-running-32.webp",
+     "bytes": 1212,
+     "hash": "fa092299d71912cdf045a20a4d8ee3a647bbb4a2890651d151d5715c534184b8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-st-running-64.webp",
+     "bytes": 3090,
+     "hash": "9d5d01ec64ea918370ba1301e54e84d1d990aa3fd20adaa817567d2e34cb8581"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-short-inputs",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-st-short-inputs.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "2c85bd796a5fe1f630c60cfe51f057849bb8b5dd2f301c0d81ea8d149fca64df",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-st-short-inputs-32.webp",
+     "bytes": 1048,
+     "hash": "c7c624813e0c73657d3c940c8754af642e53c8d515b5aa00f3fe73abb1d4afa8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-st-short-inputs-64.webp",
+     "bytes": 2852,
+     "hash": "89208584d2d99e9dd0160587850ad5219085dfc2d945f02140fe232c043ff4d5"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-short-staff",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-st-short-staff.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6e5d88ee3459fa578e232610c05fe6c2000f3a083249dd6a2be5c46e36101c14",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-st-short-staff-32.webp",
+     "bytes": 1332,
+     "hash": "6b4218324dd8d320737aeeb53641cff961f215ce593c2c948f57f79c4657b190"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-st-short-staff-64.webp",
+     "bytes": 3396,
+     "hash": "b3283e5bbd30f5a7468e06f8089ed25fb378dd8bae552b614415934bcf095a20"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-step",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-step.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "1dca9b81ea07eb48acfb01a071e58e444b10bbdb1f333ccaca42ec1674a0afbb",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-step-32.webp",
+     "bytes": 1082,
+     "hash": "306bfe4762ce339476720576db708c74c20431118d7396676c1554b936a64df7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-step-64.webp",
+     "bytes": 2456,
+     "hash": "9f43594b99dcdc2521ee2f53650741fbee3e0fee44874ed50fc77e9c8427b598"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-sun",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-sun.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "13c384063cc818fe7e14a7babb018b3d89cf8f57b6621d8714e9a016541c9ffa",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-sun-32.webp",
+     "bytes": 1310,
+     "hash": "1799d35cd08cc75d7cf727f7dc0c1b07a8862185608bd95f071a3d40f5a7f20b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-sun-64.webp",
+     "bytes": 3128,
+     "hash": "b77c0d182c0662f3398f4c97398e95242cd1712abbd1583185f269fadeb7c19a"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-supply",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-supply.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "d1b619a49ba362dd979f98143cb06c061a5502f3dd22ad454dd8c8deec78cded",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-supply-32.webp",
+     "bytes": 1146,
+     "hash": "cb515d7d333d5286cb94de5cc964d8decd8c383c6c3414ed0ad8c826fe408f10"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-supply-64.webp",
+     "bytes": 2912,
+     "hash": "4b2a6cbf028b45bdf45124dff49dc4327889fd811f9a78455296b23169b23dac"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-tax",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-tax.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "13443e02ce3a864a4155e3c3969a40e2f65eb386bde91f2f06ad19e585e362ed",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-tax-32.webp",
+     "bytes": 1178,
+     "hash": "7dac8ce5cbbbbe521038235762f788994ba5cb1c14ac7b5ca7eaf1a858b2c34e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-tax-64.webp",
+     "bytes": 3052,
+     "hash": "7c4ca9be98fab8e8eab398ea10189934a84f5d97ee05d4bed46b9ecae9a55f21"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-terrain",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-terrain.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "869b094833ca74e8b1e6d06b7a0b6a727d4b864e63cc3abf398507644be3b0f5",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-terrain-32.webp",
+     "bytes": 1136,
+     "hash": "f6406502f3bbf78a1ee9827da8cc41da1435ebbd9226372820c2d95c1d0691ae"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-terrain-64.webp",
+     "bytes": 2858,
+     "hash": "390c4bacb6b7d88bbb440433b97caabd2cf60321a61509ac67f48db09398fe45"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-timer",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-timer.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "07762e4456a81373c3f8175c86fcd31056c8866ec78ecb9abf178a8a07007ee6",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-timer-32.webp",
+     "bytes": 1192,
+     "hash": "ac0fc4f79294017ae524de395fd4c93810297c88ee6b0f0dc58f6e941ac59d15"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-timer-64.webp",
+     "bytes": 2968,
+     "hash": "caad555ce131b9fbad31d15fe5b6b20ca0b289944f66dd196395a3f2b1338212"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-title",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-title.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5ac524c6c7ba4d9137fbd80340546a078f98e33c08f0095e77ff060f3feed2bf",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-title-32.webp",
+     "bytes": 1126,
+     "hash": "945314ea0663d63e3b606797f60e01f592b8c46d1a17de977062009add51886f"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-title-64.webp",
+     "bytes": 2550,
+     "hash": "4b099f28420c7c99931dd734460047d70f3146cfcf42be739a6215ca5493820c"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-trend",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-trend.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ba164e75fae00eb18ea0093a73b2c8c36d456ca0d982a6a73b22ff67b4d1463e",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-trend-32.webp",
+     "bytes": 1258,
+     "hash": "bddee6f0b1100bd3f24af665afece292049991e7c00087a3d4097a3bbf61191d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-trend-64.webp",
+     "bytes": 3174,
+     "hash": "59c24af85fddddc9ae8814ebbf98c59c2c3b8486f1f728ca9b43a1b5a2568ce8"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-up-arrow",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-up-arrow.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c9eb7179b5533a73b0af52b22df28496b1889f6ebe15023cd2257a9352494c6a",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-up-arrow-32.webp",
+     "bytes": 952,
+     "hash": "71cc7d632a881acaa0a1884ed7898d88b06eb9caaa9da2ae9da559fa7ef3f41a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-up-arrow-64.webp",
+     "bytes": 1780,
+     "hash": "6e69012ca7610c50b26d705cebea5222beadc9825b6ca70d660c61b263ffcdfb"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-wagon",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-wagon.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c884fde8ed4d6b4db5c1ce701105b07d7c7ce3619415b6e262fac31fecf71fc2",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-wagon-32.webp",
+     "bytes": 1284,
+     "hash": "656e4beedb241972eabb4fee5e8fdfb5839c56d26a5e09922a5e52698dbf960b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-wagon-64.webp",
+     "bytes": 3624,
+     "hash": "84c0cf18b234db8384afe66075c9045eb057298f4533d23c058ffe7b76301f1c"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-warning",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-warning.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "724bbca5c2a9b1d86eee4c9f0d92b55fdb2b9bc259e84a819e41979d8e716765",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-warning-32.webp",
+     "bytes": 1022,
+     "hash": "e6b72d450c74e26f0bea70a4bae711a66217537c7dcb3799ea81eed303521a29"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-warning-64.webp",
+     "bytes": 2176,
+     "hash": "626f3e37cfac8b9d6223fac7a41540857e7bd39dd0b02e9d17ba103ed5a42d14"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-wheat",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-wheat.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f8c19f1388b1a29ec9ee7f6424b3005259476237365fb8248e042e66ecfcaf6d",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-wheat-32.webp",
+     "bytes": 1184,
+     "hash": "1b00ed990760919b72a1823f962d127c15e04e0f54426f6b8b3f9f6fb3786127"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-wheat-64.webp",
+     "bytes": 2944,
+     "hash": "7d1c0d155cce7571476b50eb16f009c148e10c9169618fbd88fa34b261000041"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-why",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-why.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6c5d94495733fb5a0300b624f6ef82682ac684a4ad1582b2ff7f74f1cbb998dd",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-why-32.webp",
+     "bytes": 1150,
+     "hash": "1b0e941482a4123ec82a284c4d718a209abbcb44ca6fbdbaac850180bcf1e461"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-why-64.webp",
+     "bytes": 2956,
+     "hash": "9707a768d97ef4fa3e8ab1e77c329ed1836fa0661f8522f23bcacfab54344cc5"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-worker",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-worker.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3a9a5f87d6223f2e030a3e8517279a4d7b6860ceee810c34b5c4e020283b0caf",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-worker-32.webp",
+     "bytes": 1400,
+     "hash": "89ef1b2914106c330a485a6290722f45c5f3037ec51d387e58b0044d23ab3e9e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-worker-64.webp",
+     "bytes": 3806,
+     "hash": "277a7a05076de3fc44d9991d28322f41e89f11ef590de5ffd9a5a4098e113bb5"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-wrench",
+   "category": "uiic",
+   "alpha": true,
+   "source": "uiic/ui-ic-wrench.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "afa4a4394bb6418c0f5fafb4099a4855708addd44ec5916e0d3379086281dd7b",
+   "settings": "92014730fad4f7c0",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 32,
+     "height": 32,
+     "file": "uiic/ui-ic-wrench-32.webp",
+     "bytes": 892,
+     "hash": "3ab9715981e81c00e16ceac93c4108bde3b02c94034bdad7f7370d380d480126"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 64,
+     "height": 64,
+     "file": "uiic/ui-ic-wrench-64.webp",
+     "bytes": 1982,
+     "hash": "97844fc40880bed2ad2e8b6f987b1c503959688b20e36bda0c606eb8651a67b3"
+    }
+   ]
+  },
+  {
    "id": "ui-bankrate",
    "category": "uiicons",
    "alpha": true,
@@ -20691,390 +24113,6 @@
    ]
   },
   {
-   "id": "ui-ic-bg-development",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-bg-development.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "a638c624a5f7f24ce61f734d448e5b5d3987bb4668d1dfe2dfabd7aac7219db2",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-bg-development-48.webp",
-     "bytes": 1772,
-     "hash": "ed9add7f2ab87bee17e70325badf7b6075cb3a1ab9369b3890f9f7508973b362"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-bg-development-96.webp",
-     "bytes": 3646,
-     "hash": "a415105bf823e3801b634ec5e5e51a785561be5d97028fc7eb5d87424750f773"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-bg-rural",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-bg-rural.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "6c6e6589d06c43307e3efdb4b53bee0ac4a27629631d4ed9c4a945943e96cde6",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-bg-rural-48.webp",
-     "bytes": 1780,
-     "hash": "4ca8e1517c437d07e6ec288a4cdddedff61a8e45ce625ed8188d37e17dfef634"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-bg-rural-96.webp",
-     "bytes": 3866,
-     "hash": "54616331882eeaa54fcd09d2e68d893af55c8df6a33e67c9b11abcc923854890"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-bg-urban",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-bg-urban.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "4e98925f952671dc6e4078c9f5f762e3c9dc320552816e6b23d2b22710b4af2e",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-bg-urban-48.webp",
-     "bytes": 1998,
-     "hash": "0505ba14249ac60f23369fc898972f57b403b26b1e1fa7c3c5d076dc5262c101"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-bg-urban-96.webp",
-     "bytes": 4194,
-     "hash": "a9dce992f88217b0f2bb54ba96a1acd8491bc6af5208a4602c7e28d06bd4909a"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-filter-all",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-filter-all.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "ea9df6a64a794d8e0227429fed30660d181615662bbfae2e199b7b7786c268a7",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-filter-all-48.webp",
-     "bytes": 1422,
-     "hash": "78e185589520c07bd6811f7ec59ef96e630f1caeeada9a3307aaa6444d4cbc9c"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-filter-all-96.webp",
-     "bytes": 3418,
-     "hash": "262ddcc0ae60f62043812a80a2ecddbe17687203c6f1f02a44ad81845b06ead8"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-own-foreign",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-own-foreign.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "e19b5939f5e2791b8630a54a96aa0736e76b281e0886778b4ea01df278af4483",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-own-foreign-48.webp",
-     "bytes": 1722,
-     "hash": "1cf967cfe9c898c735e5eb55494df1f74fcc837e067ee933ccc17414a1323d03"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-own-foreign-96.webp",
-     "bytes": 3736,
-     "hash": "c816fbc6c6f9d5b5d3ce877d00c91c5a87478d39351e447340582c8f7b615f2e"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-own-private",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-own-private.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "4bc739d3e911780a09c768c5ffcd2176ee80047233006d53ea851f41625fae5f",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-own-private-48.webp",
-     "bytes": 1540,
-     "hash": "b8f8f4676a49e0f740e52dc2c34dccd3ed9f11398a77a676cf94385d1b20067b"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-own-private-96.webp",
-     "bytes": 3226,
-     "hash": "0973ed82bf80c8fa391a63a977ceabf8bf0b5bdd96be814498d6b90bb6c31fd2"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-own-state",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-own-state.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "7807a75c00a9bdb3393054e82a30a782114e7d219c52cd16097cac43344769f3",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-own-state-48.webp",
-     "bytes": 1622,
-     "hash": "d2a35079c5721cead4bfa3bd4d03f7e8f6270f3c5acb409587fa84a67e0c8399"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-own-state-96.webp",
-     "bytes": 3210,
-     "hash": "e056384baf07ffce08db2daf00286b1bce7cb3fe51a087ebd1eea92e93396489"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-st-losing",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-st-losing.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "c09a098febf5dea1ef19edfc4628c9976d909fe2426f27082fd2f1bdf7ee16eb",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-st-losing-48.webp",
-     "bytes": 1656,
-     "hash": "cba442d6a785b91273621f4d7145759900e7708002fa9f197ca752e9e4093862"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-st-losing-96.webp",
-     "bytes": 3338,
-     "hash": "4bb77b965951e3267eb8b5a3000be3178dcc221c6cd7e2d245d9704725e48f86"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-st-mothballed",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-st-mothballed.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "3f4659d78bb7053d63318ad43b9fa8eac076e9cde17bce91326a866ab064201a",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-st-mothballed-48.webp",
-     "bytes": 2066,
-     "hash": "6a9a2770e3e43b619d81ac3115ddadc8fc42a1248f65306e790b6aa32ea5901a"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-st-mothballed-96.webp",
-     "bytes": 4166,
-     "hash": "a4adeeddbd7707d53d970b5716cfd2e8ab594e543338f850f1359291a412d2bd"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-st-running",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-st-running.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "0c187a5c46089abcb29b036067900dff5cca82afbd45aafdb6b024335dab20ff",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-st-running-48.webp",
-     "bytes": 2192,
-     "hash": "ad46925baa3a955f39c63d40eb57e9e89529cddaede0696d984461710ecd045d"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-st-running-96.webp",
-     "bytes": 4324,
-     "hash": "db51acd0f272e0d88b2fe23849227e4fe73f1cd8a26035499f45e328076d07ef"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-st-short-inputs",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-st-short-inputs.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "8d9c34fa9c8d967a811906c441225e226c7a177a7a8feb2c128efd5b0c8d3034",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-st-short-inputs-48.webp",
-     "bytes": 1908,
-     "hash": "59e9f26005d4fcef97d53ea1fb533b811e23c5a43478ce4d9733a17fd5afc227"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-st-short-inputs-96.webp",
-     "bytes": 4246,
-     "hash": "05a769b2adee9505a2caa65f8c67a924918686e9fb0b809831a2fe896d725f88"
-    }
-   ]
-  },
-  {
-   "id": "ui-ic-st-short-staff",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-ic-st-short-staff.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "10f7643536c9a1e0d441dc8544356385b0f85517f89636af3c7da664f110399f",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-ic-st-short-staff-48.webp",
-     "bytes": 1808,
-     "hash": "ca1ba76a86cfa44fac031bd0e424afde5599054e00f29118e281e08ba630aeab"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-ic-st-short-staff-96.webp",
-     "bytes": 3856,
-     "hash": "8845a6d89f6bf598a9057777644d3300b9d6b870d7ac00a88158bbf6fc66a8f0"
-    }
-   ]
-  },
-  {
    "id": "ui-literacy",
    "category": "uiicons",
    "alpha": true,
@@ -21135,6 +24173,710 @@
      "file": "uiicons/ui-living-96.webp",
      "bytes": 4694,
      "hash": "7b821f84d981ed56160b1dbd73adc54391190f064f8fe579ce692ab527ad7035"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-building",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-building.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "252e69b79927cddc1313f92d0f96dad1a8a93f3f3341d1851d54ef3c0de8eb86",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-building-48.webp",
+     "bytes": 2152,
+     "hash": "11091f214444faf2b7a05926fa3670d4aa2638aa232e915a60261622ebaab36d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-building-96.webp",
+     "bytes": 4482,
+     "hash": "b32c7595e5aafb4db6cdb01e055a2c10a1824abaee34e523213c0e28800bd297"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-diplomacy",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-diplomacy.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4482e42652ef69162693734d489e5b89df0576094ddf370a4f05cb89d03ff996",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-diplomacy-48.webp",
+     "bytes": 1606,
+     "hash": "f89faceda5e73292a4fbf1d75e801e52cce8275734186a205fe2aa5e6c8bb0a5"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-diplomacy-96.webp",
+     "bytes": 3348,
+     "hash": "00a82d94c6eb9cf5334af730768b23bb208e7a4cdf155ec20ef7a4c7c29be7e1"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-freight",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-freight.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "856f97eb2d96450092aada2e11bceebf74ef054c109cde957126d07ed8c96905",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-freight-48.webp",
+     "bytes": 1802,
+     "hash": "7aa053456cc8d36ca5aeb8e45b016662b7b2a772632bc6f40cecf3123afb1a4e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-freight-96.webp",
+     "bytes": 4312,
+     "hash": "b9dab2e280fead35753fa6b6b197e48407b25e1da2074838acd2f7f7007e9d96"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-gazette",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-gazette.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a0e6769b11be754e7e363b983bc3feef8fcdc40dec60026c722cd179a29a2f9c",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-gazette-48.webp",
+     "bytes": 1442,
+     "hash": "efb98ff4cbbe9858476fded36f96f221f76257dd20de9f96996c2ee5d60bf437"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-gazette-96.webp",
+     "bytes": 2584,
+     "hash": "bde5552a387d4858fed13800488d7b5225c835a1fdf45e7f07ce54caa5f2d0b1"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-laws",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-laws.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "23bc3cd14e7a829f0e1a475b53bf26b223e516ecfab036033ea7c30f65d4bf0d",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-laws-48.webp",
+     "bytes": 1910,
+     "hash": "1d747eaa23aca2b71cca14b101544e847d397cd4f2e054b9e50ea945d7ffc12e"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-laws-96.webp",
+     "bytes": 4300,
+     "hash": "e0e17f0c599802dfdd95c320cb81a75eb8a2bccd954e913247c77e18269e3b46"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-log",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-log.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5bb1acebee4bb10dfdc1faac6fcba2fa1db269d4d29a0136b29223f4a8c1ba86",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-log-48.webp",
+     "bytes": 1788,
+     "hash": "d21f8bdd76b6ea1dc30208a73c6a5e16057674d34dedf324de74c4f725c8e209"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-log-96.webp",
+     "bytes": 4288,
+     "hash": "14a5f7dab2045b3e0bd23ce88f908bb04a4ac8ee625c3adb4e2b349acb5891a6"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-map",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-map.png",
+   "sourceSize": [
+    1312,
+    1199
+   ],
+   "sourceHash": "460a3bea3dd5d23169547db5f12b3e50d1a5943197e51e1a6e0b1c9ea0ba156b",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 44,
+     "file": "uiicons/ui-nav-map-48.webp",
+     "bytes": 1568,
+     "hash": "40fe9092d12c7cdb9ee4008339b1bbbdf62fd01bb5732c7a1173870f8f4e2c4a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 88,
+     "file": "uiicons/ui-nav-map-96.webp",
+     "bytes": 3182,
+     "hash": "fba87e4e742ed01a97248fd8a30ac2906134a92ef9968aa0c3baa84138a07118"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-market",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-market.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "80e1fe5630d2e49bde7b9eba2f00c6e15a6995084ffccaac2a77321bbc2dbfa8",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-market-48.webp",
+     "bytes": 1968,
+     "hash": "8e76e62551bdcdcb086a3e12f8978844105577dd1804f03754db8f746eace044"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-market-96.webp",
+     "bytes": 4206,
+     "hash": "86b653d31996ce7bdc6b146712a8037dabff1693b54ac4ea50bc979ea82a01f6"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-money",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-money.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "dae87b10680c996cbc0c942eae1132a1e61f7daa5690b7f2d15d9d407440add2",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-money-48.webp",
+     "bytes": 1440,
+     "hash": "99ca213f7a9b563b457da8906daa52df18aacca3f84d35f6b43c1c7ff8ac6ab7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-money-96.webp",
+     "bytes": 3090,
+     "hash": "ffdd905abe0fff1fc0e1661736d96ad6c350cc463500f4281b06b627e8b56c23"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-overseas",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-overseas.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c0e24a47385de0e718c4e812b8172af00573efed81332441de129711e37eb2fc",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-overseas-48.webp",
+     "bytes": 2356,
+     "hash": "be31c73dceb9aa19491ddec77d01de958fddc5a70a928d4af66824c754c06f41"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-overseas-96.webp",
+     "bytes": 5408,
+     "hash": "322149d60ba6d42b4e898925d25fd6b224d2f6154377b23e01b153558024e0eb"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-paths",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-paths.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "9f0ef93837fc67acf4b4f6917655b02e78711d122adfcdf177963d571696f2c2",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-paths-48.webp",
+     "bytes": 1428,
+     "hash": "5e822077c2141f929143b2f770c7aea8d1eb43a76996cc86ad6c24a076bc87f8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-paths-96.webp",
+     "bytes": 2752,
+     "hash": "acb0c579ecb09a46d8ef7776b4972473e9f088584562b2067afbb9976159801a"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-population",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-population.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "43092ed3e00e6ef5d19cdb68007e845637ece7bd5ca67096918918939235a566",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-population-48.webp",
+     "bytes": 1790,
+     "hash": "30c99e5121bd4d0f48f12529982547adf2a9ab6c7bffe5e756c14ec687f1768c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-population-96.webp",
+     "bytes": 3946,
+     "hash": "7d70e494d5eeeb816156bc39cba5c26f967c5dd247de8f813782c2c94cd6eff2"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-radicals",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-radicals.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8c2ce85f1334bfea8165568425e6a3fa38591a85a732acfa6e5c44aec07243d1",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-radicals-48.webp",
+     "bytes": 1674,
+     "hash": "c464c895160c8da9a38cf5b0fd0d114448a4be7c2de439ed7b011bf0746791e8"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-radicals-96.webp",
+     "bytes": 3718,
+     "hash": "d45a152399e873d51c299ad73a78f6ce41984c9e9be2eac747810f1e6cbfa67a"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-saves",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-saves.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "77d5f5105a2490ce3961d12238ba98d5436987cd5ccaed33de70b35054f82bc0",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-saves-48.webp",
+     "bytes": 1316,
+     "hash": "0f00fcd763ab2567a12c5255e54690529f34bb183e893de1986044811a5ff6b7"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-saves-96.webp",
+     "bytes": 2854,
+     "hash": "0ef19a5cc77b58b15e4770096cd16581eff85712fa37236d07f2621982f5acf5"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-settings",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-settings.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f52528525f78f9fc8ba7e919a5d94d35e52e14e87c2d4a789345849ea9c895ed",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-settings-48.webp",
+     "bytes": 2306,
+     "hash": "789f2f25747f2b0c07dd081b181b61f1b1784971a5e5a8acab3e1988e88a9648"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-settings-96.webp",
+     "bytes": 4880,
+     "hash": "b0d62b779fafb150e5e367472abe1ec1a6eff35f41fb2dfaec009ae7a4e41d45"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-setup",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-setup.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "746bcb67fae26c1663a6d230256f15384ad5436c853497264b22a84715eadb83",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-setup-48.webp",
+     "bytes": 1638,
+     "hash": "bd841162739873c35a2417f822145e9268725d22939f6f635d508dba5c50be89"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-setup-96.webp",
+     "bytes": 3730,
+     "hash": "39209aed4d5fedc8397d6deaf2a25a0900c14c81c08d4115e2fd092ba01fb606"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-state",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-state.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ba3c72dd0340fffa71a723f13a88cb115f8f0605a3908ab0e0698c61c47e1ad2",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-state-48.webp",
+     "bytes": 1680,
+     "hash": "5b34d243079f186c2c377b51a87d9048a2fe9a9e0bef71305839b6a671742d86"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-state-96.webp",
+     "bytes": 3378,
+     "hash": "693fc236b37f1ec3f87721ea85a6342545132d10a048ab130cf83ba5065bca70"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-techtree",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-techtree.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "bc0992b53ec5eebe95765058a758fe4ae2ac7079ddeb214c460a2be819ba00b1",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-techtree-48.webp",
+     "bytes": 1786,
+     "hash": "51fc3e1834acb0ec61f160a8ed580112988516c36813fb3f40232ff9b5e2f402"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-techtree-96.webp",
+     "bytes": 3790,
+     "hash": "0099abf8bc66c632cf50105ec8308134f6a00ef10aab152179fb800d35e37f32"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-trade",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-trade.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "f6fe951598d8afe8672c501c3034060416cfe4b8e80daf688b685a5afdd3408b",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-trade-48.webp",
+     "bytes": 2244,
+     "hash": "d1265669032ef77528cc7bf025a557421b8527ae4554e0136402301373cdf9e2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-trade-96.webp",
+     "bytes": 5444,
+     "hash": "5980526faa0bdcdcde467b0cf0b694ae3ae59dd66b9e4fde1511cd22578de99a"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-verdict",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-verdict.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "55dd6c0891e808248c5612fc86e46b456da88ec8b4391eb07dc544768511253b",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-verdict-48.webp",
+     "bytes": 2356,
+     "hash": "65dded715d782dea56e7d11b23cfbb9bcc3cd988f9f61b0a569d41ae0f657cf2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-verdict-96.webp",
+     "bytes": 5602,
+     "hash": "f4ba3bfb61ea5da6283416887a834eea7db55d69935f827f41f7af52ab31496b"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-why",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-why.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "89d17f71ee444653274c3d2f339f8f0bf22b0bc32b39cf3ac320b6285e9b8c7a",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-why-48.webp",
+     "bytes": 2068,
+     "hash": "eb94464dea41780cbc7977c6026af29498fb703b49eae9d96929b88bc46d9876"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-why-96.webp",
+     "bytes": 4542,
+     "hash": "1a7641f4aa8b108865e072179d97ee6d531deeb9e491d4bb7ce713b30dc24407"
+    }
+   ]
+  },
+  {
+   "id": "ui-nav-workforce",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-nav-workforce.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0f64fe786ecc48f32d15012b60b677dbe193aea5dec345abfa70c47d2e06b2b5",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-nav-workforce-48.webp",
+     "bytes": 2310,
+     "hash": "b15febe1d76b6fc39865b19acafdb7385942b45c50c777d69a13c1b161f8c5b2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-nav-workforce-96.webp",
+     "bytes": 5058,
+     "hash": "ce9418c69bf504d4babbb6f331f7d8c4de61b432bc04cf42fcadb77e2c6b13cf"
     }
    ]
   },
@@ -21871,710 +25613,6 @@
      "file": "uiicons/ui-unrest-96.webp",
      "bytes": 3600,
      "hash": "00bb5eb07562b8dccb2bfd9d4eee682623791acf4544e1b8dcca147c790bef03"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-building",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-building.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "252e69b79927cddc1313f92d0f96dad1a8a93f3f3341d1851d54ef3c0de8eb86",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-building-48.webp",
-     "bytes": 2152,
-     "hash": "11091f214444faf2b7a05926fa3670d4aa2638aa232e915a60261622ebaab36d"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-building-96.webp",
-     "bytes": 4482,
-     "hash": "b32c7595e5aafb4db6cdb01e055a2c10a1824abaee34e523213c0e28800bd297"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-diplomacy",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-diplomacy.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "4482e42652ef69162693734d489e5b89df0576094ddf370a4f05cb89d03ff996",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-diplomacy-48.webp",
-     "bytes": 1606,
-     "hash": "f89faceda5e73292a4fbf1d75e801e52cce8275734186a205fe2aa5e6c8bb0a5"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-diplomacy-96.webp",
-     "bytes": 3348,
-     "hash": "00a82d94c6eb9cf5334af730768b23bb208e7a4cdf155ec20ef7a4c7c29be7e1"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-freight",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-freight.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "856f97eb2d96450092aada2e11bceebf74ef054c109cde957126d07ed8c96905",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-freight-48.webp",
-     "bytes": 1802,
-     "hash": "7aa053456cc8d36ca5aeb8e45b016662b7b2a772632bc6f40cecf3123afb1a4e"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-freight-96.webp",
-     "bytes": 4312,
-     "hash": "b9dab2e280fead35753fa6b6b197e48407b25e1da2074838acd2f7f7007e9d96"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-gazette",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-gazette.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "a0e6769b11be754e7e363b983bc3feef8fcdc40dec60026c722cd179a29a2f9c",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-gazette-48.webp",
-     "bytes": 1442,
-     "hash": "efb98ff4cbbe9858476fded36f96f221f76257dd20de9f96996c2ee5d60bf437"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-gazette-96.webp",
-     "bytes": 2584,
-     "hash": "bde5552a387d4858fed13800488d7b5225c835a1fdf45e7f07ce54caa5f2d0b1"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-laws",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-laws.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "23bc3cd14e7a829f0e1a475b53bf26b223e516ecfab036033ea7c30f65d4bf0d",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-laws-48.webp",
-     "bytes": 1910,
-     "hash": "1d747eaa23aca2b71cca14b101544e847d397cd4f2e054b9e50ea945d7ffc12e"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-laws-96.webp",
-     "bytes": 4300,
-     "hash": "e0e17f0c599802dfdd95c320cb81a75eb8a2bccd954e913247c77e18269e3b46"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-log",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-log.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "5bb1acebee4bb10dfdc1faac6fcba2fa1db269d4d29a0136b29223f4a8c1ba86",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-log-48.webp",
-     "bytes": 1788,
-     "hash": "d21f8bdd76b6ea1dc30208a73c6a5e16057674d34dedf324de74c4f725c8e209"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-log-96.webp",
-     "bytes": 4288,
-     "hash": "14a5f7dab2045b3e0bd23ce88f908bb04a4ac8ee625c3adb4e2b349acb5891a6"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-map",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-map.png",
-   "sourceSize": [
-    1312,
-    1199
-   ],
-   "sourceHash": "460a3bea3dd5d23169547db5f12b3e50d1a5943197e51e1a6e0b1c9ea0ba156b",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 44,
-     "file": "uiicons/ui-nav-map-48.webp",
-     "bytes": 1568,
-     "hash": "40fe9092d12c7cdb9ee4008339b1bbbdf62fd01bb5732c7a1173870f8f4e2c4a"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 88,
-     "file": "uiicons/ui-nav-map-96.webp",
-     "bytes": 3182,
-     "hash": "fba87e4e742ed01a97248fd8a30ac2906134a92ef9968aa0c3baa84138a07118"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-market",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-market.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "80e1fe5630d2e49bde7b9eba2f00c6e15a6995084ffccaac2a77321bbc2dbfa8",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-market-48.webp",
-     "bytes": 1968,
-     "hash": "8e76e62551bdcdcb086a3e12f8978844105577dd1804f03754db8f746eace044"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-market-96.webp",
-     "bytes": 4206,
-     "hash": "86b653d31996ce7bdc6b146712a8037dabff1693b54ac4ea50bc979ea82a01f6"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-money",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-money.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "dae87b10680c996cbc0c942eae1132a1e61f7daa5690b7f2d15d9d407440add2",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-money-48.webp",
-     "bytes": 1440,
-     "hash": "99ca213f7a9b563b457da8906daa52df18aacca3f84d35f6b43c1c7ff8ac6ab7"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-money-96.webp",
-     "bytes": 3090,
-     "hash": "ffdd905abe0fff1fc0e1661736d96ad6c350cc463500f4281b06b627e8b56c23"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-overseas",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-overseas.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "c0e24a47385de0e718c4e812b8172af00573efed81332441de129711e37eb2fc",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-overseas-48.webp",
-     "bytes": 2356,
-     "hash": "be31c73dceb9aa19491ddec77d01de958fddc5a70a928d4af66824c754c06f41"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-overseas-96.webp",
-     "bytes": 5408,
-     "hash": "322149d60ba6d42b4e898925d25fd6b224d2f6154377b23e01b153558024e0eb"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-paths",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-paths.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "9f0ef93837fc67acf4b4f6917655b02e78711d122adfcdf177963d571696f2c2",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-paths-48.webp",
-     "bytes": 1428,
-     "hash": "5e822077c2141f929143b2f770c7aea8d1eb43a76996cc86ad6c24a076bc87f8"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-paths-96.webp",
-     "bytes": 2752,
-     "hash": "acb0c579ecb09a46d8ef7776b4972473e9f088584562b2067afbb9976159801a"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-population",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-population.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "43092ed3e00e6ef5d19cdb68007e845637ece7bd5ca67096918918939235a566",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-population-48.webp",
-     "bytes": 1790,
-     "hash": "30c99e5121bd4d0f48f12529982547adf2a9ab6c7bffe5e756c14ec687f1768c"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-population-96.webp",
-     "bytes": 3946,
-     "hash": "7d70e494d5eeeb816156bc39cba5c26f967c5dd247de8f813782c2c94cd6eff2"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-radicals",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-radicals.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "8c2ce85f1334bfea8165568425e6a3fa38591a85a732acfa6e5c44aec07243d1",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-radicals-48.webp",
-     "bytes": 1674,
-     "hash": "c464c895160c8da9a38cf5b0fd0d114448a4be7c2de439ed7b011bf0746791e8"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-radicals-96.webp",
-     "bytes": 3718,
-     "hash": "d45a152399e873d51c299ad73a78f6ce41984c9e9be2eac747810f1e6cbfa67a"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-saves",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-saves.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "77d5f5105a2490ce3961d12238ba98d5436987cd5ccaed33de70b35054f82bc0",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-saves-48.webp",
-     "bytes": 1316,
-     "hash": "0f00fcd763ab2567a12c5255e54690529f34bb183e893de1986044811a5ff6b7"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-saves-96.webp",
-     "bytes": 2854,
-     "hash": "0ef19a5cc77b58b15e4770096cd16581eff85712fa37236d07f2621982f5acf5"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-settings",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-settings.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "f52528525f78f9fc8ba7e919a5d94d35e52e14e87c2d4a789345849ea9c895ed",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-settings-48.webp",
-     "bytes": 2306,
-     "hash": "789f2f25747f2b0c07dd081b181b61f1b1784971a5e5a8acab3e1988e88a9648"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-settings-96.webp",
-     "bytes": 4880,
-     "hash": "b0d62b779fafb150e5e367472abe1ec1a6eff35f41fb2dfaec009ae7a4e41d45"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-setup",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-setup.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "746bcb67fae26c1663a6d230256f15384ad5436c853497264b22a84715eadb83",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-setup-48.webp",
-     "bytes": 1638,
-     "hash": "bd841162739873c35a2417f822145e9268725d22939f6f635d508dba5c50be89"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-setup-96.webp",
-     "bytes": 3730,
-     "hash": "39209aed4d5fedc8397d6deaf2a25a0900c14c81c08d4115e2fd092ba01fb606"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-state",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-state.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "ba3c72dd0340fffa71a723f13a88cb115f8f0605a3908ab0e0698c61c47e1ad2",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-state-48.webp",
-     "bytes": 1680,
-     "hash": "5b34d243079f186c2c377b51a87d9048a2fe9a9e0bef71305839b6a671742d86"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-state-96.webp",
-     "bytes": 3378,
-     "hash": "693fc236b37f1ec3f87721ea85a6342545132d10a048ab130cf83ba5065bca70"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-techtree",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-techtree.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "bc0992b53ec5eebe95765058a758fe4ae2ac7079ddeb214c460a2be819ba00b1",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-techtree-48.webp",
-     "bytes": 1786,
-     "hash": "51fc3e1834acb0ec61f160a8ed580112988516c36813fb3f40232ff9b5e2f402"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-techtree-96.webp",
-     "bytes": 3790,
-     "hash": "0099abf8bc66c632cf50105ec8308134f6a00ef10aab152179fb800d35e37f32"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-trade",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-trade.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "f6fe951598d8afe8672c501c3034060416cfe4b8e80daf688b685a5afdd3408b",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-trade-48.webp",
-     "bytes": 2244,
-     "hash": "d1265669032ef77528cc7bf025a557421b8527ae4554e0136402301373cdf9e2"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-trade-96.webp",
-     "bytes": 5444,
-     "hash": "5980526faa0bdcdcde467b0cf0b694ae3ae59dd66b9e4fde1511cd22578de99a"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-verdict",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-verdict.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "55dd6c0891e808248c5612fc86e46b456da88ec8b4391eb07dc544768511253b",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-verdict-48.webp",
-     "bytes": 2356,
-     "hash": "65dded715d782dea56e7d11b23cfbb9bcc3cd988f9f61b0a569d41ae0f657cf2"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-verdict-96.webp",
-     "bytes": 5602,
-     "hash": "f4ba3bfb61ea5da6283416887a834eea7db55d69935f827f41f7af52ab31496b"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-why",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-why.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "89d17f71ee444653274c3d2f339f8f0bf22b0bc32b39cf3ac320b6285e9b8c7a",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-why-48.webp",
-     "bytes": 2068,
-     "hash": "eb94464dea41780cbc7977c6026af29498fb703b49eae9d96929b88bc46d9876"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-why-96.webp",
-     "bytes": 4542,
-     "hash": "1a7641f4aa8b108865e072179d97ee6d531deeb9e491d4bb7ce713b30dc24407"
-    }
-   ]
-  },
-  {
-   "id": "ui-nav-workforce",
-   "category": "uiicons",
-   "alpha": true,
-   "source": "uiicons/ui-nav-workforce.png",
-   "sourceSize": [
-    1254,
-    1254
-   ],
-   "sourceHash": "0f64fe786ecc48f32d15012b60b677dbe193aea5dec345abfa70c47d2e06b2b5",
-   "settings": "07ddc9cb76b80733",
-   "files": [
-    {
-     "use": "icon",
-     "scale": 1,
-     "width": 48,
-     "height": 48,
-     "file": "uiicons/ui-nav-workforce-48.webp",
-     "bytes": 2310,
-     "hash": "b15febe1d76b6fc39865b19acafdb7385942b45c50c777d69a13c1b161f8c5b2"
-    },
-    {
-     "use": "icon",
-     "scale": 2,
-     "width": 96,
-     "height": 96,
-     "file": "uiicons/ui-nav-workforce-96.webp",
-     "bytes": 5058,
-     "hash": "ce9418c69bf504d4babbb6f331f7d8c4de61b432bc04cf42fcadb77e2c6b13cf"
     }
    ]
   }

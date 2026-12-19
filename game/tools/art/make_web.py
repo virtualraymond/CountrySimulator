@@ -65,11 +65,12 @@ PROFILES = {
     "rulers":      ["emblem", "card"],     # ru-<nation>: 3:4 half-figure, 128/256 and 320/640 for the large card
     "avatars":     ["icon", "emblem"],     # ru-<nation>-av: round ruler avatar
     "uiicons":     ["icon"],               # ui-<stat>, ui-rail-<screen>: painted top-bar and rail icons
+    "uiic":        ["icon"],               # ui-ic-<id>: painted small interface icons, shown at text size (14-40 px)
     "dock":        ["icon", "emblem"],     # ui-dock-<name>: four large dock buttons
     "backgrounds": ["title"],              # bg-<panel>: dim 16:9 paintings behind full panels, 1280/1920
 }
-# Folder-specific sizes: method icons never show above 30 px, so 32/64 keeps the first-screen load small.
-SIZE_OVERRIDE = {("pmicons", "icon"): (32, 64)}
+# Folder-specific sizes: method and small interface icons show at text size, so 32/64 keeps the first-screen load small.
+SIZE_OVERRIDE = {("pmicons", "icon"): (32, 64), ("uiic", "icon"): (32, 64)}
 
 
 def sizes(cat, use):

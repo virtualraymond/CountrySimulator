@@ -147,13 +147,15 @@ const GLYPH = {
   sun: '☀', moon: '☾', plot: '🌱', hire: '➕', layoff: '➖', reserve: '🏺', margin: '±', level: '📶', hurdle: '⛳',
 };
 
-/** Vector icons in art/vector/<id>.svg: drawn for 14-32 px (thick shapes, dark rim, bright metallic light), the house
-// style for small icons. They win over paintings, which turn to mud at text size. */
+/** Vector icons in art/vector/<id>.svg: drawn for 14-32 px (thick shapes, dark rim, bright metallic light): the
+// fallback for small icons that have no painting yet. */
 const VECTOR = [
   'alert', 'bandage', 'bank', 'barred-gate', 'basket', 'book', 'broken-bank', 'bulb', 'calendar', 'canal', 'capitol', 'cards', 'check', 'coin', 'cracked-coin', 'crane', 'crate', 'cross', 'crossed-export', 'crown', 'demand', 'factory', 'flag', 'flame', 'gauge', 'gear-run', 'globe', 'gold', 'hard-hat', 'info', 'laurel', 'lid', 'life-ring', 'lock', 'migration', 'moon', 'newspaper', 'padlocked-crate', 'pallet', 'people', 'pin', 'plot', 'rail', 'river', 'road', 'scales', 'scroll', 'shield', 'ship', 'shovel-rail', 'signpost', 'sun', 'supply', 'tax', 'terrain', 'timer', 'trend', 'wagon', 'warning', 'wheat', 'worker', 'wrench',
 ];
 /** game id -> the vector file that draws it (tools/art/vector_icons.py ALIAS). */
 const VECTOR_ALIAS = { money: 'coin', treasury: 'coin', market: 'crate', trade: 'scales', laws: 'scroll', map: 'globe', state: 'capitol', building: 'factory', tech: 'bulb', rp: 'bulb', log: 'book', gazette: 'newspaper', paths: 'signpost', verdict: 'laurel', grain: 'wheat', save: 'scroll' };
+/** game id -> the object that draws it, for paintings (ui-ic-<object>) and vectors alike. */
+const ALIAS = { ...VECTOR_ALIAS, 'not-yet': 'lock', 'ph-recovery': 'bandage', 'ph-expansion': 'up-arrow', 'ph-overheating': 'flame', 'ph-panic': 'broken-bank', 'ph-depression': 'cracked-coin' };
 
 /** line-drawn id -> painted screen icon of the same object (null: only its own ui-ic-<id> painting, when made). */
 const PAINTED = {
@@ -185,16 +187,17 @@ export async function loadArt(manifestUrl) {
     if (img.id === 'g-sulfur' && !ART.has('g-sulphur')) ART.set('g-sulphur', ART.get(img.id));
     n++;
   }
-  // Farmers and Bureaucrats have no painting of their own yet (BACKLOG): they borrow the nearest profession's.
-  for (const [id, f] of [['pf-farmers', 'pf-farmhands'], ['pf-bureaucrats', 'pf-bookkeepers']]) if (!ART.has(id) && ART.has(f)) ART.set(id, ART.get(f));
-  // Painted art replaces the line drawings: a dedicated ui-ic-<id> painting first, else the painted screen icon of the
-  // same object. Controls (close, back, play, check, cross, info, arrows) keep their flat glyphs on purpose.
-  for (const [id, painted] of Object.entries(PAINTED)) {
-    const hit = [`ui-ic-${id}`, painted].find((a) => a && ART.has(a));
+  // Every icon is a Codex painting (design/ai-and-ui.md): its own ui-ic-<id> painting, else the painting of the object it
+  // stands for (ui-ic-<alias>), else the painted screen icon of the same object; a vector drawing only while none exists.
+  const own = new Set((m.images ?? []).map((img) => img.id));
+  const vec = (f) => ({ sizes: [[512, `${artBase}vector/${f}.svg`]] });
+  for (const id of new Set([...VECTOR, ...Object.keys(ALIAS), ...Object.keys(PAINTED), ...Object.keys(SVG), ...Object.keys(GLYPH)])) {
+    if (own.has(id) && ART.has(id)) continue;
+    const hit = [`ui-ic-${id}`, ALIAS[id] && `ui-ic-${ALIAS[id]}`, PAINTED[id]].find((a) => a && ART.has(a));
     if (hit) ART.set(id, ART.get(hit));
+    else if (VECTOR.includes(id)) ART.set(id, vec(id));
+    else if (VECTOR.includes(ALIAS[id])) ART.set(id, vec(ALIAS[id]));
   }
-  for (const id of VECTOR) ART.set(id, { sizes: [[512, `${artBase}vector/${id}.svg`]] });
-  for (const [id, f] of Object.entries(VECTOR_ALIAS)) ART.set(id, ART.get(f));
   // Resolve the long simulation IDs everywhere, including state rows and tech unlocks.
   // Each building type's own still-life icon (bi-<type>, art/bicons) first, else the nearest shared painting.
   for (const [type, painting] of Object.entries(BUILDING_ART)) {
