@@ -402,45 +402,104 @@ function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase
   return D / H;
 }
 
-/**
- * importNeeds(world, tables, routes, plan, solo, bases, pipe, graph) -> { anchors, extras } (one value per route): the steady
- * flow each kept route plans from, and the goods its destination gains, beyond its use, by the time this week's
- * shipment lands. A state destination's import need N = its normal sales (markets.flowAvg, rationed buyers included) less
- * its own buildings' normal output (outAvg) less what its solo routes (blocked, guaranteed) bring, at least 0. Its planned
- * routes share N as their anchor in proportion to what they ship (route.avg; none shipping: anchor 0, the price gap
- * starts them); extra = goods in its pipe - N x (transit weeks - 1). This is Sterman's supply-line rule: the anchor and
- * the wanted pipe come from what the market uses, never from the routes' own flows, so a rising flow cannot plan itself
- * higher (it did: 18 Dec 2026, imports ran to 20 times a market's use and then stopped until its shelf was empty).
- * A region destination keeps its own base and no extra.
- */
-function importNeeds(world, tables, routes, plan, solo, bases, pipe, graph) {
-  const nG = world.dims.nGoods, anchors = Float64Array.from(bases), extras = new Float64Array(routes.length);
-  const cellOf = (r) => (isRegionEnd(r.dst) ? -1 : r.dst * nG + r.good);
-  const need = new Map(), shipping = new Map();
-  for (const k of plan) {
-    const c = cellOf(routes[k]);
-    if (c >= 0) { need.set(c, 0); shipping.set(c, (shipping.get(c) ?? 0) + bases[k]); }
-  }
-  for (const k of solo) { const c = cellOf(routes[k]); if (c >= 0) need.set(c, 0); }
-  if (!need.size) return { anchors, extras };
-  const gIdx = tables.goods.index, own = new Map();
+/** ownOutput(world, tables) -> Float64Array(nStates x nGoods): each state's own buildings' normal output (outAvg). */
+function ownOutput(world, tables) {
+  const nG = world.dims.nGoods, out = new Float64Array(world.dims.nStates * nG), gIdx = tables.goods.index;
   for (const b of world.buildings) {
     const oa = b.outAvg;
     if (!oa) continue;
-    for (const id in oa) {
-      const g = gIdx.get(id), c = b.state * nG + g;
-      if (g !== undefined && need.has(c)) own.set(c, (own.get(c) ?? 0) + oa[id]);
-    }
+    for (const id in oa) { const g = gIdx.get(id); if (g !== undefined) out[b.state * nG + g] += oa[id]; }
   }
-  for (const c of need.keys()) need.set(c, world.markets.flowAvg[c] - (own.get(c) ?? 0));
-  for (const k of solo) { const c = cellOf(routes[k]); if (c >= 0) need.set(c, need.get(c) - bases[k]); }
+  return out;
+}
+
+/**
+ * spareGoods(world, tables, routes, own, stock) -> Float64Array(nStates x nGoods): the goods a week a state market can
+ * send out, shared by every route out of it (markets-trade.md, 18 Dec 2026): its stock above its own normal cover over
+ * the planning horizon, plus its output beyond its own use (normal sales less what routes already take out). An
+ * overseas region has no such limit: its price rises with the volume instead. The source search and the import need's
+ * allocation (importNeeds) read the same measure.
+ */
+function spareGoods(world, tables, routes, own = ownOutput(world, tables), stock = shelvesOf(world, tables)) {
+  const nG = world.dims.nGoods, n = world.dims.nStates * nG, flowAvg = world.markets.flowAvg, cov = coverOf(tables);
+  const taken = new Float64Array(n), out = new Float64Array(n);
+  for (const r of routes) if (!isRegionEnd(r.src)) taken[r.src * nG + r.good] += r.avg ?? r.flow;
+  for (let i = 0; i < n; i++) {
+    const F = flowAvg[i];
+    out[i] = Math.max(0, stock[i] - cov[i % nG] * F) / ROUTE_HORIZON + Math.max(0, own[i] - (F - taken[i]));
+  }
+  return out;
+}
+
+/**
+ * importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf) -> { anchors, extras } (one value per
+ * route): the steady flow each kept route plans from, and the goods its destination gains, beyond its use, by the time
+ * this week's shipment lands. A state destination's import need N = its normal sales (markets.flowAvg, rationed buyers
+ * included) less its own buildings' normal output (outAvg) less what its solo routes (blocked, guaranteed) bring, at
+ * least 0. Sterman's supply-line rule: the anchors and the wanted pipe come from what the market uses, never from the
+ * routes' own flows, so a rising flow cannot plan itself higher (it did: imports ran to 20 times a market's use).
+ * Cheapest sources first (markets-trade.md, 18 Dec 2026): the planned routes take N in planJointly's booking order
+ * (margin over landed cost), each up to its source's spare goods (spareGoods) as the routes before it, into any
+ * destination, left them; shares by past shipments kept a cheaper newcomer at 0 for ever. Sources landing within the
+ * minimum margin of the cheapest one left share as one tier, by spare, as Victoria 3 spreads trade over routes of similar
+ * cost (00_defines.txt TRADE_ROUTE_PREFERENCE_VARIANCE): switching gains a trader less than its margin, so two
+ * near-equal sources do not hand the whole need back and forth. Each anchor moves a quarter of the way to its share a
+ * week (flows adjust a quarter a week), so the goods already sent by a source losing its share still land and count.
+ * extra = goods in the destination's pipe less the pipe its anchors want (anchor x (transit weeks - 1), each route its
+ * own transit), so a share moving to a farther source asks for the longer pipe. A region destination keeps its own base
+ * and no extra; its routes still take their source's spare in booking order. Guarantees and blocked routes take first.
+ */
+function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf) {
+  const nG = world.dims.nGoods, anchors = Float64Array.from(bases), extras = new Float64Array(routes.length);
+  const cellOf = (r) => (isRegionEnd(r.dst) ? -1 : r.dst * nG + r.good);
+  const srcOf = (r) => (isRegionEnd(r.src) ? -1 : r.src * nG + r.good);
+  const need = new Map();
+  for (const list of [plan, solo]) for (const k of list) { const c = cellOf(routes[k]); if (c >= 0) need.set(c, 0); }
+  if (!need.size) return { anchors, extras };
+  const own = ownOutput(world, tables), spare = spareGoods(world, tables, routes, own, shelf);
+  const spareOf = (r) => { const s = srcOf(r); return s < 0 ? Infinity : spare[s]; };
+  const take = (r, q) => { const s = srcOf(r); if (s >= 0) spare[s] = Math.max(0, spare[s] - q); };
+  for (const c of need.keys()) need.set(c, world.markets.flowAvg[c] - own[c]);
+  for (const k of solo) {
+    const r = routes[k], c = cellOf(r);
+    if (c >= 0) need.set(c, need.get(c) - bases[k]);
+    take(r, bases[k]);
+  }
+  for (const c of need.keys()) need.set(c, Math.max(0, need.get(c)));
+  const order = plan.slice().sort((a, b) => rateOf(routes[b], margins[b]) - rateOf(routes[a], margins[a]) || a - b);
+  const share = new Float64Array(routes.length), done = new Uint8Array(routes.length);
+  for (let i = 0; i < order.length; i++) {
+    const k = order[i], r = routes[k], c = cellOf(r);
+    if (done[k]) continue;
+    done[k] = 1;
+    if (c < 0) { take(r, bases[k]); continue; }
+    // the tier: this route (the cheapest left into its destination: one destination price, so the booking order is the
+    // landed order) and every later route into the same destination landing within the minimum margin of it
+    const tier = [k], top = r.landed * (1 + TRADE.MIN_MARGIN);
+    for (let j = i + 1; j < order.length; j++) {
+      const q = order[j];
+      if (!done[q] && cellOf(routes[q]) === c && routes[q].landed <= top) { tier.push(q); done[q] = 1; }
+    }
+    const N = need.get(c), w = tier.map((q) => Math.min(spareOf(routes[q]), N));
+    const W = w.reduce((a, b) => a + b, 0);
+    if (!(W > 0)) continue;
+    const total = Math.min(N, W);
+    for (let m = 0; m < tier.length; m++) { const q = tier[m], a = total * w[m] / W; share[q] = a; take(routes[q], a); }
+    need.set(c, N - total);
+  }
+  const wanted = new Map();
   for (const list of [plan, solo]) {
     for (const k of list) {
       const r = routes[k], c = cellOf(r);
       if (c < 0) continue;
-      const N = Math.max(0, need.get(c));
-      extras[k] = (pipe.get(c) ?? 0) - N * Math.max(0, lagOf(r, graph) - 1);   // review 18 Dec: dispatch follows planning
-      if (list === plan) { const s = shipping.get(c); anchors[k] = s > 0 ? N * bases[k] / s : 0; }
+      if (list === plan) { const prev = r.anchor ?? 0; anchors[k] = prev + SHIP_AVG * (share[k] - prev); }
+      wanted.set(c, (wanted.get(c) ?? 0) + anchors[k] * Math.max(0, lagOf(r, graph) - 1));
+    }
+  }
+  for (const list of [plan, solo]) {
+    for (const k of list) {
+      const c = cellOf(routes[k]);
+      if (c >= 0) extras[k] = (pipe.get(c) ?? 0) - wanted.get(c);   // review 18 Dec: dispatch follows planning
     }
   }
   return { anchors, extras };
@@ -972,18 +1031,8 @@ function searchRoutes(ctx) {
   // with plenty. spare = stock above the source's own normal cover over the planning horizon + its output beyond its own
   // use (normal sales less what routes already take out); need = normal sales less own output (as importNeeds, solo
   // routes left out). An overseas region's spare is unlimited: its price rises with the volume instead.
-  const flowAvg = world.markets.flowAvg, stockS = shelvesOf(world, tables), covG = coverOf(tables);
-  const ownOut = new Float64Array(nS * nG), takenOut = new Float64Array(nS * nG);
-  for (const b of world.buildings) {
-    const oa = b.outAvg;
-    if (!oa) continue;
-    for (const id in oa) { const gg = tables.goods.index.get(id); if (gg !== undefined) ownOut[b.state * nG + gg] += oa[id]; }
-  }
-  for (const r of trade.routes) if (!isRegionEnd(r.src)) takenOut[r.src * nG + r.good] += r.avg ?? r.flow;
-  const spareOf = (s, g) => {
-    const i = s * nG + g, F = flowAvg[i];
-    return Math.max(0, stockS[i] - covG[g] * F) / ROUTE_HORIZON + Math.max(0, ownOut[i] - (F - takenOut[i]));
-  };
+  const flowAvg = world.markets.flowAvg, ownOut = ownOutput(world, tables);
+  const spareAt = spareGoods(world, tables, trade.routes, ownOut), spareOf = (s, g) => spareAt[s * nG + g];
   /** coveredAt(top, N) -> the first index whose cumulated spare reaches N, or -1. */
   const coveredAt = (top, N) => {
     let cum = 0;
@@ -1281,7 +1330,7 @@ function stepFlows(ctx) {
     }
   }
   // every kept route that can ship plans against the shelves as the others' plans leave them (planJointly)
-  const { anchors, extras } = importNeeds(world, tables, routes, plan, solo, bases, pipe, graph);
+  const { anchors, extras } = importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf);
   const targets = planJointly(world, tables, routes, plan, solo, margins, anchors, extras, shelf);
 
   for (let k = 0; k < routes.length; k++) {

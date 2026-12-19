@@ -280,9 +280,10 @@ function setShelf(world, tables, s, shelf, F) {
   return m.pe[i];
 }
 
-// Route planner (18 Dec 2026, markets-trade.md): a route plans from its anchor (its share of the destination's import need N =
-// normal sales - own output, by what it ships; 0 while it ships nothing), and the destination's shelf counts the goods to
-// come beyond its use: extra = pipe - N x (transit weeks - 1). Never from the route's own flow (that fed back on itself).
+// Route planner (18 Dec 2026, markets-trade.md): a route plans from its anchor, which moves a quarter of the way a week to its
+// share of the destination's import need N = normal sales - own output (cheapest sources first, each up to its source's
+// spare), and the destination's shelf counts the goods to come beyond its use: extra = pipe - anchor x (transit weeks - 1).
+// Never from the route's own flow (that fed back on itself).
 test('trader flow: the planned flow moves the shelves by the transfer D that closes the gap between the two ends (flow = anchor + D/8)', () => {
   const tables = makeTables(), world = createWorld(tables), ctx = ctxOf(tables, world);
   world.week = 5;
@@ -294,8 +295,9 @@ test('trader flow: the planned flow moves the shelves by the transfer D that clo
   setShelf(world, tables, 2, 150, F);                      // the destination is short (shelf 1.5 weeks: dear)
   traders.planFlows(ctx);
   assert.ok(r.margin > 0 && r.target > 0, `a rise: ${r.target}`);
-  assert.equal(r.anchor, 0, 'a route that ships nothing yet plans from 0');
-  const D = 8 * (r.target - r.anchor), S = 150 - F * (legs.transitWeeks(r.modes) - 1);   // the shelf when this week's shipment lands
+  const spare = (1400 - cov * F) / 8;                     // the source's stock above its normal cover, over the horizon
+  assert.ok(spare < F && Math.abs(r.anchor - 0.25 * spare) < 1e-9, `a new route moves a quarter of the way to what its source can spare: ${r.anchor}`);
+  const D = 8 * (r.target - r.anchor), S = 150 - r.anchor * (legs.transitWeeks(r.modes) - 1);   // the shelf when this week's shipment lands
   const a = world.markets.base[at(world, 0, GRAIN)];
   const drop = shelfPrice(a, eta, 150, F, cov) - shelfPrice(a, eta, Math.max(0, S + D), F, cov);   // read from today's shelf
   const rise = shelfPrice(a, eta, 1400 - D, F, cov) - shelfPrice(a, eta, 1400, F, cov);
@@ -309,14 +311,16 @@ test('trader flow: the sole importer plans from the market\'s whole need; a dear
     const r = routeA0A2({ flow: 30, avg: 30 });
     r.shipped = 30;
     world.trade.routes.push(r);
-    setShelf(world, tables, 0, 600, 100); setShelf(world, tables, 2, dstShelf, 100);
+    setShelf(world, tables, 0, 3000, 100); setShelf(world, tables, 2, dstShelf, 100);   // the source can spare the whole need
     for (let t = 0; t < weeks; t++) { traders.planFlows(ctx); r.shipped = r.flow; }
     return r;
   };
-  const dear = run(150, 1), cheap = run(1500, 1);
-  assert.equal(dear.anchor, 100, 'the only route into the market anchors on all of its normal sales, not on its own 30');
-  assert.ok(dear.margin > 0 && dear.target > 100, `dear: target ${dear.target}`);
-  assert.ok(cheap.margin < 0 && cheap.target < 100 && cheap.target >= 0, `cheap: target ${cheap.target}`);
+  const dear = run(150, 1), cheap = run(6000, 1);
+  assert.equal(dear.anchor, 25, 'the only route into the market moves toward all of its normal sales (100), not its own 30');
+  assert.ok(dear.margin > 0 && dear.target > dear.anchor, `dear: target ${dear.target}`);
+  assert.ok(cheap.margin < 0 && cheap.target < cheap.anchor && cheap.target >= 0, `cheap: target ${cheap.target}`);
+  const steady = run(150, 30);
+  assert.ok(Math.abs(steady.anchor - 100) < 0.1, `in weeks the anchor is the whole need: ${steady.anchor}`);
   const glut = run(20000, 60);                                // 200 weeks of sales: the transfer back passes N x H
   assert.ok(glut.margin < 0);
   assert.equal(glut.flow, 0);
@@ -472,7 +476,7 @@ test('target flow uses the LOCAL base price (markets.base, P8 s.8.4) in a nation
     setShelf(world, tables, 0, 1400, 100); setShelf(world, tables, 2, 150, 100);
     traders.planFlows(ctx);
     const cov = coverOf(tables, GRAIN), eta = etaOf(tables, GRAIN), D = 8 * (r.target - r.anchor);
-    const S = 150 - 100 * (legs.transitWeeks(r.modes) - 1);
+    const S = 150 - r.anchor * (legs.transitWeeks(r.modes) - 1);
     const gapAt = (bp) => r.margin - (shelfPrice(bp, eta, 150, 100, cov) - shelfPrice(bp, eta, Math.max(0, S + D), 100, cov))
       - r.conv * (shelfPrice(bp, eta, 1400 - D, 100, cov) - shelfPrice(bp, eta, 1400, 100, cov));
     assert.ok(r.margin > 0 && r.target > 0);
