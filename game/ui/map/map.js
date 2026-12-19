@@ -757,7 +757,7 @@ async function start3d(ctx, gen) {
     const cv = document.createElement('canvas');
     cv.className = 'mp-cv';
     try {
-      globe = createGlobe(cv, { ...got.terrain, sid: got.model.sid, forest: got.model.fields.forest, land: got.model.land, bdist: got.model.bdist });
+      globe = createGlobe(cv, { ...got.terrain, sid: got.model.sid, land: got.model.land, bdist: got.model.bdist, coast: got.model.coastDist });
     } catch (e) { console.warn('map: WebGL map failed', e); globe = null; }
     if (globe) {
       viewEl.classList.add('g3');

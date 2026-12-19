@@ -1,11 +1,11 @@
 // Painted paper map renderer (raw WebGL2, no libraries). Browser only.
 // A flat sheet seen straight down, drawn like an old printed map (Raymond, 18 Dec 2026: no 3D terrain, V3's
-// political map mode made artistic): parchment paper, watercolour nation washes, ink coasts with sea-chart ripple
-// lines, a dashed graticule, forest stipple and soft printed hill shading from the v1 terrain (ui/map/terrain.js hg).
+// political map mode made artistic): pale paper, flat watercolour nations with a deeper rim, a grey-blue coastal
+// shadow, compass lines on the sea and small painted mountains where the v1 terrain (ui/map/terrain.js hg) is high.
 // Political / overlay wash from a state-id texture + a 64-entry palette (an overlay change uploads 2 x 64 texels),
 // border + river lines and painted names from two canvas textures, hover from a uniform.
 //
-//   createGlobe(canvas, { W, H, hg, mo, sid, forest, land }) -> globe | null (no WebGL2)
+//   createGlobe(canvas, { W, H, hg, sid, land, bdist, coast }) -> globe | null (no WebGL2); coast: per px distance to the coast
 //   globe.setPalette(colours Uint8Array(64*4), flags Uint8Array(64*4))   flags: r = pattern (1 hatch, 2 dots)
 //   globe.setNationField(Float32Array W*H)   distance to another nation's land (cap 8): white national borders
 //   globe.setLines(canvas) / globe.setLabels(canvas)   (any size covering the W x H map)
@@ -102,87 +102,116 @@ in vec3 vW; out vec4 o;
 uniform sampler2D tD, tLines, tLab, tPal; uniform usampler2D tId;
 uniform vec3 uEye; uniform vec2 uVp; uniform float uTime, uWash, uPaint, uGlow, uNatLab, uStateLab, uDist, uDark, uLabLight; uniform int uHover, uSel;
 ${NOISE}
-const vec3 SUN = normalize(vec3(-.5, .78, -.42));
 float lum(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
 uint idAt(ivec2 i){ i = clamp(i, ivec2(0), ivec2(uSize) - 1); return texelFetch(tId, i, 0).r; }
-vec4 palC(ivec2 i){ uint id = idAt(i); if (id == 0u) return vec4(0); vec4 c = texelFetch(tPal, ivec2(int(id) - 1, 0), 0); return vec4(c.rgb * c.a, c.a); }
+vec4 palW(ivec2 i, out float l){ uint id = idAt(i); if (id == 0u) { l = 0.; return vec4(0); } l = 1.; vec4 c = texelFetch(tPal, ivec2(int(id) - 1, 0), 0); return vec4(c.rgb * c.a, c.a); }
+// state colour, blended over land texels only so it runs right up to the coast
 vec4 washAt(vec2 p){ vec2 t = p - .5; ivec2 i = ivec2(floor(t)); vec2 f = fract(t);
-  vec4 c = mix(mix(palC(i), palC(i + ivec2(1, 0)), f.x), mix(palC(i + ivec2(0, 1)), palC(i + ivec2(1, 1)), f.x), f.y);
+  float l0, l1, l2, l3;
+  vec4 c0 = palW(i, l0), c1 = palW(i + ivec2(1, 0), l1), c2 = palW(i + ivec2(0, 1), l2), c3 = palW(i + ivec2(1, 1), l3);
+  float w0 = (1. - f.x) * (1. - f.y) * l0, w1 = f.x * (1. - f.y) * l1, w2 = (1. - f.x) * f.y * l2, w3 = f.x * f.y * l3, ws = w0 + w1 + w2 + w3;
+  if (ws < 1e-4) return vec4(0);
+  vec4 c = (c0 * w0 + c1 * w1 + c2 * w2 + c3 * w3) / ws;
   return c.a > .001 ? vec4(c.rgb / c.a, c.a) : vec4(0); }
-// a thin ink line where v crosses a whole number, about w screen pixels wide whatever the zoom
+// one sketched peak (q: peak space, y down, foot at .45): x coverage, y 1 on the shadow side, z outline
+vec3 peak(vec2 q, float lean, float fq){
+  float hw = (q.y + .62) * .74;
+  float cov = smoothstep(-fq, fq, hw - abs(q.x)) * step(-.62, q.y) * (1. - smoothstep(.05, .45, q.y));
+  float side = smoothstep(-.05, .05, q.x - (q.y + .62) * lean);
+  float edge = (1. - smoothstep(0., fq * 1.6, hw - abs(q.x))) * (1. - smoothstep(-.25, .2, q.y));
+  return vec3(cov, side, edge);
+}
+// a thin line where v crosses a whole number, about w screen pixels wide; fades out where it would get too dense
 float gridLine(float v, float w){ float f = max(fwidth(v), 1e-5); return (1. - smoothstep(w * .5 * f, (w * .5 + 1.) * f, abs(fract(v + .5) - .5))) * (1. - smoothstep(.12, .3, f)); }
-// old paper: warm base, broad stains, grain and faint fibres
 vec3 paperAt(vec2 p){
-  vec3 c = vec3(.93, .89, .79);
-  c *= 1. + (fbm(p / 70.) - .5) * .11;
-  c *= 1. + (fbm(p * 1.6) - .5) * .05;
-  c *= 1. - smoothstep(.7, .9, vnoise(vec2(p.x * .9, p.y * .07))) * .035;
+  vec3 c = vec3(.905, .895, .845);
+  c *= 1. + (fbm(p / 80.) - .5) * .07;
+  c *= 1. + (fbm(p * 1.4) - .5) * .025;
   return c;
 }
 void main(){
   vec2 p = vW.xz; vec2 uv = p / uSize;
   bool inMap = uv.x >= 0. && uv.y >= 0. && uv.x <= 1. && uv.y <= 1.;
-  float h = inMap ? hAt(p) : -1.;
-  vec3 paper = paperAt(p);
-  vec3 col;
-  if (h > 0.) {
-    vec4 D = texture(tD, uv);
-    float m = clamp((D.r - .28) / .42, 0., 1.);
-    col = paper * mix(vec3(1.02, .98, .9), vec3(.96, 1., .91), m);
-    // printed relief: soft hill shading, stronger in the mountains (the map itself stays flat)
-    float e = .8;
-    vec3 n = normalize(vec3(Y(p - vec2(e, 0)) - Y(p + vec2(e, 0)), 2. * e, Y(p - vec2(0, e)) - Y(p + vec2(0, e))));
-    float mt = smoothstep(.35, .75, h);
-    col *= 1. + clamp(dot(n, SUN) - SUN.y, -.5, .25) * (.03 + .32 * mt);
-    // forests: small ink stipple
-    vec2 g = p * 1.3, gi = floor(g);
-    vec2 gf = fract(g) - .5 - (vec2(hash(gi), hash(gi + 7.)) - .5) * .5;
-    float fd = smoothstep(.45, .75, D.g * 1.15 + (fbm(p / 5.5) - .5) * .5) * (1. - mt);
-    float dt = (1. - smoothstep(.15, .24, length(gf))) * step(hash(gi + 3.), fd * .8);
-    col = mix(col, vec3(.33, .37, .24), dt * .5);
-    col = mix(col, vec3(lum(col)) * vec3(.88, .88, .84), uDark * .75);     // market map: grey paper
-  } else {
-    float d = inMap ? -h : 1.;
-    col = paper * mix(vec3(.80, .88, .89), vec3(.71, .81, .85), smoothstep(.0, .5, d));
-    col = mix(col, paper * vec3(.6, .75, .79), (1. - smoothstep(.0, .035, d)) * .5);   // watercolour bloom along the coast
-    float k = d / .02;                                                                 // ripple lines like an old sea chart
-    float rip = gridLine(k, 1.) * step(.5, k) * (1. - smoothstep(1., 4., k));
-    col = mix(col, vec3(.29, .44, .5), rip * .55);
-    float grat = max(gridLine(p.x / 64., 1.), gridLine(p.y / 64., 1.)) * step(.45, fract((p.x + p.y) / 5.));  // dashed graticule
-    col = mix(col, vec3(.3, .45, .55), grat * .3);
-    col = mix(col, col * vec3(.72, .76, .8), uDark);
-  }
+  vec4 D = texture(tD, clamp(uv, 0., 1.));
+  float sd = -16.;                                     // signed distance to the coast (map px, + on land)
   if (inMap) {
-    vec4 w = washAt(p);
-    uint idc = idAt(ivec2(floor(p)));
-    float nd = texture(tD, uv).b * 8.;      // distance to another nation's land (map px)
-    float bd = texture(tD, uv).a * 12.;     // distance to the nearest state edge (map px)
-    if (w.a > 0. && idc > 0u && h > 0.) {
-      vec4 fl = texelFetch(tPal, ivec2(int(idc) - 1, 1), 0);
-      int pat = int(fl.r * 255. + .5);
-      if (pat == 1 && fract((p.x + p.y) / 3.) < .3) w = vec4(mix(w.rgb, vec3(1), .55), max(w.a, .85));
-      if (pat == 2 && length(fract(p / 3.) - .5) < .17) w = vec4(mix(w.rgb, vec3(1), .6), max(w.a, .9));
-      float a = clamp(w.a * uWash, 0., 1.);
-      // political: watercolour multiplied into the paper, pigment pooling unevenly and deeper at the national border
-      float pig = .78 + .4 * fbm(p / 7. + 11.);
-      vec3 wc = col * mix(vec3(1), w.rgb * 1.3, clamp(a * pig, 0., 1.));
-      wc = mix(wc, wc * w.rgb * 1.05, (1. - smoothstep(.4, 2.8, nd)) * .5);
-      wc *= 1. - (1. - smoothstep(.0, 1.2, bd)) * .06;
-      // data maps: the colour as given, with the paper grain kept
-      vec3 dc = mix(col, w.rgb * (.82 + .2 * lum(paper)), a);
-      dc = mix(dc, vec3(lum(dc)), uDark * .3);
-      col = mix(dc, wc, uPaint);
+    vec2 tx = 1. / uSize;
+    sd = (D.r * 2. + texture(tD, uv + vec2(.8, 0) * tx).r + texture(tD, uv - vec2(.8, 0) * tx).r
+        + texture(tD, uv + vec2(0, .8) * tx).r + texture(tD, uv - vec2(0, .8) * tx).r) / 6.;
+    sd = (sd - .5) * 32. + (fbm(p * .7) - .5) * .7;
+  }
+  float fsd = max(fwidth(sd), 1e-3);
+  float landM = smoothstep(-fsd, fsd, sd);
+  vec3 paper = paperAt(p);
+  // ---- sea: pale paper, a soft grey-blue shadow off the coast with fine hatching, faint compass lines
+  float ds = max(-sd, 0.);
+  vec3 sea = paper * vec3(.965, .98, .975);
+  sea *= 1. - smoothstep(.5, .8, fbm(p / 110. + 4.)) * .07;
+  sea = mix(sea, vec3(.62, .69, .71), (1. - smoothstep(.0, 7., ds)) * .5);
+  sea = mix(sea, vec3(.45, .53, .57), exp(-ds / 1.6) * .7);
+  float hatch = gridLine(p.y / 1.15 + vnoise(p * .25) * .8, .6) * (1. - smoothstep(1., 4.5, ds)) * step(.35, vnoise(p * .6));
+  sea = mix(sea, vec3(.4, .48, .52), hatch * .3);
+  float rh = 0.;
+  for (int i = 0; i < 2; i++) {
+    vec2 v = p - uSize * (i == 0 ? vec2(.1, .85) : vec2(.92, .12));
+    rh = max(rh, gridLine(atan(v.y, v.x) / 6.2832 * 32., .7) * smoothstep(6., 40., length(v)));
+  }
+  sea = mix(sea, vec3(.42, .44, .43), rh * .2);
+  sea = mix(sea, sea * vec3(.72, .76, .8), uDark);
+  // ---- land: flat watercolour in the state's colour, deeper and more saturated at the national border and the coast
+  vec4 w = inMap ? washAt(p) : vec4(0);
+  float nd = D.b * 8.;      // distance to another nation's land (map px)
+  float bd = D.a * 12.;     // distance to the nearest state edge (map px)
+  uint idc = idAt(ivec2(floor(p)));
+  vec3 base = paper * vec3(1., .99, .96);
+  float a = clamp(w.a * uWash, 0., 1.);
+  vec3 nc = w.rgb;
+  if (inMap && idc > 0u) {
+    vec4 fl = texelFetch(tPal, ivec2(int(idc) - 1, 1), 0);
+    int pat = int(fl.r * 255. + .5);
+    if (pat == 1 && fract((p.x + p.y) / 3.) < .3) { nc = mix(nc, vec3(1), .55); a = max(a, .85); }
+    if (pat == 2 && length(fract(p / 3.) - .5) < .17) { nc = mix(nc, vec3(1), .6); a = max(a, .9); }
+  }
+  vec3 lc = mix(base, nc * (.92 + .2 * fbm(p / 24. + 5.)), a * mix(1., .88, uPaint));
+  lc *= 1. + (fbm(p * .8) - .5) * .035 * uPaint;
+  float rim = (1. - smoothstep(.0, 3.2, min(nd, sd))) * a * uPaint;
+  lc = mix(lc, nc * .7, rim * .62);
+  lc = mix(lc, nc * .5, (1. - smoothstep(.0, .55, nd)) * a * .45 * uPaint);
+  lc = mix(lc, vec3(lum(lc)) * vec3(.9, .9, .86), uDark * .75);   // market map: grey paper
+  // ---- painted mountains: small sketched peaks in the land's own colour, lit from the left, fading at their foot
+  if (sd > 3.5) {
+    vec2 mc = p / 13., ci = floor(mc);
+    for (int oy = -1; oy <= 1; oy++) for (int ox = -1; ox <= 1; ox++) {
+      vec2 cell = ci + vec2(ox, oy);
+      float r1 = hash(cell), r2 = hash(cell + 31.7), r3 = hash(cell + 77.1);
+      vec2 c = cell + .5 + (vec2(r1, r2) - .5) * .7;
+      float hc = hAt(c * 13.);
+      if (r3 > smoothstep(.6, .78, hc) * .6) continue;
+      float sz = .6 + .3 * r2 + .3 * smoothstep(.75, .92, hc);
+      vec2 q = (mc - c) / sz;
+      float fq = max(fwidth(q.x), 1e-3);
+      // a main peak and a lower one in front, to one side (ranges, not single cones)
+      vec2 o2 = vec2(r1 < .5 ? -.42 : .42, .2);
+      for (int k = 0; k < 2; k++) {
+        vec3 pk = k == 0 ? peak(q, (r1 - .5) * .35, fq) : peak((q - o2) / .62, (r2 - .5) * .35, fq / .62);
+        if (pk.x <= 0.) continue;
+        vec3 face = mix(lc * 1.05 + .02, lc * .76, pk.y);
+        lc = mix(lc, mix(face, lc * .55, pk.z * .32), pk.x);
+      }
     }
+  }
+  vec3 col = mix(sea, lc, landM);
+  if (inMap) {
     // selected state (V3 ref 1): solid teal fill, a lighter inner rim, a darker edge
-    if (uSel >= 0 && idc == uint(uSel + 1) && h > 0.) {
+    if (uSel >= 0 && idc == uint(uSel + 1) && landM > .5) {
       col = mix(col, vec3(.13, .42, .42) * (.75 + .5 * lum(col)), .72);
       col = mix(col, vec3(.45, .74, .70), (1. - smoothstep(.8, 3.2, bd)) * smoothstep(.0, .9, bd) * .55);
       col = mix(col, vec3(.05, .17, .18), (1. - smoothstep(.0, .9, bd)) * .8);
     }
     vec4 L = texture(tLines, uv);
     col = col * (1. - L.a) + L.rgb;
-    // hover (V3 refs 2, 5): a soft light glow band traced along the state's outline, inside and just outside
-    if (uHover >= 0 && h > 0.) {
+    // hover (V3 refs 2, 5): a soft white glow band traced along the state's outline, inside and just outside
+    if (uHover >= 0 && landM > .5) {
       uint hid = uint(uHover + 1);
       float g = 0.;
       if (idc == hid) g = 1. - smoothstep(.0, 5.5, bd);
@@ -192,9 +221,9 @@ void main(){
         g = near * (1. - smoothstep(.0, 3.5, bd));
       }
       g *= .75 + .5 * fbm(p / 2.2 + uTime * .05);
-      col = mix(col, vec3(1., .99, .94), clamp(g, 0., 1.) * .7);
+      col = mix(col, vec3(1., .99, .96), clamp(g, 0., 1.) * .7);
     }
-    // names painted on the paper; fills are alpha-tested so they stay sharp when close
+    // names printed on the map: soft grey ink, a little see-through (pale on the dark market map)
     vec4 lt = texture(tLab, uv);
     vec2 tdx = fwidth(uv * vec2(textureSize(tLab, 0)));
     float soft = smoothstep(.6, 1.4, max(tdx.x, tdx.y));
@@ -202,17 +231,13 @@ void main(){
     float sf = mix(smoothstep(.5 - fw, .5 + fw, lt.r), lt.r, soft);
     float fwb = max(fwidth(lt.b), 1e-3);
     float nf = mix(smoothstep(.5 - fwb, .5 + fwb, lt.b), lt.b, soft);
-    float nHalo = texture(tLab, uv, 2.5).b;
-    // ink names on the paper map (dark, a little see-through, a pale paper halo); pale names on the dark market map
-    vec3 ink = vec3(.17, .12, .08), pale = vec3(.94, .93, .89);
-    col = mix(col, mix(paper, vec3(.05, .04, .03), uLabLight), lt.g * mix(.3, .42, uLabLight) * uStateLab);
-    col = mix(col, mix(ink, pale, uLabLight), sf * mix(.74, .95, uLabLight) * uStateLab);
-    col = mix(col, mix(paper, vec3(.06, .05, .04), uLabLight), clamp(nHalo * 1.6, 0., 1.) * mix(.22, .45, uLabLight) * uNatLab);
-    col = mix(col, mix(ink, pale, uLabLight), nf * mix(.6, .95, uLabLight) * uNatLab);
+    vec3 ink = vec3(.21, .2, .18), pale = vec3(.94, .93, .89);
+    col = mix(col, vec3(.05, .04, .03), lt.g * .42 * uLabLight * uStateLab);
+    col = mix(col, mix(ink, pale, uLabLight), sf * mix(.7, .95, uLabLight) * uStateLab);
+    col = mix(col, mix(ink, pale, uLabLight), nf * mix(.72, .95, uLabLight) * uNatLab);
   }
-  // vignette: the sheet darkens a little toward the screen edges
   vec2 sv = gl_FragCoord.xy / uVp - .5;
-  col *= 1. - smoothstep(.35, .85, length(sv * vec2(1., .85))) * .22;
+  col *= 1. - smoothstep(.4, .9, length(sv * vec2(1., .85))) * .14;
   o = vec4(col, 1.);
 }`;
 
@@ -223,7 +248,7 @@ function compile(gl, type, src) {
   return s;
 }
 
-export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land, bdist }) {
+export function createGlobe(canvas, { W, H, hg, sid, land, bdist, coast }) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   const prog = gl.createProgram();
@@ -269,8 +294,8 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land, bdist }) 
   const tH = tex(0, () => { params(gl.LINEAR, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, W, H, 0, gl.RED, gl.FLOAT, hg); });
   const dBytes = new Uint8Array(W * H * 4);
   for (let i = 0; i < W * H; i++) {
-    dBytes[4 * i] = Math.max(0, Math.min(255, mo[i] * 255));
-    dBytes[4 * i + 1] = Math.max(0, Math.min(255, (forest?.[i] ?? 0) * 255));
+    const sd = sid[i] >= 0 ? (coast?.[i] ?? 15) + 0.5 : -((coast?.[i] ?? 15) + 0.5);     // signed coast distance, + on land
+    dBytes[4 * i] = Math.max(0, Math.min(255, Math.round((0.5 + sd / 32) * 255)));
     dBytes[4 * i + 2] = 255; dBytes[4 * i + 3] = bdist ? Math.max(0, Math.min(255, (bdist[i] / 12) * 255)) : 255;
   }
   const tD = tex(1, () => { params(gl.LINEAR, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, dBytes); });
