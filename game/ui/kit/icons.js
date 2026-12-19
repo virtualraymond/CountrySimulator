@@ -150,6 +150,10 @@ const VECTOR = [
 ];
 /** game id -> the vector file that draws it (tools/art/vector_icons.py ALIAS). */
 const VECTOR_ALIAS = { money: 'coin', treasury: 'coin', market: 'crate', trade: 'scales', laws: 'scroll', map: 'globe', state: 'capitol', building: 'factory', tech: 'bulb', rp: 'bulb', log: 'book', gazette: 'newspaper', paths: 'signpost', verdict: 'laurel', grain: 'wheat', save: 'scroll' };
+/** Every good (data/tables/goods.json) has a vector g-<good>.svg for row and chip sizes; at BIG px and up a good keeps
+// its painting where one exists (its own page header, the good card). */
+const VECTOR_GOODS = ['grain', 'potatoes', 'fish', 'meat', 'canned', 'timber', 'cotton', 'wool', 'iron', 'copper', 'sulphur', 'rubber', 'gold', 'silver', 'coal', 'oil', 'lampoil', 'electricity', 'towngas', 'steel', 'tools', 'machinery', 'fertilizer', 'explosives', 'bricks', 'cement', 'glass', 'paper', 'ships', 'cloth', 'clothes', 'furniture', 'sugar', 'tea', 'coffee', 'tobacco', 'liquor', 'wine', 'silk', 'spices', 'porcelain', 'finefurniture', 'bicycles', 'appliances', 'autos', 'arms', 'ordnance', 'munitions', 'warships', 'engines', 'luxury_furniture', 'groceries', 'telephones', 'fabric', 'clippers', 'steamers'];
+const BIG = 32;
 
 /** line-drawn id -> painted screen icon of the same object (null: only its own ui-ic-<id> painting, when made). */
 const PAINTED = {
@@ -189,6 +193,8 @@ export async function loadArt(manifestUrl) {
   }
   for (const id of VECTOR) ART.set(id, { sizes: [[512, `${artBase}vector/${id}.svg`]] });
   for (const [id, f] of Object.entries(VECTOR_ALIAS)) ART.set(id, ART.get(f));
+  for (const g of VECTOR_GOODS) ART.set(`g-${g}`, { sizes: ART.get(`g-${g}`)?.sizes ?? [], vec: `${artBase}vector/g-${g}.svg` });
+  ART.set('g-sulfur', ART.get('g-sulphur'));
   // Resolve the long simulation IDs everywhere, including state rows and tech unlocks.
   // Each building type's own still-life icon (bi-<type>, art/bicons) first, else the nearest shared painting.
   for (const [type, painting] of Object.entries(BUILDING_ART)) {
@@ -224,6 +230,7 @@ export function icon(id, { size = 16, label = null } = {}) {
   const st = `width:${size}px;height:${size}px`;
   if (tier === 'art') {
     const a = ART.get(id);
+    if (a.vec && (size < BIG || !a.sizes.length)) return `<img class="ic ic-art" role="img" alt="${aria}" aria-label="${aria}" data-ic="${esc(id)}" style="${st}" src="${esc(a.vec)}">`;
     const x1 = pick(a.sizes, size), x2 = pick(a.sizes, size * 2);
     return `<img class="ic ic-art" role="img" alt="${aria}" aria-label="${aria}" data-ic="${esc(id)}" style="${st}" src="${esc(x1)}"${x2 !== x1 ? ` srcset="${esc(x1)} 1x, ${esc(x2)} 2x"` : ''}>`;
   }

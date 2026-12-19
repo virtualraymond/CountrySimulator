@@ -1,7 +1,7 @@
 """Small UI icons as hand-drawn vectors in the gold-coin house style (design: ai-and-ui.md, icons): thick shapes,
 a dark rim, bright metallic or painted light from the upper left. Drawn on a 32 x 32 grid for 14-32 px use.
-Writes art/vector/<id>.svg (coin.svg is hand-tuned and left alone); ui/kit/icons.js lists the ids in VECTOR and
-VECTOR_ALIAS. Usage: python tools/art/vector_icons.py"""
+Writes art/vector/<id>.svg and g-<good>.svg (coin.svg is hand-tuned and left alone); ui/kit/icons.js lists the ids in VECTOR,
+VECTOR_ALIAS and VECTOR_GOODS. Usage: python tools/art/vector_icons.py"""
 import math, os, re
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'art', 'vector')
@@ -44,6 +44,24 @@ GRAD = {
     'wicker': lin([(0, '#f2cc86'), (.5, '#c08a44'), (1, '#6a4418')]),
     'linen': lin([(0, '#ffffff'), (.6, '#ece4d4'), (1, '#a89c86')]),
     'glass': rad([(0, '#ffffff'), (.35, '#fff2a0'), (.8, '#f6c23a'), (1, '#c07a10')], .45, .4, .7),
+    # goods
+    'copper': lin([(0, '#ffd6a8'), (.4, '#e47c40'), (1, '#7a3414')]),
+    'coal': lin([(0, '#8a909a'), (.35, '#3a3e46'), (1, '#0c0d10')]),
+    'tar': lin([(0, '#a08060'), (.35, '#4a3018'), (1, '#140a04')]),
+    'sulph': lin([(0, '#fffcc0'), (.45, '#f2da2c'), (1, '#9a8008')]),
+    'rust': lin([(0, '#f0a07a'), (.45, '#a8502c'), (1, '#4a1c0a')]),
+    'brick': lin([(0, '#ffb088'), (.45, '#cc5a32'), (1, '#621e0a')]),
+    'indigo': lin([(0, '#b0bcff'), (.45, '#3e4cae'), (1, '#161a52')]),
+    'rose': lin([(0, '#ffd0e2'), (.45, '#d4548e'), (1, '#6e1a40')]),
+    'claret': lin([(0, '#f08aa4'), (.45, '#961c3e'), (1, '#3a0614')]),
+    'mahog': lin([(0, '#f0a080'), (.45, '#9a3420'), (1, '#3e0e06')]),
+    'steel': lin([(0, '#e2eefa'), (.45, '#6c8aaa'), (1, '#20324a')]),
+    'aqua': lin([(0, '#f4ffff'), (.4, '#9ee4ee'), (1, '#2e86a0')]),
+    'conc': lin([(0, '#fafaf6'), (.5, '#c8c6be'), (1, '#6e6c64')]),
+    'spice': lin([(0, '#ffd88a'), (.45, '#f2721a'), (1, '#8a2608')]),
+    'silverS': lin([(0, '#566676'), (.35, '#eef4fa'), (.6, '#b4c2d0'), (1, '#46525e')], 1, 0),
+    'spark': rad([(0, '#ffffff'), (.45, '#cdeeff'), (1, '#3a7ac4')], .4, .3, .9),
+    'gasF': rad([(0, '#ffffff'), (.35, '#bff6ee'), (.75, '#3ab2c4'), (1, '#1a5a7a')], .5, .75, .8),
 }
 
 
@@ -286,16 +304,243 @@ ALIAS = {'money': 'coin', 'treasury': 'coin', 'market': 'crate', 'trade': 'scale
          'paths': 'signpost', 'verdict': 'laurel', 'grain': 'wheat', 'save': 'scroll'}
 
 
+def coins(side, face, rim):
+    out = ''.join(f'<path d="M{x} {y}a12.2 4.9 0 0 0 24.4 0v4.2a12.2 4.9 0 0 1-24.4 0z" fill="url(#{side})"/>'
+                  for x, y in ((3.4, 23.2), (4.4, 19), (3.6, 14.8), (3.9, 10.6)))
+    return (out + f'<ellipse cx="16.1" cy="10.6" rx="12.2" ry="4.9" fill="url(#{face})"/>'
+            f'<ellipse cx="16.1" cy="10.7" rx="8.6" ry="3.2" fill="none" stroke="{rim}" stroke-width=".8"/>'
+            '<path d="M8.6 9.4c2.4-1.6 7.6-2.2 11.4-1.1" fill="none" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round" opacity=".9"/>')
+
+
+def sack(fill):
+    return (f'<path d="M8.5 11C4.5 16 4 24 6.5 29.5h19C28 24 27.5 16 23.5 11z" fill="url(#{fill})"/>'
+            f'<path d="M11 11.5 9.5 6.5h13l-1.5 5z" fill="url(#{fill})"/><rect x="9.5" y="10" width="13" height="2.6" rx="1" fill="url(#leather)"/>')
+
+
+def sailship():
+    return ('<path d="M14.5 3v18M24.5 7v14" stroke="#5e3412" stroke-width="1.8" fill="none"/>'
+            '<path d="M13.6 5C9 8.5 6.6 13 6.2 19.5h7.4z" fill="url(#linen)"/><path d="M15.4 4c4 3 5.6 8.5 5 15.5h-5z" fill="url(#linen)"/>'
+            '<path d="M25.4 8c3 3 4 7 3.4 11.5h-3.4z" fill="url(#linen)"/>'
+            '<path d="M2 20h28l-4.5 7H7z" fill="url(#wood)"/><path d="M4.4 22.6h23.6" stroke="#f6d09a" stroke-width="1.1" fill="none"/>'
+            '<path d="M1 29.5c2.5-1.6 4.5-1.6 7 0s4.5 1.6 7 0 4.5-1.6 7 0 4.5 1.6 7 0" stroke="#3a86b8" stroke-width="2" fill="none" stroke-linecap="round"/>')
+
+
+def folded(fill):
+    return ''.join(f'<rect x="{x}" y="{y}" width="24" height="7" rx="3.4" fill="url(#{fill})"/>'
+                   f'<path d="M{x + 3} {y + 2.2}h15" stroke="#ffffff" stroke-width="1.1" opacity=".55" stroke-linecap="round" fill="none"/>'
+                   for x, y in ((5, 21.5), (3, 14.5), (5.5, 7.5)))
+
+
+def cabinet():
+    return ('<path d="M4.5 8.5h23L25 4H7z" fill="url(#mahog)"/><circle cx="16" cy="4" r="2" fill="url(#gold)"/>'
+            '<rect x="6" y="8.5" width="20" height="18" fill="url(#mahog)"/>'
+            '<rect x="8.4" y="11" width="6.8" height="13" rx="1" fill="url(#mahog)" stroke-width=".8"/><rect x="16.8" y="11" width="6.8" height="13" rx="1" fill="url(#mahog)" stroke-width=".8"/>'
+            '<circle cx="14" cy="17.5" r="1.1" fill="url(#gold)" stroke-width=".6"/><circle cx="18" cy="17.5" r="1.1" fill="url(#gold)" stroke-width=".6"/>'
+            '<path d="M7 26.5v3.5M25 26.5v3.5" stroke-width="2.6" stroke-linecap="round"/><path d="M7 26.5v3.5M25 26.5v3.5" stroke="#9a3420" stroke-width="1.2"/>')
+
+
+def gearbody(cx, cy, r1, r2, n, fill, hole):
+    return gear(cx, cy, r1, r2, n, fill) + f'<circle cx="{cx}" cy="{cy}" r="{hole}" fill="#2a1a06" stroke="none"/>'
+
+
+# goods: art/vector/g-<id>.svg, one per good in data/tables/goods.json (its `icon` field names the object drawn)
+GOODS = {
+    'grain': wheat(),
+    'potatoes': '<path d="M13 13c0-5 4-9 9.5-8.5S30 9 29 14s-4.5 7.5-8.5 7.5-7.5-3-7.5-8.5z" fill="url(#earth)"/>'
+                '<path d="M2.5 21.5c-.5-5.5 4-9.5 9.5-9.5s10 3 9.5 8.5-5 9-10.5 9-8-3-8.5-8z" fill="url(#earth)"/>'
+                + ''.join(f'<circle cx="{x}" cy="{y}" r="1" fill="#3a200a" stroke="none"/>' for x, y in ((8, 19), (14, 23), (11, 26), (20, 9), (25, 13)))
+                + '<path d="M5.5 18.5c1-2.4 3-3.8 5.5-4" stroke="#f0c898" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".8"/>',
+    'fish': '<path d="M2 16C6 9.5 13 8 20 11.5L28.5 5.5v21L20 20.5C13 24 6 22.5 2 16z" fill="url(#sea)"/>'
+            '<path d="M12.5 11.2c1.6 3 1.6 6.6 0 9.6" stroke-width="1.1" fill="none"/><circle cx="7.6" cy="14.6" r="1.6" fill="#2a1a06" stroke="none"/>'
+            '<path d="M6 12.6c3-2.4 7-3.3 11-2.3" stroke="#e6f6ff" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".85"/>',
+    'meat': '<path d="M19 13 26 6" stroke-width="5.6" stroke-linecap="round"/><path d="M19 13 26 6" stroke="#fffbf2" stroke-width="3.4" stroke-linecap="round"/>'
+            '<circle cx="25.5" cy="3.6" r="2.6" fill="url(#linen)"/><circle cx="28.4" cy="6.5" r="2.6" fill="url(#linen)"/>'
+            '<path d="M3.5 21c-1-7.5 5-13 11.5-13 4.5 0 7.5 3 7.5 6.5 0 8-8 16-14 15-3.4-.6-4.6-4.4-5-8.5z" fill="url(#red)"/>'
+            '<path d="M7 20c0-5 4-8.5 8.5-8.5" stroke="#ffd8cc" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".75"/>',
+    'canned': '<path d="M7 8v17c0 2 4 3.6 9 3.6s9-1.6 9-3.6V8" fill="url(#iron)"/>'
+              '<path d="M7 13v8c0 2 4 3.6 9 3.6s9-1.6 9-3.6v-8c0 2-4 3.6-9 3.6S7 15 7 13z" fill="url(#red)"/>'
+              '<ellipse cx="16" cy="8" rx="9" ry="3.6" fill="url(#iron)"/><ellipse cx="16" cy="8" rx="6.4" ry="2.2" fill="none" stroke="#6a7682" stroke-width=".8"/>'
+              '<path d="M9.6 11.5v11" stroke="#ffffff" stroke-width="1.3" opacity=".6" stroke-linecap="round"/>',
+    'timber': '<path d="M13 22h15a4 4 0 0 0 0-8H13z" fill="url(#woodS)" transform="translate(0 -7)"/>'
+              '<path d="M11 9.5h16a5.5 6.5 0 0 1 0 13H11z" fill="url(#woodS)"/>'
+              '<ellipse cx="11" cy="16" rx="7.5" ry="8.5" fill="url(#wicker)"/>'
+              '<ellipse cx="11" cy="16" rx="4.8" ry="5.6" fill="none" stroke="#a8703a" stroke-width=".9"/><ellipse cx="11" cy="16" rx="2.2" ry="2.6" fill="none" stroke="#a8703a" stroke-width=".9"/>'
+              '<path d="M4 29.5h26" stroke="#6aa83a" stroke-width="2.4"/>',
+    'cotton': '<path d="M16 30v-9" stroke="#5e3412" stroke-width="2"/>'
+              '<path d="M16 22 8.5 26l2-6.5zM16 22l7.5 4-2-6.5z" fill="url(#green)"/>'
+              + ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="url(#linen)"/>' for x, y, r in ((9.5, 13.5, 6.2), (22.5, 13.5, 6.2), (16, 8.5, 6.4), (16, 17.5, 6.4))),
+    'wool': '<path d="M24 25c3 1 5 3 6 5" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M24 25c3 1 5 3 6 5" stroke="#e4cfa0" stroke-width="1.2" fill="none" stroke-linecap="round"/>'
+            '<circle cx="15" cy="16" r="12" fill="url(#parch)"/>'
+            '<path d="M5 12c6-3 14-2 20 3M4.5 18c7-2 15 0 20.5 5M9 6c2 6 2 14-1 20M17 4.5c3 6 4 14 1 22.5" stroke="#a88a58" stroke-width="1.1" fill="none"/>',
+    'iron': '<path d="M3.5 22l3-9.5 7.5-6 8.5 2 6.5 7.5-1.5 8-8.5 4.5-10-1z" fill="url(#rust)"/>'
+            '<path d="M6.5 12.5l7.5-6 2.5 7.5z" fill="#f0a07a" opacity=".7"/><path d="M16.5 14 28.5 16" stroke-width=".8" fill="none"/>'
+            '<path d="M16.5 14l-3 14.5" stroke-width=".8" fill="none"/>'
+            + ''.join(f'<circle cx="{x}" cy="{y}" r="1.2" fill="#dfe6ee" stroke="none"/>' for x, y in ((10, 18), (21, 20), (19, 11))),
+    'copper': '<path d="M3 26.5h26l-4.5-10.5h-17z" fill="url(#copper)"/><path d="M7.5 16h17l-2.5-5.5H10z" fill="url(#copper)"/>'
+              '<path d="M3 26.5l2-4.8h4l-1.2 4.8z" fill="#5ac2a2" stroke="none"/><path d="M24.5 16l1.6 3.6H22z" fill="#5ac2a2" stroke="none"/>'
+              '<path d="M11 13.2h9" stroke="#fff0dc" stroke-width="1.2" opacity=".85" stroke-linecap="round"/>',
+    'sulphur': '<path d="M3 29.5c1-3 4-4.5 13-4.5s12 1.5 13 4.5z" fill="url(#earth)"/>'
+               '<g transform="rotate(-28 9 26)"><path d="M9 27l-3-3V12l3-4.5 3 4.5v12z" fill="url(#sulph)"/><path d="M9 7.5V27" stroke-width=".7"/></g>'
+               '<g transform="rotate(26 23 26)"><path d="M23 27l-3-3V13l3-4.5 3 4.5v11z" fill="url(#sulph)"/><path d="M23 8.5V27" stroke-width=".7"/></g>'
+               '<path d="M16 28l-4-4V8l4-6 4 6v16z" fill="url(#sulph)"/><path d="M16 2v26" stroke-width=".8"/>'
+               '<path d="M13.6 9v13" stroke="#ffffff" stroke-width="1.2" opacity=".75" stroke-linecap="round"/>',
+    'rubber': '<rect x="5" y="9" width="9" height="21" fill="url(#woodS)"/>'
+              '<ellipse cx="9.5" cy="7" rx="8" ry="5.5" fill="url(#green)"/><ellipse cx="6" cy="4.5" rx="3" ry="2" fill="#c8f598" stroke="none" opacity=".6"/>'
+              '<path d="M5 15.5l9 4" stroke-width="1.6" fill="none"/>'
+              '<path d="M13.5 19.5c3.5.4 5 2 5 6" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M13.5 19.5c3.5.4 5 2 5 6" stroke="#fffbf2" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
+              '<path d="M15 24.5h15l-2 6H17z" fill="url(#wicker)"/><ellipse cx="22.5" cy="24.5" rx="7.5" ry="1.8" fill="url(#linen)"/>',
+    'gold': ICONS['gold'],
+    'silver': coins('silverS', 'silver', '#7a8aa0'),
+    'coal': '<path d="M2.5 27l2-8 6-3 6 3 1 7-5 3z" fill="url(#coal)"/><path d="M14 23l2-9 7-4 6 4 .5 9-6 5z" fill="url(#coal)"/>'
+            '<path d="M8 12l3-7 6-1 4 5-2 5-7 2z" fill="url(#coal)"/>'
+            '<path d="M5 19.5 10.5 16.5M16.5 14l6.5-3.6M11 5.2l5.6-1" stroke="#c4cad4" stroke-width="1.2" fill="none" stroke-linecap="round"/>',
+    'oil': '<path d="M16 2c5 7.5 10.5 12.5 10.5 18.5a10.5 10.5 0 0 1-21 0C5.5 14.5 11 9.5 16 2z" fill="url(#tar)"/>'
+           '<path d="M9.5 19.5c0-3 1.6-6 4-8.6" stroke="#e0ccb0" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".85"/>'
+           '<ellipse cx="11.5" cy="23.5" rx="1.6" ry="2" fill="#e0ccb0" stroke="none" opacity=".6"/>',
+    'lampoil': '<path d="M12.5 17c-1.2-3.5-1.2-8 .5-12h6c1.7 4 1.7 8.5.5 12z" fill="#e6f6ff" opacity=".85"/>'
+               '<path d="M16 7.5c1.8 2.4 2.6 4 2.6 5.6a2.6 2.6 0 0 1-5.2 0c0-1.6.8-3.2 2.6-5.6z" fill="url(#fire)" stroke-width=".7"/>'
+               '<ellipse cx="16" cy="20.5" rx="8" ry="4.6" fill="url(#gold)"/><path d="M8.5 29h15l-2-5.5h-11z" fill="url(#gold)"/>'
+               '<path d="M24 19c3.6-1 4.6 3.6 1.4 5" stroke-width="2.6" fill="none"/><path d="M24 19c3.6-1 4.6 3.6 1.4 5" stroke="#f6b62a" stroke-width="1.2" fill="none"/>'
+               '<path d="M10.5 19c1.2-1.4 3-2 5-2" stroke="#fffbe6" stroke-width="1.2" fill="none" stroke-linecap="round"/>',
+    'electricity': '<path d="M19.5 1.5 5.5 18.5h8.5L10.5 30.5 26.5 12.5h-8.5z" fill="url(#spark)" stroke-width="1.2"/>'
+                   '<path d="M17.4 5.4 9.6 15.2" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" fill="none"/>',
+    'towngas': '<path d="M16 2.5c4.5 6 8.5 9.5 8.5 15a8.5 8.5 0 0 1-17 0c0-5.5 4-9 8.5-15z" fill="url(#gasF)"/>'
+               '<path d="M16 12c2 2.6 3.5 4 3.5 6.4a3.5 3.5 0 0 1-7 0c0-2.4 1.5-3.8 3.5-6.4z" fill="#ffffff" stroke="none"/>'
+               '<rect x="12" y="24" width="8" height="3.4" rx=".8" fill="url(#gold)"/><rect x="14" y="27.4" width="4" height="3" fill="url(#iron)"/>',
+    'steel': '<path d="M9 6h20v4H9zM9 20h20v4H9z" fill="url(#steel)"/><path d="M9 10h20v10H9z" fill="#3a4e66"/>'
+             '<path d="M3 6h10v4H9.6v10H13v4H3v-4h3.4V10H3z" fill="url(#steel)"/>'
+             '<path d="M11 7.6h16" stroke="#f0f6ff" stroke-width="1.1" opacity=".8" stroke-linecap="round"/>',
+    'tools': '<g transform="rotate(-45 16 16)"><rect x="13.2" y="11" width="5.6" height="19.5" rx="2.8" fill="url(#woodS)"/>'
+             '<path d="M9 1.5h14v10h-4.6V6.5h-4.8v5H9z" fill="url(#iron)"/><rect x="11" y="10" width="10" height="3.6" fill="url(#iron)"/></g>'
+             '<g transform="rotate(45 16 16)"><rect x="14" y="10" width="4" height="21" rx="1.5" fill="url(#woodS)"/><rect x="7.5" y="3" width="17" height="7.5" rx="1.2" fill="url(#iron)"/></g>',
+    'machinery': gearbody(13, 13, 8.5, 11.5, 8, 'url(#iron)', 3.2) + gearbody(24.5, 24.5, 4.6, 7, 6, 'url(#gold)', 1.8),
+    'engines': '<rect x="14" y="4" width="14" height="19" rx="1.5" fill="url(#iron)"/>'
+               '<path d="M14 8.5h14M14 12.5h14M14 16.5h14" stroke-width=".9"/><rect x="18.5" y="1.5" width="5" height="3" fill="url(#ironD)"/>'
+               '<circle cx="11" cy="20" r="9.5" fill="url(#ironD)"/><circle cx="11" cy="20" r="6.5" fill="none" stroke="#8a949e" stroke-width="1.2"/>'
+               '<path d="M11 13.5v13M4.5 20h13" stroke="#8a949e" stroke-width="1.4"/><circle cx="11" cy="20" r="2.6" fill="url(#gold)"/>',
+    'fertilizer': sack('wicker') + '<path d="M16 6.5V1.8" stroke="#2e5a18" stroke-width="1.6"/>'
+                  '<path d="M16 3.5C13 .5 9.5 1 8.5 2.5c2 2 5 2.5 7.5 1zM16 3.5c3-3 6.5-2.5 7.5-1-2 2-5 2.5-7.5 1z" fill="url(#green)" stroke-width=".8"/>'
+                  '<path d="M11 19.5c2-2 4-1 5 0s3 2 5 0" stroke="#6a4418" stroke-width="1.2" fill="none"/>',
+    'explosives': '<path d="M16 9.5c0-4 2-6 6-6" stroke-width="1.6" fill="none"/>'
+                  '<path d="M22 .8l1 1.8 2-.4-1 1.8 1.4 1.4-2-.1L22.5 7l-.8-1.8-2 .2 1.2-1.6-1.2-1.6 2 .2z" fill="url(#amber)" stroke-width=".6"/>'
+                  + ''.join(f'<rect x="{x}" y="9.5" width="7.4" height="20" rx="2.2" fill="url(#red)"/>' for x in (5.5, 12.3, 19.1))
+                  + '<rect x="4.5" y="17.5" width="23" height="4" fill="url(#gold)"/>'
+                  '<path d="M7.6 11.5v4M14.4 11.5v4M21.2 11.5v4" stroke="#ffc0b0" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>',
+    'bricks': ''.join(f'<rect x="{x}" y="{y}" width="{w}" height="6.6" rx="1" fill="url(#brick)"/><path d="M{x + 1.6} {y + 1.6}h{w - 4}" stroke="#ffd0b8" stroke-width="1" opacity=".75" stroke-linecap="round"/>'
+                      for x, y, w in ((2, 23, 13.5), (16.5, 23, 13.5), (2, 15.5, 6.5), (9.5, 15.5, 13.5), (23.5, 15.5, 6.5), (9.5, 8, 13.5))),
+    'cement': sack('conc') + '<path d="M11 19h8" stroke="#8e8c84" stroke-width="1.6" stroke-linecap="round"/>'
+              '<path d="M18.5 20.5 29 24l-5 6.5z" fill="url(#iron)"/><path d="M18.5 20.5 13.5 16" stroke-width="3" stroke-linecap="round"/>'
+              '<path d="M18.5 20.5 13.5 16" stroke="#c0803a" stroke-width="1.6" stroke-linecap="round"/>',
+    'glass': '<rect x="3.5" y="3.5" width="25" height="25" rx="1.5" fill="url(#wood)"/>'
+             + ''.join(f'<rect x="{x}" y="{y}" width="9.2" height="9.2" fill="url(#aqua)" stroke-width=".8"/>' for x in (6, 16.8) for y in (6, 16.8))
+             + '<path d="M8 13l4-4.5M18.8 13l4-4.5M8 23.8l4-4.5M18.8 23.8l4-4.5" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round"/>',
+    'paper': '<path d="M3 15v7.5l13 6.5v-7.5zM16 21.5V29l13-6.5V15z" fill="url(#stone)"/>'
+             '<path d="M4 17.4l12 6 12-6M4 19.8l12 6 12-6" stroke="#9c8c6c" stroke-width=".7" fill="none"/>'
+             '<path d="M3 15 16 8.5 29 15 16 21.5z" fill="url(#parch)"/>'
+             '<path d="M10.5 14.5l7-3.5M13 16l7-3.5M15.5 17.5l5-2.5" stroke="#b49a6a" stroke-width=".9" stroke-linecap="round"/>',
+    'ships': sailship(),
+    'cloth': folded('indigo'),
+    'clothes': '<path d="M16 2.5a2.4 2.4 0 1 1 2.4 2.4c-1.2 0-2.4.8-2.4 2.4" stroke-width="1.8" fill="none"/>'
+               '<path d="M16 7 5 11.5l-2.5 9 4 1L8 17v12.5h16V17l1.5 4.5 4-1-2.5-9z" fill="url(#red)"/>'
+               '<path d="M12 9l4 7.5 4-7.5M16 16.5v13" stroke-width="1.1" fill="none"/>'
+               '<circle cx="14.4" cy="20.5" r="1" fill="url(#gold)" stroke-width=".5"/><circle cx="14.4" cy="25" r="1" fill="url(#gold)" stroke-width=".5"/>'
+               '<path d="M6.4 13.5l-1.6 5.5" stroke="#ffc0b0" stroke-width="1.1" opacity=".7" stroke-linecap="round"/>',
+    'furniture': '<rect x="9" y="2.5" width="14" height="14.5" rx="1.5" fill="url(#woodS)"/>'
+                 '<path d="M13.5 5.5v9M18.5 5.5v9" stroke-width="1.1"/>'
+                 '<path d="M8 25.5V30M24 25.5V30" stroke-width="3.2" stroke-linecap="round"/><path d="M8 25.5V30M24 25.5V30" stroke="#b8732e" stroke-width="1.6"/>'
+                 '<path d="M6 17h20l-1.5 4.5h-17z" fill="url(#wood)"/><rect x="7" y="21.5" width="18" height="4" fill="url(#woodS)"/>',
+    'sugar': '<path d="M16 2c-4 8-8 16-8 22h16c0-6-4-14-8-22z" fill="url(#linen)"/>'
+             '<path d="M8 20h16v7.6c0 1-3.6 2-8 2s-8-1-8-2z" fill="url(#blue)"/>'
+             '<path d="M13.6 8c-1.6 3.6-2.8 7-3.2 10" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>',
+    'tea': '<ellipse cx="15" cy="27" rx="13" ry="3.2" fill="url(#linen)"/>'
+           '<path d="M24 16c4.5-1.5 5.5 5 .5 6" stroke-width="3" fill="none"/><path d="M24 16c4.5-1.5 5.5 5 .5 6" stroke="#ece4d4" stroke-width="1.4" fill="none"/>'
+           '<path d="M5 14h20c0 7-4 12-10 12S5 21 5 14z" fill="url(#linen)"/><path d="M6 17.5h18" stroke="#52ac32" stroke-width="1.8"/>'
+           '<path d="M13 11C12 5 16 1.5 23.5 2c0 6-4 9.5-10.5 9z" fill="url(#green)"/><path d="M13.5 10.5 21 4" stroke="#c8f598" stroke-width=".9"/>',
+    'coffee': ''.join(f'<g transform="rotate({r} {x} {y})"><ellipse cx="{x}" cy="{y}" rx="6.6" ry="9.4" fill="url(#leather)"/>'
+                      f'<path d="M{x} {y - 9}c-2.6 3.6 2.6 6.6 0 9s2.6 5.4 0 9" stroke-width="1.4" fill="none"/></g>'
+                      for x, y, r in ((10.5, 12.5, -25), (21.5, 19.5, 30)))
+              + '<path d="M17 13.5c.4-1.8 1.6-3 3.2-3.4" stroke="#f0c090" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".8"/>',
+    'tobacco': '<path d="M4 30C2 16 9 4 27 2c1 15-8 26-23 28z" fill="url(#wicker)"/><path d="M4 30 22 8M10 23l-1-7M15 17.5h6" stroke="#6a4418" stroke-width="1.1" fill="none"/>'
+               '<path d="M11 21.5h12l-1 7.5h-10z" fill="url(#wood)"/><path d="M23 23.5l7-3.5" stroke-width="3.2" stroke-linecap="round"/>'
+               '<path d="M23 23.5l7-3.5" stroke="#5e3412" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="17" cy="21.5" rx="6" ry="1.5" fill="#3a200a"/>',
+    'liquor': '<path d="M23 10.5c6-1 6.5 12 0 12" stroke-width="3.6" fill="none"/><path d="M23 10.5c6-1 6.5 12 0 12" stroke="#8e5228" stroke-width="1.8" fill="none"/>'
+              '<rect x="6" y="8" width="17" height="21.5" rx="1.5" fill="url(#woodS)"/>'
+              '<path d="M6 12.5h17M6 24.5h17" stroke="#8a949e" stroke-width="2.2"/><path d="M6 12.5h17M6 24.5h17" stroke-width=".6"/>'
+              '<path d="M5 9c-1-3.5 2-5.5 4.5-4.5C10.5 2 15 2 16 4.5c2-1.5 6-.5 7 3 .4 1.2-.2 1.5-1 1.5H6c-.6 0-1 0-1 0z" fill="url(#linen)"/>',
+    'wine': '<path d="M8 2h5v7c0 1 3 2.5 3 5.5V29c0 .8-.6 1.2-1.2 1.2H6.2C5.6 30.2 5 29.8 5 29V14.5C5 11.5 8 10 8 9z" fill="url(#claret)"/>'
+            '<rect x="5" y="17" width="11" height="7.5" fill="url(#parch)" stroke-width=".8"/>'
+            '<path d="M18.5 10h11c0 7-2 10.5-5.5 10.5S18.5 17 18.5 10z" fill="#ffffff" fill-opacity=".55"/>'
+            '<path d="M19 13.5h10c-.5 4.5-2.4 6.6-5 6.6s-4.5-2.1-5-6.6z" fill="url(#claret)" stroke="none"/>'
+            '<path d="M24 20.5v7.5M20 28.5h8" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M24 20.5v7.5M20 28.5h8" stroke="#ffffff" stroke-width="1" stroke-linecap="round" fill="none"/>'
+            '<path d="M7.4 11.5v4" stroke="#ffc0d0" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>',
+    'silk': '<path d="M2 8c6-6 10 4 16-2s10.5 0 12 2v11c-1.5-2-6-4-12 2S8 13 2 19z" fill="url(#rose)"/>'
+            '<path d="M4 10.5c5-3.6 9 3.6 14-.5s8-1.6 10 0" stroke="#ffe0ec" stroke-width="1.2" fill="none" stroke-linecap="round" opacity=".8"/>'
+            '<ellipse cx="20" cy="24" rx="8.6" ry="5.6" fill="url(#linen)" transform="rotate(-15 20 24)"/>'
+            '<path d="M13 22.5c4 2 9.5 2.5 14 .5M14 26.5c4 1.5 8 1.5 12-.5" stroke="#a89c86" stroke-width=".8" fill="none"/>',
+    'spices': '<path d="M10.5 8c-4.5 6-4 14.5 3 19.5 5 3.4 12 3.5 16.5 1.5-6-2-11-6-13-12-1-3-1.5-6-1.5-9z" fill="url(#spice)"/>'
+              '<path d="M9.5 8.5c.5-2 2-3.5 6.5-3l-.5 3z" fill="url(#green)"/><path d="M12.5 5.5c0-2 1-3.6 3-4.4" stroke-width="2.6" stroke-linecap="round" fill="none"/>'
+              '<path d="M12.5 5.5c0-2 1-3.6 3-4.4" stroke="#52ac32" stroke-width="1.2" stroke-linecap="round" fill="none"/>'
+              '<path d="M10.5 13c-.5 4 1 8 4.5 11" stroke="#ffe0a0" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".85"/>',
+    'porcelain': '<path d="M11.5 2.5h9v3c0 2.5 6.5 5 6.5 12.5S22 29.5 16 29.5 5 25.5 5 18s6.5-10 6.5-12.5z" fill="url(#linen)"/>'
+                 '<path d="M6.6 13.5h18.8M5.4 23.5h21.2" stroke="#2a5aa8" stroke-width="1.8"/>'
+                 '<path d="M16 15.5c1.6 1.6 1.6 4.4 0 6-1.6-1.6-1.6-4.4 0-6zM12.2 18.5h7.6" stroke="#2a5aa8" stroke-width="1.3" fill="none"/>'
+                 '<path d="M8.4 17c0-2 .8-3.6 2-4.6" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>',
+    'finefurniture': cabinet(),
+    'bicycles': ''.join(f'<circle cx="{x}" cy="21" r="6.4" fill="none" stroke-width="3.8"/><circle cx="{x}" cy="21" r="6.4" fill="none" stroke="#c6ced6" stroke-width="2"/>'
+                        f'<circle cx="{x}" cy="21" r="1.4" fill="url(#gold)" stroke-width=".7"/>' for x in (7.5, 24.5))
+                + '<path d="M7.5 21l6-9h9.5L16 21H7.5M13.5 12l-1.4-3.6M10 8.4h5M24.5 21 21.5 7.6h4" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" fill="none"/>'
+                '<path d="M7.5 21l6-9h9.5L16 21H7.5M13.5 12l-1.4-3.6M10 8.4h5M24.5 21 21.5 7.6h4" stroke="#3aa0b0" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" fill="none"/>',
+    'appliances': '<g transform="translate(-1.5 -1) scale(.82)">' + ICONS['bulb'] + '</g>'
+                  '<path d="M14.5 23.5c0 5 4 6 8 4s4.5-6 1.5-8" stroke-width="3" fill="none" stroke-linecap="round"/>'
+                  '<path d="M14.5 23.5c0 5 4 6 8 4s4.5-6 1.5-8" stroke="#6a4418" stroke-width="1.4" fill="none" stroke-linecap="round"/>'
+                  '<rect x="21" y="13" width="8" height="7" rx="1.5" fill="url(#ironD)"/><path d="M23.5 13V9.5M26.5 13V9.5" stroke-width="2.4" stroke-linecap="round"/>'
+                  '<path d="M23.5 13V9.5M26.5 13V9.5" stroke="#ffd65a" stroke-width="1"/>',
+    'autos': '<path d="M1.5 22.5v-5.5l4.5-1.5 3.5-6.5h11l5.5 6.5 4.5 1.5v5.5z" fill="url(#coal)"/>'
+             '<path d="M11 10.5h4v5H7.6zM17 10.5h3l4 5h-7z" fill="url(#aqua)" stroke-width=".8"/>'
+             '<path d="M2.5 19h27" stroke="#d03a24" stroke-width="1.6"/>'
+             + ''.join(f'<circle cx="{x}" cy="23" r="4.5" fill="url(#coal)"/><circle cx="{x}" cy="23" r="1.8" fill="url(#iron)"/>' for x in (8, 24)),
+    'arms': '<g transform="rotate(-35 16 16)"><rect x="12" y="13" width="19.5" height="4" rx="1.2" fill="url(#iron)"/>'
+            '<path d="M.5 14.5c3-1.4 6-2 9.5-2h7.5v6h-7L2.5 23c-1.2.5-2.4-.2-2.4-1.6z" fill="url(#wood)"/>'
+            '<path d="M11.5 18.5v2a2.2 2.2 0 0 0 4.2 0v-2" stroke-width="1.4" fill="none"/><path d="M14 14.4h15.5" stroke="#ffffff" stroke-width="1" opacity=".75"/></g>',
+    'ordnance': '<path d="M5 15 26.5 7.5l2.2 5.6L7.5 21z" fill="url(#ironD)"/><circle cx="5.5" cy="18.4" r="3.4" fill="url(#ironD)"/>'
+                '<path d="M8 15.5 25.5 9.4" stroke="#b8c2cc" stroke-width="1.2" stroke-linecap="round"/>'
+                '<path d="M3 29.5l8-8h6l3 8z" fill="url(#wood)"/>'
+                '<circle cx="13" cy="24" r="6" fill="url(#woodS)"/><circle cx="13" cy="24" r="1.8" fill="url(#iron)"/>'
+                '<path d="M13 18v12M7 24h12" stroke-width=".9"/>',
+    'munitions': ''.join(f'<path d="M{x} 13c0-5 1.6-9 3.3-11 1.7 2 3.3 6 3.3 11z" fill="url(#copper)"/>'
+                         f'<rect x="{x}" y="13" width="6.6" height="16" rx="1" fill="url(#gold)"/><path d="M{x} 26h6.6" stroke-width=".9"/>'
+                         f'<path d="M{x + 1.6} 15v8" stroke="#fffbe6" stroke-width="1.1" opacity=".75" stroke-linecap="round"/>' for x in (3.5, 12.7, 21.9)),
+    'warships': '<rect x="20.5" y="6" width="4.5" height="8" fill="url(#ironD)"/><circle cx="24" cy="3.8" r="2.4" fill="#c8ccd2" stroke="none" opacity=".9"/>'
+                '<path d="M6 14h21v5H6z" fill="url(#iron)"/><path d="M13 14 3.5 11.5" stroke-width="2.4" stroke-linecap="round"/>'
+                '<ellipse cx="13" cy="14" rx="4.5" ry="3" fill="url(#ironD)"/>'
+                '<path d="M1.5 19h29L26 26.5H6z" fill="url(#ironD)"/><path d="M8 22.5h1.5M13 22.5h1.5M18 22.5h1.5M23 22.5h1.5" stroke="#c6ced6" stroke-width="1.4"/>'
+                '<path d="M1 29.5c2.5-1.6 4.5-1.6 7 0s4.5 1.6 7 0 4.5-1.6 7 0 4.5 1.6 7 0" stroke="#3a86b8" stroke-width="2" fill="none" stroke-linecap="round"/>',
+    'groceries': '<path d="M2.5 21.5c0-7.5 6-12.5 13.5-12.5s13.5 5 13.5 12.5c0 3-3.5 5-13.5 5S2.5 24.5 2.5 21.5z" fill="url(#wicker)"/>'
+                 '<path d="M9 15.5l2.6 5M14.5 13l2.6 6M20.5 13l2.6 6" stroke="#8a5a20" stroke-width="1.6" stroke-linecap="round" fill="none"/>'
+                 '<path d="M6.5 16c2-2.6 5-4 8-4.4" stroke="#fff4d0" stroke-width="1.3" stroke-linecap="round" fill="none" opacity=".85"/>',
+    'telephones': '<path d="M3.5 29l3.5-11h18l3.5 11z" fill="url(#coal)"/>'
+                  '<circle cx="16" cy="23.2" r="4.4" fill="url(#gold)"/><circle cx="16" cy="23.2" r="1.4" fill="#2a1a06" stroke="none"/>'
+                  '<path d="M6 13.5C6 6 26 6 26 13.5" stroke-width="5.4" fill="none" stroke-linecap="round"/>'
+                  '<path d="M6 13.5C6 6 26 6 26 13.5" stroke="#3a3e46" stroke-width="3.2" fill="none" stroke-linecap="round"/>'
+                  '<rect x="2.5" y="11.5" width="8" height="5" rx="2" fill="url(#coal)"/><rect x="21.5" y="11.5" width="8" height="5" rx="2" fill="url(#coal)"/>'
+                  '<path d="M10 8.6c3-1.6 8-1.8 11.4-.6" stroke="#9aa0aa" stroke-width="1.1" fill="none" stroke-linecap="round"/>',
+    'steamers': ICONS['ship'],
+}
+GOODS['fabric'] = GOODS['cloth']
+GOODS['clippers'] = GOODS['ships']
+GOODS['luxury_furniture'] = GOODS['finefurniture']
+
+
 def write():
     os.makedirs(OUT, exist_ok=True)
-    for name, body in ICONS.items():
+    for name, body in [*ICONS.items(), *((f'g-{g}', b) for g, b in GOODS.items())]:
         used = sorted(set(re.findall(r'url\(#(\w+)\)', body)))
         defs = ''.join(GRAD[g].replace('{id}', g) for g in used)
         svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><!-- generated by tools/art/vector_icons.py -->'
                f'<defs>{defs}</defs><g stroke="{INK}" stroke-width="1" stroke-linejoin="round">{body}</g></svg>\n')
         with open(os.path.join(OUT, name + '.svg'), 'w', encoding='utf-8', newline='\n') as f:
             f.write(svg)
-    print(len(ICONS), 'icons written')
+    print(len(ICONS), 'icons and', len(GOODS), 'goods written')
 
 
 if __name__ == '__main__':
