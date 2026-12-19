@@ -102,12 +102,14 @@ test('a push turns the other side neutral first; turmoil 30 sets tax x0.75, cons
   near(u.P.loyal[u.s] > 0 ? 1 : 0, 1);
 });
 
-test('approval line = 15 x (loyal share - radical share), weighted by the group in each state and profession', () => {
+// Stable test ID predates the switch to Victoria 3's full approval scale.
+test('approval line = 7.5 x (loyal share - radical share), weighted by the group in each state and profession', () => {
   const t = setup();
   t.P.rad[t.g] = 0.2; t.P.loy[t.g] = 0.5;
   const nS = t.world.dims.nStates, w = new Float64Array(nS * t.nP * NG);
   w[t.g * NG + 2] = 3;                                 // group 2 lives only in this state x profession
   const n = t.world.states.nation[t.s];
+  assert.equal(UNREST.APPROVAL,15);
   near(turmoilPart(t.world, w, n, 2, t.nP), UNREST.APPROVAL * (0.5 - 0.2));
   assert.equal(turmoilPart(t.world, w, n, 3, t.nP), 0);
 });
