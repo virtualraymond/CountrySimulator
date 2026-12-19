@@ -737,7 +737,20 @@ let visit = null;
 export function captureVisit() { return impl?.captureVisit?.() ?? null; }
 export function restoreVisit(data) { visit = data; impl?.restoreVisit?.(data); }
 
+/** soleSiteOf(store, me, type) -> the id of your one building of this type, or null when you have none or several. A type link
+  (a good's makers and users) opens that building's page; with several it opens the Buildings panel unfolded at the type. */
+export function soleSiteOf(store, me, type) {
+  const st = store?.static ?? {}, ids = [];
+  for (const b of store?.lists?.buildings ?? []) {
+    if (b.type !== type || b.plot || b.into != null || st.stateNation?.[b.state] !== me) continue;
+    ids.push(b.id); if (ids.length > 1) return null;
+  }
+  return ids[0] ?? null;
+}
+
 export function mount(target, ctx) {
+  const sole = ctx.args?.building == null && ctx.args?.type != null ? soleSiteOf(ctx.store, ctx.me, ctx.args.type) : null;
+  if (sole != null) ctx = { ...ctx, args: { building: sole } };
   const page = ctx.args?.building != null;
   injectCss('css-building', CSS + SORT_CSS);
   injectCss('css-mcards', PEAS_CSS);
