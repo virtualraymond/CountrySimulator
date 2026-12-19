@@ -107,7 +107,7 @@ export function lawModel(tables, snap, me = 0) {
     const needs = known ? (r.needs ?? []).filter((id) => techs.has(id) && !known(id)) : [];
     const needNames = needs.map((id) => techs.get(id) ?? id);
     const lock = snap?.arrays?.lawLock?.[me * rows.length + row] ?? 0;
-    g.steps.push({ movementRequired:snap?.government?.nation===me && snap.government.blocked.includes(r.id), lock, id: r.id, name: r.name ?? r.id, order: r.order, stances: r.stances ?? {}, needs, needNames, effects: r.effects ?? '' });
+    g.steps.push({ cabinet:snap?.arrays?.cabinet?.[me], votes:snap?.government?.nation===me ? snap.government.votes?.[r.id] : null, movementRequired:snap?.government?.nation===me && snap.government.blocked.includes(r.id), lock, id: r.id, name: r.name ?? r.id, order: r.order, stances: r.stances ?? {}, needs, needNames, effects: r.effects ?? '' });
   }
   groups.sort((a, b) => a.order - b.order);
   for (const g of groups) g.steps.sort((a, b) => a.order - b.order);
@@ -135,8 +135,9 @@ export function canCampaign(g, k) {
 /** supportOf(step, igs, voice) -> { for, against, indiff (voice shares), igsFor, igsAgainst, igsIndiff: [{ r, s, v }], known }. */
 export function supportOf(step, igs, voice) {
   const out = { for: 0, against: 0, indiff: 0, igsFor: [], igsAgainst: [], igsIndiff: [], known: !!voice };
-  for (const r of igs) {
-    const s = step?.stances?.[r.id] ?? 0, v = voice ? (voice[r.id] ?? 0) : 0;
+  for (const [i,r] of igs.entries()) {
+    if (step?.cabinet!=null && !(step.cabinet & (1<<i))) continue;
+    const s = step?.votes?.[i] ?? step?.stances?.[r.id] ?? 0, v = voice ? (voice[r.id] ?? 0) : 0;
     const item = { r, s, v };
     if (s > 0) { out.for += v; out.igsFor.push(item); } else if (s < 0) { out.against += v; out.igsAgainst.push(item); } else { out.indiff += v; out.igsIndiff.push(item); }
   }
@@ -332,6 +333,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
   const left = `<aside class="lw-active">`
     + `<div class="lw-active-h">${lawArt(cur ?? g.steps[0], g, 96)}<div><small>${cur ? 'Law in force' : 'Law in force: not yet'}</small>`
     + `<h3${attrs({ 'data-explain': model.hasLaw ? `lawstep:${me}:${lg}` : null })}>${esc(cur?.name ?? g.name)}</h3></div></div>`
+    + (cur?.cabinet!=null ? '<h4>Government positions</h4><small>Only groups in government vote. Each share is national clout.</small>' : '')
     + (sp ? medalRow('for', 'For', sp.for, sp.igsFor, sp.known) + medalRow('indiff', 'Indifferent', sp.indiff, sp.igsIndiff, sp.known) + medalRow('against', 'Against', sp.against, sp.igsAgainst, sp.known)
       + (sp.known ? '' : `<p>${notYet('clout shares')}</p>`) : `<p>${notYet()}</p>`)
     + (cur ? effectsHtml(cur) : '')
@@ -352,7 +354,7 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
     return `<article class="lw-alt${on ? ' on' : ''}${!on && !can && !tgt ? ' far' : ''}" data-step-k="${k}">`
       + `${on ? '<span class="lw-arrow" aria-hidden="true"></span>' : ''}${lawArt(st, g, 54)}`
       + `<div class="lw-alt-t"><b>${esc(st.name)}</b><span class="lw-alt-a">${act} ${needs}</span>${effectsHtml(st)}${on ? '' : previewHtml(noEnact(previews?.get(`${g.id}:${k}`), can), igs)}`
-      + `<span class="lw-alt-ig">${igs.map((r) => { const m = stanceMark(st.stances?.[r.id]); return `<span class="lw-ist lw-${m.kind}" title="${esc(`${r.name}: ${m.word}`)}">${igMedal(r, 22)}<b>${m.sign}</b></span>`; }).join('')}</span></div>`
+      + `<span class="lw-alt-ig" aria-label="Government votes">${igs.map((r,i) => { if (st.cabinet!=null && !(st.cabinet & (1<<i))) return ''; const m = stanceMark(st.votes?.[i] ?? st.stances?.[r.id]); return `<span class="lw-ist lw-${m.kind}" title="${esc(`${r.name}: ${m.word}`)}">${igMedal(r, 22)}<b>${m.sign}</b></span>`; }).join('')}</span></div>`
       + `${supportBars(supportOf(st, igs, model.voice))}</article>`;
   }).join('');
   return `<div class="lw-gv"><div class="lw-gv-top"><button type="button" class="lw-back" data-close-lg="1">${icon('back')}All laws</button><h3>${esc(g.name)}</h3>`
@@ -686,7 +688,7 @@ export function update(snap, ctx) {
   model.imposed = (ctx.store?.lists?.impose ?? []).find((v) => v.target === meId) ?? null;
   if (model.imposed?.interference === 'start') for (const g of model.groups) g.busy = true;   // V3 foreign_legislative_interference: no law may be started
   const vKey = model.voice ? Object.values(model.voice).map((v) => Math.round(v * 1000)) : null;
-  const key = JSON.stringify([model.groups.map((g) => [g.cur, g.steps.map((st) => [st.lock, st.needs, st.movementRequired])]), model.hasLaw, model.campaign ?? 'x', vKey, model.imposed]);
+  const key = JSON.stringify([model.groups.map((g) => [g.cur, g.steps.map((st) => [st.lock, st.needs, st.movementRequired, st.cabinet, st.votes])]), model.hasLaw, model.campaign ?? 'x', vKey, model.imposed]);
   if (key === lastKey) return;          // redraw only when a law, eligibility, the campaign or a voice share (0.1%) changes
   lastKey = key;
   el.firstElementChild.innerHTML = lawsHtml(model, ctx.tables, { me: ctx.me, tab, open: openLg, previews });

@@ -37,7 +37,7 @@ import { cityPeople } from '../core/pop/city.js';
 import { signals, siteFill } from '../core/labour/market.js';
 import { staffNumbers, typeReturns } from './explain/staff.js';
 import { capOf, unempNation } from '../core/fiscal/budget.js';
-import { odds, weeklyCost, stanceGains } from '../core/politics/campaigns.js';
+import { odds, weeklyCost, cabinetVotes, stanceGains } from '../core/politics/campaigns.js';
 import { lawInfo, lawRow, lawLocks } from '../core/politics/laws.js';
 import { stance as igStance } from '../core/politics/groups.js';
 import { G as IG_IDS, NLG, CAMPAIGN as CAMP, EVENTS as POL_EVENTS } from '../core/politics/consts.js';
@@ -204,7 +204,7 @@ function loansByBuilding(world) {
  * force (largest stance gap, outside the campaign's own group): what a concession would promise within 520 weeks.
  */
 function opponents(sim, n, c) {
-  const w = sim.world, t = sim.tables, P = w.politics, info = lawInfo(t), st = stanceGains(w, t, n, c.lg, c.target), out = [];
+  const w = sim.world, t = sim.tables, P = w.politics, info = lawInfo(t), st = cabinetVotes(w, t, n, c.lg, c.target), out = [];
   for (let g = 0; g < IG_IDS.length; g++) {
     if (!(st[g] < 0)) continue;
     let promise = null, gap = 0;
@@ -693,7 +693,13 @@ function governmentView(world,tables,n) {
   if (P.legitimacy[n]<25 && info) for (let i=0;i<info.nL;i++) {
     if (movementRequired(world,tables,n,info.lgOf[i],info.stepOf[i])) blocked.push(info.ids[i]);
   }
-  return {nation:n,ruler:P.rulers?.[n],positions:P.ideology?.[n],blocked};
+  // Unfiltered stance changes let the government screen compare a draft cabinet.
+  const votes={};
+  if (info) for (let i=0;i<info.nL;i++) {
+    const lg=info.lgOf[i], target=info.stepOf[i];
+    if (P.law[n*NLG+lg]!==target) votes[info.ids[i]]=Array.from(stanceGains(world,tables,n,lg,target));
+  }
+  return {nation:n,ruler:P.rulers?.[n],positions:P.ideology?.[n],blocked,votes};
 }
 
 // ---------------------------------------------------------------- ready.static (s.3.1)

@@ -36,6 +36,7 @@ const ctxOf = (sim, x = 0.62) => ({ world: sim.world, tables: sim.tables, rng: {
 function setup(events, x = 0.62) {
   setEnactEvents({ events }, T5);
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 }), { world } = sim, P = world.politics;
+  P.cabinet[A] = 3; // Cabinet includes the Industrialists and Landowners in the odds example.
   P.legitimacy[A] = 60; // Contested government, no enactment speed modifier.
   P.eventsOff = 0;                                     // political events on (new games start with them off)
   P.leader[A * NG + 0] = 0;

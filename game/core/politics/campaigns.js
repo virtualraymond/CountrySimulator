@@ -1,5 +1,5 @@
 import { movementRequired } from './laws.js';
-import { legitimacyLevel, relevant } from '../politics/elections.js';
+import { legitimacyLevel } from '../politics/elections.js';
 // Campaigns (specs/P5-politics.md s.6; V3 checkpoints, laws-interest-groups.md): odds (pure), weekly payments and checkpoint draws, enactment,
 // concessions, patronage and budget acts (R30). One campaign per nation at a time.
 
@@ -39,10 +39,18 @@ export function stanceGains(world, tables, n, lg, target) {
   return st;
 }
 
+// Public approval still changes across society. Only groups holding office
+// contribute votes, including independents in countries without parties.
+export function cabinetVotes(world,tables,n,lg,target) {
+  const votes=stanceGains(world,tables,n,lg,target), mask=world.politics.cabinet[n];
+  for (let g=0;g<NG;g++) if (!(mask & (1<<g))) votes[g]=0;
+  return votes;
+}
+
 /**
  * odds(world, tables, n, lg, target, camp = null) -> { S, interval, pass, adv, stall, debate, win, W, st } (pure; V3
  * checkpoints, consts CAMPAIGN). Per checkpoint: pass enacts, adv moves a phase (PHASES pass), stall is a setback
- * (SETBACKS fail), debate does nothing. support = supporting non-marginal clout x stance strength (Pleased x PLEASED_M);
+ * (SETBACKS fail), debate does nothing. support = supporting cabinet clout x stance strength (Pleased x PLEASED_M);
  * stall = opposing non-marginal clout x mood mult (a concession halves one, patronage zeroes one). interval: CHECK_WEEKS,
  * halved in a window, x LEAD_PLEASED_W when a Pleased leading group gains. win: the chance the law passes from the
  * campaign's phase and setbacks; W: expected weeks to the end (pass or fail). S: net support -1..1 (reports).
@@ -50,13 +58,13 @@ export function stanceGains(world, tables, n, lg, target) {
  * conceded, pat[g] 1 when silenced, sup (total), f (pass and advance scaled to fit beside the stall).
  */
 export function odds(world, tables, n, lg, target, camp = null) {
-  const P = world.politics, st = stanceGains(world, tables, n, lg, target);
+  const P = world.politics, st = cabinetVotes(world, tables, n, lg, target);
   let S = 0, sup = 0, stall = 0;
   const supG = new Float64Array(NG), stallG = new Float64Array(NG), stallM = new Float64Array(NG), conc = new Uint8Array(NG), pat = new Uint8Array(NG);
   for (let g = 0; g < NG; g++) {
     const k = n * NG + g, c = P.clout[k], md = P.mood[k], w = clamp(st[g] / 2, -1, 1);
     S += c * w * ((st[g] > 0 && md === 1) || (st[g] < 0 && md < 0) ? CAMPAIGN.PLEASED_M : 1);
-    if (!relevant(P,k)) continue;
+    if (!st[g]) continue;
     if (st[g] > 0) { supG[g] = c * w * (md === 1 ? CAMPAIGN.PLEASED_M : 1); sup += supG[g]; }
     else if (st[g] < 0 && camp?.patron?.includes(g)) pat[g] = 1;
     else if (st[g] < 0) {
@@ -230,7 +238,7 @@ export function budgetAct(ctx, n, tax) {
   const t = typeof tax === 'number' ? tax : TAX_IDS.indexOf(tax);
   if (t < 0) return 'pass';
   let opp = 0;
-  for (let g = 0; g < NG; g++) if (TAX_STANCE[t][g] < 0) opp += P.clout[n * NG + g];
+  for (let g = 0; g < NG; g++) if ((P.cabinet[n] & (1<<g)) && TAX_STANCE[t][g] < 0) opp += P.clout[n * NG + g];
   if (opp <= CAMPAIGN.BUDGET_OPP) return 'pass';
   if (P.campaign[n]) { ctx.alert({ kind: 'command-rejected', command: 'budgetAct', code: 'busy', nation: nid(tables, n) }); return 'campaign'; }
   const c = newCampaign(world, n, `tax:${TAX_IDS[t]}`, 1);

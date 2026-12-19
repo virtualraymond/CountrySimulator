@@ -284,11 +284,11 @@ export function parliamentSvg(seats, { w = 360 } = {}) {
 }
 
 /** rulerHtml(model, gov, lead) -> the head-of-state card: portrait, nation, kind of government, the group leading it. */
-function rulerHtml(gov, lead) {
+function rulerHtml(gov, lead, hasRuler=false) {
   const flag = gov.id && iconTier(`fl-${gov.id}`) !== 'missing' ? icon(`fl-${gov.id}`, { size: 54, label: 'flag' }) : `<span class="ig-flag" style="background:${esc(gov.colour ?? 'var(--gold-lo)')}"></span>`;
   const face = gov.id && iconTier(`ru-${gov.id}`) === 'art' ? `<span class="ig-rpt">${icon(`ru-${gov.id}`, { size: 112, label: 'head of state' })}</span>` : `<span class="ig-rpt">${flag}</span>`;
   return `<div class="ig-ruler2 frame-card">${face}<div class="ig-rt"><small class="ig-dim">${esc(gov.kind ?? 'Head of State')}</small><h3>${esc(gov.name ?? 'Your nation')}</h3>`
-    + (lead ? `<p>${igMedal(lead.row ?? { id: lead.id, name: lead.name }, 30)}<span>Led by <b class="kw">${esc(lead.name)}</b></span></p>` : '<p class="ig-dim">No group leads the government yet</p>')
+    + (lead ? `<p>${igMedal(lead.row ?? { id: lead.id, name: lead.name }, 30)}<span>${hasRuler?'Ruler’s group':'Led by'} <b class="kw">${esc(lead.name)}</b></span></p>` : '<p class="ig-dim">No group leads the government yet</p>')
     + `</div></div>`;
 }
 
@@ -305,6 +305,20 @@ function standingHtml(model, split, me) {
 }
 
 /** govLawsHtml(lead) -> two folds: the laws the ruling group wants changed, and the laws in force it backs; each opens its law group. */
+function cabinetLaws(model,mask) {
+  const groups=model.cards[0]?.laws ?? [], yes=[], no=[];
+  const current=model.parliament.cabinet[model.me];
+  for (const {group,lg} of groups) for (const [i,step] of group.steps.entries()) {
+    if (i===group.cur || step.needs.length || !step.votes) continue;
+    const backs=members=>step.votes.some((v,g)=>v>0 && (members & (1<<g)));
+    const forLaw=backs(mask), change=backs(current)===forLaw ? '' : forLaw ? ' + Gains support' : ' − Loses support';
+    const names=model.cards.filter((c,g)=>step.votes[g]>0 && (mask & (1<<g))).map(c=>c.name);
+    (forLaw ? yes : no).push(`<li><button type="button" class="ig-lwl" data-open="laws" data-args="${esc(JSON.stringify({lg}))}">${lawArt(step,group,24)}<span>${esc(step.name)}</span><small>${esc(names.join(', ')+change)}</small></button></li>`);
+  }
+  const fold=(name,list)=>`<details class="ig-fold" data-gov-detail="${name}"><summary>${name} (${list.length})</summary><ul>${list.join('')}</ul></details>`;
+  return fold('Laws with government support',yes)+fold('Laws without government support',no);
+}
+
 function govLawsHtml(lead) {
   if (!lead) return '';
   const want = lead.laws.filter((x) => x.cur && x.best && x.best !== x.cur && (x.best.stances?.[lead.id] ?? 0) > (x.stance ?? 0));
@@ -345,11 +359,12 @@ export function coalitionHtml(model) {
     const loyalty=x.gain ? (Math.abs(x.gain)*100).toFixed(2)+'% of members toward '+(x.gain>0?'loyalty':'radicalism')+' monthly' : 'No monthly loyalty change';
     return '<b>'+l.name+'</b> · '+law+' · Opposition approval '+signed(l.opposition)+movement+'<br>'+loyalty;
   };
-  const ruler=P.ruler, head=group(P.headGroup?.[n]);
+  const changesHead=draft && b.head!==P.headGroup?.[n];
+  const ruler=changesHead ? null : P.ruler, head=group(b.head);
   const identity=ruler ? ' · '+esc(ruler.ideology?.replaceAll('_',' ') ?? '')+' · '+Math.max(0,week-ruler.since)+' weeks in office' : '';
   const titles=['','Monarch','President','Prime Minister'];
   const office=(titles[P.governance?.[n]] || 'Head of state')+(ruler ? ' #'+ruler.serial : '');
-  const info='<p><b>'+office+'</b> · '+head+identity+'</p>'+
+  const info='<p><b>'+(changesHead ? 'Proposed ' : '')+office+'</b> · '+head+identity+'</p>'+
     (P.law[n*NLG+L.FRANCHISE] ? '<small>Electoral confidence '+pct(P.confidence?.[n] ?? 1)+' · Voting power −'+pct(-parts.confidence/100)+' · Wealth strength +'+pct(-parts.confidence/100)+'</small>' : '');
   const labels={clout:'Government clout ('+pct(b.power)+')',votes:'Votes ('+pct(b.votes)+')',
     head:'Head of state · '+group(b.head)+' (up to +'+b.bonus+')',
@@ -358,61 +373,93 @@ export function coalitionHtml(model) {
   const breakdown=Object.entries(parts).map(([k,v])=>'<div class="ig-point"><span>'+labels[k]+'</span><b>'+signed(v)+'</b></div>').join('');
   const conflicts=b.conflicts.map(c=>'<p>'+esc(c.law)+' · '+signed(-c.points)+'<br><small>Stance gap × '+c.weight+' law weight × 2.5 × '+Number(c.mult.toFixed(2))+'<br>'+
     c.positions.map(([g,s])=>group(g)+' '+signed(s)).join(' · ')+'</small></p>').join('');
-  const sources='<details><summary>Legitimacy breakdown · '+signed(b.total)+' → '+points+'</summary>'+breakdown+
+  const sources='<details data-gov-detail="points"><summary>Legitimacy breakdown · '+signed(b.total)+' → '+points+'</summary>'+breakdown+
     b.entities.slice(b.allowed).map(m=>'<small>−20 · '+names(m)+'</small><br>').join('')+conflicts+'</details>';
   const meter='<div class="ig-meter" role="meter" aria-label="Legitimacy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+points+'"><i style="left:'+points+'%"></i></div>'+
     '<div class="ig-scale"><span>0</span><span>25</span><span>50</span><span>75</span><span>90</span><span>100</span></div>';
+  const losses=Object.entries(parts).filter(([,x])=>x<0).sort((a,b)=>a[1]-b[1]);
+  const cause=losses.length ? '<p class="ig-cost">'+losses.map(([k,x])=>labels[k]+' '+signed(x)).join(' · ')+'</p>' : '';
+  const limit=b.total<0 ? 'The total is '+signed(b.total)+'. Legitimacy cannot fall below 0.' :
+    b.total>100 ? 'The total is '+signed(b.total)+'. Legitimacy is capped at 100.' : '';
   const impact=(draft?'<p>Current · '+effects(before)+'</p>':'')+'<p>'+(draft?'Proposed · ':'')+effects(b)+'</p>'+
-    (b.next ? '<small>'+ (b.next.threshold-points)+' more points to '+b.next.name+'</small>' : '');
+    cause+'<small>'+limit+(b.next ? ' '+(b.next.threshold-Math.min(0,Math.round(b.total))-points)+' more points to '+b.next.name : '')+'</small>';
   const time = due < 0 ? (P.law[n*NLG+L.FRANCHISE] ? 'Campaign begins at month end' : 'Autocracy · No elections')
     : (P.campaigning[n] ? 'Campaign underway' : 'Next election')+' · '+Math.max(0,due-week)+' weeks to vote';
   const free = P.freeReform[n] > week;
-  let seen = 0, rows = '';
-  for (let g=0;g<cards.length;g++) {
-    if (cards[g].marginal || (seen & (1<<g))) continue;
-    const bloc = blocMask(P,n,g), inOffice = !!(mask & bloc), id = cards[g].party;
-    seen |= bloc;
-    let votes = 0;
-    const names = cards.filter((c,i) => {
-      if (!(bloc & (1<<i))) return false;
-      votes += P.votes[n*cards.length+i]; return true;
-    }).map(c=>c.name).join(', ');
-    const label = id >= 0 ? PARTIES[id]+' Party' : names;
-    const result = id < 0 ? '' : (P.campaigning[n] ? ' · Momentum ×'+P.momentum[n*cards.length+g].toFixed(2) : ' · '+pct(votes)+' votes');
-    const barred=!!(bloc & ~current & P.insurrection?.[n]);
-    rows += '<button type="button" '+(barred?'disabled ':'')+'class="ig-party" aria-pressed="'+inOffice+'" data-coalition="'+(mask^bloc)+'"><span>'+esc(label+result)+'</span><small>'+esc(barred ? 'Supporting an insurrection' : id >= 0 ? names : 'Independent')+'</small></button>';
-  }
-  const options=alternatives(P,n,week), selected=options.find(x=>x.mask===mask);
+  const editing=proposal!=null;
+  const options=editing ? alternatives(P,n,week) : [], selected=options.find(x=>x.mask===mask);
   const removed=current & ~mask;
   const warning=free ? 'One free reform · '+(P.freeReform[n]-week)+' weeks left' :
     removed && selected ? 'Removing '+names(removed)+' pushes 25% of their supporters toward radicalism (about '+pct(selected.cost)+' of the population).' :
     'Removing a group pushes 25% of its supporters toward radicalism.';
-  const suggestions=options.filter(x=>x.mask!==current && x.mask!==mask).slice(0,3).map(x=>
-    '<button class="ig-party" data-coalition="'+x.mask+'"><b>'+x.points+' · '+names(x.mask)+'</b><small>'+pct(x.cost)+' of population exposed to radicalisation</small></button>').join('');
+  const suggestions=options.filter(x=>x.mask!==current).slice(0,3).map(x=>
+    '<button type="button" class="ig-party" aria-pressed="'+(mask===x.mask)+'" data-coalition="'+x.mask+'"><b>'+x.points+' / 100</b><span>'+names(x.mask)+'</span><small>'+pct(x.cost)+' exposed to radicalisation</small></button>').join('');
   const warn=points<25 && draft;
-  return '<div class="ig-coal"><strong>'+time+'</strong>'+info+'<div class="ig-parties">'+rows+'</div>'
-    +'<div class="ig-act"><b>Legitimacy '+before.score+(draft ? ' → '+points : '')+'/100</b>'
-    +'<button type="button" data-reform="'+mask+'" '+(warn?'data-warn="1" ':'')+(!selected || !draft ? 'disabled' : '')+'>'+(warn && confirmMask===mask?'Confirm illegitimate government':'Reform Government')+'</button>'
-    +(draft ? '<button type="button" data-coalition="'+current+'">Reset</button>' : '')+'</div>'
-    +(mask ? meter+impact+sources : '<p>Choose at least one party or group.</p>')
-    +'<p><small>'+warning+'</small></p>'
-    +(suggestions?'<details><summary>Alternative governments</summary>'+suggestions+'</details>':'')
+  const buttons=editing
+    ? '<button type="button" data-exit-reform>Cancel</button><button type="button" data-coalition="'+current+'">Reset</button>'
+      +'<button type="button" class="ig-confirm" data-reform="'+mask+'" '+(warn?'data-warn="1" ':'')+(!selected || !draft ? 'disabled' : '')+'>'+(warn && confirmMask===mask?'Confirm illegitimate government':'Confirm')+'</button>'
+    : '<button type="button" class="ig-confirm" data-coalition="'+current+'">Reform Government</button>';
+  const why='<details data-gov-detail="levels"><summary>What changes with legitimacy?</summary>'
+    +'<p>Your laws decide the weight of clout, election results and the ruler’s support. High taxes, extra parties and disagreement can lower the score.</p>'
+    +'<p>Below 50, each missing point pushes 0.06% of interest group members toward radicalism each month. From 75, each point above 74 moves 0.05% toward loyalty.</p>'
+    +[[0,24,'Illegitimate','Laws need a supporting movement'],[25,49,'Unacceptable','Laws progress 25% slower'],
+      [50,74,'Contested','No monthly loyalty change'],[75,89,'Legitimate','Movements generate 25% more loyalists'],
+      [90,100,'Righteous','Laws progress 25% faster']].map(([lo,hi,name,rule])=>
+      '<div class="ig-band'+(level.threshold===lo?' active':'')+'"><b>'+lo+'–'+hi+' '+name+'</b><span>'+rule+'</span></div>').join('')+'</details>';
+  return '<div class="ig-coal"><div class="ig-act"><strong>'+time+'</strong>'+buttons+'</div>'+info
+    +'<div class="ig-score"><span>Legitimacy</span><b>'+before.score+(draft ? ' → '+points : '')+'/100</b></div>'
+    +'<small>Legitimacy measures how well your government represents the country. It affects lawmaking and public loyalty.</small>'
+    +(mask ? meter+impact+sources+why : '<p>Add a party or independent from the opposition.</p>')
+    +(editing ? '<p><small>'+warning+'</small></p>'+(suggestions?'<h4 class="sect-h">Quick reform</h4><div class="ig-parties">'+suggestions+'</div>':'') : '')
     +`<div class="ig-act"><button data-open="money" data-args='{"tab":"budget"}'>Review taxes</button><button data-open="laws" data-args='{"tab":"movements"}'>Movements</button></div></div>`;
 }
 
+// Parties move as a unit. The two columns and clout bar show the proposal
+// while the simulation continues to use the confirmed cabinet.
+export function cabinetColumns(model,mask,sort=null) {
+  if (mask==null) return splitGov(model,sort);
+  const gov=[], opp=[], marg=[];
+  model.cards.forEach((c,i)=>((mask & (1<<i)) ? gov : c.marginal ? marg : opp).push(c));
+  const byClout=(a,b)=>b.voice-a.voice;
+  gov.sort(byClout); opp.sort(byClout); marg.sort(byClout);
+  const lead=gov[0] ?? null;
+  return {lead,gov,opp:sort?.key ? sortRows(opp,sort,IG_SORT) : opp,marg};
+}
+
 export function interestsHtml(model, me = 0, { open = null, gov = null, sort = null } = {}) {
-  const note = model.hasVoice ? '' : `<p class="note tn tn-neutral">${icon('lock')}Clout and Approval: not yet (the politics system is not running).</p>`;
+  const note = model.hasVoice ? '' : `<p class="note tn tn-neutral">${icon('lock')}Clout and approval are unavailable.</p>`;
   const idx = new Map(model.cards.map((c, g) => [c.id, g]));
-  const draw = (L) => L.map((c) => card(c, me, idx.get(c.id), model, open)).join('');
-  const sp = splitGov(model, sort), g = gov ?? {};
-  const left = `<section class="ig-pane ig-govp"><header class="ig-ph"><h3>${esc(g.name ?? 'Your nation')}</h3><span>${icon('crown', { size: 18 })}Government</span></header>`
-    + `<div class="ig-top">${rulerHtml(g, sp.lead)}${standingHtml(model, sp, me)}</div>${coalitionHtml(model)}`
-    + `<div class="ig-list">${draw(sp.gov) || '<p class="ig-dim ig-pad">No group backs the government</p>'}</div>`
-    + `<div class="ig-folds">${govLawsHtml(sp.lead)}</div>`
+  const P=model.parliament, n=model.me, editing=P && proposal!=null;
+  const sp = cabinetColumns(model,editing ? proposal : null, sort), g = gov ?? {};
+  const shown=editing ? {...model,ruling:idx.get(sp.lead?.id) ?? -1} : model;
+  const draw = (list) => {
+    let seen=0;
+    return list.map(c=>{
+      const i=idx.get(c.id), row=card(c,me,i,shown,open);
+      if (!P || c.marginal) return row;
+      const bloc=blocMask(P,n,i);
+      if (seen & bloc) return '';
+      seen|=bloc;
+      const members=list.filter(x=>bloc & (1<<idx.get(x.id)));
+      const inside=!!((proposal ?? P.cabinet[n]) & bloc);
+      const blocked=!!(bloc & ~P.cabinet[n] & P.insurrection?.[n]);
+      const title=c.party>=0 ? PARTIES[c.party]+' Party' : 'Independent';
+      const result=c.party>=0 ? P.campaigning[n] ? ' · Momentum ×'+P.momentum[n*model.cards.length+i].toFixed(2) : ' · '+pct(members.reduce((s,x)=>s+P.votes[n*model.cards.length+idx.get(x.id)],0))+' votes' : '';
+      const action=editing ? '<button type="button" data-coalition="'+(proposal^bloc)+'" '+(blocked?'disabled':'')+'>'+ (blocked?'Insurrection':inside?'Remove →':'← Add')+'</button>' : '';
+      return '<div class="ig-bloc"><header><strong>'+esc(title+result)+'</strong>'+action+'</header>'+
+        members.map(x=>x===c ? row : card(x,me,idx.get(x.id),shown,open)).join('')+'</div>';
+    }).join('');
+  };
+  const ruler=P ? (editing && P.governance[n]===3 ? sp.lead : model.cards[P.headGroup?.[n]]) : sp.lead;
+  const left = `<section class="ig-pane ig-govp"><header class="ig-ph"><h3>${esc(g.name ?? 'Your nation')}</h3><span>${icon('crown', { size: 18 })}${editing?'Proposed government':'Government'}</span></header>`
+    + `<div class="ig-top">${rulerHtml(g, ruler, !!P)}${standingHtml(model, sp, me)}</div>${coalitionHtml(model)}`
+    + '<div class="ig-voting">Only governing parties and independents vote on laws. Movements can still influence the outcome.</div>'
+    + `<div class="ig-list">${draw(sp.gov) || '<p class="ig-dim ig-pad">Add a group from the opposition.</p>'}</div>`
+    + `<div class="ig-folds">${P && model.cards[0]?.laws.some(x=>x.group.steps.some(st=>st.votes)) ? cabinetLaws(model,proposal ?? P.cabinet[n]) : govLawsHtml(sp.lead)}</div>`
     + `<button type="button" class="ig-reform" data-open="laws" data-args="{}">${icon('laws')}Enact a Law</button></section>`;
   const margHtml = sp.marg.length ? `<details class="ig-marg"${sp.marg.some((c) => open?.has?.(c.id)) ? ' open' : ''}><summary>${icon('warning')}Marginalized Interest Groups (${sp.marg.length}) <small class="ig-dim">Cannot back an enactment</small></summary>${draw(sp.marg)}</details>` : '';
   const right = `<section class="ig-pane ig-oppp"><header class="ig-ph"><h3></h3>${sortStrip(sort)}<span>${icon('warning', { size: 18 })}Opposition</span></header>`
-    + `${parlHtml(model, me)}<div class="ig-list">${draw(sp.opp) || '<p class="ig-dim ig-pad">No group opposes you</p>'}</div>${margHtml}</section>`;
+    + `${P ? '' : parlHtml(model, me)}<div class="ig-voting">Opposition groups have no law vote. They can still win elections, join movements and react to laws.</div><div class="ig-list">${draw(sp.opp) || '<p class="ig-dim ig-pad">No group opposes you</p>'}</div>${margHtml}</section>`;
   return `<h2 class="ig-h2">${icon('interests', { size: 20 })}Interest Groups</h2>${note}<div class="ig-v3">${left}${right}</div>`;
 }
 
@@ -433,7 +480,15 @@ const CSS = `.scr-interests{container-type:inline-size;--for:#86c46e;--against:#
 .ig-stand-h{display:flex;align-items:baseline}.ig-stand-h b{font:600 15px var(--title);color:#e8dfc6}.ig-stand-h .num{margin-left:auto;font:600 19px var(--serif);color:#f4ecd6}
 .ig-seg-s{height:12px}.ig-seg-o{background:#2a333a!important}
 .ig-rl{display:flex;gap:8px;align-items:center;margin:2px 0 0}.ig-rl span{flex:1}.ig-rl b{color:#f4ecd6;font-variant-numeric:tabular-nums}
-.ig-coal details{margin:8px 0;padding:6px;border-block:1px solid var(--gold-lo)}
+.ig-voting{margin:10px 12px;padding:8px 10px;border-left:3px solid var(--gold);font-size:13px;line-height:1.45;background:#0c182480}
+.ig-bloc>header,.ig-score,.ig-band{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.ig-bloc>header{background:linear-gradient(90deg,#31475a,#1e303d);padding:6px 10px;border-bottom:1px solid var(--gold-lo);color:#f2dfb1;font-size:13px}
+.ig-bloc>header button,.ig-confirm{border-color:var(--gold);background:linear-gradient(#406559,#25433b);color:#fff3d0}
+.ig-score{font:600 18px var(--title);color:#f3dfaa;margin:10px 0 6px}
+.ig-score b{font-variant-numeric:tabular-nums;font-size:22px}
+.ig-band{padding:5px;font-size:12px;border-top:1px solid #ffffff1a}
+.ig-band.active{background:#345748;color:#fff3d0}
+.ig-cost{color:#ffcc93}.ig-coal details{margin:8px 0;padding:6px;border-block:1px solid var(--gold-lo)}
 .ig-coal summary{cursor:pointer;color:var(--gold)}
 .ig-coal p{margin:6px 0;font-size:13px;line-height:1.4}
 .ig-point{display:flex;justify-content:space-between;gap:8px;font-size:13px}
@@ -506,7 +561,9 @@ const open = new Set();
 
 function draw(snap, ctx) {
   const model = interestModel(ctx.tables, snap, ctx.me, ctx.store?.static);
+  const expanded=Array.from(el.querySelectorAll('details[data-gov-detail][open]'),x=>x.dataset.govDetail);
   el.firstElementChild.innerHTML = interestsHtml(model, ctx.me, { open, gov: govOf(ctx), sort: igSort }) + voiceChartHtml(voiceYrs, ctx.tables?.interest_groups?.rows ?? []);
+  for (const x of el.querySelectorAll('details[data-gov-detail]')) x.open=expanded.includes(x.dataset.govDetail);
 }
 
 /** govOf(ctx) -> the nation's id, name, kind of government (from its name) and map colour. */
@@ -529,9 +586,10 @@ export function mount(target, ctx) {
   if (ctx?.args?.ig) open.add(ctx.args.ig);
   proposal = confirmMask = null;
   onClick = (e) => {
-    const b = e.target.closest('[data-coalition],[data-reform]');
+    const b = e.target.closest('[data-coalition],[data-reform],[data-exit-reform]');
     if (b && ctxRef) {
-      if (b.hasAttribute('data-reform')) {
+      if (b.hasAttribute('data-exit-reform')) proposal=confirmMask=null;
+      else if (b.hasAttribute('data-reform')) {
         const mask=Number(b.dataset.reform);
         if (b.dataset.warn && confirmMask!==mask) confirmMask=mask;
         else {
