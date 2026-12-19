@@ -83,6 +83,8 @@ test('plan() stops starting levels of a scarce good once the forecast return fal
     const { w, ctx } = mk();
     const f = scarce(w, ctx, want);
     w.nations.ownersCash[f.n] = 1e12;
+    // construction for every passing project (the site limit, 1 + 0.05 x weekly V3 construction, would otherwise fill with better returns first)
+    for (const b of w.buildings) if (b.type === 'construction' && w.states.nation[b.state] === f.n) b.capacity *= 20;
     const before = w.sites.length;
     inv.plan(ctx);
     return w.sites.slice(before).filter((x) => x.type === f.type && x.nation === f.n).length;
