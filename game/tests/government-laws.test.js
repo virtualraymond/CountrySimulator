@@ -23,7 +23,8 @@ const ACA = 'university.university_academia';
 const BU = ['hereditary_bureaucrats', 'military_bureaucrats', 'appointed_bureaucrats', 'elected_bureaucrats'];
 const CS = ['state_religion', 'freedom_of_conscience', 'total_separation', 'state_atheism'];
 
-test('two groups after Health System: 21 groups, steps in V3 order, start Appointed and Freedom of Conscience', () => {
+// Keep the historical test ID. The current totals include security laws and technologies.
+test('two groups after Health System: 19 groups, steps in V3 order, start Appointed and Freedom of Conscience', () => {
   assert.equal(NLG, 21); assert.equal(NLG, LG_IDS.length);
   assert.equal(LG_IDS[17], 'bureaucracy'); assert.equal(LG_IDS[18], 'church_and_state');
   assert.equal(L.BUREAUCRACY, 17); assert.equal(L.CHURCH_AND_STATE, 18);

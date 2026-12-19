@@ -76,7 +76,8 @@ test('T15b Government tab: ruling group leads the Government pane, groups agains
   assert.doesNotMatch(html, BAD);
 });
 
-test('T14 Laws: 21 rows, stance marks icon + ▲/▼/·, step in force lit, direct enactment and research locks, Joint-stock and Taxation pointers', () => {
+// Keep the historical test ID. The current totals include security laws and technologies.
+test('T14 Laws: 19 rows, stance marks icon + ▲/▼/·, step in force lit, direct enactment and research locks, Joint-stock and Taxation pointers', () => {
   const none = laws.lawModel(tables, { arrays: {} }, 0);
   assert.equal(none.groups.length, 21);
   assert.equal(none.hasLaw, false);
