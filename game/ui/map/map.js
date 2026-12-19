@@ -4,10 +4,10 @@
 // Click a state: State view (on the Markets tab for the good under the Prices overlay). Right-click: a short menu
 // (build: not yet; guarantee supply: at once; Why? on its unrest). Screens read only snapshots, detail replies
 // and static labels (R1); every phase field is read with ?. (R8).
-// 3D map (V3 look): opens tilted and close on the player's nation; names painted on the ground (nation names far out,
-// state names close in, dark at middle zoom and pale when close); a few resource pins per state; a soft white glow
-// traces the hovered state and a chip names it; the selected state is filled teal; market modes darken the land and
-// show roads, rivers and the market's name at the capital; no legend on the political map.
+// Painted paper map (V3's political map mode made artistic, flat, seen straight down): opens close on the player's
+// nation; ink names on the paper (nation names far out, state names close in); a few resource pins per state; a soft
+// light glow traces the hovered state and a chip names it; the selected state is filled teal; market modes grey the
+// paper and show roads, rivers and the market's name at the capital; no legend on the political map.
 
 import { esc, attrs } from '../kit/html.js';
 import { icon, iconTier } from '../kit/icons.js';
@@ -70,7 +70,7 @@ const CSS = `
 .lg-line { background: linear-gradient(transparent 40%, var(--gold) 40% 60%, transparent 60%); border: none; }
 .lg-note { color: var(--dim); display: flex; gap: 5px; }
 .lg-top { display: flex; gap: 4px; flex-wrap: wrap; }
-.mp-view.g3 { overflow: hidden; touch-action: none; cursor: grab; min-height: 60vh; background: #0e2940; }
+.mp-view.g3 { overflow: hidden; touch-action: none; cursor: grab; min-height: 60vh; background: #a8b5b0; }
 .mp-view.g3.drag { cursor: grabbing; }
 .mp-view.g3 .mp-zoom { display: none; }
 .mp-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -510,7 +510,7 @@ function setPalette3d() {
     let fill, a, pat = 0;
     if (political) {
       fill = colours[n] ?? '#33434d';
-      a = nIds[n] === 'unclaimed' || n == null || n < 0 ? 0 : 0.55;
+      a = nIds[n] === 'unclaimed' || n == null || n < 0 ? 0 : 0.8;
     } else {
       const sty = cellStyle(states[s] ?? { band: 'none' }, { nationColour: colours });
       fill = sty.fill; a = 0.86;
@@ -530,13 +530,13 @@ function setPalette3d() {
 export const ZB = Object.freeze({ natOut: [0.2, 0.29], stateIn: [0.3, 0.38], light: [0.66, 0.84], pins: 0.3, pins2: 0.4, pins3: 0.62 });
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** Zoom-dependent look: strong washes zoomed out, lighter zoomed in; one name set at a time; name colour by zoom. */
+/** Zoom-dependent look: a little lighter wash zoomed in; one name set at a time; ink names, pale on the market map. */
 function style3d() {
   const z = g3.globe.cam.zoom;
   const natLab = 1 - ss(ZB.natOut[0], ZB.natOut[1], z), stateLab = ss(ZB.stateIn[0], ZB.stateIn[1], z);
   g3.globe.setStyle({
-    wash: g3.political ? 0.95 - 0.5 * ss(0, 0.75, z) : 1, glow: 0, dark: g3.market ? 1 : 0,
-    natLab: g3.political ? natLab : natLab * 0.6, stateLab, labLight: g3.market ? 1 : ss(ZB.light[0], ZB.light[1], z),
+    wash: g3.political ? 0.92 - 0.2 * ss(0, 0.75, z) : 1, paint: g3.political ? 1 : 0, glow: 0, dark: g3.market ? 1 : 0,
+    natLab: g3.political ? natLab : natLab * 0.6, stateLab, labLight: g3.market ? 1 : 0,
   });
 }
 

@@ -1,19 +1,21 @@
-// 3D terrain map renderer (raw WebGL2, no libraries). Browser only.
-// Heightfield mesh from the v1 terrain (ui/map/terrain.js hg), water plane, painted terrain colouring in the fragment
-// shader, political / overlay wash from a state-id texture + a 64-entry palette (an overlay change uploads 2 x 64
-// texels), border + river lines and ground-painted names from two canvas textures, hover from a uniform.
-// Camera like V3: zoomed out = nearly top-down; zoomed in = tilted toward the horizon.
+// Painted paper map renderer (raw WebGL2, no libraries). Browser only.
+// A flat sheet seen straight down, drawn like an old printed map (Raymond, 18 Dec 2026: no 3D terrain, V3's
+// political map mode made artistic): parchment paper, watercolour nation washes, ink coasts with sea-chart ripple
+// lines, a dashed graticule, forest stipple and soft printed hill shading from the v1 terrain (ui/map/terrain.js hg).
+// Political / overlay wash from a state-id texture + a 64-entry palette (an overlay change uploads 2 x 64 texels),
+// border + river lines and painted names from two canvas textures, hover from a uniform.
 //
 //   createGlobe(canvas, { W, H, hg, mo, sid, forest, land }) -> globe | null (no WebGL2)
 //   globe.setPalette(colours Uint8Array(64*4), flags Uint8Array(64*4))   flags: r = pattern (1 hatch, 2 dots)
 //   globe.setNationField(Float32Array W*H)   distance to another nation's land (cap 8): white national borders
 //   globe.setLines(canvas) / globe.setLabels(canvas)   (any size covering the W x H map)
-//   globe.setHover(s) · globe.setSelected(s) · globe.setStyle({ wash, glow, natLab, stateLab, dark, labLight })
+//   globe.setHover(s) · globe.setSelected(s) · globe.setStyle({ wash, paint, glow, natLab, stateLab, dark, labLight })
+//     paint 1 = political watercolour, 0 = data map colours as given
 //   globe.cam { tx, tz, zoom 0..1 } · globe.zoomFor({ x0, y0, x1, y1 }) -> zoom that frames that box
 //   createGlobe(..., bdist): per px distance to the nearest state edge (painted.js borderField): hover glow, selection rim
 //   globe.resize(cssW, cssH, dpr) · globe.render(tSeconds) · globe.fit()
-//   globe.groundAt(sx, sy) -> [x, z] on the sea-level plane | null · globe.pick(sx, sy) -> [x, z] on the terrain | null
-//   globe.project(x, z, lift) -> [sx, sy, inFront] · globe.yAt(x, z) · globe.destroy()
+//   globe.groundAt(sx, sy) -> [x, z] on the map sheet | null · globe.pick(sx, sy) (same: the sheet is flat)
+//   globe.project(x, z, lift) -> [sx, sy, inFront] · globe.yAt(x, z) (always 0) · globe.destroy()
 
 export const HS = 28;          // land height exaggeration (map px units)
 const FOV = 30 * Math.PI / 180;
@@ -26,11 +28,9 @@ export function yOf(h) {
   return 0.3 + HS * (0.12 * h + 0.88 * Math.pow(m, 1.7));
 }
 
-/** pitch (radians above the horizon) and distance factor for a zoom 0..1. */
-export function camShape(zoom) {
-  const t = Math.max(0, Math.min(1, zoom / 0.62));
-  const s = t * t * (3 - 2 * t);
-  return { pitch: (78 - 38 * s) * Math.PI / 180 };    // 78 deg (whole continent, near top-down) -> 40 deg (close, V3 tilt)
+/** Camera pitch (radians above the horizon): straight down at every zoom (a flat paper map, no tilt). */
+export function camShape() {
+  return { pitch: 89.5 * Math.PI / 180 };
 }
 
 // ------------------------------------------------------------------ small mat4 (column-major)
@@ -91,7 +91,7 @@ uniform mat4 uVP; uniform float uFlat;
 out vec3 vW;
 ${NOISE}
 void main(){
-  float y = uFlat > .5 ? -.25 : Y(aP);
+  float y = uFlat > .5 ? -.25 : 0.;
   vW = vec3(aP.x, y, aP.y);
   gl_Position = uVP * vec4(vW, 1.);
 }`;
@@ -100,7 +100,7 @@ const FS = `#version 300 es
 precision highp float; precision highp usampler2D;
 in vec3 vW; out vec4 o;
 uniform sampler2D tD, tLines, tLab, tPal; uniform usampler2D tId;
-uniform vec3 uEye; uniform float uTime, uWash, uGlow, uNatLab, uStateLab, uDist, uDark, uLabLight; uniform int uHover, uSel;
+uniform vec3 uEye; uniform vec2 uVp; uniform float uTime, uWash, uPaint, uGlow, uNatLab, uStateLab, uDist, uDark, uLabLight; uniform int uHover, uSel;
 ${NOISE}
 const vec3 SUN = normalize(vec3(-.5, .78, -.42));
 float lum(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
@@ -109,80 +109,71 @@ vec4 palC(ivec2 i){ uint id = idAt(i); if (id == 0u) return vec4(0); vec4 c = te
 vec4 washAt(vec2 p){ vec2 t = p - .5; ivec2 i = ivec2(floor(t)); vec2 f = fract(t);
   vec4 c = mix(mix(palC(i), palC(i + ivec2(1, 0)), f.x), mix(palC(i + ivec2(0, 1)), palC(i + ivec2(1, 1)), f.x), f.y);
   return c.a > .001 ? vec4(c.rgb / c.a, c.a) : vec4(0); }
+// a thin ink line where v crosses a whole number, about w screen pixels wide whatever the zoom
+float gridLine(float v, float w){ float f = max(fwidth(v), 1e-5); return (1. - smoothstep(w * .5 * f, (w * .5 + 1.) * f, abs(fract(v + .5) - .5))) * (1. - smoothstep(.12, .3, f)); }
+// old paper: warm base, broad stains, grain and faint fibres
+vec3 paperAt(vec2 p){
+  vec3 c = vec3(.93, .89, .79);
+  c *= 1. + (fbm(p / 70.) - .5) * .11;
+  c *= 1. + (fbm(p * 1.6) - .5) * .05;
+  c *= 1. - smoothstep(.7, .9, vnoise(vec2(p.x * .9, p.y * .07))) * .035;
+  return c;
+}
 void main(){
   vec2 p = vW.xz; vec2 uv = p / uSize;
   bool inMap = uv.x >= 0. && uv.y >= 0. && uv.x <= 1. && uv.y <= 1.;
-  float h = hAt(p);
-  vec3 V = normalize(uEye - vW);
+  float h = inMap ? hAt(p) : -1.;
+  vec3 paper = paperAt(p);
   vec3 col;
   if (h > 0.) {
-    float e = .6;
-    vec3 n = normalize(vec3(Y(p - vec2(e, 0)) - Y(p + vec2(e, 0)), 2. * e, Y(p - vec2(0, e)) - Y(p + vec2(0, e))));
     vec4 D = texture(tD, uv);
     float m = clamp((D.r - .28) / .42, 0., 1.);
-    vec3 DRY = vec3(.70, .63, .44), STEP = vec3(.60, .60, .40), MEAD = vec3(.47, .55, .32), LUSH = vec3(.34, .47, .27);
-    vec3 c = m < .35 ? mix(DRY, STEP, m / .35) : m < .65 ? mix(STEP, MEAD, (m - .35) / .3) : mix(MEAD, LUSH, (m - .65) / .35);
-    float nb = fbm(p / 38.);
-    c *= 1. + (nb - .5) * .22;
-    c = mix(c, c * vec3(1.06, 1., .9), smoothstep(.5, .7, fbm(p / 14. + 3.)) * .5);
-    float fm = smoothstep(.5, .66, D.g * 1.15 + (fbm(p / 5.5) - .5) * .75 + (nb - .5) * .25) * (1. - smoothstep(.6, .8, h));
-    vec3 fc = mix(vec3(.20, .32, .18), vec3(.29, .41, .23), vnoise(p * 1.9));
-    c = mix(c, fc, fm * .88);
-    float slope = 1. - n.y;
-    float rock = clamp(smoothstep(.22, .5, slope) * .9 + smoothstep(.6, .82, h) * .7, 0., 1.);
-    vec3 rc = mix(vec3(.44, .40, .35), vec3(.63, .59, .53), vnoise(p * .8) * .6 + smoothstep(.3, .6, slope) * .4);
-    c = mix(c, rc, rock);
-    float snow = smoothstep(.84, .93, h + (fbm(p / 4.) - .5) * .12) * (1. - smoothstep(.55, .8, slope) * .6);
-    c = mix(c, vec3(.92, .93, .95), snow);
-    c = mix(c, vec3(.78, .72, .55), (1. - smoothstep(.0, .022, h)) * .55);
-    c = mix(c, vec3(lum(c)), .1);
-    float dif = max(dot(n, SUN), 0.);
-    float ao = .85 + .15 * smoothstep(-.5, .5, Y(p) - (Y(p + vec2(3, 0)) + Y(p - vec2(3, 0)) + Y(p + vec2(0, 3)) + Y(p - vec2(0, 3))) * .25);
-    col = c * (.48 + .7 * dif) * ao;
-    // market map mode (V3 ref 2): dark, desaturated land so only roads, rivers and the market stand out
-    col = mix(col, vec3(lum(col)) * vec3(.42, .44, .40), uDark * .82);
+    col = paper * mix(vec3(1.02, .98, .9), vec3(.96, 1., .91), m);
+    // printed relief: soft hill shading, stronger in the mountains (the map itself stays flat)
+    float e = .8;
+    vec3 n = normalize(vec3(Y(p - vec2(e, 0)) - Y(p + vec2(e, 0)), 2. * e, Y(p - vec2(0, e)) - Y(p + vec2(0, e))));
+    float mt = smoothstep(.35, .75, h);
+    col *= 1. + clamp(dot(n, SUN) - SUN.y, -.5, .25) * (.03 + .32 * mt);
+    // forests: small ink stipple
+    vec2 g = p * 1.3, gi = floor(g);
+    vec2 gf = fract(g) - .5 - (vec2(hash(gi), hash(gi + 7.)) - .5) * .5;
+    float fd = smoothstep(.45, .75, D.g * 1.15 + (fbm(p / 5.5) - .5) * .5) * (1. - mt);
+    float dt = (1. - smoothstep(.15, .24, length(gf))) * step(hash(gi + 3.), fd * .8);
+    col = mix(col, vec3(.33, .37, .24), dt * .5);
+    col = mix(col, vec3(lum(col)) * vec3(.88, .88, .84), uDark * .75);     // market map: grey paper
   } else {
     float d = inMap ? -h : 1.;
-    vec3 LAG = vec3(.36, .58, .58), SHA = vec3(.22, .45, .52), MID = vec3(.12, .32, .43), DEE = vec3(.08, .22, .33), ABY = vec3(.055, .16, .25);
-    vec3 c = d < .03 ? mix(LAG, SHA, d / .03) : d < .12 ? mix(SHA, MID, (d - .03) / .09) : d < .4 ? mix(MID, DEE, (d - .12) / .28) : mix(DEE, ABY, clamp((d - .4) / .5, 0., 1.));
-    float t = uTime;
-    vec2 q = p * .32;
-    float w0 = vnoise(q + vec2(t * .35, t * .12)) + .5 * vnoise(q * 2.7 - vec2(t * .22, -t * .3));
-    float wx = vnoise(q + vec2(.15, 0) + vec2(t * .35, t * .12)) + .5 * vnoise((q + vec2(.15, 0)) * 2.7 - vec2(t * .22, -t * .3));
-    float wz = vnoise(q + vec2(0, .15) + vec2(t * .35, t * .12)) + .5 * vnoise((q + vec2(0, .15)) * 2.7 - vec2(t * .22, -t * .3));
-    float far = clamp(length(uEye - vW) / 900., 0., 1.);
-    vec3 n = normalize(vec3((w0 - wx) * 1.6 * (1. - .7 * far), 1., (w0 - wz) * 1.6 * (1. - .7 * far)));
-    c *= .92 + .12 * dot(n, SUN);
-    float spec = pow(max(dot(reflect(-SUN, n), V), 0.), 80.);
-    c += vec3(1., .96, .86) * spec * .22 * clamp(160. / length(uEye - vW), 0., 1.);
-    c = mix(c, vec3(.5, .62, .68), pow(1. - max(V.y, 0.), 4.) * .35);
-    if (inMap) {
-      float foam = (1. - smoothstep(0., .007, d)) * (.6 + .4 * sin(d * 700. - t * 1.7 + vnoise(p * .7) * 6.));
-      c = mix(c, vec3(.86, .9, .88), clamp(foam, 0., 1.) * .55);
-    }
-    col = mix(c, c * vec3(.5, .55, .6), uDark);
+    col = paper * mix(vec3(.80, .88, .89), vec3(.71, .81, .85), smoothstep(.0, .5, d));
+    col = mix(col, paper * vec3(.6, .75, .79), (1. - smoothstep(.0, .035, d)) * .5);   // watercolour bloom along the coast
+    float k = d / .02;                                                                 // ripple lines like an old sea chart
+    float rip = gridLine(k, 1.) * step(.5, k) * (1. - smoothstep(1., 4., k));
+    col = mix(col, vec3(.29, .44, .5), rip * .55);
+    float grat = max(gridLine(p.x / 64., 1.), gridLine(p.y / 64., 1.)) * step(.45, fract((p.x + p.y) / 5.));  // dashed graticule
+    col = mix(col, vec3(.3, .45, .55), grat * .3);
+    col = mix(col, col * vec3(.72, .76, .8), uDark);
   }
   if (inMap) {
-    // political / overlay wash: soft at state edges, terrain shows through
     vec4 w = washAt(p);
     uint idc = idAt(ivec2(floor(p)));
-    if (w.a > 0. && idc > 0u) {
+    float nd = texture(tD, uv).b * 8.;      // distance to another nation's land (map px)
+    float bd = texture(tD, uv).a * 12.;     // distance to the nearest state edge (map px)
+    if (w.a > 0. && idc > 0u && h > 0.) {
       vec4 fl = texelFetch(tPal, ivec2(int(idc) - 1, 1), 0);
       int pat = int(fl.r * 255. + .5);
       if (pat == 1 && fract((p.x + p.y) / 3.) < .3) w = vec4(mix(w.rgb, vec3(1), .55), max(w.a, .85));
       if (pat == 2 && length(fract(p / 3.) - .5) < .17) w = vec4(mix(w.rgb, vec3(1), .6), max(w.a, .9));
-      vec3 tint = w.rgb * mix(.42 + 1.05 * lum(col), .6, uDark);
-      tint = mix(tint, vec3(lum(tint)), uDark * .3);      // market map: muted colours on the dark land
-      col = mix(col, tint, clamp(w.a * uWash * (1. - uDark * .45), 0., 1.) * (h > 0. ? 1. : 0.));
+      float a = clamp(w.a * uWash, 0., 1.);
+      // political: watercolour multiplied into the paper, pigment pooling unevenly and deeper at the national border
+      float pig = .78 + .4 * fbm(p / 7. + 11.);
+      vec3 wc = col * mix(vec3(1), w.rgb * 1.3, clamp(a * pig, 0., 1.));
+      wc = mix(wc, wc * w.rgb * 1.05, (1. - smoothstep(.4, 2.8, nd)) * .5);
+      wc *= 1. - (1. - smoothstep(.0, 1.2, bd)) * .06;
+      // data maps: the colour as given, with the paper grain kept
+      vec3 dc = mix(col, w.rgb * (.82 + .2 * lum(paper)), a);
+      dc = mix(dc, vec3(lum(dc)), uDark * .3);
+      col = mix(dc, wc, uPaint);
     }
-    // national borders: white glow (V3)
-    float nd = texture(tD, uv).b * 8.;
-    if (h > 0. && uGlow > 0.) {
-      col = mix(col, vec3(.97, .96, .92), (1. - smoothstep(.5, 1.7, nd)) * .85 * uGlow);
-      col = mix(col, vec3(.95, .94, .9), (1. - smoothstep(1.5, 5.5, nd)) * .18 * uGlow);
-    }
-    float bd = texture(tD, uv).a * 12.;     // distance to the nearest state edge (map px)
-    // selected state (V3 ref 1, Moscow): solid teal fill, a lighter inner rim, a darker edge
+    // selected state (V3 ref 1): solid teal fill, a lighter inner rim, a darker edge
     if (uSel >= 0 && idc == uint(uSel + 1) && h > 0.) {
       col = mix(col, vec3(.13, .42, .42) * (.75 + .5 * lum(col)), .72);
       col = mix(col, vec3(.45, .74, .70), (1. - smoothstep(.8, 3.2, bd)) * smoothstep(.0, .9, bd) * .55);
@@ -190,7 +181,7 @@ void main(){
     }
     vec4 L = texture(tLines, uv);
     col = col * (1. - L.a) + L.rgb;
-    // hover (V3 refs 2, 5): a soft white glow band traced along the state's outline, inside and just outside
+    // hover (V3 refs 2, 5): a soft light glow band traced along the state's outline, inside and just outside
     if (uHover >= 0 && h > 0.) {
       uint hid = uint(uHover + 1);
       float g = 0.;
@@ -201,11 +192,10 @@ void main(){
         g = near * (1. - smoothstep(.0, 3.5, bd));
       }
       g *= .75 + .5 * fbm(p / 2.2 + uTime * .05);
-      col = mix(col, vec3(.97, .97, .95), clamp(g, 0., 1.) * .66);
+      col = mix(col, vec3(1., .99, .94), clamp(g, 0., 1.) * .7);
     }
-    // names painted on the ground; fills are alpha-tested so they stay sharp when the camera is close
+    // names painted on the paper; fills are alpha-tested so they stay sharp when close
     vec4 lt = texture(tLab, uv);
-    // texels per screen pixel: < 1 when magnified (alpha-test the edge), >= 1 when minified (plain coverage)
     vec2 tdx = fwidth(uv * vec2(textureSize(tLab, 0)));
     float soft = smoothstep(.6, 1.4, max(tdx.x, tdx.y));
     float fw = max(fwidth(lt.r), 1e-3);
@@ -213,17 +203,16 @@ void main(){
     float fwb = max(fwidth(lt.b), 1e-3);
     float nf = mix(smoothstep(.5 - fwb, .5 + fwb, lt.b), lt.b, soft);
     float nHalo = texture(tLab, uv, 2.5).b;
-    // state names: dark brown-black at middle zoom (ref 5), pale grey-white with a soft dark halo when close (ref 1)
-    vec3 sCol = mix(vec3(.11, .08, .05), vec3(.93, .92, .88), uLabLight);
-    col = mix(col, vec3(.05, .04, .03), lt.g * .42 * uLabLight * uStateLab);
-    col = mix(col, sCol, sf * mix(.78, .95, uLabLight) * uStateLab);
-    // nation names (zoomed out): pale grey-white with a soft dark halo
-    col = mix(col, vec3(.06, .05, .04), clamp(nHalo * 1.6, 0., 1.) * .45 * uNatLab);
-    col = mix(col, vec3(.94, .93, .89), nf * .95 * uNatLab);
+    // ink names on the paper map (dark, a little see-through, a pale paper halo); pale names on the dark market map
+    vec3 ink = vec3(.17, .12, .08), pale = vec3(.94, .93, .89);
+    col = mix(col, mix(paper, vec3(.05, .04, .03), uLabLight), lt.g * mix(.3, .42, uLabLight) * uStateLab);
+    col = mix(col, mix(ink, pale, uLabLight), sf * mix(.74, .95, uLabLight) * uStateLab);
+    col = mix(col, mix(paper, vec3(.06, .05, .04), uLabLight), clamp(nHalo * 1.6, 0., 1.) * mix(.22, .45, uLabLight) * uNatLab);
+    col = mix(col, mix(ink, pale, uLabLight), nf * mix(.6, .95, uLabLight) * uNatLab);
   }
-  float dist = length(uEye - vW);
-  float hz = clamp((dist / uDist - 1.15) * .4, 0., .4);
-  col = mix(col, vec3(.66, .72, .76), hz);
+  // vignette: the sheet darkens a little toward the screen edges
+  vec2 sv = gl_FragCoord.xy / uVp - .5;
+  col *= 1. - smoothstep(.35, .85, length(sv * vec2(1., .85))) * .22;
   o = vec4(col, 1.);
 }`;
 
@@ -245,7 +234,7 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land, bdist }) 
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`map shader link: ${gl.getProgramInfoLog(prog)}`);
   gl.useProgram(prog);
   const U = {};
-  for (const n of ['uVP', 'uFlat', 'uSize', 'uHS', 'uEye', 'uTime', 'uWash', 'uGlow', 'uNatLab', 'uStateLab', 'uDist', 'uDark', 'uLabLight', 'uHover', 'uSel', 'tH', 'tD', 'tLines', 'tLab', 'tPal', 'tId']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uVP', 'uVp', 'uPaint', 'uFlat', 'uSize', 'uHS', 'uEye', 'uTime', 'uWash', 'uGlow', 'uNatLab', 'uStateLab', 'uDist', 'uDark', 'uLabLight', 'uHover', 'uSel', 'tH', 'tD', 'tLines', 'tLab', 'tPal', 'tId']) U[n] = gl.getUniformLocation(prog, n);
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 
@@ -303,7 +292,7 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land, bdist }) 
   gl.uniform1i(U.tH, 0); gl.uniform1i(U.tD, 1); gl.uniform1i(U.tId, 2); gl.uniform1i(U.tPal, 3); gl.uniform1i(U.tLines, 4); gl.uniform1i(U.tLab, 5);
   gl.uniform2f(U.uSize, W, H); gl.uniform1f(U.uHS, HS);
 
-  const style = { wash: 0.7, glow: 0, natLab: 1, stateLab: 1, dark: 0, labLight: 0 };
+  const style = { wash: 0.7, paint: 1, glow: 0, natLab: 1, stateLab: 1, dark: 0, labLight: 0 };
   let sel = -1;
   let hover = -1, vw = 1, vh = 1, dpr = 1, VP = null, IVP = null, eye = [0, 0, 0], dist = 1;
   const cam = { tx: (land.x0 + land.x1) / 2, tz: (land.y0 + land.y1) / 2, zoom: 0 };
@@ -331,12 +320,7 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land, bdist }) 
     const l = Math.hypot(...d);
     return { o, d: [d[0] / l, d[1] / l, d[2] / l] };
   }
-  const hAt = (x, z) => {
-    if (x < 0 || z < 0 || x > W - 1 || z > H - 1) return -1;
-    const ix = Math.min(W - 2, Math.floor(x)), iz = Math.min(H - 2, Math.floor(z)), fx = x - ix, fz = z - iz, i = iz * W + ix;
-    return (hg[i] * (1 - fx) + hg[i + 1] * fx) * (1 - fz) + (hg[i + W] * (1 - fx) + hg[i + W + 1] * fx) * fz;
-  };
-  const yAt = (x, z) => yOf(hAt(x - 0.5, z - 0.5));
+  const yAt = () => 0;     // the sheet is flat
 
   const globe = {
     cam,
@@ -373,13 +357,13 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land, bdist }) 
     render(t = 0) {
       update();
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.clearColor(0.055, 0.16, 0.25, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.clearColor(0.66, 0.71, 0.69, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       gl.useProgram(prog);
       gl.uniformMatrix4fv(U.uVP, false, VP);
       gl.uniform3f(U.uEye, eye[0], eye[1], eye[2]);
       gl.uniform1f(U.uTime, t); gl.uniform1f(U.uDist, dist);
-      gl.uniform1f(U.uWash, style.wash); gl.uniform1f(U.uGlow, style.glow); gl.uniform1f(U.uNatLab, style.natLab); gl.uniform1f(U.uStateLab, style.stateLab);
+      gl.uniform2f(U.uVp, canvas.width, canvas.height); gl.uniform1f(U.uPaint, style.paint); gl.uniform1f(U.uWash, style.wash); gl.uniform1f(U.uGlow, style.glow); gl.uniform1f(U.uNatLab, style.natLab); gl.uniform1f(U.uStateLab, style.stateLab);
       gl.uniform1i(U.uHover, hover); gl.uniform1i(U.uSel, sel);
       gl.uniform1f(U.uDark, style.dark); gl.uniform1f(U.uLabLight, style.labLight);
       gl.uniform1f(U.uFlat, 1); gl.bindVertexArray(sea.vao); gl.drawElements(gl.TRIANGLES, sea.n, gl.UNSIGNED_INT, 0);
@@ -392,25 +376,7 @@ export function createGlobe(canvas, { W, H, hg, mo, sid, forest, land, bdist }) 
       const t = -o[1] / d[1];
       return [o[0] + d[0] * t, o[2] + d[2] * t];
     },
-    pick(sx, sy) {
-      const { o, d } = ray(sx, sy);
-      if (d[1] >= -1e-6) return null;
-      const top = HS + 8;
-      let t = Math.max(0, (top - o[1]) / d[1]);
-      const tEnd = -o[1] / d[1];
-      const step = 0.5;
-      let prev = t;
-      for (; t <= tEnd; t += step) {
-        const x = o[0] + d[0] * t, y = o[1] + d[1] * t, z = o[2] + d[2] * t;
-        if (y <= yAt(x, z)) {
-          let a = prev, b = t;
-          for (let k = 0; k < 10; k++) { const m = (a + b) / 2; const yy = o[1] + d[1] * m; if (yy <= yAt(o[0] + d[0] * m, o[2] + d[2] * m)) b = m; else a = m; }
-          return [o[0] + d[0] * b, o[2] + d[2] * b];
-        }
-        prev = t;
-      }
-      return [o[0] + d[0] * tEnd, o[2] + d[2] * tEnd];
-    },
+    pick(sx, sy) { return globe.groundAt(sx, sy); },
     project(x, z, lift = 0) {
       const c = xf(VP, x, yAt(x, z) + lift, z);
       return [((c[0] / c[3]) * 0.5 + 0.5) * vw, (1 - ((c[1] / c[3]) * 0.5 + 0.5)) * vh, c[3] > 0];

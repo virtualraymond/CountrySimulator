@@ -55,7 +55,7 @@ export function linesCanvas(m, { stateNation, S = 3, market = false }) {
     for (const p of m.seats) { if (!p) continue; ctx.beginPath(); ctx.arc(p[0], p[1], 1.2, 0, Math.PI * 2); ctx.fill(); }
   }
   // rivers: tapered, thin at the source, wider at the mouth
-  ctx.strokeStyle = market ? 'rgba(96, 150, 176, 0.95)' : 'rgba(58, 104, 128, 0.92)';
+  ctx.strokeStyle = market ? 'rgba(96, 150, 176, 0.95)' : 'rgba(62, 108, 138, 0.85)';
   for (const r of m.rivers) {
     const n = r.length, K = 6;
     for (let k = 0; k < K; k++) {
@@ -66,12 +66,14 @@ export function linesCanvas(m, { stateNation, S = 3, market = false }) {
       ctx.stroke();
     }
   }
-  // V3: thin, darker state lines; country lines only a little stronger (the wash change does the rest)
-  ctx.strokeStyle = market ? 'rgba(170, 160, 130, 0.28)' : 'rgba(34, 28, 18, 0.42)'; ctx.lineWidth = 0.32;
+  // ink on paper: dotted state lines, solid country lines, a firm coastline (the wash change does the rest)
+  ctx.strokeStyle = market ? 'rgba(170, 160, 130, 0.28)' : 'rgba(52, 38, 24, 0.5)'; ctx.lineWidth = 0.3;
+  ctx.setLineDash([0.9, 0.75]);
   strokeChains(ctx, states);
-  ctx.strokeStyle = market ? 'rgba(190, 178, 140, 0.4)' : 'rgba(26, 20, 12, 0.6)'; ctx.lineWidth = 0.55;
+  ctx.setLineDash([]);
+  ctx.strokeStyle = market ? 'rgba(190, 178, 140, 0.4)' : 'rgba(40, 28, 16, 0.68)'; ctx.lineWidth = 0.55;
   strokeChains(ctx, nations);
-  ctx.strokeStyle = 'rgba(16, 30, 38, 0.7)'; ctx.lineWidth = 0.45;
+  ctx.strokeStyle = 'rgba(40, 52, 58, 0.82)'; ctx.lineWidth = 0.5;
   strokeChains(ctx, coast);
   return cv;
 }
