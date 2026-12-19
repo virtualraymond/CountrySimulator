@@ -45,9 +45,9 @@ export const CANAL_MAX_ROAD = 1.5;
 /** River flood month (0-based: 3 = April, PROV). */
 export const FLOOD_MONTH = 3;
 /** Reserve years at full 1836 levels (s.8.3, PROV). */
-export const RESERVE_YEARS = { coal: 150, iron: 120, sulphur: 80, oil: 60, silver: 40, gold_lode: 40, gold_placer: 8 };
+export const RESERVE_YEARS = { coal: 150, iron: 120, copper: 120, sulphur: 80, oil: 60, silver: 40, gold_lode: 40, gold_placer: 8 };
 /** Mineral goods with a reserve and the building type that digs them. */
-export const RESERVE_TYPE = { coal: 'coalmine', iron: 'ironmine', gold: 'goldmine', silver: 'silvermine', sulphur: 'sulfurpit', oil: 'derrick' };
+export const RESERVE_TYPE = { coal: 'coalmine', iron: 'ironmine', copper: 'coppermine', gold: 'goldmine', silver: 'silvermine', sulphur: 'sulfurpit', oil: 'derrick' };
 /** Plot-and-yard goods: their known levels are the state's slots (s.4.2). */
 export const SLOT_OF = { grain: 'arable', timber: 'forest', fish: 'fish', cotton: 'cotton', rubber: 'rubber' };
 /** Gold is placer when its total is at most this (PROV). */
