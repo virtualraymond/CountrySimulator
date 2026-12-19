@@ -4,12 +4,43 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import * as HH from '../core/households.js';
+import { createSim } from '../core/tick.js';
+import { dateOf } from '../core/state.js';
 import { labourParams, V3_NEED_PKG, aboveTopWeights, basketAt } from '../core/labour/params.js';
 
 const { tables } = await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)]);
 const LP = labourParams(tables), N = LP.needs, nN = N.nN;
 const at = (id) => N.list.findIndex((n) => n.id === id);
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
+
+test('shared meat and groceries feed staples first and each pound funds only one need', () => {
+  const { world, rng } = createSim({ tables, tablesHash: 'x', seed: '1' });
+  const ctx = { world, tables, rng, date: dateOf(1), scratch: {}, reason() {}, alert() {} };
+  const H = world.households, g = H.heads.findIndex((h, i) => h > 0 && LP.OWNER[i % LP.nP]);
+  assert.ok(g >= 0);
+  const s = Math.floor(g / LP.nP), luxury = at('luxury_food');
+  const item = (need, good) => N.list[need].items.find(it => it.id === good);
+  for (const good of ['meat', 'groceries']) {
+    for (const need of [N.staple, luxury]) {
+      for (const it of N.list[need].items) H.mix[s * N.nSlots + it.slot] = +(it.id === good);
+    }
+    H.wl[g] = 40;
+    H.cash[g] = H.incE[g] = 1e10;
+    HH.setBudgets(ctx);
+    const sc = ctx.scratch.hh, idx = item(N.staple, good).idx;
+    const staple = sc.stapleQ[g], order = sc.qG[g * world.dims.nGoods + idx], extra = order - staple;
+    assert.ok(staple > 0 && extra > 0);
+    HH.noteBuy(ctx, g, idx, order, staple, staple * 2);
+    HH.afterMarket(ctx);
+    near(H.foodFill[g], 1);
+    near(H.needSpend[s * nN + N.staple], staple * 2);
+    near(H.needSpend[s * nN + luxury], 0);
+    HH.noteBuy(ctx, g, idx, extra, extra, extra * 2);
+    near(sc.stapleGot[g], staple);
+    near(H.needSpend[s * nN + luxury], extra * 2);
+    near(H.needSpend.reduce((a, b) => a + b), H.buyG[g * world.dims.nGoods + idx]);
+  }
+});
 
 test('a rich household at wealth 80 puts its extra into fine goods, luxury drinks and luxury food in V3 package proportion, not all into fine goods', () => {
   const Pn = new Float64Array(nN).fill(1);

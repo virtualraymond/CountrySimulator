@@ -365,7 +365,7 @@ function bestItemPrice(world, tables, s, item) {
   for (let m = 0; m < nS; m++) {
     if (m === s) continue;
     const c = P.cost[s * nS + m];
-    if (!(c < Infinity) || !(world.markets.demand[m * nG + g] > 0)) continue;   // a market where nobody orders the good sells nothing, whatever its old price
+    if (!(c < Infinity) || !((world.markets.localWanted ?? world.markets.buyLocal ?? world.markets.demand)[m * nG + g] > 0)) continue;   // a market where nobody orders the good sells nothing, whatever its old price
     const net = (world.markets.pe[m * nG + g] - gf.bulk[g] * c) * (par ? par[nat[m]] / ps : 1);
     if (net > best) best = net;
   }
@@ -630,7 +630,9 @@ export function recordProfits(ctx) {
   const m = world.markets, f = world.flows;
   for (let i = 0; i < nS * nG; i++) {
     inv.avgPrice[i] += (m.price[i] - inv.avgPrice[i]) * AVG_PRICE_WEEK;
-    inv.fillAcc[i] += m.fill[i];
+    // Export bids and orders below the clearing price cannot delay local construction.
+    const wanted = m.localWanted?.[i];
+    inv.fillAcc[i] += wanted == null ? m.fill[i] : wanted > 0 ? Math.max(0, 1 - m.localWait[i] / wanted) : 1;
   }
   noteCpPrice(world, tables, AVG_PRICE_WEEK);   // construction points: 12-month mean price per state
   for (let s = 0; s < nS; s++) {
@@ -931,9 +933,19 @@ export function nationDemand(ctx, n) {
       imp[g] += (f?.shippedIn?.[i] ?? 0) - (f?.shippedOut?.[i] ?? 0);
       if (H?.buyG) for (let p = 0; p < nP; p++) goodSpend[g] += H.buyG[(s * nP + p) * nG + g];
     }
+    if (H?.needSpend) for (let j = 0; j < N.nN; j++) spend[j] += H.needSpend[s * N.nN + j];
     for (let k = 0; k < nK; k++) { const i = s * nK + k; svcWait[k] += Math.max(0, (sv?.demand?.[i] ?? 0) - (sv?.sold?.[i] ?? 0)); }
   }
-  N.list.forEach((nd, j) => { for (const it of nd.items) if (it.kind === 'good') spend[j] += goodSpend[it.idx]; });
+  // Before the first detailed settlement older saves only know totals by good.
+  // Credit each once, in the same priority order as the household purchase.
+  if (!H?.needSpend) {
+    const counted = new Set();
+    N.list.forEach((nd, j) => {
+      for (const it of nd.items) if (it.kind === 'good' && !counted.has(it.idx)) {
+        spend[j] += goodSpend[it.idx]; counted.add(it.idx);
+      }
+    });
+  }
   for (let g = 0; g < nG; g++) imp[g] = Math.max(0, imp[g]);
   return { spend, ord, wait, foreign: foreignNeed(world, tables, n), imp, svcWait, gSpend: goodSpend, N };
 }

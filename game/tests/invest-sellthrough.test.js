@@ -144,3 +144,29 @@ test('a first maker takes the orders its nation now fills by imports, and pays i
   near(half.in.reduce((a, x) => a + x.qty, 0), 0.5 * [...r.inputs, ...r.runGoods].reduce((a, x) => a + x.perCap, 0), 1e-9);
   near(half.staff.reduce((a, x) => a + x.n, 0), 0.5 * r.staff.reduce((a, x) => a + x.perCap, 0), 1e-9);
 });
+
+test('a purchase counts once across needs even when both baskets contain meat', () => {
+  const { w, ctx } = mk(), n = w.states.nation[0], N = labourParams(AUR).needs;
+  const meat = AUR.goods.index.get('meat');
+  const uses = N.list.flatMap((nd,j) => nd.items.some(it => it.kind === 'good' && it.idx === meat) ? [j] : []);
+  assert.ok(uses.length >= 2);
+  const H = w.households;
+  H.buyG = new Float64Array(H.cash.length * w.dims.nGoods);
+  H.buyG[meat] = 100;
+  const sum = () => inv.nationDemand(ctx, n).spend.reduce((a, b) => a + b, 0);
+  near(sum(), 100);
+  H.needSpend = new Float64Array(w.dims.nStates * N.nN);
+  H.needSpend[uses[0]] = 65; H.needSpend[uses[1]] = 35;
+  const D = inv.nationDemand(ctx, n);
+  near(sum(), 100); near(D.spend[uses[0]], 65); near(D.spend[uses[1]], 35);
+});
+
+test('local input availability excludes exports and buyers unable to pay', () => {
+  const { w, ctx } = mk(), m = w.markets, invState = w.invest;
+  m.localWanted = new Float64Array(m.demand.length);
+  m.localWait = new Float64Array(m.demand.length);
+  m.fill.fill(0.1); invState.fillAcc.fill(0);
+  m.localWanted[0] = 10; m.localWanted[1] = 10; m.localWait[1] = 4;
+  inv.recordProfits(ctx);
+  near(invState.fillAcc[0], 1); near(invState.fillAcc[1], 0.6); near(invState.fillAcc[2], 1);
+});
