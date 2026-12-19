@@ -62,12 +62,15 @@ export const fxTexts = (world, n, keys) => keys.flatMap((k) => fxLines(world, n,
  *  Advanced research: universities), or null. */
 export const buildCostKey = (type) => (type === 'port' ? 'portCost' : type === 'wagonyard' || type === 'railway' ? 'carrierCost' : type === 'university' ? 'uniCost' : null);
 
-/** buildCut(world, type, s) -> the share of a new site's cost (materials, points, money) in state s its nation's bloc takes off (0 none). One rule for
- *  the site (finance/investment.js startSite) and every quote of it (worker/build-plan.js). */
+/** buildCut(world, type, s) -> the share of a new site's cost (materials, points, money) in state s its nation's bloc takes off (0 none). */
 export function buildCut(world, type, s) {
   const k = buildCostKey(type);
   return k && world.diplo?.blocs?.length ? -fx(world, world.states.nation[s], k) : 0;
 }
+
+/** buildMult(world, type, s) -> what a new site of the type in state s costs against the full price (1 = no cut, at least 0.1). One rule for the price the
+ *  owners plan with and the state's quote (finance/investment.js candidates, projectCost) and the site's materials and points (startSite). */
+export const buildMult = (world, type, s) => Math.max(0.1, 1 - buildCut(world, type, s));
 
 /** embargoBarred(world, a, b) -> true when a and b are members of one active bloc that holds a group with noEmbargo (Market unification). */
 export function embargoBarred(world, a, b) {

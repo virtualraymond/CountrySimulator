@@ -14,7 +14,7 @@ import { legGraph } from '../core/trade/legs.js';
 import { queuedNote } from '../core/finance/forecast.js';
 import { listServices } from '../core/state.js';
 import { isFixedType } from '../core/trade/centre.js';
-import { buildCut, fxTexts, buildCostKey } from '../core/politics/principles.js';
+import { buildMult, fxTexts, buildCostKey } from '../core/politics/principles.js';
 
 /**
  * investorView(sim, me, type) -> what private investors make of this type in each of your states (the same numbers
@@ -119,10 +119,10 @@ export function buildPlan({ sim, me, receipts, outcomes }, type, { size = 1, rat
     const link = rail ? bestLegAt(w, tables, s) : null;
     const leg = link?.leg ?? null;
     const end = link ? stateId(link.end ? legGraph(tables).from[leg] : legGraph(tables).to[leg]) : null;
-    const k = Math.max(0.1, 1 - buildCut(w, type, s));   // Trade League principles take a share off a port, wagon yard, railway or university site (as startSite)
+    const k = buildMult(w, type, s);   // Trade League principles: a port, wagon yard, railway or university site needs fewer materials and points (as startSite)
     const duration = crew > 0 ? buildWeeks(crew * k) : null;
     const cost = duration && size > 0 && (!rail || link)
-      ? projectCost(ctx, type, s, size * (link?.size ?? 1)) * k : null;
+      ? projectCost(ctx, type, s, size * (link?.size ?? 1)) : null;   // the principle cut is in it
     const materials = row && cost != null ? matPerUnit(tables,row).map(m => ({
       good:m.id, shortage:goodShortage(w,tables,s,m.g), qty:m.q * size * (link?.size ?? 1) * k,
     })) : [];

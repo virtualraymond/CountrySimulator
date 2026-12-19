@@ -21,7 +21,7 @@ import { labourParams } from '../labour/params.js';
 import { siteFill, donors, payToGroup, profOf, joblessOf, linesOf } from '../labour/market.js';
 import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate } from '../trade/tariffs.js';
-import { fx as principleFx, buildCut } from '../politics/principles.js';
+import { fx as principleFx, buildMult } from '../politics/principles.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
 import { makeBook } from './forecast.js';
@@ -265,7 +265,7 @@ export function projectCost(ctx, type, s, size) {
     const price = inv?.avgPrice?.[i] ?? world.markets.pe[i];
     cost += mt.q * price;
   }
-  return cost * INVEST.COST_MARKUP * size;
+  return cost * INVEST.COST_MARKUP * size * buildMult(world, type, s);   // x Trade League principles (a port, wagon yard, railway or university for less)
 }
 
 /** matPerUnit(tables, row) -> [{ g, id, q }] materials per unit of capacity (goods only, table order). */
@@ -1156,7 +1156,7 @@ export function candidates(ctx, n) {
         const i = s * nG + mt.g;
         signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
       }
-      cost *= INVEST.COST_MARKUP;
+      cost *= INVEST.COST_MARKUP * buildMult(world, row.id, s);   // the owners plan with the price the site will charge (Trade League principles)
       if (!(cost > 0)) continue;
       const T = buildYears(world, tables, s, row);
       const exp = v.exp, raw = exp / cost, ret = tiedReturn(exp, cost, need, T);
@@ -1201,7 +1201,7 @@ function railCandidates(ctx, s, row, r, confK, wage, need, out) {
     cost += mt.q * inv.avgPrice[i];
     signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
   }
-  cost *= INVEST.COST_MARKUP;
+  cost *= INVEST.COST_MARKUP * buildMult(world, row.id, s);
   if (!(cost > 0)) return;
   const T = buildYears(world, tables, s, row);
   const margin = marginWeek(world, tables, s, r), revenue = revenueWeek(world, tables, s, r);
@@ -1789,9 +1789,10 @@ export function startSite(ctx, spec) {
     spec = { ...spec, size: lv, cost: spec.cost * k, equity: (spec.equity ?? 0) * k, loan: (spec.loan ?? 0) * k };
   }
   // Power Bloc principles (consts.js PRINCIPLES): a port costs less (Internal trade), wagon yards and railways less (Construction), a university less (Advanced research):
-  // the whole site (materials, points, money) scales by what the nation's bloc gives; a method switch (retool) is not a build.
-  const cut = spec.retool ? 0 : buildCut(world, spec.type, spec.state);
-  if (cut > 0) { const k = Math.max(0.1, 1 - cut); spec = { ...spec, cost: spec.cost * k, equity: (spec.equity ?? 0) * k, loan: (spec.loan ?? 0) * k, bloc: k }; }
+  // the site's materials and points scale by what the nation's bloc gives (its money is already priced so: projectCost, the owners' candidates);
+  // a method switch (retool) is not a build.
+  const k = spec.retool ? 1 : buildMult(world, spec.type, spec.state);
+  if (k < 1) spec = { ...spec, bloc: k };
   const i = world.sites.length;
   const mat = {}, got = {}, want = {}, gotWeek = {}, rt = spec.retool;   // rt: a method switch (equipment bill, no crews)
   if (rt) for (const id of Object.keys(rt.mats)) { mat[id] = rt.mats[id]; got[id] = 0; want[id] = 0; gotWeek[id] = 0; }

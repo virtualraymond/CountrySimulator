@@ -27,6 +27,7 @@ import { principlesHtml } from '../ui/screens/diplomacy.js';
 import { methodOpen, stepOpen, mixLock } from '../core/research/gates.js';
 import { principleMethods } from '../core/research/automethods.js';
 import { switchNow } from '../core/finance/firms.js';
+import * as inv from '../core/finance/investment.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
@@ -442,4 +443,17 @@ test('principle production methods: Transport 3 trains take the steam trains\' p
   assert.equal(principleMethods(ctx), 1);
   assert.ok(world.buildings[b].method.startsWith('railway.steel_rails'));
   assert.equal(principleMethods(ctx), 0, 'nothing moves twice');
+});
+
+test('one price for a principle-cut site: what the owners plan with, the state\'s quote and the site\'s charge all take Construction\'s 25% off a wagon yard, once', () => {
+  const sim = aurelith({ construction: 1 }), base = aurelith(null), { world, tables } = sim, ctx = ctxOf(sim), ctx0 = ctxOf(base);
+  const s = world.buildings.find((b) => b.type === 'wagonyard' && world.states.nation[b.state] === 0)?.state ?? world.states.nation.indexOf(0);
+  const c = inv.projectCost(ctx, 'wagonyard', s, 1), c0 = inv.projectCost(ctx0, 'wagonyard', s, 1);
+  near(c / c0, 0.75, 1e-9);
+  // the owners' candidates price the same cut (their plan, return and equity), and the site charges that price without a second cut
+  const cand = inv.candidates(ctx, 0).find((x) => x.type === 'wagonyard' && x.state === s), cand0 = inv.candidates(ctx0, 0).find((x) => x.type === 'wagonyard' && x.state === s);
+  assert.ok(cand && cand0, "a wagon yard candidate"); near(cand.perUnit.cost / cand0.perUnit.cost, 0.75, 1e-9);
+  const i = inv.startSite(ctx, { state: s, type: 'wagonyard', owner: 0, size: 1, cost: c, equity: c, loan: 0 });
+  const j = inv.startSite(ctx0, { state: s, type: 'wagonyard', owner: 0, size: 1, cost: c0, equity: c0, loan: 0 });
+  near(world.sites[i].cost, c); near(world.sites[i].crewWeeks / base.world.sites[j].crewWeeks, 0.75, 1e-9);
 });
