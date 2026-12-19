@@ -456,7 +456,7 @@ function sideHtml() {
   const out = [`<div class="sd-top">${medal(r, 44, 'big')}<div><h3>${esc(r.name ?? r.id)}</h3>`
     + `<p><small>${esc(r.id)} · ${esc(branchName(r.branch))} · ${esc(r.strand ?? '')}</small></p></div></div>`,
     `<p>${icon('calendar')}${esc(r.decade)}s · Era ${esc(tierText(r))} · <span class="${look.cls}">${icon(look.ic)}${esc(look.word)}</span></p>`];
-  if (st.ahead) out.push(`<p class="${tone('warn', { icon: 'timer' }).cls}">${icon('timer')}Ahead of its time: dearer before ${esc(r.decade)}</p>`);
+  if (st.ahead) out.push(`<p class="${tone('warn', { icon: 'timer' }).cls}">${icon('timer')}Ahead of its time: more expensive before ${esc(r.decade)}</p>`);
   const d = selDetail?.id === sel ? selDetail : null;
   const cost = d?.cost?.[me];
   out.push(`<p>${icon('rp')}Cost for you: ${st.state === 'known' ? `${icon('check')}known` : d ? `<span data-explain="techcost:${esc(meId)}:${esc(sel)}">${value(ok(cost) && cost > 0 ? cost : null, 'qty', { icon: 'rp', word: 'Innovation' })}</span>` : `${icon('timer')}…`}</p>`);

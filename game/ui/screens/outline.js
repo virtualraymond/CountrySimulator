@@ -103,7 +103,7 @@ export const OG_CSS = `
 #slot-olgoods .og-r.hit { background: color-mix(in srgb, var(--neg) 22%, transparent); }
 #slot-olgoods .og-n { display: flex; gap: 5px; align-items: center; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 #slot-olgoods .og-n span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #slot-olgoods .og-p { color: #f1e6c8; white-space: nowrap; }
-#slot-olgoods .bal-n { display: none; } #slot-olgoods .og-v { text-align: right; } #slot-olgoods .og-v.up { color: var(--neg); } #slot-olgoods .og-v.dn { color: var(--pos); }
+#slot-olgoods .bal-n { display: none; } #slot-olgoods .og-v { text-align: right; } #slot-olgoods .og-v.up { color: var(--px-dear); } #slot-olgoods .og-v.dn { color: var(--px-cheap); }
 #slot-olgoods .og-b, #slot-olgoods .og-s { padding: 0 2px; border: 0; background: none; cursor: pointer; opacity: .55; } #slot-olgoods .og-b.on { opacity: 1; color: var(--gold-hi); }
 #slot-olgoods .og-s { opacity: 1; color: var(--gold-hi); font-size: 14px; } #slot-olgoods .og-c { grid-column: 1 / -1; display: flex; gap: 4px; }
 #slot-olgoods .og-c select, #slot-olgoods .og-c input { font-size: 11.5px; padding: 0 2px; max-width: 110px; }

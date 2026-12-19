@@ -7,7 +7,7 @@
 //   priceCell(price, last, { explain })              price + neutral ▲/▼ week change (prices: neutral tone, UI 0.1)
 //   flagChip(b, { service })                         band[s,g] +1 -> lid "short" (ceiling); -1 -> pallet "glut" (floor)
 //   comingChip(x, { explain, mark })                 nComing: −1 new good; > mark (3%) -> red ▼ crane "+x% coming"
-//   vsBase(price, base, { explain })                 price ÷ base as a coloured signed % with arrow (green cheap / red dear)
+//   vsBase(price, base, { explain })                 price ÷ base as a coloured signed % with arrow (blue cheap / orange expensive, as V3)
 //   baseGauge(price, base)                           small "barrel" gauge: 0.25× .. 1.75× of base, base tick, marker
 //   openLink(screen, args, html, { title })          a name that opens that thing's panel (app.js [data-open]; Back works)
 //   goodLink / stateLink / buildingLink              the same for a good (Market panel), a state, a building
@@ -83,7 +83,7 @@ export const KIT_CSS = `
 .bg-g { position: relative; display: inline-block; height: 9px; border-radius: 5px; vertical-align: middle; overflow: hidden;
   background: linear-gradient(180deg, #0b1116, #1f2a31 60%, #0e151a); border: 1px solid #6f6038aa; box-shadow: inset 0 1px 2px #000c, 0 1px 0 #ffffff12; }
 .bg-g .bg-f { position: absolute; top: 0; bottom: 0; }
-.bgf-cheap, .bgf-low { background: linear-gradient(180deg, #9fe88f, #3f9a45); } .bgf-high, .bgf-dear { background: linear-gradient(180deg, #ff9a86, #b23a28); } .bgf-normal { background: #b3ab98; }
+.bgf-cheap, .bgf-low { background: linear-gradient(180deg, #a9dcf2, #3f86b0); } .bgf-high, .bgf-dear { background: linear-gradient(180deg, #ffc08f, #c0622a); } .bgf-normal { background: #b3ab98; }
 .bg-g s { position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: var(--gold-hi); text-decoration: none; }
 .bg-g b { position: absolute; top: -1px; bottom: -1px; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 3px #000; border-radius: 1px; }
 .bal { display: inline-grid; grid-template-columns: auto; justify-items: center; gap: 1px; }

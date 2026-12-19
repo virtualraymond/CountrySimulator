@@ -44,7 +44,7 @@ export function moodOf(v) {
 export const MOOD_EFFECT = Object.freeze({
   millmasters: { pleased: 'private investment up (to +30%)', angry: 'private investment down (to −50%); lockouts possible' },
   squires: { pleased: 'farm output up (to +5%)', angry: 'farm taxes collected down (to −15%)' },
-  exchange: { pleased: 'bank confidence up (to +5)', angry: 'bank confidence down (to −10); bonds dearer (to +1 point)' },
+  exchange: { pleased: 'bank confidence up (to +5)', angry: 'bank confidence down (to −10); bonds cost more (to +1 point)' },
   leagues: { pleased: 'works and mine output up (to +3%)', angry: 'strikes start sooner' },
   grange: { pleased: 'farm output up (to +4%)', angry: 'grain held back from market (to −10%)' },
   reform_clubs: { pleased: 'research up (to +8%)', angry: 'turmoil rises faster (to +20%)' },

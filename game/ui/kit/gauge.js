@@ -34,7 +34,7 @@ export function dial({ conf, phase, panic = 0, strain = 0, size = 64 } = {}) {
 }
 
 /** ratioGauge: x on a bar with marks; tone from the mark words (M1: < 0.5 neutral, < 0.8 warn, else neg). */
-export function ratioGauge({ x, marks = [0.5, 0.8], max = 1.2, words = ['', 'bonds get dearer', 'tax crisis risk'] } = {}) {
+export function ratioGauge({ x, marks = [0.5, 0.8], max = 1.2, words = ['', 'bonds cost more', 'tax crisis risk'] } = {}) {
   if (!ok(x)) return `<span class="rg na">${DASH}</span>`;
   const k = marks.filter((m) => x >= m).length;
   const kind = k === 0 ? 'neutral' : k === 1 ? 'warn' : 'neg';

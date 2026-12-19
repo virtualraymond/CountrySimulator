@@ -566,7 +566,7 @@ const CSS = `
 .bp .bp-pm { display: inline-flex; align-items: center; gap: 1px; padding: 0; border: 0; background: none; cursor: help; white-space: nowrap; color: #c3ccd4; }
 .bp .bp-cs { display: inline-flex; flex-direction: column-reverse; justify-content: flex-start; width: 11px; height: 19px; gap: 1px; margin: 0 1px; }
 .bp .bp-cs i { display: block; height: 2px; border-radius: 1px; background: #c6ccd2; box-shadow: 0 1px 0 #3a4048; }
-.bp .bp-cs.cs-cheap i, .bp .bp-cs.cs-low i { background: #8fc6ec; } .bp .bp-cs.cs-high i { background: #e3c06a; } .bp .bp-cs.cs-dear i { background: #e5876d; }
+.bp .bp-cs.cs-cheap i, .bp .bp-cs.cs-low i { background: #8fc6ec; } .bp .bp-cs.cs-high i { background: #e3c06a; } .bp .bp-cs.cs-dear i { background: #f2955a; }
 .bp .bp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; background: #00000040; border: 1px solid #ffffff14; border-radius: 3px; font: 15px var(--serif); color: #d6dbe0; cursor: help; }
 .bp .bp-row b { font-weight: 400; color: #fff; font-variant-numeric: tabular-nums; }
 .bp :is(.bp-balh, .bp-thr, .bp-pm) { text-decoration: none; }

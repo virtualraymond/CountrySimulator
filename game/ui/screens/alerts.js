@@ -137,7 +137,7 @@ const A = {
   'service-nearing': ['amber', 'timer', (a, N) => `Debt service takes ${pct(a.service_share)} of ${N.nation(a.nation)}'s revenue: default comes at 40%`, () => [L.debt, L.budget]],
   'overheat-nearing': ['amber', 'timer', (a) => `Bank lending is up ${num((a.growth ?? 0) * 100, 0)}% on the year and still rising: past 15% the boom overheats`, () => [L.rate, L.credit]],
   'rent-squeeze': ['amber', 'timer', (a) => `Rents are squeezing: lodging at ${num(a.ratio, 2)}× its usual level in ${num(a.count, 0)} of your states`, () => [L.population, L.laws, L.budget]],
-  'bread-dear': ['amber', 'timer', (a, N) => `${N.good(a.good)} is dear (1.4× normal or more) in ${num(a.count, 0)} of your states`, () => [L.market, L.overrides, L.trade]],
+  'bread-dear': ['amber', 'timer', (a, N) => `${N.good(a.good)} is expensive (1.4× normal or more) in ${num(a.count, 0)} of your states`, () => [L.market, L.overrides, L.trade]],
   // night 3: rivals' cards settled by default read "Decided for you" in the log (a strike in Ranova's Verethard)
   gazette: ['blue', 'gazette', (a, N) => (N.notMe?.(a.nation) ? `${N.event(a.event)} in ${N.nation(a.nation)}: settled without a card` : `Decided for you and reported in the Gazette: ${N.event(a.event)}`), () => [L.gazette], false],
 };

@@ -245,7 +245,7 @@ export function html(m) {
     ['treasury', 'Debt ÷ yearly output', gaugeHtml(m, x, x0, held)],
     ['scroll', 'Bonds outstanding', value(d, 'money', { explain: `debt:${nid}` })],
     ['gdp', 'Yearly output', value(out, 'money')],
-  ]) + noteHtml('info', 'Above 0.5 new bonds get dearer (1 point per 0.1); at 0.8 a tax crisis can come.'));
+  ]) + noteHtml('info', 'Above 0.5 new bonds cost more (1 point per 0.1); at 0.8 a tax crisis can come.'));
 
   const service = cardHtml('Paying for the debt', 'coin', kvHtml([
     ['coin', 'Interest a year', value(m.v('serviceYear'), 'money')],

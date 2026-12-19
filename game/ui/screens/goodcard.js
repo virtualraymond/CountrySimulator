@@ -330,8 +330,8 @@ export function goodCardHtml({ row, model, card = null, sent = null, tables = nu
     if (card?.overlay) {
       const o = card.overlay;
       spread = `<div class="gc-box">${kv('scales', 'Continent median', value(o.median, 'money'))}`
-        + (o.header?.spread != null ? kv('trend', 'Spread, dearest ÷ cheapest', `<span class="num">${esc((Math.round(o.header.spread * 100) / 100).toFixed(2))}×</span>`) : '')
-        + `</div><div class="gc-two"><div><h4 class="gc-band">${icon('up-arrow')}Dearest</h4>${topList(o.dear, tables, gid)}</div><div><h4 class="gc-band">${icon('trend')}Cheapest</h4>${topList(o.cheap, tables, gid)}</div></div>`
+        + (o.header?.spread != null ? kv('trend', 'Spread, most expensive ÷ cheapest', `<span class="num">${esc((Math.round(o.header.spread * 100) / 100).toFixed(2))}×</span>`) : '')
+        + `</div><div class="gc-two"><div><h4 class="gc-band">${icon('up-arrow')}Most expensive</h4>${topList(o.dear, tables, gid)}</div><div><h4 class="gc-band">${icon('trend')}Cheapest</h4>${topList(o.cheap, tables, gid)}</div></div>`
         + (o.header?.converted ? `<small class="gc-dim">${icon('info')}Foreign prices ${esc(o.header.converted)}.</small>` : '')
         + abroadHtml(card.abroad, gid);
     } else if (card) spread = `<p>${notYet('prices map mode')}</p>`;

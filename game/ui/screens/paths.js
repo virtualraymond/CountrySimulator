@@ -63,7 +63,7 @@ export function goalText(g, tables = null) {
  * table: Starts with / Bottleneck / First builds). Display text only; no rule reads it.
  */
 export const START = Object.freeze({
-  merchant_admiralty: ['Ports, fishing, free trade', 'Thin hinterland, dear inland freight', 'Harbours, canneries, shops in ports'],
+  merchant_admiralty: ['Ports, fishing, free trade', 'Thin hinterland, expensive inland freight', 'Harbours, canneries, shops in ports'],
   forge_kingdom: ['Coal, iron, one steel works', 'Food and housing for mill towns', 'Mines, rail spur, Tenements'],
   granary_crown: ['Rich farms, open migration', 'Grain gluts, no buyers', 'Roads to ports, mills, granaries'],
   planters_republic: ['Cotton, rubber, Serfdom', 'Low literacy, export dependence', 'Gins, wharves, ports'],

@@ -376,7 +376,7 @@ test('night 3: the Why? drawer says an alert in words', async () => {
   const { names } = await import('../ui/screens/alerts.js');
   const tables = { goods: { rows: [{ id: 'grain', name: 'Grain' }] } };
   const t = sayAlerts({ links: [{ week: 11, icon: 'warning', label: 'Alert: bread-dear', unit: 'word', ref: 'alert:3', alert: { kind: 'bread-dear', good: 'grain', count: 3 } }], also: [], stop: 'event' }, names(tables));
-  assert.match(t.links[0].label, /Grain is dear .* in 3 of your states/);
+  assert.match(t.links[0].label, /Grain is expensive .* in 3 of your states/);
   const h = trailHtml(t, 'alert:3');
   assert.doesNotMatch(h, /bread-dear/); assert.doesNotMatch(h, /<small>alert:3/);
 });

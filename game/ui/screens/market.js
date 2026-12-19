@@ -514,7 +514,7 @@ export function foodModel(store, tables, me, model) {
 /** foodPlateHtml(f) -> the Food tab's head plate: how much of the staple need is unmet, states in famine, staples short. */
 export function foodPlateHtml(f) {
   const fam = f.states.filter((x) => x.inFamine > 0).length, short = f.staples.filter((r) => r.short).length;
-  return plateHtml({ icon: 'basket', big: ok(f.hunger) ? esc(pct(f.hunger)) : DASH, label: 'of the staple need unmet', tip: 'Peasants eat first from their own plots and buy only the rest, so a dear staple hurts the towns more than the countryside' }, [
+  return plateHtml({ icon: 'basket', big: ok(f.hunger) ? esc(pct(f.hunger)) : DASH, label: 'of the staple need unmet', tip: 'Peasants eat first from their own plots and buy only the rest, so an expensive staple hurts the towns more than the countryside' }, [
     tileHtml('warning', esc(num(fam)), 'states in famine', 'States in famine: 35% of the people starving (under 40% food security) and 15% severely (under 20%)', fam > 0 ? 'neg' : ''),
     tileHtml('crate', esc(num(short)), 'staples short', 'Staple goods at least one of your states cannot get enough of', short > 0 ? 'warn' : ''),
   ]);

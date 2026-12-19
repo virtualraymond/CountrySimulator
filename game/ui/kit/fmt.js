@@ -90,7 +90,7 @@ const BANDS = [
   { k: 'low', word: 'low', arrow: ARROW.down, lo: 0.75, hi: 0.9 },
   { k: 'normal', word: 'normal', arrow: '', lo: 0.9, hi: 1.15 },
   { k: 'high', word: 'high', arrow: ARROW.up, lo: 1.15, hi: 1.3 },
-  { k: 'dear', word: 'dear', arrow: ARROW.up, lo: 1.3, hi: Infinity },
+  { k: 'dear', word: 'expensive', arrow: ARROW.up, lo: 1.3, hi: Infinity },
 ];
 
 /** band(r) -> { k, word, arrow, cls } (left-closed: 0.75 is low, 0.9 normal, 1.15 high, 1.3 dear). */

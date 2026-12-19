@@ -119,7 +119,7 @@ export function hereHtml(m) {
   return `<section class="gd-sec gd-here-sec"><h3>${icon('flag', { size: 16 })}In ${esc(h.name)}<small>${n(x?.levels)} maker levels here</small></h3>`
     + `<div class="gd-here-row">${chip}<span class="gd-dim">made ${n(x?.made)} · used ${n(x?.used)} a week</span></div>`
     + `<p class="gd-say">${esc(say)}</p>`
-    + (m.cheap ? `<ul class="gd-li gd-ends">${st(m.cheap, 'Cheapest of your states')}${m.dear && m.dear.sid !== m.cheap.sid ? st(m.dear, 'Dearest of your states') : ''}</ul>` : '')
+    + (m.cheap ? `<ul class="gd-li gd-ends">${st(m.cheap, 'Cheapest of your states')}${m.dear && m.dear.sid !== m.cheap.sid ? st(m.dear, 'Most expensive of your states') : ''}</ul>` : '')
     + `<div class="gd-acts">${build}<button type="button" data-gtab="local">${icon('state', { size: 14 })}Compare your states</button></div></section>`;
 }
 
@@ -166,8 +166,8 @@ export function worldHtml(m, w = {}) {
   const li = (x) => `<li><span>${esc(stateName(m.tables, m.stateIds?.[x.s]) || m.stateIds?.[x.s])}</span><b>${esc(priceText(x.v))}</b></li>`;
   return `<div class="gd-mt"><span class="gd-med">${icon(`g-${m.gid}`, { size: 96, label: m.name })}</span><div class="gd-mb">`
     + mktBoxHtml({ title: 'World Market', price: ok(med) ? med : null, base: m.row?.base, supply: wo.supply, demand: wo.demand })
-    + rankHtml(m.share, m.nid) + (ok(h.spread) ? `<div class="gd-dim">Dearest state ÷ cheapest: ${esc(num(h.spread, 1))}×</div>` : '') + `</div></div>`
-    + (top ? `<div class="gd-two"><section class="gd-sec"><h3>${icon('trend', { size: 16 })}Dearest states</h3><ul class="gd-li">${top.dear.map(li).join('') || `<li class="gd-dim">${DASH}</li>`}</ul></section>`
+    + rankHtml(m.share, m.nid) + (ok(h.spread) ? `<div class="gd-dim">Most expensive state ÷ cheapest: ${esc(num(h.spread, 1))}×</div>` : '') + `</div></div>`
+    + (top ? `<div class="gd-two"><section class="gd-sec"><h3>${icon('trend', { size: 16 })}Most expensive states</h3><ul class="gd-li">${top.dear.map(li).join('') || `<li class="gd-dim">${DASH}</li>`}</ul></section>`
       + `<section class="gd-sec"><h3>${icon('trend', { size: 16 })}Cheapest states</h3><ul class="gd-li">${top.cheap.map(li).join('') || `<li class="gd-dim">${DASH}</li>`}</ul></section></div>` : `<p class="gd-dim">${icon('timer', { size: 13 })}Loading…</p>`)
     + (w.abroad ? abroadHtml(w.abroad, m.gid) : '');
 }

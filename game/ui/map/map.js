@@ -126,7 +126,7 @@ export function argsFor(v) {
 }
 
 /**
- * pricesHeader(reply, { goodName }) -> "<Good>: continent median £m · spread between dearest and cheapest state k×
+ * pricesHeader(reply, { goodName }) -> "<Good>: continent median £m · spread between most expensive and cheapest state k×
  * (▲/▼ from k0× in <year>)" plus the foreign-states note (s.9.2). Pure: tests.
  */
 export function pricesHeader(reply, { goodName = null } = {}) {
@@ -141,7 +141,7 @@ export function pricesHeader(reply, { goodName = null } = {}) {
       const up = h.spread > h.spread0;
       trend = ` (<span class="dl tn tn-neutral"><b class="ar">${up ? ARROW.up : ARROW.down}</b></span> from ${esc(num(h.spread0, 1))}× in ${esc(h.year0)})`;
     }
-    bits.push(`· spread between dearest and cheapest state <b class="num">${esc(num(h.spread, 1))}×</b>${trend}`);
+    bits.push(`· spread between most expensive and cheapest state <b class="num">${esc(num(h.spread, 1))}×</b>${trend}`);
   } else bits.push(`· spread ${DASH}`);
   if (h.converted) bits.push(`<small>${icon('coin')}foreign states ${esc(h.converted)}</small>`);
   if (reply?.note) bits.push(`<small>${icon('info')}${esc(reply.note)}</small>`);

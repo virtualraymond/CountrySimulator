@@ -29,7 +29,7 @@ export function legendEntries(reply) {
   }
   const used = [...new Set((reply?.states ?? []).map((s) => s?.band).filter((b) => b != null))];
   const depths = used.filter((b) => String(b).startsWith('depth:') && !seen.has(b)).sort();
-  for (const b of depths) { out.push({ band: b, word: `step ${Number(b.slice(6)) + 1} of 5 (dearer as it darkens)`, icon: 'coin', glyph: null }); seen.add(b); }
+  for (const b of depths) { out.push({ band: b, word: `step ${Number(b.slice(6)) + 1} of 5 (more expensive as it darkens)`, icon: 'coin', glyph: null }); seen.add(b); }
   for (const b of used) {
     if (seen.has(b)) continue;
     if (b === 'none') out.push({ band: 'none', word: NONE_WORD[reply.id] ?? 'no data', icon: null, glyph: '—' });

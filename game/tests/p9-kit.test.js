@@ -128,7 +128,7 @@ test('gauge: dial phase word + icon; strain triangle iff strain > 0; floor notch
   assert.doesNotMatch(dial({ conf: 50, phase: 'expansion', strain: 0 }), /class="strain"/);
   assert.match(dial({ conf: 15, phase: 'panic', panic: 1 }), /class="notch off"/);
   assert.doesNotMatch(dial({ conf: 50, phase: 'expansion', panic: 0 }), /notch off/);
-  assert.match(ratioGauge({ x: 0.59 }), /bonds get dearer/);
+  assert.match(ratioGauge({ x: 0.59 }), /bonds cost more/);
   assert.match(ratioGauge({ x: 0.85 }), /tax crisis risk/);
   assert.match(ratioGauge({ x: 0.43 }), /tn-neutral/);
 });

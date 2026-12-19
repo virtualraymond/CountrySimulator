@@ -1,5 +1,5 @@
 // Price chip (UI rework s.2, docs/ledger/UI-REWORK.md "Price chip"; picture: reference/ui/mockups/market-goods.png, building-page.png).
-// Every good, anywhere: [icon] £12.0 ▲75% with a small bar against its base price. Red ▲ = dearer than base, green ▼ = cheaper
+// Every good, anywhere: [icon] £12.0 ▲75% with a small bar against its base price. Orange ▲ = more expensive than base, blue ▼ = cheaper
 // (the colour always comes with the arrow and the percentage). Pure HTML strings (Node-testable); styles are in theme.css (.pc).
 //
 //   priceText(v)                        '£5.20' under £10, '£12.0' under £100, then money(): '£240', '£1.2k'

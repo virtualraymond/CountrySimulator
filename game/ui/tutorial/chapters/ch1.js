@@ -9,7 +9,7 @@ export default {
   id: 1, title: 'Feed your people', needs: [], skips: 1,
   steps: [
     { id: 'overlay', showMe: '#nav [data-open="map"]', tick: on('overlay', (p) => p.id === 'prices' && p.good === 'grain'),
-      card: (c) => `Bread is dear in Jorosum: grain costs ${live(cell(c, 'price', 'jorosum', 'grain'))} a unit there. Open the Map, pick the Prices map mode and choose grain to see where it is cheap and where it is dear.` },
+      card: (c) => `Bread is expensive in Jorosum: grain costs ${live(cell(c, 'price', 'jorosum', 'grain'))} a unit there. Open the Map, pick the Prices map mode and choose grain to see where it is cheap and where it is dear.` },
     { id: 'tip', tick: on('tip', (p) => p.explainId === ID),
       card: 'Run one week (Play, then Pause), then hover the grain price of Jorosum. The tooltip is its ledger: every line that makes up the price.' },
     { id: 'pin', tick: on('pin', (p) => p.explainId === ID),
