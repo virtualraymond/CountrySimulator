@@ -78,8 +78,8 @@ export function sectorsHtml(tables, e, isOpen, q = null) {
 function barTitle(tables, s, e) {
   const c = s.cp;
   if (!c) return s.work == null ? '' : pct(s.work) + ' built';
-  const L = [`${s.size > 1 ? 'The level at the front is ' : ''}${pct(s.work ?? 0)} built. This week: ${p1(c.got)} of ${p1(c.rate)} construction points (full pace).`];
-  if (s.size > 1) L.push(`${num(s.size)} levels to build, each on its own: ${num(s.active ?? 0)} got points this week (${p1(s.got ?? 0)} in all), the rest wait their turn. `
+  const L = [`${s.to == null && s.size > 1 ? 'The level at the front is ' : ''}${pct(s.work ?? 0)} built. This week: ${p1(c.got)} of ${p1(c.rate)} construction points (full pace).`];
+  if (s.to == null && s.size > 1) L.push(`${num(s.size)} levels to build, each on its own: ${num(s.active ?? 0)} got points this week (${p1(s.got ?? 0)} in all), the rest wait their turn. `
     + (s.allWeeks != null ? `All of them: about ${num(s.allWeeks)} weeks at this week's points.` : 'None got points this week.'));
   const shorts = (s.shortages ?? []).map((g) => goodName(tables, g));
   if (s.waiting) {
@@ -167,19 +167,21 @@ function siteRow(tables, s, n, busy, e = null) {
   const shorts = (s.shortages ?? []).map(g => goodName(tables, g)), needs = (s.needs ?? []).map(g => goodName(tables, g));
   const stall = !s.waiting && (s.stalled || shorts.length || needs.length);
   const f = s.work == null ? 0 : Math.max(0, Math.min(1, s.work));
-  const levels = (s.all ?? s.size) > 1 ? ` <small>${s.all > s.size ? `${num(s.all - s.size)} running` : s.size > 1 ? `${num(s.active ?? 0)} building · ${num(s.size - (s.active ?? 0))} waiting` : ''}</small>` : '';
+  const lv = s.levels ?? s.all ?? s.size;   // a railway's size is track x leg size: it shows its track levels
+  const levels = s.to == null && (s.all ?? s.size) > 1 ? ` <small>${s.all > s.size ? `${num(s.all - s.size)} running` : s.size > 1 ? `${num(s.active ?? 0)} building · ${num(s.size - (s.active ?? 0))} waiting` : ''}</small>` : '';
   const m = shorts.length ? shorts : needs;
   const right = stall ? `<span class="wk-bad">${icon('warning', { size: 13 })}${m.length ? 'Materials' : 'Stalled'}</span>`
     : s.waiting ? '<span class="wk-dim">Queued</span>'
     : `<span class="wk-al">${icon('crane', { size: 13 })}${p1(s.cp?.got ?? 0)}</span><span class="wk-wl">${s.weeksLeft != null ? `${num(s.weeksLeft)} wk` : '—'}</span>`;
-  const tip = `${typeName(tables, s.type)} in ${stateName(tables, s.state)}: ${s.work == null ? '' : pct(f) + (s.size > 1 ? ' of the next level built' : ' built')}\n`
+  const tip = (s.to != null ? `${typeName(tables, s.type)} from ${stateName(tables, s.state)} to ${stateName(tables, s.to)}, ${num(lv)} track level${lv === 1 ? '' : 's'} laid whole: ${pct(f)} built\n`
+    : `${typeName(tables, s.type)} in ${stateName(tables, s.state)}: ${s.work == null ? '' : pct(f) + (s.size > 1 ? ' of the next level built' : ' built')}\n`)
     + (stall ? (m.length ? `Waiting for materials: ${m.join(', ')}.\n` : 'Work has stopped.\n') : '')
     + `${barTitle(tables, s, e)}${s.cost ? '\n\n' + costText(s) : ''}`;
   const cls = `${s.public ? 'gov' : 'priv'}${stall ? ' stall' : s.waiting ? ' wait' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}`;
   const ctls = s.public
     ? `${['top', 'up', 'down', 'bottom'].map((d) => ctl('qmove-site', 0, d, SITE_TIP, true)).join('')}${siteCancelButton(s, busy, true)}`
     : `<span class="wk-own" title="${esc(PRIV_TIP)}">${icon('money', { size: 18 })}</span>`;
-  return item(n, s.type, s.state, tables, f, cls, inState(tables, s.type, s.state) + levels, right, tip, ctls, s.all ?? s.size);
+  return item(n, s.type, s.state, tables, f, cls, (s.to != null ? `${esc(typeName(tables, s.type))} ${esc(stateName(tables, s.state))} to ${esc(stateName(tables, s.to))}` : inState(tables, s.type, s.state)) + levels, right, tip, ctls, lv);
 }
 
 // why a waiting government project has not started (worker works-queue: statebuild.waitReason)

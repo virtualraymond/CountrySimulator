@@ -8,6 +8,7 @@ import { dateOf, MONTH_WEEKS } from '../core/state.js';
 import { buildWeeks, crewPerUnit, siteShortages, INVEST } from '../core/finance/investment.js';
 import { serviceOf } from '../core/finance/construction.js';
 import { legSize } from '../core/trade/rail.js';
+import { legGraph } from '../core/trade/legs.js';
 import { recipeOf } from '../core/production.js';
 import { switchesOf } from './snapshot.js';
 
@@ -73,7 +74,8 @@ export function siteCancellation(sim, me, site) {
  *   cost: { paid (since it started), week (paid this week), left (still to pay at today's prices), payer: treasury | owners | bank } }
  * spend: { gov, priv } each { week, paid, left }: the same summed over the government's and the private projects
  * Every level is its own construction and its own row (buildings-construction.md): got = points it got this week, active = 1
- * when it got some, left = points it still needs, allWeeks = weeksLeft; cancel.levels = the government's one-level sites of
+ * when it got some, levels = levels it builds (railway: track levels, its size being levels x leg size), to = a railway's
+ * far end, left = points it still needs, allWeeks = weeksLeft; cancel.levels = the government's one-level sites of
  * that building in the state, so cancelling can take one level or all of them.
  * points: { made (a week, efficiency), queued (points every project under way and waiting still needs), weeks (queued / made) }
  */
@@ -116,7 +118,10 @@ export function worksQueue(sim, me) {
     const cost = { paid: site.paid ?? 0, week: site.payLast ?? 0, left: site.retool ? 0 : leftOf(site),
       payer: works.isStateSite(site) ? 'treasury' : site.foreclosed ? 'bank' : 'owners' };
     for (const x of ['paid', 'week', 'left']) spend[side][x] += cost[x];
-    sites.push({ cost, left: site.retool ? 0 : Math.max(0, (site.crewWeeks ?? 0) - (site.workDone ?? 0)), 
+    // railway track: size is track levels x leg size, laid whole on the leg (buildings-construction.md)
+    const leg = site.leg >= 0 ? { n: legSize(w, tables, site.leg), G: legGraph(tables) } : null;
+    const rail = leg ? { levels: Math.max(1, Math.round(site.size / (leg.n || 1))), to: stateId(site.end === 1 ? leg.G.from[site.leg] : leg.G.to[site.leg]) } : {};
+    sites.push({ ...rail, cost, left: site.retool ? 0 : Math.max(0, (site.crewWeeks ?? 0) - (site.workDone ?? 0)), 
       type: site.type, state: stateId(site.state), size: site.size, all: site.sizeAll ?? site.size, public: works.isStateSite(site), cancel: siteCancellation(sim, me, site),
       // weeks left at this week's pace (construction points are national and fill the queue top down); a site the
       // pool did not reach this week is waiting for points (no estimate)
