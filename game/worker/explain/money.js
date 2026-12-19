@@ -3,7 +3,7 @@
 // core helper (riskPremium / premiumOf, loanRate, lendingRoom, failureCut, lolrNeed, bondRate).
 
 import { line, info, ledger, idx } from './lines.js';
-import { premiumOf, riskPremium, defaults30, bondRate, BOND, reservesMean, creditLimit, limitOf, inSpell } from '../../core/finance/bonds.js';
+import { premiumOf, riskPremium, defaults30, bondRate, loanRateMult, BOND, reservesMean, creditLimit, limitOf, inSpell } from '../../core/finance/bonds.js';
 import { PHASE_IDS, BANK, RATIOS, loanRate, lendingRoom, failureCut, bankRateOf, reservesValue, lendBook, profitSurprise, normalCapital } from '../../core/finance/banks.js';
 import { HOOKS } from '../../core/hooks.js';
 import { priceLevel, gdpGrowth } from '../../core/stats/gdp.js';
@@ -26,9 +26,11 @@ function bond(env, args, id) {
   const p = premiumOf(w, n);
   const parts = [line('bank_rate', w.central?.on?.[n] ? 'Bank rate' : 'Continent rate', 'bank', rate, { link: `conf:${t.nations.rows[n].id}` })];
   for (const k of Object.keys(p.parts)) parts.push(line(k, PART_LABEL[k] ?? k, PART_ICON[k] ?? 'coin', p.parts[k]));
+  const mult = loanRateMult(w, n);
+  if (mult !== 1) parts.push(line('law', `Economic System law: loan interest ${mult < 1 ? '−' : '+'}${Math.round(Math.abs(1 - mult) * 100)}%`, 'scroll', (rate + prem) * (mult - 1)));
   // residual: the stored premium is refreshed at month ends; between refreshes it differs from today's parts (0 at a month end)
-  const lines = ledger(bondRate(rate, prem), parts, { key: 'since_refresh', label: 'Change since the month-end refresh', icon: 'timer' });
-  return { id, title: `Rate of a new bond: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'scroll', unit: 'pct', value: bondRate(rate, prem), sum: true,
+  const lines = ledger(bondRate(rate, prem, mult), parts, { key: 'since_refresh', label: 'Change since the month-end refresh', icon: 'timer' });
+  return { id, title: `Rate of a new bond: ${t.nations.rows[n].name ?? t.nations.rows[n].id}`, icon: 'scroll', unit: 'pct', value: bondRate(rate, prem, mult), sum: true,
     lines, links: [`debt:${t.nations.rows[n].id}`] };
 }
 
@@ -226,7 +228,7 @@ const PREVIEWS = {
     const x = N.outputYear[n] > 0 ? (N.debt[n] + amount) / N.outputYear[n] : null;
     const x0 = N.outputYear[n] > 0 ? N.debt[n] / N.outputYear[n] : null;
     return { title: 'Bond issue', icon: 'scroll', hint: spell ? 'In a default spell: no bond sells until it ends.' : sells < amount ? `Over the credit limit: only ${Math.round(100 * sells / amount)}% of it can sell.` : undefined,
-      lines: [info('rate', 'Rate of the new bond', 'coin', bondRate(bankRateOf(w, n), p.total), { unit: 'pct' }),
+      lines: [info('rate', 'Rate of the new bond', 'coin', bondRate(bankRateOf(w, n), p.total, loanRateMult(w, n)), { unit: 'pct' }),
       info('sells', 'Can sell (credit limit less debt; buyers permitting)', 'coin', sells, { unit: 'money' }),
       info('gauge', 'Debt ÷ yearly output after', 'treasury', x, { unit: 'ratio' }),
       info('cross', x0 != null && x != null && ((x0 < BOND.CEILING && x >= BOND.CEILING) || (x0 < BOND.CRISIS && x >= BOND.CRISIS))

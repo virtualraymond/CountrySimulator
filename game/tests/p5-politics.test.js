@@ -210,3 +210,15 @@ test('old saves: six-group politics arrays gain Petite Bourgeoisie, Armed Forces
   assert.equal(P.trig.L07.length, nN * 9); assert.equal(P.igLayout, 2); assert.equal(P.leanNow, 1);
   assert.deepEqual(remapGroups19Dec(world), []);
 });
+
+test('Laissez-Faire cuts government loan interest 25% on new bonds (V3 country_loan_interest_rate_mult -0.25)', async () => {
+  const { bondRate, loanRateMult } = await import('../core/finance/bonds.js');
+  const world = { dims: { nNations: 2 } };
+  const law = new Uint8Array(2 * NLG);
+  law[0 * NLG + L.ECONOMIC_SYSTEM] = 1;   // nation 0 Laissez-Faire, nation 1 Traditionalism
+  applyFx(world, { law, mods: [] });
+  assert.equal(loanRateMult(world, 0), 0.75);
+  assert.equal(loanRateMult(world, 1), 1);
+  assert.equal(loanRateMult({}, 0), 1);
+  assert.ok(Math.abs(bondRate(0.04, 0.02, loanRateMult(world, 0)) - 0.045) < 1e-12);
+});

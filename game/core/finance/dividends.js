@@ -42,7 +42,7 @@ const GROUP = Object.freeze({
 });
 const GENTRY_SCORE = Object.freeze({ agriculture: 1, ranching: 1, plantations: 1, arts: 0.5, fishing: 0.25, whaling: 0.25, logging: 0.1, rubber: 0.1 });
 const PROP_SCORE = Object.freeze({ agriculture: 0.5, ranching: 0.5, plantations: 0.75 });            // else 1
-const PROP_TRAD = Object.freeze({ ranching: 0.5, plantations: 0.5, logging: 0.5, rubber: 0.5, fishing: 0.5, whaling: 0.5, arts: 0.5 });
+export const PROP_TRAD = Object.freeze({ ranching: 0.5, plantations: 0.5, logging: 0.5, rubber: 0.5, fishing: 0.5, whaling: 0.5, arts: 0.5 });
 export const CONTRIBUTION = Object.freeze({ PROPRIETORS: 0.30, GENTRY: 0.20 });
 const ECON_TRADITIONAL = 0, ECON_MARKET = 1;   // state.js ECON (not imported: state.js imports the stages)
 // by state.js ECON index: Traditionalism, Laissez-Faire, Interventionism, Command Economy
@@ -89,7 +89,8 @@ export function lostShare(gentry, econ) {
   return base * Math.min(1, Math.max(0, -poolEfficiency(gentry, econ)));
 }
 
-function poolEfficiency(gentry, econ) {
+/** poolEfficiency(gentry, econ) -> the economic law's investment_pool_efficiency_mult for Gentry (aristocrats) or Proprietors. */
+export function poolEfficiency(gentry, econ) {
   return econ === ECON_TRADITIONAL ? -0.5 : econ === ECON_MARKET && !gentry ? 0.25 : 0;
 }
 

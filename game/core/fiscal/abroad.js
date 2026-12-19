@@ -21,7 +21,7 @@ import { HOLDER, REDEEM_PURPOSE, noteTreasuryOut } from '../money.js';
 import { HOOKS } from '../hooks.js';
 import { payAcross } from '../trade/tariffs.js';
 import { fx, bankRateOf } from '../finance/banks.js';
-import { bondRate, premiumOf } from '../finance/bonds.js';
+import { bondRate, premiumOf, loanRateMult } from '../finance/bonds.js';
 import { LINE } from './consts.js';
 import { bookSpend } from './budget.js';
 
@@ -38,7 +38,7 @@ export function ensureAbroad(world) {
 
 /** borrowRate(world, d) -> the borrower's bond rate now. */
 export function borrowRate(world, d) {
-  return bondRate(bankRateOf(world, d), premiumOf(world, d).total);
+  return bondRate(bankRateOf(world, d), premiumOf(world, d).total, loanRateMult(world, d));
 }
 
 /** owedTo(world, lender, borrower) -> Σ owed of lender's loans to borrower, in the lender's money. */

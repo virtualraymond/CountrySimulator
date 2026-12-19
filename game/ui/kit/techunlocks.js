@@ -98,7 +98,7 @@ function lawItem(T, g) {
   const l = rowOf(T, 'laws', g.id);
   const lines = [];
   const effects = lawEffects(l);
-  for (const [label, value] of effects) lines.push(`${label} · ${value}`);
+  for (const [label, value, soon] of effects) lines.push(`${label} · ${value}${soon ? ' (not yet in the game)' : ''}`);
   lines.push('Research meets this requirement. Check Politics → Laws for enactment conditions.');
   return { kind: 'law', icon: 'scroll', group: l?.group, impact: `${effectCount(effects)} if enacted`, name: g.name ?? l?.name ?? g.id, title: `${l?.groupName ? `${l.groupName} law` : 'New law'}: ${g.name ?? l?.name ?? g.id}`, lines };
 }

@@ -91,8 +91,12 @@ export function riskPremium({ debt, revenue, output, defaults30 = 0, conf = 60, 
 /** factors(obj) -> reason 'because' list [{ factor, value }] (ARCHITECTURE.md reason records), in key order. */
 const factors = (o) => Object.entries(o).map(([factor, value]) => ({ factor, value }));
 
-/** bondRate(bankRate, premium) -> coupon rate of a new bond. DONE. */
-export const bondRate = (bankRate, premium) => bankRate + premium;
+/** bondRate(bankRate, premium, mult) -> coupon rate of a new bond: (bank rate + premium) x the law's loan interest multiplier. */
+export const bondRate = (bankRate, premium, mult = 1) => (bankRate + premium) * mult;
+
+/** loanRateMult(world, n) -> the economic law's multiplier on n's new government loans (V3 country_loan_interest_rate_mult:
+ *  01_economic_system.txt law_laissez_faire -0.25); 1 without politics. */
+export const loanRateMult = (world, n) => world.lawFx?.loanRate?.[n] || 1;
 
 /** taxCrisis(debt, output) -> true above 0.8 x yearly output. DONE. */
 export const taxCrisis = (debt, output) => output > 0 && debt / output > BOND.CRISIS;
@@ -280,7 +284,7 @@ function newBond(ctx, n, kind, face, rate, holderType, holder, purpose) {
 }
 
 /**
- * issue(ctx, n, { face, kind, purpose }) -> bond ids. Rate = bondRate(bankRateOf(n), premium). Buyers in order:
+ * issue(ctx, n, { face, kind, purpose }) -> bond ids. Rate = bondRate(bankRateOf(n), premium, loanRateMult). Buyers in order:
  * home banks up to their room (BOND_BUY), owners' pool up to 15% of its cash (pay OWNERS -> TREASURY), foreign
  * banks with T-39 and room (shipMetal + BOND_BUY at the foreign bank) unless n is banned (full default < 15 years).
  * Unsold part: the treasury stays short (Phase 5 forced budget). Reason 'issue'. Without a bank book (world.fin
@@ -294,7 +298,7 @@ export function issue(ctx, n, { face, kind = '10y', purpose = 'deficit' } = {}) 
   if (!(face > 0) || BOND.KINDS[kind] === undefined) return [];
   ensureBook(world);
   const prem = premiumOf(world, n);
-  const rate = bondRate(banks.bankRateOf(world, n), prem.total);
+  const rate = bondRate(banks.bankRateOf(world, n), prem.total, loanRateMult(world, n));
   const ids = [];
   // Hard credit limit (owner answer K (a) and its details, 16 Dec 2026): every bond (deficit, works, named, any other)
   // sells at most limit - debt; none while the nation is in a default spell. The rest is unsold like a buyer shortfall.

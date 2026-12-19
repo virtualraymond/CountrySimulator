@@ -83,10 +83,16 @@ test('law choices, confirmation and research show the same named effects, includ
       const dialog = enactDialogBody(g, step, null);
       assert.equal((dialog.match(/<dt>/g) ?? []).length, rows.length, step.id);
       assert.ok(dialog.includes(effectCount(rows)) && comparison.includes(effectCount(rows)), step.id);
-      assert.doesNotMatch(dialog, /Victoria 3|Decided|money\.md|s\.4|Not yet in the game/);
+      // the marker may appear only on a row of a Victoria 3 effect the game does not simulate yet, and in the count
+      const soon = rows.filter(r => r[2] === 'soon').length;
+      assert.equal((dialog.match(/class="lw-soon"/g) ?? []).length, soon, step.id);
+      assert.doesNotMatch(dialog.replace(/<small>Not yet in the game<\/small>/g, '').replace(effectCount(rows), ''), /Victoria 3|Decided|money\.md|s\.4|Not yet in the game/);
       for (const [label] of rows) assert.ok(comparison.includes(`<dt>${label}</dt>`), step.id);
     }
   }
   assert.equal(effectCount(lawEffects({id: 'patents.registry'})), 'No special effects');
+  // Economic System lists every Victoria 3 effect (01_economic_system.txt), the unbuilt ones marked
+  assert.match(effectCount(lawEffects({ id: 'economic_system.market_economy' })), /^6 effects · 3 not yet in the game$/);
+  assert.ok(lawEffects({ id: 'economic_system.market_economy' }).some(([l, v]) => l === 'Government loan interest' && v.startsWith('−25%')));
   assert.match(techUnlocks(tables, 'T-29').items.find(i => i.name === 'Paper money').lines.join(' '), /Bond premium · \+1\.5/);
 });

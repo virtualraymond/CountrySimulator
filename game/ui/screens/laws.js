@@ -22,13 +22,13 @@ import { pct, money } from '../kit/fmt.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { openDialog } from '../kit/dialog.js';
 
-import { lawEffects, effectCount } from '../kit/laweffects.js';
+import { lawEffects, effectCount, SOON } from '../kit/laweffects.js';
 
 function effectsHtml(st) {
   const rows = lawEffects(st);
   const count = `<strong class="lw-count">${effectCount(rows)}</strong>`;
-  return count + (rows.length ? `<dl class="lw-effects">${rows.map(([label, value]) =>
-    `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : '');
+  return count + (rows.length ? `<dl class="lw-effects">${rows.map(([label, value, soon]) =>
+    `<div${soon ? ' class="lw-soon"' : ''}><dt>${esc(label)}</dt><dd>${esc(value)}${soon ? ` <small>${esc(SOON)}</small>` : ''}</dd></div>`).join('')}</dl>` : '');
 }
 
 export const id = 'laws';
@@ -498,6 +498,7 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .lw-sub{margin:12px 0 2px;font-size:14px;color:#c9bfa5;font-variant:small-caps}
 .lw-count{display:block;font:600 13px/1.4 var(--serif);color:var(--gold-hi);margin-top:4px}
 .lw-effects{margin:0;background:#10182055;font:13px/1.36 var(--serif);color:#fff8e8;overflow-wrap:anywhere}
+.lw-effects .lw-soon{opacity:.55}.lw-effects .lw-soon dt{color:#c9c2b0}.lw-effects .lw-soon small{font:italic 11px var(--serif);color:#d8cfb8;margin-left:6px}
 .lw-effects>div{display:grid;grid-template-columns:minmax(0,30%) minmax(0,1fr);gap:10px;padding:4px 8px;border-top:1px solid #fff2}
 .lw-effects dt{color:#f4da9b;font-weight:600}.lw-effects dd{margin:0}
 .lw-active .lw-effects>div{grid-template-columns:1fr;gap:1px}

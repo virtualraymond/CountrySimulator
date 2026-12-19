@@ -7,7 +7,7 @@
 // law campaigns and concessions, pacts. Loans abroad have no command yet (INDEX s.7).
 
 import { BANKING, bankRateOf } from '../finance/banks.js';
-import { bondRate, premiumOf } from '../finance/bonds.js';
+import { bondRate, premiumOf, loanRateMult } from '../finance/bonds.js';
 import { tools } from '../finance/centralbank.js';
 import { STANDARD } from '../finance/currency.js';
 import { defaultChoice, available } from '../events/cards.js';
@@ -158,7 +158,7 @@ export function goldCard(ctx, n, d, card, pick) {
   if (available(ctx, card, 'A')) return 'A';
   const face = 0.10 * (world.banks?.deposits?.[n] ?? 0);
   const out = nat.outputYear?.[n] ?? 0, rev = nat.revenueYear?.[n] ?? 0;
-  const rate = bondRate(bankRateOf(world, n), premiumOf(world, n).total);
+  const rate = bondRate(bankRateOf(world, n), premiumOf(world, n).total, loanRateMult(world, n));
   const intYear = world.fiscal?.interestYear?.[n] ?? 0;
   const ok = out > 0 && rev > 0 && (nat.debt[n] + face) / out <= DEBT_GUARD && (intYear + face * rate) / rev <= d.C;
   return pick(ok ? 'B' : 'C');

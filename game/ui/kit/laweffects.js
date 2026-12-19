@@ -1,18 +1,33 @@
 // Player-facing rows keyed by law, shared by the law comparison, confirmation and research tips.
 // Keep related conditions on their own effect. A neutral step can have no special effects.
+// A third element 'soon' marks a Victoria 3 effect of the law that the game does not simulate yet (laws-interest-groups.md).
 import { FX, ORG_LAW } from '../../core/politics/consts.js';
+import { CONTRIBUTION, PROP_TRAD, poolEfficiency, govSplit } from '../../core/finance/dividends.js';
 import { AUTHORITY_ADD, AUTHORITY_MULT } from '../../core/politics/authority.js';
 
 const pct = n => Math.round(n * 100) + '%';
 const signed = n => n < 0 ? '−' + Math.abs(n) : '+' + n;
 const construction = k => ['State construction', pct(FX.stateBuild[k]) + ' while private projects compete for capacity'];
 const auction = ['Shortages', 'Highest bids get goods first'];
+// Economic System, by law step (V3 common/laws/01_economic_system.txt; numbers from the model's own constants).
+const soon = (label, value) => [label, value, 'soon'];
+const pool = k => {
+  const eff = [poolEfficiency(false, k), poolEfficiency(true, k)];
+  if (!eff[0] && !eff[1]) return [];
+  const part = (name, base, e) => e ? `${name} ${e > 0 ? '+' : '−'}${pct(Math.abs(e))} (${pct(base * (1 + e))} of dividends reach the pool${e < 0 ? ', as much again is lost' : ', the extra is new money'})` : '';
+  return [['Investment pool', [part('Proprietors', CONTRIBUTION.PROPRIETORS, eff[0]), part('Gentry', CONTRIBUTION.GENTRY, eff[1])].filter(Boolean).join('; ')]];
+};
+const govDiv = k => {
+  const s = govSplit(k), bits = [s.pool && pct(s.pool) + ' to the investment pool', s.treasury && pct(s.treasury) + ' to the treasury', s.lost && pct(s.lost) + ' lost'].filter(Boolean);
+  return ['State-owned dividends', bits.join(', ')];
+};
+const trad = PROP_TRAD ? Object.keys(PROP_TRAD).join(', ') : '';
 const bank = [['Reserves', '25% of deposits'], ['Capital', '8% of loans']];
 const protection = [['Plantations', 'Worker exploitation ends immediately'], ['Union workers', '+' + ORG_LAW.LEAGUES_HOURS + ' organisation']];
 const unions = k => ['Worker organisation', signed(ORG_LAW.COMBINATION[k]) + ' for Laborers, Machinists and Engineers'];
 const relief = k => [['Jobless relief', (k === 3 ? '50%' : '40%') + ' of local wages, paid by the treasury'],
   ['Job loss', pct(1 - FX.reliefJobless[k]) + ' fewer new radicals']];
-const schools = share => [['Schooling', 'Up to ' + share + '% of children, limited by school places'], ['Funding', 'The education budget pays school running costs']];
+const schools = share => [['Schools institution', share + '% education access per level (1 to 5), limited by teachers hired'], ['Funding', 'The education budget pays the teachers']];
 const press = k => [
   ...(AUTHORITY_ADD.press[k] ? [['Authority', '+' + AUTHORITY_ADD.press[k]]] : []),
   ['Technology spread', ['−15%', '−10%', 'Normal rate', '+25%'][k]],
@@ -23,10 +38,19 @@ const press = k => [
 ];
 const franchise = (k, text) => [...(AUTHORITY_ADD.franchise[k] ? [['Authority', '+' + AUTHORITY_ADD.franchise[k]]] : []), ['Political clout', text]];
 const rows = {
-  'economic_system.traditional_order': [construction(0), ['Shortages', 'State stores first, then elites, then other buyers'], ['Private investment', 'Required return rises by 2 percentage points']],
-  'economic_system.market_economy': [construction(1), auction, ['Privatisation', 'Private investors buy state buildings before building new ones']],
-  'economic_system.mixed_economy': [construction(2), auction, ['Ownership', 'State and private owners can both invest without forced sales']],
-  'economic_system.planned_economy': [construction(3), ['Shortages', 'The state sets the order of priority'], ['Private investment', 'Stops'], ['Ownership', 'The state buys private buildings at book value over 10 years'], ['Authority', '+' + pct(AUTHORITY_MULT.economic_system[3])]],
+  'economic_system.traditional_order': [construction(0), ['Shortages', 'State stores first, then elites, then other buyers'], ...pool(0), govDiv(0),
+    ['Landed ownership', 'Proprietors claim half as much of new ' + trad + ' levels; Gentry own more of them'],
+    ['Private investment', 'Required return rises by 2 percentage points'],
+    soon('Tax capacity', '−25%'), soon('Bureaucracy cost', '−25% per head of population'), soon('Nationalisation', 'Costs twice as much, always with compensation; the state earns +10% return on what it buys'),
+    soon('Self-investment', '+25% chance a building funds its own expansion'), soon('Market access', '−15% price impact'), soon('Resistance to foreign leverage', '+25%')],
+  'economic_system.market_economy': [construction(1), auction, ['Privatisation', 'Private investors buy state buildings before building new ones'], ...pool(1), govDiv(1),
+    ['Government loan interest', '−' + pct(1 - FX.loanRate[1]) + ' on new bonds'],
+    soon('Nationalisation', 'Not allowed'), soon('Monopolies', 'Forbidden'), soon('Company charters', '+2 free')],
+  'economic_system.mixed_economy': [construction(2), auction, ['Ownership', 'State and private owners can both invest without forced sales'], govDiv(2),
+    soon('Nationalisation', 'Only with compensation; the state earns +50% return on what it buys'), soon('Company charters', '+1 free')],
+  'economic_system.planned_economy': [construction(3), ['Shortages', 'The state sets the order of priority'], ['Private investment', 'Stops: no investment pool'], ['Ownership', 'The state buys private buildings at book value over 10 years'], ['Authority', '+' + pct(AUTHORITY_MULT.economic_system[3])], govDiv(3),
+    soon('Bureaucrats', '+25% political strength'), soon('Nationalisation', '−50% cost, −75% radicals from it'), soon('Company dividends', '75% of company dividends go to the state'),
+    soon('Company charters', '+1 free'), soon('Resistance to foreign leverage', '+25%'), soon('Foreign relations', 'Nations with overlapping interests grow hostile (+50)')],
   'tariff.free_trade_0': [['Tariffs', 'None allowed'], ['Subventions', 'Up to 50% on imports and exports']],
   'tariff.moderate_10': [['Tariff limits', '50% on imports, 20% on exports'], ['Subvention limits', '20% on imports, 50% on exports']],
   'tariff.protectionist_25': [['Tariff limits', '50% on imports and exports'], ['Subvention limits', '50% on imports and exports']],
@@ -55,10 +79,10 @@ const rows = {
   'immigration.closed': [['Arrivals', '10% of the normal rate']],
   'immigration.passports_and_quotas': [['Arrivals', '60% of the normal rate']],
   'immigration.open_door': [['Arrivals', 'Normal rate']],
-  'education.no_public_schools': [['Schooling', 'Up to 5% of children, limited by school places']],
-  'education.parish_schools': [...schools(20), ['Political support', 'Increases attraction to the Devout']],
-  'education.board_schools': schools(50),
-  'education.compulsory_schooling': schools(85),
+  'education.no_public_schools': [['Schools institution', 'None: no schooling']],
+  'education.parish_schools': [...schools(10), ['Political support', 'Increases attraction to the Devout']],
+  'education.board_schools': schools(12.5),
+  'education.compulsory_schooling': schools(12.5),
   'press.outlawed_dissent': press(0),
   'press.press_bureau': press(1),
   'press.right_of_assembly': [['Authority', '+' + AUTHORITY_ADD.press[2]], ['Technology spread', 'Normal rate'], ['Unrest and organisation', 'Normal levels']],
@@ -81,4 +105,9 @@ const rows = {
 };
 
 export const lawEffects = law => rows[law?.id] ?? (law?.effects ? [['Effect', law.effects]] : []);
-export const effectCount = list => list.length ? list.length + (list.length === 1 ? ' effect' : ' effects') : 'No special effects';
+export const SOON = 'Not yet in the game';
+export const effectCount = list => {
+  if (!list.length) return 'No special effects';
+  const later = list.filter(r => r[2] === 'soon').length, live = list.length - later;
+  return live + (live === 1 ? ' effect' : ' effects') + (later ? ` · ${later} not yet in the game` : '');
+};
