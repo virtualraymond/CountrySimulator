@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { worksQueue } from '../worker/works-queue.js';
+import { serviceOf, cpBillOf } from '../core/finance/construction.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables, hash } = await loadTables(SRC);
@@ -49,4 +50,25 @@ test('Goods for Construction: each side\'s goods and wages add up to what its si
     assert.match(html, /Goods for Construction/); assert.match(html, /Government Construction:/); assert.match(html, /Private Construction:/);
   }
   assert.ok(checked > 0, 'some side paid for construction');
+});
+
+test('Victoria 3 payment: a point costs only the goods it uses; private sites pay that for their points, the treasury pays the sector\'s staff', () => {
+  const sim = createSim({ tables, tablesHash: hash, seed: 'wp' });
+  for (let k = 0; k < 6; k++) runWeek(sim);
+  const w = sim.world;
+  let checked = 0;
+  for (let n = 0; n < w.nations.ownersCash.length; n++) {
+    const bill = cpBillOf(w, n);
+    if (!bill) continue;
+    assert.equal(bill.wage, 0, 'no wage in a point\'s price');
+    const s0 = w.states.nation.indexOf(n), q = worksQueue(sim, n);
+    const nK = w.services.band.length / w.dims.nStates, k = serviceOf(tables);
+    const price = w.services.price[s0 * nK + k], goods = Object.values(bill.goods).reduce((a, x) => a + x, 0);
+    assert.ok(Math.abs(price - goods) < 1e-6 * Math.max(1, price), `price ${price} is the goods of a point ${goods}`);
+    assert.equal(q.goods.priv.wage, 0); assert.equal(q.goods.gov.wage, 0);
+    checked++;
+  }
+  assert.ok(checked > 0);
+  // the construction sector is the treasury's: its staff are paid whatever its points earn (its cash never stays short)
+  for (const bd of w.buildings) if (bd.type === 'construction' && bd.built > 0) assert.ok((bd.cash ?? 0) > -1e-6, `sector ${bd.id} is covered (${bd.cash})`);
 });

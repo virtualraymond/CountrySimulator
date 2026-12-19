@@ -9,7 +9,7 @@ import { createLedger } from '../core/ledger.js';
 import { recipeOf, recipeById } from '../core/production.js';
 import { composeRow } from '../core/pm.js';
 import * as inv from '../core/finance/investment.js';
-import { serviceOf, ownCostPerCp, cpPrice, fallbackBill } from '../core/finance/construction.js';
+import { serviceOf, pointCost, pointQty, cpPrice, fallbackBill, meanCpPrice } from '../core/finance/construction.js';
 import { floorMult } from '../core/services.js';
 import { unitBuildCost } from '../core/finance/firms.js';
 import { HOLDER } from '../core/money.js';
@@ -47,7 +47,7 @@ function finish(sim, site, max = 40) {
     for (const id of Object.keys(site.mat)) site.got[id] = site.mat[id];   // work waits for materials (collapse B1): the cold start's market does not deliver them, so they count as arrived
     const r = runWeek(sim, { ledger });
     assert.deepEqual(r.breaks ?? [], [], `ledger holds in week ${k}`);
-    prices.push({ svc: cpPrice(sim.world, sim.tables ?? AUR, STATE), own: ownCostPerCp(sim.world, sim.tables ?? AUR, STATE), base: sim.world.services.base[STATE * sim.world.services.band.length / sim.world.dims.nStates + serviceOf(sim.tables ?? AUR)] });
+    prices.push({ svc: cpPrice(sim.world, sim.tables ?? AUR, STATE), own: pointCost(sim.world, sim.tables ?? AUR, STATE), base: sim.world.services.base[STATE * sim.world.services.band.length / sim.world.dims.nStates + serviceOf(sim.tables ?? AUR)] });
   }
   return { weeks: k, prices };
 }
@@ -68,18 +68,23 @@ test('the service, the building and its methods exist; the start has sector leve
   // a building's bill is its fittings: the timber, bricks and tools per CP moved into the sector's methods
   const ship = AUR.buildings.rows[AUR.buildings.index.get('shipyard')];
   assert.deepEqual(ship.build.materials.map((m) => m.good + m.qty), ['timber154.06', 'tools70.63']);
-  // the base price starts from wages: a crew-week + the bill; the sector's cost per CP is 10-20% under the fallback's
+  // Victoria 3: a point costs the goods the sector uses for it (no wage: the sector's staff are the treasury's); the base
+  // price is those goods at local base prices
   const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'p' }), w = sim.world, nG = w.dims.nGoods;
   const i = STATE * nK + K;
-  assert.ok(Math.abs(w.services.base[i] - ownCostPerCp(w, AUR, STATE, (g) => w.markets.base[STATE * nG + g])) < 1e-9);
+  assert.ok(Math.abs(w.services.base[i] - pointCost(w, AUR, STATE, (g) => w.markets.base[STATE * nG + g])) < 1e-9);
   assert.equal(w.services.price[i], w.services.base[i], 'it starts at base');
-  const r = recipeOf(AUR, { type: 'construction', method: 'construction.timber_and_brick' });
-  const wage = (p) => w.labour.wage[STATE * AUR.professions.rows.length + p];
-  let own = 0;
-  for (const x of r.staff) own += x.perCap * wage(x.prof);
-  const perCp = own / r.outputs[0].perCap + (ownCostPerCp(w, AUR, STATE, (g) => w.markets.base[STATE * nG + g]) - ownCostPerCp(w, AUR, STATE, () => 0));
-  const fall = ownCostPerCp(w, AUR, STATE, (g) => w.markets.base[STATE * nG + g]);
-  assert.ok(perCp < fall * 0.9 && perCp > fall * 0.8, `sector ${perCp.toFixed(2)} vs fallback ${fall.toFixed(2)} a CP`);
+  assert.equal(pointCost(w, AUR, STATE, () => 0), 0, 'no wage in a point\'s price');
+  // the goods are the state's sectors' own method inputs per point they make
+  const secs = w.buildings.filter((bd) => bd.type === 'construction' && bd.state === STATE && bd.built > 0);
+  assert.ok(secs.length > 0, 'the state has a sector');
+  let W = 0; const want = new Map();
+  for (const bd of secs) {
+    const r = recipeOf(AUR, bd), o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === K), wt = o.perCap * bd.built;
+    W += wt;
+    for (const x of r.inputs) if (x.item.kind === 'good' && x.perCap > 0) want.set(x.item.idx, (want.get(x.item.idx) ?? 0) + wt * x.perCap / o.perCap);
+  }
+  for (const m of pointQty(w, AUR, STATE)) assert.ok(Math.abs(m.q - want.get(m.g) / W) < 1e-9, `${m.id} per point`);
 });
 
 test('a site in a state with a sector buys CP and finishes; with no sector anywhere in the nation it waits (no work, no crew wages, no foreclosure)', () => {
@@ -197,16 +202,16 @@ test('investors count CP at the construction price: the building bill is CP x pr
   const nG = w.dims.nGoods;
   const base = unitBuildCost(w, AUR, 'shipyard', STATE, { base: true });
   const fit = row.build.materials.reduce((a, m) => a + m.qty * (AUR.goods.rows[AUR.goods.index.get(m.good)].basePrice ?? 1), 0);
-  const cp = ownCostPerCp(w, AUR, STATE, (g) => AUR.goods.rows[g].basePrice ?? 1);
+  const cp = pointCost(w, AUR, STATE, (g) => AUR.goods.rows[g].basePrice ?? 1);
   assert.ok(Math.abs(base - (row.build.crewWeeks * cp + fit)) < 1e-6, 'base cost = CP x the CP bill + fittings');
-  // a cheap construction price (a sector with room) lowers today's cost; the own-crew cost caps it
+  // today's construction price sets today's cost
   w.services.price[STATE * nK + K] = 0.5 * w.services.base[STATE * nK + K];
   const cheap = unitBuildCost(w, AUR, 'shipyard', STATE);
   w.services.price[STATE * nK + K] = 100;
   const dear = unitBuildCost(w, AUR, 'shipyard', STATE);
   assert.ok(cheap < dear, 'cheaper CP, cheaper building');
   const ctx = { world: w, tables: AUR, scratch: {}, reason() {}, alert() {}, date: dateOf(0, 1836), rng: sim.rng };
-  assert.ok(inv.cpCost(w, AUR, STATE) <= ownCostPerCp(w, AUR, STATE, (g) => w.invest.avgPrice[STATE * nG + g] / Math.max(inv.INVEST.FILL_FLOOR, w.invest.fillLast[STATE * nG + g])) + 1e-9, 'owners never count more than their own crews');
+  assert.equal(inv.cpCost(w, AUR, STATE), meanCpPrice(w, AUR, STATE), 'owners count points at their 12-month mean price');
   assert.ok(inv.projectCost(ctx, 'shipyard', STATE, 1) > 0);
 });
 

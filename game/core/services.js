@@ -17,7 +17,7 @@ import * as households from './households.js';
 import { HOOKS } from './hooks.js';
 import * as traders from './trade/traders.js';
 import * as investment from './finance/investment.js';
-import { CONSTRUCTION, initConstructionBase, ownCostPerCp, crewWage, fallbackBill } from './finance/construction.js';
+import { CONSTRUCTION, initConstructionBase, pointCost, pointQty, setCpBill } from './finance/construction.js';
 
 export { listServices };
 
@@ -124,7 +124,7 @@ export function updateServicePrice(ctx, s, k, base0 = null, book = null) {
   // what it costs to make today (the crew-week at today's wage + the bill at today's local prices), not the start's.
   // base0: the nation's cost of a point (clearConstruction), in place of the state's own.
   if (base0 != null) sv.base[i] = base0;
-  else if (listServices(tables)[k].id === CONSTRUCTION) sv.base[i] = ownCostPerCp(world, tables, s);
+  else if (listServices(tables)[k].id === CONSTRUCTION) sv.base[i] = pointCost(world, tables, s);
   if (listServices(tables)[k].id === CONSTRUCTION) {
     // Raymond, 17 Dec 2026 (later): construction points have no price, as in Victoria 3. Builders pay what a point costs
     // to make (the crew-week plus the bill at today's prices); short points make sites wait, never cost more.
@@ -151,7 +151,7 @@ export function clearService(ctx, book, s, k) {
   if (con) investment.postSiteServiceBuys(ctx, book, s, k);   // building sites buy CP
   traders.postFreightBuys(ctx, book, s, k);   // Phase 2: freight for goods waiting on legs that start in s
   if (con) {
-    sv.base[i] = ownCostPerCp(world, ctx.tables, s); sv.lastPrice[i] = sv.price[i]; sv.price[i] = sv.base[i];
+    sv.base[i] = pointCost(world, ctx.tables, s); sv.lastPrice[i] = sv.price[i]; sv.price[i] = sv.base[i];
     clearing.clearBook(ctx, book);               // no price: every point at its cost, pro rata, then the queue below
     investment.queueSiteService(world, book);   // short sector: sites served in queue order, not pro rata
     clearing.settleBook(ctx, book, sv.price[i]);
@@ -186,27 +186,26 @@ export function clearServices(ctx, book) {
  * construction sector of a nation sells into one book with every live site in the nation's states, at one price; the
  * points go to the sites in queue order (priority first, then the oldest), each at its full weekly rate, until none are
  * left (investment.queueSiteService). Points have no price (Raymond, 17 Dec 2026, later): they are paid at their cost, the
- * nation's base is the cost of a point where it is made (ownCostPerCp of each
+ * nation's base is the cost of a point where it is made (pointCost of each
  * state, weighted by the points its sectors offer; a plain mean when none offer). Price, base, band, supply, demand and
  * fill are then the same in every state of the nation. States with no nation clear on their own as before.
  */
 /**
  * noteCpBill(world, tables, n, ss, offer): what one point cost nation n this week, in parts that add up to the base above:
- * the crew wage and each good of the bill, weighted as the base is (by the points each state offers, else plainly).
- * world.scratchCpBill[n] = { wage, goods: { id: money per point } }; not saved, rebuilt every week (the construction queue's
+ * each good it uses (pointQty), weighted as the base is (by the points each state offers, else plainly).
+ * construction.cpBillOf(world, n) = { wage: 0, goods: { id: money per point } }; not saved, rebuilt every week (the construction queue's
  * Goods for Construction splits each side's points by it).
  */
 function noteCpBill(world, tables, n, ss, offer) {
-  const nG = world.dims.nGoods, bill = fallbackBill(tables), out = { wage: 0, goods: {} };
+  const nG = world.dims.nGoods, out = { wage: 0, goods: {} };
   let W = 0;
   for (let j = 0; j < ss.length; j++) W += offer ? offer[j] : 1;
   if (!(W > 0)) return;
   for (let j = 0; j < ss.length; j++) {
     const f = (offer ? offer[j] : 1) / W, s = ss[j];
-    out.wage += f * crewWage(world, tables, s);
-    for (const m of bill) out.goods[m.id] = (out.goods[m.id] ?? 0) + f * m.q * world.markets.price[s * nG + m.g];
+    for (const m of pointQty(world, tables, s)) out.goods[m.id] = (out.goods[m.id] ?? 0) + f * m.q * world.markets.price[s * nG + m.g];
   }
-  (world.scratchCpBill ??= [])[n] = out;
+  setCpBill(world, n, out);
 }
 
 export function clearConstruction(ctx, book, k) {
@@ -232,7 +231,7 @@ export function clearConstruction(ctx, book, k) {
     investment.postSiteServiceBuys(ctx, book, ss, k);
     let w = 0, c = 0, plain = 0;
     for (let j = 0; j < ss.length; j++) {
-      const cost = ownCostPerCp(world, tables, ss[j]);
+      const cost = pointCost(world, tables, ss[j]);
       plain += cost; w += offer[j]; c += offer[j] * cost;
     }
     const base = w > 0 ? c / w : plain / ss.length;

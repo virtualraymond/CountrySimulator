@@ -6,7 +6,7 @@ import { levelOf } from '../core/fiscal/budget.js';
 import { LINE } from '../core/fiscal/consts.js';
 import { dateOf, MONTH_WEEKS } from '../core/state.js';
 import { buildWeeks, crewPerUnit, siteShortages, INVEST } from '../core/finance/investment.js';
-import { serviceOf } from '../core/finance/construction.js';
+import { serviceOf, cpBillOf } from '../core/finance/construction.js';
 import { legSize } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
 import { recipeOf } from '../core/production.js';
@@ -152,13 +152,13 @@ export function worksQueue(sim, me, hist = null) {
 /**
  * goodsFor(sim, me, sites, hist) -> Victoria 3's Goods for Construction: what government and private construction paid this
  * week, by good. { gov, priv } each { total, lines: [{ good, value }] (most first), wage }: a site's own goods (fittings,
- * materials) as it bought them, its construction points split by what one point cost (world.scratchCpBill: the crew wage
- * and the bill's goods, which add up to the point's cost). total = everything the side's sites paid (site.payLast).
+ * materials) as it bought them, its construction points split by what one point cost (construction.cpBillOf: the goods
+ * of a point, which add up to its price). total = everything the side's sites paid (site.payLast).
  * chart: { fromWeek, values } the last 52 weeks of both sides together (history rings conGov + conPriv), or null.
  */
 export function goodsFor(sim, me, sites, hist) {
   const { world: w } = sim;
-  const bill = w.scratchCpBill?.[me] ?? null;
+  const bill = cpBillOf(w, me);
   const per = bill ? bill.wage + Object.values(bill.goods).reduce((a, x) => a + x, 0) : 0;
   const side = () => ({ total: 0, wage: 0, by: new Map() });
   const out = { gov: side(), priv: side() };

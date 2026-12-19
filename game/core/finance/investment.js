@@ -26,7 +26,7 @@ import * as rail from '../trade/rail.js';
 import { makeBook } from './forecast.js';
 import { stateFunded, payShortfall, isStateSite } from '../fiscal/statebuild.js';
 import { LIMIT } from '../map/land.js';
-import { CONSTRUCTION, serviceOf, fallbackBill, cpPrice, meanCpPrice, noteCpPrice, sectorBid } from './construction.js';
+import { CONSTRUCTION, serviceOf, cpPrice, meanCpPrice, noteCpPrice, sectorBid, pointCost, pointQty } from './construction.js';
 
 /** Investor constants (money s.6, capital s.3; test-model values; tune in build). */
 export const INVEST = Object.freeze({
@@ -105,12 +105,12 @@ export const shortageSignal = (fill) => Number(fill < 0.99);
  */
 export const tiedReturn = (exp, cost, need, T) => exp / (cost * (1 + need * T));
 
-/** buildYears(world, tables, s, row) -> build time in years at the pace the materials (fallback bill too) are delivered. */
+/** buildYears(world, tables, s, row) -> build time in years at the pace the materials (and the goods its points use) are delivered. */
 function buildYears(world, tables, s, row) {
   const inv = world.invest, nG = world.dims.nGoods;
   let fill = 1;
   for (const mt of matPerUnit(tables, row)) fill = Math.min(fill, inv.fillLast[s * nG + mt.g]);
-  for (const mt of fallbackBill(tables)) fill = Math.min(fill, inv.fillLast[s * nG + mt.g]);
+  for (const mt of pointQty(world, tables, s)) fill = Math.min(fill, inv.fillLast[s * nG + mt.g]);
   return buildWeeks(crewPerUnit(row)) / 52 / Math.max(INVEST.FILL_FLOOR, fill);
 }
 
@@ -292,20 +292,16 @@ function crewWage(world, tables, s) {
 
 /**
  * cpCost(world, tables, s) -> money per construction point (CP, = a crew-week of work) that owners count in a project's
- * cost (specs/CONSTRUCTION-SECTOR.md s.4): the 12-month mean construction price, capped by what the site's own crews cost
- * (the crew-week plus the wooden-buildings bill at the 12-month mean prices / fill), since a site that cannot buy CP does
- * the work itself. Tables without the service (test models): the crew-week alone, the materials are in the bill.
+ * cost: the 12-month mean construction price, which is the goods a point uses (construction.pointCost; the sector's staff are
+ * the treasury's, buildings-construction.md); before any price, those goods at the 12-month mean prices / fill. Tables
+ * without the service (test models): the crew-week alone, the materials are in the bill.
  */
 export function cpCost(world, tables, s) {
-  let own = crewWage(world, tables, s);
-  if (serviceOf(tables) < 0) return own;
-  const inv = world.invest, nG = world.dims.nGoods;
-  for (const m of fallbackBill(tables)) {
-    const i = s * nG + m.g;
-    own += m.q * (inv?.avgPrice?.[i] ?? world.markets.pe[i]) / Math.max(INVEST.FILL_FLOOR, inv?.fillLast?.[i] ?? 1);
-  }
+  if (serviceOf(tables) < 0) return crewWage(world, tables, s);
   const p = meanCpPrice(world, tables, s);
-  return p > 0 ? Math.min(own, p) : own;
+  if (p > 0) return p;
+  const inv = world.invest, nG = world.dims.nGoods;
+  return pointCost(world, tables, s, (g) => (inv?.avgPrice?.[s * nG + g] ?? world.markets.pe[s * nG + g]) / Math.max(INVEST.FILL_FLOOR, inv?.fillLast?.[s * nG + g] ?? 1));
 }
 
 /** buildable(world, tables, n, s, row): the owners' pool of n may build this type in state s now. */
@@ -1042,7 +1038,7 @@ export function candidates(ctx, n) {
         cost += mt.q * inv.avgPrice[i];
         signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
       }
-      for (const mt of fallbackBill(tables)) {   // the fallback crews' timber and cloth
+      for (const mt of pointQty(world, tables, s)) {   // the goods its construction points use
         const i = s * nG + mt.g;
         signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
       }
@@ -1780,7 +1776,7 @@ export function postSiteServiceBuys(ctx, book, states, k) {
   if (!sites?.length) return;
   const ss = Array.isArray(states) ? states : [states];
   const price = world.services.price[ss[0] * (world.services.band.length / world.dims.nStates) + k];
-  if (!(price > 0)) return;
+  if (!(price >= 0)) return;   // a point costs its goods (construction.pointCost): a method with none gives free points
   for (let i = 0; i < sites.length; i++) {
     const site = sites[i];
     if (!ss.includes(site.state) || !isLive(site)) continue;
@@ -1788,12 +1784,12 @@ export function postSiteServiceBuys(ctx, book, states, k) {
     site.cpAsk = w; site.cpPost = 0;
     if (!(w > EPS)) continue;
     const gov = stateFunded(ctx, site);   // a government site: the treasury pays what its cash is short of, at this week's price
-    const qty = gov ? w : Math.min(w, Math.max(0, site.cash + site.credit) / price);
+    const qty = gov || !(price > 0) ? w : Math.min(w, Math.max(0, site.cash + site.credit) / price);
     site.cpPost = qty;
     if (!(qty > EPS)) continue;
     const short = qty * price - site.cash;
     if (short > 0) { if (gov) payShortfall(ctx, i, short); else draw(ctx, i, short); }
-    const q = Math.min(qty, Math.max(0, site.cash) / price);
+    const q = price > 0 ? Math.min(qty, Math.max(0, site.cash) / price) : qty;
     if (q > EPS) book.addBuyAt(HOLDER.SITE, i, q, price * (site.priority ? INVEST.PRIORITY_BID : 1), CLS.SITE, -1, -1, -1);
   }
 }
@@ -1877,7 +1873,7 @@ export function progress(ctx) {
     const wage = crewWage(world, tables, s);
     // Owners top up an overrun when their pool holds 10x the shortfall (test model progress()).
     const cpk = serviceOf(tables) >= 0 ? cpPrice(world, tables, s) : 0;
-    let left = Math.max(0, site.crewWeeks - site.workDone) * Math.max(wage, cpk);
+    let left = Math.max(0, site.crewWeeks - site.workDone) * (cpk > 0 ? cpk : wage);   // points are paid at their price (goods only)
     for (const id of Object.keys(site.mat)) {
       left += Math.max(0, site.mat[id] - site.got[id] - (site.skip?.[id] ?? 0)) * world.markets.price[s * nG + tables.goods.index.get(id)];
     }

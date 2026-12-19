@@ -19,7 +19,7 @@ import * as banks from './banks.js';
 import { openingMethod } from './investment.js';   // runtime only: investment imports this module too
 import { lineOf, bookSpend, bookUnpaid, bookPaid, isPublicRow, stateOwnedRow, capped } from '../fiscal/budget.js';
 import { finishSite as finishRail } from '../trade/rail.js';
-import { serviceOf, ownCostPerCp, cpPrice } from './construction.js';
+import { serviceOf, pointCost, cpPrice } from './construction.js';
 
 /** Firm constants (money s.6, capital s.2.4; tune in build). */
 export const FIRM = Object.freeze({
@@ -106,11 +106,10 @@ export function unitBuildCost(world, tables, type, s, { base = false } = {}) {
   const LP = labourParams(tables);
   let perCp = LP.CREW * wageWeek(world, tables, s, LP.ha);
   if (row.build && serviceOf(tables) >= 0) {
-    // construction sector (specs/CONSTRUCTION-SECTOR.md s.4): a CP costs what its own crews cost (the crew-week plus the
-    // wooden-buildings bill); today's cost is the construction price when that is lower; the bill left is the fittings
-    perCp = ownCostPerCp(world, tables, s, (g) => (base ? (tables.goods.rows[g].basePrice ?? 1) : world.markets.pe[s * nG + g]));
+    // construction sector: a CP costs the goods it uses (pointCost; the sector's staff are the treasury's, buildings-construction.md):
+    // today's construction price, else its goods at expected (or base) prices; the bill left is the fittings
     const p = base ? 0 : cpPrice(world, tables, s);
-    if (p > 0 && p < perCp) perCp = p;
+    perCp = p > 0 ? p : pointCost(world, tables, s, (g) => (base ? (tables.goods.rows[g].basePrice ?? 1) : world.markets.pe[s * nG + g]));
   }
   let cost = crew * perCp;
   for (const m of mats) cost += m.qty * priceOf(m.good);

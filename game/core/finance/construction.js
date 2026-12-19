@@ -1,11 +1,11 @@
 // Construction sector helpers (specs/CONSTRUCTION-SECTOR.md). Construction points (CP) are the state service
-// 'construction' made by the building 'construction'; a site buys CP each week and does the rest with its own crews
-// (the fallback: Hands at the Hands wage plus the 'Wooden buildings' bill at local prices). Tables without the service
-// (the test models) have no sector: every site works as before.
+// 'construction' made by the building 'construction'; a site buys CP each week and pays the goods they use (pointCost).
+// Tables without the service (the test models) have no sector: every site works as before.
 
 import { listServices, baseOf } from '../state.js';
 import { labourParams } from '../labour/params.js';
 import { wageWeek } from '../households.js';
+import { recipeOf } from '../production.js';
 
 export const CONSTRUCTION = 'construction';
 export const BASE_METHOD = 'construction.timber_and_brick';
@@ -62,19 +62,52 @@ export function crewWage(world, tables, s) {
 }
 
 /**
- * ownCostPerCp(world, tables, s, price) -> what one CP costs a site's own crews: the crew-week plus the bill at price(g).
- * price defaults to the state's local goods price.
+ * pointQty(world, tables, s) -> [{ g, id, q }]: goods one construction point uses in state s, as in Victoria 3 (localization
+ * concept_budget_construction_goods_desc: "Goods consumed by Construction Sector Buildings in order to construct new
+ * buildings"): the inputs of the state's construction sectors by their own methods per point they make, weighted by their
+ * points; the base method's bill where the state has no sector. Cached for the week (methods switch at most weekly).
  */
-export function ownCostPerCp(world, tables, s, price = null) {
+const qtyCache = new WeakMap();   // world -> { week, n, by: Map(state -> bill) }: kept off the world (not saved, not hashed)
+const billCache2 = new WeakMap();  // world -> [nation] -> { wage, goods } (noteCpBill)
+/** cpBillOf(world, n) -> what one point cost nation n this week, by good ({ wage: 0, goods: { id: money per point } }), or null. */
+export const cpBillOf = (world, n) => billCache2.get(world)?.[n] ?? null;
+/** setCpBill(world, n, bill): services.clearConstruction's breakdown of the week's point price. */
+export function setCpBill(world, n, bill) { let a = billCache2.get(world); if (!a) billCache2.set(world, a = []); a[n] = bill; }
+
+export function pointQty(world, tables, s) {
+  let c = qtyCache.get(world);
+  if (c && c.week === world.week && c.n === world.buildings.length) { const v = c.by.get(s); if (v) return v; }
+  else qtyCache.set(world, c = { week: world.week, n: world.buildings.length, by: new Map() });
+  const k = serviceOf(tables), acc = new Map();
+  let W = 0;
+  if (k >= 0) for (const bd of world.buildings) {
+    if (bd.type !== CONSTRUCTION || bd.state !== s || !(bd.built > 0)) continue;
+    const r = recipeOf(tables, bd), o = r.outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
+    if (!(o?.perCap > 0)) continue;
+    const w = o.perCap * bd.built;
+    W += w;
+    for (const x of r.inputs) if (x.item.kind === 'good' && x.perCap > 0) acc.set(x.item.idx, (acc.get(x.item.idx) ?? 0) + w * x.perCap / o.perCap);
+  }
+  const v = W > 0 ? [...acc].map(([g, q]) => ({ g, id: tables.goods.rows[g].id, q: q / W })) : fallbackBill(tables);
+  c.by.set(s, v);
+  return v;
+}
+
+/**
+ * pointCost(world, tables, s, price) -> what one construction point costs in s: its goods (pointQty) at price(g), by default the
+ * state's goods price. No wage: the sector is the treasury's and its staff are the government's cost, as in Victoria 3
+ * (buildings-construction.md); builders pay the goods their points use.
+ */
+export function pointCost(world, tables, s, price = null) {
   const nG = world.dims.nGoods;
-  let c = crewWage(world, tables, s);
-  for (const m of fallbackBill(tables)) c += m.q * (price ? price(m.g) : world.markets.price[s * nG + m.g]);
+  let c = 0;
+  for (const m of pointQty(world, tables, s)) c += m.q * (price ? price(m.g) : world.markets.price[s * nG + m.g]);
   return c;
 }
 
-/** baseServicePrice(world, tables, s) -> the base price of a CP in s: the crew-week at today's wage + the bill at local base prices. */
+/** baseServicePrice(world, tables, s) -> the base price of a CP in s: its goods at local base prices. */
 export function baseServicePrice(world, tables, s) {
-  return ownCostPerCp(world, tables, s, (g) => baseOf(world, tables, s, g));
+  return pointCost(world, tables, s, (g) => baseOf(world, tables, s, g));
 }
 
 /** cpPrice(world, tables, s) -> today's price of a CP in s (the service price); 0 when there is no construction service. */
@@ -103,8 +136,8 @@ export function noteCpPrice(world, tables, rate) {
 }
 
 /**
- * initConstructionBase(world, tables): the construction service is priced from wages (its table base is null): per state the
- * base is a crew-week at today's Hands wage plus the wooden-buildings bill at local base prices; a price the start tables did
+ * initConstructionBase(world, tables): the construction service is priced from its goods (its table base is null): per state the
+ * base is the goods of a point (pointQty) at local base prices; a price the start tables did
  * not give (still the 1 placeholder) starts at base. Called at the end of createWorld (wages exist) and by services.initBases.
  */
 export function initConstructionBase(world, tables) {

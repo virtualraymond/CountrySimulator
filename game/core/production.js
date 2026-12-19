@@ -11,7 +11,7 @@
 
 import { HOLDER, pay, issueSubsistence } from './money.js';
 import * as stocks from './market/stocks.js';
-import { coverOf, OUTPUT_WINDOW } from './market/clearing.js';   // (import cycle: read at call time only)
+import { coverOf, OUTPUT_WINDOW, PRICE } from './market/clearing.js';   // (import cycle: read at call time only)
 import { CLS } from './market/rationing.js';
 import { at, listServices, mothCap, openCap } from './state.js';
 import * as households from './households.js';
@@ -674,6 +674,10 @@ export function postBuys(ctx, book, s, idx, isService) {
     let bid = tag >= 0
       ? (v.out - (v.inp - perCap * v.price(r.inputs[tag].item))) / perCap
       : (v.out - v.inp) * running / qty;
+    // the construction sector is the treasury's and the treasury pays all of it (buildings-construction.md): it buys the goods
+    // its points use at whatever the market asks, up to Victoria 3's price ceiling, not by what a point earns (a point's price
+    // is those same goods, so a value-added bid would sit at the going price and drop out of every rise)
+    if (sec && !isService) bid = PRICE.CEIL * (world.markets.base?.[s * world.dims.nGoods + idx] || world.markets.price[s * world.dims.nGoods + idx]);
     if (!(bid > 0)) bid = 0;
     if (tag >= 0 && isService) bd.inFill[tag] = 0;   // a service input counts as unfilled until noteBuy
     if (sec && !isService) noteSectorBid(world, s, idx, bid);   // sites bid the same for this good (investment.postSiteBuys)

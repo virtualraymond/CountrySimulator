@@ -293,7 +293,7 @@ test('FIXED B3 level limit: a (state, type) at its level limit (arable slots, de
     assert.ok(bd, 'the full map has a farm at its arable limit');
     const n = w.states.nation[bd.state];
     const c0 = cand(ctx, n, bd.state, 'farm');
-    const v = ringFor(c0, c0.perUnit.hurdle + 0.5);
+    const v = ringFor(c0, Math.max(c0.perUnit.ret, c0.perUnit.hurdle + 0.5))   // at least today's return: setRing is linear only near today's prices;
     for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) setRing(w, tables, s, 'farm', v, v);
     const c = cand(ctx, n, bd.state, 'farm');
     assert.ok(c.perUnit.ret > c.perUnit.hurdle && c.place.own.ret >= c.perUnit.hurdle);
