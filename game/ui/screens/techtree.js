@@ -22,7 +22,7 @@ import { ok, clean, num, money } from '../kit/fmt.js';
 import { layoutDown, chainOf, techStates, edgeElbow, LANE_NAMES, LANES } from './techlayout.js';
 import { uiScale } from '../kit/scale.js';
 import { techArt } from '../kit/techunlocks.js';
-import { TIER } from '../../core/research/tree.js';
+import { TIER, COST_SCALE } from '../../core/research/tree.js';
 
 export const id = 'techtree';
 const QUEUE_MAX = 4;
@@ -269,10 +269,10 @@ function studyShare(tid) {
   return ok(left) && ok(studyCost) && studyCost > 0 && studyCostFor === tid ? Math.max(0, Math.min(1, 1 - left / studyCost)) : null;
 }
 
-/** baseRp(row) -> the tech's base cost in research points (core/research/tree.js: the era tier); 0 if none. Night 3 (bible s.14 "cost in rp"). */
+/** baseRp(row) -> the tech's base cost in research points (core/research/tree.js: the era tier x COST_SCALE, what research charges); 0 if none. Night 3 (bible s.14 "cost in rp"). */
 export function baseRp(r) {
   const c = TIER[r?.tier];
-  return c > 0 ? c : 0;
+  return c > 0 ? c * COST_SCALE : 0;
 }
 /** rpShort(1500) -> '1.5k rp'; 12000 -> '12k rp'. */
 export const rpShort = (v) => `${v >= 1000 ? `${num(v / 1000, v % 1000 === 0 || v >= 10000 ? 0 : 1)}k` : num(v)} rp`;

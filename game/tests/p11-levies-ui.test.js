@@ -523,8 +523,9 @@ test('night 3: workforce national row says "none in" when the state picked has n
 
 test('night 3: tech nodes show their base cost in research points', async () => {
   const { baseRp, rpShort } = await import('../ui/screens/techtree.js');
-  assert.equal(baseRp({ tier: 'I' }), 400);
-  assert.equal(rpShort(baseRp({ tier: 'II' })), '900 rp');
+  const { COST_SCALE } = await import('../core/research/tree.js');
+  assert.equal(baseRp({ tier: 'I' }), 400 * COST_SCALE);   // what research charges, not the bare era tier
+  assert.equal(rpShort(900), '900 rp');
   assert.equal(rpShort(12000), '12k rp');
   assert.equal(baseRp({ tier: 'x' }), 0);
 });
