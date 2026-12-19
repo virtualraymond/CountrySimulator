@@ -13,7 +13,7 @@ import * as investment from '../core/finance/investment.js';
 import { LINE, N_LINE, FISCAL } from '../core/fiscal/consts.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 import { COMMANDS as POL } from '../core/politics/commands.js';
-import { privatize, isInfra, startQueued, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
+import { privatize, privatizationPrice, isInfra, startQueued, runProjects, SB, namedCost } from '../core/fiscal/statebuild.js';
 import { chargeStamps, runNudges, STAMP, LEVY } from '../core/fiscal/levies.js';
 import { runLoans, borrowRate, order as orderLoan } from '../core/fiscal/abroad.js';
 import { transferState, canTransfer, neighbours } from '../core/politics/transfer.js';
@@ -254,12 +254,20 @@ test('state_build law share (V3 numbers): private construction never refuses the
   assert.equal(world.sites.at(-1).type, 'wagons');
 });
 
-test('privatize: Laissez-faire sells one state building a month to the owners\' pool at book, money conserved; other steps do nothing', () => {
+test('privatize: under Laissez-faire the owners\' pool buys the state\'s levels at the V3 price (250 / 1,000 of base build cost a level), as far as its cash reaches, money conserved; other steps do nothing', () => {
   const sim = fresh(), { world } = sim, ctx = ctxOf(sim, 3);
   const b = world.buildings.findIndex((x) => x.ownerType !== HOLDER.TREASURY && x.capacity > 0 && !isInfra(T5, x.type));
   assert.ok(b >= 0);
   const bd = world.buildings[b], n = world.states.nation[bd.state];
-  bd.ownerType = HOLDER.TREASURY; bd.ownerNation = n;
+  bd.ownerType = HOLDER.TREASURY; bd.ownerNation = n; bd.revE = 100; bd.costE = 50; bd.levels = 3; delete bd.shares;
+  const price = privatizationPrice(world, T5, bd);
+  assert.ok(price > 0);
+  world.lawFx.privatize[n] = 1; world.nations.ownersCash[n] = 1.5 * price;   // cash for one level
+  const tr1 = world.nations.treasury[n];
+  privatize(ctx, n);
+  near(world.nations.treasury[n] - tr1, price, 1e-9);
+  assert.deepEqual(bd.shares.map((s) => [s.type, s.lv]).sort(), [[HOLDER.OWNERS, 1], [HOLDER.TREASURY, 2]].sort(), 'one level changed hands');
+  assert.equal(bd.ownerType, HOLDER.TREASURY, 'the state still holds the most');
   world.lawFx.privatize[n] = 0; privatize(ctx, n);
   assert.equal(bd.ownerType, HOLDER.TREASURY);
   world.lawFx.privatize[n] = 1;

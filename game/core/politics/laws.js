@@ -294,7 +294,7 @@ export function applyFx(world, P) {
     F.hurdleAdd[n] = FX.hurdleAdd[s(L.ECONOMIC_SYSTEM)];
     F.privateInvest[n] = FX.privateInvest[s(L.ECONOMIC_SYSTEM)];
     F.stateBuild[n] = FX.stateBuild[s(L.ECONOMIC_SYSTEM)];   // the state's guaranteed construction share (V3), private first
-    F.privatize[n] = FX.privatize[s(L.ECONOMIC_SYSTEM)];     // Laissez-faire sells one state building a month; no nationalisation action exists, so none to ban
+    F.privatize[n] = FX.privatize[s(L.ECONOMIC_SYSTEM)];     // Laissez-faire: the owners' pool buys state levels first (statebuild.privatize); no nationalisation action exists, so none to ban
     F.pressUnrest[n] = FX.pressUnrest[s(L.PRESS)];
     F.unrestMult[n] = FX.pressUnrest[s(L.PRESS)] * FX.combUnrest[s(L.COMBINATION)] * FX.hoursUnrest[s(L.WORKING_HOURS)];
     F.reliefJobless[n] = FX.reliefJobless[s(L.POOR_RELIEF)];

@@ -67,7 +67,7 @@ test('dividends: a Proprietors-owned building pays 30% into the owners\' pool an
   close(contribution(false, 1), 0.375, 'Laissez-Faire: Proprietors +25%');
 });
 
-test('government dividends and efficiency losses (V3; Raymond 19 Dec 2026): Interventionism reinvests half, the treasury gets a quarter, a quarter vanishes; Traditionalism loses half of a private contribution', async () => {
+test('government dividends and efficiency losses (V3; Raymond 19 Dec 2026): Interventionism reinvests half, the treasury gets a quarter, a quarter vanishes; Traditionalism loses half of a private contribution; Laissez-Faire creates a quarter more', async () => {
   const { tables, hash } = await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)]);
   const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 }), w = sim.world, ctx = ctxOf(sim);
   const b = w.buildings.findIndex((bd) => !bd.plot && !bd.closed && bd.type === 'steelworks') >= 0
@@ -88,4 +88,8 @@ test('government dividends and efficiency losses (V3; Raymond 19 Dec 2026): Inte
   a = snap(); payDividend(ctx, b, n, 1000); z = snap();
   close(a.dep - z.dep, 150, 'half of the 30% contribution vanishes');
   close(z.pool - a.pool, 150, 'half reaches the pool');
+  w.nations.econ[n] = 1;                                             // Laissez-Faire: +25% pool efficiency creates money
+  a = snap(); payDividend(ctx, b, n, 1000); z = snap();
+  close(z.pool - a.pool, 375, 'the pool gets 30% x 1.25');
+  close(z.dep - a.dep, 75, 'the extra 7.5% is new money (private minting)'); close(z.iss - a.iss, 75, 'with its base money');
 });

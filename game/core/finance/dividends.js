@@ -16,8 +16,8 @@
 // = 0.30, state_aristocrats_ = 0.20 of the dividend leaves the owners; the pool gets it times 1 + the economic law's
 // investment_pool_efficiency_mult (common/laws/01_economic_system.txt: law_traditionalism -0.5 both, law_laissez_faire
 // capitalists +0.25, law_interventionism and law_command_economy none). The part lost to efficiency vanishes, as in V3
-// (Raymond, 19 Dec 2026; loseMoney). V3 creates the Laissez-Faire bonus from nothing; we take it from the owners' income
-// (a creation is not a ruled money source).
+// (Raymond, 19 Dec 2026; loseMoney); a positive one (Laissez-Faire capitalists +25%) creates the extra, private minting
+// (Raymond, 19 Dec 2026: "think of it as minting but from private people"; createMoney). The owners keep 1 - contribution.
 //
 // Government dividends (state-owned levels; V3 static_modifiers country_government_dividends_efficiency_add = 0.25,
 // 01_economic_system.txt country_government_dividends_reinvestment_add / _efficiency_add): the law's reinvestment share
@@ -61,6 +61,26 @@ export function gentryShare(type, econ) {
 export function contribution(gentry, econ) {
   const base = gentry ? CONTRIBUTION.GENTRY : CONTRIBUTION.PROPRIETORS;
   return base * Math.max(0, 1 + poolEfficiency(gentry, econ));
+}
+
+/** createdShare(gentry, econ) -> the share of a profession's dividend the pool gets on top of the contribution (new money). */
+export function createdShare(gentry, econ) {
+  const base = gentry ? CONTRIBUTION.GENTRY : CONTRIBUTION.PROPRIETORS;
+  return base * Math.max(0, poolEfficiency(gentry, econ));
+}
+
+/**
+ * createMoney(ctx, n, x) -> true when x of new money was paid into n's investment pool: private minting (bank op PMINT:
+ * deposits and the banks' base money rise together, as the treasury's mint). Without banks (test maps): false, none made.
+ */
+export function createMoney(ctx, n, x) {
+  const w = ctx.world;
+  if (!(x > 0) || !w.fin || !w.banks?.deposits) return false;
+  bankOp(ctx, n, OP.PMINT, HOLDER.OWNERS, n, x);
+  const F = w.flows;
+  if (!F.divMade || F.divMade.length !== w.dims.nNations) F.divMade = new Float64Array(w.dims.nNations);
+  F.divMade[n] += x;
+  return true;
 }
 
 /** lostShare(gentry, econ) -> the share of a profession's dividend contributed but lost to pool efficiency (vanishes). */
@@ -117,20 +137,20 @@ function payees(world, s, n, p, nP) {
 }
 
 /**
- * split(world, tables, type, s, n) -> { pool, lost, parts: [[g, share], ...] }: of one pound of dividend from a private
- * building of `type` in state s of nation n, the share for the pool, the share lost to pool efficiency and each household
- * group's income share.
+ * split(world, tables, type, s, n) -> { pool, lost, made, parts: [[g, share], ...] }: of one pound of dividend from a
+ * private building of `type` in state s of nation n, the share the building pays the pool, the share lost to pool
+ * efficiency, the new money the pool gets on top (private minting) and each household group's income share.
  */
 export function split(world, tables, type, s, n) {
   const LP = labourParams(tables), nP = LP.nP, econ = world.nations.econ?.[n] ?? ECON_MARKET;
   const sg = gentryShare(type, econ);
   const prof = [[LP.pr, 1 - sg, false], [LP.ge, sg, true]].filter(([p, sh]) => p >= 0 && sh > 0);
   let pool = 0;
-  let lost = 0;
+  let lost = 0, made = 0;
   const parts = [], spare = [];
   for (const [p, sh, gentry] of prof) {
-    const r = contribution(gentry, econ), l = lostShare(gentry, econ), keep = 1 - r - l;
-    pool += sh * r; lost += sh * l;
+    const r = contribution(gentry, econ), l = lostShare(gentry, econ), c = createdShare(gentry, econ), keep = 1 - r - l + c;
+    pool += sh * (r - c); lost += sh * l; made += sh * c;
     const to = payees(world, s, n, p, nP);
     if (to.length) for (const [t, w] of to) parts.push([t * nP + p, sh * keep * w]);
     else spare.push(sh * keep);
@@ -139,8 +159,8 @@ export function split(world, tables, type, s, n) {
     const other = [LP.pr, LP.ge].filter((p) => p >= 0).map((p) => payees(world, s, n, p, nP).map(([t, w]) => [t * nP + p, w])).find((l) => l.length);
     if (other) for (const [g, w] of other) parts.push([g, x * w]); else pool += x;
   }
-  if (!prof.length) { pool = 1; lost = 0; }        // no owning professions in the tables: all to the pool
-  return { pool, lost, parts };
+  if (!prof.length) { pool = 1; lost = 0; made = 0; }   // no owning professions in the tables: all to the pool
+  return { pool, lost, made, parts };
 }
 
 /**
@@ -152,7 +172,7 @@ export function payDividend(ctx, b, n, div) {
   if (!(div > 0)) return 0;
   const { world, tables } = ctx, bd = world.buildings[b], F = flowsOf(world);
   const nP = world.households.cash.length / world.dims.nStates;
-  const { lost, parts } = split(world, tables, bd.type, bd.state, n);
+  const { lost, made, parts } = split(world, tables, bd.type, bd.state, n);
   let hh = 0;
   for (const [g, w] of parts) {
     const x = div * w;
@@ -163,7 +183,8 @@ export function payDividend(ctx, b, n, div) {
   const gone = loseMoney(ctx, HOLDER.BUILDING, b, n, div * lost) ? div * lost : 0;   // without banks: to the pool
   const toPool = div - hh - gone;
   if (toPool > 0) pay(world, HOLDER.BUILDING, b, HOLDER.OWNERS, n, toPool);
-  F.divHH[n] += hh; F.divPool[n] += toPool;
+  const minted = createMoney(ctx, n, div * made) ? div * made : 0;
+  F.divHH[n] += hh; F.divPool[n] += toPool + minted;
   return div;
 }
 

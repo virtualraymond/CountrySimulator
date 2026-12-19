@@ -27,7 +27,7 @@ import { HOLDER, pay } from '../money.js';
 import * as people from '../people.js';
 import * as investment from '../finance/investment.js';
 import { unitBuildCost, heldPrice, sellHeldTo } from '../finance/firms.js';
-import { normShares, syncOwner, heldShares } from '../finance/shares.js';
+import { normShares, syncOwner, heldShares, findShare, newShare, levelsOfBuilding } from '../finance/shares.js';
 import { buildingOpen } from '../research/gates.js';
 import * as rail from '../trade/rail.js';
 import { isFixedType } from '../trade/centre.js';
@@ -89,33 +89,61 @@ export function shareAllows(ctx, n, type) {
 
 /** isStateSite(site) -> a live TREASURY site of the state works queue. */
 /**
- * privatize(ctx, n): month end, Laissez-faire only (FX.privatize; V3 forced privatisation). Sells ONE state-owned (TREASURY),
- * non-infrastructure building to the owners' pool at book (capacity x base unit build cost): the pool pays the treasury, the
- * building turns private (ownerType OWNERS, as firms.bankrupt moves ownership). Best return first (profitMonth per level).
- * Skipped when the pool cannot pay. Whole buildings are sold (a level cannot be split off). Money moves, none is created.
+ * Forced privatisation under Laissez-Faire (Raymond, 19 Dec 2026; V3 common/laws/01_economic_system.txt law_laissez_faire
+ * country_force_privatization_bool = yes). Price per level, V3 common/defines/00_defines.txt PRIVATIZATION_PER_LEVEL_COST =
+ * 250 a construction point (MIN_FAKE_CONSTRUCTION_COST = 100 points at least). A V3 construction point is 1,000 of goods at
+ * base prices (ai/gaps.js SECTOR.V3_CP_COST), so the price is 250 / 1,000 of the level's build cost at base prices; a type's
+ * V3 points a level = build.crewWeeks / INVEST.V3_POINT. The conversion awaits Raymond's confirmation.
+ */
+export const PRIVATIZE = Object.freeze({ PER_POINT: 250, POINT_COST: 1000, MIN_POINTS: 100 });
+
+/** privatizationPrice(world, tables, bd) -> the fixed price of one level of building bd (our money, base prices). */
+export function privatizationPrice(world, tables, bd) {
+  const row = tables.buildings.rows[tables.buildings.index.get(bd.type)];
+  const pts = (row?.build?.crewWeeks ?? 0) / investment.INVEST.V3_POINT;
+  const lv = levelsOfBuilding(bd);
+  const perLevel = lv > 0 ? unitBuildCost(world, tables, bd.type, bd.state, { base: true }) * bd.capacity / lv : 0;
+  const floor = pts > 0 && pts < PRIVATIZE.MIN_POINTS ? PRIVATIZE.MIN_POINTS / pts : 1;
+  return PRIVATIZE.PER_POINT / PRIVATIZE.POINT_COST * perLevel * floor;
+}
+
+/**
+ * privatize(ctx, n): month end, Laissez-faire only (FX.privatize), before the owners' new projects (fiscal runs before
+ * investment.plan): the owners' pool buys the state's (TREASURY) levels of non-infrastructure buildings, level by level, best
+ * profit per level first among those earning more than they cost (revE > costE), as far as its cash reaches, at
+ * privatizationPrice. The treasury is paid; the levels move from the treasury's share to the owners' (with their slice of the
+ * building's cash and book); a treasury share keeps its last level while it carries a loan. Money moves, none is created.
  */
 export function privatize(ctx, n) {
   const { world, tables } = ctx;
   if (!(world.lawFx?.privatize?.[n] > 0) || !world.politics) return;
-  let best = -1, bestR = -Infinity;
-  const tShare = (bd) => (bd.shares?.length ?? 0) > 1 ? bd.shares.find((s) => s.type === HOLDER.TREASURY && s.id === n && s.heldBy == null) : (bd.ownerType === HOLDER.TREASURY && (bd.ownerNation ?? world.states.nation[bd.state]) === n ? { lv: bd.levels ?? 1 } : null);
+  const tShareOf = (bd) => normShares(world, bd).find((s) => s.type === HOLDER.TREASURY && s.id === n && s.heldBy == null);
+  const list = [];
   for (let b = 0; b < world.buildings.length; b++) {
     const bd = world.buildings[b];
-    if (bd.closed || bd.plot || !(bd.capacity > 0) || isInfra(tables, bd.type) || !tShare(bd)) continue;
-    const r = (bd.profitMonth ?? 0) / bd.capacity;
-    if (r > bestR) { bestR = r; best = b; }
+    if (bd.closed || bd.plot || !(bd.capacity > 0) || isInfra(tables, bd.type) || !(bd.revE > bd.costE)) continue;
+    if (bd.ownerType !== HOLDER.TREASURY && !((bd.shares?.length ?? 0) > 1)) continue;
+    if (!tShareOf(bd)) continue;
+    list.push([b, (bd.revE - bd.costE) / Math.max(1, levelsOfBuilding(bd))]);
   }
-  if (best < 0) return;
-  const bd = world.buildings[best];
-  const ts = tShare(bd), f = (bd.shares?.length ?? 0) > 1 ? ts.lv / Math.max(1, bd.levels) : 1;   // Raymond, 18 Dec 2026: the treasury's share is sold, the other shares stay
-  const price = bd.capacity * f * unitBuildCost(world, tables, bd.type, bd.state, { base: true });
-  if (!(price > 0) || !(world.nations.ownersCash[n] >= price)) return;
-  pay(world, HOLDER.OWNERS, n, HOLDER.TREASURY, n, price);
-  const sh = normShares(world, bd).find((s) => s.type === HOLDER.TREASURY && s.id === n && s.heldBy == null) ?? normShares(world, bd)[0];
-  sh.type = HOLDER.OWNERS; sh.id = n; sh.book = price;
-  syncOwner(bd, world.week);
-  ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'privatized', target: { type: 'building', id: bd.type },
-    where: { state: bd.state }, amount: price, because: [{ factor: 'return', value: bestR }] });
+  list.sort((x, y) => y[1] - x[1]);
+  for (const [b, r] of list) {
+    const bd = world.buildings[b], T = tShareOf(bd), price = privatizationPrice(world, tables, bd);
+    if (!T || !(price > 0)) continue;
+    const k = Math.min(T.lv - (T.loanIds.length ? 1 : 0), Math.floor(Math.max(0, world.nations.ownersCash[n]) / price));
+    if (!(k > 0)) continue;
+    pay(world, HOLDER.OWNERS, n, HOLDER.TREASURY, n, k * price);
+    const S = bd.shares, f = k / T.lv;
+    let O = findShare(bd, HOLDER.OWNERS, n);
+    if (!O) { O = newShare(HOLDER.OWNERS, n, 0); S.push(O); }
+    const c = T.cash * f, bk = T.book * f;
+    T.lv -= k; T.cash -= c; T.book -= bk;
+    O.lv += k; O.cash += c; O.book += k * price;
+    if (T.lv === 0) S.splice(S.indexOf(T), 1);
+    syncOwner(bd, world.week);
+    ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'privatized', target: { type: 'building', id: bd.type },
+      where: { state: bd.state }, amount: k * price, because: [{ factor: 'levels', value: k }, { factor: 'price_level', value: price }, { factor: 'return', value: r }] });
+  }
 }
 
 /**
