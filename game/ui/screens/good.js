@@ -114,7 +114,7 @@ export function ordersHtml(m, o) {
   };
   const col = (h, ord, tip, total, rows, none) => `<div class="gd-col"><h4>${h}</h4><div class="gd-ord" title="${tip}"><span>${ord}</span><b>${esc(num(total))}</b></div>`
     + (rows.length ? `<ul class="gd-who">${rows.join('')}</ul>` : `<p class="gd-dim">${none}</p>`) + `</div>`;
-  return `<div class="gd-sb">${col('Sold by', 'Sell Orders', 'Sellers\' normal weekly output in your states, last week', o.sellTotal, o.sell.map((r) => row(r, 'sell')), `Nothing of yours sells ${esc(m.name)}.`)}`
+  return `<div class="gd-sb">${col('Sold by', 'Normal output', 'Sellers\' normal weekly output in your states, last week: what each seller makes in an ordinary week. Sell orders (the market box above) are what was offered at this week\'s price, stocks included', o.sellTotal, o.sell.map((r) => row(r, 'sell')), `Nothing of yours sells ${esc(m.name)}.`)}`
     + `${col('Bought by', 'Buy Orders', 'Units ordered in your states, last week', o.buyTotal, o.buy.map((r) => row(r, 'buy')), `No one of yours buys ${esc(m.name)}.`)}</div>`;
 }
 
