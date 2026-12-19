@@ -297,7 +297,7 @@ function setShelf(world, tables, s, shelf, F) {
 }
 
 // Route planner (18 Dec 2026, markets-trade.md): a route plans from its anchor, which moves a quarter of the way a week to its
-// share of the destination's import need N = normal sales - own output (cheapest sources first, each up to its source's
+// share of the destination's import need N = normal sales - own output - stock above normal cover / 8 (cheapest sources first, each up to its source's
 // spare), and the destination's shelf counts the goods to come beyond its use: extra = pipe - anchor x (transit weeks - 1).
 // Never from the route's own flow (that fed back on itself).
 test('trader flow: the planned flow moves the shelves by the transfer D that closes the gap between the two ends (flow = anchor + D/8)', () => {
@@ -334,7 +334,8 @@ test('trader flow: the sole importer plans from the market\'s whole need; a dear
   const dear = run(150, 1), cheap = run(6000, 1);
   assert.equal(dear.anchor, 25, 'the only route into the market moves toward all of its normal sales (100), not its own 30');
   assert.ok(dear.margin > 0 && dear.target > dear.anchor, `dear: target ${dear.target}`);
-  assert.ok(cheap.margin < 0 && cheap.target < cheap.anchor && cheap.target >= 0, `cheap: target ${cheap.target}`);
+  // 60 weeks of sales on the shelf: its stock above normal cover covers the need, so no anchor and no import (19 Dec 2026)
+  assert.ok(cheap.margin < 0 && cheap.anchor === 0 && cheap.target === 0, `cheap: anchor ${cheap.anchor}, target ${cheap.target}`);
   const steady = run(150, 30);
   assert.ok(Math.abs(steady.anchor - 100) < 0.1, `in weeks the anchor is the whole need: ${steady.anchor}`);
   const glut = run(20000, 60);                                // 200 weeks of sales: the transfer back passes N x H

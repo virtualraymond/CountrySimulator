@@ -519,7 +519,12 @@ function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, gr
   // adds no need there (it made a deposit state import the good to re-export it)
   const seedOut = new Map();
   for (const r of routes) if (r.firstOrder > 0) { const c = srcOf(r); seedOut.set(c, (seedOut.get(c) ?? 0) + r.firstOrder); }
-  for (const c of need.keys()) need.set(c, world.markets.flowAvg[c] - own[c] - (seedOut.get(c) ?? 0));
+  // a market's stock above its normal cover is supply for the horizon, as spareGoods counts it for exports: the same goods
+  // cannot also be wanted from imports (a flooded state imported more while its flood was re-exported; Victoria 3 trades
+  // a good one way, its import price above its export price: localization concept_import_price_desc)
+  const cov = coverOf(tables);
+  const glut = (c) => Math.max(0, shelf[c] - cov[c % nG] * world.markets.flowAvg[c]) / ROUTE_HORIZON;
+  for (const c of need.keys()) need.set(c, world.markets.flowAvg[c] - own[c] - (seedOut.get(c) ?? 0) - glut(c));
   for (const k of solo) {
     const r = routes[k], c = cellOf(r);
     if (c >= 0) need.set(c, need.get(c) - bases[k]);
@@ -612,14 +617,27 @@ function planJointly(world, tables, routes, plan, solo, margins, bases, extras, 
     const r = routes[k];
     return Math.max(-bases[k], planStock(world, tables, r, r.good, margins[k], r.conv, extras[k], shelf, bases[k], oIn, oOut));
   };
-  for (const k of solo) out[k] = Math.max(0, bases[k] + one(k, 0, 0));
+  // One way per market (Victoria 3: a good's import price is above its export price, localization
+  // concept_import_price_desc, so a market imports or exports a good, never both): a state market that a booked route
+  // already ships out of takes no rising import, and one already shipping in sends no rising export. Without it a
+  // flooded market's re-exports, booked first, emptied its shelf in the plan and an import route refilled it.
+  const goesOut = new Set(), comesIn = new Set();
+  const note = (k) => {
+    const r = routes[k];
+    if (!(out[k] > 0)) return;
+    if (!isRegionEnd(r.src)) goesOut.add(r.src * nGd + r.good);
+    if (!isRegionEnd(r.dst)) comesIn.add(r.dst * nGd + r.good);
+  };
+  for (const k of solo) { out[k] = Math.max(0, bases[k] + one(k, 0, 0)); note(k); }
   const rate = (k) => rateOf(routes[k], margins[k]);
   plan.sort((a, b) => rate(b) - rate(a) || a - b);
   const net = new Map();   // per (end, good): the booked plans' goods in less goods out, over the horizon
   for (const k of plan) {
     const r = routes[k], kIn = r.dst * nGd + r.good, kOut = r.src * nGd + r.good;
-    const x = one(k, net.get(kIn) ?? 0, -(net.get(kOut) ?? 0));
+    let x = one(k, net.get(kIn) ?? 0, -(net.get(kOut) ?? 0));
+    if (x > 0 && ((!isRegionEnd(r.dst) && goesOut.has(kIn)) || (!isRegionEnd(r.src) && comesIn.has(kOut)))) x = 0;
     out[k] = Math.max(0, bases[k] + x);
+    note(k);
     if (x !== 0) { net.set(kIn, (net.get(kIn) ?? 0) + x * H); net.set(kOut, (net.get(kOut) ?? 0) - x * H); }
   }
   return out;
