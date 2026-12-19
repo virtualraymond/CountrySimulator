@@ -67,7 +67,7 @@ export function pickBest(quotes) {
 
 /**
  * wantedGoods(mm) -> good ids to quote: the short and the surplus goods of the Market model, largest worth first (pure).
- * Short = rationed in a state of yours, or buy orders over sell orders; surplus = sell orders over buy orders, not short.
+ * Short = at the price ceiling in a state of yours, or buy orders over sell orders; surplus = sell orders over buy orders, not short.
  */
 export function deskRowsOf(mm) {
   const short = [], spare = [];

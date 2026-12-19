@@ -30,7 +30,7 @@ export const FILTERS = Object.freeze([
   { id: 'all', label: 'All', icon: 'market' },
   { id: 'export', label: 'Exporting', icon: 'ship' },
   { id: 'import', label: 'Importing', icon: 'crate' },
-  { id: 'short', label: 'Short: rationed in a state of yours', icon: 'warning' },
+  { id: 'short', label: 'Short: at the price ceiling in a state of yours', icon: 'warning' },
   { id: 'glut', label: 'In glut in a state of yours', icon: 'pallet' },
 ]);
 
@@ -276,7 +276,7 @@ export function summaryHtml(model, sum) {
   const lv = ok(sum.level) ? sum.level - 1 : null;
   return plateHtml({ icon: 'coin', big: made ? `${esc(money(sum.gdp))}<i>/wk</i>` : first, label: 'GDP', tip: made ? 'GDP this week, as Victoria 3: what your buildings sold less the goods they used up (the State screens added up; the top bar averages 13 weeks)' : firstTip }, [
     stat('trade', 'Balance', ok(bal) ? `${dir > 0 ? ARROW.up : dir < 0 ? ARROW.down : ARROW.flat} ${esc(money(Math.abs(bal)))}<i>/wk</i>` : made ? DASH : first, made ? 'Sell orders minus buy orders for goods in your states, a week, each state at its own price. The gap of each good (offered minus wanted, in units) valued at the price of each state and summed' : firstTip, dir > 0 ? 'pos' : dir < 0 ? 'neg' : ''),
-    stat('warning', 'goods short', ok(sum.short) ? esc(num(sum.short)) : DASH, `Goods and services rationed in at least one of your states: every stock there ran empty. The rows marked \u26a0${sum.short > 0 ? '. Click to show only them' : ''}`, sum.short > 0 ? 'warn mk-pick' : '', pick('short', sum.short)),
+    stat('warning', 'goods short', ok(sum.short) ? esc(num(sum.short)) : DASH, `Goods and services short in at least one of your states: the price is at its +75% ceiling and buyers still go without. The rows marked \u26a0${sum.short > 0 ? '. Click to show only them' : ''}`, sum.short > 0 ? 'warn mk-pick' : '', pick('short', sum.short)),
     stat('pallet', 'goods in glut', ok(sum.glut) ? esc(num(sum.glut)) : DASH, `Goods whose unsold stocks in at least one of your states exceed twice their normal cover${sum.glut > 0 ? '. Click to show only them' : ''}`, sum.glut > 0 ? 'mk-pick' : '', pick('glut', sum.glut)),
     stat('scales', 'price level', lv == null ? DASH : `${Math.abs(lv) < 0.0005 ? ARROW.flat : lv > 0 ? ARROW.up : ARROW.down} ${esc(pct(Math.abs(lv)))}`, 'What your people pay against normal 1836 prices (weighted by what they buy)'),
   ]);
@@ -383,14 +383,14 @@ function unfilledOf(r) {
   return { u, tip };
 }
 /** ufCell(r) -> units of buy orders left unfilled a week behind a warning mark (a dash when all were filled); the hover sets it against the balance's shortage. */
-// The warning mark means a shortage as design/markets-trade.md defines it (rationed: every stock empty in a state): the rows the head
-// plate's "goods short" counts. Orders left unfilled with goods on the shelves were priced out: a plain number, no mark.
+// The warning mark means a shortage as design/markets-trade.md defines it (price at the ceiling and buyers rationed in a state):
+// the rows the head plate's "goods short" counts. Other unfilled orders get a plain number: the price can still rise and correct them.
 function ufCell(r) {
   const x = unfilledOf(r);
   const where = r.shortStates > 1 ? `in ${r.shortStates} of your states` : 'in a state of yours';
   const mark = r.short ? `<span class="mk-ufm">${icon('warning', { size: 12, label: 'short' })}</span>` : '';
-  if (!x) return r.short ? `<span class="mk-bn sho" title="${esc(`Short: rationed ${where}, every stock there empty`)}">${mark}${DASH}</span>` : `<span class="mk-z" title="Every buy order was filled">${DASH}</span>`;
-  const tip = r.short ? `Short: rationed ${where}, every stock there empty. ${x.tip}` : `Priced out, not short: goods were on the shelves and these buyers bid below the price. ${x.tip}`;
+  if (!x) return r.short ? `<span class="mk-bn sho" title="${esc(`Short ${where}: the price is at its +75% ceiling and buyers still go without`)}">${mark}${DASH}</span>` : `<span class="mk-z" title="Every buy order was filled">${DASH}</span>`;
+  const tip = r.short ? `Short ${where}: the price is at its +75% ceiling and buyers still go without. ${x.tip}` : `Not short: the price is below its ceiling and can still rise to draw supply or cut demand. ${x.tip}`;
   return `<span class="mk-bn${r.short ? ' sho' : ' mk-po'}" title="${esc(tip)}">${mark}${esc(qtyText(x.u))}</span>`;
 }
 

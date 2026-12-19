@@ -217,7 +217,10 @@ test('updatePrice: price = p*, pe moves half way, one reason per band change, fl
   clearUniform(ctx, bk, { base, cover: 6, eta: 4 });
   updatePrice(ctx, 0, g, bk);
   assert.equal(m.band[i], -1); assert.equal(priceR().length, 2); assert.equal(priceR()[1].act, 'floor');
-  assert.equal(bandOf({ rationed: 0, shelfLeft: 100, normalTotal: 100 }, 6), 0);
+  assert.equal(bandOf({ rationed: 0, shelfLeft: 100, normalTotal: 100 }, 6, 1), 0);
+  // 19 Dec 2026: rationed below the ceiling is no shortage (the price can still rise); at the ceiling it is
+  assert.equal(bandOf({ rationed: 5, pStar: 1.5, shelfLeft: 0, normalTotal: 100 }, 6, 1), 0);
+  assert.equal(bandOf({ rationed: 5, pStar: 1.75, shelfLeft: 0, normalTotal: 100 }, 6, 1), 1);
 });
 
 test('spoilRates: test-model spoilWeek, services 0, full-table classes', async () => {

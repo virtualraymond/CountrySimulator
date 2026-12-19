@@ -47,19 +47,19 @@ test('noncapital shortage (band 1) is counted once; the national table shows no 
   assert.match(card,/Multiple shortages apply this cut only once/);
 });
 
-// 18 Dec 2026: the head plate's "goods short" and the rows' warning mark are one rule (rationed in a state); priced-out orders carry no mark.
+// 18 Dec 2026: the head plate's "goods short" and the rows' warning mark are one rule (price at the ceiling in a state, 19 Dec 2026); priced-out orders carry no mark.
 test('goods short counts exactly the rows marked short, and its tile filters the list to them', () => {
   const { summaryHtml } = market;
   const calm = example(40);   // unfilled orders, nothing rationed: priced out
   const calmHtml = marketHtml(calm.model, 'all');
-  assert.match(calmHtml, /mk-po/); assert.match(calmHtml, /Priced out, not short/);
+  assert.match(calmHtml, /mk-po/); assert.match(calmHtml, /Not short: the price is below its ceiling/);
   assert.doesNotMatch(calmHtml, /label="short"|aria-label="short"/);
   assert.doesNotMatch(summaryHtml(calm.model, marketSummary(calm.model)), /data-filter="short"/, 'nothing short: the tile is no button');
   const tight = example(20, [0, 1, 1]);
   assert.equal(keep(tight.row, 'short'), true); assert.equal(keep(calm.row, 'short'), false);
   assert.match(marketHtml(tight.model, 'short'), /data-key="grain"/);
   assert.doesNotMatch(marketHtml(calm.model, 'short'), /data-key="grain"/);
-  assert.match(marketHtml(tight.model, 'all'), /Short: rationed in a state of yours/);
+  assert.match(marketHtml(tight.model, 'all'), /Short in a state of yours: the price is at its \+75% ceiling/);
   assert.match(summaryHtml(tight.model, marketSummary(tight.model)), /data-filter="short"/);
 });
 

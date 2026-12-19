@@ -134,7 +134,7 @@ export function updateServicePrice(ctx, s, k, base0 = null, book = null) {
     sv.band[i] = 0;
     return;
   }
-  const band = book.rationed > 1e-12 ? 1 : (book.sellTotal > 0 && book.soldTotal <= 0 ? -1 : 0);
+  const band = book.rationed > 1e-12 && clearing.atCeiling(book.pStar, sv.base[i]) ? 1 : (book.sellTotal > 0 && book.soldTotal <= 0 ? -1 : 0);
   clearing.stepPrice(ctx, sv, i, book.pStar, band, { type: 'service', id: listServices(tables)[k].id }, s, sv.demand[i], sv.supply[i]);
 }
 

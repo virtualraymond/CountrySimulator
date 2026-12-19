@@ -475,11 +475,14 @@ export function recordMarket(world, book, s, g) {
 const BAND_ACT = { '-1': 'floor', 0: 'normal', 1: 'ceiling' };
 
 /**
- * bandOf(book, cover) -> +1 when the book was rationed (every shelf empty: shortage), -1 when the shelves left exceed
- * 2 x cover x their normal output (glut), else 0.
+ * bandOf(book, cover, base) -> +1 for a shortage: the price is at the 1.75 x base ceiling and buyers were still rationed
+ * (Victoria 3: price maxed at buy = 2 x sell, GOODS_SHORTAGE_PENALTY_THRESHOLD = 0.5; markets-trade.md). Rationing below
+ * the ceiling is not a shortage: the price can still rise and draw supply. -1 when the shelves left exceed 2 x cover x
+ * their normal output (glut), else 0.
  */
-export function bandOf(book, cover) {
-  if (book.rationed > 1e-12) return 1;
+export const atCeiling = (p, base) => p >= base * PRICE.CEIL * (1 - 1e-9);
+export function bandOf(book, cover, base) {
+  if (book.rationed > 1e-12 && atCeiling(book.pStar, base)) return 1;
   if (book.shelfLeft > 1e-9 && book.shelfLeft > 2 * cover * book.normalTotal) return -1;
   return 0;
 }
@@ -510,7 +513,7 @@ export function stepPrice(ctx, arrays, i, p, band, target, actorState, buy, sell
 
 /**
  * updatePrice(ctx, s, g, book): after clearUniform: lastPrice = price; price = p*; pe moves half way to p*;
- * markets.band (+1 shortage, -1 glut, 0) and a reason when it changes; markets.flowAvg (the state's normal sales, a
+ * markets.band (+1 shortage: rationed at the ceiling, -1 glut, 0) and a reason when it changes; markets.flowAvg (the state's normal sales, a
  * 13-week average of units sold plus units wanted and not given).
  */
 export function updatePrice(ctx, s, g, book) {
@@ -518,7 +521,7 @@ export function updatePrice(ctx, s, g, book) {
   const i = at(world, s, g);
   const row = tables.goods.rows[g];
   const m = world.markets;
-  stepPrice(ctx, m, i, book.pStar, bandOf(book, book.cover ?? coverOf(tables)[g]), { type: 'good', id: row.id }, s, m.demand[i], m.supply[i]);
+  stepPrice(ctx, m, i, book.pStar, bandOf(book, book.cover ?? coverOf(tables)[g], m.base[i]), { type: 'good', id: row.id }, s, m.demand[i], m.supply[i]);
   if (m.flowAvg) m.flowAvg[i] += (book.soldTotal + book.rationed - m.flowAvg[i]) / OUTPUT_WINDOW;
 }
 

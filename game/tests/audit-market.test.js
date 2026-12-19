@@ -129,7 +129,7 @@ test('clearing: for ANY books the sold goods balance, stay within orders and she
   }
 });
 
-test('shortage = the market was rationed (band 1), not a price level', () => {
+test('shortage = band 1, set only when rationed at the price ceiling (19 Dec 2026)', () => {
   const world = { dims: { nGoods: 1 }, markets: { base: [10, 2], price: [17.49, 3.5], band: [0, 1] } };
   assert.equal(goodShortage(world, {}, 0, 0), false);
   assert.equal(goodShortage(world, {}, 1, 0), true);
