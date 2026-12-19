@@ -43,10 +43,10 @@
   ]
  },
  "totals": {
-  "images": 522,
-  "files": 1558,
-  "bytes": 32256328,
-  "firstScreenBytes": 5492076
+  "images": 524,
+  "files": 1566,
+  "bytes": 32451794,
+  "firstScreenBytes": 5504726
  },
  "images": [
   {
@@ -7140,6 +7140,56 @@
    ]
   },
   {
+   "id": "g-arms",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-arms.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "087cb22cc29159e18ec81396b0320bb8a182e7d77eb5d29e3fda77fb738a738b",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-arms-48.webp",
+     "bytes": 1644,
+     "hash": "d5659251cbab3b43bb6ecc5082c0cfa34400feb9f5ef867304df4aac73e2aea2"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-arms-96.webp",
+     "bytes": 4032,
+     "hash": "19975b8c12158476ae563e80e7c6c68bbe64f360bb9e5a439da994b75bb3c2ae"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-arms-320.webp",
+     "bytes": 18632,
+     "hash": "03b8ce200c0bcbb8f7dc550c0b7d38c2ac60e6dca3349c47a3ea266be4ed865a"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-arms-640.webp",
+     "bytes": 50492,
+     "hash": "7a6fbcdb0f58b4315a69009cc6ebe03e7346c6bb9adcad49511022ee85b1b61a"
+    }
+   ]
+  },
+  {
    "id": "g-autos",
    "category": "goods",
    "alpha": true,
@@ -7886,6 +7936,56 @@
      "file": "goods/g-engines-640.webp",
      "bytes": 87582,
      "hash": "3d3d1f6d49bbf4628dadeeaedb774b4f73009717443d53a9a766030e477ab1e0"
+    }
+   ]
+  },
+  {
+   "id": "g-explosives",
+   "category": "goods",
+   "alpha": true,
+   "source": "goods/g-explosives.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "5ca114d1f12f7dd3dd31bcaba6b44fbefbf2384dee63379770b309ad59518de6",
+   "settings": "3b7065604fa4792d",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "goods/g-explosives-48.webp",
+     "bytes": 1990,
+     "hash": "aad58fbfe65b5b2be521b0a6ab736ad7f1280be664728231c8ac183ea37fa01c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "goods/g-explosives-96.webp",
+     "bytes": 4984,
+     "hash": "e68f3846dfe6d4c97ae0550a65e7d4764bd5e51113aa41e39fc76b889c83dd8b"
+    },
+    {
+     "use": "card",
+     "scale": 1,
+     "width": 320,
+     "height": 320,
+     "file": "goods/g-explosives-320.webp",
+     "bytes": 27686,
+     "hash": "071bb6037745e29b155a34091b6cb47ddfe77a44e3bc1bff9424cfaa4655868b"
+    },
+    {
+     "use": "card",
+     "scale": 2,
+     "width": 640,
+     "height": 640,
+     "file": "goods/g-explosives-640.webp",
+     "bytes": 86006,
+     "hash": "d255c578c739e61599c8d26889640f88f1743d8166db7f432e0aae6d4956d9bf"
     }
    ]
   },
