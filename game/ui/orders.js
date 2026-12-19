@@ -119,7 +119,7 @@ export const reasonWords = (code) => (code ? REASONS[code] ?? String(code).repla
 const LATER = new Set(['state_build']);
 // night 3: what "accepted" means for orders that are not in force at once (the toast said "In force now." for all)
 const ACCEPTED_NOTE = {
-  startCampaign: ' The enactment is running: the Laws board shows its weekly odds, and you will be told when the law passes or the enactment fails.',
+  startCampaign: ' The enactment is running: the top bar and the law show its phases, setbacks and next checkpoint, and you will be told when the law passes or the enactment fails.',
   researchQueue: ' Research takes the queue in order: the Technology shows what is studied now and what waits.',
   proposeAgreement: ' They answered this week: the Diplomacy screen shows whether it was signed or refused.',
   truce: ' They answered this week: the Diplomacy screen shows the result.',

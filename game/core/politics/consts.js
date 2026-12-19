@@ -135,10 +135,14 @@ export const FX = Object.freeze({
   minWageBasket: [0, 0, 1.2],
 });
 
+/** Enactment (V3 00_defines.txt NPolitics): a checkpoint every CHECK_WEEKS (LAW_ENACTMENT_DEFAULT_BASE_DAYS 100) draws
+    pass / advance (ADVANCE x pass, LAW_ENACTMENT_ADVANCE_FACTOR) / stall / debate; PHASES advances pass (LAW_ENACTMENT_MAX_PHASES),
+    SETBACKS stalls fail (static modifier max setbacks 3); a failure, or a stop after a checkpoint, locks the group COOLDOWN
+    weeks (LAW_ENACTMENT_COOLDOWN_DAYS 730). Stall = opposing clout x mood mult (IG_NEUTRAL_MULT 0.5, UNHAPPY 1, ANGRY 1.5:
+    our Pleased and neutral 0.5, Angry 1, Defiant 1.5). Pass = PASS0 + PASS_S x supporting clout (ours: V3's is in code). */
 export const CAMPAIGN = Object.freeze({ COST: 0.006,   // COST halved 17 Dec 2026 (was 0.012: one campaign cost more than a start nation's whole revenue)
-  W0: 26, WS: 14, HALF: 0.5, LEAD_PLEASED_W: 0.8, P0: 0.70, PS: 0.25,
-  P_MIN: 0.35, P_MAX: 0.95, P_BOOST: 0.10, P_BOOST_CAP: 0.97, Q_FROM: -0.1, Q_MULT: 0.45, Q_MAX: 0.30, Q_ANGRY: 0.05,
-  Q_ANGRY_CAP: 0.35, Q_ANGRY_CLOUT: 0.25, BACK: 0.6, PLEASED_M: 1.25, CONCEDE: 0.5, PROMISE_WEEKS: 520,
+  CHECK_WEEKS: 14, PHASES: 3, SETBACKS: 3, ADVANCE: 2, COOLDOWN: 104, PASS0: 0.05, PASS_S: 0.25, STALL_MAX: 0.75,
+  STALL_MOOD: Object.freeze({ 1: 0.5, 0: 0.5, '-1': 1, '-2': 1.5 }), HALF: 0.5, LEAD_PLEASED_W: 0.8, PLEASED_M: 1.25, CONCEDE: 0.5, PROMISE_WEEKS: 520,
   BROKEN: -4, BROKEN_WEEKS: 260, PATRON_MULT: 10, PATRON_REF: -2, PATRON_WEEKS: 104, PATRON_UNREST: 2,
   PATRON_UNREST_WEEKS: 26, BUDGET_OPP: 0.5 });
 

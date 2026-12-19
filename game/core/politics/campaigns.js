@@ -1,4 +1,4 @@
-// Campaigns (specs/P5-politics.md s.6): odds (pure), the monthly run of weekly draws and payments, enactment,
+// Campaigns (specs/P5-politics.md s.6; V3 checkpoints, laws-interest-groups.md): odds (pure), weekly payments and checkpoint draws, enactment,
 // concessions, patronage and budget acts (R30). One campaign per nation at a time.
 
 import { HOLDER } from '../money.js';
@@ -36,43 +36,64 @@ export function stanceGains(world, tables, n, lg, target) {
 }
 
 /**
- * odds(world, tables, n, lg, target, camp = null) -> { S, W, p, q, a, st } (s.6.1, pure). camp: the running campaign
- * (concessions halve, patronage zeroes an opponent). Expected weeks = W.
+ * odds(world, tables, n, lg, target, camp = null) -> { S, interval, pass, adv, stall, debate, win, W, st } (pure; V3
+ * checkpoints, consts CAMPAIGN). Per checkpoint: pass enacts, adv moves a phase (PHASES pass), stall is a setback
+ * (SETBACKS fail), debate does nothing. support = supporting non-marginal clout x stance strength (Pleased x PLEASED_M);
+ * stall = opposing non-marginal clout x mood mult (a concession halves one, patronage zeroes one). interval: CHECK_WEEKS,
+ * halved in a window, x LEAD_PLEASED_W when a Pleased leading group gains. win: the chance the law passes from the
+ * campaign's phase and setbacks; W: expected weeks to the end (pass or fail). S: net support -1..1 (reports).
  */
 export function odds(world, tables, n, lg, target, camp = null) {
   const P = world.politics, st = stanceGains(world, tables, n, lg, target);
-  let S = 0, angryBig = false;
+  let S = 0, sup = 0, stall = 0;
   for (let g = 0; g < NG; g++) {
-    const k = n * NG + g, c = P.clout[k], md = P.mood[k];
-    const m = (st[g] > 0 && md === 1) || (st[g] < 0 && md < 0) ? CAMPAIGN.PLEASED_M : 1;
-    let x = c * clamp(st[g] / 2, -1, 1) * m;
-    if (st[g] < 0) {
-      if (c < CLOUT.MARGINAL || camp?.patron?.includes(g)) x = 0;
-      else if (camp?.conceded?.includes(g)) x *= CAMPAIGN.CONCEDE;
-      if (md < 0 && c > CAMPAIGN.Q_ANGRY_CLOUT && x !== 0) angryBig = true;
+    const k = n * NG + g, c = P.clout[k], md = P.mood[k], w = clamp(st[g] / 2, -1, 1);
+    S += c * w * ((st[g] > 0 && md === 1) || (st[g] < 0 && md < 0) ? CAMPAIGN.PLEASED_M : 1);
+    if (c < CLOUT.MARGINAL) continue;
+    if (st[g] > 0) sup += c * w * (md === 1 ? CAMPAIGN.PLEASED_M : 1);
+    else if (st[g] < 0 && !camp?.patron?.includes(g)) {
+      stall += c * (CAMPAIGN.STALL_MOOD[md] ?? 0.5) * (camp?.conceded?.includes(g) ? CAMPAIGN.CONCEDE : 1);
     }
-    S += x;
   }
   S = clamp(S, -1, 1);
   const half = typeof lg === 'string' || (typeof lg === 'number' && windowOpen(P, n, lg, world.week));
   const lead = P.lead[n];
   const boost = lead >= 0 && st[lead] > 0 && P.mood[n * NG + lead] === 1;
-  const W = (CAMPAIGN.W0 - CAMPAIGN.WS * S) * (half ? CAMPAIGN.HALF : 1) * (boost ? CAMPAIGN.LEAD_PLEASED_W : 1);
-  let p = clamp(CAMPAIGN.P0 + CAMPAIGN.PS * S, CAMPAIGN.P_MIN, CAMPAIGN.P_MAX);
-  if (boost) p = Math.min(CAMPAIGN.P_BOOST_CAP, p + CAMPAIGN.P_BOOST);
-  let q = S < CAMPAIGN.Q_FROM ? clamp(-(S - CAMPAIGN.Q_FROM) * CAMPAIGN.Q_MULT, 0, CAMPAIGN.Q_MAX) : 0;
-  if (angryBig) q = Math.min(CAMPAIGN.Q_ANGRY_CAP, q + CAMPAIGN.Q_ANGRY);
-  const a = 1 / (W * (p - CAMPAIGN.BACK * q));
-  return { S, W, p, q, a, st };
+  const interval = Math.max(1, Math.round(CAMPAIGN.CHECK_WEEKS * (half ? CAMPAIGN.HALF : 1) * (boost ? CAMPAIGN.LEAD_PLEASED_W : 1)));
+  stall = clamp(stall, 0, CAMPAIGN.STALL_MAX);
+  let pass = CAMPAIGN.PASS0 + CAMPAIGN.PASS_S * clamp(sup, 0, 1), adv = CAMPAIGN.ADVANCE * pass;
+  if (pass + adv > 1 - stall) { const f = (1 - stall) / (pass + adv); pass *= f; adv *= f; }
+  const debate = Math.max(0, 1 - pass - adv - stall);
+  const { win, checks } = outlook(pass, adv, stall, camp?.phase ?? 0, camp?.setbacks ?? 0);
+  return { S, interval, pass, adv, stall, debate, win, W: checks * interval, st };
+}
+
+/** outlook(pass, adv, stall, phase, setbacks) -> { win, checks }: chance to pass and expected checkpoints left (debate loops). */
+export function outlook(pass, adv, stall, phase = 0, setbacks = 0) {
+  const go = pass + adv + stall;
+  if (!(go > 0)) return { win: 0, checks: Infinity };
+  const memo = new Map();
+  const f = (ph, sb) => {
+    if (ph >= CAMPAIGN.PHASES) return [1, 0];
+    if (sb >= CAMPAIGN.SETBACKS) return [0, 0];
+    const key = ph * 16 + sb;
+    if (memo.has(key)) return memo.get(key);
+    const a = f(ph + 1, sb), s = f(ph, sb + 1);
+    const r = [(pass + adv * a[0] + stall * s[0]) / go, (1 + adv * a[1] + stall * s[1]) / go];
+    memo.set(key, r);
+    return r;
+  };
+  const [win, checks] = f(phase, setbacks);
+  return { win, checks };
 }
 
 /** weeklyCost(world, pin, n) -> c = CAMPAIGN.COST (0.006) x weekOutput x campaignCostMult (s.6.2). */
 export const weeklyCost = (world, pin, n) => CAMPAIGN.COST * pin.weekOutput[n] * world.politics.campaignCostMult[n];
 
-/** newCampaign(world, n, lg, target, extra) -> the record (s.2); lg is a law-group index or 'tax:<id>'. */
+/** newCampaign(world, n, lg, target) -> the record; lg is a law-group index or 'tax:<id>'. next: paid weeks to the checkpoint. */
 export function newCampaign(world, n, lg, target) {
   const c = { lg, target, progress: 0, start: world.week, paidWeeks: 0, unpaid: 0, half: 0, conceded: [], patron: [],
-    hist: '', spent: 0, stalled: 0, held: 0 };
+    hist: '', spent: 0, stalled: 0, held: 0, phase: 0, setbacks: 0, checks: 0, next: null, last: null };
   world.politics.campaign[n] = c;
   return c;
 }
@@ -81,7 +102,7 @@ function finish(ctx, n, c, o) {
   const { world, tables } = ctx, P = world.politics;
   P.campaign[n] = null;
   const because = [{ factor: 'support', value: o.S }, { factor: 'weeks', value: world.week + 1 - c.start },
-    { factor: 'window', value: o.W }, { factor: 'cost', value: c.spent }];
+    { factor: 'checks', value: c.checks ?? 0 }, { factor: 'cost', value: c.spent }];
   if (typeof c.lg === 'string') {
     const tax = c.lg.slice(4);
     HOOKS.taxActPassed(ctx, n, tax);
@@ -94,9 +115,10 @@ function finish(ctx, n, c, o) {
 }
 
 /**
- * runCampaigns(ctx, pin, w): for each nation with a campaign, k = min(w, week + 1 - start) weekly steps in order:
- * pay c (TREASURY -> Professionals of the capital, R7) and draw, or stall unpaid; progress >= 1 enacts (gates
- * rechecked; leaving Paper for a metal holds at 1 while the reserve rule fails, alert reserves-short).
+ * runCampaigns(ctx, pin, w): for each nation with a campaign, k = min(w, week + 1 - start) weekly steps in order: pay c
+ * (TREASURY -> Professionals of the capital, R7) or halt unpaid (the checkpoint clock waits); each paid week counts down
+ * to the checkpoint, which draws pass / advance / stall / debate (V3). Passed: enacts (gates rechecked; leaving Paper for
+ * a metal holds while the reserve rule fails, alert reserves-short). SETBACKS stalls: fails, group locked COOLDOWN weeks.
  */
 export function runCampaigns(ctx, pin, w) {
   const { world, tables } = ctx, P = world.politics, nN = world.dims.nNations;
@@ -104,10 +126,12 @@ export function runCampaigns(ctx, pin, w) {
   for (let n = 0; n < nN; n++) {
     const c = P.campaign[n];
     if (!c) continue;
-    const o = odds(world, tables, n, c.lg, c.target, c);
+    c.phase ??= 0; c.setbacks ??= 0; c.checks ??= 0;            // saves from before checkpoints
     const cost = weeklyCost(world, pin, n), cap = capitalState(world, tables, n);
     const k = Math.min(w, world.week + 1 - c.start);
     for (let i = 0; i < k; i++) {
+      const o = odds(world, tables, n, c.lg, c.target, c);
+      if (!(c.next > 0)) c.next = o.interval;
       if (world.nations.treasury[n] >= cost) {
         if (cost > 0 && cap >= 0) {
           const paid = people.hhPayIn(world, HOLDER.TREASURY, n, cap, cost, { prof: 'professionals' });
@@ -118,13 +142,27 @@ export function runCampaigns(ctx, pin, w) {
           c.stalled = 0;
           ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'resume', amount: cost });
         }
-        if (c.progress >= 1) { c.hist += 'h'; }
-        else {
+        if (c.progress < 1 && --c.next <= 0) {
           const x = r.next();
-          if (x < o.p) { c.progress += o.a; c.hist += 'a'; }
-          else if (x < o.p + o.q) { c.progress = Math.max(0, c.progress - CAMPAIGN.BACK * o.a); c.hist += 'b'; }
-          else c.hist += 's';
-        }
+          c.checks += 1; c.next = o.interval;
+          if (x < o.pass) { c.progress = 1; c.last = 'pass'; c.hist += 'P'; }
+          else if (x < o.pass + o.adv) {
+            c.phase += 1; c.last = 'advance'; c.hist += 'A';
+            c.progress = c.phase >= CAMPAIGN.PHASES ? 1 : c.phase / CAMPAIGN.PHASES;
+          } else if (x < o.pass + o.adv + o.stall) { c.setbacks += 1; c.last = 'stall'; c.hist += 'S'; }
+          else { c.last = 'debate'; c.hist += 'D'; }
+          ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'checkpoint', amount: c.phase,
+            because: [{ factor: c.last, value: 1 }, { factor: 'pass', value: o.pass }, { factor: 'advance', value: o.adv },
+              { factor: 'stall', value: o.stall }, { factor: 'setbacks', value: c.setbacks }] });
+          if (c.setbacks >= CAMPAIGN.SETBACKS) {
+            P.campaign[n] = null;
+            if (typeof c.lg === 'number') P.lockUntil[n * NLG + c.lg] = world.week + CAMPAIGN.COOLDOWN;
+            ctx.reason({ kind: 'law', actor: { type: 'nation', id: nid(tables, n) }, act: 'fail', amount: c.spent,
+              because: [{ factor: 'setbacks', value: c.setbacks }, { factor: 'checks', value: c.checks }] });
+            ctx.alert({ kind: 'campaign-failed', nation: nid(tables, n), code: 'setbacks' });
+            break;
+          }
+        } else if (c.progress >= 1) c.hist += 'h';
       } else {
         c.unpaid += 1; c.hist += 'u';
         if (!c.stalled) {

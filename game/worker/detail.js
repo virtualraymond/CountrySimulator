@@ -363,7 +363,7 @@ function lawPreview(env, { group, step, nation } = {}) {
   out.net = ds.length ? ds.reduce((a, x) => a + x.delta, 0) : null;
   if (n === (env.me ?? 0)) {
     const o = campaignOdds(env, { lawGroup: LG_IDS[lg], step });
-    if (o) { out.enact = { W: o.W, p: o.p, q: o.q, cost: o.cost }; out.approval = o.gains; }
+    if (o) { out.enact = { W: o.W, pass: o.pass, adv: o.adv, stall: o.stall, debate: o.debate, win: o.win, interval: o.interval, cost: o.cost }; out.approval = o.gains; }
   }
   return out;
 }
@@ -601,7 +601,7 @@ function campaignOdds(env, { lawGroup, step }) {
   // night 3: each Interest's stance gain (target minus current), the value the running campaign panel lists, so the start dialog's dots agree
   const gains = {};
   try { const sg = campaignGainsOf(w, t, me, lg, st); IG_IDS_C.forEach((id, g) => { gains[id] = sg[g]; }); } catch { /* stances not ready */ }
-  return { W: o.W, p: o.p, q: o.q, S: o.S, cost, gains };
+  return { W: o.W, S: o.S, pass: o.pass, adv: o.adv, stall: o.stall, debate: o.debate, win: o.win, interval: o.interval, cost, gains };
 }
 
 function agreements(env) {

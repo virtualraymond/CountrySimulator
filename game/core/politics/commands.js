@@ -67,14 +67,16 @@ export const COMMANDS = {
     const o = odds(world, tables, n, lg, step, c);
     ctx.reason({ kind: 'law', actor: { type: 'nation', id: cmd.nation }, act: 'campaign',
       target: { type: 'law', id: lawInfo(tables).ids[lawInfo(tables).rowOf[lg][step]] }, amount: o.W,
-      because: [{ factor: 'support', value: o.S }, { factor: 'p', value: o.p }, { factor: 'q', value: o.q }] });
+      because: [{ factor: 'support', value: o.S }, { factor: 'pass', value: o.pass }, { factor: 'stall', value: o.stall }, { factor: 'win', value: o.win }] });
   },
 
-  /** cancelCampaign {}: spent money is gone. */
+  /** cancelCampaign {}: spent money is gone; after a checkpoint the group is locked CAMPAIGN.COOLDOWN weeks (V3). */
   cancelCampaign(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;
-    if (!ctx.world.politics.campaign[n]) return reject(ctx, cmd, 'none');
-    ctx.world.politics.campaign[n] = null;
+    const P = ctx.world.politics, c = P.campaign[n];
+    if (!c) return reject(ctx, cmd, 'none');
+    if (c.checks > 0 && typeof c.lg === 'number') P.lockUntil[n * NLG + c.lg] = ctx.world.week + CAMPAIGN.COOLDOWN;
+    P.campaign[n] = null;
   },
 
   /** concede { group, lawGroup, step }: once per campaign; that group's opposition x 0.5; a promise for 520 weeks. */

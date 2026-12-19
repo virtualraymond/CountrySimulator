@@ -13,7 +13,7 @@
 //   pull:<a>:<b>       sway of a over b (imports share + bonds held + customs union)
 
 import { line, info, ledger, idx } from './lines.js';
-import { G, NG, NLG, LG_IDS, PARTS, APPROVAL, CLOUT, DIPLO, UNREST, clamp } from '../../core/politics/consts.js';
+import { G, NG, NLG, LG_IDS, PARTS, APPROVAL, CLOUT, DIPLO, UNREST, CAMPAIGN, clamp } from '../../core/politics/consts.js';
 import { gather } from '../../core/politics/inputs.js';
 import { nationUnrest, SRC_R, SRC_L, turmoilLevel } from '../../core/politics/unrest.js';
 import { odds, weeklyCost } from '../../core/politics/campaigns.js';
@@ -97,14 +97,19 @@ function campaign(env, args, id) {
   const pin = gather({ world: w, tables: t });
   const what = typeof c.lg === 'string' ? `Budget act: ${c.lg.slice(4)} tax` : (() => { const li = lawInfo(t); return li ? lawName(li, lawRow(li, c.lg, c.target)) : String(c.target); })();
   const lines = [info('support', 'Support −1..+1 (clout × stance change of each group)', 'ig', o.S, { unit: 'ratio' }),
-    info('W', 'Expected weeks for the whole enactment', 'timer', o.W, { unit: 'weeks' }),
-    info('p', 'Chance a week goes forward', 'up', o.p, { unit: 'pct' }),
-    info('q', 'Chance a week goes back', 'down', o.q, { unit: 'pct' }),
-    info('left', 'Weeks left at these odds', 'timer', Math.ceil((1 - c.progress) * o.W), { unit: 'weeks' }),
-    info('cost', 'Cost a week (1.2% of weekly output)', 'coin', weeklyCost(w, pin, n), { unit: 'money' }),
+    info('phase', `Phase reached (of ${CAMPAIGN.PHASES}; the last one passes the law)`, 'up', c.phase ?? 0, { unit: 'qty' }),
+    info('setbacks', `Setbacks (${CAMPAIGN.SETBACKS} fail the enactment)`, 'down', c.setbacks ?? 0, { unit: 'qty' }),
+    info('next', 'Paid weeks to the next checkpoint', 'timer', c.next ?? o.interval, { unit: 'weeks' }),
+    info('pass', 'At a checkpoint: chance the law passes', 'check', o.pass, { unit: 'pct' }),
+    info('adv', 'At a checkpoint: chance it advances a phase', 'up', o.adv, { unit: 'pct' }),
+    info('stall', 'At a checkpoint: chance of a setback (opposing clout by mood)', 'down', o.stall, { unit: 'pct' }),
+    info('debate', 'At a checkpoint: chance nothing changes', 'scales', o.debate, { unit: 'pct' }),
+    info('win', 'Chance the law passes in the end', 'check', o.win, { unit: 'pct' }),
+    info('W', 'Expected weeks left', 'timer', o.W, { unit: 'weeks' }),
+    info('cost', 'Cost a week (0.6% of weekly output)', 'coin', weeklyCost(w, pin, n), { unit: 'money' }),
     info('unpaid', 'Weeks the treasury could not pay', 'warning', c.unpaid ?? 0, { unit: 'weeks' })];
   return { id, title: `Enactment: ${what}`, icon: 'scales', unit: 'pct', value: c.progress, sum: false, lines,
-    hint: 'Odds are recomputed at month ends; a concession halves one opponent, patronage silences one.',
+    hint: 'Odds are recomputed every week from clout and moods; a concession halves one opponent\'s setback weight, patronage removes it.',
     links: typeof c.lg === 'number' ? [`lawstep:${nid(t, n)}:${LG_IDS[c.lg]}`] : [] };
 }
 

@@ -8,7 +8,7 @@
 //   diplo   { rel: { "<a>|<b>": x }, agree: { "<a>|<b>": treaty | pact | union } }   symmetric
 //   inbox   [ { kind, nation, args } ]   commands queued for the next week's stage 0 (the game's own handling:
 //           rejections become alerts 'command-rejected', not a stopped run)
-// Pseudo paths: politics.campaign.<progress|paidWeeks|unpaid|spent>[<nation>], politics.odds.<S|W|p|q|a>[<nation>]
+// Pseudo paths: politics.campaign.<progress|paidWeeks|unpaid|spent|phase|setbacks|checks>[<nation>], politics.odds.<S|W|pass|adv|stall|debate|win|interval>[<nation>]
 // (the running campaign), diplo.lendOpen[<m>][<n>], tariff.rate[<importer>][<exporter>][<good>],
 // rejected.<code> (count of command-rejected alerts with that code). Checks: law-mirror, clout-sum, ranges, one-campaign.
 import { registerScenarioKeys } from './registry.js';
@@ -132,12 +132,12 @@ registerScenarioKeys('p5politics', {
     },
   },
   pseudo: [
-    { re: /^politics\.campaign\.(progress|paidWeeks|unpaid|spent)\[(?:nation=)?([\w-]+)\]$/, read(run, m) {
+    { re: /^politics\.campaign\.(progress|paidWeeks|unpaid|spent|phase|setbacks|checks)\[(?:nation=)?([\w-]+)\]$/, read(run, m) {
       const { world, tables } = run.sim, n = tables.nations.index.get(m[2]);
       if (!world.politics || n === undefined) return undefined;
       return world.politics.campaign[n]?.[m[1]] ?? 0;
     } },
-    { re: /^politics\.odds\.(S|W|p|q|a)\[(?:nation=)?([\w-]+)\]$/, read(run, m) {
+    { re: /^politics\.odds\.(S|W|pass|adv|stall|debate|win|interval)\[(?:nation=)?([\w-]+)\]$/, read(run, m) {
       const { world, tables } = run.sim, n = tables.nations.index.get(m[2]), c = world.politics?.campaign[n];
       if (!c) return undefined;
       return odds(world, tables, n, c.lg, c.target, c)[m[1]];

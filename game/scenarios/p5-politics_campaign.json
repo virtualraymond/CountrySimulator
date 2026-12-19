@@ -1,5 +1,5 @@
 {
-  "about": "P5-politics s.6.1-6.2 campaign odds and draws: t5_a Free trade -> Moderate, fixed clout [0.2,0.3,0.1,0.2,0.1,0.1], approval 0: S 0.5, W 19, p 0.825, q 0, a 0.0637959 (16 successes); cost c a week from the treasury; a second Tariff campaign inside the 26-week lock is rejected 'locked'",
+  "about": "P5-politics s.6.1-6.2 campaign odds and V3 checkpoints: t5_a Free trade -> Moderate, fixed clout [0.2,0.3,0.1,0.2,0.1,0.1], approval 0: S 0.5, pass 0.2, advance 0.4, stall 0.05, a checkpoint every 14 paid weeks; cost c a week from the treasury; a second campaign while one runs or the group is locked is rejected",
   "map": "test5", "tables": "maps/testmodel", "seed": 1, "years": 1, "ledger": "all", "init": { "fiscal": false },
   "start": {
     "setup": { "player": "t5_a" },
@@ -14,14 +14,15 @@
     "reasons": { "kinds": ["law"], "limit": 6 } },
   "expect": [
     "politics.odds.S[t5_a] == 0.5 at week 0",
-    "politics.odds.W[t5_a] == 19 at week 0",
-    "politics.odds.p[t5_a] == 0.825 at week 0",
-    "politics.odds.q[t5_a] == 0 at week 0",
-    "abs(politics.odds.a[t5_a] - 0.0637959) <= 1e-7 at week 0",
+    "abs(politics.odds.pass[t5_a] - 0.2) <= 1e-12 at week 0",
+    "abs(politics.odds.adv[t5_a] - 0.4) <= 1e-12 at week 0",
+    "abs(politics.odds.stall[t5_a] - 0.05) <= 1e-12 at week 0",
+    "politics.odds.interval[t5_a] == 14 at week 0",
+    "politics.campaign.checks[t5_a] == 0 at week 12",
     "nations.tariffLevel[t5_a] == 0 at week 12",
     "politics.campaign.paidWeeks[t5_a] == 13 at week 12",
-    "nations.tariffLevel[t5_a] == 1 by week 33",
+    "nations.tariffLevel[t5_a] == 1 by week 52",
     "nations.treasury[t5_a] + politics.spent[t5_a] == 200000 from week 0 to week 12",
-    "rejected.locked == 1 at week 30"
+    "rejected.locked + rejected.busy == 1 at week 30"
   ]
 }

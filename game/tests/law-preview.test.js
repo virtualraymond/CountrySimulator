@@ -53,9 +53,10 @@ test('every step of the money law groups: finite deltas, net = their sum, enactm
 test('previewHtml: net, enactment and approval lines; empty for nothing', () => {
   const igs = [{ id: 'squires', name: 'Squires' }, { id: 'leagues', name: 'Leagues' }];
   const html = previewHtml({ lines: [{ icon: 'tax', tone: 'pos', text: 'Customs duty', value: 12, was: 0, unit: 'money_week', delta: 12 }],
-    net: 12, enact: { W: 20, p: 0.7, q: 0, cost: 5 }, approval: { squires: -1, leagues: 0 } }, igs);
+    net: 12, enact: { W: 20, pass: 0.2, adv: 0.4, stall: 0.05, debate: 0.35, win: 0.95, cost: 5 }, approval: { squires: -1, leagues: 0 } }, igs);
   assert.match(html, /Treasury: <b>\+/);
-  assert.match(html, /Enactment: about <b>20 weeks<\/b>/);
+  assert.match(html, /Enactment: about <b>20 weeks<\/b>, <b>95%<\/b> to pass/);
+  assert.match(html, /20% pass, 40% advance, 5.0% setback/);
   assert.match(html, /Squires: -1\.0 approval/);
   assert.doesNotMatch(html, /Leagues:/);
   assert.equal(previewHtml(null, igs), '');

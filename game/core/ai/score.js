@@ -185,8 +185,8 @@ export function lawRatio({ A, H, Hf = 1, W, costMult = 1 }) {
   return A * APPROVAL_PT * 52 * H * Hf / (0.012 * costMult * W);
 }
 
-/** campaignOdds({ p, q }) -> net weekly advance chance p - 0.6 q (P5 s.6.1 BACK 0.6): the "success odds" the AI gates on (PROV). DONE. */
-export const campaignOdds = ({ p, q }) => p - 0.6 * q;
+/** campaignOdds({ win }) -> the chance the enactment passes before its setbacks run out (V3 checkpoints): the odds the AI gates on. */
+export const campaignOdds = ({ win }) => win;
 
 /**
  * pactRatio({ saving, revenueYear }) -> saving ÷ (0.01 x revenueYear) (tbl-ai 3.6: propose >= 1.2, accept >= 1.0;

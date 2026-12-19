@@ -1,5 +1,5 @@
 {
-  "about": "P5-politics s.6.1 law window: as p5-politics_campaign with the Tariff window open: W 9.5, a 0.1275917 (8 successes): enacted by week 16",
+  "about": "P5-politics s.6.1 law window: as p5-politics_campaign with the Tariff window open: a checkpoint every 7 paid weeks instead of 14",
   "map": "test5",
   "tables": "maps/testmodel",
   "seed": 1,
@@ -80,9 +80,8 @@
     }
   },
   "expect": [
-    "politics.odds.W[t5_a] == 9.5 at week 0",
-    "abs(politics.odds.a[t5_a] - 0.1275917) <= 1e-7 at week 0",
-    "nations.tariffLevel[t5_a] == 1 by week 16",
+    "politics.odds.interval[t5_a] == 7 at week 0",
+    "nations.tariffLevel[t5_a] == 1 by week 30",
     "nations.treasury[t5_a] + politics.spent[t5_a] == 200000 from week 0 to week 7"
   ]
 }

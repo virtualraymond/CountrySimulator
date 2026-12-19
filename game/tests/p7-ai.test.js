@@ -150,11 +150,11 @@ test('P7b taxPick: raise the tax whose payers have least clout; cut the most hat
   assert.equal(taxPick({ ...v, weight: [0, 0, 0, 0, 0] }, 'cut'), -1);
 });
 
-test('P7b law value ratio (A 0.6, H 10, W 26 -> 2.0 at APPROVAL_PT 0.002; 0.6 at the Phase 10 0.0006), campaign odds p - 0.6q, pact ratio, war cost', () => {
+test('P7b law value ratio (A 0.6, H 10, W 26 -> 2.0 at APPROVAL_PT 0.002; 0.6 at the Phase 10 0.0006), campaign odds = chance to pass, pact ratio, war cost', () => {
   near(lawRatio({ A: 0.6, H: 10, Hf: 1, W: 26 }), 2.0 * APPROVAL_PT / 0.002);
   near(lawRatio({ A: 0.6, H: 10, Hf: 1.3, W: 26, costMult: 2 }), 1.3 * APPROVAL_PT / 0.002);
   assert.equal(lawRatio({ A: 1, H: 10, W: 0 }), 0);
-  near(campaignOdds({ p: 0.45, q: 0.35 }), 0.24);
+  near(campaignOdds({ win: 0.24 }), 0.24);                  // V3 checkpoints: the chance to pass
   near(pactRatio({ saving: 1200, revenueYear: 100000 }), 1.2);
   assert.equal(pactRatio({ saving: 1, revenueYear: 0 }), 0);
   near(warCost({ hitExports: 4000, hitImports: 2000 }), 1500);

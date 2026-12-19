@@ -34,6 +34,26 @@ const statik = { ids: { states: ['s0', 's1', 's2', 's3', 's4'], nations: ['a', '
   stateNation: [0, 0, 0, 1, 1], capital: [1, 3] };
 const nS = 5, nP = PROF.length;
 
+test('T15b Government tab: ruling group leads the Government pane, groups against you sit in Opposition, radicals and loyalists counted', () => {
+  const voice = Float64Array.from([0.081, 0.26, 0.003, 0.42, 0.169, 0.067, 0.2, 0.2, 0.2, 0.2, 0.1, 0.1]);
+  const mood = Int8Array.from([1, 0, -1, -2, 0, 1, 0, 0, 0, 0, 0, 0]);
+  const pHead = new Float64Array(nS * nP).fill(10);
+  const unrest = Float64Array.from([50, 0, 0, 90, 90]), loyal = Float64Array.from([0, 0.5, 0, 0, 0]);
+  const m = interests.interestModel(tables, { arrays: { voice, mood, ruling: Int8Array.from([3, 0]), pHead, unrest, loyal } }, 0, statik);
+  const sp = interests.splitGov(m);
+  assert.equal(sp.lead.id, m.cards[3].id);   // the ruling group leads even while angry
+  assert.ok(sp.gov.every((c, i) => i === 0 || c.mood >= 0));
+  assert.ok(sp.opp.every((c) => c.mood < 0 && !c.marginal));
+  assert.equal(m.rad, 10 * nP * 0.5); assert.equal(m.loy, 10 * nP * 0.5);   // own states only
+  const html = interests.interestsHtml(m, 0, { gov: { name: 'Testland' } });
+  const [govP, oppP] = html.split('ig-oppp');
+  assert.match(govP, /Leads the government/); assert.match(govP, /Led by/);
+  assert.match(oppP, /Parliament/);
+  for (const c of sp.opp) assert.ok(oppP.includes(`data-ig="${c.id}"`), c.id);
+  assert.match(govP, /data-open="laws" data-args="\{&quot;lg&quot;:\d+\}"/);   // each wanted law opens its law group
+  assert.doesNotMatch(html, BAD);
+});
+
 test('T14 Laws: 16 rows, stance marks icon + ▲/▼/·, step in force lit, campaign only next to it, Joint-stock and Taxation pointers', () => {
   const none = laws.lawModel(tables, { arrays: {} }, 0);
   assert.equal(none.groups.length, 16);

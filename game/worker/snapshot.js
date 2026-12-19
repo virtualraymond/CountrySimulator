@@ -231,10 +231,11 @@ function campaignSnap(sim, me) {
   return Array.from({ length: w.dims.nNations }, (_, n) => {
     const c = P.campaign[n];
     if (!c) return null;
-    const out = { lg: c.lg, target: c.target, progress: c.progress, start: c.start, unpaid: c.unpaid ?? 0, spent: c.spent ?? 0, stalled: c.stalled ?? 0,
+    const out = { lg: c.lg, target: c.target, progress: c.progress, start: c.start, phase: c.phase ?? 0, setbacks: c.setbacks ?? 0, checks: c.checks ?? 0,
+      next: c.next ?? null, last: c.last ?? null, phases: CAMP.PHASES, maxSetbacks: CAMP.SETBACKS, cooldown: CAMP.COOLDOWN, unpaid: c.unpaid ?? 0, spent: c.spent ?? 0, stalled: c.stalled ?? 0,
       concededAny: (c.conceded?.length ?? 0) > 0, patronMult: CAMP.PATRON_MULT, promiseWeeks: CAMP.PROMISE_WEEKS };
     if (n === me) {
-      try { const o = odds(w, sim.tables, n, c.lg, c.target, c); Object.assign(out, { W: o.W, p: o.p, q: o.q, S: o.S }); } catch { /* odds need the politics tables */ }
+      try { const o = odds(w, sim.tables, n, c.lg, c.target, c); Object.assign(out, { W: o.W, S: o.S, pass: o.pass, adv: o.adv, stall: o.stall, debate: o.debate, win: o.win, interval: o.interval }); } catch { /* odds need the politics tables */ }
       try { out.cost = weeklyCost(w, gather({ world: w, tables: sim.tables }), n); } catch { /* inputs not ready */ }
       try { out.opp = opponents(sim, n, c); } catch { /* laws tables absent */ }
     }

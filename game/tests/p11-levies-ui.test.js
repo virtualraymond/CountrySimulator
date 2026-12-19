@@ -115,11 +115,11 @@ test('debt: spell banner names what ends it; outside a spell the credit-limit ro
   assert.match(spellHtml(mk({ spell: 0, creditLimit: 10000, debt: 4000 })), /room for/);
 });
 
-test('laws: start dialog odds line shows weeks, weekly odds, cost and support; none without politics', async () => {
+test('laws: start dialog odds line shows the chance to pass, weeks, checkpoint interval, cost and support; none without politics', async () => {
   const { oddsHtml } = await import('../ui/screens/laws.js');
   assert.match(oddsHtml(null), /not known/);
-  const h = oddsHtml({ W: 40.2, p: 0.6, q: 0.1, S: 0.3, cost: 12 });
-  assert.match(h, /About <b>43 weeks<\/b>/); assert.match(h, /a week/); assert.match(h, /support 30/); // night 3: rounded up to whole months (10 x 4.33)
+  const h = oddsHtml({ W: 40.2, win: 0.82, interval: 14, S: 0.3, cost: 12 });
+  assert.match(h, /<b>82%<\/b> chance it passes/); assert.match(h, /about <b>40 weeks<\/b>/); assert.match(h, /every 14 paid weeks/); assert.match(h, /a week/); assert.match(h, /support 30/);
 });
 
 test('overseas: purse change over the series; null with too few weeks or an empty purse', async () => {
@@ -182,11 +182,11 @@ test('central: phase kept from before is called out when lending grows under 5%'
 
 test('night 3: oddsHtml warns that a campaign would stall when the treasury cannot pay its weekly cost', async () => {
   const { oddsHtml } = await import('../ui/screens/laws.js');
-  const o = { W: 22, p: 0.77, q: 0, S: 0.3, cost: 3.85 };
-  assert.match(oddsHtml(o, -6704), /would stall/);
-  assert.match(oddsHtml(o, 2), /would stall/);
-  assert.doesNotMatch(oddsHtml(o, 100), /would stall/);
-  assert.doesNotMatch(oddsHtml(o), /would stall/, 'no treasury known: no warning');
+  const o = { W: 22, win: 0.9, interval: 14, S: 0.3, cost: 3.85 };
+  assert.match(oddsHtml(o, -6704), /would halt/);
+  assert.match(oddsHtml(o, 2), /would halt/);
+  assert.doesNotMatch(oddsHtml(o, 100), /would halt/);
+  assert.doesNotMatch(oddsHtml(o), /would halt/, 'no treasury known: no warning');
 });
 
 test('night 3: openRatioHtml shows openings per jobless worker (bible s.12)', async () => {

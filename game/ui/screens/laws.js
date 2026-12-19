@@ -19,6 +19,7 @@ import { notYet, lockChip, chip, value } from '../kit/chips.js';
 import { tone } from '../kit/tone.js';
 import { pct, money } from '../kit/fmt.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
+import { openDialog } from '../kit/dialog.js';
 
 export const id = 'laws';
 
@@ -146,26 +147,52 @@ export function stanceDots(step, igs) {
   }).join('')}</span>`;
 }
 
+/** pips(k, n, cls) -> n small pips, the first k lit (V3 enactment phases and setbacks). Pure. */
+export const pips = (k, n, cls) => `<span class="en-pips ${cls}" aria-label="${k} of ${n}">${Array.from({ length: n }, (_, i) => `<i${i < k ? ' class="on"' : ''}></i>`).join('')}</span>`;
+
+const OUTCOME = Object.freeze({ pass: ['pos', 'passed', 'check'], advance: ['pos', 'advanced a phase', 'up-arrow'], debate: ['neutral', 'debated: no change', 'scales'], stall: ['neg', 'setback', 'warning'] });
+
+/** chanceBar(o) -> the odds of one checkpoint (V3 enactment tooltip) as a stacked bar and a legend: passes, advances, debate, setback. Pure. */
+export function chanceBar(o, { legend = true } = {}) {
+  if (!o || !Number.isFinite(o.pass)) return '';
+  const parts = [['pass', 'passes', o.pass, 'check'], ['adv', 'advances', o.adv, 'up-arrow'], ['debate', 'debate', o.debate, 'scales'], ['stall', 'setback', o.stall, 'warning']];
+  return `<span class="en-odds" title="${esc(parts.map(([, w, v]) => `${w} ${pct(v)}`).join(', '))}">${parts.map(([k, , v]) => `<i class="en-${k}" style="width:${(Math.max(0, v) * 100).toFixed(1)}%"></i>`).join('')}</span>`
+    + (legend ? `<span class="en-leg">${parts.map(([k, w, v, ic]) => `<span class="en-${k}">${icon(ic, { size: 12 })}${esc(w)} <b>${esc(pct(v))}</b></span>`).join('')}</span>` : '');
+}
+
+/** enactPanel(c, groups, me) -> the running enactment as V3 shows it: law, phases, setbacks, next checkpoint, its odds, the end chance, cost. */
+export function enactPanel(c, groups, me = 0) {
+  const lg = typeof c.lg === 'number' ? groups[c.lg] : null, target = lg?.steps?.[c.target];
+  const nP = c.phases ?? 3, nS = c.maxSetbacks ?? 3, ph = c.phase ?? 0, sb = c.setbacks ?? 0;
+  const iv = Number.isFinite(c.interval) ? c.interval : null, next = Number.isFinite(c.next) ? c.next : iv;
+  const out = c.last ? OUTCOME[c.last] : null;
+  const yrs = Math.round((c.cooldown ?? 104) / 52);
+  return `<div class="en-panel">`
+    + `<div class="en-top">${lg ? lawArt(target, lg, 48) : icon('tax', { size: 30 })}<div><small>${lg ? `Enacting · ${esc(lg.name)}` : 'Budget act'}</small><b>${esc(target?.name ?? (typeof c.lg === 'string' ? `${c.lg.slice(4)} tax` : '—'))}</b></div>`
+    + (Number.isFinite(c.win) ? `<span class="en-win tn tn-${c.win >= 0.6 ? 'pos' : c.win >= 0.35 ? 'warn' : 'neg'}" data-explain="campaign:${esc(String(me))}" tabindex="0" title="Chance the law passes in the end, at today's odds">${icon('check', { size: 14 })}<b>${esc(pct(c.win))}</b><small>to pass</small></span>` : '')
+    + `</div>`
+    + `<div class="en-rows"><span class="en-k">${icon('up-arrow', { size: 13 })}Phase</span>${pips(ph, nP, 'ph')}<small>${ph} of ${nP}: the law passes when the last is reached</small>`
+    + `<span class="en-k">${icon('warning', { size: 13 })}Setbacks</span>${pips(sb, nS, 'sb')}<small>${sb} of ${nS}: ${nS} setbacks fail it${sb === nS - 1 ? ' — one more fails it' : ''}</small>`
+    + `<span class="en-k">${icon('timer', { size: 13 })}Checkpoint</span><span class="en-tbar"><i style="width:${iv && next != null ? Math.round(Math.max(0, Math.min(1, (iv - next) / iv)) * 100) : 0}%"></i></span>`
+    + `<small>${next != null ? `in <b>${esc(String(Math.max(0, next)))}</b> paid week${next === 1 ? '' : 's'}` : '—'}${iv ? ` (every ${iv})` : ''}</small></div>`
+    + (out ? `<p class="en-last">Last checkpoint: ${chip(out[0], out[1], { icon: out[2] })} <small>${esc(String(c.checks ?? 0))} checkpoint${c.checks === 1 ? '' : 's'} so far</small></p>` : '')
+    + (Number.isFinite(c.pass) ? `<h4 class="lw-sub">At the next checkpoint</h4>${chanceBar(c)}` : '')
+    + `<p class="en-foot">${Number.isFinite(c.W) ? `${icon('calendar')}about <b>${esc(String(Math.max(1, Math.round(c.W))))}</b> weeks left` : ''}`
+    + (Number.isFinite(c.cost) ? ` · ${icon('coin')}${value(c.cost, 'money', { icon: null })} a week <small>(spent ${esc(money(c.spent ?? 0))})</small>` : '')
+    + `${c.stalled ? ` ${chip('neg', 'halted: the treasury cannot pay', { icon: 'warning' })}` : ''}</p>`
+    + oppHtml(c)
+    + `<p class="en-act"><button type="button" data-cancel="1">${icon('cross')}Abandon enactment</button>`
+    + `<small class="lw-dim">${(c.checks ?? 0) > 0 ? `${icon('lock', { size: 12 })}after a checkpoint, abandoning locks ${esc(lg?.name ?? 'this law group')} for ${yrs} years; money spent is gone` : 'money spent is gone'}</small></p></div>`;
+}
+
 function campaignPanel(model, me, groups) {
   const c = model.campaign;
   const head = `<h3 class="sect-h">${icon('scales')}Enactment</h3>`;
   if (c === undefined) {
-    return `<section class="lw-camp">${head}<p>${notYet('enactment status (odds, weeks left, cost a week)')}</p>`
-      + `<p class="lw-dim">${icon('info')}Open a law and pick a step next to the one in force to start an enactment. One enactment at a time; a changed law is locked for 26 weeks.</p>`
-      + `<p><button type="button" data-cancel="1">${icon('cross')}Abandon enactment</button> ${lockChip('concessions and patronage: not yet')}</p></section>`;
+    return `<section class="lw-camp">${head}<p>${notYet('enactment status')}</p></section>`;
   }
-  if (c === null) return `<section class="lw-camp">${head}<p>${icon('info')}No enactment running. Open a law and pick a step next to the one in force to start one.</p></section>`;
-  const lg = typeof c.lg === 'number' ? groups[c.lg] : null;
-  const target = lg?.steps?.[c.target];
-  const what = lg ? `${esc(lg.name)}: ${esc(target?.name ?? '—')}` : esc(String(c.lg ?? '—'));
-  return `<section class="lw-camp">${head}<p>${lg ? lawArt(target, lg, 40) : icon('tax')} <b>${what}</b></p>`
-    + `<div class="lw-cbar" title="progress"><i style="width:${Math.round(Math.max(0, Math.min(1, c.progress ?? 0)) * 100)}%"></i></div>`
-    + `<p>${icon('timer')}progress ${value(c.progress, 'pct', { icon: null, explain: `campaign:${me}` })}`
-    + `${c.stalled ? ` ${chip('neg', 'stalled: the treasury cannot pay', { icon: 'warning' })}` : c.unpaid > 0 ? ` ${chip('warn', `unpaid ${c.unpaid} wk`, { icon: 'timer' })}` : ''}</p>`
-    + (Number.isFinite(c.W) ? `<p>${icon('calendar')}about ${esc(String(Math.max(0, Math.ceil((1 - (c.progress ?? 0)) * c.W))))} weeks left <small>(a week: ${esc(pct(c.p ?? 0))} forward, ${esc(pct(c.q ?? 0))} back; the month's weeks are drawn at each month end)</small></p>` : '')   // night 3: progress sat at 0% for weeks and looked stuck
-    + (Number.isFinite(c.cost) ? `<p>${icon('coin')}costs ${value(c.cost, 'money', { icon: null })} a week <small>(spent ${esc(money(c.spent ?? 0))} so far)</small></p>` : '')
-    + oppHtml(c)
-    + `<p><button type="button" data-cancel="1">${icon('cross')}Abandon enactment</button></p></section>`;
+  if (c === null) return `<section class="lw-camp">${head}<p>${icon('info')}No enactment running. Open a law and press Enact on a step next to the one in force. One enactment at a time: every 14 paid weeks a checkpoint passes it, advances it a phase (three pass it), debates it, or sets it back (three fail it).</p></section>`;
+  return `<section class="lw-camp">${head}${enactPanel(c, groups, me)}</section>`;
 }
 
 /** The groups a running campaign hurts, each with Concede (one per campaign) and Patronage (s.6.3). */
@@ -203,9 +230,9 @@ function lawCard(model, g, lg, me, igs = []) {
   const open = g.cur == null ? 0 : g.steps.filter((_, k) => canCampaign(g, k)).length;
   const alts = Math.max(0, g.steps.length - 1);
   const altWord = `${alts} ${alts === 1 ? 'alternative' : 'alternatives'}, ${open} can be enacted`;
-  const status = camp ? `<span class="lw-st camp" title="enactment running">${icon('scales', { size: 13 })}enacting</span>`
+  const status = camp ? `<span class="lw-st camp" title="enactment running: phases and setbacks">${icon('scales', { size: 13 })}enacting ${pips(camp.phase ?? 0, camp.phases ?? 3, 'ph')}${pips(camp.setbacks ?? 0, camp.maxSetbacks ?? 3, 'sb')}</span>`
     : g.cur == null ? `<span class="lw-st">${icon('lock', { size: 12 })}not yet</span>`
-    : g.lock > 0 ? `<span class="lw-st tn tn-warn" title="a changed law is locked for 26 weeks">${icon('lock', { size: 12 })}${icon('timer', { size: 12 })}locked ${g.lock} wk</span>`
+    : g.lock > 0 ? `<span class="lw-st tn tn-warn" title="locked: a changed law for 26 weeks, a failed or abandoned enactment for 2 years">${icon('lock', { size: 12 })}${icon('timer', { size: 12 })}locked ${g.lock} wk</span>`
     : `<span class="lw-st" title="other laws in this group, and how many an enactment can reach now">${icon('scales', { size: 12 })}${altWord}</span>`;
   const sp = st && igs.length && model.voice ? supportOf(st, igs, model.voice) : null;
   const ig = (list) => list.slice(0, 4).map(({ r }) => igIcon(r)).join('');
@@ -266,8 +293,9 @@ export function previewHtml(p, igs = []) {
   const net = typeof p?.net === 'number' && Number.isFinite(p.net) && Math.abs(p.net) >= 0.005
     ? `<div class="lw-prev-l lw-prev-net tn-${p.net >= 0 ? 'pos' : 'neg'}">${icon('treasury', { size: 13 })}<span>Treasury: <b>${esc(sgn(p.net))} a week</b> <i>net of the lines above</i></span></div>` : '';
   const enact = en && Number.isFinite(en.W) ? `<div class="lw-prev-l">${icon('scales', { size: 13 })}<span>Enactment: about <b>${esc(String(Math.max(1, Math.round(en.W))))} weeks</b>`
+    + (Number.isFinite(en.win) ? `, <b>${esc(pct(en.win))}</b> to pass` : '')
     + (Number.isFinite(en.cost) ? `, ${esc(money(en.cost))} a week (about <b>${esc(money(en.cost * en.W))}</b> in all)` : '')
-    + ` <i>${esc(`${pct(en.p ?? 0)} a week forward${en.q > 0 ? `, ${pct(en.q)} back` : ''}`)}</i></span></div>` : '';
+    + (Number.isFinite(en.pass) ? ` <i>${esc(`each checkpoint: ${pct(en.pass)} pass, ${pct(en.adv)} advance, ${pct(en.stall)} setback`)}</i>` : '') + `</span></div>` : '';
   const appr = moved.length ? `<div class="lw-prev-l">${icon('ig', { size: 13 })}<span>Approval: ${moved.map((r) => {
     const v = gains[r.id], m = stanceMark(v), t = tone(m.kind, { sign: m.sign });
     return `<span class="lw-dot ${t.cls}" title="${esc(`${r.name}: ${v > 0 ? '+' : ''}${v.toFixed(1)} approval from this law`)}">${igIcon(r)}<b>${esc(`${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)}</b></span>`;
@@ -294,15 +322,17 @@ export function groupHtml(model, tables, lg, { me = 0, previews = null } = {}) {
     + (sp ? medalRow('for', 'For', sp.for, sp.igsFor, sp.known) + medalRow('indiff', 'Indifferent', sp.indiff, sp.igsIndiff, sp.known) + medalRow('against', 'Against', sp.against, sp.igsAgainst, sp.known)
       + (sp.known ? '' : `<p>${notYet('clout shares')}</p>`) : `<p>${notYet()}</p>`)
     + (cur ? `<h4 class="lw-sub">Effects</h4><p class="lw-eff">${esc(cur.effects)}</p>` : '')
-    + (camp ? `<p class="lw-campnote">${icon('scales')}Enactment running for <b>${esc(g.steps[camp.target]?.name ?? '—')}</b>: ${value(camp.progress, 'pct', { icon: null, explain: `campaign:${me}` })}</p>` : '')
+    + (camp ? `<h4 class="lw-sub">${icon('scales', { size: 13 })}Enactment</h4>${enactPanel(camp, model.groups, me)}` : '')
     + `</aside>`;
   const cards = g.steps.map((st, k) => {
     const on = g.cur === k;
     const can = model.hasLaw && canCampaign(g, k);
     const tgt = camp && camp.target === k;
     const act = on ? `<span class="lw-tag on">${icon('check', { size: 13 })}Active law</span>`
-      : tgt ? `<span class="lw-tag camp">${icon('scales', { size: 13 })}Enactment running</span> <button type="button" data-cancel="1">${icon('cross')}Abandon enactment</button>`
+      : tgt ? `<span class="lw-tag camp">${icon('scales', { size: 13 })}Enactment running</span> ${pips(camp.phase ?? 0, camp.phases ?? 3, 'ph')}${pips(camp.setbacks ?? 0, camp.maxSetbacks ?? 3, 'sb')}`
       : can ? `<button type="button" class="lw-go" ${attrs({ 'data-lg': lg, 'data-step': k })}>${icon('scales')}Enact</button>`
+      : model.hasLaw && g.lock > 0 && k !== g.cur ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'locked' })}locked ${g.lock} wk</small>`
+      : model.hasLaw && model.campaign && Math.abs(k - (g.cur ?? -9)) === 1 ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'busy' })}one enactment at a time</small>`
       : model.hasLaw ? `<small class="lw-dim">${icon('lock', { size: 12, label: 'out of reach' })}one step at a time</small>` : '';
     const needs = st.needs?.length ? `<small class="lw-needs">${icon('lock', { size: 12, label: 'needs research' })}needs ${esc((st.needNames ?? st.needs).join(', '))}</small>` : '';
     return `<article class="lw-alt${on ? ' on' : ''}${!on && !can && !tgt ? ' far' : ''}" data-step-k="${k}">`
@@ -453,6 +483,15 @@ const CSS = `.scr-laws{--for:#86c46e;--against:#d9695a;--indiff:#9aa7b0}
 .scr-laws .sg{color:var(--k);font-weight:700}
 .lw-sub{margin:12px 0 2px;font-size:14px;color:#c9bfa5;font-variant:small-caps}.lw-eff{margin:0;color:#e6dcc4;font-size:13.5px}
 .lw-campnote{display:flex;gap:6px;align-items:center;margin-top:8px}
+.en-panel{display:flex;flex-direction:column;gap:6px}.en-top{display:flex;gap:10px;align-items:center}.en-top>div{display:flex;flex-direction:column;flex:1}.en-top small{color:var(--dim)}.en-top b{font-size:16px;color:var(--gold-hi)}
+.en-win{display:flex;flex-direction:column;align-items:center;padding:2px 8px;border:1px solid currentColor;border-radius:4px;line-height:1.1}.en-win b{font-size:18px;color:inherit}
+.en-rows{display:grid;grid-template-columns:auto auto 1fr;gap:4px 10px;align-items:center}.en-k{display:flex;gap:4px;align-items:center;color:var(--dim)}.en-rows small{color:var(--dim)}
+.en-tbar{display:block;width:72px;height:7px;background:#0007;border:1px solid #fff2;border-radius:3px;overflow:hidden}.en-tbar i{display:block;height:100%;background:var(--gold-hi,#e0c070)}
+.en-odds{display:flex;height:12px;border:1px solid #fff3;border-radius:3px;overflow:hidden;background:#0006}.en-odds i{display:block;height:100%}
+.en-odds .en-pass,.en-leg .en-pass .ic{background:#4fa64a}.en-odds .en-adv{background:#86c46e}.en-odds .en-debate{background:#7d8790}.en-odds .en-stall{background:#d9695a}
+.en-leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin-top:3px}.en-leg>span{display:flex;gap:3px;align-items:center}.en-leg .en-pass b,.en-leg .en-adv b{color:#a8e0a0}.en-leg .en-stall b{color:#ffb0a0}.en-leg .en-pass .ic{background:none}
+.en-foot,.en-act,.en-last{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0}
+.en-dlg{display:flex;flex-direction:column;gap:8px;max-width:560px}.en-dlg .en-top span{font-size:12.5px}
 .lw-alts{display:flex;flex-direction:column;gap:8px;padding-left:12px}
 .lw-alt{position:relative;display:flex;gap:14px;align-items:center;padding:8px 10px 8px 12px;border-radius:3px;border:1px solid #7f9ab255;
  background:linear-gradient(180deg,#3f5b78 0%,#4f5b67 45%,#434d57 100%);box-shadow:inset 0 1px 0 #ffffff30,0 2px 3px #000a}
@@ -556,28 +595,45 @@ export function mount(target, ctx) {
 }
 
 /**
- * oddsHtml(o) -> the odds line of an enactment (bible s.10 campaign panel: odds, weeks, cost a week), from the worker's
- * campaignOdds detail: the same odds the campaign gets when it starts, before any concession or patron. Pure.
+ * oddsHtml(o, treasury) -> the enactment's outlook from the worker's campaignOdds detail (V3 checkpoints): chance to pass,
+ * weeks, checkpoint interval, cost a week, support; warns when the treasury cannot pay a week. Pure.
  */
 export function oddsHtml(o, treasury = null) {
   if (!o || !Number.isFinite(o.W)) return `${icon('info')}Odds not known (politics is not running).`;
   const sup = Number.isFinite(o.S) ? (o.S > 0.05 ? chip('pos', `support ${pct(o.S)}`, { icon: 'check' }) : o.S < -0.05 ? chip('neg', `opposed ${pct(-o.S)}`, { icon: 'warning' }) : chip('neutral', 'support split', { icon: 'scales' })) : '';
-  // night 3: progress is only drawn at each month end, so round the weeks up to whole months (4.33 weeks each)
-  const wks = Math.ceil(o.W / 4.33) * 4.33, months = Math.ceil(o.W / 4.33);
-  return `${icon('calendar')}About <b>${esc(String(Math.round(wks)))} weeks</b> <small>(${months} month${months === 1 ? '' : 's'}; progress is drawn at each month end; a week: ${esc(pct(o.p ?? 0))} forward, ${esc(pct(o.q ?? 0))} back)</small>`
+  return (Number.isFinite(o.win) ? `${icon('check')}<b>${esc(pct(o.win))}</b> chance it passes · ` : '')
+    + `${icon('calendar')}about <b>${esc(String(Math.max(1, Math.round(o.W))))} weeks</b>${Number.isFinite(o.interval) ? ` <small>(a checkpoint every ${o.interval} paid weeks)</small>` : ''}`
     // night 3: before the first week has run the revenue rings are empty and the cost reads 0; say so instead of £0.00
     + (Number.isFinite(o.cost) ? (o.cost > 0 ? ` · ${icon('coin')}costs ${value(o.cost, 'money', { icon: null })} a week` : ` · ${icon('coin')}<small>cost not known until the first week has run</small>`) : '') + ` ${sup}`
-    // night 3: a campaign stalls (no progress) any week the treasury cannot pay its cost; say so before it starts
-    + (Number.isFinite(o.cost) && Number.isFinite(treasury) && treasury < o.cost ? `<br>${chip('neg', 'would stall', { icon: 'warning' })} <small>Your treasury (${esc(money(treasury))}) cannot pay it: the enactment makes no progress in a week it is not paid.</small>` : '');
+    + (Number.isFinite(o.cost) && Number.isFinite(treasury) && treasury < o.cost ? `<br>${chip('neg', 'would halt', { icon: 'warning' })} <small>Your treasury (${esc(money(treasury))}) cannot pay it: the checkpoint clock waits in a week it is not paid.</small>` : '');
+}
+
+/** enactDialogBody(g, st, o, igs, treasury) -> the Enact confirmation (V3): the law, its effects, checkpoint odds, outlook, approval changes. Pure. */
+export function enactDialogBody(g, st, o, igs = [], treasury = null) {
+  const gains = o?.gains ?? {};
+  const moved = igs.filter((r) => Math.abs(gains[r.id] ?? 0) >= 0.05);
+  return `<div class="en-dlg"><div class="en-top">${lawArt(st, g, 64)}<div><small>${esc(g.name)}</small><b>${esc(st.name)}</b><span class="lw-dim">${esc(st.effects ?? '')}</span></div></div>`
+    + `<p>${oddsHtml(o, treasury)}</p>`
+    + (o && Number.isFinite(o.pass) ? `<h4 class="lw-sub">At each checkpoint</h4>${chanceBar(o)}` : '')
+    + `<p class="lw-dim">${icon('info')}Three advances pass the law; three setbacks fail it. Opposing groups' clout makes setbacks, more when they are Angry. A failed enactment, or one abandoned after a checkpoint, locks ${esc(g.name)} for 2 years. One enactment at a time.</p>`
+    + (moved.length ? `<p>${icon('ig')}Approval if it passes: ${moved.map((r) => { const v = gains[r.id], m = stanceMark(v), t = tone(m.kind, { sign: m.sign });
+      return `<span class="lw-dot ${t.cls}" title="${esc(`${r.name}: ${v > 0 ? '+' : ''}${v.toFixed(1)}`)}">${igIcon(r)}<b>${esc(`${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)}</b></span>`; }).join(' ')}</p>` : '')
+    + `</div>`;
 }
 
 function enact(lg, k) {
   const model = lawModel(ctxRef.tables, ctxRef.store.snap, ctxRef.me);
   const g = model.groups[lg], st = g?.steps[k];
   if (!st) return;
-  // the step's effects and odds are on the card and the running campaign panel; tutorial ch6 reads the 'preview' event
+  // V3: Enact opens a confirmation with the checkpoint odds; tutorial ch6 reads the 'preview' event, then the command
   ctxRef.bus?.emit?.('preview', { kind: 'law', id: st.id });
-  ctxRef.send({ kind: 'startCampaign', args: { lawGroup: g.id, step: st.id } });
+  const igs = ctxRef.tables?.interest_groups?.rows ?? [];
+  const treasury = ctxRef.store?.snap?.arrays?.treasury?.[ctxRef.me];
+  const show = (o) => openDialog({ title: `Enact ${st.name}?`, icon: 'scales', body: enactDialogBody(g, st, o, igs, Number.isFinite(treasury) ? treasury : null),
+    actions: [{ label: 'Start enactment', kind: 'pos', icon: 'scales', onClick: () => { ctxRef?.send({ kind: 'startCampaign', args: { lawGroup: g.id, step: st.id } }); } },
+      { label: 'Cancel', kind: 'neutral' }] });
+  if (!mountCtx?.detail) { show(null); return; }
+  mountCtx.detail('campaignOdds', null, { lawGroup: g.id, step: st.id }).then(show, () => show(null));
 }
 
 export function update(snap, ctx) {

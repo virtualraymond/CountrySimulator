@@ -8,7 +8,7 @@ import { HOOKS } from '../core/hooks.js';
 import { NG, NLG, L, G, NCLS } from '../core/politics/consts.js';
 import { gather } from '../core/politics/inputs.js';
 import { computeClout, computeLean } from '../core/politics/groups.js';
-import { odds, newCampaign } from '../core/politics/campaigns.js';
+import { odds, outlook, newCampaign, runCampaigns } from '../core/politics/campaigns.js';
 import { updateUnrest } from '../core/politics/unrest.js';
 import { openWindow, enact, applyFx } from '../core/politics/laws.js';
 import { agreementFactor } from '../core/politics/diplomacy.js';
@@ -30,19 +30,41 @@ function fixGroups(P, key, n, vals) {
   vals.forEach((v, g) => { P.fix[key][n * NG + g] = v; P[key][n * NG + g] = v; });
 }
 
-test('campaign odds (s.6.1): S 0.5 -> W 19, p 0.825, q 0, a 0.0637959; window halves W: 9.5, a 0.1275917', () => {
+test('enactment odds (V3 checkpoints): pass 0.05 + 0.25 x support 0.6 = 0.2, advance 0.4, stall 0.1 x 0.5 = 0.05; a window halves the 14-week interval', () => {
   const sim = fresh(), { world, tables } = sim, P = world.politics;
   P.leader[A * NG + 0] = 0;                                   // Ironmaster: no free-trade shift on the Millmasters
   fixGroups(P, 'clout', A, [0.2, 0.3, 0.1, 0.2, 0.1, 0.1]);
   fixGroups(P, 'approval', A, [0, 0, 0, 0, 0, 0]);
   const c = newCampaign(world, A, L.TARIFF, 1);
   const o = odds(world, tables, A, L.TARIFF, 1, c);
-  near(o.S, 0.5, 1e-12); near(o.W, 19, 1e-12); near(o.p, 0.825, 1e-12); near(o.q, 0, 1e-12); near(o.a, 0.0637959, 1e-7);
-  assert.equal(Math.ceil(1 / o.a), 16);
+  near(o.S, 0.5, 1e-12); near(o.pass, 0.2, 1e-12); near(o.adv, 0.4, 1e-12); near(o.stall, 0.05, 1e-12); near(o.debate, 0.35, 1e-12);
+  assert.equal(o.interval, 14);
+  const x = outlook(o.pass, o.adv, o.stall);
+  near(o.win, x.win, 1e-12); near(o.W, x.checks * 14, 1e-9); assert.ok(o.win > 0.99 && o.win < 1);
+  near(outlook(0, 1, 0).checks, 3, 1e-12); near(outlook(0, 0, 1).win, 0, 1e-12); near(outlook(0.5, 0, 0.5, 0, 2).win, 0.5, 1e-12);
   openWindow(P, A, L.TARIFF, world.week);
-  const w = odds(world, tables, A, L.TARIFF, 1, c);
-  near(w.W, 9.5, 1e-12); near(w.a, 0.1275917, 1e-7);
-  assert.equal(Math.ceil(1 / w.a), 8);
+  assert.equal(odds(world, tables, A, L.TARIFF, 1, c).interval, 7);
+});
+
+test('enactment run: a checkpoint every 14 paid weeks; three setbacks fail it and lock the group 104 weeks; stopping after a checkpoint locks it too', () => {
+  const sim = fresh(), { world, tables } = sim, P = world.politics;
+  P.leader[A * NG + 0] = 0;
+  fixGroups(P, 'clout', A, [0.2, 0.3, 0.1, 0.2, 0.1, 0.1]);
+  fixGroups(P, 'approval', A, [0, 0, 0, 0, 0, 0]);
+  const ctx = ctxOf(sim, { rng: { stream: () => ({ next: () => 0.62 }) } });   // 0.62: between pass + advance (0.6) and + stall (0.65)
+  const pin = { weekOutput: new Float64Array(world.dims.nNations) };
+  const c = newCampaign(world, A, L.TARIFF, 1);
+  const step = (k) => { for (let i = 0; i < k; i++) { runCampaigns(ctx, pin, 1); world.week += 1; } };
+  step(13); assert.equal(c.checks, 0);
+  step(1); assert.equal(c.checks, 1); assert.equal(c.setbacks, 1); assert.equal(c.last, 'stall');
+  step(28); assert.equal(P.campaign[A], null);
+  assert.equal(P.lockUntil[A * NLG + L.TARIFF], world.week - 1 + 104);
+  assert.ok(ctx.alerts.some((x) => x.kind === 'campaign-failed' && x.code === 'setbacks'));
+  P.lockUntil[A * NLG + L.TARIFF] = 0;
+  const c2 = newCampaign(world, A, L.TARIFF, 1); c2.start = world.week;
+  step(14); assert.equal(c2.checks, 1);
+  COMMAND_HANDLERS.cancelCampaign(ctx, { kind: 'cancelCampaign', nation: tables.nations.rows[A].id, args: {} });
+  assert.equal(P.campaign[A], null); assert.equal(P.lockUntil[A * NLG + L.TARIFF], world.week + 104);
 });
 
 test('clout worked example (s.5.2): Property franchise 25.989 / 36.913 / 13.655 / 1.593 %; Broad: Leagues 18.320, Squires 35.675', () => {

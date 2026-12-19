@@ -16,6 +16,7 @@ import { tone } from '../kit/tone.js';
 import { cashBand, spanText } from './money/budget.js';
 import { bindingChipHtml, PEAS_CSS } from '../kit/peasants.js';
 import { POP } from '../../core/pop/params.js';
+import { campaignOf, lawModel, pips } from './laws.js';
 
 export const id = 'topbar';
 
@@ -112,6 +113,16 @@ const ex = (explainId, html) => `<span class="num ex" data-explain="${esc(explai
 export function worksChip(w) {
   const n = Number(w?.underway) || 0, q = Number(w?.waiting) || 0;
   return item('works', null, `${icon('crane', { label: 'construction', size: 20 })}<span>${num(n, 0)} under way · ${num(q, 0)} waiting</span>`, `Construction: ${n} project${n === 1 ? '' : 's'} under way, ${q} waiting for the budget. Opens the Construction queue`).replace('class="tb-i"', 'class="tb-i tb-s"');
+}
+
+/** enactChip(e) -> the running enactment beside the alerts (V3's enactment widget): law, phases, setbacks, weeks to the checkpoint, end chance; opens the law. */
+export function enactChip(e) {
+  if (!e) return '';
+  const tip = `Enacting ${e.name}${e.group ? ` (${e.group})` : ''}: phase ${e.phase} of ${e.phases}, ${e.setbacks} of ${e.max} setbacks`
+    + `${e.stalled ? ', halted: the treasury cannot pay its weekly cost' : ok(e.next) ? `, next checkpoint in ${e.next} paid week${e.next === 1 ? '' : 's'}` : ''}${ok(e.win) ? `, ${pct(e.win)} chance it passes` : ''}. Opens the law`;
+  return `<button type="button" class="tb-badge tb-enact${e.stalled ? ' tn tn-neg' : ''}"${attrs({ 'data-open': 'laws', 'data-args': JSON.stringify(e.lg != null ? { lg: e.lg } : { tab: 'overview' }), title: tip })}>`
+    + `${icon('scales', { size: 14 })}<span>Enacting <b>${esc(e.name)}</b></span>${pips(e.phase, e.phases, 'ph')}${pips(e.setbacks, e.max, 'sb')}`
+    + `<small>${e.stalled ? 'halted' : ok(e.next) ? `${e.next} wk` : ''}</small>${ok(e.win) ? `<b class="tb-enw">${esc(pct(e.win))}</b>` : ''}</button>`;
 }
 
 /** topbarHtml(model) -> the top bar items (s.8 T1). */
@@ -247,7 +258,18 @@ function render() {
   { const igRows = C.tables?.interest_groups?.rows ?? []; for (const g of model.voice ?? []) g.name = igRows.find((r) => r.id === g.id)?.name; }
   model.binding = bindData;
   model.works = worksData;
+  { const c = campaignOf(S.snap, C.me);   // the running enactment (V3 top-of-screen widget)
+    if (c) {
+      const g = typeof c.lg === 'number' ? lawModel(C.tables, S.snap, C.me).groups[c.lg] : null;
+      model.enact = { lg: g ? c.lg : null, name: g?.steps?.[c.target]?.name ?? (typeof c.lg === 'string' ? `${c.lg.slice(4)} tax` : '—'), group: g?.name ?? null,
+        phase: c.phase ?? 0, phases: c.phases ?? 3, setbacks: c.setbacks ?? 0, max: c.maxSetbacks ?? 3, next: c.next ?? c.interval ?? null, win: c.win, stalled: !!c.stalled };
+    } }
   el.innerHTML = topbarHtml(model);
+  // the running enactment hangs under the bar (V3's enactment widget); in #topbar so app.js opens its data-open
+  const bar = document.getElementById('topbar');
+  let es = document.getElementById('tb-enact-slot');
+  if (!es && bar && model.enact) { es = document.createElement('div'); es.id = 'tb-enact-slot'; bar.append(es); }
+  if (es) es.innerHTML = enactChip(model.enact);
   // warnings show in the right half, in a row with the alert medallions (app.js #tb-warn-slot); the clicks still come here
   const w = el.querySelector('.tb-warn'), dst = document.getElementById('tb-warn-slot');
   if (dst) dst.replaceChildren(...(w ? [w] : []));
@@ -302,4 +324,4 @@ export function update(snap) {
   render();
 }
 
-export function unmount() { offClick?.(); offCmd?.(); offCmd = null; if (el) el.innerHTML = ''; el = null; C = null; }
+export function unmount() { offClick?.(); offCmd?.(); offCmd = null; document.getElementById('tb-enact-slot')?.remove(); if (el) el.innerHTML = ''; el = null; C = null; }
