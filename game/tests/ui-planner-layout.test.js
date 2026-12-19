@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { plannerHtml, stateRows, pickerHtml, queueHtml, busyLevels, expandTip } from '../ui/screens/planner.js';
+import { buildTip } from '../ui/kit/directbuild.js';
 
 const tables = {
   states: { rows: [{ id: 'a', name: 'Alder' }, { id: 'b', name: 'Birch' }, { id: 'c', name: 'Cedar' }, { id: 'd', name: 'Dune' }] },
@@ -91,7 +92,6 @@ test('Victoria 3 columns: Levels built, room in its tooltip; Earnings turns red 
   assert.match(tip, /Increased Employment:[\s\S]*farmhands/);
   assert.match(tip, /Click to queue 1 level/);
   assert.match(cell(view), /data-explain="pnx:b"/);   // the + shows it on hover
-  assert.match(expandTip(ctx, q3, { size: 1 }, 'b', 'Click to queue 1 level here.'), /Predicted Earnings[\s\S]*Click to queue 1 level here\./);   // the building page's + (bpage.js bpx) reuses it
 });
 
 test('picker: a tab per group (the chosen building\'s open), site badge, cost, locked card greyed with its tech', () => {
@@ -175,4 +175,16 @@ test('Build bar: a building none of your states can host is greyed with the reas
   assert.match(far, /pn-tile absent"[^>]*title="Sulphur pit: None of your states has a Sulphur deposit/);
   assert.match(far, /pn-tile absent"[^>]*title="Coal mine: None of your states has a coal deposit/);
   assert.doesNotMatch(mine([0, 0]), /Sulphur pit: None of your states/);   // Birch is ours: it has sulphur
+});
+
+test('every build button shows the + hover for the state its click builds in (directbuild.js buildTip)', async () => {
+  const expand = { bal: 10, balNo: 12, prod: 50, prodNow: 60, out: [{ id: 'grain', name: 'Grain', kind: 'good', qty: 2, value: 30 }], in: [], jobs: [{ prof: 'farmhands', n: 7, wage: 20 }] };
+  const q3 = { ...q, investors: { ...q.investors, states: [iv('a'), iv('b', { ret: 0.2, expand }), iv('c'), iv('d')] } };
+  const live = { ...ctx, detail: async (what, type) => { assert.equal(what, 'buildPlan'); assert.equal(type, 'farm'); return q3; } };
+  const named = await buildTip(live, { type: 'farm', state: 'b' });
+  assert.match(named, /in Birch[\s\S]*Predicted Earnings \/ week[\s\S]*Increased Employment/);
+  assert.match(named, /Click to queue 1 level in Birch, paid from the construction budget/);
+  assert.match(await buildTip(live, { type: 'farm', state: 'b', size: 3 }, 'Queue 3 levels'), /Queue 3 levels/);   // the button's own words
+  assert.match(await buildTip(live, { type: 'farm' }), /Grain farm in \w+/);   // no state: the best state that can build
+  assert.match(await buildTip(live, { type: 'farm', state: 'd' }), /Not your state/);   // a state that can't: why
 });

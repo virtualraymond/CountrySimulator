@@ -4,8 +4,9 @@
 //   tipHtml(entry) -> HTML string (pure; Node-testable)
 //   entryLines(entry) -> { rows: [{ icon, label, text, sign }], total }  (exact-sum display, shared with the drawer)
 //   attachTips(root, ctx)  browser only: hover / focus on [data-explain] shows the tip; click pins (drawer)
-//   registerTip(prefix, fn)  a screen's own tips: data-explain="<prefix>:<rest>" shows fn(rest) -> tip HTML, built in the UI
+//   registerTip(prefix, fn)  a screen's own tips: data-explain="<prefix>:<rest>" shows fn(rest, el) -> tip HTML (or a promise of it), built in the UI
 //     (no worker entry, nothing to pin: a click goes on to the element's own action)
+//   registerTipSource(selector, idOf)  elements of a kind that carry no data-explain get the tip idOf(el) on hover / focus
 
 import { esc } from './html.js';
 import { icon } from './icons.js';
@@ -18,7 +19,12 @@ export const MAX_TIP_LINES = 12;
 
 const LOCAL = new Map();
 export const registerTip = (prefix, fn) => { LOCAL.set(prefix, fn); };
-const localOf = (id) => { const i = String(id ?? '').indexOf(':'); const fn = i > 0 ? LOCAL.get(id.slice(0, i)) : null; return fn ? () => fn(id.slice(i + 1)) : null; };
+const localOf = (id, el) => { const i = String(id ?? '').indexOf(':'); const fn = i > 0 ? LOCAL.get(id.slice(0, i)) : null; return fn ? () => fn(id.slice(i + 1), el) : null; };
+const SOURCES = [];
+export const registerTipSource = (selector, idOf) => { if (!SOURCES.some((s) => s.selector === selector)) SOURCES.push({ selector, idOf }); };
+/** tipEl(node) -> the nearest element that shows a tip: a data-explain, or one a tip source claims. */
+const tipEl = (node) => node?.closest?.(['[data-explain]', ...SOURCES.map((s) => s.selector)].join(',')) ?? null;
+const tipId = (el) => el.dataset.explain ?? SOURCES.find((s) => el.matches(s.selector))?.idOf(el) ?? null;
 export const MAX_LEDGER_LINES = 8;
 
 /** entryLines(entry) -> rows for display; ledger entries (sum: true) get the exact-sum treatment. */
@@ -94,8 +100,8 @@ export function attachTips(root, ctx) {
   const closeFrom = (depth) => { while (stack.length > depth) { const t = stack.pop(); clearTimeout(t.timer); t.box.remove(); } };
   const levelOf = (node) => stack.findIndex((t) => t.box.contains(node));
   const show = async (el, depth) => {
-    const id = el.dataset.explain;
-    if (stack[depth]?.el === el) return;
+    const id = tipId(el);
+    if (!id || stack[depth]?.el === el) return;
     closeFrom(depth);
     const my = ++seq;
     const t = { box: mkBox(), el, id, locked: false, timer: null };
@@ -103,8 +109,8 @@ export function attachTips(root, ctx) {
     t.box.hidden = true;
     stack[depth] = t;
     let html;
-    const loc = localOf(id);
-    if (loc) html = loc() ?? '';
+    const loc = localOf(id, el);
+    if (loc) try { html = (await loc()) ?? ''; } catch { html = ''; }
     else try {
       const entry = await ctx.detail('explain', id);
       const ser = entry?.spark ? await ctx.detail('series', null, { field: entry.spark.field, axis: entry.spark.axis, index: entry.spark.index, weeks: 52 }).catch(() => null) : null;
@@ -112,6 +118,7 @@ export function attachTips(root, ctx) {
     }
     catch { html = `<div class="tip"><div class="tip-h">${icon('info')}${esc(id)}</div><div class="tip-r">${notYet()}</div></div>`; }
     if (stack[depth] !== t || my !== seq && !stack.includes(t)) return;
+    if (!html) { closeFrom(depth); return; }   // a tip with nothing to say (a local tip that returned null)
     t.box.innerHTML = html; t.box.hidden = false; place(t.box, el, depth);
     if (!touch) t.timer = setTimeout(() => { t.locked = true; t.box.classList.add('locked'); }, LOCK_MS);
     ctx.bus?.emit('tip', { explainId: id, depth });
@@ -144,7 +151,7 @@ export function attachTips(root, ctx) {
     if (touch) return;
     clearTimeout(closeTimer);
     const lv = levelOf(e.target);
-    const el = e.target.closest?.('[data-explain]');
+    const el = tipEl(e.target);
     if (lv >= 0) {                                    // inside a tip: only a locked tip opens nested ones
       if (el && stack[lv].box.contains(el) && stack[lv].locked && stack.length <= MAX_DEPTH) show(el, lv + 1);
       return;
