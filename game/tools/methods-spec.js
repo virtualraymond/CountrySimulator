@@ -10,7 +10,7 @@
 //                          the step must leave room for the TECH_GAIN profit gain, or the generator throws)
 //                newInput  the good the step swaps in, or one it already uses (then the solved quantity is added: more of it per output);
 //                          quantity solved: profit gain TECH_GAIN. Every other input scales with the output (only T.raw goods when raw is given).
-//                          A ladder ends with at most about 3 consumed goods; copper and machinery are consumed only where Victoria 3
+//                          A ladder ends with at most about 3 consumed goods; copper and engines are consumed only where Victoria 3
 //                          consumes engines and copper (power stations, railways, ships, motor and electrical works, machine works).
 //                opts      id (full id; default building.slug(name)), gate (power step the technique needs), drop (inputs it
 //                          stops using), legacy (today's method ids it replaces, for old saves), extra (alias: more step ids)
@@ -29,14 +29,21 @@ export const V = (s) => {
   return { in: side(i), out: side(o), text: s };
 };
 const S = (id, name, tech, outFrac, gain, good, o = {}) => ({ id, name, tech, outFrac, gain, inputs: [{ good, share: 1 }], ...o });
+// a Victoria 3 secondary step: its recipe (negative quantities allowed: less of the main good) against V3's base quantity of the main good
+const SV = (id, name, tech, text, base) => {
+  const side = (t) => Object.fromEntries([...t.matchAll(/([a-z_]+)(-?[\d.]+)/g)].map((m) => [m[1], +m[2]]));
+  const [i, o] = text.split('>');
+  return { id, name, tech, v3: { in: side(i), out: side(o), base, text } };
+};
 
 export const SPEC = {
   // ---- pilots (phase A)
   farm: {
     // Victoria 3 wheat/rye farm (02_agro.txt): base group + the default harvesting PM (tools 2). No fertiliser secondary: V3 has none.
-    fam: 'farm', unskilled: 'farmhands', capital: { tools: 0.3, machinery: 0.7 },
+    fam: 'farm', unskilled: 'farmhands', capital: { tools: 0.3, engines: 0.7 },
     keep: ['farm.open_fields', 'farm.beet_rows_new'], v3: V('tools2>grain20'), v3keep: { 'farm.beet_rows_new': V('tools2>grain15,sugar4') },
-    retired: ['farm.secondary.none', 'farm.secondary.manure', 'farm.secondary.guano', 'farm.secondary.superphosphate'],
+    retired: ['farm.secondary.manure', 'farm.secondary.guano', 'farm.secondary.superphosphate'],
+    secondary: [SV('potatoes', 'Potatoes', null, '>grain-10,liquor10', 20)],   // V3 rye-farm secondary (02_agro.txt:129); potato farms retired 18 Dec 2026
     rename: { 'farm.open_fields': 'Simple farming', 'farm.beet_rows_new': 'Sugar beets' }, needs: { 'farm.beet_rows_new': ['P-44'] },
     techniques: [T('Soil-enriching farming', 'P-33', null, null, { id: 'farm.crop_rotation', v3: V('fertilizer5,tools2>grain30'), staff: 'same' }),
       T('Fertilization', 'P-20', null, null, { id: 'farm.fertilization', v3: V('fertilizer10,tools2>grain45'), staff: 'same' })],
@@ -44,7 +51,7 @@ export const SPEC = {
       { name: 'Muscle', default: true },
       { id: 'horse', name: 'Horse teams', tech: null, good: 'grain', qty: 1.5, equip: 'tools' },
       { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', qty: 1.2, equip: 'steel' },
-      { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', qty: 1.0, equip: 'machinery' },
+      { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', qty: 1.0, equip: 'engines' },
     ],
     alias: {
       'farm.horse_machinery_new': ['farm.crop_rotation', 'farm.power.horse', 'farm.labour.1'],
@@ -53,41 +60,17 @@ export const SPEC = {
       'farm.machine_estate': ['farm.fertilization', 'farm.power.oil', 'farm.labour.3'],
     },
   },
-  textile: {
-    fam: 'textile', unskilled: 'operatives', capital: { tools: 0.2, machinery: 0.8 },
-    keep: ['textile.water_frames_and_hand_looms'],
-    techniques: [
-      T('Power looms', 'P-29', 1.4, 'tools', { id: 'textile.power_looms', raw: ['cotton'], gate: 1 }),
-      T('Ring frames', 'P-32', 1.4, 'tools', { id: 'textile.ring_frames', raw: ['cotton'], gate: 2 }),
-    ],
-    power: [
-      { name: 'Muscle', default: true },
-      { id: 'water', name: 'Water wheel', tech: 'P-27', good: null, qty: 0, equip: 'tools', equipQty: 4, river: true },
-      { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', qty: 2.5, equip: 'steel' },
-      { id: 'electric', name: 'Electric motors', tech: 'P-06', good: 'electricity', qty: 2, equip: 'machinery' },
-    ],
-    secondary: [
-      { id: 'none', name: 'None', default: true },
-      { id: 'dye_house', name: 'Dye house', tech: 'P-18', outFrac: 0.12, gain: 0.10, inputs: [{ good: 'sulphur', share: 1 }] },
-    ],
-    alias: {
-      'textile.steam_spinning_power_looms': ['textile.power_looms', 'textile.power.steam'],
-      'textile.self_acting_spinning_new': ['textile.power_looms', 'textile.power.steam', 'textile.labour.1'],
-      'textile.electric_mill': ['textile.ring_frames', 'textile.power.electric'],
-      'textile.ring_frames_and_dye_house': ['textile.ring_frames', 'textile.power.steam', 'textile.secondary.dye_house'],
-    },
-  },
 
   // ---- farms and plantations (horse, steam, oil)
-  potfarm: { fam: 'farm', unskilled: 'farmhands', keep: ['potfarm.potato_plots'], v3: V('tools2>potatoes20'),   // potatoes: not in V3 (rye-farm secondary); farm recipes
-    techniques: [T('Soil-enriching farming', 'P-33', null, null, { id: 'potfarm.manured', v3: V('fertilizer5,tools2>potatoes30') }), T('Fertilization', 'P-20', null, null, { id: 'potfarm.fertilization', v3: V('fertilizer10,tools2>potatoes45') })] },
   stock: {
-    // V3 livestock ranch: meat ladder of the base group; wool (V3: sheep group, fabric) stays flat
-    fam: 'farm', unskilled: 'farmhands', keep: ['stock.open_range'], v3: V('>meat10'), rename: { 'stock.open_range': 'Open-air stockyards' },
-    techniques: [T('Butchering tools', null, null, null, { id: 'stock.fenced_pasture', v3: V('tools2>meat15') }), T('Slaughterhouses', 'P-12', null, null, { id: 'stock.fenced_range', v3: V('tools5>meat25') })],
+    // V3 livestock ranch (02_agro.txt:218): meat ladder of the base group; the sheep group's default (simple_ranch >fabric5) rides
+    // on every technique, its upgrades are the secondary steps (each a delta over simple ranching)
+    fam: 'farm', unskilled: 'farmhands', keep: ['stock.open_range'], v3: V('>meat10,fabric5'), rename: { 'stock.open_range': 'Open-air stockyards' },
+    techniques: [T('Butchering tools', null, null, null, { id: 'stock.fenced_pasture', v3: V('tools2>meat15,fabric5') }), T('Slaughterhouses', 'P-12', null, null, { id: 'stock.fenced_range', v3: V('tools5>meat25,fabric5') })],
+    secondary: [SV('sheep_farms', 'Sheep farms', 'P-33', 'grain10>fabric10,fertilizer2.5', 10), SV('intensive_grazing_ranch', 'Intensive grazing ranch', 'P-42', 'grain15>fabric20,fertilizer5', 10)],
   },
-  cottonp: { fam: 'plant', unskilled: 'farmhands', keep: ['cottonp.hand_picked_rows'], v3: V('>cotton45'), retired: ['cottonp.secondary.none', 'cottonp.secondary.fertiliser'], alias: { 'cottonp.steam_gin': ['cottonp.automatic_irrigation'] },
-    techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'cottonp.automatic_irrigation', v3: V('engines5>cotton80'), legacy: ['ginned_bales', 'steam_gin_and_fertiliser'] })] },
+  cottonp: { fam: 'plant', unskilled: 'farmhands', keep: ['cottonp.hand_picked_rows'], v3: V('>fabric45'), retired: ['cottonp.secondary.none', 'cottonp.secondary.fertiliser'], alias: { 'cottonp.steam_gin': ['cottonp.automatic_irrigation'] },
+    techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'cottonp.automatic_irrigation', v3: V('engines5>fabric80'), legacy: ['ginned_bales', 'steam_gin_and_fertiliser'] })] },
   sugarp: { fam: 'plant', unskilled: 'farmhands', keep: ['sugarp.cane_and_boiling_house'], v3: V('>sugar25'), retired: ['sugarp.secondary.none', 'sugarp.secondary.fertiliser'],
     techniques: [T('Vacuum pans', 'P-02', null, null, { id: 'sugarp.steam_cane_mill', v3: V('coal1>sugar30'), legacy: 'steam_mill' }),
       T('Steam evaporation', 'P-44', null, null, { id: 'sugarp.central_factory', v3: V('engines1,coal2>sugar40') }), T('Centrifugal machines', 'P-03', null, null, { id: 'sugarp.centrifugal_machines', v3: V('engines1,coal4>sugar55') })] },
@@ -100,7 +83,6 @@ export const SPEC = {
     techniques: [T('Wet process', 'P-12', null, null, { id: 'coffeep.wet_process', v3: V('tools5>coffee30') }), T('Mechanical wet process', 'P-45', null, null, { id: 'coffeep.mechanical_wet_process', v3: V('tools5,engines3>coffee40') })] },
   silkp: { fam: 'plant', unskilled: 'farmhands', keep: ['silkp.mulberry_groves'], v3: V('>silk15'),
     techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'silkp.automatic_irrigation', v3: V('engines5>silk40') })] },
-  spicep: { fam: 'plant', unskilled: 'farmhands', keep: ['spicep.garden_plots'], techniques: [] },
   vineyard: { fam: 'plant', unskilled: 'farmhands', keep: ['vineyard.terraces_and_press'], v3: V('>wine20'),
     techniques: [T('Automatic irrigation', 'P-41', null, null, { id: 'vineyard.cellars_and_bottling', v3: V('engines5>wine40') })] },
   rubberp: { fam: 'plant', unskilled: 'farmhands', keep: ['rubberp.wild_tapping'], v3: V('>rubber20'),
@@ -160,14 +142,8 @@ export const SPEC = {
   },
   derrick: { fam: 'mines', unskilled: 'hands', keep: ['derrick.cable_tool_well'], v3: V('engines5,coal10>oil60'), rename: { 'derrick.cable_tool_well': 'Steam derricks' }, needs: { 'derrick.cable_tool_well': ['P-23', 'P-01'] },
     techniques: [T('Combustion derricks', 'P-05', null, null, { id: 'derrick.combustion_derricks', v3: V('engines10>oil100'), legacy: 'rotary_drilling_and_pipes' })], alias: { 'derrick.rotary_rigs': ['derrick.combustion_derricks'] } },
-  cementworks: { fam: 'metal', unskilled: 'hands', keep: ['cementworks.shaft_kilns'], techniques: [T('Rotary kilns', 'P-16', 1.5, 'coal', { id: 'cementworks.rotary_kilns' })] },
 
   // ---- mills and works
-  woolmill: {
-    fam: 'textile', unskilled: 'operatives', keep: ['woolmill.carding_and_hand_looms'],
-    techniques: [T('Steam mules', 'P-29', 1.4, 'tools', { id: 'woolmill.mule_spinning', gate: 1, legacy: 'steam_mules' }), T('Combing sheds', 'P-30', 1.4, 'tools', { gate: 2, legacy: 'combing_machines' })],
-    secondary: [S('dye_house', 'Dye house', 'P-18', 0.12, 0.10, 'sulphur')],
-  },
   garment: {
     // V3 textile mill (dye: we have none, sulphur stands in)
     fam: 'textile', unskilled: 'operatives', keep: ['garment.sewing_rooms'], v3: V('fabric40>clothes45'), rename: { 'garment.sewing_rooms': 'Handsewn clothes' },
@@ -197,11 +173,16 @@ export const SPEC = {
     alias: { 'brewery.steam_mash_house': ['brewery.patent_stills'], 'brewery.cold_lager_and_bottling': ['brewery.patent_stills'] },
   },
   cannery: {
-    // V3 food industry: bakery base + canning group (groceries = our canned)
-    fam: 'food', unskilled: 'operatives', keep: ['cannery.tinned_fish', 'cannery.tinned_meat'], v3: V('grain20,fish30,iron10>groceries75'),
-    v3keep: { 'cannery.tinned_meat': V('grain20,meat20,iron10>groceries75') },
-    techniques: [T('Vacuum canning', 'P-43', null, null, { id: 'cannery.vacuum_canning', v3: V('grain10,fish30,meat20,iron10,oil5>groceries105'), legacy: 'machine_cans_and_retorts' })],
-    alias: { 'cannery.retort_lines': ['cannery.vacuum_canning'] },
+    // V3 food industry (01_industry.txt:3): bakery base ladder; the canning group is the secondary (each a delta over the bakery)
+    fam: 'food', unskilled: 'operatives', keep: ['cannery.tinned_fish'], keepAs: { 'cannery.tinned_fish': 'cannery.bakery' }, v3: V('grain40>groceries45'),
+    rename: { 'cannery.tinned_fish': 'Bakery' }, needs: { 'cannery.tinned_fish': [] },
+    techniques: [T('Sweeteners', null, null, null, { id: 'cannery.sweeteners', v3: V('grain40,sugar15>groceries65') }),
+      T('Baking powder', 'P-20', null, null, { id: 'cannery.baking_powder', v3: V('grain80,sugar30>groceries120') })],
+    secondary: [SV('cannery', 'Cannery', 'P-40', 'grain-20,meat20,iron10>groceries30', 45), SV('cannery_fish', 'Cannery (fish)', 'P-40', 'grain-20,fish30,iron10>groceries30', 45),
+      SV('vacuum_canning', 'Vacuum canning', 'P-43', 'grain-30,fish30,meat20,iron10,oil5>groceries60', 45)],
+    alias: { 'cannery.tinned_fish': ['cannery.bakery', 'cannery.secondary.cannery_fish'], 'cannery.tinned_meat': ['cannery.bakery', 'cannery.secondary.cannery'],
+      'cannery.vacuum_canning': ['cannery.bakery', 'cannery.secondary.vacuum_canning'], 'cannery.machine_cans_and_retorts': ['cannery.bakery', 'cannery.secondary.vacuum_canning'],
+      'cannery.retort_lines': ['cannery.bakery', 'cannery.secondary.vacuum_canning'] },
   },
   steelworks: {
     fam: 'metal', unskilled: 'operatives', keep: ['steelworks.charcoal_forge'], fuel: ['steelworks.charcoal_forge'], v3: V('iron40,coal30>steel65'),
@@ -230,12 +211,14 @@ export const SPEC = {
     techniques: [T('Ammonia-soda process', 'P-15', null, null, { id: 'explosives.ammonia_soda', v3: V('sulfur30,fertilizer30,paper10>explosives80') })], alias: { 'explosives.smokeless_powders': ['explosives.ammonia_soda'] } },
   papermill: { fam: 'metal', unskilled: 'operatives', keep: ['papermill.rag_paper'], v3: V('wood30>paper40'), rename: { 'papermill.rag_paper': 'Pulp pressing' },
     techniques: [T('Sulfite pulping', 'P-12', null, null, { id: 'papermill.sulfite_pulping', v3: V('wood30,sulfur10>paper70') }), T('Bleached paper', 'P-46', null, null, { id: 'papermill.wood_pulp', v3: V('wood30,sulfur10,dye10>paper100') })] },
-  refinery: { fam: 'metal', unskilled: 'operatives', keep: ['refinery.kettle_still'], techniques: [T('Continuous still and cracking', 'P-47', 1.4, 'coal', { id: 'refinery.continuous_still_and_cracking' })] },
-  electrical: { fam: 'metal', unskilled: 'operatives', keep: ['electrical.lamps_and_wire'], techniques: [T('Motors and apparatus', 'P-06', 1.4, 'copper', { id: 'electrical.motors_and_apparatus' })] },
+  electrical: { // V3 electrics industry (01_industry.txt:616, telephone = T-21)
+    fam: 'metal', unskilled: 'operatives', keep: ['electrical.lamps_and_wire'], v3: V('iron20,rubber20,copper15,tools15>telephones60'),
+    rename: { 'electrical.lamps_and_wire': 'Telephones' }, needs: { 'electrical.lamps_and_wire': ['T-21'] }, techniques: [],
+    alias: { 'electrical.motors_and_apparatus': ['electrical.lamps_and_wire'] } },
   motorworks: {
-    fam: 'metal', unskilled: 'operatives', keep: ['motorworks.coach_built_motorcars', 'motorworks.safety_bicycles'], v3: V('engines10,rubber5,oil5>automobiles30'),
+    fam: 'metal', unskilled: 'operatives', keep: ['motorworks.coach_built_motorcars'], v3: V('engines10,rubber5,oil5>automobiles30'),
     rename: { 'motorworks.coach_built_motorcars': 'Automobile production' }, needs: { 'motorworks.coach_built_motorcars': ['P-05'] },
-    techniques: [], alias: { 'motorworks.standard_parts_assembly': ['motorworks.coach_built_motorcars'], 'motorworks.standard_parts_line': ['motorworks.coach_built_motorcars'] },
+    techniques: [], alias: { 'motorworks.safety_bicycles': ['motorworks.coach_built_motorcars'], 'motorworks.standard_parts_assembly': ['motorworks.coach_built_motorcars'], 'motorworks.standard_parts_line': ['motorworks.coach_built_motorcars'] },
   },
   shipyard: {
     fam: 'metal', unskilled: 'operatives', keep: ['shipyard.wooden_sail'], v3: V('wood40,fabric20>clippers40'), rename: { 'shipyard.wooden_sail': 'Basic shipbuilding' },
@@ -244,7 +227,7 @@ export const SPEC = {
     alias: { 'shipyard.steel_hulls': ['shipyard.metal_shipbuilding'] },
   },
   // ---- transport, trade, housing, utilities: technique group only (the % techs became capacity or coal-for-steel steps)
-  wagonyard: { keep: ['wagonyard.horse_wagons'], techniques: [T('Sprung wagons', 'T-01', 1.4, 'tools', { id: 'wagonyard.sprung_wagons' }), T('Motor lorries', 'T-24', 1.4, 'lampoil', { id: 'wagonyard.motor_lorries', drop: ['grain'] })] },
+  wagonyard: { keep: ['wagonyard.horse_wagons'], techniques: [T('Sprung wagons', 'T-01', 1.4, 'tools', { id: 'wagonyard.sprung_wagons' }), T('Motor lorries', 'T-24', 1.4, 'oil', { id: 'wagonyard.motor_lorries', drop: ['grain'] })] },
   railway: {
     keep: ['railway.iron_rails'], v3: V('engines5,coal2>transportation20'), rename: { 'railway.iron_rails': 'Early trains' },
     techniques: [T('Steam trains', 'T-15', null, null, { id: 'railway.steel_rails', v3: V('engines5,coal5>transportation25') }), T('Electric trains', 'T-23', null, null, { id: 'railway.electric_trains', v3: V('engines5,electricity8>transportation35'), legacy: 'heavy_trains' })],
@@ -253,8 +236,8 @@ export const SPEC = {
   // port: ours. V3's port is government infrastructure (clippers > convoys); ours sells shipping, and V3's recipe loses money here
   port: {
     keep: ['port.sailing_quays'],
-    techniques: [T('Steam berths', 'T-07', 1.4, 'coal', { id: 'port.steam_berths' }), T('Steam cranes', 'T-12', 1.4, 'machinery', { id: 'port.steam_cranes' }),
-      T('Deep-water docks', ['T-09', 'P-04'], 1.4, 'electricity', { id: 'port.deep_water_docks', drop: ['coal'] }), T('Steel liners', 'T-22', 1.4, 'ships', { id: 'port.steel_liners_new', drop: ['timber'] })],
+    techniques: [T('Steam berths', 'T-07', 1.4, 'coal', { id: 'port.steam_berths' }), T('Steam cranes', 'T-12', 1.4, 'engines', { id: 'port.steam_cranes' }),
+      T('Deep-water docks', ['T-09', 'P-04'], 1.4, 'electricity', { id: 'port.deep_water_docks', drop: ['coal'] }), T('Steel liners', 'T-22', 1.4, 'steamers', { id: 'port.steel_liners_new', drop: ['timber'] })],
   },
   shops: {
     keep: ['shops.market_stalls_and_pedlars'],
@@ -262,9 +245,8 @@ export const SPEC = {
   },
   tenements: {
     keep: ['tenements.timber_rows'],
-    techniques: [T('Brick terraces', null, 1.4, 'coal', { id: 'tenements.brick_terraces' }), T('Model dwellings', 'S-HE5', 1.4, 'cement', { id: 'tenements.model_dwellings' })],
+    techniques: [T('Brick terraces', null, 1.4, 'coal', { id: 'tenements.brick_terraces' }), T('Model dwellings', 'S-HE5', 1.4, 'steel', { id: 'tenements.model_dwellings' })],
   },
-  gasworks: { keep: ['gasworks.coal_gas_retorts'], techniques: [T('Regenerative retorts', 'P-14', 1.4, 'machinery', { id: 'gasworks.regenerative_retorts' })] },
   powerstation: {
     keep: ['powerstation.coal_dynamos', 'powerstation.water_turbines_river_sites'], river: ['powerstation.water_turbines_river_sites'],
     fuel: ['powerstation.coal_dynamos', 'powerstation.water_turbines_river_sites'], v3: V('engines4,coal5,copper2>electricity25'),

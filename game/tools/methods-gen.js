@@ -8,7 +8,7 @@
 // TECH-REWORK s.3 give the numbers; balancing changes BANDS, not hundreds of numbers.
 //
 //   Labour saving: step n removes 20% of the technique-1 unskilled staff (cumulative: 20%, 40%, 60%) and adds ~1 mechanic
-//   per 10 removed. Its input bill (tools, machinery) is solved so that
+//   per 10 removed. Its input bill (tools, engines) is solved so that
 //        w* = dC / dL      (dC = inputs + the energy it burns + the mechanics' wages it adds, per week,
 //                           dL = unskilled workers removed by that step alone)
 //   equals band(n) x w0, w0 = W0 x the unskilled profession's wageMultiplier (W0 = farmhand 0.55 a week). So the step pays
@@ -57,20 +57,41 @@ const M2W = 12 / 52, W2M = 52 / 12;
 // quantities (common/production_methods). It becomes ours by value share: outputs = the base row's calibrated output x V3's
 // output-value ratio to the building's base recipe; input value = our output value x V3's input/output value ratio (V3 prices,
 // goods/00_goods.txt), split by each input's V3 value share and bought at our prices. Stand-ins for V3 goods we lack are V3G.
+// Our goods are Victoria 3's since 18 Dec 2026 (design/goods-needs.md): legacy rows (tools/methods-legacy.json, frozen) that name a
+// retired good take its Victoria 3 successor at equal base value (RETIRED_TO); rows of building types no longer in buildings.json drop.
 export const V3P = { grain: 20, fish: 20, wood: 20, fabric: 20, coal: 30, groceries: 30, clothes: 30, furniture: 30, paper: 30, meat: 30, liquor: 30,
   sugar: 30, fertilizer: 30, iron: 40, copper: 40, lead: 40, sulfur: 40, hardwood: 40, rubber: 40, oil: 40, glass: 40, tools: 40, tobacco: 40, dye: 40,
   silk: 40, steel: 50, explosives: 50, wine: 50, tea: 50, coffee: 50, engines: 60, porcelain: 70, gold: 100, clippers: 60, steamers: 70,
-  transportation: 30, merchant_marine: 50, electricity: 30, automobiles: 100, potatoes: 20, cotton: 20 };
-export const V3G = { wood: 'timber', hardwood: 'timber', fabric: 'cloth', engines: 'machinery', clippers: 'ships', steamers: 'ships', groceries: 'canned',
+  transportation: 30, merchant_marine: 50, electricity: 30, automobiles: 100, telephones: 70, luxury_furniture: 60 };
+export const V3G = { wood: 'timber', hardwood: 'timber',
   sulfur: 'sulphur', transportation: 'railfreight', merchant_marine: 'shipping', automobiles: 'autos', dye: 'sulphur', lead: 'copper' };
 export { V };
+/** retired good -> [successor, per legacy row id where it differs]; quantities convert at equal base value */
+export const RETIRED_TO = { machinery: 'engines', finefurniture: 'luxury_furniture', canned: 'groceries', appliances: 'telephones', cloth: 'fabric',
+  cotton: 'fabric', wool: 'fabric', potatoes: 'grain', lampoil: 'oil', cement: 'steel', ships: 'steamers' };
+const RETIRED_BY_ROW = { 'shipyard.wooden_sail': { ships: 'clippers' } };
+function toV3Goods(list, rowId, price) {
+  const out = [];
+  for (const x of list ?? []) {
+    const to = RETIRED_BY_ROW[rowId]?.[x.good] ?? RETIRED_TO[x.good];
+    const y = to ? { ...x, good: to, qty: r3(x.qty * price[x.good] / price[to]) } : x;
+    const hit = out.find((z) => z.good === y.good);
+    if (hit) hit.qty = r3(hit.qty + y.qty); else out.push({ ...y });
+  }
+  return out;
+}
 const val3 = (m) => Object.entries(m).reduce((a, [g, q]) => a + q * V3P[g], 0);
 const byOurs = (m) => { const r = {}; for (const [g, q] of Object.entries(m)) { const o = V3G[g] ?? g; r[o] = (r[o] ?? 0) + q * V3P[g]; } return r; };
 /** our inputs and outputs of V3 recipe `rec`, given the base row's outputs and the building's base V3 recipe */
 function fromV3(rec, base3, baseOuts, price) {
   for (const g of [...Object.keys(rec.in), ...Object.keys(rec.out)]) if (!(g in V3P)) throw new Error(`V3 price missing: ${g}`);
   const o3 = byOurs(rec.out), b3 = byOurs(base3.out);
-  const outputs = baseOuts.map((o) => (o3[o.good] != null && b3[o.good] ? { good: o.good, qty: r3(o.qty * o3[o.good] / b3[o.good]) } : { ...o }));
+  // our money per V3 money, from the base row's outputs that V3's base recipe makes; each output of rec at that rate (a good the
+  // base did not make, as steamers after clippers, comes in at its value share); outputs outside V3's base recipe stay as they are
+  const baseVal = baseOuts.filter((o) => b3[o.good] != null).reduce((a, o) => a + o.qty * price[o.good], 0);
+  const per = baseVal / Object.values(b3).reduce((a, v) => a + v, 0);
+  const outputs = [...Object.entries(o3).filter(([, v]) => v > 0).map(([g, v]) => ({ good: g, qty: r3(per * v / price[g]) })),
+    ...baseOuts.filter((o) => b3[o.good] == null && o3[o.good] == null).map((o) => ({ ...o }))];
   const ourVal = outputs.filter((o) => o3[o.good] != null).reduce((a, o) => a + o.qty * price[o.good], 0);
   const inVal = ourVal * val3(rec.in) / val3(rec.out), tin = val3(rec.in);
   const inputs = Object.entries(byOurs(rec.in)).map(([g, v]) => ({ good: g, qty: r3(inVal * v / tin / price[g]) }));
@@ -84,30 +105,30 @@ export const POWER = {
   agri: [MUSCLE,
     { id: 'horse', name: 'Horse teams', tech: null, good: 'grain', share: 0.14, equip: 'tools' },
     { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.14, equip: 'steel' },
-    { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', share: 0.14, equip: 'machinery' }],
+    { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', share: 0.14, equip: 'engines' }],
   works: [MUSCLE,
     { id: 'water', name: 'Water wheel', tech: 'P-27', good: null, qty: 0, equip: 'tools', equipQty: 4, river: true },
     { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.33, equip: 'steel' },
-    { id: 'electric', name: 'Electric motors', tech: 'P-06', good: 'electricity', share: 0.52, equip: 'machinery' }],
+    { id: 'electric', name: 'Electric motors', tech: 'P-06', good: 'electricity', share: 0.52, equip: 'engines' }],
   sea: [{ name: 'Sail and oar', default: true },
     { id: 'capstan', name: 'Steam capstan', tech: 'P-01', good: 'coal', share: 0.12, equip: 'steel' },
     { id: 'steam', name: 'Steam engine', tech: 'P-01', good: 'coal', share: 0.33, equip: 'steel' },
-    { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', share: 0.3, equip: 'machinery' }],
+    { id: 'oil', name: 'Oil engine', tech: 'P-05', good: 'oil', share: 0.3, equip: 'engines' }],
 };
 const NONE = { id: 'none', name: 'None', default: true };
 /** Labour families (TECH-REWORK s.4: one Works-branch tech per labour step per family): steps, their techs, the power step each needs. */
 export const FAM = {
-  farm: { power: 'agri', capital: { tools: 0.3, machinery: 0.7 }, labour: [NONE,
+  farm: { power: 'agri', capital: { tools: 0.3, engines: 0.7 }, labour: [NONE,
     { id: '1', name: 'Horse machinery', tech: 'P-37', needsPower: 1, capital: { tools: 1 } }, { id: '2', name: 'Steam threshing', tech: 'P-39', needsPower: 2 }, { id: '3', name: 'Tractors', tech: 'P-42', needsPower: 3 }] },
-  plant: { power: 'agri', capital: { tools: 0.3, machinery: 0.7 }, labour: [NONE,
+  plant: { power: 'agri', capital: { tools: 0.3, engines: 0.7 }, labour: [NONE,
     { id: '1', name: 'Tramways and presses', tech: 'P-59', needsPower: 1, capital: { tools: 1 } }, { id: '2', name: 'Steam ploughs and centrifuges', tech: 'P-60', needsPower: 2 }, { id: '3', name: 'Motor cultivation', tech: 'P-61', needsPower: 3 }] },
-  mines: { power: 'works', capital: { tools: 0.4, machinery: 0.6 }, labour: [NONE,
+  mines: { power: 'works', capital: { tools: 0.4, engines: 0.6 }, labour: [NONE,
     { id: '1', name: 'Rock drills and tramways', tech: 'P-56', needsPower: 0 }, { id: '2', name: 'Compressed-air drills', tech: 'P-57', needsPower: 2 }, { id: '3', name: 'Electric haulage and cutters', tech: 'P-58', needsPower: 3 }] },
-  textile: { power: 'works', capital: { tools: 0.2, machinery: 0.8 }, labour: [NONE,
+  textile: { power: 'works', capital: { tools: 0.2, engines: 0.8 }, labour: [NONE,
     { id: '1', name: 'Self-acting mules', tech: 'P-30', needsPower: 0 }, { id: '2', name: 'Automatic looms', tech: 'P-48', needsPower: 2 }, { id: '3', name: 'Continuous-process mills', tech: 'P-49', needsPower: 3 }] },
-  metal: { power: 'works', capital: { tools: 0.2, machinery: 0.8 }, labour: [NONE,
+  metal: { power: 'works', capital: { tools: 0.2, engines: 0.8 }, labour: [NONE,
     { id: '1', name: 'Overhead cranes and tipplers', tech: 'P-50', needsPower: 0 }, { id: '2', name: 'Mechanical handling lines', tech: 'P-51', needsPower: 2 }, { id: '3', name: 'Assembly lines', tech: 'P-52', needsPower: 3 }] },
-  food: { power: 'works', capital: { tools: 0.3, machinery: 0.7 }, labour: [NONE,
+  food: { power: 'works', capital: { tools: 0.3, engines: 0.7 }, labour: [NONE,
     { id: '1', name: 'Filling and bottling machines', tech: 'P-53', needsPower: 0 }, { id: '2', name: 'Continuous cookers', tech: 'P-54', needsPower: 2 }, { id: '3', name: 'Automatic canning lines', tech: 'P-55', needsPower: 3 }] },
 };
 
@@ -120,7 +141,8 @@ const scaleStaff = (list) => (list ?? []).map((x) => (x.profession === 'cottager
 const asList = (t) => (t == null ? [] : Array.isArray(t) ? t : [t]);
 
 export function build({ legacy = read('tools/methods-legacy.json'), goods = read('data/tables/goods.json'), services = read('data/tables/services.json'),
-  profs = read('data/tables/professions.json'), techs = read('data/tables/techs.json'), spec = SPEC } = {}) {
+  profs = read('data/tables/professions.json'), techs = read('data/tables/techs.json'), spec = SPEC, buildings = read('data/tables/buildings.json') } = {}) {
+  const types = new Set(buildings.rows.map((r) => r.id));
   const price = Object.fromEntries([...goods.rows, ...services.rows].map((g) => [g.id, g.basePrice ?? 0]));
   const mult = Object.fromEntries(profs.rows.map((p) => [p.id, p.wageMultiplier ?? 0]));
   const techName = Object.fromEntries(techs.rows.map((t) => [t.id, t.name]));
@@ -144,6 +166,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     const t0 = lr.find((r) => r.id === spec[b]?.keep?.[0]) ?? lr[0];
     if (t0) capRatioOf[b] = t0.profit / t0.return;
   }
+  legacy = { ...legacy, rows: legacy.rows.filter((r) => types.has(r.building)).map((r) => ({ ...r, inputs: toV3Goods(r.inputs, r.id, price), outputs: toV3Goods(r.outputs, r.id, price) })) };
   legacy = { ...legacy, rows: legacy.rows.map((r) => {
     const raw = RAW_BUILDINGS.includes(r.building), cap = raw ? capRatioOf[r.building] : r.return ? r.profit / r.return : 0;
     const n = { ...r, staff: scaleStaff(r.staff), outputs: raw ? r.outputs.map((o) => ({ ...o, qty: r3(o.qty * RAW_OUTPUT) })) : r.outputs };
@@ -167,7 +190,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
     let order = 0;
     const tech = [];                                                    // technique rows of this building, in order
     const kept = (k) => {
-      const r = { ...legacyRows.find((x) => x.id === k), group: 'technique', ...((S.river ?? []).includes(k) ? { river: true } : {}), ...((S.fuel ?? []).includes(k) ? { fuel: true } : {}) };
+      const r = { ...legacyRows.find((x) => x.id === k), ...(S.keepAs?.[k] ? { id: S.keepAs[k] } : {}), group: 'technique', ...((S.river ?? []).includes(k) ? { river: true } : {}), ...((S.fuel ?? []).includes(k) ? { fuel: true } : {}) };
       const rec = k === t1.id ? S.v3 : S.v3keep?.[k];                 // Victoria 3 recipe of a kept row: its inputs by value share
       if (rec) { Object.assign(r, fromV3(rec, rec, r.outputs, price)); r.v3 = rec.text; r.source = 'tools/methods-gen.js'; }
       if (S.rename?.[k]) r.name = S.rename[k];
@@ -190,7 +213,7 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       return { inputs: P.good ? [{ good: P.good, qty }] : [],
         equipment: [{ good: P.equip, qty: r3(P.equipQty ?? (P.good ? qty * price[P.good] * EQUIP_MONTHS / price[P.equip] : 2)) }] };
     };
-    const retained = new Set(tech.map((r) => r.id));
+    const retained = new Set([...tech.map((r) => r.id), ...S.keep]);
     const gated = [];                                                   // [technique spec, id]
     let prev = tech[0];
     for (const T of S.techniques) {
@@ -286,9 +309,11 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
         delta: { inputs: [], outputs: [], staff: [] }, equipment: [],
       };
       if (!Sc.default && Sc.v3) {                                       // Victoria 3: the delta's own output share and input/output value ratio
-        const dq = r3(Q1 * Sc.v3.out[Sc.v3.good] / Sc.v3.base), spend = dq * price[mainG] * val3(Sc.v3.in) / (Sc.v3.out[Sc.v3.good] * V3P[Sc.v3.good]);
+        // k = our money per V3 money at technique 1 (its main output against V3's base quantity of it); every output of the
+        // delta (another good, or less of the main one: farm potatoes, food-industry canning) and its inputs at that rate
+        const k = Q1 * price[mainG] / (Sc.v3.base * V3P[mainG]), spend = k * val3(Sc.v3.in);
         const ins = byOurs(Sc.v3.in), tin = val3(Sc.v3.in);
-        row.delta.outputs = [{ good: mainG, qty: dq }];
+        row.delta.outputs = Object.entries(byOurs(Sc.v3.out)).map(([g, v]) => ({ good: g, qty: r3(k * v / price[g]) }));
         row.delta.inputs = Object.entries(ins).map(([g, v]) => ({ good: g, qty: r3(spend * v / tin / price[g]) }));
         row.v3 = Sc.v3.text;
       } else if (!Sc.default) {
@@ -353,12 +378,12 @@ export function write(out) {
 }
 
 // Subsistence farming (peasant plots; no building row; core/labour/plots.js cottageOf reads this row): the cottage-industry secondary
-// method. Wool in, cloth out, per 100 Cottagers a month: 0.05 cloth a hand a month, one tenth of a PI a week at base prices, the
-// scale the subsistence tables of the start already carry (DEP.CASH_PI); a mill makes 1.5 to 3 a hand. It pays while cloth is
-// dear against wool and peasant time is cheap, and loses to the mill once cloth falls (the taper). No rule ends it.
+// method. Fabric with no inputs, as Victoria 3's subsistence farms (common/production_methods/12_subsistence.txt goods_output_fabric_add),
+// per 100 Cottagers a month: one tenth of a PI a week at base prices, the scale the subsistence tables of the start already carry
+// (DEP.CASH_PI). It pays while fabric is dear and peasant time is cheap. No rule ends it. (Wool spinning retired 18 Dec 2026.)
 export const COTTAGE = [
   { id: 'plots.secondary.none', name: 'None', building: 'plots', group: 'secondary', step: 0, order: 0, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, delta: { inputs: [], outputs: [], staff: [] }, equipment: [] },
-  { id: 'plots.secondary.cottage_spinning', name: 'Home spinning and hand weaving', building: 'plots', group: 'secondary', step: 1, order: 1, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, engine: 'plots', delta: { inputs: [{ good: 'wool', qty: 4.5 }], outputs: [{ good: 'cloth', qty: 5.3 }], staff: [{ profession: 'cottagers', qty: 100 }] }, equipment: [] },
+  { id: 'plots.secondary.cottage_spinning', name: 'Cottage industry', building: 'plots', group: 'secondary', step: 1, order: 1, source: 'tools/methods-gen.js', needs: [], needsText: 'start', start: true, openTech: false, engine: 'plots', delta: { inputs: [], outputs: [{ good: 'fabric', qty: 5.3 }], staff: [{ profession: 'cottagers', qty: 100 }] }, equipment: [] },
 ];
 
 // Construction sector (specs/CONSTRUCTION-SECTOR.md s.3): the site-power group. outMult multiplies the level's output (and the
