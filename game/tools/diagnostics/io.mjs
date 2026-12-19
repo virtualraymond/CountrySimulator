@@ -10,6 +10,7 @@ export const digest = data => createHash('sha256').update(data).digest('hex');
 export function optionsFor(name) {
   const filters='nation state good building week';
   const accepted={
+    inspect:'nation state population building report from to metric',
     observe:'profile scenario seed good state nation building',
     compare:filters+' metric',convergence:filters+' dataset metric target tolerance',
     explain:filters+' dataset','forecast-audit':filters+' dataset window',
@@ -17,7 +18,7 @@ export function optionsFor(name) {
   }[name];
   if(accepted==null)throw Error('Unknown command '+name);
   const options = {};
-  for (const key of ['help','full','json',...(name==='stress'?['all','all-fixtures']:name==='invariants'?['all']:[])]) options[key]={type:'boolean'};
+  for (const key of ['help','full','json',...(['inspect','v3-reference'].includes(name)?['compact']:[]),...(name==='stress'?['all','all-fixtures']:name==='invariants'?['all']:[])]) options[key]={type:'boolean'};
   for (const key of (accepted+' limit').split(' ')) options[key]={type:'string'};
   return options;
 }
