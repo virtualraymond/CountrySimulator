@@ -8,13 +8,19 @@
 //   menuFor(hit, env) -> { title, icon, items: [{ label, icon, act, off? }] }   pure, tested (tests/ui-ctxmenu.test.js)
 //   act: { open: [screen, args] } | { pin: explainId } | { why: ref } | { watch: w } | { back: true } | { close: true }
 //   a good's menu follows Victoria 3's goods menu: actions, then its Tariffs (an import and an export strip, { tariff: dir, good }),
-//   then Produced in / Consumed in: each building type with your levels (+ levels coming), which opens that type.
+//   then Produced in / Consumed in: "Expand <type>" builds one level at once in the best state (as every Build button,
+//   ui/kit/directbuild.js), and its count (your levels + levels coming) opens them. Pin / Unpin follows the Outliner;
+//   Add / Remove Consumption Tax sets the good's consumption duty (set_duty, dutiable goods only).
+//   env.watched(w) -> bool (optional) says whether a watch is in the Outliner now.
 //   installCtxMenu(ctx)                                                         browser only; returns uninstall()
 import { esc } from './html.js';
 import { icon } from './icons.js';
 import { usesRows } from '../screens/gmodel.js';
 import { siteModel } from '../screens/bmodel.js';
 import { tariffModel, levelControlHtml, LEVEL_STEPS } from '../screens/trade.js';
+import { isWatched, unwatch } from '../screens/watch.js';
+import { buildOne } from './directbuild.js';
+import { DUTY_GOODS, RATE, TAX } from '../../core/fiscal/consts.js';
 
 const nameIn = (tables, table, id) => tables?.[table]?.rows?.find((r) => r.id === id)?.name ?? null;
 const words = (id) => String(id ?? '').replace(/[_.-]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
@@ -72,11 +78,32 @@ export function goodTypes(good, env, role) {
     const t = by.get(s.type);
     if (t && String(s.methodId ?? '').split('+').some((p) => via.has(p))) { t.levels += s.levels || 0; t.coming += s.pending || 0; }
   }
+  const techName = (t) => nameIn(tables, 'techs', t) ?? words(t);
+  for (const r of rows) { const t = by.get(r.building); if (r.role === role && t?.locked && !t.needs) t.needs = r.needs.map(techName); }
   return [...by.values()].sort((a, b) => Number(a.locked) - Number(b.locked) || (b.levels + b.coming) - (a.levels + a.coming) || a.name.localeCompare(b.name));
 }
 
-const typeRow = (t) => ({ label: t.name, icon: 'building', count: `${t.levels}${t.coming ? `+${t.coming}` : ''}`, dim: t.locked || (!t.levels && !t.coming),
-  act: { open: [t.levels > 0 ? 'building' : 'planner', { type: t.type }] }, ...(t.locked ? { tip: 'Locked: Construction names the technology it waits on' } : {}) });
+// Victoria 3's row: "Expand <type>" (builds one level now) and, on the right, your levels + levels coming, which open them.
+const typeRow = (t) => ({ label: `Expand ${t.name}`, icon: 'crane', type: t.type, name: t.name, count: `${t.levels}${t.coming ? `+${t.coming}` : ''}`,
+  dim: !t.locked && !t.levels && !t.coming, act: { build: t.type },
+  countAct: { open: [t.levels + t.coming > 0 ? 'building' : 'planner', { type: t.type }] },
+  countTip: t.levels + t.coming > 0 ? `Your ${t.name}: ${t.levels} levels${t.coming ? `, ${t.coming} queued or under construction` : ''}. Open them` : `You have no ${t.name}: open Construction`,
+  ...(t.locked ? { off: `needs ${(t.needs ?? []).join(', ') || 'a technology'}` } : {}) });
+
+/** dutyItem(good, gName, env) -> Add / Remove Consumption Tax: the good's consumption duty (core/fiscal set_duty). */
+function dutyItem(good, gName, env) {
+  const A = env.store?.snap?.arrays ?? {}, ids = env.store?.static?.ids?.goods ?? [], g = ids.indexOf(good), me = env.me ?? 0;
+  if (!DUTY_GOODS.includes(good)) {
+    return it('Add Consumption Tax', 'tax', null, 'not dutiable');
+  }
+  const rate = A.dutyRate?.[me * ids.length + g] ?? 0, on = A.taxOn?.[me * 5 + TAX.DUTY] === 1, open = A.taxOpen ? A.taxOpen[me * 5 + TAX.DUTY] === 1 : true;
+  if (!open) return it('Add Consumption Tax', 'tax', null, 'locked: needs a technology');
+  const pctOf = (r) => `${Math.round(r * 100)}%`;
+  if (rate > 0) return { ...it(`Remove Consumption Tax (${pctOf(rate)})`, 'tax', { duty: { good, rate: RATE.DUTY_MIN } }),
+    tip: on ? `Ends the ${pctOf(rate)} duty on ${gName} that households pay` : `Consumption duties are switched off in Money → Budget; this clears the ${pctOf(rate)} rate set on ${gName}` };
+  return { ...it(`Add Consumption Tax (${pctOf(RATE.DUTY_START)})`, 'tax', { duty: { good, rate: RATE.DUTY_START } }),
+    tip: `A ${pctOf(RATE.DUTY_START)} duty on what households spend on ${gName}${on ? '' : '. Consumption duties are switched off: switch them on in Money → Budget for it to be collected'}` };
+}
 
 function goodItems(good, state, env) {
   const F = facts(env), T = env.tables, gName = nameIn(T, 'goods', good) ?? words(good);
@@ -86,7 +113,10 @@ function goodItems(good, state, env) {
   const tariffs = env.store?.lists?.tariffs && (env.store?.static?.ids?.goods ?? []).includes(good) && !(env.store?.static?.ids?.services ?? []).includes(good);
   return { title: nat ? `${gName} in the ${nat} market` : gName, icon: `g-${good}`, items: [
     it(`Information${state ? ` in ${atName}` : ''}`, 'info', { open: ['good', state ? { good, state } : { good }] }),
-    at ? it(`Pin its price in ${atName} to the Outliner`, 'pin', { watch: { kind: 'price', good, state: at } }) : null,
+    at ? (env.watched?.({ kind: 'price', good, state: at })
+      ? it('Unpin from Outliner', 'pin', { unwatch: { kind: 'price', good, state: at } })
+      : it('Pin to Outliner', 'pin', { watch: { kind: 'price', good, state: at } })) : null,
+    dutyItem(good, gName, env),
     it('Prices on the map', 'map', { open: ['map', { overlay: 'prices', good }] }),
     it('Routes carrying it', 'wagon', { open: ['trade', { tab: 'routes', good }] }),
     it('Guarantee supply or ban exports', 'shield', { open: ['trade', { tab: 'overrides', good }] }),
@@ -192,7 +222,7 @@ export function menuFor(hit, env) {
   // one menu: the first section's title heads it; later sections follow a rule; the same act appears once
   const seen = new Set(), items = [];
   secs.forEach((s, k) => {
-    const fresh = s.items.filter((x) => { if (x.sep || x.tariff) return true; const key = stable(x.act ?? x.label); if (seen.has(key)) return false; seen.add(key); return true; });
+    const fresh = s.items.filter((x) => { if (x.sep || x.tariff || x.count != null) return true; const key = stable(x.act ?? x.label); if (seen.has(key)) return false; seen.add(key); return true; });
     if (!fresh.some((x) => !x.sep)) return;
     if (k > 0 && items.length) items.push({ sep: true, title: s.title ?? null });
     items.push(...fresh);
@@ -218,6 +248,8 @@ const CSS = `
 .cm .tl-st i { font-size: 10px; font-style: normal; } .cm .tl-st.on { opacity: 1; border-color: var(--gold-hi, var(--gold)); box-shadow: inset 0 0 0 1px var(--gold); font-weight: 700; }
 .cm .tl-st.tn-pos { color: var(--pos); } .cm .tl-st.tn-warn { color: var(--warn, #d9a441); } .cm .tl-st.tn-neg { color: var(--neg); } .cm .tl-st:disabled { opacity: .25; }
 .cm .tl-lk, .cm .tl-net { font-size: 11.5px; margin-left: 4px; } .cm .tl-net.tn-pos { color: var(--pos); } .cm .tl-net.tn-neg { color: var(--neg); }
+.cm .cm-x { display: flex; align-items: stretch; gap: 2px; } .cm .cm-x > button:first-child { flex: 1; min-width: 0; }
+.cm .cm-x > button.cm-n { margin: 0; padding: 4px 8px; font-weight: 600; text-decoration: underline; min-width: 44px; justify-content: flex-end; }
 .cm .cm-note { font-size: 11.5px; color: var(--dim); padding: 2px 8px 4px; max-width: 360px; }
 .cm hr { border: none; border-top: 1px solid var(--line); margin: 3px 2px; }
 .cm .cm-h { font-size: 11.5px; color: var(--dim); padding: 1px 8px; }`;
@@ -236,8 +268,9 @@ export function linkOf(el) {
 export function installCtxMenu(ctx) {
   if (typeof document === 'undefined') return () => {};
   if (!document.getElementById('cm-css')) { const s = document.createElement('style'); s.id = 'cm-css'; s.textContent = CSS; document.head.append(s); }
-  let box = null, acts = [], shown = null, note = '';
-  const close = () => { box?.remove(); box = null; acts = []; shown = null; note = ''; };
+  let box = null, acts = [], acts2 = [], shown = null, note = '', hit0 = null;
+  const close = () => { box?.remove(); box = null; acts = []; acts2 = []; shown = null; note = ''; hit0 = null; };
+  const envOf = () => ({ tables: ctx.tables, store: ctx.store, me: ctx.me, watched: (w) => { try { return isWatched(w); } catch { return false; } } });
   const tariffRow = (x) => {   // one tariff strip of the good: the trade screen's seven-step control (ui/screens/trade.js)
     const m = tariffModel(ctx.store, ctx.tables, ctx.me), row = m?.goods.find((g) => g.gid === x.good);
     if (!row) return '';
@@ -245,13 +278,18 @@ export function installCtxMenu(ctx) {
     return `<div class="cm-tl"><span title="${imp ? 'Imports into your market' : 'Exports out of your market'}">${icon(imp ? 'crate' : 'ship', { size: 14 })}${imp ? 'Imports' : 'Exports'}</span>${levelControlHtml(m, row, x.tariff)}</div>`;
   };
   const render = (m) => {
-    acts = [];
+    acts = []; acts2 = [];
     box.className = `cm${m.items.some((x) => x.tariff || x.count != null) ? ' cm-wide' : ''}`;
     box.innerHTML = (m.title ? `<b>${m.icon ? icon(m.icon, { size: 16 }) : ''}${esc(m.title)}</b>` : '')
       + m.items.map((x, i) => {
         if (x.sep) return `<hr>${x.title ? `<span class="cm-h">${esc(x.title)}</span>` : ''}`;
         if (x.tariff) return tariffRow(x);
         acts[i] = x.act;
+        if (x.countAct) {   // an Expand row: the action on the left, the count (a link to the levels) on the right
+          acts2[i] = x.countAct;
+          return `<div class="cm-x"><button type="button" role="menuitem" data-cm="${i}"${x.dim ? ' class="cm-dim"' : ''}${x.off ? ' disabled' : ''} title="${esc(x.off ? `${x.label}: ${x.off}` : `Build one level of ${x.name} now, in the best state for it`)}">${icon(x.icon, { size: 15 })}${esc(x.label)}${x.off ? `<small>${esc(x.off)}</small>` : ''}</button>`
+            + `<button type="button" role="menuitem" class="cm-n" data-cm2="${i}" title="${esc(x.countTip ?? '')}">${esc(x.count)}</button></div>`;
+        }
         const tip = x.off ?? x.tip ?? null;
         return `<button type="button" role="menuitem" data-cm="${i}"${x.dim ? ' class="cm-dim"' : ''}${x.off ? ' disabled' : ''}${tip ? ` title="${esc(tip)}"` : ''}>${icon(x.icon, { size: 15 })}${esc(x.label)}`
           + `${x.count != null ? `<b class="cm-n">${esc(x.count)}</b>` : ''}${x.off ? `<small>${esc(x.off)}</small>` : ''}</button>`;
@@ -263,6 +301,7 @@ export function installCtxMenu(ctx) {
     else if (act.why) ctx.why(act.why);
     else if (act.back) ctx.back?.();
     else if (act.close) ctx.close?.();
+    else if (act.unwatch) unwatch(act.unwatch);
     else if (act.watch) {   // the Outliner listens for [data-watch] clicks page-wide (ui/screens/watch.js)
       const b = document.createElement('button'); b.hidden = true; b.dataset.watch = JSON.stringify(act.watch);
       document.body.append(b); b.click(); b.remove();
@@ -278,7 +317,8 @@ export function installCtxMenu(ctx) {
     const hit = { ...linkOf(t.closest?.('[data-open], [data-good]')),
       explain: x?.dataset.explain ?? null, why: w?.dataset.why ?? null, inPanel: !!t.closest?.('#panel'), canBack: !!ctx.canBack?.(),
     };
-    const m = menuFor(hit, { tables: ctx.tables, store: ctx.store, me: ctx.me });
+    hit0 = hit;
+    const m = menuFor(hit, envOf());
     if (!m.items.length) return;
     box = document.createElement('div');
     box.setAttribute('role', 'menu');
@@ -302,9 +342,29 @@ export function installCtxMenu(ctx) {
       render(shown);
       return;
     }
+    const c2 = e.target.closest?.('[data-cm2]');
+    if (c2) { const act = acts2[Number(c2.dataset.cm2)]; close(); if (act) run(act); return; }
     const b = e.target.closest?.('[data-cm]');
     if (!b || b.disabled) return;
     const act = acts[Number(b.dataset.cm)];
+    if (act?.build) {   // Expand: order one level now and keep the menu open with the result
+      b.disabled = true;
+      buildOne(ctx, act.build).then((r) => {
+        if (!box) return;
+        const nm = nameIn(ctx.tables, 'buildings', act.build) ?? words(act.build);
+        note = r.ok ? `Ordered: one level of ${nm} in ${nameIn(ctx.tables, 'states', r.state) ?? r.state}. It shows as +1 once the week runs.` : `${nm}: ${r.why ?? 'cannot be built now'}`;
+        render(shown);
+      }, () => { if (box) { note = 'The order could not be sent.'; render(shown); } });
+      return;
+    }
+    if (act?.duty || act?.unwatch || act?.watch) {   // Consumption tax and Pin / Unpin: done here, the menu redraws to show the new state
+      if (act.duty) { ctx.send({ kind: 'set_duty', args: act.duty }); note = `Submitted: consumption tax ${act.duty.rate > 0 ? `of ${Math.round(act.duty.rate * 100)}%` : 'removed'}. It applies when the next week runs.`; }
+      else run(act);
+      shown = menuFor(hit0, envOf());
+      if (act.duty) shown.items = shown.items.map((x) => (x.act?.duty ? { ...x, off: 'submitted' } : x));
+      render(shown);
+      return;
+    }
     close();
     if (act) run(act);
   };

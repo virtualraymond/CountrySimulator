@@ -118,15 +118,30 @@ test('a good, as Victoria 3: Information, Outliner, its two tariff strips, then 
   assert.equal(m.title, 'Grain in the Varenia market');
   assert.equal(m.items[0].label, 'Information');
   assert.ok(has(m, { watch: { kind: 'price', good: 'grain', state: 'S1' } }));
+  assert.equal(label(m, { watch: { kind: 'price', good: 'grain', state: 'S1' } }), 'Pin to Outliner');
+  // pinned already: the same line unpins
+  const pinned = menuFor({ open: 'good', args: { good: 'grain' } }, { ...e, watched: (w) => w.good === 'grain' });
+  assert.equal(label(pinned, { unwatch: { kind: 'price', good: 'grain', state: 'S1' } }), 'Unpin from Outliner');
+  // grain carries no consumption duty: the line is there, greyed with the reason
+  assert.equal(m.items.find((x) => x.label === 'Add Consumption Tax')?.off, 'not dutiable');
   const heads = m.items.filter((x) => x.sep).map((x) => x.title);
   assert.deepEqual(heads, ['Tariffs', 'Produced in', 'Consumed in']);
   assert.deepEqual(m.items.filter((x) => x.tariff).map((x) => x.tariff), ['import', 'export']);
-  const farm = m.items.find((x) => x.label === 'Grain farm'), mill = m.items.find((x) => x.label === 'Food industries'), brew = m.items.find((x) => x.label === 'Brewery');
-  assert.equal(farm.count, '4'); assert.deepEqual(farm.act, { open: ['building', { type: 'farm' }] });
+  const farm = m.items.find((x) => x.label === 'Expand Grain farm'), mill = m.items.find((x) => x.label === 'Expand Food industries'), brew = m.items.find((x) => x.label === 'Expand Brewery');
+  // Expand builds one level now; the count opens your levels (Construction when you have none)
+  assert.equal(farm.count, '4'); assert.deepEqual(farm.act, { build: 'farm' }); assert.deepEqual(farm.countAct, { open: ['building', { type: 'farm' }] });
   assert.equal(mill.count, '2');
-  // none built and locked: dimmed, opens Construction (which names the technology it waits on)
-  assert.equal(brew.count, '0'); assert.ok(brew.dim); assert.deepEqual(brew.act, { open: ['planner', { type: 'brew' }] });
+  assert.equal(brew.count, '0'); assert.match(brew.off, /^needs /); assert.deepEqual(brew.countAct, { open: ['planner', { type: 'brew' }] });
   assert.ok(m.items.indexOf(mill) < m.items.indexOf(brew), 'open types before locked ones');
+});
+
+test('a dutiable good: Add Consumption Tax at the start rate, Remove when one is set', () => {
+  const st = (rate) => ({ ...env, tables: { ...env.tables, goods: { rows: [{ id: 'tea', name: 'Tea' }] } },
+    store: { ...env.store, static: { ...env.store.static, ids: { ...env.store.static.ids, goods: ['tea'] } }, snap: { arrays: { dutyRate: [rate], taxOn: [1, 1, 1, 0, 0], taxOpen: [1, 1, 1, 1, 1] } } } });
+  const add = menuFor({ open: 'good', args: { good: 'tea' } }, st(0)).items.find((x) => x.act?.duty);
+  assert.equal(add.label, 'Add Consumption Tax (10%)'); assert.deepEqual(add.act, { duty: { good: 'tea', rate: 0.1 } });
+  const rem = menuFor({ open: 'good', args: { good: 'tea' } }, st(0.15)).items.find((x) => x.act?.duty);
+  assert.equal(rem.label, 'Remove Consumption Tax (15%)'); assert.deepEqual(rem.act, { duty: { good: 'tea', rate: 0 } });
 });
 
 test('a right-click anywhere on a goods row reads as the good, not only on its name (Raymond, 18 Dec 2026)', () => {

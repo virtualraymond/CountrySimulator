@@ -145,6 +145,14 @@ const key = () => `${KEY}:${C?.meId ?? C?.me ?? 0}`;
 let loadedKey = null;
 function load() { loadedKey = key(); try { list = JSON.parse(globalThis.localStorage?.getItem(loadedKey) ?? '[]') ?? []; } catch { list = []; } }
 function save() { try { globalThis.localStorage?.setItem(key(), JSON.stringify(list)); } catch { /* private mode */ } }
+/** isWatched(w) -> whether the Outliner holds this watch now; unwatch(w) takes it out (the right-click menu's Pin / Unpin, ui/kit/ctxmenu.js). */
+export function isWatched(w) { if (C && key() !== loadedKey) load(); return list.some((x) => sameWatch(x, w)); }
+export function unwatch(w) {
+  if (C && key() !== loadedKey) load();
+  const before = list.length; list = list.filter((x) => !sameWatch(x, w));
+  if (list.length === before) return false;
+  openRow = -1; save(); draw(); return true;
+}
 
 function env(snap) { return { snap: snap ?? C.store.snap, store: C.store, tables: C.tables, me: C.me }; }
 
