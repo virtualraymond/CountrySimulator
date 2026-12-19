@@ -149,7 +149,6 @@ const glyph = (dir) => !dir ? icon('cross', { size: 13 })
   : dir === 'top' || dir === 'bottom' ? `<span class="wk-end ${dir}">${icon(ARROW[dir], { size: 12 })}</span>` : icon(ARROW[dir], { size: 13 });   // arrow to a bar
 const ctl = (data, k, dir, title, dis) => `<button type="button" data-${data}="${k}"${dir ? ` data-dir="${dir}"` : ''} title="${esc(title)}"${dis ? ' disabled' : ''}>${glyph(dir)}</button>`;
 const PAGE = 10;   // rows a page (Victoria 3 pages its queues: Previous page, Page n/m, Next page)
-const PRIV_TIP = 'Private construction\nThis queue item is funded by private owners and cannot be cancelled or reprioritized.';
 const SITE_TIP = 'Already under construction: it keeps its place at the top of the queue.';
 
 /** item(...) -> one Victoria 3 queue row: place, building icon, a progress bar
@@ -180,7 +179,7 @@ function siteRow(tables, s, n, busy, e = null) {
   const cls = `${s.public ? 'gov' : 'priv'}${stall ? ' stall' : s.waiting ? ' wait' : s.cp && s.cp.got < s.cp.rate - 0.05 ? ' slow' : ''}`;
   const ctls = s.public
     ? `${['top', 'up', 'down', 'bottom'].map((d) => ctl('qmove-site', 0, d, SITE_TIP, true)).join('')}${siteCancelButton(s, busy, true)}`
-    : `<span class="wk-own" title="${esc(PRIV_TIP)}">${icon('money', { size: 18 })}</span>`;
+    : '';
   return item(n, s.type, s.state, tables, f, cls, (s.to != null ? `${esc(typeName(tables, s.type))} ${esc(stateName(tables, s.state))} to ${esc(stateName(tables, s.to))}` : inState(tables, s.type, s.state)) + levels, right, tip, ctls, lv);
 }
 
@@ -297,7 +296,6 @@ const CSS = `
 .wk-end { display: grid; place-items: center; padding: 0 1px } .wk-end.top { border-top: 2px solid currentColor } .wk-end.bottom { border-bottom: 2px solid currentColor }
 .wk-pg { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 12.5px } .wk-pg small { color: var(--dim) }
 .wk-pg button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0 } .wk-fl { display: grid; transform: scaleX(-1) }
-.wk-own { display: grid; place-items: center; width: 24px; height: 28px; color: var(--pos); cursor: help }
 .wk-empty { padding: 14px; text-align: center; color: var(--dim); background: #00000028; border: 1px dashed var(--line) }
 .wk-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px }
 .wk-foot > span { display: inline-flex; align-items: center; gap: 10px } .wk-auto { display: inline-flex; align-items: center; gap: 5px; cursor: pointer }
