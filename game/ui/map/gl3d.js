@@ -1,14 +1,14 @@
 // Painted paper map renderer (raw WebGL2, no libraries). Browser only.
 // A flat sheet seen straight down, drawn like an old printed map (Raymond, 18 Dec 2026: no 3D terrain, V3's
 // political map mode made artistic): pale paper, flat watercolour nations with a deeper rim, a grey-blue coastal
-// shadow, compass lines on the sea and small painted mountains where the v1 terrain (ui/map/terrain.js hg) is high.
+// shadow, compass lines on the sea and painted mountain ranges (layers.js) where the v1 terrain (ui/map/terrain.js hg) is high.
 // Political / overlay wash from a state-id texture + a 64-entry palette (an overlay change uploads 2 x 64 texels),
 // border + river lines and painted names from two canvas textures, hover from a uniform.
 //
 //   createGlobe(canvas, { W, H, hg, sid, land, bdist, coast }) -> globe | null (no WebGL2); coast: per px distance to the coast
 //   globe.setPalette(colours Uint8Array(64*4), flags Uint8Array(64*4))   flags: r = pattern (1 hatch, 2 dots)
 //   globe.setNationField(Float32Array W*H)   distance to another nation's land (cap 8): white national borders
-//   globe.setLines(canvas) / globe.setLabels(canvas)   (any size covering the W x H map)
+//   globe.setLines(canvas) / globe.setLabels(canvas) / globe.setMountains(canvas)   (any size covering the W x H map)
 //   globe.setHover(s) · globe.setSelected(s) · globe.setStyle({ wash, paint, glow, natLab, stateLab, dark, labLight })
 //     paint 1 = political watercolour, 0 = data map colours as given
 //   globe.cam { tx, tz, zoom 0..1 } · globe.zoomFor({ x0, y0, x1, y1 }) -> zoom that frames that box
@@ -99,7 +99,7 @@ void main(){
 const FS = `#version 300 es
 precision highp float; precision highp usampler2D;
 in vec3 vW; out vec4 o;
-uniform sampler2D tD, tLines, tLab, tPal; uniform usampler2D tId;
+uniform sampler2D tD, tLines, tLab, tPal, tMtn; uniform usampler2D tId;
 uniform vec3 uEye; uniform vec2 uVp; uniform float uTime, uWash, uPaint, uGlow, uNatLab, uStateLab, uDist, uDark, uLabLight; uniform int uHover, uSel;
 ${NOISE}
 float lum(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
@@ -113,14 +113,6 @@ vec4 washAt(vec2 p){ vec2 t = p - .5; ivec2 i = ivec2(floor(t)); vec2 f = fract(
   if (ws < 1e-4) return vec4(0);
   vec4 c = (c0 * w0 + c1 * w1 + c2 * w2 + c3 * w3) / ws;
   return c.a > .001 ? vec4(c.rgb / c.a, c.a) : vec4(0); }
-// one sketched peak (q: peak space, y down, foot at .45): x coverage, y 1 on the shadow side, z outline
-vec3 peak(vec2 q, float lean, float fq){
-  float hw = (q.y + .62) * .74;
-  float cov = smoothstep(-fq, fq, hw - abs(q.x)) * step(-.62, q.y) * (1. - smoothstep(.05, .45, q.y));
-  float side = smoothstep(-.05, .05, q.x - (q.y + .62) * lean);
-  float edge = (1. - smoothstep(0., fq * 1.6, hw - abs(q.x))) * (1. - smoothstep(-.25, .2, q.y));
-  return vec3(cov, side, edge);
-}
 // a thin line where v crosses a whole number, about w screen pixels wide; fades out where it would get too dense
 float gridLine(float v, float w){ float f = max(fwidth(v), 1e-5); return (1. - smoothstep(w * .5 * f, (w * .5 + 1.) * f, abs(fract(v + .5) - .5))) * (1. - smoothstep(.12, .3, f)); }
 vec3 paperAt(vec2 p){
@@ -178,27 +170,12 @@ void main(){
   lc = mix(lc, nc * .7, rim * .62);
   lc = mix(lc, nc * .5, (1. - smoothstep(.0, .55, nd)) * a * .45 * uPaint);
   lc = mix(lc, vec3(lum(lc)) * vec3(.9, .9, .86), uDark * .75);   // market map: grey paper
-  // ---- painted mountains: small sketched peaks in the land's own colour, lit from the left, fading at their foot
-  if (sd > 3.5) {
-    vec2 mc = p / 13., ci = floor(mc);
-    for (int oy = -1; oy <= 1; oy++) for (int ox = -1; ox <= 1; ox++) {
-      vec2 cell = ci + vec2(ox, oy);
-      float r1 = hash(cell), r2 = hash(cell + 31.7), r3 = hash(cell + 77.1);
-      vec2 c = cell + .5 + (vec2(r1, r2) - .5) * .7;
-      float hc = hAt(c * 13.);
-      if (r3 > smoothstep(.6, .78, hc) * .6) continue;
-      float sz = .6 + .3 * r2 + .3 * smoothstep(.75, .92, hc);
-      vec2 q = (mc - c) / sz;
-      float fq = max(fwidth(q.x), 1e-3);
-      // a main peak and a lower one in front, to one side (ranges, not single cones)
-      vec2 o2 = vec2(r1 < .5 ? -.42 : .42, .2);
-      for (int k = 0; k < 2; k++) {
-        vec3 pk = k == 0 ? peak(q, (r1 - .5) * .35, fq) : peak((q - o2) / .62, (r2 - .5) * .35, fq / .62);
-        if (pk.x <= 0.) continue;
-        vec3 face = mix(lc * 1.05 + .02, lc * .76, pk.y);
-        lc = mix(lc, mix(face, lc * .55, pk.z * .32), pk.x);
-      }
-    }
+  // ---- painted mountains (ui/map/layers.js mountainsCanvas): grey shading tinted with the land's own colour
+  vec4 M = texture(tMtn, uv);
+  if (M.a > .002) {
+    float v = M.r / M.a;
+    vec3 sh = v < .5 ? lc * mix(.42, 1., v * 2.) : mix(lc, mix(lc, vec3(1., .99, .95), .5), (v - .5) * 2.);
+    lc = mix(lc, sh, clamp(M.a, 0., 1.) * landM);
   }
   vec3 col = mix(sea, lc, landM);
   if (inMap) {
@@ -259,7 +236,7 @@ export function createGlobe(canvas, { W, H, hg, sid, land, bdist, coast }) {
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(`map shader link: ${gl.getProgramInfoLog(prog)}`);
   gl.useProgram(prog);
   const U = {};
-  for (const n of ['uVP', 'uVp', 'uPaint', 'uFlat', 'uSize', 'uHS', 'uEye', 'uTime', 'uWash', 'uGlow', 'uNatLab', 'uStateLab', 'uDist', 'uDark', 'uLabLight', 'uHover', 'uSel', 'tH', 'tD', 'tLines', 'tLab', 'tPal', 'tId']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uVP', 'uVp', 'uPaint', 'uFlat', 'uSize', 'uHS', 'uEye', 'uTime', 'uWash', 'uGlow', 'uNatLab', 'uStateLab', 'uDist', 'uDark', 'uLabLight', 'uHover', 'uSel', 'tH', 'tD', 'tLines', 'tLab', 'tPal', 'tId', 'tMtn']) U[n] = gl.getUniformLocation(prog, n);
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
 
@@ -304,7 +281,7 @@ export function createGlobe(canvas, { W, H, hg, sid, land, bdist, coast }) {
   const tId = tex(2, () => { params(gl.NEAREST, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8UI, W, H, 0, gl.RED_INTEGER, gl.UNSIGNED_BYTE, idBytes); });
   const tPal = tex(3, () => { params(gl.NEAREST, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, MAXPAL, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(MAXPAL * 2 * 4)); });
   const blank = (unit) => tex(unit, () => { params(gl.LINEAR, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); });
-  const tLines = blank(4), tLab = blank(5);
+  const tLines = blank(4), tLab = blank(5), tMtn = blank(6);
   const canvasTex = (t, unit, cv, premul) => {
     gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premul);
@@ -314,7 +291,7 @@ export function createGlobe(canvas, { W, H, hg, sid, land, bdist, coast }) {
     params(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR);
     if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
   };
-  gl.uniform1i(U.tH, 0); gl.uniform1i(U.tD, 1); gl.uniform1i(U.tId, 2); gl.uniform1i(U.tPal, 3); gl.uniform1i(U.tLines, 4); gl.uniform1i(U.tLab, 5);
+  gl.uniform1i(U.tH, 0); gl.uniform1i(U.tD, 1); gl.uniform1i(U.tId, 2); gl.uniform1i(U.tPal, 3); gl.uniform1i(U.tLines, 4); gl.uniform1i(U.tLab, 5); gl.uniform1i(U.tMtn, 6);
   gl.uniform2f(U.uSize, W, H); gl.uniform1f(U.uHS, HS);
 
   const style = { wash: 0.7, paint: 1, glow: 0, natLab: 1, stateLab: 1, dark: 0, labLight: 0 };
@@ -363,6 +340,7 @@ export function createGlobe(canvas, { W, H, hg, sid, land, bdist, coast }) {
     },
     setLines(cv) { canvasTex(tLines, 4, cv, true); },
     setLabels(cv) { canvasTex(tLab, 5, cv, false); },
+    setMountains(cv) { canvasTex(tMtn, 6, cv, true); },
     setHover(s) { hover = s ?? -1; },
     setSelected(s) { sel = s ?? -1; },
     setStyle(s) { Object.assign(style, s); },
@@ -408,7 +386,7 @@ export function createGlobe(canvas, { W, H, hg, sid, land, bdist, coast }) {
     },
     yAt,
     destroy() {
-      for (const t of [tH, tD, tId, tPal, tLines, tLab]) gl.deleteTexture(t);
+      for (const t of [tH, tD, tId, tPal, tLines, tLab, tMtn]) gl.deleteTexture(t);
       for (const m of [grid, sea]) { gl.deleteVertexArray(m.vao); for (const b of m.bufs) gl.deleteBuffer(b); }
       gl.deleteProgram(prog);
       gl.getExtension('WEBGL_lose_context')?.loseContext();

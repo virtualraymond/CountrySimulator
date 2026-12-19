@@ -6,6 +6,7 @@
 //       R = state-name fill, G = state-name halo, B = nation-name fill (the shader colours and fades them by zoom).
 //       Names are set letter by letter along a curve through each state's / nation's long axis (painted.js
 //       labelCurves), widely spaced like V3's; a name that would touch an already placed one shrinks, then is dropped.
+//   mountainsCanvas(model, hg, { S }) -> painted mountain ranges (grey shading + alpha) for the shader to tint.
 
 import { pairOf, labelCurves } from './painted.js';
 
@@ -187,5 +188,106 @@ export function labelsCanvas(m, { stateNation, stateNames, nationNames, font = '
     { font, spacingK: 0.34, maxSize: 30, fill: 0.84 });
   for (const l of st) drawGlyphs(ctx, l, { font, halo: Math.max(0.5, l.size * 0.14), haloStyle: 'rgb(0,255,0)', fillStyle: 'rgb(255,0,0)' });
   cv.placed = { nations: nat.length, states: st.length };
+  return cv;
+}
+
+/** Small seeded random (mulberry32) so the painted mountains are the same every load. */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const grey = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
+
+/** jag(p0, p1, amp, r) -> points from p0 to p1 with midpoint displacement sideways: a rocky line. */
+function jag(p0, p1, amp, r, depth = 3) {
+  if (depth === 0) return [p0, p1];
+  const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy) || 1;
+  const t = 0.4 + 0.2 * r(), off = (r() - 0.5) * 2 * amp;
+  const mid = [p0[0] + dx * t - (dy / L) * off, p0[1] + dy * t + (dx / L) * off];
+  const a = jag(p0, mid, amp * 0.55, r, depth - 1), b = jag(mid, p1, amp * 0.55, r, depth - 1);
+  return a.concat(b.slice(1));
+}
+const trace = (ctx, pts, move = true) => { pts.forEach((p, i) => (i === 0 && move ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]))); };
+
+/** One painted peak like V3's sketched mountains: a jagged outline with small sub-peaks, a lit face left of a rocky
+ *  ridge and a shaded face right of it, spur ridges down both faces, ink on the outline and a soft ground shadow. */
+function paintPeak(ctx, ax, ay, w, h, r) {
+  const lf = [ax - w / 2, ay + h], rf = [ax + w / 2, ay + h];
+  const lsh = [ax - w * (0.22 + 0.06 * r()), ay + h * (0.36 + 0.1 * r())], rsh = [ax + w * (0.2 + 0.06 * r()), ay + h * (0.4 + 0.1 * r())];
+  const left = jag(lf, lsh, w * 0.06, r).concat(jag(lsh, [ax, ay], w * 0.05, r).slice(1));
+  const right = jag([ax, ay], rsh, w * 0.05, r).concat(jag(rsh, rf, w * 0.06, r).slice(1));
+  const rb = [ax + w * (0.06 + 0.12 * r()), ay + h];
+  const ridge = jag([ax, ay], rb, w * 0.07, r);
+  const base = [[ax + w * 0.2, ay + h * 1.04], [ax - w * 0.2, ay + h * 1.04]];
+  const sil = () => { ctx.beginPath(); trace(ctx, left); trace(ctx, right.slice(1), false); trace(ctx, base, false); ctx.closePath(); };
+  ctx.save();
+  ctx.filter = `blur(${(w * 0.07 * ctx.getTransform().a).toFixed(1)}px)`;
+  ctx.fillStyle = grey(40, 0.12);
+  ctx.beginPath(); ctx.ellipse(ax + w * 0.26, ay + h * 0.97, w * 0.55, h * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  sil(); ctx.clip();
+  let g = ctx.createLinearGradient(ax, ay, rf[0], rf[1]);
+  g.addColorStop(0, grey(58)); g.addColorStop(1, grey(92));
+  ctx.fillStyle = g; ctx.fillRect(lf[0] - 1, ay - 1, w + 2, h * 1.2 + 2);
+  ctx.beginPath(); trace(ctx, left); trace(ctx, ridge.slice(1), false); ctx.lineTo(lf[0], lf[1] + h); ctx.closePath();
+  g = ctx.createLinearGradient(ax, ay, ax - w * 0.15, ay + h);
+  g.addColorStop(0, grey(222)); g.addColorStop(0.6, grey(186)); g.addColorStop(1, grey(150));
+  ctx.fillStyle = g; ctx.fill();
+  // spur ridges: on the lit face a shaded sliver under a rocky line, on the shaded face a lighter edge
+  const spurs = 2 + Math.floor(r() * 2);
+  for (let k = 0; k < spurs; k++) {
+    const t = 0.25 + 0.5 * ((k + r()) / spurs);
+    const lit = r() < 0.6;
+    const src = lit ? left : right;
+    const p0 = src[Math.floor((lit ? 1 - t : t) * (src.length - 1))];
+    const toward = lit ? ax - w * (0.05 + 0.1 * r()) : ax + w * (0.12 + 0.1 * r());
+    const p1 = [toward + (p0[0] - toward) * 0.15, ay + h * (0.95 + 0.05 * r())];
+    const line = jag(p0, p1, w * 0.04, r, 2);
+    ctx.beginPath(); trace(ctx, line);
+    for (let i = line.length - 1; i >= 0; i--) ctx.lineTo(line[i][0] + w * (lit ? 0.07 : -0.05) * (i / line.length), line[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = lit ? grey(118, 0.55) : grey(118, 0.35); ctx.fill();
+    ctx.strokeStyle = lit ? grey(70, 0.45) : grey(30, 0.4); ctx.lineWidth = Math.max(0.1, w * 0.018); ctx.beginPath(); trace(ctx, line); ctx.stroke();
+  }
+  // short hatch strokes in the shade
+  ctx.strokeStyle = grey(25, 0.3); ctx.lineWidth = Math.max(0.1, w * 0.018); ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const p = right[Math.floor((0.3 + 0.55 * r()) * (right.length - 1))];
+    ctx.beginPath(); ctx.moveTo(p[0] - w * 0.04, p[1] + h * 0.04); ctx.lineTo(p[0] - w * (0.12 + 0.06 * r()), p[1] + h * (0.2 + 0.1 * r())); ctx.stroke();
+  }
+  ctx.strokeStyle = grey(60, 0.5); ctx.lineWidth = Math.max(0.1, w * 0.02);
+  ctx.beginPath(); trace(ctx, ridge.slice(0, Math.ceil(ridge.length * 0.7))); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = grey(40, 0.6); ctx.lineWidth = Math.max(0.12, w * 0.026); ctx.lineJoin = 'round';
+  ctx.beginPath(); trace(ctx, left.slice(2)); trace(ctx, right.slice(1, -2), false); ctx.stroke();
+}
+
+/**
+ * mountainsCanvas(model, hg, { S }) -> transparent canvas of painted mountain ranges where the terrain is high:
+ * grey value = shading (128 = the land's own colour, lighter = lit face, darker = shade), alpha = coverage. The shader
+ * tints it with the colour of the land underneath. Peaks are drawn back to front so nearer ones overlap.
+ */
+export function mountainsCanvas(m, hg, { S = 4 } = {}) {
+  const cv = mkCanvas(m.W * S, m.H * S);
+  const ctx = cv.getContext('2d');
+  ctx.scale(S, S);
+  const r = rng(1836);
+  const at = (x, y) => { const xi = Math.max(0, Math.min(m.W - 1, Math.round(x))), yi = Math.max(0, Math.min(m.H - 1, Math.round(y))); return yi * m.W + xi; };
+  const peaks = [];
+  const STEP = 14;
+  for (let y = 0; y < m.H; y += STEP * 0.8) for (let x = 0; x < m.W; x += STEP) {
+    const cx = x + (Math.floor(y / (STEP * 0.8)) % 2 ? STEP / 2 : 0) + (r() - 0.5) * STEP * 0.7, cy = y + (r() - 0.5) * STEP * 0.5;
+    const i = at(cx, cy);
+    const hh = hg[i] ?? 0;
+    const dens = Math.max(0, Math.min(1, (hh - 0.62) / 0.22));
+    if (m.sid[i] < 0 || m.coastDist[i] < 5 || r() > dens * 0.6) { r(); r(); continue; }
+    const w = 9 + 5 * r() + 4 * dens;
+    peaks.push({ x: cx, foot: cy, w, h: w * (0.62 + 0.18 * r()) });
+    // a lower shoulder peak beside it, for ranges rather than lone cones
+    if (r() < 0.6) { const sw = w * (0.55 + 0.2 * r()); peaks.push({ x: cx + (r() < 0.5 ? -1 : 1) * w * (0.45 + 0.15 * r()), foot: cy + w * 0.06, w: sw, h: sw * (0.6 + 0.15 * r()) }); }
+  }
+  peaks.sort((a, b) => a.foot - b.foot);
+  for (const p of peaks) paintPeak(ctx, p.x, p.foot - p.h, p.w, p.h, r);
   return cv;
 }

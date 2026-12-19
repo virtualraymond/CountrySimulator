@@ -20,7 +20,7 @@ import { OVERLAY_MENU, GROUPS, cycle, lockedSet, cellStyle, overlayById } from '
 import { legendHtml } from './legend.js';
 import { buildModel, nationField, borderField } from './painted.js';
 import { createGlobe } from './gl3d.js';
-import { linesCanvas, labelsCanvas } from './layers.js';
+import { linesCanvas, labelsCanvas, mountainsCanvas } from './layers.js';
 import { computeTerrain } from './terrain.js';
 
 export const id = 'map';
@@ -392,7 +392,7 @@ async function load3d(ctx) {
   const model = geo && buildModel(geo, rows);
   if (!model || terrain.W !== model.W || terrain.H !== model.H) return null;
   model.bdist = borderField(model);
-  Object.assign(cache3, { key, model, terrain, lines: new Map(), labels: new Map() });
+  Object.assign(cache3, { key, model, terrain, lines: new Map(), labels: new Map(), mtn: null });
   return cache3;
 }
 
@@ -446,6 +446,8 @@ function build3dLayers() {
   const lk = `${sig}|lab`;
   if (!cache3.labels.has(lk)) { cache3.labels.clear(); cache3.labels.set(lk, labelsCanvas(model, { stateNation: sn, stateNames: names(), nationNames, font, S: 4 })); }
   globe.setLabels(cache3.labels.get(lk));
+  if (!cache3.mtn) cache3.mtn = mountainsCanvas(model, cache3.terrain.hg, { S: 4 });
+  if (g3.mtn !== cache3.mtn) { globe.setMountains(cache3.mtn); g3.mtn = cache3.mtn; }
   g3.nationSig = sig; g3.linesKey = null;
   setLines3d();
 }
@@ -1030,8 +1032,8 @@ export function mount(target, ctx) {
       const sid = ctx.store.static?.ids?.states?.[s];
       ctx.bus.emit('select', { type: 'state', id: sid });
       setSelected3(s);
-      ctx.open('state', view.overlay === 'prices' ? { state: sid, tab: 'markets', good: view.good }
-        : ['wages', 'jobless', 'living'].includes(view.overlay) ? { state: sid, tab: 'workforce' } : { state: sid });
+      ctx.open('state', view.overlay === 'prices' ? { state: sid, tab: 'prices', good: view.good }
+        : ['wages', 'jobless', 'living'].includes(view.overlay) ? { state: sid, tab: 'population' } : { state: sid });
     }
   };
   const ctxMenu = (e) => {
