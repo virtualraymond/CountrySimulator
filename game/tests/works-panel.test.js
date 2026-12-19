@@ -52,7 +52,23 @@ test('the queue is paged ten rows at a time, and waiting rows move to the top an
   assert.doesNotMatch(worksHtml(ctx, { ...q, queue: queue.slice(0, 10) }, {}), /wk-pg/, 'one page: no pager');
 });
 
-test('levels of one building are one row; points made against queued carry the order that closes the gap', () => {
+test('each one-level government site of one building is its own row', () => {
+  const w = sim.world, before = w.sites;
+  const st = w.states.nation.findIndex((n) => n === 0);
+  const one = () => ({ type: 'wagons', state: st, size: 1, ownerType: 4, purpose: 'state', crewWeeks: 10, workDone: 2, weeks: 10, mat: {}, got: {} })   // 4: HOLDER.TREASURY;
+  const gov = (q) => q.sites.filter((s) => s.public && s.type === 'wagons');
+  const base = gov(worksQueue(sim, 0)).length;
+  w.sites = [...(before ?? []), one(), one(), one()];
+  try {
+    const ts = worksQueue(sim, 0), rows = gov(ts);
+    assert.equal(rows.length - base, 3, 'three levels, three rows');
+    for (const r of rows.slice(base)) assert.equal(r.size, 1);
+    const html = worksHtml({ tables }, ts, {});
+    assert.doesNotMatch(html, /class="wk-lv"[^>]*>×3</);
+  } finally { w.sites = before; }
+});
+
+test('a multi-level site shows its levels; points made against queued carry the order that closes the gap', () => {
   const ctx = { tables, me: 0 };
   const q = { ...worksQueue(sim, 0), points: { made: 4, queued: 800, weeks: 200 },
     sites: [{ type: 'wagons', state: 't5_a0', size: 35, all: 35, active: 2, got: 4, left: 700, allWeeks: 175, public: true, work: .6, weeksLeft: 3,

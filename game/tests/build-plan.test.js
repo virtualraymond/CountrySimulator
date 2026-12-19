@@ -64,9 +64,10 @@ test('a started government project can be cancelled from the queue or planner on
   for (const x of w.sites) if (!x.done && !x.abandoned) x.workDone = 0.1 * x.crewWeeks;
   const queue = worksQueue(sim, 0), p = queue.sites.find(x => x.public);
   assert.ok(p.work > 0 && p.cancel.cash > 0);
-  assert.equal(p.size, 2); assert.equal(p.cancel.levels, 2);   // each level is its own construction; the row holds both
+  const rows = queue.sites.filter(x => x.public);   // each level is its own construction and its own row
+  assert.equal(rows.length, 2); assert.equal(p.size, 1); assert.equal(p.cancel.levels, 2);
   const quote = await plan('wagons');
-  assert.deepEqual(quote.states[0].projects.find(x => x.public).cancel, p.cancel);
+  assert.deepEqual(quote.states[0].projects.find(x => x.public).cancel, rows[rows.length - 1].cancel);   // the planner's one entry cancels the last level
   assert.match(worksHtml(sim, queue), /data-site-cancel=/);
   assert.match(worksHtml(sim, queue, { busy: true }), /data-site-cancel=[^>]*disabled/);
   assert.match(queueHtml(sim, quote, {}), /data-site-cancel=/);
