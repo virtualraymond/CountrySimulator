@@ -13,7 +13,7 @@ import { SCHEMAS } from './schemas/index.js';
 import { checkRow } from './schema.js';
 import { mapChecks } from './map-checks.js';
 
-const EXPECTED_COUNTS = { professions: 11, techs: 129, interest_groups: 6, difficulty: 3 };
+const EXPECTED_COUNTS = { professions: 11, techs: 129, interest_groups: 9, difficulty: 3 };
 const EXPECTED_LAW_GROUPS = 17;
 
 function rowsOf(t) {

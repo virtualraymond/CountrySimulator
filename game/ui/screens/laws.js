@@ -5,7 +5,7 @@
 //         Click a card: the law-group view (one group opened): the law in force on the left with For / Indifferent /
 //         Against as Interest medallion rows with voice-share bars and its effects; every step on the right as a
 //         wide card with for / against / indifferent bars and the campaign button.
-//   Interest Groups: the full board (one row per group, every step, the six Interests' table stances).
+//   Interest Groups: the full board (one row per group, every step, every Interest's table stances).
 //   Overview: the campaign, each Interest against the laws in force, the Joint-stock / Taxation pointers.
 // Campaigns go to P5-politics `startCampaign { lawGroup, step }` / `cancelCampaign {}` (P5-politics s.12). Reads `law`,
 // `voice` (NL, NI) with ?. (R8): before P5 the board shows "not yet". Support shares: table stances weighted by Voice.
@@ -30,7 +30,8 @@ export const LG_GLYPH = Object.freeze({
   factory_smoke: '🏭', franchise: '🗳', patents: '💡', housing: '🏠',
 });
 /** Interest glyphs (interest_groups ids), drawn in the Interest's own colour (--ig-<id>). */
-export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', exchange: '🏦', leagues: '✊', grange: '🌾', reform_clubs: '📢' });
+export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', exchange: '🏦', leagues: '✊', grange: '🌾', reform_clubs: '📢',
+  petty_bourgeoisie: '🏪', armed_forces: '⚔️', devout: '⛪' });
 
 /** The three category columns of the laws grid (law group ids) with their banner art. */
 export const LAW_COLUMNS = Object.freeze([
