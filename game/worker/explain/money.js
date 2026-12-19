@@ -1,10 +1,10 @@
 // Explain entries: money, banks, bonds, building pipeline (P9 s.5.2 rows bond, debt, conf, phase, health, crisis,
 // gold, coming, project) and the money previews (s.5.3). Read-only: every number from world fields or an exported
-// core helper (riskPremium / premiumOf, loanRate, lendingRoom, failureCut, lolrNeed, bondRate).
+// core helper (riskPremium / premiumOf, loanRate, lendingRoom, failureQuote, lolrNeed, bondRate).
 
 import { line, info, ledger, idx } from './lines.js';
 import { premiumOf, riskPremium, defaults30, bondRate, loanRateMult, BOND, reservesMean, creditLimit, limitOf, inSpell } from '../../core/finance/bonds.js';
-import { PHASE_IDS, BANK, RATIOS, loanRate, lendingRoom, failureCut, bankRateOf, reservesValue, lendBook, profitSurprise, normalCapital } from '../../core/finance/banks.js';
+import { PHASE_IDS, BANK, RATIOS, loanRate, lendingRoom, failureQuote, bankRateOf, reservesValue, lendBook, profitSurprise, normalCapital } from '../../core/finance/banks.js';
 import { HOOKS } from '../../core/hooks.js';
 import { priceLevel, gdpGrowth } from '../../core/stats/gdp.js';
 import { lendGrowth, lolrNeed, capitalRatio, CB } from '../../core/finance/centralbank.js';
@@ -108,15 +108,19 @@ function crisis(env, args, id) {
   const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]), card = args[1];
   needFin(w);
   const B = w.banks;
-  if (card === 'fail') {
-    const c = failureCut(B.capital[n], B.deposits[n]);
-    return { id, title: 'Let the banks fail', icon: 'broken-bank', unit: 'pct', value: c.share, sum: false,
-      lines: [info('cut', 'Deposits cut', 'coin', c.cut, { unit: 'money' }), info('share', 'Share of deposits (cap 30%)', 'coin', c.share, { unit: 'pct' }),
-        info('recap', "Owners' recapitalisation to 1.6%", 'coin', c.recap, { unit: 'money' })], links: [`health:${t.nations.rows[n].id}`] };
-  }
-  if (card === 'bailout') {
-    return { id, title: 'Bail the banks out', icon: 'treasury', unit: 'money', value: Math.max(0, -B.capital[n]), sum: false,
-      lines: [info('cost', 'Paid by the treasury (the missing capital)', 'treasury', Math.max(0, -B.capital[n]), { unit: 'money' })], links: [] };
+  if (card === 'fail' || card === 'bailout') {
+    const rescue = card === 'bailout', q = failureQuote(w, n, rescue);
+    const lines = [
+      info('recap', 'Private owners pay', 'coin', q.recap, { unit: 'money' }),
+      info('rescue', 'Treasury bailout', 'treasury', q.rescued, { unit: 'money' }),
+      info('loss', 'Treasury deposits lost', 'broken-bank', q.treasuryLoss, { unit: 'money' }),
+      info('cut', 'All deposit losses', 'coin', q.cut, { unit: 'money' }),
+      info('share', 'Share lost per holder', 'coin', q.share, { unit: 'pct' }),
+    ];
+    if (w.week < B.noFailUntil?.[n]) lines.push(info('protected', 'Weeks until another failure is possible', 'timer', B.noFailUntil[n] - w.week, { unit: 'qty' }));
+    if (q.shortfall > 0) lines.push(info('gap', 'Capital still needed', 'warning', q.shortfall, { unit: 'money' }));
+    return { id, title: rescue ? 'Bail the banks out' : 'Let the banks fail', icon: rescue ? 'treasury' : 'broken-bank',
+      unit: 'money', value: q.rescued + q.treasuryLoss, sum: false, lines };
   }
   if (card === 'lend') {
     const law = w.nations.banking[n], r = RATIOS[law];

@@ -393,6 +393,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
   put(arrays, 'tariffWeek', copy(N.tariffWeek)); put(arrays, 'subsidyWeek', copy(N.subsidyWeek));
   put(arrays, 'tariffLaw', copy(N.tariffLevel)); put(arrays, 'dutyImp', copy(N.dutyImp)); put(arrays, 'dutyExp', copy(N.dutyExp));
   put(arrays, 'treasuryOut', copy(w.flows.treasuryOut));
+  put(arrays, 'treasuryDepositLoss', copy(w.flows.treasuryDepositLoss));
   reserved(arrays, sim);
   const alerts = w.alerts.splice(0);   // the host's drain (ARCHITECTURE s.3; alerts are outside hashWorld)
   return {

@@ -6,6 +6,8 @@ import { createWorld } from '../core/state.js';
 import { HOLDER, pay } from '../core/money.js';
 import { createRng } from '../core/rng.js';
 import * as banks from '../core/finance/banks.js';
+import { EXPLAIN } from '../worker/explain/money.js';
+import { alertInfo } from '../ui/screens/alerts.js';
 import { FINANCE_CHECKS } from '../core/finance/checks.js';
 
 const { OP, BANK, PHASE } = banks;
@@ -36,6 +38,52 @@ function checked({ world, tables }, fn) {
   const breaks = FINANCE_CHECKS.flatMap((c, i) => c.end(world, tables, memos[i]));
   assert.deepEqual(breaks, []);
 }
+
+for (const [owners, treasury, bailout] of [[30, 500, false], [30, 500, true], [30, 10, true], [1000, 500, true]]) {
+  test(`bank failure: owners ${owners}, treasury ${treasury}, bailout ${bailout}`, () => {
+    const s = setup(), { world: w, ctx } = s, B = w.banks, a = w.nations;
+    w.households.cash[0] += a.ownersCash[0] - owners + a.treasury[0] - treasury;
+    a.ownersCash[0] = owners; a.treasury[0] = treasury;
+    checked(s, () => banks.writeOff(ctx, w.credit.loans[0], B.capital[0] + 50, 'test'));
+    const need = (50 + 0.016 * B.deposits[0]) / 1.016;
+    const preview = EXPLAIN.crisis({ sim: s }, ['na', bailout ? 'bailout' : 'fail'], 'test');
+    checked(s, () => banks.fail(ctx, 0, { bailout }));
+    const event = ctx.alerts.at(-1), paid = Math.min(need, owners);
+    close(owners - a.ownersCash[0], paid);
+    close(event.rescued, bailout ? Math.min(need - paid, treasury) : 0);
+    close(w.flows.treasuryOut[0], event.rescued);
+    close(treasury - a.treasury[0], preview.value);
+    close(event.treasuryLoss, w.flows.treasuryDepositLoss?.[0] ?? 0);
+    close(event.households + event.businesses + event.treasuryLoss + paid + event.rescued, need);
+    close(B.capital[0], 0.016 * B.deposits[0]);
+    assert.ok(a.treasury[0] >= 0);
+    if (need > paid + event.rescued) {
+      assert.deepEqual(event.professions, [0]);
+      assert.ok(event.businesses > 0);
+      assert.match(alertInfo(event).text, /Treasury lost/);
+      if (!bailout) close(event.treasuryLoss, treasury * (need - paid) / (10000 - paid));
+    } else close(event.cut_share, 0);
+  });
+}
+
+test('bank failure: a severe loss leaves a shortfall, with no second cut during protection', () => {
+  const s = setup({ bankLoans: 8000 }), { world: w, ctx } = s;
+  const B = w.banks, loan = w.credit.loans[0];
+  checked(s, () => banks.writeOff(ctx, loan, loan.principal, 'test'));
+  checked(s, () => banks.fail(ctx, 0));
+  const event = ctx.alerts.at(-1);
+  close(event.recap, 1000);
+  close(event.cut_share, 0.30);
+  close(event.treasuryLoss, 150);
+  close(event.shortfall, 0.016 * B.deposits[0] - B.capital[0]);
+  assert.ok(B.capital[0] < 0);
+  w.week += 103;
+  close(banks.failureQuote(w, 0, true).need, 0);
+  checked(s, () => banks.fail(ctx, 0, { bailout: true }));
+  close(w.nations.treasury[0], 350);
+  close(w.flows.treasuryDepositLoss[0], 0);
+  assert.equal(B.failures[0], 1);
+});
 
 test('banks: start balance sheet (contract s.6): deposits = cash, capital = max(1.6% D, 8% L), vault = D + K - L', () => {
   const s = setup();
@@ -120,17 +168,17 @@ test('banks: write-off past 1/3 of normal capital -> Panic, conf <= 10; capital 
   assert.ok(B.conf[n] <= 10);
   assert.ok(s.ctx.alerts.some((a) => a.kind === 'panic'));
   close(B.loss12[n], 100);
-  // capital below 0 -> failure: cut = min(30%, (-K + 1.6% D) / D) x D, once
   s.world.week = 10;
   const K = B.capital[n];
   checked(s, () => banks.writeOff(s.ctx, s.world.credit.loans[0], K + 50, 'test'));
-  const D = B.deposits[n];
-  const { cut, share } = banks.failureCut(-50, D);
-  checked(s, () => banks.fail(s.ctx, n));        // what month end calls when capital < 0 and week >= noFailUntil
-  close(B.deposits[n], D - cut, 1e-6);
-  close(share, (50 + 0.016 * D) / D);
-  close(B.capital[n], -50 + cut, 1e-6);           // cut sized to 1.6% of the old deposits: no recap needed
-  assert.ok(B.capital[n] >= 0.016 * B.deposits[n]);
+  const D = B.deposits[n], { ownersCash, treasury } = s.world.nations;
+  const owner0 = ownersCash[n], t0 = treasury[n], need = (50 + 0.016 * D) / 1.016;
+  checked(s, () => banks.fail(s.ctx, n));
+  close(owner0 - ownersCash[n], need);
+  close(treasury[n], t0);
+  close(B.deposits[n], D - need);
+  close(B.capital[n], 0.016 * B.deposits[n]);
+  close(s.ctx.alerts.at(-1).cut_share, 0);
   assert.equal(B.failures[n], 1);
   assert.equal(B.panic[n], 0);
   assert.equal(B.freezeUntil[n], 10 + 26); assert.equal(B.noFailUntil[n], 10 + 104);

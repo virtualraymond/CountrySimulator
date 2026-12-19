@@ -263,6 +263,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     },
     flows: {                         // this week's totals, zeroed at tick start; spoiled is part of used
       made: f64(), used: f64(), spoiled: f64(),
+      treasuryDepositLoss: new Float64Array(nNations), // one-off loss outside budget spending
       treasuryOut: new Float64Array(nNations), // treasury spending this week, redemptions excluded (money.pay; P6 feed, P7)
       subsist: new Float64Array(nNations),     // subsistence income this week, new money (money.issueSubsistence)
     },

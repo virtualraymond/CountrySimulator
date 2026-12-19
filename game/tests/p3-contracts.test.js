@@ -38,11 +38,12 @@ test('banks: confidence target, slow up / fast down, floor 20, panic yardstick (
   assert.equal(banks.panicStep(true, 16, 100), 'leave');
 });
 
+// Historic test ID retained for the integration baseline. Owners now pay before the cut.
 test('banks: one failure cut to 1.6% of deposits, capped at 30%, owners recapitalise the rest (R4 rules 5, 7)', () => {
   let r = banks.failureCut(-50, 1000);
-  close(r.share, 0.066); close(r.cut, 66); close(r.recap, 0);
+  close(r.share, 0.066 / 1.016); close(r.cut, 66 / 1.016); close(r.recap, 0);
   r = banks.failureCut(-400, 1000);
-  close(r.share, 0.30); close(r.cut, 300); close(r.recap, 0.016 * 700 + 100);
+  close(r.share, 0.30); close(r.cut, 300); close(r.shortfall, 0.016 * 700 + 100);
   close(banks.dividendDue(200, 1000, 2000), 10);
   close(banks.hoardTarget(0), 0.3); close(banks.hoardTarget(45), 0);
   close(banks.contagionHit(10, 100), 15); close(banks.contagionHit(10, 100, true), 7.5); close(banks.contagionHit(1e9, 1), 50);

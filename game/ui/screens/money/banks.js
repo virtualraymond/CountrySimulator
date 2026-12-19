@@ -57,7 +57,7 @@ export function banksAdvice(m) {
     sound: 'Banks have the capital to keep lending. Investors can borrow for new buildings.',
     stretched: 'Banks are near their limit: they lend less, so fewer buildings get expanded.',
     weak: 'Capital is very thin. One more wave of bad loans could start a panic.',
-    failing: 'Capital is gone. Without a bailout or last-resort lending, depositors lose money.',
+    failing: 'Owners pay first. Depositors share any loss left after an optional bailout.',
     rebuilding: 'After a failure the banks rebuild capital before lending normally again.',
   }[h.health];
   const todo = h.health === 'sound' ? [tabBtn('invest', 'Open Investment to see what investors build', 'building')]
@@ -106,7 +106,7 @@ export function html(m) {
       conf: value(m.v('conf', n), 'qty', { icon: 'gauge', explain: `conf:${nid}` }),
       phase: ph ? `<span class="chip ${pt.cls}" data-explain="phase:${esc(nid)}" tabindex="0">${icon(`ph-${ph}`)}${esc(ph)}</span>` : notYet(),
       failures: `<span class="count">${icon('broken-bank')}${esc(m.v('failures', n) ?? '—')}</span>`
-        + (lastFail.has(n) ? `<div class="note">Failed ${esc(lastFail.get(n).when)}${ok(lastFail.get(n).cut) ? `: depositors lost ${Math.round(100 * lastFail.get(n).cut)}%` : ''}; recapitalised</div>` : ''),
+        + (lastFail.has(n) ? `<div class="note">Failed ${esc(lastFail.get(n).when)}${ok(lastFail.get(n).cut) ? `: depositors lost ${Math.round(100 * lastFail.get(n).cut)}%` : ''}</div>` : ''),
       timers: timers || `<span class="count">${icon('check')}none</span>`,
     } });
   }

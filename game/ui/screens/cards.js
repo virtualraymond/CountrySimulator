@@ -309,7 +309,7 @@ export function crisisCardHtml(options, entries = {}, { nid = '' } = {}) {
     if (e && !e.pending) {
       const { rows, total } = entryLines(e);
       lines = `<span class="cd-lines"><span class="num ex" data-explain="crisis:${esc(nid)}:${esc(o.card)}">${icon(e.icon ?? 'info')}${esc(total)}</span>`
-        + rows.slice(0, 3).map((r) => `<small>${icon(r.icon ?? 'info', { size: 12 })}${esc(r.label)} <b>${esc(r.text)}</b></small>`).join('') + '</span>';
+        + rows.map((r) => `<small>${icon(r.icon ?? 'info', { size: 12 })}${esc(r.label)} <b>${esc(r.text)}</b></small>`).join('') + '</span>';
     }
     return `<button type="button" class="cd-opt" ${o.locked ? 'disabled' : `data-crisis="${esc(o.card)}"`}>`
       + `<b>${icon(o.icon)}${esc(o.label)}</b>${o.locked ? lockChip(o.locked) : ''}${lines}</button>`;
@@ -317,7 +317,7 @@ export function crisisCardHtml(options, entries = {}, { nid = '' } = {}) {
   const t = tone('neg', { icon: 'broken-bank' });
   return `<div class="cd cd-crisis"><div class="cd-h"><span class="cd-med ${t.cls}">${icon('broken-bank', { size: 22, label: 'panic' })}</span><h3>Panic in your banks</h3>`
     + `<button type="button" data-why="explain:conf:${esc(nid)}">${icon('why')}Why?</button></div>`
-    + `<p class="cd-trig">${icon('warning')}If no card is played, the banks are let fail.</p><div class="cd-opts">${opt}</div></div>`;
+    + `<p class="cd-trig">${icon('warning')}If no card is played, the banks are let fail. Costs use current balances and can change before failure. Owners pay first, then any chosen bailout. All depositors share remaining losses.</p><div class="cd-opts">${opt}</div></div>`;
 }
 
 // ------------------------------------------------------------------ screen

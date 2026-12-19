@@ -54,17 +54,21 @@ test('s.5 bank rate target: cases A 0.090, B 0.020 (from -0.035), C 0.065', () =
   near(stepLimit(1, 1.25), 1.03); near(stepLimit(1.26, 1.25), 1.25);
 });
 
+// Historic test ID uses the gross gap. Payments reduce it by 1.016 per pound.
 test('s.6 crisis cards (D 300,000, capital 7,000, loss12 7,000): hole 11,800; granary fail, forge bailout; poor forge -> fail', () => {
   const rich = cardCosts({ D: 300000, capital: 7000, loss12: 7000, treasury: 1e6 });
-  near(rich.hole, 11800); near(rich.cut, 11800); near(rich.fail, 12390); near(rich.bailout, 11800);
+  const need = 11800 / 1.016;
+  near(rich.hole, need); near(rich.cut, need); near(rich.fail, 1.05 * need); near(rich.bailout, need);
+  const covered = cardCosts({ D: 1000, capital: -50, loss12: 900, owners: 100, treasury: 500 });
+  near(covered.hole, 0); near(covered.cut, 0);
   assert.equal(rich.lend, null);                                             // no T-38
-  assert.equal(pickCard(rich, ['fail', 'bailout'], 'fail'), 'fail');        // 12,390 <= 1.1 x 11,800 = 12,980
+  assert.equal(pickCard(rich, ['fail', 'bailout'], 'fail'), 'fail');
   assert.equal(pickCard(rich, ['fail', 'bailout'], 'bailout'), 'bailout');
   const poor = cardCosts({ D: 300000, capital: 7000, loss12: 7000, treasury: 5000 });
-  near(poor.bailout, 14160);
-  assert.equal(pickCard(poor, ['fail', 'bailout'], 'bailout'), 'fail');     // 14,160 > 1.1 x 12,390 = 13,629
+  near(poor.bailout, 1.2 * need);
+  assert.equal(pickCard(poor, ['fail', 'bailout'], 'bailout'), 'fail');
   const lolr = cardCosts({ D: 300000, capital: 7000, loss12: 7000, treasury: 1e6, lolr: true });
-  near(lolr.lend, 0.9 * 12390);
+  near(lolr.lend, 0.9 * 1.05 * need);
   assert.equal(pickCard(lolr, ['fail', 'bailout', 'lend'], 'fail'), 'lend');
 });
 

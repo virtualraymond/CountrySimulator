@@ -182,6 +182,8 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   // from those households after upgrades, never from the new game's holdings.
   const rebuildMembership=P?.ruling && fresh.politics?.memberShares && !P.memberShares;
   if (rebuildMembership) P.memberShares=new Float64Array(nStatesSaved*nProfNow*NG);
+  // Older saves never tracked this weekly loss. It has no historical balance to reconstruct.
+  if (world.flows && world.dims) world.flows.treasuryDepositLoss ??= new Float64Array(world.dims.nNations);
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
   if (filled.includes('fiscal.landPerWorker')) {
@@ -282,7 +284,7 @@ export const SECTION_AXES = {
 // other non-table axis: kept as saved).
 // null = restart from a new game's values when the tables change.
 export const KEY_AXES = {
-  'flows.treasuryOut': ['nations'], 'flows.ownersOut': ['nations'], 'flows.subsist': ['nations'], 'flows.pop': ['states'], 'households.share': [], 'households.incMult': [],
+  'flows.treasuryDepositLoss': ['nations'], 'flows.treasuryOut': ['nations'], 'flows.ownersOut': ['nations'], 'flows.subsist': ['nations'], 'flows.pop': ['states'], 'households.share': [], 'households.incMult': [],
   'households.avail': ['states', 'goods'],
   'events.hold': [], 'events.last': [], 'events.stage': [], 'events.endHold': [], // per event card
   'invest.unfunded': ['nations'], 'invest.unfundedCost': ['nations'], 'invest.poolIn': ['nations'],   // DEPEASANTING s.8: the unfunded queue per nation
