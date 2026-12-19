@@ -602,7 +602,7 @@ const CSS = `
 .bp .bd-hold-h { font: 16px var(--serif); }
 @media (max-width: 520px) { .bp .bp-info { grid-template-columns: auto minmax(0, 1fr); } .bp .bp-prod { grid-column: 1 / -1; } .bp .bp-pmrow { flex-wrap: wrap; } .bp .bp-bars { flex-basis: 100%; } .bp .bp-io { grid-template-columns: minmax(0, 1fr); } .bp .bp-arrow { transform: rotate(90deg); justify-self: center; } }
 `;
-function injectCss() {
+export function injectCss() {
   if (typeof document === 'undefined' || document.getElementById('css-bpage')) return;
   const st = document.createElement('style'); st.id = 'css-bpage'; st.textContent = CSS; document.head.append(st);
 }

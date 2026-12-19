@@ -442,11 +442,11 @@ function siteCard(t, it, { A, own, under, known, site }) {
 
 /** newCard(type, name, x) -> a card for a building not yet open in this state (its first levels under way or queued): V3 shows it greyed with
  *  its progress. x: { size, frac?, weeks?, stall?, place? }. Its id is 'new:<type>' (args.building of a link to it, kit/buildlink.js). */
-function newCard(type, name, x) {
+function newCard(type, name, x, sid) {
   const f = ok(x.frac) ? Math.max(0, Math.min(1, x.frac)) : 0;
   const txt = x.place != null && !ok(x.frac) ? 'waiting in the construction queue' : x.stall > 0 ? `stalled ${num(x.stall)} wk` : `${pct(f)} built${ok(x.weeks) ? ` · ${num(x.weeks)} wk` : ''}`;
   return `<div class="bc bc-new" data-b="new:${esc(type)}">`
-    + `<button type="button" class="bc-card" data-open="works" title="${esc(name)}: being built here. Open the construction queue">`
+    + `<button type="button" class="bc-card" data-open="building" data-args="${esc(JSON.stringify({ building: `new:${type}@${sid}` }))}" title="${esc(name)}: being built here. Open its page">`
     + `<span class="bc-h">${esc(name)}</span>`
     + `<span class="bc-art">${bThumb(type, 64, name)}<b class="bc-lv" title="0 levels built / ${esc(num(x.size))} queued or under construction">${lvBadge('0', x.size)}</b>`
     + `<span class="bc-ms"></span><i class="bc-st">${icon('crane', { size: 12 })}being built</i></span></button>`
@@ -507,7 +507,7 @@ function buildings(store, tables, m) {
     if (!c) fresh.set(x.type, { ...x }); else { c.size += x.size ?? 0; if (ok(x.frac)) c.frac = Math.max(c.frac ?? 0, x.frac); }
   }
   const nm = (t) => tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t;
-  const freshHtml = fresh.size ? `<div class="bg-cap">Being built</div>` + [...fresh].map(([t, x]) => newCard(t, nm(t), x)).join('') : '';
+  const freshHtml = fresh.size ? `<div class="bg-cap">Being built</div>` + [...fresh].map(([t, x]) => newCard(t, nm(t), x, m.sid)).join('') : '';
   // "+" card: how many building types can be built here
   const rows = tables?.buildings?.rows ?? [];
   const buildable = rows.filter((r) => r.id !== 'plots' && !r.public && !/^Public/.test(r.group ?? '')).length;

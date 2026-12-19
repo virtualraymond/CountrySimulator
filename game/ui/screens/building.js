@@ -32,6 +32,7 @@ import { sortRows, nextSort, sortMark, sortAttrs, SORT_CSS } from '../kit/sort.j
 import { PEAS_CSS, hiresHtml, methodCostHtml, rampNote } from '../kit/peasants.js';
 import { createList } from './blist.js';
 import { createPage } from './bpage.js';
+import { createNewPage, parseNew } from './bnew.js';
 import { pmsOf, knownOf } from './bmodel.js';
 import { pmPlates } from '../kit/buildrow.js';
 import { kHeads } from './topbar.js';   // night 3: staff units (1 su = 1,000 workers) said as heads
@@ -741,7 +742,7 @@ export function mount(target, ctx) {
   const page = ctx.args?.building != null;
   injectCss('css-building', CSS + SORT_CSS);
   injectCss('css-mcards', PEAS_CSS);
-  impl = page ? createPage() : createList('panel');
+  impl = page ? (parseNew(ctx.args.building) ? createNewPage() : createPage()) : createList('panel');
   impl.mount(target, ctx);
   if (visit) impl.restoreVisit?.(visit);
   if (ctx.store?.snap) impl.update(ctx.store.snap, ctx);

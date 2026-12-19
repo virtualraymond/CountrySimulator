@@ -183,8 +183,8 @@ function siteRow(tables, s, n, busy, e = null) {
 }
 
 // why a waiting government project has not started (worker works-queue: statebuild.waitReason)
-const WAIT_SHORT = { paused: 'Paused', share: 'Law share full', private_site: 'Slot taken' };
-const WAIT_WHY = {
+export const WAIT_SHORT = { paused: 'Paused', share: 'Law share full', private_site: 'Slot taken' };
+export const WAIT_WHY = {
   paused: 'Government construction is paused.',
   share: 'Your Economic system law caps the government’s share of construction while private owners are building. It starts when private sites finish or the law changes.',
   private_site: 'A private site under construction in this state uses the last free level for this building. If no room is left when it finishes, this project is dropped.',

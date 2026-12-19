@@ -1,6 +1,6 @@
 // Open "the building of this type in this state" from anywhere (construction queue, Construction picker rows).
 // A building with levels (or a finished record) opens its own page; one still being built has no record until its first
-// level is done, so it opens the state's Buildings tab with its "being built" card marked (state.js, args.building 'new:<type>').
+// level is done, so it opens its under-construction page (bnew.js, args.building 'new:<type>@<state id>').
 
 /** buildingAt(store, type, state) -> list index of that type's building in the state (most levels first), or -1. state: id or index. */
 export function buildingAt(store, type, state) {
@@ -15,10 +15,10 @@ export function buildingAt(store, type, state) {
   return best;
 }
 
-/** openBuildingAt(ctx, type, state): its page when it exists, else the state's Buildings tab at its "being built" card. */
+/** openBuildingAt(ctx, type, state): its page when it exists, else its under-construction page. */
 export function openBuildingAt(ctx, type, state) {
   const i = buildingAt(ctx.store, type, state);
   const sid = typeof state === 'number' ? ctx.store?.static?.ids?.states?.[state] ?? state : state;
   if (i >= 0) ctx.open('building', { building: ctx.store.lists.buildings[i].id });
-  else ctx.open('state', { state: sid, tab: 'buildings', building: `new:${type}` });
+  else ctx.open('building', { building: `new:${type}@${sid}` });
 }
