@@ -37,17 +37,22 @@ export const sectorOfType = (tables, type) => sectorOf(tables, type);
 
 /** Victoria 3's building groups, the Buildings panel and Registry tabs: Government (public buildings, railways, ports,
  *  construction), Rural (land and mines), Industrial (factories, town services, wagon yards). */
+// Victoria 3's three building groups (common/building_groups/00_building_groups.txt, `category = urban | rural | development`),
+// the Building group filter of its Buildings browser: farms, ranches, plantations and extraction are rural; manufacturing, services
+// (urban centre) and financial districts urban; infrastructure, government, power and construction development.
 export const BGROUPS = Object.freeze([
-  { id: 'government', name: 'Government', icon: 'treasury' },
-  { id: 'rural', name: 'Rural', icon: 'grain' },
-  { id: 'industrial', name: 'Industrial', icon: 'gear-run' },
+  { id: 'development', name: 'Development', icon: 'ui-ic-bg-development', tip: 'infrastructure, state and public buildings' },
+  { id: 'rural', name: 'Rural', icon: 'ui-ic-bg-rural', tip: 'farms, plantations, ranches, timber, fishing and mines' },
+  { id: 'urban', name: 'Urban', icon: 'ui-ic-bg-urban', tip: 'factories, city services and finance' },
 ]);
-const GOV_TYPES = new Set(['railway', 'port', 'construction']);
-/** groupOf(tables, type) -> 'government' | 'rural' | 'industrial'. */
+const URBAN_TYPES = new Set(['tenements', 'stock_exchange', 'wagonyard']);   // V3 bg_service, bg_financial_districts, manufacturing (urban)
+const DEV_TYPES = new Set(['powerstation', 'construction']);         // V3 bg_power, bg_construction (category development)
+/** groupOf(tables, type) -> Victoria 3's building group: 'development' | 'rural' | 'urban'. */
 export function groupOf(tables, type) {
-  if (GOV_TYPES.has(type)) return 'government';
+  if (URBAN_TYPES.has(type)) return 'urban';
+  if (DEV_TYPES.has(type)) return 'development';
   const sec = sectorOf(tables, type);
-  return sec === 'public' ? 'government' : sec === 'land' || sec === 'mines' ? 'rural' : 'industrial';
+  return sec === 'land' || sec === 'mines' ? 'rural' : sec === 'public' || sec === 'transport' ? 'development' : 'urban';
 }
 export { SECTORS };
 
@@ -272,7 +277,7 @@ function withSwitch(pms, toPms, got) {
 export function typeModel(sites, tables) {
   const by = new Map();
   for (const s of sites) {
-    if (!by.has(s.type)) by.set(s.type, { id: s.type, name: s.typeName, sector: s.sector, items: [] });
+    if (!by.has(s.type)) by.set(s.type, { id: s.type, name: s.typeName, sector: s.sector, group: s.group, items: [] });
     by.get(s.type).items.push(s);
   }
   const out = [];

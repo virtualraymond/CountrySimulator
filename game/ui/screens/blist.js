@@ -22,15 +22,14 @@ import { effectHtml } from './bpage.js';
 import { typeName } from '../kit/pricetip.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
-export const UI = { type: null, q: '', group: 'all', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set(), filters: true };   // view: the Registry opens on Victoria 3's rows
+export const UI = { type: null, q: '', group: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set(), filters: true };   // view: the Registry opens on Victoria 3's rows
 
-/** filterSites(sites, f) -> the sites that match the search words, sector, status and owner. */
+/** filterSites(sites, f) -> the sites that match the search words, building group, status and owner. */
 export function filterSites(sites, f = UI) {
   const words = String(f.q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   return sites.filter((s) => {
     if (f.type && s.type !== f.type) return false;   // a building-type link: that type only, each state's building
     if (f.group && f.group !== 'all' && s.group !== f.group) return false;
-    if (f.sector !== 'all' && s.sector !== f.sector) return false;
     if (f.status !== 'all' && s.statusId !== f.status) return false;
     if (f.owner !== 'all' && s.ownerKind !== f.owner) return false;
     if (!words.length) return true;
@@ -45,7 +44,7 @@ const SITE_GET = {
 };
 const TYPE_GET = {
   name: (t) => t.name, levels: (t) => t.levels, profit: (t) => t.profitWeek, profitability: (t) => t.ratios?.profitability, profitabilityAll: (t) => t.ratios?.profitabilityAll,
-  productivity: (t) => t.ratios?.productivity ?? t.prodHi, sector: (t) => SECTORS.findIndex((x) => x.id === t.sector),
+  productivity: (t) => t.ratios?.productivity ?? t.prodHi, sector: (t) => BGROUPS.findIndex((g) => g.id === t.group) * 10 + SECTORS.findIndex((x) => x.id === t.sector),
 };
 export const sortSites = (sites, sort) => sortRows(sites, sort, SITE_GET);
 export const sortTypes = (types, sort) => sortRows(types, sort, TYPE_GET);
@@ -73,11 +72,11 @@ export function conHtml(t) {
 }
 
 // Victoria 3's Filters block: a row of icon buttons per filter; the first button of a row clears it.
-const STATUS_ICON = { running: 'gear-run', 'short-inputs': 'crate', 'short-staff': 'worker', losing: 'cracked-coin', mothballed: 'gear-idle' };
+// Victoria 3's rows: Building group (development, rural, urban) and Ownership; Status gathers its shortage and hiring filters.
+export const STATUS_ICON = { running: 'ui-ic-st-running', 'short-inputs': 'ui-ic-st-short-inputs', 'short-staff': 'ui-ic-st-short-staff', losing: 'ui-ic-st-losing', mothballed: 'ui-ic-st-mothballed' };
 const FILTERS = [
-  { key: 'group', label: 'Group', all: 'All groups', get: (s) => s.group, opts: () => BGROUPS.map((g) => [g.id, g.name, g.icon]) },
-  { key: 'sector', label: 'Sector', all: 'All sectors', get: (s) => s.sector, opts: (present) => SECTORS.filter((s) => present.has(s.id)).map((s) => [s.id, s.name, s.icon]) },
-  { key: 'owner', label: 'Owners', all: 'Any owner', get: (s) => s.ownerKind, opts: () => [['state', 'State', 'flag'], ['private', 'Private', 'coin'], ['foreign', 'Foreign', 'ship']] },
+  { key: 'group', label: 'Group', all: 'All building groups', get: (s) => s.group, opts: () => BGROUPS.map((g) => [g.id, `${g.name}: ${g.tip}`, g.icon, g.name]) },
+  { key: 'owner', label: 'Owners', all: 'Any owner', get: (s) => s.ownerKind, opts: () => [['state', 'Government owned', 'ui-ic-own-state'], ['private', 'Privately owned', 'ui-ic-own-private'], ['foreign', 'Foreign owned', 'ui-ic-own-foreign']] },
   { key: 'status', label: 'Status', all: 'Any status', get: (s) => s.statusId, opts: () => STATUS_IDS.map((k) => [k, STATUS[k], STATUS_ICON[k]]) },
 ];
 const cap = (w) => String(w).charAt(0).toUpperCase() + String(w).slice(1);
@@ -92,8 +91,8 @@ export function filtersHtml(all, f = UI) {
       const k = new Set(all.filter((s) => id === 'all' || F.get(s) === id).map((s) => s.type)).size;
       return `<button type="button" class="bl-fb${cur === id ? ' on' : ''}" data-bl-f="${F.key}" data-v="${esc(id)}" aria-pressed="${cur === id}" title="${esc(`${name} · ${num(k)} building type${k === 1 ? '' : 's'}`)}" aria-label="${esc(name)}">${icon(ic, { size: 17 })}</button>`;
     };
-    const on = opts.find(([id]) => id === cur); if (on) set.push(cap(on[1]));
-    return `<div class="bl-fr" role="group" aria-label="${F.label}"><span class="bl-fl">${F.label}</span>${btn('all', F.all, 'grid')}${opts.map(([id, name, ic]) => btn(id, cap(name), ic)).join('')}</div>`;
+    const on = opts.find(([id]) => id === cur); if (on) set.push(cap(on[3] ?? on[1]));
+    return `<div class="bl-fr" role="group" aria-label="${F.label}"><span class="bl-fl">${F.label}</span>${btn('all', F.all, 'ui-ic-filter-all')}${opts.map(([id, name, ic]) => btn(id, cap(name), ic)).join('')}</div>`;
   });
   const open = f.filters !== false;
   return `<div class="bl-filt${open ? '' : ' shut'}"><button type="button" class="bl-fh" data-bl-fold aria-expanded="${open}"><span class="chev">${open ? '⌄' : '›'}</span>Filters<small>${esc(set.length ? set.join(' · ') : 'All buildings')}</small></button>${open ? `<div class="bl-frows">${rows.join('')}</div>` : ''}</div>`;
@@ -124,7 +123,7 @@ const strip = (sort, cols) => `<div class="bl-strip" role="row">${cols.map(([k, 
   : `<span class="${cls}" role="columnheader">${esc(label)}</span>`)).join('')}</div>`;
 
 // Victoria 3's column strip: Name, Size, Building Type, Productivity
-const PANEL_COLS = [['name', 'Name', 'c-name', 'Name'], ['levels', 'Size', 'c-lv', 'Levels built'], ['sector', 'Building Type', 'c-n', 'Sector'],
+const PANEL_COLS = [['name', 'Name', 'c-name', 'Name'], ['levels', 'Size', 'c-lv', 'Levels built'], ['sector', 'Building Type', 'c-n', 'Building group (Development, Rural, Urban), then sector'],
   ['productivity', 'Productivity', 'c-n', RATIO_COLS[2].title]];
 
 /** typeGroupHtml(t, ui) -> a type row; unfolded, its per-state rows (Victoria 3: state, productivity, levels, owner, menu; then the
@@ -242,6 +241,7 @@ const CSS = `
 .bl .tr.tr-v3 .tr-name { grid-area: n; display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap }
 .bl .tr.tr-v3 .tr-name b { font: 600 15px var(--title); color: #f1e6c8; white-space: normal; overflow-wrap: anywhere; }
 .bl .tr.tr-v3 .tr-name small { color: var(--dim); font-size: 11px }
+.bl .tr.tr-v3 .tr-bg { align-self: center; display: inline-flex; opacity: .85 }
 .bl .tr.tr-v3 .tr-chev { color: var(--gold); font-size: 15px; transition: transform .15s; display: inline-block }
 .bl .tg-open > .tr.tr-v3 .tr-chev { transform: rotate(90deg) }
 .bl .tr.tr-v3 .tr-figs { grid-area: f; display: flex; gap: 8px; justify-content: flex-end }
@@ -314,7 +314,7 @@ export function createList(kind) {
     }
     if (focus) {   // show the type: unfold it, open its band, and clear the filters only when they hide it
       const ty = focus;
-      if (!m.types.some((t) => t.id === ty)) { Object.assign(UI, { q: '', group: 'all', sector: 'all', status: 'all', owner: 'all' }); Object.assign(m, model()); }
+      if (!m.types.some((t) => t.id === ty)) { Object.assign(UI, { q: '', group: 'all', status: 'all', owner: 'all' }); Object.assign(m, model()); }
       UI.open.add(ty); UI.shut.delete(sectorOfType(ctx.tables, ty));
     }
     const top = el.querySelector('.bl-top');
@@ -519,7 +519,7 @@ export function createList(kind) {
       for (const [ev, fn] of [['click', click], ['change', change], ['input', input], ['keydown', key]]) el.removeEventListener(ev, fn);
       unbindRows?.(); clearTimeout(procTimer); el = null;
     },
-    captureVisit() { return { type: UI.type, q: UI.q, group: UI.group, sector: UI.sector, status: UI.status, owner: UI.owner, sort: UI.sort, open: [...UI.open], rowsOpen: [...UI.rowsOpen], shut: [...UI.shut], view: UI.view, filters: UI.filters }; },
-    restoreVisit(d) { if (!d) return; Object.assign(UI, { type: d.type ?? null, q: d.q, group: d.group ?? 'all', sector: d.sector, status: d.status, owner: d.owner, sort: d.sort, view: d.view, filters: d.filters !== false, open: new Set(d.open), rowsOpen: new Set(d.rowsOpen), shut: new Set(d.shut) }); },
+    captureVisit() { return { type: UI.type, q: UI.q, group: UI.group, status: UI.status, owner: UI.owner, sort: UI.sort, open: [...UI.open], rowsOpen: [...UI.rowsOpen], shut: [...UI.shut], view: UI.view, filters: UI.filters }; },
+    restoreVisit(d) { if (!d) return; Object.assign(UI, { type: d.type ?? null, q: d.q, group: BGROUPS.some((g) => g.id === d.group) ? d.group : 'all', status: d.status, owner: d.owner, sort: d.sort, view: d.view, filters: d.filters !== false, open: new Set(d.open), rowsOpen: new Set(d.rowsOpen), shut: new Set(d.shut) }); },
   };
 }

@@ -37,13 +37,14 @@ test('state row keeps Victoria 3 order: state, productivity, levels, owner, menu
   assert.match(h, /10\.5K/); assert.match(h, /pm-dot/);
 });
 
-test('building groups: Government, Rural, Industrial tabs (Victoria 3 group filter)', async () => {
+test('building groups: Victoria 3 Development, Rural, Urban (common/building_groups category); no separate Sector row', async () => {
   const { groupOf } = await import('../ui/screens/bmodel.js');
   const { filtersHtml, filterSites, UI } = await import('../ui/screens/blist.js');
-  for (const [t, g] of [['school', 'government'], ['railway', 'government'], ['port', 'government'], ['farm', 'rural'], ['coalmine', 'rural'], ['garment', 'industrial'], ['tenements', 'industrial']]) assert.equal(groupOf(tables, t), g, t);
-  const sites = [['farm', 'rural'], ['farm', 'rural'], ['school', 'government'], ['garment', 'industrial']].map(([type, group], i) => ({ id: `b${i}`, type, group, sector: 'x', statusId: 'running', ownerKind: 'private', typeName: type, stateName: 's', methods: [] }));
+  for (const [t, g] of [['school', 'development'], ['railway', 'development'], ['port', 'development'], ['powerstation', 'development'], ['construction', 'development'], ['trade_centre', 'development'],
+    ['farm', 'rural'], ['coalmine', 'rural'], ['timbercamp', 'rural'], ['garment', 'urban'], ['tenements', 'urban'], ['stock_exchange', 'urban'], ['wagonyard', 'urban']]) assert.equal(groupOf(tables, t), g, t);
+  const sites = [['farm', 'rural'], ['farm', 'rural'], ['school', 'development'], ['garment', 'urban']].map(([type, group], i) => ({ id: `b${i}`, type, group, sector: 'x', statusId: 'running', ownerKind: 'private', typeName: type, stateName: 's', methods: [] }));
   assert.deepEqual(filterSites(sites, { ...UI, group: 'rural', sector: 'all', status: 'all', owner: 'all', q: '' }).map((s) => s.type), ['farm', 'farm']);
-  const h = filtersHtml(sites, { group: 'government' });
-  assert.match(h, /data-bl-f="group" data-v="government" aria-pressed="true"/); assert.match(h, /title="Rural · 1 building type"/); assert.match(h, /title="All groups · 3 building types"/);
-  assert.match(h, /Filters<small>Government<\/small>/); assert.doesNotMatch(filtersHtml(sites, { filters: false }), /bl-fr/);
+  const h = filtersHtml(sites, { group: 'development' });
+  assert.match(h, /data-bl-f="group" data-v="development" aria-pressed="true"/); assert.match(h, /title="Rural: [^"]*· 1 building type"/); assert.match(h, /title="All building groups · 3 building types"/);
+  assert.match(h, /Filters<small>Development<\/small>/); assert.doesNotMatch(h, /data-bl-f="sector"/); assert.doesNotMatch(filtersHtml(sites, { filters: false }), /bl-fr/);
 });

@@ -43,10 +43,10 @@
   ]
  },
  "totals": {
-  "images": 524,
-  "files": 1566,
-  "bytes": 32451794,
-  "firstScreenBytes": 5504726
+  "images": 536,
+  "files": 1590,
+  "bytes": 32518506,
+  "firstScreenBytes": 5571438
  },
  "images": [
   {
@@ -20687,6 +20687,390 @@
      "file": "uiicons/ui-gdp-96.webp",
      "bytes": 5330,
      "hash": "4fa8f0f6d589595621ce29825e8aaa8753ee7a912593b10cb4f444d84b944b40"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-bg-development",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-bg-development.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "a638c624a5f7f24ce61f734d448e5b5d3987bb4668d1dfe2dfabd7aac7219db2",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-bg-development-48.webp",
+     "bytes": 1772,
+     "hash": "ed9add7f2ab87bee17e70325badf7b6075cb3a1ab9369b3890f9f7508973b362"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-bg-development-96.webp",
+     "bytes": 3646,
+     "hash": "a415105bf823e3801b634ec5e5e51a785561be5d97028fc7eb5d87424750f773"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-bg-rural",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-bg-rural.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "6c6e6589d06c43307e3efdb4b53bee0ac4a27629631d4ed9c4a945943e96cde6",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-bg-rural-48.webp",
+     "bytes": 1780,
+     "hash": "4ca8e1517c437d07e6ec288a4cdddedff61a8e45ce625ed8188d37e17dfef634"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-bg-rural-96.webp",
+     "bytes": 3866,
+     "hash": "54616331882eeaa54fcd09d2e68d893af55c8df6a33e67c9b11abcc923854890"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-bg-urban",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-bg-urban.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4e98925f952671dc6e4078c9f5f762e3c9dc320552816e6b23d2b22710b4af2e",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-bg-urban-48.webp",
+     "bytes": 1998,
+     "hash": "0505ba14249ac60f23369fc898972f57b403b26b1e1fa7c3c5d076dc5262c101"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-bg-urban-96.webp",
+     "bytes": 4194,
+     "hash": "a9dce992f88217b0f2bb54ba96a1acd8491bc6af5208a4602c7e28d06bd4909a"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-filter-all",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-filter-all.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "ea9df6a64a794d8e0227429fed30660d181615662bbfae2e199b7b7786c268a7",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-filter-all-48.webp",
+     "bytes": 1422,
+     "hash": "78e185589520c07bd6811f7ec59ef96e630f1caeeada9a3307aaa6444d4cbc9c"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-filter-all-96.webp",
+     "bytes": 3418,
+     "hash": "262ddcc0ae60f62043812a80a2ecddbe17687203c6f1f02a44ad81845b06ead8"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-own-foreign",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-own-foreign.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "e19b5939f5e2791b8630a54a96aa0736e76b281e0886778b4ea01df278af4483",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-own-foreign-48.webp",
+     "bytes": 1722,
+     "hash": "1cf967cfe9c898c735e5eb55494df1f74fcc837e067ee933ccc17414a1323d03"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-own-foreign-96.webp",
+     "bytes": 3736,
+     "hash": "c816fbc6c6f9d5b5d3ce877d00c91c5a87478d39351e447340582c8f7b615f2e"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-own-private",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-own-private.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "4bc739d3e911780a09c768c5ffcd2176ee80047233006d53ea851f41625fae5f",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-own-private-48.webp",
+     "bytes": 1540,
+     "hash": "b8f8f4676a49e0f740e52dc2c34dccd3ed9f11398a77a676cf94385d1b20067b"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-own-private-96.webp",
+     "bytes": 3226,
+     "hash": "0973ed82bf80c8fa391a63a977ceabf8bf0b5bdd96be814498d6b90bb6c31fd2"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-own-state",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-own-state.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "7807a75c00a9bdb3393054e82a30a782114e7d219c52cd16097cac43344769f3",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-own-state-48.webp",
+     "bytes": 1622,
+     "hash": "d2a35079c5721cead4bfa3bd4d03f7e8f6270f3c5acb409587fa84a67e0c8399"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-own-state-96.webp",
+     "bytes": 3210,
+     "hash": "e056384baf07ffce08db2daf00286b1bce7cb3fe51a087ebd1eea92e93396489"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-losing",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-st-losing.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "c09a098febf5dea1ef19edfc4628c9976d909fe2426f27082fd2f1bdf7ee16eb",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-st-losing-48.webp",
+     "bytes": 1656,
+     "hash": "cba442d6a785b91273621f4d7145759900e7708002fa9f197ca752e9e4093862"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-st-losing-96.webp",
+     "bytes": 3338,
+     "hash": "4bb77b965951e3267eb8b5a3000be3178dcc221c6cd7e2d245d9704725e48f86"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-mothballed",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-st-mothballed.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "3f4659d78bb7053d63318ad43b9fa8eac076e9cde17bce91326a866ab064201a",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-st-mothballed-48.webp",
+     "bytes": 2066,
+     "hash": "6a9a2770e3e43b619d81ac3115ddadc8fc42a1248f65306e790b6aa32ea5901a"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-st-mothballed-96.webp",
+     "bytes": 4166,
+     "hash": "a4adeeddbd7707d53d970b5716cfd2e8ab594e543338f850f1359291a412d2bd"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-running",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-st-running.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "0c187a5c46089abcb29b036067900dff5cca82afbd45aafdb6b024335dab20ff",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-st-running-48.webp",
+     "bytes": 2192,
+     "hash": "ad46925baa3a955f39c63d40eb57e9e89529cddaede0696d984461710ecd045d"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-st-running-96.webp",
+     "bytes": 4324,
+     "hash": "db51acd0f272e0d88b2fe23849227e4fe73f1cd8a26035499f45e328076d07ef"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-short-inputs",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-st-short-inputs.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "8d9c34fa9c8d967a811906c441225e226c7a177a7a8feb2c128efd5b0c8d3034",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-st-short-inputs-48.webp",
+     "bytes": 1908,
+     "hash": "59e9f26005d4fcef97d53ea1fb533b811e23c5a43478ce4d9733a17fd5afc227"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-st-short-inputs-96.webp",
+     "bytes": 4246,
+     "hash": "05a769b2adee9505a2caa65f8c67a924918686e9fb0b809831a2fe896d725f88"
+    }
+   ]
+  },
+  {
+   "id": "ui-ic-st-short-staff",
+   "category": "uiicons",
+   "alpha": true,
+   "source": "uiicons/ui-ic-st-short-staff.png",
+   "sourceSize": [
+    1254,
+    1254
+   ],
+   "sourceHash": "10f7643536c9a1e0d441dc8544356385b0f85517f89636af3c7da664f110399f",
+   "settings": "07ddc9cb76b80733",
+   "files": [
+    {
+     "use": "icon",
+     "scale": 1,
+     "width": 48,
+     "height": 48,
+     "file": "uiicons/ui-ic-st-short-staff-48.webp",
+     "bytes": 1808,
+     "hash": "ca1ba76a86cfa44fac031bd0e424afde5599054e00f29118e281e08ba630aeab"
+    },
+    {
+     "use": "icon",
+     "scale": 2,
+     "width": 96,
+     "height": 96,
+     "file": "uiicons/ui-ic-st-short-staff-96.webp",
+     "bytes": 3856,
+     "hash": "8845a6d89f6bf598a9057777644d3300b9d6b870d7ac00a88158bbf6fc66a8f0"
     }
    ]
   },

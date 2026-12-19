@@ -108,7 +108,7 @@ export function typeRow(t) {
   const pms = t.pms?.length ? pmPlates(t.pms) : `<span class="pms">${methodIcons(t.methods)}</span>`;
   return `<div class="tr tr-v3" role="row" data-type="${esc(t.id)}" title="${esc(tip)}">`
     + `<span class="tr-tile">${icon(`b-${t.id}`, { size: 52, label: t.name })}<b class="tr-lv" title="${esc(`${num(t.levels)} levels built${t.queued > 0 ? ` / ${num(t.queued)} queued or under construction` : ''}`)}">${num(t.levels)}${t.queued > 0 ? `<small>/${num(t.queued)}</small>` : ''}</b></span>`
-    + `<span class="tr-name"><span class="tr-chev" aria-hidden="true">›</span><b>${esc(t.name)}</b></span>`
+    + `<span class="tr-name"><span class="tr-chev" aria-hidden="true">›</span><b>${esc(t.name)}</b>${t.group ? `<span class="tr-bg" title="${esc(`${t.group[0].toUpperCase()}${t.group.slice(1)} building group`)}">${icon(`ui-ic-bg-${t.group}`, { size: 14 })}</span>` : ''}</span>`
     + `<span class="tr-figs"><span class="tr-prod tr-f" title="${esc(RATIO_COLS[2].title + ' Lowest to highest across its buildings.')}">${range}</span></span>`
     + pms
     + `<span class="tr-act">`
