@@ -125,8 +125,9 @@ test('saved ruler and confidence survive reload, legacy cabinet reconstructs onc
   const restored=load();
   assert.deepEqual(restored.rulers,P.rulers);
   assert.equal(restored.confidence[0],.7);
-  delete P.rulers; delete P.confidence; delete P.ideology;
+  delete P.rulers; delete P.confidence; delete P.ideology; delete P.memberShares;
   const legacy=load();
+  assert.ok(legacy.memberShares.some(x=>x>0));
   assert.equal(legacy.rulers[0].group,P.headGroup[0]);
   assert.equal(legacy.legitimacy[0],legitimacyBreakdown(legacy,0).score);
 });

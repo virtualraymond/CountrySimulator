@@ -1,4 +1,7 @@
 import { ensureTurmoil, SRC_R, SRC_L } from '../core/politics/unrest.js';
+import { computeLean } from '../core/politics/groups.js';
+import { gather } from '../core/politics/inputs.js';
+import { NG } from '../core/politics/consts.js';
 import { initHead, refreshGovernment } from '../core/politics/elections.js';
 import { pressure } from '../core/politics/loyalty.js';
 // The save envelope (ARCHITECTURE.md section 9, build_plan 6.4). No DOM, no Node APIs.
@@ -175,6 +178,10 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   }
   const legacyGovernment=P?.ruling && !P.rulers;
   if (legacyGovernment) initHead(P,tables);
+  // The existing save owns its households. Rebuild the state-level membership
+  // from those households after upgrades, never from the new game's holdings.
+  const rebuildMembership=P?.ruling && fresh.politics?.memberShares && !P.memberShares;
+  if (rebuildMembership) P.memberShares=new Float64Array(nStatesSaved*nProfNow*NG);
   const filled = fillMissing(world, fresh);
   if (filled.length) notes.push({ kind: 'save-filled', count: filled.length, paths: filled });
   if (filled.includes('fiscal.landPerWorker')) {
@@ -206,6 +213,21 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   repaceSites(world, tables);                                                // sites under way take the current build pace (buildings-construction.md)
 
   checkShape(world, tables);
+  if (rebuildMembership) {
+    const ctx={world,tables,scratch:{localSupport:P.memberShares}}, pin=gather(ctx);
+    P.supporters.fill(0);
+    for (let n=0;n<pin.nN;n++) {
+      computeLean(ctx,pin,n);
+      let heads=0;
+      for (let s=0;s<pin.nS;s++) if (world.states.nation[s]===n)
+        for (let p=0;p<pin.nP;p++) {
+          const i=s*pin.nP+p, count=pin.heads[i];
+          heads+=count;
+          for (let g=0;g<NG;g++) P.supporters[n*NG+g]+=count*P.memberShares[i*NG+g];
+        }
+      if (heads) for (let g=0;g<NG;g++) P.supporters[n*NG+g]/=heads;
+    }
+  }
   if (P?.cabinet && P.legitimacy && P.rulers) for (let n=0;n<P.cabinet.length;n++)
     refreshGovernment(world,tables,n,!!legacyGovernment);
 
