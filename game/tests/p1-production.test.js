@@ -244,7 +244,7 @@ test('input factor is the lowest stock share (stock / this week\'s need, at most
   assert.equal(P.inputFactor(world,tables,mk({}, []),sv).factor, 1);
 });
 
-test('running goods of a public building and carting: tags -1 / -2, booked as acct.inputs, carting from goods sold, halved with a railway', async () => {
+test('running goods of a public building and carting: tags -3 - slot / -2, a funded bid, booked as acct.inputs, carting from goods sold, halved with a railway', async () => {
   const F = await full();
   const { tables, world, ctx, G } = F;
   world.buildings.push(makeBuilding(tables, { id: 'sch', type: 'tax_offices', state: 0, capacity: 2 }));
@@ -254,10 +254,13 @@ test('running goods of a public building and carting: tags -1 / -2, booked as ac
   P.beginWeek(ctx);
   const book = new Book(); book.reset(0, G('paper'), false);
   P.postBuys(ctx, book, 0, G('paper'), false);
-  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], -1);          // the farm has no running goods: only the tax offices' paper
+  assert.equal(book.nBuy, 1); assert.equal(book.bTag[0], P.RUN_TAG(0));   // the farm has no running goods: only the tax offices' paper
+  assert.ok(book.bBid[0] > 0);                                          // pricing audit 19 Dec 2026: public buildings bid, not 0
+  assert.equal(world.buildings[sch].runFill[0], 0);                      // missing until delivered
   assert.equal(book.bId[0], sch);
   close(book.bQty[0], 1 * W * 2);
-  P.noteBuy(ctx, sch, -1, book.bQty[0], book.bQty[0], 7);
+  P.noteBuy(ctx, sch, P.RUN_TAG(0), book.bQty[0], book.bQty[0] / 2, 7);
+  assert.equal(world.buildings[sch].runFill[0], 0.5);
   assert.equal(world.buildings[sch].acct.inputs, 7);
   // Carting: 0.01 x bulk per unit sold.
   const cart = 0.01 * tables.goods.rows[G('grain')].bulk * 50;

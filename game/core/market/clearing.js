@@ -293,7 +293,10 @@ export function clearUniform(ctx, book, { base, cap = Infinity, floor = 0, cover
         const x = bBid[i];
         if (bType[i] !== HOLDER.HOUSEHOLDS && bQty[i] > 0 && x >= lo && x < hi && x > b) b = x;
       }
-      if (b > 0 && demand(b) > supply(b) * (1 + 1e-12) + 1e-12) p = b;
+      // A bid inside the last step is itself the price either way (pricing audit, 19 Dec 2026): short at it (rationed, above),
+      // or the offers cover every want at it, so it clears there and that buyer is served. It was: the bisection's price
+      // lay a rounding error above the bid (1.0000000000000002 against 1) and the order was dropped.
+      if (b > 0) p = b;
     }
     if (lowAsk < Infinity && p < lowAsk) p = lowAsk;
   }

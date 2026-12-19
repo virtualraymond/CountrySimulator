@@ -281,11 +281,12 @@ function prep(ctx) {
       if (o.item.kind === 'service' && o.item.idx === kRail && B[b].capacity > 0) rail[s] = 1;
     }
     r.inputs.forEach((x, i) => (x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)].push([b, i, x.perCap]));
-    for (const x of r.runGoods) (x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)].push([b, -1, x.perCap]);
+    r.runGoods.forEach((x, k) => (x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)].push([b, RUN_TAG(k), x.perCap]));
     if (kCart >= 0) buyK[s * nK + kCart].push([b, -2, 0]);
   }
   if (!ctx.scratch.carting || ctx.scratch.carting.length !== B.length) ctx.scratch.carting = new Float64Array(B.length);
-  ctx.scratch.prod = { recipes, sellG, sellK, buyG, buyK, rail, kCart, nK, factors: new Map() };
+  const pub = Uint8Array.from(ctx.tables.buildings?.rows ?? [], (row) => (row.public === true ? 1 : 0));   // public rows by type index
+  ctx.scratch.prod = { recipes, sellG, sellK, buyG, buyK, rail, kCart, nK, pub, factors: new Map() };
   return ctx.scratch.prod;
 }
 
@@ -360,6 +361,18 @@ const delivered = (bd, i) => bd.inFill?.[i] ?? 1;
  * lost); the rest follows the lowest input share. Without the floor a loop of industries (timber -> tools -> timber) starves
  * itself to zero. design/markets-trade.md (Raymond, 18 Dec 2026). */
 export const MIN_THROUGHPUT = 0.5;
+
+/** Order tags of a public building's materials (running goods): slot k posts as RUN_TAG(k) = -3 - k (-1 unused, -2 carting);
+ *  RUN_SLOT(tag) is k again. noteBuy writes bd.runFill[k], the share of this week's order that arrived. */
+export const RUN_TAG = (k) => -3 - k;
+export const RUN_SLOT = (tag) => -3 - tag;
+
+/** baseOf(world, P, s, idx, isService) -> the local base price of good or service idx in state s (today's price when no base). */
+function baseOf(world, P, s, idx, isService) {
+  if (isService) { const sv = world.services, i = s * P.nK + idx; return sv?.base?.[i] || sv?.price?.[i] || 0; }
+  const i = s * world.dims.nGoods + idx;
+  return world.markets.base?.[i] || world.markets.price[i];
+}
 
 /**
  * Input factor = MIN_THROUGHPUT + (1 - MIN_THROUGHPUT) x the lowest share of its full need over the recipe's input slots
@@ -761,7 +774,11 @@ export function postBuys(ctx, book, s, idx, isService) {
     if (tag >= 0 && !isService && qty > 0 && !stocks.neverStored(ctx.tables)[idx]) {   // input stock: refill about 4 weeks of use over 4 weeks
       qty = Math.max(0, qty + (INPUT_WEEKS * qty - stocks.inOf(ctx.tables, bd, idx)) / INPUT_REFILL);
     }
-    if (!(qty > 0)) { if (tag >= 0) bd.inFill[tag] = 1; continue; }   // nothing ordered, nothing missing
+    if (!(qty > 0)) {                                    // nothing ordered, nothing missing
+      if (tag >= 0) bd.inFill[tag] = 1;
+      else if (tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = 1;
+      continue;
+    }
     const v = valueParts(world, P, r, s);
     let bid = tag >= 0
       ? (v.out - (v.inp - perCap * v.price(r.inputs[tag].item))) / perCap
@@ -770,7 +787,13 @@ export function postBuys(ctx, book, s, idx, isService) {
     // its points use at whatever the market asks, up to Victoria 3's price ceiling, not by what a point earns (a point's price
     // is those same goods, so a value-added bid would sit at the going price and drop out of every rise)
     if (sec && !isService) bid = PRICE.CEIL * (world.markets.base?.[s * world.dims.nGoods + idx] || world.markets.price[s * world.dims.nGoods + idx]);
+    // Public buildings sell nothing, so a value-added bid is 0 and they never bought their materials (pricing audit, Raymond
+    // 19 Dec 2026). As Victoria 3 (government buildings' goods are a government expense, paid at the market price) they buy
+    // at what the market asks, up to the price ceiling; whoever owns the building pays through its usual cover: the
+    // treasury for state buildings, the owners for the trade centre (markets-trade.md "Traders do the routing").
+    else if (P.pub[r.typeIdx]) bid = PRICE.CEIL * baseOf(world, P, s, idx, isService);
     if (!(bid > 0)) bid = 0;
+    if (tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = 0;   // a material counts as missing until noteBuy says what came
     if (tag >= 0 && isService) bd.inFill[tag] = 0;   // a service input counts as unfilled until noteBuy
     if (sec && !isService) noteSectorBid(world, s, idx, bid);   // sites bid the same for this good (investment.postSiteBuys)
     book.addBuyAt(HOLDER.BUILDING, b, qty, bid, CLS.BUILDING, -1, r.typeIdx, tag);
@@ -799,6 +822,7 @@ export function postServiceSells(ctx, book, s, k) {
 export function noteBuy(ctx, b, tag, ordered, got, cost) {
   const bd = ctx.world.buildings[b];
   if (tag >= 0 && prep(ctx).recipes[b].inputs[tag]?.item.kind === 'service') bd.inFill[tag] = ordered > 0 ? Math.min(1, got / ordered) : 1;
+  else if (tag <= RUN_TAG(0)) (bd.runFill ??= [])[RUN_SLOT(tag)] = ordered > 0 ? Math.min(1, got / ordered) : 1;
   bd.acct.inputs += cost;
 }
 
