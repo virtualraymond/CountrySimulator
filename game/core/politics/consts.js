@@ -289,7 +289,7 @@ export const PRINCIPLES = Object.freeze({
     market_unification: { v3: 'principle_group_market_unification', name: 'Market unification', levels: [
       { infra: 0.1, noEmbargo: 1 }, { infra: 0.1, noEmbargo: 1 }, { infra: 0.1, noEmbargo: 1 }],
       none: [[1, 'power_bloc_trade_advantage_add 100', 'no per-good trade advantage here'], [2, 'power_bloc_customs_union_bool', 'a Power Bloc is always one customs union here (design/unrest-diplomacy.md)'],
-        [3, 'country_ship_group_supply_ships_construction_efficiency_add', 'no supply ships']] },
+        [3, 'country_ship_group_supply_ships_construction_efficiency_add', 'supply ships only supply fleets at sea and armies overseas (V3 concept_supply_ship): waits for war']] },
     foreign_investment: { v3: 'principle_group_foreign_investment', name: 'Foreign investment', levels: [
       { depMult: 0.5 }, { depMult: 0.5 }, { depMult: 0.5 }],
       none: [[2, 'country_nationalization_cost_non_members_mult -0.5', 'no nationalisation action exists'], [3, 'allows_foreign_investment_in_lower_rank', 'no rule limits investing in a nation of higher rank']] },
