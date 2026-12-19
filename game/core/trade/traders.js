@@ -20,6 +20,7 @@ import { shelfPrice, coverOf, etaOf, OUTPUT_WINDOW } from '../market/clearing.js
 import { CLS as BUY_CLS } from '../market/rationing.js';
 import { recipeOf, yieldOf, compileRecipes } from '../production.js';   // (import cycle: read at call time only)
 import { levelLimit } from '../finance/investment.js';   // (import cycle: read at call time only)
+import { methodOpen } from '../research/gates.js';
 
 
 /** Starting values (markets s.4). Decided unless marked. */
@@ -459,23 +460,30 @@ function spareGoods(world, tables, routes, own = ownOutput(world, tables), stock
 }
 
 /**
- * makerStates(world, tables) -> Uint8Array(nStates x nGoods): 1 where a building type with a method that makes the good
- * may have a level (levelLimit > 0: a deposit for a mine, a harbour for a port; most works anywhere), so a first exporter
- * could be built there. Cached per tables (deposit and slot limits are start data).
+ * makerStates(world, tables) -> Uint8Array(nStates x nGoods): 1 where the state's nation has a method open that makes
+ * the good, for a building type that may have a level there (levelLimit > 0: a deposit for a mine; most works anywhere),
+ * so a first exporter could be built there. Found once a week.
  */
 const makerCache = new WeakMap();
 function makerStates(world, tables) {
-  const nG = world.dims.nGoods, nS = world.dims.nStates, hit = makerCache.get(tables);
-  if (hit && hit.length === nS * nG) return hit;
-  const out = new Uint8Array(nS * nG);
-  const goodsOf = new Map();   // building type -> the goods any of its methods makes
+  const nG = world.dims.nGoods, nS = world.dims.nStates, hit = makerCache.get(world);
+  if (hit && hit.week === world.week && hit.tables === tables) return hit.out;
+  const out = new Uint8Array(nS * nG), nat = world.states.nation;
+  const room = new Map();   // building type -> Uint8Array(nStates): may have a level there
   for (const r of compileRecipes(tables).list) {
-    for (const o of r.outputs) if (o.item.kind === 'good' && o.perCap > 0) (goodsOf.get(r.type) ?? goodsOf.set(r.type, new Set()).get(r.type)).add(o.item.idx);
+    const goods = r.outputs.filter((o) => o.item.kind === 'good' && o.perCap > 0).map((o) => o.item.idx);
+    if (!goods.length) continue;
+    let ok = room.get(r.type);
+    if (!ok) { ok = new Uint8Array(nS); for (let s = 0; s < nS; s++) ok[s] = levelLimit(tables, { type: r.type, state: s }) > 0 ? 1 : 0; room.set(r.type, ok); }
+    const open = new Map();   // nation -> method open
+    for (let s = 0; s < nS; s++) {
+      if (!ok[s]) continue;
+      const n = nat[s];
+      if (!open.has(n)) open.set(n, methodOpen(world, tables, n, r.id));
+      if (open.get(n)) for (const g of goods) out[s * nG + g] = 1;
+    }
   }
-  for (const [type, goods] of goodsOf) {
-    for (let s = 0; s < nS; s++) if (levelLimit(tables, { type, state: s }) > 0) for (const g of goods) out[s * nG + g] = 1;
-  }
-  makerCache.set(tables, out);
+  makerCache.set(world, { week: world.week, tables, out });
   return out;
 }
 
@@ -782,18 +790,6 @@ function seedRoutes(world, tables) {
  */
 export function initTraderStocks(world, tables) {
   const cover = coverOf(tables), tr = world.trade, nG = world.dims.nGoods, nS = world.dims.nStates;
-  // a start written from a running game (startMeta settledWeeks; production.settledStart) carries the traders' normal
-  // inflow and sales as the run left them (startMarkets traderIn / traderSold); their shelves are its traderHeld
-  if ((tables.startMeta?.rows?.[0]?.settledWeeks ?? 0) > 0) {
-    const nid = new Map(tables.nations.rows.map((r, n) => [r.id, n]));
-    for (const r of tables.startMarkets?.rows ?? []) {
-      const k = r.id.lastIndexOf(':'), s = tables.states.index.get(r.id.slice(0, k)), g = tables.goods.index.get(r.id.slice(k + 1));
-      if (s === undefined || g === undefined) continue;
-      for (const [id, q] of Object.entries(r.traderIn ?? {})) tr.inAvg[heldIndex(world, nid.get(id), s, g)] = q;
-      for (const [id, q] of Object.entries(r.traderSold ?? {})) tr.soldAvg[heldIndex(world, nid.get(id), s, g)] = q;
-    }
-    return;
-  }
   const plan = new Float64Array(tr.held.length);
   for (const r of tr.routes) if (!isRegionEnd(r.dst) && r.flow > 0) plan[heldIndex(world, r.nation, r.dst, r.good)] += r.flow;
   for (let k = 0; k < plan.length; k++) {
