@@ -274,11 +274,15 @@ function returnsHtml(tables, q, view) {
   if (!plan) return '<p class="wk-dim">Loading returns…</p>';
   const picks = plan.ranking.filter(x => x.selected);
   const filter = view.returnFilter ?? 'all';
+  const types = [...new Set([...plan.ranking, ...plan.excluded].map(x => x.type))]
+    .sort((a, b) => typeName(tables, a).localeCompare(typeName(tables, b)));
+  const type = types.includes(view.returnType) ? view.returnType : '';
+  const matches = x => !type || x.type === type;
   const goods = filter === 'cap' ? [...new Set([...plan.ranking.flatMap(x => x.goods), ...plan.excluded.map(x => x.good)])]
     .sort((a, b) => goodName(tables, a).localeCompare(goodName(tables, b))) : [];
   const good = goods.includes(view.returnGood) ? view.returnGood : '';
-  const rows = plan.ranking.filter(x => filter === 'all' || (filter === 'picked' ? x.selected : good ? x.goods.includes(good) : x.goods.length));
-  if (filter === 'cap') for (const x of plan.excluded) if (!good || x.good === good) rows.push({ ...x, goods: [x.good] });
+  const rows = plan.ranking.filter(matches).filter(x => filter === 'all' || (filter === 'picked' ? x.selected : good ? x.goods.includes(good) : x.goods.length));
+  if (filter === 'cap') for (const x of plan.excluded) if (matches(x) && (!good || x.good === good)) rows.push({ ...x, goods: [x.good] });
   const raw = x => x.cost > 0 ? x.exp / x.cost : null;
   const score = x => (view.byCost ? raw(x) : view.byReturn ? x.ret : x.priority?.score ?? x.ret) ?? -Infinity;
   rows.sort((a, b) => score(b) - score(a));
@@ -319,7 +323,7 @@ function returnsHtml(tables, q, view) {
       <button type="button" class="wk-invest-name" data-at-type="${esc(x.type)}" data-at-state="${esc(x.state)}">${icon(buildingIcon(x.type), { size: 26 })}<span><b>${esc(name)}</b><small>${esc(state)}</small></span></button>
       <span>${money(x.exp)}<small>${money(x.cost)}</small></span>
       <b>${rate(raw(x))}</b><b>${rate(x.ret)}${x.priority ? '<small>' + num(Math.round(x.priority.score)) + ' pts</small>' : ''}</b>
-      ${x.leg == null && x.cost > 0 ? `<button type="button" class="wk-sadd" data-build-direct="${directArgs(x.type, x.state)}" aria-label="Order one ${esc(name)} level in ${esc(state)}">${icon('crane', { size: 14 })}+</button>` : '<span></span>'}
+      ${!x.full && x.leg == null && x.cost > 0 ? `<button type="button" class="wk-sadd" data-build-direct="${directArgs(x.type, x.state)}" aria-label="Order one ${esc(name)} level in ${esc(state)}">${icon('crane', { size: 14 })}+</button>` : '<span></span>'}
       <div class="wk-invest-status"><strong>${x.selected ? '✓ ' : ''}${esc(reason)}</strong>${cap ? `<span>+75% ${esc(cap)}</span>` : ''}${ordered ? `<span>Government orders · ${num(ordered)}</span>` : ''}</div>
     </div>`;
   };
@@ -328,8 +332,9 @@ function returnsHtml(tables, q, view) {
     <p>Owners use cash first and borrow the rest. Returns must beat the interest on the borrowed share. Priority ranks eligible projects. ${note}</p>
     <div class="wk-invest-filters">${sort('priority', 'Priority', !view.byCost && !view.byReturn)}${[['all', 'All projects'], ['picked', 'Chosen · ' + picks.length], ['cap', '+75% goods']].map(([key, text]) =>
       `<button type="button" data-wfilter="${key}" aria-pressed="${key === filter}">${text}</button>`).join('')}</div>
-    ${filter === 'cap' && goods.length ? `<div class="wk-cap-filter"><select data-wgood aria-label="Good at the price ceiling"><option value="">All +75% goods</option>${goods.map(g => `<option value="${esc(g)}"${good === g ? ' selected' : ''}>${esc(goodName(tables, g))}</option>`).join('')}</select>
-      <span>${picks.length ? 'Chosen · ' + picks.map(p => esc(typeName(tables, p.type)) + ' ' + rate(view.byCost ? raw(p) : p.ret) + (p.priority ? ' (' + num(Math.round(p.priority.score)) + ' pts)' : '')).join(' · ') : ''}</span></div>` : ''}
+    <div class="wk-cap-filter"><select data-wbuilding aria-label="Building type"><option value="">All buildings</option>${types.map(t => `<option value="${esc(t)}"${type === t ? ' selected' : ''}>${esc(typeName(tables, t))}</option>`).join('')}</select>
+      ${filter === 'cap' && goods.length ? `<select data-wgood aria-label="Good at the price ceiling"><option value="">All +75% goods</option>${goods.map(g => `<option value="${esc(g)}"${good === g ? ' selected' : ''}>${esc(goodName(tables, g))}</option>`).join('')}</select>
+      <span>${picks.length ? 'Chosen · ' + picks.map(p => esc(typeName(tables, p.type)) + ' ' + rate(view.byCost ? raw(p) : p.ret) + (p.priority ? ' (' + num(Math.round(p.priority.score)) + ' pts)' : '')).join(' · ') : ''}</span>` : ''}</div>
     <div class="wk-invest-row wk-invest-head"><span>Building · State</span><span>Profit/yr<small>Build cost</small></span>${sort('cost', 'Profit ÷ cost', !!view.byCost)}${sort('owner', 'Owner return', !!view.byReturn)}<span></span></div>
     ${rows.slice(page * PAGE, (page + 1) * PAGE).map(line).join('') || '<p class="wk-empty">No matching projects</p>'}
     ${pages > 1 ? `<div class="wk-pg"><button data-wpage="${page - 1}" data-ptab="returns" aria-label="Previous page" ${page === 0 ? 'disabled' : ''}>‹</button>Page ${page + 1}/${pages} · ${rows.length} projects<button data-wpage="${page + 1}" data-ptab="returns" aria-label="Next page" ${page + 1 === pages ? 'disabled' : ''}>›</button></div>` : ''}
@@ -427,8 +432,8 @@ const CSS = `
 .wk-invest-title { font: 16px var(--serif, Georgia); color:#ebd3a1; padding:7px 0 }
 .wk-invest-title span { margin-left:auto; font:13px var(--sans, sans-serif) }
 .wk-invest p { margin:2px 0 10px; color:#c6cbd0; line-height:1.4 }
-.wk-cap-filter { display:flex; align-items:center; gap:8px; margin:8px 0; color:#a6e7b4; font-size:12px }
-.wk-cap-filter select { max-width:48%; font-size:13px; padding:4px }
+.wk-cap-filter { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0; color:#a6e7b4; font-size:12px }
+.wk-cap-filter select { flex:1 1 145px; min-width:0; max-width:100%; font:13px var(--serif, Georgia); padding:5px 7px; color:#f1e3bd; background:#18232e; border:1px solid #8a7440; border-radius:4px }
 .wk-invest-filters button { padding:5px 10px; font-size:13px }
 .wk-invest-filters button[aria-pressed=true] { border-color:#c19c56; color:#ffe6aa; background:#493f2d }
 .wk-invest-row { display:grid; grid-template-columns:minmax(0,1fr) 17% 19% 19% 35px; text-align:right; align-items:center; gap:3px; padding:6px 4px; border-bottom:1px solid #ffffff1c }
@@ -622,8 +627,9 @@ export function mount(target, context) {
   root.addEventListener('change', change);
 }
 function change(e) {
-  if (e.target.matches?.('[data-wgood]')) {
-    view.returnGood = e.target.value;
+  if (e.target.matches?.('[data-wgood], [data-wbuilding]')) {
+    if (e.target.matches('[data-wbuilding]')) view.returnType = e.target.value;
+    else view.returnGood = e.target.value;
     view.page = { ...view.page, returns: 0 }; paint(); return;
   }
   const ban = e.target.closest?.('[data-pban]');

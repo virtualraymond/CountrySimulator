@@ -6,7 +6,7 @@ import { levelOf } from '../core/fiscal/budget.js';
 import { LINE } from '../core/fiscal/consts.js';
 import { dateOf, MONTH_WEEKS } from '../core/state.js';
 import { ownerPlan, buildAudit } from '../core/finance/buildAudit.js';
-import { buildWeeks, crewPerUnit, siteShortages, siteOrder, INVEST, candidates, privateQuote, queuedLevels } from '../core/finance/investment.js';
+import { buildWeeks, crewPerUnit, siteShortages, siteOrder, INVEST, candidates, privateQuote, queuedLevels, limitRoom, limitUse } from '../core/finance/investment.js';
 import { serviceOf, cpBillOf } from '../core/finance/construction.js';
 import { legSize } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
@@ -82,7 +82,20 @@ function returnsOf(ctx, me) {
     }
     plan = audit.finish(w.invest?.banPrivate ? 'private_disabled' : null);
   }
-  return { ...plan, date: dateOf(plan.week, w.startYear) };
+  // A different hold can mask a full deposit. Check live room for both lists,
+  // leaving the stored decisions and the diagnostic log intact.
+  const used = limitUse(ctx);
+  const fits = x => {
+    if (x.leg != null) return true;
+    const s = ctx.tables.states.index.get(x.state);
+    return limitRoom(ctx, s, x.type, used) - queuedLevels(ctx, s, x.type) >= 1;
+  };
+  const ranking = [];
+  for (const x of plan.ranking) {
+    if (x.why !== 'limit' && fits(x)) ranking.push(x);
+    else if (x.selected) ranking.push({ ...x, full: true }); // the chosen level can take the last slot
+  }
+  return { ...plan, ranking, excluded: plan.excluded.filter(fits), date: dateOf(plan.week, w.startYear) };
 }
 
 /**

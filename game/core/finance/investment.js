@@ -247,7 +247,7 @@ export function queuedLevels(ctx, s, type) {
 }
 
 /** limitUse(ctx) -> Map('s|limitKey' -> capacity of open buildings (not plots, not closed) + live sites' size). */
-function limitUse(ctx) {
+export function limitUse(ctx) {
   const { world } = ctx, used = new Map();
   const add = (s, type, x) => { const k = `${s}|${limitKey(type)}`; used.set(k, (used.get(k) ?? 0) + x); };
   for (const b of world.buildings) if (!b.plot && !b.closed && b.capacity > 0) add(b.state, b.type, b.capacity);

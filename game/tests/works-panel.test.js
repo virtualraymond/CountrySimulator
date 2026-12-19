@@ -176,3 +176,31 @@ test('Returns shows actual private choices without play logging and keeps the de
   runWeek(sim);
   assert.deepEqual(read().returns, q.returns);
 });
+
+test('Returns omits exhausted and absent resources and filters by building across tabs', async () => {
+  const { tables } = await loadTables(['../data/tables/', '../data/aurelith/'].map(p => new URL(p, import.meta.url)));
+  const sim = createSim({ tables, tablesHash: 'h', seed: '1', startYear: 1836 });
+  const me = tables.nations.index.get('wensolmark');
+  const read = () => worksQueue(sim, me, null, true);
+  const q = read();
+  const briay = tables.states.index.get('briay');
+  const here = x => x.state === 'briay';
+  const rows = [...q.returns.ranking, ...q.returns.excluded].filter(here);
+  assert.ok(rows.length);
+  assert.ok(!rows.some(x => ['ironmine', 'sulfurpit'].includes(x.type)));
+  assert.ok(!q.returns.ranking.some(x => x.why === 'limit'));
+  const coal = q.returns.ranking.find(x => here(x) && x.type === 'coalmine');
+  assert.ok(coal);
+  sim.world.fiscal.queue.push({ nation: me, state: briay, type: coal.type, size: 1000 });
+  assert.ok(!read().returns.ranking.some(x => here(x) && x.type === coal.type));
+  const other = q.returns.ranking.find(x => x.type !== coal.type);
+  q.returns.ranking = [{ ...other, selected: true, goods: ['coal'] }, { ...coal, selected: true, goods: ['coal'] }];
+  q.returns.excluded = [{ ...other, good: 'coal' }];
+  for (const returnFilter of ['all', 'picked', 'cap']) {
+    const html = worksHtml({ tables }, q, { returns: true, returnFilter, returnType: coal.type, returnGood: 'coal' });
+    assert.match(html, /data-wbuilding/);
+    assert.match(html, /value="coalmine" selected/);
+    assert.match(html, /Chosen #2/);
+    assert.deepEqual([...html.matchAll(/data-at-type="([^"]+)"/g)].map(m => m[1]), [coal.type]);
+  }
+});
