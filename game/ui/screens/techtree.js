@@ -34,11 +34,11 @@ const JOINT = new Set(['T-31', 'T-33', 'T-37', 'T-45']);
 const CB_TOOLS = new Set(['T-29', 'T-38', 'T-44']);
 const EMBLEM = Object.freeze({ P: 'tc-production', T: 'tc-statecraft', S: 'tc-society' });
 const BRANCH_TINT = Object.freeze({ P: 'var(--tc-production)', T: 'var(--tc-statecraft)', S: 'var(--tc-society)' });
-const OPTS = Object.freeze({ nodeW: 168, nodeH: 60, gapX: 14, gapY: 24, eraGap: 30, eraH: 30, padX: 22, padY: 8 });
+const OPTS = Object.freeze({ nodeW: 176, nodeH: 72, gapX: 14, gapY: 24, eraGap: 30, eraH: 30, padX: 22, padY: 8 });
 
 const CSS = `
 .tt { display: flex; flex-direction: column; height: 100%; min-height: 0; gap: 8px; box-sizing: border-box; }
-#panel[data-screen="techtree"] #screen { padding: 10px 12px; overflow: hidden; }
+#panel[data-screen="techtree"] #screen { padding: 10px 12px; overflow: auto; }
 /* current-research banner */
 .tt-ban { flex: none; display: grid; grid-template-columns: minmax(330px, 1.25fr) minmax(260px, 1fr) auto; gap: 0; align-items: stretch;
   background: var(--noise), var(--damask), linear-gradient(180deg, #4b5861 0%, #384249 60%, #15222c 100%);
@@ -48,7 +48,7 @@ const CSS = `
 .tt-lbl { font: 600 12px var(--title); font-variant: small-caps; letter-spacing: .08em; color: var(--gold); text-shadow: 0 1px 1px #000; display: flex; gap: 6px; align-items: center; }
 .tt-cur { display: flex; gap: 12px; align-items: center; }
 .tt-cur-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.tt-cur-n { font: 600 18px/1.15 var(--title); font-variant: small-caps; color: #f4ecd6; text-shadow: 0 2px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.tt-cur-n { font: 600 18px/1.15 var(--title); font-variant: small-caps; color: #f4ecd6; text-shadow: 0 2px 2px #000; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
 .tt-cur-n.none { color: var(--dim); font-style: italic; font-variant: normal; font-family: var(--serif); font-size: 15px; cursor: default; }
 .tt-pbar { position: relative; height: 12px; border-radius: 6px; background: #050a0e; border: 1px solid var(--gold-lo); box-shadow: inset 0 2px 4px #000; overflow: hidden; }
 .tt-pbar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(180deg, #a9dcf6, #4f9ccc 55%, #2a6890); box-shadow: 0 0 8px #86c3ea88; }
@@ -57,7 +57,7 @@ const CSS = `
 .tt-cur-m .num { color: var(--ink); }
 .tt-latest ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
 .tt-latest li { display: flex; gap: 6px; align-items: center; font-size: 12.5px; min-width: 0; cursor: pointer; }
-.tt-latest li span:not(.tt-med):not(.ck) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-latest li span:not(.tt-med):not(.ck) { white-space: normal; overflow-wrap: anywhere; }
 .tt-latest li .ck { color: var(--gold-hi); }
 .tt-latest li:hover { color: var(--gold-hi); }
 .tt-latest .none { color: var(--dim); font-style: italic; font-size: 12.5px; margin-top: 4px; }
@@ -94,8 +94,8 @@ const CSS = `
 .tt-legend i.ln.k { border-top-color: #dcc187; }
 .tt-hc.in { position: static; width: auto; pointer-events: auto; border-width: 1px; background: none; box-shadow: none; outline: 0; padding: 8px 0 0; }
 /* canvas: dark green-grey slate, faint branch emblem behind, eras as bands, the tree flows downward */
-.tt-main { flex: 1; min-height: 0; display: flex; gap: 10px; }
-.tt-scroll { flex: 1; min-width: 0; overflow: auto; position: relative; border: 1px solid var(--gold-lo); border-radius: 2px;
+.tt-main { flex: 1; min-height: 220px; display: flex; gap: 10px; }
+.tt-scroll { scrollbar-gutter: stable; flex: 1; min-width: 0; overflow: auto; position: relative; border: 1px solid var(--gold-lo); border-radius: 2px;
   background: var(--noise), radial-gradient(ellipse at 50% 30%, #34403b 0%, #222b28 45%, #131917 100%); box-shadow: inset 0 0 90px #000c, 0 0 0 1px #000; }
 .tt-canvas { position: relative; margin: 0 auto; }
 .tt-wm { position: absolute; left: 50%; top: 40px; width: 520px; height: 520px; transform: translateX(-50%); opacity: .07; pointer-events: none;
@@ -132,10 +132,10 @@ const CSS = `
 .tt-node { position: absolute; box-sizing: border-box; display: flex; gap: 8px; align-items: center; padding: 4px 7px 4px 4px; cursor: pointer;
   border-radius: 26px 5px 5px 26px; border: 1.5px solid #4c4330; background: linear-gradient(180deg, #3d4850, #1a242b 60%, #151d23); color: var(--ink);
   box-shadow: 0 3px 8px #000c, inset 0 1px 0 #ffffff14; font-size: 12px; line-height: 1.2; transition: opacity .12s; }
-.tt-node .tt-med { width: 40px; height: 40px; }
+.tt-node .tt-med { width: 32px; height: 32px; }
 .tt-node .tt-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.tt-node .nm { font: 600 12px/1.1 var(--serif); color: #efe6cf; text-shadow: 0 1px 1px #000; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 4px; hyphens: auto; overflow-wrap: break-word; }   /* a long single word (Superphosphate) breaks with a hyphen instead of being cut */
-.tt-node .r2 { display: flex; gap: 4px; align-items: center; color: var(--dim); white-space: nowrap; overflow: hidden; }
+.tt-node .nm { font: 600 12px/1.1 var(--serif); color: #efe6cf; text-shadow: 0 1px 1px #000; padding-right: 4px; hyphens: auto; overflow-wrap: break-word; }   /* a long single word (Superphosphate) breaks with a hyphen instead of being cut */
+.tt-node .r2 { display: flex; gap: 4px; align-items: center; color: var(--dim); flex-wrap: wrap; row-gap: 1px; }
 .tt-node .r2 .tier { font: 600 12px var(--title); color: #cdbb8a; padding: 0 4px; border: 1px solid #6f603888; border-radius: 2px; background: #0005; text-decoration: none; }
 .tt-node .r2 .ul { display: inline-flex; gap: 2px; align-items: center; }
 .tt-node .r2 .ul .ic { width: 13px !important; height: 13px !important; }
@@ -539,15 +539,20 @@ function paintEdges() {
   }
 }
 
+let treeObserver = null, columns = 0;
+function columnsFor(sc) {
+  const avail = (sc?.clientWidth || 900) - 4;
+  return Math.max(1, Math.floor((avail - 2 * OPTS.padX + OPTS.gapX) / (OPTS.nodeW + OPTS.gapX)));
+}
+
 function setBranch(b) {
   if (!rows.some((r) => r.branch === b)) return;
   branch = lastBranch = b;
   const list = rows.filter((r) => r.branch === b);
   inBranch = new Set(list.map((r) => r.id));
   const sc = el?.querySelector('.tt-scroll');
-  const avail = (sc?.clientWidth || 900) - 4;
-  const perRow = Math.max(4, Math.floor((avail - 2 * OPTS.padX + OPTS.gapX) / (OPTS.nodeW + OPTS.gapX)));
-  L = layoutDown(list, { ...OPTS, perRow });
+  columns = columnsFor(sc);
+  L = layoutDown(list, { ...OPTS, perRow: columns });
   if (sc) { sc.innerHTML = buildCanvas(); sc.scrollTop = 0; sc.scrollLeft = 0; wireCanvas(); }
   paintTabs();
 }
@@ -679,6 +684,16 @@ export function mount(target, ctx) {
       + `<div class="tt-tabs" role="tablist"></div>${LEGEND()}`
       + `<div class="tt-main"><div class="tt-scroll"></div><aside class="tt-side"></aside></div></section>`;
     setBranch(branch);
+    const sc = el.querySelector('.tt-scroll');
+    if (sc && typeof ResizeObserver !== 'undefined') {
+      treeObserver = new ResizeObserver(() => {
+        if (!sc.clientWidth || columnsFor(sc) === columns) return;
+        const top = sc.scrollTop;
+        setBranch(branch);
+        sc.scrollTop = top;
+      });
+      treeObserver.observe(sc);
+    }
     paintSide();
     el.addEventListener('click', onClick);
     el.addEventListener('keydown', onKey);
@@ -702,6 +717,7 @@ export function update(snap) {
 }
 
 export function unmount() {
+  treeObserver?.disconnect(); treeObserver = null;
   hoverOff?.(); hoverOff = null; if (typeof document !== 'undefined') hideCard();
   el?.removeEventListener('click', onClick);
   el?.removeEventListener('keydown', onKey);

@@ -360,7 +360,7 @@ export const DESK_CSS = `
 .td-row .pn-t small{display:block}
 .td-bp{color:var(--muted,#9aa);font-size:11px}
 .td-did{color:var(--pos,#7c6);font-size:11px}
-.td-st{display:inline-flex;align-items:center;gap:3px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.td-st{display:inline-flex;align-items:center;gap:3px;font-size:11px;white-space: normal; overflow-wrap: anywhere;max-width:100% }
 .td-st.tn-pos{color:var(--pos,#7c6)}.td-st.tn-neg{color:var(--neg,#e66)}.td-st.tn-warn{color:var(--warn,#eb5)}.td-st.tn-neu{color:var(--muted,#9aa)}
 .td-lead{font-size:11px;color:var(--muted,#9aa);margin:2px 0 4px;display:flex;gap:4px;align-items:center}
 .td-q{border-top:1px solid var(--line,#334);padding:4px 0}

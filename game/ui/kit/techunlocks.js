@@ -181,7 +181,7 @@ export function techUnlocksHtml(T, techId) {
 }
 
 export const TECH_UNLOCKS_CSS = `
-.dlg.tu-dlg { width: min(720px, 94vw); max-width: none; padding: 0; background: radial-gradient(120% 80% at 50% 0%, #3a3b3c, #232425 70%), var(--noise);
+.dlg.tu-dlg { width: min(720px, var(--uiw) - 24px); max-width: none; padding: 0; background: radial-gradient(120% 80% at 50% 0%, #3a3b3c, #232425 70%), var(--noise);
   border: 3px solid #b8954f; border-image: none; border-radius: 4px; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #000, inset 0 0 0 4px #5c4a2a66, 0 20px 50px #000e; }
 .tu-dlg .dlg-h { position: relative; justify-content: center; margin: -3px -3px 0; padding: 20px 64px 22px; border: 3px solid #c9a55a; border-radius: 4px 4px 14px 14px;
   background: linear-gradient(#4a5a72, #2a3446 55%, #1c2433); box-shadow: inset 0 0 0 2px #000a, inset 0 2px 0 #ffffff2a, 0 4px 10px #000c; }
@@ -189,7 +189,7 @@ export const TECH_UNLOCKS_CSS = `
 .tu-dlg .dlg-x { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
   background: radial-gradient(#3b4b64, #1a2232); border: 2px solid #c9a55a; box-shadow: 0 0 0 1px #000, 0 2px 6px #000; cursor: pointer; color: #f2d27a; }
 .tu-dlg .dlg-x:hover { border-color: #f6e3a6; }
-.tu-dlg .dlg-b { margin: 0; padding: 22px 26px 8px; max-height: 66vh; overflow-y: auto; }
+.tu-dlg .dlg-b { margin: 0; padding: 22px 26px 8px; }
 .tu-hero { display: flex; align-items: center; gap: 26px; padding: 16px 22px; border: 2px solid #4a4c50; border-radius: 4px;
   background: linear-gradient(90deg, #1f2a33 0%, #2b3640 40%, #3a4048 100%); box-shadow: inset 0 0 30px #000c, 0 1px 0 #ffffff14; }
 .tu-med { position: relative; flex: none; width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; overflow: visible;

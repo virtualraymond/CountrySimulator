@@ -73,10 +73,11 @@ const CSS = `
   background: #00000045; box-shadow: inset 0 1px 3px #000a; color: #f1e6c8; text-shadow: 0 1px 1px #000 }
 .cb-k b { font: 600 15px var(--serif) } .cb-k small { color: var(--dim); font-size: 11px }
 .cb-m { font: 600 13px var(--serif); color: #d9d2bd }
-.cb-s { display: flex; gap: 3px; min-width: 0; height: 34px; align-items: center; padding: 0 3px; border-radius: 3px; background: #0000002e; overflow: hidden }
-.cb-s em { color: #a99f86; font-size: 12px; padding-left: 4px; white-space: nowrap }
+.cb-s { display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; min-height: 34px; align-items: center; padding: 2px; border-radius: 3px; background: #0000002e }
+.cb-s em { color: #a99f86; font-size: 12px; padding-left: 4px; overflow-wrap: anywhere }
 .cb-t { position: relative; flex: none; width: 30px; height: 30px; border: 1px solid #6f6a55; border-radius: 2px; overflow: hidden; background: #000 }
-.cb-t > .ic { display: block }
+.cb-s:has(:nth-child(4)) .cb-t { width: 22px; height: 22px }
+.cb-t > .ic { display: block; width: 100% !important; height: 100% !important }
 .cb-t > i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #000000b0 }
 .cb-t > i > b { display: block; height: 100%; background: var(--pos) }
 .cb-t.st { border-color: var(--warn) } .cb-t.st > i > b { background: var(--warn) }

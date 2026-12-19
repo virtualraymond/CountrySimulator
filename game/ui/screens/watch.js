@@ -129,12 +129,12 @@ const CSS = `
 #slot-watch .wt-menu { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; }
 #slot-watch .wt-menu small { flex-basis: 100%; color: var(--dim); }
 #slot-watch .wt-empty { padding: 4px 10px; color: var(--dim); font-size: 12px; }
-#slot-watch .wt-list { max-height: 30vh; overflow: auto; }
+#slot-watch .wt-list { max-height: calc(var(--uih) * .3); overflow: auto; }
 #slot-watch .wt-r { display: grid; grid-template-columns: 1fr auto auto auto; gap: 2px 6px; align-items: center; padding: 3px 8px; border-bottom: 1px solid #ffffff10; font-size: 12.5px; }
 #slot-watch .wt-r.hit { background: color-mix(in srgb, var(--neg) 22%, transparent); }
 #slot-watch .wt-r.gone { opacity: .6; }
 #slot-watch .wt-n { display: flex; gap: 4px; align-items: center; background: none; border: 0; padding: 0; color: inherit; text-align: left; min-width: 0; cursor: pointer; }
-#slot-watch .wt-n span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#slot-watch .wt-n span { white-space: normal; overflow-wrap: anywhere; }
 #slot-watch .wt-v { color: var(--gold-hi); white-space: nowrap; }
 #slot-watch .wt-r.hit .wt-v { color: #ffb0a0; }
 #slot-watch .wt-v small { color: var(--dim); margin-left: 3px; }

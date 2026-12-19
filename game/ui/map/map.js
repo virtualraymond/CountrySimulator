@@ -121,7 +121,7 @@ const CSS = `
 .lc-r:hover, .lc-r:focus-visible { border-color: var(--gold-lo); background: #2b4256; outline: none; }
 /* name and value share a line; a value too long for it drops below the name and wraps, so neither the name nor the row's button is pushed out */
 .lc-rb { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; }
-.lc-r .nm { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 14px var(--serif); }
+.lc-r .nm { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; font: 14px var(--serif); }
 .lc-r .v { min-width: 0; font-variant-numeric: tabular-nums; color: #f3e6a8; line-height: 1.3; }
 .lc-ra { display: inline-flex; gap: 3px; align-items: center; padding: 2px 7px; font-size: 12px; flex: none; }
 .lc-ra .ic, .lc-act .ic { flex: none; }

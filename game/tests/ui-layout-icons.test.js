@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { icon, iconTier, loadArt } from '../ui/kit/icons.js';
+import { checkClipped } from '../ui/selfcheck.js';
 import { scaleFor } from '../ui/kit/scale.js';
 
 test('a tall preview leaves room for both the clock and national statistics', () => {
@@ -22,6 +23,23 @@ test('a 4K screen gets a bigger UI, and the interface size grows it down to the 
   assert.equal(scaleFor(1290, 2560, 1.6), Math.round(2560 / 1110 * 1000) / 1000);   // capped by the 1,110-px top bar (strip + notifications + compact clock)
   assert.ok(scaleFor(2000, 3840, 1.2) > scaleFor(2000, 3840));
   assert.equal(scaleFor(900, 1440, 0.8), 0.8);
+});
+
+test('screen checks catch a cut-off label even when the list scrolls vertically', (t) => {
+  const style = globalThis.getComputedStyle;
+  globalThis.getComputedStyle = el => el;
+  t.after(() => { if (style) globalThis.getComputedStyle = style; else delete globalThis.getComputedStyle; });
+  const row = { tagName: 'SPAN', className: 'name', textContent: 'Cotton plantation',
+    clientWidth: 80, scrollWidth: 94, clientHeight: 20, scrollHeight: 40,
+    overflowX: 'hidden', overflowY: 'auto', closest: () => null };
+  const root = { querySelectorAll: () => [row] };
+  assert.deepEqual(checkClipped(root), ['span.name']);
+  row.scrollWidth = row.clientWidth;
+  assert.deepEqual(checkClipped(root), []);
+  row.overflowY = 'clip';
+  assert.deepEqual(checkClipped(root), ['span.name']);
+  row.closest = selector => selector === '.sr';
+  assert.deepEqual(checkClipped(root), []);
 });
 
 test('all goods, services, buildings and people have usable icons', async (t) => {

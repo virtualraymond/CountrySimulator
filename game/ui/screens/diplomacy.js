@@ -271,11 +271,11 @@ const CSS = `${COUNTRY_CSS}
 .rel-hostile{--rc:var(--rel-hostile)}.rel-cool{--rc:var(--rel-cool)}.rel-neutral{--rc:var(--rel-neutral)}.rel-cordial{--rc:var(--rel-cordial)}.rel-friendly{--rc:var(--rel-friendly)}
 .dp-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; } .dp-card .ig-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 2px 0; }
 .dp-rel-h { margin-top: 4px; } .dp-rl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; } .dp-rr { display: flex; justify-content: space-between; gap: 4px; align-items: center; min-width: 0; }
-.dp-rn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; gap: 3px; align-items: center; min-width: 0; } .dp-rr .chip { font-size: 11px; padding: 0 4px; flex: none; }
+.dp-rn { white-space: normal; overflow-wrap: anywhere; display: flex; gap: 3px; align-items: center; min-width: 0; } .dp-rr .chip { font-size: 11px; padding: 0 4px; flex: none; }
 .dp-moves { margin: 0; padding: 0; list-style: none; } .dp-moves li { display: flex; gap: 5px; align-items: baseline; } .dp-moves li > span { min-width: 0; overflow-wrap: anywhere; }
 .dp-f { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; } .dp-f button { font-size: 12px; padding: 1px 7px; } .dp-f button.on { outline: 1px solid var(--gold); }
 .dp-feed { list-style: none; margin: 0; padding: 0; } .dp-feed li { display: flex; gap: 5px; align-items: center; padding: 3px 4px; border-bottom: 1px solid #00000055; font-size: 12.5px; min-width: 0; }
-.dp-feed li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dp-feed b { flex: none; }
+.dp-feed li > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; } .dp-feed b { flex: none; }
 .dp-need { opacity: .8; } .dp-embic { display: inline-flex; vertical-align: middle; margin-left: 3px; color: var(--gold); } .dp-tg { white-space: nowrap; } .dp-tw { align-items: baseline; }
 .dp-allmoves { align-self: flex-start; margin-top: 2px; } .lw-dim { color: var(--dim); }`;
 

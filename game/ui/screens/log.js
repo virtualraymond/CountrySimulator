@@ -56,7 +56,7 @@ const TONE_CLS = { pos: 'tn-pos', neg: 'tn-neg', warn: 'tn-warn', info: 'tn-info
 const CSS = `
 .lgx { display: flex; flex-direction: column; gap: 4px; } .lgx h2 { margin: 0; font-size: 18px; display: flex; gap: 6px; align-items: center; }
 .lgx-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; } .lgx-chips button { font-size: 12px; padding: 1px 7px; } .lgx-chips button.on { outline: 1px solid var(--gold); background: #e2c27c22; }
-.lgx-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lgx-t { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .lgx .vp-more .lgx-full { white-space: normal; overflow-wrap: anywhere; }
 `;
 function injectCss() {

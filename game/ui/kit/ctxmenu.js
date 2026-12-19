@@ -240,7 +240,7 @@ const CSS = `
 .cm button:hover:not([disabled]), .cm button:focus-visible { background: color-mix(in srgb, var(--gold) 22%, transparent); border-color: var(--gold); outline: none; }
 .cm button[disabled] { opacity: .55; cursor: default; }
 .cm button small { margin-left: auto; color: var(--dim); }
-.cm { max-height: 86vh; overflow-y: auto; } .cm.cm-wide { min-width: 330px; max-width: 400px; }
+.cm { max-height: calc(var(--uih) - 12px); overflow-y: auto; } .cm.cm-wide { min-width: 330px; max-width: 400px; }
 .cm button.cm-dim { opacity: .6; } .cm button b.cm-n { margin-left: auto; padding-left: 12px; font-weight: 600; text-decoration: underline dotted; }
 .cm .cm-h { font-weight: 600; color: var(--gold-hi, var(--gold)); font-size: 12px; padding: 2px 8px 1px; }
 .cm .cm-tl { display: flex; gap: 6px; align-items: center; padding: 2px 6px; } .cm .cm-tl > span { width: 58px; color: var(--dim); font-size: 12px; display: flex; gap: 4px; align-items: center; }

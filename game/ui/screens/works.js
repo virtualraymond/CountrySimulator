@@ -142,7 +142,7 @@ function sectorHtml(tables, q, view) {
     + (q.queue ?? []).filter((x) => x.type === 'construction').reduce((a, x) => a + (x.size ?? 1), 0);
   const cost = sp.gov.week + sp.priv.week;
   return `<section class="wk-sector">
-    <button type="button" class="wk-sart" data-wsec title="${esc(`${num(e?.levels ?? 0)} construction sector levels in the nation. Click to show the sector in each state.`)}">${icon(BUILDING_ART.construction ?? 'crane', { size: 96 })}<b>${num(e?.levels ?? 0)}</b></button>
+    <button type="button" class="wk-sart" data-wsec title="${esc(`${num(e?.levels ?? 0)} construction sector levels in the nation. Click to show the sector in each state.`)}">${icon(BUILDING_ART.construction ?? 'crane', { size: 68 })}<b>${num(e?.levels ?? 0)}</b></button>
     <div class="wk-sbody">
       <button type="button" class="wk-stitle" data-wsec aria-expanded="${view.secOpen ? 'true' : 'false'}">${icon(view.secOpen ? 'down-arrow' : 'back', { size: 14 })}<span>Construction Sector</span></button>
       <div class="wk-sline">
@@ -338,7 +338,7 @@ const CSS = `
 .wk-tabs { display: flex; gap: 4px; border-bottom: 2px solid #8a7440 }
 .wk-tabs span { padding: 5px 18px; font: 600 14px var(--serif, Georgia, serif); color: #f1e3bd; background: linear-gradient(180deg, #3d4d5f, #26313d); border: 1px solid #8a7440; border-bottom: 0; border-radius: 8px 8px 0 0 }
 .wk-sector { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px; background: linear-gradient(180deg, #2c3946, #222c36); border: 1px solid #5a6b7c }
-.wk-sart { position: relative; display: grid; place-items: center; width: 72px; height: 72px; padding: 0; overflow: hidden; background: #111; border: 2px solid #7c6a45; border-radius: 4px; cursor: pointer }
+.wk-sart { grid-template: minmax(0, 1fr) / minmax(0, 1fr); position: relative; display: grid; place-items: center; width: 72px; height: 72px; padding: 0; overflow: hidden; background: #111; border: 2px solid #7c6a45; border-radius: 4px; cursor: pointer }
 .wk-sart img, .wk-sart svg { width: 100%; height: 100% ; object-fit: cover }
 .wk-sart b { position: absolute; left: 4px; bottom: 2px; font: 700 16px var(--serif, Georgia, serif); color: #e8e0cc; text-shadow: 0 0 3px #000, 0 1px 2px #000 }
 .wk-sbody { display: grid; gap: 8px; min-width: 0 }
@@ -351,8 +351,8 @@ const CSS = `
 .wk-cost { margin-left: auto; padding: 3px 10px; font: 600 14px var(--serif, Georgia, serif); color: #e0533f; background: #00000045; border-radius: 3px; cursor: help }
 .wk-inv { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; font: 13px var(--serif, Georgia, serif); color: #e0b25c; background: linear-gradient(180deg, #2d4b55, #233a43) }
 .wk-inv b { font-weight: 600 } .wk-inv > span:last-child { color: #f1e3bd; font-weight: 600 }
-.wk-msg { display: flex; justify-content: center; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; padding: 0 10px; font: 13px var(--serif, Georgia, serif); color: #e8d27a; background: linear-gradient(180deg, #2a3e4a, #22323c) }
-.wk-msg p { margin: 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.wk-msg { display: flex; justify-content: center; align-items: center; gap: 6px; min-height: 28px; box-sizing: border-box; padding: 0 10px; font: 13px var(--serif, Georgia, serif); color: #e8d27a; background: linear-gradient(180deg, #2a3e4a, #22323c) }
+.wk-msg p { margin: 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .wk-msg b { flex: none; color: #e8e0cc; font-size: 12px }
 .wk-msg.ok { color: #9aa7ad }
 .wk-eff { display: flex; align-items: center; gap: 5px; color: var(--warn); font-size: 12px; cursor: help }
@@ -366,15 +366,15 @@ const CSS = `
 .wk-filt { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font: 14px var(--serif, Georgia, serif); color: #9aa3ad; background: linear-gradient(90deg, #2f3640, #262c34) }
 .wk-filt > :first-child { color: #c9a75a; transform: scaleX(-1) } .wk-filt b { margin-left: auto; color: #e0b25c; font-weight: 600 }
 .wk-eta { display: inline-flex; align-items: center; gap: 4px; font: 13px var(--sans, inherit); color: #cfd6dc; cursor: help } .wk-eta.slow { color: var(--warn) }
-.wk-r { display: grid; grid-template-columns: 26px 36px minmax(0, 1fr) auto; align-items: center; gap: 5px; height: 40px; padding: 0 4px; background: #1d242c; border: 1px solid #ffffff0f }
+.wk-r { display: grid; grid-template-columns: 26px 36px minmax(0, 1fr) auto; align-items: center; gap: 5px; min-height: 40px; padding: 2px 4px; background: #1d242c; border: 1px solid #ffffff0f }
 .wk-no { color: #cfd6dc; font: 13px var(--serif, Georgia, serif); text-align: right }
 .wk-ic { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; background: linear-gradient(180deg, #4a5563, #2c333c); border: 1px solid #7c6a45; border-radius: 3px; cursor: pointer }
-.wk-pb { position: relative; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px 0 10px; overflow: hidden; background: #151a20; border: 2px solid #3d4a57; border-radius: 6px; cursor: help }
+.wk-pb { position: relative; display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 8px 2px 10px; overflow: hidden; background: #151a20; border: 2px solid #3d4a57; border-radius: 6px; cursor: help }
 .wk-pb > i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(180deg, #3f8db0, #1f5d7a) }
 .wk-r.slow .wk-pb > i { background: linear-gradient(180deg, #9b8a44, #6b5c26) } .wk-r.stall .wk-pb > i { background: linear-gradient(180deg, #a5603a, #70401f) }
 .wk-r.wait .wk-pb > i { background: #3f8db040 }
 .wk-nm, .wk-rt, .wk-lv { position: relative; text-shadow: 0 1px 2px #000 }
-.wk-nm { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 14px var(--serif, Georgia, serif); color: #f1e3bd } .wk-nm small { color: #cfd6dc; font: 12px var(--sans, inherit) }
+.wk-nm { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; font: 14px var(--serif, Georgia, serif); color: #f1e3bd } .wk-nm small { color: #cfd6dc; font: 12px var(--sans, inherit) }
 .wk-rt { display: inline-flex; align-items: center; gap: 8px; font: 13px var(--serif, Georgia, serif); color: #e8e0cc; white-space: nowrap } .wk-al { display: inline-flex; align-items: center; gap: 4px }
 .wk-wl { min-width: 28px; text-align: right } .wk-bad { display: inline-flex; align-items: center; gap: 3px; color: var(--warn) } .wk-r.wait .wk-dim { color: #b8c0c8; font-size: 12px }
 .wk-lv { flex: none; color: #e0b25c; font-size: 12px }

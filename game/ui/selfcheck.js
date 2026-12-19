@@ -21,14 +21,16 @@ export function checkPairs(root) {
   return bad;
 }
 
+// A scrolling list can still clip its labels on the other axis.
+const clips = mode => mode === 'hidden' || mode === 'clip';
+
 export function checkClipped(root) {
   const bad = [];
   for (const el of root.querySelectorAll('*')) {
+    if (el.closest('.sr') || !el.textContent.trim()) continue;
     const cs = getComputedStyle(el);
-    if (cs.overflow === 'visible' && cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
-    if (['auto', 'scroll'].includes(cs.overflowY) || ['auto', 'scroll'].includes(cs.overflowX)) continue;   // scroll containers are fine
-    if (!el.textContent.trim()) continue;
-    if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) bad.push(el.tagName.toLowerCase() + (el.className ? `.${String(el.className).split(' ')[0]}` : ''));
+    if ((clips(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) ||
+        (clips(cs.overflowY) && el.scrollHeight > el.clientHeight + 1)) bad.push(el.tagName.toLowerCase() + (el.className ? `.${String(el.className).split(' ')[0]}` : ''));
   }
   return bad;
 }
@@ -68,7 +70,7 @@ export async function runSelfcheck(ctx, { open, store }) {
     const text = root.innerText;
     const r = {
       screen: def.id,
-      G1: errors.length === e0, G2: !BAD_TEXT.test(text), G3: checkPairs(root), G4: checkClipped(root),
+      G1: errors.length === e0, G2: !BAD_TEXT.test(text), G3: checkPairs(root), G4: checkClipped(def.id === 'map' ? document.querySelector('#app') : root),
       G5: ms <= 4, ms: Math.round(ms * 100) / 100, G6: checkNumbers(root), errors: errors.slice(e0),
     };
     r.pass = r.G1 && r.G2 && !r.G3.length && !r.G4.length && r.G5;

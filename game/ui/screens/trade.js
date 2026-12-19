@@ -553,7 +553,7 @@ const CSS = () => `
 section.trs { display: block; }
 .tr-ov { margin-bottom: 8px; border: 1px solid #6f603866; border-radius: 4px; background: #0003; min-width: 0; }
 .tr-ovh { display: flex; gap: 6px; align-items: center; padding: 3px 8px; font: 700 13.5px var(--title); font-variant: small-caps; color: var(--gold-hi); background: linear-gradient(90deg, #4a3a18, #2a2310); border-bottom: 1px solid var(--gold-lo); } .tr-ovh small { margin-left: auto; font: 12px var(--serif); color: var(--dim); }
-.tr-g { display: inline-flex; gap: 6px; align-items: center; min-width: 0; } .tr-g .ic { flex: none; } .tr-g a.lk { font-size: 14px; font-weight: 600; text-shadow: 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.tr-g { display: inline-flex; gap: 6px; align-items: center; min-width: 0; } .tr-g .ic { flex: none; } .tr-g a.lk { font-size: 14px; font-weight: 600; text-shadow: 0 1px 2px #000; white-space: normal; overflow-wrap: anywhere; display: block; }
 .tr-w { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; white-space: normal !important; } .tr-w b { color: var(--gold); font-size: 9px; }
 .tr-list .pn-row { --gc: #6f6038; }
 .tr-mk { display: inline-flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; } .tr-bt { position: relative; width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 50%; border: 1px solid #6f6038; background: radial-gradient(circle at 50% 35%, #3b4a52, #1a242a); box-shadow: none; }
@@ -590,17 +590,17 @@ button.sm { padding: 2px 7px; font-size: 12px; }
 .tr-cdb ul { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; display: grid; gap: 1px; }
 .tr-cdb li { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto auto; } .tr-cdb ul.nq li { grid-template-columns: 7px minmax(0, 1fr) auto; } .tr-cdb li { gap: 3px; align-items: center; font-size: 11.5px; line-height: 18px; }
 .tr-cdb li b { font-weight: 600; min-width: 34px; text-align: right; } .tr-cq { color: var(--dim); text-align: right; }
-.tr-sw { width: 7px; height: 12px; border-radius: 1px; } .tr-cl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; }
-.tr-cl.nm a.lk, .tr-cl.nm { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.tr-sw { width: 7px; height: 12px; border-radius: 1px; } .tr-cl { min-width: 0; white-space: normal; overflow-wrap: anywhere; display: flex; }
+.tr-cl.nm a.lk, .tr-cl.nm { font-size: 11.5px; white-space: normal; overflow-wrap: anywhere; display: block; }
 .tr-more { color: var(--dim); } .tr-cdn { padding: 8px; color: var(--dim); font-size: 12px; display: flex; gap: 5px; align-items: center; }
 .tr-flt { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 2px 2px 6px; }
 .tr-sq { display: flex; gap: 3px; flex-wrap: wrap; } .tr-sqt { width: 28px; height: 28px; padding: 0; justify-content: center; } .tr-sqt.on { border-color: var(--gold-hi); box-shadow: inset 0 0 0 1px var(--gold); }
 .tr-srch { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 120px; } .tr-srch .ic { color: var(--gold); flex: none; }
 .tr-srch input { flex: 1; min-width: 0; font: 13.5px var(--serif); color: var(--ink); background: #0c1317; border: 1px solid #4c4126; border-radius: 2px; padding: 3px 7px; box-shadow: inset 0 2px 4px #000a; }
-.tr-ps { display: block; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 32px; }
+.tr-ps { display: block; font-size: 11px; color: var(--dim); white-space: normal; overflow-wrap: anywhere; padding-left: 32px; }
 .tr-row.tr-none .tr-g { opacity: .6; }
 .tr-pt { display: grid; gap: 1px; margin: 2px 0 6px; } .tr-pth, .tr-ptr { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px; gap: 4px; align-items: center; font-size: 12.5px; }
-.tr-pth { color: var(--dim); font-size: 11px; border-bottom: 1px solid #6f603866; } .tr-pth span + span, .tr-ptr > span + span { text-align: right; } .tr-ptr > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-pth { color: var(--dim); font-size: 11px; border-bottom: 1px solid #6f603866; } .tr-pth span + span, .tr-ptr > span + span { text-align: right; } .tr-ptr > span:first-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .tr-ex .pn-r1 { cursor: default; }
 `;
 function injectCss(key, css) {

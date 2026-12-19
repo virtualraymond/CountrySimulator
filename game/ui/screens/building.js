@@ -627,7 +627,7 @@ button.sq.on { border-color: var(--gold-hi); background: linear-gradient(180deg,
 .br-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
 .br-top { display: flex; gap: 6px; align-items: center; padding: 2px 6px; background: linear-gradient(90deg, #00000055, #0000002a); border-radius: 2px; }
 .br-chev { background: none; border: none; box-shadow: none; padding: 0 4px; }
-.br-name { font: 600 16px var(--serif); color: #f4ecd6; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.br-name { font: 600 16px var(--serif); color: #f4ecd6; text-shadow: 0 1px 2px #000; white-space: normal; overflow-wrap: anywhere; }
 button.br-name { min-width: 0; padding: 2px 0; border: none; background: none; box-shadow: none; display: block; text-align: left; }
 button.br-name:hover { color: var(--gold-hi); text-decoration: underline; }
 .br-n { color: var(--dim); }

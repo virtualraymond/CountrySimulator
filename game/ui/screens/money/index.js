@@ -393,7 +393,7 @@ const STYLE = `
 .money .mp-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
 .money .mp-t { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 6px; align-items: center; padding: 5px 7px; border-radius: 4px; background: #00000030; border: 1px solid #ffffff12; border-left: 3px solid var(--gold-lo); min-width: 0; }
 .money .mp-t .ic { grid-row: 1 / span 2; color: var(--gold); }
-.money .mp-t b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.money .mp-t b { font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
 .money .mp-t span.l { font-size: 11px; color: var(--dim); }
 .money .tabs { flex-wrap: nowrap; gap: 2px; margin: 6px 0 8px; }
 .money .tabs button { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 6px 2px; font: 600 12px var(--title); font-variant: small-caps; letter-spacing: 0; white-space: nowrap; }
@@ -414,7 +414,7 @@ const STYLE = `
 .money .mr.has > .mr-h { cursor: pointer; }
 .money .mr.has > .mr-h:hover { background: #ffffff0d; }
 .money .mr { border-bottom: 1px solid #ffffff10; }
-.money .mr-n { display: flex; gap: 5px; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.money .mr-n { display: flex; gap: 5px; align-items: center; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .money .mr-c { text-align: right; white-space: nowrap; }
 .money .mr-d { display: none; padding: 4px 4px 8px 20px; font-size: 12.5px; }
 .money .mr.open > .mr-d { display: block; }
@@ -427,8 +427,8 @@ const STYLE = `
 .money .adv-line { font-size: 12.5px; padding: 4px 8px; margin-bottom: 6px; gap: 6px; }
 .money .adv-line .adv-do { margin-left: 0; width: 100%; }
 .money .adv-go { padding: 1px 6px; font-size: 11.5px; }
-.money .note { font-size: 11.5px; display: block; margin: 3px 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.money .pv .note, .money .mr-pv .note { display: flex; -webkit-line-clamp: unset; overflow: visible; }
+.money .note { font-size: 11.5px; display: block; margin: 3px 0; overflow-wrap: anywhere; }
+.money .pv .note, .money .mr-pv .note { display: flex; }
 .money .kv { grid-template-columns: minmax(0, 1fr); }
 .money .tblwrap { overflow-x: visible; }
 .money table.kt { width: 100%; table-layout: auto; font-size: 11.5px; }
@@ -486,9 +486,9 @@ const STYLE = `
 .money .mr.v3r > .mr-h { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(66px, auto); align-items: center; gap: 6px; min-height: 40px; padding: 2px 6px; }
 .money .mr.v3r.tall > .mr-h { min-height: 52px; }
 .money .v3r-n { display: flex; flex-direction: column; min-width: 0; }
-.money .v3r-u { color: var(--v3-or); font: 400 16px var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.money .v3r-u { color: var(--v3-or); font: 400 16px var(--serif); white-space: normal; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; }
 .money .v3r-u .ic { color: var(--v3-gold); }
-.money .v3r-l { color: #b9bcbd; font: 12.5px var(--sans, system-ui, sans-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.money .v3r-l { color: #b9bcbd; font: 12.5px var(--sans, system-ui, sans-serif); white-space: normal; overflow-wrap: anywhere; }
 .money .v3r-m { display: flex; align-items: center; gap: 6px; }
 .money .v3r-v { text-align: right; }
 .money .mr.has > .mr-h { cursor: pointer; } .money .mr.has > .mr-h:hover { background: #ffffff0a; }
@@ -528,7 +528,7 @@ const STYLE = `
 .money .v3list.big .mr > .mr-h { min-height: 48px; }
 .money .v3list .mr.has > .mr-h:hover { background: linear-gradient(180deg, #546985 0%, #445771 48%, #3b4d66 100%); }
 .money .v3list .v3c { text-align: right; white-space: nowrap; overflow: hidden; }
-.money .v3list .v3c.nm { text-align: left; color: #f2f2ee; font: 700 17px var(--serif); text-shadow: 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; }
+.money .v3list .v3c.nm { text-align: left; color: #f2f2ee; font: 700 17px var(--serif); text-shadow: 0 1px 2px #000; white-space: normal; overflow-wrap: anywhere; }
 .money .v3list .v3c.nm a { color: inherit; text-decoration: none; }
 .money .v3list .v3c .v3m { font-size: 16px; }
 .money .ok-x { margin-left: 3px; font-weight: 700; } .money .ok-x.y { color: var(--v3-pos); } .money .ok-x.n { color: var(--v3-neg); }

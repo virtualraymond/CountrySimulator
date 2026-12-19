@@ -141,7 +141,7 @@ export function gazetteOf(records, { year, startYear = 1836, me = 0, meId = null
 const CSS = `
 .gz { display: flex; flex-direction: column; gap: 4px; } .gz h2 { margin: 0; font-size: 18px; font-family: Georgia, serif; display: flex; gap: 6px; align-items: center; }
 .gz-years { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 6px; } .gz-years button { font-size: 12px; padding: 1px 7px; } .gz-years button.on { outline: 1px solid var(--gold); background: #e2c27c22; }
-.gz-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .gz-full { white-space: normal; overflow-wrap: anywhere; }
+.gz-t { min-width: 0; white-space: normal; overflow-wrap: anywhere; } .gz-full { white-space: normal; overflow-wrap: anywhere; }
 .gz-trail { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 `;
 function injectCss() {

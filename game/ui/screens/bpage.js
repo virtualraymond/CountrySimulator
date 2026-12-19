@@ -585,7 +585,7 @@ const CSS = `
 .bp .bp-balh { margin-left: auto; font: 17px var(--serif); color: #c3ccd4; cursor: help; } .bp .bp-balh em { font-style: normal; color: var(--gold); } .bp .bp-balh b { font-weight: 400; }
 .bp .bp-sk { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(70px, 34%) auto; gap: 2px 8px; align-items: center; padding: 4px 6px; margin: 3px 0; background: linear-gradient(180deg, #2e3d4a, #1f2a33); border: 1px solid #ffffff1a; border-radius: 4px; cursor: pointer; }
 .bp .bp-sk:hover { border-color: var(--gold); }
-.bp .bp-skn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bp .bp-skn small { color: var(--ink-dim, #b9c2c9); margin-left: 4px; }
+.bp .bp-skn { min-width: 0; white-space: normal; overflow-wrap: anywhere; } .bp .bp-skn small { color: var(--ink-dim, #b9c2c9); margin-left: 4px; }
 .bp .bp-skbar { position: relative; height: 8px; background: #0e151b; border: 1px solid #ffffff22; border-radius: 4px; }
 .bp .bp-skbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; background: #6f9fc4; }
 .bp .bp-skbar i.tn-warn { background: var(--warn, #d9a441); } .bp .bp-skbar i.tn-neg { background: var(--neg, #d9725f); }

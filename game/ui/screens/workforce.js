@@ -351,11 +351,11 @@ const WF_CSS = `
 .wf-sec { margin: 0 0 6px; } .wf-sech { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; background: #ffffff0a; border: none; border-bottom: 1px solid #ffffff22; box-shadow: none; color: #e8dcc0; font: 600 13.5px var(--serif); text-align: left; }
 .wf-sech:hover { color: var(--gold-hi); } .wf-sech small { margin-left: auto; font: italic 11.5px var(--serif); color: var(--dim); } .wf-ch { color: var(--gold); width: 12px; font-size: 15px; }
 .wf-secb { padding: 6px 2px 2px; min-width: 0; }
-.wf-gr { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr)); gap: 4px; align-items: center; } .wf-pth, .wf-prh { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); } .wf-sr { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); font-size: 12.5px; }
+.wf-gr { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)); gap: 4px; align-items: center; } .wf-pth, .wf-prh { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); } .wf-sr { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); font-size: 12.5px; }
 .wf-gr .n { text-align: right; white-space: nowrap; } .wf-gr .num { white-space: nowrap; } .wf-span2 { grid-column: span 2; white-space: normal !important; font-size: 12px; }
 .wf-th, .wf-pth { padding: 2px 6px; font-size: 11.5px; color: var(--dim); border-bottom: 1px solid #ffffff22; } .wf-th > span, .wf-pth > span { display: inline-flex; gap: 2px; align-items: center; justify-content: flex-end; padding: 2px; } .wf-th > span:first-child, .wf-pth > span:first-child { justify-content: flex-start; }
 .wf-r { background: var(--row); margin: 2px 0; border-left: 3px solid var(--gc, transparent); cursor: pointer; } .wf-r:hover { background: var(--row-hi); } .wf-r.open { background: var(--row-hi); } .wf-r.tot { border-left-color: var(--gold); }
-.wf-rh, .wf-prh { padding: 4px 6px; } .wf-nm { display: flex; align-items: center; gap: 4px; min-width: 0; } .wf-pname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.wf-rh, .wf-prh { padding: 4px 6px; } .wf-nm { display: flex; align-items: center; gap: 4px; min-width: 0; } .wf-pname { min-width: 0; white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
 .wf-md { width: 24px; height: 24px; font-size: 13px; overflow: hidden; flex: none; }
 .wf-more { display: grid; gap: 6px; padding: 4px 8px 8px 20px; cursor: default; min-width: 0; }
 .wf-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 10px; } .wf-kc { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 2px 6px; background: #0003; font-size: 12.5px; } .wf-kc > span { color: var(--dim); display: inline-flex; gap: 3px; align-items: center; }
@@ -363,7 +363,7 @@ const WF_CSS = `
 .wf-links { display: grid; gap: 4px; font-size: 12.5px; color: #e8dcc0; } .wf-links > div { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; } .wf-links b { color: var(--gold-hi); font-weight: 600; } .wf-links .lk b { color: #f4ecd6; }
 .wf-need.short b { color: var(--warn); } .wf-need small { color: var(--dim); }
 .wf-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .wf-chip { padding: 1px 8px; font-size: 12px; border-radius: 10px; display: inline-flex; gap: 3px; align-items: center; }
-.wf-bs { display: grid; gap: 1px; } .wf-bsh { color: var(--dim); font-size: 11.5px; } .wf-st { padding: 1px 6px; font-size: 12px; background: linear-gradient(180deg, #33455a, #3e4751); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-bs { display: grid; gap: 1px; } .wf-bsh { color: var(--dim); font-size: 11.5px; } .wf-st { padding: 1px 6px; font-size: 12px; background: linear-gradient(180deg, #33455a, #3e4751); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .wf-short { display: grid; gap: 3px; } .wf-sh { display: flex; gap: 6px; align-items: center; } .wf-sh .wf-sh-t { flex: 1 1 0; min-width: 0; font-size: 12.5px; } .wf-sh > button { flex: none; padding: 1px 8px; font-size: 12px; }
 .wf-pick { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin: 0 0 6px; } .wf-pick > span { color: var(--dim); display: inline-flex; gap: 4px; align-items: center; margin-right: 4px; font-size: 12.5px; } .wf-pick button { padding: 2px 9px; font-size: 12.5px; }
 .wf-foot { margin: 8px 0 0; } .wf-foot button { padding: 2px 8px; font-size: 12px; }

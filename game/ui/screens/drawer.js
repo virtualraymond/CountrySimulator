@@ -177,8 +177,7 @@ function injectCss() {
 }
 
 // night 3: a Why? crumb names what it explains (its trail's first link), not "Why?" six times over
-const crumbLabel = (item) => (item.startsWith(WHY) ? `${icon('why')}${titles.has(item) ? esc(shortTitle(titles.get(item))) : 'Why?'}` : `${icon('info')}${esc(titles.get(item) ?? item)}`);
-const shortTitle = (s) => (String(s).length > 28 ? `${String(s).slice(0, 27)}…` : String(s));
+const crumbLabel = (item) => (item.startsWith(WHY) ? `${icon('why')}${titles.has(item) ? esc(titles.get(item)) : 'Why?'}` : `${icon('info')}${esc(titles.get(item) ?? item)}`);
 
 // night 3: the drawer's click-through links printed raw explain ids ("route:yorsevholm:elelard>old_realms:grain")
 const LINK_KIND = { egap: 'Gap to Expected Standard of Living', route: 'Trade route', price: 'Price', wage: 'Wage', rent: 'Rent', fed: 'Fed share', buse: 'Building', bprofit: 'Profit',

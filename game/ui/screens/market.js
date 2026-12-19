@@ -247,8 +247,8 @@ export const PANEL_CSS = () => `
 .pn-row.open { box-shadow: inset 0 0 0 1px var(--gold), 0 1px 3px #000c; }
 .pn-r1 { min-height: 32px; padding: 2px 6px 2px 4px; } .pn-r1 > div { min-width: 0; } .pn-r1 > .n { text-align: right; justify-self: end; }
 .pn-nm { display: flex; align-items: center; gap: 5px; min-width: 0; } .pn-nm > .ic { flex: none; filter: drop-shadow(0 2px 2px #000c); }
-.pn-nm .pn-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; } .pn-nm .pn-t > a.lk, .pn-nm .pn-t > b { font-size: 14px; font-weight: 600; text-shadow: 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
-.pn-nm .pn-t small { font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-nm .pn-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; } .pn-nm .pn-t > a.lk, .pn-nm .pn-t > b { font-size: 14px; font-weight: 600; text-shadow: 0 1px 2px #000; white-space: normal; overflow-wrap: anywhere; display: block; }
+.pn-nm .pn-t small { font-size: 11px; color: var(--dim); white-space: normal; overflow-wrap: anywhere; }
 .pn-chev { display: inline-block; width: 10px; flex: none; font-size: 9px; color: var(--gold); text-align: center; } .pn-chev::before { content: '▶'; } .pn-row.open .pn-chev::before { content: '▼'; }
 .pn-r1 .num { font-size: 13px; font-weight: 600; color: #f1e6c8; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; }
 .pn-det { display: none; padding: 6px 10px 8px 24px; background: #00000040; border-top: 1px solid #ffffff14; cursor: default; } .pn-row.open > .pn-det { display: block; }
@@ -692,7 +692,7 @@ const CSS = () => `
 .mk-dead .pn-r1 > div:not(.c-good) { opacity: .6; }
 .mk-dt { width: 100%; justify-content: flex-start; gap: 8px; margin: 2px 0; padding: 3px 10px; border: 1px dashed #6f603866; border-radius: 2px; background: #00000030; box-shadow: none; font: 13px var(--serif); color: var(--dim); } .mk-dt:hover:not([disabled]) { color: var(--gold-hi); border-color: var(--gold-lo); }
 .mk-dt .chev { width: 12px; color: var(--gold); } .mk-dt .pn-cnt { margin-left: auto; }
-.mk-food { display: grid; gap: 4px; } table.mk-ft { width: 100%; border-spacing: 0 2px; table-layout: fixed; } table.mk-ft th, table.mk-ft td { padding: 3px 5px; overflow: hidden; text-overflow: ellipsis; } table.mk-ft td.n, table.mk-ft th.n { text-align: right; }
+.mk-food { display: grid; gap: 4px; } table.mk-ft { width: 100%; border-spacing: 0 2px; table-layout: fixed; } table.mk-ft th, table.mk-ft td { padding: 3px 5px; white-space: normal; overflow-wrap: anywhere; } table.mk-ft td.n, table.mk-ft th.n { text-align: right; }
 .pn-row .pn-det .pn-kv > .mk-mk { flex: 1; }
 /* the goods row carries six columns: the market panel is wider than the 440px side default */
 #panel[data-kind="side"][data-screen="market"] { width: 520px }

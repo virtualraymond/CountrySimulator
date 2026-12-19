@@ -239,7 +239,7 @@ const CSS = `
 .bl .tr.tr-v3 .tr-lv { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 4px; text-align: left; font: 700 13px var(--serif); color: #fff;
   background: linear-gradient(0deg, #000c, #0000); border-radius: 0; text-shadow: 0 1px 2px #000 } .bl .tr.tr-v3 .tr-lv small { font-size: 11px; color: #c4ccd2 }
 .bl .tr.tr-v3 .tr-name { grid-area: n; display: flex; align-items: baseline; gap: 6px; min-width: 0; white-space: nowrap }
-.bl .tr.tr-v3 .tr-name b { font: 600 15px var(--title); color: #f1e6c8; overflow: hidden; text-overflow: ellipsis }
+.bl .tr.tr-v3 .tr-name b { font: 600 15px var(--title); color: #f1e6c8; white-space: normal; overflow-wrap: anywhere; }
 .bl .tr.tr-v3 .tr-name small { color: var(--dim); font-size: 11px }
 .bl .tr.tr-v3 .tr-chev { color: var(--gold); font-size: 15px; transition: transform .15s; display: inline-block }
 .bl .tg-open > .tr.tr-v3 .tr-chev { transform: rotate(90deg) }
@@ -250,12 +250,12 @@ const CSS = `
 .bl .tr.tr-v3 > .br-ms { grid-area: m; display: flex; gap: 3px; flex-wrap: wrap; min-width: 0 }
 .bl .tg-sites { margin: -2px 0 6px 18px; padding-left: 6px; border-left: 2px solid var(--gold-lo) }
 .bl .bl-strip { display: grid; grid-template-columns: 1.05fr .85fr 1.35fr 1.2fr; gap: 3px; padding: 3px 0 4px; border-bottom: 0; background: none }
-.bl .bl-strip > span { padding: 2px 6px; text-align: left !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid #4b5864; border-radius: 3px; background: linear-gradient(180deg, #2a333c, #1b2128); cursor: pointer }
+.bl .bl-strip > span { padding: 2px 6px; text-align: left !important; white-space: normal; overflow-wrap: anywhere; border: 1px solid #4b5864; border-radius: 3px; background: linear-gradient(180deg, #2a333c, #1b2128); cursor: pointer }
 .bl .bl-line { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 3px 8px; font-size: 12.5px; color: var(--dim) } .bl .bl-line b { color: var(--fg, #e6dfc8); font-weight: 600 }
 .bl .bl-line .bl-warn, .bl .bl-con .bl-warn { color: var(--warn) }
 /* the panel: head, search, filters and column strip stay put; only the list scrolls; the Registry button sits under it */
 .bl:not(.rg) { display: flex; flex-direction: column; height: 100%; min-height: 0 }
-.bl:not(.rg) .bl-top { flex: none } .bl:not(.rg) .bl-listwrap { flex: 1 1 0; min-height: 0; overflow: auto; padding: 0 2px 0 0 }
+.bl:not(.rg) .bl-top { flex: none } .bl:not(.rg) .bl-listwrap { flex: 1 1 0; min-height: 140px; overflow: auto; padding: 0 2px 0 0 }
 .bl:not(.rg) .bl-foot { position: static; flex: none; display: flex; padding: 6px 0 0; background: none; border-top: 1px solid var(--gold-lo) }
 .bl .bl-foot button { flex: 1; justify-content: center; min-height: 34px; font: 600 15px var(--title); letter-spacing: .02em; color: #e9dfc2; border: 1px solid var(--gold-lo); border-radius: 4px; background: linear-gradient(180deg, #3c536a, #26384a) }
 .bl .bl-foot button:hover { border-color: var(--gold-hi); filter: brightness(1.12) }
