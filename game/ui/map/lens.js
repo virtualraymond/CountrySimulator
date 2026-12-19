@@ -190,6 +190,7 @@ export function actHtml(a, cls = 'lc-act') {
 
 /** keyHtml(reply, nationColour): ordered bands as one ramp (low → high), the rest as rows; every band with its state count. */
 export function keyHtml(reply, entries, nationColour = []) {
+  if (reply?.id === 'flows' || reply?.id === 'railways') entries = entries.filter((e) => e.band !== 'none');   // line modes: states carry no colour
   const counts = bandCounts(reply);
   const cnt = (b) => counts.get(b) ?? 0;
   const sw = (b) => `background:${esc(bandFill(b, nationColour))}`;

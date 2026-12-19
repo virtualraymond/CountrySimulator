@@ -97,6 +97,7 @@ export function bandFill(band, nationColour = []) {
   if (b.startsWith('lv:')) return ['var(--neg)', 'color-mix(in srgb, var(--warn) 70%, #3a3a2a)', 'var(--neutral)', 'color-mix(in srgb, var(--pos) 70%, #2a3a2a)', 'var(--pos)'][Number(b.slice(3))] ?? BASE;
   switch (b) {
     case 'raw': return 'var(--gc-raw)';
+    case 'crops': return 'color-mix(in srgb, var(--pos) 55%, #3a3a2a)';
     case 'short': return 'var(--warn)';
     case 'vital': return 'var(--neg)';
     case 'idle': return 'var(--warn)';

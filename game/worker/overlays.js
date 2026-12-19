@@ -133,15 +133,19 @@ function terrain(env) {
 function resources(env) {
   const { sim } = env, t = sim.tables;
   const states = t.states.rows.map((r) => {
+    // deposits come as a list of { good, known, ... } (Aurelith) or a { good: amount } map; plantation crops and buildings only this state may hold
     const dep = r.deposits ?? r.resources ?? null;
-    const list = dep && typeof dep === 'object' ? Object.entries(dep).filter(([, v]) => v > 0) : [];
+    const list = Array.isArray(dep) ? dep.filter((d) => (d.known ?? d.total ?? d.reserve ?? 0) > 0).map((d) => [d.good, d.known ?? d.total ?? d.reserve])
+      : dep && typeof dep === 'object' ? Object.entries(dep).filter(([, v]) => v > 0) : [];
+    const crops = Array.isArray(r.crops) ? r.crops : [];
     const allowed = Array.isArray(r.allowed) ? r.allowed : [];
-    return { v: list.length || allowed.length, band: list.length || allowed.length ? 'raw' : 'none',
-      label: list.length ? list.map(([k, v]) => `${k} ${v}`).join(', ') : allowed.join(', ') || '—',
-      mark: null, deposits: Object.fromEntries(list), allowed };
+    const gName = (g) => t.goods?.rows?.find((x) => x.id === g)?.name ?? g;
+    const words = [...list.map(([g]) => gName(g)), ...crops.map(gName), ...allowed];
+    return { v: list.length + crops.length + allowed.length, band: list.length || allowed.length ? 'raw' : crops.length ? 'crops' : 'none',
+      label: words.join(', ') || '—', mark: null, deposits: Object.fromEntries(list), crops, allowed };
   });
   return { id: 'resources', group: 'land', compare: 'Deposits (and buildings only this state may hold)',
-    legend: [{ band: 'raw', word: 'has deposits', icon: 'g-raw' }, { band: 'none', word: 'none', icon: '—' }], states };
+    legend: [{ band: 'raw', word: 'mine or well deposits', icon: 'g-raw' }, { band: 'crops', word: 'plantation crops only', icon: 'grain' }, { band: 'none', word: 'none', icon: '—' }], states };
 }
 
 function freight(env, args) {
