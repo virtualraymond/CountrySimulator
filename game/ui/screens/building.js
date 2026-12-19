@@ -188,7 +188,7 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false
   for (const x of d.buse?.lines ?? []) {
     if (!/^fill_/.test(x.key) || !(x.value < 0.95)) continue;
     const good = String(x.icon ?? '').replace(/^g-/, '');
-    items.push(`<li>${icon(x.icon ?? 'crate', { size: 14 })}<span>Only <b>${esc(pct(x.value))}</b> of the ${esc(goodName(tables, good))} it needs arrives${/\+75%/.test(x.label) ? ', and its price is at the ceiling (+75%), which halves throughput' : ''}.</span>${go('market', { good }, `${goodName(tables, good)}: market and makers`, 'market')}</li>`);
+    items.push(`<li>${icon(x.icon ?? 'crate', { size: 14 })}<span>Only <b>${esc(pct(x.value))}</b> of the ${esc(goodName(tables, good))} it needs arrives.</span>${go('market', { good }, `${goodName(tables, good)}: market and makers`, 'market')}</li>`);
   }
   const emp = line(d.bstaff, 'employed'), need = line(d.bstaff, 'need');
   if (ok(emp) && ok(need) && need > 0 && emp / need < 0.9) {

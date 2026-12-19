@@ -176,7 +176,7 @@ export function marketSummary(model, store, me) {
   const val = (k) => rows.reduce((t, r) => t + (ok(r[k + 'V']) ? r[k + 'V'] : 0), 0);
   return {
     goods: rows.length, short: rows.filter((r) => r.short).length + model.services.filter((r) => r.short).length,
-    glut: rows.filter((r) => r.glut).length, sold: val('made'), offered: val('supply'), goodsWanted: val('wanted'), wanted: val('wanted') + model.services.reduce((t, r) => t + (ok(r.wantedV) ? r.wantedV : 0), 0), imports: val('imports'), exports: val('exports'),
+    glut: rows.filter((r) => r.glut).length, sold: val('made'), gdp: (store ? ownStates(store, me) : []).reduce((t, s) => t + (store?.snap?.arrays?.sOutput?.[s] || 0), 0), offered: val('supply'), goodsWanted: val('wanted'), wanted: val('wanted') + model.services.reduce((t, r) => t + (ok(r.wantedV) ? r.wantedV : 0), 0), imports: val('imports'), exports: val('exports'),
     tariff: store?.snap?.arrays?.tariffWeek?.[me],
     level: priceLevel(rows),
   };
@@ -278,7 +278,7 @@ export function summaryHtml(model, sum) {
   const bal = made && ok(sum.offered) && ok(sum.goodsWanted) ? sum.offered - sum.goodsWanted : null;
   const dir = ok(bal) && Math.abs(bal) >= 0.005 ? (bal > 0 ? 1 : -1) : 0;
   const lv = ok(sum.level) ? sum.level - 1 : null;
-  return plateHtml({ icon: 'coin', big: made ? `${esc(money(sum.sold))}<i>/wk</i>` : first, label: 'GDP', tip: made ? 'What your states make a week, each state at its own price' : firstTip }, [
+  return plateHtml({ icon: 'coin', big: made ? `${esc(money(sum.gdp))}<i>/wk</i>` : first, label: 'GDP', tip: made ? 'GDP this week, as Victoria 3: what your buildings sold less the goods they used up (the State screens added up; the top bar averages 13 weeks)' : firstTip }, [
     stat('trade', 'Balance', ok(bal) ? `${dir > 0 ? ARROW.up : dir < 0 ? ARROW.down : ARROW.flat} ${esc(money(Math.abs(bal)))}<i>/wk</i>` : made ? DASH : first, made ? 'Sell orders minus buy orders for goods in your states, a week, each state at its own price. The gap of each good (offered minus wanted, in units) valued at the price of each state and summed' : firstTip, dir > 0 ? 'pos' : dir < 0 ? 'neg' : ''),
     stat('warning', 'goods short', ok(sum.short) ? esc(num(sum.short)) : DASH, `Goods and services rationed in at least one of your states: every stock there ran empty. The rows marked \u26a0${sum.short > 0 ? '. Click to show only them' : ''}`, sum.short > 0 ? 'warn mk-pick' : '', pick('short', sum.short)),
     stat('pallet', 'goods in glut', ok(sum.glut) ? esc(num(sum.glut)) : DASH, `Goods whose unsold stocks in at least one of your states exceed twice their normal cover${sum.glut > 0 ? '. Click to show only them' : ''}`, sum.glut > 0 ? 'mk-pick' : '', pick('glut', sum.glut)),
@@ -500,7 +500,7 @@ export function gdpItems(model) {
 export function gdpHtml(model, open = false) {
   const items = gdpItems(model);
   if (!items.length) return '';
-  return sectHtml('gdp', 'gdp', 'GDP composition', `<div class="pn-tm">${treemap(items, { w: 400, h: 130, top: 5, fmt: money, title: '' })}</div>`, { shut: !open, tip: "Each good's share of what your states make a week" });
+  return sectHtml('gdp', 'gdp', 'Output by good', `<div class="pn-tm">${treemap(items, { w: 400, h: 130, top: 5, fmt: money, title: '' })}</div>`, { shut: !open, tip: "Each good's share of what your states make a week" });
 }
 
 /** foodModel(store, tables, me, model) -> { staples: [row], states: [{ sid, name, fed, famine (share starving), inFamine (0/1) }], hunger } (pure). */

@@ -584,7 +584,7 @@ export function ledgerHtml(ctx, sort = { key: 'gdp', dir: -1 }, ptab = null, bus
   const queued = [...busy.values()].reduce((a, n) => a + n, 0);
   const catHtml = cat ? `<section class="lg-cat"><h3>${esc(head ?? '')}</h3><div class="lg-bs">${cat}</div><p class="pn-dim">${queued ? `${num(queued)} level${queued === 1 ? '' : 's'} queued or under construction. ` : ''}Pick a building to see where it pays best.</p></section>` : '';
   return `<div class="pn-wrap"><section class="pn lg"><header class="lg-h">${icon('building', { size: 16 })}<span>Production in States</span></header>`
-    + `<table class="lg-t"><thead><tr>${th('name', 'State', 'Sort by name', 'l')}${th('pop', 'Population', 'Sort by population')}${th('gdp', 'GDP Contribution', 'GDP a year: sales of every building in the state × 52')}<th class="sh"></th></tr></thead><tbody>${body}</tbody></table>${catHtml}</section></div>`;
+    + `<table class="lg-t"><thead><tr>${th('name', 'State', 'Sort by name', 'l')}${th('pop', 'Population', 'Sort by population')}${th('gdp', 'GDP Contribution', 'GDP a year: what every building in the state sold less the goods it used up, this week × 52')}<th class="sh"></th></tr></thead><tbody>${body}</tbody></table>${catHtml}</section></div>`;
 }
 
 export function plannerHtml(ctx, q, view) {
