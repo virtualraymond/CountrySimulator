@@ -94,7 +94,7 @@ test('s1: set_spending refuses the two obligation lines', () => {
   assert.deepEqual(rejects(ctx), ['unknown_line', 'unknown_line']);
 });
 
-test('s1: treasury desk drops the costliest subvention (to None under Free Trade) when obligations pass 10% of weekly revenue; never a guarantee', () => {
+test('s1: treasury desk drops the costliest subvention (back to Low Tariffs) when obligations pass 10% of weekly revenue; never a guarantee', () => {
   const sim = fresh(), { world, tables } = sim, ctx = ctxOf(sim, 30), F = world.fiscal, n = A;
   const id = tables.nations.rows[n].id, [g1, g2] = tables.goods.rows.filter((r) => r.kind !== 'freight' && r.id !== 'haulage').slice(0, 2).map((r) => r.id);
   const nG = world.dims.nGoods;
@@ -106,6 +106,9 @@ test('s1: treasury desk drops the costliest subvention (to None under Free Trade
   F.need[n * N_LINE + LINE.FOOD_GUARANTEE] = 50;                                     // 11%: drop one
   assert.equal(treasury.obligationStep(ctx, n), true);
   assert.deepEqual(ctx.issued.at(-1), { kind: 'setTariffLevel', nation: id, args: { good: g2, dir: 'export', level: 0 }, src: 'ai' });
+  tariffs.applyTradeLaw(world, n, 2);
+  assert.equal(treasury.obligationStep(ctx, n), true);
+  assert.deepEqual(ctx.issued.at(-1), { kind: 'setTariffLevel', nation: id, args: { good: g2, dir: 'export', level: 1 }, src: 'ai' });
   F.need[n * N_LINE + LINE.EXPORT_SUBSIDY] = 0; F.need[n * N_LINE + LINE.FOOD_GUARANTEE] = 400;   // guarantee alone: never cancelled
   const k = ctx.issued.length;
   assert.equal(treasury.obligationStep(ctx, n), false);

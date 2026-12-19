@@ -61,6 +61,15 @@ test('init, tariff rates and embargo (markets-trade.md: per-good levels under th
   cmd('na', 'setTariffLevel', { good: 'grain', dir: 'sideways', level: 1 }); assert.equal(alerts.at(-1).code, 'bad_dir');
 });
 
+test('a law change rescales the rates and keeps the levels', () => {
+  const { world, tables, cmd } = setup();
+  cmd('na', 'setTariffLevel', { good: 'grain', dir: 'export', level: 2 });
+  close(T.exportTariffRate(world, tables, 0, 0), 0.1);
+  cmd('na', 'setTariff', { level: 2 });
+  assert.equal(world.nations.tariffExp[0], 2);
+  close(T.exportTariffRate(world, tables, 0, 0), 0.25);
+});
+
 test('a zero cap clears the order and its cooldown permanently', () => {
   const { world, tables, cmd } = setup();
   cmd('na', 'setTariffLevel', { good: 'grain', dir: 'import', level: 2 });
