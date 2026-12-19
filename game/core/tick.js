@@ -88,7 +88,7 @@ export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, led
   const ctx = {
     tables, world, rng, date,
     scratch: {},   // per-week working data shared between stages (never saved; saves happen between weeks)
-    observe,       // read-only harness hooks (runWeek option); null in the game
+    observe,       // read-only hooks (runWeek option): the harness's, and in the game the worker's orders tally (worker/orders.js)
     handlers,      // the command handlers in force (card timers run commands through them)
     reason(rec) { reasons.push({ week: world.week, ...rec }); },
     alert(a) { world.alerts.push({ week: world.week, ...a }); },

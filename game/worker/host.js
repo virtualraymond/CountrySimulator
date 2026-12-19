@@ -24,6 +24,7 @@
 import { PROTOCOL_VERSION, IN, OUT, DETAIL_QUEUE_MAX } from './protocol.js';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
+import { ordersTally } from './orders.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { PHASE3_CHECKS } from '../core/finance/checks.js';
@@ -140,7 +141,8 @@ export function createHost({
     if (Number.isInteger(p) && p >= 0 && p < sim.world.dims.nNations && p !== me) me = p;
     return me;
   }
-  const env = () => ({ sim, hist, me: syncMe(), receipts, outcomes, hhBuy });
+  const orders = ordersTally(() => me);   // who placed each order in the player's market this week (detail 'orders')
+  const env = () => ({ sim, hist, me: syncMe(), receipts, outcomes, hhBuy, orders });
 
   /** Answer every queued detail request, in arrival order (between weeks). */
   function drain() {
@@ -165,7 +167,7 @@ export function createHost({
     try {
       // Hold references across year-end compaction so a finished state site can still be explained.
       const publicSites = (sim.world.sites ?? []).filter(s => s.purpose === 'state' && s.owner === me && !s.done && !s.abandoned);
-      res = runWeek(sim, { ledger, handlers });
+      res = runWeek(sim, { ledger, handlers, observe: orders.observe });
       for (const s of publicSites) if (s.done || s.abandoned) {
         outcomes.set(s.type + '/' + s.state, { week: sim.world.week, abandoned: !!s.abandoned, cancelled: !!s.cancelled, stuck: s.stuck });
       }

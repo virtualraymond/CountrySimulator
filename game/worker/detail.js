@@ -53,6 +53,7 @@ import { claimPower, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwill
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
+import { ordersRows } from './orders.js';
 
 /** plain(x) -> a JSON-safe deep copy (typed arrays -> arrays, Maps -> objects, non-finite -> null). */
 export function plain(x) {
@@ -1040,6 +1041,9 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'foodsec': return plain(foodsec(env));
     case 'problems': return plain(problems(env));
     case 'hhbuy': return hhbuy(env, args ?? {});
+    case 'orders': { const t = env.sim.tables, g = typeof args?.good === 'number' ? args.good : t.goods.index.get(args?.good);
+      if (g == null) throw new Error(`detail: unknown good "${args?.good}"`);
+      return plain(ordersRows(env.sim.world, t, env.orders, g, env.me)); }
     case 'lawpreview': return lawPreview(env, args ?? {});
     case 'agreements': return agreements(env);
     case 'savings': return savings(env);

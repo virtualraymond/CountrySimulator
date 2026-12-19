@@ -77,6 +77,46 @@ export function soldBoughtHtml(m, hh = null) {
     + `${col('Bought by', 'Buy Orders', r.demand, pops + buyers.map((t) => typeRow(t, amt(f?.bought, t.type), false)).join('') + rest, `No one of yours buys ${esc(m.name)}.`)}</div>`;
 }
 
+const HOLDER_NAME = { 3: 'Owners', 4: 'State stores', 6: 'Construction sites', 7: 'Overseas buyers' };
+
+/** ordersHtml(m, o) -> V3's Sold by / Bought by from the worker's 'orders' detail: every placer of an order in your states, one row
+ *  each, adding up to the column totals. Sold by: each building type (+ builds one), each source of imports. Bought by: Pop Needs
+ *  (each profession under it), each building type, each construction site's building, the state stores, each export destination. */
+export function ordersHtml(m, o) {
+  const T = m.tables, est = (v) => `≈${esc(num(v))}`;
+  const types = new Map([...(m.makers ?? []), ...(m.users ?? [])].map((t) => [t.type, t]));
+  const bName = (id) => (id === 'plots' ? 'Subsistence Farming' : types.get(id)?.name ?? T?.buildings?.rows?.find((r) => r.id === id)?.name ?? id);
+  const nName = (id) => T?.nations?.rows?.find((r) => r.id === id)?.name ?? id;
+  const where = (r, verb) => (r.region ? `${verb[1]} ${esc(T?.overseas_regions?.rows?.find((x) => x.id === r.region)?.name ?? r.region)}`
+    : r.state ? `${r.own ? verb[0] : verb[1]} <a class="lk" role="link" tabindex="0" data-open="state" data-args="${args({ state: r.state })}">${esc(stateName(T, r.state))}</a>${r.own ? '' : ` <small>(${esc(nName(r.nation))})</small>`}` : verb[2]);
+  const sub = (parts, label) => parts.map((p) => `<li class="gd-sub"><span>${label(p)}</span><b>${est(p.amount)}</b></li>`).join('');
+  const li = (ic, label, amount, btn = '<span></span>', cls = '') => `<li${cls}><span class="gd-bt">${ic}</span><span>${label}</span>${btn}<b>${est(amount)}</b></li>`;
+  const bRow = (id, amount, build) => {
+    const t = types.get(id), name = bName(id);
+    const plus = build && t && !t.locked ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(id)}" title="Build one level of ${esc(name)} in the best state">+<sup>${esc(num(t.levels))}</sup></button>` : '<span></span>';
+    return li(icon(buildingIcon(id), { size: 30, label: name }), `<a class="lk" role="link" tabindex="0" data-open="planner" data-args="${args({ type: id })}">${esc(name)}</a>`, amount, plus);
+  };
+  const row = (r, side) => {
+    switch (r.kind) {
+      case 'building': return bRow(r.type, r.amount, side === 'sell');
+      case 'pops': return li(icon('people', { size: 26 }), `<a class="lk" role="link" tabindex="0" data-open="population" data-args="{}">Pop Needs</a>`, r.amount)
+        + sub(r.parts, (p) => esc(T?.professions?.rows?.find((x) => x.id === p.prof)?.name ?? p.prof));
+      case 'sites': return li(icon('crane', { size: 26 }), `<a class="lk" role="link" tabindex="0" data-open="works" data-args="{}" title="Materials ordered by building sites; opens the construction queue">Construction sites</a>`, r.amount)
+        + sub(r.parts, (p) => esc(bName(p.type)));
+      case 'store': return li(icon('basket', { size: 26 }), '<span title="Your state stores buying to fill their target">State stores</span>', r.amount);
+      case 'exports': return li(icon('ship', { size: 26 }), `<a class="lk" role="link" tabindex="0" data-open="trade" data-args="${args({ tab: 'trade', sect: 'routes' })}" title="Traders buying here to ship it by trade route; opens Trade">Trade routes out</a>`, r.amount)
+        + sub(r.parts, (p) => where(p, ['to', 'to', 'route stopped']));
+      case 'imports': return li(icon('ship', { size: 26 }), `<a class="lk" role="link" tabindex="0" data-open="trade" data-args="${args({ tab: 'trade', sect: 'routes' })}" title="Goods landed by trade routes, offered from the traders' shelf; opens Trade">Trade routes in</a>`, r.amount)
+        + sub(r.parts, (p) => where(p, ['from', 'from', 'landed earlier (no route now)']));
+      default: return li(icon('crate', { size: 26 }), esc(HOLDER_NAME[r.holder] ?? 'Other'), r.amount);
+    }
+  };
+  const col = (h, ord, tip, total, rows, none) => `<div class="gd-col"><h4>${h}</h4><div class="gd-ord" title="${tip}"><span>${ord}</span><b>${esc(num(total))}</b></div>`
+    + (rows.length ? `<ul class="gd-who">${rows.join('')}</ul>` : `<p class="gd-dim">${none}</p>`) + `</div>`;
+  return `<div class="gd-sb">${col('Sold by', 'Sell Orders', 'Sellers\' normal weekly output in your states, last week', o.sellTotal, o.sell.map((r) => row(r, 'sell')), `Nothing of yours sells ${esc(m.name)}.`)}`
+    + `${col('Bought by', 'Buy Orders', 'Units ordered in your states, last week', o.buyTotal, o.buy.map((r) => row(r, 'buy')), `No one of yours buys ${esc(m.name)}.`)}</div>`;
+}
+
 /** partnersHtml(m, ov) -> Best partners for this good: the dearest states abroad to sell to and the cheapest to buy from (prices overlay). */
 export function partnersHtml(m, ov) {
   if (!ov) return `<p class="gd-dim">${icon('timer', { size: 13 })}Loading…</p>`;
@@ -101,7 +141,7 @@ export function mineHtml(m, d = {}) {
   return hereHtml(m) + `<div class="gd-mt"><span class="gd-med">${icon(`g-${m.gid}`, { size: 96, label: m.name })}</span><div class="gd-mb">${box}${rankHtml(m.share, m.nid)}</div></div>`
     + taxTariffHtml(m.duty, tariffCtl(m)) + priceBoxHtml(d.series?.price, r.base, { loading: !d.series, label: `${m.name} price at the capital` }) + levers
     + vpSec(VP, 'partners', 'Best partners for this good', 'trade', '', partnersHtml(m, d.world?.ov))
-    + soldBoughtHtml(m, d.hh);
+    + (d.ord ? ordersHtml(m, d.ord) : soldBoughtHtml(m, d.hh));
 }
 
 /** hereHtml(m) -> "In <state>": the market the page was opened for (from a building's input or output row): its price and why,
@@ -233,7 +273,7 @@ export const GOOD_CSS = KIT_CSS + GX_CSS + `
 .gd-col { background: #0000002a; min-width: 0; } .gd-col h4 { margin: 0; padding: 5px; text-align: center; font: 18px var(--serif); color: #c9bfa5; background: linear-gradient(180deg, #3d4e5a, #2f3c45); border-bottom: 2px solid #6f6038; }
 .gd-ord { display: flex; justify-content: space-between; padding: 6px 10px; font-size: 17px; color: #e7a85b; border-bottom: 1px solid #ffffff14; } .gd-ord b { color: #f4ecd6; }
 .gd-who { list-style: none; margin: 0; padding: 0; } .gd-who li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; padding: 3px 8px; border-bottom: 1px solid #ffffff10; }
-.gd-who li > b { font-weight: 600; } .gd-who .lk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gd-who li > b { font-weight: 600; } .gd-who li.gd-sub { grid-template-columns: minmax(0, 1fr) auto; padding: 1px 8px 1px 52px; font-size: 0.88em; opacity: 0.8; border-bottom: 0; } .gd-who li.gd-sub > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gd-who .lk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gd-bt { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 3px; background: #00000045; box-shadow: inset 0 0 0 1px #6f603866; }
 .gd-plus { position: relative; width: 26px; height: 26px; padding: 0; border-radius: 50%; font-weight: 700; font-size: 16px; line-height: 1; }
 .gd-plus sup { position: absolute; top: -9px; right: -12px; font-size: 11px; color: var(--pos); font-weight: 600; }
@@ -281,15 +321,16 @@ export function createGoodPane() {
     const t = busy = {}, g = gid;
     const ids = store.static?.ids ?? {}, gi = ids.goods?.indexOf(g) ?? -1, nG = ids.goods?.length ?? 0, cap = capitalOf(store, ctx.me);
     const safe = (p) => p.catch(() => null);
-    const [sp, ov, abroad, hh] = await Promise.all([
+    const [sp, ov, abroad, hh, ord] = await Promise.all([
       gi < 0 ? null : safe(ctx.detail('series', null, { field: 'price', indices: [cap * nG + gi], weeks: 52 })),
       safe(ctx.detail('overlay', 'prices', { good: g, ref: 'median' })),
       safe(ctx.detail('overseasPrices', null, { good: g })),
       safe(ctx.detail('hhbuy', null, { good: g })),
+      safe(ctx.detail('orders', null, { good: g })),
     ]);
     if (busy !== t || g !== gid) return;
     data = { gid: g, week: wk, series: sp ? { fromWeek: sp.fromWeek, price: sp.values?.[0] ?? [] } : null,
-      hh: hh?.rows ? hh : null, world: { ov, abroad: Array.isArray(abroad) ? abroad : null } };
+      hh: hh?.rows ? hh : null, ord: ord?.week != null ? ord : null, world: { ov, abroad: Array.isArray(abroad) ? abroad : null } };
     busy = null; draw();
   }
 
