@@ -128,7 +128,7 @@ export function outputs(ctx) {
     svc.schoolRate[s] = schoolRate(eduStep(world, world.states.nation[s]), svc.places[s], CHILD_SHARE * heads[s]);
     svc.tradeSchool[s] = Math.min(TRADE_CAP, trade[s]);
     svc.hospCover[s] = Math.min(1, hosp[s] / HOSP_LEVELS);
-    const city = (popOn ? people.cityShare(world, s) : CITY_SHARE) * persons;
+    const city = (popOn ? people.cityShare(world, tables, s) : CITY_SHARE) * persons;
     svc.sanCover[s] = sanCover(san[s], city);
     svc.collectCap[s] = tax[s];
   }

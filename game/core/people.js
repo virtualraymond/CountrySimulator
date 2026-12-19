@@ -5,6 +5,7 @@
 
 import { HOLDER, pay } from './money.js';
 import { nProfOf } from './households.js';
+import { cityPeople } from './pop/city.js';
 import * as market from './labour/market.js';
 import { P10 } from './labour/params.js';
 import { POP } from './pop/params.js';
@@ -46,15 +47,12 @@ export function literacy(world, s, p) {
   return world.households.lit0?.[s] ?? 0.30;
 }
 
-/** cityShare(world, s) -> share of s's people in cities: Σ pop.city[s,*] ÷ heads of s (0 without P4-population). */
-export function cityShare(world, s) {
-  const c = world.pop?.on ? world.pop.city : null, H = world.households;
-  if (!c || c.length !== H.heads.length) return 0;
-  const nP = nProfOf(world);
-  let t = 0;
-  for (let p = 0; p < nP; p++) t += c[s * nP + p];
-  return H.pop[s] > 0 ? t / H.pop[s] : 0;
-}
+/**
+ * cityShare(world, tables, s) -> share of s's people who live in towns: the one town rule of core/pop/city.js (town
+ * professions, servants in their employers' town share), the number births, sanitation and politics all read (0 without
+ * P4-population). pop.city is a part of it: the town people who pay rent (not live-in servants).
+ */
+export const cityShare = (world, tables, s) => cityPeople(world, tables, s);
 
 /** fed(world, s, p) -> staple fed share this week: (own plot food eaten + bought) ÷ (eaten + ordered) (households.foodFill; 1 when nothing was needed). */
 export const fed = (world, s, p) => world.households.foodFill[groupOf(world, s, p)];

@@ -36,8 +36,8 @@ export function sanitationLevels(world, tables, s) {
 
 /**
  * cityPeople(world, tables, s) -> share of s's people who live in towns by the rule update() uses (city professions,
- * plus servants in the town share of beds). Read-only, for reports: people.cityShare (Σ pop.city = rent payers ÷
- * households heads) is a different number and can pass 1 (open point for Raymond, 17 Dec).
+ * plus servants in the town share of beds). The one town share: people.cityShare and the town map read it; update()
+ * computes the same rule at the month end.
  */
 export function cityPeople(world, tables, s) {
   const Pp = world.pop;

@@ -238,7 +238,7 @@ registerEvent('P5_PETITION', {
 
 function cityStates(world, tables, n) {
   const out = [];
-  for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n && people.cityShare(world, s) >= DEFIANT.CITY_SHARE) out.push(s);
+  for (let s = 0; s < world.dims.nStates; s++) if (world.states.nation[s] === n && people.cityShare(world, tables, s) >= DEFIANT.CITY_SHARE) out.push(s);
   if (!out.length) { const c = capitalState(world, tables, n); if (c >= 0) out.push(c); }   // stub: the capital
   return out;
 }

@@ -9,6 +9,7 @@ import { buildWeight } from './personality.js';
 import { reviewScore, protectGainCost, subsidyGainCost, warCost } from './score.js';
 import * as people from '../people.js';
 import { DIPLO } from '../politics/consts.js';
+import { decentralized } from '../politics/diplomacy.js';
 import { aiReason } from './reasons.js';
 import { issue, nid, foodGoods, stapleGood, serviceGoods, mainGood, capitalState } from './util.js';
 
@@ -267,7 +268,7 @@ export function diplo(ctx, n, d) {
   let units = 0;
   const famN = famineIn(world, n);
   for (let m = 0; m < nN; m++) {
-    if (m === n) continue;
+    if (m === n || decentralized(tables, m)) continue;           // V3 13_embargo: never against unorganised territory
     units++;
     const mid = nid(tables, m), rel = D.rel[n * nN + m];
     const ei = ov.findIndex((o) => o.kind === OVERRIDE.EMBARGO && o.nation === id && o.target === mid && (o.good ?? null) === null);

@@ -57,7 +57,7 @@ export function gather(ctx) {
       pin.savings[i] = pin.inc[i] * 4;
     }
     pin.wFarm[s] = P.hands >= 0 ? pin.inc[s * nP + P.hands] : people.incomeWeek(world, s, 0);
-    pin.city[s] = people.cityShare(world, s);
+    pin.city[s] = people.cityShare(world, tables, s);
     const lf = people.labourForce(world, s);
     const jf = fixAt(fix, 'jobless', s);
     pin.jobless[s] = Number.isNaN(jf) ? (lf > 0 ? people.jobless(world, s) / lf : 0) : jf;

@@ -225,6 +225,7 @@ export function truce(ctx, a, b) {
 function detectWars(ctx) {
   const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations, nG = world.dims.nGoods;
   for (let a = 0; a < nN; a++) {
+    if (decentralized(tables, a)) continue;                       // no diplomacy from unorganised territory (monthEnd)
     const lvl = world.nations.tariffLevel?.[a] ?? 0;
     // "protect" = an import level above Low Tariffs (+1) on the good (per-good levels, markets-trade.md)
     const prot = [];
@@ -239,7 +240,7 @@ function detectWars(ctx) {
     if (!raised && !added.length) continue;
     goods = raised ? null : added;
     for (let b = 0; b < nN; b++) {
-      if (b === a || D.wars.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a))) continue;
+      if (b === a || decentralized(tables, b) || D.wars.some((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a))) continue;
       let toA = 0, all = 0;
       for (let g = 0; g < nG; g++) {
         const v = bookYear(world, a, b, g);
@@ -591,10 +592,15 @@ export function monthEnd(ctx, w) {
   const { world, tables } = ctx, D = world.diplo, nN = world.dims.nNations, week = world.week;
   // hegemon
   const out = world.nations.outputYear ?? new Float64Array(nN);
-  let top = 0, total = 0;
-  for (let n = 0; n < nN; n++) { total += out[n]; if (out[n] > out[top]) top = n; }
+  // Unorganised territory has no economy or politics (V3 common/country_types decentralized: has_economy = no, has_politics = no)
+  // and no diplomatic action may come from or go to it (every common/diplomatic_actions selectable / potential:
+  // NOT = { is_country_type = decentralized }): it is never the hegemon, never sways, never fights a tariff war
+  const real = (n) => !decentralized(tables, n);
+  let top = -1, total = 0;
+  for (let n = 0; n < nN; n++) if (real(n)) { total += out[n]; if (top < 0 || out[n] > out[top]) top = n; }
+  if (top < 0) top = 0;
   let second = 0;
-  for (let n = 0; n < nN; n++) if (n !== top && out[n] > second) second = out[n];
+  for (let n = 0; n < nN; n++) if (real(n) && n !== top && out[n] > second) second = out[n];
   D.hegemon = nN > 1 && out[top] > 0 && (out[top] > DIPLO.HEGEMON_NEXT * second || out[top] > DIPLO.HEGEMON_SHARE * total) ? top : -1;
   // Improve relations: embassies pay and earn goodwill before the targets are read
   runEmbassies(ctx, w);
@@ -635,7 +641,7 @@ export function monthEnd(ctx, w) {
     for (let m = 0; m < nN; m++) if (m !== n) for (let g = 0; g < nG; g++) imp += bookYear(world, n, m, g);
     const debt = world.nations.debt?.[n] ?? 0;
     for (let m = 0; m < nN; m++) {
-      if (m === n) { D.sway[m * nN + n] = 0; continue; }
+      if (m === n || !real(m) || !real(n)) { D.sway[m * nN + n] = 0; continue; }
       let im = 0, held = 0;
       for (let g = 0; g < nG; g++) im += bookYear(world, n, m, g);
       for (const b of world.credit?.bonds ?? []) if (b.issuer === n && b.holderType === 'bank' && b.holder === m) held += b.face;
