@@ -114,9 +114,9 @@ test('each construction sector row orders a level in its own state and shows the
 
 test('a railway site shows its track levels and far end, not its leg size as levels', () => {
   const ctx = { tables };
-  const q = { ...worksQueue(sim, 0), sites: [{ type: 'wagons', state: 't5_a0', to: 't5_a0', levels: 1, size: 3, all: 3, active: 1, got: 1.8, left: 50, public: true,
+  const q = { ...worksQueue(sim, 0), sites: [{ type: 'wagons', state: 't5_a0', to: 't5_a0', levels: 1, track: 1 / 3, size: 1, all: 3, active: 1, got: 1.8, left: 50, public: true,
     work: .2, weeksLeft: 103, stalled: false, shortages: [], cp: { got: 1.8, rate: 2, ahead: 0 } }] };
   const html = worksHtml(ctx, q, {});
-  assert.doesNotMatch(html, /class="wk-lv"/); assert.match(html, / to /); assert.match(html, /1 track level laid whole/);
+  assert.doesNotMatch(html, /class="wk-lv"/); assert.match(html, / to /); assert.match(html, /one stretch of the line \(0.33 of a track level/);
   assert.doesNotMatch(html, /levels to build, each on its own/);
 });

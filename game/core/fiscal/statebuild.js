@@ -346,8 +346,9 @@ export function startQueued(ctx, n) {
     F.queue.splice(at, 1);
     // Every level is its own construction, as in Victoria 3 (Raymond, 18 Dec 2026; buildings-construction.md): an order of
     // several levels starts that many one-level sites, next to each other in the pool's order, so each has its own progress
-    // and opens when it is built. Railway track is still laid on its leg as a whole.
-    const levels = q.leg >= 0 ? 1 : Math.max(1, Math.round(size)), each = q.leg >= 0 ? size : 1;
+    // and opens when it is built. Railway track too: one site per unit of leg size, each laying its share of the track
+    // levels when built (rail.finishSite lays size / leg size), so the sum is the order.
+    const levels = Math.max(1, Math.round(size)), each = q.leg >= 0 ? size / levels : 1;
     let i = -1, cost = 0;
     for (let k = 0; k < levels; k++) {
       const c = investment.projectCost(ctx, q.type, q.state, each);

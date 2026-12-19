@@ -173,7 +173,7 @@ function siteRow(tables, s, n, busy, e = null) {
   const right = stall ? `<span class="wk-bad">${icon('warning', { size: 13 })}${m.length ? 'Materials' : 'Stalled'}</span>`
     : s.waiting ? '<span class="wk-dim">Queued</span>'
     : `<span class="wk-al">${icon('crane', { size: 13 })}${p1(s.cp?.got ?? 0)}</span><span class="wk-wl">${s.weeksLeft != null ? `${num(s.weeksLeft)} wk` : '—'}</span>`;
-  const tip = (s.to != null ? `${typeName(tables, s.type)} from ${stateName(tables, s.state)} to ${stateName(tables, s.to)}, ${num(lv)} track level${lv === 1 ? '' : 's'} laid whole: ${pct(f)} built\n`
+  const tip = (s.to != null ? `${typeName(tables, s.type)} from ${stateName(tables, s.state)} to ${stateName(tables, s.to)}, one stretch of the line (${num(s.track ?? 0, 2)} of a track level, its own construction): ${pct(f)} built\n`
     : `${typeName(tables, s.type)} in ${stateName(tables, s.state)}: ${s.work == null ? '' : pct(f) + (s.size > 1 ? ' of the next level built' : ' built')}\n`)
     + (stall ? (m.length ? `Waiting for materials: ${m.join(', ')}.\n` : 'Work has stopped.\n') : '')
     + `${barTitle(tables, s, e)}${s.cost ? '\n\n' + costText(s) : ''}`;

@@ -74,8 +74,7 @@ export function siteCancellation(sim, me, site) {
  *   cost: { paid (since it started), week (paid this week), left (still to pay at today's prices), payer: treasury | owners | bank } }
  * spend: { gov, priv } each { week, paid, left }: the same summed over the government's and the private projects
  * Every level is its own construction and its own row (buildings-construction.md): got = points it got this week, active = 1
- * when it got some, levels = levels it builds (railway: track levels, its size being levels x leg size), to = a railway's
- * far end, left = points it still needs, allWeeks = weeksLeft; cancel.levels = the government's one-level sites of
+ * when it got some, track = a railway site's track levels (its size / leg size), to = a railway's far end, left = points it still needs, allWeeks = weeksLeft; cancel.levels = the government's one-level sites of
  * that building in the state, so cancelling can take one level or all of them.
  * points: { made (a week, efficiency), queued (points every project under way and waiting still needs), weeks (queued / made) }
  */
@@ -118,9 +117,9 @@ export function worksQueue(sim, me) {
     const cost = { paid: site.paid ?? 0, week: site.payLast ?? 0, left: site.retool ? 0 : leftOf(site),
       payer: works.isStateSite(site) ? 'treasury' : site.foreclosed ? 'bank' : 'owners' };
     for (const x of ['paid', 'week', 'left']) spend[side][x] += cost[x];
-    // railway track: size is track levels x leg size, laid whole on the leg (buildings-construction.md)
+    // railway: a stretch of a line, size = its track levels x leg size (buildings-construction.md)
     const leg = site.leg >= 0 ? { n: legSize(w, tables, site.leg), G: legGraph(tables) } : null;
-    const rail = leg ? { levels: Math.max(1, Math.round(site.size / (leg.n || 1))), to: stateId(site.end === 1 ? leg.G.from[site.leg] : leg.G.to[site.leg]) } : {};
+    const rail = leg ? { levels: 1, track: leg.n > 0 ? site.size / leg.n : 0, to: stateId(site.end === 1 ? leg.G.from[site.leg] : leg.G.to[site.leg]) } : {};
     sites.push({ ...rail, cost, left: site.retool ? 0 : Math.max(0, (site.crewWeeks ?? 0) - (site.workDone ?? 0)), 
       type: site.type, state: stateId(site.state), size: site.size, all: site.sizeAll ?? site.size, public: works.isStateSite(site), cancel: siteCancellation(sim, me, site),
       // weeks left at this week's pace (construction points are national and fill the queue top down); a site the
@@ -153,9 +152,9 @@ export function worksQueue(sim, me) {
 /** perLevel(rows) -> one row per site; a one-level government site's cancel carries how many of its building the state builds. */
 function perLevel(rows) {
   const n = new Map();
-  for (const r of rows) if (r.public && r.size === 1 && r.all === 1) n.set(`${r.type}|${r.state}`, (n.get(`${r.type}|${r.state}`) ?? 0) + 1);
+  for (const r of rows) if (r.public && r.to == null && r.size === 1 && r.all === 1) n.set(`${r.type}|${r.state}`, (n.get(`${r.type}|${r.state}`) ?? 0) + 1);
   return rows.map((r) => {
-    const k = r.public && r.size === 1 && r.all === 1 ? n.get(`${r.type}|${r.state}`) : 0;
+    const k = r.public && r.to == null && r.size === 1 && r.all === 1 ? n.get(`${r.type}|${r.state}`) : 0;
     return { ...r, got: r.cp?.got ?? 0, active: (r.cp?.got ?? 0) > 0 ? 1 : 0, allWeeks: r.weeksLeft, cancel: r.cancel && k > 1 ? { ...r.cancel, levels: k } : r.cancel };
   });
 }

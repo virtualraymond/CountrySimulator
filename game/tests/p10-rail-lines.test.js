@@ -126,3 +126,28 @@ test('allocateCapacity: rail requests in bulk-units; traffic average follows roa
   close(route.legShare[0], 0.5);
   close(world.legs.used[l * legs.MODE_IDS.length + legs.MODE.RAIL], cap);
 });
+
+test('a government railway order starts one site per stretch of the line; together they lay the order (buildings-construction.md)', async () => {
+  const { tables } = await loadTables([DEFAULT_TABLES_URL, AURELITH]);
+  const { createSim } = await import('../core/tick.js');
+  const world = createSim({ tables, tablesHash: 'h', seed: '1', startYear: 1836 }).world;
+  const ctx = ctxOf(world, tables);
+  const s = tables.states.index.get('elelard'), n = world.states.nation[s];
+  const T05 = tables.techs.index.get('T-05');
+  world.nations.tech ??= new Uint8Array(world.dims.nNations * tables.techs.rows.length);
+  world.nations.tech[n * tables.techs.rows.length + T05] = 1;
+  const x = rail.legsAt(world, tables, s).filter((y) => y.size >= 1.5).sort((a, b) => b.size - a.size)[0];
+  assert.ok(x, 'a leg of size 1.5 or more at the state');
+  const F = stateBuild.ensureState(world);
+  F.queue.length = 0;
+  F.queue.push({ nation: n, state: s, type: 'railway', size: 1, week: world.week, priority: 0, leg: x.leg, end: x.end });
+  const before = world.sites?.length ?? 0;
+  stateBuild.startQueued(ctx, n);
+  const made = (world.sites ?? []).slice(before).filter((y) => y.leg === x.leg);
+  const size = rail.legSize(world, tables, x.leg);
+  assert.equal(made.length, Math.max(1, Math.round(size)), 'one site per stretch');
+  close(made.reduce((a, y) => a + y.size, 0), size);
+  const own0 = world.legs.railOwn[2 * x.leg + x.end];
+  for (const y of made) rail.finishSite(world, tables, y);
+  close(world.legs.railOwn[2 * x.leg + x.end] - own0, 1);
+});
