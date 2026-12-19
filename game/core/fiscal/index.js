@@ -34,11 +34,16 @@ const WEEKS_YEAR = 52;
  * Minting (Raymond, 17 Dec 2026; Victoria 3's rule: base_values country_minting_add + country_gdp x GDP ÷
  * COUNTRY_GDP_MODIFIER_DIVISOR, capped at COUNTRY_GDP_MODIFIER_MAX_MULTIPLIER). Each week every nation's treasury
  * gets the larger of MINT.PER_STATE for each state it owns and outputYear ÷ MINT.GDP_DIVISOR (at most MINT.GDP_CAP):
- * 500 a state is the floor, the output share takes over as the economy grows (Raymond, 17 Dec 2026). It is new money
+ * the per-state floor, the output share takes over as the economy grows (Raymond, 17 Dec 2026). V3's money amounts are
+ * scaled into ours by V3_MONEY, the factor every V3 good's cost carries in our base prices (tools/methods-gen.js
+ * V3_PRICE): the floor is V3's 500 (static_modifiers/00_code_static_modifiers.txt base_values country_minting_add)
+ * and the cap V3's 200,000 (defines COUNTRY_GDP_MODIFIER_MAX_MULTIPLIER), both in our money; the ÷ 1,000 is a ratio
+ * and stays (Raymond, 19 Dec 2026). It is new money
  * without metal (currency.mintMoney; Raymond, 19 Dec 2026): vault gold and the world's gold stock are untouched.
  * flows.mintWeek[n] records the week's minting for the budget screens (reset with the other flows each week).
  */
-export const MINT = Object.freeze({ PER_STATE: 500, GDP_DIVISOR: 1000, GDP_CAP: 200000 });
+export const V3_MONEY = 0.035;   // our money = V3's x 0.035: every V3 good's basePrice here is its V3 cost x 0.035
+export const MINT = Object.freeze({ PER_STATE: 500 * V3_MONEY, GDP_DIVISOR: 1000, GDP_CAP: 200000 * V3_MONEY });
 
 /** mintingWeek(world, n, states) -> the week's minting for nation n (own currency). */
 export function mintingWeek(world, n, states) {

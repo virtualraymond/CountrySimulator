@@ -5,7 +5,7 @@
 //   balance:<n>            taxes, stamp duties and licence fees, and minting in − spending out this week (exact ledger by tax slot, levy, minting and budget line)
 //   revenue:<n>            the Budget's National Revenue total: the same income lines of this week
 //   outgo:<n>              the Budget's National Expenses total: the same spending lines of this week
-//   mint:<n>               this week's minting: the larger of 500 a state and output a year ÷ 1,000 (V3 rule)
+//   mint:<n>               this week's minting: the larger of V3's 500 a state and output a year ÷ 1,000 (V3 rule, V3 money scaled to ours)
 //   cashband:<n>           the treasury against the cash band 13-26 weeks of spending × the archetype factor
 //   taxrate:<n>:<tax>      tax paid this week (head, land, duty, profit, income) with its rate and collection
 //   spend:<n>:<line>       spending on one budget line this week with its slider level and need
