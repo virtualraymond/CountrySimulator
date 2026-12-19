@@ -56,6 +56,17 @@ test('standard of living names follow Victoria 3 bands', () => {
   assert.equal(population.solName(39), 'Affluent');
   assert.equal(population.solName(3), 'Destitute');
   assert.equal(population.solName(72), 'Opulent');
-  assert.match(population.priceMark(1.47), /▲\+47%/);
-  assert.match(population.priceMark(0.84), /▼−16%/);
+  assert.match(population.priceMark(1.47), /class="pp-px up"[^>]*>\+47%/);
+  assert.match(population.priceMark(0.84), /class="pp-px dn"[^>]*>−16%/);
+});
+
+test('Overview as V3: summary boxes, strata columns, Census Data; births and deaths moved to Charts', () => {
+  const strata = [{ id: 'lower', name: 'Lower', icon: 'worker', people: 1000, living: 10.6, fed: 1, profs: [], books: null },
+    { id: 'upper', name: 'Upper', icon: 'crown', people: 10, living: 39, fed: 1, profs: [], books: null }];
+  const model = { rows: [], strata, nat: null, profList: [] };
+  assert.match(population.headHtml(model), /Impoverished<\/span><b>\(10\.9\)<\/b>/, 'national standard of living, people-weighted');
+  const ov = population.populationHtml(model);
+  assert.match(ov, /data-pp-tab="states"[^>]*>Census Data/);
+  assert.doesNotMatch(ov, /Births and deaths/);
+  assert.match(population.chartsHtml(model), /Births and deaths/);
 });

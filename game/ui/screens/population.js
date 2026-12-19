@@ -284,20 +284,30 @@ export function totalsOf(rows) {
   return { ...t, people: any ? t.people : null, jobless: anyJ ? t.jobless : null };
 }
 
-const tile = (ic, big, label, tip, cls = '') => `<div class="st pp-t${cls ? ` ${cls}` : ''}" title="${esc(tip)}"><b>${icon(ic, { size: 16 })}${big}</b><span>${esc(label)}</span></div>`;
 const pctOr = (v) => (Number.isFinite(v) ? esc(pct(v)) : '—');
 
-/** headHtml(model, nFam) -> the head plate: people large, then four small tiles (jobless, fed, literacy, in cities). */
+/** nationLiving(strata) -> the head-weighted standard of living of your people (V3's national figure beside Population). */
+export function nationLiving(strata) {
+  let n = 0, d = 0;
+  for (const x of strata ?? []) if (Number.isFinite(x.living) && x.people > 0) { n += x.living * x.people; d += x.people; }
+  return d > 0 ? n / d : NaN;
+}
+
+const box = (ic, label, value, tip, cls = '') => `<div class="pp-box${cls ? ` ${cls}` : ''}" title="${esc(tip)}">${icon(ic, { size: 22 })}<span>${label}</span><b>${value}</b></div>`;
+
+/** headHtml(model, nFam) -> V3's framed summary boxes, two a row: Population and standard of living, then jobless, fed, literacy, in cities. */
 export function headHtml(model, nFam = 0) {
-  const t = totalsOf(model.rows);
+  const t = totalsOf(model.rows), sol = nationLiving(model.strata);
   const fedCls = nFam > 0 || t.fed < 0.8 ? 'neg' : t.fed < 0.95 ? 'warn' : '';
   const fedMark = fedCls === 'neg' ? `${icon('warning', { size: 13 })} ` : fedCls === 'warn' ? `${icon('timer', { size: 13 })} ` : '';
-  return `<div class="pp-head"><div class="pp-big" title="Everyone living in your states">${icon('people', { size: 30 })}<b>${t.people == null ? '—' : esc(kHeads(t.people))}</b><span>people</span></div><div class="pp-tiles">`
-    + tile('worker', t.jobless == null ? '—' : esc(kHeads(t.jobless)), 'jobless', 'People without work in your states (those on a family plot count as working)')
-    + tile('grain', `${fedMark}${pctOr(t.fed)}`, nFam > 0 ? `fed, ${nFam} in famine` : 'fed', 'Share of its food needs met, averaged over your people', fedCls)
-    + tile('book', pctOr(t.lit), 'literacy', 'Share of your people who can read, averaged over your states')
-    + tile('building', pctOr(t.city), 'in cities', 'Share of your people who live in cities')
-    + `</div></div>`;
+  return `<div class="pp-head">`
+    + box('people', 'Population', t.people == null ? '—' : esc(kHeads(t.people)), 'Everyone living in your states')
+    + box('level', Number.isFinite(sol) ? esc(solName(sol)) : 'Standard of living', Number.isFinite(sol) ? `(${esc(num(sol, 1))})` : '—', 'Standard of living of your people, 0 to 99, weighted by people (Victoria 3 bands)')
+    + box('worker', 'Jobless', t.jobless == null ? '—' : esc(kHeads(t.jobless)), 'People without work in your states (those on a family plot count as working)')
+    + box('grain', nFam > 0 ? `Fed, ${nFam} in famine` : 'Fed', `${fedMark}${pctOr(t.fed)}`, 'Share of its food needs met, averaged over your people', fedCls)
+    + box('book', 'Literacy', pctOr(t.lit), 'Share of your people who can read, averaged over your states')
+    + box('building', 'In cities', pctOr(t.city), 'Share of your people who live in cities')
+    + `</div>`;
 }
 
 const fedMini = (v) => {
@@ -310,64 +320,58 @@ const livingMini = (v, explain = null) => (Number.isFinite(v) ? `<span class="nu
 
 /** The face of each strata: an interest-group leader portrait from art/portraits (the stratum icon without art). */
 const STRATA_FACE = Object.freeze({ lower: 'pt-grange', middle: 'pt-reform_clubs', upper: 'pt-squires' });
-const TAX_ROWS = Object.freeze([['income', 'Income tax'], ['head', 'Head tax'], ['land', 'Land tax'], ['duty', 'Duties']]);
-const GOODS_SHOWN = 8;
+/** Victoria 3's tax names on this screen (the budget calls Poll Taxes "Head tax" and Consumption Taxes "Duties"). */
+const TAX_ROWS = Object.freeze([['income', 'Income Taxes'], ['head', 'Poll Taxes'], ['land', 'Land Taxes'], ['duty', 'Consumption Taxes']]);
+const pct1 = (v) => (Number.isFinite(v) ? `${v < 0 ? '−' : ''}${Math.abs(v * 100) < 0.05 && v !== 0 ? '<0.1' : Math.abs(v * 100).toFixed(1)}%` : '—');
 
-/** priceMark(px) -> the price against its base, coloured for the buyer: dearer red ▲, cheaper green ▼. */
+/** priceMark(px) -> the price against its base as V3 shows it: dearer +x% (red), cheaper −x% (teal), at base ±0%. */
 export function priceMark(px) {
   if (!Number.isFinite(px)) return `<span class="pp-px" title="no price this week">—</span>`;
   const d = Math.round((px - 1) * 100);
-  if (d === 0) return `<span class="pp-px" title="at its base price">±0%</span>`;
+  if (d === 0) return `<span class="pp-px" title="at its base price">-0%</span>`;
   const up = d > 0;
-  return `<span class="pp-px tn-${up ? 'neg' : 'pos'}" title="${esc(`${Math.abs(d)}% ${up ? 'above' : 'below'} its base price, where your people buy it`)}">${up ? '▲' : '▼'}${up ? '+' : '−'}${Math.abs(d)}%</span>`;
+  return `<span class="pp-px ${up ? 'up' : 'dn'}" title="${esc(`${Math.abs(d)}% ${up ? 'above' : 'below'} its base price, where your people buy it`)}">${up ? '+' : '−'}${Math.abs(d)}%</span>`;
 }
 
 function stratumGoods(b) {
-  if (!b?.goods?.length) return `<p class="lw-dim pp-gn">Bought nothing this week</p>`;
-  const row = (x) => {
-    const sh = b.income > 0 ? x.cost / b.income : NaN, ic = icon(x.kind === 'good' ? `g-${x.id}` : 'wagon', { size: 22, label: x.name });
-    const tip = `${x.name}: ${money(x.cost)} a week, ${Number.isFinite(sh) ? `${pct(sh)} of their income` : 'no income'}`;
-    const inner = `${ic}${priceMark(x.px)}<span class="pp-sh">${Number.isFinite(sh) ? esc(pct(sh)) : '—'}</span>`;
+  if (!b?.goods?.length) return `<p class="pp-gn">Bought nothing this week</p>`;
+  return `<div class="pp-gl">${b.goods.map((x) => {
+    const sh = b.income > 0 ? x.cost / b.income : NaN, ic = icon(x.kind === 'good' ? `g-${x.id}` : 'wagon', { size: 30, label: x.name });
+    const tip = `${x.name}: ${money(x.cost)} a week, ${Number.isFinite(sh) ? `${pct1(sh)} of their income` : 'no income'}`;
+    const inner = `${ic}${priceMark(x.px)}<span class="pp-sh">${pct1(sh)}</span>`;
     return x.kind === 'good'
       ? `<button type="button" class="pp-gd" ${nav('good', { good: x.id })} title="${esc(`${tip}. Open ${x.name}: its market, trade and makers`)}">${inner}</button>`
-      : `<div class="pp-gd" title="${esc(tip)}">${inner}</div>`;
-  };
-  const rest = b.goods.slice(GOODS_SHOWN), restC = rest.reduce((a, x) => a + x.cost, 0);
-  return `<div class="pp-gl">${b.goods.slice(0, GOODS_SHOWN).map(row).join('')}`
-    + (rest.length ? `<div class="pp-gmore" title="${esc(rest.map((x) => x.name).join(', '))}">+${rest.length} more${b.income > 0 ? `, ${esc(pct(restC / b.income))}` : ''}</div>` : '') + `</div>`;
+      : `<div class="pp-gd" title="${esc(`${tip} (a service)`)}">${inner}</div>`;
+  }).join('')}</div>`;
 }
 
 function stratumBooks(s) {
   const b = s.books;
-  if (!b) return `<p class="lw-dim pp-gn">${icon('lock')}Income and spending: after the first week</p>`;
+  if (!b) return `<p class="pp-gn">${icon('lock')}Income and spending: after the first week</p>`;
   const perHead = s.people > 0 ? b.income / (s.people * 1000) : NaN;   // heads are in thousands
   const taxes = TAX_ROWS.filter(([k]) => b.tax[k] > 0);
   const taxAll = taxes.reduce((a, [k]) => a + b.tax[k], 0);
-  const sh = (v) => (b.income > 0 ? esc(pct(v / b.income)) : '—');
   const needs = b.income > 0 ? b.spend / b.income : NaN, excess = b.income > 0 ? (b.income - b.spend - taxAll) / b.income : NaN;
-  const exCls = !Number.isFinite(excess) ? '' : excess < 0 ? 'tn-neg' : 'tn-pos';
-  return `<div class="pp-inc" title="${esc(`Income of the whole strata this week (${Number.isFinite(perHead) ? `${money(perHead * 52)} a year per person` : 'nobody'}): ${s.id === 'upper' ? 'plot dues and the owners\' draw on building profits' : 'wages, plot sales and subsistence income'}`)}">${icon('coin', { size: 18 })}<b>${esc(money(b.income))}</b><small>/wk</small> Income</div>`
+  return `<div class="pp-inc" title="${esc(`Income of the whole strata this week (${Number.isFinite(perHead) ? `${money(perHead * 52)} a year per person` : 'nobody'}): ${s.id === 'upper' ? 'plot dues and the owners\' draw on building profits' : 'wages, plot sales and subsistence income'}`)}">${icon('coin', { size: 26 })}<b>${esc(money(b.income))}</b><span>Income</span></div>`
     + `<button type="button" class="pp-tax" ${nav('budget', {})} title="Taxes this strata paid this week, as a share of its income. Open the budget to change them">`
-    + (taxes.length ? taxes.map(([k, n]) => `<span><i>${esc(n)}</i><b>${sh(b.tax[k])}</b></span>`).join('') : `<span><i>No taxes</i><b>—</b></span>`) + `</button>`
+    + (taxes.length ? taxes.map(([k, n]) => `<span><i>${esc(n)}</i><b>${pct1(b.tax[k] / Math.max(b.income, 1e-9))}</b></span>`).join('') : `<span><i>No Taxes</i><b></b></span>`) + `</button>`
     + `<div class="pp-nd" title="Needs: share of income spent on goods and services. Excess: what is left after spending and taxes (saved when positive, drawn from savings when negative)">`
-    + `<span>${Number.isFinite(needs) ? esc(pct(needs)) : '—'} Needs</span><span class="${exCls}">${Number.isFinite(excess) ? `${excess >= 0 ? '+' : ''}${esc(pct(excess))}` : '—'} Excess</span></div>`
+    + `<span>${pct1(needs)} Needs</span><span class="${Number.isFinite(excess) && excess < 0 ? 'dn' : 'ok'}">${Number.isFinite(excess) && excess >= 0 ? '+' : ''}${pct1(excess)} Excess</span></div>`
     + stratumGoods(b);
 }
 
-/** strataHtml(strata, openSt) -> V3's three strata columns (portrait, people, standard of living, income, taxes, needs, the goods
- *  they buy); a click on a column (not a button in it) unfolds its professions below. */
+/** strataHtml(strata, openSt) -> V3's three strata columns (badge and name, people, portrait with standard of living, income,
+ *  taxes, needs and excess, the goods they buy); a click on a column (not a button in it) unfolds its professions below. */
 export function strataHtml(strata, openSt = new Set()) {
   if (!strata) return `<p class="lw-dim">${icon('lock')}People by profession: not yet</p>`;
-  const total = strata.reduce((a, s) => a + s.people, 0);
   const cards = strata.map((s) => {
     const o = openSt.has(s.id), face = STRATA_FACE[s.id];
-    const pic = face && iconTier(face) === 'art' ? icon(face, { size: 96, label: `${s.name} strata` }) : icon(s.icon, { size: 56 });
-    const sol = Number.isFinite(s.living) ? `<span>${esc(solName(s.living))} (${esc(num(s.living, 1))})</span>` : '—';
-    return `<div class="pp-sc${o ? ' open' : ''}" data-stratum="${esc(s.id)}" role="button" tabindex="0" aria-expanded="${o}" title="${esc(`${s.name} strata: ${s.profs.map((q) => q.name).join(', ') || 'nobody yet'}. Click to see each profession`)}">`
-      + `<div class="pp-sc-h">${icon(s.icon, { size: 18 })}<b>${esc(s.name)} Strata</b><span class="pp-ch">${o ? '⌄' : '›'}</span></div>`
-      + `<div class="pp-sc-big">${esc(kHeads(s.people))}<small>${total > 0 ? esc(pct(s.people / total)) : ''}</small></div>`
-      + `<div class="pp-pt">${pic}<div class="pp-sol" title="Standard of living, 0 to 99, head-weighted over the strata (Victoria 3 bands)">${icon('level', { size: 14 })}${sol}</div></div>`
-      + `<div class="pp-fedl" title="share of food needs met">${icon('grain', { size: 12 })}Fed ${fedMini(s.fed)}</div>`
+    const pic = face && iconTier(face) === 'art' ? icon(face, { size: 256, label: `${s.name} strata` }) : icon(s.icon, { size: 72 });
+    const sol = Number.isFinite(s.living) ? `${esc(solName(s.living))} (${esc(num(s.living, 1))})` : '—';
+    return `<div class="pp-sc${o ? ' open' : ''}" data-stratum="${esc(s.id)}" role="button" tabindex="0" aria-expanded="${o}" title="${esc(`${s.name} strata: ${s.profs.map((q) => q.name).join(', ') || 'nobody yet'}. Click to ${o ? 'hide' : 'see'} each profession`)}">`
+      + `<div class="pp-sc-h"><span class="pp-badge">${icon(s.icon, { size: 18 })}</span><b>${esc(s.name)} Strata</b></div>`
+      + `<div class="pp-sc-big">${esc(kHeads(s.people))}</div>`
+      + `<div class="pp-pt">${pic}<div class="pp-sol" title="Standard of living, 0 to 99, weighted by people (Victoria 3 bands); fed ${Number.isFinite(s.fed) ? esc(pct(s.fed)) : '—'}">${icon('level', { size: 18 })}${sol}</div></div>`
       + stratumBooks(s) + `</div>`;
   }).join('');
   const more = strata.filter((s) => openSt.has(s.id)).map((s) => `<div class="pp-sd"><b>${icon(s.icon, { size: 14 })}${esc(s.name)}</b>`
@@ -383,12 +387,10 @@ function mapChipsHtml(profs) {
   return `<div class="pp-chips">${chipB('', 'Everyone')}${(profs ?? []).map((q) => chipB(q.id, q.name)).join('')}</div>`;
 }
 
-/** populationHtml(model, open, sort, shut, openSt) -> the Overview tab: the three strata, births and deaths, the map profession chips, the Laws link. */
+/** populationHtml(model, open, sort, shut, openSt) -> the Overview tab as V3: the three strata columns, then Census Data (the States tab). */
 export function populationHtml(model, open = new Set(), sort = null, shut = new Set(), openSt = new Set()) {
-  return fold('strata', 'people', 'Social classes', strataHtml(model.strata ?? null, openSt), shut)
-    + fold('growth', 'people', 'Births and deaths', growthHtml(model.nat, model.nid), shut, 'per 1,000 a year')
-    + fold('mapmode', 'map', 'Show on the map', mapChipsHtml(model.profList), shut)
-    + `<div class="pp-foot"><button type="button" ${nav('laws', {})} title="Housing and migration laws decide where people live and how freely they move">${icon('laws')}Laws: housing and migration</button></div>`;
+  return strataHtml(model.strata ?? null, openSt)
+    + `<button type="button" class="pp-census" data-pp-tab="states" title="Every state: people, fed, jobless, literacy, housing and disease">Census Data</button>`;
 }
 
 /** compositionHtml(model, shut) -> your people by profession and by state, as two treemaps stacked (the sim keeps no culture per person). */
@@ -441,8 +443,11 @@ export function statesHtml(model, open = new Set(), sort = null, shut = new Set(
   return fold('states', 'state', 'Your states', `${th}${body}`, shut, `${model.rows.length} states`);
 }
 
-/** chartsHtml(model, shut) -> the Charts tab. */
-export const chartsHtml = (model, shut = new Set()) => compositionHtml(model, shut);
+/** chartsHtml(model, shut) -> the Charts tab: births and deaths, the composition treemaps, the map profession chips, the Laws link. */
+export const chartsHtml = (model, shut = new Set()) => fold('growth', 'people', 'Births and deaths', growthHtml(model.nat, model.nid), shut, 'per 1,000 a year')
+  + compositionHtml(model, shut)
+  + fold('mapmode', 'map', 'Show on the map', mapChipsHtml(model.profList), shut)
+  + `<div class="pp-foot"><button type="button" ${nav('laws', {})} title="Housing and migration laws decide where people live and how freely they move">${icon('laws')}Laws: housing and migration</button></div>`;
 
 
 // ---------------------------------------------------------------- Famine tab (Victoria 3 style: every starving state, its cause, the lever)
@@ -558,32 +563,36 @@ export function populationScreenHtml(model, { tab = 'overview', open = new Set()
 
 const CSS = `
 .scr-population { min-width: 0; max-width: 100%; overflow-x: hidden; }
-.scr-population .pp-head { display: grid; gap: 6px; margin: 0 0 8px; }
-.scr-population .pp-big { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--row); border: 1px solid #6f603866; border-left: 3px solid var(--gold); }
-.scr-population .pp-big b { font: 700 26px var(--serif); color: var(--gold-hi); } .scr-population .pp-big span { color: var(--dim); font-size: 13px; } .scr-population .pp-big .ic { color: var(--gold); }
-.scr-population .pp-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.scr-population .pp-t { min-height: 52px; align-content: center; } .scr-population .pp-t .ic { color: var(--gold); } .scr-population .pp-t span { white-space: normal; line-height: 1.15; }
-.pp-tabs { display: flex; gap: 2px; margin: 0 0 8px; border-bottom: 1px solid #ffffff22; } .pp-tab { padding: 3px 9px; font-size: 13px; background: none; border: none; box-shadow: none; } .pp-tab.on { color: var(--gold-hi); box-shadow: inset 0 -2px 0 var(--gold); } .pp-n { color: var(--neg); }
+.scr-population .pp-head { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
+.pp-box { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 4px 8px; background: linear-gradient(180deg, #2d3a44, #222c34); border: 2px solid #4b5862; border-radius: 4px; box-shadow: inset 0 1px 0 #ffffff14, inset 0 0 0 1px #0008; font: 15px var(--serif); color: #d9ceb4; min-width: 0; }
+.pp-box .ic { color: var(--gold); flex: none; } .pp-box span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pp-box b { font: 700 17px var(--serif); color: #f2ead6; white-space: nowrap; }
+.pp-box.neg b { color: var(--neg); } .pp-box.warn b { color: var(--warn); }
+.pp-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; margin: 0 0 8px; border: none; }
+.pp-tab { justify-content: center; padding: 5px 4px; font: 14px var(--serif); color: #b9b09a; background: linear-gradient(180deg, #34414b, #262f37); border: 1px solid #6f6038; border-bottom: none; border-radius: 6px 6px 0 0; box-shadow: inset 0 1px 0 #ffffff12; white-space: nowrap; }
+.pp-tab.on { color: #f4ead0; font-weight: 600; background: linear-gradient(180deg, #48565f, #303b44); border-color: var(--gold); box-shadow: inset 0 2px 0 var(--gold-lo); } .pp-tab .ic { display: none; } .pp-n { color: var(--neg); }
 .pp-tabgo { padding: 1px 8px; font-size: 12px; }
 .pp-sec { margin: 0 0 6px; } .pp-sech { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 6px; background: #ffffff0a; border: none; border-bottom: 1px solid #ffffff22; box-shadow: none; color: #e8dcc0; font: 600 13.5px var(--serif); text-align: left; }
 .pp-sech:hover { color: var(--gold-hi); } .pp-sech small { margin-left: auto; font: italic 11.5px var(--serif); color: var(--dim); } .pp-ch { color: var(--gold); width: 12px; font-size: 15px; }
 .pp-secb { padding: 6px 2px 2px; min-width: 0; }
-.pp-strata { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.pp-sc { cursor: pointer; padding: 6px 6px 8px; background: linear-gradient(180deg, #3a4954, #232c33 40%, #1d252b); border: 1px solid #a08a4c88; box-shadow: inset 0 0 0 1px #0006; min-width: 0; display: flex; flex-direction: column; gap: 5px; } .pp-sc:hover, .pp-sc.open { border-color: var(--gold); }
-.pp-sc-h { display: flex; align-items: center; justify-content: center; gap: 5px; } .pp-sc-h b { font: 600 13px var(--serif); color: var(--gold-hi); white-space: nowrap; } .pp-sc-h .ic { color: var(--gold); } .pp-sc-h .pp-ch { width: auto; }
-.pp-sc-big { text-align: center; font: 700 21px var(--serif); color: #efe6cf; } .pp-sc-big small { margin-left: 5px; font: 11px var(--serif); color: var(--dim); }
-.pp-pt { position: relative; display: grid; place-items: center; min-height: 104px; background: radial-gradient(ellipse at 50% 40%, #56636b, #2a333a 70%); border: 1px solid #ffffff1a; }
-.pp-pt > .ic { opacity: .95; } .pp-sol { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; gap: 4px; padding: 3px; background: #0009; font: 13px var(--serif); color: #e8dcc0; } .pp-sol .ic { color: var(--gold); }
-.pp-fedl { display: flex; justify-content: center; gap: 4px; align-items: center; font-size: 12px; color: var(--dim); }
-.pp-inc { display: flex; justify-content: center; align-items: baseline; gap: 5px; font: 15px var(--serif); color: #e8dcc0; border-top: 1px solid #ffffff1a; padding-top: 5px; } .pp-inc b { font-size: 17px; color: var(--gold-hi); } .pp-inc small { margin-left: -4px; font-size: 11px; color: var(--dim); } .pp-inc .ic { color: var(--gold); align-self: center; }
-.pp-tax { display: grid; gap: 1px; width: 100%; padding: 2px 4px; background: transparent; border: none; box-shadow: none; font-size: 12.5px; } .pp-tax:hover:not([disabled]) { background: #ffffff0d; }
-.pp-tax > span { display: flex; justify-content: space-between; gap: 4px; } .pp-tax i { font-style: normal; color: var(--neg); } .pp-tax b { font-weight: 600; }
-.pp-nd { display: grid; justify-items: center; font: 13.5px var(--serif); color: #e8dcc0; border-top: 1px solid #ffffff1a; padding-top: 4px; }
-.pp-gl { display: grid; gap: 3px; } .pp-gn { text-align: center; font-size: 12px; margin: 2px 0; }
-.pp-gd { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 4px; width: 100%; padding: 2px 6px; background: linear-gradient(180deg, #2c4a6e, #1d3350); border: 1px solid #5b7aa066; box-shadow: none; text-align: left; font-size: 13px; color: #e8dcc0; }
-button.pp-gd:hover:not([disabled]) { border-color: var(--gold); }
-.pp-px { white-space: nowrap; font-weight: 600; } .pp-sh { text-align: right; white-space: nowrap; color: #e8dcc0; }
-.pp-gmore { text-align: center; font-size: 11.5px; color: var(--dim); }
+.pp-strata { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } .pp-sc { container-type: inline-size; }
+.pp-sc { cursor: pointer; padding: 6px 4px 6px; background: linear-gradient(180deg, #3b4852 0%, #2a343c 30%, #222a31 100%); border: 2px solid #8c7442; border-radius: 3px; box-shadow: inset 0 0 0 1px #0009, 0 0 0 1px #0006; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pp-sc:hover, .pp-sc.open { border-color: var(--gold); }
+.pp-sc-h { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; } .pp-sc-h b { font: 500 clamp(11px, 10.5cqi, 15px) var(--serif); color: #e8b25e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp-badge { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4b5966, #1b232a); border: 2px solid #8c7442; color: #e8dcc0; }
+.pp-sc-big { text-align: center; font: 700 clamp(17px, 17cqi, 24px) var(--serif); color: #f2ead6; line-height: 1.1; }
+.pp-pt { position: relative; overflow: hidden; aspect-ratio: 4 / 5; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 35%, #5b6870, #2a333a 75%); border: 1px solid #00000080; }
+.pp-pt > .ic-art { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; object-position: 50% 20%; }
+.pp-sol { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; align-items: center; gap: 5px; padding: 18px 2px 5px; background: linear-gradient(180deg, transparent, #000c 55%); font: clamp(11px, 10.5cqi, 15px) var(--serif); color: #e8dcc0; white-space: nowrap; } .pp-sol .ic { color: #c9c0a6; flex: none; }
+.pp-inc { display: flex; justify-content: center; align-items: center; gap: 4px; font: clamp(13px, 12.5cqi, 19px) var(--serif); color: #e8dcc0; padding-top: 4px; white-space: nowrap; min-width: 0; } .pp-inc b { font-weight: 700; color: #f2ead6; } .pp-inc .ic { color: var(--gold); flex: none; }
+.pp-tax { display: grid; gap: 3px; width: 100%; min-height: 0; padding: 2px 6px; background: transparent; border: none; box-shadow: none; font: clamp(11px, 10cqi, 14.5px) var(--serif); } .pp-tax:hover:not([disabled]) { background: #ffffff0d; }
+.pp-tax > span { display: flex; justify-content: space-between; gap: 4px; min-width: 0; } .pp-tax i { font-style: normal; color: #f07a66; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pp-tax b { font-weight: 600; color: #f2ead6; white-space: nowrap; }
+.pp-nd { display: grid; justify-items: center; gap: 2px; font: clamp(12px, 10.5cqi, 15px) var(--serif); color: #e8dcc0; padding: 2px 0 4px; } .pp-nd .ok { color: #6fd36a; } .pp-nd .dn { color: var(--neg); }
+.pp-gl { display: grid; gap: 4px; } .pp-gn { text-align: center; font-size: 12.5px; color: var(--dim); margin: 2px 0; }
+.pp-gd { display: grid; grid-template-columns: clamp(20px, 19cqi, 32px) auto 1fr; align-items: center; gap: 3px; width: 100%; min-height: 32px; padding: 2px 5px 2px 3px; background: linear-gradient(180deg, #33507a 0%, #23385a 55%, #1a2a45 100%); border: 1px solid #0a1220; border-radius: 3px; box-shadow: inset 0 1px 0 #ffffff26, inset 0 0 0 1px #4e6c9655; text-align: left; font: clamp(11px, 10.5cqi, 16px) var(--serif); color: #f2ead6; } .pp-gd > .ic { width: 100% !important; height: auto !important; }
+button.pp-gd:hover:not([disabled]) { box-shadow: inset 0 1px 0 #ffffff26, inset 0 0 0 1px var(--gold); }
+.pp-px { white-space: nowrap; font-weight: 600; } .pp-px.up { color: #f08a78; } .pp-px.dn { color: #66c8d0; } .pp-sh { text-align: right; white-space: nowrap; font-size: .92em; }
+.pp-census { display: block; width: 100%; margin: 8px 0 2px; padding: 9px; font: 18px var(--serif); letter-spacing: .5px; color: #d9ceb4; background: linear-gradient(180deg, #2c3f5c, #1d2b40); border: 2px solid #8c7442; border-radius: 4px; box-shadow: inset 0 1px 0 #ffffff1f, inset 0 0 0 1px #0008; text-align: center; }
+.pp-census:hover:not([disabled]) { color: #f4ead0; border-color: var(--gold); }
 .pp-sd { margin: 6px 0 0; padding: 4px 6px; background: var(--row); border-left: 3px solid var(--gold-lo); } .pp-sd > b { display: flex; gap: 4px; align-items: center; color: var(--gold-hi); margin-bottom: 2px; }
 .pp-gr { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr)); gap: 4px; align-items: center; } .pp-sdr { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); font-size: 12.5px; }
 .pp-gr .n { text-align: right; white-space: nowrap; } .pp-gr .num { white-space: nowrap; }

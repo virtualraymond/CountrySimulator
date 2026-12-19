@@ -110,7 +110,7 @@ test('Every old Population action still renders: relief, quarantine, build, work
   assert.match(st, /Quarantine the ports/); assert.match(st, /Lift the quarantine/); assert.match(st, /Build tenements/i); assert.match(st, /Build sanitation works/i); assert.match(st, /Build hospital/i);
   assert.match(st, /See workers/); assert.match(st, /Guarantee grain supply/); assert.match(st, /data-pp-tab="famine"/);
   assert.doesNotMatch(pop.statesHtml(m), /Quarantine the ports/, 'folded rows show only the figures');
-  assert.match(pop.headHtml(m, 1), /fed, 1 in famine/);
+  assert.match(pop.headHtml(m, 1), /Fed, 1 in famine/);
 });
 
 test('args.tab = famine opens the Famine tab; the screen shows its tab bar', () => {
