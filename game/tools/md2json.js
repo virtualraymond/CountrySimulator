@@ -131,8 +131,8 @@ export function qtyList(s, bad) {
   return out;
 }
 
-const PROF_CODES = { Co: 'cottagers', Fa: 'farmhands', Sv: 'servants', Ha: 'hands', Op: 'operatives', Me: 'mechanics',
-  Bk: 'bookkeepers', Mr: 'merchants', Pf: 'professionals', Pr: 'proprietors', Ge: 'gentry' };
+const PROF_CODES = { Co: 'cottagers', Fa: 'hands', Sv: 'servants', Ha: 'hands', Fm: 'farmers', Op: 'operatives', Me: 'mechanics',
+  Bk: 'bookkeepers', Bu: 'bureaucrats', Mr: 'merchants', Pf: 'professionals', Pr: 'proprietors', Ge: 'gentry' };
 
 /** "9 Fa, 0.5 Bk" -> [{profession, qty}]. Unknown codes are kept as written (the checker flags them). */
 export function staffList(s, bad) {
@@ -243,7 +243,7 @@ function goodResolver(goods, services) {
   // Spellings used in the design prose.
   for (const [k, v] of [['fertiliser', 'fertilizer'], ['iron ore', 'iron'], ['lamp oil', 'lampoil'], ['town gas', 'towngas'], ['canned food', 'canned'],
     ['fine furniture', 'finefurniture'], ['beer and spirits', 'liquor'], ['motorcars', 'autos'], ['electric appliances', 'appliances'],
-    ['ready-made clothes', 'clothes'], ['rail freight', 'railfreight'], ['shop trade', 'shoptrade'], ['domestic service', 'service'], ['crude oil', 'oil']]) add(k, v);
+    ['ready-made clothes', 'clothes'], ['rail freight', 'railfreight'], ['domestic service', 'service'], ['crude oil', 'oil']]) add(k, v);
   // "Iron ore (iron)": try the whole name, then the bracketed id, then the name without brackets.
   return (name) => {
     const inner = /\(([^)]*)\)/.exec(name);

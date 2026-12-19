@@ -5,7 +5,7 @@
 // Contract: core/market/CONTRACTS.md. Owner: package D (services).
 //
 // Service axis = listServices(tables) (state.js): the `services` table (full tables: haulage, railfreight,
-// shipping, shoptrade, lodging, service) or, in the test model, goods rows of kind 'freight'.
+// shipping, lodging, service) or, in the test model, goods rows of kind 'freight'.
 // Prices live in world.services (per state x service). Unsold capacity is simply not made: no stock, no spoilage,
 // no goods flows (the goods ledger never sees services). Test-model service goods keep their goods cells
 // untouched (price = base, stock 0) and are skipped by clearingOrder.

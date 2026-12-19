@@ -53,22 +53,21 @@ export function capitalOf(tables) {
   return c;
 }
 
-/** Per-tables lookups: service indices (shop trade, Domestic service), shop rate per good, staple-good mask. */
+/** Per-tables lookups: service indices (Domestic service), staple-good mask. */
 const lookCache = new WeakMap();
 function lookups(tables, LP) {
   let L = lookCache.get(tables);
   if (L) return L;
   const svc = listServices(tables), nG = tables.goods.rows.length, nK = svc.length;
-  const shopRate = new Float64Array(nG), stapleMask = new Uint8Array(nG);
+  const stapleMask = new Uint8Array(nG);
   for (const [i, n] of LP.needs.list.entries()) {
     for (const it of n.items) {
       if (it.kind !== 'good') continue;
-      shopRate[it.idx] = Math.max(shopRate[it.idx], it.shop);
       if (i === LP.needs.staple) stapleMask[it.idx] = 1;
     }
   }
-  L = { nK, kShop: svc.findIndex((x) => x.id === 'shoptrade'), kDom: svc.findIndex((x) => x.id === 'service'),
-    shopRate, stapleMask, staple: stapleGood(tables, LP) };
+  L = { nK, kDom: svc.findIndex((x) => x.id === 'service'),
+    stapleMask, staple: stapleGood(tables, LP) };
   lookCache.set(tables, L);
   return L;
 }
@@ -123,7 +122,7 @@ export function makeable(world, tables) {
 /**
  * statePrices(world, tables, LP, s) -> { share (nSlots: mix renormalised over the goods some nation can make; the
  * need's default, its first good, when the mix of those is 0), Pn (per need unit
- * price incl. shop trade), Pb (same shares at base prices), Psv (servant-week incl. board) } (s.5.2).
+ * price), Pb (same shares at base prices), Psv (servant-week incl. board) } (s.5.2).
  */
 export function statePrices(world, tables, LP, s) {
   const N = LP.needs, H = world.households, nG = world.dims.nGoods, X = lookups(tables, LP), nK = X.nK;
@@ -136,8 +135,6 @@ export function statePrices(world, tables, LP, s) {
   const mb = world.markets.base;
   const base = (it) => (it.kind === 'good' ? (mb ? mb[s * nG + it.idx] : (tables.goods.rows[it.idx].basePrice ?? 1))
     : (mb ? world.services.base[s * nK + it.idx] : (svc[it.idx].basePrice ?? world.services.base[s * nK + it.idx])));
-  const shopP = X.kShop >= 0 ? spe[s * nK + X.kShop] : 0;
-  const shopB = X.kShop >= 0 ? base({ kind: 'service', idx: X.kShop }) : 0;
   N.list.forEach((n, i) => {
     let tot = 0;
     n.items.forEach((it, j) => {
@@ -147,8 +144,8 @@ export function statePrices(world, tables, LP, s) {
     n.items.forEach((it, j) => {
       const ok = it.kind !== 'good' || can[it.idx] === 1;
       share[it.slot] = !ok ? 0 : tot > 0 ? H.mix[s * N.nSlots + it.slot] / tot : (j === 0 ? 1 : 0);
-      Pn[i] += share[it.slot] * (price(it) + it.shop * shopP);
-      Pb[i] += share[it.slot] * (base(it) + it.shop * shopB);
+      Pn[i] += share[it.slot] * price(it);
+      Pb[i] += share[it.slot] * base(it);
     });
   });
   const sv = LP.sv;
@@ -420,7 +417,7 @@ export function setBudgets(ctx, opts = {}) {
       if (p === LP.co) Lb.wage[o + LP.co] = Wco > 0 ? I / Wco : 0;   // the Cottagers' income per worker
       if (!(heads > 0)) { H.budget[g] = 0; H.spendPlan[g] = 0; if (H.payC) H.payC.fill(0, g * 4, g * 4 + 4); continue; }
       if (p === LP.co) {                                            // tier from this week's income (P4 s.6.1)
-        const wf = LP.fa >= 0 ? Lb.wage[o + LP.fa] : 0;
+        const wf = LP.ha >= 0 ? Lb.wage[o + LP.ha] : 0;
         const r = Wco > 0 && wf > 0 ? (I / Wco) / wf : 0;
         const tier = r < CO_TIER_AT[0] ? 0 : r < CO_TIER_AT[1] ? 1 : 2;
         if (tier !== H.tier[s] && !opts.start) {
@@ -550,8 +547,7 @@ export function postBuys(ctx, book, s, g) {
 }
 
 /**
- * postServiceBuys(ctx, book, s, k): Lodging (and any other priced service need) as planned; shop trade = Σ_g got x
- * shop rate of g this week; Domestic service gets no household orders (servants are hired, s.8).
+ * postServiceBuys(ctx, book, s, k): Lodging (and any other priced service need) as planned; Domestic service gets no household orders (servants are hired, s.8).
  */
 export function postServiceBuys(ctx, book, s, k) {
   const { world, tables } = ctx;
@@ -562,9 +558,7 @@ export function postServiceBuys(ctx, book, s, k) {
   if (!(price > 0)) return;
   for (let p = 0; p < nP; p++) {
     const G = s * nP + p;
-    let want = 0;
-    if (k === X.kShop) { for (let i = 0; i < nG; i++) if (X.shopRate[i] > 0) want += sc.got[G * nG + i] * X.shopRate[i]; }
-    else want = sc.qK[G * X.nK + k];
+    const want = sc.qK[G * X.nK + k];
     if (!(want > 0)) continue;
     const left = Math.max(0, world.households.budget[G]);
     const qty = Math.min(want, left / price);
@@ -573,8 +567,8 @@ export function postServiceBuys(ctx, book, s, k) {
 }
 
 /**
- * noteBuy(ctx, G, idx, ordered, got, cost): budget -= cost; actual spending; goods: got per group (shop trade,
- * food fill) and HOOKS.noteBuy(world, s, g, cost) (P5-budget duty base).
+ * noteBuy(ctx, G, idx, ordered, got, cost): budget -= cost; actual spending; goods: got per group (food
+ * fill, the worker's purchase summary) and HOOKS.noteBuy(world, s, g, cost) (P5-budget duty base).
  */
 export function noteBuy(ctx, G, idx, ordered, got, cost) {
   const { world, tables } = ctx;

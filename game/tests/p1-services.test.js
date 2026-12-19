@@ -21,7 +21,7 @@ function fullTables({ professions = true } = {}) {
     states: tbl([{ id: 'sa', nation: 'na' }, { id: 'sb', nation: 'na', wageWeek: 0.5 }]),
     nations: tbl([{ id: 'na' }]),
     services: tbl([
-      { id: 'haulage', basePrice: 0.6 }, { id: 'shoptrade', basePrice: 1 },
+      { id: 'haulage', basePrice: 0.6 }, { id: 'other', basePrice: 1 },
       { id: 'lodging', basePrice: 0.3 }, { id: 'service', basePrice: null },
     ]),
     ...(professions ? { professions: tbl([{ id: 'farmhands', wageMultiplier: 1 }, { id: 'servants', wageMultiplier: 0.9 }]) } : {}),

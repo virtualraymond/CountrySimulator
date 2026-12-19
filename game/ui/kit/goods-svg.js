@@ -54,5 +54,4 @@ export const GOODS_SVG = {
   'g-fabric': shape(blue,'M3 3h14l4 3v15H7l-4-3z')+line(cream,'M3 8h14M7 13h14M7 18h14M3 3v15',1.2)+shape(gold,'M17 3l4 3-4 0z'),
   'g-clippers': line(gold,'M11 2v14')+shape(cream,'M9 4L2 13h7zm4-1q7 4 8 10h-8z')+hull,
   'g-steamers': shape('#97aabb','M7 3h4v6H7zM13 5h4v4h-4z')+line('#35415a','M7 3h4M13 5h4')+shape('#c4d2d9','M4 9h16v5H4z')+hull+line('#ddd','M3 2q3-1 4 1',1.2),
-  'g-shoptrade': shape('#c6965b','M3 8h18v13H3z')+shape('#344454','M5 12h7v6H5zm10 0h4v9h-4z')+shape(red,'M4 3h16l3 7H1z')+shape(cream,'M7 3h3l-1 7H5zm7 0h3l2 7h-4z'),
 };

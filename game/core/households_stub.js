@@ -26,9 +26,6 @@ export const TEST_GRAIN_PER_HEAD_WEEK = 1.0 * 12 / 52;
 export const TEST_GRAIN_BUDGET = 0.8;
 /** Owners bid this multiple of the price (they can pay the ceiling). */
 export const OWNERS_BID = 1.75;
-/** Shop trade per unit households bought (goods.md services): made consumer goods 0.2, staple food 0.05. */
-export const SHOP_PER_MADE = 0.2;
-export const SHOP_PER_STAPLE = 0.05;
 const MONTH_TO_WEEK = 12 / 52;
 
 /** nProfOf(world) -> professions per state in the household arrays (households.cash.length / nStates). */
@@ -94,7 +91,7 @@ export function basketOf(tables) {
         else if (e.need !== 'heat_and_light') made[e.idx] = 1;
       } else services[e.idx] = e;
     }
-    b = { test: false, goods, services, staple, made, shop: svcIdx.get('shoptrade') ?? -1 };
+    b = { test: false, goods, services, staple, made };
   }
   basketCache.set(tables, b);
   return b;
@@ -126,7 +123,7 @@ function hh(ctx) {
   ctx.scratch.hh = {
     budget0: Float64Array.from(world.households.budget),   // this week's full budget per group (shares are of this)
     owners: own,                                            // owners' money for the week, per nation
-    got: new Float64Array(world.dims.nStates * world.dims.nGoods), // goods households received (shop trade)
+    got: new Float64Array(world.dims.nStates * world.dims.nGoods), // goods households received this week
     services: false,                                        // true once service books started (noteBuy)
   };
   return ctx.scratch.hh;
@@ -181,8 +178,7 @@ export function postBuys(ctx, book, s, g) {
 
 /**
  * postServiceBuys(ctx, book, s, k): households' services (full tables only; the test model's services are
- * freight, bought by buildings and traders). Shop trade: 0.2 per unit of made consumer goods and 0.05 per
- * unit of staple food households received this week; other basket services (lodging): as goods. Domestic
+ * freight, bought by buildings and traders). Basket services (lodging): as goods. Domestic
  * service is a level-3 need: none in the stand-in. Orders never exceed the budget left.
  */
 export function postServiceBuys(ctx, book, s, k) {
@@ -196,22 +192,14 @@ export function postServiceBuys(ctx, book, s, k) {
   const hg = poolOf(world, s);
   const left = Math.max(0, world.households.budget[hg]);
   let qty = 0;
-  if (k === B.shop) {
-    const nG = world.dims.nGoods;
-    for (let g = 0; g < nG; g++) {
-      const got = H.got[s * nG + g];
-      if (got > 0) qty += got * (B.staple[g] ? SHOP_PER_STAPLE : B.made[g] ? SHOP_PER_MADE : 0);
-    }
-  } else {
-    const e = B.services[k];
-    if (e) qty = Math.min(world.households.pop[s] * e.perHead, e.share * H.budget0[hg] / price);
-  }
+  const e = B.services[k];
+  if (e) qty = Math.min(world.households.pop[s] * e.perHead, e.share * H.budget0[hg] / price);
   qty = Math.min(qty, left / price);
   if (qty > 0) book.addBuy({ type: HOLDER.HOUSEHOLDS, id: hg, qty, bid: left / qty, cls: CLS.HH });
 }
 
 /**
- * noteBuy(ctx, hg, g, ordered, got, cost): group hg's budget -= cost; goods received are counted for shop trade;
+ * noteBuy(ctx, hg, g, ordered, got, cost): group hg's budget -= cost; goods received are counted;
  * HOOKS.noteBuy(world, s, g, cost) for goods (P5-budget duty base). markets.hhFill is clearing.recordMarket's.
  */
 export function noteBuy(ctx, hg, g, ordered, got, cost) {
