@@ -67,9 +67,12 @@ export function localRows(store, tables, me, gid) {
   return ownStates(store, me).map((s) => {
     const k = s * nG + g, sid = ids.states?.[s], price = A.price?.[k];
     const made = A.made?.[k] ?? A.supply?.[k], used = A.used?.[k] ?? A.demand?.[k];
+    // trade (markets-trade.md): what routes sent here and out of here this week, every route, home states' included
+    const imp = A.shippedIn?.[k] ?? 0, exp = A.shippedOut?.[k] ?? 0;
+    const offered = ok(made) ? made + imp : null, wanted = ok(used) ? used + exp : null;
     const none = !(((A.supply?.[k] ?? 0) + (A.demand?.[k] ?? 0)) > 0) && !(price > 0);
-    return { s, sid, name: tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid, mine: true, made, used,
-      balance: ok(made) && ok(used) ? made - used : null, price: none ? null : price, base: A.goodsLocalBase?.[k] ?? store.static?.goodsBase?.[g] ?? null,
+    return { s, sid, name: tables?.states?.rows?.find((r) => r.id === sid)?.name ?? sid, mine: true, made, used, imp, exp, offered, wanted,
+      balance: ok(offered) && ok(wanted) ? offered - wanted : null, price: none ? null : price, base: A.goodsLocalBase?.[k] ?? store.static?.goodsBase?.[g] ?? null,
       off: ok(price) && ok(ref) && ref > 0 ? price / ref - 1 : null, levels: maker.get(s) ?? 0, explain: `price:${sid}:${gid}` };
   });
 }

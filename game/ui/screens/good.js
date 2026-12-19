@@ -5,7 +5,7 @@
 //   <Nation> Market: medallion and market box, rank, Consumption Taxes | Tariffs (the tariff steps act), Market Price chart, levers,
 //     a foldable "Best partners for this good", then "Sold by" (sell orders, each building type with + to build) and "Bought by"
 //     (buy orders, Pop Needs, each building type that uses it).
-//   Local Prices: "Market Price: £X", a sortable row per state of yours: supply, demand, balance, local price against base, levels with + to build.
+//   Local Prices: "Market Price: £X", a sortable row per state of yours: made, imports, used, exports, balance after trade, local price against base, levels with + to build.
 //   Applications: "Can be produced by" building tiles, a foldable "Production Methods producing <good>" (active with counts, then not
 //     currently active), "Can be used by" building tiles and the pop needs that consume it.
 // Pure parts (Node-testable): goodHtml(model, ui, data) and the tab functions; the data come from gmodel.js, goodcard.js goodFacts and the
@@ -125,20 +125,27 @@ export function hereHtml(m) {
 
 const pctBar = (d) => (d == null ? '' : `<span class="gd-pb"><i class="${d > 0 ? 'up' : 'dn'}" style="width:${Math.min(100, Math.abs(d) * 100).toFixed(0)}%"></i></span>`);
 
+/** tradeCell(q, dir) -> a weekly import or export figure with its arrow; a dash when nothing moves. */
+const tradeCell = (q, dir) => (ok(q) && q > 0.05 ? `<span class="gd-tr ${dir}">${dir === 'in' ? '↓' : '↑'}${esc(num(q))}</span>` : DASH);
+
 /** localHtml(m) -> the Local Prices tab: "Market Price: £X" and a sortable row per state of yours. */
 export function localHtml(m) {
   const rows = m.local, r = m.row, b = m.buildType;
   const head = `<div class="gd-mp">Market Price: <b>${r ? esc(priceText(r.price)) : DASH}</b>${icon('coin', { size: 20 })}</div>`;
-  const cols = [{ key: 'state', label: 'State', sort: true }, { key: 'made', label: 'Supply', num: true, sort: true, title: 'Sell orders here a week' }, { key: 'used', label: 'Demand', num: true, sort: true, title: 'Buy orders here a week' },
-    { key: 'bal', label: 'Balance', num: true, sort: true, title: 'Supply minus demand here' }, { key: 'price', label: 'Local Price', num: true, sort: true, title: 'Local price and how far it is from base' },
+  const cols = [{ key: 'state', label: 'State', sort: true }, { key: 'made', label: 'Made', num: true, sort: true, title: 'Made here a week' },
+    { key: 'imp', label: 'Imports', num: true, sort: true, title: 'Shipped here by trade routes a week, from your other states and abroad (it lands after its transit)' },
+    { key: 'used', label: 'Used', num: true, sort: true, title: 'Used here a week' },
+    { key: 'exp', label: 'Exports', num: true, sort: true, title: 'Shipped out of here by trade routes a week' },
+    { key: 'bal', label: 'Balance', num: true, sort: true, title: 'After trade: made plus imports, less used and exports' }, { key: 'price', label: 'Local Price', num: true, sort: true, title: 'Local price and how far it is from base' },
     { key: 'lv', label: 'Levels', num: true, sort: true, title: 'Levels of buildings here that make it; + builds one more here' }];
   const tr = rows.map((x) => {
     const d = ok(x.price) && ok(x.base) && x.base > 0 ? x.price / x.base - 1 : null;
     return {
-      key: x.sid, cls: x.sid === m.here?.sid ? 'gd-lrow gd-here' : 'gd-lrow', sv: { state: x.name.toLowerCase(), made: x.made ?? null, used: x.used ?? null, bal: x.balance ?? null, price: x.price ?? null, lv: x.levels },
+      key: x.sid, cls: x.sid === m.here?.sid ? 'gd-lrow gd-here' : 'gd-lrow', sv: { state: x.name.toLowerCase(), made: x.made ?? null, imp: x.imp ?? null, used: x.used ?? null, exp: x.exp ?? null, bal: x.balance ?? null, price: x.price ?? null, lv: x.levels },
       cells: {
         state: `<b class="gd-sn">${esc(x.name)}</b>`, made: ok(x.made) ? esc(num(x.made)) : DASH, used: ok(x.used) ? esc(num(x.used)) : DASH,
-        bal: ok(x.made) && ok(x.used) ? balanceBar(x.made, x.used, { width: 54 }) : DASH,
+        imp: tradeCell(x.imp, 'in'), exp: tradeCell(x.exp, 'out'),
+        bal: ok(x.offered) && ok(x.wanted) ? balanceBar(x.offered, x.wanted, { width: 54 }) : DASH,
         price: ok(x.price) ? `<span class="gd-lp"><span data-explain="${esc(x.explain)}" tabindex="0">${esc(priceText(x.price))}</span>${d == null ? '' : `<small class="${d > 0.005 ? 'up' : d < -0.005 ? 'dn' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${esc(pct(Math.abs(d)))}</small>`}${pctBar(d)}</span>` : DASH,
         lv: `<span class="gd-lv"><b>${esc(num(x.levels))}</b>${b ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(b.type, x.sid)}" title="Build one level of ${esc(b.name)} in ${esc(x.name)}">+</button>` : ''}</span>`,
       } };
@@ -240,6 +247,7 @@ table.gd-lt tr.gd-lrow { cursor: pointer; } table.gd-lt tr.gd-lrow:hover td { fi
 table.gd-lt tr.gd-here td { box-shadow: inset 0 2px 0 var(--gold), inset 0 -2px 0 var(--gold); }
 .gd-lp { display: inline-grid; grid-template-columns: auto auto; gap: 0 6px; justify-items: end; align-items: center; } .gd-lp small.up { color: var(--neg); } .gd-lp small.dn { color: var(--pos); }
 .gd-pb { grid-column: 1 / -1; width: 80px; height: 5px; background: #00000080; border-radius: 3px; overflow: hidden; } .gd-pb i { display: block; height: 100%; } .gd-pb i.up { background: #e79a4b; } .gd-pb i.dn { background: #5fb0d8; }
+.gd-tr { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .gd-lv { display: inline-flex; gap: 6px; align-items: center; } .gd-lv .gd-plus { width: 22px; height: 22px; font-size: 14px; }
 .gd-band { margin: 2px 0; padding: 4px; text-align: center; font: 17px var(--serif); color: #c9bfa5; background: linear-gradient(180deg, #3d4e5a, #2f3c45); border-bottom: 2px solid #6f6038; }
 .gd-sub2 { padding: 3px 6px; color: var(--dim); font-size: 13px; border-top: 1px solid #ffffff14; }
