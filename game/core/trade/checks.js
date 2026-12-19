@@ -3,7 +3,7 @@
 // waiting) checks live in core/ledger.js; 'overseas-goods' and 'shipments' in overseas.js.
 
 import { near, goodsConservation, finiteNumbers, stockOwnership } from '../ledger.js';
-import { moneyMemo, moneyChange, nationCash } from '../money.js';
+import { moneyMemo, moneyChange, nationCash, subsistMade } from '../money.js';
 import { transitTotals } from './traders.js';
 import { overseasGoodsCheck, shipmentsCheck } from './overseas.js';
 
@@ -59,9 +59,10 @@ export const moneyNation = {
   },
   end(world, tables, memo) {
     const cash = nationCash(world), gross = nationCashGross(world), par = world.nations.par, gn = world.nations.goldNet, out = [];
+    const si = subsistMade(world);
     for (let n = 0; n < cash.length; n++) {
       const p = par ? par[n] : 1;
-      const dCash = (cash[n] - memo.cash[n]) * p, dGold = (gn ? gn[n] : 0) - memo.gold[n];
+      const dCash = (cash[n] - memo.cash[n]) * p, dGold = (gn ? gn[n] : 0) - memo.gold[n] + si[n] * p;   // + subsistence income
       // relative to the nation's money held, gross (AUDIT-fiscal F2): a large cash pool makes tiny rounding look big in
       // absolute terms, and two large offsetting cells (treasury below 0, owners above) round at their own size
       const scale = Math.max(1, Math.abs(cash[n] * p), gross[n] * p, Math.abs(dCash), Math.abs(dGold));

@@ -11,7 +11,7 @@ import { initShape as initPeople } from './stages/labour.js';
 import { initShape as initPopShape } from './stages/population.js';
 import { ensureReserves } from './map/reserves.js';
 import { addHeld, addStore } from './market/stocks.js';
-import { initStocks } from './production.js';
+import { initStocks, initPlotStocks } from './production.js';
 import { initOverseas, OVERSEAS } from './trade/overseas.js';
 import { initHarvest } from './events/harvest.js';
 import { labourParams, P10 } from './labour/params.js';
@@ -262,6 +262,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
     flows: {                         // this week's totals, zeroed at tick start; spoiled is part of used
       made: f64(), used: f64(), spoiled: f64(),
       treasuryOut: new Float64Array(nNations), // treasury spending this week, redemptions excluded (money.pay; P6 feed, P7)
+      subsist: new Float64Array(nNations),     // subsistence income this week, new money (money.issueSubsistence)
     },
     mods: { output: f64().fill(1) }, // per state x good output multiplier (harvest shocks, scenarios)
     services: {                      // per state x service (listServices order); never stored
@@ -290,6 +291,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
   initBook(world);                   // bilateral trade book (R15; core/trade/book.js)
   initCards(world);                  // event card store world.events (R9; core/events/cards.js)
   initPeople(world, tables);         // P4-labour shape (stub: façade stand-in data; specs/INDEX.md s.2 init order)
+  initPlotStocks(world, tables);     // the plots (made by initPeople) start with shelves at normal cover, as initStocks does
   applyStartHouseholds(world, tables); // P8-start s.7: frozen per-group cash, wages, spending reference
   initPopShape(world, tables);       // P4-population shape (stub: nothing)
   initHarvest(world, tables);        // P8 events (Q7): harvest quality, weather runs, blights, disasters

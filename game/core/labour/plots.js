@@ -8,19 +8,19 @@
 // Moves: the jobless reach a plot at PLOT_RATE of the excess over the search friction a week (stage 2f, after hiring);
 // employed workers quit to a plot paying >= JOB_SWITCH x their wage (owner Q5; at most POACH_MAX of a line a week,
 // stage 2d); plot workers take a wage job paying >= JOB_SWITCH x the plot income (hiring source (b), stage 2e).
-// No money and no goods move here: plot output is the plot building's (production.plotSell). Owner rule 3 (16 Dec
-// 2026, reference subsistence): the families eat what they grow and nothing is sold; the surplus spoils. So the plot
-// income that hiring and quits compare with a wage (labour.plotWage) is the food eaten per plot worker, in kind.
+// No money and no goods move here: plot output is the plot building's (production.plotSell). Victoria 3's subsistence
+// buildings with our stockpiles (Raymond 18 Dec 2026): the plot sells all it makes like any seller (unsold stays on its
+// shelf), the families buy every need on the market, and each plot worker gets subsistence income (subsistOf), new money
+// as in Victoria 3. The plot income hiring and quits compare with a wage (labour.plotWage) is sales + subsistence income.
 
-// DEPEASANTING (docs/ledger/DEPEASANTING.md s.1, s.2, s.4, s.6): peasant income plotWage = (1 - dues) x plot product per
-// worker x the 13-week staple price + cottage cash; a cottage industry (fabric, no inputs) is the plot's second output;
+// DEPEASANTING (docs/ledger/DEPEASANTING.md s.1, s.2, s.4, s.6): a cottage industry (fabric, no inputs) is the plot's second output;
 // dues are sold as grain for the Gentry; peasants above P0 (a farm level built on plot land) become jobless; hires from
 // the pool move whole families (moveFamilies).
 
 import { HOLDER, pay } from '../money.js';
 import { labourParams, P10, DEP, stapleGood, plotYieldDep, plotYieldOf, piWeek } from './params.js';
 import { workers } from './market.js';
-import { landReformOf } from './landReform.js';
+import { landReformOf, STEP_IDS } from './landReform.js';
 import { familyTake, moveGroup } from '../pop/move.js';
 import { stepRow } from '../pm.js';
 import { hasArable, freeArable, plotLevelStaff } from '../map/land.js';
@@ -55,6 +55,7 @@ export function initPlots(world, tables) {
   H.rural = new Uint8Array(nS);
   L.plotP0 = new Float64Array(nS);
   L.plotWage = new Float64Array(nS);
+  L.plotRev = new Float64Array(nS).fill(-1);                      // last week's plot sales per plot worker (-1: none yet)
   L.plotIn = new Float64Array(nS); L.plotOut = new Float64Array(nS);   // su this month (reasons)
   L.plotFull = new Uint8Array(nS);
   L.pAvg = new Float64Array(nS);
@@ -85,7 +86,7 @@ export function initPlots(world, tables) {
     // plot yield: the old reference for the test model; else y from the start dues so the start income is 1 PI (s.2)
     L.plotYield[s] = LP.test ? plotYieldOf(tables, LP, s) : plotYieldDep(tables, LP, s, landReformOf(world, tables, s).dues);
     L.pAvg[s] = priceOf(world, tables, s);
-    L.plotWage[s] = (1 - landReformOf(world, tables, s).dues) * plotYieldNow(world, tables, s) * L.pAvg[s] + (LP.test ? 0 : DEP.CASH_PI * piWeek(tables, s));
+    L.plotWage[s] = (1 - landReformOf(world, tables, s).dues) * plotYieldNow(world, tables, s) * L.pAvg[s] + (LP.test ? 0 : DEP.CASH_PI * piWeek(tables, s)) + subsistOf(world, tables, s);
   }
 }
 
@@ -97,9 +98,22 @@ export function refreshLand(world, tables) {
   for (let s = 0; s < world.dims.nStates; s++) if (hasArable(tables, s)) L.plotP0[s] = freeArable(world, tables, s) * k;
 }
 
-/** peasantIncome(world, tables, s, avgProd, price) -> (1 - dues) x plot product per worker x staple price + cottage cash (s.2). */
+/** peasantIncome(world, tables, s, avgProd, price) -> (1 - dues) x plot product per worker x staple price + cottage cash + subsistence income (s.2). */
 export function peasantIncome(world, tables, s, avgProd, price, dues) {
-  return (1 - dues) * avgProd * price + cottageOf(world, tables, s).cash;
+  return (1 - dues) * avgProd * price + cottageOf(world, tables, s).cash + subsistOf(world, tables, s);
+}
+
+/**
+ * subsistOf(world, tables, s) -> subsistence income per plot worker a week (Victoria 3 concept_subsistence_output: in-kind
+ * income "not paid out from the building's revenue and is not subject to income taxes"). New money (money.issueSubsistence),
+ * fixed in money: SUBSIST_PI x 1 PI of the state, x SUBSIST_SERF while the nation's land reform is Serfdom (V3: 3 under
+ * Manorialism's corvee labour, 4 otherwise).
+ */
+export function subsistOf(world, tables, s) {
+  const LP = labourParams(tables);
+  if (LP.co < 0) return 0;
+  const serf = landReformOf(world, tables, s).step === STEP_IDS[0];
+  return DEP.SUBSIST_PI * piWeek(tables, s) * (serf ? DEP.SUBSIST_SERF : 1);
 }
 
 /**

@@ -1,7 +1,8 @@
 // Money holders and payments (Phase 1). Every payment in the core goes through pay(), so the money
 // ledger check holds and Phase 3 can turn each payment into a deposit move in one place.
 // Phase 1 holders: state household pools, nation owners' pools, nation treasuries, buildings.
-// Money is never created or destroyed in Phase 1 (no mint, no overseas, no banks).
+// Money is created or destroyed only by named sources: the mint and the banks (finance), and subsistence income
+// (issueSubsistence, Raymond 18 Dec 2026); every other payment moves money between holders.
 
 /** Holder types used in order books and payments. Stable small ints (also stored in Int8Array books). */
 export const HOLDER = Object.freeze({
@@ -51,6 +52,32 @@ export function cashCheck(world, type) {
   if (!(type >= HOLDER.BUILDING && type <= HOLDER.OVERSEAS)) throw new Error(`money: holder type ${type} has no cash in Phase 1`);
 }
 
+/**
+ * issueSubsistence(world, n, toType, toId, amount): subsistence income (Victoria 3 subsistence output; production.settlePlot)
+ * as new money of nation n: the holder's cash += amount, flows.subsist[n] += amount (the money checks count it as a source).
+ * With finance on, it is deposited: banks.deposits[n] += amount, and the banks hold it as a reserve claim (banks.issued[n]),
+ * so new money is base money, as minted coin is (finance/banks.roomOf).
+ */
+export function issueSubsistence(world, n, toType, toId, amount) {
+  if (!(amount > 0)) return;
+  cashCheck(world, toType);
+  addCash(world, toType, toId, amount);
+  const f = world.flows;
+  if (!f.subsist || f.subsist.length !== world.dims.nNations) f.subsist = new Float64Array(world.dims.nNations);
+  f.subsist[n] += amount;
+  const B = world.banks;
+  if (world.fin && B?.deposits) {
+    B.deposits[n] += amount;
+    if (!B.issued || B.issued.length !== world.dims.nNations) B.issued = new Float64Array(world.dims.nNations);
+    B.issued[n] += amount;
+  }
+}
+
+/** subsistMade(world) -> Float64Array(nNations) of this week's subsistence income (zeros when none). */
+export function subsistMade(world) {
+  return world.flows?.subsist ?? new Float64Array(world.dims.nNations);
+}
+
 /** Purpose of a payment that is not treasury spending (flows.treasuryOut leaves it out): a bond redemption. */
 export const REDEEM_PURPOSE = 'redeem';
 
@@ -82,8 +109,8 @@ export function pay(world, fromType, fromId, toType, toId, amount, purpose = nul
 
 /**
  * Gold value of all money held in the world: every holder's cash x par of its nation (nations.par, gold per unit;
- * 1 when absent) + the overseas purses (gold). Constant from week to week (no mint, no sink): the 'money' /
- * 'money-gold' ledger check compares it at week start and end. With every par 1 this is the plain Phase 1 sum.
+ * 1 when absent) + the overseas purses (gold). The 'money' / 'money-gold' ledger check compares it at week start and end,
+ * plus this week's subsistence income (moneyChange). With every par 1 this is the plain Phase 1 sum.
  */
 export function moneyTotal(world) {
   let t = 0;
@@ -122,6 +149,8 @@ export function moneyMemo(world) {
 }
 export function moneyChange(world, memo) {
   let expected = memo.total;
+  const si = subsistMade(world), par = world.nations.par;
+  for (let n = 0; n < si.length; n++) expected += si[n] * (par ? par[n] : 1);
   const o = world.continent?.overseas;
   if (!memo.had && o) for (let r = 0; r < o.normalPurse.length; r++) expected += o.normalPurse[r];
   return { expected, actual: moneyTotal(world) };

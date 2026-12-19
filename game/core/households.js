@@ -19,7 +19,7 @@ import {
   CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP,
 } from './labour/params.js';
 import { workers, scratchOf, payToGroup, wageWeek } from './labour/market.js';
-import { landOf, cottageOf } from './labour/plots.js';
+import { landOf, cottageOf, subsistOf } from './labour/plots.js';
 import { landReformOf } from './labour/landReform.js';
 import { literacy } from './people.js';
 import { compileRecipes, recipeOf } from './production.js';
@@ -240,8 +240,8 @@ function hh(ctx) {
   const nK = lookups(tables, labourParams(tables)).nK;
   ctx.scratch.hh = {
     qG: new Float64Array(G * nG), qK: new Float64Array(G * nK), got: new Float64Array(G * nG),
-    spent: new Float64Array(G), Veat: new Float64Array(G), C: new Float64Array(G * 4), stapleQ: new Float64Array(G),
-    stapleGot: new Float64Array(G), stapleNeed: new Float64Array(G), ds: new Float64Array(G), eat: new Float64Array(world.dims.nStates), eatG: new Float64Array(G),
+    spent: new Float64Array(G), C: new Float64Array(G * 4), stapleQ: new Float64Array(G),
+    stapleGot: new Float64Array(G), stapleNeed: new Float64Array(G), ds: new Float64Array(G),
     plotPrice: new Float64Array(world.dims.nStates), dues: new Float64Array(world.dims.nStates), services: false,
   };
   return ctx.scratch.hh;
@@ -351,7 +351,7 @@ export function plotShares(world, tables, LP, s, coOwn = world.labour.coOwnS?.[s
  * setBudgets(ctx): clearing step 1 (P4 s.5.3 and s.6; P10 s.7, s.8.3). Per state: prices, CPI (R5), Psv, the plot's
  * expected made, V_plot, plot shares per group, plotWage (per su; read next week by hiring and quits), the
  * Cottagers' wage. Per group with heads: I (+ plot share V_g), tier (Cottagers), S, incE (EMA of I - S), wealth
- * level step, X = min(C(wl) (+ f x the excess at wl 40), cash + V_eat + servant wages paid), plan, eaten plot food,
+ * level step, X = min(C(wl) (+ f x the excess at wl 40), cash + servant wages paid), plan,
  * orders, budget, spendPlan, rho = wl ÷ (WAGE_TARGET x expected level, owner Q6), wlE (an EMPLOYED worker's expected
  * level: strata and literacy with no plot share, owner answer to labour N1 (b), 16 Dec 2026), payC / payS / payB
  * (a worker family's baskets and saving rule per worker, read by the buildings' ρ, M1), basicCost[s] (Basic basket per
@@ -375,8 +375,9 @@ export function setBudgets(ctx, opts = {}) {
     H.cpi[s] = b1 > 0 ? c1 / b1 : 1;
     const fear = world.fin && (world.banks?.phase?.[n] === PHASE_PANIC || world.banks?.phase?.[n] === PHASE_DEPRESSION) ? FEAR : 1;
     const eSv = LP.sv >= 0 ? (() => { const W = workers(world, LP, s, LP.sv); return W > 0 ? Math.min(1, H.employed[o + LP.sv] / W) : 0; })() : 0;
-    // plot (P10 s.8.3; owner rule 3 of 16 Dec 2026: subsistence, the output is eaten, never sold)
-    let made = 0, Wco = 0, Veats = 0, P = 0;
+    // plot (P10 s.8.3): Victoria 3's subsistence buildings with our stockpiles (Raymond 18 Dec 2026): the plot sells all it
+    // makes (production.plotSell), the families buy every need on the market; their income is the sales plus subsistence income
+    let made = 0, Wco = 0, P = 0;
     const pStaple = gStaple >= 0 ? (world.markets.pe ?? world.markets.price)[s * nG + gStaple] : 0;
     const share = plotShares(world, tables, LP, s, lab.coOwn[s]);
     if (LP.co >= 0) {
@@ -385,35 +386,34 @@ export function setBudgets(ctx, opts = {}) {
       if (pb) { made = plotMade(world, tables, pb); P = pb.capacity; }
     }
     sc.plotPrice[s] = pStaple;
-    sc.eat[s] = 0;
-    // DEPEASANTING s.5: dues are a share of the plot product, sold as grain for the Gentry (production.plotSell); the
-    // families share and eat the rest. The staple price a peasant values the plot at is a 13-week average (s.2)
+    // DEPEASANTING s.5: dues are a share of the plot's grain sales, paid to the Gentry (production.settlePlot); the families
+    // share the rest. The staple price a peasant values an empty plot at is a 13-week average (s.2)
     const dues = LP.co >= 0 ? landReformOf(world, tables, s).dues : 0;
     if (Lb.pAvg) Lb.pAvg[s] += (pStaple - Lb.pAvg[s]) / DEP.PRICE_WEEKS;
     sc.dues[s] = dues;
-    made *= 1 - dues;                                               // the families' part (the dues part is sold, plotSell)
+    made *= 1 - dues;                                               // the families' part (start pass estimate below)
+    const si = LP.co >= 0 ? subsistOf(world, tables, s) : 0;       // subsistence income per plot worker (paid in settlePlot)
+    const cot = LP.co >= 0 ? cottageOf(world, tables, s) : null;
     let basicC = 0, basicW = 0;                                     // Wage boards floor (L5): Basic basket per worker
     for (let p = 0; p < nP; p++) {
       const g = o + p, heads = H.heads[g];
-      const madeG = share[p] * made;
-      // Owner rule 3 (16 Dec 2026, reference subsistence): a plot family eats what it grows, up to the staple of its
-      // basket at last week's level and at least the Subsistence basket's staple (C[0]); the rest of its share
-      // spoils (production.plotSell). Its plot income is in kind: Veat = eaten x the local staple price, part of I
-      // (the level it can afford) and of X (what it eats), never cash. Was: the whole share sold, V_g in cash.
-      let eaten = 0, Veat = 0;
-      if (heads > 0 && madeG > 0 && N.staple >= 0) {               // basket at the group's needs of last week's tier
-        const Q0 = groupQ(world, LP, s, p, eSv), C0 = costs(LP, Q0, pr.Pn, pr.Psv, heads);
-        const at0 = opts.start ? C0[0] : Math.max(C0[0], basketAt(C0, H.wl[g]));
-        eaten = Math.min(madeG, heads * plan(LP, Q0, pr.Pn, C0, heads, at0, LP.OWNER[p] ? 1 : ABOVE_TOP_SPEND).Qh[N.staple]);
-        Veat = eaten * pStaple;
+      // the start pass has no sales yet: a plot group's income is estimated as the plot sales its own staple needs (the
+      // Subsistence basket's staple, at most its share of the families' grain) plus its share of homespun and subsistence income
+      let est = 0;
+      if (opts.start && share[p] > 0 && heads > 0) {
+        const madeG = share[p] * made;
+        if (madeG > 0 && N.staple >= 0) {
+          const Q0 = groupQ(world, LP, s, p, eSv), C0 = costs(LP, Q0, pr.Pn, pr.Psv, heads);
+          est += Math.min(madeG, heads * plan(LP, Q0, pr.Pn, C0, heads, C0[0], LP.OWNER[p] ? 1 : ABOVE_TOP_SPEND).Qh[N.staple]) * pStaple;
+        }
+        est += share[p] * P * (si + (cot ? cot.cash : 0));
       }
-      Veats += Veat;
-      // P10 s.7.2: I = incomeAcc + plot food eaten (in kind); Proprietors / Gentry: their draw share ownI (incomeAcc
-      // holds only the top-up of their cash to it, i.e. last week's spending: reading that as income let the owners'
-      // level, and with it their spending, run down to nothing while the owners' pool kept the money)
-      const I = (LP.OWNER[p] ? lab.ownI[g] : H.incomeAcc[g]) + Veat;
+      // P10 s.7.2: I = incomeAcc (wages, plot sales and subsistence income); Proprietors / Gentry: their draw share ownI
+      // (incomeAcc holds only the top-up of their cash to it, i.e. last week's spending: reading that as income let the
+      // owners' level, and with it their spending, run down to nothing while the owners' pool kept the money)
+      const I = (LP.OWNER[p] ? lab.ownI[g] : H.incomeAcc[g]) + est;
       H.incomeLast[g] = I; H.incomeAcc[g] = 0;
-      if (p === LP.co) Lb.wage[o + LP.co] = Wco > 0 ? Veat / Wco : 0;   // the Cottagers' income per worker: food in kind
+      if (p === LP.co) Lb.wage[o + LP.co] = Wco > 0 ? I / Wco : 0;   // the Cottagers' income per worker
       if (!(heads > 0)) { H.budget[g] = 0; H.spendPlan[g] = 0; if (H.payC) H.payC.fill(0, g * 4, g * 4 + 4); continue; }
       if (p === LP.co) {                                            // tier from this week's income (P4 s.6.1)
         const wf = LP.fa >= 0 ? Lb.wage[o + LP.fa] : 0;
@@ -448,8 +448,7 @@ export function setBudgets(ctx, opts = {}) {
       // stand-in for "savings go to the banking sector" (labour.md s.9), kept in the game too (owner answer to
       // REVIEW-MONEY-FLOW Q4 (a), 16 Dec 2026: one bounded rule, no week-0 demand drop); world.warm.dissave overrides
       const dv = world.warm?.dissave ?? DISSAVE;
-      // the threshold is weeks of CASH income: plot food eaten in kind (Veat) is no cash to hold (Raymond 18 Dec 2026)
-      const dis = dv && !LP.OWNER[p] ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I - Veat)) : 0;
+      const dis = dv && !LP.OWNER[p] ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I)) : 0;
       const Y = I - S + dis;
       const id = `${tables.states.rows[s].id}:${LP.ids[p]}`;
       let want;
@@ -471,11 +470,10 @@ export function setBudgets(ctx, opts = {}) {
       }
       let Xg;
       if (opts.start && LP.OWNER[p]) Xg = want;
-      else Xg = Math.max(0, Math.min(cashAv + Veat, want));
+      else Xg = Math.max(0, Math.min(cashAv, want));
       const pl = plan(LP, Q, pr.Pn, C, heads, Xg, f);
       H.spendPlan[g] = Xg;
-      sc.Veat[g] = Veat; sc.ds[g] = pl.ds; sc.eatG[g] = eaten;
-      sc.eat[s] += eaten;
+      sc.ds[g] = pl.ds;
       // owner rule 3 (reference): literacy adds only a quarter to the expected level of subsistence work; a group's
       // subsistence share = its workers on the plot (Cottagers: those not on their own levels)
       const sub = p === LP.co ? (Wco > 0 ? Math.max(0, Wco - lab.coOwn[s]) / Wco : 0)
@@ -498,16 +496,8 @@ export function setBudgets(ctx, opts = {}) {
             if (it.kind === 'good') sc.qG[g * nG + it.idx] += qn * sh; else sc.qK[g * nK + it.idx] += qn * sh;
           }
         });
-        if (eaten > 0 && gStaple >= 0) {                            // plot workers buy only Q_staple - eaten (P10 s.8.3)
-          let left = eaten;
-          const cut = Math.min(left, sc.qG[g * nG + gStaple]); sc.qG[g * nG + gStaple] -= cut; left -= cut;
-          for (const it of N.staple >= 0 ? N.list[N.staple].items : []) {
-            if (!(left > 0) || it.kind !== 'good') continue;
-            const c = Math.min(left, sc.qG[g * nG + it.idx]); sc.qG[g * nG + it.idx] -= c; left -= c;
-          }
-        }
         for (let k = 0; k < nG; k++) if (X.stapleMask[k]) sc.stapleQ[g] += sc.qG[g * nG + k];
-        H.budget[g] = Math.min(Math.max(0, H.cash[g]), Math.max(0, pl.spend - Veat - lab.svcPaid[g]));
+        H.budget[g] = Math.min(Math.max(0, H.cash[g]), Math.max(0, pl.spend - lab.svcPaid[g]));
         const fl = Math.floor(H.wl[g] / P10.WL_PER);
         if (fl !== H.lvlNote[g]) {
           ctx.reason({ kind: 'needs', actor: { type: 'group', id },
@@ -524,17 +514,13 @@ export function setBudgets(ctx, opts = {}) {
     // AUDIT-labour L5: the Basic basket (table basket 2) per worker of the state's wage professions at this week's
     // prices, Σ C1 ÷ Σ workers; the Wage boards law floor is 1.2 x it (stages/politics.js lawWageFloor), read next week
     if (H.basicCost) H.basicCost[s] = basicW > 0 ? basicC / basicW : 0;
-    // the plot's income per worker, in kind (owner rule 3): the food its families ate ÷ the plot's workers; with
-    // nobody on it, what one worker's output is worth at the local price. The JOB_SWITCH bar both ways (s.8.4, Q5)
+    // the plot's income per worker (the land-or-job choice, JOB_SWITCH both ways, s.8.4, Q5): last week's sales per plot
+    // worker (production.settlePlot: the families' grain after dues and homespun) + subsistence income. With nobody on the
+    // plot (or before its first sale): one worker's grain after dues at the 13-week staple price + homespun.
     if (LP.co >= 0 && Lb.plotWage) {
       const y = gStaple >= 0 ? Lb.plotYield[s] * (world.states.fertility ? world.states.fertility[s] : yieldOf(tables, s)) * world.mods.output[s * nG + gStaple] : 0;
-      // peasant income = the food a plot worker's family eats (at most its share after dues) x the 13-week staple price +
-      // cottage cash. Grain beyond their need spoils and is no income (Raymond, 18 Dec 2026; was the whole share after dues).
-      // With nobody on the plot: one worker's share after dues, as before.
-      // (made is already the families' part after dues, above)
-      const eatPer = P > 0 && made > 0 ? Math.min(made, sc.eat?.[s] ?? 0) / P : (1 - dues) * y;
-      const cot = cottageOf(world, tables, s);
-      Lb.plotWage[s] = eatPer * (Lb.pAvg ? Lb.pAvg[s] : pStaple) + cot.cash;
+      const sold = P > 0 && Lb.plotRev && Lb.plotRev[s] >= 0 ? Lb.plotRev[s] : (1 - dues) * y * (Lb.pAvg ? Lb.pAvg[s] : pStaple) + (cot ? cot.cash : 0);
+      Lb.plotWage[s] = sold + si;
     }
   }
 }
@@ -598,7 +584,7 @@ export function noteBuy(ctx, G, idx, ordered, got, cost) {
 }
 
 /**
- * afterMarket(ctx): stage 5. foodFill, level (actual spending incl. eaten plot food and servant wages), realSpend
+ * afterMarket(ctx): stage 5. foodFill, level (actual spending incl. servant wages), realSpend
  * (R5), avail (supply this week); month end: mix toward the supply-share targets (mixStep), owners' groups' cash above I_g
  * back to OWNERS[n].
  */
@@ -609,16 +595,14 @@ export function afterMarket(ctx) {
   if (sc) {
     for (let G = 0; G < H.heads.length; G++) {
       const heads = H.heads[G];
-      // fed share = (own plot food eaten + staple bought) ÷ (eaten + staple ordered) (P4-population s.3 fedWeek: "own
-      // plot, board and purchases ÷ ration"; P10 final check: was bought ÷ ordered, so a plot family that ate most of its
-      // staple and could not buy the rest read 0% fed and went into famine)
+      // fed share = staple bought ÷ staple ordered (plot families buy their food too, Raymond 18 Dec 2026)
       // Raymond 17 Dec 2026: ÷ the larger of what it ordered and its Subsistence staple need (stapleNeed), so going without
       // food it cannot afford counts as hunger (was ÷ ordered only: a family that could pay for 6 of 10 read 100% fed)
-      const eat = sc.eatG[G], qF = Math.max(sc.stapleQ[G] + eat, sc.stapleNeed[G]);
-      H.foodFill[G] = qF > 0 ? Math.min(1, (sc.stapleGot[G] + eat) / qF) : 1;
+      const qF = Math.max(sc.stapleQ[G], sc.stapleNeed[G]);
+      H.foodFill[G] = qF > 0 ? Math.min(1, sc.stapleGot[G] / qF) : 1;
       if (H.fE) H.fE[G] += P10.FE_RATE * (H.foodFill[G] - H.fE[G]);   // V3WAY s.4: weekly fed share, 25% a week toward this week's fill
       if (!(heads > 0)) { H.level[G] = 0; H.realSpend[G] = 0; continue; }
-      const act = sc.spent[G] + sc.Veat[G] + lab.svcPaid[G];
+      const act = sc.spent[G] + lab.svcPaid[G];
       H.level[G] = levelOf(act, sc.C.subarray(G * 4, G * 4 + 4));
       const cpi = H.cpi[Math.floor(G / nP)];
       H.realSpend[G] = act / heads * (52 / 12) / (cpi > 0 ? cpi : 1);
@@ -685,7 +669,7 @@ export function planServants(ctx) {
  * for a missing staple counts as demand (orders), so a first line of it can open; read by owner rule 2's imports test
  * only: investment noteTrade and the warm-up's new lines). Read after afterMarket, the same week. Per state s:
  * U_s = Σ_groups max(0, staple ordered - staple bought) this week (scratch.hh stapleQ / stapleGot: the staple of each
- * group's basket at its level, plot food eaten already off). A good of the staple need is missing in s when the
+ * group's basket at its level). A good of the staple need is missing in s when the
  * state's households ordered none of it this week (not on sale there, households.avail: its share of the need was 0);
  * every missing staple good gets U_s as orders. A staple good the households did order is already in markets.buyLocal.
  */

@@ -200,7 +200,7 @@ export const SECTION_AXES = {
 // other non-table axis: kept as saved).
 // null = restart from a new game's values when the tables change.
 export const KEY_AXES = {
-  'flows.treasuryOut': ['nations'], 'flows.pop': ['states'], 'households.share': [], 'households.incMult': [],
+  'flows.treasuryOut': ['nations'], 'flows.subsist': ['nations'], 'flows.pop': ['states'], 'households.share': [], 'households.incMult': [],
   'households.avail': ['states', 'goods'],
   'events.hold': [], 'events.last': [], 'events.stage': [], 'events.endHold': [], // per event card
   'invest.unfunded': ['nations'], 'invest.unfundedCost': ['nations'],   // DEPEASANTING s.8: the unfunded queue per nation

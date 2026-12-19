@@ -254,6 +254,7 @@ export function initFinance(world, tables, rng = null) {
   world.banks = {
     gold: f64(), silver: f64(), hoard: f64(), hoardGold: f64(), hoardSilver: f64(),
     deposits: f64(), loans: f64(), foreign: f64(), bondsHeld: f64(), foreignBonds: f64(), cbDebt: f64(), capital: f64(),
+    issued: f64(),   // the banks' reserve claim on subsistence income deposited (money.issueSubsistence): base money, like coin
     conf: f64().fill(BANK.CONF_START), confTarget: f64().fill(BANK.CONF_START),
     panic: new Uint8Array(nN), phase: new Int8Array(nN).fill(PHASE.EXPANSION),
     strainUntil: new Int32Array(nN), freezeUntil: new Int32Array(nN), noFailUntil: new Int32Array(nN),
@@ -518,7 +519,7 @@ export function roomOf(world, n, tables = null) {
   if (law !== BANKING.NONE && world.week >= B.freezeUntil[n]) {
     const r = RATIOS[law];
     const capitalRatio = tables && law === BANKING.CENTRAL ? centralbank.capitalRatio(world, tables, n) : r.capital;
-    room = lendingRoom({ reserves: reservesValue(world, n), deposits: B.deposits[n], capital: B.capital[n],
+    room = lendingRoom({ reserves: reservesValue(world, n) + (B.issued?.[n] ?? 0), deposits: B.deposits[n], capital: B.capital[n],
       loans: lendBook(B, n), reserveRatio: r.reserve, capitalRatio, conf: B.conf[n] });
   }
   B.room[n] = room;

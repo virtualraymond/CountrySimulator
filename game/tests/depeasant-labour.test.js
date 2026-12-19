@@ -7,7 +7,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import { createLedger } from '../core/ledger.js';
 import { moneyTotal } from '../core/money.js';
 import { labourParams, DEP, piWeek, plotYieldDep } from '../core/labour/params.js';
-import { landOf, cottageOf, moveFamilies, freePeasants, refreshLand, capPlots, plotWorkers } from '../core/labour/plots.js';
+import { landOf, cottageOf, moveFamilies, freePeasants, refreshLand, capPlots, plotWorkers, subsistOf } from '../core/labour/plots.js';
 import { freeArable, arableUsed, plotLevelStaff } from '../core/map/land.js';
 import { recipeOf } from '../core/production.js';
 import { landReformOf } from '../core/labour/landReform.js';
@@ -54,7 +54,7 @@ test('arable land (V3): plot jobs = free arable levels x half a farm level\'s st
   assert.ok(workers(world, LP, s, LP.fa) > fa0);
 });
 
-test('plot income (s.2): start y gives 1 PI, and plotWage = food eaten per worker x 13-week price + cottage cash', async () => {
+test('plot income (s.2; Victoria 3 subsistence, Raymond 18 Dec 2026): start y gives 1 PI, and plotWage = last week\'s sales per plot worker + subsistence income (3/4 under Serfdom)', async () => {
   const { tables, LP, sim, world, s, n } = await game();
   // y: (1 - dues) y + 0.1 = 1, a fixed output per peasant (no crowding)
   const base = world.markets.base[s * world.dims.nGoods + tables.goods.index.get('grain')];
@@ -65,21 +65,20 @@ test('plot income (s.2): start y gives 1 PI, and plotWage = food eaten per worke
   // a week with Serfdom: the income formula holds against the plot's own made and the 13-week price
   world.nations.landReform[n] = 0;
   const g = tables.goods.index.get('grain'), plot = world.buildings.findIndex((b) => b.plot && b.state === s);
-  // 18 Dec 2026: the plot wage is set in the households stage, before this week's clearing moves prices, so the cottage
-  // cash is read before the week (prices jump in week 0 once clearing runs on shelves and pe)
-  // nobody reaches the plot this week (rural off): arrivals become peasants at once (18 Dec 2026) and would share the
-  // cottage cap, so the cottage cash read before the week holds only while the free peasant count stands still
-  const cash0 = cottageOf(world, tables, s).cash;
-  world.households.rural[s] = 0;
+  world.households.rural[s] = 0;                               // nobody reaches the plot: the plot worker count stands still
   runWeek(sim);
-  world.households.rural[s] = 1;
   const bd = world.buildings[plot], L = world.labour, dues = landReformOf(world, tables, s).dues;
   near(dues, 0.25);
-  const P = bd.capacity, made = bd.acct.made;
-  assert.ok(P > 0 && made > 0 && g >= 0);
-  // eaten only (Raymond, 18 Dec 2026): the food eaten, at most the families' share after dues; spoiled grain is no income
-  near(L.plotWage[s], Math.min((1 - dues) * made, bd.acct.eaten) / P * L.pAvg[s] + cash0, 1e-6);
-  assert.ok(L.plotWage[s] < (1 - dues) * (made / P) * L.pAvg[s] + cash0, 'less than the whole share: some grain spoils');
+  assert.ok(bd.acct.made > 0 && bd.acct.sold > 0 && g >= 0, 'the plot sold grain');
+  const rev1 = L.plotRev[s];
+  near(rev1 * plotWorkers(world, tables, s, world.labour.coOwnS?.[s] ?? 0), bd.acct.revFood + bd.acct.revFab, 1e-6);   // the families' sales per plot worker
+  runWeek(sim);
+  world.households.rural[s] = 1;
+  near(L.plotWage[s], rev1 + subsistOf(world, tables, s), 1e-9);
+  const serf = subsistOf(world, tables, s);
+  world.nations.landReform[n] = 1;
+  near(serf, DEP.SUBSIST_SERF * subsistOf(world, tables, s));
+  near(subsistOf(world, tables, s), DEP.SUBSIST_PI * piWeek(tables, s));
 });
 
 test('cottage industry (s.4, TECH-REWORK s.3): wool in, cloth out; q = 0.1 PI ÷ the base margin whatever the price (Victoria 3 home workshops); the margin is the cash', async () => {
@@ -102,7 +101,7 @@ test('cottage industry (s.4, TECH-REWORK s.3): wool in, cloth out; q = 0.1 PI ÷
   void LP;
 });
 
-test('dues (s.5): sold as grain at the state price, the proceeds to the Gentry; money conserved, the ledger holds', async () => {
+test('dues (s.5): the dues share of the plot\'s grain proceeds to the Gentry; the ledger holds (subsistence income counted as a source)', async () => {
   const { sim, world, tables, LP, s, n } = await game();
   world.nations.landReform[n] = 1;                             // Tenant Farmers: 15%
   const H = world.households, nP = LP.nP, gG = s * nP + LP.ge;
@@ -113,8 +112,9 @@ test('dues (s.5): sold as grain at the state price, the proceeds to the Gentry; 
   const r = runWeek(sim, { ledger });
   assert.deepEqual(r.breaks ?? [], []);
   assert.ok(plot.acct.made > 0);
-  assert.ok(plot.acct.eaten + plot.acct.spoiled < plot.acct.made, 'a part of the product was offered');
-  assert.ok(plot.acct.revDues > 0 && plot.acct.revDues <= 0.15 * plot.acct.made * world.markets.price[s * world.dims.nGoods + tables.goods.index.get('grain')] * 1.0001);
+  assert.ok(plot.acct.sold > 0, 'the plot sold grain');
+  assert.ok(plot.acct.revDues > 0);
+  near(plot.acct.revDues, 0.15 * (plot.acct.revDues + plot.acct.revFood));
   assert.ok(H.cash[gG] > cash0 - 1e-9, 'the Gentry group received the proceeds');
   assert.equal(plot.cash, 0);
   near(moneyTotal(world) - m0, moneyTotal(world) - m0);        // (overseas purses move money in and out here; the ledger above is the check)

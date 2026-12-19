@@ -10,7 +10,7 @@
 //    knows at the start (tools/start-methods.js). Its employed are kept per profession up to the new method's jobs; the
 //    rest are jobless in their group (no one moves).
 // 2. Cash (design/pops-wages-needs.md): every non-owner household group holds DISSAVE.weeks of its cash income, i.e.
-//    its income less the plot food it eats in kind (households.js Veat): the level the dissave rule holds cash at. Spending
+//    its whole income (wages, plot sales and subsistence income are all cash): the level the dissave rule holds cash at. Spending
 //    cannot be the measure (it is capped by the cash on hand, so it would shrink to nothing). Measured on the start world
 //    over weeks MEASURE (the cottage cash starts once week 0-4's cloth orders set its cap); PASSES passes, as income moves a
 //    little with cash.
@@ -80,8 +80,8 @@ for (let pass = 0; pass < PASSES; pass++) {
   const sim = createSim({ tables: tablesOf(), tablesHash: hash, seed: '1', startYear: 1836 }), H = sim.world.households;
   const inc = new Float64Array(H.cash.length);
   for (let k = 1; k <= MEASURE[1]; k++) {
-    const sc = runWeek(sim).scratch.hh;
-    if (k >= MEASURE[0]) for (let g = 0; g < inc.length; g++) inc[g] += (H.incomeLast[g] - sc.Veat[g]) / (MEASURE[1] - MEASURE[0] + 1);
+    runWeek(sim);
+    if (k >= MEASURE[0]) for (let g = 0; g < inc.length; g++) inc[g] += H.incomeLast[g] / (MEASURE[1] - MEASURE[0] + 1);
   }
   let tot = 0, was = 0;
   hh.forEach((r, i) => {

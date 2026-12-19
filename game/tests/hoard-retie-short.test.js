@@ -18,7 +18,7 @@ test('a vault with no metal re-ties its hoard with gold owed overseas; the ledge
   const H = 1000;
   B.gold[n] = 0; B.silver[n] = 0; B.hoardGold[n] = 0;
   B.hoard[n] = H; B.hoardSilver[n] = H * par[n] / bu.silverPrice;
-  B.capital[n] = B.loans[n] + B.foreign[n] + B.bondsHeld[n] + B.foreignBonds[n] - B.deposits[n] - B.cbDebt[n];
+  B.capital[n] = (B.issued?.[n] ?? 0) + B.loans[n] + B.foreign[n] + B.bondsHeld[n] + B.foreignBonds[n] - B.deposits[n] - B.cbDebt[n];
   // silver 1% dear, every hoard tied at it and every bank's capital following its silver: the week's step pulls the price back
   const sp1 = bu.silverPrice * 1.01;
   for (let m = 0; m < w.dims.nNations; m++) {

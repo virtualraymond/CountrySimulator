@@ -3,7 +3,7 @@
 // 'money-banks', 'deposits', 'bank-balance', 'loan-book', 'bullion', 'hoard'. Rescans are for checks only.
 
 import { near } from '../ledger.js';
-import { nationCash } from '../money.js';
+import { nationCash, subsistMade } from '../money.js';
 import { PHASE2_CHECKS, nationCashGross } from '../trade/checks.js';
 import { OP_MONEY, BORROWER, fx } from './banks.js';
 
@@ -14,16 +14,16 @@ const brk = (check, world, holder, expected, actual) => ({ check, week: world.we
 // relative to the nation's money stock, like 'money-nation'
 const close = (a, b, scale) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b), scale);
 
-/** 'money-banks': per nation, change in holder cash = creating ops - destroying ops + crossIn - crossOut. */
+/** 'money-banks': per nation, change in holder cash = creating ops - destroying ops + crossIn - crossOut + subsistence income. */
 export const moneyBanksCheck = {
   id: 'money-banks',
   begin(world) { return world.fin ? nationCash(world) : null; },
   end(world, tables, memo) {
     if (!memo) return [];
     const cash = nationCash(world), gross = nationCashGross(world), nN = world.dims.nNations, ops = world.flows.bankOp, cross = world.flows.bankCross;
-    const out = [];
+    const out = [], si = subsistMade(world);
     for (let n = 0; n < nN; n++) {
-      let d = cross[n] - cross[nN + n];
+      let d = cross[n] - cross[nN + n] + si[n];
       for (let op = 0; op < OP_MONEY.length; op++) d += OP_MONEY[op] * ops[op * nN + n];
       // tolerance scaled by the nation's gross cash (AUDIT-fiscal F2), not the net, which offsetting cells can make small
       if (!close(memo[n] + d, cash[n], gross[n])) out.push(brk('money-banks', world, nationName(tables, n), memo[n] + d, cash[n]));
@@ -47,7 +47,7 @@ export const depositsCheck = {
   },
 };
 
-/** 'bank-balance': metal / par + loans + foreign + bondsHeld + foreignBonds - deposits - cbDebt = capital. */
+/** 'bank-balance': metal / par + issued + loans + foreign + bondsHeld + foreignBonds - deposits - cbDebt = capital. */
 export const bankBalanceCheck = {
   id: 'bank-balance',
   begin() { return null; },
@@ -55,7 +55,7 @@ export const bankBalanceCheck = {
     if (!world.fin) return [];
     const B = world.banks, sp = silverPrice(world), out = [];
     for (let n = 0; n < world.dims.nNations; n++) {
-      const assets = (B.gold[n] + B.silver[n] * sp) / parOf(world, n) + B.loans[n] + B.foreign[n] + B.bondsHeld[n] + B.foreignBonds[n];
+      const assets = (B.gold[n] + B.silver[n] * sp) / parOf(world, n) + (B.issued?.[n] ?? 0) + B.loans[n] + B.foreign[n] + B.bondsHeld[n] + B.foreignBonds[n];
       const want = assets - B.deposits[n] - B.cbDebt[n];
       if (!close(want, B.capital[n], Math.abs(B.deposits[n]))) out.push(brk('bank-balance', world, `bank:${n}`, want, B.capital[n]));
     }

@@ -71,7 +71,7 @@ export const finiteNumbers = {
 };
 
 // Money: the sum over every holder (core/money.js moneyTotal: cash x par + overseas purses, in gold) is the same at
-// week end as at week start. No source or sink of money until Phase 3 (mines, banks).
+// week end as at week start, plus this week's subsistence income (money.issueSubsistence).
 export const moneyConservation = {
   id: 'money',
   begin(world) { return moneyMemo(world); },

@@ -49,6 +49,11 @@ export const DEP = Object.freeze({
   PI_SHARE: 0.8,             // 1 PI = 0.8 x the old farm-laborer start wage (the old PLOT_SHARE base)
   LAND_FACTOR: 1.3,          // frontier_union and the unclaimed nation: labour is dear
   CASH_PI: 0.1,              // cottage cash at start: 0.1 PI a worker (s.2, s.4)
+  // subsistence income (Victoria 3 subsistence output, design/pops-wages-needs.md): new money a week per plot worker, in PI,
+  // fixed in money (V3's building_subsistence_output_add is a fixed number, 12_subsistence.txt); sized so the start wealth
+  // level of the peasants stays where it was when they ate their food in kind
+  SUBSIST_PI: 0.13,
+  SUBSIST_SERF: 0.75,        // under Serfdom: V3 pm_corvee_labor 3 vs pm_serfdom_no 4 (building_subsistence_output_add)
   PRICE_WEEKS: 13,           // the staple price a peasant's plot income is valued at: a 13-week average (s.2)
   QUOTA: 0.002,              // Serfdom: at most 0.2% of peasant workers leave a week (s.5)
   REDEEM: 0.125, REDEEM_WEEKS: 1040,   // leaving Serfdom: 12.5% of plot product for 20 years, in kind (s.5)

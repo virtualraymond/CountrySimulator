@@ -9,7 +9,7 @@
 // Where it runs: plan / payWages / decay in the production stage; postSells / postBuys / noteBuy / noteSale
 // inside clearing (per state x good, and per state x service); settle at the end of the clearing stage.
 
-import { HOLDER, pay } from './money.js';
+import { HOLDER, pay, issueSubsistence } from './money.js';
 import { pow } from './dmath.js';
 import * as stocks from './market/stocks.js';
 import { coverOf, OUTPUT_WINDOW } from './market/clearing.js';   // (import cycle: read at call time only)
@@ -22,7 +22,7 @@ import { dig } from './map/reserves.js';
 import * as fiscalTaxes from './fiscal/taxes.js';
 import { serviceDue } from './finance/banks.js';
 import { P10, depositShare, labourParams } from './labour/params.js';
-import { cottageOf } from './labour/plots.js';
+import { cottageOf, subsistOf, plotWorkers } from './labour/plots.js';
 import { CONSTRUCTION, serviceOf, noteSectorBid } from './finance/construction.js';
 import { composeRow } from './pm.js';
 
@@ -310,7 +310,7 @@ export function beginWeek(ctx) {
     const a = bd.acct;
     a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.upkeep = 0; a.profit = 0;
     a.upkeepWages = 0; a.eaten = 0;   // P4-labour: upkeep staff wages (inside upkeep), plot food eaten by the Cottagers
-    if (bd.plot) { a.revDues = 0; a.revFab = 0; a.madeF = 0; }   // DEPEASANTING: plot sales of dues grain / cottage fabric this week
+    if (bd.plot) { a.revDues = 0; a.revFood = 0; a.revFab = 0; a.madeF = 0; a.subsist = 0; }   // plot sales: dues / families' grain, homespun; subsistence income
     a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
     if (bd.plot) a.spoiled = 0;                  // subsistence plot (owner rule 3, 16 Dec 2026): surplus spoiled this week
   }
@@ -520,6 +520,24 @@ export function initStocks(world, tables) {
 }
 
 /**
+ * initPlotStocks(world, tables): the plots, made after initStocks (labour init), start like every seller (Raymond 18 Dec
+ * 2026: plots sell like any seller): a shelf of c* weeks of their week's grain and homespun, outAvg and flowAvg set, so
+ * their ask starts at the normal price.
+ */
+export function initPlotStocks(world, tables) {
+  const cover = coverOf(tables), fa = world.markets.flowAvg, gS = households.plotGood(tables), gC = tables.goods.index.get('cloth');
+  for (const bd of world.buildings) {
+    if (!bd.plot) continue;
+    for (const [g, F] of [[gS, households.plotMade(world, tables, bd)], [gC, gC === undefined ? 0 : cottageOf(world, tables, bd.state).made]]) {
+      if (g === undefined || g < 0 || !(F > 0)) continue;
+      stocks.addHeld(world, tables, bd, g, cover[g] * F);
+      (bd.outAvg ??= {})[tables.goods.rows[g].id] = F;
+      if (fa) fa[at(world, bd.state, g)] += F;
+    }
+  }
+}
+
+/**
  * normalOut(bd, id, made) -> the building's normal weekly output of good id (the 13-week average of what it added to its
  * shelf) BEFORE this week, and moves the average toward `made` (a new building starts at its first week's output).
  */
@@ -573,51 +591,29 @@ export function postSells(ctx, book, s, g) {
 
 /**
  * plotSell(ctx, book, b, g): a plot (P4-labour s.6.1) realises made = plotYield x capacity x yield x mods into held
- * stock; the plot families eat their planned share (households.setBudgets: sc.eat; takeHeld, flows.used, acct.eaten).
- * Owner decision 16 Dec 2026 (rule 3, reference subsistence): plot output never reaches the market; nothing is
- * offered, and whatever is left in the plot's hands (the surplus, and any stock an older save held) spoils
- * (flows.used and flows.spoiled, acct.spoiled). Goods are conserved: made = eaten + spoiled.
+ * stock and offers its whole shelf like any seller (Raymond 18 Dec 2026, Victoria 3's subsistence buildings with our
+ * stockpiles): unsold grain stays on the shelf, its ask falling as the shelf grows, and spoils at the good's rate
+ * (stocks.spoil). The families buy their food on the market; the dues share of the grain's proceeds is the Gentry's (settlePlot).
  */
 function plotSell(ctx, book, b, g) {
   const { world, tables } = ctx;
   const bd = world.buildings[b], i = at(world, bd.state, g);
   if (g !== households.plotGood(tables)) { cottageSell(ctx, book, b, g); return; }
-  const made = households.plotMade(world, tables, bd);
-  // DEPEASANTING s.5: dues (a share of the product) are offered as grain at the state price; the families (1 - dues)
-  // eat their plan and the rest spoils as before (rule 3). Goods are conserved: made = eaten + spoiled + offered
-  const dues = ctx.scratch.hh?.dues?.[bd.state] ?? 0;
-  let offer = 0;
+  const made = Math.max(0, households.plotMade(world, tables, bd));
   if (made > 0) {
     stocks.addHeld(world, tables, bd, g, made);
     world.flows.made[i] += made;
     bd.acct.made += made;
-    const net = made * (1 - dues);
-    let eaten = Math.min(net, ctx.scratch.hh?.eat?.[bd.state] ?? 0);
-    if (net - eaten <= 1e-9 * made) eaten = net;        // Σ of the groups' shares: no float crumbs left to spoil
-    if (eaten > 0) {
-      stocks.takeHeld(world, tables, bd, g, eaten);
-      world.flows.used[i] += eaten;
-      bd.acct.eaten += eaten;
-    }
-    offer = Math.min(made * dues, stocks.heldOf(tables, bd, g));
   }
-  const left = stocks.heldOf(tables, bd, g) - offer;
-  if (left > 0) {
-    stocks.takeHeld(world, tables, bd, g, left);
-    world.flows.used[i] += left;
-    world.flows.spoiled[i] += left;
-    bd.acct.spoiled = (bd.acct.spoiled ?? 0) + left;
-  }
-  // the plot's shelf is this week's dues and it cannot keep goods: it is a seller whose shelf is at its normal cover, so it
-  // asks the normal price (a shelf of one week of output would ask c* ^ (1/eta) times that and never sell beside full shelves)
-  const F = offer / coverOf(tables)[g];
-  if (offer > 0) book.addSellAt(HOLDER.BUILDING, b, offer, -1, F);
+  const held = stocks.heldOf(tables, bd, g);
+  const F = normalOut(bd, tables.goods.rows[g].id, made);
+  if (held > 0) book.addSellAt(HOLDER.BUILDING, b, held, -1, F);
 }
 
 /**
  * cottageSell(ctx, book, b, g): the plot's second output (DEPEASANTING s.4): homespun fabric made by the free peasant
  * workers in spare time from their own flax and wool (no inputs), offered at the state price; the buyers pay and the
- * cash goes to the peasants (settlePlot). Unsold fabric stays on the plot's shelf and is offered again next week, its ask
+ * cash goes to the plot families (settlePlot). Unsold fabric stays on the plot's shelf and is offered again next week, its ask
  * falling as the shelf grows: the same stock rule as every seller (Raymond 18 Dec 2026).
  */
 function cottageSell(ctx, book, b, g) {
@@ -755,9 +751,12 @@ export function noteSale(ctx, b, idx, isService, got, revenue) {
   bd.acct.sold += got;
   bd.acct.revenue += revenue;
   if (isService) return;
-  if (bd.plot) {                                     // plot sales: dues grain (Gentry) or cottage fabric (peasants), paid out by settlePlot
-    if (idx === households.plotGood(tables)) bd.acct.revDues = (bd.acct.revDues ?? 0) + revenue;
-    else bd.acct.revFab = (bd.acct.revFab ?? 0) + revenue;
+  if (bd.plot) {                                     // plot sales, paid out by settlePlot: grain (dues share to the Gentry, the rest to the families), homespun (families)
+    if (idx === households.plotGood(tables)) {
+      const dues = ctx.scratch.hh?.dues?.[bd.state] ?? 0;
+      bd.acct.revDues = (bd.acct.revDues ?? 0) + revenue * dues;
+      bd.acct.revFood = (bd.acct.revFood ?? 0) + revenue * (1 - dues);
+    } else bd.acct.revFab = (bd.acct.revFab ?? 0) + revenue;
     return;
   }
   const P = prep(ctx);
@@ -933,31 +932,38 @@ function settleShares(ctx, b, S, Rs, monthEnd, upDiv, upCover) {
 }
 
 /**
- * settlePlot(ctx, b): every week, no buffer (P4-labour s.6.1, P10 s.8.3). Owner rule 3 (16 Dec 2026): a subsistence
- * plot sells nothing, so its revenue is 0; owner decision (a) of 16 Dec 2026: family plots owe no dues (land tax
- * only). The rule only pays out cash an older save's plot still holds: HOUSEHOLDS[s, g] by each group's plot share
- * (plain pay, not income); without plot workers, all to the Cottagers.
+ * settlePlot(ctx, b): every week, no buffer (P4-labour s.6.1, P10 s.8.3; Victoria 3's subsistence buildings with our
+ * stockpiles, Raymond 18 Dec 2026). The plot pays out all its sales: the dues share of its grain proceeds to the Gentry
+ * (DEPEASANTING s.5), the families' grain and the homespun to the plot groups by plot share, as income (taxed like any
+ * income). Each plot worker then gets subsistence income (plots.subsistOf), new money (money.issueSubsistence), income but
+ * untaxed (V3). labour.plotRev[s] = the families' sales per plot worker (read next week by plotWage). Without plot
+ * workers, everything to the Cottagers; cash an older save's plot still holds goes out by plot share.
  */
 function settlePlot(ctx, b) {
   const { world, tables } = ctx;
   const bd = world.buildings[b], a = bd.acct, s = bd.state;
   a.profit = a.revenue;
   const co = households.cottagersOf(tables);
-  if (!(bd.cash > 0) || co < 0) return;
-  const nP = households.nProfOf(world), LP = labourParams(tables);
-  // DEPEASANTING: the dues grain's proceeds go to the aristocrat group (Gentry) of the state, the cottage fabric's to the
-  // peasant group (counted as its income); buyers paid, so money is conserved
-  if (a.revDues > 0 && LP.ge >= 0) pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * nP + LP.ge, Math.min(a.revDues, bd.cash));
-  if (a.revFab > 0 && bd.cash > 0) {
-    const x = Math.min(a.revFab, bd.cash);
-    pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * nP + co, x);
-    world.households.incomeAcc[s * nP + co] += x;
-    HOOKS.noteIncome(world, INCOME.LOWER, s, x);
-  }
-  if (!(bd.cash > 0)) return;
-  const sh = households.plotShares(world, tables, LP, s, ctx.scratch.lab?.coOwn?.[s] ?? 0);
+  if (co < 0) return;
+  const nP = households.nProfOf(world), LP = labourParams(tables), H = world.households, L = world.labour;
+  if (a.revDues > 0 && LP.ge >= 0 && bd.cash > 0) pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * nP + LP.ge, Math.min(a.revDues, bd.cash));
+  const coOwn = ctx.scratch.lab?.coOwn?.[s] ?? 0;
+  const sh = households.plotShares(world, tables, LP, s, coOwn), Pw = plotWorkers(world, tables, s, coOwn);
   let last = -1, tot = 0;
   for (let p = 0; p < nP; p++) if (sh[p] > 0) { last = p; tot += sh[p]; }
+  const fam = Math.min(Math.max(0, bd.cash), Math.max(0, (a.revFood ?? 0) + (a.revFab ?? 0)));
+  const si = Pw > 0 ? subsistOf(world, tables, s) : 0, n = world.states.nation[s];
+  const toGroup = (p, part) => {
+    const g = s * nP + p;
+    const x = p === last || last < 0 ? Math.min(fam * part, bd.cash) : fam * part;
+    if (x > 0) { pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, g, x); H.incomeAcc[g] += x; HOOKS.noteIncome(world, INCOME.LOWER, s, x); }
+    const y = si * Pw * part;
+    if (y > 0) { issueSubsistence(world, n, HOLDER.HOUSEHOLDS, g, y); H.incomeAcc[g] += y; a.subsist += y; }
+  };
+  if (last < 0) toGroup(co, 1);
+  else for (let p = 0; p < nP; p++) if (sh[p] > 0) toGroup(p, sh[p] / tot);
+  if (L?.plotRev && Pw > 0) L.plotRev[s] = fam / Pw;
+  if (!(bd.cash > 0)) return;
   if (last < 0) { pay(world, HOLDER.BUILDING, b, HOLDER.HOUSEHOLDS, s * nP + co, bd.cash); return; }
   const cash = bd.cash;
   for (let p = 0; p < nP; p++) {

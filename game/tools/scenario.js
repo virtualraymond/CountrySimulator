@@ -972,6 +972,8 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
   const acc = { made: new Float64Array(nCells), used: new Float64Array(nCells), spoiled: new Float64Array(nCells),
     shippedIn: new Float64Array(nCells), shippedOut: new Float64Array(nCells) };
   let pursesMade = 0;                               // overseas purses created at the end of week 0 (not money made)
+  let subsistMade = 0;                              // subsistence income: new money (money.issueSubsistence), in gold
+  const subsistN = new Float64Array(nN);            // the same per nation, own currency
   const pursesAtStart = !!sim.world.continent?.overseas; // P8-start: a frozen start creates them in createWorld
   const rows = [];
   const weeks = spec.years * 52;
@@ -997,6 +999,8 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
       const f = sim.world.flows[k]; if (f) for (let i = 0; i < nCells; i++) acc[k][i] += f[i];
     }
     if (w === 0 && !pursesAtStart && sim.world.continent?.overseas) for (const p of sim.world.continent.overseas.normalPurse) pursesMade += p;
+    const si = sim.world.flows.subsist;
+    if (si) for (let n = 0; n < nN; n++) { subsistN[n] += si[n]; subsistMade += si[n] * (sim.world.nations.par ? sim.world.nations.par[n] : 1); }
     if (finance) {
       const ops = sim.world.flows.bankOp, cr = sim.world.flows.bankCross, F = run.fin;
       for (let n = 0; n < nN; n++) {
@@ -1029,7 +1033,7 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
   const ms = performance.now() - t0;
   if (p1) for (const [k, v] of Object.entries(p1.summary())) run.hist.set(`metric.${k}`, { end: v });
 
-  // ledger summary: per good over all states: start + made - used + injected = end; money: start + injected = end
+  // ledger summary: per good over all states: start + made - used + injected = end; money: start + injected + subsistence income = end
   const nG = sim.world.dims.nGoods, nS = sim.world.dims.nStates;
   const svcGood = new Set(listServices(tables).map((s) => s.good).filter((g) => g >= 0));
   const goods = [];
@@ -1048,15 +1052,15 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
     goods.push(row);
   }
   const endMoney = moneyTotal(sim.world);
-  const led = { goods, worstCell, money: { start: startMoney, injected: run.inj.money, purses: pursesMade, end: endMoney,
-    rel: Math.abs(startMoney + run.inj.money + pursesMade - endMoney) / Math.max(1, Math.abs(endMoney)) } };
+  const led = { goods, worstCell, money: { start: startMoney, injected: run.inj.money, purses: pursesMade, subsist: subsistMade, end: endMoney,
+    rel: Math.abs(startMoney + run.inj.money + pursesMade + subsistMade - endMoney) / Math.max(1, Math.abs(endMoney)) } };
   if (finance) {
     // Phase 3: money is not fixed. Per nation (own currency): start + created - destroyed + cross in - cross out +
     // injected = end; world gold: start + made (mines, timeline, finds) + injected (set-up) + overseas purses = end.
     const endCash = nationCash(sim.world), F = run.fin;
     led.nations = tables.nations.rows.map((r, n) => {
-      const want = startCash[n] + F.created[n] - F.destroyed[n] + F.crossIn[n] - F.crossOut[n] + F.injected[n];
-      return { id: r.id, start: startCash[n], created: F.created[n], destroyed: F.destroyed[n], crossIn: F.crossIn[n],
+      const want = startCash[n] + F.created[n] - F.destroyed[n] + F.crossIn[n] - F.crossOut[n] + F.injected[n] + subsistN[n];
+      return { id: r.id, start: startCash[n], created: F.created[n], subsist: subsistN[n], destroyed: F.destroyed[n], crossIn: F.crossIn[n],
         crossOut: F.crossOut[n], injected: F.injected[n], end: endCash[n], rel: Math.abs(want - endCash[n]) / Math.max(1, Math.abs(endCash[n])) };
     });
     const gEnd = goldOf(sim.world), gWant = startGold + F.goldMade + F.goldInjected + pursesMade;

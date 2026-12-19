@@ -10,6 +10,7 @@ import * as P from '../core/production.js';
 import * as LM from '../core/labour/market.js';
 import * as HH from '../core/households.js';
 import * as people from '../core/people.js';
+import { subsistOf, plotWorkers } from '../core/labour/plots.js';
 import { labourParams, plotYieldOf, KEEP, WF } from '../core/labour/params.js';
 import { labourGroupsCheck } from '../core/labour/checks.js';
 
@@ -150,7 +151,7 @@ test('wealth levels (P10 s.7): basket by level, level steps with hysteresis, spe
   near(top.lam, 4); near(top.spend, C1[3] + 20); near(top.Qh[2], 0.5 * WF + 20 / 40);
 });
 
-test('plots (s.6, owner rule 3 of 16 Dec 2026: subsistence): made, eaten, the rest spoils, nothing sold, no dues; tier and wage in kind', () => {
+test('plots (s.6; Victoria 3 subsistence buildings with our stockpiles, Raymond 18 Dec 2026): made onto the shelf and sold; sales and subsistence income paid to the families; no dues', () => {
   const s0 = sim(), { world } = s0, H = world.households, a2 = S('t5_a2');
   H.heads[gi(a2, 'cottagers')] = 100;
   H.cash[gi(a2, 'cottagers')] = 1000; H.cash[gi(a2, 'farmhands')] -= 1000;
@@ -160,14 +161,18 @@ test('plots (s.6, owner rule 3 of 16 Dec 2026: subsistence): made, eaten, the re
   runWeek(s0);
   const bd = world.buildings[plot];
   near(bd.acct.made, 0.8 * W0 / 10 * 100);
-  assert.ok(bd.acct.eaten > 0 && bd.acct.eaten < bd.acct.made);
-  near(bd.acct.eaten + bd.acct.spoiled, bd.acct.made);               // goods: eaten or spoiled, never offered
-  assert.equal(bd.acct.revenue, 0); assert.equal(bd.cash, 0);       // no sale, so no dues and no money
-  // the Cottagers' plot income is the food they ate, at the local price 10, per Cottager worker (100 su)
-  near(world.labour.wage[gi(a2, 'cottagers')], bd.acct.eaten * 10 / 100);
-  near(world.labour.plotWage[a2], bd.acct.eaten * 10 / 100);         // the job-switch bar: the food eaten (no dues here) at the staple price, per plot worker; spoiled grain is no income (Raymond, 18 Dec 2026)
-  assert.equal(H.tier[a2], 0);                                       // r = eaten value per worker / Farmhand wage < 0.9
-  void m0;                                                          // overseas purses add money here (finance off)
+  // a new seller: its first shelf is one week of output, under its normal cover, so it asks above the normal price and
+  // its shelf grows until it sells (no start shelf here: the plot had no workers when the world was made)
+  for (let k = 0; k < 12 && !(bd.acct.revenue > 0); k++) runWeek(s0);
+  assert.ok(bd.acct.revenue > 0 && !(bd.acct.revDues > 0));          // sold; no dues under Commercialized Agriculture
+  assert.equal(bd.cash, 0);                                          // everything paid out to the families
+  const Pw = plotWorkers(world, s0.tables, a2, 0);
+  near(bd.acct.subsist, subsistOf(world, s0.tables, a2) * Pw);       // subsistence income, new money, per plot worker
+  near(world.flows.subsist[0], bd.acct.subsist + world.buildings.filter((b) => b.plot && b !== bd && world.states.nation[b.state] === 0).reduce((x, b) => x + (b.acct.subsist ?? 0), 0));
+  const rev1 = world.labour.plotRev[a2];
+  runWeek(s0);
+  near(world.labour.plotWage[a2], rev1 + subsistOf(world, s0.tables, a2));   // the job-switch bar: last week's sales per plot worker + subsistence income
+  void m0;
 });
 
 test('people façade: hhPayIn / hhPayOut split by basis, capped by cash, money conserved; stateSums', () => {
