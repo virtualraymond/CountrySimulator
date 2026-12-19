@@ -294,7 +294,7 @@ export function beginWeek(ctx) {
     a.made = 0; a.sold = 0; a.mainSold = 0; a.revenue = 0; a.wages = 0; a.inputs = 0; a.profit = 0;
     a.madeVal = 0;   // this week's output at the expected price (investors' sell-through: revenue ÷ madeVal)
     a.eaten = 0;   // P4-labour: plot food eaten by the Cottagers
-    if (bd.plot) { a.revDues = 0; a.revFood = 0; a.revFab = 0; a.madeF = 0; a.subsist = 0; }   // plot sales: dues / families' grain, homespun; subsistence income
+    if (bd.plot) { a.revDues = 0; a.revFood = 0; a.revFab = 0; a.soldFab = 0; a.madeF = 0; a.subsist = 0; }   // plot sales: dues / families' grain, homespun; subsistence income
     a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
     if (bd.plot) a.spoiled = 0;                  // subsistence plot (owner rule 3, 16 Dec 2026): surplus spoiled this week
   }
@@ -761,7 +761,7 @@ export function noteSale(ctx, b, idx, isService, got, revenue) {
       const dues = ctx.scratch.hh?.dues?.[bd.state] ?? 0;
       bd.acct.revDues = (bd.acct.revDues ?? 0) + revenue * dues;
       bd.acct.revFood = (bd.acct.revFood ?? 0) + revenue * (1 - dues);
-    } else bd.acct.revFab = (bd.acct.revFab ?? 0) + revenue;
+    } else { bd.acct.revFab = (bd.acct.revFab ?? 0) + revenue; bd.acct.soldFab = (bd.acct.soldFab ?? 0) + got; }
     return;
   }
   const P = prep(ctx);

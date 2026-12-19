@@ -6,7 +6,7 @@
 // Methods, steps, buildings and laws are read from their tables (their `needs` / `unlockTechs`); the rest is in MANUAL below.
 //
 //   node tools/techs-grants.js            rewrite grants, unlocks and unlockIds in data/tables/techs.json
-//   node tools/techs-grants.js --check    print the techs that unlock nothing and write nothing
+//   node tools/techs-grants.js --check    print the techs that unlock nothing, write nothing, exit 1 when techs.json differs from the derived one
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -109,8 +109,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const missing = apply(tables);
   if (missing.length) console.log(`unlock nothing: ${missing.join(' ')}`);
   console.log(`${tables.techs.rows.length} techs`);
-  if (!process.argv.includes('--check')) {
-    const t = tables.techs;
-    fs.writeFileSync(T('techs.json'), `{\n  "table": "techs",\n  "schemaVersion": ${t.schemaVersion},\n  "generatedFrom": ${JSON.stringify(t.generatedFrom)},\n  "rows": [\n${fmt(t.rows)}\n  ]\n}\n`.replace(/\n/g, '\r\n'));
-  }
+  const t = tables.techs;
+  const text = `{\n  "table": "techs",\n  "schemaVersion": ${t.schemaVersion},\n  "generatedFrom": ${JSON.stringify(t.generatedFrom)},\n  "rows": [\n${fmt(t.rows)}\n  ]\n}\n`.replace(/\n/g, '\r\n');
+  if (process.argv.includes('--check')) {
+    // a techs.json that differs from the derived grants was edited by hand: fail (tests/generated-tables.test.js)
+    if (fs.readFileSync(T('techs.json'), 'utf8') !== text) { console.error('STALE techs.json: differs from the derived grants; rerun tools/techs-grants.js'); process.exitCode = 1; }
+  } else fs.writeFileSync(T('techs.json'), text);
 }

@@ -1,7 +1,7 @@
 // Read-only full yearly log: runs the real start for N years and writes one JSON line a year with everything the
 // balancing questions keep asking for, so they are answered from the file instead of a new run.
 //   node tools/full-log.mjs <gameDirFileUrl> <years> <outFile.jsonl> [--raw=k] [--rich]
-// A line: { year, totals, wages, types: { <building type>: {...} }, goods: { <good>: {...} }, services, sites }.
+// A line: { year, totals, wages, types: { <building type>: {...} }, goods: { <good>: {...} }, services, sites, homespun: { made, sold, revenue } (the plots' cottage fabric, a year's sum) }.
 //   types:  buildings, levels (capacity), built, jobs (at full staff), filled, pausedEmpty (empty jobs in a building in a
 //           hiring pause), lowMarginEmpty (empty jobs, margin under 15%, no pause), margin (mean, clamped -2..1), losing
 //           (share of staffed buildings), and year sums: made, sold, revenue, wages, inputs, layoffs, rises, falls.
@@ -27,6 +27,7 @@ const w = sim.world, nS = w.dims.nStates, nG = w.dims.nGoods, nK = w.services.ba
 const goodId = (i) => tables.goods.rows[i].id, r2 = (x) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
 const profs = tables.professions.rows.map((p) => p.id);
 let Y = {}, B = {}, weeks = 0;                       // year sums per type; buyers per good per type
+let H0 = { made: 0, sold: 0, revenue: 0 };                // homespun: the plots' cottage fabric (plots are not in `types`)
 const typ = (t) => (Y[t] ??= { made: 0, sold: 0, revenue: 0, wages: 0, inputs: 0, layoffs: 0, rises: 0, falls: 0, floors: 0 });
 const byId = new Map();
 function week() {
@@ -38,7 +39,8 @@ function week() {
     if (x.kind === 'fire') y.layoffs++; else if (x.act === 'rise') y.rises++; else if (x.act === 'fall') y.falls++; else if (x.act === 'floor') y.floors++;
   }
   for (const bd of w.buildings) {
-    if (bd.plot || bd.closed || !(bd.capacity > 0)) continue;
+    if (bd.plot) { H0.made += bd.acct.madeF ?? 0; H0.sold += bd.acct.soldFab ?? 0; H0.revenue += bd.acct.revFab ?? 0; continue; }
+    if (bd.closed || !(bd.capacity > 0)) continue;
     const y = typ(bd.type), a = bd.acct;
     y.made += a.made; y.sold += a.sold; y.revenue += a.revenue; y.wages += a.wages; y.inputs += a.inputs;
     const lines = LM.linesOf(tables, LP, bd); let f = 0, e = 0;
@@ -77,11 +79,11 @@ function snapshot() {
       freightShort: rs.filter((r) => fillMin(r) < 0.9).length, losingRoutes: rs.filter((r) => (r.margin ?? 0) < 0).length, freightUnit: r2(rs.length ? fu / rs.length : null), buyers }; }
   const services = {}; for (let k = 0; k < nK; k++) { let sup = 0, dem = 0, rel = 0, n = 0, shortStates = 0; for (let s = 0; s < nS; s++) { const i = s * nK + k; sup += w.services.supply[i]; dem += w.services.demand[i]; if (w.services.demand[i] > w.services.supply[i] * 1.1 + 1e-6) shortStates++; const b = w.services.base?.[i]; if (b > 0) { rel += w.services.price[i] / b; n++; } } services[tables.services?.rows?.[k]?.id ?? k] = { made: r2(sup), wanted: r2(dem), price: r2(n ? rel / n : null), shortStates }; }
   const sites = {}; for (const st of w.sites ?? []) { if (!st || st.done) continue; const t = st.type ?? st.building ?? st.spec?.type ?? 'site'; const x = (sites[t] ??= { open: 0, foreclosed: 0 }); x.open++; if (st.foreclosed) x.foreclosed++; }
-  const line = { year: 1836 + w.week / 52, totals: { people: r2(heads), peasants: r2(peasants), employed: r2(emp), onPlots: r2(plot), gdp: r2(gdp), laborerSoL: r2(solHa / (haN || 1)) }, wages, types, goods, services, sites };
+  const line = { year: 1836 + w.week / 52, totals: { people: r2(heads), peasants: r2(peasants), employed: r2(emp), onPlots: r2(plot), gdp: r2(gdp), laborerSoL: r2(solHa / (haN || 1)) }, wages, types, goods, services, sites, homespun: { made: r2(H0.made), sold: r2(H0.sold), revenue: r2(H0.revenue) } };
   fs.appendFileSync(outFile, JSON.stringify(line) + '\n');
   const c = types.construction ?? {}, ib = goods.iron?.buyers ?? {};
   console.log(`${line.year} people ${line.totals.people} peasants ${line.totals.peasants} employed ${line.totals.employed} gdp ${line.totals.gdp} | construction levels ${c.levels} jobs ${c.filled}/${c.jobs} | iron made ${goods.iron?.made} wanted ${goods.iron?.wanted}, by: ${Object.entries(ib).map(([t, z]) => t + ' ' + z[0]).join(', ')}`);
-  Y = {}; B = {}; weeks = 0;
+  H0 = { made: 0, sold: 0, revenue: 0 }; Y = {}; B = {}; weeks = 0;
 }
 fs.writeFileSync(outFile, '');
 snapshot();

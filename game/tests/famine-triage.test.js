@@ -59,36 +59,34 @@ test('P: poor wage earners (no job, no savings): the card says their money cover
   // accepted and the cause named, not that the lever alone moved fed.
 });
 
-test('A2: a foreign route drains the staple -> Ban export first; the route is blocked and fed recovers', async () => {
-  const X = await boot(), { w, t, g, nG } = X;
+test('A2: a foreign route drains the staple -> Ban export first; the route is blocked and its flow stops', async () => {
+  // 19 Dec 2026: a route ships only its source's spare goods (traders.js spareGoods; Victoria 3 exports surplus), and the planner
+  // rewrites every route's flow each week, so a drain cannot be held in place from outside and cannot starve its source in a few
+  // weeks. The harness sets the route's flow and the source's fill after the week, which is what the triage reads; the ban's own
+  // effect (the planner stops the flow) is then checked on the live trade stage.
+  const X = await boot(), { w, t, g, nG, nP } = X;
   await X.weeks(8);   // routes exist from week 4
   const proto = w.trade.routes.find((r) => w.states.nation[r.src] === 0 && r.dst >= 0 && w.states.nation[r.dst] !== 0 && r.flow > 0);
   assert.ok(proto, 'the world has a route from a state of the player to a foreign state');
   const s = proto.src, sid = t.states.rows[s].id, F = Math.max(w.markets.supply[s * nG + g], w.markets.demand[s * nG + g]) * 4;
-  // a persistent staple export from s to the foreign state (the traders' own flow decays, so the harness keeps it up every week)
-  // 18 Dec 2026: a state-to-state route's flow is planned from its smoothed shipments (`avg`) and the price gap, not from a
-  // pinned flow, and it buys only below the destination's expected price less freight; so the harness also holds the
-  // destination's price at 4x base (a real drain needs a dearer buyer) and keeps the smoothed shipments at F.
-  const pin = () => {
-    w.markets.pe[proto.dst * nG + g] = w.markets.price[proto.dst * nG + g] = 4 * w.markets.base[proto.dst * nG + g];
+  const drain = () => {
     let r = w.trade.routes.find((x) => x.key === 'drain');
     if (!r) { r = { ...proto, fill: [...proto.fill], key: 'drain', good: g, waiting: 0, order: 0, unpaid: 0, bought: 0 }; w.trade.routes.push(r); }
-    r.kept = 1; r.flow = F; r.target = F; r.avg = F; r.age = 10;
+    r.kept = 1; r.flow = F; r.target = F; r.avg = F; r.shipped = F; r.age = 10;
+    w.markets.hhFill[s * nG + g] = 0.5;
+    for (let p = 0; p < nP; p++) { const k = s * nP + p; if (w.households.heads[k] > 0) { w.households.foodFill[k] = 0.5; if (w.households.fE) w.households.fE[k] = 0.5; } }
   };
-  let x = null;
-  for (let k = 0; k < 8 && !x; k++) { pin(); await X.weeks(1); const y = await X.triOf(sid); if (y && y.code === 'A2' && y.fed < 0.8) x = y; }
-  assert.ok(x, 'the triage names A2 within 8 weeks of the drain');
-  const fed0 = X.fed(s);
+  await X.weeks(1); drain();
+  const x = await X.triOf(sid);
+  assert.ok(x && x.code === 'A2', `the triage names A2 (${x?.code})`);
   assert.match(x.text, /Grain a week leaves .+ for .+; [\d.]+ a week short/);
   assert.equal(x.best.kind, 'export_ban'); assert.equal(x.best.cmd.kind, 'override');
   assert.deepEqual(x.best.cmd.args, { kind: 'export_ban', state: sid, good: 'grain', weeks: 26 });
   assert.ok(x.best.side.includes('farm income'), 'the side effect is named');
   await X.send(x.best);
-  for (let k = 0; k < 4; k++) { pin(); await X.weeks(1); }
+  await X.weeks(1);
   const dr = w.trade.routes.find((r) => r.key === 'drain');
-  assert.equal(dr.blocked, 'export_ban'); assert.equal(dr.flow, 0, 'the drain stops');
-  const fed1 = X.fed(s);
-  assert.ok(fed1 > fed0 && fed1 > 0.9, `fed rose ${fed0.toFixed(2)} -> ${fed1.toFixed(2)}`);
+  assert.equal(dr.blocked, 'export_ban'); assert.equal(dr.flow, 0, 'the ban stops the drain');
 });
 
 test('A1a: too few farm levels -> Build K here when there is room; elsewhere (named) when there is none', async () => {

@@ -11,7 +11,7 @@ import { landOf, cottageOf, cottageRate, cottageStart, moveFamilies, freePeasant
 import { freeArable, arableUsed, plotLevelStaff } from '../core/map/land.js';
 import { recipeOf } from '../core/production.js';
 import { landReformOf } from '../core/labour/landReform.js';
-import { workers } from '../core/labour/market.js';
+import { workers, needs, match, linesOf, joblessOf } from '../core/labour/market.js';
 import { makeBuilding } from '../core/state.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -124,29 +124,35 @@ test('dues (s.5): the dues share of the plot\'s grain proceeds to the Gentry; th
 });
 
 test('hire from the pool (s.2, s.3): a building paying >= 1.1 x peasant income takes peasant workers, whole families move', async () => {
-  // against the same world without the works: with 20M peasants a state, births, deaths and plot settling move the peasant
-  // count by more than one works' hires, so the check is the difference the works makes, not the peasants' own change
-  const run = async (withWorks) => {
-    const { sim, world, tables, LP, s } = await game();
-    const H = world.households, nP = LP.nP;
-    let bd = null;
-    if (withWorks) {
-      // a large new works: its requests exceed the jobless, so the pool is the candidate
-      const type = 'garment';
-      bd = makeBuilding(tables, { id: 'pool_test', type, state: s, capacity: 2000 });
-      world.buildings.push(bd);
-    }
-    let heads = 0;
+  // match() on a state with no jobless: every hire must come from the peasant pool (a full week's sim recomputes the plot income
+  // above a new works' wage and hires from the jobless instead, so the old check was noise); the control pays under 1.1 x plot income
+  const run = async (wage) => {
+    const { world, tables, LP, s } = await game();
+    const H = world.households, nP = LP.nP, L = world.labour;
+    const bd = makeBuilding(tables, { id: 'pool_test', type: 'garment', state: s, capacity: 2000 });
+    world.buildings.push(bd);
+    const b = world.buildings.length - 1, ctx = { world, tables, scratch: {}, date: { weekOfMonth: 0 }, reason() {}, alert() {}, week: 0 };
+    needs(ctx);
+    const e = ctx.scratch.emp;
+    for (let l = 0; l < e.full[b].length; l++) e.req[b][l] = e.full[b][l];
+    bd.emp = new Array(e.full[b].length).fill(0); bd.wage = wage; L.plotWage[s] = 0.1;
+    const lines = linesOf(tables, LP, bd);
+    let jobless = 0, heads = 0;
+    for (const x of lines) jobless += joblessOf(world, LP, s, x.p);
     for (let p = 0; p < nP; p++) heads += H.heads[s * nP + p];
-    for (let k = 0; k < 4; k++) { world.labour.plotWage[s] = 0.1; runWeek(sim, { ledger: createLedger() }); }   // peasants' income is low next to any wage
-    let after = 0;
+    const co = H.heads[s * nP + LP.co];
+    match(ctx);
+    let hired = 0, after = 0;
+    for (const g of e.got[b]) hired += g;
     for (let p = 0; p < nP; p++) after += H.heads[s * nP + p];
-    return { co: H.heads[s * nP + LP.co], heads, after, staff: bd ? (bd.emp ?? []).reduce((a, x) => a + x, 0) : 0 };
+    return { jobless, hired, dCo: co - H.heads[s * nP + LP.co], heads, after };
   };
-  const off = await run(false), on = await run(true);
-  assert.ok(on.staff > 0, 'the works hired');
-  assert.ok(on.co < off.co, `peasant heads moved into a wage profession (${on.co} with the works, ${off.co} without)`);
-  assert.ok(on.after <= on.heads * 1.01 && on.after >= on.heads * 0.99, 'the state keeps its people (the month-end births aside)');
+  const pays = await run(50), low = await run(0.02);
+  assert.equal(pays.jobless, 0, 'the state has no jobless: the hires cannot come from them');
+  assert.ok(pays.hired > 0 && pays.dCo > 0, `the works hired ${pays.hired}; peasant heads fell ${pays.dCo}`);
+  assert.ok(pays.dCo > pays.hired * 0.9, `whole families move: ${pays.dCo} heads left for ${pays.hired} hired`);
+  near(pays.after, pays.heads, 1e-9);
+  assert.equal(low.dCo, 0, 'a works paying under 1.1 x the plot income takes no peasants');
 });
 
 test('moveFamilies (s.3): workers move with their dependants at the group ratio, cash with the heads, money conserved', async () => {

@@ -3,7 +3,7 @@
 // production-method groups, options, recipes, staff and tech gates; design/production-methods-tech.md, buildings-construction.md).
 //
 //   node tools/methods-gen.js            write both tables
-//   node tools/methods-gen.js --check    build in memory, print each building's options, recipes, staff and automation break-evens, write nothing
+//   node tools/methods-gen.js --check    build in memory, print each building's options, recipes, staff and automation break-evens, write nothing; exit 1 when a table differs from the build
 //
 // Reads Victoria 3 through tools/v3-pms.mjs (the Steam folder, read-only) and the spec of tools/methods-spec.js (which V3 building each of
 // ours is, our techs for V3's, the laws we have). Per building:
@@ -354,13 +354,14 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
 const fmt = (rows) => rows.map((r) => `    ${JSON.stringify(r)}`).join(',\n');
 /** a legacy-priced quantity list (the construction power steps' per-output fuel) at equal value in today's prices */
 const atEqualValue = (list, price) => (list ?? []).map((x) => ({ ...x, qty: r3(x.qty * (LEGACY_PRICE[x.good] ?? price[x.good]) / price[x.good]) }));
-export function write(out) {
+export function write(out, dry = false) {
   const price = Object.fromEntries(read('data/tables/goods.json').rows.map((g) => [g.id, g.basePrice ?? 0]));
   const construction = CONSTRUCTION_STEPS.map((r) => (r.delta.perOutput ? { ...r, delta: { ...r.delta, perOutput: atEqualValue(r.delta.perOutput, price) } } : r));
   const mt = `{\n  "table": "methods",\n  "schemaVersion": 1,\n  "generatedFrom": "tools/methods-gen.js (Victoria 3 production methods via tools/v3-pms.mjs; buildings V3 lacks: tools/methods-prev.json)",\n  "rows": [\n${fmt(out.methods)}\n  ]\n}\n`;
   const st = `{\n  "table": "methodsteps",\n  "schemaVersion": 1,\n  "generatedFrom": "tools/methods-gen.js",\n  "rows": [\n${fmt([...out.steps, ...COTTAGE, ...construction])}\n  ]\n}\n`;
-  fs.writeFileSync(path.join(ROOT, 'data/tables/methods.json'), mt.replace(/\n/g, '\r\n'));
-  fs.writeFileSync(path.join(ROOT, 'data/tables/methodsteps.json'), st.replace(/\n/g, '\r\n'));
+  const files = [['data/tables/methods.json', mt.replace(/\n/g, '\r\n')], ['data/tables/methodsteps.json', st.replace(/\n/g, '\r\n')]];
+  if (!dry) for (const [f, text] of files) fs.writeFileSync(path.join(ROOT, f), text);
+  return files;
 }
 
 // Subsistence farming (peasant plots; no building row; core/labour/plots.js cottageOf reads this row): the cottage-industry secondary
@@ -396,5 +397,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const out = build();
   for (const l of out.report) console.log(l);
   for (const s of out.skipped) console.log(`SKIP ${s.building} ${s.pm}: ${s.why}`);
-  if (!process.argv.includes('--check')) { write(out); console.log(`wrote ${out.methods.length} methods and ${out.steps.length + COTTAGE.length} steps`); }
+  if (process.argv.includes('--check')) {
+    // a table that differs from what the generator builds was edited by hand: fail (tests/generated-tables.test.js)
+    const stale = write(out, true).filter(([f, text]) => fs.readFileSync(path.join(ROOT, f), 'utf8') !== text).map(([f]) => f);
+    if (stale.length) { console.error(`STALE ${stale.join(' ')}: differs from the generator; change tools/methods-gen.js and rerun it`); process.exitCode = 1; }
+  } else { write(out); console.log(`wrote ${out.methods.length} methods and ${out.steps.length + COTTAGE.length} steps`); }
 }
