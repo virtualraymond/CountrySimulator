@@ -58,13 +58,13 @@ export function isPublic(tables, bd) {
   return i !== undefined && typesOf(tables).pub[i] === 1;
 }
 
-/** inFactorOf(bd) -> the P1 input factor of the last week: the lowest fill share of the recipe inputs (1 with none). */
+/** inFactorOf(bd) -> Victoria 3's shortage penalty on a public building's service: 0.5 + 0.5 x the lowest share of its recipe
+ *  inputs (inFill) and of this week's materials order (runFill) that arrived; 1 with none missing (production.js MIN_THROUGHPUT:
+ *  a shortage costs at most half, markets-trade.md). Pricing audit, Raymond 19 Dec 2026: materials now bought, so shortages bite. */
 export function inFactorOf(bd) {
-  const f = bd.inFill;
-  if (!f || !f.length) return 1;
   let m = 1;
-  for (const x of f) if (typeof x === 'number' && x < m) m = x;
-  return Math.max(0, m);
+  for (const f of [bd.inFill, bd.runFill]) if (f) for (const x of f) if (typeof x === 'number' && x < m) m = x;
+  return m >= 1 ? 1 : 0.5 + 0.5 * Math.max(0, m);
 }
 
 /** effOf(world, tables, b) -> effective levels of building index b (0 for a non-public building). */

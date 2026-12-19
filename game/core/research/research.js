@@ -18,6 +18,7 @@ import { techId } from '../pm.js';
 import { NLG, L as LG } from '../politics/consts.js';
 import { fx as principleFx } from '../politics/principles.js';
 import { schoolsLevel } from '../progress/schools.js';
+import { inFactorOf } from '../progress/public.js';
 import { QUEUE } from './consts.js';
 
 export const AHEAD = 0.25;            // defines/00_defines.txt NTechnology TECH_AHEAD_OF_TIME_PENALTY_FACTOR = 0.25: per unknown tech of an earlier era in the branch, x eras apart
@@ -145,8 +146,9 @@ export function rateOf(world, tables, n) {
     if (sn[bd.state] !== n) continue;
     const ty = tables.buildings?.index?.get(bd.type) ?? -1;
     if (ty < 0) continue;
-    if (ty === tr.uniType) uni += bd.capacity * people.staffFill(world, b) * uniRP * fundK;
-    else if (ty === tr.labType) lab += bd.capacity * people.staffFill(world, b) * LAB_RP;
+    // x the shortage penalty of their paper, glass and furniture (progress/public.js inFactorOf; pricing audit, 19 Dec 2026)
+    if (ty === tr.uniType) uni += bd.capacity * people.staffFill(world, b) * inFactorOf(bd) * uniRP * fundK;
+    else if (ty === tr.labType) lab += bd.capacity * people.staffFill(world, b) * inFactorOf(bd) * LAB_RP;
   }
   const raw = BASE_RP + uni + lab;
   const produced = raw * (patentsOf(world, n) === PATENTS.STRONG ? PAT_STRONG_RP : 1);
