@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { levelsOf } from '../core/state.js';
-import { solOf, famineFactor, lsRatio } from '../core/people.js';
+import { solOf, lsRatio } from '../core/people.js';
 import { P10 } from '../core/labour/params.js';
 import { POP } from '../core/pop/params.js';
 import { INVEST, sizeOf, placeHold, shrinkToCash, minSizeOf, startSite } from '../core/finance/investment.js';
@@ -24,20 +24,27 @@ test('s2: one weekly rate for all land laws', () => {
 
 // a minimal world for the standard-of-living rules
 const mock = (wl, fE, famine = 0) => ({
-  households: { wl: Uint8Array.of(wl), fE: Float64Array.of(fE), heads: Float64Array.of(1), realSpend: Float64Array.of(10) },
+  households: { cash: Float64Array.of(0), wl: Uint8Array.of(wl), fE: Float64Array.of(fE), heads: Float64Array.of(1), realSpend: Float64Array.of(10) },
   pop: { on: true, famine: Uint8Array.of(famine), E: Float64Array.of(10) },
   dims: { nStates: 1 },
 });
 
+// These two historical case names identify the regressions we guard against.
+// A food shortfall used to subtract wealth and then scale real spending again.
 test('s4: sol = wl - 10 (1 - fE), clamped, phi = sol / wl scales lsr', () => {
-  near(solOf(mock(15, 1), 0), 15);
-  near(solOf(mock(15, 0.8), 0), 13);
-  near(solOf(mock(3, 0.5), 0), 0);                     // clamped at 0
-  near(solOf(mock(20, 0.9, 1), 0), 19);                // no famine cap (Victoria 3 has none): hunger acts through fE alone
-  assert.equal(famineFactor(mock(15, 1), 0), 1);
-  near(famineFactor(mock(15, 0.8), 0), 13 / 15);
-  assert.equal(famineFactor(mock(0, 0.5), 0), 1);
-  near(famineFactor(mock(20, 0.9, 1), 0), 19 / 20);
+  for (const [wl, fed, famine] of [[15, 1, 0], [15, 0.8, 0], [3, 0.5, 0], [20, 0.9, 1], [0, 0.5, 0]]) {
+    const w = mock(wl, fed, famine);
+    near(solOf(w, 0), wl);
+    near(lsRatio(w, 0, 0), 1);
+    w.households.realSpend[0] = 7;
+    near(lsRatio(w, 0, 0), 0.7);
+  }
+});
+
+test('s4: food security does not subtract wealth a second time', () => {
+  for (const fed of [1, 0.8, 0.4, 0.2, 0]) near(solOf(mock(3, fed), 0), 3);
+  near(solOf({ ...mock(15, 0.8), health: { solAdd: [1] } }, 0), 16);
+  near(solOf({ ...mock(99, 0.8), health: { solAdd: [1] } }, 0), 99);
 });
 
 test('s4: weekly fed share moves 25% toward the fill; the standard falls with it', async () => {
@@ -49,7 +56,7 @@ test('s4: weekly fed share moves 25% toward the fill; the standard falls with it
   runWeek(sim);
   for (let g = 0; g < H.fE.length; g++) {
     assert.ok(H.fE[g] >= 0 && H.fE[g] <= 1 + 1e-12);
-    assert.ok(solOf(sim.world, g) <= H.wl[g] + 1e-12);
+    near(solOf(sim.world, g), Math.min(99, H.wl[g] + (sim.world.health?.solAdd?.[g] ?? 0)));
   }
   assert.equal(P10.FE_RATE, 0.25);
 });

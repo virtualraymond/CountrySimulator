@@ -157,7 +157,7 @@ function copy(a) {
   return undefined;
 }
 const f64 = (n) => new Float64Array(n);
-/** solArray(w, H) -> the standard of living per group (people.solOf: wl lowered by hunger, V3WAY s.4); undefined without wl. */
+/** solArray(w, H) -> the standard of living per group (people.solOf: wealth plus Health System effects); undefined without wl. */
 function solArray(w, H) {
   if (!H?.wl) return undefined;
   const a = f64(H.wl.length);
@@ -638,6 +638,7 @@ function reserved(arrays, sim) {
     put(arrays, key, copy(pol?.[key]));
   put(arrays, 'voice', copy(pol?.clout)); put(arrays, 'lean', copy(pol?.lean));   // lean: nation x profession x interest, % (yearly, s.5.1)
   put(arrays, 'mood', copy(pol?.mood)); put(arrays, 'law', copy(pol?.law));
+  put(arrays, 'policeRelief', copy(pol?.policeRelief));
   put(arrays, 'unrest', copy(pol?.unrest)); put(arrays, 'relations', copy(w.diplo?.rel));
   put(arrays, 'loyal', copy(pol?.loyal)); put(arrays, 'ruling', copy(pol?.ruling));   // loyal: state loyalist share; ruling: nation -> group leading the government
   // Radicals and Loyalists screen: radG / loyG radical and loyalist share of each group (state x profession); gainR / gainL

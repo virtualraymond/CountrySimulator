@@ -42,7 +42,7 @@ export function skillIssues(id,a,b) {
   } else if(normal(a)!==normal(b)) issues.push('Skills differ '+id);
   return [...new Set(issues)];
 }
-const diagnostics=['observe','compare','explain','stress','convergence','forecast-audit','invariants','v3-reference'];
+const diagnostics=['inspect','observe','compare','explain','stress','convergence','forecast-audit','invariants','v3-reference'];
 export function exampleIssues(id,text) {
   const issues=[];
   for(const [,name,rest] of text.matchAll(/node tools\/([\w-]+)\.mjs\b([^\x60\n]*)/g)) {

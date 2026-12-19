@@ -236,6 +236,36 @@ export function socialSecurityRowHtml(m) {
     title: hover || 'Victoria 3 Social Security institution', pv: pvSlot('socialSecurity'), detail });
 }
 
+export function colonialRowHtml() {
+  return v3Row({ key:'sp:colonial', name:'Colonial Affairs', val:'Disabled',
+    sub:'Aurelith has no colonial territories or settlement projects. No Bureaucracy is charged.' });
+}
+
+export function securityRowHtml(m,id) {
+  const S = m.get(id), police = id === 'police';
+  const name = police ? 'Police' : 'Home Affairs';
+  const law = (police ? ['No Police','Local Police','Dedicated Police Force','Militarized Police Force']
+    : ['No Home Affairs','National Guard','Secret Police','Guaranteed Liberties'])[S.law];
+  const mk = level => !S.max || level < S.min || level > S.max ? null : cmdAttrs({cmd:'set_'+id,args:{level},slot:id});
+  const ctl = stepHtml({ down:mk(S.level-1), up:mk(S.level+1), text:S.max ? S.level+' of '+S.max : 'none',
+    title:S.max ? 'Changing investment commits Bureaucracy immediately. Service size follows over time.' : 'Choose a law to enable this institution.' });
+  const f = S.effects, p = x => fmtPct(x,1);
+  const lines = police ? [`Turmoil penalties −${p(f.turmoil)}`] : [`Revolution progress −${p(f.revolution)}`];
+  if (police && S.law === 1) lines.push('Landowner strength +'+p(f.landowners));
+  if (police && S.law >= 2 || !police && S.law === 3) lines.push('Movement radicals −'+p(.05*S.effective));
+  if (police && S.law === 3) lines.push('Armed Forces strength +'+p(f.armed), 'Mortality +'+p(f.mortality)+' per point of turmoil');
+  if (!police && S.law === 3) lines.push('Movement loyalists +'+p(f.loyalists));
+  if (!police && f.activism) lines.push('Activism −'+p(f.activism), 'Officer strength '+(f.officers>0?'+':'')+p(f.officers));
+  if (!police && f.petty) lines.push('Petty Bourgeoisie strength +'+p(f.petty),'Flood and drought losses −'+p(f.harvest));
+  const cost = x => x.toLocaleString('en',{maximumFractionDigits:1})+' Bureaucracy';
+  const detail = !S.max ? '' : [...lines, ...(S.size < 1 ? ['An active law guarantees level 1 effects while size grows.'] : []),'Per level '+cost(S.cost), S.weeks ? S.weeks+' weeks to target' : 'At target',
+    ...S.research, ...(police && S.law === 1 ? ['Dedicated or Militarized Police allow two more levels.'] : [])]
+    .map(x=>`<div class="dl">${esc(x)}</div>`).join('');
+  return v3Row({ key:'sp:'+id, name:icon(police ? 'shield' : 'flag',{size:14})+' '+esc(name), mid:ctl, pv:pvSlot(id), detail,
+    sub:esc(S.max ? law+' · Size '+S.size.toFixed(2)+' · '+lines[0] : law+' in force. Change the law to invest.'),
+    val:S.max ? esc(cost(S.level*S.cost)) : '', title:S.max ? lines.join('\n') : law });
+}
+
 /**
  * bureaucracyRowHtml(m) -> the Bureaucracy panel (core/politics/bureaucracy.js, Victoria 3 country_bureaucracy): produced, used, balance, what the
  * balance does now, a hover whose lines add up, and a button to build Government offices in the capital (state_build, as the construction screen).
@@ -243,16 +273,16 @@ export function socialSecurityRowHtml(m) {
 export function bureaucracyRowHtml(m) {
   const B = m.get('bureaucracy');
   if (!B) return '';
-  const f = (x) => (Math.round(x * 10) / 10).toLocaleString('en'), label = { base: 'Base', government_offices: 'Government offices (staffed levels x 10)', states: 'States', schools: 'Schools institution', health: 'Health System institution', workplace: 'Workplace Safety institution', social_security: 'Social Security institution', treasury_buildings: 'Treasury-owned building levels' };
+  const f = (x) => (Math.round(x * 10) / 10).toLocaleString('en'), label = { base: 'Base', government_offices: 'Government offices (effective levels × method rate)', states: 'States', police: 'Police', home_affairs: 'Home Affairs', schools: 'Schools institution', health: 'Health System institution', workplace: 'Workplace Safety institution', social_security: 'Social Security institution', treasury_buildings: 'Treasury-owned building levels' };
   const lines = (arr, sign) => arr.map((l) => `${label[l.factor] ?? l.factor}: ${sign}${f(l.value)}`);
   const hover = ['Produced', ...lines(B.producedLines, '+'), `= ${f(B.produced)}`, 'Used', ...lines(B.usedLines, ''), `= ${f(B.used)}`, `Balance ${f(B.balance)}`].join('\n');
   const eff = B.d > 0 ? `Short: ${fmtPct(B.d, 0)} extra waste on taxes and government dividends` : B.s > 0 ? `Surplus: state construction +${fmtPct(B.effects.constructionMult, 1)}` : 'Balanced: no waste, no construction bonus';
   const cap = m.tables?.nations?.rows?.[m.me]?.capital;
-  const build = cap ? v3Btn({ cmd: 'state_build', args: { state: cap, type: 'government_offices', size: 1 }, label: '+ Offices', slot: 'bur-build', title: 'One more level in the capital: +10 Bureaucracy once it is staffed (an Examined civil service makes it +14)' }) : '';
+  const build = cap ? v3Btn({ cmd: 'state_build', args: { state: cap, type: 'government_offices', size: 1 }, label: '+ Offices', slot: 'bur-build', title: 'Build in the capital. A fully staffed and supplied level provides 10, 50, 65 or 100 Bureaucracy depending on its method.' }) : '';
   const detail = `<div class="dl"><b>Produced</b></div>${lines(B.producedLines, '+').map((x) => `<div class="dl">${esc(x)}</div>`).join('')}`
     + `<div class="dl"><b>Used</b></div>${lines(B.usedLines, '').map((x) => `<div class="dl">${esc(x)}</div>`).join('')}`
     + `<div class="dl">${esc(eff)}</div>`;
-  return v3Row({ key: 'sp:bureaucracy', name: `${icon('book', { size: 14 })} Bureaucracy`, sub: `${esc(f(B.produced))} produced, ${esc(f(B.used))} used. ${esc(eff)}`, mid: build,
+  return v3Row({ key: 'sp:bureaucracy', name: `${icon('book', { size: 14 })} Bureaucracy`, sub: `${esc(f(B.produced))} produced, ${esc(f(B.used))} used. ${B.elected ? 'Elected Bureaucrats reduce institution costs by 15%. ' : ''}${esc(eff)}`, mid: build,
     val: `<span title="${esc(hover)}">${B.balance >= 0 ? '+' : ''}${esc(f(B.balance))}</span>`, title: hover, pv: pvSlot('bur-build'), detail });
 }
 

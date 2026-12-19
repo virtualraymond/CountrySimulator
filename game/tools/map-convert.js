@@ -100,6 +100,7 @@ export function openingLaws(id, techs) {
     tariff: protectedTrade ? 'tariff.protectionist_25' : 'tariff.moderate_10',
     banking: id === 'rosrosmark' ? 'banking.no_banking' : 'banking.chartered_banks',
     working_hours: 'working_hours.long_hours', combination: 'combination.unions_banned',
+    policing: 'policing.no_police', internal_security: 'internal_security.no_home_affairs',
     poor_relief: 'poor_relief.none', health_system: 'health_system.none',
     land_reform: tenant ? 'land_reform.tenant_farmers' : 'land_reform.serfdom',
     immigration: id === 'rosrosmark' ? 'immigration.closed' : 'immigration.passports_and_quotas',

@@ -1,3 +1,4 @@
+import { securityEffects } from './security.js';
 import { relevant } from '../politics/elections.js';
 // Political movements (Victoria 3 common/political_movements, common/defines NPolitics): people who back an ideology
 // organise into a movement per nation; it has Support, Activism (V3 "radicalism"), an effect on law enactment, on the
@@ -301,6 +302,8 @@ export function activismTarget(ctx, pin, n, m) {
     else if (x.kind === 'turmoil') v = x.k * nationUnrest(world, pin, n) / 100;                  // country_turmoil x 0.5 (turmoil = radical share)
     if (v) lines.push({ factor: x.kind === 'turmoil' ? 'turmoil' : x.label ?? x.kind, value: v });
   }
+  const relief = securityEffects(world,n).activism;
+  if (relief) lines.push({factor:'home_affairs', value:-relief});
   const total = lines.reduce((a, l) => a + l.value, 0);
   return { value: clamp(total, 0, 1), total, lines };
 }
@@ -333,7 +336,7 @@ export function runMovements(ctx, pin) {
         for (const m of M.list) {
           if (m.nation !== n || stanceOf(tables, m.type, lg, cur) - stanceOf(tables, m.type, lg, seen) <= 0) continue;
           for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) for (let p = 0; p < nP; p++) {
-            const g = s * nP + p; change(s,g,MOV.LOYALISTS_ON_APPROVED*m.share[g],true);   // MOVEMENT_LOYALISTS_ON_APPROVED_ENACTMENT
+            const g = s * nP + p; change(s,g,MOV.LOYALISTS_ON_APPROVED*(1+securityEffects(world,n).loyalists)*m.share[g],true);   // MOVEMENT_LOYALISTS_ON_APPROVED_ENACTMENT
           }
         }
       }
@@ -431,7 +434,7 @@ export function runMovements(ctx, pin) {
         m.activism = Math.max(m.activism, MOV.LAW_FLOOR);                                          // MOVEMENT_MIN_RADICALISM_FOR_LAW_ENACTMENT_IMPACT
       }
       if (m.activism > MOV.RADICALS_FROM) {
-        const f = MOV.RADICALS_MIN + (MOV.RADICALS_MAX - MOV.RADICALS_MIN) * (m.activism - MOV.RADICALS_FROM) / (1 - MOV.RADICALS_FROM);   // MOVEMENT_MONTHLY_RADICALS_SCALING_MIN..MAX
+        const f = (1-securityEffects(world,n).radicals) * (MOV.RADICALS_MIN + (MOV.RADICALS_MAX - MOV.RADICALS_MIN) * (m.activism - MOV.RADICALS_FROM) / (1 - MOV.RADICALS_FROM));   // MOVEMENT_MONTHLY_RADICALS_SCALING_MIN..MAX
         for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) for (let p = 0; p < nP; p++) {
           const g = s * nP + p; change(s,g,f*m.share[g],false);
         }

@@ -1,3 +1,4 @@
+import { syncSecurity } from './security.js';
 // Laws (specs/P5-politics.md s.4, Reconcile R8 / R12 / R25): the law table index, start laws, mirrors, gates,
 // enactment, the Planned buy-out, land-reform compensation and the law effects this package consumes itself (lawFx).
 // Also the small record helpers every politics module uses (memories, timed records).
@@ -209,6 +210,7 @@ export function lawOpen(ctx, people, n, lg, step) {
   const row = lawRow(info, lg, step);
   if (row < 0) return { ok: false, code: 'unknown_law' };
   if (!gates.lawOpen(world, tables, n, info.ids[row])) return { ok: false, code: 'gate' };
+  if (lg === L.INTERNAL_SECURITY && step === 3 && world.nations.press[n] < 2) return { ok: false, code: 'gate' };
   if (lg === L.EDUCATION && step === 0 && principleFx(world, n, 'noSchools') > 0) return { ok: false, code: 'bloc_schools' };   // Advanced research: V3 country_disallow_law_no_schools_bool
   return { ok: true, code: null };
 }
@@ -235,6 +237,8 @@ export function enact(ctx, n, lg, step, how, because = []) {
   refreshGovernment(world,tables,n);
   if (lg < 4) writeP13(world, n, lg, step);
   else writeMirror(world, n, lg, step);
+  if (lg === L.POLICING || lg === L.INTERNAL_SECURITY)
+    syncSecurity(world,tables,n,lg === L.POLICING ? 'police' : 'home_affairs');
   P.since[i] = week;
   if (old !== step) lawMethods(ctx, n);   // a law that forbids or allows a production method (V3 disallowing_laws)
   const row = lawRow(info, lg, step);

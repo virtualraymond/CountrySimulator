@@ -1,3 +1,4 @@
+import { SECURITY, investSecurity } from '../politics/security.js';
 // Command handlers (ARCHITECTURE.md s.4): { kind, nation, args, seq } -> (ctx, cmd). Commands set orders, laws
 // and modifiers; they never move goods or money themselves (that happens in the stages, under the ledger).
 // A bad command never throws: it becomes an alert 'command-rejected' with a short code.
@@ -83,6 +84,12 @@ export const COMMANDS = {
     const why = setWorkplace(ctx, n, cmd.args?.level);
     if (why) reject(ctx, cmd, why);
   },
+
+  ...Object.fromEntries(Object.keys(SECURITY).map(id => ['set_' + id, (ctx, cmd) => {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const why = investSecurity(ctx,n,id,cmd.args?.level);
+    if (why) reject(ctx,cmd,why);
+  }])),
 
   /** set_health { level }: the Health System institution's investment level: 0 under No Health System, else 1..the tech cap (progress/health.js). */
   set_health(ctx, cmd) {

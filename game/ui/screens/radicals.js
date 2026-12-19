@@ -100,7 +100,7 @@ export function radicalsModel(tables, snap, statik, me) {
     for (const k of SRC_L) m.srcL[k] += sm.srcL[k];
     m.people += h; m.rad += r; m.loy += l;
     const share = h > 0 ? r / h : 0, turmoil = Number.isFinite(A.unrest?.[s]) ? A.unrest[s] : 100 * share;
-    m.states.push({ s, id: sRow(s)?.id ?? String(s), name: sRow(s)?.name ?? String(s), people: h, rad: r, loy: l, share, lshare: h > 0 ? l / h : 0, turmoil, step: turmoilStep(turmoil) });
+    m.states.push({ s, id: sRow(s)?.id ?? String(s), name: sRow(s)?.name ?? String(s), people: h, rad: r, loy: l, share, lshare: h > 0 ? l / h : 0, turmoil, relief:A.policeRelief?.[s], step: turmoilStep(turmoil) });
   }
   m.neutral = Math.max(0, m.people - m.rad - m.loy);
   m.dRad = Object.values(m.srcR).reduce((a, b) => a + b, 0);
@@ -205,7 +205,7 @@ function causesHtml(m, st) {
     return vpRow(st, { id: `l:${k}`, ic: c.icon, name: esc(c.word), tip: c.help, cols: [`<b class="${tone(v, false)}">${esc(signed(v))}</b>`], more: `<div class="vp-kv">${esc(c.help)}</div><div class="vp-acts">${(c.acts?.() ?? []).join('')}</div>` });
   }).join('') : vpEmpty('No change among loyalists last month.');
   const hot = m.states.filter((x) => x.step > 0).sort((a, b) => b.turmoil - a.turmoil);
-  const hotHtml = hot.length ? hot.map((x) => `<div class="vp-kv rl-hot">${turmoilChip(x.turmoil, x.id)}${stateLink(x.id, x.name, { tab: 'overview' })}${turmoilEffectsHtml(x.turmoil)}</div>`).join('')
+  const hotHtml = hot.length ? hot.map((x) => `<div class="vp-kv rl-hot">${turmoilChip(x.turmoil, x.id, x.relief)}${stateLink(x.id, x.name, { tab: 'overview' })}${turmoilEffectsHtml(x.turmoil,x.relief)}</div>`).join('')
     : vpEmpty(`${icon('check')}No state is in turmoil (radicals under ${TURMOIL_FROM}% everywhere).`);
   return politicsHtml(m) + vpSec(st, 'whyR', 'Radicals last month', 'unrest', `<b class="${tone(m.dRad, true)}">${esc(signed(m.dRad))}</b>`, bodyR, 'What turned people radical last month, and what calmed them. Open a cause for its lever.')
     + vpSec(st, 'whyL', 'Loyalists last month', 'crown', `<b class="${tone(m.dLoy, false)}">${esc(signed(m.dLoy))}</b>`, bodyL)
@@ -218,7 +218,7 @@ function groupTable(rows, scope, st, { ic, label, link }) {
     cols: [`<span class="${x.share >= TURMOIL_FROM / 100 ? 'tn-neg' : ''}">${esc(kHeads(x.rad))}</span>`, esc(pct(x.share)), esc(kHeads(x.loy))],
     more: `<div class="vp-kv">${bar(x.share, x.lshare)}</div><div class="vp-kv"><span class="k">People</span>${esc(kHeads(x.people))}</div>`
       + `<div class="vp-kv"><span class="k">Radicals</span>${esc(kHeads(x.rad))} (${esc(pct(x.share))})</div><div class="vp-kv"><span class="k">Loyalists</span>${esc(kHeads(x.loy))} (${esc(pct(x.lshare))})</div>`
-      + (x.step ? `<div class="vp-kv">${turmoilChip(x.turmoil, x.id)}${turmoilEffectsHtml(x.turmoil)}</div>` : '')
+      + (x.step ? `<div class="vp-kv">${turmoilChip(x.turmoil, x.id, x.relief)}${turmoilEffectsHtml(x.turmoil,x.relief)}</div>` : '')
       + (x.more ?? '') })).join('');
   return vpStrip(scope, [{ key: 'name', label, num: false }, { key: 'rad', label: 'Radicals' }, { key: 'share', label: 'Share', tip: 'Radicals as a share of these people' }, { key: 'loy', label: 'Loyalists' }], st) + body;
 }

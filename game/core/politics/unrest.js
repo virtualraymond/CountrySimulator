@@ -88,9 +88,10 @@ export function turmoilLevel(u) { let k = 0; for (const c of UNREST.CROSS) if (u
 /** setTurmoilFx(P, s): turmoilTax / buildMult / pullMult of state s from its turmoil. */
 export function setTurmoilFx(P, s) {
   const k = turmoilLevel(P.unrest[s]);
-  P.turmoilTax[s] = k ? UNREST.TAX[k - 1] : 1;
-  P.buildMult[s] = k ? UNREST.BUILD[k - 1] : 1;
-  P.pullMult[s] = k ? UNREST.PULL[k - 1] : 1;
+  const reduce = x => x + (1-x) * (P.policeRelief?.[s] ?? 0);
+  P.turmoilTax[s] = k ? reduce(UNREST.TAX[k - 1]) : 1;
+  P.buildMult[s] = k ? reduce(UNREST.BUILD[k - 1]) : 1;
+  P.pullMult[s] = k ? reduce(UNREST.PULL[k - 1]) : 1;
 }
 
 /** hungerRule(f) -> { rate, cap } for a fed share f, or null from 0.4 up. Linear between the rows of UNREST.HUNGER. */

@@ -138,7 +138,8 @@ export function pmEffect(tables, mix, id, group) {
     for (const y of ys ?? []) m.set(y[key], (m.get(y[key]) ?? 0) - y.qty * f);
     return [...m].filter(([, q]) => Math.abs(q) > 0.0005).map(([g, q]) => ({ [key === 'good' ? 'good' : 'prof']: g, qty: q }));
   };
-  return { inputs: diff(a.inputs, z?.inputs, 'good', wk * k), outputs: diff(a.outputs, z?.outputs, 'good', wk * k), staff: diff(a.staff, z?.staff, 'profession', k) };
+  const bureaucracy = group === 'technique' && p.type === 'government_offices' ? currentMethod(tables,p.type,p.technique)?.bureaucracy : 0;
+  return { ...(bureaucracy ? { bureaucracy } : {}), inputs: diff(a.inputs, z?.inputs, 'good', wk * k), outputs: diff(a.outputs, z?.outputs, 'good', wk * k), staff: diff(a.staff, z?.staff, 'profession', k) };
 }
 
 /** pmsOf(tables, type, mix, known, state) -> [{ group, label, id, name, icon, none, fresh: [{ id, name, needsText }] }]. */

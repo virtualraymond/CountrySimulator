@@ -1,7 +1,8 @@
+import { securityEffects } from './security.js';
 // Interests (specs/P5-politics.md s.5): leanings, clout, stances (calculated wants, leaders, stance mods), approval,
 // moods and their outputs, top demands, leaders and temperament. Pure reads of the world except world.politics.
 
-import { G, LG_IDS, NG, NLG, L, MILL, SQ, DV, LG, GR, REF, V3TYPE, V3STRATA, V3_FARM, WAGE_TARGET, PARTS, CLOUT, APPROVAL, TAX_STANCE,
+import { G, LG_IDS, NG, NLG, L, MILL, SQ, DV, AF, PB, LG, GR, REF, V3TYPE, V3STRATA, V3_FARM, WAGE_TARGET, PARTS, CLOUT, APPROVAL, TAX_STANCE,
   BUDGET_STANCE, PHASE_APPROVAL, PHASE, MOOD, UNREST, LEADER, LEADER_SHIFT, LEADER_NAMES, clamp, CLS, GOV_LAW } from './consts.js';
 import { lawInfo, lawRow, lawOpen, classMap } from './laws.js';
 import * as gates from '../research/gates.js';
@@ -179,6 +180,10 @@ export function computeClout(ctx,pin) {
     if (land < 2) boost(start+SQ,land ? 'Tenant Farmers' : 'Serfdom',.25);
     const monarchy = ctx.tables.nations.rows[n]?.governance === 'monarchy';
     // V3 Health System institution_modifier interest_group_ig_<devout | petty_bourgeoisie>_pol_str_mult 0.1 a level (progress/health.js)
+    const sec = securityEffects(world,n);
+    if (sec.landowners) boost(start+SQ,'Local Police',sec.landowners);
+    if (sec.armed) boost(start+AF,'Militarized Police',sec.armed);
+    if (sec.petty) boost(start+PB,'National Guard',sec.petty);
     const hc = cloutAdd(world,n);
     if (hc) boost(start+hc.group,'Health System',hc.value);
     // V3 laws/00_church_and_state.txt interest_group_ig_devout_pol_str_mult: State Religion +0.3, Freedom of Conscience +0.15, State Atheism -0.5
@@ -208,11 +213,12 @@ export function computeClout(ctx,pin) {
         'Electoral confidence':extra, Bureaucracy: office, Education: education, 'Free Speech': press, Homesteading: farm,
         'Zero floor': adjusted-(base+extra+office+education+press+farm),
         Capital: s === capital ? adjusted*.25 : 0,
+        'Internal Security': id === 'officers' ? adjusted*sec.officers : 0,
         Autocracy: fr === 0 && (id === 'gentry' || id === 'officers') ? adjusted*.5 : 0,
         Monarchy: monarchy && id === 'gentry' ? adjusted*.25 : 0,
         'Command Economy': id === 'bureaucrats' && P.law[n*NLG+L.ECONOMIC_SYSTEM] === 3 ? adjusted*.25 : 0,
       };
-      const power = adjusted+effects.Capital+effects.Autocracy+effects.Monarchy+effects['Command Economy'];
+      const power = adjusted+effects['Internal Security']+effects.Capital+effects.Autocracy+effects.Monarchy+effects['Command Economy'];
       const vote = fr === 2 || (fr === 1 && level >= 20) ? 50*(1-.5*loss) : 0;
       for (let g=0;g<NG;g++) {
         const k = start+g, members = h*scratch.localSupport[i*NG+g];

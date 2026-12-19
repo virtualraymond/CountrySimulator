@@ -1,4 +1,4 @@
-// The Bureaucracy and Church and State law groups (Victoria 3 laws/00_bureaucracy.txt, 00_church_and_state.txt): 19 groups, the
+// The Bureaucracy and Church and State law groups (Victoria 3 laws/00_bureaucracy.txt, 00_church_and_state.txt): 21 groups, the
 // start steps, the restride of an old save, stances from V3 ideologies, the staff gating of Government offices and Universities
 // through method steps' forbiddenBy, and the political strength and authority adds.
 import test from 'node:test';
@@ -23,8 +23,9 @@ const ACA = 'university.university_academia';
 const BU = ['hereditary_bureaucrats', 'military_bureaucrats', 'appointed_bureaucrats', 'elected_bureaucrats'];
 const CS = ['state_religion', 'freedom_of_conscience', 'total_separation', 'state_atheism'];
 
+// Keep the historical test ID. The current totals include security laws and technologies.
 test('two groups after Health System: 19 groups, steps in V3 order, start Appointed and Freedom of Conscience', () => {
-  assert.equal(NLG, 19); assert.equal(NLG, LG_IDS.length);
+  assert.equal(NLG, 21); assert.equal(NLG, LG_IDS.length);
   assert.equal(LG_IDS[17], 'bureaucracy'); assert.equal(LG_IDS[18], 'church_and_state');
   assert.equal(L.BUREAUCRACY, 17); assert.equal(L.CHURCH_AND_STATE, 18);
   assert.equal(MIRROR[17], 'bureaucracy'); assert.equal(MIRROR[18], 'churchState');
@@ -62,7 +63,7 @@ test('an old save (17 groups, layout 4) is restrided: laws keep their place, the
   const keep = P.law.slice();
   P.law = law; P.since = since; P.window = win; P.lawLayout = 4;
   assert.deepEqual(remapLaws19Dec(w), ['politics.law']);
-  assert.equal(P.lawLayout, 5); assert.equal(P.law.length, nN * NLG); assert.equal(P.since.length, nN * NLG);
+  assert.equal(P.lawLayout, 6); assert.equal(P.law.length, nN * NLG); assert.equal(P.since.length, nN * NLG);
   for (let n = 0; n < nN; n++) {
     for (let lg = 0; lg < old; lg++) { assert.equal(P.law[n * NLG + lg], keep[n * NLG + lg]); assert.equal(P.since[n * NLG + lg], 3 + lg); }
     assert.equal(P.law[n * NLG + 17], 2); assert.equal(P.law[n * NLG + 18], 1); assert.equal(P.since[n * NLG + 17], 0);

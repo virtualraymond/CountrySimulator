@@ -797,6 +797,8 @@ export function restoreVisit(v) { if (v?.tabId && tabById(v.tabId)) { tabId = ta
 
 // Politics uses the same order feedback, expandable rows and weekly details as Budget.
 const services = [
+  ['police', 'policing', m => budget.securityRowHtml(m,'police')],
+  ['home_affairs', 'internal_security', m => budget.securityRowHtml(m,'home_affairs')],
   ['schools', 'education', budget.schoolsRowHtml],
   ['health', 'health_system', budget.healthRowHtml],
   ['workplace', 'working_hours', budget.workplaceRowHtml],
@@ -815,7 +817,7 @@ export const institutions = {
         : `<div class="inst-locked">${row(m)}${openBtn('laws', { group }, 'Review law', 'laws')}</div>`;
     }).join('');
     return cardHtml('Bureaucracy', 'scroll', budget.bureaucracyRowHtml(m), 'v3b')
-      + cardHtml('Institutions', 'book', rows, 'v3b');
+      + cardHtml('Institutions', 'book', rows + budget.colonialRowHtml(), 'v3b');
   },
 };
 let inPolitics = false;

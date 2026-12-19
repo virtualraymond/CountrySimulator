@@ -70,9 +70,9 @@ test('old saves: Public housing (removed 19 Dec 2026) goes to Rent controls; law
   P.law[15] = 3; P.law[16 + 15] = 1;
   const world = { dims: { nNations: nN }, politics: P, nations: { housing: Int8Array.from([3, 1]) } };
   assert.deepEqual(remapLaws19Dec(world), ['politics.law']);
-  assert.equal(P.law[15], 2); assert.equal(P.law[19 + 15], 1); assert.deepEqual([...world.nations.housing], [2, 1]);   // restrided to 19 groups (Health System, Bureaucracy, Church and State)
-  assert.equal(P.law.length, nN * 19); assert.equal(P.law[16], 0); assert.equal(P.law[19 + 16], 0); assert.equal(P.law[17], 2); assert.equal(P.law[18], 1);
+  assert.equal(P.law[15], 2); assert.equal(P.law[21 + 15], 1); assert.deepEqual([...world.nations.housing], [2, 1]);   // restrided to 21 groups (Health System, Bureaucracy, Church and State)
+  assert.equal(P.law.length, nN * 21); assert.equal(P.law[16], 0); assert.equal(P.law[21 + 16], 0); assert.equal(P.law[17], 2); assert.equal(P.law[18], 1);
   assert.equal(P.campaign[0].target, 2); assert.equal(P.stanceMods[0].step, 54); assert.deepEqual([...P.demand], [54, 3]);
-  assert.equal(P.calc.length, nN * 2 * 55); assert.equal(P.lawLayout, 5);   // appended rows are padded later (padLawRows)
+  assert.equal(P.calc.length, nN * 2 * 55); assert.equal(P.lawLayout, 6);   // appended rows are padded later (padLawRows)
   assert.deepEqual(remapLaws19Dec(world), []);
 });

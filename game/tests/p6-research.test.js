@@ -21,12 +21,13 @@ const T5 = Object.freeze({ ...t5.tables, techs: Object.freeze({ table: 'techs', 
 const T = (id) => T5.techs.index.get(id);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
+// Keep the historical test ID. The current totals include security laws and technologies.
 test('tree: 141 techs (11 V3 political-thought techs and Enclosure added, Academia is S-ED4, 19 Dec 2026), totals per decade and 1,487,500 in all (S-LB3 and P-31 retired 19 Dec 2026; P-16 P-19 P-21 P-27 P-32 P-47 retired, no cost, 18 Dec 2026; P-28 P-37 T-04 retired 19 Dec 2026) (S-AD8 moved from 1888 tier VI to 1866 tier IV, 18 Dec 2026; P-35 retired 18 Dec 2026, tier II, no cost; V3 era costs 10,000 / 12,500 / 15,000, 18 Dec 2026; no cost modifiers since TECH-REWORK)', () => {
   const tr = treeOf(full.tables);
-  assert.equal(tr.nT, 141);
+  assert.equal(tr.nT, 145);
   const { total, byDecade } = treeTotals(full.tables);
-  assert.equal(total, 1487500);
-  assert.deepEqual(byDecade, { 1836: 240000, 1846: 230000, 1856: 220000, 1866: 287500, 1876: 225000, 1888: 285000 });
+  assert.equal(total, 1535000);
+  assert.deepEqual(byDecade, { 1836: 260000, 1846: 230000, 1856: 220000, 1866: 300000, 1876: 225000, 1888: 300000 });
   assert.deepEqual(tr.warnings, []);
   const P33 = full.tables.techs.index.get('P-33');
   assert.deepEqual([...tr.expTypes[P33]], [full.tables.buildings.index.get('farm')]);

@@ -37,7 +37,7 @@ export const id = 'laws';
 export const LG_GLYPH = Object.freeze({
   economic_system: '⚙', tariff: '🛃', monetary_standard: '🪙', banking: '🏦', working_hours: '⏱', combination: '✊',
   poor_relief: '🍲', land_reform: '🌾', immigration: '🧳', education: '📖', press: '📰', public_spending: '🏗',
-  factory_smoke: '🏭', franchise: '🗳', patents: '💡', housing: '🏠', health_system: '⚕', bureaucracy: '🗂', church_and_state: '⛪',
+  factory_smoke: '🏭', franchise: '🗳', patents: '💡', housing: '🏠', health_system: '⚕', bureaucracy: '🗂', church_and_state: '⛪', policing: '⚖', internal_security: '🛡',
 });
 /** Interest glyphs (interest_groups ids), drawn in the Interest's own colour (--ig-<id>). */
 export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', exchange: '🏦', leagues: '✊', grange: '🌾', reform_clubs: '📢',
@@ -45,9 +45,9 @@ export const IG_GLYPH = Object.freeze({ millmasters: '🏭', squires: '🐎', ex
 
 /** The three category columns of the laws grid (law group ids) with their banner art. */
 export const LAW_COLUMNS = Object.freeze([
-  { id: 'state', name: 'Power Structure', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration', 'bureaucracy', 'church_and_state'] },
+  { id: 'state', name: 'Power Structure', banner: 'bn-parliament', groups: ['franchise', 'press', 'public_spending', 'immigration', 'bureaucracy', 'church_and_state', 'internal_security'] },
   { id: 'economy', name: 'Economy', banner: 'bn-bank', groups: ['economic_system', 'tariff', 'monetary_standard', 'banking', 'patents', 'land_reform'] },
-  { id: 'society', name: 'Human Rights', banner: 'bn-street', groups: ['working_hours', 'combination', 'poor_relief', 'education', 'health_system', 'factory_smoke', 'housing'] },
+  { id: 'society', name: 'Human Rights', banner: 'bn-street', groups: ['working_hours', 'combination', 'poor_relief', 'education', 'health_system', 'policing', 'factory_smoke', 'housing'] },
 ]);
 
 /** glyph(g, label, colourVar?) -> an icon element (.ic, role img, aria-label) like the kit's third tier. */
@@ -120,6 +120,13 @@ export function lawModel(tables, snap, me = 0) {
     g.cur = Number.isInteger(v) && v >= 0 && v < g.steps.length ? v : null;
     g.busy = !!campaign;
   });
+  if (hasLaw && byId.get('press')?.cur < 2) {
+    const liberties = byId.get('internal_security')?.steps.find(r => r.id === 'internal_security.guaranteed_liberties');
+    if (liberties) {
+      liberties.needs.push('press');
+      liberties.needNames.push('Right of Assembly or Protected Speech');
+    }
+  }
   const igs = tables?.interest_groups?.rows ?? [];
   const vs = snap?.arrays?.voice, nI = igs.length;
   const voice = vs && nI && vs.length >= (me + 1) * nI ? Object.fromEntries(igs.map((r, g) => [r.id, vs[me * nI + g]])) : null;

@@ -1,3 +1,4 @@
+import { securityEffects } from './security.js';
 import { relevant } from '../politics/elections.js';
 // Revolution, the L11 situation (V3 civil war, common/defines NPolitics CIVIL_WAR_*; specs/P5-politics.md s.9 for the
 // outcomes). A political movement (movements.js) with Activism >= 0.75 starts organising a revolution; every 8 weeks a
@@ -293,7 +294,7 @@ export function updateRevolution(ctx, pin, n) {
   }
   while (week - R.last >= CW.CHECK_WEEKS) {
     R.last += CW.CHECK_WEEKS;
-    R.progress = clamp(R.progress + clamp(m.activism - R.progress, -CW.DECAY, CW.MAX_STEP), 0, 1);   // towards Activism, never past it
+    R.progress = clamp(R.progress + clamp(m.activism - R.progress, -CW.DECAY, CW.MAX_STEP * (1-securityEffects(world,n).revolution)), 0, 1);   // towards Activism, never past it
   }
   P.rev[n] = Math.round(R.progress * 100);
   if (R.progress >= 1 && m.activism >= CW.MIN_START && week >= P.revCool[n]) {

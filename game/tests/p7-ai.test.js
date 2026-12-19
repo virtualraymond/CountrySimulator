@@ -9,6 +9,7 @@ import { benefitRatio, cashBand, bandState, BAND, bankRateTarget, cardCosts, pic
   limitTarget, stepLimit, spendBase } from '../core/ai/score.js';
 import { dialsOf, DIFF, ARCH_IDS, buildWeight } from '../core/ai/personality.js';
 import { U_MAX } from '../core/ai/index.js';
+import { TAX, RATE } from '../core/fiscal/consts.js';
 import * as treasury from '../core/ai/treasury.js';
 import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
 
@@ -89,6 +90,37 @@ test('s.2 dials: Bullion under Industrialists uses the industrial temperament', 
   // test maps: every nation AI (setup.player -1, R10), granary_crown
   assert.deepEqual([...w.ai.isAI], [1, 1]);
   assert.equal(ARCH_IDS[w.ai.arch[1]], 'granary_crown');
+});
+
+test('Treasury reserves Very High for emergencies and unwinds inherited rates one tax per quarter', () => {
+  const { world: w } = createSim({ tables: T5, seed: '1', startYear: 1836, fiscal: true });
+  const F = w.fiscal, n = 0;
+  w.ai.override.spend = { 0: 100 };
+  w.nations.revenueYear[n] = 10400;
+  w.nations.treasury[n] = 1e5;
+  w.nations.outputYear[n] = 1e5;
+  w.nations.debt[n] = 0;
+  for (const t of [TAX.HEAD, TAX.LAND]) {
+    F.on[t] = 1;
+    F.rate[t] = RATE.MAX[t];
+    F.lastQ[t] = -1;
+  }
+  const normal = treasury.taxView(w, n), crisis = treasury.taxView(w, n, true);
+  near(normal.max[TAX.HEAD], 1.275);
+  near(normal.max[TAX.LAND], 0.85);
+  near(normal.max[TAX.PROFIT], 0.15);
+  near(normal.max[TAX.INCOME], 0.17);
+  near(crisis.max[TAX.HEAD], 1.5);
+  near(crisis.max[TAX.LAND], 1);
+  const sent = [];
+  const ctx = { world: w, tables: T5, handlers: COMMAND_HANDLERS, scratch: {}, reason() {}, alert() {},
+    issue(c) { if (c.kind === 'set_tax') sent.push(c.args); } };
+  for (const week of [26, 27, 39]) {
+    w.week = week;
+    treasury.run(ctx, n, dialsOf(w, T5, n), { works: false });
+    if (week === 26) F.rate[TAX.HEAD] = sent[0].rate;
+  }
+  assert.deepEqual(sent, [{ tax: 'head', rate: 1.275 }, { tax: 'land', rate: 0.85 }]);
 });
 
 test('s.4.2 Treasury desk: set_repay { 0.015, Industrialist cabinet, keep 18.72 weeks } once; repay_now { cash - hi } after 13 weeks in surplus', () => {

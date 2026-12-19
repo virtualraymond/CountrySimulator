@@ -1,6 +1,17 @@
 // Bureaucracy (core/politics/bureaucracy.js; design/unrest-diplomacy.md "Bureaucracy, as Victoria 3"): produced, used, the waste a deficit adds
 // to taxes and government dividends, the construction bonus of a surplus, the Schools cost and size growth, the level that institution
 // modifiers scale by, and the save migration. Light: the full start run a few weeks, state set by hand.
+import { securityEffects, securityRange, syncSecurity, investSecurity } from '../core/politics/security.js';
+import { setTurmoilFx } from '../core/politics/unrest.js';
+import { COMMANDS } from '../core/commands/index.js';
+import { hashWorld } from '../core/state.js';
+import { officeOutput } from '../core/progress/public.js';
+import { ensureMov } from '../core/politics/movements.js';
+import { updateRevolution } from '../core/politics/revolution.js';
+import { answerDetail } from '../worker/detail.js';
+import { institutions } from '../ui/screens/money/index.js';
+import { processHtml } from '../ui/screens/bpage.js';
+import { fillMissing } from '../saves/migrations.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
@@ -107,4 +118,93 @@ test('an old save without world.bureau gets it made, with the same numbers', () 
   const v1 = bureauOf(W, tables, N);
   assert.ok(v1.used > 0 && Math.abs(v1.used - v0.used) / v0.used < 0.5);
   assert.equal(wasteOf({ ...W, bureau: undefined }, N), 0);
+});
+
+test('office contributions reconcile and the Process button opens institutions even at zero output', () => {
+  const offices = W.buildings.filter(b=>b.type === 'government_offices' && W.states.nation[b.state] === N);
+  assert.ok(offices.length);
+  near(offices.reduce((v,b)=>v+b.admin.points,0),W.progress.svc.adminCap[N]);
+  const proc = {cap:30,inputs:[],outputs:[],revenue:0,inputCost:380,wages:76,profit:-456,throughput:.79};
+  for (const admin of [offices[0].admin,{...offices[0].admin,points:0,effective:0}]) {
+    const html = processHtml({},tables,{type:'government_offices',buildable:true},proc,null,admin);
+    assert.match(html,/Bureaucracy/);
+    assert.match(html,/data-open="laws".*institutions/);
+    assert.doesNotMatch(html,/Nothing made/);
+  }
+});
+
+test('security investments obey research, spend capacity, ramp, soften turmoil and revolution, and end on repeal', () => {
+  const game = createSim({tables,seed:'security',startYear:1836}), w = game.world, n = 0;
+  const ctx = {world:w,tables}, env = {sim:game,me:n};
+  const page = () => institutions.html({tables,me:n,get:what=>answerDetail(env,{what})});
+  assert.match(page(),/Colonial Affairs.*Disabled/s);
+  assert.doesNotMatch(page(),/set_police|set_home_affairs/);
+  assert.equal(investSecurity(ctx,n,'police',1),'range');
+  w.nations.policing[n] = 1;
+  w.nations.internalSecurity[n] = 3;
+  w.nations.tech.fill(1,0,tables.techs.rows.length);
+  assert.deepEqual(securityRange(w,tables,n,'police'),[1,3]);
+  w.nations.policing[n] = 2;
+  assert.equal(investSecurity(ctx,n,'police',6),'range');
+  assert.equal(investSecurity(ctx,n,'police',5),null);
+  COMMANDS.set_home_affairs({...ctx,alert:assert.fail},{nation:tables.nations.rows[n].id,args:{level:2}});
+  assert.equal(w.security.home_affairs.level[n],2);
+  for (const id of ['police','home_affairs']) for (let i=0;i<260;i++) syncSecurity(w,tables,n,id,true);
+  const before = hashWorld(w);
+  assert.match(page(),/set_police/);
+  assert.equal(hashWorld(w),before);
+  assert.match(page(),/set_home_affairs/);
+  const cost = levelCost(w,tables,n,'police');
+  near(bureauOf(w,tables,n).usedLines.find(x=>x.factor==='police').value,5*cost);
+  w.nations.bureaucracy[n]=3;
+  near(levelCost(w,tables,n,'police'),cost*.85);
+  const fx = securityEffects(w,n);
+  near(fx.radicals,.35);
+  near(fx.loyalists,.10);
+  const P = w.politics;
+  P.unrest[0]=76;
+  setTurmoilFx(P,0);
+  const penalty = 1-P.buildMult[0];
+  P.policeRelief=[fx.turmoil];
+  setTurmoilFx(P,0);
+  near(1-P.buildMult[0],penalty*.5);
+  ensureMov(w);
+  P.mov.rev[n]={id:101,last:0,progress:0};
+  P.mov.list=[{id:101,activism:1,nation:n}];
+  w.week=8;
+  updateRevolution(ctx,{},n);
+  near(P.mov.rev[n].progress,.20);
+  w.nations.policing[n]=0;
+  syncSecurity(w,tables,n,'police');
+  assert.equal(w.security.police.size[n],0);
+  assert.equal(securityEffects(w,n).turmoil,0);
+  assert.ok(!bureauOf(w,tables,n).usedLines.some(x=>x.factor==='police'));
+});
+
+test('saves preceding the four technologies keep the second country research in its own row', () => {
+  const fresh = createSim({tables,seed:'old',startYear:1836}).world;
+  const w = structuredClone(fresh), n = w.dims.nNations, width = tables.techs.rows.length;
+  w.nations.tech = new Uint8Array(n*3);
+  w.nations.tech[4] = 1;
+  w.research.prog = new Float64Array(n*3);
+  w.research.prog[5] = 15;
+  w.research.first = Int16Array.of(0,-1,1);
+  fillMissing(w,fresh);
+  assert.equal(w.nations.tech[width+1],1);
+  assert.equal(w.research.prog[width+2],15);
+  assert.equal(w.research.first[6],-1);
+});
+
+test('half staffing counts once and a 58% paper fill delivers 79% of staffed output', () => {
+  const office = W.buildings.find(b=>b.type==='government_offices');
+  const bd = {...office,capacity:30,runPlan:1,run:.5,staffFill:.5,inFill:[.58],runFill:[1]};
+  const read = () => officeOutput({buildings:[bd]},tables,0);
+  near(read().effective,11.85);
+  near(read().points,11.85*read().rate);
+  bd.inFill[0]=1;
+  near(read().effective,15);
+  bd.run=bd.staffFill=1;
+  near(read().effective,30);
+  bd.mothballed=true;
+  near(read().points,0);
 });

@@ -85,7 +85,8 @@ const ROWS_19DEC = Object.freeze({ 6: [0, 4], 8: [8, 4], 10: [10, 3] });   // [l
  */
 export function remapLaws19Dec(world) {
   const P = world.politics, nN = world.dims?.nNations;
-  if (!P || P.lawLayout >= 5 || !(nN > 0) || !P.law) return [];
+  if (!P || P.lawLayout >= 6 || !(nN > 0) || !P.law) return [];
+  if (P.lawLayout === 5) return restrideSecurity(P,nN);
   if (P.lawLayout >= 4) return restrideGovernment(P, nN);
   if (P.lawLayout >= 3) { restrideHealth(P, nN); return restrideGovernment(P, nN); }
   if (P.lawLayout === undefined) remapRows(world, P, nN);
@@ -144,7 +145,18 @@ export function restrideGovernment(P, nN) {
     }
     P[k] = b;
   }
-  P.lawLayout = 5;
+  return restrideSecurity(P,nN);
+}
+
+function restrideSecurity(P,nN) {
+  for (const key of ['law','since','window']) {
+    const a = P[key];
+    if (a?.length !== nN*19) continue;
+    const b = new a.constructor(nN*21);
+    for (let n=0;n<nN;n++) b.set(a.subarray(n*19,n*19+19),n*21);
+    P[key] = b;
+  }
+  P.lawLayout = 6;
   return ['politics.law'];
 }
 
@@ -320,7 +332,24 @@ export function newGameFlags(world) {
  * fresh: a new game's world on the same tables (same dims). Sections that are not plain objects (lists, numbers) are
  * filled only when missing. A missing BASE_SECTIONS / BASE_FIELDS entry throws SaveError 'damaged' (never filled).
  */
+// Technology IDs are append-only. Preserve the nation stride, research and first discoveries.
+function widenResearch(world,fresh) {
+  const n = world.dims?.nNations, width = fresh.research?.first?.length;
+  const old = world.nations?.tech?.length / n;
+  if (!(old > 0 && Number.isInteger(old) && old < width)) return;
+  function widen(obj,k,rows,fill=0) {
+    const a = obj?.[k];
+    if (a?.length !== old*rows) return;
+    const b = new a.constructor(width*rows).fill(fill);
+    for (let i=0;i<rows;i++) b.set(a.subarray(i*old,(i+1)*old),i*width);
+    obj[k] = b;
+  }
+  widen(world.nations,'tech',n);
+  for (const k of ['prog','exp','cost','spread']) widen(world.research,k,n);
+  for (const k of ['first','firstWeek']) widen(world.research,k,1,-1);
+}
 export function fillMissing(world, fresh) {
+  widenResearch(world,fresh);
   for (const sec of BASE_SECTIONS) if (world[sec] === undefined) throw new SaveError(`This save is damaged: ${sec} is missing.`, 'damaged');
   for (const path of BASE_FIELDS) {
     const [sec, k] = path.split('.');

@@ -76,28 +76,33 @@ test('T15b Government tab: ruling group leads the Government pane, groups agains
   assert.doesNotMatch(html, BAD);
 });
 
+// Keep the historical test ID. The current totals include security laws and technologies.
 test('T14 Laws: 19 rows, stance marks icon + ▲/▼/·, step in force lit, direct enactment and research locks, Joint-stock and Taxation pointers', () => {
   const none = laws.lawModel(tables, { arrays: {} }, 0);
-  assert.equal(none.groups.length, 19);
+  assert.equal(none.groups.length, 21);
   assert.equal(none.hasLaw, false);
   const h0 = laws.lawsHtml(none, tables);
   assert.doesNotMatch(h0, BAD);
   assert.match(h0, /not yet/);
   assert.doesNotMatch(h0, /class="lw-go"/, 'no campaign buttons without laws in force');
-  const law = new Uint8Array(2 * 19); law[19 + 1] = 2;     // nation b: protectionist; nation a all step 0
+  const law = new Uint8Array(2 * 21); law[21 + 1] = 2;     // nation b: protectionist; nation a all step 0
   law[15] = 0;
   const m = laws.lawModel(tables, { arrays: { law } }, 0);
   assert.ok(m.hasLaw);
   assert.equal(m.groups[1].id, 'tariff'); assert.equal(m.groups[1].cur, 0);
   const html = laws.lawsHtml(m, tables);
-  assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 19);
-  assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 19);
-  // stance marks: 57 steps x 6 Interests, each an icon + sign
-  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 68 * 8);   // 68 law steps (4 of them Health System, 8 Bureaucracy and Church and State) x 8 interest groups
+  assert.equal((html.match(/<tr data-lg=/g) ?? []).length, 21);
+  assert.equal((html.match(/>in force<\/span>/g) ?? []).length, 21);
+  // Every step shows one stance per interest group.
+  assert.equal((html.match(/class="lw-dot /g) ?? []).length, 76 * 8);   // 76 law steps (4 of them Health System, 8 Bureaucracy and Church and State) x 8 interest groups
   assert.deepEqual([2, 1, 0, -1, -2].map((v) => laws.stanceMark(v).sign), ['▲▲', '▲', '·', '▼', '▼▼']);
   assert.equal(laws.stanceMark(2).kind, 'pos'); assert.equal(laws.stanceMark(-1).kind, 'neg'); assert.equal(laws.stanceMark(0).kind, 'neutral');
   const nBtn = m.groups.reduce((t, g) => t + g.steps.length - 1, 0);
-  assert.equal((html.match(/class="lw-go"/g) ?? []).length, nBtn);
+  assert.equal((html.match(/class="lw-go"/g) ?? []).length, nBtn-1);
+  assert.match(html,/Right of Assembly or Protected Speech/);
+  assert.equal(laws.canCampaign(m.groups[20],3),false);
+  const free = law.slice(); free[10]=2;
+  assert.equal(laws.canCampaign(laws.lawModel(tables,{arrays:{law:free}},0).groups[20],3),true);
   assert.equal(laws.canCampaign({ id: 'tariff', cur: 0 }, 2), true);
   assert.match(laws.groupHtml(m, tables, 1), /Protectionism.*?data-step="2"/s);
   const lawLock = new Int32Array(tables.laws.rows.length);

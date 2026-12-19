@@ -57,6 +57,24 @@ test('method switch: staff carry over by profession, the surplus is fired, nobod
   assert.ok(found > 0, 'a staffed building with a method that changes its staff lines');
 });
 
+test('a mine expanding before a method switch counts its newly opened jobs', async () => {
+  const { switchNow } = await import('../core/finance/firms.js');
+  const { tables } = await loadTables(SRC);
+  const { world } = createSim({ tables, seed: 'mine', startYear: 1836 });
+  const LP = labourParams(tables), b = world.buildings.findIndex(x => x.type === 'ironmine');
+  const bd = world.buildings[b];
+  bd.method = 'ironmine.steam_pumps';
+  bd.moth = 0;
+  bd.capStaff = bd.capacity = 28;
+  ensureStaff(world, tables, bd);
+  bd.emp = linesOf(tables, LP, bd).map(line => line.perCap * bd.capacity);
+  bd.capacity++;
+  switchNow({ world, tables }, b, 'ironmine.condensing_pumps');
+  assert.equal(bd.emp[0], 87);
+  assert.equal(bd.capStaff, 29);
+  assert.ok(linesOf(tables, LP, bd).every((line, i) => bd.emp[i] <= bd.capStaff * line.perCap));
+});
+
 test('a passenger service ending after hiring releases surplus staff immediately even with identical professions', async () => {
   const { switchNow } = await import('../core/finance/firms.js');
   const { tables } = await loadTables(SRC);

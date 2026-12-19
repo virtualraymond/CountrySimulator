@@ -25,8 +25,9 @@ const { tables: AUR } = await loadTables(SRC);
 const { tables: T5 } = await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)]);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
+// Keep the historical test ID. The current totals include security laws and technologies.
 test('Land Reform replaces land_tenure and movement: 19 groups, four steps in order, start holders', () => {
-  assert.equal(NLG, 19);
+  assert.equal(NLG, 21);
   assert.ok(!LG_IDS.includes('land_tenure') && !LG_IDS.includes('movement'));
   assert.equal(LG_IDS[L.LAND_REFORM], 'land_reform');
   const info = lawInfo(AUR);

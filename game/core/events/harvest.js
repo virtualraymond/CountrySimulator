@@ -1,3 +1,4 @@
+import { securityEffects } from '../politics/security.js';
 // Harvests and weather (P8 events package, INDEX Q7; design: lon/design/drafts/v2/world.md s.5-6; events H01-H03,
 // H07-H09 of data/tables/events.json). P8-start, wave 2.
 //
@@ -176,6 +177,7 @@ export function drawYear(ctx) {
     const d = uF < pF ? 1 : uD < pD ? 2 : uR < pR ? 3 : 0;
     H.disaster[s] = d;
     let m = HARVEST.DMULT[d];
+    if (d === 1 || d === 2) m += (1-m)*securityEffects(world,world.states.nation[s]).harvest;
     if (d === 2 && irrigationOf(world, s) > 0) m = 1 - (1 - m) / 2;  // irrigation halves a drought
     H.dMult[s] = m;
     if (d) {

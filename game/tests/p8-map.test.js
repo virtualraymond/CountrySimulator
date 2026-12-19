@@ -53,7 +53,7 @@ test('nations: laws, own-currency treasury, pars, the unclaimed pseudo-nation (s
   assert.equal(ros.goldPar, undefined);                                // silver standard
   assert.equal(ros.laws.land_reform, 'land_reform.serfdom'); // DEPEASANTING s.5 start holders
   assert.equal(ros.economicSystem, ros.laws.economic_system);
-  assert.equal(Object.keys(ros.laws).length, 19);
+  assert.equal(Object.keys(ros.laws).length, 21);
   const yor = row(tables.nations, 'yorsevholm');
   assert.equal(yor.tariff, 'tariff.moderate_10');
   assert.equal(yor.monetaryStandard, 'monetary_standard.gold_standard');

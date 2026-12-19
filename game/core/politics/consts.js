@@ -19,8 +19,8 @@ export const V3_FARM = Object.freeze({ cottagers: 1, farmers: 1, hands: -1, serv
 /** Law groups in laws groupOrder (= dense index lg). */
 export const LG_IDS = Object.freeze(['economic_system', 'tariff', 'monetary_standard', 'banking', 'working_hours',
   'combination', 'poor_relief', 'land_reform', 'immigration', 'education', 'press', 'public_spending', 'factory_smoke',
-  'franchise', 'patents', 'housing', 'health_system', 'bureaucracy', 'church_and_state']);
-export const NLG = 19;
+  'franchise', 'patents', 'housing', 'health_system', 'bureaucracy', 'church_and_state', 'policing', 'internal_security']);
+export const NLG = LG_IDS.length;
 export const L = Object.freeze(Object.fromEntries(LG_IDS.map((id, i) => [id.toUpperCase(), i])));
 
 /** Victoria 3 country_leverage_resistance_mult by law step (laws/01_economic_system, 01_trade_policy, 02_migration, 02_free_speech). */
@@ -28,11 +28,11 @@ export const LEVERAGE_LAW = Object.freeze({ economic_system: [0.25, 0, 0, 0.25],
 
 /** Mirrors (R8): nations.<field> = step index, in law-group order. lg 0-3 are the P1-P3 fields. */
 export const MIRROR = Object.freeze(['econ', 'tariffLevel', 'standard', 'banking', 'hours', 'combination', 'poorRelief',
-  'landReform', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'housing', 'healthSystem', 'bureaucracy', 'churchState']);
+  'landReform', 'immigration', 'education', 'press', 'publicSpending', 'smoke', 'franchise', 'patents', 'housing', 'healthSystem', 'bureaucracy', 'churchState', 'policing', 'internalSecurity']);
 
 
 /** Test-map default step per law group (s.4.1; lg 0-3 come from the P1-P3 fields). */
-export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 2, 0, 1, 1, 1, 0, 0, 2, 1]);   // Health System: none (V3 history); Bureaucracy: Appointed, Church and State: Freedom of Conscience (the commonest V3 start laws)
+export const DEFAULT_STEP = Object.freeze([1, 0, 2, 2, 0, 0, 1, 3, 1, 1, 2, 0, 1, 1, 1, 0, 0, 2, 1, 0, 0]);   // Health System: none (V3 history); Bureaucracy: Appointed, Church and State: Freedom of Conscience (the commonest V3 start laws)
 
 /** Victoria 3 laws/00_bureaucracy.txt and 00_church_and_state.txt modifiers, by step (core/politics/groups.js computeClout):
  *  POL_ADD country_<aristocrats | bureaucrats | officers>_pol_str_add per pop of that profession (gentry, bureaucrats, officers);
