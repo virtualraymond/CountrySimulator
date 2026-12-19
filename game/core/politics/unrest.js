@@ -156,7 +156,7 @@ export function updateUnrest(ctx, pin, w, bread) {
         else if (d > 0) { const [a, b] = pushGroup(R, Lo, g, amount, false); gl[0] += wt * a; gr[5] -= wt * b; }
       }
       P.solPrev[g] = sol;
-      if (!(h > 0)) { P.fired[g] = 0; continue; }
+      if (!(h > 0)) { P.fired[g] = 0; R[g] = 0; Lo[g] = 0; continue; }   // an empty group holds no one: people who later fill it arrive neutral (rule 6)
       // 2. below expected
       const lsr = pin.lsr[g];
       if (lsr > 0) {

@@ -79,6 +79,9 @@ test('10 fired of 100 heads turn 1% radical, once; growth dilutes', () => {
   t.month(); near(t.P.rad[t.g], 0.01);
   t.fix.heads[t.g] = 200; t.month();                   // heads double: newcomers are neutral
   near(t.P.rad[t.g], 0.005);
+  t.fix.heads[t.g] = 0; t.month();                     // the group empties, then refills: the newcomers are neutral
+  t.fix.heads[t.g] = 50; t.month();
+  near(t.P.rad[t.g], 0);
 });
 
 test('a push turns the other side neutral first; turmoil 30 sets tax x0.75, construction x0.67, pull x0.85', () => {
