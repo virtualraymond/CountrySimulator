@@ -27,8 +27,10 @@ import { makeBuilding } from '../core/state.js';
 import { labourParams, DISSAVE } from '../core/labour/params.js';
 import { linesOf } from '../core/labour/market.js';
 import { withStartMethods } from './start-methods.js';
+import { ruleSetStartOnly } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ruleSetStartOnly(GAME, 'start-refit');
 const DRY = process.argv.includes('--dry');
 const PASSES = 5, MEASURE = [5, 8];
 const sig = (x) => Number(x.toPrecision(6));

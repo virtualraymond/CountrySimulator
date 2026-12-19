@@ -76,7 +76,9 @@ test('the service, the building and its methods exist; the start has sector leve
   const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'p' }), w = sim.world, nG = w.dims.nGoods;
   const i = STATE * nK + K;
   assert.ok(Math.abs(w.services.base[i] - pointCost(w, AUR, STATE, (g) => w.markets.base[STATE * nG + g])) < 1e-9);
-  assert.equal(w.services.price[i], w.services.base[i], 'it starts at base');
+  // it starts at the price the start wrote (a settled start: the run's price, sites under way bidding for points), at base when none
+  const mrow = AUR.startMarkets.rows.find((r) => r.id === 'elelard:construction');
+  assert.equal(w.services.price[i], mrow ? mrow.price : w.services.base[i], 'it starts at the written price');
   assert.equal(pointCost(w, AUR, STATE, () => 0), 0, 'no wage in a point\'s price');
   // the goods are the state's sectors' own method inputs per point they make
   const secs = w.buildings.filter((bd) => bd.type === 'construction' && bd.state === STATE && bd.built > 0);

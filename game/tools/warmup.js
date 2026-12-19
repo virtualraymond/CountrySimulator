@@ -54,6 +54,7 @@ import path from 'node:path';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, STAGES } from '../core/tick.js';
 import { createWorld, dateOf, makeBuilding, listServices, mothCap, openCap } from '../core/state.js';
+import { harvestRow } from '../core/events/harvest.js';
 import { reopenLevel } from '../core/finance/firms.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
@@ -1648,6 +1649,9 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
   world.buildings.forEach((bd, b) => { wN[world.states.nation[bd.state]] += wB[b]; if (!bd.plot) profitN[world.states.nation[bd.state]] += profit52[b]; });
   const RATE = run.HA.rate;                                   // the cheapest start loan rate (P10 s.11.1)
   const lent = realLoans ? loansOn(world, HOLDER.BUILDING) : null;
+  // a settled start writes staff, heads, plot workers and the age split unrounded: where a profession was fully employed in
+  // the run, staff equal its workers exactly, and rounding would leave the loaded staff a sliver over them (laid off in week 0)
+  const exact = realLoans ? (x) => x : sig;
   world.buildings.forEach((bd, b) => {
     const n = world.states.nation[bd.state];
     if (lent) { loan[b] = sig(lent[b] ?? 0); loansN[n] += loan[b]; return; }
@@ -1665,7 +1669,7 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
     if (bd.plot) return;
     const held = {};
     for (const [k, v] of Object.entries(bd.held)) if (v > 0) held[k] = sig(v);
-    const p10 = Array.isArray(bd.emp) ? { wage: sig(bd.wage), emp: bd.emp.map((x) => sig(Math.max(0, x))), hireRate: sig(bd.hireRate ?? P10.HIRE_START) } : {};
+    const p10 = Array.isArray(bd.emp) ? { wage: sig(bd.wage), emp: bd.emp.map((x) => exact(Math.max(0, x))), hireRate: sig(bd.hireRate ?? P10.HIRE_START) } : {};
     // owner Q8: stage A's loss weeks and mothballing carry into the start (firms.initFirm keeps them)
     // owner answer E: per-level mothballing, the mothballed levels as moth (whole building: mothballed too)
     const mk = mothCap(bd);
@@ -1684,8 +1688,8 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
     const g = s * nP + p;
     // P10 s.3.2: wealth level, income EMA, plot workers (wlNorm is not written: owner Q6 sets the expected level by
     // profession and literacy, not a memory); owner answer Q-A (a): the age split and literacy (agesRow)
-    startHouseholds.push({ id: `${sid(s)}:${LP.ids[p]}`, heads: sig(H.heads[g]), cash: sig(H.cash[g]), wage: sig(L.wage[g]), spendRef: sig(H.spendRef[g]),
-      wlV3: H.wl[g], incE: sig(H.incE[g]), onPlot: sig(H.onPlot?.[g] ?? 0), ...agesRow(world, g),
+    startHouseholds.push({ id: `${sid(s)}:${LP.ids[p]}`, heads: exact(H.heads[g]), cash: sig(H.cash[g]), wage: sig(L.wage[g]), spendRef: sig(H.spendRef[g]),
+      wlV3: H.wl[g], incE: sig(H.incE[g]), onPlot: exact(H.onPlot?.[g] ?? 0), ...agesRow(world, g, exact),
       ...(realLoans ? { incAcc: sig(H.incomeAcc[g]), incLast: sig(H.incomeLast[g]) } : {}) });
   }
   const startStates = [];
@@ -1799,7 +1803,7 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
   });
   const last = run.history.at(-1);
   const startMeta = [{ id: 'aurelith', staffMult: run.staff.mult, years: run.years, priceIndex: sig(last?.pi ?? 1), seed: WARM.SEED, startYear: 1836,
-    converged: run.converged, hurdle: sig(run.hA) }];
+    converged: run.converged, hurdle: sig(run.hA), ...(realLoans && harvestRow(world, tables) ? { harvest: harvestRow(world, tables) } : {}) }];
   const poolTopUp = { k: topUp.k, nations: topUp.T.map((T, n) => ({ id: nid(n), T, before: topUp.before[n], after: topUp.after[n] })),
     transfers: topUp.transfers.map((x) => ({ from: nid(x.from), to: nid(x.to), gold: x.gold })) };
   return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startLots, startOverseas, startMeta, startStates, startSites }, loans, landed, abroad, holes, poolTopUp };
@@ -1888,12 +1892,12 @@ export function holeOf(world, n) {
  * game's initPop starts the group as stage A's migration left it instead of re-splitting its heads by the family mix.
  * {} without the people (pop off) or for a group with nobody in it.
  */
-export function agesRow(world, g) {
+export function agesRow(world, g, num = sig) {
   const Pp = world.pop;
   if (!Pp?.on) return {};
   const n = Pp.n, o = g * 3, N = n[o] + n[o + 1] + n[o + 2];
   if (!(N > 0)) return {};
-  return { ages: { young: sig(n[o] / N), work: sig(n[o + 1] / N), old: sig(n[o + 2] / N) }, lit: sig(Pp.lit[g]) };
+  return { ages: { young: num(n[o] / N), work: num(n[o + 1] / N), old: num(n[o + 2] / N) }, lit: sig(Pp.lit[g]) };
 }
 
 /**
@@ -1954,6 +1958,7 @@ export function reloadCheck(tables, frozen) {
     if (w.households.wl[g] !== (r.wlV3 ?? r.wl) || !close(w.households.onPlot[g], r.onPlot) || !close(w.households.incE[g], r.incE)) out.push(`households ${r.id}: wl / onPlot / incE`);
   });
   if (frozen.startHouseholds.length !== w.households.cash.length || nP < 1) out.push('households: shape');
+  if (frozen.startMeta?.[0]?.harvest && JSON.stringify(harvestRow({ ...w, week: 0 }, tables)) !== JSON.stringify(frozen.startMeta[0].harvest)) out.push('harvest year');
   // owner answer to WARMUP-REPORT Q-A (a): the people the game's initPop makes keep the frozen age split and literacy
   initPop(w, tables, createRng('reload'));
   frozen.startHouseholds.forEach((r, g) => {

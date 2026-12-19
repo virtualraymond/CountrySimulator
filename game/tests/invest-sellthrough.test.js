@@ -55,9 +55,10 @@ test('a type selling none of its output gets no return; one selling all of it ke
   assert.ok(all.ret > all.hurdle, `selling all: ret ${all.ret} under the hurdle ${all.hurdle}`);
   assert.ok(none.ret < none.hurdle && none.exp < 0, `selling none: exp ${none.exp}, ret ${none.ret}`);
   assert.ok(none.rev === 0, 'selling none earns no revenue');
-  // and plan() starts no level of it
+  // and plan() starts no level of it (a settled start carries the run's sites under way: only new ones count)
+  const had = (w.sites ?? []).length;
   inv.plan({ ...ctx, date: { ...ctx.date, monthEnd: true } });
-  assert.ok(!(w.sites ?? []).some((s) => s.type === pick.c.type && w.states.nation[s.state] === pick.n && !s.retool), 'a level of a type that sells nothing was started');
+  assert.ok(!(w.sites ?? []).slice(had).some((s) => s.type === pick.c.type && w.states.nation[s.state] === pick.n && !s.retool), 'a level of a type that sells nothing was started');
 });
 
 test('a cannery with no groceries made yet is valued by what households spend on staple food', () => {

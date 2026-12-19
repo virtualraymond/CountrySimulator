@@ -204,6 +204,34 @@ export function drawYear(ctx) {
   applyMult(world, tables);
 }
 
+/**
+ * harvestRow(world, tables) -> the harvest year in force, for a settled start's startMeta.harvest (tools/warmup.js freeze), or
+ * null before the first April. Years are kept relative to the calendar year of the freeze, so the start's own calendar reads
+ * them the same way: the year's draw stays in force until the next April, as in the run.
+ */
+export function harvestRow(world, tables) {
+  const H = world.harvest;
+  if (!H?.on || !(H.year >= 0)) return null;
+  const now = world.startYear + Math.floor(world.week / 52), ids = tables.states.rows.map((r) => r.id), sig = (x) => +x.toPrecision(6);
+  const map = (a, dflt) => { const o = {}; a.forEach((v, s) => { if (v !== dflt) o[ids[s]] = sig(v); }); return o; };
+  return { regime: H.regime, runYears: H.runYears, yearAgo: now - H.year, cont: sig(H.cont), contQ: sig(H.contQ),
+    blight: H.blightGood >= 0 ? tables.goods.rows[H.blightGood].id : null, blightLeft: H.blightGood >= 0 ? H.blightUntil - now : 0,
+    q: map(H.q, 1), outlook: map(H.outlook, 0), disaster: map(H.disaster, 0), dMult: map(H.dMult, 1) };
+}
+
+/** loadStartHarvest(world, tables): after initHarvest, a settled start's harvest year in force (startMeta.harvest) and its
+ *  multipliers into mods.output; nothing without one. */
+export function loadStartHarvest(world, tables) {
+  const r = tables.startMeta?.rows?.[0]?.harvest, H = world.harvest;
+  if (!r || !H?.on) return;
+  const now = world.startYear, si = tables.states.index;
+  const put = (a, m) => { for (const [id, v] of Object.entries(m ?? {})) { const s = si.get(id); if (s !== undefined) a[s] = v; } };
+  Object.assign(H, { regime: r.regime, runYears: r.runYears, year: now - r.yearAgo, cont: r.cont, contQ: r.contQ,
+    blightGood: r.blight ? tables.goods.index.get(r.blight) ?? -1 : -1, blightUntil: r.blight ? now + r.blightLeft : 0 });
+  put(H.q, r.q); put(H.outlook, r.outlook); put(H.disaster, r.disaster); put(H.dMult, r.dMult);
+  applyMult(world, tables);
+}
+
 /** applyMult(world, tables): mods.output x new / old for every farm and fish cell; harvest.mult = new. */
 export function applyMult(world, tables) {
   const H = world.harvest, kinds = goodKinds(tables), nS = world.dims.nStates, nG = world.dims.nGoods;

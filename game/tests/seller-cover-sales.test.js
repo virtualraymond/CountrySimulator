@@ -14,7 +14,10 @@ const { tables: AUR } = await loadTables(SRC);
 const mk = () => createSim({ tables: AUR, seed: 'cover', startYear: 1836 });
 
 test('a seller with no sales record starts at its output: in week 1 every ask reads its normal output', () => {
-  const sim = mk();
+  // the start's stocks by the normal-cover rule: a settled start (startMeta.settledWeeks) loads the run's own sales records
+  const meta = AUR.startMeta?.rows?.[0];
+  const T = meta ? { ...AUR, startMeta: { ...AUR.startMeta, rows: [{ ...meta, settledWeeks: 0 }] } } : AUR;
+  const sim = createSim({ tables: T, seed: 'cover', startYear: 1836 });
   let n = 0, bad = 0;
   const observe = { book(ctx, book) {
     if (book.isService) return;

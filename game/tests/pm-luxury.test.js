@@ -2,6 +2,7 @@
 // pmg_luxury_building_furniture_manufactory (01_industry.txt:75), whose pm_luxury_furniture turns 25 of the base PM's furniture into
 // luxury furniture on any technique. On at the start (Raymond, 18 Dec 2026); old saves' Cabinet makers become it.
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim } from '../core/tick.js';
@@ -26,9 +27,10 @@ test('start furniture works run luxury furniture; an old Cabinet makers id is th
   assert.equal(partsOf(tables, 'furniture.cabinet_makers_fine').luxury, LUX);
   assert.equal(defaultsOn(tables, 'furniture.lathe'), `furniture.lathe+${LUX}`);
   assert.equal(defaultsOn(tables, 'farm.open_fields'), 'farm.open_fields', 'types without an on step keep their method');
-  const w = createSim({ tables, seed: 'lux', startYear: 1836 }).world;
-  const fw = w.buildings.filter((b) => b.type === 'furniture' && !b.closed);
-  assert.ok(fw.length > 0 && fw.every((b) => partsOf(tables, b.method).luxury === LUX), fw.map((b) => b.method).join(', '));
+  // the rule-set start (a settled start keeps it in rule-start/: its owners chose on price during the run)
+  const dir = new URL(`../data/aurelith/${fs.existsSync(new URL('../data/aurelith/rule-start/', import.meta.url)) ? 'rule-start/' : ''}`, import.meta.url);
+  const fw = JSON.parse(fs.readFileSync(new URL('startBuildings.json', dir), 'utf8')).rows.filter((r) => r.type === 'furniture' && r.levels > 0);
+  assert.ok(fw.length > 0 && fw.every((r) => partsOf(tables, defaultsOn(tables, r.method)).luxury === LUX), fw.map((r) => r.method).join(', '));
 });
 
 test('owners switch luxury furniture on and off on price (as Victoria 3\'s AI), never a ladder step', async () => {

@@ -17,8 +17,10 @@ import { fileURLToPath } from 'node:url';
 import { RATE, TAX, N_TAX_SLOTS, N_LINE, LINE, LINE_IDS } from '../core/fiscal/consts.js';
 import { createHost } from '../worker/host.js';
 import { IN } from '../worker/protocol.js';
+import { ruleSetStartOnly } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ruleSetStartOnly(GAME, 'start-taxes');
 const DIR = path.join(GAME, 'data/aurelith');
 const FILE = path.join(DIR, 'startNations.json');
 const dry = process.argv.includes('--dry');

@@ -9,7 +9,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ruleSetStartOnly } from './start-guard.mjs';
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ruleSetStartOnly(GAME, 'start-trim');
 const FILE = path.join(GAME, 'data/aurelith/startBuildings.json');
 const RAW = new Set(['coalmine', 'ironmine', 'coppermine', 'sulfurpit', 'timbercamp', 'farm', 'fishery', 'stock']);
 const K = 1 / 1.5;

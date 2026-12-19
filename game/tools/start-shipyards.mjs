@@ -18,6 +18,7 @@ import { createSim } from '../core/tick.js';
 import { labourParams } from '../core/labour/params.js';
 import { linesOf, workers } from '../core/labour/market.js';
 import { perLevel } from './start-size.mjs';
+import { ruleSetStartOnly } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPE = 'shipyard', GOOD = 'clippers', METHOD = 'shipyard.wooden_sail';
@@ -108,6 +109,7 @@ export function addShipyards(T, bRows, hRows) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  ruleSetStartOnly(GAME, 'start-shipyards');
   const DRY = process.argv.includes('--dry');
   const dir = (d) => pathToFileURL(path.join(GAME, d) + path.sep);
   const read = (name) => { const f = path.join(GAME, 'data/aurelith', name), raw = fs.readFileSync(f, 'utf8'); return { f, raw, table: JSON.parse(raw) }; };

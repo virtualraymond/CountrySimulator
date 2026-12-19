@@ -19,8 +19,10 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { startMethodOf, techsOf } from './start-methods.js';
+import { ruleSetStartOnly } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ruleSetStartOnly(GAME, 'start-chain');
 const DRY = process.argv.includes('--dry'), FARMS_ONLY = process.argv.includes('--farms');
 const FILE = path.join(GAME, 'data/aurelith/startBuildings.json');
 const EVERYWHERE = { wagonyard: 4, toolworks: 4, steelworks: 2 };

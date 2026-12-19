@@ -15,8 +15,10 @@ import { loadTables } from '../data/load.js';
 import { startMethodOf, techsOf } from './start-methods.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { serviceOf } from '../core/finance/construction.js';
+import { ruleSetStartOnly } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ruleSetStartOnly(GAME, 'start-construction');
 const args = process.argv.slice(2);
 const SHARE = args.includes('--share') ? Number(args[args.indexOf('--share') + 1]) : 1;
 const AMPLE = 6;

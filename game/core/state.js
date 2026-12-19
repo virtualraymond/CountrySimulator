@@ -13,7 +13,7 @@ import { ensureReserves } from './map/reserves.js';
 import { addHeld, addStore } from './market/stocks.js';
 import { initStocks, initPlotStocks } from './production.js';
 import { initOverseas, OVERSEAS } from './trade/overseas.js';
-import { initHarvest } from './events/harvest.js';
+import { initHarvest, loadStartHarvest } from './events/harvest.js';
 import { labourParams, P10, lamOfWl, wlOfLam } from './labour/params.js';
 import { linesOf, stateBw, expectedWeek, workers } from './labour/market.js';
 import { sumPlots } from './labour/plots.js';
@@ -297,6 +297,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
   applyStartHouseholds(world, tables); // P8-start s.7: frozen per-group cash, wages, spending reference
   initPopShape(world, tables);       // P4-population shape (stub: nothing)
   initHarvest(world, tables);        // P8 events (Q7): harvest quality, weather runs, blights, disasters
+  loadStartHarvest(world, tables);   // a settled start: the harvest year in force at the freeze, until the next April
   initConstructionBase(world, tables); // construction points: base price from the start wages (specs/CONSTRUCTION-SECTOR.md s.2)
   return world;
 }

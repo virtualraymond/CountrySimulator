@@ -101,10 +101,13 @@ export function staffOutlook(world, tables, b) {
   const mT = sig.pm ? sig.m : bd.subsidised ? 1 : xw.rev > 0 ? (xw.rev - xw.cost) / xw.rev : -1;
   const unpaid = bd.coverShortWk === world.week - 1 && !bd.subsidised;
   const sold = dm.under || sig.pm ? 1 : salesShare(world, tables, bd);   // staff only to make what sells (decide)
+  // levels that joined the building in the last NEW_AGE weeks hire whatever the margin and are exempt from cuts (decide)
+  const grew = bd.grewWeek != null && world.week - bd.grewWeek < P10.NEW_AGE && bd.grewLv > 0;
+  const newShare = grew ? Math.min(1, bd.grewLv / Math.max(bd.capacity, bd.grewLv)) : 0;
   let req = 0, cut = 0, target = 0;
   for (let l = 0; l < lines.length; l++) {
     const { E, full } = n.per[l];
-    const T = pin?.tau === 'hold' ? E : tauPin !== null ? tauPin * full : Math.min(staffTarget(mT, full), sold * full);
+    const T = Math.max(pin?.tau === 'hold' ? E : tauPin !== null ? tauPin * full : Math.min(staffTarget(mT, full), sold * full), newShare * full);
     target += T;
     const d = unpaid ? -STAFF.FIRE_CAP * E : staffStep(E, T, full);
     if (d < 0) cut += -d;

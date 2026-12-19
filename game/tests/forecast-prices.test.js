@@ -72,13 +72,14 @@ test('queued levels of a scarce good lower the next level\'s forecast in that st
   const f = scarce(w, ctx, 10);
   const at = (s) => inv.candidates(ctx, f.n).find((c) => c.type === f.type && c.state === s).perUnit;
   const [a, b] = f.states, before = [at(a).bal, at(b).bal], retBefore = at(a).ret;
+  const had = queuedNote(ctx, f.n, f.type)[0]?.levels ?? 0;   // a settled start carries the run's sites under way
   levels(w, f.n, f.type, a, 6);   // 6 queued + the candidate = 7 of the 10 wanted: price factor falls
   const mid = [at(a).bal, at(b).bal];
   levels(w, f.n, f.type, a, 6);   // 13 > 10 wanted: below today's
   const late = [at(a).bal, at(b).bal];
   for (let i = 0; i < 2; i++) assert.ok(mid[i] < before[i] && late[i] < mid[i], `state ${i}: ${before[i]} > ${mid[i]} > ${late[i]}`);
   assert.ok(at(a).ret < retBefore);
-  assert.deepEqual(queuedNote(ctx, f.n, f.type), [{ type: f.type, levels: 12 }]);
+  assert.deepEqual(queuedNote(ctx, f.n, f.type), [{ type: f.type, levels: had + 12 }]);
 });
 
 test('plan() stops starting levels of a scarce good once the forecast return falls below the hurdle', () => {

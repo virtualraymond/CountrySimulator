@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { loadTables } from '../data/load.js';
 import { makeBuilding } from '../core/state.js';
 import { recipeOf } from '../core/production.js';
+import { ruleSetStartOnly } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DRY = process.argv.includes('--dry');
@@ -90,6 +91,7 @@ export function sizeRows(tables, rows0) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  ruleSetStartOnly(GAME, 'start-size');
   const { tables } = await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)]);
   const { rows, report } = sizeRows(tables, tables.startBuildings.rows);
   for (const x of report) console.log(`start-size: ${x.nation} ${x.type} ${x.had} -> ${x.levels} levels (use ${x.use.toFixed(0)}/wk, ${x.perLevel.toFixed(1)} a level)`);

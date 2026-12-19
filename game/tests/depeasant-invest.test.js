@@ -14,6 +14,8 @@ import * as banks from '../core/finance/banks.js';
 import { rampMonths, rampFactor } from '../core/production.js';
 import { recipeOf } from '../core/production.js';
 import { landReformOf, DUES_CAP } from '../core/labour/landReform.js';
+import { labourParams } from '../core/labour/params.js';
+import { workers } from '../core/labour/market.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables: AUR } = await loadTables(SRC);
@@ -27,9 +29,15 @@ const mk = (seed = 'di') => {
 
 test('timber camps can recruit local peasants, excluding crews and requiring a whole level', () => {
   const { w, ctx } = mk();
-  // a state whose camp can be staffed only with its peasants (the start decides which one)
+  // a state whose camp can be staffed only with its peasants: the first with a camp and peasants for a level, its jobless and
+  // plot hands of the camp's profession all employed (a settled start has jobless everywhere)
   const campIn = (s) => inv.candidates(ctx, w.states.nation[s]).find(c => c.state === s && c.type === 'timbercamp');
-  const s = AUR.states.rows.findIndex((st, i) => { const p = campIn(i)?.place?.staff; return p && p.pool >= p.perCap && p.free - p.pool < p.perCap; });
+  const s = AUR.states.rows.findIndex((st, i) => { const p = campIn(i)?.place?.staff; return p && p.pool >= p.perCap; });
+  if (s >= 0) {
+    const LP = labourParams(AUR), g = s * LP.nP + campIn(s).place.staff.prof;
+    w.households.employed[g] = workers(w, LP, s, campIn(s).place.staff.prof); if (w.households.onPlot) w.households.onPlot[g] = 0;
+  }
+  assert.ok(s < 0 || (() => { const p = campIn(s).place.staff; return p.free - p.pool < p.perCap; })(), 'the camp\'s hands all employed');
   assert.ok(s >= 0, 'a state where only peasants can staff a camp');
   const camp = () => campIn(s);
   const c = camp(), staff = c.place.staff;
@@ -67,8 +75,9 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   {
     const { w, ctx } = mkDry();
     w.nations.ownersCash[n] = 0;
+    const had = w.sites.length;   // a settled start carries the run's sites under way
     inv.plan(ctx);
-    assert.equal(w.sites.filter((s) => s.owner === n).length, 0, 'no money, no project');
+    assert.equal(w.sites.slice(had).filter((s) => s.owner === n).length, 0, 'no money, no project');
     assert.ok(w.invest.unfunded[n] > 0, 'unfunded count recorded');
     assert.ok(w.invest.unfundedCost[n] > 0, 'unfunded cost recorded');
   }
@@ -78,8 +87,9 @@ test('plan: best return first, stops when the pool is empty, and records the unf
   const { w, ctx, reasons } = mkDry();
   bigSector(w);
   w.nations.ownersCash[n] = 3000;
+  const had = w.sites.length;
   inv.plan(ctx);
-  const mine = w.sites.filter((s) => s.owner === n);
+  const mine = w.sites.slice(had).filter((s) => s.owner === n);
   assert.ok(mine.length > 0, 'some projects funded');
   assert.ok(w.invest.unfunded[n] > 0 && w.invest.unfundedCost[n] > 0, 'the rest is the unfunded queue');
   const rets = reasons.filter((r) => r.kind === 'invest' && r.act === 'build' && r.actor.id === n)   // switches are free now (17 Dec 2026): no return per pound

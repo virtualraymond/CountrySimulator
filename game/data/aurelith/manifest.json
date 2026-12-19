@@ -18,6 +18,7 @@
     "startLots",
     "startOverseas",
     "startMeta",
-    "startStates"
+    "startStates",
+    "startSites"
   ]
 }

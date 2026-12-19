@@ -51,6 +51,8 @@ test('owners take it under No Workers\' Rights; Regulatory Bodies forces it off 
   const mine = plants.filter(({ bd }) => w.states.nation[bd.state] === n);
   assert.equal(w.politics.law[n * NLG + L.WORKING_HOURS], 0);
   for (const { bd } of mine) bd.playerMethod = false;
+  // a settled start's owners may have taken it during the run: start them without it, so this pass is the owners' choice
+  for (const { bd } of mine) if (uses(bd)) bd.method = idOf(tables, { ...partsOf(tables, bd.method), [GRP(bd.type)]: NONE(bd.type) });
   lawMethods(ctx, n);
   const taken = mine.filter(({ bd }) => uses(bd));
   assert.ok(taken.length, 'owners take Worker exploitation where it earns more');

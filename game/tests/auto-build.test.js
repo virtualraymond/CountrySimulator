@@ -7,6 +7,7 @@ import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 import { CONSTRUCTION } from '../core/finance/construction.js';
+import * as stateBuild from '../core/fiscal/statebuild.js';
 
 const G = (p) => new URL(`../${p}`, import.meta.url);
 
@@ -30,6 +31,8 @@ test('auto-build on: the works desk queues the player\'s construction like an AI
   const pid = tables.nations.rows[p].id;
   // the player's sector far under what the nation wants, so the desk's V3 construction rule has work to do
   for (const b of w.buildings) if (b.type === CONSTRUCTION && w.states.nation[b.state] === p) b.capacity = Math.min(b.capacity, 0.01);
+  // and none of its state works under way (a settled start carries the run's sites), so V3's cap on government constructions has room
+  w.sites = w.sites.filter((x) => !(stateBuild.isStateSite(x) && w.states.nation[x.state] === p));
   // the AI's orders wait in sim.inbox after each week (applied at stage 0 of the next)
   const fourWeeks = () => {
     const out = [];

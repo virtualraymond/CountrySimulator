@@ -23,7 +23,7 @@ test('set_method: free and instant (Raymond 17 Dec 2026): the method changes at 
   let b = -1, alt = null;
   for (let i = 0; i < w.buildings.length && b < 0; i++) {
     const bd = w.buildings[i];
-    if (bd.plot || !(bd.capacity > 0) || !bd.method) continue;
+    if (bd.plot || !(bd.capacity > 0) || !bd.method || bd.method.includes('+')) continue;   // a plain method (a mix keeps its other groups' steps)
     const n = w.states.nation[bd.state];
     const m = M.rows.findIndex((r, k) => r.building === bd.type && r.id !== bd.method && methodOpen(w, tables, n, k));
     if (m >= 0) { b = i; alt = M.rows[m].id; }
@@ -73,7 +73,7 @@ test('set_method on a private building: the player switches it, free and at once
   let b = -1, alt = null;
   for (let i = 0; i < w.buildings.length && b < 0; i++) {
     const bd = w.buildings[i];
-    if (bd.plot || !(bd.capacity > 0) || !bd.method) continue;
+    if (bd.plot || !(bd.capacity > 0) || !bd.method || bd.method.includes('+')) continue;   // a plain method (a mix keeps its other groups' steps)
     const n = w.states.nation[bd.state];
     const m = M.rows.findIndex((r, k) => r.building === bd.type && r.id !== bd.method && methodOpen(w, tables, n, k));
     if (m >= 0) { b = i; alt = M.rows[m].id; }

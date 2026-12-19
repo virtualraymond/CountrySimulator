@@ -137,6 +137,8 @@ test('hire from the pool (s.2, s.3): a building paying >= 1.1 x peasant income t
     for (let l = 0; l < e.full[b].length; l++) e.req[b][l] = e.full[b][l];
     bd.emp = new Array(e.full[b].length).fill(0); bd.wage = wage; L.plotWage[s] = 0.1;
     const lines = linesOf(tables, LP, bd);
+    // no jobless in the garment's professions (a settled start has some everywhere): every worker employed or on a plot
+    for (const x of lines) { const g = s * nP + x.p; H.employed[g] = Math.max(0, workers(world, LP, s, x.p) - (H.onPlot?.[g] ?? 0)); }
     let jobless = 0, heads = 0;
     for (const x of lines) jobless += joblessOf(world, LP, s, x.p);
     for (let p = 0; p < nP; p++) heads += H.heads[s * nP + p];

@@ -790,6 +790,18 @@ function seedRoutes(world, tables) {
  */
 export function initTraderStocks(world, tables) {
   const cover = coverOf(tables), tr = world.trade, nG = world.dims.nGoods, nS = world.dims.nStates;
+  // a start written from a running game (startMeta settledWeeks; production.settledStart) carries the traders' normal
+  // inflow and sales as the run left them (startMarkets traderIn / traderSold); their shelves are its traderHeld
+  if ((tables.startMeta?.rows?.[0]?.settledWeeks ?? 0) > 0) {
+    const nid = new Map(tables.nations.rows.map((r, n) => [r.id, n]));
+    for (const r of tables.startMarkets?.rows ?? []) {
+      const k = r.id.lastIndexOf(':'), s = tables.states.index.get(r.id.slice(0, k)), g = tables.goods.index.get(r.id.slice(k + 1));
+      if (s === undefined || g === undefined) continue;
+      for (const [id, q] of Object.entries(r.traderIn ?? {})) tr.inAvg[heldIndex(world, nid.get(id), s, g)] = q;
+      for (const [id, q] of Object.entries(r.traderSold ?? {})) tr.soldAvg[heldIndex(world, nid.get(id), s, g)] = q;
+    }
+    return;
+  }
   const plan = new Float64Array(tr.held.length);
   for (const r of tr.routes) if (!isRegionEnd(r.dst) && r.flow > 0) plan[heldIndex(world, r.nation, r.dst, r.good)] += r.flow;
   for (let k = 0; k < plan.length; k++) {

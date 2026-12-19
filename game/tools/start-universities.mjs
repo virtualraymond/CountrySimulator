@@ -13,8 +13,10 @@ import { createSim } from '../core/tick.js';
 import { labourParams } from '../core/labour/params.js';
 import { linesOf, workers } from '../core/labour/market.js';
 import { TIER_OF } from './map-convert.js';
+import { ruleSetStartOnly } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ruleSetStartOnly(GAME, 'start-universities');
 const DRY = process.argv.includes('--dry');
 // V3 start countries with 5+ states: tier 1 GBR 13, FRA 7, USA 6, PRU 4; tier 2 AUS 4, FIN/HUN/NET/SWE 2, five with 0;
 // tier 3 RUS 6, BRZ 4, MEX/POR 2, SPA 1, six with 0; tiers 4-7 none.

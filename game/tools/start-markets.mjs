@@ -18,8 +18,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, STAGES } from '../core/tick.js';
 import { isRegionEnd, regionOf } from '../core/trade/traders.js';
+import { ruleSetStartOnly } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+ruleSetStartOnly(GAME, 'start-markets');
 const DIR = path.join(GAME, 'data/aurelith');
 const DRY = process.argv.includes('--dry');
 const wi = process.argv.indexOf('--weeks');

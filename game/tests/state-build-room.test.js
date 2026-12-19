@@ -7,6 +7,7 @@ import { loadTables } from '../data/load.js';
 import { dateOf } from '../core/state.js';
 import { createSim } from '../core/tick.js';
 import { COMMANDS } from '../core/fiscal/index.js';
+import { orderRoom } from '../core/fiscal/statebuild.js';
 import { limitRoom, queuedLevels } from '../core/finance/investment.js';
 import { fullArable } from './fixtures/full-arable.js';
 
@@ -24,6 +25,8 @@ test('queued levels use up the room; the order past it is refused with no_room',
     if (!tables.buildings.index.has(type)) continue;
     for (let s = 0; s < w.dims.nStates && !pick; s++) {
       if (w.states.nation[s] !== 0) continue;
+      // no private site under the same level limit there (a settled start carries the run's): they never refuse an order (next test)
+      if (Math.abs(orderRoom(ctx, s, type) - limitRoom(ctx, s, type)) > 1e-9) continue;
       const room = Math.floor(limitRoom(ctx, s, type) + 1e-9);
       if (room >= 1 && room <= 6) pick = { type, s, room };
     }

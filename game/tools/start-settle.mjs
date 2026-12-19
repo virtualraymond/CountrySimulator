@@ -2,7 +2,10 @@
 // The start, settled on the full game's rules (Raymond, 19 Dec 2026): the current start runs as the game runs it (finance,
 // investment, banks, AI, politics on) until the first weeks' climb is gone, then tools/warmup.js freeze writes that world
 // as the start, so week 0 reads as a running economy (output and revenue seeds, staff, prices, stocks, people).
-//   node tools/start-settle.mjs [--weeks 104] [--dry] [--out dir]
+//   node tools/start-settle.mjs [--weeks 104] [--dry] [--out dir]   settle the rule-set start
+//   node tools/start-settle.mjs --unsettle                          put the rule-set start back, for the start tools
+// The rule-set start it settled is kept in data/aurelith/rule-start/ (start tables and manifest), so a rerun always
+// settles the rule-set start, never a settled one on top of itself.
 // Whole years only, so the calendar and the harvest season match the 1 January start. Written as the game left it:
 // buildings' own loans (no rebase), owners' pools not moved between nations, the banks' profit ring at the run's last year. Research, laws and politics are not written: the run must not change
 // them (checked). Sites under way are written too (startSites), so construction carries on in week 1. reloadCheck then loads
@@ -16,6 +19,7 @@ import { labourParams } from '../core/labour/params.js';
 import { HOLDER } from '../core/money.js';
 import { START_TABLES } from '../tables/schemas/index.js';
 import { freeze, reloadCheck, writeTables, loansOn } from './warmup.js';
+import { RULE_START, settledWeeks } from './start-guard.mjs';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -24,7 +28,28 @@ if (!(WEEKS > 0) || WEEKS % 52) throw new Error('start-settle: --weeks must be w
 const SRC = path.join(GAME, 'data/aurelith'), OUT = path.resolve(arg('--out', SRC));
 const dir = (d) => pathToFileURL(d + path.sep);
 
-const { tables, hash } = await loadTables([dir(path.join(GAME, 'data/tables')), dir(SRC)]);
+const RULES = path.join(GAME, RULE_START), ruleFiles = [...START_TABLES, 'manifest'].map((n) => n + '.json');
+if (process.argv.includes('--unsettle')) {
+  if (!settledWeeks(GAME)) { console.log('start-settle: data/aurelith already holds the rule-set start'); process.exit(0); }
+  if (!fs.existsSync(RULES)) throw new Error(`start-settle: no ${RULE_START} to put back`);
+  for (const f of ruleFiles) {
+    const from = path.join(RULES, f), to = path.join(SRC, f);
+    if (fs.existsSync(from)) fs.copyFileSync(from, to); else if (fs.existsSync(to)) fs.rmSync(to);
+  }
+  console.log(`start-settle: rule-set start put back from ${RULE_START}; run the start tools, then start-settle`);
+  process.exit(0);
+}
+// the rule-set start: data/aurelith itself, or, once settled, data/aurelith with rule-start/'s tables over it
+let LOAD = SRC;
+if (settledWeeks(GAME) > 0) {
+  if (!fs.existsSync(RULES)) throw new Error(`start-settle: data/aurelith is settled and ${RULE_START} is missing`);
+  LOAD = fs.mkdtempSync(path.join(process.env.TEMP ?? process.env.TMPDIR ?? '/tmp', 'rule-start-'));
+  for (const f of fs.readdirSync(SRC)) if (f.endsWith('.json') && !ruleFiles.includes(f)) fs.copyFileSync(path.join(SRC, f), path.join(LOAD, f));
+  for (const f of ruleFiles) if (fs.existsSync(path.join(RULES, f))) fs.copyFileSync(path.join(RULES, f), path.join(LOAD, f));
+}
+const ruleRaw = Object.fromEntries(ruleFiles.filter((f) => fs.existsSync(path.join(LOAD, f))).map((f) => [f, fs.readFileSync(path.join(LOAD, f))]));
+const { tables, hash } = await loadTables([dir(path.join(GAME, 'data/tables')), dir(LOAD)]);
+if (tables.startMeta?.rows[0]?.settledWeeks > 0) throw new Error('start-settle: the start to settle is itself settled');
 const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 }), world = sim.world;
 const nN = world.dims.nNations, nid = (n) => tables.nations.rows[n].id;
 const tech0 = Array.from(world.nations.tech), laws0 = JSON.stringify(world.politics?.laws ?? null);
@@ -59,6 +84,11 @@ for (let n = 0; n < nN; n++) {
 // write (a copy of the map folder when --dry), then reload and compare
 const dest = DRY ? fs.mkdtempSync(path.join(process.env.TEMP ?? process.env.TMPDIR ?? '/tmp', 'settle-')) : OUT;
 if (dest !== SRC) for (const f of fs.readdirSync(SRC)) if (f.endsWith('.json')) fs.copyFileSync(path.join(SRC, f), path.join(dest, f));
+// keep the rule-set start that was settled, for the next rerun and for --unsettle
+if (!DRY && dest === SRC) {
+  fs.rmSync(RULES, { recursive: true, force: true }); fs.mkdirSync(RULES, { recursive: true });
+  for (const [f, raw] of Object.entries(ruleRaw)) fs.writeFileSync(path.join(RULES, f), raw);
+}
 await writeTables(dest, fr.tables);
 const mf = JSON.parse(fs.readFileSync(path.join(dest, 'manifest.json'), 'utf8'));
 mf.tables = [...mf.tables.filter((n) => !START_TABLES.includes(n)), ...START_TABLES];
@@ -68,3 +98,4 @@ const bad = reloadCheck(T2, fr.tables);
 console.log(`start-settle: reload ${bad.length ? 'FAILS: ' + bad.slice(0, 12).join('; ') + (bad.length > 12 ? ` (+${bad.length - 12})` : '') : 'matches'}`);
 console.log(`start-settle: ${DRY ? 'dry run, written to ' + dest : 'wrote ' + Object.keys(fr.tables).join(', ')}`);
 if (bad.length) process.exitCode = 1;
+if (LOAD !== SRC) fs.rmSync(LOAD, { recursive: true, force: true });

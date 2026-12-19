@@ -41,8 +41,11 @@ test('a huge site queue with a small pool and income: the sector stays at the mo
   const { w, tables, n, own, perLevel, levels, setSv, cmds, ctx } = await setup();
   w.invest.poolIn ??= new Float64Array(w.dims.nNations);
   w.invest.poolIn[n] = 0; w.fiscal.taxAvg[n] = 0;   // no pool income, no taxes: minting is the only income
-  // a small sector: one level a state (the start sector is sized to the start's spending, above this test's target)
-  for (const b of w.buildings) if (b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n) b.capacity = 1;
+  // a small sector: one level in all (the start sector is sized to the start's spending, above this test's target); the
+  // other sector buildings stay open at no levels, so a level placed in their state grows them
+  let first = true;
+  for (const b of w.buildings) if (b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n) { b.capacity = first ? 1 : 0; first = false; }
+  assert.ok(levels() * perLevel < SECTOR.EXCESSIVE * wantedConstruction(ctx, n).want, 'the small sector is under the target');
   // build each order at once where it was placed; the sites want 100x what the sector could make
   const walk = () => {
     for (let i = 0; i < 400; i++) {
@@ -58,7 +61,8 @@ test('a huge site queue with a small pool and income: the sector stays at the mo
     assert.fail('the sector kept growing');
   };
   walk();
-  const w1 = wantedConstruction(ctx, n), made1 = levels() * perLevel;
+  // made: the desk's own count (V3's actual output: staffed levels at their materials' input factor)
+  const w1 = wantedConstruction(ctx, n), made1 = w1.made;
   assert.ok(made1 >= SECTOR.EXCESSIVE * w1.want - 1e-9 && made1 < SECTOR.EXCESSIVE * w1.want + perLevel + 1e-9,
     `stops at 1.05 x wanted, not at the queue: made ${made1.toFixed(1)}, wanted ${w1.want.toFixed(1)}, queue ${(100 * made1).toFixed(0)}`);
   assert.ok(w1.terms.pool === 0, 'no pool term without pool income');
@@ -68,7 +72,7 @@ test('a huge site queue with a small pool and income: the sector stays at the mo
   assert.ok(w2.want > w1.want + 199 * INVEST.V3_POINT, `pool income raises wanted: ${w1.want.toFixed(2)} -> ${w2.want.toFixed(2)}`);
   const L1 = levels();
   walk();
-  const made2 = levels() * perLevel;
+  const made2 = wantedConstruction(ctx, n).made;
   assert.ok(levels() > L1, 'the sector grew with pool income');
   assert.ok(made2 >= SECTOR.EXCESSIVE * w2.want - 1e-9 && made2 < SECTOR.EXCESSIVE * w2.want + perLevel + 1e-9, 'and stops at the new target');
 });
@@ -107,7 +111,9 @@ test('placement: a populous state with no sector first, then the capital; a stat
   setSv(0, 1e6);
   // the sector is wanted (owners' pool income far past the free part): this test is about where, not how much
   w.invest.poolIn ??= new Float64Array(w.dims.nNations);
-  w.invest.poolIn[n] = wantedConstruction(ctx, n).f * (SECTOR.POOL_FREE + 1000 * SECTOR.POOL_PER);
+  w.invest.poolIn[n] = wantedConstruction(ctx, n).f * (SECTOR.POOL_FREE + 1e5 * SECTOR.POOL_PER);
+  const y = wantedConstruction(ctx, n);
+  assert.ok(y.made < SECTOR.CRITICAL * y.want, `wanted: made ${y.made.toFixed(0)} of ${y.want.toFixed(0)}`);
   const cap = capitalState(w, tables, n);
   // every state has a sector: the capital wins (+250)
   assert.equal(worksConstruction(ctx, n), true);

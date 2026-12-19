@@ -92,7 +92,8 @@ export const startMeta = {
   table: 'startMeta', required: false,
   fields: { id: str, staffMult: { type: 'number', min: 0.1 }, years: num0, priceIndex: num0, seed: { type: 'string' }, startYear: num0, converged: { type: 'bool' },
     hurdle: num0, verified: { type: 'bool' },   // P10 s.11: stage A hurdle h_A; stage B verification passed
-    settledWeeks: num0 },   // tools/start-settle.mjs: weeks the start ran on the full game's rules before it was written
+    settledWeeks: num0,     // tools/start-settle.mjs: weeks the start ran on the full game's rules before it was written
+    harvest: { type: 'any' } },   // a settled start's harvest year in force (events/harvest.js harvestRow / loadStartHarvest)
 };
 /** Construction sites under way at the freeze (tools/start-settle.mjs; investment.loadStartSites): owner a nation id, rec the
  * site record's own fields (investment.SITE_OWN_FIELDS excepted), retool the building id and method of a method switch. */
