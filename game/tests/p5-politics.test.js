@@ -77,6 +77,7 @@ test('enactment odds (V3 checkpoints): pass 0.05 + 0.25 x support 0.6 = 0.2, adv
   const sim = fresh(), { world, tables } = sim, P = world.politics;
   P.leader[A * NG + 0] = 0;                                   // Ironmaster: no free-trade shift on the Millmasters
   P.legitimacy[A] = 60; // Contested government, no speed modifier.
+  P.cabinet[A] = 3; // Both Industrialists and Landowners vote in this coalition.
   // Free Trade -> Mercantilism (V3 ideology stances): Landowners +2 (strength 1) support, Industrialists -1 oppose, the rest 0
   fixGroups(P, 'clout', A, [0.1, 0.6, 0, 0.2, 0, 0.1, 0, 0]);
   fixGroups(P, 'approval', A, new Array(NG).fill(0));
@@ -95,6 +96,7 @@ test('enactment run: a checkpoint every 14 paid weeks; three setbacks fail it an
   const sim = fresh(), { world, tables } = sim, P = world.politics;
   P.leader[A * NG + 0] = 0;
   P.legitimacy[A] = 60; // Contested government, no speed modifier.
+  P.cabinet[A] = 3; // Both sides have seats in government.
   // Free Trade -> Mercantilism (V3 ideology stances): Landowners +2 (strength 1) support, Industrialists -1 oppose, the rest 0
   fixGroups(P, 'clout', A, [0.1, 0.6, 0, 0.2, 0, 0.1, 0, 0]);
   fixGroups(P, 'approval', A, new Array(NG).fill(0));

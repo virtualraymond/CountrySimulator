@@ -1,4 +1,3 @@
-import { relevant } from '../politics/elections.js';
 // Cabinet desk, P7a part (specs/P7-ai.md s.6 and R9): the crisis window, every week. (1) Crisis card: an AI nation
 // in a Panic (banks.panic = 1) with no card played (central.card = 0) plays the cheapest card, or its personality's
 // default when that costs at most 10% more (crisisCard { card }); Bullion's lend-then-suspend default plays `lend` and
@@ -17,7 +16,7 @@ import { cardCosts, pickCard, lawRatio, campaignOdds, pactRatio, BAND } from './
 import * as people from '../people.js';
 import { G, NG, NLG, LG_IDS, CLOUT, CAMPAIGN, DIPLO, AGREE_KIND } from '../politics/consts.js';
 import { lawInfo, lawRow, retryWeek, campaignOpen, windowOpen, reservesOk } from '../politics/laws.js';
-import { odds, stanceGains, outlook } from '../politics/campaigns.js';
+import { odds, cabinetVotes, outlook } from '../politics/campaigns.js';
 import { scoreOptions } from '../politics/enactevents.js';
 import { checkPropose, checkEmbassy, embassyCost, goodwillOf } from '../politics/diplomacy.js';
 import { TARIFF_LEVELS } from '../trade/tariffs.js';
@@ -196,7 +195,7 @@ export function lawValue(ctx, n, d, lg, step) {
   if (!campaignOpen(ctx, people, n, lg, step).ok) return null;
   const ruling = P.ruling[n], id = info.ids[row];
   if (world.nations.standard?.[n] === 3 && id.startsWith('monetary_standard.') && !reservesOk(world, n)) return null;
-  const st = stanceGains(world, tables, n, lg, step);
+  const st = cabinetVotes(world, tables, n, lg, step);
   let A = 0;
   for (let g = 0; g < NG; g++) {
     const c = P.clout[n * NG + g];
@@ -258,7 +257,7 @@ function concedeStep(ctx, n, c) {
   let g = -1;
   for (let k = 0; k < NG; k++) {
     const cl = P.clout[n * NG + k];
-    if (o.st[k] < 0 && relevant(P,n*NG+k) && !c.patron?.includes(k) && (g < 0 || cl > P.clout[n * NG + g])) g = k;
+    if (o.st[k] < 0 && !c.patron?.includes(k) && (g < 0 || cl > P.clout[n * NG + g])) g = k;
   }
   if (g < 0) return 1;
   const o2 = odds(world, tables, n, c.lg, c.target, { ...c, conceded: [g] });

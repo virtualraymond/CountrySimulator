@@ -12,7 +12,7 @@ Spec: `specs/P5-politics.md` (its Reconcile block wins), `specs/INDEX.md` R1-R32
 | `elections.js` | ruler succession, confidence, election results, cabinet eligibility and a shared legitimacy breakdown for proposals and the current government |
 | `groups.js` | leanings, clout, approval (9 parts), moods, mood outputs, demands, leaders, temperament, calculated wants |
 | `unrest.js` | unrest target and step (`1 - 0.8^w`), `composeOut` -> `outMult` / `offerMult` (S x 4 classes) |
-| `campaigns.js` | odds (S, W, p, q, a), weekly cost, draws, promises, `budgetAct` |
+| `campaigns.js` | Only cabinet parties and independents vote on laws and budget acts. Movements add separate pressure. Approval reflects all groups. Odds (S, W, p, q, a), weekly cost, draws, promises, `budgetAct` |
 | `events.js` | L01 L02 H05 L06 L03 L07 L10 and the petition card; defiant actions; queued payments |
 | `revolution.js` | L11, concede / crush / regime falls, `pushLaws` |
 | `diplomacy.js` | `world.diplo`: relations, agreements, tariff wars, defaults, sway; the tariff / lending hooks |

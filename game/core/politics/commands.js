@@ -6,7 +6,7 @@ import * as people from '../people.js';
 import { legitimacy } from './elections.js';
 import { G, NG, NLG, L, SQ, REF, CAMPAIGN, DIPLO } from './consts.js';
 import { lawInfo, lawGroupOf, stepOfId, retryWeek, delayRetry, campaignOpen, enact, addMemory, addUnrest } from './laws.js';
-import { odds, newCampaign, stanceGains } from './campaigns.js';
+import { odds, newCampaign, cabinetVotes } from './campaigns.js';
 import { composeOut } from './unrest.js';
 import { movementById, setAction } from './movements.js';
 import { checkForm, checkInvite, checkAsk, checkLeave, checkAdopt, formBloc, invite, askToJoin, leaveBloc, adoptPrinciple, checkChange, changePrinciple } from './blocs.js';
@@ -109,7 +109,7 @@ export const COMMANDS = {
     if (!c) return reject(ctx, cmd, 'no_campaign');
     if (c.conceded.length) return reject(ctx, cmd, 'used');
     const g = groupOf(cmd.args?.group);
-    const st = stanceGains(world, tables, n, c.lg, c.target);
+    const st = cabinetVotes(world, tables, n, c.lg, c.target);
     if (g < 0 || !(st[g] < 0)) return reject(ctx, cmd, 'not_opponent');
     const la = lawArgs(ctx, cmd); if (!la) return;
     c.conceded.push(g);
@@ -123,7 +123,7 @@ export const COMMANDS = {
     const { world, tables } = ctx, P = world.politics, c = P.campaign[n], week = world.week;
     if (!c) return reject(ctx, cmd, 'no_campaign');
     const g = groupOf(cmd.args?.group);
-    const st = stanceGains(world, tables, n, c.lg, c.target);
+    const st = cabinetVotes(world, tables, n, c.lg, c.target);
     if (g < 0 || !(st[g] < 0)) return reject(ctx, cmd, 'not_opponent');
     c.patron.push(g);
     const cost = CAMPAIGN.COST * P.weekOutput[n] * P.campaignCostMult[n];

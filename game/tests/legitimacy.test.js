@@ -173,3 +173,40 @@ test('fulfilled law bonus decays over five Ledger years without drifting',()=>{
     assert.equal(legitimacyBreakdown(P,0).parts.imposition,expected);
   }
 });
+import {odds} from '../core/politics/campaigns.js';
+test('only cabinet groups can cast law votes or stall a proposal',()=>{
+  const sim=simOf(), {world}=sim, P=world.politics, n=4;
+  const lg=L.TARIFF;
+  P.law[n*NLG+lg]=0;
+  P.cabinet[n]=2;
+  P.rank.fill(1); P.clout.fill(1/NG);
+  const before=odds(world,tables,n,lg,1);
+  assert.ok(before.supG[1]>0);
+  assert.equal(before.stallG[0],0);
+  assert.equal(before.st[0],0);
+  P.cabinet[n]=1;
+  const after=odds(world,tables,n,lg,1);
+  assert.equal(after.supG[1],0);
+  assert.ok(after.stallG[0]>0);
+  assert.ok(after.pass<before.pass);
+});
+import {cabinetColumns,interestsHtml} from '../ui/screens/interests.js';
+import {supportOf} from '../ui/screens/laws.js';
+test('reform previews move the whole party without changing actual votes or the active cabinet',()=>{
+  const sim=simOf(), P=sim.world.politics, n=4, k=n*NG;
+  P.party[k]=P.party[k+2]=0;
+  P.cabinet[n]=2;
+  const snap=buildSnapshot(sim,{me:n});
+  const model=interestModel(tables,snap,n);
+  const html=interestsHtml(model,n);
+  assert.match(html,/What changes with legitimacy/);
+  assert.match(html,/Laws without government support/);
+  assert.match(html,/Opposition groups have no law vote/);
+  const draft=cabinetColumns(model,7);
+  assert.deepEqual(new Set(draft.gov.map(c=>c.id)),new Set(model.cards.slice(0,3).map(c=>c.id)));
+  const laws=lawModel(tables,snap,n);
+  const tariff=laws.groups[L.TARIFF], step=tariff.steps.find(x=>x.votes);
+  const sp=supportOf(step,tables.interest_groups.rows,laws.voice);
+  assert.equal(sp.for+sp.against+sp.indiff,P.clout[k+1]);
+  assert.equal(P.cabinet[n],2);
+});
