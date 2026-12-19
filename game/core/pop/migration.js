@@ -158,7 +158,10 @@ export function plan(ctx, I, mf, LW) {
   }
   const low = new Uint8Array(P);
   for (const id of LOW_PROFS) { const p = M.ids.indexOf(id); if (p >= 0) low[p] = 1; }
-  const ext = [M.ha, M.sv].filter((q) => q >= 0);
+  // Migrants arrive in their own profession or as Laborers (Victoria 3 common/defines/00_defines.txt DEFAULT_POP_TYPE = "laborers",
+  // "Used by: ... migration"); a pop changes type only when hired. Servants are entered only by being hired (professions.js P2,
+  // capped by openings): as a destination they drew thousands of migrants into states whose households hired a few dozen.
+  const ext = [M.ha].filter((q) => q >= 0);
   // P10 speed-cold (the same exits, bit for bit): moveCost and chain depend only on (s, t), so they are worked out once
   // per state s, not once per profession and class; and the options of a class (its professions, then the land path)
   // are put in their sorted order once per class, not sorted again for every destination t (the order is by q, then
@@ -174,7 +177,7 @@ export function plan(ctx, I, mf, LW) {
       if (!(pHome > 0)) continue;
       const u = I.u[g], m = mobility(world, tables, I, s, p);
       const classes = low[p]
-        ? [{ mobile: u * work + m * (1 - u) * work, qs: [p, ...ext.filter((q) => q !== p)], land: true }]
+        ? [{ mobile: u * work + m * (1 - u) * work, qs: [...(p === M.sv ? [] : [p]), ...ext.filter((q) => q !== p)], land: true }]
         : [{ mobile: m * (1 - u) * work, qs: [p], land: false }, { mobile: u * work, qs: [p, ...ext], land: true }];
       for (const cl of classes) {
         if (!(cl.mobile > 0)) continue;
