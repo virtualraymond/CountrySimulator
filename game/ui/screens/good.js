@@ -5,7 +5,7 @@
 //   <Nation> Market: medallion and market box, rank, Consumption Taxes | Tariffs (the tariff steps act), Market Price chart, levers,
 //     a foldable "Best partners for this good", then "Sold by" (sell orders, each building type with + to build) and "Bought by"
 //     (buy orders, Pop Needs, each building type that uses it).
-//   Local Prices: "Market Price: £X", a sortable row per state of yours: made, imports, used, exports, balance after trade, local price against base, levels with + to build.
+//   Local Prices: "Market Price: £X", a sortable row per state of yours: made, imports, used, exports, balance after trade, local price against base, levels with + to build where the state holds the deposit, land or climate.
 //   Applications: "Can be produced by" building tiles, a foldable "Production Methods producing <good>" (active with counts, then not
 //     currently active), "Can be used by" building tiles and the pop needs that consume it.
 // Pure parts (Node-testable): goodHtml(model, ui, data) and the tab functions; the data come from gmodel.js, goodcard.js goodFacts and the
@@ -18,6 +18,7 @@ import { priceChip, priceText } from '../kit/pricechip.js';
 import { balanceBar } from '../kit/bar.js';
 import { table } from '../kit/table.js';
 import { directArgs } from '../kit/directbuild.js';
+import { needOf } from './planner.js';
 import { goodName, stateName, KIT_CSS } from '../kit/pricetip.js';
 import { vpState, vpSec, vpBind, vpCss } from '../kit/vpanel.js';
 import { goodCardAction, topStates, abroadHtml, goodFacts, buildingIcon, mktBoxHtml, rankHtml, producingHtml, consumedHtml, taxTariffHtml, priceBoxHtml, GX_CSS } from './goodcard.js';
@@ -137,7 +138,7 @@ export function mineHtml(m, d = {}) {
   const levers = `<div class="gd-acts">` + (r.service ? '' : `<button type="button" data-act="trade" data-gid="${esc(m.gid)}" title="Embargo or tariff steps for ${esc(m.name)}: opens Trade">${icon('tax', { size: 14 })}Embargo</button>`
     + `<button type="button" data-act="ban" data-gid="${esc(m.gid)}" title="Ban exports for 26 weeks">${icon('shield', { size: 14 })}Ban exports</button>`)
     + (m.capId && !r.service ? `<button type="button" data-act="guarantee" data-gid="${esc(m.gid)}" data-cap="${esc(m.capId)}" title="Guarantee supply at the capital for 26 weeks">${icon('basket', { size: 14 })}Guarantee supply</button>` : '')
-    + (m.buildType ? `<button type="button" class="gd-build" data-build-direct="${directArgs(m.buildType.type)}" title="Build one level of ${esc(m.buildType.name)} in the best state">${icon('crane', { size: 14 })}Build ${esc(m.buildType.name)}</button>` : '') + `</div>`;
+    + (m.buildType && m.local.some((x) => x.host) ? `<button type="button" class="gd-build" data-build-direct="${directArgs(m.buildType.type)}" title="Build one level of ${esc(m.buildType.name)} in the best state">${icon('crane', { size: 14 })}Build ${esc(m.buildType.name)}</button>` : '') + `</div>`;
   return hereHtml(m) + `<div class="gd-mt"><span class="gd-med">${icon(`g-${m.gid}`, { size: 96, label: m.name })}</span><div class="gd-mb">${box}${rankHtml(m.share, m.nid)}</div></div>`
     + taxTariffHtml(m.duty, tariffCtl(m)) + priceBoxHtml(d.series?.price, r.base, { loading: !d.series, label: `${m.name} price at the capital` }) + levers
     + vpSec(VP, 'partners', 'Best partners for this good', 'trade', '', partnersHtml(m, d.world?.ov))
@@ -155,7 +156,7 @@ export function hereHtml(m) {
   const chip = x && ok(x.price) ? priceChip(x.price, r?.base, { good: m.gid, name: m.name, explain: x.explain, open: false }) : DASH;
   const st = (y, what) => (y ? `<li><span>${what}</span><b>${esc(y.name)}</b>${y.sid === h.sid ? '<small>(here)</small>' : ''}<em>${esc(priceText(y.price))}</em></li>` : '');
   const b = m.buildType;
-  const build = b ? `<button type="button" class="gd-build" data-build-direct="${directArgs(b.type, h.sid)}" title="Build one level of ${esc(b.name)} in ${esc(h.name)}: more ${esc(m.name)} made where it is bought">${icon('crane', { size: 14 })}Build ${esc(b.name)} in ${esc(h.name)}</button>` : '';
+  const build = b && x?.host ? `<button type="button" class="gd-build" data-build-direct="${directArgs(b.type, h.sid)}" title="Build one level of ${esc(b.name)} in ${esc(h.name)}: more ${esc(m.name)} made where it is bought">${icon('crane', { size: 14 })}Build ${esc(b.name)} in ${esc(h.name)}</button>` : '';
   return `<section class="gd-sec gd-here-sec"><h3>${icon('flag', { size: 16 })}In ${esc(h.name)}<small>${n(x?.levels)} maker levels here</small></h3>`
     + `<div class="gd-here-row">${chip}<span class="gd-dim">made ${n(x?.made)} · used ${n(x?.used)} a week</span></div>`
     + `<p class="gd-say">${esc(say)}</p>`
@@ -187,7 +188,7 @@ export function localHtml(m) {
         imp: tradeCell(x.imp, 'in'), exp: tradeCell(x.exp, 'out'),
         bal: ok(x.offered) && ok(x.wanted) ? balanceBar(x.offered, x.wanted, { width: 54 }) : DASH,
         price: ok(x.price) ? `<span class="gd-lp"><span data-explain="${esc(x.explain)}" tabindex="0">${esc(priceText(x.price))}</span>${d == null ? '' : `<small class="${d > 0.005 ? 'up' : d < -0.005 ? 'dn' : ''}">${d > 0 ? '+' : d < 0 ? '−' : '±'}${esc(pct(Math.abs(d)))}</small>`}${pctBar(d)}</span>` : DASH,
-        lv: `<span class="gd-lv"><b>${esc(num(x.levels))}</b>${b ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(b.type, x.sid)}" title="Build one level of ${esc(b.name)} in ${esc(x.name)}">+</button>` : ''}</span>`,
+        lv: `<span class="gd-lv"><b>${esc(num(x.levels))}</b>${b && x.host ? `<button type="button" class="gd-plus" data-build-direct="${directArgs(b.type, x.sid)}" title="Build one level of ${esc(b.name)} in ${esc(x.name)}">+</button>` : ''}</span>`,
       } };
   });
   return `${head}<div class="gd-tbl">${table({ cols, rows: tr, sortId: 'good-local', cls: 'gd-lt', empty: 'No states of yours.' })}</div>`;
@@ -234,6 +235,9 @@ export function goodModel(store, tables, me, gid, state = null) {
   const local = localRows(store, tables, me, gid);
   const uses = usesRows(store, tables, me, gid);
   const mk = uses.filter((u) => u.role === 'output' && !u.locked).sort((a, b) => b.sites - a.sites)[0];
+  // host: the state can hold the maker at all (deposit, land or climate: core/map/land.js LIMIT); only those get a build button
+  const need = mk ? needOf(tables, mk.building) : null;
+  for (const x of local) x.host = !!mk && (!need || need.has(tables?.states?.rows?.find((r) => r.id === x.sid)));
   let tariff = null;
   if (row && !row.service) { const tm = tariffModel(store, tables, me), tr = tm?.goods.find((x) => x.gid === gid); if (tr) tariff = { m: tm, row: tr }; }
   return { gid, name: goodName(tables, gid), row, share: worldShare(store, me, gid), cap, capId, capName: stateName(tables, capId), stateIds: ids.states ?? [], tables, nid,

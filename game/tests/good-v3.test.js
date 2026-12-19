@@ -81,6 +81,23 @@ test('good panel: four tabs in V3 order, each renders clean; Market has Sold by 
   assert.equal(good.goodHtml(m, { tab: 'uses' }), apps, 'an old saved tab opens Applications');
 });
 
+test('Local Prices: + to build only in states that hold the deposit, land or climate the maker needs', async () => {
+  const { needOf } = await import('../ui/screens/planner.js');
+  let seen = 0;
+  for (const g of store.static.ids.goods) {
+    const m = good.goodModel(store, tables, me, g);
+    if (!m.buildType) continue;
+    const need = needOf(tables, m.buildType.type), local = good.goodHtml(m, { tab: 'local' });
+    for (const x of m.local) {
+      const holds = !need || need.has(tables.states.rows.find((r) => r.id === x.sid));
+      assert.equal(x.host, holds, `${g} in ${x.sid}`);
+      const row = local.split('data-key=').find((c) => c.includes(`>${x.name}<`)) ?? '';
+      if (need && !holds) { seen++; assert.ok(!row.includes('gd-plus'), `no + for ${g} in ${x.name}`); }
+    }
+  }
+  assert.ok(seen > 0, 'some state of yours lacks some deposit or land');
+});
+
 test('pin star: unpinned offers data-watch at the capital, pinned offers data-unwatch', () => {
   const g = made(), m = good.goodModel(store, tables, me, g);
   assert.match(good.headerHtml(m), /data-watch='[^']*&quot;kind&quot;:&quot;price&quot;/);

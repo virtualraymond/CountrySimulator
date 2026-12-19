@@ -371,7 +371,7 @@ test('step 7: good page renders every tab clean, with price chip, Build button, 
   for (const [tab] of good.GOOD_TABS) clean(`good ${tab}`, good.goodHtml(mdl, { tab }, { world: { ov: null, abroad: [] } }));
   const mine = good.goodHtml(mdl, { tab: 'mine' }, { series: { fromWeek: 0, price: [1, 2, 3], supply: [3, 2, 1], demand: [1, 1, 1] } });
   assert.match(mine, /gx-box/); assert.match(mine, /Sold by/); assert.match(mine, /Bought by/); assert.match(mine, /Market Price/);
-  const withBuild = good.goodHtml({ ...mdl, buildType: { type: 'farm', name: 'Farm' } }, { tab: 'mine' });
+  const withBuild = good.goodHtml({ ...mdl, buildType: { type: 'farm', name: 'Farm' }, local: mdl.local.map((x) => ({ ...x, host: true })) }, { tab: 'mine' });
   assert.match(withBuild, /data-build-direct=/);
   assert.equal(good.goodHtml({ ...mdl, row: null }, { tab: 'mine' }).includes('not in the market'), true);
 });
