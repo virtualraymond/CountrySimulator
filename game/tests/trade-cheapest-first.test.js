@@ -21,7 +21,7 @@ function setup(priceOf, stockAt) {
   const sim = createSim({ tables: T5, tablesHash: 'h', seed: '1', startYear: 1836 });
   for (let w = 0; w < 4; w++) runWeek(sim);
   const { world, tables } = sim, nS = world.dims.nStates, g = tables.goods.index.get('grain'), m = world.markets, d = 0;
-  for (const b of world.buildings) { if (b.held) b.held.grain = 0; if (b.outAvg) b.outAvg.grain = 0; }
+  for (const b of world.buildings) { if (b.held) b.held.grain = 0; if (b.outAvg) b.outAvg.grain = 0; b.idleSales = 0; }   // spare = the traders' stock only
   world.trade.held.fill(0);
   world.trade.routes = []; world.trade.lots = [];
   for (let s = 0; s < nS; s++) {
@@ -55,6 +55,17 @@ test('a cheap source short of spare takes what it has; the next cheapest takes t
   for (let w = 0; w < 20; w++) week(sim);
   assert.ok(Math.abs(cheap.anchor - 30) < 2, `cheap anchor ${cheap.anchor}`);
   assert.ok(Math.abs(dear.anchor - 70) < 2, `dear anchor ${dear.anchor}`);
+});
+
+test('a source whose producers idle staff for lack of buyers has that output to spare', () => {
+  const { sim, world, bySrc } = setup((s) => 0.5 + 0.2 * s, [1, 3]);
+  const cheap = bySrc(1), dear = bySrc(3), g = cheap.good;
+  traders.takeTraderHeld(world, 0, 1, g, 5000 - 240);   // stock spare: 30 a week
+  const farm = world.buildings.find((b) => b.state === 1 && !b.plot && b.outAvg && 'grain' in b.outAvg);
+  assert.ok(farm, 'a grain maker in the cheap source');
+  for (let w = 0; w < 20; w++) { farm.idleSales = 1; week(sim); }
+  assert.ok(cheap.anchor > 35, `cheap anchor ${cheap.anchor} takes more than its stock spare`);
+  assert.ok(dear.anchor < 65, `dear anchor ${dear.anchor}`);
 });
 
 test('two sources landing within the minimum margin share the need steadily', () => {

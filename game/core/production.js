@@ -28,8 +28,8 @@ import { composeRow } from './pm.js';
 export const WEEKS_PER_MONTH = 52 / 12;
 const MONTH_TO_WEEK = 12 / 52;
 /**
- * Stock market (18 Dec 2026; replaces the 16 Dec reference oversupply rule and its lost-unsold goods). There is no glut
- * output cut: every building plans to run all its open levels (run 1, capped only by its budget line and its mothballed
+ * Stock market (18 Dec 2026; replaces the 16 Dec reference oversupply rule and its lost-unsold goods). Output follows staff,
+ * and staff follows what sells (salesShare, labour decide): every building plans to run all its open levels (run 1, capped only by its budget line and its mothballed
  * levels). A building keeps what it made and did not sell on its own shelf (building.held); it posts the whole shelf, and its
  * ask rises as the shelf runs down (core/market/clearing.js). Unsold goods are never destroyed, only spoilage takes them
  * (services, which cannot be stored, still lose unsold capacity). Inputs are bought into an INPUT STOCK (building.inStock,
@@ -507,6 +507,41 @@ function normalSales(bd, id, F) {
 export function noteSold(bd, id, got) {
   const s = bd.soldAvg ?? (bd.soldAvg = {});
   s[id] = s[id] == null ? got : s[id] + (got - s[id]) / OUTPUT_WINDOW;
+}
+
+/** Weeks over which a producer plans to bring its shelf back to normal cover (as input stocks refill, INPUT_REFILL). */
+export const SHELF_REFILL = 4;
+
+/**
+ * salesPlan(world, tables, bd, g, full) -> the weekly output of good g a producer plans: its normal weekly sales (soldAvg) plus
+ * refilling its shelf to normal cover over SHELF_REFILL weeks, between 0 and `full` (its output at full staff). No sales
+ * record yet: full. A unit beyond what sells stays on the shelf and earns nothing, so a producer makes only what sells
+ * (design/buildings-construction.md, Raymond 18 Dec 2026; Victoria 3 has no stocks, so its full-output valuation cannot be kept).
+ */
+export function salesPlan(world, tables, bd, g, full) {
+  const S = bd.soldAvg?.[tables.goods.rows[g].id];
+  if (S == null || !(full > 0)) return Math.max(0, full);
+  const Q = S + (coverOf(tables, g) * S - stocks.heldOf(tables, bd, g)) / SHELF_REFILL;
+  return Math.max(0, Math.min(full, Q));
+}
+
+/**
+ * salesShare(world, tables, bd) -> the share of full staff a building needs to make what sells (0..1): over its goods outputs,
+ * the largest salesPlan ÷ that output at full staff (joint outputs: the best-selling one sets it). 1 for a building with a
+ * service output (services cannot be stored; unsold capacity is lost already) or with no goods output.
+ */
+export function salesShare(world, tables, bd) {
+  const r = recipeOf(tables, bd), s = bd.state, nG = world.dims.nGoods;
+  let best = 0, any = false;
+  for (const o of r.outputs) {
+    if (o.item.kind !== 'good') return 1;
+    let full = o.perCap * bd.capacity * world.mods.output[s * nG + o.item.idx];
+    if (r.yieldApplies) full *= yieldOf(world, tables, s);
+    if (!(full > 0)) continue;
+    any = true;
+    best = Math.max(best, salesPlan(world, tables, bd, o.item.idx, full) / full);
+  }
+  return any ? Math.min(1, best) : 1;
 }
 
 /**

@@ -8,7 +8,7 @@
 
 import { HOLDER, pay } from '../money.js';
 import { HOOKS, INCOME } from '../hooks.js';
-import { recipeOf, MIN_THROUGHPUT } from '../production.js';
+import { recipeOf, MIN_THROUGHPUT, salesShare } from '../production.js';
 import { openCap } from '../state.js';
 import { privateFrac } from '../finance/shares.js';
 import { CONSTRUCTION } from '../finance/construction.js';
@@ -548,10 +548,15 @@ export function decide(ctx) {
     const pin = pinOf(world, bd), tauPin = typeof pin?.tau === 'number' ? pin.tau : null;     // a scenario pin may set the target share of full staff (tau: 'hold' keeps the staff)
     const mT = sig.pm ? sig.m : bd.subsidised ? 1 : xw.rev > 0 ? (xw.rev - xw.cost) / xw.rev : -1;
     const unpaid = bd.coverShortWk === world.week - 1 && !bd.subsidised;
+    // Raymond, 18 Dec 2026: a building staffs only to make what sells (its sales plus refilling its shelf to normal cover):
+    // unsold goods stay on its shelf and earn nothing. An empty building (dm.under) restarts by its margin alone.
+    const sold = dm.under || sig.pm ? 1 : salesShare(world, tables, bd);
+    // the share of full staff idled only for lack of buyers: a new buyer (a trade route, traders.spareGoods) can have it
+    bd.idleSales = Math.max(0, staffTarget(mT, 1) - sold);
     const cut = new Float64Array(lines.length);
     let roomNow = 0;
     for (let l = 0; l < lines.length; l++) {
-      const tgt = pin?.tau === 'hold' ? E[l] : tauPin !== null ? tauPin * full[l] : staffTarget(mT, full[l]);
+      const tgt = pin?.tau === 'hold' ? E[l] : tauPin !== null ? tauPin * full[l] : Math.min(staffTarget(mT, full[l]), sold * full[l]);
       const d = unpaid ? -STAFF.FIRE_CAP * E[l] : staffStep(E[l], Math.max(tgt, newShare * full[l]), full[l]);
       if (d < 0) { cut[l] = -d; roomNow += -d; }
       else if (bd.hireWait === 0) req[l] = Math.max(0, Math.min(d, full[l] - E[l]));
@@ -559,7 +564,7 @@ export function decide(ctx) {
     if (roomNow > EPS) {
       e.cut[b] = cut;
       ctx.reason({ kind: 'fire', actor: { type: 'building', id: bd.id }, act: 'layoff', amount: roomNow,
-        because: [{ factor: unpaid ? 'unpaid_cover' : 'expected_margin', value: unpaid ? 1 : mT }, { factor: 'reserve_share', value: sig.res }, { factor: 'margin', value: sig.m }] });
+        because: [{ factor: unpaid ? 'unpaid_cover' : sold < 1 && sold * STAFF.TAU_HI < mT ? 'sales' : 'expected_margin', value: unpaid ? 1 : sold < 1 && sold * STAFF.TAU_HI < mT ? sold : mT }, { factor: 'reserve_share', value: sig.res }, { factor: 'margin', value: sig.m }] });
     }
     if (unpaid) { bd.hireWait = P10.NO_HIRE; bd.cool = P10.COOL; continue; }
     if (age < P10.NEW_FREEZE) { /* no wage change in a new building's first weeks */ }
@@ -1023,7 +1028,7 @@ export function settleGroups(ctx) {
     let sp = 0, sf = 0, se = 0, worst = -1, wf = Infinity;
     for (let l = 0; l < lines.length; l++) {
       const x = lines[l], f = need[l] > 0 ? Math.min(1, E[l] / need[l]) : 1;
-      sp += x.perCap; sf += x.perCap * f; se += x.perCap * E[l];
+      sp += x.perCap; sf += x.perCap * f; se += E[l];   // se: staff in heads; run = staff ÷ full staff (sp x capacity)
       if (f < wf) { wf = f; worst = x.p; }
     }
     const staffFill = sp > 0 ? sf / sp : 1;

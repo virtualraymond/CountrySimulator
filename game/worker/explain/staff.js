@@ -23,6 +23,7 @@ import { hasArable, arableUsed } from '../../core/map/land.js';
 import { candidates, investorHold } from '../../core/finance/investment.js';
 import { HOLDER } from '../../core/money.js';
 import { openCap } from '../../core/state.js';
+import { salesShare } from '../../core/production.js';
 
 /** Staff outlook ids, words, tones and icons (the building screen shows the word as a chip). `short` is the word the
  *  building page adds to its "short of staff" badge. */
@@ -72,7 +73,7 @@ export function staffNumbers(world, tables, bd) {
 /**
  * staffOutlook(world, tables, b) -> { id, wage, wait, sig, E, need, full, target, floor, age }: what labour/market.js decide
  * does next week on this week's signals (cool and hireWait counted down one week first, as decide does). id is the staff move:
- * the target set by the expected margin of a full week (staffTarget), a quarter of the gap a week (staffStep); wage is the wage
+ * the target set by the expected margin of a full week (staffTarget), at most the staff that makes what sells (sold), a quarter of the gap a week (staffStep); wage is the wage
  * step ('fall', 'rise' or null), decided apart from the staff move. Mirrors decide line by line; tests/staff-outlook.test.js
  * checks the two agree.
  */
@@ -95,16 +96,17 @@ export function staffOutlook(world, tables, b) {
   const xw = expectedWeek(world, tables, bw, lines, bw.wage);
   const mT = sig.pm ? sig.m : bd.subsidised ? 1 : xw.rev > 0 ? (xw.rev - xw.cost) / xw.rev : -1;
   const unpaid = bd.coverShortWk === world.week - 1 && !bd.subsidised;
+  const sold = dm.under || sig.pm ? 1 : salesShare(world, tables, bd);   // staff only to make what sells (decide)
   let req = 0, cut = 0, target = 0;
   for (let l = 0; l < lines.length; l++) {
     const { E, full } = n.per[l];
-    const T = pin?.tau === 'hold' ? E : tauPin !== null ? tauPin * full : staffTarget(mT, full);
+    const T = pin?.tau === 'hold' ? E : tauPin !== null ? tauPin * full : Math.min(staffTarget(mT, full), sold * full);
     target += T;
     const d = unpaid ? -STAFF.FIRE_CAP * E : staffStep(E, T, full);
     if (d < 0) cut += -d;
     else if (wait === 0) req += Math.max(0, Math.min(d, full - E));
   }
-  const out = (id, wage = null, w = 0) => ({ id, wage, wait: w, sig, floor, age, target, mT, ...n });
+  const out = (id, wage = null, w = 0) => ({ id, wage, wait: w, sig, floor, age, target, mT, sold, ...n });
   if (unpaid) return out('unpaid', null, P10.NO_HIRE);
   // the wage step (decide, after the staff move)
   const fill = n.need > 0 ? Ed / n.need : 1;

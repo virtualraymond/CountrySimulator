@@ -18,6 +18,7 @@ import { at, listServices } from '../state.js';
 import { spoilRates } from '../market/stocks.js';
 import { shelfPrice, coverOf, etaOf, OUTPUT_WINDOW } from '../market/clearing.js';   // (import cycle: read at call time only)
 import { CLS as BUY_CLS } from '../market/rationing.js';
+import { recipeOf, yieldOf } from '../production.js';   // (import cycle: read at call time only)
 
 
 /** Starting values (markets s.4). Decided unless marked. */
@@ -414,19 +415,43 @@ function ownOutput(world, tables) {
 }
 
 /**
+ * idleOutput(world, tables) -> Float64Array(nStates x nGoods): what each state's buildings could add for a new buyer: their
+ * output at full staff x the share of staff they idle only for lack of buyers (building.idleSales, set by labour decide: the
+ * margin's staff target less the sales cap). Capacity idle for lack of margin or workers is no spare. Plots do not count.
+ */
+function idleOutput(world, tables) {
+  const nG = world.dims.nGoods, out = new Float64Array(world.dims.nStates * nG), mods = world.mods.output;
+  for (const bd of world.buildings) {
+    const idle = bd.idleSales ?? 0;
+    if (bd.plot || bd.closed || bd.mothballed || !(bd.capacity > 0) || !(idle > 0)) continue;
+    const r = recipeOf(tables, bd), cap = bd.capacity - (bd.moth > 0 ? bd.moth : 0), s = bd.state;
+    for (const o of r.outputs) {
+      if (o.item.kind !== 'good') continue;
+      const i = s * nG + o.item.idx;
+      let full = o.perCap * cap * mods[i];
+      if (r.yieldApplies) full *= yieldOf(world, tables, s);
+      out[i] += full * idle;
+    }
+  }
+  return out;
+}
+
+/**
  * spareGoods(world, tables, routes, own, stock) -> Float64Array(nStates x nGoods): the goods a week a state market can
  * send out, shared by every route out of it (markets-trade.md, 18 Dec 2026): its stock above its own normal cover over
- * the planning horizon, plus its output beyond its own use (normal sales less what routes already take out). An
+ * the planning horizon, plus its output beyond its own use (normal sales less what routes already take out), plus what its
+ * producers could add at full staff (idleOutput): producers make only what sells (Raymond, 18 Dec 2026), so a new route's
+ * buying is what raises their output, as an export's buy orders do in Victoria 3. An
  * overseas region has no such limit: its price rises with the volume instead. The source search and the import need's
  * allocation (importNeeds) read the same measure.
  */
 function spareGoods(world, tables, routes, own = ownOutput(world, tables), stock = shelvesOf(world, tables)) {
   const nG = world.dims.nGoods, n = world.dims.nStates * nG, flowAvg = world.markets.flowAvg, cov = coverOf(tables);
-  const taken = new Float64Array(n), out = new Float64Array(n);
+  const taken = new Float64Array(n), out = new Float64Array(n), idle = idleOutput(world, tables);
   for (const r of routes) if (!isRegionEnd(r.src)) taken[r.src * nG + r.good] += r.avg ?? r.flow;
   for (let i = 0; i < n; i++) {
     const F = flowAvg[i];
-    out[i] = Math.max(0, stock[i] - cov[i % nG] * F) / ROUTE_HORIZON + Math.max(0, own[i] - (F - taken[i]));
+    out[i] = Math.max(0, stock[i] - cov[i % nG] * F) / ROUTE_HORIZON + Math.max(0, own[i] - (F - taken[i])) + idle[i];
   }
   return out;
 }

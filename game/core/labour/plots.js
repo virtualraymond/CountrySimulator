@@ -23,6 +23,7 @@ import { workers } from './market.js';
 import { landReformOf, STEP_IDS } from './landReform.js';
 import { familyTake, moveGroup } from '../pop/move.js';
 import { stepRow } from '../pm.js';
+import { salesPlan } from '../production.js';   // (import cycle: read at call time only)
 import { hasArable, freeArable, plotLevelStaff } from '../map/land.js';
 
 /** The cottage industry's method row (tools/methods-gen.js COTTAGE: fabric out, no input, per level of Cottagers). */
@@ -144,9 +145,10 @@ export function cottageStart(tables, s) {
  * cottageOf(world, tables, s) -> { q, made, cash, price, wool } (s.4): fabric per free peasant worker a week.
  * The method is the secondary row 'Home spinning and hand weaving' of the plots (TECH-REWORK s.3): fabric out, no wool input any more, the wool
  * valued at the state's market price (own sheep, but the market is what the peasant gives up). A fabric made nets
- * margin = fabric price - wool per cloth x wool price. q = the row's fabric per worker (cottageRate), whatever the price: Victoria 3's
- * subsistence farms make a fixed amount per worker (12_subsistence.txt, workforce_scaled); unsold fabric stays on the plot's shelf like any
- * seller's (production cottageSell), so it shrinks only as peasants leave the plot (Raymond 18 Dec 2026); made = q x free peasant workers; cash = q x margin (income per peasant); wool = the wool they use a week.
+ * margin = fabric price - wool per cloth x wool price. The row's fabric per worker (cottageRate) is the most they make, as Victoria 3's
+ * subsistence farms make a fixed amount per worker (12_subsistence.txt, workforce_scaled); they make only what sells: made = the plot's
+ * salesPlan (its fabric sales plus refilling its shelf) up to the row's rate x free peasant workers (Raymond 18 Dec 2026); q = made per
+ * worker; cash = q x margin (income per peasant); wool = the wool they use a week.
  * Without the row (old tables): q = 0.1 PI ÷ the base margin and the fabric costs nothing, as before the rework.
  */
 export function cottageOf(world, tables, s) {
@@ -167,7 +169,10 @@ export function cottageOf(world, tables, s) {
   if (!(baseMargin > 0)) return none;
   const free = freePeasants(world, tables, s);
   const q0 = cottageRate(tables) ?? DEP.CASH_PI * piWeek(tables, s) / baseMargin;
-  return { q: q0, made: q0 * free, cash: q0 * Math.max(0, margin), price, wool: q0 * woolPer };
+  // Raymond, 18 Dec 2026: the families spin only what sells (the plot's fabric sales plus refilling its shelf), like every producer
+  const plot = world.buildings.find((bd) => bd.plot && bd.state === s);
+  const made = plot ? salesPlan(world, tables, plot, g, q0 * free) : q0 * free, q = free > 0 ? made / free : q0;
+  return { q, made, cash: q * Math.max(0, margin), price, wool: q * woolPer };
 }
 
 /** freePeasants(world, tables, s) -> peasant workers on the plot: Cottagers not on their own levels and not on a construction site (su). */
