@@ -901,10 +901,11 @@ export async function loadScenarioFile(arg) {
  * runScenarioSpec(spec, { seed, years, onStart, onWeek }) -> { pass, text, expectations, ledger, breaks, notes, sim }
  * onStart(run) after the start block and onWeek(run, out) after each week's sample (tools/warmup.js stage B reads the
  * world through them; they must not change it).
+ * onBook reads each settled order book before reuse. Do not mutate or retain it.
  * Weeks are absolute from 0. An event at week W is applied before week W runs. "week N" in an expectation is the
  * world after week N ran; week -1 (start) is the world after the start block.
  */
-export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWeek = null } = {}) {
+export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWeek = null, onBook = null } = {}) {
   const spec = { ...DEFAULTS, ...spec0, ...(seed !== undefined ? { seed } : {}), ...(years !== undefined ? { years } : {}) };
   checkScenario({ name: spec.name ?? 'scenario', map: spec.map, years: spec.years, seeds: [spec.seed], acts: [], checks: [] });
   const { sources } = await resolveSources({ tables: spec.tables, map: spec.map, fallbackMap: spec.fallbackMap });
@@ -964,6 +965,11 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
   sample(run);
 
   const p1 = createPhase1(sim, spec.measure);
+  // Order details expire when the next good clears. Observers are read-only.
+  const observe = onBook ? { ...p1?.observe, book(ctx, book) {
+    p1?.observe?.book?.(ctx, book);
+    onBook(ctx, book);
+  } } : p1?.observe ?? null;
   const ledger = createLedger(checkSets[ledgerId]);
   const events = spec.events.map((e, i) => ({ ...e, i })).sort((a, b) => a.week - b.week || a.i - b.i);
   for (const e of events) if (!Number.isInteger(e.week) || e.week < 0) throw new Error(`event ${e.i}: needs a whole "week" >= 0`);
@@ -987,7 +993,7 @@ export async function runScenarioSpec(spec0, { seed, years, onStart = null, onWe
     while (ei < events.length && events[ei].week <= w) { const e = events[ei++]; applyBlock(run, e, `event at week ${e.week}`); }
     const stages = run.pins.size ? baseStages.map((s) => (s.id === 'production' ? pinnedProduction(run) : s)) : baseStages;
     let out;
-    try { out = runWeek(sim, { stages, ledger, observe: p1?.observe ?? null }); }
+    try { out = runWeek(sim, { stages, ledger, observe }); }
     catch (e) {
       if (e instanceof LedgerError) { run.breaks = e.breaks; error = e.message; } else error = `week ${w}: ${e.stack ?? e.message}`;
       break;
