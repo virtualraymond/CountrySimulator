@@ -38,6 +38,7 @@ import { methodRow } from '../../core/pm.js';
 import { pmPlates } from '../kit/buildrow.js';
 import { kHeads } from './topbar.js';   // night 3: staff units (1 su = 1,000 workers) said as heads
 import { levelsAt } from '../kit/levels.js';
+import { buildingCore } from '../kit/bcore.js';
 
 /** Sort keys of the registry (type rows, and the state rows inside an open type). */
 export const BR_SORT = Object.freeze({ name: (t) => t.name, sites: (t) => t.n, levels: (t) => t.levels, profit: (t) => t.pMax });
@@ -119,12 +120,13 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
     if (state != null ? b.state !== state : st.stateNation?.[b.state] !== me) return;
     const sec = sectorOf(tables, b.type);
     present.add(sec);
+    const c = buildingCore(A, b, i);   // the facts the site model reads too (kit/bcore.js)
     const it = { i, id: b.id, type: b.type, state: b.state, sid: sids[b.state], stateName: stateName(tables, sids[b.state]),
-      colour: st.nationColour?.[st.stateNation?.[b.state]] ?? null, levels: levelsAt(A, b, i), cap: A.bCap?.[i], profit: A.bProfit?.[i],
-      emp: A.bEmp?.[i], need: A.bNeed?.[i], cash: A.bCash?.[i], reserve: A.bReserve?.[i], method: b.method ?? null, technique: b.technique ?? null, run: A.bRun?.[i],
-      closed: !!A.bClosed?.[i], mothballed: !!A.bMothballed?.[i], short: !!A.bShort?.[i], strike: !!A.bStrike?.[i], plot: !!b.plot || b.type === 'plots',
-      stateOwned: A.bOwn?.[i] === 1,   // the treasury owns this building (snapshot bOwn: 1 treasury, 2 foreign, 0 private)
-      pms: b.plot || b.type === 'plots' ? [] : pmsOf(tables, b.type, b.method, known, b.state) };   // V3: one plate per method group, a dot for a newly opened method
+      colour: st.nationColour?.[st.stateNation?.[b.state]] ?? null, levels: c.levels, cap: c.limit, profit: c.profit,
+      emp: c.emp, need: c.need, staff: c.staff, cash: c.cash, reserve: c.reserve, method: b.method ?? null, technique: b.technique ?? null, run: c.run,
+      closed: c.closed, mothballed: c.mothballed, short: c.short, strike: c.strike, plot: c.plot,
+      stateOwned: c.own === 1,   // the treasury owns this building (snapshot bOwn: 1 treasury, 2 foreign, 0 private)
+      pms: c.plot ? [] : pmsOf(tables, b.type, b.method, known, b.state) };   // V3: one plate per method group, a dot for a newly opened method
     if (sector !== 'all' && sec !== sector) return;
     if (status === 'losing' && !(ok(it.profit) && it.profit < 0)) return;
     if (status === 'idle' && !(ok(it.run) && it.run < 1 && (it.levels ?? 0) > 0)) return;
@@ -175,7 +177,7 @@ function methodTiles(t, item, known) {
  * (run, profit). Each cause carries a button to the screen that can fix it. '' when nothing does.
  * Pure.
  */
-export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false) {
+export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false, nu = null) {
   const items = [];
   // 17 Dec 2026: a bankrupt owners' building is held by the bank, which keeps it running and sells it at a fair price
   if (A.bBank?.[i]) {
@@ -211,7 +213,7 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false
   // closed (firms.scrap: the last empty level downsized, or bankrupt) sets capacity 0 and closed
   if (A.bClosed?.[i]) items.push(`<li>${icon('cross', { size: 14 })}<span><b class="tn-neg">Closed</b>: its last level went unused for months and the building closed for good. Its ${esc(num(built ?? 0, 0))} ${Math.round(built ?? 0) === 1 ? 'level stands' : 'levels stand'} empty and its loans were written off (the Log lists it under defaults).</span>${go('planner', { type: b.type, state: sid }, 'Build again here', 'shovel-rail')}</li>`);
   const prof = A.bProfit?.[i];
-  if (ok(prof) && prof < 0) items.push(`<li>${icon('coin', { size: 14 })}<span>It made a <b class="tn-neg">loss</b> of ${esc(money(-prof))} this week.</span>${b.method ? `<button type="button" class="gbtn" data-jump-sect="method">${icon('gear-run', { size: 14 })}Compare production methods</button>` : ''}</li>`);
+  if (ok(prof) && prof < 0) items.push(`<li>${icon('coin', { size: 14 })}<span>It made a <b class="tn-neg">loss</b> of ${esc(money(-prof))} this week.</span>${b.method ? `<button type="button" class="gbtn" data-jump-sect="method">${icon('gear-run', { size: 14 })}Compare production methods</button>` : ''}${mine && nu?.nation != null && nu.subsidy?.eligible !== false && !nu.subsidy?.on ? `<button type="button" class="gbtn" data-nudge="subsidy" title="The treasury covers this building's loss each week, so it keeps its staff and wages. Booked on Subsidies.">${icon('coin', { size: 14 })}Subsidise</button>` : ''}</li>`);
   if (!items.length) return '';
   return `<div class="bd-hold"><div class="bd-hold-h">${icon('warning', { size: 15 })}What holds this building back</div><ul>${items.join('')}</ul></div>`;
 }
@@ -272,7 +274,7 @@ export function levelsHtml(lv) {
   };
   return `<div class="bd-levels"><p>${icon('gear-run')}<b>${esc(num(lv.levels ?? Math.round(lv1b(total))))}</b> levels · <b>${lv1(lv.idle)}</b> idle · staffing <b>${esc(pct(lv.staffing ?? 1))}</b> <small>(open levels keep their staff; how hard they run is shown under Idle)</small></p>`
     + (lv.hold ? `<p>${icon('lock')}Held idle by you: owners will not reopen it.</p>` : '')
-    + `<div class="bd-levels-b">${btn('idle', 'Idle one level', 'gear-idle', nothingOpen, 'no level is open')}${btn('open', 'Reopen one level', 'gear-run', nothingIdle, 'nothing is idle')}</div>`
+    + `<div class="bd-levels-b">${btn('idle', 'Idle one level', 'gear-idle', nothingOpen, 'no level is open')}${btn('open', 'Reopen one level', 'gear-run', nothingIdle, 'nothing is idle')}<button type="button" class="gbtn" data-downsize="1"${why || !(lv.levels >= 2) ? ` disabled title="${esc(why || 'a building keeps its last level')}"` : ` title="Remove one level for good: its workers leave with it and its book value is written down. Victoria 3's Downsize."`}>${icon('cross', { size: 14 })}Downsize one level</button></div>`
     + (why ? `<p class="na">${icon('ig')}${esc(why.charAt(0).toUpperCase() + why.slice(1))}.</p>` : '') + `</div>`;
 }
 
@@ -585,7 +587,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   const all = registryModel(store, tables, me, {}).sectors.flatMap((s) => s.types).find((x) => x.type === b.type);
   const others = all ? all.items.filter((x) => x.id !== bid) : [];
   const elsewhere = others.length ? `<div class="br-sub on">${others.map((x) => itemRowHtml(all, x, { showState: true, known })).join('')}</div>` : `<p class="na">${icon('info')}No other ${esc(typeName(tables, b.type))} in your states.</p>`;
-  return `${strip}${holdBackHtml(tables, b, sid, d, A, i, rec?.staffShort, store.static?.stateNation?.[b.state] === me)}`
+  return `${strip}${holdBackHtml(tables, b, sid, d, A, i, rec?.staffShort, store.static?.stateNation?.[b.state] === me, rec?.nudges)}`
     + `<div class="bd-grid">${sect('profit', 'coin', 'Profit this week', ledgerHtml(d.bprofit))}${sect('use', 'gear-run', 'In use', ledgerHtml(d.buse))}</div>`
     + sect('staff', 'worker', 'Staff and pay', staff)
     + sect('cap', 'gear-run', 'Capacity', capBlock + levelsHtml(rec?.levels))

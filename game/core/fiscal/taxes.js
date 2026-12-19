@@ -152,6 +152,28 @@ export function noteDuty(world, s, g, cost) {
 }
 
 /**
+ * taxUnitYield(world, tables, n, t) -> what one more whole unit of the rate of tax t would bring in a week (head: a unit of the head rate;
+ * land: 100% of plot dues), at this week's base and collection, or NaN where the base is not weekly (profit tax is paid on the month's
+ * profit at the month end, income and duty have bands and goods). Head and land tax are rate x base, so this is exact for them; the
+ * Budget banner's suggested rate and its £ a week read it (the screen only multiplies it by the rate step).
+ */
+export function taxUnitYield(world, tables, n, t) {
+  const nat = world.states.nation, week = world.week;
+  if (t === TAX.HEAD) {
+    let y = 0;
+    for (let s = 0; s < nat.length; s++) if (nat[s] === n) y += eff(world, n, s, t, week) * Wf(world, tables, s) / FISCAL.HEAD_FARMHAND_YEAR * people.adults(world, s);
+    return y;
+  }
+  if (t === TAX.LAND) {
+    const dues = duesOf(world);
+    let y = 0;
+    for (let s = 0; s < nat.length; s++) if (nat[s] === n && dues[s] > 0) y += eff(world, n, s, t, week) * dues[s];
+    return y;
+  }
+  return NaN;
+}
+
+/**
  * collectWeekly(ctx): 6.3b step 1. collection rates and effRate (capital state), then duties, head tax, income lower
  * band (by state, households -> treasury), income upper band (owners -> treasury), tariffs copied to taxWeek slot 5.
  */

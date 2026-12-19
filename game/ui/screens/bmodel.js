@@ -21,6 +21,7 @@ import { iconTier } from '../kit/icons.js';
 import { ratiosOf, productivityOf } from '../kit/ratios.js';
 import { SECTORS, sectorOf } from './building.js';
 import { levelsAt } from '../kit/levels.js';
+import { buildingCore } from '../kit/bcore.js';
 import { typeName, goodName, stateName } from '../kit/pricetip.js';
 import { knownOf } from '../kit/known.js';
 import { rowOpen } from '../../core/research/gates.js';
@@ -217,27 +218,25 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
     if (b.plot || b.type === 'plots' || b.into != null) return;   // an absorbed record is no card (one building per type per state)
     if (!any && st.stateNation?.[b.state] !== me) return;
     if (state != null && b.state !== state) return;
-    const levels = levelsAt(A, b, i);
-    const emp = A.bEmp?.[i], need = A.bNeed?.[i];
+    const c = buildingCore(A, b, i);   // the facts the registry model reads too (kit/bcore.js)
+    const { levels, emp, staff, profit, own } = c;
     const heads = ok(emp) ? emp * 1000 : null;
-    const staff = ok(emp) && ok(need) && need > 0 ? clamp01(emp / need) : null;
-    const profit = A.bProfit?.[i], rev = A.bRevenue?.[i], inp = A.bInputs?.[i];
+    const rev = A.bRevenue?.[i], inp = A.bInputs?.[i];
     const m = currentMethod(tables, b.type, b.method);
-    const own = A.bOwn?.[i] ?? 0;
     const key = `${b.type}|${b.state}`, pending = seen.has(key) ? 0 : (building.get(key) ?? 0);
     seen.add(key);
     const buildCost = ok(buildCostOf(tables, b.type)) ? buildCostOf(tables, b.type) * levels : null;
-    const statusId = statusOf({ closed: A.bClosed?.[i], mothballed: A.bMothballed?.[i], strike: A.bStrike?.[i], short: A.bShort?.[i], staff, profit });
+    const statusId = statusOf({ closed: c.closed, mothballed: c.mothballed, strike: c.strike, short: c.short, staff, profit });
     const avgs = { typeAvg: avg.byType.get(b.type)?.avg ?? null, allAvg: avg.all };
     const ratios = ratiosOf({ profitWeek: profit, revenueWeek: rev, inputsWeek: inp, staff: heads, ...avgs });
     out.push({
       buildable: st.stateNation?.[b.state] === me, i, id: b.id, sub: b.sub ? 1 : 0, type: b.type, typeName: typeName(tables, b.type), sector: sectorOf(tables, b.type), group: groupOf(tables, b.type), stateId: sids[b.state], stateIdx: b.state,
       stateName: stateName(tables, sids[b.state]),
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
-      levels, cap: A.bMax?.[i] >= 0 ? A.bMax[i] : null, queued: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
+      levels, cap: c.limit, queued: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
       pms: withSwitch(pmsOf(tables, b.type, b.method, known, b.state), b.to ? pmsOf(tables, b.type, b.to, null, b.state) : null, b.got),
       switching: b.to ? { to: b.to, got: b.got ?? 0 } : null,
-      staff, cash: clamp01(A.bReserve?.[i]), profitWeek: profit, productivity: ratios.productivity, ratios, heads, revenue: rev, inputs: inp,
+      staff, cash: clamp01(c.reserve), profitWeek: profit, productivity: ratios.productivity, ratios, heads, revenue: rev, inputs: inp,
       wages: A.bWages?.[i], buildCost, avgs, status: STATUS[statusId], statusId, methodId: b.method ?? null, techniqueId: m?.id ?? null,
     });
   });

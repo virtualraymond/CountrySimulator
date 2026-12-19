@@ -59,7 +59,8 @@ export function createForecast({ rent: rentOn = false } = {}) {
       cand.sort((a, b) => a.weeks - b.weeks);
       cand.forEach((c, k) => { if (k < FORECAST.MAX_SHORT && !on.has(`short:${c.i}`)) last.set(c.i, w.week); });
       cand.forEach((c, k) => edge(`short:${c.i}`, k < FORECAST.MAX_SHORT, out,
-        { kind: 'shortage-forecast', state: t.states.rows[c.s].id, good: t.goods.rows[c.g].id, weeks: Math.max(1, Math.ceil(c.weeks - 1e-9)) }));
+        { kind: 'shortage-forecast', state: t.states.rows[c.s].id, good: t.goods.rows[c.g].id, weeks: Math.max(1, Math.ceil(c.weeks - 1e-9)),
+          maker: t.methods?.rows?.find((r) => r.outputs?.some((o) => o.good === t.goods.rows[c.g].id))?.building ?? null }));   // the building type that makes it: the card's Build button
 
       // debt nearing the tax-crisis line, debt service nearing the default line
       const nat = w.nations;

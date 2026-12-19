@@ -107,6 +107,18 @@ function injectCss() {
 
 let box = null, C = null, offs = [], queue = [];
 
+/** siteNamer(base, rec) -> the namer with a construction site named by what it builds and where ("Iron mine in Elelard"),
+ *  not by its number: a finished site by the building it joined (rec.building), a live one by the month's site list. */
+function siteNamer(base, rec) {
+  if (rec?.target?.type !== 'site') return base;
+  const S = C.store, sids = S.static?.ids?.states ?? [];
+  const b = rec.building != null ? S.lists?.buildings?.[rec.building] : null;
+  const m = b ?? (S.month?.sites ?? []).find((x) => x.id === rec.target.id);
+  if (!m) return base;
+  const label = `${base('building', m.type)} in ${base('state', typeof m.state === 'number' ? sids[m.state] : m.state)}`;
+  return (t, x) => (t === 'site' ? label : base(t, x));
+}
+
 function nameFn(tables) { return reasonNamer(tables); }   // shared namer (buildings, groups, professions, laws)
 
 function take(snap) {
@@ -120,7 +132,7 @@ function take(snap) {
   for (const a of snap.alerts ?? []) { const t = mine(a) && notifyOf(a, N); if (t) queue.push(t); }
   // night 3: one week could raise a dozen "Traders opened a … route" toasts; three or more alike fold into one line
   for (const t of foldToasts((snap.reasons ?? []).map((rec, i) => {
-    const t = toastOf({ ...rec, i, week: rec.week ?? snap.week }, opts);
+    const t = toastOf({ ...rec, i, week: rec.week ?? snap.week }, { ...opts, name: siteNamer(opts.name, rec) });
     return t && { ...t, key: `${rec.kind}.${rec.act}` };
   }).filter(Boolean))) {
     if (n >= PER_WEEK) break;

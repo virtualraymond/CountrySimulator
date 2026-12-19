@@ -132,7 +132,7 @@ const A = {
   'event-card': ['blue', 'cards', (a, N) => (N.notMe?.(a.nation) ? `${N.nation(a.nation)} faces a decision: ${N.event(a.event)}` : `A decision is waiting: ${N.event(a.event)}`), () => [], false],
   // forecasts (worker/forecast.js; bible s.17): amber with the timer icon, edge-triggered
   'shortage-forecast': ['amber', 'timer', (a, N) => `${N.good(a.good)} in ${N.state(a.state)} is on course to be rationed (every stock in the state empty) in about ${num(a.weeks, 0)} week${a.weeks === 1 ? '' : 's'}`,
-    (a) => [{ screen: 'market', args: { good: a.good }, label: 'Good card', icon: 'market' }, st(a), L.trade]],
+    (a) => [{ screen: 'market', args: { good: a.good, state: a.state }, label: 'Good in this state', icon: 'market' }, a.maker ? { screen: 'planner', args: { type: a.maker, state: a.state }, label: 'Build a maker here', icon: 'crane' } : st(a), a.maker ? st(a) : L.trade]],
   'debt-nearing': ['amber', 'timer', (a, N) => `Debt in ${N.nation(a.nation)} is ${pct(a.debt_output)} of yearly output: a tax crisis comes at 80%`, () => [L.debt, L.budget]],
   'service-nearing': ['amber', 'timer', (a, N) => `Debt service takes ${pct(a.service_share)} of ${N.nation(a.nation)}'s revenue: default comes at 40%`, () => [L.debt, L.budget]],
   'overheat-nearing': ['amber', 'timer', (a) => `Bank lending is up ${num((a.growth ?? 0) * 100, 0)}% on the year and still rising: past 15% the boom overheats`, () => [L.rate, L.credit]],
@@ -433,7 +433,8 @@ export function mount(target, ctx) {
       if (S?.readyMsg !== seenReady) { seenReady = S?.readyMsg; feed = []; count = 0; dismissed = new Map(); snooze = new Map(); mySent.clear(); rowGone = new Map(); triage = null; triageWeek = -1; dirty = true; }
       take(snap?.alerts);
     }),
-    ctx.bus.on('alertsFeed', (p) => p?.reply?.(feed.slice())),
+    // the Why? page asks for the alerts the bar still shows: not the snoozed or dismissed ones
+    ctx.bus.on('alertsFeed', (p) => p?.reply?.(feed.filter((x) => !snooze.has(x.kind) && !(dismissed.get(x.kind) >= x.index) && !(rowGone.get(`${x.kind}|${rowKey(x)}`) >= x.index)))),
     ctx.bus.on('command', (p) => { if (p?.kind) mySent.set(p.kind, ctx.store.week ?? 0); }),
   ];
   render();

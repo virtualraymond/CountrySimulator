@@ -25,7 +25,7 @@ import { offeredChoices } from '../core/events/cards.js';
 import { enactView } from '../core/politics/enactevents.js';
 import { taxOpen } from '../core/research/gates.js';
 import { innovationCap, litPctOf } from '../core/research/research.js';
-import { quarterOf, duesOf, capacity, needPoints } from '../core/fiscal/taxes.js';
+import { quarterOf, duesOf, capacity, needPoints, taxUnitYield } from '../core/fiscal/taxes.js';
 import { limitOf } from '../core/finance/bonds.js';
 import { labourParams, stapleGood } from '../core/labour/params.js';
 import { COL, NCOL_MONTH, POP as POP_P } from '../core/pop/params.js';
@@ -598,6 +598,8 @@ function reserved(arrays, sim) {
     if (Fi.on) { const o = new Uint8Array(nN * 5); for (let n = 0; n < nN; n++) for (let k = 0; k < 5; k++) o[n * 5 + k] = taxOpen(w, t, n, k) ? 1 : 0; arrays.taxOpen = o; }
     put(arrays, 'taxRate', copy(Fi.rate)); put(arrays, 'spendLevel', copy(Fi.level));
     // night 3 (bible s.9.1 "a timer shows when the next change is allowed"): taxQ[n * nT + t] = 1 when the tax was changed
+    // taxUnit[n * 5 + t]: what one more whole unit of the rate would bring in a week (NaN: not weekly), for the Budget banner's suggested rate
+    { const u = new Float64Array(nN * 5).fill(NaN); for (let n = 0; n < nN; n++) for (let k = 0; k < 5; k++) u[n * 5 + k] = taxUnitYield(w, t, n, k); arrays.taxUnit = u; }
     // this quarter (set_tax / set_tax_on reject 'quarter'), and the weeks until the next quarter opens
     if (Fi.lastQ) {
       const nT = Fi.lastQ.length / nN, q = quarterOf(w, w.week + 1), a = new Uint8Array(Fi.lastQ.length);

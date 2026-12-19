@@ -165,6 +165,28 @@ export const COMMANDS = {
     }
   },
 
+  // Downsize one level of a building (Victoria 3's "-" on a building card; its auto-downsize and the Downsize button remove a level
+  // the same way): downsize { nation, args: { building } }. Same permission as set_idle (state-owned, or Planned economy). The last
+  // level cannot be downsized (V3 keeps one); a trade centre follows its state's trade. firms.downsizeLevel removes the level with its
+  // book value and its staff leave with the capacity (reason 'downsize').
+  downsize(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const { building } = cmd.args ?? {};
+    const { tables, world } = ctx;
+    const b = world.buildings.findIndex((x) => x.id === building);
+    if (b < 0) return reject(ctx, cmd, 'unknown_building');
+    const bd = world.buildings[b];
+    if (world.states.nation[bd.state] !== n || bd.plot) return reject(ctx, cmd, 'not_own_building');
+    if (bd.closed) return reject(ctx, cmd, 'closed');
+    if (bd.bankHeld) return reject(ctx, cmd, 'bank_holds');
+    if (isFixedType(bd.type)) return reject(ctx, cmd, 'fixed');
+    const row = tables.buildings?.rows[tables.buildings.index.get(bd.type)];
+    const stateOwned = row?.public === true || bd.ownerType === HOLDER.TREASURY;
+    if (!stateOwned && world.nations.econ[n] !== ECON.PLANNED) return reject(ctx, cmd, 'private_owners_choose');
+    if (!((bd.levels ?? 0) >= 2)) return reject(ctx, cmd, 'last_level');
+    firms.downsizeLevel(ctx, b);
+  },
+
   set_output_mod(ctx, cmd) {
     const { state, good, mult } = cmd.args ?? {};
     const { tables, world } = ctx;

@@ -86,6 +86,7 @@ export function etaOf(tables, g) {
   etaCache.set(tables, e);
   return g === undefined ? e : e[g];
 }
+    this.offerAtP = undefined;   // set only by clearUniform; a pro-rata book (construction points) reports sellTotal, never the last book's offer
 
 /**
  * shelfPrice(a, eta, shelf, F, cover) -> the ask for the next unit of a seller with `shelf` units left, normal output F a

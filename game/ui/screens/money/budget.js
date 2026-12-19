@@ -188,7 +188,16 @@ export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint = 0, tLe
     const atMax = on && rates ? TAX_SLOTS.slice(0, 5).filter(([k], t) => on[t] && TAX_RANGE[k] && !(rates[t] < TAX_RANGE[k][1] - 1e-9)) : [];
     if (!offTaxes.length && raisable && !raisable.length && atMax.length) why.push(`${icon('tax', { size: 13 })}${esc(atMax.map(([, l]) => l).join(' and '))} ${atMax.length > 1 ? 'are' : 'is'} at the maximum: new taxes come with technology and tax laws.`);
     if (spend && !cuttable) why.push(`${icon('coin', { size: 13 })}Only bond interest and repayment are spent: there is nothing left to cut.`);
-    todo = [offTaxes.length ? jumpBtn('taxes', `Switch on the ${offTaxes[0][1].toLowerCase()}`, 'tax') : raisable && !raisable.length ? '' : jumpBtn('taxes', 'Raise a tax', 'tax'),
+    // a rate to ask for: the weekly taxes (head, land) are rate x base, so the worker's unit yield gives the £ a week of any rate
+    const unit = m.row('taxUnit', m.me, 5);
+    const sug = on && rates && unit ? (raisable ?? []).map(([k, label], j) => { const t = TAX_SLOTS.findIndex((x) => x[0] === k), u = unit[t];
+      if (!(u > 0)) return null;
+      const head = k === 'head', step = head ? 0.05 : 0.005, hi = TAX_RANGE[k][1], r = rates[t];
+      const to = r4(Math.min(hi, Math.ceil((r + (-bal) / u) / step - 1e-9) * step)), gain = (to - r) * u;
+      return to > r + 1e-9 ? { k, label, to, gain, head, covers: gain >= -bal - 0.005 } : null; }).filter(Boolean).sort((a, b) => b.gain - a.gain)[0] : null;
+    if (sug) why.push(`${icon('tax', { size: 13 })}${esc(sug.label)} to ${esc(sug.head ? `${fmtMoney(sug.to)} a head a year` : fmtPct(sug.to))} would bring in about <b class="chg-up">${esc(fmtMoney(sug.gain))} a week more</b>${sug.covers ? ', enough to close the deficit' : ` of the ${esc(fmtMoney(-bal))} short (its highest rate)`}.`);
+    todo = [sug ? actButton({ cmd: 'set_tax', args: { tax: sug.k, rate: sug.to }, label: `Raise ${sug.label.toLowerCase()} to ${sug.head ? fmtMoney(sug.to) : fmtPct(sug.to)} (+${fmtMoney(sug.gain)} a week)`, icon: 'tax', slot: `tax-${sug.k}`, from: rates[TAX_SLOTS.findIndex((x) => x[0] === sug.k)], fmt: sug.head ? 'money-head' : 'pct' }) : '',
+      offTaxes.length ? jumpBtn('taxes', `Switch on the ${offTaxes[0][1].toLowerCase()}`, 'tax') : raisable && !raisable.length ? '' : jumpBtn('taxes', sug ? 'Set another rate' : 'Raise a tax', 'tax'),
       cuttable ? jumpBtn('spending', 'Cut a spending line', 'coin') : '', debtLink,
       works ? actButton({ cmd: 'set_works', args: { on: false }, label: 'Stop the works programme', icon: 'shovel-rail', slot: 'works' }) : '',
       openBtn('laws', { tab: 'laws' }, 'Open Laws to add taxes', 'laws')].filter(Boolean);

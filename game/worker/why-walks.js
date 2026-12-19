@@ -111,6 +111,21 @@ export function leversFor(env, s, g) {
   return out;
 }
 
+/**
+ * glutLevers(env, s, g) -> the order that acts on a glut (a good cheap because more reaches the shelves than is bought): a standing treasury
+ * store order for the surplus (Victoria 3's government buy order), which lifts the price and keeps the makers running; [] for another
+ * nation's state, when the order is already in force, or when nothing is in surplus.
+ */
+export function glutLevers(env, s, g) {
+  if (!mine(env, s) || !(g >= 0)) return [];
+  const { sim } = env, w = sim.world, t = sim.tables, nG = w.dims.nGoods, i = s * nG + g, sid = t.states.rows[s].id, gid = t.goods.rows[g].id;
+  const surplus = Math.floor((w.markets.supply?.[i] ?? 0) - (w.markets.demand?.[i] ?? 0));
+  const nid = t.nations.rows[env.me].id, gName = t.goods.rows[g].name ?? gid;
+  if (!(surplus >= 1) || (w.nations.storeOrders ?? []).some((o) => o.nation === nid && o.state === sid && o.good === gid)) return [];
+  return [lever('store', `Buy the ${gName} surplus into the treasury store in ${stateName(t, s)} (${surplus} a week)`, { kind: 'set_store_order', args: { state: sid, good: gid, qtyWeek: surplus } },
+    { state: sid, good: gid, size: surplus, cost: 'the treasury pays the going price for the surplus', time: 'next week', side: 'the treasury holds the stock; it can stop the order any time' })];
+}
+
 /** worksLever(env, s) -> the works programme switch when it is off and the state has jobless; null otherwise (the rule of worker/famine.js). */
 export function worksLever(env, s) {
   const { sim } = env, w = sim.world, F = w.fiscal, H = w.households;
@@ -357,6 +372,7 @@ function importStep(env, s, g, into, out) {
 
 function walkCheap(env, s, g, out) {
   const { sim } = env, w = sim.world, t = sim.tables, nG = w.dims.nGoods, i = s * nG + g, M = w.markets, sId = t.states.rows[s].id, gId = t.goods.rows[g].id;
+  setActs(out, () => glutLevers(env, s, g));   // a glut had no order at all: the treasury can buy the surplus
   changeAlso(env, s, g, out);
   const sup = M.supply?.[i] ?? 0, dem = M.demand?.[i] ?? 0;
   if (!add(out, { week: w.week, icon: 'supply', label: `${sup > dem * 1.02 ? 'More reaches the shelves than is bought' : 'Stock on the shelves is above normal'}: supply ${r1(sup)}, demand ${r1(dem)} a week`, value: sup - dem, unit: 'qty', ref: `explain:price:${sId}:${gId}` })) return;

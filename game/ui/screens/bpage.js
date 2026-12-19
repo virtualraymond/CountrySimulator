@@ -312,7 +312,7 @@ function infoTab(ctx) {
   const emp = val('employed'), need = val('need');   // thousands of workers
   const staff = ok(emp) && ok(need) ? { emp, need } : null;
   const v = v3Figures(site, ctx.avg ?? productivityAverages(store));
-  const hold = holdBackHtml(tables, store.lists.buildings[i], site.stateId, d, A, i, rec?.staffShort);
+  const hold = holdBackHtml(tables, store.lists.buildings[i], site.stateId, d, A, i, rec?.staffShort, !!site.buildable, rec?.nudges);
   const bars = barsHtml(staff, ok(site.heads) && site.heads > 0 ? site.heads : null, A.bCash?.[i], A.bReserve?.[i]);
   return infoHtml({ site, rank: rankOf(ctx.sites ?? [], site), v, series, cash: A.bCash?.[i], proc, bstaff: d.bstaff?.error ? null : d.bstaff, nu: rec?.nudges, me: ctx.me, lv: rec?.levels })
     + methodSlotsHtml(tables, site, rec, bars)
@@ -694,6 +694,10 @@ export function createPage() {
     if (args.kind === 'subsidy') { subWant = { id: rb.id, on: args.on }; draw(); }
   };
   const buyHeld = () => {
+  const downsize = () => {
+    const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
+    ctx.send({ kind: 'downsize', args: { building: rb.id, buildingName: typeName(ctx.tables, rb.type) } });
+  };
     const rb = ctx.store.lists.buildings[bi]; if (!rb) return;
     const bname = typeName(ctx.tables, rb.type);
     ctx.send({ kind: 'buy_held', args: { building: rb.id, buildingName: bname } });
@@ -709,6 +713,7 @@ export function createPage() {
     const go = () => { pending = c?.mix ?? method; ctx.send({ kind: 'set_method', args: { building: rb.id, method, methodName: name, buildingName: bname } }); hideCard(); draw(); };
     go();
   };
+    const dz = t.closest('[data-downsize]'); if (dz && !dz.disabled) { downsize(); return; }
 
   const click = (e) => {
     const t = e.target;

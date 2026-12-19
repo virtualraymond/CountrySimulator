@@ -59,6 +59,7 @@ export function orderLabel(cmd, tables = null) {
   if (cmd?.kind === 'set_works') return a.on ? 'start the works programme' : 'stop the works programme';
   if (cmd?.kind === 'set_method') return `switch to ${a.methodName ?? nameIn(tables, 'methods', a.method) ?? 'another production method'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
   if (cmd?.kind === 'buy_held') return `buy the bank-held ${a.buildingName ?? 'building'} for the state`;
+  if (cmd?.kind === 'downsize') return `downsize${a.buildingName ? ` ${a.buildingName}` : ''} by a level`;
   if (cmd?.kind === 'set_idle') return `${a.op === 'open' ? 'reopen a level' : 'idle a level'}${a.buildingName ? ` at ${a.buildingName}` : ''}`;
   const base = KIND_WORDS[cmd?.kind] ?? String(cmd?.kind ?? 'order').replace(/_/g, ' ');
   const type = a.type ? nameIn(tables, 'buildings', a.type) : null;
@@ -78,6 +79,7 @@ const REASONS = {
   no_river: 'a water wheel or water turbine needs a river in the state',
   same_method: 'the building already uses that production method',
   nothing_open: 'no level is running, so there is nothing to idle',
+  last_level: 'a building keeps its last level (it closes when its owners abandon it)',
   nothing_idle: 'no level is idle, so there is nothing to reopen',
   bad_op: 'the decision was not understood',
   closed: 'the building is closed for good',
@@ -137,6 +139,7 @@ const ACCEPTED_NOTE = {
   state_site_cancel: ' Construction stopped. Any unspent cash went back to the treasury.',
   state_build_cancel: ' It has left the State works queue.',
   buy_held: ' The building is the state\'s from this week.',
+  downsize: ' The level is gone this week: its workers leave with it.',
 };
 
 export function createOrders(bus, tables = null) {

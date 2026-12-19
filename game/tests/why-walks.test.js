@@ -104,3 +104,37 @@ test('a ration record walks to the price of the good', async () => {
   assert.ok(tr.links.length >= 2);
   assert.equal(tr.links[1].ref, `explain:price:${sid}:cloth`);
 });
+
+test('a glut: the walk of a cheap good ends in an order, a treasury store order for the surplus (Why page dead end)', async () => {
+  const X = await boot();
+  const sid = X.t.states.rows.find((r, k) => X.w.states.nation[k] === 0).id, s = X.s(sid), gid = 'grain', i = s * X.nG + X.g(gid);
+  X.w.markets.base[i] = X.w.markets.base[i] || 1; X.w.markets.price[i] = X.w.markets.base[i] * 0.5;
+  X.w.markets.supply[i] = 100; X.w.markets.demand[i] = 60;
+  const tr = whyTrail(X.env, `explain:price:${sid}:${gid}`);
+  const acts = tr.acts ?? [];
+  assert.ok(acts.some((a) => a.cmd?.kind === 'set_store_order' && a.cmd.args.qtyWeek === 40 && a.cmd.args.state === sid), JSON.stringify(acts.map((a) => a.label ?? a)));
+});
+
+test('the turmoil walk goes on from its top term: hunger to the bread price, lost jobs to the jobless and the works switch, living standard to Laws', async () => {
+  const X = await boot(), P = X.w.politics;
+  assert.ok(P?.unrest, 'politics runs on this map');
+  const { SRC_R } = await import('../core/politics/unrest.js');
+  const s = [...Array(X.w.dims.nStates).keys()].find((k) => X.w.states.nation[k] === 0), sid = X.t.states.rows[s].id;
+  for (let k = 0; k < X.w.dims.nStates; k++) if (k !== s) P.unrest[k] = 0;
+  P.unrest[s] = 40;
+  const walk = (term) => {
+    P.gainR.fill(0); P.gainR[s * SRC_R.length + SRC_R.indexOf(term)] = 5;
+    return whyTrail(env, `explain:unrest:${X.nid}`);
+  };
+  for (let g = 0; g < X.nG; g++) { const k = s * X.nG + g; X.w.markets.base[k] = X.w.markets.base[k] || 1; X.w.markets.price[k] = X.w.markets.base[k] * 2; X.w.markets.demand[k] = 10; }
+  const rows = X.t.goods.rows.map((r) => (r.id === 'grain' ? { ...r, category: 'staple' } : r));   // the test map's goods carry no category
+  const env = { ...X.env, sim: { ...X.sim, world: X.w, tables: { ...X.t, goods: { ...X.t.goods, rows } } } };
+  const hunger = walk('hunger');
+  assert.ok(hunger.links.some((l) => /Hunger/.test(l.label)), 'names hunger');
+  assert.ok(hunger.links.some((l) => /price|fed share/.test(l.label)), 'goes on to the staple price: ' + JSON.stringify(hunger.links.map((l) => l.label)));
+  const jobs = walk('fired');
+  assert.ok(jobs.links.some((l) => /unemployed in/.test(l.label)), JSON.stringify(jobs.links.map((l) => l.label)));
+  const sol = walk('sol_fall');
+  assert.ok(sol.links.some((l) => /Living standard fell/.test(l.label)));
+  assert.ok((sol.acts ?? []).some((a) => /Laws/.test(a.label ?? '')), 'offers Laws: ' + JSON.stringify(sol.acts));
+});
