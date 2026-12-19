@@ -181,6 +181,7 @@ def checkout(repo,commit,d):
     # Independent temporary clone. Even a test that writes to its own index cannot affect v2.
     run(d,'git','clone','--quiet','--no-checkout','--local',str(repo),str(d/'v2'))
     root=d/'v2'
+    git('config','core.autocrlf','false',root=root)
     git('checkout','--quiet','--detach',commit,root=root)
     return root
 
