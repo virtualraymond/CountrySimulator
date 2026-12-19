@@ -13,7 +13,7 @@ if (process.argv.includes('--rich')) tables = (await import(G('tools/rich-map.mj
 const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
 const w = sim.world, S = w.dims.nStates, nG = w.dims.nGoods, P = w.pop.nP;
 const gi = (id) => tables.goods.index.get(id);
-const KEY = ['timber', 'tools', 'iron', 'bricks', 'coal', 'grain'].filter((g) => gi(g) !== undefined);
+const KEY = ['timber', 'tools', 'iron', 'coal', 'grain'].filter((g) => gi(g) !== undefined);
 const acc = new Float64Array(8);
 const f = (x, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : 'NaN').padStart(7);
 function row() {

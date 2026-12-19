@@ -94,7 +94,7 @@ test('no labour step is profitable at the start wage w0 (the profit of the step 
 
 test('each technique step swaps in a good or uses more of one, makes 30-80% more per level, and gains 40% at base prices (every building; Victoria 3)', () => {
   const genTypes = [...new Set(tables.methods.rows.filter((m) => m.source === 'tools/methods-gen.js').map((m) => m.building))];
-  assert.ok(genTypes.length >= 44, `${genTypes.length} buildings have generated technique steps`);
+  assert.ok(genTypes.length >= 43, `${genTypes.length} buildings have generated technique steps`);
   for (const type of genTypes) {
     const ts = tables.methods.rows.filter((m) => m.building === type && m.source === 'tools/methods-gen.js').sort((x, y) => x.order - y.order);
     assert.ok(ts.length >= 1);
@@ -335,6 +335,7 @@ const techRows = tables.techs.rows;
 test('every tech unlocks something concrete (a method, building, law step, budget instrument, map project or order); none carries a % or a cost modifier', () => {
   const kinds = new Set(['method', 'building', 'law', 'budget', 'project', 'order']);
   for (const t of techRows) {
+    if (t.tier === 'retired') continue;   // kept only so saves load (P-35, 18 Dec 2026)
     assert.ok(Array.isArray(t.grants) && t.grants.length >= 1, `${t.id} ${t.name} unlocks nothing`);
     for (const g of t.grants) assert.ok(kinds.has(g.kind) && g.id && g.name, `${t.id}: grant ${JSON.stringify(g)}`);
     assert.ok(!('modifiers' in t), `${t.id}: no cost modifiers`);
@@ -352,7 +353,7 @@ test('every tech unlocks something concrete (a method, building, law step, budge
 test('labour steps hang on Works-branch techs: one tech per step per family, the construction power steps on the Power strand; the six late methods have a tech', () => {
   const T = (id) => techRows[tables.techs.index.get(id)];
   const famOf = { farm: ['farm', 'potfarm', 'stock'], plantations: ['cottonp', 'sugarp', 'tobaccop', 'teap', 'coffeep', 'silkp', 'spicep', 'vineyard', 'rubberp'], mines: ['coalmine', 'ironmine', 'goldmine', 'silvermine', 'sulfurpit', 'coppermine', 'derrick', 'timbercamp'],
-    textile: ['textile', 'woolmill', 'garment'], metal: ['steelworks', 'toolworks', 'machineworks', 'electrical', 'motorworks', 'shipyard', 'chemworks', 'explosives', 'papermill', 'refinery', 'glasshouse', 'pottery', 'furniture', 'brickworks', 'cementworks'], food: ['brewery', 'cannery', 'fishery'] };
+    textile: ['textile', 'woolmill', 'garment'], metal: ['steelworks', 'toolworks', 'machineworks', 'electrical', 'motorworks', 'shipyard', 'chemworks', 'explosives', 'papermill', 'refinery', 'glasshouse', 'pottery', 'furniture', 'cementworks'], food: ['brewery', 'cannery', 'fishery'] };
   const seen = new Map();
   for (const [fam, types] of Object.entries(famOf)) {
     for (let n = 1; n <= 3; n++) {
@@ -425,8 +426,8 @@ test('owners leave alone a building whose method the player set (Raymond 17 Dec 
   const sim = createSim({ tables, seed: 'pmg-pin', startYear: 1836 }), w = sim.world, ctx = ctxOf(sim);
   KNOW_ALL(w);
   for (let n = 0; n < w.nations.econ.length; n++) w.nations.econ[n] = ECON.MARKET;
-  // a brickworks back on its dearer fuel (the start runs the best method known, so it has no switch of its own to make)
-  for (const bd of w.buildings) if (bd.type === 'brickworks' && !bd.plot && bd.capacity > 0) bd.method = 'brickworks.clamp_kilns';
+  // a steelworks back on its dearer fuel (the start runs the best method known, so it has no switch of its own to make)
+  for (const bd of w.buildings) if (bd.type === 'steelworks' && !bd.plot && bd.capacity > 0) bd.method = 'steelworks.charcoal_forge';
   let hit = null;
   for (let n = 0; n < w.nations.econ.length && !hit; n++) { const c = investment.switchCandidates(ctx, n, -Infinity)[0]; if (c) hit = { n, b: c.b }; }
   assert.ok(hit, 'some private building has a switch its owners would make');

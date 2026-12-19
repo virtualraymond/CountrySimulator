@@ -34,7 +34,7 @@ test('warm-up limits: slots, known deposits; ports need a harbour, no cap', asyn
   const s = t.states.index.get('elelard');
   assert.equal(limitOf(t, { state: s, type: 'farm' }), t.states.rows[s].slots.arable);
   assert.equal(limitOf(t, { state: s, type: 'port' }), t.states.rows[s].harbour > 0 ? Infinity : 0);
-  assert.equal(limitOf(t, { state: s, type: 'brickworks' }), Infinity, 'non-resource buildings have no level limit');
+  assert.equal(limitOf(t, { state: s, type: 'toolworks' }), Infinity, 'non-resource buildings have no level limit');
   assert.equal(limitOf(t, { state: s, type: 'textile' }), Infinity);
 });
 

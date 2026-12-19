@@ -205,7 +205,7 @@ async function techRows(ctx) {
     if (!res.ok) throw new Error(`techs table: HTTP ${res.status}`);
     raw = (await res.json()).rows ?? [];
   }
-  return raw.map((r) => ({ ...r, name: techName(r.name) }));   // display copies (the table rows are frozen)
+  return raw.filter((r) => r.tier !== 'retired').map((r) => ({ ...r, name: techName(r.name) }));   // display copies (the table rows are frozen); a retired tech is not shown
 }
 /** techName("Limited liability [D4 joint-stock]") -> "Limited liability": the bracket is a designers' note, not for players. */
 export const techName = (n) => (typeof n === 'string' ? n.replace(/\s*\[[^\]]*\]\s*$/, '') : n);

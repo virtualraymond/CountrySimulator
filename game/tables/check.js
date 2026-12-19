@@ -106,6 +106,7 @@ export function checkTables(tables, { partial = false, schemas = SCHEMAS } = {})
     for (const g of [...R('goods'), ...R('services')]) for (const t of g.eraTechs || []) use(t, `good ${g.id}`);
 
     for (const t of R('techs')) {
+      if (t.tier === 'retired') continue;   // kept only so saves load: never researched
       const text = (t.unlocks || '').trim();
       const emptyText = !text || /^[—–-]+$/.test(text);
       if (emptyText && usedBy.get(t.id).length === 0) errors.push(`${L('techs', t)}: tech unlocks nothing (no unlock text and no method, building, law or good needs it)`);

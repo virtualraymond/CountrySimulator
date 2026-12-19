@@ -8,7 +8,7 @@ export default {
     branch: { type: 'enum', values: ['P', 'T', 'S'], required: true },
     strand: text,
     decade: { type: 'enum', values: DECADES, required: true },
-    tier: { type: 'enum', values: ['I', 'II', 'III', 'IV', 'V', 'VI'], required: true },
+    tier: { type: 'enum', values: ['I', 'II', 'III', 'IV', 'V', 'VI', 'retired'], required: true },   // retired: kept so saves load, never researched or shown
     startPool: { type: 'bool', required: true },
     needs: { type: 'refs', table: 'techs', required: true },
     unlocks: text,

@@ -290,7 +290,7 @@ function crewWage(world, tables, s) {
 /**
  * cpCost(world, tables, s) -> money per construction point (CP, = a crew-week of work) that owners count in a project's
  * cost (specs/CONSTRUCTION-SECTOR.md s.4): the 12-month mean construction price, capped by what the site's own crews cost
- * (the crew-week plus the timber-and-brick bill at the 12-month mean prices / fill), since a site that cannot buy CP does
+ * (the crew-week plus the wooden-buildings bill at the 12-month mean prices / fill), since a site that cannot buy CP does
  * the work itself. Tables without the service (test models): the crew-week alone, the materials are in the bill.
  */
 export function cpCost(world, tables, s) {
@@ -905,7 +905,7 @@ export function candidates(ctx, n) {
         cost += mt.q * inv.avgPrice[i];
         signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
       }
-      for (const mt of fallbackBill(tables)) {   // the fallback crews' timber, bricks and tools
+      for (const mt of fallbackBill(tables)) {   // the fallback crews' timber and cloth
         const i = s * nG + mt.g;
         signal = Math.max(signal, shortageSignal(inv.fillLast[i], inv.priceLast[i], baseOf(world, tables, s, mt.g)));
       }
@@ -1553,7 +1553,7 @@ export function startSite(ctx, spec) {
 function setWant(ctx, site) {
   const crewWk = site.crewWeeks > 0 ? site.crewWeeks / Math.max(1, site.weeks) : 0;
   const frac = site.crewWeeks > 0 ? Math.min(1, (site.workDone + crewWk) / site.crewWeeks) : Math.min(1, (site.age + 1) / Math.max(1, site.weeks));
-  const fb = site.fb;   // fallback crews' materials (timber, bricks, tools) are owed in full once the work is done; the bill's fittings follow the work
+  const fb = site.fb;   // fallback crews' materials (timber, cloth) are owed in full once the work is done; the bill's fittings follow the work
   for (const id of Object.keys(site.mat)) {
     const f = fb?.[id] ?? 0;
     site.want[id] = Math.max(0, (site.mat[id] - f) * frac + f - site.got[id] - (site.skip?.[id] ?? 0));   // waived: never delivered for work done

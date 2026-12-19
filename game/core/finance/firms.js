@@ -95,7 +95,7 @@ export function unitBuildCost(world, tables, type, s, { base = false } = {}) {
   let perCp = LP.CREW * wageWeek(world, tables, s, LP.ha);
   if (row.build && serviceOf(tables) >= 0) {
     // construction sector (specs/CONSTRUCTION-SECTOR.md s.4): a CP costs what its own crews cost (the crew-week plus the
-    // timber-and-brick bill); today's cost is the construction price when that is lower; the bill left is the fittings
+    // wooden-buildings bill); today's cost is the construction price when that is lower; the bill left is the fittings
     perCp = ownCostPerCp(world, tables, s, (g) => (base ? (tables.goods.rows[g].basePrice ?? 1) : world.markets.pe[s * nG + g]));
     const p = base ? 0 : cpPrice(world, tables, s);
     if (p > 0 && p < perCp) perCp = p;

@@ -2,6 +2,10 @@
 // Start refit: the start's methods and household cash to the start rules. Run after tools/start-trim.mjs, before
 // tools/start-markets.mjs (which then settles the markets on the refitted start); rerun after any change to start techs.
 //   node tools/start-refit.mjs [--dry]
+// 0. Retired types and goods (design/buildings-construction.md, brickworks removed 18 Dec 2026): a start building whose
+//    type the tables no longer have is removed. Its workers go back to the pool (jobless in their group); its owners keep
+//    their cash (a removed building holding cash stops the refit: that needs a rule first). A retired good (era 'retired'
+//    in goods.json) leaves every start stock: buildings' held goods, markets, routes and lots in transit.
 // 1. Methods (design/production-methods-tech.md "Start techs"): every start building runs the best method its nation
 //    knows at the start (tools/start-methods.js). Its employed are kept per profession up to the new method's jobs; the
 //    rest are jobless in their group (no one moves).
@@ -31,8 +35,22 @@ const mk = (name, rows) => Object.freeze({ table: name, schemaVersion: 1, rows, 
 const { tables, hash } = await loadTables([new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)]);
 const LP = labourParams(tables), nP = LP.nP;
 
+// ---- 0. retired types and goods
+const RETIRED = new Set(tables.goods.rows.filter((g) => g.era === 'retired').map((g) => g.id));
+const gone = tables.startBuildings.rows.filter((r) => !tables.buildings.index.has(r.type));
+if (gone.some((r) => (r.cash ?? 0) > 0)) throw new Error(`start-refit: removed buildings hold cash: ${gone.filter((r) => r.cash > 0).map((r) => r.id).join(' ')}`);
+const goodOf = (id) => id.slice(id.lastIndexOf(':') + 1).split('|')[0];
+const startMarkets = tables.startMarkets.rows.filter((r) => !RETIRED.has(goodOf(r.id)));
+const startFlows = tables.startFlows.rows.filter((r) => !RETIRED.has(goodOf(r.id)));
+const startLots = tables.startLots.rows.filter((r) => !RETIRED.has(goodOf(r.route ?? r.id)));
+const kept = tables.startBuildings.rows.filter((r) => tables.buildings.index.has(r.type)).map((r) => {
+  if (!r.held || !Object.keys(r.held).some((g) => RETIRED.has(g))) return r;
+  return { ...r, held: Object.fromEntries(Object.entries(r.held).filter(([g]) => !RETIRED.has(g))) };
+});
+console.log(`start-refit: removed ${gone.length} buildings of retired types (${[...new Set(gone.map((r) => r.type))].join(', ') || 'none'}; ${gone.reduce((a, r) => a + (r.emp ?? []).reduce((x, y) => x + y, 0), 0).toFixed(0)} workers to the pool); retired goods ${[...RETIRED].join(', ') || 'none'}: ${tables.startMarkets.rows.length - startMarkets.length} market, ${tables.startFlows.rows.length - startFlows.length} route and ${tables.startLots.rows.length - startLots.length} lot rows dropped`);
+
 // ---- 1. methods
-const before = tables.startBuildings.rows, after = withStartMethods(tables, before);
+const before = kept, after = withStartMethods(tables, before);
 const moved = {};
 const rowsB = after.map((r, i) => {
   const o = before[i];
@@ -55,7 +73,8 @@ hh.forEach((r, i) => { const [sid, pid] = ids[i]; gOf[i] = tables.states.index.g
 const owner = hh.map((r, i) => !!LP.OWNER[gOf[i] % nP]);
 const cash0 = hh.map((r) => r.cash ?? 0);
 const changed = hh.map(() => false);
-const tablesOf = () => ({ ...tables, startBuildings: mk('startBuildings', rowsB),
+const tablesOf = () => ({ ...tables, startBuildings: mk('startBuildings', rowsB), startMarkets: mk('startMarkets', startMarkets),
+  startFlows: mk('startFlows', startFlows), startLots: mk('startLots', startLots),
   startHouseholds: mk('startHouseholds', hh.map((r, i) => { if (!changed[i]) return r; const { wl, incE, ...x } = r; return x; })) });
 for (let pass = 0; pass < PASSES; pass++) {
   const sim = createSim({ tables: tablesOf(), tablesHash: hash, seed: '1', startYear: 1836 }), H = sim.world.households;
@@ -96,4 +115,7 @@ if (!DRY) {
   };
   write('startBuildings.json', rowsB);
   write('startHouseholds.json', hh);
+  if (startMarkets.length < tables.startMarkets.rows.length) write('startMarkets.json', startMarkets);
+  if (startFlows.length < tables.startFlows.rows.length) write('startFlows.json', startFlows);
+  if (startLots.length < tables.startLots.rows.length) write('startLots.json', startLots);
 }

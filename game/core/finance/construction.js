@@ -1,6 +1,6 @@
 // Construction sector helpers (specs/CONSTRUCTION-SECTOR.md). Construction points (CP) are the state service
 // 'construction' made by the building 'construction'; a site buys CP each week and does the rest with its own crews
-// (the fallback: Hands at the Hands wage plus the 'Timber and brick' bill at local prices). Tables without the service
+// (the fallback: Hands at the Hands wage plus the 'Wooden buildings' bill at local prices). Tables without the service
 // (the test models) have no sector: every site works as before.
 
 import { listServices, baseOf } from '../state.js';
@@ -39,7 +39,7 @@ export function serviceOf(tables) {
 const billCache = new WeakMap();
 /**
  * fallbackBill(tables) -> [{ g, id, q }]: goods per CP that a site's own crews use (the base method's inputs per CP made:
- * timber 2, bricks 3, tools 0.5). [] when the tables have no construction method.
+ * timber and cloth at the start). [] when the tables have no construction method.
  */
 export function fallbackBill(tables) {
   let b = billCache.get(tables);
@@ -104,7 +104,7 @@ export function noteCpPrice(world, tables, rate) {
 
 /**
  * initConstructionBase(world, tables): the construction service is priced from wages (its table base is null): per state the
- * base is a crew-week at today's Hands wage plus the timber-and-brick bill at local base prices; a price the start tables did
+ * base is a crew-week at today's Hands wage plus the wooden-buildings bill at local base prices; a price the start tables did
  * not give (still the 1 placeholder) starts at base. Called at the end of createWorld (wages exist) and by services.initBases.
  */
 export function initConstructionBase(world, tables) {

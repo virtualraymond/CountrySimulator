@@ -6,7 +6,6 @@
 // and bulky goods have to be made near their buyers. The warm-up leaves 26 states with no wagon yard, bricks in 1 state
 // and iron in 1. This gives every state the carriers and bulk makers the map allows:
 //   - wagon yards 4 levels, tool works 4, iron and steel works 2, in every state;
-//   - brickfields: half the state's cap of 1 level per 100 thousand people (at least 1);
 //   - iron and coal mines: the state's known deposit levels;
 //   - timber camps: three quarters of the state's forest slots;
 //   - grain farms: half the state's arable slots (depeasanting: wage farms feed the people who leave the plots).
@@ -23,7 +22,6 @@ const DRY = process.argv.includes('--dry');
 const FILE = path.join(GAME, 'data/aurelith/startBuildings.json');
 const EVERYWHERE = { wagonyard: 4, toolworks: 4, steelworks: 2 };
 const MINES = { iron: 'ironmine', coal: 'coalmine' };
-const BRICK_SHARE = 0.5;
 
 const raw = fs.readFileSync(FILE, 'utf8'), crlf = raw.includes('\r\n');
 const table = JSON.parse(raw);
@@ -57,14 +55,13 @@ for (const st of states) {
   };
   for (const d of st.deposits ?? []) if (MINES[d.good] && d.known > 0) atLeast(MINES[d.good], d.known);
   for (const [type, levels] of Object.entries(EVERYWHERE)) atLeast(type, levels);
-  atLeast('brickworks', Math.max(1, Math.floor((st.pop ?? 0) / 100 * BRICK_SHARE)));
   if (st.slots?.arable >= 2) atLeast('farm', Math.floor(st.slots.arable / 2));
 }
 
 // Raymond, 17 Dec 2026: the enlarged buildings start with no loans (their old loans were sized for the smaller buildings
 // and 46 of them went bankrupt in two years). The banks' start book is the sum of these rows (banks.init), so the
 // nations' bankLoans figure is rewritten to match.
-const CHAIN_TYPES = new Set(['farm', 'timbercamp', 'ironmine', 'coalmine', 'wagonyard', 'toolworks', 'steelworks', 'brickworks']);
+const CHAIN_TYPES = new Set(['farm', 'timbercamp', 'ironmine', 'coalmine', 'wagonyard', 'toolworks', 'steelworks']);
 let cleared = 0;
 rows.forEach((r, i) => { if (CHAIN_TYPES.has(r.type) && r.loan > 0) { cleared += r.loan; rows[i] = { ...r, loan: 0 }; } });
 console.log('start-chain: start loans removed from the chain buildings: ' + cleared.toFixed(0));

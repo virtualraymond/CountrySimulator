@@ -20,13 +20,13 @@ const T5 = Object.freeze({ ...t5.tables, techs: Object.freeze({ table: 'techs', 
 const T = (id) => T5.techs.index.get(id);
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} vs ${b}`);
 
-test('tree: 129 techs, totals per decade and 362,400 x COST_SCALE in all (V3WAY s.6 tier costs 400/900/1800/3000/5000/7000; no cost modifiers since TECH-REWORK; x COST_SCALE since 17 Dec 2026)', () => {
+test('tree: 129 techs, totals per decade and 361,500 x COST_SCALE in all (P-35 retired 18 Dec 2026, tier II, no cost; V3WAY s.6 tier costs 400/900/1800/3000/5000/7000; no cost modifiers since TECH-REWORK; x COST_SCALE since 17 Dec 2026)', () => {
   const tr = treeOf(full.tables);
   assert.equal(tr.nT, 129);
   const { total, byDecade } = treeTotals(full.tables);
-  assert.equal(total, 362400 * COST_SCALE);
+  assert.equal(total, 361500 * COST_SCALE);
   const K = (o) => Object.fromEntries(Object.entries(o).map(([y, v]) => [y, v * COST_SCALE]));
-  assert.deepEqual(byDecade, K({ 1836: 10000, 1846: 21600, 1856: 37800, 1866: 63000, 1876: 90000, 1888: 140000 }));
+  assert.deepEqual(byDecade, K({ 1836: 10000, 1846: 20700, 1856: 37800, 1866: 63000, 1876: 90000, 1888: 140000 }));
   assert.deepEqual(tr.warnings, []);
   const P33 = full.tables.techs.index.get('P-33');
   assert.deepEqual([...tr.expTypes[P33]], [full.tables.buildings.index.get('farm')]);

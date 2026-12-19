@@ -34,7 +34,7 @@ export const FLUSH_LINES = 400;
 export const MAX_FAILS = 3;
 /** Key goods whose price ÷ base is logged per nation and state (meta.goods order). */
 export const KEY_GOODS = Object.freeze(['grain', 'potatoes', 'meat', 'fish', 'timber', 'cotton', 'wool', 'iron', 'coal',
-  'steel', 'tools', 'machinery', 'cloth', 'clothes', 'sugar', 'liquor', 'bricks', 'arms']);
+  'steel', 'tools', 'machinery', 'cloth', 'clothes', 'sugar', 'liquor', 'arms']);
 /**
  * Loud reasons: counted per month only, never written one by one (trade alone writes ~1,000 a week). kind or kind/act.
  * Everything else (investment, method switches, mothballing, banks, laws, budget, AI acts, research, events, harvests,

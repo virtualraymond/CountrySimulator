@@ -154,10 +154,6 @@ export const SPEC = {
     alias: {'sulfurpit.pumped_workings':['sulfurpit.steam_pumps','sulfurpit.power.steam'],'sulfurpit.deep_shafts_and_safety_lamps':['sulfurpit.condensing_pumps','sulfurpit.power.steam'],'sulfurpit.blasting_galleries':['sulfurpit.condensing_pumps','sulfurpit.power.steam','sulfurpit.secondary.blasting']},
   },
   derrick: { fam: 'mines', unskilled: 'hands', keep: ['derrick.cable_tool_well'], techniques: [T('Rotary rigs', 'P-47', 1.5, 'steel', { gate: 2, legacy: 'rotary_drilling_and_pipes' })] },
-  brickworks: {
-    fam: 'metal', unskilled: 'hands', keep: ['brickworks.clamp_kilns'], fuel: ['brickworks.clamp_kilns', 'brickworks.coal_kilns'],
-    techniques: [T('Coal kilns', null, 1.4, 'coal', { id: 'brickworks.coal_kilns', drop: ['timber'] }), T('Ring kilns', 'P-35', 1.4, 'tools', { id: 'brickworks.ring_kilns' })],
-  },
   cementworks: { fam: 'metal', unskilled: 'hands', keep: ['cementworks.shaft_kilns'], techniques: [T('Rotary kilns', 'P-16', 1.5, 'coal', { id: 'cementworks.rotary_kilns' })] },
 
   // ---- mills and works
