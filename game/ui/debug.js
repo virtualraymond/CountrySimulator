@@ -57,7 +57,7 @@ async function main() {
   const t0 = performance.now();
   let sim;
   try {
-    sim = await startSim({ seed: params.get('seed') || '1', sources, mode });
+    sim = await startSim({ seed: params.get('seed') || '1', sources, mode, reasons: 'all' });   // the reason log panel shows every record
   } catch (e) {
     setStatus('error', `Could not start: ${e.message}`);
     return;

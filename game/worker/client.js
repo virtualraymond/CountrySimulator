@@ -83,10 +83,10 @@ function tryWorker(onMessage, initMsg) {
   });
 }
 
-export async function startSim({ seed = '1', startYear, sources, base = defaultBase(), mode = 'auto', checks = true, nation = null, envelope = null } = {}) {
+export async function startSim({ seed = '1', startYear, sources, base = defaultBase(), mode = 'auto', checks = true, nation = null, envelope = null, reasons = null } = {}) {
   if (!Array.isArray(sources) || !sources.length) throw new Error('startSim: sources missing');
   const abs = sources.map((s) => new URL(s, base).href);
-  const initMsg = withLog({ type: IN.INIT, seed, startYear, sources: abs, checks, ...(nation != null ? { nation } : {}), ...(envelope ? { envelope } : {}) });
+  const initMsg = withLog({ type: IN.INIT, seed, startYear, sources: abs, checks, ...(reasons ? { reasons } : {}), ...(nation != null ? { nation } : {}), ...(envelope ? { envelope } : {}) });
 
   const listeners = new Map();
   let readyResolve, readyReject;

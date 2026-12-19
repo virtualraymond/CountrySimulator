@@ -363,8 +363,8 @@ function takeDefaults(snap) {
     if (rec.kind !== 'event' || rec.act !== 'default') return;
     const n = actorNation(rec.actor);
     if (n === undefined || !(n === C.me || (C.meId != null && n === C.meId))) return;
-    const week = rec.week ?? snap.week, r = { ...rec, week, i };
-    notes.push({ id: `${week}:${i}`, text: reasonText(r, { name }).text, ref: `reason:${week}:${i}` });
+    const week = rec.week ?? snap.week, r = { ...rec, week, i: rec.i ?? i };   // i: the index in the week's full list (worker/page-reasons.js)
+    notes.push({ id: `${week}:${r.i}`, text: reasonText(r, { name }).text, ref: `reason:${week}:${r.i}` });
   });
   if (notes.length > 3) notes.splice(0, notes.length - 3);
 }

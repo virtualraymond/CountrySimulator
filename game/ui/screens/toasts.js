@@ -14,6 +14,7 @@ import { tone } from '../kit/tone.js';
 import { reasonText, reasonNamer } from '../kit/reasons.js';
 import { alertInfo, names } from './alerts.js';
 import { PAUSE_KINDS } from './cards.js';
+import { toastPick } from '../../worker/page-reasons.js';   // kind.act -> [toast kind, for whom]; the snapshot carries only these records
 
 export const id = 'toasts';
 
@@ -35,27 +36,13 @@ export function notifyOf(a, N = names(null)) {
   return { kind: 'bad', icon: info.icon, title, text: info.text, open: info.levers[0] ?? null, life: LONG_MS, rival: false };
 }
 
-/** kind.act -> [toast kind, for whom: 'me' | 'all' | 'rival-too'] */
-const PICK = {
-  'invest.abandon': ['warn', 'me'],
-  'bank.panic': ['bad', 'rival-too'], 'bank.fail': ['bad', 'rival-too'], 'bank.calm': ['good', 'me'], 'bank.run': ['bad', 'me'],
-  'bank.return': ['good', 'me'], 'bank.contagion': ['bad', 'me'], 'bank.crisis': ['bad', 'all'], 'bank.recap': ['warn', 'me'],
-  'lend.call': ['warn', 'me'], 'lend.resume': ['good', 'me'],
-  'bond.issue': ['warn', 'me'], 'bond.default': ['bad', 'rival-too'], 'bond.partial_default': ['bad', 'rival-too'], 'bond.reschedule': ['warn', 'rival-too'],
-  'central.rate': ['event', 'rival-too'], 'central.lolr': ['warn', 'me'],
-  'default.bankrupt': ['bad', 'me'], 'default.foreclose': ['bad', 'me'], 'budget.works_autopause': ['warn', 'me'], 'default.mothball': ['warn', 'me'],
-  'trade.blocked': ['bad', 'me'],
-  'fx.era': ['event', 'all'], 'event.choose': ['event', 'me'], 'event.default': ['event', 'me'],
-};
-/** kinds of later phases: any record of these kinds toasts (rival ones with Why?) */
-const KIND_PICK = { research: ['tech', 'me'], verdict: ['fame', 'me'] };
 
 // night 3: group actors carry their nation ({ type: 'group', id, nation }); without it your own Interests' mood toasts never showed
 const nationOf = (who) => (who && (who.type === 'nation' || who.type === 'bank' || who.type === 'owners' || who.type === 'central' || who.type === 'trader') ? who.id : who?.nation ?? undefined);
 
 export function toastOf(rec, { me = 0, meId = null, name = null } = {}) {
   if (!rec) return null;
-  const pick = PICK[`${rec.kind}.${rec.act}`] ?? KIND_PICK[rec.kind];
+  const pick = toastPick(rec);
   if (!pick) return null;
   const [kind, who] = pick;
   const n = nationOf(rec.actor) ?? nationOf(rec.target);
@@ -132,7 +119,7 @@ function take(snap) {
   for (const a of snap.alerts ?? []) { const t = mine(a) && notifyOf(a, N); if (t) queue.push(t); }
   // night 3: one week could raise a dozen "Traders opened a … route" toasts; three or more alike fold into one line
   for (const t of foldToasts((snap.reasons ?? []).map((rec, i) => {
-    const t = toastOf({ ...rec, i, week: rec.week ?? snap.week }, { ...opts, name: siteNamer(opts.name, rec) });
+    const t = toastOf({ ...rec, i: rec.i ?? i, week: rec.week ?? snap.week }, { ...opts, name: siteNamer(opts.name, rec) });
     return t && { ...t, key: `${rec.kind}.${rec.act}` };
   }).filter(Boolean))) {
     if (n >= PER_WEEK) break;

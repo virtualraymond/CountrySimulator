@@ -31,6 +31,7 @@ import { PHASE3_CHECKS } from '../core/finance/checks.js';
 import { listServices } from '../core/state.js';
 import { openEnvelope, makeEnvelope } from '../saves/envelope.js';
 import { buildSnapshot, staticOf, monthOf, createListWatch } from './snapshot.js';
+import { pageReasons } from './page-reasons.js';
 import { createHistory } from './history.js';
 import { createForecast } from './forecast.js';
 import { answerDetail } from './detail.js';
@@ -91,6 +92,7 @@ export function createHost({
   let lastInit = null;    // the INIT message (LOAD re-uses its sources)
   let autoOn = false;     // rolling autosave (INIT autosave !== false and IndexedDB present; off for tutorials)
   let autoFn = null, autoChain = Promise.resolve();
+  let allReasons = false; // INIT reasons: 'all' (debug page): the snapshot carries every reason record, not only the page's (page-reasons.js)
   let plog = null;        // play log (INIT log: true; docs/ledger/LOGS.md), null when off
   const logTry = (fn) => { if (plog) try { fn(plog); } catch (e) { console.warn('play log:', e?.message ?? e); } };
 
@@ -197,6 +199,7 @@ export function createHost({
     if (changed) snap.lists = changed;
     hist.push(snap);                       // before the arrays are transferred away
     logTry((l) => l.week(res, snap));      // the play log reads them too (month end: nation / state lines)
+    if (!allReasons) snap.reasons = pageReasons(snap.reasons);   // history and play log keep every record; the page reads only these
     timing.msBuild = now() - b0;
     post(snap, transferOf(snap));
     if (autoOn && sim.world.week % AUTOSAVE_WEEKS === 0) autoSave();
@@ -266,6 +269,7 @@ export function createHost({
     const { seed = '1', startYear, sources, checks = true, nation = null, envelope = null, autosave: auto = true } = msg;
     lastInit = { ...msg, envelope: null };
     autoOn = auto !== false && !!globalThis.indexedDB;
+    allReasons = msg.reasons === 'all';
     if (!Array.isArray(sources) || sources.length === 0) throw new Error('init: sources missing');
     const { tables, hash } = await loadTables(sources.map((s) => new URL(s)));
     let warm = null;        // READY.warm: { weeks, games, ms } when this INIT ran the warm-up

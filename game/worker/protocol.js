@@ -6,7 +6,7 @@ export const PROTOCOL_VERSION = 2;
 
 // Main thread -> worker
 export const IN = Object.freeze({
-  INIT: 'init',       // { seed, startYear, sources: [tablesUrl, mapUrl], nation?, envelope?, checks? } -> READY
+  INIT: 'init',       // { seed, startYear, sources: [tablesUrl, mapUrl], nation?, envelope?, checks?, reasons?: 'all' } -> READY
   COMMAND: 'command', // { cmd: { kind, nation, args } }  queued, applied at the start of the next week
   RUN: 'run',         // { speed }  weeks per second, 0 = paused
   STEP: 'step',       // { weeks }  run this many weeks now, then pause
