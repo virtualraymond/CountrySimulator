@@ -2,6 +2,7 @@ import { baseGauge, vsBase } from '../ui/kit/pricetip.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { marketModel, marketSummary, marketHtml, keep } from '../ui/screens/market.js';
+import * as market from '../ui/screens/market.js';
 import { goodFacts, goodCardHtml } from '../ui/screens/goodcard.js';
 
 test('price gauge keeps its 25% to 175% drawing scale; a price near +75% is not marked as a shortage', () => {
@@ -44,4 +45,28 @@ test('noncapital shortage (band 1) is counted once; the national table shows no 
   assert.deepEqual(facts.states.map(s => s.band),[0,1]);
   assert.doesNotMatch(marketHtml(model,'all'),/local shortage|at ceiling/);
   assert.match(card,/Multiple shortages apply this cut only once/);
+});
+
+// 18 Dec 2026: the head plate's "goods short" and the rows' warning mark are one rule (rationed in a state); priced-out orders carry no mark.
+test('goods short counts exactly the rows marked short, and its tile filters the list to them', () => {
+  const { summaryHtml } = market;
+  const calm = example(40);   // unfilled orders, nothing rationed: priced out
+  const calmHtml = marketHtml(calm.model, 'all');
+  assert.match(calmHtml, /mk-po/); assert.match(calmHtml, /Priced out, not short/);
+  assert.doesNotMatch(calmHtml, /label="short"|aria-label="short"/);
+  assert.doesNotMatch(summaryHtml(calm.model, marketSummary(calm.model)), /data-filter="short"/, 'nothing short: the tile is no button');
+  const tight = example(20, [0, 1, 1]);
+  assert.equal(keep(tight.row, 'short'), true); assert.equal(keep(calm.row, 'short'), false);
+  assert.match(marketHtml(tight.model, 'short'), /data-key="grain"/);
+  assert.doesNotMatch(marketHtml(calm.model, 'short'), /data-key="grain"/);
+  assert.match(marketHtml(tight.model, 'all'), /Short: rationed in a state of yours/);
+  assert.match(summaryHtml(tight.model, marketSummary(tight.model)), /data-filter="short"/);
+});
+
+test('before the first week the head plate says so instead of dashes; columns carry a week unit', () => {
+  const { summaryHtml } = market;
+  const { model } = example(20);
+  const html = summaryHtml(model, { ...marketSummary(model), sold: 0 });
+  assert.equal((html.match(/after week 1/g) ?? []).length, 2, 'GDP and Balance');
+  assert.match(marketHtml(model, 'all'), /Sell \/wk/);
 });

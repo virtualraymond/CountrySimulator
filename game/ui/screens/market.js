@@ -26,6 +26,8 @@ export const FILTERS = Object.freeze([
   { id: 'all', label: 'All', icon: 'market' },
   { id: 'export', label: 'Exporting', icon: 'ship' },
   { id: 'import', label: 'Importing', icon: 'crate' },
+  { id: 'short', label: 'Short: rationed in a state of yours', icon: 'warning' },
+  { id: 'glut', label: 'In glut in a state of yours', icon: 'pallet' },
 ]);
 
 /** ownStates(store, me) -> state indices of the player's nation. */
@@ -158,6 +160,8 @@ export function keep(row, filter) {
   switch (filter) {
     case 'export': return ok(row.exports) && row.exports > 0;
     case 'import': return ok(row.imports) && row.imports > 0;
+    case 'short': return !!row.short;   // the head plate's "goods short" tile counts exactly these rows (marketSummary)
+    case 'glut': return !!row.glut;
     default: return true;
   }
 }
@@ -196,7 +200,7 @@ export const tabsHtml = (on = 'goods') => `<nav class="vtabs" role="tablist">${M
 // ---------------------------------------------------------------- shared panel parts (Trade uses them too)
 
 /** tileHtml(icon, big, label, tip, cls) -> one small stat tile (the State panel's look: icon, figure, label). */
-export const tileHtml = (ic, big, label, tip = '', cls = '') => `<div class="st${cls ? ` ${cls}` : ''}" title="${esc(tip || label)}">${icon(ic, { size: 16, label })}<b>${big}</b><span>${esc(label)}</span></div>`;
+export const tileHtml = (ic, big, label, tip = '', cls = '', attrs = '') => `<div class="st${cls ? ` ${cls}` : ''}" title="${esc(tip || label)}"${attrs ? ` ${attrs}` : ''}>${icon(ic, { size: 16, label })}<b>${big}</b><span>${esc(label)}</span></div>`;
 
 /** plateHtml({ icon, big, label, tip }, tiles[]) -> the head plate: one big figure, then at most four small tiles. */
 export const plateHtml = ({ icon: ic = 'coin', big, label, tip = '', cls = '' }, tiles = []) => `<div class="pn-plate"><div class="pn-big${cls ? ` ${cls}` : ''}" title="${esc(tip || label)}">${icon(ic, { size: 26, label })}<b>${big}</b><span>${esc(label)}</span></div>`
@@ -255,23 +259,25 @@ export function ensurePanelCss() { injectCss('css-panel', PANEL_CSS() + SORT_CSS
 /** Kept for the screens that still import it (the shared tab strip style now comes with ensurePanelCss). */
 export const TABS_CSS = '';
 
-const stat = (ic, label, html, title = '', cls = '') => tileHtml(ic, html, label, title, cls);
+const stat = (ic, label, html, title = '', cls = '', attrs = '') => tileHtml(ic, html, label, title, cls, attrs);
 
 /**
  * summaryHtml(model, sum) -> the head plate above every tab: GDP as the big figure, then Balance, short goods and the price level.
  * Imports, exports and tariffs belong to the Trade tabs, per-good figures to the rows.
  */
 export function summaryHtml(model, sum) {
-  const made = ok(sum.sold) && sum.sold > 0;   // week 0 has no output yet: show a dash, not a false deficit
+  const made = ok(sum.sold) && sum.sold > 0;   // week 0 has no output yet: say so, not a dash or a false deficit
+  const first = '<small class="mk-wait">after week 1</small>', firstTip = 'No week has run yet: this fills in when the first week ends';
+  const pick = (id, n) => (n > 0 ? `data-filter="${id}"` : '');
   // sell orders minus buy orders, as the Balance column: what is made minus every buy order counted goods passing
   // through with traders, and every input order, as a deficit (Raymond's game of 18 Dec read -£14k beside GDP £496)
   const bal = made && ok(sum.offered) && ok(sum.goodsWanted) ? sum.offered - sum.goodsWanted : null;
   const dir = ok(bal) && Math.abs(bal) >= 0.005 ? (bal > 0 ? 1 : -1) : 0;
   const lv = ok(sum.level) ? sum.level - 1 : null;
-  return plateHtml({ icon: 'coin', big: made ? `${esc(money(sum.sold))}<i>/wk</i>` : DASH, label: 'GDP', tip: 'What your states make a week, each state at its own price' }, [
-    stat('trade', 'Balance', ok(bal) ? `${dir > 0 ? ARROW.up : dir < 0 ? ARROW.down : ARROW.flat} ${esc(money(Math.abs(bal)))}` : DASH, 'Sell orders minus buy orders for goods in your states, a week, each state at its own price: the Balance column added up', dir > 0 ? 'pos' : dir < 0 ? 'neg' : ''),
-    stat('warning', 'goods short', ok(sum.short) ? esc(num(sum.short)) : DASH, 'Goods (and services) at least one of your states cannot get enough of', sum.short > 0 ? 'warn' : ''),
-    stat('pallet', 'goods in glut', ok(sum.glut) ? esc(num(sum.glut)) : DASH, 'Goods at least one of your states cannot sell at a fair price'),
+  return plateHtml({ icon: 'coin', big: made ? `${esc(money(sum.sold))}<i>/wk</i>` : first, label: 'GDP', tip: made ? 'What your states make a week, each state at its own price' : firstTip }, [
+    stat('trade', 'Balance', ok(bal) ? `${dir > 0 ? ARROW.up : dir < 0 ? ARROW.down : ARROW.flat} ${esc(money(Math.abs(bal)))}<i>/wk</i>` : made ? DASH : first, made ? 'Sell orders minus buy orders for goods in your states, a week, each state at its own price: the Balance column added up' : firstTip, dir > 0 ? 'pos' : dir < 0 ? 'neg' : ''),
+    stat('warning', 'goods short', ok(sum.short) ? esc(num(sum.short)) : DASH, `Goods and services rationed in at least one of your states: every stock there ran empty. The rows marked \u26a0${sum.short > 0 ? '. Click to show only them' : ''}`, sum.short > 0 ? 'warn mk-pick' : '', pick('short', sum.short)),
+    stat('pallet', 'goods in glut', ok(sum.glut) ? esc(num(sum.glut)) : DASH, `Goods whose unsold stocks in at least one of your states exceed twice their normal cover${sum.glut > 0 ? '. Click to show only them' : ''}`, sum.glut > 0 ? 'mk-pick' : '', pick('glut', sum.glut)),
     stat('scales', 'price level', lv == null ? DASH : `${Math.abs(lv) < 0.0005 ? ARROW.flat : lv > 0 ? ARROW.up : ARROW.down} ${esc(pct(Math.abs(lv)))}`, 'What your people pay against normal 1836 prices (weighted by what they buy)'),
   ]);
 }
@@ -297,10 +303,10 @@ export function filtersHtml(model, { filter = 'all', cat = 'all', search = '', o
 const COLS = [
   { key: 'good', label: 'Good', title: 'Click a row to open it; the name opens the good' },
   { key: 'price', label: 'Price', num: true, title: 'Price at your capital, its change from the base price and a small bar against base' },
-  { key: 'uf', label: 'Unfilled', num: true, title: 'Buy orders in your states that found no goods this week, after imports (the Unfilled tab says why)' },
-  { key: 'bal', label: 'Balance', num: true, title: "Sell orders minus buy orders in your states, a week: plus is surplus, minus is shortage; sorts by the gap's value" },
-  { key: 'sell', label: 'Sell', num: true, title: 'Sell orders: offered for sale a week in your states' },
-  { key: 'buy', label: 'Buy', num: true, title: 'Buy orders: wanted a week in your states' },
+  { key: 'uf', label: 'Unfilled', num: true, title: 'Units a week of buy orders in your states that got no goods this week, after imports. \u26a0 marks a shortage: rationed, every stock empty in a state. Without it the goods were there and these buyers bid below the price (the Unfilled tab says why)' },
+  { key: 'bal', label: 'Balance', num: true, title: "Sell orders minus buy orders in your states, units a week: plus is surplus, minus is shortage; sorts by the gap's value" },
+  { key: 'sell', label: 'Sell /wk', num: true, title: 'Sell orders: units offered for sale a week in your states' },
+  { key: 'buy', label: 'Buy /wk', num: true, title: 'Buy orders: units wanted a week in your states' },
 ];
 const COLS_CSS = 'minmax(0, 1fr) 88px 50px 56px 44px 44px';
 
@@ -348,23 +354,23 @@ export function rankHtml(r) {
 export function balHtml(r) {
   const s = shown(r.supply), d = shown(r.demand);
   if (!ok(s) || !ok(d)) return `<span class="mk-z">${DASH}</span>`;
-  const gap = s - d, top = Math.max(s, d, 1e-9), even = num(Math.abs(gap)) === num(0);
+  const gap = s - d, top = Math.max(s, d, 1e-9), even = Math.abs(gap) < 0.05;   // qtyText shows under 0.05 as '<0.1': call it even
   const k = even ? 'even' : gap > 0 ? 'sur' : 'sho', sign = gap > 0 ? '+' : MINUS;
   const w = Math.min(50, Math.abs(gap) / top * 50);
   const share = !even ? `${sign}${pct(Math.abs(gap) / top)}` : '';
   const gv = gapValue(r), worth = !even && ok(gv) ? ` · gap worth ${money(Math.abs(gv))} a week, each state at its own price` : '';
-  return `<div class="mk-bal" title="${esc(`offered ${num(s)} · wanted ${num(d)} a week${worth}`)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}${share ? `<small>${esc(share)}</small>` : ''}</span>`
+  return `<div class="mk-bal" title="${esc(`offered ${num(s)} · wanted ${num(d)} a week${worth}`)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(qtyText(Math.abs(gap)))}`}${share ? `<small>${esc(share)}</small>` : ''}</span>`
     + `<span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
 }
 /** The row's balance: the signed gap over its centre bar (the share of the larger side is in the title). */
 function balCell(r) {
   const s = shown(r.supply), d = shown(r.demand);
   if (!ok(s) || !ok(d)) return `<span class="mk-z">${DASH}</span>`;
-  const gap = s - d, top = Math.max(s, d, 1e-9), even = num(Math.abs(gap)) === num(0);
+  const gap = s - d, top = Math.max(s, d, 1e-9), even = Math.abs(gap) < 0.05;   // qtyText shows under 0.05 as '<0.1': call it even
   const k = even ? 'even' : gap > 0 ? 'sur' : 'sho', sign = gap > 0 ? '+' : MINUS;
   const w = Math.min(50, Math.abs(gap) / top * 50), gv = gapValue(r);
   const tip = `offered ${num(s)} · wanted ${num(d)} a week${even ? '' : ` · ${sign}${pct(Math.abs(gap) / top)} of the larger side`}${!even && ok(gv) ? ` · gap worth ${money(Math.abs(gv))} a week` : ''}`;
-  return `<div class="mk-bal" title="${esc(tip)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(num(Math.abs(gap)))}`}</span><span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
+  return `<div class="mk-bal" title="${esc(tip)}"><span class="mk-bn ${k}">${even ? '±0' : `${sign}${esc(qtyText(Math.abs(gap)))}`}</span><span class="bal-bar">${even ? '' : `<i class="${k}" style="width:${w.toFixed(1)}%"></i>`}<s></s></span></div>`;
 }
 
 /** unfilledOf(r) -> { u, tip } for buy orders left unfilled a week, or null (service, no values, or under half a percent of what is wanted). */
@@ -377,9 +383,15 @@ function unfilledOf(r) {
   return { u, tip };
 }
 /** ufCell(r) -> units of buy orders left unfilled a week behind a warning mark (a dash when all were filled); the hover sets it against the balance's shortage. */
+// The warning mark means a shortage as design/markets-trade.md defines it (rationed: every stock empty in a state): the rows the head
+// plate's "goods short" counts. Orders left unfilled with goods on the shelves were priced out: a plain number, no mark.
 function ufCell(r) {
   const x = unfilledOf(r);
-  return x ? `<span class="mk-bn sho" title="${esc(x.tip)}"><span class="mk-ufm">${icon('warning', { size: 12, label: 'unfilled' })}</span>${esc(num(x.u))}</span>` : `<span class="mk-z" title="Every buy order was filled">${DASH}</span>`;
+  const where = r.shortStates > 1 ? `in ${r.shortStates} of your states` : 'in a state of yours';
+  const mark = r.short ? `<span class="mk-ufm">${icon('warning', { size: 12, label: 'short' })}</span>` : '';
+  if (!x) return r.short ? `<span class="mk-bn sho" title="${esc(`Short: rationed ${where}, every stock there empty`)}">${mark}${DASH}</span>` : `<span class="mk-z" title="Every buy order was filled">${DASH}</span>`;
+  const tip = r.short ? `Short: rationed ${where}, every stock there empty. ${x.tip}` : `Priced out, not short: goods were on the shelves and these buyers bid below the price. ${x.tip}`;
+  return `<span class="mk-bn${r.short ? ' sho' : ' mk-po'}" title="${esc(tip)}">${mark}${esc(qtyText(x.u))}</span>`;
 }
 
 /** actHtml(r) -> what the player can do about a good his states are short of: build a maker, or open its trade orders. */
@@ -421,7 +433,7 @@ function goodRow(r, sel, opened) {
   const cells = `<div class="c-good pn-nm"><b class="pn-chev"></b>${icon(r.service ? 'wagon' : `g-${r.gid}`, { size: 26, label: r.name })}<span class="pn-t">${nm}${chips ? `<small>${chips}</small>` : ''}</span></div>`
     + `<div class="c-price n">${ok(r.price) ? priceChip(r.price, r.base, { good: r.gid, name: r.name, explain: r.explain, open: false, icon: false }) : DASH}</div>`
     + (dead ? `<div class="c-bal mk-none" style="grid-column: span 4" title="Nobody in your nation makes, buys or trades it yet">not traded</div>`
-      : `<div class="c-uf n">${r.service ? '' : ufCell(r)}</div><div class="c-bal n">${balCell(r)}</div><div class="c-sell n mk-sbs" title="sell orders">${q(r.supply)}</div><div class="c-buy n mk-sbb" title="buy orders">${q(r.demand)}</div>`);
+      : `<div class="c-uf n">${r.service && !r.short ? '' : ufCell(r)}</div><div class="c-bal n">${balCell(r)}</div><div class="c-sell n mk-sbs" title="sell orders">${q(r.supply)}</div><div class="c-buy n mk-sbb" title="buy orders">${q(r.demand)}</div>`);
   return `<div class="pn-row mk-row${r.service ? ' mk-svc' : ''}${dead ? ' mk-dead' : ''}${open ? ' open' : ''}${r.gid === sel ? ' sel' : ''}" data-key="${esc(r.gid)}" style="--gc:var(--gc-${esc(r.cat)})"><div class="pn-r1">${cells}</div>${goodDetail(r)}</div>`;
 }
 
@@ -648,6 +660,8 @@ const CSS = () => `
 .mk > .pn-hd { position: sticky; top: -8px; z-index: 3; } .mk-ufm { display: inline-flex; align-self: center; color: var(--warn, #e0a040); }
 .mk-bal { display: inline-grid; justify-items: end; gap: 2px; width: 100%; } .mk-bal .bal-bar { width: 100%; height: 6px; }
 .mk-bn { font: 600 13px var(--serif); font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px #000; display: inline-flex; gap: 5px; align-items: baseline; } .mk-bn small { font-size: 11px; font-weight: 400; opacity: .85; }
+.mk-bn.mk-po { color: var(--dim); } .mk-wait { font-size: 12px; font-weight: 400; color: var(--dim); font-style: italic; }
+.st.mk-pick { cursor: pointer; } .st.mk-pick:hover, .st.mk-pick:focus-visible { outline: 1px solid var(--gold); outline-offset: -1px; }
 .mk-bn.sur { color: var(--pos); } .mk-bn.sho { color: var(--neg); } .mk-bn.even { color: var(--neutral); }
 .mk-sbs, .mk-sbb { display: block; line-height: 1.15; } .mk-sbb .num { font-weight: 400; color: #cfc6ad; } .mk-sbs .num, .mk-sbb .num { font-size: 12px; }
 .mk-do { display: inline-flex; gap: 6px; } .mk-act { padding: 2px 8px; gap: 4px; font: 12.5px var(--serif); border-radius: 2px; white-space: nowrap; }
@@ -718,7 +732,7 @@ function onClick(e) {
   const c = e.target.closest('[data-cat]');
   if (c) { const k = c.dataset.cat; if (collapsed.has(k)) collapsed.delete(k); else collapsed.add(k); draw(); return; }
   const f = e.target.closest('[data-filter]');
-  if (f) { filter = f.dataset.filter; drawFilters(); draw(); return; }
+  if (f) { filter = f.dataset.filter; if (view !== 'goods') { view = 'goods'; drawFrame(); } drawFilters(); draw(); return; }   // a head tile filters the goods list
   const row = e.target.closest('.mk-row');   // a click anywhere on a row unfolds it
   if (row && !e.target.closest('button, a, input, select, [data-explain], .pn-det')) {
     const k = row.dataset.key;
