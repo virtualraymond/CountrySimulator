@@ -47,8 +47,8 @@ export function priceSignal(world, tables, s) {
   return t;
 }
 
-/** run(ctx, n, d) -> work units used. */
-export function run(ctx, n, d) {
+/** run(ctx, n, d, opts) -> work units used. opts.nudge = false (the player's auto-build) skips the investment nudge. */
+export function run(ctx, n, d, { nudge = true } = {}) {
   const { world, tables } = ctx, ai = world.ai;
   if (!world.invest) return 1;
   const all = candidates(ctx, n);
@@ -103,7 +103,7 @@ export function run(ctx, n, d) {
   worksConstruction(ctx, n);   // V3: a construction sector under its wanted output is queued first
   worksStateBuild(ctx, n, best, bar);
   worksFreight(ctx, n);   // ports, wagon yards and railways where freight turns goods away (17 Dec 2026)
-  worksNudge(ctx, n, d, all, spendS(world, n));
+  if (nudge) worksNudge(ctx, n, d, all, spendS(world, n));
   return keepS.size + top.length;
 }
 

@@ -68,6 +68,12 @@ export function goodYear(world, n) {
   return j === null || j < GOOD_JOBLESS;
 }
 
+/** bandNow(world, n, d) -> the cash band state run would record now, with no orders or reasons (the player's auto-build). */
+export function bandNow(world, n, d) {
+  const S = spendS(world, n), { lo, hi } = cashBand({ S, B: d.B }), cash = world.nations.treasury[n];
+  return bandState({ cash, lo, hi, S, unsold: cash < -1e-9 });
+}
+
 /**
  * run(ctx, n, dials, opts) -> work units (1). opts (the warm-up's stage A only, owner Q7 of 16 Dec 2026, tools/stagea.js):
  * works = false skips the works programme switch (stage A keeps the programme off: the investment stage builds it);

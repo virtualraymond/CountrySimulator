@@ -146,7 +146,7 @@ export function worksQueue(sim, me, hist = null) {
   }
   const points = { made: eff.made, queued, weeks: queued > 0.05 && eff.made > 0.05 ? Math.ceil(queued / eff.made) : null };
   return { week: w.week, eff, points, queue, spend, goods: goodsFor(sim, me, mine.map(([s]) => s), hist), pool: poolOf(w, me, hist),
-    paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
+    paused: !!F?.worksPaused?.[me], autoPause: !!F?.worksAutoPause?.[me], autoBuild: !!w.ai?.autoBuild?.[me], privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
 }
 
 /**

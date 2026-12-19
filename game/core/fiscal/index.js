@@ -362,6 +362,19 @@ export const COMMANDS = {
     if (!ai.autoBudget) { if (!cmd.args?.on) return; ai.autoBudget = new Uint8Array(ctx.world.dims.nNations); }
     ai.autoBudget[n] = cmd.args?.on ? 1 : 0;
   },
+  /**
+   * set_auto_build { on }: the player's auto-build (18 Dec 2026). While on, the AI works desk queues this nation's
+   * government construction every 4 weeks by the same rules as an AI nation (construction sector growth, the best
+   * profitable project, freight capacity), through state_build, without investment nudges (ai/index.js runAiStage).
+   * world.ai.autoBuild is made on first use (old saves: none).
+   */
+  set_auto_build(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const ai = ctx.world.ai;
+    if (!ai) return reject(ctx, cmd, 'no_ai');
+    if (!ai.autoBuild) { if (!cmd.args?.on) return; ai.autoBuild = new Uint8Array(ctx.world.dims.nNations); }
+    ai.autoBuild[n] = cmd.args?.on ? 1 : 0;
+  },
   /** set_repay { pace, keep? }: pace 0-0.03 of the debt a month (range); keep = weeks of spending held back (13). */
   set_repay(ctx, cmd) {
     const n = nationOf(ctx, cmd); if (n < 0) return;

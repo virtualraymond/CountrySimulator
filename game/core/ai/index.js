@@ -247,6 +247,13 @@ export function runAiStage(ctx) {
   for (let n = 0; n < nN; n++) if (unclaimed(tables, n)) units += runDesksFor(ctx, n, dials(n), UNCLAIMED_DESKS);
   // the player's auto-budget (set_auto_budget): outside the work-unit cap, like the unclaimed lands' desk
   if (ai.autoBudget) for (let n = 0; n < nN; n++) if (ai.autoBudget[n] && !ai.isAI[n] && !unclaimed(tables, n)) units += runDesksFor(ctx, n, dials(n), AUTO_BUDGET_DESKS);
+  // the player's auto-build (set_auto_build): the works desk on the AI's cadence, outside the work-unit cap; without
+  // auto-budget the Treasury desk does not run for the player, so the cash band the desk obeys is read here
+  if (ai.autoBuild) for (let n = 0; n < nN; n++) {
+    if (!ai.autoBuild[n] || ai.isAI[n] || unclaimed(tables, n) || (w + n) % 4 !== 0) continue;
+    if (!ai.autoBudget?.[n]) ai.band[n] = treasury.bandNow(world, n, dials(n));
+    units += works.run(ctx, n, dials(n), { nudge: false }) ?? 1;
+  }
   ai.deferred = later;
   ai.units = units;
   if (t0) {

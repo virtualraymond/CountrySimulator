@@ -19,7 +19,7 @@ const KIND_WORDS = {
   capitalControls: 'capital controls', suspendGold: 'gold standard suspension', press_claim: 'claim on a state', proposeAgreement: 'proposal',
   improveRelations: 'embassy (Improve relations)', recallEmbassy: 'recall of an embassy',
   truce: 'truce offer', quarantine: 'quarantine', crisisCard: 'crisis choice', event_choose: 'event choice', choose_path: 'national path choice',
-  progress_setup: 'game setup', set_works: 'works programme', set_auto_budget: 'auto-budget', setAutoMethods: 'auto-upgrade of production methods',
+  progress_setup: 'game setup', set_works: 'works programme', set_auto_budget: 'auto-budget', set_auto_build: 'auto-build', setAutoMethods: 'auto-upgrade of production methods',
 };
 
 const nameIn = (tables, table, id) => tables?.[table]?.rows?.find((r) => r.id === id)?.name ?? id;

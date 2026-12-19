@@ -294,7 +294,7 @@ export function worksHtml(ctx, q, view = {}) {
     <p class="wk-dim">${busy ? `${icon('timer', { size: 12 })}Queue order sent: it takes effect when the next week runs. ` : ''}${tab === 'gov'
       ? 'Construction points go to projects from the top, each at full pace, until they run out; your Economic system law sets the government’s share and either side’s unused points go to the other. Alt-click an arrow to move to the top or bottom.'
       : 'Private owners choose what to build by expected profit and pay from their cash and loans; their projects share the nation’s construction points.'}</p>
-    <div class="wk-foot">${pauseHtml(q, view)}${autoHtml(q, view)}<span>${open('Construction budget', 'money', { tab: 'budget' })}
+    <div class="wk-foot">${pauseHtml(q, view)}${autoHtml(q, view)}${buildHtml(q, view)}<span>${open('Construction budget', 'money', { tab: 'budget' })}
       <button type="button" class="wk-go" data-open="planner">${icon('crane', { size: 14 })}Open Construction</button></span></div></div>`;
 }
 
@@ -309,6 +309,12 @@ function pauseHtml(q, view) {
 function autoHtml(q, view) {
   const auto = view.pend?.autoPause ?? !!q.autoPause;
   return `<label class="wk-auto" title="When the treasury reaches £0, government construction pauses and stays paused until you resume it. Payments never take the treasury below £0."><input type="checkbox" data-wauto${auto ? ' checked' : ''}> Pause automatically when the treasury reaches £0</label>`;
+}
+
+/** buildHtml(q, view) -> the auto-build toggle (set_auto_build): the AI works desk queues government construction. */
+function buildHtml(q, view) {
+  const on = view.pend?.autoBuild ?? !!q.autoBuild;
+  return `<label class="wk-auto" title="Every 4 weeks the works desk queues government construction by the AI nations' rules: a construction sector level while it makes fewer points than the nation wants, the most profitable building owners could build, and ports, wagon yards or railways where freight turns goods away. It waits while the treasury is short or frozen and adds a profitable building only when your queue is empty. Your own orders still go through."><input type="checkbox" data-wbuild${on ? ' checked' : ''}> Auto-build: the works desk queues construction</label>`;
 }
 
 /** banHtml(q, view) -> debug toggle: ban private construction in every nation (set_private_ban); sites under way finish. */
@@ -481,6 +487,13 @@ function change(e) {
   if (ban) {
     view.pend = { ...view.pend, privateBan: ban.checked };
     ctx.send({ kind: 'set_private_ban', args: { on: ban.checked } });
+    paint();
+    return;
+  }
+  const ab = e.target.closest?.('[data-wbuild]');
+  if (ab) {
+    view.pend = { ...view.pend, autoBuild: ab.checked };
+    ctx.send({ kind: 'set_auto_build', args: { on: ab.checked } });
     paint();
     return;
   }
