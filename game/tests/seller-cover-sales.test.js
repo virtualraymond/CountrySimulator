@@ -8,6 +8,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import { shelfPrice, coverOf, etaOf, OUTPUT_WINDOW } from '../core/market/clearing.js';
 import { noteSold } from '../core/production.js';
 import { HOLDER } from '../core/money.js';
+import { TRADE } from '../core/trade/traders.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables: AUR } = await loadTables(SRC);
@@ -74,5 +75,6 @@ test('a flooded trader asks below its landed cost, sells off, and its imports st
   assert.ok(tr.held[K] < heldAt, 'the shelf did not shrink');
   const live = tr.routes.filter((x) => x.nation === r.nation && x.dst === r.dst && x.good === r.good && x.src >= 0);   // overseas routes shrink a quarter a week (above)
   const flowNow = live.reduce((t, x) => t + (x.flow > 0 ? x.flow : 0), 0);
-  assert.ok(flowNow < 0.05 * Math.max(flow0, r.avg), `imports kept coming: flow ${flowNow} (was ${flow0})`);
+  // a losing route shrinks by a quarter a week (markets s.4.3): after the 8 weeks at most (1 - SHRINK)^8 of its flow is left
+  assert.ok(flowNow <= Math.pow(1 - TRADE.SHRINK, 8) * Math.max(flow0, r.avg) + 1e-9, `imports kept coming: flow ${flowNow} (was ${flow0})`);
 });

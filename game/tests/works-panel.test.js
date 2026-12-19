@@ -147,8 +147,9 @@ test('Returns shows actual private choices without play logging and keeps the de
   assert.equal(read().returns.preview, true);
   assert.equal(hashWorld(sim.world), before);
   assert.match(worksHtml({ tables }, worksQueue(sim, me)), /data-wview="returns"/);
-  for (let i = 0; i < 4; i++) runWeek(sim);
-  const q = read(), picks = q.returns.ranking.filter(x => x.selected);
+  // private investors choose at a month end; run until the first choice, within the first quarter
+  let q = read(), picks = [];
+  for (let i = 0; i < 13 && !picks.length; i++) { runWeek(sim); q = read(); picks = q.returns.ranking.filter(x => x.selected); }
   assert.ok(picks.length);
   const html = worksHtml({ tables }, q, { returns: true, returnFilter: 'picked' });
   assert.match(html, /Chosen #1/);

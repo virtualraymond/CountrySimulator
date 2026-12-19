@@ -241,7 +241,7 @@ function bestDest(S, s, P, Pd, pHome, mcOk, mcCh, oCol) {
 const destKey = (S, e) => (e.kind === 'move' ? e.t : S + e.r);
 
 /**
- * run(ctx, exits, mf, date): memoryless monthly out-limit per state (R_W x weeks in the month x N_s x LAW_OUT[movement
+ * run(ctx, exits, mf, date): memoryless monthly out-limit and in-limit per state (R_W x weeks in the month x N_s x LAW_OUT[movement
  * law]; over -> every exit of s scaled by one factor; reason 'cap' on change), then the moves in dense order (state,
  * profession, destination). Internal ties += movers. Writes the migrate reasons.
  */
@@ -263,12 +263,25 @@ export function run(ctx, exits, mf, date) {
       Pp.outNoted[s] = now ? scale[s] : 1;
     }
   }
+  // in-limit (Victoria 3 caps moves "from or to a state" a week, and takes 5% of the target's unemployed off what may move in):
+  // the movers of every state pick their destination on the same month's prospects, so without it they all went to the one
+  // best state and sat there jobless (4,400 of 4,900 Laborers in one state of the settled start)
+  // V3's base is the same for every state (an empty state still fills): here R_W x the mean state's people a week
+  const inn = new Float64Array(S), sIn = new Float64Array(S).fill(1);
+  for (const e of exits) if (e.kind === 'move') inn[e.t] += (e.take[0] + e.take[1] + e.take[2]) * scale[e.s];
+  let meanN = 0;
+  for (let t = 0; t < S; t++) meanN += stateN(world, t) / S;
+  for (let t = 0; t < S; t++) {
+    if (!(inn[t] > 0)) continue;
+    const capIn = (mf * 52 / 12) * Math.max(0, POP.R_W * meanN - POP.U_IN * (world.households.jobless?.[t] ?? 0));
+    sIn[t] = Math.min(1, capIn / inn[t]);
+  }
   exits.sort((a, b) => a.s - b.s || a.p - b.p || destKey(S, a) - destKey(S, b) || (a.q ?? 0) - (b.q ?? 0));
   const done = new Float64Array(S);
   const flow = new Float64Array(S * (S + R)), info = new Array(S * (S + R));
   for (let s = 0; s < S; s++) for (let t = 0; t < S; t++) Pp.ties[s * S + t] -= Pp.ties[s * S + t] * mf / POP.DECAY_ABROAD;
   for (const e of exits) {
-    const f = scale[e.s];
+    const f = scale[e.s] * (e.kind === 'move' ? sIn[e.t] : 1);
     const take = e.take.map((v) => v * f);
     let m = 0;
     if (e.kind === 'move') {

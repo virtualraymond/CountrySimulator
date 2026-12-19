@@ -37,6 +37,9 @@ export const POP = Object.freeze({
   CHAIN: 0.5, CHAIN_SHARE: 0.05,
   // memoryless monthly move-out limit (V3WAY s.2): out_max = R_W x weeks in the month x N x LAW_OUT[movement law step]
   R_W: 0.0023, LAW_OUT: Object.freeze([0.25, 0.5, 1]),
+  // the same limit on moving in (V3 MIGRATION_MAX_PER_STATE_BASE: "from or to a state"), less U_IN x the state's unemployed
+  // a week (V3 MIGRATION_MAX_PER_STATE_UNEMPLOYMENT_TARGET_FRACTION = 0.05)
+  U_IN: 0.05,
   LEG_ROAD: 1, LEG_RAIL: 0.25, LEG_WATER: 0.5,
   // R8: Migration law factor: Closed Borders, Migration Controls, No Migration Controls
   IMM_LAW: Object.freeze([0.1, 0.6, 1.0]),
