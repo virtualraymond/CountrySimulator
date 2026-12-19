@@ -5,8 +5,8 @@
 // 0. Retired types and goods (design/buildings-construction.md, brickworks removed 18 Dec 2026; design/goods-needs.md, Victoria 3
 //    goods 18 Dec 2026): a type in MERGED becomes levels of its successor in the same state (levels, staff, cash and loan
 //    added; potato farms are farms). Any other start building whose type the tables no longer have is removed: its workers go
-//    back to the pool (jobless in their group), its cash pays down its loan and the rest of the loan is written off (a removed
-//    building with more cash than loan stops the refit: that needs an owner rule first). A retired good (era 'retired' in
+//    back to the pool (jobless in their group), its cash pays down its loan and the rest of the loan is written off (cash beyond
+//    the loan is lost with the building). A retired good (era 'retired' in
 //    goods.json) leaves every start stock: buildings' held goods, markets, routes and lots in transit.
 // 1. Methods (design/production-methods-tech.md "Start techs"): every start building runs the best method its nation
 //    knows at the start (tools/start-methods.js). Its employed are kept per profession up to the new method's jobs; the
@@ -50,7 +50,7 @@ for (const r of start0.filter((x) => MERGED[x.type])) {
 }
 start0 = start0.filter((r) => !r.merged);
 const gone = start0.filter((r) => !tables.buildings.index.has(r.type));
-if (gone.some((r) => (r.cash ?? 0) > (r.loan ?? 0))) throw new Error(`start-refit: removed buildings hold more cash than loan: ${gone.filter((r) => r.cash > (r.loan ?? 0)).map((r) => r.id).join(' ')}`);
+const lost = gone.reduce((a, r) => a + Math.max(0, (r.cash ?? 0) - (r.loan ?? 0)), 0);   // cash beyond the loan closes with the building
 const goodOf = (id) => id.slice(id.lastIndexOf(':') + 1).split('|')[0];
 const startMarkets = tables.startMarkets.rows.filter((r) => !RETIRED.has(goodOf(r.id)));
 const startFlows = tables.startFlows.rows.filter((r) => !RETIRED.has(goodOf(r.id)));
@@ -59,7 +59,7 @@ const kept = start0.filter((r) => tables.buildings.index.has(r.type)).map((r) =>
   if (!r.held || !Object.keys(r.held).some((g) => RETIRED.has(g))) return r;
   return { ...r, held: Object.fromEntries(Object.entries(r.held).filter(([g]) => !RETIRED.has(g))) };
 });
-console.log(`start-refit: merged ${tables.startBuildings.rows.length - start0.length} (${Object.keys(MERGED).join(', ')}); cash ${gone.reduce((a, r) => a + (r.cash ?? 0), 0).toFixed(0)} repays loans, ${gone.reduce((a, r) => a + (r.loan ?? 0) - (r.cash ?? 0), 0).toFixed(0)} written off`);
+console.log(`start-refit: merged ${tables.startBuildings.rows.length - start0.length} (${Object.keys(MERGED).join(', ')}); cash ${gone.reduce((a, r) => a + (r.cash ?? 0), 0).toFixed(0)} repays loans, ${gone.reduce((a, r) => a + (r.loan ?? 0) - (r.cash ?? 0), 0).toFixed(0)} written off, ${lost.toFixed(0)} cash lost`);
 console.log(`start-refit: removed ${gone.length} buildings of retired types (${[...new Set(gone.map((r) => r.type))].join(', ') || 'none'}; ${gone.reduce((a, r) => a + (r.emp ?? []).reduce((x, y) => x + y, 0), 0).toFixed(0)} workers to the pool); retired goods ${[...RETIRED].join(', ') || 'none'}: ${tables.startMarkets.rows.length - startMarkets.length} market, ${tables.startFlows.rows.length - startFlows.length} route and ${tables.startLots.rows.length - startLots.length} lot rows dropped`);
 
 // ---- 1. methods
