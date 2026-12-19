@@ -12,6 +12,7 @@ import { kvHtml, cardHtml, actButton, pvSlot, noteHtml, numInput, statusHtml, op
 import { unrealizedSection } from './states.js';
 import { money as fmtMoney, pct as fmtPct } from '../../kit/fmt.js';
 import { treemap } from '../../kit/treemap.js';
+import { weekBalance } from '../weekbal.js';
 
 export const id = 'budget';
 export const name = 'Overview';   // Victoria 3's first Budget tab
@@ -145,15 +146,15 @@ export function avg4(ser, week, now) {
   return s / 4;
 }
 
-export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint = 0 }) {
+export function budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint = 0, tLevy = 0 }) {
   if (tTax == null || tSpend == null) return '';
-  const week1 = tTax + tMint - tSpend;   // minting is income (this week's, steady week to week)
+  const week1 = weekBalance({ tax: tTax, levy: tLevy, mint: tMint, spend: tSpend }).bal;   // this week's balance, as the topbar, the head plate and the balance explain
   // night 3: land and profit tax come at the month end, so a single week swings: week 26 read "Surplus £6.42 a week"
-  // and week 25 "Deficit £0.93". The headline is the last 4 weeks' mean (one month end), this week beside it.
+  // and week 25 "Deficit £0.93". The headline is this week's figure (as everywhere); the last 4 weeks' mean (one month end) is named beside it.
   const taxSer = m.get(`series:taxWeek:${m.me}`), spSer = m.get(`series:spendWeek:${m.me}`);
   const wk = m.week ?? m.snap?.week, t4 = avg4(taxSer, wk, tTax), s4 = avg4(spSer, wk, tSpend);
-  const avg = t4 != null && s4 != null, bal = avg ? t4 + tMint - s4 : week1;
-  const thisWeek = avg && Math.abs(week1 - bal) > 0.005 ? ` (4-week average; this week ${week1 >= 0 ? '+' : '−'}${fmtMoney(Math.abs(week1))})` : '';   // plain text: adviceHtml escapes the title
+  const avg = t4 != null && s4 != null, bal = week1, mean4 = avg ? weekBalance({ tax: t4, levy: tLevy, mint: tMint, spend: s4 }).bal : null;
+  const thisWeek = avg && Math.abs(week1 - mean4) > 0.005 ? ` (4-week average ${mean4 >= 0 ? '+' : '−'}${fmtMoney(Math.abs(mean4))})` : '';   // plain text: adviceHtml escapes the title
   const taxCh = changes(taxSer, TAX_SLOTS), spCh = changes(spSer, LINES);
   const why = [];
   const moves = [...taxCh.map((x) => ({ ...x, side: 'tax' })), ...spCh.map((x) => ({ ...x, side: 'spend' }))]
@@ -207,18 +208,18 @@ export function taxLockHtml(m, k) {
   return `${lockChip(`needs ${name}`)} ${openBtn('techtree', { tech: tid }, 'Open Technology', 'rp')}`;
 }
 
-/** balanceOf(m) -> the weekly balance for the head plate: { bal, html, title }. The 4-week mean when the series is held, else this week. */
+/** balanceOf(m) -> the weekly balance for the head plate: { bal, html, title }. This week's, the figure of the topbar and the balance explain. */
 export function balanceOf(m) {
   const taxes = m.row('taxWeek', m.me, TAX_SLOTS.length), spend = m.row('spendWeek', m.me, LINES.length);
   if (!taxes || !spend) return { bal: null, html: notYet(), v3: notYet(), title: 'Weekly balance: taxes and minting in, spending out' };
-  const sum = (r) => r.reduce((s, x) => s + x, 0), tMint = m.v('mintWeek') ?? 0;
-  const tTax = sum(taxes), tSpend = sum(spend), week1 = tTax + tMint - tSpend;
+  const sum = (r) => r.reduce((s, x) => s + x, 0), tMint = m.v('mintWeek') ?? 0, tLevy = m.v('levyWeek') ?? 0;
+  const tTax = sum(taxes), tSpend = sum(spend), week1 = weekBalance({ tax: tTax, levy: tLevy, mint: tMint, spend: tSpend }).bal;
   const wk = m.week ?? m.snap?.week, t4 = avg4(m.get(`series:taxWeek:${m.me}`), wk, tTax), s4 = avg4(m.get(`series:spendWeek:${m.me}`), wk, tSpend);
-  const bal = t4 != null && s4 != null ? t4 + tMint - s4 : week1;
+  const bal = week1, mean4 = t4 != null && s4 != null ? weekBalance({ tax: t4, levy: tLevy, mint: tMint, spend: s4 }).bal : null;
   const k = bal > 0.005 ? 'pos' : bal < -0.005 ? 'neg' : 'neutral', sign = bal > 0.005 ? '▲' : bal < -0.005 ? '▼' : '±';
   const word = k === 'pos' ? 'surplus' : k === 'neg' ? 'deficit' : 'balanced';
   const text = `${bal > 0.005 ? '+' : bal < -0.005 ? '−' : ''}${fmtMoney(Math.abs(bal))}`;
-  return { bal, week1, v3: v3Money(bal, 1, { explain: `balance:${m.meId}` }), title: `${word}: taxes and minting in, spending out. ${t4 != null ? `Mean of the last 4 weeks (this week ${week1 >= 0 ? '+' : '−'}${fmtMoney(Math.abs(week1))}).` : 'This week.'}`,
+  return { bal, week1, v3: v3Money(bal, 1, { explain: `balance:${m.meId}` }), title: `${word}: taxes, duties and fees, and minting in, spending out, this week.${mean4 != null ? ` 4-week average ${mean4 >= 0 ? '+' : '−'}${fmtMoney(Math.abs(mean4))}.` : ''}`,
     html: `<span class="tn tn-${k} ex" data-explain="balance:${esc(m.meId)}" tabindex="0"><b class="ar">${sign}</b>${esc(text)}</span><small>a week · ${word}</small>` };
 }
 /** headWants(m) -> the two series the head plate's 4-week balance reads (every tab). */
@@ -288,13 +289,15 @@ export function taxControlsHtml(m, taxes) {
     const lim = `<div class="dl"><span class="k">${head ? 'A head a year, highest' : 'Highest rate'}</span>${esc(head ? fmtMoney(hi) : fmtPct(hi))}</div>`;
     return v3Row({ key: `tax:${k}`, name: esc(label), sub: on[t] ? (TAX_SUB[k]?.(r) ?? '') : (locked ? 'Locked' : 'Not collected'), mid: on[t] ? coins : offMid, val, title, pv: pvSlot(`tax-${k}`), detail: fine + lim + sw });
   });
+  const tLevy = m.v('levyWeek') ?? 0;
+  if (tLevy > 0 || taxes) rows.push(v3Row({ key: 'tax:levies', name: 'Stamp duties and licence fees', val: v3Money(tLevy, 1), title: 'Collected this week: share and building stamp duties (set below) and licence fees on buildings' }));
   if (tMint > 0 || taxes) rows.push(v3Row({ key: 'tax:mint', name: 'Minting', val: v3Money(tMint, 1, { explain: `mint:${m.meId}` }), title: 'Coin minted this week counts as income' }));
   return rows.join('');
 }
 
 /** revenueSection(m, taxes, tIn) -> National Revenue: the header band with the week's income, then a line per tax. */
 export function revenueSection(m, taxes, tIn) {
-  return cardHtml('National Revenue', 'tax', taxControlsHtml(m, taxes) + stampRows(m), 'v3b', { key: 'Revenue', anchor: 'taxes', total: tIn == null ? '' : v3Money(tIn, 1, { explain: `balance:${m.meId}` }) });
+  return cardHtml('National Revenue', 'tax', taxControlsHtml(m, taxes) + stampRows(m), 'v3b', { key: 'Revenue', anchor: 'taxes', total: tIn == null ? '' : v3Money(tIn, 1, { explain: `revenue:${m.meId}` }) });
 }
 
 /**
@@ -368,7 +371,7 @@ export function spendControlsHtml(m, spend, funding = null) {
 }
 
 export function expensesSection(m, spend, tSpend, funding) {
-  return cardHtml('National Expenses', 'coin', spendControlsHtml(m, spend, funding), 'v3b', { key: 'Expenses', anchor: 'spending', total: tSpend == null ? '' : v3Money(tSpend, -1, { explain: `balance:${m.meId}` }) });
+  return cardHtml('National Expenses', 'coin', spendControlsHtml(m, spend, funding), 'v3b', { key: 'Expenses', anchor: 'spending', total: tSpend == null ? '' : v3Money(tSpend, -1, { explain: `outgo:${m.meId}` }) });
 }
 
 /**
@@ -463,10 +466,11 @@ export function html(m) {
   const spend = m.row('spendWeek', me, LINES.length);
   const sum = (r) => (r ? r.reduce((s, x) => s + x, 0) : null);
   const tMint = m.v('mintWeek') ?? 0;   // minting this week: income beside the taxes
-  const tTax = sum(taxes), tSpend = sum(spend), tIn = tTax == null ? null : tTax + tMint;
+  const tLevy = m.v('levyWeek') ?? 0;   // stamp duties and licence fees: revenue beside the taxes (revenueYear counts them)
+  const tTax = sum(taxes), tSpend = sum(spend), tIn = tTax == null ? null : weekBalance({ tax: tTax, levy: tLevy, mint: tMint }).income;
   const cb = cashBand(m.v('treasury'), tSpend, factorOf(m).f);
   // ours: V3 shows the balance only; a deficit or a short treasury gets one line with its levers
-  const adv = budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint });
+  const adv = budgetAdvice(m, { tTax, tSpend, cb, taxes, spend, tMint, tLevy });
   const funding = m.get('stateWorks');
   return (/adv-(neg|warn)/.test(adv) ? adv : '')
     + revenueSection(m, taxes, tIn)

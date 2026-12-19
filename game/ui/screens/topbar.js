@@ -16,6 +16,7 @@ import { tone } from '../kit/tone.js';
 import { cashBand, spanText } from './money/budget.js';
 import { bindingChipHtml, PEAS_CSS } from '../kit/peasants.js';
 import { campaignOf, lawModel } from './laws.js';
+import { weekBalance, weekFigures } from './weekbal.js';
 import { enactCard, enactCardHtml, ENACT_CARD_CSS } from './enactcard.js';
 
 export const id = 'topbar';
@@ -49,19 +50,9 @@ export function topbarModel(get, { me = 0, meId = null, ids = {}, stateNation = 
   const nid = meId ?? ids.nations?.[me] ?? String(me);
   const own = stateNation.map((n, s) => (n === me ? s : -1)).filter((s) => s >= 0);
   const m = { nid };
-  // night 3: the weekly balance is this week's budget (taxes in − spending out), the number its explain (balance:<n>)
-  // adds up to and the Budget tab shows. It was the change in cash (−£5.47 against an explain and Budget of −£0.87 at
-  // week 20: debt repaid and other cash moves are not on the budget). The cash change stays the fallback.
-  const twk = get('taxWeek'), swk = get('spendWeek'), nTr = get('treasury')?.length ?? 0;
-  let budgetWeek = null;
-  if (twk && swk && nTr > 0 && twk.length % nTr === 0 && swk.length % nTr === 0) {
-    const kt = twk.length / nTr, ks = swk.length / nTr;
-    let s = 0;
-    for (let i = 0; i < kt; i++) s += twk[me * kt + i] || 0;
-    for (let i = 0; i < ks; i++) s -= swk[me * ks + i] || 0;
-    s += at(get('mintWeek'), me) || 0;   // minting is income on the balance too
-    budgetWeek = s;
-  }
+  // The weekly balance is this week's budget: taxes, stamp duties and licence fees, and minting in, spending out. One formula
+  // (weekbal.js) shared with the Budget, the Money head plate and the balance:<n> explain. The cash change stays the fallback.
+  const wf = weekFigures(get, me), budgetWeek = wf ? weekBalance(wf).bal : null;
   m.treasury = { cash: at(get('treasury'), me), week: budgetWeek ?? treasuryWeek };
   const sw = get('spendWeek'), nNat = get('treasury')?.length ?? 0;   // bible s.2: weeks of spending held (cash band)
   if (sw && nNat > 0) { const nL = Math.round(sw.length / nNat); let t = 0; for (let l = 0; l < nL; l++) t += sw[me * nL + l] || 0; m.treasury.spend = t; }

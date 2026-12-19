@@ -2,7 +2,9 @@
 // with the treasury desk's cash band (P7 s.4.1). Read-only: numbers from world.flows.taxWeek / spendWeek, world.fiscal
 // and exported helpers (fiscal effNation / capOf / avgU / liveCrews, ai spendS / dialsOf / cashBand / bandState).
 //
-//   balance:<n>            taxes and minting in − spending out this week (exact ledger by tax slot, minting and budget line)
+//   balance:<n>            taxes, stamp duties and licence fees, and minting in − spending out this week (exact ledger by tax slot, levy, minting and budget line)
+//   revenue:<n>            the Budget's National Revenue total: the same income lines of this week
+//   outgo:<n>              the Budget's National Expenses total: the same spending lines of this week
 //   mint:<n>               this week's minting: the larger of 500 a state and output a year ÷ 1,000 (V3 rule)
 //   cashband:<n>           the treasury against the cash band 13-26 weeks of spending × the archetype factor
 //   taxrate:<n>:<tax>      tax paid this week (head, land, duty, profit, income) with its rate and collection
@@ -51,6 +53,8 @@ function balance(env, args, id) {
     if (x !== 0) parts.push(line(`tax_${SLOT_IDS[k]}`, TAX_LABEL[SLOT_IDS[k]], k === N_TAX ? 'trade' : 'tax', x,
       k < N_TAX ? { link: `taxrate:${nid(t, n)}:${SLOT_IDS[k]}` } : {}));
   }
+  const levy = w.flows.levyWeek?.[n] ?? 0;
+  if (levy !== 0) { v += levy; parts.push(line('levies', 'Stamp duties and licence fees', 'scroll', levy)); }
   const mint = w.flows.mintWeek?.[n] ?? 0;
   if (mint !== 0) { v += mint; parts.push(line('mint', 'Minting', 'coin', mint, { link: `mint:${nid(t, n)}` })); }
   for (let l = 0; l < N_LINE; l++) {
@@ -187,4 +191,35 @@ function mint(env, args, id) {
     links: [`balance:${nid(t, n)}`] };
 }
 
-export const EXPLAIN = { balance, cashband, taxrate, spend, works, mint };
+/** revenue:n -> the Budget's National Revenue total: taxes by slot, stamp duties and licence fees, minting (this week). */
+function revenue(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needFiscal(w);
+  const tw = w.flows.taxWeek, parts = [];
+  let v = 0;
+  for (let k = 0; k < N_TAX_SLOTS; k++) {
+    const x = tw[n * N_TAX_SLOTS + k]; v += x;
+    if (x !== 0) parts.push(line(`tax_${SLOT_IDS[k]}`, TAX_LABEL[SLOT_IDS[k]], k === N_TAX ? 'trade' : 'tax', x, k < N_TAX ? { link: `taxrate:${nid(t, n)}:${SLOT_IDS[k]}` } : {}));
+  }
+  const levy = w.flows.levyWeek?.[n] ?? 0, mint = w.flows.mintWeek?.[n] ?? 0;
+  if (levy !== 0) { v += levy; parts.push(line('levies', 'Stamp duties and licence fees', 'scroll', levy)); }
+  if (mint !== 0) { v += mint; parts.push(line('mint', 'Minting', 'coin', mint, { link: `mint:${nid(t, n)}` })); }
+  return { id, title: `Revenue this week: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'tax', unit: 'money', value: v, sum: true,
+    lines: ledger(v, parts, { key: 'other', label: 'Other', icon: 'info' }), links: [`balance:${nid(t, n)}`] };
+}
+
+/** outgo:n -> the Budget's National Expenses total: every budget line this week. */
+function outgo(env, args, id) {
+  const { sim } = env, w = sim.world, t = sim.tables, n = nationOf(t, args[0]);
+  needFiscal(w);
+  const sw = w.flows.spendWeek, parts = [];
+  let v = 0;
+  for (let l = 0; l < N_LINE; l++) {
+    const x = sw[n * N_LINE + l]; v += x;
+    if (x !== 0) parts.push(line(`spend_${LINE_IDS[l]}`, LINE_LABEL[LINE_IDS[l]], LINE_ICON[LINE_IDS[l]], x, { link: `spend:${nid(t, n)}:${LINE_IDS[l]}` }));
+  }
+  return { id, title: `Spending this week: ${t.nations.rows[n]?.name ?? nid(t, n)}`, icon: 'coin', unit: 'money', value: v, sum: true,
+    lines: ledger(v, parts, { key: 'other', label: 'Other', icon: 'info' }), links: [`balance:${nid(t, n)}`] };
+}
+
+export const EXPLAIN = { balance, cashband, taxrate, spend, works, mint, revenue, outgo };

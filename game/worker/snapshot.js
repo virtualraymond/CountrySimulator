@@ -510,6 +510,7 @@ function reserved(arrays, sim) {
   if (L?.openProd) { const a = f64(L.openProd.length); for (let i = 0; i < a.length; i++) a[i] = L.vacant ? L.vacant[i] : L.openProd[i] * (1 - (L.fillProd?.[i] ?? 1)); arrays.pOpen = a; }   // posts asked for and not filled (openProd = every post a building could hold)
   // P4 S
   put(arrays, 'jobless', copy(H?.jobless));
+  put(arrays, 'labour', copy(H?.labour));   // per state: the labour force the unemployment rate divides by (core/fiscal/budget.js unemp)
   if (w.markets.hhFill) {   // fed = heads-weighted households.foodFill (own plot + bought ÷ needed; what famine reads; P10 final check: was
   put(arrays, 'labour', copy(H?.labour));   // per state: the labour force the unemployment rate divides by (core/fiscal/budget.js unemp)
     // the market's markets.hhFill[s, staple], which left out plot food); explain fed:s gives the same number
@@ -577,6 +578,7 @@ function reserved(arrays, sim) {
   const F = w.flows;
   put(arrays, 'taxWeek', copy(F.taxWeek)); put(arrays, 'spendWeek', copy(F.spendWeek));
   put(arrays, 'mintWeek', copy(F.mintWeek));
+  put(arrays, 'levyWeek', copy(F.levyWeek));   // stamp duties and licence fees collected this week, per nation: revenue beside the taxes
   // Budget States tab (core/fiscal stateBook, bookSpend s): taxes paid, tax waste, uncollected and spending by state this week;
   // the collection rate and its tax-office points against the need points of the taxes on, by state
   put(arrays, 'taxState', copy(F.taxState)); put(arrays, 'wasteState', copy(F.wasteState)); put(arrays, 'owedState', copy(F.owedState));
