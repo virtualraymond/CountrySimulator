@@ -133,7 +133,7 @@ export function month(ctx, I, C, mf) {
       const c = M.prof[p];
       const pfe = pinOf(world, tables, 'fed', s, p);
       const fE = pfe !== undefined ? pfe : world.households.fE ? world.households.fE[g] : 1, hunger = starvation(fE + food);   // V3 starvation_penalty by food security
-      // standard of living in V3 points (hunger lowers it); a group with no spending level yet sits at V3's equilibrium SoL
+      // standard of living in V3 points (starvation is applied separately); a group with no spending level yet sits at V3's equilibrium SoL
       const ps = pinOf(world, tables, 'sol', s, p);
       const sol = ps !== undefined ? ps : (world.households.wl?.[g] > 0 ? solOf(world, g) : G.EQ_SOL);
       // per thousand a year: V3's monthly rate x 12,000

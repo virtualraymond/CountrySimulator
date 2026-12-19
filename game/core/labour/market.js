@@ -304,6 +304,9 @@ function carryStaff(world, LP, bd, lines, methodChanged) {
     pool.set(lines[l].p, left - E[l]);
   }
   for (const [p, x] of pool) if (x > 0) { noteFired(world, LP.nP, bd.state, p, x); bd.firedMonth = (bd.firedMonth ?? 0) + x; }
+  // A level may have opened since hiring. The new method's occupations
+  // and the capacity used to allocate them must describe the same instant.
+  bd.capStaff = cap;
   bd.emp = E;
 }
 

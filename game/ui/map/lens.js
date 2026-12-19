@@ -135,7 +135,7 @@ const LENS = {
     acts: (env) => (env.type ? [open('Plan it', 'crane', 'planner', { type: env.type })] : [open('Pick a building', 'building', 'building')]) },
   railways: { q: 'Your railway lines and the traffic they carry.', list: 'none',
     acts: () => [build('Build railway', 'railway'), open('Open Freight', 'wagon', 'freight')] },
-  living: { q: 'How well people live. Below Subsistence they starve and grow radical.', list: 'mine', sort: 'asc',
+  living: { q: 'How well people live. Falling below expectations can turn people radical. Check Food Security for starvation.', list: 'mine', sort: 'asc',
     acts: () => [open('Open Population', 'people', 'population')] },
   wages: { q: 'What this profession earns against the continent.', list: 'mine', sort: 'asc',
     acts: () => [open('Open Workforce', 'worker', 'workforce')] },

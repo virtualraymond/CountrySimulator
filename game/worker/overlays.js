@@ -462,7 +462,7 @@ function living(env, args) {
   const states = [];
   for (let s = 0; s < nS; s++) {
     let a = 0, h = 0;
-    for (let p = 0; p < nP; p++) { if (p0 >= 0 && p !== p0) continue; const hd = H.heads?.[s * nP + p] ?? 1; a += people.solOf(w, s * nP + p) * hd; h += hd; }   // V3WAY s.4: standard of living (hunger lowers it)
+    for (let p = 0; p < nP; p++) { if (p0 >= 0 && p !== p0) continue; const hd = H.heads?.[s * nP + p] ?? 1; a += people.solOf(w, s * nP + p) * hd; h += hd; }
     if (!(h > 0)) { states.push({ v: null, band: 'none', label: '—', mark: null }); continue; }
     const v = a / h, k = Math.max(0, Math.min(4, Math.floor(lamOfWl(v))));   // band = basket reached (V3 wealth 5 / 10 / 15 / 25)
     states.push({ v, band: `lv:${k}`, label: v, mark: v < BASKET_WL[0] ? 'warning' : null, foreign: w.states.nation[s] !== env.me });

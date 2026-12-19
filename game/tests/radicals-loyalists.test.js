@@ -47,6 +47,19 @@ test('a fall of 1 V3 point at low living standard radicalises 3% (peasants 1%); 
   near(d.P.rad[d.g], 0.03 / (1 + 9 * ((24 - 15) / 15)));
 });
 
+test('food security affects radicals through starvation, without a second living-standard shock', () => {
+  const t = setup('cottagers');
+  t.H.wl[t.g] = 10;
+  t.month();
+  t.H.fE[t.g] = 0.8;
+  t.month();
+  near(t.P.rad[t.g], 0);
+  t.H.fE[t.g] = 0.2;
+  t.month();
+  near(t.P.rad[t.g], hungerRule(0.2).rate);
+  near(t.P.gainR[t.s * SRC_R.length], 0);
+});
+
 test('below expected stops at the cap 0.075 x gap', () => {
   const t = setup();
   t.H.wl[t.g] = 20;
