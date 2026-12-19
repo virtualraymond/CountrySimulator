@@ -210,3 +210,40 @@ test('reform previews move the whole party without changing actual votes or the 
   assert.equal(sp.for+sp.against+sp.indiff,P.clout[k+1]);
   assert.equal(P.cabinet[n],2);
 });
+import {politicsOverview} from '../ui/screens/politics.js';
+import {staticOf} from '../worker/snapshot.js';
+import {legitimacyScore} from '../core/politics/elections.js';
+
+test('July 1869 Government tooltip totals 108 before the cap (displayed inputs only)',()=>{
+  const score=legitimacyScore({timed:20+1,head:30,clout:.525*120,incoherence:-(1+3+1+1)});
+  assert.deepEqual(score,{total:108,score:100});
+  assert.equal(legitimacyLevel(score.score).name,'Righteous');
+});
+
+test('Overview and Government explain the same five bands and local political membership',()=>{
+  const sim=simOf(), {world}=sim, P=world.politics, n=4;
+  P.cabinet[n]=3;
+  P.rad.fill(.2);
+  P.loy.fill(.1);
+  refreshGovernment(world,tables,n,false);
+  const snap=buildSnapshot(sim,{me:n}), st=staticOf(sim);
+  const members=snap.government.allegiance.filter(x=>x.people>0);
+  assert.ok(members.length>1);
+  for (const x of members) {
+    assert.ok(Math.abs(x.rad/x.people-.2)<1e-6);
+    assert.ok(Math.abs(x.loy/x.people-.1)<1e-6);
+  }
+  const overview=politicsOverview(tables,snap,st,n);
+  assert.match(overview,/Autocracy does not hold elections/);
+  assert.match(overview,/Political Movements/);
+  const b=legitimacyBreakdown(P,n);
+  assert.ok(b.conflicts.length);
+  for (const html of [overview,interestsHtml(interestModel(tables,snap,n,st),n)]) {
+    assert.equal(html.match(/data-band=/g).length,5);
+    assert.ok(html.includes('Why your score is '+b.score));
+    assert.ok(html.includes(b.conflicts[0].group));
+    assert.match(html,/Ideological incompatibility/);
+    assert.match(html,/10% from Monarchy/);
+    assert.match(html,/50% from Autocracy/);
+  }
+});

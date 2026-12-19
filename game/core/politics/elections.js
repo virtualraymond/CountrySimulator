@@ -173,11 +173,16 @@ export function refreshGovernment(world,tables,n,positions=true) {
   if (positions || !P.ideology[n]) {
     const info=lawInfo(tables);
     P.ideology[n]=info?.rowOf.map(rows=>rows.filter(i=>researched(world,tables,n,info.ids[i])).map(i=>({
-      weight:impact[info.rows[i].group] ?? 1, name:info.rows[i].name ?? info.ids[i],
+      weight:impact[info.rows[i].group] ?? 1, group:info.rows[i].groupName ?? info.rows[i].group, name:info.rows[i].name ?? info.ids[i],
       values:Array.from({length:NG},(_,g)=>stance(world,tables,n,g,i))
     }))).filter(rows=>rows.length) ?? [];
   }
   P.legitimacy[n]=legitimacy(P,n,P.cabinet[n]);
+}
+
+export function legitimacyScore(parts) {
+  const total=Object.values(parts).reduce((a,b)=>a+b,0);
+  return {total,score:Math.max(0,Math.min(100,Math.round(total)))};
 }
 
 const levels=[
@@ -201,7 +206,8 @@ export function legitimacyBreakdown(P,n,mask=P.cabinet[n]) {
   const allowed=1+(fr ? 1 : 0)+(kind===3 ? 1 : 0);
   const head=kind===3 ? strongest(P,n,mask) : P.headGroup?.[n] ?? -1;
   const bonus=(fr===0 ? 30 : 0)+(kind===1 ? 20 : kind===2 ? 10 : 0);
-  const conflicts=[], mult=1+[.5,.2,0][fr]+([0,.1,.2,0,0][kind] ?? 0);
+  const modifiers={power:[.5,.2,0][fr],government:[0,.1,.2,0,0][kind] ?? 0};
+  const conflicts=[], mult=1+modifiers.power+modifiers.government;
   if (members.length>1) for (const rows of P.ideology?.[n] ?? []) {
     let worst=0, law;
     for (const row of rows) {
@@ -213,11 +219,12 @@ export function legitimacyBreakdown(P,n,mask=P.cabinet[n]) {
       const clash=(high-low)*row.weight;
       if (clash>worst) { worst=clash; law=row; }
     }
-    if (worst) conflicts.push({law:law.name,points:worst*2.5*mult,weight:law.weight,mult,
+    if (worst) conflicts.push({law:law.name,group:law.group,points:worst*2.5*mult,weight:law.weight,mult,
       positions:members.map(([g,w])=>[g,(law.values[g]+law.values[w])/2])});
   }
+  const cloutWeight=[120,75,25][fr];
   const parts={
-    clout:power*[120,75,25][fr],
+    clout:power*cloutWeight,
     votes:votes*([0,65,110][fr]+(kind===2 ? 10 : kind===3 ? 20 : 0)),
     size:Math.min(0,20*(allowed-entities.length)),
     head:head>=0 && (mask & bit(head)) ? bonus : 0,
@@ -226,9 +233,9 @@ export function legitimacyBreakdown(P,n,mask=P.cabinet[n]) {
     imposition:P.impositionBonus?.[n] ?? 0,
     incoherence:conflicts.reduce((sum,x)=>sum-x.points,0),
   };
-  const total=Object.values(parts).reduce((a,b)=>a+b,0);
-  const score=Math.max(0,Math.min(100,Math.round(total)));
-  return {parts,total,score,level:legitimacyLevel(score),gain:legitimacyGain(score),
+  const {total,score}=legitimacyScore(parts);
+  return {parts,total,score,cloutWeight,level:legitimacyLevel(score),gain:legitimacyGain(score),
+    modifiers,
     next:levels.find(x=>x.threshold>score),conflicts,entities,allowed,power,votes,head,bonus};
 }
 export function legitimacyParts(P,n,mask) { return legitimacyBreakdown(P,n,mask).parts; }
