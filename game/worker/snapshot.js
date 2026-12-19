@@ -306,8 +306,8 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     }
     Object.assign(arrays, { conGov, conPriv });
   }
-  {   // GDP a week per state, as Victoria 3 (concept_gdp_desc: production at market price less the goods used as inputs) and outputYear: the State screen's GDP and its 52-week ring
-    const so = f64(nS); for (let i = 0; i < nB; i++) so[B[i].state] += bRevenue[i] - bInputs[i]; arrays.sOutput = so;
+  {   // UI rework s.10: output a week per state (sum of building sales): the State screen's GDP and its 52-week ring
+    const so = f64(nS); for (let i = 0; i < nB; i++) so[B[i].state] += bRevenue[i]; arrays.sOutput = so;
   }
   // P1-2: C axis
   put(arrays, 'used', copy(w.flows.used));
@@ -777,7 +777,7 @@ export function createListWatch() {
     next(sim) {
       const w = sim.world;
       const now = {
-        buildings: (() => { const sw = switchesOf(w); return w.buildings.map((b, i) => ({ id: b.id, type: b.type, state: b.state, method: techId(sim.tables, b.method), mix: b.method, ...(b.into != null ? { into: b.into } : {}), ...(subsidisedOf(w, w.states.nation[b.state], b) ? { sub: 1 } : {}), ...sw.get(i) })); })(),   // method = the technique (what the lists and goods screens group by); mix = the whole method id (core/pm.js)
+        buildings: (() => { const sw = switchesOf(w); return w.buildings.map((b, i) => ({ id: b.id, type: b.type, state: b.state, method: b.method, technique: techId(sim.tables, b.method), ...(b.into != null ? { into: b.into } : {}), ...(subsidisedOf(w, w.states.nation[b.state], b) ? { sub: 1 } : {}), ...sw.get(i) })); })(),   // method = the whole method id (core/pm.js methodRow reads it); technique = its technique, what the lists group by
         exceptions: w.trade?.exceptions ?? [],
         // per-good levels (core/trade/tariffs.js): import / export level (-3..+3) and the week the cooldown began, nation x good
         tariffs: w.nations.tariffImp ? { imp: Array.from(w.nations.tariffImp), exp: Array.from(w.nations.tariffExp),

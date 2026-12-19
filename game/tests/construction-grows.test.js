@@ -6,8 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek } from '../core/tick.js';
-import { worksConstruction, wantedConstruction, govRoom, notePoolIn, SECTOR } from '../core/ai/gaps.js';
-import { INVEST } from '../core/finance/investment.js';
+import { worksConstruction, wantedConstruction, govRoom, SECTOR } from '../core/ai/gaps.js';
 import { CONSTRUCTION, serviceOf } from '../core/finance/construction.js';
 import { capitalState } from '../core/ai/util.js';
 import { labourParams } from '../core/labour/params.js';
@@ -37,10 +36,9 @@ async function setup() {
   return { w, tables, n, own, perLevel, levels, setSv, cmds, ctx };
 }
 
-test('a huge site queue with a small pool and income: the sector stays at the money-sized target and grows when pool income grows', async () => {
+test('a huge site queue with a small pool and income: the sector stays at the money-sized target and grows when income grows', async () => {
   const { w, tables, n, own, perLevel, levels, setSv, cmds, ctx } = await setup();
-  w.invest.poolIn ??= new Float64Array(w.dims.nNations);
-  w.invest.poolIn[n] = 0; w.fiscal.taxAvg[n] = 0;   // no pool income, no taxes: minting is the only income
+  w.nations.ownersCash[n] = 0; w.fiscal.taxAvg[n] = 0;   // no pool income, no taxes: minting is the only income
   // a small sector: one level a state (the start sector is sized to the start's spending, above this test's target)
   for (const b of w.buildings) if (b.type === CONSTRUCTION && !b.closed && w.states.nation[b.state] === n) b.capacity = 1;
   // build each order at once where it was placed; the sites want 100x what the sector could make
@@ -62,14 +60,15 @@ test('a huge site queue with a small pool and income: the sector stays at the mo
   assert.ok(made1 >= SECTOR.EXCESSIVE * w1.want - 1e-9 && made1 < SECTOR.EXCESSIVE * w1.want + perLevel + 1e-9,
     `stops at 1.05 x wanted, not at the queue: made ${made1.toFixed(1)}, wanted ${w1.want.toFixed(1)}, queue ${(100 * made1).toFixed(0)}`);
   assert.ok(w1.terms.pool === 0, 'no pool term without pool income');
-  // more pool income (minting alone fills V3's 200 cap on government income): wanted rises and the sector grows to it
-  w.invest.poolIn[n] = w1.f * (SECTOR.POOL_FREE + 200 * SECTOR.POOL_PER);   // 200 V3 points' worth a week (f: our money a V3 pound)
+  // more government income: wanted rises and the sector grows to it
+  const K = w.services.base[own[0] * (w.services.band.length / w.dims.nStates) + serviceOf(tables)];   // our cost of a point
+  w.fiscal.taxAvg[n] = 50 * SECTOR.INCOME_PER * K / SECTOR.V3_CP_COST;   // 50 V3 income points' worth of taxes a week
   const w2 = wantedConstruction(ctx, n);
-  assert.ok(w2.want > w1.want + 199 * INVEST.V3_POINT, `pool income raises wanted: ${w1.want.toFixed(2)} -> ${w2.want.toFixed(2)}`);
+  assert.ok(w2.want > w1.want + 40, `income raises wanted: ${w1.want.toFixed(1)} -> ${w2.want.toFixed(1)}`);
   const L1 = levels();
   walk();
   const made2 = levels() * perLevel;
-  assert.ok(levels() > L1, 'the sector grew with pool income');
+  assert.ok(levels() > L1, 'the sector grew with income');
   assert.ok(made2 >= SECTOR.EXCESSIVE * w2.want - 1e-9 && made2 < SECTOR.EXCESSIVE * w2.want + perLevel + 1e-9, 'and stops at the new target');
 });
 
@@ -118,27 +117,4 @@ test('placement: a populous state with no sector first, then the capital; a stat
   cmds.length = 0;
   assert.equal(worksConstruction(ctx, n), true);
   assert.notEqual(tables.states.index.get(cmds.at(-1).args.state), cap, 'not the capital without workers');
-});
-
-test('units: V3 terms in our points, a V3 pound from the full bill a point, pool income from dividends less tax and draw', async () => {
-  const { w, tables, n, own, ctx } = await setup();
-  const P = INVEST.V3_POINT, x = wantedConstruction(ctx, n);
-  assert.ok(Math.abs(x.want - (x.terms.gdp + x.terms.pool + x.terms.income + x.terms.pop)) < 1e-9, 'want is the sum of its terms');
-  assert.ok(x.terms.gdp <= SECTOR.GDP_MAX * P + 1e-9, 'the GDP term is at most 10 V3 points, in our points');
-  // f: the sector's goods a point at base prices plus the mean site materials a point, x V3_POINT / 1,000
-  const K = w.services.base[own[0] * (w.services.band.length / w.dims.nStates) + serviceOf(tables)];
-  assert.ok(x.f > K * P / SECTOR.V3_CP_COST, 'site materials are in the bill');
-  // pool: 100 V3 points' worth of pool income past the free 7,500 -> 100 x V3_POINT of ours
-  w.invest.poolIn ??= new Float64Array(w.dims.nNations);
-  w.invest.poolIn[n] = x.f * (SECTOR.POOL_FREE + 100 * SECTOR.POOL_PER);
-  assert.ok(Math.abs(wantedConstruction(ctx, n).terms.pool - 100 * P) < 1e-6, 'pool term in our points');
-  // notePoolIn: dividends net of covers, less the owners' income tax and their net draw; averaged weekly
-  w.flows.payoutBase[n] = 1000; w.households.ownTax ??= new Float64Array(w.dims.nNations); w.households.ownTax[n] = 100;
-  w.flows.ownersOut ??= new Float64Array(w.dims.nNations); w.flows.ownersOut[n] = 300;
-  w.invest.poolIn = null;
-  notePoolIn(w);
-  assert.equal(w.invest.poolIn[n], 600, 'created at this week\'s inflow');
-  w.flows.payoutBase[n] = 600 + 13 * 100 + 400;   // next week 1,300 more kept
-  notePoolIn(w);
-  assert.ok(Math.abs(w.invest.poolIn[n] - 700) < 1e-9, 'moves 1/13 toward the week');
 });

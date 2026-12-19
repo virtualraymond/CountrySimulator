@@ -23,6 +23,7 @@ import { buildModel, nationField, borderField } from './painted.js';
 import { createGlobe } from './gl3d.js';
 import { linesCanvas, labelsCanvas, mountainsCanvas } from './layers.js';
 import { computeTerrain } from './terrain.js';
+import { methodRow } from '../../core/pm.js';
 
 export const id = 'map';
 
@@ -474,13 +475,12 @@ function computePins() {
   const gIds = C.store.static?.ids?.goods ?? [];
   const base = C.store.static?.goodsBase ?? [];
   const price = (g) => base[gIds.indexOf(g)] ?? (T.goods?.rows ?? []).find((r) => r.id === g)?.basePrice ?? 1;
-  const meth = new Map((T.methods?.rows ?? []).map((m) => [m.id, m]));
   const artOf = (g) => { const id = `g-${GOOD_ART[g] ?? g}`; return iconTier(id) !== 'missing' ? id : null; };
   const score = rows.map(() => new Map());
   for (const b of T.startBuildings?.rows ?? []) {
     const s = sIdx.get(b.state);
     if (s == null) continue;
-    for (const o of meth.get(b.method)?.outputs ?? []) {
+    for (const o of methodRow(T, b.type, b.method)?.outputs ?? []) {
       const id = artOf(o.good);
       if (id) score[s].set(id, (score[s].get(id) ?? 0) + o.qty * (b.levels ?? 1) * price(o.good));
     }

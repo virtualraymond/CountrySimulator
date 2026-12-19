@@ -633,7 +633,7 @@ test('night 3: needs:<state> is the people-weighted living standard, one line pe
   assert.match(explain({ sim, me: 0 }, 'needs:elelard:hands').title, /Laborers/);
 });
 
-test('night 3: output:<state> sums building value added (sales less inputs, V3 GDP) by type (bible s.4 Overview)', async () => {
+test('night 3: output:<state> sums building sales by type (bible s.4 Overview)', async () => {
   const { loadTables, DEFAULT_TABLES_URL } = await import('../data/load.js');
   const { createSim, runWeek } = await import('../core/tick.js');
   const { explain } = await import('../worker/explain/index.js');
@@ -642,7 +642,7 @@ test('night 3: output:<state> sums building value added (sales less inputs, V3 G
   runWeek(sim);
   const e = explain({ sim, me: 0 }, 'output:elelard');
   const s = tables.states.rows.findIndex((r) => r.id === 'elelard');
-  const want = sim.world.buildings.filter((b) => b.state === s).reduce((a, b) => a + (b.acct?.revenue ?? 0) - (b.acct?.inputs ?? 0), 0);
+  const want = sim.world.buildings.filter((b) => b.state === s).reduce((a, b) => a + (b.acct?.revenue ?? 0), 0);
   assert.ok(Math.abs(e.value - want) < 1e-9);
   assert.ok(Math.abs(e.lines.reduce((a, l) => a + l.sign * l.value, 0) - want) < 1e-9);
 });

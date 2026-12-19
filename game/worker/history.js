@@ -41,7 +41,7 @@ export const HISTORY_FIELDS = Object.freeze({
   ownersCash: 'N',   // Budget Assets: the Investment Pool's weekly change
   conGov: 'N', conPriv: 'N',   // construction paid a week by government and private sites (construction queue)
   // P4-P6 sparklines of the explain entries (p9-explain): absent before their phase -> NaN slots ('since' restarts)
-  sOutput: 'S',   // UI rework s.10: state GDP a week (building sales less inputs), the State panel's GDP chart
+  sOutput: 'S',   // UI rework s.10: state output a week (sum of building sales), the State panel's GDP chart
   jobless: 'S', fed: 'S', unrest: 'S', rpWeek: 'N', standing: 'N', farmShare: 'N',
   // Budget tab "what changed": taxes by kind (5 taxes + tariffs) and spending by line, per nation (index n x width + k)
   taxWeek: 'NT', spendWeek: 'NL',

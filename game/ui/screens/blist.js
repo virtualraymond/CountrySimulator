@@ -349,7 +349,7 @@ export function createList(kind) {
     const type = sites[0].type, tn = sites[0].typeName, known = knownOf(ctx.store, ctx.me);
     const opts = pmOptions(ctx.tables, type, group, known, sites.length === 1 ? sites[0].stateIdx : null);
     // gates between groups (a technique that needs a power step): each building switches to the legal mix that reaches it
-    const tgt = (s, id) => pmTarget(ctx.tables, s.mix, id, group, known, s.stateIdx);
+    const tgt = (s, id) => pmTarget(ctx.tables, s.methodId, id, group, known, s.stateIdx);
     const can = (s, id) => !tgt(s, id).lockText;
     for (const o of opts) if (o.open) {
       const ts = sites.filter((s) => s.pms?.find((x) => x.group === group)?.id !== o.id).map((s) => tgt(s, o.id));
@@ -460,7 +460,7 @@ export function createList(kind) {
           + `<p>${icon('info')}The state pays for its own buildings; private owners pay for theirs.</p>`,
         actions: [{ label: 'Switch method', icon: 'check', kind: 'info', disabled: !can.length, onClick: () => {
           const id = document.querySelector('.dlg #bulk-method')?.value ?? ms[0]?.id, m = ms.find((x) => x.id === id);
-          if (m) { const known = knownOf(ctx.store, ctx.me); for (const s of can) { const t = pmTarget(ctx.tables, s.mix, m.id, 'technique', known, s.stateIdx); if (!t.lockText && t.mix !== s.mix) ctx.send({ kind: 'set_method', args: { building: s.id, method: t.mix, methodName: m.name, buildingName: tn } }); } }
+          if (m) { const known = knownOf(ctx.store, ctx.me); for (const s of can) { const t = pmTarget(ctx.tables, s.methodId, m.id, 'technique', known, s.stateIdx); if (!t.lockText && t.mix !== s.methodId) ctx.send({ kind: 'set_method', args: { building: s.id, method: t.mix, methodName: m.name, buildingName: tn } }); } }
         } }, { label: 'Cancel', icon: 'cross' }] });
     }).catch(() => {});
   }

@@ -34,6 +34,7 @@ import { createList } from './blist.js';
 import { createPage } from './bpage.js';
 import { createNewPage, parseNew } from './bnew.js';
 import { pmsOf, knownOf } from './bmodel.js';
+import { methodRow } from '../../core/pm.js';
 import { pmPlates } from '../kit/buildrow.js';
 import { kHeads } from './topbar.js';   // night 3: staff units (1 su = 1,000 workers) said as heads
 
@@ -120,10 +121,10 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
     present.add(sec);
     const it = { i, id: b.id, type: b.type, state: b.state, sid: sids[b.state], stateName: stateName(tables, sids[b.state]),
       colour: st.nationColour?.[st.stateNation?.[b.state]] ?? null, levels: A.bLevels?.[i] || A.bBuilt?.[i], cap: A.bCap?.[i], profit: A.bProfit?.[i],
-      emp: A.bEmp?.[i], need: A.bNeed?.[i], cash: A.bCash?.[i], reserve: A.bReserve?.[i], method: b.method ?? null, run: A.bRun?.[i],
+      emp: A.bEmp?.[i], need: A.bNeed?.[i], cash: A.bCash?.[i], reserve: A.bReserve?.[i], method: b.method ?? null, technique: b.technique ?? null, run: A.bRun?.[i],
       closed: !!A.bClosed?.[i], mothballed: !!A.bMothballed?.[i], short: !!A.bShort?.[i], strike: !!A.bStrike?.[i], plot: !!b.plot || b.type === 'plots',
       isPublic: !!tables?.buildings?.rows?.find((r) => r.id === b.type)?.public,
-      pms: b.plot || b.type === 'plots' ? [] : pmsOf(tables, b.type, b.mix ?? b.method, known, b.state) };   // V3: one plate per method group, a dot for a newly opened method
+      pms: b.plot || b.type === 'plots' ? [] : pmsOf(tables, b.type, b.method, known, b.state) };   // V3: one plate per method group, a dot for a newly opened method
     if (sector !== 'all' && sec !== sector) return;
     if (status === 'losing' && !(ok(it.profit) && it.profit < 0)) return;
     if (status === 'idle' && !(ok(it.run) && it.run < 1 && (it.levels ?? 0) > 0)) return;
@@ -140,7 +141,7 @@ export function registryModel(store, tables, me, { state = null, sector = 'all',
     const all = methods.filter((m) => m.building === t.type).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     t.all = all.map((m) => ({ id: m.id, name: m.name ?? m.id, art: methodArt(m), pm: methodIcon(m), needs: m.needs ?? [], needsText: m.needsText ?? '', order: m.order }));
     const counts = new Map();
-    for (const x of t.items) if (x.method) counts.set(x.method, (counts.get(x.method) ?? 0) + 1);
+    for (const x of t.items) if (x.technique) counts.set(x.technique, (counts.get(x.technique) ?? 0) + 1);
     const pc = new Map();   // V3 type row: each production method in use with its count; a dot when any building has a newly opened one
     for (const x of t.items) for (const q of x.pms ?? []) { const k = `${q.group}|${q.id}`, c = pc.get(k) ?? { ...q, count: 0, fresh: [] }; c.count++; for (const f of q.fresh) if (!c.fresh.some((y) => y.id === f.id)) c.fresh.push(f); pc.set(k, c); }
     const G = ['technique', 'power', 'labour', 'secondary'];
@@ -187,7 +188,7 @@ export function holdBackHtml(tables, b, sid, d, A, i, short = null, mine = false
   for (const x of d.buse?.lines ?? []) {
     if (!/^fill_/.test(x.key) || !(x.value < 0.95)) continue;
     const good = String(x.icon ?? '').replace(/^g-/, '');
-    items.push(`<li>${icon(x.icon ?? 'crate', { size: 14 })}<span>Only <b>${esc(pct(x.value))}</b> of the ${esc(goodName(tables, good))} it needs arrives.</span>${go('market', { good }, `${goodName(tables, good)}: market and makers`, 'market')}</li>`);
+    items.push(`<li>${icon(x.icon ?? 'crate', { size: 14 })}<span>Only <b>${esc(pct(x.value))}</b> of the ${esc(goodName(tables, good))} it needs arrives${/\+75%/.test(x.label) ? ', and its price is at the ceiling (+75%), which halves throughput' : ''}.</span>${go('market', { good }, `${goodName(tables, good)}: market and makers`, 'market')}</li>`);
   }
   const emp = line(d.bstaff, 'employed'), need = line(d.bstaff, 'need');
   if (ok(emp) && ok(need) && need > 0 && emp / need < 0.9) {
@@ -332,7 +333,7 @@ export function itemRowHtml(t, it, { showState = true, known = null } = {}) {
   const segs = Math.max(1, Math.min(10, Math.ceil(ok(it.levels) ? it.levels : 1)));
   const fill = ok(it.emp) && ok(it.need) && it.need > 0 ? Math.max(0, Math.min(1, it.emp / it.need)) : ok(it.run) ? it.run : 0;
   const seg = Array.from({ length: segs }, (_, k) => `<i style="--f:${Math.max(0, Math.min(1, fill * segs - k)).toFixed(2)}"></i>`).join('');
-  const m = t.all?.find((q) => q.id === it.method);
+  const m = t.all?.find((q) => q.id === it.technique);
   const outs = m ? (m.art !== 'gear-run' ? `<span class="br-res">${icon(m.art, { size: 22, label: 'output' })}</span>` : '') : '';
   const owner = it.isPublic ? icon('treasury', { size: 16, label: 'owned by the state' }) : it.plot ? icon('plot', { size: 16, label: 'pops (subsistence farming)' }) : icon('ig', { size: 16, label: 'private owners' });
   const empTxt = ok(it.emp) && ok(it.need) ? `${kHeads(it.emp)} / ${kHeads(it.need)} workers` : it.plot ? 'worked by the families on them' : 'workers: —';   // night 3: plots hire no staff
@@ -404,7 +405,7 @@ export function supplyHtml(store, tables, me, i, mc = null) {
   // method card (recipe x capacity x yield) is used when it has come; the table row x levels built only until then.
   const card = mc?.cards?.find((c) => c.current) ?? null;
   const m = card ? { inputs: card.inputs.map((x) => ({ good: x.good, qty: x.qty })), outputs: card.outputs.map((x) => ({ good: x.good, qty: x.qty })) }
-    : tables?.methods?.rows?.find((x) => x.id === b.method);
+    : methodRow(tables, b.type, b.method);
   if (!m) return `<p class="na">${icon('info')}No production method recipe.</p>`;
   const ids = store.static.ids, goods = ids.goods ?? [], nG = goods.length, s = b.state, sid = ids.states[s];
   const levels = A.bLevels?.[i] > 0 ? A.bLevels[i] : ok(A.bBuilt?.[i]) ? A.bBuilt[i] : 1;
@@ -536,7 +537,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
   // A site plan does not imply a transfer of ownership.
   const model = registryModel(store, tables, me, { state: b.state });
   const t = model.sectors.flatMap((s) => s.types).find((x) => x.type === b.type) ?? { all: [], items: [] };
-  const it = t.items.find((x) => x.id === bid) ?? { method: b.method };
+  const it = t.items.find((x) => x.id === bid) ?? { method: b.method, technique: b.technique };
   const known = knownFn(store, me);
   const sid = store.static.ids.states[b.state];
   const context = ui.good ? marketLink(tables, ui.good, ui.role === 'input' ? 'Input ' : 'Output ') : '';
@@ -569,7 +570,7 @@ export function pageHtml(store, tables, me, i, d = {}, ui = {}) {
     held = goods.length ? goods.map(([g, q]) => marketLink(tables, g, '', q)).join(' ') : `<span>${icon('info')}nothing held</span>`;
   }
   const method = rec?.methods ? methodCardsHtml(rec.methods, tables, b, ui.pending)
-    : kv('gear-run', 'Now', `<span>${esc(t.all?.find((m) => m.id === b.method)?.name ?? b.method ?? 'standard')}</span>`);
+    : kv('gear-run', 'Now', `<span>${esc(t.all?.find((m) => m.id === b.technique)?.name ?? b.technique ?? 'standard')}</span>`);
   let loans = `<p class="na">${icon('timer')}loading…</p>`;
   if (rec) {
     loans = table({ sortId: 'bd-loans', cols: [{ key: 'k', sort: true, label: 'Loan', icon: 'bank' }, { key: 'p', sort: true, label: 'Owed', icon: 'coin', num: true }, { key: 'r', sort: true, label: 'Rate', icon: 'trend', num: true },

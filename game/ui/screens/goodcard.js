@@ -30,6 +30,7 @@ import { balanceBar } from '../kit/bar.js';
 import { iconTier } from '../kit/icons.js';
 import { priceCell, flagChip, comingChip, priceId, vsBase, baseGauge, stateLink, goodName, stateName } from '../kit/pricetip.js';
 import { uiScale } from '../kit/scale.js';
+import { methodRow } from '../../core/pm.js';
 import { worldShare, goodMarketRow, localRows, worldOrders, needsOf, typeRows, dutyOf } from './gmodel.js';
 
 // A policy cap can trigger rationing below the actual shortage threshold.
@@ -100,7 +101,6 @@ export function goodFacts(store, tables, me, gid) {
   const ids = store?.static?.ids ?? {}, A = store?.snap?.arrays ?? {};
   const goods = ids.goods ?? [], g = goods.indexOf(gid), nG = goods.length;
   const sn = store?.static?.stateNation ?? [];
-  const meth = new Map((tables?.methods?.rows ?? []).map((r) => [r.id, r]));
   const bName = (t) => (t === 'plots' ? 'Subsistence Farming' : tables?.buildings?.rows?.find((r) => r.id === t)?.name ?? t);
   const sold = new Map(), bought = new Map(), soldAt = [], boughtAt = [];
   const sIds = ids.states ?? [];
@@ -112,7 +112,7 @@ export function goodFacts(store, tables, me, gid) {
   };
   (store?.lists?.buildings ?? []).forEach((b, i) => {
     if (sn[b.state] !== me || !b.method) return;
-    const m = meth.get(b.method);
+    const m = methodRow(tables, b.type, b.method);
     if (!m?.outputs?.length) return;
     const out0 = m.outputs[0];
     const made = (A.bMade?.[i] || A.bSold?.[i] || 0);
@@ -200,7 +200,9 @@ export function goodGroups(store, tables, me, gid, facts, role) {
   const key = role === 'output' ? 'outputs' : 'inputs';
   const amounts = new Map((role === 'output' ? facts.soldAt : facts.boughtAt).map(b => [b.id, b.amount]));
   const groups = new Map();
-  for (const m of tables?.methods?.rows ?? []) {
+  // techniques, and the steps of other groups (a secondary's by-product: Luxury furniture), as gmodel usesRows lists them
+  const steps = (tables?.methodsteps?.rows ?? []).filter((r) => r.group !== 'alias' && r.delta).map((r) => ({ id: r.id, building: r.building, [key]: r.delta[key] }));
+  for (const m of [...(tables?.methods?.rows ?? []), ...steps]) {
     if (!m.building || !m[key]?.some(x => x.good === gid && x.qty > 0)) continue;
     const type = m.building;
     if (!groups.has(type)) {
@@ -214,7 +216,7 @@ export function goodGroups(store, tables, me, gid, facts, role) {
     if (!group || store.static.stateNation[b.state] !== me) continue;
     const sid = store.static.ids.states[b.state];
     const amount = amounts.get(b.id) ?? 0;
-    group.sites.push({ id: b.id, sid, state: stateLabel(tables, sid), amount, matches: group.methods.has(b.method) });
+    group.sites.push({ id: b.id, sid, state: stateLabel(tables, sid), amount, matches: !!methodRow(tables, b.type, b.method)?.[key]?.some((x) => x.good === gid && x.qty > 0) });
     group.amount += amount;
   }
   for (const g of groups.values()) g.sites.sort((a, b) => b.amount - a.amount || Number(b.matches) - Number(a.matches));

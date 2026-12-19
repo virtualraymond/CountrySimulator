@@ -34,7 +34,7 @@ export const RATIO_COLS = Object.freeze([
 ]);
 
 /** BALANCE_TITLE / balanceTip(revenue) -> the Balance cell's tooltip, with the revenue it comes from. */
-export const BALANCE_TITLE = 'Balance a week = revenue − inputs − wages, plus subsidies received, minus licence fees.';
+export const BALANCE_TITLE = 'Balance a week = revenue − inputs − wages.';
 export const balanceTip = (revenue) => `${BALANCE_TITLE}${ok(revenue) ? ` Revenue ${money(revenue)} a week.` : ''}`;
 
 const signed = (txt, v) => `<span class="rt ${v > 0 ? 'rt-up' : v < 0 ? 'rt-down' : 'rt-flat'}"><b class="ar">${v > 0 ? ARROW.up : v < 0 ? ARROW.down : ARROW.flat}</b>${esc(txt)}</span>`;

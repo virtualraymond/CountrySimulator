@@ -258,7 +258,7 @@ export function methodSlotsHtml(tables, site, rec, bars = '') {
   const ms = methodRows(tables, site.type);
   const wrap = (tiles, drop = '') => `<section class="bp-sec bp-pms"><div class="bp-pmrow"><div class="bp-slots">${tiles}</div>${bars}</div>${drop}</section>`;
   if (!ms.length) return bars ? wrap('') : '';
-  const active = ms.find((m) => m.id === site.methodId) ?? ms[0];
+  const active = ms.find((m) => m.id === site.techniqueId) ?? ms[0];
   const groups = rec?.methods?.groups ?? [];
   if (groups.some((g) => g.group !== 'technique')) return groupSlotsHtml(tables, site, rec, groups, wrap);   // TECH-REWORK s.2: one slot per group
   const cards = rec?.methods?.cards ?? [];

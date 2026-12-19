@@ -5,12 +5,10 @@
 
 import * as investment from '../finance/investment.js';
 import { runProgress } from './progress.js';
-import { notePoolIn } from '../ai/gaps.js';
 
 export function runInvestmentStage(ctx) {
   if (ctx.world.fin) {
     investment.recordProfits(ctx);                     // 1. (state, type) profit month cells and rings
-    notePoolIn(ctx.world);                             //    owners' pool income for investment (AI construction sector)
     investment.progress(ctx);                          // 2. sites: top-ups, draws, crews, materials, finish / abandon
     if (ctx.date.monthEnd) investment.plan(ctx);       // 3. owners' pools rank and start projects
     investment.updatePipeline(ctx);                    // 4. being built per state x good

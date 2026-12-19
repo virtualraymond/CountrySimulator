@@ -1,6 +1,6 @@
 // State panel model (UI rework step 9 and 10; docs/ledger/UI-REWORK.md s.9, s.10). Pure facts the State overview draws; no sim maths.
 //
-//   gdpYear(A, s)                     GDP a year of a state: GDP a week (building sales less inputs, snapshot sOutput) x 52, or null
+//   gdpYear(A, s)                     GDP a year of a state: output a week (sum of building sales, snapshot sOutput) x 52, or null
 //   popOf(A, s, nP)                   people of a state (thousands), or undefined
 //   professionItems(A, s, profs, names)  treemap items (heads by profession, biggest first), each linking to the Workforce screen
 //   infraUse(store, tables, s)        { used 0..1, levels, n } of the state's transport works (levels-weighted run), or null

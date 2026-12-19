@@ -426,7 +426,7 @@ function siteCard(t, it, { A, own, under, known, site }) {
   const fill = hasStaff ? Math.max(0, Math.min(1, emp / need)) : ok(it.run) ? it.run : 0;
   const perW = ok(it.profit) && ok(emp) && emp > 0 ? it.profit / (emp * 1000) : null;
   const inc = A.bRevenue?.[it.i], exp = ok(A.bWages?.[it.i]) ? (A.bWages[it.i] ?? 0) + (A.bInputs?.[it.i] ?? 0) : null;
-  const m = t.all?.find((q) => q.id === it.method);
+  const m = t.all?.find((q) => q.id === it.technique);
   const ms = site?.pms?.length ? pmPlates(site.pms, { size: 18, count: false })   // V3: one plate per method group
     : m ? `<span class="pms"><span class="pm" title="${esc(m.name)} (production method in use)">${icon(m.pm ?? m.art, { size: 18, label: m.name })}</span></span>` : '';
   const empTxt = hasStaff ? (emp >= need * 0.995 ? kHeads(emp) : `${kHeads(emp)} / ${kHeads(need)}`) : it.plot ? 'family plots' : '—';

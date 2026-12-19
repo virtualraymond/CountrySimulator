@@ -37,7 +37,7 @@ export function efficiency(sim, me) {
     const full = o.perCap * bd.built, open = o.perCap * Math.max(0, bd.capacity) * (bd.run ?? 1), f = bd.inFactor ?? 1;
     out.levels += bd.built; out.full += full; out.made += open * f; ranW += open; inW += open * f;
     const s = sw.get(b), mine = [];
-    out.sectors.push({ id: bd.id, state: tables.states.rows[bd.state].id, levels: bd.built, full, made: open * f, method: bd.mix ?? bd.method,
+    out.sectors.push({ id: bd.id, state: tables.states.rows[bd.state].id, levels: bd.built, full, made: open * f, method: bd.method,
       to: s?.to ?? null, got: s?.got ?? 0, shorts: mine });
     r.inputs.forEach((x, i) => {
       if (x.item.kind !== 'good' || !(x.perCap > 0)) return;

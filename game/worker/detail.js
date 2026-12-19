@@ -517,7 +517,7 @@ function employersOf(env, n, p) {
 function state(env, id) {
   const { sim } = env, w = sim.world, t = sim.tables, s = stateIdx(t, id), nG = w.dims.nGoods, m = w.markets;
   const buildings = [];
-  w.buildings.forEach((b, i) => { if (b.state === s) buildings.push({ index: i, id: b.id, type: b.type, method: techId(t, b.method), capacity: b.capacity,
+  w.buildings.forEach((b, i) => { if (b.state === s) buildings.push({ index: i, id: b.id, type: b.type, method: b.method, technique: techId(t, b.method), capacity: b.capacity,
     built: b.built, run: b.run, profit: b.acct.profit, closed: b.closed ? 1 : 0, mothballed: b.mothballed ? 1 : 0 }); });
   const sites = (w.sites ?? []).filter((x) => x.state === s && !x.done && !x.abandoned)
     .map((x) => ({ id: x.id, type: x.type, size: x.size, frac: x.crewWeeks > 0 ? x.workDone / x.crewWeeks : 1, weeks: x.weeks, stall: x.stall, retool: x.retool ? 1 : 0 }));

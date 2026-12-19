@@ -209,10 +209,10 @@ export const SECTION_AXES = {
 // other non-table axis: kept as saved).
 // null = restart from a new game's values when the tables change.
 export const KEY_AXES = {
-  'flows.treasuryOut': ['nations'], 'flows.ownersOut': ['nations'], 'flows.subsist': ['nations'], 'flows.pop': ['states'], 'households.share': [], 'households.incMult': [],
+  'flows.treasuryOut': ['nations'], 'flows.subsist': ['nations'], 'flows.pop': ['states'], 'households.share': [], 'households.incMult': [],
   'households.avail': ['states', 'goods'],
   'events.hold': [], 'events.last': [], 'events.stage': [], 'events.endHold': [], // per event card
-  'invest.unfunded': ['nations'], 'invest.unfundedCost': ['nations'], 'invest.poolIn': ['nations'],   // DEPEASANTING s.8: the unfunded queue per nation
+  'invest.unfunded': ['nations'], 'invest.unfundedCost': ['nations'],   // DEPEASANTING s.8: the unfunded queue per nation
   'labour.wp': [], 'labour.unemp': ['nations'], 'labour.emancWeek': ['nations'], 'labour.lrPrev': ['nations'],
   'pop.ties': ['states', 'states'], 'pop.arrived': ['nations'], 'pop.immNoted': ['nations'], 'pop.regionChol': [],
   'diplo.rel': ['nations', 'nations'], 'diplo.relTarget': ['nations', 'nations'], 'diplo.agree': ['nations', 'nations'],

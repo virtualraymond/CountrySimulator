@@ -16,7 +16,7 @@
 //   knownOf(store, me) -> (techId) => known by me | null (no research data)
 
 import { ok } from '../kit/fmt.js';
-import { techId, partsOf, stepsOf, idOf, needsRiver, hasRiver, replacePart, reachParts, ownGateText, gateText, composeRow } from '../../core/pm.js';
+import { techId, partsOf, stepsOf, idOf, needsRiver, hasRiver, replacePart, reachParts, ownGateText, gateText, methodRow } from '../../core/pm.js';
 import { iconTier } from '../kit/icons.js';
 import { ratiosOf, productivityOf } from '../kit/ratios.js';
 import { SECTORS, sectorOf } from './building.js';
@@ -60,7 +60,7 @@ export function methodIconId(m) {
   return 'gear-run';
 }
 
-/** currentMethod(tables, type, id) -> the method row in use (the type's first when none is named, as production.js recipeOf). */
+/** currentMethod(tables, type, id) -> the technique row in use (the type's first when none is named): its name and icon. What it makes is core/pm.js methodRow. */
 export const currentMethod = (tables, type, id) => { const ms = methodRows(tables, type), tid = techId(tables, id); return ms.find((m) => m.id === tid) ?? ms[0] ?? null; };   // id may be a mix of method groups (core/pm.js): its technique row is the card's face
 
 const PM_GROUPS = Object.freeze(['technique', 'power', 'labour', 'secondary']);
@@ -156,8 +156,8 @@ export function processOf(store, tables, i) {
   const A = store.snap?.arrays ?? {}, b = store.lists?.buildings?.[i];
   if (!b || b.plot || b.type === 'plots') return null;
   const nG = store.static?.ids?.goods?.length ?? 0, gids = store.static?.ids?.goods ?? [];
-  // the whole mix (b.mix; the lists' method is the technique alone), not the technique row: a farm on Horse teams eats grain
-  const m = composeRow(tables, b.mix ?? b.method) ?? currentMethod(tables, b.type, b.method);
+  // the whole mix (technique + power, labour, secondary steps), not the technique row alone: a farm on Horse teams eats grain
+  const m = methodRow(tables, b.type, b.method);
   if (!m || !nG) return null;
   const cap = A.bCap?.[i] ?? 0, run = ok(A.bRun?.[i]) ? A.bRun[i] : 1, s = b.state;
   const price = (g) => { const gi = gids.indexOf(g); return gi >= 0 ? (A.price?.[s * nG + gi] ?? 0) : 0; };
@@ -216,11 +216,10 @@ export function siteModel(store, tables, me, { state = null, any = false } = {})
       stateName: tables?.states?.rows?.find((r) => r.id === sids[b.state])?.name ?? sids[b.state],
       owner: { private: own === 0 ? 1 : 0, state: own === 1 ? 1 : 0, foreign: own === 2 ? 1 : 0 }, ownerKind: OWNER_KIND[own] ?? 'private',
       levels, cap: A.bMax?.[i] >= 0 ? A.bMax[i] : null, building: pending, methods: m ? [{ id: m.id, name: m.name, icon: methodIconId(m) }] : [],
-      mix: b.mix ?? b.method,
-      pms: withSwitch(pmsOf(tables, b.type, b.mix ?? b.method, known, b.state), b.to ? pmsOf(tables, b.type, b.to, null, b.state) : null, b.got),
+      pms: withSwitch(pmsOf(tables, b.type, b.method, known, b.state), b.to ? pmsOf(tables, b.type, b.to, null, b.state) : null, b.got),
       switching: b.to ? { to: b.to, got: b.got ?? 0 } : null,
       staff, cash: clamp01(A.bReserve?.[i]), profitWeek: profit, productivity: ratios.productivity, ratios, heads, revenue: rev, inputs: inp,
-      wages: A.bWages?.[i], buildCost, avgs, status: STATUS[statusId], statusId, methodId: m?.id ?? null,
+      wages: A.bWages?.[i], buildCost, avgs, status: STATUS[statusId], statusId, methodId: b.method ?? null, techniqueId: m?.id ?? null,
     });
   });
   return out;

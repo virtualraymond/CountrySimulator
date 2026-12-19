@@ -285,3 +285,16 @@ export const hasRiver = (tables, s) => !!tables.states?.rows?.[s]?.river;
 
 /** techId(tables, id) -> the technique (methods row id) a method id runs; the id itself when it names no known mix. */
 export const techId = (tables, id) => partsOf(tables, id)?.technique ?? id;
+
+/**
+ * methodRow(tables, type, id) -> the table-shaped recipe { id, building, inputs, outputs, staff } a building of `type` runs on
+ * method `id` (a building's `method` is always the whole mix: technique + power, labour and secondary steps): the composed mix,
+ * else that methods row, else the type's first method (as core/production.js recipeOf falls back). The one door for every
+ * screen and worker reply that asks what a building makes or uses: never look a building's method up in tables.methods.
+ */
+export function methodRow(tables, type, id) {
+  const rows = tables?.methods?.rows ?? [];
+  const mix = id != null && tables?.methods?.index ? composeRow(tables, id) : null;   // hand-made tables without the methods index: the row itself
+  return (id != null ? mix ?? rows.find((r) => r.id === id) : null)
+    ?? rows.filter((r) => r.building === type).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))[0] ?? null;
+}
