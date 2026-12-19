@@ -60,11 +60,12 @@ export function valueText(reply, st) {
 
 /** Bands that are marks or lines, not a step of the colour scale. */
 const SPECIAL = /^(none|ceiling|floor|arrow|sea|rail|below_cost|fail)$/;
+const STEP = /^(depth:|lv:|jl-|cheap$|low$|normal$|high$|dear$)/;
 
 /** ordered(reply): the bands are steps of one scale (one ramp, low to high). */
 export function ordered(reply) {
   const b = (reply?.legend ?? []).map((e) => String(e.band)).filter((x) => !SPECIAL.test(x));
-  return b.length >= 3 && b.every((x) => /^(depth:|lv:|jl-)/.test(x) || ['cheap', 'low', 'normal', 'high', 'dear'].includes(x));
+  return b.filter((x) => STEP.test(x)).length >= 3;
 }
 
 export function bandCounts(reply) {
@@ -195,7 +196,7 @@ export function keyHtml(reply, entries, nationColour = []) {
   const cnt = (b) => counts.get(b) ?? 0;
   const sw = (b) => `background:${esc(bandFill(b, nationColour))}`;
   if (ordered(reply)) {
-    const steps = entries.filter((e) => !SPECIAL.test(e.band));
+    const steps = entries.filter((e) => STEP.test(e.band));   // only the scale's own steps; a category (your states, no data) is a row below
     const rest = entries.filter((e) => !steps.includes(e));
     const ramp = `<div class="lc-ramp" role="list">${steps.map((e) => `<div class="lc-step${cnt(e.band) ? '' : ' zero'}" role="listitem" data-band="${esc(e.band)}" title="${esc(`${e.word}: ${cnt(e.band)} state${cnt(e.band) === 1 ? '' : 's'}`)}">`
       + `<i style="${sw(e.band)}">${cnt(e.band) || ''}</i>${stepWords(e.word)}</div>`).join('')}</div>`;

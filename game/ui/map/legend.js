@@ -10,7 +10,7 @@ import { esc } from '../kit/html.js';
 import { icon, iconTier } from '../kit/icons.js';
 import { bandFill } from './overlays.js';
 
-const NONE_WORD = { prices: 'no market (not made, not bought)', political: 'unowned', industry: 'no buildings', room: 'not your state', confidence: 'no nation' };
+const NONE_WORD = { prices: 'no market (not made, not bought)', political: 'unowned', relations: 'unclaimed lands', industry: 'no buildings', room: 'not your state', confidence: 'no nation' };
 
 /** iconOrGlyph(x) -> { icon } for an icon id the kit knows, else { glyph } (worker legends use ▲ ▼ · — as well). */
 function iconOrGlyph(x, fallback = 'info') {
