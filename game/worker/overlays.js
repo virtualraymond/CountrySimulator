@@ -516,7 +516,7 @@ function relations(env) {
   });
   return { id: 'relations', group: 'nation', compare: 'Relations of each state’s owner with you (−100 to +100)',
     legend: [{ band: 'lv:0', word: 'Hostile (below −40)', icon: 'warning' }, { band: 'lv:1', word: 'Cool', icon: '▼' }, { band: 'lv:2', word: 'Neutral', icon: '·' },
-      { band: 'lv:3', word: 'Cordial (30+)', icon: '▲' }, { band: 'lv:4', word: 'Friendly (60+)', icon: '▲' }, { band: `nation:${me}`, word: 'your own states', icon: 'flag' }], states,
+      { band: 'lv:3', word: 'Cordial (30+)', icon: '▲' }, { band: 'lv:4', word: 'Friendly (60+)', icon: '▲' }, { band: `nation:${me}`, word: 'your nation', icon: 'flag' }], states,
     explain: (s) => (states[s].foreign ? `relations:${t.nations.rows[me].id}:${t.nations.rows[w.states.nation[s]].id}` : null) };
 }
 

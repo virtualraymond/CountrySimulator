@@ -109,6 +109,7 @@ const CSS = `
 .lc-step i { display: grid; place-items: center; height: 20px; font: 700 12px/1 'Segoe UI', sans-serif; font-style: normal; color: #fff; border: 1px solid #0007; text-shadow: 0 0 2px #000, 0 0 3px #000; }
 .lc-step span { font-size: 11px; line-height: 1.2; color: #cfc7b3; text-align: center; }
 .lc-step small { display: block; font-size: 10px; color: #a29c90; }
+.lc-unit { font-size: 11px; color: #a29c90; font-style: italic; }
 .lc-step.zero { opacity: .55; }
 .lc-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
 .lc-k { display: flex; gap: 5px; align-items: center; font-size: 12px; min-width: 0; }
@@ -391,7 +392,7 @@ function drawHead() {
     stateIds: st.ids?.states ?? [], stateNames: names(), stateNation: st.stateNation ?? [], nationIds: nIds, nationNames: nIds.map((_, n) => nationShort(n)),
     me: meN(), tables: C.tables, good: view.good, goodName: gLabel, type: view.type, typeName: live?.typeName ?? null, nationColour: colours,
     summary: live?.id === 'prices' ? pricesHeader(live, { goodName: gLabel }) : '',
-    key: entries.length ? keyHtml(live, entries, colours) : '', extra: live ? buildListHtml(live) : '',
+    key: entries.length ? keyHtml(live, entries, colours, st.stateNation ?? []) : '', extra: live ? buildListHtml(live) : '',
   });
   const card = host.querySelector('.lc');
   if (card) card.scrollTop = keep;

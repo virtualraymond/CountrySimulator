@@ -6,7 +6,7 @@
 //                                 acts(env) -> primary buttons, rowAct(env, st, sid) -> one button on a ranked row
 //   valueText(reply, st) -> short text of a state's value ('' when it has none), the same on map labels and in the list
 //   ordered(reply) -> true when the legend bands run low to high (drawn as one ramp)
-//   bandCounts(reply) -> Map band -> number of states
+//   bandCounts(reply, stateNation?) -> Map band -> number of states, or of nations when stateNation is given (each owner counted once)
 //   rankRows(reply, env) -> [{ s, sid, name, st, text }] ranked worst / most relevant first
 //   lensCardHtml(reply, env) -> the whole card
 //
@@ -68,8 +68,19 @@ export function ordered(reply) {
   return b.filter((x) => STEP.test(x)).length >= 3;
 }
 
-export function bandCounts(reply) {
+export function bandCounts(reply, stateNation = null) {
   const m = new Map();
+  if (stateNation) {   // a mode about nations counts nations: a nation's states all wear its colour, so count each owner once
+    const seen = new Map();
+    (reply?.states ?? []).forEach((st, s) => {
+      const b = st?.band ?? 'none', n = stateNation[s];
+      if (b === 'none' || !(n >= 0)) return;   // unclaimed land has no nation to count
+      if (!seen.has(b)) seen.set(b, new Set());
+      seen.get(b).add(n);
+    });
+    for (const [b, ns] of seen) m.set(b, ns.size);
+    return m;
+  }
   for (const st of reply?.states ?? []) { const b = st?.band ?? 'none'; m.set(b, (m.get(b) ?? 0) + 1); }
   return m;
 }
@@ -189,20 +200,25 @@ export function actHtml(a, cls = 'lc-act') {
   return `<button type="button" class="${cls}" data-open="${esc(a.screen)}"${a.args ? ` data-args='${esc(JSON.stringify(a.args))}'` : ''}${t}>${body}</button>`;
 }
 
-/** keyHtml(reply, nationColour): ordered bands as one ramp (low → high), the rest as rows; every band with its state count. */
-export function keyHtml(reply, entries, nationColour = []) {
+/** keyHtml(reply, entries, nationColour, stateNation): ordered bands as one ramp (low → high), the rest as rows; every band with how many
+ *  states wear it, or how many nations in a mode about nations (its card lists nations); a last line says which. */
+export function keyHtml(reply, entries, nationColour = [], stateNation = null) {
+  const perNation = LENS[reply?.id]?.list === 'nations' && !!stateNation;
+  const unit = perNation ? 'nation' : 'state';
+  const units = (n) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  const foot = `<div class="lc-unit">Numbers: ${perNation ? 'nations' : 'states'} in each colour</div>`;
   if (reply?.id === 'flows' || reply?.id === 'railways') entries = entries.filter((e) => e.band !== 'none');   // line modes: states carry no colour
-  const counts = bandCounts(reply);
+  const counts = bandCounts(reply, perNation ? stateNation : null);
   const cnt = (b) => counts.get(b) ?? 0;
   const sw = (b) => `background:${esc(bandFill(b, nationColour))}`;
   if (ordered(reply)) {
     const steps = entries.filter((e) => STEP.test(e.band));   // only the scale's own steps; a category (your states, no data) is a row below
     const rest = entries.filter((e) => !steps.includes(e));
-    const ramp = `<div class="lc-ramp" role="list">${steps.map((e) => `<div class="lc-step${cnt(e.band) ? '' : ' zero'}" role="listitem" data-band="${esc(e.band)}" title="${esc(`${e.word}: ${cnt(e.band)} state${cnt(e.band) === 1 ? '' : 's'}`)}">`
+    const ramp = `<div class="lc-ramp" role="list">${steps.map((e) => `<div class="lc-step${cnt(e.band) ? '' : ' zero'}" role="listitem" data-band="${esc(e.band)}" title="${esc(`${e.word}: ${units(cnt(e.band))}`)}">`
       + `<i style="${sw(e.band)}">${cnt(e.band) || ''}</i>${stepWords(e.word)}</div>`).join('')}</div>`;
-    return ramp + rest.map((e) => keyRow(e, cnt(e.band), nationColour)).join('');
+    return ramp + rest.map((e) => keyRow(e, cnt(e.band), nationColour)).join('') + foot;
   }
-  return `<div class="lc-cats">${entries.map((e) => keyRow(e, cnt(e.band), nationColour)).join('')}</div>`;
+  return `<div class="lc-cats">${entries.map((e) => keyRow(e, cnt(e.band), nationColour)).join('')}</div>${foot}`;
 }
 /** stepWords('low (0.75–0.9×)') -> the word, then its range in small type. */
 function stepWords(w) {
