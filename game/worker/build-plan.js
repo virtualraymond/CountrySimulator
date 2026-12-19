@@ -12,6 +12,7 @@ import { RAIL_TYPE, linesOn, bestLegAt, legSize } from '../core/trade/rail.js';
 import { siteCancellation } from './works-queue.js';
 import { legGraph } from '../core/trade/legs.js';
 import { queuedNote } from '../core/finance/forecast.js';
+import { listServices } from '../core/state.js';
 
 /**
  * investorView(sim, me, type) -> what private investors make of this type in each of your states (the same numbers
@@ -30,6 +31,24 @@ export function pendingOf(sim, me) {
     out.push({ state: s, type: a.type, size: a.size ?? 1 });
   }
   return out;
+}
+
+/** expandOf(tables, d) -> the hover of a + (Victoria 3 CAN_EXPAND_BUILDING_TOOLTIP) for one level from candidate.detail():
+ *  bal / balNo its weekly Balance at forecast prices with and without itself (the expansion impact on the levels already
+ *  there is their count x (bal - balNo), worked out in the panel, which knows the count), productivity (V3 concept_productivity:
+ *  (revenue - input costs) x 52 / workforce, here per 1,000 workers, the wage unit) at forecast and at today's prices,
+ *  and its goods and jobs. */
+function expandOf(tables, d) {
+  const name = (it) => it.kind === 'good' ? { id: tables.goods.rows[it.idx]?.id, name: tables.goods.rows[it.idx]?.name ?? tables.goods.rows[it.idx]?.id }
+    : { id: listServices(tables)[it.idx]?.id ?? listServices(tables)[it.idx], name: listServices(tables)[it.idx]?.name ?? listServices(tables)[it.idx]?.id ?? listServices(tables)[it.idx] };
+  const staff = d.at.staff.reduce((a, x) => a + x.n, 0);
+  const prod = (v) => staff > 0 ? 52 * (v.rev - v.in.reduce((a, x) => a + x.value, 0)) / staff : null;
+  return {
+    bal: d.at.bal, balNo: d.no?.bal ?? d.at.bal, prod: prod(d.at), prodNow: prod(d.now),
+    out: d.at.out.map((x) => ({ ...name(x.item), kind: x.item.kind, qty: x.qty, value: x.value })),
+    in: d.at.in.map((x) => ({ ...name(x.item), kind: x.item.kind, qty: x.qty, value: x.value })),
+    jobs: d.at.staff.map((x) => ({ prof: tables.professions?.rows?.[x.prof]?.name ?? 'Workers', n: x.n, wage: x.wage })),
+  };
 }
 
 export function investorView(sim, me, type) {
@@ -63,6 +82,7 @@ export function investorView(sim, me, type) {
       staffProf: pl?.staff?.prof >= 0 ? tables.professions?.rows?.[pl.staff.prof]?.name ?? null : null,
       cap: Number.isFinite(cap) ? cap : null, room: Number.isFinite(room) ? room : null,
       deposit: dep ? { good: dep.good, known: dep.known ?? 0, potential: dep.potential ?? null } : null,
+      expand: c?.detail ? expandOf(tables, c.detail()) : null,
     });
   }
   return { type, public: !!row.public, unlockTechs: row.unlockTechs ?? [], limitKind, limitOf: lim?.[1] ?? null, minSize: minSizeOf(all[0]), states,

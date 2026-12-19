@@ -979,8 +979,8 @@ export function candidates(ctx, n) {
       const ringed = natCap[t] > 0 && !newLine;
       if (ringed) { const { recent12, older24 } = ringMeans(natRing.subarray(t * R, (t + 1) * R)); trend = recent12 - older24; }
       const useFc = fc && !isTestModel(row), useSt = !isTestModel(row) && !!world.markets?.sellOrd;
-      const value = (book) => {
-        const P = (base) => (book ? book.priceFn(r, s, base) : base);
+      const value = (book, withOwn = true, lines = false) => {
+        const P = (base) => (book ? book.priceFn(r, s, base, withOwn) : base);
         // Owners count only what will sell (Raymond, 18 Dec 2026): output x sell-through, the nation's existing levels' realized
         // sales, or for a type the nation lacks, the households' and buildings' orders it could take (sellThroughNew)
         // (before the first market week there are no sales to read: today's full output, as test-model rows keep)
@@ -993,7 +993,13 @@ export function candidates(ctx, n) {
         const inP = P(itemPrice), outL = S(P(itemPrice)), outN = newLine ? S(P(bestItemPrice)) : outL, outB = S(P(bestItemPrice));
         const newLineExp = INVEST.NEW_LINE * 52 * marginWeek(world, tables, s, r, outB, inP) * confK;
         const here = 52 * marginWeek(world, tables, s, r, outL, inP) * confK;
-        return { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: revenueWeek(world, tables, s, r, outN), bal: marginWeek(world, tables, s, r, outN, inP) };
+        const res = { exp: ringed ? here : newLineExp, ownExp: capNow > 0 ? here : newLineExp, rev: revenueWeek(world, tables, s, r, outN), bal: marginWeek(world, tables, s, r, outN, inP) };
+        if (lines) {   // one level's goods and staff, valued as above (the build panel's hover, V3 CAN_EXPAND_BUILDING_TOOLTIP)
+          res.out = r.outputs.map((x) => { const q = outPerUnit(world, tables, s, r, x); return { item: x.item, qty: q, value: q * outN(world, tables, s, x.item) }; });
+          res.in = [...r.inputs, ...r.runGoods].map((x) => ({ item: x.item, qty: x.perCap, value: x.perCap * inP(world, tables, s, x.item) }));
+          res.staff = r.staff.map((x) => ({ prof: x.prof, n: x.perCap, wage: x.perCap * wageWeek(world, tables, s, x.prof) }));
+        }
+        return res;
       };
       const capNow = capST[s * nT + t];
       let v = value(useFc ? fc : null);
@@ -1037,6 +1043,9 @@ export function candidates(ctx, n) {
           cand.place.own.exp = w.ownExp; cand.place.own.ret = tiedReturn(w.ownExp, cost, need, T);
         } });
       }
+      // detail() -> one level at forecast prices with and without itself, and at today's prices (V3's expansion impact and
+      // "from current"): computed only when the build panel asks
+      Object.defineProperty(cand, 'detail', { value: () => ({ at: value(useFc ? fc : null, true, true), no: useFc ? value(fc, false) : null, now: value(null, true, true) }) });
       out.push(cand);
     }
   }

@@ -10,6 +10,7 @@ import { esc } from '../kit/html.js';
 import { sortRows, nextSort, sortAttrs, sortMark, SORT_CSS } from '../kit/sort.js';
 import { money, num, pct, kHeads } from '../kit/fmt.js';
 import { icon } from '../kit/icons.js';
+import { registerTip } from '../kit/tooltip.js';
 import { goodName, stateName, nationName } from '../kit/pricetip.js';
 import { buildingIcon } from './goodcard.js';
 import { siteCancelButton, cancelSite } from '../kit/sitecancel.js';
@@ -388,20 +389,9 @@ export function stateRows(ctx, q) {
     return { state: s.state, name: stateName(ctx.tables, s.state), q: s, inv: r, ret, rev: r?.rev ?? null, hurdle, cap, room: roomLv, limitKind: q?.investors?.limitKind ?? null, built: built.get(s.state) ?? 0, bid: bidOf.get(s.state) ?? null, pw, bal, adj, need, queued: (q?.investors?.queued ?? []).map(x => ({ levels: x.levels, type: typeName(ctx, x.type) })),
       staffPool: r?.staffPool, staffPerUnit: r?.staffPerUnit, staffFree: r?.staffFree ?? null, staffProf: r?.staffProf ?? null, cost: s.cost, block, buildable: open && !s.reason, canBuild: !s.reason && block?.key !== 'room' };
   });
-  const key = r => r.bal ?? -Infinity;
+  const key = r => expandNow(r)?.earn ?? r.bal ?? -Infinity;
   return rows.sort((a, b) => (b.buildable - a.buildable) || (key(b) - key(a)) || a.name.localeCompare(b.name));
 }
-
-/** balanceCell(row) -> a new level's expected Balance a week with its arrow: ▲ above zero, ▼ below (colour never alone).
- *  The tooltip says what private investors want before they build it themselves. */
-function balanceCell(r) {
-  if (r.bal == null) return '<span class="pn-dim">—</span>';
-  const up = r.bal >= 0;
-  const inv = r.adj == null || r.need == null ? '' : ` Private investors count it as ${money(r.adj)} a week (scaled by business confidence, less the wait while it is built) and build it themselves only above ${money(r.need)} (${r.adj >= r.need ? 'met' : 'not met'}).`;
-  const tip = `Balance of one new level: ${money(r.bal)} a week${r.rev != null ? ` = revenue ${money(r.rev)} − wages and inputs ${money(r.rev - r.bal)}` : ' (revenue − wages − inputs)'}, at forecast prices: today's prices scaled by what the queued and building levels would do to supply.${r.queued?.length ? ` Counted: ${r.queued.map((x) => `${x.levels} ${x.type}`).join(', ')}.` : ' No queued levels share its goods.'}${inv}`;
-  return `<span class="pn-ret ${up ? 'ok' : 'bad'}" title="${esc(tip)}"><b>${up ? '▲' : '▼'} ${esc(money(r.bal))}</b></span>`;
-}
-
 
 /** roomCell(row) -> levels in use / whole levels the state has room for ("6/24"), the same figures as the No room check:
  *  the limit is shared by every building on that land or deposit (farms and potato farms share arable land) and
@@ -415,7 +405,7 @@ function roomCell(r) {
   const tip = `Room for ${num(cap, 0)} level${cap === 1 ? '' : 's'}${what ? ` (${what})` : ''} in this state: ${num(r.built, 0)} used by this type`
     + (other > 0 ? `, ${num(other, 0)} by other buildings${what ? ` on the same ${what}` : ''}, building sites or projects waiting in the construction queue` : '')
     + `; ${num(left, 0)} free.`;
-  return `<span class="pn-room" title="${esc(tip)}"><b>${num(used, 0)}</b>/${num(cap, 0)}</span>`;
+  return `<span class="pn-room" title="${esc(tip)}"><b>${num(r.built, 0)}</b></span>`;
 }
 
 const ECON_NAME = ['Traditionalism', 'Laissez-faire', 'Interventionism', 'Command Economy'];
@@ -456,34 +446,88 @@ function unfoldHtml(ctx, q, r, view) {
   const shortage = short.length ? `<div class="pn-line pn-warn">${icon('warning', { size: 14 })}${esc(short.join(', '))} in short supply (price +75%): building runs at half speed.</div>` : '';
   const projects = (s.projects ?? []).map(p => `<div class="pn-line">${icon('crane', { size: 14 })}${p.public ? 'Government' : 'Private'} project${p.levels > 1 ? ` × ${num(p.levels)} levels, the next` : ''} ${p.stalled ? 'stalled, short of money' : 'under construction'}${p.work == null ? '' : ': ' + pct(p.work) + ' done'}${p.cp && (p.cp.bought > 0 || p.cp.own > 0) ? `<span class="pn-dim" title="Construction points this week: bought from construction sectors in the state, and done by the project's own crews (dearer)"> · this week ${num(p.cp.bought, 1)} points from the sector, ${num(p.cp.own, 1)} by own crews</span>` : ''}${siteCancelButton(p, view.queueBusy)}</div>`).join('');
   const out = s.outcome ? `<div class="pn-line pn-dim">Last government project here (week ${s.outcome.week}): ${s.outcome.cancelled ? 'cancelled' : s.outcome.abandoned ? 'abandoned after ' + s.outcome.stuck + ' weeks without progress' : 'completed'}</div>` : '';
-  const why = s.reason ? reason(s.reason) : r.block?.why ?? '';
+  const why = s.reason ? reason(s.reason) : r.block ? `${r.block.label}: ${r.block.why}` : '';   // the investors' verdict (V3 has no column for it)
   const staffing = staffingText(r);
   return `<div class="pn-open"><div class="pn-line"><b>${esc(r.name)}</b>${why ? `<span class="pn-dim">${esc(why)}</span>` : ''}</div>
     ${staffing && why !== staffing ? `<div class="pn-line pn-dim">${esc(staffing)}</div>` : ''}
     ${fixes || alt ? `<div class="pn-line pn-fixes">${fixes} ${alt}</div>` : ''}${mats}${fund}${shortage}${projects}${out}</div>`;
 }
 
+/** expandNow(r, view) -> Victoria 3's expansion impact (map_list_panel.gui GetExpansionRevenueImpact, "Predicted Earnings / week"):
+ *  what one more level adds to the earnings of this state's building, at forecast prices: the new level's own Balance, less
+ *  what its extra supply takes from the n levels built, queued or ordered here (n x the fall in each one's Balance). It turns
+ *  red once the next level costs the others more than it earns, which tells how many levels to build. */
+export function expandNow(r, view) {
+  const x = r.inv?.expand;
+  if (!x) return null;
+  const n = (r.built ?? 0) + (r.q?.queued ?? 0) + (r.q?.building ?? 0) + (view?.sent?.[r.state] ?? 0);
+  const drop = Math.max(0, x.balNo - x.bal) * n;
+  return { ...x, n, drop, earn: x.bal - drop };
+}
+const signed = (v) => `${v >= 0 ? '+' : '−'}${money(Math.abs(v))}`;
+/** earnCell / prodCell: V3's Earnings and Productivity columns, arrow and colour together. */
+function earnCell(e) {
+  if (!e) return '<span class="pn-dim">—</span>';
+  const up = e.earn >= 0;
+  return `<span class="pn-ret ${up ? 'ok' : 'bad'}"><b>${up ? '▲' : '▼'} ${esc(signed(e.earn))}</b></span>`;
+}
+const prodCell = (e) => (e?.prod == null ? '<span class="pn-dim">—</span>' : `<span class="pn-prod">${esc(money(e.prod))}</span>`);
+/** resCell(ctx, id) -> the state's known deposits as icons (V3 shows the state's resources beside its name). */
+function resCell(ctx, id) {
+  const st = ctx.tables.states.rows.find((x) => x.id === id), dep = (Array.isArray(st?.deposits) ? st.deposits : []).filter((d) => d && d.known > 0);
+  return dep.slice(0, 4).map((d) => `<span title="${esc(`${goodName(ctx.tables, d.good)}: ${num(d.known, 0)} level${d.known === 1 ? '' : 's'} known`)}">${icon(`g-${d.good}`, { size: 18, label: goodName(ctx.tables, d.good) })}</span>`).join('');
+}
+/** expandTip(state) -> the hover of a + (Victoria 3 CAN_EXPAND_BUILDING_TOOLTIP, localization/english line 6311): earnings
+ *  and productivity predicted, construction, goods produced and consumed per level, jobs, labour, investors, how to click. */
+export function expandTip(c, q, v, state) {
+  const r = stateRows(c, q).find((x) => x.state === state);
+  if (!r) return null;
+  const e = expandNow(r, v), face = buildFace(c, q, r, v), type = typeName(c, q.type);
+  const more = (r.q?.queued ?? 0) + (r.q?.building ?? 0) + (v?.sent?.[r.state] ?? 0);
+  const row = (ic, html, cls = '') => `<div class="tip-r${cls}">${ic ? icon(ic, { size: 15 }) : ''}<span>${html}</span></div>`;
+  const val = (x) => `<b class="${x >= 0 ? 'pos' : 'neg'}">${esc(signed(x))}</b>`;
+  const head = `<div class="tip-h">${icon(buildingIcon(q.type), { size: 18 })}${esc(`${r.built > 0 || more > 0 ? 'Expand' : 'Build'} ${type} in ${r.name}`)}<b>Size ${num(r.built, 0)}${more ? `+${num(more, 0)}` : ''}</b></div>`;
+  const out = [head];
+  if (e) {
+    out.push(row('coin', `${val(e.earn)} Predicted Earnings / week`));
+    if (e.n > 0) out.push(row('', e.drop >= 0.005 ? `new level ${esc(signed(e.bal))}, its extra supply ${esc(signed(-e.drop))} on the ${num(e.n, 0)} level${e.n === 1 ? '' : 's'} here`
+      : `its extra supply does not lower the price for the ${num(e.n, 0)} level${e.n === 1 ? '' : 's'} here: the nation still buys over twice what it gets (Victoria 3's price ceiling)`, ' info'));
+    if (e.prod != null) out.push(row('coin', `<b>${esc(money(e.prod))}</b> Predicted Productivity${r.built > 0 && e.prodNow != null ? ` (${val(e.prod - e.prodNow)} from current)` : ''} <small>a year per 1,000 workers</small>`));
+  }
+  const per = perLevel(r, q);
+  if (per != null) out.push(row('crane', `<b>${esc(money(per))}</b> Construction per level${r.q?.weeks ? `, ${num(r.q.weeks)} weeks` : ''}`));
+  const goods = (list, sign) => list.map((g) => row(g.kind === 'good' ? `g-${g.id}` : 'coin', `${esc(g.name)}: <b class="${sign > 0 ? 'pos' : 'neg'}">${sign > 0 ? '+' : '+'}${esc(num(g.qty, 2))}</b> per level (${esc(money(g.value))})`)).join('');
+  if (e?.out?.length) out.push(`<div class="tip-s">Goods Production:</div>${goods(e.out, 1)}`);
+  if (e?.in?.length) out.push(`<div class="tip-s">Goods Consumption:</div>${goods(e.in, -1)}`);
+  if (e?.jobs?.length) out.push(`<div class="tip-s">Increased Employment:</div>` + e.jobs.map((j) => row('worker', `${esc(j.prof)}: <b class="pos">+${esc(kHeads(j.n))}</b> per level (wages ${esc(money(j.wage))} a week)`)).join(''));
+  const labour = staffingText(r);
+  if (labour) out.push(`<div class="tip-s">Available Labor:</div>${row('worker', esc(labour))}`);
+  const iv = r.block && !r.block.good ? `${r.block.label}: ${r.block.why}` : r.inv?.candidate && !r.block ? 'Private investors will build here on their own.' : '';
+  if (iv) out.push(row('crane', esc(iv), ' info'));
+  out.push(`<div class="tip-hint">${icon('info')}${esc(face.off ? face.why : `Click to queue ${num(face.size)} level${face.size === 1 ? '' : 's'} (Levels above sets how many).`)}</div>`);
+  return `<div class="tip pn-tip">${out.join('')}</div>`;
+}
+registerTip('pnx', (state) => (quote && ctx ? expandTip(ctx, quote, view, state) : null));
+
 /** statesHtml(ctx, q, view) -> the table: one row per state, best first; every column sorts. */
 function statesHtml(ctx, q, view) {
-  const rows = sortRows(stateRows(ctx, q), pnSort, { name: r => r.name, room: r => (r.cap == null ? r.built : r.room ?? 0), staff: r => r.staffFree, ret: r => r.bal, pw: r => r.pw, inv: r => (r.inv?.candidate && !r.block ? 2 : r.inv?.candidate ? 1 : 0) });
+  const rows = sortRows(stateRows(ctx, q), pnSort, { name: r => r.name, room: r => r.built + (r.q?.queued ?? 0) + (r.q?.building ?? 0), staff: r => r.staffFree, pw: r => expandNow(r, view)?.prod ?? -Infinity, ret: r => expandNow(r, view)?.earn ?? -Infinity });
   const sh = (k, label) => sortAttrs('planner', k, pnSort, label);
   const body = rows.map(r => {
     const open = view.state === r.state;
-    const face = buildFace(ctx, q, r, view), sent = view.sent?.[r.state] ?? 0, queued = r.q?.queued ?? 0, under = r.q?.building ?? 0, more = sent + queued + under;
+    const e = expandNow(r, view), face = buildFace(ctx, q, r, view), sent = view.sent?.[r.state] ?? 0, queued = r.q?.queued ?? 0, under = r.q?.building ?? 0, more = sent + queued + under;
     const tip = face.off ? face.why : `${face.why} Click to queue it now.`;
-    const act = `<button type="button" class="pn-build${face.off ? ' off' : ''}" data-build="${esc(r.state)}" title="${esc(tip)}" aria-label="${esc(face.off ? face.label : `Queue ${face.size} level${face.size === 1 ? '' : 's'} in ${r.name}`)}"${face.off ? ' disabled' : ''}>${face.off ? icon('lock', { size: 13 }) : '+'}</button>`;
-    const inv = r.block && r.block.key !== r.q.reason && !r.block.good ? `<span class="pn-iv ${r.block.key === 'room' ? 'warn' : 'hold'}" title="${esc(`${r.block.label}: ${r.block.why}`)}">${icon(r.block.icon, { size: 15, label: r.block.label })}</span>`
-      : r.inv?.candidate && !r.block ? `<span class="pn-iv yes" title="Investors will build: private investors find it worth building here">${icon('check', { size: 15, label: 'investors will build' })}</span>` : r.inv?.candidate ? `<span class="pn-dim" title="${esc(r.block?.why ?? '')}">◐</span>` : '<span class="pn-dim">—</span>';
+    const act = `<button type="button" class="pn-build${face.off ? ' off' : ''}" data-build="${esc(r.state)}" ${face.off ? `title="${esc(tip)}"` : `data-explain="pnx:${esc(r.state)}"`} aria-label="${esc(face.off ? face.label : `Queue ${face.size} level${face.size === 1 ? '' : 's'} in ${r.name}`)}"${face.off ? ' disabled' : ''}>${face.off ? icon('lock', { size: 13 }) : '+'}</button>`;
     const enough = r.staffFree != null && r.staffPerUnit > 0 ? r.staffFree >= r.staffPerUnit : null;
     const free = r.staffFree != null ? `<span class="pn-free" title="${esc(staffingText(r))}"><b>${esc(kHeads(r.staffFree))}</b>${enough == null ? '' : enough ? '<i class="ok">✓</i>' : '<i class="bad">✗</i>'}</span>` : '<span class="pn-dim">—</span>';
     return `<tr class="pn-row${open ? ' open' : ''}${face.off ? ' blocked' : ''}" data-row="${esc(r.state)}"${r.bid != null ? ` data-bid="${esc(r.bid)}" title="Open this building in ${esc(r.name)}"` : (r.q?.building > 0 || r.q?.queued > 0) ? ` data-new="1" title="Open this building in ${esc(r.name)} (being built)"` : ''} aria-expanded="${open}">
       <td class="l"><button type="button" class="pn-sl" data-open="state" data-args="${esc(JSON.stringify({ state: r.state, tab: 'buildings' }))}">${esc(r.name)}</button></td>
-      <td>${roomCell(r)}${more ? `<span class="pn-sent" title="${esc(sentTip(sent, queued, under))}">+${num(more)}</span>` : ''}</td><td>${free}</td><td>${balanceCell(r)}</td><td>${r.pw != null ? esc(money(r.pw)) : '<span class="pn-dim">—</span>'}</td><td>${inv}</td><td class="act">${act}</td></tr>`
+      <td class="pn-res">${resCell(ctx, r.state)}</td><td>${roomCell(r)}${more ? `<span class="pn-sent" title="${esc(sentTip(sent, queued, under))}">+${num(more)}</span>` : ''}</td><td>${free}</td><td>${prodCell(e)}</td><td>${earnCell(e)}</td><td class="act">${act}</td></tr>`
       + (open ? `<tr class="pn-more"><td colspan="7">${unfoldHtml(ctx, q, r, view)}</td></tr>` : '');
   }).join('');
   const th = (k, label, tip, ic) => `<th ${sh(k, tip)}${k === 'name' ? ' class="l"' : ''}>${ic ? icon(ic, { size: 14, label }) : ''}<span>${label}</span>${sortMark(pnSort, k)}</th>`;
-  return `<div class="pn-table"><table><thead><tr>${th('name', 'State', 'State', '')}${th('room', 'Levels', 'levels in use (this and other buildings sharing the land or deposit, and building sites) / whole levels the state has room for', 'barred-gate')}${th('staff', 'Workers', 'Local workers who could fill new jobs (✓ enough for one level)', 'worker')}`
-    + `${th('ret', 'Balance', 'Balance of one new level a week, as in Victoria 3: revenue − wages − inputs, at forecast prices (queued levels and orders counted)', 'coin')}${th('pw', '£/1k', 'Balance a year per 1,000 workers of a new level', '')}${th('inv', 'Inv.', 'What private investors make of this state', 'crane')}<th class="act"></th></tr></thead><tbody>${body}</tbody></table></div>
+  return `<div class="pn-table"><table><thead><tr>${th('name', 'State', 'State', '')}<th title="Known deposits of the state">${icon('g-raw', { size: 14, label: 'Resources' })}</th>${th('room', 'Levels', 'Levels built + queued or under construction (hover for the room left)', 'barred-gate')}${th('staff', 'Labor', 'Available labor: local workers who could fill new jobs (✓ enough for one level)', 'worker')}`
+    + `${th('pw', 'Productivity', 'Predicted Productivity of the building once expanded, as in Victoria 3: (revenue − input costs) × 52 ÷ workforce, here per 1,000 workers a year', 'gear-run')}${th('ret', 'Earnings', 'Predicted Earnings / week, as in Victoria 3: what one more level adds to this building\'s earnings, at forecast prices counting the queued levels and your orders. Red: the next level costs the levels already there more than it earns', 'coin')}<th class="act"></th></tr></thead><tbody>${body}</tbody></table></div>
     <p class="pn-dim">Best states first. <b>+</b> queues government construction there at once, paid from the construction budget; the government may build wherever there is room. Private investors build on their own when the balance pays for the cost. Click a row for materials, funding and fixes.</p>`;
 }
 
@@ -600,6 +644,8 @@ const CSS = `
 .pn-sent { margin-left: 5px; padding: 0 4px; border-radius: 3px; background: #e9d9a8; color: #2a2008; font-size: 11px; font-weight: 700 }
 .pn-free b { font-weight: 600 } .pn-free i { font-style: normal; margin-left: 3px; font-weight: 700 } .pn-free i.ok { color: #9ff08a } .pn-free i.bad { color: #ff8a7a }
 .pn-ret b { font-size: 13px } .pn-ret.ok b { color: #a9f59a } .pn-ret.bad b { color: #ff9a8a }
+.pn-res { white-space: nowrap } .pn-res span { display: inline-flex; vertical-align: middle; margin-right: 2px }
+.pn-tip { max-width: 420px } .pn-tip .tip-s { color: var(--dim); margin-top: 6px } .pn-tip b.pos { color: #a9f59a } .pn-tip b.neg { color: #ff9a8a } .pn-tip small { color: var(--dim) }
 .pn-iv { display: inline-flex; vertical-align: middle } .pn-iv.yes { color: #a9f59a } .pn-iv.warn { color: var(--warn) } .pn-iv.hold { color: #d8cfc4 }
 .pn button.pn-build { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; min-height: 0; padding: 0; font: 700 20px/1 var(--body, sans-serif); color: #fff; border: 1px solid #9fb6d0; border-radius: 3px; background: linear-gradient(180deg, #4d73a5, #2f5080 55%, #24406a); box-shadow: inset 0 1px 0 #ffffff33, 0 1px 2px #0008 }
 .pn button.pn-build:hover { filter: brightness(1.2) } .pn button.pn-build:active { transform: translateY(1px) }

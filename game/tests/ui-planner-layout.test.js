@@ -1,7 +1,7 @@
 // Construction screen: the pure HTML builders (picker, state rows, queue). No DOM.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plannerHtml, stateRows, pickerHtml, queueHtml, busyLevels } from '../ui/screens/planner.js';
+import { plannerHtml, stateRows, pickerHtml, queueHtml, busyLevels, expandTip } from '../ui/screens/planner.js';
 
 const tables = {
   states: { rows: [{ id: 'a', name: 'Alder' }, { id: 'b', name: 'Birch' }, { id: 'c', name: 'Cedar' }, { id: 'd', name: 'Dune' }] },
@@ -49,7 +49,7 @@ test('a building investors find unprofitable is never blocked for the government
   assert.match(html, /data-build="a"(?![^>]*disabled)/);
   assert.match(html, /data-build="b"(?![^>]*disabled)/);
   assert.doesNotMatch(html, /Does not pay|return\/yr/);
-  assert.match(html, /Balance too low/);
+  assert.match(expandTip(ctx, q2, view, 'a'), /Balance too low/);   // the investors' verdict sits in the + hover
   assert.ok(stateRows(ctx, q2).filter((x) => x.state !== 'd').every((x) => x.buildable && x.canBuild));
 });
 
@@ -59,7 +59,7 @@ test('every row has one Build button, greyed where the government may not build;
   assert.equal((html.match(/data-build=/g) ?? []).length, 4);   // one per state
   assert.match(html, /data-build="d"[^>]*disabled/);             // not your state: greyed with the reason
   assert.match(html, /data-build="c"(?![^>]*disabled)/);         // investors would not staff it, but the government may build
-  assert.match(html, /No workers/);
+  assert.match(expandTip(ctx, q, view, 'c'), /No workers/);
   assert.doesNotMatch(html, /Subsidy or state project|Build anyway/);
   assert.doesNotMatch(html, /See workers here|Open Population/);
   const open = plannerHtml(ctx, q, { ...view, state: 'c' });
@@ -73,11 +73,24 @@ test('the subsidy is its own control on the building, not a way to build', () =>
   assert.match(plannerHtml(ctx, on, view), /data-sub-stop="1"/);
 });
 
-test('room shows whole levels and the balance sits on one bar', () => {
+test('Victoria 3 columns: Levels built, room in its tooltip; Earnings turns red once the next level costs the others more than it earns', () => {
   const html = plannerHtml(ctx, q, view);
-  assert.match(html, /<b>5<\/b>\/13/);   // in use / cap: cap 13, room 8.4 -> 8 whole levels free, 5 in use (same figures as the No room check)
+  assert.match(html, /Room for 13 levels[^"]*8 free/);   // cap 13, room 8.4 -> 8 whole levels free (same figures as the No room check)
   assert.doesNotMatch(html, /8\.4/);
-  assert.match(html, /pn-ret ok/);
+  assert.match(html, /<span>Productivity<\/span>/);
+  assert.match(html, /<span>Earnings<\/span>/);
+  const expand = { bal: 10, balNo: 12, prod: 50, prodNow: 60, out: [{ id: 'grain', name: 'Grain', kind: 'good', qty: 2, value: 30 }], in: [], jobs: [{ prof: 'farmhands', n: 7, wage: 20 }] };
+  const q3 = { ...q, investors: { ...q.investors, states: [iv('a'), iv('b', { ret: 0.2, expand }), iv('c'), iv('d')] } };
+  const cell = (v) => plannerHtml(ctx, q3, v).match(/data-row="b"[\s\S]*?<\/tr>/)[0];
+  assert.match(cell({ ...view, sent: { b: 3 } }), /pn-ret ok"><b>▲ \+£4/);    // 10 − 3 levels × (12 − 10)
+  assert.match(cell({ ...view, sent: { b: 6 } }), /pn-ret bad"><b>▼ −£2/);    // 10 − 6 × 2: red, stop here
+  const tip = expandTip(ctx, q3, { ...view, sent: { b: 6 } }, 'b');
+  assert.match(tip, /Predicted Earnings \/ week/);
+  assert.match(tip, /Predicted Productivity/);
+  assert.match(tip, /Goods Production:[\s\S]*Grain/);
+  assert.match(tip, /Increased Employment:[\s\S]*farmhands/);
+  assert.match(tip, /Click to queue 1 level/);
+  assert.match(cell(view), /data-explain="pnx:b"/);   // the + shows it on hover
 });
 
 test('picker: a tab per group (the chosen building\'s open), site badge, cost, locked card greyed with its tech', () => {
@@ -98,10 +111,6 @@ test('Build is one click: a square + button, no confirm dialog', () => {
   assert.match(html, /data-build="b"[^>]*>\+<\/button>/);
   assert.match(html, /\(Build All\) Queue 1 level in every state with room/);
   assert.match(html, /Select in which <b>State<\/b> to build <span class="pn-what">Grain farm/);
-  const rev = plannerHtml(ctx, { ...q, investors: { ...q.investors, states: [iv('a', { rev: 42 }), iv('b'), iv('c'), iv('d')] } }, view);
-  assert.doesNotMatch(rev, /<span>Revenue<\/span>|pn-rev/);   // no Revenue column: Victoria 3 shows Balance, with revenue in its tooltip
-  const bal = plannerHtml(ctx, { ...q, investors: { ...q.investors, states: [iv('a', { rev: 42, bal: 30 }), iv('b'), iv('c'), iv('d')] } }, view);
-  assert.match(bal, /Balance of one new level: £30 a week = revenue £42 − wages and inputs £12/);   // Revenue − Balance = wages and inputs
   assert.match(plannerHtml(ctx, q, { ...view, sent: { b: 2 } }), /pn-sent[^>]*>\+2</);
   // the +N keeps counting after the week runs: levels waiting in the queue and under construction add to the ones just ordered
   const q2 = { ...q, states: q.states.map(s => s.state === 'b' ? { ...s, queued: 3, building: 1 } : s) };
