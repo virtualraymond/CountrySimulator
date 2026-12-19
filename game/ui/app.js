@@ -175,6 +175,8 @@ async function boot() {
 
   let worldMod = null, barMod = null;   // barMod: planner.js once the construction bar has been opened
   import('./kit/directbuild.js').then((m) => m.installDirectBuild(ctx));   // Build and + buttons build at once (owner rule)
+  ctx.back = () => goBack(); ctx.close = () => userClose(); ctx.canBack = () => history.length > 0;
+  import('./kit/ctxmenu.js').then((m) => m.installCtxMenu(ctx));   // right-click menus on links and numbers (design/ai-and-ui.md)
   const history = [];
   let visitToken = 0;
   ctx.returnToMarketList = () => {
