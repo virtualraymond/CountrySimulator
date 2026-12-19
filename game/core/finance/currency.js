@@ -348,8 +348,9 @@ function goldDrain(ctx) {
 }
 
 /**
- * worldOutput(ctx): the timeline's gold this week (worldGoldWeek - Aurelith's mined gold this week, at least 0)
- * into the overseas purses by region share (test maps: equal shares); goldStock += total; flows.metalMade[GOLD] +=.
+ * worldOutput(ctx) -> gold into the purses: the timeline's gold this week (worldGoldWeek - Aurelith's mined gold this week,
+ * at least 0) x purseShare into the overseas purses by region share (test maps: equal shares); goldStock += total;
+ * flows.metalMade[GOLD] += what the purses got.
  * Region shares: BULLION.REGION_SHARE when every region id is in it (normalised), else equal. No purses: no output.
  */
 export function worldOutput(ctx) {
@@ -358,12 +359,25 @@ export function worldOutput(ctx) {
   if (!o || !o.purse.length) return 0;
   const total = Math.max(0, bu.timelineWeek - bu.minedWeek);
   if (!(total > 0)) return 0;
+  // The purses are the regions' trading gold, a sliver of the overseas stock (2 years of trade against ~85% of the world's
+  // gold): they take the regions' new gold in that proportion, so the mines alone grow a purse as fast as its yardstick
+  // (goldStock ÷ goldStock0) and move no bids, as R2-Q2 (b) meant. All of it into the purses grew them 2-15x in two years
+  // with no trade (19 Dec 2026). The rest stays in the world stock outside the game's books.
+  const toPurses = total * purseShare(o, bu);
   const shares = regionShares(tables, o.purse.length);
-  for (let r = 0; r < o.purse.length; r++) o.purse[r] += total * shares[r];
+  for (let r = 0; r < o.purse.length; r++) o.purse[r] += toPurses * shares[r];
   bu.goldStock += total;
   bu.outputWeek += total;
-  world.flows.metalMade[METAL.GOLD] += total;
-  return total;
+  world.flows.metalMade[METAL.GOLD] += toPurses;
+  return toPurses;
+}
+
+/** purseShare(o, bu) -> the purses' share of the overseas gold stock at the start: Σ normalPurse ÷ (goldStock0 x (1 - Aurelith's share)), at most 1; 1 without normal purses (test maps). */
+export function purseShare(o, bu) {
+  let sum = 0;
+  for (let r = 0; r < (o.normalPurse?.length ?? 0); r++) sum += o.normalPurse[r];
+  const away = (bu.goldStock0 ?? bu.goldStock) * (1 - BULLION.AURELITH_STOCK_SHARE);
+  return sum > 0 && away > 0 ? Math.min(1, sum / away) : 1;
 }
 
 function regionShares(tables, nR) {

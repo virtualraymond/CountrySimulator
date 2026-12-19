@@ -8,8 +8,8 @@
 // settles the rule-set start, never a settled one on top of itself.
 // Whole years only, so the calendar and the harvest season match the 1 January start. Written as the game left it:
 // buildings' own loans (no rebase), owners' pools not moved between nations, the banks' profit ring at the run's last year. Research, laws and politics are not written: the run must not change
-// them (checked). Sites under way are written too (startSites), so construction carries on in week 1. reloadCheck then loads
-// the written tables and compares.
+// them (checked). Sites under way are written too (startSites), so construction carries on in week 1, and the banks' books
+// (vault metal, base money, interbank loans, the world gold stock). reloadCheck then loads the written tables and compares.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -67,7 +67,7 @@ if (JSON.stringify(world.politics?.laws ?? null) !== laws0) console.log('start-s
 const siteLoans = sum(Object.values(loansOn(world, HOLDER.SITE)));
 const sites = world.sites.filter((x) => !x.done && !x.abandoned).length;
 const other = {};
-for (const l of world.credit?.loans ?? []) if (l.bType !== HOLDER.BUILDING && l.bType !== HOLDER.SITE && l.principal > 0) other[l.bType] = (other[l.bType] ?? 0) + l.principal;
+for (const l of world.credit?.loans ?? []) if (l.bType !== HOLDER.BUILDING && l.bType !== HOLDER.SITE && l.kind !== 'interbank' && l.principal > 0) other[l.bType] = (other[l.bType] ?? 0) + l.principal;   // interbank: the banks' books (banks.bankBookRow)
 
 const LP = labourParams(tables), meta = tables.startMeta.rows[0];
 const run = { sim, tables, LP, profit52: [], HA: { rate: 0 }, staff: { mult: meta.staffMult }, years: (meta.years ?? 0) + WEEKS / 52,
@@ -95,6 +95,15 @@ mf.tables = [...mf.tables.filter((n) => !START_TABLES.includes(n)), ...START_TAB
 fs.writeFileSync(path.join(dest, 'manifest.json'), JSON.stringify(mf, null, 2) + '\n');
 const { tables: T2 } = await loadTables([dir(path.join(GAME, 'data/tables')), dir(dest)]);
 const bad = reloadCheck(T2, fr.tables);
+// the banks' books load as the run left them (banks.loadBankBooks): capital, vault metal and base money per nation
+{
+  const w2 = createSim({ tables: T2, tablesHash: 'reload', seed: '1', startYear: 1836 }).world, B = world.banks, B2 = w2.banks;
+  const off = (a, b, scale) => Math.abs(a - b) > 1e-4 * Math.max(1, Math.abs(scale));
+  for (let n = 0; n < nN; n++) {
+    if (off(B2.capital[n], B.capital[n], B.deposits[n]) || off(B2.gold[n], B.gold[n], B.gold[n]) || off(B2.issued[n], B.issued[n], B.deposits[n]))
+      bad.push(`bank ${nid(n)}: capital ${B.capital[n].toFixed(0)} -> ${B2.capital[n].toFixed(0)}, gold ${B.gold[n].toFixed(0)} -> ${B2.gold[n].toFixed(0)}`);
+  }
+}
 console.log(`start-settle: reload ${bad.length ? 'FAILS: ' + bad.slice(0, 12).join('; ') + (bad.length > 12 ? ` (+${bad.length - 12})` : '') : 'matches'}`);
 console.log(`start-settle: ${DRY ? 'dry run, written to ' + dest : 'wrote ' + Object.keys(fr.tables).join(', ')}`);
 if (bad.length) process.exitCode = 1;

@@ -168,7 +168,7 @@ test('owners\' choice (19 Dec 2026): on price only fuel and secondary choices; a
   w.labour.wage[bd.state * nProf + fh] = wageNow;
   assert.equal(investment.upgradeOnUnlock(ctx, n, b, ids), null, 'at today\'s wage labour saving does not pay: the farm keeps its method');
   assert.equal(bd.method, start);
-  w.labour.wage[bd.state * nProf + fh] = wageNow * 6;
+  w.labour.wage[bd.state * nProf + fh] = wageNow * 10;   // dear: on the settled start (19 Dec 2026) six times was not yet enough
   const hi = investment.upgradeOnUnlock(ctx, n, b, ids);
   w.labour.wage[bd.state * nProf + fh] = wageNow;
   assert.ok(/harvesting_process\.(steam|tractors|compression)/.test(hi ?? ''), `dear labour: the unlock moves it to a labour-saving mix (${hi})`);

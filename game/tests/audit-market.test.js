@@ -563,6 +563,20 @@ test('overseas purses refill from the world mines on the bullion timeline (curre
   assert.equal(world.continent.bullion.goldStock, 108); assert.equal(world.flows.metalMade[0], 8);
 });
 
+// 19 Dec 2026: the purses take the overseas output in proportion to their share of the overseas stock, so mines alone
+// grow a purse as fast as its yardstick (goldStock ÷ goldStock0) and leave its bid factor where it was
+test('overseas purses grow from the mines as fast as their yardstick (currency.worldOutput, purseShare)', async () => {
+  const { worldOutput } = await import('../core/finance/currency.js');
+  const { yardstick } = await import('../core/trade/overseas.js');
+  const bu = { timelineWeek: 1000, minedWeek: 150, goldStock: 100000, goldStock0: 100000, outputWeek: 0 };
+  const world = { continent: { bullion: bu, overseas: { purse: Float64Array.of(1700), normalPurse: Float64Array.of(1700) } },
+    flows: { metalMade: Float64Array.of(0, 0) } };
+  const got = worldOutput({ world, tables: { overseas_regions: { rows: [{ id: 'x' }] } } });
+  assert.ok(Math.abs(got - 850 * 1700 / 85000) < 1e-9);                 // 2% of the overseas stock: 2% of the output
+  assert.ok(Math.abs(world.continent.overseas.purse[0] / yardstick(world, 0) - 1) < 2e-3);
+  assert.equal(world.flows.metalMade[0], got);
+});
+
 // the P5 price cap: clearUniform never sets p* above it
 test('price cap: p* never passes the cap; a market whose shelves are empty is rationed at the cap', () => {
   const book = new Book(), law = rationCtx(ECON.MARKET);

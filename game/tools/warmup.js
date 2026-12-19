@@ -65,7 +65,7 @@ import { wageWeek } from '../core/households.js';
 import { isRegionEnd, regionOf } from '../core/trade/traders.js';
 import { parseVolume } from '../core/trade/overseas.js';
 import { projectCost, hurdle, INVEST, levelLimit, SITE_OWN_FIELDS } from '../core/finance/investment.js';
-import { loanRate, bankRateOf, BANK, BANKING, initFinance } from '../core/finance/banks.js';
+import { loanRate, bankRateOf, BANK, BANKING, initFinance, bankBookRow } from '../core/finance/banks.js';
 import { HOLDER } from '../core/money.js';
 import { START_TABLES } from '../tables/schemas/index.js';
 import { plotGood } from '../core/households.js';
@@ -1755,6 +1755,8 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
       // the banks' profit ring (confidence's profit surprise) reloads at the run's own last year of monthly profit, not at
       // full-capacity margins (banks.initFinance reads profitMonth)
       ...(realLoans && world.banks?.profitRing ? { profitMonth: sig(world.banks.profitRing.subarray(n * 36 + 24, n * 36 + 36).reduce((a, x) => a + x, 0) / 12) } : {}),
+      // a settled start carries the banks' books as the run left them (banks.loadBankBooks), not rebuilt from cash and loans
+      ...(realLoans && world.banks ? bankBookRow(world, tables, n) : {}),
       ...budgetRow(world.fiscal, n), ...tariffRow(world, tables, n) });
   }
   const flows = new Map();
@@ -1803,7 +1805,8 @@ export function freeze(run, { realLoans = false, topUp: doTopUp = true } = {}) {
   });
   const last = run.history.at(-1);
   const startMeta = [{ id: 'aurelith', staffMult: run.staff.mult, years: run.years, priceIndex: sig(last?.pi ?? 1), seed: WARM.SEED, startYear: 1836,
-    converged: run.converged, hurdle: sig(run.hA), ...(realLoans && harvestRow(world, tables) ? { harvest: harvestRow(world, tables) } : {}) }];
+    converged: run.converged, hurdle: sig(run.hA), ...(realLoans && harvestRow(world, tables) ? { harvest: harvestRow(world, tables) } : {}),
+    ...(realLoans && world.continent?.bullion ? { bullion: bullionRow(world.continent.bullion) } : {}) }];
   const poolTopUp = { k: topUp.k, nations: topUp.T.map((T, n) => ({ id: nid(n), T, before: topUp.before[n], after: topUp.after[n] })),
     transfers: topUp.transfers.map((x) => ({ from: nid(x.from), to: nid(x.to), gold: x.gold })) };
   return { tables: { startBuildings, startHouseholds, startMarkets, startNations, startFlows, startLots, startOverseas, startMeta, startStates, startSites }, loans, landed, abroad, holes, poolTopUp };
@@ -1928,6 +1931,9 @@ export function tariffRow(world, tables, n) {
 
 /** reloadCheck(tablesWithStart, frozen) -> mismatches (createWorld from the written tables vs the frozen rows, 6 s.f.; shelves excepted). */
 /** loansOn(world, bType) -> { [holder id]: principal + arrears } of the open bank loans of that holder type. */
+/** bullionRow(bu) -> the world gold and silver stock a settled start carries (startMeta bullion; banks.loadBankBooks). */
+const bullionRow = (bu) => ({ goldStock: bu.goldStock, goldStock0: bu.goldStock0, silverStock: bu.silverStock, silverPrice: bu.silverPrice });
+
 export function loansOn(world, bType) {
   const out = {};
   for (const l of world.credit?.loans ?? []) if (l.bType === bType && l.principal + (l.arrears ?? 0) > 0) out[l.bId] = (out[l.bId] ?? 0) + l.principal + (l.arrears ?? 0);

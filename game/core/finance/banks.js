@@ -330,6 +330,7 @@ export function initFinance(world, tables, rng = null) {
 
   centralbank.init(world, tables);
   currency.init(world, tables, rng);
+  loadBankBooks(world, tables);   // a settled start: the run's bank books over the rebuild above
   bonds.init(world, tables);
   investment.init(world, tables);
   // The nation's profit ring (confidence's profit surprise) starts at today's margins, as the investors' rings do, so
@@ -353,6 +354,71 @@ export function initFinance(world, tables, rng = null) {
   }
   world.fin = { on: true };
   for (let n = 0; n < nN; n++) roomOf(world, n, tables);
+}
+
+/**
+ * bankBookRow(world, n) -> { bank, interbank? }: the startNations fields that carry nation n's bank books on a settled
+ * start (tools/warmup.js freeze, realLoans): vault and hoard metal, base money without metal (issued: minting and
+ * subsistence income), the central bank's metal and the banks' claim on it, gold owed overseas, and the interbank loans
+ * n's banks owe (lender, currency, principal, arrears, rate, weeks since taken). Without them a reload rebuilt every
+ * vault as deposits + capital - loans in metal: two years of minted money (11M, no metal) became vault gold, the world
+ * gold stock read 7x, and the timeline's gold into the overseas purses with it (19 Dec 2026).
+ */
+export function bankBookRow(world, tables, n) {
+  const B = world.banks, C = world.central, bu = world.continent?.bullion, nid = (m) => tables.nations.rows[m].id;
+  const bank = { par: world.nations.par[n], gold: B.gold[n], silver: B.silver[n], hoard: B.hoard[n], hoardGold: B.hoardGold[n], hoardSilver: B.hoardSilver[n],
+    issued: B.issued?.[n] ?? 0, cbDebt: B.cbDebt[n], cGold: C?.gold?.[n] ?? 0, cSilver: C?.silver?.[n] ?? 0, cLent: C?.lent?.[n] ?? 0,
+    owed: bu?.owed?.[n] ?? 0, capital: B.capital[n] };
+  const interbank = [];
+  for (const l of world.credit?.loans ?? []) {
+    if (l.kind !== 'interbank' || l.bId !== n || !(l.principal + (l.arrears ?? 0) > 0)) continue;
+    interbank.push({ bank: nid(l.bank), cur: nid(l.cur), principal: l.principal, arrears: l.arrears ?? 0, rate: l.rate, age: world.week - l.start });
+  }
+  return { bank, ...(interbank.length ? { interbank } : {}) };
+}
+
+/**
+ * loadBankBooks(world, tables): a settled start's bank books (startNations bank / interbank, bankBookRow) over
+ * initFinance's rebuild, and the world gold stock (startMeta bullion). Deposits stay the holders' cash less the hoard;
+ * capital is what the books leave (bank-balance identity), which differs from the run's only by the start tables'
+ * rounding (tools/start-settle.mjs compares).
+ */
+export function loadBankBooks(world, tables) {
+  const rows = tables.startNations?.rows ?? [];
+  if (!rows.some((r) => r.bank)) return;
+  const B = world.banks, C = world.central, bu = world.continent.bullion, nat = world.nations, nN = world.dims.nNations;
+  const idx = (id) => tables.nations.index.get(id);
+  const g = tables.startMeta?.rows?.[0]?.bullion;
+  if (g && bu) { bu.goldStock = g.goldStock; bu.goldStock0 = g.goldStock0; bu.silverStock = g.silverStock; bu.silverPrice = g.silverPrice; }
+  const sp = bu?.silverPrice ?? 1 / 15.5;
+  for (const r of rows) {
+    const n = idx(r.id), k = r.bank;
+    if (n === undefined || !k) continue;
+    if (k.par > 0) { nat.par[n] = k.par; if (bu?.parNoted) bu.parNoted[n] = k.par; }
+    B.gold[n] = k.gold; B.silver[n] = k.silver; B.hoard[n] = k.hoard; B.hoardGold[n] = k.hoardGold; B.hoardSilver[n] = k.hoardSilver;
+    B.issued[n] = k.issued; B.cbDebt[n] = k.cbDebt;
+    if (C) { C.gold[n] = k.cGold; C.silver[n] = k.cSilver; C.lent[n] = k.cLent; }
+    B.deposits[n] -= k.hoard;
+    if (bu?.owed) { bu.owed[n] = k.owed; B.foreign[n] -= k.owed / parOf(world, n); }
+  }
+  for (const r of rows) {
+    const n = idx(r.id);
+    for (const x of r.interbank ?? []) {
+      const m = idx(x.bank), cur = idx(x.cur);
+      if (n === undefined || m === undefined || cur === undefined) continue;
+      world.credit.loans.push({ id: world.credit.nextId++, bank: m, kind: 'interbank', bType: BORROWER.BANK, bId: n, cur,
+        principal: x.principal, arrears: x.arrears, rate: x.rate, weekly: 0, start: world.week - x.age, missedMonths: 0, foreign: true });
+      const p = x.principal + x.arrears;
+      B.foreign[m] += p * fx(world, cur, m);
+      B.foreign[n] -= p * fx(world, cur, n);
+    }
+  }
+  for (let n = 0; n < nN; n++) {
+    const assets = (B.gold[n] + B.silver[n] * sp) / parOf(world, n) + B.issued[n] + B.loans[n] + B.foreign[n] + B.bondsHeld[n] + B.foreignBonds[n];
+    B.capital[n] = assets - B.deposits[n] - B.cbDebt[n];
+    B.loansRing.fill(lendBook(B, n), n * 13, n * 13 + 13);
+    if (C) C.loansRing.fill(B.loans[n], n * (C.loansRing.length / nN), (n + 1) * (C.loansRing.length / nN));
+  }
 }
 
 /**

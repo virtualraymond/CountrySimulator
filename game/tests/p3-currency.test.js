@@ -58,7 +58,7 @@ test('currency.init: standards, metal par, drawn windows, gold stock = Aurelith 
   assert.equal(cur.standardOf('Bimetallic'), cur.STANDARD.BIMETALLIC);
 });
 
-test('currency.weekly: timeline 2.2%/yr split 15% mine / 85% purses 45-20-25-10; gold conserved (overseas s.5.3)', () => {
+test('currency.weekly: timeline 2.2%/yr split 15% mine / 85% overseas, the purses their share of it 45-20-25-10; gold conserved (overseas s.5.3)', () => {
   const { world, ctx } = setup();
   const before = metalGold(world), stock = world.continent.bullion.goldStock;
   const purse0 = Array.from(world.continent.overseas.purse);
@@ -70,8 +70,9 @@ test('currency.weekly: timeline 2.2%/yr split 15% mine / 85% purses 45-20-25-10;
   close(world.banks.gold[0], 150 + 0.15 * week);
   close(b.outputWeek, 0.85 * week);
   const shares = [0.25, 0.45, 0.20, 0.10];                // old_realms, far_prairies, southern_isles, jade_coast
-  for (let r = 0; r < 4; r++) close(world.continent.overseas.purse[r] - purse0[r], 0.85 * week * shares[r]);
-  close(world.flows.metalMade[cur.METAL.GOLD], week);
+  const k = cur.purseShare(world.continent.overseas, b);     // the purses' share of the overseas stock (19 Dec 2026)
+  for (let r = 0; r < 4; r++) close(world.continent.overseas.purse[r] - purse0[r], 0.85 * week * k * shares[r]);
+  close(world.flows.metalMade[cur.METAL.GOLD], 0.15 * week + 0.85 * week * k);
   close(metalGold(world) - before, world.flows.metalMade[cur.METAL.GOLD]); // bullion: start + made = end
   close(b.goldStock, stock + week);
 });

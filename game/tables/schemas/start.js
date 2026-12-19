@@ -69,7 +69,9 @@ export const startNations = {
     repayPace: num0, repayKeep: num0,
     // tariff: the tariff law the Treasury desk left at the end of stage A (owner answer W2 (a) of 16 Dec 2026: its last
     // surplus step lowers it one level); createWorld and initLaws load it over the nations row
-    tariff: { type: 'enum', values: ['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25'] } },
+    tariff: { type: 'enum', values: ['tariff.free_trade_0', 'tariff.moderate_10', 'tariff.protectionist_25'] },
+    // bank / interbank: a settled start's bank books and the interbank loans the nation's banks owe (banks.bankBookRow)
+    bank: { type: 'any' }, interbank: { type: 'any' } },
 };
 export const startFlows = {
   table: 'startFlows', required: false,
@@ -93,7 +95,8 @@ export const startMeta = {
   fields: { id: str, staffMult: { type: 'number', min: 0.1 }, years: num0, priceIndex: num0, seed: { type: 'string' }, startYear: num0, converged: { type: 'bool' },
     hurdle: num0, verified: { type: 'bool' },   // P10 s.11: stage A hurdle h_A; stage B verification passed
     settledWeeks: num0,     // tools/start-settle.mjs: weeks the start ran on the full game's rules before it was written
-    harvest: { type: 'any' } },   // a settled start's harvest year in force (events/harvest.js harvestRow / loadStartHarvest)
+    harvest: { type: 'any' },   // a settled start's harvest year in force (events/harvest.js harvestRow / loadStartHarvest)
+    bullion: { type: 'any' } },   // a settled start's world gold and silver stock (banks.loadBankBooks)
 };
 /** Construction sites under way at the freeze (tools/start-settle.mjs; investment.loadStartSites): owner a nation id, rec the
  * site record's own fields (investment.SITE_OWN_FIELDS excepted), retool the building id and method of a method switch. */

@@ -72,7 +72,7 @@ test('a flooded trader asks below its landed cost, sells off, and its imports st
   assert.ok(minP < r.costUnit, `the flooded market's price ${minP} never fell below the landed cost ${r.costUnit}`);
   assert.ok(sold > 8 * inflow, `it sold ${sold}, no more than its inflow over 8 weeks (${8 * inflow}): the flood did not sell off`);
   assert.ok(tr.held[K] < heldAt, 'the shelf did not shrink');
-  const live = tr.routes.filter((x) => x.nation === r.nation && x.dst === r.dst && x.good === r.good);
+  const live = tr.routes.filter((x) => x.nation === r.nation && x.dst === r.dst && x.good === r.good && x.src >= 0);   // overseas routes shrink a quarter a week (above)
   const flowNow = live.reduce((t, x) => t + (x.flow > 0 ? x.flow : 0), 0);
   assert.ok(flowNow < 0.05 * Math.max(flow0, r.avg), `imports kept coming: flow ${flowNow} (was ${flow0})`);
 });

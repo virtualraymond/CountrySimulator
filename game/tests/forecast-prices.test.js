@@ -43,9 +43,11 @@ function scarce(w, ctx, want) {
       // a type whose new levels run its first method in these states (owners value the method a level runs, inv.levelRecipe):
       // one plain recipe, so the tuned good is what every candidate sells and nothing else in its recipe moves the forecast
       const r = recipeOf(AUR, { type }), o = r.outputs[0];
-      const list = all.filter((c) => inv.levelRecipe(w, AUR, type, c.state) === r);
+      const list = all.filter((c) => inv.levelRecipe(w, AUR, type, c.state) === r && !(c.place.room <= 0));   // room for new levels (land types fill up on a settled start)
       if (list.length < 3 || !o || o.item.kind !== 'good' || used.has(o.item.idx)) continue;
       const g = o.item.idx, st = list.map((c) => c.state);
+      // a settled start carries the run's sites under way: the nation's own of this type would already move the forecast
+      for (const x of w.sites) if (x.type === type && x.nation === n && !x.done) x.abandoned = true;
       for (let s = 0; s < w.dims.nStates; s++) if (w.states.nation[s] === n) { w.flows.made[s * nG + g] = 0; w.markets.buyLocal[s * nG + g] = 0; }
       // the output per unit tuned so the first level returns 1.5 x the hurdle at today's prices: the queue's effect on the price then decides whether the next ones pay
       w.mods ??= {}; w.mods.output ??= new Float64Array(w.dims.nStates * nG).fill(1);
