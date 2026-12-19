@@ -2,14 +2,16 @@
 // and scores (politics/blocs.js), monthly. In order: a member leaves when allowed and its invite-accept score for its own bloc has fallen under 0;
 // a nation that can form a bloc forms one; a leader invites every nation whose invite would be accepted (largest leverage advantage first); a nation
 // outside any bloc asks the best leader whose answer would be yes and whose invite it would itself accept (score 10 or more). A leader with a free pick or a
-// mandate buys the principle group of the highest V3 ai_weight (politics/blocs.js bestPrinciple). The nation the player plays is invited and asked too: the invite
+// mandate buys the principle group of the highest V3 ai_weight (politics/blocs.js bestPrinciple). A leader with Advanced research demands its Education System
+// law of one member with No Schools a month whose enactment chance is 20% or more (politics/imposition.js). The nation the player plays is invited and asked too: the invite
 // or request reaches it as a card (politics/blocs.js BLOC_INVITE / BLOC_ASK), and an AI leader's ask to the player's bloc needs only the asker's own accept score.
 // Every act records a reason (cabinet desk).
 
-import { BLOC } from '../politics/consts.js';
+import { BLOC, IMPOSE, NLG, L as LAW } from '../politics/consts.js';
 import { decentralized } from '../politics/diplomacy.js';
 import { blocOf, blocLed, checkForm, checkInvite, checkAsk, checkLeave, inviteScore, askScore, advantage, bestPrinciple, swapPick } from '../politics/blocs.js';
 import * as people from '../people.js';
+import { checkImpose, chance as imposeChance } from '../politics/imposition.js';
 import { aiReason } from './reasons.js';
 import { issue, nid } from './util.js';
 
@@ -51,6 +53,17 @@ export function run(ctx, n) {
       if (!(ai.isAI[t] || people.isHuman(world, t)) || checkInvite(ctx, n, t)) continue;
       const s = inviteScore(world, tables, n, t);
       if (s.score >= BLOC.ACCEPT) list.push({ t, s, adv: advantage(world, tables, n, t) });
+    }
+    // law imposition (V3 laws/01_education_system ai_impose_chance +10 when the member has No Schools; NAI IMPOSE_LAW_MIN_ENACTMENT_CHANCE 0.2)
+    for (const t of led.members) {
+      if (t === n || world.politics.law[t * NLG + LAW.EDUCATION] !== 0 || checkImpose(ctx, n, t)) continue;
+      const step = world.politics.law[n * NLG + LAW.EDUCATION], ch = imposeChance(world, tables, t, LAW.EDUCATION, step);
+      if (ch < IMPOSE.AI_MIN_CHANCE) continue;
+      if (issue(ctx, n, 'imposeLaw', { target: nid(tables, t) })) {
+        aiReason(ctx, n, 'cabinet', 'bloc_impose_law', { target: { type: 'nation', id: nid(tables, t) }, amount: ch,
+          because: [{ factor: 'no_schools', value: 1 }, { factor: 'enactment_chance', value: ch }] });
+        break;
+      }
     }
     list.sort((a, b) => b.adv - a.adv || a.t - b.t);
     for (const { t, s, adv } of list) {

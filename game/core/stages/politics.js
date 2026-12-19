@@ -11,6 +11,7 @@ import { lawInfo, initLaws, syncMirrors, applyFx, runBuyout, addMemory, openWind
 import { computeLean, computeClout, computeApproval, updateMoods, moodOutputs, topDemands, drawLeaders, temperament,
   calcWants } from '../politics/groups.js';
 import { runCampaigns, checkPromises, budgetAct } from '../politics/campaigns.js';
+import { runImpositions } from '../politics/imposition.js';
 import { breadFlags, updateUnrest, composeOut, ensureTurmoil, addUnrest } from '../politics/unrest.js';
 import { runEvents, payQueue, defiant, rwLeague } from '../politics/events.js';
 import { updateRevolution, pushLaws } from '../politics/revolution.js';
@@ -233,6 +234,7 @@ export function runPolitics(ctx) {
   if (!eventsOff(P)) for (let n = 0; n < nN; n++) updateRevolution(ctx, pin, n);
   // 11. campaigns, promises, buy-out
   runCampaigns(ctx, pin, w);
+  runImpositions(ctx);                                     // Power Bloc law imposition: law in force, lost rights, AI buttons
   checkPromises(world);
   for (let n = 0; n < nN; n++) runBuyout(ctx, n, w);
   // 12. effects, outputs, expiry, rings

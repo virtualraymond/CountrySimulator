@@ -23,7 +23,7 @@ import { heldShares, treasuryFrac } from '../core/finance/shares.js';
 import { HOOKS } from '../core/hooks.js';
 import { offeredChoices } from '../core/events/cards.js';
 import { enactView } from '../core/politics/enactevents.js';
-import { blocCardView } from './blocview.js';
+import { blocCardView, imposeView } from './blocview.js';
 import { blocOfActive } from '../core/politics/principles.js';
 import { taxOpen } from '../core/research/gates.js';
 import { innovationCapOf } from '../core/research/research.js';
@@ -786,7 +786,7 @@ export function switchesOf(world) {
 
 /** createListWatch() -> { next(sim) }: the lists that changed since the last call (first call: all), else null. */
 export function createListWatch() {
-  const last = { buildings: null, exceptions: null, overrides: null, cards: null, subsidies: null, tariffs: null };
+  const last = { buildings: null, exceptions: null, overrides: null, cards: null, subsidies: null, tariffs: null, impose: null };
   return {
     next(sim) {
       const w = sim.world;
@@ -798,7 +798,9 @@ export function createListWatch() {
           impWk: Array.from(w.nations.tariffImpWk), expWk: Array.from(w.nations.tariffExpWk), caps: LAW_CAPS, nG: w.dims.nGoods } : null,
         subsidies: Array.from({ length: w.dims.nNations }, (_, n) => [...fullSubsidyOf(w, n)]),   // building types each nation subsidises in full
         overrides: w.trade?.overrides ?? [],
-        cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c), ...(c.kind === 'enactment' ? { view: (() => { try { return enactView({ world: w, tables: sim.tables }, c); } catch { return null; } })() } : {}), ...(c.event === 'BLOC_INVITE' || c.event === 'BLOC_ASK' ? { view: (() => { try { return blocCardView(w, sim.tables, c); } catch { return null; } })() } : {}) })),   // night 3
+        cards: (w.events?.cards ?? []).map((c) => ({ ...c, offered: offeredChoices({ world: w, tables: sim.tables }, c), costs: cardCosts(sim, c), ...(c.kind === 'enactment' ? { view: (() => { try { return enactView({ world: w, tables: sim.tables }, c); } catch { return null; } })() } : {}), ...(c.event === 'BLOC_INVITE' || c.event === 'BLOC_ASK' || c.event === 'BLOC_IMPOSE' ? { view: (() => { try { return blocCardView(w, sim.tables, c); } catch { return null; } })() } : {}) })),   // night 3
+        // Power Bloc law demands (core/politics/imposition.js), one per nation demanded of: the Laws screen shows the player's
+        impose: (w.diplo?.impose ?? []).map((x) => { try { return imposeView(w, sim.tables, x.target); } catch { return null; } }).filter(Boolean),
       };
       let out = null;
       for (const k of Object.keys(now)) {

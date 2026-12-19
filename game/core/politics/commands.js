@@ -10,6 +10,7 @@ import { composeOut } from './unrest.js';
 import { movementById, setAction } from './movements.js';
 import { checkForm, checkInvite, checkAsk, checkLeave, checkAdopt, formBloc, invite, askToJoin, leaveBloc, adoptPrinciple, checkChange, changePrinciple } from './blocs.js';
 import { principleMethods } from '../research/automethods.js';
+import { checkImpose, impose, imposeOf, answer as answerImpose, canEnact, interference } from './imposition.js';
 import { checkPropose, answerProposal, cancelAgreement, retaliate, truce, KINDS, checkClaim, addClaim, checkEmbassy, openEmbassy, endEmbassy } from './diplomacy.js';
 
 function reject(ctx, cmd, code) { ctx.alert({ kind: 'command-rejected', command: cmd.kind, code }); }
@@ -71,6 +72,7 @@ export const COMMANDS = {
     const la = lawArgs(ctx, cmd); if (!la) return;
     const { world, tables } = ctx, P = world.politics, { lg, step } = la, i = n * NLG + lg, cur = P.law[i];
     if (P.campaign[n]) return reject(ctx, cmd, 'busy');
+    if (interference(world, n) === 'start') return reject(ctx, cmd, 'foreign_interference');   // V3 foreign_legislative_interference
     if (retryWeek(world, tables, n, lg, step) > world.week) return reject(ctx, cmd, 'locked');
     if (step === cur) return reject(ctx, cmd, 'already_active');
     if (!lawOpen(ctx, people, n, lg, step).ok) return reject(ctx, cmd, 'gate');
@@ -86,6 +88,7 @@ export const COMMANDS = {
     const n = nationOf(ctx, cmd); if (n < 0) return;
     const P = ctx.world.politics, c = P.campaign[n];
     if (!c) return reject(ctx, cmd, 'none');
+    if (interference(ctx.world, n) === 'cancel') return reject(ctx, cmd, 'foreign_interference');   // V3 foreign_legislative_interference_enactment
     if (c.checks > 0) delayRetry(ctx, n, c);
     P.campaign[n] = null;
   },
@@ -151,6 +154,26 @@ export const COMMANDS = {
     const code = checkInvite(ctx, n, t);
     if (code) return reject(ctx, cmd, code);
     invite(ctx, n, t);
+  },
+
+  /** imposeLaw { target }: the bloc's leader demands its Education System law of a member (V3 can_impose; politics/imposition.js). Rejects: see checkImpose. */
+  imposeLaw(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const t = ctx.tables.nations.index.get(cmd.args?.target);
+    if (t === undefined) return reject(ctx, cmd, 'bad_args');
+    const code = checkImpose(ctx, n, t);
+    if (code) return reject(ctx, cmd, code);
+    impose(ctx, n, t);
+  },
+
+  /** imposeAnswer { choice: 'enact' | 'refuse' }: the open demand's buttons (V3 button_implement_law_imposition / button_refuse_law_imposition). */
+  imposeAnswer(ctx, cmd) {
+    const n = nationOf(ctx, cmd); if (n < 0) return;
+    const x = imposeOf(ctx.world, n), ch = cmd.args?.choice;
+    if (!x || x.stage !== 'open') return reject(ctx, cmd, 'none');
+    if (ch !== 'enact' && ch !== 'refuse') return reject(ctx, cmd, 'bad_args');
+    if (ch === 'enact') { const why = canEnact(ctx, x); if (why) return reject(ctx, cmd, why); }
+    answerImpose(ctx, x, ch);
   },
 
   /** askToJoin { leader }: ask a bloc leader for a place; it answers at once by askScore. Rejects: see checkAsk. */

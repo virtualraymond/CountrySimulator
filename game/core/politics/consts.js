@@ -249,6 +249,24 @@ export const BLOC = Object.freeze({
 });
 
 /**
+ * Law imposition in a Power Bloc (V3 laws/01_education_system can_impose with leader_modifier country_can_impose_same_lawgroup_education_system_in_power_bloc_bool;
+ * on_actions on_impose_law; events/law_imposition_events.1; journal_entries/00_impose_law je_law_imposition; scripted_buttons/04_law_imposition_buttons;
+ * static_modifiers impose_law_cooldown / foreign_legislative_interference(_enactment) / agreeable_to_imposition; defines NAI IMPOSE_LAW_MIN_ENACTMENT_CHANCE).
+ */
+export const IMPOSE = Object.freeze({
+  COOLDOWN: 52,                                     // impose_law_cooldown days = 365
+  SUCCESS: 0.1,                                     // agreeable_to_imposition country_law_enactment_success_add
+  REFUSE_REL: -30, REFUSE_COH: -5,                  // law_imposition_events.1.c: change_relations -30, add_cohesion_percent -0.05
+  LATER_REL: -50, LATER_COH: -10,                   // button_refuse_law_imposition: change_relations -50, add_cohesion_percent -0.10
+  DONE_REL: 20,                                     // je_law_imposition outcome: change_relations 20
+  AI_MIN_CHANCE: 0.2,                               // IMPOSE_LAW_MIN_ENACTMENT_CHANCE
+  STEPS: Object.freeze([0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40]),   // law_imposition_events.1 a.1 / a.2 ai_chance: +10 (or -10) above each
+  BUTTON_STEPS: Object.freeze([0.1, 0.2, 0.3, 0.4, 0.5]),             // button_implement_law_imposition ai_chance: +10 / +20 / +30 / +40 / +50
+  AGE_WEEKS: Object.freeze([71, 143, 214, 286]),                      // button_refuse_law_imposition: journal_entry_age > 500 / 1000 / 1500 / 2000 days, +10 each
+  REL_NEUTRAL: 20, REL_POOR: -20, REL_COLD: -50,    // RELATIONS_THRESHOLD_CORDIAL (neutral is below it), _POOR, _COLD
+});
+
+/**
  * Power Bloc principles: the nine economic groups of V3 common/power_bloc_principles/00_power_bloc_principles.txt and
  * common/power_bloc_principle_groups (design/unrest-diplomacy.md "Power Blocs are V3's Trade League"). One table; every number names the V3 key it comes from.
  * V3: a mandate buys a group at level 1 or one more level (notification_power_bloc_principle_added / _upgraded: one mandate each), at most
@@ -276,6 +294,7 @@ export const PRINCIPLES = Object.freeze({
     buildSpeed: { v3: 'state_construction_mult', label: 'Construction speed', fmt: 'pct' },
     uniCost: { v3: 'country_institution_cost_institution_schools_mult', label: 'Cost of building universities', fmt: 'pct' },
     noSchools: { v3: 'country_disallow_law_no_schools_bool', label: 'Members may not enact No Schools', fmt: 'flag' },
+    imposeEdu: { v3: 'leader_modifier country_can_impose_same_lawgroup_education_system_in_power_bloc_bool', label: 'Leader may demand its Education System law of members (politics/imposition.js)', fmt: 'flag' },
     spread: { v3: 'institution_modifier country_tech_spread_mult', label: 'Technology spread', fmt: 'pct' },
     aheadPerSchool: { v3: 'institution_modifier country_ahead_of_time_research_penalty_mult', label: 'Ahead of Time Penalty per Schools level', fmt: 'pct' },
     innovCap: { v3: 'institution_modifier country_weekly_innovation_max_add', label: 'Innovation cap a week per Schools level', fmt: 'add' },
@@ -307,8 +326,8 @@ export const PRINCIPLES = Object.freeze({
       { carrierCost: -0.25 }, { carrierCost: -0.25, buildSpeed: 0.1 }, { carrierCost: -0.25, buildSpeed: 0.1 }],
       none: [[3, 'construction companies', 'no companies']] },
     advanced_research: { v3: 'principle_group_advanced_research', name: 'Advanced research', levels: [
-      { uniCost: -0.1, noSchools: 1, spread: 0.05 }, { uniCost: -0.25, noSchools: 1, spread: 0.05, aheadPerSchool: -0.05 }, { uniCost: -0.5, noSchools: 1, spread: 0.05, aheadPerSchool: -0.05, innovCap: 5 }],
-      none: [[1, 'country_institution_size_change_speed_institution_schools_mult +25% / +40% / +50%', 'no institutions that grow'], [1, 'country_can_impose_same_lawgroup_education_system_in_power_bloc_bool', 'no way to impose a law on another nation']] },
+      { uniCost: -0.1, noSchools: 1, imposeEdu: 1, spread: 0.05 }, { uniCost: -0.25, noSchools: 1, imposeEdu: 1, spread: 0.05, aheadPerSchool: -0.05 }, { uniCost: -0.5, noSchools: 1, imposeEdu: 1, spread: 0.05, aheadPerSchool: -0.05, innovCap: 5 }],
+      none: [[1, 'country_institution_size_change_speed_institution_schools_mult +25% / +40% / +50%', 'no institutions that grow']] },
     freedom_of_movement: { v3: 'principle_group_freedom_of_movement', name: 'Freedom of movement', levels: [
       { quota: 0.25 }, { quota: 0.25, attract: 0.5 }, { quota: 0.25, attract: 0.5, wide: 1 }],
       none: [[3, 'a University / Art Academy method that raises migration attraction', 'no such method']] },
