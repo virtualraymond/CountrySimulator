@@ -28,7 +28,7 @@ import { spark } from '../kit/spark.js';
 import { ok, num, pct, money, DASH } from '../kit/fmt.js';
 import { balanceBar } from '../kit/bar.js';
 import { iconTier } from '../kit/icons.js';
-import { priceCell, flagChip, comingChip, priceId, vsBase, baseGauge, stateLink, goodName, stateName } from '../kit/pricetip.js';
+import { priceCell, flagChip, comingChip, priceId, vsBase, baseGauge, stateLink, goodName, stateName, typeName } from '../kit/pricetip.js';
 import { uiScale } from '../kit/scale.js';
 import { methodRow } from '../../core/pm.js';
 import { worldShare, goodMarketRow, localRows, worldOrders, needsOf, typeRows, dutyOf } from './gmodel.js';
