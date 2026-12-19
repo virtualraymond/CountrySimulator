@@ -2,7 +2,7 @@
 // Bureaucracy at the start, as Victoria 3's start dates (design/unrest-diplomacy.md "Bureaucracy, as Victoria 3").
 //   node tools/start-bureaucracy.mjs [--dry] [--target dir]   (dir default data/aurelith; also run it on data/aurelith/rule-start)
 // V3 countries start near balance (produced about 1.1 x used). Each nation's Government offices (in its capital) get the whole
-// levels that make produced = 100 + 10 x levels reach 1.1 x used, where used (core/politics/bureaucracy.js bureauOf) counts the
+// levels that make produced = 100 + (the start method's Bureaucracy a level) x levels reach 1.1 x used, where used (core/politics/bureaucracy.js bureauOf) counts the
 // nation's states, its Schools level, and its treasury-owned building levels (each Government office level is one of them), staffed in
 // full by moving the capital's cottagers (with their share of the group's cash) into the profession lines, as start-universities.mjs does.
 // The old school buildings (the Schools institution has no teachers now) are dropped from the start; their professionals stay as people.
@@ -16,6 +16,7 @@ import { createSim, runWeek } from '../core/tick.js';
 import { labourParams } from '../core/labour/params.js';
 import { linesOf, workers } from '../core/labour/market.js';
 import { bureauOf, BUR } from '../core/politics/bureaucracy.js';
+import { govBureaucracy } from '../core/progress/public.js';
 
 const GAME = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DRY = process.argv.includes('--dry');
@@ -49,8 +50,10 @@ for (const n of NA) {
   const nIdx = T.nations.index.get(n.id), row = bRow.get(`${n.capital}:government_offices`);
   if (!row || n.id === 'unclaimed' || n.playable === false && !row) continue;
   const own = Math.max(1, Math.ceil(row.levels - 1e-6)), used = bureauOf(world, T, nIdx).used - own;   // adminCap is 0 at week 0: used does not depend on it
-  const L = Math.max(own, Math.ceil((RATIO * used - BUR.BASE) / (BUR.GOV_LEVEL - RATIO)));
-  levels.set(n.id, { L, used: used + L, nIdx });
+  const per = govBureaucracy(T, row);   // Bureaucracy a level of the office's start method (V3 10 / 50 / 65 / 100)
+  const L = Math.max(own, Math.ceil((RATIO * used - BUR.BASE) / (per - RATIO)));
+  if (!Number.isFinite(L)) throw new Error(`start-bureaucracy: ${n.id}: no level count (Bureaucracy a level ${per}, used ${used})`);
+  levels.set(n.id, { L, per, used: used + L, nIdx });
   row.levels = L; row.built = L;
 }
 // 2. staff, from the capital's cottagers
@@ -76,6 +79,6 @@ for (const bd of world.buildings) {
     moved += h;
   });
 }
-for (const [id, v] of levels) console.log(`start-bureaucracy: ${id} government offices ${v.L} levels, produced ${BUR.BASE + BUR.GOV_LEVEL * v.L}, used ${v.used.toFixed(1)}`);
+for (const [id, v] of levels) console.log(`start-bureaucracy: ${id} government offices ${v.L} levels, produced ${BUR.BASE + v.per * v.L}, used ${v.used.toFixed(1)}`);
 console.log(`start-bureaucracy: ${moved.toFixed(1)} heads of cottagers moved into their staff`);
 if (!DRY) { write(SB); write(SH); console.log('start-bureaucracy: wrote startBuildings.json and startHouseholds.json in ' + TARGET); }
