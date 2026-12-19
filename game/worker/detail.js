@@ -48,7 +48,7 @@ import { licencePrice, ROYALTY, ROYALTY_W } from '../core/research/licences.js';
 import { researchable } from '../core/research/research.js';
 import { meta as popMeta } from '../core/pop/state.js';
 import { regionProspects, pushOf, sailWeeks, yearOf } from '../core/pop/abroad.js';
-import { LAW, MIRROR, LG_IDS, DIPLO, G as IG_IDS_C } from '../core/politics/consts.js';
+import { LAW, MIRROR, LG_IDS, DIPLO, G as IG_IDS_C, NLG, L, WAGE_TARGET } from '../core/politics/consts.js';
 import { seaRoute } from '../core/trade/overseas.js';
 import { claimPower, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf, checkPropose } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
@@ -305,8 +305,8 @@ function lawPreviewMore(env, w, t, n, lg, now, step, mine, out) {
       out.lines.push({ icon: 'coin', tone: 'info', text: `Peasants would owe ${Math.round(d1 * 100)}% of the plot product to the Landowners; land tax falls on it`, unit: null });
     }
   } else if (id === 'press') {
-    const up = LAW.PRESS_UPKEEP * wkOut, u0 = now === 0 ? up : 0, u1 = step === 0 ? up : 0;
-    if (u0 !== u1) out.lines.push({ icon: 'treasury', tone: u1 > u0 ? 'neg' : 'pos', text: 'Press bureau upkeep', value: u1, was: u0, unit: 'money_week', note: 'paid to Professionals, outside the budget lines', delta: u0 - u1 });
+    const up = LAW.PRESS_UPKEEP * wkOut, u0 = now <= 1 ? up : 0, u1 = step <= 1 ? up : 0;   // censors: Outlawed Dissent, Censorship
+    if (u0 !== u1) out.lines.push({ icon: 'treasury', tone: u1 > u0 ? 'neg' : 'pos', text: 'Censors\u2019 upkeep', value: u1, was: u0, unit: 'money_week', note: 'paid to Professionals, outside the budget lines', delta: u0 - u1 });
   } else if (id === 'monetary_standard') {
     const prem = (k) => (k === 2 ? BOND.GOLD : k === 3 ? BOND.PAPER : 0), dp = prem(step) - prem(now), debt = N.debt?.[n] ?? 0;
     if (dp !== 0) out.lines.push({ icon: 'treasury', tone: dp > 0 ? 'neg' : 'pos', text: `Bond premium ${dp > 0 ? '+' : '\u2212'}${Math.abs(dp * 100).toFixed(1)} points on new bonds`, value: debt * dp / 52, unit: debt > 0 ? 'money_week' : null, note: debt > 0 ? 'on today\u2019s debt once it is all refinanced' : 'you have no debt now', delta: debt > 0 ? -debt * dp / 52 : undefined });
@@ -315,6 +315,45 @@ function lawPreviewMore(env, w, t, n, lg, now, step, mine, out) {
     for (let l = 0; l <= LINE.RELIEF; l++) if (F.level[n * N_LINE + l] > cap1 + 1e-9) cut.push(LINE_IDS[l]);
     out.lines.push(cut.length ? { icon: 'treasury', tone: 'warn', text: `${cut.length} budget line${cut.length > 1 ? 's' : ''} above ${Math.round(cap1 * 100)}% would be cut to it (${cut.join(', ').replace(/_/g, ' ')})`, unit: null }
       : { icon: 'treasury', tone: 'info', text: `Budget lines may run up to ${Math.round(cap1 * 100)}% of need`, unit: null });
+  }
+}
+
+/** lawMethodLines: production-method steps the target law forbids (V3 disallowing_laws) that n's buildings run now, and
+ *  the law wage floor before and after (WAGE_TARGET: Labor Rights and Welfare). */
+function lawMethodLines(w, t, n, lg, now, step, mine, out) {
+  const row = (k) => t.laws.rows.find((r) => r.group === LG_IDS[lg] && r.order === k + 1);
+  const to = row(step)?.id, from = row(now)?.id;
+  if (to && t.methodsteps?.rows?.some((r) => r.forbiddenBy?.length)) {
+    let k = 0, lv = 0, rev = 0, freed = 0;
+    const steps = new Map(), names = new Set();
+    for (const r of t.methodsteps.rows) if (r.forbiddenBy?.length) steps.set(r.id, r);
+    for (const bd of w.buildings) {
+      if (bd.closed || w.states.nation[bd.state] !== n) continue;
+      const p = partsOf(t, bd.method);
+      if (!p) continue;
+      for (const g of groupsOf(t, p.type)) {
+        const r = p[g] ? steps.get(p[g]) : null;
+        if (!r) continue;
+        if (r.forbiddenBy.includes(to)) { k++; lv += levelOf(bd); rev += Math.max(0, bd.revE ?? 0); names.add(r.name ?? r.id); }
+        else if (from && r.forbiddenBy.includes(from)) freed++;
+      }
+    }
+    if (k > 0) out.lines.push({ icon: 'building', tone: 'warn', text: `${k} building${k > 1 ? 's' : ''} (${lv < 10 ? lv.toFixed(1) : Math.round(lv)} levels) running ${[...names].join(', ')} switch back at once`, value: rev, unit: 'money_week', note: 'their sales a week now, before the switch' });
+    else {
+      const allowed = [...steps.values()].filter((r) => from && r.forbiddenBy.includes(from) && !r.forbiddenBy.includes(to));
+      if (allowed.length) out.lines.push({ icon: 'building', tone: 'info', text: `Owners may take up ${[...new Set(allowed.map((r) => r.name ?? r.id))].join(', ')} again`, unit: null });
+    }
+  }
+  if (LG_IDS[lg] === 'working_hours' || LG_IDS[lg] === 'poor_relief') {
+    const P = w.politics, h = P.law[n * NLG + L.WORKING_HOURS], rl = P.law[n * NLG + L.POOR_RELIEF];
+    const f = (hh, rr) => { const x = (WAGE_TARGET.HOURS[hh] ?? 0) + (WAGE_TARGET.RELIEF[rr] ?? 0); return x > 0 ? 1 + WAGE_TARGET.INSTITUTION_LEVELS * x : 0; };
+    const f0 = f(h, rl), f1 = LG_IDS[lg] === 'working_hours' ? f(step, rl) : f(h, step);
+    if (f0 !== f1) {
+      let b = 0;
+      for (const s of mine) b += w.households?.basicCost?.[s] ?? 0;
+      b = mine.length ? b / mine.length : 0;
+      out.lines.push({ icon: 'coin', tone: f1 > f0 ? 'warn' : 'info', text: f1 > 0 ? `Wage floor: ${f1.toFixed(1)}\u00d7 the Basic basket in every works (Servants and Cottagers not covered)` : 'No wage floor', value: f1 * b, was: f0 * b, unit: 'money_week', note: 'a worker a week, at this week\u2019s basket (average of your states)' });
+    }
   }
 }
 
@@ -348,7 +387,7 @@ function lawPreview(env, { group, step, nation } = {}) {
     }
   } else if (LG_IDS[lg] === 'poor_relief') {
     const K = FISCAL.RELIEF_K, k0 = K[now] ?? 0, k1 = K[step] ?? 0;
-    // each step is priced with its own coverage (relief insurance leaves out Servants and Cottagers): k x Wf x the jobless it insures
+    // each step is priced with its own coverage: k x Wf x the jobless it covers
     let b0 = 0, b1 = 0, jl = 0;
     for (const s of mine) {
       b0 += reliefBase(w, t, s, now); b1 += reliefBase(w, t, s, step);
@@ -361,6 +400,7 @@ function lawPreview(env, { group, step, nation } = {}) {
     out.lines.push({ icon: 'treasury', tone: 'neg', text: `Buy out ${count} private buildings at book value`, value: total, unit: 'money', perWeek: total / LAW.BUYOUT_WEEKS, note: `paid from the treasury over ${Math.round(LAW.BUYOUT_WEEKS / 52)} years`, delta: -total / LAW.BUYOUT_WEEKS });
   }
   lawPreviewMore(env, w, t, n, lg, now, step, mine, out);
+  lawMethodLines(w, t, n, lg, now, step, mine, out);
   // V3 law tooltip: the net a week of the treasury lines, the enactment (same odds as the Enact dialog) and approval
   const ds = out.lines.filter((x) => typeof x.delta === 'number' && Number.isFinite(x.delta));
   out.net = ds.length ? ds.reduce((a, x) => a + x.delta, 0) : null;
@@ -850,8 +890,7 @@ function claims(env, args) {
  * levies(env) -> the player's stamp duties and investment nudges (bible s.9.1 stamp duty, s.9.6 nudges). Read-only:
  * fields levies.ensureLevies would create are read with their defaults (STAMP.START, empty lists).
  *   { on, stamp: [{ kind, rate, max, open, tech, quarter (changed this quarter), collected }], licenceTotal, subsidyTotal,
- *     nudges: [{ id, kind, type, state, building, rate, until }], limits: { rateMax, subsidyTypes, licences, inviteWeeks },
- *     inviteLeft: { stateId: weeks until the next invitation } }
+ *     nudges: [{ id, kind, type, state, building, rate, until }], limits: { rateMax, subsidyTypes, licences } }
  */
 function levies(env) {
   const { sim, me } = env, w = sim.world, t = sim.tables, F = w.fiscal;
@@ -862,12 +901,6 @@ function levies(env) {
     collected: F.levyTotal ? F.levyTotal[me * LEVY.N + k] : 0 }));
   const nudges = (F.nudges ?? []).filter((x) => x.nation === me).map((x) => ({ id: x.id, kind: x.kind, type: x.type,
     state: x.state >= 0 ? t.states.rows[x.state].id : null, building: x.building, rate: x.rate, until: x.until >= 1e8 ? null : x.until }));
-  const inviteLeft = {};
-  for (let s = 0; s < w.dims.nStates; s++) {
-    if (w.states.nation[s] !== me) continue;
-    const last = F.invited?.[s];
-    inviteLeft[t.states.rows[s].id] = last === undefined ? 0 : Math.max(0, NUDGE.INVITE_WEEKS - (w.week - last));
-  }
   // the Subsidies line's breakdown: every building of a subsidised type, and what the treasury paid it this week
   // (core/fiscal/levies.js runFullSubsidies sets bd.subsidyWeek)
   const subTypes = fullSubsidyOf(w, me), subsidised = [];
@@ -879,7 +912,7 @@ function levies(env) {
   }
   const subTypeRows = subTypes.map((type) => ({ type, typeName: t.buildings.rows[t.buildings.index.get(type)]?.name ?? type }));
   return { on: true, stamp, licenceTotal: F.levyTotal ? F.levyTotal[me * LEVY.N + LEVY.LICENCE] : 0, subsidyTotal: F.subsidyTotal?.[me] ?? 0,
-    subsidyTypes: subTypeRows, subsidised, nudges, limits: { rateMax: NUDGE.RATE_MAX, licences: NUDGE.LICENCES, inviteWeeks: NUDGE.INVITE_WEEKS }, inviteLeft };
+    subsidyTypes: subTypeRows, subsidised, nudges, limits: { rateMax: NUDGE.RATE_MAX, licences: NUDGE.LICENCES } };
 }
 
 function debtsWith(env, args) {

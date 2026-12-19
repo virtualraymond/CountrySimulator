@@ -57,7 +57,7 @@ test('the service, the building and its methods exist; the start has sector leve
   assert.equal(floorMult(AUR, K), 0.7, 'its floor is the running cost, as freight');
   const row = AUR.buildings.rows[AUR.buildings.index.get('construction')];
   assert.equal(row.build.crewWeeks, 2.2);   // Victoria 3's construction sector tier 25 x K (tools/construction-tiers.mjs, 18 Dec 2026)
-  assert.deepEqual(row.build.materials, [{ good: 'tools', qty: 6.29 }]);
+  assert.deepEqual(row.build.materials, [], 'points only, as Victoria 3 (required_construction)');
   const base = recipeById(AUR, 'construction.timber_and_brick');
   assert.equal(base.outputs[0].item.idx, K);
   const hands = AUR.professions.index.get('hands');
@@ -65,9 +65,12 @@ test('the service, the building and its methods exist; the start has sector leve
   const bill = fallbackBill(AUR).map((m) => [m.id, Math.round(m.q * 1e6) / 1e6]);
   assert.deepEqual(bill, [['fabric', 15.624953], ['timber', 46.875002]], 'the wooden-buildings bill per CP (Victoria 3: wood 75, fabric 25, at one scale: 3.93 x the bill of before)');
   assert.ok(AUR.startBuildings.rows.some((r) => r.type === 'construction' && r.levels > 0));
-  // a building's bill is its fittings: the timber, bricks and tools per CP moved into the sector's methods
-  const ship = AUR.buildings.rows[AUR.buildings.index.get('shipyard')];
-  assert.deepEqual(ship.build.materials.map((m) => m.good + m.qty), ['timber154.06', 'tools70.63']);
+  // a building's own bill keeps no construction goods (19 Dec 2026): timber and tools come with every point, as V3's
+  // wood and tools; goods that belong to the building (a railway's steel) stay
+  const ownBill = (id) => AUR.buildings.rows[AUR.buildings.index.get(id)].build.materials.map((m) => m.good);
+  assert.deepEqual(ownBill('shipyard'), []);
+  assert.deepEqual(ownBill('railway'), ['steel']);
+  for (const r of AUR.buildings.rows) assert.ok(!(r.build?.materials ?? []).some((m) => m.good === 'timber' || m.good === 'tools'), r.id);
   // Victoria 3: a point costs the goods the sector uses for it (no wage: the sector's staff are the treasury's); the base
   // price is those goods at local base prices
   const sim = createSim({ tables: AUR, tablesHash: hash, seed: 'p' }), w = sim.world, nG = w.dims.nGoods;

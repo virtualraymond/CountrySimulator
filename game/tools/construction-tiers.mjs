@@ -4,6 +4,7 @@
 // (build.crewWeeks) = its V3 building's tier x K; K is chosen once so the mean over the start buildings' levels is unchanged
 // (the old points and the start levels are frozen below). Buildings V3 lacks keep their points. Materials, fullBill and cost
 // follow the points (same bill per point); months follow investment.buildWeeks. Idempotent: the bill is scaled by new / current points.
+// A level's own bill keeps no construction goods (timber, tools: below).
 //   node tools/construction-tiers.mjs [--dry]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -51,6 +52,18 @@ for (const row of t.rows) {
   if (row.build.months != null) row.build.months = months(cw);
   row.build.v3 = `${v3} ${tier}`;
   out.push([row.id, old0, cw]);
+}
+// Victoria 3 buildings cost required_construction only (common/buildings/*.txt): the goods are the construction sector's,
+// bought with every point (Raymond, 19 Dec 2026: V3's construction goods). Wood and tools are those goods, so a level's own
+// bill drops timber and tools, which it paid twice and whose shortage slowed its site; goods that belong to the building
+// (rails, engines, glass, copper...) stay. The card's cost at standard prices loses their value. Idempotent.
+const POINT_GOODS = new Set(['timber', 'tools']);
+const basePrice = new Map(JSON.parse(fs.readFileSync(path.join(path.dirname(F), 'goods.json'), 'utf8')).rows.map((g) => [g.id, g.basePrice]));
+for (const row of t.rows) {
+  if (!row.build?.materials?.some((x) => POINT_GOODS.has(x.good))) continue;
+  const gone = row.build.materials.filter((x) => POINT_GOODS.has(x.good)).reduce((a, x) => a + x.qty * (basePrice.get(x.good) ?? 0), 0);
+  row.build.materials = row.build.materials.filter((x) => !POINT_GOODS.has(x.good));
+  if (row.build.cost != null) row.build.cost = Math.max(0, Math.round(row.build.cost - gone));
 }
 console.log(`K = ${K.toFixed(5)} (points = tier x K)`);
 console.table(out.map(([id, o, n]) => ({ id, old: o, new: n })));

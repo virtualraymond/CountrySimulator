@@ -513,7 +513,7 @@ export function setBudgets(ctx, opts = {}) {
       }
     }
     // AUDIT-labour L5: the Basic basket (table basket 2) per worker of the state's wage professions at this week's
-    // prices, Σ C1 ÷ Σ workers; the Wage boards law floor is 1.2 x it (stages/politics.js lawWageFloor), read next week
+    // prices, Σ C1 ÷ Σ workers; the law wage floor is a multiple of it (stages/politics.js lawWageFloor), read next week
     if (H.basicCost) H.basicCost[s] = basicW > 0 ? basicC / basicW : 0;
     // the plot's income per worker (the land-or-job choice, JOB_SWITCH both ways, s.8.4, Q5): last week's sales per plot
     // worker (production.settlePlot: the families' grain after dues and homespun) + subsistence income. With nobody on the

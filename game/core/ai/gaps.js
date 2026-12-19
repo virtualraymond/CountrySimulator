@@ -153,8 +153,8 @@ function poolInWeek(world, n) {
 /**
  * wantedConstruction(ctx, n) -> { want, made, cp, f, poolIn, terms: { gdp, pool, income, pop } } or null, all points in
  * ours: V3's wanted construction a week for nation n (above, x V3_POINT), the points its sector can make now (V3's actual
- * output: open levels x staffing x the input factor, so a level short of materials makes less) and its open capacity
- * (siteLimit's cp). f is our money a V3 pound, poolIn the pool income a week used.
+ * output: open levels x staffing x the input factor, so a level short of materials makes less; siteLimit's cp) and its
+ * open capacity (siteLimit's cap). f is our money a V3 pound, poolIn the pool income a week used.
  */
 export function wantedConstruction(ctx, n) {
   const { world, tables } = ctx, sv = world.services, F = world.fiscal;
@@ -176,19 +176,14 @@ export function wantedConstruction(ctx, n) {
   const income = Math.min(S.INCOME_MAX, Math.max(0, incomeWeek) / f / S.INCOME_PER);
   const people = pop * v3People(tables);
   const popT = Math.min(S.POP_MAX, people / S.POP_PER) + (people >= S.POP_KICK ? S.KICK : 0);
-  let made = 0;   // V3's actual output: what the open, staffed levels make at their materials' input factor
-  for (const bd of world.buildings) {
-    if (bd.type !== CONSTRUCTION || bd.closed || world.states.nation[bd.state] !== n) continue;
-    const o = recipeOf(tables, bd).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
-    if (o) made += o.perCap * Math.max(0, bd.capacity - (bd.moth ?? 0)) * (bd.run ?? 1) * (bd.inFactor ?? 1);
-  }
+  const lim = siteLimit(ctx, n);   // made: V3's actual output (open, staffed levels at their materials' input factor)
   const terms = { gdp: gdp * P, pool: pool * P, income: income * P, pop: popT * P };
-  return { want: terms.gdp + terms.pool + terms.income + terms.pop, made, cp: siteLimit(ctx, n).cp, f, poolIn, terms };
+  return { want: terms.gdp + terms.pool + terms.income + terms.pop, made: lim.cp, cp: lim.cap, f, poolIn, terms };
 }
 
 /**
  * govRoom(ctx, n) -> true while nation n's AI may add a government construction: those queued or being built (each order or
- * state site counts one, whatever its levels) stay under GOV_BASE + GOV_PER_CP x its sector's points a week (V3
+ * state site counts one, whatever its levels) stay under GOV_BASE + GOV_PER_CP x the points its sector makes a week (V3
  * CONSTRUCTION_MAX_NUM_GOVERNMENT_BUILDING_CONSTRUCTIONS_*). Every AI state order passes it: works, sector and freight.
  */
 export function govRoom(ctx, n) {

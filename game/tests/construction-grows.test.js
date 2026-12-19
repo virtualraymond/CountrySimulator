@@ -83,7 +83,7 @@ test('pace: 1 + 5% of the points a week of government constructions at once; pri
   assert.equal(worksConstruction(ctx, n), true);
   assert.equal(cmds.at(-1).args.priority, true, 'critical: priority item');
   runAt(1);
-  const limit = SECTOR.GOV_BASE + SECTOR.GOV_PER_CP * wantedConstruction(ctx, n).cp;
+  const limit = SECTOR.GOV_BASE + SECTOR.GOV_PER_CP * wantedConstruction(ctx, n).made;
   while (govRoom(ctx, n)) w.fiscal.queue.push({ nation: n, state: own[0], type: 'school', size: 1, week: w.week, priority: 0, ai: 1 });
   assert.equal(w.fiscal.queue.filter((q) => q.nation === n).length, Math.ceil(limit), 'room up to 1 + 5% of the points');
   cmds.length = 0;

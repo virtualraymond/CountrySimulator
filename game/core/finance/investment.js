@@ -1263,9 +1263,12 @@ export function staffCap(c, size, promised = 0) {
 }
 
 /**
- * siteLimit(ctx, n) -> { cp, limit, open }: Victoria 3's cap on queued production constructions (00_ai.txt
- * CONSTRUCTION_MAX_NUM_PRODUCTION_BUILDING_CONSTRUCTIONS_BASE / _SCALED; Raymond, 18 Dec 2026). cp = the construction
- * points a week n's sector can make (open levels x its method's points per level); limit = 1 + 0.05 x cp; open = the
+ * siteLimit(ctx, n) -> { cp, cap, limit, open }: Victoria 3's cap on queued production constructions (00_ai.txt
+ * CONSTRUCTION_MAX_NUM_PRODUCTION_BUILDING_CONSTRUCTIONS_BASE / _SCALED, "scaled by construction production"; Raymond,
+ * 18 Dec 2026). cp = the points a week n's sector makes now: open levels x its method's points per level x staffing x its
+ * input factor, as V3 counts the construction a short sector really produces (the cap on its open capacity, cap, let a
+ * sector at a 65% input factor open half again the sites its points can feed: the newest waited with their money tied up);
+ * limit = 1 + 0.05 x cp; open = the
  * private owners' live production sites (one site is one construction, whatever its levels; state sites, rail legs,
  * the sector's own sites and method switches are not counted). limit is Infinity in tables without the sector.
  */
@@ -1278,14 +1281,16 @@ export function siteLimit(ctx, n) {
     if ((site.ownerType ?? HOLDER.OWNERS) !== HOLDER.OWNERS || world.states.nation[site.state] !== n) continue;
     open += 1;
   }
-  if (k < 0) return { cp: 0, limit: Infinity, open };
-  let cp = 0;
+  if (k < 0) return { cp: 0, cap: 0, limit: Infinity, open };
+  let cp = 0, cap = 0;
   for (const bd of world.buildings) {
     if (bd.type !== CONSTRUCTION || bd.closed || world.states.nation[bd.state] !== n) continue;
     const o = recipeOf(tables, bd).outputs.find((x) => x.item.kind === 'service' && x.item.idx === k);
-    if (o) cp += o.perCap * openCap(bd);
+    if (!o) continue;
+    cap += o.perCap * openCap(bd);
+    cp += o.perCap * openCap(bd) * (bd.run ?? 1) * (bd.inFactor ?? 1);
   }
-  return { cp, limit: INVEST.SITES_BASE + INVEST.SITES_PER_CP * cp, open };
+  return { cp, cap, limit: INVEST.SITES_BASE + INVEST.SITES_PER_CP * cp, open };
 }
 
 /**

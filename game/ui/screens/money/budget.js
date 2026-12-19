@@ -32,13 +32,13 @@ export const LINES = Object.freeze([
   ['interest', 'Interest on bonds', 'scroll'], ['repay', 'Debt repayment', 'scroll'],
   ['food_guarantee', 'Food guarantees', 'grain'], ['export_subsidy', 'Subventions', 'push-arrow'],
   ['politics', 'Politics: campaigns, patronage, press, settlements', 'scroll'], ['buyout', 'Buy-out of private owners', 'building'],
-  ['assisted_passage', 'Assisted passage fares', 'ship'], ['bank_rescue', 'Bank rescues', 'broken-bank'], ['licences', 'Patent licences', 'book'],
+  ['bank_rescue', 'Bank rescues', 'broken-bank'], ['licences', 'Patent licences', 'book'],
   ['embassies', 'Embassies', 'diplomacy']]);
 /** Obligation lines (no slider), from this index of LINES: what sets each. */
 const OBLIGATION_FROM = 11;
 const OBLIGATION_NOTE = Object.freeze({ food_guarantee: 'set by your trade orders', export_subsidy: 'set by your trade orders',
   politics: 'set by your law campaigns, press bureau and events', buyout: 'set by the Planned-economy buy-out',
-  assisted_passage: 'set by the Assisted passage law and arrivals', bank_rescue: 'set by bank failures you rescue', licences: 'set by the licences you buy',
+  bank_rescue: 'set by bank failures you rescue', licences: 'set by the licences you buy',
   embassies: 'set by the embassies you keep (Diplomacy)' });
 
 /** M3 cash band: 13-26 weeks of spending x the archetype factor (P7 `cashBand`; test maps: granary_crown = 1). */
