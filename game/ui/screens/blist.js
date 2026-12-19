@@ -17,7 +17,7 @@ import { sortRows, nextSort, sortAttrs, sortMark } from '../kit/sort.js';
 import { table } from '../kit/table.js';
 import { stateRow, typeRow, pmPlates, processLine, ownerBar, meter, bindBuildRows } from '../kit/buildrow.js';
 import { RATIO_COLS, ratioCells, BALANCE_TITLE, balanceTip } from '../kit/ratios.js';
-import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, knownOf } from './bmodel.js';
+import { BGROUPS, siteModel, typeModel, totalsOf, processOf, STATUS, STATUS_IDS, SECTORS, methodRows, pmOptions, pmTarget, knownOf, sectorOfType } from './bmodel.js';
 
 /** The filters and sorts, shared by the panel and the Registry for the session. */
 export const UI = { q: '', group: 'all', sector: 'all', status: 'all', owner: 'all', sort: { key: 'levels', dir: -1 }, open: new Set(), rowsOpen: new Set(), shut: new Set(), view: 'type', sel: new Set(), filters: true };   // view: the Registry opens on Victoria 3's rows
@@ -271,7 +271,7 @@ function injectCss() {
 
 /** createList(kind) -> { mount, update, unmount } for the 'panel' or 'registry' layout. */
 export function createList(kind) {
-  let el = null, ctx = null, unbindRows = null, procTimer = 0;
+  let el = null, ctx = null, unbindRows = null, procTimer = 0, focus = null;   // focus: a type to unfold and scroll to (args.type, e.g. a good's right-click)
   const registry = kind === 'registry';
 
   const model = () => {
@@ -300,12 +300,18 @@ export function createList(kind) {
       el.querySelector('.rg-bulk')?.replaceWith(Object.assign(document.createElement('div'), { innerHTML: bulkHtml(UI) }).firstChild);
       return;
     }
+    if (focus) {   // show the type: unfold it, open its band, and clear the filters only when they hide it
+      const ty = focus;
+      if (!m.types.some((t) => t.id === ty)) { Object.assign(UI, { q: '', group: 'all', sector: 'all', status: 'all', owner: 'all' }); Object.assign(m, model()); }
+      UI.open.add(ty); UI.shut.delete(sectorOfType(ctx.tables, ty));
+    }
     const top = el.querySelector('.bl-top');
     if (!top.querySelector('[data-bl="q"]')) top.innerHTML = `<div class="bl-conbox"></div>${searchHtml(UI)}<div class="bl-filtbox"></div><div class="bl-stripbox"></div>`;
     top.querySelector('.bl-conbox').innerHTML = conHtml(m.totals);
     top.querySelector('.bl-filtbox').innerHTML = filtersHtml(m.all, UI);
     top.querySelector('.bl-stripbox').innerHTML = strip(UI.sort, PANEL_COLS);
     el.querySelector('.bl-list').innerHTML = listHtml(m.types, UI);
+    if (focus) { el.querySelector(`.bl-list [data-tg="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: 'start' }); }
   };
 
   /** placeProc(): the Registry's unfolded process rows sit under their data row (put back after a redraw or a re-sort). */
@@ -453,12 +459,12 @@ export function createList(kind) {
   return {
     mount(target, context) {
       injectCss();
-      el = target; ctx = context; skeleton(); UI.sel = new Set(registry ? UI.sel : []);
+      el = target; ctx = context; focus = registry ? null : ctx.args?.type ?? null; skeleton(); UI.sel = new Set(registry ? UI.sel : []);
       el.addEventListener('click', click); el.addEventListener('change', change); el.addEventListener('input', input); el.addEventListener('keydown', key);
       el.dataset.pmdd = '1'; unbindRows = bindBuildRows(el, openPage);
       if (ctx.store.snap) paint();
     },
-    update(snap, context) { if (!el) return; ctx = { ...ctx, ...context }; paint(); },
+    update(snap, context) { if (!el) return; ctx = { ...ctx, ...context }; paint(); focus = null; },   // the focus outlives mount's paint: a restored visit comes between
     unmount() {
       if (!el) return;
       for (const [ev, fn] of [['click', click], ['change', change], ['input', input], ['keydown', key]]) el.removeEventListener(ev, fn);

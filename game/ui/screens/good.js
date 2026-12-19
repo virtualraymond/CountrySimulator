@@ -18,7 +18,7 @@ import { table } from '../kit/table.js';
 import { directArgs } from '../kit/directbuild.js';
 import { goodName, priceId, stateName, KIT_CSS } from '../kit/pricetip.js';
 import { goodCardAction, topStates, abroadHtml } from './goodcard.js';
-import { worldShare, goodSentence, goodMarketRow, localRows, producerSites, usesRows, sumSeries } from './gmodel.js';
+import { worldShare, goodSentence, goodMarketRow, localRows, producerSites, usesRows, sumSeries, makerType } from './gmodel.js';
 import { ownStates, capitalOf } from './market.js';
 import { coverChip, stockSplit } from '../kit/cover.js';
 
@@ -35,7 +35,7 @@ export function headerHtml(m) {
   const h = m.here?.row, atHere = h && ok(h.price);   // opened from a building: its state's price, so the page matches the number clicked
   const chip = atHere ? priceChip(h.price, r?.base, { good: m.gid, name: m.name, explain: h.explain, open: false })
     : r ? priceChip(r.price, r.base, { good: m.gid, name: m.name, explain: m.capId ? priceId(m.capId, m.gid) : null, open: false }) : '';
-  return `<header class="gd-head"><span class="gd-art">${icon(`g-${m.gid}`, { size: 64, label: m.name })}</span>`
+  return `<header class="gd-head" title="Right-click anywhere on this page: the buildings that make ${esc(m.name)}"><span class="gd-art">${icon(`g-${m.gid}`, { size: 64, label: m.name })}</span>`
     + `<div class="gd-id"><h2>${esc(m.name)}</h2><div class="gd-chips"><span class="gd-cat" style="--gc:var(--gc-${esc(r?.cat ?? 'goods')})">${icon('market', { size: 12 })}${esc(r?.cat ?? 'good')}</span>${rank}</div></div>`
     + `<div class="gd-price">${chip}<small>price ${atHere ? 'in' : 'at'} ${esc(atHere ? m.here.name : m.capName)} · base ${ok(r?.base) ? esc(priceText(r.base)) : DASH}</small></div></header>`;
 }
@@ -254,11 +254,23 @@ export function createGoodPane() {
     if (row && !e.target.closest('a, button, [data-explain]')) ctx.bus?.emit('select', { type: 'state', id: row.dataset.key });
   };
 
+  // Right-click: a building row or link opens that building; anywhere else, the buildings that make the good (the Buildings panel at
+  // that type), or Construction for it when you have none yet (it names the technology a locked one waits on).
+  const menu = (e) => {
+    if (!gid) return;
+    e.preventDefault();
+    const row = e.target.closest('.br[data-bid]'), lk = e.target.closest('[data-open="building"][data-args]');
+    if (row) { ctx.open('building', { building: row.dataset.bid }); return; }
+    if (lk) { ctx.open('building', JSON.parse(lk.dataset.args)); return; }
+    const t = makerType(ctx.store, ctx.tables, ctx.me, gid);
+    if (t) ctx.open(t.sites > 0 ? 'building' : 'planner', { type: t.type });   // none yet: Construction, which names a missing tech
+  };
+
   return {
     mount(target, context) {
       el = target; ctx = context; injectCss(); data = null; busy = null;
       gid = ctx.args?.good ?? null; at = ctx.args?.state ?? null;
-      el.addEventListener('click', click);
+      el.addEventListener('click', click); el.addEventListener('contextmenu', menu);
       unHc = bindHistCharts(el); unRows = bindBuildRows(el, (id) => ctx.open('building', { building: id }));
       if (ctx.store.snap) { draw(); fetchData(true); }
     },
@@ -266,7 +278,7 @@ export function createGoodPane() {
     update(snap, context) { if (!el) return; ctx = { ...ctx, ...context }; if (context?.args?.good && context.args.good !== gid) { gid = context.args.good; data = null; } if (context?.args) at = context.args.state ?? null; draw(); fetchData(false); },
     unmount() {
       if (!el) return;
-      el.removeEventListener('click', click); unHc?.(); unRows?.(); el.innerHTML = ''; el = null; busy = null; data = null;
+      el.removeEventListener('click', click); el.removeEventListener('contextmenu', menu); unHc?.(); unRows?.(); el.innerHTML = ''; el = null; busy = null; data = null;
     },
     captureVisit() { return { tab: UI.tab }; },
     restoreVisit(v) { if (v?.tab) UI.tab = v.tab; },

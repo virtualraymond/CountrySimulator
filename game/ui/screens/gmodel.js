@@ -5,6 +5,7 @@
 //   localRows(store, tables, me, gid) -> [row]   one row per state of yours: made, used, balance, local price, % from the market price, makers' levels
 //   producerSites(store, tables, me, gid, role) -> [site]   siteModel() rows (building rows, with process) of your buildings that make ('output') or use ('input') it
 //   usesRows(store, tables, me, gid) -> [{ role, method, building, qty, sites, locked, needs }]   methods that make or use it, locked ones with their techs
+//   makerType(store, tables, me, gid) -> { type, name, sites, locked } | null   the building type that makes it: most of your buildings, else the first open one
 //   sumSeries(values) -> [number|null]   week-by-week sum of several state series
 //   goodMarketRow(store, tables, me, gid) -> the Market table's row for the good (marketModel), or null
 
@@ -103,6 +104,19 @@ export function usesRows(store, tables, me, gid) {
     }
   }
   return out.sort((a, b) => (a.role === b.role ? Number(a.locked) - Number(b.locked) || b.sites - a.sites : a.role === 'output' ? -1 : 1));
+}
+
+/** makerType(store, tables, me, gid): the building type a right-click on the good opens. Among the types whose method or step makes
+ *  the good: the one with most of your buildings on such a method; with none, the first you may build; else the first (locked). */
+export function makerType(store, tables, me, gid) {
+  const by = new Map();
+  for (const r of usesRows(store, tables, me, gid)) {
+    if (r.role !== 'output') continue;
+    const t = by.get(r.building) ?? { type: r.building, name: r.buildingName, sites: 0, locked: true };
+    t.sites += r.sites; t.locked = t.locked && r.locked; by.set(r.building, t);
+  }
+  const ts = [...by.values()];
+  return ts.reduce((a, t) => (t.sites > (a?.sites ?? 0) ? t : a), null) ?? ts.find((t) => !t.locked) ?? ts[0] ?? null;
 }
 
 export function sumSeries(values) {
