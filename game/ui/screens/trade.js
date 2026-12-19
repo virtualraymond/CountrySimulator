@@ -490,22 +490,24 @@ export function agreementsPlateHtml(ag) {
 /**
  * overviewModel(store, tables, me) -> { exports, imports, surplus, deficit, expPartners, impPartners } (items: { label, value, qty?, icon, href }, £ a week).
  * Exports, imports and partners all come from the same border-crossing shipments (crossBorder), so the partners add up to the goods.
- * Supply surplus / deficit = made − used in your states (and the reverse) at the capital price.
+ * Supply surplus / deficit = sell orders − buy orders in your states (and the reverse), each state at its own price, as Market's Balance.
  */
 export function overviewModel(store, tables, me) {
   const ids = store.static?.ids ?? {}, A = store.snap?.arrays ?? {}, goods = ids.goods ?? [], nG = goods.length, svc = new Set(ids.services ?? []);
-  const mine = own(store, me), cap = store.static?.capital?.[me] ?? mine[0] ?? 0;
+  const mine = own(store, me);
   const href = (gid) => ({ open: 'market', args: { good: gid } });
   const out = { exports: [], imports: [], surplus: [], deficit: [], expPartners: [], impPartners: [] };
   for (const r of byGoodModel(store, tables, me)) {
     if (r.expV > 0) out.exports.push({ label: r.name, value: r.expV, qty: r.exports, icon: `g-${r.gid}`, href: href(r.gid) });
     if (r.impV > 0) out.imports.push({ label: r.name, value: r.impV, qty: r.imports, icon: `g-${r.gid}`, href: href(r.gid) });
   }
-  const sum = (arr, g) => { if (!arr) return 0; let t = 0; for (const s of mine) t += arr[s * nG + g] || 0; return t; };
   for (let g = 0; g < nG; g++) {
     if (svc.has(goods[g])) continue;
-    const q = sum(A.made ?? A.supply, g) - sum(A.used ?? A.demand, g), p = A.price?.[cap * nG + g] ?? 0;
-    const it = { label: goodName(tables, goods[g]), value: Math.abs(q) * p, qty: Math.abs(q), icon: `g-${goods[g]}`, href: href(goods[g]) };
+    // sell orders minus buy orders, each state at its own price: the Market screen's Balance (made - used is ~0 when short)
+    let q = 0, v = 0;
+    for (const s of mine) { const j = s * nG + g, d = (A.supply?.[j] || 0) - (A.demand?.[j] || 0); q += d; v += d * (A.price?.[j] || 0); }
+    if (Math.sign(v) !== Math.sign(q)) continue;   // states that cancel in units but not in value: neither card
+    const it = { label: goodName(tables, goods[g]), value: Math.abs(v), qty: Math.abs(q), icon: `g-${goods[g]}`, href: href(goods[g]) };
     if (it.value > 0) (q > 0 ? out.surplus : out.deficit).push(it);
   }
   const by = { out: new Map(), in: new Map() };
@@ -538,7 +540,7 @@ export function chartCard(title, ic, items, tip = '') {
 /** overviewHtml(model) -> the Charts section: V3's six cards two by two (exports | imports, surplus | deficit, export | import partners). */
 export function overviewHtml(m) {
   return `<div class="tr-ch">${chartCard('Exports', 'ship', m.exports, 'Shipped across your border a week, at your own prices')}${chartCard('Imports', 'crate', m.imports, 'Shipped in across your border a week, at your own prices')}`
-    + `${chartCard('Supply Surplus', 'pallet', m.surplus, 'Made minus used in your states, a week, at capital prices')}${chartCard('Supply Deficit', 'basket', m.deficit, 'Used minus made in your states, a week, at capital prices')}`
+    + `${chartCard('Supply Surplus', 'pallet', m.surplus, 'Sell orders over buy orders in your states, a week, each state at its own price: the Market Balance')}${chartCard('Supply Deficit', 'basket', m.deficit, 'Buy orders over sell orders in your states, a week, each state at its own price: the Market Balance')}`
     + `${chartCard('Export Partners', 'flag', m.expPartners, 'Who buys your exports: the nation or overseas region at the far end of each route')}${chartCard('Import Partners', 'flag', m.impPartners, 'Who sells you your imports')}</div>`;
 }
 

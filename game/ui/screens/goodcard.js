@@ -546,7 +546,7 @@ export async function hoverModel(ctx, gid, state = null) {
     } catch { tariff = null; }
   }
   return { gid, name: row.name ?? goodName(tables, gid), service: !!row.service, nid,
-    local: local && ok(local.price) ? { title: `Local Price`, price: local.price, base: local.base ?? row.base, supply: local.made, demand: local.used, explain: local.explain } : null,
+    local: local && ok(local.price) ? { title: `Local Price`, price: local.price, base: local.base ?? row.base, supply: local.offered, demand: local.wanted, explain: local.explain } : null,
     marketName: `${tables?.nations?.rows?.find((n) => n.id === nid)?.name ?? 'Your'} Market`,
     market: { price: row.price, base: row.base, supply: row.supply, demand: row.demand, explain: row.explain },
     world: { price: null, base: row.base, supply: wo.supply, demand: wo.demand },
