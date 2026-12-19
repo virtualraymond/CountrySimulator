@@ -96,8 +96,9 @@ function ctxOf(sim) {
 }
 function farmOf(sim) {
   const w = sim.world;
-  const b = w.buildings.findIndex((x) => x.type === 'farm' && !x.plot && x.capacity > 0 && x.method === 'farm.open_fields');
+  const b = w.buildings.findIndex((x) => x.type === 'farm' && !x.plot && x.capacity > 0 && x.method.split('+')[0] === 'farm.open_fields');
   assert.ok(b >= 0, 'a farm on its start method');
+  w.buildings[b].method = 'farm.open_fields';     // the settled start's farms may run a secondary step: the tests start from none
   return b;
 }
 
