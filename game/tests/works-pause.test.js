@@ -78,3 +78,30 @@ test('auto-pause on with an empty treasury pauses at once; off never pauses', ()
   sb.autoPause(ctx, A);
   assert.equal(sb.worksPaused(w, A), true, 'cash returning never cancels a manual pause');
 });
+
+test('auto-pause caps crew pay at the remaining cash and preserves unpaid work', () => {
+  const { ctx, F, w, sim } = setup();
+  cmd(ctx, 'set_works_autopause', { on: true });
+  sb.addProject(ctx, A, 0, 'levee');
+  sb.addProject(ctx, A, 0, 'irrigation');
+  const [first, next] = F.projects, weeks = first.weeks, waiting = next.weeks;
+  const cash = first.perWeek / 4;
+  w.nations.treasury[A] = cash;
+  sb.runProjects(ctx);
+  assert.equal(F.statePaid[A], cash);
+  assert.equal(w.nations.treasury[A], 0);
+  assert.equal(worksQueue(sim, A).cashHold, true);
+  assert.equal(next.weeks, waiting);
+  const progress = weeks - first.weeks;
+  assert.ok(progress > 0);
+  w.nations.treasury[A] = first.perWeek * 2;
+  sb.runProjects(ctx);
+  assert.ok(Math.abs(weeks - first.weeks - 5 * progress) < 1e-9);
+  first.weeks = 3 * progress;
+  F.projects = [first];
+  const before = F.statePaid[A];
+  w.nations.treasury[A] = first.perWeek;
+  sb.runProjects(ctx);
+  assert.equal(F.levee[0], 1);
+  assert.ok(Math.abs(F.statePaid[A] - before - 3 * cash) < 1e-8);
+});

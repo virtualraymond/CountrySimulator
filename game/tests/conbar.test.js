@@ -47,5 +47,6 @@ test('government pause is separate from opening the queue and reflects pending a
   assert.match(strip({ paused: true }, false), /data-works-pause="1"[^]*Resumes next week/);
   const auto = strip({ paused: true, cashHold: true });
   assert.match(auto, /Awaiting funds/);
-  assert.doesNotMatch(auto, /data-works-pause/);
+  assert.match(auto, /data-works-pause="1"/);
+  assert.match(strip({ paused: true, cashHold: true }, true), /data-works-pause="0"[^]*Pauses next week/);
 });

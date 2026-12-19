@@ -167,7 +167,7 @@ export function worksQueue(sim, me, hist = null, returns = false) {
   const goods = goodsFor(sim, me, receipts ?? mine.map(([s]) => s), hist);
   for (const side of ['gov', 'priv']) spend[side].week = goods[side].total;
   return { week: w.week, ...(returns ? { returns: returnsOf(ctx, me) } : {}), eff, points, queue, spend, goods, pool: poolOf(w, me, hist),
-    paused: works.worksPaused(w, me), cashHold: F?.worksPaused?.[me] !== 1 && works.worksPaused(w, me),
+    treasuryEmpty: w.nations.treasury[me] <= 0, paused: works.worksPaused(w, me), cashHold: F?.worksPaused?.[me] !== 1 && works.worksPaused(w, me),
     autoPause: !!F?.worksAutoPause?.[me], autoBuild: !!w.ai?.autoBuild?.[me], privateBan: !!w.invest?.banPrivate, sites: perLevel(sites) };
 }
 

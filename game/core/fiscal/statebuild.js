@@ -543,11 +543,20 @@ export function runProjects(ctx) {
   for (const p of F.projects) {
     if (worksPaused(world, p.nation) && world.states.nation[p.state] === p.nation) { keep.push(p); continue; }   // paused: no pay, no progress
     if (world.states.nation[p.state] === p.nation) {
-      const paid = people.hhPayIn(world, HOLDER.TREASURY, p.nation, p.state, p.perWeek, 'heads');
+      const cash = world.nations.treasury[p.nation];
+      const speed = (world.politics?.buildMult?.[p.state] ?? 1) * (1 + principleFx(world, p.nation, 'buildSpeed')) * buildMultOf(world, p.nation);   // turmoil slows state works (politics.buildMult); Construction principle and a Bureaucracy surplus (efficient_bureaucracy state_construction_mult) speed them
+      // A split instalment must not add a full extra wage bill at completion.
+      const bill = p.splitPay && speed > p.weeks ? p.perWeek * (p.weeks / speed) : p.perWeek;
+      const due = F.worksAutoPause[p.nation] ? Math.min(cash, bill) : bill;
+      if (due < bill) p.splitPay = true;
+      const paid = people.hhPayIn(world, HOLDER.TREASURY, p.nation, p.state, due, 'heads');
+      // Splitting the last payment across households can leave a floating-point residue.
+      if (paid === cash) world.nations.treasury[p.nation] = 0;
+      autoPause(ctx, p.nation);
       bookSpend(world, p.nation, LINE.STATE_WORKS, paid, p.state);
       bookSite(world, p.nation, paid);
       ensureState(world).statePaid[p.nation] += paid;
-      p.weeks -= (world.politics?.buildMult?.[p.state] ?? 1) * (1 + principleFx(world, p.nation, 'buildSpeed')) * buildMultOf(world, p.nation);   // turmoil slows state works (politics.buildMult); Construction principle and a Bureaucracy surplus (efficient_bureaucracy state_construction_mult) speed them
+      p.weeks = paid >= bill && p.weeks <= speed ? 0 : p.weeks - speed * (paid / p.perWeek);
     } else p.weeks = 0;                                     // the state changed hands: the works stop
     if (p.weeks > 0) { keep.push(p); continue; }
     if (world.states.nation[p.state] !== p.nation) continue;

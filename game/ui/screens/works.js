@@ -10,7 +10,7 @@ import { buildingIcon } from './goodcard.js';
 import { siteCancelButton, cancelSite } from '../kit/sitecancel.js';
 import { openBuildingAt } from '../kit/buildlink.js';
 import { directArgs } from '../kit/directbuild.js';
-import { pendingPause } from './conbar.js';
+import { pendingPause, pendingAutoPause, pauseState } from './conbar.js';
 import { morph } from './morph.js';
 import { pmsOf } from './bmodel.js';
 import { registerTip } from '../kit/tooltip.js';
@@ -167,10 +167,8 @@ function investHtml(q) {
 /** msgHtml(tables, q, view) -> the line under the pool (Victoria 3's "... Waiting for funding"): what holds the queue now. */
 function msgHtml(tables, q, view) {
   const L = [];
-  const paused = view.pend?.paused ?? !!q.paused;
-  if (q.cashHold) L.push(view.pend?.autoPause === false ? 'Auto-pause turns off next week' : 'Treasury empty. Construction resumes when cash returns.');
-  else if (paused !== !!q.paused) L.push(paused ? 'Government construction pauses next week' : 'Government construction resumes next week');
-  else if (paused) L.push('Government construction is paused');
+  const { paused, status } = pauseState(q, view.pend?.paused, view.pend?.autoPause);
+  if (status) L.push(status);
   const w0 = (q.queue ?? []).find((x) => x.why);
   if (!paused && !q.paused && w0) L.push(`${inState(tables, w0.type, w0.state)} waits: ${esc(WAIT_SHORT[w0.why] ?? 'Queued')}`);
   const waiting = (q.sites ?? []).filter((s) => s.waiting).length;
@@ -378,16 +376,14 @@ export function worksHtml(ctx, q, view = {}) {
 
 /** pauseHtml(q, view) -> pause / resume government construction (set_works_pause). */
 function pauseHtml(q, view) {
-  const paused = view.pend?.paused ?? !!q.paused;
-  if (q.cashHold) return '';
-  const pz = paused ? 'Resume: waiting projects start again and sites are paid' : 'Pause government construction: no new starts and no payments to government sites (they stall once their cash runs out). Nothing is lost.';
+  const { paused, tip: pz } = pauseState(q, view.pend?.paused, view.pend?.autoPause);
   return `<button type="button" class="wk-pz" data-wpause="${paused ? 0 : 1}" title="${esc(pz)}">${icon(paused ? 'play' : 'pause', { size: 14 })}${paused ? 'Resume' : 'Pause'}</button>`;
 }
 
 /** autoHtml(q, view) -> the auto-pause at £0 toggle; view.pend shows orders not yet run. */
 function autoHtml(q, view) {
   const auto = view.pend?.autoPause ?? !!q.autoPause;
-  return `<label class="wk-auto" title="When the treasury reaches £0, government construction pauses and resumes as soon as the treasury is positive. Manual pauses stay in effect. Payments never take the treasury below £0."><input type="checkbox" data-wauto${auto ? ' checked' : ''}> Pause automatically when the treasury reaches £0</label>`;
+  return `<label class="wk-auto" title="Takes effect next week. Each start and payment checks available cash. Work can resume as soon as cash rises above £0, even within a week. Manual pauses stay in effect. Payments never take the treasury below £0."><input type="checkbox" data-wauto${auto ? ' checked' : ''}> Pause automatically when the treasury reaches £0</label>`;
 }
 
 /** buildHtml(q, view) -> the auto-build toggle (set_auto_build): the AI works desk queues government construction. */
@@ -518,7 +514,7 @@ registerTip('wkgoods', () => (ctx && data ? goodsTipHtml(ctx.tables, data) : nul
 // patched in place, not rebuilt: rebuilding every icon each week made the panel flash (morph.js)
 function paint() {
   const y = root.scrollTop, paused = pendingPause();
-  morph(root, worksHtml(ctx, data, paused == null ? view : { ...view, pend: { ...view.pend, paused } }));
+  morph(root, worksHtml(ctx, data, { ...view, pend: { ...view.pend, paused: paused ?? view.pend?.paused, autoPause: pendingAutoPause() ?? view.pend?.autoPause } }));
   root.scrollTop = y;
 }
 

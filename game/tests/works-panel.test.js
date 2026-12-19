@@ -48,9 +48,10 @@ test('paused government payments can be resumed above the projects without blami
   assert.match(worksHtml({ tables }, q, { tab: 'priv' }), /cannot pay/);
   const empty = worksHtml({ tables }, { ...q, cashHold: true, autoPause: true });
   assert.match(empty, /resumes when cash returns/);
-  assert.doesNotMatch(empty, /data-wpause/);
+  assert.match(empty, /data-wpause="1"/);
+  assert.match(worksHtml({ tables }, { ...q, treasuryEmpty: true, autoPause: true }, { pend: { paused: false } }), /Manual pause ends next week · Awaiting funds/);
   const pending = worksHtml({ tables }, q, { pend: { paused: false } });
-  assert.match(pending, /resumes next week.*data-wpause="1"/);
+  assert.match(pending, /Resumes next week.*data-wpause="1"/);
   assert.doesNotMatch(pending, /Every project has/);
 });
 

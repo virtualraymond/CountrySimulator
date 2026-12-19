@@ -46,12 +46,25 @@ function rowHtml(tables, kind, sites, waiting = [], paused = null) {
 }
 
 // Keep the action outside the queue link so pointer and keyboard activation do only one thing.
+// A cash hold can clear between purchases. The button controls only the manual order.
+export function pauseState(q, pending, auto = q.autoPause) {
+  const manual = !!q.paused && !q.cashHold;
+  const paused = pending ?? manual;
+  const empty = q.treasuryEmpty ?? q.cashHold;
+  const held = empty && (auto ?? q.cashHold);
+  let status = '';
+  if (paused !== manual) status = paused ? 'Pauses next week' : held ? 'Manual pause ends next week · Awaiting funds' : 'Resumes next week';
+  else if (paused) status = 'Government construction is paused';
+  else if (auto !== q.autoPause) status = auto ? 'Auto-pause turns on next week' : 'Auto-pause turns off next week';
+  else if (held) status = 'Awaiting funds · Construction resumes when cash returns';
+  const tip = paused ? (held ? 'End the manual pause next week. Payments still need positive treasury cash.' : 'Resume government starts and payments next week.')
+    : held ? 'Keep construction paused even after cash returns.' : 'Stop government starts and payments next week. Progress is kept and private construction continues.';
+  return { paused, status, tip };
+}
+
 function pauseBtn(q, pending) {
-  if (q.cashHold) return '<div class="cb-hold">Government construction paused · Awaiting funds</div>';
-  const paused = pending ?? !!q.paused;
-  const tip = paused ? 'Resume government starts and payments next week.'
-    : 'Stop new government starts and payments next week. Sites can use remaining funds. Progress is kept and private construction continues.';
-  const notice = paused !== !!q.paused ? `<div class="cb-hold" role="status">${paused ? 'Pauses' : 'Resumes'} next week</div>` : '';
+  const { paused, status, tip } = pauseState(q, pending, pendingAuto ?? q.autoPause);
+  const notice = status && !(paused && !q.cashHold && q.paused) ? `<div class="cb-hold" role="status">${status}</div>` : '';
   return `<button type="button" class="cb-p${paused ? ' on' : ''}" data-works-pause="${paused ? 0 : 1}" title="${esc(tip)}">${icon(paused ? 'play' : 'pause', { size: 14, label: '' })}${paused ? 'Resume' : 'Pause'} government construction</button>${notice}`;
 }
 
@@ -98,11 +111,13 @@ function injectCss() {
 // ---- the slot
 let el = null, C = null, data = null, fetchedWeek, request = 0, offCmd = null;
 // The queue can open between a click and the next weekly snapshot.
-let pending = null;
+let pending = null, pendingAuto = null;
+export function pendingAutoPause() { return pendingAuto; }
 export function pendingPause() { return pending; }
 let sent = [];   // build orders sent since the reply was asked for: { type, state, size, sent: true, week }
 const paint = () => { if (el && C) morph(el, conbarHtml(C, data, sent, pending)); };
 const onCommand = (c) => {
+  if (c?.kind === 'set_works_autopause') { pendingAuto = !!c.args?.on; paint(); return; }
   if (c?.kind === 'set_works_pause') { pending = !!c.args?.paused; paint(); return; }   // shown at once; the order runs next week
   if (c?.kind !== 'state_build' || !c.args?.type) return;
   sent.push({ front: c.args.front, type: c.args.type, state: c.args.state, size: c.args.size ?? 1, sent: true, week: fetchedWeek });
@@ -136,6 +151,6 @@ export function mount(target, ctx) {
 export function update(snap, ctx) {
   if (!el) return;
   C = ctx;
-  if (snap?.week !== fetchedWeek) { pending = null; fetchedWeek = snap?.week; refresh(); }
+  if (snap?.week !== fetchedWeek) { pending = pendingAuto = null; fetchedWeek = snap?.week; refresh(); }
 }
-export function unmount() { request++; pending = null; offCmd?.(); offCmd = null; sent = []; el?.removeEventListener('keydown', key); el?.removeEventListener('click', clickPause); if (el) el.innerHTML = ''; el = null; C = null; }
+export function unmount() { request++; pending = pendingAuto = null; offCmd?.(); offCmd = null; sent = []; el?.removeEventListener('keydown', key); el?.removeEventListener('click', clickPause); if (el) el.innerHTML = ''; el = null; C = null; }
