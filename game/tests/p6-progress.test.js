@@ -105,6 +105,7 @@ test('events: M04 fires once per nation in a Panic (hold 1, situation; AI cards 
   const sim = createSim({ tables: t5.tables, seed: 1, fiscal: false });
   const { world } = sim;
   world.setup.player = 1;
+  if (world.politics) world.politics.eventsOff = 0;                        // the debug switch is off by default: this tests the engine
   world.banks.panic.fill(1);                                               // both nations in Panic (set by hand)
   runWeek(sim);
   const cards = world.events.cards.filter((c) => c.event === 'M04');

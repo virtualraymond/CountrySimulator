@@ -11,6 +11,7 @@ import { lawInfo, lawRow, addMemory } from './laws.js';
 import { stance } from './groups.js';
 import { writeOff } from '../finance/banks.js';
 import { transferState, canTransfer, neighbours, statesOf, onTransfer } from './transfer.js';
+import { eventsOff } from '../stages/politics.js';   // runtime use only (import cycle with stages/politics.js is safe)
 
 const nid = (tables, n) => tables.nations.rows[n]?.id ?? n;
 const pow = (b, k) => { let r = 1; for (let i = 0; i < k; i++) r *= b; return r; };
@@ -245,7 +246,8 @@ function detectWars(ctx) {
       for (const n of [a, b]) ctx.alert({ kind: 'tariff-war', nation: nid(tables, n), with: nid(tables, n === a ? b : a) });
       ctx.reason({ kind: 'diplo', actor: { type: 'nation', id: nid(tables, a) }, act: 'war_start', target: { type: 'nation', id: nid(tables, b) },
         amount: toA / all, because: [{ factor: 'trade_share', value: toA / all }] });
-      if (people.isHuman(world, b)) openCard(ctx, { event: 'T03', nation: b, unit: { with: a }, kind: 'situation' });
+      // debug_political_events off: the tariff war runs, but no T03 card (its default, Accept, changes nothing)
+      if (people.isHuman(world, b) && !(world.politics && eventsOff(world.politics))) openCard(ctx, { event: 'T03', nation: b, unit: { with: a }, kind: 'situation' });
     }
   }
 }

@@ -11,6 +11,7 @@ import { runCards, openCard, defaultChoice, eventHandler } from '../events/cards
 import { drainAlert } from '../finance/currency.js';
 import { REGISTRY, DEFAULT_COOLDOWN } from './triggers.js';
 import { nUnits } from './init.js';
+import { eventsOff } from '../stages/politics.js';
 
 const RING = 13;
 const HOLD_MAX = 32767;
@@ -38,6 +39,7 @@ function fire(ctx, id, ev, e, u, nU) {
   const { world } = ctx, E = world.events, k = e * nU + u;
   const n = ev.scope === 'state' ? world.states.nation[u] : u;
   if (n < 0) return;
+  if (world.politics && eventsOff(world.politics)) return;   // debug_political_events off: no event fires, in any nation
   E.last[k] = world.week;
   if (ev.kind === 'situation') E.stage[k] = 1;
   ctx.reason({ kind: 'event', actor: { type: 'nation', id: nid(ctx, n) }, act: 'fire', target: { type: 'event', id },

@@ -72,7 +72,7 @@ export function eventsHtml(off, pending = null) {
   if (off == null) return '';
   const want = pending ?? off;
   const state = pending != null && pending !== off ? `turns ${pending ? 'off' : 'on'} next week` : (off ? 'events OFF' : 'events on');
-  return `<div class="fr-dbg${off ? ' on' : ''}" title="Debug, for testing prices: no political events (strikes, event cards and their effects), no harvest cards (the weather still changes the harvest), no defiant actions by interest groups, no revolutions, in every nation. Turning them off also ends any strike or event effect running now. Unrest, moods, laws and campaigns still run, and so do the bank, debt and diplomacy cards.">`
+  return `<div class="fr-dbg${off ? ' on' : ''}" title="Debug, for testing prices: no political events (strikes, event cards and their effects), no money events (boom, bank run, panic, hard times, gold drain), no tariff-war card (the tariff war itself still runs), no harvest cards (the weather still changes the harvest), no defiant actions by interest groups, no revolutions, in every nation. Turning them off also ends any strike or event effect running now. Unrest, moods, laws and campaigns still run, and so do the debt-default card and other nations' diplomatic offers.">`
     + `<label>${icon('warning', { size: 14 })}<b>Debug:</b> political events off `
     + `<input type="checkbox" data-events-off${want ? ' checked' : ''}></label> <span class="fr-dbg-s">${esc(state)}</span></div>`;
 }

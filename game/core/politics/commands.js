@@ -28,7 +28,8 @@ const groupOf = (id) => (typeof id === 'number' ? id : ['millmasters', 'squires'
 
 export const COMMANDS = {
   /** debug_political_events { off } (debug, Politics screen; Raymond, 18 Dec 2026): off = no political events, defiant
-   *  actions or revolutions in any nation (stages/politics.js). Turning them off also ends the strikes and event
+   *  actions or revolutions in any nation (stages/politics.js), no money events (progress/events.js), no harvest cards
+   *  and no tariff-war card. Turning them off also ends the strikes and event
    *  modifiers running now (every P.mods entry comes from events or revolution) and applies that at once. */
   debug_political_events(ctx, cmd) {
     const P = ctx.world.politics;

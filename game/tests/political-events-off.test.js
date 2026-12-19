@@ -68,3 +68,10 @@ test('Freight screen switch: shows the state, a pending change, and nothing with
   assert.match(eventsHtml(true, false), /turns on next week/);
   assert.equal(eventsHtml(null), '');
 });
+
+test('events off: two years open no event card of any kind but other nations\' diplomatic offers and a debt default', async () => {
+  const sim = await game(), w = sim.world, seen = new Set();
+  for (let k = 0; k < 104; k++) { runWeek(sim, {}); for (const c of w.events?.cards ?? []) seen.add(c.event); }
+  const leaked = [...seen].filter((e) => !/^P5_/.test(e) && e !== 'M09');
+  assert.deepEqual(leaked, [], `cards opened with events off: ${leaked}`);
+});
