@@ -10,6 +10,7 @@ import { solOf } from '../people.js';
 import { partsOf, stepGroupsOf, stepRow } from '../pm.js';
 import { recipeOf } from '../production.js';
 import { fx as principleFx } from '../politics/principles.js';
+import { conditionsOf, conditionsMult } from '../politics/workplace.js';
 
 export { starvation };
 const clamp = (x, lo, hi) => (x < lo ? lo : x > hi ? hi : x);
@@ -71,10 +72,12 @@ function note(ctx, s, act, st) {
 }
 
 /**
- * workMortality(world, tables, M) -> Float64Array(nStates x nP): per group, Σ over the buildings it works in of the extra
- * mortality of their method steps (step.mortality, Victoria 3's building_<pop>_mortality_mult, e.g. Worker exploitation)
- * x the workers employed there, divided by the group's working-age people: the share by which its death rate rises.
- * The whole group (families too) dies faster, as a V3 pop does. Zero when no step carries a mortality.
+ * workMortality(world, tables, M) -> Float64Array(nStates x nP): per group, Σ over the buildings it works in of their extra
+ * mortality x the workers employed there, divided by the group's working-age people: the share by which its death rate rises.
+ * A building's extra mortality for a profession = its method steps' (step.mortality, Victoria 3's building_<pop>_mortality_mult,
+ * e.g. Worker exploitation) + V3's Dangerous Working Conditions for its building group and that profession x what the nation's
+ * Workplace Safety institution leaves of them (politics/workplace.js conditionsOf, conditionsMult).
+ * The whole group (families too) dies faster, as a V3 pop does.
  */
 export function workMortality(world, tables, M) {
   const S = world.dims.nStates, P = M.nP, out = new Float64Array(S * P);
@@ -86,11 +89,11 @@ export function workMortality(world, tables, M) {
     if (!parts) continue;
     let m = 0;
     for (const g of stepGroupsOf(tables, parts.type)) m += (parts[g] ? stepRow(tables, parts[g])?.mortality : 0) || 0;
-    if (!(m > 0)) continue;
+    const wc = conditionsMult(world, world.states.nation[bd.state]);
     const staff = recipeOf(tables, bd).staff;
     for (let l = 0; l < staff.length; l++) {
-      const p = M.ids.indexOf(profRows[staff[l].prof]?.id);
-      if (p >= 0 && bd.emp[l] > 0) out[bd.state * P + p] += m * bd.emp[l];
+      const id = profRows[staff[l].prof]?.id, p = M.ids.indexOf(id), x = m + wc * conditionsOf(bd.type, id);
+      if (p >= 0 && bd.emp[l] > 0 && x > 0) out[bd.state * P + p] += x * bd.emp[l];
     }
   }
   const n = world.pop.n;
@@ -107,7 +110,7 @@ export function month(ctx, I, C, mf) {
   const M = meta(tables), Pp = world.pop, S = world.dims.nStates, P = M.nP, n = Pp.n;
   const fl = world.flows.pop, nat = world.states.nation;
   const k = mf / 12;
-  const wm = workMortality(world, tables, M);   // working conditions (V3 building mortality): 0 unless a method step carries it
+  const wm = workMortality(world, tables, M);   // working conditions (V3 building mortality: method steps and Dangerous Working Conditions)
   for (let s = 0; s < S; s++) {
     let workers = 0;
     for (let p = 0; p < P; p++) workers += n[(s * P + p) * 3 + 1] * M.pw[p];

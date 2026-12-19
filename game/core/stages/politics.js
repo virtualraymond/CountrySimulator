@@ -22,6 +22,7 @@ import { fx as principleFx } from '../politics/principles.js';
 import { updateRanks } from '../politics/rank.js';
 import { COMMANDS as POLITICS_COMMANDS } from '../politics/commands.js';
 import { lawMethods, principleMethods } from '../research/automethods.js';
+import { minWageMult } from '../politics/workplace.js';
 import { CARD } from '../finance/consts.js';
 
 export const COMMANDS = POLITICS_COMMANDS;
@@ -309,8 +310,9 @@ registerHooks({
   investMult: (world, n) => (NO(world) ? 1 : world.politics.investMult[n]),
   hurdleAdd: (world, n) => (NO(world) ? 0 : FX.hurdleAdd[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
   privateInvest: (world, n) => (NO(world) ? 1 : FX.privateInvest[world.politics.law[n * NLG + L.ECONOMIC_SYSTEM]]),
-  /** lawWageFloor(world, s, p): the Basic basket per worker at last week's prices (households.basicCost[s]) x (1 + levels x
-   *  the wage target of Labor Rights and Welfare in force), WAGE_TARGET (V3 building_minimum_wage_mult). Servants and
+  /** lawWageFloor(world, s, p): the Basic basket per worker at last week's prices (households.basicCost[s]) x (1 + each
+   *  institution's level x its law's wage target) (V3 building_minimum_wage_mult): Labor Rights at the Workplace Safety
+   *  institution's level (politics/workplace.js minWageMult), Welfare at WAGE_TARGET.INSTITUTION_LEVELS. Servants and
    *  Cottagers are not covered. Per worker's pay (labour floorOf divides by the line's LADDER). */
   lawWageFloor(world, s, p) {
     const P = world.politics;
@@ -319,8 +321,8 @@ registerHooks({
     if (n < 0) return 0;
     const id = p === undefined ? null : world.labour?.profIds?.[p];
     if (id === 'servants' || id === 'cottagers') return 0;
-    const t = (WAGE_TARGET.HOURS[P.law[n * NLG + L.WORKING_HOURS]] ?? 0) + (WAGE_TARGET.RELIEF[P.law[n * NLG + L.POOR_RELIEF]] ?? 0);
-    return t > 0 ? (1 + WAGE_TARGET.INSTITUTION_LEVELS * t) * (world.households.basicCost?.[s] ?? 0) : 0;
+    const t = minWageMult(world, n) + WAGE_TARGET.INSTITUTION_LEVELS * (WAGE_TARGET.RELIEF[P.law[n * NLG + L.POOR_RELIEF]] ?? 0);
+    return t > 0 ? (1 + t) * (world.households.basicCost?.[s] ?? 0) : 0;
   },
   budgetAct: (ctx, n, tax) => budgetAct(ctx, n, tax),
   pushLaws: (ctx, n, k) => pushLaws(ctx, n, k),

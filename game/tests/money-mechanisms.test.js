@@ -10,6 +10,7 @@ import { loadTables } from '../data/load.js';
 import { dateOf } from '../core/state.js';
 import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { HOLDER } from '../core/money.js';
+import { workplaceLevel } from '../core/politics/workplace.js';
 import { HOOKS } from '../core/hooks.js';
 import * as bonds from '../core/finance/bonds.js';
 import * as people from '../core/people.js';
@@ -208,15 +209,17 @@ test('Old Age Pension: every wage profession is covered, at 0.5 x Wf (Victoria 3
   assert.equal(reliefPerWorker(world, s, LP.ha), 0);
 });
 
-test('law wage floor: the Basic basket x (1 + 2 x wage target) of Labor Rights and Welfare; Servants and Cottagers uncovered', async () => {
+test('law wage floor: the Basic basket x (1 + Workplace Safety level x Labor Rights target + 2 x Welfare target); Servants and Cottagers uncovered', async () => {
   const { world, LP, s, n } = await aurelith();
   const P = world.politics, NLG = 16, basket = world.households.basicCost[s] = 2;
   const floor = (hours, relief, p = LP.ha) => { P.law[n * NLG + 4] = hours; P.law[n * NLG + 6] = relief; return HOOKS.lawWageFloor(world, s, p); };
   assert.equal(floor(0, 1), 0); assert.equal(floor(1, 0), 0);
-  near(floor(2, 1), 1.2 * basket);   // Workers' Protections alone (0.1)
+  floor(2, 0); const wl = workplaceLevel(world, n);
+  assert.ok(wl >= 1);
+  near(floor(2, 1), (1 + 0.1 * wl) * basket);   // Workers' Protections alone (0.1 a Workplace Safety level)
   near(floor(0, 2), 1.2 * basket);   // Wage Subsidies alone (0.1)
   near(floor(0, 3), 1.3 * basket);   // Old Age Pension (0.15)
-  near(floor(2, 3), 1.5 * basket);
+  near(floor(2, 3), (1.3 + 0.1 * wl) * basket);
   assert.equal(floor(2, 3, LP.sv), 0); if (LP.co >= 0) assert.equal(floor(2, 3, LP.co), 0);
 });
 

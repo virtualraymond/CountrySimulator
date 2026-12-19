@@ -20,6 +20,7 @@ import { read as popRead } from '../core/pop/inputs.js';
 import { plan as migPlan, run as migRun, landWeeks, moveCost, chain, homeProspects, plotHome } from '../core/pop/migration.js';
 import { syncTotals, meta, stateN } from '../core/pop/state.js';
 import { POP } from '../core/pop/params.js';
+import { workplaceLevel } from '../core/politics/workplace.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const T5 = (await loadTables([new URL('testmodel/', MAPS), new URL('test5/', MAPS)])).tables;
@@ -107,7 +108,7 @@ test('wage floor: a wage under the floor is lifted at once (no cooldown); the re
   // a fixed point w = max(own, k x mean(w, others)) <= max(own, others) for k < 1, so no upward spiral (FISCAL.RELIEF_K max 0.6)
 });
 
-test('FIXED L5: households.basicCost = the Basic basket per worker of the wage professions; under Wage boards the floor is 1.2 x it per worker', () => {
+test('FIXED L5: households.basicCost = the Basic basket per worker of the wage professions; under Workers\' Protections the floor is (1 + 0.1 x the Workplace Safety level) x it per worker', () => {
   const s0 = createSim({ tables: T5, tablesHash: 'x', seed: '1' });
   runWeek(s0); runWeek(s0);
   const { world } = s0, H = world.households, bc = H.basicCost, nS = world.dims.nStates;
@@ -124,13 +125,13 @@ test('FIXED L5: households.basicCost = the Basic basket per worker of the wage p
     }
     near(bc[s], c / w, 1e-9);
   }
-  // the law: Wage boards (working hours step 3) lifts a building's floor to 1.2 x basicCost ÷ the line's ladder
+  // the law: Workers' Protections (Labor Rights step 2) lifts a building's floor to (1 + 0.1 x Workplace Safety level) x basicCost ÷ the line's ladder
   const bd = world.buildings[bOf(world, 't5_a1:ironworks')], lines = linesOf(T5, LP, bd), a1 = S('t5_a1');
   const n = world.states.nation[a1];
   const before = floorOf(world, LP, bd, lines);
   world.politics.law[n * NLG + LAWG.WORKING_HOURS] = 2;
   const after = floorOf(world, LP, bd, lines);
-  const want = Math.max(...lines.filter((x) => x.lad > 0).map((x) => 1.2 * bc[a1] / x.lad));
+  const want = Math.max(...lines.filter((x) => x.lad > 0).map((x) => (1 + 0.1 * workplaceLevel(world, n)) * bc[a1] / x.lad));
   near(after, Math.max(before, want), 1e-9);
   assert.ok(after > before, 'the law floor binds on test5');
 });

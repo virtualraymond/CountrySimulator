@@ -125,12 +125,11 @@ export const FX = Object.freeze({
   pressUnrest: [0.5, 0.6, 1, 1.2], confSpeed: [0.75, 0.75, 1, 1.25],
   smokeWorks: [1.03, 1, 0.96],
 });
-/** Wage floor (Victoria 3 building_minimum_wage_mult, "Building Wage Target"): laws/02_labor_rights.txt law_worker_protections
- *  0.1; laws/02_welfare.txt law_wage_subsidies 0.1, law_old_age_pension 0.15. Both are institution modifiers, so they count
- *  at INSTITUTION_LEVELS, the level our laws stand for (fiscal RELIEF_K: Poor Laws 0.4 = 2 x institution_social_security's
- *  state_welfare_payments_add 0.2). Floor = Basic basket x (1 + levels x the sum), 0 when the sum is 0: Workers' Protections
- *  alone 1.2x the basket. */
-export const WAGE_TARGET = Object.freeze({ HOURS: [0, 0, 0.1], RELIEF: [0, 0, 0.1, 0.15], INSTITUTION_LEVELS: 2 });
+/** Wage floor (Victoria 3 building_minimum_wage_mult, "Building Wage Target"): laws/02_welfare.txt law_wage_subsidies 0.1,
+ *  law_old_age_pension 0.15, an institution modifier counted at INSTITUTION_LEVELS, the level our laws stand for (fiscal RELIEF_K:
+ *  Poor Laws 0.4 = 2 x institution_social_security's state_welfare_payments_add 0.2). Labor Rights' law_worker_protections 0.1 is
+ *  in politics/workplace.js (WORKPLACE.MIN_WAGE, a Workplace Safety level). Floor = Basic basket x (1 + the sum), 0 when it is 0. */
+export const WAGE_TARGET = Object.freeze({ RELIEF: [0, 0, 0.1, 0.15], INSTITUTION_LEVELS: 2 });
 
 /** Enactment (V3 00_defines.txt NPolitics): a checkpoint every CHECK_WEEKS (LAW_ENACTMENT_DEFAULT_BASE_DAYS 100) draws
     pass / advance (ADVANCE x pass, LAW_ENACTMENT_ADVANCE_FACTOR) / stall / debate; PHASES advances pass (LAW_ENACTMENT_MAX_PHASES),

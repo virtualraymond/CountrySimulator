@@ -15,6 +15,7 @@
 
 import * as people from '../people.js';
 import { stateAccess, stepSize } from './schools.js';
+import { stepSize as workplaceStepSize } from '../politics/workplace.js';
 import { update as bureauUpdate } from '../politics/bureaucracy.js';
 import { scrap } from '../finance/firms.js';
 
@@ -114,6 +115,7 @@ export function outputs(ctx) {
   const heads = people.stateSums(world).heads;
   const popOn = !!world.pop;
   stepSize(world, tables);                         // the Schools institution's size moves toward its level (schools.js)
+  workplaceStepSize(world, tables);                // so does the Workplace Safety institution's (politics/workplace.js)
   for (let s = 0; s < nS; s++) {
     const persons = heads[s] * 1000;               // heads in thousands (R1)
     svc.places[s] = 0;                             // no school places: access is the institution's size

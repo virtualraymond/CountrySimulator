@@ -36,7 +36,7 @@ test('produced = 100 + 10 x staffed Government offices levels; used = states + s
   for (const bd of W.buildings) if (nat[bd.state] === N) tb += treasuryLevels(bd);
   near(v.usedLines.find((l) => l.factor === 'treasury_buildings').value, tb);
   near(v.balance, v.produced - v.used);
-  assert.deepEqual(INSTITUTIONS.map((i) => i.id), ['schools']);
+  assert.deepEqual(INSTITUTIONS.map((i) => i.id).slice(0, 2), ['schools', 'workplace']);
 });
 
 test('a nation starts near Victoria 3\'s balance: produced about 1.1 x used, no waste', () => {

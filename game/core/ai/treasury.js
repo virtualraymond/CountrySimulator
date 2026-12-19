@@ -20,9 +20,7 @@ import { TARIFF_LAW_IDS, TARIFF_LEVELS } from '../trade/tariffs.js';
 import { ensureLevies } from '../fiscal/levies.js';
 import { retryWeek, lawOpen } from '../politics/laws.js';
 import * as people from '../people.js';
-import { schoolState, levelRange, costPerLevel } from '../progress/schools.js';
-import { bureauOf } from '../politics/bureaucracy.js';
-import { eduStep } from '../progress/public.js';
+import { bureauOf, INSTITUTIONS, levelCost } from '../politics/bureaucracy.js';
 
 export const QUARTER = 13;            // one step a quarter per nation (surplus / deficit orders)
 export const SURPLUS_WEEKS = 13;      // weeks in 'surplus' (cash > 1.5 x hi) before the surplus order (Q6)
@@ -309,7 +307,7 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
       if (hated >= 0) done = taxStep(ctx, n, hated, -1, 'surplus', view, [{ factor: 'hated_per_pound', value: view.weight[hated] / Math.max(1e-9, view.base[hated]) }]);
     }
     if (!done) done = raiseLine(ctx, n);
-    if (!done) done = schoolsStep(ctx, n, +1);                  // V3 AI invests in institutions (institution_schools score 10): one Schools level
+    if (!done) done = institutionStep(ctx, n, +1);             // V3 AI invests in institutions (score 10 each, 00_ai.txt divisor): one level
     if (!done) {
       // when no hated tax is left above its minimum and no line is underfunded: the tax with the highest rate (a tax no
       // group dislikes, raised by the deficit order, is cut back too: no ratchet). Owner answer to fiscal N2 (b), 16 Dec
@@ -337,7 +335,7 @@ function orders(ctx, n, d, { S, hi, cash, st }, lend = true, direct = false, noT
     const gap = 52 * S - (revNow ?? nat.revenueYear?.[n] ?? 0);
     const pts = t >= 0 && view.base[t] > 0 && gap > 0 ? Math.min(DEFICIT_MAX_POINTS, Math.max(1, Math.ceil(100 * gap / view.base[t] / 4 - 1e-9))) : 1;
     if (t >= 0 && gap > 0 && taxStep(ctx, n, t, +1, 'deficit', view, [{ factor: 'cash', value: cash }, { factor: 'gap_year', value: gap }], pts)) ai.lastStep[n] = w;
-    else if (t < 0 && gap > 0 && schoolsStep(ctx, n, -1, gap)) ai.lastStep[n] = w;   // no tax left to raise: one Schools level fewer
+    else if (t < 0 && gap > 0 && institutionStep(ctx, n, -1, gap)) ai.lastStep[n] = w;   // no tax left to raise: one institution level fewer
   }
   // Debt guard (s.4.3): debt / outputYear >= 0.7 -> +1 point a quarter.
   const out = nat.outputYear?.[n] ?? 0, debt = nat.debt?.[n] ?? 0;
@@ -512,22 +510,32 @@ function tariffStep(ctx, n, view, cash, hi, direct = false) {
 }
 
 /**
- * schoolsStep(ctx, n, dir, gap) -> true when set_schools moved the Schools institution one level (dir +1: surplus order, up to
- * 5, only with Bureaucracy room; dir -1: when Bureaucracy is in deficit and the deficit order can raise no tax, not below 1). Reason 'schools' / 'schools_cut'.
+ * institutionStep(ctx, n, dir, gap) -> true when one institution of the Bureaucracy registry (politics/bureaucracy.js INSTITUTIONS:
+ * Schools, Workplace Safety, ...) moved one investment level. Victoria 3's choice (common/defines/00_ai.txt 702
+ * INSTITUTION_CURRENT_INVESTMENT_DIVISOR 0.25): each institution's AI score (00_default_strategy.txt, 10 each) / (1 + 0.25 x its
+ * levels after the first). dir +1 (surplus order): the highest score whose next level fits in the Bureaucracy room (produced covers
+ * used plus that level); dir -1 (Bureaucracy short and the deficit order can raise no tax): the lowest score, not below its minimum.
+ * Ties go to registry order. Not ported: the GDP-scaled spending cap and random factor (00_ai.txt 701, 703-706): our room rule
+ * stands for them. Reason '<id>' / '<id>_cut'.
  */
-function schoolsStep(ctx, n, dir, gap = 0) {
-  const { world, tables } = ctx, step = eduStep(world, n), [lo, hi] = levelRange(step);
-  if (hi === 0) return false;
-  const lv = schoolState(world, tables).level[n], to = lv + dir;
-  if (to < lo || to > hi) return false;
-  // Bureaucracy room, not money (V3 defines/00_ai.txt 701-706 set institution spending in BUR scaled by GDP: not ported, a simple room rule):
-  // raise only when produced covers used plus one more level; lower when used is above produced.
-  const bu = bureauOf(world, tables, n);
-  if (dir > 0 && bu.produced < bu.used + costPerLevel(world, tables, n)) return false;
+export function institutionStep(ctx, n, dir, gap = 0) {
+  const { world, tables } = ctx, bu = bureauOf(world, tables, n);
   if (dir < 0 && !(bu.used > bu.produced)) return false;
-  if (!issue(ctx, n, 'set_schools', { level: to })) return false;
-  aiReason(ctx, n, 'treasury', dir > 0 ? 'schools' : 'schools_cut', { target: { type: 'institution', id: 'schools' }, amount: to,
-    because: [{ factor: 'cost_level', value: costPerLevel(world, tables, n) }, { factor: 'bureaucracy_produced', value: bu.produced }, { factor: 'bureaucracy_used', value: bu.used }, ...(gap > 0 ? [{ factor: 'gap_year', value: gap }] : [])] });
+  let best = null, bestScore = 0, bestCost = 0;
+  for (const inst of INSTITUTIONS) {
+    if (!inst.range || !inst.cmd) continue;
+    const [lo, hi] = inst.range(world, n, tables), lv = inst.level(world, n), to = lv + dir;
+    if (hi === 0 || to < lo || to > hi) continue;
+    const cost = levelCost(world, tables, n, inst.id);
+    if (dir > 0 && bu.produced < bu.used + cost) continue;
+    const score = (inst.score ?? 10) / (1 + 0.25 * Math.max(0, lv - 1));
+    if (!best || (dir > 0 ? score > bestScore : score < bestScore)) { best = inst; bestScore = score; bestCost = cost; }
+  }
+  if (!best) return false;
+  const to = best.level(world, n) + dir;
+  if (!issue(ctx, n, best.cmd, { level: to })) return false;
+  aiReason(ctx, n, 'treasury', dir > 0 ? best.id : `${best.id}_cut`, { target: { type: 'institution', id: best.id }, amount: to,
+    because: [{ factor: 'cost_level', value: bestCost }, { factor: 'ai_score', value: bestScore }, { factor: 'bureaucracy_produced', value: bu.produced }, { factor: 'bureaucracy_used', value: bu.used }, ...(gap > 0 ? [{ factor: 'gap_year', value: gap }] : [])] });
   return true;
 }
 

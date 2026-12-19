@@ -55,6 +55,7 @@ import { blocsView } from './blocview.js';
 import { claimPower, gdpGoldAll, TERRITORY, answerScore, checkEmbassy, embassyCost, goodwillOf, checkPropose } from '../core/politics/diplomacy.js';
 import { neighbours as stateNeighbours, canTransfer } from '../core/politics/transfer.js';
 import { schoolView } from '../core/progress/schools.js';
+import { WORKPLACE, workplaceLevel, workplaceView } from '../core/politics/workplace.js';
 import { bureauOf } from '../core/politics/bureaucracy.js';
 import { STAMP, LEVY, NUDGE, CARRIERS, stampOpen, fullSubsidyOf, subsidisedOf } from '../core/fiscal/levies.js';
 import { quarterOf } from '../core/fiscal/taxes.js';
@@ -350,7 +351,8 @@ function lawMethodLines(w, t, n, lg, now, step, mine, out) {
   }
   if (LG_IDS[lg] === 'working_hours' || LG_IDS[lg] === 'poor_relief') {
     const P = w.politics, h = P.law[n * NLG + L.WORKING_HOURS], rl = P.law[n * NLG + L.POOR_RELIEF];
-    const f = (hh, rr) => { const x = (WAGE_TARGET.HOURS[hh] ?? 0) + (WAGE_TARGET.RELIEF[rr] ?? 0); return x > 0 ? 1 + WAGE_TARGET.INSTITUTION_LEVELS * x : 0; };
+    const wl = (hh) => (hh > 0 ? Math.max(1, workplaceLevel(w, n)) : 0);   // Workplace Safety level after the change: today's, at least 1 when a Labor Rights law brings it
+    const f = (hh, rr) => { const x = wl(hh) * (WORKPLACE.MIN_WAGE[hh] ?? 0) + WAGE_TARGET.INSTITUTION_LEVELS * (WAGE_TARGET.RELIEF[rr] ?? 0); return x > 0 ? 1 + x : 0; };
     const f0 = f(h, rl), f1 = LG_IDS[lg] === 'working_hours' ? f(step, rl) : f(h, step);
     if (f0 !== f1) {
       let b = 0;
@@ -1114,6 +1116,7 @@ export function answerDetail(env, { what, id, args } = {}) {
     case 'debtsWith': return debtsWith(env, args ?? {});
     case 'levies': return levies(env);
     case 'schools': return plain(schoolView(env.sim.world, env.sim.tables, env.me));   // the Schools institution (core/progress/schools.js)
+    case 'workplace': return plain(workplaceView(env.sim.world, env.sim.tables, env.me));   // the Workplace Safety institution (core/politics/workplace.js)
     case 'bureaucracy': return plain(bureauOf(env.sim.world, env.sim.tables, env.me));   // Bureaucracy: produced, used, effects (core/politics/bureaucracy.js)
     case 'campaignOdds': return campaignOdds(env, args ?? {});
     case 'movements': return plain(movementsView(env));      // Movements tab: movements, Authority, actions (explain/movements.js)
