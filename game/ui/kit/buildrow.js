@@ -116,7 +116,7 @@ export function typeRow(t) {
 
 /** stateRow(b, { hi }): Victoria 3's per-state row under an unfolded type, in its order. Line 1: state plate, productivity (green
  *  when above the type's average, `hi`), the level box (levels, a pip per level: blue staffed, orange empty), the owner chip and
- *  the menu button (opens the building page). Line 2: one large plate per production-method group (the active option, a dot
+ *  + (queue one level in this state, when it is ours) and the menu button (opens the building page). Line 2: one large plate per production-method group (the active option, a dot
  *  when technology opened a later one), the staff bar (workers) and the cash bar. b = a siteModel() row. */
 export function stateRow(b, { hi = false } = {}) {
   const lv = Math.max(0, Math.round(b.levels ?? 0)), pips = Math.min(lv, 12), full = ok(b.staff) ? Math.round(b.staff * pips) : pips;
@@ -128,6 +128,7 @@ export function stateRow(b, { hi = false } = {}) {
     + `<span class="sr-prod${hi ? ' hi' : ''}" title="${esc(RATIO_COLS[2].title)}">${ok(b.productivity) ? esc(money(b.productivity)) : DASH}</span>`
     + `<span class="sr-lv" title="${esc(`${num(lv)} levels${b.building > 0 ? ` (+${num(b.building)} being built)` : ''}${ok(b.cap) ? ` of at most ${num(b.cap)} here (level limit)` : ''}; ${full} of ${pips} staffed`)}"><b>${num(lv)}${b.building > 0 ? `<small>+${num(b.building)}</small>` : ''}${ok(b.cap) ? `<small class="sr-max">/${num(b.cap)}</small>` : ''}</b><span class="sr-pips">${Array.from({ length: pips }, (_, k) => `<i class="${k < full ? 'on' : ''}"></i>`).join('')}</span></span>`
     + `<span class="sr-own sr-own-${own[0]}" title="${esc(own[1])}">${icon(own[0] === 'state' ? 'flag' : 'coin', { size: 14, label: own[1] })}</span>`
+    + (b.buildable === false || !b.stateId || !b.type ? '' : `<button type="button" class="rb rb-add sr-add" data-build-direct="${esc(JSON.stringify({ type: b.type, state: b.stateId }))}" title="${esc(`Queue one more level in ${b.stateName ?? 'this state'}`)}" aria-label="Queue one more level in this state">+</button>`)
     + `<button type="button" class="rb sr-menu" data-open="building" data-args="${esc(JSON.stringify({ building: b.id }))}" title="Open the building page" aria-label="Open the building page">≡</button></span>`
     + `<span class="sr-2">${pms}<span class="sr-bars">`
     + bar('staff', b.staff, ok(b.heads) ? esc(kHeadsText(b.heads)) : DASH, `Workers employed${ok(b.staff) ? `: ${Math.round(share(b.staff) * 100)}% of the jobs filled` : ''}`)

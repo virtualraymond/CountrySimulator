@@ -777,6 +777,7 @@ button.gbtn:hover:not([disabled]) { background: none; filter: brightness(1.2); }
 .bl .br-v3 .sr-pips { display: flex; gap: 1px } .bl .br-v3 .sr-pips i { width: 5px; height: 4px; border-radius: 1px; background: #d98a4e } .bl .br-v3 .sr-pips i.on { background: #6fb6d8 }
 .bl .br-v3 .sr-own { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #8a7440; background: radial-gradient(circle at 35% 30%, #4b6070, #1f2c36) }
 .bl .br-v3 .sr-menu { width: 24px; height: 24px; padding: 0; font-size: 15px }
+.bl .br-v3 .sr-add { width: 24px; height: 24px; padding: 0; font-size: 16px; background: radial-gradient(circle at 35% 30%, #5c86b5, #2b4d76 70%) }
 .bl .br-v3 .sr-2 { display: flex; align-items: center; gap: 8px; min-width: 0 }
 .bl .br-v3 .sr-2 .pms { flex: 0 1 auto } .bl .br-v3 .sr-2 .pm .ic { width: 38px !important; height: 38px !important }
 .bl .br-v3 .sr-bars { flex: 1 1 120px; display: grid; gap: 4px; min-width: 90px }
