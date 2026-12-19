@@ -100,7 +100,7 @@ export function typeRow(t) {
   const allOn = listed > 0 && listed === offers.length;
   const locked = !offers.some((s) => !s.sale.blocked && !s.sale.forced);
   const action = locked ? offers[0]?.sale.forced ? 'Laissez-Faire requires privatization' : 'Command Economy bars private purchases'
-    : allOn ? 'Withdraw all shown buildings of this type from sale' : 'Privatize the state levels of all shown buildings of this type';
+    : allOn ? 'Stop privatizing current and future state levels in the shown buildings' : 'Privatize current and future state levels in the shown buildings';
   const range = ok(t.prodLo) && ok(t.prodHi) ? (Math.round(t.prodLo) === Math.round(t.prodHi) ? esc(money(t.prodLo)) : `<span class="tr-lo">${esc(money(t.prodLo))}</span> - <span class="tr-hi">${esc(money(t.prodHi))}</span>`) : DASH;
   const c = t.ratios ?? {};
   const args = (a) => esc(JSON.stringify(a));
@@ -125,8 +125,9 @@ export function saleButton(site, page = false) {
   if (site.buildable === false) return '';
   const offer = site.sale, on = !!offer?.on, locked = !offer || offer.blocked || offer.forced;
   const label = !offer ? site.owner?.state ? 'Privatize · Public buildings and infrastructure stay in state hands' : 'Privatize · No eligible state levels' : offer.blocked ? 'Privatize · Command Economy bars private purchases'
-    : offer.forced ? 'Privatization required by Laissez-Faire' : on ? 'For sale · Withdraw state levels' : 'Privatize · Offer state levels for sale';
-  const tip = [label, offer && !offer.blocked && `${offer.levels} state level${offer.levels === 1 ? '' : 's'} at ${money(offer.price)} each. The investment pool buys profitable levels at month-end and pays the treasury.`,
+    : offer.forced ? 'Privatization required by Laissez-Faire' : on ? 'Privatization on · Stop offering state levels' : 'Privatize · Offer current and future state levels';
+  const tip = [label, offer && !offer.blocked && (offer.levels ? `${offer.levels} state level${offer.levels === 1 ? '' : 's'} at ${money(offer.price)} each. The investment pool buys profitable levels at month-end and pays the treasury. Future state levels are included.`
+      : 'No state levels yet. When enabled, future state levels go up for sale automatically. Private levels are unaffected.'),
     !offer?.blocked && offer?.wait, offer?.pending && 'Ordered for next week.'].filter(Boolean).join(' ');
   return `<button type="button" class="${page ? 'bp-ib' : 'rb'}${on ? ' on built' : ''}" data-sale="${esc(site.id)}" aria-pressed="${on}" title="${esc(tip)}" aria-label="${esc(label)}"${locked ? ' disabled' : ''}>${icon(on ? 'check' : 'trade', { size: page ? 18 : 15 })}</button>`;
 }

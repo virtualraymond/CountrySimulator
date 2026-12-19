@@ -479,7 +479,7 @@ export function createList(kind) {
           onClick: () => { eligible.forEach((s) => orderSale(ctx, s, on)); paint(); },
         }));
         openDialog({ title: 'Privatize state levels', icon: 'trade',
-          body: `<p>${eligible.length} of ${picked.length} selected buildings can change. Only eligible state levels are affected. The investment pool buys profitable levels at month-end as funds allow. Withdrawing keeps unsold levels in state hands.</p>`,
+          body: `<p>${eligible.length} of ${picked.length} selected buildings can change. This applies to current and future state levels in these buildings. The investment pool buys profitable levels at month-end as funds allow. Withdrawing keeps unsold levels in state hands.</p>`,
           actions: [...actions, { label: 'Cancel', icon: 'cross' }] });
         return;
       }

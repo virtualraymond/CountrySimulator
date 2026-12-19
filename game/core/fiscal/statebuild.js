@@ -133,13 +133,13 @@ export function privatizationPrice(world, tables, bd) {
 export function saleOffer(world, tables, bd, n) {
   const share = bd.shares?.length > 1 ? findShare(bd, HOLDER.TREASURY, n)
     : bd.ownerType === HOLDER.TREASURY && (bd.ownerNation ?? world.states.nation[bd.state]) === n && !bd.bankHeld ? bd : null;
-  if (!share || bd.closed || bd.plot || !(bd.capacity > 0) || isInfra(tables, bd.type)) return;
-  const levels = share === bd ? levelsOfBuilding(bd) : share.lv;
-  if (!(levels > 0)) return;
+  if (bd.closed || bd.plot || bd.into != null || !(bd.capacity > 0) || isFixedType(bd.type) || isInfra(tables, bd.type)) return;
+  // The order belongs to the building and covers later state construction even after a full sale.
+  const levels = share === bd ? levelsOfBuilding(bd) : share?.lv ?? 0;
   const forced = world.lawFx?.privatize?.[n] > 0;
   const blocked = !world.politics || world.lawFx?.privateInvest?.[n] === 0;
-  const price = privatizationPrice(world, tables, bd);
-  const wait = share.loanIds?.length && levels === 1 ? 'The last level secures a loan.'
+  const price = levels ? privatizationPrice(world, tables, bd) : 0;
+  const wait = !levels ? '' : share.loanIds?.length && levels === 1 ? 'The last level secures a loan.'
     : !(bd.revE > bd.costE) ? 'Waiting for a profit.'
     : !(price > 0) || world.nations.ownersCash[n] < price ? 'Waiting for investment funds.' : '';
   return { levels, price, wait, forced, blocked, on: !blocked && (forced || bd.saleNation === n) };
@@ -179,7 +179,7 @@ export function privatize(ctx, n) {
     const c = T.cash * f, bk = T.book * f;
     T.lv -= k; T.cash -= c; T.book -= bk;
     O.lv += k; O.cash += c; O.book += k * price;
-    if (T.lv === 0) { S.splice(S.indexOf(T), 1); delete bd.saleNation; }
+    if (T.lv === 0) S.splice(S.indexOf(T), 1);
     syncOwner(bd, world.week);
     ctx.reason({ kind: 'invest', actor: { type: 'nation', id: nid(ctx, n) }, act: 'privatized', target: { type: 'building', id: bd.type },
       where: { state: bd.state }, amount: k * price, because: [{ factor: 'levels', value: k }, { factor: 'price_level', value: price }, { factor: 'return', value: r }] });

@@ -14,6 +14,7 @@ import { LINE, N_LINE, FISCAL } from '../core/fiscal/consts.js';
 import { COMMANDS } from '../core/fiscal/index.js';
 import { COMMANDS as POL } from '../core/politics/commands.js';
 import { createListWatch } from '../worker/snapshot.js';
+import { openVintage } from '../core/finance/firms.js';
 import { saleButton, typeRow } from '../ui/kit/buildrow.js';
 import { registryRows } from '../ui/screens/blist.js';
 import { orderSale } from '../ui/screens/bmodel.js';
@@ -300,8 +301,26 @@ test('Privatize lists just the selected building, allows withdrawal and transfer
   assert.equal(offer().levels, 2);
   world.lawFx.privateInvest[A] = 1;
   privatize(ctx, A);
-  assert.equal(offer(), undefined);
-  assert.equal(bd.saleNation, undefined);
+  assert.equal(offer().levels, 0);
+  assert.equal(offer().on, true);
+  assert.doesNotMatch(saleButton(site(), true), /disabled/);
+  orderSale(ui, site(), false);
+  assert.equal(offer().on, false);
+  assert.match(registryRows([site()])[0].cells.owner, /No state levels yet/);
+  world.lawFx.privatize[A] = 1;
+  assert.match(saleButton(site()), /aria-pressed="true".*disabled/);
+  world.lawFx.privatize[A] = 0;
+  orderSale(ui, site(), true);
+  assert.equal(offer().on, true);
+  world.sites.push({ id: 99001, type: bd.type, state: bd.state, owner: A, ownerType: HOLDER.TREASURY,
+    size: 1, cost: 1000, cash: 0, loanId: -1, done: false });
+  openVintage(ctx, world.sites.length - 1);
+  assert.equal(offer().levels, 1);
+  const treasury = world.nations.treasury[A], nextPrice = offer().price;
+  privatize(ctx, A);
+  near(world.nations.treasury[A] - treasury, nextPrice, 1e-9);
+  assert.equal(offer().levels, 0);
+  assert.equal(offer().on, true);
 });
 
 test('privatize: under Laissez-faire the owners\' pool buys the state\'s levels at the V3 price (250 / 1,000 of base build cost a level), as far as its cash reaches, money conserved; other steps do nothing', () => {
