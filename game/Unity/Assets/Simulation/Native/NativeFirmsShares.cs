@@ -1,0 +1,169 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeFirms
+    {
+        static double D(JToken t, string k, double fallback = 0) => (double?)t?[k] ?? fallback;
+        static bool Has(JToken t) => t != null && t.Type != JTokenType.Null;
+        static bool Flag(JToken t,string k) => (bool?)t?[k] ?? false;
+        static JObject Building(NativeWorld w,int i) => (JObject)w.State["buildings"][i];
+        static int Host(NativeWorld w,JToken b) => Convert.ToInt32(w.Column(w.State["states"]["nation"]).GetValue((int)b["state"]));
+        static int Levels(JToken b) => D(b,"levels") > 0 ? (int)b["levels"] :
+            Math.Max(1,(int)Math.Ceiling(Math.Max(D(b,"built"),D(b,"capacity"))-1e-6));
+        static JArray Loans(JToken b) => b["loanIds"] as JArray ?? new JArray();
+        public static JObject LoanById(NativeWorld w,JToken id)
+        {
+            if (!Has(id) || !(w.State["credit"]?["loans"] is JArray loans)) return null;
+            int lo=0, hi=loans.Count-1;
+            while (lo<=hi)
+            {
+                int m=(lo+hi)>>1;
+                long v=(long)loans[m]["id"];
+                if (v==(long)id) return (JObject)loans[m];
+                if (v<(long)id) lo=m+1; else hi=m-1;
+            }
+            return loans.OfType<JObject>().FirstOrDefault(l=>(long)l["id"]==(long)id);
+        }
+        public static JObject NewShare(int type,int id,double lv) => new JObject {
+            ["type"]=type,["id"]=id,["lv"]=lv,["book"]=0,["cash"]=0,["loanIds"]=new JArray(),
+            ["missedMonths"]=0,["arrearsWeek"]=-1
+        };
+
+        // A single share mirrors the building. With several holders their records are authoritative.
+        public static JArray NormShares(NativeWorld w,JObject b)
+        {
+            if (Flag(b,"plot")) return new JArray();
+            if (!(b["shares"] is JArray arr) || arr.Count==0) b["shares"]=new JArray(NewShare(0,0,0));
+            var shares=(JArray)b["shares"];
+            int levels=Levels(b);
+            if (shares.Count==1)
+            {
+                var s=(JObject)shares[0];
+                s["type"]=(int?)b["ownerType"]??3;
+                s["id"]=(int?)b["ownerNation"]??Host(w,b);
+                s["lv"]=levels;
+                foreach (string key in new[]{"book","cash","missedMonths","arrearsWeek"})
+                    s[key]=D(b,key,key=="arrearsWeek"?-1:0);
+                s["loanIds"]=Loans(b).DeepClone();
+                if (Flag(b,"bankHeld") && Has(b["heldBy"])) s["heldBy"]=b["heldBy"]; else s.Remove("heldBy");
+                return shares;
+            }
+            var have=shares.SelectMany(s=>Loans(s).Values<long>()).ToHashSet();
+            var primary=shares.FirstOrDefault(s=>!Has(s["heldBy"]) && (int)s["type"]==((int?)b["ownerType"]??3)
+                && (int)s["id"]==(int?)b["ownerNation"]) ?? shares.FirstOrDefault(s=>!Has(s["heldBy"])) ?? shares[0];
+            foreach (var id in Loans(b)) if (!have.Contains((long)id)) Loans(primary).Add(id);
+            var big=shares.OrderByDescending(s=>D(s,"lv")).First();
+            double total=shares.Sum(s=>D(s,"lv"));
+            if (total!=levels) big["lv"]=Math.Max(0,D(big,"lv")+levels-total);
+            return shares;
+        }
+
+        public static void SyncOwner(JObject b,int week)
+        {
+            if (!(b["shares"] is JArray shares) || shares.Count==0) return;
+            for (int i=0;i<shares.Count;i++)
+            for (int j=shares.Count-1;j>i;j--)
+            {
+                var a=shares[i]; var c=shares[j];
+                if ((int)a["id"]!=(int)c["id"] || (int)a["type"]!=(int)c["type"] || (int?)a["heldBy"]!=(int?)c["heldBy"]) continue;
+                foreach (var k in new[]{"lv","book","cash"}) a[k]=D(a,k)+D(c,k);
+                foreach (var id in Loans(c)) if (!Loans(a).Values<long>().Contains((long)id)) Loans(a).Add(id);
+                a["missedMonths"]=Math.Max(D(a,"missedMonths"),D(c,"missedMonths"));
+                a["arrearsWeek"]=Math.Max(D(a,"arrearsWeek",-1),D(c,"arrearsWeek",-1));
+                if (c["div"]!=null) a["div"]=D(a,"div")+D(c,"div");
+                shares.RemoveAt(j);
+            }
+            for (int i=shares.Count-1;i>=0 && shares.Count>1;i--) if (D(shares[i],"lv")<=0) shares.RemoveAt(i);
+            var big=shares.OrderBy(s=>Has(s["heldBy"])).ThenByDescending(s=>D(s,"lv")).ThenByDescending(s=>(int)s["type"]==4).First();
+            b["ownerType"]=big["type"]; b["ownerNation"]=big["id"];
+            b["book"]=shares.Sum(s=>D(s,"book"));
+            b["loanIds"]=new JArray(shares.SelectMany(s=>Loans(s).Values<long>()).Distinct());
+            var active=shares.Where(s=>!Has(s["heldBy"])).ToList();
+            b["missedMonths"]=active.Select(s=>D(s,"missedMonths")).DefaultIfEmpty(0).Max();
+            b["arrearsWeek"]=active.Select(s=>D(s,"arrearsWeek",-1)).DefaultIfEmpty(-1).Max();
+            if (active.Count==0)
+            {
+                b["bankHeld"]=true; b["heldBy"]=shares[0]["heldBy"];
+                if (!Has(b["heldSince"])) b["heldSince"]=week;
+            }
+            else { b.Remove("bankHeld"); b.Remove("heldBy"); b.Remove("heldSince"); }
+        }
+        public static void ReconcileCash(JObject b)
+        {
+            if (!(b["shares"] is JArray shares) || shares.Count<=1) return;
+            double drift=D(b,"cash")-shares.Sum(s=>D(s,"cash")), lv=shares.Sum(s=>D(s,"lv"));
+            if (lv>0 && drift!=0) foreach (var s in shares) s["cash"]=D(s,"cash")+drift*D(s,"lv")/lv;
+        }
+
+        static void StampLoans(NativeWorld w,JArray shares)
+        {
+            foreach (var s in shares) foreach (var id in Loans(s))
+            {
+                var l=LoanById(w,id);
+                if (l!=null && !Has(l["lv"])) l["lv"]=s["lv"];
+            }
+        }
+
+        static void MergeInto(NativeWorld w,int keep,int gone)
+        {
+            var k=Building(w,keep); var g=Building(w,gone);
+            var sk=NormShares(w,k); var sg=NormShares(w,g);
+            if (D(g,"foundingLevels")!=0) k["foundingLevels"]=D(k,"foundingLevels")+D(g,"foundingLevels");
+            StampLoans(w,sk); StampLoans(w,sg);
+            var ek=k["emp"] as JArray; var eg=g["emp"] as JArray;
+            double a=ek?.Values<double>().Sum()??0, c=eg?.Values<double>().Sum()??0;
+            if (a+c>0 && D(k,"wage")>0 && D(g,"wage")>0) k["wage"]=(D(k,"wage")*a+D(g,"wage")*c)/(a+c);
+            else if (D(k,"wage")<=0 && g["wage"]!=null) k["wage"]=g["wage"];
+            if (ek!=null && eg!=null && ek.Count==eg.Count)
+                for (int j=0;j<ek.Count;j++) ek[j]=(double)ek[j]+(double)eg[j];
+            k["capacity"]=D(k,"capacity")+D(g,"capacity");
+            k["built"]=D(k,"built",D(k,"capacity"))+D(g,"built");
+            k["levels"]=Levels(k)+Levels(g);
+            if (D(k,"moth")>0 || D(g,"moth")>0) k["moth"]=Math.Max(0,D(k,"moth"))+Math.Max(0,D(g,"moth"));
+            foreach (var key in new[]{"held","inStock","outAvg","acct"})
+            {
+                if (key=="acct" && (!(k[key] is JObject) || !(g[key] is JObject))) continue;
+                if (!(k[key] is JObject)) k[key]=new JObject();
+                if (g[key] is JObject map) foreach (var p in map.Properties())
+                    if (p.Value.Type==JTokenType.Float || p.Value.Type==JTokenType.Integer) k[key][p.Name]=D(k[key],p.Name)+(double)p.Value;
+            }
+            foreach (var f in new[]{"revE","costE","sales","profitMonth","coverMonth","lossMonth","cash"})
+                if (g[f]?.Type==JTokenType.Float || g[f]?.Type==JTokenType.Integer) k[f]=D(k,f)+D(g,f);
+            double opened=Math.Min(D(k,"opened",double.PositiveInfinity),D(g,"opened",double.PositiveInfinity));
+            if (double.IsInfinity(opened)) k.Remove("opened"); else k["opened"]=opened;
+            foreach (var id in Loans(g)) { var l=LoanById(w,id); if (l!=null) l["bId"]=keep; }
+            foreach (var sh in sg) sk.Add(sh);
+            SyncOwner(k,(int)w.State["week"]);
+            if (w.State["sites"] is JArray sites) foreach (var site in sites)
+            {
+                if ((int?)site["bOpen"]==gone) site["bOpen"]=keep;
+                if (site["retool"] is JObject r && (int?)r["b"]==gone) r["b"]=keep;
+            }
+            g["closed"]=true; g["into"]=keep;
+            foreach (var key in new[]{"capacity","levels","cash","run","book"}) g[key]=0;
+            g["shares"]=new JArray(); g["loanIds"]=new JArray();
+            foreach (var key in new[]{"held","inStock","outAvg"}) g[key]=new JObject();
+            if (eg!=null) g["emp"]=new JArray(Enumerable.Repeat(0,eg.Count));
+            g.Remove("moth");
+        }
+
+        public static int UpgradeShares(NativeWorld w)
+        {
+            var buildings=(JArray)w.State["buildings"];
+            var groups=Enumerable.Range(0,buildings.Count).Where(i=>!Flag(buildings[i],"plot") && !Flag(buildings[i],"closed") && !Has(buildings[i]["into"]))
+                .GroupBy(i=>((string)buildings[i]["type"],(int)buildings[i]["state"]));
+            int count=0;
+            foreach (var group in groups)
+            {
+                int keep=group.OrderByDescending(i=>Levels(buildings[i])).First();
+                foreach (int i in group) if (i!=keep) { MergeInto(w,keep,i); count++; }
+            }
+            if (Has(w.State["fin"])) foreach (JObject b in buildings)
+                if (!Flag(b,"plot") && !Flag(b,"closed") && !(b["shares"] is JArray s && s.Count>0)) StampLoans(w,NormShares(w,b));
+            return count;
+        }
+    }
+}

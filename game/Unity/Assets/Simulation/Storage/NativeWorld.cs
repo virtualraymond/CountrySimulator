@@ -12,6 +12,7 @@ namespace Ledger.Simulation
     {
         const string Key = "$nativeColumn";
         readonly Dictionary<long, Array> columns = new Dictionary<long, Array>();
+        readonly Dictionary<Array, long> identities = new Dictionary<Array, long>();
         static long sequence;
         readonly SaveEnvelope envelope;
         readonly JObject root;
@@ -29,6 +30,14 @@ namespace Ledger.Simulation
                 if (value.HasValue) root["openingCount"] = value.Value;
                 else root.Remove("openingCount");
             }
+        }
+
+        // JContainer skips replacement of approximately equal floating values.
+        // Clear the slot in place to retain property order and exact browser bits.
+        public static void Put(JToken row, object key, double value)
+        {
+            if (row[key]?.Type == JTokenType.Float) row[key] = null;
+            row[key] = value;
         }
 
         public NativeWorld(SaveEnvelope save, JObject data = null)
@@ -52,7 +61,10 @@ namespace Ledger.Simulation
                 else
                 {
                     long id = (long)marker[Key];
-                    if (!columns.ContainsKey(id)) columns.Add(id, (Array)source.Column(marker).Clone());
+                    if (columns.ContainsKey(id)) continue;
+                    var clone = (Array)source.Column(marker).Clone();
+                    columns.Add(id, clone);
+                    identities.Add(clone, id);
                 }
             }
         }
@@ -76,8 +88,12 @@ namespace Ledger.Simulation
         public JObject AddColumn(Array values, string name = null)
         {
             var kind = SaveArrays.NameOf(values, name);
-            long id = System.Threading.Interlocked.Increment(ref sequence);
-            columns.Add(id, values);
+            if (!identities.TryGetValue(values, out long id))
+            {
+                id = System.Threading.Interlocked.Increment(ref sequence);
+                columns.Add(id, values);
+                identities.Add(values, id);
+            }
             return new JObject { ["$ta"] = kind, [Key] = id };
         }
 

@@ -1,0 +1,37 @@
+import { slotsOf } from '../../core/pop/professions.js';
+import { meta } from '../../core/pop/state.js';
+import { RENT_PAYERS } from '../../core/pop/params.js';
+import { ARCH_IDS, DEFAULT_ARCH, archRow, TEMPER, DIFF, BUILD_WEIGHT, LAW_LEAN } from '../../core/ai/personality.js';
+import { GOALS } from '../../core/progress/paths.js';
+import * as politicsConstants from '../../core/politics/consts.js';
+import { lawInfo, classMap } from '../../core/politics/laws.js';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { labourParams, V3_PKG, BASKET_WL } from '../../core/labour/params.js';
+
+// Build-time constants only. The player never evaluates scripts.
+export function nativeParameters(tables) {
+  return {
+    popSlots: slotsOf(tables),
+    populationMeta: { ...meta(tables), rentPayers: RENT_PAYERS },
+    labourParams: { ...labourParams(tables), V3_PKG, BASKET_WL },
+    aiTuning: {
+      ids: ARCH_IDS, defaultArch: DEFAULT_ARCH,
+      fallback: Object.fromEntries(ARCH_IDS.map(id => [id, archRow(tables, id)])),
+      temper: TEMPER, diff: DIFF, weights: BUILD_WEIGHT, lean: LAW_LEAN
+    },
+    pathGoals: GOALS, politicsConstants, lawInfo: lawInfo(tables), classMap: classMap(tables),
+  };
+}
+
+export function orderedValue(key, value) {
+  if (ArrayBuffer.isView(value)) return Array.from(value);
+  if (value instanceof Map) return Object.fromEntries(value);
+  if (typeof value === 'number' && !Number.isFinite(value)) throw Error('Invalid number for ' + key);
+  return value;
+}
+
+export async function writeNativeData(target, id, { tables, hash }) {
+  const data = { hash, ...nativeParameters(tables) };
+  await writeFile(join(target, id + '.native.json'), JSON.stringify(data, orderedValue));
+}
