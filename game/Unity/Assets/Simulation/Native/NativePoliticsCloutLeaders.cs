@@ -35,7 +35,7 @@ namespace Ledger.Simulation
             double Heads(JObject pin,int s)
             {
                 double total=0;
-                for(int j=0;j<P;j++)total+=Scalar.Real(pin["heads"][s*P+j]);
+                for(int j=0;j<P;j++)total+=At(pin["heads"],s*P+j);
                 return total;
             }
             double Jobless(JObject pin,int n)

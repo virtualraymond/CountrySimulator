@@ -76,12 +76,14 @@ namespace Ledger.Simulation
                     if(week>0&&step!=0)
                     {
                         var pin=scratch["politicsPin"] as JObject??Gather(w);
+                        var headCounts=new NativeWorld.NumericColumn(w,pin["heads"]);
+                        var literacy=new NativeWorld.NumericColumn(w,pin["lit"]);
                         double heads=0,city=0,lit=0;int np=Scalar.Integer(pin["nP"]);
                         var owner=w.Column(w.State["states"]["nation"]);
                         for(int s=0;s<owner.Length;s++)if(NativeWorld.IntegerAt(owner, s)==n)
                             for(int j=s*np;j<(s+1)*np;j++)
                             {
-                                double h=Scalar.Real(pin["heads"][j]);heads+=h;city+=Scalar.Real(pin["city"][s])*h;lit+=Scalar.Real(pin["lit"][j])*h;
+                                double h=headCounts.At(j);heads+=h;city+=Scalar.Real(pin["city"][s])*h;lit+=literacy.At(j)*h;
                             }
                         double Factor(double x)=>Math.Min(1,Math.Max(.05,x));
                         if(heads>0)value=Math.Min(1,Factor(city/heads/.25)*Factor(lit/heads/.5)*(laws[n*21+17]==3?1.1:1));

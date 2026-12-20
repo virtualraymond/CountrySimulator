@@ -27,13 +27,21 @@ namespace Ledger.Simulation
                 foreach(var token in arrays.Where(Exists))
                 {
                     if(token is JArray a) foreach(var x in a) writer.Write(Scalar.Real(x));
+                    else if(world.Column(token) is double[] values)
+                    {
+                        int length=checked(values.Length*8);
+                        int offset=checked((int)bytes.Position);
+                        bytes.SetLength(offset+length);
+                        Buffer.BlockCopy(values,0,bytes.GetBuffer(),offset,length);
+                        bytes.Position=offset+length;
+                    }
                     else foreach(var x in world.Column(token)) writer.Write(Convert.ToDouble(x));
                 }
                 return bytes.ToArray();
             }
-            JObject CountPacket(JObject pin,JObject scratch)
+            JObject CountPacket(JObject pin,JObject scratch,Ledger.Simulation.Clout.Pass pass)
             {
-                var policy=new JArray(); var nations=state["nations"];
+                var policy=new System.Collections.Generic.List<double>(N*22); var nations=state["nations"];
                 var laws="LAND_REFORM EDUCATION BUREAUCRACY CHURCH_AND_STATE PRESS FRANCHISE ECONOMIC_SYSTEM".Split(' ');
                 for(int n=0;n<N;n++)
                 {
@@ -60,15 +68,18 @@ namespace Ledger.Simulation
                 var h=state["households"];
                 JToken[] optional={h["wl"],state["health"]?["solAdd"],h["fE"],p["rad"],p["loy"],
                     fix?["sol"],fix?["lit"],fix?["city"],fix?["clout"],scratch?["localSupport"]};
-                return new JObject {["week"]=week,["professions"]=jobs,["mods"]=p["orgMods"],["boosts"]=p["orgMult"] as JArray??new JArray(),
-                    ["optional"]=new JArray(optional.Select(Exists)),
-                    ["data"]=Pack(new JToken[]{policy,owner,pin["heads"],pin["lit"],pin["city"]}.Concat(optional).ToArray())};
+                double[] ReadColumn(JToken token)=>Exists(token)?NativeMovements.Numbers(world,token):null;
+                pass.Policy=policy.ToArray();
+                pass.Owners=ReadColumn(owner);
+                pass.Heads=ReadColumn(pin["heads"]);
+                pass.Literacy=ReadColumn(pin["lit"]);
+                pass.City=ReadColumn(pin["city"]);
+                pass.Optional=optional.Select(ReadColumn).ToArray();
+                if(pass.Optional[9]!=null)pass.Optional[9]=(double[])pass.Optional[9].Clone();
+                return new JObject { ["week"]=week,["professions"]=jobs,["mods"]=p["orgMods"],
+                    ["boosts"]=p["orgMult"] as JArray??new JArray() };
             }
             static BinaryReader ReadPacket(JObject result)=>new BinaryReader(new MemoryStream((byte[])result["data"]));
-            static double[] ReadValues(BinaryReader reader,int count)
-            {
-                var a=new double[count];for(int i=0;i<count;i++)a[i]=reader.ReadDouble();return a;
-            }
             public void Count(JArray reasons,JObject scratch)
             {
                 var pin=(JObject)scratch?["politicsPin"]??Inputs();
@@ -77,7 +88,7 @@ namespace Ledger.Simulation
                     p["leanNow"]=0;
                     if(Scalar.Integer(p["started"])==0)
                     {
-                        pin["lit"].Values<double>().ToArray().CopyTo(world.Column(p["lit0"]),0);
+                        NativeMovements.Numbers(world,pin["lit"]).CopyTo(world.Column(p["lit0"]),0);
                         pin["city"].Values<double>().ToArray().CopyTo(world.Column(p["city0"]),0);
                         Draw(reasons,pin,true);p["started"]=1;
                     }
@@ -85,32 +96,25 @@ namespace Ledger.Simulation
                     for(int n=0;n<N;n++) Taxes(n,out tiers[n]);
                     p["taxPressure"]=world.AddColumn(tiers);
                 }
-                int size=N*8,local=S*P*8;
+                int size=N*8;
                 var kernel=new Ledger.Simulation.Clout();
-                using var reader=ReadPacket(kernel.Count(CountPacket(pin,scratch),NativeData.Tables(data)));
-                ReadValues(reader,size*P).CopyTo(world.Column(p["lean"]),0);
-                var support=ReadValues(reader,local);
-                ReadValues(reader,size).CopyTo(world.Column(p["supporters"]),0);
+                var pass=new Ledger.Simulation.Clout.Pass();
+                kernel.Count(CountPacket(pin,scratch,pass),NativeData.Tables(data),pass);
+                pass.Lean.CopyTo(world.Column(p["lean"]),0);
+                var support=pass.Support;
+                pass.Supporters.CopyTo(world.Column(p["supporters"]),0);
                 if(scratch==null){p["memberShares"]=world.AddColumn(support);return;}
-                scratch["localSupport"]=new JArray(support);
-                var ballots=ReadValues(reader,size);
-                JObject Entries()
-                {
-                    var obj=new JObject();int length=reader.ReadByte();
-                    for(int i=0;i<length;i++)obj[System.Text.Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadByte()))]=reader.ReadDouble();
-                    return obj;
-                }
-                var detail=new JArray();
-                for(int k=0;k<size;k++)detail.Add(new JObject{["professions"]=Entries(),["effects"]=Entries(),["wealth"]=reader.ReadDouble(),
-                    ["election"]=0,["modifier"]=reader.ReadDouble(),["bonuses"]=Entries()});
+                scratch["localSupport"]=world.LiveAccounts?world.AddColumn(support):new JArray(support);
+                var ballots=pass.Ballots;
+                var detail=pass.Details;
                 p["cloutDetail"]=detail;
                 var elected=new bool[N];
                 for(int n=0;n<N;n++)elected[n]=ElectionStep(world,reasons,scratch,n,ballots);
-                using var shares=ReadPacket(kernel.Shares(new JObject{["data"]=Pack(p["elected"])}));
-                ReadValues(shares,size).CopyTo(world.Column(p["clout"]),0);
-                ReadValues(shares,S*8).CopyTo(world.Column(p["weightS"]),0);
-                scratch["politicsWPG"]=new JArray(ReadValues(shares,size*P));
-                scratch["politicsWSPG"]=new JArray(ReadValues(shares,local));
+                var shares=kernel.Shares(NativeMovements.Numbers(world,p["elected"]));
+                shares.Shares.CopyTo(world.Column(p["clout"]),0);
+                shares.State.CopyTo(world.Column(p["weightS"]),0);
+                scratch["politicsWPG"]=world.LiveAccounts?world.AddColumn(shares.Profession):new JArray(shares.Profession);
+                scratch["politicsWSPG"]=world.LiveAccounts?world.AddColumn(shares.Local):new JArray(shares.Local);
                 for(int k=0;k<size;k++)detail[k]["election"]=Get("elected",k);
                 for(int n=0;n<N;n++)UpdateGovernment(world,reasons,scratch,n,elected[n]);
                 p["memberShares"]=world.AddColumn(support);

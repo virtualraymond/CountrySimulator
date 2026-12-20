@@ -61,7 +61,7 @@ namespace Ledger.Simulation
                     Math.Max(new[]{.0375,.075,.125,.175}.Count(x=>r[3]>=x),new[]{.175,.225,.275,.325}.Count(x=>r[2]>=x)));
                 return r;
             }
-            public JObject Inputs()
+            public JObject Inputs(bool typed=false)
             {
                 var h=state["households"]; var pop=state["pop"]; var f=state["fiscal"]; var flows=state["flows"];
                 bool on=pop?["on"]!=null && Scalar.Flag(pop["on"]); var ages=on?pop["n"]:null;
@@ -86,6 +86,8 @@ namespace Ledger.Simulation
                 {
                     var v=At((p?["fix"] as JObject)?[key],i,double.NaN);return double.IsNaN(v)?x:v;
                 }
+                var made=new NativeWorld.NumericColumn(world,flows["made"]);
+                var prices=new NativeWorld.NumericColumn(world,state["markets"]["price"]);
                 double[] persons=new double[P];
                 int hands=Array.IndexOf(ids,"hands");
                 for(int s=0;s<S;s++)
@@ -129,10 +131,12 @@ namespace Ledger.Simulation
                     a["famine"][s]=on&&At(pop["famState"],s)>0?1:0;
                     a["bread"][s]=Fix("bread",s,-1);
                     a["unrestFix"][s]=Fix("unrest",s);
-                    if(n>=0) for(int g=0;g<K;g++) a["weekOutput"][n]+=At(flows["made"],s*K+g)*At(state["markets"]["price"],s*K+g);
+                    if(n>=0) for(int g=0;g<K;g++) a["weekOutput"][n]+=made.At(s*K+g)*prices.At(s*K+g);
                 }
                 for(int n=0;n<N;n++){var y=At(state["nations"]["outputYear"],n);if(y>0)a["weekOutput"][n]=y/52;}
-                foreach(var pair in a) q[pair.Key]=new JArray(pair.Value);
+                foreach(var pair in a)
+                    q[pair.Key]=typed && pair.Key is ("heads" or "inc" or "lit" or "expected" or "lsr" or "rw" or "savings")
+                        ?world.AddColumn(pair.Value):new JArray(pair.Value);
                 return q;
             }
         }

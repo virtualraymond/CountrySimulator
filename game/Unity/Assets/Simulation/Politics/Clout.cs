@@ -30,6 +30,12 @@ namespace Ledger.Simulation
                 if (!values.TryGetValue(key, out var prior)) keys.Add(key);
                 values[key] = prior + value;
             }
+            internal JObject Export()
+            {
+                var row=new JObject();
+                foreach(string key in keys)row[key]=values[key];
+                return row;
+            }
             public void Write(BinaryWriter writer)
             {
                 writer.Write(checked((byte)keys.Count));
@@ -53,14 +59,14 @@ namespace Ledger.Simulation
             public readonly double Investment, Schools, Food, Loss, Landowners, Armed, Petty, Officers, Health;
             public readonly int HealthGroup;
             public readonly bool Agitation, Labour, Academia, Corporatism;
-            public Policy(BinaryReader r)
+            public Policy(Func<double> next)
             {
-                int Code() => (int)r.ReadDouble();
+                int Code() => (int)next();
                 Land = Code(); Education = Code(); Bureau = Code(); Church = Code();
                 Speech = Code(); Franchise = Code(); Economy = Code(); Cabinet = Code();
-                Investment = r.ReadDouble(); Schools = r.ReadDouble(); Food = r.ReadDouble(); Loss = r.ReadDouble();
-                Landowners = r.ReadDouble(); Armed = r.ReadDouble(); Petty = r.ReadDouble(); Officers = r.ReadDouble();
-                HealthGroup = Code(); Health = r.ReadDouble();
+                Investment = next(); Schools = next(); Food = next(); Loss = next();
+                Landowners = next(); Armed = next(); Petty = next(); Officers = next();
+                HealthGroup = Code(); Health = next();
                 Agitation = Code() != 0; Labour = Code() != 0; Academia = Code() != 0; Corporatism = Code() != 0;
             }
         }
@@ -132,27 +138,38 @@ namespace Ledger.Simulation
             ["data"] = stream.ToArray()
         };
 
-        public JObject Count(JObject packet, GameTables tables)
+        internal sealed class Pass
         {
-            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
+            internal double[] Policy,Owners,Heads,Literacy,City;
+            internal double[][] Optional;
+            internal double[] Lean,Support,Supporters,Ballots;
+            internal JArray Details;
+        }
+
+        public JObject Count(JObject packet, GameTables tables)=>Count(packet,tables,null);
+        internal JObject Count(JObject packet,GameTables tables,Pass pass)
+        {
+            using var input = pass==null?new BinaryReader(new MemoryStream((byte[])packet["data"], false)):null;
             states = tables["states"].Count;
             nations = tables["nations"].Count;
             var jobs = (JArray)packet["professions"];
             professions = Math.Max(1, jobs.Count);
             int P = professions, cells = states * P, size = nations * Groups, week = (int)packet["week"];
             var laws = new Policy[nations];
-            for (int n = 0; n < nations; n++) laws[n] = new Policy(input);
-            nation = Read(input, states);
-            heads = Read(input, cells);
-            var literacy = Read(input, cells);
-            var city = Read(input, states);
-            double[] Optional(int i, int count) => (bool)packet["optional"][i] ? Read(input, count) : null;
+            int at=0;
+            double Next()=>pass==null?input.ReadDouble():pass.Policy[at++];
+            for (int n = 0; n < nations; n++) laws[n] = new Policy(Next);
+            nation = pass?.Owners??Read(input,states);
+            heads = pass?.Heads??Read(input,cells);
+            var literacy = pass?.Literacy??Read(input,cells);
+            var city = pass?.City??Read(input,states);
+            double[] Optional(int i,int count)=>pass!=null?pass.Optional[i]:(bool)packet["optional"][i]?Read(input,count):null;
             var levels = Optional(0, cells); var additions = Optional(1, cells); var fed = Optional(2, cells);
             var radicals = Optional(3, cells); var loyal = Optional(4, cells);
             var fixSol = Optional(5, cells); var fixLit = Optional(6, cells); var fixCity = Optional(7, states);
             fixedClout = Optional(8, size);
             support = Optional(9, cells * Groups) ?? new double[cells * Groups];
-            if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Clout input size mismatch");
+            if (input!=null && input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Clout input size mismatch");
 
             local = new double[cells * Groups]; supporters = new double[size]; population = new double[nations];
             wealth = new double[size]; modifier = new double[size]; Array.Fill(modifier, 1.0);
@@ -273,6 +290,18 @@ namespace Ledger.Simulation
                     modifier[k] = Math.Max(0, modifier[k]);
                 }
             }
+            if(pass!=null)
+            {
+                pass.Lean=lean;pass.Support=support;pass.Supporters=supporters;pass.Ballots=ballots;
+                pass.Details=new JArray();
+                for(int k=0;k<size;k++)
+                {
+                    var detail=details[k];
+                    pass.Details.Add(new JObject { ["professions"]=detail.Jobs.Export(),["effects"]=detail.Changes.Export(),
+                        ["wealth"]=detail.Base,["election"]=0,["modifier"]=modifier[k],["bonuses"]=detail.Bonuses.Export() });
+                }
+                return null;
+            }
             using var bytes = new MemoryStream();
             using var output = new BinaryWriter(bytes);
             Write(output, lean, support, supporters, ballots);
@@ -291,6 +320,16 @@ namespace Ledger.Simulation
             int size = nations * Groups;
             var elected = Read(input, size);
             if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Election strength size mismatch");
+            var result=Shares(elected);
+            using var bytes = new MemoryStream();
+            using var output = new BinaryWriter(bytes);
+            Write(output,result.Shares,result.State,result.Profession,result.Local);
+            return Result(bytes);
+        }
+
+        internal (double[] Shares,double[] State,double[] Profession,double[] Local) Shares(double[] elected)
+        {
+            int size=nations*Groups;
             var shares = new double[size];
             var stateWeights = new double[states * Groups];
             var professionWeights = new double[size * professions];
@@ -321,10 +360,7 @@ namespace Ledger.Simulation
                     }
                 }
             }
-            using var bytes = new MemoryStream();
-            using var output = new BinaryWriter(bytes);
-            Write(output, shares, stateWeights, professionWeights, local);
-            return Result(bytes);
+            return (shares,stateWeights,professionWeights,local);
         }
     }
 }

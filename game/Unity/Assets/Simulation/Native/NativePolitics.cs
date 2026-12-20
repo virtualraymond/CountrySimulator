@@ -34,7 +34,7 @@ namespace Ledger.Simulation
             if(!(w.State["politics"] is JObject p))return;
             int week=Scalar.Integer(w.State["week"]),count=Scalar.Integer(w.State["dims"]["nNations"]);
             int month=new GameDate(week).Month,weeks=month%3==2?5:4;
-            var pin=Gather(w);
+            var pin=w.LiveAccounts?new GroupContext(w).Inputs(true):Gather(w);
             scratch["politicsPin"]=pin;
             var output=w.Column<double>(p["weekOutput"]);
             for(int n=0;n<count;n++)output[n]=Scalar.Real(pin["weekOutput"][n]);

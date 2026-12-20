@@ -30,7 +30,7 @@ namespace Ledger.Simulation
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             foreach (var name in new[] { "heads", "rw" })
-                foreach (var value in pin[name]) writer.Write(Scalar.Real(value));
+                foreach (double value in NativeMovements.Numbers(w,pin[name])) writer.Write(value);
             if (annual)
             {
                 foreach (var price in grain) writer.Write(price);

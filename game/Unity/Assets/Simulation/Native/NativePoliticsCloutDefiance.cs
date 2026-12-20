@@ -22,7 +22,7 @@ namespace Ledger.Simulation
                     for(int s=0;s<S;s++)if(Country(s)==n)
                     {
                         var row=new JArray(s);
-                        for(int j=0;j<P;j++)row.Add(scratch["politicsPin"]["heads"][s*P+j]);
+                        for(int j=0;j<P;j++)row.Add(At(scratch["politicsPin"]["heads"],s*P+j));
                         states.Add(row);
                     }
                     packet["states"]=states;

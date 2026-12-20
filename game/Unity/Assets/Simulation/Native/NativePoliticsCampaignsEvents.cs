@@ -25,6 +25,8 @@ namespace Ledger.Simulation
         }
         static double CampaignStat(NativeWorld w,JObject pin,int n,string stat)
         {
+            var headCounts=new NativeWorld.NumericColumn(w,pin["heads"]);
+            var literacy=new NativeWorld.NumericColumn(w,pin["lit"]);
             int np=Scalar.Integer(pin["nP"]);double h=0,u=0,pe=0,weighted=0;
             for(int s=0;s<Scalar.Integer(pin["nS"]);s++)
             {
@@ -34,8 +36,8 @@ namespace Ledger.Simulation
                 for(int i=0;i<np;i++)
                 {
                     int k=s*np+i;
-                    double x=Scalar.Real(pin["heads"][k]);
-                    if(stat=="literacy"){h+=x;weighted+=x*Scalar.Real(pin["lit"][k]);continue;}
+                    double x=headCounts.At(k);
+                    if(stat=="literacy"){h+=x;weighted+=x*literacy.At(k);continue;}
                     hs+=x;
                     var id=Scalar.Text(w.Data["professions"]["rows"][i]["id"]);
                     if(id=="cottagers"||id=="farmers")pe+=x;
@@ -152,11 +154,12 @@ namespace Ledger.Simulation
         }
         static void CampaignPay(NativeWorld w,JObject pin,int n,int g,double amount)
         {
+            var headCounts=new NativeWorld.NumericColumn(w,pin["heads"]);
             int cap=CampaignCapital(w,n),np=Scalar.Integer(pin["nP"]);
             if(amount<=0||cap<0)return;
             var weights=new double[np];double total=0,paid=0;
             for(int s=0;s<Scalar.Integer(pin["nS"]);s++)if(Read(w,w.State["states"]["nation"],s)==n)
-                for(int i=0;i<np;i++)weights[i]+=Scalar.Real(pin["heads"][s*np+i])*PVal(w,"lean",(n*np+i)*8+g)/100;
+                for(int i=0;i<np;i++)weights[i]+=headCounts.At(s*np+i)*PVal(w,"lean",(n*np+i)*8+g)/100;
             foreach(double weight in weights)total+=weight;
             if(total>0)
             {
