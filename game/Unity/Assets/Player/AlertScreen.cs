@@ -36,7 +36,9 @@ namespace Ledger.Player
             foreach (var a in session.View["alerts"].OfType<JObject>())
             {
                 a["serial"] = ++alertIndex;
-                receivedNotes.Add(a);
+                // A child token keeps its whole weekly report alive through Parent.
+                // Retain only the alert, including its journal index and display serial.
+                receivedNotes.Add((JObject)a.DeepClone());
             }
             if (receivedNotes.Count > 3000) receivedNotes.RemoveRange(0, receivedNotes.Count - 3000);
             int week = (int)session.View["week"];
