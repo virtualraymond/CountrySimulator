@@ -16,7 +16,7 @@ namespace Ledger.Player
             ("budget","Budget","money"),("workforce","Workforce","workforce"),("population","Population","population"),
             ("radicals","Radicals and Loyalists","radicals"),("research","Technology","techtree"),
             ("verdict","Verdict","verdict"),("why","Why?","why"),("log","Log","log"),("gazette","Gazette","gazette"),
-            ("saves","Saves","saves"),("setup","New game","setup"),("menu","Settings","settings")
+            ("saves","Saves","saves"),("setup","New game · Discard unsaved progress.","setup"),("menu","Settings","settings")
         };
         string openPanel;
         VisualElement outline;
@@ -272,7 +272,7 @@ namespace Ledger.Player
                 case "desk": Desk();break;
                 case "menu": CampaignMenu();Decorate(page);break;
                 case "saves": SaveMenu();break;
-                case "setup": ConfirmNewGame();break;
+                case "setup": NewGame();break;
                 case "assets": Open("budget","assets");break;
                 case "planner": Plan(null);break;
                 case "alerts": Alerts();Frame("alerts");break;

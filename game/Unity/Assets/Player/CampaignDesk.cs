@@ -457,7 +457,7 @@ namespace Ledger.Player
                 void VerifyBackdrop(string route)
                 {
                     if(setup.Map!="earth1836") return;
-                    if(route is "front" or "settings" or "setup" or "saves" or "saves-bottom")
+                    if(route is "front" or "settings" or "setup" or "saves" or "saves-bottom" or "saves-actions")
                     {
                         // These screens leave the campaign frame by design.
                         returningFromMenu=true;
@@ -698,16 +698,28 @@ namespace Ledger.Player
             }
         }
 
-        void ConfirmNewGame()
+        void NewGame()
         {
-            if(Defer(ConfirmNewGame))return;
-            EnterMenu("setup");
-            var confirm = Panel();
-            BindBack(confirm,Previous);
-            Text(confirm, "Leave this campaign? Unsaved progress will be lost.", 20);
-            Control(confirm, "Back", Previous);
-            Control(confirm, "Leave campaign", () => { session.Dispose(); session = null; lesson = 0; FrontPage(); });
-            Decorate(confirm);
+            if(Defer(NewGame))return;
+            Pause();
+            session.Dispose();
+            session=null;
+            lesson=0;
+            Draw();
+        }
+
+        // A local edit covers only its own order. Never swallow an earlier
+        // invalidation or a newer weekly publication while a panel is open.
+        void IssueConstructionEdit(JObject cmd)
+        {
+            int before=session.OrderVersion;
+            session.Issue(cmd);
+            if(activeVisit==null || activeVisit.orders!=before ||
+                (string)cmd["kind"] is not ("state_build_cancel" or "state_site_cancel" or "state_build_move"))return;
+            activeVisit.orders=session.OrderVersion;
+            // The HUD shows settled figures. These edits change only the
+            // pending queue, so avoid rebuilding the entire outliner as well.
+            if(shownOrders==before)shownOrders=session.OrderVersion;
         }
 
         void CampaignMenu()
@@ -754,7 +766,7 @@ namespace Ledger.Player
             Control(links, "National paths and verdict", () => Open("verdict"));
             if (setup.Map == "earth1836") Control(links, "World map", Desk);
             Control(links, "Save and load", ()=>SaveMenu());
-            Control(links, "New game", ConfirmNewGame);
+            Control(links, "New game", NewGame).tooltip="Leave this campaign and discard unsaved progress.";
             DirectoryBar(actions);
             feedback = Text(panel, "", 17, true);
             if (setup.Map == "aurelith")
@@ -968,7 +980,8 @@ namespace Ledger.Player
         {
             void Issue(JObject cmd)
             {
-                session.Issue(cmd);
+                if(name=="construction")IssueConstructionEdit(cmd);
+                else session.Issue(cmd);
                 LessonEvent("command",cmd);
                 pending = "Orders queued for the next weekly settlement.";
             }

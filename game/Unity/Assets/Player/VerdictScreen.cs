@@ -171,6 +171,7 @@ namespace Ledger.Player
                         ReportCopy(panel,"Set "+set+" submitted for the next weekly settlement.");
                     }catch(Exception e){ReportCopy(panel,e.Message);}
                 });
+                if(open)choose.tooltip="This choice is permanent. You cannot switch to the other set later.";
                 choose.SetEnabled(open);
                 choose.style.alignSelf=Align.FlexStart;
                 choose.style.marginTop=5;
@@ -478,8 +479,8 @@ namespace Ledger.Player
                     Text(panel, $"Last assessment · Goals {v["goalPts"]:N1} · Great works {v["workPts"]:N1} · Destiny {mine["scores"][5]:N1} / 100");
                 var boxes = new VisualElement();
                 panel.Add(boxes);
-                var confirm = new VisualElement();
-                panel.Add(confirm);
+                var receipt = new VisualElement();
+                panel.Add(receipt);
                 for (int j = 0; j < 2; j++)
                 {
                     string set = j == 0 ? "A" : "B";
@@ -498,20 +499,10 @@ namespace Ledger.Player
                     if (!open) continue;
                     Click(boxes, "Choose " + label, () =>
                     {
+                        issue(JObject.FromObject(new { kind = "choose_path", nation, args = new { set } }));
                         boxes.SetEnabled(false);
-                        Text(confirm, $"Choose {label} permanently? You cannot switch to the other set later.", 18, true);
-                        var buttons = Row(confirm);
-                        void Cancel() { confirm.Clear(); boxes.SetEnabled(true); }
-                        CampaignScreen.BindBack(buttons,Cancel);
-                        Click(buttons, "Back", Cancel);
-                        Click(buttons, "Confirm set " + set, () =>
-                        {
-                            confirm.Clear();
-                            Text(confirm, $"Set {set} submitted for the next weekly settlement.");
-                            issue(JObject.FromObject(new { kind = "choose_path", nation, args = new { set } }));
-                        });
-                        confirm.schedule.Execute(() => { if (confirm.panel != null) page.ScrollTo(confirm); });
-                    });
+                        Text(receipt, $"Set {set} submitted for the next weekly settlement.");
+                    }).tooltip="Choose this national path permanently. You cannot switch to the other set later.";
                 }
             }
 

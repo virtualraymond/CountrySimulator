@@ -131,6 +131,40 @@ namespace Ledger.Player
             else if(capture=="front") FrontPage();
             else if(capture=="setup") Draw();
             else if(capture=="settings") { FrontPage(); ShowWelcomeSettings(); }
+            else if(capture=="saves-actions")
+            {
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0)
+                    throw new InvalidOperationException("Expected a paused layout player");
+                // Never use the player's slot directory for destructive action checks.
+                var isolated=new Ledger.Simulation.SaveSlots(Path.Combine(Path.GetDirectoryName(path),"slots-"+Guid.NewGuid().ToString("N")));
+                var snapshot=await Task.Run(()=>session.Snapshot());
+                bool loaded=false;
+                SaveScreen.Show(Panel(),isolated,snapshot,setup.Map,(save,id)=>loaded=save!=null && id==setup.Map,Previous);
+                Button Find(string label)=>page.Query<Button>().ToList().FirstOrDefault(b=>b.text==label && b.enabledInHierarchy);
+                async Task WaitFor(Func<bool> ready,string action)
+                {
+                    double end=Time.realtimeSinceStartupAsDouble+60;
+                    while(!ready()){
+                        if(Time.realtimeSinceStartupAsDouble>end)throw new TimeoutException(action);
+                        await Task.Yield();
+                    }
+                }
+                async Task SubmitSave(string label,Func<bool> done)
+                {
+                    await WaitFor(()=>Find(label)!=null,label);
+                    var button=Find(label);
+                    using(var e=NavigationSubmitEvent.GetPooled()){e.target=button;button.SendEvent(e);}
+                    await WaitFor(done,label);
+                }
+                await SubmitSave("Save here",()=>Find("Replace save")!=null);
+                var original=Find("Replace save");
+                await SubmitSave("Replace save",()=>original.panel==null && Find("Load")!=null);
+                await SubmitSave("Load",()=>loaded);
+                await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"save-replaced.png"));
+                await SubmitSave("Delete",()=>Find("Save here")!=null && Find("Load")==null);
+                if(isolated.List().Count!=0)throw new InvalidOperationException("Delete left a slot");
+                Debug.Log("Verified one-click replace, load and delete in isolated storage");
+            }
             else if(capture=="saves" || capture=="saves-bottom")
             {
                 SaveMenu();
@@ -270,6 +304,64 @@ namespace Ledger.Player
                 var detail=await Task.Run(()=>session.Inspect("buildings"));
                 OpenSite(detail,(string)detail["buildings"].First()["id"]);
                 while(busy)await Task.Yield();
+            }
+            else if(capture=="construction-cancel")
+            {
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1" || speed!=0 || session.Clock.Next.Index!=0)
+                    throw new InvalidOperationException("Expected a fresh paused layout player");
+                var report=await Task.Run(()=>session.Inspect("construction"));
+                var q=report["construction"];
+                // Exercise duplicate orders without advancing time or touching the world.
+                var stateId=(string)q["states"][0]["state"];
+                q["sites"]=new JArray(new JObject{
+                    ["type"]="construction",["state"]=stateId,["size"]=1,["public"]=true,
+                    ["waiting"]=false,["stalled"]=false,["needs"]=new JArray(),["shortages"]=new JArray(),
+                    ["cost"]=new JObject{["paid"]=0,["left"]=1,["week"]=1},
+                    ["cancel"]=new JObject{["type"]="construction",["state"]=stateId,["site"]=7,["started"]=0}});
+                q["queue"]=new JArray(Enumerable.Range(0,12).Select(i=>new JObject{
+                    ["type"]="construction",["state"]=q["states"][0]["state"],["size"]=i+1}));
+                Render("construction",report);
+                for(int i=0;i<5;i++)await Task.Yield();
+                var visit=activeVisit;
+                int version=session.OrderVersion;
+                async Task ClickQueue(Button button)
+                {
+                    for(int i=0;i<3;i++)await Task.Yield();
+                    button.GetFirstAncestorOfType<ScrollView>().ScrollTo(button);
+                    for(int i=0;i<4;i++)await Task.Yield();
+                    ClickControl(button,button.panel.Pick(button.worldBound.center));
+                }
+                Button[] Waiting()=>page.Query<Button>().ToList().Where(b=>b.tooltip=="Cancel order").ToArray();
+                Button Active()=>page.Query<Button>().ToList().FirstOrDefault(b=>b.tooltip?.StartsWith("Cancel project ·")==true);
+                if(Waiting().Length!=9)throw new InvalidOperationException("Expected ten mounted construction rows");
+                await ClickQueue(Active());
+                version++;
+                var siteOrder=session.PendingOrders.LastOrDefault();
+                if(session.OrderVersion!=version || (string)siteOrder?["kind"]!="state_site_cancel" ||
+                    (int?)siteOrder["args"]["site"]!=7 || Active()!=null || NeedsReport())
+                    throw new InvalidOperationException("Active cancellation did not update immediately");
+                for(int i=0;i<2;i++)
+                {
+                    await ClickQueue(Waiting().First());
+                    var order=session.PendingOrders.LastOrDefault();
+                    if(session.OrderVersion!=version+i+1 || (string)order?["kind"]!="state_build_cancel" ||
+                        (int?)order["args"]["index"]!=0 || NeedsReport())
+                        throw new InvalidOperationException("Cancellation did not update the queue immediately");
+                    for(int frame=0;frame<4;frame++)await Task.Yield();
+                    if(activeVisit!=visit || busy || session.Clock.Next.Index!=0)
+                        throw new InvalidOperationException("Cancellation reloaded the report or advanced time");
+                }
+                Render("construction",report);
+                if(Active()!=null || Waiting().Length!=10 ||
+                    !page.Query<Label>().ToList().Any(l=>l.text=="Waiting orders · 10") ||
+                    !page.Query<Label>().ToList().Any(l=>l.text=="Pending settlement"))
+                    throw new InvalidOperationException("Reopening restored canceled orders");
+                await CaptureInterface(Path.Combine(Path.GetDirectoryName(path),"cancel-reopened.png"));
+                await ClickQueue(page.Query<Button>().ToList().First(b=>b.text=="Clear queue"));
+                if(Waiting().Length!=0 || NeedsReport() || session.OrderVersion!=version+12 ||
+                    !session.PendingOrders.Skip(session.PendingOrders.Count-10).Select(o=>(int)o["args"]["index"]).SequenceEqual(Enumerable.Range(0,10).Reverse()))
+                    throw new InvalidOperationException("Clear queue did not cancel the remaining rows in reverse order");
+                Debug.Log("Verified immediate active, waiting and bulk construction cancellation and reopen");
             }
             else if(new[]{"construction-","research-","history-","paths-","verdict-","events-","alerts-","debt-"}.Any(prefix=>capture.StartsWith(prefix)))
             {

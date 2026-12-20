@@ -27,7 +27,7 @@ namespace Ledger.Player
             });
         }
 
-        void ProjectSheet(ScrollView page,JObject view,string type,string sid,bool own)
+        void ProjectSheet(ScrollView page,JObject view,string type,string sid,bool own,string notice="")
         {
             page.Clear();
             page.style.paddingLeft=page.style.paddingRight=6;
@@ -36,8 +36,10 @@ namespace Ledger.Player
             bool Match(JToken x)=>(string)x["type"]==type&&(string)x["state"]==sid;
             var q=view["construction"] as JObject;
             if(q==null){Text(page,"Construction data is unavailable.");return;}
-            var sites=q["sites"].Where(Match).ToArray();
-            var queue=q["queue"].ToArray();
+            var activeSites=q["sites"].OfType<JObject>().ToList();
+            var queue=q["queue"].OfType<JObject>().ToList();
+            PendingConstruction(activeSites,queue,(string)view["nation"]);
+            var sites=activeSites.Where(Match).ToArray();
             var pendingOrders=queue.Select((order,index)=>(order,index)).Where(x=>Match(x.order)).ToArray();
             double levels=sites.Concat(pendingOrders.Select(x=>x.order)).Sum(x=>(double?)x["size"]??0);
             Button ActionButton(VisualElement parent,string caption,Action act)
@@ -84,19 +86,19 @@ namespace Ledger.Player
             Text(header,"Construction",16,true).style.flexGrow=1;
             ActionButton(header,"Open queue",()=>Open("construction"));
             if(levels<=0)Text(page,$"No {title} is being built in {state} now.",14);
-            var feedback=Text(page,"",14,true);
+            var feedback=Text(page,notice,14,true);
             var orders=new VisualElement();page.Add(orders);
             void IssueProject(string kind,object args)
             {
                 if(session.Ended||!orders.enabledSelf)return;
                 try
                 {
-                    session.Issue(JObject.FromObject(new {kind,nation=(string)view["nation"],args}));
-                    feedback.text="Order sent. Advance one week to see the result.";
-                    orders.SetEnabled(false);
+                    IssueConstructionEdit(JObject.FromObject(new {kind,nation=(string)view["nation"],args}));
                 }
-                catch(Exception error){feedback.text="Order failed. "+error.Message;}
+                catch(Exception error){feedback.text="Order failed. "+error.Message;return;}
+                ProjectSheet(page,view,type,sid,own,"Cancellation queued for weekly settlement.");
             }
+            int cancellable=sites.Count(x=>x["cancel"] is JObject);
             foreach(var site in sites)
             {
                 var cost=site["cost"] as JObject;
@@ -132,26 +134,21 @@ namespace Ledger.Player
                 else if(site["cancel"] is JObject cancel)
                 {
                     void Stop(bool all)=>IssueProject("state_site_cancel",new {site=(int)cancel["site"],started=(int)cancel["started"],state=sid,type,all});
-                    var menu=new VisualElement();
                     var line=Row(orders);
-                    orders.Add(menu);
-                    ActionButton(line,"Cancel project",()=>{
-                        if(!((int?)cancel["levels"]>1)){Stop(false);return;}
-                        menu.Clear();
-                        Text(menu,"Cancel construction",16,true);
-                        Text(menu,"Cancelling one level removes the least advanced one. Work and materials spent on cancelled levels are lost.",14);
-                        var buttons=Row(menu);
-                        BindBack(buttons,menu.Clear);
-                        ActionButton(buttons,"Back",menu.Clear);
-                        ActionButton(buttons,"Cancel one level",()=>Stop(false));
-                        ActionButton(buttons,"Cancel all "+cancel["levels"],()=>Stop(true));
-                    }).SetEnabled(!session.Ended);
+                    void CancelButton(string label,bool all)
+                    {
+                        var button=ActionButton(line,label,()=>Stop(all));
+                        button.tooltip="Spent work and materials are lost. Only unspent cash returns to the treasury.";
+                        button.SetEnabled(!session.Ended);
+                    }
+                    CancelButton("Cancel project",false);
+                    if((int?)cancel["levels"]>1 && cancellable>1)CancelButton("Cancel all "+cancellable,true);
                 }
             }
             foreach(var (order,index) in pendingOrders)
             {
                 var row=Row(orders);
-                Text(row,$"Government queue · {index+1} of {queue.Length} × {order["size"]}",14,true).style.flexGrow=2;
+                Text(row,$"Government queue · {index+1} of {queue.Count} × {order["size"]}",14,true).style.flexGrow=2;
                 var cancel=ActionButton(row,"Cancel",()=>IssueProject("state_build_cancel",new {index,state=sid,type}));
                 cancel.SetEnabled(!session.Ended);
                 cancel.tooltip="No payment has been made on this waiting order.";
