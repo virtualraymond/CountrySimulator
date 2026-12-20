@@ -276,21 +276,14 @@ namespace Ledger.Player
             Frame("desk");
         }
 
-        async void Plan(string type,string state=null)
+        void Plan(string type,string state=null)
         {
-            var version=++navigationVersion;
-            var loading=Panel();
-            Text(loading,"Reviewing construction sites…");
-            try
-            {
-                var v=await Task.Run(()=>session.Inspect("construction"));
-                if(this==null || version!=navigationVersion)return;
+            ReadReport("construction",v=>{
                 if(type!=null)v["pickedType"]=type;
                 if(state!=null)v["pickedState"]=state;
                 ConstructionPicker(v);
                 Frame("planner",()=>Plan(type,state));
-            }
-            catch(Exception error){Failed(Panel(),error);}
+            });
         }
 
         void OpenSite(JObject view,string buildingId)

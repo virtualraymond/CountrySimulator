@@ -46,6 +46,7 @@ try {
     {...opts,input,stdio:['pipe','inherit','inherit']});
   for (const suite of ['ClockChecks','StorageChecks','EarthChecks'])
     execFileSync('dotnet', ['run','--project','Unity/' + suite,'-c','Release'],{...opts,cwd:resolve(import.meta.dirname,'../..')});
+  execFileSync(process.execPath,['native-all.mjs',scratch,'--campaign'],opts);
 } finally {
   await rm(scratch, {recursive:true,force:true});
 }

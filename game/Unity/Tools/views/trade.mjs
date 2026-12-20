@@ -82,6 +82,9 @@ export function trade(sim, n) {
     return quote;
   };
   const savings=detail('savings');
+  const rail=t.buildings?.rows[t.buildings.index.get('railway')];
+  const railwayResearch=w.nations.tech&&t.techs?.rows.length?(rail?.unlockTechs??[]).filter(id=>
+    w.nations.tech[n*t.techs.rows.length+t.techs.index.get(id)]!==1):[];
   const wanted=ask.map(r=>goods[r.g].good);
   const quotes=new Map(wanted.length ? detail('tradeDesk',{goods:wanted}).map(r=>[r.good,r]):[]);
   const place=id=>t.states.rows[t.states.index.get(id)]?.name??regions.find(x=>x.id===id)?.name??id;
@@ -280,7 +283,7 @@ export function trade(sim, n) {
     if (row && ['import','export'].includes(cmd.args.dir)) row[cmd.args.dir].pending=cmd.args.level;
     pendingCount++;
   }
-  return {goods, desk, counts, live, agreements, moves, savings, stopped, law, bands, partners:[...partners.values()], count, interrupted, markets, weeks:OVERRIDE_WEEKS,
+  return {goods, desk, counts, live, agreements, moves, savings, railwayResearch, stopped, law, bands, partners:[...partners.values()], count, interrupted, markets, weeks:OVERRIDE_WEEKS,
     income:w.nations.tariffWeek?.[n] ?? 0, subsidy:w.nations.subsidyWeek?.[n] ?? 0,
     orders:(w.trade.overrides ?? []).flatMap((o,i)=>o.nation === nation ? [{...o,index:i,left:o.until-w.week,cost:cost(o)}] : []),
     // Cancellation uses the global array index. Other mutations can shift it.
