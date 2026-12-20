@@ -14,12 +14,22 @@ namespace Ledger.Simulation
             readonly JObject counts=new JObject {["Freight"]=0,["Tariff"]=0,["Blocked"]=0,["No price gap"]=0};
             readonly JArray stopped = new JArray();
 
-            JObject BuildOrder(string state,string type,int? leg=null)
+            readonly Dictionary<(string state,string type),JObject> quotesBySite = new Dictionary<(string,string),JObject>();
+            NativeWorld planning;
+
+            JObject BuildOrder(string state,string type)
             {
+                if(quotesBySite.TryGetValue((state,type),out var cached))return cached;
+                // Rail checks may rebuild the legacy leg cache. Keep that work off the live campaign.
+                planning??=w.Fork();
                 var args=new JObject {["state"]=state,["type"]=type,["size"]=1};
-                if(leg.HasValue) args["leg"]=leg;
-                return new JObject {["kind"]="state_build",["args"]=args,
-                    ["reason"]=w.State["fiscal"] is JObject ? NativeConstruction.Check(w,n,args) : "no_fiscal"};
+                var row=t.Find("buildings",type);
+                int s=t["states"].IndexOf(state);
+                var quote=row!=null?ConstructionViews.Choice(planning,n,s,row):null;
+                double crew=row?["output"]?.Type==JTokenType.String?Num(row,"buildLabourWeeks"):Num(row?["build"],"crewWeeks");
+                var reason=quote?["reason"]??(planning.State["fiscal"] is JObject?NativeConstruction.Check(planning,n,args):"no_fiscal");
+                return quotesBySite[(state,type)]=new JObject {["kind"]="state_build",["args"]=args,
+                    ["duration"]=crew>0?quote["weeks"]:null,["cost"]=crew>0?quote["cost"]:null,["reason"]=reason};
             }
 
             Dictionary<string,string> Producers()

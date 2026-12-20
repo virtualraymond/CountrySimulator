@@ -5,6 +5,7 @@ import {createSim} from '../../core/tick.js';
 import {MAPS} from '../../ui/session.js';
 import {nativeParameters} from '../Tools/native-data.mjs';
 import {encodeValue} from '../../saves/codec.js';
+import {listServices} from '../../core/state.js';
 import {createHistory} from '../../worker/history.js';
 import {isDeepStrictEqual} from 'node:util';
 
@@ -13,7 +14,7 @@ const cwd=import.meta.dirname,ref=process.argv[2];
 const src=ref?execFileSync('git',['show',ref+':game/Unity/Tools/views/trade.mjs'],{cwd,encoding:'utf8'}):
   readFileSync(new URL('../Tools/views/trade.mjs',import.meta.url),'utf8');
 
-if(!src.includes('journal.tradeRecords')) throw Error('Select the Trade UI branch revision, for example 6eabc4ce');
+if(!src.includes('journal.tradeRecords')) throw Error('Select the Trade UI branch revision, for example 9c3e508d');
 const source=src.replace("import * as journal from './interface.mjs';","export let journal={};")
   .replace(/from '\.\.\//g, "from '"+new URL('../../',import.meta.url).href);
 const {trade,journal}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
@@ -35,7 +36,8 @@ for(const map of MAPS.filter(m=>!process.argv[3]||process.argv.slice(3).includes
   }
   const parameters=nativeParameters(tables);
   const reasons=[];
-  for(const changed of [false,true]){
+  for(const scenario of map.id==='aurelith'?['opening','orders','rail']:['opening','orders']){
+    const changed=scenario==='orders';
     if(changed){
       for(let g=0;g<w.dims.nGoods;g++){
         w.markets.supply[g]=g%2?0:66;
@@ -53,6 +55,17 @@ for(const map of MAPS.filter(m=>!process.argv[3]||process.argv.slice(3).includes
           where:{from:ids.states[route.src],to:ids.states[route.dst]}});
       }
     }
+    if(scenario==='rail'){
+      // Railway recommendations are comparisons at observed traffic and prices,
+      // independent of the construction orders available from route quotes.
+      const services=listServices(tables),rail=services.findIndex(x=>x.id==='railfreight');
+      if(rail<0)throw Error('Missing rail service');
+      for(let s=0;s<w.dims.nStates;s++)w.services.price[s*services.length+rail]=.001;
+      for(const route of w.trade.routes)if(route.legs?.length){
+        route.flow=2+route.good;
+        route.legMode=route.legs.map(()=>0);
+      }
+    }
     const hist=createHistory({dims:w.dims});
     hist.push({week:w.week,reasons,arrays:{}});
     journal.tradeRecords=(_,query)=>hist.reasons(query);
@@ -63,6 +76,9 @@ for(const map of MAPS.filter(m=>!process.argv[3]||process.argv.slice(3).includes
     }));
     const expected=JSON.parse(JSON.stringify(trade(sim,player)));
     check(actual,expected);
-    console.log(map.id,changed?'orders':'opening',actual.desk.length,'desk rows',actual.live.length,'live routes');
+    const builds=actual.desk.flatMap(g=>g.routes.flatMap(q=>q.actions.filter(a=>a.kind==='state_build')));
+    if(scenario==='rail'&&!actual.savings.length)throw Error('Rail savings fixture did not exercise a road');
+    if(map.id==='aurelith'&&changed&&!builds.some(x=>x.duration>0&&x.cost>0))throw Error('Missing actionable construction estimate');
+    console.log(map.id,scenario,actual.desk.length,'desk rows',actual.live.length,'live routes',builds.length,'quotes',actual.savings.length,'savings');
   }
 }
