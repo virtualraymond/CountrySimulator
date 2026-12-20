@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    // One private week, six pauses. Only the cursor and daily institution
+    // sizes are durable before settlement passes its ledger checks.
+    public sealed class Transactions : IDisposable
+    {
+        readonly Func<NativeWorld, IEnumerable<string>> settle;
+        readonly Action<NativeWorld> interim;
+        NativeWorld working;
+        IEnumerator<string> stages;
+        bool stepping, disposed;
+        int count;
+
+        public NativeWorld Published { get; private set; }
+        public SimulationDay Next { get; private set; }
+
+        public Transactions(NativeWorld world, Func<NativeWorld, IEnumerable<string>> settle,
+            Action<NativeWorld> interim = null)
+        {
+            Published = world ?? throw new ArgumentNullException(nameof(world));
+            this.settle = settle ?? throw new ArgumentNullException(nameof(settle));
+            this.interim = interim ?? AdvanceInterim;
+            Next = new SimulationDay((int)world.State["week"], (int?)world.State["dayOfWeek"] ?? 0);
+        }
+
+        void CheckIdle()
+        {
+            if (disposed) throw new ObjectDisposedException(nameof(Transactions));
+            if (stepping) throw new InvalidOperationException("Transaction is running");
+        }
+
+        public void Issue(JObject command)
+        {
+            CheckIdle();
+            if (command == null) throw new ArgumentNullException(nameof(command));
+            Published.Inbox.Add(command.DeepClone());
+        }
+
+        public SaveEnvelope Snapshot()
+        {
+            CheckIdle();
+            return Published.Capture();
+        }
+
+        void Begin()
+        {
+            working = Published.Fork();
+            count = working.OpeningCount ?? working.Inbox.Count;
+            working.OpeningCount = null;
+            while (working.Inbox.Count > count) working.Inbox.RemoveAt(working.Inbox.Count - 1);
+            for (int day = Next.DayOfWeek; day < 6; ++day) interim(working);
+            stages = settle(working).GetEnumerator();
+            for (int day = 0; day < Next.DayOfWeek; ++day) Pause();
+        }
+
+        string Pause()
+        {
+            if (!stages.MoveNext() || stages.Current == null)
+                throw new InvalidDataException("Missing settlement day");
+            return stages.Current;
+        }
+
+        // A null label is the only successful close. A failed callback
+        // discards its entire fork, including partial payments and RNG draws.
+        public string StepDay()
+        {
+            CheckIdle();
+            stepping = true;
+            try
+            {
+                if (stages == null) Begin();
+                if (!Next.WeekEnd)
+                {
+                    var label = Pause();
+                    var checkpoint = Published.Fork();
+                    interim(checkpoint);
+                    checkpoint.OpeningCount = count;
+                    int day = Next.DayOfWeek + 1;
+                    if ((int?)checkpoint.State["dayOfWeek"] != day ||
+                        (int?)checkpoint.State["week"] != Next.Week)
+                        throw new InvalidDataException("Wrong interim date");
+                    Next = new SimulationDay(Next.Week, day);
+                    Published = checkpoint;
+                    return label;
+                }
+                if (stages.MoveNext()) throw new InvalidDataException("Extra settlement day");
+                var next = new SimulationDay(checked(Next.Week + 1), 0);
+                if ((int?)working.State["week"] != next.Week || working.State["dayOfWeek"] != null ||
+                    working.State["institutionDays"] != null || working.OpeningCount != null)
+                    throw new InvalidDataException("Unfinished weekly settlement");
+                for (int i = count; i < Published.Inbox.Count; ++i)
+                    working.Inbox.Add(Published.Inbox[i].DeepClone());
+                var closed = working;
+                Discard();
+                Published = closed;
+                Next = next;
+                return null;
+            }
+            catch
+            {
+                Discard();
+                throw;
+            }
+            finally { stepping = false; }
+        }
+
+        void Discard()
+        {
+            var pending = stages;
+            working = null;
+            stages = null;
+            pending?.Dispose();
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            CheckIdle();
+            disposed = true;
+            Discard();
+        }
+
+        public static void AdvanceInterim(NativeWorld world)
+        {
+            var state = world.State;
+            int day = ((int?)state["dayOfWeek"] ?? 0) + 1;
+            if (day > 6) throw new InvalidOperationException("Weekly settlement required");
+            int days = day - ((int?)state["institutionDays"] ?? 0);
+            AdvanceServices(world, days, false);
+            AdvanceServices(world, days, true);
+            state["institutionDays"] = state["dayOfWeek"] = day;
+        }
+
+        public static void AdvanceServices(NativeWorld world, int days, bool welfare)
+        {
+            var state = world.State;
+            if (!(state[welfare ? "fiscal" : "progress"] is JObject)) return;
+            int nations = (int)state["dims"]["nNations"];
+            double step = (.0028 * 7) * (days / 7.0);
+            int Read(JToken source, int index, int missing = 0)
+            {
+                if (source == null || source.Type == JTokenType.Null) return missing;
+                if (source is JArray list) return (int)list[index];
+                return Convert.ToInt32(world.Column(source).GetValue(index));
+            }
+            double Rate(int n)
+            {
+                var diplo = state["diplo"];
+                if (!(diplo?["blocs"] is JArray blocs)) return 1;
+                int leader = Read(diplo["union"], n, -1);
+                if (leader < 0) return 1;
+                foreach (var bloc in blocs)
+                    if ((int?)bloc["leader"] == leader)
+                    {
+                        int level = (int?)bloc["principles"]?["advanced_research"] ?? 0;
+                        return level >= 3 ? 1.5 : level == 2 ? 1.4 : level == 1 ? 1.25 : 1;
+                    }
+                return 1;
+            }
+            var tech = state["nations"]?["tech"];
+            var techs = world.Data["techs"]?["rows"] as JArray;
+            bool Knows(int n, string id)
+            {
+                if (tech == null || techs == null) return true;
+                for (int i = 0; i < techs.Count; i++)
+                    if ((string)techs[i]["id"] == id) return Read(tech, n * techs.Count + i) == 1;
+                return false;
+            }
+            double Initial(string field, int n, int fallback)
+            {
+                if (world.Data["startNations"]?["rows"] is JArray rows)
+                {
+                    string id = (string)world.Data["nations"]["rows"][n]["id"];
+                    foreach (var row in rows)
+                        if ((string)row["id"] == id && row[field]?.Type is JTokenType.Integer or JTokenType.Float)
+                            return (double)row[field];
+                }
+                return fallback;
+            }
+            void Grow(JObject parent, string name, string law, string field, params string[] caps)
+            {
+                var service = parent[name] as JObject;
+                bool fresh = !(service?["level"] is JArray l && l.Count == nations &&
+                               service["size"] is JArray s && s.Count == nations);
+                if (fresh)
+                    parent[name] = service = new JObject {
+                        ["level"] = new JArray(new double[nations]), ["size"] = new JArray(new double[nations])
+                    };
+                var level = (JArray)service["level"];
+                var size = (JArray)service["size"];
+                bool security = field == null;
+                for (int n = 0; n < nations; ++n)
+                {
+                    int active = name == "workplace" ? Read(state["politics"]?["law"], n * 21 + 4)
+                        : Read(state["nations"]?[law] ?? (name == "schools" ? state["progress"]["eduLaw"] : null), n);
+                    int cap = caps.Length == 0 ? 5 : name == "police" && active >= 2 ? 2 : 0;
+                    foreach (string id in caps) if (Knows(n, id)) ++cap;
+                    double target = fresh && !security ? Initial(field, n, welfare ? 2 : 1) : (double)level[n];
+                    target = active > 0 ? Math.Max(1, Math.Min(Math.Min(5, cap), target)) : 0;
+                    level[n] = target;
+                    double prior = active <= 0 || fresh && !security ? target : (double)size[n];
+                    double limit = step * (name == "schools" || name == "workplace" ? Rate(n) : 1);
+                    double delta = target - prior;
+                    size[n] = prior + (Math.Abs(delta) <= limit ? delta : Math.Sign(delta) * limit);
+                }
+            }
+            if (welfare)
+            {
+                Grow(state, "socsec", "poorRelief", "socialSecurity", "S-PT3", "S-PT3", "S-PT4", "S-ID7", "S-PT11");
+                return;
+            }
+            Grow(state, "schools", "education", "schools");
+            Grow(state, "workplace", null, "workplace");
+            Grow(state, "health", "healthSystem", "healthSystem", "S-HE2", "S-HE4", "S-HE6", "S-HE8", "S-HE9");
+            if (((int?)state["dayOfWeek"] ?? 0) >= 6 || days >= 7)
+            {
+                var health = (JObject)state["health"];
+                var rows = world.Data["professions"]?["rows"] as JArray;
+                int professions = Math.Max(1, rows?.Count ?? 0);
+                int states = (int)state["dims"]["nStates"];
+                var food = new double[nations];
+                var mort = new double[nations];
+                var mortW = new double[nations];
+                var bonus = new double[nations];
+                var upper = new double[nations];
+                var sol = new double[states * professions];
+                for (int n = 0; n < nations; ++n)
+                {
+                    double size = (double)health["size"][n];
+                    double level = size <= 0 ? 0 : Math.Max(1, Math.Min(5, size));
+                    switch (Read(state["nations"]?["healthSystem"], n))
+                    {
+                        case 1: food[n] = .02 * level; mort[n] = -.03 * level; break;
+                        case 2: mortW[n] = -.002 * level; upper[n] = .5 * level; break;
+                        case 3: mort[n] = -.05 * level; bonus[n] = .5 * level; break;
+                    }
+                }
+                for (int s = 0; s < states; ++s)
+                {
+                    int n = Read(state["states"]["nation"], s);
+                    if (n < 0) continue;
+                    for (int p = 0; p < professions; ++p)
+                    {
+                        string id = rows != null && p < rows.Count ? (string)rows[p]["id"] : null;
+                        sol[s * professions + p] = bonus[n] + (id == "proprietors" || id == "gentry" ? upper[n] : 0);
+                    }
+                }
+                health["food"] = new JArray(food);
+                health["mort"] = new JArray(mort);
+                health["mortW"] = new JArray(mortW);
+                health["solAdd"] = new JArray(sol);
+            }
+            if (!(state["security"] is JObject security)) state["security"] = security = new JObject();
+            Grow(security, "police", "policing", null, "S-SEC1", "S-SEC1", "S-SEC2");
+            Grow(security, "home_affairs", "internalSecurity", null, "S-AD7", "S-AD8", "S-SEC3", "S-ST6", "S-SEC4");
+        }
+    }
+}
