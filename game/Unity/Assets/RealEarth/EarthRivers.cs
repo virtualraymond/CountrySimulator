@@ -15,6 +15,7 @@ namespace Ledger.RealEarth
     {
         readonly List<(EarthGeography.Ring path,int rank)> paths=new List<(EarthGeography.Ring,int)>();
         readonly List<Vector3> vertices=new List<Vector3>();
+        readonly List<Vector2> coordinates=new();
         readonly List<Vector2> bands=new List<Vector2>();
         readonly List<int> indices=new List<int>();
         public readonly Mesh Mesh=new Mesh { name="Earth rivers",indexFormat=IndexFormat.UInt32 };
@@ -29,7 +30,7 @@ namespace Ledger.RealEarth
         public void Update(EarthCamera camera,double halfX,double halfY,Func<double,double,double> elevation)
         {
             double k=camera.Scale;
-            vertices.Clear();bands.Clear();indices.Clear();
+            vertices.Clear();coordinates.Clear();bands.Clear();indices.Clear();
             Mesh.Clear();
             if(camera.Zoom<2)return;
             double visible=Log(k,2)+.5;
@@ -58,6 +59,11 @@ namespace Ledger.RealEarth
                         var pos=new Vector3((float)(u*k),(float)(h*k+1.4),(float)(-camera.VerticalOffset(camera.South+v)*k));
                         int a=vertices.Count;
                         vertices.Add(pos-normal);vertices.Add(pos+normal);
+                        // Use the same geographic UVs as the terrain. Keep longitude
+                        // unwrapped within a segment so the seam doesn't cross the map.
+                        var at=new Vector2((float)((camera.X+u+180)/360),(float)((camera.South+v+85)/170));
+                        var offset=new Vector2((float)(normal.x/(360*k)),(float)(-normal.z/(170*k)));
+                        coordinates.Add(at-offset);coordinates.Add(at+offset);
                         bands.Add(new Vector2(-1,1));bands.Add(new Vector2(1,1));
                         if(j==0)continue;
                         indices.Add(a-2);indices.Add(a-1);indices.Add(a);
@@ -65,7 +71,7 @@ namespace Ledger.RealEarth
                     }
                 }
             }
-            Mesh.SetVertices(vertices);Mesh.SetUVs(1,bands);Mesh.SetTriangles(indices,0);
+            Mesh.SetVertices(vertices);Mesh.SetUVs(0,coordinates);Mesh.SetUVs(1,bands);Mesh.SetTriangles(indices,0);
         }
     }
 }

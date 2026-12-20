@@ -22,7 +22,10 @@ namespace Ledger.RealEarth
         public int DetailTiles=>elevation?.Count??0;
         public bool DetailPending=>elevation?.Pending??false;
         public int FailedRows=>elevation?.Failures??0;
-        double strength;
+        public int FineTiles=>elevation?.FineCount??0;
+        public int ParentTiles=>elevation?.ParentCount??0;
+        public int EvictedTiles=>elevation?.Evictions??0;
+        public bool GpuElevation=>elevation?.GpuEnabled??false;
         readonly EarthRivers rivers;
         readonly EarthLabels labels;
         int chosen=-1,hovered=-1;
@@ -43,7 +46,7 @@ namespace Ledger.RealEarth
         public readonly EarthGeography Geography;
 
         public EarthTerrain(EarthView view, Camera target, EarthGeography geography, IReadOnlyList<string> nations,
-            string folder,int width,int height,string detailFolder=null)
+            string folder,int width,int height,string detailFolder=null,Newtonsoft.Json.Linq.JArray waterOverride=null)
         {
             this.view=view;
             Geography=geography;
@@ -82,10 +85,11 @@ namespace Ledger.RealEarth
                 var land=System.Threading.Tasks.Task.Run(()=>EarthImages.Decode(Path.Combine(folder,"land.webp")));
                 var wash=System.Threading.Tasks.Task.Run(()=>EarthImages.Decode(Path.Combine(folder,"wash.webp")));
                 elevation=EarthElevation.Open(detailFolder);
-                if(elevation!=null)view.Refresh=Refresh;
-                var water=Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(Path.Combine(folder,"water.json")));
+                if(elevation!=null){elevation.Bind(material);view.Refresh=Refresh;}
+                var water=waterOverride??Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(Path.Combine(folder,"water.json")));
                 Set("_Index",RegionMap.Index(geography,water,out var paths));
                 RegionMap.Outlines(geography,water,Set);
+                BindCoast(folder);
                 rivers=new EarthRivers(water);
                 long shapeMs=clock.ElapsedMilliseconds;
                 relief=heights.GetAwaiter().GetResult();
@@ -167,6 +171,47 @@ namespace Ledger.RealEarth
             material.SetFloat("_Overlay",stateColors==null?0:1);
         }
 
+        // Private development overlay. Only the physical view reads it.
+        // A stale, missing or corrupt package leaves the normal vectors intact.
+        public bool CoastReady { get; private set; }
+        void BindCoast(string folder)
+        {
+            string path=Environment.GetEnvironmentVariable("LEDGER_COAST");
+            if(string.IsNullOrEmpty(path))return;
+            try
+            {
+                const int grid=2880*1360*4;
+                string Digest(byte[] b)
+                {
+                    using var hash=System.Security.Cryptography.SHA256.Create();
+                    return BitConverter.ToString(hash.ComputeHash(b)).Replace("-","").ToLowerInvariant();
+                }
+                var info=Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(path,"manifest.json")));
+                var file=new FileInfo(Path.Combine(path,"coast.bin"));
+                if((int)info["version"]!=1 || file.Length!=(long)info["bytes"] ||
+                   file.Length<=grid || (file.Length-grid)%(4096*8)!=0 || file.Length>grid+4096*4096*8 ||
+                   Digest(File.ReadAllBytes(Path.Combine(folder,"water.json")))!=(string)info["water"] ||
+                   !SystemInfo.SupportsTextureFormat(TextureFormat.RGBA64))
+                    throw new InvalidDataException("Incompatible shoreline package");
+                var bytes=File.ReadAllBytes(file.FullName);
+                if(Digest(bytes)!=(string)info["sha256"])throw new InvalidDataException("Shoreline checksum");
+                void Upload(string property,int w,int h,TextureFormat format,int offset)
+                {
+                    var tex=new Texture2D(w,h,format,false,true){filterMode=FilterMode.Point};
+                    tex.SetPixelData(bytes,0,offset);
+                    tex.Apply(false,true);
+                    Set(property,tex);
+                }
+                Upload("_CoastGrid",2880,1360,TextureFormat.RFloat,0);
+                Upload("_CoastEdges",4096,(bytes.Length-grid)/(4096*8),TextureFormat.RGBA64,grid);
+                material.SetFloat("_CoastActive",1);
+                CoastReady=true;
+            }
+            catch(Exception ex) when(!(ex is OutOfMemoryException))
+            {
+                Debug.LogWarning("Using bundled shorelines. "+ex.Message);
+            }
+        }
         void Set(string key,Texture2D tex)
         {
             maps.Add(tex);
@@ -181,15 +226,27 @@ namespace Ledger.RealEarth
                 return t*t*(3-2*t);
             }
         }
+        int pumpedFrame=-1;
+        bool Pump(double dt)
+        {
+            if(elevation==null)return false;
+            if(Application.isPlaying)
+            {
+                if(pumpedFrame==Time.frameCount)return false;
+                pumpedFrame=Time.frameCount;
+            }
+            return elevation.Pump(Camera.ReducedMotion?1:dt);
+        }
+
         public void Refresh(double dt)
         {
-            if(elevation!=null && elevation.Pump(Camera.ReducedMotion?1:dt))Draw();
+            if(Pump(dt))Draw();
         }
 
         double Sample(double x,double south)
         {
             double bundled=relief.HeightAt(x,south);
-            return elevation==null ? bundled : elevation.Sample(x,south,bundled,strength);
+            return elevation==null ? bundled : elevation.Sample(x,south,bundled);
         }
 
         double Height(double x,double south)
@@ -206,8 +263,11 @@ namespace Ledger.RealEarth
             double pitch=Camera.Pitch*PI/180;
             double far=1/(1-Tan(pitch)*Tan(EarthCamera.FieldOfView*PI/360));
             double halfX=Camera.Width*.52*far/k,halfY=(Camera.Height*.52*far/Cos(pitch)+120)/k;
-            strength=Mathf.SmoothStep(0,1,Mathf.InverseLerp(240,520,(float)k));
             elevation?.Request(Camera.X,Camera.South,halfX,halfY,k);
+            // Moving frames incorporate new samples before rebuilding the grid.
+            // LateUpdate only needs to repaint while the camera is idle.
+            if(Application.isPlaying)Pump(Time.unscaledDeltaTime);
+            elevation?.Publish(material);
             for(int j=0,p=0;j<=Rows;j++)
             {
                 double dy=halfY*(2.0*j/Rows-1),south=Camera.LatitudeAt(Camera.Ordinate(Camera.South)+dy);
@@ -259,6 +319,7 @@ namespace Ledger.RealEarth
             Release(root);
             Release(mesh);
             if(rivers!=null)Release(rivers.Mesh);
+            elevation?.Release(Release);
             Release(material);
             foreach(var tex in maps)Release(tex);
             maps.Clear();
