@@ -59,6 +59,14 @@ With the worldwide elevation dependency already installed, run `python Unity/Ear
 
 The private package lives under `%LOCALAPPDATA%/Ledger of Nations/Graphics/Earth/private-hydro-v1`. Point LEDGER_COAST at its coastlines directory and LEDGER_CLIMATE at its biomes directory for a private Unity run. This reuses the sibling etopo2022-v1 package without copying its height rows. Leave both variables unset for campaign play. No private file is included in the game build.
 
+### Unity activity reader
+
+Create one EarthActivity per campaign in the same state and leg order as the publisher. Publish the week, landscape, atlasRails and atlasPorts together on the Unity main thread. Read DirtyStates and DirtyLegs before the next publication. The first publication and a rewind invalidate all entries. A new campaign always needs a fresh reader, even at the same week.
+
+Version 2 currently accepts the existing seven-value state input. Population is in thousands. Rural levels include timber. Port and mining levels are separate. Industrial levels and reported industrial output occupy separate slots. Other levels combine construction, government offices and fisheries. Port usage is indexed by state. Rail levels are indexed by transport leg and do not indicate traffic. Missing transport arrays return absent values. The reader has no effect on simulation data and still needs a live Unity campaign publisher. The aggregates cannot describe individual closures, employment or construction progress.
+
+From game run `node Unity/EarthChecks/activity.mjs NEW_SCRATCH_FILE.json` to export the starting quantities without advancing time. Pass that file as the second argument to EarthChecks after the camera trace. The check compares all values and exercises high indices, corrections, missing data and save rewinds.
+
 ### Unity standalone replay
 
 In PowerShell from game, run `Unity/EarthChecks/Replay/build.ps1 -Output NEW_SCRATCH_DIRECTORY` with Unity 6000.7.1f1. This builds a separate map-only Windows player. The builder writes a scene only in the new scratch project. The campaign needs no replay components. Indianapolis geometry and materials are prepared during Real Earth initialization to keep the first approach free of synchronous model construction.

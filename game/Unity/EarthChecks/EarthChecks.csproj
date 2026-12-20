@@ -7,5 +7,6 @@
   <ItemGroup>
     <Compile Remove="Replay/**/*.cs" />
     <Compile Include="../Assets/RealEarth/EarthCamera.cs" />
+    <Compile Include="../Assets/RealEarth/EarthActivity.cs" />
   </ItemGroup>
 </Project>
