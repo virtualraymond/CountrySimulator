@@ -9,7 +9,7 @@ function farmShares({world:w,tables:t}) {
   const h=w.households;
   if(!h?.labour)return [];
   // Same projection as worker/snapshot.js, without building a second full snapshot at month end.
-  const land=new Set(t.buildings.rows.filter(r=>/^Land\b/.test(r.group??'')).map(r=>r.id));
+  const land=new Set((t.buildings?.rows??[]).filter(r=>/^Land\b/.test(r.group??'')).map(r=>r.id));
   const labour=new Float64Array(w.dims.nNations),farm=new Float64Array(labour.length);
   for(let s=0;s<w.dims.nStates;s++){
     const n=w.states.nation[s];
@@ -78,7 +78,7 @@ export function workforce(sim, n, hhBuy) {
   const legs = (t.legs?.rows ?? []).map(r => ({ from: t.states.index.get(r.from), to: t.states.index.get(r.to) }));
   const farmShare=farmShares(sim)[n];
   const landYears=Array.from(years,([year,a])=>({year,v:a[n]})).filter(x=>Number.isFinite(x.v));
-  return { states, initial, rows, farmShare, landYears, weeks:samples.length, wage: earners ? wages / earners : null, pool: depeasant(env),
+  return { states, initial, rows, levels: !!H.wl, farmShare, landYears, weeks:samples.length, wage: earners ? wages / earners : null, pool: depeasant(env),
     ...shortages(rows, open, jobless, { stateNation, legs }, own, names, nP, hireable) };
 }
 

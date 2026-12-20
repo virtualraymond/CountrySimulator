@@ -8,10 +8,10 @@ namespace Ledger.Simulation
     // Opening production stage (core/services.js initBases). The caller owns the week-zero gate.
     public static class ServiceBases
     {
-        static Array Read(NativeWorld native, JObject marker) =>
-            native == null ? SaveArrays.Decode(marker) : native.Column(marker);
+        static Array Read(Func<JToken, Array> native, JObject marker) =>
+            native == null ? SaveArrays.Decode(marker) : native(marker);
 
-        public static void Initialize(JObject state, GameTables tables, NativeWorld native = null)
+        public static void Initialize(JObject state, GameTables tables, Func<JToken, Array> native = null)
         {
             var rows = tables.Has("services") ? tables.Rows("services").ToArray()
                 : tables.Rows("goods").Where((_, g) => MarketOrder.ServiceSlot(tables, g)).ToArray();
@@ -72,7 +72,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static double[] ConstructionBases(JObject state, GameTables tables, int states, int service, NativeWorld native)
+        static double[] ConstructionBases(JObject state, GameTables tables, int states, int service, Func<JToken, Array> native)
         {
             var recipes = new Recipes(tables);
             var bills = new Bill[states];

@@ -84,6 +84,8 @@ namespace Ledger.Player
             var heading = Text(caption,title ? "Title" : "New game",26);
             heading.style.letterSpacing = 1.5f;
             heading.style.unityFontStyleAndWeight = FontStyle.Bold;
+            heading.style.unityFontDefinition = FontDefinition.FromFont(displayFace);
+            WelcomeSettings(head);
             DisplayButton(head);
             var scroll = new ScrollView();
             scroll.style.flexGrow = 1;
@@ -93,7 +95,135 @@ namespace Ledger.Player
             content.paddingTop = 12;
             content.paddingLeft = content.paddingRight = 14;
             content.paddingBottom = 16;
+            Decorate(frame);
             return scroll;
+        }
+
+        const string SizePreference = "lon.uiSize";
+        int sizeStep;
+        Action syncWelcomeSize;
+
+        void ApplyWelcomeScale()
+        {
+            sizeStep = Mathf.Clamp(PlayerPrefs.GetInt(SizePreference,10),8,16);
+            ResizeWelcome();
+            page.RegisterCallback<GeometryChangedEvent>(_ => ResizeWelcome());
+            page.RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (!e.ctrlKey) return;
+                switch (e.keyCode)
+                {
+                    case KeyCode.Equals: case KeyCode.Plus: case KeyCode.KeypadPlus: SetWelcomeSize(sizeStep+1); break;
+                    case KeyCode.Minus: case KeyCode.KeypadMinus: SetWelcomeSize(sizeStep-1); break;
+                    case KeyCode.Alpha0: case KeyCode.Keypad0: SetWelcomeSize(10); break;
+                    default: return;
+                }
+                e.StopPropagation();
+            },TrickleDown.TrickleDown);
+        }
+
+        void ResizeWelcome()
+        {
+            float w = Screen.width, h = Screen.height;
+            if (w <= 0 || h <= 0) return;
+            float fit = Mathf.Clamp(w/1110f,.7f,.8f);
+            float zoom = Mathf.Min(3.2f,Mathf.Max(fit,Mathf.Min(Mathf.Min(h/780f,w/1440f)*sizeStep/10f,w/1110f)));
+            var settings = GetComponent<UIDocument>().panelSettings;
+            var resolution = new Vector2Int(Mathf.RoundToInt(w/zoom),Mathf.RoundToInt(h/zoom));
+            if (settings.referenceResolution != resolution) settings.referenceResolution = resolution;
+            syncWelcomeSize?.Invoke();
+        }
+
+        void SetWelcomeSize(int step)
+        {
+            sizeStep = Mathf.Clamp(step,8,16);
+            PlayerPrefs.SetInt(SizePreference,sizeStep);
+            PlayerPrefs.Save();
+            ResizeWelcome();
+        }
+
+        void WelcomeSettings(VisualElement parent) =>
+            WelcomeAction(parent,"ui-nav-settings","Settings",ShowWelcomeSettings);
+
+        void ShowWelcomeSettings()
+        {
+            if (page.Q("welcome-settings") != null) return;
+            var shade = new VisualElement { name = "welcome-settings" };
+            shade.style.position = Position.Absolute;
+            shade.style.left = shade.style.right = shade.style.top = shade.style.bottom = 0;
+            shade.style.backgroundColor = new Color(0,0,0,.59f);
+            shade.style.alignItems = Align.Center;
+            shade.style.justifyContent = Justify.Center;
+            page.Add(shade);
+            var box = new VisualElement();
+            shade.Add(box);
+            box.style.width = 580;
+            box.style.backgroundColor = Dark;
+            WelcomeBorder(box,2,Brass);
+            box.style.paddingLeft = box.style.paddingRight = 16;
+            box.style.paddingTop = box.style.paddingBottom = 12;
+            var title = WelcomeLine(box,"ui-nav-settings",24);
+            title.style.backgroundImage = Lacquer();
+            var heading = Text(title,"Settings",21,true);
+            heading.style.flexGrow = 1;
+            heading.style.unityTextAlign = TextAnchor.MiddleCenter;
+            heading.style.unityFontDefinition = FontDefinition.FromFont(displayFace);
+            void Close() => shade.RemoveFromHierarchy();
+            Seal(title,"ui-ic-close","Close",32,Close);
+            var row = WelcomeLine(box,"ui-ic-info");
+            row.style.marginTop = 12;
+            Text(row,"Interface size",15);
+            var minus = Control(row,"−",()=>SetWelcomeSize(sizeStep-1));
+            var slider = new SliderInt(8,16) { value = sizeStep };
+            slider.style.flexGrow = 1;
+            slider.style.minWidth = 120;
+            row.Add(slider);
+            var thumb = slider.Q("unity-dragger");
+            if (thumb != null)
+            {
+                thumb.style.backgroundColor = (Color)new Color32(43,85,88,255);
+                Edge(thumb,Brass,1,3);
+            }
+            var plus = Control(row,"+",()=>SetWelcomeSize(sizeStep+1));
+            var value = Text(row,"",15,true);
+            value.style.width = 57;
+            var reset = Control(row,"Reset",()=>SetWelcomeSize(10));
+            minus.tooltip = "Smaller";
+            plus.tooltip = "Larger";
+            reset.tooltip = "Back to 100%";
+            var cap = Text(box,"",13,true);
+            Text(box,"Scales the panels, bars, tooltips and dialogs. 100% fits the interface to your window. This setting is saved for next time. Keys: Ctrl + = / − / 0.",14);
+            var close = WelcomeAction(box,"ui-ic-check","Close",Close);
+            close.style.alignSelf = Align.FlexEnd;
+            Edge(close,Brass,1,4);
+            syncWelcomeSize = () =>
+            {
+                slider.SetValueWithoutNotify(sizeStep);
+                value.text = sizeStep*10 + "%";
+                minus.SetEnabled(sizeStep > 8);
+                plus.SetEnabled(sizeStep < 16);
+                var width = GetComponent<UIDocument>().panelSettings.referenceResolution.x;
+                cap.text = width > 1440f*10/sizeStep+1 ? "The interface has reached the limit for this window." : "";
+                cap.style.display = cap.text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+            };
+            syncWelcomeSize();
+            bool dragging = false;
+            slider.RegisterCallback<PointerDownEvent>(_=>dragging=true,TrickleDown.TrickleDown);
+            slider.RegisterCallback<PointerCaptureOutEvent>(_=>{
+                if (!dragging) return;
+                dragging = false;
+                SetWelcomeSize(slider.value);
+            });
+            slider.RegisterValueChangedCallback(e=>{
+                value.text = e.newValue*10 + "%";
+                if (!dragging) SetWelcomeSize(e.newValue);
+            });
+            shade.RegisterCallback<DetachFromPanelEvent>(_=>syncWelcomeSize=null);
+            shade.RegisterCallback<KeyDownEvent>(e=>{
+                if(e.keyCode == KeyCode.Escape) { Close(); e.StopPropagation(); }
+            });
+            Decorate(box);
+            close.Focus();
         }
 
         static VisualElement WelcomeGroup(VisualElement owner, string icon, string caption)
@@ -147,6 +277,8 @@ namespace Ledger.Player
 
         async void ResumeWelcome(ScrollView panel,Func<SaveEnvelope> read,string mapId,int chapter = 0)
         {
+            var notice = Text(panel,chapter == 0 ? "Opening campaign…" : "Preparing the chapter…",15,true);
+            panel.ScrollTo(notice);
             panel.SetEnabled(false);
             try
             {
@@ -156,7 +288,8 @@ namespace Ledger.Player
             catch (Exception error)
             {
                 panel.SetEnabled(true);
-                Text(panel,error.Message);
+                notice.text = (chapter == 0 ? "Could not open the campaign. " : "Could not start the chapter. ") + error.Message;
+                panel.ScrollTo(notice);
             }
         }
     }

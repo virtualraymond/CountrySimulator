@@ -1,4 +1,5 @@
 import { lawCap, levelAt, levelLock, LEVEL_FRACTION } from '../core/trade/tariffs.js';
+import { stepOpen } from '../core/research/gates.js';
 import { listServices } from '../core/state.js';
 import { fedState } from '../core/people.js';
 import { labourParams, stapleGood } from '../core/labour/params.js';
@@ -69,6 +70,23 @@ export function marketUI(sim,n) {
     const quantities=[...by.values()],total=quantities.reduce((a,b)=>a+b,0),own=by.get(n)??0;
     return own>0?{rank:1+quantities.filter(x=>x>own).length,share:own/total}:null;
   });
+  // Include optional production steps, as in the Market catalogue.
+  const sites=new Map(), outputs=new Map();
+  for(const b of w.buildings) if(owners[b.state]===n) sites.set(b.type,(sites.get(b.type)??0)+1);
+  function add(row,products){
+    const type=row.building;
+    if(!type)return;
+    for(const {good,qty} of products??[]) if(qty>0){
+      if(!outputs.has(good)) outputs.set(good,new Map());
+      const types=outputs.get(good);
+      types.set(type,types.get(type)||!t.techs||stepOpen(w,t,n,row));
+    }
+  }
+  for(const row of t.methods?.rows??[]) add(row,row.outputs);
+  for(const row of t.methodsteps?.rows??[]) add(row,row.delta?.outputs);
+  const makers=t.goods.rows.map(({id})=>Array.from(outputs.get(id)??[],([type,open])=>({
+    type,open,sites:sites.get(type)??0
+  })).sort((a,b)=>b.sites-a.sites));
   const terms={};
   if(w.trade){
     const law=w.nations.tariffLevel?.[n]??0;
@@ -83,5 +101,5 @@ export function marketUI(sim,n) {
       if(entry)entry.pending=cmd.args.level;
     }
   }
-  return {output:states.map(s=>output[s]),stocks,service,rank,losses,food,terms};
+  return {output:states.map(s=>output[s]),stocks,service,rank,losses,food,terms,makers};
 }

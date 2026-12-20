@@ -46,13 +46,16 @@ namespace Ledger.Player
         ScrollView Panel()
         {
             Pause();
-            CloseAtlas();
             page.Clear();
             var panel = new ScrollView();
             panel.style.width = Length.Percent(94);
             panel.style.maxWidth = 1100;
             panel.style.flexGrow = 1;
             panel.style.paddingTop = panel.style.paddingBottom = 18;
+            if (session != null && setup.Map == "earth1836")
+            {
+                panel.style.backgroundColor = (Color)new Color32(17, 30, 39, 245);
+            }
             page.Add(panel);
             return panel;
         }
@@ -66,6 +69,7 @@ namespace Ledger.Player
             var next = await Task.Run(() => new CampaignSession(directory, temp, slots, selected, save, fresh));
             if (this == null) { next.Dispose(); return; }
             session?.Dispose();
+            CloseAtlas();
             session = next;
             setup = selected;
             map = maps.Children<JObject>().ToList().FindIndex(m => (string)m["id"] == setup.Map);
@@ -96,25 +100,54 @@ namespace Ledger.Player
                     {
                         var folder = Environment.GetEnvironmentVariable("LEDGER_ATLAS_CAPTURE");
                         if (string.IsNullOrEmpty(folder)) return;
-                        await Task.Delay(400);
-                        var saved = new TaskCompletionSource<bool>();
-                        System.Collections.IEnumerator ReadFrame()
-                        {
-                            yield return new WaitForEndOfFrame();
-                            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
-                            try
-                            {
-                                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
-                                File.WriteAllBytes(Path.Combine(folder, frame + ".png"), image.EncodeToPNG());
-                                saved.SetResult(true);
-                            }
-                            catch (Exception e) { saved.SetException(e); }
-                            finally { Destroy(image); }
-                        }
-                        StartCoroutine(ReadFrame());
-                        await saved.Task;
+                        await CaptureInterface(Path.Combine(folder, frame + ".png"), atlasCamera.GetComponent<Camera>());
                     }
+                    var original = terrain ?? throw new InvalidOperationException("Missing desk terrain");
+                    if (page.Q("earth-surface") == null) throw new InvalidOperationException("Missing desk surface");
+                    await Task.Yield();
+                    var surface = page.Q("earth-surface");
+                    if (page.panel.Pick(surface.worldBound.center) != surface)
+                        throw new InvalidOperationException("Desk blocks map input");
                     await Capture("desk");
+                    if (Environment.GetEnvironmentVariable("LEDGER_CARD_CHECK") == "1")
+                    {
+                        var camera = terrain.Camera;
+                        var origin = new Ledger.RealEarth.EarthCamera.Point(camera.X, camera.South);
+                        double initialZoom = camera.Zoom;
+                        var initialChoice = stateCard.childCount;
+                        var point = new Ledger.RealEarth.EarthCamera.Point(-77.7, -40.9);
+                        foreach (int zoom in new[] { 14, 38 })
+                        {
+                            camera.Focus(point, zoom, 0);
+                            DrawAtlas();
+                            terrain.Hover(camera.Project(point));
+                            DrawAtlas();
+                            await Capture("hover-" + zoom);
+                            if (cardState != terrain.Geography.Pick(point) || cardState < 0 ||
+                                page.panel.Pick(hoverCard.worldBound.center) != surface ||
+                                !surface.worldBound.Contains(hoverCard.worldBound.center))
+                                throw new InvalidOperationException("State hover or map hit failed");
+                            Debug.Log($"Desktop hover {zoom} {hoverTitle.text} {hoverCountry.text} {hoverPeople.text}");
+                        }
+                        camera.Focus(new Ledger.RealEarth.EarthCamera.Point(-86, -40), 38, 0);
+                        DrawAtlas();
+                        terrain.Hover(new Ledger.RealEarth.EarthCamera.Point(outline.layout.x - 30, camera.Height * .5));
+                        DrawAtlas();
+                        await Capture("hover-edge");
+                        if (cardState < 0 || hoverCard.worldBound.Overlaps(outline.worldBound) ||
+                            page.panel.Pick(hoverCard.worldBound.center) != surface || stateCard.childCount != initialChoice)
+                            throw new InvalidOperationException("Hover obscured the outliner or changed the selection panel");
+                        camera.Focus(new Ledger.RealEarth.EarthCamera.Point(-40, -35), 14, 0);
+                        terrain.Hover(new Ledger.RealEarth.EarthCamera.Point(camera.Width / 2, camera.Height / 2));
+                        DrawAtlas();
+                        if (cardState != -1) throw new InvalidOperationException("Ocean retained a state card");
+                        terrain.Hover(null);
+                        DrawAtlas();
+                        if (cardState != -1 || hoverCard.style.display.value != DisplayStyle.None)
+                            throw new InvalidOperationException("Hover remained after exit");
+                        camera.Focus(origin, initialZoom, 0);
+                        DrawAtlas();
+                    }
                     await Submit("world-map");
                     if (terrain == null) throw new InvalidOperationException("Atlas initialization failed");
                     await Task.Yield();
@@ -140,7 +173,17 @@ namespace Ledger.Player
                     Debug.Log("Desktop Indianapolis street rendered");
                     await Capture("street");
                     await Submit("atlas-back");
-                    if (terrain != null || page.Q<Button>("world-map") == null)
+                    Render("markets", await Task.Run(() => next.Inspect("markets")));
+                    await Task.Yield();
+                    if (page.Q("earth-surface") == null || page.Q("atlas-state") != null || terrain != original)
+                        throw new InvalidOperationException("Market overlay lost the map or retained desk controls");
+                    var marketPoint = surface.worldBound.min + new Vector2(220, 280);
+                    if (page.panel.Pick(marketPoint) == surface || page.panel.Pick(surface.worldBound.center) != surface)
+                        throw new InvalidOperationException("Market and map input regions overlap");
+                    await Capture("market");
+                    Desk();
+                    if (terrain != original || Math.Abs(terrain.Camera.Zoom - 8500) > .01 ||
+                        page.Q<DropdownField>("atlas-state").index != town || page.Q<Button>("world-map") == null)
                         throw new InvalidOperationException("Atlas did not return to desk");
                     Debug.Log("Desktop atlas returned to desk");
                 }
@@ -151,6 +194,8 @@ namespace Ledger.Player
                     await Task.Yield();
                 }
                 await CheckInterface();
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
+                    await CheckInteractions();
                 var snapshot = await Task.Run(next.Snapshot);
                 File.WriteAllText(Path.Combine(temp, "LedgerOpening.json"), snapshot.Serialize());
                 if (setup.Map == "aurelith")
@@ -211,12 +256,14 @@ namespace Ledger.Player
         {
             Debug.LogException(e);
             Text(panel, e.Message);
-            Control(panel, "Back", () => { if (session == null) Draw(); else Desk(); });
+            Control(panel, "Back", () => { if (session == null) FrontPage(); else Desk(); },
+                id => (string)setup.Tables.Find("nations",id)?["name"] ?? id);
         }
 
         void Saves(SaveEnvelope save)
         {
-            SaveScreen.Show(Panel(), slots, save, setup.Map, (save, id) => Restore(save, id), () => { if (session == null) Draw(); else Desk(); });
+            SaveScreen.Show(Panel(), slots, save, setup.Map, (save, id) => Restore(save, id), () => { if (session == null) FrontPage(); else Desk(); },
+                id => (string)setup.Tables.Find("nations",id)?["name"] ?? id);
         }
 
         async void SaveMenu()
@@ -268,6 +315,7 @@ namespace Ledger.Player
             Text(top, (string)setup.Tables["nations"][nation]["name"], 30, true).style.flexGrow = 1;
             date = Text(top, "", 21);
             DisplayButton(top);
+            WelcomeSettings(top);
             Text(panel, (string)maps[map]["name"] + "   ·   " + labels["difficulties"][level]["name"] +
                 "   ·   Seed " + seed + "   ·   Unity preview with local JS economy", 15);
             balance = Text(panel, "", 22);
@@ -299,7 +347,7 @@ namespace Ledger.Player
             Control(links, "Population", () => Open("population"));
             Control(links, "Events", () => Open("events"));
             Control(links, "National paths and verdict", () => Open("verdict"));
-            if (setup.Map == "earth1836") Control(links, "World map", Atlas);
+            if (setup.Map == "earth1836") Control(links, "World map", Desk);
             Control(links, "Save and load", SaveMenu);
             Control(links, "New game", ConfirmNewGame);
             DirectoryBar(actions);
@@ -392,6 +440,7 @@ namespace Ledger.Player
             if (busy || session == null || session.Ended) return;
             busy = true;
             bool settlement = week || session.Clock.Next.WeekEnd;
+            bool settled=false;
             try
             {
                 actions.SetEnabled(false);
@@ -401,6 +450,7 @@ namespace Ledger.Player
                 if (settlement)
                 {
                     int previousAlert = alertIndex;
+                    settled=true;
                     ReceiveAlerts(false);
                     if (alertIndex != previousAlert) NotifyDesk();
                     pending = "";
@@ -421,6 +471,7 @@ namespace Ledger.Player
             {
                 busy = false;
                 if (this != null) actions.SetEnabled(true);
+                if (this != null && settled) RefreshLesson();
             }
         }
 
@@ -430,16 +481,21 @@ namespace Ledger.Player
             Text(panel, "Loading " + name + "…");
             try
             {
-                var view = await Task.Run(() => session.Inspect(PanelSource(name)));
+                var version=++navigationVersion;
+                var active=session;
+                var view = await Task.Run(() => active.Inspect(PanelSource(name)));
+                if(this==null || session!=active || version!=navigationVersion)return;
                 if(name=="laws"&&state!=null)view["politicsTab"]=state;
-                if(name=="budget"&&state=="assets")view["budgetTab"]="assets";
+                if(name=="budget" && state!=null)view["budgetTab"]=state;
+                if(name=="workforce" && state=="pool")view["workforceTab"]=1;
                 if(name=="buildings"&&state?.StartsWith("site:")==true){
                     if(this!=null)OpenSite(view,state.Substring(5));
                     return;
                 }
                 if(name=="workforce" && state?.StartsWith("profession:")==true)view["selectedProfession"]=state.Substring(11);
                 else if (state != null) view["selectedState"] = state;
-                if (this != null) Render(name, view);
+                LessonEvent("open",new {screen=name=="budget"?"money":name});
+                Render(name, view, state);
             }
             catch (Exception e) { Failed(panel, e); }
         }
@@ -448,27 +504,33 @@ namespace Ledger.Player
             "marketorders"=>"markets","paths"=>"verdict",_=>name
         };
 
-        void Render(string name, JObject view)
+        void Render(string name, JObject view, string state=null)
         {
             void Issue(JObject cmd)
             {
                 session.Issue(cmd);
+                LessonEvent("command",cmd);
                 pending = "Orders queued for the next weekly settlement.";
             }
             if (name == "markets") MarketPanel(view);
             else if (name == "marketorders") MarketScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "buildings") BuildingDirectory(view);
             else if (name == "laws") Politics(view,Issue);
-            else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))));
+            else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))),
+                (route,id) => {
+                    if(route=="planner") Plan(id);
+                    else if(route=="laws") Open("laws","group:"+id);
+                    else Navigate(route,id);
+                });
             else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "population") Population(view);
-            else if (name == "events") EventsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
-            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Open);
+            else if (name == "events") ShowEvents(view, Issue);
+            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Open, (r,id)=>Navigate(r,id), Plan);
             else if (name == "history") History(view);
             else if (name == "alerts") Alerts();
             else if (name == "debt") Debt(view);
             else if (name == "diplomacy") Diplomacy(view);
-            else if (name == "workforce") Workforce(view);
+            else if (name == "workforce") Workforce(view,(int?)view["workforceTab"]??0);
             else if (name == "paths") NationalPaths(view,Issue);
             else if (name == "verdict")
             {
@@ -476,7 +538,7 @@ namespace Ledger.Player
                 VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Go, Navigate);
             }
             else Budget(view,Issue);
-            Frame(name);
+            Frame(name,()=>Open(name,state));
         }
     }
 }

@@ -87,7 +87,7 @@ namespace Ledger.Player
             return field;
         }
 
-        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, Action<string,string> open = null)
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, Action<string,string> open = null, Action<string,string> navigate = null, Action<string,string> plan = null)
         {
             root.Clear();
             var panel = root as ScrollView ?? new ScrollView();
@@ -121,7 +121,7 @@ namespace Ledger.Player
             if(Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
                 string route=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE");
-                if(route=="trade-charts"||route=="trade-railways"||route=="trade-quotes"||route=="trade-orders"||route=="trade-tariffs"||route=="trade-routes")selection=route.Substring(6);
+                if(route=="trade-agreements"||route=="trade-expanded"||route=="trade-charts"||route=="trade-railways"||route=="trade-quotes"||route=="trade-orders"||route=="trade-tariffs"||route=="trade-routes")selection=route.Substring(6);
             }
             string[] entry=selection.Split(':');
             int chosen = Math.Max(0, keys.IndexOf(entry.Length>1?entry[1]:"grain"));
@@ -179,9 +179,12 @@ namespace Ledger.Player
             void Begin(string title,string activeTab)
             {
                 body.Clear();
+                bool regular=activeTab!="Tariffs" && activeTab!="Agreements";
+                plate.style.display=stats.style.display=tabs.style.display=regular?DisplayStyle.Flex:DisplayStyle.None;
+                status.style.display=regular||status.text.StartsWith("Queued")?DisplayStyle.Flex:DisplayStyle.None;
                 foreach(var item in navigation.Children().Concat(tabs.Children()).OfType<Button>())
                 {
-                    bool on=item.text==activeTab || item.text=="Trade" && activeTab!="Tariffs";
+                    bool on=item.text==activeTab || item.text=="Trade" && activeTab!="Tariffs" && activeTab!="Agreements";
                     CampaignScreen.MarketTab(item,on);
                 }
                 panel.scrollOffset = Vector2.zero;
@@ -192,52 +195,213 @@ namespace Ledger.Player
                 Text(band,title,15,true).style.marginLeft=5;
             }
 
+            VisualElement Fold(VisualElement parent,string title,bool expanded=true,string tip=null)
+            {
+                var section=new VisualElement();
+                section.style.flexShrink=0;
+                parent.Add(section);
+                var content=new VisualElement();
+                Button button=null;
+                void Paint()
+                {
+                    button.text=(expanded?"˅    ":"›    ")+title;
+                    content.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
+                }
+                button=ButtonFor(section,title,()=>{expanded=!expanded;Paint();});
+                button.tooltip=tip??title;
+                button.style.unityTextAlign=TextAnchor.MiddleLeft;
+                button.style.backgroundImage=CampaignScreen.Lacquer(true);
+                button.style.color=Gold;
+                button.style.marginRight=0;
+                section.Add(content);
+                Paint();
+                return content;
+            }
+
+            void Partner(JToken p)
+            {
+                if((string)p["panel"]=="overseas")navigate?.Invoke("overseas",(string)p["id"]);
+                else open?.Invoke("diplomacy",(string)p["id"]);
+            }
+
+            void Agreements()
+            {
+                var ag=data["agreements"];
+                var treaties=(JArray)ag["list"];
+                var wars=(JArray)ag["wars"];
+                var risk=(JArray)ag["risk"];
+                Begin($"{treaties.Count} treaties and agreements","Agreements");
+                var totals=Row(body);
+                CampaignScreen.MarketSurface(totals);
+                CampaignScreen.Art(totals,"ui-ic-flag",20,20);
+                Text(totals,$" {wars.Count} tariff wars       ·       {risk.Count} at risk",14,true);
+                ButtonFor(totals,"Diplomacy",()=>open("diplomacy",null),open!=null);
+                void Section(string title,JArray list,string empty)
+                {
+                    var section=Fold(body,title+"    ·    "+list.Count);
+                    if(list.Count==0)Text(section,empty).style.marginBottom=12;
+                    foreach(var x in list)
+                    {
+                        string id=(string)(x["with"]??x["nation"]);
+                        string kind=(string)x["kind"];
+                        string summary=list==wars?$"{x["rounds"]} rounds":list==risk?$"{(double)x["share"]:0.#%}":kind??"pact";
+                        var detail=Fold(section,Country(id)+"    ·    "+summary,false);
+                        var links=Row(detail);
+                        ButtonFor(links,Country(id),()=>open("diplomacy",id),open!=null);
+                        if(list!=risk)
+                        {
+                            double rel=(double)x["rel"];
+                            Text(links,$"Relations   {rel:+0;-0;0}").style.color=rel < -10?Deficit:rel>=30?Surplus:Cream;
+                        }
+                        if(list==treaties)
+                        {
+                            if(kind!=null)Text(detail,$"Tariffs cut   {(double)x["cut"]:0.#%}");
+                            if((string)x["ally"]!=null)Text(detail,"Alliance   "+x["ally"]);
+                        }
+                        if(list==risk)Text(detail,$"Sells you {(double)x["share"]:0.#%} of its exports.");
+                        if((string)x["good"] is string idGood)
+                            ButtonFor(links,(list==risk?"Mostly ":"Over ")+Good(idGood),()=>navigate("good",idGood),navigate!=null);
+                        if(list!=wars)continue;
+                        bool refusal=(double)x["rel"] < -40;
+                        Button truce=null;
+                        truce=ButtonFor(detail,"Offer truce",()=>{
+                            try
+                            {
+                                issue(new JObject{["kind"]="truce",["nation"]=nation,["args"]=new JObject{["with"]=id}});
+                                truce.text="Truce offered to "+Country(id);
+                                truce.SetEnabled(false);
+                            }
+                            catch(Exception error){Text(detail,error.Message).style.color=Deficit;}
+                        },active&&!refusal);
+                        if(refusal)Text(detail,"Relations below −40. They will refuse.").style.color=Deficit;
+                    }
+                }
+                Section("Agreements",treaties,"No treaties, trade agreements or unions. Offer one on the Diplomacy screen.");
+                Section("Tariff wars",wars,"No tariff wars.");
+                Section("Retaliation risk",risk,$"No partner sells more than {(double?)ag["warShare"]??.1:0.#%} of its exports to you.");
+            }
+
+            bool filterSelection=entry.Length>1;
             void Routes()
             {
                 Begin($"Trade routes   ·   {data["count"]} routes   ·   {data["interrupted"]} blocked","Routes");
                 Text(body, "Imports and exports exclude traffic between your own states.", 12);
                 var selected = new VisualElement();
                 body.Add(selected);
+                bool filterGood=filterSelection;
+                bool all=false;
+                int sort=0;
                 void Inspect()
                 {
                     selected.Clear();
-                    var g = goods[chosen];
-                    var line = Row(selected);
-                    Icon(line,keys[chosen]);
-                    Text(line, $"{Good(keys[chosen])}  ·  {g["count"]} routes  ·  {g["blocked"]} blocked", 18, true);
-                    ButtonFor(line, "Orders", Orders);
-                    ButtonFor(line, "Tariffs", Tariffs);
-                    var routes = (JArray)g["routes"];
-                    if (routes.Count == 0) Text(selected, "No routes for this good.");
-                    if (routes.Count < (int)g["count"]) Text(selected, "Showing the top three by shipments and the largest blocked request, if different.", 14);
-                    foreach (var route in routes)
+                    var links=Row(selected);
+                    ButtonFor(links,"Yours",()=>{all=false;Inspect();},all);
+                    ButtonFor(links,"All",()=>{all=true;Inspect();},!all);
+                    if(filterGood)
                     {
-                        string blocked = (string)route["blocked"];
-                        Text(selected, $"{route["from"]} → {route["to"]}  ·  {(double)route["shipped"]:N2} shipped  ·  {(double)route["asked"]:N2} requested" +
-                            ((bool)route["sea"] ? "  ·  Sea" : "") + (string.IsNullOrEmpty(blocked) ? "" : "  ·  Blocked by " + blocked.Replace('_',' ')));
+                        Icon(links,keys[chosen]);
+                        ButtonFor(links,Good(keys[chosen]),()=>navigate("good",keys[chosen]),navigate!=null);
+                        ButtonFor(links,"Show every good",()=>{filterGood=false;Inspect();});
+                        var options=Row(selected);
+                        ButtonFor(options,"Orders",Orders);
+                        ButtonFor(options,"Tariffs",Tariffs);
+                        EmbargoButton(options,keys[chosen]);
+                        LevelPair(selected,chosen);
+                        var makers=Row(selected);
+                        foreach(var maker in goods[chosen]["makers"])
+                        {
+                            string type=(string)maker["type"];
+                            ButtonFor(makers,Name("buildings",type)+"   "+maker["count"],()=>plan(type,null),plan!=null).tooltip="Sites making "+Good(keys[chosen])+". Open construction.";
+                        }
+                        foreach(var p in goods[chosen]["partners"])
+                        {
+                            var trade=Row(selected);
+                            ButtonFor(trade,(string)p["name"],()=>Partner(p));
+                            Text(trade,$"Exports {Amount((double)p["exports"])}    Imports {Amount((double)p["imports"])}",12);
+                        }
+                        if(!goods[chosen]["partners"].Any())Text(selected,"No shipments across your border this week.",12);
+                    }
+                    var routeMode=Choice(links,new[]{"Value, highest","Value, lowest","Shipped, highest","Shipped, lowest","Good A–Z","Good Z–A"},sort);
+                    routeMode.style.width=155;
+                    routeMode.RegisterValueChangedCallback(_=>{sort=routeMode.index;Inspect();});
+                    var live=data["live"].Where(r=>(all||(bool)r["mine"])&&(!filterGood||(int)r["g"]==chosen))
+                        .OrderByDescending(r=>(double)r["value"]).ThenByDescending(r=>(double)r["asked"]*(double)r["landed"]);
+                    if(sort==1)live=live.OrderBy(r=>(double)r["value"]);
+                    if(sort==2)live=live.OrderByDescending(r=>(double)r["shipped"]);
+                    if(sort==3)live=live.OrderBy(r=>(double)r["shipped"]);
+                    if(sort==4)live=live.OrderBy(r=>Good(keys[(int)r["g"]]));
+                    if(sort==5)live=live.OrderByDescending(r=>Good(keys[(int)r["g"]]));
+                    var shown=live.Take(20).ToList();
+                    if(shown.Count==0)Text(selected,all?"No live routes this week.":"No live route touches your states or traders. Select All to see the continent.");
+                    var routeHeader=Row(selected);
+                    Column(routeHeader,"Good   ·   up to 20 live routes",255,true);
+                    Column(routeHeader,"Shipped",75).tooltip="Smoothed shipments per week";
+                    Column(routeHeader,"Value",75).tooltip="Shipped each week × landed cost";
+                    foreach(var r in shown)
+                    {
+                        string id=keys[(int)r["g"]];
+                        var band=Row(selected);
+                        CampaignScreen.MarketSurface(band);
+                        Icon(band,id);
+                        var detail=new VisualElement();
+                        selected.Add(detail);
+                        detail.style.display=DisplayStyle.None;
+                        var show=ButtonFor(band,Good(id)+"  ›",()=>detail.style.display=detail.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
+                        show.style.width=223;
+                        show.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        Column(band,Amount((double)r["shipped"]),75);
+                        Column(band,Money((double)r["value"]),75).style.color=Gold;
+                        Text(band,$"  {r["from"]}  –  {r["to"]}    {r["modes"]}",12);
+                        if((double?)r["margin"] is double margin)
+                            Text(band,Math.Abs(margin)<=.005?"No margin left after freight and tariff":Money(Math.Abs(margin))+(margin>0?" more after freight and tariff":" short after freight and tariff (winding down)"),12).style.color=margin<-.005?Deficit:margin>.005?Surplus:Cream;
+                        var ends=Row(detail);
+                        ButtonFor(ends,Good(id),()=>navigate("good",id),navigate!=null);
+                        ButtonFor(ends,(string)r["from"],()=>navigate((bool)r["fromSea"]?"overseas":"state",(string)r["src"]),navigate!=null);
+                        ButtonFor(ends,(string)r["to"],()=>navigate((bool)r["toSea"]?"overseas":"state",(string)r["dst"]),navigate!=null);
+                        Text(detail,$"{(double)r["asked"]:N2} requested    ·    {(double)r["shipped"]:N2} shipped per week");
+                        Text(detail,$"Landed {Money((double)r["landed"])}    ·    Freight {Money((double)r["freight"])}    ·    Tariff {Money((double)r["tariff"])} per unit");
+                        if((string)r["last"] is string last)Text(detail,last,12,true);
+                        else if(r["margin"]==null)Text(detail,"No recorded change to this route.",12);
+                        if((string)r["nation"] is string trader)
+                            ButtonFor(detail,"Traders   ·   "+(trader==nation?"You":Country(trader)),()=>open("diplomacy",trader),open!=null&&trader!=nation);
                     }
                 }
                 Inspect();
-                var filters = Row(body);
+                var goodsSection=Fold(body,"Trade by good");
+                var filters = Row(goodsSection);
                 CampaignScreen.Art(filters,"ui-ic-search",18,18);
                 var search = Control(filters, new TextField());
-                search.style.width = 169;
+                search.style.width = 126;
                 search.textEdition.placeholder="Search goods";
-                var mode = Choice(filters, new[] { "Most routes", "Most blocked", "Name" });
-                mode.style.width=218;
-                var header=Row(body);
+                var categories=goods.Where(g=>!(bool)g["service"]).Select(g=>(string)g["category"]).Where(x=>x!=null).Distinct().OrderBy(x=>x).ToList();
+                categories.Insert(0,"All goods");
+                var category=Choice(filters,categories);
+                category.style.width=116;
+                var mode = Choice(filters, new[] { "Trade value", "Most routes", "Most blocked", "Name", "Exports", "Imports", "Name Z–A", "Fewest exports", "Fewest imports" });
+                mode.style.width=144;
+                var header=Row(goodsSection);
                 Column(header,"Good",147,true);
                 Column(header,"Exports",62);Column(header,"Imports",62);Column(header,"Internal",63);
                 Column(header,"Routes",43);Column(header,"Blocked",44);
                 var list = new VisualElement();
-                body.Add(list);
+                goodsSection.Add(list);
                 void Populate()
                 {
                     list.Clear();
-                    var matches = Enumerable.Range(0, keys.Count).Where(i =>
-                        (Good(keys[i]) + " " + keys[i]).IndexOf(search.value ?? "", StringComparison.OrdinalIgnoreCase) >= 0);
-                    var sorted = mode.index == 2 ? matches.OrderBy(i => Good(keys[i])) :
-                        matches.OrderByDescending(i => (int)goods[i][mode.index == 0 ? "count" : "blocked"]);
+                    var matches=Enumerable.Range(0,keys.Count).Where(i=>!(bool)goods[i]["service"] &&
+                        (category.index==0||(string)goods[i]["category"]==category.value) &&
+                        (Good(keys[i])+" "+keys[i]).IndexOf(search.value??"",StringComparison.OrdinalIgnoreCase)>=0);
+                    var sorted=mode.index switch {
+                        1=>matches.OrderByDescending(i=>(int)goods[i]["count"]),
+                        2=>matches.OrderByDescending(i=>(int)goods[i]["blocked"]),
+                        3=>matches.OrderBy(i=>Good(keys[i])),
+                        4=>matches.OrderByDescending(i=>(double)goods[i]["exports"]),
+                        5=>matches.OrderByDescending(i=>(double)goods[i]["imports"]),
+                        6=>matches.OrderByDescending(i=>Good(keys[i])),
+                        7=>matches.OrderBy(i=>(double)goods[i]["exports"]),
+                        8=>matches.OrderBy(i=>(double)goods[i]["imports"]),
+                        _=>matches.OrderByDescending(i=>(double)goods[i]["exportValue"]+(double)goods[i]["importValue"]).ThenBy(i=>Good(keys[i]))
+                    };
                     foreach (int i in sorted)
                     {
                         var g = goods[i];
@@ -245,7 +409,7 @@ namespace Ledger.Player
                         CampaignScreen.MarketSurface(row);
                         row.style.flexWrap=Wrap.NoWrap;
                         Icon(row,keys[i]);
-                        var button=ButtonFor(row, Good(keys[i]), () => { chosen = i; Inspect(); panel.scrollOffset = Vector2.zero; });
+                        var button=ButtonFor(row, Good(keys[i]), () => { chosen = i; filterSelection=filterGood=true; Inspect(); panel.scrollOffset = Vector2.zero; });
                         button.style.width = 118;
                         button.style.fontSize=12;
                         button.style.unityTextAlign=TextAnchor.MiddleLeft;
@@ -264,6 +428,7 @@ namespace Ledger.Player
                     }
                     if (list.childCount == 0) Text(list, "No matching goods.");
                 }
+                category.RegisterValueChangedCallback(_=>Populate());
                 mode.RegisterValueChangedCallback(_ => Populate());
                 search.RegisterValueChangedCallback(_ => Populate());
                 Populate();
@@ -273,12 +438,53 @@ namespace Ledger.Player
             void Orders()
             {
                 Begin("Trade orders","Orders");
+                var orders=(JArray)data["orders"];
+                var orderList=Fold(body,"Active orders   ·   "+orders.Count);
+                if(orders.Count==0)Text(orderList,"No temporary orders are active.");
+                if(orders.Count>0&&!canCancel)Text(orderList,"Wait for pending orders to settle before cancelling another order.");
+                if(orders.Count>0)
+                {
+                    var sort=Choice(orderList,new[]{"Order","Order Z–A","Cost, highest","Cost, lowest","Weeks left, fewest","Weeks left, most"});
+                    var entries=new VisualElement();
+                    orderList.Add(entries);
+                    void DrawOrders()
+                    {
+                        entries.Clear();
+                        var rows=sort.index switch{
+                            1=>orders.OrderByDescending(o=>(string)o["kind"]),
+                            2=>orders.OrderByDescending(o=>(double?)o["cost"]),
+                            3=>orders.OrderBy(o=>(double?)o["cost"]),
+                            4=>orders.OrderBy(o=>(int)o["left"]),
+                            5=>orders.OrderByDescending(o=>(int)o["left"]),
+                            _=>orders.OrderBy(o=>(string)o["kind"])
+                        };
+                        foreach(var o in rows)
+                        {
+                            string action=((string)o["kind"]).Replace('_',' ');
+                            string target=(string)o["target"], state=(string)o["state"], good=(string)o["good"];
+                            string scope=(string)o["leg"]??((good==null?"All goods":Good(good))+
+                                (state==null?"":" · "+State(state))+(target==null?"":" · "+Country(target)));
+                            string cost=(double?)o["cost"] is double value?Money(value)+"/wk":"";
+                            var detail=Fold(entries,$"{action}    ·    {cost}    {o["left"]} weeks left",false);
+                            Text(detail,scope);
+                            var links=Row(detail);
+                            if(good!=null)ButtonFor(links,Good(good),()=>navigate("good",good),navigate!=null);
+                            if(state!=null)ButtonFor(links,State(state),()=>navigate("state",state),navigate!=null);
+                            ButtonFor(links,"Cancel",()=>Submit("override",new JObject{["cancel"]=(int)o["index"]},
+                                "Cancel "+action+" · "+scope),active&&canCancel);
+                        }
+                    }
+                    sort.RegisterValueChangedCallback(_=>DrawOrders());
+                    DrawOrders();
+                }
+                Text(body,"New trade order",15,true);
                 var form = Row(body);
-                var kind = Choice(form, new[] { "Guarantee supply", "Ban exports", "Embargo a nation", "Close a leg" });
+                var kind = Choice(form, new[] { "Guarantee supply", "Ban exports", "Embargo a nation", "Close a leg" },1);
                 Text(form, "Weeks");
                 var duration = Control(form, new IntegerField { value = weeks });
                 duration.style.width = 76;
                 Text(form, $"1–{weeks}");
+                var orderGoods=keys.Where((key,i)=>!(bool)goods[i]["service"]).ToList();
                 var fields = new VisualElement();
                 body.Add(fields);
                 void Configure()
@@ -290,15 +496,16 @@ namespace Ledger.Player
                     DropdownField good = null, location = null;
                     if (mode != 3)
                     {
+                        if(orderGoods.Count==0){Text(fields,"No eligible goods.");return;}
                         Text(row,"Good").style.width=58;
-                        var labels = keys.Select(Good).ToList();
+                        var labels = orderGoods.Select(Good).ToList();
                         if (all) labels.Insert(0, "All goods");
-                        good = Choice(row, labels, chosen + (all ? 1 : 0));
+                        good = Choice(row, labels, Math.Max(0,orderGoods.IndexOf(keys[chosen])) + (all ? 1 : 0));
                         good.style.width=346;
                         good.RegisterValueChangedCallback(_ =>
                         {
                             int i = good.index - (all ? 1 : 0);
-                            if (i >= 0) chosen = i;
+                            if (i >= 0) chosen = keys.IndexOf(orderGoods[i]);
                         });
                     }
                     var options = mode == 3 ? legs.Select(Leg).ToList() : mode == 2 ?
@@ -321,7 +528,7 @@ namespace Ledger.Player
                         if (good != null)
                         {
                             int i = good.index - (all ? 1 : 0);
-                            args["good"] = i < 0 ? null : keys[i];
+                            args["good"] = i < 0 ? null : orderGoods[i];
                         }
                         int pos = location.index;
                         if (mode == 3) args["leg"] = legs[pos]["id"];
@@ -333,35 +540,21 @@ namespace Ledger.Player
                 }
                 kind.RegisterValueChangedCallback(_ => Configure());
                 Configure();
-                Text(body, "Active orders", 18, true);
-                var orders = (JArray)data["orders"];
-                if (orders.Count == 0) Text(body, "No temporary orders are active.");
-                if (orders.Count > 0 && !canCancel) Text(body, "Wait for pending orders to settle before cancelling another order.");
-                foreach (var o in orders)
-                {
-                    string action = ((string)o["kind"]).Replace('_',' ');
-                    string target = (string)o["target"], state = (string)o["state"], good = (string)o["good"];
-                    string scope = (string)o["leg"] ?? ((good == null ? "All goods" : Good(good)) +
-                        (state == null ? "" : " · " + State(state)) + (target == null ? "" : " · " + Country(target)));
-                    var row = Row(body);
-                    Text(row, $"{action} · {scope} · {o["left"]} weeks left");
-                    ButtonFor(row, "Cancel", () => Submit("override", new JObject { ["cancel"] = (int)o["index"] },
-                        "Cancel " + action + " · " + scope), active && canCancel);
-                }
                 Text(body, "Import embargoes", 18, true);
                 Text(body, "Stops imports of one good from every foreign source until lifted.");
                 var controls = Row(body);
-                var product = Choice(controls, keys.Select(Good), chosen);
+                if(orderGoods.Count==0)return;
+                var product = Choice(controls, orderGoods.Select(Good), Math.Max(0,orderGoods.IndexOf(keys[chosen])));
                 var toggle = ButtonFor(controls, "", () =>
                 {
-                    string key = keys[product.index];
+                    string key = orderGoods[product.index];
                     bool lift = embargoes.Contains(key);
                     Submit("tariffException", new JObject { ["good"] = key, ["kind"] = lift ? null : "embargo" },
                         (lift ? "Lift embargo on " : "Embargo ") + Good(key));
                 }, active);
-                void SetLabel() => toggle.text = embargoes.Contains(keys[product.index]) ? "Lift embargo" : "Embargo imports";
+                void SetLabel() => toggle.text = embargoes.Contains(orderGoods[product.index]) ? "Lift embargo" : "Embargo imports";
                 product.style.width=211;
-                product.RegisterValueChangedCallback(_ => { chosen = product.index; SetLabel(); });
+                product.RegisterValueChangedCallback(_ => { chosen = keys.IndexOf(orderGoods[product.index]); SetLabel(); });
                 SetLabel();
                 CampaignScreen.Decorate(body);
             }
@@ -384,7 +577,7 @@ namespace Ledger.Player
                         string id = (string)item["good"];
                         var row = Row(details);
                         Icon(row,id);
-                        ButtonFor(row, Good(id), () => { chosen = keys.IndexOf(id); Routes(); }).style.width = 145;
+                        ButtonFor(row, Good(id), () => { chosen = keys.IndexOf(id); filterSelection=true; Routes(); }).style.width = 145;
                         var volume = (double?)item["share"];
                         Text(row, $"{item["side"]} at £{(double)item["price"]:N2} · Normal £{(double)item["normal"]:N2} · Volume {volume?.ToString("P0") ?? "—"} · {item["status"]}");
                     }
@@ -403,7 +596,9 @@ namespace Ledger.Player
                 double lost=(double?)action["lost"]??0;
                 if(lost>.005)warning+="  Current tariff income falls by "+Money(lost)+"/wk.";
                 if((double?)action["after"] is double next)
-                    Text(parent,$"Trader profit per unit   {Money((double)action["profit"])} → {Money(next)}",12);
+                    Text(parent,$"Trader profit per unit   {Money((double)action["profit"])} to {Money(next)}",12);
+                if((double?)action["beforeDuty"] is double duty)
+                    Text(parent,$"Your tariff per unit   {Money(duty)} to {Money((double)action["afterDuty"])}",12);
                 if(!string.IsNullOrEmpty(warning))Text(parent,warning,12);
                 string reason=(string)action["reason"];
                 var line=Row(parent);
@@ -445,116 +640,201 @@ namespace Ledger.Player
                     Text(row,State((string)item["from"])+" – "+State((string)item["to"]),13,true).style.marginLeft=4;
                     Text(row,Money((double)item["perYear"])+"/yr",13).style.marginLeft=8;
                     Text(body,$"{item["routes"]} routes   ·   "+string.Join(", ",item["goods"].Values<string>().Select(Good)),12);
-                    ActionFor(body,item["order"],-1);
+                    var links=Row(body);
+                    foreach(string side in new[]{"from","to"})
+                    {
+                        string id=(string)item[side];
+                        ButtonFor(links,State(id),()=>navigate("state",id),navigate!=null);
+                    }
+                    ButtonFor(links,"Build railway",()=>plan("railway",(string)item["from"]),plan!=null);
                 }
             }
 
             void BestMoves()
             {
                 var list=(JArray)data["moves"];
-                if(list.Count==0)return;
-                Text(body,"Best moves this week",15,true);
+                var moves=Fold(body,"Best moves this week   ·   "+list.Count,entry[0]!="expanded","Trade actions ranked by potential weekly profit.");
+                if(list.Count==0)Text(moves,"No tariff, embargo or order of yours stops a profitable route this week. Unfold a good for freight and building moves.");
                 foreach(var move in list)
                 {
                     int i=(int)move["g"];
                     var action=move["action"];
-                    var line=Row(body);
+                    var line=Row(moves);
                     CampaignScreen.MarketSurface(line);
                     Icon(line,keys[i]);
-                    var detail=new VisualElement();detail.style.display=DisplayStyle.None;
-                    body.Add(detail);
-                    var toggle=ButtonFor(line,Good(keys[i])+"   ·   "+action["label"]+"  ›",()=>{
-                        detail.style.display=detail.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
-                    });
-                    toggle.style.width=259;
-                    toggle.style.fontSize=12;
-                    toggle.style.whiteSpace=WhiteSpace.Normal;
-                    toggle.style.height=StyleKeyword.Auto;toggle.style.minHeight=29;
-                    toggle.tooltip=Good(keys[i]);
+                    var title=Column(line,Good(keys[i])+"   ·   "+action["label"],259,true);
+                    title.tooltip=title.text;
                     Column(line,((bool)action["upTo"]?"up to ":"")+Money((double)action["weekly"])+"/wk",122).style.color=Surplus;
-                    Text(detail,$"{Good(keys[i])}   ·   {move["from"]} → {move["to"]}",13,true);
-                    ActionFor(detail,action,i);
+                    Text(moves,$"{move["from"]}  –  {move["to"]}",12,true);
+                    ActionFor(moves,action,i);
                 }
             }
 
             void QuoteReport(VisualElement details,JToken q,int index)
             {
-                var parts=q["parts"];
-                double pay=(double)q["pay"],margin=(double)parts["margin"];
-                string block=(string)q["block"];
-                string condition=string.IsNullOrEmpty(block)?(string)q["status"]:block.Replace('_',' ');
-                var caption=Text(details,$"{q["from"]} → {q["to"]}   ·   {condition}",13,true);
-                caption.style.marginTop=7;
-                Text(details,$"Source {Money((double)parts["src"])}   ·   Freight {Money((double)parts["freight"])}   ·   Exchange {Money((double)parts["fee"])}",12);
-                Text(details,$"Duties {Money((double)parts["impDuty"]+(double)parts["expDuty"])}   ·   Subvention {Money((double)parts["sub"])}   ·   Margin {Money(margin)}",12);
-                var result=Text(details,$"Buyer {Money((double)q["buyer"])}   −   Delivered {Money((double)q["landed"])}   =   {Money(pay)} per unit",12,true);
-                result.style.color=pay<0?Deficit:Surplus;
+                var p=q["parts"];
+                double margin=(double)p["margin"], profit=(double)q["pay"]+margin;
+                double buyer=(double)q["buyer"], source=(double)p["src"], gap=buyer-source;
+                double freight=(double)p["freight"], fee=(double)p["fee"], sub=(double)p["sub"];
+                bool imp=(string)q["dir"]=="imp";
+                double mine=(double)p[imp?"impDuty":"expDuty"], other=(double)p[imp?"expDuty":"impDuty"];
+                Text(details,$"{q["from"]}  –  {q["to"]}   ·   {q["status"]}   {((string)q["block"])?.Replace('_',' ')}",13,true);
+                if(gap>1e-6)
+                {
+                    var bar=Row(details);
+                    bar.style.flexWrap=Wrap.NoWrap;
+                    bar.style.overflow=Overflow.Hidden;
+                    bar.style.height=9;
+                    double total=Math.Max(gap,gap-profit);
+                    void Part(double amount,Color color,string name)
+                    {
+                        if(amount<=1e-6)return;
+                        var segment=new VisualElement{tooltip=name+"   "+Money(amount)};
+                        segment.style.backgroundColor=color;
+                        segment.style.height=9;
+                        segment.style.width=Length.Percent((float)(100*amount/total));
+                        segment.style.flexShrink=0;
+                        bar.Add(segment);
+                    }
+                    Part(freight,Blue,"Freight");
+                    Part(mine+other-sub,Gold,"Net duties");
+                    Part(fee,Cream,"Exchange");
+                    Part(profit,Surplus,"Profit");
+                    if(profit<0)
+                    {
+                        var loss=new VisualElement();
+                        loss.style.position=Position.Absolute;
+                        loss.style.backgroundColor=Deficit;
+                        loss.style.left=Length.Percent((float)(100*gap/total));
+                        loss.style.right=0;loss.style.height=9;
+                        loss.tooltip="Loss   "+Money(-profit);
+                        bar.Add(loss);
+                    }
+                    Text(details,$"Price gap {Money(gap)} per unit"+(profit<0?"   ·   Loss beyond gap "+Money(-profit):""),12);
+                }
+                else Text(details,"No price gap.",12);
+                void Account(string label,double value,bool strong=false)
+                {
+                    var row=Row(details);
+                    row.style.marginBottom=0;
+                    if(strong)CampaignScreen.MarketSurface(row);
+                    Column(row,label,295,true).tooltip=label;
+                    Column(row,Money(value),105).style.color=strong?(value<0?Deficit:Gold):Cream;
+                }
+                Account("Revenue   ·   Sell in "+q["to"],buyer,true);
+                Account("Buy in "+q["from"],source);
+                if(freight>.00005)Account("Freight",freight);
+                if(mine>.00005)Account("Tariff, yours",mine);
+                if(other>.00005)Account("Tariff, theirs",other);
+                if(sub>.00005)Account("Subvention",-sub);
+                if(fee>.00005)Account("Exchange fee",fee);
+                Account("Cost",(double)q["landed"]-margin,true);
+                Account("Profit per unit",profit,true);
+                Text(details,$"New routes require {Money(margin)} profit (3% of price). Running routes continue above zero.",12);
+                double flow=(double)q["flow"];
+                if(flow>.01)Account($"Carried {Amount(flow)} per week",profit*flow,true);
+                if((double?)q["waiting"]>.01)Text(details,$"{Amount((double)q["waiting"])} waiting");
                 foreach(var option in q["actions"])ActionFor(details,option,index);
             }
 
             void BlockedTrade()
             {
                 var stopped=(JArray)data["stopped"];
-                if(stopped.Count==0)return;
-                var folds=Row(body);
-                var groups=new VisualElement();
-                groups.style.display=DisplayStyle.None;
-                body.Add(groups);
-                ButtonFor(folds,"Blocked trade   ·   "+stopped.Count+" routes   ›",()=>{
-                    groups.style.display=groups.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
-                    if(groups.childCount>0)return;
-                    Text(groups,"Price gap at the full shortage or surplus, before freight, taxes and fees.",12);
-                    foreach(var obstacle in stopped)
-                    {
-                        int i=(int)obstacle["g"];
-                        var row=Row(groups);CampaignScreen.MarketSurface(row);
-                        Icon(row,keys[i]);
-                        ButtonFor(row,Good(keys[i]),()=>{chosen=i;Routes();});
-                        Text(row,"Potential gap   "+Money((double)obstacle["gain"])+"/wk",12,true);
-                        QuoteReport(groups,obstacle["report"],i);
-                    }
-                    CampaignScreen.Decorate(groups);
-                });
-                ButtonFor(folds,"Railway savings",Savings);
+                var c=data["counts"];
+                var groups=Fold(body,"Blocked trade   ·   "+stopped.Count,true,"Routes with the largest weekly price gaps, before costs.");
+                Text(groups,$"Freight {c["Freight"]}    Tariff {c["Tariff"]}    Blocked {c["Blocked"]}    No price gap {c["No price gap"]}",12);
+                if(stopped.Count==0)Text(groups,"No route with a price gap is stopped by freight, tariffs or an order.");
+                foreach(var obstacle in stopped)
+                {
+                    int i=(int)obstacle["g"];
+                    var report=obstacle["report"];
+                    var sub=Fold(groups,$"{Good(keys[i])}   ·   {report["status"]}   ·   Gap {Money((double)obstacle["gain"])}/wk",false);
+                    QuoteReport(sub,report,i);
+                }
             }
+
             void Quotes()
             {
                 Begin("Trade desk   ·   Short and surplus goods","Trade desk");
                 BestMoves();
-                BlockedTrade();
-                Text(body,"Select a good to compare up to six routes at expected prices. Traders choose which routes to run.",12);
                 var desk=(JArray)data["desk"];
-                if(desk.Count==0)Text(body,"No goods with a supply gap this week.");
-                foreach(var side in desk.GroupBy(item=>(string)item["dir"]))
+                bool preview=entry[0]=="expanded";
+                foreach(string dir in new[]{"imp","exp"})
                 {
-                    Text(body,side.Key=="imp"?"Short goods":"Surplus goods",15,true);
-                    foreach(var item in side)
+                    bool imp=dir=="imp";
+                    var items=desk.Where(item=>(string)item["dir"]==dir).ToList();
+                    var side=Fold(body,(imp?"Short goods":"Surplus goods")+"    ·    "+items.Count);
+                    if(items.Count==0){Text(side,imp?"No good is short in your states.":"No good is in surplus in your states.");continue;}
+                    var heading=Row(side);
+                    Column(heading,"Good",170,true).tooltip="Unfold for up to six quotes";
+                    Column(heading,imp?"Short":"Surplus",68).tooltip="Units per week";
+                    Column(heading,"Profit",70).tooltip="Revenue less cost per unit";
+                    Column(heading,"Route",98);
+                    foreach(var item in items)
                     {
                         int index=(int)item["g"];
+                        string id=keys[index];
                         var quotes=(JArray)item["routes"];
-                        var band=Row(body);
+                        var best=quotes.First;
+                        var band=Row(side);
                         CampaignScreen.MarketSurface(band);
-                        Icon(band,keys[index]);
+                        Icon(band,id);
                         var details=new VisualElement();
                         details.style.display=DisplayStyle.None;
-                        body.Add(details);
-                        var toggle=ButtonFor(band,Good(keys[index]),()=>{
+                        side.Add(details);
+                        void Expand()
+                        {
                             bool expand=details.style.display.value==DisplayStyle.None;
                             details.style.display=expand?DisplayStyle.Flex:DisplayStyle.None;
                             if(!expand || details.childCount>0)return;
                             var links=Row(details);
+                            ButtonFor(links,"Good",()=>navigate("good",id),navigate!=null);
                             ButtonFor(links,"Orders",()=>{chosen=index;Orders();});
-                            ButtonFor(links,"Tariffs",()=>{chosen=index;Tariffs();});
-                            ButtonFor(links,"Shipments",()=>{chosen=index;Routes();});
-                            if(quotes.Count==0)Text(details,"No route quoted for this good.");
-                            foreach(var q in quotes)QuoteReport(details,q,index);
+                            ButtonFor(links,"Tariffs",()=>{chosen=index;filterSelection=true;Tariffs();});
+                            ButtonFor(links,"Shipments",()=>{chosen=index;filterSelection=true;Routes();});
+                            if(quotes.Count==0)Text(details,"No route reaches this market by road, river, rail or port.");
+                            if((string)item["at"] is string at)Text(details,(imp?"Into ":"Out of ")+State(at),13,true);
+                            var head=Row(details);
+                            Column(head,imp?"Seller":"Buyer",178,true);
+                            foreach(string h in new[]{"Revenue","Cost","Profit"})Column(head,h,76);
+                            foreach(var q in quotes)
+                            {
+                                string label=(string)q[imp?"from":"to"];
+                                if((string)q["partner"] is string partner && partner!=nation)label=Country(partner);
+                                var line=Row(details);
+                                var report=new VisualElement();
+                                details.Add(report);
+                                report.style.display=q==best?DisplayStyle.Flex:DisplayStyle.None;
+                                var button=ButtonFor(line,label+"  ›",()=>report.style.display=report.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
+                                button.style.width=174;
+                                button.style.overflow=Overflow.Hidden;button.style.textOverflow=TextOverflow.Ellipsis;
+                                button.tooltip=label+"   ·   "+q["status"];
+                                double margin=(double)q["parts"]["margin"], profit=(double)q["pay"]+margin;
+                                Column(line,Money((double)q["buyer"]),76);
+                                Column(line,Money((double)q["landed"]-margin),76);
+                                Column(line,Money(profit),76).style.color=profit<0?Deficit:Surplus;
+                                QuoteReport(report,q,index);
+                            }
                             CampaignScreen.Decorate(details);
-                        });
-                        toggle.style.width=158;
-                        Column(band,Amount((double)item["qty"])+" /wk",77);
-                        Column(band,quotes.Count==0?"No quotes":quotes.Count+" quotes   ›",133).style.color=Gold;
+                        }
+                        var toggle=ButtonFor(band,Good(id)+"  ›",Expand);
+                        toggle.style.width=143;
+                        toggle.style.overflow=Overflow.Hidden;toggle.style.textOverflow=TextOverflow.Ellipsis;
+                        toggle.tooltip=Good(id);
+                        Column(band,((bool)item["short"]?"! ":"")+Amount((double)item["qty"]),68).tooltip=(bool)item["short"]?"Rationed":"Units per week";
+                        double gain=best==null?0:(double)best["pay"]+(double)best["parts"]["margin"];
+                        Column(band,best==null?"—":Money(gain),70).style.color=gain<0?Deficit:Surplus;
+                        Column(band,(string)best?["status"]??"No quotes",98).style.color=Gold;
+                        if(best!=null)
+                        {
+                            string other=(string)best["partner"];
+                            string name=other==nation?"your other states":other==null?(string)best[imp?"from":"to"]:Country(other);
+                            Text(band,(imp?"From ":"To ")+name,12).style.marginLeft=27;
+                        }
+                        if(preview && id=="grain"){preview=false;Expand();panel.schedule.Execute(()=>panel.ScrollTo(band)).ExecuteLater(120);}
                     }
                 }
+                BlockedTrade();
             }
             void Charts()
             {
@@ -566,7 +846,7 @@ namespace Ledger.Player
                         .OrderByDescending(item=>sign*(double)item[field]).ToList();
                     double sum=rows.Sum(item=>sign*(double)item[field]);
                     var card=new VisualElement();
-                    card.style.width=208;card.style.height=117;card.style.marginRight=3;
+                    card.style.width=208;card.style.height=137;card.style.marginRight=3;
                     card.style.paddingLeft=card.style.paddingRight=3;
                     card.style.backgroundColor=(Color)new Color32(23,28,30,190);
                     CampaignScreen.Edge(card,Rim,1,3);
@@ -602,23 +882,29 @@ namespace Ledger.Player
                         area.Add(tile);
                         if(w>=h){w-=dx;x+=dx;}else {h-=dy;y+=dy;}
                         left-=amount;
-                        if(rest)break;
+
                         var line=Row(legend);
                         line.style.width=113;line.style.height=20;line.style.marginBottom=1;
                         CampaignScreen.MarketSurface(line);
                         line.style.borderLeftColor=palette[i];line.style.borderLeftWidth=3;
                         line.style.flexWrap=Wrap.NoWrap;
                         line.tooltip=tile.tooltip;
-                        if(id!=null)
+                        if(rest)Column(line,"+"+(rows.Count-4),57,true);
+                        else if(id!=null)
                         {
                             CampaignScreen.GoodsPicture(line,id,17);
                             string qty=field=="gapValue"?"gap":field=="exportValue"?"exports":"imports";
                             Column(line,Amount(Math.Abs((double)item[qty])),40);
-                            void Select(){chosen=keys.IndexOf(id);Routes();}
+                            void Select(){open?.Invoke("markets","good:"+id);}
                             line.RegisterCallback<ClickEvent>(_=>Select());
                             tile.RegisterCallback<ClickEvent>(_=>Select());
                         }
-                        else Column(line,name,57,true);
+                        else
+                        {
+                            Column(line,name,57,true);
+                            line.RegisterCallback<ClickEvent>(_=>Partner(item));
+                            tile.RegisterCallback<ClickEvent>(_=>Partner(item));
+                        }
                         Column(line,Money(amount),50).style.color=Gold;
                     }
                 }
@@ -626,69 +912,140 @@ namespace Ledger.Player
                 Card(io,"Exports",goods,"exportValue");
                 Card(io,"Imports",goods,"importValue");
                 var supply=Row(body);
-                var gaps=goods.Where(g=>Math.Sign((double)g["gap"])==Math.Sign((double)g["gapValue"])).ToList();
+                var gaps=goods.Where(g=>!(bool)g["service"] && Math.Sign((double)g["gap"])==Math.Sign((double)g["gapValue"])).ToList();
                 Card(supply,"Supply surplus",gaps,"gapValue");
                 Card(supply,"Supply deficit",gaps,"gapValue",-1);
                 var partners=Row(body);
                 Card(partners,"Export partners",data["partners"],"exportValue");
                 Card(partners,"Import partners",data["partners"],"importValue");
-                Text(body,"Select a good to inspect its routes. Exports and imports count only shipments crossing your border.",12);
+                Text(body,"Select a good for its market or a partner for its details. Exports and imports count only shipments crossing your border.",12);
             }
 
-            void Tariffs()
+            void LevelPair(VisualElement parent,int index)
             {
-                Begin("Trade policy   ·   "+new[]{"Free Trade","Mercantilism","Protectionism"}[(int)data["law"]],"Tariffs");
-                Text(body,"Choose a level to queue an order. Negative levels subsidise shipments from the treasury. Positive levels apply tariffs.");
-                var product=Choice(body,keys.Select(Good),chosen);
-                var editor=new VisualElement();
-                body.Add(editor);
-                void Draw()
+                string id=keys[index];
+                var pair=Row(parent);
+                pair.style.flexWrap=Wrap.NoWrap;
+                foreach(string dir in new[]{"import","export"})
                 {
-                    editor.Clear();
-                    var g=goods[chosen];
-                    var band=Row(editor);
-                    Icon(band,keys[chosen]);
-                    Text(band,Good(keys[chosen]),15,true);
-                    if(embargoes.Contains(keys[chosen]))Text(band,"Import embargo",13,true);
-                    foreach(string dir in new[]{"import","export"})
+                    var level=goods[index][dir];
+                    var group=new VisualElement();
+                    group.style.width=207;
+                    pair.Add(group);
+                    void Draw()
                     {
-                        var level=g[dir];
+                        group.Clear();
                         int current=(int)level["level"];
                         int? pending=(int?)level["pending"];
                         bool locked=(bool)level["locked"];
-                        var row=Row(editor);
-                        Text(row,(dir=="import"?"Imports":"Exports")+"   ·   "+(pending!=null?$"queued {pending:+0;-0;0}":locked?
-                            $"locked until week {level["until"]}":(int?)level["undoUntil"]!=null?$"undo until week {level["undoUntil"]}":"level "+current),13,true);
-                        var control=Row(editor);
+                        double netDuty=(double)level["net"];
+                        string label=dir=="import"?"Import":"Export";
+                        if(Math.Abs(netDuty)>.0005)label+="   "+Money(netDuty);
+                        if(pending!=null)label+=$"   Queued {pending:+0;-0;0}";
+                        else if(locked)label+="   Locked until week "+level["until"];
+                        else if((int?)level["undoUntil"]!=null)label+="   Undo until week "+level["undoUntil"];
+                        Text(group,label,12,true);
+                        var control=Row(group);
+                        control.style.flexWrap=Wrap.NoWrap;
                         for(int k=-3;k<=3;k++)
                         {
                             int step=k;
                             double rate=(double)data["bands"][dir][step+3];
-                            var button=ButtonFor(control,step==0?"None":(step<0?"−":"+")+rate.ToString("0.##%"),()=>{
+                            string name=new[]{"Maximum subventions","High subventions","Low subventions","No tariffs or subventions","Low tariffs","High tariffs","Maximum tariffs"}[step+3];
+                            var button=ButtonFor(control,step.ToString("+0;-0;×"),()=>{
                                 try
                                 {
-                                    var args=new JObject { ["good"]=keys[chosen], ["dir"]=dir, ["level"]=step };
+                                    var args=new JObject { ["good"]=id, ["dir"]=dir, ["level"]=step };
                                     issue(new JObject { ["kind"]="setTariffLevel", ["nation"]=nation, ["args"]=args });
                                     level["pending"]=step;
-                                    status.text=$"Queued {Good(keys[chosen])} · {dir} level {step:+0;-0;0}.";
+                                    status.style.display=DisplayStyle.Flex;
+                                    status.text=$"Queued {Good(id)} · {dir} level {step:+0;-0;0}.";
                                     Draw();
                                 }
-                                catch(Exception error){status.text="Order failed. "+error.Message;}
+                                catch(Exception error){status.style.display=DisplayStyle.Flex;status.text="Order failed. "+error.Message;}
                             },active && !locked && step!=(pending??current) && (step==0||rate>0));
                             button.style.paddingLeft=button.style.paddingRight=0;
-                            button.style.width=57;button.style.fontSize=12;
+                            button.style.width=27;button.style.fontSize=12;button.style.marginRight=2;
                             button.style.color=step<0?Surplus:step>0?Gold:Cream;
                             if(step==(pending??current))CampaignScreen.Edge(button,Gold,2);
-                            button.tooltip=step!=0&&rate==0?"Prohibited by trade policy":$"{dir} level {step:+0;-0;0}";
+                            double cap=(double)data["bands"][dir][step<0?0:6];
+                            button.tooltip=Good(id)+"   ·   "+dir+"   ·   "+name+
+                                (step==0?"":rate==0?"   Prohibited by trade policy":$"   {rate:0.##%} (cap {cap:0.##%})")+
+                                (locked?"   Locked until week "+level["until"]:"");
                         }
                     }
-                    var links=Row(editor);
-                    ButtonFor(links,"Trade orders",Orders);
-                    ButtonFor(links,"Routes",Routes);
-                    if(open!=null)ButtonFor(links,"Change trade law",()=>open("laws",null));
+                    Draw();
                 }
-                product.RegisterValueChangedCallback(_=>{chosen=product.index;Draw();});
+            }
+
+            void EmbargoButton(VisualElement parent,string id)
+            {
+                bool lift=embargoes.Contains(id);
+                Button button=null;
+                button=ButtonFor(parent,lift?"Lift embargo":"Embargo",()=>{
+                    try
+                    {
+                        issue(new JObject{["kind"]="tariffException",["nation"]=nation,["args"]=new JObject{["good"]=id,["kind"]=lift?null:"embargo"}});
+                        if(lift)embargoes.Remove(id);else embargoes.Add(id);
+                        button.text="Queued";
+                        button.SetEnabled(false);
+                    }
+                    catch(Exception error){Text(parent,error.Message).style.color=Deficit;}
+                },active);
+                button.tooltip=(lift?"Allow trade in ":"Stop trade in ")+Good(id)+" across your border.";
+            }
+
+            void Tariffs()
+            {
+                string law=new[]{"Free Trade","Mercantilism","Protectionism"}[(int)data["law"]];
+                Begin(Money((double)data["income"])+"/wk   ·   Tariff income","Tariffs");
+                var eligible=Enumerable.Range(0,keys.Count).Where(i=>!(bool)goods[i]["service"]).ToList();
+                int locked=eligible.Sum(i=>new[]{"import","export"}.Count(d=>(bool)goods[i][d]["locked"]));
+                var top=Row(body);
+                CampaignScreen.MarketSurface(top);
+                ButtonFor(top,law,()=>open("laws","laws"),open!=null).tooltip="Open Laws";
+                Text(top,$"Subventions {Money((double)data["subsidy"])}/wk    ·    {locked} locked",12);
+                var section=Fold(body,"Tariffs and subventions by good",true,"Changes lock for 13 weeks after the first week's undo period. Negative levels pay traders, positive levels collect duties.");
+                var bands=data["bands"];
+                Text(section,$"Tariff caps   ·   Import {(double)bands["import"][6]:0.#%}    Export {(double)bands["export"][6]:0.#%}     Subvention caps   ·   Import {(double)bands["import"][0]:0.#%}    Export {(double)bands["export"][0]:0.#%}",12);
+                var search=Control(section,new TextField());
+                search.textEdition.placeholder="Search goods";
+                var list=new VisualElement();
+                section.Add(list);
+                void Draw()
+                {
+                    list.Clear();
+                    var rows=eligible.Where(i=>Good(keys[i]).IndexOf((search.value??"").Trim(),StringComparison.OrdinalIgnoreCase)>=0)
+                        .OrderByDescending(i=>filterSelection&&i==chosen)
+                        .ThenByDescending(i=>Math.Abs((double)goods[i]["import"]["net"])+Math.Abs((double)goods[i]["export"]["net"]))
+                        .ThenByDescending(i=>goods[i]["partners"].Any()).ThenBy(i=>Good(keys[i]));
+                    foreach(int i in rows)
+                    {
+                        string id=keys[i];
+                        var group=new VisualElement();
+                        list.Add(group);
+                        CampaignScreen.MarketSurface(group);
+                        var links=Row(group);
+                        Icon(links,id);
+                        ButtonFor(links,Good(id),()=>navigate("good",id),navigate!=null);
+                        if(embargoes.Contains(id))Text(links,"Embargo",12,true);
+                        LevelPair(group,i);
+                    }
+                    if(list.childCount==0)Text(list,"No good matches.");
+                }
+                search.RegisterValueChangedCallback(_=>Draw());
                 Draw();
+                var exceptions=Fold(body,"Embargoes in force   ·   "+embargoes.Count);
+                if(embargoes.Count==0)Text(exceptions,"No embargoes in force.");
+                foreach(string id in embargoes)
+                {
+                    var row=Row(exceptions);
+                    Icon(row,id);
+                    ButtonFor(row,Good(id),()=>navigate("good",id),navigate!=null);
+                    EmbargoButton(row,id);
+                }
+                ButtonFor(exceptions,"Review trade by good",Routes);
+                CampaignScreen.Decorate(section);
             }
             if(open!=null)
             {
@@ -704,7 +1061,7 @@ namespace Ledger.Player
                 Tab("Food",53,()=>open("markets","tab:food"));
                 Tab("Unfilled",73,()=>open("markets","tab:unfilled"));
                 Tab("Tariffs",64,Tariffs);
-                Tab("Agreements",101,()=>open("diplomacy",null));
+                Tab("Agreements",101,Agreements);
             }
             else ButtonFor(navigation,"Back",back);
             ButtonFor(tabs, "Trade desk", Quotes);
@@ -717,7 +1074,8 @@ namespace Ledger.Player
                 b.style.fontSize=12;b.style.marginRight=2;b.style.paddingLeft=b.style.paddingRight=0;
                 b.style.width=b.text=="Trade desk"?84:b.text=="Overseas"||b.text=="Railways"?71:61;
             }
-            if(entry[0]=="orders")Orders();
+            if(entry[0]=="agreements")Agreements();
+            else if(entry[0]=="orders")Orders();
             else if(entry[0]=="tariffs")Tariffs();
             else if(entry[0]=="routes")Routes();
             else if(entry[0]=="quotes")Quotes();

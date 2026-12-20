@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Ledger.Player
@@ -10,12 +11,15 @@ namespace Ledger.Player
         readonly List<JObject> feed = new List<JObject>();
         readonly Dictionary<string,int> snoozed = new Dictionary<string,int>();
         readonly Dictionary<string,int> dismissed = new Dictionary<string,int>();
+        readonly Dictionary<string,int> hiddenRows = new Dictionary<string,int>();
+        readonly HashSet<string> foldedAlerts = new HashSet<string>();
+        bool allUrgent;
         int alertIndex;
         Button notices;
 
         void ReceiveAlerts(bool reset)
         {
-            if (reset) { feed.Clear(); snoozed.Clear(); dismissed.Clear(); alertIndex = 0; }
+            if (reset) { feed.Clear(); snoozed.Clear(); dismissed.Clear(); alertIndex = 0; hiddenRows.Clear(); foldedAlerts.Clear(); foldedAlerts.UnionWith(PlayerPrefs.GetString("Ledger.AlertFolds","").Split(',').Where(k=>k.Length>0)); allUrgent = false; closedEvents.Clear(); }
             foreach (var a in session.View["alerts"].OfType<JObject>())
             {
                 a["serial"] = ++alertIndex;
@@ -24,24 +28,39 @@ namespace Ledger.Player
             if (feed.Count > 3000) feed.RemoveRange(0, feed.Count - 3000);
             int week = (int)session.View["week"];
             foreach (var key in snoozed.Keys.Where(k => snoozed[k] <= week).ToList()) snoozed.Remove(key);
+            repaintSituation?.Invoke();
         }
 
         IEnumerable<IGrouping<string,JObject>> ActiveAlerts()
         {
             int now = (int)session.View["week"];
-            return feed.Where(a => {
+            var live = session.View["standingFamine"] as JArray;
+            var records = feed.AsEnumerable();
+            if (live != null && live.Count > 0)
+            {
+                var fresh = live.OfType<JObject>().ToDictionary(a => (string)a["state"]);
+                foreach (var pair in fresh)
+                {
+                    var previous = feed.LastOrDefault(a => (string)a["kind"] == "famine" && (string)a["state"] == pair.Key);
+                    pair.Value["serial"] = (int?)previous?["serial"] ?? 0;
+                    pair.Value["journalIndex"] = previous?["journalIndex"];
+                }
+                records = records.Where(a => (string)a["kind"] != "famine" || !fresh.ContainsKey((string)a["state"] ?? "")).Concat(fresh.Values);
+            }
+            return records.Where(a => {
                 string kind = (string)a["kind"];
-                if (kind == null || snoozed.ContainsKey(kind) ||
+                if (kind == null || (hiddenRows.TryGetValue(AlertKey(a),out int through) && through >= (int)a["serial"]) || snoozed.ContainsKey(kind) ||
                     (dismissed.TryGetValue(kind, out int last) && last >= (int)a["serial"])) return false;
                 var info = labels["alerts"][kind];
                 return (bool?)info?["bar"] != false && now - ((int?)a["week"] ?? 0) <= ((int?)info?["keep"] ?? 4)
                     && (kind != "servants-dismissed" || ((double?)a["amount"] ?? 0) >= .05);
-            }).GroupBy(a => (string)a["kind"]).OrderByDescending(g => (int?)labels["alerts"][g.Key]?["keep"] ?? 4)
+            }).OrderBy(a => (int)a["serial"]).GroupBy(a => (string)a["kind"]).OrderByDescending(g => (int?)labels["alerts"][g.Key]?["keep"] ?? 4)
               .ThenByDescending(g => (int)g.Last()["serial"]);
         }
 
         string Subject(JObject a)
         {
+            if ((string)a["info"]?["text"] is string line) return line;
             var parts = new List<string>();
             foreach (var p in a.Properties())
             {
@@ -60,61 +79,236 @@ namespace Ledger.Player
             return string.Join("   ·   ", parts);
         }
 
-        static string AlertPanel(string link)
+        static string AlertKey(JObject a) => (string)a["kind"] + "|" + (string)a["info"]?["key"];
+
+        void OpenAlert(JToken lever)
         {
-            switch (link)
+            var args = lever["args"];
+            string tab = (string)args?["tab"];
+            switch ((string)lever["screen"])
             {
-                case "market": return "markets";
-                case "interests": case "radicals": return "laws";
-                case "techtree": return "research";
-                case "paths": return "verdict";
-                case "invest": return "construction";
-                case "banks": case "credit": case "currency": return "debt";
-                case "log": case "gazette": return "events";
-                case "trade": case "budget": case "population": case "diplomacy":
-                case "laws": case "workforce": case "verdict": case "debt": return link;
-                default: return null;
+                case "money":
+                    if (tab == "budget") Open("budget");
+                    else if (tab == "invest") Open("budget","capital");
+                    else if ((string)args?["highlight"] == "crisisCard") Open("events");
+                    else Open("debt",tab);
+                    break;
+                case "techtree": Open("research"); break;
+                case "market": Open("markets"); break;
+                case "state": Navigate("state",(string)args["state"]); break;
+                case "building": Navigate("site",(string)args["building"]); break;
+                case "trade": Open("trade",tab == "tariff" ? "tariffs" : tab == "overrides" ? "orders" : tab); break;
+                case "population": Open("population",tab); break;
+                default: Go((string)lever["screen"]); break;
+            }
+        }
+
+        static Button AlertButton(VisualElement parent, string title, System.Action click)
+        {
+            var b = Control(parent,title,click);
+            Enamel(b);
+            b.style.fontSize = 13;
+            b.style.paddingLeft = b.style.paddingRight = 8;
+            b.style.height = StyleKeyword.Auto;
+            b.style.whiteSpace = WhiteSpace.Normal;
+            b.style.minHeight = 28;
+            b.style.maxWidth = Length.Percent(98);
+            b.style.marginTop = 3;
+            return b;
+        }
+
+        void Relief(VisualElement box, JObject x)
+        {
+            Text(box,(string)x["summary"],14,true);
+            Text(box,$"Cause: {x["text"]}. {x["recovery"]}.",13);
+            foreach (var note in x["notes"]) Text(box,(string)note,13);
+            if (!(x["best"] is JObject best)) { Text(box,"No order needed. It lifts by itself.",13); return; }
+            Text(box,(string)best["tip"],13);
+            foreach (var action in new[]{best}.Concat((x["also"] as JArray ?? new JArray()).OfType<JObject>()))
+            {
+                Button button = null;
+                button = AlertButton(box,(string)action["label"],()=>{
+                    if ((string)action["kind"] == "laws") { Open("laws"); return; }
+                    if ((string)action["kind"] == "build") { DirectBuild((string)action["type"],(string)action["state"],(int?)action["size"] ?? 1); return; }
+                    if (!(action["cmd"] is JObject command)) return;
+                    var order = (JObject)command.DeepClone();
+                    order["nation"] = session.View["nation"];
+                    session.Issue(order);
+                    button.text = "Queued · " + action["label"];
+                    button.SetEnabled(false);
+                });
+                button.tooltip = (string)action["tip"];
             }
         }
 
         void Alerts(int offset = -1)
         {
             var panel = Panel();
-            Text(panel, "Alerts and recent news", 28, true);
+            void Refresh(int start = -1) { Alerts(start); Frame("alerts"); }
             var top = Row(panel);
-            Control(top, "Campaign", Desk);
-            Control(top, offset < 0 ? "Recent news" : "Active alerts", () => Alerts(offset < 0 ? 0 : -1));
-            if (snoozed.Count > 0) Control(top, "Restore snoozed alerts", () => { snoozed.Clear(); Alerts(); });
+            AlertButton(top, offset < 0 ? "Recent news" : "Active alerts", () => Refresh(offset < 0 ? 0 : -1));
+            AlertButton(top,"Log",()=>Navigate("log"));
+            if (snoozed.Count > 0) AlertButton(top,$"Restore snoozed ({snoozed.Count})",()=>{ snoozed.Clear(); Refresh(); });
             if (offset >= 0)
             {
-                if (offset > 0) Control(top, "Newer", () => Alerts(offset - 50));
-                if (feed.Count > offset + 50) Control(top, "Older", () => Alerts(offset + 50));
+                if (offset > 0) AlertButton(top,"Newer",()=>Refresh(offset-50));
+                if (feed.Count > offset + 50) AlertButton(top,"Older",()=>Refresh(offset+50));
                 foreach (var a in feed.AsEnumerable().Reverse().Skip(offset).Take(50))
                 {
-                    Text(panel, $"Week {a["week"]}   ·   {((string)a["kind"]).Replace('-', ' ')}", 19, true);
-                    Text(panel, Subject(a));
+                    Text(panel,$"Week {a["week"]}   ·   {a["info"]?["title"] ?? a["kind"]}",15,true);
+                    Text(panel,Subject(a),14);
                 }
-                if (feed.Count == 0) Text(panel, "No news yet.");
+                if (feed.Count == 0) Text(panel,"No news yet.");
                 return;
             }
+            AlertGroups(panel,()=>Refresh(),false);
+        }
+
+        VisualElement situationPopup;
+        string situationSeverity;
+        System.Action repaintSituation;
+
+        void ToggleSituation(VisualElement anchor, string severity = null)
+        {
+            if (situationPopup != null)
+            {
+                bool same = severity == null || severity == situationSeverity;
+                situationPopup.RemoveFromHierarchy();
+                if (same) return;
+            }
+            situationSeverity = severity;
+            var pop = situationPopup = new VisualElement();
+            pop.style.position = Position.Absolute;
+            var at = page.WorldToLocal(new Vector2(anchor.worldBound.center.x,anchor.worldBound.yMax));
+            float width = Mathf.Min(355,page.layout.width - 20);
+            pop.style.width = width;
+            pop.style.left = Mathf.Clamp(at.x-width/2,10,page.layout.width-width-10);
+            pop.style.top = at.y+5;
+            pop.style.paddingLeft = pop.style.paddingRight = 8;
+            pop.style.backgroundColor = (Color)new Color32(38,35,31,253);
+            Edge(pop,new Color32(174,140,83,255),1,3);
+            page.Add(pop);
+            var bar = Row(pop);
+            bar.style.marginBottom = 4;
+            Text(bar,"Current Situation",16).style.flexGrow=1;
+            AlertButton(bar,"Alerts",()=>Go("alerts"));
+            var scroll = new ScrollView();
+            scroll.style.maxHeight = Mathf.Max(120,page.layout.height-at.y-72);
+            pop.Add(scroll);
+            void Outside(PointerDownEvent e)
+            {
+                var p = new Vector2(e.position.x,e.position.y);
+                if (!pop.worldBound.Contains(p) && !anchor.worldBound.Contains(p)) pop.RemoveFromHierarchy();
+            }
+            page.RegisterCallback<PointerDownEvent>(Outside,TrickleDown.TrickleDown);
+            pop.RegisterCallback<DetachFromPanelEvent>(e=>{
+                if (e.target!=pop) return;
+                page.UnregisterCallback<PointerDownEvent>(Outside,TrickleDown.TrickleDown);
+                repaintSituation = null;
+                situationPopup = null;
+            });
+            void Paint()
+            {
+                var position = scroll.scrollOffset;
+                scroll.Clear();
+                AlertGroups(scroll,Paint,true);
+                if (snoozed.Count > 0) AlertButton(scroll,$"Restore snoozed ({snoozed.Count})",()=>{snoozed.Clear();Paint();});
+                Decorate(pop);
+                scroll.schedule.Execute(()=>scroll.scrollOffset=position);
+            }
+            repaintSituation = Paint;
+            Paint();
+            if (severity!=null) scroll.schedule.Execute(()=>{
+                var target = scroll.Q("alert-"+severity);
+                if (target!=null) scroll.scrollOffset = new Vector2(0,target.layout.y);
+            });
+        }
+
+        void AlertGroups(ScrollView panel, System.Action Refresh, bool compact)
+        {
             var groups = ActiveAlerts().ToList();
-            if (groups.Count == 0) Text(panel, "No active alerts.");
+            if (groups.Count == 0)
+            {
+                var scene = Art(panel,"bn-parliament",380,94);
+                scene.style.width = Length.Percent(100);
+                scene.scaleMode = ScaleMode.ScaleAndCrop;
+                scene.style.opacity = .72f;
+                Text(panel,"No active alerts.",17).style.unityTextAlign = TextAnchor.MiddleCenter;
+            }
+            int red = 0;
             foreach (var group in groups)
             {
                 string kind = group.Key;
-                var info = labels["alerts"][kind];
-                string severity = (string)info?["sev"];
+                var info = group.Last()["info"];
+                string severity = (string)info?["sev"] ?? (string)labels["alerts"][kind]?["sev"];
+                if (!compact && severity == "red" && ++red > 5 && !allUrgent) continue;
                 string priority = severity == "red" ? "Urgent" : severity == "amber" ? "Warning" : "News";
-                var latest = group.Last();
-                Text(panel, $"{priority}   ·   {kind.Replace('-', ' ')}   ×{group.Count()}   ·   Week {latest["week"]}", 20, true);
-                Text(panel, Subject(latest));
-                var buttons = Row(panel);
-                var links = info?["links"]?.Values<string>().Select(AlertPanel).Where(x => x != null).Distinct() ?? Enumerable.Empty<string>();
-                if (kind == "event-card") links = new[] { "events" };
-                foreach (string link in links) Control(buttons, "Open " + link, () => Open(link));
-                Control(buttons, "Snooze 26 weeks", () => { snoozed[kind] = (int)session.View["week"] + 26; Alerts(); });
-                Control(buttons, "Dismiss", () => { dismissed[kind] = (int)latest["serial"]; Alerts(); });
+                void Snooze() { snoozed[kind] = (int)session.View["week"] + 26; Refresh(); }
+                var box = new VisualElement();
+                box.name = "alert-"+severity;
+                panel.Add(box);
+                box.style.flexShrink = 0;
+                box.style.backgroundColor = (Color)new Color32(44,42,38,248);
+                box.style.marginBottom = 7;
+                Edge(box,new Color32(125,103,68,255),1,3);
+                box.RegisterCallback<PointerDownEvent>(e=>{ if(e.button==1){ e.StopPropagation(); Snooze(); } });
+                var rows = group.Reverse().GroupBy(AlertKey).Select(g=>g.First()).ToList();
+                string title = (string)info?["title"] ?? kind.Replace('-',' ');
+                string count = compact ? $" ({rows.Count})" : rows.Count > 1 ? $" ({rows.Count})" : group.Count() > 1 ? $" ×{group.Count()}" : "";
+                var head = AlertButton(box,(foldedAlerts.Contains(kind) ? "› " : "⌄ ") + priority + " · " + title + count,()=>{
+                    if (!foldedAlerts.Remove(kind)) foldedAlerts.Add(kind);
+                    PlayerPrefs.SetString("Ledger.AlertFolds",string.Join(",",foldedAlerts));
+                    Refresh();
+                });
+                head.style.fontSize = 15;
+                head.style.backgroundImage = StyleKeyword.None;
+                head.style.backgroundColor = (Color)new Color32(63,57,51,255);
+                head.style.unityTextAlign = TextAnchor.MiddleLeft;
+                head.style.paddingLeft = 32;
+                var badge = Art(head,"ui-ic-" + ((string)info?["icon"] ?? "info"),18,18);
+                badge.style.position = Position.Absolute;
+                badge.style.left = 7;
+                badge.pickingMode = PickingMode.Ignore;
+                head.style.color = (Color)(severity=="red" ? new Color32(255,148,128,255) : severity=="amber" ? new Color32(235,197,123,255) : new Color32(192,223,236,255));
+                head.tooltip = "Right-click to snooze this kind for 26 weeks";
+                if (foldedAlerts.Contains(kind)) continue;
+                foreach (var a in rows)
+                {
+                    var body = new VisualElement();
+                    body.style.paddingLeft = body.style.paddingRight = 9;
+                    box.Add(body);
+                    var copy = Text(body,Subject(a),14);
+                    copy.style.backgroundImage = Lacquer();
+                    copy.style.paddingLeft = copy.style.paddingRight = 8;
+                    copy.style.paddingTop = copy.style.paddingBottom = 5;
+                    Edge(copy,new Color32(109,97,73,255),1,2);
+                    var links = a["info"]?["levers"] as JArray;
+                    var first = links?.FirstOrDefault();
+                    if (first != null && (bool?)first["acts"] != true)
+                    {
+                        copy.tooltip = "Open " + first["label"];
+                        copy.RegisterCallback<ClickEvent>(e=>{if (e.button==0) OpenAlert(first);});
+                    }
+                    if (a["triage"] is JObject x) Relief(body,x);
+                    var buttons = Row(body);
+                    if (kind=="event-card") AlertButton(buttons,"Events",()=>Open("events"));
+                    if (links != null) foreach (var link in links)
+                        if ((!compact || link!=first) && (bool?)link["acts"] != true) AlertButton(buttons,(string)link["label"],()=>OpenAlert(link));
+                    string why = a["triage"] != null ? "fed:"+a["state"] : a["journalIndex"] != null && a["journalIndex"].Type==JTokenType.Integer ? "alert:"+a["journalIndex"] : null;
+                    if (why != null) AlertButton(buttons,"Why?",()=>Navigate("drawer",why));
+                    AlertButton(buttons,compact ? "×" : "Dismiss",()=>{ hiddenRows[AlertKey(a)] = alertIndex; Refresh(); }).tooltip="Dismiss this row";
+                    if (compact)
+                    {
+                        buttons.style.marginBottom = 2;
+                        foreach(var b in buttons.Children()) { b.style.fontSize = 12; b.style.minHeight = 21; }
+                    }
+                }
+                if (compact) continue;
+                var actions = Row(box);
+                AlertButton(actions,"Snooze 26 weeks",Snooze);
+                if (rows.Count>1) AlertButton(actions,"Dismiss all",()=>{ dismissed[kind] = alertIndex; Refresh(); });
             }
+            if (red>5) AlertButton(panel,allUrgent ? "Fewer urgent alerts" : $"{red-5} more urgent",()=>{ allUrgent=!allUrgent; Refresh(); });
         }
     }
 }
