@@ -51,6 +51,9 @@ namespace Ledger.Simulation
                 throw new InvalidDataException("Static parameters do not match campaign");
             parameters.Remove("hash");
             foreach (var field in parameters.Properties()) data.Add(field.Name, field.Value);
+            string events = Path.Combine(directory, "events.json");
+            if (!File.Exists(events)) events = Path.Combine(directory, "Runtime", "events.json");
+            data.Add("eventCopy", GameTables.ReadJson(File.ReadAllText(events)));
             data.AddAnnotation(setup.Tables);
             return data;
         }
