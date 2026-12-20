@@ -44,7 +44,7 @@ namespace Ledger.Player
         }
 
         // Same one-level quote and ordering as the browser's directbuild and stateRows.
-        void DirectBuild(string type,string state=null,int size=1,bool front=false)
+        async void DirectBuild(string type,string state=null,int size=1,bool front=false)
         {
             string title=(string)setup.Tables.Find("buildings",type)?["name"]??type;
             void Note(string message,bool blocked)
@@ -69,10 +69,13 @@ namespace Ledger.Player
                 toast.schedule.Execute(toast.RemoveFromHierarchy).StartingIn(8000);
             }
             if(busy || session.Ended){Note("Construction orders are unavailable right now.",true);return;}
+            var active=session;
+            busy=true;
             try
             {
-                SyncBuildOrders(session.Clock.Next.Week);
-                var plan=session.Inspect("plan/"+type)["plan"];
+                SyncBuildOrders(active.Clock.Next.Week);
+                var plan=await System.Threading.Tasks.Task.Run(()=>active.Inspect("plan/"+type)["plan"]);
+                if(this==null || session!=active || active.Ended || active.Clock.Next.Week!=pickerWeek)return;
                 var investors=(plan["investors"] as JObject)?["states"] as JArray??new JArray();
                 var estimates=investors.ToDictionary(x=>(string)x["state"]);
                 var rows=plan["states"].Select(x=>{
@@ -102,7 +105,8 @@ namespace Ledger.Player
                 pending=$"{title} × {count:0} in {best.name} submitted for settlement.";
                 Note(pending,false);
             }
-            catch(Exception error){Note(error.Message,true);}
+            catch(Exception error){if(this!=null && session==active)Note(error.Message,true);}
+            finally{busy=false;}
         }
 
         // Hover cards live outside the ScrollView, so the list cannot clip

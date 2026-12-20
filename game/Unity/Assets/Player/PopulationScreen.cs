@@ -828,7 +828,12 @@ namespace Ledger.Player
                         var label=(string)action["label"]??(string)action["kind"];
                         Action choose;
                         if((string)action["kind"]=="laws")choose=()=>Open("laws");
-                        else if(action["cmd"] is JObject cmd&&cmd["args"] is JObject args)choose=()=>Order((string)cmd["kind"],args,label);
+                        else if(action["cmd"] is JObject cmd&&cmd["args"] is JObject args)
+                        {
+                            if((string)cmd["kind"]=="state_build")
+                                choose=()=>DirectBuild((string)args["type"],(string)args["state"],(int?)args["size"]??1);
+                            else choose=()=>Order((string)cmd["kind"],args,label);
+                        }
                         else continue;
                         var card=new VisualElement();body.Add(card);
                         bool best=count++==0;
