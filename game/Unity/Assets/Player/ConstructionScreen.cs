@@ -9,9 +9,9 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
-        internal static void QueueArt(VisualElement row,string type)
+        internal static void QueueArt(VisualElement row,string type,int size=34)
         {
-            var icon=Art(row,BuildingPaintingKey(type),34,34);
+            var icon=Art(row,BuildingPaintingKey(type),size,size);
             if(icon.image==null) icon.image=Painting("ui-ic-crane");
             Edge(icon,Brass,1,3);
         }
@@ -28,9 +28,11 @@ namespace Ledger.Player
             button.style.paddingLeft=button.style.paddingRight=0;
             button.style.paddingTop=button.style.paddingBottom=0;
             button.style.marginLeft=button.style.marginRight=0;
-            button.style.width=button.style.height=35;
+            button.style.width=button.style.height=26;
+            button.style.marginTop=button.style.marginBottom=0;
+            button.style.marginRight=4;
             button.style.flexShrink=0;
-            QueueArt(button,type);
+            QueueArt(button,type,25);
         }
         internal void QueuePlanner() => Plan(null);
         internal void QueueSector(VisualElement root,JObject q)
@@ -38,7 +40,10 @@ namespace Ledger.Player
             var line=Row(root);
             line.style.flexWrap=Wrap.NoWrap;
             line.style.marginBottom=3;
-            var tile=Art(line,"b-tools",61,61);
+            line.style.marginTop=6;
+            line.style.marginBottom=7;
+            var tile=Art(line,"b-tools",73,73);
+            tile.style.marginRight=7;
             if(tile.image==null)tile.image=Painting("ui-ic-crane",true);
             Edge(tile,Brass,1,4);
             var main=new VisualElement();
@@ -46,9 +51,14 @@ namespace Ledger.Player
             line.Add(main);
             var title=Text(main,"Construction Sector",16,true);
             title.style.backgroundImage=Lacquer(true);
+            title.style.color=Paper;
+            title.style.paddingLeft=5;
+            title.style.paddingTop=title.style.paddingBottom=3;
             title.style.marginTop=title.style.marginBottom=0;
             var stats=Row(main);
             stats.style.marginBottom=0;
+            stats.style.marginTop=5;
+            stats.style.alignItems=Align.Center;
             Art(stats,"ui-ic-crane",18,18);
             var eff=q["eff"];
             var points=Text(stats,$"{eff["used"]:N1} / {eff["made"]:N1}",13);
@@ -58,8 +68,9 @@ namespace Ledger.Player
             double cost=(double)q["spend"]["gov"]["week"]+(double)q["spend"]["priv"]["week"];
             var expenses=Text(stats,$"   −£{cost:N1} /wk",13,true);
             expenses.tooltip=$"Government £{q["spend"]["gov"]["week"]:N2} · Private £{q["spend"]["priv"]["week"]:N2}\nOpen Spending for purchases and wages.";
-            Seal(line,"ui-ic-coin","Open the budget",28,()=>Open("budget"));
-            Seal(line,"ui-ic-crane","Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
+            expenses.style.color=(Color)new Color32(242,153,122,255);
+            Seal(stats,"ui-ic-bank","Open the budget",28,()=>Open("budget"));
+            Seal(stats,"ui-ic-crane","Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
             if(q["eff"]["sectors"] is JArray rows && rows.Count>0)
             {
                 var sectors=new VisualElement();
@@ -107,9 +118,14 @@ namespace Ledger.Player
             }
             double? change=(double?)q["pool"]["change"];
             string delta=change.HasValue?$" ({change:+£#,##0.00;−£#,##0.00;£0.00})":"";
-            var pool=Text(root,$"Investment pool   £{(double)q["pool"]["cash"]:N2}{delta}   ·   {q["sites"].Count(x=>!(bool)x["public"])} private",14,true);
+            var band=Row(root);
+            band.style.backgroundColor=(Color)new Color32(42,65,67,255);
+            band.style.alignItems=Align.Center;
+            band.style.justifyContent=Justify.SpaceBetween;
+            band.style.marginBottom=0;
+            var pool=Text(band,$"Investment Pool   £{(double)q["pool"]["cash"]:N2}{delta}",14,true);
+            Text(band,$"{q["sites"].Count(x=>!(bool)x["public"])} private projects",13).style.marginRight=7;
             pool.tooltip="Owners’ cash and its change since last week. Private projects need their full cost in cash and loans to start.";
-            pool.style.backgroundColor=(Color)new Color32(39,65,66,255);
             pool.style.marginTop=pool.style.marginBottom=0;
             pool.style.paddingTop=pool.style.paddingBottom=6;
             pool.style.paddingLeft=5;
@@ -121,6 +137,44 @@ namespace Ledger.Player
         static readonly Color Ink = new Color32(22, 35, 46, 255);
         static readonly Color Cream = new Color32(236, 227, 202, 255);
         static readonly Color Gold = new Color32(229, 190, 121, 255);
+
+        static void Tab(Button button,bool selected)
+        {
+            var s=button.style;
+            s.flexBasis=0;s.flexGrow=1;s.minWidth=0;
+            s.marginLeft=s.marginRight=1;
+            s.marginTop=s.marginBottom=0;
+            s.paddingLeft=s.paddingRight=2;
+            s.backgroundImage=CampaignScreen.Lacquer(true);
+            s.color=selected?Cream:(Color)new Color32(185,176,159,255);
+            s.unityFontStyleAndWeight=selected?FontStyle.Bold:FontStyle.Normal;
+            CampaignScreen.Edge(button,selected?Gold:new Color32(108,93,72,255),1,5);
+            s.borderBottomLeftRadius=s.borderBottomRightRadius=0;
+            s.borderBottomWidth=selected?0:1;
+            s.backgroundColor=selected?(Color)new Color32(71,65,53,255):Ink;
+        }
+
+        static void QueueLine(VisualElement row,int number)
+        {
+            row.style.flexWrap=Wrap.NoWrap;
+            row.style.minHeight=30;
+            row.style.marginBottom=1;
+            row.style.backgroundImage=CampaignScreen.Lacquer();
+            row.style.unityBackgroundImageTintColor=new Color(.84f,.83f,.77f);
+            var index=Text(row,"#"+number,12);
+            index.style.width=26;
+            index.style.unityTextAlign=TextAnchor.MiddleCenter;
+        }
+
+        static void Inset(VisualElement item)
+        {
+            item.style.backgroundImage=CampaignScreen.Lacquer(true);
+            item.style.unityBackgroundImageTintColor=new Color(.58f,.62f,.7f);
+            CampaignScreen.Edge(item,new Color32(111,97,77,255),1,4);
+            item.style.marginTop=item.style.marginBottom=0;
+            item.style.minHeight=23;
+            item.style.marginRight=4;
+        }
 
         // Weekly samples arrive oldest first. Include idle weeks in the mean
         // but suppress an ETA when the most recent week itself was idle.
@@ -287,7 +341,7 @@ namespace Ledger.Player
             scroll.style.width = Length.Percent(100);
             scroll.style.maxWidth = 1050;
             scroll.style.alignSelf = Align.Center;
-            scroll.style.backgroundColor = Ink;
+            scroll.style.backgroundColor = back?.Target is CampaignScreen ? Color.clear : Ink;
             scroll.style.paddingLeft = scroll.style.paddingRight = 6;
             scroll.style.paddingTop = 12;
             string nation = (string)view["nation"];
@@ -311,6 +365,7 @@ namespace Ledger.Player
             if(desktop!=null)
             {
                 var sections=Row(scroll);
+                sections.style.flexWrap=Wrap.NoWrap;
                 sections.style.borderBottomWidth=1;
                 sections.style.borderBottomColor=Gold;
                 sections.style.marginBottom=5;
@@ -319,13 +374,12 @@ namespace Ledger.Player
                 returns.style.display=DisplayStyle.None;
                 var national=Click(sections,"National Queue",()=>{});
                 var investment=Click(sections,"Returns",()=>{});
-                investment.style.opacity=.68f;
+                Tab(national,true);Tab(investment,false);
                 void Switch(bool showReturns)
                 {
                     body.style.display=showReturns?DisplayStyle.None:DisplayStyle.Flex;
                     returns.style.display=showReturns?DisplayStyle.Flex:DisplayStyle.None;
-                    national.style.opacity=showReturns ? .68f : 1;
-                    investment.style.opacity=showReturns?1:.68f;
+                    Tab(national,!showReturns);Tab(investment,showReturns);
                     if(showReturns && returns.childCount==0)Returns(returns,tables,q,desktop);
                 }
                 national.clicked+=()=>Switch(false);
@@ -366,29 +420,37 @@ namespace Ledger.Player
                 (double)p["queued"] > .05 ? "No construction points available" : "Queue empty";
             desktop?.QueueSector(body,q);
             var summary=Row(body);
-            summary.style.backgroundColor=(Color)new Color32(42,57,71,255);
+            summary.style.backgroundColor=(Color)new Color32(30,47,49,255);
             summary.style.justifyContent=Justify.SpaceAround;
             void Metric(string name,string number)
             {
                 var box=new VisualElement();
                 box.style.flexGrow=1;
                 box.style.alignItems=Align.Center;
+                box.style.paddingTop=box.style.paddingBottom=5;
                 summary.Add(box);
-                Text(box,number,17,true);
-                Text(box,name,12);
+                Text(box,number,17,true).style.marginBottom=0;
+                Text(box,name,12).style.marginTop=0;
             }
             Metric("Points left",$"{(double)p["queued"]:N1}");
             Metric("Points used",$"{(double)q["eff"]["used"]:N1}");
             Metric("Produced /wk",$"{(double)p["made"]:N1}");
             var funding=Row(body);
-            funding.style.backgroundColor=(Color)new Color32(35,47,48,255);
-            var fundingLabel=Text(funding,eta,16,true);
-            fundingLabel.style.flexGrow=1;
+            funding.style.flexWrap=Wrap.NoWrap;
+            funding.style.backgroundImage=CampaignScreen.Lacquer();
+            CampaignScreen.Edge(funding,Gold,1,0);
+            funding.style.paddingLeft=funding.style.paddingRight=5;
+            funding.style.minHeight=32;
+            var heading=Text(funding,"Construction Queue",16,true);
+            heading.style.flexGrow=1;
             var ledger=new VisualElement();
-            var show=Click(funding,"Spending",()=>{
-                ledger.style.display=ledger.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
-            });
-            show.tooltip="Weekly spending, treasury and reserve";
+            void Spending()=>ledger.style.display=ledger.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
+            if(desktop!=null)CampaignScreen.QueueSeal(funding,"coin","Spending · Weekly purchases, treasury and reserve",Spending);
+            else Click(funding,"Spending",Spending);
+            var fundingLabel=Text(funding,eta,14);
+            fundingLabel.style.marginLeft=6;
+            fundingLabel.style.flexShrink=1;
+            fundingLabel.style.unityFontStyleAndWeight=FontStyle.Bold;
             ledger.style.display=desktop==null?DisplayStyle.Flex:DisplayStyle.None;
             body.Add(ledger);
             Text(ledger, $"Weekly spending · Government £{(double)q["spend"]["gov"]["week"]:N2} · Private £{(double)q["spend"]["priv"]["week"]:N2}",14);
@@ -407,29 +469,33 @@ namespace Ledger.Player
             if ((bool)q["cashHold"]) Text(body, "Paused until the treasury has money again.", 16, true);
             int waitingForPoints=sites.Count(s=>(bool?)s["waiting"]==true);
             if(waitingForPoints>0)Text(body,$"{waitingForPoints} waiting for construction points",13,true);
-            else if(!paused && queue.Length==0)Text(body,sites.Length==0?"Nothing under construction":"Every project has its construction points",13);
+            else if(!paused && queue.Length==0)heading.tooltip=sites.Length==0?"Nothing under construction":"Every project has its construction points";
             var controls = Row(body);
+            controls.style.justifyContent=Justify.Center;
+            controls.style.marginBottom=4;
+            controls.style.marginTop=3;
             controls.style.flexWrap=Wrap.NoWrap;
-            Button Policy(string label,string tooltip,string kind,object args)
+            Button Policy(string icon,bool active,string label,string tooltip,string kind,object args)
             {
-                var button=Click(controls,label,()=>{});
-                button.style.minWidth=0;button.style.flexBasis=0;button.style.flexGrow=1;
-                button.style.paddingLeft=button.style.paddingRight=2;
-                button.tooltip=tooltip;
+                var button=desktop==null?Click(controls,label,()=>{}):
+                    CampaignScreen.QueueSeal(controls,icon,label+" · "+tooltip,()=>{});
+                button.style.marginLeft=button.style.marginRight=3;
+                if(active)CampaignScreen.Edge(button,Gold,1,12);
+                button.tooltip=label+" · "+tooltip;
                 button.clicked+=()=>{
                     Send(kind,args);
-                    if(status.text.StartsWith("Order submitted")){button.text="Queued";button.SetEnabled(false);}
+                    if(status.text.StartsWith("Order submitted")){button.tooltip="Queued";if(desktop==null)button.text="Queued";button.SetEnabled(false);}
                 };
                 return button;
             }
-            Policy(paused?"Resume works":"Pause works","Pause or resume government construction.",
+            Policy(paused?"play":"pause",paused,paused?"Resume works":"Pause works","Pause or resume government construction.",
                 "set_works_pause",new {paused=!paused}).SetEnabled(!(bool)q["cashHold"]);
-            Policy(auto?"Stop auto-pause":"Auto-pause","Pause government construction when the treasury is empty.",
+            Policy("reserve",auto,auto?"Stop auto-pause":"Auto-pause","Pause government construction when the treasury is empty.",
                 "set_works_autopause",new {on=!auto});
             bool automatic=(bool?)q["autoBuild"]==true;
-            Policy(automatic?"Stop auto-build":"Auto-build","Automatically queue government projects after existing orders, subject to cash, room and labour.",
+            Policy("gear-run",automatic,automatic?"Stop auto-build":"Auto-build","Automatically queue government projects after existing orders, subject to cash, room and labour.",
                 "set_auto_build",new {on=!automatic});
-            if(desktop!=null) Click(body,"Order construction",desktop.QueuePlanner);
+            if(desktop!=null) Click(controls,"Order construction",desktop.QueuePlanner).style.marginLeft=12;
             else if (states.Length > 0 && states[0]["choices"].HasValues)
             {
                 Text(body, "Order construction", 22, true);
@@ -489,9 +555,33 @@ namespace Ledger.Player
                 Quote();
             }
 
-            var tabs=Row(body);
+            var filterBar=Click(body,"",()=>{});
+            filterBar.name="queue-filters";
+            filterBar.style.backgroundImage=CampaignScreen.Lacquer(true);
+            filterBar.style.flexDirection=FlexDirection.Row;
+            filterBar.style.alignItems=Align.Center;
+            filterBar.style.paddingTop=filterBar.style.paddingBottom=0;
+            filterBar.style.marginLeft=filterBar.style.marginRight=0;
+            var disclosure=Text(filterBar,"▸  Filters",14);
+            disclosure.pickingMode=PickingMode.Ignore;
+            var activeHeader=Text(filterBar,"",14,true);
+            activeHeader.pickingMode=PickingMode.Ignore;
+            activeHeader.style.flexGrow=1;
+            activeHeader.style.unityTextAlign=TextAnchor.MiddleRight;
+            activeHeader.style.color=(Color)new Color32(238,172,111,255);
+            var filters=new VisualElement();
+            body.Add(filters);
+            filters.style.display=DisplayStyle.None;
+            filterBar.clicked+=()=>{
+                bool open=filters.style.display.value==DisplayStyle.None;
+                filters.style.display=open?DisplayStyle.Flex:DisplayStyle.None;
+                disclosure.text=open?"▾  Filters":"▸  Filters";
+            };
+            var tabs=Row(filters);
+            tabs.style.flexWrap=Wrap.NoWrap;
+            tabs.style.marginBottom=3;
             var waiting=new VisualElement();
-            var typeFilters=Row(body);
+            var typeFilters=Row(filters);
             var waitingHeader=Row(waiting);
             Text(waitingHeader,$"Waiting orders · {queue.Length}",16,true).style.flexGrow=1;
             var commands=new VisualElement();
@@ -533,9 +623,12 @@ namespace Ledger.Player
                     _ => "Waiting to start"
                 };
                 var line=Row(commands);
-                line.style.flexWrap=Wrap.NoWrap;
+                QueueLine(line,sites.Count(s=>(bool)s["public"])+index+1);
                 if(desktop!=null)desktop.QueueProject(line,type,state);
-                var caption=Text(line,$"{index+1}. {name} · {why}",13);
+                var caption=Text(line,name+" · "+why,12);
+                Inset(caption);
+                caption.style.paddingLeft=4;
+                caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                 caption.style.flexBasis=0;caption.style.flexGrow=1;
                 var actions = Row(line);
                 void SubmitQueue(string kind,object args)
@@ -576,13 +669,8 @@ namespace Ledger.Player
                     ()=>SubmitQueue("state_build_cancel",new {index,state,type}));
                 if(desktop==null)Click(actions,"Cancel order",Remove);
                 else CampaignScreen.QueueSeal(actions,"close","Cancel order",Remove);
-                caption.text=$"{sites.Count(s=>(bool)s["public"])+index+1}. {name} · {why}";
-                caption.tooltip=why;
-                line.style.backgroundColor=(Color)new Color32(28,35,38,255);
-                line.style.marginBottom=2;
+                caption.tooltip=name+" · "+why;
             }
-
-            var activeHeader=Text(body,"Under construction",16,true);
 
             var projects = new VisualElement();
             var debug=new VisualElement();
@@ -602,7 +690,7 @@ namespace Ledger.Player
                 debug.style.display=category==2?DisplayStyle.Flex:DisplayStyle.None;
                 typeFilters.Clear();
                 pager.Clear();
-                for(int k=0;k<tabs.childCount;k++)tabs[k].style.opacity=k==category?1:.66f;
+                for(int k=0;k<tabs.childCount;k++)Tab((Button)tabs[k],k==category);
                 var filtered = sites.Where(s => category == 0 || (bool)s["public"] == (category == 1)).ToArray();
                 var types=filtered.Concat(queue.Where(_=>category!=2)).Select(x=>(string)x["type"]).Distinct().ToArray();
                 if(types.Length>1)
@@ -610,11 +698,11 @@ namespace Ledger.Player
                     {
                         var chip=Click(typeFilters,"",()=>ShowProjects(category,kind==id?null:id));
                         chip.tooltip=(kind==id?"Show every project":"Show only "+Building(id));
-                        chip.style.width=chip.style.height=39;
+                        chip.style.width=chip.style.height=29;
                         chip.style.paddingLeft=chip.style.paddingRight=1;
                         chip.style.paddingTop=chip.style.paddingBottom=1;
                         chip.style.opacity=kind==null||kind==id?1:.5f;
-                        CampaignScreen.QueueArt(chip,id);
+                        CampaignScreen.QueueArt(chip,id,24);
                     }
                 var active=filtered.Where(s=>kind==null || (string)s["type"]==kind).ToArray();
                 int count=active.Length;
@@ -627,18 +715,18 @@ namespace Ledger.Player
                     commands[i].style.display=visible?DisplayStyle.Flex:DisplayStyle.None;
                 }
                 waiting.style.display=anyWaiting?DisplayStyle.Flex:DisplayStyle.None;
-                Pager(pager,count,page,i=>{ShowProjects(category,kind,i);scroll.ScrollTo(tabs);});
-                activeHeader.text="Under construction · "+active.Length;
+                Pager(pager,count,page,i=>{ShowProjects(category,kind,i);scroll.ScrollTo(filterBar);});
+                string source=category==0?"All Projects":category==1?"Government Construction":"Private Construction";
+                activeHeader.text=source+(kind==null?"":" · "+Building(kind))+" · "+active.Length;
+                filterBar.tooltip="Filters · Funding source and building type · "+active.Length+" under construction";
                 if (count == 0) Text(projects, "No projects for this funding source.");
                 foreach (var site in active.Skip(page*10).Take(10))
                 {
                     string name = Building(site["type"]) + " · " + State(site["state"]);
                     if ((string)site["to"] != null) name += " to " + State(site["to"]);
                     var siteRow=Row(projects);
-                    siteRow.style.flexWrap=Wrap.NoWrap;
-                    siteRow.style.marginBottom=2;
-                    siteRow.style.backgroundColor=(Color)new Color32(23,42,49,255);
-                    Text(siteRow,(Array.IndexOf(filtered,site)+1).ToString(),12,true).style.width=23;
+                    QueueLine(siteRow,Array.IndexOf(filtered,site)+1);
+                    siteRow.style.height=30;
                     if(desktop!=null)desktop.QueueProject(siteRow,(string)site["type"],(string)site["state"]);
                     var cost = site["cost"];
                     var samples = site["weeklyWork"] as JArray;
@@ -657,26 +745,35 @@ namespace Ledger.Player
                         details.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
                     });
                     title.text="";
+                    Inset(title);
+                    title.style.height=23;
+                    title.style.paddingTop=title.style.paddingBottom=0;
+                    title.style.flexDirection=FlexDirection.Row;
+                    title.style.alignItems=Align.Center;
                     title.style.marginTop=title.style.marginBottom=0;
                     title.style.paddingLeft=title.style.paddingRight=0;
                     title.style.overflow=Overflow.Hidden;
                     title.style.backgroundColor=(Color)new Color32(17,29,33,255);
                     title.style.unityBackgroundImageTintColor=new Color(.45f,.48f,.52f);
-                    title.tooltip=((bool)site["public"]?"Government":"Private")+" · "+pace+" · Click for spending and materials";
+                    title.tooltip=name+" · "+((bool)site["public"]?"Government":"Private")+" · "+pace+" · Click for spending and materials";
                     if ((double?)site["work"] is double progress) {
                         var bar=new VisualElement{pickingMode=PickingMode.Ignore};
                         bar.style.position=Position.Absolute;
                         bar.style.left=bar.style.top=bar.style.bottom=0;
                         bar.style.width=Length.Percent(Mathf.Clamp01((float)progress)*100);
-                        bar.style.backgroundColor=(Color)new Color32(37,90,101,255);
+                        bar.style.backgroundColor=(Color)new Color32(32,80,92,255);
                         bar.style.borderRightWidth=1;
                         bar.style.borderRightColor=(Color)new Color32(122,174,176,255);
                         title.Add(bar);
                         title.tooltip+=$" · {progress:P1} complete";
                     }
-                    var label=Text(title,name,13,true);
+                    var label=Text(title,name,13);
+                    label.style.flexBasis=0;label.style.flexGrow=1;label.style.minWidth=0;
+                    label.style.whiteSpace=WhiteSpace.NoWrap;
+                    label.style.overflow=Overflow.Hidden;
+                    label.style.textOverflow=TextOverflow.Ellipsis;
                     label.style.marginLeft=4;
-                    label.style.marginTop=label.style.marginBottom=1;
+                    label.style.marginTop=label.style.marginBottom=0;
                     label.style.alignSelf=Align.Stretch;
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
                     label.pickingMode=PickingMode.Ignore;
@@ -689,8 +786,11 @@ namespace Ledger.Player
                     double ahead=(double?)cp?["ahead"]??0;
                     string progressText=held?"Paused":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
                         $"{got:N1} · "+(weeksLeft.HasValue?$"~{weeksLeft:0}w":"—");
-                    var timing=Text(siteRow,progressText,12,true);
-                    timing.style.width=72;
+                    var timing=Text(title,progressText,12);
+                    timing.pickingMode=PickingMode.Ignore;
+                    timing.style.marginRight=5;
+                    timing.style.marginTop=timing.style.marginBottom=0;
+                    timing.style.flexShrink=0;
                     string payer=(string)cost["payer"] switch {
                         "treasury"=>"Government treasury","owners"=>"Owners’ cash and loan","bank"=>"Bank",
                         _=>government?"Government":"Private"
@@ -709,14 +809,8 @@ namespace Ledger.Player
                     Text(details,bill,14);
                     if(government && desktop!=null)
                     {
-                        foreach(string direction in new[]{"↑","↓"})
-                        {
-                            var fixedOrder=Click(siteRow,direction,()=>{});
-                            fixedOrder.tooltip="Already under construction. It keeps its place at the top of the queue.";
-                            fixedOrder.style.width=21;
-                            fixedOrder.style.paddingLeft=fixedOrder.style.paddingRight=0;
-                            fixedOrder.SetEnabled(false);
-                        }
+                        foreach(string direction in new[]{"up-arrow","down-arrow"})
+                            CampaignScreen.QueueSeal(siteRow,direction,"Already under construction. It keeps its place at the top of the queue.",()=>{}).SetEnabled(false);
                     }
                     if (needs.Length > 0) Text(details, "Materials needed · " + string.Join(", ", needs), 16);
                     if ((bool)site["stalled"]) Text(details, $"Stalled for {site["stuck"]} weeks", 16, true);

@@ -193,6 +193,25 @@ namespace Ledger.Player
             {
                 foreach(var side in new[]{"Government","Private"})
                     foreach(bool refresh in new[]{false,true})await OpenQueue(side,refresh);
+                current="queue-controls";
+                await Activate(Tip("Spending · Weekly purchases, treasury and reserve"));
+                var spending=Body().Query<Label>().ToList().First(x=>x.text?.StartsWith("Weekly spending ·")==true);
+                Require(spending.worldBound.height>0,"Spending did not expand");
+                await Activate(Tip("Spending · Weekly purchases, treasury and reserve"));
+                await Activate(Body().Q<Button>("queue-filters"));
+                await Activate(Named("Private"));
+                await Activate(Named("Government"));
+                await Activate(Named("All projects"));
+                await Pass("queue-filters");
+                await Activate(Body().Q<Button>("queue-filters"));
+                Body().scrollOffset=Vector2.zero;
+                await Layout();
+                await Pass("queue-all");
+                await Activate(Named("Returns"));
+                await Activate(Named("National Queue"));
+                await Activate(Named("Order construction"));
+                await Destination("planner");
+                Require(page.Q("plans")!=null,"Missing construction picker");
                 return;
             }
             if (Environment.GetEnvironmentVariable("LEDGER_CHECK_OVERVIEWS") == "1")

@@ -474,7 +474,7 @@ namespace Ledger.Player
                 }
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
-                var heading=Band(box,route=="buildings"?86:72);
+                var heading=Band(box,route=="buildings"?86:route=="construction"?80:72);
                 heading.style.backgroundImage=Lacquer();
                 bool illustrated = route is "budget" or "population" or "research";
                 if (illustrated)
@@ -506,7 +506,7 @@ namespace Ledger.Player
                     else Art(center,route=="budget"?"ui-ic-coin":route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
                 }
                 center.style.paddingTop=7;
-                int size=title.Length>21?15:title.Length>15?18:22;
+                int size=route=="construction"?24:title.Length>21?15:title.Length>15?18:22;
                 var caption=Inscription(center,title.ToUpperInvariant(),size);
                 caption.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
                 caption.style.unityTextOutlineColor=(Color)new Color32(25,19,17,210);
@@ -544,7 +544,7 @@ namespace Ledger.Player
                 content.style.maxWidth=Length.Percent(100);
                 content.style.backgroundColor=Color.clear;
                 content.style.flexGrow=1;content.style.minHeight=0;
-                content.style.paddingTop=5;content.style.paddingBottom=6;
+                content.style.paddingTop=route=="construction"?0:5;content.style.paddingBottom=6;
                 content.style.paddingLeft=content.style.paddingRight=7;
                 if(route=="buildings")Control(box,"Building Registry",()=>Navigate("registry"));
                 Decorate(box);
