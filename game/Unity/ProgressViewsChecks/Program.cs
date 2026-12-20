@@ -24,6 +24,12 @@ while ((line=Console.ReadLine())!=null)
     Console.WriteLine(output.ToString(Newtonsoft.Json.Formatting.None));
 }
 
+var notes=new JArray();
+for (int i=0;i<501;i++) notes.Add(new JObject { ["kind"]="alert" });
+views.RecordNotes(notes);
+if (views.Note(0)!=null || (int)views.Note(500)["index"]!=500 || (int)notes[500]["journalIndex"]!=500)
+    throw new Exception("Alert retention or index mismatch");
+
 // Isolate panel rendering from the event engine. Test cases supply eligibility.
 namespace Ledger.Simulation
 {

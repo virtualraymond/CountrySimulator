@@ -10,6 +10,8 @@ import {encodeValue,decodeValue} from '../../saves/codec.js';
 const root=process.argv[2], map=process.argv[3]??'test5';
 const load=name=>import(pathToFileURL(join(root,'Runtime/views',name+'.mjs')));
 const {events,eventStatus,recordEvents}=await load('events');
+const {offeredChoices}=await import(pathToFileURL(join(root,'Runtime/core/events/cards.js')));
+await import(pathToFileURL(join(root,'Runtime/core/tick.js')));
 const {verdict,recordVerdict}=await load('verdict');
 const {trends,recordWork}=await load('construction');
 const {interfaceView,recordJournal}=await load('interface');
@@ -26,11 +28,16 @@ for(const week of [0,1,52,780]){
     const actor={type:'nation',id:nation};
     reasons.push({week,actor,kind:'bond',act:'reschedule',amount:27,because:[{factor:'debt',value:215}]});
     w.alerts.push({week:0,nation,kind:'tech',tech:'T-38'});
+    const card={nation:n,event:'M01',id:7,due:5,choice:-1};
+    card.offered=offeredChoices(sim,card)??[];
+    w.events.cards.push(card);
+    reasons.push({week,actor,kind:'event',act:'choose',target:{type:'event',id:'M01'},because:[{factor:'choice',value:'A'}]});
     w.banks.panic[n]=1;w.central.card[n]=0;
     w.banks.capital[n]=-500;
   }
   if(week===52){
     sim.inbox.push({kind:'crisisCard',nation,args:{card:'fail'}});
+    sim.inbox.push({kind:'event_choose',nation,args:{card:7,choice:'A'}});
     w.verdict.rank[n]=1;
     w.verdict.total[n]=35;
   }

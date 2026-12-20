@@ -108,7 +108,7 @@ namespace Ledger.Simulation
             if (panel=="history")
             {
                 var fields=new JObject();
-                for (int i=0;i<Series.Length;i++) fields[Series[i]]=new JArray(history.Select(row=>row[i]));
+                for (int i=0;i<Series.Length;i++) fields[Series[i]]=new JArray(history.Select(row=>(double?)row[i]));
                 view["history"]=fields;
             }
         }
