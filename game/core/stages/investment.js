@@ -7,6 +7,7 @@ import * as investment from '../finance/investment.js';
 import { startQueued } from '../fiscal/statebuild.js';
 import { runProgress } from './progress.js';
 import { fillGovernment } from '../ai/works.js';
+import { weeklyInnovation } from '../research/research.js';
 import { notePoolIn } from '../ai/gaps.js';
 
 export function runInvestmentStage(ctx) {
@@ -24,5 +25,6 @@ export function runInvestmentStage(ctx) {
     investment.updatePipeline(ctx);                    // 4. being built per state x good
     if (ctx.date.monthEnd && ctx.date.month === 11) investment.compactSites(ctx);
   }
-  runProgress(ctx);                                    // 5. P6-paths (wave 0 stub: event cards)
+  runProgress(ctx);
+  weeklyInnovation(ctx); // month-end credit stays after the trade book roll
 }

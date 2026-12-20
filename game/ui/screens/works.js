@@ -31,7 +31,7 @@ function effTitle(tables, e) {
   if (e.run < 0.995) L.push(`Staffing and open levels: ${pct(e.run)} (unfilled jobs make fewer points).`);
   if (e.input < 0.995) L.push(`Input throughput: ${pct(e.input)}. A level works only as far as its scarcest input arrives (never under 50%):`);
   for (const x of e.shorts) L.push(`   ${goodName(tables, x.good)}: ${pct(x.fill)} delivered`);
-  L.push(`Used by projects: ${p1(e.used)} a week.`);
+  L.push(`Used by projects: ${p1(e.used)} a week. Paid construction points advance projects at the end of Day 7.`);
   if (!e.dry) L.push('Spare points: more projects could build at full pace.');
   else L.push('All points are used: build construction sector levels, or fix its inputs, to build faster.');
   return L.join('\n');

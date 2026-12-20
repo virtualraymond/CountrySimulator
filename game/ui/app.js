@@ -340,7 +340,7 @@ async function boot() {
     const day = (d.dayOfWeek ?? 0) + 1;
     $('#daytext').textContent = `Wk ${wk} · Day ${day}/7`;
     $('#dayfill').style.width = `${100 * day / 7}%`;
-    $('.clock-day').title = day === 7 ? 'The economy settles at the end of today.'
+    $('.clock-day').title = day === 7 ? 'Construction, wages and Innovation settle at the end of today.'
       : `Orders settle at the end of day 7. ${8 - day} days until settlement.`;
     const night = day === 7;
     const di = $('#dayicon'); if (di && di.dataset.n !== String(night)) { di.dataset.n = String(night); di.innerHTML = icon(night ? 'moon' : 'sun', { size: 14 }); }
@@ -369,7 +369,12 @@ async function boot() {
     rs.textContent = v === 0 ? '(Paused)' : v === 'max' ? '(Top speed)' : `(${v} weeks a second)`;
   }
 
-  sim.on('day', (m) => { store.day(m); clockText(store.date); });
+  sim.on('day', (m) => {
+    if (m.week !== store.week) return;
+    store.day(m);
+    clockText(store.date);
+    bus.emit('institution-day', m.sizes);
+  });
   sim.on('snapshot', (s) => store.snapshot(s));
   sim.on('error', (e) => {
     if (e.where === 'detail') return;            // answered through the detail promise

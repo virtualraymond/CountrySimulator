@@ -1,4 +1,4 @@
-// Police and Home Affairs. Investment commits capacity immediately, service size changes weekly.
+// Police and Home Affairs. Investment commits capacity immediately, service size changes daily.
 import { knows } from '../research/gates.js';
 
 export const SECURITY = {
@@ -16,13 +16,16 @@ export function securityRange(w, t, n, id) {
   return [1,Math.min(5,Math.max(1,cap))];
 }
 
-export function syncSecurity(w,t,n,id,advance = false) {
+export function syncSecurity(w,t,n,id,advance = false, days = 7) {
   w.security ??= {};
   const S = w.security[id] ??= { level: Array(w.dims.nNations).fill(0), size: Array(w.dims.nNations).fill(0) };
   const [min,max] = securityRange(w,t,n,id);
   const level = S.level[n] = Math.min(max,Math.max(min,S.level[n]));
   if (!max) S.size[n] = 0;
-  else if (advance) S.size[n] += Math.max(-speed,Math.min(speed,level-S.size[n]));
+  else if (advance) {
+    const amount = speed * (days / 7);
+    S.size[n] += Math.max(-amount, Math.min(amount, level - S.size[n]));
+  }
   return S;
 }
 

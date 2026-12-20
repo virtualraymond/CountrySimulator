@@ -24,7 +24,7 @@
 import { PROTOCOL_VERSION, IN, OUT, DETAIL_QUEUE_MAX } from './protocol.js';
 import { loadTables } from '../data/load.js';
 import { offerPacket } from '../core/trade/traders.js';
-import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
+import { createSim, runInterimDay, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { ordersTally } from './orders.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
@@ -177,9 +177,6 @@ export function createHost({
     try {
       // Hold references across year-end compaction so a finished state site can still be explained.
       const publicSites = (sim.world.sites ?? []).filter(s => s.purpose === 'state' && s.owner === me && !s.done && !s.abandoned);
-      // Only the day cursor changes before settlement. Omit it at week
-      // boundaries so weekly saves, ledgers and world hashes stay identical.
-      if (sim.world.dayOfWeek != null) delete sim.world.dayOfWeek;
       res = runWeek(sim, { ledger, handlers, observe: orders.observe, offers });
       for (const s of publicSites) if (s.done || s.abandoned) {
         outcomes.set(s.type + '/' + s.state, { week: sim.world.week, abandoned: !!s.abandoned, cancelled: !!s.cancelled, stuck: s.stuck });
@@ -280,8 +277,14 @@ export function createHost({
   function advanceDay(offers = null, start = null) {
     const w = sim.world, day = w.dayOfWeek ?? 0;
     if (day === 6) return oneWeek(offers, start);
-    w.dayOfWeek = day + 1;
-    post({ type: OUT.DAY, week: w.week, dayOfWeek: w.dayOfWeek });
+    try { runInterimDay(sim); }
+    catch (err) { fail('day', err); return false; }
+    const sizes = {};
+    for (const [key, service] of Object.entries({ schools: w.schools, health: w.health,
+      workplace: w.workplace, socialSecurity: w.socsec, police: w.security?.police, home_affairs: w.security?.home_affairs })) {
+      if (service) sizes[key] = service.size[me];
+    }
+    post({ type: OUT.DAY, week: w.week, dayOfWeek: w.dayOfWeek, sizes });
     return true;
   }
 

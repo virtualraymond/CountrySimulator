@@ -354,7 +354,7 @@ function bannerHtml() {
     cur = `${medal(r, 50, 'big')}<div class="tt-cur-b"><span class="tt-lbl">${icon('rp')}Current research</span>`
       + `<span class="tt-cur-n" data-pick="${esc(sId)}" title="${esc(r.name ?? sId)}">${esc(r.name ?? sId)}</span>`
       + `<div class="tt-pbar" role="img" aria-label="${p == null ? 'progress loading' : `${Math.round(p * 100)}% studied`}"><i style="width:${p == null ? 0 : (p * 100).toFixed(1)}%"></i><b>${p == null ? '…' : `${Math.round(p * 100)}%`}</b></div>`
-      + `<div class="tt-cur-m">${value(left, 'qty', { icon: 'rp', word: 'Innovation left' })}${weeks != null ? `<span>${icon('timer')}about ${num(weeks)} wk</span>` : ''}`
+      + `<div class="tt-cur-m">${value(left, 'qty', { icon: 'rp', word: 'Innovation left' })}${weeks != null ? `<span>${icon('timer')}${weeks === 0 ? 'Awaiting month-end review' : 'about ' + num(weeks) + ' wk'}</span>` : ''}`
       + `${next.length ? `<span>${icon('log')}next: ${esc(next.join(' → '))}</span>` : ''}</div></div>`;
   } else {
     cur = `<span class="tt-med big">${emblem(branch, 50)}</span><div class="tt-cur-b"><span class="tt-lbl">${icon('rp')}Current research</span>`

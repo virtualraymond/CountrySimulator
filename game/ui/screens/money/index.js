@@ -92,7 +92,10 @@ export function modelOf({ snap = null, month = null, stat = null, me = 0, tables
       if (k < 0 || !t || !t.length) return null;
       return t[me * ids.techs.length + k] === 1;
     },
-    get: (key) => cache.get(key)?.data,
+    get(key) {
+      const data = cache.get(key)?.data, size = snap?.institutionSizes?.[key];
+      return data && Number.isFinite(size) ? { ...data, size } : data;
+    },
   };
 }
 
@@ -817,7 +820,7 @@ export const institutions = {
         : `<div class="inst-locked">${row(m)}${openBtn('laws', { group }, 'Review law', 'laws')}</div>`;
     }).join('');
     return cardHtml('Bureaucracy', 'scroll', budget.bureaucracyRowHtml(m), 'v3b')
-      + cardHtml('Institutions', 'book', rows + budget.colonialRowHtml(), 'v3b');
+      + cardHtml('Institutions', 'book', noteHtml('timer', 'Size changes daily. New orders and reports take effect at the weekly close.') + rows + budget.colonialRowHtml(), 'v3b');
   },
 };
 let inPolitics = false;
@@ -844,7 +847,15 @@ export function mount(el, ctx, politics = false) {
     orderSlots.delete(o.id);
     showPreview(slot, `<span class="note">${icon(o.status === 'accepted' ? 'check' : 'cross')}${esc(o.text)}</span>`);
   });
-  offs = [() => offOrder?.(), () => { r.removeEventListener('click', onClick); r.removeEventListener('change', onInput); r.removeEventListener('input', onInput);
+  // Keep focus and pending orders intact. Only six small size labels
+  // change between weekly reports.
+  const offDay = ctx.bus?.on?.('institution-day', sizes => {
+    for (const el of r.querySelectorAll('[data-service-size]')) {
+      const size = sizes?.[el.dataset.serviceSize];
+      if (Number.isFinite(size)) el.textContent = size.toFixed(4);
+    }
+  });
+  offs = [() => offDay?.(), () => offOrder?.(), () => { r.removeEventListener('click', onClick); r.removeEventListener('change', onInput); r.removeEventListener('input', onInput);
     r.removeEventListener('toggle', onToggle, true); r.removeEventListener('focusout', onFocusOut); }];
   if (lastSnap) { render(); fetchWants(model()); }
 }

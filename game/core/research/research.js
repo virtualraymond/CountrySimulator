@@ -5,7 +5,7 @@
 //   prog F64 nN x nT, pool F64 nN, queue I16 nN x 4 (-1 empty), auto U8 nN, rate F64 nN, src F64 nN x 5 (base, universities, laboratories, patents, above the cap),
 //   exp F64 nN x nT, cost F64 nN x nT, spread F64 nN x nT, lit F64 nS, extraUni F64 nN, fund F64 nN,
 //   first I16 nT, firstWeek I32 nT, orders [], licences [], royaltyMonth F64 nN, orderSeq,
-//   idle U8 nN (research-idle alert sent), statWeek / added / paid / sunk (this month's point flows, RESEARCH_CHECK)
+//   idle U8 nN (research-idle alert sent), statWeek / added / paid / sunk (this week's point flows, RESEARCH_CHECK)
 // Units: RP a week (rate, src); RP (prog, pool, cost); money in the payer's currency (licences, royalties).
 
 import { MONTH_WEEKS, dateOf } from '../state.js';
@@ -135,21 +135,31 @@ function refreshLiteracy(world, tables) {
 /** rateOf(world, tables, n) -> { rate, src: [base, uni, lab, patents, above cap (<= 0)], produced, cap } RP a week;
  * rate = Σ src = min(produced, cap), produced = (base + universities + laboratories) x Strong patents. */
 export function rateOf(world, tables, n) {
+  return sourceTotals(world, tables, n)[n];
+}
+
+// Visit each workplace once per week, preserving building order within a nation.
+function sourceTotals(world, tables, only = -1) {
   const tr = treeOf(tables), R = world.research, sn = world.states.nation;
-  const uniRP = UNI_RP;
-  const fundK = 0.5 + 0.5 * R.fund[n];
-  let uni = R.extraUni[n] * uniRP * fundK, lab = 0;
-  const B = world.buildings;
-  for (let b = 0; b < B.length; b++) {
-    const bd = B[b];
-    if (sn[bd.state] !== n) continue;
+  const totals = Array.from({ length: world.dims.nNations }, (_, n) => {
+    const fund = 0.5 + 0.5 * R.fund[n];
+    return { uni: R.extraUni[n] * UNI_RP * fund, lab: 0, fund };
+  });
+  for (let b = 0; b < world.buildings.length; b++) {
+    const bd = world.buildings[b], n = sn[bd.state];
+    if (!totals[n] || (only >= 0 && n !== only)) continue;
     const ty = tables.buildings?.index?.get(bd.type) ?? -1;
-    if (ty < 0) continue;
-    // x the shortage penalty of their paper, glass and furniture (progress/public.js inFactorOf; pricing audit, 19 Dec 2026)
-    // a university's Innovation a staffed level is its method's (V3 Scholastic 1, Philosophy department 1.5, Analytical philosophy 2)
-    if (ty === tr.uniType) uni += bd.capacity * people.staffFill(world, b) * inFactorOf(bd) * (techniqueRow(tables, techId(tables, bd.method))?.innovation || uniRP) * fundK;
-    else if (ty === tr.labType) lab += bd.capacity * people.staffFill(world, b) * inFactorOf(bd) * LAB_RP;
+    if (ty < 0 || (ty !== tr.uniType && ty !== tr.labType)) continue;
+    const staffed = bd.capacity * people.staffFill(world, b) * inFactorOf(bd);
+    if (ty === tr.uniType) totals[n].uni += staffed * (techniqueRow(tables, techId(tables, bd.method))?.innovation || UNI_RP) * totals[n].fund;
+    else totals[n].lab += staffed * LAB_RP;
   }
+  for (let n = 0; n < totals.length; n++) if (only < 0 || only === n)
+    totals[n] = cappedRate(world, n, totals[n]);
+  return totals;
+}
+
+function cappedRate(world, n, { uni, lab }) {
   const raw = BASE_RP + uni + lab;
   const produced = raw * (patentsOf(world, n) === PATENTS.STRONG ? PAT_STRONG_RP : 1);
   const cap = innovationCapOf(world, n);
@@ -158,9 +168,9 @@ export function rateOf(world, tables, n) {
 }
 
 function computeSources(world, tables) {
-  const R = world.research;
+  const R = world.research, totals = sourceTotals(world, tables);
   for (let n = 0; n < world.dims.nNations; n++) {
-    const { rate, src } = rateOf(world, tables, n);
+    const { rate, src } = totals[n];
     R.rate[n] = rate;
     for (let k = 0; k < NSRC; k++) R.src[n * NSRC + k] = src[k];
   }
@@ -395,26 +405,54 @@ function spend(ctx, n, w) {
   R.pool[n] = avail;   // not reached for a finite tree
 }
 
+// Existing saves may have completed part of a month under the old rule
+// that credited all weeks at month end. Catch those weeks up exactly once.
+function beginPoints(world, date) {
+  const R = world.research;
+  const weeks = Math.min(date.weekOfMonth + 1, Math.max(0, world.week - (R.statWeek ?? -1)));
+  R.statWeek = world.week; R.added.fill(0); R.paid.fill(0); R.sunk.fill(0);
+  return weeks;
+}
+
+// Credit current staffing and supplies to the selected technology. Keep
+// excess points for the monthly decisions, cost review and licence orders.
+export function weeklyInnovation(ctx) {
+  const { world, tables, date } = ctx, R = world.research;
+  if (!R || date.monthEnd) return;
+  const weeks = beginPoints(world, date), nT = treeOf(tables).nT;
+  computeSources(world, tables);
+  for (let n = 0; n < world.dims.nNations; n++) {
+    const t = R.queue[n * QUEUE];
+    const earned = R.added[n] = R.rate[n] * weeks;
+    R.pool[n] += earned;
+    if (t < 0 || !researchable(world, tables, n, t)) continue;
+    const i = n * nT + t;
+    const used = Math.min(R.pool[n], Math.max(0, R.cost[i] - R.prog[i]));
+    R.prog[i] += used;
+    R.pool[n] -= used;
+  }
+}
+
 /** monthly(ctx): month end (s.4). Step 1 (trade) is the wave-0 book.roll, run before this stage. */
 export function monthly(ctx) {
   const { world, tables, date } = ctx, R = world.research;
   if (!R) return;
   const nN = world.dims.nNations, w = MONTH_WEEKS[date.month];
-  R.statWeek = world.week; R.added.fill(0); R.paid.fill(0); R.sunk.fill(0);
+  const credit = beginPoints(world, date);
   processOrders(ctx);                                   // 2. licence orders, in seq order
   payRoyalties(ctx, w);                                 // 3. royalties of live royalty licences
   refreshLiteracy(world, tables);                       // 4. sources
   computeSources(world, tables);
   updateExperience(world, tables);                      // 5. experience
   snapshotCosts(world, tables, date.year);              // 6. cost snapshot
-  for (let n = 0; n < nN; n++) spend(ctx, n, w);        // 7. spending
+  for (let n = 0; n < nN; n++) spend(ctx, n, credit);        // 7. spending
   refresh(world, tables);                               // 8. post-learn costs
 }
 
 // ---------------------------------------------------------------- point conservation (s.3; tests and ledger "all")
 
 /**
- * RESEARCH_CHECK 'research-points': in a month-end week, per nation
+ * RESEARCH_CHECK 'research-points': each week, per nation
  *   pool0 + R x w = pool1 + Σ_t (prog1 - prog0) + paid (costs of techs learned by research) + sunk (licensed progress).
  */
 export const RESEARCH_CHECK = {
