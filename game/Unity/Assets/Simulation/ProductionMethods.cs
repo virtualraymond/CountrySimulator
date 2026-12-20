@@ -27,12 +27,15 @@ namespace Ledger.Simulation
             }
         }
 
-        public JObject Compose(string id)
+        internal JObject[] Steps(string id) => Steps(id,out _);
+
+        JObject[] Steps(string id,out JObject method)
         {
+            method = null;
             if (id == null) return null;
             var alias = tables.Find("methodsteps", id);
             string[] parts = (string)alias?["group"] == "alias" ? alias["parts"].ToObject<string[]>() : id.Split('+');
-            var method = tables.Find("methods", parts[0]);
+            method = tables.Find("methods", parts[0]);
             if (method == null) return null;
             string type = (string)method["building"];
             var selected = groups.TryGetValue(type, out var options)
@@ -46,6 +49,13 @@ namespace Ledger.Simulation
                 if (slot < 0) return null;
                 selected[slot] = step;
             }
+            return selected;
+        }
+
+        public JObject Compose(string id)
+        {
+            var selected = Steps(id,out var method);
+            if (selected == null) return null;
             var row = (JObject)method.DeepClone();
             double mult = 1;
             foreach (var step in selected)
