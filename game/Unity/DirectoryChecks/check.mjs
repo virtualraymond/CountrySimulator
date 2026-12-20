@@ -20,9 +20,11 @@ for(const map of maps) {
   const n=0;
   const local=world.buildings.filter(b=>world.states.nation[b.state]===n&&!b.plot);
   if(map==='aurelith') {
-    const [first,second,third]=local;
+    const [first,second,third,fourth]=local;
     const {type,state}=first;
-    world.sites.push({nation:n,type,state,size:3,stall:1},{nation:n,type,state,size:1,retool:{b:world.buildings.indexOf(second)}});
+    world.sites.push({nation:n,type,state,size:3,stall:1},
+      {nation:n,type,state,size:1,retool:{b:world.buildings.indexOf(second),method:second.method},mat:{iron:3,wood:4},got:{iron:6,wood:1}},
+      {nation:n,type,state,size:1,retool:{b:world.buildings.indexOf(fourth),method:fourth.method},mat:{},got:{}});
     world.fiscal.queue.push({nation:n,type,state,size:2},{nation:n,type,state,size:20,leg:0});
     world.politics.strikes.push({until:world.week+1,state});
     world.politics.outMult.fill(0,state*4,state*4+4);
@@ -42,5 +44,8 @@ for(const map of maps) {
   }
   compare(actual,expected,map);
   const options=Object.values(actual.facts.byId).flatMap(f=>f.plates.flatMap(p=>p.options));
+  if(map==='aurelith') {
+    deepStrictEqual([...new Set(options.map(x=>x.delivery))].sort(),[0.55,1,null]);
+  }
   console.log(map,actual.registry.sites.length,'sites',options.length,'options',options.filter(x=>x.lock).length,'locks');
 }

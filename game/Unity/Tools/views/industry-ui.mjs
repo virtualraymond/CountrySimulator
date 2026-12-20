@@ -236,9 +236,13 @@ export function industryOrders(sim) {
 // thousand employees, ranking ties in the original building order.
 function comparisons(w,t,site) {
   let all=0,workers=0,type=0,staff=0;
-  const rows=[];
+  const rows=[],peers=[];
   for(const b of w.buildings) {
-    if(b.plot||b.type==='plots'||!Array.isArray(b.emp))continue;
+    if(b.plot||b.type==='plots')continue;
+    // bpage.find passes siteModel({any:true}) to rankOf. Unlike the separate
+    // productivity rank, balance includes sites without a current workforce.
+    if(b.type===site.type && b.into==null)peers.push(b);
+    if(!Array.isArray(b.emp))continue;
     const heads=staffNumbers(w,t,b).E*1000;
     if(!(heads>0))continue;
     const value=((b.acct?.revenue??0)-(b.acct?.inputs??0))*52*1000;
@@ -249,9 +253,9 @@ function comparisons(w,t,site) {
   rows.sort((a,b)=>b.p-a.p);
   const same=rows.filter(r=>r.b.type===site.type);
   const rank=list=>list.findIndex(r=>r.b===site)+1||null;
-  const peers=w.buildings.filter(b=>!b.plot&&b.type!=='plots'&&b.into==null&&b.type===site.type)
-    .sort((a,b)=>(b.acct?.profit??0)-(a.acct?.profit??0));
-  return {balanceRank:peers.findIndex(b=>b.id===site.id)+1,balancePeers:peers.length,rankAll:rank(rows),ofAll:rows.length,rankType:rank(same),ofType:same.length,
+  peers.sort((a,b)=>(b.acct?.profit??-Infinity)-(a.acct?.profit??-Infinity));
+  return {balanceRank:peers.indexOf(site)+1||null,balancePeers:peers.length,
+    rankAll:rank(rows),ofAll:rows.length,rankType:rank(same),ofType:same.length,
     typeAvg:staff?type/staff:null,allAvg:workers?all/workers:null};
 }
 

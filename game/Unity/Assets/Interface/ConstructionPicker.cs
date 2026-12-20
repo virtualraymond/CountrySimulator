@@ -732,11 +732,13 @@ namespace Ledger.Player
                         PaintOverview();
                     },sortBy==key);
                     b.style.width=width;
+                    b.style.paddingLeft=b.style.paddingRight=2;
+                    b.style.fontSize=12;
                     b.tooltip=tip;
                 }
-                Sort("name","State",130,"Sort by name");
-                Sort("population","Population",105,"Sort by population");
-                Sort("gdp","GDP Contribution",148,"Sales less inputs this week × 52");
+                Sort("name","State",163,"Sort by name");
+                Sort("population","Population",90,"Sort by population");
+                Sort("gdp","GDP Contribution",130,"Sales less inputs this week × 52");
                 var rows=plan["states"].Children().ToArray();
                 var total=rows.Sum(x=>(double?)x["gdp"]??0);
                 var ordered=sortBy=="name" ? rows.OrderBy(x=>State((string)x["state"])) :
@@ -747,15 +749,20 @@ namespace Ledger.Player
                     var row=WelcomeLine(overviewBody,null);
                     row.style.backgroundImage=Lacquer(true);
                     var link=ButtonAt(row,State(sid),()=>Navigate("state",sid));
-                    link.style.width=130;
+                    link.style.width=163;
+                    link.style.height=StyleKeyword.Auto;
+                    link.style.minHeight=25;
+                    link.style.paddingLeft=link.style.paddingRight=3;
+                    link.style.whiteSpace=WhiteSpace.Normal;
+                    link.style.fontSize=12;
                     link.tooltip="Open "+State(sid);
                     double? pop=(double?)state["population"];
                     var count=Text(row,Heads(pop),13);
-                    count.style.width=105;
+                    count.style.width=90;
                     count.style.unityTextAlign=TextAnchor.MiddleRight;
                     double gdp=(double)state["gdp"];
                     var value=Text(row,ConstructionScreen.DisplayMoney(gdp),13,true);
-                    value.style.width=141;
+                    value.style.width=123;
                     value.style.unityTextAlign=TextAnchor.MiddleRight;
                     var share=new VisualElement();
                     row.Add(share);

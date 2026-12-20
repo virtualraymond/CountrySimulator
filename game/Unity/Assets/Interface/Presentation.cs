@@ -54,42 +54,90 @@ namespace Ledger.Player
             img.style.width=width;
             img.style.height=height;
             img.style.flexShrink=0;
-            // Native versions of the browser's two food-panel vector icons.
-            if(img.image==null && (key=="g-fruit"||key=="g-consumer_services"))
-            {
-                img.generateVisualContent+=ctx=>{
-                    var pen=ctx.painter2D;
-                    float unit=Mathf.Min(img.contentRect.width,img.contentRect.height)/24;
-                    Vector2 At(float x,float y)=>new Vector2(x*unit,y*unit);
-                    void Segment(float a,float b,float c,float d,Color tint)
-                    {
-                        pen.strokeColor=tint;pen.lineWidth=2*unit;
-                        pen.BeginPath();pen.MoveTo(At(a,b));pen.LineTo(At(c,d));pen.Stroke();
-                    }
-                    if(key=="g-fruit")
-                    {
-                        pen.fillColor=new Color32(222,78,68,255);
-                        foreach(int x in new[]{8,15})
-                        {
-                            pen.BeginPath();pen.Arc(At(x,14),7*unit,Angle.Degrees(0),Angle.Degrees(360));pen.Fill();
-                        }
-                        pen.fillColor=new Color32(119,180,104,255);
-                        pen.BeginPath();pen.MoveTo(At(12,9));pen.QuadraticCurveTo(At(12,2),At(20,3));pen.QuadraticCurveTo(At(18,7),At(12,7));pen.Fill();
-                        Segment(5,14,7,11,Paper);
-                    }
-                    else
-                    {
-                        pen.fillColor=new Color32(168,91,55,255);
-                        pen.BeginPath();pen.MoveTo(At(4,10));pen.LineTo(At(20,10));pen.LineTo(At(20,21));pen.LineTo(At(4,21));pen.ClosePath();pen.Fill();
-                        pen.fillColor=new Color32(232,171,81,255);
-                        pen.BeginPath();pen.MoveTo(At(4,3));pen.LineTo(At(20,3));pen.LineTo(At(23,11));pen.LineTo(At(1,11));pen.ClosePath();pen.Fill();
-                        Segment(7,5,6,10,Paper);Segment(12,5,12,10,Paper);Segment(17,5,18,10,Paper);Segment(6,15,18,15,Paper);
-                    }
-                };
-            }
+            if(img.image==null && VectorGood(key))
+                img.generateVisualContent+=ctx=>PaintGood(ctx.painter2D,key,img.contentRect);
             parent.Add(img);
             return img;
         }
+        // These inventory symbols in ui/kit/goods-svg.js use a 24-unit viewBox.
+        static bool VectorGood(string key)=>key is "g-fruit" or "g-consumer_services" or "g-opium"
+            or "g-transportation" or "g-radios" or "g-aeroplanes" or "g-luxury_clothes" or "g-fine_art";
+
+        static void PaintGood(Painter2D pen,string key,Rect box)
+        {
+            float unit=Mathf.Min(box.width,box.height)/24;
+            if(unit<=0)return;
+            Color gold=new Color32(237,183,93,255),cream=new Color32(255,235,188,255),
+                rust=new Color32(173,85,56,255),blue=new Color32(121,189,218,255),
+                green=new Color32(145,190,96,255),ink=new Color32(57,41,28,255);
+            Vector2 At(float x,float y)=>box.center+new Vector2(x-12,y-12)*unit;
+            void Segment(float x,float y,float u,float v,Color tint,float width=1.6f)
+            {
+                pen.strokeColor=tint;pen.lineWidth=width*unit;pen.lineCap=LineCap.Round;
+                pen.BeginPath();pen.MoveTo(At(x,y));pen.LineTo(At(u,v));pen.Stroke();
+            }
+            void Disc(float x,float y,float radius,Color tint)
+            {
+                pen.fillColor=tint;
+                pen.BeginPath();pen.Arc(At(x,y),radius*unit,Angle.Degrees(0),Angle.Degrees(360));pen.Fill();
+            }
+            void Shape(Color tint,params int[] points)
+            {
+                pen.fillColor=tint;
+                pen.BeginPath();pen.MoveTo(At(points[0],points[1]));
+                for(int i=2;i<points.Length;i+=2)pen.LineTo(At(points[i],points[i+1]));
+                pen.ClosePath();pen.Fill();
+            }
+            switch(key)
+            {
+                case "g-fruit":
+                    Color red=new Color32(222,88,66,255);
+                    Disc(8,14,7,red);Disc(15,14,7,red);
+                    pen.strokeColor=green;pen.lineWidth=2*unit;
+                    pen.BeginPath();pen.MoveTo(At(12,9));pen.QuadraticCurveTo(At(12,2),At(20,3));
+                    pen.QuadraticCurveTo(At(18,7),At(12,7));pen.Stroke();
+                    Segment(5,14,7,11,cream);
+                    break;
+                case "g-consumer_services":
+                    Shape(rust,4,10,20,10,20,21,4,21);
+                    Shape(gold,4,3,20,3,23,11,1,11);
+                    Segment(7,5,6,10,cream,2);Segment(12,5,12,10,cream,2);
+                    Segment(17,5,18,10,cream,2);Segment(6,15,18,15,cream,2);
+                    break;
+                case "g-opium":
+                    Segment(12,23,12,9,green,2);Segment(12,21,19,17,green,2);
+                    Disc(12,9,7,rust);Segment(6,3,18,3,gold);
+                    Segment(12,6,12,13,gold);Segment(8,6,8,12,gold);Segment(16,6,16,12,gold);
+                    break;
+                case "g-transportation":
+                    Shape(blue,3,5,21,5,21,17,3,17);
+                    Segment(5,9,19,9,cream);Segment(9,6,9,12,cream);Segment(15,6,15,12,cream);
+                    for(int x=6;x<=18;x+=12)
+                    {
+                        Disc(x,18,4,ink);Disc(x,18,3,gold);Disc(x,18,2,new Color32(68,50,31,255));Disc(x,18,1,cream);
+                    }
+                    break;
+                case "g-radios":
+                    Shape(rust,2,6,22,6,22,21,2,21);
+                    Disc(9,13,5,gold);Disc(9,13,3,ink);
+                    Segment(16,10,19,10,cream);Segment(16,14,19,14,cream);Segment(6,6,15,1,cream);
+                    break;
+                case "g-aeroplanes":
+                    Shape(cream,11,2,13,2,14,9,23,13,23,16,14,15,13,20,16,21,16,23,8,23,8,21,11,20,10,15,1,16,1,13,10,9);
+                    break;
+                case "g-luxury_clothes":
+                    Shape(new Color32(172,98,148,255),9,2,15,2,16,9,22,21,2,21,8,9);
+                    Segment(8,9,16,9,gold,2);Segment(6,18,18,18,gold,2);
+                    Segment(10,3,12,6,gold,2);Segment(12,6,14,3,gold,2);
+                    break;
+                case "g-fine_art":
+                    Shape(gold,2,3,22,3,22,21,2,21);
+                    Shape(blue,5,6,19,6,19,18,5,18);
+                    Disc(15,9,2,cream);Shape(green,5,18,5,15,10,10,19,18);
+                    break;
+            }
+        }
+
         internal static void Edge(VisualElement element,Color color,float width=1,float radius=2)
         {
             var s=element.style;

@@ -67,30 +67,34 @@ namespace Ledger.Player
             Frame(route,route=="radicals"?AllegianceReopen():()=>Navigate(route,selection,tab));
         }
 
-        async Task CheckInterface()
+        async Task CheckInterface(bool direct)
         {
-            foreach (var route in ExtraPages)
+            JObject population=null;
+            if(!direct)
             {
-                var view = await Task.Run(() => session.Inspect("ui/" + route));
-                ShowInterface(route, view);
+                foreach (var route in ExtraPages)
+                {
+                    var view = await Task.Run(() => session.Inspect("ui/" + route));
+                    ShowInterface(route, view);
+                    await Task.Yield();
+                    if (page.Q<Button>() == null || page.Q<Label>() == null)
+                        throw new InvalidDataException("Empty screen " + route);
+                    Debug.Log("Ledger interface checked " + route);
+                }
+                population=await Task.Run(()=>session.Inspect("population"));
+                foreach(int tab in new[]{0,1,2,3})
+                {
+                    if(tab==2) population["selectedState"]=population["states"].FirstOrDefault();
+                    else population.Remove("selectedState");
+                    Population(population,tab);
+                    Frame("population");
+                    await Task.Yield();
+                    Debug.Log("Population checked "+tab);
+                }
+                ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
+                Frame("planner");
                 await Task.Yield();
-                if (page.Q<Button>() == null || page.Q<Label>() == null)
-                    throw new InvalidDataException("Empty screen " + route);
-                Debug.Log("Ledger interface checked " + route);
             }
-            var population=await Task.Run(()=>session.Inspect("population"));
-            foreach(int tab in new[]{0,1,2,3})
-            {
-                if(tab==2) population["selectedState"]=population["states"].FirstOrDefault();
-                else population.Remove("selectedState");
-                Population(population,tab);
-                Frame("population");
-                await Task.Yield();
-                Debug.Log("Population checked "+tab);
-            }
-            ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
-            Frame("planner");
-            await Task.Yield();
             var path = Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE");
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
@@ -188,8 +192,17 @@ namespace Ledger.Player
             }
             else if(capture.StartsWith("population-"))
             {
+                population??=await Task.Run(()=>session.Inspect("population"));
                 Population(population,int.Parse(capture.Substring(11)));
                 Frame("population");
+            }
+            else if(capture=="drawer")
+            {
+                Render("markets",await Task.Run(()=>session.Inspect("markets")));
+                var id="balance:"+nation;
+                var view=await Task.Run(()=>session.Inspect("ui/drawer|"+id));
+                view["selection"]=id;
+                ShowInterface("drawer",view);
             }
             else if(ExtraPages.Contains(capture)) ShowInterface(capture,await Task.Run(()=>session.Inspect("ui/"+capture)));
             else Render(capture,await Task.Run(()=>session.Inspect(PanelSource(capture))));

@@ -333,7 +333,10 @@ namespace Ledger.Player
                     living.style.justifyContent=Justify.Center;
                     living.tooltip="Standard of living, 0 to 99, weighted by people. Food needs met "+ReportRate(group["fed"]);
                     Art(living,"ui-ic-level",15,15);
-                    ReportCopy(living," "+group["standard"]+" ("+N(group["living"])+")",12);
+                    string caption=group["standard"]+" ("+N(group["living"])+")";
+                    var standard=ReportCopy(living," "+caption,caption.Length>=18?11:12);
+                    standard.style.flexShrink=1;
+                    living.style.paddingLeft=living.style.paddingRight=5;
                     MountPortrait(portrait);
                     if(!(group["books"] is JObject books)){ReportCopy(card,"Income and spending: after the first week");continue;}
                     var income=ReportLine(card,37);income.style.justifyContent=Justify.Center;

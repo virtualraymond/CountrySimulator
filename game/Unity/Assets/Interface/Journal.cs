@@ -64,6 +64,20 @@ namespace Ledger.Player
             return strip;
         }
 
+        static VisualElement JournalMasthead(VisualElement host,string scene)
+        {
+            var banner=Row(host);
+            banner.style.flexWrap=Wrap.NoWrap;
+            banner.style.alignItems=Align.FlexEnd;
+            banner.style.minHeight=89;
+            banner.style.backgroundImage=Painting(scene,true);
+            banner.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
+            banner.style.unityBackgroundImageTintColor=new Color(.83f,.8f,.74f);
+            Edge(banner,Brass,1,3);
+            banner.style.overflow=Overflow.Hidden;
+            return banner;
+        }
+
         static void JournalCount(VisualElement row,string icon,int value,string title,string tip)
         {
             var box=new VisualElement {tooltip=tip};
@@ -71,13 +85,16 @@ namespace Ledger.Player
             box.style.alignItems=Align.Center;
             box.style.flexGrow=1;
             box.style.flexBasis=0;
-            box.style.marginRight=3;
             box.style.paddingTop=4;
-            box.style.backgroundColor=Slate;
-            box.style.borderLeftWidth=2;
-            box.style.borderLeftColor=Brass;
-            Art(box,"ui-ic-"+icon,17,17);
-            JLine(box,value+"  "+title);
+            box.style.backgroundColor=new Color(.035f,.07f,.10f,.85f);
+            box.style.borderTopWidth=1;
+            box.style.borderTopColor=Brass;
+            if(row.childCount>1){box.style.borderLeftWidth=1;box.style.borderLeftColor=Brass;}
+            var number=Row(box);
+            number.style.marginBottom=0;
+            Art(number,"ui-ic-"+icon,19,19).style.marginRight=5;
+            JLine(number,value.ToString("N0"),true).style.color=BarGold;
+            JLine(box,title).style.marginTop=0;
         }
 
         void TrailActions(VisualElement host,JToken acts)
@@ -341,6 +358,29 @@ namespace Ledger.Player
             foreach(string route in new[]{"budget","debt","markets","trade"})JournalButton(links,"Open "+route,()=>Open(route));
             JournalButton(links,"Action log",()=>Navigate("log"));
         }
+        void CrisisTrail(VisualElement host,JToken item)
+        {
+            var trail=item["trail"];
+            var links=trail?["links"] as JArray;
+            if(links==null||links.Count==0){JLine(host,"No earlier cause recorded");return;}
+            bool same=links.Count==1&&links[0]["rec"] is JObject&&(string)links[0]["label"]==(string)item["text"];
+            if(same){
+                string why=(string)links[0]["why"];
+                JLine(host,string.IsNullOrEmpty(why)?"No earlier cause recorded":"Taken on "+why);
+            }else{
+                foreach(var link in links.Reverse()){
+                    var line=Row(host);
+                    line.style.marginBottom=1;
+                    line.style.flexWrap=Wrap.NoWrap;
+                    string icon="ui-ic-"+link["icon"];
+                    Art(line,Painting(icon)!=null?icon:"ui-ic-info",16,16).style.marginRight=5;
+                    JLine(line,(string)link["label"]);
+                }
+            }
+            if(trail["also"] is JArray also&&also.Count>0)
+                JLine(host,"Also · "+string.Join(", ",also.Select(x=>(string)x["label"])));
+        }
+
         void JournalRows(VisualElement parent,JToken[] entries,int startYear,string empty,bool news=false,bool causes=false)
         {
             if(entries.Length==0){JLine(parent,empty);return;}
@@ -383,8 +423,15 @@ namespace Ledger.Player
                     button.style.alignItems=Align.Center;
                     button.style.unityTextAlign=TextAnchor.MiddleLeft;
                     button.tooltip=(kind!=null?kind+" · ":"")+date+"  "+title;
-                    var keyArt="ui-ic-"+item["icon"];
+                    var keyArt=causes?"ui-ic-broken-bank":"ui-ic-"+item["icon"];
                     Art(button,Painting(keyArt)!=null?keyArt:"ui-ic-scroll",16,16);
+                    string tone=(string)item["tone"] switch {
+                        "pos"=>"check","neg"=>"warning","warn"=>"timer","info"=>"info","fame"=>"laurel",_=>null};
+                    var headline=Row(details);
+                    headline.style.marginBottom=1;
+                    headline.style.flexWrap=Wrap.NoWrap;
+                    if(tone!=null&&Painting("ui-ic-"+tone)!=null)
+                        Art(news?button:headline,"ui-ic-"+tone,15,15).style.marginLeft=3;
                     var label=JLine(button,title);
                     label.style.flexGrow=1;
                     label.style.flexBasis=0;
@@ -392,11 +439,12 @@ namespace Ledger.Player
                     string stamp=week.HasValue?"wk "+(week.Value%52+1)+(news?"":" ’"+((startYear+week.Value/52)%100).ToString("D2")):date;
                     JLine(button,stamp).style.flexShrink=0;
                     body.Add(details);
-                    var text=JLine(details,title);
+                    var text=JLine(headline,title);
                     text.style.color=(string)item["tone"] switch{
                         "neg"=>(Color)new Color32(255,127,108,255),"pos"=>(Color)new Color32(144,214,114,255),
                         "warn"=>(Color)new Color32(215,182,100,255),_=>Paper};
-                    if(item["trail"]!=null)Trail(details,item["trail"]);
+                    if(causes)CrisisTrail(details,item);
+                    else if(item["trail"]!=null)Trail(details,item["trail"]);
                     var line=Row(details);
                     JLine(line,(kind!=null?kind+"    ·    ":"")+date,true);
                     if(item["ref"]?.Type==JTokenType.String)JournalButton(line,"Why?",()=>Navigate("drawer",(string)item["ref"]));
@@ -422,7 +470,7 @@ namespace Ledger.Player
                 }
                 JournalStrip(panel,"ui-nav-gazette",year+"    "+((string)paper["crisisName"]??"the year in review"),
                     paper["crisisName"]?.Type==JTokenType.String?"The continent-wide crisis of the year, named after the first nation to panic.":"News of your nation and its rivals, from the year’s records.");
-                var stats=Row(panel);
+                var stats=JournalMasthead(panel,"bn-port");
                 JournalCount(stats,"scroll",paper["sections"].Sum(s=>s["items"].Count()),"items","Items printed this year");
                 int crises=paper["crises"].Count();
                 JournalCount(stats,crises>0?"warning":"check",crises,"crises","Panics, bank failures and defaults this year");
@@ -476,9 +524,8 @@ namespace Ledger.Player
                     ["ref"]=a["journalIndex"]==null?null:"alert:"+a["journalIndex"]}).ToArray();
             var entries=records.Concat(notes).OrderByDescending(x=>(long)x["order"]).Take(200).ToArray();
             int noteCount=entries.Count(x=>(string)x["src"]=="alert");
-            JLine(panel,"Ledger log",true);
-            JournalStrip(panel,"ui-nav-log",entries.Length+" entries shown","Decisions are the last 200 of their kind. Notes are the alerts seen this session.");
-            var counts=Row(panel);
+            JournalStrip(panel,"ui-nav-log","Ledger log · "+entries.Length+" entries shown","Decisions are the last 200 of their kind. Notes are the alerts seen this session.");
+            var counts=JournalMasthead(panel,"bn-parliament");
             JournalCount(counts,"scroll",entries.Length-noteCount,"decisions","Decisions recorded, newest first");
             JournalCount(counts,"alert",noteCount,"notes","Alerts seen this session");
             var chips=Row(panel);

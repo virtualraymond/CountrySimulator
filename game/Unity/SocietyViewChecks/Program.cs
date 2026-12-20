@@ -25,6 +25,13 @@ while ((line = Console.ReadLine()) != null)
     {
         var view = new JObject();
         views.Read(w, n, panel, view);
+        if (panel != null)
+        {
+            string route = panel.StartsWith("ui/") ? panel : "ui/" + panel;
+            var clicked = new JObject();
+            views.Read(w, n, route + "|", clicked);
+            if (!JToken.DeepEquals(view, clicked)) throw new Exception("Sidebar navigation mismatch " + route);
+        }
         result.Add(view);
     }
     if (w.Capture().Serialize() != before) throw new Exception("Inspection modified campaign state");

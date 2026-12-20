@@ -629,6 +629,10 @@ namespace Ledger.Player
                         roomBar.style.width=Length.Percent(credit>0?Mathf.Clamp01((float)(left/credit))*100:0);
                         roomBar.style.height=5;roomBar.style.backgroundColor=BarGold;
                         track.tooltip="Credit limit less outstanding bonds. The bar shows the share still available.";
+                    }else{
+                        var remaining=Item("Remaining Credit","",null,0,tip:"Credit limit less the principal. Not available until the credit limit is known.");
+                        Art(remaining,"ui-ic-lock",14,14);
+                        ReportCopy(remaining," Not yet",13).style.color=MutedInk;
                     }
                     ReportLink(body,"Issue or repay bonds",()=>panel.ScrollTo(creditPanel.Q<VisualElement>("debt-issue")??creditPanel));
                 }else{

@@ -189,16 +189,22 @@ namespace Ledger.Player
                         throw new InvalidOperationException("Atlas did not return to desk");
                     Debug.Log("Desktop atlas returned to desk");
                 }
-                foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
+                bool direct=Environment.GetEnvironmentVariable("LEDGER_UI_DIRECT")=="1" &&
+                    !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE"));
+                if(!direct)
                 {
-                    Debug.Log("Checking panel " + panel);
-                    Render(panel, await Task.Run(() => next.Inspect(panel)));
-                    await Task.Yield();
+                    foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
+                    {
+                        Debug.Log("Checking panel " + panel);
+                        Render(panel, await Task.Run(() => next.Inspect(panel)));
+                        await Task.Yield();
+                    }
                 }
-                await CheckInterface();
+                await CheckInterface(direct);
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
                     await CheckInteractions();
-                string output=Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??temp;
+                string output=Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??
+                    (direct?Path.GetDirectoryName(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE")):temp);
                 Directory.CreateDirectory(output);
                 var snapshot = await Task.Run(next.Snapshot);
                 File.WriteAllText(Path.Combine(output, "LedgerOpening.json"), snapshot.Serialize());
@@ -211,6 +217,7 @@ namespace Ledger.Player
                     if (Environment.GetCommandLineArgs().Contains("-ledgerSettlementCheck"))
                     {
                         await Task.Run(() => next.Advance(false));
+                        ReceiveAlerts(false);
                         var weekly = await Task.Run(next.Snapshot);
                         File.WriteAllText(Path.Combine(output, "LedgerWeekly.json"), weekly.Serialize());
                         Debug.Log("Desktop weekly settlement checked");

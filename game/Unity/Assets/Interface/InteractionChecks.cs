@@ -45,7 +45,7 @@ namespace Ledger.Player
                 Debug.Log("Interaction checked "+name);
                 passed++;
             }
-            ScrollView Body()=>page.Query<ScrollView>().ToList().First(x=>x!=outline && !outline.Contains(x));
+            ScrollView Body()=>page.Q("explain-drawer")?.Q<ScrollView>()??page.Query<ScrollView>().ToList().First(x=>x!=outline && !outline.Contains(x));
             string Copy()=>string.Join("\n",Body().Query<TextElement>().ToList()
                 .Where(x=>!string.IsNullOrWhiteSpace(x.text)).Select(x=>x.text));
             Button Named(string label)=>Body().Query<Button>().ToList().FirstOrDefault(x=>

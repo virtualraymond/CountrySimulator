@@ -783,7 +783,7 @@ namespace Ledger.Player
             void RailSavings(VisualElement target)
             {
                 Text(target,"Annual freight savings on busy roads at current prices and traffic. Construction and operating costs are excluded.",13);
-                foreach(string tech in data["railwayResearch"].Values<string>())
+                foreach(string tech in data["railwayResearch"]?.Values<string>()??Array.Empty<string>())
                 {
                     var requirement=Row(target);
                     CampaignScreen.Art(requirement,"ui-ic-lock",17,17);

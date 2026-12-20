@@ -21,6 +21,9 @@ namespace Ledger.Player
             var allegiance=model["allegiance"];
             var current=data["current"];
             var head=data["groups"].ElementAtOrDefault((int?)model["head"]??0);
+            string portraitKey=(int?)model["ruler"]?["serial"]>1?"pt-"+head?["id"]:"ru-"+nation;
+            bool hasPortrait=paintings?[portraitKey]!=null;
+            if(!hasPortrait)portraitKey="ig-"+head?["id"];
             int gov=(int?)model["governance"]??0;
             string role=gov switch{1=>"Monarch",2=>"President",3=>"Prime Minister",_=>"Head of state"};
             string form=gov switch{1=>"Monarchy",2=>"Presidential Republic",3=>"Parliamentary Republic",_=>"Government"};
@@ -138,16 +141,17 @@ namespace Ledger.Player
                 var government=Box(line,form);
                 Legitimacy(government);
                 var portrait=ReportLine(government,240);
-                string art=(int?)model["ruler"]?["serial"]>1?"pt-"+head?["id"]:"ru-"+nation;
                 portrait.style.backgroundImage=Painting(paintings?["bn-parliament"]!=null?"bn-parliament":"bg-politics",true);
                 portrait.style.overflow=Overflow.Hidden;
                 portrait.style.alignItems=Align.FlexEnd;
-                var face=new Image{image=Painting(paintings?[art]!=null?art:"ui-ic-crown",true),
+                var face=new Image{image=Painting(portraitKey,true),
                     scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
                 portrait.Add(face);
                 face.style.position=Position.Absolute;
-                face.style.left=Length.Percent(-12);face.style.bottom=0;
-                face.style.width=Length.Percent(96);face.style.height=Length.Percent(100);
+                face.style.left=Length.Percent(hasPortrait?-12:3);
+                face.style.bottom=Length.Percent(hasPortrait?0:21);
+                face.style.width=Length.Percent(hasPortrait?96:34);
+                face.style.height=Length.Percent(hasPortrait?100:58);
                 portrait.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
                 portrait.style.justifyContent=Justify.FlexEnd;
                 var plaque=new VisualElement();portrait.Add(plaque);
@@ -392,6 +396,23 @@ namespace Ledger.Player
                     }
                 }
             }
+            void CurrentRequirements(VisualElement host,JToken step)
+            {
+                // Current and running laws have no blocker list, even when research is missing.
+                if((bool?)step["needsTech"]!=true)return;
+                string id=(string)step["id"];
+                if(id=="internal_security.guaranteed_liberties"){
+                    ReportCopy(host,"Right of Assembly or Protected Speech",12).style.color=BarGold;
+                    return;
+                }
+                if(!(setup.Tables.Find("laws",id)?["needs"] is JArray needs))return;
+                foreach(string tech in needs.Values<string>()){
+                    string name=(string)setup.Tables.Find("techs",tech)?["name"]??tech;
+                    var requirement=ReportCopy(host,"Research · "+name,12);
+                    requirement.style.color=BarGold;
+                    BarAction(requirement,"Open "+name,()=>Open("research",tech));
+                }
+            }
             void VotingBoard()
             {
                 ReportStrip(body,"Interest Groups   ·   ▲ For     ▼ Against     · Indifferent","ui-ic-scales");
@@ -430,6 +451,7 @@ namespace Ledger.Player
                             mark.style.color=stance>0?BarGreen:stance<0?BarRed:MutedInk;
                             dot.tooltip=g["name"]+" · "+(stance switch{2=>"Strongly for",1=>"For",-1=>"Against",-2=>"Strongly against",_=>"Indifferent"});
                         }
+                        if(active||running)CurrentRequirements(card,step);
                         if(active||running)ReportCopy(card,active?"In force":"Enactment running",13,true).style.color=BarGold;
                         else if(step["blocked"].HasValues)ReportCopy(card,string.Join(" ",step["blocked"].Values<string>()),12);
                         else Link(card,"Enact",()=>Review(group,step));
@@ -546,6 +568,7 @@ namespace Ledger.Player
                     Art(row,LawIcon(step),61,61).style.marginRight=8;
                     var label=new VisualElement();row.Add(label);label.style.flexGrow=1;label.style.minWidth=0;
                     ReportCopy(label,(string)step["name"],17,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+                    if(active||running)CurrentRequirements(label,step);
                     if(active||running)ReportCopy(label,active?"In force":"Enactment running",14,true).style.unityTextAlign=TextAnchor.MiddleLeft;
                     else if(step["blocked"].HasValues){
                         ReportCopy(label,string.Join(" ",step["blocked"].Values<string>()),13).style.unityTextAlign=TextAnchor.MiddleLeft;
@@ -649,22 +672,41 @@ namespace Ledger.Player
                 var election=ReportLine(parent,42);election.style.justifyContent=Justify.Center;
                 int due=(int)data["election"];
                 ReportCopy(election,due<0?((int?)model["franchise"]>0?"Campaign begins at month end":"Autocracy · No elections"):
-                    ((int?)model["campaigning"]>0?"Campaign underway":"Next election")+$" · {Math.Max(0,due-week)} weeks to vote   ·   Confidence {ReportRate(model["confidence"])}",14,true);
+                    ((int?)model["campaigning"]>0?"Campaign underway":"Next election")+$" · {Math.Max(0,due-week)} weeks to vote",14,true);
                 if(draft==null)Link(election,"Reform Government",()=>Choose(incumbent));
+                string Members(int mask)=>string.Join(", ",data["groups"].Where((x,i)=>(mask&(1<<i))!=0).Select(x=>(string)x["name"]));
                 if(proposal!=null&&proposal["detail"] is JObject detail){
-                    var lv=detail["level"];
                     var ruler=model["ruler"];
                     bool changed=(int?)model["head"]!=(int?)detail["head"];
                     string office=changed?"Proposed "+role:role+" #"+ruler?["serial"];
                     string identity=!changed&&ruler is JObject?$" · {((string)ruler["ideology"])?.Replace('_',' ')} · {Math.Max(0,week-((int?)ruler["since"]??week))} weeks in office":"";
                     ReportCopy(parent,office+" · "+data["groups"].ElementAtOrDefault((int?)detail["head"]??0)?["name"]+identity,14,true);
-                    ReportStrip(parent,(draft!=null?"Proposed legitimacy   ":"Legitimacy   ")+proposal["score"]+"/100   ·   "+lv["name"],"ui-ic-scales");
-                    ReportCopy(parent,(string)proposal["names"],14,true);
-                    string law=(int)lv["threshold"]==0?"Movement required for laws":"Enactment speed "+ReportRate(lv["speed"]);
-                    string movement=(double?)lv["radicals"]>0?" · Movement radicals +"+ReportRate(lv["radicals"]):(double?)lv["loyalists"]>0?" · Movement loyalists +"+ReportRate(lv["loyalists"]):"";
-                    ReportCopy(parent,law+" · Opposition approval "+lv["opposition"]+movement);
-                    double gain=(double?)detail["gain"]??0;
-                    ReportCopy(parent,gain==0?"No monthly loyalty change":$"{Math.Abs(gain):P2} of members toward {(gain>0?"loyalty":"radicalism")} monthly");
+                    var parts=(JObject)proposal["parts"];
+                    if((int?)model["franchise"]>0){
+                        string shift=ReportRate(Math.Abs((double?)parts["confidence"]??0)/100);
+                        ReportCopy(parent,$"Electoral confidence {ReportRate(model["confidence"]??new JValue(1))} · Voting power −{shift} · Wealth strength +{shift}");
+                    }
+                    bool comparing=draft!=null&&draft!=incumbent;
+                    string score=comparing?$"{current["score"]} → {proposal["score"]}":proposal["score"].ToString();
+                    ReportStrip(parent,"Legitimacy   "+score+"/100   ·   "+proposal["names"],"ui-ic-scales");
+                    void Effects(JToken entry,string label){
+                        var lv=entry["level"];
+                        string law=(int)lv["threshold"]==0?"Movement required for laws":"Enactment speed "+ReportRate(lv["speed"]);
+                        string movement=(double?)lv["radicals"]>0?" · Movement radicals +"+ReportRate(lv["radicals"]):(double?)lv["loyalists"]>0?" · Movement loyalists +"+ReportRate(lv["loyalists"]):"";
+                        ReportCopy(parent,label+lv["name"]+" · "+law+" · Opposition approval "+lv["opposition"]+movement);
+                        double gain=(double?)entry["gain"]??0;
+                        ReportCopy(parent,gain==0?"No monthly loyalty change":$"{Math.Abs(gain):P2} of members toward {(gain>0?"loyalty":"radicalism")} monthly");
+                    }
+                    if(comparing)Effects(current["detail"],"Current · ");
+                    Effects(detail,comparing?"Proposed · ":"");
+                    string Part(string key)=>key switch{
+                        "head"=>$"Head of state · {data["groups"].ElementAtOrDefault((int?)detail["head"]??0)?["name"]} (up to +{detail["bonus"]})",
+                        "size"=>"Cabinet size","confidence"=>"Electoral confidence","incoherence"=>"Ideological incompatibility",
+                        "imposition"=>"Imposed law fulfilled","clout"=>"Government clout","votes"=>"Votes","taxes"=>"Taxes",_=>key};
+                    var losses=parts.Properties().Where(x=>(double)x.Value<0).OrderBy(x=>(double)x.Value);
+                    if(losses.Any())ReportCopy(parent,string.Join(" · ",losses.Select(x=>$"{Part(x.Name)} {(double)x.Value:0.##}"))).style.color=BarRed;
+                    double total=(double)detail["total"];
+                    if(total<0||total>100)ReportCopy(parent,$"Total {total:0.##}. "+(total<0?"Legitimacy cannot fall below 0.":"Legitimacy is capped at 100."));
                     if(detail["next"] is JObject next)ReportCopy(parent,$"{(int)next["threshold"]-Math.Min(0,Math.Floor((double)detail["total"]+.5))-(int)proposal["score"]} more points to {next["name"]}");
                     var fold=new VisualElement();
                     Link(parent,$"Legitimacy breakdown   ·   {(double)detail["total"]:+0.##;-0.##;0} → {proposal["score"]}",()=>{
@@ -672,15 +714,25 @@ namespace Ledger.Player
                     });
                     parent.Add(fold);fold.style.display=DisplayStyle.None;
                     ReportCopy(fold,$"Government clout {ReportRate(detail["power"])}   ·   Votes {ReportRate(detail["votes"])}   ·   Cabinet size {detail["entities"].Count()} of {detail["allowed"]}");
-                    foreach(var part in ((JObject)proposal["parts"]).Properties()){
-                        string name=part.Name switch{"head"=>"Head of state","size"=>"Cabinet size","confidence"=>"Electoral confidence","incoherence"=>"Ideological incompatibility","imposition"=>"Imposed law fulfilled",_=>part.Name};
-                        ReportCopy(fold,$"{name}   {(double)part.Value:+0.##;-0.##;0}");
-                    }
+                    foreach(var part in parts.Properties())ReportCopy(fold,$"{Part(part.Name)}   {(double)part.Value:+0.##;-0.##;0}");
+                    foreach(var extra in detail["entities"].Skip((int)detail["allowed"]))ReportCopy(fold,"−20 · "+Members((int)extra));
                     foreach(var conflict in detail["conflicts"]){
                         ReportCopy(fold,$"{conflict["law"]}  −{(double)conflict["points"]:0.##} · Stance gap × {conflict["weight"]} law weight × 2.5 × {(double)conflict["mult"]:0.##}");
                         ReportCopy(fold,string.Join(" · ",conflict["positions"].Select(x=>$"{data["groups"][(int)x[0]]["name"]} {(double)x[1]:+0.##;-0.##;0}")));
                     }
-                }else ReportCopy(parent,"Choose an eligible coalition before confirming.",15,true);
+                    var guide=new VisualElement();
+                    Link(parent,"What changes with legitimacy?",()=>guide.style.display=guide.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None);
+                    parent.Add(guide);guide.style.display=DisplayStyle.None;
+                    ReportCopy(guide,"Your laws set the weight of clout, election results and the ruler’s support. High taxes, extra parties and disagreement can lower legitimacy.");
+                    ReportCopy(guide,"Each point below 50 moves 0.06% of interest group members toward radicalism each month. Each point above 74 moves 0.05% toward loyalty.");
+                    var rules=new[]{"Laws need a supporting movement","Laws progress 25% slower","No monthly loyalty change","Movements generate 25% more loyalists","Laws progress 25% faster"};
+                    var levels=model["levels"].ToList();
+                    for(int i=0;i<levels.Count&&i<rules.Length;i++){
+                        int lo=(int)levels[i]["threshold"],hi=i+1<levels.Count?(int)levels[i+1]["threshold"]-1:100;
+                        var label=ReportCopy(guide,$"{lo}–{hi}   {levels[i]["name"]} · {rules[i]}");
+                        if((int)proposal["score"]>=lo&&(int)proposal["score"]<=hi)label.style.color=BarGold;
+                    }
+                }else ReportCopy(parent,"Add a party or independent from the opposition.",15,true);
                 var links=ReportLine(parent,41);links.style.justifyContent=Justify.Center;
                 Link(links,"Review taxes",()=>Open("budget"));
                 Link(links,"Movements",()=>Draw("movements"));
@@ -693,8 +745,10 @@ namespace Ledger.Player
                     button.tooltip=option["names"]+" · Share of population exposed to radicalisation";
                     ReportTab(button,draft==mask);
                 }
+                int removed=incumbent&~draft.Value;
                 ReportCopy(parent,free>0?$"One free reform · {free} weeks left":
-                    "Removing a group pushes 25% of its supporters toward radicalism."+(proposal?["cost"]!=null?$" About {(double)proposal["cost"]:P2} of the population at risk.":""));
+                    removed!=0&&proposal?["cost"]!=null?$"Removing {Members(removed)} pushes 25% of their supporters toward radicalism (about {(double)proposal["cost"]:P2} of the population).":
+                    "Removing a group pushes 25% of its supporters toward radicalism.");
                 var actions=ReportLine(parent,45);actions.style.justifyContent=Justify.Center;
                 Link(actions,"Cancel",()=>Choose(null));Link(actions,"Reset",()=>Choose(incumbent));
                 bool warn=(int?)proposal?["score"]<25;
@@ -732,8 +786,7 @@ namespace Ledger.Player
                     summary.style.backgroundImage=Painting("bn-parliament",true);
                     summary.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
                     summary.style.unityBackgroundImageTintColor=new Color(.44f,.44f,.44f);
-                    string ruler=(int?)model["ruler"]?["serial"]>1?"pt-"+head?["id"]:"ru-"+nation;
-                    var portrait=Art(summary,paintings?[ruler]!=null?ruler:"ui-ic-crown",119,119);
+                    var portrait=Art(summary,portraitKey,110,110);
                     portrait.style.marginLeft=10;portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,2,60);
                     var identity=new VisualElement();summary.Add(identity);identity.style.flexGrow=1;
                     string countryName=(string)country["name"];
@@ -744,7 +797,8 @@ namespace Ledger.Player
                     ReportCopy(identity,"Ruler’s group   "+head?["name"],14);
                     var rating=new VisualElement();summary.Add(rating);rating.style.width=Length.Percent(42);
                     Legitimacy(rating);
-                    double power=groups.Where(x=>(string)x["role"]=="Government"||(string)x["role"]=="Ruling").Sum(x=>(double)x["clout"]);
+                    int previewMask=draft??(int)current["mask"];
+                    double power=data["groups"].Where((x,i)=>(previewMask&(1<<i))!=0).Sum(x=>(double)x["clout"]);
                     ReportCopy(rating,$"Government clout   {power:P0}",14,true);
                     SocietyBand(rating,power,BarGold);
                     double inhabitants=Math.Max(1e-8,(double)allegiance["total"]["people"]);
