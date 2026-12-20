@@ -315,6 +315,9 @@ namespace Ledger.Player
                 state=route=="state"?keyboardState:null};
             page.Clear();
             var root=actions=new VisualElement();
+            // Step locks input on this ancestor. Keep Unity's disabled tint off the
+            // whole HUD while preserving disabled styling on individual controls.
+            root.style.opacity=1f;
             root.style.width=Length.Percent(100);
             root.style.flexGrow=1;
             root.style.minHeight=0;

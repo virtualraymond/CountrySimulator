@@ -112,6 +112,32 @@ namespace Ledger.Player
             ReceiveAlerts(true);
             Desk();
             if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1") return;
+            if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_HUD_CHECK")=="1")
+            {
+                var control=new VisualElement();
+                page.Add(control);
+                control.SetEnabled(false);
+                var deadline=Time.realtimeSinceStartupAsDouble+120;
+                SetGear(2);
+                int frames=0;
+                while(Time.realtimeSinceStartupAsDouble<deadline && frames<8)
+                {
+                    await Task.Yield();
+                    if(!autoPlaying || actions.enabledSelf) continue;
+                    if(actions.resolvedStyle.opacity<.999f || page.Q("earth-surface")==null)
+                        throw new InvalidOperationException("HUD faded or lost Earth during playback");
+                    frames++;
+                }
+                Debug.Log($"Earth overlay speed III locked frames={frames} default={control.resolvedStyle.opacity} HUD={actions.resolvedStyle.opacity}");
+                control.RemoveFromHierarchy();
+                RequestPause();
+                while(busy && Time.realtimeSinceStartupAsDouble<deadline) await Task.Yield();
+                if(frames<8 || busy || speed!=0 || !actions.enabledSelf)
+                    throw new InvalidOperationException("HUD playback or pause failed");
+                Debug.Log("Earth overlay pause restored input");
+                Application.Quit(0);
+                return;
+            }
             if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_EARTH_MONTHS")=="2")
             {
                 await CheckEarthMonths();
