@@ -61,7 +61,9 @@ namespace Ledger.Simulation
         {
             if (id == null || !tables.Has("methods")) return -1;
             var alias = tables.Find("methodsteps", id);
-            return tables["methods"].IndexOf(Scalar.Text(alias?["group"]) == "alias" ? Scalar.Text(alias["parts"][0]) : id.Split('+')[0]);
+            int separator=id.IndexOf('+');
+            return tables["methods"].IndexOf(Scalar.Text(alias?["group"])=="alias" ?
+                Scalar.Text(alias["parts"][0]) : separator<0 ? id : id.Substring(0,separator));
         }
         public static void Weekly(NativeWorld w, JArray reasons, JObject scratch)
         {
@@ -72,7 +74,7 @@ namespace Ledger.Simulation
         {
             if (w.State["research"] is JObject) new NativeResearch(w, reasons, scratch).Month();
         }
-        void Sources(bool monthly)
+        void Sources(bool monthly,List<Experience.Plant> plants=null)
         {
             var countries=new Innovation.Nation[nn];
             int weeks=Math.Min(date.WeekOfMonth+1,Math.Max(0,Week-(Scalar.OptionalInteger(r["statWeek"])??-1)));
@@ -96,6 +98,14 @@ namespace Ledger.Simulation
             foreach(var bd in state["buildings"])
             {
                 string type=BuildingMetrics.KindOf(bd);
+                if (monthly)
+                {
+                    int index=tables["buildings"].IndexOf(type);
+                    if(index<0)continue;
+                    string method=Scalar.Text(bd["method"]);
+                    plants.Add(new Experience.Plant { State=BuildingMetrics.StateOf(bd),Type=index,Method=Method(method),
+                        Size=Scalar.Real(bd["capacity"]),Powered=method?.Contains("steam")==true });
+                }
                 if((type!="university" && type!="research_laboratory") || tables.Find("buildings",type)==null)continue;
                 int n=owners[BuildingMetrics.StateOf(bd)];
                 if((uint)n>=(uint)nn)continue;
@@ -135,16 +145,8 @@ namespace Ledger.Simulation
                 rules.Literacy(ns,w.Column(h["cash"]).Length/ns,D("lit"),heads,group,initial);
             }
             var plants=new List<Experience.Plant>(((JArray)state["buildings"]).Count);
-            foreach(var bd in state["buildings"])
-            {
-                int type=tables["buildings"].IndexOf(BuildingMetrics.KindOf(bd));
-                if(type<0)continue;
-                string method=Scalar.Text(bd["method"]);
-                plants.Add(new Experience.Plant { State=BuildingMetrics.StateOf(bd),Type=type,Method=Method(method),
-                    Size=Scalar.Real(bd["capacity"]),Powered=method?.Contains("steam")==true });
-            }
             var loans=state["fin"] is JObject && state["banks"]?["loans"] is JObject marker?w.Column<double>(marker):null;
-            Sources(true);
+            Sources(true,plants);
             rules.Update(ns,nn,owners,known,loans,principles,plants,D("exp"));
         }
         void ReviewCosts(int credit)
