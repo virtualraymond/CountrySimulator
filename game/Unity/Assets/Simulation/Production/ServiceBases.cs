@@ -8,7 +8,10 @@ namespace Ledger.Simulation
     // Opening production stage (core/services.js initBases). The caller owns the week-zero gate.
     public static class ServiceBases
     {
-        public static void Initialize(JObject state, GameTables tables)
+        static Array Read(NativeWorld native, JObject marker) =>
+            native == null ? SaveArrays.Decode(marker) : native.Column(marker);
+
+        public static void Initialize(JObject state, GameTables tables, NativeWorld native = null)
         {
             var rows = tables.Has("services") ? tables.Rows("services").ToArray()
                 : tables.Rows("goods").Where((_, g) => MarketOrder.ServiceSlot(tables, g)).ToArray();
@@ -17,11 +20,11 @@ namespace Ledger.Simulation
 
             var sv = (JObject)state["services"];
             int states = (int)state["dims"]["nStates"];
-            var basis = (double[])SaveArrays.Decode((JObject)sv["base"]);
-            var price = (double[])SaveArrays.Decode((JObject)sv["price"]);
-            var last = (double[])SaveArrays.Decode((JObject)sv["lastPrice"]);
-            var band = (sbyte[])SaveArrays.Decode((JObject)sv["band"]);
-            var expected = sv["pe"] is JObject pe ? (double[])SaveArrays.Decode(pe) : null;
+            var basis = (double[])Read(native, (JObject)sv["base"]);
+            var price = (double[])Read(native, (JObject)sv["price"]);
+            var last = (double[])Read(native, (JObject)sv["lastPrice"]);
+            var band = (sbyte[])Read(native, (JObject)sv["band"]);
+            var expected = sv["pe"] is JObject pe ? (double[])Read(native, pe) : null;
             bool frozen = (bool?)sv["frozen"] ?? false;
             double[] wages = null;
             int professions = tables.Has("professions") ? Math.Max(1, tables["professions"].Count) : 1;
@@ -33,8 +36,8 @@ namespace Ledger.Simulation
                 if (!NeedsBase(rows[k])) continue;
                 bool construction = (string)rows[k]["id"] == "construction";
                 double[] costs = null;
-                if (construction) costs = ConstructionBases(state, tables, states, k);
-                else wages ??= (double[])SaveArrays.Decode((JObject)state["labour"]["wage"]);
+                if (construction) costs = ConstructionBases(state, tables, states, k, native);
+                else wages ??= (double[])Read(native, (JObject)state["labour"]["wage"]);
                 for (int s = 0; s < states; s++)
                 {
                     int i = s * rows.Length + k;
@@ -47,6 +50,7 @@ namespace Ledger.Simulation
                     if (construction && expected != null) expected[i] = basis[i];
                 }
             }
+            if (native != null) return;
             sv["base"] = SaveArrays.Encode("Float64Array", basis);
             sv["price"] = SaveArrays.Encode("Float64Array", price);
             sv["lastPrice"] = SaveArrays.Encode("Float64Array", last);
@@ -68,7 +72,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static double[] ConstructionBases(JObject state, GameTables tables, int states, int service)
+        static double[] ConstructionBases(JObject state, GameTables tables, int states, int service, NativeWorld native)
         {
             var recipes = new Recipes(tables);
             var bills = new Bill[states];
@@ -97,7 +101,7 @@ namespace Ledger.Simulation
                     if (good >= 0) fallback.Add((good, (double)input["qty"] / (double)point["qty"]));
                 }
 
-            var prices = state["markets"]["base"] is JObject data ? (double[])SaveArrays.Decode(data) : null;
+            var prices = state["markets"]["base"] is JObject data ? (double[])Read(native, data) : null;
             var costs = new double[states];
             for (int s = 0; s < states; s++)
             {
