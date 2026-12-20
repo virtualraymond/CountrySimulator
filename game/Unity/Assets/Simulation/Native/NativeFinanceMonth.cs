@@ -21,7 +21,7 @@ namespace Ledger.Simulation
                 for (int i=0;i<((JArray)S["buildings"]).Count;i++) if (Home(1,i)==n) yield return (1,i);
                 for (int i=0;i<((JArray)S["sites"]).Count;i++) if (Home(6,i)==n) yield return (6,i);
             }
-            JObject Inputs(int n)
+            BankMonth.Bank Inputs(int n)
             {
                 double extra=0,speed=1;
                 if (S["politics"] is JObject p)
@@ -29,18 +29,20 @@ namespace Ledger.Simulation
                     extra=D(p["confAdd"])[n];
                     speed=new[]{.75,.75,1,1.25}[I(p["law"],n*21+10)];
                 }
-                var row=JObject.FromObject(new {
-                    capital=Bank("capital")[n],deposits=Bank("deposits")[n],conf=Bank("conf")[n],panic=I(B["panic"],n)==1,
-                    loans=Bank("loans")[n],foreign=Bank("foreign")[n],bonds=Bank("bondsHeld")[n],foreignBonds=Bank("foreignBonds")[n],
-                    phase=I(B["phase"],n),strain=I(B["strainUntil"],n),noFail=I(B["noFailUntil"],n),panicWeek=I(Crisis["panicWeek"],n),
-                    par=Par(n),clearing=Tech(n,"T-34"),avg=N["avgSet"]!=null && I(N["avgSet"],n)!=0?(double?)D(N["outAvg"])[n]:null,
-                    extra,speed,oldLend=Bank("loansRing")[n*13+1],oldConf=Bank("confRing")[n*4+1],lastConf=Bank("confRing")[n*4+3],
-                    loss=Bank("lossRing").Skip(n*12).Take(12),profit=Bank("profitRing").Skip(n*36).Take(36)
-                });
+                var row=new BankMonth.Bank {
+                    Capital=Bank("capital")[n],Deposits=Bank("deposits")[n],Conf=Bank("conf")[n],Panic=I(B["panic"],n)==1,
+                    Loans=Bank("loans")[n],Foreign=Bank("foreign")[n],Bonds=Bank("bondsHeld")[n],ForeignBonds=Bank("foreignBonds")[n],
+                    Phase=I(B["phase"],n),Strain=I(B["strainUntil"],n),NoFail=I(B["noFailUntil"],n),PanicWeek=I(Crisis["panicWeek"],n),
+                    Par=Par(n),Clearing=Tech(n,"T-34"),Average=N["avgSet"]!=null && I(N["avgSet"],n)!=0?(double?)D(N["outAvg"])[n]:null,
+                    Extra=extra,Speed=speed,OldLend=Bank("loansRing")[n*13+1],OldConf=Bank("confRing")[n*4+1],LastConf=Bank("confRing")[n*4+3],
+                    Profit=Bank("profitRing"),ProfitStart=n*36
+                };
+                var losses=Bank("lossRing");
+                for(int i=n*12;i<n*12+12;i++)row.Loss+=losses[i];
                 if (Bank("capital")[n]<0 && Week>=I(B["noFailUntil"],n))
                 {
-                    row["bailout"]=S["central"]?["card"] is JObject cards && I(cards,n)==2;
-                    row["cash"]=new JArray(Holders(n).Select(h=>new JArray(h.type==3?1:h.type==4?2:0,Cash(h.type,h.id))));
+                    row.Bailout=S["central"]?["card"] is JObject cards && I(cards,n)==2;
+                    row.Holders=Holders(n).Select(h=>(h.type==3?1:h.type==4?2:0,Cash(h.type,h.id))).ToArray();
                 }
                 return row;
             }
@@ -58,76 +60,84 @@ namespace Ledger.Simulation
             }
             void Month()
             {
-                var loans=new JArray();
-                foreach (JObject l in Loans)
-                    if (Scalar.Integer(l["cur"])!=Scalar.Integer(l["bank"]) && Scalar.Integer(l["bType"])!=8)
-                        loans.Add(new JArray(l["cur"],l["bank"],l["principal"],l["arrears"]));
-                var bonds=new JArray();
-                foreach (JObject b in C["bonds"])
-                    if (Scalar.Integer(b["issuer"])!=Scalar.Integer(b["holder"]) && Scalar.Text(b["holderType"])!="owners")
-                        bonds.Add(new JArray(b["issuer"],b["holder"],b["face"]));
-                var result=BankMonth.Run(new JObject {
-                    ["week"]=Week,["last"]=Crisis["lastWeek"],["rows"]=new JArray(Enumerable.Range(0,Count).Select(Inputs)),
-                    ["loans"]=loans,["bonds"]=bonds
-                },null);
+                // Only a panic needs a scan of foreign claims. The kernel runs
+                // before balances change, with loans ordered ahead of bonds.
+                IEnumerable<(int,int,double)> Claims()
+                {
+                    foreach(JObject l in Loans)
+                    {
+                        int debtor=Scalar.Integer(l["cur"]),lender=Scalar.Integer(l["bank"]);
+                        if(debtor!=lender && Scalar.Integer(l["bType"])!=8)
+                            yield return (debtor,lender,Scalar.Real(l["principal"])+Scalar.Real(l["arrears"]));
+                    }
+                    foreach(JObject b in C["bonds"])
+                    {
+                        int issuer=Scalar.Integer(b["issuer"]),holder=Scalar.Integer(b["holder"]);
+                        if(issuer!=holder && Scalar.Text(b["holderType"])!="owners")
+                            yield return (issuer,holder,Scalar.Real(b["face"]));
+                    }
+                }
+                var banks=new BankMonth.Bank[Count];
+                for(int n=0;n<banks.Length;n++)banks[n]=Inputs(n);
+                var result=BankMonth.Calculate(Week,Scalar.OptionalInteger(Crisis["lastWeek"])??Week,banks,Claims());
                 for (int n=0;n<Count;n++)
                 {
-                    var row=result["rows"][n];
-                    Post(n,4,3,n,Scalar.Real(row["dividend"]));
-                    Bank("loss12")[n]=Scalar.Real(row["loss"]);
-                    Bank("confTarget")[n]=Scalar.Real(row["target"]);
-                    Bank("conf")[n]=Scalar.Real(row["beforeFailure"]);
-                    double share=Scalar.Real(row["share"]);
-                    if (Scalar.Text(row["act"]) is string act)
+                    var row=result.Rows[n];
+                    Post(n,4,3,n,row.Dividend);
+                    Bank("loss12")[n]=row.Loss;
+                    Bank("confTarget")[n]=row.Target;
+                    Bank("conf")[n]=row.BeforeFailure;
+                    double share=row.Share;
+                    if (row.Act is string act)
                     {
                         Set(B["panic"],n,act=="panic"?1:0);
-                        Reason("bank",n,act,Scalar.Real(row["loss"]),("loss_share",share),("normal_capital",Scalar.Real(row["norm"])));
+                        Reason("bank",n,act,row.Loss,("loss_share",share),("normal_capital",row.Norm));
                         if (act=="panic")
                         {
                             Set(Crisis["panicWeek"],n,Week);
                             Alert(new {kind="panic",nation=n,loss_share=share});
                         }
-                        foreach (var hit in row["hits"])
+                        foreach (var hit in row.Hits)
                         {
-                            int m=Scalar.Integer(hit[0]);
-                            Bank("conf")[m]=Scalar.Real(hit[1]);
+                            int m=hit.Nation;
+                            Bank("conf")[m]=hit.Confidence;
                             reasons.Add(JObject.FromObject(new {week=Week,kind="bank",actor=new {type="bank",id=m},act="contagion",
-                                target=new {type="nation",id=n},amount=Scalar.Real(hit[2]),because=new[] {
-                                    new {factor="exposure",value=Scalar.Real(hit[3])},new {factor="capital",value=Bank("capital")[m]} }}));
+                                target=new {type="nation",id=n},amount=hit.Hit,because=new[] {
+                                    new {factor="exposure",value=hit.Exposure},new {factor="capital",value=Bank("capital")[m]} }}));
                         }
                     }
-                    if (row["failure"] is JObject failure) Fail(n,failure);
-                    Bank("conf")[n]=Scalar.Real(row["conf"]);
-                    Roll("loansRing",n,13,Scalar.Real(row["lend"]));
-                    Roll("confRing",n,4,Scalar.Real(row["conf"]));
-                    int phase=Scalar.Integer(row["phase"]);
+                    if (row.Failure is BankMonth.Resolution failure) Fail(n,failure);
+                    Bank("conf")[n]=row.Conf;
+                    Roll("loansRing",n,13,row.Lend);
+                    Roll("confRing",n,4,row.Conf);
+                    int phase=row.Phase;
                     if (I(B["phase"],n)!=phase)
                     {
                         Set(B["phase"],n,phase);
-                        Reason("bank",n,"phase",phase,("conf",Bank("conf")[n]),("lend_growth",Scalar.Real(row["growth"])),("loss_share",share));
+                        Reason("bank",n,"phase",phase,("conf",Bank("conf")[n]),("lend_growth",row.Growth),("loss_share",share));
                     }
-                    if (row["timer"]!=null)
+                    if (row.Timer!=0)
                     {
-                        int timer=Scalar.Integer(row["timer"]);
+                        int timer=row.Timer;
                         Set(B["strainUntil"],n,Week+timer);
-                        Alert(new {kind="strain",nation=n,timer,conf_drop=Scalar.Real(row["drop"]),defaults=Bank("lossRing")[n*12+11]});
+                        Alert(new {kind="strain",nation=n,timer,conf_drop=row.Drop,defaults=Bank("lossRing")[n*12+11]});
                     }
                     Roll("lossRing",n,12,0);
                 }
-                if (result["crisis"]!=null)
+                if (result.Crisis.HasValue)
                 {
                     Crisis["count"]=Scalar.Integer(Crisis["count"])+1;
                     Crisis["lastWeek"]=Week;
-                    Alert(new {kind="continent-crisis",panic_deposit_share=Scalar.Real(result["crisis"])});
+                    Alert(new {kind="continent-crisis",panic_deposit_share=result.Crisis.Value});
                     reasons.Add(JObject.FromObject(new {week=Week,kind="bank",actor=new {type="continent"},act="crisis",amount=Scalar.Integer(Crisis["count"]),
-                        because=new[]{new {factor="panic_deposit_share",value=Scalar.Real(result["crisis"])}}}));
+                        because=new[]{new {factor="panic_deposit_share",value=result.Crisis.Value}}}));
                 }
             }
-            void Fail(int n,JObject f)
+            void Fail(int n,BankMonth.Resolution f)
             {
                 var holders=Holders(n).ToArray();
                 double capital=Bank("capital")[n],deposits=Bank("deposits")[n];
-                double recap=Scalar.Real(f["recap"]),rescued=Scalar.Real(f["rescued"]),share=Scalar.Real(f["share"]);
+                double recap=f.Recap,rescued=f.Rescued,share=f.Share;
                 Post(n,11,3,n,recap);
                 Post(n,12,4,n,rescued);
                 if (rescued>0 && S["fiscal"] is JObject fiscal)
@@ -139,10 +149,10 @@ namespace Ledger.Simulation
                 }
                 var professions=new List<int>();
                 double treasuryLoss=0,households=0,businesses=0;
-                foreach (var cut in f["cuts"])
+                foreach (var cut in f.Cuts)
                 {
-                    var (type,id)=holders[Scalar.Integer(cut[0])];
-                    double loss=Post(n,10,type,id,Scalar.Real(cut[1]));
+                    var (type,id)=holders[cut.Holder];
+                    double loss=Post(n,10,type,id,cut.Charge);
                     if (type==4) { treasuryLoss=loss; D(F["treasuryDepositLoss"])[n]+=loss; }
                     else if (type==2)
                     {
@@ -151,19 +161,19 @@ namespace Ledger.Simulation
                     }
                     else businesses+=loss;
                 }
-                Bank("conf")[n]=Scalar.Real(f["conf"]);
+                Bank("conf")[n]=f.Conf;
                 Array.Clear(Bank("lossRing"),n*12,12);
                 Bank("loss12")[n]=0;
                 Set(B["panic"],n,0);
-                Set(B["freezeUntil"],n,Scalar.Integer(f["freeze"]));
-                Set(B["noFailUntil"],n,Scalar.Integer(f["until"]));
+                Set(B["freezeUntil"],n,f.Freeze);
+                Set(B["noFailUntil"],n,f.Until);
                 Set(B["failures"],n,I(B["failures"],n)+1);
                 Bank("room")[n]=0;
-                Reason("bank",n,"fail",Scalar.Real(f["cut"]),("capital",capital),("deposits",deposits),("cut_share",share),
+                Reason("bank",n,"fail",f.Cut,("capital",capital),("deposits",deposits),("cut_share",share),
                     ("treasury_loss",treasuryLoss),("rescue",rescued));
                 Reason("bank",n,"recap",recap);
-                Alert(new {kind="bank-failure",nation=n,cut_share=share,bailout=Scalar.Flag(f["bailout"]),professions,recap,rescued,
-                    treasuryLoss,households,businesses,shortfall=Scalar.Real(f["shortfall"])});
+                Alert(new {kind="bank-failure",nation=n,cut_share=share,bailout=f.Bailout,professions,recap,rescued,
+                    treasuryLoss,households,businesses,shortfall=f.Shortfall});
                 if (!(S["politics"] is JObject p)) return;
                 const string code="bank_failure";
                 double value=-Math.Min(3,share/.05);

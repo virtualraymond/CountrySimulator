@@ -1,32 +1,44 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
     public static class BankMonth
     {
-        sealed class Bank
+        internal sealed class Bank
         {
-            public double Capital, Deposits, Conf, Par;
-            public int PanicWeek;
-            public bool Clearing;
-
-            public Bank(JToken row)
-            {
-                Capital = (double)row["capital"];
-                Deposits = (double)row["deposits"];
-                Conf = (double)row["conf"];
-                Par = (double)row["par"];
-                PanicWeek = (int)row["panicWeek"];
-                Clearing = (bool)row["clearing"];
-            }
+            internal double Capital,Deposits,Conf,Par,Loans,Foreign,Bonds,ForeignBonds,Extra,Speed,OldLend,OldConf,LastConf,Loss;
+            internal int PanicWeek,Phase,Strain,NoFail,ProfitStart;
+            internal bool Clearing,Panic,Bailout;
+            internal double? Average;
+            internal double[] Profit;
+            internal (int Kind,double Cash)[] Holders;
         }
 
-        static double Surprise(JToken profit, double? average)
+        internal sealed class Outcome
+        {
+            internal double Dividend,Lend,Loss,Norm,Share,Target,BeforeFailure,Growth,Conf,Drop;
+            internal int Phase,Timer;
+            internal string Act;
+            internal List<(int Nation,double Confidence,double Hit,double Exposure)> Hits;
+            internal Resolution Failure;
+        }
+
+        internal sealed class Resolution
+        {
+            internal double Recap,Rescued,Cut,Share,Shortfall,Conf;
+            internal int Freeze,Until;
+            internal bool Bailout;
+            internal List<(int Holder,double Charge)> Cuts;
+        }
+
+        static double Surprise(double[] profit,int start,double? average)
         {
             double older = 0, recent = 0;
-            for (int i = 0; i < 33; i++) older += (double)profit[i];
-            for (int i = 33; i < 36; i++) recent += (double)profit[i];
+            for (int i = 0; i < 33; i++) older += profit[start+i];
+            for (int i = 33; i < 36; i++) recent += profit[start+i];
             double expected = older / 33 * 3;
             double size = average.HasValue ? 13 * average.Value : 1;
             return (recent - expected) / Math.Max(Math.Max(Math.Abs(expected), size), 1);
@@ -42,22 +54,16 @@ namespace Ledger.Simulation
             return growth >= .05 ? 1 : previous;
         }
 
-        static JArray Contagion(JObject packet, Bank[] banks, int n)
+        static List<(int,double,double,double)> Contagion(IEnumerable<(int Debtor,int Lender,double Amount)> claims, Bank[] banks, int n)
         {
-            var exposure = new double[banks.Length];
-            foreach (var loan in packet["loans"])
+            var exposure=new double[banks.Length];
+            foreach(var claim in claims)
             {
-                if ((int)loan[0] != n) continue;
-                int m = (int)loan[1];
-                exposure[m] += ((double)loan[2] + (double)loan[3]) * (banks[n].Par / banks[m].Par);
+                if(claim.Debtor!=n)continue;
+                int m=claim.Lender;
+                exposure[m]+=claim.Amount*(banks[n].Par/banks[m].Par);
             }
-            foreach (var bond in packet["bonds"])
-            {
-                if ((int)bond[0] != n) continue;
-                int m = (int)bond[1];
-                exposure[m] += (double)bond[2] * (banks[n].Par / banks[m].Par);
-            }
-            var hits = new JArray();
+            var hits=new List<(int,double,double,double)>();
             for (int m = 0; m < banks.Length; m++)
             {
                 if (m == n || !(exposure[m] > 0)) continue;
@@ -66,28 +72,28 @@ namespace Ledger.Simulation
                 if (lender.Clearing) hit /= 2;
                 if (!(hit > 0)) continue;
                 lender.Conf = Math.Max(2, lender.Conf - hit);
-                hits.Add(new JArray(m, lender.Conf, hit, exposure[m]));
+                hits.Add((m,lender.Conf,hit,exposure[m]));
             }
             return hits;
         }
 
         // Mirror the live accounting order for subsequent contagion and crisis
         // decisions. Only bankOp changes the actual capital and deposit balances.
-        static JObject Failure(JToken row, Bank bank, double dividend, int week)
+        static Resolution Failure(Bank bank, double dividend, int week)
         {
-            var holders = (JArray)row["cash"];
-            var balances = new double[holders.Count];
+            var holders=bank.Holders;
+            var balances = new double[holders.Length];
             int owner = -1, treasury = -1;
             double positive = 0;
-            for (int i = 0; i < holders.Count; i++)
+            for (int i = 0; i < holders.Length; i++)
             {
-                int kind = (int)holders[i][0];
-                balances[i] = (double)holders[i][1];
+                int kind = holders[i].Kind;
+                balances[i] = holders[i].Cash;
                 if (kind == 1) { owner = i; balances[i] += dividend; }
                 if (kind == 2) treasury = i;
                 positive += Math.Max(0, balances[i]);
             }
-            bool bailout = (bool)row["bailout"];
+            bool bailout = bank.Bailout;
             double deposits = Math.Max(0, bank.Deposits);
             double need = (.016 * deposits - bank.Capital) / (1 + .016);
             double recap = Math.Min(Math.Min(need, Math.Max(0, balances[owner])), deposits);
@@ -105,92 +111,81 @@ namespace Ledger.Simulation
             }
             Charge(owner, recap);
             Charge(treasury, rescued);
-            var cuts = new JArray();
+            var cuts = new List<(int,double)>();
             if (share > 0)
             {
                 for (int i = 0; i < balances.Length; i++)
                 {
                     if (!(balances[i] > 0)) continue;
                     double amount = balances[i] * share;
-                    cuts.Add(new JArray(i, amount));
+                    cuts.Add((i,amount));
                     Charge(i, amount);
                 }
             }
             bank.Conf = Math.Max(bank.Conf, 10);
-            return new JObject
-            {
-                ["recap"] = recap, ["rescued"] = rescued, ["bailout"] = bailout, ["cuts"] = cuts,
-                ["cut"] = cut, ["share"] = share, ["shortfall"] = (gap - cut) * (1 + .016),
-                ["conf"] = bank.Conf, ["freeze"] = week + 26, ["until"] = week + 104
+            return new Resolution {
+                Recap=recap,Rescued=rescued,Bailout=bailout,Cuts=cuts,Cut=cut,Share=share,
+                Shortfall=(gap-cut)*(1+.016),Conf=bank.Conf,Freeze=week+26,Until=week+104
             };
         }
 
-        public static JObject Run(JObject packet, GameTables tables)
+        internal static (Outcome[] Rows,double? Crisis) Calculate(int week,int last,Bank[] banks,
+            IEnumerable<(int Debtor,int Lender,double Amount)> claims)
         {
-            int week = (int)packet["week"];
-            var rows = (JArray)packet["rows"];
-            var banks = new Bank[rows.Count];
-            for (int n = 0; n < banks.Length; n++) banks[n] = new Bank(rows[n]);
-            var actions = new JArray();
-            for (int n = 0; n < banks.Length; n++)
+            var actions=new Outcome[banks.Length];
+            for(int n=0;n<banks.Length;n++)
             {
-                Bank bank = banks[n];
-                var row = rows[n];
-                double lend = (double)row["loans"] + (double)row["foreign"] + (double)row["bonds"] + (double)row["foreignBonds"];
+                var bank=banks[n];
+                double lend=bank.Loans+bank.Foreign+bank.Bonds+bank.ForeignBonds;
                 double threshold = .10 * Math.Max(lend, .2 * bank.Deposits);
                 double dividend = bank.Capital > threshold ? .10 * (bank.Capital - threshold) : 0;
                 bank.Capital -= dividend;
                 bank.Deposits += dividend;
 
-                double loss = 0;
-                foreach (var item in row["loss"]) loss += (double)item;
+                double loss=bank.Loss;
                 double norm = Math.Max(bank.Capital, .08 * lend);
                 double share = loss / Math.Max(norm, 1);
-                double surprise = Surprise(row["profit"], (double?)row["avg"]);
-                double target = Math.Min(95, Math.Max(2, 60 + 100 * surprise - 300 * loss / Math.Max(norm, 1) + (double)row["extra"]));
-                double speed = (double)row["speed"];
+                double surprise = Surprise(bank.Profit,bank.ProfitStart,bank.Average);
+                double target = Math.Min(95, Math.Max(2, 60 + 100 * surprise - 300 * loss / Math.Max(norm, 1) + bank.Extra));
+                double speed = bank.Speed;
                 double current = bank.Conf;
                 double next = current + (target > current ? .05 : .15) * (target - current);
                 bank.Conf = speed == 1 ? next : current + speed * (next - current);
-                var action = new JObject
-                {
-                    ["dividend"] = dividend, ["lend"] = lend, ["loss"] = loss, ["norm"] = norm,
-                    ["share"] = share, ["target"] = target
-                };
-                bool panic = (bool)row["panic"];
+                var action=new Outcome { Dividend=dividend,Lend=lend,Loss=loss,Norm=norm,Share=share,Target=target };
+                bool panic = bank.Panic;
                 if (!panic && loss > (1d / 3) * norm)
                 {
                     panic = true;
                     bank.Conf = Math.Min(bank.Conf, 10);
                     bank.PanicWeek = week;
-                    action["act"] = "panic";
-                    action["hits"] = Contagion(packet, banks, n);
+                    action.Act = "panic";
+                    action.Hits = Contagion(claims, banks, n);
                 }
                 else if (panic && loss < (1d / 6) * norm)
                 {
                     panic = false;
-                    action["act"] = "calm";
-                    action["hits"] = new JArray();
+                    action.Act = "calm";
+                    action.Hits = new List<(int,double,double,double)>();
                 }
-                action["beforeFailure"] = bank.Conf;
-                if (bank.Capital < 0 && week >= (int)row["noFail"])
+                action.BeforeFailure = bank.Conf;
+                if (bank.Capital < 0 && week >= bank.NoFail)
                 {
-                    action["failure"] = Failure(row, bank, dividend, week);
+                    action.Failure = Failure(bank, dividend, week);
                     panic = false;
                 }
                 if (!panic) bank.Conf = Math.Max(bank.Conf, 20);
-                double oldLend = (double)row["oldLend"];
+                double oldLend = bank.OldLend;
                 double growth = oldLend > 1 ? lend / oldLend - 1 : 0;
-                action["growth"] = growth;
-                action["conf"] = bank.Conf;
-                action["phase"] = Phase((int)row["phase"], bank.Conf, bank.Conf > (double)row["lastConf"], growth, panic);
-                double drop = (double)row["oldConf"] - bank.Conf;
-                if (drop >= 5 && week >= (int)row["strain"])
+                action.Growth = growth;
+                action.Conf = bank.Conf;
+                action.Phase = Phase(bank.Phase, bank.Conf, bank.Conf > bank.LastConf, growth, panic);
+                double drop = bank.OldConf - bank.Conf;
+                if (drop >= 5 && week >= bank.Strain)
                 {
-                    action["timer"] = 13;
-                    action["drop"] = drop;
+                    action.Timer = 13;
+                    action.Drop = drop;
                 }
-                actions.Add(action);
+                actions[n]=action;
             }
             double total = 0, affected = 0;
             foreach (var bank in banks)
@@ -198,10 +193,58 @@ namespace Ledger.Simulation
                 total += Math.Max(0, bank.Deposits);
                 if (bank.PanicWeek > week - 52) affected += Math.Max(0, bank.Deposits);
             }
-            var result = new JObject { ["rows"] = actions };
-            double fraction = total > 0 ? affected / total : 0;
-            if (fraction >= .4 && week - (int)packet["last"] >= 52) result["crisis"] = fraction;
-            return result;
+            double fraction=total>0?affected/total:0;
+            return (actions,fraction>=.4 && week-last>=52 ? fraction : (double?)null);
+        }
+
+        // External fixtures still use the packet shape.
+        public static JObject Run(JObject packet,GameTables tables)
+        {
+            int week=(int)packet["week"];
+            var banks=packet["rows"].Select(row=>new Bank {
+                Capital=(double)row["capital"],Deposits=(double)row["deposits"],Conf=(double)row["conf"],
+                Par=(double)row["par"],PanicWeek=(int)row["panicWeek"],Clearing=(bool)row["clearing"],
+                Loans=(double)row["loans"],Foreign=(double)row["foreign"],Bonds=(double)row["bonds"],
+                ForeignBonds=(double)row["foreignBonds"],Extra=(double)row["extra"],Speed=(double)row["speed"],
+                OldLend=(double)row["oldLend"],OldConf=(double)row["oldConf"],LastConf=(double)row["lastConf"],
+                Loss=row["loss"].Values<double>().Sum(),Profit=row["profit"].Values<double>().ToArray(),
+                Phase=(int)row["phase"],Strain=(int)row["strain"],NoFail=(int)row["noFail"],Panic=(bool)row["panic"],
+                Average=(double?)row["avg"],Bailout=(bool?)row["bailout"]??false,
+                Holders=(row["cash"] as JArray)?.Select(x=>((int)x[0],(double)x[1])).ToArray()
+            }).ToArray();
+            IEnumerable<(int,int,double)> Claims()
+            {
+                foreach(var l in packet["loans"])yield return ((int)l[0],(int)l[1],(double)l[2]+(double)l[3]);
+                foreach(var b in packet["bonds"])yield return ((int)b[0],(int)b[1],(double)b[2]);
+            }
+            var result=Calculate(week,(int?)packet["last"]??week,banks,Claims());
+            var rows=new JArray();
+            foreach(var a in result.Rows)
+            {
+                var row=new JObject {
+                    ["dividend"]=a.Dividend,["lend"]=a.Lend,["loss"]=a.Loss,["norm"]=a.Norm,
+                    ["share"]=a.Share,["target"]=a.Target
+                };
+                if(a.Act!=null)
+                {
+                    row["act"]=a.Act;
+                    row["hits"]=new JArray(a.Hits.Select(h=>new JArray(h.Nation,h.Confidence,h.Hit,h.Exposure)));
+                }
+                row["beforeFailure"]=a.BeforeFailure;
+                if(a.Failure is Resolution f)
+                    row["failure"]=new JObject {
+                        ["recap"]=f.Recap,["rescued"]=f.Rescued,["bailout"]=f.Bailout,
+                        ["cuts"]=new JArray(f.Cuts.Select(c=>new JArray(c.Holder,c.Charge))),
+                        ["cut"]=f.Cut,["share"]=f.Share,["shortfall"]=f.Shortfall,
+                        ["conf"]=f.Conf,["freeze"]=f.Freeze,["until"]=f.Until
+                    };
+                row["growth"]=a.Growth;row["conf"]=a.Conf;row["phase"]=a.Phase;
+                if(a.Timer!=0){row["timer"]=a.Timer;row["drop"]=a.Drop;}
+                rows.Add(row);
+            }
+            var output=new JObject {["rows"]=rows};
+            if(result.Crisis.HasValue)output["crisis"]=result.Crisis.Value;
+            return output;
         }
     }
 }
