@@ -200,10 +200,13 @@ namespace Ledger.Simulation
         static Recipe LevelRecipe(NativeWorld w,Recipes recipes,int s,string type,int pref=-1)
         {
             var buildings=(JArray)w.State["buildings"];
-            bool Ok(JToken b)=>!Yes(b["closed"]) && !Yes(b["plot"]) && Scalar.OptionalInteger(b["into"])==null &&
-                Scalar.Text(b["type"])==type && Scalar.Integer(b["state"])==s;
-            var b=pref>=0 && pref<buildings.Count && Ok(buildings[pref]) ? buildings[pref] : LocalBuildings(w,s).FirstOrDefault(Ok);
-            return RecipeForLevel(w,recipes,s,type,(JObject)b);
+            bool Ok(JToken b)=>BuildingMetrics.StateOf(b)==s && BuildingMetrics.KindOf(b)==type &&
+                !Yes(b["closed"]) && !BuildingMetrics.Plot(b) && Scalar.OptionalInteger(b["into"])==null;
+            if(pref>=0 && pref<buildings.Count && Ok(buildings[pref]))
+                return RecipeForLevel(w,recipes,s,type,(JObject)buildings[pref]);
+            foreach(var b in LocalBuildings(w,s))
+                if(Ok(b))return RecipeForLevel(w,recipes,s,type,(JObject)b);
+            return RecipeForLevel(w,recipes,s,type,null);
         }
 
         static Recipe RecipeForLevel(NativeWorld w,Recipes recipes,int s,string type,JObject b,OpeningPrices allowed=null,int typeIndex=-1)

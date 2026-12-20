@@ -35,6 +35,9 @@ namespace Ledger.Simulation
             var revenue=Field("stRev"); var made=Field("stMade"); var seen=w.Column<byte>(inv["stSeen"]);
             bool closing=new GameDate(Scalar.Integer(x["week"])).MonthEnd;
             double[] wr=new double[N*T], wm=new double[N*T], cap=closing?new double[S*T]:null;
+            // Fresh profit histories may need the first operating method
+            // for a state/type. Record it in the same order as LevelRecipe.
+            var first=closing && !Missing("capLast",S*T) ? new JObject[S*T] : null;
             foreach (var b in x["buildings"])
             {
                 if (Yes(b["closed"])) continue;
@@ -42,7 +45,9 @@ namespace Ledger.Simulation
                 var acct=b["acct"] as JObject;
                 double p=WeeklyAccount.Optional(acct,WeeklyAccount.Field.Profit) ?? 0;
                 if (t>=0) { profit[s*T+t]+=p; if(closing)cap[s*T+t]+=Open(b); }
-                if (Yes(b["plot"])) continue;
+                if (BuildingMetrics.Plot(b)) continue;
+                if(first!=null && t>=0 && first[s*T+t]==null && Scalar.OptionalInteger(b["into"])==null)
+                    first[s*T+t]=(JObject)b;
                 natProfit[nation[s]]+=p;
                 if (t<0) continue;
                 int j=nation[s]*T+t;
@@ -128,7 +133,7 @@ namespace Ledger.Simulation
                     if(weight>0) for(int i=0;i<35;i++) ring[c*36+i]/=weight;
                     else
                     {
-                        var recipe=LevelRecipe(w,recipes,s,Scalar.Text(tables["buildings"][t]["id"]));
+                        var recipe=RecipeForLevel(w,recipes,s,Scalar.Text(tables["buildings"][t]["id"]),first[c]);
                         double margin=Margin(w,recipes,s,recipe,1)*52/12;
                         for(int i=0;i<35;i++) ring[c*36+i]=margin;
                     }
