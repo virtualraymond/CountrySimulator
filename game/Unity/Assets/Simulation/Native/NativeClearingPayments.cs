@@ -53,7 +53,9 @@ namespace Ledger.Simulation
                             Add(site, "payWk", cost);
                             if (!book.IsService)
                             {
-                                site["payWkG"] ??= new JObject();
+                                // A completed construction week explicitly clears the goods record to JSON null.
+                                if (site["payWkG"] == null || site["payWkG"].Type == JTokenType.Null)
+                                    site["payWkG"] = new JObject();
                                 Add(site["payWkG"], c.Goods.Id[g], cost);
                             }
                         }
@@ -103,7 +105,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static void Add(JToken row, string key, double value) => row[key] = ((double?)row[key] ?? 0) + value;
+        static void Add(JToken row, string key, double value) => NativeWorld.Put(row, key, ((double?)row[key] ?? 0) + value);
 
         static bool Flag(NativeWorld w, string field, int n) =>
             w.State["fiscal"]?[field] is JObject col && w.Column<byte>(col)[n] != 0;

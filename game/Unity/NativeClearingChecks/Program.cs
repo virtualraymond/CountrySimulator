@@ -10,6 +10,17 @@ foreach (var x in cases)
     var text = data.ToString();
     data.AddAnnotation(new GameTables(text, GameTables.HashText(text)));
     var w = new NativeWorld(new SaveEnvelope((JObject)x["save"]), data);
+    var amounts = new[] { 1.0 };
+    var inputs = new[] { 1.0 };
+    var stocks = new MarketStocks(new MarketGoods(NativeData.Tables(data)), amounts, inputs, new double[1]);
+    var building = JObject.Parse(@"{""state"":0,""held"":{""grain"":1.0},""inStock"":{""grain"":1.0}}");
+    const double ulp = 2.220446049250313e-16;
+    stocks.AddHeld(building,0,ulp);
+    stocks.AddIn(building,0,ulp);
+    if (stocks.HeldOf(building,0)!=amounts[0] || stocks.InOf(building,0)!=inputs[0]) throw new Exception("Tiny addition lost");
+    stocks.TakeHeld(building,0,ulp);
+    stocks.TakeIn(building,0,ulp);
+    if (stocks.HeldOf(building,0)!=amounts[0] || stocks.InOf(building,0)!=inputs[0]) throw new Exception("Tiny subtraction lost");
     var reasons = new JArray();
     var scratch = new JObject();
     var b = new OrderBook();
