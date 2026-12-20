@@ -15,7 +15,7 @@ namespace Ledger.Simulation
 
         static JToken NationId(NativeWorld w,int n) =>
             w.Data["nations"]?["rows"] is JArray rows && n>=0 && n<rows.Count ? rows[n]["id"] : new JValue(n);
-        static void Alert(NativeWorld w,JObject alert)
+        public static void Alert(NativeWorld w,JObject alert)
         {
             alert.AddFirst(new JProperty("week",w.State["week"]));
             ((JArray)w.State["alerts"]).Add(alert);
