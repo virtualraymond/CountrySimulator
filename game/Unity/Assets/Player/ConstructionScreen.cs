@@ -50,10 +50,16 @@ namespace Ledger.Player
             var stats=Row(main);
             stats.style.marginBottom=0;
             Art(stats,"ui-ic-crane",18,18);
-            Text(stats,$"{(double)q["eff"]["used"]:N1} / {(double)q["points"]["made"]:N1}",13);
-            Text(stats,$"   £{(double)q["spend"]["gov"]["week"]:N1} /wk",13,true);
+            var eff=q["eff"];
+            var points=Text(stats,$"{eff["used"]:N1} / {eff["made"]:N1}",13);
+            double full=(double?)eff["full"]??0,made=(double?)eff["made"]??0;
+            points.tooltip=$"{made:N1} of {full:N1} points this week ({(full>0?made/full:1):P1})\nStaffing and open levels {eff["run"]:P1} · input throughput {eff["input"]:P1}\nPaid points advance projects at the end of Day 7.\n"+
+                ((bool?)eff["dry"]==true?"All points in use. Build sectors or fix inputs to build faster.":"Spare points can fund more projects.");
+            double cost=(double)q["spend"]["gov"]["week"]+(double)q["spend"]["priv"]["week"];
+            var expenses=Text(stats,$"   −£{cost:N1} /wk",13,true);
+            expenses.tooltip=$"Government £{q["spend"]["gov"]["week"]:N2} · Private £{q["spend"]["priv"]["week"]:N2}\nOpen Spending for purchases and wages.";
             Seal(line,"ui-ic-coin","Open the budget",28,()=>Open("budget"));
-            BuildSeal(line,"construction",null,"Build a construction sector",28);
+            Seal(line,"ui-ic-crane","Build one construction sector first in the queue",28,()=>DirectBuild("construction",null,1,true)).SetEnabled(!session.Ended);
             if(q["eff"]["sectors"] is JArray rows && rows.Count>0)
             {
                 var sectors=new VisualElement();
@@ -67,6 +73,9 @@ namespace Ledger.Player
                 Fold();
                 title.tooltip="Show sector levels, production methods and weekly points by state";
                 title.RegisterCallback<ClickEvent>(_=>{expanded=!expanded;Fold();});
+                tile.pickingMode=PickingMode.Position;
+                tile.tooltip=title.tooltip;
+                tile.RegisterCallback<ClickEvent>(_=>{expanded=!expanded;Fold();});
                 title.focusable=true;
                 title.RegisterCallback<NavigationSubmitEvent>(e=>{expanded=!expanded;Fold();e.StopPropagation();});
                 string LabelFor(string table,string id)=>(string)setup.Tables.Find(table,id)?["name"]??id;
@@ -96,7 +105,10 @@ namespace Ledger.Player
                     if((string)r["to"] is string to)Text(sectors,$"Switching to {Methods(to)} · {r["got"]:P0} of equipment delivered",12,true);
                 }
             }
-            var pool=Text(root,$"Investment pool   £{(double)q["pool"]["cash"]:N2}",14,true);
+            double? change=(double?)q["pool"]["change"];
+            string delta=change.HasValue?$" ({change:+£#,##0.00;−£#,##0.00;£0.00})":"";
+            var pool=Text(root,$"Investment pool   £{(double)q["pool"]["cash"]:N2}{delta}   ·   {q["sites"].Count(x=>!(bool)x["public"])} private",14,true);
+            pool.tooltip="Owners’ cash and its change since last week. Private projects need their full cost in cash and loans to start.";
             pool.style.backgroundColor=(Color)new Color32(39,65,66,255);
             pool.style.marginTop=pool.style.marginBottom=0;
             pool.style.paddingTop=pool.style.paddingBottom=6;
@@ -377,6 +389,9 @@ namespace Ledger.Player
             bool paused = (bool)q["paused"], auto = (bool)q["autoPause"];
             if ((bool)q["forced"]) Text(body, "Government construction is restricted by forced spending cuts.", 16, true);
             if ((bool)q["cashHold"]) Text(body, "Paused until the treasury has money again.", 16, true);
+            int waitingForPoints=sites.Count(s=>(bool?)s["waiting"]==true);
+            if(waitingForPoints>0)Text(body,$"{waitingForPoints} waiting for construction points",13,true);
+            else if(!paused && queue.Length==0)Text(body,sites.Length==0?"Nothing under construction":"Every project has its construction points",13);
             var controls = Row(body);
             controls.style.flexWrap=Wrap.NoWrap;
             Button Policy(string label,string tooltip,string kind,object args)
@@ -553,10 +568,21 @@ namespace Ledger.Player
             var activeHeader=Text(body,"Under construction",16,true);
 
             var projects = new VisualElement();
+            var debug=new VisualElement();
+            bool banned=(bool?)q["privateBan"]==true;
+            var ban=Click(debug,banned?"Debug · Allow private construction (all nations)":"Debug · Ban private construction (all nations)",()=>{});
+            ban.tooltip="Private investors start no new construction in any nation while the ban is on. Existing projects finish.";
+            ban.clicked+=()=>{
+                Send("set_private_ban",new {on=!banned});
+                if(!status.text.StartsWith("Order submitted"))return;
+                ban.text=banned?"Private construction allowed next week":"Private construction banned next week";
+                ban.SetEnabled(false);
+            };
             var pager=new VisualElement();
             void ShowProjects(int category,string kind=null,int page=0)
             {
                 projects.Clear();
+                debug.style.display=category==2?DisplayStyle.Flex:DisplayStyle.None;
                 typeFilters.Clear();
                 pager.Clear();
                 for(int k=0;k<tabs.childCount;k++)tabs[k].style.opacity=k==category?1:.66f;
@@ -664,6 +690,7 @@ namespace Ledger.Player
             body.Add(projects);
             body.Add(waiting);
             body.Add(pager);
+            body.Add(debug);
             Text(body,"Construction points go to projects from the top, each at full pace, until they run out. The Economic system law sets the government share. Unused points pass to the other side.",13);
             ShowProjects(queue.Length==0 && sites.Length>0 && sites.All(s=>!(bool)s["public"])?2:1);
         }
