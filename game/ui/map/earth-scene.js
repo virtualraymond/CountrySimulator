@@ -555,12 +555,32 @@ export function sceneFor(canvas, world, schedule, signal) {
       }
     }
     const square = lot(0, 0);
-    square(0, 0, 0, 0.05, 3.5, 0.03, 3.1, '#c6aa7e');
-    square(0, 0.62, 0.5, 0.08, 3.3, 0.04, 1.7, '#7b7050');
+    square(9, 0, 0, 0.05, 3.5, 0.03, 3.1, '#eedec8');
+    for (let step = 0; step < 5; step++)
+      square(9, 0, 1.29 - step * 0.105, 0.08 + step * 0.045, 1.64 - step * 0.09, 0.05, 0.21, '#ece5dc');
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 4; k++) {
+        square(0, side * 1.16, -0.6 + k * 0.27, 0.6, 0.035, 0.48, 0.14, '#28373a');
+        square(0, side * 1.16, -0.6 + k * 0.27, 0.56, 0.06, 0.04, 0.19, '#eadfc4');
+      }
+
+      for (let j = -1; j <= 1; j++) {
+        square(0, j * 0.16, side * 0.326, 2.11, 0.095, 0.29, 0.02, '#304049');
+        square(0, side * 0.326, j * 0.16, 2.11, 0.02, 0.29, 0.095, '#304049');
+      }
+      for (const z of [-0.98, 1.04]) {
+        square(0, side * 1.33, z, 0.08, 0.72, 0.1, 0.49, '#88785d');
+        for (let j = 0; j < 6; j++)
+          square(5, side * (1.07 + j * 0.1), z, 0.13, 0.25, 0.19 + (j % 3) * 0.05, 0.31, '#49672d', j);
+      }
+    }
+    for (const level of [0.33, 1.34, 1.41]) square(0, 0, -0.18, level, 2.46, 0.055, 1.31, '#e8dac1');
+    square(0, 0, 0.76, 1.31, 2.16, 0.13, 0.21, '#dacbb6');
+    square(0, 0, 0, 2.46, 0.73, 0.07, 0.73, '#d9c8af');
     square(0, 0, 0, 0.12, 2.6, 0.19, 1.75, '#b29c7b');
-    square(0, 0, -0.19, 0.31, 2.3, 1.13, 1.15, '#e8c694');
+    square(6, 0, -0.19, 0.31, 2.3, 1.13, 1.15, '#ffeada');
     for (let i = -2; i <= 2; i++) square(0, i * 0.45, 0.65, 0.3, 0.118, 1.19, 0.13, '#fff2cc');
-    square(4, 0, 0, 1.42, 2.75, 0.66, 1.86, '#326263');
+    square(7, 0, 0, 1.42, 2.75, 0.66, 1.86, '#8ce3dc');
     square(0, 0, 0, 1.93, 0.64, 0.6, 0.64, '#f8dfab');
     square(1, 0, 0, 2.52, 0.78, 0.68, 0.78, '#386064', Math.PI / 4);
     square(0, 0, 0, 3.15, 0.045, 0.34, 0.045, '#f6c75e');
@@ -568,9 +588,17 @@ export function sceneFor(canvas, world, schedule, signal) {
     for (const j of [-1, 1]) square(0, j * 0.79, 0.405, 0.58, 0.26, 0.49, 0.05, '#344854');
     for (const i of [-1, 1]) for (const j of [-1, 1]) oak(i * 1.44, j * 1.17, 0.72, i + j + 5);
     const chapel = lot(3.4, -4.45);
-    chapel(0, 0, 0, 0, 1.23, 1.3, 2, '#eddfb9');
-    chapel(4, 0, 0, 1.29, 2.19, 0.7, 1.41, '#35465a', Math.PI / 2);
-    chapel(0, 0, 0.87, 0.01, 0.66, 2.41, 0.62, '#fff3d1');
+    chapel(8, 0, 0, 0, 1.23, 1.3, 2, '#ffefd6');
+    for (const level of [0.12, 1.25, 1.63, 2.27, 2.36])
+      chapel(0, 0, 0.87, level, 0.74, 0.055, 0.71, '#c7b698');
+    for (const side of [-1, 1]) {
+      chapel(0, side * 0.34, 0.87, 1.72, 0.027, 0.42, 0.26, '#283842');
+      for (let j = 0; j < 5; j++)
+        chapel(0, side * 0.62, -0.92 + j * 0.42, 0.08, 0.094, 1.22, 0.072, '#d3bc99');
+      chapel(0, side * 0.46, 1.01, 0.32, 0.15, 0.71, 0.03, '#344453');
+    }
+    chapel(7, 0, 0, 1.29, 2.19, 0.7, 1.41, '#a4bed9', Math.PI / 2);
+    chapel(8, 0, 0.87, 0.01, 0.66, 2.41, 0.62, '#fff3d1');
     chapel(0, 0, 1.19, 1.72, 0.28, 0.42, 0.03, '#303a46');
     chapel(1, 0, 0.87, 2.4, 0.83, 1.76, 0.83, '#314357', Math.PI / 4);
     chapel(0, 0, 1.19, 0.04, 0.33, 0.67, 0.03, '#763c2d');
@@ -588,6 +616,12 @@ export function sceneFor(canvas, world, schedule, signal) {
         (x, z) => lot(x, z + 3.25),
         (x, z, r, seed) => oak(x, z + 3.25, r, seed),
       );
+    // The two paths flanking the square have space for a narrow verge.
+    for (const side of [-1, 1])
+      for (let row = -3; row <= 3; row++) {
+        if (row === 0 || (side === 1 && row === -2)) continue;
+        oak(side * 5.17, row * 1.63 + 0.68, 0.62 + 0.09 * Math.cos(row * 3), row + 6);
+      }
     const sites = [];
     for (let j = -4; j <= 4; j++)
       for (let i = -6; i <= 6; i++) {
@@ -604,16 +638,23 @@ export function sceneFor(canvas, world, schedule, signal) {
       }
     sites.sort((a, b) => a.score - b.score);
     for (const [i, { x, z }] of sites.slice(0, Math.min(90, count + 25)).entries()) {
-      const house = lot(x + rng() * 0.2 - 0.1, z + rng() * 0.14 - 0.07, yaw + (rng() - 0.5) * 0.23);
-      const w = 0.74 + rng() * 0.52,
+      // Keep the street plan stable when the town grows or the camera moves.
+      const shop = Math.abs(z) < 1 && Math.abs(x) < 7 && (x * z < 0 || Math.abs(x) < 3);
+      const endGable = !shop && (i % 5 === 1 || i % 5 === 3);
+      const house = lot(
+        x + (rng() - 0.5) * 0.16,
+        z + (rng() - 0.5) * 0.22,
+        yaw + (rng() - 0.5) * (shop ? 0.04 : 0.19),
+      );
+      const w = (shop ? 1.06 : endGable ? 0.67 : 0.81) + rng() * (shop ? 0.19 : 0.31),
         d = 0.61 + rng() * 0.36,
-        h = 0.44 + rng() * 0.28 + (i % 4 === 0 ? 0.35 : 0);
+        h = (shop ? (i % 3 === 0 ? 0.63 : 0.94) : 0.48) + rng() * 0.21 + (!shop && i % 4 === 0 ? 0.46 : 0);
       const roof = slate[Math.floor(rng() * 6)];
       if (!study) house(0, 0.34, 0.19, 0.049, w + 0.32, 0.018, d + 0.22, '#535337');
       house(0, 0, 0, 0.04, w + 0.04, 0.12, d + 0.04, '#826548');
       const finish = Math.floor(rng() * 6);
-      const brick = finish === 0 || finish === 3 || finish === 4;
-      const rise = 0.28 + (i % 5) * 0.033;
+      const brick = shop || finish === 0 || finish === 3 || finish === 4;
+      const rise = shop ? 0.14 : 0.28 + (i % 5) * 0.033;
       house(
         world.block ? (brick ? 6 : 8) : 0,
         0,
@@ -631,15 +672,41 @@ export function sceneFor(canvas, world, schedule, signal) {
         0,
         0,
         0.16 + h,
-        w + 0.11,
+        (endGable ? d : w) + 0.11,
         rise,
-        d + 0.12,
+        (endGable ? w : d) + 0.12,
         world.block
           ? ['#b1d2fd', '#ffcfb2', '#9fdad6', '#ffad87', '#efded1', '#aac2df'][slate.indexOf(roof)]
           : roof,
+        endGable ? Math.PI / 2 : 0,
       );
-      house(0, 0, 0, 0.16 + rise + h, w + 0.12, 0.019, 0.028, '#594f47');
-      if (i % 3 === 0) {
+      house(
+        0,
+        0,
+        0,
+        0.16 + rise + h,
+        (endGable ? d : w) + 0.12,
+        0.019,
+        0.028,
+        '#594f47',
+        endGable ? Math.PI / 2 : 0,
+      );
+      if (shop) {
+        const front = d / 2 + 0.035;
+        house(6, 0, front, h + 0.12, w, 0.27, 0.085, '#ffeada');
+        for (const level of [h + 0.16, h + 0.36, 0.58])
+          house(0, 0, front, level, w + 0.05, 0.043, 0.13, '#cab497');
+        house(0, 0, front + 0.08, 0.54, w * 0.94, 0.044, 0.23, ['#794133', '#38615d', '#344860'][i % 3]);
+        for (const side of [-1, 1]) {
+          house(0, side * w * 0.29, front, 0.19, w * 0.31, 0.31, 0.032, '#1f3237');
+          for (let j = -1; j <= 1; j++)
+            house(0, side * w * 0.29 + j * 0.13, front + 0.025, 0.19, 0.018, 0.31, 0.02, '#c8a982');
+        }
+        house(9, 0, front + 0.13, 0.07, w + 0.12, 0.08, 0.34, '#ddc7ae');
+      } else if (endGable) {
+        house(0, 0, d / 2 + 0.062, h + 0.19, 0.125, 0.105, 0.02, '#233440');
+        house(0, 0, d / 2 + 0.062, h + 0.17, 0.16, 0.018, 0.03, '#dbc5a9');
+      } else if (i % 3 === 0) {
         for (const side of [-1, 1]) {
           house(8, side * w * 0.24, d * 0.29, h + 0.18, 0.17, 0.21, 0.23, '#e3dbcb');
           house(7, side * w * 0.24, d * 0.29, h + 0.39, 0.26, 0.095, 0.2, '#c3cfd8', Math.PI / 2);
@@ -654,7 +721,7 @@ export function sceneFor(canvas, world, schedule, signal) {
         house(0, w * 0.31 * side, d / 2, 0.29, 0.18, 0.03, 0.045, '#f8d48f');
         if (h > 0.78) house(0, w * 0.31 * side, d / 2, 0.69, 0.135, 0.17, 0.03, '#304452');
       }
-      if (i % 2 === 0) {
+      if (!shop && i % 2 === 0) {
         house(0, 0, d * 0.5 + 0.075, 0.5, w * 0.66, 0.07, 0.24, roof);
         for (const side of [-1, 1])
           house(0, side * w * 0.28, d * 0.5 + 0.16, 0.05, 0.035, 0.46, 0.04, '#ead2a2');
@@ -667,7 +734,22 @@ export function sceneFor(canvas, world, schedule, signal) {
         for (let j = -3; j <= 3; j++) house(0, j * 0.18, -0.61, 0, 0.033, 0.25, 0.038, '#ab865d');
         house(0, 0, -0.61, 0.15, 1.23, 0.04, 0.036, '#d6b77f');
       }
-      if (i % 3 === 0) oak(x + 0.64, z - 0.46, 0.52, i);
+      if (!shop) {
+        if (i % 3 !== 1) oak(x + 0.62, z - 0.43, 0.47 + (i % 7) * 0.065, i);
+        if (i % 4 === 2) oak(x - 0.58, z + 0.44, 0.56, i + 5);
+        for (let j = 0; j < 4; j++)
+          house(
+            5,
+            -w * 0.48 + j * 0.074,
+            d / 2 + 0.08,
+            0.09,
+            0.17,
+            0.12 + ((j + i) % 3) * 0.045,
+            0.18,
+            leaves[(i + j) % 6],
+            j,
+          );
+      }
     }
     if (scale < 850) return;
     const forest = random(4937);
