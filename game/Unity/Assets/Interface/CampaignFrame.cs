@@ -86,9 +86,11 @@ namespace Ledger.Player
                 var p=ctx.painter2D;
                 p.strokeColor=new Color32(169,191,215,255);
                 p.lineWidth=1.4f;
-                for(int i=0;i<w;i+=34){
-                    p.BeginPath();p.MoveTo(new Vector2(i,7));
-                    p.BezierCurveTo(new Vector2(i+8,-9),new Vector2(i+24,23),new Vector2(i+34,7));p.Stroke();
+                int waves=Mathf.Max(1,Mathf.RoundToInt(w/34));
+                float span=w/waves;
+                for(int i=0;i<waves;i++){
+                    p.BeginPath();p.MoveTo(new Vector2(i*span,7));
+                    p.BezierCurveTo(new Vector2((i+.24f)*span,-9),new Vector2((i+.71f)*span,23),new Vector2((i+1)*span,7));p.Stroke();
                 }
                 foreach(int sign in new[]{-1,1}){
                     Vector2 Pt(float x,float y)=>new Vector2(w/2+sign*x,y);
@@ -189,14 +191,14 @@ namespace Ledger.Player
             var rail=new VisualElement();
             root.Add(rail);
             PlaceBox(rail,0,92,50,0);
-            rail.style.height=StyleKeyword.Auto;rail.style.bottom=0;
+            rail.style.height=StyleKeyword.Auto;rail.style.bottom=plans==null?0:140;
             rail.style.alignItems=Align.Center;
             rail.style.justifyContent=Justify.SpaceAround;
             rail.style.backgroundImage=Lacquer(true);
             Edge(rail,new Color32(140,113,68,255),1,0);
             foreach(var entry in RailItems)
             {
-                Seal(rail,"ui-nav-"+entry.icon,entry.title,34,()=>Go(entry.route),route==entry.route);
+                Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?34:30,()=>Go(entry.route),route==entry.route);
 
             }
 
