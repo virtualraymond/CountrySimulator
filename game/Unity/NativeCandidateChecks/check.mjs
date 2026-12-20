@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {MAPS} from '../../ui/session.js';
 import {loadTables} from '../../data/load.js';
-import {createSim} from '../../core/tick.js';
+import {createSim,runWeek} from '../../core/tick.js';
 import {candidates} from '../../core/finance/investment.js';
 import {makeEnvelope} from '../../saves/envelope.js';
 
@@ -15,9 +15,16 @@ function compare(x,y,path) {
   throw Error(path+' browser='+x+' native='+y);
 }
 for(const {id,tables,map} of MAPS) {
+  if(process.argv[5] && process.argv[5]!==id) continue;
   const loaded=await loadTables([tables,map].map(p=>new URL('../../'+p,import.meta.url)));
   const sim=createSim({tables:loaded.tables,tablesHash:loaded.hash,seed:'1'});
+  for(let i=0;i<Number(process.argv[4]??0);i++) runWeek(sim);
   const n=0;
+  if(process.argv.includes("--retool")) {
+    const b=sim.world.buildings.findIndex(x=>!x.plot && sim.world.states.nation[x.state]===n);
+    const {state,type,method}=sim.world.buildings[b];
+    sim.world.sites.push({state,type,size:1,retool:{b,method}});
+  }
   const input=JSON.stringify(makeEnvelope(sim,{gameVersion:'test'}));
   const rows=candidates(sim,n,n,null,true);
   const details=JSON.parse(JSON.stringify(rows.map(c=>c.detail?.()??null)));

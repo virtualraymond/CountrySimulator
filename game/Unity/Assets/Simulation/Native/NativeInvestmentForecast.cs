@@ -155,7 +155,7 @@ namespace Ledger.Simulation
                         Add(s,type,(double)q["size"]);
                 }
                 foreach(var q in x["sites"] as JArray??new JArray())
-                    if(Live(q) && !Yes(q["retool"]) && !((int?)q["leg"]>=0)) Include(q);
+                    if(Live(q) && !(q["retool"] is JObject) && !Yes(q["retool"]) && !((int?)q["leg"]>=0)) Include(q);
                 foreach(var q in (x["fiscal"] as JObject)?["queue"] as JArray??new JArray())
                     if(!((int?)q["leg"]>=0)) Include(q);
                 if(pending!=null) foreach(var q in pending) Include(q);
