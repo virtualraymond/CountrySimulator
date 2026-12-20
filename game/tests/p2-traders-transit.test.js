@@ -6,6 +6,7 @@ import { createWorld, at } from '../core/state.js';
 import { Book, clearUniform } from '../core/market/clearing.js';
 import { CLS as BUYER } from '../core/market/rationing.js';
 import { HOLDER } from '../core/money.js';
+import { finiteNumbers, stockOwnership } from '../core/ledger.js';
 import * as traders from '../core/trade/traders.js';
 import { MODE, CLS } from '../core/trade/legs.js';
 
@@ -70,6 +71,24 @@ function bareWorld(tables) {
 }
 const ctxOf = (tables, world) => ({ tables, world, scratch: {}, reasons: [], reason(r) { this.reasons.push(r); }, alert() {} });
 const GRAIN = 1;
+
+test('stock checks count every nation and flag corrupt cells among empty shelves', () => {
+  const tables = makeTables(), world = bareWorld(tables);
+  const i = at(world, 2, GRAIN), j = world.stocks.qty.length + i;
+  world.trade.held[i] = 2;
+  world.trade.held[j] = 3;
+  world.stocks.qty[i] = 5;
+  assert.deepEqual(stockOwnership.end(world, tables), []);
+  for (const value of [-1, NaN]) {
+    world.trade.held[j] = value;
+    const errors = stockOwnership.end(world, tables);
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0].holder, 'state:a2 good:grain');
+    assert.equal(errors[0].expected, 2 + value);
+  }
+  world.trade.held[j] = Infinity;
+  assert.ok(finiteNumbers.end(world, tables).some(e => e.holder.startsWith('trade.held ') && e.actual === Infinity));
+});
 
 test('goods sharing a freight search keep independent route paths and recheck closures', () => {
   const tables = makeTables();

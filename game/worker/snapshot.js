@@ -16,7 +16,7 @@ import { techId } from '../core/pm.js';
 import * as people from '../core/people.js';
 import { packRoutes } from './protocol.js';
 import { pinRail } from '../core/trade/rail.js';
-import { MODE, MODE_IDS, legCapacity } from '../core/trade/legs.js';
+import { MODE, MODE_IDS, legCapacity, ports as portInfo, portCapacity } from '../core/trade/legs.js';
 import { PHASE_IDS, BANK, backed, bankRateOf, reservesValue } from '../core/finance/banks.js';
 import { lendGrowth, climate, aiRateTarget, CB as CBK } from '../core/finance/centralbank.js';
 import { fxRate, GOLD, LAW_CAPS } from '../core/trade/tariffs.js';
@@ -92,9 +92,10 @@ export function tradeSnapshot(sim, compactRoutes = false) {
   } finally {
     if (pin && !wasPinned) pinRail(w, t, false);
   }
-  const ports = [];
+  // A snapshot cannot change any port. Validate the buildings once for the entire coastline.
+  const ports = [], P = portInfo(w, t);
   for (let s = 0; s < w.dims.nStates; s++) {
-    const cap = legCapacity(w, t, s, MODE.COAST);
+    const cap = P.free && P.levels[s] > 0 ? Infinity : portCapacity(P.levels[s]);
     if (cap > 0 || L.portUsed[s] > 0) ports.push({ s, used: L.portUsed[s], cap, full: L.portFull[s] });
   }
   const routes = (compactRoutes ? packRoutes(w.trade.routes, MODE_IDS) : null) ?? w.trade.routes.map((r) => ({

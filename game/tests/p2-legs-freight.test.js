@@ -6,6 +6,7 @@ import { loadTables, DEFAULT_TABLES_URL } from '../data/load.js';
 import { createWorld, makeBuilding } from '../core/state.js';
 import * as legs from '../core/trade/legs.js';
 import * as services from '../core/services.js';
+import { tradeSnapshot } from '../worker/snapshot.js';
 
 const MAPS = new URL('../maps/', import.meta.url);
 const AURELITH = new URL('../data/aurelith/', import.meta.url);
@@ -45,6 +46,20 @@ function chain() {
   legs.initLegs(world, tables);
   return { tables, world };
 }
+
+test('trade snapshots recheck ports between weeks and keep occupied closed ports visible', () => {
+  const sim = chain(), { world, tables } = sim;
+  world.trade = { routes: [] };
+  const snapshot = () => tradeSnapshot(sim).ports.map(({s, cap}) => [s, cap]);
+  assert.deepEqual(snapshot(), [[3, Infinity], [4, Infinity]]);
+  world.buildings[0].closed = true;
+  world.legs.portUsed[3] = 1;
+  assert.deepEqual(snapshot(), [[3, 0], [4, Infinity]]);
+  world.legs.portUsed[3] = 0;
+  assert.deepEqual(snapshot(), [[4, legs.legCapacity(world, tables, 4, COAST)]]);
+  world.buildings[0].closed = false;
+  assert.deepEqual(snapshot(), [[3, Infinity], [4, Infinity]]);
+});
 
 test('leg graph: Aurelith 145 legs, 12 navigable river legs (map.md 4 + map_edits.md 8, P8-map), CSR both directions', async () => {
   const { tables } = await loadTables([DEFAULT_TABLES_URL, AURELITH]);

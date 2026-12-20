@@ -105,7 +105,12 @@ export const stockOwnership = {
     const trade = world.trade;
     if (trade) {
       const cells = owned.length;
-      for (let k = 0; k < trade.held.length; k++) owned[k % cells] += trade.held[k];
+      // Most nation/state/good combinations hold nothing. Read every cell,
+      // preserving nation order and reporting nonfinite or negative stock too.
+      for (let k = 0; k < trade.held.length; k++) {
+        const q = trade.held[k];
+        if (q !== 0) owned[k % cells] += q;
+      }
       for (const r of trade.routes) if (r.waiting > 0 && r.src >= 0) owned[r.src * nG + r.good] += r.waiting;
     }
     const out = [];
