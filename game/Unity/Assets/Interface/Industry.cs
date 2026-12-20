@@ -93,7 +93,7 @@ namespace Ledger.Player
             rail.Add(search);
             var summary=Text(rail,"",13,true);
             bool grouped=capture!="registry-table" && visit.grouped,desc=true;
-            int sort=2;
+            int sort=grouped?2:7;
             var open=new HashSet<string>();
             var choices=visit.picks;
             var matches=new List<Func<JObject,bool>>();
@@ -162,7 +162,20 @@ namespace Ledger.Player
             double Fill(List<JObject> set)=>Sum(set,"need")>0?Math.Min(1,Sum(set,"staff")/Sum(set,"need")):-1;
             double Reserve(List<JObject> set)=>set.Average(b=>Math.Clamp((double?)b["reserve"]??0,0,1));
             scroll.Add(table);
-            int[] widths={0,86,48,90,59,59,75,75,68,69,65,77,100};
+            int[] widths={0,81,53,90,53,53,80,75,75,69,64,77,100};
+            string OwnerLabel(string owner)=>owner=="Government"?"State":owner;
+            Toggle SelectionBox(bool selectedNow,string label)
+            {
+                var toggle=new Toggle{value=selectedNow,tooltip="Select "+label};
+                var box=toggle.Q("unity-checkmark");
+                if(box!=null)
+                {
+                    box.style.backgroundColor=(Color)new Color32(31,40,43,255);
+                    Edge(box,new Color32(149,123,76,255),1,2);
+                    box.style.unityBackgroundImageTintColor=Brass;
+                }
+                return toggle;
+            }
             double Sum(IEnumerable<JObject> set,string key)=>set.Sum(x=>(double?)x[key]??0);
             double Productivity(List<JObject> set)=>Sum(set,"staff")>0 ?
                 52*(Sum(set,"revenue")-Sum(set,"inputs"))/Sum(set,"staff"):double.NegativeInfinity;
@@ -206,9 +219,23 @@ namespace Ledger.Player
                 {
                     string title=titles[at];
                     if(at==12){Text(header,title,13,true).style.width=widths[at];continue;}
-                    Key(header,title+(sort==at?(desc?" ▼":" ▲"):""),()=>{
+                    var column=Key(header,title,()=>{
                         desc=sort==at?!desc:at>=2;sort=at;Draw();
                     },widths[at]);
+                    column.style.whiteSpace=WhiteSpace.NoWrap;
+                    column.style.height=32;
+                    column.tooltip="Sort by "+title;
+                    if(sort==at)
+                    {
+                        column.style.color=Brass;
+                        column.style.paddingBottom=7;
+                        var arrow=Text(column,desc?"▼":"▲",9,true);
+                        arrow.style.position=Position.Absolute;
+                        arrow.style.bottom=0;
+                        arrow.style.marginTop=arrow.style.marginBottom=0;
+                        arrow.pickingMode=PickingMode.Ignore;
+                        column.tooltip+=desc?" · Descending":" · Ascending";
+                    }
                 }
                 int num=0;
                 foreach(var set in rows.Skip(offset).Take(page))
@@ -218,14 +245,7 @@ namespace Ledger.Player
                     if(expandFirst){open.Add(key);expandFirst=false;}
                     var entry=Line(table);
                     entry.style.backgroundColor=(Color)(num++%2==0?new Color32(43,43,39,246):new Color32(33,35,34,246));
-                    var tick=new Toggle{value=set.All(selected.Contains)};
-                    var box=tick.Q("unity-checkmark");
-                    if(box!=null)
-                    {
-                        box.style.backgroundColor=(Color)new Color32(31,40,43,255);
-                        Edge(box,new Color32(149,123,76,255),1,2);
-                        box.style.unityBackgroundImageTintColor=Brass;
-                    }
+                    var tick=SelectionBox(set.All(selected.Contains),Title(first));
                     tick.showMixedValue=!tick.value && set.Any(selected.Contains);
                     tick.RegisterValueChangedCallback(e=>{
                         if(e.newValue) selected.UnionWith(set);else selected.ExceptWith(set);
@@ -272,20 +292,24 @@ namespace Ledger.Player
                     var owners=set.Select(b=>(string)b["owner"]).Distinct().ToList();
                     if(!grouped&&first["sale"] is JObject offer)
                     {
-                        var ownerButton=Key(entry,owners[0],()=>{saleOrder(first);Draw(offset);},widths[10]);
+                        var ownerButton=Key(entry,OwnerLabel(owners[0]),()=>{saleOrder(first);Draw(offset);},widths[10]);
                         ownerButton.tooltip=(bool)offer["forced"]?"Sale required by law":(bool)offer["blocked"]?"Privatization prohibited":
                             (bool)offer["on"]?"Withdraw from sale":"Privatize state levels";
                         ownerButton.SetEnabled(!(bool)offer["forced"]&&!(bool)offer["blocked"]&&!session.Ended);
                         if((bool)offer["on"])Edge(ownerButton,Brass);
                     }
-                    else Cell(owners.Count==1?owners[0]:"Mixed",10,string.Join(", ",owners));
+                    else Cell(owners.Count==1?OwnerLabel(owners[0]):"Mixed",10,string.Join(", ",owners));
                     double queued=Sum(set,"queued");
                     Cell(Sum(set,"levels").ToString("N0")+(queued>0?" +"+queued:""),2,"Built levels + levels under construction");
                     var plates=Line(entry);
                     plates.style.width=widths[3]+2;
                     foreach(var id in (first["plates"]?.Values<string>()??((string)first["method"]??"").Split('+')).Take(4))
                     {
-                        var icon=Art(plates,"pm-"+id,21,25);
+                        var mount=new VisualElement();
+                        mount.style.width=21;mount.style.height=25;
+                        plates.Add(mount);
+                        var icon=Art(mount,"pm-"+id,21,25);
+                        MarkEmptyStep(mount,id);
                         if(icon.image==null)icon.image=Painting("ui-ic-gear-run")??Painting("ui-ic-grid");
                         Edge(icon,new Color32(101,88,62,255));
                         icon.tooltip=(string)(t.Find("methods",id)??t.Find("methodsteps",id))?["name"]??Methods(first);
@@ -316,19 +340,29 @@ namespace Ledger.Player
                     foreach(var b in set)
                     {
                         var detail=Line(table);
-                        var check=new Toggle{value=selected.Contains(b)};
+                        var check=SelectionBox(selected.Contains(b),Title(b)+" · "+State(b));
                         check.RegisterValueChangedCallback(e=>{if(e.newValue)selected.Add(b);else selected.Remove(b);SelectionChanged();Draw(offset);});
                         detail.Add(check);
                         string sid=(string)b["state"];
-                        Key(detail,State(b),()=>Navigate("state",sid),115);
-                        foreach(var good in b["consumes"].Values<string>())Art(detail,"g-"+good,20,20);
+                        Key(detail,State(b),()=>Navigate("state",sid,1),115);
+                        void Commodity(string good)
+                        {
+                            var art=Art(detail,"g-"+good,20,20);
+                            art.tooltip=Name("goods",good);
+                            art.pickingMode=PickingMode.Position;
+                            art.RegisterCallback<ClickEvent>(_=>Navigate("good",good));
+                            ContextLink(art,"good",good,sid);
+                        }
+                        foreach(var good in b["consumes"].Values<string>())Commodity(good);
+                        if(!b["consumes"].HasValues)Text(detail,"No inputs",12);
                         Text(detail," → ",13,true);
-                        foreach(var good in b["makes"].Values<string>())Art(detail,"g-"+good,20,20);
+                        foreach(var good in b["makes"].Values<string>())Commodity(good);
+                        if(!b["makes"].HasValues)Text(detail,"No output",12);
                         Key(detail,Methods(b),()=>Navigate("site",(string)b["id"])).style.height=38;
                         Text(detail,$"{b["owner"]} · {Status(b)} · Staff {(double?)b["staffFill"]:P0} · Run {(double?)b["run"]:P0}",12);
                         BuildSeal(detail,type,sid,"Build in "+State(b),24);
                         string listing=b["sale"] is JObject sale?((bool)sale["blocked"]?"Private investment prohibited":(bool)sale["forced"]?"Sale required by law":(bool)sale["on"]?"For sale":"Unlisted")+" · "+sale["levels"]+" state levels "+sale["wait"]:"";
-                        Text(table,$"Revenue £{b["revenue"]:N2} · Balance £{b["profit"]:N2} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")} · {listing}",12,true);
+                        Text(table,$"Revenue £{(double?)b["revenue"]:N2} · Wages £{(double?)b["wages"]:N2} · Balance £{(double?)b["profit"]:N2} · {((bool)b["subsidised"]?"Subsidised":"No subsidy")} · {listing}",12,true);
                     }
                 }
             }
