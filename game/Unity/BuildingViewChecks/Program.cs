@@ -1,0 +1,18 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using Ledger.Simulation;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+var data=NativeData.Load(args[0],args[1]);
+using var file=File.OpenRead(Path.Combine(args[0],args[1]+".opening.gz"));
+using var reader=new StreamReader(new GZipStream(file,CompressionMode.Decompress));
+var w=new NativeWorld(new SaveEnvelope(reader.ReadToEnd()),data);
+var initial=w.Capture().Snapshot();
+var view=new JObject();
+var buildings=new BuildingViews();
+buildings.Read(w,0,"buildings",view);
+view["funding"]=BuildingViews.Plan(w,0,null);
+if(!JToken.DeepEquals(initial,w.Capture().Snapshot())) throw new Exception("Inspection changed the world");
+Console.WriteLine(view.ToString(Formatting.None));
