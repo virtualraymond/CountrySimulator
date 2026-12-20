@@ -1,0 +1,214 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeFinance
+    {
+        public static void Run(NativeWorld w, JArray reasons, JObject scratch)
+        {
+            if (w.State["fin"] == null || w.State["fin"].Type == JTokenType.Null || w.State["fin"].Type == JTokenType.Boolean && !(bool)w.State["fin"]) return;
+            NativeCurrency.WeeklyCurrency(w, reasons, scratch);
+            NativeCurrency.CentralBank(w, reasons, scratch);
+            Service(w, reasons, scratch);
+            NativePublicFinance.FiscalWeekly(w, reasons, scratch);
+            NativeCurrency.WeeklyBonds(w, reasons, scratch);
+            NativeFirms.Run(w, reasons, scratch);
+            Weekly(w, reasons, scratch);
+        }
+
+        public static void Service(NativeWorld w, JArray reasons, JObject scratch) => new Book(w,reasons,scratch).Service();
+        public static void Weekly(NativeWorld w, JArray reasons, JObject scratch) => new Book(w,reasons,scratch).Weekly();
+        public static double LoanRate(double bankRate, double conf, bool foreign = false) =>
+            bankRate + .02 + .04 * (1 - Math.Min(100, Math.Max(0, conf)) / 100) + (foreign ? .005 : 0);
+        public static double BankRateOf(NativeWorld w, int n) =>
+            w.State["central"]?["on"] is JObject on && Convert.ToInt32(w.Column(on).GetValue(n)) != 0
+                ? w.Column<double>(w.State["central"]["rate"])[n] : (double?)w.State["continent"]?["rate"] ?? .05;
+
+        public static double BankOp(NativeWorld w, JArray reasons, JObject scratch, int n, int op, int holderType, int holderId, double amount, JObject loan = null)
+            => new Book(w,reasons,scratch).Post(n,op,holderType,holderId,amount,loan);
+        public static double WriteOff(NativeWorld w, JArray reasons, JObject scratch, JObject loan, double amount, string why)
+            => loan["face"] != null
+                ? BankOp(w,reasons,scratch,(int)loan["holder"],3,4,(int)loan["issuer"],Math.Max(0,amount),loan)
+                : BankOp(w,reasons,scratch,(int)loan["bank"],3,(int)loan["bType"],(int)loan["bId"],
+                    Math.Min(amount,(double)loan["principal"]+(double)loan["arrears"]),loan);
+        public static JObject NewLoan(NativeWorld w, JArray reasons, JObject scratch, JObject spec) => new Book(w,reasons,scratch).Open(spec);
+
+        sealed partial class Book
+        {
+            readonly NativeWorld w;
+            readonly JArray reasons;
+            readonly JObject scratch;
+            const double Eps = 1e-9;
+            readonly static int[] Signs = {1,-1,-1,0,1,1,-1,-1,1,1,-1,-1,-1,0,-1,1};
+            JObject S => w.State;
+            JToken B => S["banks"];
+            JToken N => S["nations"];
+            JToken F => S["flows"];
+            JToken C => S["credit"];
+            JArray Loans => (JArray)C["loans"];
+            int Week => (int)S["week"];
+            int Count => (int)S["dims"]["nNations"];
+            int Professions => w.Column(S["households"]["cash"]).Length / w.Column(S["states"]["nation"]).Length;
+            double[] D(JToken marker) => w.Column<double>(marker);
+            double[] Bank(string key) => D(B[key]);
+            int I(JToken marker,int i) => Convert.ToInt32(w.Column(marker).GetValue(i));
+            void Set(JToken marker,int i,int value)
+            {
+                var a = w.Column(marker);
+                a.SetValue(Convert.ChangeType(value, a.GetType().GetElementType()), i);
+            }
+            double Par(int n) => N["par"] == null ? 1 : D(N["par"])[n];
+            double Fx(int from,int to) => from == to ? 1 : Par(from)/Par(to);
+            double Silver => (double?)S["continent"]?["bullion"]?["silverPrice"] ?? 1/15.5;
+            double Reserves(int n) => (Bank("gold")[n]+Bank("silver")[n]*Silver)/Par(n);
+            bool Tech(int n,string id) => w.Data["techs"]?["index"]?[id] is JValue t && N["tech"] != null &&
+                I(N["tech"],n*((JArray)w.Data["techs"]["rows"]).Count+(int)t)==1;
+            bool Backed(int n) => Bank("capital")[n]>0 && I(N["banking"],n)==3 && Tech(n,"T-38");
+            public Book(NativeWorld world,JArray log,JObject context) { w=world; reasons=log; scratch=context; }
+            JToken Borrower(int type,int id) => type==1 ? S["buildings"][id] : type==6 ? S["sites"][id] : null;
+            int Home(int type,int id) => type switch {
+                1 => I(S["states"]["nation"],(int)S["buildings"][id]["state"]),
+                2 => I(S["states"]["nation"],id/Professions),
+                6 => (int)S["sites"][id]["nation"], _ => id
+            };
+            double[] Balance(int type) => D(type switch {
+                2 => S["households"]["cash"], 3 or 5 => N["ownersCash"], 4 => N["treasury"],
+                _ => throw new ArgumentOutOfRangeException(nameof(type))
+            });
+            double Cash(int type,int id) => (double?)Borrower(type,id)?["cash"] ?? Balance(type)[id];
+            double Ship(int from,int to,double gold) => NativeCurrency.ShipMetal(w,reasons,scratch,from,to,gold);
+
+            public double Post(int n,int op,int type,int id,double amount,JObject loan=null)
+            {
+                if (op==13 ? amount==0 || double.IsNaN(amount) || double.IsInfinity(amount) : !(amount>0)) return 0;
+                var flows=D(F["bankOp"]);
+                if (flows.Length < Signs.Length*Count)
+                {
+                    Array.Resize(ref flows,Signs.Length*Count);
+                    F["bankOp"]=w.AddColumn(flows);
+                }
+                bool bond=loan?["face"]!=null, inter=!bond && (int?)loan?["bType"]==8;
+                int cur=loan==null?n:(int)loan[bond?"issuer":"cur"], h=n;
+                double k=Fx(cur,n);
+                bool home=cur==n && !inter;
+                int sign=Signs[op];
+                if (sign!=0)
+                {
+                    h=Home(type,id);
+                    var br=Borrower(type,id);
+                    if (br!=null) br["cash"]=(double)br["cash"]+sign*amount;
+                    else Balance(type)[id]+=sign*amount;
+                    Bank("deposits")[h]+=sign*amount;
+                    if (type==4 && (op==6 || op==1 || op==12) && F["treasuryOut"]!=null) D(F["treasuryOut"])[id]+=amount;
+                }
+                flows[op*Count+h]+=amount;
+                void Asset(double delta)
+                {
+                    if (loan!=null && !bond)
+                    {
+                        double a=delta<0?Math.Min((double)loan["arrears"],-delta):0;
+                        if (delta<0) loan["arrears"]=(double)loan["arrears"]-a;
+                        loan["principal"]=(double)loan["principal"]+(delta+a);
+                    }
+                    bool bonds=bond || loan==null && (op==5 || op==7);
+                    Bank(bonds?(home?"bondsHeld":"foreignBonds"):(home?"loans":"foreign"))[n]+=home?delta:delta*k;
+                }
+                void Transfer(int a,int b) { if (loan!=null && !bond && !home && !inter) Ship(a,b,amount*Par(cur)); }
+                switch (op)
+                {
+                    case 0: Asset(amount); Transfer(n,cur); break;
+                    case 1: case 6: Bank("capital")[n]+=amount*k; Transfer(cur,n); break;
+                    case 2: Asset(-amount); Transfer(cur,n); break;
+                    case 3:
+                        Asset(-amount);
+                        Bank("capital")[n]-=amount*k;
+                        Bank("lossRing")[n*12+11]+=amount*k;
+                        if (inter)
+                        {
+                            int b=(int)loan["bId"];
+                            Bank("foreign")[b]+=amount*Fx(cur,b);
+                            Bank("capital")[b]+=amount*Fx(cur,b);
+                        }
+                        break;
+                    case 4: Bank("capital")[n]-=amount; break;
+                    case 5: Asset(amount); break;
+                    case 7: Asset(-amount); break;
+                    case 8: break;
+                    case 9: Bank("cbDebt")[n]-=amount; break;
+                    case 14: case 15:
+                        B["issued"]??=w.AddColumn(new double[Count]);
+                        Bank("issued")[n]+=sign*amount;
+                        break;
+                    default: Bank("capital")[n]+=amount; break;
+                }
+                return amount;
+            }
+
+            bool LendOpen(int m,int n)
+            {
+                var d=S["diplo"];
+                if (d==null || d.Type==JTokenType.Null) return true;
+                if (Convert.ToDouble(w.Column(d["rel"]).GetValue(m*Count+n)) < -25) return false;
+                string a=(string)d["ids"][m],b=(string)d["ids"][n];
+                return !(S["trade"]?["overrides"] is JArray overrides && overrides.Any(o =>
+                    (string)o["kind"]=="embargo" && (int)o["until"]>Week &&
+                    ((string)o["nation"]==a && (string)o["target"]==b || (string)o["nation"]==b && (string)o["target"]==a)));
+            }
+
+            public JObject Open(JObject spec)
+            {
+                int m=(int)spec["bank"],type=(int)spec["bType"],id=(int)spec["bId"];
+                string kind=(string)spec["kind"];
+                bool inter=kind=="interbank";
+                int cur=inter?((int?)spec["cur"]??m):Home(type,id);
+                bool foreign=inter || m!=cur;
+                double principal=(double?)spec["principal"]??0,k=Fx(cur,m),add=principal*k;
+                if (!inter)
+                {
+                    if (I(N["banking"],m)==0 || Week<I(B["freezeUntil"],m) || Bank("room")[m]<=0 || add>Bank("room")[m]+Eps) return null;
+                    if (foreign && (!Tech(m,"T-43") || I(C["controls"],m)!=0 || I(C["controls"],cur)!=0 || !LendOpen(m,cur) ||
+                        Bank("foreign")[m]+add>D(C["foreignLimit"])[m]*(Bank("loans")[m]+Bank("foreign")[m]+add)+Eps)) return null;
+                }
+                double rate=(double?)spec["rate"]??LoanRate(BankRateOf(w,m),Bank("conf")[m],foreign);
+                if (inter)
+                {
+                    foreach (JObject old in Loans.Reverse())
+                    {
+                        if ((int)old["start"]!=Week) break;
+                        if ((string)old["kind"]!="interbank" || (int)old["bank"]!=m || (int)old["bId"]!=id || (int)old["cur"]!=cur || (double)old["rate"]!=rate) continue;
+                        old["principal"]=(double)old["principal"]+principal;
+                        Bank("foreign")[m]+=add;
+                        Bank("foreign")[id]-=principal*Fx(cur,id);
+                        return old;
+                    }
+                }
+                int next=(int)C["nextId"];
+                C["nextId"]=next+1;
+                var rec=JObject.FromObject(new {id=next,bank=m,kind,bType=type,bId=id,cur,principal=0d,arrears=0d,rate,weekly=0d,start=Week,missedMonths=0,foreign});
+                Loans.Add(rec);
+                if (inter)
+                {
+                    rec["principal"]=principal;
+                    Bank("foreign")[m]+=add;
+                    Bank("foreign")[id]-=principal*Fx(cur,id);
+                    return rec;
+                }
+                if (principal>0)
+                {
+                    Post(m,0,type,id,principal,rec);
+                    Bank("room")[m]-=add;
+                }
+                var br=Borrower(type,id);
+                if (type==6) br["loanId"]=next;
+                else if (br!=null) ((JArray)(br["loanIds"]??=new JArray())).Add(next);
+                if (kind=="term" || kind=="site")
+                    reasons.Add(JObject.FromObject(new {week=Week,kind="lend",actor=new {type="bank",id=m},act="loan",
+                        target=new {type=type==6?"site":"building",id},amount=principal,because=new[] {
+                            new {factor="rate",value=rate},new {factor="room",value=Bank("room")[m]},new {factor="conf",value=Bank("conf")[m]} }}));
+                return rec;
+            }
+        }
+    }
+}
