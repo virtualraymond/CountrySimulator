@@ -201,9 +201,19 @@ namespace Ledger.Simulation
         {
             double left=Math.Max(0,amount);
             if(!(left>0)) return 0;
-            var bonds=(w.State["credit"]?["bonds"] as JArray)??new JArray();
-            foreach(var bond in bonds.OfType<JObject>().Where(b=>Scalar.Integer(b["issuer"])==n && Scalar.Real(b["face"])>0)
-                .OrderByDescending(b=>Scalar.Real(b["rate"])).ThenBy(b=>Scalar.Integer(b["id"])))
+            return RedeemOrdered(w,reasons,scratch,amount,RepaymentOrder(w,n));
+        }
+
+        internal static IOrderedEnumerable<JObject> RepaymentOrder(NativeWorld w,int n) =>
+            ((w.State["credit"]?["bonds"] as JArray)??new JArray()).OfType<JObject>()
+                .Where(b=>Scalar.Integer(b["issuer"])==n && Scalar.Real(b["face"])>0)
+                .OrderByDescending(b=>Scalar.Real(b["rate"])).ThenBy(b=>Scalar.Integer(b["id"]));
+
+        internal static double RedeemOrdered(NativeWorld w,JArray reasons,JObject scratch,double amount,
+            System.Collections.Generic.IEnumerable<JObject> ordered)
+        {
+            double left=amount;
+            foreach(var bond in ordered)
             {
                 if(!(left>0)) break;
                 left-=RedeemBond(w,bond,left,reasons,scratch);
