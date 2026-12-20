@@ -55,7 +55,8 @@ namespace Ledger.Simulation
         }
         static class NativeFinance
         {
-            public static double Draw(NativeWorld w,JArray r,JObject a,int i,double amount) => throw new Exception("Funded fixture");
+            public struct DrawLookup {}
+            public static double Draw(NativeWorld w,JArray r,JObject a,int i,double amount,ref DrawLookup lookup) => throw new Exception("Funded fixture");
         }
         static class NativeOrderTally
         {

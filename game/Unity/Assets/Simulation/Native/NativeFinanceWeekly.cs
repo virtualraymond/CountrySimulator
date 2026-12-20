@@ -1,19 +1,57 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
     public static partial class NativeFinance
     {
-        public static JObject LoanById(NativeWorld w,int id) => id<0 ? null :
-            w.State["credit"]?["loans"]?.OfType<JObject>().LastOrDefault(l=>Scalar.Integer(l["id"])==id);
+        public static JObject LoanById(NativeWorld w,int id)
+        {
+            if(id<0) return null;
+            var rows=w.State["credit"]?["loans"];
+            if(rows is JArray loans)
+            {
+                // Site loans are appended. Search newest first even for unordered or duplicate IDs.
+                for(int i=loans.Count-1;i>=0;--i)
+                    if(loans[i] is JObject loan && Scalar.Integer(loan["id"])==id) return loan;
+                return null;
+            }
+            return rows?.OfType<JObject>().LastOrDefault(l=>Scalar.Integer(l["id"])==id);
+        }
+        // Owned by one posting loop. These loops only append loans, never reorder
+        // or replace existing IDs. Public one-off calls always read the live book.
+        internal struct DrawLookup
+        {
+            Dictionary<int,JObject> last;
+            int indexed;
+            bool searched;
+            internal JObject Find(NativeWorld w,int id)
+            {
+                if(id<0) return null;
+                if(!searched || !(w.State["credit"]?["loans"] is JArray loans) || loans.Count<16)
+                {
+                    searched=true;
+                    return LoanById(w,id);
+                }
+                last??=new Dictionary<int,JObject>(loans.Count);
+                for(;indexed<loans.Count;indexed++)
+                    if(loans[indexed] is JObject row) last[Scalar.Integer(row["id"])]=row;
+                return last.TryGetValue(id,out var match)?match:null;
+            }
+        }
         public static double Draw(NativeWorld w,JArray reasons,JObject scratch,int siteId,double amount)
+        {
+            DrawLookup lookup=default;
+            return Draw(w,reasons,scratch,siteId,amount,ref lookup);
+        }
+        internal static double Draw(NativeWorld w,JArray reasons,JObject scratch,int siteId,double amount,ref DrawLookup lookup)
         {
             var site=w.State["sites"][siteId];
             double want=Math.Min(amount,Scalar.Real(site["credit"]));
             if (!(want>1e-9)) return 0;
-            var loan=LoanById(w,Scalar.OptionalInteger(site["loanId"])??-1);
+            var loan=lookup.Find(w,Scalar.OptionalInteger(site["loanId"])??-1);
             if (loan==null) return 0;
             double got=BankOp(w,reasons,scratch,Scalar.Integer(loan["bank"]),0,6,siteId,want,loan);
             Book.Exact(site,"credit",Scalar.Real(site["credit"])-got);
@@ -36,6 +74,7 @@ namespace Ledger.Simulation
                 Scalar.Real(l["rate"])/52*Owed(l)+Scalar.Real(l["arrears"])+Instal(l);
             public void Service()
             {
+                DrawLookup lookup=default;
                 for (int i=0;i<Loans.Count;i++)
                 {
                     var l=(JObject)Loans[i];
@@ -46,7 +85,7 @@ namespace Ledger.Simulation
                     if (type==8) { Interbank(l,id,n,interest); continue; }
                     var br=Borrower(type,id);
                     if (Scalar.Text(l["kind"])=="site" && type==6 && Cash(type,id)<interest)
-                        Draw(w,reasons,scratch,id,interest-Math.Max(0,Cash(type,id)));
+                        Draw(w,reasons,scratch,id,interest-Math.Max(0,Cash(type,id)),ref lookup);
                     double cash=Math.Max(0,Cash(type,id)),instal=Instal(l);
                     Exact(l,"weekly",instal);
                     double pi=Math.Min(interest,cash);

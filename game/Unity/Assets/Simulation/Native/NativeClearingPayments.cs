@@ -164,6 +164,7 @@ namespace Ledger.Simulation
                 if (nation >= 0) price = Math.Max(price, w.Column<double>(marker)[nation * c.Goods.Id.Length + book.Item]);
             }
             Dictionary<int, double> reserved = null;
+            NativeFinance.DrawLookup lookup=default;
             foreach (int i in indices)
             {
                 var site = sites[i];
@@ -185,7 +186,7 @@ namespace Ledger.Simulation
                     }
                 }
                 if (!(q > 1e-9)) continue;
-                if (!gov && q * bid > cash) NativeFinance.Draw(w, reasons, scratch, i, q * bid - cash);
+                if (!gov && q * bid > cash) NativeFinance.Draw(w, reasons, scratch, i, q * bid - cash,ref lookup);
                 if (!gov) q = Math.Min(q, Math.Max(0, Scalar.Real(site["cash"])) / bid);
                 book.AddBuy(Holder.Site, i, q, bid, BuyerClass.Site);
             }

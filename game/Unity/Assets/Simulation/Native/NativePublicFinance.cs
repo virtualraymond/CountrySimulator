@@ -26,8 +26,11 @@ namespace Ledger.Simulation
                 Obligations();
                 Projects();
                 Loans();
+                // Budget summed positive faces in book order. Government loan interest
+                // posts separately and does not change the coupon requirement.
+                var need=D(f,"need");
                 var interest=new double[nn];
-                for(int n=0;n<nn;n++) BookSpend(w,n,9,interest[n]=InterestWeek(w,n));
+                for(int n=0;n<nn;n++) BookSpend(w,n,9,interest[n]=need[n*18+9]);
                 if(date.MonthEnd)
                 {
                     // Both passes use the same ownership map. Keep source order within each nation.
