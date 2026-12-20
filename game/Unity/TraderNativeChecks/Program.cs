@@ -29,6 +29,7 @@ NativeTraders.TakeHeld(world, 0, 0, 0, .23);
 NativeTraders.NoteSold(world, 0, 0, 0, .23);
 NativeTraders.NoteBuy(world, reasons, scratch, 0, 0, 3, 2, 12, false, 0);
 var freight=new NativeTraders.FreightOrders();
+freight.Reset(1,2);
 freight.Add(0,0,0,1,1);
 freight.Add(0,1,64,1,1);
 scratch.AddAnnotation(freight);
@@ -37,7 +38,6 @@ NativeTraders.PostFreightBuys(world, reasons, scratch, book, 0, 0);
 if (book.BuyCount != 1 || book.Buyers[0].Tag != -2 || book.Buyers[0].Quantity != 6)
     throw new Exception("Freight pooling");
 NativeTraders.NoteBuy(world, reasons, scratch, 0, -2, 6, 3, 1, true, 0);
-NativeTraders.Spoil(world, reasons, scratch);
 NativeTraders.Settle(world, reasons, scratch);
 Console.WriteLine(new JObject { ["inventory"] = inventory, ["orders"] = orders,
     ["spent"] = JArray.FromObject(world.Column(scratch["tradeSpent"])), ["state"] = world.Capture().State }.ToString(Formatting.None));

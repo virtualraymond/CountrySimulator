@@ -88,10 +88,10 @@ export function stateModel(store, tables, me, s) {
 
 const A_ = (store) => store.snap?.arrays ?? {};
 /** stockCell(A, i) -> the Stock cell of a state x good: weeks all its stocks last at this week's orders (toned when low), the units
- *  under it, and on hover where they sit, what spoiled and the weekly shipments (design/markets-trade.md "Prices and stocks"). */
+ *  under it, and on hover where they sit and the weekly shipments (design/markets-trade.md "Prices and stocks"). */
 function stockCell(A, i) {
   const all = (A.stock?.[i] ?? 0) + (A.inStock?.[i] ?? 0) + (A.store?.[i] ?? 0);
-  const tip = `${stockSplit({ shelf: A.stock?.[i], inStock: A.inStock?.[i], store: A.store?.[i], spoiled: A.spoiled?.[i] })}\nShipped in ${num(A.shippedIn?.[i] ?? 0)} / out ${num(A.shippedOut?.[i] ?? 0)} a week`;
+  const tip = `${stockSplit({ shelf: A.stock?.[i], inStock: A.inStock?.[i], store: A.store?.[i] })}\nShipped in ${num(A.shippedIn?.[i] ?? 0)} / out ${num(A.shippedOut?.[i] ?? 0)} a week`;
   return `<span title="${esc(tip)}">${coverChip(coverWeeks(all, A.demand?.[i]))}<div class="sv-sub">${value(all, 'qty', { icon: 'crate' })}</div></span>`;
 }
 const kv = (ic, label, html) => `<div class="sv-kv"><span>${icon(ic)}${esc(label)}</span><span>${html}</span></div>`;

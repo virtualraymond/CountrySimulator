@@ -169,7 +169,7 @@ const headOf = (world) => world.week % OVERSEAS.RING;
  *   cycle  Float64Array(nR * nG) own-cycle multiplier (1 at start); cycleOn 1
  *   status Int8Array(nR * nG) STATUS of the last reason record (contract addition: 'on change only' needs memory)
  *   wkRefill, wkBought, wkSent, wkSold, wkSpoil Float64Array(nR * nG): this week's pool refill, goods bought from the
- *                       pool, lots dispatched toward the region, lots sold to it on arrival, inbound spoilage
+ *                       pool, lots dispatched toward the region, lots sold to it on arrival, reserved zero for legacy saves
  *                       (zeroed in weekly; read by the 'overseas-goods' and 'shipments' checks)
  *   soldCum, paidCum Float64Array(nR * nG) reports: units sold to the region on arrival and gold it paid, since the
  *                       start (debug panels and the flood scenario; never read by the simulation)
@@ -449,7 +449,7 @@ export function seaRoute(world, tables, s, r, lvAt = null) {
 
 const regionGood = (tables, i, nG) => `region:${regionRows(tables)[Math.floor(i / nG)]?.id ?? '#'} good:${tables.goods.rows[i % nG].id}`;
 
-/** 'overseas-goods': per region x good, Δpool = wkRefill - wkBought; Δinbound = wkSent - wkSold - wkSpoil. */
+/** 'overseas-goods': per region x good, Δpool = wkRefill - wkBought; Δinbound = wkSent - wkSold. */
 export const overseasGoodsCheck = {
   id: 'overseas-goods',
   begin(world) {
@@ -463,7 +463,7 @@ export const overseasGoodsCheck = {
     for (let i = 0; i < o.pool.length; i++) {
       const ep = memo.pool[i] + o.wkRefill[i] - o.wkBought[i];
       if (!near(ep, o.pool[i])) out.push({ check: 'overseas-goods', week: world.week, expected: ep, actual: o.pool[i], holder: `${regionGood(tables, i, nG)} pool` });
-      const ei = memo.inbound[i] + o.wkSent[i] - o.wkSold[i] - o.wkSpoil[i];
+      const ei = memo.inbound[i] + o.wkSent[i] - o.wkSold[i];
       if (!near(ei, o.inbound[i])) out.push({ check: 'overseas-goods', week: world.week, expected: ei, actual: o.inbound[i], holder: `${regionGood(tables, i, nG)} inbound` });
     }
     return out;

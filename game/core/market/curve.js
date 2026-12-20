@@ -11,7 +11,7 @@ export const ETA = 4;
 /** For nonstored goods and services the ask formula reads a shelf of at least SHELF_RATIO.MIN times the normal cover (the top ask). A fuller shelf always asks less,
  *  down to the range's floor: no upper clamp (Raymond, 18 Dec 2026, markets-trade.md). */
 export const SHELF_RATIO = Object.freeze({ MIN: 0.05 });
-/** Normal cover c* (weeks of normal sales a shelf holds): services and never-stored goods 0.2 (base price at 80% use); Fast spoilage 2;
+/** Normal cover c* (weeks of normal sales a shelf holds): services and never-stored goods 0.2 (base price at 80% use); legacy Fast class 2;
  *  grain 13; everything else 6. A goods row can set `cover` (and `eta`). */
 export const SERVICE_COVER = 0.2;   // review 18 Dec 2026: at 0.5 a carrier offered only half its capacity at base (haulage sat at 1.6x)
 export const COVER = Object.freeze({ default: 6, fast: 2, grain: 13 });

@@ -25,15 +25,6 @@ namespace Ledger.Simulation.Markets
                 string spoil = (string)row["spoil"];
                 NeverStored[g] = spoil == "Never stored";
                 StapleOrFuel[g] = !tables.Has("needs") && Id[g] == "grain";
-                string kind = (string)row["kind"];
-                if (!tables.Has("services") && (kind == "service" || kind == "freight")) continue;
-                var rate = row["spoilWeek"];
-                SpoilRates[g] = rate?.Type == JTokenType.Float || rate?.Type == JTokenType.Integer
-                    ? Math.Min(1, Math.Max(0, (double)rate))
-                    : spoil switch
-                    {
-                        "Slow" => .002, "Slow (0.4%/wk)" => .004, "Fast" => .03, "Never stored" => 1, _ => 0
-                    };
             }
             foreach (var need in tables.Rows("needs"))
             {
@@ -127,41 +118,7 @@ namespace Ledger.Simulation.Markets
             Qty[i] -= qty;
         }
 
-        public void Spoil(IEnumerable<JToken> buildings, double[] used, double[] spoiled)
-        {
-            if (used.Length != Qty.Length || spoiled.Length != Qty.Length)
-                throw new ArgumentException("Invalid flow grid");
-            foreach (JObject b in buildings)
-            {
-                // Match JS accumulation order even when input and output stocks share a good.
-                SpoilShelf(b, (JObject)b["held"], false);
-                if (b["inStock"] is JObject input) SpoilShelf(b, input, true);
-            }
-            for (int i = 0; i < Store.Length; i++)
-            {
-                double rate = goods.SpoilRates[i % width];
-                if (!(rate > 0) || !(Store[i] > 0)) continue;
-                double loss = Store[i] * rate;
-                TakeStore(i / width, i % width, loss);
-                used[i] += loss;
-                spoiled[i] += loss;
-            }
-
-            void SpoilShelf(JObject b, JObject shelf, bool input)
-            {
-                for (int g = 0; g < width; g++)
-                {
-                    double rate = goods.SpoilRates[g];
-                    if (!(rate > 0)) continue;
-                    double q = NativeWorld.Shelf.Read(shelf,goods.Id[g]) ?? 0;
-                    if (!(q > 0)) continue;
-                    double loss = q * rate;
-                    if (input) TakeIn(b, g, loss); else TakeHeld(b, g, loss);
-                    int i = Cell(b, g);
-                    used[i] += loss;
-                    spoiled[i] += loss;
-                }
-            }
-        }
+        // Legacy stock packets leave every owner and balance untouched.
+        public void Spoil(IEnumerable<JToken> buildings, double[] used, double[] spoiled) { }
     }
 }

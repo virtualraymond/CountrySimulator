@@ -242,38 +242,34 @@ test('updatePrice: price = p*, pe moves half way, one reason per band change, fl
   assert.equal(bandOf({ rationed: 5, pStar: 1.75, shelfLeft: 0, normalTotal: 100 }, 6, 1), 1);
 });
 
-test('spoilRates: test-model spoilWeek, services 0, full-table classes', async () => {
+test('spoilRates: all test and full-table goods retain their stock', async () => {
   const { tables, G } = await setup();
   const r = stocks.spoilRates(tables);
-  assert.equal(r[G('grain')], tables.goods.rows[G('grain')].spoilWeek);
+  assert.equal(r[G('grain')], 0);
   assert.equal(r[G('haulage')], 0);
   assert.equal(stocks.spoilRates(tables), r);
   const { tables: full } = await loadTables(FULL);
   const fr = stocks.spoilRates(full);
-  full.goods.rows.forEach((row, g) => {
-    const want = { 'Slow': 0.002, 'Slow (0.4%/wk)': 0.004, 'Fast': 0.03, 'Never stored': 1 }[row.spoil] ?? 0;
-    assert.equal(fr[g], want, row.id);
-  });
-  assert.ok(fr.some((x) => x === 0.03) && fr.some((x) => x === 0.002));
+  for (const rate of fr) assert.equal(rate, 0);
 });
 
-test('spoil: takes rate x held from buildings and stores, into used and spoiled; owners invariant holds', async () => {
+test('spoil: legacy settlement preserves shelves, inputs and stores', async () => {
   const { world, tables, ctx, G } = await setup();
-  const rates = stocks.spoilRates(tables);
+
   const b = world.buildings[0], g = G('grain'), c = G('cloth');
   for (const id of Object.keys(b.held)) stocks.takeHeld(world, tables, b, tables.goods.index.get(id), b.held[id]);   // an empty shelf to start
   for (const id of Object.keys(b.inStock ?? {})) b.inStock[id] = 0;
   stocks.addHeld(world, tables, b, c, 50); // inserted first: key order must not matter
   stocks.addHeld(world, tables, b, g, 100);
   stocks.addStore(world, 2, g, 10);
+  stocks.addIn(world, tables, b, g, 25);
   const q0 = world.stocks.qty.map((x, c) => x + world.stocks.inQty[c]), s0 = world.stocks.store[at(world, 2, g)];
   stocks.spoil(ctx);
-  const i = at(world, b.state, g), j = at(world, b.state, c), k = at(world, 2, g);
-  assert.ok(world.flows.spoiled[i] >= 100 * rates[g] - 1e-9 && world.flows.spoiled[j] >= 50 * rates[c] - 1e-9);   // other holders in the cell spoil too
-  assert.ok(world.flows.spoiled[k] >= 10 * rates[g] - 1e-9);
+  assert.ok(world.flows.spoiled.every(x => x === 0));
   assert.deepEqual(world.flows.used, world.flows.spoiled);
-  close(stocks.heldOf(tables, b, g), 100 * (1 - rates[g]));
-  close(world.stocks.store[k], s0 * (1 - rates[g]));
+  close(stocks.heldOf(tables, b, g), 100);
+  close(stocks.inOf(tables, b, g), 25);
+  close(world.stocks.store[at(world, 2, g)], s0);
   for (let cell = 0; cell < q0.length; cell++) close(world.stocks.qty[cell] + world.stocks.inQty[cell] + world.flows.used[cell], q0[cell]);   // owners invariant, every cell (shelves and input stocks)
 });
 
@@ -282,7 +278,12 @@ test('weekly runs with PHASE1_CHECKS hold on test5 and mid12 (26 weeks)', async 
     const { tables, hash } = await loadTables(src);
     const sim = createSim({ tables, tablesHash: hash, seed: 7, finance: false });
     const ledger = createLedger(PHASE1_CHECKS);
-    for (let w = 0; w < 26; w++) runWeek(sim, { ledger });
+    for (let w = 0; w < 26; w++) {
+      runWeek(sim, { ledger });
+      assert.ok(sim.world.flows.spoiled.every(q => q === 0));
+      const overseas = sim.world.continent?.overseas;
+      if (overseas) assert.ok(overseas.wkSpoil.every(q => q === 0));
+    }
     for (const p of sim.world.markets.price) assert.ok(Number.isFinite(p) && p > 0);
   }
 });

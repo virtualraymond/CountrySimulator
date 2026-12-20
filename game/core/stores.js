@@ -2,7 +2,7 @@
 // (design/markets-trade.md: "buy for or release from state stores"). A release order (qtyWeek < 0) offers up to its amount
 // of the store each week as a treasury shelf; what sells leaves the store and the buyers pay the treasury.
 // Phase 1 posts them only when a command (or a scenario act) sets one; Phase 5 adds the budget and Mixed economy's
-// guaranteed supply. Bought units go into stocks.store (owned by the treasury) and spoil like any stock.
+// guaranteed supply. Bought units go into stocks.store (owned by the treasury).
 // The treasury bids above everyone (Market / Mixed rationing serves it first) and may go below 0 in Phase 1
 // (no taxes or credit yet): alert 'treasury-overdrawn' once a month per nation, like the owners' covers.
 

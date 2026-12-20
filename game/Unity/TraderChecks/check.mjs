@@ -54,6 +54,6 @@ for(const [i,{label,actual,expected,spoil}] of fixtures.entries()) {
   (spoil?applyTraderSpoil:applyTraderSettlement)(actual,JSON.parse(lines[i]));
   deepStrictEqual(actual,expected,label);
 }
-ok(fixtures[0].actual.world.trade.held.some((v,i)=>v<lots[i]));
+deepStrictEqual(fixtures[0].actual.world.trade.held,lots);
 ok(fixtures.some(f=>f.actual.world.continent?.overseas?.purse?.some(v=>v>0)));
 console.log(fixtures.length,'isolated trader spoilage and settlement cases matched');

@@ -4,13 +4,13 @@
 > `markets.pe` and `services.pe` (expected prices, read by every decision) shadow `price`: any code that sets a start or base `price` must set `pe` too (construction's base once missed it and every sector bid 0).
 
 
-Spec: `lon\design\plans\build_plan.md` s.2 Phase 1; `lon\design\drafts\v2\markets.md` s.1–2; `lon\design\tables\buildings.md` (s.1 units; no upkeep, no wear) and `goods.md` (base prices, bulk, spoilage, services). Core rules from `ARCHITECTURE.md` apply (no DOM, no `Math.random`, `core/dmath.js` only, dense-index loops, reason records). Change a signature here first, then the code.
+Spec: `lon\design\plans\build_plan.md` s.2 Phase 1; `lon\design\drafts\v2\markets.md` s.1–2; `lon\design\tables\buildings.md` (s.1 units; no upkeep, no wear) and `goods.md` (base prices, bulk, services). Core rules from `ARCHITECTURE.md` apply (no DOM, no `Math.random`, `core/dmath.js` only, dense-index loops, reason records). Change a signature here first, then the code.
 
 ## 1. Packages and files
 
 | Pkg | Files (fill the `STUB(x)` bodies; keep the signatures) | Tests |
 | --- | --- | --- |
-| A clearing and stocks | `core/market/clearing.js` (`clearingOrder`, `clearBook`, `settleBook`, `recordMarket`, `updatePrice`), `core/market/stocks.js` (`spoilRates`, `spoil`) | `tests/p1-clearing.test.js` |
+| A clearing and stocks | `core/market/clearing.js` (`clearingOrder`, `clearBook`, `settleBook`, `recordMarket`, `updatePrice`), `core/market/stocks.js` (`addHeld`, `takeHeld`) | `tests/p1-clearing.test.js` |
 | B production | `core/production.js` (all), `saves/envelope.js` `REMAP_LISTS.buildings` | `tests/p1-production.test.js` |
 | C rationing (+ stand-ins) | `core/market/rationing.js`, `core/households_stub.js` | `tests/p1-rationing.test.js` |
 | D services (+ checks and scenarios) | `core/services.js`; harness scenarios `p1_*` (64-year ledger, ±5% settle, 40% grain shock, one scenario per law step) using `PHASE1_CHECKS` | `tests/p1-services.test.js` |
@@ -32,7 +32,7 @@ Already done and fixed (lead / this contract): `core/money.js` (`HOLDER`, `pay`,
    6. `settleBook` — money and goods (s.3, s.4).
    7. `recordMarket` — `markets.supply/demand/fill/hhFill`.
    8. `updatePrice` — `lastPrice = price`; `price = nextPrice(price, targetPrice(base, demand, supply, 0.25, 1.75, price), base)`; `markets.band`; band reason.
-3. `stocks.spoil` (after all goods sold).
+3. Unfilled stock stays with its owner.
 4. `services.clearServices` — for each service `k`, each state: `postServiceSells` → `postBuys(.., k, true)` (inputs of services, carting tag −2) → `households.postServiceBuys` → `clearBook` → `settleBook` (money only) → `services.supply/demand/sold/fill` → price with `floorMult` (freight 0.7, else 0.25).
 5. `production.settle` — building accounts with owners.
 
@@ -61,7 +61,6 @@ Buyers: building (inputs, running goods, carting), `HOUSEHOLDS[s]` (orders cappe
 | output realised (`postSells`) | `addHeld` (+qty, + held[good]) | `made +=` |
 | sold to a building, households or owners | `takeHeld` from each seller | `used +=` (used on purchase; no buyer inventories in Phase 1) |
 | sold to `TREASURY` | `takeHeld` + `addStore` | — |
-| spoilage | `takeHeld` / `takeStore` | `used +=`, `spoiled +=` |
 | services | never touch stocks or goods flows | `world.services.sold` only |
 
 Ledger `goods` (made − used = Δstock) and `stock-owners` (`stocks.qty = Σ held + store`) hold by construction if only the `stocks.js` helpers move stock. Test-model service goods (`kind: 'freight'`) keep untouched goods cells.
@@ -69,7 +68,7 @@ Ledger `goods` (made − used = Δstock) and `stock-owners` (`stocks.qty = Σ he
 ## 5. World state added (`core/state.js`; plain data, saved)
 
 - `nations.ownersCash` (from nations `ownersCash`), `nations.econ` (Int8, `ECON`: 0 Traditional, 1 Market default, 2 Mixed, 3 Planned; from nations `economicSystem` law id), `nations.planOrder[n]` (null = `PLAN_DEFAULT`), `nations.decrees` (`{ nation, good, buildingType }` ids).
-- `markets.band` (Int8 −1/0/+1), `markets.hhFill`; `stocks.store`; `flows.spoiled` (part of `used`; tick zeroes every `flows` array); `mods.output` (per state × good, default 1: harvest shocks and scenario acts).
+- `markets.band` (Int8 −1/0/+1), `markets.hhFill`; `stocks.store`; `flows.spoiled` (legacy zero; tick zeroes every `flows` array); `mods.output` (per state × good, default 1: harvest shocks and scenario acts).
 - `services.{base, price, lastPrice, supply, demand, sold, fill, band}` per state × service, axis `listServices(tables)` (services table, or test-model goods of kind `freight`). `dims` unchanged (`nServices = listServices(tables).length`).
 - `households.{pop, cash, budget}` per state (from states `pop`, `hhCash`).
 - `buildings[]` from `startBuildings` via `makeBuilding`: `{ id, type, method, state, capacity, built, run, cash, held: {goodId: qty}, inFill: [], short, emptyMonths, acct: { made, sold, revenue, wages, inputs, profit } }`. Iterate `held` through goods row order, never object keys.
@@ -86,7 +85,7 @@ Ledger `goods` (made − used = Δstock) and `stock-owners` (`stocks.qty = Σ he
 | clearing `updatePrice`, services | `band` changes | `kind 'price'`, actor `{type:'state', id}`, act `'ceiling'`/`'floor'`/`'normal'`, target `{type:'good'|'service', id}`, amount price, because `buy`, `sell` |
 | rationing `allocate` | every call (only at the ceiling) | `kind 'ration'`, actor state, act `'ration'`, target good/service, amount buy − sell, because `law` (econ), `fill_min`, `fill_max` |
 
-Stocks, spoilage (visible as `flows.spoiled`), payouts and wage payments are rules, not choices: no records.
+Stocks, payouts and wage payments are rules, not choices: no records.
 
 ## 7. Rationing (markets.md s.2), `allocate(ctx, book, nation)`
 

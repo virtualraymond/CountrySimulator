@@ -1,18 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.CompilerServices;
-using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
-    // Stage 3: spoil every lot before any landings, then process arrivals in
+    // Stage 3: process arrivals in
     // the original lot order. Overseas payments stay with the existing ledger.
     public static class Transit
     {
-        static readonly ConditionalWeakTable<GameTables, MarketGoods> Goods = new ConditionalWeakTable<GameTables, MarketGoods>();
-
         sealed class Stock
         {
             public double InTransit, Quantity, Used, Spoiled;
@@ -33,7 +29,7 @@ namespace Ledger.Simulation
         {
             int week = (int)packet["week"], states = (int)packet["states"];
             bool landed = (bool)packet["landed"];
-            var rates = Goods.GetValue(tables, t => new MarketGoods(t)).SpoilRates;
+            int width = tables["goods"].Count;
             var lots = new Lot[(int)packet["lots"]];
             var arrived = new double[(int)packet["routes"]];
             var stock = new Dictionary<int, Stock>();
@@ -43,7 +39,7 @@ namespace Ledger.Simulation
             using var output = new BinaryWriter(buffer);
 
             // The packet starts with the sparse set of seeded routes. Replay
-            // these records after spoilage, before adding the incoming lots.
+            // these records before adding the incoming lots.
             int seeds = input.ReadInt32();
             input.BaseStream.Position += checked(16L * seeds);
             for (int j = 0; j < lots.Length; j++)
@@ -56,7 +52,7 @@ namespace Ledger.Simulation
                 lot.Quantity = input.ReadDouble();
                 int flags = input.ReadByte();
                 bool sea = dst < 0;
-                int index = checked((sea ? -1 - dst : dst) * rates.Length + good);
+                int index = checked((sea ? -1 - dst : dst) * width + good);
                 // Negative keys keep overseas inbound balances separate from land.
                 lot.Cell = sea ? ~index : index;
                 if ((flags & 1) != 0)
@@ -72,26 +68,12 @@ namespace Ledger.Simulation
                 }
                 if (!sea)
                 {
-                    lot.Holder = checked(nation * states * rates.Length + index);
+                    lot.Holder = checked(nation * states * width + index);
                     if ((flags & 2) != 0)
                         traders.Add(lot.Holder, new Trader { Held = input.ReadDouble(), Landed = landed ? input.ReadDouble() : 0 });
                 }
 
-                double rate = rates[good];
-                if (!(rate > 0 && lot.Quantity > 0))
-                {
-                    output.Write((byte)0);
-                    continue;
-                }
-                double loss = lot.Quantity * rate;
-                lot.Quantity -= loss;
-                var balance = stock[lot.Cell];
-                output.Write((byte)(sea ? 2 : 1));
-                output.Write(index);
-                output.Write(lot.Quantity);
-                output.Write(balance.InTransit -= loss);
-                if (!sea) output.Write(balance.Used += loss);
-                output.Write(balance.Spoiled += loss);
+                output.Write((byte)0); // Legacy packet marker for an unchanged lot.
             }
             if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Transit packet length");
 

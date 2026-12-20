@@ -20,7 +20,7 @@ namespace Ledger.Simulation
             bool end = new GameDate(Scalar.Integer(w.State["week"])).MonthEnd;
             NativeTrade.Expire(w,reasons,scratch);
             if (w.State["continent"]?["overseas"] is JObject) NativeTrade.Overseas(w,reasons,scratch);
-            Land(w,reasons,scratch,new MarketGoods(NativeData.Tables(w.Data)).SpoilRates);
+            Land(w,reasons,scratch);
             scratch["inventory"] = NativeTraders.Inventory(w,true);
             NativeRoutes.Run(w,reasons,scratch);
             if (!end) yield return "routes";
@@ -35,48 +35,16 @@ namespace Ledger.Simulation
         public static void Dispatch(NativeWorld w,JArray reasons,JObject scratch) =>
             NativeDispatch.Run(w,reasons,scratch);
 
-        internal static void Land(NativeWorld w,JArray reasons,JObject scratch,double[] rates)
+        internal static void Land(NativeWorld w,JArray reasons,JObject scratch)
         {
             using var routeScope = TradeRows.Open(w);
             var s=w.State;
             var trade=s["trade"];
             var lots=(JArray)trade["lots"];
             int G=Scalar.Integer(s["dims"]["nGoods"]), S=Scalar.Integer(s["dims"]["nStates"]);
-            var o=s["continent"]?["overseas"];
             double[] A(JToken marker) => w.Column<double>(marker);
             var transit=A(s["stocks"]["inTransit"]);
-            // Every lot spoils before the first overseas sale changes the purse.
-            double Spoil(int g,int dst,double q)
-            {
-                double loss=q*rates[g];
-                int i=(dst<0 ? ~dst : dst)*G+g;
-                if (dst<0)
-                {
-                    A(o["inbound"])[i]-=loss;
-                    A(o["wkSpoil"])[i]+=loss;
-                }
-                else
-                {
-                    transit[i]-=loss;
-                    A(s["flows"]["used"])[i]+=loss;
-                    A(s["flows"]["spoiled"])[i]+=loss;
-                }
-                return q-loss;
-            }
-            foreach(var lot in lots)
-            {
-                int g=Scalar.Integer(lot["good"]);
-                double q=Scalar.Real(lot["qty"]);
-                if(rates[g]>0 && q>0)NativeWorld.Put(lot,"qty",Spoil(g,Scalar.Integer(lot["dst"]),q));
-            }
             var cargo=w.Dispatched;
-            if(cargo!=null)for(int k=0;k<cargo.Count;k++)
-            {
-                var lot=cargo[k];
-                if(!(rates[lot.Good]>0 && lot.Quantity>0))continue;
-                lot.Quantity=Spoil(lot.Good,lot.Destination,lot.Quantity);
-                cargo[k]=lot;
-            }
             var cells=w.RouteBuffers==null ? null : w.RouteBuffers.Freight??=new Planner.Cells();
             var routes=cells?.Arrivals??new Dictionary<string,TradeRow>();
             routes.Clear();
