@@ -191,7 +191,7 @@ namespace Ledger.Simulation
                 {
                     int slot = t % 64;
                     var row = routes[t / 64][slot >= 32 ? "fillRail2" : slot >= 16 ? "fillRoad" : "fill"];
-                    if (row is JArray values) values[slot % 16] = fill;
+                    if (row is JArray values) NativeWorld.Put(values, slot % 16, fill);
                     else Values(w, row)[slot % 16] = fill;
                 }
                 if (tag < -1)
@@ -206,8 +206,8 @@ namespace Ledger.Simulation
             {
                 var r = routes[tag];
                 state = (int)r["src"];
-                r["bought"] = (double)r["bought"] + units;
-                r["waiting"] = (double)r["waiting"] + units;
+                NativeWorld.Put(r, "bought", (double)r["bought"] + units);
+                NativeWorld.Put(r, "waiting", (double)r["waiting"] + units);
                 Values(w, w.State["stocks"]["qty"])[state * Width(w) + (int)r["good"]] += units;
             }
             int from = Convert.ToInt32(w.Column(w.State["states"]["nation"]).GetValue(state));

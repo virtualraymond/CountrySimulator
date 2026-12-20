@@ -53,7 +53,7 @@ namespace Ledger.Simulation
                     ReasonRev(w,reasons,n,"brewing",x["activism"],Terms());
                 }
                 rev[n]["last"]=row["last"];
-                rev[n]["progress"]=row["progress"];
+                NativeWorld.Put(rev[n],"progress",(double)row["progress"]);
                 percent[n]=(sbyte)(int)row["percent"];
                 if(!(bool)row["trigger"]) continue;
                 var rise=Rise(w,n,x);
