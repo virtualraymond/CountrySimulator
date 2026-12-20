@@ -178,7 +178,9 @@ namespace Ledger.Player
                 double vs=price.Value/(double)item["base"]-1;
                 double supply=(double)item["supply"],demand=(double)item["demand"];
                 var bottom=Band(line,19);bottom.style.width=Length.Percent(100);
-                Inscription(bottom,MarketMoney(price.Value),12,true);
+                var quote=Inscription(bottom,MarketMoney(price.Value),12,true);
+                string place=state??(string)session.View["watch"]?["stateId"];
+                if(place!=null)ExplainHint(quote,"price:"+place+":"+id);
                 BarText(bottom,vs.ToString("+0%;-0%;0%"),11,vs>.005?(Color)new Color32(255,171,98,255):vs<-.005?BarBlue:BarIvory);
                 Indicator(bottom,44,(supply-demand)/Math.Max(1e-9,Math.Max(supply,demand)),supply>=demand?BarGreen:BarRed,8);
                 tip+=$" · £{price:N2} · {vs:+0.0%;-0.0%;0%} against base\nSupply {supply:N2} · Demand {demand:N2}";
