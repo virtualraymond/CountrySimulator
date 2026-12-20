@@ -42,8 +42,8 @@ namespace Ledger.Simulation
             share["type"]=b["ownerType"];
             share["id"]=b["ownerNation"];
             share["lv"]=((int?)b["levels"]??0)>0?(int)b["levels"]:Levels(Math.Max((double?)b["built"]??0,(double)b["capacity"]));
-            share["book"]=b["book"]??0;
-            share["cash"]=b["cash"]??0;
+            NativeWorld.Put(share,"book",(double?)b["book"]??0);
+            NativeWorld.Put(share,"cash",(double?)b["cash"]??0);
             share["loanIds"]=b["loanIds"]??new JArray();
             share["missedMonths"]=b["missedMonths"]??0;
             share["arrearsWeek"]=b["arrearsWeek"]??-1;
@@ -111,8 +111,8 @@ namespace Ledger.Simulation
                     double cap=(double)b["capacity"],need=units[s]/PerLevel(w,Nation(w,s));
                     double next=need>cap?need:need<cap*.9?need/.9:cap;
                     if(next==cap) continue;
-                    b["capacity"]=next;
-                    b["built"]=next;
+                    NativeWorld.Put(b,"capacity",next);
+                    NativeWorld.Put(b,"built",next);
                     b["levels"]=Levels(next);
                     Share(b);
                 }
