@@ -236,7 +236,7 @@ namespace Ledger.Player
         {
             var dock=page.Q("plans") ?? throw new InvalidOperationException("Planner dock missing.");
             Button Tile(string name)=>dock.Query<Button>().ToList()
-                .FirstOrDefault(b=>b.tooltip==name+" · Select to compare state estimates");
+                .FirstOrDefault(b=>b.Query<Label>().ToList().Any(x=>x.text==name));
             foreach(var (tab,building) in new[]{("Mines","Coal mine"),("Public","School"),("Town services","Tenements"),
                 ("Transport","Wagon yard"),("Works","Clothing works"),("Land","Grain farm")})
             {
@@ -337,16 +337,67 @@ namespace Ledger.Player
             }
             void PaintDock()
             {
+                page.Q("planner-fixed")?.RemoveFromHierarchy();
                 tabs.Clear();
                 tiles.Clear();
                 foreach (string category in types.Select(Group).Distinct())
                     ButtonAt(tabs,category,()=>{ group=category; tiles.scrollOffset=Vector2.zero; PaintDock(); if(overview)PaintOverview(); },group==category);
-                var catalog=types.Where(x=>Group(x)==group).ToList();
+                // These two state institutions appear on Chrome's dock but have no order quote.
+                var catalog=setup.Tables.Rows("buildings").Select(b=>(string)b["id"])
+                    .Where(id=>(types.Contains(id) || id=="school" || id=="trade_centre") && Group(id)==group).ToList();
+                void ExplainFixed(string id,string reason)
+                {
+                    page.Q("planner-fixed")?.RemoveFromHierarchy();
+                    var note=new VisualElement{name="planner-fixed"};
+                    note.style.position=Position.Absolute;
+                    note.style.right=24;
+                    note.style.bottom=164;
+                    note.style.width=370;
+                    note.style.backgroundImage=Lacquer(true);
+                    note.style.paddingLeft=note.style.paddingRight=10;
+                    note.style.paddingTop=note.style.paddingBottom=6;
+                    Edge(note,Brass);
+                    Text(note,Name(id),16,true);
+                    Text(note,reason,14).style.whiteSpace=WhiteSpace.Normal;
+                    ButtonAt(note,"Close",note.RemoveFromHierarchy);
+                    page.Add(note);
+                }
                 tiles.contentContainer.style.justifyContent=catalog.Count>14 ? Justify.FlexStart : Justify.Center;
+                // Chrome's absentNote describes geography, not remaining capacity. A
+                // full state still has its land or deposit and should not dim the tile.
+                var states=plan["states"].Select(x=>setup.Tables.Find("states",(string)x["state"]))
+                    .Where(x=>x!=null).ToArray();
+                string Absent(string id)
+                {
+                    if(states.Length==0)return null;
+                    string mineral=id switch {
+                        "rubberp"=>"rubber","coalmine"=>"coal","ironmine"=>"iron","goldmine"=>"gold",
+                        "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null};
+                    if(mineral!=null)
+                    {
+                        if(states.Any(s=>s["deposits"]?.Any(d=>(string)d["good"]==mineral && (double?)d["known"]>0)==true))return null;
+                        return "a "+((string)setup.Tables.Find("goods",mineral)?["name"]??mineral)+" deposit";
+                    }
+                    string crop=id switch {
+                        "cottonp"=>"cotton","sugarp"=>"sugar","tobaccop"=>"tobacco","teap"=>"tea",
+                        "coffeep"=>"coffee","silkp"=>"silk","vineyard"=>"vine","stock"=>"pasture",_=>null};
+                    string slot=crop!=null?"arable":id switch {
+                        "farm" or "opiump" or "orchard"=>"arable","timbercamp"=>"forest","fishery"=>"fish",_=>null};
+                    if(slot==null || states.Any(s=>(double?)s["slots"]?[slot]>0 &&
+                        (crop==null || s["crops"]?.Values<string>().Contains(crop)==true)))return null;
+                    if(crop!=null)return crop=="pasture"?crop:"land and climate for "+crop;
+                    return slot=="fish"?"fishing waters":slot=="arable"?"arable land":slot;
+                }
+                var methods=setup.Tables.Rows("methods").ToLookup(x=>(string)x["building"]);
                 foreach (string id in catalog)
                 {
+                    string fixedNote=id switch {
+                        "school"=>"Schools cannot be built or demolished. The Schools institution sets each state’s teaching staff monthly according to its number of children.",
+                        "trade_centre"=>"Every state has one trade centre. Its size changes monthly with the goods its routes carry. It cannot be built or demolished.",
+                        _=>null};
                     var item=ButtonAt(tiles,"",()=>{
                         if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek)return;
+                        if(fixedNote!=null){ExplainFixed(id,fixedNote);return;}
                         Choose(id);
                     },!overview && id==selected);
                     item.style.flexDirection=FlexDirection.Column;
@@ -372,28 +423,51 @@ namespace Ledger.Player
                         tag.pickingMode=PickingMode.Ignore;
                     }
                     if(built>0)Corner(built.ToString("0.#"),false);
-                    if(queued>0)Corner("+"+queued.ToString("0.#"),true);
-                    if ((string)first[Array.IndexOf(types,id)]["reason"]=="locked")
+                    var missing=plan["missing"]?[id]?.Values<string>().ToArray()??Array.Empty<string>();
+                    var later=plan["later"]?[id]?.Values<string>().ToHashSet()??new HashSet<string>();
+                    var blockers=methods[id].Select(m=>m["needs"]?.Values<string>().FirstOrDefault(later.Contains)).ToArray();
+                    bool locked=missing.Length>0 || (blockers.Length>0 && blockers.All(x=>x!=null));
+                    string absent=locked?null:Absent(id);
+                    string hint=Name(id);
+                    if(fixedNote!=null)
+                    {
+                        hint+=" · "+fixedNote;
+                        if(built>0)hint+=$" · {built:N0} built";
+                    }
+                    else if(locked)
                     {
                         var icon=Art(item,"ui-ic-lock",16,16);
                         icon.style.position=Position.Absolute;
-                        icon.style.right=2; icon.style.top=queued>0?19:2;
-                        item.style.opacity=.65f;
+                        icon.style.right=2; icon.style.top=2;
+                        item.style.opacity=.5f;
+                        string tech=missing.FirstOrDefault()??blockers[0];
+                        hint+=$" · Locked. Research {Tech(tech)} ({tech}) first.";
+                    }
+                    else
+                    {
+                        if(queued>0)Corner("+"+queued.ToString("0.#"),true);
+                        if(absent!=null)
+                        {
+                            item.style.opacity=.45f;
+                            hint+=" · None of your states has "+absent+".";
+                        }
+                        if(built>0)hint+=$" · {built:N0} built";
+                        if(queued>0)hint+=$" · {queued:N0} queued or under construction";
                     }
                     var title=Text(item,Name(id),11);
                     title.style.marginTop=title.style.marginBottom=0;
                     title.style.width=80;
                     title.style.unityTextAlign=TextAnchor.MiddleCenter;
                     title.pickingMode=PickingMode.Ignore;
-                    int index=Array.IndexOf(types,id);
-                    var cost=plan["states"].Select(x=>(double?)x["choices"][index]["cost"]).Min();
-                    if (cost.HasValue)
+                    // The card shows standard prices. Local quotes belong to the state comparison.
+                    if ((double?)Building(id)?["build"]?["cost"] is double cost)
                     {
-                        var price=Text(item,$"From £{cost:N0}",11,true);
+                        var price=Text(item,ConstructionScreen.DisplayMoney(cost),11,true);
                         price.style.marginTop=price.style.marginBottom=0;
-                        price.pickingMode=PickingMode.Ignore;
+                        price.pickingMode=PickingMode.Position;
+                        price.tooltip="Construction cost of one level at standard prices.";
                     }
-                    item.tooltip=Name(id)+" · Select to compare state estimates";
+                    item.tooltip=fixedNote!=null?hint:hint+" · Select to compare state estimates";
                 }
             }
             var hero=WelcomeLine(panel,Icon(selected),40);
