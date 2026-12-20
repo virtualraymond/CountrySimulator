@@ -152,15 +152,15 @@ namespace Ledger.Simulation
             readonly double[] pipe,shelf,margin,basis,anchor,extra;
             readonly bool[] prior;
             readonly List<int> plan,solo;
-            int[] order;
+            int[] order,starts;
             double[] A(JToken marker) => w.Column<double>(marker);
             byte[] B(JToken marker) => w.Column<byte>(marker);
             static double D(JToken r,string key) => Scalar.OptionalReal(r[key])??0;
             static int I(JToken r,string key) => Scalar.Integer(r[key]);
             static bool Kept(TradeRow r) => r.Kept!=0;
             static bool Blocked(TradeRow r) => r.Blocked!=null;
-            int Guarantee(TradeRow r) => r.Dst<0 ? -1 :
-                Tariffs.GuaranteeOf(tables,(JArray)trade["overrides"],r.Dst,r.Good);
+            readonly Tariffs.Policy policy;
+            int Guarantee(TradeRow r) => policy.Guarantee(r.Dst,r.Good);
             double Rate(int k) => landed[k]>0 ? margin[k]/landed[k] : margin[k];
 
             public Planner(NativeWorld world,JArray log,JObject context)
@@ -181,6 +181,7 @@ namespace Ledger.Simulation
                     }
                 var used=A(legs["used"]);
                 Array.Clear(used,0,used.Length);
+                policy=new Tariffs.Policy(tables,trade["overrides"],trade["exceptions"]);
                 var routes=TradeRows.Get(w);
                 var active=new TradeRow[routes.Count];
                 int count=0;
@@ -252,9 +253,9 @@ namespace Ledger.Simulation
             public void Prepare()
             {
                 var closed=rows.Length>0 ? B(legs["closed"]) : null;
-                var overrides=(JArray)trade["overrides"];
-                var exceptions=(JArray)trade["exceptions"];
-                for (int k=0;k<rows.Length;k++)
+                // Each row owns its path cache. Prices and policy are read-only.
+                // Build the funding lists in the original order after the join.
+                void Price(int k)
                 {
                     var r=rows[k];
                     int src=rows[k].Src, dst=rows[k].Dst, g=rows[k].Good;
@@ -263,8 +264,9 @@ namespace Ledger.Simulation
                     paths[k]=r.Path;
                     units[k]=graph.UnitsOf(paths[k],book.Steam,book.Free);
                     prior[k]=Blocked(r);
-                    r.Blocked=Tariffs.BlockedBy(tables,overrides,exceptions,
-                        closed,from,to,src,g,units[k].Land);
+                    r.Blocked=policy.Block(from,to,src,g);
+                    if(r.Blocked==null)foreach(int l in units[k].Land)
+                        if((uint)l<(uint)closed.Length && closed[l]!=0){r.Blocked="closed_leg";break;}
                     Quote(k);
                     double flow=flows[k], avg=r.Avg??flow;
                     r.Avg = avg+.25*((r.Shipped??flow)-avg);
@@ -275,28 +277,65 @@ namespace Ledger.Simulation
                         ((1+r.Tariff-r.ImpSub)/(1-Tariffs.ExchangeFee)+RouteCosts.MinimumMargin-r.Subsidy+r.ExpTariff);
                     int guarantee=Guarantee(r);
                     r.Guaranteed=guarantees[k]=guarantee==from ? guarantee : -1;
-                    if (!Kept(r)) continue;
-                    margin[k]=dst<0 ? NativeRoutes.PlanBid(w,~dst,g)-landed[k] : r.Margin;
-                    (Blocked(r) || guarantees[k]>=0 ? solo : plan).Add(k);
+                    if(Kept(r))margin[k]=dst<0 ? NativeRoutes.PlanBid(w,~dst,g)-landed[k] : r.Margin;
+                }
+                int blocks=rows.Length>=4096 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
+                if(blocks>1)System.Threading.Tasks.Parallel.For(0,blocks,b=>{
+                    int end=rows.Length*(b+1)/blocks;
+                    for(int k=rows.Length*b/blocks;k<end;k++)Price(k);
+                });
+                else for(int k=0;k<rows.Length;k++)Price(k);
+                for(int k=0;k<rows.Length;k++)
+                {
+                    var r=rows[k];
+                    if(Kept(r))(Blocked(r) || guarantees[k]>=0 ? solo : plan).Add(k);
                 }
                 // Plan is populated in route order. Bucket by good, then use
                 // that original index as the tie breaker for equal rates.
                 order=new int[plan.Count];
-                var ends=new int[G];
+                var ends=starts=new int[G+1];
+                ends[G]=plan.Count;
                 var rates=Cells.Reset(ref workspace.Rates,rows.Length);
                 foreach(int k in plan) { ends[rows[k].Good]++; rates[k]=Rate(k); }
                 for(int g=1;g<G;g++)ends[g]+=ends[g-1];
-                foreach(int k in plan)order[--ends[rows[k].Good]]=k;
-                var rank=Comparer<int>.Create((a,b)=>{
-                    int cmp=rates[b].CompareTo(rates[a]);
-                    return cmp!=0 ? cmp : a.CompareTo(b);
-                });
-                for(int g=0;g<G;g++)
+                for(int i=plan.Count-1;i>=0;i--)
                 {
-                    int length=(g+1<G?ends[g+1]:order.Length)-ends[g];
-                    if(length>1)Array.Sort(order,ends[g],length,rank);
+                    int k=plan[i];
+                    order[--ends[rows[k].Good]]=k;
                 }
+                var temp=Cells.Reset(ref workspace.Sort,order.Length);
+                void Sort(int g)
+                {
+                    // Stable merge within a good. Equal rates retain route order.
+                    int first=ends[g],last=ends[g+1];
+                    var src=order; var dst=temp;
+                    for(int width=1;width<last-first;width*=2)
+                    {
+                        for(int i=first;i<last;i+=2*width)
+                        {
+                            int mid=Math.Min(i+width,last),end=Math.Min(mid+width,last);
+                            int a=i,b=mid;
+                            for(int j=i;j<end;j++)
+                                dst[j]=b==end || (a<mid && rates[src[a]].CompareTo(rates[src[b]])>=0)
+                                    ? src[a++] : src[b++];
+                        }
+                        var swap=src;src=dst;dst=swap;
+                    }
+                    if(src!=order)Array.Copy(src,first,order,first,last-first);
+                }
+                EachGood(Sort);
                 Needs();
+            }
+
+            void EachGood(Action<int> run)
+            {
+                if(order.Length<4096 || Environment.ProcessorCount<4)
+                {
+                    for(int g=0;g<G;g++)run(g);
+                    return;
+                }
+                System.Threading.Tasks.Parallel.For(0,G,
+                    new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism=6 },run);
             }
 
             public void Book()

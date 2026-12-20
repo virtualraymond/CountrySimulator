@@ -22,7 +22,11 @@ namespace Ledger.Simulation
                 internal FlowPlanning.Cell[] FlowCells;
                 internal double[] Rates,Pipe,Need,Landed,Flows,Waiting,Orders,Margin,Basis,Anchor,Extra;
                 internal bool[] Prior;
-                internal int[] Guarantees;
+                internal int[] Guarantees,Sort;
+                internal FreightCapacity.Route[] CapacityRows;
+                internal double[] Paid;
+                internal List<int>[] Countries;
+                internal readonly NativeTraders.FreightOrders Freight=new NativeTraders.FreightOrders();
                 internal readonly Dictionary<string,TradeRow> Arrivals=new Dictionary<string,TradeRow>();
                 internal readonly Dictionary<string,double> Queued=new Dictionary<string,double>();
                 internal readonly List<int> Plan=new List<int>(),Solo=new List<int>();
@@ -162,7 +166,13 @@ namespace Ledger.Simulation
                     cell.Bid(normal,price,A(o["purse"])[region],A(o["normalPurse"])[region]*growth,
                         A(o["ref"])[i],A(o["cycle"])[i],A(o["inbound"])[i],shipped);
                 }
-                FlowPlanning.Allocate(FlowPlanning.Prices(tables),data,routes,sequence,solo.Count);
+                // Solo decisions set direction flags before any open booking.
+                // Each remaining range owns disjoint (endpoint, good) cells.
+                var curves=FlowPlanning.Prices(tables);
+                int offset=solo.Count;
+                FlowPlanning.Allocate(curves,data,routes,sequence,offset,0,offset);
+                EachGood(g=>FlowPlanning.Allocate(curves,data,routes,sequence,offset,
+                    offset+starts[g],offset+starts[g+1]));
                 for(int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k];

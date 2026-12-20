@@ -252,9 +252,10 @@ namespace Ledger.Simulation
 
         internal static PriceCurve[] Prices(GameTables tables) => Curves.GetValue(tables,BuildCurves);
 
-        internal static void Allocate(PriceCurve[] curves,Cell[] cells,Route[] routes,int[] order,int solo)
+        internal static void Allocate(PriceCurve[] curves,Cell[] cells,Route[] routes,int[] order,int solo,int start=0,int end=-1)
         {
-            for (int i=0;i<order.Length;i++)
+            if(end<0)end=order.Length;
+            for (int i=start;i<end;i++)
             {
                 ref Route r=ref routes[order[i]];
                 ref Cell src=ref cells[r.Src];

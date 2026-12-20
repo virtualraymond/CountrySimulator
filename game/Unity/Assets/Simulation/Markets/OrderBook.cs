@@ -61,7 +61,8 @@ namespace Ledger.Simulation.Markets
         public double? OfferAtPrice { get; private set; }
         public ReadOnlySpan<Buy> Buyers => buyers.AsSpan(0, BuyCount);
         public ReadOnlySpan<Sell> Sellers => sellers.AsSpan(0, SellCount);
-        double lowestBid;
+        double lowestBid,highestBid;
+        bool hasHouseholds;
         Buy[] buyers;
         Sell[] sellers;
         int[] queue;
@@ -82,6 +83,7 @@ namespace Ledger.Simulation.Markets
             IsService = service;
             BuyCount = SellCount = 0;
             lowestBid=double.PositiveInfinity;
+            highestBid=0;hasHouseholds=false;
             BuyTotal = SellTotal = Price = Rationed = SoldTotal = ShelfLeft = NormalTotal = 0;
             UniformFills = false;
             OfferAtPrice = null;
@@ -101,6 +103,8 @@ namespace Ledger.Simulation.Markets
                 Profession = profession, Building = building, Tag = tag, CurrentUse = currentUse ?? quantity };
             BuyTotal += quantity;
             lowestBid=Math.Min(lowestBid,bid);
+            if(bid>highestBid)highestBid=bid;
+            if(type==Holder.Households)hasHouseholds=true;
             return BuyCount++;
         }
 
@@ -162,6 +166,8 @@ namespace Ledger.Simulation.Markets
             // All buyers accept this price. BuyTotal was summed in posting
             // order, exactly as the full demand scan would do.
             if(p<=lowestBid)return BuyTotal;
+            // Only households continue buying above their posted bid.
+            if(!hasHouseholds && p>highestBid)return 0;
             double total = 0;
             for (int i = 0; i < BuyCount; i++) total += buyers[i].Demand(p);
             return total;
@@ -198,8 +204,7 @@ namespace Ledger.Simulation.Markets
             if (BuyCount == 0 && SellTotal <= 0) p = basis;
             else if (SellTotal <= 0)
             {
-                double maxBid = 0;
-                for (int i = 0; i < BuyCount; i++) if (buyers[i].Bid > maxBid) maxBid = buyers[i].Bid;
+                double maxBid=highestBid;
                 p = maxBid > 0 ? Math.Min(top, maxBid) : current > 0 ? current : basis;
             }
             else if (Demand(top) > SellTotal * (1 + 1e-12) + 1e-12) p = top;

@@ -66,14 +66,14 @@ namespace Ledger.Simulation
                     bool pass=passes!=null && passes[l]!=0;
                     cap[4*l+3]=Cap(closed[l] || (double.IsNaN(edge.Rail) && !pass) ? 0 : book.RailCapacity[l]);
                 }
-                var routes=new FreightCapacity.Route[rows.Length];
+                var routes=Cells.Reset(ref workspace.CapacityRows,rows.Length);
                 for (int k=0;k<rows.Length;k++)
                 {
                     var path=paths[k];
                     routes[k]=new FreightCapacity.Route { Order=orders[k],Waiting=Math.Max(0,waitingQty[k]),
                         Bulk=graph.BulkAt(path.Good), Port=path.Sea?.Port??-1, Path=path.Legs, Modes=path.Modes };
                 }
-                var allocation=new FreightCapacity.Book(open,closed,legacy,cap,routes);
+                var allocation=new FreightCapacity.Book(open,closed,legacy,cap,routes,rows.Length);
                 var used=A(legs["used"]);
                 var over=Ensure("over",used.Length);
                 var weekly=Ensure("heldWk",4*S);
@@ -152,9 +152,12 @@ namespace Ledger.Simulation
                 var cash=A(w.State["nations"]["ownersCash"]);
                 var noCash=B(trade["noCash"]);
                 var needed=new double[N];
-                var countryRows=new List<int>[N];
+                if(workspace.Countries?.Length!=N)workspace.Countries=new List<int>[N];
+                var countryRows=workspace.Countries;
+                foreach(var list in countryRows)list?.Clear();
                 var need=Cells.Reset(ref workspace.Need,rows.Length);
-                var share=Enumerable.Repeat(1d,rows.Length).ToArray();
+                var share=Cells.Reset(ref workspace.Paid,rows.Length);
+                Array.Fill(share,1d,0,rows.Length);
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k];
@@ -200,7 +203,9 @@ namespace Ledger.Simulation
                 var ids=services.Select(s=>Scalar.Text(s["id"])).ToArray();
                 int road=Array.IndexOf(ids,"haulage"), ship=Array.IndexOf(ids,"shipping");
                 int[] svc={road,road,road,Array.IndexOf(ids,"railfreight"),ship,ship};
-                var freight=new NativeTraders.FreightOrders { Seeds=new double[rows.Length] };
+                // Scoped to the campaign's current week through service settlement.
+                var freight=workspace.Freight;
+                freight.Reset(S*ids.Length,rows.Length);
                 scratch.RemoveAnnotations<NativeTraders.FreightOrders>();
                 scratch.AddAnnotation(freight);
                 for (int k=0;k<rows.Length;k++)

@@ -17,11 +17,12 @@ namespace Ledger.Simulation
         internal sealed class Book
         {
             public readonly double[] Traffic, Request, Used, PortUsage, PortExcess, Share;
-            public Book(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes)
+            public Book(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes,int count=-1)
             {
+                if(count<0)count=routes.Length;
                 Traffic=new double[closed.Length]; Request=new double[cap.Length]; Used=new double[cap.Length];
                 PortUsage=new double[open.Length]; PortExcess=new double[open.Length];
-                for(int k=0;k<routes.Length;k++)
+                for(int k=0;k<count;k++)
                 {
                     ref var r=ref routes[k];
                     var modes=r.Modes; var path=r.Path;
@@ -50,8 +51,9 @@ namespace Ledger.Simulation
                 }
                 Share=new double[cap.Length];
                 for (int i=0;i<cap.Length;i++) Share[i]=Request[i]>cap[i]?cap[i]/Request[i]:1;
-                foreach (var r in routes)
+                for(int k=0;k<count;k++)
                 {
+                    ref readonly var r=ref routes[k];
                     var modes=r.Modes; var path=r.Path;
                     double q=r.Quantity;
                     if (!(q>0)) continue;

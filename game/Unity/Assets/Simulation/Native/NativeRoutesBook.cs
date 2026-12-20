@@ -49,16 +49,7 @@ namespace Ledger.Simulation
         int? storedSeedWeeks;
         internal int SeedWeeks { get => storedSeedWeeks ?? 0; set => storedSeedWeeks = value; }
 
-        static double[] CopyFill(double[] values,double[] buffer)
-        {
-            if(values==null)return null;
-            if(buffer==null || buffer.Length!=values.Length || ReferenceEquals(buffer,values))
-                return (double[])values.Clone();
-            Array.Copy(values,buffer,values.Length);
-            return buffer;
-        }
-
-        internal TradeRow Fork(TradeRow spare)
+        internal TradeRow Fork(TradeRow spare,TradeRows.FillBuffers buffers)
         {
             // Storage is positional. A recycled slot can describe an entirely
             // different route, including which optional prices were present.
@@ -83,9 +74,9 @@ namespace Ledger.Simulation
             c.Path.Good=Good; c.Path.Legs=Path.Legs; c.Path.Modes=Path.Modes; c.Path.Dir=Path.Dir;
             c.Path.Sea=Path.Sea; c.Path.LegMode=Path.LegMode;
             c.Path.LegShare=Path.LegShare; c.Path.Cached=Path.Cached;
-            c.Fill=CopyFill(Fill,c.Fill);
-            c.FillRoad=CopyFill(FillRoad,c.FillRoad);
-            c.FillRail2=CopyFill(FillRail2,c.FillRail2);
+            c.Fill=buffers.Copy(Fill);
+            c.FillRoad=buffers.Copy(FillRoad);
+            c.FillRail2=buffers.Copy(FillRail2);
             return c;
         }
 
@@ -213,6 +204,28 @@ namespace Ledger.Simulation
 
     internal sealed class TradeRows : List<TradeRow>, NativeWorld.ITradeRows, IDisposable
     {
+        // Compaction changes the route in each retired slot. Reuse fill
+        // vectors by length instead of assuming the same path at that slot.
+        // Only arrays from a detached, retired publication are eligible.
+        internal sealed class FillBuffers
+        {
+            readonly Stack<double[]>[] byLength=new Stack<double[]>[32];
+            internal void Return(double[] values)
+            {
+                if(values==null || values.Length>=byLength.Length)return;
+                (byLength[values.Length]??=new Stack<double[]>()).Push(values);
+            }
+            internal double[] Copy(double[] source)
+            {
+                if(source==null)return null;
+                var bucket=source.Length<byLength.Length ? byLength[source.Length] : null;
+                if(bucket==null || bucket.Count==0)return (double[])source.Clone();
+                var target=bucket.Pop();
+                Array.Copy(source,target,source.Length);
+                return target;
+            }
+        }
+        readonly FillBuffers buffers=new FillBuffers();
         readonly NativeWorld legacy;
         readonly JArray original;
         TradeRows(int count) : base(count) { }
@@ -255,11 +268,18 @@ namespace Ledger.Simulation
         {
             var copy=spare as TradeRows;
             if(copy==null || ReferenceEquals(this,copy) || copy.original!=null)copy=new TradeRows(Count);
+            foreach(var row in copy)
+            {
+                copy.buffers.Return(row.Fill);
+                copy.buffers.Return(row.FillRoad);
+                copy.buffers.Return(row.FillRail2);
+                row.Fill=row.FillRoad=row.FillRail2=null;
+            }
             if(copy.Count>Count)copy.RemoveRange(Count,copy.Count-Count);
             if(copy.Capacity<Count)copy.Capacity=Count;
             int reused=copy.Count;
-            for(int i=0;i<reused;i++)copy[i]=this[i].Fork(copy[i]);
-            for(int i=reused;i<Count;i++)copy.Add(this[i].Fork(null));
+            for(int i=0;i<reused;i++)copy[i]=this[i].Fork(copy[i],copy.buffers);
+            for(int i=reused;i<Count;i++)copy.Add(this[i].Fork(null,copy.buffers));
             return copy;
         }
 

@@ -137,10 +137,10 @@ namespace Ledger.Simulation
             var book = Book(w);
             var costs = new RouteCosts(t, graph, book);
             var closed = Values<byte>(w, (w.State["legs"] as JObject)?["closed"]);
+            var policy=new Tariffs.Policy(t,trade["overrides"],trade["exceptions"]);
             bool Blocked(int src, int dst, Route path) =>
-                Tariffs.BlockedBy(t, trade["overrides"] as JArray, trade["exceptions"] as JArray, closed,
-                    costs.NationOfEnd(src), costs.NationOfEnd(dst), src, path.Good,
-                    null) != null || ClosedLandLeg(closed,path)!=null;
+                policy.Block(costs.NationOfEnd(src),costs.NationOfEnd(dst),src,path.Good)!=null ||
+                ClosedLandLeg(closed,path)!=null;
             double Price(int dst, int g) => dst >= 0 ? book.Expected[dst * goods + g] : Bid(w, ~dst, g);
 
             void Keep(int n, int src, int dst, Route path, Quote cost)

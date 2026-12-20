@@ -180,13 +180,20 @@ namespace Ledger.Simulation
         // integer tags in insertion order, including negative pooled tags.
         internal sealed class FreightOrders
         {
-            public readonly Dictionary<int,List<(int Route,int Tag,double Share,double Units)>> Cells=new();
+            internal List<(int Route,int Tag,double Share,double Units)>[] Cells;
+            internal void Reset(int count,int routes)
+            {
+                if(Cells==null || Cells.Length!=count)Cells=new List<(int,int,double,double)>[count];
+                else foreach(var list in Cells)list?.Clear();
+                Pools.Clear();
+                if(Seeds==null || Seeds.Length<routes)Seeds=new double[Math.Max(routes,(Seeds?.Length??0)*2)];
+                else if(Seeds.Length>routes)Array.Clear(Seeds,routes,Seeds.Length-routes);
+            }
             public readonly List<List<int>> Pools=new();
             public double[] Seeds;
             public void Add(int key,int route,int tag,double share,double units)
             {
-                if(!Cells.TryGetValue(key,out var list))
-                    Cells.Add(key,list=new List<(int,int,double,double)>());
+                var list=Cells[key]??=new List<(int,int,double,double)>();
                 list.Add((route,tag,share,units));
             }
         }
@@ -209,7 +216,9 @@ namespace Ledger.Simulation
 
         internal static void PostFreightBuys(NativeWorld w,OrderBook book,FreightOrders freight,double[] prices,int key)
         {
-            if (freight==null || !freight.Cells.TryGetValue(key,out var list)) return;
+            if(freight==null || (uint)key>=(uint)freight.Cells.Length)return;
+            var list=freight.Cells[key];
+            if(list==null || list.Count==0)return;
             var trade = w.State["trade"];
             double bid = prices[key] * 1.75;
             bool pool = Scalar.OptionalFlag(trade["network"]) == true && list.Count > 1;

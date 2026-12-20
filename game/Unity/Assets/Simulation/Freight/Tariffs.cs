@@ -101,6 +101,59 @@ namespace Ledger.Simulation
             return null;
         }
 
+        // Rules and exceptions do not change while a route pass is pricing.
+        // Resolve their ids once. Null nations represent overseas endpoints,
+        // while an unknown name must never match one.
+        internal sealed class Policy
+        {
+            const int Unknown=-2, Any=-3;
+            readonly Dictionary<(int,int),int> guarantees=new Dictionary<(int,int),int>();
+            readonly Dictionary<(int,int),bool> exceptions=new Dictionary<(int,int),bool>();
+            readonly List<(int Source,int Target,int State,int Good,bool Ban)> restrictions=new List<(int,int,int,int,bool)>();
+            internal Policy(GameTables tables,JToken overrides,JToken exceptions)
+            {
+                int Id(string table,JToken id,int missing)
+                {
+                    string text=(string)id;
+                    if(text==null)return missing;
+                    int index=tables[table].IndexOf(text);
+                    return index<0?Unknown:index;
+                }
+                if(exceptions is JArray items)foreach(var x in items)
+                {
+                    int nation=Id("nations",x["nation"],Unknown),good=Id("goods",x["good"],Unknown);
+                    this.exceptions.TryAdd((nation,good),(string)x["kind"]=="embargo");
+                }
+                if(overrides is JArray rules)foreach(var x in rules)
+                {
+                    string kind=(string)x["kind"];
+                    int nation=Id("nations",x["nation"],Gold),good=Id("goods",x["good"],Any);
+                    int state=Id("states",x["state"],Any);
+                    if(kind=="guarantee")guarantees.TryAdd((state,good),nation<0?-1:nation);
+                    if(kind=="embargo" || kind=="export_ban")
+                        restrictions.Add((nation,Id("nations",x["target"],Gold),state,good,kind=="export_ban"));
+                }
+            }
+            internal int Guarantee(int state,int good)=>
+                state>=0 && guarantees.TryGetValue((state,good),out int n)?n:-1;
+            internal string Block(int src,int dst,int state,int good)
+            {
+                if(src==dst)return null;
+                if(dst!=Gold && exceptions.TryGetValue((dst,good),out bool embargo) && embargo)return "embargo_good";
+                bool banned=false;
+                foreach(var r in restrictions)
+                {
+                    if(r.Good!=Any && r.Good!=good)continue;
+                    if(r.Ban)
+                    {
+                        if(r.Source==src && (r.State==Any || (state>=0 && r.State==state)))banned=true;
+                    }
+                    else if((r.Source==src && r.Target==dst)||(r.Source==dst && r.Target==src))return "embargo";
+                }
+                return banned?"export_ban":null;
+            }
+        }
+
         public static string BlockedBy(GameTables tables, JArray overrides, JArray exceptions, byte[] closed,
             int srcNation, int dstNation, int srcState, int good, IReadOnlyList<int> legs)
         {
