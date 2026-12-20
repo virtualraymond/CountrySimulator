@@ -445,7 +445,7 @@ namespace Ledger.Player
                     else
                     {
                         foreach(var section in paper["sections"])Section((string)section["title"],(string)section["icon"],section["items"].ToArray());
-                        var capped=feed.Where(a=>(string)a["kind"]=="gazette" && (bool?)a["mine"]!=false && (int?)a["week"]/52==year-startYear)
+                        var capped=JournalFeed().Where(a=>(string)a["kind"]=="gazette" && (bool?)a["mine"]!=false && (int?)a["week"]/52==year-startYear)
                             .Select(a=>(JToken)new JObject{["text"]=Subject(a),["week"]=a["week"],["icon"]="scroll"}).ToArray();
                         if(capped.Length>0)Section("Decided for you","scroll",capped);
                     }
@@ -456,7 +456,7 @@ namespace Ledger.Player
             string filter=(string)view["selection"]??"";
             bool mine=(int?)view["initialTab"]==1;
             var records=view["records"].Where(x=>!mine || (bool?)x["mine"]==true);
-            var notes=feed.Where(a=>(filter==""||filter=="alerts") && (!mine || (bool?)a["mine"]!=false))
+            var notes=JournalFeed().Where(a=>(filter==""||filter=="alerts") && (!mine || (bool?)a["mine"]!=false))
                 .Select(a=>(JToken)new JObject{
                     ["week"]=a["week"],["order"]=((int?)a["week"]??0)*100000+99999,["text"]=Subject(a),
                     ["icon"]=a["info"]?["icon"]??"info",["word"]="Note",
