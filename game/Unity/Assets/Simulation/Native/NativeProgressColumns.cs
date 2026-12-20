@@ -80,20 +80,12 @@ namespace Ledger.Simulation
             var setup = state["setup"] as JObject;
             var f = p["feed"];
             var data = new WeeklyProgress.Columns(Accounts);
-            data.Add(owners);
-            data.Add(Values(p["lastOwner"]));
+            data.Owners=owners;
+            data.Previous=w.Column<int>(p["lastOwner"]);
             data.Add(heads);
             data.Add(Values(h["labour"]));
             data.Add(Values(h["jobless"]));
-            var hungry=new double[S];
-            for (int s=0; s<S; s++)
-            {
-                double sum=0;
-                if (famine != null && NativeWorld.NumberAt(famine, s) > 0)
-                    for (int j=0; j<P; j++) sum += Math.Max(0,heads[s*P+j]);
-                hungry[s]=sum;
-            }
-            data.Add(hungry);
+            data.Famine=famine;
             bool hasLit = lit?.Length == heads.Length;
             if (hasLit) data.Add(lit);
             else
@@ -160,22 +152,28 @@ namespace Ledger.Simulation
             }
         }
 
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JToken,double[]> GoodsMasks=
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JToken,double[]>();
+        static double[] GoodsMask(JToken rows)
+        {
+            var goods=new double[rows.Count()];
+            int next=0;
+            foreach(var row in rows)
+            {
+                string kind=Scalar.Text(row["kind"]);
+                goods[next++]=kind=="freight" || kind=="service" ? 0 : 1;
+            }
+            return goods;
+        }
         void Accumulate()
         {
             var v=state["verdict"];
             var acc=v["acc"];
             var year=p["yearAcc"];
             var data=new WeeklyProgress.Columns(Accounts);
-            data.Add(owners);
+            data.Owners=owners;
             data.Add(Values(state["nations"]["par"]) ?? Enumerable.Repeat(1.0,N).ToArray());
-            var goods=new double[Scalar.Integer(state["dims"]["nGoods"])];
-            int next=0;
-            foreach (var row in w.Data["goods"]["rows"])
-            {
-                string kind=Scalar.Text(row["kind"]);
-                goods[next++]=kind=="freight" || kind=="service" ? 0 : 1;
-            }
-            data.Add(goods);
+            data.Add(GoodsMasks.GetValue(w.Data["goods"]["rows"],GoodsMask));
             data.Add(Values(state["markets"]["price"]));
             data.Add(Values(state["flows"]["made"]));
             data.Add(Values(state["services"]["sold"]));

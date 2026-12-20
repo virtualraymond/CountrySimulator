@@ -8,6 +8,8 @@ namespace Ledger.Simulation
     {
         internal sealed class Columns
         {
+            internal int[] Owners,Previous;
+            internal Array Famine;
             readonly byte[] data;
             readonly System.Collections.Generic.List<double[]> inputs;
             readonly Action<double[],double[]> accounts;
@@ -108,8 +110,8 @@ namespace Ledger.Simulation
         static JObject Feed(JObject packet, Columns c, int N, int S)
         {
             int P = (int)packet["P"], U = (int)packet["U"];
-            double[] owner = c.Read(S), previous = c.Read(S), heads = c.Read(S * P),
-                labour = c.Read(S), jobless = c.Read(S), famine = c.Read(S);
+            double[] owner = c.Owners==null?c.Read(S):null, previous = c.Previous==null?c.Read(S):null, heads = c.Read(S * P),
+                labour = c.Read(S), jobless = c.Read(S), famine = c.Owners==null?c.Read(S):null;
             bool hasLit = (bool)packet["hasLit"];
             double[] lit = c.Read(hasLit ? S * P : S), unrest = c.Read(U),
                 spending = (bool)packet["out"] ? c.Read(N) : null, works = (bool)packet["works"] ? c.Read(N) : null,
@@ -127,15 +129,18 @@ namespace Ledger.Simulation
             var changed = new JArray();
             for (int s = 0; s < S; s++)
             {
-                if (owner[s] != previous[s]) changed.Add(s);
-                int n = (int)owner[s];
+                int n=c.Owners==null?(int)owner[s]:c.Owners[s];
+                if (c.Owners==null ? owner[s]!=previous[s] : n!=c.Previous[s]) changed.Add(s);
                 if (n < 0) continue;
+                bool starving=c.Famine!=null && NativeWorld.NumberAt(c.Famine,s)>0;
+                double hunger=0;
                 double total = 0;
                 for (int p = 0; p < P; p++)
                 {
                     int i = s * P + p;
                     double h = heads[i];
                     total += h;
+                    if(starving)hunger+=Math.Max(0,h);
                     if (!(h > 0)) continue;
                     weight[n] += h;
                     literacy[n] += h * lit[hasLit ? i : s];
@@ -143,7 +148,7 @@ namespace Ledger.Simulation
                 pop[n] += total;
                 workers[n] += labour[s];
                 outOfWork[n] += jobless[s];
-                hungry[n] += famine[s];
+                hungry[n] += famine==null?hunger:famine[s];
                 fallback[n] += total * lit[hasLit ? s * P : s];
                 if (U == S && U != N) turmoil[n] += total * unrest[s];
             }
@@ -178,7 +183,7 @@ namespace Ledger.Simulation
         static JObject Accumulate(JObject packet, Columns c, int N, int S)
         {
             int G = (int)packet["G"], K = (int)packet["K"];
-            double[] owners = c.Read(S), par = c.Read(N), goods = c.Read(G),
+            double[] owners = c.Owners==null?c.Read(S):null, par = c.Read(N), goods = c.Read(G),
                 prices = c.Read(S * G), production = c.Read(S * G), sold = c.Read(S * K),
                 income = c.Read(N), wages = c.Read(N), workers = c.Read(N), population = c.Read(N),
                 unemployment = c.Read(N), unrest = c.Read(N), famine = c.Read(N),
@@ -191,7 +196,7 @@ namespace Ledger.Simulation
             var states = new int[N];
             for (int s = 0; s < S; s++)
             {
-                int n = (int)owners[s];
+                int n=c.Owners==null?(int)owners[s]:c.Owners[s];
                 if (n < 0) continue;
                 states[n]++;
                 double fx = par[n] == 0 ? 1 : par[n];
