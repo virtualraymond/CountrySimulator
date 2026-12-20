@@ -31,6 +31,9 @@ namespace Ledger.Player
             public bool locked;
         }
 
+        // Custom controls keep their own click. A separate child hint can still be pinned.
+        const string PrimaryClickClass="ledger-primary-click";
+
         void BindNativeHints(VisualElement root)
         {
             var layers=new List<HintLayer>();
@@ -160,7 +163,7 @@ namespace Ledger.Player
             {
                 var target=e.target as VisualElement;
                 while(target!=null && HintId(target)==null)target=target.parent;
-                if(target==null || target is Button)return;
+                if(target==null || target is Button || target.ClassListContains(PrimaryClickClass))return;
                 e.StopImmediatePropagation();
                 if(touch && !layers.Any(x=>x.anchor==target)){Show(target,Level(target)+1,true);return;}
                 string key=HintId(target);
