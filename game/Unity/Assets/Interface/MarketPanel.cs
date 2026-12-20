@@ -52,8 +52,9 @@ namespace Ledger.Player
 
         internal static void GoodsPicture(VisualElement parent,string id,int size,bool service=false)
         {
-            var img=Art(parent,service?"ui-ic-wagon":"g-"+(id=="sulphur"?"sulfur":id),size,size);
-            if(img.image==null && id!="fruit" && id!="consumer_services")
+            string key=service?"ui-ic-wagon":"g-"+(id=="sulphur"?"sulfur":id);
+            var img=Art(parent,key,size,size);
+            if(img.image==null && !VectorGood(key))
                 img.image=Painting("ui-ic-crate");
         }
 
