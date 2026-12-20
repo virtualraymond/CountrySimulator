@@ -6,6 +6,7 @@ import { answerDetail } from '../worker/detail.js';
 import { DIPLO } from '../core/politics/consts.js';
 import { fxRate, GOLD } from '../core/trade/tariffs.js';
 import { reasonNamer, reasonText } from '../ui/kit/reasons.js';
+import { tradeRecords } from './interface.mjs';
 import { rivalWhy } from '../ui/screens/gazette.js';
 
 // Desktop equivalents of the two history queries in ui/screens/verdict.js.
@@ -13,20 +14,15 @@ import { rivalWhy } from '../ui/screens/gazette.js';
 const histories=new WeakMap();
 const causes=new Set(['bank.crisis','bank.panic','bond.default','bond.partial_default',
   'bond.reschedule','bond.default_spell','event.revolution','event.regime_fall']);
-export function recordVerdict(sim,reasons=[]){
+export function recordVerdict(sim){
   const w=sim.world,v=w.verdict;
-  const h=histories.get(sim)??{years:new Map(),events:[]};
+  const h=histories.get(sim)??{years:new Map()};
   const month=!histories.has(sim)||dateOf(w.week-1,w.startYear).monthEnd;
   if(month&&w.week>=52&&v?.weight){
     h.years.set(dateOf(w.week,w.startYear).year,
       [v.total,...Object.keys(WEIGHTS).map(k=>v[k])].map(values=>values.slice()));
     if(h.years.size>64)h.years.delete(h.years.keys().next().value);
   }
-  reasons.forEach((x,i)=>{
-    // Drawer references use the complete week's list before filtering.
-    if(['bank','bond','event'].includes(x.kind))h.events.push({...x,i:x.i??i});
-  });
-  if(h.events.length>400)h.events.splice(0,h.events.length-400);
   histories.set(sim,h);
 }
 
@@ -41,7 +37,8 @@ function context(sim,n){
   }
   const name=reasonNamer(t);
   const priority=x=>x.kind==='bank'&&x.act==='crisis'?0:x.actor?.id===id?1:2;
-  const events=(h?.events??[]).slice().reverse().filter(x=>causes.has(x.kind+'.'+x.act)&&priority(x)<2)
+  // Use the same retained records and original weekly indices as the Why drawer.
+  const events=tradeRecords(sim,{kinds:['bank','bond','event'],limit:400}).filter(x=>causes.has(x.kind+'.'+x.act)&&priority(x)<2)
     .sort((a,b)=>priority(a)-priority(b)||b.week-a.week).slice(0,5).map(x=>{
       const {icon,text}=reasonText(x,{name});
       return {week:x.week,year:dateOf(x.week,w.startYear).year,icon,text,ref:`reason:${x.week}:${x.i}`,why:rivalWhy(x.because)};

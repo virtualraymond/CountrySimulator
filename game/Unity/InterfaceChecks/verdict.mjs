@@ -11,6 +11,7 @@ const root=process.argv[2]?pathToFileURL(resolve(process.argv[2])+'/'):new URL('
 const read=f=>readFileSync(new URL(f,root));
 const runtime=f=>import(new URL('Runtime/'+f,root));
 const {recordVerdict,verdict}=await runtime('views/verdict.mjs');
+const {recordJournal}=await runtime('views/interface.mjs');
 const {hashWorld}=await runtime('core/state.js');
 const {openEnvelope}=await runtime('saves/envelope.js');
 const {buildSnapshot}=await runtime('worker/snapshot.js');
@@ -23,10 +24,14 @@ for(const {id,hash} of JSON.parse(read('catalog.json'))){
   const me=tables.nations.rows.findIndex(x=>x.id!=='unclaimed'&&x.playable!==false);
   const w=sim.world;
   const before=hashWorld(w);
-  recordVerdict(sim,[{kind:'none'},{kind:'bank',act:'crisis',week:0,actor:{id:ids[me]}}]);
+  recordVerdict(sim);
+  recordJournal(sim,[{kind:'none',week:0},{kind:'bank',act:'crisis',week:0,actor:{id:ids[me]},i:19}]);
   const v=verdict(sim,me);
   assert.equal(v.scored,false);
   assert.equal(v.events[0].ref,'reason:0:1');
+  // The history reader clamps requests to the 200 most recent matching records.
+  recordJournal(sim,Array.from({length:200},(_,i)=>({kind:'bond',week:1,act:'test',i})));
+  assert.equal(verdict(sim,me).events.length,0);
   assert.equal(v.pathsRunning,!!w.progress?.archetype);
   assert.equal(hashWorld(w),before);
   if(!v.present)continue;
