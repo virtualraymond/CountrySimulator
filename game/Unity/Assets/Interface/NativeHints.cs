@@ -96,7 +96,7 @@ namespace Ledger.Player
                     if(!layers.Contains(layer)||!root.Contains(anchor)||session==null)return;
                     if(busy){Trim(depth);return;}
                     JObject view;
-                    try {view=session.Inspect("ui/drawer|"+id);}
+                    try {view=session.Inspect("ui/hint|"+id);}
                     catch(Exception error)
                     {
                         Debug.LogWarning("Explanation unavailable: "+error.Message);
