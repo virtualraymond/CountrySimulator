@@ -133,6 +133,7 @@ for (const name of ['settlement.mjs','week.mjs'])
 await writeFile(join(runtime,'package.json'), JSON.stringify({type:'module', private:true}));
 await cp(new URL('./views/', import.meta.url),join(runtime,'views'),{recursive:true});
 await (await import('./status-content.mjs')).packageStatus(runtime);
+await (await import('./tutorial-content.mjs')).packageTutorial(runtime);
 if (!process.argv.includes('--simulation-only')) {
   const artRoot=new URL('../../art/',import.meta.url);
   const index={};
@@ -151,10 +152,35 @@ if (!process.argv.includes('--simulation-only')) {
   }
   await writeFile(join(target,'interface.json'),JSON.stringify(index));
 }
-for (const file of ['screens/gazette','kit/reasons','kit/fmt','kit/html','kit/icons','kit/building-art','kit/goods-svg','kit/vpanel','kit/sort']) {
+for (const file of [
+  'screens/gazette','screens/log','kit/tooltip','kit/scale','kit/spark','screens/country','screens/radicals',
+  'kit/techunlocks','kit/laweffects','kit/chips','kit/tone','kit/pricetip','kit/own','kit/turmoil',
+  'kit/reasons','kit/fmt','kit/html','kit/icons','kit/building-art','kit/goods-svg','kit/vpanel','kit/sort']) {
   await mkdir(join(runtime,'ui',file.split('/')[0]),{recursive:true});
   await copyFile(new URL('../../ui/'+file+'.js',import.meta.url),join(runtime,'ui',file+'.js'));
 }
+// Only the alert reader belongs in the player. The browser bar and its DOM
+// dependencies would pull in the complete web screen registry.
+const alertSource=await readFile(new URL('../../ui/screens/alerts.js',import.meta.url),'utf8');
+const situations=await readFile(new URL('../../ui/screens/situation.js',import.meta.url),'utf8');
+const acts=await readFile(new URL('../../ui/kit/acts.js',import.meta.url),'utf8');
+function readerPart(source,start,end) {
+  const a=source.indexOf(start), b=source.indexOf(end,a);
+  if(a<0 || b<=a) throw Error('Missing UI reader '+start);
+  return source.slice(a,b);
+}
+const startAlerts=alertSource.indexOf('const theGroup =');
+const endAlerts=alertSource.indexOf('function countChip(');
+if(startAlerts<0 || endAlerts<=startAlerts) throw Error('Missing alert read model');
+await writeFile(join(runtime,'ui/screens/alerts.js'),[
+  "import {pct,money,num,qtyText,kHeads} from '../kit/fmt.js';",
+  "import {POP} from '../../core/pop/params.js';",
+  alertSource.slice(startAlerts,endAlerts),
+  readerPart(alertSource,'export function recoveryText','/**'),
+  readerPart(situations,'export const TITLES','const titleOf'),
+  readerPart(situations,'export const rowKey','export function situationGroups'),
+  readerPart(acts,'export function leverTitle','/**')
+].join('\n'));
 if (!campaignPreview&&!process.argv.includes('--simulation-only')) {
   const earth = join(target,'earth1836');
   await mkdir(earth,{recursive:true});

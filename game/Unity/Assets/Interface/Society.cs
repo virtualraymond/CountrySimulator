@@ -19,7 +19,7 @@ namespace Ledger.Player
             Text(header,title,14,true).style.flexShrink = 1;
         }
 
-        static void SocietyBand(VisualElement parent, double fraction, Color colour, double right = 0)
+        static VisualElement SocietyBand(VisualElement parent, double fraction, Color colour, double right = 0)
         {
             var track = new VisualElement();
             track.style.flexDirection = FlexDirection.Row;
@@ -37,6 +37,7 @@ namespace Ledger.Player
             }
             Fill(fraction,colour);
             if (right > 0) Fill(right,new Color32(134,196,110,255));
+            return track;
         }
 
         static void SocietyTabs(VisualElement parent,string[] names,Action<VisualElement,int> draw)
@@ -77,7 +78,7 @@ namespace Ledger.Player
                 Text(panel, "No government has been formed in this scenario.");
                 return;
             }
-            if (route=="radicals") { AllegiancePanel(panel,data); return; }
+            if (route=="radicals") { AllegiancePanel(panel,data,(int?)view["initialTab"]??0); return; }
             void GroupCard(VisualElement parent,JToken g,bool compact)
             {
                 var row = WelcomeLine(parent,"ig-"+g["id"],compact ? 30 : 42);
@@ -181,8 +182,42 @@ namespace Ledger.Player
             SelectOption(0);
         }
 
-        void AllegiancePanel(VisualElement panel,JObject data)
+        void AllegianceActions(VisualElement parent,params string[] labels)
         {
+            if(labels.Length==0)return;
+            var links=ReportLine(parent);
+            links.style.flexWrap=Wrap.Wrap;
+            foreach(string label in labels){
+                (string icon,string hint,Action follow) action=label switch {
+                    "Taxes"=>("ui-ic-coin","Review tax rates in the budget",()=>Open("budget")),
+                    "Works programme"=>("ui-ic-worker","Public works employ the jobless",()=>Open("budget")),
+                    "Politics"=>("ui-ic-ig","Interest groups and their demands",()=>Navigate("interests")),
+                    "Government"=>("ui-ic-ig","Review the coalition and its legitimacy",()=>Navigate("interests")),
+                    "Movements"=>("ui-ic-ig","Review demands and the laws each movement supports",()=>Open("laws","movements")),
+                    "Wages"=>("ui-ic-worker","Compare wages between professions",()=>Open("workforce")),
+                    "Population"=>("ui-ic-people","Inspect living standards and migration",()=>Open("population")),
+                    "Prices"=>("ui-nav-market","Dear goods lower the standard of living",()=>Open("markets")),
+                    "Food security"=>("g-grain","Who is starving and the relief you can order",()=>FoodScope("own")),
+                    "Build"=>("ui-ic-crane","New buildings hire the jobless",()=>Plan(null)),
+                    _=>throw new ArgumentOutOfRangeException(nameof(label),label,"Unknown allegiance action")
+                };
+                var link=ReportLink(links,label,action.follow);
+                link.tooltip=action.hint;
+                link.style.paddingLeft=22;
+                var icon=Art(link,action.icon,16,16);
+                icon.style.position=Position.Absolute;
+                icon.style.left=3;
+                icon.style.top=Length.Percent(50);
+                icon.style.marginTop=-8;
+            }
+        }
+
+        void AllegiancePanel(VisualElement panel,JObject data,int initialTab)
+        {
+            if((bool?)data["ready"]==false){
+                ReportCopy(panel,"Radicals and loyalists are not tracked in this game.");
+                return;
+            }
             var total=data["total"];
             double people=(double)total["people"],rad=(double)total["rad"],loy=(double)total["loy"];
             double neutral=Math.Max(0,people-rad-loy);
@@ -194,14 +229,17 @@ namespace Ledger.Player
             hero.style.backgroundImage=Binding("summary");
             hero.style.paddingLeft=10;
             hero.tooltip=$"People who oppose the government. At {data["threshold"]}% radicals a state wastes taxes, builds more slowly and attracts fewer migrants.";
-            Art(hero,"ui-unrest",33,33);
+            Art(hero,"ui-unrest",33,33).style.marginRight=4;
             ReportCopy(hero,ReportHeads(rad),25,true).style.color=BarGold;
             ReportCopy(hero," radicals · "+Portion(rad)+" of your people",14);
             var metrics=ReportLine(panel,66);
             metrics.style.justifyContent=Justify.SpaceBetween;
             void Tile(string icon,string value,string label,Color tint){
                 var card=new VisualElement();metrics.Add(card);
-                card.tooltip=label.StartsWith("neutral")?"Neither radical nor loyal":label.StartsWith("loyalists ·")?"People who back the government":"Change in "+label+". See Overview for causes.";
+                card.tooltip=label.StartsWith("neutral")?"Neither radical nor loyal":
+                    label.StartsWith("loyalists ·")?"People who back the government":
+                    label=="radicals last month"?"Change in radicals over the last month, by cause in the Overview tab":
+                    "Change in loyalists over the last month";
                 card.style.width=Length.Percent(24.4f);
                 card.style.height=59;
                 card.style.backgroundImage=Binding("summary");
@@ -209,7 +247,7 @@ namespace Ledger.Player
                 card.style.borderTopColor=tint;
                 card.style.borderTopWidth=1;
                 var top=ReportLine(card,23);top.style.justifyContent=Justify.Center;
-                Art(top,icon,17,17);
+                Art(top,icon,17,17).style.marginRight=3;
                 ReportCopy(top,value,15,true).style.color=tint;
                 ReportCopy(card,label,11).style.color=MutedInk;
             }
@@ -219,7 +257,7 @@ namespace Ledger.Player
             Tile("ui-ic-people",ReportHeads(neutral),"neutral · "+Portion(neutral),Paper);
             var tabs=ReportLine(panel,34);
             var body=new VisualElement();panel.Add(body);
-            int tab=0;
+            int tab=Mathf.Clamp(initialTab,0,4);
             var opened=new System.Collections.Generic.HashSet<string>();
             var keys=new string[5];
             var descending=new bool[5];
@@ -232,52 +270,61 @@ namespace Ledger.Player
                 var value=ReportCopy(line,amount,14,true);
                 value.style.flexGrow=1;value.style.unityTextAlign=TextAnchor.MiddleRight;
                 value.style.marginRight=8;
-                BarAction(line,title,()=>Toggle(title));
+                string tip=title switch {
+                    "Radicals last month"=>"What turned people radical last month, and what calmed them. Open a cause for its lever.",
+                    "States in turmoil"=>$"A state is in turmoil once its radicals pass {data["threshold"]}% of its people. Penalties grow at 50% and 75%.",
+                    _=>title
+                };
+                BarAction(line,tip,()=>Toggle(title));
                 return !opened.Contains(title);
             }
-            void Pair(string label,string value){
-                var line=ReportLine(body,25);
-                ReportCopy(line,label,13,true);
+            VisualElement Pair(string label,string value){
+                var line=ReportLine(body);
+                line.style.minHeight=25;
+                var title=ReportCopy(line,label,13,true);
+                title.style.unityTextAlign=TextAnchor.MiddleLeft;
+                title.style.maxWidth=Length.Percent(44);
                 var right=ReportCopy(line,value,13);
-                right.style.flexGrow=1;right.style.unityTextAlign=TextAnchor.MiddleRight;
-            }
-            void Actions(params string[] labels){
-                if(labels.Length==0)return;
-                var links=ReportLine(body);
-                links.style.flexWrap=Wrap.Wrap;
-                foreach(string label in labels){
-                    ReportLink(links,label,()=>{
-                        switch(label){
-                            case "Taxes":case "Works programme":Open("budget");break;
-                            case "Politics":case "Government":Navigate("interests");break;
-                            case "Movements":Open("laws","movements");break;
-                            case "Wages":Open("workforce");break;
-                            case "Population":Open("population");break;
-                            case "Prices":Open("markets");break;
-                            case "Food security":FoodScope("own");break;
-                            case "Build":Plan(null);break;
-                        }
-                    });
-                }
+                right.style.flexGrow=right.style.flexShrink=1;right.style.unityTextAlign=TextAnchor.MiddleRight;
+                return line;
             }
             void Effects(JToken state){
-                if(!(state["effects"] is JObject effects))return;
+                if(!(state["effects"] is JArray effects)||effects.Count==0)return;
                 string level=new[]{"","In turmoil","In high turmoil","In extreme turmoil"}[(int)state["step"]];
-                Pair(level,$"{(double)state["turmoil"]:0}%");
-                ReportCopy(body,$"Tax waste +{effects["tax"]}%   ·   Construction speed −{effects["speed"]}%   ·   Pull on migrants −{effects["pull"]}%",12);
+                var chip=Pair(level,$"{(double)state["turmoil"]:0}%");
+                chip.style.backgroundImage=Binding("upper");
+                BarAction(chip,(string)state["tip"],()=>Navigate("drawer","unrest:"+state["id"]));
+                foreach(var effect in effects){
+                    var line=ReportLine(body,23);
+                    Art(line,"ui-ic-"+effect["icon"],16,16);
+                    ReportCopy(line,(string)effect["label"]);
+                    var penalty=ReportCopy(line,(string)effect["value"],13,true);
+                    penalty.style.flexGrow=1;
+                    penalty.style.color=BarRed;
+                    penalty.style.unityTextAlign=TextAnchor.MiddleRight;
+                }
+            }
+            void Quiet(string message,bool check=true){
+                var row=ReportLine(body);
+                row.style.minHeight=40;
+                row.style.justifyContent=Justify.Center;
+                if(check)Art(row,"ui-ic-check",16,16).style.marginRight=4;
+                var note=ReportCopy(row,message);
+                note.style.flexShrink=1;
+                note.style.color=MutedInk;
             }
             void Overview(){
                 if((int?)data["points"] is int points){
                     double gain=(double)data["gain"];
                     Pair("Legitimacy "+points+"/100",gain==0?"No monthly effect":$"{Math.Abs(gain)*100:0.00}% of members toward {(gain>0?"loyalty":"radicalism")} monthly");
-                    if((int?)data["delta"] is int delta)Pair(data["pressure"]+" tax pressure",$"{delta:+0;-0;0} legitimacy");
-                    Actions("Government","Taxes","Movements");
+                    if((int?)data["delta"] is int delta)Pair(data["pressure"]+" tax pressure",$"{delta:+0;-0;0} legitimacy").tooltip="The highest equivalent band among active taxes sets pressure.";
+                    AllegianceActions(body,"Government","Taxes","Movements");
                 }
                 if(Section("ui-unrest","Radicals last month",Signed(dr)))Changes("rad");
                 if(Section("ui-ic-crown","Loyalists last month",Signed(dl)))Changes("loy");
                 var hot=data["states"].Where(x=>(int)x["step"]>0).OrderByDescending(x=>(double)x["turmoil"]).ToList();
                 if(Section("ui-ic-warning","States in turmoil",hot.Count>0?hot.Count.ToString():"")){
-                    if(hot.Count==0)ReportCopy(body,$"No state is in turmoil (radicals under {data["threshold"]}% everywhere).");
+                    if(hot.Count==0)Quiet($"No state is in turmoil (radicals under {data["threshold"]}% everywhere).");
                     foreach(var state in hot){
                         ReportLink(body,(string)state["name"],()=>Navigate("state",(string)state["id"]));
                         Effects(state);
@@ -288,24 +335,23 @@ namespace Ledger.Player
                 bool red=side=="rad";
                 var entries=causes.Where(x=>Math.Abs((double)x.Value[side])>=.0005).OrderByDescending(x=>(double)x.Value[side]).ToList();
                 if(entries.Count==0){
-                    var note=ReportCopy(body,red?"No one turned radical last month.":"No change among loyalists last month.");
-                    note.style.marginTop=note.style.marginBottom=8;note.style.color=MutedInk;
+                    Quiet(red?"No one turned radical last month.":"No change among loyalists last month.",red);
                 }
                 foreach(var cause in entries){
                     string key=side+cause.Name;
                     double change=(double)cause.Value[side];
                     var (icon,name,help,actions)=ChangeDescription(cause.Name,red);
-                    var line=ReportLine(body,33);line.style.backgroundImage=Binding("row");
+                    var line=ReportLine(body);line.style.minHeight=33;line.style.backgroundImage=Binding("purchase");
                     ReportCopy(line,opened.Contains(key)?" ⌄ ":" › ",15,true).style.color=BarGold;
                     Art(line,icon,17,17);
-                    ReportCopy(line,name,13,true);
+                    ReportCopy(line,name,13,true).style.flexShrink=1;
                     var value=ReportCopy(line,Signed(change),13,true);
-                    value.style.flexGrow=1;value.style.unityTextAlign=TextAnchor.MiddleRight;
+                    value.style.flexGrow=1;value.style.flexShrink=0;value.style.unityTextAlign=TextAnchor.MiddleRight;
                     value.style.color=(change>0)==red?BarRed:BarGreen;
                     BarAction(line,help,()=>Toggle(key));
                     if(opened.Contains(key)){
                         ReportCopy(body,help);
-                        if(!red||change>0)Actions(actions);
+                        if(!red||change>0)AllegianceActions(body,actions);
                     }
                 }
             }
@@ -329,9 +375,14 @@ namespace Ledger.Player
                     cell.style.width=Length.Percent(width);
                     cell.style.justifyContent=Justify.Center;
                     ReportCopy(cell,title+(keys[tab]==key?(descending[tab]?" ↓":" ↑"):""),12,true).style.color=BarGold;
-                    BarAction(cell,"Sort by "+title,()=>{
-                        descending[tab]=keys[tab]==key?!descending[tab]:key!="name";
-                        keys[tab]=key;Draw();
+                    string hint=key=="share"?"Radicals as a share of these people":title;
+                    hint+=keys[tab]!=key?" (click to sort)":descending[tab]?" (sorted high to low, click to flip)":" (sorted low to high, click to flip)";
+                    BarAction(cell,hint,()=>{
+                        bool first=key!="name";
+                        if(keys[tab]!=key){ keys[tab]=key; descending[tab]=first; }
+                        else if(descending[tab]==first)descending[tab]=!first;
+                        else keys[tab]=null;
+                        Draw();
                     });
                 }
                 double Fraction(JToken x)=>(double)x["people"]>0?(double)x["rad"]/(double)x["people"]:0;
@@ -345,7 +396,7 @@ namespace Ledger.Player
                     string id=(string)x["id"],key=group+":"+id;
                     double r=Fraction(x),l=(double)x["people"]>0?(double)x["loy"]/(double)x["people"]:0;
                     var row=ReportLine(body);row.style.minHeight=36;row.style.marginBottom=2;
-                    row.style.backgroundImage=Binding("row");
+                    row.style.backgroundImage=Binding("purchase");
                     var name=ReportLine(row);name.style.width=Length.Percent(43);
                     ReportCopy(name,opened.Contains(key)?" ⌄ ":" › ",15,true).style.color=BarGold;
                     Art(name,tab==2?"ig-"+id:tab==1?"pf-"+id:(int)x["step"]>0?"ui-ic-warning":"ui-nav-state",22,22);
@@ -362,20 +413,20 @@ namespace Ledger.Player
                     ReportCopy(row,ReportHeads(x["loy"])).style.width=Length.Percent(21);
                     BarAction(row,(string)x["name"],()=>Toggle(key));
                     if(!opened.Contains(key))continue;
-                    SocietyBand(body,r,BarRed,l);
+                    SocietyBand(body,r,BarRed,l).tooltip=$"Radicals {ReportRate(r)} · Neutral {ReportRate(Math.Max(0,1-r-l))} · Loyalists {ReportRate(l)}";
                     Pair("People",ReportHeads(x["people"]));
                     Pair("Radicals",ReportHeads(x["rad"])+" ("+ReportRate(r)+")");
                     Pair("Loyalists",ReportHeads(x["loy"])+" ("+ReportRate(l)+")");
                     if(tab==1&&(bool)data["hasExpected"]){
                         Pair("Standard of living",((double)x["actual"]/(double)x["people"]).ToString("0.00"));
                         Pair("Expected last month",((double)x["expected"]/(double)x["people"]).ToString("0.00"));
-                        Actions("Wages","Taxes");
+                        AllegianceActions(body,"Wages","Taxes");
                     }
                     if(tab==3){
                         Effects(x);
                         var links=ReportLine(body);
                         ReportLink(links,"Open state",()=>Navigate("state",id));
-                        ReportLink(links,"Why?",()=>Navigate("drawer","unrest:"+id));
+                        ReportLink(links,"Why?",()=>Navigate("drawer","unrest:"+id)).tooltip="What turned people radical here";
                         ReportLink(links,"Local markets",()=>Open("markets",id));
                     }
                 }
