@@ -108,6 +108,7 @@ namespace Ledger.Simulation
             void Encode(string key,JToken t)
             {
                 if(t is JObject) packet[key]=SaveArrays.Encode("Float64Array",Numbers(w,t));
+                else if(t is JArray values) packet[key]=SaveArrays.Encode("Float64Array",values.Values<double>().ToArray());
             }
             Encode("heads",h["heads"]);
             foreach(string key in new[]{"rad","loy","headsPrev","solPrev"}) Encode(key,p[key]);

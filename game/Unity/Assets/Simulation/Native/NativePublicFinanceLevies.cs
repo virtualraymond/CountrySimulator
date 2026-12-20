@@ -62,7 +62,7 @@ namespace Ledger.Simulation
                     NativeMoney.Pay(w,4,n,1,b,value);
                     BookSpend(w,n,4,value,(int)bd["state"]);
                     subsidy[n]+=value;
-                    if(bd["acct"] is JObject a) a["profit"]=(double)a["profit"]+value;
+                    if(bd["acct"] is JObject a) NativeWorld.Put(a,"profit",(double)a["profit"]+value);
                 }
                 var defaults=Carriers();
                 for(int b=0;b<buildings.Count;b++)
@@ -79,7 +79,7 @@ namespace Ledger.Simulation
                     }
                     bd["subsidised"]=true;
                     double loss=-((double?)bd["acct"]?["profit"]??0);
-                    bd["subsidyWeek"]=loss>0?loss:0;
+                    NativeWorld.Put(bd,"subsidyWeek",loss>0?loss:0);
                     if(loss>0) Subsidize(n,b,loss);
                 }
                 foreach(var x in nudges.ToArray())
@@ -97,7 +97,7 @@ namespace Ledger.Simulation
                             if(!(amount>0)) continue;
                             NativeMoney.Pay(w,1,b,4,n,amount);
                             levy[n*3+2]+=amount; weekly[n]+=amount;
-                            bd["acct"]["profit"]=(double)bd["acct"]["profit"]-amount;
+                            NativeWorld.Put(bd["acct"],"profit",(double)bd["acct"]["profit"]-amount);
                         }
                     }
                     else if((string)x["kind"]=="guarantee")

@@ -53,7 +53,9 @@ namespace Ledger.Simulation
                             Add(site, "payWk", cost);
                             if (!book.IsService)
                             {
-                                site["payWkG"] ??= new JObject();
+                                // A completed construction week explicitly clears the goods record to JSON null.
+                                if (site["payWkG"] == null || site["payWkG"].Type == JTokenType.Null)
+                                    site["payWkG"] = new JObject();
                                 Add(site["payWkG"], c.Goods.Id[g], cost);
                             }
                         }
