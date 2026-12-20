@@ -58,9 +58,10 @@ namespace Ledger.Simulation
             var s=w.State; var nat=s["nations"]; var flows=s["flows"];
             int count=Count(w), slot=Date(w).Week%52;
             var output=new double[count]; var reserves=new double[count];
+            var owners=w.Column(s["states"]["nation"]);
             foreach(var bd in s["buildings"])
             {
-                int n=(int)Get(w,s["states"]["nation"],BuildingMetrics.StateOf(bd));
+                int n=NativeWorld.IntegerAt(owners,BuildingMetrics.StateOf(bd));
                 if(bd["acct"] is JObject acct) output[n]+=WeeklyAccount.Read(acct,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(acct,WeeklyAccount.Field.Inputs);
                 reserves[n]+=Reserves(bd);
             }

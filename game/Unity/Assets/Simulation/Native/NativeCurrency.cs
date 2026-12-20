@@ -101,56 +101,79 @@ namespace Ledger.Simulation
         static void Mine(NativeWorld w,JArray reasons,JObject scratch)
         {
             var s=w.State; var b=s["banks"]; var bu=s["continent"]["bullion"]; var o=s["continent"]["overseas"] as JObject;
-            var miners=w.Column(s["nations"]["goldMiner"]); var lots=new JArray(); var cells=new JArray();
-            var p=new JObject {
-                ["year"]=Date(w).Year,["rushStart"]=bu["plan"]["rushStart"],["newFields"]=bu["plan"]["newFields"],
-                ["miners"]=JArray.FromObject(miners),["par"]=JArray.FromObject(w.Column(s["nations"]["par"])),
-                ["gold"]=JArray.FromObject(w.Column(b["gold"])),["silver"]=JArray.FromObject(w.Column(b["silver"])),
-                ["made"]=JArray.FromObject(w.Column(s["flows"]["metalMade"])),["lots"]=lots,["cells"]=cells
+            double[] Read(JToken field)=>NativeWorld.Numbers(w.Column(field));
+            var week=new Bullion.Week {
+                Year=Date(w).Year, Rush=Scalar.Integer(bu["plan"]["rushStart"]), Fields=Scalar.Integer(bu["plan"]["newFields"]),
+                PreviousEra=Scalar.OptionalInteger(bu["era"]), Rate=Scalar.OptionalReal(bu["rate"]),
+                GoldStock=Scalar.Real(bu["goldStock"]), SilverStock=Scalar.Real(bu["silverStock"]),
+                OpeningStock=Scalar.OptionalReal(bu["goldStock0"]), SilverPrice=Scalar.Real(bu["silverPrice"]),
+                Miners=Read(s["nations"]["goldMiner"]), Par=Read(s["nations"]["par"]),
+                Gold=w.Column<double>(b["gold"]), Silver=w.Column<double>(b["silver"]),
+                Made=w.Column<double>(s["flows"]["metalMade"])
             };
-            foreach(var key in new[]{"era","rate","goldStock","goldStock0","silverStock","silverPrice"}) p[key]=bu[key];
             if(o!=null && w.Column(o["purse"]).Length>0)
             {
-                p["purse"]=JArray.FromObject(w.Column(o["purse"]));
-                if(o["normalPurse"] is JObject) p["normal"]=JArray.FromObject(w.Column(o["normalPurse"]));
+                week.Purse=Read(o["purse"]);
+                if(o["normalPurse"] is JObject)week.Normal=Read(o["normalPurse"]);
             }
-            var metals=new[]{"gold","silver"};
-            if(!NativeWorld.AnyPositive(miners))
+            var buildings=(JArray)s["buildings"];
+            if(!NativeWorld.AnyPositive(week.Miners))
             {
-                var seen=new HashSet<int>();
-                for(int m=0;m<2;m++)
+                int width=Scalar.Integer(s["dims"]["nGoods"]);
+                var nation=w.Column(s["states"]["nation"]);
+                int gold=Scalar.OptionalInteger(w.Data["goods"]?["index"]?["gold"])??-1;
+                int silver=Scalar.OptionalInteger(w.Data["goods"]?["index"]?["silver"])??-1;
+                // Read each shelf once. Process all gold lots before silver, in building order.
+                List<(int Building,double Amount)> later=null;
+                void Include(int i,int metal,int good,double amount)
                 {
-                    int? good=Scalar.OptionalInteger(w.Data["goods"]?["index"]?[metals[m]]);
-                    if(!good.HasValue) continue;
-                    var buildings=(JArray)s["buildings"];
-                    for(int i=0;i<buildings.Count;i++)
-                    {
-                        var bd=buildings[i];
-                        double qty=NativeWorld.Shelf.Read(bd["held"] as JObject,metals[m])??0;
-                        if(qty<=0) continue;
-                        int state=Scalar.Integer(bd["state"]),cell=state*Scalar.Integer(s["dims"]["nGoods"])+good.Value;
-                        if(seen.Add(cell)) cells.Add(new JArray(cell,Get(w,s["stocks"]["qty"],cell),Get(w,s["flows"]["used"],cell)));
-                        lots.Add(new JArray(i,Get(w,s["states"]["nation"],state),cell,m,qty));
-                    }
+                    int state=BuildingMetrics.StateOf(buildings[i]), cell=state*width+good;
+                    if(!week.Cells.ContainsKey(cell))week.Cells.Add(cell,(Get(w,s["stocks"]["qty"],cell),Get(w,s["flows"]["used"],cell)));
+                    week.Lots.Add((i,NativeWorld.IntegerAt(nation,state),cell,metal,amount));
                 }
+                for(int i=0;i<buildings.Count;i++)
+                {
+                    var held=buildings[i]["held"] as JObject;
+                    if(held==null)continue;
+                    double g=0,v=0;
+                    if(held.Annotation<NativeWorld.Shelf>() is NativeWorld.Shelf shelf)
+                    {
+                        for(int j=0;j<shelf.Count;j++)
+                        {
+                            var item=shelf.Items[j];
+                            if(item.Good=="gold")g=item.Quantity;
+                            else if(item.Good=="silver")v=item.Quantity;
+                        }
+                    }
+                    else
+                    {
+                        g=Scalar.OptionalReal(held["gold"])??0;
+                        v=Scalar.OptionalReal(held["silver"])??0;
+                    }
+                    if(gold>=0 && !(g<=0))Include(i,0,gold,g);
+                    if(silver>=0 && !(v<=0))(later??=new List<(int,double)>()).Add((i,v));
+                }
+                if(later!=null)foreach(var lot in later)Include(lot.Building,1,silver,lot.Amount);
             }
-            var result=Bullion.Run(p,Tables(w));
-            if(result["reason"] is JObject reason) Emit(w,reasons,reason);
-            bu["era"]=result["era"]; foreach(var key in new[]{"timelineWeek","minedWeek","outputWeek","goldStock","silverStock"}) NativeWorld.Put(bu,key,Scalar.Real(result[key]));
-            void Copy(string key,JToken field) => result[key].ToObject<double[]>().CopyTo(w.Column(field),0);
-            Copy("gold",b["gold"]); Copy("silver",b["silver"]); Copy("made",s["flows"]["metalMade"]);
-            foreach(var row in result["cells"])
+            week.Apply(Tables(w));
+            if(week.Reason!=null)Emit(w,reasons,week.Reason);
+            bu["era"]=week.Era;
+            NativeWorld.Put(bu,"timelineWeek",week.Timeline);
+            NativeWorld.Put(bu,"minedWeek",week.Mined);
+            NativeWorld.Put(bu,"outputWeek",week.Output);
+            NativeWorld.Put(bu,"goldStock",week.GoldStock);
+            NativeWorld.Put(bu,"silverStock",week.SilverStock);
+            foreach(var row in week.Cells)
             {
-                Set(w,s["stocks"]["qty"],Scalar.Integer(row[0]),Scalar.Real(row[1]));
-                Set(w,s["flows"]["used"],Scalar.Integer(row[0]),Scalar.Real(row[2]));
+                Set(w,s["stocks"]["qty"],row.Key,row.Value.Stock);
+                Set(w,s["flows"]["used"],row.Key,row.Value.Used);
             }
-            foreach(var row in result["consumed"]) NativeWorld.Shelf.Write(s["buildings"][Scalar.Integer(row[0])]["held"],metals[Scalar.Integer(row[1])],0);
-            foreach(var row in result["payments"])
-            {
-                int n=Scalar.Integer(row[0]), building=Scalar.Integer(row[1]);
-                NativeFinance.BankOp(w,reasons,scratch,n,8,building<0?3:1,building<0?n:building,Scalar.Real(row[2]));
-            }
-            if(result["purse"]!=null) Copy("purse",o["purse"]);
+            foreach(var row in week.Consumed)
+                NativeWorld.Shelf.Write(buildings[row.Building]["held"],row.Metal==0?"gold":"silver",0);
+            foreach(var row in week.Payments)
+                NativeFinance.BankOp(w,reasons,scratch,row.Nation,8,row.Building<0?3:1,
+                    row.Building<0?row.Nation:row.Building,row.Value);
+            if(week.UpdatedPurse!=null)week.UpdatedPurse.CopyTo(w.Column(o["purse"]),0);
         }
 
         public static void WeeklyCurrency(NativeWorld w,JArray reasons,JObject scratch)
