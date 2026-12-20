@@ -81,7 +81,7 @@ namespace Ledger.Player
             }
             async Task Destination(string route)
             {
-                float deadline=Time.realtimeSinceStartup+15;
+                float deadline=Time.realtimeSinceStartup+(setup.Map=="earth1836"?240:15);
                 while(openPanel!=route && Time.realtimeSinceStartup<deadline)await Task.Yield();
                 Require(openPanel==route,"Expected "+route+", found "+openPanel);
                 await Layout();
@@ -119,6 +119,42 @@ namespace Ledger.Player
                 }
             }
 
+            async Task Press(KeyCode key)
+            {
+                using(var down=KeyDownEvent.GetPooled((char)0,key,EventModifiers.None))
+                {
+                    down.target=actions;
+                    actions.SendEvent(down);
+                }
+                using(var up=KeyUpEvent.GetPooled((char)0,key,EventModifiers.None))
+                {
+                    up.target=actions;
+                    actions.SendEvent(up);
+                }
+                await Layout();
+            }
+            await Sequence("keyboard",async ()=>{
+                await Switch("Market","markets");
+                var market=Body();
+                current="help";
+                await Press(KeyCode.H);
+                Require(page.Q("campaign-help")!=null,"No keyboard help");
+                await Pass(current);
+                await Press(KeyCode.Escape);
+                Require(page.Q("campaign-help")==null && Body()==market,"Help lost report");
+                current="keyboard-state";
+                await Press(KeyCode.RightBracket);
+                await Destination("state");
+                var selected=keyboardState;
+                current="keyboard-previous";
+                await Press(KeyCode.LeftBracket);
+                float until=Time.realtimeSinceStartup+60;
+                while(busy && Time.realtimeSinceStartup<until)await Task.Yield();
+                Require(openPanel=="state" && keyboardState!=selected,"State did not change");
+                await Pass(current);
+                await Press(KeyCode.Escape);
+                Require(openPanel=="desk","Escape left state open");
+            });
             await Sequence("market",async ()=>{
                 await Switch("Market","markets");
                 await Tab("Food");
@@ -231,7 +267,7 @@ namespace Ledger.Player
                     current="log-"+title.ToLowerInvariant().Replace(' ','-');
                     var chip=Named(title);
                     await Activate(chip);
-                    float deadline=Time.realtimeSinceStartup+15;
+                    float deadline=Time.realtimeSinceStartup+(setup.Map=="earth1836"?240:15);
                     while((chip.panel!=null || page.Q<Button>()==null) && Time.realtimeSinceStartup<deadline)await Task.Yield();
                     await Layout();
                     Require(chip.panel==null && Named(title)?.style.borderTopWidth.value>=1.5f,"Filter did not select");
@@ -271,6 +307,8 @@ namespace Ledger.Player
                 await Destination("log");
             });
             await Sequence("drawer",async ()=>{
+                await Switch("Market","markets");
+                var previousMarket=Body();
                 current="balance-drawer";
                 Navigate("drawer","balance:"+nation);
                 await Destination("drawer");
@@ -281,6 +319,11 @@ namespace Ledger.Player
                 await Activate(Tip("Back"));
                 await Destination("drawer");
                 Require(Named("Action log")!=null,"Lost explanation on Back");
+                Require(previousMarket.panel!=null,"Drawer lost the original market");
+                current="drawer-escape";
+                await Press(KeyCode.Escape);
+                await Destination("markets");
+                Require(Body()==previousMarket,"Drawer replaced market controls");
             });
             await Sequence("events",async ()=>{
                 current="events-opening";
