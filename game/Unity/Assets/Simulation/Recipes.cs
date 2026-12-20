@@ -52,6 +52,10 @@ namespace Ledger.Simulation
         // for the lifetime of that table set, including concurrent report readers.
         static readonly ConditionalWeakTable<GameTables, Lazy<RecipeCatalog>> catalogs =
             new ConditionalWeakTable<GameTables, Lazy<RecipeCatalog>>();
+        static readonly ConditionalWeakTable<JObject, Recipes> shared = new ConditionalWeakTable<JObject, Recipes>();
+        internal static Recipes ForData(JObject data, GameTables tables) =>
+            shared.TryGetValue(data, out var recipes) ? recipes : Create(data, tables);
+        static Recipes Create(JObject data, GameTables tables) => shared.GetValue(data, _ => new Recipes(tables));
         readonly RecipeCatalog catalog;
 
         public Recipes(GameTables tables)

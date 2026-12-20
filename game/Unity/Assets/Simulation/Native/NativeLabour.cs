@@ -8,9 +8,8 @@ namespace Ledger.Simulation
 {
     public static partial class NativeLabour
     {
-        static readonly ConditionalWeakTable<JObject,Recipes> Methods = new ConditionalWeakTable<JObject,Recipes>();
         static Recipe Method(NativeWorld w,JObject b) =>
-            Methods.GetValue(w.Data,d=>new Recipes(NativeData.Tables(d))).ForBuilding(b);
+            Recipes.ForData(w.Data,NativeData.Tables(w.Data)).ForBuilding(b);
         public static JObject Parameters(NativeWorld w) => (JObject)w.Data["labourParams"];
         // Shared by all state and host scans using the same immutable table.
         internal sealed class Workforce
@@ -46,8 +45,8 @@ namespace Ledger.Simulation
         public static bool IsActive(JObject b) => !Flag(b["plot"]) && !Flag(b["mothballed"]) && !Flag(b["closed"]) && Scalar.OptionalReal(b["capacity"])>0;
         static bool Public(NativeWorld w,JObject b) => Scalar.OptionalInteger(b["ownerType"])==4 ||
             Scalar.OptionalFlag(NativeData.Tables(w.Data).Find("buildings",BuildingMetrics.KindOf(b))?["public"])==true;
-        public static bool IsCoOwned(NativeWorld w,JObject b) => Scalar.Integer(Parameters(w)["co"])>=0 &&
-            Scalar.OptionalInteger(b["ownerGroup"])==Scalar.Integer(Parameters(w)["co"]);
+        public static bool IsCoOwned(NativeWorld w,JObject b) => IsCoOwned(b,Scalar.Integer(Parameters(w)["co"]));
+        static bool IsCoOwned(JObject b,int co) => co>=0 && Scalar.OptionalInteger(b["ownerGroup"])==co;
         internal readonly struct JobLine
         {
             internal readonly int Profession;
@@ -77,12 +76,12 @@ namespace Ledger.Simulation
         }
 
         static readonly ConditionalWeakTable<Recipe,StaffCache> StaffByRecipe=new ConditionalWeakTable<Recipe,StaffCache>();
-        internal static JobLine[] Staff(NativeWorld w,JObject b)=>Staff(w,b,Method(w,b));
+        internal static JobLine[] Staff(NativeWorld w,JObject b)=>Staff(w,Method(w,b),IsCoOwned(w,b));
 
-        static JobLine[] Staff(NativeWorld w,JObject b,Recipe method)
+        static JobLine[] Staff(NativeWorld w,Recipe method,bool cooperative)
         {
             if (!StaffByRecipe.TryGetValue(method,out var cache)) cache=BuildStaff(w,method);
-            return IsCoOwned(w,b) ? cache.Cooperative : cache.Standard;
+            return cooperative ? cache.Cooperative : cache.Standard;
         }
 
         static StaffCache BuildStaff(NativeWorld w,Recipe method) =>
@@ -137,17 +136,44 @@ namespace Ledger.Simulation
             return id?.Split('.').Last() switch { "serfdom"=>0,"tenant_farmers"=>1,"homesteading"=>3,_=>2 };
         }
         public static double QuotaWeek(NativeWorld w,int s) => Reform(w,Nation(w,s))==0 ? .002 : 1;
-        static JObject Pin(NativeWorld w,JObject b)
+        // Pins are immutable during a week. A replacement array (including
+        // a fork) gets a separate index. Preserve the first active duplicate.
+        sealed class PinIndex
         {
-            int week=Scalar.Integer(w.State["week"]);
-            if(w.State["labour"]["pins"] is JArray pins)
+            internal readonly int Week,Count;
+            internal readonly Dictionary<JToken,JObject> Rows=new Dictionary<JToken,JObject>(JToken.EqualityComparer);
+            internal PinIndex(JArray pins,int week)
+            {
+                Week=week;
+                Count=pins.Count;
                 foreach(JObject pin in pins)
                 {
                     int start=Scalar.OptionalInteger(pin["from"])??0;
-                    if(JToken.DeepEquals(pin["building"],b["id"]) && week>=start &&
-                       (!(Scalar.OptionalInteger(pin["weeks"])).HasValue || week<start+Scalar.Integer(pin["weeks"]))) return pin;
+                    int? span=Scalar.OptionalInteger(pin["weeks"]);
+                    var id=pin["building"];
+                    if(id==null || week<start || (span.HasValue && week>=start+span.Value))continue;
+                    if(!Rows.ContainsKey(id))Rows.Add(id,pin);
                 }
-            return null;
+            }
+        }
+        static readonly ConditionalWeakTable<JArray,PinIndex> PinIndexes=new ConditionalWeakTable<JArray,PinIndex>();
+        static JObject Pin(NativeWorld w,JObject b)
+        {
+            if(!(w.State["labour"]["pins"] is JArray pins) || pins.Count==0 || b["id"]==null)return null;
+            int week=Scalar.Integer(w.State["week"]);
+            if(!PinIndexes.TryGetValue(pins,out var index) || index.Week!=week || index.Count!=pins.Count)
+                index=RefreshPins(pins,week);
+            return index.Rows.TryGetValue(b["id"],out var pin) ? pin : null;
+        }
+        static PinIndex RefreshPins(JArray pins,int week)
+        {
+            lock(PinIndexes)
+            {
+                if(PinIndexes.TryGetValue(pins,out var index) && index.Week==week && index.Count==pins.Count)return index;
+                PinIndexes.Remove(pins);
+                PinIndexes.Add(pins,index=new PinIndex(pins,week));
+                return index;
+            }
         }
         public static double Reserve(NativeWorld w,int index)
         {
@@ -168,9 +194,9 @@ namespace Ledger.Simulation
             EnsureStaff(w,bd,Staff(w,bd),opened,methodChanged);
         }
 
-        static void EnsureStaff(NativeWorld w,JObject bd,JobLine[] lines,int? opened,bool methodChanged)
+        static void EnsureStaff(NativeWorld w,JObject bd,JobLine[] lines,int? opened,bool methodChanged,JObject parameters=null)
         {
-            var lp=Parameters(w);int s=BuildingMetrics.StateOf(bd), np=Scalar.Integer(lp["nP"]);
+            var lp=parameters??Parameters(w);int s=BuildingMetrics.StateOf(bd), np=Scalar.Integer(lp["nP"]);
             bool SameOccupations(JArray old)
             {
                 if (old.Count!=lines.Length) return false;
@@ -257,6 +283,7 @@ namespace Ledger.Simulation
             }
             internal Status[] Flags;
             internal readonly JobLine[][] Lines;
+            internal sbyte[] Reforms;
             internal readonly Recipe[] Methods;
             internal double[] Jobs,CrewNeed,CrewGot,ServantNeed,ServantGot;
             internal Staffing(int buildings)
@@ -296,14 +323,17 @@ namespace Ledger.Simulation
             var bld=(JArray)w.State["buildings"];var l=w.State["labour"];
             int ns=Scalar.Integer(w.State["dims"]["nStates"]),nn=Scalar.Integer(w.State["dims"]["nNations"]);
             if(!(l["emancWeek"] is JObject) || w.Column(l["emancWeek"]).Length!=nn) l["emancWeek"]=w.AddColumn(Enumerable.Repeat(-1,nn).ToArray());
-            var steps=Enumerable.Range(0,nn).Select(n=>(sbyte)Reform(w,n)).ToArray();
+            var steps=new sbyte[nn];
+            for(int n=0;n<nn;n++)steps[n]=(sbyte)Reform(w,n);
             if(l["lrPrev"] is JObject prev && w.Column(prev).Length==nn)
                 for(int n=0;n<nn;n++) if(At(w,prev,n)==0 && steps[n]!=0) w.Column<int>(l["emancWeek"])[n]=Scalar.Integer(w.State["week"]);
             l["lrPrev"]=w.AddColumn(steps);
             int groupCount=w.Column(w.State["households"]["cash"]).Length;
             var e=new JObject {["nB"]=bld.Count};
             if(!typedJobs){e["lay"]=Zero(bld.Count);e["J"]=Zero(groupCount);}
-            var plan=new Staffing(bld.Count);
+            var plan=new Staffing(bld.Count) { Reforms=steps };
+            var parameters=Parameters(w);
+            int co=Scalar.Integer(parameters["co"]);
             if(typedJobs)
             {
                 plan.Jobs=new double[groupCount];
@@ -312,7 +342,7 @@ namespace Ledger.Simulation
             }
             else foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
             e.AddAnnotation(plan);
-            var recipes=Methods.GetValue(w.Data,d=>new Recipes(NativeData.Tables(d)));
+            var recipes=Recipes.ForData(w.Data,NativeData.Tables(w.Data));
             if(typedJobs)plan.Flags=new Staffing.Status[bld.Count];
             // Only remapping staff can write a shared dismissal total. Defer
             // these exceptional rows and replay them in opening order.
@@ -324,7 +354,8 @@ namespace Ledger.Simulation
                 var b=(JObject)bld[i]; BuildingMetrics.Put(b,BuildingMetrics.Field.RunPlan,(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0));
                 if(BuildingMetrics.Plot(b)) return;
                 var method=plan.Methods[i]=recipes.ForBuilding(b);
-                var lines=plan.Lines[i]=Staff(w,b,method);
+                bool cooperative=IsCoOwned(b,co);
+                var lines=plan.Lines[i]=Staff(w,method,cooperative);
                 if(isolated)
                 {
                     if(!(b["emp"] is JArray emp) || !(b["empP"] is JArray old) ||
@@ -334,11 +365,11 @@ namespace Ledger.Simulation
                         if(Scalar.Integer(old[j])!=lines[j].Profession){deferred[i]=true;return;}
                     if(b["opened"]==null || b["opened"].Type==JTokenType.Null)b["opened"]=week;
                 }
-                else EnsureStaff(w,b,lines,null,false);
+                else EnsureStaff(w,b,lines,null,false,parameters);
                 double cap=Math.Max(0,Scalar.Real(b["capacity"])),run=(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0);
                 bool active=IsActive(b);
                 if(typedJobs)plan.Flags[i]=new Staffing.Status {
-                    Active=active,Public=active && Public(w,b),Cooperative=active && IsCoOwned(w,b)
+                    Active=active,Public=active && Public(w,b),Cooperative=active && cooperative
                 };
                 if(Scalar.OptionalReal(b["moth"])>0 && active)
                 {

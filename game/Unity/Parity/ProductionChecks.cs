@@ -48,10 +48,13 @@ internal static class ProductionChecks
                 throw new InvalidDataException("Detached carting costs");
             save = world.Capture();
             buildings = (JArray)save.State["buildings"];
-            JArray Buyers(System.Collections.Generic.List<ProductionPlan.Order>[] orders) => new JArray(
-                orders.Select(list => list == null ? null : new JArray(list.Select(o => new JArray(o.Building, o.Slot, o.Quantity)))));
-            var data = new JArray(buildings, reasons, JArray.FromObject(plan.GoodSellers), JArray.FromObject(plan.ServiceSellers),
-                Buyers(plan.GoodBuyers), Buyers(plan.ServiceBuyers), new JArray(plan.Plots), new JArray(plan.Rail),
+            JArray Buyers(System.Collections.Generic.List<ProductionPlan.Order>[] orders,bool dense=false) => new JArray(
+                orders.Select(list => list == null ? (dense ? new JArray() : null) : new JArray(list.Select(o => new JArray(o.Building, o.Slot, o.Quantity)))));
+            // The browser exposes empty service cells as lists. Only the
+            // native plan keeps them sparse until the first order.
+            var sellers=new JArray(plan.ServiceSellers.Select(list=>list==null ? new JArray() : new JArray(list)));
+            var data = new JArray(buildings, reasons, JArray.FromObject(plan.GoodSellers), sellers,
+                Buyers(plan.GoodBuyers), Buyers(plan.ServiceBuyers,dense:true), new JArray(plan.Plots), new JArray(plan.Rail),
                 new JArray(save.State["services"], save.State["harvest"]));
             File.WriteAllText(path + ".orders", data.ToString(Newtonsoft.Json.Formatting.None));
             var result = new JArray { new JArray(MarketOrder.ClearingOrder(setup.Tables)) };

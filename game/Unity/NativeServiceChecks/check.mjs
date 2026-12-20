@@ -44,7 +44,8 @@ const fixtures=maps.map(id=>{
     result[field]=Array.from(world.services[field]);
   return {input,result};
 });
-const output=execFileSync('dotnet',['run','--no-launch-profile','-c','Release','--',dir,...maps],
+execFileSync('dotnet',['build','-c','Release'],{cwd:import.meta.dirname,windowsHide:true,stdio:'inherit'});
+const output=execFileSync('dotnet',['bin/Release/net8.0/NativeServiceChecks.dll',dir,...maps],
   {cwd:import.meta.dirname,windowsHide:true,input:fixtures.map(f=>f.input).join('\n')+'\n',
    maxBuffer:128*1024*1024,encoding:'utf8'}).trim().split(/\r?\n/);
 for(const [i,map] of maps.entries()){

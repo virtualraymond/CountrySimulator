@@ -516,7 +516,7 @@ namespace Ledger.Simulation
             return slots;
         }
 
-        public ProductionPlan(GameTables t, JObject state, Recipes recipes, bool sparseServices=false)
+        public ProductionPlan(GameTables t, JObject state, Recipes recipes, bool sparseServices=false, double[] carting=null)
         {
             tables = t;
             int states = t["states"].Count;
@@ -533,7 +533,9 @@ namespace Ledger.Simulation
             Array.Fill(Plots, -1);
             var buildings = (JArray)state["buildings"];
             Methods = new Recipe[buildings.Count];
-            Carting = new double[buildings.Count];
+            Carting = carting ?? new double[buildings.Count];
+            if (Carting.Length != buildings.Count) throw new ArgumentException(nameof(carting));
+            if (carting != null) Array.Clear(carting, 0, carting.Length);
             int cart = recipes.ServiceIndex("haulage"), rail = recipes.ServiceIndex("railfreight");
             string staple = (string)t.Find("needs", "staple_food")?["goods"]?.First?["good"] ?? "grain";
             int grain = t["goods"].IndexOf(staple);

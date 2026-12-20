@@ -19,6 +19,7 @@ namespace Ledger.Simulation
             public readonly ProductionInputs Inputs;
             public readonly int G, K, Grain, Sector, Cart;
             public readonly int[] Nations;
+            public readonly NativeWorld.NumericColumn Dues;
             public readonly JArray Reasons;
             readonly JArray buildings;
             readonly double[] goodsExpected,servicesExpected,goodsBase,servicesBase,goodsPrice,servicesPrice;
@@ -78,7 +79,8 @@ namespace Ledger.Simulation
                 T = NativeData.Tables(w.Data);
                 Reasons = reasons;
                 Plan = scratch.Annotation<ProductionPlan>() ?? throw new InvalidOperationException("Missing production plan");
-                var recipes = new Recipes(T);
+                var recipes = Recipes.ForData(w.Data,T);
+                Dues = new NativeWorld.NumericColumn(w,scratch["hh"]?["dues"]);
                 Inputs = new ProductionInputs(w.State,T,recipes,Reason,plan:Plan,native:w);
                 Nations = w.Column<int>(w.State["states"]["nation"]);
                 G = T["goods"].Count;
@@ -206,8 +208,6 @@ namespace Ledger.Simulation
             WeeklyAccount.Add(p.Account(b,bd),WeeklyAccount.Field.Inputs,cost);
         }
 
-        static double At(NativeWorld w,JToken field,int i)
-            => field is JArray a ? Scalar.OptionalReal(a.ElementAtOrDefault(i)) ?? 0 : field is JObject ? w.Column<double>(field)[i] : 0;
 
         public static void NoteSale(NativeWorld w,JArray reasons,JObject scratch,int b,int idx,bool service,double got,double revenue)
         {
@@ -222,7 +222,7 @@ namespace Ledger.Simulation
             {
                 if (idx == p.Grain)
                 {
-                    double dues = At(w,scratch["hh"]?["dues"],s);
+                    double dues = p.Dues.At(s);
                     WeeklyAccount.Add(a,WeeklyAccount.Field.RevDues,revenue * dues);
                     WeeklyAccount.Add(a,WeeklyAccount.Field.RevFood,revenue * (1 - dues));
                 }

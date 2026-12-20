@@ -14,6 +14,11 @@ for (let i = 0; i < 65 * 52; i++) {
   const d = dateOf(i);
   expected.push([d.year, d.month, d.weekOfYear, d.weekOfMonth, +d.monthEnd].join('/'));
 }
+for (const x of [Number.MIN_VALUE, Number.MAX_VALUE, 2 ** -64, 2 ** 64,
+  -745.1332191019412, -694, -693, 0, 693, 694, 709.782712893384]) {
+  emit(math.log(x));
+  emit(math.exp(x));
+}
 for (const seed of ['1', '1836', 'ë🌍']) {
   let rng = createRng(seed);
   for (let i = 0; i < 1024; i++) {

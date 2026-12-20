@@ -8,7 +8,10 @@ namespace Ledger.Simulation
 {
     public static partial class NativeServices
     {
-        static string[] Names(GameTables t) => (t.Has("services") ? t.Rows("services") :
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,string[]> ServiceNames =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,string[]>();
+        internal static string[] Names(GameTables tables) => ServiceNames.GetValue(tables,BuildNames);
+        static string[] BuildNames(GameTables t) => (t.Has("services") ? t.Rows("services") :
             t.Rows("goods").Where((row,i) => MarketOrder.ServiceSlot(t,i))).Select(x => Scalar.Text(x["id"])).ToArray();
 
         static bool Running(string id) => id == "haulage" || id == "railfreight" || id == "shipping" || id == "construction";
@@ -26,7 +29,7 @@ namespace Ledger.Simulation
             var t = NativeData.Tables(w.Data);
             var names = Names(t);
             var sv = w.State["services"];
-            var recipes = new Recipes(t);
+            var recipes = Recipes.ForData(w.Data,t);
             var price = w.Column<double>(w.State["markets"]["price"]);
             var local = w.Column<double>(sv["price"]);
             var basis = w.Column<double>(sv["base"]);
@@ -85,7 +88,7 @@ namespace Ledger.Simulation
             var names = Names(t);
             var sv = w.State["services"];
             var nation = w.Column<int>(w.State["states"]["nation"]);
-            var book = new OrderBook();
+            var book = NativeClearing.Buffers(w,scratch).Book;
             var columns=new ServiceColumns(w,sv);
             var floors=new NativeWorld.NumericColumn(w,sv["floor"]);
             bool rent=Scalar.OptionalFlag(w.State["pop"]?["on"])??false;
@@ -105,7 +108,7 @@ namespace Ledger.Simulation
             {
                 if (names[k] == "construction")
                 {
-                    var recipes = new Recipes(t);
+                    var recipes = Recipes.ForData(w.Data,t);
                     var states = Enumerable.Range(0,nation.Length);
                     // A national construction market covers exactly its member
                     // states. Unowned states clear individually, in state order.
