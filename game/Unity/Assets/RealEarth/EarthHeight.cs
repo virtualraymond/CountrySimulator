@@ -15,9 +15,31 @@ namespace Ledger.RealEarth
         public EarthHeight(string folder)
         {
             bool detail=SystemInfo.maxTextureSize>=16384 && Directory.Exists(Path.Combine(folder,"heights"));
+            if(detail)
+            {
+                try
+                {
+                    cells=Decode(folder,true);
+                    Width=16384;
+                    Height=7736;
+                    return;
+                }
+                catch(Exception error) when(error is IOException || error is InvalidDataException ||
+                      error is UnauthorizedAccessException || error is UnityException)
+                {
+                    Debug.LogWarning("Using compact Earth relief. "+error.Message);
+                }
+            }
+            Width=4096;
+            Height=1934;
+            cells=Decode(folder,false);
+        }
+
+        static byte[] Decode(string folder,bool detail)
+        {
             int cols=detail?16:1, rows=detail?8:1, w=detail?1024:4096, h=detail?967:1934;
-            Width=cols*w;Height=rows*h;
-            cells=new byte[Width*Height];
+            int width=cols*w;
+            var cells=new byte[width*rows*h];
             var image=new Texture2D(2,2,TextureFormat.RGBA32,false,true);
             try
             {
@@ -32,7 +54,7 @@ namespace Ledger.RealEarth
                     if(step!=1&&step!=3&&step!=4)throw new InvalidDataException("Height encoding "+path);
                     for(int y=0;y<h;y++)
                     {
-                        int src=(h-1-y)*w*step, dst=(j*h+y)*Width+i*w;
+                        int src=(h-1-y)*w*step, dst=(j*h+y)*width+i*w;
                         for(int x=0;x<w;x++)cells[dst+x]=bytes[src+x*step];
                     }
                 }
@@ -42,6 +64,7 @@ namespace Ledger.RealEarth
                 if(Application.isPlaying)UnityEngine.Object.Destroy(image);
                 else UnityEngine.Object.DestroyImmediate(image);
             }
+            return cells;
         }
 
         public Texture2D Upload()

@@ -67,6 +67,107 @@ namespace Ledger.RealEarth
             return texture;
         }
 
+        // Compact vector lookup for close views. A quarter-degree cell stores
+        // either a uniform state ID or clipped polygon outlines. Clip in double
+        // precision and store vertices relative to the cell for the shader.
+        public static void Outlines(EarthGeography geo,JArray water,Action<string,Texture2D> set)
+        {
+            const int w=1440,h=680,stride=2048;
+            var grid=new float[w*h];
+            var paths=new Dictionary<int,List<Vector4>>();
+            var a=new List<EarthCamera.Point>();
+            var b=new List<EarthCamera.Point>();
+            var c=new List<EarthCamera.Point>();
+            var d=new List<EarthCamera.Point>();
+            static void Clip(IReadOnlyList<EarthCamera.Point> input,List<EarthCamera.Point> output,
+                bool vertical,double split,bool higher)
+            {
+                output.Clear();
+                if(input.Count==0)return;
+                var p=input[input.Count-1];
+                double u=(vertical?p.X:p.Y)-split;
+                for(int i=0;i<input.Count;i++)
+                {
+                    var q=input[i];
+                    double v=(vertical?q.X:q.Y)-split;
+                    if((u>=0)!=(v>=0))
+                    {
+                        double t=u/(u-v);
+                        output.Add(new EarthCamera.Point(vertical?split:p.X+(q.X-p.X)*t,
+                            vertical?p.Y+(q.Y-p.Y)*t:split));
+                    }
+                    if((v>=0)==higher)output.Add(q);
+                    p=q;u=v;
+                }
+            }
+            void Add(EarthGeography.Ring ring)
+            {
+                int id=ring.State+1;
+                int top=Max(0,(int)Floor((ring.Top+85)*4));
+                int bottom=Min(h-1,(int)Floor((ring.Bottom+85)*4));
+                for(int y=top;y<=bottom;y++)
+                {
+                    double north=y*.25-85;
+                    Clip(ring.Vertices,a,false,north,true);
+                    Clip(a,b,false,north+.25,false);
+                    if(b.Count<3)continue;
+                    double lo=180,hi=-180;
+                    foreach(var p in b){lo=Min(lo,p.X);hi=Max(hi,p.X);}
+                    for(int x=Max(0,(int)Floor((lo+180)*4));x<=Min(w-1,Floor((hi+180)*4));x++)
+                    {
+                        double west=x*.25-180;
+                        Clip(b,c,true,west,true);
+                        Clip(c,d,true,west+.25,false);
+                        if(d.Count<3)continue;
+                        int key=y*w+x;
+                        bool full=d.Count==4;
+                        int corners=0;
+                        foreach(var p in d)
+                        {
+                            if(!full)break;
+                            if((p.X!=west && p.X!=west+.25)||(p.Y!=north && p.Y!=north+.25))full=false;
+                            corners|=1<<((p.X>west?1:0)+(p.Y>north?2:0));
+                        }
+                        if(full && corners==15 && !paths.ContainsKey(key))
+                        {
+                            grid[key]=grid[key]==id?0:id;
+                            continue;
+                        }
+                        if(!paths.TryGetValue(key,out var list))paths[key]=list=new List<Vector4>();
+                        list.Add(new Vector4(id,d.Count,0,0));
+                        var prev=d[d.Count-1];
+                        foreach(var p in d)
+                        {
+                            list.Add(new Vector4((float)((prev.X-west)*4),(float)((prev.Y-north)*4),
+                                (float)((p.X-west)*4),(float)((p.Y-north)*4)));
+                            prev=p;
+                        }
+                    }
+                }
+            }
+            foreach(var ring in geo.Rings)Add(ring);
+            foreach(var row in water)if((int)row[0]==1)Add(new EarthGeography.Ring(-1,row[2]));
+            var records=new List<Vector4>();
+            foreach(var pair in paths)
+            {
+                int offset=records.Count;
+                records.Add(new Vector4(grid[pair.Key],offset+1+pair.Value.Count,0,0));
+                records.AddRange(pair.Value);
+                grid[pair.Key]=-1-offset;
+            }
+            var index=new Texture2D(w,h,TextureFormat.RFloat,false,true){filterMode=FilterMode.Point};
+            index.wrapModeV=TextureWrapMode.Clamp;
+            index.SetPixelData(grid,0);
+            index.Apply(false,true);
+            set("_Cells",index);
+            int rows=Max(1,(records.Count+stride-1)/stride);
+            while(records.Count<rows*stride)records.Add(Vector4.zero);
+            var edges=new Texture2D(stride,rows,TextureFormat.RGBAFloat,false,true){filterMode=FilterMode.Point};
+            edges.SetPixelData(records.ToArray(),0);
+            edges.Apply(false,true);
+            set("_Edges",edges);
+        }
+
         // Reuse the browser's named pigments and stable golden-angle sequence.
         static Dictionary<string,string> Pigments() => new Dictionary<string,string>{
             {"usa","#8caede"},{"gbr","#ec8783"},{"fra","#61adcf"},{"rus","#a7be75"},
