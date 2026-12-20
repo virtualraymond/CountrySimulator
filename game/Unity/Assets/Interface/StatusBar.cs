@@ -64,6 +64,7 @@ namespace Ledger.Player
         void BarAction(VisualElement e, string tip, Action click)
         {
             e.tooltip = tip;
+            e.AddToClassList(PrimaryClickClass);
             e.RegisterCallback<ClickEvent>(ev=>{ if (ev.button==0) click(); ev.StopPropagation(); });
             e.RegisterCallback<MouseEnterEvent>(_=>e.style.opacity=.80f);
             e.RegisterCallback<MouseLeaveEvent>(_=>e.style.opacity=1);

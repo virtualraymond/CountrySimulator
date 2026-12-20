@@ -294,7 +294,30 @@ namespace Ledger.Player
             });
             await Sequence("politics",async ()=>{
                 await Switch("Politics","laws");
-                foreach(var tab in new[]{"Government","Laws","Institutions","Interest Groups","Movements","Overview"})await Tab(tab);
+                await Tab("Government");
+                await Tab("Laws");
+                var cards=Body().Query<VisualElement>().ToList().Where(x=>HintId(x)?.StartsWith("lawstep:")==true)
+                    .Select(HintId).ToArray();
+                Require(cards.Length>0,"Missing law cards");
+                foreach(var key in cards)
+                {
+                    current="law-"+key.Split(':').Last();
+                    var card=Body().Query<VisualElement>().ToList().Single(x=>HintId(x)==key);
+                    var picked=await Hit(card);
+                    using(var click=ClickEvent.GetPooled(new Event {
+                        type=EventType.MouseUp,button=0,clickCount=1,mousePosition=card.worldBound.center
+                    }))
+                    {
+                        click.target=picked;
+                        picked.SendEvent(click);
+                    }
+                    await Layout();
+                    Require(Named("All laws")!=null && Copy().Contains("Laws and alternatives") &&
+                        Body().Query<VisualElement>().ToList().Any(x=>HintId(x)==key),"Wrong law detail");
+                    await Pass(current);
+                    await Activate(Named("All laws"));
+                }
+                foreach(var tab in new[]{"Institutions","Interest Groups","Movements","Overview"})await Tab(tab);
             });
             await Sequence("technology",async ()=>{
                 await Switch("Technology","research");
