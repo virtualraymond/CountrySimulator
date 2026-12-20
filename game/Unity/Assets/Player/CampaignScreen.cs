@@ -44,6 +44,7 @@ namespace Ledger.Player
         void ShowError(Exception error)
         {
             Debug.LogException(error);
+            if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")) Application.Quit(1);
             Text(page, error.Message, 18);
         }
 

@@ -1,3 +1,4 @@
+import { buildModel, labelFrames } from '../../ui/map/painted.js';
 import { GOALS } from '../../core/progress/paths.js';
 import { createSim } from '../../core/tick.js';
 import { BULLION } from '../../core/finance/currency.js';
@@ -6,7 +7,7 @@ import { makeEnvelope } from '../../saves/envelope.js';
 import { GAME_VERSION } from '../../worker/host.js';
 import { gzipSync } from 'node:zlib';
 // Build the player content from the same ordered, migrated rows the browser uses.
-import { mkdir, writeFile, copyFile, cp } from 'node:fs/promises';
+import { readFile, mkdir, writeFile, copyFile, cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIFFS } from '../../ui/screens/setup.js';
@@ -21,6 +22,14 @@ const catalog = [];
 for (const {id, name, tables, map} of MAPS) {
   const sources = [tables, map].map(path => new URL('../../' + path, import.meta.url));
   const loaded = await loadTables(sources);
+  if (id === 'aurelith') {
+    const geo = JSON.parse(await readFile(new URL('../../data/aurelith/geometry.json', import.meta.url)));
+    const model = buildModel(geo, loaded.tables.states.rows);
+    const nations = loaded.tables.nations.index;
+    const labels = labelFrames(model, s=>nations.get(loaded.tables.states.rows[s].nation));
+    await writeFile(join(target, 'aurelith.map'),Buffer.from(model.sid.buffer));
+    await writeFile(join(target, 'aurelith.atlas.json'),JSON.stringify({labels,width:model.W,height:model.H}));
+  }
   const raw = Object.assign({}, ...(await Promise.all(sources.map(loadSource))).map(s => s.raw));
   for (const key in raw) raw[key].rows = loaded.tables[key].rows;
   await writeFile(join(target, id + '.runtime.json'), JSON.stringify(raw));
@@ -50,8 +59,13 @@ await writeFile(join(target, 'catalog.json'), JSON.stringify(catalog));
 await writeFile(join(target, 'setup.json'), JSON.stringify({ goals: GOALS, difficulties: DIFFS, forks: FORK_NAMES, starts: START }));
 const runtime = join(target,'Runtime');
 await mkdir(runtime, { recursive:true });
-for (const folder of ['core','saves'])
+for (const folder of ['core','saves','worker'])
   await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
     {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
 await copyFile(new URL('./settlement.mjs',import.meta.url),join(runtime,'settlement.mjs'));
 await writeFile(join(runtime,'package.json'), JSON.stringify({type:'module', private:true}));
+await cp(new URL('./views/', import.meta.url),join(runtime,'views'),{recursive:true});
+const earth = join(target,'earth1836');
+await mkdir(earth,{recursive:true});
+for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])
+  await cp(new URL('../../data/earth1836/' + name,import.meta.url),join(earth,name),{recursive:true});

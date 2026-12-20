@@ -104,7 +104,7 @@ namespace Ledger.Player
 
             var filters = Row(panel);
             Text(filters, "State");
-            var state = Control(filters, new DropdownField(names, 0), 3);
+            var state = Control(filters, new DropdownField(names, Math.Max(0, states.Values<string>().ToList().IndexOf((string)view["selectedState"]))), 3);
             Text(filters, "Search");
             var search = Control(filters, new TextField(), 2);
             Text(filters, "Rank by");

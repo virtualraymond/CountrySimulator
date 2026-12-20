@@ -38,7 +38,7 @@ namespace Ledger.Player
             var states = new HashSet<string>(view["states"].Values<string>());
             var retooling = new HashSet<string>(view["retooling"]?.Values<string>() ?? Enumerable.Empty<string>());
             var buildings = view["buildings"].OfType<JObject>().ToArray();
-            string search = "";
+            string search = (string)tables.Find("states", (string)view["selectedState"])?["name"] ?? "";
             int offset = 0;
             const int count = 12;
 

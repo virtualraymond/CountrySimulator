@@ -84,6 +84,8 @@ namespace Ledger.Simulation
                 !JToken.DeepEquals(root["week"], state["week"]) ||
                 !(state["dims"] is JObject dims) || !(root["ids"] is JObject ids))
                 throw new InvalidDataException("Invalid world state");
+            if (state["institutionDays"] != null && !JToken.DeepEquals(state["institutionDays"], state["dayOfWeek"]))
+                throw new InvalidDataException("Institution clock mismatch");
             if (state["dayOfWeek"] is JToken day && (day.Type != JTokenType.Integer || (int)day < 0 || (int)day > 6))
                 throw new InvalidDataException("Invalid day of week");
             foreach (string key in new[] { "goods", "states", "nations" })

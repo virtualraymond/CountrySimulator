@@ -1,9 +1,12 @@
+import { research } from './views/research.mjs';
+import { construction } from './views/construction.mjs';
+import { laws } from './views/laws.mjs';
 // Transitional desktop worker. Private, line-delimited stdio to one Unity player.
 import { createInterface } from 'node:readline';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSim, runWeek, COMMAND_HANDLERS } from './core/tick.js';
+import { createSim, runInterimDay, runWeek, COMMAND_HANDLERS } from './core/tick.js';
 import { createLedger } from './core/ledger.js';
 import { PHASE3_CHECKS } from './core/finance/checks.js';
 import { PHASE2_CHECKS } from './core/trade/checks.js';
@@ -78,11 +81,18 @@ function describe(panel) {
       v.fiscal[k] = slice(f[k],len);
     for (const k of ['works','worksPaused','worksAutoPause','forced','pace']) v.fiscal[k]=f[k]?.[n]??0;
   }
+  if (panel === "research") v.research = research(sim,n);
+  if (panel === "laws") v.laws = laws(sim,n);
+  if (panel === "construction") v.construction = construction(sim,n);
   return v;
 }
 
 async function handle(msg) {
   if (msg.action === 'start') await start(msg);
+  if (Number.isInteger(msg.day)) {
+    while ((sim.world.dayOfWeek ?? 0) < msg.day) runInterimDay(sim);
+    if ((sim.world.dayOfWeek ?? 0) !== msg.day) throw Error('Day cursor diverged');
+  }
   if (msg.action === 'queue') {
     const cmd = msg.command;
     if (!Object.hasOwn(handlers,cmd.kind)) throw Error('Invalid command');
@@ -94,14 +104,13 @@ async function handle(msg) {
   if (msg.action === 'week') {
     if (sim.world.progress?.over) throw Error('This campaign has ended');
     receipts.length = 0;
-    delete sim.world.dayOfWeek;
+
     runWeek(sim,{ledger, handlers});
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
     if (receipts.length) result = 'Week ' + sim.world.week + ' · ' + receipts.join(' · ');
   }
   if (msg.action === 'save') {
-    if (msg.day) sim.world.dayOfWeek = msg.day;
-    else delete sim.world.dayOfWeek;
+
     const envelope = makeEnvelope(sim,{gameVersion,nation:sim.tables.nations.rows[n].id});
     await writeFile(scratch, JSON.stringify(envelope));
     return {saved:true};

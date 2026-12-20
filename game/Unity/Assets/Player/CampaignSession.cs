@@ -71,8 +71,8 @@ namespace Ledger.Player
             return response;
         }
 
-        public JObject Inspect(string panel) => Send(new { action = "inspect", panel });
-        public void Issue(JObject command) => Send(new { action = "queue", command });
+        public JObject Inspect(string panel) => Send(new { action = "inspect", day = Clock.Next.DayOfWeek, panel });
+        public void Issue(JObject command) => Send(new { action = "queue", day = Clock.Next.DayOfWeek, command });
         public SaveEnvelope Snapshot()
         {
             Send(new { action = "save", day = Clock.Next.DayOfWeek });

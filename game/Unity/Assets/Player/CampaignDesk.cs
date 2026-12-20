@@ -79,8 +79,9 @@ namespace Ledger.Player
             Desk();
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
-                foreach (string panel in new[] { "markets", "budget", "buildings" })
+                foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction" })
                 {
+                    Debug.Log("Checking panel " + panel);
                     Render(panel, await Task.Run(() => next.Inspect(panel)));
                     await Task.Yield();
                 }
@@ -175,6 +176,9 @@ namespace Ledger.Player
             Control(links, "Markets", () => Open("markets"));
             Control(links, "Buildings", () => Open("buildings"));
             Control(links, "Budget", () => Open("budget"));
+            Control(links, "Research", () => Open("research"));
+            Control(links, "Laws", () => Open("laws"));
+            Control(links, "Construction", () => Open("construction"));
             Control(links, "Save and load", SaveMenu);
             Control(links, "New game", () =>
             {
@@ -184,11 +188,44 @@ namespace Ledger.Player
                 Control(confirm, "Leave campaign", () => { session.Dispose(); session = null; Draw(); });
             });
             feedback = Text(panel, "", 17, true);
-            Text(panel, "States", 22, true);
-            foreach (string id in session.View["states"].Values<string>())
+            if (setup.Map == "aurelith")
             {
-                var s = setup.Tables.Find("states", id);
-                Text(panel, (string)s["name"] + "   ·   " + s["terrain"]);
+                var strip = new VisualElement();
+                strip.style.flexDirection = FlexDirection.Row;
+                panel.Add(strip);
+                var detail = new VisualElement();
+                detail.style.width = 290;
+                detail.style.paddingLeft = 20;
+                var atlas = new PoliticalMap(directory, setup.Tables, index =>
+                {
+                    detail.Clear();
+                    var state = setup.Tables["states"][index];
+                    string owner = (string)state["nation"];
+                    Text(detail, (string)state["name"], 24, true);
+                    Text(detail, (string)setup.Tables["nations"][owner]["name"], 18);
+                    Text(detail, (string)state["terrain"] + (state["coast"]?.Type == JTokenType.String ? " · " + state["coast"] + " coast" : ""));
+                    int at = session.View["states"].Values<string>().ToList().IndexOf((string)state["id"]);
+                    if (at >= 0)
+                    {
+                        Text(detail, $"Population {(double)session.View["population"][at]*1000:N0}");
+                        Control(detail, "Local markets", () => Open("markets", (string)state["id"]));
+                        Control(detail, "Local buildings", () => Open("buildings", (string)state["id"]));
+                    }
+                    Text(detail, "Select a state · Scroll to zoom · Drag to pan", 14);
+                });
+                strip.Add(atlas);
+                strip.Add(detail);
+                int capital = setup.Tables["states"].IndexOf((string)setup.Tables["nations"][nation]["capital"] ?? "");
+                if (capital >= 0) atlas.Highlight(capital);
+            }
+            else
+            {
+                Text(panel, "States", 22, true);
+                foreach (string id in session.View["states"].Values<string>())
+                {
+                    var s = setup.Tables.Find("states", id);
+                    Control(panel, (string)s["name"] + "   ·   " + s["terrain"], () => Open("markets", id));
+                }
             }
             Refresh();
         }
@@ -248,13 +285,14 @@ namespace Ledger.Player
             }
         }
 
-        async void Open(string name)
+        async void Open(string name, string state = null)
         {
             var panel = Panel();
             Text(panel, "Loading " + name + "…");
             try
             {
                 var view = await Task.Run(() => session.Inspect(name));
+                if (state != null) view["selectedState"] = state;
                 if (this != null) Render(name, view);
             }
             catch (Exception e) { Failed(panel, e); }
@@ -269,6 +307,9 @@ namespace Ledger.Player
             }
             if (name == "markets") MarketScreen.Show(page, setup.Tables, view, Issue, Desk);
             else if (name == "buildings") BuildingScreen.Show(page, setup.Tables, view, Issue, Desk);
+            else if (name == "laws") LawsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else BudgetScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
         }
     }
