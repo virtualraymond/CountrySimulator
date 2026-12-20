@@ -270,7 +270,18 @@ namespace Ledger.Simulation
         internal static int IntegerAt(Array column, int index) =>
             Convert.ToInt32(NumberAt(column, index));
 
-        NativeWorld(JObject snapshot, JObject data, NativeWorld source)
+        // Only CampaignSession retires its old publication at a successful
+        // close. Exclude scratch and replaced columns by matching stable ids.
+        internal Dictionary<long,Array> RetireFor(NativeWorld next)
+        {
+            var buffers=new Dictionary<long,Array>(columns.Count);
+            foreach(var pair in columns)
+                if(pair.Value.Length>=1024 && next.columns.ContainsKey(pair.Key) &&
+                    !next.identities.ContainsKey(pair.Value))buffers.Add(pair.Key,pair.Value);
+            return buffers;
+        }
+
+        NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null)
         {
             Data = data;
             root = snapshot;
@@ -312,7 +323,15 @@ namespace Ledger.Simulation
                         tradeColumns.Add(id,trade.Fork());
                         continue;
                     }
-                    var clone = (Array)source.Column(marker).Clone();
+                    var original=source.Column(marker);
+                    Array clone;
+                    if(buffers!=null && buffers.TryGetValue(id,out var spare) &&
+                        spare.Length==original.Length && spare.GetType()==original.GetType())
+                    {
+                        Array.Copy(original,spare,original.Length);
+                        clone=spare;
+                    }
+                    else clone=(Array)original.Clone();
                     handles.Add(marker,clone);
                     columns.Add(id, clone);
                     identities.Add(clone, id);
@@ -361,7 +380,8 @@ namespace Ledger.Simulation
             return marker;
         }
 
-        public NativeWorld Fork() => new NativeWorld(envelope.Snapshot(), Data, this);
+        public NativeWorld Fork() => Fork(null);
+        internal NativeWorld Fork(Dictionary<long,Array> buffers) => new NativeWorld(envelope.Snapshot(), Data, this,buffers);
 
         public SaveEnvelope Capture()
         {

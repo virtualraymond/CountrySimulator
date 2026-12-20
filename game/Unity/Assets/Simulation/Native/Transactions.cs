@@ -15,6 +15,8 @@ namespace Ledger.Simulation
         readonly Func<NativeWorld, IEnumerable<string>> settle;
         readonly Action<NativeWorld> interim;
         NativeWorld working;
+        readonly bool reuseColumns;
+        Dictionary<long,Array> spareColumns;
         CheckpointWorker checkpoints;
 
         // One request per day, joined before publication. Only this worker reads
@@ -67,11 +69,12 @@ namespace Ledger.Simulation
         public SimulationDay Next { get; private set; }
 
         public Transactions(NativeWorld world, Func<NativeWorld, IEnumerable<string>> settle,
-            Action<NativeWorld> interim = null)
+            Action<NativeWorld> interim = null,bool reuseColumns=false)
         {
             Published = world ?? throw new ArgumentNullException(nameof(world));
             this.settle = settle ?? throw new ArgumentNullException(nameof(settle));
             this.interim = interim ?? AdvanceInterim;
+            this.reuseColumns=reuseColumns && interim==null;
             Next = new SimulationDay((int)world.State["week"], (int?)world.State["dayOfWeek"] ?? 0);
         }
 
@@ -96,7 +99,8 @@ namespace Ledger.Simulation
 
         void Begin()
         {
-            working = Published.Fork();
+            working = Published.Fork(spareColumns);
+            spareColumns=null;
             count = working.OpeningCount ?? working.Inbox.Count;
             working.OpeningCount = null;
             while (working.Inbox.Count > count) working.Inbox.RemoveAt(working.Inbox.Count - 1);
@@ -167,6 +171,7 @@ namespace Ledger.Simulation
                     working.Inbox.Add(Published.Inbox[i].DeepClone());
                 var closed = working;
                 Discard();
+                if(reuseColumns)spareColumns=Published.RetireFor(closed);
                 Published = closed;
                 Next = next;
                 return null;
@@ -192,6 +197,7 @@ namespace Ledger.Simulation
             if (disposed) return;
             CheckIdle();
             disposed = true;
+            spareColumns=null;
             checkpoints?.Dispose();
             Discard();
         }

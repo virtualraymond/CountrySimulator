@@ -67,7 +67,11 @@ namespace Ledger.Player
             NativeMigration.EnableOrigins(world);
             world.EnableAccountRows();
             nextSequence = CommandInbox.NextSequence(world.Inbox);
+#if LEDGER_PARITY
             transaction = new Transactions(world, BeginWeek);
+#else
+            transaction = new Transactions(world, BeginWeek, reuseColumns:true);
+#endif
             var cursor = new JObject { ["week"] = world.State["week"], ["dims"] = world.State["dims"] };
             if (world.State["dayOfWeek"] != null) cursor["dayOfWeek"] = world.State["dayOfWeek"];
             Clock = new DailyClock(cursor, this, week => new GameDate(week).MonthEnd);
