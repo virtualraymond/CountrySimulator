@@ -187,6 +187,7 @@ namespace Ledger.Player
                         int phase=(int)c["phaseOrder"];
                         string word=(string)c["phase"]??"—";
                         BarText(credit,word,11,phase<0?dim:phase<2?BarGreen:phase==2?BarGold:BarRed);
+                        ContextLink(row,"diplomacy",id);
                         BarAction(row,c["name"]+" · "+Band(r)+" · "+word,()=>{index=i;Country();});
                     }
                     if(list.childCount==1)Copy(list,"No matching nations.");
@@ -210,7 +211,7 @@ namespace Ledger.Player
                     try{session.Issue(command);}catch(Exception error){status.text="Order failed. "+error.Message;return;}
                     queued.Add(command);
                     button.SetEnabled(false);
-                    button.text = title + " · queued";
+                    button.text = title + (kind=="press_claim"?" · judged at month end":" · queued");
                     pending = status.text = title + " queued for the next weekly settlement.";
                 });
                 if (sent) button.text += " · queued";
@@ -234,6 +235,7 @@ namespace Ledger.Player
                 header.style.backgroundImage=Lacquer();
                 Act(header,"‹ Nations",Nations);
                 Art(header,"fl-"+id,38,26).style.marginRight=5;
+                ContextLink(header,"diplomacy",id);
                 var title=Copy(header,(string)c["name"],16,true);
                 title.style.width=269;
                 var choice=Choice(body,"Change country",countries.Select(x=>$"{x["name"]}   {Signed((double)x["relations"])}").ToArray(),
@@ -383,6 +385,7 @@ namespace Ledger.Player
                     Art(line,"fl-"+other["id"],23,16);
                     Copy(line,(string)other["name"]).style.width=271;
                     BarText(line,Band(r)+" "+Signed(r),12,Tint(r));
+                    if((string)other["id"]!=me)ContextLink(line,"diplomacy",(string)other["id"]);
                     line.tooltip=$"{c["name"]} and {other["name"]}";
                 }
                 Copy(body,"Recent moves",18,true);
