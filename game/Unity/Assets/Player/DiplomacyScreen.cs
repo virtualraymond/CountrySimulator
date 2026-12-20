@@ -72,9 +72,8 @@ namespace Ledger.Player
                     MarketTab(button,activeTab);
                 }
             }
-            void Nations()
+            void Overview()
             {
-                StartPage("Nations");
                 var plate=BarBox(summary,422,43);
                 plate.style.backgroundImage=Lacquer();
                 plate.style.borderLeftWidth=3;plate.style.borderLeftColor=BarGold;
@@ -119,6 +118,11 @@ namespace Ledger.Player
                 Act(links,bloc==null?"Form a Trade League":"View Trade League",League).SetEnabled(blocs!=null);
                 Act(links,"Trade",()=>Open("trade"));
                 Act(links,"Events",()=>Open("events"));
+            }
+            void Nations()
+            {
+                StartPage("Nations");
+                Overview();
                 var find=BarBox(body,422,36);
                 Art(find,"ui-ic-search",20,20);
                 var search=new TextField{value=query};
@@ -317,8 +321,16 @@ namespace Ledger.Player
                     button.SetEnabled(!sent && !(bool)a["off"] && (claim||cmd!=null));
                 }
                 Copy(body,"Why relations are "+Signed(rel),18,true);
-                foreach(var line in c["lines"])Copy(body,$"{line["label"]}   {(double)line["v"]:+0.0;−0.0;0}");
-                Copy(body,$"Target {(double?)c["target"]:N1}   ·   closes 1% of the gap each week");
+                if(!c["lines"].Any())Copy(body,"No term moves relations now.");
+                foreach(var line in c["lines"])
+                {
+                    var term=BarBox(body,418,0);
+                    Art(term,"ui-ic-"+((string)line["icon"]??"info"),19,19);
+                    Copy(term,(string)line["label"]).style.width=310;
+                    double v=(double)line["v"];
+                    BarText(term,v.ToString("+0.0;−0.0;0"),13,v>0?BarGreen:BarRed);
+                }
+                Copy(body,$"Now {rel:N1}   ·   Target {(double?)c["target"]:N1}   ·   closes 1% of the gap each week").tooltip="The sum of the terms is limited to −100 through +100.";
                 var e=ag["embassy"];
                 var embassy=e["to"][id];
                 Copy(body,$"Embassy   ·   £{(double)e["cost"]:N2} per week   ·   +{e["gain"]} weekly   ·   goodwill {(double)embassy["goodwill"]:N1} / {e["max"]}");
@@ -428,18 +440,30 @@ namespace Ledger.Player
             void Moves(int filter)
             {
                 StartPage("Moves");
+                Overview();
                 var all = new[] {data["home"]}.Concat(countries).ToArray();
+                var filters=Row(body);
+                filters.style.width=420;
                 var feed = new VisualElement();
                 void Filter(int j)
                 {
                     feed.Clear();
+                    int item=0;
+                    foreach(var chip in filters.Children().OfType<Button>())MarketTab(chip,item++==j);
                     var recent = all.Where((_,i) => j == 0 || j == i+1).SelectMany(c => c["moves"].Select(m => (c,m)))
                         .OrderByDescending(x => (int)x.m["week"]).Take(120);
-                    if (!recent.Any()) Copy(feed,"No decisions recorded this session.");
+                    if (!recent.Any()) Copy(feed,"No recorded moves yet.");
                     foreach (var entry in recent) Move(feed,entry.c,entry.m);
                 }
-                var choice=Choice(body,"Decisions by country",new[]{"All"}.Concat(all.Select(c => (string)c["name"])).ToArray(),filter,Filter);
-                choice.style.width=416;choice.style.fontSize=13;Decorate(choice);
+                Act(filters,"All",()=>Filter(0));
+                for(int j=0;j<all.Length;j++)
+                {
+                    int pick=j+1;
+                    string name=(string)all[j]["name"];
+                    int split=name.LastIndexOf(" of ",StringComparison.Ordinal);
+                    var chip=Act(filters,split<0?name:name.Substring(split+4),()=>Filter(pick));
+                    chip.tooltip=name;
+                }
                 body.Add(feed);
                 Filter(filter);
             }
