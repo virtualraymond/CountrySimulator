@@ -116,6 +116,7 @@ namespace Ledger.RealEarth
                 Array.Copy(queue,best[id],n);
                 sizes[id]=weight;
             }
+            double[] insets={.89,.82,.74}, curves={-.045,.045,-.085,.085,0};
             for(int id=1;id<names.Count;id++)
             {
                 var body=best[id];
@@ -157,7 +158,7 @@ namespace Ledger.RealEarth
                     if(marks[body[k]]>=marks[core]*.43)starts.Add(body[k]);
                 foreach(int candidate in starts)
                 foreach(double angle in new[]{0,principal,principal+.24,principal-.24,.12,-.12,.35,-.35})
-                foreach(double curve in new[]{0,-.055,.055})
+                foreach(double curve in curves)
                 {
                     center=candidate;
                     double a=angle>PI/2?angle-PI:angle< -PI/2?angle+PI:angle;
@@ -172,23 +173,26 @@ namespace Ledger.RealEarth
                         return 499;
                     }
                     int l=Reach(-1),r=Reach(1);
-                    double span=(l+r)*.82;
-                    if(span<2)continue;
-                    double cx=center%w+.5+(r-l)*ca*.5,cy=center/w+.5+(r-l)*sa*.5;
-                    double room=1000;
-                    for(int k=0;k<=24;k++)
+                    foreach(double inset in insets)
                     {
-                        double t=k/24.0-.5,shift=curve*span*(1-4*t*t);
-                        int x=(int)(cx+t*span*ca-shift*sa),y=(int)(cy+t*span*sa+shift*ca);
-                        if(x<0||x>=w||y<0||y>=h||country[y*w+x]!=id){room=0;break;}
-                        room=Min(room,marks[y*w+x]);
+                        double span=(l+r)*inset;
+                        if(span<2)continue;
+                        double cx=center%w+.5+(r-l)*ca*.5,cy=center/w+.5+(r-l)*sa*.5;
+                        double room=1000;
+                        for(int k=0;k<=24;k++)
+                        {
+                            double t=k/24.0-.5,shift=curve*span*(1-4*t*t);
+                            int x=(int)(cx+t*span*ca-shift*sa),y=(int)(cy+t*span*sa+shift*ca);
+                            if(x<0||x>=w||y<0||y>=h||country[y*w+x]!=id){room=0;break;}
+                            room=Min(room,marks[y*w+x]);
+                        }
+                        double usable=Min(span,room*name.Length*1.65);
+                        double value=usable*(1-.33*Abs(sa)-Abs(Abs(curve)-.045))+.025*span
+                            -.32*Sqrt((cx-mx)*(cx-mx)+(cy-my)*(cy-my));
+                        if(usable<=0 || value<=bestScore)continue;
+                        bestScore=value;
+                        selected=new Path(name,new Point(cx*360/w-180,cy*170/h-85),a,usable*360/w,curve);
                     }
-                    double usable=Min(span,room*name.Length*1.65);
-                    double value=usable*(1-.33*Abs(sa)-Abs(curve))+.025*span
-                        -.13*Sqrt((cx-mx)*(cx-mx)+(cy-my)*(cy-my));
-                    if(usable<=0 || value<=bestScore)continue;
-                    bestScore=value;
-                    selected=new Path(name,new Point(cx*360/w-180,cy*170/h-85),a,usable*360/w,curve);
                 }
                 if(bestScore>0)
                 {
