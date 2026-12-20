@@ -590,6 +590,7 @@ namespace Ledger.Player
                         (id+" "+Name(id)+" "+info["unlocks"]).IndexOf(search.value??"",StringComparison.OrdinalIgnoreCase)>=0;
                     var card=ButtonFor(canvas,"",()=>Select(id));
                     card.name="technology-"+id;
+                    CampaignScreen.ContextLink(card,"research",id);
                     cards[id]=(card,match);
                     var s=card.style;
                     s.position=Position.Absolute;
