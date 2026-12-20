@@ -163,7 +163,15 @@ namespace Ledger.Player
                 slot.style.width = Length.Percent(13);
                 CampaignScreen.Art(slot, manual > 0 ? "ui-rail-saves" : "ui-ic-timer", 18, 18);
                 Text(slot, title, 14, true);
-                Text(line, entry == null ? "Empty" : Nation(entry) + " · " + (entry.Map ?? "?"), 13).style.width = Length.Percent(20);
+                var game = Row(line);
+                game.style.width = Length.Percent(20);
+                game.style.flexWrap = Wrap.NoWrap;
+                CampaignScreen.Art(game, entry == null ? "ui-ic-info" : "ui-ic-flag", 17, 17);
+                var identity = Text(game, entry == null ? "Empty" : Nation(entry) + "\n" + (entry.Map ?? "?"), 13);
+                identity.style.flexGrow = 1;
+                identity.style.flexBasis = 0;
+                identity.style.marginLeft = 5;
+                if (entry == null) identity.style.color = (Color)new Color32(202,193,171,255);
                 Text(line, entry == null ? "" : DateCaption(entry.Date), 13).style.width = Length.Percent(15);
                 Text(line, entry == null ? "" : DateTimeOffset.FromUnixTimeMilliseconds(entry.SavedAt).LocalDateTime.ToString("G"), 13).style.width = Length.Percent(19);
                 line = Row(line);
