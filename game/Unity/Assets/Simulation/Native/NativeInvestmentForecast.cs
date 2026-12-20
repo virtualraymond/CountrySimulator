@@ -31,7 +31,6 @@ namespace Ledger.Simulation
             return p;
         }
 
-        static NativePaths PathsFor(NativeWorld w) => Markets(w).Paths;
         static double BaseOf(NativeWorld w, int s, int g) =>
             Col(w,w.State["markets"]["base"])?[s*(int)w.State["dims"]["nGoods"]+g] ??
             (double?)NativeData.Tables(w.Data)["goods"][g]["basePrice"] ?? 1;
@@ -94,9 +93,9 @@ namespace Ledger.Simulation
         {
             readonly int width;
             readonly int[] nations;
-            readonly double[] par,prices,wanted,best;
+            readonly double[] par,prices,wanted,best,waiting;
             readonly bool[] known;
-            readonly int[][] buyers;
+            readonly int[][] buyers,unfilled;
             readonly MarketPaths graph;
 
             public PriceScan(NativeWorld w)
@@ -109,15 +108,36 @@ namespace Ledger.Simulation
                 prices=Col(w,m["pe"]);
                 wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
                 best=new double[nations.Length*width]; known=new bool[best.Length];
-                buyers=new int[width][];
+                buyers=new int[width][]; unfilled=new int[width][];
+                waiting=Col(w,m["localWait"]);
                 graph=Markets(w);
             }
 
-            int[] Buyers(int g)
+            int[] OrderingStates(double[] orders,int g)
             {
                 var states=new List<int>();
-                for(int d=0;d<nations.Length;d++) if(wanted[d*width+g]>0) states.Add(d);
+                for(int d=0;d<nations.Length;d++) if(orders[d*width+g]>0) states.Add(d);
                 return states.ToArray();
+            }
+
+            public double Abroad(int host,int s,int g)
+            {
+                if(waiting==null || graph.Paths==null) return 0;
+                var destinations=unfilled[g]??=OrderingStates(waiting,g);
+                if(destinations.Length==0) return 0;
+                var costs=graph.Paths.CostsFrom(g,s);
+                double bulk=graph.Units.BulkAt(g),local=prices[s*width+g],abroad=0;
+                foreach(int d in destinations)
+                {
+                    int nation=nations[d];
+                    if(nation==host) continue;
+                    double cost=costs[d];
+                    if(double.IsInfinity(cost) || double.IsNaN(cost)) continue;
+                    int j=d*width+g;
+                    double net=(prices[j]-bulk*cost)*(par==null ? 1 : par[nation]/par[host]);
+                    if(net>=local) abroad+=waiting[j];
+                }
+                return abroad;
             }
 
             public double Price(int s,int g)
@@ -127,7 +147,7 @@ namespace Ledger.Simulation
                 double value=prices[key];
                 if(graph.Units.ClassAt(g)<=2)
                 {
-                    var active=buyers[g]??=Buyers(g);
+                    var active=buyers[g]??=OrderingStates(wanted,g);
                     double bulk=graph.Units.BulkAt(g);
                     var costs=graph.Paths.CostsFrom(g,s);
                     foreach(int d in active)

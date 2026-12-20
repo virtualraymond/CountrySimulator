@@ -14,10 +14,26 @@ namespace Ledger.Simulation
         {
             public readonly Dictionary<int, double> Plan = new Dictionary<int, double>();
             public readonly Dictionary<int, List<int>> Routes = new Dictionary<int, List<int>>();
+            public readonly double[] Held, Inflow, Landed, Sold;
+            public readonly List<int>[] Sellers;
+            public readonly int Stride, Goods;
             public Orders(NativeWorld w)
             {
                 int width = Width(w), area = Area(w), i = 0;
-                foreach (var route in w.State["trade"]["routes"])
+                var trade = w.State["trade"];
+                Goods = width;
+                Stride = area;
+                Held = Values(w, trade["held"]);
+                Inflow = Values(w, trade["inAvg"]);
+                Landed = Values(w, trade["landed"]);
+                Sold = Values(w, trade["soldAvg"]);
+                Sellers = new List<int>[area];
+                // Clearing only consumes this cell's stock. Keep zero-stock entries
+                // with averages to decay or scheduled arrivals to initialise.
+                for (int k = 0; k < Held.Length; k++)
+                    if (Held[k] > 0 || (Inflow != null && (Inflow[k] != 0 || Landed[k] > 0)))
+                        (Sellers[k % area] ??= new List<int>()).Add(k);
+                foreach (var route in trade["routes"])
                 {
                     int dst = (int)route["dst"], src = (int)route["src"], good = (int)route["good"];
                     if (dst >= 0 && (double?)route["avg"] > 0)
@@ -34,6 +50,14 @@ namespace Ledger.Simulation
                     }
                     i++;
                 }
+                if (Inflow != null && Sold != null)
+                    foreach (int k in Plan.Keys)
+                    {
+                        if (Sold[k] >= 0) continue;
+                        var sellers = Sellers[k % area] ??= new List<int>();
+                        int at = sellers.BinarySearch(k);
+                        if (at < 0) sellers.Insert(~at, k);
+                    }
             }
         }
 
@@ -41,14 +65,16 @@ namespace Ledger.Simulation
 
         public static void PostSells(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)
         {
-            var plan = Books.GetValue(scratch, _ => new Orders(w)).Plan;
-            var trade = w.State["trade"];
-            var held = Values(w, trade["held"]);
-            var inflow = Values(w, trade["inAvg"]);
-            var landed = Values(w, trade["landed"]);
-            var sold = Values(w, trade["soldAvg"]);
-            int area = Area(w);
-            for (int k = book.State * Width(w) + book.Item; k < held.Length; k += area)
+            var orders = Books.GetValue(scratch, _ => new Orders(w));
+            var sellers = orders.Sellers[book.State * orders.Goods + book.Item];
+            if (sellers == null) return;
+            var plan = orders.Plan;
+            var held = orders.Held;
+            var inflow = orders.Inflow;
+            var landed = orders.Landed;
+            var sold = orders.Sold;
+            int area = orders.Stride;
+            foreach (int k in sellers)
             {
                 double normal = -1;
                 if (inflow != null)

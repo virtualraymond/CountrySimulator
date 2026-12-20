@@ -41,6 +41,8 @@ namespace Ledger.Simulation
             readonly double[] live, reserved, peasants, employed, full, spare, price;
             readonly bool[] hired;
             readonly Dictionary<int,double> reachable = new Dictionary<int,double>();
+            readonly int gold,silver;
+            PriceScan scan;
             HouseholdPrices needs;
             double[] spend, ord, wait, imports, serviceWait, goodSpend, foreign;
             byte[] can;
@@ -59,6 +61,9 @@ namespace Ledger.Simulation
                 test=Yes(lp["test"]);
                 labour=x["labour"] is JObject && (x["households"] as JObject)?["employed"] is JObject;
                 this.cells=cells??new HostCells(w,host,ns,nt);
+                gold=tables["goods"].IndexOf("gold"); silver=tables["goods"].IndexOf("silver");
+                var buildingIndex=x.Annotation<BuildingIndex>();
+                if(buildingIndex?.Planning==true) scan=buildingIndex.Prices;
                 live=new double[this.cells.Count]; reserved=new double[ns*np]; peasants=new double[ns];
                 employed=new double[live.Length]; full=new double[live.Length]; hired=new bool[live.Length];
                 price=Col(w,x["markets"]["pe"]);
@@ -278,26 +283,11 @@ namespace Ledger.Simulation
             public double? Remaining(int s,int g)
             {
                 if(spare==null) return null;
-                if(bullion && (string)tables["goods"][g]["id"] is "gold" or "silver") return double.PositiveInfinity;
+                if(bullion && (g==gold || g==silver)) return double.PositiveInfinity;
                 int i=s*ng+g;
                 if(!reachable.TryGetValue(i,out double result))
                 {
-                    double abroad=0;
-                    if(book.Foreign[g]>0)
-                    {
-                        var costs=PathsFor(w); var par=Col(w,w.State["nations"]["par"]);
-                        var waiting=Col(w,w.State["markets"]["localWait"]);
-                        double bulk=Markets(w).Units.BulkAt(g);
-                        for(int d=0;d<ns;d++)
-                        {
-                            int j=d*ng+g, n=Nation(w,d);
-                            if(n==host || !(waiting?[j]>0)) continue;
-                            double cost=costs.Cost(g,s,d);
-                            if(double.IsInfinity(cost) || double.IsNaN(cost)) continue;
-                            double net=(price[j]-bulk*cost)*(par==null ? 1 : par[n]/par[host]);
-                            if(net>=price[i]) abroad+=waiting[j];
-                        }
-                    }
+                    double abroad=book.Foreign[g]>0 ? (scan??=new PriceScan(w)).Abroad(host,s,g) : 0;
                     reachable[i]=result=book.Buy[g]-book.Foreign[g]+abroad-Math.Max(0,book.Sell[g]-book.Imp[g])-spare[g];
                 }
                 return Math.Max(0,result+book.Qb[g]-book.Qs[g]);

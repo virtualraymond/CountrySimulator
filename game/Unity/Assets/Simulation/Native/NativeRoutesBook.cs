@@ -11,8 +11,30 @@ namespace Ledger.Simulation
 
         public static RouteUnits.Route Path(NativeWorld w, JObject route)
         {
-            int[] Ints(string key) => route[key] is JObject column ?
-                w.Column(column).Cast<object>().Select(Convert.ToInt32).ToArray() : (route[key] as JArray)?.ToObject<int[]>();
+            int[] Ints(string key)
+            {
+                var field = route[key];
+                if (field is JArray items)
+                {
+                    var result = new int[items.Count];
+                    for (int i = 0; i < result.Length; i++) result[i] = (int)items[i];
+                    return result;
+                }
+                if (!(field is JObject column)) return null;
+                var values = w.Column(column);
+                if (values is int[] ids) return (int[])ids.Clone();
+                var copy = new int[values.Length];
+                // Widen packed direction and mode columns without boxing each leg.
+                if (values is sbyte[] signs)
+                    for (int i = 0; i < signs.Length; i++) copy[i] = signs[i];
+                else if (values is byte[] modes)
+                    for (int i = 0; i < modes.Length; i++) copy[i] = modes[i];
+                else if (values is short[] legs)
+                    for (int i = 0; i < legs.Length; i++) copy[i] = legs[i];
+                else
+                    for (int i = 0; i < values.Length; i++) copy[i] = Convert.ToInt32(values.GetValue(i));
+                return copy;
+            }
             var sea = route["sea"] as JObject;
             return new RouteUnits.Route {
                 Good = (int)route["good"], Legs = Ints("legs"), Dir = Ints("dir"), Modes = Ints("modes"),

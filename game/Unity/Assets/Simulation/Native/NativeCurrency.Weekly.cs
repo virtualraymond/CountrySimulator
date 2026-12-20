@@ -17,6 +17,18 @@ namespace Ledger.Simulation
             }
             var weeks=w.Column<int>(nat["wkQ"]);
             if(week%13!=0 && weeks.Any(x=>x>=0)) return;
+            var totals=new double[count*goods];
+            if(markets?["base"] is JObject && markets["demand"] is JObject field)
+            {
+                var owners=w.Column<int>(s["states"]["nation"]);
+                var orders=w.Column<double>(field);
+                for(int i=0;i<states;i++)
+                {
+                    int n=owners[i];
+                    if((uint)n>=(uint)count) continue;
+                    for(int g=0;g<goods;g++) totals[n*goods+g]+=orders[i*goods+g];
+                }
+            }
             for(int n=0;n<count;n++)
             {
                 int slot=n*5+week/13%5;
@@ -27,19 +39,15 @@ namespace Ledger.Simulation
                 if(capital==null || !(markets?["base"] is JObject)) continue;
                 int? state=(int?)w.Data["states"]["index"][capital];
                 if(!state.HasValue) continue;
-                var demand=new double[goods];
-                for(int i=0;i<states;i++)
-                    if(Get(w,s["states"]["nation"],i)==n)
-                        for(int g=0;g<goods;g++) demand[g]+=Get(w,markets["demand"],i*goods+g);
                 double a=0,b=0;
                 for(int g=0;g<goods;g++)
                 {
                     string kind=(string)w.Data["goods"]["rows"][g]["kind"];
-                    if(demand[g]<=0 || (w.Data["services"]==null && (kind=="freight" || kind=="service"))) continue;
+                    if(totals[n*goods+g]<=0 || (w.Data["services"]==null && (kind=="freight" || kind=="service"))) continue;
                     int cell=state.Value*goods+g;
                     double basis=Get(w,markets["base"],cell),price=Get(w,markets["price"],cell);
                     if(basis<=0 || price<=0) continue;
-                    a+=price*demand[g]; b+=basis*demand[g];
+                    a+=price*totals[n*goods+g]; b+=basis*totals[n*goods+g];
                 }
                 if(b>0 && !double.IsNaN(a/b) && !double.IsInfinity(a/b)) Values(w,"pxQ")[slot]=a/b;
             }
