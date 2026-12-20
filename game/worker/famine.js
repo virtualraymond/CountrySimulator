@@ -138,7 +138,8 @@ export function famineTriage(env) {
       const lv = H.fE ? starvation(H.fE[k]).level : 0;   // V3 food security of the group
       if (lv >= 1) fam += h;
       if (lv >= 2) sev += h;
-      const miss = h * (1 - H.foodFill[k]), q = groupQ(w, LP, s, p, 0).q[LP.needs.staple * 4];
+      const miss = h * (1 - H.foodFill[k]), group = groupQ(w, LP, s, p, 0);
+      const q = LP.needs.packages ? LP.needs.packages[LP.needs.nN + LP.needs.staple] * group.dc : group.q[LP.needs.staple * 4];
       need0 += h * q;
       if (!wp?.[p]) plotNeed += h * q;
       const sh = hh ? hh.stapleShortG[k] : miss * q;

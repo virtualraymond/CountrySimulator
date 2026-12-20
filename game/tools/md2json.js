@@ -743,22 +743,69 @@ async function readDoc(dir, file) {
   return parseMarkdown(text, file);
 }
 
-// The original design combined hand tools with household items. Keep its four
-// spending tiers, but use the household substitutes from pops-wages-needs.md.
-export function householdItems({ goods, needs }) {
-  const need = needs.find(n => n.id === 'household_goods');
-  const byId = new Map(goods.map(g => [g.id, g]));
-  if (!need || !['tools', 'furniture', 'glass', 'paper'].every(id => byId.has(id))) return;
-  need.goods = [
-    { good: 'furniture', weight: 1, max: 0.75, min: 0.1 },
-    { good: 'glass', weight: 1, max: 0.5, min: 0 },
-    { good: 'paper', weight: 0.5, max: 0.5, min: 0 },
-  ];
-  byId.get('tools').buyers = 'Buildings and construction sites';
-  byId.get('furniture').substitutes = 'Glass and paper for household goods';
-  byId.get('glass').buyers = 'Households and buildings';
-  byId.get('glass').substitutes = 'Furniture and paper for household goods';
-  byId.get('paper').buyers = 'Households, offices, schools and the press';
+// Compile numeric consumption rules from a local installation. No game at runtime.
+export async function packageTables(tables, root = process.env.V3_COMMON ?? 'C:/Program Files (x86)/Steam/steamapps/common/Victoria 3/game/common') {
+  const source = async file => (await readFile(path.join(root, file), 'utf8')).replace(/#.*$/gm, '');
+  const packages = await source('buy_packages/00_buy_packages.txt');
+  const needs = await source('pop_needs/00_pop_needs.txt');
+  const prices = await source('goods/00_goods.txt');
+  const goods = new Map(tables.goods.map(x => [x.id, x]));
+  const aliases = { wood: 'timber', automobiles: 'autos', small_arms: 'arms', services: 'consumer_services' };
+  const ids = { basic_food: 'staple_food', heating: 'heat_and_light', household_items: 'household_goods',
+    simple_clothing: 'clothing', luxury_items: 'fine_goods', services: 'consumer_services' };
+  const title = key => key[0].toUpperCase() + key.slice(1).replaceAll('_', ' ');
+  const levels = new Map();
+  for (const [,l,body] of packages.matchAll(/wealth_(\d+)\s*=\s*\{[^{}]*goods\s*=\s*\{([^}]*)/g)) {
+    const amounts = new Map();
+    for (const [,key,v] of body.matchAll(/popneed_(\w+)\s*=\s*(\d+)/g)) {
+      if (amounts.has(key)) throw Error('Duplicate need '+key);
+      amounts.set(key, Number(v));
+    }
+    if (levels.has(+l)) throw Error('Duplicate wealth '+l);
+    levels.set(+l, amounts);
+  }
+  if (levels.size !== 99) throw Error('Expected 99 wealth levels');
+  const rows = [];
+  for (const block of needs.split(/(?=^popneed_)/gm)) {
+    const key = block.match(/^popneed_(\w+)/)?.[1];
+    if (!key) continue;
+    const def = block.match(/default\s*=\s*(\w+)/)[1];
+    const items = Array.from(block.matchAll(/entry\s*=\s*\{([^}]*)\}/g), ([,body]) => {
+      const good = body.match(/goods\s*=\s*(\w+)/)[1], id = aliases[good] ?? good;
+      const num = (k,d) => Number(body.match(new RegExp('\\b'+k+'\\s*=\\s*([\\d.]+)'))?.[1] ?? d);
+      const cost = Number(prices.match(new RegExp('^'+good+'\\s*=\\s*\\{[^}]*?\\bcost\\s*=\\s*(\\d+)', 'm'))?.[1]);
+      if (!cost) throw Error('Missing price '+good);
+      const local = ['services','transportation'].includes(good);
+      const row = goods.get(id) ?? { id, name: title(good), category: local ? 'consumer' : 'luxury',
+        source: 'tools/md2json.js', bulk: local ? null : 0.15, local, spoil: 'None', icon: id, colour: 'gold' };
+      if (!goods.has(id)) { tables.goods.push(row); goods.set(id,row); }
+      row.basePrice = +(cost * 0.035).toFixed(4);
+      if (id === 'arms') row.counted = true;
+      return { good: id, weight: num('weight',1), min: num('min_supply_share',0), max: num('max_supply_share',1) };
+    });
+    const d = aliases[def] ?? def;
+    if (!items.some(x => x.good === d)) throw Error('Missing default '+key);
+    items.sort((a,b) => Number(b.good === d) - Number(a.good === d));
+    const values = Array.from({length:99}, (_,i) => levels.get(i+1).get(key) ?? 0);
+    const first = values.findIndex(x=>x>0)+1;
+    rows.push({ id: ids[key] ?? key, name: title(key), source: 'tools/md2json.js', key,
+      level: first <= 5 ? 1 : first <= 10 ? 2 : first <= 15 ? 3 : 4, goods: items, values });
+  }
+  if (rows.length !== 15 || [...levels.values()].some(m => [...m.keys()].some(k=>!rows.some(n=>n.key===k)))) throw Error('Unknown package layout');
+  rows.sort((a,b) => Number(b.id==='staple_food')-Number(a.id==='staple_food'));
+  tables.needs = rows;
+  for (const g of goods.values()) {
+    const uses = rows.filter(n => n.goods.some(x => x.good === g.id));
+    if (uses.length) g.need = uses.map(n => n.name).join(', ');
+    else if (g.need) g.need = null;
+  }
+  for (const [id,name,model] of [['opiump','Opium plantation','tobaccop'],['armory','Arms industry','toolworks'],
+    ['arts_academy','Arts academy','papermill'],['urban_centre','Urban centre','papermill'],['orchard','Fruit plantation','sugarp']]) {
+    if (tables.buildings.some(x=>x.id===id)) continue;
+    const base = tables.buildings.find(x=>x.id===model);
+    tables.buildings.push({id,name,group:base.group,public:false,source:'tools/md2json.js',unlock:'start',
+      unlockTechs:[],start:true,limit:base.limit,build:structuredClone(base.build)});
+  }
 }
 
 /** Convert every table. Returns { tables: {name: rows}, problems }. Pure apart from reading the design folder. */
@@ -790,7 +837,7 @@ export async function convertAll(designDir = DEFAULTS.design, { geometryFile = p
   const { mapEdits, ...map } = finishMap(convertMap(docs.map, archetypes, sink), {
     doc: docs.map, editsDoc, geometry, laws: tables.laws, professions, buildings, methods, sink,
   });
-  householdItems(tables);
+  await packageTables(tables);
   Object.assign(tables, map);
   for (const [name, rows] of Object.entries(tables)) if (!rows.length) sink.note(name, 'no rows converted');
   return { tables, problems: sink.problems, mapEdits };

@@ -405,7 +405,7 @@ test('households stand-in: budgets, model3 basket, owners at the capital only, b
   assert.equal(H.wageWeek(world, tables, 0, -1), tables.states.rows[0].wageWeek);
 });
 
-test('households stand-in, full tables: needs basket within budget shares; lodging; no shop trade', async () => {
+test('households stand-in, full tables: wealth 10 within budget, no separate lodging or shop trade', async () => {
   const { tables, world, ctx, G } = await full();
   poolCash(world);
   const B = H.basketOf(tables);
@@ -413,7 +413,7 @@ test('households stand-in, full tables: needs basket within budget shares; lodgi
   assert.deepEqual(['grain', 'fabric', 'timber', 'furniture', 'sugar'].map((id) => !!B.goods[G(id)]), [true, true, true, true, true]);
   const kL = tables.services.index.get('lodging');
   assert.equal(tables.services.index.get('shoptrade'), undefined);
-  assert.ok(B.services[kL]);
+  assert.equal(B.services[kL],null);
   H.setBudgets(ctx);
   const budget = world.households.budget[0];
   let spent = 0;
@@ -429,8 +429,7 @@ test('households stand-in, full tables: needs basket within budget shares; lodgi
   }
   assert.ok(spent > 0 && spent <= budget + 1e-9, `${spent} <= ${budget}`);
   book.reset(0, kL, true); H.postServiceBuys(ctx, book, 0, kL);
-  assert.equal(book.nBuy, 1);
-  assert.ok(book.bQty[0] * world.services.price[kL] <= world.households.budget[0] + 1e-9);
+  assert.equal(book.nBuy, 0);
   assert.equal(H.capitalOf(tables)[0], 0);
   close(H.wageWeek(world, tables, 0, tables.professions.index.get('mechanics')),
     2.4 * W * tables.professions.rows[tables.professions.index.get('mechanics')].wageMultiplier);

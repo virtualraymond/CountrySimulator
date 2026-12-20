@@ -506,7 +506,7 @@ export function producingHtml(name, types, { build = false, label = 'Producing' 
 /** consumedHtml(needs) -> "Consumed by Pops of Comfortable to Prosperous standards (Fine goods)", one clause per need. */
 export function consumedHtml(needs) {
   if (!needs?.length) return `<div class="gx-cons">${icon('people', { size: 14 })}No pop need includes this good.</div>`;
-  return `<div class="gx-cons">${needs.map((n) => `Consumed by <em>Pops</em> of <em>Standards</em> <b>${esc(n.from ?? '')}</b>${n.to && n.to !== n.from ? ` to <b>${esc(n.to)}</b>` : ''} (<em>${esc(n.name)}</em>)`).join('<br>')}</div>`;
+  return `<div class="gx-cons">${needs.map((n) => `Consumed by <em>Pops</em> at ${/^\d+$/.test(n.from) ? 'wealth' : 'standard of living'} <b>${esc(n.from ?? '')}</b>${n.to && n.to !== n.from ? ` to <b>${esc(n.to)}</b>` : ''} (<em>${esc(n.name)}</em>)`).join('<br>')}</div>`;
 }
 
 /** taxTariffHtml(duty, tariff) -> the Consumption Taxes | Tariffs block. tariff = { imp, exp, net } with the two step controls (trade.js levelControlHtml), or null. */

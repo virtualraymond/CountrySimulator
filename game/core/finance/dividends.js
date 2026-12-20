@@ -39,7 +39,7 @@ import { wasteOf } from '../politics/bureaucracy.js';
 
 const GROUP = Object.freeze({
   farm: 'agriculture', stock: 'ranching',
-  cottonp: 'plantations', sugarp: 'plantations', tobaccop: 'plantations', teap: 'plantations', coffeep: 'plantations',
+  opiump: 'plantations', orchard: 'plantations', cottonp: 'plantations', sugarp: 'plantations', tobaccop: 'plantations', teap: 'plantations', coffeep: 'plantations',
   silkp: 'plantations', vineyard: 'plantations', rubberp: 'rubber', timbercamp: 'logging', fishery: 'fishing',
 });
 const GENTRY_SCORE = Object.freeze({ agriculture: 1, ranching: 1, plantations: 1, arts: 0.5, fishing: 0.25, whaling: 0.25, logging: 0.1, rubber: 0.1 });

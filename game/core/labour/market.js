@@ -409,6 +409,10 @@ export function payLevel(H, g, pay) {
   const C = H.payC, o = g * 4;
   if (!C || !(C[o] > 0)) return -1;
   const Y = Math.max(0, pay - (H.payS?.[g] ?? 0) * Math.max(0, pay - (H.payB?.[g] ?? 0)));
+  if (H.payPackages) {
+    for (let l=99;l>0;l--) if (H.payPackages[g*100+l] > 0 && H.payPackages[g*100+l] <= Y) return l;
+    return 0;
+  }
   return levelOfCost(C, Y, o);
 }
 

@@ -32,6 +32,10 @@ export { SAVE_VERSION, SaveError };
 export const SAVE_FORMAT = 'lon-save';
 const ID_TABLES = ['goods', 'states', 'nations']; // the tables whose row order is a world-state axis
 
+function needSlots(tables) {
+  return (tables.needs?.rows ?? []).filter(n=>n.id!=='services').flatMap(n=>n.goods.map(g=>n.id+'/'+g.good));
+}
+
 function idsOf(tables) {
   const ids = {};
   for (const t of ID_TABLES) ids[t] = tables[t].rows.map((r) => r.id);
@@ -56,6 +60,7 @@ export function makeEnvelope(sim, { gameVersion = '0.0.0', nation = null } = {})
     date: dateOf(world.week, world.startYear),
     nation,
     ids: idsOf(sim.tables),
+    needSlots: needSlots(sim.tables),
     inbox: encodeValue(sim.inbox, 'inbox'),
     state: encodeValue(world, 'state'),
   };
@@ -146,7 +151,11 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
     throw new SaveError('This save was made with an older list of professions (Farm Laborers are now Laborers; Farmers, Bureaucrats, Clergymen and Officers are new); start a new game.', 'professions-changed');
   }
   const nowIds = idsOf(tables);
-  if (ID_TABLES.some((t) => !sameList(cur.ids[t], nowIds[t]))) {
+  // The 15-need release only appends goods and building types. Existing indices,
+  // contracts, routes and owners remain valid. Preserve the generic remapper for reordering.
+  const expanding = cur.ids.goods.length===56 && nowIds.goods.length===64 &&
+    cur.ids.goods.every((g,i)=>nowIds.goods[i]===g) && ['states','nations'].every(t=>sameList(cur.ids[t],nowIds[t]));
+  if (!expanding && ID_TABLES.some((t) => !sameList(cur.ids[t], nowIds[t]))) {
     world = remapWorld(world, cur.ids, tables, notes);
   }
 
@@ -154,6 +163,10 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   // The new game uses its own random streams (from the save's seed); the loaded sim keeps the saved streams.
   if (!isObj(world)) bad('world state missing');
   const fresh = createSim({ tables, tablesHash, seed: cur.seed, startYear: world.startYear, ...newGameFlags(world) }).world;
+  if (expanding) {
+    expandPackageGoods(world,fresh);
+    notes.push({kind:'ids-added', table:'goods',ids:nowIds.goods.slice(cur.ids.goods.length)});
+  }
   const preP10 = isObj(world.labour) && !world.labour.p10;           // P10 s.12: per-building staff and wealth levels
   // Recover the saved debt episode before generic defaults can mark every nation as recovered.
   const nat = world.nations;
@@ -198,11 +211,21 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
   if (filled.includes('nations.tariffImp')) migrateTariffExceptions(world, tables);   // protect -> import +2, subsidise -> export -1
   world.nations.tariffLevel?.forEach((step, n) => applyTradeLaw(world, n, step));
   if (filled.includes('trade.soldAvg')) world.trade.soldAvg.fill(-1);   // no sales record: each starts at its normal inflow
-  // 19 Dec 2026: the need list changed (small comforts split into V3's stimulants, intoxicants, luxury drinks): an older
-  // save's need-goods split has another slot count, so it takes a new game's split (re-formed by supply each month).
-  if (world.households?.mix && fresh.households?.mix && world.households.mix.length !== fresh.households.mix.length) {
-    world.households.mix = fresh.households.mix;
-    notes.push({ kind: 'save-needs-changed' });
+  const slots = needSlots(tables);
+  if (world.households?.mix && fresh.households?.mix && (world.households.mix.length !== fresh.households.mix.length ||
+      (cur.needSlots && !sameList(cur.needSlots,slots)))) {
+    const prev = cur.needSlots ?? oldNeedSlots;
+    const prior = world.households.mix, next = fresh.households.mix.slice();
+    if (prior.length === world.dims.nStates*prev.length && next.length===world.dims.nStates*slots.length) {
+      for (let i=0;i<slots.length;i++) {
+        const j=prev.indexOf(slots[i]);
+        if (j<0) continue;
+        for (let s=0;s<world.dims.nStates;s++) next[s*slots.length+i]=prior[s*prev.length+j];
+      }
+    }
+    world.households.mix = next;
+    delete world.households.needSpend;
+    notes.push({kind:'save-needs-changed'});
   }
   mergeTradePurse(world);
   upgradeLevels(world);                                              // V3WAY s.5: whole levels on saves made before them
@@ -329,6 +352,47 @@ export const LATE_SECTIONS = new Set(['trade', 'legs', 'continent']);
 function indexMap(oldIds, newIds) {
   const pos = new Map(newIds.map((id, i) => [id, i]));
   return oldIds.map((id) => pos.get(id) ?? -1);
+}
+
+const oldNeedSlots = ["staple_food/grain", "staple_food/fish", "staple_food/meat", "staple_food/groceries", "clothing/fabric", "clothing/clothes", "heat_and_light/timber", "heat_and_light/coal", "heat_and_light/oil", "heat_and_light/electricity", "lodging/lodging", "household_goods/furniture", "household_goods/glass", "household_goods/paper", "stimulants/sugar", "stimulants/tea", "stimulants/coffee", "stimulants/tobacco", "intoxicants/liquor", "intoxicants/tobacco", "intoxicants/wine", "luxury_drinks/tea", "luxury_drinks/coffee", "luxury_drinks/wine", "luxury_food/meat", "luxury_food/groceries", "luxury_food/sugar", "fine_goods/silk", "fine_goods/porcelain", "fine_goods/luxury_furniture", "fine_goods/wine", "fine_goods/gold", "fine_goods/silver", "modern_goods/telephones", "modern_goods/autos"];
+
+// Grow only axes whose old and new dimensions match the two table layouts.
+// The 52-week overseas ring and 36-month investment ring have time innermost.
+function expandPackageGoods(world,fresh) {
+  const nS = world.dims.nStates, before=world.dims.nGoods, after=fresh.dims.nGoods;
+  function expand(old,initial,path) {
+    for (const [k,a] of Object.entries(old)) {
+      const b=initial?.[k], key=path+'.'+k;
+      if (!ArrayBuffer.isView(a)) {
+        if (a && b && typeof a==='object' && !Array.isArray(a)) expand(a,b,key);
+        continue;
+      }
+      if (key==='.households.mix') continue;
+      if (!b && path==='.markets' && a.length===nS*before) {
+        const dest=new a.constructor(nS*after);
+        for(let s=0;s<nS;s++) dest.set(a.subarray(s*before,(s+1)*before),s*after);
+        old[k]=dest;
+        continue;
+      }
+      if (!ArrayBuffer.isView(b) || a.length===b.length) continue;
+      const ring = path==='.continent.overseas' && ['shipped','bought'].includes(k) ? 52 : 1;
+      let src=before*ring, dst=after*ring, tail=0;
+      if (path==='.invest' && ['profitCell','profitRing','capLast'].includes(k)) {
+        src=a.length/nS; dst=b.length/nS;
+      } else if (path==='.invest' && ['buyAcc','buyLast','makeAcc','makeLast'].includes(k)) {
+        tail=a.length/nS-before; src+=tail; dst+=tail;
+      }
+      if (a.length%src || a.length/src!==b.length/dst) continue;
+      const out=b.slice();
+      for(let i=0,j=0;i<a.length;i+=src,j+=dst) {
+        out.set(a.subarray(i,i+src-tail),j);
+        if (tail) out.set(a.subarray(i+src-tail,i+src),j+dst-tail);
+      }
+      old[k]=out;
+    }
+  }
+  expand(world,fresh,'');
+  world.dims=fresh.dims;
 }
 
 function remapWorld(old, oldIds, tables, notes) {

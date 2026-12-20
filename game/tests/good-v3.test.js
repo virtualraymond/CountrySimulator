@@ -66,7 +66,7 @@ test('industrial goods have no household orders in the estimated breakdown', () 
 
 test('pop needs read as standards of living, and a good no need buys says so', () => {
   const n = needsOf(tables, 'grain');
-  assert.ok(n.some((x) => x.name === 'Staple food' && x.from === 'Subsistence' && x.to === 'Prosperous'));
+  assert.ok(n.some((x) => x.name === 'Basic food' && x.from === '1' && x.to === '29'));
   assert.match(consumedHtml(n), /Consumed by/);
   assert.match(consumedHtml([]), /No pop need/);
 });

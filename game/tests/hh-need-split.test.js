@@ -17,6 +17,7 @@ const g = (id) => tables.goods.index.get(id);
 
 test('target = weight x clamp(supply share, min, max), normalised; price does not enter', () => {
   const w = createSim({ tables, seed: 'split', startYear: 1836 }).world, nG = w.dims.nGoods, s = 0;
+  w.markets.supply.fill(0);
   const sc = need('stimulants');
   for (const it of sc.items) w.markets.supply[s * nG + it.idx] = 0;
   w.markets.supply[s * nG + g('sugar')] = 90; w.markets.supply[s * nG + g('tea')] = 10;
@@ -30,6 +31,7 @@ test('target = weight x clamp(supply share, min, max), normalised; price does no
 
 test('a good with no supply gets weight x min; with no targets the default takes it all', () => {
   const w = createSim({ tables, seed: 'split', startYear: 1836 }).world, nG = w.dims.nGoods, s = 0;
+  w.markets.supply.fill(0);
   const fg = need('fine_goods'), sc = need('stimulants');
   for (const it of [...fg.items, ...sc.items]) w.markets.supply[s * nG + it.idx] = 0;
   HH.mixStep(w, tables, LP, s, true);
@@ -44,6 +46,7 @@ test('a good with no supply gets weight x min; with no targets the default takes
 
 test('the mix moves at most 0.01 + 0.09 x the gap an update', () => {
   const w = createSim({ tables, seed: 'split', startYear: 1836 }).world, nG = w.dims.nGoods, s = 0;
+  w.markets.supply.fill(0);
   const sc = need('stimulants'), H = w.households, iS = s * N.nSlots + slot(sc, 'sugar'), iT = s * N.nSlots + slot(sc, 'tea');
   for (const it of sc.items) { w.markets.supply[s * nG + it.idx] = 0; H.mix[s * N.nSlots + it.slot] = 0; }
   H.mix[iS] = 1;

@@ -16,7 +16,7 @@ import { CLS } from './market/rationing.js';
 import { listServices } from './state.js';
 import {
   labourParams, WF, MIX_ADJ_BASE, MIX_ADJ_SCALED, MIX_ADJ_SCALE, DISSAVE, SPEND_REF_WEEKS, AVAIL_WEEKS, FEAR, ABOVE_TOP_SPEND,
-  CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP, basketAt, lamOfWl, wlOfLam, DEPENDENT_CONSUMPTION,
+  CO_RATE, CO_TIER_AT, DS_YEOMEN, BOARD_STAPLE, BOARD_LODGING, stapleGood, P10, expectedWl, DEP, basketAt, lamOfWl, wlOfLam, DEPENDENT_CONSUMPTION, PEASANT_MARKET_SHARE, BASKET_WL,
   aboveTopWeights, levelOfCost,
 } from './labour/params.js';
 import { taxExpectation, pressure } from './politics/loyalty.js';
@@ -25,7 +25,7 @@ import { landOf, cottageOf, subsistOf } from './labour/plots.js';
 import { landReformOf } from './labour/landReform.js';
 import { literacy } from './people.js';
 import { compileRecipes, recipeOf } from './production.js';
-import { methodOpen } from './research/gates.js';
+import { methodOpen, stepOpen } from './research/gates.js';
 
 export { wageWeek };
 
@@ -112,6 +112,18 @@ export function makeable(world, tables) {
       if (open) out[o.item.idx] = 1;
     }
   }
+  // A secondary output can attract its first orders before a mill switches to it.
+  for (const step of tables.methodsteps?.rows ?? []) {
+    for (const o of step.delta?.outputs ?? []) {
+      const g = tables.goods.index.get(o.good);
+      if (g == null || out[g] || !(o.qty > 0)) continue;
+      const techniques = tables.methods.rows.filter(m=>m.building===step.building);
+      for (let n=0;n<nN;n++) if (stepOpen(world,tables,n,step) && techniques.some(m=>methodOpen(world,tables,n,m.id))) {
+        out[g] = 1;
+        break;
+      }
+    }
+  }
   // start mills run methods whose technology no nation is recorded as knowing: a good being made is makeable
   for (const b of world.buildings ?? []) {
     if (!(b.capacity > 0)) continue;
@@ -146,6 +158,8 @@ export function statePrices(world, tables, LP, s) {
     n.items.forEach((it, j) => {
       const ok = it.kind !== 'good' || can[it.idx] === 1;
       share[it.slot] = !ok ? 0 : tot > 0 ? H.mix[s * N.nSlots + it.slot] / tot : (j === 0 ? 1 : 0);
+      // Shares allocate base value. More expensive substitutes fulfil more per unit.
+      if (N.packages) share[it.slot] *= base(n.items[0]) / base(it);
       Pn[i] += share[it.slot] * price(it);
       Pb[i] += share[it.slot] * base(it);
     });
@@ -171,6 +185,10 @@ export function groupQ(world, LP, s, p, eSv) {
   // a pop's needs are "multiplied ... from the amount of workforce and dependents"): the whole package per head x dc
   const heads = H.heads[g], Wf = heads > 0 ? Math.min(heads, workers(world, LP, s, p)) : 0;
   const dc = heads > 0 ? (Wf + DEPENDENT_CONSUMPTION * (heads - Wf)) / heads : 1;
+  if (N.packages) {
+    for (let j=0;j<q.length;j++) q[j] = N.Bq[j] * dc;
+    return {q, ds, dc, market:p === LP.co ? PEASANT_MARKET_SHARE : 1};
+  }
   for (let i = 0; i < nN; i++) {
     const n = N.list[i];
     let m = N.mult[p * nN + i];
@@ -186,9 +204,23 @@ export function groupQ(world, LP, s, p, eSv) {
   return { q, ds };
 }
 
+const priceCurves = new WeakMap();
+
 /** costs(LP, Q, Pn, Psv, heads) -> F64 4: C_k = heads x (Σ_n q_k x P_n + DS_k / HPS x Psv). */
 export function costs(LP, Q, Pn, Psv, heads) {
-  const C = new Float64Array(4), nN = LP.needs.nN;
+  const C = new Float64Array(4), {nN,packages} = LP.needs;
+  if (packages) {
+    let unit = priceCurves.get(Pn);
+    if (!unit) {
+      unit = new Float64Array(100);
+      for (let l=1;l<=99;l++) for (let i=0;i<nN;i++) unit[l] += packages[l*nN+i] * Pn[i];
+      priceCurves.set(Pn,unit);
+    }
+    C.curve = new Float64Array(100);
+    for (let l=1;l<=99;l++) C.curve[l] = unit[l] * heads * Q.dc;
+    for (let k=0;k<4;k++) C[k] = C.curve[BASKET_WL[k]];
+    return C;
+  }
   for (let k = 0; k < 4; k++) {
     let c = Q.ds[k] / LP.HPS * Psv;
     for (let i = 0; i < nN; i++) c += Q.q[i * 4 + k] * Pn[i];
@@ -210,9 +242,16 @@ export function levelOf(X, C) {
  * X < C0 needs in table order at Subsistence until money ends; between levels every need and DS interpolated;
  * X >= C3: Prosperous plus f x (X - C3) on fine goods (f 0.5; Proprietors and Gentry 1).
  */
-export function plan(LP, Q, Pn, C, heads, X, f) {
+export function plan(LP, Q, Pn, C, heads, X, f, wealth) {
   const N = LP.needs, nN = N.nN, Qh = new Float64Array(nN);
   if (!(heads > 0) || !(X > 0)) return { lam: 0, Qh, ds: 0, spend: 0 };
+  if (N.packages) {
+    const l = wealth ?? Math.max(1,topLevel(C,X));
+    const target = C.curve[l] * Q.market;
+    const fraction = target > 0 ? Math.min(1,X / target) : 0;
+    for (let i=0;i<nN;i++) Qh[i] = N.packages[l*nN+i] * Q.dc * Q.market * fraction;
+    return {lam:lamOfWl(l),Qh,ds:0,spend:target * fraction};
+  }
   if (C[0] > 0 && X < C[0]) {
     let left = X;
     for (let i = 0; i < nN && left > 0; i++) {
@@ -255,7 +294,7 @@ function hh(ctx) {
     qSlot: new Float64Array(G * LP.needs.nSlots),
     qG: new Float64Array(G * nG), qK: new Float64Array(G * nK), got: new Float64Array(G * nG),
     spent: new Float64Array(G), C: new Float64Array(G * 4), stapleQ: new Float64Array(G),
-    stapleGot: new Float64Array(G), stapleNeed: new Float64Array(G), ds: new Float64Array(G),
+    curves: new Array(G), homeValue: new Float64Array(G), eatG: new Float64Array(G), stapleGot: new Float64Array(G), stapleNeed: new Float64Array(G), ds: new Float64Array(G),
     plotPrice: new Float64Array(world.dims.nStates), dues: new Float64Array(world.dims.nStates), services: false,
   };
   return ctx.scratch.hh;
@@ -340,6 +379,7 @@ export function setBudgets(ctx, opts = {}) {
   ctx.scratch.hh = null;
   const sc = hh(ctx), lab = scratchOf(ctx);
   // Weekly spending per group and state spending on goods by need, filled by noteBuy.
+  if (N.packages) H.payPackages ??= new Float64Array(H.cash.length * 100);
   if (!opts.start) (H.needSpend ??= new Float64Array(nS * N.nN)).fill(0);
   (H.buyG ??= new Float64Array(H.cash.length * nG)).fill(0);
   (H.buyK ??= new Float64Array(H.cash.length * nK)).fill(0);
@@ -349,7 +389,7 @@ export function setBudgets(ctx, opts = {}) {
     const o = s * nP, n = world.states.nation[s];
     const pr = statePrices(world, tables, LP, s);
     let c1 = 0, b1 = 0;
-    N.list.forEach((nd, i) => { const ru = nd.lodging ? LP.RU_LODGING : LP.RU_GOOD; c1 += N.Bq[i * 4 + 1] * ru * pr.Pn[i]; b1 += N.Bq[i * 4 + 1] * ru * pr.Pb[i]; });
+    N.list.forEach((nd, i) => { const ru = N.packages ? 1 : nd.lodging ? LP.RU_LODGING : LP.RU_GOOD; c1 += N.Bq[i * 4 + 1] * ru * pr.Pn[i]; b1 += N.Bq[i * 4 + 1] * ru * pr.Pb[i]; });
     H.cpi[s] = b1 > 0 ? c1 / b1 : 1;
     const fear = world.fin && (world.banks?.phase?.[n] === PHASE_PANIC || world.banks?.phase?.[n] === PHASE_DEPRESSION) ? FEAR : 1;
     const eSv = LP.sv >= 0 ? (() => { const W = workers(world, LP, s, LP.sv); return W > 0 ? Math.min(1, H.employed[o + LP.sv] / W) : 0; })() : 0;
@@ -385,7 +425,7 @@ export function setBudgets(ctx, opts = {}) {
           const Q0 = groupQ(world, LP, s, p, eSv), C0 = costs(LP, Q0, pr.Pn, pr.Psv, heads);
           est += Math.min(madeG, heads * plan(LP, Q0, pr.Pn, C0, heads, C0[0], LP.OWNER[p] ? 1 : ABOVE_TOP_SPEND).Qh[N.staple]) * pStaple;
         }
-        est += share[p] * P * (si + (cot ? cot.cash : 0));
+        est += share[p] * P * (si * (N.packages && p===LP.co ? PEASANT_MARKET_SHARE : 1) + (cot ? cot.cash : 0));
       }
       // P10 s.7.2: I = incomeAcc (wages, plot sales and subsistence income; Proprietors / Gentry: their dividend income,
       // the Victoria 3 split of 19 Dec 2026, finance/dividends.js)
@@ -406,17 +446,19 @@ export function setBudgets(ctx, opts = {}) {
       const Q = groupQ(world, LP, s, p, eSv);
       const C = costs(LP, Q, pr.Pn, pr.Psv, heads);
       sc.C.set(C, g * 4);
+      sc.curves[g] = C.curve ? C : null;
       // Raymond 17 Dec 2026: the ration the fed share is measured against is the Subsistence basket's staple, whatever the
       // group can afford (a poor group that orders less must read hungry: "a poor group in a dear state can starve")
       sc.stapleNeed[g] = N.staple >= 0 ? heads * Q.q[N.staple * 4] : 0;
       const rate = p === LP.co ? CO_RATE[H.tier[s]] : LP.RATE[p];
-      const bl = LP.BLINE[p] === 1 ? C[0] : LP.BLINE[p] === 2 ? C[1] : 0;
+      const bl = (LP.BLINE[p] === 1 ? C[0] : LP.BLINE[p] === 2 ? C[1] : 0) * (Q.market ?? 1);
       const S = rate * fear * Math.max(0, I - bl);
       // owner answer M1 (16 Dec 2026): what one worker family of the group affords on a wage, read next week by the
       // buildings' ρ (labour.payLevel): the four table baskets per worker (C ÷ workers) and the saving rule per worker
       const Wg = workers(world, LP, s, p);
       if (H.payC) {
         for (let k = 0; k < 4; k++) H.payC[g * 4 + k] = Wg > 0 ? C[k] / Wg : 0;
+        if (C.curve && Wg > 0) for (let l=1;l<=99;l++) H.payPackages[g*100+l] = C.curve[l]/Wg;
         H.payS[g] = rate * fear; H.payB[g] = Wg > 0 ? bl / Wg : 0;
       }
       if (LP.WP[p] && Wg > 0) { basicC += C[1]; basicW += Wg; }
@@ -427,7 +469,9 @@ export function setBudgets(ctx, opts = {}) {
       // REVIEW-MONEY-FLOW Q4 (a), 16 Dec 2026: one bounded rule, no week-0 demand drop); world.warm.dissave overrides
       const dv = world.warm?.dissave ?? DISSAVE;
       const dis = dv ? dv.rate * Math.max(0, H.cash[g] - dv.weeks * Math.max(0, I)) : 0;
-      const Y = I - S + dis;
+      // Compare the cash budget to the market part of the package. The rest
+      // is produced at home and cannot also pay for goods or land tax.
+      const Y = (I - S + dis) / (Q.market ?? 1);
       const id = `${tables.states.rows[s].id}:${LP.ids[p]}`;
       let want;
       if (opts.start) {
@@ -437,18 +481,28 @@ export function setBudgets(ctx, opts = {}) {
         if (LP.OWNER[p] || p === LP.co) want = Math.max(0, Y);
         else want = Math.max(0, Math.min(cashAv, Y + u * heads * H.spendRef[g]));
         const lam = plan(LP, Q, pr.Pn, C, heads, want, f).lam;
-        H.wl[g] = lam >= 4 ? topLevel(C, want) : Math.max(P10.WL_MIN, Math.min(P10.WL_MAX, Math.floor(wlOfLam(lam) + 1e-9))); H.incE[g] = Y;
+        H.wl[g] = N.packages ? Math.max(1,topLevel(C,want)) : lam >= 4 ? topLevel(C, want) : Math.max(P10.WL_MIN, Math.min(P10.WL_MAX, Math.floor(wlOfLam(lam) + 1e-9))); H.incE[g] = Y;
       } else {
         H.incE[g] += P10.WL_EMA * (Y - H.incE[g]);
         const pin = levelPin(world, id);
         H.wl[g] = levelStep(H.wl[g], H.incE[g], C, pin);
         const wl = H.wl[g];
-        want = basketAt(C, wl) + (wl >= P10.WL_MAX ? f * Math.max(0, H.incE[g] - basketAt(C, wl)) : 0);
+        want = basketAt(C, wl) + (!N.packages && wl >= P10.WL_MAX ? f * Math.max(0, H.incE[g] - basketAt(C, wl)) : 0);
+      }
+      if (N.packages) {
+        const l = H.wl[g];
+        want = C.curve[l] * Q.market;
+        if (Q.market < 1) {
+          sc.homeValue[g] = C.curve[l] * (1-Q.market);
+          sc.eatG[g] = heads * Q.dc * (1-Q.market) * (N.packages[l*N.nN+N.staple] +
+            N.packages[l*N.nN+N.luxuryFood] * stapleValue(tables,N,N.list[N.luxuryFood].items[0].idx));
+        }
+        sc.stapleNeed[g] = heads * N.packages[N.nN+N.staple] * Q.dc;
       }
       let Xg;
       if (opts.start && LP.OWNER[p]) Xg = want;
       else Xg = Math.max(0, Math.min(cashAv, want));
-      const pl = plan(LP, Q, pr.Pn, C, heads, Xg, f);
+      const pl = plan(LP, Q, pr.Pn, C, heads, Xg, f, H.wl[g]);
       H.spendPlan[g] = Xg;
       sc.ds[g] = pl.ds;
       // owner rule 3 (reference): literacy adds only a quarter to the expected level of subsistence work; a group's
@@ -465,7 +519,7 @@ export function setBudgets(ctx, opts = {}) {
       if (!opts.start) {
         N.list.forEach((nd, i) => {
           let qn = heads * pl.Qh[i];
-          if (i === N.staple) qn += H.svcHired[g] * LP.HPS * WF * BOARD_STAPLE * LP.RU_GOOD;
+          if (!N.packages && i === N.staple) qn += H.svcHired[g] * LP.HPS * WF * BOARD_STAPLE * LP.RU_GOOD;
           if (nd.lodging) qn += H.svcHired[g] * LP.HPS * WF * BOARD_LODGING * LP.RU_LODGING;
           if (!(qn > 0)) return;
           for (const it of nd.items) {
@@ -475,7 +529,7 @@ export function setBudgets(ctx, opts = {}) {
               const qty = qn * sh;
               sc.qSlot[g * N.nSlots + it.slot] = qty;
               sc.qG[g * nG + it.idx] += qty;
-              if (i === N.staple) sc.stapleQ[g] += qty;
+              if (i === N.staple || i === N.luxuryFood) sc.stapleQ[g] += N.packages ? qty * stapleValue(tables,N,it.idx) : qty;
             } else sc.qK[g * nK + it.idx] += qn * sh;
           }
         });
@@ -547,6 +601,10 @@ export function postServiceBuys(ctx, book, s, k) {
   }
 }
 
+export function stapleValue(tables,N,idx) {
+  return tables.goods.rows[idx].basePrice / tables.goods.rows[N.list[N.staple].items[0].idx].basePrice;
+}
+
 /**
  * noteBuy(ctx, G, idx, ordered, got, cost): budget -= cost; actual spending; goods: got per group (food
  * fill, the worker's purchase summary) and HOOKS.noteBuy(world, s, g, cost) (P5-budget duty base).
@@ -571,7 +629,7 @@ export function noteBuy(ctx, G, idx, ordered, got, cost) {
     const qty = Math.min(left, Math.max(0, planned - prior));
     prior = Math.max(0, prior - planned);
     if (!(qty > 0)) continue;
-    if (need === N.staple) sc.stapleGot[G] += qty;
+    if (need === N.staple || need === N.luxuryFood) sc.stapleGot[G] += N.packages ? qty * stapleValue(tables,N,idx) : qty;
     H.needSpend[s * N.nN + need] += cost * (qty / got);
     left -= qty;
   }
@@ -592,12 +650,12 @@ export function afterMarket(ctx) {
       // Only the staple portion of shared goods counts on either side.
       // Raymond 17 Dec 2026: ÷ the larger of what it ordered and its Subsistence staple need (stapleNeed), so going without
       // food it cannot afford counts as hunger (was ÷ ordered only: a family that could pay for 6 of 10 read 100% fed)
-      const qF = Math.max(sc.stapleQ[G], sc.stapleNeed[G]);
-      H.foodFill[G] = qF > 0 ? Math.min(1, sc.stapleGot[G] / qF) : 1;
+      const home = sc.eatG[G], qF = Math.max(sc.stapleQ[G]+home, sc.stapleNeed[G]);
+      H.foodFill[G] = qF > 0 ? Math.min(1, (sc.stapleGot[G]+home) / qF) : 1;
       if (H.fE) H.fE[G] += P10.FE_RATE * (H.foodFill[G] - H.fE[G]);   // V3WAY s.4: weekly fed share, 25% a week toward this week's fill
       if (!(heads > 0)) { H.level[G] = 0; H.realSpend[G] = 0; continue; }
-      const act = sc.spent[G] + lab.svcPaid[G];
-      H.level[G] = levelOf(act, sc.C.subarray(G * 4, G * 4 + 4));
+      const act = sc.spent[G] + lab.svcPaid[G] + sc.homeValue[G];
+      H.level[G] = sc.curves[G] ? lamOfWl(levelOfCost(sc.curves[G], act)) : levelOf(act, sc.C.subarray(G * 4, G * 4 + 4));
       const cpi = H.cpi[Math.floor(G / nP)];
       H.realSpend[G] = act / heads * (52 / 12) / (cpi > 0 ? cpi : 1);
     }
@@ -606,8 +664,9 @@ export function afterMarket(ctx) {
     for (let g = 0; g < nG; g++) { const i = s * nG + g; H.avail[i] = world.markets.supply[i] > 0 ? AVAIL_WEEKS : Math.max(0, H.avail[i] - 1); }
     for (let k = 0; k < nK; k++) { const i = s * nK + k; H.availK[i] = world.services.supply[i] > 0 ? AVAIL_WEEKS : Math.max(0, H.availK[i] - 1); }
   }
-  if (!ctx.date?.monthEnd) return;
-  for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s);
+  if (!LP.needs.packages && !ctx.date?.monthEnd) return;
+  const orders = LP.needs.packages ? marketSupply(world) : null;
+  for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s, false, orders);
 }
 
 /**
@@ -616,14 +675,26 @@ export function afterMarket(ctx) {
  * output, sold or not: V3 common/pop_needs/00_pop_needs.txt "market Sell Order share") ÷ those of the
  * need's goods some nation can make (price does not enter); a good no nation can make gets 0; when every target is
  * 0 the need's default (its first good) takes it all. The mix moves toward the target by at most MIX_ADJ_BASE +
- * MIX_ADJ_SCALED × min(1, |gap| ÷ MIX_ADJ_SCALE) an update (Victoria 3 defines), once a month; snap sets it
+ * MIX_ADJ_SCALED × min(1, |gap| ÷ MIX_ADJ_SCALE) an update (Victoria 3 defines), weekly for packages; snap sets it
  * (start). Design: pops-wages-needs.md (Needs and spending).
  */
-export function mixStep(world, tables, LP, s, snap = false) {
+export function marketSupply(world) {
+  const {nGoods,nStates,nNations} = world.dims, out = new Float64Array(nNations*nGoods);
+  const supply = world.markets.sellOrd ?? world.markets.supply;
+  for (let s=0;s<nStates;s++) {
+    const offset = world.states.nation[s]*nGoods;
+    for (let g=0;g<nGoods;g++) out[offset+g] += Math.max(0,supply[s*nGoods+g]);
+  }
+  return out;
+}
+
+export function mixStep(world, tables, LP, s, snap = false, orders = null) {
   const N = LP.needs, H = world.households, nG = world.dims.nGoods, nK = lookups(tables, LP).nK, can = makeable(world, tables);
   // sell orders, not units sold at the clearing price: a good nobody buys yet sells nothing, so a sales share kept it out of the mix for ever
   const mo = world.markets.sellOrd ?? world.markets.supply, so = world.services.sellOrd ?? world.services.supply;
-  const sup = (it) => (it.kind === 'good' ? mo[s * nG + it.idx] : so[s * nK + it.idx]) || 0;
+  if (N.packages) orders ??= marketSupply(world);
+  const sup = (it) => orders && !tables.goods.rows[it.idx].local
+    ? orders[world.states.nation[s]*nG+it.idx] || 0 : (it.kind === 'good' ? mo[s * nG + it.idx] : so[s * nK + it.idx]) || 0;
   for (const n of N.list) {
     const t = new Float64Array(n.items.length);
     const ok = (it) => it.kind !== 'good' || can[it.idx] === 1;
@@ -679,7 +750,7 @@ export function unmetStaple(ctx) {
       for (let p = 0; p < nP; p++) ordered += sc.qG[(s * nP + p) * nG + k];
       if (ordered > 0) continue;
       out ??= new Float64Array(nS * nG);
-      out[s * nG + k] = U;
+      out[s * nG + k] = N.packages ? U / stapleValue(tables,N,k) : U;
     }
   }
   return out;

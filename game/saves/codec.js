@@ -34,12 +34,38 @@ export function encodeTyped(arr) {
   const name = arr.constructor.name;
   if (!TYPED[name]) throw new Error(`save: cannot encode ${name}`);
   const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
-  return { $ta: name, b64: bytesToB64(swapped(bytes, arr.BYTES_PER_ELEMENT)) };
+  // Large trade matrices are mostly empty. Avoid hitting the JSON string limit on Earth.
+  const data = swapped(bytes,arr.BYTES_PER_ELEMENT);
+  if (data.length >= 4*1024*1024) {
+    const blocks = [];
+    for (let i=0;i<data.length;i+=4096) {
+      const block = data.subarray(i,i+4096);
+      if (block.some(v=>v!==0)) blocks.push([i,bytesToB64(block)]);
+    }
+    if (blocks.length*4096 < data.length*0.75) return {$ta:name, byteLength:data.length, blocks};
+  }
+  return { $ta: name, b64: bytesToB64(data) };
 }
 
 export function decodeTyped(obj, where = '') {
   const Ctor = TYPED[obj.$ta];
   if (!Ctor) throw new Error(`save: unknown typed array "${obj.$ta}" at ${where || 'root'}`);
+  if (Array.isArray(obj.blocks)) {
+    if (!Number.isSafeInteger(obj.byteLength) || obj.byteLength < 0 ||
+        obj.byteLength > 256*1024*1024 || obj.byteLength % Ctor.BYTES_PER_ELEMENT)
+      throw new Error('save: invalid matrix length at '+where);
+    const bytes = new Uint8Array(obj.byteLength);
+    let end=0;
+    for (const [offset,text] of obj.blocks) {
+      if (!Number.isSafeInteger(offset) || offset%4096 || offset<end || offset>=bytes.length || typeof text!=='string' || text.length>5464)
+        throw new Error('save: invalid matrix offset at '+where);
+      const block=b64ToBytes(text);
+      if (block.length!==Math.min(4096,bytes.length-offset)) throw new Error('save: incomplete matrix at '+where);
+      bytes.set(block,offset);
+      end=offset+block.length;
+    }
+    return new Ctor(swapped(bytes,Ctor.BYTES_PER_ELEMENT).buffer);
+  }
   if (typeof obj.b64 !== 'string') throw new Error(`save: typed array at ${where} has no data`);
   const bytes = swapped(b64ToBytes(obj.b64), Ctor.BYTES_PER_ELEMENT);
   if (bytes.length % Ctor.BYTES_PER_ELEMENT) throw new Error(`save: typed array at ${where} has a broken length`);

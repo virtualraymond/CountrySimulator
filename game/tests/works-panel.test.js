@@ -143,6 +143,9 @@ test('Returns shows actual private choices without play logging and keeps the de
   const { tables } = await loadTables(['../data/tables/', '../data/aurelith/'].map(p => new URL(p, import.meta.url)));
   const sim = createSim({ tables, tablesHash: 'h', seed: '1', startYear: 1836 });
   const me = sim.world.setup.player = tables.nations.index.get('yorsevholm');
+  // Give the investor an open queue and funds to exercise decision capture.
+  sim.world.sites = [];
+  sim.world.nations.ownersCash[me] = 1e6;
   const read = () => worksQueue(sim, me, null, true);
   const before = hashWorld(sim.world);
   assert.equal(read().returns.preview, true);

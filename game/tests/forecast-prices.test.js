@@ -56,7 +56,13 @@ test('investment prices a sustained grain surplus more sharply than the shelf af
 /** a nation with a type that has 2+ buildable states and a plain good output: scarce good g, nobody makes it, the nation wants `want` units a week. */
 function scarce(w, ctx, want, anchor = 0) {
   const nG = w.dims.nGoods;
+  // Isolate marginal output. Carried garment projects also consume silk,
+  // and saved construction orders can move the price before the first bid.
+  w.sites = [];
+  w.fiscal.queue = [];
   const used = new Set();   // goods some building takes as an input: its queued levels would add demand, so the test uses a good nobody consumes
+  // Optional luxury methods can create new orders during plan() as well.
+  for (const m of [...AUR.methods.rows,...AUR.methodsteps.rows]) for (const x of m.inputs ?? m.delta?.inputs ?? []) if (x.good) used.add(AUR.goods.index.get(x.good));
   for (const row of AUR.buildings.rows) { const r = recipeOf(AUR, { type: row.id }); for (const x of [...r.inputs, ...r.runGoods]) if (x.item.kind === 'good') used.add(x.item.idx); }
   for (let n = 0; n < w.dims.nNations; n++) {
     const cs = inv.candidates(ctx, n).filter((c) => !c.leg && c.whole);
@@ -66,8 +72,8 @@ function scarce(w, ctx, want, anchor = 0) {
       // a type whose new levels run its first method in these states (owners value the method a level runs, inv.levelRecipe):
       // one plain recipe, so the tuned good is what every candidate sells and nothing else in its recipe moves the forecast
       const r = recipeOf(AUR, { type }), o = r.outputs[0];
-      const list = all.filter((c) => inv.levelRecipe(w, AUR, type, c.state) === r && !(c.place.room <= 0));   // room for new levels (land types fill up on a settled start)
-      if (list.length < 3 || !o || o.item.kind !== 'good' || used.has(o.item.idx)) continue;
+      const list = all.filter((c) => inv.levelRecipe(w, AUR, type, c.state) === r && c.place.room >= 1 && inv.staffCap(c,1) === 1);   // room for new levels (land types fill up on a settled start)
+      if (list.length < 3 || r.outputs.length !== 1 || !o || o.item.kind !== 'good' || used.has(o.item.idx)) continue;
       const g = o.item.idx, st = list.map((c) => c.state);
       // a settled start carries the run's sites under way: the nation's own of this type would already move the forecast
       for (const x of w.sites) if (x.type === type && x.nation === n && !x.done) x.abandoned = true;
@@ -76,7 +82,7 @@ function scarce(w, ctx, want, anchor = 0) {
       w.mods ??= {}; w.mods.output ??= new Float64Array(w.dims.nStates * nG).fill(1);
       const setM = (m) => { for (const s of st) w.mods.output[s * nG + g] = m; };
       w.markets.buyLocal[st[0] * nG + g] = 1e9;
-      let lo = 0, hi = 1;
+      let lo = 0, hi = 4;
       for (let i = 0; i < 40; i++) {
         const m = (lo + hi) / 2; setM(m);
         const u = inv.candidates(ctx, n).find((c) => c.type === type && c.state === st[anchor]).perUnit;
@@ -146,7 +152,7 @@ test('plan() stops starting levels of a scarce good once the forecast return fal
     inv.plan(ctx);
     return w.sites.slice(before).filter((x) => x.type === f.type && x.nation === f.n).length;
   };
-  const wide = started(1e6), tight = started(2.5);
+  const wide = started(1e6), tight = started(1);
   assert.ok(wide >= 2, `with plenty wanted owners start several (${wide})`);
   assert.ok(tight < wide, `a small market fills after fewer levels (${tight} < ${wide})`);
 });
@@ -170,6 +176,7 @@ test('the book counts the foreign need its routes reach, and new home output rep
   const { makeBook } = await import('../core/finance/forecast.js');
   const { w, ctx } = mk();
   const nG = w.dims.nGoods, m = w.markets, f = w.flows, g = AUR.goods.index.get('engines'), n = 0, nat = w.states.nation;
+  w.sites = []; w.fiscal.queue = [];
   m.sellOrd ??= new Float64Array(w.dims.nStates * nG); m.expWait ??= new Float64Array(w.dims.nStates * nG);   // a market week has run
   for (let s = 0; s < w.dims.nStates; s++) { const i = s * nG + g; m.buyLocal[i] = 0; m.demand[i] = 0; m.fill[i] = 1; f.made[i] = 0; f.shippedIn[i] = 0; f.shippedOut[i] = 0; }
   const own = [], away = [];

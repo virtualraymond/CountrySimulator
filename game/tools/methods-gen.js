@@ -46,14 +46,14 @@ const M2W = 12 / 52, W2M = 52 / 12;
 // retired good take its Victoria 3 successor at equal base value (RETIRED_TO); rows of building types no longer in buildings.json drop.
 export const V3_QTY = 1;                         // our quantity per level a week = V3 quantity x V3_QTY (V3's own)
 export const V3_PRICE = 0.035;                  // our basePrice = V3 cost x V3_PRICE (0.35 x 0.1: a level's money value is what it was at 0.35 quantities)
-export const V3P = { grain: 20, fish: 20, wood: 20, fabric: 20, coal: 30, groceries: 30, clothes: 30, furniture: 30, paper: 30, meat: 30, liquor: 30,
+export const V3P = { fruit: 30, opium: 50, radios: 80, luxury_clothes: 60, small_arms: 60, aeroplanes: 80, fine_art: 200, grain: 20, fish: 20, wood: 20, fabric: 20, coal: 30, groceries: 30, clothes: 30, furniture: 30, paper: 30, meat: 30, liquor: 30,
   sugar: 30, fertilizer: 30, iron: 40, copper: 40, lead: 40, sulfur: 50, hardwood: 40, rubber: 40, oil: 40, glass: 40, tools: 40, tobacco: 40, dye: 40,
   silk: 40, steel: 50, explosives: 50, wine: 50, tea: 50, coffee: 50, engines: 60, porcelain: 70, gold: 100, clippers: 60, steamers: 70,
   transportation: 30, merchant_marine: 50, electricity: 30, automobiles: 100, telephones: 70, luxury_furniture: 60 };
-export const V3G = { wood: 'timber', hardwood: 'timber',
+export const V3G = { small_arms: 'arms', wood: 'timber', hardwood: 'timber',
   sulfur: 'sulphur', transportation: 'railfreight', merchant_marine: 'shipping', automobiles: 'autos', dye: 'sulphur', lead: 'copper' };
 /** our good id -> V3 good id, where they differ (services included: they keep their own prices) */
-export const OURS_V3 = { timber: 'wood', sulphur: 'sulfur', autos: 'automobiles', railfreight: 'transportation', shipping: 'merchant_marine' };
+export const OURS_V3 = { arms: 'small_arms', timber: 'wood', sulphur: 'sulfur', autos: 'automobiles', railfreight: 'transportation', shipping: 'merchant_marine' };
 export const v3Of = (g) => OURS_V3[g] ?? g;
 /** goods.json basePrice before this rule (commit 0ae8e34): legacy rows and build bills convert from it at equal value */
 export const LEGACY_PRICE = {"grain":2,"potatoes":1.4,"fish":2.2,"meat":3,"canned":6.5,"timber":1.8,"cotton":2.4,"wool":2.2,"iron":3,"copper":4,"sulphur":3.5,"rubber":4,"gold":10,"silver":6,"coal":2.5,"oil":3,"lampoil":8,"electricity":5,"towngas":4,"steel":10,"tools":8,"machinery":15,"fertilizer":5,"explosives":9,"bricks":1.5,"cement":3,"glass":6,"paper":5,"ships":75,"cloth":5.5,"clothes":9.5,"furniture":6,"sugar":3,"tea":6,"coffee":5,"tobacco":3.5,"liquor":4.2,"wine":4,"silk":9,"spices":10,"porcelain":10,"finefurniture":14,"bicycles":18,"appliances":24,"autos":45,"engines":15,"luxury_furniture":14,"groceries":6.5,"telephones":24,"fabric":5.5,"clippers":64,"steamers":75};
@@ -215,6 +215,17 @@ export function build({ legacy = read('tools/methods-legacy.json'), goods = read
       for (const r of prevM(b)) out.methods.push({ ...r, group: 'technique' });
       out.steps.push(...prev.steps.filter((r) => r.building === b && (r.group === 'alias' || r.group === 'retired')));
       for (const r of prevS(b)) if (r.group !== 'alias' && r.group !== 'retired') out.steps.push({ id: r.id, building: b, group: 'retired', note: 'migration: the labour, power and secondary steps of buildings Victoria 3 lacks were removed 18 Dec 2026' });
+      continue;
+    }
+    if (b === 'arts_academy' || b === 'urban_centre') {
+      const art = b === 'arts_academy';
+      const amounts = m => Object.entries(m).map(([good,q]) => ({good, qty:r3(q * W2M)}));
+      const r = {id:b+'.basic', name:art ? 'Traditional art' : 'Market stalls and passenger transport',
+        building:b, group:'technique', order:1, source:'tools/methods-gen.js', ...needsOf([]),
+        inputs:amounts(art ? {paper:10} : {}), outputs:amounts(art ? {fine_art:5} : {consumer_services:15,transportation:2}),
+        staff:staffOf(art ? {laborers:500,clerks:500} : v3.pms.pm_market_stalls.emp)};
+      r.profit = r1(profit(r));
+      out.methods.push(r);
       continue;
     }
     if (!mapped.has(b)) {

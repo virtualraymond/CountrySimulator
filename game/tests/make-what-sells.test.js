@@ -52,7 +52,7 @@ test('output follows staff: run is the staff over full staff', () => {
   LM.needs(ctx);
   const full = ctx.scratch.emp.full[mineIdx];
   for (let l = 0; l < bd.emp.length; l++) bd.emp[l] = full[l] * 0.5;
-  bd.run = 1;
+  bd.runPlan = bd.run = 1; // isolate staffing from the settled sales plan
   LM.settleGroups(ctx);
   assert.ok(Math.abs(bd.run - 0.5) < 1e-9, `run ${bd.run}`);
 });

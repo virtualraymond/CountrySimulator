@@ -12,7 +12,7 @@ import { recipeOf } from '../production.js';
  */
 export const LIMIT = Object.freeze({
   farm: ['slot', 'arable'],
-  cottonp: ['slot', 'arable', 'cotton'], sugarp: ['slot', 'arable', 'sugar'], tobaccop: ['slot', 'arable', 'tobacco'],
+  opiump: ['slot', 'arable'], orchard: ['slot', 'arable'], cottonp: ['slot', 'arable', 'cotton'], sugarp: ['slot', 'arable', 'sugar'], tobaccop: ['slot', 'arable', 'tobacco'],
   teap: ['slot', 'arable', 'tea'], coffeep: ['slot', 'arable', 'coffee'], silkp: ['slot', 'arable', 'silk'],
   vineyard: ['slot', 'arable', 'vine'], stock: ['slot', 'arable', 'pasture'],
   timbercamp: ['slot', 'forest'], fishery: ['slot', 'fish'],

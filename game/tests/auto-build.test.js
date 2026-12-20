@@ -71,6 +71,9 @@ test('508 staffed points: every playable nation fills its law share plus unused 
   const sim = createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 });
   runWeek(sim);
   const w = sim.world, ctx = { world: w, tables, reason() {} };
+  // A capacity test needs enough buyers for all 508 points of investment.
+  w.markets.localWanted.fill(1e6);
+  w.markets.localWait.fill(1e6);
   for (const [n, row] of tables.nations.rows.entries()) {
     if (row.playable === false) continue;
     w.setup = { ...w.setup, player: n };
