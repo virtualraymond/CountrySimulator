@@ -23,6 +23,16 @@ export function* compact(ctx) {
   if(ctx.scratch)ctx.scratch.invLoans=null;
 }
 
+// Preserve the caller's array, including its non-enumerable forecast book.
+export function* rankCandidates(out) {
+  if(out.length<2)return;
+  const data=Buffer.allocUnsafe(8*out.length);
+  for(let i=0;i<out.length;i++)data.writeDoubleLE(out[i].perUnit.ret,i*8);
+  const {order}=yield {phase:'ownerPlanning',packet:{mode:'candidates',data:data.toString('base64')}};
+  const source=out.slice();
+  for(let i=0;i<out.length;i++)out[i]=source[order[i]];
+}
+
 export function* rankOwners(queue,rng) {
   if(!queue.length)return;
   const types=new Map(), bytes=Buffer.allocUnsafe(32*queue.length);

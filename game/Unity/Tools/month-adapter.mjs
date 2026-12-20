@@ -4,13 +4,13 @@ import { join } from 'node:path';
 // Preserve synchronous entry points used by setup and preview code. The
 // campaign uses generator variants at the same points in each stage.
 export async function monthAdapters(runtime) {
-  async function adapt(file,name,imports,edits) {
+  async function adapt(file,name,imports,edits,params='ctx') {
     const path=join(runtime,'core',file+'.js');
     const src=await readFile(path,'utf8');
-    const signature='export function'+(name==='planDays'?'*':'')+' '+name+'(ctx) {';
+    const signature='export function'+(name==='planDays'?'*':'')+' '+name+'('+params+') {';
     const start=src.indexOf(signature), end=src.indexOf('\n}',start);
     if(start<0 || end<start) throw Error('Missing monthly entry '+name);
-    let body=src.slice(start,end+2).replace(signature,'export function* desktop'+name[0].toUpperCase()+name.slice(1)+'(ctx) {');
+    let body=src.slice(start,end+2).replace(signature,'export function* desktop'+name[0].toUpperCase()+name.slice(1)+'('+params+') {');
     for(const [before,after] of edits) {
       const updated=body.replace(before,after);
       if(updated===body) throw Error('Missing '+name+' step '+before);
@@ -18,8 +18,23 @@ export async function monthAdapters(runtime) {
     }
     await writeFile(path,src+'\n'+imports+'\n'+body+'\n');
   }
+  await adapt('finance/investment','candidates',[
+    "import {hostCapacity} from '../../views/host-capacity.mjs';",
+    "import {siteCapacity} from '../../views/site-capacity.mjs';",
+    "import {placementLimits} from '../../views/placement-limits.mjs';",
+    "import {rankCandidates} from '../../views/owner-planning.mjs';"
+  ].join('\n'),[
+    [/const offset = new Int32Array\(nS\);[\s\S]*?(?=const openM = scan\?\.open)/,
+      'const {offset,capST,allST,mothST,liveIdx,local,natRing,natCap}=yield* hostCapacity(ctx,h,nT,R,scan);\n  '],
+    ['sitesNow(ctx, nT, h, local)','yield* siteCapacity(ctx,nT,h,local)'],
+    [/const employ = employNow\(ctx, local\);\s*const used = countLimits\(local.buildings, local.sites\);/,
+      'const {employ,used}=yield* placementLimits(ctx,local);'],
+    ['out.sort((a, b) => b.perUnit.ret - a.perUnit.ret);','yield* rankCandidates(out);']
+  ],'ctx, n, h = n, audit = null, privateRank = false, only = null, scan = null');
   await adapt('finance/investment','planDays',
     "export {foreignOk,methodsOf,ownersRetool,marginWeek};\nimport {reopenLevels} from '../../views/reopen-levels.mjs';\nimport {switchFunding} from '../../views/switch-funding.mjs';\nimport {nativeSwitchCandidates} from '../../views/switch-candidates.mjs';\nimport {quoteOwner} from '../../views/private-quotes.mjs';\nimport {rankOwners} from '../../views/owner-planning.mjs';",[
+    ['const cands = candidates(ctx, n, n,','const cands = yield* desktopCandidates(ctx, n, n,'],
+    ['for (const c of candidates(ctx, n, h, audit, true, null, scan))','for (const c of yield* desktopCandidates(ctx,n,h,audit,true,null,scan))'],
     ['if (moth) reopen(ctx, n, cands);','if (moth) yield* reopenLevels(ctx,n,cands);'],
     ['const sw = switchCandidates(ctx, n,','const sw = yield* nativeSwitchCandidates(ctx, n,'],
     ['const outcome = fundSwitch(ctx, n, it, {','const outcome = yield* switchFunding(ctx,n,it,cheapestRate,{queue,'],

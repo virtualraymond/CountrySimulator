@@ -13,6 +13,10 @@ namespace Ledger.Simulation
             switch ((string)packet["mode"])
             {
                 case "rank": return Rank(packet);
+                case "candidates":
+                    var bytes=Convert.FromBase64String((string)packet["data"]);
+                    var order=Enumerable.Range(0,bytes.Length/8).OrderByDescending(i=>BitConverter.ToDouble(bytes,i*8));
+                    return new JObject { ["order"]=new JArray(order) };
                 case "pool":
                     var amounts=new JArray();
                     foreach (var row in packet["rows"])
