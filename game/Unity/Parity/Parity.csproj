@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <LangVersion>9.0</LangVersion>
+    <DefineConstants>$(DefineConstants);LEDGER_PARITY</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Assets/Simulation/**/*.cs" />
