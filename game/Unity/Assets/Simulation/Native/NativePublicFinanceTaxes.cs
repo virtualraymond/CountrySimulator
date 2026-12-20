@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -17,6 +16,7 @@ namespace Ledger.Simulation
             readonly GameDate date;
             readonly bool full;
             readonly JArray buildings;
+            readonly NativeWorld.NumericColumn owners;
             public Week(NativeWorld world, JArray log, JObject work)
             {
                 w=world; reasons=log; scratch=work;
@@ -24,6 +24,7 @@ namespace Ledger.Simulation
                 nat=state["nations"]; labour=state["labour"]; pol=state["politics"];
                 week=Scalar.Integer(state["week"]); date=new GameDate(week);
                 buildings=(JArray)state["buildings"];
+                owners=new NativeWorld.NumericColumn(w,state["states"]?["nation"]);
                 tables=NativeData.Tables(w.Data);
                 nn=tables["nations"].Count; ns=tables["states"].Count;
                 np=w.Column(labour["wp"]).Length;
@@ -43,9 +44,8 @@ namespace Ledger.Simulation
                 if(size>=0 && values?.Length!=size) obj[key]=w.AddColumn(values=new double[size]);
                 return values;
             }
-            int Nation(int s)=>(int)V(state["states"],"nation",s);
+            int Nation(int s)=>(int)owners.At(s);
             static bool On(JToken token)=>token!=null && token.Type!=JTokenType.Null && Scalar.Flag(token);
-            static BinaryReader Reader(JObject result)=>new BinaryReader(new MemoryStream((byte[])result["data"]));
 
             double Free(int s)
             {
@@ -128,7 +128,6 @@ namespace Ledger.Simulation
                 var taxState=D(fl,"taxState",ns);
                 var wasteState=D(fl,"wasteState",ns);
                 var owedState=D(fl,"owedState",ns);
-                var owners=new NativeWorld.NumericColumn(w,state["states"]["nation"]);
                 var starts=new NativeWorld.NumericColumn(w,f["onWeek"]);
                 var mult=new NativeWorld.NumericColumn(w,pol?["stateTaxMult"]);
                 var farm=new NativeWorld.NumericColumn(w,pol?["farmTaxMult"]);

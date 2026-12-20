@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -64,14 +65,19 @@ namespace Ledger.Simulation
                     subsidy[n]+=value;
                     if(bd["acct"] is JObject a) WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,WeeklyAccount.Read(a,WeeklyAccount.Field.Profit)+value);
                 }
-                var defaults=Carriers();
+                var defaults=new HashSet<string>(Carriers().Values<string>());
+                var byNation=new HashSet<string>[nn];
+                var orders=f["fullSubsidy"] as JArray;
+                for(int n=0;n<nn;n++)
+                    byNation[n]=orders!=null && n<orders.Count && orders[n] is JArray types
+                        ? new HashSet<string>(types.Values<string>()) : defaults;
                 for(int b=0;b<buildings.Count;b++)
                 {
                     var bd=buildings[b];
                     int n=Nation(Scalar.Integer(bd["state"]));
-                    var list=f["fullSubsidy"]?[n] as JArray??defaults;
-                    bool enabled=!On(bd["plot"]) && !On(bd["closed"]) && Scalar.Text(bd["type"])!="construction" &&
-                        (Scalar.OptionalFlag(bd["subsidyOrder"])??list.Values<string>().Contains(Scalar.Text(bd["type"])));
+                    string type=Scalar.Text(bd["type"]);
+                    bool enabled=!On(bd["plot"]) && !On(bd["closed"]) && type!="construction" &&
+                        (Scalar.OptionalFlag(bd["subsidyOrder"])??byNation[n].Contains(type));
                     if(!enabled)
                     {
                         if(On(bd["subsidised"])) { bd["subsidised"]=false; bd["subsidyWeek"]=0; }

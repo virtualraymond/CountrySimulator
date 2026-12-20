@@ -31,6 +31,7 @@ namespace Ledger.Simulation
             NativeDividends.Recipients recipients=null;
             bool fiscal = w.State["fiscal"] is JObject, finance = w.State["fin"] is JObject;
             bool owned = finance || fiscal, credit = finance && w.State["credit"] is JObject;
+            var taxPass=fiscal && monthEnd?NativePublicFinance.TaxPass(w,reasons,scratch):null;
             var records = (w.State["labour"] as JObject)?["wk"] as JObject;
             var buildings = (JArray)w.State["buildings"];
             for (int b = 0; b < buildings.Count; b++)
@@ -71,7 +72,7 @@ namespace Ledger.Simulation
                     if (monthEnd)
                     {
                         double before = Scalar.Real(bd["cash"]);
-                        NativePublicFinance.BuildingTax(w,reasons,scratch,b);
+                        taxPass(b);
                         tax = before - Scalar.Real(bd["cash"]);
                         if (multiple)
                             for (int j = 0; j < shares.Count; j++)
