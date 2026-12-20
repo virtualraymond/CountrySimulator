@@ -1,3 +1,5 @@
+import { statusUI } from './views/status-ui.mjs';
+import { isStateSite } from './core/fiscal/statebuild.js';
 import { interfaceView, recordJournal } from './views/interface.mjs';
 import { institutionPacket, applyGrowth } from './views/institutions.mjs';
 import { methodInputs } from './views/buildings.mjs';
@@ -115,6 +117,14 @@ function describe(panel) {
   v.eventStatus = eventStatus(sim,n);
   if (!panel) {
     v.institutions = institutionPacket(sim);
+    v.statusUI = statusUI(sim,n);
+    v.outliner = {
+      groups:interfaceView(sim,n,'oligs').society?.groups ?? [],
+      goods:interfaceView(sim,n,'olmarket').commodities ?? [],
+      paused:!!w.fiscal?.worksPaused?.[n],
+      projects:(w.sites??[]).filter(x=>!x.done&&!x.abandoned&&w.states.nation[x.state]===n)
+        .map(x=>({type:x.type,state:t.states.rows[x.state].name,public:isStateSite(x),work:x.crewWeeks>0?x.workDone/x.crewWeeks:0}))
+    };
     v.watch = interfaceView(sim,n,'watch');
     const byBuilding = new Map();
     for (const a of w.alerts.splice(0).concat(warnings)) {

@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {openEnvelope} from '../Assets/StreamingAssets/Ledger/Runtime/saves/envelope.js';
 import {hashWorld} from '../Assets/StreamingAssets/Ledger/Runtime/core/state.js';
+import {recordWork} from '../Assets/StreamingAssets/Ledger/Runtime/views/construction.mjs';
 import {interfaceView,recordJournal} from '../Assets/StreamingAssets/Ledger/Runtime/views/interface.mjs';
 import {mixLock} from '../Assets/StreamingAssets/Ledger/Runtime/core/research/gates.js';
 import {COMMAND_HANDLERS} from '../Assets/StreamingAssets/Ledger/Runtime/core/tick.js';
@@ -16,6 +17,7 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
   const before = hashWorld(sim.world);
   const n = tables.nations.rows.findIndex(x=>x.id!=='unclaimed' && x.playable!==false);
   const view = route=>JSON.parse(JSON.stringify(interfaceView(sim,n,route)));
+  recordWork(sim);
   recordJournal(sim,[]);
   for (const route of ['state','registry','good','olmarket','olgoods','freight','overseas','interests',
       'radicals','oligs','watch','log','gazette','why','drawer']) {
@@ -35,6 +37,11 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
   const watch = view('watch');
   const good = view('good').commodities[0];
   assert.equal(watch.prices[good.id],good.price);
+  assert.equal(good.history.at(-1),Math.fround(good.price));
+  const books = view('state').books;
+  assert.ok(Number.isFinite(books[watch.stateId].output));
+  assert.ok(Math.abs(books[watch.stateId].history[0]*52-books[watch.stateId].output)<1e-6);
+  assert.ok(books[watch.stateId].professions.every(row=>row.heads>0));
   assert.equal(view('drawer|price:'+watch.stateId+':'+good.id).entry.value,good.price);
   assert.equal(view('log').records.length,0);
   recordJournal(sim,[{week:0,kind:'invest',act:'finish',actor:{type:'nation',id:n},because:[]}]);

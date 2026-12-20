@@ -25,7 +25,51 @@ function registry(w,t,n,own) {
 }
 // Read-only projection. National prices use the capital while orders and stocks
  // cover the entire country, matching the Market and its outliner.
-export function industry({world:w,tables:t}, n, route) {
+import { plotWorkers } from '../core/labour/plots.js';
+import * as people from '../core/people.js';
+import { trends } from './construction.mjs';
+
+// State overview tiles follow the browser's snapshot and smodel presentation.
+const outputHistory = new WeakMap();
+export function recordIndustry(sim) {
+  const w=sim.world, points=outputHistory.get(sim) ?? [];
+  if(points.at(-1)?.week===w.week) return;
+  const output=new Float64Array(w.dims.nStates);
+  for(const b of w.buildings) output[b.state]+=(b.acct?.revenue??0)-(b.acct?.inputs??0);
+  points.push({week:w.week,output});
+  if(points.length>52) points.shift();
+  outputHistory.set(sim,points);
+}
+
+function stateBooks(sim,states) {
+  const {world:w,tables:t}=sim, history=outputHistory.get(sim) ?? [];
+  const rows = new Map(states.map(s=>{
+    const professions = (t.professions?.rows ?? []).flatMap(({id,name},p)=>{
+      const k=people.groupOf(w,s,p), heads=w.households.heads[k];
+      if (!(heads>0)) return [];
+      return [{id,name:name||id,heads,living:people.solOf(w,k),food:people.fed(w,s,p),
+        employed:w.households.employed[k],jobless:people.joblessGroup(w,s,p)}];
+    });
+    const heads=professions.reduce((a,r)=>a+r.heads,0);
+    return [s,{id:t.states.rows[s].id,professions,heads,output:0,history:history.map(x=>x.output[s]),taxes:w.flows.taxState?.[s],
+      crowd:w.labour?.plotP0?.[s]>0 ? plotWorkers(w,t,s,0)/w.labour.plotP0[s] : null,jobless:people.jobless(w,s),fed:people.fedState(w,s),
+      living:heads>0 ? professions.reduce((a,r)=>a+r.heads*r.living,0)/heads : null,
+      transport:0,used:0}];
+  }));
+  for(const b of w.buildings) {
+    const row=rows.get(b.state);
+    if(!row) continue;
+    row.output+=((b.acct?.revenue??0)-(b.acct?.inputs??0))*52;
+    if(t.buildings?.rows[t.buildings.index.get(b.type)]?.group==='Transport' && b.capacity>0) {
+      row.transport+=b.capacity;
+      row.used+=b.capacity*Math.max(0,Math.min(1,b.run??1));
+    }
+  }
+  return Object.fromEntries([...rows.values()].map(r=>[r.id,r]));
+}
+
+export function industry(sim, n, route) {
+  const {world:w,tables:t}=sim;
   const states = t.states.rows.flatMap((_,s)=>w.states.nation[s]===n ? [s] : []);
   const own = new Set(states);
   if (route==='registry') return registry(w,t,n,own);
@@ -55,6 +99,7 @@ export function industry({world:w,tables:t}, n, route) {
       };
     }
     if (route==='good') {
+      item.history=trends(sim).series({field:'price',index:idx}).values[0];
       const production = new Map();
       let supply=0, demand=0;
       for (let s=0;s<t.states.rows.length;s++) {
@@ -70,5 +115,5 @@ export function industry({world:w,tables:t}, n, route) {
     }
     return [item];
   });
-  return {sites,commodities,capital:t.states.rows[cap].id};
+  return {sites,commodities,capital:t.states.rows[cap].id,books:route==='state' ? stateBooks(sim,states) : undefined};
 }

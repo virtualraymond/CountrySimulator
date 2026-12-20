@@ -20,7 +20,7 @@ export function society(sim,n,route) {
       for(const r of info.rowOf[lg]) if(stance(w,t,n,g,r)>stance(w,t,n,g,best)) best=r;
       if(best!==current) wants.push(info.rows[best].name);
     }
-    return {name:row.name,backers:row.backers,wants,clout:p.clout[k],approval,
+    return {id,name:row.name,backers:row.backers,wants,clout:p.clout[k],approval,
       mood:approval>=10?'Loyal':mood<=-2?'Angry':mood===-1?'Unhappy':mood>=1?'Happy':'Neutral',
       role:p.ruling[n]===g?'Ruling':cabinet&(1<<g)?'Government':relevant(p,k)?'Opposition':'Marginal',
       party:PARTIES[p.party[k]],votes:p.votes[k],people:0,rad:0,loy:0};

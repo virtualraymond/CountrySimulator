@@ -64,6 +64,7 @@ namespace Ledger.Player
             {
                 int benchmark = Array.IndexOf(Environment.GetCommandLineArgs(), "-ledgerEarthBenchmark");
                 if (benchmark >= 0) { BenchmarkEarth(benchmark); return; }
+                InitPresentation();
                 slots = new SaveSlots(Path.Combine(Application.persistentDataPath, "Campaigns"));
                 maps = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
                 labels = JObject.Parse(File.ReadAllText(Path.Combine(directory, "setup.json")));
@@ -168,69 +169,85 @@ namespace Ledger.Player
 
         void Draw()
         {
-            page.Clear();
-            var scroll = new ScrollView();
-            scroll.style.width = Length.Percent(90);
-            scroll.style.maxWidth = 860;
-            scroll.style.flexGrow = 1;
-            scroll.style.paddingTop = 28;
-            scroll.style.paddingBottom = 28;
-            page.Add(scroll);
-            Text(scroll, "LEDGER OF NATIONS     /     1836", 16, true);
-            var title = Row(scroll);
-            Text(title, "New game", 36).style.flexGrow = 1;
-            Control(title, "Title", FrontPage);
-            DisplayButton(title);
-            Control(title, "Saved games", () => Saves(null));
-            Control(title, "Tutorials", Tutorials);
-            Choice(scroll, "Map", maps.Select(m => (string)m["id"] == "earth" ? "Real Earth (legacy · 216 states)" :
-                (string)m["name"]).ToArray(), map, i => { map = i; LoadMap(); });
-            if (setup.Nations.Count == 0) { Text(scroll, "No playable nations on this map."); return; }
-            int selected = Math.Max(0, setup.Nations.FindIndex(n => (string)n["id"] == nation));
+            var scroll = WelcomeFrame(false);
+            var columns = WelcomeLine(scroll,null);
+            columns.style.alignItems = Align.FlexStart;
+            var left = new VisualElement();
+            var right = new VisualElement();
+            columns.Add(left);
+            columns.Add(right);
+            left.style.width = Length.Percent(43);
+            right.style.flexGrow = 1;
+            right.style.flexBasis = 0;
+            right.style.marginLeft = 16;
+            var choices = WelcomeGroup(left,"ui-rail-map","Map");
+            for (int i=0; i<maps.Count; i++)
+            {
+                int index = i;
+                string name = (string)maps[i]["id"] == "earth" ? "Real Earth (legacy · 216 states)" : (string)maps[i]["name"];
+                WelcomeOption(choices,"ui-rail-map",name,i==map,() => { map=index; LoadMap(); });
+            }
+            var countries = WelcomeGroup(left,"ui-ic-flag","Nation");
+            if (setup.Nations.Count == 0)
+            {
+                WelcomeCopy(countries,"ui-ic-lock","No nations on this map.");
+                Decorate(page);
+                return;
+            }
+            int selected = Math.Max(0,setup.Nations.FindIndex(n => (string)n["id"] == nation));
             nation = (string)setup.Nations[selected]["id"];
             var info = new VisualElement();
-            Choice(scroll, "Play as", setup.Nations.Select(n => (string)n["name"] ?? (string)n["id"]).ToArray(),
-                selected, i => { nation = (string)setup.Nations[i]["id"]; Describe(info); });
-            scroll.Add(info);
+            void Pick(string id) { nation=id; Describe(info); Decorate(info); }
+            if (setup.Nations.Count > 20)
+            {
+                var line = WelcomeLine(countries,null);
+                Text(line,"Play as   ",13);
+                var field = new DropdownField(setup.Nations.Select(n => (string)n["name"] ?? (string)n["id"]).ToList(),selected);
+                field.style.minWidth = 260;
+                field.RegisterValueChangedCallback(_ => Pick((string)setup.Nations[field.index]["id"]));
+                line.Add(field);
+            }
+            else foreach (var country in setup.Nations)
+            {
+                string id = (string)country["id"];
+                var arch = setup.Tables.Find("archetypes",(string)country["archetype"]);
+                string name = (string)country["name"] ?? id;
+                WelcomeOption(countries,"ui-ic-flag",name+(arch == null ? "" : "    ·    "+arch["name"]),nation==id,()=>Pick(id));
+            }
+            right.Add(info);
             Describe(info);
             if (setup.Map == "earth1836")
             {
-                var toggle = new Toggle("Living trade network (experimental)") { value = network };
-                toggle.style.color = (Color)new Color32(236, 227, 202, 255);
-                toggle.style.marginTop = 12;
-                toggle.style.fontSize = 16;
-                toggle.RegisterValueChangedCallback(e => network = e.newValue);
-                scroll.Add(toggle);
-                Text(scroll, "Merchants relay nearby offers and share freight orders. Missing a supplier can prolong a local shortage.", 15);
+                var trade = WelcomeGroup(right,"ui-rail-trade","Trade");
+                var toggle = new Toggle("Living trade network (experimental)") { value=network };
+                toggle.labelElement.style.minWidth = 260;
+                toggle.style.color = (Color)new Color32(236,228,207,255);
+                toggle.RegisterValueChangedCallback(e => network=e.newValue);
+                trade.Add(toggle);
+                Text(trade,"Merchants pass on nearby offers and share freight orders. Some suppliers may be missed, so local shortages can last longer.",12);
             }
             var difficulties = (JArray)labels["difficulties"];
-            var help = new Label();
-            help.style.color = (Color)new Color32(236, 227, 202, 255);
-            help.style.whiteSpace = WhiteSpace.Normal;
-            help.style.fontSize = 16;
-            void Difficulty(int i)
+            var difficulty = WelcomeGroup(right,"ui-rail-setup","Difficulty");
+            for (int i=0; i<difficulties.Count; i++)
             {
-                level = i;
-                var dials = setup.Tables.Find("difficulty", (string)difficulties[i]["table"])?["dials"] as JObject;
-                help.text = (string)difficulties[i]["about"];
-                if (dials != null) help.text += "\n" + string.Join(" · ", dials.Properties().Take(3)
-                    .Select(p => p.Name.Replace('_', ' ') + " " + p.Value));
+                int index = i;
+                var item = difficulties[i];
+                string caption = item["name"]+"    "+item["about"];
+                var dials = setup.Tables.Find("difficulty",(string)item["table"])?["dials"] as JObject;
+                if (dials != null) caption += "    "+string.Join(" · ",dials.Properties().Take(3)
+                    .Select(p => p.Name.Replace('_',' ')+": "+p.Value));
+                WelcomeOption(difficulty,"ui-ic-"+item["icon"],caption,i==level,()=>level=index);
             }
-            Choice(scroll, "Difficulty", difficulties.Select(d => (string)d["name"]).ToArray(), level, Difficulty);
-            scroll.Add(help);
-            Difficulty(level);
-            Text(scroll, "Seed", 16, true);
-            var input = new TextField { value = seed, maxLength = 20 };
-            input.style.fontSize = 18;
-            input.RegisterValueChangedCallback(e => seed = CampaignSetup.CleanSeed(e.newValue));
+            var seedLine = WelcomeLine(WelcomeGroup(right,"ui-ic-calendar","Seed"),"ui-ic-info");
+            Text(seedLine,"Same seed, same world    ",13);
+            var input = new TextField { value=seed,maxLength=20 };
+            input.style.width = 165;
+            input.RegisterValueChangedCallback(e => seed=CampaignSetup.CleanSeed(e.newValue));
             input.RegisterCallback<FocusOutEvent>(_ => input.SetValueWithoutNotify(seed));
-            scroll.Add(input);
-            var start = new Button(() => Begin(scroll)) { text = "Start in 1836" };
-            start.style.backgroundColor = (Color)new Color32(229, 190, 121, 255);
-            start.style.height = 42;
-            start.style.fontSize = 18;
-            start.style.marginTop = 20;
-            scroll.Add(start);
+            seedLine.Add(input);
+            var start = WelcomeAction(Row(right),"ui-ic-play","Start in 1836",()=>Begin(scroll));
+            start.style.marginTop = 12;
+            Decorate(page);
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
                 StartCoroutine(CaptureSetup());
         }
@@ -265,24 +282,29 @@ namespace Ledger.Player
             info.Clear();
             var t = setup.Tables;
             var n = t["nations"][nation];
-            var opening = t.Find("startNations", nation);
+            var opening = t.Find("startNations",nation);
             string arch = (string)n["archetype"] ?? "";
-            var type = t.Find("archetypes", arch);
-            Text(info, (string)n["name"] + (type == null ? "" : " · " + type["name"]), 24, true);
+            var type = t.Find("archetypes",arch);
             if (setup.Nations.Count > 20)
-                Text(info, $"{setup.Nations.Count} playable nations · {n["pop"]} thousand people · {(double?)n["literacy"]:P0} literacy");
-            if (setup.Map.StartsWith("earth", StringComparison.Ordinal))
-                Text(info, "Approximate borders, regional groupings and estimated starting industries and laws.", 15);
-            if (labels["forks"][arch] is JArray paths) Text(info, $"1851–1865 · {paths[0]} or {paths[1]}");
+                Text(info,$"{setup.Nations.Count} playable nations · {type?["name"]} · {(double?)n["pop"]*1000:N0} people · {(double?)n["literacy"]:P0} literacy",13);
+            if (setup.Map.StartsWith("earth",StringComparison.Ordinal))
+                Text(info,"1836 historical scenario with approximate borders, regional groupings and estimated starting industries and laws.",12);
+            WelcomeCopy(info,"ui-ic-flag",(string)n["name"]+(type==null ? "" : " · "+type["name"]),16);
+            if (labels["forks"][arch] is JArray paths)
+                WelcomeCopy(info,"ui-rail-paths",$"Mid-game paths (choose once, 1851–1865)    {paths[0]} or {paths[1]}");
             double? cash = (double?)opening?["treasury"] ?? (double?)n["treasury"];
             double debt = (double?)opening?["debt"] ?? 0;
-            Text(info, $"{setup.States(nation).Count()} states · " +
-                (cash.HasValue ? $"Treasury £{cash:N0}" : "No treasury figure") +
-                (debt > 1 ? $" · Debt £{debt:N0}" : " · No debt"));
-            if (t["states"][0]["rings"] != null) Text(info, "Largest industries · " + string.Join(" · ", setup.Industries(nation)));
+            WelcomeCopy(info,"ui-ic-coin","Starts with "+(cash.HasValue ? $"£{cash:N0} in the treasury" : "no treasury figure")+
+                (debt > 1 ? $", £{debt:N0} of debt" : ", no debt")+$" · {setup.States(nation).Count()} states");
+            if (t["states"][0]["rings"] != null)
+                WelcomeCopy(info,"ui-ic-factory","Largest industries · "+string.Join(" · ",setup.Industries(nation)));
             else if (labels["starts"][arch] is JArray start)
-                Text(info, $"Strengths · {start[0]}\nBottleneck · {start[1]}\nFirst builds · {start[2]}");
-            if (type?["lawLean"] != null) Text(info, "Law preferences · " + type["lawLean"], 16);
+            {
+                WelcomeCopy(info,"ui-ic-check","Strong in    "+start[0],12,12);
+                WelcomeCopy(info,"ui-ic-warning","Bottleneck    "+start[1],12,12);
+                WelcomeCopy(info,"ui-ic-crane","First builds    "+start[2],12,12);
+            }
+            if (type?["lawLean"] != null) WelcomeCopy(info,"ui-rail-laws","Leans to    "+type["lawLean"],12);
         }
 
         async void Begin(ScrollView scroll)

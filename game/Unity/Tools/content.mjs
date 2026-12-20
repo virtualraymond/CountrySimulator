@@ -109,6 +109,25 @@ for (const name of ['settlement.mjs','week.mjs'])
   await copyFile(new URL('./'+name,import.meta.url),join(runtime,name));
 await writeFile(join(runtime,'package.json'), JSON.stringify({type:'module', private:true}));
 await cp(new URL('./views/', import.meta.url),join(runtime,'views'),{recursive:true});
+await (await import('./status-content.mjs')).packageStatus(runtime);
+if (!process.argv.includes('--simulation-only')) {
+  const artRoot=new URL('../../art/',import.meta.url);
+  const index={};
+  const paintings=join(target,'Paintings');
+  await mkdir(paintings,{recursive:true});
+  for(const {id,files} of JSON.parse(await readFile(new URL('manifest.json',artRoot),'utf8')).images) {
+    const sorted=files.slice().sort((a,b)=>a.width-b.width);
+    const small=sorted.find(x=>x.width>=96)??sorted.at(-1);
+    const large=sorted.at(-1);
+    index[id]=[];
+    for(const item of new Set([small,large])) {
+      const path=id+'-'+item.width+'.webp';
+      await copyFile(new URL(item.file,artRoot),join(paintings,path));
+      index[id].push([path,item.width,item.height]);
+    }
+  }
+  await writeFile(join(target,'interface.json'),JSON.stringify(index));
+}
 for (const file of ['screens/gazette','kit/reasons','kit/fmt','kit/html','kit/icons','kit/building-art','kit/goods-svg','kit/vpanel','kit/sort']) {
   await mkdir(join(runtime,'ui',file.split('/')[0]),{recursive:true});
   await copyFile(new URL('../../ui/'+file+'.js',import.meta.url),join(runtime,'ui',file+'.js'));

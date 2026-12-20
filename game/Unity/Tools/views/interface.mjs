@@ -1,6 +1,6 @@
 import { society } from './society-ui.mjs';
 import { transport, recordOverseas } from './transport-ui.mjs';
-import { industry } from './industry-ui.mjs';
+import { industry, recordIndustry } from './industry-ui.mjs';
 import { explain } from '../worker/explain/index.js';
 import { reasonNamer, reasonText } from '../ui/kit/reasons.js';
 import { gazetteOf, rivalWhy } from '../ui/screens/gazette.js';
@@ -9,6 +9,7 @@ import { gazetteOf, rivalWhy } from '../ui/screens/gazette.js';
 const journals = new WeakMap();
 export function recordJournal(sim, reasons) {
   recordOverseas(sim);
+  recordIndustry(sim);
   const rows = journals.get(sim) ?? [];
   for (const row of reasons ?? []) rows.push(row);
   if (rows.length > 4000) rows.splice(0, rows.length - 4000);

@@ -251,7 +251,9 @@ namespace Ledger.Player
                 page.Add(preview);
                 Preview();
             }
-            List();
+            var selectedBuilding = buildings.FirstOrDefault(x => (string)x["id"] == (string)view["selectedBuilding"]);
+            if (selectedBuilding != null) Details(selectedBuilding);
+            else List();
         }
 
         static string Caption(JObject row) => (string)row?["name"] ?? (string)row?["id"];

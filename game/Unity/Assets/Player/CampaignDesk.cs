@@ -58,7 +58,7 @@ namespace Ledger.Player
         }
 
         void Pause() { speed = 0; credit = 0; }
-        void OnDestroy() { CloseAtlas(); session?.Dispose(); session = null; }
+        void OnDestroy() { FlushArt(); CloseAtlas(); session?.Dispose(); session = null; }
 
         async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
         {
@@ -189,7 +189,7 @@ namespace Ledger.Player
             }
         }
 
-        void Desk()
+        void CampaignMenu()
         {
             var panel = Panel();
             var top = Row(panel);
@@ -282,6 +282,15 @@ namespace Ledger.Player
 
         void Refresh()
         {
+            StatusRefresh();
+            UpdateOutline();
+            if (outdated?.panel != null && panelWeek != session.Clock.Next.Week)
+                outdated.style.display = DisplayStyle.Flex;
+            date ??= new Label();
+            balance ??= new Label();
+            population ??= new Label();
+            rate ??= new Label();
+            notices ??= new Button();
             var cursor = session.Clock.Next;
             var calendar = new GameDate(cursor.Week);
             var view = session.View;
@@ -297,6 +306,7 @@ namespace Ledger.Player
             if ((bool?)status?["crisis"] == true) events += "   Banking crisis · Open Events";
             feedback.text = string.Join("\n", new[] { events, WatchWarnings(view), session.Warning, pending, (string)view["result"],
                 session.Ended ? "Campaign ended · " + view["ended"] : "" }.Where(s => !string.IsNullOrEmpty(s)));
+            feedback.style.backgroundColor = string.IsNullOrEmpty(feedback.text) ? Color.clear : (Color)new Color32(25,34,43,235);
         }
 
         void Update()
@@ -354,7 +364,7 @@ namespace Ledger.Player
             Text(panel, "Loading " + name + "…");
             try
             {
-                var view = await Task.Run(() => session.Inspect(name));
+                var view = await Task.Run(() => session.Inspect(name=="marketorders"?"markets":name));
                 if (state != null) view["selectedState"] = state;
                 if (this != null) Render(name, view);
             }
@@ -368,8 +378,9 @@ namespace Ledger.Player
                 session.Issue(cmd);
                 pending = "Orders queued for the next weekly settlement.";
             }
-            if (name == "markets") MarketScreen.Show(page, setup.Tables, view, Issue, Desk);
-            else if (name == "buildings") BuildingScreen.Show(page, setup.Tables, view, Issue, Desk);
+            if (name == "markets") MarketPanel(view);
+            else if (name == "marketorders") MarketScreen.Show(page, setup.Tables, view, Issue, Desk);
+            else if (name == "buildings") BuildingDirectory(view);
             else if (name == "laws") LawsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
@@ -387,6 +398,7 @@ namespace Ledger.Player
                 VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             }
             else BudgetScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            Frame(name);
         }
     }
 }

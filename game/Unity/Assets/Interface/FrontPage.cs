@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Threading.Tasks;
 using Ledger.Simulation;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -11,43 +10,55 @@ namespace Ledger.Player
     {
         void FrontPage()
         {
-            var panel = Panel();
-            panel.style.maxWidth = 820;
-            panel.style.paddingTop = 78;
-            Text(panel,"1836     /     1900",18,true);
-            Text(panel,"Ledger of Nations",47,true);
-            Text(panel,"Choose a nation and guide its economy through industrialisation.",20);
+            var panel = WelcomeFrame(true);
+            WelcomeCopy(panel,"ui-ic-title","Ledger of Nations",26,32);
+            WelcomeCopy(panel,"ui-rail-map","Aurelith, 1836 to 1900: an economy to run, and a Verdict at the end.");
             var bar = Row(panel);
+            bar.style.marginTop = 10;
             var latest = slots.List().OrderByDescending(s => s.SavedAt).FirstOrDefault();
-            Control(bar,"Continue",async () =>
+            string resume = latest == null ? "no save yet" :
+                $"{setup.Tables.Find("nations",latest.Nation)?["name"] ?? latest.Nation}, {latest.Date.Year} · Week {latest.Date.WeekOfYear+1}";
+            var play = WelcomeAction(bar,latest == null ? "ui-ic-lock" : "ui-ic-play","Continue   " + resume,() =>
             {
-                panel.SetEnabled(false);
-                try
-                {
-                    var save = await Task.Run(() => slots.Load(latest.Slot,null));
-                    if (this != null) Restore(save,latest.Map);
-                }
-                catch (Exception error)
-                {
-                    panel.SetEnabled(true);
-                    Text(panel,error.Message);
-                }
-            }).SetEnabled(latest != null);
-            Control(bar,"New game",Draw);
-            Control(bar,"Saved games",()=>Saves(null));
-            Control(bar,"Tutorials",Tutorials);
-            DisplayButton(bar);
-            if (latest == null) Text(panel,"No saved campaign yet.");
-            else Text(panel,$"Latest save    ·    {latest.Nation}    ·    {latest.Date.Year}    ·    Week {latest.Date.WeekOfYear+1}");
-            Text(panel,"The verdict of 1900",23,true);
-            Text(panel,"Raise living standards, keep the treasury solvent and compare your progress with other nations.");
+                if (latest != null) ResumeWelcome(panel,()=>slots.Load(latest.Slot,null),latest.Map);
+            });
+            play.SetEnabled(latest != null);
+            WelcomeAction(bar,"ui-rail-setup","New game",Draw);
+            WelcomeAction(bar,"ui-rail-saves","Saves",()=>Saves(null));
+            if (session != null) WelcomeAction(bar,"ui-rail-map","Back to the game",Desk);
+
+            var body = Row(panel);
+            body.style.alignItems = Align.FlexStart;
+            var tutorial = new VisualElement();
+            body.Add(tutorial);
+            tutorial.style.flexGrow = 1;
+            tutorial.style.minWidth = 410;
+            WelcomeCopy(tutorial,"ui-literacy","Tutorial",16);
+            Text(tutorial,"Union of Cascoren, on the Aurelith map. Your own saves are untouched.",13);
+            for (int i = 0; i < Lessons.Length; i++)
+            {
+                int chapter = i+1;
+                var line = WelcomeLine(tutorial,null);
+                Text(line,chapter + ".",13).style.width = 24;
+                WelcomeAction(line,"ui-literacy",Lessons[i].title,() =>
+                    ResumeWelcome(panel,()=>new SaveEnvelope(System.IO.File.ReadAllText(System.IO.Path.Combine(directory,"ch"+chapter+".json"))),"aurelith",chapter));
+            }
+            var cover = Art(body,"title",544,306);
+            if (cover != null)
+            {
+                cover.style.marginTop = 18;
+                cover.style.maxWidth = Length.Percent(98);
+                cover.scaleMode = ScaleMode.ScaleToFit;
+                WelcomeBorder(cover,2,new Color32(125,97,40,255));
+            }
+            Decorate(page);
         }
 
         static readonly (string title,string goal,string route)[] Lessons = {
             ("Feed your people","Compare grain prices across states. Open Why? for the costs behind a local price and check stocks after settlement.","good"),
             ("Resources and mines","Find an understaffed mine. Review its inputs and workers before expanding capacity.","buildings"),
             ("Supply chains","Trace a shortage from the good to its producing states. Compare incoming supplies with orders.","good"),
-            ("Production methods and professions","Compare the workforce and input costs of two methods before switching production.","buildings"),
+            ("Production Methods and professions","Compare the workforce and input costs of two methods before switching production.","buildings"),
             ("Roads and rails","Find goods turned away by transport. Check rail requirements and order capacity where it can help.","freight"),
             ("Laws and Interest Groups","Compare coalition legitimacy and reform risks. Check which laws the largest groups favour.","interests"),
             ("Trade and tariffs","Find an import and check the effect of a tariff on border costs and treasury income.","trade"),

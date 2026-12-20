@@ -61,6 +61,7 @@ namespace Ledger.Player
                 case "log": case "gazette": Journal(route, view); break;
                 default: throw new ArgumentException(route);
             }
+            Frame(route);
         }
 
         async Task CheckInterface()
@@ -74,9 +75,15 @@ namespace Ledger.Player
                     throw new InvalidDataException("Empty screen " + route);
                 Debug.Log("Ledger interface checked " + route);
             }
+            ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
+            Frame("planner");
+            await Task.Yield();
             var path = Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE");
             if (string.IsNullOrEmpty(path)) return;
-            ShowInterface("state", await Task.Run(() => session.Inspect("ui/state")));
+            string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
+            if(capture=="planner") { }
+            else if(ExtraPages.Contains(capture)) ShowInterface(capture,await Task.Run(()=>session.Inspect("ui/"+capture)));
+            else Render(capture,await Task.Run(()=>session.Inspect(capture)));
             var settings = GetComponent<UIDocument>().panelSettings;
             var target = new RenderTexture(Screen.width,Screen.height,24);
             target.Create();
