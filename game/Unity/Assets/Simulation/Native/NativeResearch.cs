@@ -306,22 +306,50 @@ namespace Ledger.Simulation
             }
             Array.Clear(D("royaltyMonth"),0,nn);
             if (!tables.Has("methods") || !licences.Any(l=>Scalar.Text(l["mode"])=="royalty" && Scalar.Integer(l["until"])>Week)) return;
-            var buildings = new JArray();
-            int b = -1;
-            foreach (var bd in state["buildings"])
+            // One shared cash balance per original building, even across competing licences.
+            var matches=new Dictionary<(int buyer,int tech),List<int>>();
+            foreach(var l in licences)
+                if((string)l["mode"]=="royalty" && Week<(int)l["until"])
+                    matches[((int)l["buyer"],(int)l["tech"])]=new List<int>();
+            var buildings=(JArray)state["buildings"];
+            var ledger=new (double due,double cash)[buildings.Count];
+            int weeks=date.Month%3==2 ? 5 : 4;
+            for(int b=0;b<buildings.Count;b++)
             {
-                b++;
-                int index = Method(Scalar.Text(bd["method"]));
-                if (index < 0 || !(tables["methods"][index]["needs"] is JArray needs)) continue;
-                var ids = new JArray(needs.Select(id=>tables["techs"].IndexOf(Scalar.Text(id))).Where(t=>t>=0));
-                if (ids.Count > 0) buildings.Add(new JArray(b,owners[BuildingMetrics.StateOf(bd)],WeeklyAccount.Read(bd["acct"],WeeklyAccount.Field.Revenue),bd["cash"],ids));
+                var bd=buildings[b];
+                int index=Method(Scalar.Text(bd["method"]));
+                if(index<0 || !(tables["methods"][index]["needs"] is JArray needs))continue;
+                int buyer=owners[BuildingMetrics.StateOf(bd)];
+                bool charged=false;
+                foreach(var id in needs)
+                {
+                    int t=tables["techs"].IndexOf(Scalar.Text(id));
+                    if(t<0 || !matches.TryGetValue((buyer,t),out var rows))continue;
+                    if(rows.Count>0 && rows[rows.Count-1]==b)continue;
+                    rows.Add(b);
+                    if(charged)continue;
+                    ledger[b]=(.01*WeeklyAccount.Read(bd["acct"],WeeklyAccount.Field.Revenue)*weeks,(double)bd["cash"]);
+                    charged=true;
+                }
             }
-            var royalties = Licences.Royalties(new JObject { ["weeks"]=date.Month%3==2 ? 5 : 4,
-                ["week"]=Week, ["licences"]=licences, ["buildings"]=buildings });
-            foreach (var p in royalties["payments"])
+            var payments=new List<(int building,int buyer,int seller,double amount)>();
+            foreach(var l in licences)
             {
-                NativeTrade.PayAcross(w,reasons,scratch,1,Scalar.Integer(p[0]),4,Scalar.Integer(p[2]),Scalar.Real(p[3]));
-                D("royaltyMonth")[Scalar.Integer(p[1])]+=Scalar.Real(p[3]);
+                if((string)l["mode"]!="royalty" || Week>=(int)l["until"])continue;
+                int buyer=(int)l["buyer"];
+                foreach(int b in matches[(buyer,(int)l["tech"])])
+                {
+                    ref var row=ref ledger[b];
+                    double amount=Math.Min(row.due,Math.Max(0,row.cash));
+                    if(!(amount>0))continue;
+                    row.cash-=amount;
+                    payments.Add((b,buyer,(int)l["seller"],amount));
+                }
+            }
+            foreach(var payment in payments)
+            {
+                NativeTrade.PayAcross(w,reasons,scratch,1,payment.building,4,payment.seller,payment.amount);
+                D("royaltyMonth")[payment.buyer]+=payment.amount;
             }
         }
         void Month()
