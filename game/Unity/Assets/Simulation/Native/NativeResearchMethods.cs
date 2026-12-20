@@ -111,7 +111,7 @@ namespace Ledger.Simulation
             return ids;
         }
 
-        void Upgrade(int n,string[] learned)
+        void Upgrade(int n,string[] learned,List<int> indices)
         {
             catalogue ??= Catalogues.GetValue(tables,t=>new Catalogue(t));
             var buildings=(JArray)state["buildings"];
@@ -123,7 +123,7 @@ namespace Ledger.Simulation
                     if (site["retool"] is JObject retool && Scalar.OptionalFlag(site["done"])!=true && Scalar.OptionalFlag(site["abandoned"])!=true)
                         busy.Add(Scalar.Integer(retool["b"]));
                 int count=0;
-                for (int b=0; b<buildings.Count; b++)
+                foreach(int b in indices)
                 {
                     var bd=buildings[b];
                     if (!Eligible(bd) || Scalar.OptionalFlag(bd["bankHeld"])==true || busy.Contains(b)) continue;
@@ -140,7 +140,7 @@ namespace Ledger.Simulation
                 if (count>0) Alert(new JObject { ["kind"]="methods-auto", ["nation"]=Nation(n), ["count"]=count,
                     ["techs"]=new JArray(learned) });
             }
-            for (int b=0; b<buildings.Count; b++)
+            foreach(int b in indices)
             {
                 var bd=buildings[b];
                 if (!Eligible(bd) || Scalar.OptionalFlag(bd["playerMethod"])==true) continue;

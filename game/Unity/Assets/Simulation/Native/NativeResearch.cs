@@ -362,10 +362,24 @@ namespace Ledger.Simulation
             ExperienceAndSources();
             ReviewCosts(credit);
             if (!tables.Has("methods")) return;
+            List<int>[] byNation=null;
             for (int n=0; n<nn; n++)
             {
                 var learned = Enumerable.Range(0,nt).Where(t=>old[n*nt+t]==0 && known[n*nt+t]==1).Select(Tech).ToArray();
-                if (learned.Length>0) Upgrade(n,learned);
+                if(learned.Length==0)continue;
+                if(byNation==null)
+                {
+                    // SwitchNow changes methods and staffing, never ownership or building indices.
+                    byNation=new List<int>[nn];
+                    int index=0;
+                    foreach(var building in state["buildings"])
+                    {
+                        int owner=owners[Scalar.Integer(building["state"])];
+                        if((uint)owner<(uint)nn)(byNation[owner]??=new List<int>()).Add(index);
+                        index++;
+                    }
+                }
+                if(byNation[n]!=null)Upgrade(n,learned,byNation[n]);
             }
         }
     }
