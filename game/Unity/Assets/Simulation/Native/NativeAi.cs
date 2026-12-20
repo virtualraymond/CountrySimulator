@@ -28,7 +28,7 @@ namespace Ledger.Simulation
                 ["target"]=details?["target"], ["amount"]=Finite(details?["amount"]), ["because"]=new JArray(factors),
                 ["passed"]=details?["passed"], ["vis"]=details?["vis"] ?? "public" };
             var dated=new JObject { ["week"]=w.State["week"] };
-            dated.Merge(rec);
+            foreach(var field in rec.Properties()) dated.Add(field.Name,field.Value);
             reasons.Add(dated);
             var recent=(JArray)w.State["ai"]["recent"][n];
             recent.Add(dated);
