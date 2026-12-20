@@ -1,4 +1,5 @@
 import { industryObserver, directoryFacts } from './views/industry-ui.mjs';
+import { contextMenu } from './views/context-menu.mjs';
 import { tutorialView } from './views/tutorial-view.mjs';
 import { hudDetails } from './views/hud-details.mjs';
 import { populationReport } from './views/population.mjs';
@@ -8,7 +9,7 @@ import { institutionPacket, applyGrowth } from './views/institutions.mjs';
 import { methodInputs } from './views/buildings.mjs';
 import { diplomacy, recordMoves } from './views/diplomacy.mjs';
 import { budgetUI, recordBudget } from './views/budget-ui.mjs';
-import { debt } from './views/debt.mjs';
+import { debt, recordBankEvents } from './views/debt.mjs';
 import { workforce, recordWorkforce } from './views/workforce.mjs';
 import { earthActivity } from './worker/snapshot.js';
 import { summariseHouseholds } from './worker/host.js';
@@ -124,6 +125,7 @@ function describe(panel) {
     population:states.map(i=>w.households.pop[i]), treasury:w.nations.treasury[n],
     debt:w.nations.debt?.[n] ?? 0, econ:w.nations.econ[n], result,
     ended:w.progress?.over?.kind, alerts:[]};
+  if (panel?.startsWith('ui/context/')) return Object.assign(v,contextMenu(sim,n,JSON.parse(panel.slice(11))));
   if (panel?.startsWith('ui/tutorial/')) return Object.assign(v,tutorialView(sim,n,panel.slice(12)));
   if (panel?.startsWith('ui/')) return Object.assign(v, interfaceView(sim,n,panel.slice(3),purchases));
   // Include graphics only with completed campaign views. Map reads never
@@ -295,7 +297,7 @@ async function handle(msg) {
     opening = null;
     purchases = summariseHouseholds(sim,scratch?.hh);
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
-    recordJournal(sim,reasons,purchases); recordVerdict(sim,reasons);
+    recordJournal(sim,reasons,purchases); recordBankEvents(sim,reasons); recordVerdict(sim,reasons);
     recordEvents(sim,n,reasons);
     recordMoves(sim,reasons);
     warnings = forecast.next(sim,trends(sim),n);

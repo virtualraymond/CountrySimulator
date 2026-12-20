@@ -1036,7 +1036,7 @@ namespace Ledger.Player
                             Small(line,State(sid),()=>Navigate("state",sid,3)).style.flexGrow=1;
                             var price=Small(line,$"£{(double)local["price"]:N2}  {Vs(local):+0%;-0%;0%}",()=>Navigate("drawer","price:"+sid+":"+Id(good)));
                             price.tooltip="Local price against base. Open the price breakdown.";
-                            price.style.color=Vs(local)>0?new Color32(255,165,109,255):new Color32(128,203,215,255);
+                            price.style.color=(Color)(Vs(local)>0?new Color32(255,165,109,255):new Color32(128,203,215,255));
                             double queued=(double)local["queued"];
                             Cell(line,"Lv "+local["levels"]+(queued>0?" (+"+Qty(queued)+")":""),84,true);
                             if((bool?)local["host"]==true)BuildSeal(line,(string)good["maker"],sid,"Build in "+State(sid),25);
@@ -1100,7 +1100,7 @@ namespace Ledger.Player
                 }
                 var hero=Strip(body);
                 var medallion=Art(hero,"g-"+Id(good),86,86);
-                medallion.style.backgroundColor=new Color32(26,46,42,255);
+                medallion.style.backgroundColor=(Color)new Color32(26,46,42,255);
                 Edge(medallion,Brass,1,43);
                 var card=new VisualElement();
                 card.style.flexGrow=1;

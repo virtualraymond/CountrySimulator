@@ -151,7 +151,7 @@ namespace Ledger.Player
             }
             var row=BarBox(parent,0,30);
             row.style.alignSelf=Align.Stretch;
-            if(hit)row.style.backgroundColor=new Color32(92,43,35,255);
+            if(hit)row.style.backgroundColor=(Color)new Color32(92,43,35,255);
             string note=route=="site"?" · profit a week":route=="good"?" · "+((string)setup.Tables.Find("states",state)?["name"]??state):"";
             string tip=label+note+" · "+value;
             var title=WatchButton(row,label,OpenPin,tip);
