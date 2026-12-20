@@ -18,7 +18,12 @@ while ((line = Console.ReadLine()) != null)
     var reasons = new JArray();
     if ((save.Random.Seed.Length & 1) == 0) Harvest.Run(save,tables,reasons);
     else Harvest.Run(save.State,save.Random,tables,reasons);
-    var restored = new SaveEnvelope(save.Serialize());
+    var native = new NativeWorld(new SaveEnvelope(line));
+    var nativeReasons = new JArray();
+    Harvest.Run(native.State, native.Random, tables, nativeReasons, native);
+    var restored = native.Capture();
+    if (!JToken.DeepEquals(nativeReasons, reasons) || !JToken.DeepEquals(restored.Snapshot(), save.Snapshot()))
+        throw new InvalidDataException("Native harvest diverged for " + save.Random.Seed);
     Console.WriteLine(new JObject {
         ["world"] = restored.State, ["reasons"] = reasons,
         ["streams"] = JObject.FromObject(restored.Random.Capture())

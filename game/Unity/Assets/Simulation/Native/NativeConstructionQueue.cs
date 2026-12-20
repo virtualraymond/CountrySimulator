@@ -1,0 +1,95 @@
+using System;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeConstruction
+    {
+        static bool Public(NativeWorld w,string type)=>type=="construction"||Yes(Row(w,"buildings",type)?["public"]);
+        static bool Infra(NativeWorld w,string type)=>Public(w,type)||type is "port" or "railway" or "wagons" or "wagonyard" or "canal" or "levee" or "school" or "harbour";
+        public static bool ShareAllows(NativeWorld w,int n,string type) {
+            double limit=At(w,w.State["lawFx"]?["stateBuild"],n,1);
+            if(limit>=1||!(w.State["politics"] is JObject)||Infra(w,type))return true;
+            if((int?)w.State["setup"]?["player"]==n&&At(w,w.State["ai"]?["autoBuild"],n)>0)return true;
+            double all=0,state=0;
+            bool priv=At(w,w.State["invest"]?["unfunded"],n)>0;
+            foreach(var a in w.State["sites"]){
+                if(!Live(a)||(int)a["owner"]!=n)continue;
+                double c=(double?)a["cost"]??0;
+                all+=c;
+                if((int?)a["ownerType"]==4&&(string)a["purpose"]=="state"){
+                    if(!Infra(w,(string)a["type"]))state+=c;
+                }else priv=true;
+            }
+            return !priv||state<limit*all-1e-9||NativePublicServices.GovernmentGap(w,n)>1e-9;
+        }
+        static JObject OrderReason(NativeWorld w,int n,JObject q,string act) => new JObject{
+            ["kind"]="invest",["actor"]=new JObject{["type"]="nation",["id"]=w.Data["nations"]["rows"][n]["id"]},
+            ["act"]=act,["target"]=new JObject{["type"]="building",["id"]=q["type"]},
+            ["where"]=new JObject{["state"]=q["state"]},["amount"]=q["size"]
+        };
+        public static int StartOrder(NativeWorld w,JArray reasons,JObject scratch,int n,JObject q,double size) {
+            int count=Math.Max(1,(int)Math.Floor(size+.5)),first=-1;
+            double each=(int?)q["leg"]>=0?size/count:1,total=0;
+            for(int j=0;j<count;j++){
+                double cost=NativeInvestment.ProjectCost(w,(string)q["type"],(int)q["state"],each);
+                var spec=new JObject{["state"]=q["state"],["type"]=q["type"],["owner"]=n,["ownerType"]=4,["purpose"]="state",
+                    ["size"]=each,["cost"]=cost,["priority"]=Yes(q["priority"]),["leg"]=q["leg"],["end"]=q["end"]};
+                int i=StartSite(w,reasons,scratch,spec);
+                if(Yes(q["front"]))w.State["sites"][i]["front"]=q["front"];
+                if(first<0)first=i;
+                total+=cost;
+            }
+            w.Column<int>(w.State["fiscal"]["stateStarted"])[n]++;
+            var r=OrderReason(w,n,q,"state_build");
+            r["site"]=first;r["because"]=new JArray(new JObject{["factor"]="cost",["value"]=total});
+            Emit(w,reasons,r);
+            return first;
+        }
+        public static void StartQueued(NativeWorld w,JArray reasons,JObject scratch,int n,bool frontOnly=false) {
+            var f=EnsureState(w);
+            var queue=(JArray)f["queue"];
+            for(int i=0;i<queue.Count;){
+                var q=(JObject)queue[i];
+                if((int)q["nation"]!=n||(frontOnly&&!Yes(q["front"]))){i++;continue;}
+                string type=(string)q["type"];
+                int s=(int)q["state"];
+                bool ai=(int?)q["ai"]==1,rail=(int?)q["leg"]>=0;
+                void Drop(string factor=null){
+                    queue.RemoveAt(i);
+                    var reason=OrderReason(w,n,q,"state_build_dropped");
+                    if(factor!=null)reason["because"]=new JArray(new JObject{["factor"]=factor,["value"]=1});
+                    Emit(w,reasons,reason);
+                }
+                if(Host(w,s)!=n){Drop();continue;}
+                if(!ShareAllows(w,n,type)||(!ai&&!rail&&LimitRoom(w,s,type)+1e-9<1&&PrivateLevels(w,s,type)>0)){i++;continue;}
+                if(!BuildingOpen(w,n,type)){Drop();continue;}
+                if(At(w,f["forced"],n)!=0||At(w,f["worksPaused"],n)==1||
+                    (At(w,f["worksAutoPause"],n)!=0&&At(w,w.State["nations"]["treasury"],n)<=0)){i++;continue;}
+                if(ai&&w.State["invest"] is JObject){
+                    var check=NativeInvestment.QueuedCheck(w,reasons,scratch,n,q);
+                    if(Yes(check["wait"])){i++;continue;}
+                    if((string)check["drop"]!=null){Drop((string)check["drop"]);continue;}
+                    q["size"]=check["size"];
+                }
+                if(!ai&&!rail){
+                    double fit=Math.Floor(LimitRoom(w,s,type)+1e-9);
+                    if(fit<1){Drop("no_room");continue;}
+                    if(fit<(double)q["size"])q["size"]=fit;
+                }
+                double size=(double)q["size"];
+                if(rail){
+                    var t=NativeData.Tables(w.Data);
+                    size*=LegSize(w,t,new RouteUnits(t),(int)q["leg"]);
+                }
+                queue.RemoveAt(i);
+                if(size>0)StartOrder(w,reasons,scratch,n,q,size);
+            }
+        }
+        public static void StartFront(NativeWorld w,JArray reasons,JObject scratch) => Drain(w,reasons,scratch,true);
+        static void Drain(NativeWorld w,JArray reasons,JObject scratch,bool front){
+            if(w.State["fiscal"]?["queue"] is JArray queue && queue.Count>0)
+                for(int n=0;n<(int)w.State["dims"]["nNations"];n++)StartQueued(w,reasons,scratch,n,front);
+        }
+    }
+}

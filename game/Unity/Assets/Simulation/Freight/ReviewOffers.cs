@@ -25,27 +25,16 @@ namespace Ledger.Simulation
 
         public static JObject Run(JObject packet, GameTables tables)
         {
-            var graph = Graphs.GetValue(tables, t => new RouteUnits(t));
             var raw = (JObject)packet["book"];
             var book = RouteCosts.Book.FromPacket(tables, raw);
-            var costs = new RouteCosts(tables, graph, book);
-            var buffer = new RouteUnits.Steps();
-            var overrides = packet["overrides"] as JArray;
-            var exceptions = raw["exceptions"] as JArray;
-            int keep = (int)packet["keep"], goods = tables["goods"].Count;
             byte[] Column(string key) => Convert.FromBase64String((string)packet[key]);
             var ports = Column("ports");
-            var sell = Column("sell");
             var open = Column("open");
+            var sell = Column("sell");
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
             bool Available(int leg, int m) => m == RouteUnits.Sea ||
                 (m == RouteUnits.Coast ? ports[leg] != 0 : (open[leg] & (1 << m)) != 0);
-
-            // Land closures are already reflected in the mode availability masks.
-            bool Blocked(int src, int dst, int g) =>
-                Tariffs.BlockedBy(tables, overrides, exceptions, null,
-                    book.Nation[src], book.Nation[dst], src, g, null) != null;
-            RouteCosts.Breakdown Quote(int src, int dst, Path path) =>
-                costs.Quote(book.Nation[dst], src, dst, path, graph.StepUnitsNow(path, book.Steam, book.Free, buffer));
 
             using var reader = new BinaryReader(new MemoryStream(Column("data"), false));
             int Read() => reader.ReadInt16();
@@ -71,6 +60,28 @@ namespace Ledger.Simulation
                 if (valid) incumbents[(g, dst, src)] = path;
             }
 
+            Select(tables, book, packet["overrides"] as JArray, raw["exceptions"] as JArray,
+                (int)packet["keep"], sell, Available, incumbents, reader, false,
+                (src, dst, path, price) => Write(writer, new Offer { Src = src, Dst = dst, Path = path, Price = price }));
+            return new JObject { ["data"] = Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length) };
+        }
+
+        internal static void Select(GameTables tables, RouteCosts.Book book, JArray overrides, JArray exceptions,
+            int keep, byte[] sell, Func<int, int, bool> Available, Dictionary<(int, int, int), Path> incumbents,
+            BinaryReader reader, bool fullWidth, Action<int, int, Path, RouteCosts.Breakdown> winner)
+        {
+            var graph = Graphs.GetValue(tables, t => new RouteUnits(t));
+            var costs = new RouteCosts(tables, graph, book);
+            var buffer = new RouteUnits.Steps();
+            int goods = tables["goods"].Count;
+            int Read() => fullWidth ? reader.ReadInt32() : reader.ReadInt16();
+            // Land closures are already reflected in the mode availability masks.
+            bool Blocked(int src, int dst, int g) =>
+                Tariffs.BlockedBy(tables, overrides, exceptions, null,
+                    book.Nation[src], book.Nation[dst], src, g, null) != null;
+            RouteCosts.Breakdown Quote(int src, int dst, Path path) =>
+                costs.Quote(book.Nation[dst], src, dst, path, graph.StepUnitsNow(path, book.Steam, book.Free, buffer));
+
             var best = new SortedDictionary<int, List<Offer>>();
             var scratch = new Dictionary<int, Path>();
             while (reader.BaseStream.Position < reader.BaseStream.Length)
@@ -79,7 +90,7 @@ namespace Ledger.Simulation
                 long start = reader.BaseStream.Position;
                 if (sell[src * goods + g] == 0 || Blocked(src, dst, g))
                 {
-                    reader.BaseStream.Position += 6 * len;
+                    reader.BaseStream.Position += (fullWidth ? 12 : 6) * len;
                     continue;
                 }
                 // Each sea edge expands to loading, sailing and unloading.
@@ -132,10 +143,8 @@ namespace Ledger.Simulation
                 top.Insert(at, new Offer { Src = src, Dst = dst, Path = route, Price = c });
                 scratch.Remove(count);
             }
-            using var stream = new MemoryStream();
-            using var writer = new BinaryWriter(stream);
-            foreach (var group in best.Values) foreach (var offer in group) Write(writer, offer);
-            return new JObject { ["data"] = Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length) };
+            foreach (var group in best.Values) foreach (var offer in group)
+                winner(offer.Src, offer.Dst, offer.Path, offer.Price);
         }
 
         static void Write(BinaryWriter w, Offer offer)
