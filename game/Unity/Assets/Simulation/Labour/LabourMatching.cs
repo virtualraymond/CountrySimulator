@@ -183,17 +183,46 @@ namespace Ledger.Simulation
             target.Plant.From=prior>0 ? Math.Min(prior,wage) : wage;
         }
 
-        List<Line>[] requests,incumbents;
-        internal void MatchState(Region s,BinaryWriter output=null)
+        // A plant belongs to one region. Only the scratch lists and totals
+        // need separate storage for each worker. Transfers remain ordered.
+        sealed class Scratch
         {
-            var demand=new double[count];var free=new double[count];var unmet=new double[count];
-            var from=new double[count*count];var plotOut=new double[count];
-            if (requests==null)
+            internal readonly List<Line>[] Requests,Incumbents;
+            internal readonly double[] Demand,Unmet,Pool;
+            internal Scratch(int count)
             {
-                requests=new List<Line>[count]; incumbents=new List<Line>[count];
-                for(int p=0;p<count;p++){requests[p]=new List<Line>(); incumbents[p]=new List<Line>();}
+                Demand=new double[count];Unmet=new double[count];Pool=new double[count];
+                Requests=new List<Line>[count];Incumbents=new List<Line>[count];
+                for(int p=0;p<count;p++){Requests[p]=new List<Line>();Incumbents[p]=new List<Line>();}
             }
-            else for(int p=0;p<count;p++){requests[p].Clear(); incumbents[p].Clear();}
+        }
+
+        Scratch serial;
+        internal void MatchState(Region s,BinaryWriter output=null) =>
+            MatchState(s,output,serial??=new Scratch(count));
+
+        internal void MatchRegions()
+        {
+            int workers=Math.Max(1,Math.Min(6,Environment.ProcessorCount/2));
+            if(states.Length<128 || workers==1)
+            {
+                foreach(var region in states)MatchState(region);
+                return;
+            }
+            System.Threading.Tasks.Parallel.For(0,workers,worker=>
+            {
+                var scratch=new Scratch(count);
+                for(int i=worker;i<states.Length;i+=workers)MatchState(states[i],null,scratch);
+            });
+        }
+
+        void MatchState(Region s,BinaryWriter output,Scratch scratch)
+        {
+            var demand=scratch.Demand;var free=new double[count];var unmet=scratch.Unmet;
+            var from=new double[count*count];var plotOut=new double[count];
+            var requests=scratch.Requests;var incumbents=scratch.Incumbents;
+            Array.Clear(demand,0,count);
+            for(int p=0;p<count;p++){requests[p].Clear(); incumbents[p].Clear();}
             foreach (var line in s.Lines)
             {
                 demand[line.P]+=line.Staff;
@@ -223,7 +252,7 @@ namespace Ledger.Simulation
             if(skilled) for(int p=0;p<count;p++)
             {
                 if(!requests[p].Exists(x=>x.Open>Eps)) continue;
-                var pool=new double[count];
+                var pool=scratch.Pool; Array.Clear(pool,0,count);
                 double available=0;
                 for(int q=0;q<count;q++) if(working[q] && free[q]>Eps)
                 {

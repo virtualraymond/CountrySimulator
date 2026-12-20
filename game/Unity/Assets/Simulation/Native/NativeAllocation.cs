@@ -42,6 +42,14 @@ namespace Ledger.Simulation
             if(n?.Length==heads.Length*3) adults=n;
             else ages=Stock(h["startAges"]);
         }
+        void SaveOwners(double[] owners)
+        {
+            if(!(scratch["lab"] is JObject))
+                scratch["lab"]=w.LiveAccounts ? new JObject() : new JObject {["svcPaid"]=new JArray(new double[S*P])};
+            if(w.LiveAccounts)scratch["lab"]["coOwn"]=w.AddColumn(owners);
+            else scratch["lab"]["coOwn"]=new JArray(owners);
+        }
+
         double Workers(int g,int p)
         {
             int a=3*g;
@@ -273,15 +281,25 @@ namespace Ledger.Simulation
             var quota=w.Column<byte>(l["quotaHit"]);
             var from=Stock(l["from"]); Array.Clear(from,0,from.Length);
             var plotOut=Stock(l["plotOut"]);
-            foreach(var region in solver.states) solver.MatchState(region);
+            solver.MatchRegions();
             foreach(var plant in solver.buildings) solver.Report(plant);
             for(int s=0;s<S;s++)
             {
                 var region=solver.states[s];
-                NativeWorld.Put(emp["crewNeed"],s,region.Crew);
-                NativeWorld.Put(emp["crewGot"],s,lab[s]=region.CrewGot);
+                lab[s]=region.CrewGot;
+                if(plan?.CrewNeed!=null)
+                {
+                    plan.CrewNeed[s]=region.Crew;plan.CrewGot[s]=region.CrewGot;
+                    plan.ServantNeed[s]=region.Servants;plan.ServantGot[s]=region.ServiceGot;
+                }
+                else
+                {
+                    NativeWorld.Put(emp["crewNeed"],s,region.Crew);
+                    NativeWorld.Put(emp["crewGot"],s,lab[s]);
+                    NativeWorld.Put(emp["svNeed"],s,region.Servants);
+                    NativeWorld.Put(emp["svGot"],s,region.ServiceGot);
+                }
                 peas[s]=region.CrewPeas; fill[s]=region.Crew>0 ? (lab[s]+peas[s])/region.Crew : 1;
-                NativeWorld.Put(emp["svNeed"],s,region.Servants); NativeWorld.Put(emp["svGot"],s,region.ServiceGot);
                 quota[s]=(byte)(region.Limited?1:0);
                 for(int p=0;p<P;p++)
                 {
@@ -344,8 +362,7 @@ namespace Ledger.Simulation
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
                 for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co)owners[Scalar.Integer(b["state"])]+=Employment.At(staff,j);
             }
-            if(!(scratch["lab"] is JObject))scratch["lab"]=new JObject {["svcPaid"]=new JArray(new double[S*P])};
-            scratch["lab"]["coOwn"]=new JArray(owners);
+            SaveOwners(owners);
             void Apply(LabourPlots.Effect code,int i,double value)
             {
                 switch(code)
@@ -458,8 +475,7 @@ namespace Ledger.Simulation
                 NativeWorld.Put(b,"staffFill",fill);
                 if((fill<LabourGroups.HireNote)!=(prev<LabourGroups.HireNote))notes[i]=worst+1;
             }
-            if(!(scratch["lab"] is JObject))scratch["lab"]=new JObject {["svcPaid"]=new JArray(new double[S*P])};
-            scratch["lab"]["coOwn"]=new JArray(owners);
+            SaveOwners(owners);
             double[] StateValues(string key)
             {
                 var column=new double[S];
@@ -468,8 +484,8 @@ namespace Ledger.Simulation
                 return column;
             }
             LabourGroups.Finish(S,P,ha,Scalar.Integer(lp["sv"]),co,openings,occupied,vacant,
-                StateValues("crewNeed"),StateValues("crewGot"),Stock(l["crewPeas"])??new double[S],
-                StateValues("svNeed"),StateValues("svGot"),workers,owners,plots,capacity);
+                plan?.CrewNeed??StateValues("crewNeed"),plan?.CrewGot??StateValues("crewGot"),Stock(l["crewPeas"])??new double[S],
+                plan?.ServantNeed??StateValues("svNeed"),plan?.ServantGot??StateValues("svGot"),workers,owners,plots,capacity);
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];
@@ -538,8 +554,8 @@ namespace Ledger.Simulation
                 int start=s*P,offset=start*P;
                 var demand=new double[P];var free=new double[P];var shortfall=new double[P];
                 foreach(var x in byState[s])demand[x.p]+=Employment.At(x.b["emp"],x.slot);
-                if(ha>=0)demand[ha]+=D(emp["crewGot"][s]);
-                if(sv>=0)demand[sv]+=D(emp["svGot"][s]);
+                if(ha>=0)demand[ha]+=plan?.CrewGot?[s]??D(emp["crewGot"][s]);
+                if(sv>=0)demand[sv]+=plan?.ServantGot?[s]??D(emp["svGot"][s]);
                 for(int p=0;p<P;p++)
                 {
                     double workers=wp[p]!=0||p==co?NativeLabour.Workers(w,s,p):0;
@@ -565,8 +581,16 @@ namespace Ledger.Simulation
                         double before=Employment.At(x.b["emp"],x.slot),cut=before*(1-k);
                         Employment.Put(x.b["emp"],x.slot,before-cut);BuildingMetrics.Add(x.b,BuildingMetrics.Field.Quit,cut);
                     }
-                    if(p==ha)NativeWorld.Put(emp["crewGot"],s,D(emp["crewGot"][s])*k);
-                    if(p==sv)NativeWorld.Put(emp["svGot"],s,D(emp["svGot"][s])*k);
+                    if(p==ha)
+                    {
+                        if(plan?.CrewGot!=null)plan.CrewGot[s]*=k;
+                        else NativeWorld.Put(emp["crewGot"],s,D(emp["crewGot"][s])*k);
+                    }
+                    if(p==sv)
+                    {
+                        if(plan?.ServantGot!=null)plan.ServantGot[s]*=k;
+                        else NativeWorld.Put(emp["svGot"],s,D(emp["svGot"][s])*k);
+                    }
                 }
                 double jobless=0,onPlot=0;
                 for(int p=0;p<P;p++)

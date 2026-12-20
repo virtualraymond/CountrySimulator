@@ -209,7 +209,7 @@ namespace Ledger.Simulation
             internal readonly double[][] Full, Need, Request, Got, Cut;
             internal readonly JobLine[][] Lines;
             internal readonly Recipe[] Methods;
-            internal double[] Jobs;
+            internal double[] Jobs,CrewNeed,CrewGot,ServantNeed,ServantGot;
             internal Staffing(int buildings)
             {
                 Lines=new JobLine[buildings][];
@@ -224,6 +224,11 @@ namespace Ledger.Simulation
                 if(Jobs!=null)
                 {
                     emp["J"]=new JArray(Jobs);
+                    emp["crewNeed"]=new JArray(CrewNeed);
+                    emp["crewGot"]=new JArray(CrewGot);
+                    emp["svNeed"]=new JArray(ServantNeed);
+                    emp["svGot"]=new JArray(ServantGot);
+                    CrewNeed=CrewGot=ServantNeed=ServantGot=null;
                     emp["lay"]=Zero(Full.Length);
                     Jobs=null;
                 }
@@ -249,9 +254,14 @@ namespace Ledger.Simulation
             int groupCount=w.Column(w.State["households"]["cash"]).Length;
             var e=new JObject {["nB"]=bld.Count};
             if(!typedJobs){e["lay"]=Zero(bld.Count);e["J"]=Zero(groupCount);}
-            foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
             var plan=new Staffing(bld.Count);
-            if(typedJobs)plan.Jobs=new double[groupCount];
+            if(typedJobs)
+            {
+                plan.Jobs=new double[groupCount];
+                plan.CrewNeed=new double[ns];plan.CrewGot=new double[ns];
+                plan.ServantNeed=new double[ns];plan.ServantGot=new double[ns];
+            }
+            else foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
             e.AddAnnotation(plan);
             for(int i=0;i<bld.Count;i++)
             {

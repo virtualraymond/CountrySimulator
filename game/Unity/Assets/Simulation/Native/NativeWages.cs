@@ -78,10 +78,24 @@ namespace Ledger.Simulation
 
             var svc = w.Column<double>(h["svcHired"]);
             Array.Clear(svc, 0, svc.Length);
-            if (!(scratch["lab"] is JObject lab) || !(lab["svcPaid"] is JArray old) || old.Count != cash.Length)
-                scratch["lab"] = new JObject { ["coOwn"] = new JArray(new double[states]) };
-            var paid = new JArray(new double[cash.Length]);
-            scratch["lab"]["svcPaid"] = paid;
+            // Both household budget passes consume the same service payments.
+            // Keep the standalone stage's JSON output for fixtures.
+            double[] servicePay=null;
+            JArray paid=null;
+            if(w.LiveAccounts)
+            {
+                if(!(scratch["lab"] is JObject))
+                    scratch["lab"]=new JObject { ["coOwn"]=w.AddColumn(new double[states]) };
+                servicePay=new double[cash.Length];
+                scratch["lab"]["svcPaid"]=w.AddColumn(servicePay);
+            }
+            else
+            {
+                if (!(scratch["lab"] is JObject lab) || !(lab["svcPaid"] is JArray old) || old.Count != cash.Length)
+                    scratch["lab"] = new JObject { ["coOwn"] = new JArray(new double[states]) };
+                paid=new JArray(new double[cash.Length]);
+                scratch["lab"]["svcPaid"]=paid;
+            }
             int sv = Array.IndexOf(l["profIds"].ToObject<string[]>(), "servants");
             if (sv < 0) return;
             var want = w.Column<double>(h["svcWant"]);
@@ -91,7 +105,7 @@ namespace Ledger.Simulation
             for (int s = 0; s < states; s++)
             {
                 int g = s * n + sv;
-                double need = Scalar.Real(emp["svNeed"][s]), fill = need > 0 ? Scalar.Real(emp["svGot"][s]) / need : 1;
+                double need = plan?.ServantNeed?[s]??Scalar.Real(emp["svNeed"][s]), fill = need > 0 ? (plan?.ServantGot?[s]??Scalar.Real(emp["svGot"][s])) / need : 1;
                 for (int ge = s * n; ge < (s + 1) * n; ge++)
                 {
                     if (!(want[ge] > 0)) continue;
@@ -110,7 +124,7 @@ namespace Ledger.Simulation
                     double amount = workers * wage[g];
                     NativeMoney.Pay(w, NativeMoney.Households, ge, NativeMoney.Households, g, amount);
                     income[g] += amount;
-                    NativeWorld.Put(paid, ge, amount);
+                    if(servicePay!=null)servicePay[ge]=amount;else NativeWorld.Put(paid,ge,amount);
                     NativeMoney.NoteIncome(w, 0, s, amount);
                 }
             }
@@ -175,7 +189,7 @@ namespace Ledger.Simulation
             for (int s = 0; s < wage.Length / n; s++)
             {
                 int g = s * n + sv;
-                double old = wage[g], need = Scalar.Real(emp["svNeed"][s]), workers = NativeLabour.Workers(w, s, sv);
+                double old = wage[g], need = plan?.ServantNeed?[s]??Scalar.Real(emp["svNeed"][s]), workers = NativeLabour.Workers(w, s, sv);
                 double target = LabourWages.TargetWage(old, need, workers);
                 double value = target > old ? old + .25 * (target - old) : target;
                 if (cap >= 0 && wage[s * n + cap] > 0) value = Math.Min(value, Math.Max(1.5 * wage[s * n + cap], old));
