@@ -12,7 +12,7 @@ namespace Ledger.Player
     {
         internal static Texture MethodPainting(string id)=>Painting("pm-"+id);
 
-        internal VisualElement SitePanel(ScrollView page,JObject[] buildings,JObject b,string title,string sid,string state,Action<string,object> send)
+        internal VisualElement SitePanel(ScrollView page,JObject[] buildings,JObject b,string title,string sid,string state,Func<string,object,bool> send)
         {
             string id=(string)b["id"],type=(string)b["type"];
             var t=setup.Tables;
@@ -204,6 +204,28 @@ namespace Ledger.Player
                     string good=((string)x["good"]).Replace("service:","");
                     return $"{Name(t.Find("goods",good)!=null?"goods":"services",good)} {(double)x["qty"]/divisor:N1}";
                 }));
+                string Icon(JToken card)
+                {
+                    string method=(string)card["id"];
+                    if(Painting("pm-"+method)!=null)return "pm-"+method;
+                    if((string)card["group"]=="technique")
+                    {
+                        foreach(var flow in card["outputs"].Concat(card["inputs"]))
+                            if(Painting("g-"+flow["good"])!=null)return "g-"+flow["good"];
+                        return "ui-ic-gear-run";
+                    }
+                    string special=method.Split('.').Last() switch
+                    {
+                        "hand" or "muscle"=>"unrest","horse"=>"wagon","water"=>"river",_=>null
+                    };
+                    if(special!=null && Painting("ui-ic-"+special)!=null)return "ui-ic-"+special;
+                    var step=t.Find("methodsteps",method);
+                    foreach(var source in new[]{(step?["delta"] as JObject)?["inputs"],step?["equipment"]})
+                        if(source is JArray flows)
+                            foreach(var flow in flows)
+                                if(Painting("g-"+flow["good"])!=null)return "g-"+flow["good"];
+                    return (string)card["group"] switch {"power"=>"ui-ic-gear-run","labour"=>"ui-ic-worker",_=>"ui-ic-crate"};
+                }
                 string ForecastTip(JToken card)
                 {
                     var jobs=card["staff"] as JObject;
@@ -233,7 +255,7 @@ namespace Ledger.Player
                             choices.Add(frame);
                             string tip=ForecastTip(card);
                             var line=Strip(frame);
-                            Art(line,"pm-"+card["id"],31,31);
+                            Art(line,Icon(card),31,31);
                             var pin=Link(line,(string)card["name"],()=>{});
                             pin.tooltip=tip;
                             var delta=(double)card["profit"]-current;
@@ -278,7 +300,7 @@ namespace Ledger.Player
                     tile.style.alignItems=Align.Center;
                     tile.style.backgroundColor=(Color)new Color32(70,57,41,255);
                     Edge(tile,new Color32(126,108,77,255));
-                    Art(tile,"pm-"+now["id"],39,39);
+                    Art(tile,Icon(now),39,39);
                     tile.tooltip=group["label"]+" · "+ForecastTip(now);
                     int count=group["cards"].Count(c=>(bool?)c["open"]==true&&(bool?)c["current"]!=true
                         &&c["needs"].Any()&&((int?)c["step"]??0)>((int?)now["step"]??0));
@@ -297,7 +319,13 @@ namespace Ledger.Player
             else plates.style.display=DisplayStyle.None;
             var balance=Strip(info);
             Caption(balance,"Process",true);
-            Link(balance,$"Weekly balance £{((double?)a?["profit"]??0):N2}",()=>Navigate("drawer","bprofit:"+id));
+            double operating=revenue-inputs-wages;
+            double profit=(double?)a?["profit"]??operating;
+            double fees=profit-operating;
+            Link(balance,$"Weekly balance {profit:+£#,0.00;-£#,0.00;£0.00}",()=>Navigate("drawer","bprofit:"+id))
+                .tooltip=$"Revenue £{revenue:N2} − inputs £{inputs:N2} − wages £{wages:N2}"
+                    +(Math.Abs(fees)<.005?"":fees>0?$" + subsidy £{fees:N2}":$" − licence fee £{-fees:N2}");
+            if(Math.Abs(fees)>=.005)Caption(info,fees>0?$"Subsidy +£{fees:N2}":$"Licence fee −£{-fees:N2}");
             Caption(info,$"Revenue £{revenue:N2} · Inputs £{inputs:N2} · Wages £{wages:N2}");
             if(record["trade"] is not JObject && record["process"] is JObject process)
             {
@@ -311,6 +339,7 @@ namespace Ledger.Player
                     column.style.minWidth=0;
                     flow.Add(column);
                     Caption(column,side=="inputs"?"Inputs per week":"Outputs per week",true);
+                    if(side=="inputs"&&!process[side].Any())Caption(column,"No inputs · labour and land");
                     foreach(var item in process[side])
                     {
                         var row=Strip(column);
@@ -319,7 +348,13 @@ namespace Ledger.Player
                         if(t.Find("goods",key)!=null)
                             Link(row,Name("goods",key),()=>Navigate("good",key+"|"+sid)).tooltip=$"Local price £{(double?)item["price"]:N2}";
                         else Caption(row,Name("services",key));
-                        Caption(row,$"{(double?)item["qty"]:N1}\n£{(double?)item["value"]:N1}");
+                        var amount=Caption(row,$"{(double?)item["qty"]:N1}\n£{(double?)item["value"]:N2}");
+                        if(t.Find("goods",key)!=null)
+                        {
+                            amount.tooltip=$"Local price £{(double?)item["price"]:N2} · Click for the price breakdown";
+                            amount.pickingMode=PickingMode.Position;
+                            amount.RegisterCallback<ClickEvent>(_=>Navigate("drawer","price:"+sid+":"+key));
+                        }
                     }
                 }
                 Link(Strip(info),$"Throughput {(double?)process["throughput"]:P1} · Explain output",()=>Navigate("drawer","buse:"+id));
@@ -527,7 +562,12 @@ namespace Ledger.Player
             if((bool?)nudges?["subsidy"]?["eligible"]==true)
             {
                 bool on=(bool)nudges["subsidy"]["on"];
-                var subsidy=Link(actions,on?"Stop subsidy":"Subsidise",()=>send("nudge",new {kind="subsidy",building=id,on=!on,buildingName=title}));
+                var subsidy=Link(actions,on?"Stop subsidy":"Subsidise",()=>{});
+                subsidy.clicked+=()=>{
+                    if(!send("nudge",new {kind="subsidy",building=id,on=!on,buildingName=title}))return;
+                    subsidy.text=on?"Stopping · pending":"Subsidy · pending";
+                    subsidy.SetEnabled(false);
+                };
                 subsidy.tooltip=$"The treasury covers weekly losses. Paid £{(double?)nudges["subsidy"]["paid"]:N2} last week.";
             }
             if((bool?)nudges?["private"]==true)
@@ -759,12 +799,12 @@ namespace Ledger.Player
                     Text(page, Summary(b));
                 }
                 var feedback = Text(page, "", 16, true);
-                void Send(string kind, object args)
+                bool Send(string kind, object args)
                 {
                     feedback.text = "Order submitted. Check the next settlement for results.";
                     page.scrollOffset = Vector2.zero;
-                    try{issue(JObject.FromObject(new { kind, nation, args }));}
-                    catch(Exception error){feedback.text="Order failed. "+error.Message;}
+                    try{issue(JObject.FromObject(new { kind, nation, args }));return true;}
+                    catch(Exception error){feedback.text="Order failed. "+error.Message;return false;}
                 }
 
                 var sheet=desktop?.SitePanel(page,buildings,b,Name(b),(string)state["id"],Caption(state),Send)??page;
