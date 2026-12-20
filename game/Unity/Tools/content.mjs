@@ -161,6 +161,8 @@ for (const file of [
 await (await import('./context-content.mjs')).packageContext(runtime);
 // Only the alert reader belongs in the player. The browser bar and its DOM
 // dependencies would pull in the complete web screen registry.
+const drawerSource=await readFile(new URL('../../ui/screens/drawer.js',import.meta.url),'utf8');
+await writeFile(join(runtime,'ui/screens/drawer-labels.js'),readerPart(drawerSource,'const LINK_KIND','export function sayAlerts'));
 const alertSource=await readFile(new URL('../../ui/screens/alerts.js',import.meta.url),'utf8');
 const situations=await readFile(new URL('../../ui/screens/situation.js',import.meta.url),'utf8');
 const acts=await readFile(new URL('../../ui/kit/acts.js',import.meta.url),'utf8');

@@ -414,7 +414,7 @@ namespace Ledger.Player
                         var harvest=BarBox(table,422,74);
                         harvest.style.marginTop=4;harvest.style.marginBottom=3;
                         harvest.style.overflow=Overflow.Hidden;
-                        harvest.style.backgroundColor=new Color32(36,37,31,255);
+                        harvest.style.backgroundColor=(Color)new Color32(36,37,31,255);
                         var field=Art(harvest,BuildingPaintingKey("farm"),132,74);
                         field.scaleMode=ScaleMode.ScaleAndCrop;
                         field.style.opacity=.78f;
