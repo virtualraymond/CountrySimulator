@@ -114,9 +114,7 @@ namespace Ledger.Simulation
                 choices=new NativeDiplomacy(w,reasons,scratch).ResolveCard(card,choice);
             else if(id=="BLOC_INVITE" || id=="BLOC_ASK" || id=="BLOC_IMPOSE")
             {
-                if(id=="BLOC_IMPOSE")
-                    stale=!(w.State["diplo"]?["impose"] as JArray ?? new JArray())
-                        .Any(x=>(int)x["target"]==(int)card["nation"] && (string)x["stage"]=="ask");
+                stale=NativeBlocs.Stale(w,card);
                 choices=stale?new JArray():NativeBlocs.Choices(w,card);
                 if(!stale && choice!=null) NativeBlocs.ApplyCard(w,reasons,scratch,card,choice);
             }

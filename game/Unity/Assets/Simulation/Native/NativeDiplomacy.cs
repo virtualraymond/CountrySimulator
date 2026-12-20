@@ -24,15 +24,7 @@ namespace Ledger.Simulation
             if(state["trade"]?["book"]?["year"] is JObject y) year=w.Column<double>(y);
         }
 
-        static GameTables Tables(NativeWorld w)
-        {
-            var tables=w.Data.Annotation<GameTables>();
-            if(tables!=null) return tables;
-            var json=w.Data.ToString(Newtonsoft.Json.Formatting.None);
-            tables=new GameTables(json,GameTables.HashText(json));
-            w.Data.AddAnnotation(tables);
-            return tables;
-        }
+        static GameTables Tables(NativeWorld w) => NativeData.Tables(w.Data);
 
         double Read(JToken marker,int i,double fallback=0) => marker is JObject ?
             Convert.ToDouble(w.Column(marker).GetValue(i)) : marker is JArray a ? (double)a[i] : fallback;
