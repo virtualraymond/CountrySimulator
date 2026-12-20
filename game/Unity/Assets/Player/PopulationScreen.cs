@@ -181,7 +181,17 @@ namespace Ledger.Player
             ReportCopy(line,heading,14,true);
             return line;
         }
-        async void FoodScope(string country,string state=null)
+        // Replacing the food report should preserve sorting, folds and expanded rows.
+        sealed class PopulationVisit
+        {
+            public string sort;
+            public bool desc;
+            public readonly System.Collections.Generic.HashSet<string> states=new();
+            public readonly System.Collections.Generic.HashSet<string> strata=new();
+            public readonly System.Collections.Generic.HashSet<string> folded=new();
+        }
+
+        async void FoodScope(string country,string state=null,PopulationVisit visit=null)
         {
             var active=session;
             var loading=Panel();
@@ -190,13 +200,13 @@ namespace Ledger.Player
             {
                 var view=await Task.Run(()=>active.Inspect("population|"+country+"|"+state));
                 if(this==null||active!=session||loading.parent==null)return;
-                Population(view,3);
+                Population(view,3,visit);
                 Frame("population");
             }
             catch(Exception e){if(this!=null)Failed(loading,e);}
         }
 
-        void Population(JObject view,int tab=0)
+        void Population(JObject view,int tab=0,PopulationVisit visit=null)
         {
             var panel=Panel();
             var report=view["report"];
@@ -204,12 +214,21 @@ namespace Ledger.Player
             var food=report["food"];
             var ids=view["states"].Values<string>().ToArray();
             string expanded=(string)view["selectedState"];
-            if(expanded!=null)tab=2;
-            string sort=null;
-            bool desc=false;
-            var opened=new System.Collections.Generic.HashSet<string>();
-            var folded=new System.Collections.Generic.HashSet<string>();
-            if(expanded!=null)opened.Add(expanded);
+            visit??=new PopulationVisit();
+            var folded=visit.folded;
+            if(expanded=="famine"||expanded=="food")tab=3;
+            else if(expanded=="charts")tab=1;
+            else if(expanded=="states")tab=2;
+            else if(expanded!=null&&ids.Contains(expanded)){tab=2;visit.states.Add(expanded);}
+            void Submit(VisualElement target,Action action)
+            {
+                target.focusable=true;
+                target.RegisterCallback<NavigationSubmitEvent>(e=>{
+                    if(e.target!=target)return;
+                    e.StopPropagation();
+                    action();
+                });
+            }
             string N(JToken x,string format="N1",double scale=1) => (double?)x is double d ? (d*scale).ToString(format) : "—";
             bool Fold(VisualElement parent,string heading,string icon,string sub="")
             {
@@ -263,15 +282,19 @@ namespace Ledger.Player
                 if(!ids.Contains(id))return;
                 if((double?)report["rows"].First(x=>(string)x["id"]==id)["famine"]["share"]>0 && (string)report["staple"]!=null)
                     ReportLink(parent,"Guarantee "+report["staple"],()=>Order("override",new JObject{["kind"]="guarantee",["state"]=id,["good"]=report["staple"]},"Supply guarantee"));
-                ReportLink(parent,"Quarantine ports",()=>Order("quarantine",new JObject{["on"]=true},"Port quarantine"));
+                ReportLink(parent,"Quarantine ports",()=>Order("quarantine",new JObject{["on"]=true},"Port quarantine")).tooltip="Close all your ports to sick arrivals";
                 ReportLink(parent,"Lift quarantine",()=>Order("quarantine",new JObject{["on"]=false},"End of quarantine"));
                 ReportLink(parent,"Build tenements",()=>Plan("tenements"));
-                ReportLink(parent,"Health System",()=>Open("laws","institutions"));
+                ReportLink(parent,"Health System",()=>Open("laws","institutions")).tooltip="The Health System institution lowers deaths in every state";
             }
             void Overview()
             {
                 var strata=report["strata"] as JArray;
                 if(strata==null){Text(body,"People by profession: not yet");return;}
+                var opened=visit.strata;
+                var taxRows=new[]{("income","Income Taxes"),("head","Poll Taxes"),("land","Land Taxes"),("duty","Consumption Taxes")};
+                int taxHeight=strata.Select(g=>taxRows.Sum(t=>
+                    ((double?)g["books"]?["tax"]?[t.Item1]??0)>0?(t.Item1=="duty"?32:19):0)).DefaultIfEmpty().Max();
                 var cards=ReportLine(body);
                 cards.style.alignItems=Align.Stretch;
                 foreach(var group in strata)
@@ -287,7 +310,9 @@ namespace Ledger.Player
                     Edge(card,opened.Contains(id)?BarGold:FineRule,1,4);
                     card.style.borderTopColor=Brass;
                     card.focusable=true;
-                    card.tooltip=group["name"]+" strata · click to show or hide professions";
+                    string professions=string.Join(", ",group["profs"].Select(p=>(string)p["name"]));
+                    card.tooltip=group["name"]+" strata · "+(professions.Length==0?"nobody yet":professions)
+                        +"\nClick to "+(opened.Contains(id)?"hide":"see")+" each profession.";
                     void Toggle(){if(!opened.Add(id))opened.Remove(id);Draw();}
                     card.RegisterCallback<ClickEvent>(e=>{
                         for(var target=e.target as VisualElement;target!=null&&target!=card;target=target.parent)
@@ -309,7 +334,7 @@ namespace Ledger.Player
                     living.style.bottom=living.style.left=living.style.right=0;
                     living.style.backgroundColor=new Color(.04f,.065f,.07f,.88f);
                     living.style.justifyContent=Justify.Center;
-                    living.tooltip="Food needs met "+ReportRate(group["fed"]);
+                    living.tooltip="Standard of living, 0 to 99, weighted by people. Food needs met "+ReportRate(group["fed"]);
                     Art(living,"ui-ic-level",15,15);
                     ReportCopy(living," "+group["standard"]+" ("+N(group["living"])+")",12);
                     MountPortrait(portrait);
@@ -320,11 +345,14 @@ namespace Ledger.Player
                     ReportCopy(income,ReportMoney(books["income"]),15,true);
                     ReportCopy(income," Income",13);
                     double amount=(double)books["income"],tax=0;
-                    income.tooltip="Weekly income · "+ReportMoney(amount*52/Math.Max(.001,(double)group["people"]*1000))+" per person a year";
-                    var taxes=new VisualElement();card.Add(taxes);taxes.style.minHeight=40;taxes.AddToClassList("tax-link");
+                    double people=(double)group["people"]*1000;
+                    income.tooltip="Weekly income of the whole stratum · "+(people>0?ReportMoney(amount*52/people)+" per person a year":"nobody")
+                        +"\n"+(id=="upper"?"Plot dues and the owners’ draw on building profits":"Wages, plot sales and subsistence income");
+                    var taxes=new VisualElement();card.Add(taxes);taxes.style.minHeight=Math.Max(40,taxHeight);taxes.AddToClassList("tax-link");
                     taxes.RegisterCallback<ClickEvent>(e=>{e.StopPropagation();Open("budget");});
-                    taxes.tooltip="Open the budget to change taxes";
-                    foreach(var (key,name) in new[]{("income","Income Taxes"),("head","Poll Taxes"),("land","Land Taxes"),("duty","Consumption Taxes")})
+                    Submit(taxes,()=>Open("budget"));
+                    taxes.tooltip="Taxes paid this week as a share of income. Open the budget to change them.";
+                    foreach(var (key,name) in taxRows)
                     {
                         double paid=(double?)books["tax"][key]??0;
                         if(paid<=0)continue;
@@ -336,9 +364,12 @@ namespace Ledger.Player
                     if(tax==0)ReportCopy(taxes,"No Taxes",13).style.color=BarRed;
                     double spend=(double)books["spend"];
                     double excess=amount>0?(amount-spend-tax)/amount:double.NaN;
-                    ReportCopy(card,ReportShare(amount>0?spend/amount:double.NaN)+" Needs",13).style.marginTop=8;
+                    var needs=ReportCopy(card,ReportShare(amount>0?spend/amount:double.NaN)+" Needs",13);
+                    needs.style.marginTop=8;
                     var extra=ReportCopy(card,(excess>=0?"+":"")+ReportShare(excess)+" Excess",13);
-                    extra.style.color=excess<0?BarRed:BarGreen;
+                    needs.pickingMode=extra.pickingMode=PickingMode.Position;
+                    needs.tooltip=extra.tooltip="Needs are the share of income spent on goods and services. Excess is what remains after spending and taxes. A deficit draws on savings.";
+                    extra.style.color=double.IsNaN(excess)?MutedInk:excess<0?BarRed:BarGreen;
                     extra.style.marginBottom=8;
                     if(!books["goods"].Any())ReportCopy(card,"Bought nothing this week");
                     foreach(var item in books["goods"])
@@ -362,12 +393,16 @@ namespace Ledger.Player
                         change.style.flexGrow=1;
                         var share=ReportShare(amount>0?(double)item["cost"]/amount:double.NaN);
                         ReportCopy(purchase,share,12,true).style.marginRight=3;
-                        purchase.tooltip=item["name"]+" · "+ReportMoney(item["cost"])+" a week, "+share+" of income";
+                        string basis=!price.HasValue?"No price this week":diff==0?"At its base price":
+                            Math.Abs(diff)+"% "+(diff>0?"above":"below")+" its base price where your people buy it";
+                        purchase.tooltip=item["name"]+" · "+ReportMoney(item["cost"])+" a week, "+(amount>0?share+" of income":"no income")
+                            +"\n"+basis+"\n"+(good?"Open its market, trade and makers":"Service");
                     }
                 }
                 foreach(var group in strata.Where(x=>opened.Contains((string)x["id"])))
                 {
                     ReportStrip(body,(string)group["name"],"ui-ic-"+group["icon"]);
+                    if(!group["profs"].Any())ReportCopy(body,"Nobody");
                     foreach(var p in group["profs"])
                     {
                         var row=ReportLine(body,28);
@@ -461,24 +496,40 @@ namespace Ledger.Player
                         ReportCopy(legend,ReportHeads(r["value"])).style.width=66;
                     }
                 }
-                ReportLink(body,"Laws: housing and migration",()=>Open("laws"));
+                ReportLink(body,"Laws: housing and migration",()=>Open("laws")).tooltip="Housing and migration laws decide where people live and how freely they move";
             }
             void States()
             {
                 if(!Fold(body,"Your states","ui-nav-state",report["rows"].Count()+" states"))return;
                 var fields=new[]{("name","State"),("people","People"),("living","Living"),("fed","Fed"),("jobless","Jobless")};
+                var opened=visit.states;
+                string sort=visit.sort;
+                bool desc=visit.desc;
                 var headings=ReportLine(body,28);
                 foreach(var (key,title) in fields)
                 {
                     var slot=ReportLine(headings);slot.style.justifyContent=Justify.Center;
                     slot.style.width=Length.Percent(key=="name"?30:17.5f);
                     Art(slot,key switch{"name"=>"ui-nav-state","people"=>"ui-ic-people","living"=>"ui-ic-level","fed"=>"g-grain",_=>"ui-ic-worker"},13,13);
-                    var col=ReportCopy(slot,title+(sort==key?(desc?" −":" +"):""),12);
+                    var col=ReportCopy(slot,title+(sort==key?(desc?" ▼":" ▲"):""),12);
                     col.pickingMode=PickingMode.Position;
-                    BarAction(slot,"Sort by "+title,()=>{desc=sort==key?!desc:key!="name";sort=key;Draw();});
+                    void Sort()
+                    {
+                        bool first=key!="name";
+                        visit.sort=sort==key&&desc!=first?null:key;
+                        visit.desc=sort!=key?first:!desc;
+                        Draw();
+                    }
+                    BarAction(slot,"Sort by "+title+" · third click restores the original order",Sort);
+                    Submit(slot,Sort);
                 }
                 var sorted=report["rows"].AsEnumerable();
-                if(sort!=null)sorted=desc?sorted.OrderByDescending(x=>x[sort]):sorted.OrderBy(x=>x[sort]);
+                if(sort!=null)
+                {
+                    var present=sorted.OrderBy(x=>x[sort]==null||x[sort].Type==JTokenType.Null);
+                    if(sort=="name")sorted=desc?present.ThenByDescending(x=>(string)x[sort]):present.ThenBy(x=>(string)x[sort]);
+                    else sorted=desc?present.ThenByDescending(x=>(double?)x[sort]):present.ThenBy(x=>(double?)x[sort]);
+                }
                 foreach(var row in sorted)
                 {
                     string id=(string)row["id"];
@@ -593,13 +644,13 @@ namespace Ledger.Player
                 Art(tools,"ui-population",15,15);
                 var country=new DropdownField(new[]{own,"All Countries"}.Concat(nations.Select(x=>(string)x["name"])).ToList(),Math.Max(0,scopes.IndexOf(scope)));
                 country.style.width=Length.Percent(51);tools.Add(country);
-                country.RegisterValueChangedCallback(_=>FoodScope(scopes[country.index]));
+                country.RegisterValueChangedCallback(_=>FoodScope(scopes[country.index],null,visit));
                 var places=food["pool"].ToArray();
                 Art(tools,"ui-nav-state",15,15);
                 var state=new DropdownField(new[]{"All States"}.Concat(places.Select(x=>(string)x["name"])).ToList(),1+Array.FindIndex(places,x=>(string)x["id"]==(string)filter["state"]));
                 tools.Add(state);state.style.width=Length.Percent(37);
                 foreach(var pick in new[]{country,state}){pick.style.fontSize=13;pick.style.height=32;pick.style.paddingTop=pick.style.paddingBottom=0;}
-                state.RegisterValueChangedCallback(_=>FoodScope(scope,state.index==0?null:(string)places[state.index-1]["id"]));
+                state.RegisterValueChangedCallback(_=>FoodScope(scope,state.index==0?null:(string)places[state.index-1]["id"],visit));
                 ReportCopy(body,"Staple Food consists of the following substitutable goods",12).style.unityTextAlign=TextAnchor.MiddleLeft;
                 var head=ReportLine(body,27);
                 float[] widths={23,18,19,16,12,12};
@@ -711,7 +762,8 @@ namespace Ledger.Player
                     ratio.style.flexGrow=1;ratio.style.color=(double)x["starve"]>=.35?BarRed:BarGold;
                     ReportCopy(row,ReportRate(x["severe"])+" severe",12,true).style.color=(double)x["severe"]>=.15?BarRed:BarGold;
                     if((int)x["famine"]>0)ReportCopy(row,"   Famine",12,true).style.color=BarRed;
-                    BarAction(row,$"Show only {x["name"]} · {ReportRate(x["starve"])} of {ReportHeads(x["people"])} starving",()=>FoodScope(scope,id));
+                    BarAction(row,$"Show only {x["name"]} · {ReportRate(x["starve"])} of {ReportHeads(x["people"])} starving",()=>FoodScope(scope,id,visit));
+                    Submit(row,()=>FoodScope(scope,id,visit));
                 }
                 if(food["targetTriage"] is JObject triage)
                 {
