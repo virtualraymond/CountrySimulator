@@ -5,23 +5,29 @@ Shader "Ledger/EarthTerrain"
         Tags { "RenderType"="Opaque" }
         Pass
         {
+            Tags { "LightMode"="ForwardBase" }
             Cull Off
             CGPROGRAM
+            #pragma multi_compile_fwdbase
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.5
             #include "UnityCG.cginc"
-            sampler2D _Land, _Wash, _Index, _Palette, _Height;
+            #include "AutoLight.cginc"
+            sampler2D _Land, _Wash, _Index, _Palette, _Height, _Ground;
+            float4 _Block;
+            float _Close;
             float4 _Height_TexelSize;
-            float _PaperCenter, _Blend, _Frame, _Selected, _Scale, _Overlay;
-            struct vertex { float4 pos:POSITION; float2 uv:TEXCOORD0; float2 band:TEXCOORD1; };
-            struct interpolator { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD1; float2 band:TEXCOORD2; };
+            float _North,_South, _Blend, _Frame, _Selected, _Scale, _Overlay;
+            struct vertex { float4 vertex:POSITION; float2 uv:TEXCOORD0; float2 band:TEXCOORD1; };
+            struct interpolator { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float3 world:TEXCOORD1; float2 band:TEXCOORD2; SHADOW_COORDS(3) };
             interpolator vert(vertex v)
             {
                 interpolator o;
-                o.pos = UnityObjectToClipPos(v.pos);
-                o.world = mul(unity_ObjectToWorld,v.pos).xyz;
+                o.pos = UnityObjectToClipPos(v.vertex);
+                o.world = mul(unity_ObjectToWorld,v.vertex).xyz;
                 o.uv = v.uv; o.band=v.band;
+                TRANSFER_SHADOW(o)
                 return o;
             }
             float state(float2 uv) { return round(tex2Dlod(_Index,float4(uv,0,0)).r*65535); }
@@ -35,8 +41,8 @@ Shader "Ledger/EarthTerrain"
             {
                 float2 uv=i.uv;
                 float2 ll=(uv-.5)*float2(360,170);
-                float2 edge=(float2(180,85)-abs(ll-float2(0,_PaperCenter)))*_Scale;
-                float paperEdge=min(lerp(9999,edge.x,_Frame),edge.y);
+                float2 edge=float2(180-abs(ll.x),min(ll.y-_North,_South-ll.y))*_Scale;
+                float paperEdge=min(edge.x+_Scale*(1-_Frame)*360,edge.y);
                 float2 px=max(fwidth(uv)*.78,float2(.00004,.00008));
                 float id=state(uv);
                 float4 pigment=ink(id);
@@ -83,7 +89,39 @@ Shader "Ledger/EarthTerrain"
                     color=float3(.32,.165,.098)*(.94+.052*sin(t)+.024*sin(t*5)+.13*(fiber-.85));
                     if(paperEdge>-9)color=paperEdge>-2||paperEdge<-7?float3(.28,.175,.12):float3(.8,.64,.38);
                 }
+                if(_Close>0 && id>0 && _Overlay<.5)
+                {
+                    float2 delta=(i.world.xz-_Block.xy)*_Block.z*float2(1,-1);
+                    float2 p=mul(float2x2(.95233,.30506,-.30506,.95233),delta);
+                    float2 coord=p/9.8;
+                    float2 uv0=frac(coord)*.484+float2(.008,.508);
+                    float2 uv1=frac(mul(float2x2(.82,-.57,.57,.82),coord)*.57)*.484+float2(.008,.508);
+                    float3 grass=tex2Dgrad(_Ground,uv0,ddx(coord)*.484,ddy(coord)*.484).rgb;
+                    float3 meadow=tex2Dgrad(_Ground,uv1,ddx(coord)*.28,ddy(coord)*.28).rgb;
+                    float3 dirt=tex2Dgrad(_Ground,uv0+float2(.5,0),ddx(coord)*.484,ddy(coord)*.484).rgb;
+                    #ifndef UNITY_COLORSPACE_GAMMA
+                    grass=LinearToGammaSpace(grass);
+                    meadow=LinearToGammaSpace(meadow);
+                    dirt=LinearToGammaSpace(dirt);
+                    #endif
+                    float variation=tex2D(_Wash,frac(p/float2(490,275))).r-.91;
+                    float rough=(grass.g-.4)*1.4+variation*2;
+                    grass=lerp(grass,meadow,.52)*float3(.82,.92,.96);
+                    grass=lerp(grass,float3(.29,.41,.22),.28)+variation*.28;
+                    float2 road=abs(p-float2(0,10.25))-float2(22,2.83);
+                    float side=abs(abs(p.x)-24.5)-1.18;
+                    float lanes=min(side,min(abs(p.y+21)-1.25,abs(p.y-10.25)-1.35));
+                    float edge=min(max(road.x,road.y),lanes)+rough;
+                    float steps=min(abs(p.x),abs(abs(p.x)-15.4))-.62;
+                    float paths=max(steps,abs(p.y-5.4)-2.5);
+                    float worn=(1-smoothstep(-.48,.82,min(edge,paths+rough*.46)))*(1-smoothstep(45,95,length(p)));
+                    float3 turf=lerp(grass,dirt*.84,worn);
+                    float occlusion=1-.26*(1-smoothstep(.0,2.1,max(road.x,road.y)));
+                    float extent=1-smoothstep(900,3400,length(p));
+                    color=lerp(color,turf*occlusion*mountain,_Close*extent);
+                }
                 if(i.band.y>.5)color=lerp(float3(.25,.42,.51),float3(.54,.68,.68),smoothstep(.44,1,abs(i.band.x)));
+                color*=lerp(.64,1,SHADOW_ATTENUATION(i));
                 #ifndef UNITY_COLORSPACE_GAMMA
                 color=GammaToLinearSpace(color);
                 #endif
@@ -91,5 +129,6 @@ Shader "Ledger/EarthTerrain"
             }
             ENDCG
         }
+        UsePass "Legacy Shaders/VertexLit/SHADOWCASTER"
     }
 }

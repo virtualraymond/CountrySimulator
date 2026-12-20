@@ -25,12 +25,28 @@ foreach (var wh in new[] { (1920,1080), (2560,1440), (3840,2160), (950,1080) })
     var north=camera.Project(new Point(0,-83.6341));
     var south=camera.Project(new Point(0,58.4524));
     Check(Abs(north.Y+south.Y-camera.Height)<.01 && north.Y>0, "centered playable extent");
+    foreach(double y in new[]{-80,-65,-52,-40,0,55,72})
+    {
+        double distance=camera.Ordinate(y+1)-camera.Ordinate(y);
+        Check(distance >= 1 && distance < 1.65 && (y>-40 || distance>1.30), "northern proportions");
+        Check(Abs(camera.LatitudeAt(camera.Ordinate(y))-y)<1e-9, "inverse latitude");
+    }
     foreach (var row in rows)
     {
         var point = new Point(row.GetProperty("x").GetDouble(), row.GetProperty("y").GetDouble());
         var p = camera.Project(point);
         Check(p.X >= 0 && p.X <= camera.Width && p.Y >= 0 && p.Y <= camera.Height, "world fit");
         Check(Error(camera.Ground(p), point) < .001, "state projection");
+    }
+    var pointer = camera.Project(indy);
+    for(int i=0;i<7;i++)
+    {
+        camera.Wheel(pointer,4);
+        for(int step=0;step<60;step++)
+        {
+            camera.Advance(1.0/120);
+            Check(Error(camera.Project(indy),pointer)<2, $"projection transition anchor {wh} at {camera.Zoom:F3}x {Error(camera.Project(indy),pointer):F4}px");
+        }
     }
     camera.Focus(indy, 32, .7);
     for (int i=0;i<100;i++) camera.Advance(1.0 / 120);

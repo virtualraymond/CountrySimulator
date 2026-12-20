@@ -20,6 +20,13 @@ namespace Ledger.RealEarth
         readonly EarthHeight relief;
         readonly EarthRivers rivers;
         double amplitude;
+        readonly string source;
+        readonly Light sun;
+        Indianapolis block;
+        bool triedBlock;
+        readonly bool hasStreet;
+        public Point Street {get;}
+        public bool StreetLoaded => block!=null;
         readonly EarthView view;
         readonly Texture2D palette;
         readonly Color32[] political;
@@ -31,9 +38,30 @@ namespace Ledger.RealEarth
         {
             this.view=view;
             Geography=geography;
+            source=folder;
+            int indy=geography.Towns.IndexOf("Indianapolis");
+            hasStreet=indy>=0;
+            if(hasStreet)
+            {
+                var town=geography.Centers[indy];
+                Street=new Point(town.X-.01888,town.Y+.02117);
+            }
             root=new GameObject("Real Earth",typeof(MeshFilter),typeof(MeshRenderer));
             try
             {
+                root.transform.localScale=Vector3.one*EarthView.UnitsPerPixel;
+                var lightObject=new GameObject("Afternoon",typeof(Light));
+                lightObject.transform.SetParent(root.transform,false);
+                sun=lightObject.GetComponent<Light>();
+                sun.type=LightType.Directional;
+                sun.transform.rotation=Quaternion.LookRotation(new Vector3(1,-1.25f,-.65f));
+                sun.shadows=LightShadows.Soft;
+                sun.shadowStrength=.82f;
+                sun.shadowCustomResolution=4096;
+                sun.shadowBias=.025f;
+                sun.shadowNormalBias=.12f;
+                sun.intensity=.88f;
+                sun.enabled=false;
                 material=new Material(Resources.Load<Shader>("EarthTerrain"));
                 root.GetComponent<MeshRenderer>().sharedMaterial=material;
                 root.GetComponent<MeshFilter>().sharedMesh=mesh;
@@ -54,7 +82,8 @@ namespace Ledger.RealEarth
                 political=RegionMap.Colors(geography,nations);
                 SetOverlay(null);
                 Select(-1);
-                view.Bind(target,new EarthCamera(width,height,Height));
+                view.Bind(target,new EarthCamera(width,height,(east,south) =>
+                    Abs(south)>85 ? 0 : relief.HeightAt(east,south)*Blend*Min(.55,110/Camera.Scale)));
                 var triangles=new int[Columns*Rows*6];
                 for(int j=0,t=0;j<Rows;j++)
                 for(int i=0;i<Columns;i++)
@@ -109,7 +138,7 @@ namespace Ledger.RealEarth
             double halfX=Camera.Width*.52*far/k,halfY=(Camera.Height*.52*far/Cos(pitch)+120)/k;
             for(int j=0,p=0;j<=Rows;j++)
             {
-                double dy=halfY*(2.0*j/Rows-1),south=Camera.South+dy;
+                double dy=halfY*(2.0*j/Rows-1),south=Camera.LatitudeAt(Camera.Ordinate(Camera.South)+dy);
                 for(int i=0;i<=Columns;i++,p++)
                 {
                     double dx=halfX*(2.0*i/Columns-1),x=Camera.X+dx;
@@ -117,14 +146,39 @@ namespace Ledger.RealEarth
                     uv[p]=new Vector2((float)(x/360+.5),(float)(south/170+.5));
                 }
             }
+            double east=Abs(EarthCamera.Wrap(Street.X-Camera.X)),southDistance=Abs(Street.Y-Camera.South);
+            bool near=hasStreet && k>520 && east<halfX+2 && southDistance<halfY+2;
+            bool visible=near && k>800 && east<halfX+.02 && southDistance<halfY+.02;
+            if(near && !triedBlock)
+            {
+                triedBlock=true;
+                try
+                {
+                    block=new Indianapolis(source,root.transform);
+                    material.SetTexture("_Ground",block.Ground);
+                }
+                catch(Exception error){Debug.LogWarning("Indianapolis unavailable: "+error.Message);}
+            }
+            sun.enabled=visible && block!=null;
+            material.SetFloat("_Close",near && block!=null ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(650,5200,(float)k)):0);
+            if(near && block!=null)
+            {
+                var position=view.Local(Street.X,Street.Y,Height(Street.X,Street.Y)+.00003);
+                float metres=(float)(k*.00048);
+                material.SetVector("_Block",new Vector4(position.x,position.z,1/(metres*EarthView.UnitsPerPixel),0));
+                if(visible)block.Position(position/EarthView.UnitsPerPixel,metres,Mathf.InverseLerp(800,1900,(float)k));
+                else block.Hide();
+            }
+            else block?.Hide();
             rivers.Update(Camera,halfX,halfY,Height);
             mesh.vertices=points;
             mesh.uv=uv;
             mesh.RecalculateBounds();
-            material.SetFloat("_PaperCenter",(float)Camera.PaperCenter);
+            material.SetFloat("_North",(float)Camera.LatitudeAt(Camera.PaperCenter-Camera.PaperRadius));
+            material.SetFloat("_South",(float)Camera.LatitudeAt(Camera.PaperCenter+Camera.PaperRadius));
             material.SetFloat("_Scale",(float)k);
             material.SetFloat("_Blend",(float)Blend);
-            material.SetFloat("_Frame",Camera.Zoom<=1.001 && Abs(Camera.X)<.001 ? 1 : 0);
+            material.SetFloat("_Frame",Mathf.Clamp01(1-(float)(Camera.Zoom-1)*5-(float)Abs(Camera.X)*.2f));
         }
 
         static void Release(UnityEngine.Object obj)
@@ -135,6 +189,7 @@ namespace Ledger.RealEarth
         }
         public void Dispose()
         {
+            block?.Dispose();
             Release(root);
             Release(mesh);
             if(rivers!=null)Release(rivers.Mesh);
