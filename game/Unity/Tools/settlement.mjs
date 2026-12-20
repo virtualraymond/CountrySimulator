@@ -1,3 +1,4 @@
+import { populationReport } from './views/population.mjs';
 import { statusUI } from './views/status-ui.mjs';
 import { isStateSite } from './core/fiscal/statebuild.js';
 import { interfaceView, recordJournal } from './views/interface.mjs';
@@ -146,7 +147,8 @@ function describe(panel) {
   if (panel === 'workforce') v.workforce = workforce(sim,n,purchases);
   if (panel === 'trade') v.trade = trade(sim,n);
   if (panel === 'verdict') v.verdict = verdict(sim,n);
-  if (panel === 'population') {
+  if (panel === 'population' || panel?.startsWith('population|')) {
+    v.report = populationReport(sim,n,purchases,panel);
     v.unemployment = people.unemployment(w,n);
     v.households = states.map(s => Array.from({length:people.nProf(t)},(_,p) => {
       const g=people.groupOf(w,s,p), h=w.households;

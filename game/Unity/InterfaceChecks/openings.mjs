@@ -1,4 +1,7 @@
 // Run after content.mjs. Exercise the files that actually ship, without advancing time.
+import {populationReport} from '../Assets/StreamingAssets/Ledger/Runtime/views/population.mjs';
+import {populationModel} from '../../ui/screens/population.js';
+import {staticOf,buildSnapshot} from '../Assets/StreamingAssets/Ledger/Runtime/worker/snapshot.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
@@ -16,6 +19,14 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
   const {sim} = openEnvelope(JSON.parse(gunzipSync(read(id+'.opening.gz'))),{tables,tablesHash:hash});
   const before = hashWorld(sim.world);
   const n = tables.nations.rows.findIndex(x=>x.id!=='unclaimed' && x.playable!==false);
+  const report=populationReport(sim,n);
+  const expected=populationModel(tables,buildSnapshot(sim,{me:n,compactRoutes:true}),staticOf(sim),n);
+  assert.deepEqual(report.rows,expected.rows);
+  assert.deepEqual(report.nat,expected.nat);
+  assert.equal(report.food.pool.length,report.rows.filter(s=>s.people>0).length);
+  const tree=JSON.parse(read(id+'.trees.json'));
+  const cards=Object.values(tree).flatMap(b=>b.nodes.map(node=>node.id));
+  assert.deepEqual(cards.sort(),(tables.techs?.rows??[]).filter(r=>r.tier!=='retired').map(r=>r.id).sort());
   const view = route=>JSON.parse(JSON.stringify(interfaceView(sim,n,route)));
   recordWork(sim);
   recordJournal(sim,[]);

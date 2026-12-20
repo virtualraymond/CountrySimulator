@@ -330,7 +330,7 @@ namespace Ledger.Player
             var job=m["jobless"];
             Minor("ui-rail-workforce",F("jobless")+" "+F("rate"),"Unemployment",()=>Open("workforce"),(double?)job["rate"]>.07?BarGold:BarIvory);
             var food=m["food"];
-            Minor("ui-food",F("starving")+" starving",$"Food security · {food["famines"]} states in famine",()=>Open("population"),
+            Minor("ui-food",F("starving")+" starving",$"Food security · {food["famines"]} states in famine",()=>FoodScope("own"),
                 (int?)food["famines"]>0?BarRed:(double?)food["starving"]>0?BarGold:BarIvory);
             var people=m["people"];
             if(Has(people["rad"]))

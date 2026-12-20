@@ -382,7 +382,7 @@ namespace Ledger.Player
             else if (name == "marketorders") MarketScreen.Show(page, setup.Tables, view, Issue, Desk);
             else if (name == "buildings") BuildingDirectory(view);
             else if (name == "laws") LawsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
-            else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))));
             else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "population") Population(view);
             else if (name == "events") EventsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);

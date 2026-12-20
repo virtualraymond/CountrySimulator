@@ -13,7 +13,7 @@ import { prepareInvestment } from './core/finance/investment.js';
 import { movementStates } from './core/politics/movements.js';
 import { researchSources } from './core/research/research.js';
 import { investmentDays } from './views/investment.mjs';
-import { population } from './views/population.mjs';
+import { population } from './views/monthly-population.mjs';
 import { finance } from './views/finance.mjs';
 import { clearMarkets } from './views/clearing.mjs';
 import { staffingInputs, applyStaffing } from './views/staffing.mjs';

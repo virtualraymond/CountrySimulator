@@ -47,7 +47,7 @@ namespace Ledger.Player
             return textures[path]=tex;
         }
 
-        static Image Art(VisualElement parent,string key,int width,int height)
+        internal static Image Art(VisualElement parent,string key,int width,int height)
         {
             var img=new Image{image=Painting(key,width>42),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
             img.style.width=width;
@@ -56,14 +56,14 @@ namespace Ledger.Player
             parent.Add(img);
             return img;
         }
-        static void Edge(VisualElement element,Color color,float width=1,float radius=2)
+        internal static void Edge(VisualElement element,Color color,float width=1,float radius=2)
         {
             var s=element.style;
             s.borderTopColor=s.borderBottomColor=s.borderLeftColor=s.borderRightColor=color;
             s.borderTopWidth=s.borderBottomWidth=s.borderLeftWidth=s.borderRightWidth=width;
             s.borderTopLeftRadius=s.borderTopRightRadius=s.borderBottomLeftRadius=s.borderBottomRightRadius=radius;
         }
-        static Texture2D Lacquer(bool warm=false)
+        internal static Texture2D Lacquer(bool warm=false)
         {
             string key=warm?"patina":"enamel";
             if(textures.TryGetValue(key,out var old)) return old;
@@ -119,7 +119,7 @@ namespace Ledger.Player
             return textures[key]=tex;
         }
 
-        static void Enamel(Button b)
+        internal static void Enamel(Button b)
         {
             if(b.ClassListContains("enamel"))return;
             b.AddToClassList("enamel");
@@ -132,7 +132,7 @@ namespace Ledger.Player
             b.RegisterCallback<PointerLeaveEvent>(_=>b.style.unityBackgroundImageTintColor=Color.white);
         }
 
-        static void Decorate(VisualElement root)
+        internal static void Decorate(VisualElement root)
         {
             root.Query<Button>().ForEach(b=>{
                 if(b.ClassListContains("enamel") || b.ClassListContains("unity-base-slider__dragger") || b.text==null) return;

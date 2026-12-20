@@ -49,13 +49,15 @@ namespace Ledger.Player
         static Button ButtonFor(VisualElement parent, string text, Action action, bool enabled = true)
         {
             var button = Control(parent, new Button(action) { text = text });
-            button.style.backgroundColor = Cream;
+            CampaignScreen.Enamel(button);
+            button.style.fontSize=13;
+            button.style.height=26;
             button.style.paddingLeft = button.style.paddingRight = 10;
             button.SetEnabled(enabled);
             return button;
         }
 
-        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, JObject trees)
         {
             root.Clear();
             var panel = root as ScrollView ?? new ScrollView();
@@ -67,9 +69,6 @@ namespace Ledger.Player
                 panel.style.flexGrow = 1;
             }
             panel.style.backgroundColor = Ink;
-            var heading = Row(panel);
-            Text(heading, "Research", 26, true).style.flexGrow = 1;
-            ButtonFor(heading, "Back", back);
             if (!(view["research"] is JObject r) || !(r["techs"] is JArray rows) || rows.Count == 0)
             {
                 Text(panel, "Research is unavailable on this map.");
@@ -82,7 +81,7 @@ namespace Ledger.Player
             bool auto = (bool)r["auto"], methods = (bool)r["methods"];
             string nation = (string)view["nation"];
             bool active = issue != null && nation != null;
-            string Name(string id) => (string)tables.Find("techs", id)?["name"] ?? id;
+            string Name(string id) => ((string)tables.Find("techs", id)?["name"] ?? id).Split('[')[0].Trim();
             string selected = queue.FirstOrDefault(techs.ContainsKey) ??
                 (string)(rows.FirstOrDefault(x => (bool)x["open"]) ?? rows[0])["id"];
             Text(panel, $"{(double)r["rate"]:N1} innovation per week  ·  Cap {(double)r["cap"]:N1}  ·  Banked {(double)r["pool"]:N1} research points  ·  {rows.Count(x => (bool)x["known"])} of {rows.Count} known");
@@ -91,12 +90,12 @@ namespace Ledger.Player
             var status = Text(panel, !active ? "Orders are unavailable." : (bool)r["submitted"] ?
                 "Research orders await weekly settlement." : "Research points are spent at month end.", 15, true);
             var filters = Row(panel);
-            var branch = Control(filters, new DropdownField(new List<string>
-                { "All branches", "Production", "Transport and money", "Society" }, 0));
-            branch.style.width = 225;
+            var lanes=Row(filters);
+            string lane=(string)tables["techs"][selected]["branch"];
+            bool focus=false;
             var filter = Control(filters, new DropdownField(new List<string>
                 { "All technologies", "Available", "Locked", "Known" }, 0));
-            filter.style.width = 180;
+            filter.style.width = 204;
             Text(filters, "Search");
             var search = Control(filters, new TextField());
             search.style.flexGrow = 1;
@@ -104,12 +103,18 @@ namespace Ledger.Player
             var body = Row(panel);
             body.style.alignItems = Align.FlexStart;
             var list = new ScrollView();
-            list.style.width = Length.Percent(43);
-            list.style.height = 460;
+            body.style.flexWrap=Wrap.NoWrap;
+            list.style.width=703;
+            list.style.height=454;
+            list.style.flexShrink=0;
             body.Add(list);
-            var detail = new VisualElement();
-            detail.style.width = Length.Percent(57);
-            detail.style.paddingLeft = 16;
+            var detail = new ScrollView();
+            detail.style.flexGrow=1;
+            detail.style.flexBasis=0;
+            detail.style.height=454;
+            detail.style.backgroundImage=CampaignScreen.Lacquer(true);
+            detail.style.paddingLeft=detail.style.paddingRight=10;
+            CampaignScreen.Edge(detail,Gold);
             body.Add(detail);
 
             void Send(string kind, JObject args, string notice, Action commit)
@@ -135,6 +140,10 @@ namespace Ledger.Player
             {
                 if (!techs.ContainsKey(id)) return;
                 selected = id;
+                lane=(string)tables["techs"][id]["branch"];
+                filter.SetValueWithoutNotify(filter.choices[0]);
+                search.SetValueWithoutNotify("");
+                focus=true;
                 Refresh();
             }
 
@@ -146,14 +155,21 @@ namespace Ledger.Player
                 var missing = tech["missing"].Values<string>().ToList();
                 bool known = (bool)tech["known"], open = (bool)tech["open"];
                 Text(detail, Name(selected), 22, true);
-                Text(detail, $"{selected}  ·  {info["strand"]}  ·  Era {info["tier"]}  ·  {(known ? "Known" : open ? "Available" : "Locked")}");
+                Text(detail, $"{info["strand"]}  ·  Era {info["tier"]}  ·  {(known ? "Known" : open ? "Available" : "Locked")}");
                 if (!known)
                 {
                     double cost = (double)tech["cost"], done = (double)tech["progress"];
                     Text(detail, $"{done:N1} / {cost:N1} research points  ·  Base {tech["base"]}");
-                    var bar = new ProgressBar { lowValue = 0, highValue = 100,
-                        value = cost > 0 ? (float)Math.Min(100, 100 * done / cost) : 0 };
+                    var bar=new VisualElement();
                     detail.Add(bar);
+                    bar.style.height=10;
+                    bar.style.backgroundColor=Ink;
+                    CampaignScreen.Edge(bar,Gold);
+                    var fill=new VisualElement();
+                    bar.Add(fill);
+                    fill.style.height=8;
+                    fill.style.width=Length.Percent(cost>0?(float)Math.Min(100,100*done/cost):0);
+                    fill.style.backgroundColor=(Color)new Color32(116,186,145,255);
                 }
                 var needs = tech["needs"].Values<string>().ToList();
                 if (needs.Count > 0)
@@ -184,6 +200,16 @@ namespace Ledger.Player
                 {
                     Text(detail, "Unlocks", 16, true);
                     Text(detail, (string)info["unlocks"], 15);
+                }
+                var next=techs.Values.Where(t=>t["needs"].Values<string>().Contains(selected)).ToArray();
+                if(next.Length>0)
+                {
+                    Text(detail,"Leads to",15,true);
+                    foreach(var child in next)
+                    {
+                        string key=(string)child["id"];
+                        ButtonFor(detail,Name(key),()=>Select(key));
+                    }
                 }
                 if (known || !open) return;
                 Text(detail, "Licence", 17, true);
@@ -222,30 +248,101 @@ namespace Ledger.Player
                     ButtonFor(queueRow, $"{i+1} · {Name(id)}", () => Select(id));
                 }
                 if (queue.Count == 0) Text(queueRow, auto ? "Automatic selection at month end" : "Points accumulate until you choose.");
-                var offset = list.scrollOffset;
-                list.Clear();
-                int count = 0;
-                foreach (JObject tech in rows)
+                lanes.Clear();
+                foreach(var tab in new[]{("P","Production"),("T","Transport and money"),("S","Society")})
                 {
-                    string id = (string)tech["id"];
-                    var info = tables["techs"][id];
-                    bool known = (bool)tech["known"], open = (bool)tech["open"];
-                    if (branch.index > 0 && (string)info["branch"] != "PTS"[branch.index-1].ToString()) continue;
-                    if (filter.index > 0 && filter.index != (known ? 3 : open ? 1 : 2)) continue;
-                    if ((id + " " + Name(id) + " " + info["unlocks"]).IndexOf(search.value ?? "", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    string state = known ? "Known" : queue.Contains(id) ? $"#{queue.IndexOf(id)+1}" :
-                        open ? $"{(double)tech["cost"]:N0} RP" : "Locked";
-                    var item = ButtonFor(list, $"{Name(id)} · {state}", () => Select(id));
-                    item.style.unityTextAlign = TextAnchor.MiddleLeft;
-                    item.style.whiteSpace = WhiteSpace.Normal;
-                    item.style.height = StyleKeyword.Auto;
-                    item.style.minHeight = 34;
-                    if (id == selected) item.style.backgroundColor = Gold;
-                    count++;
+                    var branch=trees[tab.Item1];
+                    int knownCount=branch["nodes"].Count(x=>(bool)techs[(string)x["id"]]["known"]);
+                    var button=ButtonFor(lanes,$"{tab.Item2}   {knownCount}/{branch["nodes"].Count()}",()=>{
+                        lane=tab.Item1;
+                        selected=(string)trees[lane]["nodes"].First()["id"];
+                        ResetList();
+                    });
+                    if(tab.Item1==lane)CampaignScreen.Edge(button,Gold,2);
                 }
-                if (count == 0) Text(list, "No technologies match these filters.");
-                list.scrollOffset = offset;
+                var offset=list.scrollOffset;
+                list.Clear();
+                var tree=trees[lane];
+                var canvas=new VisualElement();
+                canvas.style.width=(int)tree["width"];
+                canvas.style.height=(int)tree["height"];
+                canvas.style.flexShrink=0;
+                list.Add(canvas);
+                foreach(var era in tree["eras"])
+                {
+                    var label=Text(canvas,$"    {era["decade"]}   ·   Era {tables["techs"][(string)tree["nodes"].First(n=>(int)n["decade"]==(int)era["decade"])["id"]]["tier"]}",14,true);
+                    label.style.position=Position.Absolute;
+                    label.style.top=(int)era["y"];
+                    label.style.width=Length.Percent(100);
+                    label.style.backgroundImage=CampaignScreen.Lacquer();
+                }
+                var edges=new VisualElement{pickingMode=PickingMode.Ignore};
+                edges.style.position=Position.Absolute;
+                edges.StretchToParentSize();
+                canvas.Add(edges);
+                edges.generateVisualContent+=ctx=>{
+                    var pen=ctx.painter2D;
+                    foreach(var edge in tree["edges"])
+                    {
+                        string from=(string)edge["from"],to=(string)edge["to"];
+                        bool hot=from==selected||to==selected;
+                        pen.strokeColor=hot?Gold:(bool)techs[from]["known"]?new Color32(114,172,150,255):new Color32(113,109,102,255);
+                        pen.lineWidth=hot?2:1;
+                        var path=edge["points"].Select(pt=>new Vector2((float)pt[0],(float)pt[1])).ToArray();
+                        pen.BeginPath();pen.MoveTo(path[0]);
+                        foreach(var point in path.Skip(1))pen.LineTo(point);
+                        var end=path.Last();
+                        pen.LineTo(end+new Vector2(-3,-5));pen.MoveTo(end);pen.LineTo(end+new Vector2(3,-5));pen.Stroke();
+                    }
+                };
+                int count=0;
+                float? target=null;
+                foreach(var node in tree["nodes"])
+                {
+                    string id=(string)node["id"];
+                    var tech=techs[id];
+                    var info=tables["techs"][id];
+                    bool known=(bool)tech["known"],open=(bool)tech["open"];
+                    bool match=(filter.index==0||filter.index==(known?3:open?1:2)) &&
+                        (id+" "+Name(id)+" "+info["unlocks"]).IndexOf(search.value??"",StringComparison.OrdinalIgnoreCase)>=0;
+                    var card=ButtonFor(canvas,"",()=>Select(id));
+                    var s=card.style;
+                    s.position=Position.Absolute;
+                    s.left=(float)node["x"]; s.top=(float)node["y"];
+                    s.width=(float)node["w"];s.height=(float)node["h"];
+                    s.marginLeft=s.marginTop=0;
+                    s.paddingLeft=s.paddingRight=4;
+                    s.flexDirection=FlexDirection.Row;
+                    s.alignItems=Align.Center;
+                    s.opacity=match?1:.22f;
+                    if(known)s.unityBackgroundImageTintColor=new Color(.63f,1,.74f);
+                    if(!known&&!open)s.backgroundImage=CampaignScreen.Lacquer(true);
+                    if(selected==id||queue.Contains(id))CampaignScreen.Edge(card,Gold,selected==id?2:1,6);
+                    if(match)
+                    {
+                        count++;
+                        if((focus&&selected==id)||(!focus&&count==1&&(!string.IsNullOrEmpty(search.value)||filter.index>0)))target=(float)node["y"];
+                    }
+                    string key=info["unlockIds"]?.Values<string>().FirstOrDefault(u=>tables.Find("buildings",u)!=null);
+                    var art=CampaignScreen.Art(card,"bi-"+key,34,34);
+                    if(art.image==null)
+                    {
+                        art.RemoveFromHierarchy();
+                        CampaignScreen.Art(card,lane=="P"?"ui-rail-building":lane=="T"?"ui-dock-trade":"ui-literacy",30,30);
+                    }
+                    var words=new VisualElement{pickingMode=PickingMode.Ignore};
+                    words.style.flexBasis=0;words.style.flexGrow=1;card.Add(words);
+                    var title=Text(words,Name(id),12);
+                    title.style.marginBottom=1;
+                    string state=known?"Known":queue.Contains(id)?$"Queue #{queue.IndexOf(id)+1}":open?"Available":"Locked";
+                    Text(words,known?state:$"{state} · {(double)tech["cost"]:0} RP",11,true).style.marginBottom=0;
+                    card.tooltip=Name(id)+" · "+info["strand"]+"\n"+info["unlocks"];
+                }
+                if(count==0) Text(canvas,"No matches in this branch.",15,true).style.backgroundColor=Ink;
+                focus=false;
+                list.scrollOffset=target.HasValue?new Vector2(0,Math.Max(0,target.Value-90)):offset;
                 DrawDetail();
+                CampaignScreen.Decorate(body);
             }
 
             void ResetList()
@@ -254,7 +351,7 @@ namespace Ledger.Player
                 Refresh();
             }
             search.RegisterValueChangedCallback(_ => ResetList());
-            branch.RegisterValueChangedCallback(_ => ResetList());
+
             filter.RegisterValueChangedCallback(_ => ResetList());
             Refresh();
         }

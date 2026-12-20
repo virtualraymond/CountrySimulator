@@ -75,6 +75,16 @@ namespace Ledger.Player
                     throw new InvalidDataException("Empty screen " + route);
                 Debug.Log("Ledger interface checked " + route);
             }
+            var population=await Task.Run(()=>session.Inspect("population"));
+            foreach(int tab in new[]{0,1,2,3})
+            {
+                if(tab==2) population["selectedState"]=population["states"].FirstOrDefault();
+                else population.Remove("selectedState");
+                Population(population,tab);
+                Frame("population");
+                await Task.Yield();
+                Debug.Log("Population checked "+tab);
+            }
             ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
             Frame("planner");
             await Task.Yield();
@@ -82,6 +92,11 @@ namespace Ledger.Player
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
             if(capture=="planner") { }
+            else if(capture.StartsWith("population-"))
+            {
+                Population(population,int.Parse(capture.Substring(11)));
+                Frame("population");
+            }
             else if(ExtraPages.Contains(capture)) ShowInterface(capture,await Task.Run(()=>session.Inspect("ui/"+capture)));
             else Render(capture,await Task.Run(()=>session.Inspect(capture)));
             var settings = GetComponent<UIDocument>().panelSettings;

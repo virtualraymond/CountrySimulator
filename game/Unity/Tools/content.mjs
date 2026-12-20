@@ -1,5 +1,6 @@
 import { CODE_CHOICES, CARD_TITLES, STATE_UNIT, optionsFor } from '../../ui/screens/cards.js';
 import { buildModel, labelFrames } from '../../ui/map/painted.js';
+import { layoutDown, LANES, overlaps } from '../../ui/screens/techlayout.js';
 import { GOALS } from '../../core/progress/paths.js';
 import { createSim } from '../../core/tick.js';
 import { BULLION } from '../../core/finance/currency.js';
@@ -24,6 +25,17 @@ const catalog = [];
 for (const {id, name, tables, map} of MAPS) {
   const sources = [tables, map].map(path => new URL('../../' + path, import.meta.url));
   const loaded = await loadTables(sources);
+  if (!process.argv.includes('--simulation-only') || process.argv.includes('--interface-check')) {
+    const techs=(loaded.tables.techs?.rows ?? []).filter(t=>t.tier!=='retired');
+    const trees={};
+    for (const branch of LANES) {
+      const entries=techs.filter(t=>t.branch===branch);
+      const tree=layoutDown(entries,{perRow:4,nodeW:156,nodeH:70,gapX:12,gapY:24,eraGap:30,eraH:30,padX:10,padY:8});
+      if (overlaps(tree.nodes).length) throw Error('Overlapping research cards in '+branch);
+      trees[branch]=tree;
+    }
+    await writeFile(join(target,id+'.trees.json'),JSON.stringify(trees));
+  }
   if (id === 'aurelith') {
     const geo = JSON.parse(await readFile(new URL('../../data/aurelith/geometry.json', import.meta.url)));
     const model = buildModel(geo, loaded.tables.states.rows);
