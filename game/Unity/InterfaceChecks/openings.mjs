@@ -1,18 +1,22 @@
-// Run after content.mjs. Exercise the files that actually ship, without advancing time.
-import {populationReport} from '../Assets/StreamingAssets/Ledger/Runtime/views/population.mjs';
+// Point at a packaged test directory or default to the local Unity content.
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+const root=process.argv[2]?pathToFileURL(resolve(process.argv[2])+'/'):new URL('../Assets/StreamingAssets/Ledger/',import.meta.url);
+const runtime=file=>import(new URL('Runtime/'+file,root));
+const {populationReport}=await runtime('views/population.mjs');
 import {populationModel} from '../../ui/screens/population.js';
-import {staticOf,buildSnapshot} from '../Assets/StreamingAssets/Ledger/Runtime/worker/snapshot.js';
+const {staticOf,buildSnapshot}=await runtime('worker/snapshot.js');
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {openEnvelope} from '../Assets/StreamingAssets/Ledger/Runtime/saves/envelope.js';
-import {hashWorld} from '../Assets/StreamingAssets/Ledger/Runtime/core/state.js';
-import {recordWork} from '../Assets/StreamingAssets/Ledger/Runtime/views/construction.mjs';
-import {interfaceView,recordJournal} from '../Assets/StreamingAssets/Ledger/Runtime/views/interface.mjs';
-import {mixLock} from '../Assets/StreamingAssets/Ledger/Runtime/core/research/gates.js';
-import {COMMAND_HANDLERS} from '../Assets/StreamingAssets/Ledger/Runtime/core/tick.js';
+const {openEnvelope}=await runtime('saves/envelope.js');
+const {hashWorld}=await runtime('core/state.js');
+const {recordWork}=await runtime('views/construction.mjs');
+const {interfaceView,recordJournal}=await runtime('views/interface.mjs');
+const {mixLock}=await runtime('core/research/gates.js');
+const {COMMAND_HANDLERS}=await runtime('core/tick.js');
 
-const read = file => readFileSync(new URL('../Assets/StreamingAssets/Ledger/'+file,import.meta.url));
+const read = file => readFileSync(new URL(file,root));
 for (const {id,hash} of JSON.parse(read('catalog.json'))) {
   const tables = JSON.parse(read(id+'.runtime.json'));
   for (const t of Object.values(tables)) t.index = new Map(t.rows.map((row,i)=>[row.id,i]));

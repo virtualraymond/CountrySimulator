@@ -1,8 +1,16 @@
 using System;
 using Ledger.Simulation;
 
-if (args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration" || args[0] == "deskCalendar" || args[0] == "tradeMonth" || args[0] == "politicalEffects" || args[0] == "politicalHistory" || args[0] == "treasuryDesk"))
+if ((args.Length == 2 && (args[0] == "carrierNeeds" || args[0] == "constructionNeed")) ||
+    args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration" || args[0] == "deskCalendar" || args[0] == "tradeMonth" || args[0] == "politicalEffects" || args[0] == "politicalHistory" || args[0] == "budgetDesk" || args[0] == "publicWorks" || args[0] == "treasuryDesk"))
 {
+    GameTables projectTables=null;
+    if(args.Length==2)
+    {
+        var maps=Newtonsoft.Json.Linq.JArray.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(args[1],"catalog.json")));
+        var map=System.Linq.Enumerable.First(maps,row=>(string)row["id"]=="aurelith");
+        projectTables=new CampaignSetup(args[1],(Newtonsoft.Json.Linq.JObject)map).Tables;
+    }
     string line;
     while ((line = Console.ReadLine()) != null)
     {
@@ -14,6 +22,10 @@ if (args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[
             "tradeMonth" => TradeMonth.Run(packet),
             "politicalEffects" => PoliticalEffects.Run(packet),
             "politicalHistory" => PoliticalHistory.Run(packet),
+            "budgetDesk" => BudgetDesk.Run(packet),
+            "constructionNeed" => ConstructionNeed.Run(packet,projectTables),
+            "carrierNeeds" => CarrierNeeds.Run(packet,projectTables),
+            "publicWorks" => PublicWorks.Run(packet),
             "treasuryDesk" => TreasuryDesk.Run(packet),
             "deskCalendar" => DeskCalendar.Run(packet),
             "populationTotals" => PopulationTotals.Run(packet),

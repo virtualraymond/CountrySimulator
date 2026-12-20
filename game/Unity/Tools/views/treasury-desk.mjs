@@ -2,7 +2,7 @@ import { BAND, BAND_IDS } from '../core/ai/score.js';
 import { issue, joblessOf } from '../core/ai/util.js';
 import { aiReason } from '../core/ai/reasons.js';
 import { capOf } from '../core/fiscal/budget.js';
-import { trackBases, orders } from '../core/ai/treasury.js';
+import { trackBudget, budgetOrders } from './budget-desk.mjs';
 
 export function* treasuryDesk(ctx,n,d,{works=true,lend=true,tariff='campaign',preview=false}={}) {
   const w=ctx.world, a=w.ai, F=w.fiscal, N=w.nations, override=a.override?.spend?.[n];
@@ -36,7 +36,7 @@ export function* treasuryDesk(ctx,n,d,{works=true,lend=true,tariff='campaign',pr
         {factor:'phase',value:packet.phase},{factor:'keep_weeks',value:args.keep??0},{factor:'jobless',value:packet.jobless}]});
     }
   }
-  trackBases(w,n,!!ctx.date?.monthEnd);
+  yield* trackBudget(ctx,n);
   if(result.stop) issue(ctx,n,'set_works',{on:false});
   if(result.duration!=null) {
     const {level}=result, {on}=packet;
@@ -53,6 +53,6 @@ export function* treasuryDesk(ctx,n,d,{works=true,lend=true,tariff='campaign',pr
           {factor:'slump_response',value:d.k}]});
     }
   }
-  orders(ctx,n,d,{S,hi,cash,st},lend,tariff==='direct',tariff==='off');
+  yield* budgetOrders(ctx,n,d,{S,hi,cash,st},lend,tariff==='direct',tariff==='off');
   return 1;
 }

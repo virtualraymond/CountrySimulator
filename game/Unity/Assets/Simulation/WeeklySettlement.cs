@@ -275,6 +275,13 @@ namespace Ledger.Simulation
                         "centralDesk" => CentralDesk.Run(packet),
                         "tradeDesk" => TradeDesk.Run(packet,tables),
                         "crisisDesk" => CrisisDesk.Run(packet),
+                        "worksDesk" => WorksDesk.Run(packet),
+                        "yearDesk" => YearDesk.Run(packet),
+                        "worksOrders" => WorksOrders.Run(packet),
+                        "constructionNeed" => ConstructionNeed.Run(packet,tables),
+                        "carrierNeeds" => CarrierNeeds.Run(packet,tables),
+                        "budgetDesk" => BudgetDesk.Run(packet),
+                        "publicWorks" => PublicWorks.Run(packet),
                         "blocDesk" => BlocDesk.Run(packet),
                         "civicDesk" => CivicDesk.Run(packet),
                         _ => throw new InvalidDataException("Unexpected AI phase "+phase)
