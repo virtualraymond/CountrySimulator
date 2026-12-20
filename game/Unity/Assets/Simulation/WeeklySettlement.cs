@@ -250,9 +250,14 @@ namespace Ledger.Simulation
                     var clout = new Clout();
                     Resume("clout",clout.Count(Packet("clout"),tables));
                     Resume("cloutShares",clout.Shares(Packet("cloutShares")));
+                    if ((string)result["phase"] == "annualHistory") Resume("annualHistory",PoliticalHistory.Run(Packet("annualHistory")));
                     Resume("bread",Bread.Flags(Packet("bread")));
+                    Resume("politicalWindows",PoliticalWindows.Run(Packet("politicalWindows")));
                     Resume("approval",Approval.Run(Packet("approval")));
+                    Resume("demands",Demands.Run(Packet("demands"),tables));
+                    Resume("politicalEffects",PoliticalEffects.Run(Packet("politicalEffects")));
                     Resume("unrest",Bread.Unrest(Packet("unrest")));
+                    Resume("politicalHistory",PoliticalHistory.Run(Packet("politicalHistory")));
                 }
             }
             if ((string)result["phase"] == "leadership")
@@ -260,6 +265,11 @@ namespace Ledger.Simulation
                 Resume("leadership",Leadership.Run(Packet("leadership"),tables));
                 Resume("deskRecords",DeskRecords.Run(Packet("deskRecords"),tables));
                 Resume("deskCalendar",DeskCalendar.Run(Packet("deskCalendar")));
+                while ((string)result["phase"] is "centralDesk" or "tradeDesk")
+                {
+                    if ((string)result["phase"] == "centralDesk") Resume("centralDesk",CentralDesk.Run(Packet("centralDesk")));
+                    else Resume("tradeDesk",TradeDesk.Run(Packet("tradeDesk"),tables));
+                }
             }
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             yield return result;

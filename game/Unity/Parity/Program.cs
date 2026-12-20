@@ -1,7 +1,7 @@
 using System;
 using Ledger.Simulation;
 
-if (args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration" || args[0] == "deskCalendar" || args[0] == "tradeMonth"))
+if (args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration" || args[0] == "deskCalendar" || args[0] == "tradeMonth" || args[0] == "politicalEffects" || args[0] == "politicalHistory"))
 {
     string line;
     while ((line = Console.ReadLine()) != null)
@@ -12,6 +12,8 @@ if (args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[
         {
             "currency" => Currency.Close(packet),
             "tradeMonth" => TradeMonth.Run(packet),
+            "politicalEffects" => PoliticalEffects.Run(packet),
+            "politicalHistory" => PoliticalHistory.Run(packet),
             "deskCalendar" => DeskCalendar.Run(packet),
             "populationTotals" => PopulationTotals.Run(packet),
             "emigration" => Emigration.Run(packet),
