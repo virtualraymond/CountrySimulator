@@ -265,10 +265,21 @@ namespace Ledger.Simulation
                 Resume("leadership",Leadership.Run(Packet("leadership"),tables));
                 Resume("deskRecords",DeskRecords.Run(Packet("deskRecords"),tables));
                 Resume("deskCalendar",DeskCalendar.Run(Packet("deskCalendar")));
-                while ((string)result["phase"] is "centralDesk" or "tradeDesk")
+                while (result["phase"] is JValue token && token.Type==JTokenType.String)
                 {
-                    if ((string)result["phase"] == "centralDesk") Resume("centralDesk",CentralDesk.Run(Packet("centralDesk")));
-                    else Resume("tradeDesk",TradeDesk.Run(Packet("tradeDesk"),tables));
+                    string phase=(string)token;
+                    var packet=Packet(phase);
+                    var reply=phase switch
+                    {
+                        "treasuryDesk" => TreasuryDesk.Run(packet),
+                        "centralDesk" => CentralDesk.Run(packet),
+                        "tradeDesk" => TradeDesk.Run(packet,tables),
+                        "crisisDesk" => CrisisDesk.Run(packet),
+                        "blocDesk" => BlocDesk.Run(packet),
+                        "civicDesk" => CivicDesk.Run(packet),
+                        _ => throw new InvalidDataException("Unexpected AI phase "+phase)
+                    };
+                    Resume(phase,reply);
                 }
             }
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
