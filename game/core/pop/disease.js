@@ -115,15 +115,20 @@ export function month(ctx, C, mf, weeks) {
   };
   const G = legGraph(tables);
   const isPort = portLevelsOf(world, tables);
+  // Keep source and route order, including duplicate routes and reverse flow.
+  const links = new Array(S);
+  if (active.includes(1)) for (const r of world.trade?.routes ?? []) {
+    if (!r.sea || r.sea.region != null || !(r.flow > 0) || r.src === r.dst) continue;
+    if (active[r.src]) (links[r.src] ??= []).push(r.dst);
+    if (active[r.dst]) (links[r.dst] ??= []).push(r.src);
+  }
   for (let s = 0; s < S; s++) {
     if (!active[s]) continue;
     for (let j = G.adjStart[s]; j < G.adjStart[s + 1]; j++) {
       const t = G.adjTo[j];
       if (Pp.pressure[t] > POP.SPREAD_AT) start(t, 3, s);
     }
-    for (const r of world.trade?.routes ?? []) {
-      if (!r.sea || r.sea.region != null || !(r.flow > 0)) continue;
-      const t = r.src === s ? r.dst : r.dst === s ? r.src : -1;
+    for (const t of links[s] ?? []) {
       if (t >= 0 && t < S && t !== s && G.seaZone[t] >= 0 && isPort[t] > 0 && Pp.pressure[t] > POP.SPREAD_AT) start(t, 3, s);
     }
   }

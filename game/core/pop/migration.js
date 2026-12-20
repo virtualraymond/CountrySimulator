@@ -33,26 +33,38 @@ export function landWeeks(world, tables) {
     if (G.river[l] !== 0 || Lg?.canal?.[l]) c = Math.min(c, POP.LEG_WATER);
     cost[l] = Lg?.closed?.[l] ? BIG : c;
   }
-  const d = new Float64Array(S), nd = new Float64Array(S);
-  for (let s = 0; s < S; s++) landFrom(G, cost, s, d, nd, out, s * S);
-  return out;
-}
-/** landFrom(G, cost, s, d, nd, out, o): landWeeks' MAX_LEGS rounds from state s into out[o ..]. P10 speed-cold: a
- *  function per source (called S times a month end, so it is optimised at the first month end instead of running
- *  cold); the same rounds and sums. d / nd are scratch rows (the round's result is copied back, not swapped). */
-function landFrom(G, cost, s, d, nd, out, o) {
-  d.fill(BIG); d[s] = 0;
-  for (let k = 0; k < POP.MAX_LEGS; k++) {
-    nd.set(d);
-    for (let l = 0; l < G.n; l++) {
-      if (cost[l] >= BIG) continue;
-      const a = G.from[l], b = G.to[l];
-      if (d[a] + cost[l] < nd[b]) nd[b] = d[a] + cost[l];
-      if (d[b] + cost[l] < nd[a]) nd[a] = d[b] + cost[l];
+  // Only a state whose cost fell last round can improve its neighbours.
+  // Delay each update until the round ends to preserve the exact leg limit.
+  const pending = new Float64Array(S).fill(BIG);
+  let frontier = new Int32Array(S), next = new Int32Array(S);
+  for (let s = 0; s < S; s++) {
+    const o = s * S;
+    out[o + s] = 0;
+    frontier[0] = s;
+    let count = 1;
+    for (let k = 0; k < POP.MAX_LEGS && count; k++) {
+      let found = 0;
+      for (let i = 0; i < count; i++) {
+        const u = frontier[i], base = out[o + u];
+        for (let j = G.adjStart[u]; j < G.adjStart[u + 1]; j++) {
+          const v = G.adjTo[j], value = base + cost[G.adjLeg[j]];
+          if (value >= out[o + v] || value >= pending[v]) continue;
+          if (pending[v] === BIG) next[found++] = v;
+          pending[v] = value;
+        }
+      }
+      for (let i = 0; i < found; i++) {
+        const v = next[i];
+        out[o + v] = pending[v];
+        pending[v] = BIG;
+      }
+      const old = frontier;
+      frontier = next;
+      next = old;
+      count = found;
     }
-    d.set(nd);
   }
-  out.set(d, o);
+  return out;
 }
 export const UNREACHABLE = BIG;
 

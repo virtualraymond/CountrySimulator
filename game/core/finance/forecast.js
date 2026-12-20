@@ -59,7 +59,7 @@ export function queuedOf(ctx, n, sites = ctx.world.sites ?? []) {
  * makeBook(ctx, n) -> the nation's weekly book per item (goods, then services): buy (orders of its own buyers, plus its net
  * exports: goods shipped out of its states beyond those shipped in) and sell (made, less what plot families eat off the plot,
  * plus net imports: a plot sells its grain on the market like any seller); qb / qs the queued levels' inputs and outputs.
- * book.add(state, type, size) counts one more level; book.priceFn(r, s, base, extra) -> the price function of a candidate level
+ * book.add(state, type, size) counts one more level; book.priceFn(r, s, base, withOwn, extra, run) -> the price function of a candidate level
  * (extra: Map item key -> buy orders the level draws, as households' new orders for a good the nation does not make yet).
  */
 export function makeBook(ctx, n, local = null) {
@@ -108,7 +108,7 @@ export function makeBook(ctx, n, local = null) {
   book.marginal = (state, type) => eosMarginal(world, tables, building(state, type));
   let memo = local?.recipes ?? recipeMemo(world, tables);   // speed: for the queued levels below only (later adds read the world as it is then)
   book.add = (state, type, size) => {
-    const r = memo ? memo.level(type, state) : levelRecipe(world, tables, type, state);   // the method the queued levels will run
+    const r = memo ? memo.level(type, state) : levelRecipe(world, tables, type, state, local?.live?.(state, type));   // the method the queued levels will run
     if (!r || !(size > 0)) return;
     const bd = building(state, type), before = bd.levels * eosMult(world, tables, bd);
     bd.levels += size;
@@ -126,19 +126,49 @@ export function makeBook(ctx, n, local = null) {
   book.factor = (k, ob = 0, os = 0) => v3Price(buy[k] + qb[k] + ob, sell[k] + Math.max(0, qs[k] + os - imp[k])) / v3Price(buy[k], sell[k]);
   // withOwn false: the queued levels alone (V3's expansion impact compares both); run: effective throughput the level
   // adds, including the caller's scale bonus and the share it can sell.
+  // An output quote can substitute its delivered price while keeping the same own orders.
   book.priceFn = (r, s, base, withOwn = true, extra = null, run = 1) => {
-    const own = new Map();
-    if (withOwn) for (const [k, b, sl] of levelFlows(world, tables, s, r, run)) { const o = own.get(k) ?? [0, 0]; o[0] += b; o[1] += sl; own.set(k, o); }
-    if (withOwn && extra) for (const [k, u] of extra) { const o = own.get(k) ?? [0, 0]; o[0] += u; own.set(k, o); }
-    return (w, t, s2, item) => {
-      const k = keyOf(item, nG), o = own.get(k) ?? [0, 0];
-      const p = base(w, t, s2, item) * book.factor(k, o[0], o[1]);
+    const own = withOwn ? new Map() : null;
+    if (own) {
+      const flow = k => {
+        let entry = own.get(k);
+        if (!entry) own.set(k, entry = [0, 0]);
+        return entry;
+      };
+      for (const x of r.outputs) flow(keyOf(x.item, nG))[1] += outPerUnit(world, tables, s, r, x) * run;
+      for (const x of r.inputs) flow(keyOf(x.item, nG))[0] += x.perCap * run;
+      for (const x of r.runGoods) flow(keyOf(x.item, nG))[0] += x.perCap * run;
+      if (extra) for (const [k, u] of extra) flow(k)[0] += u;
+    }
+    return (w, t, s2, item, price = base) => {
+      const k = keyOf(item, nG), o = own?.get(k);
+      const p = price(w, t, s2, item) * book.factor(k, o?.[0], o?.[1]);
       if (item.kind !== 'good') return p;
       const b0 = baseOf(w, t, s2, item.idx);
       return Math.min(HI * b0, Math.max(LO * b0, p));
     };
   };
-  book.keysOf = (r) => levelFlows(world, tables, 0, r, 1).map((x) => x[0]);
+  // During the household price search only this good's flows affect its
+  // price. Keep each matching line separate to retain the exact sum order.
+  book.goodQuote = (r, s, g, withOwn, scale) => {
+    const output = [], input = [];
+    if (withOwn) {
+      for (const x of r.outputs) if (keyOf(x.item, nG) === g) output.push(outPerUnit(world, tables, s, r, x));
+      for (const x of r.inputs) if (keyOf(x.item, nG) === g) input.push(x.perCap);
+      for (const x of r.runGoods) if (keyOf(x.item, nG) === g) input.push(x.perCap);
+    }
+    const pe = world.markets.pe[s * nG + g], base = baseOf(world, tables, s, g);
+    return (extra, share = 1) => {
+      const run = share * scale;
+      let ob = 0, os = 0;
+      for (const q of output) os += q * run;
+      for (const q of input) ob += q * run;
+      if (withOwn) ob += extra;
+      const price = pe * book.factor(g, ob, os);
+      return Math.min(HI * base, Math.max(LO * base, price));
+    };
+  };
+  book.keysOf = r => [...r.outputs, ...r.inputs, ...r.runGoods].map(x => keyOf(x.item, nG));
   return book;
 }
 

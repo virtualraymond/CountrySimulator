@@ -432,11 +432,14 @@ export function payRho(H, g, pay) {
  * (pm: the margin is pinned).
  */
 export function signals(world, tables, b) {
-  const bd = world.buildings[b], LP = labourParams(tables), H = world.households;
-  const m = bd.revE > 0 ? (bd.revE - bd.costE) / bd.revE : -1;
-  const Rs = P10.RES_WEEKS * Math.max(0, bd.costE ?? 0);
-  const res = Rs > 0 ? bd.cash / Rs : 0;
-  const lines = linesOf(tables, LP, bd), o = bd.state * LP.nP;
+  const bd = world.buildings[b], LP = labourParams(tables);
+  const sig = operatingSignals(world, bd);
+  sig.rho ??= wagePressure(world.households, LP, bd, linesOf(tables, LP, bd));
+  return sig;
+}
+
+function wagePressure(H, LP, bd, lines) {
+  const o = bd.state * LP.nP;
   const rhoOf = (x) => payRho(H, o + x.p, (bd.wage ?? 0) * x.lad);
   let se = 0, sr = 0, big = -1, bp = -1;
   for (let l = 0; l < lines.length; l++) {
@@ -444,8 +447,16 @@ export function signals(world, tables, b) {
     if (E > 0) { se += E; sr += E * rhoOf(lines[l]); }
     if (lines[l].perCap > bp) { bp = lines[l].perCap; big = l; }
   }
-  const rho = se > 0 ? sr / se : big >= 0 ? rhoOf(lines[big]) : 1;
-  const out = { m, res, rho, Rs, pm: false };
+  return se > 0 ? sr / se : big >= 0 ? rhoOf(lines[big]) : 1;
+}
+
+// Most employers never consult the household baskets this week. A wage
+// change still records pressure at the old pay, before the first change.
+function operatingSignals(world, bd) {
+  const m = bd.revE > 0 ? (bd.revE - bd.costE) / bd.revE : -1;
+  const Rs = P10.RES_WEEKS * Math.max(0, bd.costE ?? 0);
+  const res = Rs > 0 ? bd.cash / Rs : 0;
+  const out = { m, res, rho: null, Rs, pm: false };
   const pin = pinOf(world, bd);
   if (pin) {
     if (typeof pin.margin === 'number') { out.m = pin.margin; out.pm = true; }
@@ -569,7 +580,7 @@ export function decide(ctx) {
       for (let l = 0; l < lines.length; l++) req[l] = Math.max(0, Math.min(need[l] - E[l], P10.HIRE_MAX * full[l]));
       continue;
     }
-    const sig = signals(world, tables, b);
+    const sig = operatingSignals(world, bd);
     // Raymond, 18 Dec 2026: levels that joined the building (firms.addLevels: grewWeek / grewLv) are new for NEW_AGE weeks: their
     // staff hire whatever the margin and are exempt from cuts (the wage follows the building)
     const grewAge = bd.grewWeek != null ? world.week - bd.grewWeek : Infinity;
@@ -579,7 +590,10 @@ export function decide(ctx) {
     const floor = floorOf(world, LP, bd, lines);
     bd.floorWk = floor;
     const fill = sNeed > 0 ? sE / sNeed : 1;
-    if (bd.wage < floor - EPS) setWage(ctx, bd, floor, 'floor', sig, fill);
+    if (bd.wage < floor - EPS) {
+      sig.rho ??= wagePressure(world.households, LP, bd, lines);
+      setWage(ctx, bd, floor, 'floor', sig, fill);
+    }
     const dm = decisionMargin(world, tables, bd, lines, sig, sE, sNeed);
     sig.m = dm.m;
     // an empty building restarts like a new one: its EMAs are one hiring step of the week it expects, so its own
@@ -615,6 +629,7 @@ export function decide(ctx) {
     if (age < P10.NEW_FREEZE) { /* no wage change in a new building's first weeks */ }
     else if (sig.m <= P10.M_CUT && sig.res < P10.RES_RIDE && age >= P10.NEW_AGE && bd.cool === 0) {
       // DEPEASANTING s.2: wages are sticky downward: no cut while a vacancy is still being filled (staffed only)
+      sig.rho ??= wagePressure(world.households, LP, bd, lines);
       if (sig.rho >= P10.RHO_CUT && bd.wage * (1 - P10.WAGE_STEP) >= floor - EPS && (LP.test || fill >= HIRE_NOTE)) {
         setWage(ctx, bd, bd.wage * (1 - P10.WAGE_STEP), 'fall', sig, fill);
         bd.cool = P10.COOL;
@@ -630,8 +645,10 @@ export function decide(ctx) {
       // the going wage (vacancies blocked by the Serfdom quota do not count; the margin test stays); the test model keeps rho.
       // Raymond, 17 Dec 2026 (evening): and only while the building is under 50% staffed (Victoria 3's
       // BUILDING_MAX_EMPLOYMENT_FRACTION_TO_RAISE_WAGES): a well-staffed building does not bid wages up for its last workers
+      if (LP.test) sig.rho ??= wagePressure(world.households, LP, bd, lines);
       const vacancy = LP.test ? (sig.rho <= P10.RHO_RAISE || (bd.hireFail === 1 && empShare < P10.RAISE_EMP)) : (bd.vacWk ?? 0) >= DEP.VAC_WEEKS && empShare < P10.RAISE_EMP;
       if (sig.m >= P10.M_RAISE && after >= P10.M_HIRE && bd.cool === 0 && vacancy) {
+        sig.rho ??= wagePressure(world.households, LP, bd, lines);
         setWage(ctx, bd, bd.wage * (1 + P10.WAGE_STEP), 'rise', sig, fill);
         bd.cool = P10.COOL; bd.hireWait = 0; bd.vacWk = 0;
       }
@@ -692,7 +709,7 @@ export function separate(ctx) {
     for (let l = 0; l < E.length; l++) {
       if (E[l] > full[l]) { bd.excessMonth += E[l] - full[l]; E[l] = full[l]; }
       if (E[l] > (1 + P10.EXCESS_BAND) * need[l]) {
-        if (res === null) res = signals(world, tables, b).res;
+        if (res === null) res = operatingSignals(world, bd).res;
         if (res < P10.RES_RIDE) { const x = Math.min(E[l] - need[l], STAFF.FIRE_CAP * E[l]); E[l] -= x; bd.excessMonth += x; noteFired(world, nP, s, lines[l].p, x); }
       }
     }
@@ -769,7 +786,7 @@ export function match(ctx) {
     const bd = B[b];
     if (!isActive(bd)) continue;
     const lines = linesOf(tables, LP, bd);
-    for (let l = 0; l < lines.length; l++) byState[bd.state].push({ b, l, p: lines[l].p, lad: lines[l].lad });
+    for (let l = 0; l < lines.length; l++) byState[bd.state].push({ b, l, p: lines[l].p, lad: lines[l].lad, initial: null, given: 0 });
   }
   e.crewNeed.fill(0); e.crewGot.fill(0); e.svNeed.fill(0); e.svGot.fill(0);
   L.crewPeas ??= new Float64Array(nS); L.crewLab ??= new Float64Array(nS); L.quotaHit ??= new Uint8Array(nS);
@@ -803,7 +820,6 @@ export function match(ctx) {
     // P10 s.5.7: own workers for every profession first): (a) own jobless, (b) own plot workers, (c) donors' jobless
     // in table order, (d) poaching. Was: (a)-(d) per profession in table order, so an earlier profession's openings
     // took a later profession's jobless as donors before that profession's own openings were served.
-    const E0 = new Map(), given = new Map();
     const open = (x) => e.req[x.b][x.l] - e.got[x.b][x.l];
     const fillFrom = (list, amount) => {
       let R = 0;
@@ -813,8 +829,14 @@ export function match(ctx) {
       for (const x of list) e.got[x.b][x.l] += Math.max(0, open(x)) * give / R;
       return give;
     };
-    const RL = new Array(nP);
-    for (let p = 0; p < nP; p++) RL[p] = lines.filter((x) => x.p === p && e.req[x.b][x.l] > 0);
+    // Group in building order once. Vacancies may be filled before poaching,
+    // so keep all donors separate from the initial requests.
+    const RL = new Array(nP), donors = new Array(nP);
+    for (let p = 0; p < nP; p++) RL[p] = [];
+    for (const x of lines) {
+      (donors[x.p] ??= []).push(x);
+      if (e.req[x.b][x.l] > 0) RL[x.p].push(x);
+    }
     for (let p = 0; p < nP; p++) if (RL[p].length) jl[p] -= fillFrom(RL[p], jl[p]);          // (a)
     for (let p = 0; p < nP; p++) {                                                           // (b) owner Q5
       if (!RL[p].length || !LP.WP[p] || !(H.onPlot[o + p] > 0)) continue;
@@ -874,16 +896,16 @@ export function match(ctx) {
       const req = rl.filter((x) => open(x) > EPS && !isPublic(B[x.b], tables))       // (d)
         .sort((a, c) => B[c.b].wage - B[a.b].wage || a.b - c.b || a.l - c.l);
       if (req.length) {
-        const dl = lines.filter((x) => x.p === p).sort((a, c) => B[a.b].wage - B[c.b].wage || a.b - c.b || a.l - c.l);
+        const dl = donors[p].sort((a, c) => B[a.b].wage - B[c.b].wage || a.b - c.b || a.l - c.l);
         for (const r of req) {
           for (const d of dl) {
             if (!(open(r) > EPS)) break;
             if (d.b === r.b || !(B[d.b].wage * P10.JOB_SWITCH <= B[r.b].wage)) continue;
-            const key = d.b * 4096 + d.l;
-            if (!E0.has(key)) { E0.set(key, B[d.b].emp[d.l]); given.set(key, 0); }
-            const x = Math.min(open(r), P10.POACH_MAX * E0.get(key) - given.get(key), B[d.b].emp[d.l]);
+            // The same line object participates in both poaching passes.
+            d.initial ??= B[d.b].emp[d.l];
+            const x = Math.min(open(r), P10.POACH_MAX * d.initial - d.given, B[d.b].emp[d.l]);
             if (!(x > 0)) continue;
-            B[d.b].emp[d.l] -= x; given.set(key, given.get(key) + x);
+            B[d.b].emp[d.l] -= x; d.given += x;
             e.got[r.b][r.l] += x;
             const rb = B[r.b];
             rb.poachedMonth += x;
@@ -901,15 +923,14 @@ export function match(ctx) {
         if (d.p===r.p || !LP.WP[d.p] || !(B[d.b].emp[d.l]>EPS)) continue;
         const wage = B[d.b].wage*d.lad;
         if (wage*P10.JOB_SWITCH > B[r.b].wage*r.lad) continue;
-        const key = d.b*4096+d.l;
-        if (!E0.has(key)) { E0.set(key,B[d.b].emp[d.l]); given.set(key,0); }
+        d.initial ??= B[d.b].emp[d.l];
         const ratio = LP.PW[r.p]/LP.PW[d.p];
         const x = Math.min(open(r),eligible(d.p,r.p),ratio*B[d.b].emp[d.l],
-          ratio*(P10.POACH_MAX*E0.get(key)-given.get(key)));
+          ratio*(P10.POACH_MAX*d.initial-d.given));
         if (!(x>EPS)) continue;
         moveFamilies(ctx,s,d.p,r.p,x/ratio);
         B[d.b].emp[d.l] -= x/ratio;
-        given.set(key,given.get(key)+x/ratio);
+        d.given += x/ratio;
         e.got[r.b][r.l] += x;
         B[r.b].poachedMonth += x;
         const base = wage/r.lad, old = B[r.b].poachFrom;
