@@ -64,13 +64,13 @@ export function schoolState(world, tables) {
 }
 
 /**
- * stepSize(world, tables): weekly, the institution's size moves toward its level by SIZE_WEEK x (1 + Advanced research instSpeed)
+ * stepSize(world, tables, days): daily, or seven days for a standalone weekly call, the institution's size moves toward its level by SIZE_WEEK x (1 + Advanced research instSpeed)
  * (V3 country_institution_size_change_speed_institution_schools_mult), up or down.
  */
-export function stepSize(world, tables) {
+export function stepSize(world, tables, days = 7) {
   const S = schoolState(world, tables);
   for (let n = 0; n < S.level.length; n++) {
-    const d = S.level[n] - S.size[n], step = SCHOOLS.SIZE_WEEK * (1 + principleFx(world, n, 'instSpeed'));
+    const d = S.level[n] - S.size[n], step = SCHOOLS.SIZE_WEEK * (days / 7) * (1 + principleFx(world, n, 'instSpeed'));
     S.size[n] += Math.abs(d) <= step ? d : Math.sign(d) * step;
   }
 }

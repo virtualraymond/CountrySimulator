@@ -113,16 +113,18 @@ export function effectsOf(step, level) {
 }
 
 /**
- * stepSize(world, tables): weekly (progress outputs), the size moves toward the level by SIZE_WEEK, up or down; then the per-nation
+ * stepSize(world, tables, days): daily, or seven days for a standalone weekly call (progress outputs), the size moves toward the level by SIZE_WEEK, up or down; then the per-nation
  * effects the population and politics read without importing this module are stored: food[n] (food security added), mort[n]
  * (state_mortality_mult), mortW[n] (state_mortality_wealth_mult) and solAdd[g] per household group (standard of living added).
  */
-export function stepSize(world, tables) {
+export function stepSize(world, tables, days = 7) {
   const S = healthState(world, tables), nN = S.level.length;
   for (let n = 0; n < nN; n++) {
-    const d = S.level[n] - S.size[n], step = HEALTH.SIZE_WEEK;
+    const d = S.level[n] - S.size[n], step = HEALTH.SIZE_WEEK * (days / 7);
     S.size[n] += Math.abs(d) <= step ? d : Math.sign(d) * step;
   }
+  // Population and household effects are consumed at weekly settlement.
+  if ((world.dayOfWeek ?? 0) < 6 && days < 7) return;
   const nS = world.dims.nStates, nP = profInfo(tables).nP, ids = profInfo(tables).ids;
   if (!Array.isArray(S.food) || S.food.length !== nN) { S.food = new Array(nN).fill(0); S.mort = new Array(nN).fill(0); S.mortW = new Array(nN).fill(0); }
   if (!Array.isArray(S.solAdd) || S.solAdd.length !== nS * nP) S.solAdd = new Array(nS * nP).fill(0);

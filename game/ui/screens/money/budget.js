@@ -122,6 +122,12 @@ export function wants(m) {
  * schoolsRowHtml(m) -> the Schools institution row in Politics (core/progress/schools.js, Victoria 3 institution_schools):
  * the investment level with − / + (set_schools), the institution's size, the access it gives, its weekly cost and what one more level costs.
  */
+function sizeLabel(key, size, text) {
+  if (!Number.isFinite(size)) return esc(text);
+  const value = size.toFixed(4);
+  return esc(text).replace('Size ' + value, `Size <span data-service-size="${key}">${value}</span>`);
+}
+
 export function schoolsRowHtml(m) {
   const S = m.get('schools');
   if (!S) return '';
@@ -131,7 +137,7 @@ export function schoolsRowHtml(m) {
     title: off ? 'The No Schools law has no institution: pass a schools law to invest in it' : `Investment level ${S.min} to ${S.max}; the institution's size moves about one level a year toward it` });
   const per = S.wealthRate > 0 ? `${fmtPct(S.wealthRate, 1)} per level for each wealth level of a pop` : `${fmtPct(S.rate, 1)} per level`;
   const schooled = S.wealthRate > 0 ? `${fmtPct(S.wealthRate, 1)} × pop wealth of children schooled per level` : `${fmtPct(S.rate, 1)} of children schooled per level`;
-  const sub = off ? 'No Schools law: no schooling' : `Size ${S.size.toFixed(2)}, ${schooled}, ${fmtPct(S.access, 1)} reached`;
+  const sub = off ? 'No Schools law: no schooling' : `Size ${S.size.toFixed(4)}, ${schooled}, ${fmtPct(S.access, 1)} reached`;
   const bur = (x) => `${(Math.round(x * 10) / 10).toLocaleString('en')} Bureaucracy`;
   const speed = S.speedBoost ? `Size grows ${fmtPct(S.speed * 52, 0)} of a level a year: ${fmtPct(S.speedBase * 52, 0)} base plus ${fmtPct(S.speedBoost, 0)} from the Advanced research principle (${fmtPct(S.speedBase * 52 * S.speedBoost, 0)})`
     : `Size grows ${fmtPct(S.speedBase * 52, 0)} of a level a year (the Advanced research principle would add 25% to 50%)`;
@@ -140,7 +146,7 @@ export function schoolsRowHtml(m) {
     + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${esc(bur(S.costNext))} in all</div>` : '')
     + `<div class="dl">${esc(speed)}.</div>`
     + `<div class="dl">Access is the law's ${per} times the institution's size. A level costs Bureaucracy for the whole investment level, not the size: ${esc(bur(S.costLevel))} for ${esc(Math.round(S.people / 1000).toLocaleString('en'))} thousand people.</div>`;
-  return v3Row({ key: 'sp:schools', name: `${icon('book', { size: 14 })} Schools institution`, sub: esc(sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
+  return v3Row({ key: 'sp:schools', name: `${icon('book', { size: 14 })} Schools institution`, sub: sizeLabel('schools', S.size, sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
     title: `Victoria 3 Schools institution: each level costs ${off ? 'Bureaucracy' : bur(S.costLevel)}; ${speed}`, pv: pvSlot('schools'), detail });
 }
 
@@ -170,14 +176,14 @@ export function healthRowHtml(m) {
     ...(E.solUpper ? [`Upper strata standard of living ${pts(E.solUpper)}`] : []),
     ...(E.clout ? [`${E.clout.group === 2 ? 'Devout' : 'Petty Bourgeoisie'} clout ${at(E.clout.value)}`] : []),
     `Pollution harm ${sgn(E.pollution ?? 0)}: no effect here (no pollution model)`];
-  const sub = off ? 'No Health System law: no public health care' : `Size ${S.size.toFixed(2)}: ${lines[0] ?? ''}`;
+  const sub = off ? 'No Health System law: no public health care' : `Size ${S.size.toFixed(4)}: ${lines[0] ?? ''}`;
   const law = { charitable_health_system: 'Charitable Health System law', private_health_insurance: 'Private Health Insurance law' };
   const mults = (S.costLines ?? []).map((l) => `${law[l.factor] ?? l.factor} ${fmtPct(l.value, 0)}`).join(', ');
   const detail = off ? '' : lines.map((x) => `<div class="dl">${esc(x)}</div>`).join('')
     + `<div class="dl"><span class="k">Cost of one level</span>${esc(bur(S.costLevel))}${mults ? ` <small class="lw-dim">(${esc(mults)})</small>` : ''}</div>`
     + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${esc(bur(S.costNext))} in all</div>` : `<div class="dl">At the cap: ${esc(capTxt || 'research Teaching hospitals')}</div>`)
     + `<div class="dl">The size grows ${fmtPct(S.speed * 52, 0)} of a level a year. A level costs Bureaucracy for the whole investment level, not the size: ${esc(bur(S.costLevel))} for ${esc(Math.round(S.people / 1000).toLocaleString('en'))} thousand people.</div>`;
-  return v3Row({ key: 'sp:health', name: `${icon('bandage', { size: 14 })} Health System institution`, sub: esc(sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
+  return v3Row({ key: 'sp:health', name: `${icon('bandage', { size: 14 })} Health System institution`, sub: sizeLabel('health', S.size, sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
     title: lines.join('\n') || 'Victoria 3 Health System institution', pv: pvSlot('health'), detail });
 }
 
@@ -196,14 +202,14 @@ export function workplaceRowHtml(m) {
   const bur = (x) => `${(Math.round(x * 10) / 10).toLocaleString('en')} Bureaucracy`;
   const cut = 1 - S.conditions;
   const sub = off ? 'No Workers\' Rights: mines, mills and docks kill at full Dangerous Working Conditions'
-    : `Size ${S.size.toFixed(2)}: dangerous working conditions -${fmtPct(cut, 0)}${S.minWage > 0 ? `, wage floor +${fmtPct(S.minWage, 0)}` : ''}`;
+    : `Size ${S.size.toFixed(4)}: dangerous working conditions -${fmtPct(cut, 0)}${S.minWage > 0 ? `, wage floor +${fmtPct(S.minWage, 0)}` : ''}`;
   const lines = off ? [] : [`Dangerous Working Conditions: ${fmtPct(S.conditionsCut, 0)} x level ${S.effLevel.toFixed(2)} = -${fmtPct(cut, 0)} (extra deaths of workers in mines, industry, plantations, logging, transport and fishing)`,
     S.minWageRate > 0 ? `Wage floor (Workers' Protections): ${fmtPct(S.minWageRate, 0)} x level ${S.effLevel.toFixed(2)} = +${fmtPct(S.minWage, 0)} on the Basic basket` : 'Wage floor: none under Regulatory Bodies (Workers\' Protections adds 10% a level)'];
   const detail = off ? '' : lines.map((x) => `<div class="dl">${esc(x)}</div>`).join('')
     + `<div class="dl"><span class="k">Cost of one level</span>${esc(bur(S.costLevel))}</div>`
     + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${esc(bur(S.costNext))} in all</div>` : '')
     + `<div class="dl">The size grows ${fmtPct(S.speed * 52, 0)} of a level a year. A level costs Bureaucracy for the whole investment level, not the size: ${esc(bur(S.costLevel))} for ${esc(Math.round(S.people / 1000).toLocaleString('en'))} thousand people.</div>`;
-  return v3Row({ key: 'sp:workplace', name: `${icon('hard-hat', { size: 14 })} Workplace Safety institution`, sub: esc(sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
+  return v3Row({ key: 'sp:workplace', name: `${icon('hard-hat', { size: 14 })} Workplace Safety institution`, sub: sizeLabel('workplace', S.size, sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
     title: lines.join('\n') || 'Victoria 3 Workplace Safety institution', pv: pvSlot('workplace'), detail });
 }
 
@@ -221,7 +227,7 @@ export function socialSecurityRowHtml(m) {
   const ctl = stepHtml({ down: mk(-1), up: mk(1), text: off ? 'none' : `${lv} of ${S.max}`,
     title: off ? 'No Social Security law: no institution. Pass a Welfare law to invest in it' : `Investment level ${S.min} to ${S.max} (${capTxt || 'no tech yet: 1'}; at most 5); the size moves about one level a year toward it` });
   const bur = (x) => `${(Math.round(x * 10) / 10).toLocaleString('en')} Bureaucracy`;
-  const sub = off ? 'No Social Security law: the jobless and low paid get nothing from the state' : `Size ${S.size.toFixed(2)}: welfare tops pay up to ${fmtPct(S.relief, 0)} of the wage${S.wageTarget > 0 ? `, wage floor +${fmtPct(S.wageTarget, 0)}` : ''}`;
+  const sub = off ? 'No Social Security law: the jobless and low paid get nothing from the state' : `Size ${S.size.toFixed(4)}: welfare tops pay up to ${fmtPct(S.relief, 0)} of the wage${S.wageTarget > 0 ? `, wage floor +${fmtPct(S.wageTarget, 0)}` : ''}`;
   const name = { social_security: 'Social Security institution', old_age_pension: 'Old Age Pension law' };
   const rl = (S.reliefLines ?? []).map((l) => `${name[l.factor] ?? l.factor}: ${fmtPct(l.per, 0)} x level ${l.level.toFixed(2)} = ${fmtPct(l.value, 0)}`);
   const hover = off ? '' : ['Welfare tops every covered worker, employed or jobless, up to this share of the local wage', ...rl, `= ${fmtPct(S.relief, 0)}`,
@@ -232,7 +238,7 @@ export function socialSecurityRowHtml(m) {
     + `<div class="dl"><span class="k">Cost of one level</span>${esc(bur(S.costLevel))}</div>`
     + (S.costNext != null ? `<div class="dl"><span class="k">Raising it to ${lv + 1}</span>${esc(bur(S.costNext))} in all</div>` : `<div class="dl">At the cap: ${esc(capTxt || 'research Democracy to raise it')}</div>`)
     + `<div class="dl">The size grows ${fmtPct(S.speed * 52, 0)} of a level a year. A level costs Bureaucracy for the whole investment level, not the size: ${esc(bur(S.costLevel))} for ${esc(Math.round(S.people / 1000).toLocaleString('en'))} thousand people.</div>`;
-  return v3Row({ key: 'sp:socialSecurity', name: `${icon('life-ring', { size: 14 })} Social Security institution`, sub: esc(sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
+  return v3Row({ key: 'sp:socialSecurity', name: `${icon('life-ring', { size: 14 })} Social Security institution`, sub: sizeLabel('socialSecurity', S.size, sub), mid: ctl, val: off ? '' : esc(bur(S.costNow)),
     title: hover || 'Victoria 3 Social Security institution', pv: pvSlot('socialSecurity'), detail });
 }
 
@@ -262,7 +268,7 @@ export function securityRowHtml(m,id) {
     ...S.research, ...(police && S.law === 1 ? ['Dedicated or Militarized Police allow two more levels.'] : [])]
     .map(x=>`<div class="dl">${esc(x)}</div>`).join('');
   return v3Row({ key:'sp:'+id, name:icon(police ? 'shield' : 'flag',{size:14})+' '+esc(name), mid:ctl, pv:pvSlot(id), detail,
-    sub:esc(S.max ? law+' · Size '+S.size.toFixed(2)+' · '+lines[0] : law+' in force. Change the law to invest.'),
+    sub:sizeLabel(id, S.size, S.max ? law+' · Size '+S.size.toFixed(4)+' · '+lines[0] : law+' in force. Change the law to invest.'),
     val:S.max ? esc(cost(S.level*S.cost)) : '', title:S.max ? lines.join('\n') : law });
 }
 

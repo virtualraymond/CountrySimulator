@@ -15,6 +15,8 @@ import { offerPacket } from './trade/traders.js';
 import { relayOffers } from './trade/legs.js';
 import { runFreightStage } from './stages/freight.js';
 import { runFinanceStage } from './stages/finance.js';
+import { advanceServices } from './progress/public.js';
+import { stepSize as advanceWelfare } from './fiscal/socialSecurity.js';
 import { runInvestmentStage } from './stages/investment.js';
 import { COMMANDS } from './commands/index.js';
 import { initFinance } from './finance/banks.js';
@@ -80,6 +82,18 @@ export function createSim({ tables, tablesHash, network = false, seed, startYear
   return { tables, tablesHash, world, rng, inbox: [] };
 }
 
+/** Advance one day before the weekly close, without touching the weekly books. */
+export function runInterimDay({ world, tables }) {
+  const day = world.dayOfWeek ?? 0;
+  if (day >= 6) throw new Error('The seventh day requires weekly settlement');
+  // Calendar-only saves from the first daily build can be midweek.
+  // Catch up their unprocessed days once, never repeat a saved increment.
+  const days = day + 1 - (world.institutionDays ?? 0);
+  if (world.progress) advanceServices(world, tables, days);
+  if (world.fiscal) advanceWelfare(world, tables, days);
+  world.institutionDays = world.dayOfWeek = day + 1;
+}
+
 /**
  * runWeek(sim, { stages, handlers, ledger }) -> { week, date, reasons, breaks }
  * Order: drain sim.inbox (commands, in arrival order) -> zero flows -> stages in order -> ledger -> week + 1.
@@ -91,6 +105,10 @@ export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, led
   const { world, tables, rng } = sim;
   if (world.politics?.historyStart == null) recordMood(world,world.week);
   const date = dateOf(world.week, world.startYear);
+  // Fast-forward and manual day stepping must traverse identical growth.
+  if (stages === STAGES || stages.some(s => s.id === 'investment') && stages.some(s => s.id === 'finance')) {
+    while ((world.dayOfWeek ?? 0) < 6) runInterimDay(sim);
+  }
   if (world.trade?.network && !offers) {
     const packet = offerPacket(sim);
     if (packet) offers = [relayOffers(packet)];
@@ -123,6 +141,8 @@ export function runWeek(sim, { stages = STAGES, handlers = COMMAND_HANDLERS, led
 
   const breaks = ledger ? ledger.end(world, tables) : [];
   if (breaks.length) throw new LedgerError(breaks);
+  if (world.dayOfWeek != null) delete world.dayOfWeek;
+  if (world.institutionDays != null) delete world.institutionDays;
   world.week += 1;
   if (world.politics?.cabinet) for (let n=0;n<world.dims.nNations;n++)
     refreshGovernment(world,tables,n,false);

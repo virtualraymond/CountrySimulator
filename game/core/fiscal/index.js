@@ -166,7 +166,7 @@ export function fiscalWeekly(ctx) {
   if (!F) return;
   const nN = world.dims.nNations, nS = world.dims.nStates;
   for (let s = 0; s < nS; s++) F.wf[s] = Wf(world, tables, s);
-  ssStepSize(world, tables);   // the Social Security institution's size moves toward its level (socialSecurity.js)
+  ssStepSize(world, tables, 7 - (world.institutionDays ?? 0));   // the Social Security institution's size moves toward its level (socialSecurity.js)
   // (1) taxes, and minting
   collectWeekly(ctx);
   mintWeekly(ctx);

@@ -119,6 +119,7 @@ export function checkEnvelope(env, maxVersion = SAVE_VERSION) {
   if (!isObj(env.state)) bad('world state missing');
   if (env.state.week !== env.week) bad('week does not match the world state');
   const day = env.state.dayOfWeek;
+  if (env.state.institutionDays !== undefined && env.state.institutionDays !== day) bad('institution clock mismatch');
   if (day !== undefined && (!Number.isInteger(day) || day < 0 || day > 6)) bad('invalid day of week');
   const d = env.state.dims;
   if (!isObj(d) || d.nGoods !== env.ids.goods.length || d.nStates !== env.ids.states.length || d.nNations !== env.ids.nations.length) {
