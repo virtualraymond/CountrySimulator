@@ -12,13 +12,16 @@ namespace Ledger.Simulation
             public ForecastBook Book;
             public HashSet<int> Keys;
             public Action<JObject> Update;
+            public Func<JObject> Detail;
         }
+
+        public static JObject Detail(JObject c) => c?.Annotation<Revision>()?.Detail();
 
         public static IEnumerable<JObject> Reprice(JObject c,IEnumerable<JObject> remaining,double size)
         {
             var update=c.Annotation<Revision>();
             var changed=new List<JObject>();
-            if(update==null) return changed;
+            if(update?.Book==null) return changed;
             update.Book.Add((int)c["state"],(string)c["type"],size);
             foreach(var x in remaining)
             {
@@ -124,26 +127,32 @@ namespace Ledger.Simulation
                 {
                     int j=index,i=s*nt+j;
                     var row=t["buildings"][j]; string type=(string)row["id"];
-                    if(only!=null && (string)only["type"]!=type || Yes(row["public"]) || type=="construction") continue;
+                    if(only!=null && (string)only["type"]!=type) continue;
+                    var audit=scratch?.Annotation<NativeInvestmentAudit>();
                     bool test=row["output"]?.Type==JTokenType.String;
-                    if(test)
+                    string denied=null;
+                    if(Yes(row["public"]) || type=="construction") denied="government_only";
+                    else if(test)
                     {
-                        if((int?)row["fromYear"]>((int?)x["startYear"]??1836)+(int)x["week"]/52 ||
-                            Yes(row["restricted"]) && t["states"][s]["allowed"]?.Any(a=>(string)a==type)!=true) continue;
+                        if((int?)row["fromYear"]>((int?)x["startYear"]??1836)+(int)x["week"]/52) denied="year";
+                        else if(Yes(row["restricted"]) && t["states"][s]["allowed"]?.Any(a=>(string)a==type)!=true) denied="restricted";
                     }
-                    else if(!(row["build"] is JObject) || (row["unlockTechs"] as JArray)?.Any(a=>!Knows(w,n,(string)a))==true) continue;
+                    else if(!(row["build"] is JObject)) denied="not_buildable";
+                    else if(row["unlockTechs"] is JArray unlock)
+                        foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
+                    if(denied!=null) { audit?.Inspect(s,type,null,null,denied); continue; }
                     var r=LevelRecipe(w,recipes,s,type);
                     var o=r?.Outputs.FirstOrDefault();
-                    if(o==null) continue;
+                    if(o==null) { audit?.Inspect(s,type,r,null,"no_output"); continue; }
                     double cost=ProjectCost(w,type,s,1);
-                    if(!(cost>0)) continue;
+                    if(!(cost>0)) { audit?.Inspect(s,type,r,null,"no_build_cost"); continue; }
                     double duration=BuildYears(w,s,row);
                     double signal=Materials(t,row).Any(mt=>Col(w,inv["fillLast"])[s*ng+mt.g]<.99)?1:0;
                     if(type=="railway" && x["legs"] is JObject &&
                         RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null)) continue;
                     bool fresh=all[i]<=0 && !(demand.Live(s,j)>0);
                     bool ringed=natCap[j]>0 && !fresh;
-                    var book=test?null:fc;
+                    var forecast=test?null:fc;
                     int Key(Recipe.Flow a)=>a.Index+(a.IsService?ng:0);
                     int main=Key(o);
                     double buys=Col(w,inv["buyLast"])?[s*ni+main]??0,makes=Col(w,inv["makeLast"])?[s*ni+main]??0;
@@ -158,11 +167,19 @@ namespace Ledger.Simulation
                     var c=new JObject {["state"]=s,["type"]=type,["whole"]=!test,
                         ["scale"]=cap[i]>0?cap[i]:Math.Max(5,.03*pop),["place"]=place};
                     if(host!=n) c["host"]=host;
-                    void Value(JObject target)
+                    JObject Value(JObject target,ForecastBook book,bool withOwn=true,bool lines=false)
                     {
                         double scale=book?.Marginal(s,type)??1,sold=1;
+                        if(book==null && live[i]!=null)
+                        {
+                            var copy=(JObject)live[i].DeepClone();
+                            double levels=(double?)copy["levels"]??0;
+                            double before=levels*Scale(w,copy);
+                            copy["levels"]=levels+1;
+                            scale=(levels+1)*Scale(w,copy)-before;
+                        }
                         var extra=new Dictionary<int,double>();
-                        bool remaining=false;
+                        bool remaining=fc!=null && x["markets"]["localWanted"] is JObject && x["markets"]["sellOrd"] is JObject;
                         if(!test && x["markets"]?["sellOrd"] is JObject)
                         {
                             double? st=natCap[j]>0?demand.SellThrough(j):null;
@@ -177,7 +194,7 @@ namespace Ledger.Simulation
                                     continue;
                                 }
                                 if(st.HasValue) { if(k==main) sold=st.Value; continue; }
-                                var orders=demand.NewOrders(s,r,a,book,true,scale);
+                                var orders=demand.NewOrders(s,r,a,book,withOwn,scale);
                                 if(k==main) sold=orders.st;
                                 if(orders.add>0) extra[k]=orders.add;
                             }
@@ -187,10 +204,10 @@ namespace Ledger.Simulation
                         {
                             double price=best?BestItemPrice(w,s,a):ItemPrice(w,s,a);
                             extra.TryGetValue(Key(a),out double add);
-                            return book?.Quote(r,s,Key(a),own,run*scale,add,price)??price;
+                            return book?.Quote(r,s,Key(a),own && withOwn,run*scale,add,price)??price;
                         }
                         double impact=0;
-                        if(book!=null && run>0 && remaining && book.Levels(s,type)>0)
+                        if(book!=null && withOwn && run>0 && remaining && book.Levels(s,type)>0)
                         {
                             double levels=book.Levels(s,type);
                             var b=live[i];
@@ -217,13 +234,34 @@ namespace Ledger.Simulation
                         double local=fresh?0:Balance(false),best=ringed && cap[i]>0?0:Balance(true);
                         double start=.7*52*(run*best+impact)*conf, here=52*(run*local+impact)*conf;
                         double exp=ringed?here:start, own=cap[i]>0?here:start;
-                        target["perUnit"]=JObject.FromObject(new {exp,cost,ret=Return(exp),raw=exp/cost,rev=run*Revenue(fresh),
-                            bal=run*(fresh?best:local),signal,T=duration,coming=0,trend=ringed?trend[j]:0,hurdle=need});
-                        target["place"]["own"]=JObject.FromObject(new {exp=own,ret=Return(own),ring=cap[i]>0});
-                        if(privateRank && book!=null) target["priority"]=Priority(w,book,s,row,r,exp,scale*run);
+                        double rev=run*Revenue(fresh), bal=run*(fresh?best:local);
+                        if(target!=null)
+                        {
+                            target["perUnit"]=JObject.FromObject(new {exp,cost,ret=Return(exp),raw=exp/cost,rev,
+                                bal,signal,T=duration,coming=0,trend=ringed?trend[j]:0,hurdle=need});
+                            target["place"]["own"]=JObject.FromObject(new {exp=own,ret=Return(own),ring=cap[i]>0});
+                            if(privateRank && book!=null) target["priority"]=Priority(w,book,s,row,r,exp,scale*run);
+                            return null;
+                        }
+                        var detail=JObject.FromObject(new {exp,ownExp=own,rev,bal,impact=remaining?(double?)impact:null,run,kE=scale});
+                        if(!lines) return detail;
+                        JObject Line(Recipe.Flow a,bool produced)
+                        {
+                            double qty=scale*run*(produced?Output(w,s,r,a):a.PerCapacity);
+                            return JObject.FromObject(new {item=new {kind=a.IsService?"service":"good",idx=a.Index},
+                                qty,value=qty*PriceOf(a,produced && fresh)});
+                        }
+                        detail["out"]=new JArray(r.Outputs.Select(a=>Line(a,true)));
+                        detail["in"]=new JArray(r.Inputs.Concat(r.Running).Select(a=>Line(a,false)));
+                        detail["staff"]=new JArray(r.Staff.Select(job=>JObject.FromObject(new {prof=job.Profession,
+                            n=run*job.PerCapacity,wage=run*job.PerCapacity*Wage(w,s,job.Profession)})));
+                        return detail;
                     }
-                    Value(c);
-                    if(book!=null) c.AddAnnotation(new Revision {Book=book,Update=Value,
+                    Value(c,forecast);
+                    audit?.Inspect(s,type,r,c,null);
+                    c.AddAnnotation(new Revision {Book=forecast,Update=target=>Value(target,forecast),
+                        Detail=()=>new JObject {["at"]=Value(null,forecast,true,true),
+                            ["no"]=forecast==null?null:Value(null,forecast,false),["now"]=Value(null,null,true,true)},
                         Keys=new HashSet<int>(r.Outputs.Concat(r.Inputs).Concat(r.Running).Select(Key))});
                     output.Add(c);
                 }

@@ -78,7 +78,11 @@ namespace Ledger.Simulation
             yield return "freight";
             boundary?.Invoke("clearing");
             foreach (var label in clearing(w, reasons, scratch)) yield return label;
-            if (!date.MonthEnd) yield return "clearing";
+            if (!date.MonthEnd)
+            {
+                NativeInvestment.Prepare(w, reasons, scratch);
+                yield return "clearing";
+            }
             Invoke("households", households);
             Invoke("finance", finance);
             boundary?.Invoke("investment");
