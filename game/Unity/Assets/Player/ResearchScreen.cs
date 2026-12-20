@@ -141,19 +141,23 @@ namespace Ledger.Player
                 return;
             }
 
+            var catalog=r["catalog"] as JObject;
+            bool readOnly=catalog!=null;
+            if(readOnly)trees=(JObject)r["trees"];
+            JObject Info(string key)=>readOnly?(JObject)catalog[key]:tables.Find("techs",key);
             var techs = rows.Cast<JObject>().ToDictionary(x => (string)x["id"]);
             var queue = r["queue"].Values<string>().ToList();
             var limit = (int)r["limit"];
             bool auto = (bool)r["auto"], methods = (bool)r["methods"];
             string nation = (string)view["nation"];
-            bool active = issue != null && nation != null;
-            string Name(string id) => ((string)tables.Find("techs", id)?["name"] ?? id).Split('[')[0].Trim();
+            bool active = !readOnly && issue != null && nation != null;
+            string Name(string id) => ((string)Info(id)?["name"] ?? id).Split('[')[0].Trim();
             string selected = queue.FirstOrDefault(techs.ContainsKey) ??
                 (string)(rows.FirstOrDefault(x => (bool)x["open"]) ?? rows[0])["id"];
             string lane="P";
             bool focus=false,inspecting=false;
             string Branch(string b) => b=="P"?"Production":b=="T"?"Transport and money":"Society";
-            string State(string key) => !techs.ContainsKey(key)?"Not yet":(bool)techs[key]["known"]?"Known":key==(string)r["studying"]?"Studying":
+            string State(string key) => readOnly||!techs.ContainsKey(key)?"Not yet":(bool)techs[key]["known"]?"Known":key==(string)r["studying"]?"Studying":
                 (bool)techs[key]["open"]?"Available":"Locked";
             var banner=Box(panel,true);
             banner.style.height=121;
@@ -177,10 +181,14 @@ namespace Ledger.Player
             Type(innovation,"INNOVATION",11,Gold,true);
             var points=Box(innovation,true);
             CampaignScreen.Art(points,"ui-nav-techtree",27,27);
-            Type(points,Math.Floor((double)r["rate"]+.5).ToString("0"),23,Cream,true);
-            points.tooltip=$"{(double)r["rate"]:N1} per week · {(double)r["pool"]:N1} research points banked";
-            if(navigate!=null)points.RegisterCallback<ClickEvent>(_=>navigate("drawer","rp:"+nation));
-            Type(innovation,$"Innovation a week, cap {(double)r["cap"]:0}",12,Dim);
+            if(readOnly)Type(points,"Not yet",14,Dim);
+            else
+            {
+                Type(points,Math.Floor((double)r["rate"]+.5).ToString("0"),23,Cream,true);
+                points.tooltip=$"{(double)r["rate"]:N1} per week · {(double)r["pool"]:N1} research points banked";
+                if(navigate!=null)points.RegisterCallback<ClickEvent>(_=>navigate("drawer","rp:"+nation));
+                Type(innovation,$"Innovation a week, cap {(double)r["cap"]:0}",12,Dim);
+            }
             Type(innovation,$"{rows.Count(x=>(bool)x["known"])} / {rows.Count} known",12,Dim);
             var options=Box(innovation);
             var lanes=Box(panel,true);
@@ -200,7 +208,7 @@ namespace Ledger.Player
             }
             var filters=Box(panel,true);
             filters.style.height=35;
-            var status=Type(filters,!active?"Orders are unavailable.":(bool)r["submitted"]?
+            var status=Type(filters,readOnly?"This map has no research yet. Explore the technologies and their prerequisites.":!active?"Orders are unavailable.":(bool)r["submitted"]?
                 "Research orders await weekly settlement.":"Select a technology for unlock details.",13,Dim);
             status.style.flexGrow=1;
             status.style.flexBasis=0;
@@ -254,14 +262,14 @@ namespace Ledger.Player
             var latest=r["recent"].Values<string>().ToList();
             var knownRows=rows.Where(x=>(bool)x["known"]).Reverse()
                 .OrderBy(x=>{var rank=latest.IndexOf((string)x["id"]);return rank<0?int.MaxValue:rank;})
-                .ThenByDescending(x=>(int)tables["techs"][(string)x["id"]]["decade"]).Take(6);
+                .ThenByDescending(x=>(int)Info((string)x["id"])["decade"]).Take(6);
             foreach(var item in knownRows){
                 string key=(string)item["id"];
                 var line=Box(grid,true);
-                line.tooltip=$"{Name(key)} ({tables["techs"][key]["decade"]}s)";
+                line.tooltip=$"{Name(key)} ({Info(key)["decade"]}s)";
                 line.style.width=Length.Percent(50);
                 line.style.height=30;
-                Medal(line,tables,key,(string)tables["techs"][key]["branch"],23);
+                Medal(line,tables,key,(string)Info(key)["branch"],23);
                 Type(line,Name(key),12,Cream).style.flexShrink=1;
                 CampaignScreen.Art(line,"ui-ic-check",12,12);
                 line.RegisterCallback<ClickEvent>(_=>Select(key));
@@ -293,7 +301,7 @@ namespace Ledger.Player
                 detail.scrollOffset=Vector2.zero;
                 inspecting=true;
                 selected = id;
-                lane=(string)tables["techs"][id]["branch"];
+                lane=(string)Info(id)["branch"];
                 filter.SetValueWithoutNotify(filter.choices[0]);
                 search.SetValueWithoutNotify("");
                 focus=true;
@@ -310,14 +318,14 @@ namespace Ledger.Player
                     return;
                 }
                 var tech = techs[selected];
-                var info = tables["techs"][selected];
+                var info = Info(selected);
                 var missing = tech["missing"].Values<string>().ToList();
                 bool known = (bool)tech["known"], open = (bool)tech["open"];
                 Medal(detail,tables,selected,lane,43);
                 Type(detail,$"{selected}  ·  {Branch(lane)}  ·  {info["strand"]}",13,Dim);
-                Text(detail,$"{info["decade"]}s  ·  Era {info["tier"]}  ·  {(known?"Known":selected==(string)r["studying"]?"Studying":open?"Available":"Locked")}",14);
+                Text(detail,$"{info["decade"]}s  ·  Era {info["tier"]}  ·  {State(selected)}",14);
                 if((bool?)tech["ahead"]==true)Type(detail,"Ahead of its time: more expensive before "+info["decade"],13,Gold);
-                if (!known)
+                if (!known && !readOnly)
                 {
                     double cost = (double)tech["cost"], done = (double)tech["progress"];
                     Text(detail, $"{done:N1} / {cost:N1} research points  ·  Base {tech["base"]}");
@@ -342,7 +350,7 @@ namespace Ledger.Player
                         ButtonFor(links, State(id)+" · "+Name(id),
                             () => Select(id), techs.ContainsKey(id));
                 }
-                if (!known)
+                if (!known && !readOnly)
                 {
                     bool queued = queue.Contains(selected);
                     var actions = Row(detail);
@@ -398,6 +406,7 @@ namespace Ledger.Player
                         ButtonFor(detail,Name(key),()=>Select(key));
                     }
                 }
+                if(readOnly)return;
                 Section(detail,"Known by");
                 if(tech["holders"] is JArray rivals&&rivals.Count>0)
                     Type(detail,string.Join(", ",rivals.Values<string>().Select(id=>(string)tables.Find("nations",id)?["name"]??id)),13,Dim);
@@ -428,14 +437,14 @@ namespace Ledger.Player
                 options.Clear();
                 string studying=(string)r["studying"];
                 if(studying!=null&&!techs.ContainsKey(studying))studying=null;
-                Medal(current,tables,studying,studying==null?lane:(string)tables["techs"][studying]["branch"],61);
+                Medal(current,tables,studying,studying==null?lane:(string)Info(studying)["branch"],61);
                 var description=Box(current);
                 description.style.flexGrow=1;
                 description.style.flexBasis=0;
                 description.style.paddingRight=12;
                 Type(description,"CURRENT RESEARCH",12,Gold,true);
                 if(studying==null){
-                    var none=Type(description,"Studying nothing: pick an available tech and queue it",15,Dim);
+                    var none=Type(description,readOnly?"Research is not running on this map yet.":"Studying nothing: pick an available tech and queue it",15,Dim);
                     none.style.unityFontStyleAndWeight=FontStyle.Italic;
                 }else{
                     var chosen=techs[studying];
@@ -470,7 +479,8 @@ namespace Ledger.Player
                         (bool)techs[id]["open"]?"Next":"Waits for its needs",12,Dim);
                 }
                 if(queue.Count==0)Type(queueRow,"The queue is empty.",13,Dim);
-                Type(queueRow,$"{(double)r["pool"]:N1} banked · Spent at month end",12,Dim);
+                if(readOnly)automation.style.display=options.style.display=DisplayStyle.None;
+                else Type(queueRow,$"{(double)r["pool"]:N1} banked · Spent at month end",12,Dim);
                 lanes.Clear();
                 foreach(var tab in new[]{("P","Production"),("T","Transport and money"),("S","Society")})
                 {
@@ -520,7 +530,7 @@ namespace Ledger.Player
                     shade.pickingMode=PickingMode.Ignore;
                     int year=(int)era["decade"];
                     string span=stripe<tree["eras"].Count()?$"{year}–{((int)tree["eras"][stripe]["decade"]-1)%100:00}":year+" onward";
-                    var label=Text(canvas,$"Era {tables["techs"][(string)tree["nodes"].First(n=>(int)n["decade"]==year)["id"]]["tier"]}   {span}",12,true);
+                    var label=Text(canvas,$"Era {Info((string)tree["nodes"].First(n=>(int)n["decade"]==year)["id"])["tier"]}   {span}",12,true);
                     label.style.position=Position.Absolute;
                     label.style.top=(int)era["y"];
                     eraLabels.Add(label);
@@ -584,7 +594,7 @@ namespace Ledger.Player
                 {
                     string id=(string)node["id"];
                     var tech=techs[id];
-                    var info=tables["techs"][id];
+                    var info=Info(id);
                     bool known=(bool)tech["known"],open=(bool)tech["open"];
                     bool match=(filter.index==0||filter.index==(known?3:open?1:2)) &&
                         (id+" "+Name(id)+" "+info["unlocks"]).IndexOf(search.value??"",StringComparison.OrdinalIgnoreCase)>=0;
@@ -632,9 +642,9 @@ namespace Ledger.Player
                     var modifiers=info["modifiers"] is JArray mods?string.Join(" ",mods.Values<string>()):"";
                     var numbers=Type(words,$"{info["tier"]} {modifiers} {price}   {countText}",10,Gold);
                     numbers.pickingMode=PickingMode.Position;
-                    numbers.tooltip=$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it. Click for your cost.";
-                    if(navigate!=null)numbers.RegisterCallback<PointerDownEvent>(evt=>evt.StopPropagation());
-                    if(navigate!=null)numbers.RegisterCallback<ClickEvent>(evt=>{
+                    numbers.tooltip=readOnly?$"Era {info["tier"]} · {rp:N0} base Innovation":$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it. Click for your cost.";
+                    if(!readOnly&&navigate!=null)numbers.RegisterCallback<PointerDownEvent>(evt=>evt.StopPropagation());
+                    if(!readOnly&&navigate!=null)numbers.RegisterCallback<ClickEvent>(evt=>{
                         evt.StopPropagation();
                         navigate("drawer",$"techcost:{nation}:{id}");
                     },TrickleDown.TrickleDown);
@@ -642,7 +652,7 @@ namespace Ledger.Player
                     var awards=Box(words,true);
                     awards.style.height=15;
                     var foreign=tech["needs"].Values<string>().Where(k=>techs.ContainsKey(k))
-                        .Select(k=>(string)tables["techs"][k]["branch"]).Where(k=>k!=lane).Distinct();
+                        .Select(k=>(string)Info(k)["branch"]).Where(k=>k!=lane).Distinct();
                     foreach(var other in foreign)CampaignScreen.Art(awards,Crest(other),14,14);
                     if(info["grants"] is JArray grantList){
                         foreach(var grant in grantList.Take(3)){
@@ -683,7 +693,7 @@ namespace Ledger.Player
                         else CampaignScreen.Art(badge,known?"ui-ic-check":"ui-ic-lock",14,14);
                     }
                     string needs=string.Join(", ",tech["needs"].Values<string>().Select(k=>
-                        $"{Name(k)} ({Branch((string)tables.Find("techs",k)?["branch"])}, {State(k)})"));
+                        $"{Name(k)} ({Branch((string)Info(k)?["branch"])}, {State(k)})"));
                     string rivalsText=string.Join(", ",tech["rivals"].Values<string>().Select(key=>(string)tables.Find("nations",key)?["name"]??key));
                     var lines=new List<string>{$"{info["decade"]}s · {info["strand"]} · Era {info["tier"]}",state};
                     if((bool?)tech["ahead"]==true)lines.Add("Ahead of its time");
@@ -693,7 +703,7 @@ namespace Ledger.Player
                         lines.Add("Leads to "+Name(child.Key));
                     if(rivalsText.Length>0)lines.Add("Known by "+rivalsText);
                     if(!string.IsNullOrEmpty((string)info["anchor"]))lines.Add((string)info["anchor"]);
-                    lines.Add("Click for its cost and the queue.");
+                    lines.Add(readOnly?"Click to review its unlocks.":"Click for its cost and the queue.");
                     card.tooltip=Name(id)+"\n"+string.Join("\n",lines);
                     void Preview(bool visible){
                         Highlight(visible?id:null);
@@ -705,7 +715,7 @@ namespace Ledger.Player
                         heading.style.backgroundColor=(Color)new Color32(75,56,61,255);
                         Medal(heading,tables,id,lane,36);
                         Type(heading,Name(id),15,Cream,true).style.flexShrink=1;
-                        if(!known)Type(infoPanel,$"Cost · {(double)tech["cost"]:N0} Innovation",13,Gold);
+                        if(!readOnly&&!known)Type(infoPanel,$"Cost · {(double)tech["cost"]:N0} Innovation",13,Gold);
                         foreach(var line in lines)Type(infoPanel,line,13,line==state?Gold:Cream);
                     }
                     card.RegisterCallback<PointerEnterEvent>(_=>Preview(true));
@@ -759,7 +769,7 @@ namespace Ledger.Player
                     _=>false
                 }).Key;
                 if(target==null)return;
-                string branch=(string)tables["techs"][target]["branch"];
+                string branch=(string)Info(target)["branch"];
                 if(lane!=branch)Submit(lanes.Q<Button>("branch-"+branch));
                 var card=list.Q<Button>("technology-"+target);
                 if(route=="research-hover")card.Focus();

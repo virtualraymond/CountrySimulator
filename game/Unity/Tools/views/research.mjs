@@ -3,16 +3,35 @@ import { answerDetail } from '../worker/detail.js';
 import { techUnlocks } from '../ui/kit/techunlocks.js';
 import { dateOf } from '../core/state.js';
 import { staticOf } from '../worker/snapshot.js';
-import { treeOf } from '../core/research/tree.js';
+import { readFileSync, existsSync } from 'node:fs';
+import { TIER, treeOf } from '../core/research/tree.js';
 import { researchable, innovationCapOf, QUEUE } from '../core/research/research.js';
 import { licencePrice, ROYALTY, ROYALTY_W } from '../core/research/licences.js';
+
+// Chrome still displays the catalog on maps without a running research system.
+// The Aurelith package contains the same techs.json and its native layout.
+function catalog(t) {
+  const layout = new URL('../../aurelith.trees.json',import.meta.url);
+  if (!existsSync(layout)) return null; // headless simulation package
+  const {techs} = JSON.parse(readFileSync(new URL('../../aurelith.runtime.json',import.meta.url),'utf8'));
+  const tables = {...t,techs:{...techs,index:new Map(techs.rows.map((row,i)=>[row.id,i]))}};
+  return {
+    catalog:Object.fromEntries(techs.rows.map(row=>[row.id,row])),
+    trees:JSON.parse(readFileSync(layout,'utf8')),
+    techs:techs.rows.filter(row=>row.tier!=='retired').map(row=>({
+      id:row.id, known:false, open:false, needs:row.needs??[], missing:row.needs??[],
+      base:TIER[row.tier], items:techUnlocks(tables,row.id).items, holders:[], rivals:[]
+    })),
+    queue:[], recent:[], limit:QUEUE, auto:false, methods:false
+  };
+}
 
 // Remember discoveries seen in this campaign only, without writing to the save.
 const visits = new WeakMap();
 export function research(sim, n) {
   const {world:w, tables:t} = sim;
   const r = w.research;
-  if (!r || !t.techs) return null;
+  if (!r || !t.techs) return catalog(t);
   const tr = treeOf(t);
   const nation = t.nations.rows[n].id;
   const id = i => t.techs.rows[i].id;
