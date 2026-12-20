@@ -715,9 +715,10 @@ namespace Ledger.Player
                 card.style.paddingLeft=6;card.style.paddingTop=5;card.style.paddingBottom=4;
                 void Pair(string left,string right)
                 {
-                    var row=BarBox(card,410,21);
-                    Cell(row,left,203,13,Paper,TextAnchor.MiddleLeft);
-                    Cell(row,right,203,13,BarIvory,TextAnchor.MiddleLeft);
+                    var row=BarBox(card,410,0);
+                    row.style.minHeight=21;
+                    Cell(row,left,203,13,Paper,TextAnchor.MiddleLeft).style.whiteSpace=WhiteSpace.Normal;
+                    Cell(row,right,203,13,BarIvory,TextAnchor.MiddleLeft).style.whiteSpace=WhiteSpace.Normal;
                 }
                 Pair("Price in "+State(x.PriceState),"Base price  "+MarketMoney(x.Base));
                 if(!x.Service)

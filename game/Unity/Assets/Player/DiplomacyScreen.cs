@@ -115,9 +115,10 @@ namespace Ledger.Player
                 var bloc=blocs?["me"]?["bloc"] as JObject;
                 Art(links,"ui-ic-crown",20,20).style.marginRight=4;
                 BarText(links,bloc==null?"No Power Bloc":bloc["members"].Count()+" in your bloc",12,dim).style.marginRight=8;
-                Act(links,bloc==null?"Form a Trade League":"View Trade League",League).SetEnabled(blocs!=null);
+                if(bloc!=null)Act(links,"View Trade League",League);
                 Act(links,"Trade",()=>Open("trade"));
                 Act(links,"Events",()=>Open("events"));
+                if(bloc==null && blocs!=null)Formation(summary);
             }
             void Nations()
             {
@@ -484,6 +485,15 @@ namespace Ledger.Player
                 Filter(filter);
             }
 
+            void Formation(VisualElement parent)
+            {
+                Order("Form a Trade League","formBloc",new {},(string)blocs["me"]["form"] switch
+                {
+                    "minor" => "Requires Great or Major Power rank",
+                    "cooldown" => "Formation attempted in the last 24 months",
+                    var code => code
+                },parent);
+            }
             void League()
             {
                 StartPage("Trade League");
@@ -498,10 +508,7 @@ namespace Ledger.Player
                 Art(banner,"ui-ic-crown",30,30).style.marginLeft=8;
                 Copy(body,"Once a second member joins, members trade tariff-free and share the leader’s external tariff. The leader’s trade centres handle 25% more.");
                 if (bloc == null)
-                    Order("Form a Trade League","formBloc",new {},(string)player["form"] switch
-                    {
-                        "minor" => "Requires Great or Major Power rank", "cooldown" => "Formation attempted in the last 24 months", var code => code
-                    });
+                    Formation(body);
                 else
                 {
                     bool leads = (bool)player["leads"];
@@ -581,9 +588,9 @@ namespace Ledger.Player
             Tab("Nations",Nations);
             Tab("Moves",()=>Moves(0));
             Tab("Trade League",League);
-            // The country comparison in Chrome selects the largest economy.
+            // Match the country selected in each Chrome comparison capture.
             if(capture=="diplomacy-country" || capture=="diplomacy-score")
-                index=Math.Max(0,Array.FindIndex(countries,x=>(int?)x["rank"]==1));
+                index=Math.Max(0,Array.FindIndex(countries,x=>me=="usa"?(string)x["id"]=="mex":(int?)x["rank"]==1));
             if(capture=="diplomacy-moves")Moves(0);
             else if(capture=="diplomacy-league")League();
             else if(capture=="diplomacy-claim" && countries.Length>0)

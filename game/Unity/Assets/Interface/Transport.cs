@@ -374,6 +374,10 @@ namespace Ledger.Player
         {
             string Name(string table,JToken id)=>(string)setup.Tables.Find(table,(string)id)?["name"]??(string)id;
             var regions=view["regions"];
+            // Chrome still lists the regional catalogue when no live market exists.
+            var catalogue=setup.Tables.Rows("overseas_regions")
+                .Where(entry=>!regions.Any(r=>(string)r["id"]==(string)entry["id"])).ToArray();
+            int regionCount=regions.Count()+catalogue.Length;
             var migration=view["migration"];
             var routes=regions.SelectMany(r=>r["routes"]).ToList();
             var live=routes.Where(x=>!(bool)x["blocked"]).ToList();
@@ -382,10 +386,35 @@ namespace Ledger.Player
                 "goods a week overseas","All live routes to and from overseas regions");
             var tiles=BarBox(panel,422,64);
             int count=2+(routes.Count>live.Count?1:0)+(emigration?1:0);
-            ShippingTile(tiles,count,"ui-rail-overseas",regions.Count().ToString(),"regions");
+            ShippingTile(tiles,count,"ui-rail-overseas",regionCount.ToString(),"regions");
             ShippingTile(tiles,count,"ui-ic-scales",live.Count.ToString(),"live routes");
             if(routes.Count>live.Count)ShippingTile(tiles,count,"ui-ic-barred-gate",(routes.Count-live.Count).ToString(),"blocked");
             if(emigration)ShippingTile(tiles,count,"ui-ic-migration",$"▼ {migration["states"].Sum(x=>(double)x["year"]["out"])*1000:N0}","left this year");
+
+            void Catalogue(VisualElement body,JObject entry)
+            {
+                foreach(string side in new[]{"buys","sells"})
+                {
+                    bool buys=side=="buys";
+                    var line=BarBox(body,422,0);
+                    Art(line,buys?"ui-ic-basket":"ui-ic-crate",18,18);
+                    ShippingText(line,buys?" Buys":" Sells",58,14,false,BarGold);
+                    var goods=BarBox(line,344,0);
+                    goods.style.flexWrap=Wrap.Wrap;
+                    foreach(var item in (entry["trade"] as JArray??new JArray()).Where(t=>(string)t["side"]==side))
+                    {
+                        string id=(string)item["good"],title=Name("goods",item["good"]);
+                        var chip=BarBox(goods,0,27);
+                        GoodsPicture(chip,id,19);
+                        BarText(chip," "+title+"  ",13,Paper);
+                        BarAction(chip,"Open "+title,()=>Navigate("good",id));
+                        ContextLink(chip,"good",id);
+                    }
+                    if(goods.childCount==0)BarText(goods,"None",13,ShippingMuted);
+                }
+                BarText(body,"— Not yet: overseas market",13,ShippingMuted).style.marginBottom=5;
+                ShippingFold(body,"ui-ic-scales","Live routes","0",false,list=>Text(list,"No live routes.",14));
+            }
 
             void Region(VisualElement body,JToken r)
             {
@@ -503,9 +532,11 @@ namespace Ledger.Player
             ShippingTabs(panel,new[]{"Regions","Emigration"},(body,index)=>{
                 if(index==0)
                 {
-                    if(!regions.Any())Text(body,"This map has no overseas markets.",15);
+                    if(regionCount==0)Text(body,"This map has no overseas markets.",15);
                     foreach(var r in regions)
                         ShippingFold(body,"ui-rail-overseas",(string)r["name"],MarketMoney((double)r["purse"]),true,group=>Region(group,r));
+                    foreach(var entry in catalogue)
+                        ShippingFold(body,"ui-rail-overseas",(string)entry["name"]??(string)entry["id"],"—",true,group=>Catalogue(group,entry));
                     return;
                 }
                 if(!emigration){Text(body,"Nobody emigrates · Population is off on this map.",15);return;}
