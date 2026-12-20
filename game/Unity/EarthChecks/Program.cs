@@ -137,6 +137,8 @@ if(args.Length>1)
     var ports=Values("ports");
     int links=root.GetProperty("legs").GetInt32();
     Check(root.GetProperty("states").GetInt32()==rows.Length && links>256,"snapshot dimensions");
+    Check(EarthActivity.IndianapolisLots(0)==37 && EarthActivity.IndianapolisLots(89.908)==75 &&
+        EarthActivity.IndianapolisLots(100)==78 && EarthActivity.IndianapolisLots(100000)==85,"population lot bounds");
     var activity=new EarthActivity(rows.Length,links);
     activity.Publish(0,values,rails,ports);
     Check(activity.DirtyStates.Count==rows.Length && activity.DirtyLegs.Count==links,"initial publication");

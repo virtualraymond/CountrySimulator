@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeInvestment
+    {
+        public static int NextSwitchWeek(JToken bd, int b)
+        {
+            int? last = (int?)bd["methodWeek"];
+            unchecked
+            {
+                uint x = (uint)(b * 2654435761L + (last ?? -1) * 40503L);
+                x = (x ^ (x >> 16)) * 0x45d9f3b;
+                x = (x ^ (x >> 16)) * 0x45d9f3b;
+                return (last.HasValue ? last.Value + 4 : 0) + (int)((x ^ (x >> 16)) % 9);
+            }
+        }
+
+        static bool SwitchAllowed(NativeWorld w, int n) =>
+            At(w, w.State["lawFx"]?["privateInvest"], n, 1) != 0 && At(w, w.State["nations"]["econ"], n) != 3;
+
+        static bool OwnersRetool(NativeWorld w, int n, JObject b)
+        {
+            if (Yes(b["closed"]) || Yes(b["plot"]) || Yes(b["hold"]) || b["ramp"] is JObject ||
+                Yes(b["bankHeld"]) || !((double?)b["capacity"] > 0) || Yes(b["playerMethod"])) return false;
+            if (((int?)b["ownerNation"] ?? Nation(w, (int)b["state"])) != n || ((int?)b["ownerType"] ?? 3) != 3) return false;
+            var row = NativeData.Tables(w.Data).Find("buildings", (string)b["type"]);
+            return row != null && !Yes(row["public"]);
+        }
+
+        static bool PriceSwitch(GameTables tables, string from, string to)
+        {
+            if (from == null) return false;
+            var p = NativeMethodGates.Parts(tables, from);
+            var q = NativeMethodGates.Parts(tables, to);
+            if (p == null || q == null || (string)p["type"] != (string)q["type"]) return false;
+            bool any = false;
+            foreach (var group in p.Properties().Skip(1))
+            {
+                if ((string)group.Value == (string)q[group.Name]) continue;
+                if (group.Name == "power") return false;
+                if (group.Name == "technique" && (!Yes(tables.Find("methods", (string)group.Value)?["fuel"]) ||
+                    !Yes(tables.Find("methods", (string)q[group.Name])?["fuel"]))) return false;
+                any = true;
+            }
+            return any;
+        }
+
+        static IEnumerable<int> Retooling(NativeWorld w) =>
+            (w.State["sites"] as JArray ?? new JArray()).Where(x => x["retool"] is JObject && Live(x)).Select(x => (int)x["retool"]["b"]);
+
+        public static JArray SwitchCandidates(NativeWorld w, JArray reasons, JObject scratch, int n, double need)
+        {
+            var t = NativeData.Tables(w.Data);
+            var result = new JArray();
+            if (!t.Has("methods") || !t.Has("techs") || !SwitchAllowed(w, n)) return result;
+            var recipes = new Recipes(t);
+            var busy = new HashSet<int>(Retooling(w));
+            var buildings = (JArray)w.State["buildings"];
+            var open = new Dictionary<string, string[]>();
+            var margins = new Dictionary<(int, string), double>();
+            double Value(int s, Recipe r)
+            {
+                if (!margins.TryGetValue((s, r.Id), out double value)) margins[(s, r.Id)] = value = Margin(w, recipes, s, r, 1);
+                return value;
+            }
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var b = (JObject)buildings[i];
+                if (!OwnersRetool(w, n, b) || (int)w.State["week"] < NextSwitchWeek(b, i) || busy.Contains(i)) continue;
+                string type = (string)b["type"];
+                int s = (int)b["state"];
+                if (!open.TryGetValue(type, out var ids))
+                    open[type] = ids = Mixes(t, type).Where(id => NativeMethodGates.MixLock(w, t, n, id) == null).ToArray();
+                if (ids.Length < 2) continue;
+                var current = recipes.ForBuilding(b);
+                double margin = Value(s, current), gain = 0;
+                string best = null;
+                foreach (string id in ids)
+                {
+                    if (!PriceSwitch(t, (string)b["method"], id) || NativeMethodGates.MixLock(w, t, n, id, s) != null) continue;
+                    var alt = recipes.Find(id);
+                    if (alt == null || alt == current) continue;
+                    double delta = (Value(s, alt) - margin) * 52;
+                    if (delta > gain) { gain = delta; best = id; }
+                }
+                if (best == null) continue;
+                double total = 0, on = 0;
+                foreach (JObject other in buildings)
+                {
+                    if (Yes(other["closed"]) || Yes(other["plot"]) || !((double?)other["capacity"] > 0) ||
+                        (string)other["type"] != type || Nation(w, (int)other["state"]) != n) continue;
+                    total += (double)other["capacity"];
+                    if (recipes.ForBuilding(other) == recipes.Find(best)) on += (double)other["capacity"];
+                }
+                result.Add(new JObject { ["sw"] = true, ["ret"] = double.PositiveInfinity, ["b"] = i,
+                    ["alt"] = new JObject { ["id"] = best }, ["gain"] = gain, ["lost"] = 0, ["k"] = total > 0 ? on / total : 0,
+                    ["levels"] = b["capacity"], ["bill"] = new JArray(), ["equipVal"] = 0 });
+            }
+            return result;
+        }
+
+        static JObject SwitchFactor(string factor, double value) => new JObject { ["factor"] = factor, ["value"] = value };
+
+        static void ChangeMethod(NativeWorld w, JArray reasons, JObject scratch, int n, int i, string method, JArray because)
+        {
+            var b = w.State["buildings"][i];
+            NativeFirms.SwitchNow(w, reasons, scratch, i, method);
+            reasons.Add(new JObject { ["week"] = w.State["week"], ["kind"] = "invest", ["actor"] = new JObject { ["type"] = "owners", ["id"] = n },
+                ["act"] = "retool", ["target"] = new JObject { ["type"] = "building", ["id"] = b["type"] },
+                ["where"] = new JObject { ["state"] = b["state"] }, ["amount"] = 0, ["because"] = because });
+        }
+
+        public static string FundSwitch(NativeWorld w, JArray reasons, JObject scratch, int n, JObject it, double conf)
+        {
+            if ((double?)it["equipVal"] > 0) throw new InvalidOperationException("Expected a free method switch");
+            ChangeMethod(w, reasons, scratch, n, (int)it["b"], (string)it["alt"]["id"],
+                new JArray(SwitchFactor("gain_year_per_level", (double)it["gain"]), SwitchFactor("know_how", (double)it["k"]),
+                    SwitchFactor("conf", conf)));
+            return "free_switch";
+        }
+
+        public static string UpgradeOnUnlock(NativeWorld w, JArray reasons, JObject scratch, int n, int b, JArray ids, string why = "tech_unlock")
+        {
+            var bd = (JObject)w.State["buildings"][b];
+            if (ids.Count == 0 || !SwitchAllowed(w, n) || !OwnersRetool(w, n, bd) || Retooling(w).Contains(b)) return null;
+            var recipes = new Recipes(NativeData.Tables(w.Data));
+            var current = recipes.ForBuilding(bd);
+            int s = (int)bd["state"];
+            double scale = Scale(w, bd), initial = Margin(w, recipes, s, current, scale), margin = initial;
+            string best = null;
+            foreach (string id in ids)
+            {
+                var recipe = recipes.Find(id);
+                if (recipe == null || recipe == current) continue;
+                double value = Margin(w, recipes, s, recipe, scale);
+                if (value > margin) { best = id; margin = value; }
+            }
+            if (best != null) ChangeMethod(w, reasons, scratch, n, b, best,
+                new JArray(SwitchFactor(why, 1), SwitchFactor("gain_year_per_level", (margin - initial) * 52)));
+            return best;
+        }
+
+        static bool CanReopen(NativeWorld w, int n, JToken b) =>
+            !Yes(b["closed"]) && !Yes(b["plot"]) && Nation(w, (int)b["state"]) == n && !Yes(b["hold"]) &&
+            (double?)b["capacity"] > 0 && (Yes(b["mothballed"]) || (double?)b["moth"] > 0);
+
+        public static bool HasMoth(NativeWorld w, int n) => w.State["buildings"].Any(b => CanReopen(w, n, b));
+
+        public static void Reopen(NativeWorld w, JArray reasons, JObject scratch, int n, JArray cands)
+        {
+            var buildings = (JArray)w.State["buildings"];
+            for (int i = 0; i < buildings.Count; i++)
+            {
+                var b = buildings[i];
+                if (!CanReopen(w, n, b)) continue;
+                var c = cands?.FirstOrDefault(x => (int?)x["state"] == (int)b["state"] && (string)x["type"] == (string)b["type"]);
+                var because = c == null ? new JArray() : new JArray(SwitchFactor("expected_return", (double)c["perUnit"]["ret"]),
+                    SwitchFactor("hurdle", (double)c["perUnit"]["hurdle"]));
+                NativeFirms.ReopenLevel(w, reasons, scratch, i, because);
+            }
+        }
+    }
+}
