@@ -12,7 +12,7 @@ namespace Ledger.Simulation
             if (marker == null || marker.Type == JTokenType.Null) return null;
             if (marker is JArray a) return a.ToObject<double[]>();
             var array = w.Column(marker);
-            return array as double[] ?? array.Cast<object>().Select(Convert.ToDouble).ToArray();
+            return NativeWorld.Numbers(array);
         }
 
         static void Copy(NativeWorld w,JToken target,double[] data)

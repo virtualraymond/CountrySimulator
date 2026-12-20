@@ -32,7 +32,7 @@ namespace Ledger.Simulation
             var c = Simulation.Inventory.Catalogs.GetValue(t, x => new Catalog(x, Limits));
             var state = w.State;
             int width = Width(w), cells = Area(w);
-            var nations = w.Column(state["states"]["nation"]).Cast<object>().Select(Convert.ToInt32).ToArray();
+            var nations = NativeWorld.Integers(w.Column(state["states"]["nation"]));
             var fertility = Values(w, state["states"]["fertility"]) ?? c.Fertility;
             var tech = state["nations"]["tech"] is JObject marker ? w.Column<byte>(marker) : Array.Empty<byte>();
             var principles = new JArray();

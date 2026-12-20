@@ -11,7 +11,7 @@ namespace Ledger.Simulation
             if(t is JArray a) return a.Values<double>().ToArray();
             if(!(t is JObject)) return Array.Empty<double>();
             var values=w.Column(t);
-            return values as double[] ?? values.Cast<object>().Select(Convert.ToDouble).ToArray();
+            return NativeWorld.Numbers(values);
         }
         static double At(NativeWorld w,JToken t,int i,double fallback=0)
         {

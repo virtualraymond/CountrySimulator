@@ -115,7 +115,7 @@ namespace Ledger.Simulation
                 if(o["normalPurse"] is JObject) p["normal"]=JArray.FromObject(w.Column(o["normalPurse"]));
             }
             var metals=new[]{"gold","silver"};
-            if(!miners.Cast<object>().Any(x=>Convert.ToDouble(x)>0))
+            if(!NativeWorld.AnyPositive(miners))
             {
                 var seen=new HashSet<int>();
                 for(int m=0;m<2;m++)

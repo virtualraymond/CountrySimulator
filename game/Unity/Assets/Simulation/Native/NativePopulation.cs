@@ -42,7 +42,7 @@ namespace Ledger.Simulation
             if (a == null || a.Type == JTokenType.Null) return null;
             if (a is JArray list) return list.ToObject<double[]>();
             var raw = w.Column(a);
-            return raw as double[] ?? raw.Cast<object>().Select(Convert.ToDouble).ToArray();
+            return NativeWorld.Numbers(raw);
         }
         double[] Lodging(string key)
         {

@@ -63,7 +63,7 @@ namespace Ledger.Simulation
             {
                 var home=new double[S*P]; var move=new double[S*P];
                 var n=D(w,"pop","n"); var u=w.Column<double>(inputs["u"]); var wage=w.Column<double>(inputs["wage"]);
-                var nation=w.Column(w.State["states"]["nation"]).Cast<object>().Select(Convert.ToDouble).ToArray();
+                var nation=NativeWorld.Numbers(w.Column(w.State["states"]["nation"]));
                 var h=w.State["households"]; var plotWage=(w.State["labour"] as JObject)?["plotWage"];
                 var pins=pop["pin"] as JObject;
                 double Field(string key,int i)=>At(w,inputs[key],i);
@@ -239,7 +239,7 @@ namespace Ledger.Simulation
                 NativeWorld.Put(port,"free",At(w,p["freeLand"],t)); NativeWorld.Put(port,"plot",At(w,inputs["plotIncome"],t));
             }
             byte[] Pack(string key)=>Encode(D(w,"pop",key));
-            JArray List(JToken marker)=>new JArray(w.Column(marker).Cast<object>());
+            JArray List(JToken marker)=>NativeWorld.NumericRows(w.Column(marker));
             var purse=((w.State["continent"] as JObject)?["overseas"] as JObject)?["purse"];
             var result=Immigration.Run(new JObject{
                 ["active"]=true,["mf"]=mf,["year"]=MigrationYear(w),["hand"]=hand,["hands"]=hands,["routes"]=routes,

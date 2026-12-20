@@ -94,7 +94,7 @@ namespace Ledger.Simulation
                 if(book==null || !(x["markets"]["localWanted"] is JObject) || !(x["markets"]["sellOrd"] is JObject)) return;
                 spare=new double[ng];
                 var miners=x["nations"]["goldMiner"] as JObject;
-                bullion=miners==null || !w.Column(miners).Cast<object>().Any(m=>Convert.ToDouble(m)>0);
+                bullion=miners==null || !NativeWorld.AnyPositive(w.Column(miners));
                 foreach(var b in HostBuildings(w,host))
                 {
                     int s=Scalar.Integer(b["state"]);

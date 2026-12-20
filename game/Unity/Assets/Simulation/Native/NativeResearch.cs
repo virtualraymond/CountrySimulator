@@ -30,7 +30,7 @@ namespace Ledger.Simulation
             nn = tables["nations"].Count; nt = tables["techs"].Count; ns = tables["states"].Count;
             known = w.Column<byte>(state["nations"]["tech"]);
             queue = w.Column<short>(r["queue"]);
-            owners = w.Column(state["states"]["nation"]).Cast<object>().Select(Convert.ToInt32).ToArray();
+            owners = NativeWorld.Integers(w.Column(state["states"]["nation"]));
             principles = new JObject[nn]; advanced = new int[nn];
             if (state["diplo"] is JObject d && d["blocs"] is JArray blocs && d["union"] is JObject union)
             {
@@ -73,7 +73,7 @@ namespace Ledger.Simulation
         }
         IEnumerable<double> Fill(JToken token)
         {
-            if (token is JObject) return w.Column(token).Cast<object>().Select(Convert.ToDouble);
+            if (token is JObject) return NativeWorld.Numbers(w.Column(token));
             return (token as JArray ?? new JArray()).Where(x => x.Type == JTokenType.Float || x.Type == JTokenType.Integer).Select(x => Scalar.Real(x));
         }
         public static void Weekly(NativeWorld w, JArray reasons, JObject scratch)
@@ -174,7 +174,12 @@ namespace Ledger.Simulation
                 ["first"]=Encode(w.Column(r["first"])), ["firstWeek"]=Encode(w.Column(r["firstWeek"])), ["policy"]=policy,
                 ["owners"]=Encode(owners), ["pop"]=Encode(w.Column(state["households"]["pop"])), ["lit"]=Encode(D("lit")) };
             if (state["diplo"] is JObject d && d["pact"] is JObject pact)
-                packet["pact"]=Encode(w.Column(pact).Cast<object>().Select(x=>unchecked((byte)Convert.ToInt32(x))).ToArray());
+            {
+                var source=w.Column(pact);
+                var codes=new byte[source.Length];
+                for(int i=0;i<codes.Length;i++)codes[i]=unchecked((byte)NativeWorld.IntegerAt(source,i));
+                packet["pact"]=Encode(codes);
+            }
             var result = ResearchCosts.Run(packet,tables);
             Apply(result,"cost"); Apply(result,"spread");
         }

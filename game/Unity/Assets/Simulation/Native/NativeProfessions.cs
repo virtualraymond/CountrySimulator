@@ -11,7 +11,7 @@ namespace Ledger.Simulation
             if (token==null || token.Type==JTokenType.Null) return null;
             if (token is JArray a) return a.ToObject<double[]>();
             var data=w.Column(token);
-            return data as double[] ?? data.Cast<object>().Select(Convert.ToDouble).ToArray();
+            return NativeWorld.Numbers(data);
         }
 
         static byte[] Encode(Array data)

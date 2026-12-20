@@ -38,7 +38,7 @@ namespace Ledger.Simulation
 
         static JArray Values(NativeWorld w,JToken field) =>
             field is JArray a ? a : field==null || field.Type==JTokenType.Null ? null :
-            new JArray(w.Column(field).Cast<object>().Select(x=>new JValue(x)));
+            NativeWorld.NumericRows(w.Column(field));
 
         public static JObject Dials(NativeWorld w,int n)
         {

@@ -121,10 +121,10 @@ namespace Ledger.Simulation
             }
             void Effects(JObject pin,JArray reasons)
             {
-                JArray Values(string key)=>new JArray(world.Column(p[key]).Cast<object>());
+                JArray Values(string key)=>NativeWorld.NumericRows(world.Column(p[key]));
                 var rows=PoliticalEffects.Run(new JObject{["week"]=week,["ruling"]=Values("ruling"),["clout"]=Values("clout"),
                     ["leaders"]=Values("leader"),["moods"]=Values("mood"),["ranks"]=Values("rank"),
-                    ["nation"]=new JArray(world.Column(owner).Cast<object>()),["heads"]=new JArray(Enumerable.Range(0,S).Select(s=>Heads(pin,s))),
+                    ["nation"]=NativeWorld.NumericRows(world.Column(owner)),["heads"]=new JArray(Enumerable.Range(0,S).Select(s=>Heads(pin,s))),
                     ["unrest"]=Values("unrest"),["mods"]=p["mods"],["boycott"]=Values("boycott")})["rows"];
                 string[] keys={"investMult","confAdd","premiumAdd","farmTaxMult","researchMult","campaignCostMult"};
                 for(int n=0;n<N;n++)

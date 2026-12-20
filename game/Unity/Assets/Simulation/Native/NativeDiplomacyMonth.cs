@@ -17,7 +17,7 @@ namespace Ledger.Simulation
             return bytes;
         }
         byte[] Enc(string key) => d[key] is JObject m?Pack(w.Column(m)):null;
-        JArray Values(JToken marker) => marker is JObject ? new JArray(w.Column(marker).Cast<object>()) :
+        JArray Values(JToken marker) => marker is JObject ? NativeWorld.NumericRows(w.Column(marker)) :
             marker as JArray ?? new JArray();
         void Apply(string key,JToken bytes)
         {

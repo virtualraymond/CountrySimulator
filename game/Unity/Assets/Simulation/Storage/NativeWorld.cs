@@ -293,6 +293,43 @@ namespace Ledger.Simulation
             return Convert.ToDouble(column.GetValue(index));
         }
 
+        // Read-only consumers can borrow matching columns. Resolve conversions
+        // without boxing each entry or relying on signed array covariance.
+        internal static double[] Numbers(Array values)
+        {
+            if(values is double[] doubles)return doubles;
+            var result=new double[values.Length];
+            for(int i=0;i<result.Length;i++)result[i]=NumberAt(values,i);
+            return result;
+        }
+
+        internal static int[] Integers(Array values)
+        {
+            if(values.GetType()==typeof(int[]))return (int[])values;
+            var result=new int[values.Length];
+            for(int i=0;i<result.Length;i++)result[i]=IntegerAt(values,i);
+            return result;
+        }
+
+        // Legacy packet readers still distinguish integers from floats.
+        internal static JArray NumericRows(Array values)
+        {
+            var rows=new JArray();
+            if(values is double[] doubles)
+                foreach(double value in doubles)rows.Add(new JValue(value));
+            else if(values is float[] singles)
+                foreach(float value in singles)rows.Add(new JValue(value));
+            else
+                for(int i=0;i<values.Length;i++)rows.Add(new JValue((long)NumberAt(values,i)));
+            return rows;
+        }
+
+        internal static bool AnyPositive(Array values)
+        {
+            for(int i=0;i<values.Length;i++)if(NumberAt(values,i)>0)return true;
+            return false;
+        }
+
         internal static int IntegerAt(Array column, int index) =>
             Convert.ToInt32(NumberAt(column, index));
 

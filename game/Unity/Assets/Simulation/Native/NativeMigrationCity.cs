@@ -23,8 +23,8 @@ namespace Ledger.Simulation
                 ["states"]=states, ["mf"]=mf, ["first"]=inputs["first"], ["weeks"]=p["weeksAcc"],
                 ["people"]=Encode(D(w,"pop","n")), ["fed"]=Encode(w.Column<double>(inputs["fed"])),
                 ["traffic"]=Encode(D(w,"pop","trafficAcc")), ["lodged"]=Encode(D(w,"pop","lodgAcc")),
-                ["rent"]=Encode(D(w,"pop","rentAvg")), ["owners"]=JArray.FromObject(w.Column(w.State["states"]["nation"]).Cast<object>().ToArray()),
-                ["housing"]=new JArray(w.Column(w.State["nations"]["housing"]).Cast<object>()),
+                ["rent"]=Encode(D(w,"pop","rentAvg")), ["owners"]=NativeWorld.NumericRows(w.Column(w.State["states"]["nation"])),
+                ["housing"]=NativeWorld.NumericRows(w.Column(w.State["nations"]["housing"])),
                 ["pins"]=p["pin"] as JObject??new JObject()
             };
             var recipes=new Recipes(t);
