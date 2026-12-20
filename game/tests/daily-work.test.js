@@ -3,10 +3,41 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadTables } from '../data/load.js';
 import { createSim, runWeek, runWeekDays, STAGES } from '../core/tick.js';
+import { migrationTimes, landWeeks } from '../core/pop/migration.js';
+import { researchSources } from '../core/research/research.js';
+import { movementStates } from '../core/politics/movements.js';
+import { prepareInvestment, planningMixes, openMixes } from '../core/finance/investment.js';
 import { hashWorld } from '../core/state.js';
 
 const { tables, hash } = await loadTables(['testmodel', 'test5'].map(id => new URL('../maps/' + id + '/', import.meta.url)));
 const start = () => createSim({ tables, tablesHash: hash, seed: '1', network: true });
+
+test('monthly preparation rechecks late changes and leaves the saved world untouched', async () => {
+  const { tables, hash } = await loadTables(['tables', 'aurelith'].map(id => new URL('../data/' + id + '/', import.meta.url)));
+  const { world: w } = createSim({ tables, tablesHash: hash, seed: '1', network: true });
+  const before = hashWorld(w);
+  prepareInvestment(w, tables, 0);
+  const type = tables.buildings.rows.find(row => row.build && !row.public).id;
+  const methods = () => planningMixes(w, tables)(0, type);
+  const old = methods(), roads = migrationTimes(w, tables), states = movementStates(w), known = researchSources(w, tables);
+  assert.equal(hashWorld(w), before);
+  assert.equal(methods(), old);
+  assert.equal(migrationTimes(w, tables), roads);
+  const owner = w.states.nation[0];
+  w.states.nation[0] = (owner + 1) % w.dims.nNations;
+  assert.ok(states[owner].includes(0));
+  assert.ok(!movementStates(w)[owner].includes(0));
+  w.legs.closed.fill(1);
+  assert.notEqual(migrationTimes(w, tables), roads);
+  assert.deepEqual(migrationTimes(w, tables), landWeeks(w, tables));
+  w.nations.tech[0] ^= 1;
+  assert.notEqual(researchSources(w, tables)[0].includes(0), known[0].includes(0));
+  const changed = methods();
+  assert.notEqual(changed, old);
+  w.politics.law[0] ^= 1;
+  assert.notEqual(methods(), changed);
+  assert.deepEqual(methods(), openMixes(w, tables)(0, type));
+});
 
 test('daily work matches each full settlement over a 4/4/5 quarter', () => {
   const weekly = start(), daily = start();
@@ -19,8 +50,8 @@ test('daily work matches each full settlement over a 4/4/5 quarter', () => {
       ledger: { begin() { checks.push('start'); }, end() { checks.push('end'); return []; } },
     });
     const labels = month
-      ? ['quotes', 'freight', 'goods', 'finance', 'investment', 'population']
-      : ['routes', 'plans', 'freight', 'first markets', 'goods', 'clearing'];
+      ? ['shipments', 'freight', 'goods', 'early investment', 'investment', 'population']
+      : ['routes', 'needs', 'freight', 'first markets', 'goods', 'clearing'];
     for (const value of labels) {
       assert.deepEqual(work.next(), { done: false, value });
       assert.equal(daily.world.week, i);

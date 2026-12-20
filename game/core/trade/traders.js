@@ -1720,6 +1720,9 @@ function* flowDays(ctx, inventory) {
     pipe[k] = pipe[k] + (lotQty.get(r.key) ?? 0) + r.waiting;
   }
 
+  // At month end the first day also counts incoming shipments. Leave
+  // pricing to day two as the number of active routes grows.
+  if (ctx.date?.monthEnd) yield 'shipments';
   const bases = new Float64Array(routes.length), margins = new Float64Array(routes.length), plan = [], solo = [];
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k];
@@ -1757,7 +1760,6 @@ function* flowDays(ctx, inventory) {
       (route.blocked == null && route.guaranteed < 0 ? plan : solo).push(k);
     }
   }
-  if (ctx.date?.monthEnd) yield 'quotes';
   // every kept route that can ship plans against the shelves as the others' plans leave them (planJointly)
   // Both passes book by the same margin. Keep the original dense order for
   // importNeeds' sums and use the sorted copy for its tiers and joint planning.
@@ -1778,8 +1780,8 @@ function* flowDays(ctx, inventory) {
     offset += group.length;
   }
   const { anchors, extras } = importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf, inventory, order);
+  if (!ctx.date?.monthEnd) yield 'needs';
   const targets = planJointly(world, tables, routes, order, solo, margins, anchors, extras, shelf);
-  if (!ctx.date?.monthEnd) yield 'plans';
 
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k], g = route.good, base = bases[k];
