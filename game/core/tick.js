@@ -27,7 +27,7 @@ import { runResearch, initResearch } from './stages/research.js';
 import { initProgress } from './stages/progress.js';
 import { runAi, initAi } from './stages/ai.js';
 import { initFiscal } from './fiscal/index.js';
-import { roll as rollBook } from './trade/book.js';
+import { prepareRoll, roll as rollBook } from './trade/book.js';
 import { ensureCentres, sizeCentres } from './trade/centre.js';
 
 /** Politics slot (month end, specs/INDEX.md s.2 stage 9): trade centres follow the month's trade -> trade book roll -> research -> politics. */
@@ -86,6 +86,8 @@ export function createSim({ tables, tablesHash, network = false, seed, startYear
 export function runInterimDay({ world, tables }) {
   const day = world.dayOfWeek ?? 0;
   if (day >= 6) throw new Error('The seventh day requires weekly settlement');
+  const date = dateOf(world.week, world.startYear);
+  if (date.monthEnd) prepareRoll(world, date.month, day);
   // Calendar-only saves from the first daily build can be midweek.
   // Catch up their unprocessed days once, never repeat a saved increment.
   const days = day + 1 - (world.institutionDays ?? 0);

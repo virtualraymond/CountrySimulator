@@ -27,14 +27,49 @@ export function noteTrade(world, importer, exporter, g, gold) {
   b.month[bookIndex(world, importer, exporter, g)] += gold;
 }
 
+// Daily preparation has no visible effect. Closed months cannot change
+// until roll. The open month can still receive day-seven dispatches.
+// A restored book has no scratch data and uses the original full roll.
+const pending = new WeakMap();
+
+export function prepareRoll(world, month, day) {
+  const b = world.trade?.book;
+  if (!b || b.month.length === 0) return;
+  const cells = b.month.length;
+  if (day === 0) pending.set(b, { month, day: 0, open: new Float64Array(cells), year: new Float64Array(cells) });
+  const p = pending.get(b);
+  if (!p || p.day !== day || p.month !== month) return;
+  const from = Math.floor(day * cells / 6), end = Math.floor((day + 1) * cells / 6);
+  p.open.set(b.month.subarray(from, end), from);
+  for (let m = 0; m < 12; m++) {
+    const row = m === month ? p.open : b.ring;
+    const offset = m === month ? 0 : m * cells;
+    for (let i = from; i < end; i++) p.year[i] += row[offset + i];
+  }
+  p.day++;
+}
+
 /** roll(world, month): month end. ring[month] = this month; year = sum of the ring; month zeroed. */
 export function roll(world, month) {
   const b = world.trade?.book;
   if (!b) return;
   const cells = b.month.length, ring = b.ring, y = b.year;
   ring.set(b.month, month * cells);
-  y.fill(0);
-  for (let m = 0; m < 12; m++) addRow(y, ring, m * cells, cells);
+  const p = pending.get(b);
+  pending.delete(b);
+  if (p?.month === month && p.day === 6) {
+    y.set(p.year);
+    // Recompute changed cells in month order. Adding a delta here
+    // would round differently from the original twelve additions.
+    for (let i = 0; i < cells; i++) if (b.month[i] !== p.open[i]) {
+      let total = 0;
+      for (let m = 0; m < 12; m++) total += ring[m * cells + i];
+      y[i] = total;
+    }
+  } else {
+    y.fill(0);
+    for (let m = 0; m < 12; m++) addRow(y, ring, m * cells, cells);
+  }
   b.month.fill(0);
 }
 /** addRow(y, ring, o, n): y[i] += ring[o + i]. P10 speed-cold: a function per ring month (12 calls a month end), so the

@@ -3,6 +3,8 @@
 //
 //   node tools/profile-tick.mjs trend [weeks=104] [every=13]   ms per stage, averaged per block, normal weeks and month ends apart,
 //                                                              with the counts that make a cost grow (routes, sites, buildings)
+//   node tools/profile-tick.mjs bench 52 --map earth1836 --network --threads 4
+//     JSON lines with weekly stage, heap and offer timings, quarterly hashes. Zero threads runs inline.
 //   node tools/profile-tick.mjs hash [weeks=30]                world hash after N weeks: equal before and after = bit-identical
 //   node tools/profile-tick.mjs cpu [weeks=52] [--dir D] [--kids f,g] [--callers f,g]
 //                                                              CPU profile of N weeks, then the summary below
@@ -10,6 +12,8 @@
 //                                                              top functions by self and inclusive time; --kids: what each named
 //                                                              function spends its time in; --callers: who calls it, 3 frames up
 import fs from 'node:fs';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { once } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -30,6 +34,48 @@ async function makeSim() {
   const { createSim, runWeek, STAGES } = await import(new URL('core/tick.js', GAME));
   const { tables, hash } = await loadTables([new URL('data/tables/', GAME), new URL(`data/${map}/`, GAME)]);
   return { sim: createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836, network: argv.includes('--network') }), runWeek, STAGES };
+}
+
+async function bench(weeks) {
+  const threads = Number(flag('--threads') ?? 0);
+  if (!Number.isInteger(threads) || threads < 0 || threads > 32) throw Error('Expected 0 to 32 threads');
+  const { sim, runWeek, STAGES } = await makeSim();
+  const { runInterimDay } = await import('../core/tick.js');
+  const { hashWorld } = await import('../core/state.js');
+  const { offerPacket, splitOffers } = await import('../core/trade/traders.js');
+  const { relayOffers } = await import('../core/trade/legs.js');
+  const workers = [];
+  let ms;
+  const stages = STAGES.map(s => ({ ...s, run(ctx) {
+    const start = performance.now();
+    s.run(ctx);
+    ms[s.id] = performance.now() - start;
+  }}));
+  try {
+    for (let week = 1; week <= weeks; week++) {
+      ms = {};
+      const start = performance.now();
+      while ((sim.world.dayOfWeek ?? 0) < 6) runInterimDay(sim);
+      const t = performance.now(), packet = offerPacket(sim);
+      let offers = null;
+      if (packet && threads) {
+        offers = await Promise.all(splitOffers(packet, threads).map(async ({ packet, transfer }, i) => {
+          const w = workers[i] ??= new Worker(new URL(import.meta.url));
+          w.postMessage(packet, transfer);
+          return (await once(w, 'message'))[0];
+        }));
+      } else if (packet) offers = [relayOffers(packet)];
+      ms.offers = performance.now() - t;
+      const result = runWeek(sim, { stages, offers });
+      ms.total = performance.now() - start;
+      const { heapUsed, arrayBuffers } = process.memoryUsage();
+      const hash = week % 13 === 0 || week === weeks ? hashWorld(sim.world) : undefined;
+      console.log(JSON.stringify({ week, threads, monthEnd: result.date.monthEnd, ms,
+        routes: sim.world.trade?.routes.length, heapUsed, arrayBuffers, hash }));
+    }
+  } finally {
+    await Promise.all(workers.map(w => w.terminate()));
+  }
 }
 
 async function trend(weeks, every) {
@@ -99,7 +145,14 @@ function summary(file, kids, callers) {
   for (const fn of callers) under(fn, (s, i) => s.slice(i + 1, i + 4).map((c) => `${name(c)}@${byId.get(c).callFrame.lineNumber + 1}`).join(' < ') || '(top)');
 }
 
-if (mode === 'trend') await trend(nums[0] ?? 104, nums[1] ?? 13);
+if (!isMainThread) {
+  const { relayOffers } = await import('../core/trade/legs.js');
+  parentPort.on('message', packet => {
+    const result = relayOffers(packet);
+    parentPort.postMessage(result, [result.buffer]);
+  });
+} else if (mode === 'bench') await bench(nums[0] ?? 52);
+else if (mode === 'trend') await trend(nums[0] ?? 104, nums[1] ?? 13);
 else if (mode === 'hash') await hash(nums[0] ?? 30);
 else if (mode === 'run') { const { sim, runWeek } = await makeSim(); for (let i = 0; i < (nums[0] ?? 52); i++) runWeek(sim); }
 else if (mode === 'cpu') {
@@ -110,4 +163,4 @@ else if (mode === 'cpu') {
   console.log('profile', path.join(dir, f));
   summary(path.join(dir, f), list('--kids'), list('--callers'));
 } else if (mode === 'summary') summary(argv[1], list('--kids'), list('--callers'));
-else { console.error('modes: trend | hash | cpu | summary (see the top of this file)'); process.exit(1); }
+else { console.error('modes: bench | trend | hash | cpu | summary (see the top of this file)'); process.exit(1); }

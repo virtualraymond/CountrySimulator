@@ -71,6 +71,7 @@ export const IN = Object.freeze({
 // Worker -> main thread
 export const OUT = Object.freeze({
   READY: 'ready',       // { protocol, tablesHash, dims, week, date, full, me, static, month, history, ids, ... }
+  SETTLING: 'settling', // { week, stage, monthEnd } progress only, never a partial snapshot
   DAY: 'day',           // { week, dayOfWeek, sizes } zero-based, no economic snapshot
   SNAPSHOT: 'snapshot', // { week, date, arrays, cont, alerts, reasons, timing, month? (month end), lists? (on change) }
   DETAIL: 'detail',     // { reqId, what, id, data }

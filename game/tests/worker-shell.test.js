@@ -126,6 +126,25 @@ test('daily speed III yields seven times per week, pauses and resumes midweek', 
   await host.handle({ type: IN.RUN, speed: 0 });
 });
 
+test('daily playback reports actual settlement stages and only publishes complete weeks', async () => {
+  let next;
+  const out = [];
+  const host = createHost({ post: m => out.push(m), schedule(fn) { next = fn; return 1; }, cancel() {} });
+  await host.handle({ type: IN.INIT, seed: '7', sources: SOURCES });
+  await host.handle({ type: IN.RUN, speed: 'max', daily: true });
+  for (let week = 0; week < 4; week++) {
+    out.length = 0;
+    for (let d = 0; d < 7; d++) await next();
+    const stages = out.filter(m => m.type === OUT.SETTLING);
+    assert.equal(stages.every(m => m.week === week && m.monthEnd === (week === 3)), true);
+    assert.deepEqual(stages.map(m => m.stage), ['production','labour','freight','clearing','households',
+      'finance','investment', ...(week === 3 ? ['population','politics'] : []), 'ai']);
+    assert.equal(out.at(-1).type, OUT.SNAPSHOT);
+    assert.equal(out.filter(m => m.type === OUT.SNAPSHOT).length, 1);
+  }
+  await host.handle({ type: IN.RUN, speed: 0 });
+});
+
 function makeHost() {
   const out = [];
   const host = createHost({ post: (m) => out.push(m) });

@@ -108,7 +108,8 @@ test('network saves the mode and settles in the same order across worker counts'
   let count = 0;
   for (let i = 0; i < 9; i++) {
     const packet = traders.offerPacket(b);
-    const offers = packet && [2,1,0].map(k => relayOffers(packet, k, 3));
+    const offers = packet && traders.splitOffers(packet, 3).reverse().map(({ packet, transfer }) =>
+      relayOffers(structuredClone(packet, { transfer })));
     if (offers) for (const chunk of offers) count += chunk.length;
     runWeek(a); runWeek(b, { offers });
   }

@@ -23,8 +23,8 @@
 
 import { PROTOCOL_VERSION, IN, OUT, DETAIL_QUEUE_MAX } from './protocol.js';
 import { loadTables } from '../data/load.js';
-import { offerPacket } from '../core/trade/traders.js';
-import { createSim, runInterimDay, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
+import { offerPacket, splitOffers } from '../core/trade/traders.js';
+import { createSim, runInterimDay, runWeek, COMMAND_HANDLERS, STAGES } from '../core/tick.js';
 import { ordersTally } from './orders.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
@@ -168,6 +168,13 @@ export function createHost({
     }
   }
 
+  // Keep player actions and saves on the weekly boundary. During automatic
+  // daily play expose work in progress without publishing half-settled books.
+  const reportingStages = STAGES.map(stage => ({ ...stage, run(ctx) {
+    post({ type: OUT.SETTLING, week: ctx.world.week, stage: stage.id, monthEnd: ctx.date.monthEnd });
+    stage.run(ctx);
+  }}));
+
   /** Run one week, post its snapshot. Returns false on error. */
   function oneWeek(offers = null, started = null) {
     syncMe();
@@ -177,7 +184,8 @@ export function createHost({
     try {
       // Hold references across year-end compaction so a finished state site can still be explained.
       const publicSites = (sim.world.sites ?? []).filter(s => s.purpose === 'state' && s.owner === me && !s.done && !s.abandoned);
-      res = runWeek(sim, { ledger, handlers, observe: orders.observe, offers });
+      res = runWeek(sim, { ledger, handlers, observe: orders.observe, offers,
+        stages: daily && speed > 0 ? reportingStages : STAGES });
       for (const s of publicSites) if (s.done || s.abandoned) {
         outcomes.set(s.type + '/' + s.state, { week: sim.world.week, abandoned: !!s.abandoned, cancelled: !!s.cancelled, stuck: s.stuck });
       }
@@ -238,9 +246,9 @@ export function createHost({
   // Helpers receive only last week's public offers. They cannot mutate the
   // economy. Pause, load and speed changes invalidate unfinished batches.
   async function parallelOffers(packet) {
-    const parts = Math.min(offerThreads, packet.goods.length);
+    const batches = splitOffers(packet, offerThreads);
     const jobs = [];
-    for (let part = 0; part < parts; part++) {
+    for (let part = 0; part < batches.length; part++) {
       const w = workers[part] ??= offerWorker();
       jobs.push(new Promise((resolve, reject) => {
         const finish = (ok, value) => {
@@ -252,7 +260,7 @@ export function createHost({
         w.abort = () => finish(true, null);
         w.onerror = w.onmessageerror = e => { e.preventDefault?.(); finish(false, e); };
         w.onmessage = e => finish(true, e.data);
-        try { w.postMessage({ packet, part, parts }); } catch (e) { finish(false, e); }
+        try { w.postMessage({ packet: batches[part].packet }, batches[part].transfer); } catch (e) { finish(false, e); }
       }));
     }
     return Promise.all(jobs);

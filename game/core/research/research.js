@@ -207,14 +207,18 @@ export function expTargets(world, tables) {
   const sn = world.states.nation, W = world.buildings;
   const labIn = new Uint8Array(nS);
   for (const bd of W) if (tables.buildings?.index?.get(bd.type) === tr.labType && bd.capacity > 0) labIn[bd.state] = 1;
+  // Each state belongs to one nation. Keep the original accumulation
+  // order inside each nation and share the state-indexed maxima.
+  const labs = Array.from({ length: nN }, () => []);
+  const buildings = Array.from({ length: nN }, () => []);
+  for (let s = 0; s < nS; s++) if (labIn[s]) labs[sn[s]]?.push(s);
+  for (const bd of W) buildings[sn[bd.state]]?.push(bd);
+  const maxType = new Float64Array(nS * nB), maxSteam = new Float64Array(nS);
   for (let n = 0; n < nN; n++) {
     const best = bestByType(world, tables, n);
     const capType = new Float64Array(nB);                 // counted capacity per type
-    const maxType = new Float64Array(nS * nB);            // largest counted building per state x type (lab rule)
     let steam = 0;
-    const maxSteam = new Float64Array(nS);
-    for (const bd of W) {
-      if (sn[bd.state] !== n) continue;
+    for (const bd of buildings[n]) {
       const ty = tables.buildings?.index?.get(bd.type);
       if (ty === undefined) continue;
       const counted = !M || !typeHasMethods[ty] || (best[ty] >= 0 && techId(tables, bd.method) === M.rows[best[ty]].id);
@@ -236,8 +240,7 @@ export function expTargets(world, tables) {
       for (let j = 0; j < types.length; j++) X += capType[types[j]];
       if (fl & FLAG_STEAM) X += steam;
       if (fl & FLAG_BANK) X += bank;
-      for (let s = 0; s < nS; s++) {                        // lab rule (P): the largest such building counts twice
-        if (!labIn[s] || sn[s] !== n) continue;
+      for (const s of labs[n]) {
         let mx = 0;
         for (let j = 0; j < types.length; j++) mx = Math.max(mx, maxType[s * nB + types[j]]);
         if (fl & FLAG_STEAM) mx = Math.max(mx, maxSteam[s]);
@@ -281,7 +284,13 @@ export function aheadOf(world, tables, n, t) {
 export function costOf(world, tables, n, t, _year = 0, pre = null) {
   const tr = treeOf(tables), nT = tr.nT, nN = world.dims.nNations, R = world.research, tech = world.nations.tech;
   if (!tr.real[t] || tech[n * nT + t] === 1) return { cost: 0, ahead: 1, dExp: 0, dSpr: 0 };
-  const ahead = 1 + aheadOf(world, tables, n, t).pen;
+  // All unknown technologies of the same branch and era have the
+  // same skipped predecessors for this nation in a single snapshot.
+  let ahead;
+  if (pre?.penalties) {
+    const byEra = pre.penalties[tr.branch[t]] ??= [];
+    ahead = byEra[tr.era[t]] ??= 1 + aheadOf(world, tables, n, t).pen;
+  } else ahead = 1 + aheadOf(world, tables, n, t).pen;
   const dExp = EXP_MAX * R.exp[n * nT + t];
   let raw = 0;
   for (let m = 0; m < nN; m++) {
@@ -310,9 +319,10 @@ function snapshotCosts(world, tables, year) {
   const pre = { trade: new Float64Array(nN * nN), litPct: new Float64Array(nN) };
   for (let n = 0; n < nN; n++) {
     pre.litPct[n] = litPctOf(world, n);
-    for (let m = 0; m < nN; m++) if (m !== n) pre.trade[n * nN + m] = tradeYear(world, n, m);
+    for (let m = 0; m < n; m++) pre.trade[n * nN + m] = pre.trade[m * nN + n] = tradeYear(world, n, m);
   }
   for (let n = 0; n < nN; n++) {
+    pre.penalties = Object.create(null);
     for (let t = 0; t < nT; t++) {
       const c = costOf(world, tables, n, t, year, pre);
       R.cost[n * nT + t] = c.cost;
