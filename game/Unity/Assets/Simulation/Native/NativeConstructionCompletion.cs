@@ -89,9 +89,9 @@ namespace Ledger.Simulation
                 var t=NativeData.Tables(w.Data);
                 var legs=w.State["legs"];
                 int l=Scalar.Integer(site["leg"]);
-                double length=LegSize(w,t,new RouteUnits(t),l);
+                double length=LegSize(w,t,RouteUnits.For(t),l);
                 if(length>0){
-                    EnsureRail(w,t,new RouteUnits(t));
+                    EnsureRail(w,t,RouteUnits.For(t));
                     w.Column<double>(legs["railOwn"])[2*l+(Yes(site["end"])?1:0)]+=size/length;
                     legs["railVer"]=(Scalar.OptionalInteger(legs["railVer"])??0)+1;
                 }

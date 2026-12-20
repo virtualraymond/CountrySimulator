@@ -85,7 +85,7 @@ namespace Ledger.Simulation
                 double size=Scalar.Real(q["size"]);
                 if(rail){
                     var t=NativeData.Tables(w.Data);
-                    size*=LegSize(w,t,new RouteUnits(t),Scalar.Integer(q["leg"]));
+                    size*=LegSize(w,t,RouteUnits.For(t),Scalar.Integer(q["leg"]));
                 }
                 queue.RemoveAt(i);
                 if(size>0)StartOrder(w,reasons,scratch,n,q,size);

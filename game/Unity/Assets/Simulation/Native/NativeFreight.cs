@@ -136,7 +136,7 @@ namespace Ledger.Simulation
             {
                 w=world; scratch=context; reasons=log;
                 tables=NativeData.Tables(w.Data);
-                graph=new RouteUnits(tables);
+                graph=RouteUnits.For(tables);
                 book=NativeRoutes.Book(w);
                 costs=new RouteCosts(tables,graph,book);
                 var s=w.State;

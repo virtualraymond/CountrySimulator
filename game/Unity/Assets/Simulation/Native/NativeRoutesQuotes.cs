@@ -43,7 +43,7 @@ namespace Ledger.Simulation
             var book = Book(w);
             var mine = Enumerable.Range(0,book.Nation.Length).Where(s => book.Nation[s] == n).ToArray();
             if (mine.Length == 0) return result;
-            var graph = new RouteUnits(t);
+            var graph = RouteUnits.For(t);
             var costs = new RouteCosts(t,graph,book);
             var paths = new NativePaths(w,book);
             var ports = SeaPorts(w,t,book);

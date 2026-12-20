@@ -17,7 +17,7 @@ namespace Ledger.Simulation
             double size=1;
             if(rail is int l)
             {
-                var leg=new RouteUnits(t).GetLeg(l);
+                var leg=RouteUnits.For(t).GetLeg(l);
                 bool built=Scalar.OptionalFlag(t["legs"][l]["needsPass"])==true && At(w,w.State["legs"]["passBuilt"],l)>0;
                 double factor=built?3.5:leg.Rail;
                 if(factor>0 && leg.Length>0) size=leg.Length*factor;

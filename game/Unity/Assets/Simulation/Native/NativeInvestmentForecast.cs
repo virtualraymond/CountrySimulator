@@ -29,7 +29,7 @@ namespace Ledger.Simulation
             if (w.State["legs"] is JObject)
             {
                 p.Paths = new NativePaths(w, NativeRoutes.Book(w),costsOnly:true,storage:w.ForecastBuffers);
-                p.Units = new RouteUnits(NativeData.Tables(w.Data));
+                p.Units = RouteUnits.For(NativeData.Tables(w.Data));
             }
             w.State.AddAnnotation(p);
             return p;

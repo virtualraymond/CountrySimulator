@@ -99,7 +99,7 @@ namespace Ledger.Simulation
             using var routeScope = TradeRows.Open(w);
             var world = w.State;
             var tables = NativeData.Tables(w.Data);
-            var graph = new RouteUnits(tables);
+            var graph = RouteUnits.For(tables);
             var carriers = new Lazy<RouteCosts.Book>(() => NativeRoutes.Book(w));
             var services = (tables.Has("services") ? tables.Rows("services") :
                 tables.Rows("goods").Where(g => Scalar.Text(g["kind"]) is "freight" or "service"))

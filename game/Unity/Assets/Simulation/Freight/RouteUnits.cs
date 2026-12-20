@@ -147,9 +147,12 @@ namespace Ledger.Simulation
         // Only static geography and good definitions are shared. All per-week
         // costs, closures, steam access and path searches stay on the caller.
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,Lazy<RouteUnits>> maps=new();
+        internal static RouteUnits For(GameTables tables)=>
+            maps.GetValue(tables,t=>new Lazy<RouteUnits>(()=>new RouteUnits(t,true))).Value;
+
         public RouteUnits(GameTables tables)
         {
-            var map=maps.GetValue(tables,t=>new Lazy<RouteUnits>(()=>new RouteUnits(t,true))).Value;
+            var map=For(tables);
             legs=map.legs; classes=map.classes; bulk=map.bulk; zones=map.zones; sailing=map.sailing;
         }
 

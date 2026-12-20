@@ -79,20 +79,20 @@ namespace Ledger.Simulation
                 var weekly=Ensure("heldWk",4*S);
                 Ensure("held",4*S); Ensure("shortPts",3*S);
                 Array.Clear(weekly,0,weekly.Length);
+                var portUsed=A(legs["portUsed"]);var portFull=B(legs["portFull"]);
+                var full=B(legs["full"]);
+                var demand=legs["want"] is JObject want?A(want):null;
+                var railBulk=legs["railBulk"] is JObject bulk?A(bulk):null;
                 for (int s=0;s<S;s++)
                 {
-                    A(legs["portUsed"])[s]=allocation.PortUsage[s];
+                    portUsed[s]=allocation.PortUsage[s];
                     double amount=weekly[4*s+3]=allocation.PortExcess[s];
-                    Record(B(legs["portFull"]),s,"state",Scalar.Text(tables["states"][s]["id"]),4,amount);
+                    Record(portFull,s,"state",Scalar.Text(tables["states"][s]["id"]),4,amount);
                 }
                 for (int l=0;l<L;l++)
                 {
-                    if (legs["want"] is JObject want)
-                    {
-                        var values=A(want);
-                        values[l]+=.25*(allocation.Traffic[l]-values[l]);
-                    }
-                    if (legs["railBulk"] is JObject bulk) A(bulk)[l]=Math.Min(allocation.Request[4*l+3],cap[4*l+3]);
+                    if(demand!=null)demand[l]+=.25*(allocation.Traffic[l]-demand[l]);
+                    if(railBulk!=null)railBulk[l]=Math.Min(allocation.Request[4*l+3],cap[4*l+3]);
                     used[6*l]=allocation.Used[4*l];
                     for (int m=1;m<=3;m++)
                     {
@@ -100,7 +100,7 @@ namespace Ledger.Simulation
                         int j=4*l+m;
                         used[i]=allocation.Used[j];
                         over[i]=allocation.Request[j]>cap[j]?allocation.Request[j]-cap[j]:0;
-                        Record(B(legs["full"]),i,"leg",Scalar.Text(tables["legs"][l]["id"]),m,over[i]);
+                        Record(full,i,"leg",Scalar.Text(tables["legs"][l]["id"]),m,over[i]);
                     }
                 }
                 for (int k=0;k<rows.Length;k++)
@@ -210,8 +210,12 @@ namespace Ledger.Simulation
                     r.Order = order; r.SeedFlow = freight.Seeds[k]=Math.Min(order,r.SeedAnchor);
                     r.Unpaid = waiting-waiting*paid[k];
                     int count=path.Legs.Length;
-                    var fill=new double[count+(path.Sea==null?0:1)];
-                    var overflow=new double[count]; var rail=new double[count];
+                    // The weekly fork owns these buffers. Every slot is
+                    // overwritten below, including a possible sea extension.
+                    int size=count+(path.Sea==null?0:1);
+                    var fill=r.Fill?.Length==size?r.Fill:new double[size];
+                    var overflow=r.FillRoad?.Length==count?r.FillRoad:new double[count];
+                    var rail=r.FillRail2?.Length==count?r.FillRail2:new double[count];
                     void Post(int state,int service,int slot,double a,double b)
                     {
                         if (service<0 || !(order>0 || waiting>0)) return;

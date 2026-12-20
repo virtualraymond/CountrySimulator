@@ -115,7 +115,7 @@ namespace Ledger.Simulation
                 old.Kept = 0;
             }
 
-            var graph = new RouteUnits(t);
+            var graph = RouteUnits.For(t);
             var book = Book(w);
             var costs = new RouteCosts(t, graph, book);
             var closed = Values<byte>(w, (w.State["legs"] as JObject)?["closed"]);
@@ -137,8 +137,22 @@ namespace Ledger.Simulation
                     routes.Add(row);
                     changed.Add((row,0));
                 }
-                row.Path = new Route { Good=path.Good, Legs=path.Legs, Dir=path.Dir, Modes=path.Modes,
-                    Sea=path.Sea, LegShare=row.Path?.LegShare };
+                // Planned units depend only on immutable path data. Keep them
+                // when the search returns the same trip. UnitsOf also checks
+                // the active map, freight policy and steam at every port.
+                var priorPath=row.Path;
+                if(priorPath!=null && priorPath.Good==path.Good &&
+                    (priorPath.Sea==path.Sea || (priorPath.Sea!=null && path.Sea!=null &&
+                    priorPath.Sea.Port==path.Sea.Port && priorPath.Sea.Region==path.Sea.Region &&
+                    priorPath.Sea.SailWeeks==path.Sea.SailWeeks && priorPath.Sea.Steam==path.Sea.Steam)) &&
+                    priorPath.Legs.AsSpan().SequenceEqual(path.Legs) && priorPath.Dir.AsSpan().SequenceEqual(path.Dir) &&
+                    priorPath.Modes.AsSpan().SequenceEqual(path.Modes))
+                    priorPath.LegMode=null;
+                else
+                {
+                    row.Path=new Route { Good=path.Good,Legs=path.Legs,Dir=path.Dir,Modes=path.Modes,
+                        Sea=path.Sea,LegShare=priorPath?.LegShare };
+                }
                 int size=path.Legs.Length + (path.Sea != null ? 1 : 0);
                 if (row.Fill?.Length==size) Array.Clear(row.Fill,0,size);
                 else row.Fill=new double[size];

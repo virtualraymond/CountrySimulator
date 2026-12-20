@@ -54,7 +54,7 @@ namespace Ledger.Simulation
             var copy = (TradeRow)MemberwiseClone();
             var p = Path;
             copy.Path = new RouteUnits.Route { Good=Good, Legs=p.Legs, Modes=p.Modes, Dir=p.Dir,
-                Sea=p.Sea, LegMode=p.LegMode, LegShare=p.LegShare };
+                Sea=p.Sea, LegMode=p.LegMode, LegShare=p.LegShare, Cached=p.Cached };
             copy.Fill = (double[])Fill?.Clone();
             copy.FillRoad = (double[])FillRoad?.Clone();
             copy.FillRail2 = (double[])FillRail2?.Clone();
@@ -399,7 +399,7 @@ namespace Ledger.Simulation
                 output[s] += Open(b) * (flow?.PerCapacity ?? 0) * (1 + infra[book.Nation[s]]);
             }
             if (!(state["legs"] is JObject legs) || !t.Has("legs")) return book;
-            var graph = new RouteUnits(t);
+            var graph = RouteUnits.For(t);
             int count = t["legs"].Count;
             var own = Values<double>(w, legs["railOwn"]) ?? new double[count * 2];
             var pass = Values<byte>(w, legs["passBuilt"]);

@@ -39,10 +39,20 @@ namespace Ledger.Simulation
         internal sealed class RouteStorage
         {
             readonly Dictionary<int,Row[]> blocks=new Dictionary<int,Row[]>();
+            // Sources are snapshots scoped to one scheduled search. Reuse
+            // only their storage. Reachability and all costs are recomputed.
+            readonly List<List<(int Src,double Floor)>> columns=new();
+            internal List<(int Src,double Floor)> Column(int index,int capacity)
+            {
+                if(index==columns.Count)columns.Add(new List<(int,double)>(capacity));
+                var column=columns[index];
+                column.Clear();
+                return column;
+            }
             int size;
             internal Row[] Begin(int kind,int states)
             {
-                if(size!=states){blocks.Clear();size=states;}
+                if(size!=states){blocks.Clear();columns.Clear();size=states;}
                 if(!blocks.TryGetValue(kind,out var rows))
                     return blocks[kind]=new Row[(states+63)/64];
                 foreach(var row in rows)
@@ -103,13 +113,16 @@ namespace Ledger.Simulation
             }
         }
 
+        readonly RouteStorage storage;
+        int columnCount;
         public NativePaths(NativeWorld w, RouteCosts.Book book) : this(w,book,false) { }
 
         internal NativePaths(NativeWorld w, RouteCosts.Book book,bool costsOnly,RouteStorage storage=null)
         {
             this.costsOnly=costsOnly;
+            this.storage=storage;
             var tables = NativeData.Tables(w.Data);
-            units = new RouteUnits(tables);
+            units = RouteUnits.For(tables);
             gold = book.Nation.Select(n => book.Par?[n] ?? 1).ToArray();
             if (w.State["legs"]?["passBuilt"] is Newtonsoft.Json.Linq.JObject marker)
             {
@@ -339,7 +352,7 @@ namespace Ledger.Simulation
             var graph=graphs[Kind(good)];
             PrepareSources(graph);
             int n=gold.Length;
-            var result=new List<(int,double)>(n);
+            var result=storage?.Column(columnCount++,n)??new List<(int,double)>(n);
             for(int src=0;src<n;src++)
             {
                 if(src==destination){result.Add((src,0));continue;}
