@@ -43,6 +43,53 @@ namespace Ledger.Simulation
             internal double CrewGot,CrewPeas,ServiceGot;
             internal double[] PlotOut,Jobs,From;
         }
+        // One transaction owns this workspace. No report or published world
+        // retains references to the transient matching rows.
+        internal sealed class Workspace
+        {
+            readonly List<Region> regions=new List<Region>();
+            readonly List<Building> plants=new List<Building>();
+            readonly List<Line> lines=new List<Line>();
+            int used;
+            internal void Begin()=>used=0;
+            internal Region RegionAt(int index,int count)
+            {
+                if(index==regions.Count)regions.Add(new Region());
+                var row=regions[index];
+                row.Lines.Clear();
+                row.Moves.Clear();
+                row.Limited=false;
+                row.Servants=row.CrewGot=row.CrewPeas=row.ServiceGot=0;
+                row.Qualifications=row.From=null;
+                if(row.People==null || row.People.Length!=count)
+                {
+                    row.People=new double[count];
+                    row.Shares=new double[count];
+                    row.Plot=new double[count];
+                    row.PlotOut=new double[count];
+                    row.Jobs=new double[count];
+                }
+                return row;
+            }
+            internal Building PlantAt(int index)
+            {
+                if(index==plants.Count)plants.Add(new Building());
+                var row=plants[index];
+                row.Lines.Clear();
+                row.Flags=0;
+                row.Requested=row.Hired=0;
+                return row;
+            }
+            internal Line NextLine()
+            {
+                if(used==lines.Count)lines.Add(new Line());
+                var row=lines[used++];
+                row.Initial=-1;
+                row.Got=row.Given=0;
+                return row;
+            }
+        }
+
         readonly int count, peasants, hands, servants;
         readonly bool skilled, adults, test;
         readonly bool[] working;
@@ -229,8 +276,10 @@ namespace Ledger.Simulation
 
         void MatchState(Region s,BinaryWriter output,Scratch scratch,double[] origins=null,int start=0)
         {
-            var demand=scratch.Demand;var free=new double[count];var unmet=scratch.Unmet;
-            var from=origins??new double[count*count];var plotOut=new double[count];
+            var demand=scratch.Demand;var free=s.Jobs??new double[count];var unmet=scratch.Unmet;
+            var from=origins??new double[count*count];var plotOut=s.PlotOut??new double[count];
+            if(s.PlotOut!=null)Array.Clear(plotOut,0,count);
+            if(s.Jobs!=null)Array.Clear(free,0,count);
             var requests=scratch.Requests;var incumbents=scratch.Incumbents;
             Array.Clear(demand,0,count);
             for(int p=0;p<count;p++){requests[p].Clear(); incumbents[p].Clear();}

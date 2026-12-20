@@ -10,6 +10,7 @@ namespace Ledger.Simulation
     {
         internal NativePaths.RouteStorage RouteBuffers,ForecastBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
+        internal LabourMatching.Workspace Matching;
         internal ReportEvent.Buffer Reports;
         internal NativeMigration.OriginBook Origins;
         public void EnableAccountRows()
@@ -59,6 +60,7 @@ namespace Ledger.Simulation
     public sealed partial class Transactions
     {
         HouseholdBudget.Workspace spareBudget;
+        LabourMatching.Workspace matching;
         ReportEvent.Buffer reports;
         NativePaths.RouteStorage routeBuffers,forecastBuffers;
 
@@ -67,6 +69,7 @@ namespace Ledger.Simulation
             world.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
             world.ForecastBuffers=forecastBuffers??=new NativePaths.RouteStorage();
             world.BudgetBuffers=spareBudget;
+            world.Matching=matching??=new LabourMatching.Workspace();
             world.Reports=reports??=new ReportEvent.Buffer();
             spareBudget=null;
         }
@@ -181,11 +184,13 @@ namespace Ledger.Simulation
             if(world.ForecastBuffers!=null)NativeInvestment.ReleaseMarketPaths(world);
             world.RouteBuffers=world.ForecastBuffers=null;
             world.Reports=null;
+            world.Matching=null;
         }
         partial void ReleaseBuffers()
         {
             spareBudget=null;
             routeBuffers=forecastBuffers=null;
+            matching=null;
             reports=null;
         }
     }
@@ -236,6 +241,17 @@ namespace Ledger.Simulation
             {
                 if(Act=="cover")factors.Add(Factor("loss",A));
                 else { factors.Add(Factor("margin",A)); factors.Add(Factor("costs_week",B)); }
+            }
+            else if(Kind=="hire")
+            {
+                factors.Add(Factor("openings",A));
+                factors.Add(Factor("jobseekers",B));
+                if(Act=="fail")factors.Add(Factor("hire_rate",C));
+            }
+            else if(Kind=="fire" && Act=="mothball")
+            {
+                factors.Add(Factor("need",A));
+                factors.Add(Factor("employed",B));
             }
             else if(Kind=="fire")
             {

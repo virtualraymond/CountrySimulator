@@ -58,13 +58,14 @@ namespace Ledger.Simulation
             if(ages!=null&&ages[a]+ages[a+1]+ages[a+2]>0)return heads[g]*ages[a+1]*weights.Weight[p];
             return heads[g]*weights.Participation[p]/weights.HouseholdSize;
         }
-        void Reason(JToken b,string kind,string act,double amount,int? target,params (string name,double value)[] factors)
+        void Reason(JToken b,string kind,string act,double amount,int? target,double first,double second,double rate=0)
         {
-            var reason=new JObject { ["week"]=w.State["week"],["kind"]=kind,["actor"]=new JObject {["type"]="building",["id"]=b["id"]},["act"]=act };
-            if(target.HasValue) reason["target"]=new JObject {["type"]="profession",["id"]=lp["ids"][target.Value]};
-            reason["amount"]=amount;
-            reason["because"]=new JArray(factors.Select(f=>new JObject {["factor"]=f.name,["value"]=f.value}));
-            reasons.Add(reason);
+            new ReportEvent {
+                Kind=kind,Act=act,Amount=amount,Actor=(b["id"] as JValue)?.Value,
+                Target=target.HasValue?"profession":null,
+                Item=target.HasValue?(lp["ids"][target.Value] as JValue)?.Value:null,
+                A=first,B=second,C=rate
+            }.Emit(reasons,Scalar.Integer(w.State["week"]));
         }
         NativeMigration.Transfers transfers;
         double Transfer(int s,int from,int to,double wk)
@@ -194,7 +195,7 @@ namespace Ledger.Simulation
                 if(change.Closed>0)
                 {
                     double x=change.Closed;
-                    Reason(b,"fire","mothball",x,null,("need",0),("employed",x));BuildingMetrics.Add(b,BuildingMetrics.Field.Fired,x);
+                    Reason(b,"fire","mothball",x,null,0,x);BuildingMetrics.Add(b,BuildingMetrics.Field.Fired,x);
                     var lines=plan?.Lines[change.Index]??NativeLabour.Staff(w,b);
                     for(int k=0;k<Employment.Count(b["emp"]);k++){Note(s,lines[k].Profession,Employment.At(b["emp"],k));Employment.Put(b["emp"],k,0);}
                 }
@@ -231,12 +232,15 @@ namespace Ledger.Simulation
                 lp["donors"].ToObject<int[][]>(),lp[population?"donors":"openingDonors"].ToObject<int[][]>());
             var plotWage=Stock(l["plotWage"]); var coOwn=Stock(l["coOwnS"]); var svc=Stock(h["svcWant"]);
             var qualifications=skilled ? Stock(pop["qualifications"]) : null;
+            var work=w.Matching??new LabourMatching.Workspace();
+            work.Begin();
             for(int s=0;s<S;s++)
             {
-                var region=solver.states[s]=new LabourMatching.Region {
-                    PlotWage=plotWage[s],Owners=coOwn?[s]??0,Quota=NativeLabour.QuotaWeek(w,s),Crew=crews[s],
-                    People=new double[P],Shares=new double[P],Plot=new double[P]
-                };
+                var region=solver.states[s]=work.RegionAt(s,P);
+                region.PlotWage=plotWage[s];
+                region.Owners=coOwn?[s]??0;
+                region.Quota=NativeLabour.QuotaWeek(w,s);
+                region.Crew=crews[s];
                 for(int p=0;p<P;p++)
                 {
                     int g=s*P+p;
@@ -252,21 +256,30 @@ namespace Ledger.Simulation
                 var b=(JObject)buildings[i]; if(!Active(b))continue;
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
                 int? row=Scalar.OptionalInteger(table?["index"]?[BuildingMetrics.KindOf(b)]);
-                var plant=new LabourMatching.Building {
-                    Id=i, State=BuildingMetrics.StateOf(b),
-                    Public=Scalar.OptionalInteger(b["ownerType"])==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]),
-                    Wage=D(b["wage"],double.NaN), Quit=BuildingMetrics.Read(b,BuildingMetrics.Field.Quit)??double.NaN,
-                    Poached=BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??double.NaN, From=BuildingMetrics.Read(b,BuildingMetrics.Field.From)??double.NaN,
-                    Rate=BuildingMetrics.Read(b,BuildingMetrics.Field.HireRate)??double.NaN, Failed=Scalar.OptionalInteger(b["hireFail"])??0, Vacancies=Scalar.OptionalInteger(b["vacWk"])??-1
-                };
+                var plant=work.PlantAt(solver.buildings.Count);
+                plant.Id=i;
+                plant.State=BuildingMetrics.StateOf(b);
+                plant.Public=Scalar.OptionalInteger(b["ownerType"])==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]);
+                plant.Wage=D(b["wage"],double.NaN);
+                plant.Quit=BuildingMetrics.Read(b,BuildingMetrics.Field.Quit)??double.NaN;
+                plant.Poached=BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??double.NaN;
+                plant.From=BuildingMetrics.Read(b,BuildingMetrics.Field.From)??double.NaN;
+                plant.Rate=BuildingMetrics.Read(b,BuildingMetrics.Field.HireRate)??double.NaN;
+                plant.Failed=Scalar.OptionalInteger(b["hireFail"])??0;
+                plant.Vacancies=Scalar.OptionalInteger(b["vacWk"])??-1;
                 solver.buildings.Add(plant);
+                var employed=b["emp"];
                 for(int j=0;j<lines.Length;j++)
                 {
-                    var line=new LabourMatching.Line {
-                        Plant=plant,Slot=j,P=lines[j].Profession,Ladder=lines[j].Ladder,Staff=Employment.At(b["emp"],j),
-                        Request=plan?.Request[i][j] ?? D(emp["req"][i][j]),
-                        Need=plan?.Need[i][j] ?? D(emp["need"][i][j]), Full=plan?.Full[i][j] ?? D(emp["full"][i][j])
-                    };
+                    var line=work.NextLine();
+                    line.Plant=plant;
+                    line.Slot=j;
+                    line.P=lines[j].Profession;
+                    line.Ladder=lines[j].Ladder;
+                    line.Staff=Employment.At(employed,j);
+                    line.Request=plan?.Request[i][j] ?? D(emp["req"][i][j]);
+                    line.Need=plan?.Need[i][j] ?? D(emp["need"][i][j]);
+                    line.Full=plan?.Full[i][j] ?? D(emp["full"][i][j]);
                     plant.Lines.Add(line);
                     solver.states[plant.State].Lines.Add(line);
                 }
@@ -321,7 +334,7 @@ namespace Ledger.Simulation
                 if((flags&4)!=0){BuildingMetrics.Put(b,BuildingMetrics.Field.HireRate,plant.Rate);b["hireFail"]=plant.Failed;}
                 if((flags&8)!=0)b["hireWait"]=4;
                 if((flags&16)!=0)
-                    Reason(b,"hire","fail",plant.Requested,null,("openings",plant.Requested),("jobseekers",plant.Hired),("hire_rate",BuildingMetrics.Read(b,BuildingMetrics.Field.HireRate)??0));
+                    Reason(b,"hire","fail",plant.Requested,null,plant.Requested,plant.Hired,BuildingMetrics.Read(b,BuildingMetrics.Field.HireRate)??0);
             }
         }
 
@@ -494,7 +507,7 @@ namespace Ledger.Simulation
                     int p=notes[i]-1,g=BuildingMetrics.StateOf(b)*P+p;
                     double fill=D(b["staffFill"]);
                     Reason(b,"hire",fill<LabourGroups.HireNote?"short":"staffed",fill,p,
-                        ("openings",openings[g]),("jobseekers",workers[g]));
+                        openings[g],workers[g]);
                 }
             }
         }
@@ -528,7 +541,7 @@ namespace Ledger.Simulation
                 {
                     double total=0;total+=Employment.Sum(staff);
                     if(!(total>0))continue;
-                    Reason(b,"fire","mothball",total,null,("need",0),("employed",total));BuildingMetrics.Add(b,BuildingMetrics.Field.Fired,total);
+                    Reason(b,"fire","mothball",total,null,0,total);BuildingMetrics.Add(b,BuildingMetrics.Field.Fired,total);
                     var rows=NativeLabour.Staff(w,b);
                     for(int j=0;j<Employment.Count(staff);j++)
                     {
