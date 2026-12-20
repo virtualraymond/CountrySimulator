@@ -7,8 +7,12 @@ import { join, resolve } from 'node:path';
 const scratch = await mkdtemp(join(tmpdir(), (process.env.CODEX_THREAD_ID || 'ledger') + '-unity-'));
 const opts = {cwd:import.meta.dirname, stdio:'inherit', windowsHide:true};
 try {
-  for (const file of ['check.mjs','content.mjs','panels.mjs','production.mjs','../MarketChecks/check.mjs','../ProgressChecks/check.mjs'])
+  for (const file of ['check.mjs','content.mjs','panels.mjs','production.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
+  const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],
+    {cwd:import.meta.dirname,windowsHide:true,maxBuffer:64*1024*1024});
+  execFileSync('dotnet',['run','--project','../ForecastChecks','-c','Release'],
+    {...opts,input,stdio:['pipe','inherit','inherit']});
   for (const suite of ['ClockChecks','StorageChecks','EarthChecks'])
     execFileSync('dotnet', ['run','--project','Unity/' + suite,'-c','Release'],{...opts,cwd:resolve(import.meta.dirname,'../..')});
 } finally {

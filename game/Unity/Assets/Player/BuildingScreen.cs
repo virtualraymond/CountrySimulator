@@ -160,32 +160,76 @@ namespace Ledger.Player
                 Text(page, "Current · " + string.Join(" · ", selected.Select(Caption)));
                 if (Flag(b, "playerMethod")) Text(page, "Owners will keep your chosen methods.", 15);
                 var preview = new VisualElement();
-                void Preview()
+                void Forecast(Recipe target)
+                {
+                    if (Flag(b, "plot") || !(view["methodInputs"]?[(string)b["state"]] is JObject local))
+                    {
+                        ShowRecipe(preview, target);
+                        return;
+                    }
+                    double capacity = Number(b, "capacity");
+                    double levels = capacity > 0 ? capacity : 1;
+                    bool active = recipe.Id == target.Id;
+                    var result = MethodForecast.Compare(tables, local, capacity, recipe, target);
+                    double delta = (result.Predicted - result.Current) / levels;
+                    Text(preview, "At full capacity · per level each week", 18, true);
+                    Text(preview, active ? $"Weekly balance £{result.Current / levels:N2}" :
+                        $"Weekly balance £{result.Current / levels:N2} → £{result.Predicted / levels:N2}   ·   Change {delta:+£#,0.00;-£#,0.00;£0.00}", 19, true);
+                    if (!active)
+                    {
+                        Text(preview, "The estimate adjusts local goods prices for the change in production and purchases. It assumes the building can hire everyone it needs.", 15);
+                        if (result.Items.Any(x => x.Service))
+                            Text(preview, "Current earnings include services. The switch estimate excludes service revenue and costs.", 15);
+                    }
+                    foreach (bool output in new[] { true, false })
+                    {
+                        var lines = new List<string>();
+                        foreach (var x in result.Items)
+                        {
+                            double before = (output ? x.Made : x.Used) / levels;
+                            double after = (output ? x.NextMade : x.NextUsed) / levels;
+                            if (before <= 0 && after <= 0) continue;
+                            string name = Caption(x.Service ? services[x.Index] : tables["goods"][x.Index]);
+                            string price = x.Price.HasValue ? $" at £{x.Price:N2}" : "";
+                            if (!active && x.Price.HasValue && x.NextPrice.HasValue && Math.Abs(x.NextPrice.Value - x.Price.Value) >= .005)
+                                price += $" → £{x.NextPrice:N2}";
+                            string quantity = active ? $"{before:N1}" : $"{before:N1} → {after:N1}";
+                            lines.Add($"{name} {quantity}{price}");
+                        }
+                        if (lines.Count > 0) Text(preview, (output ? "Output · " : "Inputs · ") + string.Join("   ·   ", lines));
+                    }
+                    var jobs = new List<string>();
+                    foreach (var j in result.Jobs)
+                    {
+                        if (!active && Math.Abs(j.after - j.before) <= .0005) continue;
+                        string name = j.profession < 0 ? "Workers" : Caption(tables["professions"][j.profession]);
+                        double people = (active ? j.after : j.after - j.before) * 1000 / levels;
+                        jobs.Add(name + " " + people.ToString(active ? "N0" : "+#,0;-#,0;0"));
+                    }
+                    if (jobs.Count > 0) Text(preview, (active ? "Jobs · " : "Change in jobs · ") + string.Join("   ·   ", jobs));
+                }
+
+                void Preview(int picked = -1)
                 {
                     preview.Clear();
-                    var target = recipes.Find(string.Join("+", selected.Select(x => (string)x["id"])));
-                    if (target == null) { Text(preview, "This combination is unavailable."); return; }
-                    ShowRecipe(preview, target);
+                    string Locked(JObject option) => (string)view["methodLocks"]?[(string)option["id"]] ??
+                        (Flag(option, "river") && !Flag(state, "river") ? "This production method needs a river." : null);
                     string problem = !own ? "You cannot change this building’s methods." :
                         Flag(b, "bankHeld") ? "The bank controls the building until it is sold." :
                         retooling.Contains(id) ? "Retooling is underway." : null;
-                    foreach (var option in selected)
-                    {
-                        problem ??= (string)view["methodLocks"]?[(string)option["id"]];
-                        if (Flag(option, "river") && !Flag(state, "river")) problem ??= "This production method needs a river.";
-                        foreach (var gate in option["gates"] ?? new JArray())
-                        {
-                            var existing = selected.FirstOrDefault(x => (string)x["group"] == (string)gate["group"]);
-                            if (((int?)existing?["step"] ?? 0) < (int)gate["min"])
-                                problem ??= $"Requires {gate["group"]} step {gate["min"]}.";
-                        }
-                    }
+                    var mix = MethodForecast.Resolve(groups, selected, picked, Locked, out string unavailable);
+                    problem ??= unavailable;
+                    string method = string.Join("+", mix.Select(x => (string)x["id"]));
+                    var target = recipes.Find(method);
+                    if (target == null) { Text(preview, "This combination is unavailable."); return; }
+                    if (!mix.SequenceEqual(selected))
+                        Text(preview, "Required combination · " + string.Join(" · ", mix.Select(Caption)), 17, true);
+                    Forecast(target);
+                    if (problem != null) { if (picked >= 0) Text(preview, "Locked · " + problem, 16, true); return; }
                     if (target.Id == recipe.Id) return;
-                    if (problem != null) { Text(preview, "Locked · " + problem, 16, true); return; }
                     Text(preview, "Switching is free. Owners will keep this choice until you change it.", 15);
                     Button(preview, "Apply production methods", () => Send("set_method", new {
-                        building = id, method = string.Join("+", selected.Select(x => (string)x["id"])),
-                        methodName = string.Join(" · ", selected.Select(Caption)), buildingName = Name(b)
+                        building = id, method, methodName = string.Join(" · ", mix.Select(Caption)), buildingName = Name(b)
                     }));
                 }
 
@@ -199,7 +243,7 @@ namespace Ledger.Player
                     field.style.height = 32;
                     field.style.fontSize = 16;
                     field.SetEnabled(own && !Flag(b,"bankHeld") && !retooling.Contains(id));
-                    field.RegisterValueChangedCallback(_ => { selected[pos] = group[field.index]; Preview(); });
+                    field.RegisterValueChangedCallback(_ => { selected[pos] = group[field.index]; Preview(pos); });
                     page.Add(field);
                 }
                 if (!own || Flag(b, "bankHeld") || retooling.Contains(id))

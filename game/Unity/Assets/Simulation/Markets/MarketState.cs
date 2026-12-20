@@ -63,6 +63,10 @@ namespace Ledger.Simulation.Markets
 
         public double[] Column(string key) => Get<double>(key);
 
+        // Only rationing at the ceiling is a shortage (core/market/shortage.js).
+        public static bool IsShortage(int band) => band == 1;
+        public bool GoodShortage(int state, int good) => IsShortage(Band[state * width + good]);
+
         static void Smooth(double[] values, int i, double amount) =>
             values[i] += (amount - values[i]) / PriceCurve.OutputWindow;
 

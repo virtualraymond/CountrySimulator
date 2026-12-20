@@ -7,7 +7,9 @@ import { coverOf, etaOf, priceAfter, reserveRatio, shelfPrice, taperOf } from '.
 import { createRng } from '../../core/rng.js';
 
 const random = createRng('Unity').stream('market-fixtures');
+import { stockCases } from './stocks.mjs';
 const cases = [];
+stockCases(cases);
 const book = new Book(1);
 function test(good, buy, sell, law, service, staple, basis, current, floor, cap, plan) {
   const [id, spoil, spoilWeek, coverOverride, etaOverride] = good;

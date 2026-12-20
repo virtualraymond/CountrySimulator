@@ -25,6 +25,12 @@ for (const {id:map} of JSON.parse(await readFile(join(dir,'catalog.json')))) {
       const response = result[i+1];
       equal(response.nation,nation);
       ok(Object.hasOwn(response,key[name] ?? name),map+' '+name+' missing');
+      if (name==='markets') {
+        const {weekly,price,band} = response.markets;
+        equal(weekly.length,price.length);
+        equal(band.length,price.length);
+        weekly.forEach((s,i)=>equal(s[0],Math.fround(price[i])));
+      }
       if (name==='debt') equal(typeof response.debt,'object');
     });
     return createHash('sha256').update(await readFile(file)).digest('hex');

@@ -11,6 +11,20 @@ while ((line = Console.ReadLine()) != null)
 {
     using var document = JsonDocument.Parse(line);
     var row = document.RootElement;
+    var result = row.TryGetProperty("operations", out _) ? StockChecks.Run(row) : CheckMarket(row, book);
+    double?[] expected = row.GetProperty("expected").Deserialize<double?[]>();
+    if (expected.Length != result.Count) throw new Exception($"Case {count} field count mismatch");
+    for (int i = 0; i < expected.Length; i++)
+    {
+        if (expected[i] != result[i]) throw new Exception($"Case {count} field {i}, JS {expected[i]:R}, C# {result[i]:R}");
+        values++;
+    }
+    count++;
+}
+Console.WriteLine($"Matched {values} values across {count} market and stock cases.");
+
+static List<double?> CheckMarket(JsonElement row, OrderBook book)
+{
     var good = row.GetProperty("good");
     var curve = PriceCurve.ForGood(good[0].GetString(), good[1].GetString(), good[2].GetDouble(),
         good[3].GetDouble(), good[4].GetDouble());
@@ -64,13 +78,5 @@ while ((line = Console.ReadLine()) != null)
     book.ClearFixed();
     foreach (var b in book.Buyers) result.Add(b.Got);
     foreach (var s in book.Sellers) result.Add(s.Got);
-    double?[] expected = row.GetProperty("expected").Deserialize<double?[]>();
-    if (expected.Length != result.Count) throw new Exception($"Case {count} field count mismatch");
-    for (int i = 0; i < expected.Length; i++)
-    {
-        if (expected[i] != result[i]) throw new Exception($"Case {count} field {i}, JS {expected[i]:R}, C# {result[i]:R}");
-        values++;
-    }
-    count++;
+    return result;
 }
-Console.WriteLine($"Matched {values} values across {count} markets.");

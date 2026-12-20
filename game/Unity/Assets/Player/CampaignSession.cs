@@ -17,6 +17,9 @@ namespace Ledger.Player
         readonly SaveSlots slots;
         readonly string map;
         readonly JObject cursor;
+        InstitutionGrowth growth;
+        double nextSequence;
+        string Sizes() => growth.AdvanceTo(Clock.Next.DayOfWeek);
         public readonly DailyClock Clock;
         public JObject View { get; private set; }
         public bool Ended => View["ended"]?.Type == JTokenType.String;
@@ -47,6 +50,8 @@ namespace Ledger.Player
                 worker.BeginErrorReadLine();
                 View = Send(new { action = "start", map, fresh, seed = save.Random.Seed, nation = save.Nation,
                     network = (bool?)save.State["trade"]?["network"] == true, inbox = save.Inbox, version = save.GameVersion });
+                growth = new InstitutionGrowth((JObject)View["institutions"]);
+                nextSequence = CommandInbox.NextSequence(save.Inbox);
                 cursor = new JObject { ["week"] = View["week"], ["dims"] = save.State["dims"] };
                 if (save.State["dayOfWeek"] != null) cursor["dayOfWeek"] = save.State["dayOfWeek"];
                 Clock = new DailyClock(cursor, this, week => new GameDate(week).MonthEnd);
@@ -71,11 +76,15 @@ namespace Ledger.Player
             return response;
         }
 
-        public JObject Inspect(string panel) => Send(new { action = "inspect", day = Clock.Next.DayOfWeek, panel });
-        public void Issue(JObject command) => Send(new { action = "queue", day = Clock.Next.DayOfWeek, command });
+        public JObject Inspect(string panel) => Send(new { action = "inspect", day = Clock.Next.DayOfWeek, sizes = Sizes(), panel });
+        public void Issue(JObject command)
+        {
+            Send(new { action = "queue", day = Clock.Next.DayOfWeek, sizes = Sizes(), command, seq = nextSequence });
+            nextSequence++;
+        }
         public SaveEnvelope Snapshot()
         {
-            Send(new { action = "save", day = Clock.Next.DayOfWeek });
+            Send(new { action = "save", day = Clock.Next.DayOfWeek, sizes = Sizes() });
             try { return new SaveEnvelope(File.ReadAllText(scratch)); }
             finally { File.Delete(scratch); }
         }
@@ -93,12 +102,16 @@ namespace Ledger.Player
         }
 
         // The reference runWeek owns all monthly decisions and accounting.
-        public void PrepareStates(SimulationDay day, int first, int end) { }
+        public void PrepareStates(SimulationDay day, int first, int end)
+        {
+            if (!day.WeekEnd) growth.UpdateDay(day.DayOfWeek + 1);
+        }
         public void Apply(SimulationDay day, DailyAction kind, JObject data) =>
             throw new InvalidOperationException("Unsupported scheduled action " + kind);
         public void SettleWeek(int week)
         {
-            View = Send(new { action = "week" });
+            View = Send(new { action = "week", day = 6, sizes = growth.AdvanceTo(6) });
+            growth = new InstitutionGrowth((JObject)View["institutions"]);
             if ((int)View["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
         }
         public void DecideMonth(int week) { }

@@ -49,7 +49,19 @@ export function construction(sim, n) {
   const { tables, world: w } = sim;
   const ctx = { tables, world: { ...w, fiscal: w.fiscal ? { ...w.fiscal } : null } };
   const hist = trends(sim);
-  const q = worksQueue(sim, n, hist);
+  // worksQueue calls projectWork once per moving site, in output order.
+  // Keep its identity even for identical levels of one building. Give the
+  // browser reader no rolling history, leaving the average to the player.
+  const moving = [];
+  const q = worksQueue(sim, n, { ...hist, projectWork(site) { moving.push(site); } });
+  let i = 0;
+  q.sites = q.sites.map(({ weeksLeft, pace, paceWeeks, allWeeks, ...row }) => {
+    // Stopped or complete projects have no recent-pace estimate.
+    if (weeksLeft == null) return row;
+    const site = moving[i++];
+    return { ...row, workLeft: site.crewWeeks - site.workDone,
+      weeklyWork: hist.projectWork(site)?.slice() ?? [site.cpLast] };
+  });
   const { cap, room: budgetRoom, forced } = buildPlan({ sim, me: n, hist }, null);
   const types = tables.buildings.rows.filter(b => !isFixedType(b.id) && crewPerUnit(b) > 0);
   const states = [];

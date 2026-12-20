@@ -101,6 +101,8 @@ namespace Ledger.Player
                     if (clicks >= 2 && index >= 0) terrain.Camera.Focus(geography.Centers[index], 32, .7);
                 });
                 Control(controls, "World", terrain.Camera.World);
+                Control(controls, "Indianapolis", () =>
+                    terrain.Camera.Focus(new EarthCamera.Point(terrain.Street.X, terrain.Street.Y - .003), 8500, .85));
                 var ids = tables["states"].Rows.Select(s => (string)s["name"] + " · " + (string)s["id"]).ToList();
                 int start = tables["states"].IndexOf((string)tables["nations"][nation]["capital"] ?? "");
                 if (start < 0) start = geography.Owners.IndexOf(nation);

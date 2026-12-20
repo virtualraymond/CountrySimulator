@@ -1,3 +1,5 @@
+import { institutionPacket, applyGrowth } from './views/institutions.mjs';
+import { methodInputs } from './views/buildings.mjs';
 import { diplomacy, recordMoves } from './views/diplomacy.mjs';
 import { debt } from './views/debt.mjs';
 import { workforce } from './views/workforce.mjs';
@@ -15,19 +17,19 @@ import { createInterface } from 'node:readline';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSim, runInterimDay, runWeek, COMMAND_HANDLERS } from './core/tick.js';
+import { createSim, runWeek, COMMAND_HANDLERS } from './core/tick.js';
 import { createLedger } from './core/ledger.js';
 import { PHASE3_CHECKS } from './core/finance/checks.js';
 import { PHASE2_CHECKS } from './core/trade/checks.js';
 import { makeEnvelope, openEnvelope } from './saves/envelope.js';
 import { capOf } from './core/fiscal/budget.js';
-import { methodOpen, stepOpen, taxOpen } from './core/research/gates.js';
+import { lawForbidding, methodOpen, stepOpen, taxOpen } from './core/research/gates.js';
 import { liveRetools } from './core/finance/investment.js';
 
 const content = fileURLToPath(new URL('../', import.meta.url));
 const scratch = process.argv[2];
 const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
-let sim, ledger, n, seq, result = '', gameVersion;
+let sim, ledger, n, result = '', gameVersion;
 const receipts = [];
 let purchases, forecast, warnings;
 const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind, handler]) => [kind, (ctx, cmd) => {
@@ -61,7 +63,6 @@ async function start({map, fresh, seed, nation, network, inbox, version}) {
   n = tables.nations.index.get(nation);
   if (n == null) throw Error('Nation absent from selected map');
   gameVersion = version;
-  seq = sim.inbox.reduce((next,cmd) => Math.max(next,(cmd.seq ?? -1)+1),0);
   recordWork(sim);
   ledger = createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
 }
@@ -77,14 +78,22 @@ function describe(panel) {
   if (panel === 'markets') {
     v.markets = {};
     const count = t.goods.rows.length;
-    for (const key of ['price','base','supply','demand','fill'])
+    const history = trends(sim);
+    v.markets.weekly = states.flatMap(s=>Array.from({length:count},(_,g)=>
+      history.series({field:'price',index:s*count+g}).values[0]));
+    for (const key of ['price','base','supply','demand','fill','band'])
       v.markets[key] = states.flatMap(s=>Array.from(w.markets[key].subarray(s*count,(s+1)*count)));
   }
   if (panel === 'buildings') {
+    v.methodInputs = methodInputs(sim,n);
     v.buildings = w.buildings.filter(b=>w.states.nation[b.state]===n);
     v.methodLocks = {};
     for (const m of t.methods?.rows ?? []) if (!methodOpen(w,t,n,m.id)) v.methodLocks[m.id] = m.needsText || 'Requires research';
     for (const r of t.methodsteps?.rows ?? []) if (!stepOpen(w,t,n,r)) v.methodLocks[r.id] = r.needsText || 'Requires research';
+    for (const r of t.methodsteps?.rows ?? []) {
+      const law = lawForbidding(w,t,n,r);
+      if (law) v.methodLocks[r.id] ??= 'Forbidden by ' + law;
+    }
     v.retooling = [...liveRetools(w)].map(b=>w.buildings[b].id);
   }
   if (panel === 'budget') {
@@ -100,6 +109,7 @@ function describe(panel) {
   if (panel === "construction") v.construction = construction(sim,n);
   v.eventStatus = eventStatus(sim,n);
   if (!panel) {
+    v.institutions = institutionPacket(sim);
     const byBuilding = new Map();
     for (const a of w.alerts.splice(0).concat(warnings)) {
       let s = typeof a.state === 'number' ? a.state : t.states.index.get(a.state);
@@ -135,18 +145,20 @@ function describe(panel) {
 async function handle(msg) {
   if (msg.action === 'start') await start(msg);
   if (Number.isInteger(msg.day)) {
-    while ((sim.world.dayOfWeek ?? 0) < msg.day) runInterimDay(sim);
+    applyGrowth(sim,msg.day,msg.sizes);
     if ((sim.world.dayOfWeek ?? 0) !== msg.day) throw Error('Day cursor diverged');
   }
   if (msg.action === 'queue') {
     const cmd = msg.command;
     if (!Object.hasOwn(handlers,cmd.kind)) throw Error('Invalid command');
     cmd.args ??= {};
-    cmd.args.receiptId = 'desktop-' + seq;
-    sim.inbox.push({...cmd, seq:seq++});
+    if (!Number.isSafeInteger(msg.seq)) throw Error('Invalid sequence');
+    cmd.args.receiptId = 'desktop-' + msg.seq;
+    sim.inbox.push({...cmd, seq:msg.seq});
     return {queued:true};
   }
   if (msg.action === 'week') {
+    if (msg.day !== 6) throw Error('Incomplete daily settlement');
     if (sim.world.progress?.over) throw Error('This campaign has ended');
     receipts.length = 0;
 

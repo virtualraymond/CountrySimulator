@@ -88,6 +88,11 @@ namespace Ledger.Player
                     await Task.Yield();
                     DrawAtlas();
                     Debug.Log("Desktop atlas rendered");
+                    terrain.Camera.Focus(new Ledger.RealEarth.EarthCamera.Point(terrain.Street.X, terrain.Street.Y - .003), 8500, 0);
+                    DrawAtlas();
+                    await Task.Yield();
+                    if (!terrain.StreetLoaded) throw new InvalidOperationException("Indianapolis street did not load");
+                    Debug.Log("Desktop Indianapolis street rendered");
                     Desk();
                 }
                 foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
@@ -98,6 +103,13 @@ namespace Ledger.Player
                 }
                 var snapshot = await Task.Run(next.Snapshot);
                 File.WriteAllText(Path.Combine(temp, "LedgerOpening.json"), snapshot.Serialize());
+                if (setup.Map == "aurelith")
+                {
+                    for (int i = 0; i < 6; i++) next.Advance(false);
+                    var daily = await Task.Run(next.Snapshot);
+                    File.WriteAllText(Path.Combine(temp, "LedgerDaily.json"), daily.Serialize());
+                    Debug.Log("Desktop interim days checked");
+                }
                 Debug.Log("Desktop campaign and detail panels checked");
                 Application.Quit();
             }

@@ -57,10 +57,14 @@ namespace Ledger.Editor
         public static void Windows()
         {
             Prepare();
+            string output = Environment.GetEnvironmentVariable("LEDGER_PREVIEW_SLOT");
+            if (string.IsNullOrEmpty(output)) output = "Windows";
+            if (!System.Text.RegularExpressions.Regex.IsMatch(output, @"\A[A-Za-z0-9_-]+\z"))
+                throw new ArgumentException("Invalid preview folder name.");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { Main },
-                locationPathName = "Builds/Windows/Ledger.exe",
+                locationPathName = "Builds/" + output + "/Ledger.exe",
                 target = BuildTarget.StandaloneWindows64
             });
             if (report.summary.result != BuildResult.Succeeded)

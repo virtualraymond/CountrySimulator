@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Ledger.Simulation;
+using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -60,6 +61,64 @@ namespace Ledger.Player
 
         static string Number(double value) => value.ToString(Math.Abs(value) < 10 ? "N2" : "N1");
 
+        static void PriceHistory(VisualElement parent, JArray weekly, double basis)
+        {
+            parent.Clear();
+            var prices = weekly?.Values<double?>().ToArray() ?? Array.Empty<double?>();
+            if (prices.Count(p => p.HasValue) < 2)
+            {
+                Text(parent, "Price history needs at least two weekly observations.", 14);
+                return;
+            }
+            double low = prices.Min().Value, high = prices.Max().Value;
+            double bottom = Math.Min(low, basis), top = Math.Max(high, basis);
+            if (top - bottom < 1e-9) { top += .5; bottom = Math.Max(0, bottom - .5); }
+            double padding = (top - bottom) * .12;
+            bottom = Math.Max(0, bottom - padding);
+            top += padding;
+            var chart = new VisualElement();
+            chart.style.height = 86;
+            chart.style.flexShrink = 0;
+            chart.style.backgroundColor = Panel;
+            chart.generateVisualContent += context =>
+            {
+                float width = chart.contentRect.width - 16, height = chart.contentRect.height - 12;
+                if (width <= 0 || height <= 0) return;
+                float Y(double value) => 6 + height * (float)((top - value) / (top - bottom));
+                var pen = context.painter2D;
+                pen.lineWidth = 1.5f;
+                pen.strokeColor = Gold;
+                pen.BeginPath();
+                for (float x = 8; x < width + 8; x += 10)
+                {
+                    pen.MoveTo(new Vector2(x, Y(basis)));
+                    pen.LineTo(new Vector2(Math.Min(x + 6, width + 8), Y(basis)));
+                }
+                pen.Stroke();
+                pen.lineWidth = 2.5f;
+                pen.strokeColor = new Color32(122, 210, 196, 255);
+                pen.BeginPath();
+                for (int i = 0; i < prices.Length; i++)
+                {
+                    if (!prices[i].HasValue) continue;
+                    var point = new Vector2(8 + width * i / (prices.Length - 1), Y(prices[i].Value));
+                    if (i > 0 && prices[i - 1].HasValue) pen.LineTo(point);
+                    else pen.MoveTo(point);
+                    if (i + 1 == prices.Length || !prices[i + 1].HasValue)
+                        pen.LineTo(point + Vector2.right * 2);
+                }
+                pen.Stroke();
+            };
+            parent.Add(chart);
+            var legend = Row(parent);
+            Text(legend, $"{prices.Length - 1} wk ago", 14).style.flexGrow = 1;
+            Text(legend, $"Weekly price   ·   Low {Number(low)}   ·   High {Number(high)}", 14);
+            Text(legend, $"    Dashed line = base {Number(basis)}", 14, true);
+            var latest = Text(legend, "Latest", 14);
+            latest.style.flexGrow = 1;
+            latest.style.unityTextAlign = TextAnchor.MiddleRight;
+        }
+
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
         {
             root.Clear();
@@ -108,14 +167,15 @@ namespace Ledger.Player
             Text(filters, "Search");
             var search = Control(filters, new TextField(), 2);
             Text(filters, "Rank by");
-            var sort = Control(filters, new DropdownField(new List<string> { "Highest premium", "Lowest fill", "Lowest price vs base", "Name" }, 0), 3);
+            var sort = Control(filters, new DropdownField(new List<string> { "Highest premium", "Lowest fill", "Lowest price vs base", "Name", "Shortages first" }, 0), 3);
             Text(panel, "Supply shows units offered. Demand includes all posted orders. Fill shows the share received.", 14);
 
+            var summary = Text(panel, "", 15, true);
             var header = Row(panel);
             var nameHeading = Text(header, "Select a good", 15, true);
             nameHeading.style.flexBasis = 0;
             nameHeading.style.flexGrow = 2.2f;
-            foreach (var col in new[] { "Price", "vs base", "Supply", "Demand", "Fill" }) Cell(header, col, 1, true);
+            foreach (var col in new[] { "Price", "vs base", "Supply", "Demand", "Fill", "Shortage" }) Cell(header, col, 1, true);
             var list = new ScrollView();
             list.style.flexGrow = 1;
             list.style.minHeight = 150;
@@ -123,6 +183,8 @@ namespace Ledger.Player
             panel.Add(list);
 
             var selected = Text(panel, "Select a good to set its national trade level.", 17, true);
+            var history = new VisualElement();
+            panel.Add(history);
             var desk = Row(panel);
             Text(desk, "National order");
             var direction = Control(desk, new DropdownField(new List<string> { "Import", "Export" }, 0), 2);
@@ -132,7 +194,10 @@ namespace Ledger.Player
             send.style.backgroundColor = Gold;
             var message = Text(panel, "Subventions draw on the treasury. Tariffs increase border costs. Trade law and cooldowns apply.", 14);
             int good = -1;
-            double Value(string key, int g) => (double)markets[key][state.index * goods.Count + g];
+            bool hasBand = Available("band"), hasWeekly = Available("weekly");
+            int Index(int g) => state.index * goods.Count + g;
+            double Value(string key, int g) => (double)markets[key][Index(g)];
+            bool Shortage(int g) => hasBand && MarketState.IsShortage((int)markets["band"][Index(g)]);
             double Premium(int g) => Value("base", g) > 0 ? Value("price", g) / Value("base", g) - 1 : double.NaN;
             string Name(int g) => (string)goods[g]["name"] ?? (string)goods[g]["id"];
             Button previous = null;
@@ -142,7 +207,9 @@ namespace Ledger.Player
                 previous = button;
                 previous.style.backgroundColor = Gold;
                 good = g;
-                selected.text = $"{Name(g)}  ·  Local base {Number(Value("base", g))}  ·  Orders apply to every state in the nation";
+                string warning = Shortage(g) ? "  ·  Shortage" : "";
+                selected.text = $"{Name(g)} in {state.value}  ·  Price {Number(Value("price", g))}  ·  Base {Number(Value("base", g))}{warning}";
+                PriceHistory(history, hasWeekly ? markets["weekly"][Index(g)] as JArray : null, Value("base", g));
                 send.SetEnabled(issue != null && tables.Find("nations", nation) != null);
             }
 
@@ -165,9 +232,15 @@ namespace Ledger.Player
                 list.Clear();
                 list.scrollOffset = Vector2.zero;
                 previous = null;
+                int keep = good;
                 good = -1;
+                history.Clear();
+                int shortages = Enumerable.Range(0, goods.Count).Count(Shortage);
+                summary.text = hasBand
+                    ? $"{shortages} of {goods.Count} goods in shortage in {state.value}. Buyers of these goods were rationed at the price ceiling."
+                    : "Shortage figures unavailable.";
                 send.SetEnabled(false);
-                selected.text = issue == null ? "Trade orders unavailable." : "Select a good to set its national trade level.";
+                selected.text = "Select a good to view its local price history and national trade controls.";
                 string filter = (search.value ?? "").Trim();
                 var matches = Enumerable.Range(0, goods.Count).Where(g =>
                     Name(g).IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -177,6 +250,7 @@ namespace Ledger.Player
                     1 => matches.OrderBy(g => Value("fill", g)),
                     2 => matches.OrderBy(g => double.IsNaN(Premium(g))).ThenBy(Premium),
                     3 => matches.OrderBy(Name, StringComparer.OrdinalIgnoreCase),
+                    4 => matches.OrderByDescending(Shortage).ThenBy(g => Value("fill", g)),
                     _ => matches.OrderByDescending(Premium)
                 };
                 int rank = 0;
@@ -194,6 +268,9 @@ namespace Ledger.Player
                     Cell(row, Number(Value("supply", g)), 1);
                     Cell(row, Number(Value("demand", g)), 1);
                     Cell(row, Value("fill", g).ToString("P1"), 1);
+                    bool shortage = Shortage(g);
+                    Cell(row, shortage ? "Shortage" : hasBand ? "—" : "N/A", 1, shortage);
+                    if (g == keep) Select(g, button);
                 }
                 if (rank == 0) Text(list, "No goods match this search.");
             }

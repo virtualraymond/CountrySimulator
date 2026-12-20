@@ -13,6 +13,19 @@ namespace Ledger.Player
         static readonly Color Cream = new Color32(236, 227, 202, 255);
         static readonly Color Gold = new Color32(229, 190, 121, 255);
 
+        // Weekly samples arrive oldest first. Include idle weeks in the mean
+        // but suppress an ETA when the most recent week itself was idle.
+        internal static double? ProjectForecast(double left, double last, JArray samples)
+        {
+            if (!(left > 0 && last > 0)) return null;
+            int count = samples?.Count ?? 0;
+            if (count == 0) return Math.Ceiling(left / last);
+            double sum = 0;
+            for (int i = 0; i < count; i++) sum += (double)samples[i];
+            double pace = sum / count;
+            return pace > 0 ? Math.Ceiling(left / pace) : (double?)null;
+        }
+
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
         {
             root.Clear();
@@ -186,7 +199,10 @@ namespace Ledger.Player
                     if ((string)site["to"] != null) name += " to " + State(site["to"]);
                     Text(projects, name + ((bool)site["public"] ? " · Government" : " · Private"), 18, true);
                     var cost = site["cost"];
-                    string pace = (int?)site["weeksLeft"] is int left ? $"{left} weeks at the recent pace ({site["paceWeeks"] ?? 1} wk)" :
+                    var samples = site["weeklyWork"] as JArray;
+                    double? weeksLeft = ProjectForecast((double?)site["workLeft"] ?? (double?)site["left"] ?? 0,
+                        (double?)site["got"] ?? 0, samples);
+                    string pace = weeksLeft.HasValue ? $"{weeksLeft:0} weeks at the recent pace ({samples?.Count ?? 1} wk)" :
                         (bool)site["waiting"] ? "Waiting for points" : "No completion estimate";
                     if ((double?)site["work"] is double progress)
                         projects.Add(new ProgressBar { value = (float)(100 * progress), title = $"{progress:P1} · {pace}" });
