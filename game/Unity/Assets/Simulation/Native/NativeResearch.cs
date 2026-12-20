@@ -144,10 +144,14 @@ namespace Ledger.Simulation
                 var initial=group==null && h["lit0"] is JObject lit0?w.Column<double>(lit0):null;
                 rules.Literacy(ns,w.Column(h["cash"]).Length/ns,D("lit"),heads,group,initial);
             }
-            var plants=new List<Experience.Plant>(((JArray)state["buildings"]).Count);
+            var buffers=w.ExperienceBuffers??new Experience.Workspace();
+            var plants=buffers.Plants;
+            plants.Clear();
+            int count=((JArray)state["buildings"]).Count;
+            if(plants.Capacity==0)plants.Capacity=count;
             var loans=state["fin"] is JObject && state["banks"]?["loans"] is JObject marker?w.Column<double>(marker):null;
             Sources(true,plants);
-            rules.Update(ns,nn,owners,known,loans,principles,plants,D("exp"));
+            rules.Update(ns,nn,owners,known,loans,principles,plants,D("exp"),buffers);
         }
         void ReviewCosts(int credit)
         {

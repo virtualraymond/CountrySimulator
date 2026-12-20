@@ -166,13 +166,27 @@ namespace Ledger.Simulation
 
         internal static Experience For(GameTables tables)=>Cache.GetValue(tables,t=>new Experience(t));
 
+        internal sealed class Workspace
+        {
+            internal readonly List<Plant> Plants=new List<Plant>();
+            internal int[] Best,LabSlot;
+            internal double[] Order,Capacity,Steam,Largest,LargestSteam;
+            internal static T[] Reset<T>(ref T[] row,int size)
+            {
+                if(row==null || row.Length<size)row=new T[size];
+                else Array.Clear(row,0,size);
+                return row;
+            }
+        }
+
         internal double[] Update(int states,int nations,int[] owners,byte[] known,double[] loans,JObject[] policies,
-            List<Plant> buildings,double[] values)
+            List<Plant> buildings,double[] values,Workspace scratch=null)
         {
             int count=sources.Length;
             if(count==0)return values;
-            var best = new int[nations * width];
-            var order = new double[width];
+            scratch??=new Workspace();
+            var best=Workspace.Reset(ref scratch.Best,nations * width);
+            var order=Workspace.Reset(ref scratch.Order,width);
             for (int n = 0; n < nations; n++)
             {
                 var principles=policies[n];
@@ -189,16 +203,16 @@ namespace Ledger.Simulation
                     }
             }
 
-            var capacity = new double[nations * width];
-            var steam = new double[nations];
+            var capacity=Workspace.Reset(ref scratch.Capacity,nations * width);
+            var steam=Workspace.Reset(ref scratch.Steam,nations);
             // Discover every lab before processing plants, then reduce lab slots in state order.
-            var labSlot=new int[states];
+            var labSlot=Workspace.Reset(ref scratch.LabSlot,states);
             int labCount=0;
             foreach(var plant in buildings)
                 if(plant.Type==lab && plant.Size>0 && (uint)owners[plant.State]<(uint)nations && labSlot[plant.State]==0)
                     labSlot[plant.State]=++labCount;
-            var largest=new double[labCount * width];
-            var largestSteam=new double[labCount];
+            var largest=Workspace.Reset(ref scratch.Largest,labCount * width);
+            var largestSteam=Workspace.Reset(ref scratch.LargestSteam,labCount);
             foreach(var building in buildings)
             {
                 int s=building.State,type=building.Type,method=building.Method;

@@ -11,6 +11,8 @@ namespace Ledger.Simulation
         double At(JToken token, int i, double fallback=0) => Values(token) is Array a ? NativeWorld.NumberAt(a, i) : fallback;
         (int Nation, bool Public, double Value, double Wage)[] accountRows;
         HashSet<string> governmentTypes;
+        WeeklyProgress.Workspace progressScratch;
+        int accountCount;
         double[] rawIncome;
         JArray accountBuildings;
         void Accounts(double[] income,double[] wages)
@@ -26,13 +28,15 @@ namespace Ledger.Simulation
             }
             var rows=(JArray)state["buildings"];
             // Feed pinning only changes displayed columns. Week invalidates on scrap or event actions.
-            if(wages==null && rawIncome!=null && ReferenceEquals(rows,accountBuildings) && rows.Count==accountRows.Length)
+            if(wages==null && rawIncome!=null && ReferenceEquals(rows,accountBuildings) && rows.Count==accountCount)
             {
                 Array.Copy(rawIncome,income,income.Length);
                 return;
             }
+            accountRows=progressScratch.Rows;
             if(accountRows==null || accountRows.Length<rows.Count)
-                accountRows=new (int,bool,double,double)[rows.Count];
+                progressScratch.Rows=accountRows=new (int,bool,double,double)[Math.Max(rows.Count,accountRows?.Length*2??0)];
+            accountCount=rows.Count;
             int blocks=rows.Count>=512 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
             void ReadRows(int block)
             {
@@ -90,7 +94,8 @@ namespace Ledger.Simulation
             var defaults = (state["credit"] as JObject)?["defaults"] as JArray;
             var setup = state["setup"] as JObject;
             var f = p["feed"];
-            var data = new WeeklyProgress.Columns(Accounts);
+            progressScratch=w.ProgressBuffers??new WeeklyProgress.Workspace();
+            var data = new WeeklyProgress.Columns(Accounts,progressScratch);
             data.Owners=owners;
             data.Previous=w.Column<int>(p["lastOwner"]);
             data.Add(heads);
@@ -182,7 +187,7 @@ namespace Ledger.Simulation
             var v=state["verdict"];
             var acc=v["acc"];
             var year=p["yearAcc"];
-            var data=new WeeklyProgress.Columns(Accounts);
+            var data=new WeeklyProgress.Columns(Accounts,progressScratch);
             data.Owners=owners;
             data.Add(Values(state["nations"]["par"]) ?? Enumerable.Repeat(1.0,N).ToArray());
             data.Add(GoodsMasks.GetValue(w.Data["goods"]["rows"],GoodsMask));
