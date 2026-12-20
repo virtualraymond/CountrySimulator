@@ -69,7 +69,7 @@ namespace Ledger.Simulation
             var bd=Building(w,b);
             bool staffed=Flag(w.State["labour"],"p10") && bd["emp"] is JArray && !Flag(bd,"plot");
             if (staffed && !Has(bd["empP"])) NativeLabour.EnsureStaff(w,bd);
-            bd["method"]=method;
+            RecipeSlot.Change(bd,method);
             if (staffed) NativeLabour.EnsureStaff(w,bd,null,true);
             bd["ramp"]=null; bd["retool"]=0; bd["methodWeek"]=Week(w);
             if (scratch!=null) scratch["prod"]=null;

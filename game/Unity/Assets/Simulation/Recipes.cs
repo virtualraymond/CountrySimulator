@@ -8,8 +8,23 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    // Live building metadata binds one compiled recipe. Standalone packets
+    // and table previews have no slot and use the ordinary lookup.
+    internal abstract class RecipeSlot
+    {
+        internal Recipe CurrentRecipe;
+
+        internal static void Change(JObject building,string method)
+        {
+            building["method"]=method;
+            var slot=building.Annotation<RecipeSlot>();
+            if(slot!=null)slot.CurrentRecipe=null;
+        }
+    }
+
     public sealed class Recipe
     {
+        internal RecipeCatalog Catalog;
         public sealed class Flow
         {
             public int Index;
@@ -117,7 +132,7 @@ namespace Ledger.Simulation
         Recipe Compile(JObject building, JObject method)
         {
             string type = (string)building["id"];
-            var recipe = new Recipe { Type = type, TypeIndex = tables["buildings"].IndexOf(type),
+            var recipe = new Recipe { Catalog=this, Type = type, TypeIndex = tables["buildings"].IndexOf(type),
                 Id = (string)method?["id"] ?? type + "#default" };
             bool test = building["output"]?.Type == JTokenType.String || (!tables.Has("methods") && (bool?)building["public"] == true);
             if (test)
@@ -182,10 +197,14 @@ namespace Ledger.Simulation
 
         public Recipe ForBuilding(JObject building)
         {
+            var slot=building.Annotation<RecipeSlot>();
+            var current=slot?.CurrentRecipe;
+            if(current?.Catalog==this)return current;
             var method=building["method"];
             var recipe = Find(method is JValue token && token.Value is string id ? id : (string)method);
-            if (recipe != null) return recipe;
-            return ForType((string)building["type"]);
+            recipe??=ForType((string)building["type"]);
+            if(slot!=null)slot.CurrentRecipe=recipe;
+            return recipe;
         }
 
         public Recipe ForType(string type)

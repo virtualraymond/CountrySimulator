@@ -217,7 +217,7 @@ namespace Ledger.Simulation
             return Math.Min(value, work);
         }
 
-        void Allocate(int s, double[] x)
+        void Allocate(int s, double[] x, double[] leaving, double[] wanted)
         {
             int offset = s * count;
             double Work(int p) => people[(offset + p) * 3 + 1];
@@ -235,8 +235,8 @@ namespace Ledger.Simulation
             if (ge >= 0) Limit(ge, true, Work(ge) * months * .01);
 
             // Cap departures before applying constraints at destinations.
-            var leaving = new double[count];
-            var wanted = new double[count];
+            Array.Clear(leaving,0,count);
+            Array.Clear(wanted,0,count);
             for (int i = 0; i < slots.Length; i++) leaving[slots[i].From] += x[i];
             for (int i = 0; i < slots.Length; i++)
             {
@@ -264,10 +264,12 @@ namespace Ledger.Simulation
         {
             var x = new double[slots.Length];
             var gap = new double[slots.Length];
+            var leaving = new double[count];
+            var wanted = new double[count];
             for (int s = 0; s < states; s++)
             {
                 for (int i = 0; i < slots.Length; i++) x[i] = Request(s, slots[i], out gap[i]);
-                Allocate(s, x);
+                Allocate(s, x, leaving, wanted);
                 for (int i = 0; i < slots.Length; i++)
                 {
                     var r = slots[i];

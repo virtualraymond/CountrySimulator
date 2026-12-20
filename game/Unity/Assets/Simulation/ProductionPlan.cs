@@ -160,7 +160,7 @@ namespace Ledger.Simulation
 
     // The simulation owns these counters. Keep the original field positions
     // for save projection and leave missing or nonnumeric legacy fields alone.
-    internal sealed class BuildingMetrics
+    internal sealed class BuildingMetrics : RecipeSlot
     {
         internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales,RunPlan,HireRate,InputFactor,IdleSales,HiredWeek,Vacancies,Floor }
         static readonly string[] Names={"firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom",
@@ -217,6 +217,7 @@ namespace Ledger.Simulation
 
         BuildingMetrics(BuildingMetrics source)
         {
+            CurrentRecipe=source.CurrentRecipe;
             state=source.state;
             kind=source.kind;
             plot=source.plot;
@@ -246,6 +247,7 @@ namespace Ledger.Simulation
                 row.state==retired.state && row.kind==retired.kind && row.plot==retired.plot)
             {
                 Array.Copy(row.positions,retired.positions,row.positions.Length);
+                retired.CurrentRecipe=row.CurrentRecipe;
                 retired.mask=row.mask;
                 retired.nulls=row.nulls;
                 Array.Copy(row.values,retired.values,row.values.Length);

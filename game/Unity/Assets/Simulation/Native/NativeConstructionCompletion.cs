@@ -121,7 +121,7 @@ namespace Ledger.Simulation
             var bd=(JObject)buildings[b];
             bool staffed=Yes(w.State["labour"]?["p10"])&&bd["emp"] is JArray&&!Yes(bd["plot"]);
             if(staffed&&bd["empP"]==null)NativeLabour.EnsureStaff(w,bd);
-            bd["method"]=method;
+            RecipeSlot.Change(bd,method);
             if(staffed)NativeLabour.EnsureStaff(w,bd,null,true);
             bd["ramp"]=null;bd["retool"]=0;bd["methodWeek"]=w.State["week"];
             int owner=Scalar.Integer(site["owner"]),holder=Scalar.OptionalInteger(site["ownerType"])??3;
