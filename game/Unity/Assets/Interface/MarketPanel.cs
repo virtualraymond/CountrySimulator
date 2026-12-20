@@ -85,6 +85,14 @@ namespace Ledger.Player
         }
 
         // The national price uses the capital unless a different state is rationed.
+        sealed class MarketSelection
+        {
+            public int mode, goodsMode;
+            public string place, category, sort, query;
+            public bool expanded, output, descending;
+            public HashSet<string> folded, dead, open;
+        }
+
         void MarketPanel(JObject view)
         {
             var panel=Panel();
@@ -119,7 +127,8 @@ namespace Ledger.Player
             }
             for(int g=0;g<goods.Count;g++)Add(goods[g],g,false);
             for(int k=0;k<services.Count;k++)Add(services[k],k,true);
-            int place=states.IndexOf((string)view["selectedState"]);
+            var prior=refreshVisit?.content?.userData as MarketSelection;
+            int place=states.IndexOf(prior!=null?prior.place:(string)view["selectedState"]);
             int Reference()=>place<0?home:place;
             int[] Scope()=>place<0?Enumerable.Range(0,states.Count).ToArray():new[]{place};
             var dim=(Color)new Color32(184,172,146,255);
@@ -388,6 +397,12 @@ namespace Ledger.Player
             {
                 bool goodsTab=mode!=1 && mode!=2;
                 if(goodsTab)goodsMode=mode;
+                panel.userData=new MarketSelection {
+                    mode=mode,goodsMode=goodsMode,place=place<0?null:states[place],
+                    category=category,expanded=expanded,output=outputOpen,
+                    sort=sortKey,descending=descending,query=search.value,
+                    folded=folded,dead=deadOpen,open=open
+                };
                 tools.style.display=goodsTab?DisplayStyle.Flex:DisplayStyle.None;
                 banner.style.display=tools.style.display;
                 filter.style.display=goodsTab && expanded?DisplayStyle.Flex:DisplayStyle.None;
@@ -772,6 +787,14 @@ namespace Ledger.Player
                 if(check=="markets-grain")open.Add("grain");
                 if(check=="markets-food")mode=1;
                 if(check=="markets-unfilled")mode=2;
+            }
+            if(prior!=null)
+            {
+                mode=prior.mode;goodsMode=prior.goodsMode;category=prior.category;
+                expanded=prior.expanded;outputOpen=prior.output;
+                folded=prior.folded;deadOpen=prior.dead;open=prior.open;
+                sortKey=prior.sort;descending=prior.descending;
+                search.SetValueWithoutNotify(prior.query);
             }
             locations.RegisterValueChangedCallback(_=>{place=locations.index-1;Read();Draw();});
             search.RegisterValueChangedCallback(_=>Draw());

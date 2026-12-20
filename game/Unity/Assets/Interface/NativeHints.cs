@@ -90,13 +90,15 @@ namespace Ledger.Player
                 if(!string.IsNullOrEmpty(layer.plain))HintLabel(box,layer.plain,14);
                 if(id==null)return;
                 s.width=360;
-                // Inspect uses the same worker pipe as orders and settlement. Debounce,
-                // then read on the UI thread only while the campaign is idle.
-                box.schedule.Execute(()=>{
+                box.schedule.Execute(async ()=>{
                     if(!layers.Contains(layer)||!root.Contains(anchor)||session==null)return;
-                    if(busy){Trim(depth);return;}
+                    var active=session;
                     JObject view;
-                    try {view=session.Inspect("ui/hint|"+id);}
+                    try
+                    {
+                        view=await System.Threading.Tasks.Task.Run(()=>active.Inspect("ui/hint|"+id));
+                        if(this==null || session!=active || !layers.Contains(layer) || !root.Contains(anchor))return;
+                    }
                     catch(Exception error)
                     {
                         Debug.LogWarning("Explanation unavailable: "+error.Message);

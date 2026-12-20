@@ -155,6 +155,7 @@ namespace Ledger.Player
             else if(capture=="planner" || capture.StartsWith("planner-")){
                 ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
                 Frame("planner");
+                await WaitForForecast();
             }
             else if(capture=="site-project")
             {
@@ -171,6 +172,7 @@ namespace Ledger.Player
             else if(capture=="site" || capture.StartsWith("site-")){
                 var detail=await Task.Run(()=>session.Inspect("buildings"));
                 OpenSite(detail,(string)detail["buildings"].First()["id"]);
+                while(busy)await Task.Yield();
             }
             else if(new[]{"construction-","research-","history-","paths-","verdict-","events-","alerts-","debt-"}.Any(prefix=>capture.StartsWith(prefix)))
             {

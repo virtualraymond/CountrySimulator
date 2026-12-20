@@ -125,7 +125,7 @@ namespace Ledger.Player
                 }
                 BarAction(cell,hint+" · "+(sort[tab]!=key?"Sort":descending[tab]==numeric?"Reverse order":"Restore original order"),SortBy);
                 cell.focusable=true;
-                cell.RegisterCallback<NavigationSubmitEvent>(e=>{if(!busy)SortBy();e.StopPropagation();});
+                cell.RegisterCallback<NavigationSubmitEvent>(e=>{SortBy();e.StopPropagation();});
             }
             VisualElement Band(string key,string title,string icon,int width,int size)
             {
@@ -181,8 +181,10 @@ namespace Ledger.Player
                 link.tooltip="Education System, Welfare, Labor Rights, Trade Unions";
                 ContextLink(link,"laws");
             }
+            if(refreshVisit?.content?.userData is int priorTab)tab=priorTab;
             void Draw()
             {
+                panel.userData=tab;
                 tabs.Clear();body.Clear();
                 foreach(int i in new[]{0,1})
                 {

@@ -57,8 +57,9 @@ namespace Ledger.Player
             BarText(tile,title,12,ShippingMuted);
         }
 
-        static void ShippingTabs(VisualElement parent,string[] labels,Action<VisualElement,int> render,int start=0)
+        void ShippingTabs(VisualElement parent,string[] labels,Action<VisualElement,int> render,int start=0)
         {
+            if(refreshVisit?.content?.userData is int priorTab)start=priorTab;
             var strip=BarBox(parent,422,34);
             strip.style.marginTop=6;strip.style.marginBottom=6;
             var pages=BarBox(parent,422,0,false);
@@ -66,6 +67,7 @@ namespace Ledger.Player
             var bodies=new VisualElement[labels.Length];
             void Select(int index)
             {
+                parent.userData=index;
                 for(int j=0;j<buttons.Length;j++)
                 {
                     MarketTab(buttons[j],j==index);
@@ -225,7 +227,7 @@ namespace Ledger.Player
             }
             void Queue(VisualElement row,string caption,string type,string state,int size,string tip)
             {
-                var button=Control(row,caption,()=>{if(!busy&&!session.Ended)DirectBuild(type,state,size);});
+                var button=Control(row,caption,()=>{if(!session.Ended)DirectBuild(type,state,size);});
                 button.tooltip=tip;
                 button.style.height=24;
                 button.style.fontSize=13;
@@ -320,7 +322,7 @@ namespace Ledger.Player
                         Status();
                         box.SetEnabled(!session.Ended);
                         box.RegisterValueChangedCallback(e=>{
-                            if(busy||session.Ended){box.SetValueWithoutNotify(e.previousValue);return;}
+                            if(session.Ended){box.SetValueWithoutNotify(e.previousValue);return;}
                             try {
                                 session.Issue(new JObject{["kind"]=events?"debug_political_events":"debug_free_freight",
                                     ["nation"]=nation,["args"]=new JObject{[events?"off":"on"]=e.newValue}});

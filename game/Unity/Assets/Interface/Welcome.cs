@@ -125,7 +125,6 @@ namespace Ledger.Player
             ResizeWelcome();
             var keys=page.panel.visualTree;
             keys.RegisterCallback<KeyDownEvent>(CampaignKey,TrickleDown.TrickleDown);
-            page.RegisterCallback<PointerDownEvent>(PlaybackPointer,TrickleDown.TrickleDown);
             keys.RegisterCallback<KeyDownEvent>(ReportKey);
             void Release(KeyUpEvent e){if(e.keyCode==KeyCode.Space)spaceHeld=false;}
             keys.RegisterCallback<KeyUpEvent>(Release,TrickleDown.TrickleDown);

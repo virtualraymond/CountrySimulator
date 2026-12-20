@@ -295,6 +295,7 @@ namespace Ledger.Player
 
             void Agreements()
             {
+                root.userData="agreements:"+(chosen<keys.Count?keys[chosen]:"");
                 var ag=data["agreements"];
                 var treaties=(JArray)ag["list"];
                 var wars=(JArray)ag["wars"];
@@ -354,6 +355,7 @@ namespace Ledger.Player
             bool filterSelection=entry.Length>1;
             void Routes()
             {
+                root.userData="routes:"+(chosen<keys.Count?keys[chosen]:"");
                 Begin($"Trade routes   ·   {data["count"]} routes   ·   {data["interrupted"]} blocked","Routes");
                 TradeLists(false);
             }
@@ -572,6 +574,7 @@ namespace Ledger.Player
 
             void Orders()
             {
+                root.userData="orders:"+(chosen<keys.Count?keys[chosen]:"");
                 Begin("Trade orders","Orders");
                 OrderBook(body);
             }
@@ -714,6 +717,7 @@ namespace Ledger.Player
 
             void Overseas()
             {
+                root.userData="overseas:"+(chosen<keys.Count?keys[chosen]:"");
                 Begin("Overseas markets","Overseas");
                 var regions = (JArray)data["markets"];
                 if (regions.Count == 0) { Text(body, "No overseas regions are available on this map."); return; }
@@ -816,6 +820,7 @@ namespace Ledger.Player
 
             void Savings()
             {
+                root.userData="railways:"+(chosen<keys.Count?keys[chosen]:"");
                 Begin("Railway savings","Railways");
                 RailSavings(body);
             }
@@ -987,6 +992,7 @@ namespace Ledger.Player
 
             void Quotes()
             {
+                root.userData="quotes:"+(chosen<keys.Count?keys[chosen]:"");
                 Begin("Trade desk   ·   Short and surplus goods","Trade desk");
                 BestMoves();
                 var desk=(JArray)data["desk"];
@@ -1092,6 +1098,7 @@ namespace Ledger.Player
             }
             void Charts()
             {
+                root.userData="charts:"+(chosen<keys.Count?keys[chosen]:"");
                 Begin("Charts   ·   Weekly values at local prices","Charts");
                 ChartCards(body);
             }
@@ -1268,6 +1275,7 @@ namespace Ledger.Player
 
             void Tariffs()
             {
+                root.userData="tariffs:"+(chosen<keys.Count?keys[chosen]:"");
                 string law=new[]{"Free Trade","Mercantilism","Protectionism"}[(int)data["law"]];
                 Begin(Money((double)data["income"])+"/wk   ·   Tariff income","Tariffs");
                 var eligible=Enumerable.Range(0,keys.Count).Where(i=>!(bool)goods[i]["service"]).ToList();
@@ -1353,6 +1361,7 @@ namespace Ledger.Player
             else if(entry[0]=="quotes")Quotes();
             else if(entry[0]=="railways")Savings();
             else if(entry[0]=="charts")Charts();
+            else if(entry[0]=="overseas")Overseas();
             else Quotes();
         }
     }

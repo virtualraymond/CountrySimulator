@@ -41,10 +41,66 @@ namespace Ledger.Player
 
         public readonly DailyClock Clock;
         public string LastStage { get; private set; }
-        public JObject View { get; private set; }
+        // Unity keeps reading the previous publication until it accepts the entire
+        // batch (including the clock). Only the worker touches the live world.
+        readonly object worker = new object();
+        readonly Queue<JObject> orders = new Queue<JObject>();
+        bool reading;
+        JObject latest, displayed;
+        SimulationDay displayedDay;
+        public JObject View => displayed ?? latest;
+        public SimulationDay DisplayDay => displayed == null ? Clock.Next : displayedDay;
+
+        internal Task StartStep(bool week, int days, Func<bool> stopped)
+        {
+            if (displayed != null) throw new InvalidOperationException("Step already running");
+            displayedDay = Clock.Next;
+            int beforeStep;
+            lock (orders)
+            {
+                displayed = latest;
+                // A tooltip may still be reading the inbox. Orders accepted
+                // before this click belong to this opening, even in that case.
+                beforeStep = orders.Count;
+            }
+            return Task.Run(() =>
+            {
+                lock (worker)
+                {
+                    lock (orders)
+                        for (int i = 0; i < beforeStep; i++) transaction.Issue(orders.Dequeue());
+                    if (days == 0) Advance(week);
+                    else PlayDays(days, stopped);
+                }
+            });
+        }
+
+        internal void AcceptStep()
+        {
+            lock (orders)
+            {
+                displayed = null;
+                FlushOrders();
+            }
+        }
+
+        // Readers also enumerate the inbox. Never wait for one on Unity's
+        // thread. This short gate only protects the handoff of pending orders.
+        void FlushOrders()
+        {
+            if (reading || displayed != null) return;
+            while (orders.Count > 0) transaction.Issue(orders.Dequeue());
+        }
         public bool Ended => View["ended"]?.Type == JTokenType.String;
         Task<string> autosave = Task.FromResult<string>(null);
-        public string Warning => autosave.IsCompleted ? autosave.GetAwaiter().GetResult() : null;
+        public string Warning
+        {
+            get
+            {
+                var pending = autosave;
+                return pending.IsCompleted ? pending.GetAwaiter().GetResult() : null;
+            }
+        }
 
         // No external exchange is involved in a native settlement.
         public long ExchangeTicks => 0;
@@ -152,7 +208,7 @@ namespace Ledger.Player
             view["alerts"] = NativeForecast.Alerts(w, nation, warnings);
             alerts.Present(w, nation, view);
             progress.RecordNotes((JArray)view["alerts"]);
-            View = view;
+            latest = view;
         }
 
         JObject Describe(NativeWorld w, string panel)
@@ -184,20 +240,42 @@ namespace Ledger.Player
 
         public JObject Inspect(string panel)
         {
-            if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
-            return Describe(transaction.Published, panel);
+            lock (worker)
+            {
+                if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
+                lock (orders) reading = true;
+                try { return Describe(transaction.Published, panel); }
+                finally
+                {
+                    lock (orders)
+                    {
+                        reading = false;
+                        FlushOrders();
+                    }
+                }
+            }
         }
 
+        public int OrderVersion { get; private set; }
         public void Issue(JObject command)
         {
             if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
             if (command?["kind"]?.Type != JTokenType.String || !commands.Contains((string)command["kind"]))
                 throw new InvalidDataException("Invalid command");
-            transaction.Issue(CommandInbox.Label(command, nextSequence, true));
+            var order = CommandInbox.Label(command, nextSequence, true);
+            lock (orders)
+            {
+                orders.Enqueue(order);
+                FlushOrders();
+            }
             nextSequence++;
+            OrderVersion++;
         }
 
-        public SaveEnvelope Snapshot() => transaction.Snapshot();
+        public SaveEnvelope Snapshot()
+        {
+            lock (worker) return transaction.Snapshot();
+        }
 
         // Finish an in-flight day atomically. Return to the UI at every weekly
         // publication so alerts and mandatory pauses precede the next opening.

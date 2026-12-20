@@ -455,7 +455,7 @@ namespace Ledger.Player
                                 int sent=0;
                                 try
                                 {
-                                    if(busy || session.Ended || (int)view["week"]!=session.Clock.Next.Week)
+                                    if(session.Ended || (int)view["week"]!=session.DisplayDay.Week)
                                         throw new InvalidOperationException("Refresh Buildings before placing orders.");
                                     foreach(var x in eligibleOffers)
                                     {
@@ -504,7 +504,7 @@ namespace Ledger.Player
                     void Order(bool sale,JObject single=null)
                     {
                         int sent=0;
-                        if(busy || session.Ended || (int)view["week"]!=session.Clock.Next.Week)
+                        if(session.Ended || (int)view["week"]!=session.DisplayDay.Week)
                         {
                             messages[type]="Refresh Buildings before placing orders.";
                             Draw();return;

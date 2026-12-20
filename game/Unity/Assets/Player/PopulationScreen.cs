@@ -213,6 +213,10 @@ namespace Ledger.Player
             else if(expanded=="charts")tab=1;
             else if(expanded=="states")tab=2;
             else if(expanded!=null&&ids.Contains(expanded)){tab=2;visit.states.Add(expanded);}
+            if(refreshVisit?.content?.userData is ValueTuple<int,PopulationVisit> prior)
+            {
+                tab=prior.Item1;visit=prior.Item2;folded=visit.folded;
+            }
             void Submit(VisualElement target,Action action)
             {
                 target.focusable=true;
@@ -872,6 +876,7 @@ namespace Ledger.Player
             }
             void Draw()
             {
+                panel.userData=(tab,visit);
                 tabs.Clear();body.Clear();
                 var labels=new[]{"Overview","Charts","States","Food Security"+((int)food["ownFamine"]>0?" "+food["ownFamine"]:"")};
                 for(int i=0;i<labels.Length;i++)

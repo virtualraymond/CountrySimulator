@@ -13,6 +13,7 @@ namespace Ledger.RealEarth
         readonly EarthCamera camera;
         readonly Action<Point, int> select;
         readonly Dictionary<int, Vector2> pointers = new Dictionary<int, Vector2>();
+        public bool Dragging => pointers.Count != 0;
         bool dragged;
         Vector2 press;
 

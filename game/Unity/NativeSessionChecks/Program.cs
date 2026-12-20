@@ -72,7 +72,9 @@ var session=Open(ReadEnvelope("start"));
 void Issue(int day){
     var cmd=(JObject)schedule[day.ToString()];
     var before=cmd.ToString();
+    int version=session.OrderVersion;
     session.Issue(cmd);
+    Require(session.OrderVersion==version+1,"order did not invalidate the displayed report");
     Require(before==cmd.ToString(),"mutated caller command");
 }
 void Cursor(int week,int day){
@@ -83,18 +85,26 @@ void Cursor(int week,int day){
 try{
     while(session.Clock.Next.Week<12){
         int next=session.Clock.Next.Week+1;
-        session.PlayDays(14, () => false);
+        var prior=session.View;
+        var step=session.StartStep(false,14,()=>false);
+        await step;
+        Require(session.View==prior && session.DisplayDay.Week==next-1,"worker published before UI acceptance");
+        session.AcceptStep();
+        Require(session.View!=prior && session.DisplayDay.Week==next,"missing weekly publication");
         Cursor(next,0);
         Output("week-"+next,session.Snapshot());
     }
     Issue(0);
     for(int day=1;day<=6;day++){
         int calls=0;
-        session.PlayDays(7, () => ++calls > 1);
+        var step=session.StartStep(false,7,()=>++calls>1);
+        if(day==2||day==6)Issue(day);
+        await step;
+        Require(session.DisplayDay.DayOfWeek==day-1,"partial day leaked into UI");
+        session.AcceptStep();
         Cursor(12,day);
         session.PlayDays(7, () => true);
         Cursor(12,day);
-        if(day==2||day==6)Issue(day);
         var manual=Manual(day,session.Snapshot());
         if(day==3||day==6){
             session.Dispose();

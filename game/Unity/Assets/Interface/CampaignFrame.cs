@@ -27,11 +27,33 @@ namespace Ledger.Player
         {
             public string route, state, selection;
             public VisualElement content, plans;
-            public int week;
+            public int week, orders;
             public Action reopen;
         }
         readonly List<Visit> visits=new List<Visit>();
-        Visit activeVisit;
+        Visit activeVisit, refreshVisit;
+        int shownOrders;
+
+        // The header, map and order feedback use the accepted publication directly.
+        // Re-read only the visible report, preserving history and the user's position.
+        bool NeedsReport()
+        {
+            if (activeVisit?.content?.panel == null || actions?.parent != page ||
+                (activeVisit.week == session.DisplayDay.Week && activeVisit.orders == session.OrderVersion))
+                return false;
+            // Do not detach a captured pointer, an editor or a modal mid-interaction.
+            var focus=page.focusController?.focusedElement as VisualElement;
+            return earthInput?.Dragging!=true && page.Q("campaign-help")==null &&
+                page.Q("context-menu")==null && !(focus is TextField) &&
+                focus?.GetFirstAncestorOfType<TextField>()==null;
+        }
+
+        void ReloadReport()
+        {
+            refreshVisit=activeVisit;
+            try { activeVisit.reopen(); }
+            finally { refreshVisit=null; }
+        }
         int navigationVersion;
         bool goingBack;
         static VisualElement Band(VisualElement parent,int height)
@@ -230,7 +252,7 @@ namespace Ledger.Player
 
         void Go(string route)
         {
-            if(busy)return;
+            if(Defer(()=>Go(route)))return;
             switch(route)
             {
                 case "desk": Desk();break;
@@ -281,12 +303,13 @@ namespace Ledger.Player
 
         void Previous()
         {
+            if(Defer(Previous))return;
             if(visits.Count==0){Desk();return;}
             var previous=visits[visits.Count-1];
             visits.RemoveAt(visits.Count-1);
             LessonEvent("back");
             goingBack=true;
-            if(previous.week!=session.Clock.Next.Week || previous.content==null)
+            if(previous.week!=session.DisplayDay.Week || previous.orders!=session.OrderVersion || previous.content==null)
             {
                 previous.reopen();
                 return;
@@ -303,7 +326,7 @@ namespace Ledger.Player
 
         void Desk()
         {
-            Pause();
+            if(Defer(Desk))return;
             page.Clear();
             navigationVersion++;
             goingBack=false;
@@ -324,29 +347,31 @@ namespace Ledger.Player
 
         void OpenSite(JObject view,string buildingId)
         {
+            ReadReport("ui/site|"+buildingId,detail=>ShowSite(view,buildingId,detail["record"] as JObject));
+        }
+
+        void ShowSite(JObject view,string buildingId,JObject record)
+        {
             LessonEvent("open",new {screen="building"});
             view["selectedBuilding"]=buildingId;
             var panel=Panel();
-            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{session.Issue(cmd);pending="Order queued for settlement.";},Previous,this);
+            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{session.Issue(cmd);pending="Order queued for settlement.";},Previous,this,record);
             Frame("site",()=>Open("buildings","site:"+buildingId),buildingId);
         }
 
         void Frame(string route,Action reopen=null,string selection=null)
         {
             if(session==null)return;
-            Remember(route,selection);
+            if(refreshVisit==null)Remember(route,selection);
             openPanel=route;
-            panelWeek=session.Clock.Next.Week;
-            outdated=null;
+            int panelWeek=session.DisplayDay.Week;
             var content=page.Children().FirstOrDefault(x=>x.name!="plans");
             var plans=page.Q("plans");
             reopen??=()=>Go(route);
-            activeVisit=route=="desk"?null:new Visit{route=route,selection=selection,week=panelWeek,content=content,plans=plans,reopen=reopen,
+            activeVisit=route=="desk"?null:new Visit{route=route,selection=selection,week=panelWeek,orders=session.OrderVersion,content=content,plans=plans,reopen=reopen,
                 state=route=="state"?keyboardState:null};
             page.Clear();
             var root=actions=new VisualElement();
-            // Step locks input on this ancestor. Keep Unity's disabled tint off the
-            // whole HUD while preserving disabled styling on individual controls.
             root.style.opacity=1f;
             root.style.width=Length.Percent(100);
             root.style.flexGrow=1;
@@ -474,8 +499,6 @@ namespace Ledger.Player
                     link.RegisterCallback<ClickEvent>(_=>Open("construction"));
                 }
                 Seal(heading,"ui-ic-close","Close",37,route=="drawer"?(Action)Previous:Desk);
-                outdated=Control(box,"New weekly report available · Refresh",reopen);
-                outdated.style.display=DisplayStyle.None;
                 box.Add(content);
                 content.style.width=Length.Percent(100);
                 content.style.maxWidth=Length.Percent(100);
@@ -509,13 +532,16 @@ namespace Ledger.Player
                 guide.style.backgroundImage=Lacquer(true);
                 LessonCard(guide);Decorate(guide);
             }
+            if(refreshVisit?.content is ScrollView old && content is ScrollView current)
+            {
+                var offset=old.scrollOffset;
+                current.schedule.Execute(()=>current.scrollOffset=offset);
+            }
             BindNativeHints(root);
             BindContextMenus(root,route);
             Refresh();
         }
 
-        int panelWeek;
-        Button outdated;
 
         void Dock(VisualElement root)
         {

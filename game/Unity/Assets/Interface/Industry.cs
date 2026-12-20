@@ -388,7 +388,7 @@ namespace Ledger.Player
             feedbackLine.style.minHeight=0;
             void Queue(string kind, object args, string label)
             {
-                if(busy || session.Ended || session.Clock.Next.Week!=(int)view["week"])
+                if(session.Ended || session.DisplayDay.Week!=(int)view["week"])
                     throw new InvalidOperationException("Refresh the panel before placing an order.");
                 session.Issue(JObject.FromObject(new {kind, nation, args}));
                 pending = feedbackLine.text = label + " queued for settlement.";
