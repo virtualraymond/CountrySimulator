@@ -24,8 +24,12 @@ namespace Ledger.Simulation
         static int[] States(NativeWorld w,int n) => Enumerable.Range(0,(int)w.State["dims"]["nStates"])
             .Where(s=>Owner(w,s)==n).ToArray();
         static int Band(NativeWorld w,int n) => (int)At(w,w.State["ai"]["band"],n);
-        static double Weight(NativeWorld w,JObject d,string type) =>
-            (double?)w.Data["aiTuning"]["weights"][(string)d["arch"]]?[type] ?? 1;
+        static double Weight(NativeWorld w,JObject d,string type)
+        {
+            var weights=w.Data["aiTuning"]["weights"][(string)d["arch"]];
+            string alias=type switch { "mill"=>"garment","plantation"=>"cottonp","ironworks"=>"steelworks","wagons"=>"wagonyard",_=>type };
+            return Math.Clamp((double?)weights?[type]??(double?)weights?[alias]??1,.7,1.6);
+        }
         static JObject Factor(string key,JToken value) => new JObject { ["factor"]=key, ["value"]=value };
         static JObject Target(string type,JToken state) => new JObject { ["type"]="building", ["id"]=type, ["state"]=state };
 

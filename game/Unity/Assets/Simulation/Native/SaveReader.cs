@@ -108,6 +108,7 @@ namespace Ledger.Simulation
                 throw new InvalidDataException("This save was made with an older list of professions. Start a new game.");
             var ids = root["ids"];
             var now = current["ids"];
+            bool remapped=false;
             if (!JToken.DeepEquals(ids,now))
             {
                 var goods = (JArray)ids["goods"];
@@ -121,7 +122,11 @@ namespace Ledger.Simulation
                 }
                 else if (state["fin"] is JObject)
                     throw new InvalidDataException("The tables changed and the finance sections (banks, credit, sites) cannot be moved to the new tables yet.");
-                else Remap(state,ids,now,Compressed(prefix+".save-base.gz"),tables,Note);
+                else
+                {
+                    Remap(state,ids,now,Compressed(prefix+".save-base.gz"),tables,Note);
+                    remapped=true;
+                }
             }
             int nations = (int)state["dims"]["nNations"];
             bool preP10 = state["labour"] is JObject && ((int?)state["labour"]["p10"] ?? 0) == 0;
@@ -136,10 +141,11 @@ namespace Ledger.Simulation
                 state=(JObject)root["state"];
             }
             root["ids"]=now;
-            if (legacy)
+            if (legacy || remapped)
             {
                 var loaded=Decode();
-                NativePolitics.InitHead(loaded);
+                if (remapped) RepriceConstruction(loaded,tables);
+                if (legacy) NativePolitics.InitHead(loaded);
                 Apply(loaded);
             }
             if (membership)

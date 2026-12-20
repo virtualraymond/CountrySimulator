@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Ledger.Simulation;
 using Ledger.Simulation.Markets;
 using Newtonsoft.Json;
@@ -11,7 +12,10 @@ data.AddAnnotation(new GameTables(text, GameTables.HashText(text)));
 var world = new NativeWorld(new SaveEnvelope(Console.ReadLine()), data);
 var scratch = new JObject();
 var reasons = new JArray();
+var (spare, gap) = NativeTraders.InventoryValues(world);
 var inventory = NativeTraders.Inventory(world, true);
+if (!world.Column<double>(inventory["spare"]).SequenceEqual(spare) || !world.Column<double>(inventory["gap"]).SequenceEqual(gap))
+    throw new Exception("Published inventory view differs from freight");
 foreach (var p in inventory.Properties())
     p.Value = SaveArrays.Encode((string)p.Value["$ta"], world.Column(p.Value));
 var orders = new JArray();

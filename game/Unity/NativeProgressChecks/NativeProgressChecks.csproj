@@ -10,6 +10,7 @@
     <Compile Include="../Assets/Simulation/GameDate.cs" />
     <Compile Include="../Assets/Simulation/GameTables.cs" />
     <Compile Include="../Assets/Simulation/RandomStreams.cs" />
+    <Compile Include="../Assets/Simulation/Native/Streams.cs" />
     <Compile Include="../Assets/Simulation/SaveArrays.cs" />
     <Compile Include="../Assets/Simulation/SaveEnvelope.cs" />
     <Compile Include="../Assets/Simulation/SaveNumbers.cs" />

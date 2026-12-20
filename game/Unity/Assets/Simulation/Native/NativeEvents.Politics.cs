@@ -7,14 +7,6 @@ namespace Ledger.Simulation
 {
     public static partial class NativeEvents
     {
-        static partial void SpecialCard(NativeWorld w,JObject card,ref JArray choices,JArray reasons,JObject scratch,string choice,ref bool handled);
-        static void SpecialCard(NativeWorld w,JObject card,ref JArray choices,JArray reasons,JObject scratch,string choice)
-        {
-            bool handled=false;
-            SpecialCard(w,card,ref choices,reasons,scratch,choice,ref handled);
-            if(!handled) throw new InvalidOperationException("Missing political choice "+card["event"]);
-        }
-
         static int BuildingClass(NativeWorld w,JToken b)
         {
             string type=(string)b["type"];

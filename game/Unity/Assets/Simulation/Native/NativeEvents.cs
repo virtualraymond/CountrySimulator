@@ -6,7 +6,7 @@ namespace Ledger.Simulation
 {
     public static partial class NativeEvents
     {
-        public static Action<NativeWorld,JArray,JObject,JObject> DispatchCommand;
+        public static Action<NativeWorld,JArray,JObject,JObject> DispatchCommand=NativeOrders.Dispatch;
         static partial void BondChoice(NativeWorld w,JObject card,JArray reasons,JObject scratch,string choice,ref bool applied);
         static partial void HarvestChoice(NativeWorld w,JObject card,JArray reasons,JObject scratch,string choice,ref bool applied);
         static partial void LawCards(NativeWorld w,JObject card,ref JArray choices,ref bool stale,JArray reasons,JObject scratch,string choice);
