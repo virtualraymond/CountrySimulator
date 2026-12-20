@@ -291,11 +291,17 @@ namespace Ledger.Player
                 Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE"):null;
             Select(capture switch {"site-workforce"=>1,"site-modifiers"=>2,"site-history"=>3,_=>0});
             var a=b["acct"];
-            var peers=buildings.Where(x=>(string)x["type"]==type).OrderByDescending(x=>(double?)x["acct"]?["profit"]??0).ToList();
             var ranks=Strip(info);
-            Caption(ranks,$"#{peers.IndexOf(b)+1} {title}",true).tooltip=$"Weekly balance among your {peers.Count} {title} sites.";
+            if((int?)record["balanceRank"] is int balanceRank)
+                Caption(ranks,$"#{balanceRank:N0} {title}",true).tooltip=$"Weekly balance among {record["balancePeers"]} {title} sites worldwide.";
+            else
+            {
+                // Older readers can compare only the domestic sites in this report.
+                var peers=buildings.Where(x=>(string)x["type"]==type).OrderByDescending(x=>(double?)x["acct"]?["profit"]??0).ToList();
+                Caption(ranks,$"#{peers.IndexOf(b)+1:N0} at home",true).tooltip=$"Weekly balance among your {peers.Count} {title} sites. The worldwide balance rank is unavailable.";
+            }
             if((int?)record["rankAll"] is int rank)
-                Caption(ranks,$"#{rank} in the world",true).tooltip=$"Productivity among {record["ofAll"]} buildings worldwide.";
+                Caption(ranks,$"#{rank:N0} in the world",true).tooltip=$"Productivity among {record["ofAll"]} buildings worldwide.";
             double workers=record["workforce"].Sum(x=>(double?)x["employed"]??0);
             double need=record["workforce"].Sum(x=>(double?)x["need"]??0);
             double revenue=(double?)a?["revenue"]??0, inputs=(double?)a?["inputs"]??0, wages=(double?)a?["wages"]??0;
