@@ -46,7 +46,7 @@ mkdirSync(parent, {recursive:true});
 const dir = mkdtempSync(join(parent, 'native-'));
 const file = name => join(dir, name + '.json');
 writeFileSync(file('opening'), JSON.stringify(opening));
-const child = spawn('dotnet', [join(import.meta.dirname,'bin/Release/net8.0/NativeChecks.dll'), dir, data],
+const child = spawn('dotnet', [join(import.meta.dirname,'bin/Release/net8.0/NativeChecks.dll'), dir, resolve(content), map],
   {stdio:['pipe','pipe','inherit']});
 const exit = once(child,'close');
 const lines = createInterface({input:child.stdout})[Symbol.asyncIterator]();

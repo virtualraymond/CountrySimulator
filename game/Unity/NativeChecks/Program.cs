@@ -10,7 +10,7 @@ internal static class Program
     static void Main(string[] args)
     {
         string FileAt(string name) => Path.Combine(args[0], name + ".json");
-        var tables = GameTables.ReadJson(File.ReadAllText(args[1]));
+        var tables = NativeData.Load(args[1],args[2]);
         NativeWorld Load(string name) => new NativeWorld(new SaveEnvelope(File.ReadAllText(FileAt(name))), tables);
         var world = Load("opening");
         void Capture(string name) => File.WriteAllText(FileAt(name), world.Capture().Serialize());
