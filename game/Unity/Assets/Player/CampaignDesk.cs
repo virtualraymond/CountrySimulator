@@ -109,6 +109,45 @@ namespace Ledger.Player
                     if (page.panel.Pick(surface.worldBound.center) != surface)
                         throw new InvalidOperationException("Desk blocks map input");
                     await Capture("desk");
+                    if (Environment.GetEnvironmentVariable("LEDGER_CARD_CHECK") == "1")
+                    {
+                        var camera = terrain.Camera;
+                        var origin = new Ledger.RealEarth.EarthCamera.Point(camera.X, camera.South);
+                        double initialZoom = camera.Zoom;
+                        var initialChoice = stateCard.childCount;
+                        var point = new Ledger.RealEarth.EarthCamera.Point(-77.7, -40.9);
+                        foreach (int zoom in new[] { 14, 38 })
+                        {
+                            camera.Focus(point, zoom, 0);
+                            DrawAtlas();
+                            terrain.Hover(camera.Project(point));
+                            DrawAtlas();
+                            await Capture("hover-" + zoom);
+                            if (cardState != terrain.Geography.Pick(point) || cardState < 0 ||
+                                page.panel.Pick(hoverCard.worldBound.center) != surface ||
+                                !surface.worldBound.Contains(hoverCard.worldBound.center))
+                                throw new InvalidOperationException("State hover or map hit failed");
+                            Debug.Log($"Desktop hover {zoom} {hoverTitle.text} {hoverCountry.text} {hoverPeople.text}");
+                        }
+                        camera.Focus(new Ledger.RealEarth.EarthCamera.Point(-86, -40), 38, 0);
+                        DrawAtlas();
+                        terrain.Hover(new Ledger.RealEarth.EarthCamera.Point(outline.layout.x - 30, camera.Height * .5));
+                        DrawAtlas();
+                        await Capture("hover-edge");
+                        if (cardState < 0 || hoverCard.worldBound.Overlaps(outline.worldBound) ||
+                            page.panel.Pick(hoverCard.worldBound.center) != surface || stateCard.childCount != initialChoice)
+                            throw new InvalidOperationException("Hover obscured the outliner or changed the selection panel");
+                        camera.Focus(new Ledger.RealEarth.EarthCamera.Point(-40, -35), 14, 0);
+                        terrain.Hover(new Ledger.RealEarth.EarthCamera.Point(camera.Width / 2, camera.Height / 2));
+                        DrawAtlas();
+                        if (cardState != -1) throw new InvalidOperationException("Ocean retained a state card");
+                        terrain.Hover(null);
+                        DrawAtlas();
+                        if (cardState != -1 || hoverCard.style.display.value != DisplayStyle.None)
+                            throw new InvalidOperationException("Hover remained after exit");
+                        camera.Focus(origin, initialZoom, 0);
+                        DrawAtlas();
+                    }
                     await Submit("world-map");
                     if (terrain == null) throw new InvalidOperationException("Atlas initialization failed");
                     await Task.Yield();

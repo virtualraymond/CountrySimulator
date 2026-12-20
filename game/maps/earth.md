@@ -77,9 +77,9 @@ In a separate MapCheck run set LEDGER_LOT_CHECK=1 for synthetic Indianapolis pop
 
 ### Private Unity campaign integration
 
-Build the full project with Unity/Tools/content.mjs and Ledger.Editor.DesktopBuild.Windows. CampaignScreen attaches to the Campaign UI document after Assets/Ledger.unity loads. Keep the scene free of a serialized partial controller. The Earth 1836 campaign opens over the interactive map. Select a state or choose Map tools on the desk. Reports keep the same camera and selection. The separate campaign-preview script deliberately omits Real Earth.
+Build the full project with Unity/Tools/content.mjs and Ledger.Editor.DesktopBuild.Windows. CampaignScreen attaches to the Campaign UI document after Assets/Ledger.unity loads. Keep the scene free of a serialized partial controller. The Earth 1836 campaign opens over the interactive map. Hover a state on the desk to read its name, country and population from the last completed view. Click to select or double-click to focus. Map tools provide the state list. Reports keep the same camera and selection. The separate campaign-preview script deliberately omits Real Earth.
 
-Run the Windows player with -ledgerLayoutCheck -ledgerEarthCheck to check the desk, map tools, town and street views, then open Markets and verify that returning preserves the zoom and selection. Set LEDGER_ATLAS_CAPTURE to an existing scratch directory for optional desk, atlas, town, street and market PNGs. Check for Desktop atlas returned to desk and Desktop campaign and detail panels checked in the player log. Local coast and climate sources remain private and optional.
+Run the Windows player with -ledgerLayoutCheck -ledgerEarthCheck to check the desk, map tools, town and street views, then open Markets and verify that returning preserves the zoom and selection. Add LEDGER_CARD_CHECK=1 for hover, water, outliner and pointer checks. Set LEDGER_ATLAS_CAPTURE to an existing scratch directory for optional desk, atlas, town, street and market PNGs. Check for Desktop atlas returned to desk and Desktop campaign and detail panels checked in the player log. Local coast and climate sources remain private and optional.
 
 ### Unity standalone replay
 

@@ -183,6 +183,8 @@ namespace Ledger.RealEarth
         public bool CanopyVisible => grove?.Visible??false;
         public bool StreetLoaded => block!=null;
         Point? cursor;
+        public int HoveredState => hovered;
+        public Point? Pointer => cursor;
         readonly EarthView view;
         readonly Texture2D palette;
         readonly Color32[] political;
