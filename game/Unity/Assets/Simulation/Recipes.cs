@@ -49,6 +49,7 @@ namespace Ledger.Simulation
         public IReadOnlyList<Recipe> All => catalog.All;
         public Recipe Find(string id) => catalog.Find(id);
         public Recipe ForBuilding(JObject building) => catalog.ForBuilding(building);
+        public Recipe ForType(string type) => catalog.ForType(type);
     }
 
     internal sealed class RecipeCatalog
@@ -183,8 +184,12 @@ namespace Ledger.Simulation
         {
             var recipe = Find((string)building["method"]);
             if (recipe != null) return recipe;
-            string type = (string)building["type"];
-            return fallback.TryGetValue(type, out recipe) ? recipe :
+            return ForType((string)building["type"]);
+        }
+
+        public Recipe ForType(string type)
+        {
+            return fallback.TryGetValue(type, out var recipe) ? recipe :
                 new Recipe { Type = type, TypeIndex = -1, Id = type + "#none" };
         }
     }

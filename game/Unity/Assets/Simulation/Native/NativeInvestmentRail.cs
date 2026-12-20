@@ -11,7 +11,7 @@ namespace Ledger.Simulation
             double conf,double need,double cost,double signal,double duration,List<Bid> output,ForecastBook book,bool report)
         {
             int service=recipes.ServiceIndex("railfreight");
-            var basic=recipes.ForBuilding(new JObject { ["type"]="railway" });
+            var basic=recipes.ForType("railway");
             double capacity=(basic.Outputs.FirstOrDefault(a=>a.IsService && a.Index==service)?.PerCapacity??0)/.0125;
             if(!(capacity>0)) return false;
             var legs=w.State["legs"]; var graph=Markets(w).Units;

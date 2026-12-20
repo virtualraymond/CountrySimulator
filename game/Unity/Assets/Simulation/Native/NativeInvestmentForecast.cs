@@ -153,15 +153,29 @@ namespace Ledger.Simulation
             public readonly double[] Buy,Sell,Qb,Qs,Imp,Use,Industry,Foreign;
             public readonly Dictionary<int,double> LocalQueue = new Dictionary<int,double>();
             readonly Dictionary<(int,string),double> levels = new Dictionary<(int,string),double>();
-            public readonly JArray Queued=new JArray();
+            readonly HashSet<string> scalable=new HashSet<string>(StringComparer.Ordinal);
+            readonly int scaleLimit;
+            readonly int[] nations;
+            readonly int host;
+            readonly List<(int State,string Type,double Size)> queued=new();
+            public JArray Queued => new JArray(queued.Select(q=>new JObject {
+                ["state"]=q.State,["type"]=q.Type,["size"]=q.Size
+            }));
             readonly NativeWorld w;
             readonly Recipes recipes;
             readonly int ng;
 
             public ForecastBook(NativeWorld world, int n, Recipes r, JArray pending=null)
             {
-                w=world; recipes=r;
+                w=world; recipes=r; host=n;
                 var x=w.State; var t=NativeData.Tables(w.Data);
+                nations=w.Column<int>(x["states"]["nation"]);
+                scaleLimit=ScaleLimit(w,n);
+                foreach(var def in t.Rows("buildings"))
+                {
+                    string type=(string)def["id"];
+                    if(Scales(type,(string)def["group"])) scalable.Add(type);
+                }
                 ng=(int)x["dims"]["nGoods"];
                 int nk=r.ServiceCount, count=ng+nk;
                 Buy=new double[count]; Sell=new double[count]; Qb=new double[count]; Qs=new double[count];
@@ -171,7 +185,7 @@ namespace Ledger.Simulation
                 var buy=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
                 var made=Col(w,f["made"]); var from=Col(w,f["shippedOut"]); var to=Col(w,f["shippedIn"]);
                 var demand=Col(w,sv?["demand"]); var supply=Col(w,sv?["supply"]);
-                for(int s=0;s<(int)x["dims"]["nStates"];s++) if(Nation(w,s)==n)
+                for(int s=0;s<nations.Length;s++) if(nations[s]==n)
                 {
                     for(int g=0;g<ng;g++)
                     {
@@ -194,10 +208,9 @@ namespace Ledger.Simulation
                     Buy[g]-=both; Sell[g]-=both; Imp[g]-=both; Buy[g]+=Foreign[g];
                 }
                 int staple=(int?)x["households"]?["staple"]??t["goods"].IndexOf("grain");
-                foreach(JObject b in x["buildings"])
+                foreach(var b in HostBuildings(w,n))
                 {
                     int s=(int)b["state"];
-                    if(Nation(w,s)!=n) continue;
                     string type=(string)b["type"];
                     if(!Yes(b["closed"]) && (int?)b["into"]==null && !Yes(b["plot"]))
                         levels[(s,type)]=Levels(s,type)+((double?)b["levels"]??(double?)b["capacity"]??0);
@@ -208,7 +221,7 @@ namespace Ledger.Simulation
                 {
                     int s=(int)q["state"]; string type=(string)q["type"];
                     var row=t.Find("buildings",type);
-                    if(Nation(w,s)==n && (double?)q["size"]>0 && row!=null && row["output"]?.Type!=JTokenType.String && type!="railway")
+                    if(nations[s]==n && (double?)q["size"]>0 && row!=null && row["output"]?.Type!=JTokenType.String && type!="railway")
                         Add(s,type,(double)q["size"]);
                 }
                 foreach(var q in x["sites"] as JArray??new JArray())
@@ -220,7 +233,8 @@ namespace Ledger.Simulation
 
             public int Key(Recipe.Flow x)=>x.Index+(x.IsService?ng:0);
             public double Levels(int s,string type)=>levels.TryGetValue((s,type),out var value)?value:0;
-            public double Mult(int s,string type,double size)=>Scale(w,new JObject {["state"]=s,["type"]=type,["levels"]=size});
+            public double Mult(int s,string type,double size) => !scalable.Contains(type) ? 1 :
+                ScaleFactor(size,nations[s]==host ? scaleLimit : ScaleLimit(w,nations[s]));
             public double Marginal(int s,string type)
             {
                 double l=Levels(s,type);
@@ -243,7 +257,7 @@ namespace Ledger.Simulation
                 }
                 foreach(var x in r.Outputs) Flow(Key(x),0,Output(w,s,r,x)*delta);
                 foreach(var x in r.Inputs.Concat(r.Running)) Flow(Key(x),x.PerCapacity*delta,0);
-                Queued.Add(new JObject {["state"]=s,["type"]=type,["size"]=size});
+                queued.Add((s,type,size));
             }
 
             static double Price(double b,double s) => 1+.75*(b>=s ?

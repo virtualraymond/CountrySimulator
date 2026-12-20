@@ -24,17 +24,26 @@ namespace Ledger.Simulation
         static double Scale(NativeWorld w,JToken b) => Scale(w,b,(double?)b["levels"]??0);
         static double Scale(NativeWorld w,JToken b,double levels)
         {
+            if(levels<=1 || Yes(b["plot"])) return 1;
             string type=(string)b["type"];
-            if(levels<=1 || Yes(b["plot"]) || type=="construction") return 1;
-            string group=(string)NativeData.Tables(w.Data).Find("buildings",type)?["group"]??"";
-            if(type!="tenements" && type!="university" && type!="government_offices" &&
-                !group.StartsWith("Land",StringComparison.Ordinal) && !group.StartsWith("Mines",StringComparison.Ordinal) &&
-                !group.StartsWith("Works",StringComparison.Ordinal)) return 1;
-            int n=Nation(w,(int)b["state"]), cap=20+(Knows(w,n,"P-45")?10:0)+(Knows(w,n,"P-51")?20:0);
+            if(!Scales(type,(string)NativeData.Tables(w.Data).Find("buildings",type)?["group"])) return 1;
+            return ScaleFactor(levels,ScaleLimit(w,Nation(w,(int)b["state"])));
+        }
+
+        static bool Scales(string type,string group) => type!="construction" &&
+            (type=="tenements" || type=="university" || type=="government_offices" ||
+            group?.StartsWith("Land",StringComparison.Ordinal)==true || group?.StartsWith("Mines",StringComparison.Ordinal)==true ||
+            group?.StartsWith("Works",StringComparison.Ordinal)==true);
+
+        static double ScaleFactor(double levels,int limit) => levels<=1 ? 1 : 1+.01*(Math.Min(levels,limit)-1);
+
+        static int ScaleLimit(NativeWorld w,int n)
+        {
+            int cap=20+(Knows(w,n,"P-45")?10:0)+(Knows(w,n,"P-51")?20:0);
             var d=w.State["diplo"] as JObject;
             int union=At(w,d?["union"],n,-1);
             if(union>=0 && (int?)d["blocs"].FirstOrDefault(z=>(int)z["leader"]==union)?["principles"]?["transport"]>=3) cap+=10;
-            return 1+.01*(Math.Min(levels,cap)-1);
+            return cap;
         }
         static double Wage(NativeWorld w,int s,int p)
         {
@@ -128,7 +137,7 @@ namespace Ledger.Simulation
         static Recipe RecipeForLevel(NativeWorld w,Recipes recipes,int s,string type,JObject b,string[][] allowed=null,int typeIndex=-1)
         {
             if(b!=null) return recipes.ForBuilding(b);
-            return recipes.Find(Opening(w,recipes,Nation(w,s),type,s,allowed,typeIndex)) ?? recipes.ForBuilding(new JObject { ["type"]=type });
+            return recipes.Find(Opening(w,recipes,Nation(w,s),type,s,allowed,typeIndex)) ?? recipes.ForType(type);
         }
 
         public static void UpdatePipeline(NativeWorld w)

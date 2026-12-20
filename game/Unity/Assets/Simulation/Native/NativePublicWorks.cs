@@ -42,7 +42,7 @@ namespace Ledger.Simulation
                 if (!tables.Has("methods")) return "railway";
                 var recipes = new Recipes(tables);
                 int rail = recipes.ServiceIndex("railfreight");
-                var recipe = recipes.ForBuilding(new JObject { ["type"] = "railway" });
+                var recipe = recipes.ForType("railway");
                 bulk = (recipe.Outputs.FirstOrDefault(x => x.IsService && x.Index == rail)?.PerCapacity ?? 0) / .0125;
                 if (w.State["legs"] is JObject && bulk > 0)
                 {

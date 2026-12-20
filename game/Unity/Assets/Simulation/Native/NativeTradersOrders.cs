@@ -125,6 +125,7 @@ namespace Ledger.Simulation
         {
             public readonly Dictionary<int,List<(int Route,int Tag,double Share,double Units)>> Cells=new();
             public readonly List<List<int>> Pools=new();
+            public double[] Seeds;
             public void Add(int key,int route,int tag,double share,double units)
             {
                 if(!Cells.TryGetValue(key,out var list))
