@@ -27,13 +27,12 @@ internal static class ProductionChecks
                 if (i % 5 == 0) b["runCap"] = .4;
             }
             var reasons = new JArray();
-            ProductionPlan.ResetAccounts(save.State);
-            var plan = new ProductionPlan(setup.Tables, save.State, recipes);
-            plan.Plan(save.State, reasons);
+            var plan = ProductionPlan.Run(save, setup.Tables, recipes, reasons);
             JArray Buyers(System.Collections.Generic.List<ProductionPlan.Order>[] orders) => new JArray(
                 orders.Select(list => new JArray(list.Select(o => new JArray(o.Building, o.Slot, o.Quantity)))));
             var data = new JArray(buildings, reasons, JArray.FromObject(plan.GoodSellers), JArray.FromObject(plan.ServiceSellers),
-                Buyers(plan.GoodBuyers), Buyers(plan.ServiceBuyers), new JArray(plan.Plots), new JArray(plan.Rail));
+                Buyers(plan.GoodBuyers), Buyers(plan.ServiceBuyers), new JArray(plan.Plots), new JArray(plan.Rail),
+                new JArray(save.State["services"], save.State["harvest"]));
             File.WriteAllText(path + ".orders", data.ToString(Newtonsoft.Json.Formatting.None));
             var result = new JArray { new JArray(MarketOrder.ClearingOrder(setup.Tables)) };
             foreach (var id in File.ReadAllLines(path + ".ids"))

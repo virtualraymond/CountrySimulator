@@ -1,6 +1,7 @@
 import { createSim } from '../../core/tick.js';
 import { encodeValue } from '../../saves/codec.js';
-import { beginWeek, plan } from '../../core/production.js';
+import { runProduction } from '../../core/stages/production.js';
+import { dateOf } from '../../core/state.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { deepStrictEqual } from 'node:assert';
@@ -43,11 +44,11 @@ for (const {map, expected, names} of checks) {
     if (!(i % 7)) b.moth = b.capacity * .25;
     if (!(i % 5)) b.runCap = .4;
   });
-  beginWeek(ctx);
-  plan(ctx);
+  ctx.date = dateOf(world.week, world.startYear);
+  runProduction(ctx);
   const {sellG,sellK,buyG,buyK,plots,rail} = ctx.scratch.prod;
   const orders = JSON.parse(await readFile(join(dir, map.id + '.orders'), 'utf8'));
-  const reference = [encodeValue(world.buildings),reasons,sellG,sellK,buyG,buyK,[...plots],[...rail].map(Boolean)];
+  const reference = [encodeValue(world.buildings),reasons,sellG,sellK,buyG,buyK,[...plots],[...rail].map(Boolean),[encodeValue(world.services),encodeValue(world.harvest ?? null)]];
   for (const [group, list] of reference.entries()) {
     deepStrictEqual(orders[group].length,list.length, map.id + ' group ' + group);
     list.forEach((value,i) => deepStrictEqual(orders[group][i], JSON.parse(JSON.stringify(value)), map.id + ' group ' + group + ' row ' + i));

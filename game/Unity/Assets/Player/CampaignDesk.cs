@@ -63,7 +63,7 @@ namespace Ledger.Player
         async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
         {
             string temp = Application.temporaryCachePath;
-            var next = await Task.Run(() => new CampaignSession(directory, temp, slots, selected.Map, save, fresh));
+            var next = await Task.Run(() => new CampaignSession(directory, temp, slots, selected, save, fresh));
             if (this == null) { next.Dispose(); return; }
             session?.Dispose();
             session = next;
@@ -88,6 +88,11 @@ namespace Ledger.Player
                     await Task.Yield();
                     DrawAtlas();
                     Debug.Log("Desktop atlas rendered");
+                    int town = terrain.Geography.Towns.IndexOf("Indianapolis");
+                    terrain.Camera.Focus(terrain.Geography.Centers[town], 1470, 0);
+                    DrawAtlas();
+                    await Task.Yield();
+                    Debug.Log("Desktop Indianapolis town rendered");
                     terrain.Camera.Focus(new Ledger.RealEarth.EarthCamera.Point(terrain.Street.X, terrain.Street.Y - .003), 8500, 0);
                     DrawAtlas();
                     await Task.Yield();
@@ -109,6 +114,13 @@ namespace Ledger.Player
                     var daily = await Task.Run(next.Snapshot);
                     File.WriteAllText(Path.Combine(temp, "LedgerDaily.json"), daily.Serialize());
                     Debug.Log("Desktop interim days checked");
+                    if (Environment.GetCommandLineArgs().Contains("-ledgerSettlementCheck"))
+                    {
+                        await Task.Run(() => next.Advance(false));
+                        var weekly = await Task.Run(next.Snapshot);
+                        File.WriteAllText(Path.Combine(temp, "LedgerWeekly.json"), weekly.Serialize());
+                        Debug.Log("Desktop weekly settlement checked");
+                    }
                 }
                 Debug.Log("Desktop campaign and detail panels checked");
                 Application.Quit();

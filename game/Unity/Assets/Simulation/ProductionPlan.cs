@@ -85,6 +85,19 @@ namespace Ledger.Simulation
 
         int Cell(int state, Recipe.Flow flow) => state * (flow.IsService ? services : goods) + flow.Index;
 
+        // Stage 1, after commands, flow reset and ledger opening. Return the
+        // plan for labour, freight and clearing to share until the close.
+        public static ProductionPlan Run(SaveEnvelope save, GameTables tables, Recipes recipes, JArray reasons)
+        {
+            var state = save.State;
+            if ((int)state["week"] == 0) ServiceBases.Initialize(state, tables);
+            Harvest.Run(save, tables, reasons);
+            ResetAccounts(state);
+            var result = new ProductionPlan(tables, state, recipes);
+            result.Plan(state, reasons);
+            return result;
+        }
+
         public static void ResetAccounts(JObject state)
         {
             int week = (int)state["week"];
@@ -103,11 +116,17 @@ namespace Ledger.Simulation
 
         public static double PlannedRun(JObject building, bool fiscal)
         {
-            if ((bool?)building["mothballed"] == true || (bool?)building["closed"] == true) return 0;
-            double capacity = (double)building["capacity"];
-            if ((bool?)building["plot"] == true) return capacity > 0 ? 1 : 0;
-            double run = fiscal ? Math.Min(1, Math.Max(0, (double?)building["runCap"] ?? 1)) : 1;
-            double idle = Math.Min(capacity, (double?)building["moth"] ?? 0);
+            return PlannedRun((bool?)building["mothballed"] == true || (bool?)building["closed"] == true,
+                (bool?)building["plot"] == true, (double)building["capacity"],
+                fiscal ? (double?)building["runCap"] ?? 1 : 1, (double?)building["moth"] ?? 0);
+        }
+
+        public static double PlannedRun(bool closed, bool plot, double capacity, double cap, double moth)
+        {
+            if (closed) return 0;
+            if (plot) return capacity > 0 ? 1 : 0;
+            double run = Math.Min(1, Math.Max(0, cap));
+            double idle = Math.Min(capacity, moth);
             return idle > 0 ? Math.Min(run, (capacity - idle) / capacity) : run;
         }
 

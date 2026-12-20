@@ -17,7 +17,8 @@ import { createInterface } from 'node:readline';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createSim, runWeek, COMMAND_HANDLERS } from './core/tick.js';
+import { prepare, close, packBuildings, productionInputs } from './week.mjs';
+import { createSim, COMMAND_HANDLERS } from './core/tick.js';
 import { createLedger } from './core/ledger.js';
 import { PHASE3_CHECKS } from './core/finance/checks.js';
 import { PHASE2_CHECKS } from './core/trade/checks.js';
@@ -31,7 +32,7 @@ const scratch = process.argv[2];
 const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
 let sim, ledger, n, result = '', gameVersion;
 const receipts = [];
-let purchases, forecast, warnings;
+let purchases, forecast, warnings, activeWeek;
 const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind, handler]) => [kind, (ctx, cmd) => {
   if (!cmd.args?.receiptId || cmd.src === 'ai') return handler(ctx, cmd);
   let rejection;
@@ -143,6 +144,7 @@ function describe(panel) {
 }
 
 async function handle(msg) {
+  if (activeWeek && msg.action!=='settle') throw Error('Incomplete settlement. Reload the campaign.');
   if (msg.action === 'start') await start(msg);
   if (Number.isInteger(msg.day)) {
     applyGrowth(sim,msg.day,msg.sizes);
@@ -157,12 +159,20 @@ async function handle(msg) {
     sim.inbox.push({...cmd, seq:msg.seq});
     return {queued:true};
   }
-  if (msg.action === 'week') {
-    if (msg.day !== 6) throw Error('Incomplete daily settlement');
+  if (msg.action === 'prepare') {
+    if (msg.week !== sim.world.week || msg.day !== 6) throw Error('Incomplete daily settlement');
     if (sim.world.progress?.over) throw Error('This campaign has ended');
     receipts.length = 0;
-
-    const {reasons,scratch} = runWeek(sim,{ledger, handlers});
+    activeWeek = {failed:true};
+    activeWeek = prepare(sim,handlers,ledger);
+    return {week:sim.world.week,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
+  }
+  if (msg.action === 'settle') {
+    if (!activeWeek || activeWeek.failed || msg.week !== sim.world.week) throw Error('Unexpected settlement');
+    const pending = activeWeek;
+    activeWeek = {failed:true};
+    const {reasons,scratch} = close(pending,msg.runs,msg.stages,msg.production);
+    activeWeek = null;
     purchases = summariseHouseholds(sim,scratch?.hh);
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
     recordEvents(sim,n,reasons);

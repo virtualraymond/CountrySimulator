@@ -16,6 +16,7 @@ namespace Ledger.Player
         readonly string scratch;
         readonly SaveSlots slots;
         readonly string map;
+        readonly GameTables tables;
         readonly JObject cursor;
         InstitutionGrowth growth;
         double nextSequence;
@@ -26,10 +27,11 @@ namespace Ledger.Player
         public string Warning { get; private set; }
         bool disposed;
 
-        public CampaignSession(string content, string temporary, SaveSlots storage, string mapId, SaveEnvelope save, bool fresh)
+        public CampaignSession(string content, string temporary, SaveSlots storage, CampaignSetup setup, SaveEnvelope save, bool fresh)
         {
             slots = storage;
-            map = mapId;
+            map = setup.Map;
+            tables = setup.Tables;
             scratch = Path.Combine(temporary, Guid.NewGuid().ToString("N") + ".json");
             var runtime = Path.Combine(content, "Runtime");
             var exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "nodejs", "node.exe");
@@ -110,9 +112,8 @@ namespace Ledger.Player
             throw new InvalidOperationException("Unsupported scheduled action " + kind);
         public void SettleWeek(int week)
         {
-            View = Send(new { action = "week", day = 6, sizes = growth.AdvanceTo(6) });
+            View = WeeklySettlement.Close(week, growth.AdvanceTo(6), tables, Send);
             growth = new InstitutionGrowth((JObject)View["institutions"]);
-            if ((int)View["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
         }
         public void DecideMonth(int week) { }
         public void FinishWeek(int week) { }

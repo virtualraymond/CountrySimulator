@@ -1,6 +1,7 @@
 using System;
 using Ledger.Simulation;
 
+if (args.Length == 2 && args[1] == "weekly") { WeeklyChecks.Run(args[0]); return; }
 if (args.Length == 2 && args[1] == "production") { ProductionChecks.Run(args[0]); return; }
 if (args.Length > 0) { ContentChecks.Run(args[0]); return; }
 

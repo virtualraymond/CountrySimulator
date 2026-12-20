@@ -1,0 +1,137 @@
+// The player owns the schedule and production plan. Keep the outstanding
+// weekly context private until all stages and the books have closed.
+import { STAGES } from './core/tick.js';
+import { dateOf } from './core/state.js';
+import { recordMood } from './core/politics/unrest.js';
+import { refreshGovernment } from './core/politics/elections.js';
+import { offerPacket } from './core/trade/traders.js';
+import { relayOffers } from './core/trade/legs.js';
+import { LedgerError } from './core/ledger.js';
+import { encodeValue, decodeValue } from './saves/codec.js';
+import { beginWeek } from './core/production.js';
+import { HOOKS } from './core/hooks.js';
+
+export function packBuildings(world) {
+  const rows = world.buildings, buf = Buffer.allocUnsafe(4 + 33*rows.length);
+  let p = buf.writeInt32LE(rows.length);
+  for (let i=0; i<rows.length; i++) {
+    const b = rows[i], cap = HOOKS.runCap(world,i), noted = b.runNoted ?? 1;
+    const bits = (b.closed || b.mothballed ? 1 : 0) | (b.plot ? 2 : 0) |
+      (b.plot || b.moth > 0 ? 4 : 0) | (cap !== 1 ? 8 : 0) | (b.moth > 0 ? 16 : 0) | (noted !== 1 ? 32 : 0);
+    buf[p++] = bits;
+    if (bits & 4) p = buf.writeDoubleLE(b.capacity,p);
+    if (bits & 8) p = buf.writeDoubleLE(cap,p);
+    if (bits & 16) p = buf.writeDoubleLE(b.moth,p);
+    if (bits & 32) p = buf.writeDoubleLE(noted,p);
+  }
+  return buf.toString('base64',0,p);
+}
+
+export function applyPlan(ctx,runs) {
+  const buf = Buffer.from(runs,'base64'), rows = ctx.world.buildings;
+  let p = 0;
+  for (let i=0;i<rows.length;i++) {
+    const b=rows[i], code=buf.readUInt8(p++), type=code&3;
+    const run = type===0 ? 1 : type===1 ? 0 : buf.readDoubleLE(p);
+    if (type===2) p+=8;
+    if (code&12) {
+      const main=ctx.scratch.prod.recipes[i].outputs.find(o=>o.item.kind==='good');
+      const id=main && ctx.tables.goods.rows[main.item.idx].id;
+      const held=main ? b.held[id] ?? 0 : 0;
+      const value=held > 0 ? b.sales > 0 ? held/b.sales : 1e9 : 0;
+      const rec={kind:'produce',actor:{type:'building',id:b.id},act:code&4?'cut':'raise',amount:run,
+        because:[{factor:'held_weeks',value}]};
+      if (main) rec.target={type:'good',id};
+      ctx.reason(rec);
+      b.runNoted=run;
+    }
+    b.run=run;
+  }
+  if (p!==buf.length) throw Error('Production plan size mismatch');
+}
+
+export function prepare(sim,handlers,ledger) {
+  const {world,tables,rng}=sim;
+  if (world.dayOfWeek!==6 || world.institutionDays!==6) throw Error('Unfinished interim days');
+  if (world.politics?.historyStart == null) recordMood(world,world.week);
+  const date=dateOf(world.week,world.startYear), reasons=[], scratch={};
+  if (world.trade?.network) {
+    const packet=offerPacket(sim);
+    if (packet) scratch.offers=[relayOffers(packet)];
+  }
+  const ctx={world,tables,rng,date,handlers,scratch,observe:null,
+    reason(rec){ reasons.push({week:world.week,...rec}); },
+    alert(a){ world.alerts.push({week:world.week,...a}); },
+    issue(cmd){ sim.inbox.push({...cmd,src:cmd.src ?? 'ai'}); }};
+  for (const cmd of sim.inbox.splice(0)) {
+    const handle=handlers[cmd.kind];
+    if (handle) handle(ctx,cmd);
+    else ctx.alert({kind:'command-unknown',command:cmd.kind});
+  }
+  for (const arr of Object.values(world.flows)) if (ArrayBuffer.isView(arr)) arr.fill(0);
+  ledger.begin(world,tables);
+
+  return {ctx,reasons,ledger};
+}
+
+export function productionInputs({world:w,date,rng}) {
+  const state={week:w.week,startYear:w.startYear,dims:w.dims};
+  if (!w.week) {
+    const {base,price,lastPrice,pe,band,frozen}=w.services;
+    Object.assign(state,{services:{base,price,lastPrice,pe,band,frozen},
+      labour:{wage:w.labour.wage},markets:{base:w.markets.base},
+      buildings:w.buildings.filter(b=>b.type==='construction').map(({type,built,state,method})=>({type,built,state,method}))});
+  } else if (w.harvest?.on && date.weekOfMonth===0 &&
+      (date.month===3 || (date.month===7 && w.harvest.year===date.year))) {
+    const {seed,streams}=rng.getState();
+    const {cardsYear,capYear,nextId}=w.events;
+    Object.assign(state,{harvest:w.harvest,states:{nation:w.states.nation},alerts:[],
+      events:{cards:[],cardsYear,capYear,nextId},setup:{player:w.setup?.player},
+      ai:w.ai?{}:undefined,politics:w.politics?{eventsOff:w.politics.eventsOff}:undefined,
+      rng:{seed,streams:streams.harvest?{harvest:streams.harvest}:{}}});
+    if (date.month===3) Object.assign(state,{mods:{output:w.mods.output},stocks:{qty:w.stocks.qty},
+      flows:{made:w.flows.made},fiscal:w.fiscal?{levee:w.fiscal.levee,irrigation:w.fiscal.irrigation}:undefined,
+      nations:{internalSecurity:w.nations.internalSecurity},security:{home_affairs:w.security?.home_affairs}});
+    else Object.assign(state,{households:{pop:w.households.pop},fin:w.fin?{}:undefined,
+      banks:w.banks?{conf:w.banks.conf}:undefined});
+  } else return null;
+  return JSON.stringify(encodeValue(state));
+}
+
+export function installProduction(ctx,text) {
+  if (text==null) return;
+  const {world:w,rng}=ctx, state=decodeValue(JSON.parse(text));
+  if (state.services) {
+    for (const [k,v] of Object.entries(state.services)) if (ArrayBuffer.isView(v)) w.services[k].set(v);
+  } else {
+    Object.assign(w.harvest,state.harvest);
+    if (state.output) w.mods.output.set(state.output);
+    if (state.conf) w.banks.conf.set(state.conf);
+    const {cards,...properties}=state.events;
+    Object.assign(w.events,properties);
+    for (const card of cards) w.events.cards.push(card);
+    w.alerts.push(...state.alerts);
+    if (state.streams.harvest) rng._set('harvest',state.streams.harvest);
+    for (const r of state.reasons) ctx.reason(r);
+  }
+}
+
+export function close({ctx,reasons,ledger},runs,stages,production) {
+  const {world,tables,date,scratch}=ctx;
+  const expected=STAGES.slice(1).filter(s=>s.cadence!=='monthly'||date.monthEnd);
+  if (stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
+    throw Error('Unity and browser stage schedules differ');
+  installProduction(ctx,production);
+  beginWeek(ctx);
+  applyPlan(ctx,runs);
+  for (const stage of expected) stage.run(ctx);
+  const breaks=ledger.end(world,tables);
+  if (breaks.length) throw new LedgerError(breaks);
+  delete world.dayOfWeek;
+  delete world.institutionDays;
+  world.week++;
+  if (world.politics?.cabinet)
+    for(let n=0;n<world.dims.nNations;n++) refreshGovernment(world,tables,n,false);
+  recordMood(world,world.week);
+  return {reasons,scratch};
+}

@@ -68,7 +68,8 @@ await copyFile(new URL('../../data/load.js',import.meta.url),join(runtime,'data'
 for (const folder of ['core','saves','worker'])
   await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
     {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
-await copyFile(new URL('./settlement.mjs',import.meta.url),join(runtime,'settlement.mjs'));
+for (const name of ['settlement.mjs','week.mjs'])
+  await copyFile(new URL('./'+name,import.meta.url),join(runtime,name));
 await writeFile(join(runtime,'package.json'), JSON.stringify({type:'module', private:true}));
 await cp(new URL('./views/', import.meta.url),join(runtime,'views'),{recursive:true});
 const earth = join(target,'earth1836');
