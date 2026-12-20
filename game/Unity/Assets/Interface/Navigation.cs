@@ -33,18 +33,11 @@ namespace Ledger.Player
             Link("Log","log"); Link("Gazette","gazette");
         }
 
-        async void Navigate(string route, string selection = null, int initialTab = 0)
+        void Navigate(string route,string selection=null,int initialTab=0)
         {
             if(route=="site"){Open("buildings","site:"+selection);return;}
             if(route=="interests"){Open("laws","government");return;}
-            var panel = Panel();
-            Text(panel, "Reading the ledger…");
-            var version=++navigationVersion;
-            var active = session;
-            try
-            {
-                var view = await Task.Run(() => active.Inspect("ui/" + route + "|" + selection));
-                if (this == null || active != session || version!=navigationVersion) return;
+            ReadReport("ui/"+route+"|"+selection,view=>{
                 if (selection != null) view["selection"] = selection;
                 view["initialTab"]=initialTab;
                 if(route=="state" && selection!=null) LessonEvent("select",new {type="state",id=selection});
@@ -52,8 +45,7 @@ namespace Ledger.Player
                 if(route=="drawer") LessonEvent("whyLink");
                 LessonEvent("open",new {screen=route});
                 ShowInterface(route, view);
-            }
-            catch (Exception e) { if (this != null && version==navigationVersion) Failed(Panel(), e); }
+            });
         }
 
         void ShowInterface(string route, JObject view)
