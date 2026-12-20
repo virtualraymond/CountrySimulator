@@ -161,9 +161,12 @@ namespace Ledger.Simulation.Production
         double Running(JObject b, double scale) =>
             (double)b["capacity"] * (double)b["run"] * scale * EconomyOfScale(b);
 
-        public (double factor, int[] shortages) InputFactor(JObject building, Recipe recipe, double scale = 1)
+        public (double factor, int[] shortages) InputFactor(JObject building, Recipe recipe, double scale = 1) =>
+            FactorForRun(building,recipe,Running(building,scale));
+
+        (double factor, int[] shortages) FactorForRun(JObject building,Recipe recipe,double running)
         {
-            double running = Running(building, scale), lowest = 1;
+            double lowest = 1;
             var fills = building["inFill"] as JArray;
             List<int> shortages = null;
             for (int i = 0; i < recipe.Inputs.Length; i++)
@@ -193,7 +196,11 @@ namespace Ledger.Simulation.Production
         public void UseInputs(JObject building, Recipe recipe, double scale, double factor)
         {
             if (!(factor > 0)) return;
-            double running = Running(building, scale);
+            Consume(building,recipe,Running(building,scale),factor);
+        }
+
+        void Consume(JObject building,Recipe recipe,double running,double factor)
+        {
             foreach (var input in recipe.Inputs)
             {
                 if (input.IsService || !(input.PerCapacity > 0)) continue;
@@ -211,14 +218,15 @@ namespace Ledger.Simulation.Production
             var r = plan.Methods[buildingIndex];
             double scale = r.Inputs.Length > 0 && sector >= 0 && (string)b["type"] == "construction"
                 ? ConstructionUse((int)b["state"]) : 1;
-            var (factor, shortages) = InputFactor(b, r, scale);
+            double running=r.Inputs.Length==0?0:Running(b,scale);
+            var (factor, shortages) = FactorForRun(b,r,running);
             if (r.Inputs.Length > 0)
             {
                 factors[buildingIndex] = factor;
-                if (!Stopped(buildingIndex)) UseInputs(b, r, scale, factor);
+                if (!Stopped(buildingIndex) && factor>0) Consume(b,r,running,factor);
             }
             bool shortage = factor < ShortFill;
-            b["acct"]["shortInputs"] = new JArray(shortages);
+            WeeklyAccount.ShortInputs(b["acct"],shortages);
             if ((bool?)b["short"] == shortage) return factor;
             b["short"] = shortage;
             if (reason == null) return factor;

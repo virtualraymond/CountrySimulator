@@ -206,6 +206,24 @@ namespace Ledger.Simulation
         const int Standard=12;
         readonly double[] amounts;
         readonly string[] order;
+        // The producer owns the array and never mutates it after posting.
+        // Replacing this reference leaves the published week's slots intact.
+        int[] shortages;
+        internal static void ShortInputs(JToken marker,int[] slots)
+        {
+            var row=marker.Annotation<WeeklyAccount>();
+            if(row==null){marker["shortInputs"]=new JArray(slots);return;}
+            row.shortages=slots;
+            ((JObject)marker).Remove("shortInputs");
+        }
+        internal static bool MissingInput(JToken marker,int index)
+        {
+            var slots=marker?.Annotation<WeeklyAccount>()?.shortages;
+            if(slots!=null)return Array.IndexOf(slots,index)>=0;
+            if(marker?["shortInputs"] is JArray list)
+                foreach(var value in list)if(Scalar.Integer(value)==index)return true;
+            return false;
+        }
         WeeklyAccount(JObject marker,bool plot)
         {
             amounts=new double[plot?Names.Length:Standard];
@@ -218,6 +236,7 @@ namespace Ledger.Simulation
         WeeklyAccount(WeeklyAccount source)
         {
             amounts=(double[])source.amounts.Clone();
+            shortages=source.shortages;
             order=source.order;
         }
 
@@ -244,6 +263,7 @@ namespace Ledger.Simulation
             if(retired!=null && !ReferenceEquals(row,retired) && ReferenceEquals(row.order,retired.order))
             {
                 Array.Copy(row.amounts,retired.amounts,row.amounts.Length);
+                retired.shortages=row.shortages;
                 return;
             }
             marker.RemoveAnnotations<WeeklyAccount>();
@@ -306,10 +326,12 @@ namespace Ledger.Simulation
             {
                 int i=Array.IndexOf(Names,field);
                 if((uint)i<(uint)row.amounts.Length)result[field]=row.amounts[i];
+                else if(field=="shortInputs" && row.shortages!=null)result[field]=new JArray(row.shortages);
                 else if(marker[field]!=null)result[field]=marker[field];
             }
             foreach(var pair in ((JObject)marker).Properties())
                 if(result[pair.Name]==null)result[pair.Name]=pair.Value;
+            if(row.shortages!=null && result["shortInputs"]==null)result["shortInputs"]=new JArray(row.shortages);
             return result;
         }
         internal static void Restore(JToken marker)
