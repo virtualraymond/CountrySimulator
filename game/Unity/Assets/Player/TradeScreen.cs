@@ -105,7 +105,7 @@ namespace Ledger.Player
             return field;
         }
 
-        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, Action<string,string> open = null, Action<string,string> navigate = null, Action<string,string> plan = null)
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, Action<string,string> open = null, Action<string,string> navigate = null, Action<string,string> plan = null, Func<VisualElement,string,string,string,int,Button> buildSeal = null)
         {
             root.Clear();
             var panel = root as ScrollView ?? new ScrollView();
@@ -715,6 +715,24 @@ namespace Ledger.Player
                 if(kind=="note")return;
                 string reason=(string)action["reason"];
                 var line=Row(parent);
+                if(kind=="state_build"&&buildSeal!=null)
+                {
+                    string type=(string)args["type"], state=(string)args["state"];
+                    string hint=label+"   ·   "+State(state);
+                    if((double?)action["cost"] is double cost)hint+=$"   ·   {Money(cost)}";
+                    if((int?)action["duration"] is int duration)hint+=$"   ·   {duration} weeks";
+                    var seal=buildSeal(line,type,state,hint,31);
+                    if(!active)seal.SetEnabled(false);
+                    CampaignScreen.ContextLink(seal,"type",type,state);
+                    Text(line,hint,12,true).style.marginLeft=4;
+                    if(reason!=null)
+                    {
+                        Text(line,reason=="locked"?"Research required":reason.Replace('_',' '),12).style.color=Deficit;
+                        if(reason=="locked"&&open!=null)ButtonFor(line,"Research",()=>open("research",null));
+                        ButtonFor(line,"Choose a state",()=>plan(type,null),plan!=null);
+                    }
+                    return;
+                }
                 if(kind=="override"&&args?["cancel"]!=null&&!canCancel)reason="Wait for pending orders to settle.";
                 if(reason!=null)
                 {
