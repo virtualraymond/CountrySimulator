@@ -404,9 +404,13 @@ namespace Ledger.Player
                     foreach(var item in (entry["trade"] as JArray??new JArray()).Where(t=>(string)t["side"]==side))
                     {
                         string id=(string)item["good"],title=Name("goods",item["good"]);
-                        var chip=BarBox(goods,0,27);
-                        GoodsPicture(chip,id,19);
-                        BarText(chip," "+title+"  ",13,Paper);
+                        var chip=BarBox(goods,0,24);
+                        chip.style.marginRight=4;chip.style.marginBottom=3;
+                        chip.style.paddingLeft=3;chip.style.paddingRight=5;
+                        chip.style.backgroundColor=(Color)new Color32(28,28,24,205);
+                        Edge(chip,new Color32(89,79,57,240),1,10);
+                        GoodsPicture(chip,id,18);
+                        BarText(chip,title,13,Paper).style.marginLeft=3;
                         BarAction(chip,"Open "+title,()=>Navigate("good",id));
                         ContextLink(chip,"good",id);
                     }

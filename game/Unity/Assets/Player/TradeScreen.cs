@@ -229,7 +229,7 @@ namespace Ledger.Player
                 Text(band,title,15,true).style.marginLeft=5;
             }
 
-            VisualElement Fold(VisualElement parent,string title,bool expanded=true,string tip=null,Action<Action> onReveal=null)
+            VisualElement Fold(VisualElement parent,string title,bool expanded=true,string tip=null,Action<Action> onReveal=null,string emblem=null)
             {
                 var section=new VisualElement();
                 section.style.flexShrink=0;
@@ -250,6 +250,14 @@ namespace Ledger.Player
                 button.style.whiteSpace=WhiteSpace.Normal;
                 button.style.minHeight=28;
                 button.style.height=StyleKeyword.Auto;
+                if(emblem!=null)
+                {
+                    var icon=CampaignScreen.Art(button,"ui-ic-"+emblem,18,18);
+                    icon.style.position=Position.Absolute;
+                    icon.style.left=6;icon.style.top=4;
+                    button.style.paddingLeft=29;
+                    button.style.unityFontStyleAndWeight=FontStyle.Bold;
+                }
                 onReveal?.Invoke(()=>{expanded=true;Paint();});
                 section.Add(content);
                 Paint();
@@ -276,7 +284,7 @@ namespace Ledger.Player
                 ButtonFor(totals,"Diplomacy",()=>open("diplomacy",null),open!=null);
                 void Section(string title,JArray list,string empty)
                 {
-                    var section=Fold(body,title+"    ·    "+list.Count);
+                    var section=Fold(body,title+"    ·    "+list.Count,emblem:list==wars?"barred-gate":list==risk?"warning":"scroll");
                     if(list.Count==0)Text(section,empty).style.marginBottom=12;
                     foreach(var x in list)
                     {
@@ -813,7 +821,7 @@ namespace Ledger.Player
             void BestMoves()
             {
                 var list=(JArray)data["moves"];
-                var moves=Fold(body,"Best moves this week   ·   "+list.Count,entry[0]!="expanded","Trade actions ranked by potential weekly profit.");
+                var moves=Fold(body,"Best moves this week   ·   "+list.Count,entry[0]!="expanded","Trade actions ranked by potential weekly profit.",emblem:"check");
                 if(list.Count==0)Text(moves,"No tariff, embargo or order of yours stops a profitable route this week. Unfold a good for freight and building moves.");
                 foreach(var move in list)
                 {
@@ -915,8 +923,17 @@ namespace Ledger.Player
             {
                 var stopped=(JArray)data["stopped"];
                 var c=data["counts"];
-                var groups=Fold(body,"Blocked trade   ·   "+stopped.Count,true,"Routes with the largest weekly price gaps, before costs.");
-                Text(groups,$"Freight {c["Freight"]}    Tariff {c["Tariff"]}    Blocked {c["Blocked"]}    No price gap {c["No price gap"]}",12);
+                var groups=Fold(body,"Blocked trade   ·   "+stopped.Count,true,"Routes with the largest weekly price gaps, before costs.",emblem:"barred-gate");
+                var reasons=Row(groups);
+                void Obstacle(string name,string symbol)
+                {
+                    var tally=Row(reasons);
+                    tally.style.marginRight=9;tally.style.marginBottom=0;
+                    CampaignScreen.Art(tally,"ui-ic-"+symbol,15,15).style.marginRight=3;
+                    Text(tally,name+" "+c[name],12);
+                }
+                Obstacle("Freight","wagon");Obstacle("Tariff","coin");
+                Obstacle("Blocked","barred-gate");Obstacle("No price gap","scales");
                 if(stopped.Count==0)Text(groups,"No route with a price gap is stopped by freight, tariffs or an order.");
                 foreach(var obstacle in stopped)
                 {
@@ -925,7 +942,7 @@ namespace Ledger.Player
                     var sub=Fold(groups,$"{Good(keys[i])}   ·   {report["status"]}   ·   Gap {Money((double)obstacle["gain"])}/wk",false);
                     QuoteReport(sub,report,i);
                 }
-                RailSavings(Fold(groups,"Where a railway would save most"));
+                RailSavings(Fold(groups,"Where a railway would save most",emblem:"rail"));
             }
 
             void Quotes()
@@ -938,7 +955,7 @@ namespace Ledger.Player
                 {
                     bool imp=dir=="imp";
                     var items=desk.Where(item=>(string)item["dir"]==dir).ToList();
-                    var side=Fold(body,(imp?"Short goods":"Surplus goods")+"    ·    "+items.Count);
+                    var side=Fold(body,(imp?"Short goods":"Surplus goods")+"    ·    "+items.Count,emblem:imp?"basket":"crate");
                     if(items.Count==0){Text(side,imp?"No good is short in your states.":"No good is in surplus in your states.");continue;}
                     var heading=Row(side);
                     Column(heading,"Good",170,true).tooltip="Unfold for up to six quotes";

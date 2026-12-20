@@ -24,6 +24,13 @@ namespace Ledger.Player
             string Signed(double value)=>Math.Floor(value+.5).ToString("+0;−0;±0");
             string Band(double value)=>value< -40?"Hostile":value< -10?"Cool":value<30?"Neutral":value<60?"Cordial":"Friendly";
             Color Tint(double value)=>value< -10?BarRed:value>=30?BarGreen:Paper;
+            Image Flag(VisualElement parent,string nation,int width,int height)
+            {
+                var flag=Art(parent,"fl-"+nation,width,height);
+                if(flag.image==null)flag.image=Painting("ui-ic-flag");
+                flag.tooltip=Name(nation);
+                return flag;
+            }
             Label Copy(VisualElement parent,string value,int size=13,bool accent=false)
             {
                 var text=Text(parent,value,Math.Min(size,15),accent);
@@ -174,8 +181,7 @@ namespace Ledger.Player
                         country.style.minHeight=28;
                         MarketSurface(country);
                         BarText(country,"›",15,BarGold).style.marginLeft=4;
-                        var flag=Art(country,"fl-"+id,26,18);
-                        if(flag.image==null)flag.image=Painting("ui-ic-flag",false);
+                        var flag=Flag(country,id,26,18);
                         flag.style.marginLeft=4;flag.style.marginRight=4;
                         var name=BarText(country,(string)c["name"],twoLines?12:13,Paper);
                         name.style.whiteSpace=WhiteSpace.Normal;name.style.width=165;
@@ -237,7 +243,7 @@ namespace Ledger.Player
                 var header=BarBox(body,420,0);
                 header.style.backgroundImage=Lacquer();
                 Act(header,"‹ Nations",Nations);
-                Art(header,"fl-"+id,38,26).style.marginRight=5;
+                Flag(header,id,38,26).style.marginRight=5;
                 ContextLink(header,"diplomacy",id);
                 var title=Copy(header,(string)c["name"],16,true);
                 title.style.width=269;
@@ -263,9 +269,9 @@ namespace Ledger.Player
                 Edge(sheet,rim);
                 var heading=BarBox(sheet,418,34);
                 heading.style.backgroundImage=Lacquer();heading.style.justifyContent=Justify.Center;
-                Art(heading,"fl-"+me,34,23);
+                Flag(heading,me,34,23);
                 BarText(heading,"Diplomatic actions",16,Paper).style.marginLeft=17;
-                Art(heading,"fl-"+id,34,23).style.marginLeft=17;
+                Flag(heading,id,34,23).style.marginLeft=17;
                 if(answer?["give"] is JObject)
                 {
                     double score=(double)answer["score"];
@@ -389,7 +395,7 @@ namespace Ledger.Player
                     double r=(double)c["ties"][(int)other["i"]];
                     var line=BarBox(body,420,0);
                     line.style.minHeight=27;line.style.borderBottomWidth=1;line.style.borderBottomColor=rim;
-                    Art(line,"fl-"+other["id"],23,16);
+                    Flag(line,(string)other["id"],23,16);
                     Copy(line,(string)other["name"]).style.width=271;
                     BarText(line,Band(r)+" "+Signed(r),12,Tint(r));
                     if((string)other["id"]!=me)ContextLink(line,"diplomacy",(string)other["id"]);
@@ -503,7 +509,7 @@ namespace Ledger.Player
                 var banner=BarBox(body,418,48);
                 banner.style.backgroundImage=Lacquer();
                 banner.style.justifyContent=Justify.Center;
-                Art(banner,"fl-"+me,42,28).style.marginRight=8;
+                Flag(banner,me,42,28).style.marginRight=8;
                 BarText(banner,"Trade League",18,Paper);
                 Art(banner,"ui-ic-crown",30,30).style.marginLeft=8;
                 Copy(body,"Once a second member joins, members trade tariff-free and share the leader’s external tariff. The leader’s trade centres handle 25% more.");
@@ -514,7 +520,7 @@ namespace Ledger.Player
                     bool leads = (bool)player["leads"];
                     var leader=BarBox(body,418,0);
                     leader.style.backgroundImage=Lacquer();leader.style.minHeight=46;
-                    Art(leader,"fl-"+bloc["leader"],42,28).style.marginLeft=7;
+                    Flag(leader,(string)bloc["leader"],42,28).style.marginLeft=7;
                     var identity=Copy(leader,$"  {Name((string)bloc["leader"])}   ·   {((bool)bloc["active"]?"Rank "+bloc["rank"]:"Inactive")}",15,true);
                     identity.style.width=350;
                     Copy(body,string.Join("   ·   ",bloc["members"].Values<string>().Select(Name)));
