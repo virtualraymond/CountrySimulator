@@ -24,6 +24,7 @@ namespace Ledger.RealEarth
             surface.RegisterCallback<WheelEvent>(Wheel);
             surface.RegisterCallback<PointerDownEvent>(Down);
             surface.RegisterCallback<PointerMoveEvent>(Move);
+            surface.RegisterCallback<PointerLeaveEvent>(Leave);
             surface.RegisterCallback<PointerUpEvent>(Up);
             surface.RegisterCallback<PointerCancelEvent>(Cancel);
             surface.RegisterCallback<PointerCaptureOutEvent>(Lost);
@@ -42,6 +43,7 @@ namespace Ledger.RealEarth
         void Wheel(WheelEvent e)
         {
             if (pointers.Count > 0 || e.target != surface) return;
+            camera.PointerMoved?.Invoke(At(e.localMousePosition));
             camera.Wheel(At(e.localMousePosition), -e.delta.y / 3);
             e.StopPropagation();
         }
@@ -67,9 +69,16 @@ namespace Ledger.RealEarth
             return (At((first + second) * .5f), Vector2.Distance(first, second));
         }
 
+        void Leave(PointerLeaveEvent e) => camera.PointerMoved?.Invoke(null);
         void Move(PointerMoveEvent e)
         {
-            if (!pointers.ContainsKey(e.pointerId)) return;
+            if (!pointers.ContainsKey(e.pointerId))
+            {
+                if(e.target==surface && e.pointerType==UnityEngine.UIElements.PointerType.mouse)
+                    camera.PointerMoved?.Invoke(At(e.localPosition));
+                return;
+            }
+            camera.PointerMoved?.Invoke(null);
             Vector2 next = e.localPosition;
             if (!dragged && (next - press).sqrMagnitude < 16) return;
             dragged = true;
@@ -103,6 +112,8 @@ namespace Ledger.RealEarth
             surface.UnregisterCallback<WheelEvent>(Wheel);
             surface.UnregisterCallback<PointerDownEvent>(Down);
             surface.UnregisterCallback<PointerMoveEvent>(Move);
+            surface.UnregisterCallback<PointerLeaveEvent>(Leave);
+            camera.PointerMoved?.Invoke(null);
             surface.UnregisterCallback<PointerUpEvent>(Up);
             surface.UnregisterCallback<PointerCancelEvent>(Cancel);
             surface.UnregisterCallback<PointerCaptureOutEvent>(Lost);

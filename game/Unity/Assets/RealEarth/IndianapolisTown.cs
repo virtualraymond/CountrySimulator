@@ -318,6 +318,43 @@ namespace Ledger.RealEarth
                     j);
               }
             }
+            // Continue the existing woodland into uneven groves beyond the
+            // street plan. Coordinates here are metres relative to the square.
+            static double Parcel(int x,int y)
+            {
+                unchecked
+                {
+                    uint h=(uint)x*1597334677u+(uint)y*3812015801u;
+                    h=(h^(h>>16))*2246822519u;
+                    return (h^(h>>13))/4294967296.0;
+                }
+            }
+            static double Noise(double x,double y)
+            {
+                int u=(int)Floor(x),v=(int)Floor(y);
+                double a=x-u,b=y-v;
+                a=a*a*(3-2*a); b=b*b*(3-2*b);
+                return ((1-a)*Parcel(u,v)+a*Parcel(u+1,v))*(1-b)
+                    + ((1-a)*Parcel(u,v+1)+a*Parcel(u+1,v+1))*b;
+            }
+            static double Bend(double distance,double drift)
+            {
+                double t=Min(120,Max(0,distance)),s=Min(1,Max(0,(distance-120)/240));
+                return .16*t*Sin(t*.038)+drift*s*s*(3-2*s);
+            }
+            var more=RandomStream(83965);
+            for(int i=0;i<54000;i++)
+            {
+                double x=more()*1810-905,z=more()*1810-905;
+                double radius=Distance(x,z);
+                if(radius<155 || radius>960 || Abs(z-Bend(Abs(x)-100,33))<6 ||
+                   Abs(x-Bend(Abs(z)-80,-26))<6)continue;
+                double density=.55*Noise(x/92,z/92)+.32*Noise(x/266+8,z/266+8)+.13*Noise(x/24,z/24);
+                if(density<.49+.12*more() || more()>(960-radius)/280)continue;
+                double r=.42+.74*more();
+                var tree=lot(x/10,z/10);
+                tree(5,0,.02,.12*r,r,1.16*r,r,leaves[i%6],i*.61);
+            }
             var forest = RandomStream(4937);
             for (int i = 0; i < 90; i++) {
               var angle = forest() * PI * 2;

@@ -59,6 +59,23 @@ For the editor screenshot check set LEDGER_MAP to the absolute data/earth1836 fo
 
 Near Indianapolis the renderer reads the approved indy.glb and the two original PNG sheets using the EarthBlock shader. The packed mesh reader checks the approved file digest before decoding. Review any replacement geometry and its export layout before updating that digest. EarthTerrain.Street is the block’s centre in geographic coordinates. Focus slightly north of the street to frame the rooftops. The surrounding procedural Indianapolis square, chapel, houses and woodland share the same street transform. IndianapolisTown batches the layout in three meshes and uses the opening population to choose the number of lots. The preview does not respond to later migration. The editor check also renders the town, square and street and runs the projection test. Set LEDGER_4K to 1 for 3840 by 2160 output. Setting LEDGER_CAPTURE to 1 writes a twelve-second sequence to the capture subfolder at 60 simulation steps per second. This is a fixed-step camera flight without campaign UI. Use live presentation measurements for frame rates.
 
+### Optional elevation package
+
+Use Python 3.11+ with NumPy and Pillow. From game, run the following commands with a source cache and a separate empty output directory under thread scratch. For a smaller test add --indiana to fetch and build. Only the world package can be installed.
+
+```powershell
+python Unity/EarthChecks/elevation.py fetch SOURCE
+python Unity/EarthChecks/elevation.py build SOURCE --output PACKAGE
+python Unity/EarthChecks/elevation.py verify PACKAGE
+python Unity/EarthChecks/elevation.py install PACKAGE
+```
+
+The downloader reuses validated GeoTIFFs from [NOAA ETOPO 2022](https://doi.org/10.25921/fd45-gt74), 15 arc-second ice surface, CC0-1.0. The compiler needs about 15 GB of additional temporary working space for global.f32. Keep it out of the installation. Each compressed row contains a little-endian uint32 offset directory followed by individual raw DEFLATE streams. Each tile stores 257 by 257 signed 16-bit metre elevations plus a four-sample gutter on all sides. Tile rows increase southward from 85 degrees north. Two root tiles span the world. All levels use the same absolute sample locations on shared edges. Verification checks every tile, gutter, horizontal wrap and file hash before installation under %LOCALAPPDATA%/Ledger of Nations/Graphics/Earth/etopo2022-v1. The package is separate from game tables.
+
+For close views RegionMap clips state and lake rings to quarter-degree cells. The terrain shader evaluates polygon coverage and samples across shore pixels. The compact atlas retains a raster index. Pointer hover uses the same camera projection as selection, with separate colors for hover and selection. Camera pitch uses continuous slopes between zoom levels. The Indiana fields, groves and paths are illustrative and use the existing material sheets. They do not encode surveyed farm or road locations. The editor check includes the southern Lake Michigan shore and highlights Indiana during the flight. Incomplete height sheets fall back to relief.png.
+
+The atlas and physical surface crossfade independently of zoom. A wheel notch at 5.66× moves to 6.17× and back. The transition lasts about 133 ms into terrain or 67 ms into the atlas and can reverse before completion. EarthCamera.Advance updates the material even when the camera has finished moving. Set LEDGER_CAPTURE and LEDGER_WHEEL to 1 for a five-second replay of single wheel steps.
+
 Use EarthCamera only on the Real Earth map. Bind EarthInput to the unobstructed map hit area and dispose it on exit. Call Advance with unscaled seconds, then EarthView.Apply and position geometry via EarthView.Local. Geography stores east and negative latitude. The adapter maps north to Unity's positive Z and uses the camera as local origin. The camera accepts a height sampler in degrees. The browser still uses orthographic projection, so the replay tests navigation invariants across engines.
 
 The local WebGL module is a minified ESM bundle of Three.js 0.187.0 under the accompanying MIT license. To rebuild, export the identifiers used by earth-scene.js from three, re-export GLTFLoader from three/addons/loaders/GLTFLoader.js, and bundle that entry with esbuild 0.28.2 using `--bundle --format=esm --minify --outfile=ui/map/earth-engine.js`.
