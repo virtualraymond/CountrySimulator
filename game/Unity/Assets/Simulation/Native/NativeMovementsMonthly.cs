@@ -58,6 +58,13 @@ namespace Ledger.Simulation
         static double Sol(NativeWorld w,int g)=>Math.Max(0,Math.Min(99,
             At(w,w.State["households"]["wl"],g)+At(w,w.State["health"]?["solAdd"],g)));
 
+        static bool Relevant(NativeWorld w,int n,int g)
+        {
+            var p=w.State["politics"]; int k=n*8+g;
+            return ((int)At(w,p["cabinet"],n)&(1<<g))!=0 || At(w,p["ruling"],n,-1)==g ||
+                At(w,p["party"],k,-1)>=0 || At(w,p["clout"],k)>=(At(w,p["rank"],k)!=0?.04:.05);
+        }
+
         public static void Run(NativeWorld w,JArray reasons,JObject scratch)
         {
             var p=w.State["politics"];
@@ -80,7 +87,7 @@ namespace Ledger.Simulation
                     stances.Add(new JArray(laws[i].Select(id=>(int?)type["stances"]?[LawGroups[i]]?[((string)id).Substring(LawGroups[i].Length+1)]??0)));
                 type["stances"]=stances;
             }
-            var techs=rows.Descendants().OfType<JProperty>().Where(x=>x.Name=="tech").Select(x=>(string)x.Value).Distinct().ToArray();
+            var techs=rows.Descendants().OfType<JProperty>().Where(x=>x.Name=="tech" && x.Value.Type==JTokenType.String).Select(x=>(string)x.Value).Distinct().ToArray();
             var nations=new JArray();
             for(int n=0;n<(int)w.State["dims"]["nNations"];n++)
             {
@@ -92,12 +99,6 @@ namespace Ledger.Simulation
                     double hs=0;
                     for(int i=0;i<np;i++) hs+=heads[s*np+i];
                     h+=hs;u+=hs*At(w,p["unrest"],s);
-                }
-                bool Relevant(int g)
-                {
-                    int k=n*8+g;
-                    return ((int)At(w,p["cabinet"],n)&(1<<g))!=0 || At(w,p["ruling"],n,-1)==g ||
-                        At(w,p["party"],k,-1)>=0 || At(w,p["clout"],k)>=(At(w,p["rank"],k)!=0?.04:.05);
                 }
                 bool Known(string id)
                 {
@@ -128,14 +129,14 @@ namespace Ledger.Simulation
                         new JArray(camp["lg"],camp["target"],camp["lg"]+":"+camp["target"]+":"+camp["start"]):null,
                     ["previous"]=m["campSeen"][n],["capacity"]=Capacity(w,n),["press"]=Press(w,n),["governance"]=Governance(w,n),
                     ["franchise"]=Law(w,n,13),["security"]=Security(w,n),["loyal"]=points>=90?1.33:points>=75?1.25:1,
-                    ["radical"]=radical,["unrest"]=h>0?u/h:0,["relevant"]=new JArray(Groups.Where((_,i)=>Relevant(i))),
+                    ["radical"]=radical,["unrest"]=h>0?u/h:0,["relevant"]=new JArray(Groups.Where((_,i)=>Relevant(w,n,i))),
                     ["known"]=new JArray(techs.Where(Known)),["ig"]=ig,["list"]=list});
             }
             var cols=new JArray();
             foreach(var x in new[]{pin["heads"],p["rad"],p["loy"],pin["lit"],pin["expected"],pin["city"],pin["jobless"]})
                 cols.Add(Encode(Numbers(w,x)));
             cols.Add(Encode(Enumerable.Range(0,heads.Length).Select(g=>Sol(w,g))));
-            foreach(var x in new[]{scratch["politicsWSPG"],p["movementAcc"]}) cols.Add(x==null?null:Encode(Numbers(w,x)));
+            foreach(var x in new[]{scratch["politicsWSPG"],p["movementAcc"]}) cols.Add(x==null?JValue.CreateNull():new JValue(Encode(Numbers(w,x))));
             var kernel=new PoliticalMovements();
             var r=kernel.Run(new JObject {["nations"]=nations,["professions"]=new JArray(professions.Select(Profession)),
                 ["cottager"]=Array.IndexOf(professions,"cottagers"),["week"]=week,["months"]=months,

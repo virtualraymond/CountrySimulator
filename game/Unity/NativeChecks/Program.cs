@@ -10,7 +10,7 @@ internal static class Program
     static void Main(string[] args)
     {
         string FileAt(string name) => Path.Combine(args[0], name + ".json");
-        var tables = GameTables.ReadJson(File.ReadAllText(args[1]));
+        var tables = NativeData.Load(args[1],args[2]);
         NativeWorld Load(string name) => new NativeWorld(new SaveEnvelope(File.ReadAllText(FileAt(name))), tables);
         var world = Load("opening");
         void Capture(string name) => File.WriteAllText(FileAt(name), world.Capture().Serialize());
@@ -19,6 +19,13 @@ internal static class Program
         while (Console.ReadLine() is string line)
         {
             var options = GameTables.ReadJson(line);
+            if (options["overview"] is JToken nation)
+            {
+                var view = CampaignOverview.Read(world, (int)nation, "", args[2] == "earth1836");
+                File.WriteAllText(FileAt("overview"), view.ToString(Formatting.None));
+                Console.WriteLine("overview");
+                continue;
+            }
             if (options["roundtrip"] is JArray names)
             {
                 foreach (string name in names)

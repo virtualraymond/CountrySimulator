@@ -82,7 +82,7 @@ namespace Ledger.Simulation
             {
                 var because=new JArray();
                 foreach(var a in factors) because.Add(new JObject{["factor"]=a.name,["value"]=a.value});
-                var r=new JObject{["kind"]="budget",["actor"]=new JObject{["type"]="nation",["id"]=tables["nations"][n]["id"]},
+                var r=new JObject{["week"]=week,["kind"]="budget",["actor"]=new JObject{["type"]="nation",["id"]=tables["nations"][n]["id"]},
                     ["act"]=act,["amount"]=amount,["because"]=because};
                 reasons.Add(r);
                 return r;

@@ -12,6 +12,7 @@ import {createInterface} from 'node:readline';
 import {parseArgs} from 'node:util';
 import {gunzipSync} from 'node:zlib';
 import {runWeekDays} from '../../core/tick.js';
+import {earthActivity} from '../../worker/snapshot.js';
 import {createLedger} from '../../core/ledger.js';
 import {PHASE2_CHECKS} from '../../core/trade/checks.js';
 import {PHASE3_CHECKS} from '../../core/finance/checks.js';
@@ -46,7 +47,7 @@ mkdirSync(parent, {recursive:true});
 const dir = mkdtempSync(join(parent, 'native-'));
 const file = name => join(dir, name + '.json');
 writeFileSync(file('opening'), JSON.stringify(opening));
-const child = spawn('dotnet', [join(import.meta.dirname,'bin/Release/net8.0/NativeChecks.dll'), dir, data],
+const child = spawn('dotnet', [join(import.meta.dirname,'bin/Release/net8.0/NativeChecks.dll'), dir, resolve(content), map],
   {stdio:['pipe','pipe','inherit']});
 const exit = once(child,'close');
 const lines = createInterface({input:child.stdout})[Symbol.asyncIterator]();
@@ -57,6 +58,20 @@ try {
   console.log(label + ' matched complete native opening round trip');
   if (!args.roundtrip || args.weeks) {
     let {sim} = openEnvelope(opening, {tables,tablesHash});
+    const w = sim.world, n = tables.nations.index.get(nation);
+    const owned = tables.states.rows.map((_,i)=>i).filter(i=>w.states.nation[i]===n);
+    child.stdin.write(JSON.stringify({overview:n})+'\n');
+    assert.equal((await lines.next()).value,'overview');
+    const expectedView = {nation,week:w.week,states:owned.map(i=>tables.states.rows[i].id),
+      population:owned.map(i=>w.households.pop[i]),treasury:w.nations.treasury[n],
+      debt:w.nations.debt?.[n]??0,econ:w.nations.econ[n],result:'',alerts:[]};
+    if(map==='earth1836'){
+      const {landscape,atlasRails,atlasPorts}=earthActivity(w);
+      const encode=v=>Buffer.from(Float32Array.from(v).buffer).toString('base64');
+      expectedView.earth={version:2,landscape:encode(landscape),rails:encode(atlasRails),ports:encode(atlasPorts)};
+    }
+    compare(json(file('overview')),expectedView,label+' overview');
+    console.log(label+' matched native campaign overview');
     const snapshot = () => JSON.parse(JSON.stringify(makeEnvelope(sim, {gameVersion,nation})));
     for (let i=0; i<weeks; i++) {
       const orders = schedule[i] ?? [];
