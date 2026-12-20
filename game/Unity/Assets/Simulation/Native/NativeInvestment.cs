@@ -77,7 +77,7 @@ namespace Ledger.Simulation
             return Meets(5,.75)?7:Meets(2.5,.5)?6:Meets(.6,.15)?4:2;
         }
 
-        sealed class Proposal
+        struct Proposal
         {
             public Bid Candidate;
             public JObject Switch;
@@ -88,6 +88,27 @@ namespace Ledger.Simulation
                 Score=(Candidate.Priority??Return)*Variation;
             }
         }
+        // Repricing can change only some scores. Keep equal bids in their
+        // previous order and skip runs that are still sorted after funding.
+        static bool BeforeOrEqual(in Proposal a,in Proposal b)
+        {
+            int rank=a.Score.CompareTo(b.Score);
+            return rank>0 || (rank==0 && a.Return.CompareTo(b.Return)>=0);
+        }
+
+        static void RankBids(Proposal[] bids,Proposal[] work,int start,int end)
+        {
+            if(end-start<2)return;
+            int middle=start+((end-start)>>1);
+            RankBids(bids,work,start,middle);
+            RankBids(bids,work,middle,end);
+            if(BeforeOrEqual(bids[middle-1],bids[middle]))return;
+            Array.Copy(bids,start,work,start,middle-start);
+            int left=start,right=middle;
+            for(int i=start;left<middle;i++)
+                bids[i]=right==end || BeforeOrEqual(work[left],bids[right]) ? work[left++] : bids[right++];
+        }
+
         static JObject Factor(string key,JToken value)=>new JObject { ["factor"]=key, ["value"]=value };
         static JObject Reason(NativeWorld w,int n,Bid c,string act)=>new JObject
         {
@@ -177,26 +198,23 @@ namespace Ledger.Simulation
                     if(!map.TryGetValue(key,out double v)) map[key]=v=rng.Range(1-width,1+width);
                     return v;
                 }
-                var queue=new List<Proposal>();
+                var queue=new Proposal[candidates.Count+switches.Count];
+                int tail=0;
                 foreach(var c in candidates)
                 {
                     var p=new Proposal { Candidate=c, Variation=c.Priority.HasValue ?
                         Draw(types,c.Type,.20)*Draw(states,c.State,.0075) : 1 };
-                    p.Value(); queue.Add(p);
+                    p.Value(); queue[tail++]=p;
                 }
-                foreach(JObject change in switches) queue.Add(new Proposal { Switch=change, Score=double.PositiveInfinity, Return=Scalar.Real(change["ret"]) });
+                foreach(JObject change in switches) queue[tail++]=new Proposal { Switch=change, Score=double.PositiveInfinity, Return=Scalar.Real(change["ret"]) };
                 int head=0;
-                void Sort()
-                {
-                    queue=queue.Skip(head).OrderByDescending(p=>p.Score).ThenByDescending(p=>p.Return).ToList();
-                    head=0;
-                }
-                Sort();
+                var work=new Proposal[tail];
+                RankBids(queue,work,0,tail);
                 var limits=new Dictionary<int,JObject>();
                 var peasants=new Dictionary<int,double>();
                 var promised=new Dictionary<(int,int),double>();
                 Bid blocked=null; string problem=null;
-                while(head<queue.Count)
+                while(head<tail)
                 {
                     var it=queue[head++];
                     if(it.Switch!=null) { string outcome=FundSwitch(w,reasons,scratch,n,it.Switch,conf); revision++; audit?.Switch(it.Switch,outcome); continue; }
@@ -257,11 +275,12 @@ namespace Ledger.Simulation
                     reasons.Add(item);
                     audit?.Record(c,quote,it.Variation,it.Score,"highest_priority",true);
                     if(counts) lim["open"]=Scalar.Integer(lim["open"])+1;
+                    bool changed=false;
                     var update=c.Revision;
                     if(update?.Book!=null)
                     {
                         update.Book.Add(s,c.Type,size);
-                        for(int i=head;i<queue.Count;i++)
+                        for(int i=head;i<tail;i++)
                         {
                             var p=queue[i]; var next=p.Candidate;
                             var rev=next?.Revision;
@@ -273,10 +292,13 @@ namespace Ledger.Simulation
                                 if(entry.Goods?.Length>0 && !entry.Prior.HasValue && p.Return!=next.Return)entry.Prior=p.Return;
                             }
                             else audit?.Changed(next.Report,p.Return);
+                            double oldScore=p.Score,oldReturn=p.Return;
                             p.Value();
+                            queue[i]=p;
+                            changed|=p.Score!=oldScore || p.Return!=oldReturn;
                         }
                     }
-                    Sort();
+                    if(changed) RankBids(queue,work,head,tail);
                     if(size<planned)
                     {
                         item=Reason(w,n,c,"shrink"); item["amount"]=size; item["because"]=new JArray(Factor("owners_cash",equity));

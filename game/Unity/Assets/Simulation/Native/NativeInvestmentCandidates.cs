@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         // The same numeric bid feeds the inspector and the actual funding decision.
         internal sealed class Bid
         {
-            public int State;
+            public int State,ScanOrder;
             public string Type;
             public int? Host,Leg,End;
             public PrivateQuotes.Project Project;
@@ -24,10 +24,27 @@ namespace Ledger.Simulation
             internal NativeInvestmentAudit.Entry Display;
         }
 
+        // A recipe depends on goods and services in one combined index space.
+        // Keep higher ids distinct even when an extension exceeds two words.
+        internal struct Dependencies
+        {
+            ulong first,second;
+            HashSet<int> extra;
+            public void Add(int id)
+            {
+                if((uint)id<64) first|=1UL<<id;
+                else if((uint)id<128) second|=1UL<<(id-64);
+                else (extra??=new HashSet<int>()).Add(id);
+            }
+            public bool Overlaps(in Dependencies other) =>
+                (first&other.first)!=0 || (second&other.second)!=0 ||
+                (extra!=null && other.extra!=null && extra.Overlaps(other.extra));
+        }
+
         internal sealed class Revision
         {
             public ForecastBook Book;
-            public HashSet<int> Keys;
+            public Dependencies Keys;
             public Action<JObject> Update;
             public Func<JObject> Detail;
         }
@@ -175,11 +192,11 @@ namespace Ledger.Simulation
             PriceScan priceScan=null;
             if(x["legs"] is JObject)
                 priceScan=buildingsIndex?.Planning==true ? (buildingsIndex.Prices??=new PriceScan(w)) : new PriceScan(w);
-            var revisionKeys=new Dictionary<Recipe,HashSet<int>>();
-            HashSet<int> Keys(Recipe recipe)
+            var revisionKeys=new Dictionary<Recipe,Dependencies>();
+            Dependencies Keys(Recipe recipe)
             {
                 if(revisionKeys.TryGetValue(recipe,out var keys)) return keys;
-                keys=new HashSet<int>();
+                keys=new Dependencies();
                 void Add(Recipe.Flow[] flows)
                 {
                     foreach(var a in flows) keys.Add(a.IsService ? ng+a.Index : a.Index);
@@ -301,7 +318,7 @@ namespace Ledger.Simulation
                     double Return(double exp)=>exp/(cost*(1+need*duration));
                     var staff=demand.Staff(s,r);
                     var employment=demand.Employ(s,j);
-                    var bid=new Bid {
+                    var bid=new Bid { ScanOrder=output.Count,
                         Display=audit?.Deferred==true?new NativeInvestmentAudit.Entry():null,
                         State=s,Type=type,Signal=signal,Host=host==n ? null : host,Staff=staff,Fresh=fresh,Buys=buys,Makes=makes,
                         Trend=ringed?trend[j]:0,Hurdle=need,
@@ -443,7 +460,12 @@ namespace Ledger.Simulation
                     output.Add(bid);
                 }
             }
-            return output.OrderByDescending(b=>b.Return).ToList();
+            // Preserve scan order on equal returns. Random variations are drawn in this order.
+            output.Sort((a,b)=>{
+                int rank=b.Return.CompareTo(a.Return);
+                return rank==0 ? a.ScanOrder.CompareTo(b.ScanOrder) : rank;
+            });
+            return output;
         }
     }
 }
