@@ -11,6 +11,19 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen : MonoBehaviour
     {
+        // The controller is compiled across partial files. Bind its CLR type
+        // directly because a serialized MonoScript may resolve to no class.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void AttachCampaign()
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (scene.path != "Assets/Ledger.unity") return;
+            var root = Array.Find(scene.GetRootGameObjects(), obj => obj.name == "Campaign");
+            if (!root || !root.GetComponent<UIDocument>())
+                throw new InvalidOperationException("Missing campaign document");
+            if (!root.GetComponent<CampaignScreen>()) root.AddComponent<CampaignScreen>();
+        }
+
         VisualElement page;
         JObject labels;
         JArray maps;

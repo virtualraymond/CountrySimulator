@@ -240,6 +240,8 @@ namespace Ledger.Player
             Go(visits.Pop());
         }
 
+        partial void MapShortcut(VisualElement root);
+
         void Desk()
         {
             Pause();
@@ -400,6 +402,7 @@ namespace Ledger.Player
             }
             else if(route=="desk" || route=="markets" || root.Children().Last().style.width.value.value==440)
                 Dock(root);
+            if (route == "desk") MapShortcut(root);
             StatusBar(root);
             feedback=Inscription(root,"",13,true);
             feedback.style.position=Position.Absolute;
