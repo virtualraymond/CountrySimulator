@@ -2,7 +2,7 @@
 // price functions without rerunning the investor forecast for every building.
 import { worksQueue } from '../worker/works-queue.js';
 import { buildPlan } from '../worker/build-plan.js';
-import { check, orderRoom } from '../core/fiscal/statebuild.js';
+import { check, orderRoom, isInfra } from '../core/fiscal/statebuild.js';
 import { projectCost, projectRate, buildWeeks, crewPerUnit, matPerUnit } from '../core/finance/investment.js';
 import { RAIL_TYPE, linesOn, bestLegAt } from '../core/trade/rail.js';
 import { legGraph } from '../core/trade/legs.js';
@@ -72,6 +72,19 @@ export function construction(sim, n, returns = false) {
       builtByType[b.type] = (builtByType[b.type] ?? 0) + ((b.plot ? b.built : b.levels) ?? 0);
   }
   const heads = w.households?.heads, professions = tables.professions?.rows.length ?? 0;
+  const later = {}, sold = [], missing = {};
+  const count = tables.techs?.rows.length ?? 0;
+  const unknown = id => count && w.nations.tech && w.nations.tech[n * count + tables.techs.index.get(id)] !== 1;
+  for (const b of types) {
+    missing[b.id] = (b.unlockTechs ?? []).filter(unknown);
+    if (w.nations.econ?.[n] === 1 && !isInfra(tables, b.id)) sold.push(b.id);
+  }
+  for (const method of tables.methods?.rows ?? []) {
+    for (const id of method.needs ?? []) if (unknown(id)) {
+      const ids = later[method.building] ??= [];
+      if (!ids.includes(id)) ids.push(id);
+    }
+  }
   const states = [];
   for (let s = 0; s < w.dims.nStates; s++) {
     if (w.states.nation[s] !== n) continue;
@@ -97,5 +110,5 @@ export function construction(sim, n, returns = false) {
       ? heads.slice(s * professions, (s + 1) * professions).reduce((a, b) => a + (b || 0), 0) : null;
     states.push({ state, choices, population, gdp: output[s] * 52 });
   }
-  return { states, builtByType, cap, budgetRoom, forced, ...q };
+  return { states, later, sold, missing, builtByType, cap, budgetRoom, forced, ...q };
 }

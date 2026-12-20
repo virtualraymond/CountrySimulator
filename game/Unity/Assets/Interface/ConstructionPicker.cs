@@ -242,6 +242,7 @@ namespace Ledger.Player
             string Group(string id)=>((string)Building(id)?["group"] ?? "Other").Split(':',',','(')[0].Split(new[]{" and "},StringSplitOptions.None)[0].Trim();
             string State(string id)=>(string)setup.Tables.Find("states",id)?["name"] ?? id;
             string Icon(string id)=>BuildingPaintingKey(id);
+            string Tech(string id)=>(string)setup.Tables.Find("techs",id)?["name"]??id;
             string selected=(string)view["pickedType"];
             if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="planner-grain")selected="farm";
             bool overview=!types.Contains(selected);
@@ -546,20 +547,29 @@ namespace Ledger.Player
                     stateLink.style.overflow=Overflow.Hidden;
                     stateLink.style.textOverflow=TextOverflow.Ellipsis;
                     stateLink.style.backgroundImage=Lacquer(true);
+                    stateLink.tooltip=place;
                     var deposits=setup.Tables.Find("states",r.id)?["deposits"] as JArray;
                     if(deposits!=null)
                     {
-                        var knownGoods=deposits.Where(d=>(double?)d["known"]>0).Take(2).ToArray();
+                        var knownGoods=deposits.Where(d=>(double?)d["known"]>0).Take(4).ToArray();
                         if(knownGoods.Length>0)
                         {
                             var resources=new VisualElement{pickingMode=PickingMode.Ignore};
                             resources.style.position=Position.Absolute;
                             resources.style.right=1;
-                            resources.style.top=3;
+                            resources.style.top=2;
                             resources.style.flexDirection=FlexDirection.Row;
                             stateLink.Add(resources);
-                            stateLink.style.paddingRight=knownGoods.Length*14+2;
-                            foreach(var d in knownGoods)Art(resources,"g-"+d["good"],14,16);
+                            resources.style.width=28;
+                            resources.style.flexWrap=Wrap.Wrap;
+                            stateLink.style.paddingRight=30;
+                            if(knownGoods.Length>2)stateLink.style.height=33;
+                            foreach(var d in knownGoods)
+                            {
+                                Art(resources,"g-"+d["good"],14,14);
+                                string gid=(string)d["good"];
+                                stateLink.tooltip+=$"\n{(string)setup.Tables.Find("goods",gid)?["name"]??gid} · {d["known"]} levels known";
+                            }
                         }
                     }
 
@@ -602,6 +612,13 @@ namespace Ledger.Player
                         if(e.target is Button)return;
                         if(details.childCount==0)
                         {
+                            Text(details,place,14,true);
+                            if((double?)r.inv?["staffPerUnit"] is double need && need>0 && r.workers.HasValue)
+                            {
+                                double peasants=(double?)r.inv["staffPool"]??0;
+                                Text(details,$"One level needs {need*1000:N0} {r.inv["staffProf"]??"workers"}. Up to {r.workers*1000:N0} local workers can fill those jobs."+
+                                    (peasants>0?$" Includes {peasants*1000:N0} peasants who can switch jobs. Wages and land laws affect how quickly they join.":""),13);
+                            }
                             if(r.cost.HasValue)Text(details,$"{r.size:0.##} levels · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per level",13,true);
                             if((string)r.quote["end"] is string end)Text(details,"Rail to "+State(end),13);
                             if((string)r.inv?["hold"] is string hold)Text(details,"Private investors · "+hold.Replace('_',' '),13);
@@ -637,6 +654,24 @@ namespace Ledger.Player
                 }
                 all.text=$"(Build All) Queue {(levels==0?"Max":levels.ToString())} in {orders.Count} valid states";
                 all.SetEnabled(orders.Count>0);
+                Text(list,"+ queues government construction, paid from the construction budget. Click a row for materials, funding and staffing.",13);
+                if(forecast?["investors"] is JObject investors)
+                {
+                    string[] locked=plan["missing"]?[selected]?.Values<string>().ToArray()??Array.Empty<string>();
+                    var candidates=forecasts.Values.Where(x=>(bool?)x["candidate"]==true).ToList();
+                    var go=candidates.Where(x=>(string)x["hold"]==null).ToList();
+                    var hold=candidates.GroupBy(x=>(string)x["hold"]).OrderByDescending(g=>g.Count()).FirstOrDefault()?.Key;
+                    string info=(bool?)investors["fixed"]==true?"Every state has one":
+                        (bool?)investors["public"]==true?"Only the government builds this":
+                        locked.Length>0?"Locked · research "+string.Join(", ",locked.Select(Tech)):
+                        go.Count>0?"Investors will build in "+(go.Count==1?State((string)go[0]["state"]):go.Count+" states"):
+                        hold==null?"No investor figures yet":"Investors won’t build · "+hold.Replace('_',' ');
+                    var verdict=Text(list,info,13,true);
+                    verdict.style.backgroundImage=Lacquer(true);
+                    verdict.style.paddingLeft=6;
+                    verdict.tooltip=string.Join("\n",candidates.Select(x=>State((string)x["state"])+" · "+((string)x["hold"]??"eligible").Replace('_',' ')));
+                    foreach(string id in locked)ButtonAt(list,Tech(id),()=>Open("research",id));
+                }
                 if(forecast?["subsidy"] is JObject sb && (bool?)(forecast["investors"] as JObject)?["public"]!=true)
                 {
                     string type=selected;
@@ -658,6 +693,23 @@ namespace Ledger.Player
                     toggle.SetEnabled(!pendingSubsidies.Contains(type)&&!session.Ended&&unavailable==null);
                     if((double?)sb["weekly"]>=.5)Text(subsidy,$"£{(double)sb["weekly"]:N1} losses /wk · {sb["eligible"]} sites",12);
                 }
+                if(plan["sold"]?.Values<string>().Contains(selected)==true)
+                {
+                    Text(list,"Laissez-faire · Private owners buy one state-owned building each month at build cost, most profitable first. Change the Economic System law to keep it.",13,true);
+                    ButtonAt(list,"Economic System",()=>Open("laws"));
+                }
+                if(plan["later"]?[selected] is JArray later && later.Count>0)
+                {
+                    Text(list,"Better production methods to come",13);
+                    var linksToTech=Row(list);
+                    foreach(string id in later.Values<string>().Take(3))ButtonAt(linksToTech,Tech(id),()=>Open("research",id));
+                    if(later.Count>3)Text(linksToTech,"+"+(later.Count-3),13);
+                }
+                var queueStatus=Row(list);
+                int under=predicted.Values.Sum(x=>(x["projects"] as JArray)?.Count??0);
+                Text(queueStatus,$"{under} under way · {(forecast?["queue"] as JArray)?.Count??0} waiting",13);
+                ButtonAt(queueStatus,"Open queue",()=>Open("construction"));
+                ButtonAt(queueStatus,"Construction budget",()=>Open("budget"));
                 if(orders.Count==0)Text(list,availableOnly?"No eligible states. Clear the filter to see why.":"No states can build this type now.",13);
             }
             filter.clicked+=()=>{availableOnly=!availableOnly;PaintRows();};
