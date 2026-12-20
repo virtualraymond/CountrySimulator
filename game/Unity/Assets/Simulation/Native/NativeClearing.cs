@@ -200,15 +200,18 @@ namespace Ledger.Simulation
                     if (defaultBases) grid.Base[i] = basis;
                     if (caps.Count==0 || !caps.TryGetValue((s,g),out double cap)) cap=double.PositiveInfinity;
                     int owner=owners[s], slot=(uint)owner<(uint)laws.Length ? owner : laws.Length;
-                    if(stamps[slot]!=o+1)
+                    if(book.BuyCount>0 && stamps[slot]!=o+1)
                     {
                         policies[slot]=Policy(w,reasons,scratch,book);
                         stamps[slot]=o+1;
                     }
                     book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);
                     if(player>=0 && owners[s]==player)NativeOrderTally.Observe(w, scratch, book);
-                    SettleBook(w, reasons, scratch, book, book.Price, c);
-                    RecordSales(w, book, c.Goods.Id[g]);
+                    if(book.SellCount!=0)
+                    {
+                        if(book.BuyCount!=0)SettleBook(w, reasons, scratch, book, book.Price, c);
+                        RecordSales(w, book, c.Goods.Id[g]);
+                    }
                     grid.RecordMarket(book, seed);
                     grid.UpdatePrice(book, curve.Cover);
                 }

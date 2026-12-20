@@ -79,6 +79,20 @@ namespace Ledger.Simulation.Markets
         public void RecordMarket(OrderBook book, Func<int, double> routeSeed = null, double[] useOrSeed = null)
         {
             int i = single ? 0 : book.State * width + book.Item;
+            // A seller-only book still updates supply and normal output. Keep
+            // the first call on the normal path to bind legacy columns in order.
+            if(book.BuyCount==0 && colHhFill!=null)
+            {
+                Smooth(colExportAvg,i,0);
+                Smooth(colSeedWaitAvg,i,0);
+                colRecurring[i]=colUseWait[i]=colBuildingUse[i]=0;
+                colLocalWanted[i]=colLocalWait[i]=colBudgetGap[i]=colBidGap[i]=0;
+                colBldWait[i]=colExpWait[i]=colBuyLocal[i]=Demand[i]=0;
+                Supply[i]=book.OfferAtPrice??book.SellTotal;
+                colSellOrd[i]=book.NormalTotal;
+                Fill[i]=colHhFill[i]=1;
+                return;
+            }
             double recurring = 0, useWait = 0, industrial = 0, filled = 0, households = 0, hhGot = 0;
             double local = 0, exports = 0, seedWait = 0, wait = 0, expWait = 0, localWait = 0;
             double budgetGap = 0, bidGap = 0, localWanted = 0;

@@ -61,6 +61,7 @@ namespace Ledger.Simulation.Markets
         public double? OfferAtPrice { get; private set; }
         public ReadOnlySpan<Buy> Buyers => buyers.AsSpan(0, BuyCount);
         public ReadOnlySpan<Sell> Sellers => sellers.AsSpan(0, SellCount);
+        double lowestBid;
         Buy[] buyers;
         Sell[] sellers;
         int[] queue;
@@ -80,6 +81,7 @@ namespace Ledger.Simulation.Markets
             Item = item;
             IsService = service;
             BuyCount = SellCount = 0;
+            lowestBid=double.PositiveInfinity;
             BuyTotal = SellTotal = Price = Rationed = SoldTotal = ShelfLeft = NormalTotal = 0;
             UniformFills = false;
             OfferAtPrice = null;
@@ -98,6 +100,7 @@ namespace Ledger.Simulation.Markets
             buyers[BuyCount] = new Buy { Type = type, Id = id, Quantity = quantity, Bid = bid, Class = cls,
                 Profession = profession, Building = building, Tag = tag, CurrentUse = currentUse ?? quantity };
             BuyTotal += quantity;
+            lowestBid=Math.Min(lowestBid,bid);
             return BuyCount++;
         }
 
@@ -156,6 +159,9 @@ namespace Ledger.Simulation.Markets
 
         double Demand(double p)
         {
+            // All buyers accept this price. BuyTotal was summed in posting
+            // order, exactly as the full demand scan would do.
+            if(p<=lowestBid)return BuyTotal;
             double total = 0;
             for (int i = 0; i < BuyCount; i++) total += buyers[i].Demand(p);
             return total;
@@ -168,6 +174,13 @@ namespace Ledger.Simulation.Markets
                 curve = new PriceCurve(curve.Cover, curve.Eta, true);
             floor = Math.Max(floor, basis * PriceCurve.Floor);
             cap = Math.Min(cap, basis * PriceCurve.Ceiling);
+            if(BuyCount==0 && SellCount==0)
+            {
+                BuyerFill=SellerFill=NormalTotal=Rationed=SoldTotal=ShelfLeft=0;
+                OfferAtPrice=0;
+                UniformFills=true;
+                return Price=Math.Min(cap,Math.Max(floor,basis));
+            }
             double minAnchor = double.PositiveInfinity, lowAsk = double.PositiveInfinity, top = 0;
             NormalTotal = 0;
             for (int j = 0; j < SellCount; j++)
@@ -284,6 +297,9 @@ namespace Ledger.Simulation.Markets
             {
                 ref Buy b = ref buyers[i];
                 b.Got = 0;
+                // With no stock there is no priority contest. Still verify
+                // fills below and emit the usual ration report.
+                if(supply==0)continue;
                 if (policy.Law == EconomicSystem.Traditional)
                 {
                     if (b.Class == BuyerClass.Building && policy.BlockedBuildings?.Contains(b.Building) == true) continue;
