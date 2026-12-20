@@ -292,16 +292,23 @@ namespace Ledger.Simulation
                     var clout = new Clout();
                     Resume("clout",clout.Count(Packet("clout"),tables));
                     Resume("cloutShares",clout.Shares(Packet("cloutShares")));
+                    while ((string)result["phase"] == "methodGates")
+                        Resume("methodGates",MethodGates.Run(Packet("methodGates")));
                     if ((string)result["phase"] == "annualHistory") Resume("annualHistory",PoliticalHistory.Run(Packet("annualHistory")));
                     if ((string)result["phase"] == "groupLeaders") Resume("groupLeaders",GroupLeaders.Run(Packet("groupLeaders")));
+                    if ((string)result["phase"] == "governmentRefresh")
+                        Resume("governmentRefresh",GovernmentRefresh.Run(Packet("governmentRefresh")));
                     Resume("bread",Bread.Flags(Packet("bread")));
                     Resume("politicalWindows",PoliticalWindows.Run(Packet("politicalWindows")));
                     Resume("approval",Approval.Run(Packet("approval")));
                     Resume("demands",Demands.Run(Packet("demands"),tables));
+                    while ((string)result["phase"] == "defiance")
+                        Resume("defiance",Defiance.Run(Packet("defiance"),tables));
                     Resume("politicalEffects",PoliticalEffects.Run(Packet("politicalEffects")));
                     var movements=new PoliticalMovements();
                     while ((string)result["phase"] == "politicalMovements")
                         Resume("politicalMovements",movements.Run(Packet("politicalMovements")));
+                    Resume("lawEffects",LawEffects.Run(Packet("lawEffects")));
                     Resume("unrest",Bread.Unrest(Packet("unrest")));
                     while ((string)result["phase"] is "lawCampaigns" or "revolutions" or "impositions" or "politicalEvents")
                     {
@@ -314,6 +321,7 @@ namespace Ledger.Simulation
                             _=>LawCampaigns.Run(packet)
                         });
                     }
+                    Resume("lawEffects",LawEffects.Run(Packet("lawEffects")));
                     Resume("politicalHistory",PoliticalHistory.Run(Packet("politicalHistory")));
                 }
             }
@@ -322,7 +330,7 @@ namespace Ledger.Simulation
                 Resume("leadership",Leadership.Run(Packet("leadership"),tables));
                 Resume("deskRecords",DeskRecords.Run(Packet("deskRecords"),tables));
                 Resume("deskCalendar",DeskCalendar.Run(Packet("deskCalendar")));
-                while (result["phase"] is JValue token && token.Type==JTokenType.String)
+                while (result["phase"] is JValue token && token.Type==JTokenType.String && (string)token!="governmentRefresh")
                 {
                     string phase=(string)token;
                     var packet=Packet(phase);
@@ -346,6 +354,8 @@ namespace Ledger.Simulation
                     Resume(phase,reply);
                 }
             }
+            if ((string)result["phase"] == "governmentRefresh")
+                Resume("governmentRefresh",GovernmentRefresh.Run(Packet("governmentRefresh")));
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             yield return result;
         }

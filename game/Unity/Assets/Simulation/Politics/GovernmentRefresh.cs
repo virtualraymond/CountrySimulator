@@ -1,0 +1,136 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static class GovernmentRefresh
+    {
+        static double Weight(string law)
+        {
+            switch (law)
+            {
+                case "economic_system": case "franchise": return 2;
+                case "press": case "working_hours": case "combination": return .5;
+                case "poor_relief": case "immigration": case "education":
+                case "health_system": case "bureaucracy": return .25;
+                default: return 1;
+            }
+        }
+
+        static int Tier(double x, double a, double b, double c, double d)
+            => x >= d ? 4 : x >= c ? 3 : x >= b ? 2 : x >= a ? 1 : 0;
+
+        static int Pressure(JObject tax, JObject packet)
+        {
+            if (tax == null) return 2;
+            double level = Math.Max((double)tax["head"] / (double)packet["headMax"], (double)tax["land"]);
+            int i = 0;
+            foreach (double band in tax["income"].Values<double>())
+                level = Math.Max(level, band / (double)packet["bandMax"][i++]);
+            int tier = Math.Max(Tier(level,.475,.625,.775,.925), Tier((double)tax["profit"],.0375,.075,.125,.175));
+            double sum = 0;
+            int count = 0;
+            foreach (double rate in tax["duty"].Values<double>())
+                if (rate > 0) { sum += rate; count++; }
+            return count == 0 ? tier : Math.Max(tier, Tier(sum / count,.175,.225,.275,.325));
+        }
+
+        static int Strongest(int mask, double[] clout)
+        {
+            int best = -1;
+            for (int g = 0; g < clout.Length; g++)
+                if ((mask & (1 << g)) != 0 && (best < 0 || clout[g] > clout[best])) best = g;
+            return best;
+        }
+
+        static int Score(JToken nation, double[] weights, int head, int tax, double relief, double bonus)
+        {
+            int mask = (int)nation["mask"], kind = (int)nation["kind"], fr = (int)nation["franchise"];
+            double[] clout = nation["clout"].Values<double>().ToArray();
+            int[] party = nation["party"].Values<int>().ToArray();
+            int[] whip = new int[party.Length];
+            int seen = 0, entities = 0, members = 0;
+            double power = 0, votes = 0;
+            for (int g = 0; g < party.Length; g++)
+            {
+                int bit = 1 << g;
+                if ((mask & bit) == 0) continue;
+                int bloc = bit;
+                if (party[g] >= 0)
+                    for (int i = 0; i < party.Length; i++)
+                        if (party[g] == party[i]) bloc |= 1 << i;
+                // The whip can belong to the party without sitting in cabinet.
+                whip[g] = Strongest(bloc, clout);
+                if ((seen & bit) == 0) { entities++; seen |= bloc; }
+                members++;
+                power += clout[g];
+                votes += (double)nation["votes"][g];
+            }
+            int allowed = 1 + (fr == 0 ? 0 : 1) + (kind == 3 ? 1 : 0);
+            if (kind == 3) head = Strongest(mask, clout);
+            int headBonus = (fr == 0 ? 30 : 0) + (kind == 1 ? 20 : kind == 2 ? 10 : 0);
+            double mult = 1 + (fr == 0 ? .5 : fr == 1 ? .2 : 0) + (kind == 1 ? .1 : kind == 2 ? .2 : 0);
+            double incoherence = 0;
+            if (members > 1)
+            foreach (JToken group in nation["groups"])
+            {
+                double worst = 0;
+                int row = 0;
+                JToken cached = group["weights"];
+                foreach (JToken values in group["values"])
+                {
+                    double high = double.NegativeInfinity, low = double.PositiveInfinity;
+                    for (int g = 0; g < party.Length; g++)
+                    {
+                        if ((mask & (1 << g)) == 0) continue;
+                        double value = ((double)values[g] + (double)values[whip[g]]) / 2;
+                        high = Math.Max(high, value);
+                        low = Math.Min(low, value);
+                    }
+                    double weight = cached == null ? weights[(int)group["lg"]] : (double)cached[row++];
+                    worst = Math.Max(worst, (high - low) * weight);
+                }
+                incoherence -= worst * 2.5 * mult;
+            }
+            double loss = fr == 0 ? 0 : (1 - (double)nation["confidence"]) * Math.Max(0, (fr == 1 ? .8 : 1) - relief);
+            double total = power * (fr == 0 ? 120 : fr == 1 ? 75 : 25);
+            total += votes * ((fr == 0 ? 0 : fr == 1 ? 65 : 110) + (kind == 2 ? 10 : kind == 3 ? 20 : 0));
+            total += Math.Min(0, 20 * (allowed - entities));
+            if (head >= 0 && (mask & (1 << head)) != 0) total += headBonus;
+            total += tax == 0 ? 10 : tax == 1 ? 5 : tax == 2 ? 0 : tax == 3 ? -10 : -20;
+            total += -50 * loss;
+            total += bonus;
+            total += incoherence;
+            if (total <= 0) return 0;
+            if (total >= 100) return 100;
+            int lower = (int)total;
+            return total - lower >= .5 ? lower + 1 : lower;
+        }
+
+        public static JObject Run(JObject packet)
+        {
+            double[] weights = packet["laws"].Values<string>().Select(Weight).ToArray();
+            double week = (double)packet["week"];
+            var rows = new JArray();
+            foreach (JToken nation in packet["nations"])
+            {
+                int n = (int)nation["n"], rebels = 0, head = (int)nation["head"];
+                foreach (JToken card in packet["cards"])
+                    if ((int?)card[0] == n)
+                        foreach (int g in card[1].Values<int>()) rebels |= 1 << g;
+                bool appoint = (bool)nation["appoint"];
+                if (appoint && head < 0) head = (int)nation["ruling"];
+                int tax = Pressure(nation["tax"] as JObject, packet);
+                double relief = (double)nation["relief"] * Math.Max(0, (double)nation["end"] - week) / 1040;
+                double bonus = 10 * Math.Max(0, (double)nation["until"] - week) / 260;
+                rows.Add(new JObject {
+                    ["rebels"] = rebels, ["appoint"] = appoint ? (int?)head : null, ["tax"] = tax,
+                    ["relief"] = relief, ["bonus"] = bonus,
+                    ["score"] = Score(nation, weights, head, tax, relief, bonus)
+                });
+            }
+            return new JObject { ["rows"] = rows, ["weights"] = new JArray(weights) };
+        }
+    }
+}

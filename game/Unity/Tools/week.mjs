@@ -29,7 +29,7 @@ import { signalInputs, applySignals } from './views/signals.mjs';
 import { STAGES } from './core/tick.js';
 import { dateOf } from './core/state.js';
 import { recordMood } from './core/politics/unrest.js';
-import { refreshGovernment } from './core/politics/elections.js';
+import { governmentRefresh } from './views/government-refresh.mjs';
 import { tariffInputs, applyTariffs } from './views/tariffs.mjs';
 import { overseasInputs, applyOverseas } from './views/overseas.mjs';
 import { transitInputs, applyTransit } from './views/transit.mjs';
@@ -219,7 +219,7 @@ export function* settle({ctx,reasons,ledger,relay,late,sim},runs,stages,producti
   delete world.institutionDays;
   world.week++;
   if (world.politics?.cabinet)
-    for(let n=0;n<world.dims.nNations;n++) refreshGovernment(world,tables,n,false);
+    yield* governmentRefresh(ctx,false);
   recordMood(world,world.week);
   return {reasons,scratch};
 }

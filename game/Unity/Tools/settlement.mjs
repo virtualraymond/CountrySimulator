@@ -199,14 +199,16 @@ async function handle(msg) {
     return {week:sim.world.week,relay:activeWeek.relay,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
   }
   if (msg.action === 'settle') {
-    if (!activeWeek || activeWeek.failed || msg.week !== sim.world.week) throw Error('Unexpected settlement');
+    if (!activeWeek || activeWeek.failed || msg.week !== (activeWeek.openingWeek ?? sim.world.week)) throw Error('Unexpected settlement');
     const pending = activeWeek;
     activeWeek = {failed:true};
     const iterator = pending.iterator ?? settle(pending,msg.runs,msg.stages,msg.production,msg.offers,msg.order);
     if (pending.phase !== msg.phase) throw Error('Settlement phase mismatch');
     const part = iterator.next(msg.phase==='decisions'?JSON.parse(msg.result):msg.result);
     if (!part.done) {
-      activeWeek = {iterator,phase:part.value.phase,late:pending.late};
+      // Final cabinet updates read the new calendar week before this settlement returns.
+      // Every continuation still belongs to the week accepted at the first request.
+      activeWeek = {iterator,phase:part.value.phase,late:pending.late,openingWeek:msg.week};
       return part.value;
     }
     const {reasons,scratch} = part.value;

@@ -10,11 +10,11 @@ internal static class CampaignWeekChecks
     public static void Run(string root, int weeks)
     {
         var entries = JArray.Parse(File.ReadAllText(Path.Combine(root, "catalog.json")));
-        var entry = entries.OfType<JObject>().Single(x => (string)x["id"] == "aurelith");
-        var setup = new CampaignSetup(root, entry);
         var start = new SaveEnvelope(File.ReadAllText(Path.Combine(root, "campaign-opening.json")));
+        var entry = entries.OfType<JObject>().Single(x => (string)x["hash"] == start.TablesHash);
+        var setup = new CampaignSetup(root, entry);
         if (start.TablesHash != setup.Tables.Hash || (int)start.State["week"] != 0)
-            throw new InvalidDataException("Expected matching Aurelith opening");
+            throw new InvalidDataException("Expected matching campaign opening");
         var slots = new SaveSlots(Path.Combine(root, "slots"));
         using var session = new CampaignSession(root, root, slots, setup, start, false);
         for (int day = 0; day < weeks * 7; day++)
