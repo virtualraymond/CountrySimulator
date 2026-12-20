@@ -72,6 +72,10 @@ namespace Ledger.Simulation.Markets
         static void Smooth(double[] values, int i, double amount) =>
             values[i] += (amount - values[i]) / PriceCurve.OutputWindow;
 
+        // Bind on first use so service-only grids and legacy saves still
+        // create just the columns they record, in the same order.
+        double[] colExportAvg, colSeedWaitAvg, colRecurring, colUseWait, colBuildingUse, colLocalWanted, colLocalWait, colBudgetGap, colBidGap, colSellOrd, colBldWait, colExpWait, colBuyLocal, colHhFill, colFlowAvg;
+
         public void RecordMarket(OrderBook book, Func<int, double> routeSeed = null, double[] useOrSeed = null)
         {
             int i = single ? 0 : book.State * width + book.Item;
@@ -113,23 +117,23 @@ namespace Ledger.Simulation.Markets
                 if (buyer.Type == Holder.Building || buyer.Type == Holder.Trader) wait += missing;
             }
 
-            Smooth(Column("exportAvg"), i, exports);
-            Smooth(Column("seedWaitAvg"), i, seedWait);
-            Column("recurring")[i] = recurring;
-            Column("useWait")[i] = useWait;
-            Column("buildingUse")[i] = industrial;
-            Column("localWanted")[i] = localWanted;
-            Column("localWait")[i] = localWait;
-            Column("budgetGap")[i] = budgetGap;
-            Column("bidGap")[i] = bidGap;
+            Smooth((colExportAvg ??= Column("exportAvg")), i, exports);
+            Smooth((colSeedWaitAvg ??= Column("seedWaitAvg")), i, seedWait);
+            (colRecurring ??= Column("recurring"))[i] = recurring;
+            (colUseWait ??= Column("useWait"))[i] = useWait;
+            (colBuildingUse ??= Column("buildingUse"))[i] = industrial;
+            (colLocalWanted ??= Column("localWanted"))[i] = localWanted;
+            (colLocalWait ??= Column("localWait"))[i] = localWait;
+            (colBudgetGap ??= Column("budgetGap"))[i] = budgetGap;
+            (colBidGap ??= Column("bidGap"))[i] = bidGap;
             Supply[i] = book.OfferAtPrice ?? book.SellTotal;
-            Column("sellOrd")[i] = book.NormalTotal;
-            Column("bldWait")[i] = wait;
-            Column("expWait")[i] = expWait;
+            (colSellOrd ??= Column("sellOrd"))[i] = book.NormalTotal;
+            (colBldWait ??= Column("bldWait"))[i] = wait;
+            (colExpWait ??= Column("expWait"))[i] = expWait;
             Demand[i] = book.BuyTotal;
-            Column("buyLocal")[i] = local;
+            (colBuyLocal ??= Column("buyLocal"))[i] = local;
             Fill[i] = book.BuyTotal > 0 ? Math.Min(1, filled / book.BuyTotal) : 1;
-            Column("hhFill")[i] = households > 0 ? Math.Min(1, hhGot / households) : 1;
+            (colHhFill ??= Column("hhFill"))[i] = households > 0 ? Math.Min(1, hhGot / households) : 1;
         }
 
         public void StepPrice(OrderBook book, int band, double buy, double sell)
@@ -147,7 +151,7 @@ namespace Ledger.Simulation.Markets
         {
             int i = single ? 0 : book.State * width + book.Item;
             StepPrice(book, book.Band(cover, Base[i]), Demand[i], Supply[i]);
-            Smooth(Column("flowAvg"), i, book.SoldTotal + book.Rationed);
+            Smooth((colFlowAvg ??= Column("flowAvg")), i, book.SoldTotal + book.Rationed);
         }
 
         // buildingHistory(id, item) returns a mutable slot for this building's good.

@@ -28,6 +28,7 @@ namespace Ledger.Simulation
             int nations = p.T["nations"].Count;
             var dividends = new double[nations];
             var covers = new double[nations];
+            NativeDividends.Recipients recipients=null;
             bool fiscal = w.State["fiscal"] is JObject, finance = w.State["fin"] is JObject;
             bool owned = finance || fiscal, credit = finance && w.State["credit"] is JObject;
             var records = (w.State["labour"] as JObject)?["wk"] as JObject;
@@ -131,7 +132,8 @@ namespace Ledger.Simulation
                         if (div > 0)
                         {
                             if (owner.type == Owners)
-                                dividends[owner.id] += NativeDividends.PayDividend(w,reasons,scratch,b,owner.id,div);
+                                dividends[owner.id] += NativeDividends.PayDividend(w,reasons,scratch,b,owner.id,div,
+                                    recipients??=new NativeDividends.Recipients(w));
                             else if (owner.type == Treasury)
                                 NativeDividends.PayGovDividend(w,reasons,scratch,b,owner.id,div);
                             else Pay(w,Building,b,owner.type,owner.id,div);

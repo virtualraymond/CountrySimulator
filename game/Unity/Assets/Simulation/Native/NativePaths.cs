@@ -137,6 +137,8 @@ namespace Ledger.Simulation
             return result;
         }
 
+        internal void PrepareGood(int good)=>PrepareSources(graphs[Kind(good)]);
+
         void PrepareSources(Graph graph)
         {
             if(graph.Prepared || gold.Length<256)return;

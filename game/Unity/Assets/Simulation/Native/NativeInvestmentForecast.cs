@@ -55,9 +55,13 @@ namespace Ledger.Simulation
                 if(!groups.TryGetValue(kind,out var goods)) groups.Add(kind,goods=new List<int>());
                 goods.Add(g);
             }
+            // Monthly planning visits the whole map. Resolve disjoint source
+            // blocks in parallel, leaving one-off previews lazy.
+            bool fullPlan=w.State.Annotation<BuildingIndex>()?.Planning==true;
             var reachable=new bool[ns];
             foreach(var goods in groups.Values)
             {
+                if(fullPlan)cache.Paths.PrepareGood(goods[0]);
                 Array.Clear(reachable,0,ns);
                 for(int s=0;s<ns;s++)
                 {

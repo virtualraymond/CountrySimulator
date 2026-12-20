@@ -330,18 +330,26 @@ namespace Ledger.Simulation
                             foreach(var a in r.Outputs) sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best);
                             return sum;
                         }
-                        double Balance(bool best)
+                        // Both valuations buy the same inputs and labour. Quote
+                        // them once, subtracting in the original order for each.
+                        bool useBest=!(ringed && cap[i]>0);
+                        double localRevenue=fresh?0:Revenue(false);
+                        double bestRevenue=useBest?Revenue(true):0;
+                        double local=localRevenue,best=bestRevenue;
+                        void Charge(double cost)
                         {
-                            double margin=Revenue(best);
-                            foreach(var a in r.Inputs) margin-=scale*a.PerCapacity*PriceOf(a);
-                            foreach(var a in r.Running) margin-=scale*a.PerCapacity*PriceOf(a);
-                            foreach(var job in r.Staff) margin-=job.PerCapacity*(book?.Pay(s,job.Profession) ?? Wage(w,s,job.Profession));
-                            return margin;
+                            if(!fresh)local-=cost;
+                            if(useBest)best-=cost;
                         }
-                        double local=fresh?0:Balance(false),best=ringed && cap[i]>0?0:Balance(true);
+                        if(!fresh || useBest)
+                        {
+                            foreach(var a in r.Inputs)Charge(scale*a.PerCapacity*PriceOf(a));
+                            foreach(var a in r.Running)Charge(scale*a.PerCapacity*PriceOf(a));
+                            foreach(var job in r.Staff)Charge(job.PerCapacity*(book?.Pay(s,job.Profession) ?? Wage(w,s,job.Profession)));
+                        }
                         double start=.7*52*(run*best+impact)*conf, here=52*(run*local+impact)*conf;
                         double exp=ringed?here:start, own=cap[i]>0?here:start;
-                        double rev=detailOnly || target!=null ? run*Revenue(fresh) : 0, bal=run*(fresh?best:local);
+                        double rev=detailOnly || target!=null ? run*(fresh?(useBest?bestRevenue:Revenue(true)):localRevenue) : 0, bal=run*(fresh?best:local);
                         if(!detailOnly)
                         {
                             bid.Project.Exp=exp; bid.Project.Own=own; bid.Return=Return(exp);

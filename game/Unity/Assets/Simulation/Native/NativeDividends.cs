@@ -133,15 +133,50 @@ namespace Ledger.Simulation
             return new JObject { ["pool"]=split.Pool, ["lost"]=split.Lost, ["made"]=split.Made, ["parts"]=parts };
         }
 
-        static (double Pool,double Lost,double Made,List<(int Group,double Share)> Parts)
-            DividendWeights(NativeWorld w,string type,int s,int n,JObject bd)
+        // Employment is stable while the settlement loop pays dividends. Build
+        // remote owner lists only for nation/profession pairs that need one.
+        internal sealed class Recipients
         {
-            var nations=w.Column<int>(w.State["states"]["nation"]);
-            var lp = w.Data["labourParams"];
-            int nP = Scalar.Integer(lp["nP"]), econ = Economy(w, n);
-            var owners = OwnerWeights(w, bd, n, type, econ);
-            var heads = w.Column<double>(w.State["households"]["heads"]);
-            int[] professions = { Scalar.Integer(lp["pr"]), Scalar.Integer(lp["ge"]) };
+            internal readonly int[] Nations,Professions;
+            internal readonly int Count;
+            internal readonly double[] Heads;
+            readonly Dictionary<(int,int),List<(int Group,double Fraction)>> remote=new Dictionary<(int,int),List<(int,double)>>();
+            internal Recipients(NativeWorld w)
+            {
+                Nations=w.Column<int>(w.State["states"]["nation"]);
+                Heads=w.Column<double>(w.State["households"]["heads"]);
+                var lp=w.Data["labourParams"];
+                Count=Scalar.Integer(lp["nP"]);
+                Professions=new[]{Scalar.Integer(lp["pr"]),Scalar.Integer(lp["ge"])};
+            }
+
+            internal List<(int Group,double Fraction)> Remote(int nation,int profession)
+            {
+                var key=(nation,profession);
+                if(remote.TryGetValue(key,out var rows))return rows;
+                rows=new List<(int,double)>();
+                double total=0;
+                for(int g=profession;g<Heads.Length;g+=Count)
+                    if(Nations[g/Count]==nation && Heads[g]>0)
+                    {
+                        rows.Add((g,Heads[g]));
+                        total+=Heads[g];
+                    }
+                for(int i=0;i<rows.Count;i++)rows[i]=(rows[i].Group,rows[i].Fraction/total);
+                remote.Add(key,rows);
+                return rows;
+            }
+        }
+
+        static (double Pool,double Lost,double Made,List<(int Group,double Share)> Parts)
+            DividendWeights(NativeWorld w,string type,int s,int n,JObject bd,Recipients recipients=null)
+        {
+            recipients??=new Recipients(w);
+            var nations=recipients.Nations;
+            int nP=recipients.Count,econ=Economy(w,n);
+            var owners=OwnerWeights(w,bd,n,type,econ);
+            var heads=recipients.Heads;
+            var professions=recipients.Professions;
             var spare = new List<double>();
             var parts = new List<(int,double)>(4);
             double pool = owners.Vacant, lost = 0, made = 0;
@@ -167,11 +202,8 @@ namespace Ledger.Simulation
                     parts.Add((s * nP + p, amount));
                     return true;
                 }
-                var groups = new List<int>();
-                double total = 0;
-                for (int g = p; g < heads.Length; g += nP)
-                    if (nations[g/nP] == n && heads[g] > 0) { groups.Add(g); total += heads[g]; }
-                foreach (int g in groups) parts.Add((g, amount * (heads[g] / total)));
+                var groups=recipients.Remote(n,p);
+                foreach(var row in groups)parts.Add((row.Group,amount*row.Fraction));
                 return groups.Count > 0;
             }
             bool any = false;
@@ -213,6 +245,9 @@ namespace Ledger.Simulation
         }
 
         public static double PayDividend(NativeWorld w, JArray reasons, JObject scratch, int b, int n, double div)
+            => PayDividend(w,reasons,scratch,b,n,div,null);
+
+        internal static double PayDividend(NativeWorld w, JArray reasons, JObject scratch, int b, int n, double div,Recipients recipients)
         {
             if (!(div > 0)) return 0;
             var bd = (JObject)w.State["buildings"][b];
@@ -221,7 +256,7 @@ namespace Ledger.Simulation
             var income = Flow(w, "divHH", Nations(w));
             var pool = Flow(w, "divPool", Nations(w));
             var group = Flow(w, "divG", groups);
-            var split = DividendWeights(w, Scalar.Text(bd["type"]), s, n, bd);
+            var split = DividendWeights(w, Scalar.Text(bd["type"]), s, n, bd, recipients);
             int from = Building, id = b;
             if (Nation(w, s) != n)
             {
