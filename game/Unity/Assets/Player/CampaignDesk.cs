@@ -213,6 +213,10 @@ namespace Ledger.Player
                         string after=Environment.GetEnvironmentVariable("LEDGER_UI_AFTER_WEEK");
                         if(!string.IsNullOrEmpty(after))
                         {
+                            foreach(var route in new[]{"site","log","gazette","why","drawer","alerts","state","good","events"})
+                            {
+                                await CapturePage(route,Path.Combine(after,"week-"+route+".png"),null);
+                            }
                             var census=await Task.Run(()=>next.Inspect("population"));
                             for(int tab=0;tab<4;tab++)
                             {

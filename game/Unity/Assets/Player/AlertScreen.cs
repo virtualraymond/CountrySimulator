@@ -237,12 +237,36 @@ namespace Ledger.Player
             });
         }
 
+        // Detached layout fixtures never enter the campaign feed or journal.
+        static bool JournalPreview(string route) =>
+            System.Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")==route &&
+            System.Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck");
+
+        static IEnumerable<IGrouping<string,JObject>> AlertSamples()
+        {
+            object Link(string screen,string label,string tab=null) => new {screen,label,args=new {tab}};
+            JObject Note(string kind,string title,string icon,string sev,string text,params object[] levers) =>
+                JObject.FromObject(new {kind,serial=-1,info=new {title,icon,sev,text,levers,key=kind}});
+            return new[]{
+                Note("panic","Bank Panic","broken-bank","red",
+                    "Panic in Free City of Yorsevholm's banks: a year's losses are 25% of their capital",
+                    Link("money","Crisis cards","credit"),Link("money","Bank rate","credit"),Link("money","Banks","banks")),
+                Note("gold-drain","Gold Drain","gold","amber",
+                    "Gold drain in Free City of Yorsevholm: the vault lost 43% in 13 weeks",
+                    Link("money","Currency","currency"),Link("money","Bank rate","credit"),Link("trade","Trade")),
+                Note("research-idle","Unused Innovation","rp","amber",
+                    "Innovation in Free City of Yorsevholm is unused: nothing to study",Link("techtree","Technology"))
+            }.GroupBy(a=>(string)a["kind"]);
+        }
+
         void AlertGroups(ScrollView panel, System.Action Refresh, bool compact)
         {
-            var groups = ActiveAlerts().ToList();
+            bool preview = !compact && JournalPreview("alerts-populated");
+            if (preview) Text(panel,"Layout preview · Sample alerts",13,true);
+            var groups = (preview ? AlertSamples() : ActiveAlerts()).ToList();
             if (groups.Count == 0)
             {
-                var scene = Art(panel,"bn-parliament",380,94);
+                var scene = Art(panel,"bn-port",380,94);
                 scene.style.width = Length.Percent(100);
                 scene.scaleMode = ScaleMode.ScaleAndCrop;
                 scene.style.opacity = .72f;
@@ -267,8 +291,9 @@ namespace Ledger.Player
                 box.RegisterCallback<PointerDownEvent>(e=>{ if(e.button==1){ e.StopPropagation(); Snooze(); } });
                 var rows = group.Reverse().GroupBy(AlertKey).Select(g=>g.First()).ToList();
                 string title = (string)info?["title"] ?? kind.Replace('-',' ');
+                bool folded = !preview && foldedAlerts.Contains(kind);
                 string count = compact ? $" ({rows.Count})" : rows.Count > 1 ? $" ({rows.Count})" : group.Count() > 1 ? $" ×{group.Count()}" : "";
-                var head = AlertButton(box,(foldedAlerts.Contains(kind) ? "› " : "⌄ ") + priority + " · " + title + count,()=>{
+                var head = AlertButton(box,(folded ? "› " : "⌄ ") + priority + " · " + title + count,()=>{
                     if (!foldedAlerts.Remove(kind)) foldedAlerts.Add(kind);
                     PlayerPrefs.SetString("Ledger.AlertFolds",string.Join(",",foldedAlerts));
                     Refresh();
@@ -284,7 +309,7 @@ namespace Ledger.Player
                 badge.pickingMode = PickingMode.Ignore;
                 head.style.color = (Color)(severity=="red" ? new Color32(255,148,128,255) : severity=="amber" ? new Color32(235,197,123,255) : new Color32(192,223,236,255));
                 head.tooltip = "Right-click to snooze this kind for 26 weeks";
-                if (foldedAlerts.Contains(kind)) continue;
+                if (folded) continue;
                 foreach (var a in rows)
                 {
                     var body = new VisualElement();

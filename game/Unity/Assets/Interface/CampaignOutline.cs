@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -35,6 +36,76 @@ namespace Ledger.Player
             if(value.Length>0)Inscription(b,value,13).style.color=Brass;
             return b;
         }
+        Color GroupInk(JToken row)
+        {
+            var hex=(string)setup.Tables.Find("interest_groups",(string)row["id"])?["colour"];
+            return !string.IsNullOrEmpty(hex)&&ColorUtility.TryParseHtmlString(hex,out var ink)?ink:BarGold;
+        }
+
+        static string OutlinePercent(double ratio,bool signed=false)
+        {
+            double percent=Math.Abs(ratio)*100;
+            if(percent<.05)return "0%";
+            return (ratio<0?"−":signed?"+":"")+percent.ToString(percent<10?"0.0":"0")+"%";
+        }
+
+        // Exercise the live UI Toolkit controls without changing time, orders or watches.
+        async Task CheckHudInteractions(Func<Button,Task> activate,Func<string,Task> pass,Func<string,Task> destination)
+        {
+            void Check(bool ok,string reason)
+            {
+                if(!ok)throw new InvalidOperationException("HUD · "+reason);
+            }
+            Button Find(string text)=>outline.Query<Button>().ToList().FirstOrDefault(b=>
+                b.text==text || b.Query<Label>().ToList().Any(l=>l.text==text));
+            var watches=PlayerPrefs.GetString(WatchKey,"[]");
+            var day=session.Clock.Next;
+            Check(barDay.text.EndsWith($"Day {day.DayOfWeek+1}/7")&&barRun.text=="(Paused)","Wrong calendar or pause state");
+            Check(barWheel.worldBound.width>0 && dayIcon.image!=null,"Clock dial or day icon absent");
+            Check(barMetrics.Query<VisualElement>().ToList().Any(x=>HintId(x)=="balance:"+nation),"Treasury explanation missing");
+            await pass("hud-clock");
+            foreach(var pair in new[]{("market","Markets"),("goods","Goods"),("interests","Interest Groups")})
+            {
+                string pref="ledger.outliner.fold."+pair.Item1;
+                bool saved=PlayerPrefs.HasKey(pref);
+                int initial=PlayerPrefs.GetInt(pref);
+                int rows=outline.childCount;
+                try
+                {
+                    await activate(Find(pair.Item2));
+                    Check((initial==0?outline.childCount<rows:outline.childCount>rows),"Fold failed · "+pair.Item2);
+                    Check(Find(pair.Item2).tooltip==(initial==0?"Expand ":"Collapse ")+pair.Item2,"Fold cue · "+pair.Item2);
+                    await pass("hud-toggle-"+pair.Item1);
+                    await activate(Find(pair.Item2));
+                    Check(outline.childCount==rows&&PlayerPrefs.GetInt(pref)==initial,"Restore failed · "+pair.Item2);
+                }
+                finally
+                {
+                    bool changed=PlayerPrefs.GetInt(pref)!=initial;
+                    if(saved)PlayerPrefs.SetInt(pref,initial);else PlayerPrefs.DeleteKey(pref);
+                    if(changed)RedrawOutline();
+                }
+            }
+            bool initialMenu=addingWatch;
+            try
+            {
+                if(initialMenu)await activate(Find("+ Pin to Outliner"));
+                await activate(Find("+ Pin to Outliner"));
+                Check(addingWatch&&Find("Treasury")!=null&&Find("Credit confidence")!=null,"Pin options missing");
+                await pass("hud-watch-options");
+                await activate(Find("+ Pin to Outliner"));
+                Check(!addingWatch,"Pin options did not close");
+            }
+            finally
+            {
+                if(addingWatch!=initialMenu){addingWatch=initialMenu;RedrawOutline();await Task.Yield();}
+            }
+            await activate(Find("Outliner"));
+            await destination("watch");
+            Check(page.Query<Button>().ToList().Any(b=>b.text=="Explain the weekly balance"),"Missing balance link");
+            Check(PlayerPrefs.GetString(WatchKey,"[]")==watches&&session.Clock.Next.Index==day.Index,"Watch or day changed");
+        }
+
         string editingPrice;
         CampaignSession pauseSession;
         int pauseWeek;
@@ -105,7 +176,7 @@ namespace Ledger.Player
                         string id=(string)item["id"];
                         var cell=Band(row,23);cell.style.width=Length.Percent(25);
                         Art(cell,"g-"+id,19,19);
-                        BarText(cell,Delta(item).ToString("+0%;-0%;0%"),11,direction>0?(Color)new Color32(255,171,98,255):BarBlue);
+                        BarText(cell,OutlinePercent(Delta(item),true),11,direction>0?(Color)new Color32(255,171,98,255):BarBlue);
                         ContextLink(cell,"good",id,(string)v["watch"]?["stateId"]);
                         BarAction(cell,$"{item["name"]} · {Delta(item):+0.0%;-0.0%;0%} against base price",()=>Navigate("good",id));
                     }
@@ -133,7 +204,8 @@ namespace Ledger.Player
                 {
                     var row=Band(outline,25);
                     row.style.borderBottomWidth=1;row.style.borderBottomColor=(Color)new Color32(111,102,88,100);
-                    row.style.paddingLeft=3;
+                    row.style.borderLeftWidth=2.5f;row.style.borderLeftColor=GroupInk(g);
+                    row.style.paddingLeft=2;row.style.paddingRight=4;
                     Art(row,"ig-"+g["id"],19,19);
                     OutlineName(row,(string)g["name"]);
                     bool ruling=(string)g["role"]=="Ruling";
@@ -142,8 +214,8 @@ namespace Ledger.Player
                     var mood=Inscription(row,state,11);
                     mood.style.color=state=="Angry"||state=="Unhappy"?BarRed:state=="Happy"||state=="Loyal"?BarGreen:BarIvory;
                     mood.style.backgroundColor=(Color)new Color32(27,26,24,178);
-                    var share=BarText(row,((double)g["clout"]).ToString("0%"),12,BarIvory);
-                    share.style.width=34;share.style.unityTextAlign=TextAnchor.MiddleRight;
+                    var share=BarText(row,OutlinePercent((double)g["clout"]),12,BarIvory);
+                    share.style.width=39;share.style.unityTextAlign=TextAnchor.MiddleRight;
                     BarAction(row,$"{g["name"]} · {g["clout"]:P1} clout · {state}"+(ruling?" · In government":""),()=>Navigate("interests"));
                 }
             }
@@ -181,7 +253,7 @@ namespace Ledger.Player
                 var quote=Inscription(bottom,MarketMoney(price.Value),12,true);
                 string place=state??(string)session.View["watch"]?["stateId"];
                 if(place!=null)ExplainHint(quote,"price:"+place+":"+id);
-                BarText(bottom,vs.ToString("+0%;-0%;0%"),11,vs>.005?(Color)new Color32(255,171,98,255):vs<-.005?BarBlue:BarIvory);
+                BarText(bottom,OutlinePercent(vs,true),11,vs>.005?(Color)new Color32(255,171,98,255):vs<-.005?BarBlue:BarIvory);
                 Indicator(bottom,44,(supply-demand)/Math.Max(1e-9,Math.Max(supply,demand)),supply>=demand?BarGreen:BarRed,8);
                 tip+=$" · £{price:N2} · {vs:+0.0%;-0.0%;0%} against base\nSupply {supply:N2} · Demand {demand:N2}";
             }

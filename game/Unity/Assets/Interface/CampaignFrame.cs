@@ -382,7 +382,7 @@ namespace Ledger.Player
                 root.Add(box);
                 var s=box.style;
                 s.position=Position.Absolute;s.top=92;s.left=64;s.bottom=plans==null?6:140;
-                bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","why","drawer","log","gazette"}.Contains(route);
+                bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","why","drawer","log","gazette"}.Contains(route);
                 if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=route=="laws"||route=="research"||route=="registry"?30:258;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
@@ -423,8 +423,8 @@ namespace Ledger.Player
                 caption.style.letterSpacing=1;
                 if(route=="buildings")
                 {
-                    var work=session.View["statusUI"]?["works"]?["underway"];
-                    var link=Inscription(center,$"{work} buildings under construction   ›",13,true);
+                    var waiting=directoryUnfunded>0?$"   ·   {directoryUnfunded} unfunded":"";
+                    var link=Inscription(center,$"{directoryQueuedLevels} levels under construction{waiting}   ›",13,true);
                     link.style.color=(Color)new Color32(245,175,107,255);
                     link.RegisterCallback<ClickEvent>(_=>Open("construction"));
                 }

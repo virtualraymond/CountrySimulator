@@ -350,9 +350,16 @@ namespace Ledger.Player
                     if(s["research"] is JArray techs)foreach(var tech in techs)row.tooltip+="\n"+tech;
                     if(s["capLines"] is JArray caps)foreach(var capLine in caps)row.tooltip+="\n"+capLine["factor"].ToString().Replace('_',' ')+" +"+capLine["value"];
                     var description=ReportCopy(row,note,14);description.style.flexGrow=1;description.style.flexBasis=0;
-                    Link(row,"−",()=>Submit(cmd,new{level=level-1})).SetEnabled(level>((int?)s["min"]??0));
-                    ReportCopy(row,$"{level} of {max}",15,true);
-                    Link(row,"+",()=>Submit(cmd,new{level=level+1})).SetEnabled(level<max);
+                    void StepLevel(int delta,bool allowed){
+                        var button=Link(row,delta<0?"−":"+",()=>Submit(cmd,new{level=level+delta}));
+                        button.style.width=button.style.height=36;button.style.fontSize=21;
+                        button.style.marginTop=0;Edge(button,allowed?Brass:FineRule,1,18);
+                        button.tooltip=allowed?$"{name} · Set investment to level {level+delta}":delta<0?"Minimum investment reached":"Maximum investment reached";
+                        button.SetEnabled(allowed);
+                    }
+                    StepLevel(-1,level>((int?)s["min"]??0));
+                    ReportCopy(row,$"{level} of {max}",15,true).style.width=64;
+                    StepLevel(1,level<max);
                     double cost=(double?)s["costNow"]??((double?)s["cost"]??0)*level;
                     ReportCopy(row,$"{cost:#,0.#} Bureaucracy",14).style.width=170;
                 }
@@ -401,6 +408,7 @@ namespace Ledger.Player
                     var title=Link(row,(string)group["name"],()=>Draw("laws",id));
                     title.style.width=145;title.style.height=StyleKeyword.Auto;
                     var grid=ReportLine(row);grid.style.flexGrow=1;grid.style.flexBasis=0;grid.style.flexWrap=Wrap.Wrap;
+                    grid.style.alignItems=Align.Stretch;
                     foreach(var step in group["steps"]){
                         bool active=(bool)step["active"], running=(bool)step["running"];
                         var card=new VisualElement();grid.Add(card);
@@ -430,12 +438,12 @@ namespace Ledger.Player
                     }
                 }
             }
-            void LawEffects(VisualElement parent,JToken step)
+            void LawEffects(VisualElement parent,JToken step,bool compact=false)
             {
                 ReportCopy(parent,(string)step["effectCount"],13,true).style.unityTextAlign=TextAnchor.MiddleLeft;
                 foreach(var effect in step["effects"]){
                     bool planned=(string)effect.ElementAtOrDefault(2)=="soon";
-                    var row=ReportLine(parent);row.style.paddingTop=row.style.paddingBottom=3;
+                    var row=ReportLine(parent);row.style.paddingTop=row.style.paddingBottom=compact?1:3;
                     row.style.backgroundColor=new Color(.055f,.05f,.045f,.36f);
                     row.style.borderBottomWidth=.5f;row.style.borderBottomColor=FineRule;
                     var name=ReportCopy(row,(string)effect[0],13,true);
@@ -488,15 +496,14 @@ namespace Ledger.Player
             {
                 body.Clear();panel.scrollOffset=Vector2.zero;
                 var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
-                var box=Box(line,"Enact "+step["name"]+"?","bn-parliament");
+                var box=Box(line,group["name"]+"   ·   Enact "+step["name"]+"?","bn-parliament");
                 box.style.marginLeft=box.style.marginRight=Length.Percent(19);
                 Edge(box,Brass,2,4);
                 box.style.paddingLeft=box.style.paddingRight=14;
-                var title=ReportLine(box,80);title.style.justifyContent=Justify.Center;
-                Art(title,LawIcon(step),72,72);
-                ReportCopy(title,group["name"]+"   ·   "+step["name"],19,true);
-                LawEffects(box,step);
-                ReportStrip(box,"At each checkpoint","ui-ic-scales");
+                var title=box[0];title.style.height=60;
+                Art(title,LawIcon(step),50,50).SendToBack();
+                title[0].style.marginRight=10;
+                LawEffects(box,step,true);
                 Forecast(box,step);
                 ReportCopy(box,"Three advances pass the law. Three setbacks fail it. Opposing groups’ clout increases setbacks, especially when Angry. Failure or abandonment after a checkpoint locks this proposal for two years. Only one enactment can run at a time.",14).style.marginTop=12;
                 var actions=ReportLine(box,52);actions.style.justifyContent=Justify.Center;
@@ -729,7 +736,10 @@ namespace Ledger.Player
                     var portrait=Art(summary,paintings?[ruler]!=null?ruler:"ui-ic-crown",119,119);
                     portrait.style.marginLeft=10;portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,2,60);
                     var identity=new VisualElement();summary.Add(identity);identity.style.flexGrow=1;
-                    ReportCopy(identity,role,13).style.color=BarGold;
+                    string countryName=(string)country["name"];
+                    string kind=new[]{"Free City","Commonwealth","Grand Duchy","Electorate","Empire","Union","Republic","Principality","Kingdom"}.FirstOrDefault(x=>countryName.StartsWith(x,StringComparison.Ordinal));
+                    identity.style.flexBasis=0;identity.style.minWidth=0;
+                    ReportCopy(identity,kind switch{"Free City"=>"Free city: ruled by its council","Grand Duchy"=>"Grand duchy","Union"=>"Federal union",_=>kind??"Head of State"},13).style.color=BarGold;
                     ReportCopy(identity,(string)country["name"],16,true);
                     ReportCopy(identity,"Ruler’s group   "+head?["name"],14);
                     var rating=new VisualElement();summary.Add(rating);rating.style.width=Length.Percent(42);
@@ -737,7 +747,11 @@ namespace Ledger.Player
                     double power=groups.Where(x=>(string)x["role"]=="Government"||(string)x["role"]=="Ruling").Sum(x=>(double)x["clout"]);
                     ReportCopy(rating,$"Government clout   {power:P0}",14,true);
                     SocietyBand(rating,power,BarGold);
-                    ReportCopy(rating,"Radicals   "+ReportHeads(allegiance["total"]["rad"])+"     Loyalists   "+ReportHeads(allegiance["total"]["loy"]));
+                    double inhabitants=Math.Max(1e-8,(double)allegiance["total"]["people"]);
+                    foreach(string side in new[]{"rad","loy"}){
+                        var total=allegiance["total"][side];
+                        ReportCopy(rating,(side=="rad"?"Radicals   ":"Loyalists   ")+ReportHeads(total)+$" · {(double)total/inhabitants:P1}",12).style.color=side=="rad"?BarRed:BarGreen;
+                    }
                     Coalition(cabinet);
                     var opposition=Box(line,"Opposition");
                     var sort=ReportLine(opposition,40);
@@ -848,7 +862,10 @@ namespace Ledger.Player
                     var info=Box(line,(string)group["name"],"bn-parliament");
                     var portraitRow=ReportLine(info,89);portraitRow.style.justifyContent=Justify.SpaceAround;
                     Art(portraitRow,"ig-"+group["id"],66,66);
-                    ReportCopy(portraitRow,$"{ReportRate(group["clout"])} clout"+((int?)group["rank"]==2?" · Powerful":""),19,true);
+                    var standing=new VisualElement();portraitRow.Add(standing);
+                    standing.style.flexGrow=1;standing.style.flexBasis=0;standing.style.minWidth=0;
+                    ReportCopy(standing,$"{ReportRate(group["clout"])} clout",18,true);
+                    if((int?)group["rank"]==2)ReportCopy(standing,"Powerful",15,true).style.color=BarGold;
                     var figure=Art(portraitRow,paintings?["pt-"+group["id"]]!=null?"pt-"+group["id"]:"ig-"+group["id"],73,73);
                     Edge(figure,Brass,1,37);figure.style.overflow=Overflow.Hidden;figure.scaleMode=ScaleMode.ScaleAndCrop;
                     ReportCopy(info,(string)group["story"]??"").style.marginBottom=6;
