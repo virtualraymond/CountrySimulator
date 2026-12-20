@@ -34,6 +34,9 @@ namespace Ledger.Player
         }
 
         void Navigate(string route,string selection=null,int initialTab=0)
+            =>NavigateReport(route,selection,initialTab,null);
+
+        void NavigateReport(string route,string selection,int initialTab,IndustryVisit industry)
         {
             if(route=="site"){Open("buildings","site:"+selection);return;}
             if(route=="interests"){Open("laws","government");return;}
@@ -44,16 +47,17 @@ namespace Ledger.Player
                 if(route=="why") LessonEvent("why");
                 if(route=="drawer") LessonEvent("whyLink");
                 LessonEvent("open",new {screen=route});
-                ShowInterface(route, view);
+                ShowInterface(route,view,industry);
             });
         }
 
-        void ShowInterface(string route, JObject view)
+        void ShowInterface(string route,JObject view,IndustryVisit industry=null)
         {
             switch (route)
             {
                 case "state": case "good": case "registry": case "olmarket": case "olgoods":
-                    Industry(route, view); break;
+                    if(route=="state"||route=="good")industry??=new IndustryVisit();
+                    Industry(route,view,industry);break;
                 case "freight": case "overseas": Transport(route, view); break;
                 case "interests": case "radicals": case "oligs": Society(route, view); break;
                 case "watch": Outliner(view); break;
@@ -64,7 +68,8 @@ namespace Ledger.Player
             }
             string selection=(string)view["selection"];
             int tab=(int?)view["initialTab"]??0;
-            Frame(route,route=="radicals"?AllegianceReopen():()=>Navigate(route,selection,tab),
+            if(route=="state")selection=keyboardState;
+            Frame(route,route=="radicals"?AllegianceReopen():()=>NavigateReport(route,selection,tab,industry),
                 route=="state"?keyboardState:selection);
         }
 
@@ -208,7 +213,57 @@ namespace Ledger.Player
             else if(capture.StartsWith("state-") || capture.StartsWith("good-"))
             {
                 string route=capture.Split('-')[0];
-                ShowInterface(route,await Task.Run(()=>session.Inspect("ui/"+route)));
+                string state=route=="state"?Environment.GetEnvironmentVariable("LEDGER_UI_STATE"):null;
+                var report=await Task.Run(()=>session.Inspect("ui/"+route+(string.IsNullOrEmpty(state)?"":"|"+state)));
+                if(!string.IsNullOrEmpty(state))report["selection"]=state;
+                ShowInterface(route,report);
+                if(!string.IsNullOrEmpty(state)&&terrain!=null){
+                    var locate=page.Q<Button>("state-locate")??throw new InvalidOperationException("Missing state locator");
+                    await Task.Yield();
+                    await Task.Yield();
+                    ClickControl(locate,page.panel.Pick(locate.worldBound.center));
+                    // Camera flight caps each integration step at 33 ms.
+                    for(int i=0;i<90&&terrain.Camera.Moving;i++)terrain.Camera.Advance(.033);
+                    DrawAtlas();
+                    if(atlasSelection!=setup.Tables["states"].IndexOf(state)||terrain.Camera.Moving||terrain.Camera.Zoom<2)
+                        throw new InvalidOperationException("State locator failed");
+                }
+                if(capture=="state-construct"||capture=="state-forecast"||capture=="state-order"){
+                    async Task ClickBuild(Button button){
+                        await Task.Yield();
+                        await Task.Yield();
+                        var position=button.worldBound.center;
+                        var hit=page.panel.Pick(position);
+                        ClickControl(button,hit);
+                        while(busy)await Task.Yield();
+                        await Task.Yield();
+                    }
+                    await ClickBuild(page.Q<Button>("state-build"));
+                    if(openPanel!="planner")throw new InvalidOperationException("State Build did not open construction");
+                    var option=page.Query<Button>().ToList().First(x=>x.name?.StartsWith("choose-building-")==true);
+                    if(capture!="state-construct"){
+                        await ClickBuild(option);
+                        await WaitForForecast();
+                        if(!(activeVisit.content.userData is ConstructionVisit selection)||selection.type==null)
+                            throw new InvalidOperationException("Construction choice did not register");
+                        if(capture=="state-order"){
+                            // Only the disposable, paused layout player may submit this test order.
+                            if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1"||speed!=0||session.Clock.Next.Index!=0)
+                                throw new InvalidOperationException("Expected a fresh paused layout player");
+                            int version=session.OrderVersion;
+                            await ClickBuild(page.Q<Button>("planner-levels-5"));
+                            await ClickBuild(page.Q<Button>("construct-in-"+state));
+                            var order=session.PendingOrders.LastOrDefault();
+                            if(session.OrderVersion!=version+1||(string)order?["kind"]!="state_build"||
+                                (string)order["args"]["state"]!=state||(string)order["args"]["type"]!=selection.type||
+                                (double)order["args"]["size"]!=5||session.Clock.Next.Index!=0)
+                                throw new InvalidOperationException("Unexpected paused construction order "+order);
+                            await WaitForForecast();
+                            Debug.Log("One five-level construction order verified while paused");
+                        }
+                    }
+                    Debug.Log("State Build pointer navigation passed "+capture);
+                }
             }
             else if(capture=="site" || capture.StartsWith("site-")){
                 var detail=await Task.Run(()=>session.Inspect("buildings"));

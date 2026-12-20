@@ -46,8 +46,19 @@ namespace Ledger.Player
 
         // Run from -ledgerLayoutCheck on a fresh Aurelith opening. Only navigation
         // and view controls are exercised. No orders, time controls or save actions.
+        static void ClickControl(Button target,VisualElement hit)
+        {
+            if(hit==null||hit!=target&&!target.Contains(hit))
+                throw new InvalidDataException("Blocked control "+target.name+" "+target.text);
+            var mouse=new Event{type=EventType.MouseDown,button=0,mousePosition=target.worldBound.center,clickCount=1};
+            using(var down=PointerDownEvent.GetPooled(mouse)){down.target=hit;hit.SendEvent(down);}
+            mouse.type=EventType.MouseUp;
+            using(var up=PointerUpEvent.GetPooled(mouse)){up.target=hit;hit.SendEvent(up);}
+        }
+
         async Task CheckInteractions()
         {
+            bool mouseInput=Environment.GetEnvironmentVariable("LEDGER_UI_CLICKS")=="1";
             var folder=Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTION_DIR");
             if(!string.IsNullOrWhiteSpace(folder))Directory.CreateDirectory(folder);
             var failures=new List<string>();
@@ -105,8 +116,9 @@ namespace Ledger.Player
             }
             async Task Activate(Button target)
             {
-                await Hit(target);
-                using(var ev=NavigationSubmitEvent.GetPooled())
+                var hit=await Hit(target);
+                if(mouseInput)ClickControl(target,hit);
+                else using(var ev=NavigationSubmitEvent.GetPooled())
                 {
                     ev.target=target;
                     target.SendEvent(ev);
@@ -294,6 +306,26 @@ namespace Ledger.Player
                 await Press(KeyCode.RightBracket);
                 await Destination("state");
                 var selected=keyboardState;
+                current="state-build";
+                await Tab("Buildings");
+                var stateSort=Body().Q<DropdownField>("state-building-sort");
+                stateSort.index=2;
+                activeVisit.week--;
+                ReloadReport();
+                while(busy)await Task.Yield();
+                await Layout();
+                Require(Body().Q<DropdownField>("state-building-sort")?.index==2,"Settlement reset the Buildings tab or sort");
+                await Activate(Body().Q<Button>("state-build"));
+                await Destination("planner");
+                Require(Body().Query<Button>().ToList().Any(b=>b.name?.StartsWith("choose-building-")==true),"Missing building choices");
+                visits[visits.Count-1].week--;
+                await Press(KeyCode.Escape);
+                await Destination("state");
+                Require(Body().Q<DropdownField>("state-building-sort")?.index==2,"Back after refresh lost the selected building sort");
+                await Activate(Body().Q<Button>("state-add-building"));
+                await Destination("planner");
+                await Press(KeyCode.Escape);
+                await Destination("state");
                 current="keyboard-previous";
                 await Press(KeyCode.LeftBracket);
                 float until=Time.realtimeSinceStartup+60;
@@ -490,6 +522,15 @@ namespace Ledger.Player
             });
             await Sequence("buildings",async ()=>{
                 await Switch("Buildings","buildings");
+                current="directory-build";
+                await Activate(page.Q<Button>("directory-build"));
+                await Destination("planner");
+                var option=Body().Query<Button>().ToList().First(b=>b.name?.StartsWith("choose-building-")==true);
+                await Activate(option);
+                Require(Body().userData is ConstructionVisit pick&&pick.type!=null,"Building choice did not select a type");
+                await Pass(current);
+                await Press(KeyCode.Escape);
+                await Destination("buildings");
                 current="building-filters";
                 var fold=Body().Query<Button>().ToList().First(x=>x.text?.Contains("Filters")==true);
                 string expanded=fold.text;

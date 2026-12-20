@@ -223,8 +223,12 @@ namespace Ledger.Player
             VisualElement card=null;
             void Close()
             {
-                card?.RemoveFromHierarchy();
+                var closing=card;
                 card=null;
+                // A page clear sends PointerLeave and Detach while the tip still
+                // has a parent but is no longer in that parent's child list.
+                if(closing!=null&&closing.parent==page&&page.hierarchy.IndexOf(closing)>=0)
+                    closing.RemoveFromHierarchy();
             }
             line.RegisterCallback<DetachFromPanelEvent>(_=>Close());
             line.RegisterCallback<PointerLeaveEvent>(_=>Close());
@@ -299,6 +303,14 @@ namespace Ledger.Player
             await System.Threading.Tasks.Task.Yield();
         }
 
+        sealed class ConstructionVisit
+        {
+            public string type,group,sort="gdp",ranking="Balance";
+            public bool reverse;
+            public int levels=1;
+            public bool availableOnly,descending=true;
+        }
+
         void ConstructionPicker(JObject view)
         {
             var panel = Panel();
@@ -320,7 +332,9 @@ namespace Ledger.Player
             string Heads(double? v)=>!v.HasValue?"—":v>=10000?$"{v/1000:N1}M":v>=1000?$"{v/1000:N2}M":
                 v>=10?$"{v:N0}k":v>=1?$"{v:N1}k":$"{v*1000:N0}";
             string Tech(string id)=>(string)setup.Tables.Find("techs",id)?["name"]??id;
-            string selected=refreshVisit?.content?.userData as string ?? (string)view["pickedType"];
+            var visit=refreshVisit?.content?.userData as ConstructionVisit??new ConstructionVisit();
+            panel.userData=visit;
+            string selected=visit.type??(string)view["pickedType"];
             selected=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE") switch
             {
                 "planner-grain" or "planner-ohio" or "planner-ohio-five"=>"farm",
@@ -332,9 +346,9 @@ namespace Ledger.Player
             string fixedType=FixedBuildingNote(selected)!=null?selected:null;
             bool overview=fixedType!=null || !types.Contains(selected);
             if(overview)selected=types[0];
-            string group=Group(fixedType??selected);
-            int levels=1;
-            bool availableOnly=false;
+            string group=visit.group??Group(fixedType??selected);
+            int levels=visit.levels;
+            bool availableOnly=visit.availableOnly;
             int forecastRequest=0;
             JObject forecast=null;
             var dock=new VisualElement { name="plans" };
@@ -423,15 +437,15 @@ namespace Ledger.Player
             }
             var overviewBody=new VisualElement();
             panel.Add(overviewBody);
-            string sortBy="gdp";
-            bool descending=true;
+            string sortBy=visit.sort;
+            bool descending=visit.descending;
             void PaintDock()
             {
                 page.Q("planner-fixed")?.RemoveFromHierarchy();
                 tabs.Clear();
                 tiles.Clear();
                 foreach (string category in types.Select(Group).Distinct())
-                    ButtonAt(tabs,category,()=>{ group=category; tiles.scrollOffset=Vector2.zero; PaintDock(); if(overview)PaintOverview(); },group==category);
+                    ButtonAt(tabs,category,()=>{ visit.group=group=category; tiles.scrollOffset=Vector2.zero; PaintDock(); if(overview)PaintOverview(); },group==category);
                 // These two state institutions appear on Chrome's dock but have no order quote.
                 var catalog=setup.Tables.Rows("buildings").Select(b=>(string)b["id"])
                     .Where(id=>(types.Contains(id) || FixedBuildingNote(id)!=null) && Group(id)==group).ToList();
@@ -579,8 +593,8 @@ namespace Ledger.Player
             var sizes=Row(panel);
             sizes.style.marginBottom=1;
             sizes.style.justifyContent=Justify.Center;
-            string sort="Balance";
-            bool reverse=false;
+            string sort=visit.ranking;
+            bool reverse=visit.reverse;
             var orders=new List<(string id,double? room,JObject args)>();
             const string shortcuts="Ctrl+click queues 10. Alt+click puts 1 first. Ctrl+Alt+click puts 10 first.";
             Button Order(VisualElement root,string caption,string target)
@@ -612,7 +626,7 @@ namespace Ledger.Player
                 makeCard=null;
                 overview=false;
                 selected=id;
-                panel.userData=id;
+                visit.type=id;
                 forecast=null;
                 orders.Clear();
                 sizes.Clear();
@@ -708,7 +722,7 @@ namespace Ledger.Player
                 Text(sizes,"Levels   ",13);
                 foreach(int value in new[]{1,5,10,0})
                 {
-                    var button=ButtonAt(sizes,value==0?"Max":value.ToString(),()=>{levels=value;PaintRows();},levels==value);
+                    var button=ButtonAt(sizes,value==0?"Max":value.ToString(),()=>{visit.levels=levels=value;PaintRows();},levels==value);
                     button.name="planner-levels-"+value;
                     button.style.width=44;
                 }
@@ -779,7 +793,7 @@ namespace Ledger.Player
                 header.style.backgroundImage=Lacquer(true);
                 void Column(string name,string caption,int width,string tooltip)
                 {
-                    var button=ButtonAt(header,caption,()=>{reverse=sort==name&&!reverse;sort=name;PaintRows();},sort==name);
+                    var button=ButtonAt(header,caption,()=>{visit.reverse=reverse=sort==name&&!reverse;visit.ranking=sort=name;PaintRows();},sort==name);
                     button.style.backgroundImage=Lacquer(true);
                     button.style.marginLeft=button.style.marginRight=0;
                     button.style.paddingLeft=button.style.paddingRight=1;
@@ -821,7 +835,15 @@ namespace Ledger.Player
                     if(r.quote["leg"]?.Type==JTokenType.Integer)args["leg"]=r.quote["leg"];
                     orders.Add((r.id,r.room,args));
                 }
-                foreach(var r in reverse?sorted.Reverse():sorted.AsEnumerable())
+                // Keep the originating state visible below the controls. This
+                // is presentation only. Build All keeps its economic ranking.
+                string origin=(string)view["pickedState"];
+                var visible=reverse?sorted.Reverse():sorted.AsEnumerable();
+                if(origin!=null){
+                    var first=entries.FirstOrDefault(x=>x.id==origin);
+                    if(first!=null)visible=visible.Where(x=>x.id!=origin).Prepend(first);
+                }
+                foreach(var r in visible)
                 {
                     string place=State(r.id);
                     var line=WelcomeLine(list,null);
@@ -870,10 +892,7 @@ namespace Ledger.Player
                         }
                     }
 
-                    if(r.id==(string)view["pickedState"]){
-                        Edge(line,BarGold,1,2);
-                        line.schedule.Execute(()=>{if(line.panel!=null)panel.ScrollTo(line);});
-                    }
+                    if(r.id==origin)Edge(line,BarGold,1,2);
                     string count=Qty(r.built)+(r.queued>0?" +"+Qty(r.queued):"");
                     Cell(line,count,45);
 
@@ -888,6 +907,7 @@ namespace Ledger.Player
                         var gain=Cell(line,r.earn.HasValue?(r.earn>=0?"▲ +":"▼ ")+ConstructionScreen.DisplayMoney(r.earn.Value):"—",72);
                         if(r.earn.HasValue)gain.style.color=(Color)(r.earn>=0?new Color32(155,214,138,255):new Color32(244,139,116,255));
                         var add=Order(line,"+",r.id);
+                        add.name="construct-in-"+r.id;
                         add.style.width=32;
                         add.style.fontSize=18;
                         add.style.color=(Color)new Color32(148,224,147,255);
@@ -1010,7 +1030,7 @@ namespace Ledger.Player
                 ButtonAt(queueStatus,"Construction budget",()=>Open("budget"));
                 if(orders.Count==0)Text(list,availableOnly?"No eligible states. Clear the filter to see why.":"No states can build this type now.",13);
             }
-            filter.clicked+=()=>{availableOnly=!availableOnly;PaintRows();};
+            filter.clicked+=()=>{visit.availableOnly=availableOnly=!availableOnly;PaintRows();};
             void PaintOverview()
             {
                 overviewBody.Clear();
@@ -1020,14 +1040,48 @@ namespace Ledger.Player
                     Text(overviewBody,FixedBuildingNote(fixedType),14).style.whiteSpace=WhiteSpace.Normal;
                 }
                 var head=WelcomeLine(overviewBody,"ui-ic-crane",22);
-                Text(head,"Production in States",16,true).style.flexGrow=1;
+                string destination=(string)view["pickedState"];
+                Text(head,destination==null?"Choose a building":"Build in "+State(destination),16,true).style.flexGrow=1;
                 ButtonAt(head,"Queue",()=>Open("construction"));
+                var categories=Row(overviewBody);
+                categories.style.flexWrap=Wrap.Wrap;
+                foreach(string category in types.Select(Group).Distinct()){
+                    string key=category;
+                    ButtonAt(categories,key,()=>{
+                        visit.group=group=key;tiles.scrollOffset=Vector2.zero;PaintDock();PaintOverview();
+                    },key==group);
+                }
+                var options=Row(overviewBody);
+                options.style.flexWrap=Wrap.Wrap;
+                foreach(string id in types){
+                    if(Group(id)!=group)continue;
+                    var option=ButtonAt(options,"",()=>Choose(id));
+                    option.name="choose-building-"+id;
+                    option.style.width=Length.Percent(32);
+                    option.style.marginLeft=option.style.marginRight=2;
+                    option.style.minWidth=0;
+                    option.style.flexShrink=0;
+                    option.style.height=79;
+                    option.style.marginBottom=4;
+                    option.style.flexDirection=FlexDirection.Column;
+                    option.style.justifyContent=Justify.FlexEnd;
+                    option.style.alignItems=Align.Stretch;
+                    option.style.backgroundImage=Painting(Icon(id),true);
+                    option.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
+                    var label=Text(option,Name(id),13,true);
+                    label.style.backgroundColor=new Color(.04f,.08f,.12f,.87f);
+                    label.style.whiteSpace=WhiteSpace.Normal;
+                    label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    label.pickingMode=PickingMode.Ignore;
+                    option.tooltip="Review construction costs for "+Name(id)+(destination==null?"":" in "+State(destination));
+                }
+                Text(overviewBody,"Production in States",16,true);
                 var columns=Row(overviewBody);
                 void Sort(string key,string label,int width,string tip)
                 {
                     var b=ButtonAt(columns,label+(sortBy==key?(descending?" ↓":" ↑"):""),()=>{
-                        descending=key==sortBy?!descending:key!="name";
-                        sortBy=key;
+                        visit.descending=descending=key==sortBy?!descending:key!="name";
+                        visit.sort=sortBy=key;
                         PaintOverview();
                     },sortBy==key);
                     b.style.width=width;

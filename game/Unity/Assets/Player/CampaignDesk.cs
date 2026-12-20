@@ -480,10 +480,30 @@ namespace Ledger.Player
                 if(weekOne)
                 {
                     if(next.Clock.Next.Index!=0)throw new InvalidOperationException("Week-one review requires a fresh campaign.");
-                    activeStep=Task.Run(()=>next.Advance(true));
-                    await activeStep;
+                    bool checkBuildings=Environment.GetEnvironmentVariable("LEDGER_UI_STATE_BUILDINGS")=="1";
+                    if(checkBuildings){
+                        var before=await Task.Run(()=>next.Inspect("ui/state"));
+                        before["initialTab"]=1;
+                        ShowInterface("state",before);
+                        await Task.Yield();
+                        var sort=page.Q<DropdownField>("state-building-sort")??throw new InvalidOperationException("State Buildings did not open");
+                        sort.index=2;
+                    }
+                    // Use normal playback so the reader sees only accepted publications.
+                    // Update owns the one report refresh after the worker finishes.
+                    Step(true);
+                    while(busy)await Task.Yield();
                     if(this==null || next!=session)return;
-                    ReceiveAlerts(false);
+                    if(next.Clock.Next.Index!=7||session.DisplayDay.Week!=1)
+                        throw new InvalidOperationException($"First settlement failed at day {next.Clock.Next.Index}");
+                    if(checkBuildings){
+                        float deadline=Time.realtimeSinceStartup+20;
+                        while((busy||activeVisit?.week!=1)&&Time.realtimeSinceStartup<deadline)await Task.Yield();
+                        int? sort=page.Q<DropdownField>("state-building-sort")?.index;
+                        if(activeVisit?.week!=1||sort!=2||page.Q<Button>("state-build")==null)
+                            throw new InvalidOperationException($"Settlement lost State Buildings or its sort. Panel {openPanel}, week {activeVisit?.week}, sort {sort}, busy {busy}");
+                        Debug.Log("State Buildings and Levels sort retained through settlement");
+                    }
                     Desk();
                     await Task.Yield();
                     Debug.Log($"Settled UI review · {setup.Map} · {nation} · week {next.Clock.Next.Week} · day {next.Clock.Next.Index}");
