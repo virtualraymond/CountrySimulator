@@ -6,7 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Assets/Simulation/Clearing/StockSpoilage.cs" />
-    <Compile Include="../Assets/Simulation/Markets/MarketStocks.cs" />
     <Compile Include="../Assets/Simulation/GameTables.cs" />
     <Compile Include="../Assets/Simulation/SaveNumbers.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

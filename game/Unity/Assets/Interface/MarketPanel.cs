@@ -16,7 +16,7 @@ namespace Ledger.Player
             public int Index, PriceState;
             public string Id, Name, Category;
             public bool Service, Short, Glut;
-            public double SortPrice, Price, Base, Buy, Sell, Lost, LostValue, Value, Made, Shelf, Inputs, Stores, Spoiled, Imports, Exports, Pipeline, Produced;
+            public double SortPrice, Price, Base, Buy, Sell, Lost, LostValue, Value, Made, Shelf, Inputs, Stores, Imports, Exports, Pipeline, Produced;
             public double Stock => Shelf+Inputs+Stores;
             public double Premium => Base>0 ? Price/Base-1 : 0;
             public bool Dormant => !Service && Math.Max(Math.Max(Buy,Sell),Math.Max(Stock,Math.Max(Imports,Exports)))<=1e-9;
@@ -165,7 +165,7 @@ namespace Ledger.Player
                         x.Value+=(supply-demand)*price;
                         if(x.Service)continue;
                         double Stock(string key)=>(double?)extra["stocks"][key]?[s*stride+x.Index]??0;
-                        x.Shelf+=Stock("shelf");x.Stores+=Stock("stores");x.Inputs+=Stock("inputs");x.Spoiled+=Stock("spoiled");
+                        x.Shelf+=Stock("shelf");x.Stores+=Stock("stores");x.Inputs+=Stock("inputs");
                         x.Imports+=Stock("imports");x.Exports+=Stock("exports");x.Pipeline+=Stock("pipeline");
                         x.Produced+=Stock("made");x.Made+=Stock("made")*price;
                     }
@@ -767,7 +767,7 @@ namespace Ledger.Player
                     string duration=double.IsNaN(cover)?"—":cover>=99?"99+ wk":cover.ToString(cover<10?"0.0":"0")+" wk";
                     Pair("Stocks  "+MarketQty(x.Stock),"Cover  "+duration);
                     Pair("On shelves  "+MarketQty(x.Shelf),"In stores  "+MarketQty(x.Stores));
-                    Pair("Input stocks  "+MarketQty(x.Inputs),"Spoiled /wk  "+MarketQty(x.Spoiled));
+                    Pair("Input stocks  "+MarketQty(x.Inputs),"");
                     Pair("Imports /wk  "+MarketQty(x.Imports),"Exports /wk  "+MarketQty(x.Exports));
                     var rank=extra["rank"][x.Index] as JObject;
                     Pair(rank==null?"No domestic production":$"Rank #{rank["rank"]} · {(double)rank["share"]:P1}",

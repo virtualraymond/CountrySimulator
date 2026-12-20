@@ -262,7 +262,7 @@ export function createWorld(tables, { startYear = START_YEAR } = {}) {
       inQty: f64(),                  // goods in buildings' INPUT stocks (building.inStock); the goods ledger counts them with qty
       store: f64(),                  // state stores owned by the treasury (crown / army stores)
     },
-    flows: {                         // this week's totals, zeroed at tick start; spoiled is part of used
+    flows: {                         // this week's totals, zeroed at tick start; spoiled stays zero for save compatibility
       made: f64(), used: f64(), spoiled: f64(),
       treasuryDepositLoss: new Float64Array(nNations), // one-off loss outside budget spending
       treasuryOut: new Float64Array(nNations), // treasury spending this week, redemptions excluded (money.pay; P6 feed, P7)

@@ -272,7 +272,7 @@ namespace Ledger.Player
                             line.schedule.Execute(()=>{if(line.panel!=null)panel.ScrollTo(line);});
                         }
                         var profession=r["qualification"]?.ToString()??(string)r["education"]??"";
-                        if(id=="cottagers")profession+="\nPeasants work a subsistence plot in each state. The family eats what it grows and surplus food spoils. Farm investments appear in each state's Buildings list.";
+                        if(id=="cottagers")profession+="\nPeasants work a subsistence plot in each state. The plot sells grain on the market and keeps unsold grain in stock. Farm investments appear in each state's Buildings list.";
                         if(id=="servants"){
                             profession+="\nServants work for Aristocrats, Capitalists and well-off households.";
                             var hands=rows.FirstOrDefault(x=>(string)x["id"]=="hands");

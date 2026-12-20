@@ -1,20 +1,12 @@
-// Stocks: every building keeps its unsold output on its own shelf (held), its inputs in an input stock (inStock), spoilage
-// (goods.md classes). Stock-based market, 18 Dec 2026.
+// Stocks: every building keeps its unsold output on its own shelf (held), its inputs in an input stock (inStock). Stock-based market, 18 Dec 2026.
 // Contract: core/market/CONTRACTS.md. Owner: package A (clearing and stocks).
 //
 // Invariant (ledger check 'stock-owners'): stocks.qty[s,g] = sum of held[g] of buildings in s + stocks.store[s,g] (+ traders' goods);
 // stocks.inQty[s,g] = sum of inStock[g] of buildings in s. The goods check counts qty + inQty + inTransit.
 // Only the helpers below change stocks.qty, held or store, so the invariant and the goods check hold.
 
-import { at, listServices } from '../state.js';
+import { at } from '../state.js';
 
-/**
- * spoilRates(tables) -> Float64Array(nGoods): share of stock lost per week (cached per tables object).
- * Test model goods: row.spoilWeek. Full goods: spoil "Slow" 0.002, "Slow (0.4%/wk)" 0.004, "Fast" 0.03,
- * "Never stored" (electricity) 1: what is not sold in the week is lost, like a service; anything else 0.
- * Services are never stored (0; they never reach stock). Tech P-43 halving: Phase 6.
- */
-export const SPOIL_CLASS = Object.freeze({ 'Slow': 0.002, 'Slow (0.4%/wk)': 0.004, 'Fast': 0.03, 'Never stored': 1 });
 const rateCache = new WeakMap();
 const neverCache = new WeakMap();
 /** neverStored(tables) -> Uint8Array(nGoods): 1 for goods that cannot be kept (spoil "Never stored": electricity). */
@@ -24,17 +16,9 @@ export function neverStored(tables) {
   return m;
 }
 export function spoilRates(tables) {
-  let r = rateCache.get(tables);
-  if (r) return r;
-  const svc = new Uint8Array(tables.goods.rows.length);
-  for (const sv of listServices(tables)) if (sv.good >= 0) svc[sv.good] = 1;
-  r = Float64Array.from(tables.goods.rows, (row, g) => {
-    if (svc[g]) return 0;
-    if (typeof row.spoilWeek === 'number') return Math.min(1, Math.max(0, row.spoilWeek));
-    return SPOIL_CLASS[row.spoil] ?? 0;
-  });
-  rateCache.set(tables, r);
-  return r;
+  let rates = rateCache.get(tables);
+  if (!rates) rateCache.set(tables, rates = new Float64Array(tables.goods.rows.length));
+  return rates;
 }
 
 /** addHeld(world, tables, b, g, qty): building b now owns qty more of good g in its state's stock. */
@@ -92,47 +76,5 @@ export function takeStore(world, s, g, qty) {
   world.stocks.store[i] -= qty; world.stocks.qty[i] -= qty;
 }
 
-/**
- * spoil(ctx): after all goods have cleared. For each building (dense order) and each held good (in goods
- * row order, never object-key order), and each store cell: loss = qty x rate; take it from the owner,
- * flows.used += loss, flows.spoiled += loss (the visible "spoiled" line). No reason records (a rule, not a choice).
- */
-export function spoil(ctx) {
-  const { world, tables } = ctx;
-  const rates = spoilRates(tables);
-  const rows = tables.goods.rows;
-  const nG = rows.length;
-  const { used, spoiled } = world.flows;
-  for (const b of world.buildings) {
-    for (let g = 0; g < nG; g++) {
-      const rate = rates[g];
-      if (!(rate > 0)) continue;
-      const q = b.held[rows[g].id];
-      if (!(q > 0)) continue;
-      const loss = q * rate;
-      takeHeld(world, tables, b, g, loss);
-      const i = at(world, b.state, g);
-      used[i] += loss; spoiled[i] += loss;
-    }
-    if (b.inStock) {                                  // input stocks spoil at the same rates
-      for (let g = 0; g < nG; g++) {
-        const rate = rates[g];
-        if (!(rate > 0)) continue;
-        const q = b.inStock[rows[g].id];
-        if (!(q > 0)) continue;
-        const loss = q * rate;
-        takeIn(world, tables, b, g, loss);
-        const i = at(world, b.state, g);
-        used[i] += loss; spoiled[i] += loss;
-      }
-    }
-  }
-  const store = world.stocks.store;
-  for (let i = 0; i < store.length; i++) {
-    const rate = rates[i % nG];
-    if (!(rate > 0) || !(store[i] > 0)) continue;
-    const loss = store[i] * rate;
-    takeStore(world, (i - (i % nG)) / nG, i % nG, loss);
-    used[i] += loss; spoiled[i] += loss;
-  }
-}
+// Legacy parity packets are identity operations, including for old goods tables.
+export function spoil() {}

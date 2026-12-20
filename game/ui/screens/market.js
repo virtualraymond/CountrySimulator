@@ -137,7 +137,7 @@ export function marketModel(store, tables, me) {
       gid, name: goodName(tables, gid), cat, makers: makersOf(gid),
       price: A.price?.[i], last: A.lastPrice?.[i], base: baseAt(i), band: bandAt(i), shortStates, glutStates, unfilled,
       supply: sumOver(A.supply, own, nG, g), demand: sumOver(A.demand, own, nG, g),
-      stock: stockAll, shelf, inStock, store: storeQ, spoiled: A.spoiled ? sumOver(A.spoiled, own, nG, g) : undefined,
+      stock: stockAll, shelf, inStock, store: storeQ,
       cover: coverWeeks(stockAll, demandQ),   // weeks all stocks last at this week's orders
       imports: xb?.inQ ?? 0, exports: xb?.outQ ?? 0,   // border-crossing shipments only (as Trade); per-state rows keep every route
       wantedV: valueOf(A.demand), supplyV: valueOf(A.supply), madeV: valueOf(A.made ?? A.supply), world: worldShare(store, me, gid), importsV: xb?.inV ?? 0, exportsV: xb?.outV ?? 0,
@@ -422,7 +422,6 @@ function goodDetail(r) {
     const split = stockSplit(r);
     kvs.push(kv('Stocks', q(r.stock), `All stocks in your states\n${split}`), kv('Cover', coverChip(r.cover), `Weeks all stocks last at this week's orders\n${split}`),
       ...(ok(r.inStock) ? [kv('In input stocks', q(r.inStock), "Held by the buildings that use it: about four weeks of their need; output falls when it runs out")] : []),
-      ...(ok(r.spoiled) && r.spoiled > 5e-4 ? [kv('Spoiled /wk', q(r.spoiled), 'Lost from stocks this week: the one sink for goods')] : []),
       kv('Imports /wk', r.imports > 5e-4 ? `${ARROW.down} ${q(r.imports)}` : '<span class="mk-z">—</span>'), kv('Exports /wk', r.exports > 5e-4 ? `${ARROW.up} ${q(r.exports)}` : '<span class="mk-z">—</span>'), kv('Output rank', rankHtml(r)));
     const gv = gapValue(r); if (ok(gv) && Math.abs(gv) >= 0.005) kvs.push(kv(gv > 0 ? 'Surplus worth' : 'Shortage worth', `${gv > 0 ? ARROW.up : ARROW.down} ${esc(money(Math.abs(gv)))}/wk`, 'Sell orders minus buy orders, each state at its own price'));
     if (ok(r.coming) && r.coming !== 0) kvs.push(kv('Being built', comingChip(r.coming, { explain: r.comingExplain })));

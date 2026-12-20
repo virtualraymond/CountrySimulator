@@ -47,10 +47,11 @@ test('start pipeline: waiting goods and lots load as route.waiting / lots in tra
   const { hash } = await loadTables(SRC);
   const sim = createSim({ tables, tablesHash: hash, seed: 1 });
   const ledger = createLedger();
-  const mine = sim.world.trade.lots.find((l) => l.route === lot.route && l.arrive === 2 && l.qty > 49);   // the loaded lot (spoils a little)
+  const mine = sim.world.trade.lots.find((l) => l.route === lot.route && l.arrive === 2 && l.qty === 50);
   assert.ok(mine, 'the loaded lot is in the sim');
   for (let i = 0; i < 4; i++) {
     assert.deepEqual(runWeek(sim, { ledger }).breaks ?? [], [], `week ${i}`);
+    assert.equal(mine.qty, 50);
     if (i < 2) assert.ok(sim.world.trade.lots.includes(mine), `still in transit after week ${i}`);
     if (i === 2) assert.ok(!sim.world.trade.lots.includes(mine), 'the lot landed on week 2');
   }

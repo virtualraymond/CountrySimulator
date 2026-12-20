@@ -36,7 +36,7 @@ const MONTH_TO_WEEK = 12 / 52;
  * Stock market (18 Dec 2026; replaces the 16 Dec reference oversupply rule and its lost-unsold goods). Output follows staff,
  * and staff follows what sells (salesShare, labour decide): every building plans to run all its open levels (run 1, capped only by its budget line and its mothballed
  * levels). A building keeps what it made and did not sell on its own shelf (building.held); it posts the whole shelf, and its
- * ask rises as the shelf runs down (core/market/clearing.js). Unsold goods are never destroyed, only spoilage takes them
+ * ask rises as the shelf runs down (core/market/clearing.js). Unsold goods are never destroyed
  * (services, which cannot be stored, still lose unsold capacity). Inputs are bought into an INPUT STOCK (building.inStock,
  * about INPUT_WEEKS of use, refilled over INPUT_REFILL weeks) and output is limited by what the stock holds. SALES_EMA: weight
  * of this week in building.sales (average weekly sales of the main output; a statistic: the warm-up freezes it, the reason
@@ -219,7 +219,7 @@ export function compileRecipes(tables) {
 /**
  * recipeOf(tables, building) -> Recipe: building.method, else '<type>#default', else the type's first method
  * (tables order), else an empty recipe (a type no longer in the tables makes and pays nothing; its held stock
- * still sells and spoils, so a save from older tables keeps its stock ledger whole).
+ * still sells, so a save from older tables keeps its stock ledger whole).
  */
 /**
  * recipeById(tables, id) -> Recipe | undefined: a methods row's recipe, else the mix of method groups the id names
@@ -308,7 +308,7 @@ export function beginWeek(ctx) {
     a.eaten = 0;   // P4-labour: plot food eaten by the Cottagers
     if (bd.plot) { a.revDues = 0; a.revFood = 0; a.revFab = 0; a.soldFab = 0; a.madeF = 0; a.subsist = 0; }   // plot sales: dues / families' grain, homespun; subsistence income
     a.dividend = 0; a.retained = 0; a.svc = 0;   // P10 s.6.1
-    if (bd.plot) a.spoiled = 0;                  // subsistence plot (owner rule 3, 16 Dec 2026): surplus spoiled this week
+    if (bd.plot) a.spoiled = 0;  // Legacy save field
   }
   ctx.scratch.carting = new Float64Array(B.length);
   ctx.scratch.prod = null;
@@ -624,7 +624,7 @@ export function salesShare(world, tables, bd) {
  *   stocks.addHeld(made); flows.made += made; acct.made += made;
  *   book.addSell({ type: BUILDING, id: b, qty: its whole shelf, F: its normal weekly sales, a: its normal price, trend,
  *                  out: its normal weekly output (sell orders) }).
- * Every unit made goes onto the building's shelf first and leaves it only through the clearing (sold) or spoilage;
+ * Every unit made goes onto the building's shelf first and leaves it only through the clearing (sold);
  * what it does not sell stays held. HOOKS.offerMult withholds a share of the shelf from the book (it stays held).
  */
 export function postSells(ctx, book, s, g) {
@@ -665,8 +665,7 @@ export function postSells(ctx, book, s, g) {
 /**
  * plotSell(ctx, book, b, g): a plot (P4-labour s.6.1) realises made = plotYield x capacity x yield x mods into held
  * stock and offers its whole shelf like any seller (Raymond 18 Dec 2026, Victoria 3's subsistence buildings with our
- * stockpiles): unsold grain stays on the shelf, its ask falling as the shelf grows, and spoils at the good's rate
- * (stocks.spoil). The families buy their food on the market; the dues share of the grain's proceeds is the Gentry's (settlePlot).
+ * stockpiles): unsold grain stays on the shelf, its ask falling as the shelf grows. The families buy their food on the market; the dues share of the grain's proceeds is the Gentry's (settlePlot).
  */
 function plotSell(ctx, book, b, g) {
   const { world, tables } = ctx;

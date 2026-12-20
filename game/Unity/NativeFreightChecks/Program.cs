@@ -9,7 +9,7 @@ var reasons=new JArray();
 var scratch=new JObject();
 using(TradeRows.Open(world))
 {
-    NativeFreight.Land(world,reasons,scratch,new MarketGoods(NativeData.Tables(data)).SpoilRates);
+    NativeFreight.Land(world,reasons,scratch);
     scratch["inventory"]=NativeTraders.Inventory(world,true);
     var planner=new NativeFreight.Planner(world,reasons,scratch);
     planner.Prepare();

@@ -20,7 +20,7 @@ namespace Ledger.Simulation
 
         internal sealed class Columns
         {
-            internal double[] Pool, Inbound, Refill, Bought, Sent, Sold, Spoil;
+            internal double[] Pool, Inbound, Refill, Bought, Sent, Sold;
             internal double[] Transit, Incoming, Outgoing;
             internal JArray Lots;
             internal System.Collections.Generic.List<Shipment> Dispatched;
@@ -140,7 +140,6 @@ namespace Ledger.Simulation
             var inbound = live?.Inbound ?? Dense(overseas["inbound"]);
             var refill = live?.Refill ?? Dense(overseas["wkRefill"]);
             var sold = live?.Sold ?? Dense(overseas["wkSold"]);
-            var spoil = live?.Spoil ?? Dense(overseas["wkSpoil"]);
             string RegionGood(int i)
             {
                 int r = i / goods;
@@ -153,7 +152,7 @@ namespace Ledger.Simulation
                 double expectedPool = openingPool[i] + refill[i] - bought[i];
                 if (!Near(expectedPool,pool[i]))
                     breaks.Add(Break("overseas-goods",week,expectedPool,pool[i],RegionGood(i) + " pool"));
-                double expectedInbound = openingInbound[i] + sent[i] - sold[i] - spoil[i];
+                double expectedInbound = openingInbound[i] + sent[i] - sold[i];
                 if (!Near(expectedInbound,inbound[i]))
                     breaks.Add(Break("overseas-goods",week,expectedInbound,inbound[i],RegionGood(i) + " inbound"));
             }

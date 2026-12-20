@@ -295,7 +295,6 @@ namespace Ledger.Simulation
             }
             balances?.Flush();
             yield return "goods";
-            NativeTraders.Spoil(w, reasons, scratch);
             NativeServices.Run(w, reasons, scratch);
             balances?.Dispose();
             NativeFreight.Dispatch(w, reasons, scratch);

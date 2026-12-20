@@ -164,7 +164,7 @@ function profNote(r, model) {
   const parts = [];
   if (qualificationNote[r.id]) parts.push(qualificationNote[r.id]);
   else if (r.education) parts.push(`Needs: ${r.education}`);
-  if (r.id === 'cottagers') parts.push("Peasants work one plot of subsistence farming per state (its size is their workers). They sell none of it: the family eats what it grows and the surplus spoils. Farm buildings they invest in show on each state's Buildings list.");
+  if (r.id === 'cottagers') parts.push("Peasants work one plot of subsistence farming per state (its size is their workers). The plot sells grain on the market and keeps unsold grain in stock. Farm buildings they invest in show on each state's Buildings list.");
   if (r.id === 'servants') {
     const fh = model.rows.find((q) => q.id === 'hands');
     parts.push(`Servants work for Aristocrats, Capitalists and well-off pops.${Number.isFinite(r.wage) ? ` Wage ${money(r.wage)} a week` : ''}${Number.isFinite(fh?.wage) ? ` against Laborers ${money(fh.wage)}` : ''}.`);

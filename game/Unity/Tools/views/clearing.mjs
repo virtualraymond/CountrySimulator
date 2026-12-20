@@ -5,9 +5,8 @@ import { serviceClearing } from './service-clearing.mjs';
 import { budgetInputs, applyBudgets } from './budgets.mjs';
 import { settle } from '../core/production.js';
 import { indexSellers } from '../core/trade/traders.js';
-import { spoilInputs, applySpoil } from './spoil.mjs';
 import { dispatchInputs, applyDispatch } from './dispatch.mjs';
-import { traderSpoilInputs, applyTraderSpoil, traderSettlementInputs, applyTraderSettlement } from './trader-settlement.mjs';
+import { traderSettlementInputs, applyTraderSettlement } from './trader-settlement.mjs';
 
 // As in stages/clearing.js, reserve front orders before household budgets.
 // Each service sees all sales, and buildings settle after dispatch.
@@ -26,8 +25,6 @@ export function* clearMarkets(ctx,order) {
   }
   scratch.traderSellers=null;
   yield {phase:'day',label:'goods'};
-  applySpoil(ctx,yield {phase:'spoil',packet:spoilInputs(ctx)});
-  applyTraderSpoil(ctx,yield {phase:'traderSpoil',packet:traderSpoilInputs(ctx)});
   yield* serviceClearing(ctx,book);
   applyDispatch(ctx,yield {phase:'dispatch',packet:dispatchInputs(ctx)});
   settle(ctx);

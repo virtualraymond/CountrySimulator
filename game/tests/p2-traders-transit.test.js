@@ -40,7 +40,6 @@ test('seller index preserves nation order across 32-bit boundaries and planned-o
   const ctx = { world: { trade, dims }, scratch: {} };
   const index = ctx.scratch.traderSellers = traders.indexSellers(ctx);
   assert.deepEqual(index, [[0, 16, 31, 32], [15, 16, 31, 34]]);
-  assert.deepEqual(ctx.scratch.stockedTraders, [0, 31, 32, 62, 69]);
   traders.postSells(ctx, { addSellAt() {} }, 0, 1);
   assert.equal(trade.soldAvg[63], 5);
 });
@@ -62,6 +61,7 @@ test('weekly seller index follows new arrivals, empty shelves and restored saves
   assert.deepEqual(index(), [31, 64]);
 });
 
+// Historical case ID below. Current rule: seller indexing preserves remaining goods after sales.
 test('indexed spoilage uses remaining stock after sales and drops its index', () => {
   const run = indexed => {
     const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);
@@ -241,6 +241,7 @@ test('trader held stock keeps stocks.qty in step; overselling throws', () => {
   assert.throws(() => traders.takeTraderHeld(world, 1, 2, GRAIN, 5));
 });
 
+// Historical case ID below. Current rule: transit delivers the entire shipment without consumption.
 test('transit: spoilage at the destination cell, arrival into trader held, goods conserved', () => {
   const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);
   const cell = at(world, 2, GRAIN);
@@ -250,11 +251,11 @@ test('transit: spoilage at the destination cell, arrival into trader held, goods
   world.week = 1;
   const before = world.stocks.qty[cell] + world.stocks.inTransit[cell];
   traders.spoilTransit(ctx);
-  close(world.trade.lots[0].qty, 98); close(world.flows.spoiled[cell], 2); close(world.flows.used[cell], 2);
+  close(world.trade.lots[0].qty, 100); close(world.flows.spoiled[cell], 0); close(world.flows.used[cell], 0);
   traders.arrive(ctx);
   assert.equal(world.trade.lots.length, 0);
-  close(world.stocks.inTransit[cell], 0); close(world.stocks.qty[cell], 98);
-  close(world.trade.held[(0 * 3 + 2) * 2 + GRAIN], 98);
+  close(world.stocks.inTransit[cell], 0); close(world.stocks.qty[cell], 100);
+  close(world.trade.held[(0 * 3 + 2) * 2 + GRAIN], 100);
   close(world.stocks.qty[cell] + world.stocks.inTransit[cell], before - world.flows.used[cell]);
 });
 

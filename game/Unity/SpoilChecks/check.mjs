@@ -57,5 +57,5 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
     cases++; owners+=world.buildings.length; cells+=nStates*nGoods;
   }
 }
-assert.ok(removed>0);
+assert.equal(removed,0);
 console.log('Matched '+cases+' spoilage fixtures, '+owners+' building inventories and '+cells+' state-good cells. '+removed+' entries removed.');

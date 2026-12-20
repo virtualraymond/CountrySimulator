@@ -16,7 +16,6 @@ import { HOLDER, pay } from '../money.js';
 import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import { at, listServices } from '../state.js';
-import { spoilRates } from '../market/stocks.js';
 import { taperOf } from '../market/curve.js';
 import { shelfPrice, coverOf, etaOf, OUTPUT_WINDOW } from '../market/clearing.js';   // (import cycle: read at call time only)
 import { CLS as BUY_CLS } from '../market/rationing.js';
@@ -913,7 +912,6 @@ export function seedPipeline(world, tables) {
  * runFreight(ctx): stage 3 'freight', weekly. The order is part of the contract (CONTRACTS.md s.2).
  *   1. tariffs.expireOverrides(ctx)
  *   2. overseas.weekly(ctx)                       (region prices, pools, rings; before anyone reads them)
- *   3. spoilTransit(ctx)                          (lots lose goods.md spoilage for this week at sea / on the road)
  *   4. arrive(ctx)                                (lots due land in trade.held at dst, or are sold to the region)
  *   5. findRoutes(ctx)                            (route search on last week's prices, a quarter of the destinations a
  *                                                 week: each one every ROUTE_EVERY weeks; Phase 10 stagger)
@@ -931,7 +929,6 @@ export function* freightDays(ctx) {
   try {
     tariffs.expireOverrides(ctx);
     if (hasOverseas(world)) overseas.weekly(ctx);
-    spoilTransit(ctx);
     arrive(ctx);
     // Search only changes routes. Prices, tariffs and stocks stay fixed until
     // allocation, which consumes the spare quantities in route order.
@@ -951,29 +948,8 @@ export function* freightDays(ctx) {
   }
 }
 
-/**
- * spoilTransit(ctx): each lot loses qty x spoilRates[g] (goods.md classes; same rates as stock). Land lots: inTransit
- * [dst,g] -= loss, flows.used[dst,g] and flows.spoiled[dst,g] += loss. Overseas-bound lots: inbound[r,g] -= loss,
- * wkSpoil[r,g] += loss.
- */
-export function spoilTransit(ctx) {
-  const { world, tables } = ctx;
-  const rates = spoilRates(tables), nG = world.dims.nGoods;
-  const { used, spoiled } = world.flows;
-  for (const lot of world.trade.lots) {
-    const rate = rates[lot.good];
-    if (!(rate > 0) || !(lot.qty > 0)) continue;
-    const loss = lot.qty * rate;
-    lot.qty -= loss;
-    if (isRegionEnd(lot.dst)) {
-      const o = world.continent.overseas, i = regionOf(lot.dst) * nG + lot.good;
-      o.inbound[i] -= loss; o.wkSpoil[i] += loss;
-    } else {
-      const i = at(world, lot.dst, lot.good);
-      world.stocks.inTransit[i] -= loss; used[i] += loss; spoiled[i] += loss;
-    }
-  }
-}
+// Compatibility with isolated transit packets.
+export function spoilTransit() {}
 
 /**
  * arrive(ctx): lots with arrive <= week, in lot order. Land lot: inTransit[dst,g] -= qty, stocks.qty[dst,g] += qty,
@@ -2068,11 +2044,8 @@ export function indexSellers(ctx) {
   const { nStates, nGoods, nNations } = ctx.world.dims;
   const cells = nStates * nGoods, sellers = new Array(cells);
   const plan = plannedInflow(ctx);
-  // Clearing only removes trader stock. Spoilage can visit the same positive
-  // cells in storage order, including those sold down to zero in the meantime.
-  const stocked = ctx.scratch.stockedTraders = [];
   // Merge planned-only cells without probing the route map for every empty
-  // cell. Enumerating low bits first preserves nation order and spoilage order.
+  // cell. Enumerating low bits first preserves nation order.
   const count = nNations * cells;
   const trade = ctx.world.trade, week = ctx.world.week;
   const prev = sellerIndex.get(trade);
@@ -2090,8 +2063,7 @@ export function indexSellers(ctx) {
   for (let j = 0; j < flags.length; j++) {
     for (let bits = flags[j]; bits; bits &= bits - 1) {
       const k = j * 32 + 31 - Math.clz32(bits & -bits);
-      if (held[k] > 0) stocked.push(k);
-      else if (!inAvg || (inAvg[k] === 0 && !(landed[k] > 0) && !plan.has(k))) {
+      if (!(held[k] > 0) && (!inAvg || (inAvg[k] === 0 && !(landed[k] > 0) && !plan.has(k)))) {
         flags[j] &= ~(1 << (k & 31));
         continue;
       }
@@ -2476,38 +2448,8 @@ function minOf(a, m) {
   return m;
 }
 
-/**
- * spoilHeld(ctx): clearing step 3b, right after stocks.spoil. Goods the traders own in state stocks spoil at the same
- * rate as stores (review P2 fix 3): trade.held[n,s,g] and route.waiting (source state) lose qty x spoilRates[g];
- * stocks.qty, flows.used and flows.spoiled at that cell follow. route.unpaid shrinks in step.
- */
-export function spoilHeld(ctx) {
-  const { world, tables } = ctx;
-  const rates = spoilRates(tables);
-  const { nStates: nS, nGoods: nG } = world.dims;
-  const { used, spoiled } = world.flows;
-  const held = world.trade.held;
-  const stocked = ctx.scratch?.stockedTraders;
-  if (stocked) ctx.scratch.stockedTraders = null;
-  for (const j of stocked ?? held.keys()) {
-    const g = j % nG, rate = rates[g];
-    if (!(rate > 0) || !(held[j] > 0)) continue;
-    const s = Math.floor(j / nG) % nS, n = Math.floor(j / (nG * nS));
-    const loss = held[j] * rate;
-    takeTraderHeld(world, n, s, g, loss);
-    const i = at(world, s, g);
-    used[i] += loss; spoiled[i] += loss;
-  }
-  for (const r of world.trade.routes) {
-    const rate = rates[r.good];
-    if (!(rate > 0) || !(r.waiting > 0) || isRegionEnd(r.src)) continue;
-    const loss = r.waiting * rate;
-    r.waiting -= loss;
-    if (r.unpaid) r.unpaid *= 1 - rate;
-    const i = at(world, r.src, r.good);
-    world.stocks.qty[i] -= loss; used[i] += loss; spoiled[i] += loss;
-  }
-}
+// Compatibility with isolated settlement packets.
+export function spoilHeld() {}
 
 /**
  * settle(ctx): clearing step 5b, after production.settle. Per nation: the week's trade lines (weekIn / weekOut: what its
