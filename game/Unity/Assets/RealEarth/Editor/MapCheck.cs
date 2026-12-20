@@ -103,6 +103,8 @@ namespace Ledger.RealEarth.Editor
                 var detail=Environment.GetEnvironmentVariable("LEDGER_DETAIL");
                 var watch=System.Diagnostics.Stopwatch.StartNew();
                 using var earth=new EarthTerrain(view,cam,geo,nations,folder,rt.width,rt.height,detail,previewWater);
+                if(Environment.GetEnvironmentVariable("LEDGER_REQUIRE_CLIMATE")=="1" && !earth.ClimateReady)
+                    throw new System.InvalidOperationException("Climate package unavailable");
                 if(Environment.GetEnvironmentVariable("LEDGER_REQUIRE_COAST")=="1" && !earth.CoastReady)
                     throw new InvalidDataException("Missing world shoreline package");
                 Debug.Log("Real Earth initialisation ms "+watch.ElapsedMilliseconds);
@@ -186,7 +188,7 @@ namespace Ledger.RealEarth.Editor
                         ("swiss",8.4,-46.2,44),("alpine",8.4,-46.2,165),
                         ("himalaya",86.95,-27.99,118),("sahara",10.4,-23.4,75),
                         ("amazon",-61.2,3.1,55),("norway",6.2,-61.5,100),
-                        ("java",110.5,7.5,85),("aleutian",179.99,-51.7,96),("swiss-return",8.4,-46.2,44)})
+                        ("sahel",2.0,-14.0,40),("java",110.5,7.5,85),("aleutian",179.99,-51.7,96),("swiss-return",8.4,-46.2,44)})
                     {
                         earth.Camera.Focus(new Point(east,south),zoom,0);
                         earth.Draw();

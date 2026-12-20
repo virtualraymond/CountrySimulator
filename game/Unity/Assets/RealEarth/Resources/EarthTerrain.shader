@@ -14,7 +14,8 @@ Shader "Ledger/EarthTerrain"
             #pragma target 3.5
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
-            sampler2D _Land, _Wash, _Index, _Palette, _Height, _Ground;
+            float _ClimateActive, _WaterPreview;
+            sampler2D _Climate, _Land, _Wash, _Index, _Palette, _Height, _Ground;
             // Height rows 0..127 are full detail, 128..191 are the regional parent.
             Texture2D<float4> _Pages;
             UNITY_DECLARE_TEX2DARRAY(_Elevation);
@@ -222,6 +223,13 @@ Shader "Ledger/EarthTerrain"
                 {
                     clip(id-.5);
                     float3 river=lerp(float3(.25,.42,.51),float3(.54,.68,.68),smoothstep(.44,1,abs(i.band.x)));
+                    [branch] if(_WaterPreview>.5 && _Overlay<.5 && _Blend>0)
+                    {
+                        float bank=smoothstep(.54,1,abs(i.band.x));
+                        float glint=tex2Dlod(_Wash,float4(frac(uv*float2(94,182)),0,0)).r-.91;
+                        float3 stream=lerp(float3(.125,.32,.41),float3(.40,.58,.57),bank);
+                        river=lerp(river,stream+.21*glint,_Blend);
+                    }
                     river*=lerp(.64,1,SHADOW_ATTENUATION(i));
                     #ifndef UNITY_COLORSPACE_GAMMA
                     river=GammaToLinearSpace(river);
@@ -234,7 +242,8 @@ Shader "Ledger/EarthTerrain"
                 float outline=max(max(abs(a-id),abs(b-id)),max(abs(c-id),abs(d-id)))>0;
                 float nation=step(.002,max(max(abs(ink(a).a-pigment.a),abs(ink(b).a-pigment.a)),
                     max(abs(ink(c).a-pigment.a),abs(ink(d).a-pigment.a))));
-                if(highCoast && min(scenario,min(min(a,b),min(c,d)))<.5)outline=0;
+                // Water overlapping a coarse scenario land polygon is not a border.
+                if(highCoast && (id<.5 || min(scenario,min(min(a,b),min(c,d)))<.5))outline=0;
                 float grain=tex2D(_Wash,uv).r;
                 float fiber=tex2D(_Wash,frac(uv*9)).r;
                 float3 paper=float3(.92,.884,.766)*(.83+.17*grain+.10*(fiber-.9));
@@ -243,7 +252,15 @@ Shader "Ledger/EarthTerrain"
                 float e=tex2D(_Height,sampleUV).r;
                 float h=tex2D(_Height,sampleUV+stepUV).r-tex2D(_Height,sampleUV-stepUV).r;
                 float detail=tex2D(_Wash,frac(uv*float2(51,47))).r-.91;
-                float3 physical=tex2D(_Land,uv).rgb*(1+detail*.52+(fiber-.91)*.34);
+                float3 physical=tex2D(_Land,uv).rgb;
+                // The map spans 85 N to 85 S. The climate grid includes the poles.
+                [branch] if(_ClimateActive>.5 && _Blend>.01 && _Overlay<.5)
+                {
+                    float4 climate=tex2D(_Climate,float2(uv.x,(uv.y*170+5)/180));
+                    float3 tint=climate.rgb*clamp(1+1.77*(grain-.91),.58,1.16);
+                    physical=lerp(physical,tint,.72*climate.a);
+                }
+                physical*=1+detail*.52+(fiber-.91)*.34;
                 float shade=clamp(1+h*(2+3*e),.50,1.52);
                 float lit=0;
                 [branch] if(_ElevationMix.x>0 && id>0 && _Blend>.01)
@@ -300,6 +317,17 @@ Shader "Ledger/EarthTerrain"
                         // ETOPO inland surface heights are not lake depths.
                         float shelf=1-smoothstep(0,260,max(0,-bed.x));
                         float3 seaTint=lerp(float3(.072,.182,.29),float3(.153,.348,.393),shelf);
+                        [branch] if(_WaterPreview>.5 && _Overlay<.5)
+                        {
+                            // A narrow linear shelf saturates on steep drop-offs.
+                            // Spread the transition over both shelf and deep ocean.
+                            float depth=max(0,-bed.x);
+                            float shoal=rcp(1+depth/125);
+                            float basin=rcp(1+depth/1750);
+                            seaTint=lerp(float3(.06,.145,.255),float3(.09,.26,.36),basin);
+                            seaTint=lerp(seaTint,float3(.18,.405,.435),shoal*.86);
+                            seaTint+=float3(.038,.054,.056)*saturate((fiber-.87)*6)*shoal;
+                        }
                         deep=lerp(deep,seaTint*(.99+.095*detail+.065*(fiber-.91)),bed.w*.86);
                     }
                     float3 bankWash=highCoast?0:float3(.055,.122,.115)*saturate(rings);

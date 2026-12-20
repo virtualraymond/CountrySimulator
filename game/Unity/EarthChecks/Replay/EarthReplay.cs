@@ -19,7 +19,7 @@ public sealed class EarthReplay:MonoBehaviour
     readonly Clock timer=new();
     readonly FrameTiming[] timings=new FrameTiming[1];
     readonly List<(double ms,int events,double dispatch,double advance,double preparation,
-        double x,double y,double zoom,int tiles,double cpu,double gpu,ulong stamp)> samples=new(12000);
+        double x,double y,double zoom,int tiles,double cpu,double gpu,ulong stamp,double submit,double read,double copy,double encoding,int street)> samples=new(12000);
     (string kind,double ms,float x,float y,float wheel)[] events;
     double duration,last;
     int index;
@@ -34,6 +34,7 @@ public sealed class EarthReplay:MonoBehaviour
     string capture;
     readonly Queue<Task> encoders=new();
     int nextFrame;
+    double read,copy,encoding;
     void Capture()
     {
         if(!image || !timer.IsRunning || done)return;
@@ -42,13 +43,19 @@ public sealed class EarthReplay:MonoBehaviour
             int frame=(int)(last*30/1000);
             if(frame>=510)return;
             if(frame<nextFrame)return;
+            double begin=timer.Elapsed.TotalMilliseconds;
             image.ReadPixels(new Rect(0,0,image.width,image.height),0,0,false);
+            double fetched=timer.Elapsed.TotalMilliseconds;
+            read=fetched-begin;
             byte[] pixels=image.GetRawTextureData();
+            double copied=timer.Elapsed.TotalMilliseconds;
+            copy=copied-fetched;
             uint width=(uint)image.width,height=(uint)image.height;
             string filename=Path.Combine(capture,frame.ToString("D4")+".jpg");
             if(encoders.Count>=4)encoders.Dequeue().GetAwaiter().GetResult();
             encoders.Enqueue(Task.Run(()=>
                 File.WriteAllBytes(filename,ImageConversion.EncodeArrayToJPG(pixels,GraphicsFormat.R8G8B8A8_UNorm,width,height,0,93))));
+            encoding=timer.Elapsed.TotalMilliseconds-copied;
             nextFrame=frame+1;
         }
         catch(Exception ex){Fail(ex);}
@@ -89,6 +96,8 @@ public sealed class EarthReplay:MonoBehaviour
             var view=gameObject.AddComponent<EarthView>();
             earth=new EarthTerrain(view,cam,geo,nations.Select(n=>(string)n["id"]).ToArray(),
                 folder,Screen.width,Screen.height,Env("LEDGER_DETAIL"));
+            if(Env("LEDGER_REQUIRE_CLIMATE")=="1" && !earth.ClimateReady)
+                throw new System.InvalidOperationException("Climate package unavailable");
             if(Env("LEDGER_REQUIRE_COAST")=="1" && !earth.CoastReady)
                 throw new InvalidDataException("Missing world shoreline package");
             panel=ScriptableObject.CreateInstance<PanelSettings>();
@@ -161,6 +170,8 @@ public sealed class EarthReplay:MonoBehaviour
             earth.Draw();
             double drawn=timer.Elapsed.TotalMilliseconds;
             cam.Render();
+            double submitted=timer.Elapsed.TotalMilliseconds;
+            read=copy=encoding=0;
             var previous=RenderTexture.active;
             try{RenderTexture.active=target;Capture();}
             finally{RenderTexture.active=previous;}
@@ -168,15 +179,16 @@ public sealed class EarthReplay:MonoBehaviour
             FrameTimingManager.CaptureFrameTimings();
             FrameTiming frame=FrameTimingManager.GetLatestTimings(1,timings)>0?timings[0]:default;
             samples.Add((ms,index-before,sent-ms,advanced-sent,drawn-advanced,c.X,c.South,c.Zoom,
-                earth.DetailTiles,frame.cpuFrameTime,frame.gpuFrameTime,frame.frameStartTimestamp));
+                earth.DetailTiles,frame.cpuFrameTime,frame.gpuFrameTime,frame.frameStartTimestamp,
+                submitted-drawn,read,copy,encoding,earth.StreetVisible?1:0));
             if(ms<duration)return;
             done=true;
             while(encoders.Count>0)encoders.Dequeue().GetAwaiter().GetResult();
             using(var file=new StreamWriter(Env("LEDGER_TIMINGS")))
             {
-                file.WriteLine("ms,events,input,advance,draw,x,y,zoom,tiles,cpu,gpu,stamp");
+                file.WriteLine("ms,events,input,advance,draw,x,y,zoom,tiles,cpu,gpu,stamp,submit,read,copy,encoding,street");
                 foreach(var s in samples)
-                    file.WriteLine(FormattableString.Invariant($"{s.ms},{s.events},{s.dispatch},{s.advance},{s.preparation},{s.x},{s.y},{s.zoom},{s.tiles},{s.cpu},{s.gpu},{s.stamp}"));
+                    file.WriteLine(FormattableString.Invariant($"{s.ms},{s.events},{s.dispatch},{s.advance},{s.preparation},{s.x},{s.y},{s.zoom},{s.tiles},{s.cpu},{s.gpu},{s.stamp},{s.submit},{s.read},{s.copy},{s.encoding},{s.street}"));
             }
             Debug.Log($"Street {earth.Street.X} {earth.Street.Y} loaded={earth.StreetLoaded}");
             Debug.Log($"Replay complete {index} events {samples.Count} updates");
