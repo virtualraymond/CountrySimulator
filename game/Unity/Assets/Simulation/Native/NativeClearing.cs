@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Ledger.Simulation.Markets;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeClearing
+    {
+        sealed class Context
+        {
+            public readonly GameTables Tables;
+            public readonly MarketGoods Goods;
+            public readonly MarketStocks Stocks;
+            public Context(NativeWorld w)
+            {
+                Tables = NativeData.Tables(w.Data);
+                Goods = new MarketGoods(Tables);
+                double[] Stock(string key) => w.Column<double>(w.State["stocks"][key]);
+                Stocks = new MarketStocks(Goods, Stock("qty"), Stock("inQty"), Stock("store"));
+            }
+        }
+
+        static Context Get(NativeWorld w, JObject scratch)
+        {
+            var c = scratch.Annotation<Context>();
+            if (c == null) scratch.AddAnnotation(c = new Context(w));
+            return c;
+        }
+
+        public static void Run(NativeWorld w, JArray reasons, JObject scratch)
+        {
+            foreach (var _ in Days(w, reasons, scratch)) { }
+        }
+
+        public static IEnumerable<string> Days(NativeWorld w, JArray reasons, JObject scratch)
+        {
+            var state = w.State;
+            int week = (int)state["week"], states = (int)state["dims"]["nStates"];
+            bool end = new GameDate(week).MonthEnd;
+            if (state["fin"] is JObject && state["fiscal"]?["queue"] is JArray queue &&
+                queue.Any(q => (bool?)q["front"] == true))
+                NativeConstruction.StartFront(w, reasons, scratch);
+            NativeHouseholds.SetBudgets(w, reasons, scratch);
+            var c = Get(w, scratch);
+            var order = MarketOrder.ClearingOrder(c.Tables);
+            var markets = (JObject)state["markets"];
+            var arrays = markets.Properties().Where(p => p.Value is JObject m && m["$ta"] != null)
+                .ToDictionary(p => p.Name, p => w.Column(p.Value));
+            var grid = new MarketState(states, c.Goods.Id.Length, arrays);
+            grid.OnPriceChange = p =>
+            {
+                var buy = new { factor = "buy", value = p.Buy };
+                var sell = new { factor = "sell", value = p.Sell };
+                reasons.Add(JObject.FromObject(new { week, kind = "price",
+                    actor = new { type = "state", id = (string)c.Tables["states"][p.State]["id"] },
+                    act = p.Action, target = new { type = "good", id = c.Goods.Id[p.Item] },
+                    amount = p.Price, because = p.BuyFirst ? new[] { buy, sell } : new[] { sell, buy } }));
+            };
+            var book = new OrderBook();
+            if (!end && order.Length == 0) yield return "first markets";
+            for (int o = 0; o < order.Length; o++)
+            {
+                if (!end && o == order.Length / 2) yield return "first markets";
+                int g = order[o];
+                var row = c.Tables["goods"][g];
+                var curve = PriceCurve.ForGood(c.Goods.Id[g], (string)row["spoil"],
+                    (double?)row["spoilWeek"] ?? 0, (double?)row["cover"] ?? 0, (double?)row["eta"] ?? 0);
+                for (int s = 0; s < states; s++)
+                {
+                    int i = s * c.Goods.Id.Length + g;
+                    book.Reset(s, g, false);
+                    NativePosting.PostSells(w, reasons, scratch, book);
+                    NativeTraders.PostSells(w, reasons, scratch, book);
+                    Stores(w, c, book, curve.Cover, false);
+                    NativePosting.PostBuys(w, reasons, scratch, book);
+                    NativeHouseholds.PostBuys(w, reasons, scratch, book);
+                    Stores(w, c, book, curve.Cover, true);
+                    NativeTraders.PostBuys(w, reasons, scratch, book);
+                    if (state["fin"] is JObject) PostSites(w, reasons, scratch, book, grid, i);
+                    if (markets["base"] == null) grid.Base[i] = (double?)row["basePrice"] ?? 1;
+                    double cap = double.PositiveInfinity;
+                    if (state["politics"]?["priceCap"] is JArray caps)
+                        foreach (var r in caps)
+                            if ((int)r["state"] == s && (int)r["good"] == g && (int)r["until"] > week)
+                                cap = Math.Min(cap, (double)r["price"]);
+                    book.ClearUniform(grid.Base[i], curve, Policy(w, reasons, scratch, book), grid.Price[i], cap);
+                    NativeOrderTally.Observe(w, scratch, book);
+                    SettleBook(w, reasons, scratch, book, book.Price);
+                    RecordSales(w, book, c.Goods.Id[g]);
+                    grid.RecordMarket(book, tag => state["trade"]?["routes"] is JArray routes && tag < routes.Count
+                        ? (double?)routes[tag]["seedFlow"] ?? 0 : 0);
+                    grid.UpdatePrice(book, curve.Cover);
+                }
+                // Legacy saves may predate these reporting columns.
+                foreach (var pair in arrays)
+                    if (markets[pair.Key] == null && pair.Key != "base" && pair.Key != "flowAvg" && pair.Key != "buyLocal")
+                        markets[pair.Key] = w.AddColumn(pair.Value);
+            }
+            yield return "goods";
+            NativeTraders.Spoil(w, reasons, scratch);
+            NativeServices.Run(w, reasons, scratch);
+            NativeFreight.Dispatch(w, reasons, scratch);
+            NativePosting.Settle(w, reasons, scratch);
+            NativeTraders.Settle(w, reasons, scratch);
+            if (!end) yield break;
+            var cash = w.Column<double>(state["nations"]["treasury"]);
+            for (int n = 0; n < cash.Length; n++)
+                if (cash[n] < 0)
+                    ((JArray)state["alerts"]).Add(JObject.FromObject(new { week, kind = "treasury-overdrawn",
+                        nation = (string)c.Tables["nations"][n]["id"], amount = cash[n] }));
+        }
+
+        static void RecordSales(NativeWorld w, OrderBook book, string good)
+        {
+            foreach (var seller in book.Sellers)
+                if (seller.Type == Holder.Building) NativePosting.NoteSold(w, seller.Id, good, seller.Got);
+                else if (seller.Type == Holder.Trader)
+                    NativeTraders.NoteSold(w, seller.Id, book.State, book.Item, seller.Got);
+        }
+
+        static void Stores(NativeWorld w, Context c, OrderBook book, double cover, bool buying)
+        {
+            if (!(w.State["nations"]["storeOrders"] is JArray orders) || orders.Count == 0) return;
+            string sid = (string)c.Tables["states"][book.State]["id"], gid = c.Goods.Id[book.Item];
+            double left = c.Stocks.Store[book.State * c.Goods.Id.Length + book.Item];
+            foreach (var o in orders)
+            {
+                if ((string)o["state"] != sid || (string)o["good"] != gid) continue;
+                int n = c.Tables["nations"].IndexOf((string)o["nation"]);
+                if (n < 0) continue;
+                double qty = (double)o["qtyWeek"];
+                if (buying && qty > 0) book.AddBuy(Holder.Treasury, n, qty, 1e300, BuyerClass.Store);
+                if (!buying && qty < 0 && left > 0)
+                {
+                    double release = Math.Min(left, -qty);
+                    left -= release;
+                    book.AddSell(Holder.Treasury, n, release, -4, release / cover);
+                }
+            }
+        }
+
+        public static RationPolicy Policy(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)
+        {
+            var c = Get(w, scratch);
+            var nations = w.State["nations"];
+            int n = w.Column<int>(w.State["states"]["nation"])[book.State];
+            var laws = w.Column<sbyte>(nations["econ"]);
+            bool owned = n >= 0 && n < laws.Length;
+            var law = owned ? (EconomicSystem)laws[n] : EconomicSystem.Market;
+            string item = !book.IsService ? c.Goods.Id[book.Item] :
+                (string)(c.Tables.Has("services") ? c.Tables["services"][book.Item] :
+                    c.Tables.Rows("goods").Where(r => (string)r["kind"] == "service" || (string)r["kind"] == "freight")
+                        .ElementAt(book.Item))["id"];
+            var p = new RationPolicy { Law = law, Staple = !book.IsService && c.Goods.StapleOrFuel[book.Item] };
+            if (law == EconomicSystem.Planned && nations["planOrder"]?[n] is JArray plan)
+                p.PlanOrder = plan.Values<string>().ToArray();
+            if (law == EconomicSystem.Traditional && nations["decrees"] is JArray decrees)
+            {
+                p.BlockedBuildings = new HashSet<int>();
+                foreach (var d in decrees)
+                    if ((string)d["nation"] == (string)c.Tables["nations"][n]["id"] && (string)d["good"] == item)
+                    {
+                        int b = c.Tables["buildings"].IndexOf((string)d["buildingType"]);
+                        if (b >= 0) p.BlockedBuildings.Add(b);
+                    }
+            }
+            p.OnRation = (b, code, amount, min, max) =>
+            {
+                var factor = new JObject { ["factor"] = "law" };
+                if (owned) factor["value"] = (int)code;
+                reasons.Add(JObject.FromObject(new { week = (int)w.State["week"], kind = "ration",
+                    actor = new { type = "state", id = (string)c.Tables["states"][b.State]["id"] },
+                    act = "ration", target = new { type = b.IsService ? "service" : "good", id = item },
+                    amount, because = new object[] { factor, new { factor = "fill_min", value = min },
+                        new { factor = "fill_max", value = max } } }));
+            };
+            return p;
+        }
+    }
+}

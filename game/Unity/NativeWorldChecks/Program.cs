@@ -8,6 +8,18 @@ static void Check(bool pass, string message)
     if (!pass) throw new Exception(message);
 }
 
+var exact = new JObject { ["a"] = 1d, ["b"] = 2d };
+var numbers = new JArray(1.1102230246251565e-16, 0d, 3);
+NativeWorld.Put(exact, "a", Math.BitIncrement(1d));
+NativeWorld.Put(exact, "c", 4d);
+NativeWorld.Put(numbers, 0, 0d);
+NativeWorld.Put(numbers, 1, -0d);
+NativeWorld.Put(numbers, 2, Math.BitDecrement(3d));
+Check((double)exact["a"] == Math.BitIncrement(1d) && (double)exact["c"] == 4d &&
+    ((JProperty)exact.First).Name == "a", "Exact object update and order");
+Check((double)numbers[0] == 0 && BitConverter.DoubleToInt64Bits((double)numbers[1]) == long.MinValue &&
+    (double)numbers[2] == Math.BitDecrement(3d), "Exact array updates");
+
 var save = new SaveEnvelope(@"{
   'format':'lon-save','saveVersion':1,'nation':'ONE','gameVersion':'test','tablesHash':null,
   'seed':'native','rng':{'seed':'native','streams':{}},'inbox':[{'kind':'first'}],

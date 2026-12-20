@@ -23,7 +23,7 @@ namespace Ledger.Simulation
                 case Building:
                 case Site:
                     var row = state[type == Site ? "sites" : "buildings"][id];
-                    row["cash"] = (double)row["cash"] + delta;
+                    NativeWorld.Put(row, "cash", (double)row["cash"] + delta);
                     break;
                 case Households:
                     w.Column<double>(state["households"]["cash"])[id] += delta;

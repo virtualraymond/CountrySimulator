@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Sim>../Assets/Simulation</Sim>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Sim)/Native/NativeForecast*.cs;$(Sim)/Native/Streams.cs;$(Sim)/Storage/NativeData.cs;$(Sim)/Storage/NativeWorld.cs" />
+    <Compile Include="$(Sim)/CampaignSetup.cs;$(Sim)/GameDate.cs;$(Sim)/GameTables.cs;$(Sim)/SaveArrays.cs;$(Sim)/SaveEnvelope.cs;$(Sim)/SaveNumbers.cs;$(Sim)/RandomStreams.cs;$(Sim)/DMath.cs" />
+    <Compile Include="$(Sim)/Native/AlertViews.cs;$(Sim)/Native/AlertViews.Text.cs;$(Sim)/Native/AlertViews.Metadata.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

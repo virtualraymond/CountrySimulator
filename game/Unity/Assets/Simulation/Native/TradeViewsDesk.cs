@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public sealed partial class TradeViews
+    {
+        sealed partial class Report
+        {
+            readonly List<JObject> recommended = new List<JObject>();
+            readonly JObject counts=new JObject {["Freight"]=0,["Tariff"]=0,["Blocked"]=0,["No price gap"]=0};
+            readonly JArray stopped = new JArray();
+
+            JObject BuildOrder(string state,string type,int? leg=null)
+            {
+                var args=new JObject {["state"]=state,["type"]=type,["size"]=1};
+                if(leg.HasValue) args["leg"]=leg;
+                return new JObject {["kind"]="state_build",["args"]=args,
+                    ["reason"]=w.State["fiscal"] is JObject ? NativeConstruction.Check(w,n,args) : "no_fiscal"};
+            }
+
+            Dictionary<string,string> Producers()
+            {
+                var makers=new Dictionary<string,string>();
+                var sites=w.State["buildings"].Where(b=>Own((int)b["state"])).GroupBy(b=>(string)b["type"])
+                    .ToDictionary(group=>group.Key,group=>group.Count());
+                int Count(string type) => sites.TryGetValue(type,out int count)?count:0;
+                var tech=w.State["nations"]["tech"] is JObject marker ? w.Column<byte>(marker) : null;
+                bool Known(JToken token)
+                {
+                    int i=token.Type==JTokenType.Integer?(int)token:t["techs"].IndexOf((string)token);
+                    return tech!=null && i>=0 && i<t["techs"].Count && tech[n*t["techs"].Count+i]==1;
+                }
+                foreach(string table in new[]{"methods","methodsteps"})
+                    foreach(var row in t.Rows(table))
+                    {
+                        string type=(string)row["building"];
+                        if(string.IsNullOrEmpty(type)) continue;
+                        if(row["principle"] is JObject rule && ((int?)bloc?["principles"]?[(string)rule["group"]]??0)<(int)rule["level"]) continue;
+                        if(t.Has("techs") && ((bool?)row["openTech"]==true ||
+                           ((bool?)row["start"]!=true && row["needs"] is JArray needs && !needs.All(Known)))) continue;
+                        var outputs=table=="methods"?row["outputs"]:row["delta"]?["outputs"];
+                        if(!(outputs is JArray items)) continue;
+                        foreach(var item in items)
+                        {
+                            string id=(string)item["good"];
+                            if(id!=null && Num(item,"qty")>0 && (!makers.TryGetValue(id,out var old) || Count(type)>Count(old))) makers[id]=type;
+                        }
+                    }
+                return makers;
+            }
+
+            JArray Desk()
+            {
+                var services=new HashSet<string>((t.Has("services")?t.Rows("services"):
+                    t.Rows("goods").Where((_,i)=>MarketOrder.ServiceSlot(t,i))).Select(r=>(string)r["id"]));
+                var market=w.State["markets"];
+                var supply=w.Column<double>(market["supply"]); var demand=w.Column<double>(market["demand"]);
+                var fill=w.Column<double>(market["fill"]); var band=w.Column<sbyte>(market["band"]);
+                int capital=t["states"].IndexOf((string)t["nations"][n]["capital"]??"");
+                int home=Own(capital)?capital:Array.IndexOf(book.Nation,n);
+                var shortages=new bool[width];
+                var ask=new List<(int g,string dir,double qty,double worth)>();
+                for(int g=0;g<width;g++)
+                {
+                    double gap=0,value=0,total=0,supplied=0,unfilled=0;
+                    bool shortage=false;
+                    for(int s=0;s<book.Nation.Length;s++) if(Own(s))
+                    {
+                        int i=s*width+g;
+                        supplied+=supply[i]; total+=demand[i]; unfilled+=demand[i]*Math.Max(0,1-fill[i]); shortage|=band[i]==1;
+                        gap+=supply[i]-demand[i]; value+=(supply[i]-demand[i])*price[i];
+                    }
+                    goods[g]["gap"]=gap; goods[g]["gapValue"]=value;
+                    goods[g]["service"]=services.Contains((string)goods[g]["good"]);
+                    shortages[g]=shortage;
+                    gap=supplied-total;
+                    if(home<0 || services.Contains((string)goods[g]["good"])) continue;
+                    double tolerance=Math.Max(.5,.02*total);
+                    bool need=shortage || gap < -tolerance;
+                    double qty=need?Math.Max(-gap,unfilled):gap;
+                    if(qty>(need?.05:tolerance)) ask.Add((g,need?"imp":"exp",qty,qty*price[home*width+g]));
+                }
+                var result=new JArray();
+                if(ask.Count==0) return result;
+                var names=StringComparer.Create(CultureInfo.GetCultureInfo("en-US"),false);
+                var ranked=new[]{"imp","exp"}.SelectMany(dir=>ask.Where(x=>x.dir==dir).OrderByDescending(x=>x.worth)
+                    .ThenBy(x=>Name("goods",x.g),names).Take(20)).ToList();
+                var wanted=new JArray(ranked.Select(x=>goods[x.g]["good"]));
+                var quotes=NativeRoutes.TradeDesk(w,n,wanted).ToDictionary(x=>(string)x["good"]);
+                var makers=Producers();
+                foreach(var (g,dir,qty,_) in ranked)
+                {
+                    string id=(string)goods[g]["good"];
+                    quotes.TryGetValue(id,out var entry);
+                    var side=entry?[dir];
+                    var list=side?["quotes"] as JArray ?? new JArray();
+                    JObject local=null;
+                    if(dir=="imp" && side!=null && makers.TryGetValue(id,out string maker)) local=BuildOrder((string)side["at"],maker);
+                    var routes=new List<JObject>();
+                    foreach(var q in list)
+                    {
+                        var report=RouteReport(g,dir,qty,list,q,local);
+                        routes.Add(report);
+                    }
+                    var running=routes.Where(r=>(string)r["block"]==null && Num(r,"flow")>.01).OrderByDescending(r=>Num(r,"flow")).ToList();
+                    var best=running.FirstOrDefault(r=>Num(r,"pay")+Num(r["parts"],"margin")>=0) ??
+                        running.FirstOrDefault() ?? routes.FirstOrDefault(r=>(string)r["block"]==null);
+                    if(best!=null) { routes.Remove(best); routes.Insert(0,best); }
+                    var item=new JObject {["g"]=g,["dir"]=dir,["qty"]=qty,["short"]=shortages[g],["routes"]=new JArray(routes.Take(6))};
+                    if(side?["at"]!=null) item["at"]=side["at"];
+                    result.Add(item);
+                }
+                return result;
+            }
+
+            JObject RouteReport(int g,string dir,double qty,JArray list,JToken q,JObject local)
+            {
+                string id=(string)goods[g]["good"],partner=(string)q["partner"],block=(string)q["block"];
+                string from=Place((string)q["src"]),to=Place((string)q["dst"]);
+                bool imp=dir=="imp";
+                string field=imp?"import":"export", duty=imp?"impDuty":"expDuty";
+                var p=q["parts"];
+                double pay=Num(q,"pay"), flow=Num(q,"flow"), waiting=Num(q,"waiting"), mine=Num(p,duty),
+                    other=Num(p,imp?"expDuty":"impDuty"), gap=Num(q,"buyer")-Num(p,"src"), profit=pay+Num(p,"margin");
+                string status=block!=null?"Blocked":flow>.01?profit<0?"Winding down":waiting>flow*.25?"Goods wait":"Running":
+                    pay>=0?"Would pay":gap<=1e-6?"No price gap":gap<Num(p,"freight")?"Freight":
+                    gap-Num(p,"freight")<mine+other-Num(p,"sub")?"Tariff":"Too thin";
+                var actions=new JArray();
+                void Add(string label,JObject order,string text,double? after=null)
+                {
+                    var a=(JObject)order.DeepClone();
+                    a["label"]=label; a["catchText"]=text; a["profit"]=profit; a["after"]=after; a["upTo"]=flow<=.01;
+                    double? weekly=after>=Num(p,"margin") ? after*(flow>.01?flow:qty) : null;
+                    a["weekly"]=weekly;
+                    actions.Add(a);
+                    if(weekly>.005) recommended.Add(new JObject {["g"]=g,["from"]=from,["to"]=to,["action"]=a});
+                }
+                if(status=="Tariff")
+                {
+                    int level=(int)goods[g][field]["level"];
+                    var rates=bands[field];
+                    if(mine>=other && mine>0 && level>0 && !(bool)goods[g][field]["locked"] && (double)rates[3+level]>0)
+                    {
+                        int lv=level;
+                        double cut;
+                        do { lv--; cut=mine*(1-(double)rates[lv+3]/(double)rates[level+3]); } while(lv>0 && pay+cut<0);
+                        double lost=cut/mine*list.Sum(r=>(string)r["block"]==null && Num(r,"flow")>.01?Num(r,"flow")*Num(r["parts"],duty):0);
+                        Add("Cut "+field+" tariff to level "+lv,new JObject {["kind"]="setTariffLevel",
+                            ["args"]=new JObject {["good"]=id,["dir"]=field,["level"]=lv},["lost"]=lost,["beforeDuty"]=mine,["afterDuty"]=mine-cut},
+                            pay+cut<0?"Removing this tariff alone will not open the route.":"One week to undo. Locked until week 13 after the change.",profit+cut);
+                    }
+                    else if(other>mine && partner!=null)
+                        Add("Seek agreement",new JObject {["kind"]="diplomacy",["partner"]=partner},
+                            "Partner approval required. Their duty would fall by 30%.",profit+.3*other);
+                }
+                if(status=="Blocked")
+                {
+                    if(block=="embargo_good" && imp)
+                        Add("Lift import embargo",new JObject {["kind"]="tariffException",["args"]=new JObject {["good"]=id,["kind"]=null}},
+                            "Your import tariff applies again.",profit);
+                    else
+                    {
+                        bool Match(JToken o) => (string)o["nation"]==nation && ((string)o["good"]==null || (string)o["good"]==id) &&
+                            (block=="embargo" && (string)o["kind"]=="embargo" && (string)o["target"]==partner ||
+                             block=="export_ban" && (string)o["kind"]=="export_ban" && ((string)o["state"]==null || (string)o["state"]==(string)q["src"]) ||
+                             block=="closed_leg" && (string)o["kind"]=="close_leg");
+                        var match=Enumerable.Range(0,orders.Count).Where(i=>Match(orders[i])).ToArray();
+                        if(match.Length==1) Add("Cancel "+block.Replace('_',' '),new JObject {["kind"]="override",["args"]=new JObject {["cancel"]=match[0]}},
+                            "This order will no longer protect the market.",profit);
+                        else if(match.Length>1) Add("Review orders",new JObject {["kind"]="review"},"Multiple orders match this restriction. Check their scope before cancelling.");
+                        else if(partner!=null) Add("Diplomacy",new JObject {["kind"]="diplomacy",["partner"]=partner},"Review restrictions with the other nation.");
+                    }
+                }
+                if((status=="Freight" || status=="Goods wait") && q["dear"] is JObject dear)
+                {
+                    string type=(string)dear["mode"] switch { "road" or "river" or "canal"=>"wagonyard","rail"=>"railway","coast" or "sea"=>"port",_=>null };
+                    string state=(string)dear["state"];
+                    if(type!=null && (bool)dear["mine"]) Add("Build "+((string)t.Find("buildings",type)?["name"]??type),BuildOrder(state,type),"Highest freight cost at "+Place(state)+".");
+                    else if(type!=null) Add("",new JObject {["kind"]="note"},"The most expensive freight leg starts abroad in "+Place(state)+".");
+                }
+                if(status=="No price gap" && local!=null)
+                {
+                    string maker=(string)local["args"]["type"];
+                    Add("Build "+((string)t.Find("buildings",maker)?["name"]??maker),local,
+                        "Produce locally in "+to+". The imported good costs at least as much at source.");
+                }
+                if(flow>.01 && imp && partner!=null && partner!=nation && block==null)
+                    Add("Embargo for 26 weeks",new JObject {["kind"]="override",["impact"]=-profit*flow,["args"]=new JObject {["kind"]="embargo",
+                        ["target"]=partner,["good"]=id,["weeks"]=26}},"Stops this good in both directions and worsens relations.");
+                var report=new JObject {["dir"]=dir,["partner"]=partner,["region"]=q["region"],["src"]=q["src"],["dst"]=q["dst"],["from"]=from,["to"]=to,["block"]=block,["flow"]=flow,["waiting"]=waiting,
+                    ["parts"]=p,["buyer"]=q["buyer"],["landed"]=q["landed"],["pay"]=pay,["status"]=status,["actions"]=actions};
+                if(gap>1e-6 && counts[status]!=null) counts[status]=(int)counts[status]+1;
+                if(stopped.Count<10 && gap>1e-6 && (status=="Freight" || status=="Tariff" || status=="Blocked"))
+                    stopped.Add(new JObject {["g"]=g,["report"]=report,["gain"]=gap*qty});
+                return report;
+            }
+
+            JArray Moves()
+            {
+                var seen=new HashSet<string>();
+                return new JArray(recommended.OrderByDescending(r=>Num(r["action"],"weekly")).Where(r=>{
+                    var a=r["action"];
+                    return seen.Add(new JArray(a["kind"],a["args"],a["partner"],a["index"]).ToString(Newtonsoft.Json.Formatting.None));
+                }).Take(5));
+            }
+        }
+    }
+}

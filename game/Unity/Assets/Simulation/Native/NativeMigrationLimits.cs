@@ -1,0 +1,92 @@
+using System;
+using System.IO;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeMigration
+    {
+        static JObject Factor(string key,double value)=>new JObject{["factor"]=key,["value"]=value};
+        static void ApplyLimits(NativeWorld w,GameTables t,JArray reasons,JArray exits,double mf,
+            Action<int,int,double> across,Func<JObject,double[],double> emigrate)
+        {
+            int S=t["states"].Count,R=t.Rows("overseas_regions").Count(),P=(int)w.State["pop"]["nP"];
+            int co=t.Has("professions")?t["professions"].IndexOf("cottagers"):-1;
+            var ties=D(w,"pop","ties");
+            var noted=D(w,"pop","migNoted");
+            var capped=D(w,"pop","outNoted");
+            using var stream=new MemoryStream();
+            using var writer=new BinaryWriter(stream);
+            writer.Write(mf);writer.Write(co>=0?(double)w.Data["populationMeta"]["pw"][co]:0);
+            for(int s=0;s<S;s++)
+            {
+                int n=(int)At(w,w.State["states"]["nation"],s);
+                writer.Write(Freedom(w,n,out _)>0?.25:0);
+                writer.Write(At(w,w.State["households"]["jobless"],s));
+                writer.Write(capped[s]);
+            }
+            foreach(var e in exits)
+            {
+                writer.Write((int)e["s"]); writer.Write((int)e["p"]); writer.Write((int)e["g"]);
+                writer.Write((string)e["kind"]=="move"?(int)e["t"]:S+(int)e["r"]);
+                writer.Write((int?)e["q"]??0); writer.Write((double?)e["room"]??0);
+                foreach(var age in e["take"]) writer.Write((double)age);
+            }
+            Sparse(writer,ties); writer.Write(-1);
+            Sparse(writer,noted); writer.Write(-1);
+            var result=MigrationLimits.Run(new JObject{
+                ["states"]=S,["regions"]=R,["professions"]=P,["co"]=co,["exits"]=exits.Count,
+                ["ages"]=Encode(D(w,"pop","n")),["data"]=Convert.ToBase64String(stream.ToArray())
+            });
+            using var reader=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
+            int Int()=>reader.ReadInt32();
+            double Num()=>reader.ReadDouble();
+            JObject State(int i)=>new JObject{["type"]="state",["id"]=t["states"][i]["id"]};
+            Num();
+            for(int s=Int();s>=0;s=Int())
+            {
+                capped[s]=Num();
+                reasons.Add(new JObject{["kind"]="migrate",["actor"]=State(s),["act"]="cap",["amount"]=capped[s],
+                    ["because"]=new JArray(Factor("planned",Num()),Factor("cap_limit",Num()))});
+            }
+            for(int i=Int();i>=0;i=Int()) ties[i]=Num();
+            for(int i=0;i<exits.Count;i++)
+            {
+                var e=(JObject)exits[Int()];
+                var take=new[]{Num(),Num(),Num()};
+                Num();
+                double expected=Num(),moved;
+                if((string)e["kind"]=="move")
+                {
+                    moved=MoveGroup(w,(int)e["g"],(int)e["t"]*P+(int)e["q"],take,false,across);
+                    ties[(int)e["s"]*S+(int)e["t"]]+=moved;
+                }
+                else moved=emigrate(e,take);
+                if(moved!=expected) throw new InvalidDataException("Migration accounting mismatch at exit "+i);
+            }
+            while(reader.BaseStream.Position<reader.BaseStream.Length)
+            {
+                int key=Int(),i=Int(),s=key/(S+R),d=key%(S+R);
+                double amount=Num();
+                noted[key]=Math.Max(0,amount);
+                var because=new JArray();
+                if(i>=0)
+                {
+                    var e=exits[i];
+                    because.Add(Factor("gap",(double)e["gap"]));
+                    because.Add(Factor("p_home",(double)e["pHome"]));
+                    because.Add(Factor("p_dest",(double)e["pDest"]));
+                    because.Add(Factor("cost_weeks",(double)e["cost"]));
+                    because.Add(Factor("chain",(double)e["chain"]));
+                    because.Add(Factor("land",(double?)e["land"]??0));
+                }
+                reasons.Add(new JObject{
+                    ["kind"]="migrate",["actor"]=State(s),["act"]=d<S?"move":"emigrate",
+                    ["target"]=d<S?State(d):new JObject{["type"]="region",["id"]=t["overseas_regions"][d-S]["id"]},
+                    ["amount"]=amount,["because"]=because
+                });
+            }
+        }
+    }
+}

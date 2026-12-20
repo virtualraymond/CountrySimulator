@@ -1,0 +1,116 @@
+using System;
+using System.IO;
+using System.Linq;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+#if !SLOTS_ONLY
+using Ledger.Player;
+#endif
+
+string root=args[0],content=args[1],map=args[2];
+string FileAt(string name)=>Path.Combine(root,name+".json");
+SaveEnvelope ReadEnvelope(string name)=>new SaveEnvelope(File.ReadAllText(FileAt(name)));
+void Output(string name,SaveEnvelope save)=>File.WriteAllText(FileAt("actual-"+name),save.Serialize());
+void Require(bool ok,string message){if(!ok)throw new InvalidDataException(message);}
+var schedule=JObject.Parse(File.ReadAllText(FileAt("commands")));
+long instant=100;
+var slots=new SaveSlots(Path.Combine(root,"slots"),()=>++instant);
+SaveEnvelope Manual(int day,SaveEnvelope save){
+    var meta=slots.SaveManual(20,save,map);
+    Require(meta.Slot=="manual-20" && meta.Map==map && meta.Week==12 && !meta.Automatic,"manual metadata");
+    var loaded=slots.Load(meta.Slot,null);
+    var imported=slots.Import(slots.Export(meta.Slot),null);
+    Require(loaded.Serialize()==imported.Serialize(),"manual compressed export/import");
+    Output("day-"+day,loaded);
+    return imported;
+}
+void CheckRing(int week){
+    var autos=slots.List().Where(s=>s.Automatic).ToArray();
+    Require(autos.Length==(week<13?0:1),"unexpected autosave count at "+week);
+    if(autos.Length>0)Require(autos[0].Slot=="auto-1"&&autos[0].Map==map&&autos[0].Week==13,"autosave metadata");
+}
+#if SLOTS_ONLY
+Require(args[3]=="slots","Incorrect binary");
+var data=NativeData.Load(content,map);
+var world=new NativeWorld(ReadEnvelope("before-interim"),data);
+double sequence=CommandInbox.NextSequence(world.Inbox);
+void Enqueue(int day)=>world.Inbox.Add(CommandInbox.Label((JObject)schedule[day.ToString()],sequence++,true));
+Enqueue(0);
+world.OpeningCount=world.Inbox.Count;
+for(int day=1;day<=6;day++){
+    Transactions.AdvanceInterim(world);
+    if(day==2||day==6)Enqueue(day);
+    var loaded=Manual(day,world.Capture());
+    world=new NativeWorld(loaded,data);
+    sequence=CommandInbox.NextSequence(world.Inbox);
+}
+for(int week=1;week<=14;week++){
+    if(SaveSlots.AutosaveDue(week))slots.Autosave(ReadEnvelope("expected-week-"+week),map);
+    CheckRing(week);
+}
+Output("week-13",slots.Load("auto-1",null));
+if(map=="test5"){
+    var manual=slots.Export("manual-20");
+    for(int i=2;i<=6;i++){
+        var m=slots.Autosave(ReadEnvelope("expected-week-13"),map);
+        Require(m.Slot=="auto-"+((i-1)%5+1),"oldest autosave replacement");
+    }
+    Require(slots.List().Count(x=>x.Automatic)==5,"five-slot ring");
+    Require(manual.SequenceEqual(slots.Export("manual-20")),"ring affected manual slot");
+}
+#else
+Require(args[3]=="session","Incorrect binary");
+var catalog=JArray.Parse(File.ReadAllText(Path.Combine(content,"catalog.json")));
+var setup=new CampaignSetup(content,catalog.OfType<JObject>().Single(e=>(string)e["id"]==map));
+
+CampaignSession Open(SaveEnvelope save)=>new CampaignSession(content,root,slots,setup,save,false);
+var session=Open(ReadEnvelope("start"));
+void Issue(int day){
+    var cmd=(JObject)schedule[day.ToString()];
+    var before=cmd.ToString();
+    session.Issue(cmd);
+    Require(before==cmd.ToString(),"mutated caller command");
+}
+void Cursor(int week,int day){
+    Require(session.Clock.Next.Index==week*7+day,"cursor at "+week+"/"+day);
+    Require(session.Warning==null,session.Warning);
+    CheckRing(week);
+}
+try{
+    while(session.Clock.Next.Week<12){
+        int next=session.Clock.Next.Week+1;
+        session.Advance(true);
+        Cursor(next,0);
+        Output("week-"+next,session.Snapshot());
+    }
+    Issue(0);
+    for(int day=1;day<=6;day++){
+        session.Advance(false);
+        Cursor(12,day);
+        if(day==2||day==6)Issue(day);
+        var manual=Manual(day,session.Snapshot());
+        if(day==3||day==6){
+            session.Dispose();
+            session=Open(manual);
+            Cursor(12,day);
+            Output("resume-"+day,session.Snapshot());
+        }
+    }
+    session.Advance(false);
+    Cursor(13,0);
+    Output("week-13",session.Snapshot());
+    var auto=slots.Export("auto-1");
+    Output("auto",slots.Import(auto,null));
+    session.Advance(true);
+    Cursor(14,0);
+    Output("week-14",session.Snapshot());
+    Require(auto.SequenceEqual(slots.Export("auto-1")),"changed autosave after next settlement");
+    session.Dispose();
+    session=Open(slots.Load("auto-1",null));
+    Cursor(13,0);
+    session.Advance(true);
+    Cursor(14,0);
+    Output("replay",session.Snapshot());
+}
+finally{session.Dispose();}
+#endif

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Ledger.Simulation;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -10,7 +11,9 @@ internal static class Program
     static void Main(string[] args)
     {
         string FileAt(string name) => Path.Combine(args[0], name + ".json");
-        var tables = NativeData.Load(args[1],args[2]);
+        var catalog = JArray.Parse(File.ReadAllText(Path.Combine(args[1],"catalog.json")));
+        var setup = new CampaignSetup(args[1], catalog.OfType<JObject>().Single(row => (string)row["id"] == args[2]));
+        var tables = NativeData.Load(args[1],setup);
         NativeWorld Load(string name) => new NativeWorld(new SaveEnvelope(File.ReadAllText(FileAt(name))), tables);
         var world = Load("opening");
         void Capture(string name) => File.WriteAllText(FileAt(name), world.Capture().Serialize());
@@ -19,6 +22,13 @@ internal static class Program
         while (Console.ReadLine() is string line)
         {
             var options = GameTables.ReadJson(line);
+            if (options["overview"] is JToken nation)
+            {
+                var view = CampaignOverview.Read(world, (int)nation, "", args[2] == "earth1836");
+                File.WriteAllText(FileAt("overview"), view.ToString(Formatting.None));
+                Console.WriteLine("overview");
+                continue;
+            }
             if (options["roundtrip"] is JArray names)
             {
                 foreach (string name in names)
@@ -45,7 +55,13 @@ internal static class Program
             }.ToString(Formatting.None));
             alerts.Clear();
             Capture("save");
-            if ((bool)options["reload"]) world = Load("save");
+            if ((bool)options["reload"])
+            {
+                // Match openEnvelope, including upgrades, defaults and government refresh.
+                // Raw storage roundtrips above intentionally bypass campaign migrations.
+                var save = new SaveEnvelope(File.ReadAllText(FileAt("save")));
+                world = new NativeWorld(NativeSaveReader.Open(save,args[1],setup,tables,new JArray()),tables);
+            }
             Console.WriteLine("settled");
 #else
             throw new InvalidOperationException("NativeWeek.cs missing. Only --roundtrip is available.");

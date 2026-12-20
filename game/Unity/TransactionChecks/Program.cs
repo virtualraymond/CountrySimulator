@@ -12,11 +12,41 @@ class Program
         if (!ok) throw new Exception("Unexpected transaction state");
     }
 
-    static void Main()
+    static void Main(string[] args)
     {
+        Console.InputEncoding = Console.OutputEncoding = new System.Text.UTF8Encoding(false);
         var data = GameTables.ReadJson(Console.ReadLine());
         var save = new SaveEnvelope(Console.ReadLine());
         var world = new NativeWorld(save, data);
+        if (args.Length > 0 && args[0] == "laws")
+        {
+            var text = data.ToString(Formatting.None);
+            data.AddAnnotation(new GameTables(text, GameTables.HashText(text)));
+            data.Merge(GameTables.ReadJson(Console.ReadLine()));
+            var laws = new LawViews();
+            string before = world.Capture().Serialize();
+            var report = new JObject();
+            laws.Record(world,0,new JObject(),new JArray());
+            laws.Read(world,0,null,report);
+            Require(report.Count == 0);
+            laws.Read(world,0,"laws",report);
+            Require(before == world.Capture().Serialize());
+            Console.WriteLine(report.ToString(Formatting.None));
+            return;
+        }
+        if (args.Length > 0 && args[0] == "services")
+        {
+            var text = data.ToString(Formatting.None);
+            data.AddAnnotation(new GameTables(text, GameTables.HashText(text)));
+            data.Merge(GameTables.ReadJson(Console.ReadLine()));
+            var reasons = new JArray();
+            var scratch = new JObject();
+            NativePublicServices.Run(world,reasons,scratch);
+            NativePublicServices.Works(world,reasons,scratch,0,1);
+            Console.WriteLine(world.Capture().Serialize());
+            Console.WriteLine(reasons.ToString(Formatting.None));
+            return;
+        }
         bool fault = true;
         IEnumerable<string> Settle(NativeWorld w)
         {

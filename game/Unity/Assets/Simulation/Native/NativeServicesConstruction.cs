@@ -1,0 +1,278 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Ledger.Simulation.Markets;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeServices
+    {
+        static bool Flag(JToken v) => v != null && v.Type != JTokenType.Null &&
+            (v is JContainer || (v.Type == JTokenType.String ? (string)v != "" : (bool)v));
+        static bool Live(JObject site) => !Flag(site["done"]) && !Flag(site["abandoned"]);
+        static bool PublicSite(JObject site) => Live(site) && (int?)site["ownerType"] == (int)Holder.Treasury &&
+            (string)site["purpose"] == "state";
+
+        public static bool StateFunded(NativeWorld w, JObject site)
+        {
+            if (site == null || !PublicSite(site) || Flag(site["retool"]) || Flag(site["foreclosed"])) return false;
+            int n = (int)site["owner"];
+            var fiscal = w.State["fiscal"];
+            return Read(w,fiscal?["worksPaused"],n) != 1 &&
+                (Read(w,fiscal?["worksAutoPause"],n) == 0 || Read(w,w.State["nations"]["treasury"],n) > 0);
+        }
+
+        public static int ProjectRate(NativeWorld w, int s)
+        {
+            int rate = 20;
+            var techs = w.Data["techs"];
+            var known = w.State["nations"]?["tech"];
+            if (techs == null || known == null) return rate;
+            int n = w.Column<int>(w.State["states"]["nation"])[s];
+            foreach (var id in new[]{"S-AD8","S-HE5","P-14","T-12"})
+                if (techs["index"][id] is JToken idx && Read(w,known,n*((JArray)techs["rows"]).Count+(int)idx) == 1) rate += 5;
+            return rate;
+        }
+
+        public static double SiteSpeed(NativeWorld w, int s)
+        {
+            int n = w.Column<int>(w.State["states"]["nation"])[s];
+            var d = w.State["diplo"];
+            int leader = (int)Read(w,d?["union"],n,-1);
+            var bloc = leader >= 0 ? d?["blocs"]?.FirstOrDefault(x => (int)x["leader"] == leader) : null;
+            double bonus = (int?)bloc?["principles"]?["construction"] >= 2 ? .1 : 0;
+            return Read(w,w.State["politics"]?["buildMult"],s,1)*(1+bonus)*(1+.1*Read(w,w.State["bureau"]?["s"],n));
+        }
+
+        public static double SitePlan(NativeWorld w, JObject site)
+        {
+            double total = (double?)site["crewWeeks"] ?? 0;
+            if (total <= 0 || Flag(site["retool"])) return 0;
+            int s = (int)site["state"];
+            double speed = SiteSpeed(w,s), left = Math.Max(0,total-(double)site["workDone"]);
+            double pace = .5+.5*Math.Min(1,Math.Max(0,(double?)site["matFill"] ?? 1));
+            return Math.Min(ProjectRate(w,s)*pace,speed > 0 ? left/speed : left);
+        }
+
+        public static void NoteSiteService(NativeWorld w, JArray reasons, JObject scratch, int id, double got)
+        {
+            var site = w.State["sites"][id];
+            NativeWorld.Put(site,"cpWk",((double?)site["cpWk"] ?? 0)+got);
+        }
+
+        static void PostSites(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, int[] states, double price)
+        {
+            if (!(price >= 0) || !(w.State["sites"] is JArray sites)) return;
+            var reserve = new Dictionary<int,double>();
+            var ordered = sites.Cast<JObject>().Select((site,i) => (site,i))
+                .Where(x => Live(x.site) && states.Contains((int)x.site["state"]))
+                .OrderByDescending(x => (double?)x.site["front"] ?? 0).ThenByDescending(x => Flag(x.site["priority"]));
+            foreach (var (site,i) in ordered)
+            {
+                int rate = ProjectRate(w,(int)site["state"]);
+                site["rate"] = rate;
+                site["weeks"] = Math.Max(1,Math.Ceiling((double)site["crewWeeks"]/rate));
+                double want = SitePlan(w,site);
+                NativeWorld.Put(site,"cpAsk",want);
+                site["cpPost"] = 0;
+                if (want <= 1e-9) continue;
+                bool government = StateFunded(w,site);
+                double cash = (double)site["cash"], qty = want;
+                if (price > 0 && government)
+                {
+                    int n = (int)site["owner"];
+                    if (Read(w,w.State["fiscal"]?["worksAutoPause"],n) != 0)
+                    {
+                        reserve.TryGetValue(n,out double used);
+                        qty = Math.Min(want,(cash+Math.Max(0,Read(w,w.State["nations"]["treasury"],n)-used))/price);
+                        reserve[n] = used+Math.Max(0,qty*price-cash);
+                    }
+                }
+                else if (price > 0) qty = Math.Min(want,Math.Max(0,cash+(double)site["credit"])/price);
+                NativeWorld.Put(site,"cpPost",qty);
+                if (qty <= 1e-9) continue;
+                if (!government && qty*price > cash) NativeFinance.Draw(w,reasons,scratch,i,qty*price-cash);
+                if (!government && price > 0) qty = Math.Min(qty,Math.Max(0,(double)site["cash"])/price);
+                if (qty > 1e-9) book.AddBuy(Holder.Site,i,qty,price*(Flag(site["priority"]) ? 1.2 : 1),BuyerClass.Site);
+            }
+        }
+
+        // PostSites has already sorted the queue by front, priority and original index.
+        static void Queue(OrderBook book, JArray sites, double? share)
+        {
+            double got = 0, want = 0, publicWant = 0, privateWant = 0;
+            var all = new List<int>();
+            var government = new List<int>();
+            var owners = new List<int>();
+            for (int i = 0; i < book.BuyCount; i++)
+            {
+                var order = book.Buyers[i];
+                if (order.Type != Holder.Site) continue;
+                all.Add(i);
+                got += order.Got;
+                want += order.Quantity;
+                if (PublicSite((JObject)sites[order.Id])) { government.Add(i); publicWant += order.Quantity; }
+                else { owners.Add(i); privateWant += order.Quantity; }
+            }
+            if (all.Count < 2 || !(got < want-1e-9)) return;
+            void Fill(List<int> indices, double units)
+            {
+                foreach (int i in indices)
+                {
+                    double q = Math.Min(book.Buyers[i].Quantity,units);
+                    book.SetSiteFill(i,q);
+                    units -= q;
+                }
+            }
+            if (!share.HasValue) { Fill(all,got); return; }
+            double g = Math.Min(publicWant,Math.Max(0,Math.Min(1,share.Value))*got);
+            double p = Math.Min(privateWant,got-g);
+            Fill(government,Math.Min(publicWant,got-p));
+            Fill(owners,p);
+        }
+
+        public static int ServiceOf(NativeWorld w) => Array.IndexOf(Names(NativeData.Tables(w.Data)),"construction");
+
+        public static double CpPrice(NativeWorld w, int s)
+        {
+            var names = Names(NativeData.Tables(w.Data));
+            int k = Array.IndexOf(names,"construction");
+            return k < 0 ? 0 : Read(w,w.State["services"]?["price"],s*names.Length+k);
+        }
+
+        sealed class BillCache
+        {
+            internal int Week = -1, Count;
+            internal ILookup<int,JObject> Sectors;
+            internal Recipes Recipes;
+            internal readonly Dictionary<int,(int g,double qty)[]> Rows = new Dictionary<int,(int,double)[]>();
+        }
+
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<NativeWorld,BillCache> Bills =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<NativeWorld,BillCache>();
+
+        public static (int g,double qty)[] PointQty(NativeWorld w, int s)
+        {
+            var cache = Bills.GetValue(w,_ => new BillCache());
+            var buildings = (JArray)w.State["buildings"];
+            var t = NativeData.Tables(w.Data);
+            int week = (int)w.State["week"];
+            if (cache.Week != week || cache.Count != buildings.Count)
+            {
+                cache.Rows.Clear();
+                cache.Week = week;
+                cache.Count = buildings.Count;
+                cache.Sectors = buildings.Cast<JObject>().Where(b => (string)b["type"] == "construction")
+                    .ToLookup(b => (int)b["state"]);
+                cache.Recipes ??= new Recipes(t);
+            }
+            if (!cache.Rows.TryGetValue(s,out var row))
+                cache.Rows[s] = row = Bill(t,cache.Recipes,cache.Sectors[s],ServiceOf(w)).ToArray();
+            return row;
+        }
+
+        static IEnumerable<(int g,double qty)> Bill(GameTables t, Recipes recipes, IEnumerable<JObject> sectors, int k)
+        {
+            var inputs = new Dictionary<int,double>();
+            double total = 0;
+            foreach (var b in sectors)
+            {
+                if (!((double?)b["built"] > 0)) continue;
+                var r = recipes.ForBuilding(b);
+                var o = Array.Find(r.Outputs,x => x.IsService && x.Index == k);
+                if (o == null || o.PerCapacity <= 0) continue;
+                double weight = o.PerCapacity*(double)b["built"];
+                total += weight;
+                foreach (var x in r.Inputs)
+                {
+                    if (x.IsService || x.PerCapacity <= 0) continue;
+                    inputs.TryGetValue(x.Index,out double prior);
+                    inputs[x.Index] = prior+weight*x.PerCapacity/o.PerCapacity;
+                }
+            }
+            if (total > 0)
+            {
+                foreach (var pair in inputs) yield return (pair.Key,pair.Value/total);
+                yield break;
+            }
+            var row = t.Find("methods","construction.timber_and_brick");
+            double output = (double?)row?["outputs"]?.FirstOrDefault(x => (string)x["good"] == "construction")?["qty"] ?? 0;
+            if (output <= 0) yield break;
+            foreach (var x in row["inputs"] ?? new JArray())
+            {
+                int g = t["goods"].IndexOf((string)x["good"]);
+                if (g >= 0) yield return (g,(double)x["qty"]/output);
+            }
+        }
+
+        static void Construction(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, Recipes recipes,
+            int[] states, int k, int n)
+        {
+            var t = NativeData.Tables(w.Data);
+            var sv = w.State["services"];
+            int first = states[0]*recipes.ServiceCount+k;
+            book.Reset(states[0],k,true);
+            var offer = new double[states.Length];
+            for (int j = 0; j < states.Length; j++)
+            {
+                int start = book.SellCount;
+                NativePosting.PostServiceSells(w,reasons,scratch,book,states[j],k);
+                for (int i = start; i < book.SellCount; i++) offer[j] += book.Sellers[i].Quantity;
+            }
+            foreach (int s in states)
+            {
+                NativePosting.PostBuys(w,reasons,scratch,book,s,k,true);
+                NativeHouseholds.PostServiceBuys(w,reasons,scratch,book,s,k);
+            }
+            if (n < 0) NativeTraders.PostFreightBuys(w,reasons,scratch,book,states[0],k);
+            var prices = w.Column<double>(w.State["markets"]["price"]);
+            int goods = t["goods"].Count;
+            double sum = 0, weighted = 0, total = 0;
+            var bill = new JObject();
+            var qty = states.Select(s => PointQty(w,s)).ToArray();
+            for (int j = 0; j < states.Length; j++)
+            {
+                double cost = 0;
+                foreach (var item in qty[j]) cost += item.qty*prices[states[j]*goods+item.g];
+                sum += cost;
+                total += offer[j];
+                weighted += offer[j]*cost;
+            }
+            double price = n < 0 ? sum : total > 0 ? weighted/total : sum/states.Length;
+            if (n < 0)
+            {
+                w.Column<double>(sv["base"])[first] = price;
+                w.Column<double>(sv["lastPrice"])[first] = w.Column<double>(sv["price"])[first];
+                w.Column<double>(sv["price"])[first] = price;
+            }
+            PostSites(w,reasons,scratch,book,states,price);
+            if (n >= 0)
+            {
+                for (int j = 0; j < states.Length; j++)
+                {
+                    double f = total > 0 ? offer[j]/total : 1.0/states.Length;
+                    foreach (var item in qty[j])
+                    {
+                        string id = (string)t["goods"][item.g]["id"];
+                        NativeWorld.Put(bill,id,((double?)bill[id] ?? 0)+f*item.qty*prices[states[j]*goods+item.g]);
+                    }
+                }
+                if (scratch["cpBill"] == null) scratch["cpBill"] = new JObject();
+                scratch["cpBill"][n.ToString()] = new JObject { ["wage"]=0, ["goods"]=bill };
+                w.Column<double>(sv["base"])[first] = price;
+            }
+            book.ClearFixed();
+            var share = w.State["lawFx"]?["stateBuild"];
+            Queue(book,(JArray)w.State["sites"],n >= 0 && w.State["politics"] != null && share != null ? Read(w,share,n) : (double?)null);
+            NativeClearing.SettleBook(w,reasons,scratch,book,price);
+            Record(w,reasons,book,first,"construction",price);
+            foreach (string field in new[]{"price","lastPrice","pe","base","band","supply","demand","sold","fill"})
+            {
+                var column = w.Column(sv[field]);
+                for (int j = 1; j < states.Length; j++)
+                    column.SetValue(column.GetValue(first),states[j]*recipes.ServiceCount+k);
+            }
+        }
+    }
+}

@@ -1,0 +1,104 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeConstruction
+    {
+        static bool Yes(JToken v) => v != null && v.Type != JTokenType.Null && (v is JContainer || (bool)v);
+        static bool Live(JToken a) => !Yes(a["done"]) && !Yes(a["abandoned"]);
+        static int Id(NativeWorld w,string table,string id) => id == null ? -1 : (int?)w.Data[table]?["index"]?[id] ?? -1;
+        static JToken Row(NativeWorld w,string table,string id) {
+            int i=Id(w,table,id);
+            return i<0 ? null : w.Data[table]["rows"][i];
+        }
+        static double At(NativeWorld w,JToken col,int i,double fallback=0) =>
+            col==null || col.Type==JTokenType.Null ? fallback :
+            col is JArray ? (double?)col[i] ?? fallback : Convert.ToDouble(w.Column(col).GetValue(i));
+        static int Host(NativeWorld w,int s) => (int)At(w,w.State["states"]["nation"],s);
+        static int Level(NativeWorld w,int n,string group) {
+            var d=w.State["diplo"];
+            int leader=(int)At(w,d?["union"],n,-1);
+            return leader<0 ? 0 : (int?)d["blocs"]?.FirstOrDefault(b=>(int)b["leader"]==leader)?["principles"]?[group] ?? 0;
+        }
+        public static double BuildMult(NativeWorld w,string type,int s) => type switch {
+            "port" when Level(w,Host(w,s),"internal_trade")>=3 => .75,
+            "wagonyard" or "railway" when Level(w,Host(w,s),"construction")>=1 => .75,
+            _ => 1
+        };
+        public static bool BuildingOpen(NativeWorld w,int n,string type) {
+            var r=Row(w,"buildings",type);
+            if(r==null||Yes(r["retired"])) return false;
+            if(w.Data["techs"]==null || !(r["unlockTechs"] is JArray tech))
+                return r["fromYear"]?.Type==JTokenType.Null || r["fromYear"]==null ||
+                    (int)w.State["startYear"]+(int)w.State["week"]/52 >= (int)r["fromYear"];
+            bool Known(JToken t) {
+                int i=t.Type==JTokenType.String?Id(w,"techs",(string)t):(int)t;
+                return i>=0 && At(w,w.State["nations"]["tech"],n*((JArray)w.Data["techs"]["rows"]).Count+i)==1;
+            }
+            if(!Yes(r["start"]) && (tech.Count==0||!Known(tech[0])))return false;
+            bool any=false;
+            foreach(var m in w.Data["methods"]?["rows"]??new JArray()){
+                if((string)m["building"]!=type)continue;
+                any=true;
+                if(Yes(m["openTech"]))continue;
+                if(m["principle"] is JObject pr && Level(w,n,(string)pr["group"])<(int)pr["level"])continue;
+                if(Yes(m["start"]) || (m["needs"] as JArray??new JArray()).All(Known))return true;
+            }
+            return !any;
+        }
+        static string Slot(string type) => type switch {
+            "farm" or "opiump" or "orchard" or "cottonp" or "sugarp" or "tobaccop" or "teap" or "coffeep" or "silkp" or "vineyard" or "stock"=>"arable",
+            "timbercamp"=>"forest","fishery"=>"fish",_=>null
+        };
+        static string Key(string type) => Slot(type)??"type:"+type;
+        public static double LimitRoom(NativeWorld w,int s,string type) {
+            if(Row(w,"buildings",type)?["output"]?.Type==JTokenType.String)return double.PositiveInfinity;
+            var row=w.Data["states"]["rows"][s];
+            if(type=="port"||type=="shipyard")return (double?)row["harbour"]>0?double.PositiveInfinity:0;
+            string crop=type switch {
+                "cottonp"=>"cotton","sugarp"=>"sugar","tobaccop"=>"tobacco","teap"=>"tea","coffeep"=>"coffee",
+                "silkp"=>"silk","vineyard"=>"vine","stock"=>"pasture",_=>null
+            };
+            if(crop!=null && row["crops"]?.Any(x=>(string)x==crop)!=true)return 0;
+            string deposit=type switch {
+                "rubberp"=>"rubber","coalmine"=>"coal","ironmine"=>"iron","goldmine"=>"gold",
+                "silvermine"=>"silver","sulfurpit"=>"sulphur","derrick"=>"oil","coppermine"=>"copper",_=>null
+            };
+            string slot=Slot(type);
+            if(slot==null&&deposit==null)return double.PositiveInfinity;
+            double limit=slot!=null?(double?)row["slots"]?[slot]??0:
+                (double?)row["deposits"]?.FirstOrDefault(d=>(string)d["good"]==deposit)?["known"]??0;
+            double used=0;
+            foreach(var b in w.State["buildings"])
+                if((int)b["state"]==s&&!Yes(b["plot"])&&!Yes(b["closed"])&&(double)b["capacity"]>0&&Key((string)b["type"])==Key(type))
+                    used+=(double)b["capacity"];
+            foreach(var a in w.State["sites"]??new JArray())
+                if((int)a["state"]==s&&Live(a)&&!Yes(a["retool"])&&Key((string)a["type"])==Key(type))used+=(double)a["size"];
+            return Math.Max(0,limit-used);
+        }
+        public static double OrderRoom(NativeWorld w,int s,string type) =>
+            LimitRoom(w,s,type)+PrivateLevels(w,s,type)-QueuedLevels(w,s,type);
+        static double QueuedLevels(NativeWorld w,int s,string type) =>
+            ((w.State["fiscal"] as JObject)?["queue"] as JArray??new JArray()).Where(q=>(int)q["state"]==s&&!((int?)q["leg"]>=0)&&Key((string)q["type"])==Key(type)).Sum(q=>(double)q["size"]);
+        static double PrivateLevels(NativeWorld w,int s,string type) =>
+            (w.State["sites"]??new JArray()).Where(a=>Live(a)&&(int)a["state"]==s&&(string)a["purpose"]!="state"&&Key((string)a["type"])==Key(type)).Sum(a=>(double?)a["size"]??0);
+        public static JObject EnsureState(NativeWorld w) {
+            var f=(JObject)w.State["fiscal"];
+            int n=(int)w.State["dims"]["nNations"],s=(int)w.State["dims"]["nStates"];
+            if(!(f["queue"] is JArray))f["queue"]=new JArray();
+            if(!(f["projects"] is JArray))f["projects"]=new JArray();
+            void Init<T>(string key,int len){
+                if(!(f[key] is JObject m)||w.Column(m).Length!=len)f[key]=w.AddColumn(new T[len]);
+            }
+            Init<double>("statePaid",n); Init<int>("stateStarted",n);
+            Init<byte>("levee",s); Init<byte>("irrigation",s); Init<byte>("worksPaused",n); Init<byte>("worksAutoPause",n);
+            return f;
+        }
+        static void Emit(NativeWorld w,JArray dest,JObject item) {
+            item.AddFirst(new JProperty("week",w.State["week"]));
+            dest.Add(item);
+        }
+    }
+}

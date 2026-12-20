@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeInvestment
+    {
+        sealed class MarketPaths
+        {
+            public int Week;
+            public NativePaths Paths;
+            public RouteUnits Units;
+            public Dictionary<int,double[]> Foreign = new Dictionary<int,double[]>();
+        }
+
+        static MarketPaths Markets(NativeWorld w)
+        {
+            var p = w.State.Annotation<MarketPaths>();
+            int week = (int)w.State["week"];
+            if (p != null && p.Week == week) return p;
+            w.State.RemoveAnnotations<MarketPaths>();
+            p = new MarketPaths { Week = week };
+            if (w.State["legs"] is JObject)
+            {
+                p.Paths = new NativePaths(w, NativeRoutes.Book(w));
+                p.Units = new RouteUnits(NativeData.Tables(w.Data));
+            }
+            w.State.AddAnnotation(p);
+            return p;
+        }
+
+        static NativePaths PathsFor(NativeWorld w) => Markets(w).Paths;
+        static double BaseOf(NativeWorld w, int s, int g) =>
+            Col(w,w.State["markets"]["base"])?[s*(int)w.State["dims"]["nGoods"]+g] ??
+            (double?)NativeData.Tables(w.Data)["goods"][g]["basePrice"] ?? 1;
+
+        static double[] ForeignNeed(NativeWorld w, int n)
+        {
+            int ns=(int)w.State["dims"]["nStates"], ng=(int)w.State["dims"]["nGoods"];
+            var cache=Markets(w);
+            if (cache.Foreign.TryGetValue(n,out var result)) return result;
+            result=cache.Foreign[n]=new double[ng];
+            var m=w.State["markets"];
+            if (cache.Paths==null || !(m["expWait"] is JObject) || !(m["buyLocal"] is JObject)) return result;
+            var wait=Col(w,m["localWait"]); var buy=Col(w,m["buyLocal"]); var fill=Col(w,m["fill"]);
+            var nat=w.Column<int>(w.State["states"]["nation"]);
+            for(int g=0;g<ng;g++)
+            {
+                if(cache.Units.ClassAt(g)>2) continue;
+                for(int d=0;d<ns;d++)
+                {
+                    if(nat[d]==n) continue;
+                    int i=d*ng+g;
+                    double q=wait?[i]??buy[i]*Math.Max(0,1-fill[i]);
+                    if(q==0) continue;
+                    for(int s=0;s<ns;s++) if(nat[s]==n && cache.Paths.Cost(g,s,d)<double.PositiveInfinity)
+                    { result[g]+=q; break; }
+                }
+            }
+            return result;
+        }
+
+        static double ItemPrice(NativeWorld w,int s,Recipe.Flow item)
+        {
+            int ng=(int)w.State["dims"]["nGoods"];
+            if(!item.IsService) return Col(w,w.State["markets"]["pe"])[s*ng+item.Index];
+            var prices=Col(w,(w.State["services"] as JObject)?["pe"]);
+            return prices?[s*(prices.Length/(int)w.State["dims"]["nStates"])+item.Index]??1;
+        }
+
+        static double BestItemPrice(NativeWorld w,int s,Recipe.Flow item)
+        {
+            double best=ItemPrice(w,s,item);
+            if(item.IsService || !(w.State["legs"] is JObject)) return best;
+            var c=Markets(w);
+            int g=item.Index, ng=(int)w.State["dims"]["nGoods"];
+            if(c.Units.ClassAt(g)>2) return best;
+            var m=w.State["markets"];
+            var pe=Col(w,m["pe"]); var wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
+            var par=Col(w,w.State["nations"]["par"]); var nat=w.Column<int>(w.State["states"]["nation"]);
+            for(int d=0;d<nat.Length;d++)
+            {
+                if(d==s || !(wanted[d*ng+g]>0)) continue;
+                double cost=c.Paths.Cost(g,s,d);
+                if(!(cost<double.PositiveInfinity)) continue;
+                double net=(pe[d*ng+g]-c.Units.BulkAt(g)*cost)*(par==null?1:par[nat[d]]/par[nat[s]]);
+                if(net>best) best=net;
+            }
+            return best;
+        }
+
+        public sealed class ForecastBook
+        {
+            public readonly double[] Buy,Sell,Qb,Qs,Imp,Use,Industry,Foreign;
+            public readonly Dictionary<int,double> LocalQueue = new Dictionary<int,double>();
+            readonly Dictionary<(int,string),double> levels = new Dictionary<(int,string),double>();
+            public readonly JArray Queued=new JArray();
+            readonly NativeWorld w;
+            readonly Recipes recipes;
+            readonly int ng;
+
+            public ForecastBook(NativeWorld world, int n, Recipes r, JArray pending=null)
+            {
+                w=world; recipes=r;
+                var x=w.State; var t=NativeData.Tables(w.Data);
+                ng=(int)x["dims"]["nGoods"];
+                int nk=r.ServiceCount, count=ng+nk;
+                Buy=new double[count]; Sell=new double[count]; Qb=new double[count]; Qs=new double[count];
+                Imp=new double[count]; Use=new double[ng]; Industry=new double[ng];
+                var shipped=new double[ng]; var m=x["markets"]; var f=x["flows"]; var sv=x["services"] as JObject;
+                var use=Col(w,m["recurring"])??Col(w,m["localWanted"]); var industry=Col(w,m["buildingUse"]);
+                var buy=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
+                var made=Col(w,f["made"]); var from=Col(w,f["shippedOut"]); var to=Col(w,f["shippedIn"]);
+                var demand=Col(w,sv?["demand"]); var supply=Col(w,sv?["supply"]);
+                for(int s=0;s<(int)x["dims"]["nStates"];s++) if(Nation(w,s)==n)
+                {
+                    for(int g=0;g<ng;g++)
+                    {
+                        int i=s*ng+g;
+                        Use[g]+=use?[i]??0; Industry[g]+=industry?[i]??0;
+                        Buy[g]+=buy[i]; Sell[g]+=made[i];
+                        if(from==null) continue;
+                        Buy[g]+=from[i]; Sell[g]+=to[i]; shipped[g]+=from[i]; Imp[g]+=to[i];
+                    }
+                    for(int k=0;k<nk;k++)
+                    {
+                        Buy[ng+k]+=demand?[s*nk+k]??0;
+                        Sell[ng+k]+=supply?[s*nk+k]??0;
+                    }
+                }
+                Foreign=ForeignNeed(w,n);
+                for(int g=0;g<ng;g++)
+                {
+                    double both=Math.Min(shipped[g],Imp[g]);
+                    Buy[g]-=both; Sell[g]-=both; Imp[g]-=both; Buy[g]+=Foreign[g];
+                }
+                int staple=(int?)x["households"]?["staple"]??t["goods"].IndexOf("grain");
+                foreach(JObject b in x["buildings"])
+                {
+                    int s=(int)b["state"];
+                    if(Nation(w,s)!=n) continue;
+                    string type=(string)b["type"];
+                    if(!Yes(b["closed"]) && (int?)b["into"]==null && !Yes(b["plot"]))
+                        levels[(s,type)]=Levels(s,type)+((double?)b["levels"]??(double?)b["capacity"]??0);
+                    if(Yes(b["plot"]) && staple>=0 && (double?)(b["acct"] as JObject)?["eaten"]>0)
+                        Sell[staple]=Math.Max(0,Sell[staple]-(double)b["acct"]["eaten"]);
+                }
+                void Include(JToken q)
+                {
+                    int s=(int)q["state"]; string type=(string)q["type"];
+                    var row=t.Find("buildings",type);
+                    if(Nation(w,s)==n && (double?)q["size"]>0 && row!=null && row["output"]?.Type!=JTokenType.String && type!="railway")
+                        Add(s,type,(double)q["size"]);
+                }
+                foreach(var q in x["sites"] as JArray??new JArray())
+                    if(Live(q) && !(q["retool"] is JObject) && !Yes(q["retool"]) && !((int?)q["leg"]>=0)) Include(q);
+                foreach(var q in (x["fiscal"] as JObject)?["queue"] as JArray??new JArray())
+                    if(!((int?)q["leg"]>=0)) Include(q);
+                if(pending!=null) foreach(var q in pending) Include(q);
+            }
+
+            public int Key(Recipe.Flow x)=>x.Index+(x.IsService?ng:0);
+            public double Levels(int s,string type)=>levels.TryGetValue((s,type),out var value)?value:0;
+            public double Mult(int s,string type,double size)=>Scale(w,new JObject {["state"]=s,["type"]=type,["levels"]=size});
+            public double Marginal(int s,string type)
+            {
+                double l=Levels(s,type);
+                return (l+1)*Mult(s,type,l+1)-l*Mult(s,type,l);
+            }
+            public void Add(int s,string type,double size)
+            {
+                var r=LevelRecipe(w,recipes,s,type);
+                if(r==null || !(size>0)) return;
+                double l=Levels(s,type), before=l*Mult(s,type,l);
+                levels[(s,type)]=l+=size;
+                double delta=l*Mult(s,type,l)-before;
+                void Flow(int k,double buy,double sell)
+                {
+                    Qb[k]+=buy; Qs[k]+=sell;
+                    if(k>=ng) return;
+                    int i=s*ng+k;
+                    LocalQueue.TryGetValue(i,out double prev);
+                    LocalQueue[i]=prev+(sell-buy);
+                }
+                foreach(var x in r.Outputs) Flow(Key(x),0,Output(w,s,r,x)*delta);
+                foreach(var x in r.Inputs.Concat(r.Running)) Flow(Key(x),x.PerCapacity*delta,0);
+                Queued.Add(new JObject {["state"]=s,["type"]=type,["size"]=size});
+            }
+
+            static double Price(double b,double s) => 1+.75*(b>=s ?
+                (s>0?Math.Min(1,b/s-1):b>0?1:0) : -(b>0?Math.Min(1,s/b-1):1));
+            public double Factor(int k,double ob=0,double os=0) =>
+                Price(Buy[k]+Qb[k]+ob,Sell[k]+Math.Max(0,Qs[k]+os-Imp[k]))/Price(Buy[k],Sell[k]);
+            public double Quote(Recipe r,int s,int key,bool own,double run,double extra,double price)
+            {
+                double ob=0,os=0;
+                if(own)
+                {
+                    foreach(var x in r.Outputs) if(Key(x)==key) os+=Output(w,s,r,x)*run;
+                    foreach(var x in r.Inputs.Concat(r.Running)) if(Key(x)==key) ob+=x.PerCapacity*run;
+                    ob+=extra;
+                }
+                double result=price*Factor(key,ob,os);
+                if(key>=ng) return result;
+                double b=BaseOf(w,s,key);
+                return Math.Min(1.75*b,Math.Max(.25*b,result));
+            }
+            public double GoodQuote(Recipe r,int s,int g,bool withOwn,double scale,double extra,double share=1) =>
+                Quote(r,s,g,withOwn,share*scale,extra,Col(w,w.State["markets"]["pe"])[s*ng+g]);
+        }
+    }
+}

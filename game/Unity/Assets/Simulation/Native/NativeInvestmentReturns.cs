@@ -6,7 +6,7 @@ namespace Ledger.Simulation
 {
     public static partial class NativeInvestment
     {
-        static bool Yes(JToken value) => (bool?)value == true;
+        static bool Yes(JToken value) => value is JContainer || (bool?)value == true;
         static bool Live(JToken site) => !Yes(site["done"]) && !Yes(site["abandoned"]);
         static double Open(JToken b) => Yes(b["mothballed"]) ? 0 :
             Math.Max(0, ((double?)b["capacity"] ?? 0) - Math.Max(0,(double?)b["moth"] ?? 0));

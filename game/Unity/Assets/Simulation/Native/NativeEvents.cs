@@ -6,7 +6,7 @@ namespace Ledger.Simulation
 {
     public static partial class NativeEvents
     {
-        public static Action<NativeWorld,JArray,JObject,JObject> DispatchCommand;
+        public static Action<NativeWorld,JArray,JObject,JObject> DispatchCommand=NativeOrders.Dispatch;
         static partial void BondChoice(NativeWorld w,JObject card,JArray reasons,JObject scratch,string choice,ref bool applied);
         static partial void HarvestChoice(NativeWorld w,JObject card,JArray reasons,JObject scratch,string choice,ref bool applied);
         static partial void LawCards(NativeWorld w,JObject card,ref JArray choices,ref bool stale,JArray reasons,JObject scratch,string choice);
@@ -15,7 +15,7 @@ namespace Ledger.Simulation
 
         static JToken NationId(NativeWorld w,int n) =>
             w.Data["nations"]?["rows"] is JArray rows && n>=0 && n<rows.Count ? rows[n]["id"] : new JValue(n);
-        static void Alert(NativeWorld w,JObject alert)
+        public static void Alert(NativeWorld w,JObject alert)
         {
             alert.AddFirst(new JProperty("week",w.State["week"]));
             ((JArray)w.State["alerts"]).Add(alert);

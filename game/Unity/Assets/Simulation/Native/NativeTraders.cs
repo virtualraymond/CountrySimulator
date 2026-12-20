@@ -1,8 +1,6 @@
 using System;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using Ledger.Simulation.Markets;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Catalog = Ledger.Simulation.Inventory.Catalog;
 
@@ -10,13 +8,7 @@ namespace Ledger.Simulation
 {
     public static partial class NativeTraders
     {
-        static readonly ConditionalWeakTable<JObject, GameTables> Cache = new ConditionalWeakTable<JObject, GameTables>();
-        static GameTables Tables(NativeWorld w) => Cache.GetValue(w.Data, data =>
-        {
-            var text = new JObject(data.Properties().Where(p => p.Value is JObject table && table["rows"] is JArray))
-                .ToString(Formatting.None);
-            return new GameTables(text, GameTables.HashText(text));
-        });
+        static GameTables Tables(NativeWorld w) => NativeData.Tables(w.Data);
 
         static double[] Values(NativeWorld w, JToken t) => t == null || t.Type == JTokenType.Null ? null : w.Column<double>(t);
         static int Width(NativeWorld w) => (int)w.State["dims"]["nGoods"];
@@ -34,7 +26,7 @@ namespace Ledger.Simulation
             'goldmine':['dep','gold'],'silvermine':['dep','silver'],'sulfurpit':['dep','sulphur'],
             'derrick':['dep','oil'],'coppermine':['dep','copper']}");
 
-        public static JObject Inventory(NativeWorld w, bool includeIdle = false)
+        static (byte[] makers, double[] shelf, double[] own, double[] gap, double[] spare, double[] idle) ComputeInventory(NativeWorld w)
         {
             var t = Tables(w);
             var c = Simulation.Inventory.Catalogs.GetValue(t, x => new Catalog(x, Limits));
@@ -98,6 +90,19 @@ namespace Ledger.Simulation
                 double excess = Math.Max(0, shelf[i] - c.Cover[i % width] * flow[i]) / 8;
                 spare[i] = excess + Math.Max(0, own[i] - Math.Max(0, flow[i] - (exports?[i] ?? 0))) + idle[i];
             }
+            return (makers, shelf, own, gap, spare, idle);
+        }
+
+        // UI inspections must not register transient arrays in the published world.
+        public static (double[] spare, double[] gap) InventoryValues(NativeWorld w)
+        {
+            var view = ComputeInventory(w);
+            return (view.spare, view.gap);
+        }
+
+        public static JObject Inventory(NativeWorld w, bool includeIdle = false)
+        {
+            var (makers, shelf, own, gap, spare, idle) = ComputeInventory(w);
             var result = new JObject { ["makers"] = w.AddColumn(makers), ["shelf"] = w.AddColumn(shelf),
                 ["own"] = w.AddColumn(own), ["gap"] = w.AddColumn(gap), ["spare"] = w.AddColumn(spare) };
             if (includeIdle) result["idle"] = w.AddColumn(idle);
@@ -132,7 +137,7 @@ namespace Ledger.Simulation
                         if (!(loss > 0)) continue;
                         int i = (int)b["state"] * width + g;
                         double left = q - loss;
-                        if (left <= 1e-12) lots.Remove(id); else lots[id] = left;
+                        if (left <= 1e-12) lots.Remove(id); else NativeWorld.Put(lots, id, left);
                         if (incoming) input[i] -= left <= 1e-12 ? q : loss;
                         else stock[i] -= loss;
                         Record(i, loss);
@@ -167,8 +172,8 @@ namespace Ledger.Simulation
                 if (src < 0 || !(rate > 0 && q > 0)) continue;
                 int i = src * width + g;
                 double loss = q * rate;
-                r["waiting"] = q - loss;
-                if (((double?)r["unpaid"] ?? 0) != 0) r["unpaid"] = (double)r["unpaid"] * (1 - rate);
+                NativeWorld.Put(r, "waiting", q - loss);
+                if (((double?)r["unpaid"] ?? 0) != 0) NativeWorld.Put(r, "unpaid", (double)r["unpaid"] * (1 - rate));
                 stock[i] -= loss;
                 Record(i, loss);
             }
