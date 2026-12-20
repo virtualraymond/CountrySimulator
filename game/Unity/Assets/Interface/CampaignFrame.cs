@@ -369,7 +369,15 @@ namespace Ledger.Player
             outline.style.backgroundColor=(Color)new Color32(35,34,31,232);
             Edge(outline,new Color32(133,111,74,255));
             lastOutline=null;
-            if(route!="desk" && content!=null)
+            if(route=="drawer")
+            {
+                outline.style.display=DisplayStyle.None;
+                var behind=visits.LastOrDefault();
+                if(behind?.week==panelWeek && behind.content!=null && behind.route!="drawer")
+                    ReportBox(behind.route,behind.content,behind.reopen);
+            }
+            if(route!="desk" && content!=null) ReportBox(route,content,reopen);
+            void ReportBox(string route,VisualElement content,Action reopen)
             {
                 var box=new VisualElement();
                 root.Add(box);
@@ -377,6 +385,11 @@ namespace Ledger.Player
                 s.position=Position.Absolute;s.top=92;s.left=64;s.bottom=plans==null?6:140;
                 bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","why","drawer","log","gazette"}.Contains(route);
                 if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=route=="laws"||route=="research"||route=="registry"?30:258;
+                if(route=="drawer")
+                {
+                    box.name="explain-drawer";
+                    s.left=StyleKeyword.Auto;s.right=6;s.width=396;
+                }
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
                 var heading=Band(box,route=="buildings"?86:72);
@@ -421,7 +434,7 @@ namespace Ledger.Player
                     link.style.color=(Color)new Color32(245,175,107,255);
                     link.RegisterCallback<ClickEvent>(_=>Open("construction"));
                 }
-                Seal(heading,"ui-ic-close","Close",37,Desk);
+                Seal(heading,"ui-ic-close","Close",37,route=="drawer"?(Action)Previous:Desk);
                 outdated=Control(box,"New weekly report available · Refresh",reopen);
                 outdated.style.display=DisplayStyle.None;
                 box.Add(content);
@@ -438,7 +451,7 @@ namespace Ledger.Player
                 root.Add(plans);plans.style.position=Position.Absolute;plans.style.bottom=0;
                 plans.style.width=Length.Percent(100);plans.style.height=140;Decorate(plans);
             }
-            else if(route is "desk" or "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas" || root.Children().Last().style.width.value.value==440)
+            else if(route is "desk" or "drawer" or "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas" || root.Children().Last().style.width.value.value==440)
                 Dock(root);
             StatusBar(root);
             feedback=Inscription(root,"",13,true);

@@ -189,13 +189,18 @@ namespace Ledger.Player
                         throw new InvalidOperationException("Atlas did not return to desk");
                     Debug.Log("Desktop atlas returned to desk");
                 }
+                bool direct=Environment.GetEnvironmentVariable("LEDGER_UI_DIRECT")=="1" &&
+                    !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE"));
+                if(direct)
+                    temp=Path.GetDirectoryName(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE"));
+                else
                 foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
                 {
                     Debug.Log("Checking panel " + panel);
                     Render(panel, await Task.Run(() => next.Inspect(panel)));
                     await Task.Yield();
                 }
-                await CheckInterface();
+                await CheckInterface(direct);
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
                     await CheckInteractions();
                 var snapshot = await Task.Run(next.Snapshot);
@@ -209,6 +214,7 @@ namespace Ledger.Player
                     if (Environment.GetCommandLineArgs().Contains("-ledgerSettlementCheck"))
                     {
                         await Task.Run(() => next.Advance(false));
+                        ReceiveAlerts(false);
                         var weekly = await Task.Run(next.Snapshot);
                         File.WriteAllText(Path.Combine(temp, "LedgerWeekly.json"), weekly.Serialize());
                         Debug.Log("Desktop weekly settlement checked");
