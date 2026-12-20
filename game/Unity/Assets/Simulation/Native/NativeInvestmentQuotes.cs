@@ -24,15 +24,6 @@ namespace Ledger.Simulation
             return null;
         }
         public static string InvestorHold(JObject c) => PlaceHold(c) ?? (Free(c)<Minimum(c) ? "no_staff" : null);
-        static double SizeOf(JObject c)
-        {
-            double ret=Scalar.Real(c["perUnit"]["ret"]), hurdle=Scalar.Real(c["perUnit"]["hurdle"]);
-            if(!(ret>hurdle)) return 0;
-            double room=Scalar.OptionalReal(c["place"]?["room"])??double.PositiveInfinity;
-            if(Yes(c["whole"])) return room<1?0:1;
-            double size=Scalar.Real(c["scale"])*.02*Math.Min(5,(ret-hurdle)/.05);
-            return Scalar.OptionalReal(c["maxSize"]) is double max ? Math.Min(size,max) : Math.Min(room,Math.Max(.5,size));
-        }
         static double Budget(NativeWorld w,int n) =>
             Math.Min(1,Col(w,w.State["politics"]?["investMult"])?[n]??1)*Math.Max(0,Col(w,w.State["nations"]["ownersCash"])[n]);
 

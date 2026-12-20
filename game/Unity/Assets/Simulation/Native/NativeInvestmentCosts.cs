@@ -15,16 +15,27 @@ namespace Ledger.Simulation
             public NativeHouseholds.PlanningSupply Supply;
             public PriceScan Prices;
             public bool Planning,AllOwners;
-            public readonly ILookup<int,int> ByHost;
-            public readonly ILookup<int,JToken> Buildings;
+            readonly List<int>[] byHost;
+            readonly List<JToken>[] buildings;
             public BuildingIndex(NativeWorld world)
             {
                 Recipes=new Recipes(NativeData.Tables(world.Data));
                 var rows=(JArray)world.State["buildings"];
-                Buildings=rows.ToLookup(b=>Scalar.Integer(b["state"]));
                 var nation=world.Column<int>(world.State["states"]["nation"]);
-                ByHost=Enumerable.Range(0,rows.Count).ToLookup(i=>nation[Scalar.Integer(rows[i]["state"])]);
+                buildings=new List<JToken>[nation.Length];
+                byHost=new List<int>[Scalar.Integer(world.State["dims"]["nNations"])];
+                for(int i=0;i<rows.Count;i++)
+                {
+                    int s=Scalar.Integer(rows[i]["state"]);
+                    (buildings[s]??=new List<JToken>()).Add(rows[i]);
+                    int n=nation[s];
+                    if((uint)n<(uint)byHost.Length)(byHost[n]??=new List<int>()).Add(i);
+                }
             }
+            internal IEnumerable<int> ByHost(int n)=>(uint)n<(uint)byHost.Length && byHost[n]!=null
+                ? (IEnumerable<int>)byHost[n] : Array.Empty<int>();
+            internal IEnumerable<JToken> Buildings(int s)=>(uint)s<(uint)buildings.Length && buildings[s]!=null
+                ? (IEnumerable<JToken>)buildings[s] : Array.Empty<JToken>();
         }
 
         internal static NativeWorld ReportFork(NativeWorld source)
@@ -35,12 +46,12 @@ namespace Ledger.Simulation
         }
 
         internal static IEnumerable<JToken> LocalBuildings(NativeWorld w,int s) =>
-            w.State.Annotation<BuildingIndex>()?.Buildings[s] ?? w.State["buildings"];
+            w.State.Annotation<BuildingIndex>()?.Buildings(s) ?? w.State["buildings"];
 
         static IEnumerable<int> HostIndices(NativeWorld w,int host)
         {
             var rows=(JArray)w.State["buildings"];
-            return w.State.Annotation<BuildingIndex>()?.ByHost[host] ??
+            return w.State.Annotation<BuildingIndex>()?.ByHost(host) ??
                 Enumerable.Range(0,rows.Count).Where(i=>Nation(w,Scalar.Integer(rows[i]["state"]))==host);
         }
 

@@ -43,13 +43,25 @@ namespace Ledger.Simulation
             string type=Scalar.Text(q["type"]);
             if(Scalar.OptionalInteger(q["leg"])>=0 || type=="railway" || type=="construction" || Yes(q["freight"]))
                 return new JObject { ["size"]=q["size"] };
-            var c=Candidates(w,reasons,scratch,n,n,false,q).OfType<JObject>().FirstOrDefault(z=>
-                Scalar.Integer(z["state"])==Scalar.Integer(q["state"]) && Scalar.Text(z["type"])==type && z["leg"]==null);
-            string why=c==null ? "not_buildable" : PlaceHold(c);
-            if(why!=null) return new JObject { ["drop"]=why };
-            double size=Math.Min(Free(c),Math.Min(Scalar.Real(q["size"]),SizeOf(c)));
-            return size<Minimum(c) ? new JObject { ["drop"]="no_staff" } :
-                new JObject { ["size"]=Yes(c["whole"]) ? 1 : size };
+            var bids=QueuedBids(w,reasons,scratch,n,q);
+            int state=Scalar.Integer(q["state"]);
+            foreach(var c in bids)
+            {
+                if(c.State!=state || c.Type!=type || c.Leg.HasValue)continue;
+                var project=c.Project;
+                double minimum=project.Whole?1:.5;
+                string why=PlacementHold(c);
+                if(why!=null)return new JObject { ["drop"]=why };
+                double room=project.Room??double.PositiveInfinity;
+                double size=project.Whole?1:project.Scale*.02*Math.Min(5,(c.Return-c.Hurdle)/.05);
+                if(!project.Whole)size=project.Max.HasValue?Math.Min(size,project.Max.Value):Math.Min(room,Math.Max(.5,size));
+                var staff=c.Staff;
+                double free=staff.Profession>=0 && staff.PerCap>0?Math.Max(0,staff.Free)/staff.PerCap:double.PositiveInfinity;
+                size=Math.Min(free,Math.Min(Scalar.Real(q["size"]),size));
+                return size<minimum ? new JObject { ["drop"]="no_staff" } :
+                    new JObject { ["size"]=project.Whole?1:size };
+            }
+            return new JObject { ["drop"]="not_buildable" };
         }
         static int Rank(NativeWorld w,int n)
         {

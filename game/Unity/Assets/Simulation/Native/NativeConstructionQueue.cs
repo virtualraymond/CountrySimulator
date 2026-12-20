@@ -46,7 +46,10 @@ namespace Ledger.Simulation
             Emit(w,reasons,r);
             return first;
         }
-        public static void StartQueued(NativeWorld w,JArray reasons,JObject scratch,int n,bool frontOnly=false) {
+        public static void StartQueued(NativeWorld w,JArray reasons,JObject scratch,int n,bool frontOnly=false) =>
+            StartQueued(w,reasons,scratch,n,frontOnly,false);
+
+        static void StartQueued(NativeWorld w,JArray reasons,JObject scratch,int n,bool frontOnly,bool shared) {
             var f=EnsureState(w);
             var queue=(JArray)f["queue"];
             for(int i=0;i<queue.Count;){
@@ -67,6 +70,8 @@ namespace Ledger.Simulation
                 if(At(w,f["forced"],n)!=0||At(w,f["worksPaused"],n)==1||
                     (At(w,f["worksAutoPause"],n)!=0&&At(w,w.State["nations"]["treasury"],n)<=0)){i++;continue;}
                 if(ai&&w.State["invest"] is JObject){
+                    if(shared && w.State.Annotation<NativeInvestment.BuildingIndex>()==null)
+                        w.State.AddAnnotation(new NativeInvestment.BuildingIndex(w){Planning=true});
                     var check=NativeInvestment.QueuedCheck(w,reasons,scratch,n,q);
                     if(Yes(check["wait"])){i++;continue;}
                     if(Scalar.Text(check["drop"])!=null){Drop(Scalar.Text(check["drop"]));continue;}
@@ -88,8 +93,19 @@ namespace Ledger.Simulation
         }
         public static void StartFront(NativeWorld w,JArray reasons,JObject scratch) => Drain(w,reasons,scratch,true);
         static void Drain(NativeWorld w,JArray reasons,JObject scratch,bool front){
-            if(w.State["fiscal"]?["queue"] is JArray queue && queue.Count>0)
-                for(int n=0;n<Scalar.Integer(w.State["dims"]["nNations"]);n++)StartQueued(w,reasons,scratch,n,front);
+            if(!(w.State["fiscal"]?["queue"] is JArray queue) || queue.Count==0)return;
+            // Starting sites changes the queue and placement limits, but leaves
+            // buildings, prices and producing methods fixed for this pass.
+            bool scoped=w.State.Annotation<NativeInvestment.BuildingIndex>()==null;
+            try
+            {
+                int nations=Scalar.Integer(w.State["dims"]["nNations"]);
+                for(int n=0;n<nations;n++)StartQueued(w,reasons,scratch,n,front,scoped);
+            }
+            finally
+            {
+                if(scoped)w.State.RemoveAnnotations<NativeInvestment.BuildingIndex>();
+            }
         }
     }
 }

@@ -124,15 +124,34 @@ namespace Ledger.Simulation
             finally { if(scoped)w.State.RemoveAnnotations<BuildingIndex>(); }
         }
 
-        // Same constraints as InvestorHold. Works only ranks candidates and
-        // never edits their forecast, so no report or revision is needed.
-        internal static bool Eligible(Bid bid)
+        static List<Bid> QueuedBids(NativeWorld w,JArray reasons,JObject scratch,int n,JObject q)
+        {
+            if(!NativeData.Tables(w.Data).Has("buildings"))return new List<Bid>();
+            bool scoped=w.State.Annotation<BuildingIndex>()==null;
+            if(scoped)w.State.AddAnnotation(new BuildingIndex(w));
+            try
+            {
+                bool audit=scratch?.Annotation<NativeInvestmentAudit>()!=null;
+                return ScanCandidates(w,reasons,scratch,n,n,false,q,null,audit,true);
+            }
+            finally { if(scoped)w.State.RemoveAnnotations<BuildingIndex>(); }
+        }
+
+        static string PlacementHold(Bid bid)
         {
             var project=bid.Project;
-            double min=project.Whole?1:.5;
-            if(!(bid.Return>bid.Hurdle) || project.Room<min || project.Moth)return false;
-            if(project.Local && !(project.Own/(project.Cost*(1+bid.Hurdle*project.Time))>=bid.Hurdle))return false;
-            if(project.Employment<.8 && !project.Hired)return false;
+            if(!(bid.Return>bid.Hurdle))return "below_hurdle";
+            if(project.Room<(project.Whole?1:.5))return "limit";
+            if(project.Local && !(project.Own/(project.Cost*(1+bid.Hurdle*project.Time))>=bid.Hurdle))return "state_return";
+            if(project.Moth)return "mothballed";
+            if(project.Employment<.8 && !project.Hired)return "low_employment";
+            return null;
+        }
+
+        internal static bool Eligible(Bid bid)
+        {
+            if(PlacementHold(bid)!=null)return false;
+            double min=bid.Project.Whole?1:.5;
             var staff=bid.Staff;
             return !(staff.Profession>=0 && staff.PerCap>0 && Math.Max(0,staff.Free)/staff.PerCap<min);
         }
