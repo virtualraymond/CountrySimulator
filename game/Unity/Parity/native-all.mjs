@@ -61,6 +61,7 @@ for (const name of ['AllocationChecks','DividendChecks','NativeAiChecks','Native
   'PoliticalExplanationChecks','SocietyViewChecks','NativeGovernmentChecks','PoliticalAiChecks','NativeInvestmentChecks','StatusViewChecks',
   'NativePathChecks','NativeRelayChecks','NativeServiceChecks','NativeSwitchChecks',
   'NativeWageChecks','TraderNativeChecks','NativeWorksChecks']) suite(name,check(content));
+suite('WhyTrailChecks',check(content),check(content,'aurelith','shock'));
 suite('DirectoryChecks',check(content),check(content,'--earth','--no-build'));
 suite('NativePoliticsChecks',build,check(content),['orders.mjs',content]);
 suite('PlayerForecastChecks',build,check(content),['alerts.mjs',content]);
