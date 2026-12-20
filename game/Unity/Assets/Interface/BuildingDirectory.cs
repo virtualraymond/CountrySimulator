@@ -134,6 +134,25 @@ namespace Ledger.Player
             bool expandFirst=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="buildings-expanded";
             var subsidyOrders=new Dictionary<string,bool>();
             var saleOrders=new Dictionary<string,bool>();
+            var constructionOrders=new Dictionary<string,double>();
+            // A click queues an order, then the publication refresh rebuilds
+            // the directory before settlement. Replay the inbox in issue order
+            // so the last intent (including a reversal) stays visible.
+            foreach(var order in session.PendingOrders){
+                if((string)order["nation"]!=nation||!(order["args"] is JObject args))continue;
+                string id=(string)args["type"];
+                switch((string)order["kind"]){
+                    case "state_build" when id!=null:
+                        constructionOrders.TryGetValue(id,out double count);
+                        constructionOrders[id]=count+((double?)args["size"]??1);
+                        break;
+                    case "nudge" when args["on"]?.Type==JTokenType.Boolean:
+                        if((string)args["kind"]=="subsidy"&&id!=null)subsidyOrders[id]=(bool)args["on"];
+                        if((string)args["kind"]=="privatize"&&(string)args["building"] is string site)
+                            saleOrders[site]=(bool)args["on"];
+                        break;
+                }
+            }
             var messages=new Dictionary<string,string>();
             var bronze=new Color32(106,89,62,255);
             var dark=new Color32(40,38,33,255);
@@ -313,6 +332,7 @@ namespace Ledger.Player
                     h.Value.style.color=h.Key==sorting?Brass:Color.white;
                 }
                 list.Clear();
+                var pinned=Pins.Where(x=>(string)x["route"]=="site").Select(x=>(string)x["id"]).ToHashSet();
                 string[] words=query.value.Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);
                 var groups=sites.Where(b=>visit.type==null||TypeId(b)==visit.type).Where(b=>area==null || (string)tables["states"][(int)b["state"]]["id"]==area)
                     .Where(b=>selectors.All(f=>picked[f.Key]=="All" || f.Value(b)==picked[f.Key]))
@@ -342,6 +362,7 @@ namespace Ledger.Player
                     string type=group.Key;
                     if(expandFirst){opened.Add(type);expandFirst=false;}
                     var row=Line(list);
+                    row.name="directory-row-"+type;
                     row.style.backgroundColor=(Color)new Color32(38,40,37,255);
                     Edge(row,new Color32(54,51,45,255));
                     var cover=Art(row,BuildingPaintingKey(type),74,74);
@@ -578,24 +599,59 @@ namespace Ledger.Player
                         catch(Exception e){messages[type]=$"{sent} submitted. "+e.Message;}
                         Draw();
                     }
-                    var listing=Seal(tools,"ui-ic-own-private",selling?"Withdraw filtered sites from sale":"Privatize eligible filtered sites",28,()=>Order(true),selling);
-                    if(eligible.Count==0)
-                    {
-                        listing.SetEnabled(false);
-                        listing.tooltip=group.Any(x=>x["sale"] is JObject offer && (bool)offer["forced"])?"Required by law":"No eligible state levels.";
+                    void Explain(string reason){
+                        messages[type]=reason;
+                        Draw();
                     }
-                    Seal(tools,"ui-ic-coin",subsidised?"Stop subsidy nationwide":"Subsidise every "+Caption(type)+" site nationwide",28,()=>Order(false),subsidised);
-                    Seal(tools,"ui-ic-pin","Pin the most profitable site in "+State(best),28,
-                        ()=>Pin("site",(string)best["id"],Caption(type)+" · "+State(best)));
-                    Seal(tools,"ui-ic-flag","Choose a state to build "+Caption(type),28,()=>Plan(type));
+                    string blocked=eligible.Count>0?null:
+                        group.Any(x=>(bool?)x["sale"]?["forced"]==true)?"The law requires these levels to stay for sale.":
+                        group.Any(x=>(bool?)x["sale"]?["blocked"]==true)?"Command Economy bars private purchases.":
+                        "No government levels are eligible for sale in these sites.";
+                    var listing=Seal(tools,"ui-ic-own-private",blocked??(selling?"Withdraw filtered sites from sale":"Privatize eligible filtered sites"),28,
+                        ()=>{if(blocked!=null)Explain(blocked);else Order(true);},selling);
+                    listing.name="directory-sale";
+                    if(blocked!=null)listing.style.opacity=.55f;
+                    var subsidy=Seal(tools,"ui-ic-coin",subsidised?"Stop subsidy nationwide":"Subsidise every "+Caption(type)+" site nationwide",28,()=>Order(false),subsidised);
+                    subsidy.name="directory-subsidy";
+                    string bestId=(string)best["id"];
+                    bool watched=pinned.Contains(bestId);
+                    var watch=Seal(tools,"ui-ic-pin",(watched?"Unpin ":"Pin ")+Caption(type)+" · "+State(best),28,()=>{
+                        ToggleWatch("site",bestId,Caption(type)+" · "+State(best));
+                        Explain((watched?"Unpinned ":"Pinned ")+State(best)+(watched?" from the Outliner.":" in the Outliner."));
+                    },watched);
+                    watch.name="directory-pin";
+                    var chooseState=Seal(tools,"ui-ic-flag","Choose a state to build "+Caption(type),28,()=>Plan(type));
+                    chooseState.name="directory-location";
                     var build=BuildSeal(tools,type,null,"Build one level of "+Caption(type)+" in the best state",30);
+                    build.name="directory-add";
                     build.Q<Image>()?.RemoveFromHierarchy();
                     build.text="+";
                     build.style.fontSize=22;
                     // Leave more air before the primary action than between toggles.
                     for(int j=tools.IndexOf(listing);j<tools.childCount;j++)
                         tools[j].style.marginLeft=tools[j]==build?6:2;
-                    if(messages.TryGetValue(type,out string note))Text(list,note,13,true);
+                    string queuedNote=null;
+                    if(constructionOrders.TryGetValue(type,out double submitted))
+                        queuedNote=$"+{submitted:0.##} {(submitted==1?"level":"levels")} nationwide";
+                    void Append(string part)=>queuedNote=queuedNote==null?part:queuedNote+" · "+part;
+                    if(subsidyOrders.TryGetValue(type,out bool intent))Append(intent?"Start subsidy":"Stop subsidy");
+                    if(saleOrders.Count!=0){
+                        int offer=0,withdraw=0;
+                        foreach(var member in group)
+                            if(saleOrders.TryGetValue((string)member["id"],out bool listingIntent)){
+                                if(listingIntent)offer++;else withdraw++;
+                            }
+                        if(offer>0)Append($"Offer {offer} {(offer==1?"site":"sites")} for sale");
+                        if(withdraw>0)Append($"Withdraw {withdraw} {(withdraw==1?"site":"sites")} from sale");
+                    }
+                    if(queuedNote!=null){
+                        var summaryLine=Text(list,"Pending   ·   "+queuedNote,13,true);
+                        summaryLine.name="pending-"+type;
+                        summaryLine.style.whiteSpace=WhiteSpace.Normal;
+                        summaryLine.style.backgroundImage=Lacquer(true);
+                        summaryLine.style.paddingLeft=8;
+                    }
+                    if(messages.TryGetValue(type,out string note))Text(list,note,13,true).name="notice-"+type;
                     Picker(null);
                     if(!opened.Contains(type))continue;
                     IOrderedEnumerable<JObject> orderedSites=sorting switch {
@@ -661,8 +717,10 @@ namespace Ledger.Player
                         string offerText=sale==null?"No eligible state levels":(bool)sale["blocked"]?"Command Economy bars private purchases":
                             (bool)sale["forced"]?"Required by law":on?"Stop offering state levels":"Offer current and future state levels";
                         if(sale!=null)offerText+=$" · {sale["levels"]} state levels · £{(double?)sale["price"]:N2} each. {sale["wait"]}";
-                        var offerButton=Seal(entry,on?"ui-ic-coin":"ui-ic-own-private",offerText,25,()=>Order(true,site),on);
-                        offerButton.SetEnabled(eligible.Contains(site)&&!session.Ended);
+                        bool canOffer=eligible.Contains(site);
+                        var offerButton=Seal(entry,on?"ui-ic-coin":"ui-ic-own-private",offerText,25,
+                            ()=>{if(canOffer)Order(true,site);else Explain(offerText);},on);
+                        if(!canOffer)offerButton.style.opacity=.55f;
                         BuildSeal(entry,type,sid,"Build in "+State(site),25);
                         Seal(entry,"ui-ic-menu","Manage this site",25,()=>Details(site));
                         var detail=Line(inset);

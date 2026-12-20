@@ -10,7 +10,8 @@ namespace Ledger.Player
     public sealed partial class CampaignScreen
     {
         string WatchKey => "ledger.watch." + setup.Map + "." + nation;
-        JArray Pins => JArray.Parse(PlayerPrefs.GetString(WatchKey,"[]"));
+        JArray testPins;
+        JArray Pins => testPins??JArray.Parse(PlayerPrefs.GetString(WatchKey,"[]"));
         bool IsPinned(string route,string id,string state=null) => Pins.Any(x =>
             (string)x["route"]==route && (string)x["id"]==id &&
             (route!="good" || state==null || ((string)x["state"]??(string)session.View["watch"]?["stateId"])==state));
@@ -20,6 +21,7 @@ namespace Ledger.Player
 
         void StorePins(JArray pins)
         {
+            if(testPins!=null){testPins=pins;lastOutline=null;return;}
             PlayerPrefs.SetString(WatchKey,pins.ToString(Newtonsoft.Json.Formatting.None));
             PlayerPrefs.Save();
             lastOutline=null;

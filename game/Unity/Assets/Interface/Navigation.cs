@@ -126,7 +126,8 @@ namespace Ledger.Player
 
         async Task CapturePage(string capture,string path,JObject population)
         {
-            if(capture=="desk") Desk();
+            if(capture=="buildings-actions")await CheckDirectoryButtons();
+            else if(capture=="desk") Desk();
             else if(capture=="front") FrontPage();
             else if(capture=="setup") Draw();
             else if(capture=="settings") { FrontPage(); ShowWelcomeSettings(); }
