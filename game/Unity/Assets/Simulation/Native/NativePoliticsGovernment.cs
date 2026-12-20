@@ -1,0 +1,172 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativePolitics
+    {
+        internal static readonly string[] LawKeys="economic_system tariff monetary_standard banking working_hours combination poor_relief land_reform immigration education press public_spending factory_smoke franchise patents housing health_system bureaucracy church_and_state policing internal_security".Split(' ');
+        internal static readonly string[] GroupKeys="millmasters squires devout leagues grange reform_clubs petty_bourgeoisie armed_forces".Split(' ');
+        static readonly string[] LeaderNames="ironmaster cotton_liberal old_squire improving_landlord bishop social_cleric union_secretary firebrand prairie_tribune thrift_farmer schoolman pamphleteer guild_master radical_shopkeeper old_general reforming_officer".Split(' ');
+        static readonly int[] Shifts={12,111,10,50,101,61,71,92,91,101,62,41,52,43,3,132,21,111,2,110,93,141,103,132,12,50,132,103,130,101,92,2};
+        static JArray LawRows(NativeWorld w)=>(JArray)w.Data["laws"]["rows"];
+        internal static int[] Ordered(NativeWorld w,int lg)
+        {
+            var rows=LawRows(w);
+            return Enumerable.Range(0,rows.Count).Where(i=>(string)rows[i]["group"]==LawKeys[lg])
+                .OrderBy(i=>(int?)rows[i]["order"]??0).ToArray();
+        }
+        public static int LawRow(NativeWorld w,int lg,int step)
+        {
+            if(lg<0||lg>=LawKeys.Length||step<0)return -1;
+            var list=Ordered(w,lg);
+            return step<list.Length?list[step]:-1;
+        }
+        public static int RetryWeek(NativeWorld w,int n,int lg,int step)
+        {
+            var a=w.State["politics"]["lockUntil"];
+            int count=LawRows(w).Count,row=LawRow(w,lg,step);
+            return a is JObject && row>=0 && w.Column(a).Length==count*(int)w.State["dims"]["nNations"]
+                ?w.Column<int>(a)[n*count+row]:0;
+        }
+        static bool HasTech(NativeWorld w,int n,string id)
+        {
+            var t=w.Data["techs"];
+            int? i=(int?)t?["index"]?[id];
+            return i.HasValue && w.State["nations"]["tech"] is JObject a &&
+                w.Column<byte>(a)[n*((JArray)t["rows"]).Count+i.Value]==1;
+        }
+        public static bool LawOpen(NativeWorld w,int n,string id)
+        {
+            var t=w.Data["techs"];
+            if(t==null)return true;
+            int? i=(int?)w.Data["laws"]["index"][id];
+            if(i==null)return false;
+            foreach(string need in LawRows(w)[i.Value]["needs"] as JArray ?? new JArray())
+                if(t["index"][need]!=null && !HasTech(w,n,need))return false;
+            return true;
+        }
+        public static int Stance(NativeWorld w,int n,int g,int row)
+        {
+            var p=w.State["politics"];var rows=LawRows(w);var r=rows[row];
+            int s=w.Column<sbyte>(p["calc"])[(n*8+g)*rows.Count+row];
+            if(s==127)s=(int?)r["stances"]?[GroupKeys[g]]??0;
+            int lt=w.Column<byte>(p["leader"])[n*8+g];
+            if(lt<2)for(int i=0;i<2;i++)
+            {
+                int code=Shifts[g*4+lt*2+i];
+                if((string)r["group"]==LawKeys[code/10] && LawRow(w,code/10,code%10)==row)s++;
+            }
+            foreach(var m in p["stanceMods"])
+                if((int)m["nation"]==n && (int)m["group"]==g && (int)m["step"]==row && (int)m["until"]>(int)w.State["week"])s+=(int)m["add"];
+            if(g==0 && w.State["banks"] is JObject bank && bank["phase"] is JObject phase &&
+                Convert.ToInt32(w.Column(phase).GetValue(n))==4 && (row==LawRow(w,1,2)||row==LawRow(w,11,0)))s++;
+            return Math.Max(-2,Math.Min(2,s));
+        }
+        public static void InitHead(NativeWorld w)
+        {
+            var p=w.State["politics"];
+            var rows=(JArray)w.Data["nations"]["rows"];int count=rows.Count;
+            p["governance"]=w.AddColumn(rows.Select(r=>(byte)((string)r["governance"] switch {
+                "presidential_republic"=>2,"parliamentary_republic"=>3,"none"=>4,_=>1})).ToArray());
+            void Set(string key,Func<JToken> value){if(p[key]==null||p[key].Type==JTokenType.Null)p[key]=value();}
+            Set("headGroup",()=>w.AddColumn(w.Column<sbyte>(p["ruling"]).ToArray()));
+            Set("insurrection",()=>w.AddColumn(new byte[count]));
+            Set("rulers",()=>new JArray(new object[count]));
+            Set("confidence",()=>w.AddColumn(Enumerable.Repeat(1d,count).ToArray()));
+            Set("confidenceRelief",()=>w.AddColumn(new double[count]));
+            Set("reliefEnd",()=>w.AddColumn(new int[count]));
+            Set("reliefNow",()=>w.AddColumn(new double[count]));
+            Set("impositionUntil",()=>w.AddColumn(new int[count]));
+            Set("ideology",()=>new JArray(new object[count]));
+            Set("impositionBonus",()=>w.AddColumn(new double[count]));
+        }
+        public static void Appoint(NativeWorld w,int n,int g)
+        {
+            var p=w.State["politics"];var old=p["rulers"][n] as JObject;
+            w.Column<sbyte>(p["headGroup"])[n]=(sbyte)g;
+            var ruler=new JObject{["serial"]=((int?)old?["serial"]??0)+1,["group"]=g,["since"]=w.State["week"]};
+            if(g>=0)ruler["ideology"]=LeaderNames[g*2+(w.Column<byte>(p["leader"])[n*8+g]==1?1:0)];
+            p["rulers"][n]=ruler;
+        }
+        static JObject FiscalInputs(NativeWorld w,int n)
+        {
+            if(!(w.State["fiscal"] is JObject f) || !(f["on"] is JObject))return null;
+            bool On(int k)=>Convert.ToInt32(w.Column(f["on"]).GetValue(5*n+k))!=0;
+            double Rate(int k)=>On(k)?w.Column<double>(f["rate"])[n*5+k]:0;
+            int goods=(int)w.State["dims"]["nGoods"];
+            JArray Slice(string k,int size)=>new JArray(w.Column<double>(f[k]).Skip(n*size).Take(size));
+            return new JObject{["head"]=Rate(0),["land"]=Rate(1),["profit"]=Rate(3),
+                ["income"]=On(4)?Slice("band",3):new JArray(),["duty"]=On(2)?Slice("duty",goods):new JArray()};
+        }
+        public static JObject GovernmentPacket(NativeWorld w,bool rebuild=false,int only=-1)
+        {
+            var nations=new JArray();var cards=new JArray();
+            var packet=new JObject{["week"]=w.State["week"],["nations"]=nations,["cards"]=cards,
+                ["laws"]=new JArray(LawKeys),["headMax"]=1.5,["bandMax"]=new JArray(.05,.1,.2)};
+            if(!(w.State["politics"] is JObject p) || !(p["cabinet"] is JObject))return packet;
+            if(w.State["events"] is JObject ev)
+                foreach(var card in ev["cards"] as JArray ?? new JArray())
+                    if((string)card["event"]=="L11")cards.Add(new JArray(card["nation"],(card["unit"] as JObject)?["rebels"]??new JArray()));
+            var cabinet=w.Column<byte>(p["cabinet"]);
+            for(int n=0;n<cabinet.Length;n++)
+            {
+                if(cabinet[n]==0 || (only>=0 && only!=n))continue;
+                if(!(p["rulers"] is JArray))InitHead(w);
+                var groups=new JArray();var positions=new JArray();
+                bool cached=!rebuild && p["ideology"][n] is JArray;
+                if(cached)
+                {
+                    foreach(var list in p["ideology"][n])
+                        groups.Add(new JObject{["weights"]=new JArray(list.Select(r=>r["weight"])),["values"]=new JArray(list.Select(r=>r["values"]))});
+                }
+                else for(int lg=0;lg<LawKeys.Length;lg++)
+                {
+                    var rows=new JArray();
+                    foreach(int i in Ordered(w,lg))
+                    {
+                        var r=LawRows(w)[i];if(!LawOpen(w,n,(string)r["id"]))continue;
+                        rows.Add(new JObject{["weight"]=1,["group"]=r["groupName"]??r["group"],["name"]=r["name"]??r["id"],
+                            ["values"]=new JArray(Enumerable.Range(0,8).Select(g=>Stance(w,n,g,i)))});
+                    }
+                    if(rows.Count==0)continue;
+                    positions.Add(rows);
+                    groups.Add(new JObject{["lg"]=lg,["values"]=new JArray(rows.Select(r=>r["values"]))});
+                }
+                JArray Slice(string key)=>new JArray(w.Column(p[key]).Cast<object>().Skip(n*8).Take(8));
+                var nation=new JObject{["n"]=n,["mask"]=cabinet[n],["head"]=w.Column<sbyte>(p["headGroup"])[n],
+                    ["ruling"]=w.Column<sbyte>(p["ruling"])[n],["appoint"]=!(p["rulers"][n] is JObject),
+                    ["franchise"]=w.Column<byte>(p["law"])[n*21+13],["kind"]=w.Column<byte>(p["governance"])[n],
+                    ["clout"]=Slice("clout"),["party"]=Slice("party"),["votes"]=Slice("votes"),["groups"]=groups,
+                    ["confidence"]=w.Column<double>(p["confidence"])[n],["relief"]=w.Column<double>(p["confidenceRelief"])[n],
+                    ["end"]=w.Column<int>(p["reliefEnd"])[n],["until"]=w.Column<int>(p["impositionUntil"])[n],
+                    ["tax"]=p["taxPressure"] is JObject?FiscalInputs(w,n):null};
+                if(!cached)nation.AddAnnotation(positions);
+                nations.Add(nation);
+            }
+            return packet;
+        }
+        public static void RefreshGovernment(NativeWorld w,bool rebuild=true,int only=-1)
+        {
+            var packet=GovernmentPacket(w,rebuild,only);var result=GovernmentRefresh.Run(packet);
+            var p=w.State["politics"];int index=0;
+            foreach(var r in result["rows"])
+            {
+                var nation=packet["nations"][index++];int n=(int)nation["n"];
+                w.Column<byte>(p["insurrection"])[n]=(byte)r["rebels"];
+                if(r["appoint"].Type!=JTokenType.Null)Appoint(w,n,(int)r["appoint"]);
+                if(p["taxPressure"] is JObject)w.Column<byte>(p["taxPressure"])[n]=(byte)r["tax"];
+                w.Column<double>(p["reliefNow"])[n]=(double)r["relief"];
+                w.Column<double>(p["impositionBonus"])[n]=(double)r["bonus"];
+                if(nation.Annotation<JArray>() is JArray positions)
+                {
+                    for(int i=0;i<positions.Count;i++)
+                        foreach(var row in positions[i])row["weight"]=result["weights"][(int)nation["groups"][i]["lg"]];
+                    p["ideology"][n]=positions;
+                }
+                w.Column<byte>(p["legitimacy"])[n]=(byte)r["score"];
+            }
+        }
+    }
+}
