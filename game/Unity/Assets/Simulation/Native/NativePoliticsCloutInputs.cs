@@ -39,7 +39,7 @@ namespace Ledger.Simulation
                 else if(a is byte[] unsigned)unsigned[i]=unchecked((byte)(int)value);
                 else NativeWorld.SetNumber(a, i, value);
             }
-            int Country(int s)=>(int)nations.At(s);
+            int Country(int s)=>s<0 ? 0 : (int)nations.At(s);
             double[] Taxes(int n,out byte tier)
             {
                 var f=state["fiscal"]; var r=new double[5]; tier=2;

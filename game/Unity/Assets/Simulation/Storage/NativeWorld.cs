@@ -526,7 +526,7 @@ namespace Ledger.Simulation
             return buffers;
         }
 
-        NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null,ITradeRows spareRoutes=null)
+        NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null,ITradeRows spareRoutes=null,bool copied=false)
         {
             Data = data;
             root = snapshot;
@@ -577,7 +577,7 @@ namespace Ledger.Simulation
                     if(buffers!=null && buffers.TryGetValue(id,out var spare) &&
                         spare.Length==original.Length && spare.GetType()==original.GetType())
                     {
-                        Array.Copy(original,spare,original.Length);
+                        if(!copied)Array.Copy(original,spare,original.Length);
                         clone=spare;
                     }
                     else clone=(Array)original.Clone();
@@ -630,8 +630,28 @@ namespace Ledger.Simulation
         }
 
         public NativeWorld Fork() => Fork(null);
-        internal NativeWorld Fork(Dictionary<long,Array> buffers,Func<JObject,JObject> copyState=null,ITradeRows spareRoutes=null) =>
-            new NativeWorld(envelope.Snapshot(copyState), Data, this,buffers,spareRoutes);
+        internal NativeWorld Fork(Dictionary<long,Array> buffers,Func<JObject,JObject> copyState=null,ITradeRows spareRoutes=null)
+        {
+            if(copyState==null || buffers==null || buffers.Count==0 || Environment.ProcessorCount<6)
+                return new NativeWorld(envelope.Snapshot(copyState),Data,this,buffers,spareRoutes);
+
+            // RetireFor excludes every array still owned by this publication.
+            // Copy dense columns while the row workers refresh detached containers.
+            // Join before binding handles, even if envelope construction fails.
+            JObject snapshot=null;
+            void CopyColumns()
+            {
+                foreach(var pair in buffers)
+                {
+                    var spare=pair.Value;
+                    if(columns.TryGetValue(pair.Key,out var original) &&
+                        spare.Length==original.Length && spare.GetType()==original.GetType())
+                        Array.Copy(original,spare,original.Length);
+                }
+            }
+            System.Threading.Tasks.Parallel.Invoke(()=>snapshot=envelope.Snapshot(copyState),CopyColumns);
+            return new NativeWorld(snapshot,Data,this,buffers,spareRoutes,copied:true);
+        }
 
         public SaveEnvelope Capture()
         {
