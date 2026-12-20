@@ -730,7 +730,7 @@ namespace Ledger.Player
                     lastOutline=null;
                     UpdateOutline();
                 }
-                pending=$"{Name(selected)} · {total:0.##} levels submitted in {count} state(s). Check the queue after settlement.";
+                pending=$"{Name(selected)} · {total:0.##} {(total==1?"level":"levels")} submitted in {count} {(count==1?"state":"states")}. Check the queue after settlement.";
                 status.text=pending+(error==null?"":" "+error);
                 LoadForecast();
             }
@@ -968,7 +968,8 @@ namespace Ledger.Player
                                 {
                                     string funding=(bool)project["public"]?"Government":"Private";
                                     string phase=(bool)project["stalled"]?"stalled":(double?)project["work"] is double done?$"{done:P0} done":"under construction";
-                                    Text(details,$"{funding} · {(int?)project["levels"]??1} levels · {phase}",13,true);
+                                    int projectLevels=(int?)project["levels"]??1;
+                                    Text(details,$"{funding} · {projectLevels} {(projectLevels==1?"level":"levels")} · {phase}",13,true);
                                     if(project["cp"] is JObject points)
                                         Text(details,$"Points this week · {(double?)points["bought"]:N1} from the sector · {(double?)points["own"]:N1} from own crews",12);
                                 }
@@ -983,7 +984,7 @@ namespace Ledger.Player
                         r.allowed?null:r.reason??(session.Ended?"Campaign ended":"No construction quote"),
                         r.built,r.queued,r.size,r.room,r.earn);
                 }
-                all.text=$"(Build All) Queue {(levels==0?"Max":levels.ToString())} in {orders.Count} valid states";
+                all.text=$"(Build All) Queue {(levels==0?"Max":levels.ToString())} in {orders.Count} valid {(orders.Count==1?"state":"states")}";
                 all.SetEnabled(orders.Count>0);
                 Text(list,"+ queues government construction, paid from the construction budget. Click a row for materials, funding and staffing.",13);
                 if(forecast?["investors"] is JObject investors)
