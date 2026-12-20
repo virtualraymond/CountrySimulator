@@ -78,6 +78,7 @@ namespace Ledger.Player
                 int benchmark = Array.IndexOf(Environment.GetCommandLineArgs(), "-ledgerEarthBenchmark");
                 if (benchmark >= 0) { BenchmarkEarth(benchmark); return; }
                 InitPresentation();
+                ApplyWelcomeScale();
                 slots = new SaveSlots(Path.Combine(Application.persistentDataPath, "Campaigns"));
                 maps = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
                 labels = JObject.Parse(File.ReadAllText(Path.Combine(directory, "setup.json")));

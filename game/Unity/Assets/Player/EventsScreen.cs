@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Ledger.Simulation;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -6,6 +8,17 @@ using UnityEngine.UIElements;
 
 namespace Ledger.Player
 {
+    public sealed partial class CampaignScreen
+    {
+        readonly HashSet<string> closedEvents = new HashSet<string>();
+        void ShowEvents(JObject view, Action<JObject> issue)
+        {
+            void Visit(string route, string key) => Navigate(route,key);
+            int? Source(int id) => (int?)feed.LastOrDefault(a => (string)a["kind"]=="event-card" && (int?)a["card"]==id)?["journalIndex"];
+            EventsScreen.Show(Panel(), setup.Tables, view, issue, Desk, Visit, Source, closedEvents);
+        }
+    }
+
     public static class EventsScreen
     {
         static readonly Color Ink = new Color32(21, 34, 44, 255);
@@ -58,7 +71,7 @@ namespace Ledger.Player
             return band;
         }
 
-        static void Choice(VisualElement parent, string title, Action select)
+        static Button Choice(VisualElement parent, string title, Action select)
         {
             var button = Button(parent, title, select);
             button.style.unityTextAlign = TextAnchor.MiddleLeft;
@@ -69,6 +82,8 @@ namespace Ledger.Player
             seal.style.position = Position.Absolute;
             seal.style.right = 10;
             seal.style.top = 9;
+            seal.pickingMode = PickingMode.Ignore;
+            return button;
         }
 
         static VisualElement Panel(VisualElement root)
@@ -104,11 +119,18 @@ namespace Ledger.Player
                     Text(target, pair.Name.Replace('_', ' ') + "   " + pair.Value, 15);
         }
 
-        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back,
+            Action<string,string> visit = null, Func<int,int?> source = null, HashSet<string> closed = null)
         {
+            closed ??= new HashSet<string>();
+            void Close(VisualElement box,string key)
+            {
+                closed.Add(key);
+                box.RemoveFromHierarchy();
+            }
             var page = new VisualElement();
             page.style.width = Length.Percent(100);
-            page.style.maxWidth = 940;
+            page.style.maxWidth = 640;
             page.style.alignSelf = Align.Center;
             page.style.flexShrink = 0;
             root.Add(page);
@@ -155,66 +177,122 @@ namespace Ledger.Player
             if ((bool)events["crisis"])
             {
                 var panic = Panel(page);
-                Heading(panic, "Panic in your banks", "ui-ic-bank");
-                Text(panic, "Choose one response for this panic. Estimates use current reserves and deposits.");
+                var crisis = Heading(panic, "Panic in your banks", "ui-ic-bank");
+                if (visit!=null) Button(crisis,"Why?",()=>visit("drawer","conf:"+nation));
+                Text(panic, "If no card is played, the banks are let fail. Costs use current balances and can change before failure. Owners pay first, then any chosen bailout. All depositors share remaining losses.");
                 foreach (var option in events["options"])
                 {
                     string id = (string)option["id"], caption = (string)option["title"];
-                    if ((string)option["lock"] is string reason) Text(panic, caption + " · " + reason, 17, true);
-                    else Choice(panic, caption, () => Send(panic, caption, "crisisCard", new { card = id }));
-                    foreach (var line in option["lines"])
+                    if ((string)option["lock"] is string reason)
                     {
-                        double value = (double)line["value"];
-                        string formatted = (string)line["unit"] switch {
-                            "money" => $"£{value:N2}", "pct" => value.ToString("P1"), _ => value.ToString("N0")
-                        };
-                        Text(panic, line["label"] + " · " + formatted, 15);
+                        var locked = Button(panic,caption+" · "+reason,()=>{});
+                        locked.tooltip = reason;
+                        locked.SetEnabled(false);
                     }
+                    else Choice(panic, caption, () => Send(panic, caption, "crisisCard", new { card = id }));
+                    if (visit!=null)
+                        Button(panic,(string)option["total"],()=>visit("drawer","crisis:"+nation+":"+id)).tooltip="Show the estimate";
+                    else Text(panic,(string)option["total"],15,true);
+                    foreach (var line in option["lines"])
+                        Text(panic,line["label"]+" · "+line["text"],15);
                 }
             }
             foreach (var card in events["cards"])
             {
+                int id = (int)card["id"];
+                string key = "card:"+id;
+                if (closed.Contains(key)) continue;
                 var box = Panel(page);
-                Heading(box, (string)card["title"], (bool)card["enactment"] ? "ui-ic-scales" : "ui-ic-cards");
+                var title = Heading(box,(string)card["title"],(bool)card["enactment"] ? "ui-ic-scales" : "ui-ic-cards");
+                if (source?.Invoke(id) is int index)
+                    Button(title,"Why?",()=>visit("drawer","alert:"+index));
                 if ((int?)card["remaining"] is int remaining)
-                    Text(box, remaining == 0 ? "Due at the next settlement" :
-                        remaining == 1 ? "1 week to choose" : remaining + " weeks to choose", 17, true);
+                    Text(box,remaining == 0 ? "Due at the next settlement" :
+                        remaining == 1 ? "1 week to choose" : remaining+" weeks to choose",16,true);
                 if ((string)card["state"] is string state)
-                    Text(box, state + ((double?)card["turmoil"] is double turmoil ? $" · Turmoil {turmoil:N0}" : ""));
-                if (card["bloc"] is JObject bloc) DescribeBloc(box, bloc);
-                if (!string.IsNullOrEmpty((string)card["description"])) Text(box, (string)card["description"]);
-                if (!string.IsNullOrEmpty((string)card["because"])) Text(box, (string)card["because"], 15);
+                {
+                    string line = state + ((double?)card["turmoil"] is double turmoil ? $" · Turmoil {turmoil:N0} now" : "");
+                    if (visit != null && (string)card["stateId"] is string stateId)
+                        Button(box,line,()=>visit("state",stateId)).tooltip="Open "+state;
+                    else Text(box,line);
+                }
+                if (card["bloc"] is JObject bloc) DescribeBloc(box,bloc);
+                if (!string.IsNullOrEmpty((string)card["description"])) Text(box,(string)card["description"]);
+                if (!string.IsNullOrEmpty((string)card["because"])) Text(box,(string)card["because"],15);
                 string chosen = (string)card["chosen"];
                 var replies = new VisualElement();
                 box.Add(replies);
-                int id = (int)card["id"];
-                foreach (var reply in card["replies"])
+                void Paint()
                 {
-                    string choice = (string)reply["id"], caption = (string)reply["label"];
-                    if (chosen != null)
+                    replies.Clear();
+                    foreach (var reply in card["replies"])
                     {
-                        if (choice == chosen) Text(replies, "Queued · " + caption, 17, true);
-                        continue;
+                        string choice = (string)reply["id"], caption = (string)reply["label"];
+                        bool locked = !(bool)reply["open"];
+                        string reason = (bool)card["enactment"] ? "The treasury cannot pay for it." :
+                            "The game has no rule for this choice here yet, or its condition is not met.";
+                        string text = (choice.Length == 1 ? choice + ") " : "") + caption;
+                        if (locked) text += " · Not open";
+                        else if ((bool)reply["default"]) text += " · Default";
+                        if (choice == chosen) text += " · Chosen";
+                        var button = Choice(replies,text,()=>{
+                            issue(new JObject { ["kind"]="event_choose", ["nation"]=nation,
+                                ["args"]=new JObject { ["card"]=id, ["choice"]=choice } });
+                            chosen = choice;
+                            Paint();
+                        });
+                        if (locked) { button.tooltip = reason; button.SetEnabled(false); }
+                        if (chosen == choice) CampaignScreen.Edge(button,Gold,2,3);
+                        if ((string)reply["text"] is string effects && effects.Length>0 && effects!=caption)
+                            Text(replies,effects,14);
+                        if (reply["chips"] is JArray chips && chips.Count>0)
+                        {
+                            var strip = new VisualElement();
+                            strip.style.flexDirection=FlexDirection.Row;
+                            strip.style.flexWrap=Wrap.Wrap;
+                            replies.Add(strip);
+                            int i=0;
+                            foreach (string value in chips.Values<string>())
+                            {
+                                var chip = Text(strip,value,14);
+                                chip.style.backgroundColor=Ink;
+                                chip.style.marginRight=5;
+                                chip.style.paddingLeft=chip.style.paddingRight=6;
+                                string tone = (reply["chipTones"] as JArray)?.Values<string>().ElementAtOrDefault(i++);
+                                if (tone=="neg") chip.style.color=(Color)new Color32(255,135,115,255);
+                                if (tone=="pos") chip.style.color=(Color)new Color32(144,214,114,255);
+                            }
+                        }
+                        if ((double?)reply["cost"] is double cost) Text(replies,$"Treasury cost £{cost:N2}",15);
                     }
-                    if (!(bool)reply["open"])
-                        Text(replies, caption + ((bool)card["enactment"] ? " · Treasury cannot cover this choice." : " · Unavailable."), 16, true);
+                    if (!card["replies"].HasValues) Text(replies,"This card’s choices are not in the events table.",15);
+                    else if (chosen == null) Text(replies,"If time runs out, the first available option applies.",15);
                     else
-                        Choice(replies, caption + ((bool)reply["default"] ? "   ·   Default" : ""),
-                            () => Send(replies, caption, "event_choose", new { card = id, choice }));
-                    if ((string)reply["text"] is string effects && effects.Length > 0 && effects != caption)
-                        Text(replies, effects, 15);
-                    if ((double?)reply["cost"] is double cost) Text(replies, $"Treasury cost £{cost:N2}", 15);
+                    {
+                        Text(replies,$"Chosen · {chosen}. It takes effect next week.",15,true);
+                        Button(replies,"Close",()=>Close(box,key));
+                    }
                 }
-                if (chosen == null) Text(replies, "If time runs out, the first available option applies.", 15);
+                Paint();
             }
-            if (events["notices"] is JArray notices && notices.Count > 0)
+            if (events["notices"] is JArray notices && notices.Any(r=>!closed.Contains((string)r["ref"])))
             {
                 var history = Panel(page);
-                Heading(history, "Recent outcomes", "ui-ic-scroll");
+                Heading(history,"Recent outcomes","ui-ic-scroll");
+                if (visit!=null) Button(history,"Log",()=>visit("log",null));
                 foreach (var record in notices)
                 {
+                    string key = (string)record["ref"];
+                    if (closed.Contains(key)) continue;
+                    var note = new VisualElement();
+                    history.Add(note);
                     string result = (string)record["act"] switch { "default" => "Time expired", "auto" => "Automatic", _ => "Chosen" };
-                    Text(history, $"Week {record["week"]} · {record["event"]} · {result} · {record["choice"]}");
+                    Text(note,$"Week {record["week"]} · {record["event"]} · {result} · {record["choice"]}");
+                    if (visit!=null && key!=null) Button(note,"Why?",()=>visit("drawer",key));
+                    Button(note,"Close",()=>{
+                        Close(note,key);
+                        if (notices.All(r=>closed.Contains((string)r["ref"]))) history.RemoveFromHierarchy();
+                    });
                 }
             }
             if (page.childCount > 1)
