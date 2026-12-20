@@ -43,6 +43,11 @@ namespace Ledger.Player
             return button;
         }
 
+        static string FixedBuildingNote(string id)=>id switch {
+            "school"=>"Schools cannot be built or demolished. The Schools institution sets each state’s teaching staff monthly according to its number of children.",
+            "trade_centre"=>"Every state has one trade centre. Its size changes monthly with the goods its routes carry. It cannot be built or demolished.",
+            _=>null};
+
         // Same one-level quote and ordering as the browser's directbuild and stateRows.
         async void DirectBuild(string type,string state=null,int size=1,bool front=false)
         {
@@ -69,6 +74,7 @@ namespace Ledger.Player
                 toast.schedule.Execute(toast.RemoveFromHierarchy).StartingIn(8000);
             }
             if(busy || session.Ended){Note("Construction orders are unavailable right now.",true);return;}
+            if(FixedBuildingNote(type)!=null){Plan(type,state);return;}
             var active=session;
             busy=true;
             try
@@ -290,9 +296,11 @@ namespace Ledger.Player
             string Tech(string id)=>(string)setup.Tables.Find("techs",id)?["name"]??id;
             string selected=(string)view["pickedType"];
             if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="planner-grain")selected="farm";
-            bool overview=!types.Contains(selected);
+            // Directory and context links also target institutions with no order quote.
+            string fixedType=FixedBuildingNote(selected)!=null?selected:null;
+            bool overview=fixedType!=null || !types.Contains(selected);
             if(overview)selected=types[0];
-            string group=Group(selected);
+            string group=Group(fixedType??selected);
             int levels=1;
             bool availableOnly=false;
             JObject forecast=null;
@@ -344,7 +352,7 @@ namespace Ledger.Player
                     ButtonAt(tabs,category,()=>{ group=category; tiles.scrollOffset=Vector2.zero; PaintDock(); if(overview)PaintOverview(); },group==category);
                 // These two state institutions appear on Chrome's dock but have no order quote.
                 var catalog=setup.Tables.Rows("buildings").Select(b=>(string)b["id"])
-                    .Where(id=>(types.Contains(id) || id=="school" || id=="trade_centre") && Group(id)==group).ToList();
+                    .Where(id=>(types.Contains(id) || FixedBuildingNote(id)!=null) && Group(id)==group).ToList();
                 void ExplainFixed(string id,string reason)
                 {
                     page.Q("planner-fixed")?.RemoveFromHierarchy();
@@ -391,10 +399,7 @@ namespace Ledger.Player
                 var methods=setup.Tables.Rows("methods").ToLookup(x=>(string)x["building"]);
                 foreach (string id in catalog)
                 {
-                    string fixedNote=id switch {
-                        "school"=>"Schools cannot be built or demolished. The Schools institution sets each state’s teaching staff monthly according to its number of children.",
-                        "trade_centre"=>"Every state has one trade centre. Its size changes monthly with the goods its routes carry. It cannot be built or demolished.",
-                        _=>null};
+                    string fixedNote=FixedBuildingNote(id);
                     var item=ButtonAt(tiles,"",()=>{
                         if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek)return;
                         if(fixedNote!=null){ExplainFixed(id,fixedNote);return;}
@@ -837,6 +842,11 @@ namespace Ledger.Player
             void PaintOverview()
             {
                 overviewBody.Clear();
+                if(fixedType!=null && Group(fixedType)==group)
+                {
+                    Text(overviewBody,Name(fixedType),16,true);
+                    Text(overviewBody,FixedBuildingNote(fixedType),14).style.whiteSpace=WhiteSpace.Normal;
+                }
                 var head=WelcomeLine(overviewBody,"ui-ic-crane",22);
                 Text(head,"Production in States",16,true).style.flexGrow=1;
                 ButtonAt(head,"Queue",()=>Open("construction"));
