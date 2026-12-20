@@ -318,6 +318,7 @@ namespace Ledger.Player
                     row.style.borderLeftWidth=3;
                     string id=(string)goods[g]["id"];
                     CampaignScreen.GoodsPicture(row,id,21);
+                    CampaignScreen.ContextLink(row,"good",id,(string)states[state.index]);
                     var button=Control(row,new Button{text=Name(g),tooltip=Name(g)+(shortage?" · Shortage":"")},0);
                     button.style.flexBasis=109;button.style.flexShrink=0;button.style.fontSize=12;
                     button.style.unityTextAlign=TextAnchor.MiddleLeft;

@@ -571,6 +571,7 @@ namespace Ledger.Player
                     var main=losses[x.Index].FirstOrDefault();
                     if(main==null)continue;
                     var line=BarBox(table,422,44);
+                    ContextLink(line,"good",x.Id,place<0?null:states[place]);
                     MarketSurface(line);
                     line.style.marginTop=2;
                     line.style.borderLeftWidth=3;line.style.borderLeftColor=MarketTone(x.Category);
@@ -616,6 +617,7 @@ namespace Ledger.Player
             {
                 bool details=open.Contains(x.Id);
                 var line=BarBox(table,422,28);
+                if(!x.Service)ContextLink(line,"good",x.Id,place<0?null:states[place]);
                 line.style.marginBottom=1;
                 MarketSurface(line);
                 line.style.borderLeftWidth=3;line.style.borderLeftColor=MarketTone(x.Category);
@@ -807,11 +809,15 @@ namespace Ledger.Player
                     foreach(var item in items)
                     {
                         string id=(string)item["id"],name=(string)item["name"];
-                        var pin=pins.OfType<JObject>().FirstOrDefault(x=>(string)x["route"]=="good" && (string)x["id"]==id);
-                        double price=(double)item["price"],vs=Premium(item),supply=(double)item["supply"],demand=(double)item["demand"];
+                        var pin=pinned?pins[(int)item["pinIndex"]] as JObject:null;
+                        string local=(string)pin?["state"];
+                        string key=id+"|"+local;
+                        double? observed=local==null?(double?)item["price"]:WatchValue(session.View,pin);
+                        if(local!=null)name+=" · "+((string)setup.Tables.Find("states",local)?["name"]??local);
+                        double price=observed??0,vs=Premium(item),supply=(double)item["supply"],demand=(double)item["demand"];
                         double? limit=(double?)pin?["limit"];
                         bool above=(bool?)pin?["above"]!=false;
-                        bool hit=limit.HasValue && (above?price>limit.Value:price<limit.Value);
+                        bool hit=observed.HasValue && limit.HasValue && (above?price>limit.Value:price<limit.Value);
                         var row=BarBox(list,404,39);row.style.marginTop=1;
                         MarketSurface(row);
                         if(hit)row.style.backgroundColor=(Color)new Color32(86,50,46,225);
@@ -823,12 +829,14 @@ namespace Ledger.Player
                         caption.style.width=pinned?181:239;caption.style.overflow=Overflow.Hidden;
                         caption.style.textOverflow=TextOverflow.Ellipsis;
                         BarText(captions,$"Supply {MarketQty(supply)}   ·   Orders {MarketQty(demand)}",11,BarIvory);
-                        var cost=BarText(line,MarketMoney(price),12,Paper);
+                        var cost=BarText(line,observed.HasValue?MarketMoney(price):"—",12,Paper);
                         cost.style.width=57;cost.style.unityTextAlign=TextAnchor.MiddleRight;
                         var delta=BarBox(line,62,36);delta.style.justifyContent=Justify.FlexEnd;
-                        BarText(delta,vs.ToString("+0%;−0%;±0%"),12,vs>0?(Color)new Color32(240,161,93,255):vs<0?BarBlue:BarIvory);
+                        BarText(delta,local!=null?"Local":vs.ToString("+0%;−0%;±0%"),12,local!=null?BarGold:vs>0?(Color)new Color32(240,161,93,255):vs<0?BarBlue:BarIvory);
                         Indicator(delta,53,(supply-demand)/Math.Max(1e-9,Math.Max(supply,demand)),supply>=demand?BarGreen:BarRed,29);
-                        BarAction(line,$"{name}   ·   £{price:N2}   ·   {vs:+0.0%;−0.0%;0%} vs base",()=>Navigate("good",id));
+                        ContextLink(line,"good",id,local);
+                        if(local==null)BarAction(line,$"{name}   ·   £{price:N2}   ·   {vs:+0.0%;−0.0%;0%} vs base",()=>Navigate("good",id));
+                        else BarAction(line,name+" · Explain local price · National orders below",()=>Navigate("drawer","price:"+local+":"+id));
                         if(!pinned||pin==null)continue;
                         void Mini(string icon,string tip,Action click,bool on)
                         {
@@ -837,10 +845,10 @@ namespace Ledger.Player
                             Edge(chip,on?BarGold:(Color)rim,1,4);
                             Art(chip,icon,19,19);BarAction(chip,tip,click);
                         }
-                        Mini("ui-ic-alert","Edit price alert",()=>{edit=edit==id?null:id;Rebuild();},limit.HasValue);
+                        Mini("ui-ic-alert","Edit price alert",()=>{edit=edit==key?null:key;Rebuild();},limit.HasValue);
                         Mini("ui-ic-pin","Unpin "+name,()=>{pin.Remove();StorePins(pins);Rebuild();},true);
                         if(limit.HasValue)BarText(list,$"{(hit?"Alert":"Watching")}   ·   {(above?"above":"below")} £{limit.Value:N2}",12,hit?BarRed:BarGold);
-                        if(edit!=id)continue;
+                        if(edit!=key)continue;
                         var form=BarBox(list,404,34);
                         var op=new DropdownField(new List<string>{"Above £","Below £"},above?0:1);
                         op.style.width=110;op.style.fontSize=13;
@@ -855,8 +863,20 @@ namespace Ledger.Player
                         Key(form,"Clear",()=>{pin.Remove("limit");StorePins(pins);edit=null;Rebuild();},69).SetEnabled(limit.HasValue);
                     }
                 }
-                if(pinned)Group("Pinned goods",pins.Where(x=>(string)x["route"]=="good")
-                    .Select(x=>goods.FirstOrDefault(g=>(string)g["id"]==(string)x["id"])).Where(g=>g!=null).ToList());
+                if(pinned)
+                {
+                    var watched=new List<JObject>();
+                    for(int i=0;i<pins.Count;i++)
+                    {
+                        if((string)pins[i]["route"]!="good")continue;
+                        var good=goods.FirstOrDefault(g=>(string)g["id"]==(string)pins[i]["id"]);
+                        if(good==null)continue;
+                        var entry=(JObject)good.DeepClone();
+                        entry["pinIndex"]=i;
+                        watched.Add(entry);
+                    }
+                    Group("Pinned goods",watched);
+                }
                 else foreach(int d in new[]{1,-1})Group(d>0?"Dearest above base":"Cheapest below base",
                     goods.Where(x=>d*Premium(x)>.005).OrderByDescending(x=>d*Premium(x)).Take(4).ToList());
                 Decorate(list);
