@@ -62,6 +62,12 @@ namespace Ledger.RealEarth.Editor
                 throw new InvalidDataException("Missing Playfair Display or required atlas glyphs");
             Debug.Log("Real Earth country font "+face.name);
             string folder=Environment.GetEnvironmentVariable("LEDGER_MAP");
+            foreach(string key in new[]{"EarthBlock","EarthTerrain"})
+            {
+                var shader=Resources.Load<Shader>(key);
+                if(!shader || !shader.isSupported || UnityEditor.ShaderUtil.ShaderHasError(shader))
+                    throw new InvalidDataException("Unavailable shader "+key);
+            }
             var states=JObject.Parse(File.ReadAllText(Path.Combine(folder,"states.json")));
             var countries=JObject.Parse(File.ReadAllText(Path.Combine(folder,"nations.json")))["rows"];
             // The preview alters only the in-memory geometry in this isolated check.
@@ -102,17 +108,17 @@ namespace Ledger.RealEarth.Editor
                 var view=owner.AddComponent<EarthView>();
                 var detail=Environment.GetEnvironmentVariable("LEDGER_DETAIL");
                 var watch=System.Diagnostics.Stopwatch.StartNew();
-                using var earth=Environment.GetEnvironmentVariable("LEDGER_LOT_CHECK")=="1" ? null : new EarthTerrain(view,cam,geo,nations,folder,rt.width,rt.height,detail,previewWater);
-                if(earth!=null && Environment.GetEnvironmentVariable("LEDGER_REQUIRE_CLIMATE")=="1" && !earth.ClimateReady)
+                using var earth=new EarthTerrain(view,cam,geo,nations,folder,rt.width,rt.height,detail,previewWater);
+                if(Environment.GetEnvironmentVariable("LEDGER_REQUIRE_CLIMATE")=="1" && !earth.ClimateReady)
                     throw new System.InvalidOperationException("Climate package unavailable");
-                if(earth!=null && Environment.GetEnvironmentVariable("LEDGER_REQUIRE_COAST")=="1" && !earth.CoastReady)
+                if(Environment.GetEnvironmentVariable("LEDGER_REQUIRE_COAST")=="1" && !earth.CoastReady)
                     throw new InvalidDataException("Missing world shoreline package");
                 Debug.Log("Real Earth initialisation ms "+watch.ElapsedMilliseconds);
                 var destination=Environment.GetEnvironmentVariable("LEDGER_OUTPUT");
                 var focus=geo.Centers[geo.Towns.IndexOf("Indianapolis")];
-                void Shot(string name, EarthTerrain sample=null)
+                void Shot(string name)
                 {
-                    (sample??earth).Draw();
+                    earth.Draw();
                     cam.Render();
                     RenderTexture.active=rt;
                     var image=new Texture2D(rt.width,rt.height,TextureFormat.RGB24,false);
@@ -128,11 +134,11 @@ namespace Ledger.RealEarth.Editor
                     UnityEngine.Object.DestroyImmediate(image);
                     if(uncovered!=0)throw new InvalidDataException(name+" uncovered pixels "+uncovered);
                     if(name=="unity-world" && earth.LabelCount<5)throw new InvalidDataException("Missing national names");
-                    Debug.Log("Real Earth rendered "+name+" labels "+(sample??earth).LabelCount);
+                    Debug.Log("Real Earth rendered "+name+" labels "+earth.LabelCount);
                 }
                 if(Environment.GetEnvironmentVariable("LEDGER_LOT_CHECK")=="1")
                 {
-                    // Reopen against isolated population fixtures. Never advance a campaign.
+                    // Keep the live camera and block throughout synthetic growth and rewind.
                     var frame=new EarthActivity(geo.Ids.Count,0);
                     var data=new float[geo.Ids.Count*EarthActivity.Stride];
                     int state=geo.Towns.IndexOf("Indianapolis");
@@ -140,21 +146,21 @@ namespace Ledger.RealEarth.Editor
                     {
                         data[state*EarthActivity.Stride]=value;
                         frame.Publish(0,data,null,null);
-                        using var sample=new EarthTerrain(view,cam,geo,nations,folder,rt.width,rt.height,detail,previewWater,frame);
-                        sample.Camera.Focus(focus,2100,0);
-                        sample.Draw();
+                        earth.ApplyActivity(frame);
+                        earth.Camera.Focus(focus,2100,0);
+                        earth.Draw();
                         watch.Restart();
-                        while(sample.DetailPending && watch.ElapsedMilliseconds<15000)
+                        while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
                         {
-                            sample.Refresh(1);
+                            earth.Refresh(1);
                             System.Threading.Thread.Sleep(2);
                         }
-                        sample.Refresh(1);
-                        if(!sample.StreetLoaded || sample.DetailPending)throw new InvalidDataException("Town unavailable");
+                        earth.Refresh(1);
+                        if(!earth.StreetLoaded || earth.DetailPending)throw new InvalidDataException("Town unavailable");
                         string name="unity-lots-"+EarthActivity.IndianapolisLots(value);
                         var path=Path.Combine(destination,name+".png");
                         var before=File.Exists(path)?File.ReadAllBytes(path):null;
-                        Shot(name,sample);
+                        Shot(name);
                         if(before!=null && !before.SequenceEqual(File.ReadAllBytes(path)))
                             throw new InvalidDataException("Population rewind moved the town");
                     }

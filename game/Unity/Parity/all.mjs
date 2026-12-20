@@ -8,6 +8,8 @@ const scratch = await mkdtemp(join(tmpdir(), (process.env.CODEX_THREAD_ID || 'le
 const opts = {cwd:import.meta.dirname, stdio:'inherit', windowsHide:true};
 try {
   for (const file of ['check.mjs','content.mjs','../InterfaceChecks/openings.mjs','panels.mjs','weekly.mjs','campaign-week.mjs','month-close.mjs','treasury.mjs','projects.mjs','owners.mjs','candidates.mjs','quotes.mjs','leaders.mjs','law-effects.mjs','campaigns.mjs','../BlocMonthChecks/check.mjs',
+    'currency-orders.mjs','../TaxOrderChecks/check.mjs','../ResearchOrderChecks/check.mjs','../TradeOrderChecks/check.mjs',
+    '../BankOrderChecks/check.mjs','../WorksPolicyChecks/check.mjs','../InstitutionOrderChecks/check.mjs',
     '../HostCapacityChecks/check.mjs','../SiteCapacityChecks/check.mjs','../PlacementLimitChecks/check.mjs',
     'reopen-levels.mjs','../SwitchCandidateChecks/check.mjs','../SwitchFundingChecks/check.mjs',
     '../DefianceChecks/check.mjs','../MethodGateChecks/check.mjs','../GovernmentRefreshChecks/check.mjs',
@@ -32,6 +34,7 @@ try {
     '../PopInputChecks/check.mjs','../CityChecks/check.mjs','../DiseaseChecks/check.mjs','population-totals.mjs','../VitalChecks/check.mjs','emigration.mjs','../ProfessionChecks/check.mjs','../MigrationPlanChecks/check.mjs','../MigrationLimitChecks/check.mjs','../ImmigrationChecks/check.mjs','../DistressChecks/check.mjs',
     '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../BookBatchChecks/check.mjs','../ServiceClearingChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
+  execFileSync(process.execPath,['campaign-week.mjs',scratch,'2','aurelith','--reload','--orders'],opts);
   // Reload all six possible workday checkpoints using the network freight path.
   execFileSync(process.execPath,['campaign-week.mjs',scratch,'6','test5','--network','--reload'],opts);
   const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],

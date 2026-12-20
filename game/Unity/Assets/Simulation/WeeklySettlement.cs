@@ -82,6 +82,12 @@ namespace Ledger.Simulation
         public static System.Collections.Generic.IEnumerable<JObject> Days(int week, string sizes, GameTables tables, Func<object,JObject> send, bool allowPause)
         {
             var opened = send(new { action = "prepare", week, day = 6, sizes, allowPause });
+            while (opened["phase"] is JValue order && order.Type == JTokenType.String)
+            {
+                string phase = (string)order;
+                var answer = OpeningOrders.Run(phase,opened["packet"],tables);
+                opened = send(new { action = "order", week, phase, result = answer });
+            }
             if ((int)opened["week"] != week) throw new InvalidDataException("Week mismatch");
             var production = Production((string)opened["production"],tables);
             var runs = Plan((string)opened["buildings"]);

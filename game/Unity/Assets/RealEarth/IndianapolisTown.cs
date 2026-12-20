@@ -71,6 +71,15 @@ namespace Ledger.RealEarth
             }
         }
 
+        readonly MeshFilter[] layers=new MeshFilter[3];
+        int lots;
+        public void SetPopulation(double population)
+        {
+            int next=EarthActivity.IndianapolisLots(population);
+            if(lots==next)return;
+            Town(null,null,population);
+        }
+
         void Town(Texture2D masonry,Shader shader,double population)
         {
             var batches=new[]{new Batch(),new Batch(),new Batch()};
@@ -90,13 +99,24 @@ namespace Ledger.RealEarth
                     batches[batch].Add(type,center,(float)(angle+spin),size,color);
                 };
             }
-            Layout(lot,EarthActivity.IndianapolisLots(population));
+            lots=EarthActivity.IndianapolisLots(population);
+            Layout(lot,lots);
             string[] names={"Trim","Buildings","Trees"};
             for(int i=0;i<3;i++)
             {
+                if(layers[i]!=null)
+                {
+                    var old=layers[i].sharedMesh;
+                    layers[i].sharedMesh=Own(batches[i].Build(names[i]));
+                    owned.Remove(old);
+                    if(Application.isPlaying)UnityEngine.Object.Destroy(old);
+                    else UnityEngine.Object.DestroyImmediate(old);
+                    continue;
+                }
                 var piece=new GameObject(names[i],typeof(MeshFilter),typeof(MeshRenderer));
                 piece.transform.SetParent(model.transform,false);
-                piece.GetComponent<MeshFilter>().sharedMesh=Own(batches[i].Build(names[i]));
+                layers[i]=piece.GetComponent<MeshFilter>();
+                layers[i].sharedMesh=Own(batches[i].Build(names[i]));
                 var mat=Own(new Material(shader));
                 materials.Add(mat);
                 if(i==1)mat.mainTexture=masonry;

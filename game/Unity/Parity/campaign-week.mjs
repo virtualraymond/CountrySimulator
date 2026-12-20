@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
-import { runWeek } from '../../core/tick.js';
+import { runWeek, COMMAND_HANDLERS } from '../../core/tick.js';
 import { openEnvelope, makeEnvelope } from '../../saves/envelope.js';
 import { decodeTyped } from '../../saves/codec.js';
 
@@ -42,6 +42,39 @@ const {nation,gameVersion}=opening;
 await save('campaign-opening.json',opening);
 const {sim}=openEnvelope(opening,{tables,tablesHash:entry.hash});
 
+const orders=process.argv.includes('--orders');
+const schedule={};
+if(orders) {
+  const state=tables.states.rows.find((s,i)=>sim.world.states.nation[i]===tables.nations.index.get(nation)).id;
+  const good=tables.goods.rows[0].id;
+  const command=(kind,args)=>({kind,args,nation});
+  schedule[0]=[
+    command('progress_setup',{player:nation,difficulty:'standard'}),
+    command('set_plan_order',{order:['industry','industry']}),
+    command('setBankRate',{rate:.05}),command('setLendingLimit',{factor:1}),
+    command('set_works_pause',{paused:true}),command('set_works',{level:1,on:true}),
+    command('set_store_order',{state,good,qtyWeek:2}),command('set_decree',{good,on:false}),
+    command('set_output_mod',{state,good,mult:1}),command('set_economic_system',{law:'unknown'}),
+    command('choose_path',{set:'A'}),command('set_plan_order',{order:['state','other']}),
+    command('debug_free_freight',{on:true}),command('set_private_ban',{on:false}),
+    command('set_auto_build',{on:false}),command('set_auto_budget',{on:false}),
+    command('set_repay',{pace:0,keep:0}),command('set_works_autopause',{on:true}),
+    command('setForeignLimit',{share:.2}),command('capitalControls',{on:true}),
+    command('crisisCard',{choice:'invalid'}),command('quarantine',{on:true}),
+    command('set_tax_on',{tax:'head',on:true}),command('set_tax',{tax:'head',rate:.1}),
+    command('set_duty',{good,rate:.1}),command('set_spending',{line:'admin',level:.75}),
+    command('set_stamp',{kind:'invalid',rate:0}),command('setStandard',{standard:'silver'}),
+    command('suspendGold',{}),command('setTariff',{level:1}),command('tariffException',{good,kind:null}),
+    command('setTariffLevel',{good,dir:'import',level:1}),command('override',{cancel:99}),
+    command('researchQueue',{ids:[]}),command('setAutoMethods',{on:true}),
+    command('setResearchAuto',{on:true}),command('buyLicence',{tech:'missing'}),
+    ...['schools','health','workplace_safety','social_security','home_affairs','police'].map(k=>command('set_'+k,{level:1}))
+  ];
+  schedule[2]=[command('quarantine',{on:false}),command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),
+    command('set_store_order',{state,good,qtyWeek:0}),command('setBankRate',{rate:2})];
+  await save('player-orders.json',schedule);
+}
+
 // Save all unfiltered records before journal truncation and player filtering.
 // These are otherwise transient and do not survive in the envelope.
 const worker=file('Runtime/settlement.mjs');
@@ -58,7 +91,28 @@ execFileSync('dotnet',[file('bin/Parity.dll'),root,'campaign-week',String(weeks)
 for(let week=1;week<=weeks;week++) {
   const actual=await json('campaign-native-'+week+'.json');
   const events=await json('events-'+week+'.json');
-  const {reasons}=runWeek(sim);
+  if(orders && week===1) {
+    let seq=sim.inbox.reduce((max,c)=>Number.isSafeInteger(c.seq)?Math.max(max,c.seq+1):max,0);
+    for(const day of [0,2]) {
+      if(day===2)sim.openingCount=sim.inbox.length;
+      for(const c of schedule[day])sim.inbox.push({...c,args:{...c.args,receiptId:'desktop-'+seq},seq:seq++});
+    }
+  }
+  const receipts=[];
+  const handlers=orders?Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind,fn])=>[kind,(ctx,cmd)=>{
+    const first=ctx.world.alerts.length;
+    const result=fn(ctx,cmd);
+    if(cmd.args?.receiptId && cmd.src!=='ai') {
+      const code=ctx.world.alerts.slice(first).findLast(a=>a.kind==='command-rejected')?.code;
+      receipts.push(kind.replaceAll('_',' ')+(code?' declined · '+code.replaceAll('_',' '):' accepted'));
+    }
+    return result;
+  }])):COMMAND_HANDLERS;
+  const {reasons}=runWeek(sim,{handlers});
+  if(receipts.length) {
+    assert.equal(await readFile(file('receipt-'+week+'.txt'),'utf8'),'Week '+week+' · '+receipts.join(' · '));
+    console.log(receipts.length,'ordered command receipts matched in week',week);
+  }
   const alerts=sim.world.alerts.splice(0);
   const expected=makeEnvelope(sim,{nation,gameVersion});
   await save('campaign-browser.json',expected);

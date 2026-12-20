@@ -12,6 +12,7 @@ namespace Ledger.Player
         EarthTerrain terrain;
         EarthActivity activity;
         CampaignSession activitySource;
+        Newtonsoft.Json.Linq.JObject publishedView;
 
         EarthActivity CurrentActivity()
         {
@@ -20,11 +21,21 @@ namespace Ledger.Player
                 activity = new EarthActivity(setup.Tables.Rows("states").Count(), setup.Tables.Rows("legs").Count());
                 activitySource = session;
             }
-            var frame = session.ReadEarthActivity();
+            var view = session.View;
+            var frame = view["earth"] ?? throw new InvalidDataException("Missing Earth activity");
             if ((int)frame["version"] != EarthActivity.Version)
                 throw new InvalidDataException("Unsupported Earth activity format");
-            activity.Publish((int)frame["week"], frame["landscape"].ToObject<float[]>(),
-                frame["rails"].ToObject<float[]>(), frame["ports"].ToObject<float[]>());
+            static float[] Decode(string encoded)
+            {
+                var bytes = Convert.FromBase64String(encoded);
+                if (bytes.Length % 4 != 0) throw new InvalidDataException("Incomplete Earth sample");
+                var values = new float[bytes.Length / 4];
+                Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
+                return values;
+            }
+            activity.Publish((int)view["week"], Decode((string)frame["landscape"]),
+                Decode((string)frame["rails"]), Decode((string)frame["ports"]));
+            publishedView = view;
             return activity;
         }
         EarthInput earthInput;
@@ -42,6 +53,9 @@ namespace Ledger.Player
             toolsVisible = false;
             terrain?.Dispose();
             terrain = null;
+            activity = null;
+            publishedView = null;
+            activitySource = null;
             if (atlasCamera != null) Destroy(atlasCamera);
             atlasCamera = null;
             if (deskCamera != null) deskCamera.enabled = true;
@@ -52,6 +66,8 @@ namespace Ledger.Player
         void DrawAtlas()
         {
             if (terrain == null) return;
+            if (session == activitySource && session.View != publishedView)
+                terrain.ApplyActivity(CurrentActivity());
             var camera = terrain.Camera;
             camera.Advance(Time.unscaledDeltaTime);
             var state = (camera.X, camera.South, camera.Zoom, camera.Width, camera.Height, camera.TerrainMix);

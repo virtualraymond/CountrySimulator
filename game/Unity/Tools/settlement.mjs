@@ -37,8 +37,12 @@ import { liveRetools } from './core/finance/investment.js';
 const content = fileURLToPath(new URL('../', import.meta.url));
 const scratch = process.argv[2];
 const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
+let showEarth=false;
 let sim, ledger, n, result = '', gameVersion;
 const receipts = [];
+function receipt(kind,rejection) {
+  receipts.push(kind.replaceAll('_',' ') + (rejection ? ' declined · ' + rejection.replaceAll('_',' ') : ' accepted'));
+}
 let purchases, forecast, warnings, activeWeek, opening;
 const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind, handler]) => [kind, (ctx, cmd) => {
   if (!cmd.args?.receiptId || cmd.src === 'ai') return handler(ctx, cmd);
@@ -47,11 +51,12 @@ const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind,
     if (a.kind === 'command-rejected') rejection = a.code;
     ctx.alert(a);
   }}, cmd);
-  receipts.push(kind.replaceAll('_',' ') + (rejection ? ' declined · ' + rejection.replaceAll('_',' ') : ' accepted'));
+  receipt(kind,rejection);
   return value;
 }]));
 
 async function start({map, fresh, seed, nation, network, inbox, version}) {
+  showEarth = map === "earth1836";
   purchases = null;
   forecast = createForecast();
   warnings = [];
@@ -84,6 +89,13 @@ function describe(panel) {
     population:states.map(i=>w.households.pop[i]), treasury:w.nations.treasury[n],
     debt:w.nations.debt?.[n] ?? 0, econ:w.nations.econ[n], result,
     ended:w.progress?.over?.kind, alerts:[]};
+  // Include graphics only with completed campaign views. Map reads never
+  // send a command, flush orders, or ask for state during settlement.
+  if (showEarth && !panel) {
+    const { landscape, atlasRails, atlasPorts } = earthActivity(w);
+    const encode = values => Buffer.from(Float32Array.from(values).buffer).toString('base64');
+    v.earth = { version: 2, landscape: encode(landscape), rails: encode(atlasRails), ports: encode(atlasPorts) };
+  }
   if (panel?.startsWith('ui/')) return Object.assign(v, interfaceView(sim,n,panel.slice(3)));
   if (panel === 'markets') {
     v.markets = {};
@@ -163,15 +175,30 @@ function describe(panel) {
   return v;
 }
 
+function advanceOrders(iterator,reply) {
+  activeWeek={failed:true};
+  const step=iterator.next(reply);
+  if(!step.done) {
+    activeWeek={orders:iterator,phase:step.value.phase};
+    return step.value;
+  }
+  activeWeek=step.value;
+  return {week:sim.world.week,relay:activeWeek.relay,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
+}
+
 async function handle(msg) {
+  if(msg.action==='order') {
+    if(!activeWeek?.orders || msg.week!==sim.world.week || msg.phase!==activeWeek.phase)
+      throw Error('Opening command mismatch');
+    return advanceOrders(activeWeek.orders,msg.result);
+  }
   if (activeWeek && msg.action!=='settle' && (activeWeek.phase!=='day'||!opening))
     throw Error('Incomplete settlement. Reload the campaign.');
-  if (msg.action === 'earth-activity') {
-    // A map read must not apply day growth or expose partially settled data.
-    const current = opening ?? sim;
-    const { landscape, atlasRails, atlasPorts } = earthActivity(current.world);
-    return { version: 2, week: current.world.week, landscape: Array.from(landscape),
-      rails: Array.from(atlasRails), ports: Array.from(atlasPorts) };
+  for(const cmd of msg.orders??[]) {
+    if(activeWeek) {
+      opening.inbox.push(cmd);
+      activeWeek.late.push(cmd);
+    } else sim.inbox.push(cmd);
   }
   if (msg.action==='prepare' && msg.allowPause) {
     // Keep the checkpoint free of in-progress transactions. Midweek orders
@@ -185,26 +212,11 @@ async function handle(msg) {
     applyGrowth(cursor,msg.day,msg.sizes);
     if ((cursor.world.dayOfWeek ?? 0) !== msg.day) throw Error('Day cursor diverged');
   }
-  if (msg.action === 'queue') {
-    const cmd = msg.command;
-    if (!Object.hasOwn(handlers,cmd.kind)) throw Error('Invalid command');
-    cmd.args ??= {};
-    if (!Number.isSafeInteger(msg.seq)) throw Error('Invalid sequence');
-    cmd.args.receiptId = 'desktop-' + msg.seq;
-    const queued={...cmd,seq:msg.seq};
-    if (activeWeek) {
-      opening.inbox.push(queued);
-      activeWeek.late.push(queued);
-    } else sim.inbox.push(queued);
-    return {queued:true};
-  }
   if (msg.action === 'prepare') {
     if (msg.week !== sim.world.week || msg.day !== 6) throw Error('Incomplete daily settlement');
     if (sim.world.progress?.over) throw Error('This campaign has ended');
     receipts.length = 0;
-    activeWeek = {failed:true};
-    activeWeek = prepare(sim,handlers,ledger);
-    return {week:sim.world.week,relay:activeWeek.relay,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
+    return advanceOrders(prepare(sim,handlers,ledger,receipt));
   }
   if (msg.action === 'settle') {
     if (!activeWeek || activeWeek.failed || msg.week !== (activeWeek.openingWeek ?? sim.world.week)) throw Error('Unexpected settlement');
@@ -237,6 +249,7 @@ async function handle(msg) {
     await writeFile(scratch, JSON.stringify(envelope));
     return {saved:true};
   }
+  if (msg.action==='start') return {...describe(),commands:Object.keys(handlers)};
   if (!opening) return describe(msg.panel);
   // Keep weekly history keyed by the session identity. Panel readers must
   // never mutate a checkpoint or the in-flight economy.

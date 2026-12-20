@@ -147,9 +147,11 @@ namespace Ledger.RealEarth
             double visible=Log(k,2)+.5;
             foreach(var (path,rank,bends) in paths)
             {
-                if(rank>visible || path.Bottom<camera.South-halfY || path.Top>camera.South+halfY)continue;
+                // Curves and the Manaus junction may extend beyond the input bounds.
+                double padding=preview && bends!=null ? .025 : 0;
+                if(rank>visible || path.Bottom+padding<camera.South-halfY || path.Top-padding>camera.South+halfY)continue;
                 double center=(path.Left+path.Right)*.5;
-                if(Abs(EarthCamera.Wrap(center-camera.X))>halfX+(path.Right-path.Left)*.5)continue;
+                if(Abs(EarthCamera.Wrap(center-camera.X))>halfX+padding+(path.Right-path.Left)*.5)continue;
                 double radius=Min(4.5,Max(.65,k*.0015))*(1.28-.057*rank);
                 // Rank expresses cartographic importance, not surveyed width.
                 // Keep the atlas stroke and blend toward a bounded regional ribbon.

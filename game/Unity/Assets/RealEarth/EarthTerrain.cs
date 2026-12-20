@@ -99,8 +99,8 @@ namespace Ledger.RealEarth
                     int col=(int)((dx/span+.5)*banks.width),row=(int)((dy/span+.5)*banks.height);
                     if(pixels[row*banks.width+col]<76 || dx*dx+dy*dy<.003)continue;
                     int first=points.Count;
-                    float r=.00078f+.00122f*Rand();
-                    var center=new Vector3(x, .84f*r,z);
+                    float r=(.00078f+.00122f*Rand())*Mathf.SmoothStep(1,.3f,Mathf.InverseLerp(.45f,1.2f,boundary));
+                    var center=new Vector3(x,.84f*r,z);
                     Color color=Color.Lerp((Color)palette[rng.Next(palette.Length)],(Color)palette[3],.57f).linear;
                     Lobe(center,r,.97f*r,color);
                     for(int j=0;j<3;j++)
@@ -320,6 +320,14 @@ namespace Ledger.RealEarth
             int index=pixel.HasValue?Geography.Pick(Camera.Ground(pixel.Value)):-1;
             hovered=index;
             material.SetFloat("_Hover",index<0?-1:index+1);
+        }
+
+        public void ApplyActivity(EarthActivity activity)
+        {
+            if(block==null)return;
+            int indy=Geography.Towns.IndexOf("Indianapolis");
+            foreach(int state in activity.DirtyStates)
+                if(state==indy)block.SetPopulation(activity[state].PopulationThousands);
         }
 
         public void Select(int state)

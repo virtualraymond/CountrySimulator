@@ -63,9 +63,15 @@ The private package lives under `%LOCALAPPDATA%/Ledger of Nations/Graphics/Earth
 
 Create one EarthActivity per campaign in the same state and leg order as the publisher. Publish the week, landscape, atlasRails and atlasPorts together on the Unity main thread. Read DirtyStates and DirtyLegs before the next publication. The first publication and a rewind invalidate all entries. A new campaign always needs a fresh reader, even at the same week.
 
-Version 2 currently accepts the existing seven-value state input. Population is in thousands. Rural levels include timber. Port and mining levels are separate. Industrial levels and reported industrial output occupy separate slots. Other levels combine construction, government offices and fisheries. Port usage is indexed by state. Rail levels are indexed by transport leg and do not indicate traffic. Missing transport arrays return absent values. The reader has no effect on simulation data and still needs a live Unity campaign publisher. The aggregates cannot describe individual closures, employment or construction progress.
+Version 2 currently accepts the existing seven-value state input. Population is in thousands. Rural levels include timber. Port and mining levels are separate. Industrial levels and reported industrial output occupy separate slots. Other levels combine construction, government offices and fisheries. Port usage is indexed by state. Rail levels are indexed by transport leg and do not indicate traffic. Missing transport arrays return absent values. For earth1836 the desktop worker attaches version 2 to the opening and settled campaign views, never to panel reads. The Windows publisher sends three Base64-encoded Float32 arrays in table order. CampaignAtlas applies a new view once on the main thread. No command is sent to read the map. Indianapolis uses the current state population to select a stable prefix of the approved lots. Street, square and chapel exclusions leave 85 sites. Only a change in lot count replaces the three surrounding town meshes. The camera, landmark positions, materials and imported street remain intact. The aggregates cannot describe individual closures, employment or construction progress.
 
 From game run `node Unity/EarthChecks/activity.mjs NEW_SCRATCH_FILE.json` to export the starting quantities without advancing time. Pass that file as the second argument to EarthChecks after the camera trace. The check compares all values and exercises high indices, corrections, missing data and save rewinds.
+
+### Private forest and settlement checks
+
+LEDGER_MANAUS=1 enables one illustrative Manaus study with the approved water preview. Set LEDGER_WATER_PREVIEW=1 to use the interpolated rivers and close the Rio Negro junction in display geometry only. The bank mask and 3D crown geometry are computed in memory. Coverage is illustrative, not a reconstruction of nineteenth-century forest extent. With LEDGER_MANAUS unset the prototype is disabled. MapCheck captures the patch and compares two visits at 560×.
+
+In a separate MapCheck run set LEDGER_LOT_CHECK=1 for synthetic Indianapolis populations of 5, 89.908, 180 and 89.908 thousand in one persistent map. Use an empty output directory. The last two visits to 75 lots must render identically. No game clock advances.
 
 ### Private Unity campaign integration
 
