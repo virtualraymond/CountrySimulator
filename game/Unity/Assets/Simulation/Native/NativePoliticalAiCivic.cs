@@ -7,6 +7,34 @@ namespace Ledger.Simulation
 {
     public static partial class NativePoliticalAi
     {
+        // Both law and movement rows belong to the same immutable content object.
+        sealed class MovementMetadata
+        {
+            internal readonly int[] Flat;
+            readonly Dictionary<int,double[]> stances = new Dictionary<int,double[]>();
+            internal MovementMetadata(int[][] order) => Flat = order.SelectMany(a => a).ToArray();
+
+            internal double[] For(NativeWorld w, int type)
+            {
+                lock (stances)
+                {
+                    if (stances.TryGetValue(type, out var values)) return values;
+                    var source = w.Data["movements"]["rows"][type]["stances"];
+                    values = new double[Flat.Length];
+                    for (int i = 0; i < Flat.Length; i++)
+                    {
+                        var law = w.Data["laws"]["rows"][Flat[i]];
+                        string id = Scalar.Text(law["id"]);
+                        values[i] = Scalar.OptionalInteger(source?[Scalar.Text(law["group"])]?[id.Substring(id.IndexOf('.') + 1)]) ?? 0;
+                    }
+                    return stances[type] = values;
+                }
+            }
+        }
+
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JObject,MovementMetadata> MovementTables =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JObject,MovementMetadata>();
+
         static int Movements(Desk ctx)
         {
             var w = ctx.W;
@@ -18,23 +46,17 @@ namespace Ledger.Simulation
             double free = NativeMovements.Capacity(w, n) - 200 * list.Count(m => m["action"] is JObject);
             bool permitted = free >= 200 && NativeMovements.Press(w, n) != 0;
             var rows = NativePolitics.OrderedLaws(w);
-            var flat = rows.SelectMany(a => a).ToArray();
+            var metadata = g >= 0 && free >= 200 ? MovementTables.GetValue(w.Data, _ => new MovementMetadata(rows)) : null;
             var data = new List<double>();
             var moves = new JArray();
-            bool rank = g >= 0 && free >= 200;
-            foreach (int row in flat) data.Add(rank ? NativePolitics.Stance(w, n, g, row) : 0);
+            bool rank = metadata != null;
+            if (rank) foreach (int row in metadata.Flat) data.Add(NativePolitics.Stance(w, n, g, row));
             foreach (var m in list)
             {
                 var action = m["action"] as JObject;
                 bool ok = permitted && action == null;
                 moves.Add(new JArray(m["id"], m["activism"], Scalar.Text(action?["kind"]) == "suppress", action != null, ok, ok));
-                var stances = w.Data["movements"]["rows"][Scalar.Integer(m["type"])]["stances"];
-                foreach (int row in flat)
-                {
-                    var law = w.Data["laws"]["rows"][row];
-                    string id = Scalar.Text(law["id"]);
-                    data.Add(rank ? (Scalar.OptionalInteger(stances?[Scalar.Text(law["group"])]?[id.Substring(id.IndexOf('.') + 1)]) ?? 0) : 0);
-                }
+                if (rank) data.AddRange(metadata.For(w, Scalar.Integer(m["type"])));
             }
             var result = CivicDesk.Run(new JObject
             {
@@ -42,7 +64,7 @@ namespace Ledger.Simulation
                 ["free"] = free,
                 ["g"] = g,
                 ["moves"] = moves,
-                ["steps"] = new JArray(rows.Select(a => a.Length))
+                ["steps"] = rank ? new JArray(rows.Select(a => a.Length)) : new JArray()
             },data.ToArray());
             foreach (var action in result["actions"])
             {
@@ -88,28 +110,31 @@ namespace Ledger.Simulation
                 .OrderBy(x => x["loanIds"].Any()).ThenByDescending(x => Scalar.Real(x["lv"])).ThenBy(x => Scalar.Integer(x["id"])).ToArray();
         }
 
-        static int Nationalize(Desk ctx)
+        static int Nationalize(Desk ctx,JObject scratch)
         {
             var w = ctx.W;
             var s = w.State;
             int n = ctx.N;
             if (Read(w, s["nations"], "econ", n) != 3) return 0;
             if (!(s["politics"] is JObject p)) return 2;
+            var hosts = NativeAi.Hosts(w,scratch);
             var pieces = new List<double>();
             int count = Scalar.Integer(s["dims"]["nStates"]);
             if (p["rad"] is JObject rad && s["households"]["heads"] is JObject)
             {
                 int groups = w.Column(rad).Length / count;
-                for (int state = 0; state < count; state++) if (Read(w, s["states"], "nation", state) == n)
+                foreach (int state in hosts.States[n])
                         for (int i = state * groups; i < (state + 1) * groups; i++)
                         {
                             pieces.Add(Read(w, s["households"], "heads", i));
                             pieces.Add(Read(w, p, "rad", i));
                         }
             }
+            var groupsData = pieces.ToArray();
+            if (CivicDesk.RadicalShare(groupsData) >= .3) return 2;
             var buildings = new JArray();
             var all = (JArray)s["buildings"];
-            for (int i = 0; i < all.Count; i++)
+            foreach (int i in hosts.Positions[n])
             {
                 var bd = (JObject)all[i];
                 var shares = OwnerShares(w, bd, n);
@@ -134,7 +159,7 @@ namespace Ledger.Simulation
                 ["treasury"] = Read(w, s["nations"], "treasury", n),
                 ["cut"] = NativeBlocs.Fx(w, n, "natNonMember"),
                 ["buildings"] = buildings
-            },pieces.ToArray());
+            },groupsData);
             foreach (var plan in result["plan"])
             {
                 var id = all[Scalar.Integer(plan[0])]["id"];

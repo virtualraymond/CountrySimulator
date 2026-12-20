@@ -97,7 +97,6 @@ namespace Ledger.Simulation
             }
             if(n>=0 && kind=="override")
             {
-                p["overrides"]=tr["overrides"];
                 p["duration"]=26;
                 int target=tables["nations"].IndexOf(Scalar.Text(args["target"])??"");
                 int leader=Leader(w,n);
@@ -106,7 +105,7 @@ namespace Ledger.Simulation
                 if(leg!=null) { p["from"]=Owner(leg["from"]);p["to"]=Owner(leg["to"]); }
                 p["owner"]=Owner(args["state"]);
             }
-            var result=TradeOrders.Run(p,tables);
+            var result=TradeOrders.Run(p,tables,kind=="override" ? tr?["overrides"] as JArray : null);
             if(result["alert"] is JObject alert)
             {
                 var record=new JObject {["week"]=s["week"]};
@@ -119,8 +118,11 @@ namespace Ledger.Simulation
             if(result["exception"] is JObject ex)
             {
                 var exceptions=(JArray)tr["exceptions"];
-                foreach(var item in exceptions.ToList())
+                for(int i=exceptions.Count-1;i>=0;i--)
+                {
+                    var item=exceptions[i];
                     if(Scalar.Text(item["nation"])==Scalar.Text(ex["nation"]) && Scalar.Text(item["good"])==Scalar.Text(ex["good"])) item.Remove();
+                }
                 if(ex["kind"].Type!=JTokenType.Null) exceptions.Add(ex);
             }
             if(result["level"]!=null)

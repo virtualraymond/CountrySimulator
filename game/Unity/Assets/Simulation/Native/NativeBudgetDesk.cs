@@ -80,9 +80,10 @@ namespace Ledger.Simulation
             p["lawGroup"]="tariff";
             p["levels"]=new JArray(0,.5,.5);
             p["tariffs"]=new JArray("tariff.free_trade_0","tariff.moderate_10","tariff.protectionist_25");
+            var prepared=new BudgetDesk.Orders(p);
             while(true)
             {
-                var r=BudgetDesk.Run(p);
+                var r=prepared.Attempt();
                 if(r["need"]!=null)
                 {
                     string key=Scalar.Text(r["need"]);

@@ -69,7 +69,46 @@ namespace Ledger.Simulation
             return free;
         }
 
-        internal static JObject Need(NativeWorld w,int n,int[] states,Recipes recipes,bool roomOnly,IEnumerable<JObject> firms=null)
+        internal sealed class Projects
+        {
+            internal readonly Dictionary<int,int> Queued=new Dictionary<int,int>(), Public=new Dictionary<int,int>();
+            internal readonly HashSet<(int,int,string)> Orders=new HashSet<(int,int,string)>();
+            internal readonly HashSet<(int,string)> Sites=new HashSet<(int,string)>();
+            internal readonly HashSet<int> Construction=new HashSet<int>();
+            internal readonly Dictionary<int,bool> Room=new Dictionary<int,bool>();
+            internal int Count(int n)=>Queued.TryGetValue(n,out int count)?count:0;
+            internal int Started(int n)=>Public.TryGetValue(n,out int count)?count:0;
+            internal Projects(NativeWorld w)
+            {
+                foreach(var q in Items(w.State["fiscal"]?["queue"]))
+                {
+                    int n=Scalar.Integer(q["nation"]), state=Scalar.Integer(q["state"]);
+                    string type=Scalar.Text(q["type"]);
+                    Queued[n]=Count(n)+1;
+                    Orders.Add((n,state,type));
+                    if(type=="construction") Construction.Add(state);
+                }
+            }
+            bool loaded;
+            internal void Observe(NativeWorld w)
+            {
+                if(loaded) return;
+                foreach(var site in Items(w.State["sites"]))
+                {
+                    if(!Active(site)) continue;
+                    int state=Scalar.Integer(site["state"]);
+                    string type=Scalar.Text(site["type"]);
+                    Sites.Add((state,type));
+                    if(type=="construction") Construction.Add(state);
+                    if(!Government(site)) continue;
+                    int n=Owner(w,state);
+                    Public[n]=Started(n)+1;
+                }
+                loaded=true;
+            }
+        }
+
+        internal static JObject Need(NativeWorld w,int n,int[] states,Recipes recipes,bool roomOnly,IEnumerable<JObject> firms=null,Projects projects=null)
         {
             var t=NativeData.Tables(w.Data);
             var x=w.State;
@@ -82,9 +121,9 @@ namespace Ledger.Simulation
                     ["open"]=Flag(b["mothballed"])?0:Math.Max(0,Scalar.Real(b["capacity"])-Math.Max(0,Scalar.OptionalReal(b["moth"])??0)),
                     ["run"]=BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1, ["input"]=BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1 });
             }
-            var packet=new JObject { ["n"]=n,["buildings"]=buildings,
-                ["queue"]=new JArray(Items(x["fiscal"]?["queue"]).Select(q=>q["nation"])),
-                ["sites"]=new JArray(Items(x["sites"]).Where(Government).Select(site=>Owner(w,Scalar.Integer(site["state"])))) };
+            projects??=new Projects(w);
+            projects.Observe(w);
+            var packet=new JObject { ["n"]=n,["buildings"]=buildings };
             if(!roomOnly && states.Length>0 && k>=0 && x["services"] is JObject svc)
             {
                 int first=states[0], G=t["goods"].Count;
@@ -99,7 +138,7 @@ namespace Ledger.Simulation
                 packet["ownTax"]=At(w,x["households"]?["ownTax"],n);
                 packet["tax"]=At(w,x["fiscal"]?["taxAvg"],n);
             }
-            return ConstructionNeed.Run(packet,t);
+            return ConstructionNeed.Run(packet,t,projects.Count(n)+projects.Started(n));
         }
 
         static double Bloc(NativeWorld w,int n,string type)
@@ -162,15 +201,20 @@ namespace Ledger.Simulation
             var x=w.State;
             if(x["fiscal"] is not JObject f || Scalar.Integer(x["week"])<1 || Band(w,n) is -1 or -2) return;
             var t=NativeData.Tables(w.Data);
-            var own=Items(f["queue"]).Where(q=>Scalar.Integer(q["nation"])==n).ToList();
-            if(own.Count>=(mode=="construction"?8:4)) return;
-            var live=Items(x["sites"]).Where(Active).ToList();
-            bool Busy(int s,string type) => own.Concat(live).Any(q=>Scalar.Integer(q["state"])==s && Scalar.Text(q["type"])==type);
             var hosts=NativeAi.Hosts(w,scratch);
+            var projects=hosts.Projects??=new Projects(w);
+            if(projects.Count(n)>=(mode=="construction"?8:4)) return;
+            projects.Observe(w);
+            bool Busy(int s,string type) => projects.Orders.Contains((n,s,type)) || projects.Sites.Contains((s,type));
             var states=hosts.States[n].ToArray();
             var recipes=w.State.Annotation<NativeInvestment.BuildingIndex>()?.Recipes ?? Recipes.Shared(t);
-            var need=Need(w,n,states,recipes,mode!="construction",hosts.Firms[n]);
-            if(!Scalar.Flag(need["room"])) return;
+            JObject need=null;
+            if(mode=="construction" || !projects.Room.ContainsKey(n))
+            {
+                need=Need(w,n,states,recipes,mode!="construction",hosts.Firms[n],projects);
+                projects.Room[n]=Scalar.Flag(need["room"]);
+            }
+            if(!projects.Room[n]) return;
             var rows=new JArray();
             var packet=new JObject { ["mode"]=mode, ["rows"]=rows };
             JArray because=null;
@@ -180,7 +224,8 @@ namespace Ledger.Simulation
                 int cap=t["states"].IndexOf(Scalar.Text(t["nations"][n]["capital"])??"");
                 if(!states.Contains(cap)) cap=states.FirstOrDefault();
                 var has=new HashSet<int>(hosts.Firms[n].Where(b=>!Flag(b["closed"]) && Scalar.OptionalReal(b["capacity"])>0)
-                    .Concat(Items(f["queue"])).Concat(live).Where(b=>Scalar.Text(b["type"])=="construction").Select(b=>Scalar.Integer(b["state"])));
+                    .Where(b=>Scalar.Text(b["type"])=="construction").Select(b=>Scalar.Integer(b["state"])));
+                has.UnionWith(projects.Construction);
                 foreach(int s in states) rows.Add(new JObject { ["s"]=s, ["capital"]=s==cap,
                     ["hands"]=Hands(w,s),["has"]=has.Contains(s),["people"]=At(w,x["households"]?["pop"],s)*Scalar.Real(need["person"]) });
                 packet["type"]="construction"; packet["want"]=target["want"]; packet["made"]=target["made"];
@@ -193,10 +238,14 @@ namespace Ledger.Simulation
             {
                 const string type="government_offices";
                 if(t.Find("buildings",type)==null) return;
-                var h=w.Column<double>(x["households"]["heads"]);
-                var heads=new double[t["states"].Count];
-                int P=h.Length/heads.Length;
-                for(int s=0;s<heads.Length;s++) for(int p=0;p<P;p++) heads[s]+=h[s*P+p];
+                if(hosts.Heads==null)
+                {
+                    var h=w.Column<double>(x["households"]["heads"]);
+                    hosts.Heads=new double[t["states"].Count];
+                    int P=h.Length/hosts.Heads.Length;
+                    for(int s=0;s<hosts.Heads.Length;s++) for(int p=0;p<P;p++) hosts.Heads[s]+=h[s*P+p];
+                }
+                var heads=hosts.Heads;
                 var (made,used)=NativePublicServices.OfficeBalance(w,n,states,heads,hosts.Firms[n]);
                 if(!(made<used)) return;
                 foreach(int s in states) if(!Busy(s,type)) rows.Add(new JObject { ["s"]=s,["heads"]=heads[s] });

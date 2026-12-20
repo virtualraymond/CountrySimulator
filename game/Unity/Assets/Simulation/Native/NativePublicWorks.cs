@@ -33,7 +33,7 @@ namespace Ledger.Simulation
         static bool Live(JToken site) => Scalar.OptionalFlag(site["done"]) != true && Scalar.OptionalFlag(site["abandoned"]) != true &&
             Scalar.OptionalInteger(site["ownerType"]) == 4 && Scalar.Text(site["purpose"]) == "works";
 
-        static string ChooseWorks(NativeWorld w, GameTables tables, int n, int s, out JToken line, out double bulk)
+        static string ChooseWorks(NativeWorld w, GameTables tables, int n, int s, ref NativeConstruction.RailPlan railPlan, out JToken line, out double bulk)
         {
             line = null;
             bulk = 0;
@@ -46,7 +46,7 @@ namespace Ledger.Simulation
                 bulk = (recipe.Outputs.FirstOrDefault(x => x.IsService && x.Index == rail)?.PerCapacity ?? 0) / .0125;
                 if (w.State["legs"] is JObject && bulk > 0)
                 {
-                    line = NativeConstruction.LegsAt(w, tables, s)
+                    line = NativeConstruction.LegsAt(w, tables, s, railPlan ??= new NativeConstruction.RailPlan())
                         .OrderByDescending(x => Scalar.Real(x["gap"])).ThenByDescending(x => Scalar.Real(x["want"]))
                         .ThenBy(x => Scalar.Integer(x["leg"])).FirstOrDefault();
                     if (Scalar.OptionalReal(line?["gap"]) > 0) return "railway";
@@ -94,6 +94,7 @@ namespace Ledger.Simulation
 
             var jobs = w.Column<double>(f["jobs"]);
             double level = NativePublicFinance.LevelOf(w,n,8), crew = tables.Has("methods") ? 20 : 1;
+            NativeConstruction.RailPlan railPlan = null;
             int count = districts?.Count ?? jobs.Length;
             for (int i = 0; i < count; i++)
             {
@@ -110,7 +111,7 @@ namespace Ledger.Simulation
                         live += Math.Min(Scalar.OptionalReal(site["rate"]) ?? 20, Math.Max(0, Scalar.Real(site["crewWeeks"]) - Scalar.Real(site["workDone"])));
                 double gap = jobs[s] - live;
                 if (!(gap >= Math.Max(1, .05 * jobs[s]))) continue;
-                string type = ChooseWorks(w, tables, n, s, out var line, out var bulk);
+                string type = ChooseWorks(w, tables, n, s, ref railPlan, out var line, out var bulk);
                 if (type == null) continue;
                 var row = tables["buildings"][type];
                 double cpu = Scalar.OptionalReal((row["output"]?.Type == JTokenType.String ? row["buildLabourWeeks"] : row["build"]?["crewWeeks"])) ?? 0;

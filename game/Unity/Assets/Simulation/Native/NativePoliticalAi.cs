@@ -67,7 +67,7 @@ namespace Ledger.Simulation
                 case "cabinet": return Year(ctx);
                 case "blocs": return NativeBloc.Bloc(w, reasons, scratch, n);
                 case "movements": return Movements(ctx);
-                case "nationalize": return Nationalize(ctx);
+                case "nationalize": return Nationalize(ctx,scratch);
                 default: throw new ArgumentException(desk);
             }
         }

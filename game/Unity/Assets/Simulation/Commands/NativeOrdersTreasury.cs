@@ -14,7 +14,7 @@ namespace Ledger.Simulation
             return ValidateTreasury(w,cmd,tables,out _);
         }
 
-        static JObject ValidateTreasury(NativeWorld w, JObject cmd, GameTables tables, out JObject b)
+        static JObject ValidateTreasury(NativeWorld w, JObject cmd, GameTables tables, out JObject b, JObject scratch=null)
         {
             var s=w.State;
             var f=s["fiscal"];
@@ -23,7 +23,13 @@ namespace Ledger.Simulation
             int n=OrderNation(tables,cmd);
             p["fiscal"]=Truthy(f);
             p["repay"]=At(w,f?["repayOrder"],n);
-            JObject Find(JToken id) => s["buildings"].OfType<JObject>().FirstOrDefault(b=>JToken.DeepEquals(b["id"],id));
+            var targets=scratch?.Annotation<Targets>();
+            JObject Find(JToken id)
+            {
+                var buildings=(JArray)s["buildings"];
+                int i=(targets??=new Targets()).Find(buildings,id);
+                return i<0 ? null : (JObject)buildings[i];
+            }
             int Host(JToken building) => Scalar.Integer(At(w,s["states"]["nation"],Scalar.Integer(building["state"])));
             b=null;
             if (Truthy(f) && n>=0 && Scalar.Text(cmd["kind"])=="nudge")
@@ -42,7 +48,8 @@ namespace Ledger.Simulation
                 p["licences"]=1;
                 p["years"]=2;
                 p["revenue"]=At(w,f["taxYear"]??s["nations"]["revenueYear"],n)??0;
-                b=Find(a["building"]);
+                if (a["building"]!=null || Scalar.Text(a["kind"]) is not ("licence" or "subsidy"))
+                    b=Find(a["building"]);
                 if (b!=null)
                 {
                     string type=Scalar.Text(b["type"]);
@@ -68,7 +75,7 @@ namespace Ledger.Simulation
             var a=cmd["args"] as JObject ?? new JObject();
             int n=OrderNation(tables,cmd);
             int Host(JToken building) => Scalar.Integer(At(w,s["states"]["nation"],Scalar.Integer(building["state"])));
-            var r=ValidateTreasury(w,cmd,tables,out var b);
+            var r=ValidateTreasury(w,cmd,tables,out var b,scratch);
             if (r["code"]!=null) OrderReject(w,cmd,r["code"]);
             else if (r["issue"]!=null) ((JArray)f["issueOrders"]).Add(r["issue"]);
             else if (r["repay"]!=null) Put(w,f["repayOrder"],n,r["repay"]);

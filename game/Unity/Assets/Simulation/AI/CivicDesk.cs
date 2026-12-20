@@ -93,7 +93,7 @@ namespace Ledger.Simulation
             return new JObject { ["actions"] = actions };
         }
 
-        static JObject Nationalize(JObject packet, double[] groups)
+        internal static double RadicalShare(double[] groups)
         {
             double people = 0, radicals = 0;
             for (int i = 0; i < groups.Length; i += 2)
@@ -101,7 +101,12 @@ namespace Ledger.Simulation
                 radicals += groups[i] * groups[i + 1];
                 people += groups[i];
             }
-            double share = people > 0 ? radicals / people : 0;
+            return people > 0 ? radicals / people : 0;
+        }
+
+        static JObject Nationalize(JObject packet, double[] groups)
+        {
+            double share = RadicalShare(groups);
             var plan = new JArray();
             var result = new JObject { ["plan"] = plan };
             if (share >= .3) return result;
