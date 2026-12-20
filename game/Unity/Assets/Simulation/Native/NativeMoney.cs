@@ -1,0 +1,185 @@
+using System;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    // Holder IDs are part of the order book and save format.
+    public static class NativeMoney
+    {
+        public const int Building = 1, Households = 2, Owners = 3, Treasury = 4,
+            Trader = 5, Site = 6, Overseas = 7;
+
+        static void Check(int type)
+        {
+            if (type < Building || type > Overseas)
+                throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown cash holder");
+        }
+
+        public static void AddCash(NativeWorld w, int type, int id, double delta)
+        {
+            var state = w.State;
+            switch (type)
+            {
+                case Building:
+                case Site:
+                    var row = state[type == Site ? "sites" : "buildings"][id];
+                    row["cash"] = (double)row["cash"] + delta;
+                    break;
+                case Households:
+                    w.Column<double>(state["households"]["cash"])[id] += delta;
+                    break;
+                case Treasury:
+                    w.Column<double>(state["nations"]["treasury"])[id] += delta;
+                    break;
+                case Owners:
+                case Trader:
+                    w.Column<double>(state["nations"]["ownersCash"])[id] += delta;
+                    if (type == Trader && state["trade"] is JObject trade && trade["moneyIn"] is JObject)
+                    {
+                        if (delta > 0) w.Column<double>(trade["moneyIn"])[id] += delta;
+                        else w.Column<double>(trade["moneyOut"])[id] -= delta;
+                    }
+                    break;
+                case Overseas:
+                    w.Column<double>(state["continent"]["overseas"]["purse"])[id] += delta;
+                    break;
+                default: Check(type); break;
+            }
+        }
+
+        public static void NoteTreasuryOut(NativeWorld w, int n, double amount)
+        {
+            if (n >= 0 && w.State["flows"] is JObject flows && flows["treasuryOut"] is JObject column)
+                w.Column<double>(column)[n] += amount;
+        }
+
+        public static void Pay(NativeWorld w, int fromType, int fromId, int toType, int toId,
+            double amount, string purpose = null)
+        {
+            if (!(amount > 0)) return;
+            Check(toType);
+            AddCash(w, fromType, fromId, -amount);
+            AddCash(w, toType, toId, amount);
+            if (fromType == Treasury && purpose != "redeem") NoteTreasuryOut(w, fromId, amount);
+        }
+
+        static double[] ColumnOfSize(NativeWorld w, JToken owner, string key, int length)
+        {
+            if (owner[key] is JObject marker && w.Column<double>(marker) is double[] a && a.Length == length)
+                return a;
+            var values = new double[length];
+            owner[key] = w.AddColumn(values);
+            return values;
+        }
+
+        public static void IssueSubsistence(NativeWorld w, int n, int toType, int toId, double amount)
+        {
+            if (!(amount > 0)) return;
+            AddCash(w, toType, toId, amount);
+            var state = w.State;
+            int length = (int)state["dims"]["nNations"];
+            ColumnOfSize(w, state["flows"], "subsist", length)[n] += amount;
+            if ((state["fin"] is JObject || (bool?)state["fin"] == true) &&
+                state["banks"] is JObject banks && banks["deposits"] is JObject deposits)
+            {
+                w.Column<double>(deposits)[n] += amount;
+                ColumnOfSize(w, banks, "issued", length)[n] += amount;
+            }
+        }
+
+        public static void NoteIncome(NativeWorld w, int band, int id, double amount)
+        {
+            if (!(w.State["fiscal"] is JObject) || !(amount > 0)) return;
+            if (band == 0 || band == 2)
+                w.Column<double>(w.State["flows"][band == 0 ? "wageBase" : "payoutBase"])[id] += amount;
+        }
+
+        static int Professions(NativeWorld w) =>
+            w.Column<double>(w.State["households"]["cash"]).Length / (int)w.State["dims"]["nStates"];
+
+        public static void PayToGroup(NativeWorld w, int fromType, int fromId, int s, int p,
+            double amount, bool note = false)
+        {
+            if (!(amount > 0)) return;
+            int g = s * Professions(w) + p;
+            Pay(w, fromType, fromId, Households, g, amount);
+            w.Column<double>(w.State["households"]["incomeAcc"])[g] += amount;
+            if (note) NoteIncome(w, 0, s, amount);
+        }
+
+        // Select a profession by index or {prof:id}. A predicate covers insured trades.
+        static double[] Weights(NativeWorld w, int s, object basis)
+        {
+            var h = w.State["households"];
+            var l = w.State["labour"];
+            int count = Professions(w), offset = s * count;
+            var weights = new double[count];
+            var covers = basis as Func<int, bool>;
+            if (basis is JObject || basis is int)
+            {
+                var prof = (basis as JObject)?["prof"];
+                int p = basis is int i ? i : prof?.Type == JTokenType.Integer ? (int)prof :
+                    Array.IndexOf(l["profIds"].ToObject<string[]>(), (string)prof);
+                if (p >= 0 && p < count) weights[p] = 1;
+            }
+            else
+            {
+                for (int p = 0; p < count; ++p)
+                {
+                    int g = offset + p;
+                    if (covers != null || basis as string == "jobless")
+                    {
+                        if ((covers == null || covers(p)) && w.Column<byte>(l["wp"])[p] != 0)
+                            weights[p] = Math.Max(0, w.Column<double>(l["supply"])[g] -
+                                w.Column<double>(h["employed"])[g] -
+                                (h["onPlot"] is JObject plot ? w.Column<double>(plot)[g] : 0));
+                    }
+                    else if (basis as string == "wages")
+                    {
+                        if (w.Column<byte>(l["wp"])[p] != 0)
+                            weights[p] = w.Column<double>(l["wage"])[g] * w.Column<double>(h["employed"])[g];
+                    }
+                    else weights[p] = Math.Max(0, w.Column<double>(h[basis as string == "cash" ? "cash" : "heads"])[g]);
+                }
+            }
+            double total = 0;
+            foreach (double value in weights) total += value;
+            if (!(total > 0))
+                for (int p = 0; p < count; ++p)
+                    total += weights[p] = Math.Max(0, w.Column<double>(h["heads"])[offset + p]);
+            if (!(total > 0)) { weights[0] = 1; total = 1; }
+            for (int p = 0; p < count; ++p) weights[p] /= total;
+            return weights;
+        }
+
+        public static double HhPayIn(NativeWorld w, int fromType, int fromId, int s, double amount, object basis = null)
+        {
+            if (!(amount > 0)) return 0;
+            var weights = Weights(w, s, basis);
+            for (int p = 0; p < weights.Length; ++p)
+                if (weights[p] > 0) PayToGroup(w, fromType, fromId, s, p, amount * weights[p]);
+            return amount;
+        }
+
+        public static double HhPayOut(NativeWorld w, int s, int toType, int toId, double amount,
+            object basis = null, int tax = -1)
+        {
+            if (!(amount > 0)) return 0;
+            var weights = Weights(w, s, basis);
+            var h = w.State["households"];
+            var cash = w.Column<double>(h["cash"]);
+            double paid = 0;
+            for (int p = 0; p < weights.Length; ++p)
+            {
+                if (!(weights[p] > 0)) continue;
+                int g = s * weights.Length + p;
+                double x = Math.Min(amount * weights[p], Math.Max(0, cash[g]));
+                if (!(x > 0)) continue;
+                Pay(w, Households, g, toType, toId, x);
+                paid += x;
+                if (tax >= 0) ColumnOfSize(w, h, "taxG", cash.Length * 5)[g * 5 + tax] += x;
+            }
+            return paid;
+        }
+    }
+}
