@@ -9,7 +9,8 @@ import { join, resolve } from 'node:path';
 import { MAPS } from '../../ui/session.js';
 import { loadTables } from '../../data/load.js';
 import { compileRecipes, recipeById } from '../../core/production.js';
-import { idOf, legalMixes } from '../../core/pm.js';
+import { mixLock } from '../../core/research/gates.js';
+import { idOf, legalMixes, partsOf } from '../../core/pm.js';
 import { clearingOrder } from '../../core/market/clearing.js';
 
 const dir = resolve(process.argv[2]);
@@ -36,6 +37,10 @@ for (const {map, expected, names} of checks) {
   expected.forEach((value,i) => deepStrictEqual(actual[i], value, map.id + ' ' + names[i]));
   const {tables, hash} = await loadTables([map.tables, map.map].map(p => new URL('../../' + p, import.meta.url)));
   const {world} = createSim({tables, tablesHash:hash, seed:'1'});
+  const gates = JSON.parse(await readFile(join(dir, map.id + '.gates'), 'utf8'));
+  const lock = (n,id,s) => mixLock(world,tables,n,id,s)?.code ?? null;
+  deepStrictEqual(gates,names.slice(1).map(id => [partsOf(tables,id),lock(0,id,0),
+    lock(tables.nations.rows.length-1,id,tables.states.rows.length-1)]));
   const reasons = [];
   const ctx = {world, tables, scratch:{}, reason: r => reasons.push({week:0, ...r})};
   world.buildings.forEach((b,i) => {
