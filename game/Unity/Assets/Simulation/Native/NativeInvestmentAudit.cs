@@ -91,7 +91,8 @@ namespace Ledger.Simulation
         }
         public void Finish(string why=null)
         {
-            var result=new JObject {["week"]=w.State["week"],["ranking"]=ranking,["excluded"]=excluded,["why"]=why};
+            var result=new JObject {["week"]=w.State["week"],["ranking"]=ranking,["excluded"]=excluded};
+            if (why!=null) result["why"]=why;
             if (preview) result["preview"]=true; else result["nation"]=n;
             scratch["ownerPlan"]=result;
             scratch.RemoveAnnotations<NativeInvestmentAudit>();

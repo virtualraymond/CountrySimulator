@@ -24,4 +24,11 @@ for(int week=0;week<4;week++)
     result.Add(new JObject { ["quotes"]=quotes, ["invest"]=snapshot["invest"], ["ring"]=snapshot["banks"]["profitRing"],
         ["sites"]=snapshot["sites"], ["loans"]=snapshot["credit"]["loans"], ["prices"]=prices });
 }
+var reasons=new JArray();
+var labels=new JArray();
+var planning=new JObject();
+foreach(string label in NativeInvestment.Plan(world,reasons,planning)) labels.Add(label);
+var state=world.Capture().Snapshot();
+result.Add(new JObject { ["ownerPlan"]=planning["ownerPlan"], ["labels"]=labels, ["reasons"]=reasons, ["rng"]=state["rng"], ["sites"]=state["state"]["sites"],
+    ["invest"]=state["state"]["invest"], ["loans"]=state["state"]["credit"]["loans"], ["owners"]=state["state"]["nations"]["ownersCash"] });
 File.WriteAllText(args[3],result.ToString(Newtonsoft.Json.Formatting.None));
