@@ -790,7 +790,7 @@ namespace Ledger.Player
                     if(route=="research-licence"){
                         var heading=infoPanel.Q<Label>("licence-heading");
                         heading?.RegisterCallback<GeometryChangedEvent>(_=>{
-                            detail.schedule.Execute(()=>detail.ScrollTo(heading));
+                            detail.schedule.Execute(()=>detail.scrollOffset=new Vector2(0,heading.layout.y));
                         });
                     }
                 }
