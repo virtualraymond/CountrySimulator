@@ -31,6 +31,10 @@ namespace Ledger.Simulation
 
     public enum DailyAction { Shipment, Movement, Event }
 
+    // Some worlds have fewer states than days. The campaign's staged
+    // accounting must also advance on days with an empty state slice.
+    public interface IDailyWork { void WorkDay(SimulationDay day); }
+
     public interface IDailySystems
     {
         // Only prepare independent work from a fixed weekly snapshot here.
@@ -117,6 +121,7 @@ namespace Ledger.Simulation
                     queue.Remove(Key(day));
                     if (!queue.HasValues) state.Remove("dailyQueue");
                 }
+                if (systems is IDailyWork work) work.WorkDay(day);
                 var slice = day.Slice(states);
                 if (slice.first < slice.end) systems.PrepareStates(day, slice.first, slice.end);
                 if (day.WeekEnd)

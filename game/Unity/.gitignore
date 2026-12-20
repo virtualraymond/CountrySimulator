@@ -1,0 +1,12 @@
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/Builds/
+/obj/
+/*.csproj
+/*.sln*
+/Parity/bin/
+/Parity/obj/
+/Assets/StreamingAssets/Ledger/
+/Assets/StreamingAssets/Ledger.meta

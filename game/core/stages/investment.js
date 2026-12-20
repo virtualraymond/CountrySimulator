@@ -11,6 +11,10 @@ import { weeklyInnovation } from '../research/research.js';
 import { notePoolIn } from '../ai/gaps.js';
 
 export function runInvestmentStage(ctx) {
+  for (const _ of investmentDays(ctx)) { /* synchronous tick */ }
+}
+
+export function* investmentDays(ctx) {
   if (ctx.world.fin) {
     investment.recordProfits(ctx);                     // 1. (state, type) profit month cells and rings
     notePoolIn(ctx.world);                             //    owners' pool income for investment (AI construction sector)
@@ -19,12 +23,13 @@ export function runInvestmentStage(ctx) {
     if (ctx.world.fiscal?.queue?.length) {
       for (let n = 0; n < ctx.world.dims.nNations; n++) startQueued(ctx, n);
     }
-    if (ctx.date.monthEnd) investment.plan(ctx);       // 3. owners' pools rank and start projects
+    if (ctx.date.monthEnd) yield* investment.planDays(ctx);       // 3. owners' pools rank and start projects
     const player = ctx.world.setup?.player;
     if (ctx.world.ai?.autoBuild?.[player]) fillGovernment(ctx, player);
     investment.updatePipeline(ctx);                    // 4. being built per state x good
     if (ctx.date.monthEnd && ctx.date.month === 11) investment.compactSites(ctx);
   }
+  if (!ctx.world.fin && ctx.date.monthEnd) { yield 'early investment'; yield 'investment'; }
   runProgress(ctx);
   weeklyInnovation(ctx); // month-end credit stays after the trade book roll
 }

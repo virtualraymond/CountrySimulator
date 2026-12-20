@@ -24,8 +24,19 @@ const MONTH = 52 / 12;
  * rail 0.25 where built, river / canal 0.5; closed legs never), BIG when unreachable (local, never saved).
  */
 export function landWeeks(world, tables) {
+  return travelTimes(world, tables, false);
+}
+
+// Migration and emigration only read this matrix. Keep it private and
+// compare effective costs so closures, new canals and railways take effect.
+const preparedTravel = new WeakMap();
+export function migrationTimes(world, tables) {
+  return travelTimes(world, tables, true);
+}
+
+function travelTimes(world, tables, reuse) {
   const G = legGraph(tables), S = world.dims.nStates, Lg = world.legs;
-  const out = new Float64Array(S * S).fill(BIG);
+  const prev = reuse && preparedTravel.get(world);
   const cost = new Float64Array(G.n), lv = Lg ? railNet(world, tables).levels : null;   // P10 rail lines: owned levels
   for (let l = 0; l < G.n; l++) {
     let c = POP.LEG_ROAD;
@@ -33,6 +44,8 @@ export function landWeeks(world, tables) {
     if (G.river[l] !== 0 || Lg?.canal?.[l]) c = Math.min(c, POP.LEG_WATER);
     cost[l] = Lg?.closed?.[l] ? BIG : c;
   }
+  if (prev && prev.G === G && prev.S === S && cost.every((c, l) => c === prev.cost[l])) return prev.out;
+  const out = new Float64Array(S * S).fill(BIG);
   // Only a state whose cost fell last round can improve its neighbours.
   // Delay each update until the round ends to preserve the exact leg limit.
   const pending = new Float64Array(S).fill(BIG);
@@ -64,6 +77,7 @@ export function landWeeks(world, tables) {
       count = found;
     }
   }
+  if (reuse) preparedTravel.set(world, { G, S, cost, out });
   return out;
 }
 export const UNREACHABLE = BIG;

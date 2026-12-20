@@ -62,6 +62,7 @@ export function makeEnvelope(sim, { gameVersion = '0.0.0', nation = null } = {})
     nation,
     ids: idsOf(sim.tables),
     needSlots: needSlots(sim.tables),
+    ...(sim.openingCount == null ? {} : { openingCount: sim.openingCount }),
     inbox: encodeValue(sim.inbox, 'inbox'),
     state: encodeValue(world, 'state'),
   };
@@ -119,6 +120,8 @@ export function checkEnvelope(env, maxVersion = SAVE_VERSION) {
   if (!isObj(env.state)) bad('world state missing');
   if (env.state.week !== env.week) bad('week does not match the world state');
   const day = env.state.dayOfWeek;
+  if (env.openingCount !== undefined && (!day || !Number.isSafeInteger(env.openingCount)
+    || env.openingCount < 0 || env.openingCount > env.inbox.length)) bad('invalid opening command count');
   if (env.state.institutionDays !== undefined && env.state.institutionDays !== day) bad('institution clock mismatch');
   if (day !== undefined && (!Number.isInteger(day) || day < 0 || day > 6)) bad('invalid day of week');
   const d = env.state.dims;
@@ -262,7 +265,8 @@ export function openEnvelope(envelope, { tables, tablesHash = null, migrations =
     refreshGovernment(world,tables,n,!!legacyGovernment);
 
   const rng = restoreRng(cur.rng);
-  const sim = { tables, tablesHash: tablesHash ?? cur.tablesHash, world, rng, inbox: cur.inbox };
+  const sim = { tables, tablesHash: tablesHash ?? cur.tablesHash, world, rng, inbox: cur.inbox.slice() };
+  if (cur.openingCount != null) sim.openingCount = cur.openingCount;
   return { sim, notes: notes.map((n) => ({ week: world.week, ...n })) };
 }
 

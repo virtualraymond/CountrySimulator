@@ -95,7 +95,7 @@ export function runPopulation(ctx) {
   if (sw.vital) vital.month(ctx, I, C, mf);
   if (sw.professions) professions.month(ctx, I, mf);
   // 6. moves: internal + between nations, emigration -> out-cap -> moves in dense order
-  const LW = migration.landWeeks(world, tables);
+  const LW = migration.migrationTimes(world, tables);
   const berth = abroad.berths(world, tables, mf);
   ctx.scratch.popBerthUsed = new Float64Array(S);
   const exits = [];

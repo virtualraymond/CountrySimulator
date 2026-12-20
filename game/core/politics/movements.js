@@ -209,15 +209,27 @@ export function weigh(env, row, action, press) {
 
 // ---------------------------------------------------------------- per-nation inputs
 
+// Keep the original state order. Foreign shares still decay in the global pass.
+const ownership = new WeakMap();
+export function movementStates(world) {
+  const owners = world.states.nation, count = world.dims.nNations;
+  const prev = ownership.get(world);
+  if (prev && prev.lists.length === count && owners.length === prev.owners.length &&
+      owners.every((n, s) => prev.owners[s] === n)) return prev.lists;
+  const lists = Array.from({ length: count }, () => []);
+  for (let s = 0; s < owners.length; s++) lists[owners[s]]?.push(s);
+  ownership.set(world, { owners: owners.slice(), lists });
+  return lists;
+}
+
 /** nationEnv(ctx, pin, n) -> the evaluation environment of nation n (groups are filled by groupEnv). */
-function nationEnv(ctx, pin, n, M) {
+function nationEnv(ctx, pin, n, M, states) {
   const { world, tables } = ctx, P = world.politics, PI = profInfo(tables), nP = PI.nP;
   let peasants = 0, heads = 0;
-  for (let s = 0; s < pin.nS; s++) {
-    if (world.states.nation[s] !== n) continue;
+  for (const s of states) {
     for (let p = 0; p < nP; p++) { const h = pin.heads[s * nP + p]; heads += h; if (p === PI.cottagers) peasants += h; }
   }
-  return { world, tables, P, M, info: lawInfo(tables), n, pin, nP, PI, peasantShare: heads > 0 ? peasants / heads : 0,
+  return { world, tables, P, M, states, info: lawInfo(tables), n, pin, nP, PI, peasantShare: heads > 0 ? peasants / heads : 0,
     years: world.week / 52 };
 }
 /** groupEnv(env, s, p): the pop group's fields for the weight programs. */
@@ -230,11 +242,10 @@ function groupEnv(env, s, p) {
 }
 
 /** strengthOf(ctx, pin, n) -> F64 nS * nP: each pop group's political strength, the weight computeClout gives it (all interest groups summed). */
-export function strengthOf(ctx, pin, n) {
+export function strengthOf(ctx, pin, n, states = movementStates(ctx.world)[n]) {
   const { world, tables } = ctx, nP = profInfo(tables).nP, out = new Float64Array(world.dims.nStates * nP);
   const W = ctx.scratch?.politicsWSPG;
-  for (let s = 0; s < world.dims.nStates; s++) {
-    if (world.states.nation[s] !== n) continue;
+  for (const s of states) {
     for (let p = 0; p < nP; p++) {
       const g = s * nP + p;
       if (W) { let t = 0; for (let k = 0; k < NG; k++) t += W[g * NG + k]; out[g] = t; } else out[g] = pin.heads[g];   // no clout run yet (tests): heads
@@ -253,8 +264,7 @@ const newMovement = (M, world, tables, n, type) => ({ id: M.nextId++, nation: n,
 function computeSupport(env, m, shares, strength, heads) {
   const { world, nP } = env;
   let pop = 0, pt = 0, st = 0, sw = 0;
-  for (let s = 0; s < env.pin.nS; s++) {
-    if (world.states.nation[s] !== env.n) continue;
+  for (const s of env.states) {
     for (let p = 0; p < nP; p++) { const g = s * nP + p; pt += heads[g]; pop += shares[g] * heads[g]; sw += strength[g]; st += shares[g] * strength[g]; }
   }
   const popular = pt > 0 ? pop / pt : 0, power = sw > 0 ? st / sw : 0;
@@ -269,7 +279,7 @@ const enactTerm = (tables, type, lg, from, to, mult) => (stanceOf(tables, type, 
  * running, or a law enacted in the last year), radical supporters x 1.0, loyalist supporters x -0.75, the type's extras.
  * lines add up to the unclamped value; value is clamped to 0..1.
  */
-export function activismTarget(ctx, pin, n, m) {
+export function activismTarget(ctx, pin, n, m, states = movementStates(ctx.world)[n]) {
   const { world, tables } = ctx, P = world.politics, M = P.mov, T = movTable(tables), info = lawInfo(tables), row = T.rows[m.type], lines = [];
   for (let lg = 0; lg < NLG; lg++) {
     const st = stanceOf(tables, m.type, lg, P.law[n * NLG + lg]);
@@ -288,8 +298,7 @@ export function activismTarget(ctx, pin, n, m) {
   // supporters' radicals and loyalists (pop shares x heads)
   const nP = profInfo(tables).nP;
   let sup = 0, rad = 0, loy = 0;
-  for (let s = 0; s < pin.nS; s++) {
-    if (world.states.nation[s] !== n) continue;
+  for (const s of states) {
     for (let p = 0; p < nP; p++) { const g = s * nP + p, x = m.share[g] * pin.heads[g]; sup += x; rad += x * (P.rad[g] ?? 0); loy += x * (P.loy[g] ?? 0); }
   }
   if (sup > 0) {
@@ -318,9 +327,10 @@ export function runMovements(ctx, pin) {
   const M = ensureMov(world), nN = world.dims.nNations, nP = pin.nP, weeks = MONTH_WEEKS[date.month] ?? 4, wk = world.week;
   // Each state belongs to one nation. A single target vector per type holds all
   // nations' disjoint groups for this month. Only read local targets below.
-  const targets = new Map();
+  const targets = new Map(), localStates = movementStates(world);
   for (let n = 0; n < nN; n++) {
-    if (!(world.states.nation.some((x) => x === n))) continue;
+    const states = localStates[n];
+    if (!states.length) continue;
     const change = (s,g,x,loyal) => {
       const factor = movementFactor(P.legitimacy?.[n] ?? 50,P.taxPressure?.[n],P.law[n*NLG+L.COMBINATION],loyal);
       const [gain,lost] = pushGroup(P.rad,P.loy,g,x*factor,!loyal);
@@ -329,7 +339,7 @@ export function runMovements(ctx, pin) {
       a[s*4+(loyal ? 1 : 3)] += lost*pin.heads[g];
     };
     const first = M.lawSeen[n * NLG] === -1;
-    const env = nationEnv(ctx, pin, n, M), press = P.law[n * NLG + L.PRESS];
+    const env = nationEnv(ctx, pin, n, M, states), press = P.law[n * NLG + L.PRESS];
     for (const m of M.list) if (m.nation === n && m.share.length !== pin.nS * nP) m.share = new Float64Array(pin.nS * nP);
     // 1. law changes since last month: remember them (activism terms), approving supporters turn loyal
     for (let lg = 0; lg < NLG; lg++) {
@@ -338,7 +348,7 @@ export function runMovements(ctx, pin) {
         M.recent.push({ nation: n, lg, from: seen, to: cur, week: wk });
         for (const m of M.list) {
           if (m.nation !== n || stanceOf(tables, m.type, lg, cur) - stanceOf(tables, m.type, lg, seen) <= 0) continue;
-          for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) for (let p = 0; p < nP; p++) {
+          for (const s of states) for (let p = 0; p < nP; p++) {
             const g = s * nP + p; change(s,g,MOV.LOYALISTS_ON_APPROVED*(1+securityEffects(world,n).loyalists)*m.share[g],true);   // MOVEMENT_LOYALISTS_ON_APPROVED_ENACTMENT
           }
         }
@@ -365,7 +375,7 @@ export function runMovements(ctx, pin) {
     }
     trimAuthority(ctx, n);
     // 4. attraction -> target shares for every existing type and every type that may form
-    const strength = strengthOf(ctx, pin, n), heads = pin.heads;
+    const strength = strengthOf(ctx, pin, n, states), heads = pin.heads;
     const failed = (t) => M.failed.some((f) => f.nation === n && f.type === t && f.until > wk);
     const cand = [], active = new Map();
     for (const m of M.list) if (m.nation === n && !active.has(m.type)) active.set(m.type, m);
@@ -376,8 +386,7 @@ export function runMovements(ctx, pin) {
     const types = [...active.keys(), ...cand];
     for (const t of types) if (!targets.has(t)) targets.set(t, new Float64Array(pin.nS * nP));
     const target = targets;
-    for (let s = 0; s < pin.nS; s++) {
-      if (world.states.nation[s] !== n) continue;
+    for (const s of states) {
       for (let p = 0; p < nP; p++) {
         const g = s * nP + p;
         if (!(heads[g] > 0)) continue;
@@ -436,7 +445,7 @@ export function runMovements(ctx, pin) {
     M.list = M.list.filter((m) => !(m.nation === n && m.gone));
     // 8. activism: step towards the target (weeks of the month x 0.01); floor while a law it has a stance on is being enacted; obstinate radicalising
     for (const m of M.list.filter((x) => x.nation === n)) {
-      const at = activismTarget(ctx, pin, n, m);
+      const at = activismTarget(ctx, pin, n, m, states);
       m.prevActivism = m.activism; m.prevTarget = m.target;
       m.target = at.value; m.targetLines = at.lines; m.targetTotal = at.total;
       m.activism = clamp(m.activism + clamp(m.target - m.activism, -MOV.WEEKLY * weeks, MOV.WEEKLY * weeks), 0, 1);
@@ -445,7 +454,7 @@ export function runMovements(ctx, pin) {
       }
       if (m.activism > MOV.RADICALS_FROM) {
         const f = (1-securityEffects(world,n).radicals) * (MOV.RADICALS_MIN + (MOV.RADICALS_MAX - MOV.RADICALS_MIN) * (m.activism - MOV.RADICALS_FROM) / (1 - MOV.RADICALS_FROM));   // MOVEMENT_MONTHLY_RADICALS_SCALING_MIN..MAX
-        for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) for (let p = 0; p < nP; p++) {
+        for (const s of states) for (let p = 0; p < nP; p++) {
           const g = s * nP + p; change(s,g,f*m.share[g],false);
         }
         m.radicalised = f;
@@ -457,7 +466,7 @@ export function runMovements(ctx, pin) {
       m.igSupport.fill(0);
       if (!W) continue;
       const tot = new Float64Array(NG);
-      for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) for (let p = 0; p < nP; p++) {
+      for (const s of states) for (let p = 0; p < nP; p++) {
         const g = s * nP + p;
         for (let k = 0; k < NG; k++) { tot[k] += W[g * NG + k]; m.igSupport[k] += m.share[g] * W[g * NG + k]; }
       }

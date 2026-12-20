@@ -1,0 +1,388 @@
+using System;
+using System.Linq;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ledger.Player
+{
+    public sealed partial class CampaignScreen
+    {
+        static readonly Color BarGold = new Color32(215,182,100,255), BarIvory = new Color32(241,230,200,255);
+        static readonly Color BarGreen = new Color32(144,214,114,255), BarBlue = new Color32(141,206,246,255);
+        static readonly Color BarRed = new Color32(255,127,108,255);
+        static readonly double[] WheelRates = {1,2,5,20,double.PositiveInfinity};
+        VisualElement barMetrics, barDayFill, barWheel, barWarnings;
+        Label barMonth, barDay, barRun;
+        int barGear = 2;
+        JObject barView;
+
+        static VisualElement BarBox(VisualElement parent, int width, int height, bool row=true)
+        {
+            var e = new VisualElement();
+            if (width > 0) e.style.width = width;
+            if (height > 0) e.style.height = height;
+            e.style.flexDirection = row ? FlexDirection.Row : FlexDirection.Column;
+            e.style.alignItems = row ? Align.Center : Align.FlexStart;
+            e.style.flexShrink = 0;
+            parent.Add(e);
+            return e;
+        }
+
+        static Label BarText(VisualElement root, string text, int size, Color color)
+        {
+            var l = new Label(text) {pickingMode=PickingMode.Ignore};
+            l.style.color = color;
+            l.style.fontSize = size;
+            l.style.unityFontStyleAndWeight = FontStyle.Bold;
+            l.style.unityTextAlign = TextAnchor.MiddleLeft;
+            l.style.marginTop = l.style.marginBottom = l.style.marginLeft = l.style.marginRight = 0;
+            l.style.paddingLeft = l.style.paddingRight = 0;
+            l.style.whiteSpace = WhiteSpace.NoWrap;
+            l.style.flexShrink = 0;
+            root.Add(l);
+            return l;
+        }
+
+        static void BarPlace(VisualElement e, float x, float y)
+        {
+            e.style.position = Position.Absolute;
+            e.style.left=x;
+            e.style.top=y;
+        }
+
+        static void BarRim(VisualElement e, Color color, int radius)
+        {
+            e.style.borderLeftWidth=e.style.borderRightWidth=e.style.borderTopWidth=e.style.borderBottomWidth=1;
+            e.style.borderLeftColor=e.style.borderRightColor=e.style.borderTopColor=e.style.borderBottomColor=color;
+            e.style.borderTopLeftRadius=e.style.borderTopRightRadius=e.style.borderBottomLeftRadius=e.style.borderBottomRightRadius=radius;
+        }
+
+        void BarAction(VisualElement e, string tip, Action click)
+        {
+            e.tooltip = tip;
+            e.RegisterCallback<ClickEvent>(ev=>{ if (!busy) click(); ev.StopPropagation(); });
+            e.RegisterCallback<MouseEnterEvent>(_=>e.style.opacity=.80f);
+            e.RegisterCallback<MouseLeaveEvent>(_=>e.style.opacity=1);
+        }
+
+        static void BarEnamel(VisualElement box)
+        {
+            box.style.overflow=Overflow.Hidden;
+            box.style.borderBottomWidth=3;
+            box.style.borderBottomColor=BarGold;
+            box.generateVisualContent += ctx=>
+            {
+                var p=ctx.painter2D;
+                float width=box.layout.width;
+                for(int i=0;i<46;i++)
+                {
+                    p.lineWidth=2.5f;
+                    p.strokeColor=Color.Lerp(new Color32(74,90,106,255),new Color32(40,51,61,255),i/45f);
+                    p.BeginPath(); p.MoveTo(new Vector2(0,i*2)); p.LineTo(new Vector2(width,i*2)); p.Stroke();
+                }
+            };
+        }
+
+        static Vector2 DialPoint(float cx,float cy,float r,float f)
+        {
+            return new Vector2(cx-r*Mathf.Cos(Mathf.PI*f),cy-r*Mathf.Sin(Mathf.PI*f));
+        }
+
+        static void DialArc(Painter2D p,float cx,float cy,float outer,float inner,float start,float end,Color color,bool rim=false)
+        {
+            p.BeginPath();
+            p.MoveTo(DialPoint(cx,cy,outer,start));
+            for(int i=1;i<=24;i++) p.LineTo(DialPoint(cx,cy,outer,Mathf.Lerp(start,end,i/24f)));
+            for(int i=24;i>=0;i--) p.LineTo(DialPoint(cx,cy,inner,Mathf.Lerp(start,end,i/24f)));
+            p.ClosePath(); p.fillColor=color; p.Fill();
+            if(rim) { p.strokeColor=BarGold; p.lineWidth=1.4f; p.Stroke(); }
+        }
+
+        void StatusBar(VisualElement root)
+        {
+            barView=null;
+            var strip=BarBox(root,0,92);
+            BarPlace(strip,0,0);
+            strip.style.right=0;
+            strip.pickingMode=PickingMode.Ignore;
+            var nationBox=BarBox(strip,0,92);
+            nationBox.style.flexGrow=1;
+            nationBox.style.flexShrink=1;
+            nationBox.style.minWidth=0;
+            nationBox.style.borderRightWidth=3;
+            nationBox.style.borderRightColor=BarGold;
+            nationBox.style.borderBottomRightRadius=26;
+            BarEnamel(nationBox);
+            var flag=BarBox(nationBox,94,89);
+            flag.style.overflow=Overflow.Hidden;
+            var image=Art(flag,"fl-"+nation,94,89);
+            if(image.image!=null)
+            {
+                image.scaleMode=ScaleMode.StretchToFill;
+                image.style.width=Mathf.Max(94f,89f*image.image.width/image.image.height);
+            }
+            else
+            {
+                flag.Clear();
+                flag.style.justifyContent=Justify.Center;
+                Art(flag,"ui-ic-crown",42,42);
+            }
+            BarAction(flag,(string)setup.Tables["nations"][nation]["name"],()=>Navigate("state"));
+            barMetrics=BarBox(nationBox,0,84,false);
+            barMetrics.style.paddingLeft=5;
+            barMetrics.style.justifyContent=Justify.Center;
+            // Keep all figures reachable when debt, prestige or growth first appear.
+            var metrics=barMetrics;
+            void FitFigures(GeometryChangedEvent _)
+            {
+                float room=nationBox.contentRect.width-flag.layout.width;
+                if (room<=0 || !(metrics.layout.width>0)) return;
+                float factor=Mathf.Min(1,room/metrics.layout.width);
+                metrics.style.transformOrigin=new TransformOrigin(Length.Percent(0),Length.Percent(50));
+                metrics.style.scale=new Scale(new Vector3(factor,factor,1));
+            }
+            metrics.RegisterCallback<GeometryChangedEvent>(FitFigures);
+            nationBox.RegisterCallback<GeometryChangedEvent>(FitFigures);
+            var center=BarBox(strip,150,92,false);
+            center.pickingMode=PickingMode.Ignore;
+            var ribbon=BarBox(center,150,15);
+            ribbon.style.backgroundColor=(Color)new Color32(44,80,131,255);
+            ribbon.style.borderBottomColor=BarGold;
+            ribbon.style.borderBottomWidth=2;
+            ribbon.generateVisualContent+=ctx=>{
+                var p=ctx.painter2D;
+                p.strokeColor=BarIvory;p.lineWidth=1.4f;p.BeginPath();p.MoveTo(new Vector2(0,8));
+                for(int x=1;x<=150;x++)p.LineTo(new Vector2(x,8-5*Mathf.Sin(x*Mathf.PI/12)));
+                p.Stroke();
+            };
+            barWarnings=BarBox(center,150,40);
+            barWarnings.style.justifyContent=Justify.FlexEnd;
+            var clock=BarBox(strip,417,92);
+            clock.style.borderLeftWidth=3;clock.style.borderLeftColor=BarGold;
+            clock.style.borderBottomLeftRadius=26;clock.style.paddingLeft=12;
+            BarEnamel(clock);
+            var calendar=BarBox(clock,148,69,false);
+            barMonth=BarText(calendar,"",19,BarIvory);
+            var rail=BarBox(calendar,143,21);
+            rail.style.backgroundColor=(Color)new Color32(27,35,43,255);
+            rail.style.overflow=Overflow.Hidden;
+            BarRim(rail,new Color32(106,118,132,255),4);
+            barDayFill=BarBox(rail,1,19);
+            BarPlace(barDayFill,0,0);
+            barDayFill.style.backgroundColor=(Color)new Color32(103,114,124,155);
+            barDay=BarText(rail,"",12,BarIvory);
+            barDay.style.marginLeft=7;
+            barDay.style.flexGrow=1;
+            Art(rail,"ui-ic-sun",14,14).style.marginRight=7;
+            barRun=BarText(calendar,"",12,new Color32(185,174,146,255));
+            var pause=BarBox(clock,33,30);
+            var play=BarBox(clock,33,30);
+            foreach(var b in new[]{pause,play})
+            {
+                b.style.marginTop=39;b.style.marginRight=2;b.style.justifyContent=Justify.Center;
+                BarRim(b,BarGold,3);
+            }
+            pause.style.backgroundColor=(Color)new Color32(128,42,30,255);
+            play.style.backgroundColor=(Color)new Color32(55,101,42,255);
+            Art(pause,"ui-ic-pause",18,18);Art(play,"ui-ic-play",18,18);
+            BarAction(pause,"Pause",()=>{Pause();Refresh();});
+            BarAction(play,"Run",()=>SetGear(barGear));
+            GearWheel(clock);
+            var buttons=BarBox(clock,31,65,false);
+            var help=BarBox(buttons,30,30);
+            var step=BarBox(buttons,30,30);
+            foreach(var b in new[]{help,step})
+            {
+                b.style.justifyContent=Justify.Center;b.style.marginBottom=4;
+                b.style.backgroundColor=(Color)new Color32(42,65,91,255);
+                BarRim(b,new Color32(184,195,207,255),15);
+            }
+            Art(help,"ui-ic-help",16,16);Art(step,"ui-ic-step",16,16);
+            BarAction(help,"Help",()=>{
+                var panel=Panel();
+                Text(panel,"Time and government",28,true);
+                Text(panel,"Choose I, II, III, IV or V for 1, 2, 5, 20 weeks per second or maximum speed.");
+                Text(panel,"Advance one day with the step button. Hold Shift while clicking it to finish the week.");
+                Text(panel,"Select a figure to open its ledger. Open a warning to review problems and available actions.");
+                Control(panel,"Back",Desk);
+            });
+            step.tooltip="Advance one day. Shift-click to finish the week.";
+            step.RegisterCallback<ClickEvent>(ev=>{if(!busy){Pause();Step(ev.shiftKey);}});
+            foreach(int x in new[]{-11,139})
+            {
+                var jewel=BarBox(center,22,22);
+                BarPlace(jewel,x,77);BarRim(jewel,new Color32(139,108,49,255),11);
+                jewel.style.backgroundColor=BarGold;
+                jewel.style.justifyContent=Justify.Center;
+                var core=BarBox(jewel,10,10);BarRim(core,BarGold,5);core.style.backgroundColor=BarIvory;
+                jewel.pickingMode=core.pickingMode=PickingMode.Ignore;
+            }
+            StatusRefresh();
+        }
+
+        void SetGear(int i)
+        {
+            if (session.Ended || busy) return;
+            barGear=i;speed=WheelRates[i];Refresh();
+        }
+
+        void GearWheel(VisualElement clock)
+        {
+            var wheel=barWheel=BarBox(clock,140,70);
+            wheel.generateVisualContent+=ctx=>{
+                var p=ctx.painter2D;
+                for(int i=0;i<5;i++)DialArc(p,70,66,62,30,i/5f,(i+1)/5f,
+                    i==barGear?new Color32(168,57,44,255):i<barGear?new Color32(140,47,38,255):new Color32(90,31,28,255),true);
+                DialArc(p,70,66,27,0,0,1,new Color32(44,79,134,255),true);
+                DialArc(p,70,66,11,0,0,1,new Color32(111,90,42,255),true);
+                p.BeginPath();p.MoveTo(new Vector2(70,66));p.LineTo(DialPoint(70,66,50,(barGear+.5f)/5));
+                p.lineWidth=2.5f;p.strokeColor=BarIvory;p.Stroke();
+            };
+            for(int i=0;i<5;i++)
+            {
+                var at=DialPoint(70,66,46,(i+.5f)/5);
+                var l=BarText(wheel,new[]{"I","II","III","IV","V"}[i],12,BarIvory);
+                BarPlace(l,at.x-12,at.y-8);l.style.width=24;l.style.unityTextAlign=TextAnchor.MiddleCenter;
+            }
+            wheel.tooltip="I · 1   II · 2   III · 5   IV · 20 weeks per second   V · Maximum";
+            wheel.RegisterCallback<ClickEvent>(ev=>{
+                var pt=wheel.WorldToLocal(ev.position)-new Vector2(70,66);
+                if(pt.y<=0 && pt.magnitude>=28 && pt.magnitude<=65)
+                    SetGear(Mathf.Clamp((int)(Mathf.Atan2(-pt.y,-pt.x)*5/Mathf.PI),0,4));
+            });
+        }
+
+        void StatusRefresh()
+        {
+            if (barMonth==null || session==null) return;
+            var day=session.Clock.Next;
+            var d=new GameDate(day.Week);
+            barMonth.text=System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(d.Month+1)+" "+d.Year;
+            barDay.text=$"Wk {d.WeekOfMonth+1} · Day {day.DayOfWeek+1}/7";
+            barDayFill.style.width=Length.Percent((day.DayOfWeek+1)*100f/7);
+            barRun.text=speed==0?"(Paused)":double.IsInfinity(speed)?"Maximum":$"{speed} weeks per second";
+            barWheel.MarkDirtyRepaint();
+            if (barView==session.View) return;
+            barView=session.View;
+            barMetrics.Clear();barWarnings.Clear();
+            var m=barView["statusUI"];
+            if(m==null) return;
+            var fmt=m["display"];
+            var upper=BarBox(barMetrics,0,44);
+            var lower=BarBox(barMetrics,0,35);
+            lower.style.borderTopColor=(Color)new Color32(246,227,166,46);
+            lower.style.borderTopWidth=1;
+            string F(string key)=>(string)fmt[key]??"—";
+            bool Has(JToken x)=>x!=null && x.Type!=JTokenType.Null;
+            Color Sign(JToken x)=>(double?)x>0?BarGreen:(double?)x<0?BarRed:BarIvory;
+            VisualElement Meter(string key,string title,string pageName,string value,JToken actual,JToken best,Color color)
+            {
+                var cell=BarBox(upper,0,43);
+                cell.style.marginRight=9;
+                BarAction(cell,title,()=>Open(pageName));
+                Art(cell,key,30,30).style.marginRight=5;
+                var stack=BarBox(cell,0,35,false);
+                var line=BarBox(stack,0,25);
+                BarText(line,value,19,key=="ui-research"?BarBlue:BarIvory);
+                var track=BarBox(stack,77,9);
+                BarRim(track,new Color32(92,103,114,255),4);
+                track.style.backgroundColor=(Color)new Color32(17,24,30,255);
+                var fill=BarBox(track,0,7);
+                fill.style.width=Length.Percent((double?)best>0 ? Mathf.Clamp01((float)((double?)actual??0)/(float)best)*100:0);
+                fill.style.backgroundColor=color;
+                fill.style.borderTopRightRadius=fill.style.borderBottomRightRadius=4;
+                return line;
+            }
+            var t=m["treasury"];var e=m["econ"];var r=m["research"];var cr=m["credit"];
+            var money=Meter("ui-treasury","Treasury and weekly balance · Cash against annual revenue","budget",F("cash"),t["cash"],e["rev"],(double)t["cash"]<0?BarRed:BarGold);
+            BarText(money," ("+F("week"),16,Sign(t["week"]));
+            BarText(money,"/wk )",11,BarIvory);
+            var gdp=Meter("ui-gdp","Gross domestic product against the largest economy","budget",F("gdp"),e["gdp"],e["gdpBest"],BarGreen);
+            BarText(gdp,"/yr",11,BarIvory);
+            if(Has(e["gReal"]))BarText(gdp," "+F("growth"),12,Sign(e["gReal"]));
+            var research=Meter("ui-research","Weekly innovation · "+((string)r["studying"]??"Nothing being researched"),
+                "research",Has(r["rp"])?"+"+F("research"):"—",r["rp"],r["best"],BarBlue);
+            BarText(research,"/wk",11,BarIvory);
+            if(Has(m["standing"]))
+                Meter("ui-ic-laurel","Prestige · Opens the Verdict","verdict",F("standing")+(Has(m["standingRank"])?" #"+m["standingRank"]:""),m["standing"],m["standingBest"],BarGold);
+            var creditCell=BarBox(upper,0,43);
+            var gauge=BarBox(creditCell,43,30);
+            gauge.generateVisualContent+=ctx=>{
+                var p=ctx.painter2D;
+                DialArc(p,20,21,18,13,0,1,new Color32(90,107,104,255));
+                DialArc(p,20,21,18,13,0,Mathf.Clamp01(((float?)cr["conf"]??0)/100f),BarGreen);
+            };
+            BarText(creditCell,F("bank"),19,BarIvory);
+            BarAction(creditCell,$"Bank rate · {cr["phase"]} · Confidence {cr["conf"]}",()=>Open("debt"));
+            VisualElement Minor(string icon,string value,string tip,Action click,Color tint)
+            {
+                var cell=BarBox(lower,0,33);
+                BarAction(cell,tip,click);
+                Art(cell,icon,20,20).style.marginRight=3;
+                BarText(cell,value,13,tint);
+                cell.style.marginRight=7;
+                return cell;
+            }
+            if((double?)e["debt"]>0)Minor("ui-ic-scroll",F("debt"),"National debt",()=>Open("debt"),BarGold);
+            Minor("ui-population",F("people"),"Population · Literacy "+F("literacy"),()=>Open("population"),BarIvory);
+            var job=m["jobless"];
+            Minor("ui-rail-workforce",F("jobless")+" "+F("rate"),"Unemployment",()=>Open("workforce"),(double?)job["rate"]>.07?BarGold:BarIvory);
+            var food=m["food"];
+            Minor("ui-food",F("starving")+" starving",$"Food security · {food["famines"]} states in famine",()=>FoodScope("own"),
+                (int?)food["famines"]>0?BarRed:(double?)food["starving"]>0?BarGold:BarIvory);
+            var people=m["people"];
+            if(Has(people["rad"]))
+            {
+                var radicals=Minor("ui-unrest",F("rad")+" radical","Radicals and Loyalists",()=>Navigate("radicals"),
+                    (double)people["rad"]>=.25?BarRed:(double)people["rad"]>=.1?BarGold:BarIvory);
+                Art(radicals,"ui-ic-crown",12,12).style.marginLeft=5;
+                BarText(radicals,F("loy")+" loyal",13,BarGreen);
+                var ratio=BarBox(radicals,43,6);
+                ratio.style.marginLeft=5;
+                ratio.style.backgroundColor=(Color)new Color32(78,88,91,255);
+                ratio.style.justifyContent=Justify.SpaceBetween;
+                BarBox(ratio,0,6).style.width=Length.Percent((float)people["rad"]*100);
+                BarBox(ratio,0,6).style.width=Length.Percent((float)people["loy"]*100);
+                ratio[0].style.backgroundColor=BarRed;ratio[1].style.backgroundColor=BarGreen;
+            }
+            Minor("ui-ic-crane",$"{m["works"]["underway"]} under way · {m["works"]["waiting"]} waiting","Construction queue",()=>Open("construction"),BarIvory);
+            var ring=BarBox(lower,20,20);
+            BarAction(ring,"Interest groups and clout",()=>Navigate("interests"));
+            if(m["voice"] is JArray groups)
+            {
+                ring.generateVisualContent+=ctx=>{
+                    var p=ctx.painter2D;
+                    float angle=0;
+                    Color[] colors={BarGold,BarIvory,BarGreen,BarRed,BarBlue,new Color32(173,142,200,255)};
+                    int i=0;
+                    foreach(var group in groups)
+                    {
+                        float end=angle+((float?)group["voice"]??0)*360;
+                        if(end>angle)
+                        {
+                            p.strokeColor=colors[i++%colors.Length];p.lineWidth=4;
+                            p.BeginPath();p.Arc(new Vector2(10,10),7,Angle.Degrees(angle),Angle.Degrees(end));p.Stroke();
+                        }
+                        angle=end;
+                    }
+                };
+            }
+            void Warning(string tip,Action go)
+            {
+                var button=BarBox(barWarnings,28,28);
+                button.style.marginRight=5;
+                button.style.backgroundColor=(Color)new Color32(32,21,15,255);
+                BarRim(button,BarGold,14);
+                button.style.justifyContent=Justify.Center;
+                Art(button,"ui-ic-warning",17,17);
+                BarAction(button,tip,go);
+            }
+            if(r["studying"]?.Type==JTokenType.Null)Warning("Innovation unused · Choose a technology",()=>Open("research"));
+            if((double?)job["rate"]>.07 && (int?)job["works"]==0)Warning("Unemployment above 7% · Review public works",()=>Open("budget"));
+            foreach(var alert in ActiveAlerts().Take(4-barWarnings.childCount))
+                Warning(alert.Key.Replace('-',' '),()=>Go("alerts"));
+        }
+    }
+}

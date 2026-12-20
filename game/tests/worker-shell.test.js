@@ -109,6 +109,39 @@ test('midweek saves resume the clock, keep pending orders and reject invalid day
   assert.equal(out.at(-1).type, OUT.ERROR);
 });
 
+test('save each partial month-end day and resume with late orders exactly once', async () => {
+  const { host, out } = makeHost();
+  const init = { type: IN.INIT, seed: '7', sources: SOURCES };
+  await host.handle(init);
+  await host.handle({ type: IN.STEP, weeks: 3 });
+  await host.handle({ type: IN.COMMAND, cmd: { kind: 'opening' } });
+  const saves = [];
+  for (let day = 1; day <= 6; day++) {
+    await host.handle({ type: IN.DAY });
+    if (day === 1) await host.handle({ type: IN.COMMAND, cmd: { kind: 'late' } });
+    await host.handle({ type: IN.SAVE });
+    const env = out.at(-1).envelope;
+    assert.equal(env.date.dayOfWeek, day);
+    assert.equal(env.openingCount, 1);
+    saves.push(JSON.parse(JSON.stringify(env)));
+  }
+  await host.handle({ type: IN.DAY });
+  const expected = hashWorld(host.sim.world), rng = host.sim.rng.getState();
+  assert.equal(host.sim.inbox.at(-1).kind, 'late');
+  for (const envelope of saves) {
+    const resumed = makeHost();
+    await resumed.host.handle({ ...init, envelope });
+    await resumed.host.handle({ type: IN.STEP, weeks: 1 });
+    assert.equal(resumed.out.at(-1).type, OUT.SNAPSHOT);
+    assert.equal(hashWorld(resumed.host.sim.world), expected);
+    assert.deepEqual(resumed.host.sim.rng.getState(), rng);
+    assert.deepEqual(resumed.host.sim.inbox, host.sim.inbox);
+  }
+  saves[0].openingCount = 999;
+  await host.handle({ type: IN.LOAD, envelope: saves[0] });
+  assert.equal(out.at(-1).type, OUT.ERROR);
+});
+
 test('daily speed III yields seven times per week, pauses and resumes midweek', async () => {
   let next, delay, time = 0;
   const host = createHost({ post() {}, now: () => time, schedule(fn, ms) { next = fn; delay = ms; return 1; },

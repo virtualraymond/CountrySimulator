@@ -293,8 +293,10 @@ export function costOf(world, tables, n, t, _year = 0, pre = null) {
   } else ahead = 1 + aheadOf(world, tables, n, t).pen;
   const dExp = EXP_MAX * R.exp[n * nT + t];
   let raw = 0;
-  for (let m = 0; m < nN; m++) {
-    if (m === n || tech[m * nT + t] !== 1) continue;
+  const known = pre?.known?.[t];
+  for (let i = 0, end = known ? known.length : nN; i < end; i++) {
+    const m = known ? known[i] : i;
+    if (!known && (m === n || tech[m * nT + t] !== 1)) continue;
     raw += SPREAD_NB * tr.neighbour[n * nN + m]
       + SPREAD_TRADE * (pre ? pre.trade[n * nN + m] : tradeYear(world, n, m)) / TRADE_UNIT
       + SPREAD_PACT * (world.diplo?.pact?.[n * nN + m] ?? 0);
@@ -314,10 +316,26 @@ export function litPctOf(world, n) {
   return P > 0 ? 100 * L / P : 0;
 }
 
-function snapshotCosts(world, tables, year) {
+// A licence or discovery can change this list even within the same month.
+const sources = new WeakMap();
+export function researchSources(world, tables) {
+  const tech = world.nations.tech, nT = treeOf(tables).nT;
+  const prev = sources.get(world);
+  if (prev && prev.known.length === nT && prev.tech.length === tech.length &&
+      tech.every((v, i) => v === prev.tech[i])) return prev.known;
+  const known = Array.from({ length: nT }, () => []);
+  for (let m = 0; m < world.dims.nNations; m++) {
+    for (let t = 0; t < nT; t++) if (tech[m * nT + t] === 1) known[t].push(m);
+  }
+  sources.set(world, { tech: tech.slice(), known });
+  return known;
+}
+
+function snapshotCosts(world, tables, year, before = null) {
   const tr = treeOf(tables), nT = tr.nT, R = world.research, nN = world.dims.nNations;
-  const pre = { trade: new Float64Array(nN * nN), litPct: new Float64Array(nN) };
-  for (let n = 0; n < nN; n++) {
+  const pre = before ?? { trade: new Float64Array(nN * nN), litPct: new Float64Array(nN) };
+  pre.known = researchSources(world, tables);
+  if (!before) for (let n = 0; n < nN; n++) {
     pre.litPct[n] = litPctOf(world, n);
     for (let m = 0; m < n; m++) pre.trade[n * nN + m] = pre.trade[m * nN + n] = tradeYear(world, n, m);
   }
@@ -329,6 +347,7 @@ function snapshotCosts(world, tables, year) {
       R.spread[n * nT + t] = c.dSpr;
     }
   }
+  return pre;
 }
 
 /** refresh(world, tables): cost / spread with the known bits now (same E and trade); the date of world.week. */
@@ -454,9 +473,9 @@ export function monthly(ctx) {
   refreshLiteracy(world, tables);                       // 4. sources
   computeSources(world, tables);
   updateExperience(world, tables);                      // 5. experience
-  snapshotCosts(world, tables, date.year);              // 6. cost snapshot
+  const before = snapshotCosts(world, tables, date.year);              // 6. cost snapshot
   for (let n = 0; n < nN; n++) spend(ctx, n, credit);        // 7. spending
-  refresh(world, tables);                               // 8. post-learn costs
+  snapshotCosts(world, tables, date.year, before);      // 8. same trade and literacy, new discoveries
 }
 
 // ---------------------------------------------------------------- point conservation (s.3; tests and ledger "all")

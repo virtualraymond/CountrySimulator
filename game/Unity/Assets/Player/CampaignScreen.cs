@@ -1,0 +1,330 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ledger.Player
+{
+    public sealed partial class CampaignScreen : MonoBehaviour
+    {
+        VisualElement page;
+        JObject labels;
+        JArray maps;
+        CampaignSetup setup;
+        int request;
+        string directory;
+        string nation;
+        string seed = "1";
+        bool network;
+        int level = 1;
+        int map;
+
+        bool windowed;
+        const string DisplayPreference = "ledger.windowed";
+
+        void ApplyDisplay()
+        {
+            if (Application.isEditor) return;
+            var monitor = Screen.mainWindowDisplayInfo;
+            if (windowed)
+                Screen.SetResolution(Math.Min(1440, monitor.width * 9 / 10),
+                    Math.Min(900, monitor.height * 9 / 10), FullScreenMode.Windowed);
+            else Screen.SetResolution(monitor.width, monitor.height, FullScreenMode.FullScreenWindow);
+        }
+
+        void DisplayButton(VisualElement row)
+        {
+            string Caption() => windowed ? "Fullscreen" : "Windowed";
+            var button = Control(row, Caption(), () => { });
+            button.clicked += () =>
+            {
+                windowed = !windowed;
+                PlayerPrefs.SetInt(DisplayPreference, windowed ? 1 : 0);
+                PlayerPrefs.Save();
+                ApplyDisplay();
+                button.text = Caption();
+            };
+        }
+
+        void Start()
+        {
+            windowed = PlayerPrefs.GetInt(DisplayPreference, 0) != 0;
+            if (!Environment.GetCommandLineArgs().Contains("-screen-fullscreen")) ApplyDisplay();
+            directory = Path.Combine(Application.streamingAssetsPath, "Ledger");
+            page = GetComponent<UIDocument>().rootVisualElement;
+            page.style.flexGrow = 1;
+            page.style.backgroundColor = (Color)new Color32(17, 30, 39, 255);
+            page.style.color = (Color)new Color32(22, 35, 46, 255);
+            page.style.alignItems = Align.Center;
+            try
+            {
+                int benchmark = Array.IndexOf(Environment.GetCommandLineArgs(), "-ledgerEarthBenchmark");
+                if (benchmark >= 0) { BenchmarkEarth(benchmark); return; }
+                InitPresentation();
+                slots = new SaveSlots(Path.Combine(Application.persistentDataPath, "Campaigns"));
+                maps = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
+                labels = JObject.Parse(File.ReadAllText(Path.Combine(directory, "setup.json")));
+                if (Environment.GetCommandLineArgs().Contains("-ledgerEarthCheck")) map = maps.OfType<JObject>().ToList().FindIndex(m => (string)m["id"] == "earth1836");
+                LoadMap();
+            }
+            catch (Exception error) { ShowError(error); }
+        }
+
+        // Explicit command-line benchmark only. Keep both campaign slots and
+        // autosave I/O out of the measured settlement time.
+        async void BenchmarkEarth(int flag)
+        {
+            try
+            {
+                var args = Environment.GetCommandLineArgs();
+                if (args.Length <= flag + 1 || !int.TryParse(args[flag+1], out int weeks) || weeks < 1)
+                    throw new ArgumentException("-ledgerEarthBenchmark requires a positive week count");
+                string temp = Application.temporaryCachePath;
+                var entry = JArray.Parse(File.ReadAllText(Path.Combine(directory,"catalog.json")))
+                    .OfType<JObject>().Single(m => (string)m["id"] == "earth1836");
+                Application.runInBackground = true;
+                await Task.Run(() =>
+                {
+                    var selected = new CampaignSetup(directory,entry);
+                    var save = SaveEnvelope.NewGame(directory,selected,"usa","1","standard",true);
+                    var storage = new SaveSlots(Path.Combine(temp,"LedgerBenchmark"));
+                    using var run = new CampaignSession(directory,temp,storage,selected,save,true,true);
+                    Debug.Log("Ledger benchmark Earth 1836 usa network=true seed=1, settlement only");
+                    var watch = new System.Diagnostics.Stopwatch();
+                    for (int w=0;w<weeks;w++)
+                    {
+                        if (run.Ended) throw new InvalidOperationException("Campaign ended before requested week");
+                        long ticks=run.ExchangeTicks, bytes=run.ExchangeBytes;
+                        double worker=run.WorkerMs;
+                        watch.Restart();
+                        run.Clock.FinishCurrentWeek();
+                        watch.Stop();
+                        if (run.Clock.Next.Week != w+1) throw new InvalidDataException("Benchmark clock mismatch");
+                        double exchange=(run.ExchangeTicks-ticks)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                        double js=run.WorkerMs-worker;
+                        Debug.Log(FormattableString.Invariant($"Ledger timing week={w+1} nativeMs={watch.Elapsed.TotalMilliseconds-exchange:F3} workerMs={js:F3} exchangeMs={exchange-js:F3} payloadBytes={run.ExchangeBytes-bytes}"));
+                        Debug.Log(FormattableString.Invariant($"Ledger benchmark week={w+1} monthEnd={new GameDate(w).MonthEnd} elapsedMs={watch.Elapsed.TotalMilliseconds:F3}"));
+                    }
+                });
+                Debug.Log("Ledger benchmark complete");
+                Application.Quit(0);
+            }
+            catch (Exception error) { Debug.LogException(error); Application.Quit(1); }
+        }
+
+        void ShowError(Exception error)
+        {
+            Debug.LogException(error);
+            if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")) Application.Quit(1);
+            Text(page, error.Message, 18);
+        }
+
+        static Label Text(VisualElement parent, string text, int size = 17, bool gold = false)
+        {
+            var label = new Label(text);
+            label.style.whiteSpace = WhiteSpace.Normal;
+            label.style.fontSize = size;
+            label.style.marginTop = 7;
+            label.style.marginBottom = 5;
+            label.style.color = (Color)(gold ? new Color32(229, 190, 121, 255) : new Color32(236, 227, 202, 255));
+            parent.Add(label);
+            return label;
+        }
+
+        static DropdownField Choice(VisualElement parent, string title, string[] options, int index, Action<int> select)
+        {
+            Text(parent, title, 16, true);
+            var field = new DropdownField(options.ToList(), index);
+            field.style.height = 34;
+            field.style.fontSize = 17;
+            field.RegisterValueChangedCallback(_ => select(field.index));
+            parent.Add(field);
+            return field;
+        }
+
+        async void LoadMap()
+        {
+            int id = ++request;
+            page.Clear();
+            Text(page, "Loading " + maps[map]["name"] + "…", 24);
+            var entry = (JObject)maps[map];
+            try
+            {
+                var loaded = await Task.Run(() => new CampaignSetup(directory, entry));
+                if (this == null || request != id) return;
+                setup = loaded;
+                if (id == 1)
+                {
+                    FrontPage();
+                    if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")) Draw();
+                }
+                else Draw();
+            }
+            catch (Exception error) { if (this != null && request == id) ShowError(error); }
+        }
+
+        void Draw()
+        {
+            var scroll = WelcomeFrame(false);
+            var columns = WelcomeLine(scroll,null);
+            columns.style.alignItems = Align.FlexStart;
+            var left = new VisualElement();
+            var right = new VisualElement();
+            columns.Add(left);
+            columns.Add(right);
+            left.style.width = Length.Percent(43);
+            right.style.flexGrow = 1;
+            right.style.flexBasis = 0;
+            right.style.marginLeft = 16;
+            var choices = WelcomeGroup(left,"ui-rail-map","Map");
+            for (int i=0; i<maps.Count; i++)
+            {
+                int index = i;
+                string name = (string)maps[i]["id"] == "earth" ? "Real Earth (legacy · 216 states)" : (string)maps[i]["name"];
+                WelcomeOption(choices,"ui-rail-map",name,i==map,() => { map=index; LoadMap(); });
+            }
+            var countries = WelcomeGroup(left,"ui-ic-flag","Nation");
+            if (setup.Nations.Count == 0)
+            {
+                WelcomeCopy(countries,"ui-ic-lock","No nations on this map.");
+                Decorate(page);
+                return;
+            }
+            int selected = Math.Max(0,setup.Nations.FindIndex(n => (string)n["id"] == nation));
+            nation = (string)setup.Nations[selected]["id"];
+            var info = new VisualElement();
+            void Pick(string id) { nation=id; Describe(info); Decorate(info); }
+            if (setup.Nations.Count > 20)
+            {
+                var line = WelcomeLine(countries,null);
+                Text(line,"Play as   ",13);
+                var field = new DropdownField(setup.Nations.Select(n => (string)n["name"] ?? (string)n["id"]).ToList(),selected);
+                field.style.minWidth = 260;
+                field.RegisterValueChangedCallback(_ => Pick((string)setup.Nations[field.index]["id"]));
+                line.Add(field);
+            }
+            else foreach (var country in setup.Nations)
+            {
+                string id = (string)country["id"];
+                var arch = setup.Tables.Find("archetypes",(string)country["archetype"]);
+                string name = (string)country["name"] ?? id;
+                WelcomeOption(countries,"ui-ic-flag",name+(arch == null ? "" : "    ·    "+arch["name"]),nation==id,()=>Pick(id));
+            }
+            right.Add(info);
+            Describe(info);
+            if (setup.Map == "earth1836")
+            {
+                var trade = WelcomeGroup(right,"ui-rail-trade","Trade");
+                var toggle = new Toggle("Living trade network (experimental)") { value=network };
+                toggle.labelElement.style.minWidth = 260;
+                toggle.style.color = (Color)new Color32(236,228,207,255);
+                toggle.RegisterValueChangedCallback(e => network=e.newValue);
+                trade.Add(toggle);
+                Text(trade,"Merchants pass on nearby offers and share freight orders. Some suppliers may be missed, so local shortages can last longer.",12);
+            }
+            var difficulties = (JArray)labels["difficulties"];
+            var difficulty = WelcomeGroup(right,"ui-rail-setup","Difficulty");
+            for (int i=0; i<difficulties.Count; i++)
+            {
+                int index = i;
+                var item = difficulties[i];
+                string caption = item["name"]+"    "+item["about"];
+                var dials = setup.Tables.Find("difficulty",(string)item["table"])?["dials"] as JObject;
+                if (dials != null) caption += "    "+string.Join(" · ",dials.Properties().Take(3)
+                    .Select(p => p.Name.Replace('_',' ')+": "+p.Value));
+                WelcomeOption(difficulty,"ui-ic-"+item["icon"],caption,i==level,()=>level=index);
+            }
+            var seedLine = WelcomeLine(WelcomeGroup(right,"ui-ic-calendar","Seed"),"ui-ic-info");
+            Text(seedLine,"Same seed, same world    ",13);
+            var input = new TextField { value=seed,maxLength=20 };
+            input.style.width = 165;
+            input.RegisterValueChangedCallback(e => seed=CampaignSetup.CleanSeed(e.newValue));
+            input.RegisterCallback<FocusOutEvent>(_ => input.SetValueWithoutNotify(seed));
+            seedLine.Add(input);
+            var start = WelcomeAction(Row(right),"ui-ic-play","Start in 1836",()=>Begin(scroll));
+            start.style.marginTop = 12;
+            Decorate(page);
+            if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
+                StartCoroutine(CaptureSetup());
+        }
+
+        System.Collections.IEnumerator CaptureSetup()
+        {
+            Debug.Log($"Display check {Screen.fullScreenMode} {Screen.width}x{Screen.height} monitor {Screen.mainWindowDisplayInfo.width}x{Screen.mainWindowDisplayInfo.height}");
+            // Render directly to a texture so minimized CI players also paint.
+            var panel = GetComponent<UIDocument>().panelSettings;
+            var target = new RenderTexture(Screen.width, Screen.height, 24, RenderTextureFormat.ARGB32);
+            target.Create();
+            panel.targetTexture = target;
+            yield return new WaitForSecondsRealtime(3);
+            yield return new WaitForEndOfFrame();
+            var texture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            var previous = RenderTexture.active;
+            RenderTexture.active = target;
+            texture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            texture.Apply();
+            RenderTexture.active = previous;
+            panel.targetTexture = null;
+            target.Release();
+            Destroy(target);
+            File.WriteAllBytes(Path.Combine(Application.temporaryCachePath, "LedgerSetup.png"), texture.EncodeToPNG());
+            Destroy(texture);
+            Debug.Log("Layout check saved to " + Application.temporaryCachePath);
+            Begin(page.Q<ScrollView>());
+        }
+
+        void Describe(VisualElement info)
+        {
+            info.Clear();
+            var t = setup.Tables;
+            var n = t["nations"][nation];
+            var opening = t.Find("startNations",nation);
+            string arch = (string)n["archetype"] ?? "";
+            var type = t.Find("archetypes",arch);
+            if (setup.Nations.Count > 20)
+                Text(info,$"{setup.Nations.Count} playable nations · {type?["name"]} · {(double?)n["pop"]*1000:N0} people · {(double?)n["literacy"]:P0} literacy",13);
+            if (setup.Map.StartsWith("earth",StringComparison.Ordinal))
+                Text(info,"1836 historical scenario with approximate borders, regional groupings and estimated starting industries and laws.",12);
+            WelcomeCopy(info,"ui-ic-flag",(string)n["name"]+(type==null ? "" : " · "+type["name"]),16);
+            if (labels["forks"][arch] is JArray paths)
+                WelcomeCopy(info,"ui-rail-paths",$"Mid-game paths (choose once, 1851–1865)    {paths[0]} or {paths[1]}");
+            double? cash = (double?)opening?["treasury"] ?? (double?)n["treasury"];
+            double debt = (double?)opening?["debt"] ?? 0;
+            WelcomeCopy(info,"ui-ic-coin","Starts with "+(cash.HasValue ? $"£{cash:N0} in the treasury" : "no treasury figure")+
+                (debt > 1 ? $", £{debt:N0} of debt" : ", no debt")+$" · {setup.States(nation).Count()} states");
+            if (t["states"][0]["rings"] != null)
+                WelcomeCopy(info,"ui-ic-factory","Largest industries · "+string.Join(" · ",setup.Industries(nation)));
+            else if (labels["starts"][arch] is JArray start)
+            {
+                WelcomeCopy(info,"ui-ic-check","Strong in    "+start[0],12,12);
+                WelcomeCopy(info,"ui-ic-warning","Bottleneck    "+start[1],12,12);
+                WelcomeCopy(info,"ui-ic-crane","First builds    "+start[2],12,12);
+            }
+            if (type?["lawLean"] != null) WelcomeCopy(info,"ui-rail-laws","Leans to    "+type["lawLean"],12);
+        }
+
+        async void Begin(ScrollView scroll)
+        {
+            scroll.Clear();
+            Text(scroll, "Preparing the 1836 campaign…", 23, true);
+            var difficulty = (string)labels["difficulties"][level]["id"];
+            try
+            {
+                var save = await Task.Run(() => SaveEnvelope.NewGame(directory, setup, nation, seed, difficulty, network));
+                if (this == null) return;
+                await Connect(save, setup, true);
+            }
+            catch (Exception error)
+            {
+                if (this == null) return;
+                scroll.Add(new Button(Draw) { text = "Back to setup" });
+                ShowError(error);
+            }
+        }
+
+    }
+}

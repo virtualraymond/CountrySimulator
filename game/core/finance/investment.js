@@ -23,7 +23,8 @@ import { siteFill, donors, payToGroup, profOf, joblessOf, qualifiedWorkers, line
 import { HOOKS, INCOME } from '../hooks.js';
 import { fxRate, payAcross, FX_FEE } from '../trade/tariffs.js';
 import { investHosts } from '../politics/rank.js';
-import { fx as principleFx, buildMult } from '../politics/principles.js';
+import { NLG } from '../politics/consts.js';
+import { fx as principleFx, buildMult, blocOfActive } from '../politics/principles.js';
 import { buildMultOf } from '../politics/bureaucracy.js';
 import { CLS } from '../market/rationing.js';
 import * as rail from '../trade/rail.js';
@@ -484,8 +485,8 @@ export const siteRecipe = (world, tables, site) => levelRecipe(world, tables, si
  * does not change (speed, 19 Dec 2026): the live buildings are found in one pass and each answer is worked out once per live
  * building, or per type x state when a new building would open. Same answers as levelRecipe / siteRecipe.
  */
-export function recipeMemo(world, tables, live = firms.liveIndex(world)) {
-  const memo = new Map(), open = openMixes(world, tables);
+export function recipeMemo(world, tables, live = firms.liveIndex(world), open = openMixes(world, tables)) {
+  const memo = new Map();
   const level = (type, s, pref = null) => {
     const b = live(type, s, pref), k = b >= 0 ? b : type + '|' + s;
     if (!memo.has(k)) memo.set(k, levelRecipe(world, tables, type, s, b, open));
@@ -1284,12 +1285,13 @@ export function candidates(ctx, n, h = n, audit = null, privateRank = false, onl
     }
   }
   for (let t = 0; t < nT; t++) if (natCap[t] > 0) for (let i = 0; i < R; i++) natRing[t * R + i] /= natCap[t];
+  const openM = scan?.open ?? openMixes(world, tables);
   local.recipes = recipeMemo(world, tables, (type, s, pref) => {
     const b = pref == null ? null : world.buildings[pref];
     if (b && !b.closed && !b.plot && b.into == null && b.type === type && b.state === s) return pref;
     const t = tables.buildings?.index?.get(type);
     return t === undefined ? firms.liveRecord(world, type, s) : liveIdx[offset[s] + t];
-  });
+  }, openM);
   const { liveST, staffSP, peasants } = sitesNow(ctx, nT, h, local);
   const employ = employNow(ctx, local);
   const used = countLimits(local.buildings, local.sites);
@@ -1299,7 +1301,6 @@ export function candidates(ctx, n, h = n, audit = null, privateRank = false, onl
   Object.defineProperty(out, 'fc', { value: fc });
   const remaining = expansionDemand(ctx, h, fc, staffSP, peasants, local.buildings, scan);
   let nDem = null;
-  const openM = openMixes(world, tables);
   const nd = () => (nDem ??= nationDemand(ctx, h));
   // Only restricted test rows have state-dependent gates. Keep denied rows
   // in audit order and avoid repeating national technology checks.
@@ -1703,13 +1704,49 @@ export function siteLimit(ctx, n, buildings = ctx.world.buildings) {
   return { cp, cap, staffed, limit: INVEST.SITES_BASE + INVEST.SITES_PER_CP * cp, open };
 }
 
+// mixLock without a state reads just the technology and law rows and
+// active bloc principles. Recheck those inputs per planning pass. State
+// rivers, prices, margins and the live method are always read at valuation.
+const preparedMixes = new WeakMap();
+export function planningMixes(world, tables) {
+  let entries = preparedMixes.get(world);
+  if (!entries || entries.tables !== tables) {
+    entries = { tables, nations: [] };
+    preparedMixes.set(world, entries);
+  }
+  const seen = [], width = tables.techs?.rows.length ?? 0;
+  return (n, type) => {
+    if (!seen[n]) {
+      const tech = world.nations?.tech?.slice(n * width, (n + 1) * width);
+      const laws = world.politics?.law?.slice(n * NLG, (n + 1) * NLG);
+      const key = [tech?.join(','), laws?.join(','), JSON.stringify(blocOfActive(world, n)?.principles)].join('|');
+      if (entries.nations[n]?.key !== key) entries.nations[n] = { key, open: openMixes(world, tables) };
+      seen[n] = entries.nations[n].open;
+    }
+    return seen[n](n, type);
+  };
+}
+
+export function prepareInvestment(world, tables, part) {
+  if (!world.fin || !tables.methods || part >= 3) return;
+  const open = planningMixes(world, tables);
+  for (let n = part; n < world.dims.nNations; n += 3) {
+    for (const row of typeRows(tables)) {
+      if (!isTestModel(row) && !buildHold(world, tables, n, 0, row)) open(n, row.id);
+    }
+  }
+}
+
+export function plan(ctx) {
+  for (const _ of planDays(ctx)) { /* synchronous planner */ }
+}
 /**
  * plan(ctx): at month end reopen mothballed levels first. Rank feasible private
  * projects by priority and reprice affected choices after each commitment.
  * Owners pay from the pool, borrowing the shortfall if possible. Existing
  * financing, staffing, deposit and site limits still apply.
  */
-export function plan(ctx) {
+export function* planDays(ctx) {
   const { world, tables } = ctx;
   const inv = world.invest;
   const { nStates: nS, nNations: nN, nGoods: nG } = world.dims;
@@ -1720,7 +1757,7 @@ export function plan(ctx) {
   // staffing and live sites anew for each host after the previous owner's starts.
   const banksByHost = [];
   const byHost = Array.from({ length: nN }, () => []);
-  const scan = { indices: Array.from({ length: nN }, () => []), buyers: [], waiting: [], prices: new Map(), keys: new Map() };
+  const scan = { open: planningMixes(world, tables), indices: Array.from({ length: nN }, () => []), buyers: [], waiting: [], prices: new Map(), keys: new Map() };
   const byOwner = Array.from({ length: nN }, () => []);
   for (let i = 0; i < world.buildings.length; i++) {
     const b = world.buildings[i];
@@ -1731,7 +1768,12 @@ export function plan(ctx) {
   }
   const roomLeft = new Float64Array(nN);
   for (let m = 0; m < nN; m++) roomLeft[m] = Math.max(0, world.banks?.room?.[m] ?? 0);
+  // Share owner reviews across Thursday, Friday and Saturday. Thursday
+  // also closes services and finance, Saturday still runs population.
+  if (!nN) { yield 'early investment'; yield 'investment'; }
   for (let n = 0; n < nN; n++) {
+    if (n === Math.floor(nN / 7)) yield 'early investment';
+    if (n === Math.floor(3 * nN / 4)) yield 'investment';
     // P5-politics: no private starts (Planned economy); inv.banPrivate: debug toggle, no private starts in any nation
     const priv = HOOKS.privateInvest(world, n) !== 0 && !inv.banPrivate;
     const moth = hasMoth(world, n, byHost[n]);

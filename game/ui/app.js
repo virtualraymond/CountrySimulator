@@ -340,8 +340,8 @@ async function boot() {
     const day = (d.dayOfWeek ?? 0) + 1;
     $('#daytext').textContent = `Wk ${wk} · Day ${day}/7`;
     $('#dayfill').style.width = `${100 * day / 7}%`;
-    $('.clock-day').title = day === 7 ? 'Construction, wages and Innovation settle at the end of today.'
-      : `Orders settle at the end of day 7. ${8 - day} days until settlement.`;
+    $('.clock-day').title = day === 1 ? 'Orders enter when the week starts. Results post at the end of day 7.'
+      : 'This week is in progress. New orders enter next week. Construction results post at the end of day 7.';
     const night = day === 7;
     const di = $('#dayicon'); if (di && di.dataset.n !== String(night)) { di.dataset.n = String(night); di.innerHTML = icon(night ? 'moon' : 'sun', { size: 14 }); }
     if (!flagDone && ctx.meId) {   // the nation's flag in the crest (art/fl-<nation>; until it exists, a banner in the nation's colour)
@@ -376,7 +376,7 @@ async function boot() {
     if (m.week !== store.week || !stages[m.stage]) return;
     const label = stages[m.stage];
     // The clock always shows calendar time. Only the hover text reports work in progress.
-    $('.clock-day').title = 'Day 7 · Settling ' + label + '. New orders apply next week.';
+    $('.clock-day').title = 'Calculating ' + label + '. New orders apply next week.';
   });
   sim.on('day', (m) => {
     if (m.week !== store.week) return;

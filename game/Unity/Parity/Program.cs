@@ -1,0 +1,111 @@
+using System;
+using Ledger.Simulation;
+
+if ((args.Length == 2 && (args[0] == "carrierNeeds" || args[0] == "constructionNeed")) ||
+    args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration" || args[0] == "deskCalendar" || args[0] == "tradeMonth" || args[0] == "politicalEffects" || args[0] == "politicalHistory" || args[0] == "lawCampaigns" || args[0] == "groupLeaders" || args[0] == "privateQuotes" || args[0] == "ownerPlanning" || args[0] == "budgetDesk" || args[0] == "publicWorks" || args[0] == "treasuryDesk"))
+{
+    GameTables projectTables=null;
+    if(args.Length==2)
+    {
+        var maps=Newtonsoft.Json.Linq.JArray.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(args[1],"catalog.json")));
+        var map=System.Linq.Enumerable.First(maps,row=>(string)row["id"]=="aurelith");
+        projectTables=new CampaignSetup(args[1],(Newtonsoft.Json.Linq.JObject)map).Tables;
+    }
+    string line;
+    while ((line = Console.ReadLine()) != null)
+    {
+        using var writer = new SaveWriter(Console.Out) { CloseOutput = false };
+        var packet = GameTables.ReadJson(line);
+        var result = args[0] switch
+        {
+            "currency" => Currency.Close(packet),
+            "tradeMonth" => TradeMonth.Run(packet),
+            "politicalEffects" => PoliticalEffects.Run(packet),
+            "politicalHistory" => PoliticalHistory.Run(packet),
+            "lawCampaigns" => LawCampaigns.Run(packet),
+            "groupLeaders" => GroupLeaders.Run(packet),
+            "privateQuotes" => PrivateQuotes.Run(packet),
+            "ownerPlanning" => OwnerPlanning.Run(packet),
+            "budgetDesk" => BudgetDesk.Run(packet),
+            "constructionNeed" => ConstructionNeed.Run(packet,projectTables),
+            "carrierNeeds" => CarrierNeeds.Run(packet,projectTables),
+            "publicWorks" => PublicWorks.Run(packet),
+            "treasuryDesk" => TreasuryDesk.Run(packet),
+            "deskCalendar" => DeskCalendar.Run(packet),
+            "populationTotals" => PopulationTotals.Run(packet),
+            "emigration" => Emigration.Run(packet),
+            _ => BankRuns.Run(packet)
+        };
+        result.WriteTo(writer);
+        writer.Flush();
+        Console.WriteLine();
+    }
+    return;
+}
+if (args.Length == 1 && args[0] == "capacity")
+{
+    string line;
+    while ((line = Console.ReadLine()) != null)
+        Console.WriteLine(FreightCapacity.Allocate(GameTables.ReadJson(line)));
+    return;
+}
+if (args.Length == 2 && args[1] == "floors")
+{
+    var entries = Newtonsoft.Json.Linq.JArray.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(args[0],"catalog.json")));
+    foreach (Newtonsoft.Json.Linq.JObject entry in entries)
+    {
+        var setup = new CampaignSetup(args[0],entry);
+        for (int i = 0; i < 2; i++)
+            Console.WriteLine(FreightFloors.Compute(GameTables.ReadJson(Console.ReadLine()),setup.Tables));
+    }
+    return;
+}
+if (args.Length == 1 && args[0] == "demand")
+{
+    string line;
+    while ((line = Console.ReadLine()) != null)
+    {
+        var demand = new LabourDemand(GameTables.ReadJson(line));
+        var output = demand.Result;
+        output["means"] = new Newtonsoft.Json.Linq.JArray(demand.NationMean(new Newtonsoft.Json.Linq.JArray()));
+        using var writer = new SaveWriter(Console.Out) { CloseOutput = false };
+        output.WriteTo(writer);
+        writer.Flush();
+        Console.WriteLine();
+    }
+    return;
+}
+if ((args.Length == 2 || args.Length == 3) && args[1] == "campaign-week") { CampaignWeekChecks.Run(args[0],args.Length == 3 ? int.Parse(args[2]) : 4); return; }
+if (args.Length == 2 && args[1] == "weekly") { WeeklyChecks.Run(args[0]); return; }
+if (args.Length == 2 && args[1] == "production") { ProductionChecks.Run(args[0]); return; }
+if (args.Length > 0) { ContentChecks.Run(args[0]); return; }
+
+static void Emit(double n)
+{
+    Console.WriteLine(double.IsNaN(n) ? "NaN" : BitConverter.DoubleToUInt64Bits(n).ToString("x16"));
+}
+
+for (int i = 0; i < 65 * 52; i++)
+{
+    var date = new GameDate(i);
+    Console.WriteLine($"{date.Year}/{date.Month}/{date.WeekOfYear}/{date.WeekOfMonth}/{(date.MonthEnd ? 1 : 0)}");
+}
+
+foreach (string seed in new[] { "1", "1836", "ë🌍" })
+{
+    var rng = new RandomStreams(seed);
+    for (int i = 0; i < 1024; i++)
+    {
+        if (i == 512) rng = new RandomStreams(seed, rng.Capture());
+        var stream = rng[i % 2 == 0 ? "events" : "ai"];
+        Console.WriteLine(stream.NextU32());
+        Emit(stream.Normal());
+        double x = stream.Range(-746, 710);
+        Emit(DMath.Log(Math.Abs(x)));
+        Emit(DMath.Exp(x));
+        Emit(DMath.Cos(x));
+        Emit(DMath.Sin(x));
+        Emit(DMath.Pow(x, i % 129 - 64));
+        Emit(DMath.Pow(Math.Abs(x), 0.3));
+    }
+}

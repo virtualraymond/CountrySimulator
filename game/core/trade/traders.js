@@ -313,7 +313,7 @@ const costsOut = () => ({ srcPrice: 0, before: 0, after: 0, seaUnits: 0, fx: 0, 
 // findRoutes / planFlows call (nothing they read, laws, exceptions, overrides, treaties, changes inside the freight
 // stage); so are blockedBy's nation/good codes and guaranteeOf.
 let rateMemo = null;
-function withRates(world, fn) {
+function makeRates(world) {
   const nN = world.dims.nNations, nG = world.dims.nGoods;
   // mayBlock: false when blockedBy is null for every route (no embargo exception, no embargo or export-ban override,
   // no closed leg): blockOf then answers at once (the same null).
@@ -323,9 +323,13 @@ function withRates(world, fn) {
   // stateBan: an export ban names a state; without one, blockedBy's answer does not depend on the source state.
   const stateBan = ov.some((o) => o.kind === tariffs.OVERRIDE.EXPORT_BAN && o.state != null);
   const anyClosed = !!world.legs?.closed?.some((x) => x);
-  rateMemo = { nN, nG, tariff: new Float64Array(nN * (nN + 1) * nG).fill(NaN), subsidy: new Float64Array(nN * nG).fill(NaN),
+  return { nN, nG, tariff: new Float64Array(nN * (nN + 1) * nG).fill(NaN), subsidy: new Float64Array(nN * nG).fill(NaN),
     block: new Map(), guarantee: new Map(), mayBlock, stateBan, anyClosed };
-  try { return fn(); } finally { rateMemo = null; }
+}
+function withRates(world, fn, rates = makeRates(world)) {
+  const previous = rateMemo;
+  rateMemo = rates;
+  try { return fn(); } finally { rateMemo = previous; }
 }
 function tariffOf(world, tables, imp, exp, g) {
   const m = rateMemo;
@@ -918,6 +922,10 @@ export function seedPipeline(world, tables) {
  * Overseas steps are skipped until continent.overseas exists (created at the end of week 0).
  */
 export function runFreight(ctx) {
+  for (const _ of freightDays(ctx)) { /* synchronous tick */ }
+}
+
+export function* freightDays(ctx) {
   const { world } = ctx;
   legs.pinPorts(world, ctx.tables, true);   // seam-2 (speed): port levels and steam cannot change inside this stage
   try {
@@ -927,10 +935,16 @@ export function runFreight(ctx) {
     arrive(ctx);
     // Search only changes routes. Prices, tariffs and stocks stay fixed until
     // allocation, which consumes the spare quantities in route order.
-    withRates(world, () => {
-      const inventory = searchRoutes(ctx);
-      stepFlows(ctx, inventory);
-    });
+    const rates = makeRates(world);
+    const inventory = withRates(world, () => searchRoutes(ctx), rates);
+    if (!ctx.date?.monthEnd) yield 'routes';
+    // A suspended worker must never leave a module-wide rates cache active.
+    const work = flowDays(ctx, inventory);
+    for (;;) {
+      const step = withRates(world, () => work.next(), rates);
+      if (step.done) break;
+      yield step.value;
+    }
     if (ctx.date?.monthEnd) legs.monthEnd(ctx);
   } finally {
     legs.pinPorts(world, ctx.tables, false);
@@ -1672,6 +1686,9 @@ export function planFlows(ctx) {
   withRates(ctx.world, () => stepFlows(ctx));
 }
 function stepFlows(ctx, inventory) {
+  for (const _ of flowDays(ctx, inventory)) { /* synchronous planner */ }
+}
+function* flowDays(ctx, inventory) {
   const { world, tables } = ctx;
   const nat = world.nations, trade = world.trade, nN = world.dims.nNations;
   nat.tariffWeek?.fill(0); nat.subsidyWeek?.fill(0); nat.dutyImp?.fill(0); nat.dutyExp?.fill(0); world.legs?.used?.fill(0);
@@ -1703,6 +1720,9 @@ function stepFlows(ctx, inventory) {
     pipe[k] = pipe[k] + (lotQty.get(r.key) ?? 0) + r.waiting;
   }
 
+  // At month end the first day also counts incoming shipments. Leave
+  // pricing to day two as the number of active routes grows.
+  if (ctx.date?.monthEnd) yield 'shipments';
   const bases = new Float64Array(routes.length), margins = new Float64Array(routes.length), plan = [], solo = [];
   for (let k = 0; k < routes.length; k++) {
     const route = routes[k];
@@ -1760,6 +1780,7 @@ function stepFlows(ctx, inventory) {
     offset += group.length;
   }
   const { anchors, extras } = importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf, inventory, order);
+  if (!ctx.date?.monthEnd) yield 'needs';
   const targets = planJointly(world, tables, routes, order, solo, margins, anchors, extras, shelf);
 
   for (let k = 0; k < routes.length; k++) {
