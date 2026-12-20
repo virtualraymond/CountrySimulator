@@ -9,11 +9,21 @@ namespace Ledger.Simulation
     {
         double[] openingPool, openingInbound;
 
+        internal struct Shipment
+        {
+            internal int Nation,Good,Source,Destination,Arrival;
+            internal string Route;
+            internal double Quantity,Cost;
+            internal JObject Export()=>new JObject { ["route"]=Route, ["nation"]=Nation, ["good"]=Good,
+                ["src"]=Source, ["dst"]=Destination, ["qty"]=Quantity, ["arrive"]=Arrival, ["unitCost"]=Cost };
+        }
+
         internal sealed class Columns
         {
             internal double[] Pool, Inbound, Refill, Bought, Sent, Sold, Spoil;
             internal double[] Transit, Incoming, Outgoing;
             internal JArray Lots;
+            internal System.Collections.Generic.List<Shipment> Dispatched;
         }
 
         static double[] Dense(JToken data)
@@ -76,6 +86,11 @@ namespace Ledger.Simulation
                     int destination=(int)lot["dst"];
                     long cell=(long)destination*goods+(int)lot["good"];
                     if (destination>=0 && cell>=0 && cell<want.Length) want[cell]+=(double)lot["qty"];
+                }
+                if(live.Dispatched!=null)foreach(var lot in live.Dispatched)
+                {
+                    long cell=(long)lot.Destination*goods+lot.Good;
+                    if(lot.Destination>=0 && cell>=0 && cell<want.Length)want[cell]+=lot.Quantity;
                 }
             }
             else

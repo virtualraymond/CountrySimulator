@@ -46,13 +46,9 @@ namespace Ledger.Simulation
             double[] A(JToken marker) => w.Column<double>(marker);
             var transit=A(s["stocks"]["inTransit"]);
             // Every lot spoils before the first overseas sale changes the purse.
-            foreach (var lot in lots)
+            double Spoil(int g,int dst,double q)
             {
-                int g=Scalar.Integer(lot["good"]), dst=Scalar.Integer(lot["dst"]);
-                double q=Scalar.Real(lot["qty"]);
-                if (!(rates[g]>0 && q>0)) continue;
                 double loss=q*rates[g];
-                NativeWorld.Put(lot,"qty",q-loss);
                 int i=(dst<0 ? ~dst : dst)*G+g;
                 if (dst<0)
                 {
@@ -65,35 +61,69 @@ namespace Ledger.Simulation
                     A(s["flows"]["used"])[i]+=loss;
                     A(s["flows"]["spoiled"])[i]+=loss;
                 }
+                return q-loss;
             }
-            var routes=new Dictionary<string,TradeRow>();
+            foreach(var lot in lots)
+            {
+                int g=Scalar.Integer(lot["good"]);
+                double q=Scalar.Real(lot["qty"]);
+                if(rates[g]>0 && q>0)NativeWorld.Put(lot,"qty",Spoil(g,Scalar.Integer(lot["dst"]),q));
+            }
+            var cargo=w.Dispatched;
+            if(cargo!=null)for(int k=0;k<cargo.Count;k++)
+            {
+                var lot=cargo[k];
+                if(!(rates[lot.Good]>0 && lot.Quantity>0))continue;
+                lot.Quantity=Spoil(lot.Good,lot.Destination,lot.Quantity);
+                cargo[k]=lot;
+            }
+            var cells=w.RouteBuffers==null ? null : w.RouteBuffers.Freight??=new Planner.Cells();
+            var routes=cells?.Arrivals??new Dictionary<string,TradeRow>();
+            routes.Clear();
+            bool delivering=lots.Count>0 || cargo?.Count>0;
             foreach (var r in TradeRows.Get(w))
             {
                 int weeks=r.SeedWeeks;
                 r.Arrived = weeks>0 ? r.Seed ?? 0 : 0;
                 if (weeks>0) r.SeedWeeks=weeks-1;
-                routes[r.Key]=r;
+                if(delivering)routes[r.Key]=r;
             }
-            var remaining=new List<JToken>(lots.Count);
-            foreach (var lot in lots)
+            void Deliver(int g,int dst,int n,double q,string key)
             {
-                if (Scalar.Integer(lot["arrive"])>Scalar.Integer(s["week"])) { remaining.Add(lot); continue; }
-                int g=Scalar.Integer(lot["good"]), dst=Scalar.Integer(lot["dst"]), n=Scalar.Integer(lot["nation"]);
-                double q=Scalar.Real(lot["qty"]);
-                if (q>0 && lot["route"]?.Type==JTokenType.String && routes.TryGetValue(Scalar.Text(lot["route"]),out var route))
+                if(q>0 && key!=null && routes.TryGetValue(key,out var route))
                     route.Arrived = route.Arrived+q;
                 if (dst<0)
                 {
                     if (q>0) NativeTrade.SellTo(w,reasons,scratch,~dst,g,q,n);
-                    continue;
+                    return;
                 }
                 int i=dst*G+g, t=n*S*G+i;
                 transit[i]-=q;
-                if (q<=0) continue;
+                if (q<=0) return;
                 w.TradeValues(trade["held"])[t]+=q;
                 A(s["stocks"]["qty"])[i]+=q;
                 if (trade["landed"] is JObject landed) w.TradeValues(landed)[t]+=q;
             }
+            int week=Scalar.Integer(s["week"]);
+            var remaining=new List<JToken>(lots.Count);
+            foreach(var lot in lots)
+            {
+                if(Scalar.Integer(lot["arrive"])>week){remaining.Add(lot);continue;}
+                Deliver(Scalar.Integer(lot["good"]),Scalar.Integer(lot["dst"]),Scalar.Integer(lot["nation"]),
+                    Scalar.Real(lot["qty"]),lot["route"]?.Type==JTokenType.String ? Scalar.Text(lot["route"]) : null);
+            }
+            if(cargo!=null)
+            {
+                int keep=0;
+                for(int k=0;k<cargo.Count;k++)
+                {
+                    var lot=cargo[k];
+                    if(lot.Arrival>week) cargo[keep++]=lot;
+                    else Deliver(lot.Good,lot.Destination,lot.Nation,lot.Quantity,lot.Route);
+                }
+                cargo.RemoveRange(keep,cargo.Count-keep);
+            }
+            routes.Clear();
             // Detach survivors before reinsertion so long voyages do not copy their lots each week.
             if(remaining.Count!=lots.Count)
             {
@@ -181,13 +211,20 @@ namespace Ledger.Simulation
                 anchor=Cells.Reset(ref workspace.Anchor,count);
                 extra=Cells.Reset(ref workspace.Extra,count);
                 shelf=A(inventory["shelf"]); pipe=Cells.Reset(ref workspace.Pipe,shelf.Length);
-                var queued=new Dictionary<string,double>();
+                var queued=workspace.Queued;
+                queued.Clear();
                 foreach (var lot in trade["lots"])
                     if (I(lot,"dst")>=0 && lot["route"]?.Type==JTokenType.String)
                     {
                         string key=Scalar.Text(lot["route"]);
                         queued.TryGetValue(key,out double value);
                         queued[key]=value+D(lot,"qty");
+                    }
+                if(w.Dispatched!=null)foreach(var lot in w.Dispatched)
+                    if(lot.Destination>=0 && lot.Route!=null)
+                    {
+                        queued.TryGetValue(lot.Route,out double value);
+                        queued[lot.Route]=value+lot.Quantity;
                     }
                 for(int k=0;k<count;k++)
                 {
@@ -200,6 +237,7 @@ namespace Ledger.Simulation
                         pipe[i]=pipe[i]+value+waitingQty[k];
                     }
                 }
+                queued.Clear();
             }
 
             void Quote(int k)
@@ -213,6 +251,9 @@ namespace Ledger.Simulation
 
             public void Prepare()
             {
+                var closed=rows.Length>0 ? B(legs["closed"]) : null;
+                var overrides=(JArray)trade["overrides"];
+                var exceptions=(JArray)trade["exceptions"];
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k];
@@ -222,8 +263,8 @@ namespace Ledger.Simulation
                     paths[k]=r.Path;
                     units[k]=graph.UnitsOf(paths[k],book.Steam,book.Free);
                     prior[k]=Blocked(r);
-                    r.Blocked=Tariffs.BlockedBy(tables,(JArray)trade["overrides"],(JArray)trade["exceptions"],
-                        B(legs["closed"]),from,to,src,g,units[k].Land);
+                    r.Blocked=Tariffs.BlockedBy(tables,overrides,exceptions,
+                        closed,from,to,src,g,units[k].Land);
                     Quote(k);
                     double flow=flows[k], avg=r.Avg??flow;
                     r.Avg = avg+.25*((r.Shipped??flow)-avg);
@@ -238,7 +279,23 @@ namespace Ledger.Simulation
                     margin[k]=dst<0 ? NativeRoutes.PlanBid(w,~dst,g)-landed[k] : r.Margin;
                     (Blocked(r) || guarantees[k]>=0 ? solo : plan).Add(k);
                 }
-                order=plan.OrderBy(k=>rows[k].Good).ThenByDescending(Rate).ToArray();
+                // Plan is populated in route order. Bucket by good, then use
+                // that original index as the tie breaker for equal rates.
+                order=new int[plan.Count];
+                var ends=new int[G];
+                var rates=Cells.Reset(ref workspace.Rates,rows.Length);
+                foreach(int k in plan) { ends[rows[k].Good]++; rates[k]=Rate(k); }
+                for(int g=1;g<G;g++)ends[g]+=ends[g-1];
+                foreach(int k in plan)order[--ends[rows[k].Good]]=k;
+                var rank=Comparer<int>.Create((a,b)=>{
+                    int cmp=rates[b].CompareTo(rates[a]);
+                    return cmp!=0 ? cmp : a.CompareTo(b);
+                });
+                for(int g=0;g<G;g++)
+                {
+                    int length=(g+1<G?ends[g+1]:order.Length)-ends[g];
+                    if(length>1)Array.Sort(order,ends[g],length,rank);
+                }
                 Needs();
             }
 

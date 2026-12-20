@@ -226,6 +226,7 @@ namespace Ledger.Simulation
             }
             if (!end) return result;
             live.Lots=State["trade"]?["lots"] as JArray;
+            live.Dispatched=world.Dispatched;
             live.Transit=Values(State["stocks"]["inTransit"]);
             live.Incoming=Values(State["flows"]["shippedIn"]);
             live.Outgoing=Values(State["flows"]["shippedOut"]);

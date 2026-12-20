@@ -215,8 +215,10 @@ namespace Ledger.Simulation
                     }
                 }
                 r.Shipped = q;
-                lots.Add(new JObject { ["route"] = r.Key, ["nation"] = n, ["good"] = g, ["src"] = src,
-                    ["dst"] = dst, ["qty"] = q, ["arrive"] = Scalar.Integer(world["week"]) + graph.LagOf(path), ["unitCost"] = r.CostUnit });
+                var lot=new ShipmentLedger.Shipment { Route=r.Key,Nation=n,Good=g,Source=src,Destination=dst,
+                    Quantity=q,Arrival=Scalar.Integer(world["week"])+graph.LagOf(path),Cost=r.CostUnit };
+                if(w.LiveAccounts)(w.Dispatched??=new System.Collections.Generic.List<ShipmentLedger.Shipment>()).Add(lot);
+                else lots.Add(lot.Export());
             }
             if (held != null) FoldHeld(w, legs, held, states, services);
         }

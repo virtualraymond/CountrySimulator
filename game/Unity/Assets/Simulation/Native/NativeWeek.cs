@@ -12,6 +12,9 @@ namespace Ledger.Simulation
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal LabourMatching.Workspace Matching;
         internal ReportEvent.Buffer Reports;
+        // Imported lots remain first with their original save fields. New
+        // shipments have a fixed schema and stay typed until capture.
+        internal List<ShipmentLedger.Shipment> Dispatched;
         internal NativeMigration.OriginBook Origins;
         public void EnableAccountRows()
         {
@@ -21,6 +24,7 @@ namespace Ledger.Simulation
         partial void ForkCampaign(NativeWorld source)
         {
             Origins=source?.Origins?.Fork();
+            if(source?.Dispatched!=null)Dispatched=new List<ShipmentLedger.Shipment>(source.Dispatched);
             if(source?.LiveAccounts==true)
             {
                 LiveAccounts=true;
@@ -70,6 +74,11 @@ namespace Ledger.Simulation
                 copy["state"]["ai"]["deferred"]=queue.Export();
             if(State["politics"]?["cloutDetail"]?.Annotation<Clout.Breakdown>() is Clout.Breakdown breakdown)
                 copy["state"]["politics"]["cloutDetail"]=breakdown.Export();
+            if(Dispatched!=null)
+            {
+                var lots=(JArray)copy["state"]["trade"]["lots"];
+                foreach(var lot in Dispatched)lots.Add(lot.Export());
+            }
             if(Origins!=null)copy["state"]["politics"]["origins"]=Origins.Export();
         }
     }

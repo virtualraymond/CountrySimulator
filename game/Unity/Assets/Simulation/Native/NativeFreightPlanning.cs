@@ -20,9 +20,11 @@ namespace Ledger.Simulation
                 internal ImportNeeds.Cell[] Imports;
                 internal FlowPlanning.Route[] Targets;
                 internal FlowPlanning.Cell[] FlowCells;
-                internal double[] Pipe,Need,Landed,Flows,Waiting,Orders,Margin,Basis,Anchor,Extra;
+                internal double[] Rates,Pipe,Need,Landed,Flows,Waiting,Orders,Margin,Basis,Anchor,Extra;
                 internal bool[] Prior;
                 internal int[] Guarantees;
+                internal readonly Dictionary<string,TradeRow> Arrivals=new Dictionary<string,TradeRow>();
+                internal readonly Dictionary<string,double> Queued=new Dictionary<string,double>();
                 internal readonly List<int> Plan=new List<int>(),Solo=new List<int>();
 
                 internal static T[] Reset<T>(ref T[] rows,int count)

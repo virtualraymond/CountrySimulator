@@ -283,10 +283,23 @@ namespace Ledger.Simulation
                 while (i < u.Count && (free || r.Modes[i] < Coast || u.Steam[i] == steam[u.Start[i]])) i++;
                 if (i == u.Count) return u;
             }
+            // Keep the land subset independent of the route's original legs.
+            // Inland trips never consult steam flags in Fill or the cache check.
+            int count=0;
+            bool ports=false;
+            for(int i=0;i<r.Legs.Length;i++)
+            {
+                if(r.Modes[i]<=Rail)count++;
+                if(r.Modes[i]>=Coast)ports=true;
+            }
+            var land=count==0 ? Array.Empty<int>() : new int[count];
+            if(count==r.Legs.Length)Array.Copy(r.Legs,land,count);
+            else if(count>0)
+                for(int i=0,j=0;i<r.Legs.Length;i++)if(r.Modes[i]<=Rail)land[j++]=r.Legs[i];
             u = new Steps(r.Legs.Length) {
                 Graph = this, Legs = r.Legs, Modes = r.Modes, Dir = r.Dir, Good = r.Good,
-                Sea = r.Sea, Free = free, Steam = new byte[r.Legs.Length],
-                Land = r.Legs.Where((_, i) => r.Modes[i] <= Rail).ToArray()
+                Sea = r.Sea, Free = free, Steam = ports && !free ? new byte[r.Legs.Length] : Array.Empty<byte>(),
+                Land = land
             };
             Fill(r, steam, free, u, false);
             return r.Cached = u;
