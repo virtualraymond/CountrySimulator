@@ -1,4 +1,4 @@
-// Compare the first four Aurelith weeks, including the first month end.
+// Default to the first Aurelith month. An optional week count covers longer regressions.
 // Pass the generated content directory. All writes and the observation hook
 // stay in a private copy, including when a shared runtime is being rebuilt.
 import assert from 'node:assert/strict';
@@ -12,6 +12,8 @@ import { runWeek } from '../../core/tick.js';
 import { openEnvelope, makeEnvelope } from '../../saves/envelope.js';
 import { decodeTyped } from '../../saves/codec.js';
 
+const weeks=Number(process.argv[3]??4);
+assert.ok(Number.isInteger(weeks)&&weeks>=1&&weeks<=52);
 const source=resolve(process.argv[2]??resolve(import.meta.dirname,'../Assets/StreamingAssets/Ledger'));
 const parent=join(tmpdir(),process.env.CODEX_THREAD_ID??'ledger-parity');
 await mkdir(parent,{recursive:true});
@@ -48,8 +50,8 @@ await writeFile(worker,sourceText.replace(anchor,anchor+
 const opts={cwd:import.meta.dirname,stdio:'inherit',windowsHide:true};
 execFileSync('dotnet',['build','Parity.csproj','-c','Release','-o',file('bin'),
   '-p:IntermediateOutputPath='+file('obj')+'/'],opts);
-execFileSync('dotnet',[file('bin/Parity.dll'),root,'campaign-week'],opts);
-for(let week=1;week<=4;week++) {
+execFileSync('dotnet',[file('bin/Parity.dll'),root,'campaign-week',String(weeks)],opts);
+for(let week=1;week<=weeks;week++) {
   const actual=await json('campaign-native-'+week+'.json');
   const events=await json('events-'+week+'.json');
   const {reasons}=runWeek(sim);

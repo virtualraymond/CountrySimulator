@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+await import('../../core/stages/politics.js');
+const {runProgress}=await import('../../core/stages/progress.js');
+const {initProgress}=await import('../../core/progress/init.js');
+
+const content=resolve(process.argv[2] ?? resolve(import.meta.dirname,'../Assets/StreamingAssets/Ledger'));
+await import(pathToFileURL(resolve(content,'Runtime/core/stages/politics.js')));
+const {weeklyProgress}=await import(pathToFileURL(resolve(content,'Runtime/views/weekly-progress.mjs')));
+function dotnet(args,input) {
+  const r=spawnSync('dotnet',args,{cwd:import.meta.dirname,encoding:'utf8',input,maxBuffer:32*1024*1024});
+  if (r.error) throw r.error;
+  if (r.status) throw Error(r.stdout+r.stderr);
+  return r.stdout.trim();
+}
+
+function table(...rows) {
+  return {rows,index:new Map(rows.map((r,i)=>[r.id,i]))};
+}
+const tables={nations:table({id:'A'},{id:'B'},{id:'C'}),goods:table({id:'food'},{id:'shoes'},{id:'local',kind:'service'}),
+  professions:table({id:'hands'},{id:'farmers'}),buildings:table({id:'farm'},{id:'university',public:true})};
+function fixture(mode) {
+  const col=(n,f)=>Float64Array.from({length:n},(_,i)=>f(i));
+  const nStates=5, nGoods=3, nNations=3;
+  const date={year:mode==='fork'?1851:1865,weekOfYear:mode==='year'?51:mode==='fork'?0:17,monthEnd:true};
+  const world={dims:{nStates,nNations,nGoods},week:mode==='opening'?0:550,startYear:1850,events:{},
+    states:{nation:Int32Array.from([0,1,-1,1,0])},setup:{player:0,difficulty:1},
+    households:{cash:col(10,i=>i),budget:col(10,i=>i),heads:col(10,i=>i/9),labour:col(5,i=>i/3),
+      jobless:col(5,i=>i/13),lit0:col(5,i=>.1*i)},
+    pop:{on:true,lit:col(10,i=>.07*i),famState:[0,1,0,1,0]},
+    politics:{unrest:[12,68,100,66,52]},fiscal:{greatWorks:[1,2,3]},
+    nations:{par:[1.12,.27,0],treasury:[10,5,1],tariffWeek:[1.5,1,0],debt:[0,0,0]},
+    flows:{treasuryOut:col(3,i=>5+i/3),made:col(15,i=>i/13)},
+    buildings:[{type:'farm',state:0,acct:{wages:3,revenue:13.2,inputs:5.7}},
+      {type:'university',state:1,capacity:0,acct:{wages:5.7,revenue:99,inputs:7}},
+      {type:'farm',state:2,acct:{wages:9,revenue:22,inputs:1}},{type:'farm',state:3}],
+    services:{sold:col(5,i=>i/29)},markets:{price:col(15,i=>.5+i/17)},
+    credit:{defaults:[],bonds:[]}};
+  initProgress(world,tables);
+  const p=world.progress, a=world.verdict.acc;
+  if (mode!=='opening') {
+    p.spendWeeks=13;p.spendRing.set(col(39,i=>i/7));p.yearAcc.weeks=a.weeks=16;
+    for (const x of Object.values(a)) if (x instanceof Float64Array) x.set(col(x.length,i=>i/19));
+  }
+  if (mode==='pinned') {
+    Object.keys(p.pin).forEach((k,i)=>{p.pin[k][i%3]=1;p.feed[k][i%3]=i/8;});
+    world.politics.unrest=[0,100,23];
+    p.feed.regimeFell[1]=1;world.nations.treasury[1]=3000;
+  }
+  if (mode==='legacy') {
+    delete world.fiscal;delete world.flows.treasuryOut;delete world.nations.par;
+    delete world.politics;delete world.pop;
+  }
+  if (mode==='defaults'||mode==='human') {
+    const n=mode==='human'?0:1;
+    world.credit.defaults=[{nation:n,week:30,kind:'full'},{nation:n,week:550,kind:'partial'},
+      {nation:n,week:550,kind:'reschedule'},{nation:n,week:550,kind:'full'}];
+    p.defSeen=1;
+  }
+  if (mode==='states') {p.lastOwner.set([2,0,1,2,-1]); p.danger.fill(1);}
+  if (mode==='year'||mode==='fork') {
+    p.archetype[0]=0;
+    p.yearAcc.unemp[1]=7;p.yearAcc.unrest[0]=900;
+  }
+  if (mode==='collapse') { p.feed.regimeFell[0]=1; world.nations.treasury[0]=0; }
+  if (mode==='boundary') {
+    world.politics.unrest=[45,45,45];
+    world.nations.treasury.fill(0);
+    world.fiscal.greatWorks.fill(0);
+    world.credit.defaults=[{nation:1,week:31,kind:'full'},{nation:1,week:550,kind:'partial'}];
+    p.commissionUntil[1]=2000; p.defSeen=1;
+  }
+  if (mode==='missing') delete world.progress;
+  const log=[];
+  return {world,tables,date,log,alert:e=>log.push(e),reason:e=>log.push(e)};
+}
+
+dotnet(['build','-c','Release']);
+const tests=['opening','pinned','legacy','defaults','human','states','year','fork','collapse','boundary','missing'].map(mode=>{
+  const ctx=fixture(mode), expected=fixture(mode);
+  runProgress(expected);
+  const gen=weeklyProgress(ctx);
+  return {mode,ctx,expected,gen,next:gen.next()};
+});
+for (let stage=0;stage<2;stage++) {
+  const current=tests.filter(t=>!t.next.done);
+  const input=current.map(t=>{
+    assert.equal(t.next.value.phase,'weeklyProgress');
+    return JSON.stringify(t.next.value.packet);
+  }).join('\n');
+  const results=dotnet(['bin/Release/net8.0/WeeklyProgressChecks.dll'],input).split(/\r?\n/);
+  assert.equal(results.length,current.length);
+  current.forEach((t,i)=>{t.next=t.gen.next(JSON.parse(results[i]));});
+}
+let events=0;
+for (const {mode,ctx,expected,next} of tests) {
+  assert.ok(next.done,mode);
+  assert.deepEqual(ctx.log,expected.log,mode);
+  assert.deepEqual(ctx.world,expected.world,mode);
+  events+=ctx.log.length;
+}
+console.log('WeeklyProgressChecks:',tests.length,'isolated fixtures and',events,'ordered reasons and alerts matched.');

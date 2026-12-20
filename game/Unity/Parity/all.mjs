@@ -7,7 +7,8 @@ import { join, resolve } from 'node:path';
 const scratch = await mkdtemp(join(tmpdir(), (process.env.CODEX_THREAD_ID || 'ledger') + '-unity-'));
 const opts = {cwd:import.meta.dirname, stdio:'inherit', windowsHide:true};
 try {
-  for (const file of ['check.mjs','content.mjs','../InterfaceChecks/openings.mjs','panels.mjs','weekly.mjs','campaign-week.mjs','month-close.mjs','treasury.mjs','projects.mjs',
+  for (const file of ['check.mjs','content.mjs','../InterfaceChecks/openings.mjs','panels.mjs','weekly.mjs','campaign-week.mjs','month-close.mjs','treasury.mjs','projects.mjs','owners.mjs','quotes.mjs',
+    '../AutoBuildChecks/check.mjs','../QueuedBuildChecks/check.mjs','../WeeklyProgressChecks/check.mjs',
     '../BudgetDeskChecks/check.mjs','../YearDeskChecks/check.mjs','../WorksDeskChecks/check.mjs','../WorksOrderChecks/check.mjs','../CarrierChecks/check.mjs','../ConstructionNeedChecks/check.mjs',
     '../ExperienceChecks/check.mjs','../RankChecks/check.mjs','../BreadChecks/check.mjs','../DeskRecordChecks/check.mjs','../LeadershipChecks/check.mjs','../ResearchPointChecks/check.mjs','../LicenceChecks/check.mjs',
     '../ResearchCostChecks/check.mjs','../CloutChecks/check.mjs','../ApprovalChecks/check.mjs','../DemandChecks/check.mjs','../CentralDeskChecks/check.mjs','../PoliticalWindowChecks/check.mjs','../TradeDeskChecks/check.mjs',

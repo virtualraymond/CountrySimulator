@@ -7,7 +7,7 @@ export async function monthAdapters(runtime) {
   async function adapt(file,name,imports,edits) {
     const path=join(runtime,'core',file+'.js');
     const src=await readFile(path,'utf8');
-    const signature='export function '+name+'(ctx) {';
+    const signature='export function'+(name==='planDays'?'*':'')+' '+name+'(ctx) {';
     const start=src.indexOf(signature), end=src.indexOf('\n}',start);
     if(start<0 || end<start) throw Error('Missing monthly entry '+name);
     let body=src.slice(start,end+2).replace(signature,'export function* desktop'+name[0].toUpperCase()+name.slice(1)+'(ctx) {');
@@ -18,6 +18,19 @@ export async function monthAdapters(runtime) {
     }
     await writeFile(path,src+'\n'+imports+'\n'+body+'\n');
   }
+  await adapt('finance/investment','planDays',
+    "export {foreignOk};\nimport {quoteOwner} from '../../views/private-quotes.mjs';\nimport {rankOwners} from '../../views/owner-planning.mjs';",[
+    [/const rng = ctx\.rng\?\.stream\('private-investment'\)[\s\S]*?queue\.sort\(rank\);/,
+     "const rng=ctx.rng?.stream('private-investment');\n    const queue=cands.map(c=>({c,ret:c.perUnit.ret}));\n    for(const change of sw)queue.push({...change,score:Infinity});\n    yield* rankOwners(queue,rng);"],
+    ['x.score = (x.c.priority?.score ?? x.ret) * x.variation;',''],
+    ['queue.sort(rank);','yield* rankOwners(queue);'],
+    ['let skipped = 0;', 'const quotes=new Map(); let skipped=0;'],
+    ['if (it.sw) {','if (it.sw) { quotes.clear();'],
+    ['privateQuote(ctx, n, c, budget, roomLeft, reserved, banksByHost);',
+     'yield* quoteOwner(ctx,n,c,budget,roomLeft,reserved,banksByHost,quotes,queue,promised,peasantsUsed);'],
+    ['budget -= equity / k;', 'quotes.clear(); budget -= equity / k;'],
+    [/yield '(early investment|investment)';/g,"yield {phase:'day',label:'$1'};"]
+  ]);
   await adapt('research/research','monthly',
     "import {researchCosts} from '../../views/research-costs.mjs';\nimport {experience} from '../../views/experience.mjs';\nimport {monthlySources} from '../../views/innovation.mjs';\nimport {beginPoints as beginDesktopPoints,spendPoints} from '../../views/research-points.mjs';\nimport {licences} from '../../views/licences.mjs';",[
     ['const before = snapshotCosts(world, tables, date.year);','const before = yield* researchCosts(ctx);'],

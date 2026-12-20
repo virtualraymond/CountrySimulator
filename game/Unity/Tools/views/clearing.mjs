@@ -1,6 +1,6 @@
 import { clearGoods, dependencies } from './goods-clearing.mjs';
 import { Book } from '../core/market/clearing.js';
-import { startQueued } from '../core/fiscal/statebuild.js';
+import { queuedBuilds } from './queued-builds.mjs';
 import { serviceClearing } from './service-clearing.mjs';
 import { budgetInputs, applyBudgets } from './budgets.mjs';
 import { settle } from '../core/production.js';
@@ -14,7 +14,7 @@ import { traderSpoilInputs, applyTraderSpoil, traderSettlementInputs, applyTrade
 export function* clearMarkets(ctx,order) {
   const {world:w,scratch}=ctx;
   if (w.fin && w.fiscal?.queue?.some(q=>q.front))
-    for (let n=0;n<w.dims.nNations;n++) startQueued(ctx,n,{frontOnly:true});
+    for (let n=0;n<w.dims.nNations;n++) yield* queuedBuilds(ctx,n,{frontOnly:true});
   const book=scratch.book??=new Book();
   applyBudgets(ctx,yield {phase:'budgets',packet:budgetInputs(ctx)});
   scratch.traderSellers=indexSellers(ctx);

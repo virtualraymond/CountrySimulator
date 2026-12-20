@@ -147,6 +147,12 @@ namespace Ledger.Simulation
                 yield return result;
                 Resume("day",null);
             }
+            void ProcessQueue()
+            {
+                while((string)result["phase"]=="queuedBuilds")
+                    Resume("queuedBuilds",QueuedBuilds.Run(Packet("queuedBuilds")));
+            }
+            ProcessQueue();
             var budgets = HouseholdBudget.Run(Packet("budgets"),tables);
             Resume("budgets",budgets);
             foreach (var boundary in month ? new[]{"goods"} : new[]{"first markets","goods"})
@@ -200,16 +206,41 @@ namespace Ledger.Simulation
                 if (new GameDate(week).MonthEnd) Resume("bankMonth",BankMonth.Run(Packet("bankMonth"),tables));
             }
             while ((string)result["phase"] == "returns") Resume("returns",Returns.Run(Packet("returns"),tables));
+            void PlanOwners()
+            {
+                while (true)
+                {
+                    if ((string)result["phase"] == "ownerPlanning")
+                        Resume("ownerPlanning",OwnerPlanning.Run(Packet("ownerPlanning")));
+                    else if ((string)result["phase"] == "privateQuotes")
+                        Resume("privateQuotes",PrivateQuotes.Run(Packet("privateQuotes")));
+                    else break;
+                }
+            }
+            PlanOwners();
             if ((string)result["phase"] == "sites") Resume("sites",Sites.Run(Packet("sites"),tables));
+            ProcessQueue();
+            PlanOwners();
             if (month) {
                 if ((string)result["label"] != "early investment") throw new InvalidDataException("Expected early investment boundary");
                 yield return result;
                 Resume("day",null);
+                PlanOwners();
                 if ((string)result["label"] != "investment") throw new InvalidDataException("Expected investment boundary");
                 yield return result;
                 Resume("day",null);
             }
+            PlanOwners();
+            if ((string)result["phase"] == "autoBuild")
+            {
+                var autoBuild=new AutoBuild();
+                while ((string)result["phase"] == "autoBuild")
+                    Resume("autoBuild",autoBuild.Run(Packet("autoBuild")));
+            }
             if ((string)result["phase"] == "returns") Resume("returns",Returns.Run(Packet("returns"),tables));
+            PlanOwners();
+            while ((string)result["phase"] == "weeklyProgress")
+                Resume("weeklyProgress",WeeklyProgress.Run(Packet("weeklyProgress")));
             if ((string)result["phase"] == "innovation") Resume("innovation",Innovation.Run(Packet("innovation"),tables));
             if (month) {
                 if ((string)result["phase"] == "populationInputs")

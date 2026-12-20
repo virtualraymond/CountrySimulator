@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 
 internal static class CampaignWeekChecks
 {
-    public static void Run(string root)
+    public static void Run(string root, int weeks)
     {
         var entries = JArray.Parse(File.ReadAllText(Path.Combine(root, "catalog.json")));
         var entry = entries.OfType<JObject>().Single(x => (string)x["id"] == "aurelith");
@@ -17,7 +17,7 @@ internal static class CampaignWeekChecks
             throw new InvalidDataException("Expected matching Aurelith opening");
         var slots = new SaveSlots(Path.Combine(root, "slots"));
         using var session = new CampaignSession(root, root, slots, setup, start, false);
-        for (int day = 0; day < 28; day++)
+        for (int day = 0; day < weeks * 7; day++)
         {
             session.Advance(false);
             if (session.Warning != null) throw new InvalidOperationException(session.Warning);
