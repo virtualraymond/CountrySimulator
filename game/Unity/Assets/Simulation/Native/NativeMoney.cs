@@ -145,12 +145,12 @@ namespace Ledger.Simulation
         }
 
         // Select a profession by index or {prof:id}. A predicate covers insured trades.
-        static double[] Weights(NativeWorld w, int s, object basis)
+        static void Weights(NativeWorld w, int s, object basis, Span<double> weights)
         {
             var h = w.State["households"];
             var l = w.State["labour"];
-            int count = Professions(w), offset = s * count;
-            var weights = new double[count];
+            int count = weights.Length, offset = s * count;
+            weights.Clear();
             var covers = basis as Func<int, bool>;
             if (basis is JObject || basis is int)
             {
@@ -191,7 +191,6 @@ namespace Ledger.Simulation
             }
             if (!(total > 0)) { weights[0] = 1; total = 1; }
             for (int p = 0; p < count; ++p) weights[p] /= total;
-            return weights;
         }
 
         public static double HhPayIn(NativeWorld w, int fromType, int fromId, int s, double amount, object basis = null)
@@ -202,7 +201,9 @@ namespace Ledger.Simulation
                 PayToGroup(w,fromType,fromId,s,profession,amount);
                 return amount;
             }
-            var weights = Weights(w, s, basis);
+            int length = Professions(w);
+            Span<double> weights = length <= 128 ? stackalloc double[length] : new double[length];
+            Weights(w, s, basis, weights);
             for (int p = 0; p < weights.Length; ++p)
                 if (weights[p] > 0) PayToGroup(w, fromType, fromId, s, p, amount * weights[p]);
             return amount;
@@ -227,7 +228,9 @@ namespace Ledger.Simulation
                 int count=Professions(w);
                 if((uint)profession<(uint)count)return PayGroup(s*count+profession,amount);
             }
-            var weights = Weights(w, s, basis);
+            int length = Professions(w);
+            Span<double> weights = length <= 128 ? stackalloc double[length] : new double[length];
+            Weights(w, s, basis, weights);
             double paid = 0;
             for (int p = 0; p < weights.Length; ++p)
                 if(weights[p]>0)paid+=PayGroup(s*weights.Length+p,amount*weights[p]);

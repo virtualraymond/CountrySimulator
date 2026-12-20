@@ -54,8 +54,33 @@ namespace Ledger.Simulation
                 ["revalue"]=Export(ledger.Revalue),["drain"]=Export(ledger.Drain)};
         }
 
-        internal sealed class Entries
+        internal readonly struct Revaluation
         {
+            readonly double[] par,before,loans,debt;
+            internal Revaluation(double[] par,double[] before,double[] loans,double[] debt)
+            {
+                this.par=par; this.before=before; this.loans=loans; this.debt=debt;
+            }
+            double Diff(int cur,int n)=>par[cur]/par[n]-before[cur]/before[n];
+            internal void Loan(int cur,int lender,int borrower,double amount)
+            {
+                if(amount==0 || par==null) return;
+                if(lender>=0) loans[lender]+=amount*Diff(cur,lender);
+                if(borrower>=0) loans[borrower]-=amount*Diff(cur,borrower);
+            }
+            internal void Bond(int issuer,int holder,double face)
+            {
+                if(par!=null) debt[holder]+=face*Diff(issuer,holder);
+            }
+        }
+
+        internal class Entries
+        {
+            internal virtual void ApplyClaims(Revaluation change)
+            {
+                foreach(var (cur,lender,borrower,amount) in Loans) change.Loan(cur,lender,borrower,amount);
+                foreach(var (issuer,holder,face) in Bonds) change.Bond(issuer,holder,face);
+            }
             internal readonly List<(int Currency,int Lender,int Borrower,double Amount)> Loans=new();
             internal readonly List<(int Issuer,int Holder,double Face)> Bonds=new();
             internal readonly List<(int Nation,double Amount)> Floats=new(),Revalue=new(),Drain=new();
@@ -122,14 +147,7 @@ namespace Ledger.Simulation
                     }
                     if(gap>0 && regions>=0 && need>1e-12) missing[n]=need;
                 }
-                double Diff(int cur,int n)=>par[cur]/par[n]-before[cur]/before[n];
-                foreach(var (cur,lender,borrower,amount) in ledger.Loans)
-                {
-                    if(amount==0) continue;
-                    if(lender>=0) loans[lender]+=amount*Diff(cur,lender);
-                    if(borrower>=0) loans[borrower]-=amount*Diff(cur,borrower);
-                }
-                foreach(var (issuer,holder,face) in ledger.Bonds)debt[holder]+=face*Diff(issuer,holder);
+                ledger.ApplyClaims(new Revaluation(par,before,loans,debt));
                 for(int n=0;n<count;n++)
                 {
                     loans[n]-=owed[n]*(1/par[n]-1/before[n]);
@@ -150,6 +168,9 @@ namespace Ledger.Simulation
                     ledger.Revalue.Add((n,-need/par[n]));
                 }
             }
+            // Still parse native claim fields on unchanged-rate weeks. The default
+            // accumulator validates the input without posting any revaluation.
+            else ledger.ApplyClaims(default);
             for(int n=0;n<count;n++)
             {
                 bool on=standard[n]==2 && history[n]>0 && (history[n]-gold[n])/history[n]>.1;

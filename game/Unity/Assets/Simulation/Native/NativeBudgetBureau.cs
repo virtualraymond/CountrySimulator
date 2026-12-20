@@ -19,12 +19,18 @@ namespace Ledger.Simulation
             int states=Scalar.Integer(state["dims"]["nStates"]);
             var heads=w.Column<double>(state["households"]["heads"]);
             int professions=heads.Length/states;
-            var totals=new double[states];
-            for(int s=0;s<states;s++)
-                for(int p=0;p<professions;p++) totals[s]+=heads[s*professions+p];
+            double Heads(int s)
+            {
+                double total=0;
+                for(int p=0;p<professions;p++) total+=heads[s*professions+p];
+                return total;
+            }
             var bureau=state["bureau"] as JObject;
+            double[] totals=null;
             if((bureau?["k"] as JArray)?.Count!=states || (bureau?["produced"] as JArray)?.Count!=count)
             {
+                totals=new double[states];
+                for(int s=0;s<states;s++) totals[s]=Heads(s);
                 var scales=new JArray();
                 for(int s=0;s<states;s++)
                 {
@@ -38,7 +44,7 @@ namespace Ledger.Simulation
             for(int s=0;s<states;s++)
             {
                 if(Get(state["states"],"nation",s)!=n) continue;
-                double population=totals[s]*1000*Scalar.Real(bureau["k"][s]);
+                double population=(totals==null?Heads(s):totals[s])*1000*Scalar.Real(bureau["k"][s]);
                 people+=population;
                 used+=10+population*(1.0/25000);
             }
@@ -68,7 +74,11 @@ namespace Ledger.Simulation
             Add("police",security?["police"],Limit("policing",Get(nations,"policing")>=2?2:0,"S-SEC1","S-SEC1","S-SEC2"));
             Add("home_affairs",security?["home_affairs"],Limit("internalSecurity",0,"S-AD7","S-AD8","S-SEC3","S-ST6","S-SEC4"));
             double held=0;
-            foreach(var b in state["buildings"])
+            if(w.LiveAccounts && schedule!=null && mode=="normal")
+            {
+                foreach(var b in NativeAi.Hosts(w,schedule).Firms[n]) held+=NativePublicServices.GovernmentLevels(b);
+            }
+            else foreach(var b in state["buildings"])
                 if(Get(state["states"],"nation",Scalar.Integer(b["state"]))==n) held+=NativePublicServices.GovernmentLevels(b);
             double offices=Get((state["progress"] as JObject)?["svc"],"adminCap");
             return new JObject { ["used"]=used+held, ["produced"]=100+offices, ["rows"]=rows };
