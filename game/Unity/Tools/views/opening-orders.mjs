@@ -3,6 +3,10 @@ import {buildingOrders} from './building-orders.mjs';
 import {constructionOrders} from './construction-orders.mjs';
 import {movementOrders} from './movement-orders.mjs';
 import {treasuryOrders} from './treasury-orders.mjs';
+import {blocOrders} from './bloc-orders.mjs';
+import {diplomaticOrders} from './diplomatic-orders.mjs';
+import {ownershipOrders} from './ownership-orders.mjs';
+import {politicalOrders} from './political-orders.mjs';
 import {taxOrders} from './tax-orders.mjs';
 import {tradeOrders} from './trade-orders.mjs';
 import {researchOrders} from './research-orders.mjs';
@@ -46,6 +50,10 @@ for(const [fn,kinds] of [
   [constructionOrders,['state_build','state_build_move','state_build_cancel','state_site_cancel']],
   [movementOrders,['debug_political_events','press_claim','movement_bolster','movement_suppress','movement_cancel_action']],
   [treasuryOrders,['repay_now','lend_abroad','issue_bond','nudge']],
+  [blocOrders,['formBloc','inviteToBloc','imposeLaw','imposeAnswer','askToJoin','adoptPrinciple','changePrinciple','leaveBloc']],
+  [diplomaticOrders,['proposeAgreement','improveRelations','recallEmbassy','cancelAgreement','retaliate','truce']],
+  [ownershipOrders,['buy_held','nationalize']],
+  [politicalOrders,['event_choose','startCampaign','cancelCampaign','reform_government','set_law','patronage','concede','decree']],
   [taxOrders,['set_tax_on','set_tax','set_duty','set_spending','set_stamp']],
   [tradeOrders,['setTariff','tariffException','setTariffLevel','override','debug_free_freight']],
   [researchOrders,['researchQueue','setResearchAuto','setAutoMethods','buyLicence']],
@@ -59,13 +67,12 @@ for(const [fn,kinds] of [
 }
 export const openingKinds=Object.freeze([...actions.keys()]);
 
-// Each order sees the effects of all preceding commands, including any
-// orders still handled synchronously by the reference implementation.
+// Each order sees the effects of all preceding commands. Unknown kinds in
+// imported saves retain their browser alerts.
 export function* dispatchOpening(ctx,cmd,receipt) {
   const fn=actions.get(cmd.kind);
   if(!fn) {
-    if(Object.hasOwn(ctx.handlers,cmd.kind))ctx.handlers[cmd.kind](ctx,cmd);
-    else ctx.alert({kind:'command-unknown',command:cmd.kind});
+    ctx.alert({kind:'command-unknown',command:cmd.kind});
     return;
   }
   const first=ctx.world.alerts.length;

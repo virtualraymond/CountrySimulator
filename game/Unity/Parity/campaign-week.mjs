@@ -50,6 +50,7 @@ if(orders) {
   const good=tables.goods.rows[0].id;
   const building=sim.world.buildings.find(b=>!b.plot&&!b.closed&&sim.world.states.nation[b.state]===tables.nations.index.get(nation));
   const target=building.id;
+  const partner=tables.nations.rows.find(x=>x.id!==nation&&x.playable!==false).id;
   const command=(kind,args)=>({kind,args,nation});
   schedule[0]=[
     command('progress_setup',{player:nation,difficulty:'standard'}),
@@ -71,6 +72,16 @@ if(orders) {
     command('movement_suppress',{movement:-1}),command('movement_cancel_action',{movement:-1}),
     command('repay_now',{amount:5}),command('issue_bond',{face:100,kind:'10y'}),
     command('nudge',{kind:'licence',type:building.type,rate:.01}),command('lend_abroad',{to:nation,amount:10}),
+    command('buy_held',{building:target}),command('nationalize',{building:target,levels:0}),
+    command('event_choose',{card:-1,choice:'A'}),command('decree',{}),command('reform_government',{mask:0}),
+    command('set_law',{step:'missing'}),command('startCampaign',{lawGroup:0,step:1}),
+    command('concede',{group:0,lawGroup:1,step:0}),command('patronage',{group:2}),command('cancelCampaign',{}),
+    command('proposeAgreement',{to:partner,kind:'treaty'}),command('improveRelations',{to:partner}),
+    command('recallEmbassy',{to:partner}),command('cancelAgreement',{to:partner,kind:'treaty'}),
+    command('retaliate',{with:partner,good}),command('truce',{with:partner}),
+    command('formBloc',{}),command('inviteToBloc',{target:partner}),command('imposeLaw',{target:partner}),
+    command('imposeAnswer',{choice:'A'}),command('askToJoin',{leader:partner}),command('adoptPrinciple',{group:'missing'}),
+    command('changePrinciple',{group:'missing'}),command('leaveBloc',{}),
     command('crisisCard',{choice:'invalid'}),command('quarantine',{on:true}),
     command('set_tax_on',{tax:'head',on:true}),command('set_tax',{tax:'head',rate:.1}),
     command('set_duty',{good,rate:.1}),command('set_spending',{line:'admin',level:.75}),
@@ -84,6 +95,7 @@ if(orders) {
   schedule[2]=[command('quarantine',{on:false}),command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),
     command('set_store_order',{state,good,qtyWeek:0}),command('setBankRate',{rate:2})];
   const {openingKinds}=await import(pathToFileURL(file('Runtime/views/opening-orders.mjs')));
+  assert.deepEqual([...openingKinds].sort(),Object.keys(COMMAND_HANDLERS).sort());
   const tested=new Set(Object.values(schedule).flat().map(c=>c.kind));
   for(const kind of openingKinds) {
     assert.ok(Object.hasOwn(COMMAND_HANDLERS,kind),'Unknown order '+kind);

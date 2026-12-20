@@ -87,7 +87,7 @@ for (const folder of ['core','saves','worker'])
 import { desktopTraders } from './routes-adapter.mjs';
 import { monthAdapters } from './month-adapter.mjs';
 await monthAdapters(runtime);
-for (const [file,names] of [['politics/imposition','drop,bump'],['politics/campaigns','finish'],['progress/events','fire'],['ai/gaps','freeHands'],['ai/index','DESK_BY_ID,DESKS'],['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
+for (const [file,names] of [['fiscal/nationalize','payOwners,pushRadicals'],['politics/imposition','drop,bump'],['politics/campaigns','finish'],['progress/events','fire'],['ai/gaps','freeHands'],['ai/index','DESK_BY_ID,DESKS'],['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
   const path=join(runtime,'core',file+'.js');
   await writeFile(path,await readFile(path,'utf8')+'\nexport {'+names+'};\n');
 }

@@ -16,6 +16,10 @@ namespace Ledger.Simulation
                 case "buildingOrders": return BuildingOrders.Run(packet,tables);
                 case "constructionOrders": return ConstructionOrders.Run(packet,tables);
                 case "movementOrders": return MovementOrders.Run(packet,tables);
+                case "blocOrders": return BlocOrders.Run(packet,tables);
+                case "diplomaticOrders": return DiplomaticOrders.Run(packet,tables);
+                case "ownershipOrders": return OwnershipOrders.Run(packet,tables);
+                case "politicalOrders": return PoliticalOrders.Run(packet,tables);
                 case "taxOrders": return TaxOrders.Run(packet,tables);
                 case "tradeOrders": return TradeOrders.Run(packet,tables);
                 case "researchOrders": return ResearchOrders.Run(packet,tables);

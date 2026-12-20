@@ -22,6 +22,7 @@ import { createInterface } from 'node:readline';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openingKinds } from './views/opening-orders.mjs';
 import { prepare, settle, packBuildings, productionInputs } from './week.mjs';
 import { restoreRng } from './core/rng.js';
 import { createSim, COMMAND_HANDLERS } from './core/tick.js';
@@ -239,7 +240,7 @@ async function handle(msg) {
     await writeFile(scratch, JSON.stringify(envelope));
     return {saved:true};
   }
-  if (msg.action==='start') return {...describe(),commands:Object.keys(handlers)};
+  if (msg.action==='start') return {...describe(),commands:openingKinds};
   if (!opening) return describe(msg.panel);
   // Keep weekly history keyed by the session identity. Panel readers must
   // never mutate a checkpoint or the in-flight economy.
