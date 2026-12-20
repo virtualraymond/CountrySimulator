@@ -52,14 +52,19 @@ namespace Ledger.Simulation
                     var capital=Column(banks,"capital"); var unemp=Column(s["progress"]?["feed"],"unemp");
                     var card=Column(s["central"],"card"); var standard=Column(s["nations"],"standard");
                     var drains=Column(e,"drain");
+                    bool phaseRule=finance && (id=="M01" || id=="M06");
+                    bool crisis=finance && id=="M03";
+                    bool panicRule=crisis || (finance && id=="M04");
+                    bool confidenceRule=crisis || (closing && panicRule);
+                    bool goldRule=finance && id=="M07";
                     int pending=0;
                     for(int n=0;n<count;n++)
                     {
                         int i=offset+n, held=counters[i];
                         if(EventTriggers.Advance(id,closing,finance,threshold,week,cooldown,
-                            ref held,stage[i]!=0,last[i],Convert.ToInt32(phase.At(n,-1)),Convert.ToInt32(panic.At(n,-1)),
-                            confidence.At(n),unemp.At(n),loss.At(n),capital.At(n),Convert.ToInt32(card.At(n,-1)),
-                            Convert.ToInt32(standard.At(n,-1)),Convert.ToInt32(drains.At(n)))) actions[pending++]=n;
+                            ref held,stage[i]!=0,last[i],phaseRule?Convert.ToInt32(phase.At(n,-1)):0,panicRule?Convert.ToInt32(panic.At(n,-1)):0,
+                            confidenceRule?confidence.At(n):0,id=="M06"?unemp.At(n):0,crisis?loss.At(n):0,crisis?capital.At(n):0,crisis?Convert.ToInt32(card.At(n,-1)):0,
+                            goldRule?Convert.ToInt32(standard.At(n,-1)):0,goldRule?Convert.ToInt32(drains.At(n)):0)) actions[pending++]=n;
                         counters[i]=(short)held;
                     }
                     for(int k=0;k<pending;k++)
