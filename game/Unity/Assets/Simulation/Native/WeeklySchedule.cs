@@ -42,7 +42,7 @@ namespace Ledger.Simulation
             if (state["politics"]?["historyStart"]?.Value<int?>() == null) mood(w, week);
             while (((int?)state["dayOfWeek"] ?? 0) < 6) Transactions.AdvanceInterim(w);
             scratch.AddAnnotation(NativeData.Tables(w.Data));
-            NativeRelay.Freeze(w, scratch);
+            NativeRelay.Freeze(w, scratch,true);
 
             // Direct replay may include late player commands. The interactive
             // transaction also accepts new commands while the iterator is paused.
