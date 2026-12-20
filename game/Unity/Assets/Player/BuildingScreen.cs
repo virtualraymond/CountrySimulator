@@ -12,7 +12,7 @@ namespace Ledger.Player
     {
         internal static Texture MethodPainting(string id)=>Painting("pm-"+id);
 
-        internal VisualElement SitePanel(ScrollView page,JObject b,string title,string sid,string state,Action<string,object> send)
+        internal VisualElement SitePanel(ScrollView page,JObject[] buildings,JObject b,string title,string sid,string state,Func<string,object,bool> send)
         {
             string id=(string)b["id"],type=(string)b["type"];
             var t=setup.Tables;
@@ -53,6 +53,40 @@ namespace Ledger.Player
                 button.style.whiteSpace=WhiteSpace.Normal;
                 return button;
             }
+            void Heading(VisualElement parent,string label)
+            {
+                var band=Strip(parent);
+                band.style.backgroundColor=(Color)new Color32(50,73,94,255);
+                band.style.marginTop=6;
+                band.style.paddingLeft=6;
+                band.style.borderBottomWidth=1;
+                band.style.borderBottomColor=Brass;
+                Text(band,label,16,true);
+            }
+            void Gauge(VisualElement parent,double amount,Color tint,bool midpoint=false)
+            {
+                var track=new VisualElement{pickingMode=PickingMode.Ignore};
+                track.style.backgroundColor=(Color)new Color32(14,21,24,255);
+                track.style.height=7;
+                track.style.marginLeft=track.style.marginRight=3;
+                Edge(track,new Color32(83,82,71,255));
+                var fill=new VisualElement{pickingMode=PickingMode.Ignore};
+                fill.style.flexGrow=1;
+                fill.style.width=Length.Percent(Mathf.Clamp01((float)amount)*100);
+                fill.style.backgroundColor=tint;
+                track.Add(fill);
+                if(midpoint)
+                {
+                    var mark=new VisualElement{pickingMode=PickingMode.Ignore};
+                    mark.style.position=Position.Absolute;
+                    mark.style.left=Length.Percent(50);
+                    mark.style.width=1;
+                    mark.style.height=6;
+                    mark.style.backgroundColor=Brass;
+                    track.Add(mark);
+                }
+                parent.Add(track);
+            }
             var hero=Strip(page);
             var picture=Art(hero,BuildingPaintingKey(type),79,79);
             Edge(picture,Brass,1,4);
@@ -61,7 +95,12 @@ namespace Ledger.Player
             Text(facts,title,18,true);
             Link(facts,"Building in "+state,()=>Navigate("state",sid,1));
             Seal(hero,"ui-ic-pin","Pin building",28,()=>Pin("site",id,title+" · "+state));
-            BuildSeal(hero,type,sid,"Add a level in "+state,28);
+            var build=BuildSeal(hero,type,sid,"Add a level in "+state,28);
+            if((bool?)record["levels"]?["fixed"]==true)
+            {
+                build.SetEnabled(false);
+                build.tooltip="Capacity follows demand.";
+            }
             var bar=Strip(page);
             var parts=new List<VisualElement>();
             void Select(int selected)
@@ -69,7 +108,9 @@ namespace Ledger.Player
                 for(int k=0;k<parts.Count;k++)
                 {
                     parts[k].style.display=k==selected?DisplayStyle.Flex:DisplayStyle.None;
-                    bar[k].style.opacity=k==selected?1:.65f;
+                    bar[k].style.opacity=k==selected?1:.72f;
+                    bar[k].style.borderBottomWidth=2;
+                    bar[k].style.borderBottomColor=k==selected?Brass:Color.clear;
                 }
             }
             foreach(var caption in new[]{"Information","Workforce","Modifiers","History"})
@@ -83,26 +124,210 @@ namespace Ledger.Player
             var staff=parts[1];
             var modifiers=parts[2];
             var charts=parts[3];
-            Select(0);
+            string capture=Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")?
+                Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE"):null;
+            Select(capture switch {"site-workforce"=>1,"site-modifiers"=>2,"site-history"=>3,_=>0});
             var a=b["acct"];
-            bool settled=session.Clock.Next.Week>0;
+            var peers=buildings.Where(x=>(string)x["type"]==type).OrderByDescending(x=>(double?)x["acct"]?["profit"]??0).ToList();
+            var ranks=Strip(info);
+            Caption(ranks,$"#{peers.IndexOf(b)+1} {title}",true).tooltip=$"Weekly balance among your {peers.Count} {title} sites.";
+            if((int?)record["rankAll"] is int rank)
+                Caption(ranks,$"#{rank} in the world",true).tooltip=$"Productivity among {record["ofAll"]} buildings worldwide.";
             double workers=record["workforce"].Sum(x=>(double?)x["employed"]??0);
             double need=record["workforce"].Sum(x=>(double?)x["need"]??0);
             double revenue=(double?)a?["revenue"]??0, inputs=(double?)a?["inputs"]??0, wages=(double?)a?["wages"]??0;
             var numbers=Strip(info);
             Caption(numbers,$"Size\n{b["levels"]} levels",true);
-            Caption(numbers,settled && workers>0?$"Productivity\n£{52*(revenue-inputs)/workers:N1}":"Productivity\n—",true).tooltip="Value added each year per 1,000 workers";
-            Caption(numbers,settled && workers>0?$"Annual wage\n£{52*wages/workers:N1}":"Annual wage\n—",true).tooltip="Annual pay per 1,000 workers";
-            var stats=Strip(info);
+            Caption(numbers,workers>0?$"Productivity\n£{52*(revenue-inputs)/workers:N1}":"Productivity\n—",true).tooltip="Value added each year per 1,000 workers · (Revenue − Inputs) × 52 ÷ staff in thousands"
+                +((double?)record["typeAvg"] is double avg?$"\n{title} average £{avg:N2}":"")
+                +((double?)record["allAvg"] is double all?$"\nWorld average £{all:N2}":"");
+            Caption(numbers,workers>0?$"Annual wage\n£{52*wages/workers:N1}":"Annual wage\n—",true).tooltip="Annual pay per 1,000 workers";
+            bool Active(string key)=>b[key]?.Type switch
+            {
+                JTokenType.Boolean=>(bool)b[key],JTokenType.Integer=>(int)b[key]!=0,
+                JTokenType.String=>!string.IsNullOrEmpty((string)b[key]),_=>false
+            };
+            string status=Active("closed")?"Closed":Active("mothballed")?"Idle":Active("strike")?"On strike":
+                Active("short")?"Short of inputs":(double?)b["staffFill"]<.9?"Short of staff":(double?)a?["profit"]<0?"Losing money":"Running";
+            var outlook=record["bstaff"] as JObject;
+            var statusButton=Link(ranks,status,()=>Navigate("drawer",(status=="Short of staff"?"bstaff:":status=="Losing money"?"bprofit:":"buse:")+id));
+            if(status=="Short of staff" && outlook?["short"]!=null)
+            {
+                statusButton.text+=" · "+outlook["short"];
+                statusButton.style.height=StyleKeyword.Auto;
+                statusButton.style.minHeight=32;
+                statusButton.tooltip=(string)outlook["value"];
+            }
+            var actions=Strip(info);
+            var methods=new VisualElement();
+            var rack=Strip(info);
+            var plates=Row(rack);
+            plates.style.flexBasis=0;plates.style.flexGrow=1;
+            var bars=new VisualElement();
+            bars.style.flexBasis=0;bars.style.flexGrow=1;rack.Add(bars);
+            var stats=new VisualElement();bars.Add(stats);
             var labor=Link(stats,$"{Compact(workers*1000)} / {Compact(need*1000)} staff",()=>Select(1));
             labor.style.unityBackgroundImageTintColor=new Color(.55f,1,.93f);
             var cash=Link(stats,$"Cash £{(double?)b["cash"]:N1}",()=>Navigate("drawer","bprofit:"+id));
             cash.style.unityBackgroundImageTintColor=new Color(1,.72f,.38f);
-            var methods=new VisualElement();
+            labor.tooltip=need>0?$"Employment · {workers*1000:N0} of {need*1000:N0} jobs filled ({workers/need:P1})":"No current hiring target";
+            double cashHeld=(double?)b["cash"]??0;
+            var reserve=(double?)record["bReserve"];
+            cash.tooltip=reserve.HasValue?$"Cash · {Math.Min(1,reserve.Value):P1} of the reserve against costs":"Cash held by this building";
+
+            var employment=new VisualElement();
+            var reserves=new VisualElement();
+            employment.style.flexGrow=reserves.style.flexGrow=1;
+            employment.style.flexBasis=reserves.style.flexBasis=0;
+
+            Gauge(employment,need>0?workers/need:workers>0?1:0,new Color32(61,172,179,255));
+            Gauge(reserves,reserve??(cashHeld>0?1:0),new Color32(196,139,55,255));
+            foreach(var link in new[]{labor,cash})
+            {
+                link.style.flexBasis=StyleKeyword.Auto;
+                link.style.height=26;
+            }
+
+            stats.Insert(1,employment);stats.Add(reserves);
+            var choices=new VisualElement();
+            info.Add(choices);
+            bool hasCards=record["methods"] is JObject mc && mc["groups"] is JArray groups && groups.Count>0;
+            if(hasCards)
+            {
+                var methodsData=(JObject)record["methods"];
+                var list=methodsData["groups"].OfType<JObject>().ToList();
+                var active=list.SelectMany(g=>g["cards"]).FirstOrDefault(c=>(bool?)c["current"]==true);
+                double current=(double?)active?["profit"]??0;
+                double scale=(double?)b["capacity"]??0;
+                if(scale<=0)scale=Math.Max(1,(double?)b["levels"]??1);
+                string Flows(JToken card,string side,double divisor)=>string.Join(" · ",card[side].Select(x=>{
+                    string good=((string)x["good"]).Replace("service:","");
+                    return $"{Name(t.Find("goods",good)!=null?"goods":"services",good)} {(double)x["qty"]/divisor:N1}";
+                }));
+                string Icon(JToken card)
+                {
+                    string method=(string)card["id"];
+                    if(Painting("pm-"+method)!=null)return "pm-"+method;
+                    if((string)card["group"]=="technique")
+                    {
+                        foreach(var flow in card["outputs"].Concat(card["inputs"]))
+                            if(Painting("g-"+flow["good"])!=null)return "g-"+flow["good"];
+                        return "ui-ic-gear-run";
+                    }
+                    string special=method.Split('.').Last() switch
+                    {
+                        "hand" or "muscle"=>"unrest","horse"=>"wagon","water"=>"river",_=>null
+                    };
+                    if(special!=null && Painting("ui-ic-"+special)!=null)return "ui-ic-"+special;
+                    var step=t.Find("methodsteps",method);
+                    foreach(var source in new[]{(step?["delta"] as JObject)?["inputs"],step?["equipment"]})
+                        if(source is JArray flows)
+                            foreach(var flow in flows)
+                                if(Painting("g-"+flow["good"])!=null)return "g-"+flow["good"];
+                    return (string)card["group"] switch {"power"=>"ui-ic-gear-run","labour"=>"ui-ic-worker",_=>"ui-ic-crate"};
+                }
+                string ForecastTip(JToken card)
+                {
+                    var jobs=card["staff"] as JObject;
+                    return $"{card["name"]} · per level each week\nBalance £{(double)card["profit"]/scale:N2} · Change {((double)card["profit"]-current)/scale:+£0.00;-£0.00;£0.00}"
+                        +"\nProduction · "+Flows(card,"outputs",scale)+"\nConsumption · "+Flows(card,"inputs",scale)
+                        +"\nJobs · "+string.Join(" · ",jobs.Properties().Select(p=>$"{Name("professions",p.Name)} {(double)p.Value*1000/scale:N0}"))
+                        +$"\nRevenue £{(double)card["revenue"]/scale:N2} · Inputs £{(double)card["inputCost"]/scale:N2} · Wages £{(double)card["wages"]/scale:N2}";
+                }
+                void Compare(JObject selected)
+                {
+                    choices.Clear();
+                    var header=Strip(choices);
+                    Caption(header,selected==null?"Compare methods":(string)selected["label"],true);
+                    Link(header,"Back to building",()=>choices.Clear());
+                    Caption(choices,"Whole building per week at current prices · hover for one level.");
+                    JToken pinned=null;
+                    foreach(var group in list.Where(g=>selected==null||selected==g))
+                    {
+                        if(selected==null)Heading(choices,(string)group["label"]);
+                        foreach(var card in group["cards"])
+                        {
+                            bool on=(bool?)card["current"]==true;
+                            bool available=(bool?)card["open"]==true;
+                            var frame=new VisualElement();
+                            Edge(frame,on?Brass:new Color32(52,57,59,255));
+                            frame.style.marginBottom=3;
+                            choices.Add(frame);
+                            string tip=ForecastTip(card);
+                            var line=Strip(frame);
+                            Art(line,Icon(card),31,31);
+                            var pin=Link(line,(string)card["name"],()=>{});
+                            pin.tooltip=tip;
+                            var delta=(double)card["profit"]-current;
+                            Caption(line,$"£{(double)card["profit"]:N2}\n{delta:+£0.00;-£0.00;£0.00}",true).tooltip=tip;
+                            if(on)Caption(line,"Active",true);
+                            else if((bool?)card["switchTo"]==true)Caption(line,$"Switching · {(double?)methodsData["switching"]?["got"]:P0}");
+                            else if(available&&(bool?)methodsData["canSwitch"]==true&&(int?)methodsData["lockLeft"]==0&&methodsData["switching"] is not JObject
+                                && !Active("bankHeld")&&!session.Ended)
+                                Link(line,"Switch",()=>send("set_method",new {building=id,method=(string)card["send"]??(string)card["id"],methodName=(string)card["name"],buildingName=title}))
+                                    .tooltip="Change at no cost. "+string.Join(", ",card["with"]?.Values<string>()??Enumerable.Empty<string>());
+                            else Caption(line,"Locked");
+                            if(!on&&!available)
+                            {
+                                Caption(frame,(string)card["lock"]?["text"]??(string)card["needsText"]);
+                                foreach(string tech in card["needs"].Values<string>())
+                                    Link(Strip(frame),Name("techs",tech),()=>Open("research",tech));
+                            }
+                            Caption(frame,"Output · "+Flows(card,"outputs",1)+"   Inputs · "+Flows(card,"inputs",1)).tooltip=tip;
+                            if(card["unskilled"] is JObject un)
+                                Caption(frame,$"{un["prof"]} · better above £{(double?)un["wStar"]:N2}, now £{(double?)un["wageNow"]:N2}");
+                            else if(card["breakEven"] is JObject be)
+                                Caption(frame,(string)be["any"]=="always"?"Better at any wage":(string)be["any"]=="never"?"Never better":
+                                    $"Better {be["side"]} £{(double?)be["wage"]:N2} · now £{(double?)be["wageNow"]:N2}");
+                            var detail=Caption(frame,tip,true);
+                            detail.style.display=DisplayStyle.None;
+                            pin.clicked+=()=>{
+                                pinned=pinned==card?null:card;
+                                foreach(var item in choices.Query<Label>("site-prediction").ToList())item.style.display=DisplayStyle.None;
+                                if(pinned!=null)detail.style.display=DisplayStyle.Flex;
+                            };
+                            detail.name="site-prediction";
+                        }
+                    }
+                }
+                foreach(var group in list)
+                {
+                    var now=group["cards"].FirstOrDefault(x=>(bool?)x["current"]==true)??group["cards"].First();
+                    var tile=Control(plates,"",()=>Compare(group));
+                    tile.style.width=tile.style.height=49;
+                    tile.style.paddingLeft=tile.style.paddingRight=0;
+                    tile.style.marginLeft=tile.style.marginRight=1;
+                    tile.style.alignItems=Align.Center;
+                    tile.style.backgroundColor=(Color)new Color32(70,57,41,255);
+                    Edge(tile,new Color32(126,108,77,255));
+                    Art(tile,Icon(now),39,39);
+                    tile.tooltip=group["label"]+" · "+ForecastTip(now);
+                    int count=group["cards"].Count(c=>(bool?)c["open"]==true&&(bool?)c["current"]!=true
+                        &&c["needs"].Any()&&((int?)c["step"]??0)>((int?)now["step"]??0));
+                    if(count>0)
+                    {
+                        var badge=Caption(tile,count.ToString(),true);
+                        badge.style.position=Position.Absolute;badge.style.right=0;badge.style.top=-3;
+                        badge.style.backgroundColor=(Color)new Color32(26,53,41,255);
+                        badge.pickingMode=PickingMode.Ignore;
+                    }
+                }
+                Link(actions,"Compare methods",()=>Compare(null));
+                if(capture=="site-compare")Compare(null);
+                if(capture=="site-method")Compare(list[0]);
+            }
+            else plates.style.display=DisplayStyle.None;
             var balance=Strip(info);
-            Link(balance,settled?$"Weekly balance £{(double?)a?["profit"]:N2}":"Weekly balance · awaiting first settlement",()=>Navigate("drawer","bprofit:"+id));
-            if(settled)Caption(info,$"Revenue £{revenue:N2} · Inputs £{inputs:N2} · Wages £{wages:N2}");
-            if(settled && record["process"] is JObject process)
+            Caption(balance,"Process",true);
+            double operating=revenue-inputs-wages;
+            double profit=(double?)a?["profit"]??operating;
+            double fees=profit-operating;
+            Link(balance,$"Weekly balance {profit:+£#,0.00;-£#,0.00;£0.00}",()=>Navigate("drawer","bprofit:"+id))
+                .tooltip=$"Revenue £{revenue:N2} − inputs £{inputs:N2} − wages £{wages:N2}"
+                    +(Math.Abs(fees)<.005?"":fees>0?$" + subsidy £{fees:N2}":$" − licence fee £{-fees:N2}");
+            if(Math.Abs(fees)>=.005)Caption(info,fees>0?$"Subsidy +£{fees:N2}":$"Licence fee −£{-fees:N2}");
+            Caption(info,$"Revenue £{revenue:N2} · Inputs £{inputs:N2} · Wages £{wages:N2}");
+            if(record["trade"] is not JObject && record["process"] is JObject process)
             {
                 var flow=Strip(info);
                 flow.style.alignItems=Align.FlexStart;
@@ -114,15 +339,22 @@ namespace Ledger.Player
                     column.style.minWidth=0;
                     flow.Add(column);
                     Caption(column,side=="inputs"?"Inputs per week":"Outputs per week",true);
+                    if(side=="inputs"&&!process[side].Any())Caption(column,"No inputs · labour and land");
                     foreach(var item in process[side])
                     {
                         var row=Strip(column);
                         string key=(string)item["good"];
                         Art(row,"g-"+key,21,21);
                         if(t.Find("goods",key)!=null)
-                            Link(row,Name("goods",key),()=>Navigate("good",key)).tooltip=$"Local price £{(double?)item["price"]:N2}";
+                            Link(row,Name("goods",key),()=>Navigate("good",key+"|"+sid)).tooltip=$"Local price £{(double?)item["price"]:N2}";
                         else Caption(row,Name("services",key));
-                        Caption(row,$"{(double?)item["qty"]:N1}\n£{(double?)item["value"]:N1}");
+                        var amount=Caption(row,$"{(double?)item["qty"]:N1}\n£{(double?)item["value"]:N2}");
+                        if(t.Find("goods",key)!=null)
+                        {
+                            amount.tooltip=$"Local price £{(double?)item["price"]:N2} · Click for the price breakdown";
+                            amount.pickingMode=PickingMode.Position;
+                            amount.RegisterCallback<ClickEvent>(_=>Navigate("drawer","price:"+sid+":"+key));
+                        }
                     }
                 }
                 Link(Strip(info),$"Throughput {(double?)process["throughput"]:P1} · Explain output",()=>Navigate("drawer","buse:"+id));
@@ -131,31 +363,76 @@ namespace Ledger.Player
                 Link(Strip(info),$"{(double?)admin["points"]:N1} bureaucracy · Institutions",()=>Open("laws","institutions"));
             if(record["trade"] is JObject trade)
             {
-                Text(info,"Trade centre",16,true);
+                Heading(info,"Trade in this state");
                 Caption(info,$"{(double?)trade["units"]:N1} units each week · {(double?)trade["per"]:N1} per level · {(double?)trade["need"]:N1} levels needed");
-                foreach(var good in trade["goods"].Take(15))
+                if(!trade["goods"].Any())Caption(info,"No routes touch this state.");
+                foreach(bool goods in new[]{true,false})
                 {
-                    var row=Strip(info);
-                    string key=(string)good["good"];
-                    Link(row,Name("goods",key),()=>Navigate("good",key));
-                    Caption(row,$"In {(double?)good["in"]:N1} · Out {(double?)good["out"]:N1}");
-                    Caption(row,$"£{(double?)good["value"]:N2}");
-                }
-                foreach(var partner in trade["partners"].Take(10))
-                {
-                    var row=Strip(info);
-                    if((string)partner["state"] is string other)Link(row,(string)partner["name"],()=>Navigate("state",other));
-                    else Caption(row,(string)partner["name"]);
-                    Caption(row,$"From {(double?)partner["in"]:N1} · To {(double?)partner["out"]:N1}");
+                    var rows=trade[goods?"goods":"partners"].Take(goods?15:10).ToArray();
+                    if(rows.Length==0)continue;
+                    var buttons=Strip(info);
+                    var body=new VisualElement();info.Add(body);
+                    int order=-2;
+                    bool reverse=false;
+                    string[] keys=goods?new[]{"good","in","out","value"}:new[]{"name","in","out"};
+                    string[] titles=goods?new[]{"Good","In","Out","Value"}:new[]{"Partner","From","To"};
+                    void Draw(int sort)
+                    {
+                        body.Clear();
+                        reverse=sort==order?!reverse:sort>0;
+                        order=sort;
+                        IEnumerable<JToken> sorted=sort<0?rows:sort==0?rows.OrderBy(x=>(string)x[keys[0]]):rows.OrderBy(x=>(double?)x[keys[sort]]);
+                        foreach(var item in reverse?sorted.Reverse():sorted)
+                        {
+                            var row=Strip(body);
+                            if(goods)
+                            {
+                                string key=(string)item["good"];
+                                Link(row,Name("goods",key),()=>Navigate("good",key+"|"+sid));
+                            }
+                            else if((string)item["state"] is string other)Link(row,(string)item["name"],()=>Navigate("state",other));
+                            else Caption(row,(string)item["name"]);
+                            Caption(row,$"{(double?)item["in"]:N1}");
+                            Caption(row,$"{(double?)item["out"]:N1}");
+                            if(goods)Caption(row,$"£{(double?)item["value"]:N2}");
+                        }
+                    }
+                    for(int k=0;k<titles.Length;k++)
+                    {
+                        int column=k;
+                        Link(buttons,titles[k],()=>Draw(column));
+                    }
+                    Draw(-1);
                 }
                 Link(Strip(info),"Open trade",()=>Open("trade"));
             }
             Caption(modifiers,$"Run rate {(double?)b["run"]:P1} · Inputs {(double?)b["inFactor"]:P1} · Staffing {(double?)b["staffFill"]:P1}");
+            if((double?)record["bOutM"] is double outputFactor)
+                Caption(modifiers,"Turmoil, laws and events · "+(outputFactor>=.995?"±0":$"−{1-outputFactor:P1}")).tooltip="Interest groups, laws and strikes";
+            foreach(var ledger in new[]{record["buse"] as JObject,outlook})
+            {
+                if(ledger?["lines"] is not JArray lines)continue;
+                foreach(var line in lines)
+                {
+                    var row=Strip(modifiers);
+                    string icon=(string)line["icon"]??"gauge";
+                    Art(row,icon.StartsWith("g-")?icon:"ui-ic-"+icon,18,18);
+                    var label=Caption(row,(string)line["label"]);
+                    label.style.flexGrow=3;
+                    if(line["link"]?.Type==JTokenType.String)
+                        label.RegisterCallback<ClickEvent>(_=>Navigate("drawer",(string)line["link"]));
+                    var value=Caption(row,Figure(line["value"],(string)line["unit"]??(string)ledger["unit"]),true);
+                    value.style.unityTextAlign=TextAnchor.MiddleRight;
+                }
+                Heading(modifiers,ledger["title"]+" · "+Figure(ledger["value"],(string)ledger["unit"]));
+                if(!string.IsNullOrEmpty((string)ledger["hint"]))Caption(modifiers,(string)ledger["hint"]);
+            }
             foreach(var (label,key) in new[]{("Output and input limits","buse:"),("Hiring, pay and staffing","bstaff:"),("Revenue, costs and balance","bprofit:")})
                 Link(Strip(modifiers),label,()=>Navigate("drawer",key+id));
-            Text(info,"Stockpile",16,true);
-            if(record["stockView"] is JObject stock)
+            if(record["stockView"] is JObject stock && (stock["inputs"].Any()||stock["outputs"].Any()))
             {
+                Heading(info,"Stockpile");
+                Caption(info,"Weeks of use or output · the gold mark is the normal level.");
                 foreach(var side in new[]{"inputs","outputs"})
                 {
                     if(!stock[side].HasValues)continue;
@@ -165,15 +442,61 @@ namespace Ledger.Player
                         var entry=Strip(info);
                         string key=(string)item["good"];
                         Art(entry,"g-"+key,23,23);
-                        if(t.Find("goods",key)!=null)Link(entry,Name("goods",key),()=>Navigate("good",key));
+                        if(t.Find("goods",key)!=null)Link(entry,Name("goods",key),()=>Navigate("good",key+"|"+sid));
                         else Caption(entry,Name("services",key));
                         Caption(entry,(bool?)item["service"]==true?$"Fill {(double?)item["fill"]:P0}":
                             $"{(double?)item[side=="inputs"?"stock":"held"]:N1} held");
-                        Caption(entry,(double?)item["weeks"] is double weeks?$"{weeks:N1} weeks":"—");
+                        if((double?)item["weeks"] is double weeks && (bool?)item["service"]!=true)
+                        {
+                            bool input=side=="inputs";
+                            double normal=input?(double?)item["normal"]??4:(double?)item["cover"]??0;
+                            double loss=(1-((double?)item["fill"]??1))*(1-((double?)stock["floor"]??.5));
+                            double change=((double?)item["ask"]??1)-1;
+                            string warning=input?loss>.0005?$"Short · output −{loss:P1}":""
+                                :change<-.05?$"Piling up · asks {change:P1}":change>.05?$"Low · asks +{change:P1}":"";
+                            var gauge=new VisualElement();
+                            gauge.style.flexGrow=1;gauge.style.flexBasis=0;
+                            entry.Add(gauge);
+                            Caption(gauge,$"{weeks:N1} weeks");
+                            if(normal>0)Gauge(gauge,weeks/(2*normal),loss>.0005||change<-.05?Brass:new Color32(109,166,197,255),true);
+                            entry.tooltip=input?$"Needs {(double?)item["need"]:N1} per week · normal stock {normal:N1} weeks. Output uses the scarcest input, with a floor of {(double?)stock["floor"]:P0}."
+                                :$"Normal output {(double?)item["normal"]:N1} a week · normal stock {normal:N1} weeks. Asks {(double?)item["ask"]:P1} of normal price."+(change<-.05?" Find export buyers or cut output.":"");
+                            if(warning.Length>0)Caption(info,Name("goods",key)+" · "+warning,true);
+                        }
+                        else Caption(entry,"—");
                     }
                 }
             }
-            info.Add(methods);
+            var missing=(record["buse"] as JObject)?["lines"]?.Where(x=>
+                ((string)x["key"])?.StartsWith("fill_")==true && (double?)x["value"]<.95).ToArray()??Array.Empty<JToken>();
+            bool shortStaff=need>0&&workers/need<.9;
+            if(shortStaff||missing.Length>0||record["staffShort"].Any())Heading(info,"What holds this building back");
+            foreach(var input in missing)
+            {
+                string key=((string)input["icon"]??"").Replace("g-","");
+                var line=Strip(info);
+                Caption(line,$"{input["label"]} · {(double?)input["value"]:P1}");
+                if(t.Find("goods",key)!=null)Link(line,Name("goods",key)+" · Market",()=>Navigate("good",key+"|"+sid));
+            }
+            if(shortStaff)
+            {
+                Caption(info,$"Staffed {Compact(workers*1000)} / {Compact(need*1000)} workers ({workers/need:P1}) · {outlook?["value"]}");
+                var staffing=Strip(info);
+                Link(staffing,"Workers here",()=>Open("workforce",sid));
+                Link(staffing,"Migration",()=>Open("population"));
+            }
+            Heading(info,"Vacancies");
+            var openJobs=record["workforce"].Where(x=>(double)x["need"]-(double)x["employed"]>.0005).ToList();
+            if(openJobs.Count==0)Caption(info,"Building is fully employed");
+            foreach(var position in openJobs)
+            {
+                var line=Strip(info);
+                Art(line,"pf-"+position["prof"],23,23);
+                Link(line,(string)position["name"],()=>Open("workforce","profession:"+position["prof"]))
+                    .tooltip=$"{(double)position["employed"]*1000:N0} of {(double)position["need"]*1000:N0} jobs filled · Find unemployed workers";
+                Caption(line,Compact(((double)position["need"]-(double)position["employed"])*1000)+" open");
+                Caption(line,$"£{(double?)position["wage"]:N2}/wk");
+            }
             foreach(var vacancy in record["staffShort"])
             {
                 string job=Name("professions",(string)vacancy["prof"]);
@@ -184,22 +507,67 @@ namespace Ledger.Player
                     Link(Strip(info),Name("states",next)+" · "+Compact((double)nearby["jobless"]*1000)+" jobless",()=>Navigate("state",next,2));
                 }
             }
-            Text(info,"Ownership",16,true);
+            Heading(info,"Ownership");
+            var ownership=Strip(info);
+            ownership.style.height=20;
+            var columns=Strip(info);
+            foreach(var column in new[]{"Owner","Levels owned","Dividends"})Caption(columns,column,true);
             foreach(var share in record["shares"])
             {
                 int owner=(int?)share["nation"]??-1;
                 string country=owner>=0?(string)t["nations"][owner]["name"]:"";
-                Caption(Strip(info),$"{country} {share["kind"]} · {share["lv"]} levels · {(double?)share["pct"]:P1} · £{(double?)share["div"]:N2} dividends");
+                var stake=new VisualElement();
+                stake.style.width=Length.Percent((float)share["pct"]*100);
+                stake.style.height=18;
+                stake.style.backgroundColor=(Color)((string)share["kind"]=="state"?new Color32(78,123,167,255):
+                    (string)share["kind"]=="bank"?new Color32(167,122,67,255):new Color32(55,142,144,255));
+                Edge(stake,new Color32(32,40,41,255));
+                stake.tooltip=$"{country} {share["kind"]} · {(double?)share["pct"]:P1} · Book value £{(double?)share["book"]:N2}";
+                ownership.Add(stake);
+                var line=Strip(info);
+                Caption(line,$"{country} {share["kind"]}",true);
+                Caption(line,$"{share["lv"]} · {(double?)share["pct"]:P1}");
+                Caption(line,$"£{(double?)share["div"]:N2}");
             }
-            foreach(var loan in record["loans"])
-                Caption(info,$"{loan["kind"]} loan £{(double?)loan["principal"]:N2} · Arrears £{(double?)loan["arrears"]:N2}");
-            var actions=Row(info);
+            var finances=Strip(info);
+            Caption(finances,$"Cash £{cashHeld:N2}");
+            var loans=record["loans"].OfType<JObject>().ToList();
+            double owed=loans.Sum(x=>((double?)x["principal"]??0)+((double?)x["arrears"]??0));
+            Caption(finances,$"Debt £{owed:N2}").tooltip="Loans and arrears";
+            if(loans.Count>0)
+            {
+                var headers=Strip(info);
+                var entries=new VisualElement();info.Add(entries);
+                string sort=null;bool highFirst=false;
+                void Loans(string key)
+                {
+                    highFirst=sort==key?!highFirst:key!="kind";sort=key;
+                    entries.Clear();
+                    var ordered=key=="kind"?loans.OrderBy(x=>(string)x["kind"]):loans.OrderBy(x=>(double?)x[key]);
+                    foreach(var loan in highFirst?ordered.Reverse():ordered)
+                    {
+                        var row=Strip(entries);
+                        Caption(row,(string)loan["kind"]+((int?)loan["foreign"]==1?" · foreign":""));
+                        Caption(row,$"£{(double?)loan["principal"]:N2}").tooltip=$"Arrears £{(double?)loan["arrears"]:N2}";
+                        Caption(row,$"{(double?)loan["rate"]:P1}");
+                        Caption(row,$"£{(double?)loan["weekly"]:N2}");
+                    }
+                }
+                foreach(var (label,key) in new[]{("Loan","kind"),("Owed","principal"),("Rate","rate"),("A week","weekly")})
+                    Link(headers,label,()=>Loans(key));
+                Loans("kind");
+            }
             actions.style.marginBottom=2;
             var nudges=record["nudges"];
             if((bool?)nudges?["subsidy"]?["eligible"]==true)
             {
                 bool on=(bool)nudges["subsidy"]["on"];
-                var subsidy=Link(actions,on?"Stop subsidy":"Subsidise",()=>send("nudge",new {kind="subsidy",building=id,on=!on,buildingName=title}));
+                var subsidy=Link(actions,on?"Stop subsidy":"Subsidise",()=>{});
+                subsidy.clicked+=()=>{
+                    if(!send("nudge",new {kind="subsidy",building=id,on=!on,buildingName=title}))return;
+                    subsidy.text=on?"Stopping · pending":"Subsidy · pending";
+                    subsidy.SetEnabled(false);
+                };
                 subsidy.tooltip=$"The treasury covers weekly losses. Paid £{(double?)nudges["subsidy"]["paid"]:N2} last week.";
             }
             if((bool?)nudges?["private"]==true)
@@ -221,19 +589,18 @@ namespace Ledger.Player
             {
                 int maximum=(int)offer["levels"];
                 string block=(string)offer["code"];
-                if(block!=null)Caption(info,"Nationalisation unavailable · "+block.Replace('_',' '));
+                if(block!=null)Caption(info,block=="law"?"Market Economy forbids nationalisation":"Nationalisation unavailable · "+block.Replace('_',' '));
                 else
                 {
                     var quote=Caption(info,$"{maximum} private levels · £{(double?)offer["perLevel"]:N2} for one · £{(double?)offer["total"]:N2} for all");
                     quote.tooltip=string.Join("\n",offer["lines"].Select(x=>(string)x["label"]+" · "+((string)x["fmt"]=="pct"?$"{(double?)x["value"]:P1}":$"{(double?)x["value"]:N2}")));
                     var buy=Strip(info);
-                    var levels=new IntegerField{value=maximum};
+                    var levels=new DropdownField(Enumerable.Range(1,maximum).Select(x=>x.ToString()).ToList(),maximum-1);
                     levels.style.width=66;
                     buy.Add(levels);
                     void Nationalize(bool paid)
                     {
-                        levels.value=Mathf.Clamp(levels.value,1,maximum);
-                        send("nationalize",new {building=id,levels=levels.value,paid,buildingName=title});
+                        send("nationalize",new {building=id,levels=levels.index+1,paid,buildingName=title});
                     }
                     Link(buy,"Nationalise",()=>Nationalize(true));
                     if((bool?)offer["unpaid"]==true)
@@ -241,26 +608,52 @@ namespace Ledger.Player
                 }
             }
             Link(Strip(info),"Back to buildings",()=>Open("buildings"));
+            Heading(staff,$"Employees · {workers*1000:N0}");
             var head=Strip(staff);
+            string sorting=null;
+            bool descending=false;
             var jobs=new VisualElement();staff.Add(jobs);
             void Employment(string key)
             {
                 jobs.Clear();
                 var records=record["workforce"].OfType<JObject>();
-                foreach(var job in key=="name"?records.OrderBy(x=>(string)x["name"]):records.OrderByDescending(x=>(double?)x[key]))
+                descending=sorting==key?!descending:key!="name";
+                sorting=key;
+                foreach(var button in head.Children().OfType<Button>())
+                    button.text=button.text.TrimEnd(' ','▲','▼')+((string)button.userData==key?descending?" ▼":" ▲":"");
+                IEnumerable<JObject> ordered=key==null?records:key=="name"?records.OrderBy(x=>(string)x["name"]):records.OrderBy(x=>(double?)x[key]);
+                foreach(var job in key!=null&&descending?ordered.Reverse():ordered)
                 {
                     var line=Strip(jobs);
-                    Art(line,"pf-"+job["prof"],24,24);
+                    string portrait="pf-"+job["prof"];
+                    Art(line,Painting(portrait)!=null?portrait:"ui-ic-worker",32,32);
                     Caption(line,(string)job["name"],true);
                     Caption(line,$"£{(double?)job["wage"]:N2}");
                     Caption(line,Compact((double)job["employed"]*1000)+" / "+Compact((double)job["need"]*1000));
-                    Caption(line,$"{(double?)job["sol"]:N1}");
+                    Caption(line,(double?)job["sol"] is double sol?sol.ToString("N0"):"—");
+                    var goods=Row(line);
+                    goods.style.marginBottom=0;
+                    goods.style.flexBasis=0;goods.style.flexGrow=1;
+                    if(!job["spend"].Any())Caption(goods,"—");
+                    foreach(var item in job["spend"])
+                    {
+                        string good=(string)item["good"];
+                        var image=Art(goods,"g-"+good,19,19);
+                        image.pickingMode=PickingMode.Position;
+                        image.tooltip=$"{Name("goods",good)} · £{(double?)item["value"]:N2} per week";
+                    }
                 }
                 if(!records.Any())Caption(jobs,"No hired staff.");
             }
             foreach(var (label,key) in new[]{("Profession","name"),("Wage /wk","wage"),("Staff / need","employed"),("Living","sol")})
-                Link(head,label,()=>Employment(key));
-            Employment("name");
+                Link(head,label,()=>Employment(key)).userData=key;
+            Caption(head,"Spends on",true).tooltip="The goods this profession spent most on last week";
+            Employment(null);
+            if(record["hires"] is JObject hires && (double?)hires["staff"]>0)
+                Caption(staff,$"Demand from hires · +£{(double?)hires["demand"]:N2} per week",true)
+                    .tooltip=$"{(double?)hires["staff"]:N2} thousand workers × (wage £{(double?)hires["wage"]:N2} − peasant spending £{(double?)hires["peasantSpend"]:N2}). An upper bound because hiring the jobless adds less demand.";
+            if((double?)record["staffFill"] is double filled)Caption(staff,$"Jobs filled · {filled:P1}");
+            if(!record["history"].Any())Caption(charts,"No historical data");
             Link(Strip(staff),"Workforce",()=>Open("workforce"));
             Link(Strip(staff),"Explain hiring",()=>Navigate("drawer","bstaff:"+id));
             foreach(var (label,key) in new[]{("Weekly profit","profit"),("Output","made"),("Workers","staff")})
@@ -269,23 +662,31 @@ namespace Ledger.Player
                 if(values.Length==0)continue;
                 Caption(charts,label+" · "+(key=="profit"?"£":"")+Compact(values.Last()),true);
                 if(values.Length==1){Caption(charts,"One weekly report available.");continue;}
-                var plot=new VisualElement{pickingMode=PickingMode.Ignore};
-                plot.style.height=86;
+                var plot=new VisualElement();
+                plot.style.height=key=="profit"?120:76;
+                string Point(int index)=>$"Week {record["history"][index]["week"]} · {label} {(key=="profit"?"£":"")}{values[index]:N2}";
+                plot.tooltip=Point(values.Length-1);
+                plot.RegisterCallback<PointerMoveEvent>(e=>{
+                    float position=Mathf.Clamp01((e.localPosition.x-4)/Mathf.Max(1,plot.contentRect.width-8));
+                    plot.tooltip=Point(Mathf.RoundToInt(position*(values.Length-1)));
+                });
                 plot.style.backgroundColor=(Color)new Color32(21,32,35,255);
                 charts.Add(plot);
                 plot.generateVisualContent+=context=>{
                     var pen=context.painter2D;
-                    pen.lineWidth=2;pen.strokeColor=Brass;
+                    pen.lineWidth=2;pen.strokeColor=key=="profit"?Brass:key=="made"?new Color32(217,143,176,255):new Color32(120,180,230,255);
                     double low=Math.Min(0,values.Min()),span=Math.Max(.01,values.Max()-low);
                     pen.BeginPath();
                     for(int j=0;j<values.Length;j++)
                     {
-                        var point=new Vector2(4+(plot.contentRect.width-8)*j/(values.Length-1),81-(float)((values[j]-low)*76/span));
+                        var point=new Vector2(4+(plot.contentRect.width-8)*j/(values.Length-1),plot.contentRect.height-5-(float)((values[j]-low)*(plot.contentRect.height-10)/span));
                         if(j==0)pen.MoveTo(point);else pen.LineTo(point);
                     }
                     pen.Stroke();
                 };
             }
+            info.Add(methods);
+            methods.name=hasCards?"site-method-cards":"site-method-fallback";
             if(record["levels"] is JObject authority)
                 methods.userData=authority;
             return methods;
@@ -398,15 +799,15 @@ namespace Ledger.Player
                     Text(page, Summary(b));
                 }
                 var feedback = Text(page, "", 16, true);
-                void Send(string kind, object args)
+                bool Send(string kind, object args)
                 {
                     feedback.text = "Order submitted. Check the next settlement for results.";
                     page.scrollOffset = Vector2.zero;
-                    try{issue(JObject.FromObject(new { kind, nation, args }));}
-                    catch(Exception error){feedback.text="Order failed. "+error.Message;}
+                    try{issue(JObject.FromObject(new { kind, nation, args }));return true;}
+                    catch(Exception error){feedback.text="Order failed. "+error.Message;return false;}
                 }
 
-                var sheet=desktop?.SitePanel(page,b,Name(b),(string)state["id"],Caption(state),Send)??page;
+                var sheet=desktop?.SitePanel(page,buildings,b,Name(b),(string)state["id"],Caption(state),Send)??page;
                 if(desktop!=null)Text(sheet,Summary(b),14,true);
                 string reason = !own ? "The government cannot manage this building." :
                     Flag(b, "closed") ? "This building is closed." :
@@ -427,6 +828,8 @@ namespace Ledger.Player
                         .SetEnabled(Number(b,"levels")>=2 && !Flag(b,"bankHeld"));
                     Text(sheet, "Levels you idle stay idle until you reopen them.", 13);
                 }
+
+                if(sheet.name=="site-method-cards")return;
 
                 void ShowRecipe(VisualElement target, Recipe r)
                 {

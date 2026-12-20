@@ -189,12 +189,14 @@ namespace Ledger.Player
             var selected = Text(panel, "Select a good to set its national trade level.", 17, true);
             var history = new VisualElement();
             panel.Add(history);
-            Text(panel,"National order",13,true);
+            Text(panel,"National order   ·   Tariffs and subventions",13,true);
+            var scale=Row(panel);
+            var steps=new List<Button>();
             var desk = Row(panel);
-            var direction = Control(desk, new DropdownField(new List<string> { "Import", "Export" }, 0), 2);
+            var direction = Control(desk, new DropdownField(new List<string> { "Import", "Export" }, 0), 2.6f);
             var levels = new List<string> { "Subvention 3", "Subvention 2", "Subvention 1", "None", "Tariff 1", "Tariff 2", "Tariff 3" };
-            var level = Control(desk, new DropdownField(levels, 3), 3);
-            var send = Control(desk, new Button { text = "Submit order" }, 2);
+            var level = Control(desk, new DropdownField(levels, 3), 3.5f);
+            var send = Control(desk, new Button { text = "Submit order" }, 2.6f);
             send.style.fontSize=12;
             var message=Text(panel,"",13);
             int good = -1;
@@ -207,9 +209,17 @@ namespace Ledger.Player
             Button previous = null;
             string Direction()=>direction.index==0?"import":"export";
             JToken Terms()=>view["marketUI"]?["terms"]?[Direction()];
+            for(int j=6;j>=0;j--)
+            {
+                int index=j;
+                var tile=Control(scale,new Button(()=>level.value=levels[index]),1);
+                tile.style.fontSize=11;
+                steps.Add(tile);
+            }
             void Preview(bool reset)
             {
                 send.SetEnabled(false);
+                scale.style.display=good>=0 && Terms()!=null?DisplayStyle.Flex:DisplayStyle.None;
                 if(good<0){message.text="Select a good to review national trade levels.";return;}
                 var terms=Terms();
                 if(terms==null){message.text="Trade orders unavailable.";return;}
@@ -219,6 +229,18 @@ namespace Ledger.Player
                 if(reset)level.SetValueWithoutNotify(levels[(pending??current)+3]);
                 int step=level.index-3;
                 if(step< -3 || step>3)return;
+                for(int j=0;j<steps.Count;j++)
+                {
+                    var tile=steps[6-j];
+                    double fraction=(double)terms["rates"][j];
+                    bool prohibited=j!=3 && fraction==0;
+                    tile.text=j==3?"None":(j>3?"+":"−")+fraction.ToString("0.##%");
+                    tile.tooltip=levels[j]+" · "+direction.value+" · "+fraction.ToString("0.##%")+
+                        ((bool)rule["locked"]?$" · Locked until week {rule["until"]}":prohibited?" · Prohibited by trade policy":"");
+                    tile.style.color=j==3?Cream:j>3?Gold:(Color)new Color32(122,208,218,255);
+                    CampaignScreen.Edge(tile,j==step+3?Gold:Rim,j==step+3?1.5f:1f);
+                    tile.SetEnabled(!(bool)rule["locked"]&&!prohibited);
+                }
                 double rate=(double)terms["rates"][step+3];
                 string action=step<0?"Subvention":step>0?"Tariff":"No duty";
                 string warning=(bool)rule["locked"]?$"Locked until week {rule["until"]}.":
@@ -296,10 +318,14 @@ namespace Ledger.Player
                     row.style.borderLeftWidth=3;
                     string id=(string)goods[g]["id"];
                     CampaignScreen.GoodsPicture(row,id,21);
+                    CampaignScreen.ContextLink(row,"good",id,(string)states[state.index]);
                     var button=Control(row,new Button{text=Name(g),tooltip=Name(g)+(shortage?" · Shortage":"")},0);
                     button.style.flexBasis=109;button.style.flexShrink=0;button.style.fontSize=12;
                     button.style.unityTextAlign=TextAnchor.MiddleLeft;
                     button.clicked+=()=>Select(g,button);
+                    row.RegisterCallback<ClickEvent>(evt=>{
+                        if(evt.button==0 && evt.target!=button)Select(g,button);
+                    });
                     double ratio=Premium(g);
                     Cell(row,"£"+Number(Value("price",g)),50).style.fontSize=11;
                     var price=Cell(row,double.IsNaN(ratio)?"—":ratio.ToString("+0%;−0%;±0%"),54);

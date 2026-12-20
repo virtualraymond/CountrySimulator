@@ -194,6 +194,8 @@ namespace Ledger.Player
                     await Task.Yield();
                 }
                 await CheckInterface();
+                if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
+                    await CheckInteractions();
                 var snapshot = await Task.Run(next.Snapshot);
                 File.WriteAllText(Path.Combine(temp, "LedgerOpening.json"), snapshot.Serialize());
                 if (setup.Map == "aurelith")
@@ -254,12 +256,14 @@ namespace Ledger.Player
         {
             Debug.LogException(e);
             Text(panel, e.Message);
-            Control(panel, "Back", () => { if (session == null) Draw(); else Desk(); });
+            Control(panel, "Back", () => { if (session == null) FrontPage(); else Desk(); },
+                id => (string)setup.Tables.Find("nations",id)?["name"] ?? id);
         }
 
         void Saves(SaveEnvelope save)
         {
-            SaveScreen.Show(Panel(), slots, save, setup.Map, (save, id) => Restore(save, id), () => { if (session == null) Draw(); else Desk(); });
+            SaveScreen.Show(Panel(), slots, save, setup.Map, (save, id) => Restore(save, id), () => { if (session == null) FrontPage(); else Desk(); },
+                id => (string)setup.Tables.Find("nations",id)?["name"] ?? id);
         }
 
         async void SaveMenu()
@@ -311,6 +315,7 @@ namespace Ledger.Player
             Text(top, (string)setup.Tables["nations"][nation]["name"], 30, true).style.flexGrow = 1;
             date = Text(top, "", 21);
             DisplayButton(top);
+            WelcomeSettings(top);
             Text(panel, (string)maps[map]["name"] + "   ·   " + labels["difficulties"][level]["name"] +
                 "   ·   Seed " + seed + "   ·   Unity preview with local JS economy", 15);
             balance = Text(panel, "", 22);
@@ -435,6 +440,7 @@ namespace Ledger.Player
             if (busy || session == null || session.Ended) return;
             busy = true;
             bool settlement = week || session.Clock.Next.WeekEnd;
+            bool settled=false;
             try
             {
                 actions.SetEnabled(false);
@@ -444,6 +450,7 @@ namespace Ledger.Player
                 if (settlement)
                 {
                     int previousAlert = alertIndex;
+                    settled=true;
                     ReceiveAlerts(false);
                     if (alertIndex != previousAlert) NotifyDesk();
                     pending = "";
@@ -464,6 +471,7 @@ namespace Ledger.Player
             {
                 busy = false;
                 if (this != null) actions.SetEnabled(true);
+                if (this != null && settled) RefreshLesson();
             }
         }
 
@@ -473,16 +481,21 @@ namespace Ledger.Player
             Text(panel, "Loading " + name + "…");
             try
             {
-                var view = await Task.Run(() => session.Inspect(PanelSource(name)));
+                var version=++navigationVersion;
+                var active=session;
+                var view = await Task.Run(() => active.Inspect(PanelSource(name)));
+                if(this==null || session!=active || version!=navigationVersion)return;
                 if(name=="laws"&&state!=null)view["politicsTab"]=state;
-                if(name=="budget"&&state=="assets")view["budgetTab"]="assets";
+                if(name=="budget" && state!=null)view["budgetTab"]=state;
+                if(name=="workforce" && state=="pool")view["workforceTab"]=1;
                 if(name=="buildings"&&state?.StartsWith("site:")==true){
                     if(this!=null)OpenSite(view,state.Substring(5));
                     return;
                 }
                 if(name=="workforce" && state?.StartsWith("profession:")==true)view["selectedProfession"]=state.Substring(11);
                 else if (state != null) view["selectedState"] = state;
-                if (this != null) Render(name, view);
+                LessonEvent("open",new {screen=name=="budget"?"money":name});
+                Render(name, view, state);
             }
             catch (Exception e) { Failed(panel, e); }
         }
@@ -491,27 +504,33 @@ namespace Ledger.Player
             "marketorders"=>"markets","paths"=>"verdict",_=>name
         };
 
-        void Render(string name, JObject view)
+        void Render(string name, JObject view, string state=null)
         {
             void Issue(JObject cmd)
             {
                 session.Issue(cmd);
+                LessonEvent("command",cmd);
                 pending = "Orders queued for the next weekly settlement.";
             }
             if (name == "markets") MarketPanel(view);
             else if (name == "marketorders") MarketScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "buildings") BuildingDirectory(view);
             else if (name == "laws") Politics(view,Issue);
-            else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))));
+            else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))),
+                (route,id) => {
+                    if(route=="planner") Plan(id);
+                    else if(route=="laws") Open("laws","group:"+id);
+                    else Navigate(route,id);
+                });
             else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "population") Population(view);
-            else if (name == "events") EventsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
-            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Open);
+            else if (name == "events") ShowEvents(view, Issue);
+            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Open, (r,id)=>Navigate(r,id), Plan);
             else if (name == "history") History(view);
             else if (name == "alerts") Alerts();
             else if (name == "debt") Debt(view);
             else if (name == "diplomacy") Diplomacy(view);
-            else if (name == "workforce") Workforce(view);
+            else if (name == "workforce") Workforce(view,(int?)view["workforceTab"]??0);
             else if (name == "paths") NationalPaths(view,Issue);
             else if (name == "verdict")
             {
@@ -519,7 +538,7 @@ namespace Ledger.Player
                 VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Go, Navigate);
             }
             else Budget(view,Issue);
-            Frame(name);
+            Frame(name,()=>Open(name,state));
         }
     }
 }

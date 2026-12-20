@@ -1,42 +1,144 @@
+import { HOOKS } from '../core/hooks.js';
+import { explain } from '../worker/explain/index.js';
 import { answerDetail } from '../worker/detail.js';
-import { hasArable, arableUsed } from '../core/map/land.js';
+import { LIMIT, hasArable, arableUsed } from '../core/map/land.js';
 import { HOLDER } from '../core/money.js';
 import { subsidisedOf } from '../core/fiscal/levies.js';
-import { signals } from '../core/labour/market.js';
+import { operatingSignals, signals } from '../core/labour/market.js';
 import { staffNumbers } from '../worker/explain/staff.js';
-import { fxRate, lawCap, levelAt, levelLock } from '../core/trade/tariffs.js';
+import { LEVEL_NAMES, LEVEL_FRACTION, fxRate, lawCap, levelAt, levelLock } from '../core/trade/tariffs.js';
 import { median } from '../worker/overlays.js';
 import { saleOffer } from '../core/fiscal/statebuild.js';
 import { liveRetools } from '../core/finance/investment.js';
-import { mixLock, stepOpen } from '../core/research/gates.js';
-import { canonical, idOf, methodRow, stapleMaker, reachParts, replacePart } from '../core/pm.js';
+import { knows, mixLock, stepOpen } from '../core/research/gates.js';
+import { canonical, groupsOf, stepsOf, partsOf, groupName, idOf, methodRow, stapleMaker, reachParts, replacePart } from '../core/pm.js';
+
+// Per-level effects in the building-list picker use current prices and wages.
+// Unlike the site forecast, a step is compared against the base of its group.
+function directoryMethods(w,t,n) {
+  const cache=new Map(),busy=liveRetools(w),techniques=new Map();
+  for(const m of t.methods?.rows??[]){
+    if(!techniques.has(m.building))techniques.set(m.building,[]);
+    techniques.get(m.building).push(m);
+  }
+  function effect(parts,group,row){
+    const key=idOf(t,parts)+'|'+group+'|'+row.id;
+    if(cache.has(key))return cache.get(key);
+    const p={...parts,[group]:row.id}, base={...parts};
+    const technique=group==='technique';
+    if(technique){
+      for(const g of groupsOf(t,p.type))if(g!=='technique')p[g]=stepsOf(t,p.type,g)[0]?.id;
+    }else base[group]=stepsOf(t,p.type,group)[0]?.id;
+    const a=methodRow(t,p.type,idOf(t,p)),z=technique?null:methodRow(t,p.type,idOf(t,base));
+    const scale=t.startMeta?.rows?.[0]?.staffMult||1;
+    const effects=[];
+    for(const field of ['inputs','outputs','staff']){
+      const jobs=field==='staff', key=jobs?'profession':'good',table=jobs?t.professions:t.goods;
+      const sums=new Map();
+      for(const [recipe,sign] of [[a,1],[z,-1]])for(const x of recipe?.[field]??[])
+        sums.set(x[key],(sums.get(x[key])??0)+sign*x.qty*scale*(jobs?1:12/52));
+      for(const [id,qty] of sums)if(Math.abs(qty)>.0005){
+        const index=table.index.get(id);
+        effects.push({field,index,name:table.rows[index]?.name??id,qty});
+      }
+    }
+    const result={effects,bureaucracy:technique?row.bureaucracy:0};
+    cache.set(key,result);
+    return result;
+  }
+  return (b,i)=>{
+    const parts=partsOf(t,b.method);
+    if(!parts)return [];
+    const plates=[];
+    for(const group of groupsOf(t,b.type)){
+      const tech=group==='technique';
+      const rows=tech?(techniques.get(b.type)??[]):stepsOf(t,b.type,group);
+      if(rows.length<(tech?1:2))continue;
+      const active=rows.find(r=>r.id===parts[group])??rows[0];
+      const value=({effects})=>effects.reduce((sum,{field,index,qty})=>{
+        const wage=field==='staff';
+        const price=wage?w.labour?.wage?.[b.state*t.professions.rows.length+index]:w.markets.price[b.state*t.goods.rows.length+index];
+        return sum+(field==='outputs'?1:-1)*qty*(price??0);
+      },0);
+      const current=value(effect(parts,group,active));
+      const options=rows.map(row=>{
+        const result=reachParts(t,{...parts,[group]:row.id},group,r=>stepOpen(w,t,n,r));
+        const method=idOf(t,result.parts);
+        const lock=busy.has(i)?'Retooling is underway':b.bankHeld?'Bank controlled':mixLock(w,t,n,method,b.state)?.text;
+        const info=effect(parts,group,row);
+        return {id:row.id,name:row.name,method,lock,requires:result.with,...info,delta:value(info)-current};
+      });
+      plates.push({group,label:groupName(t,b.type,group),id:active.id,name:active.name,options});
+    }
+    return plates;
+  };
+}
+
+
+// Match snapshot.comingOf and the browser's buildingCore and productivityAverages readers.
+export function directoryFacts(w,t,n,worldAverages=false) {
+  const methods=worldAverages?null:directoryMethods(w,t,n);
+  const byId={}, pending=new Map(), types=new Map();
+  let queuedLevels=0,unfunded=0,staff=0,value=0;
+  function add({type,state,size,nation}){
+    if(nation!==n || !(size>0))return;
+    const key=type+'|'+state;
+    queuedLevels+=size;
+    pending.set(key,(pending.get(key)??0)+size);
+  }
+  for(const x of w.sites??[]) if(!x.done&&!x.abandoned&&!x.retool){
+    add(x);
+    if(x.nation===n&&x.stall)unfunded++;
+  }
+  for(const x of w.fiscal?.queue??[]) if(!(x.leg>=0))add(x);
+  const strikes=new Set((w.politics?.strikes??[]).filter(x=>x.until>w.week).map(x=>x.state));
+  w.buildings.forEach((b,i)=>{
+    const local=w.states.nation[b.state]===n;
+    if(b.plot||b.type==='plots'||(!local&&!worldAverages))return;
+    const {E,need}=Array.isArray(b.emp)?staffNumbers(w,t,b):{E:0,need:0};
+    if(worldAverages&&E>0){
+      const amount=((b.acct?.revenue??0)-(b.acct?.inputs??0))*52;
+      const group=types.get(b.type)??{staff:0,value:0};
+      group.staff+=E; group.value+=amount; types.set(b.type,group);
+      staff+=E; value+=amount;
+    }
+    if(!local||b.into!=null)return;
+    const key=b.type+'|'+b.state;
+    byId[b.id]={plates:methods?.(b,i),staff:E,need,staffFill:need>0?Math.min(1,Math.max(0,E/need)):null,
+      reserve:Array.isArray(b.emp)?operatingSignals(w,b).res:null,
+      strike:strikes.has(b.state)&&HOOKS.outMult(w,b.state,i)===0,queued:pending.get(key)??0};
+    pending.delete(key);
+  });
+  return {byId,queuedLevels,unfunded,worldAverage:staff>0?value/staff:null,
+    typeAverages:Object.fromEntries([...types].map(([id,x])=>[id,x.value/x.staff]))};
+}
 
 function registry(w,t,n,own) {
+  const {byId,queuedLevels,unfunded,worldAverage,typeAverages}=directoryFacts(w,t,n,true);
   const busy=liveRetools(w), sites=[];
   w.buildings.forEach((b,i)=>{
     if(!own.has(b.state) || b.plot || b.type==='plots' || b.into!=null) return;
-    const {id,type,method,capacity,staffFill,run}=b;
+    const {id,type,method,capacity,run}=b;
     const options=[];
     if(!busy.has(i) && !b.bankHeld) for(const m of t.methods?.rows ?? []){
       if(m.building!==type) continue;
       const change=replacePart(t,method,m.id);
       if(!change) continue;
-      const result=reachParts(t,change,'technique',r=>stepOpen(w,t,n,r.id));
+      const result=reachParts(t,change,'technique',r=>stepOpen(w,t,n,r));
       const target=idOf(t,result.parts);
       if(target===canonical(t,method) || mixLock(w,t,n,target,b.state)) continue;
       options.push({id:m.id,name:m.name,method:target,requires:result.with});
     }
-    const staff=Array.isArray(b.emp)?staffNumbers(w,t,b):null;
     const owner=b.ownerType===HOLDER.TREASURY?'Government':b.ownerNation!=null&&b.ownerNation!==n?'Foreign':'Private';
     const recipe=methodRow(t,type,method);
-    sites.push({id,type,method,capacity,levels:b.levels,staffFill,run,state:t.states.rows[b.state].id,
-      owner,staff:staff?.E,need:staff?.need,cash:b.cash,reserve:staff?signals(w,t,i).res:null,
+    sites.push({id,type,method,capacity,levels:b.levels,...byId[id],worldAverage,typeAverage:typeAverages[type],run,state:t.states.rows[b.state].id,
+      owner,cash:b.cash,
       profit:b.acct?.profit,inputs:b.acct?.inputs,wages:b.acct?.wages,
       consumes:recipe?.inputs?.map(x=>x.good)??[],makes:recipe?.outputs?.map(x=>x.good)??[],
       subsidised:!!subsidisedOf(w,n,b),idle:!!b.mothballed,
       revenue:b.acct?.revenue,closed:!!b.closed,short:!!b.short,sale:saleOffer(w,t,b,n),options});
   });
-  return {sites};
+  return {sites,queuedLevels,unfunded};
 }
 // Read-only projection. National prices use the capital while orders and stocks
  // cover the entire country, matching the Market and its outliner.
@@ -49,6 +151,14 @@ const outputHistory = new WeakMap();
 export function recordIndustry(sim) {
   const w=sim.world, points=outputHistory.get(sim) ?? [];
   if(points.at(-1)?.week===w.week) return;
+  const pending=observers.get(sim);
+  if(pending) {
+    const {tally,n}=pending, book=tally.last(w,n);
+    if(book && book.week===w.week-1) completed.set(sim,{last:(world,me)=>
+      world===sim.world && me===n && world.week===book.week+1 ? book : null});
+    else completed.delete(sim);
+    observers.delete(sim);
+  }
   const output=new Float64Array(w.dims.nStates);
   const siteData=new Float32Array(3*w.buildings.length);
   w.buildings.forEach((b,i)=>{
@@ -87,6 +197,91 @@ function stateBooks(sim,states) {
     }
   }
   return Object.fromEntries([...rows.values()].map(r=>[r.id,r]));
+}
+
+import { ordersRows, ordersTally } from '../worker/orders.js';
+
+// Keep the completed book visible while the next week runs. Midweek views
+// read a copy of the opening world, so key by campaign, nation and week.
+const observers=new WeakMap(), completed=new WeakMap();
+export function industryObserver(sim,n) {
+  const tally=ordersTally(()=>n);
+  observers.set(sim,{tally,n});
+  return tally.observe;
+}
+export function industryOrders(sim) {
+  return completed.get(sim);
+}
+
+// As in bmodel.productivityAverages, compare annual value added per
+// thousand employees, ranking ties in the original building order.
+function comparisons(w,t,site) {
+  let all=0,workers=0,type=0,staff=0;
+  const rows=[];
+  for(const b of w.buildings) {
+    if(b.plot||b.type==='plots'||!Array.isArray(b.emp))continue;
+    const heads=staffNumbers(w,t,b).E*1000;
+    if(!(heads>0))continue;
+    const value=((b.acct?.revenue??0)-(b.acct?.inputs??0))*52*1000;
+    all+=value;workers+=heads;
+    if(b.type===site.type){type+=value;staff+=heads;}
+    rows.push({b,p:value/heads});
+  }
+  rows.sort((a,b)=>b.p-a.p);
+  const same=rows.filter(r=>r.b.type===site.type);
+  const rank=list=>list.findIndex(r=>r.b===site)+1||null;
+  return {rankAll:rank(rows),ofAll:rows.length,rankType:rank(same),ofType:same.length,
+    typeAvg:staff?type/staff:null,allAvg:workers?all/workers:null};
+}
+
+import { stateMood } from '../ui/screens/radicals.js';
+
+// Project the method and step rows used by gmodel. Count queued levels by
+// building type, but current levels only by the recipe actually in use.
+function applications(w,t,n,own) {
+  const rows=new Map(), levels=new Map(), active=new Map(), coming=new Map();
+  const key=(state,good)=>state+'|'+good;
+  function add(map,k,qty){map.set(k,(map.get(k)??0)+qty);}
+  for(const b of w.buildings) {
+    if(!own.has(b.state)||b.plot||b.type==='plots'||b.into!=null)continue;
+    const method=methodRow(t,b.type,b.method);
+    for(const id of String(b.method).split('+'))add(active,id,1);
+    for(const id of new Set(method?.outputs?.map(o=>o.good)))add(levels,key(b.state,id),b.levels??b.built??0);
+  }
+  const products=new Map();
+  for(const row of [...(t.methods?.rows??[]),...(t.methodsteps?.rows??[])]) {
+    const type=row.building;
+    if(!type||row.group==='alias'||(row.delta&&type==='plots'))continue;
+    const def=t.buildings.rows[t.buildings.index.get(type)];
+    const needs=[...new Set([...(row.needs??[]),...(row.delta?[]:def?.unlockTechs??[])])]
+      .filter(id=>t.techs&&!knows(w,t,n,id));
+    for(const side of ['outputs','inputs'])for(const x of (row.delta??row)[side]??[]) {
+      if(!(x.qty>0))continue;
+      if(!rows.has(x.good))rows.set(x.good,[]);
+      rows.get(x.good).push({side,type,name:row.name??row.id,qty:x.qty,needs,sites:active.get(row.id)??0});
+      if(side==='outputs'&&!row.delta){
+        if(!products.has(type))products.set(type,new Set());
+        products.get(type).add(x.good);
+      }
+    }
+  }
+  for(const x of [...(w.sites??[]),...(w.fiscal?.queue??[])]) {
+    if(!own.has(x.state)||x.abandoned||x.done||x.type==='plots')continue;
+    for(const id of products.get(x.type)??[])add(coming,key(x.state,id),x.size??0);
+  }
+  return (id,item)=>{
+    item.uses=(rows.get(id)??[]).sort((a,b)=>Number(!!a.needs.length)-Number(!!b.needs.length)||b.sites-a.sites);
+    item.maker=item.uses.find(x=>x.side==='outputs'&&!x.needs.length)?.type??null;
+    const limit=LIMIT[item.maker];
+    for(const state of own) {
+      const row=t.states.rows[state],local=item.local[row.id];
+      local.levels=levels.get(key(state,id))??0;
+      local.queued=coming.get(key(state,id))??0;
+      local.host=!!item.maker&&(!limit||(limit[0]==='dep'?
+        row.deposits?.some(d=>d.good===limit[1]&&d.known>0)===true:
+        row.slots?.[limit[1]]>0&&(!limit[2]||row.crops?.includes(limit[2])===true)));
+    }
+  };
 }
 
 // Match goodcard.goodFacts when no settled order tally is available. The
@@ -131,10 +326,10 @@ function siteProcess(w,t,b) {
       value:!Number.isFinite(total)?qty*scale*price:worth>0?total*qty*scale*price/worth:total/rows.length}));
   }
   const a=b.acct??{};
-  return {throughput,inputs:lines(method.inputs,a.inputs),outputs:lines(method.outputs,a.revenue,a.made)};
+  return {throughput,inputs:lines(method.inputs,a.inputs??0),outputs:lines(method.outputs,a.revenue??0,a.made??0)};
 }
 
-export function industry(sim, n, route, selected) {
+export function industry(sim, n, route, selected, hhBuy) {
   const {world:w,tables:t}=sim;
   const states = t.states.rows.flatMap((_,s)=>w.states.nation[s]===n ? [s] : []);
   const own = new Set(states);
@@ -142,11 +337,15 @@ export function industry(sim, n, route, selected) {
   if(route==='site'){
     const index=w.buildings.findIndex(b=>b.id===selected && own.has(b.state));
     if(index<0) return {record:null};
-    const record=answerDetail({sim,me:n},{what:'building',id:String(index)});
+    const record=answerDetail({sim,me:n,hhBuy},{what:'building',id:String(index)});
     const {shares,levels,nudges,loans,workforce,hires,staffShort,stockView,trade,admin}=record;
     const history=(outputHistory.get(sim)??[]).filter(x=>x.siteData.length>3*index)
       .map(x=>({week:x.week,profit:x.siteData[3*index],made:x.siteData[3*index+1],staff:x.siteData[3*index+2]}));
-    return {record:{shares,levels,nudges,loans,workforce,hires,staffShort,stockView,trade,admin,history,
+    const b=w.buildings[index];
+    return {record:{bstaff:explain({sim,me:n},'bstaff:'+selected),buse:explain({sim,me:n},'buse:'+selected),
+      methods:record.methods,staffFill:b.staffFill,bOutM:HOOKS.outMult(w,b.state,index),
+      bReserve:Array.isArray(b.emp)?operatingSignals(w,b).res:null,...comparisons(w,t,b),
+      shares,levels,nudges,loans,workforce,hires,staffShort,stockView,trade,admin,history,
       process:siteProcess(w,t,w.buildings[index])}};
   }
   // The desk's common state indices cover domestic holdings. For a foreign
@@ -167,6 +366,9 @@ export function industry(sim, n, route, selected) {
   const cap = own.has(capital) ? capital : states[0];
   if(route==='state') {
     const s=target??cap, hv=w.harvest?.on?w.harvest:null;
+    const p=w.politics;
+    extra.mood=stateMood({pHead:w.households.heads,radG:p?.rad,loyG:p?.loy,gainR:p?.gainR,
+      gainL:p?.gainL,monthHeads:p?.monthHeads},s,t.professions?.rows?.length??0);
     extra.land={
       farmed:hasArable(t,s)?arableUsed(w,s):null,
       jobs:w.labour?.plotP0?.[s],
@@ -177,6 +379,7 @@ export function industry(sim, n, route, selected) {
     };
   }
   const m = w.markets, h = w.stocks, count = t.goods.rows.length;
+  const details=route==='good'?applications(w,t,n,own):null;
   const amountsByType=route==='good'?throughputs(w,t,own):null;
   const cleared=route==='good' && m.supply.some((q,i)=>q+m.demand[i]>0);
   const commodities = t.goods.rows.flatMap(({id,name,kind},g)=>{
@@ -194,18 +397,33 @@ export function industry(sim, n, route, selected) {
       item.stock += shelf+inputs+store;
       if (item.local) item.local[t.states.rows[s].id] = {
         price:m.price[i],base:m.base[i],supply:m.supply[i],demand:m.demand[i],fill:m.fill[i],
+        made:w.flows.made?.[i]??m.supply[i],used:w.flows.used?.[i]??m.demand[i],
+        imp:w.flows.shippedIn?.[i]??0,exp:w.flows.shippedOut?.[i]??0,balance:m.supply[i]-m.demand[i],
         stock:shelf+inputs+store,shelf,inputs,store,spoiled:w.flows.spoiled[i]
       };
     }
     if (route==='good') {
+      details(id,item);
       item.history=trends(sim).series({field:'price',index:idx}).values[0];
       const production = new Map(), prices=[];
       const bySide=side=>Array.from(amountsByType.get(id)?.[side]?.values()??[]).sort((a,b)=>b.amount-a.amount);
+      const tally=industryOrders(sim);
+      const orders=ordersRows(w,t,tally,g,n);
+      if(orders.week!=null) {
+        for(const row of [...orders.buy,...orders.sell])for(const part of row.parts??[])
+          if(part.region)part.regionName=t.overseas_regions?.rows.find(x=>x.id===part.region)?.name??part.region;
+        item.orders=orders;
+      }
       item.sold=bySide('outputs');
       item.bought=bySide('inputs');
       const law=w.nations.tariffLevel?.[n]??0;
       const tariff=(dir,key)=>({level:levelAt(w,dir,n,g),...levelLock(w,dir,n,g),
-        tax:lawCap(law,key+'T')>0,subsidy:lawCap(law,key+'S')>0});
+        steps:[3,2,1,0,-1,-2,-3].map(level=>{
+          const cap=lawCap(law,key+(level<0?'S':'T'));
+          return {level,name:LEVEL_NAMES[level],cap,rate:cap*LEVEL_FRACTION[Math.abs(level)]};
+        })});
+      item.duty=w.fiscal?.duty?.[n*count+g]??0;
+      item.net=(w.nations.dutyImp?.[n*count+g]??0)+(w.nations.dutyExp?.[n*count+g]??0);
       item.tariffs=[tariff('import','imp'),tariff('export','exp')];
       let supply=0, demand=0;
       for (let s=0;s<t.states.rows.length;s++) {

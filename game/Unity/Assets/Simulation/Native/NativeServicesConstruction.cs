@@ -58,7 +58,7 @@ namespace Ledger.Simulation
         public static void NoteSiteService(NativeWorld w, JArray reasons, JObject scratch, int id, double got)
         {
             var site = w.State["sites"][id];
-            site["cpWk"] = ((double?)site["cpWk"] ?? 0)+got;
+            NativeWorld.Put(site,"cpWk",((double?)site["cpWk"] ?? 0)+got);
         }
 
         static void PostSites(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, int[] states, double price)
@@ -74,7 +74,7 @@ namespace Ledger.Simulation
                 site["rate"] = rate;
                 site["weeks"] = Math.Max(1,Math.Ceiling((double)site["crewWeeks"]/rate));
                 double want = SitePlan(w,site);
-                site["cpAsk"] = want;
+                NativeWorld.Put(site,"cpAsk",want);
                 site["cpPost"] = 0;
                 if (want <= 1e-9) continue;
                 bool government = StateFunded(w,site);
@@ -90,7 +90,7 @@ namespace Ledger.Simulation
                     }
                 }
                 else if (price > 0) qty = Math.Min(want,Math.Max(0,cash+(double)site["credit"])/price);
-                site["cpPost"] = qty;
+                NativeWorld.Put(site,"cpPost",qty);
                 if (qty <= 1e-9) continue;
                 if (!government && qty*price > cash) NativeFinance.Draw(w,reasons,scratch,i,qty*price-cash);
                 if (!government && price > 0) qty = Math.Min(qty,Math.Max(0,(double)site["cash"])/price);
@@ -255,7 +255,7 @@ namespace Ledger.Simulation
                     foreach (var item in qty[j])
                     {
                         string id = (string)t["goods"][item.g]["id"];
-                        bill[id] = ((double?)bill[id] ?? 0)+f*item.qty*prices[states[j]*goods+item.g];
+                        NativeWorld.Put(bill,id,((double?)bill[id] ?? 0)+f*item.qty*prices[states[j]*goods+item.g]);
                     }
                 }
                 if (scratch["cpBill"] == null) scratch["cpBill"] = new JObject();
