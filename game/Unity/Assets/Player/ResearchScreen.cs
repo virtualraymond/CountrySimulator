@@ -482,6 +482,7 @@ namespace Ledger.Player
                         inspecting=false;
                         ResetList();
                     });
+                    button.name="branch-"+tab.Item1;
                     var bs=button.style;
                     bs.flexGrow=1;bs.flexBasis=0;bs.height=55;
                     bs.flexDirection=FlexDirection.Row;
@@ -517,11 +518,13 @@ namespace Ledger.Player
                     shade.style.height=(float)era["h"];
                     shade.style.backgroundColor=stripe++%2==0?new Color(.42f,.47f,.46f,.07f):new Color(0,0,0,.075f);
                     shade.pickingMode=PickingMode.Ignore;
-                    var label=Text(canvas,$"    {era["decade"]}   ·   Era {tables["techs"][(string)tree["nodes"].First(n=>(int)n["decade"]==(int)era["decade"])["id"]]["tier"]}",14,true);
+                    int year=(int)era["decade"];
+                    string span=stripe<tree["eras"].Count()?$"{year}–{((int)tree["eras"][stripe]["decade"]-1)%100:00}":year+" onward";
+                    var label=Text(canvas,$"Era {tables["techs"][(string)tree["nodes"].First(n=>(int)n["decade"]==year)["id"]]["tier"]}   {span}",12,true);
                     label.style.position=Position.Absolute;
                     label.style.top=(int)era["y"];
                     eraLabels.Add(label);
-                    label.style.width=114;
+                    label.style.width=134;
                     label.style.paddingLeft=8;
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
                     label.style.backgroundColor=(Color)new Color32(28,34,32,255);
@@ -586,6 +589,7 @@ namespace Ledger.Player
                     bool match=(filter.index==0||filter.index==(known?3:open?1:2)) &&
                         (id+" "+Name(id)+" "+info["unlocks"]).IndexOf(search.value??"",StringComparison.OrdinalIgnoreCase)>=0;
                     var card=ButtonFor(canvas,"",()=>Select(id));
+                    card.name="technology-"+id;
                     cards[id]=(card,match);
                     var s=card.style;
                     s.position=Position.Absolute;
@@ -628,6 +632,7 @@ namespace Ledger.Player
                     var numbers=Type(words,$"{info["tier"]} {modifiers} {price}   {countText}",10,Gold);
                     numbers.pickingMode=PickingMode.Position;
                     numbers.tooltip=$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it. Click for your cost.";
+                    if(navigate!=null)numbers.RegisterCallback<PointerDownEvent>(evt=>evt.StopPropagation());
                     if(navigate!=null)numbers.RegisterCallback<ClickEvent>(evt=>{
                         evt.StopPropagation();
                         navigate("drawer",$"techcost:{nation}:{id}");
@@ -694,7 +699,12 @@ namespace Ledger.Player
                         if(inspecting)return;
                         if(!visible){DrawDetail();return;}
                         infoPanel.Clear();
-                        Section(infoPanel,Name(id));
+                        var heading=Box(infoPanel,true);
+                        CampaignScreen.Edge(heading,Border);
+                        heading.style.backgroundColor=(Color)new Color32(75,56,61,255);
+                        Medal(heading,tables,id,lane,36);
+                        Type(heading,Name(id),15,Cream,true).style.flexShrink=1;
+                        if(!known)Type(infoPanel,$"Cost · {(double)tech["cost"]:N0} Innovation",13,Gold);
                         foreach(var line in lines)Type(infoPanel,line,13,line==state?Gold:Cream);
                     }
                     card.RegisterCallback<PointerEnterEvent>(_=>Preview(true));
@@ -702,7 +712,11 @@ namespace Ledger.Player
                     card.RegisterCallback<FocusInEvent>(_=>Preview(true));
                     card.RegisterCallback<FocusOutEvent>(_=>Preview(false));
                 }
-                if(count==0) Text(canvas,"No matches in this branch.",15,true).style.backgroundColor=Ink;
+                if(count==0){
+                    canvas.Clear();
+                    Text(canvas,"No matches in this branch.",15,true).style.marginLeft=15;
+                    canvas.style.height=40;
+                }
                 focus=false;
                 list.scrollOffset=target.HasValue?new Vector2(0,Math.Max(0,target.Value-90)):offset;
                 DrawDetail();
@@ -718,6 +732,37 @@ namespace Ledger.Player
 
             filter.RegisterValueChangedCallback(_ => ResetList());
             Refresh();
+            if(Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")){
+                string route=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE");
+                if(route==null||!route.StartsWith("research-"))return;
+                // Drive the same controls as keyboard navigation. No campaign orders.
+                void Submit(Button button){
+                    using var ev=NavigationSubmitEvent.GetPooled();
+                    ev.target=button;
+                    button.SendEvent(ev);
+                }
+                if(route=="research-empty"){search.value="No matching technology";return;}
+                if(route=="research-transport"||route=="research-society"){
+                    Submit(lanes.Q<Button>(route=="research-transport"?"branch-T":"branch-S"));
+                    return;
+                }
+                var target=techs.FirstOrDefault(pair=>route switch {
+                    "research-known" or "research-hover"=>State(pair.Key)=="Known",
+                    "research-locked"=>State(pair.Key)=="Locked",
+                    "research-available"=>State(pair.Key)=="Available",
+                    "research-licence"=>State(pair.Key)=="Available"&&pair.Value["sellers"].Any(),
+                    _=>false
+                }).Key;
+                if(target==null)return;
+                string branch=(string)tables["techs"][target]["branch"];
+                if(lane!=branch)Submit(lanes.Q<Button>("branch-"+branch));
+                var card=list.Q<Button>("technology-"+target);
+                if(route=="research-hover")card.Focus();
+                else {
+                    Submit(card);
+                    if(route=="research-licence")detail.schedule.Execute(()=>detail.ScrollTo(queueRow));
+                }
+            }
         }
     }
 }
