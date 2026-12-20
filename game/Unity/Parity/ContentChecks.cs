@@ -13,6 +13,9 @@ internal static class ContentChecks
             string id = (string)map["id"];
             var campaign = new CampaignSetup(dir, (JObject)map);
             var tables = campaign.Tables;
+            string player = (string)campaign.Nations[0]["id"];
+            var opening = SaveEnvelope.NewGame(dir, campaign, player, "Port_42", "hard", true);
+            File.WriteAllText(Path.Combine(dir, id + ".newgame"), opening.Serialize());
             var checks = new JArray();
             foreach (var nation in campaign.Nations)
             {

@@ -16,9 +16,52 @@ namespace Ledger.Simulation
         public JArray Inbox => (JArray)root["inbox"];
         public string TablesHash => (string)root["tablesHash"];
 
-        public SaveEnvelope(string text)
+        public SaveEnvelope(string text) : this(GameTables.ReadJson(text)) { }
+
+        public static SaveEnvelope NewGame(string directory, CampaignSetup setup, string nation,
+            string seed, string difficulty, bool network)
         {
-            root = GameTables.ReadJson(text);
+            var command = setup.Command(difficulty, nation);
+            string prefix = Path.Combine(directory, setup.Map);
+            using var file = File.OpenRead(prefix + ".opening.gz");
+            using var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
+            using var reader = new StreamReader(gzip);
+            var data = GameTables.ReadJson(reader.ReadToEnd());
+            if ((string)data["tablesHash"] != setup.Tables.Hash || (int)data["week"] != 0)
+                throw new InvalidDataException("Opening does not match the selected map");
+            var draws = GameTables.ReadJson(File.ReadAllText(prefix + ".draws.json"));
+            seed = CampaignSetup.CleanSeed(seed);
+            data["seed"] = seed;
+            data["rng"] = new JObject { ["seed"] = seed, ["streams"] = new JObject() };
+            data["nation"] = nation;
+            var save = new SaveEnvelope(data);
+            int Draw(RandomStreams.Stream stream, JToken bounds)
+            {
+                int lo = (int)bounds[0];
+                return lo + stream.Int((int)bounds[1] - lo + 1);
+            }
+            var finance = save.Random["finance"];
+            var plan = save.State["continent"]["bullion"]["plan"];
+            foreach (var key in new[] { "rushStart", "islesStart", "newFields", "oldRealmsGold" })
+                plan[key] = Draw(finance, draws["bullion"][key]);
+            var population = save.Random["population"];
+            foreach (var region in draws["hungry"])
+            {
+                int from = Draw(population, region["from"]);
+                save.State["pop"]["hungry"][(string)region["id"]] = new JObject
+                {
+                    ["from"] = from, ["to"] = from + Draw(population, region["len"])
+                };
+            }
+            if (setup.Map == "earth1836" && network) save.State["trade"]["network"] = true;
+            command["seq"] = 0;
+            save.Inbox.Add(command);
+            return save;
+        }
+
+        SaveEnvelope(JObject data)
+        {
+            root = data;
             if ((string)root["format"] != "lon-save" || root["saveVersion"]?.Type != JTokenType.Integer ||
                 (int)root["saveVersion"] != 1) throw new InvalidDataException("Unsupported save format");
             if (root["gameVersion"]?.Type != JTokenType.String ||
@@ -55,7 +98,10 @@ namespace Ledger.Simulation
             var d = new GameDate((int)State["week"], (int?)State["startYear"] ?? 1836);
             root["date"] = JObject.FromObject(new { week = d.Week, year = d.Year, month = d.Month,
                 weekOfYear = d.WeekOfYear, weekOfMonth = d.WeekOfMonth, monthEnd = d.MonthEnd });
-            return root.ToString(Formatting.None);
+            using var buffer = new StringWriter(System.Globalization.CultureInfo.InvariantCulture);
+            using var writer = new SaveWriter(buffer);
+            root.WriteTo(writer);
+            return buffer.ToString();
         }
     }
 }

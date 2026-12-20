@@ -19,6 +19,7 @@ namespace Ledger.Player
         string directory;
         string nation;
         string seed = "1";
+        bool network;
         int level = 1;
         int map;
 
@@ -28,7 +29,7 @@ namespace Ledger.Player
             page = GetComponent<UIDocument>().rootVisualElement;
             page.style.flexGrow = 1;
             page.style.backgroundColor = (Color)new Color32(17, 30, 39, 255);
-            page.style.color = (Color)new Color32(236, 227, 202, 255);
+            page.style.color = (Color)new Color32(22, 35, 46, 255);
             page.style.alignItems = Align.Center;
             try
             {
@@ -52,7 +53,7 @@ namespace Ledger.Player
             label.style.fontSize = size;
             label.style.marginTop = 7;
             label.style.marginBottom = 5;
-            if (gold) label.style.color = (Color)new Color32(229, 190, 121, 255);
+            label.style.color = (Color)(gold ? new Color32(229, 190, 121, 255) : new Color32(236, 227, 202, 255));
             parent.Add(label);
             return label;
         }
@@ -106,8 +107,19 @@ namespace Ledger.Player
                 selected, i => { nation = (string)setup.Nations[i]["id"]; Describe(info); });
             scroll.Add(info);
             Describe(info);
+            if (setup.Map == "earth1836")
+            {
+                var toggle = new Toggle("Living trade network (experimental)") { value = network };
+                toggle.style.color = (Color)new Color32(236, 227, 202, 255);
+                toggle.style.marginTop = 12;
+                toggle.style.fontSize = 16;
+                toggle.RegisterValueChangedCallback(e => network = e.newValue);
+                scroll.Add(toggle);
+                Text(scroll, "Merchants relay nearby offers and share freight orders. Missing a supplier can prolong a local shortage.", 15);
+            }
             var difficulties = (JArray)labels["difficulties"];
             var help = new Label();
+            help.style.color = (Color)new Color32(236, 227, 202, 255);
             help.style.whiteSpace = WhiteSpace.Normal;
             help.style.fontSize = 16;
             void Difficulty(int i)
@@ -127,11 +139,38 @@ namespace Ledger.Player
             input.RegisterValueChangedCallback(e => seed = CampaignSetup.CleanSeed(e.newValue));
             input.RegisterCallback<FocusOutEvent>(_ => input.SetValueWithoutNotify(seed));
             scroll.Add(input);
-            var start = new Button(() => ShowStates(scroll)) { text = "View starting states" };
+            var start = new Button(() => Begin(scroll)) { text = "Start in 1836" };
+            start.style.backgroundColor = (Color)new Color32(229, 190, 121, 255);
             start.style.height = 42;
             start.style.fontSize = 18;
             start.style.marginTop = 20;
             scroll.Add(start);
+            if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
+                StartCoroutine(CaptureSetup());
+        }
+
+        System.Collections.IEnumerator CaptureSetup()
+        {
+            // Render directly to a texture so minimized CI players also paint.
+            var panel = GetComponent<UIDocument>().panelSettings;
+            var target = new RenderTexture(1440, 900, 24, RenderTextureFormat.ARGB32);
+            target.Create();
+            panel.targetTexture = target;
+            yield return new WaitForSecondsRealtime(3);
+            yield return new WaitForEndOfFrame();
+            var texture = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            var previous = RenderTexture.active;
+            RenderTexture.active = target;
+            texture.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            texture.Apply();
+            RenderTexture.active = previous;
+            panel.targetTexture = null;
+            target.Release();
+            Destroy(target);
+            File.WriteAllBytes(Path.Combine(Application.temporaryCachePath, "LedgerSetup.png"), texture.EncodeToPNG());
+            Destroy(texture);
+            Debug.Log("Layout check saved to " + Application.temporaryCachePath);
+            Begin(page.Q<ScrollView>());
         }
 
         void Describe(VisualElement info)
@@ -159,11 +198,53 @@ namespace Ledger.Player
             if (type?["lawLean"] != null) Text(info, "Law preferences · " + type["lawLean"], 16);
         }
 
-        void ShowStates(ScrollView scroll)
+        async void Begin(ScrollView scroll)
+        {
+            scroll.Clear();
+            Text(scroll, "Preparing the 1836 campaign…", 23, true);
+            var difficulty = (string)labels["difficulties"][level]["id"];
+            try
+            {
+                var save = await Task.Run(() => SaveEnvelope.NewGame(directory, setup, nation, seed, difficulty, network));
+                if (this == null) return;
+                ShowStates(scroll, save);
+            }
+            catch (Exception error)
+            {
+                if (this == null) return;
+                scroll.Add(new Button(Draw) { text = "Back to setup" });
+                ShowError(error);
+            }
+        }
+
+        void ShowStates(ScrollView scroll, SaveEnvelope save)
         {
             scroll.Clear();
             scroll.Add(new Button(Draw) { text = "Back to setup" });
             Text(scroll, (string)setup.Tables["nations"][nation]["name"], 32, true);
+            Text(scroll, $"{labels["difficulties"][level]["name"]} · Seed {seed}" + (setup.Map == "earth1836" && network ? " · Living trade network" : ""));
+            var result = Text(scroll, "");
+            result.style.whiteSpace = WhiteSpace.Normal;
+            var export = new Button { text = "Export opening save" };
+            export.clicked += async () =>
+            {
+                export.SetEnabled(false);
+                try
+                {
+                    string path = Path.Combine(Application.persistentDataPath, "Opening-" + Guid.NewGuid().ToString("N") + ".json");
+                    await Task.Run(() => File.WriteAllText(path, save.Serialize()));
+                    result.text = "Saved to " + path;
+                }
+                catch (Exception error) { result.text = error.Message; }
+                finally { export.SetEnabled(true); }
+            };
+            scroll.Add(export);
+            result.BringToFront();
+            if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
+            {
+                File.WriteAllText(Path.Combine(Application.temporaryCachePath, "LedgerOpening.json"), save.Serialize());
+                Application.Quit();
+            }
             foreach (var s in setup.States(nation))
                 Text(scroll, $"{s["name"]} · {s["terrain"]} · {s["pop"]} thousand people");
         }

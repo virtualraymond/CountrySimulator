@@ -1,3 +1,9 @@
+import { createSim } from '../../core/tick.js';
+import { BULLION } from '../../core/finance/currency.js';
+import { meta } from '../../core/pop/state.js';
+import { makeEnvelope } from '../../saves/envelope.js';
+import { GAME_VERSION } from '../../worker/host.js';
+import { gzipSync } from 'node:zlib';
 // Build the player content from the same ordered, migrated rows the browser uses.
 import { mkdir, writeFile, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -19,6 +25,18 @@ for (const {id, name, tables, map} of MAPS) {
   const body = canonicalJson(raw);
   if (hashText(body) !== loaded.hash) throw Error('Table hash mismatch for ' + id);
   await writeFile(join(target, id + '.json'), body);
+  // The assembled week-zero world is static content except for the seeded
+  // calendar draws. Recreate those and stream positions in the player.
+  const sim = createSim({ tables: loaded.tables, tablesHash: loaded.hash, seed: '1' });
+  const opening = makeEnvelope(sim, {gameVersion: GAME_VERSION});
+  const draws = {
+    bullion: {rushStart: BULLION.RUSH_WINDOW, islesStart: BULLION.ISLES_WINDOW,
+      newFields: BULLION.NEW_FIELDS_WINDOW, oldRealmsGold: BULLION.OLD_REALMS_GOLD_WINDOW},
+    hungry: meta(loaded.tables).regions.filter(r => r.prof?.push?.kind === 'hungry')
+      .map(r => ({id: r.id, from: r.prof.push.from, len: r.prof.push.len})),
+  };
+  await writeFile(join(target, id + '.opening.gz'), gzipSync(JSON.stringify(opening), {level: 1}));
+  await writeFile(join(target, id + '.draws.json'), JSON.stringify(draws));
   catalog.push({id, name, hash: loaded.hash});
   console.log(id, loaded.hash, loaded.tables.nations.rows.length, loaded.tables.states.rows.length);
 }

@@ -49,7 +49,7 @@ namespace Ledger.Simulation
 
         internal static JObject ReadJson(string text)
         {
-            using var reader = new JsonTextReader(new StringReader(text)) { DateParseHandling = DateParseHandling.None };
+            using var reader = new SaveReader(text);
             var root = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
             if (reader.Read()) throw new InvalidDataException("Unexpected trailing content");
             return root;

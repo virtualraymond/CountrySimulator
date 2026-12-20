@@ -1,3 +1,7 @@
+import { createSim } from '../../core/tick.js';
+import { makeEnvelope } from '../../saves/envelope.js';
+import { GAME_VERSION } from '../../worker/host.js';
+import { isDeepStrictEqual } from 'node:util';
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { deepStrictEqual } from 'node:assert';
@@ -21,7 +25,7 @@ import { DIFFS, playable, setupCommand } from '../../ui/screens/setup.js';
 import { loadTables } from '../../data/load.js';
 
 for (const map of MAPS) {
-  const { tables: t } = await loadTables([map.tables, map.map].map(p => new URL('../../' + p, import.meta.url)));
+  const { tables: t, hash } = await loadTables([map.tables, map.map].map(p => new URL('../../' + p, import.meta.url)));
   const expected = playable(t.nations.rows).map(r => {
     const nation = r.id;
     const states = t.states.rows.filter(s => s.nation === nation || s.owner === nation ||
@@ -38,5 +42,19 @@ for (const map of MAPS) {
     return { nation, states, commands: DIFFS.map(d => setupCommand(d.id, nation)), industries };
   });
   deepStrictEqual(JSON.parse(await readFile(join(dir, map.id + '.setup'), 'utf8')), expected);
-  console.log(map.id, expected.length, 'playable nations matched');
+  const nation = expected[0].nation;
+  const sim = createSim({tables:t, tablesHash:hash, seed:'Port_42', network:map.id === 'earth1836'});
+  sim.inbox.push({...setupCommand('hard', nation), seq:0});
+  const reference = JSON.parse(JSON.stringify(makeEnvelope(sim, {nation, gameVersion:GAME_VERSION})));
+  const campaign = parseSave(await readFile(join(dir, map.id + '.newgame'), 'utf8'));
+  checkEnvelope(campaign);
+  function compare(a, b, path) {
+    if (isDeepStrictEqual(a,b)) return;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object')
+      throw Error(path + ' differs ' + String(a).slice(0,40) + ' vs ' + String(b).slice(0,40));
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) compare(a[key], b[key], path + '.' + key);
+    throw Error(path + ' shape differs');
+  }
+  compare(reference, campaign, map.id);
+  console.log(map.id, expected.length, 'playable nations and full opening matched');
 }
