@@ -17,7 +17,24 @@ if (new URL(import.meta.url).searchParams.has('offers')) {
     self.postMessage(values, [values.buffer]);
   };
 } else {
+  // Speed (no game number changes): a worker's nested setTimeout(fn, 0) waits about 4 ms, which at top speed is 7 waits
+  // a week. A zero delay goes through a MessageChannel instead (about 0.003 ms). It is still one task per day, so
+  // messages from the page (pause, orders, saves) are handled between days as before. Handles: timers > 0, hops < 0.
+  const hops = new Map(), channel = new MessageChannel();
+  let hopId = 0;
+  channel.port1.onmessage = ({ data }) => {
+    const fn = hops.get(data);
+    if (fn) { hops.delete(data); fn(); }
+  };
+  const schedule = (fn, ms) => {
+    if (ms > 0) return setTimeout(fn, ms);
+    hops.set(--hopId, fn);
+    channel.port2.postMessage(hopId);
+    return hopId;
+  };
+  const cancel = (h) => { if (h < 0) hops.delete(h); else clearTimeout(h); };
   const host = createHost({
+    schedule, cancel,
     post: (msg, transfer) => self.postMessage(msg, transfer || []),
     warmWeeks: WARM_WEEKS, warmGames: WARM_GAMES,
     offerWorker: () => new Worker(new URL('./worker.js?offers', import.meta.url), { type: 'module' }),

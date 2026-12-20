@@ -54,6 +54,11 @@ export const finiteNumbers = {
       if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
       for (const [key, arr] of Object.entries(value)) {
         if (!(arr instanceof Float64Array || arr instanceof Float32Array)) continue;
+        // (speed, the same breaks: x * 0 is 0 for a finite x and NaN otherwise, so a sum of 0 says every cell is finite
+        // and the cell-by-cell search below only runs for an array that holds a bad one)
+        let bad = 0;
+        for (let i = 0; i < arr.length; i++) bad += arr[i] * 0;
+        if (bad === 0) continue;
         for (let i = 0; i < arr.length; i++) {
           if (Number.isFinite(arr[i])) continue;
           let where = `[${i}]`;
