@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { decodeValue } from '../../saves/codec.js';
+import { decodeValue, encodeValue } from '../../saves/codec.js';
 import { dispatch } from '../../core/trade/traders.js';
 import { legGraph, goodFreight } from '../../core/trade/legs.js';
 import '../../core/stages/politics.js';
@@ -12,18 +12,20 @@ import '../../core/stages/politics.js';
 const cwd = import.meta.dirname;
 const dir = resolve(process.argv[2] ?? resolve(cwd, '../Assets/StreamingAssets/Ledger'));
 const read = name => readFileSync(resolve(dir, name));
-const { dispatchInputs, applyDispatch } = await import(pathToFileURL(resolve(dir,'Runtime/views/dispatch.mjs')));
+const native = process.argv.includes('--native');
+const { dispatchInputs, applyDispatch } = native ? {} : await import(pathToFileURL(resolve(dir,'Runtime/views/dispatch.mjs')));
 execFileSync('dotnet', ['build','-c','Release','--nologo','-p:NuGetAudit=false'], { cwd, stdio: 'inherit' });
 for (const { id } of JSON.parse(read('catalog.json'))) {
   const tables = JSON.parse(read(id + '.runtime.json'));
   for (const t of Object.values(tables)) t.index = new Map(t.rows.map((r,i) => [r.id,i]));
   const w = decodeValue(JSON.parse(gunzipSync(read(id + '.opening.gz'))).state);
+  if (process.argv.includes('--liquid')) w.banks.gold.fill(1e12);
   const graph = legGraph(tables), { bulk } = goodFreight(tables);
   const goods = Array.from(bulk.keys()).filter(i => bulk[i] > 0);
   const owner = w.states.nation, G = w.dims.nGoods;
   const cases = [], opening = w.trade.routes;
   function compare(routes) {
-    const packet = dispatchInputs({world:{...w,trade:{...w.trade,routes}},tables});
+    const packet = native ? {routes:encodeValue(routes),gold:encodeValue(w.banks.gold)} : dispatchInputs({world:{...w,trade:{...w.trade,routes}},tables});
     cases.push({routes,packet:JSON.stringify(packet)});
   }
   compare(opening);
@@ -62,8 +64,8 @@ for (const { id } of JSON.parse(read('catalog.json'))) {
     add(-1,0,o.side.findIndex(x=>x!==-1)%G,path);
   }
   compare(routes);
-  const result=execFileSync('dotnet',['bin/Release/net8.0/DispatchChecks.dll',dir,id],
-    {cwd,input:cases.map(c=>c.packet).join('\n'),encoding:'utf8',maxBuffer:64*1024*1024});
+  const result=execFileSync('dotnet',['bin/Release/net8.0/DispatchChecks.dll',dir,id,...(native ? ['--native'] : [])],
+    {cwd,input:cases.map(c=>c.packet).join('\n'),encoding:'utf8',maxBuffer:512*1024*1024});
   const results=result.trim().split('\n').map(x=>JSON.parse(x));
   assert.equal(results.length,cases.length);
   let lots=0, reasons=0;
@@ -76,7 +78,12 @@ for (const { id } of JSON.parse(read('catalog.json'))) {
     }
     const a=fixture(), b=fixture();
     dispatch(a);
-    applyDispatch(b,results[k]);
+    if (native) {
+      const {spent, log, ...state} = decodeValue(results[k]);
+      b.scratch.tradeSpent.set(spent);
+      b.log = log;
+      Object.assign(b.world,state);
+    } else applyDispatch(b,results[k]);
     assert.deepEqual(b.scratch,a.scratch);
     assert.deepEqual(b.log,a.log);
     for (const field of ['stocks','flows','fin','banks','legs','nations','continent','diplo','fiscal'])

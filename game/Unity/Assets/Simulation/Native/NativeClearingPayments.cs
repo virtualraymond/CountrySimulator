@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using Ledger.Simulation.Markets;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeClearing
+    {
+        // The book is denominated in the selling state's currency. Each foreign
+        // buyer converts the individual seller's share, including the exchange fee.
+        public static void SettleBook(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, double price)
+        {
+            double sold = 0, bought = 0;
+            foreach (var a in book.Sellers) sold += a.Got;
+            foreach (var b in book.Buyers) bought += b.Got;
+            if (!(sold > 0 && bought > 0)) return;
+            const double net = 1 - .005;
+            int s = book.State, g = book.Item, n = w.Column<int>(w.State["states"]["nation"])[s];
+            var c = Get(w, scratch);
+            foreach (var b in book.Buyers)
+            {
+                if (!(b.Got > 0)) continue;
+                double cost = b.Got * price;
+                if (b.Type == Holder.Site) Fund(w, reasons, scratch, b.Id, cost);
+                int buyer = NativeTrade.HolderNation(w, (int)b.Type, b.Id);
+                foreach (var a in book.Sellers)
+                {
+                    if (!(a.Got > 0)) continue;
+                    double part = cost * (a.Got / sold);
+                    int seller = NativeTrade.HolderNation(w, (int)a.Type, a.Id);
+                    if (buyer != seller && buyer != n) part = NativeTrade.Convert(w, part, n, buyer) / net;
+                    if (buyer == seller) NativeMoney.Pay(w, (int)b.Type, b.Id, (int)a.Type, a.Id, part);
+                    else NativeTrade.PayAcross(w, reasons, scratch, (int)b.Type, b.Id, (int)a.Type, a.Id, part);
+                }
+                if (buyer != n) cost /= net;
+                switch (b.Type)
+                {
+                    case Holder.Building:
+                        NativePosting.NoteBuy(w, reasons, scratch, b.Id, b.Tag, b.Quantity, b.Got, cost);
+                        break;
+                    case Holder.Households:
+                        NativeHouseholds.NoteBuy(w, reasons, scratch, b.Id, g, b.Quantity, b.Got, cost);
+                        break;
+                    case Holder.Trader when book.IsService:
+                        NativeTraders.NoteBuy(w, reasons, scratch, b.Id, b.Tag, b.Quantity, b.Got, cost, true, s);
+                        break;
+                    case Holder.Site:
+                        var site = (JObject)w.State["sites"][b.Id];
+                        if (cost > 0)
+                        {
+                            Add(site, "paid", cost);
+                            Add(site, "payWk", cost);
+                            if (!book.IsService)
+                            {
+                                site["payWkG"] ??= new JObject();
+                                Add(site["payWkG"], c.Goods.Id[g], cost);
+                            }
+                        }
+                        if (book.IsService) NativeServices.NoteSiteService(w, reasons, scratch, b.Id, b.Got);
+                        break;
+                }
+            }
+            foreach (var a in book.Sellers)
+                if (a.Got > 0 && a.Type == Holder.Building)
+                    NativePosting.NoteSale(w, reasons, scratch, a.Id, g, book.IsService, a.Got, a.Got * (bought / sold) * price);
+            if (book.IsService) return;
+            foreach (var a in book.Sellers)
+            {
+                if (!(a.Got > 0)) continue;
+                switch (a.Type)
+                {
+                    case Holder.Building: c.Stocks.TakeHeld((JObject)w.State["buildings"][a.Id], g, a.Got); break;
+                    case Holder.Trader: NativeTraders.TakeHeld(w, a.Id, s, g, a.Got); break;
+                    case Holder.Treasury: c.Stocks.TakeStore(s, g, a.Got); break;
+                    default: throw new InvalidOperationException("Seller holds no stock");
+                }
+            }
+            int cell = s * c.Goods.Id.Length + g;
+            double scale = sold / bought;
+            foreach (var b in book.Buyers)
+            {
+                if (!(b.Got > 0)) continue;
+                double units = b.Got * scale;
+                if (b.Type == Holder.Treasury) c.Stocks.AddStore(s, g, units);
+                else if (b.Type == Holder.Trader)
+                {
+                    double cost = units * price / (NativeTrade.HolderNation(w, (int)b.Type, b.Id) == n ? 1 : net);
+                    NativeTraders.NoteBuy(w, reasons, scratch, b.Id, b.Tag, b.Quantity, units, cost, false, s);
+                }
+                else if (b.Type == Holder.Building && b.Tag >= 0)
+                    c.Stocks.AddIn((JObject)w.State["buildings"][b.Id], g, units);
+                else
+                {
+                    w.Column<double>(w.State["flows"]["used"])[cell] += units;
+                    if (b.Type != Holder.Site) continue;
+                    var site = w.State["sites"][b.Id];
+                    string id = c.Goods.Id[g];
+                    if (site["got"][id] == null) continue;
+                    Add(site["got"], id, units);
+                    Add(site["gotWeek"], id, units);
+                }
+            }
+        }
+
+        static void Add(JToken row, string key, double value) => row[key] = ((double?)row[key] ?? 0) + value;
+
+        static bool Flag(NativeWorld w, string field, int n) =>
+            w.State["fiscal"]?[field] is JObject col && w.Column<byte>(col)[n] != 0;
+
+        static bool StateFunded(NativeWorld w, JToken site)
+        {
+            if ((bool?)site["done"] == true || (bool?)site["abandoned"] == true ||
+                site["retool"] is JObject || (bool?)site["retool"] == true || (bool?)site["foreclosed"] == true ||
+                (int?)site["ownerType"] != (int)Holder.Treasury || (string)site["purpose"] != "state") return false;
+            int n = (int)site["owner"];
+            if (w.State["fiscal"]?["worksPaused"] is JObject pause && w.Column<byte>(pause)[n] == 1) return false;
+            return !Flag(w, "worksAutoPause", n) || w.Column<double>(w.State["nations"]["treasury"])[n] > 0;
+        }
+
+        static void PostSites(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, MarketState grid, int cell)
+        {
+            if (!(w.State["sites"] is JArray sites) || sites.Count == 0) return;
+            double price = Math.Max(grid.Price[cell], grid.Expected[cell]);
+            if (!(price > 0)) return;
+            var c = Get(w, scratch);
+            string id = c.Goods.Id[book.Item];
+            if (w.State["scratchSectorBid"]?["bid"] is JObject marker)
+            {
+                int nation = w.Column<int>(w.State["states"]["nation"])[book.State];
+                if (nation >= 0) price = Math.Max(price, w.Column<double>(marker)[nation * c.Goods.Id.Length + book.Item]);
+            }
+            var reserved = new Dictionary<int, double>();
+            for (int i = 0; i < sites.Count; i++)
+            {
+                var site = sites[i];
+                if ((int)site["state"] != book.State || (bool?)site["done"] == true || (bool?)site["abandoned"] == true) continue;
+                double q = (double?)site["want"]?[id] ?? 0;
+                if (!(q > 1e-9)) continue;
+                double bid = price * ((bool?)site["priority"] == true ? 1.2 : 1);
+                double cash = (double)site["cash"];
+                bool gov = StateFunded(w, site);
+                if (!gov) q = Math.Min(q, Math.Max(0, cash + (double)site["credit"]) / bid);
+                else
+                {
+                    int n = (int)site["owner"];
+                    if (Flag(w, "worksAutoPause", n))
+                    {
+                        reserved.TryGetValue(n, out double used);
+                        q = Math.Min(q, (cash + Math.Max(0, w.Column<double>(w.State["nations"]["treasury"])[n] - used)) / bid);
+                        reserved[n] = used + Math.Max(0, q * bid - cash);
+                    }
+                }
+                if (!(q > 1e-9)) continue;
+                if (!gov && q * bid > cash) NativeFinance.Draw(w, reasons, scratch, i, q * bid - cash);
+                if (!gov) q = Math.Min(q, Math.Max(0, (double)site["cash"]) / bid);
+                book.AddBuy(Holder.Site, i, q, bid, BuyerClass.Site);
+            }
+        }
+
+        static void Fund(NativeWorld w, JArray reasons, JObject scratch, int i, double cost)
+        {
+            var site = w.State["sites"][i];
+            double amount = cost - (double)site["cash"];
+            if (!(amount > 1e-9) || !StateFunded(w, site)) return;
+            int n = (int)site["owner"], state = (int)site["state"];
+            var cash = w.Column<double>(w.State["nations"]["treasury"]);
+            var f = w.State["fiscal"];
+            bool auto = Flag(w, "worksAutoPause", n);
+            if (auto) amount = Math.Min(amount, Math.Max(0, cash[n]));
+            if (amount > 1e-9)
+            {
+                NativeMoney.Pay(w, (int)Holder.Treasury, n, (int)Holder.Site, i, amount);
+                var flows = w.State["flows"];
+                int line = n * 18 + 6;
+                w.Column<double>(f["statePaid"])[n] += amount;
+                w.Column<double>(flows["spendWeek"])[line] += amount;
+                flows["spendState"] ??= w.AddColumn(new double[(int)w.State["dims"]["nStates"]]);
+                w.Column<double>(flows["spendState"])[state] += amount;
+                w.Column<double>(f["spendTotal"])[line] += amount;
+                foreach (string key in new[] { "spendMonth", "lineMonth", "siteMonth" })
+                {
+                    f[key] ??= w.AddColumn(new double[cash.Length]);
+                    w.Column<double>(f[key])[n] += amount;
+                }
+            }
+            var paused = w.Column<byte>(f["worksPaused"]);
+            if (!auto || cash[n] > 0) paused[n] = 0;
+            else if (paused[n] != 2)
+            {
+                paused[n] = 2;
+                reasons.Add(JObject.FromObject(new { week = (int)w.State["week"], kind = "budget",
+                    actor = new { type = "nation", id = (string)w.Data["nations"]["rows"][n]["id"] },
+                    act = "works_autopause", amount = cash[n] }));
+            }
+        }
+    }
+}
