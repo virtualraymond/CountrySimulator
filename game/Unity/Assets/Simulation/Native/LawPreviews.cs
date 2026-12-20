@@ -11,7 +11,13 @@ namespace Ledger.Simulation
         sealed partial class Projection
         {
             static string Count(double value) => Math.Floor(value+.5).ToString(CultureInfo.InvariantCulture);
-            static string One(double value) => value.ToString("F1",CultureInfo.InvariantCulture);
+            // JavaScript rounds exact halfway cases away from zero. For a
+            // single decimal place only .25 and .75 are binary-exact ties.
+            static string One(double value)
+            {
+                if(value%1==.25||value%1==.75)value=Math.Round(value,1,MidpointRounding.AwayFromZero);
+                return value.ToString("F1",CultureInfo.InvariantCulture);
+            }
             static bool Flag(JToken token) => token?.Type!=JTokenType.Null && ((bool?)token??false);
             static JObject Line(string icon,string tone,string text,string unit=null) =>
                 new JObject { ["icon"]=icon,["tone"]=tone,["text"]=text,["unit"]=unit };

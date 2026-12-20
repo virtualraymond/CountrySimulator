@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 using static Ledger.Simulation.NativePolitics;
 
@@ -129,6 +130,8 @@ namespace Ledger.Simulation
                     .Select(s=>new {s.id,s.stance,s.voice});
                 var odds=active?null:Odds(w,n,lg,k);
                 var result=new JObject { ["id"]=row["id"],["name"]=row["name"],["active"]=active,["running"]=running,
+                    ["stances"]=row["stances"]??new JObject(),["votes"]=votes==null?null:new JArray(votes),
+                    ["needsTech"]=!NativePolitics.LawOpen(w,n,(string)row["id"])||lg==20&&k==3&&At(nat["press"],n)<2,
                     ["effects"]=effects["effects"],["effectCount"]=effects["effectCount"],["sides"]=JArray.FromObject(sides),
                     ["blocked"]=active||running?new JArray():Blockers(lg,k,row),
                     ["forecast"]=active||running?null:Forecast(odds) };
@@ -168,7 +171,7 @@ namespace Ledger.Simulation
                     ["name"]=lg.Type==JTokenType.Integer?(string)Row((int)lg,k)["name"]:((string)lg).Substring(4)+" tax",
                     ["forecast"]=Forecast(odds),["opponents"]=opponents,["canCancel"]=foreign!="cancel",
                     ["phase"]=c["phase"]??0,["phases"]=rule["PHASES"],["setbacks"]=c["setbacks"]??0,
-                    ["limit"]=rule["SETBACKS"],["checks"]=c["checks"]??0,["next"]=c["next"]??odds["interval"],
+                    ["limit"]=rule["SETBACKS"],["checks"]=c["checks"]??0,["next"]=c["next"]?.Type==JTokenType.Integer?c["next"]:odds["interval"],
                     ["spent"]=c["spent"]??0,["stalled"]=(bool?)c["stalled"]??false,["cooldown"]=rule["COOLDOWN"],
                     ["needsMovement"]=(bool?)c["imposed"]!=true&&MovementRequired(w,n,lg,k),
                     ["modifiers"]=c["mods"]??new JArray(),["conceded"]=c["conceded"].HasValues,
@@ -179,6 +182,42 @@ namespace Ledger.Simulation
                 };
                 if(c["last"]!=null)output["last"]=c["last"];
                 return output;
+            }
+
+            void Government(JObject government,JToken allegiance)
+            {
+                var groups=(JArray)government["groups"];
+                for(int g=0;g<groups.Count;g++)
+                {
+                    var group=groups[g];
+                    int k=n*GroupKeys.Length+g;
+                    int mask=SocietyViews.BlocMask(w,n,g);
+                    group["bloc"]=mask;
+                    if(p["rank"]!=null)group["rank"]=At(p["rank"],k);
+                    group["moodCode"]=At(p["mood"],k);
+                    var row=tables.Find("interest_groups",(string)group["id"]);
+                    if(row?["story"]!=null)group["story"]=row["story"];
+                    group["blocked"]=(mask&~(int)At(p["cabinet"],n)&(int)At(p["insurrection"],n))!=0;
+                    if(p["momentum"]!=null)group["momentum"]=At(p["momentum"],k);
+                    if(allegiance is not JObject||allegiance["professions"] is not JArray professions)continue;
+                    var members=new List<JObject>();
+                    foreach(var prof in professions)
+                    {
+                        string id=(string)prof["id"];
+                        int i=tables["professions"].IndexOf(id);
+                        double lean=At(p["lean"],(n*tables["professions"].Count+i)*GroupKeys.Length+g,(double?)row?["leanings"]?[id]??0);
+                        if(lean>.05)members.Add(new JObject { ["id"]=id,["name"]=prof["name"],["lean"]=lean,["people"]=(double)prof["people"]*lean/100 });
+                    }
+                    group["members"]=new JArray(members.OrderByDescending(x=>(double)x["people"]).ThenByDescending(x=>(double)x["lean"]));
+                }
+                foreach(var option in new[]{government["current"]}.Concat(government["options"]))
+                {
+                    var full=SocietyViews.LegitimacyBreakdown(w,n,(int)option["mask"]);
+                    var detail=new JObject();
+                    foreach(string key in new[]{"level","total","head","power","votes","allowed","bonus","gain","next","conflicts","entities"})
+                        if(full[key]!=null)detail[key]=full[key];
+                    option["detail"]=detail;
+                }
             }
 
             public JObject Build()
@@ -200,8 +239,10 @@ namespace Ledger.Simulation
                     return view["society"];
                 }
                 var government=Society("interests");
+                var allegiance=Society("radicals");
+                if(government is JObject gov)Government(gov,allegiance);
                 var output=new JObject { ["cost"]=cost,["groups"]=groups,["columns"]=ui["columns"],
-                    ["seats"]=Seats(government["groups"]),["government"]=government,["allegiance"]=Society("radicals"),
+                    ["seats"]=government is JObject?Seats(government["groups"]):new JArray(),["government"]=government,["allegiance"]=allegiance,
                     ["services"]=LawDetails.Services(w,n),["movements"]=LawDetails.Movements(w,n),
                     ["franchise"]=Current(13),["levels"]=ui["levels"] };
                 foreach(string key in new[]{"legitimacy","headGroup","governance","campaigning","confidence"})
