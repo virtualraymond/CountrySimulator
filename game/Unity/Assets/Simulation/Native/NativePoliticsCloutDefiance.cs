@@ -35,11 +35,11 @@ namespace Ledger.Simulation
                     foreach(var b in state["buildings"])
                     {
                         int s=Scalar.Integer(b["state"]);string id=Scalar.Text(b["type"]);
-                        if(Country(s)!=n||!(Scalar.OptionalReal((b["acct"] as JObject)?["made"])>0))continue;
+                        if(Country(s)!=n||!(WeeklyAccount.Optional(b["acct"],"made")>0))continue;
                         int? index=Scalar.OptionalInteger(data["buildings"]["index"][id]);if(index==null)continue;
                         string output=Scalar.Text(data["buildings"]["rows"][index.Value]["output"]);
                         int? good=output==null?null:Scalar.OptionalInteger(data["goods"]["index"][output]);if(good==null)continue;
-                        values.Add(s);values.Add(Scalar.OptionalInteger(data["classMap"][id])??3);values.Add(b["acct"]["made"]);
+                        values.Add(s);values.Add(Scalar.OptionalInteger(data["classMap"][id])??3);values.Add(WeeklyAccount.Read(b["acct"],"made"));
                         values.Add(At(state["markets"]["price"],s*K+good.Value));
                     }
                     packet["output"]=Pack(values);

@@ -308,7 +308,7 @@ namespace Ledger.Simulation
                 int index = Method(Scalar.Text(bd["method"]));
                 if (index < 0 || !(tables["methods"][index]["needs"] is JArray needs)) continue;
                 var ids = new JArray(needs.Select(id=>tables["techs"].IndexOf(Scalar.Text(id))).Where(t=>t>=0));
-                if (ids.Count > 0) buildings.Add(new JArray(b,owners[Scalar.Integer(bd["state"])],bd["acct"]["revenue"],bd["cash"],ids));
+                if (ids.Count > 0) buildings.Add(new JArray(b,owners[Scalar.Integer(bd["state"])],WeeklyAccount.Read(bd["acct"],"revenue"),bd["cash"],ids));
             }
             var royalties = Licences.Royalties(new JObject { ["weeks"]=date.Month%3==2 ? 5 : 4,
                 ["week"]=Week, ["licences"]=licences, ["buildings"]=buildings });

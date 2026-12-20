@@ -102,7 +102,7 @@ namespace Ledger.Simulation
             {
                 string type=Scalar.Text(b["type"]);
                 string alias=type switch { "mill"=>"garment","plantation"=>"cottonp","ironworks"=>"steelworks","wagons"=>"wagonyard",_=>type };
-                double profit=Scalar.OptionalReal((b["acct"] as JObject)?["profit"]) ?? 0;
+                double profit=WeeklyAccount.Optional(b["acct"],"profit") ?? 0;
                 bool weighted=profit<0 && (Scalar.OptionalReal(weights?[type]) ?? Scalar.OptionalReal(weights?[alias]) ?? 1)>1;
                 bool closed=Scalar.OptionalFlag(b["closed"]) ?? false;
                 if(!weighted && (watch || closed)) continue;

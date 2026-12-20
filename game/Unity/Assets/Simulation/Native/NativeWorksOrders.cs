@@ -66,7 +66,7 @@ namespace Ledger.Simulation
                 if(!ids.TryGetValue(Scalar.Text(b["type"]),out int id) || Flag(b["closed"]) ||
                     Owner(w,Scalar.Integer(b["state"]))!=n || (Scalar.OptionalInteger(b["ownerType"])??3)!=3) continue;
                 var type=types[id];
-                type.Revenue+=Math.Max(0,Scalar.OptionalReal((b["acct"] as JObject)?["revenue"])??0);
+                type.Revenue+=Math.Max(0,WeeklyAccount.Optional(b["acct"],"revenue")??0);
                 types[id]=type;
             }
             var licences=new List<(int,double)>();

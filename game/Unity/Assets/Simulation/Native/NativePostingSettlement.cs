@@ -41,9 +41,9 @@ namespace Ledger.Simulation
                 var r = p.Plan.Methods[b];
                 if (r.Inputs.Length > 0 && r.Outputs.Length == 0 && Scalar.OptionalFlag(bd["closed"]) != true &&
                     Scalar.OptionalFlag(bd["mothballed"]) != true && Scalar.Real(bd["capacity"]) > 0) p.Inputs.PostingFactor(b);
-                double cost = Scalar.Real(a["wages"]) + Scalar.Real(a["inputs"]), revenue = Scalar.Real(a["revenue"]);
-                double profit = revenue-cost, sold = Scalar.OptionalReal(a["mainSold"]) ?? 0;
-                NativeWorld.Put(a,"profit",profit);
+                double cost = WeeklyAccount.Read(a,"wages") + WeeklyAccount.Read(a,"inputs"), revenue = WeeklyAccount.Read(a,"revenue");
+                double profit = revenue-cost, sold = WeeklyAccount.Optional(a,"mainSold") ?? 0;
+                WeeklyAccount.Put(a,"profit",profit);
                 NativeWorld.Put(bd,"sales",Scalar.OptionalReal(bd["sales"]) is double lastSold ? lastSold + .25*(sold-lastSold) : sold);
                 if (Scalar.OptionalReal(bd["revE"]) is double oldRevenue && Scalar.OptionalReal(bd["costE"]) is double oldCost)
                 {
@@ -145,9 +145,9 @@ namespace Ledger.Simulation
                 }
                 if (checkCap && records != null && week-(Scalar.OptionalReal(bd["opened"]) ?? -52) >= 1 &&
                     Scalar.Real(bd["cash"]) > target+service+1e-9*Math.Max(1,target)) Add(records,"overCap",1);
-                NativeWorld.Put(a,"dividend",paid);
-                NativeWorld.Put(a,"retained",profit - service - tax - paid);
-                NativeWorld.Put(a,"svc",service);
+                WeeklyAccount.Put(a,"dividend",paid);
+                WeeklyAccount.Put(a,"retained",profit - service - tax - paid);
+                WeeklyAccount.Put(a,"svc",service);
                 double res = target > 0 ? Scalar.Real(bd["cash"])/target : 0, last = Scalar.OptionalReal(bd["resNote"]) ?? res;
                 if ((last >= .5 && res < .5) || (last < 1 && res >= 1))
                     p.Reason(JObject.FromObject(new {kind="finance",actor=new {type="building",id=bd["id"]},
@@ -177,21 +177,21 @@ namespace Ledger.Simulation
             var w = p.W;
             var bd = p.Building(b);
             var a = bd["acct"];
-            NativeWorld.Put(a,"profit",Scalar.Real(a["revenue"]));
+            WeeklyAccount.Put(a,"profit",WeeklyAccount.Read(a,"revenue"));
             var lp = w.Data["labourParams"];
             int s = Scalar.Integer(bd["state"]), co = Scalar.Integer(lp["co"]), ge = Scalar.Integer(lp["ge"]);
             if (co < 0) return;
             var income = w.Column<double>(w.State["households"]["incomeAcc"]);
             int count = income.Length / p.Nations.Length;
-            if (Scalar.OptionalReal(a["revDues"]) > 0 && ge >= 0 && Scalar.Real(bd["cash"]) > 0)
-                Pay(w,Building,b,Households,s*count+ge,Math.Min(Scalar.Real(a["revDues"]),Scalar.Real(bd["cash"])));
+            if (WeeklyAccount.Optional(a,"revDues") > 0 && ge >= 0 && Scalar.Real(bd["cash"]) > 0)
+                Pay(w,Building,b,Households,s*count+ge,Math.Min(WeeklyAccount.Read(a,"revDues"),Scalar.Real(bd["cash"])));
             double own = At(w,scratch["lab"]?["coOwn"],s);
             var shares = NativeHouseholds.PlotShares(w,s,own);
             double workers = NativeHouseholds.PlotWorkers(w,s,own);
             int last = -1;
             double total = 0;
             for (int i=0;i<count;i++) if (shares[i] > 0) { last = i; total += shares[i]; }
-            double family = Math.Min(Math.Max(0,Scalar.Real(bd["cash"])),Math.Max(0,(Scalar.OptionalReal(a["revFood"]) ?? 0)+(Scalar.OptionalReal(a["revFab"]) ?? 0)));
+            double family = Math.Min(Math.Max(0,Scalar.Real(bd["cash"])),Math.Max(0,(WeeklyAccount.Optional(a,"revFood") ?? 0)+(WeeklyAccount.Optional(a,"revFab") ?? 0)));
             double subsistence = workers > 0 ? NativeHouseholds.SubsistOf(w,s) : 0, left = family;
             void Distribute(int i,double part)
             {
@@ -204,7 +204,7 @@ namespace Ledger.Simulation
                 double amount = lp["needs"]?["packages"] is JArray && i == co ? y*.05 : y;
                 IssueSubsistence(w,p.Nations[s],Households,g,amount);
                 income[g] += amount;
-                Add(a,"subsist",amount);
+                WeeklyAccount.Add(a,"subsist",amount);
             }
             if (last < 0) Distribute(co,1);
             else for (int i=0;i<count;i++) if (shares[i] > 0) Distribute(i,shares[i]/total);

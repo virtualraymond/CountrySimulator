@@ -62,7 +62,7 @@ namespace Ledger.Simulation
             }
         }
 
-        internal static JObject Decide(int week,bool test,bool native,IEnumerable<Input> rows,Func<JArray,double[]> nationMean,bool apply=false)
+        internal static JObject Decide(int week,bool test,bool native,IEnumerable<Input> rows,Func<JArray,double[]> nationMean,bool apply=false,JArray live=null)
         {
             double[] means = null;
             var patches = new JArray();
@@ -130,7 +130,10 @@ namespace Ledger.Simulation
                         fields["wageWk"] = week;
                     }
                     Number("wage",wage = next);
-                    reasons.Add(new JObject { ["kind"]="wage", ["actor"]=Actor(), ["act"]=act, ["amount"]=next,
+                    if(live!=null)
+                        new ReportEvent { Kind="wage",Actor=(row.Building["id"] as JValue)?.Value,Act=act,Amount=next,
+                            A=m,B=reserve,C=rho,D=fill,E=failed }.Emit(live,week);
+                    else reasons.Add(new JObject { ["kind"]="wage", ["actor"]=Actor(), ["act"]=act, ["amount"]=next,
                         ["because"]=new JArray(Factor("margin",m),Factor("reserve_share",reserve),Factor("rho",rho),
                             Factor("fill",fill),Factor("hire_failed",failed)) });
                 }
@@ -169,7 +172,11 @@ namespace Ledger.Simulation
                 {
                     if (apply) row.Cut=cuts; else patch["cut"] = new JArray(cuts);
                     bool sales = sold < 1 && sold * FullMargin < margin;
-                    reasons.Add(new JObject { ["kind"]="fire", ["actor"]=Actor(), ["act"]="layoff", ["amount"]=released,
+                    if(live!=null)
+                        new ReportEvent { Kind="fire",Actor=(row.Building["id"] as JValue)?.Value,Act="layoff",Amount=released,
+                            Block=unpaid?"unpaid_cover":sales?"sales":"expected_margin",A=unpaid?1:sales?sold:margin,
+                            B=reserve,C=m }.Emit(live,week);
+                    else reasons.Add(new JObject { ["kind"]="fire", ["actor"]=Actor(), ["act"]="layoff", ["amount"]=released,
                         ["because"]=new JArray(unpaid ? Factor("unpaid_cover",1) : sales ? Factor("sales",sold) : Factor("expected_margin",margin),
                             Factor("reserve_share",reserve),Factor("margin",m)) });
                 }

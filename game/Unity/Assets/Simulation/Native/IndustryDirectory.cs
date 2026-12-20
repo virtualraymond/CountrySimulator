@@ -110,7 +110,7 @@ namespace Ledger.Simulation
                 if (averages && e > 0)
                 {
                     var acct = b["acct"] as JObject;
-                    double amount = ((double?)acct?["revenue"] ?? 0) - ((double?)acct?["inputs"] ?? 0);
+                    double amount = (WeeklyAccount.Optional(acct,"revenue") ?? 0) - (WeeklyAccount.Optional(acct,"inputs") ?? 0);
                     amount *= 52;
                     types.TryGetValue(type, out var old);
                     types[type] = (old.staff + e,old.value + amount);
@@ -192,7 +192,7 @@ namespace Ledger.Simulation
                 item["owner"] = (int?)b["ownerType"] == 4 ? "Government"
                     : Has(b["ownerNation"]) && (int)b["ownerNation"] != nation ? "Foreign" : "Private";
                 Copy(item,b,"cash");
-                Copy(item,b["acct"],"profit","inputs","wages");
+                Copy(item,WeeklyAccount.View(b["acct"]),"profit","inputs","wages");
                 var recipe = methods.Compose(method) ?? tables.Find("methods",method)
                     ?? Choices(type,"technique").OrderBy(x => (int?)x["order"] ?? 0).FirstOrDefault();
                 JArray Goods(string field) => new JArray(Rows(recipe?[field]).Select(x => x["good"]));
@@ -200,7 +200,7 @@ namespace Ledger.Simulation
                 item["makes"] = Goods("outputs");
                 item["subsidised"] = Subsidised(b);
                 item["idle"] = Flag(b["mothballed"]);
-                Copy(item,b["acct"],"revenue");
+                Copy(item,WeeklyAccount.View(b["acct"]),"revenue");
                 item["closed"] = Flag(b["closed"]);
                 item["short"] = Flag(b["short"]);
                 if (Sale(b) is JObject sale) item["sale"] = sale;

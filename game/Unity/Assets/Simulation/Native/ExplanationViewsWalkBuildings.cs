@@ -88,7 +88,7 @@ namespace Ledger.Simulation
 
         void WalkBuilding(JObject b,JObject trail)
         {
-            var a=b["acct"] as JObject??new JObject();
+            var a=WeeklyAccount.View(b["acct"])??new JObject();
             if(!StepLink(trail,"b-"+b["type"],"Profit of "+WalkName(b),a["profit"]??0,"money","explain:bprofit:"+b["id"])) return;
             trail["acts"]=new JArray();
             if(WalkFlag(b["plot"])) { trail["stop"]="start";return; }

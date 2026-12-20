@@ -260,7 +260,7 @@ namespace Ledger.Simulation
                 foreach(var b in w["buildings"])
                 {
                     int s=(int)b["state"];
-                    if(Get(w["states"],"nation",s)!=n||!(b["acct"] is JObject a))continue;
+                    if(Get(w["states"],"nation",s)!=n||!(WeeklyAccount.View(b["acct"]) is JObject a))continue;
                     totals.TryGetValue(s,out double prior);
                     totals[s]=prior+((double)a["revenue"]-(double)a["inputs"]);
                 }

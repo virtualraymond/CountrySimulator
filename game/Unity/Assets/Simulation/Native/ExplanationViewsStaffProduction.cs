@@ -109,7 +109,7 @@ namespace Ledger.Simulation
                 var buildings=w["buildings"].OfType<JObject>().Where(b=>(int)b["state"]==s);
                 if(kind=="sprofit")
                 {
-                    var profits=buildings.Select(b=>(b,value:(double?)(b["acct"] as JObject)?["profit"]??0))
+                    var profits=buildings.Select(b=>(b,value:WeeklyAccount.Optional(b["acct"],"profit")??0))
                         .Where(x=>x.value!=0).OrderByDescending(x=>Math.Abs(x.value)).ToArray();
                     foreach(var (b,v) in profits.Take(10))
                         lines.Add(Line("b:"+b["id"],StaffType((string)b["type"]),"b-"+b["type"],v,StaffLink("bprofit:"+b["id"])));
@@ -119,7 +119,7 @@ namespace Ledger.Simulation
                     return;
                 }
                 var types=buildings.GroupBy(b=>(string)b["type"]).Select(g=>(type:g.Key,count:g.Count(),
-                    value:g.Sum(b=>((double?)(b["acct"] as JObject)?["revenue"]??0)-((double?)(b["acct"] as JObject)?["inputs"]??0))))
+                    value:g.Sum(b=>(WeeklyAccount.Optional(b["acct"],"revenue")??0)-(WeeklyAccount.Optional(b["acct"],"inputs")??0))))
                     .Where(x=>x.value!=0).OrderByDescending(x=>x.value).ToArray();
                 foreach(var (type,count,v) in types.Take(9))
                     lines.Add(Line("b:"+type,StaffType(type)+(count>1?$" ({count})":""),"b-"+type,v));
@@ -132,7 +132,7 @@ namespace Ledger.Simulation
                 entry["spark"]=new JObject {["field"]="sOutput",["axis"]="S",["index"]=s};
                 return;
             }
-            var bd=(JObject)w["buildings"][Building(args)]; var acct=bd["acct"] as JObject;
+            var bd=(JObject)w["buildings"][Building(args)]; var acct=WeeklyAccount.View(bd["acct"]);
             var r=new Recipes(StaffTables).ForBuilding(bd);
             string state=(string)Row("states",(int)bd["state"])["id"];
             if(kind=="bprofit")

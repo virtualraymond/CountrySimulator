@@ -142,7 +142,7 @@ namespace Ledger.Simulation
                 double old=Rate(now,ongoing),rate=Rate(step,redeeming),before=0,after=0;
                 var dues=new double[(int)state["dims"]["nStates"]];
                 foreach(var b in state["buildings"])
-                    if(Flag(b["plot"])&&(double?)b["acct"]?["revDues"]>0)dues[(int)b["state"]]+=(double)b["acct"]["revDues"];
+                    if(Flag(b["plot"])&&WeeklyAccount.Optional(b["acct"],"revDues")>0)dues[(int)b["state"]]+=WeeklyAccount.Read(b["acct"],"revDues");
                 foreach(int s in mine)
                     if(dues[s]>0&&old>0){before+=dues[s];after+=dues[s]*rate/old;}
                 if(before>0)

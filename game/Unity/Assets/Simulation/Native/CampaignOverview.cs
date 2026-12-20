@@ -70,7 +70,7 @@ namespace Ledger.Simulation
                     Regex.IsMatch(type, "^(farm|stock|cottonp|sugarp|timbercamp|coffee|tea|vineyard)") ? 1 :
                     Regex.IsMatch(type, "^(construction|government_offices|fishery)") ? 6 : 4;
                 landscape[i + category] = (float)(landscape[i + category] + ((double?)b["levels"] ?? 0));
-                if (category == 4) landscape[i + 5] = (float)(landscape[i + 5] + ((double?)b["acct"]["made"] ?? 0));
+                if (category == 4) landscape[i + 5] = (float)(landscape[i + 5] + (WeeklyAccount.Optional(b["acct"],"made") ?? 0));
             }
             string Channel(string key)
             {

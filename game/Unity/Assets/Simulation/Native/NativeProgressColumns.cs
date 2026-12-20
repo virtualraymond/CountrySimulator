@@ -19,12 +19,12 @@ namespace Ledger.Simulation
                 int n=owners[Scalar.Integer(b["state"])];
                 if(n<0 || !(b["acct"] is JObject a))continue;
                 int? type=Scalar.OptionalInteger(index[Scalar.Text(b["type"])]);
-                double wage=Scalar.OptionalReal(a["wages"])??double.NaN;
+                double wage=WeeklyAccount.Optional(a,"wages")??double.NaN;
                 if(type.HasValue && Scalar.OptionalFlag(types[type.Value]["public"])==true)income[n]+=wage;
                 else
                 {
                     if(wages!=null)wages[n]+=wage;
-                    income[n]+=(Scalar.OptionalReal(a["revenue"])??double.NaN)-(Scalar.OptionalReal(a["inputs"])??double.NaN);
+                    income[n]+=(WeeklyAccount.Optional(a,"revenue")??double.NaN)-(WeeklyAccount.Optional(a,"inputs")??double.NaN);
                 }
             }
         }

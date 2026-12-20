@@ -24,7 +24,7 @@ namespace Ledger.Simulation
             var output=new double[count,4];
             foreach(var b in s["buildings"])
             {
-                double made=Scalar.OptionalReal(b["acct"]?["made"])??0;
+                double made=WeeklyAccount.Optional(b["acct"],"made")??0;
                 if(!(made>0) || !(w.Data["buildings"]?["index"]?[Scalar.Text(b["type"])] is JToken i)) continue;
                 string good=Scalar.Text(w.Data["buildings"]["rows"][Scalar.Integer(i)]["output"]);
                 if(good==null || !(w.Data["goods"]["index"][good] is JToken g)) continue;
@@ -129,7 +129,7 @@ namespace Ledger.Simulation
                     {
                         double wages=0;
                         foreach(var b in s["buildings"]) if(Scalar.Integer(b["state"])==state && BuildingClass(w,b)==2)
-                            wages+=Scalar.OptionalReal(b["acct"]?["wages"])??0;
+                            wages+=WeeklyAccount.Optional(b["acct"],"wages")??0;
                         Add("queue",new JObject { ["kind"]="mediate",["nation"]=n,["state"]=state,["perWeek"]=.025*wages,["weeks"]=13 });
                     }
                     else { Memory(0,-3); Modifier("investMult",.8,52); }

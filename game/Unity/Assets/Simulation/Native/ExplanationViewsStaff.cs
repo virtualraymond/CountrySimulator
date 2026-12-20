@@ -52,7 +52,7 @@ namespace Ledger.Simulation
             if(kind=="typeret") { entry=StaffReturn(args,id);return; }
             if(kind!="bstaff" && kind!="bwage" && kind!="bmargin" && kind!="breserve") return;
             int index=Building(args);
-            var b=(JObject)w["buildings"][index]; var a=b["acct"] as JObject;
+            var b=(JObject)w["buildings"][index]; var a=WeeklyAccount.View(b["acct"]);
             string bid=(string)b["id"], name=StaffName(b);
             bool plot=StaffYes(b["plot"]), active=NativeLabour.IsActive(b);
             string note=plot?"Subsistence farming has no wage, margin or reserve: families eat what they grow.":null;

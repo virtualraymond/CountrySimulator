@@ -51,7 +51,7 @@ namespace Ledger.Simulation
             if(H["incomeLast"]==null || np==0) return null;
             var dues=new double[ns];
             if(upper) foreach(var b in world.State["buildings"])
-                if((bool?)b["plot"]==true && (double?)b["acct"]?["revDues"]>0) dues[(int)b["state"]]+=(double)b["acct"]["revDues"];
+                if((bool?)b["plot"]==true && WeeklyAccount.Optional(b["acct"],"revDues")>0) dues[(int)b["state"]]+=WeeklyAccount.Read(b["acct"],"revDues");
             int ge=tables.Has("methods")?tables["professions"].IndexOf("gentry"):-1;
             var services=tables.Has("services")?tables.Rows("services").ToArray():
                 tables.Rows("goods").Where((_,i)=>MarketOrder.ServiceSlot(tables,i)).ToArray();

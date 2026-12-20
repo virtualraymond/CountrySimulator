@@ -24,7 +24,7 @@ namespace Ledger.Simulation
         sealed partial class Book
         {
             static double Owed(JObject l) => Scalar.Real(l["principal"])+Scalar.Real(l["arrears"]);
-            static double Costs(JToken b) => b?["acct"] is JObject a ? Scalar.Real(a["wages"])+Scalar.Real(a["inputs"]) : 0;
+            static double Costs(JToken b) => b?["acct"] is JObject a ? WeeklyAccount.Read(a,"wages")+WeeklyAccount.Read(a,"inputs") : 0;
             double Instal(JObject l,bool inter=false)
             {
                 if (!inter && Scalar.Text(l["kind"])!="term") return 0;

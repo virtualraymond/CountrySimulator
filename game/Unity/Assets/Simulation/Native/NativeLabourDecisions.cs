@@ -209,7 +209,7 @@ namespace Ledger.Simulation
             }
             Signals(w,rows);
             var result=LabourDecisions.Decide(Scalar.Integer(w.State["week"]),Scalar.Flag(lp["test"]),true,rows,
-                prior=>NationMean(w,rows,prior),apply:true);
+                prior=>NationMean(w,rows,prior),apply:true,live:reasons.Annotation<ReportEvent.Buffer>()!=null?reasons:null);
             foreach(var row in rows)
             {
                 int i=row.Index;

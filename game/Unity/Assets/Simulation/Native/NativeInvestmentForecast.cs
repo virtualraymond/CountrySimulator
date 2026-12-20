@@ -282,8 +282,8 @@ namespace Ledger.Simulation
                     string type=Scalar.Text(b["type"]);
                     if(!Yes(b["closed"]) && Scalar.OptionalInteger(b["into"])==null && !Yes(b["plot"]))
                         levels[(s,type)]=Levels(s,type)+(Scalar.OptionalReal(b["levels"])??Scalar.OptionalReal(b["capacity"])??0);
-                    if(Yes(b["plot"]) && staple>=0 && Scalar.OptionalReal((b["acct"] as JObject)?["eaten"])>0)
-                        Sell[staple]=Math.Max(0,Sell[staple]-Scalar.Real(b["acct"]["eaten"]));
+                    if(Yes(b["plot"]) && staple>=0 && WeeklyAccount.Optional(b["acct"],"eaten")>0)
+                        Sell[staple]=Math.Max(0,Sell[staple]-WeeklyAccount.Read(b["acct"],"eaten"));
                 }
                 void Include(JToken q)
                 {

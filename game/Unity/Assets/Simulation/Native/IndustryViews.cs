@@ -23,8 +23,8 @@ namespace Ledger.Simulation
             for (int i=0;i<buildings.Count;i++)
             {
                 var b=buildings[i]; var a=b["acct"] as JObject;
-                output[(int)b["state"]]+=D(a,"revenue")-D(a,"inputs");
-                sites[i*3]=(float)D(a,"profit"); sites[i*3+1]=(float)D(a,"made");
+                output[(int)b["state"]]+=WeeklyAccount.Read(a,"revenue")-WeeklyAccount.Read(a,"inputs");
+                sites[i*3]=(float)WeeklyAccount.Read(a,"profit"); sites[i*3+1]=(float)WeeklyAccount.Read(a,"made");
                 foreach (double e in b["emp"] as JArray??new JArray()) sites[i*3+2]=(float)(sites[i*3+2]+e);
             }
             history.Enqueue((week,output,sites));
@@ -138,18 +138,18 @@ namespace Ledger.Simulation
                         if ((!own.Contains(i) && i!=target) || Flag(b,"plot") || b["into"]?.Type is not (null or JTokenType.Null)) continue;
                         var site=new JObject { ["state"]=State(i),["closed"]=Flag(b,"closed"),["short"]=Flag(b,"short") };
                         Copy(site,b,"id","type","method","levels","capacity","staffFill","run");
-                        Copy(site,b["acct"] as JObject,"revenue");
+                        Copy(site,WeeklyAccount.View(b["acct"]),"revenue");
                         if(i==selected)
                         {
                             string type=(string)b["type"],group=(string)t.Find("buildings",type)?["group"]??"";
                             var (staff,need)=directory.Staff(b);
                             bool staffed=Flag(labour,"p10") && b["emp"] is JArray;
-                            double profit=D(b["acct"],"profit");
+                            double profit=WeeklyAccount.Read(b["acct"],"profit");
                             site["staff"]=staffed?staff:(double?)null;
                             site["need"]=staffed?need:(double?)null;
                             site["profit"]=profit;
                             site["perWorker"]=staffed && staff>0 ? profit/(staff*1000) : (double?)null;
-                            site["costs"]=D(b["acct"],"wages")+D(b["acct"],"inputs");
+                            site["costs"]=WeeklyAccount.Read(b["acct"],"wages")+WeeklyAccount.Read(b["acct"],"inputs");
                             site["idle"]=Flag(b,"mothballed");
                             site["strike"]=(s["politics"]?["strikes"] as JArray)?.Any(x=>(int)x["state"]==i&&(int)x["until"]>(int)s["week"])==true && NativeWages.Stopped(w,index);
                             site["town"]=group.StartsWith("Town",StringComparison.Ordinal);
@@ -191,8 +191,8 @@ namespace Ledger.Simulation
                     return rows;
                 }
                 var a=b["acct"] as JObject;
-                return new JObject { ["throughput"]=throughput,["inputs"]=Lines("inputs",D(a,"inputs")),
-                    ["outputs"]=Lines("outputs",D(a,"revenue"),D(a,"made")) };
+                return new JObject { ["throughput"]=throughput,["inputs"]=Lines("inputs",WeeklyAccount.Read(a,"inputs")),
+                    ["outputs"]=Lines("outputs",WeeklyAccount.Read(a,"revenue"),WeeklyAccount.Read(a,"made")) };
             }
         }
     }

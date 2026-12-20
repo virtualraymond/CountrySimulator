@@ -8,7 +8,8 @@ namespace Ledger.Simulation
     // reports by remembering the number of ordinary entries already emitted.
     internal struct ReportEvent
     {
-        internal string Kind, Actor, Act, Target, Item, From, To, Block;
+        internal string Kind, Act, Target, Item, From, To, Block;
+        internal object Actor;
         internal bool Freight;
         internal int? Law;
         internal double Amount, A, B, C, D, E;
@@ -21,9 +22,9 @@ namespace Ledger.Simulation
             var result=new JObject();
             if (week.HasValue) result["week"]=week.Value;
             result["kind"]=Kind;
-            result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price") ? "state" : Kind=="trade" ? "trader" : "group", ["id"]=Actor };
+            result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price") ? "state" : Kind=="trade" ? "trader" : Kind=="needs" ? "group" : "building", ["id"]=new JValue(Actor) };
             if(!Freight || Target==null)result["act"]=Act;
-            if (Target!=null) result["target"]=new JObject { ["type"]=Target, ["id"]=Item };
+            if (Target!=null && Kind!="produce") result["target"]=new JObject { ["type"]=Target, ["id"]=Item };
             if (Kind=="trade" && Target!=null) result["where"]=new JObject { ["from"]=From, ["to"]=To };
             if(Freight && Target!=null)result["act"]=Act;
             result["amount"]=Number(Amount);
@@ -42,6 +43,21 @@ namespace Ledger.Simulation
                 var sell=Factor("sell",B);
                 factors.Add(C>0 ? buy : sell);
                 factors.Add(C>0 ? sell : buy);
+            }
+            else if(Kind=="produce")factors.Add(Factor("held_weeks",A));
+            else if(Kind=="fire")
+            {
+                factors.Add(Factor(Block,A));
+                factors.Add(Factor("reserve_share",B));
+                factors.Add(Factor("margin",C));
+            }
+            else if(Kind=="wage")
+            {
+                factors.Add(Factor("margin",A));
+                factors.Add(Factor("reserve_share",B));
+                factors.Add(Factor("rho",C));
+                factors.Add(Factor("fill",D));
+                factors.Add(new JObject { ["factor"]="hire_failed",["value"]=(int)E });
             }
             else if(Freight)
             {
@@ -68,6 +84,7 @@ namespace Ledger.Simulation
                 factors.Add(Factor("basket_cost",B));
             }
             result["because"]=factors;
+            if(Kind=="produce" && Target!=null)result["target"]=new JObject { ["type"]=Target,["id"]=Item };
             return result;
         }
 

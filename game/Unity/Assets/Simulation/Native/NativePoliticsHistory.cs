@@ -41,9 +41,9 @@ namespace Ledger.Simulation
                 if (n < 0 || !(b["acct"] is JObject acct)) continue;
                 writer.Write(n);
                 writer.Write(Scalar.OptionalInteger(p["typeCls"][Scalar.Text(b["type"])]) == 2);
-                writer.Write(Scalar.Real(acct["revenue"]));
-                writer.Write(Scalar.Real(acct["inputs"]));
-                writer.Write(Scalar.Real(acct["wages"]));
+                writer.Write(WeeklyAccount.Read(acct,"revenue"));
+                writer.Write(WeeklyAccount.Read(acct,"inputs"));
+                writer.Write(WeeklyAccount.Read(acct,"wages"));
             }
             var date = new GameDate(Scalar.Integer(state["week"]));
             var reply = PoliticalHistory.Run(new JObject {

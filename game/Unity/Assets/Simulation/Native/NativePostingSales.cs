@@ -127,14 +127,14 @@ namespace Ledger.Simulation
                     if (bd["ramp"] is JObject ramp)
                         made *= .5 + .5 * Math.Min(1,Math.Max(0,(Scalar.Real(w.State["week"]) - Scalar.Real(ramp["w0"])) / Math.Max(1,Scalar.Real(ramp["len"]))));
                     made = Dig(p,bd,s,g,made);
-                    if (made > 0) Add(bd["acct"],"madeVal",made*p.Price(s,o));
+                    if (made > 0) WeeklyAccount.Add(bd["acct"],"madeVal",made*p.Price(s,o));
                     else made = 0;
                 }
                 if (made > 0)
                 {
                     p.Inputs.Stocks.AddHeld(bd,g,made);
                     w.Column<double>(w.State["flows"]["made"])[i] += made;
-                    Add(bd["acct"],plot && g != p.Grain ? "madeF" : "made",made);
+                    WeeklyAccount.Add(bd["acct"],plot && g != p.Grain ? "madeF" : "made",made);
                 }
                 var average = Object(bd,"outAvg");
                 double output = Scalar.OptionalReal(average[id]) ?? made;
@@ -161,7 +161,7 @@ namespace Ledger.Simulation
                 double use = p.Sector >= 0 && Scalar.Text(bd["type"]) == "construction" ? p.Inputs.ConstructionUse(s) : 1;
                 double q = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *
                     p.Inputs.EconomyOfScale(bd) * use * Bloc(p,bd,s);
-                if (q > 0) Add(bd["acct"],"madeVal",q * p.Price(s,o));
+                if (q > 0) WeeklyAccount.Add(bd["acct"],"madeVal",q * p.Price(s,o));
                 book.AddSell(Holder.Building,b,q,-1,q);
             }
         }

@@ -71,7 +71,7 @@ namespace Ledger.Simulation
                     if (!allocated) Transfer(g % n, amount);
                     total += amount;
                 }
-                NativeWorld.Put(b["acct"], "wages", Scalar.Real(b["acct"]["wages"]) + total);
+                WeeklyAccount.Put(b["acct"], "wages", WeeklyAccount.Read(b["acct"],"wages") + total);
                 NativeMoney.NoteIncome(w, 0, s, total);
             }
 
@@ -207,8 +207,8 @@ namespace Ledger.Simulation
                     if (fraction > 0)
                     {
                         int s = Scalar.Integer(b["state"]);
-                        double wages = Scalar.Real(b["acct"]["wages"]);
-                        va[s] += (Scalar.Real(b["acct"]["profit"]) + wages) * fraction;
+                        double wages = WeeklyAccount.Read(b["acct"],"wages");
+                        va[s] += (WeeklyAccount.Read(b["acct"],"profit") + wages) * fraction;
                         wb[s] += wages * fraction;
                     }
                 }

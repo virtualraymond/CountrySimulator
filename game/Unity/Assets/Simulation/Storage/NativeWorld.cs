@@ -164,6 +164,8 @@ namespace Ledger.Simulation
             tradeColumns.TryGetValue((long)marker[Key],out var column) && column.Sparse ? column : null;
 
         internal NativeMigration.OriginBook Origins;
+        internal bool LiveAccounts {get;private set;}
+        public void EnableAccountRows()=>LiveAccounts=true;
         readonly SaveEnvelope envelope;
         readonly JObject root;
         internal interface ITradeRows
@@ -272,6 +274,11 @@ namespace Ledger.Simulation
             envelope = new SaveEnvelope(root);
             State = envelope.State;
             Origins=source?.Origins?.Fork();
+            if(source?.LiveAccounts==true)
+            {
+                LiveAccounts=true;
+                WeeklyAccount.Fork(source.State["buildings"],State["buildings"]);
+            }
             if (source?.State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
             {
                 var marker = State["trade"]["routes"];
@@ -348,6 +355,13 @@ namespace Ledger.Simulation
         public SaveEnvelope Capture()
         {
             var copy = envelope.Snapshot();
+            if(LiveAccounts && State["buildings"] is JArray buildings)
+                for(int i=0;i<buildings.Count;i++)
+                {
+                    var marker=buildings[i]["acct"];
+                    if(marker?.Annotation<WeeklyAccount>()!=null)
+                        copy["state"]["buildings"][i]["acct"]=WeeklyAccount.View(marker);
+                }
             foreach (var marker in Markers(copy))
                 marker.Replace(SaveArrays.Encode((string)marker["$ta"], SparseTrade(marker)?.Expand() ?? Column(marker)));
             if (State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)

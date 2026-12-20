@@ -10,7 +10,7 @@ namespace Ledger.Simulation
             var state = w.State;
             if (Scalar.Integer(state["week"]) == 0) ServiceBases.Initialize(state, tables, w.Column);
             Harvest.Run(state, w.Random, tables, reasons, w);
-            ProductionPlan.ResetAccounts(state);
+            ProductionPlan.ResetAccounts(state,w.LiveAccounts);
             var plan = new ProductionPlan(tables, state, new Recipes(tables));
             scratch.RemoveAnnotations<ProductionPlan>();
             scratch.AddAnnotation(plan);

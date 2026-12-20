@@ -89,8 +89,8 @@ namespace Ledger.Simulation
                 if ((string)row["type"]=="plots") continue;
                 double heads=Staff(row)*1000;
                 if (!(heads>0)) continue;
-                var account=row["acct"] as JObject;
-                double value=(D(account?["revenue"])-D(account?["inputs"]))*52*1000;
+                var account=row["acct"];
+                double value=(WeeklyAccount.Read(account,"revenue")-WeeklyAccount.Read(account,"inputs"))*52*1000;
                 all+=value;
                 workers+=heads;
                 bool same=(string)row["type"]==type;
@@ -107,7 +107,7 @@ namespace Ledger.Simulation
                 if (row.i==index) { rank=count; sameRank=sameCount; }
             }
             var peers=state["buildings"].OfType<JObject>().Where(x=>(string)x["type"]==type && type!="plots" &&
-                !On(x["plot"]) && x["into"]?.Type is null or JTokenType.Null).OrderByDescending(x=>(double?)x["acct"]?["profit"]??double.NegativeInfinity).ToList();
+                !On(x["plot"]) && x["into"]?.Type is null or JTokenType.Null).OrderByDescending(x=>WeeklyAccount.Optional(x["acct"],"profit")??double.NegativeInfinity).ToList();
             int position=peers.FindIndex(x=>ReferenceEquals(x,state["buildings"][index]));
             output["balanceRank"]=position<0?(int?)null:position+1;
             output["balancePeers"]=peers.Count;
@@ -132,7 +132,7 @@ namespace Ledger.Simulation
                 foreach (var row in shares)
                     Add((int)row["type"],(int)row["id"],(int?)row["heldBy"],(double)row["lv"],D(row["book"]),D(row["div"]));
             else Add((int?)b["ownerType"]??3,(int?)b["ownerNation"]??n,On(b["bankHeld"])?(int?)b["heldBy"]:null,
-                levels,D(b["book"]),D((b["acct"] as JObject)?["dividend"]));
+                levels,D(b["book"]),WeeklyAccount.Read(b["acct"],"dividend"));
             return rows;
         }
 

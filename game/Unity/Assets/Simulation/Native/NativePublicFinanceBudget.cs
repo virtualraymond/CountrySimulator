@@ -165,7 +165,7 @@ namespace Ledger.Simulation
                         string type=Scalar.Text(b["type"]);
                         if(!types.Contains(type)) types.Add(type);
                         Short(types.IndexOf(type)); Short(Scalar.OptionalInteger(b["ownerNation"])??Nation(s)); Num(Scalar.OptionalReal(b["run"])??double.NaN);
-                        foreach(string key in new[]{"wages","inputs","revenue"}) Num(Scalar.OptionalReal(b["acct"]?[key])??double.NaN);
+                        foreach(string key in new[]{"wages","inputs","revenue"}) Num(WeeklyAccount.Optional(b["acct"],key)??double.NaN);
                         if(mixed)
                         {
                             Short(shares.Count);

@@ -65,6 +65,7 @@ namespace Ledger.Player
             var world = new NativeWorld(save, data);
             NativeRoutes.EnableTable(world);
             NativeMigration.EnableOrigins(world);
+            world.EnableAccountRows();
             nextSequence = CommandInbox.NextSequence(world.Inbox);
             transaction = new Transactions(world, BeginWeek);
             var cursor = new JObject { ["week"] = world.State["week"], ["dims"] = world.State["dims"] };

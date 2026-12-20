@@ -130,7 +130,7 @@ namespace Ledger.Simulation
             var bd = p.Building(b);
             if (tag <= -3 || (tag >= 0 && p.Plan.Methods[b].Inputs[tag].IsService))
                 Fill(bd,tag,ordered > 0 ? Math.Min(1,got / ordered) : 1);
-            Add(bd["acct"],"inputs",cost);
+            WeeklyAccount.Add(bd["acct"],"inputs",cost);
         }
 
         static double At(NativeWorld w,JToken field,int i)
@@ -142,21 +142,21 @@ namespace Ledger.Simulation
             var bd = p.Building(b);
             int s = Scalar.Integer(bd["state"]);
             var a = bd["acct"];
-            Add(a,"sold",got);
-            Add(a,"revenue",revenue);
+            WeeklyAccount.Add(a,"sold",got);
+            WeeklyAccount.Add(a,"revenue",revenue);
             if (service) return;
             if (Scalar.OptionalFlag(bd["plot"]) == true)
             {
                 if (idx == p.Grain)
                 {
                     double dues = At(w,scratch["hh"]?["dues"],s);
-                    Add(a,"revDues",revenue * dues);
-                    Add(a,"revFood",revenue * (1 - dues));
+                    WeeklyAccount.Add(a,"revDues",revenue * dues);
+                    WeeklyAccount.Add(a,"revFood",revenue * (1 - dues));
                 }
-                else { Add(a,"revFab",revenue); Add(a,"soldFab",got); }
+                else { WeeklyAccount.Add(a,"revFab",revenue); WeeklyAccount.Add(a,"soldFab",got); }
                 return;
             }
-            if (p.Plan.Methods[b].MainGood?.Index == idx) Add(a,"mainSold",got);
+            if (p.Plan.Methods[b].MainGood?.Index == idx) WeeklyAccount.Add(a,"mainSold",got);
             var bulk = p.T["goods"][idx]["bulk"];
             if (p.Cart >= 0 && (bulk?.Type == JTokenType.Float || bulk?.Type == JTokenType.Integer) && Scalar.Real(bulk) > 0)
                 p.Plan.Carting[b] += .01 * Scalar.Real(bulk) * got * (p.Plan.Rail[s] ? .5 : 1);

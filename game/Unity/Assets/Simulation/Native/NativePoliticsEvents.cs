@@ -117,7 +117,7 @@ namespace Ledger.Simulation
                     writer.Write(Scalar.Real(b["state"]));
                     writer.Write(cls == 2 ? 1d : 0d);
                     writer.Write(Scalar.OptionalFlag(b["closed"]) == true ? 1d : 0d);
-                    writer.Write(Scalar.OptionalReal((b["acct"] as JObject)?["wages"]) ?? 0);
+                    writer.Write(WeeklyAccount.Optional(b["acct"],"wages") ?? 0);
                 }
             }
             else if (stage == 1)

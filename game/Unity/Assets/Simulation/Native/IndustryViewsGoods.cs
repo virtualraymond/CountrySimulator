@@ -77,7 +77,7 @@ namespace Ledger.Simulation
                             levels[(state,id)]=levels.GetValueOrDefault((state,id))+D(b,"levels",D(b,"built"));
                     }
                     if (method==null || !(recipe?["outputs"] is JArray outputs) || outputs.Count==0 || D(outputs[0],"qty")<=0) continue;
-                    var a=b["acct"] as JObject;
+                    var a=WeeklyAccount.View(b["acct"]);
                     double k=(D(a,"made")!=0?D(a,"made"):D(a,"sold"))/D(outputs[0],"qty");
                     foreach (var side in Sides)
                     foreach (var line in recipe[side] as JArray??new JArray())

@@ -4,6 +4,131 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    // An account owns only the numeric fields reset each week. Keep unknown
+    // fields and shortage lists on the marker for imported saves and tools.
+    internal sealed class WeeklyAccount
+    {
+        static readonly string[] Names={"made","sold","mainSold","revenue","wages","inputs","profit","madeVal","eaten","dividend","retained","svc","revDues","revFood","revFab","soldFab","madeF","subsist","spoiled"};
+        const int Standard=12;
+        readonly double[] amounts;
+        readonly string[] order;
+        WeeklyAccount(JObject marker,bool plot)
+        {
+            amounts=new double[plot?Names.Length:Standard];
+            var keys=new List<string>(marker.Count+4);
+            foreach(var pair in marker.Properties())keys.Add(pair.Name);
+            for(int i=0;i<amounts.Length;i++)
+                if(!marker.Remove(Names[i]))keys.Add(Names[i]);
+            order=keys.ToArray();
+        }
+        WeeklyAccount(WeeklyAccount source)
+        {
+            amounts=(double[])source.amounts.Clone();
+            order=source.order;
+        }
+
+        internal static void Reset(JObject marker,bool plot)
+        {
+            var row=marker.Annotation<WeeklyAccount>();
+            if(row==null)marker.AddAnnotation(new WeeklyAccount(marker,plot));
+            else if(row.amounts.Length==(plot?Names.Length:Standard))Array.Clear(row.amounts,0,row.amounts.Length);
+            else
+            {
+                Restore(marker);
+                marker.AddAnnotation(new WeeklyAccount(marker,plot));
+            }
+        }
+        internal static void Fork(JToken source,JToken target)
+        {
+            if(!(source is JArray before) || !(target is JArray after))return;
+            for(int i=0;i<before.Count;i++)
+            {
+                var row=before[i]["acct"]?.Annotation<WeeklyAccount>();
+                if(row==null)continue;
+                var marker=after[i]["acct"];
+                marker.RemoveAnnotations<WeeklyAccount>();
+                marker.AddAnnotation(new WeeklyAccount(row));
+            }
+        }
+        static int Slot(string field)=>field switch {
+            "made"=>0,
+            "sold"=>1,
+            "mainSold"=>2,
+            "revenue"=>3,
+            "wages"=>4,
+            "inputs"=>5,
+            "profit"=>6,
+            "madeVal"=>7,
+            "eaten"=>8,
+            "dividend"=>9,
+            "retained"=>10,
+            "svc"=>11,
+            "revDues"=>12,
+            "revFood"=>13,
+            "revFab"=>14,
+            "soldFab"=>15,
+            "madeF"=>16,
+            "subsist"=>17,
+            "spoiled"=>18,
+            _=>-1
+        };
+        internal static double? Optional(JToken marker,string field)
+        {
+            if(marker==null)return null;
+            var row=marker.Annotation<WeeklyAccount>();
+            if(row!=null)
+            {
+                int slot=Slot(field);
+                if((uint)slot<(uint)row.amounts.Length)return row.amounts[slot];
+            }
+            return Scalar.OptionalReal(marker[field]);
+        }
+        internal static double Read(JToken marker,string field)=>Optional(marker,field)??0;
+        internal static void Put(JToken marker,string field,double amount)
+        {
+            var row=marker.Annotation<WeeklyAccount>();
+            if(row!=null)
+            {
+                int slot=Slot(field);
+                if((uint)slot<(uint)row.amounts.Length){row.amounts[slot]=amount;return;}
+            }
+            NativeWorld.Put(marker,field,amount);
+        }
+        internal static void Add(JToken marker,string field,double amount)
+        {
+            var row=marker.Annotation<WeeklyAccount>();
+            if(row!=null)
+            {
+                int slot=Slot(field);
+                if((uint)slot<(uint)row.amounts.Length){row.amounts[slot]+=amount;return;}
+            }
+            NativeWorld.Put(marker,field,(Scalar.OptionalReal(marker[field])??0)+amount);
+        }
+        internal static JObject View(JToken marker)
+        {
+            var row=marker?.Annotation<WeeklyAccount>();
+            if(row==null)return marker as JObject;
+            var result=new JObject();
+            foreach(string field in row.order)
+            {
+                int i=Slot(field);
+                if((uint)i<(uint)row.amounts.Length)result[field]=row.amounts[i];
+                else if(marker[field]!=null)result[field]=marker[field];
+            }
+            foreach(var pair in ((JObject)marker).Properties())
+                if(result[pair.Name]==null)result[pair.Name]=pair.Value;
+            return result;
+        }
+        internal static void Restore(JToken marker)
+        {
+            if(marker?.Annotation<WeeklyAccount>()==null)return;
+            var values=View(marker);
+            marker.RemoveAnnotations<WeeklyAccount>();
+            ((JObject)marker).RemoveAll();
+            foreach(var field in values.Properties())marker[field.Name]=field.Value;
+        }
+    }
+
     public sealed class ProductionPlan
     {
         public readonly struct Order
@@ -111,7 +236,9 @@ namespace Ledger.Simulation
             else account[field]=0d;
         }
 
-        public static void ResetAccounts(JObject state)
+        public static void ResetAccounts(JObject state)=>ResetAccounts(state,false);
+
+        internal static void ResetAccounts(JObject state,bool live)
         {
             int week = (int)state["week"];
             foreach (JObject building in (JArray)state["buildings"])
@@ -121,6 +248,11 @@ namespace Ledger.Simulation
                     building.Remove("ramp");
                 if (building["runFill"] is JArray fill) fill.Clear();
                 var account = building["acct"];
+                if(live && account is JObject marker)
+                {
+                    WeeklyAccount.Reset(marker,(bool?)building["plot"]==true);
+                    continue;
+                }
                 foreach (string field in Accounts) ResetField(account,field);
                 if ((bool?)building["plot"] == true)
                     foreach (string field in PlotAccounts) ResetField(account,field);
@@ -160,14 +292,10 @@ namespace Ledger.Simulation
                 double held = good == null ? 0 : (double?)building["held"][good] ?? 0;
                 double sold = (double?)building["sales"] ?? 0;
                 double weeks = held > 0 ? (sold > 0 ? held / sold : 1e9) : 0;
-                var reason = new JObject {
-                    ["week"] = (int)state["week"], ["kind"] = "produce",
-                    ["actor"] = new JObject { ["type"] = "building", ["id"] = building["id"] },
-                    ["act"] = run < noted ? "cut" : "raise", ["amount"] = run,
-                    ["because"] = new JArray(new JObject { ["factor"] = "held_weeks", ["value"] = weeks })
-                };
-                if (good != null) reason["target"] = new JObject { ["type"] = "good", ["id"] = good };
-                reasons.Add(reason);
+                new ReportEvent {
+                    Kind="produce",Actor=(building["id"] as JValue)?.Value,Act=run<noted?"cut":"raise",Amount=run,
+                    Target=good==null?null:"good",Item=good,A=weeks
+                }.Emit(reasons,(int)state["week"]);
                 NativeWorld.Put(building, "runNoted", run);
             }
         }

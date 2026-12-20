@@ -39,14 +39,14 @@ namespace Ledger.Simulation
                 if (Yes(b["closed"])) continue;
                 int s=Scalar.Integer(b["state"]), t=tables["buildings"].IndexOf(Scalar.Text(b["type"]));
                 var acct=b["acct"] as JObject;
-                double p=Scalar.OptionalReal(acct?["profit"]) ?? 0;
+                double p=WeeklyAccount.Optional(acct,"profit") ?? 0;
                 if (t>=0) { profit[s*T+t]+=p; cap[s*T+t]+=Open(b); }
                 if (Yes(b["plot"])) continue;
                 natProfit[nation[s]]+=p;
                 if (t<0) continue;
                 int j=nation[s]*T+t;
-                wr[j]+=Scalar.OptionalReal(acct?["revenue"]) ?? 0;
-                wm[j]+=Scalar.OptionalReal(acct?["madeVal"]) ?? 0;
+                wr[j]+=WeeklyAccount.Optional(acct,"revenue") ?? 0;
+                wm[j]+=WeeklyAccount.Optional(acct,"madeVal") ?? 0;
             }
             for (int j=0;j<N*T;j++) if (wm[j]>0)
             {
@@ -89,10 +89,10 @@ namespace Ledger.Simulation
                 }
             }
             if(grain>=0) foreach(var b in x["buildings"])
-                if(Yes(b["plot"]) && Scalar.OptionalReal(b["acct"]?["eaten"])>0)
+                if(Yes(b["plot"]) && WeeklyAccount.Optional(b["acct"],"eaten")>0)
                 {
                     int j=Scalar.Integer(b["state"])*I+grain;
-                    make[j]=Math.Max(0,make[j]-Scalar.Real(b["acct"]["eaten"]));
+                    make[j]=Math.Max(0,make[j]-WeeklyAccount.Read(b["acct"],"eaten"));
                 }
             int weeks=Scalar.Integer(inv["weeks"])+1;
             inv["weeks"]=weeks;

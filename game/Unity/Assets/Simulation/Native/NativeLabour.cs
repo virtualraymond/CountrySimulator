@@ -152,7 +152,8 @@ namespace Ledger.Simulation
                     var price=ExpectedWeek(w,bd);
                     bd["revE"]=price["rev"];bd["costE"]=price["cost"];
                 }
-                foreach(string key in new[]{"dividend","retained","svc"}) Default((JObject)bd["acct"],key,0);
+                if(bd["acct"]?.Annotation<WeeklyAccount>()==null)
+                    foreach(string key in new[]{"dividend","retained","svc"}) Default((JObject)bd["acct"],key,0);
             }
             else if(!(bd["empP"] is JArray old) || old.Count!=emp.Count)
             {

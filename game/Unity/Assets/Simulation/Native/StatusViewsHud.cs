@@ -30,11 +30,11 @@ namespace Ledger.Simulation
                 {
                     if (owner[(int)b["state"]] != n) continue;
                     var account = b["acct"] as JObject;
-                    profits[(string)b["id"]] = account?["profit"];
+                    profits[(string)b["id"]] = WeeklyAccount.Optional(account,"profit");
                     if (Active(b["plot"]) || Active(b["closed"])) continue;
                     if ((double?)b["vacWk"] >= 4) vacancies++;
                     if (Active(b["short"])) shortages++;
-                    else if ((double?)account?["profit"] < 0 && (double?)account?["revenue"] > 0) losses++;
+                    else if (WeeklyAccount.Optional(account,"profit") < 0 && WeeklyAccount.Optional(account,"revenue") > 0) losses++;
                 }
                 double unfunded = At("invest","unfunded",n) ?? 0;
                 o["statePrices"] = prices;
