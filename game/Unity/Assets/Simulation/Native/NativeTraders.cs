@@ -1,8 +1,6 @@
 using System;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using Ledger.Simulation.Markets;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Catalog = Ledger.Simulation.Inventory.Catalog;
 
@@ -10,13 +8,7 @@ namespace Ledger.Simulation
 {
     public static partial class NativeTraders
     {
-        static readonly ConditionalWeakTable<JObject, GameTables> Cache = new ConditionalWeakTable<JObject, GameTables>();
-        static GameTables Tables(NativeWorld w) => Cache.GetValue(w.Data, data =>
-        {
-            var text = new JObject(data.Properties().Where(p => p.Value is JObject table && table["rows"] is JArray))
-                .ToString(Formatting.None);
-            return new GameTables(text, GameTables.HashText(text));
-        });
+        static GameTables Tables(NativeWorld w) => NativeData.Tables(w.Data);
 
         static double[] Values(NativeWorld w, JToken t) => t == null || t.Type == JTokenType.Null ? null : w.Column<double>(t);
         static int Width(NativeWorld w) => (int)w.State["dims"]["nGoods"];
