@@ -22,12 +22,19 @@ namespace Ledger.Simulation
             return i>=0 && At(w,w.State["nations"]["tech"],n*t["techs"].Count+i)==1;
         }
         static double Scale(NativeWorld w,JToken b) => Scale(w,b,Scalar.OptionalReal(b["levels"])??0);
-        static double Scale(NativeWorld w,JToken b,double levels)
+        static double Scale(NativeWorld w,JToken b,double levels,int[] limits=null)
         {
-            if(levels<=1 || Yes(b["plot"])) return 1;
-            string type=Scalar.Text(b["type"]);
+            if(levels<=1 || BuildingMetrics.Plot(b)) return 1;
+            string type=BuildingMetrics.KindOf(b);
             if(!Scales(type,Scalar.Text(NativeData.Tables(w.Data).Find("buildings",type)?["group"]))) return 1;
-            return ScaleFactor(levels,ScaleLimit(w,Nation(w,Scalar.Integer(b["state"]))));
+            int n=Nation(w,BuildingMetrics.StateOf(b));
+            // Diplomacy and technologies cannot change inside one pipeline
+            // refresh or one private funding plan. Each has a separate cache.
+            if(limits==null && w.State.Annotation<BuildingIndex>() is BuildingIndex index && index.AllOwners)
+                limits=index.ScaleLimits??=new int[NativeData.Tables(w.Data)["nations"].Count];
+            if(limits==null || (uint)n>=(uint)limits.Length)return ScaleFactor(levels,ScaleLimit(w,n));
+            if(limits[n]==0)limits[n]=ScaleLimit(w,n);
+            return ScaleFactor(levels,limits[n]);
         }
 
         static bool Scales(string type,string group) => type!="construction" &&
@@ -211,18 +218,19 @@ namespace Ledger.Simulation
             int G=t["goods"].Count;
             var pipeline=Col(w,a["pipeline"]); var coming=Col(w,a["coming"]); var owed=Col(w,a["owed"]);
             var current=new double[pipeline.Length];
+            var limits=new int[t["nations"].Count];
             var live=new Dictionary<(int State,string Type),JObject>();
             var buildings=(JArray)x["buildings"];
             Array.Clear(pipeline,0,pipeline.Length); Array.Clear(owed,0,owed.Length);
             foreach(JObject b in buildings)
             {
                 if(Yes(b["closed"])) continue;
-                int s=Scalar.Integer(b["state"]);
-                if(!Yes(b["plot"]) && Scalar.OptionalInteger(b["into"])==null)
-                    live.TryAdd((s,Scalar.Text(b["type"])),b);
+                int s=BuildingMetrics.StateOf(b);
+                if(!BuildingMetrics.Plot(b) && Scalar.OptionalInteger(b["into"])==null)
+                    live.TryAdd((s,BuildingMetrics.KindOf(b)),b);
                 if(!(Scalar.OptionalReal(b["capacity"])>0)) continue;
                 var r=recipes.ForBuilding(b); var o=r.Outputs.FirstOrDefault();
-                if(o!=null && !o.IsService) current[s*G+o.Index]+=Open(b)*Scale(w,b)*Output(w,s,r,o);
+                if(o!=null && !o.IsService) current[s*G+o.Index]+=Open(b)*Scale(w,b,Scalar.OptionalReal(b["levels"])??0,limits)*Output(w,s,r,o);
             }
             foreach(var site in x["sites"])
             {

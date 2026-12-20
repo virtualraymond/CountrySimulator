@@ -582,22 +582,24 @@ namespace Ledger.Simulation
         internal static void ResetAccounts(JObject state,bool live)
         {
             int week = (int)state["week"];
-            foreach (JObject building in (JArray)state["buildings"])
+            foreach (JObject building in (JArray)state["buildings"]) ResetRow(building,week,live);
+        }
+
+        static void ResetRow(JObject building,int week,bool live)
+        {
+            if ((int?)building["retool"] > 0) building["retool"] = (int)building["retool"] - 1;
+            if (building["ramp"] is JObject ramp && week >= (double)ramp["w0"] + (double)ramp["len"])
+                building.Remove("ramp");
+            if (building["runFill"] is JArray fill) InputFills.Reset(fill);
+            var account = building["acct"];
+            if(live && account is JObject marker)
             {
-                if ((int?)building["retool"] > 0) building["retool"] = (int)building["retool"] - 1;
-                if (building["ramp"] is JObject ramp && week >= (double)ramp["w0"] + (double)ramp["len"])
-                    building.Remove("ramp");
-                if (building["runFill"] is JArray fill) InputFills.Reset(fill);
-                var account = building["acct"];
-                if(live && account is JObject marker)
-                {
-                    WeeklyAccount.Reset(marker,(bool?)building["plot"]==true);
-                    continue;
-                }
-                foreach (string field in Accounts) ResetField(account,field);
-                if ((bool?)building["plot"] == true)
-                    foreach (string field in PlotAccounts) ResetField(account,field);
+                WeeklyAccount.Reset(marker,BuildingMetrics.Plot(building));
+                return;
             }
+            foreach (string field in Accounts) ResetField(account,field);
+            if ((bool?)building["plot"] == true)
+                foreach (string field in PlotAccounts) ResetField(account,field);
         }
 
         public static double PlannedRun(JObject building, bool fiscal)
@@ -616,19 +618,42 @@ namespace Ledger.Simulation
             return idle > 0 ? Math.Min(run, (capacity - idle) / capacity) : run;
         }
 
-        public void Plan(JObject state, JArray reasons)
+        public void Plan(JObject state,JArray reasons)=>Plan(state,reasons,false);
+
+        internal void Plan(JObject state,JArray reasons,bool resetLive)
         {
-            var buildings = (JArray)state["buildings"];
+            var buildings=(JArray)state["buildings"];
             bool fiscal=state["fiscal"] is JObject;
-            for (int b = 0; b < Methods.Length; b++)
+            int week=Scalar.Integer(state["week"]);
+            // Reset and plan one independent row at a time. Queue only
+            // changes large enough to report, preserving building order.
+            var changes=new (bool Emit,double Run,double Noted)[Methods.Length];
+            int blocks=resetLive && Methods.Length>=512?Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)):1;
+            void Prepare(int block)
             {
-                var building = (JObject)buildings[b];
-                double run = PlannedRun(building, fiscal);
-                NativeWorld.Put(building, "run", run);
-                if (Scalar.OptionalFlag(building["plot"]) == true || Scalar.OptionalFlag(building["mothballed"]) == true || Scalar.OptionalFlag(building["closed"]) == true)
-                    continue;
-                double noted = BuildingMetrics.Read(building,BuildingMetrics.Field.Noted) ?? 1;
-                if (Math.Abs(run - noted) < .05) continue;
+                int end=Methods.Length*(block+1)/blocks;
+                for(int b=Methods.Length*block/blocks;b<end;b++)
+                {
+                    var building=(JObject)buildings[b];
+                    if(resetLive)ResetRow(building,week,true);
+                    bool plot=BuildingMetrics.Plot(building);
+                    bool closed=Scalar.OptionalFlag(building["mothballed"])==true || Scalar.OptionalFlag(building["closed"])==true;
+                    double run=PlannedRun(closed,plot,Scalar.Real(building["capacity"]),
+                        fiscal?BuildingMetrics.Read(building,BuildingMetrics.Field.Cap)??1:1,Scalar.OptionalReal(building["moth"])??0);
+                    NativeWorld.Put(building,"run",run);
+                    if(plot || closed)continue;
+                    double noted=BuildingMetrics.Read(building,BuildingMetrics.Field.Noted)??1;
+                    if(Math.Abs(run-noted)<.05)continue;
+                    changes[b]=(true,run,noted);
+                }
+            }
+            if(blocks==1)Prepare(0);
+            else System.Threading.Tasks.Parallel.For(0,blocks,Prepare);
+            for(int b=0;b<changes.Length;b++)
+            {
+                if(!changes[b].Emit)continue;
+                var building=(JObject)buildings[b];
+                double run=changes[b].Run,noted=changes[b].Noted;
                 var main = Methods[b].MainGood;
                 string good = main == null ? null : (string)tables["goods"][main.Index]["id"];
                 double held = good == null ? 0 : NativeWorld.Shelf.Read(building["held"],good) ?? 0;
@@ -637,7 +662,7 @@ namespace Ledger.Simulation
                 new ReportEvent {
                     Kind="produce",Actor=(building["id"] as JValue)?.Value,Act=run<noted?"cut":"raise",Amount=run,
                     Target=good==null?null:"good",Item=good,A=weeks
-                }.Emit(reasons,Scalar.Integer(state["week"]));
+                }.Emit(reasons,week);
                 BuildingMetrics.Put(building,BuildingMetrics.Field.Noted,run);
             }
         }

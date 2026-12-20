@@ -17,6 +17,7 @@ namespace Ledger.Simulation
             internal Dictionary<int,OpeningPrices> OpeningByHost;
             internal Dictionary<int,(string Id,bool Test,bool Restricted,string Denied)[]> OwnerGates;
             internal Recipe[] OpeningRecipes;
+            internal int[] ScaleLimits;
             public bool Planning,AllOwners;
             readonly List<int>[] byHost;
             readonly List<JToken>[] buildings;

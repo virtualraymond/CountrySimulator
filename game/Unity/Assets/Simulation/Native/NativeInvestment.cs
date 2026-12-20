@@ -141,6 +141,7 @@ namespace Ledger.Simulation
                 index.OpeningByHost=null;
                 index.OwnerGates=null;
                 index.OpeningRecipes=null;
+                index.ScaleLimits=null;
                 index.Planning=index.AllOwners=false;
                 if(scoped) w.State.RemoveAnnotations<BuildingIndex>();
             }

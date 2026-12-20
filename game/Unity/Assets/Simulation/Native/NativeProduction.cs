@@ -10,12 +10,12 @@ namespace Ledger.Simulation
             var state = w.State;
             if (Scalar.Integer(state["week"]) == 0) ServiceBases.Initialize(state, tables, w.Column);
             Harvest.Run(state, w.Random, tables, reasons, w);
-            ProductionPlan.ResetAccounts(state,w.LiveAccounts);
+            if(!w.LiveAccounts)ProductionPlan.ResetAccounts(state);
             var plan = new ProductionPlan(tables, state, new Recipes(tables), sparseServices:true);
             scratch.RemoveAnnotations<ProductionPlan>();
             scratch.AddAnnotation(plan);
             scratch["carting"] = w.AddColumn(plan.Carting);
-            plan.Plan(state, reasons);
+            plan.Plan(state,reasons,w.LiveAccounts);
         }
     }
 }
