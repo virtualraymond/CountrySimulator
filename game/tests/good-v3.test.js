@@ -51,6 +51,19 @@ test('hover card: Local, Market and World boxes, rank, makers, pop needs, taxes 
   if (atState.local) assert.ok(Number.isFinite(atState.local.price), 'from a state: its local price');
 });
 
+test('industrial goods have no household orders in the estimated breakdown', () => {
+  for (const id of ['iron', 'steel', 'tools']) {
+    assert.deepEqual(needsOf(tables, id), []);
+    const m = { ...good.goodModel(store, tables, me, id), row: { demand: 40 }, facts: null };
+    for (const hh of [null, { qty: 0, rows: [] }]) {
+      const html = good.soldBoughtHtml(m, hh);
+      assert.doesNotMatch(html, /Pop Needs|Pops and/);
+      assert.match(html, /Other buyers/);
+    }
+  }
+  assert.ok(needsOf(tables, 'paper').some(n => n.id === 'household_goods'));
+});
+
 test('pop needs read as standards of living, and a good no need buys says so', () => {
   const n = needsOf(tables, 'grain');
   assert.ok(n.some((x) => x.name === 'Staple food' && x.from === 'Subsistence' && x.to === 'Prosperous'));

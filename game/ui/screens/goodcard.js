@@ -256,7 +256,7 @@ function userCol(role, gid, facts, hh = null, tables = null) {
     const rest = ok(extra) ? extra - hh.qty : NaN;
     if (ok(rest) && rest > 0.005 * Math.max(1, total)) rows.push(`<li><span class="gc-bic">${icon('crate', { size: 26 })}</span><span class="gc-un"><b>Other uses</b><small>Estimated remainder: traders buying to export, the state and its stores</small></span><span class="num">${estimate(rest)}</span><span></span></li>`);
   }
-  else if (!facts.opening && ok(extra) && extra > 0.005) rows.push(`<li><span class="gc-bic">${icon(output ? 'plot' : 'people', { size: 26 })}</span><span class="gc-un"><b>${output ? 'Subsistence Farming & other' : 'Pops & other uses'}</b><small>Estimated remainder</small></span><span class="num">${estimate(extra)}</span><span></span></li>`);
+  else if (!facts.opening && ok(extra) && extra > 0.005) rows.push(`<li><span class="gc-bic">${icon(output ? 'plot' : 'crate', { size: 26 })}</span><span class="gc-un"><b>${output ? 'Subsistence Farming & other' : 'Other uses'}</b><small>Estimated remainder</small></span><span class="num">${estimate(extra)}</span><span></span></li>`);
   return `<div class="gc-uc"><h4 class="gc-band">${output ? 'Producers' : 'Users'}</h4>
     <div class="gc-ord"><span>${output ? 'Made at home' : 'Used at home'}</span><b>${!facts.opening && ok(total) ? esc(num(total)) : DASH}</b></div>
     ${rows.length ? `<ul class="gc-users">${rows.join('')}</ul>` : ''}
@@ -505,7 +505,7 @@ export function producingHtml(name, types, { build = false, label = 'Producing' 
 
 /** consumedHtml(needs) -> "Consumed by Pops of Comfortable to Prosperous standards (Fine goods)", one clause per need. */
 export function consumedHtml(needs) {
-  if (!needs?.length) return `<div class="gx-cons">${icon('people', { size: 14 })}No pop need buys it: only buildings use it.</div>`;
+  if (!needs?.length) return `<div class="gx-cons">${icon('people', { size: 14 })}No pop need includes this good.</div>`;
   return `<div class="gx-cons">${needs.map((n) => `Consumed by <em>Pops</em> of <em>Standards</em> <b>${esc(n.from ?? '')}</b>${n.to && n.to !== n.from ? ` to <b>${esc(n.to)}</b>` : ''} (<em>${esc(n.name)}</em>)`).join('<br>')}</div>`;
 }
 

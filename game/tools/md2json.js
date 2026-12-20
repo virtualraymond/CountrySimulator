@@ -743,6 +743,24 @@ async function readDoc(dir, file) {
   return parseMarkdown(text, file);
 }
 
+// The original design combined hand tools with household items. Keep its four
+// spending tiers, but use the household substitutes from pops-wages-needs.md.
+export function householdItems({ goods, needs }) {
+  const need = needs.find(n => n.id === 'household_goods');
+  const byId = new Map(goods.map(g => [g.id, g]));
+  if (!need || !['tools', 'furniture', 'glass', 'paper'].every(id => byId.has(id))) return;
+  need.goods = [
+    { good: 'furniture', weight: 1, max: 0.75, min: 0.1 },
+    { good: 'glass', weight: 1, max: 0.5, min: 0 },
+    { good: 'paper', weight: 0.5, max: 0.5, min: 0 },
+  ];
+  byId.get('tools').buyers = 'Buildings and construction sites';
+  byId.get('furniture').substitutes = 'Glass and paper for household goods';
+  byId.get('glass').buyers = 'Households and buildings';
+  byId.get('glass').substitutes = 'Furniture and paper for household goods';
+  byId.get('paper').buyers = 'Households, offices, schools and the press';
+}
+
 /** Convert every table. Returns { tables: {name: rows}, problems }. Pure apart from reading the design folder. */
 export async function convertAll(designDir = DEFAULTS.design, { geometryFile = path.join(DEFAULTS.mapOut, 'geometry.json') } = {}) {
   const sink = new Sink();
@@ -772,6 +790,7 @@ export async function convertAll(designDir = DEFAULTS.design, { geometryFile = p
   const { mapEdits, ...map } = finishMap(convertMap(docs.map, archetypes, sink), {
     doc: docs.map, editsDoc, geometry, laws: tables.laws, professions, buildings, methods, sink,
   });
+  householdItems(tables);
   Object.assign(tables, map);
   for (const [name, rows] of Object.entries(tables)) if (!rows.length) sink.note(name, 'no rows converted');
   return { tables, problems: sink.problems, mapEdits };
