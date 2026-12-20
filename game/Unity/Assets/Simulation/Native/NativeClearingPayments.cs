@@ -40,9 +40,14 @@ namespace Ledger.Simulation
                     if (!(a.Got > 0)) continue;
                     double part = cost * (a.Got / sold);
                     int seller = c.Country(w,a.Type,a.Id);
-                    if (buyer != seller && buyer != n) part = NativeTrade.Convert(w, part, n, buyer) / net;
-                    if (buyer == seller) c.Transfer(w,b.Type,b.Id,a.Type,a.Id,part);
-                    else NativeTrade.PayAcross(w, reasons, scratch, (int)b.Type, b.Id, (int)a.Type, a.Id, part);
+                    if(buyer==seller)c.Transfer(w,b.Type,b.Id,a.Type,a.Id,part);
+                    else
+                    {
+                        var payments=w.LiveAccounts ? c.Payments??=new NativeTrade.MarketPayments(w) : null;
+                        if(buyer!=n)part=(payments==null ? NativeTrade.Convert(w,part,n,buyer) :
+                            part*Tariffs.FxRate(payments.Par,n,buyer))/net;
+                        NativeTrade.PayAcross(w,reasons,scratch,(int)b.Type,b.Id,(int)a.Type,a.Id,part,null,buyer,seller,payments);
+                    }
                 }
                 if (buyer != n) cost /= net;
                 switch (b.Type)

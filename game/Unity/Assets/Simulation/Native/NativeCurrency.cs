@@ -54,18 +54,38 @@ namespace Ledger.Simulation
             return value;
         }
 
+        // Settlement can post thousands of transfers against the same reserves.
+        // Keep live column references. The credit fallback still posts immediately.
+        internal sealed class ReserveColumns
+        {
+            internal readonly double[] Gold,Silver,Par;
+            internal readonly NativeWorld.NumericColumn Standard;
+            internal readonly double Price;
+            internal ReserveColumns(NativeWorld w)
+            {
+                var b=w.State["banks"];var nat=w.State["nations"];
+                Gold=w.Column<double>(b["gold"]);Silver=w.Column<double>(b["silver"]);
+                Par=w.Column<double>(nat["par"]);
+                Standard=new NativeWorld.NumericColumn(w,nat["standard"]);
+                Price=Scalar.Real(w.State["continent"]["bullion"]["silverPrice"]);
+            }
+        }
         public static double ShipMetal(NativeWorld w,JArray reasons,JObject scratch,int from,int to,double gold,int region=-1)
+            =>ShipMetal(w,reasons,scratch,from,to,gold,region,null);
+
+        internal static double ShipMetal(NativeWorld w,JArray reasons,JObject scratch,int from,int to,double gold,int region,ReserveColumns reserves)
         {
             if (!(gold>0) || from==to) return 0;
-            var b=w.State["banks"]; var nat=w.State["nations"]; var bu=w.State["continent"]["bullion"];
-            var vault=w.Column<double>(b["gold"]);
+            var b=reserves==null?w.State["banks"]:null; var nat=reserves==null?w.State["nations"]:null;
+            var bu=reserves==null?w.State["continent"]["bullion"]:null;
+            var vault=reserves?.Gold??w.Column<double>(b["gold"]);
             if (from==-1) { vault[to]+=gold; return gold; }
-            double need=gold, price=Scalar.Real(bu["silverPrice"]), standard=Get(w,nat["standard"],from);
+            double need=gold, price=reserves?.Price??Scalar.Real(bu["silverPrice"]), standard=reserves==null?Get(w,nat["standard"],from):reserves.Standard.At(from);
             bool silverFirst=to!=-1 && (standard==0 || standard==1 && price>1/15.5);
             for (int k=0;k<(to==-1?1:2) && need>1e-12;k++)
             {
                 bool silver=(k==0)==silverFirst;
-                var stock=silver?w.Column<double>(b["silver"]):vault;
+                var stock=silver?(reserves?.Silver??w.Column<double>(b["silver"])):vault;
                 double unit=silver?price:1, take=Math.Min(need,Math.Max(0,stock[from])*unit);
                 if (!(take>0)) continue;
                 stock[from]-=take/unit;
@@ -73,7 +93,9 @@ namespace Ledger.Simulation
                 need-=take;
             }
             if (need<=1e-12) return gold;
-            var par=w.Column<double>(nat["par"]);
+            b??=w.State["banks"];
+            if(to==-1)bu??=w.State["continent"]["bullion"];
+            var par=reserves?.Par??w.Column<double>(nat["par"]);
             if(to==-1)
             {
                 var purse=w.Column<double>(w.State["continent"]["overseas"]["purse"]);

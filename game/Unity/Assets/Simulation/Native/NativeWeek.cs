@@ -118,8 +118,21 @@ namespace Ledger.Simulation
             spare.Replace(new JArray());
             var politics=previous.State["politics"] as JObject;
             politics?.Replace(new JObject());
-            ReserveRows(spare,politics);
+            // Retain the other large, plain containers with the same lifetime
+            // as the detached buildings. Routes and annotated rows have their
+            // own fork logic and must not be recycled through this path.
+            var sections=new Dictionary<string,JToken>();
+            foreach(string key in Reusable)
+            {
+                var prior=previous.State[key];
+                if(!(prior is JArray || prior is JObject))continue;
+                prior.Replace(JValue.CreateNull());
+                sections.Add(key,prior);
+            }
+            ReserveRows(spare,politics,sections);
         }
+
+        static readonly string[] Reusable={"sites","credit","fiscal","events","invest","diplo","nations","banks","research","pop","households","states"};
 
         // Only the fresh-campaign loader transfers ownership. Save imports,
         // previews and replays keep their independent input envelopes.
@@ -138,7 +151,7 @@ namespace Ledger.Simulation
             ReserveRows(spare,politics);
         }
 
-        void ReserveRows(JArray spare,JObject politics)
+        void ReserveRows(JArray spare,JObject politics,Dictionary<string,JToken> sections=null)
         {
             copyState=source=>
             {
@@ -157,6 +170,8 @@ namespace Ledger.Simulation
                         values[i]=Refresh(buildings,spare);
                     else if(field.Name=="politics" && politics!=null && value is JObject && UpdateValue(value,politics))
                         values[i]=politics;
+                    else if(sections!=null && sections.TryGetValue(field.Name,out var section) && UpdateValue(value,section))
+                        values[i]=section;
                     else values[i]=value.DeepClone();
                 }
                 if(spare.Count>=1024 && Environment.ProcessorCount>=4)
@@ -211,9 +226,13 @@ namespace Ledger.Simulation
             }
             if(before is JArray array && slot is JArray buffer)
             {
-                if(array.Count!=buffer.Count)return false;
-                for(int j=0;j<array.Count;j++)
+                // Construction and loan lists grow between successive weeks.
+                // Retain the common prefix and copy newly appended rows once.
+                int common=Math.Min(array.Count,buffer.Count);
+                for(int j=0;j<common;j++)
                     if(!UpdateValue(array[j],buffer[j]))buffer[j]=array[j].DeepClone();
+                while(buffer.Count>common)buffer.RemoveAt(buffer.Count-1);
+                for(int j=common;j<array.Count;j++)buffer.Add(array[j].DeepClone());
                 return true;
             }
             return false;

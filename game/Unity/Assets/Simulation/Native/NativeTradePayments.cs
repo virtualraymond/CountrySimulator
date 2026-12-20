@@ -50,25 +50,55 @@ namespace Ledger.Simulation
         public static double Convert(NativeWorld w,double amount,int from,int to) =>
             amount*Tariffs.FxRate(w.State["nations"]["par"] is JObject p?w.Column<double>(p):null,from,to);
 
+        internal sealed class MarketPayments
+        {
+            internal readonly double[] Par,Owners,In,Out;
+            internal double[] Gold,Deposits,Cross;
+            internal readonly int Count;
+            internal NativeCurrency.ReserveColumns Reserves;
+            internal MarketPayments(NativeWorld w)
+            {
+                var s=w.State;var nat=s["nations"];
+                Owners=D(w,nat,"ownersCash");
+                Count=Scalar.Integer(s["dims"]["nNations"]);
+                if(nat["par"] is JObject)Par=D(w,nat,"par");
+                if(s["trade"]?["moneyIn"] is JObject)
+                {
+                    In=D(w,s["trade"],"moneyIn"); Out=D(w,s["trade"],"moneyOut");
+                }
+            }
+            internal void Trader(int id,double delta)
+            {
+                Owners[id]+=delta;
+                if(In!=null)(delta>0?In:Out)[id]+=Math.Abs(delta);
+            }
+        }
+
         // The fee stays with the converting country's owners. Only net gold
         // crosses the border unless the payer is an overseas region.
         public static double PayAcross(NativeWorld w,JArray reasons,JObject scratch,int fromType,int fromId,
             int toType,int toId,double amountFrom,string purpose=null)
+            =>PayAcross(w,reasons,scratch,fromType,fromId,toType,toId,amountFrom,purpose,
+                HolderNation(w,fromType,fromId),HolderNation(w,toType,toId),null);
+
+        internal static double PayAcross(NativeWorld w,JArray reasons,JObject scratch,int fromType,int fromId,
+            int toType,int toId,double amountFrom,string purpose,int a,int b,MarketPayments market)
         {
-            int a=HolderNation(w,fromType,fromId),b=HolderNation(w,toType,toId);
             var s=w.State;
             var flows=s["flows"];
             if(!(amountFrom>0)) return a==b?amountFrom:0;
             if(fromType==4 && purpose!="redeem" && flows?["treasuryOut"] is JObject t)
                 w.Column<double>(t)[fromId]+=amountFrom;
-            double rate=Convert(w,1,a,b),fee=Tariffs.ExchangeFee*amountFrom;
+            double rate=market==null?Convert(w,1,a,b):Tariffs.FxRate(market.Par,a,b),fee=Tariffs.ExchangeFee*amountFrom;
             double got=a==b?amountFrom:(1-Tariffs.ExchangeFee)*amountFrom*rate;
-            Cash(w,fromType,fromId,-amountFrom);
-            Cash(w,toType,toId,got);
+            if(market!=null && fromType==5)market.Trader(fromId,-amountFrom);
+            else Cash(w,fromType,fromId,-amountFrom);
+            if(market!=null && toType==5)market.Trader(toId,got);
+            else Cash(w,toType,toId,got);
             if(a==b) return got;
             var nat=s["nations"];
-            var owners=D(w,nat,"ownersCash");
-            var gold=D(w,nat,"goldNet");
+            var owners=market?.Owners??D(w,nat,"ownersCash");
+            var gold=market==null?D(w,nat,"goldNet"):market.Gold??=D(w,nat,"goldNet");
             bool finance=s["fin"] is JObject;
             if(a<0)
             {
@@ -84,17 +114,18 @@ namespace Ledger.Simulation
             else
             {
                 owners[a]+=fee;
-                double value=(1-Tariffs.ExchangeFee)*amountFrom*D(w,nat,"par")[a];
+                double value=(1-Tariffs.ExchangeFee)*amountFrom*(market?.Par??D(w,nat,"par"))[a];
                 gold[a]-=value;
                 if(b>=0) gold[b]+=value;
                 if(finance)
                 {
-                    var deposits=D(w,s["banks"],"deposits");
-                    var cross=D(w,flows,"bankCross");
+                    var deposits=market==null?D(w,s["banks"],"deposits"):market.Deposits??=D(w,s["banks"],"deposits");
+                    var cross=market==null?D(w,flows,"bankCross"):market.Cross??=D(w,flows,"bankCross");
                     deposits[a]-=amountFrom-fee;
-                    cross[Scalar.Integer(s["dims"]["nNations"])+a]+=amountFrom-fee;
+                    cross[(market?.Count??Scalar.Integer(s["dims"]["nNations"]))+a]+=amountFrom-fee;
                     if(b>=0) { deposits[b]+=got;cross[b]+=got; }
-                    NativeCurrency.ShipMetal(w,reasons,scratch,a,b,value,b<0?toId:-1);
+                    if(market!=null && b>=0 && value>0)market.Reserves??=new NativeCurrency.ReserveColumns(w);
+                    NativeCurrency.ShipMetal(w,reasons,scratch,a,b,value,b<0?toId:-1,market?.Reserves);
                 }
             }
             return got;

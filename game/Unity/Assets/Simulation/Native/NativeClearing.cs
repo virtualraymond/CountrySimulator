@@ -50,6 +50,7 @@ namespace Ledger.Simulation
             readonly int[] home;
             internal double[] used;
             internal NativeHouseholds.Purchases Purchases;
+            internal NativeTrade.MarketPayments Payments;
             internal readonly JArray buildings;
             readonly double[] cash;
             readonly int professions;
@@ -64,6 +65,12 @@ namespace Ledger.Simulation
             internal void Transfer(NativeWorld w,Holder from,int buyer,Holder to,int seller,double amount)
             {
                 if (!(amount>0)) return;
+                if(from==Holder.Trader && to==Holder.Building && w.ClearingCash!=null)
+                {
+                    (Payments??=new NativeTrade.MarketPayments(w)).Trader(buyer,-amount);
+                    w.ClearingCash[seller]+=amount;
+                    return;
+                }
                 if (to!=Holder.Building || (from!=Holder.Households && from!=Holder.Building))
                 {
                     NativeMoney.Pay(w,(int)from,buyer,(int)to,seller,amount);
