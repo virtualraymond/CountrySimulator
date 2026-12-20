@@ -4,9 +4,9 @@ import { techId } from '../core/pm.js';
 
 // Only the selected project's cost and progress are used between month ends.
 // Preserve workplace order and let the existing method parser resolve variants.
-export function innovationInputs({world:w,tables,date}) {
+export function innovationInputs({world:w,tables,date},sourcesOnly=false) {
   const r=w.research;
-  if (!r || date.monthEnd) return {data:null};
+  if (!r || (date.monthEnd&&!sourcesOnly)) return {data:null};
   const {nStates:ns,nNations:nn}=w.dims, nt=tables.techs.rows.length;
   const workplaces=[];
   let bytes=nn*68+ns*20;
@@ -41,8 +41,19 @@ export function innovationInputs({world:w,tables,date}) {
       if (typeof value==='number') { number(value); count++; }
     buf.writeInt32LE(count,offset);
   }
-  return {data:buf.toString('base64',0,pos),tech:Buffer.from(w.nations.tech).toString('base64'),
+  return {sourcesOnly,data:buf.toString('base64',0,pos),tech:Buffer.from(w.nations.tech).toString('base64'),
     week:w.week,statWeek:r.statWeek??-1,weekOfMonth:date.weekOfMonth};
+}
+
+export function* monthlySources(ctx) {
+  const result=yield {phase:'monthlySources',packet:innovationInputs(ctx,true)};
+  const r=ctx.world.research, buf=Buffer.from(result.data,'base64');
+  let pos=0;
+  for(let n=0;n<ctx.world.dims.nNations;n++) {
+    r.rate[n]=buf.readDoubleLE(pos); pos+=8;
+    for(let k=0;k<NSRC;k++) { r.src[n*NSRC+k]=buf.readDoubleLE(pos); pos+=8; }
+  }
+  if(pos!==buf.length) throw Error('Monthly research source count');
 }
 
 export function applyInnovation({world:w,tables,date},result) {

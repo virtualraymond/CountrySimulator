@@ -69,7 +69,9 @@ for (const folder of ['core','saves','worker'])
   await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
     {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
 import { desktopTraders } from './routes-adapter.mjs';
-for (const [file,names] of [['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
+import { monthAdapters } from './month-adapter.mjs';
+await monthAdapters(runtime);
+for (const [file,names] of [['ai/index','DESK_BY_ID,runDesksFor,DESKS'],['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
   const path=join(runtime,'core',file+'.js');
   await writeFile(path,await readFile(path,'utf8')+'\nexport {'+names+'};\n');
 }

@@ -5,6 +5,10 @@ import { householdMix } from './views/household-mix.mjs';
 import { labourRecordInputs, applyLabourRecords } from './views/labour-records.mjs';
 import { weeklyPop } from './views/weekly-pop.mjs';
 import { servantInputs, applyServants } from './views/servants.mjs';
+import { tradeMonth } from './views/trade-month.mjs';
+import { desktopRunResearch } from './core/stages/research.js';
+import { desktopRunPolitics } from './core/stages/politics.js';
+import { desks } from './views/desks.mjs';
 import { prepareInvestment } from './core/finance/investment.js';
 import { movementStates } from './core/politics/movements.js';
 import { researchSources } from './core/research/research.js';
@@ -201,7 +205,12 @@ export function* settle({ctx,reasons,ledger,relay,late,sim},runs,stages,producti
     if (stages[i]==='population') {
       yield* population(ctx);
       yield {phase:'day',label:'population'};
-    } else expected[i].run(ctx);
+    } else if(stages[i]==='politics') {
+      yield* tradeMonth(ctx);
+      yield* desktopRunResearch(ctx);
+      yield* desktopRunPolitics(ctx);
+    } else if(stages[i]==='ai') yield* desks(ctx);
+    else throw Error('Unexpected settlement stage '+stages[i]);
   }
   for (const cmd of late) sim.inbox.push(cmd);
   const breaks=ledger.end(world,tables);

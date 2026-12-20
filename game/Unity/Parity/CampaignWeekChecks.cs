@@ -17,12 +17,17 @@ internal static class CampaignWeekChecks
             throw new InvalidDataException("Expected matching Aurelith opening");
         var slots = new SaveSlots(Path.Combine(root, "slots"));
         using var session = new CampaignSession(root, root, slots, setup, start, false);
-        for (int day = 0; day < 7; day++)
+        for (int day = 0; day < 28; day++)
         {
             session.Advance(false);
             if (session.Warning != null) throw new InvalidOperationException(session.Warning);
             if (session.Clock.Next.Index != day + 1) throw new InvalidDataException("Campaign cursor mismatch");
+            if (day % 7 == 6)
+            {
+                int week = day / 7 + 1;
+                File.WriteAllText(Path.Combine(root, $"campaign-native-{week}.json"), session.Snapshot().Serialize());
+                File.Move(Path.Combine(root,"campaign-events.json"), Path.Combine(root,$"events-{week}.json"));
+            }
         }
-        File.WriteAllText(Path.Combine(root, "campaign-native.json"), session.Snapshot().Serialize());
     }
 }

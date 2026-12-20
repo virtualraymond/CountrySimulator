@@ -7,7 +7,9 @@ import { join, resolve } from 'node:path';
 const scratch = await mkdtemp(join(tmpdir(), (process.env.CODEX_THREAD_ID || 'ledger') + '-unity-'));
 const opts = {cwd:import.meta.dirname, stdio:'inherit', windowsHide:true};
 try {
-  for (const file of ['check.mjs','content.mjs','panels.mjs','weekly.mjs','campaign-week.mjs','production.mjs','staffing.mjs','floors.mjs','capacity.mjs',
+  for (const file of ['check.mjs','content.mjs','panels.mjs','weekly.mjs','campaign-week.mjs','month-close.mjs',
+    '../ExperienceChecks/check.mjs','../RankChecks/check.mjs','../BreadChecks/check.mjs','../DeskRecordChecks/check.mjs','../LeadershipChecks/check.mjs','../ResearchPointChecks/check.mjs','../LicenceChecks/check.mjs',
+    'production.mjs','staffing.mjs','floors.mjs','capacity.mjs',
     '../DecisionChecks/check.mjs','../SignalChecks/check.mjs','../ExpectationChecks/check.mjs','../SeparationChecks/check.mjs',
     '../MatchingChecks/check.mjs','../PlotChecks/check.mjs','../GroupChecks/check.mjs','../PaymentChecks/check.mjs','../WageChecks/check.mjs',
     '../TariffChecks/check.mjs','../OverseasChecks/check.mjs','../TransitChecks/check.mjs',

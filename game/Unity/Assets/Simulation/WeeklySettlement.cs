@@ -232,6 +232,28 @@ namespace Ledger.Simulation
                 if ((string)result["label"] != "population") throw new InvalidDataException("Expected population boundary");
                 yield return result;
                 Resume("day",null);
+                Resume("tradeMonth",TradeMonth.Run(Packet("tradeMonth")));
+                if ((string)result["phase"] == "researchBegin")
+                {
+                    Resume("researchBegin",ResearchPoints.Begin(Packet("researchBegin")));
+                    if ((string)result["phase"] == "licences") Resume("licences",Licences.Orders(Packet("licences"),tables));
+                    if ((string)result["phase"] == "royalties") Resume("royalties",Licences.Royalties(Packet("royalties")));
+                    Resume("experience",Experience.Run(Packet("experience"),tables));
+                    Resume("monthlySources",Innovation.Run(Packet("monthlySources"),tables));
+                    Resume("researchSpend",ResearchPoints.Spend(Packet("researchSpend"),tables));
+                }
+                if ((string)result["phase"] == "powerRanks")
+                {
+                    Resume("powerRanks",PowerRanks.Run(Packet("powerRanks"),tables));
+                    Resume("bread",Bread.Flags(Packet("bread")));
+                    Resume("unrest",Bread.Unrest(Packet("unrest")));
+                }
+            }
+            if ((string)result["phase"] == "leadership")
+            {
+                Resume("leadership",Leadership.Run(Packet("leadership"),tables));
+                Resume("deskRecords",DeskRecords.Run(Packet("deskRecords"),tables));
+                Resume("deskCalendar",DeskCalendar.Run(Packet("deskCalendar")));
             }
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             yield return result;

@@ -15,7 +15,7 @@ namespace Ledger.Simulation
             public int Project;
         }
 
-        static bool Researchable(GameTables.Table techs, byte[] known, int n, int t)
+        public static bool Researchable(GameTables.Table techs, byte[] known, int n, int t)
         {
             if (t < 0 || t >= techs.Count) return false;
             int start = n * techs.Count;
@@ -93,6 +93,10 @@ namespace Ledger.Simulation
                 double literacy = a.People > 0 ? 100 * a.Literate / a.People : 0;
                 double cap = InnovationCap(literacy) + a.Principle * a.School;
                 double rate = Math.Min(produced, cap);
+                writer.Write(rate);
+                writer.Write(50.0); writer.Write(a.Uni); writer.Write(a.Lab);
+                writer.Write(produced - raw); writer.Write(rate - produced);
+                if ((bool?)packet["sourcesOnly"] == true) continue;
                 double earned = rate * weeks;
                 a.Pool += earned;
                 if (Researchable(tables["techs"], known, n, a.Project))
@@ -101,9 +105,6 @@ namespace Ledger.Simulation
                     a.Progress += used;
                     a.Pool -= used;
                 }
-                writer.Write(rate);
-                writer.Write(50.0); writer.Write(a.Uni); writer.Write(a.Lab);
-                writer.Write(produced - raw); writer.Write(rate - produced);
                 writer.Write(earned); writer.Write(a.Pool); writer.Write(a.Progress);
             }
             return new JObject { ["data"] = Convert.ToBase64String(stream.ToArray()) };

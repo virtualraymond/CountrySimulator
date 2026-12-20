@@ -1,4 +1,4 @@
-// One real Aurelith opening, loaded identically by the campaign and browser.
+// Compare the first four Aurelith weeks, including the first month end.
 // Pass the generated content directory. All writes and the observation hook
 // stay in a private copy, including when a shared runtime is being rebuilt.
 import assert from 'node:assert/strict';
@@ -49,44 +49,46 @@ const opts={cwd:import.meta.dirname,stdio:'inherit',windowsHide:true};
 execFileSync('dotnet',['build','Parity.csproj','-c','Release','-o',file('bin'),
   '-p:IntermediateOutputPath='+file('obj')+'/'],opts);
 execFileSync('dotnet',[file('bin/Parity.dll'),root,'campaign-week'],opts);
-const actual=await json('campaign-native.json');
-const events=await json('campaign-events.json');
-const {reasons}=runWeek(sim);
-const alerts=sim.world.alerts.splice(0);
-const expected=makeEnvelope(sim,{nation,gameVersion});
-await save('campaign-browser.json',expected);
-await save('campaign-browser-events.json',{reasons,alerts});
+for(let week=1;week<=4;week++) {
+  const actual=await json('campaign-native-'+week+'.json');
+  const events=await json('events-'+week+'.json');
+  const {reasons}=runWeek(sim);
+  const alerts=sim.world.alerts.splice(0);
+  const expected=makeEnvelope(sim,{nation,gameVersion});
+  await save('campaign-browser.json',expected);
+  await save('campaign-browser-events.json',{reasons,alerts});
 
-const errors=[];
-function compare(a,b,path) {
-  if(isDeepStrictEqual(a,b)) return;
-  if(errors.length>=30) return;
-  if(a && b && typeof a==='object' && typeof b==='object') {
-    if(a.$ta && a.$ta===b.$ta) {
-      const x=decodeTyped(a),y=decodeTyped(b);
-      for(let i=0;i<Math.max(x.length,y.length);i++) if(!Object.is(x[i],y[i])) {
-        errors.push(path+'['+i+'] '+x[i]+' vs '+y[i]); return;
+  const errors=[];
+  function compare(a,b,path) {
+    if(isDeepStrictEqual(a,b)) return;
+    if(errors.length>=30) return;
+    if(a && b && typeof a==='object' && typeof b==='object') {
+      if(a.$ta && a.$ta===b.$ta) {
+        const x=decodeTyped(a),y=decodeTyped(b);
+        for(let i=0;i<Math.max(x.length,y.length);i++) if(!Object.is(x[i],y[i])) {
+          errors.push(path+'['+i+'] '+x[i]+' vs '+y[i]); return;
+        }
+      }
+      if(Array.isArray(a)===Array.isArray(b)) {
+        for(const k of new Set([...Object.keys(a),...Object.keys(b)])) {
+          if(errors.length>=30) break;
+          compare(a[k],b[k],path+'.'+k);
+        }
+        return;
       }
     }
-    if(Array.isArray(a)===Array.isArray(b)) {
-      for(const k of new Set([...Object.keys(a),...Object.keys(b)])) {
-        if(errors.length>=30) break;
-        compare(a[k],b[k],path+'.'+k);
-      }
-      return;
-    }
+    errors.push(path+' '+String(a).slice(0,90)+' vs '+String(b).slice(0,90));
   }
-  errors.push(path+' '+String(a).slice(0,90)+' vs '+String(b).slice(0,90));
+  // Compare the JSON wire representation, including typed-array bytes and key presence.
+  const browser=await json('campaign-browser.json'), browserEvents=await json('campaign-browser-events.json');
+  for(const [label,a,b] of [['save',actual,browser],['reasons',events.reasons,browserEvents.reasons],['alerts',events.alerts,browserEvents.alerts]]) {
+    if(isDeepStrictEqual(a,b)) continue;
+    const start=errors.length;
+    compare(a,b,label);
+    if(start===errors.length) errors.push(label+' differs');
+  }
+  if(errors.length) throw Error('Campaign mismatches (native vs browser)\n'+errors.join('\n'));
+  assert.equal(actual.week,week);
+  console.log(`Aurelith week ${week} matched the complete save, ${reasons.length} reasons and ${alerts.length} alerts.`);
 }
-// Compare the JSON wire representation, including typed-array bytes and key presence.
-const browser=await json('campaign-browser.json'), browserEvents=await json('campaign-browser-events.json');
-for(const [label,a,b] of [['save',actual,browser],['reasons',events.reasons,browserEvents.reasons],['alerts',events.alerts,browserEvents.alerts]]) {
-  if(isDeepStrictEqual(a,b)) continue;
-  const start=errors.length;
-  compare(a,b,label);
-  if(start===errors.length) errors.push(label+' differs');
-}
-if(errors.length) throw Error('Campaign mismatches (native vs browser)\n'+errors.join('\n'));
-assert.equal(actual.week,1);
 await rm(root,{recursive:true,force:true});
-console.log(`Aurelith week 1: complete save including RNG and inbox, ${reasons.length} reasons and ${alerts.length} alerts matched.`);
