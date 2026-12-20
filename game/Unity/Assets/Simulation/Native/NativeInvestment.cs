@@ -172,6 +172,7 @@ namespace Ledger.Simulation
                 Scalar.OptionalInteger(buildings[i]["ownerNation"])??Nation(w,Scalar.Integer(buildings[i]["state"])));
             var eligible=new int[N][];
             var terms=new Terms[N];
+            var bids=new BidRows();
             var queue=Array.Empty<Proposal>();
             var work=Array.Empty<Proposal>();
             int revision=0;
@@ -179,6 +180,7 @@ namespace Ledger.Simulation
             if(N==0) { yield return "early investment"; yield return "investment"; }
             for(int n=0;n<N;n++)
             {
+                bids.Clear();
                 if(n==N/7) yield return "early investment";
                 if(n==3*N/4) yield return "investment";
                 revision++;
@@ -189,7 +191,7 @@ namespace Ledger.Simulation
                 // Reopening changes capacity, but leaves banking policy and lender rates unchanged.
                 double hurdle=Cheapest(w,n);
                 List<Bid> Options(int host) => !NativeData.Tables(w.Data).Has("buildings") ? new List<Bid>() :
-                    ScanCandidates(w,reasons,scratch,n,host,priv,null,null,audit!=null && !audit.Deferred,ownerRate:hurdle);
+                    ScanCandidates(w,reasons,scratch,n,host,priv,null,null,audit!=null && !audit.Deferred,ownerRate:hurdle,rows:bids);
                 var candidates=Options(n);
                 if(moth) ReopenBids(w,reasons,scratch,n,candidates);
                 if(!priv) continue;
@@ -332,7 +334,7 @@ namespace Ledger.Simulation
                         reasons.Add(item);
                     }
                 }
-                // Merge sort copies only the left half. Drop bid callbacks before the next investor.
+                // Merge sort copies only the left half. Drop bid references before the next investor.
                 Array.Clear(queue,0,tail);
                 Array.Clear(work,0,tail/2);
                 audit?.Finish();

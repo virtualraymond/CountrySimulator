@@ -9,6 +9,39 @@ namespace Ledger.Simulation
     {
         // During owner planning only the player's audit needs a projection.
         // The same numeric bid feeds the inspector and the actual funding decision.
+        // An investor retains every host's bids until funding has finished.
+        // A recorded ranking stores its own Entry, never the live bid.
+        sealed class BidRows
+        {
+            readonly List<Bid> rows=new List<Bid>();
+            int used;
+            internal Bid Take()
+            {
+                if(used==rows.Count)rows.Add(new Bid());
+                return rows[used++];
+            }
+            internal void Clear()
+            {
+                for(int i=0;i<used;i++)
+                {
+                    var row=rows[i];
+                    row.Inputs=null;row.Book=null;row.Display=null;row.Current=null;
+                    row.Recipe=null;row.Keys=default;row.Priority=null;
+                }
+                used=0;
+            }
+        }
+
+        internal sealed class ScoreInputs
+        {
+            internal NativeWorld World;
+            internal CandidateDemand Demand;
+            internal PriceScan Prices;
+            internal int Goods;
+            internal bool SellOrders,HasLocal,PrivateRank;
+            internal double Need,Confidence;
+        }
+
         internal sealed class Bid
         {
             public int State,ScanOrder;
@@ -23,8 +56,18 @@ namespace Ledger.Simulation
             // here and expose it to report readers only when a report exists.
             public ForecastBook Book;
             public Dependencies Keys;
-            public Action<JObject> Update;
-            public Func<JObject> Details;
+            internal ScoreInputs Inputs;
+            internal int TypeIndex,Main;
+            internal Recipe Recipe;
+            internal JObject Current;
+            internal double CrewWeeks;
+            internal bool National,Existing,Ringed;
+            internal void Update(JObject target)=>Score(this,target,Book);
+            internal JObject Details()=>new JObject {
+                ["at"]=Score(this,null,Book,true,true,true),
+                ["no"]=Book==null?null:Score(this,null,Book,false,false,true),
+                ["now"]=Score(this,null,null,true,true,true)
+            };
             public JObject Report;
             internal NativeInvestmentAudit.Entry Display;
         }
@@ -173,8 +216,138 @@ namespace Ledger.Simulation
             return !(staff.Profession>=0 && staff.PerCap>0 && Math.Max(0,staff.Free)/staff.PerCap<min);
         }
 
+        // Repricing uses a shared host context and the original candidate
+        // inputs. The funding quote can replace Bid.Hurdle after scoring.
+        static JObject Score(Bid bid,JObject target,ForecastBook book,bool withOwn=true,bool lines=false,bool detailOnly=false)
+        {
+            var inputs=bid.Inputs;
+            var w=inputs.World;var demand=inputs.Demand;var priceScan=inputs.Prices;
+            int ng=inputs.Goods,s=bid.State,j=bid.TypeIndex,main=bid.Main;
+            bool hasLocal=inputs.HasLocal,sellOrders=inputs.SellOrders,privateRank=inputs.PrivateRank;
+            bool test=!bid.Project.Whole,fresh=bid.Fresh,ringed=bid.Ringed;
+            var current=bid.Current;var type=bid.Type;var r=bid.Recipe;
+            double crew=bid.CrewWeeks,cost=bid.Project.Cost,duration=bid.Project.Time,signal=bid.Signal;
+            double conf=inputs.Confidence,need=inputs.Need;
+            double Return(double exp)=>exp/(cost*(1+need*duration));
+            int Key(Recipe.Flow a)=>a.Index+(a.IsService?ng:0);
+            double scale=book?.Marginal(s,type)??1,sold=1;
+            if(book==null && current!=null)
+            {
+                double levels=Scalar.OptionalReal(current["levels"])??0;
+                double before=levels*Scale(w,current,levels);
+                scale=(levels+1)*Scale(w,current,levels+1)-before;
+            }
+            // Most projects have only one additional output order.
+            int firstKey=-1;
+            double firstExtra=0;
+            Dictionary<int,double> extra=null;
+            bool remaining=hasLocal;
+            if(!test && sellOrders)
+            {
+                double? st=bid.National?demand.SellThrough(j):null;
+                foreach(var a in r.Outputs)
+                {
+                    int k=Key(a);
+                    if(bid.National && !a.IsService && demand.Remaining(s,k) is double left)
+                    {
+                        remaining=true;
+                        double q=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a));
+                        if(k==main) sold=q>0?Math.Min(st??1,left/q):0;
+                        continue;
+                    }
+                    if(st.HasValue) { if(k==main) sold=st.Value; continue; }
+                    var orders=demand.NewOrders(s,r,a,book,withOwn,scale);
+                    if(k==main) sold=orders.st;
+                    if(orders.add>0)
+                    {
+                        if(firstKey<0 || firstKey==k){firstKey=k;firstExtra=orders.add;}
+                        else (extra??=new Dictionary<int,double>())[k]=orders.add;
+                    }
+                }
+            }
+            double run=Math.Min(1,Math.Max(0,sold));
+            double PriceOf(Recipe.Flow a,bool best=false,bool own=true)
+            {
+                double price=best && !a.IsService && priceScan!=null ? priceScan.Price(s,a.Index) :
+                    book?.LocalPrice(s,a) ?? ItemPrice(w,s,a);
+                int key=Key(a);
+                double add=0;
+                if(key==firstKey)add=firstExtra;
+                else extra?.TryGetValue(key,out add);
+                return book?.Quote(r,s,key,own && withOwn,run*scale,add,price)??price;
+            }
+            double impact=0;
+            if(book!=null && withOwn && run>0 && remaining && book.Levels(s,type)>0)
+            {
+                double levels=book.Levels(s,type);
+                var b=current;
+                double active=Math.Max(0,levels-(Scalar.OptionalReal(b?["levels"])??Scalar.OptionalReal(b?["capacity"])??0));
+                if(b!=null) active+=Open(b)*(Scalar.OptionalReal(b["run"])??1)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
+                double units=active*book.Mult(s,type,levels);
+                double Delta(Recipe.Flow a)=>PriceOf(a)-PriceOf(a,false,false);
+                foreach(var a in r.Outputs) impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a);
+                foreach(var a in r.Inputs) impact-=units*a.PerCapacity*Delta(a);
+                foreach(var a in r.Running) impact-=units*a.PerCapacity*Delta(a);
+            }
+            double Revenue(bool best)
+            {
+                double sum=0;
+                foreach(var a in r.Outputs) sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best);
+                return sum;
+            }
+            // Both valuations buy the same inputs and labour. Quote
+            // them once, subtracting in the original order for each.
+            bool useBest=!(ringed && bid.Existing);
+            double localRevenue=fresh?0:Revenue(false);
+            double bestRevenue=useBest?Revenue(true):0;
+            double local=localRevenue,best=bestRevenue;
+            void Charge(double cost)
+            {
+                if(!fresh)local-=cost;
+                if(useBest)best-=cost;
+            }
+            if(!fresh || useBest)
+            {
+                foreach(var a in r.Inputs)Charge(scale*a.PerCapacity*PriceOf(a));
+                foreach(var a in r.Running)Charge(scale*a.PerCapacity*PriceOf(a));
+                foreach(var job in r.Staff)Charge(job.PerCapacity*(book?.Pay(s,job.Profession) ?? Wage(w,s,job.Profession)));
+            }
+            double start=.7*52*(run*best+impact)*conf, here=52*(run*local+impact)*conf;
+            double exp=ringed?here:start, own=bid.Existing?here:start;
+            double rev=detailOnly || target!=null ? run*(fresh?(useBest?bestRevenue:Revenue(true)):localRevenue) : 0, bal=run*(fresh?best:local);
+            if(!detailOnly)
+            {
+                bid.Project.Exp=exp; bid.Project.Own=own; bid.Return=Return(exp);
+                if(target!=null)
+                {
+                    target["perUnit"]=new JObject { ["exp"]=exp,["cost"]=cost,["ret"]=bid.Return,["raw"]=exp/cost,
+                        ["rev"]=rev,["bal"]=bal,["signal"]=signal,["T"]=duration,["coming"]=0,
+                        ["trend"]=bid.Trend,["hurdle"]=need };
+                    target["place"]["own"]=new JObject { ["exp"]=own,["ret"]=Return(own),["ring"]=bid.Existing };
+                }
+                if(privateRank && book!=null) bid.Priority=Priority(book,s,crew,r,exp,scale*run,target,bid.Display);
+                return null;
+            }
+            var detail=JObject.FromObject(new {exp,ownExp=own,rev,bal,impact=remaining?(double?)impact:null,run,kE=scale});
+            if(!lines) return detail;
+            JObject Line(Recipe.Flow a,bool produced)
+            {
+                double qty=scale*run*(produced?(book?.Produced(s,r,a) ?? Output(w,s,r,a)):a.PerCapacity);
+                return JObject.FromObject(new {item=new {kind=a.IsService?"service":"good",idx=a.Index},
+                    qty,value=qty*PriceOf(a,produced && fresh)});
+            }
+            var outs=new JArray();var ins=new JArray();var staff=new JArray();
+            foreach(var a in r.Outputs)outs.Add(Line(a,true));
+            foreach(var a in r.Inputs)ins.Add(Line(a,false));
+            foreach(var a in r.Running)ins.Add(Line(a,false));
+            foreach(var job in r.Staff)staff.Add(JObject.FromObject(new {prof=job.Profession,
+                n=run*job.PerCapacity,wage=run*job.PerCapacity*Wage(w,s,job.Profession)}));
+            detail["out"]=outs; detail["in"]=ins; detail["staff"]=staff;
+            return detail;
+        }
+
         static List<Bid> ScanCandidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
-            bool privateRank,JObject only,string reportType,bool report,bool worksOnly=false,double? ownerRate=null)
+            bool privateRank,JObject only,string reportType,bool report,bool worksOnly=false,double? ownerRate=null,BidRows rows=null)
         {
             var t=NativeData.Tables(w.Data);
             var x=w.State; var inv=x["invest"];
@@ -260,6 +433,8 @@ namespace Ledger.Simulation
             bool hasLocal=fc!=null && sellOrders && x["markets"]["localWanted"] is JObject;
             var population=Col(w,x["households"]?["pop"]);
             var output=new List<Bid>();
+            var inputs=new ScoreInputs { World=w,Demand=demand,Prices=priceScan,Goods=ng,
+                SellOrders=sellOrders,HasLocal=hasLocal,PrivateRank=privateRank,Need=need,Confidence=conf };
             double[] railCapacity=null;
             var audit=scratch?.Annotation<NativeInvestmentAudit>();
             var fillLast=Col(w,inv["fillLast"]);
@@ -379,19 +554,23 @@ namespace Ledger.Simulation
                     int main=Key(o);
                     double buys=buyLast?[s*ni+main]??0,makes=makeLast?[s*ni+main]??0;
                     double q1=report?Output(w,s,r,o):0;
-                    double Return(double exp)=>exp/(cost*(1+need*duration));
                     var staff=demand.Staff(s,r);
                     var employment=demand.Employ(s,j);
-                    var bid=new Bid { ScanOrder=output.Count,
-                        Display=audit?.Deferred==true?new NativeInvestmentAudit.Entry():null,
-                        State=s,Type=type,Signal=signal,Host=host==n ? null : host,Staff=staff,Fresh=fresh,Buys=buys,Makes=makes,
-                        Trend=ringed?trend[j]:0,Hurdle=need,
-                        Project=new PrivateQuotes.Project {
-                            Cost=cost,Time=duration,Whole=!test,Local=cap[i]>0 || fresh,
-                            Scale=cap[i]>0?cap[i]:Math.Max(5,.03*pop),
-                            Room=NativeConstruction.LimitRoom(w,s,type,placement),Moth=moth[i]>0,
-                            Employment=employment?.Share??1,Hired=employment?.Hired??false
-                        }
+                    // A detailed report exposes its bid to subsequent UI requests.
+                    var bid=report || rows==null ? new Bid() : rows.Take();
+                    bid.ScanOrder=output.Count;
+                    bid.Inputs=inputs;bid.Recipe=r;bid.Current=current;
+                    bid.TypeIndex=j;bid.Main=main;bid.CrewWeeks=crew;
+                    bid.National=natCap[j]>0;bid.Existing=cap[i]>0;bid.Ringed=ringed;
+                    bid.Display=audit?.Deferred==true?new NativeInvestmentAudit.Entry():null;
+                    bid.State=s;bid.Type=type;bid.Signal=signal;bid.Host=host==n?null:host;
+                    bid.Staff=staff;bid.Fresh=fresh;bid.Buys=buys;bid.Makes=makes;
+                    bid.Trend=ringed?trend[j]:0;bid.Hurdle=need;
+                    bid.Project=new PrivateQuotes.Project {
+                        Cost=cost,Time=duration,Whole=!test,Local=cap[i]>0 || fresh,
+                        Scale=cap[i]>0?cap[i]:Math.Max(5,.03*pop),
+                        Room=NativeConstruction.LimitRoom(w,s,type,placement),Moth=moth[i]>0,
+                        Employment=employment?.Share??1,Hired=employment?.Hired??false
                     };
                     if(report)
                     {
@@ -408,128 +587,11 @@ namespace Ledger.Simulation
                             ["scale"]=bid.Project.Scale,["place"]=place};
                         if(host!=n) bid.Report["host"]=host;
                     }
-                    JObject Value(JObject target,ForecastBook book,bool withOwn=true,bool lines=false,bool detailOnly=false)
-                    {
-                        double scale=book?.Marginal(s,type)??1,sold=1;
-                        if(book==null && current!=null)
-                        {
-                            double levels=Scalar.OptionalReal(current["levels"])??0;
-                            double before=levels*Scale(w,current,levels);
-                            scale=(levels+1)*Scale(w,current,levels+1)-before;
-                        }
-                        // Most projects have only one additional output order.
-                        int firstKey=-1;
-                        double firstExtra=0;
-                        Dictionary<int,double> extra=null;
-                        bool remaining=hasLocal;
-                        if(!test && sellOrders)
-                        {
-                            double? st=natCap[j]>0?demand.SellThrough(j):null;
-                            foreach(var a in r.Outputs)
-                            {
-                                int k=Key(a);
-                                if(natCap[j]>0 && !a.IsService && demand.Remaining(s,k) is double left)
-                                {
-                                    remaining=true;
-                                    double q=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a));
-                                    if(k==main) sold=q>0?Math.Min(st??1,left/q):0;
-                                    continue;
-                                }
-                                if(st.HasValue) { if(k==main) sold=st.Value; continue; }
-                                var orders=demand.NewOrders(s,r,a,book,withOwn,scale);
-                                if(k==main) sold=orders.st;
-                                if(orders.add>0)
-                                {
-                                    if(firstKey<0 || firstKey==k){firstKey=k;firstExtra=orders.add;}
-                                    else (extra??=new Dictionary<int,double>())[k]=orders.add;
-                                }
-                            }
-                        }
-                        double run=Math.Min(1,Math.Max(0,sold));
-                        double PriceOf(Recipe.Flow a,bool best=false,bool own=true)
-                        {
-                            double price=best && !a.IsService && priceScan!=null ? priceScan.Price(s,a.Index) :
-                                book?.LocalPrice(s,a) ?? ItemPrice(w,s,a);
-                            int key=Key(a);
-                            double add=0;
-                            if(key==firstKey)add=firstExtra;
-                            else extra?.TryGetValue(key,out add);
-                            return book?.Quote(r,s,key,own && withOwn,run*scale,add,price)??price;
-                        }
-                        double impact=0;
-                        if(book!=null && withOwn && run>0 && remaining && book.Levels(s,type)>0)
-                        {
-                            double levels=book.Levels(s,type);
-                            var b=current;
-                            double active=Math.Max(0,levels-(Scalar.OptionalReal(b?["levels"])??Scalar.OptionalReal(b?["capacity"])??0));
-                            if(b!=null) active+=Open(b)*(Scalar.OptionalReal(b["run"])??1)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
-                            double units=active*book.Mult(s,type,levels);
-                            double Delta(Recipe.Flow a)=>PriceOf(a)-PriceOf(a,false,false);
-                            foreach(var a in r.Outputs) impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a);
-                            foreach(var a in r.Inputs) impact-=units*a.PerCapacity*Delta(a);
-                            foreach(var a in r.Running) impact-=units*a.PerCapacity*Delta(a);
-                        }
-                        double Revenue(bool best)
-                        {
-                            double sum=0;
-                            foreach(var a in r.Outputs) sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best);
-                            return sum;
-                        }
-                        // Both valuations buy the same inputs and labour. Quote
-                        // them once, subtracting in the original order for each.
-                        bool useBest=!(ringed && cap[i]>0);
-                        double localRevenue=fresh?0:Revenue(false);
-                        double bestRevenue=useBest?Revenue(true):0;
-                        double local=localRevenue,best=bestRevenue;
-                        void Charge(double cost)
-                        {
-                            if(!fresh)local-=cost;
-                            if(useBest)best-=cost;
-                        }
-                        if(!fresh || useBest)
-                        {
-                            foreach(var a in r.Inputs)Charge(scale*a.PerCapacity*PriceOf(a));
-                            foreach(var a in r.Running)Charge(scale*a.PerCapacity*PriceOf(a));
-                            foreach(var job in r.Staff)Charge(job.PerCapacity*(book?.Pay(s,job.Profession) ?? Wage(w,s,job.Profession)));
-                        }
-                        double start=.7*52*(run*best+impact)*conf, here=52*(run*local+impact)*conf;
-                        double exp=ringed?here:start, own=cap[i]>0?here:start;
-                        double rev=detailOnly || target!=null ? run*(fresh?(useBest?bestRevenue:Revenue(true)):localRevenue) : 0, bal=run*(fresh?best:local);
-                        if(!detailOnly)
-                        {
-                            bid.Project.Exp=exp; bid.Project.Own=own; bid.Return=Return(exp);
-                            if(target!=null)
-                            {
-                                target["perUnit"]=new JObject { ["exp"]=exp,["cost"]=cost,["ret"]=bid.Return,["raw"]=exp/cost,
-                                    ["rev"]=rev,["bal"]=bal,["signal"]=signal,["T"]=duration,["coming"]=0,
-                                    ["trend"]=bid.Trend,["hurdle"]=need };
-                                target["place"]["own"]=new JObject { ["exp"]=own,["ret"]=Return(own),["ring"]=cap[i]>0 };
-                            }
-                            if(privateRank && book!=null) bid.Priority=Priority(book,s,crew,r,exp,scale*run,target,bid.Display);
-                            return null;
-                        }
-                        var detail=JObject.FromObject(new {exp,ownExp=own,rev,bal,impact=remaining?(double?)impact:null,run,kE=scale});
-                        if(!lines) return detail;
-                        JObject Line(Recipe.Flow a,bool produced)
-                        {
-                            double qty=scale*run*(produced?(book?.Produced(s,r,a) ?? Output(w,s,r,a)):a.PerCapacity);
-                            return JObject.FromObject(new {item=new {kind=a.IsService?"service":"good",idx=a.Index},
-                                qty,value=qty*PriceOf(a,produced && fresh)});
-                        }
-                        detail["out"]=new JArray(r.Outputs.Select(a=>Line(a,true)));
-                        detail["in"]=new JArray(r.Inputs.Concat(r.Running).Select(a=>Line(a,false)));
-                        detail["staff"]=new JArray(r.Staff.Select(job=>JObject.FromObject(new {prof=job.Profession,
-                            n=run*job.PerCapacity,wage=run*job.PerCapacity*Wage(w,s,job.Profession)})));
-                        return detail;
-                    }
-                    Value(bid.Report,forecast);
+                    Score(bid,bid.Report,forecast);
                     audit?.Inspect(s,type,r,bid.Report,null,bid.Display);
                     if(worksOnly && !report){output.Add(bid);continue;}
                     bid.Book=forecast;
                     bid.Keys=Keys(r);
-                    bid.Update=target=>Value(target,forecast);
-                    if(report) bid.Details=()=>new JObject {["at"]=Value(null,forecast,true,true,true),
-                        ["no"]=forecast==null?null:Value(null,forecast,false,false,true),["now"]=Value(null,null,true,true,true)};
                     bid.Report?.AddAnnotation(bid);
                     output.Add(bid);
                 }
