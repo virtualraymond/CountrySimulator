@@ -6,7 +6,7 @@ import { entryLines } from '../ui/kit/tooltip.js';
 import { industry, recordIndustry } from './industry-ui.mjs';
 import { explain } from '../worker/explain/index.js';
 import { reasonNamer, reasonText } from '../ui/kit/reasons.js';
-import { gazetteOf, rivalWhy, SECTIONS } from '../ui/screens/gazette.js';
+import { gazetteOf, rivalWhy, SECTIONS, FACTOR_WORDS } from '../ui/screens/gazette.js';
 import { logRows, kindWord } from '../ui/screens/log.js';
 import { createHistory } from '../worker/history.js';
 import { whyTrail } from '../worker/why.js';
@@ -63,14 +63,36 @@ function journalView(sim,n,route,id,purchases) {
   const startYear=w.startYear??1836, date=dateOf(w.week,startYear);
   function trail(ref) {
     const result=whyTrail(env,ref);
-    for(const link of result.links) if(link.rec) {
+    for(const link of result.links) if(link.alert) {
+      link.label=book.notes.get(link.alert.index)?.info?.text??link.label;
+    } else if(link.rec) {
       link.value=null;
       link.label=reasonText(link.rec,{name}).text;
       link.why=rivalWhy(link.rec.because);
     }
+    for(const b of result.because??[]) {
+      b.label=FACTOR_WORDS[b.factor]??b.factor.replaceAll('_',' ');
+      const v=b.value;
+      b.text=(!Number.isFinite(v)?'':Math.abs(v)>=100?String(Math.round(v)):Math.abs(v)>=1?v.toFixed(1):v===0?'0':v.toFixed(3)).replace('-','−');
+    }
     return result;
   }
-  if(route==='why') return problems(env);
+  if(route==='why') {
+    const report=problems(env);
+    for(const group of report.groups) for(const item of group.rows) {
+      item.formattedSize=fmtOf(item.unit)(item.size);
+    }
+    const latest=new Map();
+    for(const note of book.notes.values()) {
+      if(note.mine===false || !note.info?.bar || w.week-(note.week??0)>13) continue;
+      latest.set(note.kind,note);
+    }
+    report.attention={};
+    for(const note of latest.values()) {
+      report.attention[note.index]=trail(note.whyRef??'alert:'+note.index);
+    }
+    return report;
+  }
   if(route==='drawer') {
     if(/^(reason|alert|explain):/.test(id)) {
       try { return {trail:trail(id)}; }

@@ -124,7 +124,18 @@ namespace Ledger.Player
                 else JournalButton(host,label,()=>Navigate("drawer",target.StartsWith("explain:")?target.Substring(8):target));
                 if(!string.IsNullOrEmpty((string)link["why"])) JLine(host,(string)link["why"]);
             }
-            JLine(host,(string)trail["stop"] switch{
+            if(!compact && trail["because"] is JArray factors && factors.Count>0)
+            {
+                JLine(host,"Taken on",true);
+                foreach(var factor in factors)
+                {
+                    var row=Row(host);
+                    JLine(row,(string)factor["label"]).style.flexGrow=1;
+                    JLine(row,(string)factor["text"],true);
+                }
+            }
+            if(!compact && (bool?)trail["leaf"]==true && links.Count<=1)JLine(host,"Nothing lies behind this record");
+            else JLine(host,(string)trail["stop"] switch{
                 "decision"=>"Stopped at a decision","law"=>"Stopped at a law","event"=>"Stopped at an event",
                 "depth"=>"Stopped after five links",_=>links.Count<=1?"No cause found in the record held":"Stopped at the start of the record held"});
             if(!compact)TrailActions(host,trail["acts"]);
@@ -134,19 +145,23 @@ namespace Ledger.Player
         {
             var panel=Panel();
             JournalStrip(panel,"ui-ic-info","What is going wrong in your nation, largest first, with its cause and what you can order.","Updated each week");
-            var active=ActiveAlerts().ToList();
+            bool hunger=view["groups"].Any(x=>(string)x["id"]=="hunger" && x["rows"].Any());
+            var active=ActiveAlerts().Where(x=>!hunger||x.Key!="famine").Take(6).ToList();
             if(active.Count>0) JournalStrip(panel,"ui-ic-alert","Needs your attention","Active alerts");
             foreach(var group in active)
             {
                 var a=group.Last();
                 JLine(panel,Subject(a),true);
+                var trail=view["attention"]?[(string)a["journalIndex"]??""];
+                Trail(panel,trail,true);
+                TrailActions(panel,trail?["acts"]);
                 var row=Row(panel);
                 if(a["journalIndex"]!=null)JournalButton(row,"Why?",()=>Navigate("drawer","alert:"+a["journalIndex"]));
                 JournalButton(row,"Open alerts",()=>Alerts());
-                foreach(string path in labels["alerts"][group.Key]?["links"]?.Values<string>()??Enumerable.Empty<string>())
+                foreach(var lever in a["info"]?["levers"] as JArray ?? new JArray())
                 {
-                    string dest=AlertPanel(path);
-                    if(dest!=null)JournalButton(row,"Open "+dest,()=>Open(dest));
+                    if((bool?)lever["acts"]==true)continue;
+                    JournalButton(row,"Open "+((string)lever["label"]??(string)lever["screen"]),()=>OpenAlert(lever));
                 }
             }
             if(active.Count==0 && !view["groups"].Any())
@@ -167,12 +182,12 @@ namespace Ledger.Player
                     card.style.paddingLeft=card.style.paddingRight=7;
                     Edge(card,(Color)new Color32(106,85,57,255));
                     JLine(card,(string)item["title"],true);
-                    JLine(card,Figure(item["size"],(string)item["unit"])+" "+item["sizeLabel"]);
+                    JLine(card,((string)item["formattedSize"]??Figure(item["size"],(string)item["unit"]))+" "+item["sizeLabel"]);
                     if(item["text"]?.Type==JTokenType.String)JLine(card,(string)item["text"]);
                     Trail(card,item["trail"],true);
                     TrailActions(card,item["acts"]);
                     var row=Row(card);
-                    JournalButton(row,"Why?",()=>Navigate("drawer",(string)item["ref"]));
+                    JournalButton(row,"Full chain",()=>Navigate("drawer",(string)item["ref"]));
                     var args=item["open"]["args"];
                     switch((string)item["open"]["screen"])
                     {
@@ -192,6 +207,8 @@ namespace Ledger.Player
             string id=(string)view["selection"]??"",title=(string)view["entry"]?["title"]??(string)view["trail"]?["links"]?.First?["label"]??"Why?";
             if(drawerHistory.Count==0||drawerHistory.Last().id!=id)drawerHistory.Add((id,title));
             if(drawerHistory.Count>8)drawerHistory.RemoveAt(0);
+            if(view["entry"]?["id"]?.Type==JTokenType.String) LessonEvent("pin",new {explainId=(string)view["entry"]["id"]});
+            LessonEvent("crumb",new {length=drawerHistory.Count,last=id});
             if(drawerHistory.Count<=1)return;
             var row=Row(panel);
             for(int i=0;i<drawerHistory.Count;i++)
