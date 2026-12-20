@@ -77,7 +77,13 @@ try {
       for(const key of ['price','base','supply','demand','fill','band'])
         markets[key]=states.flatMap(s=>Array.from(m[key].subarray(s*width,(s+1)*width)));
       row.view={markets,marketUI:marketUI(sim,n),outliner:{goods:industry(sim,n,'olmarket').commodities}};
-      row.alerts=w.alerts.splice(0).slice(0,4).concat(warnings);
+      row.alerts=w.alerts.splice(0).concat(warnings).map(a=>{
+        const state=a.state==null&&a.building!=null?w.buildings.find(b=>b.id===a.building)?.state:
+          typeof a.state==='number'?a.state:tables.states.index.get(a.state);
+        const mine=a.nation!=null?a.nation===nation||a.nation===n:
+          state!=null&&state>=0?w.states.nation[state]===n:null;
+        return {...a,mine};
+      });
     }
     expected.push(row);
     patches.push({week,updates,inspect});

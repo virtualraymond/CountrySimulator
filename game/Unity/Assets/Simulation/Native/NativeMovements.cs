@@ -15,6 +15,8 @@ namespace Ledger.Simulation
         }
         static double At(NativeWorld w,JToken t,int i,double fallback=0)
         {
+            // Social security and health are plain lists in campaign saves.
+            if(t is JArray list) return i>=0 && i<list.Count ? (double?)list[i]??fallback : fallback;
             if(!(t is JObject)) return fallback;
             var a=w.Column(t);
             return i>=0 && i<a.Length ? Convert.ToDouble(a.GetValue(i)) : fallback;

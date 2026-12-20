@@ -150,10 +150,11 @@ namespace Ledger.Simulation
             bool Number(JToken x) => x?.Type is JTokenType.Integer or JTokenType.Float;
             foreach (var a in alerts.Concat(warnings??new JArray()))
             {
+                bool? mine = null;
                 var country=a["nation"];
                 if (country!=null && country.Type!=JTokenType.Null)
                 {
-                    if (Number(country) ? (double)country!=n : (string)country!=nation) continue;
+                    mine = Number(country) ? (double)country==n : (string)country==nation;
                 }
                 else
                 {
@@ -169,9 +170,12 @@ namespace Ledger.Simulation
                         }
                         if (!buildings.TryGetValue(a["building"].ToString(Newtonsoft.Json.Formatting.None),out state)) state=-1;
                     }
-                    if (state>=0 && (state>=owners.Length || owners[state]!=n)) continue;
+                    if (state>=0) mine = state<owners.Length && owners[state]==n;
                 }
-                result.Add(a);
+                // Keep the global history and let the player's feed filter it.
+                var note = (JObject)a.DeepClone();
+                note["mine"] = mine;
+                result.Add(note);
             }
             alerts.Clear();
             return result;

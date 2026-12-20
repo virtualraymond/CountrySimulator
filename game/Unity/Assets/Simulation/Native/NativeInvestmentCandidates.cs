@@ -122,6 +122,7 @@ namespace Ledger.Simulation
             {
                 int s=state;
                 if(Nation(w,s)!=host || only!=null && (int)only["state"]!=s) continue;
+                bool? pointShortage=null;
                 double pop=Col(w,x["households"]?["pop"])?[s]??(double?)t["states"][s]["pop"]??0;
                 for(int index=0;index<nt;index++)
                 {
@@ -150,6 +151,10 @@ namespace Ledger.Simulation
                     double signal=Materials(t,row).Any(mt=>Col(w,inv["fillLast"])[s*ng+mt.g]<.99)?1:0;
                     if(type=="railway" && x["legs"] is JObject &&
                         RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null)) continue;
+                    // Regular projects also depend on the inputs of the local
+                    // construction sector. Rail lines use their own bill above.
+                    pointShortage??=PointQty(w,s).Any(mt=>Col(w,inv["fillLast"])[s*ng+mt.g]<.99);
+                    if(pointShortage.Value) signal=1;
                     bool fresh=all[i]<=0 && !(demand.Live(s,j)>0);
                     bool ringed=natCap[j]>0 && !fresh;
                     var forecast=test?null:fc;

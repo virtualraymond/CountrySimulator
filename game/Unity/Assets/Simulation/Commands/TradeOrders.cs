@@ -61,7 +61,7 @@ namespace Ledger.Simulation
             {
                 if (g<0) return Reject("unknown_good");
                 if (!Missing(a["kind"]) && kind!="embargo") return Reject("bad_kind");
-                result["exception"]=new JObject { ["nation"]=nation,["good"]=good,["kind"]=kind };
+                result["exception"]=new JObject { ["nation"]=nation,["good"]=good,["kind"]=kind == null ? JValue.CreateNull() : new JValue(kind) };
                 return result;
             }
             if (command=="setTariffLevel")

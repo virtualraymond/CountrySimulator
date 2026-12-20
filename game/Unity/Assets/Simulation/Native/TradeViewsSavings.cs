@@ -54,8 +54,8 @@ namespace Ledger.Simulation
                     string from=NativeRoutes.End(t,edge.From);
                     result.Add(new JObject { ["leg"]=row.Leg, ["from"]=from, ["to"]=NativeRoutes.End(t,edge.To),
                         ["perYear"]=row.Annual, ["routes"]=row.Routes,
-                        ["goods"]=new JArray(row.Contributions.OrderByDescending(p=>p.Value).Take(3).Select(p=>goods[p.Key]["good"])),
-                        ["order"]=BuildOrder(from,"railway",row.Leg) });
+                        ["goods"]=new JArray(row.Contributions.OrderByDescending(p=>p.Value).Take(3).Select(p=>goods[p.Key]["good"]))
+                    });
                 }
                 return result;
             }
