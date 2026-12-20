@@ -124,22 +124,25 @@ export function trade(sim, n) {
             ((block==='embargo'&&o.kind==='embargo'&&o.target===partner)||
              (block==='export_ban'&&o.kind==='export_ban'&&(!o.state||o.state===q.src))||
              (block==='closed_leg'&&o.kind==='close_leg'))?[index]:[]);
-          if(match.length===1) add('Review '+block.replaceAll('_',' '),{kind:'review',index:match[0]},
-            'Check the scope before cancelling this order.',profit);
+          if(match.length===1) add('Cancel '+block.replaceAll('_',' '),{kind:'override',args:{cancel:match[0]}},
+            'This order will no longer protect the market.',profit);
+          else if(match.length>1)add('Review orders',{kind:'review'},'Multiple orders match this restriction. Check their scope before cancelling.');
           else if(partner) add('Diplomacy',{kind:'diplomacy',partner},'Review restrictions with the other nation.');
         }
       }
-      if((status==='Freight'||status==='Goods wait')&&q.dear?.mine){
+      if((status==='Freight'||status==='Goods wait')&&q.dear){
         const type={road:'wagonyard',river:'wagonyard',canal:'wagonyard',rail:'railway',coast:'port',sea:'port'}[q.dear.mode];
-        if(type)add('Build '+type,build(q.dear.state,type),'Highest freight cost at '+place(q.dear.state)+'.');
+        if(type && q.dear.mine)add('Build '+(t.buildings?.rows[t.buildings.index.get(type)]?.name??type),
+          build(q.dear.state,type),'Highest freight cost at '+place(q.dear.state)+'.');
+        else if(type)add('',{kind:'note'},'The most expensive freight leg starts abroad in '+place(q.dear.state)+'.');
       }
       if(status==='No price gap' && makeAtHome)
         add('Build '+(t.buildings?.rows[t.buildings.index.get(maker)]?.name??maker),makeAtHome,
           'Produce locally in '+place(side.at)+'. The imported good costs at least as much at source.');
       if(flow>.01 && imp && partner && partner!==nation && !block)
-        add('Embargo for 26 weeks',{kind:'override',args:{kind:'embargo',target:partner,good:id,weeks:26}},
+        add('Embargo for 26 weeks',{kind:'override',impact:-profit*flow,args:{kind:'embargo',target:partner,good:id,weeks:26}},
           'Stops this good in both directions and worsens relations.');
-      const report={dir,partner,region:q.region,from:place(q.src),to:place(q.dst),block,flow,waiting:q.waiting,parts:p,buyer:q.buyer,
+      const report={dir,partner,region:q.region,src:q.src,dst:q.dst,from:place(q.src),to:place(q.dst),block,flow,waiting:q.waiting,parts:p,buyer:q.buyer,
         landed:q.landed,pay,status,actions};
       if(gap>1e-6 && status in counts)counts[status]++;
       if(gap>1e-6 && ['Freight','Tariff','Blocked'].includes(status))
