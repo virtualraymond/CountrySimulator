@@ -26,7 +26,7 @@ namespace Ledger.Simulation
             'goldmine':['dep','gold'],'silvermine':['dep','silver'],'sulfurpit':['dep','sulphur'],
             'derrick':['dep','oil'],'coppermine':['dep','copper']}");
 
-        public static JObject Inventory(NativeWorld w, bool includeIdle = false)
+        static (byte[] makers, double[] shelf, double[] own, double[] gap, double[] spare, double[] idle) ComputeInventory(NativeWorld w)
         {
             var t = Tables(w);
             var c = Simulation.Inventory.Catalogs.GetValue(t, x => new Catalog(x, Limits));
@@ -90,6 +90,19 @@ namespace Ledger.Simulation
                 double excess = Math.Max(0, shelf[i] - c.Cover[i % width] * flow[i]) / 8;
                 spare[i] = excess + Math.Max(0, own[i] - Math.Max(0, flow[i] - (exports?[i] ?? 0))) + idle[i];
             }
+            return (makers, shelf, own, gap, spare, idle);
+        }
+
+        // UI inspections must not register transient arrays in the published world.
+        public static (double[] spare, double[] gap) InventoryValues(NativeWorld w)
+        {
+            var view = ComputeInventory(w);
+            return (view.spare, view.gap);
+        }
+
+        public static JObject Inventory(NativeWorld w, bool includeIdle = false)
+        {
+            var (makers, shelf, own, gap, spare, idle) = ComputeInventory(w);
             var result = new JObject { ["makers"] = w.AddColumn(makers), ["shelf"] = w.AddColumn(shelf),
                 ["own"] = w.AddColumn(own), ["gap"] = w.AddColumn(gap), ["spare"] = w.AddColumn(spare) };
             if (includeIdle) result["idle"] = w.AddColumn(idle);
