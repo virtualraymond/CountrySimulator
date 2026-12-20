@@ -1,0 +1,141 @@
+"""Ask Claude to make each C# file faster while keeping its JavaScript pair's behaviour.
+
+Writes review candidates only. Nothing in the game source is changed.
+
+Usage:
+  python tools/pair-optimize.py --pairs <pairs.json> --out <review folder> --dry-run
+  python tools/pair-optimize.py --pairs <pairs.json> --out <review folder> --only 001,002 --budget-usd 5
+
+Signs in through `ant auth login` (or ANTHROPIC_API_KEY if set).
+Each pair writes: <id>/Cs.optimized.cs (if returned), <id>/response.md, <id>/meta.json.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import time
+
+import anthropic
+
+GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# Opus 5.5 list prices, USD per million tokens (from the Claude API docs cache).
+PRICE_IN = 4.00
+PRICE_OUT = 20.00
+
+SYSTEM = """You optimise one C# file from a Unity game (Ledger of Nations) against its JavaScript reference.
+
+The JavaScript is the behavioural reference. For the same inputs the C# must produce the same results: same values, same order of operations, same floating-point arithmetic, same errors and same saved output.
+
+Make the C# as fast and allocation-light as correctness allows:
+- remove repeated work and repeated lookups;
+- avoid allocations, boxing and copies in hot loops;
+- choose arrays or collections that fit the access pattern;
+- avoid LINQ and string building in hot paths.
+
+Do not change public signatures, serialized formats or anything other code depends on. If a change could alter any result, leave it out and say so.
+
+Answer in this order:
+1. "Changes": one line per change, with the reason.
+2. "Risks": one line per change that could alter behaviour, or "none".
+3. The complete optimised file in one ```csharp block.
+
+If no safe improvement exists, say so under Changes and return the original file unchanged in the block."""
+
+CODE_RE = re.compile(r"```csharp\s*\n(.*?)\n```", re.S)
+
+
+def build_user(cs_path, cs_text, js_path, js_text):
+    return (
+        f"C# file: {cs_path}\n```csharp\n{cs_text}\n```\n\n"
+        f"JavaScript reference: {js_path}\n```javascript\n{js_text}\n```"
+    )
+
+
+def read(rel):
+    with open(os.path.join(GAME, rel.replace("/", os.sep)), encoding="utf-8") as f:
+        return f.read()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pairs", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--model", default="claude-opus-5-5")
+    ap.add_argument("--only", default="")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--budget-usd", type=float, default=5.0)
+    ap.add_argument("--force", action="store_true")
+    args = ap.parse_args()
+
+    with open(args.pairs, encoding="utf-8") as f:
+        pairs = json.load(f)
+    if args.only:
+        wanted = set(args.only.split(","))
+        pairs = [p for p in pairs if p["id"] in wanted]
+
+    client = anthropic.Anthropic()
+    spent = 0.0
+    total_in_est = 0.0
+
+    for p in pairs:
+        cs_text, js_text = read(p["cs"]), read(p["js"])
+        user = build_user(p["cs"], cs_text, p["js"], js_text)
+        messages = [{"role": "user", "content": user}]
+
+        if args.dry_run:
+            n = client.messages.count_tokens(model=args.model, system=SYSTEM, messages=messages).input_tokens
+            est_out = min(32000, int(n * 0.6))
+            cost = n * PRICE_IN / 1e6 + est_out * PRICE_OUT / 1e6
+            total_in_est += cost
+            print(f"{p['id']}  in={n:>7}  est_out={est_out:>6}  est_usd={cost:.3f}  {p['cs']}")
+            continue
+
+        folder = os.path.join(args.out, p["id"])
+        if os.path.exists(os.path.join(folder, "meta.json")) and not args.force:
+            print(f"{p['id']} already done (use --force to redo)")
+            continue
+        if spent >= args.budget_usd:
+            print(f"budget reached (${spent:.2f} of ${args.budget_usd:.2f}); stopping before {p['id']}")
+            break
+
+        os.makedirs(folder, exist_ok=True)
+        t0 = time.time()
+        with client.messages.stream(
+            model=args.model,
+            max_tokens=32000,
+            system=SYSTEM,
+            messages=messages,
+            thinking={"type": "adaptive"},
+            output_config={"effort": "high"},
+        ) as stream:
+            msg = stream.get_final_message()
+
+        text = "".join(b.text for b in msg.content if b.type == "text")
+        cost = msg.usage.input_tokens * PRICE_IN / 1e6 + msg.usage.output_tokens * PRICE_OUT / 1e6
+        spent += cost
+
+        with open(os.path.join(folder, "response.md"), "w", encoding="utf-8") as f:
+            f.write(text)
+        m = CODE_RE.search(text)
+        if m:
+            with open(os.path.join(folder, "Cs.optimized.cs"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(m.group(1) + "\n")
+        meta = {
+            "id": p["id"], "cs": p["cs"], "js": p["js"], "model": args.model,
+            "stop_reason": msg.stop_reason, "input_tokens": msg.usage.input_tokens,
+            "output_tokens": msg.usage.output_tokens, "est_usd": round(cost, 4),
+            "has_code": bool(m), "seconds": round(time.time() - t0, 1),
+        }
+        with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
+            json.dump(meta, f, indent=1)
+        print(f"{p['id']}  stop={msg.stop_reason}  code={'yes' if m else 'NO'}  usd={cost:.3f}  total=${spent:.2f}")
+
+    if args.dry_run:
+        print(f"estimated input+output cost for {len(pairs)} pairs: ${total_in_est:.2f}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
