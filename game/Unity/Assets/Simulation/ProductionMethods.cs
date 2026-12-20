@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -8,6 +10,15 @@ namespace Ledger.Simulation
     // Method group order is part of a saved building's method ID.
     public sealed class ProductionMethods
     {
+        // Only definitions belong here. Current laws, technology and profitability
+        // are evaluated against the working world on every decision.
+        sealed class Definitions
+        {
+            public readonly ConcurrentDictionary<string,JObject> Parts=new ConcurrentDictionary<string,JObject>();
+            public readonly ConcurrentDictionary<string,JObject> Composed=new ConcurrentDictionary<string,JObject>();
+        }
+        static readonly ConditionalWeakTable<GameTables,Definitions> cache=new ConditionalWeakTable<GameTables,Definitions>();
+        readonly Definitions definitions;
         readonly GameTables tables;
         readonly Dictionary<string, JObject[][]> groups = new Dictionary<string, JObject[][]>();
         static readonly string[] Legacy = { "power", "labour", "secondary" };
@@ -15,6 +26,7 @@ namespace Ledger.Simulation
         public ProductionMethods(GameTables tables)
         {
             this.tables = tables;
+            definitions = cache.GetValue(tables,_=>new Definitions());
             var active = tables.Rows("methodsteps").Where(s => (string)s["group"] != "alias" && (string)s["group"] != "retired");
             foreach (var set in active.GroupBy(s => (string)s["building"]))
             {
@@ -50,17 +62,23 @@ namespace Ledger.Simulation
             return method;
         }
 
-        public JObject Parts(string id)
+        public JObject Parts(string id) => (JObject)ReadParts(id)?.DeepClone();
+        internal JObject ReadParts(string id)
         {
+            if(id==null) return null;
+            if(definitions.Parts.TryGetValue(id,out var existing)) return existing;
             var method = Select(id, out var selected);
             if (method == null) return null;
             var result = new JObject { ["type"] = method["building"], ["technique"] = method["id"] };
             foreach (var step in selected) result[(string)step["group"]] = step["id"];
-            return result;
+            return definitions.Parts.GetOrAdd(id,result);
         }
 
-        public JObject Compose(string id)
+        public JObject Compose(string id) => (JObject)ReadComposition(id)?.DeepClone();
+        internal JObject ReadComposition(string id)
         {
+            if(id==null) return null;
+            if(definitions.Composed.TryGetValue(id,out var existing)) return existing;
             var method = Select(id, out var selected);
             if (method == null) return null;
             var row = (JObject)method.DeepClone();
@@ -97,7 +115,7 @@ namespace Ledger.Simulation
                         ((JValue)list[i]["qty"]).Value = Math.Floor(qty * 1e6 + .5) / 1e6;
                     }
                 }
-            return row;
+            return definitions.Composed.GetOrAdd(id,row);
         }
 
         static void Add(JArray items, JToken changes, double scale = 1)

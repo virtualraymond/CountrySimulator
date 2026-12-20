@@ -97,8 +97,15 @@ namespace Ledger.Simulation
         {
             bool scoped=w.State.Annotation<BuildingIndex>()==null;
             if(scoped) w.State.AddAnnotation(new BuildingIndex(w));
+            var index=w.State.Annotation<BuildingIndex>();
+            index.Planning=true;
             try { foreach(var day in PlanOwners(w,reasons,scratch)) yield return day; }
-            finally { if(scoped) w.State.RemoveAnnotations<BuildingIndex>(); }
+            finally
+            {
+                index.Supply=null;
+                index.Planning=false;
+                if(scoped) w.State.RemoveAnnotations<BuildingIndex>();
+            }
         }
 
         static IEnumerable<string> PlanOwners(NativeWorld w,JArray reasons,JObject scratch)
@@ -160,15 +167,20 @@ namespace Ledger.Simulation
                     p.Value(); queue.Add(p);
                 }
                 foreach(JObject change in switches) queue.Add(new Proposal { Switch=change, Score=double.PositiveInfinity, Return=(double)change["ret"] });
-                void Sort()=>queue=queue.OrderByDescending(p=>p.Score).ThenByDescending(p=>p.Return).ToList();
+                int head=0;
+                void Sort()
+                {
+                    queue=queue.Skip(head).OrderByDescending(p=>p.Score).ThenByDescending(p=>p.Return).ToList();
+                    head=0;
+                }
                 Sort();
                 var limits=new Dictionary<int,JObject>();
                 var peasants=new Dictionary<int,double>();
                 var promised=new Dictionary<(int,int),double>();
                 JObject blocked=null; string problem=null;
-                while(queue.Count>0)
+                while(head<queue.Count)
                 {
-                    var it=queue[0]; queue.RemoveAt(0);
+                    var it=queue[head++];
                     if(it.Switch!=null) { string outcome=FundSwitch(w,reasons,scratch,n,it.Switch,conf); audit?.Switch(it.Switch,outcome); continue; }
                     var c=it.Candidate; var u=c["perUnit"]; var pl=c["place"]; var staff=pl["staff"];
                     int s=(int)c["state"], prof=(int)staff["prof"], host=(int?)c["host"]??n;
@@ -221,7 +233,7 @@ namespace Ledger.Simulation
                     reasons.Add(item);
                     audit?.Record(c,"highest_priority",null,true);
                     if(counts) lim["open"]=(int)lim["open"]+1;
-                    Reprice(c,queue,size,p=>p.Candidate,p=>
+                    Reprice(c,queue.Skip(head),size,p=>p.Candidate,p=>
                     {
                         audit?.Changed(p.Candidate,p.Return);
                         p.Value();

@@ -34,8 +34,8 @@ namespace Ledger.Simulation
         static bool PriceSwitch(GameTables tables, string from, string to)
         {
             if (from == null) return false;
-            var p = NativeMethodGates.Parts(tables, from);
-            var q = NativeMethodGates.Parts(tables, to);
+            var p = NativeMethodGates.ReadParts(tables, from);
+            var q = NativeMethodGates.ReadParts(tables, to);
             if (p == null || q == null || (string)p["type"] != (string)q["type"]) return false;
             bool any = false;
             foreach (var group in p.Properties().Skip(1))
@@ -112,7 +112,15 @@ namespace Ledger.Simulation
         static void ChangeMethod(NativeWorld w, JArray reasons, JObject scratch, int n, int i, string method, JArray because)
         {
             var b = w.State["buildings"][i];
+            var index=w.State.Annotation<BuildingIndex>();
+            var supply=index?.Supply;
+            var before=supply!=null && (double?)b["capacity"]>0 ? index.Recipes.ForBuilding((JObject)b) : null;
             NativeFirms.SwitchNow(w, reasons, scratch, i, method);
+            if(before!=null)
+            {
+                supply.Change(before,-1);
+                supply.Change(index.Recipes.ForBuilding((JObject)b),1);
+            }
             reasons.Add(new JObject { ["week"] = w.State["week"], ["kind"] = "invest", ["actor"] = new JObject { ["type"] = "owners", ["id"] = n },
                 ["act"] = "retool", ["target"] = new JObject { ["type"] = "building", ["id"] = b["type"] },
                 ["where"] = new JObject { ["state"] = b["state"] }, ["amount"] = 0, ["because"] = because });

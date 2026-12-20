@@ -104,6 +104,7 @@ namespace Ledger.Simulation
             double need=Cheapest(w,n);
             // Keep national scratch data dense. Historical profit still uses global state ids.
             var cells=new HostCells(w,host,ns,nt);
+            var placement=new NativeConstruction.Placement(w,cells.States,cells.Offset);
             var cap=new double[cells.Count]; var all=new double[cap.Length]; var moth=new double[cap.Length];
             var live=new int[cap.Length];
             var buildings=(JArray)x["buildings"];
@@ -202,7 +203,7 @@ namespace Ledger.Simulation
                     var place=new JObject {
                         ["newLine"]=fresh,["imports"]=buys>makes,["buys"]=buys,["makes"]=makes,
                         ["gapUnits"]=q1>0?Math.Max(0,buys-makes)/(q1*52/12):double.PositiveInfinity,
-                        ["moth"]=moth[i]>0,["room"]=NativeConstruction.LimitRoom(w,s,type),
+                        ["moth"]=moth[i]>0,["room"]=NativeConstruction.LimitRoom(w,s,type,placement),
                         ["staff"]=demand.Staff(s,r),["employ"]=demand.Employ(s,j)
                     };
                     var c=new JObject {["state"]=s,["type"]=type,["whole"]=!test,

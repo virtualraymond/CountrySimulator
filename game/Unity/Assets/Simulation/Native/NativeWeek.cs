@@ -29,9 +29,19 @@ namespace Ledger.Simulation
                 if (row["week"] == null) row.AddFirst(new JProperty("week", week));
                 // Event data crosses a JSON boundary in the browser. Unlimited
                 // values are reported as null, never the string "Infinity".
-                foreach (var token in row.Descendants())
-                    if (token is JValue v && v.Type == JTokenType.Float &&
-                        (double.IsNaN((double)v) || double.IsInfinity((double)v))) v.Value = null;
+                Normalize(row);
+            }
+            static void Normalize(JContainer container)
+            {
+                for (var token=container.First;token!=null;token=token.Next)
+                {
+                    if (token is JContainer nested) Normalize(nested);
+                    else if (token is JValue v && v.Type==JTokenType.Float)
+                    {
+                        double number=(double)v;
+                        if(double.IsNaN(number) || double.IsInfinity(number)) v.Value=null;
+                    }
+                }
             }
             void Start(string phase)
             {

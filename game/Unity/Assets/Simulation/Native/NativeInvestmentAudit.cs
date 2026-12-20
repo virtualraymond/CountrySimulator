@@ -39,7 +39,7 @@ namespace Ledger.Simulation
             var prices=w.Column<double>(markets["price"]);
             for (int s=0;s<t["states"].Count;s++)
             {
-                if (Convert.ToInt32(w.Column(w.State["states"]["nation"]).GetValue(s))!=h) continue;
+                if (w.Column<int>(w.State["states"]["nation"])[s]!=h) continue;
                 for (int g=0;g<t["goods"].Count;g++)
                 {
                     int i=s*t["goods"].Count+g;

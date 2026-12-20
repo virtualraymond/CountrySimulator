@@ -50,8 +50,8 @@ namespace Ledger.Simulation
             var (spare,gap) = NativeTraders.InventoryValues(w);
             var trade = w.State["trade"];
             var closed = Values<byte>(w,(w.State["legs"] as JObject)?["closed"]);
-            var live = new Dictionary<string,JToken>();
-            foreach (var r in trade["routes"]) live[(string)r["key"]] = r;
+            var live = new Dictionary<(int,int,int,int),JToken>(trade["routes"].Count());
+            foreach (var r in trade["routes"]) live[((int)r["nation"],(int)r["src"],(int)r["dst"],(int)r["good"])] = r;
             int width = t["goods"].Count;
             double Convert(int nation) => Tariffs.FxRate(book.Par,nation,n);
             foreach (int g in goods)
@@ -92,7 +92,7 @@ namespace Ledger.Simulation
                     for (int i = 0; i < route.Legs.Length; i++) Charge(steps.Start[i],route.Modes[i],steps.Plan[i]);
                     if (sea != null) Charge(sea.Port,RouteUnits.Sea,graph.SeaUnitsOf(g,sea));
                     double buyer = dst < 0 ? Bid(w,~dst,g) : book.Expected[Cell(dst)];
-                    live.TryGetValue(Key(t,trader,src,dst,g),out var old);
+                    live.TryGetValue((trader,src,dst,g),out var old);
                     var block = Tariffs.BlockedBy(t,trade["overrides"] as JArray,trade["exceptions"] as JArray,closed,
                         sn,dn,src,g,route.Legs.Where((_,i) => route.Modes[i] <= RouteUnits.Rail).ToArray());
                     var offer = new JObject { ["src"]=src, ["dst"]=dst, ["parts"]=parts, ["landed"]=c.Landed*k,

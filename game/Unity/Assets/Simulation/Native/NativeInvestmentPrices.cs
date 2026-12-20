@@ -9,7 +9,11 @@ namespace Ledger.Simulation
     {
         static int Nation(NativeWorld w,int s) => w.Column<int>(w.State["states"]["nation"])[s];
         static int At(NativeWorld w,JToken token,int i,int fallback=0) =>
-            token is JObject ? Convert.ToInt32(w.Column(token).GetValue(i)) : fallback;
+            token is JObject ? w.Column(token) switch {
+                int[] a=>a[i], byte[] a=>a[i], sbyte[] a=>a[i], short[] a=>a[i],
+                ushort[] a=>a[i], double[] a=>Convert.ToInt32(a[i]),
+                var other=>Convert.ToInt32(other.GetValue(i))
+            } : fallback;
         static bool Knows(NativeWorld w,int n,string id)
         {
             var t=NativeData.Tables(w.Data);
@@ -76,7 +80,7 @@ namespace Ledger.Simulation
             foreach(var m in t.Rows("methods").Where(a=>(string)a["building"]==type))
             {
                 string id=(string)m["id"];
-                var groups=NativeMethodGates.Parts(t,id).Properties().Skip(2).Select(p=>p.Name).ToArray();
+                var groups=NativeMethodGates.ReadParts(t,id).Properties().Skip(2).Select(p=>p.Name).ToArray();
                 IEnumerable<string> Enumerate(int i,string prefix)
                 {
                     if(i==groups.Length) { yield return prefix; yield break; }

@@ -33,12 +33,12 @@ namespace Ledger.Simulation
                 using var bytes=new MemoryStream();
                 using var b=new BinaryWriter(bytes);
                 var cells=new Cells();
-                var destinations=new HashSet<int>();
+                var destinationCells=new HashSet<int>();
                 foreach (int k in order) b.Write(k);
                 foreach (int k in plan.Concat(solo))
                 {
                     var r=rows[k];
-                    int src=I(r,"src"), dst=I(r,"dst"), g=I(r,"good");
+                    int src=sources[k], dst=destinations[k], g=goods[k];
                     b.Write(k);
                     b.Write(src<0 ? -1 : cells.Index(src*G+g));
                     b.Write(dst<0 ? -1 : cells.Index(dst*G+g));
@@ -47,23 +47,26 @@ namespace Ledger.Simulation
                     if (basis[k]!=0) b.Write(basis[k]);
                     if (previous!=0) b.Write(previous);
                     if (dst<0) continue;
-                    destinations.Add(dst*G+g);
-                    b.Write(D(r,"landed")); b.Write(graph.LagOf(paths[k]));
+                    destinationCells.Add(dst*G+g);
+                    b.Write(landed[k]); b.Write(graph.LagOf(paths[k]));
                 }
                 var spare=A(inventory["spare"]);
                 var local=markets["localWanted"]??markets["buyLocal"];
+                var own=A(inventory["own"]); var gap=A(inventory["gap"]);
+                var makers=B(inventory["makers"]); var average=A(markets["flowAvg"]);
+                var wanted=local is JObject ? A(local) : null;
                 foreach (int c in cells.Keys)
                 {
-                    bool dst=destinations.Contains(c);
+                    bool dst=destinationCells.Contains(c);
                     b.Write(c);
-                    b.Write((byte)((dst ? 1 : 0)|(B(inventory["makers"])[c]!=0 ? 2 : 0)));
+                    b.Write((byte)((dst ? 1 : 0)|(makers[c]!=0 ? 2 : 0)));
                     b.Write(spare[c]);
                     if (!dst) continue;
-                    b.Write(A(inventory["gap"])[c]);
-                    b.Write(A(markets["flowAvg"])[c]);
+                    b.Write(gap[c]);
+                    b.Write(average[c]);
                     b.Write(shelf[c]);
-                    b.Write(local is JObject ? A(local)[c] : 0);
-                    b.Write(A(inventory["own"])[c]);
+                    b.Write(wanted?[c]??0);
+                    b.Write(own[c]);
                     b.Write(pipe[c]);
                 }
                 var result=ImportNeeds.Plan(new JObject { ["count"]=rows.Length,["plan"]=plan.Count,
@@ -88,18 +91,18 @@ namespace Ledger.Simulation
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k];
-                    int src=I(r,"src"), dst=I(r,"dst"), g=I(r,"good");
+                    int src=sources[k], dst=destinations[k], g=goods[k];
                     b.Write(cells.Index(src*G+g)); b.Write(cells.Index(dst*G+g));
-                    bool guaranteed=I(r,"guaranteed")>=0;
+                    bool guaranteed=guarantees[k]>=0;
                     int flags=(Kept(r)?1:0)|(Blocked(r)?2:0)|(guaranteed?4:0)|
                         (D(r,"age")==0?8:0)|(D(r,"margin")>0?16:0)|
-                        (D(r,"flow")!=0?32:0)|(D(r,"waiting")!=0?64:0)|
+                        (flows[k]!=0?32:0)|(waitingQty[k]!=0?64:0)|
                         (anchor[k]!=0?128:0)|(extra[k]!=0?256:0)|(D(r,"seedAnchor")!=0?512:0)|
                         (D(r,"firstOrder")!=0?1024:0)|(dst<0 && (double?)r["avg52"]!=null?2048:0);
                     b.Write((ushort)flags);
                     if (Kept(r)) { b.Write(margin[k]); b.Write(D(r,"conv")); }
-                    if ((flags&32)!=0) b.Write(D(r,"flow"));
-                    if ((flags&64)!=0) b.Write(D(r,"waiting"));
+                    if ((flags&32)!=0) b.Write(flows[k]);
+                    if ((flags&64)!=0) b.Write(waitingQty[k]);
                     if ((flags&128)!=0) b.Write(anchor[k]);
                     if ((flags&256)!=0) b.Write(extra[k]);
                     if ((flags&512)!=0) b.Write(D(r,"seedAnchor"));
@@ -137,23 +140,25 @@ namespace Ledger.Simulation
                     ["offset"]=offset,["order"]=order.Length,["solo"]=solo.Count,["data"]=Encode(bytes),
                     ["gold"]=(double?)bullion?["goldStock"]??0,["startGold"]=(double?)bullion?["goldStock0"]??0 },tables);
                 using var input=Decode((string)result["data"]);
-                foreach (var r in rows)
+                for(int k=0;k<rows.Length;k++)
                 {
+                    var r=rows[k];
                     int f=input.ReadByte();
                     NativeWorld.Put(r,"seedAnchor",(f&1)!=0 ? input.ReadDouble() : 0);
                     NativeWorld.Put(r,"anchor",(f&2)!=0 ? input.ReadDouble() : 0);
                     NativeWorld.Put(r,"target",(f&4)!=0 ? input.ReadDouble() : 0);
-                    NativeWorld.Put(r,"flow",(f&8)!=0 ? input.ReadDouble() : 0);
-                    if (I(r,"dst")<0) NativeWorld.Put(r,"avg52",input.ReadDouble());
+                    NativeWorld.Put(r,"flow",flows[k]=(f&8)!=0 ? input.ReadDouble() : 0);
+                    if (destinations[k]<0) NativeWorld.Put(r,"avg52",input.ReadDouble());
                     r["age"]=I(r,"age")+1;
                     if ((f&16)!=0)
                     {
-                        int i=(I(r,"nation")*S+I(r,"src"))*G+I(r,"good");
-                        A(trade["held"])[i]+=D(r,"waiting");
-                        Reason(r,"unship",D(r,"waiting"),new JArray(Factor((string)r["blocked"],1)));
+                        int i=(nations[k]*S+sources[k])*G+goods[k];
+                        A(trade["held"])[i]+=waitingQty[k];
+                        Reason(k,"unship",waitingQty[k],(string)r["blocked"]);
+                        waitingQty[k]=0;
                         r["waiting"]=0; NativeWorld.Put(r,"unpaid",0);
                     }
-                    NativeWorld.Put(r,"order",(f&32)!=0 ? input.ReadDouble() : D(r,"flow"));
+                    NativeWorld.Put(r,"order",orders[k]=(f&32)!=0 ? input.ReadDouble() : flows[k]);
                 }
             }
         }
