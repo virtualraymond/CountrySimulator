@@ -46,6 +46,9 @@ namespace Ledger.Simulation
         internal sealed class Workspace
         {
             internal double[] Carting;
+            internal (JArray Shares,double Profit,double Revenue,double Cost)[] Prepared;
+            internal double[] ShareTaxes;
+            internal int PreparedCount;
             internal readonly OrderBook Book=new OrderBook();
             internal readonly Dictionary<string,Array> Arrays=new Dictionary<string,Array>(StringComparer.Ordinal);
             MarketState grid;
@@ -63,6 +66,8 @@ namespace Ledger.Simulation
 
             internal void Release()
             {
+                if(PreparedCount>0) Array.Clear(Prepared,0,PreparedCount);
+                PreparedCount=0;
                 grid?.Release();
                 Arrays.Clear();
             }
@@ -300,8 +305,8 @@ namespace Ledger.Simulation
             var cash = w.Column<double>(state["nations"]["treasury"]);
             for (int n = 0; n < cash.Length; n++)
                 if (cash[n] < 0)
-                    ((JArray)state["alerts"]).Add(JObject.FromObject(new { week, kind = "treasury-overdrawn",
-                        nation = Scalar.Text(c.Tables["nations"][n]["id"]), amount = cash[n] }));
+                    ((JArray)state["alerts"]).Add(new JObject { ["week"]=week, ["kind"]="treasury-overdrawn",
+                        ["nation"]=Scalar.Text(c.Tables["nations"][n]["id"]), ["amount"]=cash[n] });
         }
 
         static void RecordSales(NativeWorld w, OrderBook book, string good)

@@ -57,15 +57,14 @@ namespace Ledger.Simulation
             var method=(w.Data["methods"]?["rows"] as JArray ?? new JArray()).Where(m=>Scalar.Text(m["building"])==Centre)
                 .OrderByDescending(m=>Scalar.OptionalFlag(m["start"])??false).ThenBy(m=>Scalar.OptionalInteger(m["order"])??0).FirstOrDefault();
             // Fixed centres have no construction crew or construction materials.
-            return JObject.FromObject(new {
-                id=Id(w,"states",state)+":"+Centre,type=Centre,method=Scalar.Text(method?["id"]),state,
-                capacity,built=capacity,levels=Levels(capacity),run=1,cash=0,held=new JObject(),outAvg=new JObject(),
-                soldAvg=new JObject(),inStock=new JObject(),inFill=new JArray(),@short=false,emptyMonths=0,
-                sales=(double?)null,runNoted=1,coverMonth=0,lossMonth=0,
-                acct=new {made=0,sold=0,mainSold=0,revenue=0,wages=0,inputs=0,profit=0,dividend=0,retained=0,svc=0},
-                vintage=-1,ownerNation=Nation(w,state),ownerType=3,book=0,loanIds=new JArray(),
-                arrearsWeek=-1,missedMonths=0,lossWeeks=0,mothballed=false,closed=false
-            });
+            return new JObject { ["id"]=Id(w,"states",state)+":"+Centre, ["type"]=Centre, ["method"]=Scalar.Text(method?["id"]),
+                ["state"]=state, ["capacity"]=capacity, ["built"]=capacity, ["levels"]=Levels(capacity), ["run"]=1, ["cash"]=0,
+                ["held"]=new JObject(), ["outAvg"]=new JObject(), ["soldAvg"]=new JObject(), ["inStock"]=new JObject(),
+                ["inFill"]=new JArray(), ["short"]=false, ["emptyMonths"]=0, ["sales"]=(double?)null, ["runNoted"]=1,
+                ["coverMonth"]=0, ["lossMonth"]=0, ["acct"]=new JObject { ["made"]=0, ["sold"]=0, ["mainSold"]=0, ["revenue"]=0,
+                ["wages"]=0, ["inputs"]=0, ["profit"]=0, ["dividend"]=0, ["retained"]=0, ["svc"]=0 }, ["vintage"]=-1,
+                ["ownerNation"]=Nation(w,state), ["ownerType"]=3, ["book"]=0, ["loanIds"]=new JArray(), ["arrearsWeek"]=-1,
+                ["missedMonths"]=0, ["lossWeeks"]=0, ["mothballed"]=false, ["closed"]=false };
         }
 
         public static int EnsureCentres(NativeWorld w)

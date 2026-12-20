@@ -20,7 +20,7 @@ namespace Ledger.Simulation
         static byte[] GoodKinds(GameTables tables)
         {
             var result = new byte[tables["goods"].Count];
-            foreach (var recipe in new Recipes(tables).All)
+            foreach (var recipe in Recipes.Shared(tables).All)
                 foreach (var output in recipe.Outputs)
                 {
                     if (output.IsService) continue;

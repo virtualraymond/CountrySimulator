@@ -44,8 +44,8 @@ namespace Ledger.Simulation
         {
             var result=new Dictionary<string,JArray>();
             if (!tables.Has("methods")) return result;
-            var recipes=new Recipes(tables);
-            var methods=new ProductionMethods(tables);
+            var recipes=Recipes.Shared(tables);
+            var methods=ProductionMethods.Shared(tables);
             var state=w.State;
             var owners=w.Column(state["states"]["nation"]);
             var prices=w.Column<double>(state["markets"]["price"]);

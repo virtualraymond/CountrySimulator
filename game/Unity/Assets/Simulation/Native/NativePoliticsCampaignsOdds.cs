@@ -136,8 +136,11 @@ namespace Ledger.Simulation
             if(success!=0){pass=Math.Max(0,pass+success/3);adv=Math.Max(0,adv+2*success/3);}
             if(pass+adv>1-stall){f=(1-stall)/(pass+adv);pass*=f;adv*=f;}
             var o=Outlook(pass,adv,stall,Scalar.OptionalInteger(campaign?["phase"])??0,Scalar.OptionalInteger(campaign?["setbacks"])??0);
-            return JObject.FromObject(new {S=Math.Max(-1,Math.Min(1,S)),interval,pass,adv,stall,debate=Math.Max(0,1-pass-adv-stall),
-                o.win,W=o.checks*interval,st,supG,stallG,stallM,conc,pat,sup,f,mods,mSucc=success,mSpeed=speed,movP=mv.pass,movS=mv.stall});
+            return new JObject { ["S"]=Math.Max(-1,Math.Min(1,S)), ["interval"]=interval, ["pass"]=pass, ["adv"]=adv,
+                ["stall"]=stall, ["debate"]=Math.Max(0,1-pass-adv-stall), ["win"]=o.win, ["W"]=o.checks*interval,
+                ["st"]=new JArray(st), ["supG"]=new JArray(supG), ["stallG"]=new JArray(stallG), ["stallM"]=new JArray(stallM),
+                ["conc"]=new JArray(conc), ["pat"]=new JArray(pat), ["sup"]=sup, ["f"]=f, ["mods"]=mods, ["mSucc"]=success,
+                ["mSpeed"]=speed, ["movP"]=mv.pass, ["movS"]=mv.stall };
         }
     }
 }

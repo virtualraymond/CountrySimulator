@@ -33,7 +33,7 @@ namespace Ledger.Simulation
             string route=panel?.Split('|')[0];
             if(route!="ui/freight" && route!="ui/overseas") return;
             var t=NativeData.Tables(w.Data);
-            var recipes=new Recipes(t);
+            var recipes=Recipes.Shared(t);
             if(route=="ui/freight") Freight(w,n,t,recipes,view);
             else Overseas(w,n,t,recipes,view);
         }

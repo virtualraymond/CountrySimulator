@@ -133,7 +133,7 @@ namespace Ledger.Simulation
                 return;
             }
             var bd=(JObject)w["buildings"][Building(args)]; var acct=WeeklyAccount.View(bd["acct"]);
-            var r=new Recipes(StaffTables).ForBuilding(bd);
+            var r=Recipes.Shared(StaffTables).ForBuilding(bd);
             string state=(string)Row("states",(int)bd["state"])["id"];
             if(kind=="bprofit")
             {

@@ -24,8 +24,10 @@ namespace Ledger.Simulation
         {
             w.State["politics"]["campaign"][n]=null;
             CampaignRetry(w,n,c);
-            reasons.Add(JObject.FromObject(new {week=w.State["week"],kind="law",actor=new {type="nation",id=Country(w,n)},act="fail",amount=c["spent"],
-                because=new[]{new{factor="setbacks",value=c["setbacks"]},new{factor="checks",value=c["checks"]}}}));
+            reasons.Add(new JObject { ["week"]=w.State["week"], ["kind"]="law", ["actor"]=new JObject { ["type"]="nation",
+                ["id"]=Country(w,n) }, ["act"]="fail", ["amount"]=c["spent"],
+                ["because"]=new JArray { new JObject { ["factor"]="setbacks", ["value"]=c["setbacks"] },
+                new JObject { ["factor"]="checks", ["value"]=c["checks"] } } });
             Notice(w,new JObject{["kind"]="campaign-failed",["nation"]=Country(w,n),["code"]="setbacks"});
         }
         public static double WeeklyCost(NativeWorld w,JObject pin,int n)=>.006*Scalar.Real(pin["weekOutput"][n])*PVal(w,"campaignCostMult",n);
@@ -56,7 +58,9 @@ namespace Ledger.Simulation
                 Put(w,f["on"],i,1);
                 if(Read(w,f["passed"],i)==0){Put(w,f["passed"],i,1);Put(w,f["onWeek"],i,week);}
             }
-            reasons.Add(JObject.FromObject(new{week,kind="law",actor=new{type="nation",id=Country(w,n)},act="enact",target=new{type="tax",id=tax},amount=1,because}));
+            reasons.Add(new JObject { ["week"]=week, ["kind"]="law", ["actor"]=new JObject { ["type"]="nation",
+                ["id"]=Country(w,n) }, ["act"]="enact", ["target"]=new JObject { ["type"]="tax", ["id"]=tax }, ["amount"]=1,
+                ["because"]=because });
             Notice(w,new JObject{["kind"]="law-enacted",["nation"]=Country(w,n),["tax"]=tax});
         }
         public static void Campaigns(NativeWorld w,JArray reasons,JObject scratch)
@@ -73,7 +77,7 @@ namespace Ledger.Simulation
                 foreach(var key in new[]{"mods","fired"})if(!(c[key] is JArray))c[key]=new JArray();
                 double cost=WeeklyCost(w,pin,n);
                 int cap=CampaignCapital(w,n),steps=Math.Min(new GameDate(week).WeekOfMonth+1,week+1-Scalar.Integer(c["start"]));
-                var actor=new{type="nation",id=Country(w,n)};
+                var actor=new JObject { ["type"]="nation", ["id"]=Country(w,n) };
                 for(int j=0;j<steps;j++)
                 {
                     var o=Odds(w,n,lg,target,c);
@@ -90,7 +94,7 @@ namespace Ledger.Simulation
                         if(Scalar.Integer(c["stalled"])!=0)
                         {
                             c["stalled"]=0;
-                            reasons.Add(JObject.FromObject(new{week,kind="law",actor,act="resume",amount=cost}));
+                            reasons.Add(new JObject { ["week"]=week, ["kind"]="law", ["actor"]=actor, ["act"]="resume", ["amount"]=cost });
                         }
                         if(Scalar.Real(c["progress"])<1)c["next"]=Scalar.Integer(c["next"])-1;
                         if(Scalar.Real(c["progress"])<1&&Scalar.Integer(c["next"])<=0)
@@ -103,9 +107,11 @@ namespace Ledger.Simulation
                             else if(x<pass+adv+stall){c["setbacks"]=Scalar.Integer(c["setbacks"])+1;last="stall";}
                             else last="debate";
                             c["last"]=last;c["hist"]=Scalar.Text(c["hist"])+char.ToUpperInvariant(last[0]);
-                            reasons.Add(JObject.FromObject(new{week,kind="law",actor,act="checkpoint",amount=c["phase"],
-                                because=new object[]{new{factor=last,value=1},new{factor="pass",value=pass},new{factor="advance",value=adv},
-                                    new{factor="stall",value=stall},new{factor="setbacks",value=c["setbacks"]}}}));
+                            reasons.Add(new JObject { ["week"]=week, ["kind"]="law", ["actor"]=actor, ["act"]="checkpoint",
+                                ["amount"]=c["phase"], ["because"]=new JArray { new JObject { ["factor"]=last, ["value"]=1 },
+                                new JObject { ["factor"]="pass", ["value"]=pass }, new JObject { ["factor"]="advance",
+                                ["value"]=adv }, new JObject { ["factor"]="stall", ["value"]=stall },
+                                new JObject { ["factor"]="setbacks", ["value"]=c["setbacks"] } } });
                             if(Scalar.Integer(c["setbacks"])>=3){CampaignFail(w,reasons,n,c);break;}
                             if(Scalar.Real(c["progress"])<1&&last!="pass")
                             {
@@ -121,8 +127,8 @@ namespace Ledger.Simulation
                         if(Scalar.Integer(c["stalled"])==0)
                         {
                             c["stalled"]=1;
-                            reasons.Add(JObject.FromObject(new{week,kind="law",actor,act="stall",amount=cost}));
-                            Notice(w,new JObject{["kind"]="campaign-stalled",["nation"]=actor.id});
+                            reasons.Add(new JObject { ["week"]=week, ["kind"]="law", ["actor"]=actor, ["act"]="stall", ["amount"]=cost });
+                            Notice(w,new JObject{["kind"]="campaign-stalled",["nation"]=actor["id"]});
                         }
                     }
                     if(Scalar.Real(c["progress"])<1)continue;
@@ -131,13 +137,13 @@ namespace Ledger.Simulation
                     {
                         if(Scalar.Integer(lg)==2&&Read(w,w.State["nations"]["standard"],n)==3&&target!=3&&!ReservesOk(w,n))
                         {
-                            if(Scalar.Integer(c["held"])==0){c["held"]=1;Notice(w,new JObject{["kind"]="reserves-short",["nation"]=actor.id});}
+                            if(Scalar.Integer(c["held"])==0){c["held"]=1;Notice(w,new JObject{["kind"]="reserves-short",["nation"]=actor["id"]});}
                             continue;
                         }
                         if(CampaignGate(w,n,Scalar.Integer(lg),target)!=null)
                         {
                             p["campaign"][n]=null;
-                            Notice(w,new JObject{["kind"]="campaign-failed",["nation"]=actor.id,["code"]="gate"});
+                            Notice(w,new JObject{["kind"]="campaign-failed",["nation"]=actor["id"],["code"]="gate"});
                             break;
                         }
                     }

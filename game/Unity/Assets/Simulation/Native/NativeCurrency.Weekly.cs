@@ -112,10 +112,10 @@ namespace Ledger.Simulation
             }
             if(Get(w,f["defaultOpen"],n)>=0) return;
             Set(w,f["defaultOpen"],n,Date(w).Week); Set(w,f["forced"],n,1);
-            var card=NativeEvents.Open(w,reasons,scratch,JObject.FromObject(new {@event="M09",nation=n,stage="default"}));
+            var card=NativeEvents.Open(w,reasons,scratch,new JObject { ["event"]="M09", ["nation"]=n, ["stage"]="default" });
             if(card==null) return;
-            Alert(w,new {kind="default-card",nation=Id(w,n),card=card["id"]});
-            Alert(w,new {kind="forced-budget",nation=Id(w,n)});
+            Alert(w,new JObject { ["kind"]="default-card", ["nation"]=Id(w,n), ["card"]=card["id"] });
+            Alert(w,new JObject { ["kind"]="forced-budget", ["nation"]=Id(w,n) });
         }
 
         static void MonthlyBonds(NativeWorld w,JArray reasons,JObject scratch)
@@ -134,7 +134,8 @@ namespace Ledger.Simulation
                     });
                 }
                 bool crisis=output>0 && debt/output>.8;
-                if(crisis && Num(w,"taxCrisis",n)==0) Alert(w,new {kind="tax-crisis",nation=Id(w,n),debt,output,debt_output=debt/output});
+                if(crisis && Num(w,"taxCrisis",n)==0) Alert(w,new JObject { ["kind"]="tax-crisis", ["nation"]=Id(w,n),
+                    ["debt"]=debt, ["output"]=output, ["debt_output"]=debt/output });
                 Set(w,nat["taxCrisis"],n,crisis?1:0);
                 bool failed=debt>0 && (w.State["fiscal"] is JObject || rev>0) &&
                     Bonds.MustDefault(Num(w,"serviceYear",n),rev,Num(w,"unpaid",n)==0);
@@ -179,7 +180,7 @@ namespace Ledger.Simulation
                             ["cause"]=debt>=limit-1e-9?"credit_limit":"no_buyer"
                         });
                         if(debt>0) DefaultOn(w,reasons,scratch,n,"reschedule");
-                        Alert(w,new {kind="forced-budget",nation=Id(w,n)});
+                        Alert(w,new JObject { ["kind"]="forced-budget", ["nation"]=Id(w,n) });
                     }
                 }
                 bool carry=Num(w,"treasury",n)<-1e-9 && !InSpell(w,n);

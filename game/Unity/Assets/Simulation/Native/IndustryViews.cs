@@ -73,7 +73,7 @@ namespace Ledger.Simulation
             public Projection(IndustryViews owner,NativeWorld w,int n)
             {
                 this.owner=owner; this.w=w; this.n=n;
-                t=NativeData.Tables(w.Data); methods=new ProductionMethods(t);
+                t=NativeData.Tables(w.Data); methods=ProductionMethods.Shared(t);
                 s=w.State; h=s["households"]; m=s["markets"]; flows=s["flows"]; labour=s["labour"];
                 G=t["goods"].Count; P=t.Has("professions")?t["professions"].Count:0;
                 buildings=(JArray)s["buildings"];

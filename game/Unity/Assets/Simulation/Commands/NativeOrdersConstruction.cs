@@ -13,7 +13,7 @@ namespace Ledger.Simulation
     public static partial class NativeConstruction
     {
         static double Bulk(GameTables t) {
-            var recipes=new Recipes(t);
+            var recipes=Recipes.Shared(t);
             return (recipes.ForBuilding(new JObject {["type"]="railway"}).Outputs.FirstOrDefault(x=>x.IsService&&x.Index==recipes.ServiceIndex("railfreight"))?.PerCapacity??0)/.0125;
         }
         public static double LegSize(NativeWorld w,int leg) {

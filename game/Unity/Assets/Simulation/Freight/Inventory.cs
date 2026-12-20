@@ -58,7 +58,7 @@ namespace Ledger.Simulation
 
             internal Catalog(GameTables t, JObject limits)
             {
-                Recipes = new Recipes(t);
+                Recipes = global::Ledger.Simulation.Recipes.Shared(t);
                 nationCount=t.Has("nations")?t["nations"].Count:0;
                 Cover = t.Rows("goods").Select(g => PriceCurve.ForGood((string)g["id"], (string)g["spoil"],
                     (double?)g["spoilWeek"] ?? 0, (double?)g["cover"] ?? 0).Cover).ToArray();

@@ -79,7 +79,7 @@ namespace Ledger.Simulation
                 T = NativeData.Tables(w.Data);
                 Reasons = reasons;
                 Plan = scratch.Annotation<ProductionPlan>() ?? throw new InvalidOperationException("Missing production plan");
-                var recipes = Recipes.ForData(w.Data,T);
+                var recipes = Recipes.Shared(T);
                 Dues = new NativeWorld.NumericColumn(w,scratch["hh"]?["dues"]);
                 Inputs = new ProductionInputs(w.State,T,recipes,Reason,plan:Plan,native:w);
                 Nations = w.Column<int>(w.State["states"]["nation"]);

@@ -168,7 +168,7 @@ namespace Ledger.Simulation
             bool Busy(int s,string type) => own.Concat(live).Any(q=>Scalar.Integer(q["state"])==s && Scalar.Text(q["type"])==type);
             var hosts=NativeAi.Hosts(w,scratch);
             var states=hosts.States[n].ToArray();
-            var recipes=w.State.Annotation<NativeInvestment.BuildingIndex>()?.Recipes ?? new Recipes(t);
+            var recipes=w.State.Annotation<NativeInvestment.BuildingIndex>()?.Recipes ?? Recipes.Shared(t);
             var need=Need(w,n,states,recipes,mode!="construction",hosts.Firms[n]);
             if(!Scalar.Flag(need["room"])) return;
             var rows=new JArray();

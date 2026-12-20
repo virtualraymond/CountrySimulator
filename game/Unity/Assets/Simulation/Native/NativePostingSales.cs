@@ -88,7 +88,7 @@ namespace Ledger.Simulation
             {
                 note[i] |= 2;
                 Report("exhausted",0);
-                p.Alert(JObject.FromObject(new {kind="mine-exhausted",state=p.T["states"][s]["id"],good}));
+                p.Alert(new JObject { ["kind"]="mine-exhausted", ["state"]=p.T["states"][s]["id"], ["good"]=good });
             }
             return made;
         }

@@ -18,7 +18,7 @@ namespace Ledger.Simulation
                 Buffer.BlockCopy(bytes,0,data,0,bytes.Length);
                 return data;
             }
-            var recipes = Cache.GetValue(tables,t => new Recipes(t));
+            var recipes = Cache.GetValue(tables,t => Recipes.Shared(t));
             var types = packet["types"].Cast<JObject>().Select(recipes.ForBuilding).ToArray();
             var rows = Read("rows");
             var wages = Read("wages");

@@ -125,7 +125,7 @@ namespace Ledger.Simulation
         {
             var row=t.Find("buildings",type);
             double level=!t.Has("methods") && D(row?["jobsPerLevel"])>0 ? D(row["jobsPerLevel"]) : 1;
-            string tech=(string)new ProductionMethods(t).Parts((string)b["method"])?["technique"];
+            string tech=(string)ProductionMethods.Shared(t).Parts((string)b["method"])?["technique"];
             double rate=D(t.Find("methods",tech)?["bureaucracy"]);
             if (rate==0) rate=10;
             double staff=(BuildingMetrics.Read(b,BuildingMetrics.Field.StaffFill)??1), run=(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??0), plan=BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??run;

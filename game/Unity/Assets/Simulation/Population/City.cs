@@ -22,7 +22,7 @@ namespace Ledger.Simulation
         City(GameTables tables)
         {
             this.tables = tables;
-            recipes = new Recipes(tables);
+            recipes = Recipes.Shared(tables);
             lodging = recipes.ServiceIndex("lodging");
             var ids = tables.Rows("professions").Select(x => (string)x["id"]).ToArray();
             professions = Math.Max(1, ids.Length);

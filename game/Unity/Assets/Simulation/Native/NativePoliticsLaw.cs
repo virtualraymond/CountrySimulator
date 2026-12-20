@@ -100,16 +100,16 @@ namespace Ledger.Simulation
             string nation=Scalar.Text(w.Data["nations"]["rows"][n]["id"]),law=Scalar.Text(LawRows(w)[LawRow(w,lg,step)]["id"]);
             var factors=new JArray(new JObject{["factor"]="how",["value"]=how});
             if(because!=null)foreach(var x in because)factors.Add(x);
-            reasons.Add(JObject.FromObject(new{week,kind="law",actor=new{type="nation",id=nation},act="enact",
-                target=new{type="law",id=law},amount=step,because=factors}));
-            ((JArray)w.State["alerts"]).Add(JObject.FromObject(new{week,kind="law-enacted",nation,law,how}));
+            reasons.Add(new JObject { ["week"]=week, ["kind"]="law", ["actor"]=new JObject { ["type"]="nation", ["id"]=nation },
+                ["act"]="enact", ["target"]=new JObject { ["type"]="law", ["id"]=law }, ["amount"]=step, ["because"]=factors });
+            ((JArray)w.State["alerts"]).Add(new JObject { ["week"]=week, ["kind"]="law-enacted", ["nation"]=nation, ["law"]=law, ["how"]=how });
             var keep=new JArray();
             foreach(var pr in p["promises"])
             {
                 if(Scalar.Integer(pr["nation"])!=n||Scalar.Integer(pr["lg"])!=lg){keep.Add(pr);continue;}
                 if(Scalar.Integer(pr["step"])==step)continue;
-                if(how=="campaign"||how=="decree")((JArray)p["memory"]).Add(JObject.FromObject(new{
-                    nation=n,group=Scalar.Integer(pr["group"]),value=-4,until=week+260,code="promise_broken"}));
+                if(how=="campaign"||how=="decree")((JArray)p["memory"]).Add(new JObject { ["nation"]=n,
+                    ["group"]=Scalar.Integer(pr["group"]), ["value"]=-4, ["until"]=week+260, ["code"]="promise_broken" });
                 else keep.Add(pr);
             }
             p["promises"]=keep;
@@ -122,12 +122,14 @@ namespace Ledger.Simulation
             if(opp<=.5)return "pass";
             int week=Scalar.Integer(w.State["week"]);string nation=Scalar.Text(w.Data["nations"]["rows"][n]["id"]);
             if(p["campaign"][n] is JObject)
-                ((JArray)w.State["alerts"]).Add(JObject.FromObject(new{week,kind="command-rejected",command="budgetAct",code="busy",nation}));
+                ((JArray)w.State["alerts"]).Add(new JObject { ["week"]=week, ["kind"]="command-rejected", ["command"]="budgetAct",
+                    ["code"]="busy", ["nation"]=nation });
             else
             {
                 NewCampaign(w,n,"tax:"+TaxKeys[tax],1)["half"]=1;
-                reasons.Add(JObject.FromObject(new{week,kind="law",actor=new{type="nation",id=nation},act="campaign",
-                    target=new{type="tax",id=TaxKeys[tax]},amount=opp,because=new[]{new{factor="opposition",value=opp}}}));
+                reasons.Add(new JObject { ["week"]=week, ["kind"]="law", ["actor"]=new JObject { ["type"]="nation",
+                    ["id"]=nation }, ["act"]="campaign", ["target"]=new JObject { ["type"]="tax", ["id"]=TaxKeys[tax] },
+                    ["amount"]=opp, ["because"]=new JArray { new JObject { ["factor"]="opposition", ["value"]=opp } } });
             }
             return "campaign";
         }

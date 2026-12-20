@@ -202,7 +202,9 @@ namespace Ledger.Simulation
                 }
                 int next=Scalar.Integer(C["nextId"]);
                 C["nextId"]=next+1;
-                var rec=JObject.FromObject(new {id=next,bank=m,kind,bType=type,bId=id,cur,principal=0d,arrears=0d,rate,weekly=0d,start=Week,missedMonths=0,foreign});
+                var rec=new JObject { ["id"]=next, ["bank"]=m, ["kind"]=kind, ["bType"]=type, ["bId"]=id, ["cur"]=cur,
+                    ["principal"]=0d, ["arrears"]=0d, ["rate"]=rate, ["weekly"]=0d, ["start"]=Week, ["missedMonths"]=0,
+                    ["foreign"]=foreign };
                 Loans.Add(rec);
                 if (inter)
                 {
@@ -221,9 +223,11 @@ namespace Ledger.Simulation
                 if (type==6) br["loanId"]=next;
                 else if (br!=null) ((JArray)(br["loanIds"]??=new JArray())).Add(next);
                 if (kind=="term" || kind=="site")
-                    reasons.Add(JObject.FromObject(new {week=Week,kind="lend",actor=new {type="bank",id=m},act="loan",
-                        target=new {type=type==6?"site":"building",id},amount=principal,because=new[] {
-                            new {factor="rate",value=rate},new {factor="room",value=Bank("room")[m]},new {factor="conf",value=Bank("conf")[m]} }}));
+                    reasons.Add(new JObject { ["week"]=Week, ["kind"]="lend", ["actor"]=new JObject { ["type"]="bank", ["id"]=m },
+                        ["act"]="loan", ["target"]=new JObject { ["type"]=type==6?"site":"building", ["id"]=id },
+                        ["amount"]=principal, ["because"]=new JArray { new JObject { ["factor"]="rate", ["value"]=rate },
+                        new JObject { ["factor"]="room", ["value"]=Bank("room")[m] }, new JObject { ["factor"]="conf",
+                        ["value"]=Bank("conf")[m] } } });
                 return rec;
             }
         }

@@ -182,9 +182,9 @@ namespace Ledger.Simulation
 
         string Nation(int n) => Scalar.Text(tables["nations"][n]["id"]);
         string Tech(int t) => Scalar.Text(tables["techs"][t]["id"]);
-        void Alert(object a)
+        void Alert(JObject a)
         {
-            var row = new JObject { ["week"]=Week }; row.Merge(JObject.FromObject(a));
+            var row = new JObject { ["week"]=Week }; row.Merge(a);
             ((JArray)state["alerts"]).Add(row);
         }
         void Learn(int n, int t, string how)
@@ -195,12 +195,12 @@ namespace Ledger.Simulation
             {
                 first[t] = (short)n; w.Column<int>(r["firstWeek"])[t] = Week;
             }
-            Alert(new { kind="tech", nation=Nation(n), tech=Tech(t), how });
+            Alert(new JObject { ["kind"]="tech", ["nation"]=Nation(n), ["tech"]=Tech(t), ["how"]=how });
         }
         void Reason(int n, int t, string act, double? amount = null, JArray because = null)
         {
-            var row = JObject.FromObject(new { week=Week, kind="research", actor=new { type="nation", id=Nation(n) }, act,
-                target=new { type="tech", id=Tech(t) } });
+            var row = new JObject { ["week"]=Week, ["kind"]="research", ["actor"]=new JObject { ["type"]="nation",
+                ["id"]=Nation(n) }, ["act"]=act, ["target"]=new JObject { ["type"]="tech", ["id"]=Tech(t) } };
             if (amount.HasValue) row["amount"]=amount.Value;
             if (because != null) row["because"]=because;
             reasons.Add(row);
@@ -234,7 +234,7 @@ namespace Ledger.Simulation
                     if(op==ResearchPoints.Edit.Idle && idle[n]==0)
                     {
                         idle[n]=1;
-                        Alert(new {kind="research-idle",nation=Nation(n)});
+                        Alert(new JObject { ["kind"]="research-idle", ["nation"]=Nation(n) });
                     }
                     return;
                 }
@@ -252,7 +252,7 @@ namespace Ledger.Simulation
                     Learn(n,t,"research");
                     var factors = new[] { new { factor="experience", value=.35*D("exp")[i] },
                         new { factor="spread", value=D("spread")[i] }, new { factor="ahead of time", value=Ahead(n,t) } };
-                    Reason(n,t,"learn",cost[i],JArray.FromObject(factors.OrderByDescending(f=>f.value)));
+                    Reason(n,t,"learn",cost[i],new JArray(factors.OrderByDescending(f=>f.value).Select(f=>new JObject { ["factor"]=f.factor,["value"]=f.value })));
                 }
                 else Reason(n,t,"drop",null,new JArray(new JObject {
                     ["factor"]=op==ResearchPoints.Edit.DropKnown?"known":"needs",["value"]=1 }));
@@ -276,7 +276,8 @@ namespace Ledger.Simulation
                     string mode = Scalar.Text(order["mode"]);
                     if (decision["error"] != null)
                     {
-                        Alert(new { kind="command-rejected",command="buyLicence",nation=Nation(n),code=Scalar.Text(decision["error"]) });
+                        Alert(new JObject { ["kind"]="command-rejected", ["command"]="buyLicence", ["nation"]=Nation(n),
+                            ["code"]=Scalar.Text(decision["error"]) });
                         continue;
                     }
                     double amount=Scalar.Real(decision["amount"]);
@@ -293,8 +294,10 @@ namespace Ledger.Simulation
                     }
                     D("sunk")[n]+=D("prog")[n*nt+t]; D("prog")[n*nt+t]=0;
                     Learn(n,t,"licence");
-                    licences.Add(JObject.FromObject(new {tech=t,buyer=n,seller=m,mode,week=Week,until=Scalar.Integer(decision["until"])}));
-                    Reason(n,t,"licence",amount,new JArray(JObject.FromObject(new {factor="seller",value=m}),JObject.FromObject(new {factor="mode",value=mode})));
+                    licences.Add(new JObject { ["tech"]=t, ["buyer"]=n, ["seller"]=m, ["mode"]=mode, ["week"]=Week,
+                        ["until"]=Scalar.Integer(decision["until"]) });
+                    Reason(n,t,"licence",amount,new JArray(new JObject { ["factor"]="seller",
+                        ["value"]=m },new JObject { ["factor"]="mode", ["value"]=mode }));
                 }
             }
             Array.Clear(D("royaltyMonth"),0,nn);
@@ -320,7 +323,8 @@ namespace Ledger.Simulation
         void Month()
         {
             var old = (byte[])known.Clone();
-            int credit = Scalar.Integer(ResearchPoints.Begin(new JObject { ["week"]=Week, ["statWeek"]=r["statWeek"], ["weekOfMonth"]=date.WeekOfMonth })["credit"]);
+            int credit = Scalar.Integer(ResearchPoints.Begin(new JObject { ["week"]=Week, ["statWeek"]=r["statWeek"],
+                ["weekOfMonth"]=date.WeekOfMonth })["credit"]);
             ResetPoints();
             SettleLicences();
             ExperienceAndSources();

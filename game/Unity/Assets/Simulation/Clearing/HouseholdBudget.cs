@@ -25,7 +25,7 @@ namespace Ledger.Simulation
         HouseholdBudget(GameTables t)
         {
             tables=t;
-            recipes=new Recipes(t);
+            recipes=Recipes.Shared(t);
             needs=new HouseholdPrices(t,recipes);
             groups=new HouseholdGroups(t,needs);
             goods=t["goods"].Count;
