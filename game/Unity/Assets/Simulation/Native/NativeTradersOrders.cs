@@ -16,6 +16,7 @@ namespace Ledger.Simulation
             public readonly Dictionary<int, List<int>> Routes = new Dictionary<int, List<int>>();
             public readonly double[] Held, Inflow, Landed, Sold;
             public readonly List<int>[] Sellers;
+            public readonly List<int> Stocked=new List<int>();
             public readonly int Stride, Goods;
             public Orders(NativeWorld w)
             {
@@ -31,8 +32,11 @@ namespace Ledger.Simulation
                 // Clearing only consumes this cell's stock. Keep zero-stock entries
                 // with averages to decay or scheduled arrivals to initialise.
                 for (int k = 0; k < Held.Length; k++)
-                    if (Held[k] > 0 || (Inflow != null && (Inflow[k] != 0 || Landed[k] > 0)))
-                        (Sellers[k % area] ??= new List<int>()).Add(k);
+                {
+                    if (Held[k]>0) Stocked.Add(k);
+                    else if (Inflow==null || (Inflow[k]==0 && !(Landed[k]>0))) continue;
+                    (Sellers[k % area] ??= new List<int>()).Add(k);
+                }
                 foreach (var route in trade["routes"])
                 {
                     int dst = (int)route["dst"], src = (int)route["src"], good = (int)route["good"];

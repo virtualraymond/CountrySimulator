@@ -246,15 +246,17 @@ namespace Ledger.Simulation
                         }
                         top.Sort(Compare);
                         bounds.Reset();
+                        double subvention=Tariffs.ImportSubventionRate(dn,Law(dn),Level(dn,g,book.ImportLevel));
+                        double bulk=graph.BulkAt(g);
                         foreach (var (s,floor) in Sources(g,d))
                         {
                             if (s == d) continue;
                             int sn = book.Nation[s];
                             double x = Price(s,g) * Tariffs.FxRate(book.Par,sn,dn);
-                            double cut = sn == dn ? 0 : Tariffs.ImportSubventionRate(dn,Law(dn),Level(dn,g,book.ImportLevel));
+                            double cut = sn == dn ? 0 : subvention;
                             if (x * (1-cut) >= pd) continue;
                             if (double.IsPositiveInfinity(floor)) continue;
-                            double shipping = graph.BulkAt(g) * floor;
+                            double shipping = bulk * floor;
                             double minimum = (x * (1 - (sn == dn ? 0 : Subsidy(sn,g))) + shipping) * (1-cut);
                             if (Cut(minimum) >= pd) continue;
                             if (plain)

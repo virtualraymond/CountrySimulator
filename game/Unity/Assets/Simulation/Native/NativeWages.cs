@@ -51,14 +51,14 @@ namespace Ledger.Simulation
                 var b = (JObject)buildings[i];
                 if (!Active(b) || Stopped(w, i)) continue;
                 int s = (int)b["state"];
-                var lines = NativeLabour.Lines(w, b);
+                var lines = NativeLabour.Staff(w, b);
                 double total = 0;
                 void Transfer(int recipient, double value) => NativeMoney.PayToGroup(w, NativeMoney.Building, i, s, recipient, value);
-                for (int k = 0; k < lines.Count; k++)
+                for (int k = 0; k < lines.Length; k++)
                 {
-                    double amount = (double)b["emp"][k] * (double)b["wage"] * (double)lines[k]["lad"];
+                    double amount = (double)b["emp"][k] * (double)b["wage"] * lines[k].Ladder;
                     if (!(amount > 0)) continue;
-                    int g = s * n + (int)lines[k]["p"];
+                    int g = s * n + lines[k].Profession;
                     bool allocated = false;
                     if (hired[g] > 0)
                         for (int q = 0; q < n; q++)
@@ -145,14 +145,14 @@ namespace Ledger.Simulation
                 if (!Active(b) || (int?)b["ownerType"] == Treasury) continue;
                 int? index = (int?)types?["index"]?[(string)b["type"]];
                 if (index.HasValue && (bool?)types["rows"][index.Value]["public"] == true) continue;
-                var lines = NativeLabour.Lines(w, b);
-                for (int k = 0; k < lines.Count; k++)
+                var lines = NativeLabour.Staff(w, b);
+                for (int k = 0; k < lines.Length; k++)
                 {
-                    int p = (int)lines[k]["p"];
+                    int p = lines[k].Profession;
                     double staff = (double)b["emp"][k];
                     if (!(staff > 0) || (int)wp[p] == 0 || p == sv) continue;
                     int g = (int)b["state"] * n + p;
-                    num[g] += staff * (double)b["wage"] * (double)lines[k]["lad"];
+                    num[g] += staff * (double)b["wage"] * lines[k].Ladder;
                     den[g] += staff;
                 }
             }

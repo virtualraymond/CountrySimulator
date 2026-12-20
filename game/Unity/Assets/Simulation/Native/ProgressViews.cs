@@ -71,8 +71,9 @@ namespace Ledger.Simulation
             history.Add(sample); Trim(history,52);
             // These two kinds have no independent notice or trade history.
             // Skip copies that both retention windows would immediately discard.
+            var positions=reasons.Annotation<ReportEvent.Positions>();
             int ration=0,needs=0,index=0;
-            if (reasons.Count>4000)
+            if (positions==null && reasons.Count>4000)
                 foreach (var row in Rows(reasons))
                 {
                     string name=(string)row["kind"];
@@ -82,13 +83,16 @@ namespace Ledger.Simulation
             foreach (var r in Rows(reasons))
             {
                 string kind=(string)r["kind"];
-                if (index<reasons.Count-4000 && ((kind=="ration" && ration-- > 1000) || (kind=="needs" && needs-- > 1000)))
+                if (positions==null && index<reasons.Count-4000 && ((kind=="ration" && ration-- > 1000) || (kind=="needs" && needs-- > 1000)))
                 {
                     index++;
                     continue;
                 }
-                var copy=(JObject)r.DeepClone();
-                Remember(copy,index++);
+                // The campaign releases this batch after publication. Public
+                // callers and complete observers retain their own immutable copy.
+                var copy=positions==null ? (JObject)r.DeepClone() : r;
+                Remember(copy,positions==null ? index : positions[index]);
+                index++;
 
                 if (kind=="event" && Mine(Obj(r["actor"])?["id"]) && new[]{"choose","default","auto"}.Contains((string)r["act"]))
                 {

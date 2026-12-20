@@ -13,6 +13,7 @@ namespace Ledger.Simulation
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
         {
             if(reasons==null) return;
+            bool owned=reasons.Annotation<ReportEvent.Positions>()!=null;
             foreach(JObject reason in reasons)
             {
                 if((string)reason["kind"]=="finance")
@@ -23,7 +24,7 @@ namespace Ledger.Simulation
                 if((string)reason["kind"]!="trade" || !(reason["where"] is JObject where) || !(reason["target"] is JObject target)) continue;
                 string key=target["id"]+"|"+where["from"]+"|"+where["to"];
                 if(latest.TryGetValue(key,out var node)) history.Remove(node);
-                latest[key]=history.AddLast((key,(JObject)reason.DeepClone()));
+                latest[key]=history.AddLast((key,owned ? reason : (JObject)reason.DeepClone()));
                 if(history.Count>20000) { latest.Remove(history.First.Value.Key); history.RemoveFirst(); }
             }
         }

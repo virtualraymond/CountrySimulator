@@ -14,7 +14,7 @@ namespace Ledger.Simulation
         const double Inf = double.PositiveInfinity;
         readonly RouteUnits units;
         readonly double[] gold;
-        readonly bool unsafeFloor;
+        readonly bool unsafeFloor, costsOnly;
         readonly Dictionary<int,Graph> graphs = new Dictionary<int,Graph>();
         readonly int[] active;
         readonly bool[] queued;
@@ -25,9 +25,13 @@ namespace Ledger.Simulation
             public readonly int[] Start;
             public readonly Edge[] Edges;
             public readonly Row[] Rows;
+            public readonly double[][] Departure;
+            public int[][] Ports;
+            public double[] Arrival, BestDeparture;
 
             public Graph(List<Edge>[] lists)
             {
+                Departure=new double[lists.Length][];
                 Rows = new Row[(lists.Length+63)/64];
                 Start = new int[lists.Length+1];
                 for (int i=0;i<lists.Length;i++) Start[i+1]=Start[i]+lists[i].Count;
@@ -39,7 +43,7 @@ namespace Ledger.Simulation
         struct Edge
         {
             public int To, Leg, Mode;
-            public double Cost, Arrival;
+            public double Cost;
         }
 
         sealed class Row
@@ -49,15 +53,20 @@ namespace Ledger.Simulation
             public sbyte[] Mode;
             public readonly bool[] Ready = new bool[64];
 
-            public Row(int cells)
+            public Row(int cells,bool costsOnly)
             {
-                Cost=new double[cells]; Floor=new double[cells];
+                Cost=new double[cells];
+                if (costsOnly) return;
+                Floor=new double[cells];
                 From=new int[cells]; Leg=new int[cells]; Mode=new sbyte[cells];
             }
         }
 
-        public NativePaths(NativeWorld w, RouteCosts.Book book)
+        public NativePaths(NativeWorld w, RouteCosts.Book book) : this(w,book,false) { }
+
+        internal NativePaths(NativeWorld w, RouteCosts.Book book,bool costsOnly)
         {
+            this.costsOnly=costsOnly;
             var tables = NativeData.Tables(w.Data);
             units = new RouteUnits(tables);
             gold = book.Nation.Select(n => book.Par?[n] ?? 1).ToArray();
@@ -94,20 +103,28 @@ namespace Ledger.Simulation
             transport.Visit(kind,(s,to,leg,cost,mode) =>
                 graph[s].Add(new Edge { To=to, Leg=leg, Cost=cost, Mode=mode }),
                 (s,steam,arrival,price,par) => ports.Add((s,steam,arrival,price,par)));
+            var result=new Graph(graph);
+            // All ports in a zone have the same sailing time from a given source.
+            // The only destination-specific term left is the inbound coast price.
+            var groups=ports.GroupBy(p=>units.SailingZone(p.state))
+                .Select(g=>g.Select(p=>p.state).ToArray()).ToArray();
+            result.Ports=groups;
+            result.Arrival=new double[gold.Length];
+            result.BestDeparture=new double[groups.Length];
             foreach (var a in ports)
             {
+                result.Arrival[a.state]=a.arrival;
                 double Price(double amount) => amount == 0 || amount == Inf ? amount : amount * a.price;
                 double coast = Price(units.LegUnits(-1, Coast, 1, 1, kind, a.steam));
-                foreach (var b in ports)
+                var row=result.Departure[a.state]=new double[groups.Length];
+                for (int z=0;z<groups.Length;z++)
                 {
-                    if (a.state == b.state) continue;
-                    double sail = Price(units.LegUnits(-1, Sea, 1, 1, kind, a.steam,
-                        units.SeaHopWeeks(a.state, b.state)));
-                    graph[a.state].Add(new Edge { To = b.state, Mode = Sea, Leg = -1,
-                        Cost = (coast + sail) * a.par, Arrival = b.arrival });
+                    double sail=Price(units.LegUnits(-1, Sea, 1, 1, kind, a.steam,
+                        units.SeaHopWeeks(a.state,groups[z][0])));
+                    row[z]=(coast+sail)*a.par;
                 }
             }
-            return new Graph(graph);
+            return result;
         }
 
         Row Solve(int good, int src)
@@ -116,10 +133,12 @@ namespace Ledger.Simulation
             var graph = graphs[kind];
             // Lazy blocks keep sparse forecast queries from allocating a full matrix.
             int first=src & ~63, offset=(src-first)*n;
-            var row=graph.Rows[src/64] ??= new Row(Math.Min(64,n-first)*n);
+            var row=graph.Rows[src/64] ??= new Row(Math.Min(64,n-first)*n,costsOnly);
             if (row.Ready[src-first]) return row;
             var edges = graph.Edges;
             var start = graph.Start;
+            var best=graph.BestDeparture;
+            Array.Fill(best,Inf);
             var cur = current;
             Array.Fill(cur, Inf);
             var next = spare;
@@ -137,12 +156,35 @@ namespace Ledger.Simulation
                     {
                         ref readonly var edge = ref edges[j];
                         int v = edge.To;
-                        double cost = baseCost + edge.Cost + edge.Arrival;
+                        double cost = baseCost + edge.Cost;
                         if (!(cost < next[v])) continue;
                         next[v] = cost;
+                        if (costsOnly) continue;
                         row.From[offset+v] = u;
                         row.Leg[offset+v] = edge.Leg;
                         row.Mode[offset+v] = (sbyte)edge.Mode;
+                    }
+                    var depart=graph.Departure[u];
+                    if (depart==null) continue;
+                    for (int z=0;z<depart.Length;z++)
+                    {
+                        // Strict improvement preserves the first predecessor on ties.
+                        // A prior departure already considered every port except its
+                        // own origin, whose existing cost is lower than a round trip.
+                        double outbound=baseCost+depart[z];
+                        if (!(outbound<best[z])) continue;
+                        best[z]=outbound;
+                        foreach (int v in graph.Ports[z])
+                        {
+                            if (u==v) continue;
+                            double cost=outbound+graph.Arrival[v];
+                            if (!(cost<next[v])) continue;
+                            next[v]=cost;
+                            if (costsOnly) continue;
+                            row.From[offset+v]=u;
+                            row.Leg[offset+v]=-1;
+                            row.Mode[offset+v]=(sbyte)Sea;
+                        }
                     }
                 }
                 count=0;
@@ -152,6 +194,8 @@ namespace Ledger.Simulation
             spare = next;
             current = cur;
             for (int v = 0; v < n; v++) row.Cost[offset+v] = cur[v] / gold[v];
+
+            if (costsOnly) { row.Ready[src-first]=true; return row; }
 
             // Unlimited costs screen candidates only. Keep the bounded
             // predecessor tree unchanged when cheaper long walks exist.
@@ -168,10 +212,26 @@ namespace Ledger.Simulation
                 {
                     ref readonly var edge = ref edges[j];
                     int v = edge.To;
-                    double cost = cur[u] + edge.Cost + edge.Arrival;
+                    double cost = cur[u] + edge.Cost;
                     if (!(cost < cur[v])) continue;
                     cur[v] = cost;
                     if (!queued[v]) { active[tail]=v; if (++tail==n) tail=0; count++; queued[v] = true; }
+                }
+                var depart=graph.Departure[u];
+                if (depart==null) continue;
+                for (int z=0;z<depart.Length;z++)
+                {
+                    double outbound=cur[u]+depart[z];
+                    if (!(outbound<best[z])) continue;
+                    best[z]=outbound;
+                    foreach (int v in graph.Ports[z])
+                    {
+                        if (u==v) continue;
+                        double cost=outbound+graph.Arrival[v];
+                        if (!(cost<cur[v])) continue;
+                        cur[v]=cost;
+                        if (!queued[v]) { active[tail]=v; if (++tail==n) tail=0; count++; queued[v]=true; }
+                    }
                 }
             }
             for (int v = 0; v < n; v++) row.Floor[offset+v] = unsafeFloor ? 0 : cur[v] / gold[v];

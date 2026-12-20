@@ -51,25 +51,57 @@ namespace Ledger.Simulation
             return result;
         }
 
+        // Retained records must still be addressable by their original weekly index.
+        internal sealed class Positions : List<int> { }
+
         internal sealed class Buffer : List<(int At,ReportEvent Event)>
         {
-            internal void Flush(JArray output,int week)
+            internal void Flush(JArray output,int week,bool journalOnly=false)
             {
-                if (Count==0) return;
-                int first=this[0].At;
+                if (Count==0 && !journalOnly) return;
+                int first=Count==0 ? output.Count : this[0].At;
                 var tail=new JToken[output.Count-first];
                 for (int i=tail.Length-1;i>=0;i--)
                 {
                     tail[i]=output[first+i];
                     output.RemoveAt(first+i);
                 }
-                int cursor=0;
+                var positions=journalOnly ? new Positions() : null;
+                int cursor=0,index=first,ration=0,needs=0;
+                int cutoff=first+tail.Length+Count-4000;
+                if (journalOnly)
+                {
+                    output.AddAnnotation(positions);
+                    for (int i=0;i<first;i++) positions.Add(i);
+                    foreach (var entry in this)
+                    {
+                        if (entry.Event.Kind=="ration") ration++;
+                        if (entry.Event.Kind=="needs") needs++;
+                    }
+                }
+                void Ordinary()
+                {
+                    positions?.Add(index);
+                    index++;
+                    output.Add(tail[cursor++]);
+                }
                 foreach (var entry in this)
                 {
-                    while (first+cursor<entry.At) output.Add(tail[cursor++]);
+                    while (first+cursor<entry.At) Ordinary();
+                    // Neither event participates in notices, trade history or bank reports.
+                    // Keep the union of the last 4000 events and last 1000 of each kind.
+                    if (journalOnly && index<cutoff &&
+                        ((entry.Event.Kind=="ration" && ration-- > 1000) ||
+                         (entry.Event.Kind=="needs" && needs-- > 1000)))
+                    {
+                        index++;
+                        continue;
+                    }
+                    positions?.Add(index);
+                    index++;
                     output.Add(entry.Event.Report(week));
                 }
-                while (cursor<tail.Length) output.Add(tail[cursor++]);
+                while (cursor<tail.Length) Ordinary();
                 Clear();
             }
         }
@@ -92,7 +124,7 @@ namespace Ledger.Simulation
         static NativeWeek() => NativeEvents.DispatchCommand = NativeOrders.Dispatch;
 
         public static IEnumerable<string> Run(NativeWorld w, JArray reasons,
-            Action<string> boundary = null, JObject scratch = null)
+            Action<string> boundary = null, JObject scratch = null,bool journalOnly=false)
         {
             int week = (int)w.State["week"], seen = reasons.Count;
             var alerts = (JArray)w.State["alerts"];
@@ -134,13 +166,13 @@ namespace Ledger.Simulation
                 foreach (string label in Schedule.Run(w, reasons, scratch ?? new JObject(), Start))
                 {
                     Stamp();
-                    reports.Flush(reasons,week);
+                    if (!journalOnly) reports.Flush(reasons,week);
                     seen=reasons.Count;
                     pauses++;
                     yield return label;
                 }
                 Stamp();
-                reports.Flush(reasons,week);
+                reports.Flush(reasons,week,journalOnly);
                 if (pauses != 6) throw new InvalidOperationException("Expected six settlement breaks");
             }
             finally { reasons.RemoveAnnotations<ReportEvent.Buffer>(); }

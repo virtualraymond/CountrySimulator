@@ -113,17 +113,42 @@ namespace Ledger.Simulation
                     var r=rows[k]; var path=paths[k];
                     NativeWorld.Put(r,"order",orders[k]=routes[k].Order);
                     int count=path.Modes.Length;
-                    var modes=new sbyte[count];
-                    path.LegMode=new int[count]; path.LegShare=new double[count];
+                    var previousModes=path.LegMode;
+                    var previousShares=path.LegShare;
+                    bool replaceModes=previousModes?.Length!=count || r["legMode"] is not JObject;
+                    bool replaceShares=previousShares?.Length!=count || r["legShare"] is not JObject;
+                    bool changed=false;
                     for (int i=0;i<count;i++)
                     {
                         int mode=path.Modes[i];
                         double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
-                        path.LegMode[i]=modes[i]=(sbyte)(fraction>0 ? mode : 0);
-                        path.LegShare[i]=fraction>0 ? fraction : 1;
+                        int selected=fraction>0 ? mode : 0;
+                        double share=fraction>0 ? fraction : 1;
+                        int priorMode=previousModes==null ? mode : i<previousModes.Length ? previousModes[i] : -1;
+                        double priorShare=previousModes==null || previousShares==null || priorMode==RouteUnits.Road
+                            ? 1 : i<previousShares.Length ? previousShares[i] : double.NaN;
+                        if (selected!=priorMode || share!=priorShare) changed=true;
+                        if (!replaceModes && previousModes[i]!=selected) replaceModes=true;
+                        if (!replaceShares && previousShares[i]!=share) replaceShares=true;
                     }
-                    r["legMode"]=w.AddColumn(modes); r["legShare"]=w.AddColumn(path.LegShare);
-                    Quote(k);
+                    // Preserve existing marker identities when capacity did not
+                    // change the allocation. Do not mutate potentially shared columns.
+                    if (replaceModes || replaceShares)
+                    {
+                        var modes=replaceModes ? new sbyte[count] : null;
+                        if (replaceModes) path.LegMode=new int[count];
+                        if (replaceShares) path.LegShare=new double[count];
+                        for (int i=0;i<count;i++)
+                        {
+                            int mode=path.Modes[i];
+                            double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
+                            if (replaceModes) path.LegMode[i]=modes[i]=(sbyte)(fraction>0 ? mode : 0);
+                            if (replaceShares) path.LegShare[i]=fraction>0 ? fraction : 1;
+                        }
+                        if (replaceModes) r["legMode"]=w.AddColumn(modes);
+                        if (replaceShares) r["legShare"]=w.AddColumn(path.LegShare);
+                    }
+                    if (changed) Quote(k);
                 }
             }
 

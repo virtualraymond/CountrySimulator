@@ -167,6 +167,7 @@ namespace Ledger.Simulation
             // River access is the only state-dependent gate. Margins remain local.
             var allowed=new string[nt*2][];
             var output=new List<Bid>();
+            double[] railCapacity=null;
             var audit=scratch?.Annotation<NativeInvestmentAudit>();
             var fillLast=Col(w,inv["fillLast"]);
             var buyLast=Col(w,inv["buyLast"]);
@@ -219,7 +220,7 @@ namespace Ledger.Simulation
                     double duration=BuildYears(w,s,row,points);
                     double signal=Materials(t,row).Any(mt=>fillLast[s*ng+mt.g]<.99)?1:0;
                     if(type=="railway" && x["legs"] is JObject &&
-                        RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report)) continue;
+                        RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report,ref railCapacity)) continue;
                     // Regular projects also depend on the inputs of the local
                     // construction sector. Rail lines use their own bill above.
                     pointShortage??=points.Any(mt=>fillLast[s*ng+mt.g]<.99);

@@ -90,11 +90,16 @@ namespace Ledger.Player
         {
             reasons = new JArray();
             scratch = new JObject();
+            bool journalOnly=Observe==null;
             Action<string> boundary = null;
 #if LEDGER_PARITY
-            if (BeforeStage != null) boundary = phase => BeforeStage(world, phase);
+            if (BeforeStage != null)
+            {
+                journalOnly=false;
+                boundary=phase => BeforeStage(world,phase);
+            }
 #endif
-            return NativeWeek.Run(world, reasons, boundary, scratch);
+            return NativeWeek.Run(world, reasons, boundary, scratch, journalOnly: journalOnly);
         }
 
         void Publish(NativeWorld w, JArray warnings)
@@ -117,6 +122,8 @@ namespace Ledger.Player
             laws.Record(w, nation, scratch, reasons);
             status.Record(w, nation, scratch, reasons);
             explanations.Record(w, nation, scratch, reasons);
+            // Detach journal entries so keeping one never retains all siblings.
+            if (Observe==null) reasons.Clear();
             var view = Describe(w, null);
             view["alerts"] = NativeForecast.Alerts(w, nation, warnings);
             alerts.Present(w, nation, view);

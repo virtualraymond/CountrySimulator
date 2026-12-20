@@ -24,7 +24,7 @@ namespace Ledger.Simulation
             p = new MarketPaths { Week = week };
             if (w.State["legs"] is JObject)
             {
-                p.Paths = new NativePaths(w, NativeRoutes.Book(w));
+                p.Paths = new NativePaths(w, NativeRoutes.Book(w),costsOnly:true);
                 p.Units = new RouteUnits(NativeData.Tables(w.Data));
             }
             w.State.AddAnnotation(p);

@@ -170,6 +170,8 @@ namespace Ledger.Simulation
             }
         }
 
+        internal int SailingZone(int state) => sailing==null ? 0 : zones[state];
+
         public double SeaHopWeeks(int a, int b) =>
             sailing == null || a < 0 || b < 0 || zones[a] < 0 || zones[b] < 0 ? 1 : sailing[zones[a], zones[b]];
 

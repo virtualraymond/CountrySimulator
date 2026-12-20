@@ -157,7 +157,12 @@ namespace Ledger.Simulation
             var held = Values(w, trade["held"]);
             var stocked = scratch["stockedTraders"] as JArray;
             if (stocked != null) scratch["stockedTraders"] = null;
-            foreach (int j in stocked?.Values<int>() ?? Enumerable.Range(0, held.Length))
+            // Clearing only subtracts inventory. Reuse its positive entries in
+            // original order, with a dense fallback for standalone settlement.
+            System.Collections.Generic.IEnumerable<int> positions=stocked?.Values<int>();
+            if (positions==null && Books.TryGetValue(scratch,out var orders) && ReferenceEquals(orders.Held,held))
+                positions=orders.Stocked;
+            foreach (int j in positions ?? Enumerable.Range(0,held.Length))
             {
                 double loss = held[j] * goods.SpoilRates[j % width];
                 if (!(loss > 0)) continue;

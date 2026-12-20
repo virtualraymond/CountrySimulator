@@ -120,8 +120,13 @@ namespace Ledger.Simulation
         public static void EnsureStaff(NativeWorld w,JObject bd,int? opened=null,bool methodChanged=false)
         {
             if(Flag(bd["plot"])) return;
-            var lines=Lines(w,bd);var lp=Parameters(w);int s=(int)bd["state"], np=(int)lp["nP"];
-            var occupations=new JArray(lines.Select(x=>(int)x["p"]));
+            var lines=Staff(w,bd);var lp=Parameters(w);int s=(int)bd["state"], np=(int)lp["nP"];
+            bool SameOccupations(JArray old)
+            {
+                if (old.Count!=lines.Length) return false;
+                for (int j=0;j<lines.Length;j++) if ((int)old[j]!=lines[j].Profession) return false;
+                return true;
+            }
             if(!(bd["emp"] is JArray emp))
             {
                 if(!((double?)bd["wage"]>0))
@@ -129,17 +134,17 @@ namespace Ledger.Simulation
                     double sum=0,weight=0;
                     foreach(var x in lines)
                     {
-                        int p=(int)x["p"];if(p==(int)lp["co"])p=(int)lp["ha"];
+                        int p=x.Profession;if(p==(int)lp["co"])p=(int)lp["ha"];
                         double pay=At(w,w.State["labour"]["wage"],s*np+p);
-                        if(pay>0 && (double)x["lad"]>0)
+                        if(pay>0 && x.Ladder>0)
                         {
-                            sum+=(double)x["perCap"]*pay/(double)x["lad"];
-                            weight+=(double)x["perCap"];
+                            sum+=x.PerCap*pay/x.Ladder;
+                            weight+=x.PerCap;
                         }
                     }
                     bd["wage"]=weight>0 ? sum/weight : At(w,w.State["labour"]["w0Fa"],s);
                 }
-                bd["emp"]=Zero(lines.Count);
+                bd["emp"]=Zero(lines.Length);
                 Default(bd,"hireRate",.05);
                 foreach(string key in new[]{"hireWait","cool","hireFail","firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom"}) Default(bd,key,0);
                 if((double?)bd["revE"]==null || (double?)bd["costE"]==null)
@@ -151,9 +156,9 @@ namespace Ledger.Simulation
             }
             else if(!(bd["empP"] is JArray old) || old.Count!=emp.Count)
             {
-                if(emp.Count!=lines.Count) bd["emp"]=Zero(lines.Count);
+                if(emp.Count!=lines.Length) bd["emp"]=Zero(lines.Length);
             }
-            else if(methodChanged || !old.Values<int>().SequenceEqual(occupations.Values<int>()))
+            else if(methodChanged || !SameOccupations(old))
             {
                 var pool=new Dictionary<int,double>();
                 for(int i=0;i<old.Count;i++) if((double)emp[i]>0)
@@ -161,12 +166,12 @@ namespace Ledger.Simulation
                     int p=(int)old[i];pool.TryGetValue(p,out double left);pool[p]=left+(double)emp[i];
                 }
                 double cap=(double?)bd["moth"]>0 ? OpenCap(bd) : Math.Max(0,(double)bd["capacity"]);
-                var next=Zero(lines.Count);
-                for(int i=0;i<lines.Count;i++)
+                var next=Zero(lines.Length);
+                for(int i=0;i<lines.Length;i++)
                 {
-                    int p=(int)occupations[i];
+                    int p=lines[i].Profession;
                     if(!pool.TryGetValue(p,out double left) || left<=0) continue;
-                    double used=Math.Min(left,(double)lines[i]["perCap"]*cap);
+                    double used=Math.Min(left,lines[i].PerCap*cap);
                     next[i]=used;pool[p]=left-used;
                 }
                 foreach(var pair in pool) if(pair.Value>0)
@@ -176,6 +181,13 @@ namespace Ledger.Simulation
                 }
                 NativeWorld.Put(bd,"capStaff",cap);bd["emp"]=next;
             }
+            else
+            {
+                Default(bd,"opened",opened??(int)w.State["week"]);
+                return;
+            }
+            var occupations=new JArray();
+            foreach (var line in lines) occupations.Add(line.Profession);
             bd["empP"]=occupations;
             Default(bd,"opened",opened??(int)w.State["week"]);
         }
@@ -203,9 +215,9 @@ namespace Ledger.Simulation
                     double total=cap;cap=OpenCap(b);run=cap>0?Math.Min(1,run*total/cap):0;
                 }
                 var full=new JArray();var need=new JArray();
-                foreach(var x in Lines(w,b))
+                foreach(var x in Staff(w,b))
                 {
-                    double qty=(double)x["perCap"]*cap;full.Add(qty);need.Add(active?qty*Math.Max(run,.35):0);
+                    double qty=x.PerCap*cap;full.Add(qty);need.Add(active?qty*Math.Max(run,.35):0);
                 }
                 e["full"][i]=full;e["need"][i]=need;e["req"][i]=Zero(full.Count);e["got"][i]=Zero(full.Count);
                 NativeWorld.Put(b,"capStaff",cap);

@@ -153,11 +153,11 @@ namespace Ledger.Simulation
                     int t=tables["buildings"].IndexOf((string)b["type"]), cell=cells.Offset[s]+t;
                     double cap=(double)b["capacity"], open=Open(b), share=open/cap;
                     double run=Math.Min(share,(double?)b["runPlan"]??share);
-                    var lines=NativeLabour.Lines(w,b); var staff=b["emp"] as JArray;
-                    for(int l=0;l<lines.Count;l++)
+                    var lines=NativeLabour.Staff(w,b); var staff=b["emp"] as JArray;
+                    for(int l=0;l<lines.Length;l++)
                     {
-                        int p=(int)lines[l]["p"]; if(p<0) continue;
-                        double per=(double)lines[l]["perCap"], actual=Line(staff,l);
+                        int p=lines[l].Profession; if(p<0) continue;
+                        double per=lines[l].PerCap, actual=Line(staff,l);
                         if(t>=0) { full[cell]+=per*open; employed[cell]+=actual; }
                         if(!(share>0)) continue;
                         double v=asked!=null ? Line(Request(asked,i),l)-Line(Request(got,i),l) : per*cap*run-actual;

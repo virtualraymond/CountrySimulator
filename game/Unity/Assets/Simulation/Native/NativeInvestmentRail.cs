@@ -8,14 +8,14 @@ namespace Ledger.Simulation
     public static partial class NativeInvestment
     {
         static bool RailCandidates(NativeWorld w,GameTables t,Recipes recipes,int s,JObject row,Recipe r,
-            double conf,double need,double cost,double signal,double duration,List<Bid> output,ForecastBook book,bool report)
+            double conf,double need,double cost,double signal,double duration,List<Bid> output,ForecastBook book,bool report,ref double[] railCapacity)
         {
             int service=recipes.ServiceIndex("railfreight");
             var basic=recipes.ForType("railway");
             double capacity=(basic.Outputs.FirstOrDefault(a=>a.IsService && a.Index==service)?.PerCapacity??0)/.0125;
             if(!(capacity>0)) return false;
             var legs=w.State["legs"]; var graph=Markets(w).Units;
-            var current=NativeRoutes.Book(w).RailCapacity;
+            var current=railCapacity??=NativeRoutes.Book(w).RailCapacity;
             double margin=Margin(w,recipes,s,r,1),revenue=0;
             foreach(var a in r.Outputs) revenue+=Output(w,s,r,a)*ItemPrice(w,s,a);
             for(int l=0;l<t["legs"].Count;l++)

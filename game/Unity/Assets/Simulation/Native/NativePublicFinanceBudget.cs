@@ -150,11 +150,11 @@ namespace Ledger.Simulation
                     if(V(nat,"poorRelief",Nation(s))>0 && !On(b["plot"]) && !On(b["closed"]) && !On(b["mothballed"]) &&
                         (double)b["capacity"]>0 && b["emp"] is JArray employees)
                     {
-                        var lines=NativeLabour.Lines(w,b);
-                        for(int j=0;j<Math.Min(lines.Count,employees.Count);j++)
+                        var lines=NativeLabour.Staff(w,b);
+                        for(int j=0;j<Math.Min(lines.Length,employees.Count);j++)
                         {
-                            int p=(int)lines[j]["p"];
-                            if((double)employees[j]>0 && Eligible(p)) staff.Add((p,(double)lines[j]["lad"],(double)employees[j]));
+                            int p=lines[j].Profession;
+                            if((double)employees[j]>0 && Eligible(p)) staff.Add((p,lines[j].Ladder,(double)employees[j]));
                         }
                     }
                     if(!owner && staff.Count==0) continue;

@@ -45,20 +45,38 @@ namespace Ledger.Simulation
             void DemandsFor(JObject pin,int n)
             {
                 double jobs=Jobless(pin,n);int relief=Law("POOR_RELIEF"),next=LawAt(n,"POOR_RELIEF")+1;
+                // Eligibility does not depend on the interest group. Preserve
+                // law and step order so equal gains still choose the first row.
+                int hours=Law("WORKING_HOURS");
+                var choices=new System.Collections.Generic.List<(int Group,int Step,int Row,int Current)>();
+                for (int lg=0;lg<21;lg++)
+                {
+                    int cur=(int)Get("law",n*21+lg),current=Row(lg,cur);
+                    int steps=(int)info["nSteps"][lg];
+                    for (int j=0;j<steps;j++)
+                    {
+                        if (cur==j) continue;
+                        int row=Row(lg,j);
+                        if (row>=0 && LawOpen(world,n,lg,j)) choices.Add((lg,j,row,current));
+                    }
+                }
                 for(int g=0;g<8;g++)
                 {
                     int best=-1,gain=0;
                     if(g==3&&jobs>=.08&&next<(int)info["nSteps"][relief]&&LawOpen(world,n,relief,next))best=Row(relief,next);
-                    else for(int lg=0;lg<21;lg++)
+                    else
                     {
-                        int cur=(int)Get("law",n*21+lg);
-                        for(int j=0;j<(int)info["nSteps"][lg];j++)
+                        int previous=-1,basis=0;
+                        foreach (var option in choices)
                         {
-                            if(cur==j || (g==3&&lg==Law("WORKING_HOURS")&&j==2&&jobs>=.08))continue;
-                            int row=Row(lg,j);
-                            if(row<0||!LawOpen(world,n,lg,j))continue;
-                            int delta=Stance(world,n,g,row)-Stance(world,n,g,Row(lg,cur));
-                            if(delta>gain){gain=delta;best=row;}
+                            if (g==3 && option.Group==hours && option.Step==2 && jobs>=.08) continue;
+                            if (previous!=option.Group)
+                            {
+                                previous=option.Group;
+                                basis=Stance(world,n,g,option.Current);
+                            }
+                            int delta=Stance(world,n,g,option.Row)-basis;
+                            if(delta>gain){gain=delta;best=option.Row;}
                         }
                     }
                     int k=n*8+g;
