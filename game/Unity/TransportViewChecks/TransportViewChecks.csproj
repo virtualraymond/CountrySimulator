@@ -5,8 +5,7 @@
     <LangVersion>9.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Assets/Simulation/**/*.cs" Exclude="../Assets/Simulation/Native/**/*.cs;../Assets/Simulation/Commands/Native*.cs" />
-    <Compile Include="../Assets/Simulation/Native/Streams.cs;../Assets/Simulation/Native/TransportViews*.cs" />
+    <Compile Include="../Assets/Simulation/**/*.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

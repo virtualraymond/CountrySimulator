@@ -149,14 +149,17 @@ namespace Ledger.Simulation
                     A=p.Buy, B=p.Sell, C=p.BuyFirst?1:0 }.Emit(reasons,week);
             };
             // Caps and freight seeds are fixed before the first market opens.
-            var caps=new Dictionary<(int State,int Good),double>();
+            // Most goods have no cap. Allocate rows only for active goods.
+            double[][] caps=null;
             if(state["politics"]?["priceCap"] is JArray active)
                 foreach(var r in active)
                 {
                     if(Scalar.Integer(r["until"])<=week) continue;
-                    var key=(Scalar.Integer(r["state"]),Scalar.Integer(r["good"]));
-                    double value=Scalar.Real(r["price"]);
-                    caps[key]=caps.TryGetValue(key,out double prior)?Math.Min(prior,value):value;
+                    int s=Scalar.Integer(r["state"]),g=Scalar.Integer(r["good"]);
+                    if((uint)s>=(uint)states || (uint)g>=(uint)c.Goods.Id.Length)continue;
+                    caps??=new double[c.Goods.Id.Length][];
+                    if(caps[g]==null)Array.Fill(caps[g]=new double[states],double.PositiveInfinity);
+                    caps[g][s]=Math.Min(caps[g][s],Scalar.Real(r["price"]));
                 }
             bool finance=state["fin"] is JObject, defaultBases=markets["base"]==null;
             var seeds=scratch.Annotation<NativeTraders.FreightOrders>()?.Seeds;
@@ -167,8 +170,20 @@ namespace Ledger.Simulation
             var book = new OrderBook();
             var owners=w.Column<int>(state["states"]["nation"]);
             int player=NativeData.Tables(w.Data)["nations"].IndexOf(w.Nation??"");
+            var observe=player>=0 ? NativeOrderTally.ForPlayer(w,player) : null;
             var laws=w.Column<sbyte>(state["nations"]["econ"]);
-            bool stores=state["nations"]["storeOrders"] is JArray storeOrders && storeOrders.Count>0;
+            List<(int Nation,double Quantity)>[][] stores=null;
+            if(state["nations"]["storeOrders"] is JArray storeOrders)
+                foreach(var o in storeOrders)
+                {
+                    int g=c.Tables["goods"].IndexOf(Scalar.Text(o["good"])??"");
+                    int s=c.Tables["states"].IndexOf(Scalar.Text(o["state"])??"");
+                    int n=c.Tables["nations"].IndexOf(Scalar.Text(o["nation"])??"");
+                    if((uint)s>=(uint)states || (uint)g>=(uint)c.Goods.Id.Length || n<0)continue;
+                    stores??=new List<(int,double)>[c.Goods.Id.Length][];
+                    stores[g]??=new List<(int,double)>[states];
+                    (stores[g][s]??=new List<(int,double)>()).Add((n,Scalar.Real(o["qtyWeek"])));
+                }
             // A country's ration order and decrees for a good are fixed while
             // clearing that good. Reuse the policy, including its event callback.
             var policies=new RationPolicy[laws.Length+1];
@@ -196,6 +211,8 @@ namespace Ledger.Simulation
                 if (!end && o == order.Length / 2) { balances?.Flush(); yield return "first markets"; }
                 int g = order[o];
                 var curve = curves[g];
+                var limits=caps?[g];
+                var orders=stores?[g];
                 double basis=defaultBases ? Scalar.OptionalReal(c.Tables["goods"][g]["basePrice"])??1 : 0;
                 for (int s = 0; s < states; s++)
                 {
@@ -204,15 +221,16 @@ namespace Ledger.Simulation
                     production??=NativePosting.Active(w,reasons,scratch);
                     if(production.Plan.GoodSellers[i]!=null) NativePosting.PostSells(production,book);
                     NativeTraders.PostSells(traders??=NativeTraders.OrdersFor(w,scratch),book);
-                    if(stores) Stores(w, c, book, curve.Cover, false);
+                    var localOrders=orders?[s];
+                    if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, false);
                     if(production.Plan.GoodBuyers[i]!=null) NativePosting.PostBuys(production,book,s,g,false);
                     NativeHouseholds.Post(w,households??=NativeHouseholds.OrdersFor(w,scratch),book,s,g,false);
-                    if(stores) Stores(w, c, book, curve.Cover, true);
+                    if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, true);
                     NativeTraders.PostBuys(w,traders,book);
                     if (localSites?[s] is List<int> indices)
                         PostSites(w, reasons, scratch, book, grid, i, c, sites, indices);
                     if (defaultBases) grid.Base[i] = basis;
-                    if (caps.Count==0 || !caps.TryGetValue((s,g),out double cap)) cap=double.PositiveInfinity;
+                    double cap=limits?[s]??double.PositiveInfinity;
                     int owner=owners[s], slot=(uint)owner<(uint)laws.Length ? owner : laws.Length;
                     if(book.BuyCount>0 && stamps[slot]!=o+1)
                     {
@@ -220,7 +238,7 @@ namespace Ledger.Simulation
                         stamps[slot]=o+1;
                     }
                     book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);
-                    if(player>=0 && owners[s]==player)NativeOrderTally.Observe(w, scratch, book);
+                    if(player>=0 && owners[s]==player)observe(book);
                     if(book.SellCount!=0)
                     {
                         if(book.BuyCount!=0)SettleBook(w, reasons, scratch, book, book.Price, c);
@@ -230,7 +248,7 @@ namespace Ledger.Simulation
                     grid.UpdatePrice(book, curve.Cover);
                 }
                 // Legacy saves may predate these reporting columns.
-                foreach (var pair in arrays)
+                if(o==0) foreach (var pair in arrays)
                     if (markets[pair.Key] == null && pair.Key != "base" && pair.Key != "flowAvg" && pair.Key != "buyLocal")
                         markets[pair.Key] = w.AddColumn(pair.Value);
             }
@@ -258,17 +276,11 @@ namespace Ledger.Simulation
                     NativeTraders.NoteSold(w, seller.Id, book.State, book.Item, seller.Got);
         }
 
-        static void Stores(NativeWorld w, Context c, OrderBook book, double cover, bool buying)
+        static void Stores(List<(int Nation,double Quantity)> orders, Context c, OrderBook book, double cover, bool buying)
         {
-            if (!(w.State["nations"]["storeOrders"] is JArray orders) || orders.Count == 0) return;
-            string sid = c.StateId(book.State), gid = c.Goods.Id[book.Item];
             double left = c.Stocks.Store[book.State * c.Goods.Id.Length + book.Item];
-            foreach (var o in orders)
+            foreach (var (n,qty) in orders)
             {
-                if (Scalar.Text(o["state"]) != sid || Scalar.Text(o["good"]) != gid) continue;
-                int n = c.Tables["nations"].IndexOf(Scalar.Text(o["nation"]));
-                if (n < 0) continue;
-                double qty = Scalar.Real(o["qtyWeek"]);
                 if (buying && qty > 0) book.AddBuy(Holder.Treasury, n, qty, 1e300, BuyerClass.Store);
                 if (!buying && qty < 0 && left > 0)
                 {

@@ -6,8 +6,7 @@
     <DefineConstants Condition="'$(SlotsOnly)' == 'true'">$(DefineConstants);SLOTS_ONLY</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(SlotsOnly)' == 'true'">
-    <Compile Include="../Assets/Simulation/**/*.cs" Exclude="../Assets/Simulation/Native/**/*.cs;../Assets/Simulation/Commands/NativeOrders*.cs" />
-    <Compile Include="../Assets/Simulation/Native/Streams.cs;../Assets/Simulation/Native/Transactions.cs" />
+    <Compile Include="../Assets/Simulation/**/*.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(SlotsOnly)' != 'true'">
     <Compile Include="../Assets/Simulation/**/*.cs" />

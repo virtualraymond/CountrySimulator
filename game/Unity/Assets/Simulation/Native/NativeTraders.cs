@@ -242,7 +242,8 @@ namespace Ledger.Simulation
                 int i = src * width + g;
                 double loss = q * rate;
                 r.Waiting = q - loss;
-                if ((r.Unpaid) != 0) r.Unpaid = r.Unpaid * (1 - rate);
+                double unpaid=r.Unpaid;
+                if (unpaid != 0) r.Unpaid = unpaid * (1 - rate);
                 stock[i] -= loss;
                 Record(i, loss);
             }

@@ -29,10 +29,14 @@ namespace Ledger.Simulation
             {
                 internal double Capacity,Run,Scale;
                 internal bool Ready,Public,Stopped,Sector;
+                internal JToken Account;
             }
             readonly Producer[] producers;
             internal readonly double[] Output,PoliticalOutput,Fertility,Made,Offers;
             internal readonly string[] GoodIds;
+            internal readonly double[] Bulk;
+            internal JToken Account(int index,JObject building) =>
+                producers[index].Account??=building["acct"];
             internal readonly JObject ClassByType;
             internal readonly bool HasPolitics;
             internal ref readonly Producer GetProducer(int index,JObject row)
@@ -81,8 +85,15 @@ namespace Ledger.Simulation
                 K = recipes.ServiceCount;
                 Store=new bool[G];
                 GoodIds=new string[G];
-                for(int i=0;i<G;i++)GoodIds[i]=Scalar.Text(T["goods"][i]["id"]);
-                for(int i=0;i<G;i++)Store[i]=Scalar.Text(T["goods"][i]["spoil"])!="Never stored";
+                Bulk=new double[G];
+                for(int i=0;i<G;i++)
+                {
+                    var good=T["goods"][i];
+                    GoodIds[i]=Scalar.Text(good["id"]);
+                    Store[i]=Scalar.Text(good["spoil"])!="Never stored";
+                    var bulk=good["bulk"];
+                    if(bulk?.Type==JTokenType.Float || bulk?.Type==JTokenType.Integer)Bulk[i]=Scalar.Real(bulk);
+                }
                 Grain = T["goods"].IndexOf(Scalar.Text(T.Find("needs","staple_food")?["goods"]?.First?["good"]) ?? "grain");
                 if (Grain < 0) Grain = T["goods"].IndexOf("grain");
                 Sector = recipes.ServiceIndex("construction");
@@ -192,7 +203,7 @@ namespace Ledger.Simulation
             var bd = p.Building(b);
             if (tag <= -3 || (tag >= 0 && p.Plan.Methods[b].Inputs[tag].IsService))
                 Fill(bd,tag,ordered > 0 ? Math.Min(1,got / ordered) : 1);
-            WeeklyAccount.Add(bd["acct"],WeeklyAccount.Field.Inputs,cost);
+            WeeklyAccount.Add(p.Account(b,bd),WeeklyAccount.Field.Inputs,cost);
         }
 
         static double At(NativeWorld w,JToken field,int i)
@@ -202,11 +213,11 @@ namespace Ledger.Simulation
         {
             var p = Active(w,reasons,scratch);
             var bd = p.Building(b);
-            int s = BuildingMetrics.StateOf(bd);
-            var a = bd["acct"];
+            var a = p.Account(b,bd);
             WeeklyAccount.Add(a,WeeklyAccount.Field.Sold,got);
             WeeklyAccount.Add(a,WeeklyAccount.Field.Revenue,revenue);
             if (service) return;
+            int s = BuildingMetrics.StateOf(bd);
             if (BuildingMetrics.Plot(bd))
             {
                 if (idx == p.Grain)
@@ -219,9 +230,9 @@ namespace Ledger.Simulation
                 return;
             }
             if (p.Plan.Methods[b].MainGood?.Index == idx) WeeklyAccount.Add(a,WeeklyAccount.Field.MainSold,got);
-            var bulk = p.T["goods"][idx]["bulk"];
-            if (p.Cart >= 0 && (bulk?.Type == JTokenType.Float || bulk?.Type == JTokenType.Integer) && Scalar.Real(bulk) > 0)
-                p.Plan.Carting[b] += .01 * Scalar.Real(bulk) * got * (p.Plan.Rail[s] ? .5 : 1);
+            double bulk = p.Bulk[idx];
+            if (p.Cart >= 0 && bulk > 0)
+                p.Plan.Carting[b] += .01 * bulk * got * (p.Plan.Rail[s] ? .5 : 1);
         }
 
         public static void NoteSold(NativeWorld w,int b,string id,double got)

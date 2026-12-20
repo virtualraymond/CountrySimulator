@@ -11,9 +11,11 @@ namespace Ledger.Simulation
     // rationing and sales. These observations are never written into a save.
     public static class NativeOrderTally
     {
-        sealed class Side : Dictionary<(string Kind,int Id,int Trader,string Type),double>
+        enum Tag : byte { Pop, Building, Site, Store, Route, Freight, Import, Holder }
+        static readonly string[] Labels={"pop","building","site","store","route","freight","import","holder"};
+        sealed class Side : Dictionary<(Tag Kind,int Id,int Trader,string Type),double>
         {
-            internal void Record(double quantity,string kind,int id=0,int trader=0,string type=null)
+            internal void Record(double quantity,Tag kind,int id=0,int trader=0,string type=null)
             {
                 if(!(quantity>0))return;
                 var key=(kind,id,trader,type);
@@ -33,44 +35,52 @@ namespace Ledger.Simulation
         }
         static readonly ConditionalWeakTable<NativeWorld,Week> Books=new ConditionalWeakTable<NativeWorld,Week>();
 
-        public static void Observe(NativeWorld w,JObject scratch,OrderBook book)
+        // The clearing loops already filter on the player and state owner.
+        // Bind once per pass. Rows can be read after the pass without retaining the world.
+        internal static Action<OrderBook> ForPlayer(NativeWorld w,int nation)
         {
             var tables=NativeData.Tables(w.Data);
-            int nation=tables["nations"].IndexOf(w.Nation??"");
-            if (nation<0 || w.Column<int>(w.State["states"]["nation"])[book.State]!=nation) return;
-            int now=Scalar.Integer(w.State["week"]), g=book.IsService ? ~book.Item : book.Item;
+            int now=Scalar.Integer(w.State["week"]);
+            int professions=tables.Has("professions")?Math.Max(1,tables["professions"].Count):1;
             var week=Books.GetValue(w,_=>new Week());
-            if (now!=week.Number || nation!=week.Nation)
-            {
-                week.Items.Clear(); week.Number=now; week.Nation=nation;
-            }
+            return book=>{
+                if (now!=week.Number || nation!=week.Nation)
+                {
+                    week.Items.Clear(); week.Number=now; week.Nation=nation;
+                }
+                Record(w,week,book,professions);
+            };
+        }
+
+        static void Record(NativeWorld w,Week week,OrderBook book,int professions)
+        {
+            int g=book.IsService ? ~book.Item : book.Item;
             if (!week.Items.TryGetValue(g,out var e)) week.Items[g]=e=new Item();
             e.Normal+=book.NormalTotal;
-            int professions=tables.Has("professions")?Math.Max(1,tables["professions"].Count):1;
             string Type(string table,int id) => w.State[table] is JArray a && (uint)id<a.Count ?
                 Scalar.Text(a[id]["type"])??"undefined" : "undefined";
             foreach (ref readonly var b in book.Buyers)
             {
                 switch(b.Type)
                 {
-                    case Holder.Households:e.Buy.Record(b.Quantity,"pop",b.Id%professions);break;
-                    case Holder.Building:e.Buy.Record(b.Quantity,"building",type:Type("buildings",b.Id));break;
-                    case Holder.Site:e.Buy.Record(b.Quantity,"site",type:Type("sites",b.Id));break;
-                    case Holder.Treasury:e.Buy.Record(b.Quantity,"store");break;
+                    case Holder.Households:e.Buy.Record(b.Quantity,Tag.Pop,b.Id%professions);break;
+                    case Holder.Building:e.Buy.Record(b.Quantity,Tag.Building,type:Type("buildings",b.Id));break;
+                    case Holder.Site:e.Buy.Record(b.Quantity,Tag.Site,type:Type("sites",b.Id));break;
+                    case Holder.Treasury:e.Buy.Record(b.Quantity,Tag.Store);break;
                     case Holder.Trader:
-                        if(book.IsService)e.Buy.Record(b.Quantity,"freight");
-                        else e.Buy.Record(b.Quantity,"route",b.Tag);
+                        if(book.IsService)e.Buy.Record(b.Quantity,Tag.Freight);
+                        else e.Buy.Record(b.Quantity,Tag.Route,b.Tag);
                         break;
-                    default:e.Buy.Record(b.Quantity,"holder",(int)b.Type);break;
+                    default:e.Buy.Record(b.Quantity,Tag.Holder,(int)b.Type);break;
                 }
             }
             foreach (ref readonly var s in book.Sellers)
             {
                 switch(s.Type)
                 {
-                    case Holder.Building:e.Sell.Record(s.Offered,"building",type:Type("buildings",s.Id));break;
-                    case Holder.Trader:e.Sell.Record(s.Offered,"import",book.State,s.Id);break;
-                    default:e.Sell.Record(s.Offered,"holder",(int)s.Type);break;
+                    case Holder.Building:e.Sell.Record(s.Offered,Tag.Building,type:Type("buildings",s.Id));break;
+                    case Holder.Trader:e.Sell.Record(s.Offered,Tag.Import,book.State,s.Id);break;
+                    default:e.Sell.Record(s.Offered,Tag.Holder,(int)s.Type);break;
                 }
             }
         }
@@ -105,7 +115,8 @@ namespace Ledger.Simulation
             foreach (var side in new[]{e.Buy,e.Sell})
             foreach (var entry in side)
             {
-                var (kind,id,traderId,type)=entry.Key;
+                var (tag,id,traderId,type)=entry.Key;
+                string kind=Labels[(int)tag];
                 string a=type??id.ToString();
                 double q=entry.Value;
                 if (kind=="pop") Into(pops,a,new JObject { ["prof"]=Id("professions",id,a) },q);

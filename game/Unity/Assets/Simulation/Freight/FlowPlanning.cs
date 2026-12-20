@@ -191,9 +191,10 @@ namespace Ledger.Simulation
                 return .5*(lo+hi);
             }
 
-            internal double PlanStock(Route route,Cell source,Cell destination,PriceCurve price)
+            internal double PlanStock(in Route route,in Cell source,in Cell destination,in PriceCurve price)
             {
                 src=source; dst=destination; curve=price;
+                pipe=0; // Regional destinations have no pipeline adjustment.
                 margin=route.Margin;
                 conversion=route.Conv;
                 double lo=-route.Anchor*Horizon, hi=Math.Max(4*Math.Max(route.Anchor,1),1)*Horizon;
@@ -255,6 +256,7 @@ namespace Ledger.Simulation
         internal static void Allocate(PriceCurve[] curves,Cell[] cells,Route[] routes,int[] order,int solo,int start=0,int end=-1)
         {
             if(end<0)end=order.Length;
+            Transfer transfer=default;
             for (int i=start;i<end;i++)
             {
                 ref Route r=ref routes[order[i]];
@@ -262,7 +264,7 @@ namespace Ledger.Simulation
                 ref Cell dst=ref cells[r.Dst];
                 bool opposed=i>=solo && (dst.Out || src.In);
                 if (opposed && r.Anchor==0) continue;
-                double change=Math.Max(-r.Anchor,new Transfer().PlanStock(r,src,dst,curves[dst.Good]));
+                double change=Math.Max(-r.Anchor,transfer.PlanStock(r,src,dst,curves[dst.Good]));
                 if (opposed && change>0) change=0;
                 double planned=Math.Max(0,r.Anchor+change);
                 // A guarantee supersedes the target only after the solo plan

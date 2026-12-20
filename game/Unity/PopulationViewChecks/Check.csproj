@@ -5,8 +5,7 @@
     <LangVersion>9.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Assets/Simulation/**/*.cs" Exclude="../Assets/Simulation/Native/**/*.cs;../Assets/Simulation/Commands/NativeOrders*.cs" />
-    <Compile Include="../Assets/Simulation/Native/Streams.cs;../Assets/Simulation/Native/NativeHouseholds*.cs;../Assets/Simulation/Native/PopulationViews*.cs" Exclude="../Assets/Simulation/Native/NativeHouseholdsRun.cs;../Assets/Simulation/Native/PopulationViewsPanels.cs" />
+    <Compile Include="../Assets/Simulation/**/*.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3"/>
   </ItemGroup>
 </Project>

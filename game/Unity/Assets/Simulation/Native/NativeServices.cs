@@ -91,6 +91,7 @@ namespace Ledger.Simulation
             bool rent=Scalar.OptionalFlag(w.State["pop"]?["on"])??false;
             var rents=new NativeWorld.NumericColumn(w,rent?w.State["pop"]["rentCap"]:null);
             int player=NativeData.Tables(w.Data)["nations"].IndexOf(w.Nation??"");
+            var observe=player>=0 ? NativeOrderTally.ForPlayer(w,player) : null;
             var laws=w.Column<sbyte>(w.State["nations"]["econ"]);
             var policies=new RationPolicy[laws.Length+1];
             var seen=new int[policies.Length];
@@ -141,7 +142,7 @@ namespace Ledger.Simulation
                     }
                     book.ClearUniform(basis,curve,policies[slot],current:currentPrices[cell],
                         cap:cap>0 ? cap : double.PositiveInfinity,floor:floor);
-                    if(player>=0 && nation[s]==player)NativeOrderTally.Observe(w,scratch,book);
+                    if(player>=0 && nation[s]==player)observe(book);
                     NativeClearing.SettleBook(w,reasons,scratch,book,book.Price);
                     Record(w,reasons,book,columns,cell,names[k],book.Price);
                 }

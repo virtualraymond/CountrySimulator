@@ -168,8 +168,15 @@ namespace Ledger.Simulation
             // Planning changes methods and starts sites. Ownership and location stay fixed.
             // Keep the original order and read mutable building data through the live rows.
             var buildings=(JArray)x["buildings"];
-            var byOwner=Enumerable.Range(0,buildings.Count).ToLookup(i=>
-                Scalar.OptionalInteger(buildings[i]["ownerNation"])??Nation(w,Scalar.Integer(buildings[i]["state"])));
+            // Ownership may change without any change to the number of buildings.
+            var byOwner=new List<int>[N];
+            var stateOwners=w.Column<int>(x["states"]["nation"]);
+            for(int i=0;i<buildings.Count;i++)
+            {
+                var building=buildings[i];
+                int owner=Scalar.OptionalInteger(building["ownerNation"])??stateOwners[Scalar.Integer(building["state"])];
+                if((uint)owner<(uint)N)(byOwner[owner]??=new List<int>()).Add(i);
+            }
             var eligible=new int[N][];
             var terms=new Terms[N];
             var bids=new BidRows { Demand=w.InvestmentBuffers };
@@ -217,7 +224,7 @@ namespace Ledger.Simulation
                     }
                 }
                 double budget=Budget(w,n), conf=Col(w,x["banks"]?["conf"])?[n]??60;
-                var switches=SwitchCandidates(w,reasons,scratch,n,hurdle,byOwner[n],HostBuildings(w,n));
+                var switches=SwitchCandidates(w,reasons,scratch,n,hurdle,byOwner[n]??(IEnumerable<int>)Array.Empty<int>(),HostBuildings(w,n));
                 var rng=w.Random["private-investment"];
                 var types=new Dictionary<string,double>(); var states=new Dictionary<int,double>();
                 double Draw<T>(Dictionary<T,double> map,T key,double width)
