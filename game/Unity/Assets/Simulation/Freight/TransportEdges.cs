@@ -8,7 +8,7 @@ using Newtonsoft.Json.Linq;
 namespace Ledger.Simulation
 {
     // One market snapshot, shared by every advertised freight class.
-    public sealed class TransportEdges
+    public sealed partial class TransportEdges
     {
         static readonly ConditionalWeakTable<GameTables, Map> Maps = new ConditionalWeakTable<GameTables, Map>();
 
