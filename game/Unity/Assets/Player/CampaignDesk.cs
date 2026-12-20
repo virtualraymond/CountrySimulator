@@ -46,6 +46,7 @@ namespace Ledger.Player
         ScrollView Panel()
         {
             Pause();
+            CloseAtlas();
             page.Clear();
             var panel = new ScrollView();
             panel.style.width = Length.Percent(94);
@@ -57,7 +58,7 @@ namespace Ledger.Player
         }
 
         void Pause() { speed = 0; credit = 0; }
-        void OnDestroy() { session?.Dispose(); session = null; }
+        void OnDestroy() { CloseAtlas(); session?.Dispose(); session = null; }
 
         async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
         {
@@ -79,7 +80,16 @@ namespace Ledger.Player
             Desk();
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
-                foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction" })
+                if (setup.Map == "earth1836")
+                {
+                    Atlas();
+                    if (terrain == null) throw new InvalidOperationException("Atlas initialization failed");
+                    await Task.Yield();
+                    DrawAtlas();
+                    Debug.Log("Desktop atlas rendered");
+                    Desk();
+                }
+                foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict" })
                 {
                     Debug.Log("Checking panel " + panel);
                     Render(panel, await Task.Run(() => next.Inspect(panel)));
@@ -180,6 +190,11 @@ namespace Ledger.Player
             Control(links, "Research", () => Open("research"));
             Control(links, "Laws", () => Open("laws"));
             Control(links, "Construction", () => Open("construction"));
+            Control(links, "Trade", () => Open("trade"));
+            Control(links, "Population", () => Open("population"));
+            Control(links, "Events", () => Open("events"));
+            Control(links, "National paths and verdict", () => Open("verdict"));
+            if (setup.Map == "earth1836") Control(links, "World map", Atlas);
             Control(links, "Save and load", SaveMenu);
             Control(links, "New game", () =>
             {
@@ -241,12 +256,17 @@ namespace Ledger.Player
             population.text = $"Population {view["population"].Values<double>().Sum()*1000:N0}   ·   {view["states"].Count()} states";
             if (session.Ended) Pause();
             rate.text = speed == 0 ? "Paused" : double.IsInfinity(speed) ? "Maximum speed" : speed + " weeks per second";
-            feedback.text = string.Join("\n", new[] { session.Warning, pending, (string)view["result"],
+            var status = view["eventStatus"];
+            string events = (int?)status?["pending"] > 0 ? "Decisions waiting · " + status["pending"] : "";
+            if (status?["due"]?.Type == JTokenType.Integer) events += " · Due in " + status["due"] + " weeks";
+            if ((bool?)status?["crisis"] == true) events += "   Banking crisis · Open Events";
+            feedback.text = string.Join("\n", new[] { events, session.Warning, pending, (string)view["result"],
                 session.Ended ? "Campaign ended · " + view["ended"] : "" }.Where(s => !string.IsNullOrEmpty(s)));
         }
 
         void Update()
         {
+            DrawAtlas();
             if (session == null || speed == 0) return;
             credit = Math.Min(7, credit + Time.unscaledDeltaTime * speed * 7);
             if (busy || credit < 1) return;
@@ -270,6 +290,11 @@ namespace Ledger.Player
                     await Task.Run(() => active.Advance(week));
                     if (this == null || active != session) return;
                     pending = "";
+                    if ((bool?)active.View["eventStatus"]?["pause"] == true)
+                    {
+                        Pause();
+                        pending = "New discovery · " + active.View["eventStatus"]["tech"];
+                    }
                 }
                 else session.Advance(false);
                 Refresh();
@@ -311,6 +336,14 @@ namespace Ledger.Player
             else if (name == "laws") LawsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "population") Population(view);
+            else if (name == "events") EventsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "verdict")
+            {
+                view["forks"] = labels["forks"];
+                VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            }
             else BudgetScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
         }
     }

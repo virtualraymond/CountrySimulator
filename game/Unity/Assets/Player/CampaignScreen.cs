@@ -65,6 +65,7 @@ namespace Ledger.Player
                 slots = new SaveSlots(Path.Combine(Application.persistentDataPath, "Campaigns"));
                 maps = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
                 labels = JObject.Parse(File.ReadAllText(Path.Combine(directory, "setup.json")));
+                if (Environment.GetCommandLineArgs().Contains("-ledgerEarthCheck")) map = maps.OfType<JObject>().ToList().FindIndex(m => (string)m["id"] == "earth1836");
                 LoadMap();
             }
             catch (Exception error) { ShowError(error); }

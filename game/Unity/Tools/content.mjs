@@ -1,3 +1,4 @@
+import { CODE_CHOICES, CARD_TITLES, STATE_UNIT, optionsFor } from '../../ui/screens/cards.js';
 import { buildModel, labelFrames } from '../../ui/map/painted.js';
 import { GOALS } from '../../core/progress/paths.js';
 import { createSim } from '../../core/tick.js';
@@ -69,3 +70,8 @@ const earth = join(target,'earth1836');
 await mkdir(earth,{recursive:true});
 for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])
   await cp(new URL('../../data/earth1836/' + name,import.meta.url),join(earth,name),{recursive:true});
+const rows = JSON.parse(await readFile(join(target, 'aurelith.runtime.json'),'utf8')).events.rows;
+await writeFile(join(runtime,'events.json'), JSON.stringify({
+  CODE_CHOICES, CARD_TITLES, STATE_UNIT:[...STATE_UNIT],
+  rows:Object.fromEntries(rows.map(row=>[row.id, optionsFor({event:row.id},row)]))
+}));

@@ -89,7 +89,7 @@ namespace Ledger.Player
             if (states.Length > 0 && states[0]["choices"].HasValues)
             {
                 Text(body, "Order construction", 22, true);
-                int stateIndex = 0, typeIndex = 0, quantity = 0, position = 0;
+                int stateIndex = Math.Max(0, Array.FindIndex(states, s => (string)s["state"] == (string)view["selectedState"])), typeIndex = 0, quantity = 0, position = 0;
                 int[] quantities = { 1, 5, 10, 0 };
                 var types = states[0]["choices"].Select(x => Building(x["type"])).ToArray();
                 var quote = new VisualElement();
@@ -137,7 +137,7 @@ namespace Ledger.Player
                         Send("state_build", args);
                     });
                 }
-                Choice(body, "State", states.Select(s => State(s["state"])).ToArray(), i => { stateIndex = i; Quote(); });
+                Choice(body, "State", states.Select(s => State(s["state"])).ToArray(), i => { stateIndex = i; Quote(); }, stateIndex);
                 Choice(body, "Building", types, i => { typeIndex = i; Quote(); });
                 Choice(body, "Levels", new[] { "1", "5", "10", "Maximum available (1 if unlimited)" }, i => { quantity = i; Quote(); });
                 Choice(body, "Position", new[] { "End of queue", "Priority", "First, ahead of ongoing projects" }, i => { position = i; Quote(); });
@@ -244,10 +244,10 @@ namespace Ledger.Player
             return button;
         }
 
-        static void Choice(VisualElement parent, string label, string[] options, Action<int> choose)
+        static void Choice(VisualElement parent, string label, string[] options, Action<int> choose, int initial = 0)
         {
             Text(parent, label, 15, true);
-            var select = new DropdownField(options.ToList(), 0);
+            var select = new DropdownField(options.ToList(), initial);
             select.style.color = Ink;
             select.style.fontSize = 16;
             select.style.height = 32;

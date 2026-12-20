@@ -1,3 +1,7 @@
+import { trade } from './views/trade.mjs';
+import { events, eventStatus, recordEvents } from './views/events.mjs';
+import { verdict } from './views/verdict.mjs';
+import * as people from './core/people.js';
 import { research } from './views/research.mjs';
 import { construction } from './views/construction.mjs';
 import { laws } from './views/laws.mjs';
@@ -84,6 +88,19 @@ function describe(panel) {
   if (panel === "research") v.research = research(sim,n);
   if (panel === "laws") v.laws = laws(sim,n);
   if (panel === "construction") v.construction = construction(sim,n);
+  v.eventStatus = eventStatus(sim,n);
+  if (panel === 'events') v.events = events(sim,n);
+  if (panel === 'trade') v.trade = trade(sim,n);
+  if (panel === 'verdict') v.verdict = verdict(sim,n);
+  if (panel === 'population') {
+    v.unemployment = people.unemployment(w,n);
+    v.households = states.map(s => Array.from({length:people.nProf(t)},(_,p) => {
+      const g=people.groupOf(w,s,p), h=w.households;
+      return { heads:h.heads[g], employed:h.employed[g], plots:h.onPlot?.[g] ?? 0,
+        unemployed:people.joblessGroup(w,s,p), vacancies:w.labour.vacant[g], wage:people.wageWeek(w,t,s,p),
+        living:people.solOf(w,g), food:h.foodFill[g], literacy:w.pop?.lit?.[g], cash:h.cash[g] };
+    }));
+  }
   return v;
 }
 
@@ -105,8 +122,9 @@ async function handle(msg) {
     if (sim.world.progress?.over) throw Error('This campaign has ended');
     receipts.length = 0;
 
-    runWeek(sim,{ledger, handlers});
+    const {reasons} = runWeek(sim,{ledger, handlers});
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
+    recordEvents(sim,n,reasons);
     if (receipts.length) result = 'Week ' + sim.world.week + ' · ' + receipts.join(' · ');
   }
   if (msg.action === 'save') {
