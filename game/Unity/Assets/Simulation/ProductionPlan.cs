@@ -204,22 +204,29 @@ namespace Ledger.Simulation
         internal static void Fork(JToken source,JToken target)
         {
             if(!(source is JArray before) || !(target is JArray after))return;
-            for(int i=0;i<before.Count;i++)
+            int blocks=before.Count>=1024?Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)):1;
+            void CopyRows(int block)
             {
-                BuildingMetrics.Fork(before[i],after[i]);
-                Employment.Fork(before[i],after[i]);
-                var row=before[i]["acct"]?.Annotation<WeeklyAccount>();
-                var marker=after[i]["acct"];
-                if(row==null){marker?.RemoveAnnotations<WeeklyAccount>();continue;}
-                var retired=marker.Annotation<WeeklyAccount>();
-                if(retired!=null && !ReferenceEquals(row,retired) && ReferenceEquals(row.order,retired.order))
+                int end=before.Count*(block+1)/blocks;
+                for(int i=before.Count*block/blocks;i<end;i++)
                 {
-                    Array.Copy(row.amounts,retired.amounts,row.amounts.Length);
-                    continue;
+                    BuildingMetrics.Fork(before[i],after[i]);
+                    Employment.Fork(before[i],after[i]);
+                    var row=before[i]["acct"]?.Annotation<WeeklyAccount>();
+                    var marker=after[i]["acct"];
+                    if(row==null){marker?.RemoveAnnotations<WeeklyAccount>();continue;}
+                    var retired=marker.Annotation<WeeklyAccount>();
+                    if(retired!=null && !ReferenceEquals(row,retired) && ReferenceEquals(row.order,retired.order))
+                    {
+                        Array.Copy(row.amounts,retired.amounts,row.amounts.Length);
+                        continue;
+                    }
+                    marker.RemoveAnnotations<WeeklyAccount>();
+                    marker.AddAnnotation(new WeeklyAccount(row));
                 }
-                marker.RemoveAnnotations<WeeklyAccount>();
-                marker.AddAnnotation(new WeeklyAccount(row));
             }
+            if(blocks==1)CopyRows(0);
+            else System.Threading.Tasks.Parallel.For(0,blocks,CopyRows);
         }
         internal static double? Optional(JToken marker,Field field)
         {

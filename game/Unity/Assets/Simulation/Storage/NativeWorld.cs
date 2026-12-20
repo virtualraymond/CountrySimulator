@@ -245,19 +245,35 @@ namespace Ledger.Simulation
 
         // Follow sibling links without allocating a descendant iterator for
         // each property. Capture replaces markers, so collect before writing.
-        static List<JObject> Markers(JObject tree)
+        static List<JObject> Markers(JObject tree, JArray parallelRows=null)
         {
             var result = new List<JObject>();
-            void Visit(JContainer parent)
+            void Visit(JToken value,List<JObject> found)
             {
-                for (var node = parent.First; node != null; node = node.Next)
+                if(value is JObject row && row["$ta"]!=null)found.Add(row);
+                if(!(value is JContainer child))return;
+                if(ReferenceEquals(child,parallelRows) && parallelRows.Count>=1024)
                 {
-                    var value=node is JProperty property?property.Value:node;
-                    if(value is JObject row && row["$ta"]!=null)result.Add(row);
-                    if(value is JContainer child)Visit(child);
+                    // Rows are detached and read-only for the duration of the scan.
+                    // Concatenate contiguous ranges to preserve handle order.
+                    int blocks=Math.Min(6,Math.Max(1,Environment.ProcessorCount/2));
+                    var lists=new List<JObject>[blocks];
+                    System.Threading.Tasks.Parallel.For(0,blocks,block=>
+                    {
+                        var local=lists[block]=new List<JObject>();
+                        int end=parallelRows.Count*(block+1)/blocks;
+                        for(int i=parallelRows.Count*block/blocks;i<end;i++)Visit(parallelRows[i],local);
+                    });
+                    foreach(var list in lists)found.AddRange(list);
+                    return;
+                }
+                for(var node=child.First;node!=null;node=node.Next)
+                {
+                    var item=node is JProperty property ? property.Value : node;
+                    if(item is JContainer)Visit(item,found);
                 }
             }
-            Visit(tree);
+            foreach(var field in tree.Properties())Visit(field.Value,result);
             return result;
         }
 
@@ -366,7 +382,7 @@ namespace Ledger.Simulation
             // Empty page lists represent positive zero throughout. Keep these
             // grids sparse until a consumer actually needs a writable array.
             var grids = source == null ? new HashSet<JToken>(TradeMatrices(), new ByReference()) : null;
-            foreach (var marker in Markers(root))
+            foreach (var marker in Markers(root,source==null ? null : State["buildings"] as JArray))
             {
                 if (source == null)
                 {
