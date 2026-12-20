@@ -13,25 +13,6 @@ namespace Ledger.Simulation
         const int Keep = 3, MaxLand = 8, Local = 3, Self = 4;
         const double Margin = .03;
 
-        static int FreightClass(JObject row)
-        {
-            switch ((string)row["bulkClass"])
-            {
-                case "bulk": return 0;
-                case "general": return 1;
-                case "fine": return 2;
-                case "local": return Local;
-                case "self": return Self;
-            }
-            string kind = (string)row["kind"], id = (string)row["id"];
-            if ((bool?)row["local"] == true || kind == "freight" || kind == "service") return Local;
-            if (id == "clippers" || id == "steamers") return Self;
-            var value = row["bulk"];
-            if (value?.Type != JTokenType.Integer && value?.Type != JTokenType.Float) return Local;
-            double bulk = (double)value;
-            return bulk >= .8 ? 0 : bulk <= .1 ? 2 : 1;
-        }
-
         // Only these two fields of the route snapshot determine eligible sellers.
         static void Sellers(JObject inventory, bool[] spare, bool[] makers)
         {
@@ -91,7 +72,7 @@ namespace Ledger.Simulation
             for (int g = 0; g < goods; g++)
             {
                 var row = tables["goods"][g];
-                int kind = FreightClass(row);
+                int kind = RouteUnits.BulkClassOf(row);
                 if (kind == Local) continue;
                 bool sellers = false, buyers = false;
                 for (int i = g; i < demand.Length; i += goods)
@@ -117,7 +98,7 @@ namespace Ledger.Simulation
             output.Write(Margin);
             output.Write(graphs.Count);
             foreach (int graph in graphs)
-                output.Write(Convert.FromBase64String((string)packet["graphs"][graph.ToString(CultureInfo.InvariantCulture)]));
+                output.Write(OfferGraph.Build((string)packet["graphs"][graph.ToString(CultureInfo.InvariantCulture)], tables));
             output.Write(selected.Count);
             foreach (var item in selected)
             {

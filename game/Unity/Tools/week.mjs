@@ -20,8 +20,9 @@ import { transitInputs, applyTransit } from './views/transit.mjs';
 import { inventoryInputs, readInventory } from './views/inventory.mjs';
 import { floorInputs, applyFloors } from './views/floors.mjs';
 import { pinPorts } from './core/trade/legs.js';
-import { offerPacket, desktopRoutes } from './core/trade/traders.js';
-import { relayInputs,readOffers } from './views/relay.mjs';
+import { desktopRoutes } from './core/trade/traders.js';
+import { offerInputs } from './views/offers.mjs';
+import { readOffers } from './views/relay.mjs';
 import { LedgerError } from './core/ledger.js';
 import { encodeValue, decodeValue } from './saves/codec.js';
 import { beginWeek } from './core/production.js';
@@ -71,11 +72,7 @@ export function prepare(sim,handlers,ledger) {
   if (world.dayOfWeek!==6 || world.institutionDays!==6) throw Error('Unfinished interim days');
   if (world.politics?.historyStart == null) recordMood(world,world.week);
   const date=dateOf(world.week,world.startYear), reasons=[], scratch={};
-  let relay=null;
-  if (world.trade?.network) {
-    const packet=offerPacket(sim);
-    if (packet) relay=relayInputs(packet);
-  }
+  const relay=offerInputs(sim);
   const ctx={world,tables,rng,date,handlers,scratch,observe:null,
     reason(rec){ reasons.push({week:world.week,...rec}); },
     alert(a){ world.alerts.push({week:world.week,...a}); },

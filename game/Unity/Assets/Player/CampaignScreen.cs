@@ -62,6 +62,8 @@ namespace Ledger.Player
             page.style.alignItems = Align.Center;
             try
             {
+                int benchmark = Array.IndexOf(Environment.GetCommandLineArgs(), "-ledgerEarthBenchmark");
+                if (benchmark >= 0) { BenchmarkEarth(benchmark); return; }
                 slots = new SaveSlots(Path.Combine(Application.persistentDataPath, "Campaigns"));
                 maps = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
                 labels = JObject.Parse(File.ReadAllText(Path.Combine(directory, "setup.json")));
@@ -69,6 +71,43 @@ namespace Ledger.Player
                 LoadMap();
             }
             catch (Exception error) { ShowError(error); }
+        }
+
+        // Explicit command-line benchmark only. Keep both campaign slots and
+        // autosave I/O out of the measured settlement time.
+        async void BenchmarkEarth(int flag)
+        {
+            try
+            {
+                var args = Environment.GetCommandLineArgs();
+                if (args.Length <= flag + 1 || !int.TryParse(args[flag+1], out int weeks) || weeks < 1)
+                    throw new ArgumentException("-ledgerEarthBenchmark requires a positive week count");
+                string temp = Application.temporaryCachePath;
+                var entry = JArray.Parse(File.ReadAllText(Path.Combine(directory,"catalog.json")))
+                    .OfType<JObject>().Single(m => (string)m["id"] == "earth1836");
+                Application.runInBackground = true;
+                await Task.Run(() =>
+                {
+                    var selected = new CampaignSetup(directory,entry);
+                    var save = SaveEnvelope.NewGame(directory,selected,"usa","1","standard",true);
+                    var storage = new SaveSlots(Path.Combine(temp,"LedgerBenchmark"));
+                    using var run = new CampaignSession(directory,temp,storage,selected,save,true);
+                    Debug.Log("Ledger benchmark Earth 1836 usa network=true seed=1, settlement only");
+                    var watch = new System.Diagnostics.Stopwatch();
+                    for (int w=0;w<weeks;w++)
+                    {
+                        if (run.Ended) throw new InvalidOperationException("Campaign ended before requested week");
+                        watch.Restart();
+                        run.Clock.FinishCurrentWeek();
+                        watch.Stop();
+                        if (run.Clock.Next.Week != w+1) throw new InvalidDataException("Benchmark clock mismatch");
+                        Debug.Log(FormattableString.Invariant($"Ledger benchmark week={w+1} monthEnd={new GameDate(w).MonthEnd} elapsedMs={watch.Elapsed.TotalMilliseconds:F3}"));
+                    }
+                });
+                Debug.Log("Ledger benchmark complete");
+                Application.Quit(0);
+            }
+            catch (Exception error) { Debug.LogException(error); Application.Quit(1); }
         }
 
         void ShowError(Exception error)

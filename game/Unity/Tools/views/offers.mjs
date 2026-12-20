@@ -1,7 +1,7 @@
-import { CLS, goodFreight, offerGraph, pathClass, pinPorts } from '../core/trade/legs.js';
+import { CLS, goodFreight, pathClass, pinPorts } from '../core/trade/legs.js';
 import { TRADE } from '../core/trade/traders.js';
 import { inventoryInputs } from './inventory.mjs';
-import { relayGraph } from './relay.mjs';
+import { offerGraphInputs } from './offer-graph.mjs';
 
 // Before commands, freeze the same transport graph and prices as offerPacket.
 // Skip inactive slices here to avoid sending a world snapshot for no work.
@@ -18,7 +18,7 @@ export function offerInputs({world:w,tables}) {
     for (const kind of cls) {
       if (kind===CLS.LOCAL) continue;
       const graph=pathClass(kind);
-      graphs[graph]??=relayGraph(n,offerGraph(w,tables,kind));
+      graphs[graph]??=offerGraphInputs(w,tables,kind);
     }
   } finally { pinPorts(w,tables,false); }
 
