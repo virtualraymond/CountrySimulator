@@ -1,0 +1,183 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeLabour
+    {
+        static readonly ConditionalWeakTable<JObject,Recipes> Methods = new ConditionalWeakTable<JObject,Recipes>();
+        static Recipe Method(NativeWorld w,JObject b) =>
+            Methods.GetValue(w.Data,d=>new Recipes(NativeData.Tables(d))).ForBuilding(b);
+        public static JObject Parameters(NativeWorld w) => (JObject)w.Data["labourParams"];
+        static double At(NativeWorld w,JToken a,int i,double fallback=0)
+        {
+            if (a is JArray list) return i<list.Count ? (double?)list[i]??fallback : fallback;
+            if (!(a is JObject)) return fallback;
+            var col=w.Column(a);
+            return i<col.Length ? Convert.ToDouble(col.GetValue(i)) : fallback;
+        }
+        static int Nation(NativeWorld w,int s) => (int)At(w,w.State["states"]["nation"],s);
+        static bool Flag(JToken t) => t!=null && t.Type!=JTokenType.Null && (bool)t;
+        public static bool IsActive(JObject b) => !Flag(b["plot"]) && !Flag(b["mothballed"]) && !Flag(b["closed"]) && (double?)b["capacity"]>0;
+        static bool Public(NativeWorld w,JObject b) => (int?)b["ownerType"]==4 ||
+            (bool?)NativeData.Tables(w.Data).Find("buildings",(string)b["type"])?["public"]==true;
+        public static bool IsCoOwned(NativeWorld w,JObject b) => (int)Parameters(w)["co"]>=0 &&
+            (int?)b["ownerGroup"]==(int)Parameters(w)["co"];
+        public static JArray Lines(NativeWorld w,JObject b)
+        {
+            var lp=Parameters(w);
+            bool co=IsCoOwned(w,b);
+            var rows=new JArray();
+            foreach(var x in Method(w,b).Staff)
+            {
+                int q=x.Profession<0 ? (int)lp["generic"] : x.Profession;
+                rows.Add(new JObject {["p"]=co && q==(int)lp["ha"] ? (int)lp["co"] : q,
+                    ["lad"]=lp["LADDER"][q],["perCap"]=x.PerCapacity});
+            }
+            return rows;
+        }
+        public static double Workers(NativeWorld w,int s,int p)
+        {
+            var lp=Parameters(w);var h=w.State["households"];var pop=w.State["pop"] as JObject;
+            int g=s*(int)lp["nP"]+p,i=g*3;
+            if(Flag(pop?["on"]) && pop["n"] is JObject n && w.Column(n).Length==w.Column(h["heads"]).Length*3)
+                return At(w,n,i+1)*(double)lp["PW"][p];
+            double heads=At(w,h["heads"],g);
+            var a=h["startAges"];
+            if(At(w,a,i)+At(w,a,i+1)+At(w,a,i+2)>0) return heads*At(w,a,i+1)*(double)lp["PW"][p];
+            return heads*(double)lp["PART"][p]/(double)lp["HPS"];
+        }
+        static int Reform(NativeWorld w,int n)
+        {
+            var col=w.State["nations"]["landReform"];
+            if(w.State["politics"] is JObject && col is JObject && w.Column(col).Length>n) return (int)At(w,col,n);
+            var law=w.Data["nations"]["rows"][n]["laws"] as JObject;
+            string id=(string)law?["land_reform"]??(string)law?["land_tenure"];
+            return id?.Split('.').Last() switch { "serfdom"=>0,"tenant_farmers"=>1,"homesteading"=>3,_=>2 };
+        }
+        public static double QuotaWeek(NativeWorld w,int s) => Reform(w,Nation(w,s))==0 ? .002 : 1;
+        static JObject Pin(NativeWorld w,JObject b)
+        {
+            int week=(int)w.State["week"];
+            if(w.State["labour"]["pins"] is JArray pins)
+                foreach(JObject pin in pins)
+                {
+                    int start=(int?)pin["from"]??0;
+                    if(JToken.DeepEquals(pin["building"],b["id"]) && week>=start &&
+                       (!((int?)pin["weeks"]).HasValue || week<start+(int)pin["weeks"])) return pin;
+                }
+            return null;
+        }
+        public static double Reserve(NativeWorld w,int index)
+        {
+            var b=(JObject)w.State["buildings"][index];
+            double amount=4*Math.Max(0,(double?)b["costE"]??0);
+            return (double?)Pin(w,b)?["reserve"]??(amount>0 ? (double)b["cash"]/amount : 0);
+        }
+        static JArray Zero(int count) => new JArray(new double[count]);
+        static void Default(JObject b,string key,JToken value)
+        {
+            if(b[key]==null || b[key].Type==JTokenType.Null) b[key]=value;
+        }
+        static double OpenCap(JObject b) => Flag(b["mothballed"]) ? 0 :
+            Math.Max(0,(double)b["capacity"]-Math.Max(0,(double?)b["moth"]??0));
+        public static void EnsureStaff(NativeWorld w,JObject bd,int? opened=null,bool methodChanged=false)
+        {
+            if(Flag(bd["plot"])) return;
+            var lines=Lines(w,bd);var lp=Parameters(w);int s=(int)bd["state"], np=(int)lp["nP"];
+            var occupations=new JArray(lines.Select(x=>(int)x["p"]));
+            if(!(bd["emp"] is JArray emp))
+            {
+                if(!((double?)bd["wage"]>0))
+                {
+                    double sum=0,weight=0;
+                    foreach(var x in lines)
+                    {
+                        int p=(int)x["p"];if(p==(int)lp["co"])p=(int)lp["ha"];
+                        double pay=At(w,w.State["labour"]["wage"],s*np+p);
+                        if(pay>0 && (double)x["lad"]>0)
+                        {
+                            sum+=(double)x["perCap"]*pay/(double)x["lad"];
+                            weight+=(double)x["perCap"];
+                        }
+                    }
+                    bd["wage"]=weight>0 ? sum/weight : At(w,w.State["labour"]["w0Fa"],s);
+                }
+                bd["emp"]=Zero(lines.Count);
+                Default(bd,"hireRate",.05);
+                foreach(string key in new[]{"hireWait","cool","hireFail","firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom"}) Default(bd,key,0);
+                if((double?)bd["revE"]==null || (double?)bd["costE"]==null)
+                {
+                    var price=ExpectedWeek(w,bd);
+                    bd["revE"]=price["rev"];bd["costE"]=price["cost"];
+                }
+                foreach(string key in new[]{"dividend","retained","svc"}) Default((JObject)bd["acct"],key,0);
+            }
+            else if(!(bd["empP"] is JArray old) || old.Count!=emp.Count)
+            {
+                if(emp.Count!=lines.Count) bd["emp"]=Zero(lines.Count);
+            }
+            else if(methodChanged || !old.Values<int>().SequenceEqual(occupations.Values<int>()))
+            {
+                var pool=new Dictionary<int,double>();
+                for(int i=0;i<old.Count;i++) if((double)emp[i]>0)
+                {
+                    int p=(int)old[i];pool.TryGetValue(p,out double left);pool[p]=left+(double)emp[i];
+                }
+                double cap=(double?)bd["moth"]>0 ? OpenCap(bd) : Math.Max(0,(double)bd["capacity"]);
+                var next=Zero(lines.Count);
+                for(int i=0;i<lines.Count;i++)
+                {
+                    int p=(int)occupations[i];
+                    if(!pool.TryGetValue(p,out double left) || left<=0) continue;
+                    double used=Math.Min(left,(double)lines[i]["perCap"]*cap);
+                    next[i]=used;pool[p]=left-used;
+                }
+                foreach(var pair in pool) if(pair.Value>0)
+                {
+                    if((w.State["politics"] as JObject)?["fired"] is JObject fired) w.Column<double>(fired)[s*np+pair.Key]+=pair.Value;
+                    bd["firedMonth"]=((double?)bd["firedMonth"]??0)+pair.Value;
+                }
+                bd["capStaff"]=cap;bd["emp"]=next;
+            }
+            bd["empP"]=occupations;
+            Default(bd,"opened",opened??(int)w.State["week"]);
+        }
+        public static void Needs(NativeWorld w,JObject scratch)
+        {
+            var bld=(JArray)w.State["buildings"];var l=w.State["labour"];
+            int ns=(int)w.State["dims"]["nStates"],nn=(int)w.State["dims"]["nNations"];
+            if(!(l["emancWeek"] is JObject) || w.Column(l["emancWeek"]).Length!=nn) l["emancWeek"]=w.AddColumn(Enumerable.Repeat(-1,nn).ToArray());
+            var steps=Enumerable.Range(0,nn).Select(n=>(sbyte)Reform(w,n)).ToArray();
+            if(l["lrPrev"] is JObject prev && w.Column(prev).Length==nn)
+                for(int n=0;n<nn;n++) if(At(w,prev,n)==0 && steps[n]!=0) w.Column<int>(l["emancWeek"])[n]=(int)w.State["week"];
+            l["lrPrev"]=w.AddColumn(steps);
+            var e=new JObject {["nB"]=bld.Count,["lay"]=Zero(bld.Count),["J"]=Zero(w.Column(w.State["households"]["cash"]).Length)};
+            foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
+            foreach(string k in new[]{"need","full","req","got","cut"}) e[k]=new JArray(Enumerable.Range(0,bld.Count).Select(_=>JValue.CreateNull()));
+            for(int i=0;i<bld.Count;i++)
+            {
+                var b=(JObject)bld[i]; b["runPlan"]=b["run"];
+                if(Flag(b["plot"])) continue;
+                EnsureStaff(w,b);
+                double cap=Math.Max(0,(double)b["capacity"]),run=(double)b["run"];
+                bool active=IsActive(b);
+                if((double?)b["moth"]>0 && active)
+                {
+                    double total=cap;cap=OpenCap(b);run=cap>0?Math.Min(1,run*total/cap):0;
+                }
+                var full=new JArray();var need=new JArray();
+                foreach(var x in Lines(w,b))
+                {
+                    double qty=(double)x["perCap"]*cap;full.Add(qty);need.Add(active?qty*Math.Max(run,.35):0);
+                }
+                e["full"][i]=full;e["need"][i]=need;e["req"][i]=Zero(full.Count);e["got"][i]=Zero(full.Count);
+                b["capStaff"]=cap;
+            }
+            scratch["emp"]=e;
+        }
+    }
+}
