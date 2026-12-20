@@ -23,6 +23,12 @@ for (const id of process.argv.slice(3).length?process.argv.slice(3):['test5','mi
     const world=decodeValue(opening.state), reasons=[];
     world.week=opening.week=week;
     const r=world.research;
+    if (r && id==='aurelith') {
+      world.diplo.union[0]=0;
+      world.diplo.blocs=[{leader:0,principles:{advanced_research:3}}];
+      world.schools.size[0]=2.5;
+      r.extraUni[0]=120;
+    }
     if (r && week===12) {
       r.pool[0]=65000;
       r.auto[0]=1;
