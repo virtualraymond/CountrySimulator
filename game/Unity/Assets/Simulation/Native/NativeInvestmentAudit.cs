@@ -57,7 +57,7 @@ namespace Ledger.Simulation
             if (!caps.TryGetValue(s,out var local)) return;
             if (!possible.TryGetValue(type,out var list))
             {
-                var outputs=Outputs(recipes.ForBuilding(new JObject { ["type"]=type }));
+                var outputs=Outputs(recipes.ForType(type));
                 foreach (var row in t.Rows("methods").Where(m=>(string)m["building"]==type))
                     outputs=outputs.Concat(Outputs(recipes.Find((string)row["id"])));
                 possible[type]=list=outputs.Distinct().ToArray();

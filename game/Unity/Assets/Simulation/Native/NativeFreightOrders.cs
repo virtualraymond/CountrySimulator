@@ -180,14 +180,14 @@ namespace Ledger.Simulation
                 var ids=services.Select(s=>(string)s["id"]).ToArray();
                 int road=Array.IndexOf(ids,"haulage"), ship=Array.IndexOf(ids,"shipping");
                 int[] svc={road,road,road,Array.IndexOf(ids,"railfreight"),ship,ship};
-                var freight=new NativeTraders.FreightOrders();
+                var freight=new NativeTraders.FreightOrders { Seeds=new double[rows.Length] };
                 scratch.RemoveAnnotations<NativeTraders.FreightOrders>();
                 scratch.AddAnnotation(freight);
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k]; var path=paths[k]; var u=units[k];
                     double order=orders[k]*paid[k], waiting=waitingQty[k];
-                    NativeWorld.Put(r,"order",order); NativeWorld.Put(r,"seedFlow",Math.Min(order,D(r,"seedAnchor")));
+                    NativeWorld.Put(r,"order",order); NativeWorld.Put(r,"seedFlow",freight.Seeds[k]=Math.Min(order,D(r,"seedAnchor")));
                     NativeWorld.Put(r,"unpaid",waiting-waiting*paid[k]);
                     int count=path.Legs.Length;
                     var fill=new JArray(); var overflow=new JArray(); var rail=new JArray();

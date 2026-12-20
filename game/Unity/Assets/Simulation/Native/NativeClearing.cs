@@ -51,22 +51,37 @@ namespace Ledger.Simulation
             var grid = new MarketState(states, c.Goods.Id.Length, arrays);
             grid.OnPriceChange = p =>
             {
-                var buy = new { factor = "buy", value = p.Buy };
-                var sell = new { factor = "sell", value = p.Sell };
-                reasons.Add(JObject.FromObject(new { week, kind = "price",
-                    actor = new { type = "state", id = (string)c.Tables["states"][p.State]["id"] },
-                    act = p.Action, target = new { type = "good", id = c.Goods.Id[p.Item] },
-                    amount = p.Price, because = p.BuyFirst ? new[] { buy, sell } : new[] { sell, buy } }));
+                var buy = new JObject { ["factor"]="buy", ["value"]=p.Buy };
+                var sell = new JObject { ["factor"]="sell", ["value"]=p.Sell };
+                reasons.Add(new JObject { ["week"]=week, ["kind"]="price",
+                    ["actor"]=new JObject { ["type"]="state", ["id"]=(string)c.Tables["states"][p.State]["id"] },
+                    ["act"]=p.Action, ["target"]=new JObject { ["type"]="good", ["id"]=c.Goods.Id[p.Item] },
+                    ["amount"]=p.Price, ["because"]=p.BuyFirst ? new JArray(buy,sell) : new JArray(sell,buy) });
             };
+            // Caps and freight seeds are fixed before the first market opens.
+            var caps=new Dictionary<(int State,int Good),double>();
+            if(state["politics"]?["priceCap"] is JArray active)
+                foreach(var r in active)
+                {
+                    if((int)r["until"]<=week) continue;
+                    var key=((int)r["state"],(int)r["good"]);
+                    double value=(double)r["price"];
+                    caps[key]=caps.TryGetValue(key,out double prior)?Math.Min(prior,value):value;
+                }
+            bool finance=state["fin"] is JObject, defaultBases=markets["base"]==null;
+            var seeds=scratch.Annotation<NativeTraders.FreightOrders>()?.Seeds;
+            var routes=state["trade"]?["routes"] as JArray;
+            Func<int,double> seed=tag => seeds!=null && tag<seeds.Length ? seeds[tag] :
+                routes!=null && tag<routes.Count ? (double?)routes[tag]["seedFlow"]??0 : 0;
+            var curves=FlowPlanning.Prices(c.Tables);
             var book = new OrderBook();
             if (!end && order.Length == 0) yield return "first markets";
             for (int o = 0; o < order.Length; o++)
             {
                 if (!end && o == order.Length / 2) yield return "first markets";
                 int g = order[o];
-                var row = c.Tables["goods"][g];
-                var curve = PriceCurve.ForGood(c.Goods.Id[g], (string)row["spoil"],
-                    (double?)row["spoilWeek"] ?? 0, (double?)row["cover"] ?? 0, (double?)row["eta"] ?? 0);
+                var curve = curves[g];
+                double basis=defaultBases ? (double?)c.Tables["goods"][g]["basePrice"]??1 : 0;
                 for (int s = 0; s < states; s++)
                 {
                     int i = s * c.Goods.Id.Length + g;
@@ -78,19 +93,14 @@ namespace Ledger.Simulation
                     NativeHouseholds.PostBuys(w, reasons, scratch, book);
                     Stores(w, c, book, curve.Cover, true);
                     NativeTraders.PostBuys(w, reasons, scratch, book);
-                    if (state["fin"] is JObject) PostSites(w, reasons, scratch, book, grid, i);
-                    if (markets["base"] == null) grid.Base[i] = (double?)row["basePrice"] ?? 1;
-                    double cap = double.PositiveInfinity;
-                    if (state["politics"]?["priceCap"] is JArray caps)
-                        foreach (var r in caps)
-                            if ((int)r["state"] == s && (int)r["good"] == g && (int)r["until"] > week)
-                                cap = Math.Min(cap, (double)r["price"]);
+                    if (finance) PostSites(w, reasons, scratch, book, grid, i);
+                    if (defaultBases) grid.Base[i] = basis;
+                    if (caps.Count==0 || !caps.TryGetValue((s,g),out double cap)) cap=double.PositiveInfinity;
                     book.ClearUniform(grid.Base[i], curve, Policy(w, reasons, scratch, book), grid.Price[i], cap);
                     NativeOrderTally.Observe(w, scratch, book);
                     SettleBook(w, reasons, scratch, book, book.Price);
                     RecordSales(w, book, c.Goods.Id[g]);
-                    grid.RecordMarket(book, tag => state["trade"]?["routes"] is JArray routes && tag < routes.Count
-                        ? (double?)routes[tag]["seedFlow"] ?? 0 : 0);
+                    grid.RecordMarket(book, seed);
                     grid.UpdatePrice(book, curve.Cover);
                 }
                 // Legacy saves may predate these reporting columns.
