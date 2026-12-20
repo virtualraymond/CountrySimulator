@@ -320,14 +320,19 @@ namespace Ledger.Player
                     CampaignScreen.GoodsPicture(row,id,21);
                     CampaignScreen.ContextLink(row,"good",id,(string)states[state.index]);
                     var button=Control(row,new Button{text=Name(g),tooltip=Name(g)+(shortage?" · Shortage":"")},0);
-                    button.style.flexBasis=109;button.style.flexShrink=0;button.style.fontSize=12;
+                    button.style.flexBasis=109;button.style.flexShrink=0;
+                    button.style.fontSize=Name(g).Length>14?11:12;
+                    button.style.whiteSpace=WhiteSpace.Normal;
+                    button.style.paddingTop=button.style.paddingBottom=0;
                     button.style.unityTextAlign=TextAnchor.MiddleLeft;
                     button.clicked+=()=>Select(g,button);
                     row.RegisterCallback<ClickEvent>(evt=>{
                         if(evt.button==0 && evt.target!=button)Select(g,button);
                     });
                     double ratio=Premium(g);
-                    Cell(row,"£"+Number(Value("price",g)),50).style.fontSize=11;
+                    var amount=Cell(row,"£"+Number(Value("price",g)),50);
+                    amount.style.fontSize=11;
+                    CampaignScreen.ExplainHint(amount,"price:"+states[state.index]+":"+id);
                     var price=Cell(row,double.IsNaN(ratio)?"—":ratio.ToString("+0%;−0%;±0%"),54);
                     price.style.color=ratio>=.15?(Color)new Color32(240,161,93,255):ratio<-.10?(Color)new Color32(99,200,216,255):Cream;
                     Cell(row,Count(Value("supply",g)),58);
