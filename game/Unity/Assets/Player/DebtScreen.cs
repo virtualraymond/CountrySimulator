@@ -403,10 +403,14 @@ namespace Ledger.Player
                 bool scarce=(string)c["phase"]=="depression"||(double)c["conf"]<40;
                 bool hot=(string)c["phase"]=="overheating";
                 bool falling=(double)c["target"]<(double)c["conf"]-10;
-                Copy(content,(bool)c["panic"]?"Depositors run and banks call in loans. Choose a response above.":
-                    scarce?"Credit is scarce. Banks lend less and charge more. Bad loans age out over 12 months.":
+                double confidence=Math.Floor((double)c["conf"]+.5);
+                double target=Math.Floor((double)c["target"]+.5);
+                string phase=(string)c["phase"]??"steady";
+                Copy(content,(bool)c["panic"]?"Bank panic. Depositors run and banks call in loans. Choose a response above.":
+                    scarce?$"Credit is scarce (confidence {confidence}). Banks lend less and charge more. Bad loans age out over 12 months.":
                     hot?"Credit is overheating. Lending grows over 15% a year, pushing up wages and prices.":
-                    falling?"Credit confidence is sliding. Below 40 investment stalls.":"Credit is healthy. Investors can borrow for new buildings.",14,true);
+                    falling?$"Credit confidence is sliding ({confidence}, heading for {target}). Below 40 investment stalls.":
+                    $"Credit is healthy ({phase}, confidence {confidence}). Banks lend at normal rates. Investors can borrow for new buildings.",14,true);
                 var levers=Line(content);
                 if((bool)c["policy"]["rate"])ReportLink(levers,scarce||falling?"Lower bank rate":hot?"Raise bank rate":"Set bank rate",()=>ShowTools("bank-tools"));
                 else{
