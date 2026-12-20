@@ -3,6 +3,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
 
+Console.InputEncoding = Console.OutputEncoding = new System.Text.UTF8Encoding(false);
 var input = GameTables.ReadJson(Console.In.ReadToEnd());
 var json = input["tables"].ToString(Formatting.None);
 var data = (JObject)input["tables"];

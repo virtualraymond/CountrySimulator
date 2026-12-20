@@ -1,0 +1,202 @@
+using System;
+using System.Linq;
+using System.IO;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public sealed partial class NativeDiplomacy
+    {
+        public static void Run(NativeWorld w,JArray reasons,JObject scratch,int weeks)
+            => new NativeDiplomacy(w,reasons,scratch).Month(weeks);
+
+        static string Pack(Array values)
+        {
+            var bytes=new byte[Buffer.ByteLength(values)];
+            Buffer.BlockCopy(values,0,bytes,0,bytes.Length);
+            return Convert.ToBase64String(bytes);
+        }
+        string Enc(string key) => d[key] is JObject m?Pack(w.Column(m)):null;
+        JArray Values(JToken marker) => marker is JObject ? new JArray(w.Column(marker).Cast<object>()) :
+            marker as JArray ?? new JArray();
+        void Apply(string key,JToken bytes)
+        {
+            var source=Convert.FromBase64String((string)bytes);
+            Buffer.BlockCopy(source,0,w.Column(d[key]),0,source.Length);
+        }
+        public static byte[] Borders(NativeWorld w)
+        {
+            var t=Tables(w);
+            int n=t["nations"].Count;
+            var borders=new byte[n*n];
+            var owner=w.Column(w.State["states"]["nation"]);
+            foreach(var leg in t.Rows("legs"))
+            {
+                if(!(leg["modes"] is JArray modes) || !modes.Any(v=>(string)v=="road" || (string)v=="rail")) continue;
+                int s=t["states"].IndexOf((string)leg["from"]),u=t["states"].IndexOf((string)leg["to"]);
+                if(s<0 || u<0) continue;
+                int a=Convert.ToInt32(owner.GetValue(s)),b=Convert.ToInt32(owner.GetValue(u));
+                if(a>=0 && b>=0 && a!=b) borders[a*n+b]=borders[b*n+a]=1;
+            }
+            return borders;
+        }
+        int Capital(int n)
+        {
+            string id=(string)tables["nations"][n]["capital"];
+            int cap=id==null?-1:tables["states"].IndexOf(id);
+            if(cap>=0) return cap;
+            for(int s=0;s<(int)state["dims"]["nStates"];s++) if(Read(state["states"]["nation"],s)==n) return s;
+            return -1;
+        }
+        void Missions(int weeks)
+        {
+            if(!(d["embassy"] is JObject)) return;
+            var senders=new JArray(); var missions=new JArray();
+            var h=state["households"];
+            int np=w.Column(h["cash"]).Length/(int)state["dims"]["nStates"];
+            int prof=Array.IndexOf(state["labour"]?["profIds"]?.Values<string>().ToArray() ?? Array.Empty<string>(),"professionals");
+            for(int a=0;a<N;a++)
+            {
+                bool sent=false;
+                for(int b=0;b<N;b++)
+                {
+                    int i=a*N+b;
+                    if(D("embassy",i)==0) continue;
+                    if(!sent)
+                    {
+                        int cap=Capital(a);
+                        var sender=new JObject{["a"]=a,["cap"]=cap,["cash"]=Read(nations["treasury"],a),
+                            ["output"]=Read(politics["weekOutput"],a)};
+                        if(cap>=0 && (prof<0 || prof>=np))
+                            sender["heads"]=new JArray(Enumerable.Range(0,np).Select(p=>Read(h["heads"],cap*np+p)));
+                        senders.Add(sender); sent=true;
+                    }
+                    missions.Add(new JObject{["a"]=a,["b"]=b,["from"]=D("embassyFrom",i),["rel"]=D("rel",i),
+                        ["stall"]=D("embassyStall",i),["earned"]=D("goodwill",i),["reverse"]=D("goodwill",b*N+a),
+                        ["embargo"]=Embargo(a,b)});
+                }
+            }
+            var packet=new JObject{["weeks"]=weeks,["week"]=week,["senders"]=senders,["missions"]=missions,
+                ["wars"]=new JArray(d["wars"].Select(x=>new JArray(x["a"],x["b"])))};
+            foreach(var order in Embassies.Run(packet,tables)["orders"])
+            {
+                int a=(int)order["a"],b=(int)order["b"],cap=(int)order["cap"],i=a*N+b;
+                double cost=(double)order["cost"];
+                for(int k=0;k<(int)order["payments"] && cost>0;k++)
+                {
+                    var weights=new double[np];
+                    if(prof>=0 && prof<np) weights[prof]=1;
+                    else for(int p=0;p<np;p++) weights[p]=Math.Max(0,Read(h["heads"],cap*np+p));
+                    double sum=weights.Sum();
+                    if(sum<=0) weights[0]=sum=1;
+                    for(int p=0;p<np;p++) if(weights[p]>0)
+                    {
+                        int j=cap*np+p;
+                        double amt=cost*(weights[p]/sum);
+                        w.Column<double>(nations["treasury"])[a]-=amt;
+                        w.Column<double>(h["cash"])[j]+=amt;
+                        w.Column<double>(h["incomeAcc"])[j]+=amt;
+                        if(state["flows"]?["treasuryOut"] is JObject outgoing) w.Column<double>(outgoing)[a]+=amt;
+                    }
+                    if(state["fiscal"] is JObject f)
+                    {
+                        w.Column<double>(state["flows"]["spendWeek"])[a*18+17]+=cost;
+                        w.Column<double>(f["spendTotal"])[a*18+17]+=cost;
+                        w.Column<double>(f["spendMonth"])[a]+=cost;
+                    }
+                }
+                Set("goodwill",i,(double)order["earned"]);
+                if(order["rel"]!=null){Set("rel",i,(double)order["rel"]);Set("rel",b*N+a,(double)order["rel"]);}
+                Set("embassyStall",i,(int)order["stall"]);
+                if((bool)order["notify"]) Reason(a,"embassy_stall",b,cost);
+                if(!string.IsNullOrEmpty((string)order["why"])){Set("embassyStall",i,0);EndEmbassy(a,b,(string)order["why"]);}
+            }
+        }
+        string TradeBook()
+        {
+            using var stream=new MemoryStream();
+            using var writer=new BinaryWriter(stream);
+            if(year!=null) for(int i=0;i<year.Length;i++) if(year[i]!=0){writer.Write(i);writer.Write(year[i]);}
+            return Convert.ToBase64String(stream.ToArray());
+        }
+        void Month(int weeks)
+        {
+            var first=DiplomaticMonth.Run(new JObject{["stage"]="hegemon",["output"]=Values(nations["outputYear"]),
+                ["par"]=Values(nations["par"])},tables);
+            d["hegemon"]=first["hegemon"];
+            Missions(weeks);
+            var embargoes=new JArray();
+            foreach(var o in state["trade"]?["overrides"] as JArray ?? new JArray())
+                if((string)o["kind"]=="embargo" && (int)o["until"]>week)
+                {
+                    int a=tables["nations"].IndexOf((string)o["nation"]),b=tables["nations"].IndexOf((string)o["target"]);
+                    if(a>=0 && b>=0) embargoes.Add(new JArray(a,b));
+                }
+            var credit=state["credit"];
+            var defaults=credit?["defaults"] as JArray ?? new JArray();
+            var pending=new JArray(defaults.Skip((int)d["defaultsSeen"]).Select(x=>x["nation"]));
+            var bonds=new JArray(); var loans=new JArray();
+            foreach(var b in credit?["bonds"] as JArray ?? new JArray())
+                if((string)b["holderType"]=="bank" && (int)b["holder"]!=(int)b["issuer"])
+                    bonds.Add(new JArray(b["holder"],b["issuer"],(double)b["face"]>0));
+            if(pending.Count>0) foreach(var l in credit["loans"] as JArray ?? new JArray())
+                if((int)l["bType"]==4 && (int)l["bank"]!=(int)l["bId"]) loans.Add(new JArray(l["bank"],l["bId"]));
+            var input=new JObject{["stage"]="relations",["weeks"]=weeks,["week"]=week,["player"]=player,
+                ["hegemon"]=d["hegemon"],["rel"]=Enc("rel"),["target"]=Enc("relTarget"),["ally"]=Enc("ally"),
+                ["agree"]=Enc("agree"),["strained"]=Enc("strained"),["border"]=Pack(Borders(w)),["goodwill"]=Enc("goodwill"),
+                ["controls"]=Values(state["banks"]?["controls"]),["bonds"]=bonds,["loans"]=loans,["pending"]=pending,
+                ["embargoes"]=embargoes,["memory"]=d["memory"],["commissions"]=d["commissions"],["wars"]=d["wars"],
+                ["hits"]=new JArray(d["warPts"].Select(x=>new JArray(x["importer"],x["exporter"]))),
+                ["trade"]=TradeBook(),["tariff"]=Values(nations["tariffLevel"]),
+                ["levels"]=nations["tariffImp"] is JObject imp?Pack(w.Column(imp)):null,
+                ["prevTariff"]=Values(d["prevTariff"]),["prevProtect"]=d["prevProtect"]};
+            var r=DiplomaticMonth.Run(input,tables);
+            Apply("rel",r["rel"]); Apply("relTarget",r["target"]);
+            foreach(var x in r["lapses"])
+            {
+                int a=(int)x[0],b=(int)x[1]; string kind=(string)x[2],act=(string)x[3];
+                if(act=="lapse") Agreement(a,b,kind,act);
+                else
+                {
+                    if(act=="alert") Alert(new JObject{["kind"]="agreement-strained",["nation"]=Id(a),["with"]=Id(b),["agreement"]=kind});
+                    Set("strained",a*N+b,act=="clear"?0:1);
+                }
+            }
+            foreach(var p in r["policy"])
+            {
+                int a=(int)p["a"];
+                Set("prevTariff",a,(int)p["level"]); d["prevProtect"][a]=p["protect"];
+                foreach(var x in p["starts"])
+                {
+                    int b=(int)x[0];
+                    ((JArray)d["wars"]).Add(new JObject{["a"]=a,["b"]=b,["good"]=x[1],["since"]=week,
+                        ["rounds"]=0,["lastMove"]=week,["lastA"]=-999,["lastB"]=-999});
+                    foreach(int n in new[]{a,b}) Alert(new JObject{["kind"]="tariff-war",["nation"]=Id(n),["with"]=Id(n==a?b:a)});
+                    Reason(a,"war_start",b,(double)x[2],Factor("trade_share",x[2]));
+                    if(player==b && (politics==null || (int?)politics["eventsOff"]==0))
+                        Card("T03",b,new JObject{["with"]=a},"situation");
+                }
+            }
+            foreach(var x in r["moves"]) Retaliate((int)x[0],(int)x[1],(int)x[2]);
+            foreach(var x in r["defaults"])
+            {
+                Memory((int)x[0],(int)x[1],-30,520,"default");
+                Card("P5_DEFAULT",(int)x[0],new JObject{["debtor"]=x[1]});
+            }
+            if(credit?["defaults"]!=null) d["defaultsSeen"]=defaults.Count;
+            Claims();
+            var close=DiplomaticMonth.Run(new JObject{["stage"]="close",["week"]=week,["rel"]=Enc("rel"),
+                ["prev"]=Enc("lendPrev"),["embargoes"]=embargoes,
+                ["memory"]=new JArray(d["memory"].Select(m=>new JArray(m["start"],m["fade"]))),
+                ["commissions"]=new JArray(d["commissions"].Select(c=>c["until"]))},tables);
+            foreach(string key in new[]{"commissions","memory"}) d[key]=new JArray(close[key].Values<int>().Select(i=>d[key][i]));
+            foreach(var x in close["flips"])
+            {
+                int a=(int)x[0],b=(int)x[1],open=(int)x[2],i=a*N+b;
+                Set("lendPrev",i,open);
+                Reason(a,open!=0?"lend_open":"lend_closed",b,D("rel",i),Factor("relations",D("rel",i)));
+            }
+            Array.Clear(w.Column(d["tariffMonth"]),0,N);
+        }
+    }
+}
