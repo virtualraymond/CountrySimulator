@@ -22,6 +22,7 @@ import { legendEntries, buildListHtml } from './legend.js';
 import { lensCardHtml, keyHtml, valueText, signedPct } from './lens.js';
 import { installActs } from '../kit/acts.js';
 import { buildModel, nationField, borderField } from './painted.js';
+import { createAtlas } from './earth.js';
 import { createGlobe } from './gl3d.js';
 import { linesCanvas, labelsCanvas, mountainsCanvas } from './layers.js';
 import { computeTerrain } from './terrain.js';
@@ -232,6 +233,7 @@ const NO_VALUE = ['political', 'terrain', 'resources', 'flows', 'railways', 'fre
 // ------------------------------------------------------------------ screen state
 
 let el = null, C = null, offs = [], lay = null, reply = null, pending = false, dirty = true, lastWeek = null, menuEl = null;
+let atlasView = null;
 let mode = 'flat', g3 = null, mountGen = 0;
 let homeMe = null;
 /** meN(): the player's nation, live. Screens get a spread copy of ctx at mount, so C.me froze at the first nation and the
@@ -320,6 +322,11 @@ const zoomFactor = () => (g3 ? 1 + g3.globe.cam.zoom * 3 : ZOOMS[view.zoom] ?? 1
 
 function drawMap() {
   if (!el) return;
+  if (atlasView) {
+    atlasView.update(view.overlay, reply, stateLabel);
+    drawHead();
+    return;
+  }
   if (g3) { draw3d(); drawHead(); return; }
   if (mode === 'loading') { drawHead(); return; }
   if (!lay) return;
@@ -931,6 +938,7 @@ function homeView() {
 }
 
 function setSelected3(s) {
+  atlasView?.select(s);
   if (!g3 || g3.sel === s) return;
   g3.sel = s;
   g3.globe.setSelected(s);
@@ -1084,8 +1092,13 @@ export function mount(target, ctx) {
     + `<div class="mp-head"></div><div class="mp-body"><div class="mp-view"><div class="mp-zoom"></div></div><div class="mp-legend"></div></div></section>`;
   mode = 'loading'; mountGen++;
   drawChrome(); drawMap();
-  start3d(ctx, mountGen);
+  if (['earth','earth1836'].includes(runningMap()) && ctx.store.static?.geometry?.[0]?.rings) {
+    mode = 'atlas';
+    atlasView = createAtlas(el.querySelector('.mp-view'),ctx);
+    drawMap();
+  } else start3d(ctx, mountGen);
   const cellAt = (e) => {
+    if (atlasView) return atlasView.pick(e);
     const cell = e.target.closest('path.cell');
     if (cell) return Number(cell.dataset.s);
     if (g3 && e.target === g3.canvas) return stateAt3(e);
@@ -1169,6 +1182,7 @@ export function mount(target, ctx) {
     }),
     ctx.bus.on('open', (p) => { if (p?.screen && p.screen !== 'state') setSelected3(-1); }),
     ctx.bus.on('zoom', (p) => {
+      if (atlasView) return atlasView.zoom(p.dir);
       if (g3) {
         g3.goal = Math.max(0, Math.min(1, g3.goal + (p?.dir > 0 ? 0.15 : -0.15)));
         g3.anchor = [g3.view.clientWidth / 2, g3.view.clientHeight / 2];
@@ -1205,6 +1219,7 @@ export function update(snap, ctx) {
 export function unmount() {
   for (const f of offs) f?.();
   offs = []; closeMenu();
+  atlasView?.dispose(); atlasView = null;
   stop3d(); mountGen++; mode = 'flat';
   if (el) el.innerHTML = '';
   el = null; C = null; reply = null; pending = false;

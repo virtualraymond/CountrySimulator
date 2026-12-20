@@ -273,7 +273,8 @@ export function createHost({
     if (!Array.isArray(sources) || sources.length === 0) throw new Error('init: sources missing');
     const { tables, hash } = await loadTables(sources.map((s) => new URL(s)));
     let warm = null;        // READY.warm: { weeks, games, ms } when this INIT ran the warm-up
-    if (!warmed && warmWeeks > 0) { warmed = true; warm = warmUp(tables, hash, seed, startYear); }
+    // World-scale scenarios cannot afford sixteen throwaway weeks before first paint.
+    if (!warmed && warmWeeks > 0 && !tables.states.rows[0]?.rings) { warmed = true; warm = warmUp(tables, hash, seed, startYear); }
     let notes = [];
     if (envelope) {
       const opened = openEnvelope(envelope, { tables, tablesHash: hash });

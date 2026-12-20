@@ -84,13 +84,13 @@ async function draw() {
     return `<small>${esc(Object.entries(row.dials).slice(0, 3).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`).join(' · '))}</small>`;
   };
   el.querySelector('.su-body').innerHTML = `
-    <fieldset><legend>${icon('map')}Map</legend>${MAPS.map((m) => `<label><input type="radio" name="su-map" value="${esc(m.id)}"${m.id === form.map ? ' checked' : ''}> ${icon('map')}${esc(m.name)}</label>`).join('<br>')}</fieldset>
+    <fieldset><legend>${icon('map')}Map</legend>${MAPS.map((m) => `<label><input type="radio" name="su-map" value="${esc(m.id)}"${m.id === form.map ? ' checked' : ''}> ${icon('map')}${esc(m.id === 'earth' ? 'Real Earth (legacy · 216 states)' : m.name)}</label>`).join('<br>')}</fieldset>
     <fieldset><legend>${icon('flag')}Nation</legend>${large ? `
       <label>Play as <select name="su-nation" style="max-width:100%;color:inherit;background:#17232d">
         ${rows.map((r) => `<option value="${esc(r.id)}"${chosen === r ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}
       </select></label>
       <p>${num(rows.length)} playable nations · ${esc(arch(chosen) ?? '')} · ${kHeads(chosen.pop)} people · ${Math.round(chosen.literacy*100)}% literacy</p>
-      ${selected === 'earth' ? '<small>1836 historical scenario with approximate borders, regional groupings and estimated starting industries and laws.</small>' : ''}` : rows.length ? rows.map((r) => `<label><input type="radio" name="su-nation" value="${esc(r.id)}"${r.id === form.nation ? ' checked' : ''}> ${icon('flag')}<b>${esc(r.name ?? r.id)}</b>${arch(r) ? ` <small>${icon('paths')}${esc(arch(r))}</small>` : ''}</label>`).join('<br>') : lockChip('no nations on this map')}</fieldset>
+      ${selected.startsWith('earth') ? '<small>1836 historical scenario with approximate borders, regional groupings and estimated starting industries and laws.</small>' : ''}` : rows.length ? rows.map((r) => `<label><input type="radio" name="su-nation" value="${esc(r.id)}"${r.id === form.nation ? ' checked' : ''}> ${icon('flag')}<b>${esc(r.name ?? r.id)}</b>${arch(r) ? ` <small>${icon('paths')}${esc(arch(r))}</small>` : ''}</label>`).join('<br>') : lockChip('no nations on this map')}</fieldset>
     ${archetypeCard(tables, form.nation)}
     <fieldset><legend>${icon('setup')}Difficulty</legend>${DIFFS.map((d) => `<label><input type="radio" name="su-diff" value="${d.id}"${d.id === form.difficulty ? ' checked' : ''}> ${icon(d.icon)}<b>${esc(d.name)}</b> <small>${esc(d.about)}</small> ${dials(d)}</label>`).join('<br>')}</fieldset>
     <fieldset><legend>${icon('calendar')}Seed</legend><label>${icon('info')}Same seed, same world: <input type="text" name="su-seed" value="${esc(form.seed)}" size="10" maxlength="20"></label></fieldset>

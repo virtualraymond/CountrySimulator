@@ -22,3 +22,26 @@ The checked-in geography uses [Natural Earth 1:110m borders](https://github.com/
 To rebuild that input, put the Natural Earth GeoJSON in world.json and the OWID chart CSV in pop.csv in a separate source directory. Run `python tools/earth1836.py SOURCE_DIRECTORY` before compiling. This replaces maps/earth.geojson. Upstream revisions can change estimates.
 
 This is a cold start. Real Earth gives owners six months of the estimated national wage bill at creation. The estimate counts half the population as workers, values peasants at the laborer wage and excludes proprietors and aristocrats. Small economies may still need to accumulate funds before financing a whole level. Population is converted to thousands, then allocated to professions. Industry and population set building levels. Resource deposits, latitude-based crops, terrain, starting cash, literacy and legal profiles are gameplay estimates. Maritime connections use Ledger's default zone travel. No economic settlement or long-run balance is implied.
+
+## Real Earth · 1836
+
+New games use the expanded Earth choice. The legacy Earth choice still reads its original tables. The two sets of state IDs and hashes are separate. Both use the Earth camera. Scroll or pinch to zoom, drag the land or sea to pan, and click to inspect a state. Town frames the selected settlement or the player capital. The 3D button toggles terrain rendering.
+
+This scenario uses contemporary geographic boundaries as building blocks for approximate 1836 regions. It inherits the legacy country groupings. Names and settlement locations can reflect later geography. Population weights use the area of each district adjusted for latitude. Buildings use integer allocations, ports require coasts, mines stay with their deposits, and the national endowments come from legacy Earth. Roads illustrate connections between centres. Building clusters represent state totals. The industry and terrain art carries no independent simulation effects.
+
+### Regeneration
+
+Use a separate source directory. Install Shapely 2.2, pyshp 3.2, NumPy, SciPy and Pillow. Start with the existing generated legacy map. The expanded generator reads its opening tables and the legacy input GeoJSON.
+
+- Download the Natural Earth 1:10m [administrative divisions](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/), populated places simple, rivers and lake centerlines, and lakes. Keep the last three in their original ZIPs. Unpack the administrative shapefile into adm.
+- Run the following command from the source directory using Mapshaper 0.8.24. Simplification operates on shared boundaries.
+- Save all 256 zoom 4 [Terrarium terrain tiles](https://registry.opendata.aws/terrain-tiles/) as X-Y.png, with X and Y each from 0 through 15. The source URL pattern is `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/4/X/Y.png`.
+- From game run `python tools/earth-atlas.py SOURCE_DIRECTORY` then `node --test tests/earth.test.js tests/earth-atlas.test.js`. Check the generated totals before shipping.
+
+```powershell
+mapshaper adm/ne_10m_admin_1_states_provinces.shp -filter "adm0_a3!='ATA'" -filter-fields adm0_a3,name,name_en,postal -clean -simplify 12% keep-shapes -o format=geojson precision=0.0001 admin.json
+```
+
+Terrain imagery is shaded from reprojected elevations. Credit Mapzen terrain tiles and their [source providers and notices](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), including USGS GMTED2010, SRTM and 3DEP, and NOAA NCEI. Natural Earth supplies the public domain vectors. No live map service is required.
+
+The local WebGL module is a minified ESM bundle of Three.js 0.187.0 under the accompanying MIT license. To rebuild, export the identifiers used by earth-scene.js from three and bundle that entry with esbuild 0.28.2 using `--bundle --format=esm --minify --outfile=ui/map/earth-engine.js`.
