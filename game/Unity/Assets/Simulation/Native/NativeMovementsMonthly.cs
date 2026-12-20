@@ -58,6 +58,13 @@ namespace Ledger.Simulation
         static double Sol(NativeWorld w,int g)=>Math.Max(0,Math.Min(99,
             At(w,w.State["households"]["wl"],g)+At(w,w.State["health"]?["solAdd"],g)));
 
+        static bool Relevant(NativeWorld w,int n,int g)
+        {
+            var p=w.State["politics"]; int k=n*8+g;
+            return ((int)At(w,p["cabinet"],n)&(1<<g))!=0 || At(w,p["ruling"],n,-1)==g ||
+                At(w,p["party"],k,-1)>=0 || At(w,p["clout"],k)>=(At(w,p["rank"],k)!=0?.04:.05);
+        }
+
         public static void Run(NativeWorld w,JArray reasons,JObject scratch)
         {
             var p=w.State["politics"];
@@ -93,12 +100,6 @@ namespace Ledger.Simulation
                     for(int i=0;i<np;i++) hs+=heads[s*np+i];
                     h+=hs;u+=hs*At(w,p["unrest"],s);
                 }
-                bool Relevant(int g)
-                {
-                    int k=n*8+g;
-                    return ((int)At(w,p["cabinet"],n)&(1<<g))!=0 || At(w,p["ruling"],n,-1)==g ||
-                        At(w,p["party"],k,-1)>=0 || At(w,p["clout"],k)>=(At(w,p["rank"],k)!=0?.04:.05);
-                }
                 bool Known(string id)
                 {
                     if(m["techFix"][n+":"+id] is JToken fix) return (bool)fix;
@@ -128,7 +129,7 @@ namespace Ledger.Simulation
                         new JArray(camp["lg"],camp["target"],camp["lg"]+":"+camp["target"]+":"+camp["start"]):null,
                     ["previous"]=m["campSeen"][n],["capacity"]=Capacity(w,n),["press"]=Press(w,n),["governance"]=Governance(w,n),
                     ["franchise"]=Law(w,n,13),["security"]=Security(w,n),["loyal"]=points>=90?1.33:points>=75?1.25:1,
-                    ["radical"]=radical,["unrest"]=h>0?u/h:0,["relevant"]=new JArray(Groups.Where((_,i)=>Relevant(i))),
+                    ["radical"]=radical,["unrest"]=h>0?u/h:0,["relevant"]=new JArray(Groups.Where((_,i)=>Relevant(w,n,i))),
                     ["known"]=new JArray(techs.Where(Known)),["ig"]=ig,["list"]=list});
             }
             var cols=new JArray();
