@@ -444,6 +444,11 @@ export function industry(sim, n, route, selected, hhBuy) {
         stock:shelf+inputs+store,shelf,inputs,store,spoiled:w.flows.spoiled[i]
       };
     }
+    if(route==='state') {
+      const samples=trends(sim).series({field:'price',index:(target??cap)*count+g}).values[0];
+      const priced=samples.filter(v=>v>0&&Number.isFinite(v));
+      if(priced.length>1){item.change=priced.at(-1)/priced[0]-1;item.span=samples.length;}
+    }
     if (route==='good') {
       details(id,item);
       item.overseas=answerDetail({sim,me:n},{what:'overseasPrices',args:{good:id}});

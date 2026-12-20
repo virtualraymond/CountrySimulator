@@ -737,6 +737,11 @@ namespace Ledger.Player
                         quote.style.width=88;
                         quote.style.fontSize=11;
                         quote.tooltip="Price against local base · Open the breakdown";
+                        if((double?)item["change"] is double change&&Math.Abs(change)>=.005){
+                            string span=(int)item["span"]>=52?"yr":item["span"]+" wk";
+                            quote.text+="\n"+(change>0?"▲ ":"▼ ")+Math.Abs(change).ToString("P1")+" "+span;
+                            quote.style.height=59;
+                        }
                         if(Math.Abs(Vs(x))>=.005)quote.style.color=Vs(x)>0?BarGold:BarBlue;
                         double demand=(double)x["demand"];
                         var volume=Cell(line,Qty((double)x["supply"])+" / "+Qty(demand)+((string)x["band"]=="Short"?$"\n{(double)x["fill"]:P0} filled":""),109);
@@ -845,7 +850,9 @@ namespace Ledger.Player
                         Metric(b,"pool","Peasants vs plot places",crowd.HasValue?Math.Round(100*crowd.Value)+"%":"—",fraction:crowd);
                         Metric(b,"ui-ic-rail","Infrastructure used",(double)book["transport"]>0 ? ((double)book["used"]/(double)book["transport"]).ToString("P0") : "—");
                         Metric(b,"ui-ic-coin","Taxes /wk",book["taxes"]==null?"—":"£"+Qty((double)book["taxes"]));
-                        Text(body,"GDP per week",14,true);
+                        var output=book["history"].Values<double>().Where(y=>y>0).ToArray();
+                        string delta=output.Length<2?"":"   ·   "+(output.Last()/output.First()-1).ToString("+0.#%;-0.#%;0%")+" over "+book["history"].Count()+" weeks";
+                        Text(body,"GDP per week"+delta,14,true);
                         Trend(body,book["history"]);
                         var peopleRows=book["professions"].Where(x=>(double)x["heads"]>0).OrderByDescending(x=>(double)x["heads"]).ToList();
                         double total=(double)book["heads"];
@@ -1055,6 +1062,31 @@ namespace Ledger.Player
                     {
                         Banner(body,"bn-workers");
                         Census(body,true);
+                        double population=(double)book["heads"];
+                        if(population>0&&(double?)census["births"] is double births&&(double?)census["deaths"] is double deaths&&(births>0||deaths>0)){
+                            Text(body,"Annual rate per 1,000 people · Last month",14,true);
+                            void Rate(string label,double count,string why=null){
+                                double rate=12000*count/population;
+                                var line=Strip(body);
+                                Cell(line,label);
+                                var track=new VisualElement();
+                                track.style.width=168;
+                                track.style.height=10;
+                                track.style.backgroundColor=(Color)new Color32(17,26,30,255);
+                                line.Add(track);
+                                var fill=new VisualElement();
+                                fill.style.width=Length.Percent(Mathf.Min(100,(float)Math.Abs(rate)*100/60));
+                                fill.style.height=10;
+                                fill.style.backgroundColor=why=="deaths"||rate<0?BarRed:BarGreen;
+                                track.Add(fill);
+                                Cell(line,(why=="migration"&&rate>0?"+":"")+rate.ToString("N1")+"‰",78,true);
+                                if(why!=null)BarAction(line,"Explain "+label,()=>Navigate("drawer",why+":"+sid));
+                            }
+                            Rate("Births",births);
+                            Rate("Deaths",deaths,"deaths");
+                            if((double?)census["migIn"] is double incoming&&(double?)census["migOut"] is double outgoing)
+                                Rate("Net migration",incoming-outgoing,"migration");
+                        }
                         if(!foreign){
                             var classes=Strip(body);
                             Small(classes,"Schools",()=>Open("laws","institutions"));
