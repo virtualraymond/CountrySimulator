@@ -58,7 +58,7 @@ namespace Ledger.Simulation
                     }
                     BuildingMetrics.Put(bd,BuildingMetrics.Field.Revenue,revE);
                     BuildingMetrics.Put(bd,BuildingMetrics.Field.Cost,costE);
-                    var shares = owned ? NativeFirms.NormShares(w,bd) : null;
+                    var shares = owned ? NativeFirms.SettlementShares(w,bd) : null;
                     prepared[b]=(shares,profit,revE,costE);
                 }
             }

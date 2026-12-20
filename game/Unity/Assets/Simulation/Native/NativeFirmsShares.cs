@@ -40,10 +40,114 @@ namespace Ledger.Simulation
 
         static readonly string[] MirrorFields={"book","cash","missedMonths","arrearsWeek"};
 
+        // The browser mirrors the sole owner's balance at normalization time.
+        // Keep that precise snapshot. Dividends can change building cash later,
+        // so projecting the *current* balance at save time would be incorrect.
+        internal sealed class SoleOwner
+        {
+            internal int Type,Id,Levels;
+            internal double Book,Cash,Missed,Arrears;
+
+            static readonly string[] Fields={"type","id","lv","book","cash","loanIds","missedMonths","arrearsWeek"};
+            internal static bool Standard(JObject row)
+            {
+                if(row.Count!=Fields.Length || !(row["loanIds"] is JArray loans) || loans.Count!=0)return false;
+                int i=0;
+                foreach(var field in row.Properties())if(field.Name!=Fields[i++])return false;
+                return true;
+            }
+
+            internal void Refresh(NativeWorld world,JObject b)
+            {
+                Type=Scalar.OptionalInteger(b["ownerType"])??3;
+                Id=Scalar.OptionalInteger(b["ownerNation"])??Host(world,b);
+                Levels=NativeFirms.Levels(b);
+                Book=D(b,"book");
+                Cash=D(b,"cash");
+                Missed=D(b,"missedMonths");
+                Arrears=D(b,"arrearsWeek",-1);
+            }
+
+            internal static void Fork(JToken source,JToken target)
+            {
+                if(!(target["shares"] is JArray rows) || rows.Count!=1)return;
+                var marker=rows[0];
+                var original=source["shares"]?.First?.Annotation<SoleOwner>();
+                var spare=marker.Annotation<SoleOwner>();
+                if(original==null)
+                {
+                    if(spare!=null)marker.RemoveAnnotations<SoleOwner>();
+                    return;
+                }
+                if(spare==null || ReferenceEquals(spare,original))
+                {
+                    marker.RemoveAnnotations<SoleOwner>();
+                    marker.AddAnnotation(spare=new SoleOwner());
+                }
+                spare.Type=original.Type;spare.Id=original.Id;spare.Levels=original.Levels;
+                spare.Book=original.Book;spare.Cash=original.Cash;
+                spare.Missed=original.Missed;spare.Arrears=original.Arrears;
+            }
+
+            internal static void Restore(JToken source,JToken target)
+            {
+                if(!(source["shares"] is JArray shares) || shares.Count!=1 ||
+                    !(shares[0].Annotation<SoleOwner>() is SoleOwner owner))return;
+                var row=(JObject)target["shares"][0];
+                row.RemoveAnnotations<SoleOwner>();
+                row["type"]=owner.Type; row["id"]=owner.Id; row["lv"]=owner.Levels;
+                row["book"]=owner.Book; row["cash"]=owner.Cash; row["loanIds"]=new JArray();
+                row["missedMonths"]=owner.Missed; row["arrearsWeek"]=owner.Arrears;
+            }
+        }
+
+        // Loans, bank holdings and extended share records keep their full
+        // representation. Ownership operations materialize through NormShares.
+        internal static JArray SettlementShares(NativeWorld w,JObject b)
+        {
+            if(w.LiveAccounts && b["shares"] is JArray rows && rows.Count==1 &&
+                rows[0] is JObject first && !Flag(b,"bankHeld") &&
+                (!(b["loanIds"] is JArray ids) || ids.Count==0))
+            {
+                var owner=first.Annotation<SoleOwner>();
+                if(owner==null && SoleOwner.Standard(first))
+                {
+                    var marker=new JObject();
+                    marker.AddAnnotation(owner=new SoleOwner());
+                    rows[0]=marker;
+                }
+                if(owner!=null)
+                {
+                    owner.Refresh(w,b);
+                    return rows;
+                }
+            }
+            return NormShares(w,b);
+        }
+
+        static bool CloseSoleOwner(NativeWorld w,JObject b,int start)
+        {
+            if(!(b["shares"] is JArray shares) || shares.Count!=1 ||
+                !(shares[0].Annotation<SoleOwner>() is SoleOwner owner) ||
+                Flag(b,"bankHeld") || (b["loanIds"] is JArray loans && loans.Count!=0) ||
+                D(b,"arrearsWeek",-1)>=start)return false;
+            owner.Refresh(w,b);
+            owner.Missed=0;
+            MirrorInteger(b,"ownerType",owner.Type);
+            MirrorInteger(b,"ownerNation",owner.Id);
+            NativeWorld.Put(b,"book",0d+owner.Book);
+            if(!(b["loanIds"] is JArray))b["loanIds"]=new JArray();
+            NativeWorld.Put(b,"missedMonths",0);
+            NativeWorld.Put(b,"arrearsWeek",owner.Arrears);
+            b.Remove("bankHeld");b.Remove("heldBy");b.Remove("heldSince");
+            return true;
+        }
+
         // A single share mirrors the building. With several holders their records are authoritative.
         public static JArray NormShares(NativeWorld w,JObject b)
         {
             if (Flag(b,"plot")) return new JArray();
+            SoleOwner.Restore(b,b);
             if (!(b["shares"] is JArray arr) || arr.Count==0) b["shares"]=new JArray(NewShare(0,0,0));
             var shares=(JArray)b["shares"];
             int levels=Levels(b);
@@ -74,6 +178,7 @@ namespace Ledger.Simulation
 
         public static void SyncOwner(JObject b,int week)
         {
+            SoleOwner.Restore(b,b);
             if (!(b["shares"] is JArray shares) || shares.Count==0) return;
             for (int i=0;i<shares.Count;i++)
             for (int j=shares.Count-1;j>i;j--)

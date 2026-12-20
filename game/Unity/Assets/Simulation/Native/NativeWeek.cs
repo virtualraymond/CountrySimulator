@@ -43,6 +43,7 @@ namespace Ledger.Simulation
                 {
                     var building=(JObject)copy["state"]["buildings"][i];
                     BuildingMetrics.Restore(buildings[i],building);
+                    NativeFirms.SoleOwner.Restore(buildings[i],building);
                     Shelf.Restore(buildings[i],building);
                     if(Employment.Data(buildings[i]["emp"])!=null)building["emp"]=Employment.View(buildings[i]["emp"]);
                     var marker=buildings[i]["acct"];
@@ -155,7 +156,7 @@ namespace Ledger.Simulation
                 // Keep its retired container. ForkRow installs the typed values.
                 if(row.Count<other.Count)
                 {
-                    if(row.Count!=0 || row.Annotation<WeeklyAccount>()==null)return false;
+                    if(row.Count!=0 || (row.Annotation<WeeklyAccount>()==null && row.Annotation<NativeFirms.SoleOwner>()==null))return false;
                     other.RemoveAll();
                     return true;
                 }

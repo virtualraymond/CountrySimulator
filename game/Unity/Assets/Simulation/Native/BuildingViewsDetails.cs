@@ -116,6 +116,7 @@ namespace Ledger.Simulation
             foreach(JObject b in w.State["buildings"]) if(Nation(w,(int)b["state"])==n)
             {
                 var copy=(JObject)b.DeepClone();
+                NativeFirms.SoleOwner.Restore(b,copy);
                 if(b["acct"]?.Annotation<WeeklyAccount>()!=null)copy["acct"]=WeeklyAccount.View(b["acct"]);
                 string type=(string)b["type"];
                 copy["subsidised"]=!Flag(b,"plot") && !Flag(b,"closed") && type!="construction" &&

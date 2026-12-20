@@ -379,6 +379,7 @@ namespace Ledger.Simulation
         internal static void ForkRow(JToken source,JToken target)
         {
             BuildingMetrics.Fork(source,target);
+            NativeFirms.SoleOwner.Fork(source,target);
             NativeWorld.Shelf.Fork(source,target);
             Employment.Fork(source,target);
             InputFills.Fork(source,target);

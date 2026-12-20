@@ -26,6 +26,16 @@ namespace Ledger.Simulation
                 if (Scalar.OptionalFlag(bd["plot"])==true || Scalar.OptionalFlag(bd["closed"])==true || Scalar.OptionalFlag(bd["bankHeld"])==true ||
                     !(Scalar.OptionalReal(bd["levels"])>0) || bd["shares"] is not JArray shares) continue;
                 int state=Scalar.Integer(bd["state"]), home=(int)nation[state];
+                if(shares.Count==1 && shares[0].Annotation<NativeFirms.SoleOwner>() is NativeFirms.SoleOwner owner)
+                {
+                    if(owner.Type!=3)continue;
+                    int id=owner.Id;
+                    int location=home==id?state:t["states"].IndexOf(Scalar.Text(t["nations"][id]["capital"]));
+                    if(location<0)continue;
+                    double founding=id==home?Math.Min(1,(Scalar.OptionalReal(bd["foundingLevels"])??0)/Scalar.Real(bd["levels"])):0;
+                    data.Owner(location,owner.Levels,founding,Gentry(BuildingMetrics.KindOf(bd),econ[id]==0));
+                    continue;
+                }
                 bool Owner(JToken h) => Scalar.Integer(h["type"])==3 && (h["heldBy"]==null || h["heldBy"].Type==JTokenType.Null);
                 foreach (var share in shares.Where(Owner))
                 {

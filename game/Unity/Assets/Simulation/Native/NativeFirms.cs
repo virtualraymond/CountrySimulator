@@ -103,6 +103,7 @@ namespace Ledger.Simulation
             {
                 var b=(JObject)buildings[i];
                 if (Flag(b,"closed") || Flag(b,"plot")) continue;
+                if(CloseSoleOwner(w,b,start))continue;
                 var shares=NormShares(w,b);
                 if (shares.Any(s=>Has(s["heldBy"])))
                 {

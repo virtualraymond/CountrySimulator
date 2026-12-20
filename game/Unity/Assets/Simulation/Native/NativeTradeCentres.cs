@@ -38,6 +38,7 @@ namespace Ledger.Simulation
         // Trade centres always have a single share held by local owners.
         static void Share(JObject b)
         {
+            NativeFirms.SoleOwner.Restore(b,b);
             var share=(b["shares"] as JArray)?.First as JObject ?? new JObject();
             share["type"]=b["ownerType"];
             share["id"]=b["ownerNation"];
