@@ -12,6 +12,7 @@ import { runWeek } from '../../core/tick.js';
 import { openEnvelope, makeEnvelope } from '../../saves/envelope.js';
 import { decodeTyped } from '../../saves/codec.js';
 
+const network=process.argv.includes('--network'), reload=process.argv.includes('--reload');
 const map=process.argv[4]??'aurelith';
 assert.match(map,/^[a-z0-9_-]+$/);
 const weeks=Number(process.argv[3]??4);
@@ -34,6 +35,7 @@ const entry=(await json('catalog.json')).find(m=>m.id===map);
 assert.equal(opening.tablesHash,entry.hash);
 assert.equal(opening.week,0);
 assert.equal(opening.state.alerts.length,0);
+if(network) opening.state.trade.network=true;
 // A neutral opening has no selected view. Leave its player, orders and RNG intact.
 opening.nation??=tables.nations.rows.find(n=>n.playable!==false && n.id!=='unclaimed').id;
 const {nation,gameVersion}=opening;
@@ -52,7 +54,7 @@ await writeFile(worker,sourceText.replace(anchor,anchor+
 const opts={cwd:import.meta.dirname,stdio:'inherit',windowsHide:true};
 execFileSync('dotnet',['build','Parity.csproj','-c','Release','-o',file('bin'),
   '-p:IntermediateOutputPath='+file('obj')+'/'],opts);
-execFileSync('dotnet',[file('bin/Parity.dll'),root,'campaign-week',String(weeks)],opts);
+execFileSync('dotnet',[file('bin/Parity.dll'),root,'campaign-week',String(weeks),...(reload?['reload']:[])],opts);
 for(let week=1;week<=weeks;week++) {
   const actual=await json('campaign-native-'+week+'.json');
   const events=await json('events-'+week+'.json');
@@ -93,6 +95,6 @@ for(let week=1;week<=weeks;week++) {
   }
   if(errors.length) throw Error('Campaign mismatches (native vs browser)\n'+errors.join('\n'));
   assert.equal(actual.week,week);
-  console.log(`${map} week ${week} matched the complete save, ${reasons.length} reasons and ${alerts.length} alerts.`);
+  console.log(`${map}${network?' network':''}${reload?' reload':''} week ${week} matched the complete save, ${reasons.length} reasons and ${alerts.length} alerts.`);
 }
 await rm(root,{recursive:true,force:true});

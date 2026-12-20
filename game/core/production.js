@@ -265,7 +265,9 @@ function prep(ctx) {
   const B = world.buildings;
   const recipes = B.map((b) => recipeOf(tables, b));
   const lists = (n) => Array.from({ length: n }, () => []);
-  const sellG = lists(nS * nG), sellK = lists(nS * nK), buyG = lists(nS * nG), buyK = lists(nS * nK);
+  // Earth has 49,216 state-good pairs but only a few thousand buildings.
+  // Allocate a posting list only when the first building uses that cell.
+  const sellG = new Array(nS * nG), sellK = lists(nS * nK), buyG = new Array(nS * nG), buyK = lists(nS * nK);
   const kCart = svc.findIndex((sv) => sv.id === CARTING_SERVICE);
   const kRail = svc.findIndex((sv) => sv.id === RAIL_SERVICE);
   const rail = new Uint8Array(nS);
@@ -275,16 +277,16 @@ function prep(ctx) {
   for (let b = 0; b < B.length; b++) {
     const r = recipes[b], s = B[b].state;
     if (B[b].plot) {                                                                   // plots (P4-labour s.6)
-      if (plotGood >= 0) sellG[s * nG + plotGood].push(b);                            // dues are sold as grain (DEPEASANTING s.5)
-      if (cottageG >= 0) sellG[s * nG + cottageG].push(b);                            // cottage industry: fabric (s.4)
+      if (plotGood >= 0) (sellG[s * nG + plotGood] ??= []).push(b);                            // dues are sold as grain (DEPEASANTING s.5)
+      if (cottageG >= 0) (sellG[s * nG + cottageG] ??= []).push(b);                            // cottage industry: fabric (s.4)
       continue;
     }
     for (const o of r.outputs) {
-      (o.item.kind === 'good' ? sellG : sellK)[cell(o.item, s)].push(b);
+      ((o.item.kind === 'good' ? sellG : sellK)[cell(o.item, s)] ??= []).push(b);
       if (o.item.kind === 'service' && o.item.idx === kRail && B[b].capacity > 0) rail[s] = 1;
     }
-    r.inputs.forEach((x, i) => (x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)].push([b, i, x.perCap]));
-    r.runGoods.forEach((x, k) => (x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)].push([b, RUN_TAG(k), x.perCap]));
+    r.inputs.forEach((x, i) => ((x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)] ??= []).push([b, i, x.perCap]));
+    r.runGoods.forEach((x, k) => ((x.item.kind === 'good' ? buyG : buyK)[cell(x.item, s)] ??= []).push([b, RUN_TAG(k), x.perCap]));
     if (kCart >= 0) buyK[s * nK + kCart].push([b, -2, 0]);
   }
   if (!ctx.scratch.carting || ctx.scratch.carting.length !== B.length) ctx.scratch.carting = new Float64Array(B.length);
@@ -629,7 +631,7 @@ export function postSells(ctx, book, s, g) {
   const { world, tables } = ctx;
   const P = prep(ctx);
   const list = P.sellG[s * world.dims.nGoods + g];
-  if (!list.length) return;
+  if (!list) return;
   const i = at(world, s, g);
   const id = tables.goods.rows[g].id;
   const mod = world.mods.output[i];
@@ -768,6 +770,7 @@ export function postBuys(ctx, book, s, idx, isService) {
   const { world } = ctx;
   const P = prep(ctx);
   const list = isService ? P.buyK[s * P.nK + idx] : P.buyG[s * world.dims.nGoods + idx];
+  if (!list) return;
   for (const [b, tag, perCap] of list) {
     const bd = world.buildings[b], r = P.recipes[b];
     if (tag !== -2 && stopped(world, b)) {

@@ -520,7 +520,7 @@ function productionPriority(ctx, book, s, row, r, v) {
     flows.set(x.item.idx, (flows.get(x.item.idx) ?? 0) - run * x.perCap);
   for (const [g, qty] of flows) {
     const i = s * book.nG + g;
-    const gap = (m.useWait?.[i] ?? 0) - book.localQueue[i];
+    const gap = (m.useWait?.[i] ?? 0) - (book.localQueue.get(i) ?? 0);
     if (m.band?.[i] === 1 && gap > EPS) {
       if (qty > EPS) relief = true;
       if (qty < -EPS) worsens = true;

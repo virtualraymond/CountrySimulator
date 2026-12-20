@@ -105,6 +105,40 @@ function bareWorld(tables) {
 const ctxOf = (tables, world) => ({ tables, world, scratch: {}, reasons: [], reason(r) { this.reasons.push(r); }, alert() {} });
 const GRAIN = 1;
 
+test('equal quotes keep state order and extend beyond KEEP to cover demand', () => {
+  const tables = makeTables();
+  tables.states = tbl(Array.from({ length: 7 }, (_, i) => ({ id: 'a' + i, nation: 'na' })));
+  tables.legs = tbl(Array.from({ length: 6 }, (_, i) => ({
+    id: 'a' + i + '-a6', from: 'a' + i, to: 'a6', length: 1, terrain: 1, modes: ['road'],
+  })));
+  const world = bareWorld(tables);
+  for (let i = 0; i < 6; i++) world.markets.pe[at(world, i, GRAIN)] = i === 5 ? 2 : 1;
+  world.markets.pe[at(world, 6, GRAIN)] = 100;
+  world.markets.flowAvg[at(world, 6, GRAIN)] = 1;
+  traders.addTraderHeld(world, 0, 5, GRAIN, 100);
+  traders.findRoutes(ctxOf(tables, world));
+  const suppliers = world.trade.routes.filter(r => r.dst === 6 && r.good === GRAIN);
+  assert.deepEqual(suppliers.map(r => r.src), [0, 1, 2, 5]);
+});
+
+test('a foreign bloc only discounts freight for its own traders', () => {
+  const quote = leader => {
+    const tables = makeTables(), world = bareWorld(tables);
+    if (leader !== null) world.diplo = {
+      blocs: [{ leader, principles: { external_trade: 1 } }],
+      union: leader === 0 ? [0, 0] : [-1, 1],
+    };
+    world.markets.pe[at(world, 0, GRAIN)] = 1;
+    world.markets.pe[at(world, 2, GRAIN)] = 100;
+    traders.findRoutes(ctxOf(tables, world));
+    return world.trade.routes.find(r => r.src === 0 && r.dst === 2);
+  };
+  const base = quote(null);
+  assert.ok(base.freightUnit > 0);
+  assert.deepEqual(quote(1), base);
+  close(quote(0).freightUnit, base.freightUnit / 1.25);
+});
+
 test('stock checks count every nation and flag corrupt cells among empty shelves', () => {
   const tables = makeTables(), world = bareWorld(tables);
   const i = at(world, 2, GRAIN), j = world.stocks.qty.length + i;

@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir=resolve(process.argv[2]);
-const {poolIncome,compact,rankOwners}=await import(pathToFileURL(resolve(dir,'Runtime/views/owner-planning.mjs')));
+const {poolIncome,compact,rankOwners,rankCandidates}=await import(pathToFileURL(resolve(dir,'Runtime/views/owner-planning.mjs')));
 const options={cwd:import.meta.dirname,encoding:'utf8',windowsHide:true,maxBuffer:32*1024*1024};
 execFileSync('dotnet',['build','-c','Release'],options);
 const cases=[];
@@ -34,6 +34,14 @@ for(let seed=1;seed<=32;seed++){
     if(!cache.has(key))cache.set(key,ref.range(1-width,1+width));
     return cache.get(key);
   };
+  const candidates=Array.from({length:51},(_,i)=>({id:i,perUnit:{ret:[-Infinity,Infinity,0,3.5,-1,3.5,0][(i+seed)%7]}}));
+  const book={seed};
+  Object.defineProperty(candidates,'fc',{value:book});
+  const ordered=candidates.slice().sort((a,b)=>b.perUnit.ret-a.perUnit.ret);
+  add(rankCandidates(candidates),()=>{
+    equal(candidates.fc,book);
+    ordered.forEach((c,i)=>equal(candidates[i],c));
+  });
   const queue=Array.from({length:70},(_,i)=>({id:i,ret:i%4,c:{state:i%7,type:'t'+i%8,priority:i%3?{score:i%5}:null}}));
   queue.push({sw:true,ret:2,score:Infinity},{sw:true,ret:1,score:Infinity});
   const expected=structuredClone(queue);

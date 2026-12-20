@@ -66,11 +66,16 @@ export function makeBook(ctx, n, local = null) {
   const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length, nI = nG + nK;
   const buy = new Float64Array(nI), sell = new Float64Array(nI), qb = new Float64Array(nI), qs = new Float64Array(nI), imp = new Float64Array(nI);
   const m = world.markets, f = world.flows, sv = world.services;
+  // Each national book only needs the states and goods touched by its
+  // own queue. Markets and services still sum in dense state order.
+  const use = new Float64Array(nG), industry = new Float64Array(nG), localQueue = new Map();
   const shipped = new Float64Array(nG);
   for (let s = 0; s < nS; s++) {
     if (world.states.nation[s] !== n) continue;
     for (let g = 0; g < nG; g++) {
       const i = s * nG + g;
+      use[g] += m.recurring?.[i] ?? m.localWanted?.[i] ?? 0;
+      industry[g] += m.buildingUse?.[i] ?? 0;
       buy[g] += m.localWanted?.[i] ?? m.buyLocal?.[i] ?? m.demand[i]; sell[g] += f.made[i];
       if (f.shippedOut) { buy[g] += f.shippedOut[i]; sell[g] += f.shippedIn[i]; shipped[g] += f.shippedOut[i]; imp[g] += f.shippedIn[i]; }   // shipments; within the nation they cancel below
     }
@@ -97,12 +102,6 @@ export function makeBook(ctx, n, local = null) {
   }
   // Current domestic use only. Imports can cover a shortage while domestic
   // production still falls short. Never reward exports or stock refills here.
-  const use = new Float64Array(nG), industry = new Float64Array(nG), localQueue = new Float64Array(nS * nG);
-  for (let s = 0; s < nS; s++) if (world.states.nation[s] === n) for (let g = 0; g < nG; g++) {
-    const i = s * nG + g;
-    use[g] += m.recurring?.[i] ?? m.localWanted?.[i] ?? 0;
-    industry[g] += m.buildingUse?.[i] ?? 0;
-  }
   const book = { n, buy, sell, qb, qs, imp, queued: [], nG, use, industry, localQueue };
   book.levels = (state, type) => building(state, type).levels;
   book.marginal = (state, type) => eosMarginal(world, tables, building(state, type));
@@ -115,7 +114,10 @@ export function makeBook(ctx, n, local = null) {
     const delta = bd.levels * eosMult(world, tables, bd) - before;
     for (const [k, b, sl] of levelFlows(world, tables, state, r, delta)) {
       qb[k] += b; qs[k] += sl;
-      if (k < nG) localQueue[state * nG + k] += sl - b;
+      if (k < nG) {
+        const i = state * nG + k;
+        localQueue.set(i, (localQueue.get(i) ?? 0) + (sl - b));
+      }
     }
     book.queued.push({ state, type, size });
   };

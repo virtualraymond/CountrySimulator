@@ -36,7 +36,7 @@ import { labourParams, stapleGood } from '../core/labour/params.js';
 import { COL, NCOL_MONTH, POP as POP_P } from '../core/pop/params.js';
 import { stateN as popStateN } from '../core/pop/state.js';
 import { cityPeople } from '../core/pop/city.js';
-import { signals, siteFill } from '../core/labour/market.js';
+import { operatingSignals, siteFill } from '../core/labour/market.js';
 import { staffNumbers, typeReturns } from './explain/staff.js';
 import { capOf, unempNation } from '../core/fiscal/budget.js';
 import { odds, weeklyCost, cabinetVotes, stanceGains } from '../core/politics/campaigns.js';
@@ -314,7 +314,9 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0, compactR
     bShareN[i] = b.plot ? 0 : Math.max(1, b.shares?.length ?? 1); bStatePct[i] = b.plot ? 0 : treasuryFrac(b);   // Raymond, 18 Dec 2026: shares of a building (detail has the list)
     if ((b.bankHeld || heldShares(b).length) && !b.closed) { bBank[i] = 1; try { const hp = heldPrice(w, t, i); bBankPrice[i] = hp.price; bBankDebt[i] = hp.debt; } catch { /* no price tables */ } }
     if (p10 && !b.plot && Array.isArray(b.emp)) {
-      const n = staffNumbers(w, t, b), sg = signals(w, t, i);
+      // Only margin and reserve are displayed. Wage pressure would scan
+      // each employee group's 99 price levels for no reader.
+      const n = staffNumbers(w, t, b), sg = operatingSignals(w, b);
       bWage[i] = b.wage; bEmp[i] = n.E; bNeed[i] = n.need; bMargin[i] = sg.m; bReserve[i] = sg.res;
     }
   }
