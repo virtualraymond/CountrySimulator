@@ -148,12 +148,14 @@ namespace Ledger.Simulation
             internal readonly List<int> Order=new List<int>();
             internal readonly Dictionary<int,double> Counts=new Dictionary<int,double>();
             internal readonly List<(int,double)> Workers=new List<(int,double)>();
-            internal double[] Income,Pool,Group;
+            internal double[] Income,Pool,Group,Cash,Earned;
             internal int Width;
             internal void BindFlows(NativeWorld w)
             {
                 if(Group!=null)return;
-                int groups=w.Column(w.State["households"]["cash"]).Length;
+                Cash=w.Column<double>(w.State["households"]["cash"]);
+                Earned=w.State["households"]["incomeAcc"] is JObject field?w.Column<double>(field):null;
+                int groups=Cash.Length;
                 Width=groups/Scalar.Integer(w.State["dims"]["nStates"]);
                 Income=Flow(w,"divHH",NativeDividends.Nations(w));
                 Pool=Flow(w,"divPool",NativeDividends.Nations(w));
@@ -286,16 +288,19 @@ namespace Ledger.Simulation
                 from = Owners;
                 id = n;
             }
+            var payroll=new NativeMoney.Payroll(w,bd,b,recipients.Cash,recipients.Earned);
             double hh = 0;
             foreach (var part in split.Parts)
             {
                 int g = part.Group;
                 double amount = div * part.Share;
                 if (!(amount > 0)) continue;
-                PayToGroup(w, from, id, g / nP, g % nP, amount);
+                if(from==Building && recipients.Earned!=null)payroll.Transfer(g,amount);
+                else PayToGroup(w, from, id, g / nP, g % nP, amount);
                 group[g] += amount;
                 hh += amount;
             }
+            payroll.Finish();
             double gone = Adjust(w, reasons, scratch, from, id, n, div * split.Lost);
             double toPool = div - hh - gone;
             if (toPool > 0 && from == Building) Pay(w, Building, b, Owners, n, toPool);

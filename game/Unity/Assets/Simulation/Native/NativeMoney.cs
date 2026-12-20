@@ -65,7 +65,7 @@ namespace Ledger.Simulation
             if (fromType == Treasury && purpose != "redeem") NoteTreasuryOut(w, fromId, amount);
         }
 
-        static double[] ColumnOfSize(NativeWorld w, JToken owner, string key, int length)
+        internal static double[] ColumnOfSize(NativeWorld w, JToken owner, string key, int length)
         {
             if (owner[key] is JObject marker && w.Column<double>(marker) is double[] a && a.Length == length)
                 return a;
@@ -98,6 +98,41 @@ namespace Ledger.Simulation
 
         static int Professions(NativeWorld w) =>
             w.Column<double>(w.State["households"]["cash"]).Length / Scalar.Integer(w.State["dims"]["nStates"]);
+
+        // One sender can pay many groups. Debit each amount in order and
+        // publish the sender balance before any other account operation.
+        internal struct Payroll
+        {
+            readonly NativeWorld world;
+            readonly JToken building;
+            readonly int index;
+            readonly double[] cash,income;
+            double balance;
+            bool paid;
+            internal Payroll(NativeWorld w,JToken row,int id,double[] groups,double[] earned)
+            {
+                world=w; building=row; index=id; cash=groups; income=earned;
+                paid=false; balance=0;
+            }
+            internal void Transfer(int group,double amount)
+            {
+                if(!(amount>0))return;
+                if(!paid)
+                {
+                    balance=world.ClearingCash?[index]??Scalar.Real(building["cash"]);
+                    paid=true;
+                }
+                balance-=amount;
+                cash[group]+=amount;
+                income[group]+=amount;
+            }
+            internal void Finish()
+            {
+                if(!paid)return;
+                if(world.ClearingCash!=null)world.ClearingCash[index]=balance;
+                else NativeWorld.Put(building,"cash",balance);
+            }
+        }
 
         public static void PayToGroup(NativeWorld w, int fromType, int fromId, int s, int p,
             double amount, bool note = false)

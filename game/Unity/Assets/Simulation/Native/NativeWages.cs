@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     public static class NativeWages
     {
         const int Treasury = 4;
-        static bool Active(JObject b) => Scalar.OptionalFlag(b["plot"]) != true && Scalar.OptionalFlag(b["mothballed"]) != true &&
+        static bool Active(JObject b) => !BuildingMetrics.Plot(b) && Scalar.OptionalFlag(b["mothballed"]) != true &&
             Scalar.OptionalFlag(b["closed"]) != true && Scalar.Real(b["capacity"]) > 0;
 
         public static bool Stopped(NativeWorld w, int building)
@@ -47,17 +47,24 @@ namespace Ledger.Simulation
             var emp = Employment(w, scratch, cash.Length, states);
             var plan=emp.Annotation<NativeLabour.Staffing>();
             var buildings = (JArray)state["buildings"];
+            var politics=state["politics"] as JObject;
+            var classes=politics?["typeCls"];
+            var multiplier=politics==null?null:w.Column<double>(politics["outMult"]);
+            var wageBase=state["fiscal"] is JObject && state["flows"]?["wageBase"] is JObject marker
+                ? w.Column<double>(marker) : null;
             for (int i = 0; i < buildings.Count; i++)
             {
                 var b = (JObject)buildings[i];
-                if (!Active(b) || Stopped(w, i)) continue;
+                if (!Active(b)) continue;
                 int s = BuildingMetrics.StateOf(b);
+                if(multiplier!=null && multiplier[4*s+(Scalar.OptionalInteger(classes[BuildingMetrics.KindOf(b)])??3)]==0)continue;
                 var lines = plan?.Lines[i] ?? NativeLabour.Staff(w,b);
                 double total = 0;
-                void Transfer(int recipient, double value) => NativeMoney.PayToGroup(w, NativeMoney.Building, i, s, recipient, value);
+                var payroll=new NativeMoney.Payroll(w,b,i,cash,income);
+                double plantWage=lines.Length==0?0:Scalar.Real(b["wage"]);
                 for (int k = 0; k < lines.Length; k++)
                 {
-                    double amount = Ledger.Simulation.Employment.At(b["emp"],k) * Scalar.Real(b["wage"]) * lines[k].Ladder;
+                    double amount = Ledger.Simulation.Employment.At(b["emp"],k) * plantWage * lines[k].Ladder;
                     if (!(amount > 0)) continue;
                     int g = s * n + lines[k].Profession;
                     bool allocated = false;
@@ -66,14 +73,16 @@ namespace Ledger.Simulation
                         {
                             double workers = from[g * n + q];
                             if (!(workers > 0)) continue;
-                            Transfer(q, amount * (workers / hired[g]));
+                            payroll.Transfer(s*n+q, amount * (workers / hired[g]));
                             allocated = true;
                         }
-                    if (!allocated) Transfer(g % n, amount);
+                    if (!allocated) payroll.Transfer(g, amount);
                     total += amount;
                 }
+                payroll.Finish();
                 WeeklyAccount.Put(b["acct"], WeeklyAccount.Field.Wages, WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Wages) + total);
-                NativeMoney.NoteIncome(w, 0, s, total);
+                if(wageBase!=null && total>0)wageBase[s]+=total;
+                else NativeMoney.NoteIncome(w, 0, s, total);
             }
 
             var svc = w.Column<double>(h["svcHired"]);

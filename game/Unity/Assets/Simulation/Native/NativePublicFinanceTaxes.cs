@@ -133,11 +133,31 @@ namespace Ledger.Simulation
                 var farm=new NativeWorld.NumericColumn(w,pol?["farmTaxMult"]);
                 var waste=new NativeWorld.NumericColumn(w,state["bureau"]?["d"]);
                 var totals=D(f,"baseTotal");var revenues=D(f,"revTotal");var weekly=D(fl,"taxWeek");
+                var balances=D(h,"cash");
+                var treasury=D(nat,"treasury");
+                int width=ns==0?0:balances.Length/ns;
+                double[] paidTax=null;
+                double Collect(int region,int nation,int profession,double requested,int category)
+                {
+                    if(!(requested>0))return 0;
+                    if((uint)profession>=(uint)width)
+                    {
+                        object basis=profession>=0?(object)profession:profession==-1?"cash":profession==-2?"adults":"wages";
+                        return NativeMoney.HhPayOut(w,region,4,nation,requested,basis,category);
+                    }
+                    int g=region*width+profession;
+                    double value=Math.Min(requested,Math.Max(0,balances[g]));
+                    if(!(value>0))return 0;
+                    balances[g]-=value;
+                    treasury[nation]+=value;
+                    paidTax??=NativeMoney.ColumnOfSize(w,h,"taxG",balances.Length*5);
+                    paidTax[g*5+category]+=value;
+                    return value;
+                }
                 foreach(var (s,tax,p,due,amount) in result.Assessments)
                 {
                     int n=(int)owners.At(s);
-                    object basis=p>=0?(object)p:p==-1?"cash":p==-2?"adults":"wages";
-                    double paid=NativeMoney.HhPayOut(w,s,4,n,amount,basis,tax);
+                    double paid=Collect(s,n,p,amount,tax);
                     int slot=n*6+tax;
                     totals[slot]+=due;revenues[slot]+=paid;weekly[slot]+=paid;
                     double start=starts.At(n*5+tax);
@@ -155,7 +175,7 @@ namespace Ledger.Simulation
                     for(int j=start;j<start+count;j++)
                     {
                         var (s,p,value)=result.Payments[j];
-                        paid+=NativeMoney.HhPayOut(w,s,4,n,value,p,4);
+                        paid+=Collect(s,n,p,value,4);
                     }
                     if(pool>0) { NativeMoney.Pay(w,3,n,4,n,pool); paid+=pool; own[n]+=pool; }
                     Book(n,4,due,Math.Max(0,paid));
