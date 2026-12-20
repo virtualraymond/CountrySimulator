@@ -24,25 +24,29 @@ namespace Ledger.Player
             var data=view["workforce"];
             var rows=data["rows"].Children<JObject>().ToArray();
             string[] colours={"#c9a27a","#a8d27a","#8fae5a","#8fb0cc","#6fb6de","#c8735a","#d8b45a","#b994e0","#e08fa6","#b3ab9a","#e2c27c","#d9d2b0","#c7b6e8","#a9524a"};
-            if(rows.Length==0){ Text(panel,"Professions: not yet (the labour system is not running).");return; }
             var states=data["states"].Children<JObject>().ToArray();
             var pool=data["pool"];
             var visit=session==null?new WorkforceVisit():workforceVisits.GetValue(session,_=>new WorkforceVisit());
             visit.State=(string)view["selectedState"]??visit.State;
             int at=Array.FindIndex(states,x=>(string)x["id"]==visit.State);
-            if(at<0)at=(int)data["initial"];
+            if(at<0)at=(int?)data["initial"]??0;
             var folded=visit.Folded;
             var expanded=visit.Expanded;
             string focus=(string)view["selectedProfession"];
             if(focus!=null){expanded.Add(focus);folded.Remove("Professions");tab=0;}
             var sort=visit.Sort;
             var descending=visit.Descending;
+            double? Total(string field)
+            {
+                var observed=rows.Select(row=>(double?)row[field]).Where(x=>x.HasValue).ToArray();
+                return observed.Length>0?observed.Sum():null;
+            }
             var hero=ReportLine(panel,48);
             hero.style.backgroundImage=Binding("summary");
             hero.style.paddingLeft=9;
             hero.tooltip="Workers without a job. People working a subsistence plot count as employed.";
             Art(hero,"ui-ic-worker",30,30);
-            ReportCopy(hero,ReportHeads(rows.Sum(x=>(double?)x["jobless"])),25,true).style.color=BarGold;
+            ReportCopy(hero,ReportHeads(Total("jobless")),25,true).style.color=BarGold;
             var jobLabel=ReportCopy(hero,"jobless",15);
             jobLabel.style.color=MutedInk;jobLabel.style.marginLeft=9;
             var metrics=ReportLine(panel,62);
@@ -50,7 +54,7 @@ namespace Ledger.Player
             {
                 var tile=new VisualElement();
                 metrics.Add(tile);
-                tile.tooltip=title=="vacancies"?"Unfilled jobs across your states.":title=="average wage"?"Weekly wage averaged over all wage earners in your states.":"Peasant workers remaining on subsistence plots.";
+                tile.tooltip=title=="vacancies"?"Unfilled jobs across your states.":title=="average wage"?"Weekly wage averaged over all wage earners in your states.":"Peasant workers remaining on subsistence plots. One staff unit is 1,000 workers.";
                 tile.style.width=Length.Percent(32);
                 tile.style.height=52;
                 tile.style.justifyContent=Justify.Center;
@@ -63,8 +67,8 @@ namespace Ledger.Player
                 ReportCopy(tile,title,12).style.color=MutedInk;
             }
             metrics.style.justifyContent=Justify.SpaceBetween;
-            Metric("ui-rail-building",ReportHeads(rows.Sum(x=>(double?)x["open"])),"vacancies");
-            Metric("ui-ic-plot",ReportHeads(pool["nation"]["peasants"]),"peasants on the land");
+            Metric("ui-rail-building",ReportHeads(Total("open")),"vacancies");
+            Metric("ui-ic-plot",ReportHeads((double?)pool?["nation"]?["peasants"]??(double?)rows.FirstOrDefault(r=>(string)r["id"]=="cottagers")?["onPlot"]??Total("onPlot")),"peasants on the land");
             Metric("ui-ic-coin",ReportMoney(data["wage"]),"average wage");
             var tabs=ReportLine(panel,30);
             var body=new VisualElement();panel.Add(body);
@@ -179,6 +183,11 @@ namespace Ledger.Player
                     button.style.width=Length.Percent(49);ReportTab(button,tab==i);
                 }
                 if(tab==1){Pool();return;}
+                if(rows.Length==0){
+                    if(Fold("Professions","ui-ic-worker","0"))ReportCopy(body,"Professions: not yet (the labour system is not running).");
+                    ReportLink(body,"Laws that move these numbers",()=>Open("laws")).tooltip="Education System, Welfare, Labor Rights, Trade Unions";
+                    return;
+                }
                 if((data["short"].HasValues||data["covered"].HasValues)&&Fold("Short of workers","ui-ic-warning"))
                 {
                     foreach(var x in data["short"]){
@@ -339,7 +348,12 @@ namespace Ledger.Player
                         }
                     }
                     if(openings.Length>0&&idle.Length>0&&openings[0]!=idle[0])
-                        ReportCopy(body,"Vacancies and unemployed workers are in different states.",12,true).style.color=BarGold;
+                    {
+                        var apart=ReportCopy(body,"Vacancies and unemployed workers are in different states.",12,true);
+                        apart.style.color=BarGold;
+                        apart.pickingMode=PickingMode.Position;
+                        apart.tooltip="Workers can migrate. See Population or build where they live.";
+                    }
                 }
                 var d=r["detail"];
                 ReportStrip(body,"Works in","ui-rail-building");
@@ -426,7 +440,7 @@ namespace Ledger.Player
 
             void Pool()
             {
-                var places=pool["states"].Children<JObject>().ToArray();
+                var places=pool?["states"]?.Children<JObject>().ToArray()??Array.Empty<JObject>();
                 if(places.Length==0){ReportCopy(body,"Reading the land…");return;}
                 if(Fold("Peasant pool","ui-ic-plot","who is left on the land")){
                     var head=ReportLine(body,28);
@@ -469,7 +483,11 @@ namespace Ledger.Player
                 }
                 if(Fold("Turning point","ui-ic-trend")){
                     var channels=places.SelectMany(x=>x["channels"]).GroupBy(x=>(string)x["id"]).Select(g=>g.First()).OrderByDescending(x=>(double?)x["value"]).ToArray();
-                    if(!channels.Any())ReportCopy(body,"Crowding, the staple price and the size of the pool are all steady.");
+                    if(!channels.Any()){
+                        var steady=WelcomeLine(body,"ui-ic-info",18);
+                        ReportCopy(steady,"Steady");
+                        steady.tooltip="Nothing is lifting the leave threshold yet. Crowding, the staple price and the size of the pool are all steady.";
+                    }
                     foreach(var c in channels){
                         var icon=(string)c["id"] switch {"food"=>"g-grain","crowding"=>"ui-ic-people",_=>"ui-ic-plot"};
                         var row=WelcomeLine(body,icon,18);
