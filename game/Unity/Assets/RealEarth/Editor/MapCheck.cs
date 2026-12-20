@@ -62,6 +62,12 @@ namespace Ledger.RealEarth.Editor
                 throw new InvalidDataException("Missing Playfair Display or required atlas glyphs");
             Debug.Log("Real Earth country font "+face.name);
             string folder=Environment.GetEnvironmentVariable("LEDGER_MAP");
+            foreach(string key in new[]{"EarthBlock","EarthTerrain"})
+            {
+                var shader=Resources.Load<Shader>(key);
+                if(!shader || !shader.isSupported || UnityEditor.ShaderUtil.ShaderHasError(shader))
+                    throw new InvalidDataException("Unavailable shader "+key);
+            }
             var states=JObject.Parse(File.ReadAllText(Path.Combine(folder,"states.json")));
             var countries=JObject.Parse(File.ReadAllText(Path.Combine(folder,"nations.json")))["rows"];
             // The preview alters only the in-memory geometry in this isolated check.
@@ -129,6 +135,36 @@ namespace Ledger.RealEarth.Editor
                     if(uncovered!=0)throw new InvalidDataException(name+" uncovered pixels "+uncovered);
                     if(name=="unity-world" && earth.LabelCount<5)throw new InvalidDataException("Missing national names");
                     Debug.Log("Real Earth rendered "+name+" labels "+earth.LabelCount);
+                }
+                if(Environment.GetEnvironmentVariable("LEDGER_LOT_CHECK")=="1")
+                {
+                    // Keep the live camera and block throughout synthetic growth and rewind.
+                    var frame=new EarthActivity(geo.Ids.Count,0);
+                    var data=new float[geo.Ids.Count*EarthActivity.Stride];
+                    int state=geo.Towns.IndexOf("Indianapolis");
+                    foreach(float value in new[]{5f,89.908f,180f,89.908f})
+                    {
+                        data[state*EarthActivity.Stride]=value;
+                        frame.Publish(0,data,null,null);
+                        earth.ApplyActivity(frame);
+                        earth.Camera.Focus(focus,2100,0);
+                        earth.Draw();
+                        watch.Restart();
+                        while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
+                        {
+                            earth.Refresh(1);
+                            System.Threading.Thread.Sleep(2);
+                        }
+                        earth.Refresh(1);
+                        if(!earth.StreetLoaded || earth.DetailPending)throw new InvalidDataException("Town unavailable");
+                        string name="unity-lots-"+EarthActivity.IndianapolisLots(value);
+                        var path=Path.Combine(destination,name+".png");
+                        var before=File.Exists(path)?File.ReadAllBytes(path):null;
+                        Shot(name);
+                        if(before!=null && !before.SequenceEqual(File.ReadAllBytes(path)))
+                            throw new InvalidDataException("Population rewind moved the town");
+                    }
+                    return;
                 }
                 Shot("unity-world");
                 earth.Camera.Focus(focus,4,0);
@@ -208,6 +244,90 @@ namespace Ledger.RealEarth.Editor
                              File.ReadAllBytes(Path.Combine(destination,"unity-swiss-return.png")))))
                             throw new InvalidDataException("Relief changed after cache eviction");
                         Debug.Log($"Real Earth region {key} cache {earth.DetailTiles} fine {earth.FineTiles} parents {earth.ParentTiles} evicted {earth.EvictedTiles}");
+                    }
+                }
+                if(Environment.GetEnvironmentVariable("LEDGER_CINCINNATI")=="1")
+                {
+                    foreach(int zoom in new[]{1500,3600})
+                    {
+                        earth.Camera.Focus(new Point(-84.542,-39.113),zoom,0);
+                        earth.Draw();
+                        watch.Restart();
+                        while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
+                        {
+                            earth.Refresh(1);
+                            System.Threading.Thread.Sleep(2);
+                        }
+                        earth.Refresh(1);
+                        if(!earth.RiverfrontVisible || earth.CanopyVisible || earth.DetailPending)
+                            throw new InvalidDataException("Cincinnati preview unavailable");
+                        Shot("unity-cincinnati-"+zoom);
+                    }
+                }
+                if(Environment.GetEnvironmentVariable("LEDGER_MANAUS")=="1")
+                {
+                    var town=geo.Centers[geo.Towns.IndexOf("Manaus")];
+                    earth.Camera.Focus(new Point(town.X-.055,town.Y-.075),3800,0);
+                    earth.Draw();
+                    watch.Restart();
+                    while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
+                    {
+                        earth.Refresh(1);
+                        System.Threading.Thread.Sleep(2);
+                    }
+                    earth.Refresh(1);
+                    if(!earth.CanopyVisible || earth.RiverfrontVisible || earth.DetailPending)
+                        throw new InvalidDataException("Manaus preview unavailable");
+                    Shot("unity-manaus-crowns");
+                    byte[] previousShot=null;
+                    foreach(int zoom in new[]{175,560,1450,560})
+                    {
+                        earth.Camera.Focus(town,zoom,0);
+                        earth.Draw();
+                        watch.Restart();
+                        while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
+                        {
+                            earth.Refresh(1);
+                            System.Threading.Thread.Sleep(2);
+                        }
+                        earth.Refresh(1);
+                        if(earth.DetailPending || earth.FailedRows>0)throw new InvalidDataException("Manaus relief");
+                        var key="unity-manaus-"+zoom;
+                        var path=Path.Combine(destination,key+".png");
+                        Shot(key);
+                        if(zoom==560 && previousShot!=null && !previousShot.SequenceEqual(File.ReadAllBytes(path)))
+                            throw new InvalidDataException("Manaus changed on return");
+                        if(zoom==560)previousShot=File.ReadAllBytes(path);
+                    }
+                }
+                if(Environment.GetEnvironmentVariable("LEDGER_HOVER_CHECK")=="1")
+                {
+                    foreach(int zoom in new[]{14,38})
+                    {
+                        var target=new Point(-77.7,-40.9);
+                        earth.Camera.Focus(target,zoom,0);
+                        earth.Draw();
+                        watch.Restart();
+                        while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
+                        {
+                            earth.Refresh(1);
+                            System.Threading.Thread.Sleep(2);
+                        }
+                        earth.Refresh(1);
+                        string key="unity-pa-"+zoom;
+                        Shot(key+"-idle");
+                        earth.Hover(earth.Camera.Project(target));
+                        Shot(key+"-hover");
+                        earth.Select(geo.Pick(target));
+                        Shot(key+"-both");
+                        earth.Hover(null);
+                        Shot(key+"-selected");
+                        earth.Select(-1);
+                        Shot(key+"-exit");
+                        byte[] Read(string suffix)=>File.ReadAllBytes(Path.Combine(destination,key+suffix+".png"));
+                        if(Read("-idle").SequenceEqual(Read("-hover")) || Read("-hover").SequenceEqual(Read("-both")) ||
+                           Read("-selected").SequenceEqual(Read("-both")) || Read("-selected").SequenceEqual(Read("-idle")) ||
+                           !Read("-idle").SequenceEqual(Read("-exit")))throw new InvalidDataException("Hover did not change or clear");
                     }
                 }
                 ProjectionCheck.Run();

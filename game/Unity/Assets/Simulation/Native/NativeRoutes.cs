@@ -1,0 +1,269 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+using Route = Ledger.Simulation.RouteUnits.Route;
+using Voyage = Ledger.Simulation.RouteUnits.Voyage;
+using Quote = Ledger.Simulation.RouteCosts.Breakdown;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeRoutes
+    {
+        const int KeepCount = 3;
+        static double Cut(double bound) => bound * (1 - 1e-9);
+
+        sealed class Candidate
+        {
+            public int Src, Dst, Nation;
+            public double Spare;
+            public Route Path;
+            public Quote Cost;
+        }
+
+        static int Compare(Candidate a, Candidate b)
+        {
+            int price = a.Cost.Landed.CompareTo(b.Cost.Landed);
+            return price != 0 ? price : a.Src.CompareTo(b.Src);
+        }
+
+        static int Covered(List<Candidate> sorted, double gap)
+        {
+            double sum = 0;
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                sum += sorted[i].Spare;
+                if (sum >= gap) return i;
+            }
+            return -1;
+        }
+
+        public static void Run(NativeWorld w, JArray reasons, JObject scratch)
+        {
+            var t = NativeData.Tables(w.Data);
+            var trade = (JObject)w.State["trade"];
+            int states = t["states"].Count, goods = t["goods"].Count;
+            int week = (int)w.State["week"], slice = ((week % 4) + 4) % 4;
+            int stride = Math.Max(1, Math.Min(4, (states + 15) / 16));
+            if (slice >= stride) return;
+            var prior = (JArray)trade["routes"];
+            bool all = stride == 1 || (week == 0 && prior.Count == 0);
+            bool InSlice(int dst) => all || (dst < 0 ? ~dst : dst) % stride == slice;
+            var byKey = new Dictionary<string,JObject>();
+            var changed = new List<(JObject Route, int WasKept)>();
+            var routes = new JArray();
+            trade["routes"] = routes;
+            foreach (JObject old in prior)
+            {
+                bool active = InSlice((int)old["dst"]);
+                if (active && (int)old["kept"] == 0 && !(old.Value<double>("flow") > 0 || old.Value<double>("waiting") > 0)) continue;
+                routes.Add(old);
+                if (!active) continue;
+                var row = (JObject)routes.Last;
+                byKey[(string)row["key"]] = row;
+                changed.Add((row, (int)row["kept"]));
+                row["kept"] = 0;
+            }
+
+            var graph = new RouteUnits(t);
+            var book = Book(w);
+            var costs = new RouteCosts(t, graph, book);
+            var closed = Values<byte>(w, (w.State["legs"] as JObject)?["closed"]);
+            bool Blocked(int src, int dst, Route path) =>
+                Tariffs.BlockedBy(t, trade["overrides"] as JArray, trade["exceptions"] as JArray, closed,
+                    costs.NationOfEnd(src), costs.NationOfEnd(dst), src, path.Good,
+                    closed == null ? null : path.Legs.Where((_, i) => path.Modes[i] <= RouteUnits.Rail).ToArray()) != null;
+            double Price(int dst, int g) => dst >= 0 ? book.Expected[dst * goods + g] : Bid(w, ~dst, g);
+            bool Flowing(int n, int src, int dst, int g) =>
+                byKey.TryGetValue(Key(t,n,src,dst,g), out var old) && (double)old["flow"] > 0;
+
+            void Keep(int n, int src, int dst, Route path, Quote cost)
+            {
+                string key = Key(t,n,src,dst,path.Good);
+                if (!byKey.TryGetValue(key, out var row))
+                {
+                    row = new JObject { ["key"] = key, ["nation"] = n, ["good"] = path.Good, ["src"] = src, ["dst"] = dst,
+                        ["landed"] = 0, ["margin"] = 0, ["flow"] = 0, ["target"] = 0, ["order"] = 0, ["bought"] = 0,
+                        ["waiting"] = 0, ["unpaid"] = 0, ["arrived"] = 0, ["firstOrder"] = 0, ["guaranteed"] = -1,
+                        ["age"] = 0, ["blocked"] = null, ["noted"] = 0, ["carry"] = null, ["anchor"] = 0 };
+                    if (dst < 0) row["avg52"] = 0;
+                    byKey.Add(key,row);
+                    routes.Add(row);
+                    changed.Add((row,0));
+                }
+                row["legs"] = new JArray(path.Legs); row["dir"] = new JArray(path.Dir); row["modes"] = new JArray(path.Modes);
+                var sea = path.Sea;
+                row["sea"] = sea == null ? null : new JObject { ["port"] = sea.Port, ["region"] = sea.Region,
+                    ["sailWeeks"] = sea.SailWeeks, ["steam"] = sea.Steam };
+                row["fill"] = new JArray(new double[path.Legs.Length + (sea != null ? 1 : 0)]);
+                row.Remove("legMode");
+                row["kept"] = 1;
+                StoreCosts(row,cost,Price(dst,path.Good));
+            }
+
+            var ports = SeaPorts(w,t,book);
+            if ((bool?)trade["network"] == true && !ports.Any(p => p.Count != 0))
+            {
+                NativeRelay.Run(w,scratch,byKey,Keep);
+                scratch.Remove("offers");
+            }
+            else
+            {
+                var paths = new NativePaths(w,book);
+                var spare = w.Column<double>(scratch["inventory"]["spare"]);
+                var gap = w.Column<double>(scratch["inventory"]["gap"]);
+                int Law(int n) => book.Law?[n] ?? 0;
+                int Level(int n,int g,sbyte[] levels) => levels != null ? levels[n*goods+g] : Law(n) == 0 ? 0 : 1;
+                double Subsidy(int n,int g) => Tariffs.SubsidyRate(n,Level(n,g,book.ExportLevel));
+                Candidate Offer(int n,int src,int dst,int g,Voyage sea = null)
+                {
+                    int a = src < 0 ? sea.Port : src, b = dst < 0 ? sea.Port : dst;
+                    var p = a == b ? new Route { Good = g } : paths.Path(g,a,b);
+                    if (p == null) return null;
+                    var path = new Route { Good = g, Legs = p.Legs, Dir = p.Dir, Modes = p.Modes, Sea = sea };
+                    return new Candidate { Nation = n, Src = src, Dst = dst, Path = path,
+                        Cost = costs.Quote(n,src,dst,path), Spare = src < 0 ? double.PositiveInfinity : spare[src*goods+g] };
+                }
+                bool Worth(Candidate c,double price) => c != null && (c.Cost.Landed < price ||
+                    c.Cost.CostUnit < price && Flowing(c.Nation,c.Src,c.Dst,c.Path.Good)) && !Blocked(c.Src,c.Dst,c.Path);
+                void Commit(Candidate c) => Keep(c.Nation,c.Src,c.Dst,c.Path,c.Cost);
+                for (int g = 0; g < goods; g++)
+                {
+                    if (graph.ClassAt(g) == RouteUnits.Local) continue;
+                    for (int d = 0; d < states; d++)
+                    {
+                        if (!InSlice(d)) continue;
+                        int dn = book.Nation[d];
+                        double pd = Price(d,g);
+                        bool plain = !book.Free && book.TradeAdvantage[dn] == 0;
+                        var top = new List<Candidate>();
+                        for (int r = 0; r < ports.Length; r++)
+                        {
+                            if (double.IsPositiveInfinity(costs.SourcePrice(~r,g))) continue;
+                            Candidate best = null;
+                            foreach (var port in ports[r])
+                            {
+                                var c = Offer(dn,~r,d,g,port);
+                                if (c != null && (best == null || c.Cost.Landed < best.Cost.Landed)) best = c;
+                            }
+                            if (Worth(best,pd)) top.Add(best);
+                        }
+                        top.Sort(Compare);
+                        var bounds = new List<(double Bound,int Src)>();
+                        for (int s = 0; s < states; s++)
+                        {
+                            if (s == d) continue;
+                            int sn = book.Nation[s];
+                            double x = Price(s,g) * Tariffs.FxRate(book.Par,sn,dn);
+                            double cut = sn == dn ? 0 : Tariffs.ImportSubventionRate(dn,Law(dn),Level(dn,g,book.ImportLevel));
+                            if (x * (1-cut) >= pd) continue;
+                            double floor = paths.Floor(g,s,d);
+                            if (double.IsPositiveInfinity(floor)) continue;
+                            double shipping = graph.BulkAt(g) * floor;
+                            double minimum = (x * (1 - (sn == dn ? 0 : Subsidy(sn,g))) + shipping) * (1-cut);
+                            if (Cut(minimum) >= pd) continue;
+                            if (plain)
+                            {
+                                if (sn != dn)
+                                {
+                                    double duty = Math.Max(0,costs.ImportTariff(dn,sn,g));
+                                    double export = Tariffs.ExportTariffRate(sn,Law(sn),Level(sn,g,book.ExportLevel));
+                                    minimum = x * ((1 + duty - cut) / (1 - Tariffs.ExchangeFee) + export - Subsidy(sn,g)) + shipping * (1-cut);
+                                }
+                                if (Cut(minimum) >= pd || (Cut(minimum + RouteCosts.MinimumMargin*x) >= pd && !Flowing(dn,s,d,g))) continue;
+                            }
+                            bounds.Add((minimum + RouteCosts.MinimumMargin*x,s));
+                        }
+                        bounds.Sort();
+                        double need = Math.Max(0,gap[d*goods+g]);
+                        foreach (var (bound,s) in bounds)
+                        {
+                            int cover = Covered(top,need), limit = Math.Max(cover,KeepCount-1);
+                            if (cover >= 0 && limit < top.Count && Cut(bound) > top[limit].Cost.Landed) break;
+                            if (plain && spare[s*goods+g] == 0 && top.Count >= KeepCount && Cut(bound) > top[KeepCount-1].Cost.Landed) continue;
+                            var candidate = Offer(dn,s,d,g);
+                            if (Worth(candidate,pd)) top.Insert(~top.BinarySearch(candidate,Comparer<Candidate>.Create(Compare)),candidate);
+                        }
+                        int last = Covered(top,need);
+                        if (last < 0) last = top.Count-1;
+                        for (int i = 0; i < top.Count && (i < KeepCount || i <= last); i++)
+                            if (i < KeepCount || top[i].Spare > 0) Commit(top[i]);
+                    }
+                    for (int r = 0; r < ports.Length; r++)
+                    {
+                        double bid = Price(~r,g);
+                        if (!InSlice(~r) || bid <= 0) continue;
+                        var exports = new List<Candidate>();
+                        foreach (var port in ports[r])
+                        {
+                            Candidate best = null;
+                            for (int s = 0; s < states; s++)
+                            {
+                                var c = Offer(book.Nation[s],s,~r,g,port);
+                                if (c != null && (best == null || Compare(c,best) < 0)) best = c;
+                            }
+                            if (Worth(best,bid)) exports.Add(best);
+                        }
+                        var seen = new HashSet<int>();
+                        foreach (var c in exports.OrderBy(c => c.Cost.Landed).ThenBy(c => c.Src))
+                            if (seen.Add(c.Src)) Commit(c);
+                    }
+                }
+            }
+
+            foreach (var (row,wasKept) in changed)
+            {
+                int n = (int)row["nation"], g = (int)row["good"], src = (int)row["src"], dst = (int)row["dst"];
+                if ((int)row["kept"] == 0 && (double)row["flow"] > 0)
+                {
+                    var path = Path(w,row);
+                    if (!Blocked(src,dst,path))
+                    {
+                        var quote = costs.Quote(n,src,dst,path);
+                        if (Price(dst,g) >= quote.CostUnit)
+                        {
+                            row["kept"] = 1;
+                            StoreCosts(row,quote,Price(dst,g));
+                        }
+                    }
+                }
+                if (wasKept == (int)row["kept"]) continue;
+                double fx = Tariffs.FxRate(book.Par,costs.NationOfEnd(src),costs.NationOfEnd(dst));
+                JObject Factor(string name,double value) => new JObject { ["factor"] = name, ["value"] = value };
+                reasons.Add(new JObject {
+                    ["kind"] = "trade", ["actor"] = new JObject { ["type"] = "trader", ["id"] = t["nations"][n]["id"] },
+                    ["act"] = (int)row["kept"] != 0 ? "route" : "drop",
+                    ["target"] = new JObject { ["type"] = "good", ["id"] = t["goods"][g]["id"] },
+                    ["where"] = new JObject { ["from"] = End(t,src), ["to"] = End(t,dst) },
+                    ["amount"] = row["landed"], ["because"] = new JArray(Factor("src_price",(double)row["srcPrice"]),
+                        Factor("freight",(double)row["costUnit"] - (double)row["srcPrice"] * fx),
+                        Factor("tariff",(double)row["tariff"]),Factor("fx",fx),Factor("margin",(double)row["margin"]))
+                });
+            }
+        }
+
+        static List<Voyage>[] SeaPorts(NativeWorld w,GameTables t,RouteCosts.Book book)
+        {
+            if (!t.Has("overseas_regions") || !((w.State["continent"] as JObject)?["overseas"] is JObject ocean))
+                return Array.Empty<List<Voyage>>();
+            int count = w.Column<double>(ocean["purse"]).Length;
+            var ports = Enumerable.Range(0,count).Select(_ => new List<Voyage>()).ToArray();
+            var recipes = new Recipes(t);
+            int shipping = recipes.ServiceIndex("shipping");
+            if (shipping < 0) return ports;
+            var levels = new double[book.Nation.Length];
+            foreach (JObject building in w.State["buildings"])
+                if (recipes.ForBuilding(building).Outputs.Any(o => o.IsService && o.Index == shipping))
+                    levels[(int)building["state"]] += (double)building["capacity"];
+            for (int s = 0; s < levels.Length; s++)
+            {
+                string zone = (string)t["states"][s]["seaZone"];
+                if (levels[s] <= 0 || string.IsNullOrEmpty(zone)) continue;
+                for (int r = 0; r < count; r++)
+                    if ((double?)t["overseas_regions"][r]["sailWeeks"]?[zone] is double weeks)
+                        ports[r].Add(new Voyage { Port = s, Region = r, SailWeeks = weeks, Steam = book.Steam[s] != 0 });
+            }
+            return ports;
+        }
+    }
+}

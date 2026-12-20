@@ -10,7 +10,111 @@ namespace Ledger.Player
     public sealed partial class CampaignScreen
     {
         EarthTerrain terrain;
+        EarthActivity activity;
+        CampaignSession activitySource;
+        Newtonsoft.Json.Linq.JObject publishedView;
+
+        EarthActivity CurrentActivity()
+        {
+            if (session != activitySource)
+            {
+                activity = new EarthActivity(setup.Tables.Rows("states").Count(), setup.Tables.Rows("legs").Count());
+                activitySource = session;
+            }
+            var view = session.View;
+            var frame = view["earth"] ?? throw new InvalidDataException("Missing Earth activity");
+            if ((int)frame["version"] != EarthActivity.Version)
+                throw new InvalidDataException("Unsupported Earth activity format");
+            static float[] Decode(string encoded)
+            {
+                var bytes = Convert.FromBase64String(encoded);
+                if (bytes.Length % 4 != 0) throw new InvalidDataException("Incomplete Earth sample");
+                var values = new float[bytes.Length / 4];
+                Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
+                return values;
+            }
+            activity.Publish((int)view["week"], Decode((string)frame["landscape"]),
+                Decode((string)frame["rails"]), Decode((string)frame["ports"]));
+            publishedView = view;
+            return activity;
+        }
         EarthInput earthInput;
+        VisualElement mapSurface, mapTools, stateCard;
+        bool toolsVisible;
+        VisualElement hoverCard;
+        Label hoverTitle, hoverCountry, hoverPeople;
+        int cardState = -1;
+        float cardPopulation;
+        bool deskVisible;
+
+        void CreateHoverCard(VisualElement surface)
+        {
+            hoverCard = new VisualElement { name = "earth-hover", pickingMode = PickingMode.Ignore };
+            surface.Add(hoverCard);
+            var style = hoverCard.style;
+            style.position = Position.Absolute;
+            style.display = DisplayStyle.None;
+            style.width = 300;
+            style.maxWidth = Length.Percent(90);
+            style.backgroundImage = Lacquer(true);
+            style.paddingLeft = style.paddingRight = 15;
+            style.paddingTop = style.paddingBottom = 10;
+            Edge(hoverCard, Brass, 1, 5);
+            hoverTitle = Text(hoverCard, "", 21, true);
+            hoverTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
+            hoverCountry = Text(hoverCard, "", 16);
+            hoverPeople = Text(hoverCard, "", 15);
+            var tip = Text(hoverCard, "Click to select   ·   Double-click to focus", 14);
+            tip.style.color = (Color)new Color32(196, 201, 189, 255);
+            tip.style.paddingTop = 7;
+            tip.style.borderTopColor = (Color)new Color32(180, 155, 104, 128);
+            tip.style.borderTopWidth = 1;
+            foreach (var child in hoverCard.Children())
+            {
+                child.pickingMode = PickingMode.Ignore;
+                child.style.marginTop = child.style.marginBottom = 2;
+            }
+        }
+
+        void UpdateHoverCard()
+        {
+            int index = terrain.HoveredState;
+            var cursor = terrain.Pointer;
+            if (!deskVisible || index < 0 || !cursor.HasValue)
+            {
+                if (cardState >= 0) hoverCard.style.display = DisplayStyle.None;
+                cardState = -1;
+                return;
+            }
+            float people = activity[index].PopulationThousands;
+            if (cardState != index || people != cardPopulation)
+            {
+                var state = setup.Tables["states"][index];
+                string owner = (string)state["nation"];
+                hoverTitle.text = (string)state["name"];
+                hoverCountry.text = (string)setup.Tables["nations"][owner]["name"];
+                hoverPeople.text = $"Population   {people * 1000d:N0}";
+                cardState = index;
+                cardPopulation = people;
+                hoverCard.style.display = DisplayStyle.Flex;
+            }
+            var bounds = mapSurface.contentRect;
+            float w = hoverCard.layout.width, h = hoverCard.layout.height;
+            if (!(w > 0 && h > 0)) { w = 300; h = 135; }
+            float x = (float)cursor.Value.X, y = (float)cursor.Value.Y;
+            // The frame shares the map's local coordinate system. Keep the card
+            // inside the open area even when UI Toolkit scales the whole panel.
+            float right = outline?.layout.x > 0 ? outline.layout.x - 8 : bounds.width - 10;
+            float floor = bounds.height - 72;
+            float left = x + 20 + w < right ? x + 20 : x - 20 - w;
+            float top = y + 16 + h < floor ? y + 16 : y - 16 - h;
+            left = Mathf.Clamp(left, 72, Mathf.Max(72, right - w));
+            if (toolsVisible && stateCard.layout.Overlaps(new Rect(left, top, w, h)))
+                top = stateCard.layout.y - h - 10;
+            top = Mathf.Clamp(top, toolsVisible ? 175 : 98, Mathf.Max(175, floor - h));
+            if (hoverCard.style.left.value.value != left) hoverCard.style.left = left;
+            if (hoverCard.style.top.value.value != top) hoverCard.style.top = top;
+        }
         GameObject atlasCamera;
         Camera deskCamera;
         (double x, double south, double zoom, double width, double height, double terrainMix) lastFrame;
@@ -19,8 +123,15 @@ namespace Ledger.Player
         {
             earthInput?.Dispose();
             earthInput = null;
+            mapSurface = mapTools = stateCard = hoverCard = null;
+            hoverTitle = hoverCountry = hoverPeople = null;
+            cardState = -1;
+            toolsVisible = false;
             terrain?.Dispose();
             terrain = null;
+            activity = null;
+            publishedView = null;
+            activitySource = null;
             if (atlasCamera != null) Destroy(atlasCamera);
             atlasCamera = null;
             if (deskCamera != null) deskCamera.enabled = true;
@@ -31,51 +142,75 @@ namespace Ledger.Player
         void DrawAtlas()
         {
             if (terrain == null) return;
+            if (session == activitySource && session.View != publishedView)
+                terrain.ApplyActivity(CurrentActivity());
             var camera = terrain.Camera;
             camera.Advance(Time.unscaledDeltaTime);
             var state = (camera.X, camera.South, camera.Zoom, camera.Width, camera.Height, camera.TerrainMix);
-            if (lastFrame.Equals(state)) return;
-            terrain.Draw();
-            lastFrame = state;
+            if (!lastFrame.Equals(state))
+            {
+                terrain.Draw();
+                lastFrame = state;
+            }
+            UpdateHoverCard();
         }
 
-        partial void MapShortcut(VisualElement root)
+        void ShowMapTools(bool visible)
         {
-            if (setup.Map != "earth1836") return;
-            var button = Control(root, "World map", () => { if (!busy) Atlas(); });
+            toolsVisible = visible;
+            mapTools.style.display = stateCard.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        // Keep the camera and the selection for the campaign. Only the frame
+        // changes when navigating. Sibling panels intercept input above the map.
+        partial void MountAtlas(VisualElement root, bool desk)
+        {
+            if (terrain == null) CreateAtlas(root);
+            page.style.backgroundColor = Color.clear;
+            deskVisible = desk;
+            terrain.Hover(null);
+            UpdateHoverCard();
+            root.Add(mapSurface);
+            if (!desk) return;
+            root.Add(mapTools);
+            root.Add(stateCard);
+            ShowMapTools(toolsVisible);
+            var button = Control(root, "Map tools", () => ShowMapTools(!toolsVisible));
+            Enamel(button);
             button.name = "world-map";
             button.style.position = Position.Absolute;
-            button.style.bottom = 16;
-            button.style.left = 82;
+            button.style.bottom = 12;
+            button.style.left = 80;
         }
 
-        void Atlas()
+        void CreateAtlas(VisualElement root)
         {
-            Pause();
-            CloseAtlas();
-            page.Clear();
-            page.style.backgroundColor = Color.clear;
-            var hit = new VisualElement();
-            hit.style.width = Length.Percent(100);
-            hit.style.flexGrow = 1;
-            page.Add(hit);
-            var controls = Row(page);
-            controls.style.flexWrap = Wrap.Wrap;
-            controls.style.maxWidth = Length.Percent(97);
+            var hit = mapSurface = new VisualElement { name = "earth-surface" };
+            hit.style.position = Position.Absolute;
+            hit.style.left = hit.style.top = hit.style.right = hit.style.bottom = 0;
+            CreateHoverCard(hit);
+            var controls = mapTools = Row(root);
+            controls.RemoveFromHierarchy();
+
             controls.style.position = Position.Absolute;
-            controls.style.left = controls.style.top = 16;
-            controls.style.backgroundColor = (Color)new Color32(17,30,39,239);
+            controls.style.left = 80;
+            controls.style.top = 104;
+            controls.style.right = 268;
+            controls.style.backgroundImage = Lacquer(true);
+            Edge(controls, Brass);
             controls.style.paddingTop = controls.style.paddingBottom = 8;
             controls.style.paddingLeft = controls.style.paddingRight = 12;
-            Control(controls, "Back to campaign", Desk).name = "atlas-back";
-            var info = new VisualElement();
+            Control(controls, "Hide", () => ShowMapTools(false)).name = "atlas-back";
+            var info = stateCard = new VisualElement();
             info.style.position = Position.Absolute;
-            info.style.left = info.style.bottom = 18;
+            info.style.left = 80;
+            info.style.bottom = 76;
             info.style.width = 340;
             info.style.paddingLeft = info.style.paddingRight = 16;
             info.style.paddingBottom = 16;
-            info.style.backgroundColor = (Color)new Color32(17,30,39,234);
-            page.Add(info);
+            info.style.backgroundImage = Lacquer(true);
+            Edge(info, Brass);
+
             try
             {
                 var tables = setup.Tables;
@@ -94,7 +229,7 @@ namespace Ledger.Player
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 var earth = atlasCamera.AddComponent<EarthView>();
                 terrain = new EarthTerrain(earth, camera, geography, tables["nations"].Rows.Select(n => (string)n["id"]).ToArray(),
-                    Path.Combine(directory, setup.Map), Screen.width, Screen.height);
+                    Path.Combine(directory, setup.Map), Screen.width, Screen.height, activity: CurrentActivity());
                 lastFrame = default;
                 var ids = tables["states"].Rows.Select(s => (string)s["name"] + " · " + (string)s["id"]).ToList();
                 int start = tables["states"].IndexOf((string)tables["nations"][nation]["capital"] ?? "");
@@ -119,14 +254,16 @@ namespace Ledger.Player
                     Control(info, "Focus", () => terrain.Camera.Focus(geography.Centers[index], 32, .7));
                     if (owner == nation)
                     {
-                        Control(info, "Local markets", () => { CloseAtlas(); Open("markets", id); });
-                        Control(info, "Local buildings", () => { CloseAtlas(); Open("buildings", id); });
+                        Control(info, "Local markets", () => { Open("markets", id); });
+                        Control(info, "Local buildings", () => { Open("buildings", id); });
                     }
+                    Decorate(info);
                 }
                 earthInput = new EarthInput(hit, terrain.Camera, (point, clicks) =>
                 {
                     int index = geography.Pick(point);
                     Pick(index);
+                    if (openPanel == "desk") ShowMapTools(index >= 0);
                     if (clicks >= 2 && index >= 0) terrain.Camera.Focus(geography.Centers[index], 32, .7);
                 });
                 Control(controls, "World", terrain.Camera.World);
@@ -153,14 +290,15 @@ namespace Ledger.Player
                     Pick(chooser.index);
                     terrain.Camera.Focus(geography.Centers[chooser.index], 12, .6);
                 });
+                Decorate(controls);
                 controls.Add(chooser);
                 Pick(start);
                 DrawAtlas();
             }
-            catch (Exception e)
+            catch
             {
                 CloseAtlas();
-                Failed(Panel(), e);
+                throw;
             }
         }
     }

@@ -102,7 +102,7 @@ namespace Ledger.Simulation
             return match.Success ? double.Parse(match.Value, CultureInfo.InvariantCulture) / 100 : 0;
         }
 
-        static JObject Initialize(double[] yearly, GameTables tables)
+        internal static JObject Initialize(double[] yearly, GameTables tables)
         {
             const int ring = 52;
             int regions = tables.Has("overseas_regions") ? tables["overseas_regions"].Count : 0;
