@@ -193,6 +193,7 @@ export function computeClout(ctx,pin) {
     const schools = P.law[n*NLG+L.EDUCATION] ? world.schools?.size?.[n] ?? 0 : 0;
     // V3 law_private_schools institution_modifier interest_group_ig_intelligentsia_pol_str_mult 0.1 a level (Reform Clubs)
     if (P.law[n*NLG+L.EDUCATION] === 2) boost(start+REF,'Private Schools',.1*schools);
+    const loss = confidenceLoss(P, n);
     let population = 0;
     for (let s=0;s<ns;s++) if (world.states.nation[s] === n) for (let p=0;p<np;p++) {
       const i = s*np+p, h = pin.heads[i];
@@ -207,7 +208,7 @@ export function computeClout(ctx,pin) {
       const education = id === 'professionals' || (id === 'clergymen' && P.law[n*NLG+L.EDUCATION] === 1) ? 5*schools : 0;
       const press = id === 'professionals' ? [-5,0,5,10][P.law[n*NLG+L.PRESS]] : 0;
       const farm = id === 'farmers' && land === 3 ? .25 : 0;
-      const loss=confidenceLoss(P,n), extra=base*.5*loss;
+      const extra=base*.5*loss;
       const adjusted = Math.max(0,base+extra+office+education+press+farm);
       const effects = {
         'Electoral confidence':extra, Bureaucracy: office, Education: education, 'Free Speech': press, Homesteading: farm,
@@ -226,8 +227,10 @@ export function computeClout(ctx,pin) {
         const detail = P.cloutDetail[k];
         detail.professions[id] = (detail.professions[id] ?? 0)+members;
         detail.wealth += base*members;
-        for (const [name,delta] of Object.entries(effects)) if (delta)
-          detail.effects[name] = (detail.effects[name] ?? 0)+delta*members;
+        for (const name in effects) {
+          const delta = effects[name];
+          if (delta) detail.effects[name] = (detail.effects[name] ?? 0)+delta*members;
+        }
         P.supporters[k] += members;
         wealth[k] += local[i*NG+g] = power*members;
         ballots[k] += vote*members;
@@ -322,8 +325,18 @@ export function computeApproval(ctx, pin, n) {
   const debt = world.nations.debt?.[n] ?? 0, out = world.nations.outputYear?.[n] ?? 0;
   const slump = jobless >= APPROVAL.SLUMP_JOBLESS || phase === PHASE.DEPRESSION;
   const landTax = pin.taxRate[n * 5 + 1];
+  // Each profession has the same real wage across all interest-group calculations.
+  // Keep the original state order for each sum.
+  const real = new Float64Array(nP), heads = new Float64Array(nP);
   let breadAny = false;
-  for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n && ctx.scratch.politicsBread?.[s]) breadAny = true;
+  for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) {
+    if (ctx.scratch.politicsBread?.[s]) breadAny = true;
+    if (wPG) for (let p = 0; p < nP; p++) {
+      const i = s * nP + p, x = pin.heads[i];
+      real[p] += x * pin.lsr[i];
+      heads[p] += x;
+    }
+  }
   const orbit = world.diplo.union[n] >= 0 && world.diplo.union[n] !== n;   // a non-leader member of an active Power Bloc
   const fix = P.fix?.approval;
   if (P.parts.length !== world.dims.nNations * NG * PARTS.length) P.parts = new Float64Array(world.dims.nNations * NG * PARTS.length);
@@ -356,8 +369,7 @@ export function computeApproval(ctx, pin, n) {
     if (wPG) for (let p = 0; p < nP; p++) {
       const wt = wPG[(n * nP + p) * NG + g];
       if (!(wt > 0)) continue;
-      let r = 0, h = 0;
-      for (let s = 0; s < pin.nS; s++) if (world.states.nation[s] === n) { const x = pin.heads[s * nP + p]; r += x * pin.lsr[s * nP + p]; h += x; }
+      const r = real[p], h = heads[p];
       if (h > 0) { rwS += wt * (r / h - 1); rwW += wt; }
     }
     let cond = clamp(APPROVAL.RW_MULT * (rwW > 0 ? rwS / rwW : 0), APPROVAL.RW_MIN, APPROVAL.RW_MAX);

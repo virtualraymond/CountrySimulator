@@ -491,15 +491,18 @@ export function tradeShare(world, a, b) {
 function monthlyShares(world) {
   const { nNations: N, nGoods: G } = world.dims;
   const shares = new Float64Array(N * N);
+  const year = world.trade?.book?.year;
+  if (!year) return shares;
+  // Bilateral trade is symmetric. Fill both cells before normalizing each row in partner order.
   for (let a = 0; a < N; a++) {
-    let total = 0;
-    for (let b = 0; b < N; b++) {
-      if (a === b) continue;
+    for (let b = a + 1; b < N; b++) {
+      const ab = (a * N + b) * G, ba = (b * N + a) * G;
       let t = 0;
-      for (let g = 0; g < G; g++) t += bookYear(world, a, b, g) + bookYear(world, b, a, g);
-      shares[a * N + b] = t;
-      total += t;
+      for (let g = 0; g < G; g++) t += (year[ab + g] ?? 0) + (year[ba + g] ?? 0);
+      shares[a * N + b] = shares[b * N + a] = t;
     }
+    let total = 0;
+    for (let b = 0; b < N; b++) total += shares[a * N + b];
     for (let b = 0; b < N; b++) shares[a * N + b] = total > 0 ? shares[a * N + b] / total : 0;
   }
   return shares;

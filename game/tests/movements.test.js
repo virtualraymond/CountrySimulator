@@ -47,6 +47,21 @@ test('the table: 16 types, every weight program and trigger evaluates, never-for
   for (const r of T.rows) { evalCond({ ...s.ctx, world: s.world, tables: TAB, P: s.P, M: s.M, info: null, n: A }, { never: true }); assert.ok(r.weight.length); }
 });
 
+test('same movement in two nations keeps separate targets and old foreign support decays', () => {
+  const s = setup();
+  s.month(3);
+  const pair = s.M.list.find(m => s.M.list.some(x => x.type === m.type && x.nation < m.nation && x.share.some(v => v > 0)));
+  assert.ok(pair);
+  const other = s.M.list.find(x => x.type === pair.type && x.nation < pair.nation && x.share.some(v => v > 0));
+  const g = other.share.findIndex(v => v > 0);
+  assert.equal(pair.share[g], 0);
+  pair.share[g] = 0.15;
+  s.month();
+  assert.equal(pair.share[g], 0.15 - MOV.MAX_JOIN);
+  s.month();
+  assert.equal(pair.share[g], 0);
+});
+
 test('formation: society techs let movements form once Support reaches 2.5%; Support = 0.5 popular + 0.5 political strength', () => {
   const s = setup();
   s.month(3);
