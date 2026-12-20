@@ -15,12 +15,15 @@ pine, brass, limestone = '34534b', 'cea65a', 'ab9b83'
 parts = {}
 # Each face owns its UV seam. Blender merges matching corners on glTF export.
 def face(points, tint, tile=None):
-    name = 'Masonry' if tile is not None else 'Joinery'
+    name = {None:'Joinery',4:'Foliage',6:'Surfaces',7:'Surfaces'}.get(tile,'Masonry')
     verts, faces, colors, uv = parts.setdefault(name, ([], [], [], []))
     faces.append(tuple(range(len(verts), len(verts)+len(points))))
     verts.extend(points)
     colors.extend([tuple(v / 255 for v in bytes.fromhex(tint))+(1,)] * len(points))
-    if tile is not None:
+    if tile==4:
+        uv.extend([(0,0),(1,0),(1,1),(0,1)])
+    elif tile is not None:
+        tile %= 4
         u, v = (tile % 2)*.5+.009, (1-tile//2)*.5+.009
         uv.extend([(u,v),(u+.482,v),(u+.482,v+.482),(u,v+.482)][:len(points)])
 
@@ -75,7 +78,7 @@ def chimney(x,y,z):
 def house(x,front,w,depth,levels,kind):
     y=front+depth/2
     top=.54+3.25*levels
-    box(x,y,-.35,w+.34,depth+.34,.9,'aaa294',3)
+    box(x,y,-.35,w+.34,depth+.34,.9,'ddd6ca',6)
     for j in range(levels):
         for i in [-1,1]:
             box(x+i*w/4,y,.54+j*3.25,w/2,depth,3.25,
@@ -108,14 +111,14 @@ def house(x,front,w,depth,levels,kind):
     # Timber stoop and paired doors
     box(x,front-.06,.53,1.82,.18,2.61,iron)
     for s in [-1,1]:
-        box(x+s*.396,front-.19,.59,.74,.086,2.29,wood)
+        box(x+s*.396,front-.19,.59,.74,.086,2.29,'9c806a',7)
         for dz in [.79,1.79]: box(x+s*.396,front-.24,dz,.52,.05,.8,'503023')
         box(x+s*.12,front-.31,1.58,.08,.12,.17,brass)
         box(x+s*.94,front-.18,.55,.14,.31,2.76,cream)
     box(x,front-.23,3.13,2.34,.37,.2,cream)
     span=[6.4,10.2,3.61][kind]
     for j in range(4): box(x,front-1.6-j*.3,.03,span*.55,.42,.49-.119*j,limestone)
-    for j in range(11): box(x,front-.14*j-.09,.42,span,.133,.11,wood)
+    box(x,front-.79,.42,span,1.53,.11,'d6c7ac',7)
     for s in [-1,1]:
         for k in ([.45,.22] if kind==1 else [.43]):
             xx=x+span*s*k
@@ -136,7 +139,7 @@ house(13.82,-5.3,12.88,10.1,3,2)
 # Paving courses, irregular kerbs and boardwalks.
 for i in range(12):
     x=-22+4*i
-    box(x,-10.8,.013,4,4.38,.141,rng.choice(['e0dfd2','e6dfd3','dddaca']),3)
+    box(x,-10.8,.013,4,4.38,.141,rng.choice(['e0dfd2','e6dfd3','dddaca']),6)
     box(x,-7.86,.09,4,1.86,.11,'d4cbb7',3)
     for j in range(4):
         box(x-1.5+j,-8.78,.14,.975,.23,rng.uniform(.06,.113),limestone)
@@ -168,23 +171,36 @@ joinery_end=len(parts['Joinery'][0])
 # Broken silhouettes at the garden edge. Use small tilted leaf clusters.
 for x,y,r in [(-19,13,4.75),(-9,11,3.95),(3,14,5.44),(17,12,4.42),(-22,2,3.65),(-7.3,1.44,3.51),(5.35,5.8,4.01),(21.7,-.86,3.33),
               (-8.36,-6.45,1.52),(5.63,-6.61,1.25),(-21,-6.24,1.64),(19.65,-6.47,1.2)]:
-    box(x,y,0,.15*r,.16*r,1.93*r,'60503b')
-    for i in range(65):
-        t=rng.random()*2*pi
-        dz=rng.uniform(-.7,.84)
-        radius=(1-dz*dz)**.5*rng.uniform(.23,.84)
-        base=Vector((x+r*radius*cos(t),y+r*radius*sin(t),r*(1.78+dz)))
-        for k in range(9):
-            p=base+Vector([rng.uniform(-.25,.25)*r for _ in range(3)])
-            w=r*rng.uniform(.082,.19)
-            c=rng.choice(['607e36','758735','596d2d','496532','648939','9aa849'] if dz>0 else ['3c552d','597136','405933'])
-            start=rng.random()*pi
-            for j in range(3):
-                theta=start+j*2*pi/3
-                a=p+Vector((w*cos(theta),w*sin(theta),0))
-                b=p+Vector((w*cos(theta+2*pi/3),w*sin(theta+2*pi/3),0))
-                face([a,b,p+Vector((0,0,w*.86))],c)
-                face([b,a,p-Vector((0,0,w))],'425931')
+    # Tapered limbs support groups of crossed foliage cards. Vary the
+    # direction of each spray independently of the viewer and its neighbours.
+    def limb(start,end,girth):
+        axis=(end-start).normalized()
+        normal=axis.cross(Vector((1,0,0))).normalized()
+        other=axis.cross(normal)
+        corners=[normal*cos(i*pi/2)+other*sin(i*pi/2) for i in range(4)]
+        prism([start+p*girth for p in corners],[end+p*girth*.38 for p in corners],'665543')
+    root=Vector((x,y,-.13))
+    fork=root+Vector((.09*r,-.075*r,1.26*r))
+    limb(root,fork,.105*r)
+    for i in range(29):
+        t=i*2.4+rng.uniform(-.24,.24)
+        dz=rng.uniform(-.52,1.03)
+        radius=(1-min(.93,dz*dz))**.5*rng.uniform(.52,.94)
+        base=Vector((x+r*radius*cos(t),y+r*radius*sin(t),r*(1.65+dz)))
+        elbow=(fork+base)*.5+Vector((0,0,-.19*r))
+        limb(fork,elbow,.041*r)
+        limb(elbow,base,.024*r)
+        for k in range(14):
+            p=base+Vector([rng.uniform(-.28,.28)*r for _ in range(3)])
+            w=r*rng.uniform(.20,.39)
+            c=rng.choice(['95b651','b1bd5a','7c9d3d','779641','8aaf58'] if dz>.17
+                         else ['517733','668640','577942','678a37'])
+            theta=rng.random()*2*pi
+            phi=rng.uniform(.12,1.31)
+            u=Vector((cos(theta),sin(theta),0))*w
+            v=Vector((-sin(theta)*cos(phi),cos(theta)*cos(phi),sin(phi)))*w
+            face([p-u-v,p+u-v,p+u+v,p-u+v],c,4)
+
 for i in range(460):
     x=rng.uniform(-23.2,23.2)
     y=rng.choice([rng.uniform(-13.79,-12.78),rng.uniform(-6.74,-5.61)])
@@ -202,7 +218,7 @@ def occlusion(pos):
     return (1-.34*hits/len(rays)) * (.79+.21*min(1,max(0,pos[2])/1.2))
 
 for name,(verts,faces,colors,uv) in parts.items():
-    for i in range(len(verts) if uv else joinery_end):
+    for i in range(0 if name=='Foliage' else len(verts) if uv else min(len(verts),joinery_end)):
         shade=occlusion(verts[i])
         colors[i]=tuple(c*shade for c in colors[i][:3])+(1,)
     mesh=bpy.data.meshes.new(name)

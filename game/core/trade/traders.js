@@ -1085,6 +1085,100 @@ function guaranteeAt(world, tables, dst, g) {
 export function findRoutes(ctx) {
   withRates(ctx.world, () => searchRoutes(ctx));
 }
+// Merchants advertise last week's spare stock and idle output before orders
+// change the world. These are leads only. No stock, money or capacity moves.
+export function offerPacket({ world, tables }) {
+  if (!world.trade?.network) return null;
+  const { nStates: n, nGoods } = world.dims, { cls, bulk } = goodFreight(tables);
+  const slices = Math.max(1, Math.min(TRADE.ROUTE_EVERY, Math.ceil(n / TRADE.STAGGER_STATES)));
+  const stride = !world.week && !world.trade.routes.length ? 1 : slices;
+  const first = world.week % TRADE.ROUTE_EVERY;
+  if (first >= stride) return null;
+  const own = ownOutput(world, tables), spare = spareGoods(world, tables, own);
+  const graphs = [], goods = [], m = world.markets;
+  const makers = makerStates(world, tables);
+  legs.pinPorts(world, tables, true);
+  try {
+    for (let g = 0; g < nGoods; g++) {
+      if (cls[g] === BULK_CLS.LOCAL) continue;
+      const ask = new Float64Array(n).fill(Infinity), bid = new Float64Array(n);
+      const discount = Float64Array.from(world.nations.par, (_, nation) =>
+        tariffs.subsidyRate(world, tables, nation, g));
+      let sellers = 0, buyers = 0;
+      for (let s = 0; s < n; s++) {
+        const i = s * nGoods + g;
+        if (spare[i] > 0) {
+          ask[s] = m.pe[i] * world.nations.par[world.states.nation[s]];
+          sellers++;
+        }
+        // Local production may cover normal demand while a cheaper import
+        // still pays. Let every trading market hear those offers.
+        if (s % stride === first && (m.flowAvg[i] > 0 || m.localWanted?.[i] > 0)) {
+          const nation = world.states.nation[s];
+          bid[s] = m.pe[i] * world.nations.par[nation] /
+            (1 - tariffs.importSubventionRate(world, tables, nation, g));
+          buyers++;
+        }
+      }
+      if (!buyers) continue;
+      // Keep first-exporter orders possible when no one has spare output.
+      if (!sellers) for (let s = 0; s < n; s++) {
+        const i = s * nGoods + g;
+        if (makers[i]) ask[s] = m.pe[i] * world.nations.par[world.states.nation[s]];
+      }
+      const graph = legs.pathClass(cls[g]);
+      graphs[graph] ??= legs.offerGraph(world, tables, cls[g]);
+      goods.push({ g, graph, ask, bid, discount, bulk: bulk[g] });
+    }
+  } finally { legs.pinPorts(world, tables, false); }
+  return { n, graphs, goods, stride, first, margin: TRADE.MIN_MARGIN, keep: TRADE.KEEP, maxLand: TRADE.MAX_LEGS };
+}
+
+// Decode in good order regardless of which worker completed first. Retain
+// incumbents through searchRoutes' live-route pass, even off the shortlist.
+function reviewOffers(ctx, graph, keepRoute, chunks, byKey, spare) {
+  const { world } = ctx, nG = world.dims.nGoods;
+  const ports = legs.ports(world, ctx.tables), byGood = [];
+  for (const a of chunks) for (let i = 0; i < a.length;) {
+    const g = a[i++], dst = a[i++], src = a[i++], len = a[i++];
+    const price = world.markets.pe[dst * nG + g];
+    const route = { nation: world.states.nation[dst], src, dst, good: g, legs: [], modes: [], dir: [], sea: null };
+    let v = dst, valid = true;
+    for (let j = 0; j < len; j++) {
+      const l = a[i++], m = a[i++], u = a[i++];
+      if (m === MODE.SEA) {
+        if (!ports.levels[v] || !ports.levels[u]) valid = false;
+        route.legs.push(v, -1, u); route.modes.push(MODE.COAST, m, MODE.COAST); route.dir.push(0, 0, 0);
+      } else {
+        if (!(legs.legCapacity(world, ctx.tables, l, m) > 0)) valid = false;
+        route.legs.push(l); route.modes.push(m); route.dir.push(graph.from[l] === u ? 1 : -1);
+      }
+      v = u;
+    }
+    if (!valid) continue;
+    route.legs.reverse(); route.modes.reverse(); route.dir.reverse();
+    if (blockOf(ctx, route) != null) continue;
+    if (!(spare[src * nG + g] > 0) && !makerStates(world, ctx.tables)[src * nG + g]) continue;
+    const c = routeCosts(ctx, route, graph);
+    // A merchant remembers a working itinerary even if rivals stop
+    // advertising it. Switch paths only on a saving or a disruption.
+    const key = routeKey(ctx.tables, route.nation, src, dst, g);
+    const old = world.trade.routes[byKey.get(key)];
+    if (old?.flow > 0 && blockOf(ctx, old) == null &&
+        old.modes.every((m, i) => legs.legCapacity(world, ctx.tables, old.legs[i], m) > 0) &&
+        routeCosts(ctx, old, graph).landed <= c.landed) continue;
+    if (c.landed < price) (byGood[g] ??= []).push({ route, c });
+  }
+  for (const offers of byGood) if (offers) {
+    offers.sort((a,b) => a.route.dst - b.route.dst || a.c.landed - b.c.landed || a.route.src - b.route.src);
+    let last = -1, count = 0;
+    for (const cand of offers) {
+      if (last !== cand.route.dst) { last = cand.route.dst; count = 0; }
+      if (++count <= TRADE.KEEP) keepRoute(cand);
+    }
+  }
+}
+
 function searchRoutes(ctx) {
   const { world, tables } = ctx;
   const { nStates: nS, nGoods: nG } = world.dims;
@@ -1209,7 +1303,12 @@ function searchRoutes(ctx) {
   const probe = { nation: 0, good: 0, src: 0, dst: 0, legs: [], modes: [], dir: [], sea: null };
   candidateUnits = true;
   try {
-    for (let g = 0; g < nG; g++) {
+    // The Earth data can contain abstract regions with no connected ports.
+    // Where a region has a sailing link, retain the complete region search.
+    if (trade.network && !ports.some(list => list.length)) {
+      reviewOffers(ctx, graph, keepRoute, ctx.scratch.offers ?? [legs.relayOffers(offerPacket(ctx))], byKey, spareAt);
+      delete ctx.scratch.offers;
+    } else for (let g = 0; g < nG; g++) {
       if (cls[g] === BULK_CLS.LOCAL) continue;   // ships sail themselves (SELF): no freight, but they trade
       const paths = (pathsByCls[legs.pathClass(cls[g])] ??= cheapestPaths(world, tables, cls[g], TRADE.MAX_LEGS));
       const floor = paths.floor;
@@ -1995,6 +2094,28 @@ export function postFreightBuys(ctx, book, s, k) {
   const list = routeIndex(ctx).freight[s * nServices(world) + k];
   if (!list) return;
   const bid = servicePrice(world, s, k) * TRADE.BID_CEIL;
+  if (world.trade.network && list.length > 4) {
+    // One service market, one bid price. Pool only the same payer, mode,
+    // physical leg and direction. The two rail sellers keep separate books.
+    const groups = new Map(), pools = ctx.scratch.freightPools ??= [];
+    for (let x = 0; x < list.length; x += 4) {
+      const r = routes[list[x]], tag = list[x+1], slot = tag % TAG, i = slot % OVER;
+      const qty = basisOf(r) * list[x+2] * list[x+3];
+      if (!(qty > 0)) continue;
+      const mode = slot >= OVER && slot < RAIL2 ? MODE.ROAD : legModeOf(r, i);
+      const leg = mode === MODE.SEA ? r.legs[i+1] : r.legs[i];
+      const key = [r.nation, mode, leg, r.dir[i]].join('/');
+      let group = groups.get(key);
+      if (!group) groups.set(key, group = { n: r.nation, qty: 0, tags: [] });
+      group.qty += qty;
+      group.tags.push(tag);
+    }
+    for (const { n, qty, tags } of groups.values()) {
+      const tag = tags.length === 1 ? tags[0] : -1 - pools.push(tags);
+      book.addBuyAt(HOLDER.TRADER, n, qty, bid, BUY_CLS.TRADER, -1, -1, tag);
+    }
+    return;
+  }
   for (let x = 0; x < list.length; x += 4) {
     const r = routes[list[x]];
     const basis = basisOf(r);
@@ -2017,6 +2138,14 @@ export function postFreightBuys(ctx, book, s, k) {
 export function noteBuy(ctx, n, tag, qty, got, cost, isService, bookState = -1) {
   const { world, tables } = ctx;
   if (isService) {
+    if (tag < -1) {
+      // The carrier sold one fraction of the load. Give each consignment
+      // that fraction and record the payer's actual purchase exactly once.
+      const tags = ctx.scratch.freightPools[-tag-2];
+      for (let j = 0; j < tags.length; j++)
+        noteBuy(ctx, n, tags[j], qty, got, j ? 0 : cost, true, bookState);
+      return;
+    }
     const r = world.trade.routes[Math.floor(tag / TAG)], slot = tag % TAG;
     const f = qty > 0 ? Math.min(1, got / qty) : 1;
     const i = slot >= RAIL2 ? slot - RAIL2 : slot >= OVER ? slot - OVER : slot;

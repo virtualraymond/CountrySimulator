@@ -65,7 +65,7 @@ export function saveNow() {
  * map's sources (new game, or the envelope's world), swaps the page's tables when the map changed, and hands the
  * READY message to the store. The caller opens the screen to show next.
  */
-export async function restart({ seed = '1', nation = null, envelope = null, map = runningMap(), autosave = true, checks } = {}) {
+export async function restart({ seed = '1', nation = null, envelope = null, map = runningMap(), autosave = true, network = false, checks } = {}) {
   const g = lon(), { sim, store, ctx } = g;
   ctx.setSpeed?.(0);
   const sources = sourcesOf(map);
@@ -80,7 +80,7 @@ export async function restart({ seed = '1', nation = null, envelope = null, map 
     const { tables } = await loadTables(sources.map((s) => new URL(s)));
     ctx.tables = tables;
   }
-  sim.send({ type: IN.INIT, seed: String(seed), sources, nation, checks: checks ?? p.get('checks') !== '0',
+  sim.send({ type: IN.INIT, network, seed: String(seed), sources, nation, checks: checks ?? p.get('checks') !== '0',
     autosave, ...(envelope ? { envelope } : {}) });
   const msg = await ready;
   liveMap = map;

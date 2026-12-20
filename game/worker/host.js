@@ -23,6 +23,7 @@
 
 import { PROTOCOL_VERSION, IN, OUT, DETAIL_QUEUE_MAX } from './protocol.js';
 import { loadTables } from '../data/load.js';
+import { offerPacket } from '../core/trade/traders.js';
 import { createSim, runWeek, COMMAND_HANDLERS } from '../core/tick.js';
 import { ordersTally } from './orders.js';
 import { createLedger } from '../core/ledger.js';
@@ -72,6 +73,7 @@ export function createHost({
   now = () => performance.now(),
   warmWeeks = 0,
   warmGames = 1,
+  offerWorker = null, offerThreads = 1,
   logSend = null,         // play log sender (tests); default: POST to /log on the page's server (worker/playlog.js)
 } = {}) {
   let warmed = false;     // the warm-up runs once per host (the compiled code stays for later games)
@@ -103,7 +105,11 @@ export function createHost({
       week: sim ? sim.world.week : null, breaks: err && err.breaks });
   };
 
+  let generation = 0, workers = [];
   function stop() {
+    generation++;
+    for (const w of workers) { w.abort?.(); w.terminate(); }
+    workers = [];
     speed = 0;
     if (timer !== null) { cancel(timer); timer = null; }
   }
@@ -161,15 +167,15 @@ export function createHost({
   }
 
   /** Run one week, post its snapshot. Returns false on error. */
-  function oneWeek() {
+  function oneWeek(offers = null, started = null) {
     syncMe();
     drain();
     let res;
-    const t0 = now();
+    const t0 = started ?? now();
     try {
       // Hold references across year-end compaction so a finished state site can still be explained.
       const publicSites = (sim.world.sites ?? []).filter(s => s.purpose === 'state' && s.owner === me && !s.done && !s.abandoned);
-      res = runWeek(sim, { ledger, handlers, observe: orders.observe });
+      res = runWeek(sim, { ledger, handlers, observe: orders.observe, offers });
       for (const s of publicSites) if (s.done || s.abandoned) {
         outcomes.set(s.type + '/' + s.state, { week: sim.world.week, abandoned: !!s.abandoned, cancelled: !!s.cancelled, stuck: s.stuck });
       }
@@ -227,11 +233,49 @@ export function createHost({
       .catch((e) => console.warn('autosave:', e.message));
   }
 
-  function loop() {
+  // Helpers receive only last week's public offers. They cannot mutate the
+  // economy. Pause, load and speed changes invalidate unfinished batches.
+  async function parallelOffers(packet) {
+    const parts = Math.min(offerThreads, packet.goods.length);
+    const jobs = [];
+    for (let part = 0; part < parts; part++) {
+      const w = workers[part] ??= offerWorker();
+      jobs.push(new Promise((resolve, reject) => {
+        const finish = (ok, value) => {
+          clearTimeout(timeout);
+          w.abort = w.onerror = w.onmessageerror = w.onmessage = null;
+          ok ? resolve(value) : reject(value);
+        };
+        const timeout = setTimeout(() => finish(false, Error('offer timeout')), 5000);
+        w.abort = () => finish(true, null);
+        w.onerror = w.onmessageerror = e => { e.preventDefault?.(); finish(false, e); };
+        w.onmessage = e => finish(true, e.data);
+        try { w.postMessage({ packet, part, parts }); } catch (e) { finish(false, e); }
+      }));
+    }
+    return Promise.all(jobs);
+  }
+
+  async function loop() {
     timer = null;
     if (!sim || speed <= 0) return;
     const start = now();
-    if (!oneWeek()) return;
+    let offers = null;
+    if (sim.world.trade?.network && offerWorker && offerThreads > 1) {
+      const id = generation;
+      try {
+        const packet = offerPacket(sim);
+        if (packet) offers = await parallelOffers(packet);
+      } catch (e) {
+        if (generation !== id) return;
+        for (const w of workers) { w.abort?.(); w.terminate(); }
+        workers = [];
+        offerWorker = null; // unsupported nested workers, use identical serial search
+        console.warn('Trade workers unavailable', e);
+      }
+      if (generation !== id) return;
+    }
+    if (!oneWeek(offers, offers ? start : null)) return;
     // The speed is weeks per second. A slow week already used its interval.
     // Always yield once to process pause and orders, even when behind.
     const delay = Number.isFinite(speed) ? Math.max(0, 1000 / speed - (now() - start)) : 0;
@@ -286,7 +330,7 @@ export function createHost({
       const opened = openEnvelope(envelope, { tables, tablesHash: hash });
       sim = opened.sim; notes = opened.notes;
     } else {
-      sim = createSim({ tables, tablesHash: hash, seed, startYear });
+      sim = createSim({ tables, tablesHash: hash, seed, startYear, network: msg.network === true });
     }
     const pick = nation ?? envelope?.nation ?? null;
     me = pick == null ? 0 : typeof pick === 'number' ? pick : tables.nations.index.get(pick) ?? -1;

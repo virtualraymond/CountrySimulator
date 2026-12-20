@@ -41,6 +41,30 @@ test('trade history evicts in last-use order across repeated keys and weeks', ()
   assert.equal(lookup(4)[0].i, 4);
 });
 
+test('pausing an offer search cancels it before a replacement week can settle', async () => {
+  const out = [];
+  let scheduled, pending = 0, stopped = 0;
+  const host = createHost({
+    post: m => out.push(m), schedule: fn => (scheduled = fn), cancel() {},
+    offerThreads: 2, offerWorker: () => ({
+      postMessage() { pending++; }, terminate() { stopped++; },
+    }),
+  });
+  const sources = ['testmodel', 'test5'].map(id => new URL('../maps/' + id + '/', import.meta.url).href);
+  await host.handle({ type: IN.INIT, seed: '1', network: true, sources });
+  await host.handle({ type: IN.STEP, weeks: 4 });
+  await host.handle({ type: IN.RUN, speed: 5 });
+  const search = scheduled();
+  await host.handle({ type: IN.RUN, speed: 0 });
+  await search;
+  assert.ok(pending > 0);
+  assert.equal(stopped, pending);
+  assert.equal(host.sim.world.week, 4);
+  await host.handle({ type: IN.STEP, weeks: 1 });
+  assert.equal(host.sim.world.week, 5);
+  assert.equal(out.filter(m => m.type === OUT.ERROR).length, 0);
+});
+
 function makeHost() {
   const out = [];
   const host = createHost({ post: (m) => out.push(m) });

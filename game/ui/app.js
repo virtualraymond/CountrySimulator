@@ -140,7 +140,7 @@ async function boot() {
   try {
     [{ tables }] = await Promise.all([loadTables(abs.map((s) => new URL(s))), loadArt(new URL('art/manifest.json', base).href).catch(() => 0)]);
     status('Starting the simulation…');
-    sim = await startSim({ seed: params.get('seed') || '1', sources: abs, mode: params.get('mode') || 'auto', nation: params.get('nation') || null, checks: params.get('checks') !== '0' });
+    sim = await startSim({ network: params.get('map') === 'earth1836' && params.get('network') === '1', seed: params.get('seed') || '1', sources: abs, mode: params.get('mode') || 'auto', nation: params.get('nation') || null, checks: params.get('checks') !== '0' });
   } catch (e) {
     status(`Could not start: ${e.message}`, true);
     console.error(e);
