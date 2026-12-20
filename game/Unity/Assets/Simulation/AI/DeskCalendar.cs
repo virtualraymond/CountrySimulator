@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -6,20 +8,23 @@ namespace Ledger.Simulation
     {
         // Keep annual reviews offset by four weeks per nation. A queued
         // review is considered before the normal calendar, even if due again.
-        public static JObject Run(JObject packet)
+        internal sealed class Plan
         {
-            var ai=(JArray)packet["ai"];
-            int week=(int)packet["week"];
-            var jobs=new JArray();
-            var unclaimed=new JArray();
-            var budgets=new JArray();
-            var works=new JArray();
-            for(int n=0;n<ai.Count;n++)
+            internal readonly List<(int Nation,string Desk)> Jobs=new List<(int,string)>();
+            internal readonly List<int> Unclaimed=new List<int>(),Budgets=new List<int>(),Works=new List<int>();
+            internal const int Limit=400;
+        }
+
+        internal static Plan Build(int week,int count,Func<int,bool> active,Func<int,bool> unclaimed,
+            Func<int,bool> budget,Func<int,bool> build)
+        {
+            var plan=new Plan();
+            for(int n=0;n<count;n++)
             {
                 int slot=(week+n)%4;
-                if((int)ai[n]!=0)
+                if(active(n))
                 {
-                    void Add(string desk)=>jobs.Add(new JObject { ["n"]=n, ["desk"]=desk });
+                    void Add(string desk)=>plan.Jobs.Add((n,desk));
                     Add("treasury");
                     if(slot==0) Add("central");
                     Add("trade_watch");
@@ -31,14 +36,26 @@ namespace Ledger.Simulation
                     if(slot==2) Add("movements");
                     if(slot==3) Add("nationalize");
                 }
-                else if((bool)packet["unclaimed"][n]) unclaimed.Add(n);
+                else if(unclaimed(n))plan.Unclaimed.Add(n);
                 else
                 {
-                    if((int)packet["budget"][n]!=0) budgets.Add(n);
-                    if(slot==0 && (int)packet["build"][n]!=0) works.Add(n);
+                    if(budget(n))plan.Budgets.Add(n);
+                    if(slot==0 && build(n))plan.Works.Add(n);
                 }
             }
-            return new JObject { ["jobs"]=jobs, ["unclaimed"]=unclaimed, ["budgets"]=budgets, ["works"]=works, ["limit"]=400 };
+            return plan;
+        }
+
+        public static JObject Run(JObject packet)
+        {
+            var ai=(JArray)packet["ai"];
+            int week=(int)packet["week"];
+            var plan=Build(week,ai.Count,n=>(int)ai[n]!=0,n=>(bool)packet["unclaimed"][n],
+                n=>(int)packet["budget"][n]!=0,n=>(int)packet["build"][n]!=0);
+            var jobs=new JArray();
+            foreach(var job in plan.Jobs)jobs.Add(new JObject { ["n"]=job.Nation, ["desk"]=job.Desk });
+            return new JObject { ["jobs"]=jobs, ["unclaimed"]=new JArray(plan.Unclaimed), ["budgets"]=new JArray(plan.Budgets),
+                ["works"]=new JArray(plan.Works), ["limit"]=Plan.Limit };
         }
     }
 }

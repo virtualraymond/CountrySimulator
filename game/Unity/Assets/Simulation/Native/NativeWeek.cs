@@ -24,6 +24,12 @@ namespace Ledger.Simulation
             if(source?.LiveAccounts==true)
             {
                 LiveAccounts=true;
+                if(source.State["ai"]?["deferred"]?.Annotation<NativeAi.JobQueue>() is NativeAi.JobQueue queue)
+                {
+                    var marker=State["ai"]["deferred"];
+                    marker.RemoveAnnotations<NativeAi.JobQueue>();
+                    marker.AddAnnotation(queue);
+                }
                 WeeklyAccount.Fork(source.State["buildings"],State["buildings"]);
                 if(source.State["politics"]?["ideology"] is JArray previous)
                     for(int i=0;i<previous.Count;i++)
@@ -54,6 +60,8 @@ namespace Ledger.Simulation
                 for(int i=0;i<positions.Count;i++)
                     if(positions[i].Annotation<GovernmentRefresh.Positions>() is GovernmentRefresh.Positions rows)
                         copy["state"]["politics"]["ideology"][i]=rows.Export(Data["laws"]["rows"]);
+            if(State["ai"]?["deferred"]?.Annotation<NativeAi.JobQueue>() is NativeAi.JobQueue queue)
+                copy["state"]["ai"]["deferred"]=queue.Export();
             if(Origins!=null)copy["state"]["politics"]["origins"]=Origins.Export();
         }
     }
