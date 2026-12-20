@@ -46,6 +46,7 @@ namespace Ledger.Simulation
             readonly bool[] joblessKnown,localKnown;
             PriceScan scan;
             HouseholdPrices needs;
+            List<int>[] needsByGood;
             double[] spend, ord, wait, imports, serviceWait, goodSpend, foreign;
             byte[] can;
 
@@ -253,6 +254,17 @@ namespace Ledger.Simulation
                 }
                 for(int g=0;g<ng;g++) imports[g]=Math.Max(0,imports[g]);
                 foreign=ForeignNeed(w,host);
+                needsByGood=new List<int>[ng];
+                for(int j=0;j<needs.NN;j++)
+                {
+                    if(!(spend[j]>0)) continue;
+                    foreach(var item in needs.List[j].Items)
+                    {
+                        if(item.IsService) continue;
+                        var list=needsByGood[item.Index] ??= new List<int>();
+                        if(list.Count==0 || list[list.Count-1]!=j) list.Add(j);
+                    }
+                }
             }
 
             public (double st,double add) NewOrders(int s,Recipe r,Recipe.Flow x,ForecastBook book,bool withOwn,double scale)
@@ -265,10 +277,9 @@ namespace Ledger.Simulation
                 double pe=price[s*ng+g], qd=q+(book?.Qs[g]??0), money=0;
                 bool Ok(HouseholdPrices.Item it) => !it.IsService && (can[it.Index]==1 || it.Index==g);
                 double Supply(HouseholdPrices.Item it) => Math.Max(0,ord[it.Index])+(it.Index==g ? qd : 0);
-                for(int j=0;j<needs.NN;j++)
+                if(needsByGood[g]!=null) foreach(int j in needsByGood[g])
                 {
                     var items=needs.List[j].Items;
-                    if(!(spend[j]>0) || !items.Any(it=>!it.IsService && it.Index==g)) continue;
                     double supply=0, total=0, mine=0;
                     foreach(var item in items) if(Ok(item)) supply+=Supply(item);
                     foreach(var item in items) if(Ok(item))
@@ -285,8 +296,9 @@ namespace Ledger.Simulation
                 (double st,double add) AtPrice(double p) =>
                     (Math.Min(1,Math.Max(0,(firm+(p>0?money/p:0)-committed)/q)),p>0?more/p:0);
                 if(book==null) return AtPrice(pe);
-                double Quote(double p) => book.GoodQuote(r,s,g,withOwn,scale,more/p,AtPrice(p).st);
-                if(!(more>0)) return AtPrice(book.GoodQuote(r,s,g,withOwn,scale,0,AtPrice(pe).st));
+                var offer=new ForecastBook.Offer(book,r,s,g,withOwn);
+                double Quote(double p) => offer.Quote(scale,more/p,AtPrice(p).st);
+                if(!(more>0)) return AtPrice(offer.Quote(scale,0,AtPrice(pe).st));
                 double basis=BaseOf(w,s,g),lo=.25*basis,hi=1.75*basis;
                 if(Quote(lo)<=lo) return AtPrice(lo);
                 if(Quote(hi)>=hi) return AtPrice(hi);

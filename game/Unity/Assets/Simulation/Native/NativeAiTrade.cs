@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -8,6 +8,37 @@ namespace Ledger.Simulation
     public static partial class NativeAi
     {
         static readonly string[] Counters={"ceil","below","floor","loss","banWeeks","banCool"};
+
+        // AI enqueues orders for a later opening. Host states and building
+        // locations stay fixed for the duration of this schedule.
+        sealed class TradeIndex
+        {
+            internal readonly List<JObject>[] Firms;
+            internal readonly List<int>[] States;
+            internal readonly int[] Owner,Food,Services;
+            internal readonly double[] Expensive;
+            internal TradeIndex(NativeWorld w,GameTables t)
+            {
+                Owner=w.Column<int>(w.State["states"]["nation"]);
+                int count=t["nations"].Count, goods=t["goods"].Count;
+                Firms=new List<JObject>[count]; States=new List<int>[count];
+                for(int n=0;n<count;n++) { Firms[n]=new List<JObject>(); States[n]=new List<int>(); }
+                for(int s=0;s<Owner.Length;s++) if((uint)Owner[s]<(uint)count) States[Owner[s]].Add(s);
+                foreach(JObject b in w.State["buildings"])
+                {
+                    int n=Owner[(int)b["state"]];
+                    if((uint)n<(uint)count) Firms[n].Add(b);
+                }
+                Food=new int[goods]; Services=new int[goods]; Expensive=new double[goods];
+                for(int g=0;g<goods;g++)
+                {
+                    var row=t["goods"][g];
+                    Food[g]=(string)row["category"]=="staple" ? 1 : 0;
+                    Services[g]=MarketOrder.ServiceSlot(t,g) ? 1 : 0;
+                    Expensive[g]=1.3*((double?)row["basePrice"] ?? 1);
+                }
+            }
+        }
 
         static int ReviewCost(NativeWorld w,int n,JObject d)
         {
@@ -42,7 +73,7 @@ namespace Ledger.Simulation
             string id=(string)tables["nations"][n]["id"];
             var p=new JObject { ["watch"]=watch, ["n"]=n, ["week"]=s["week"],
                 ["cancels"]=scratch["aiCancels"] ?? new JArray(), ["overrides"]=new JArray(),
-                ["firms"]=new JArray(), ["override"]=true, ["tariff"]=true, ["truce"]=true };
+                ["override"]=true, ["tariff"]=true, ["truce"]=true };
             if(s["trade"]?["overrides"] is JArray overrides)
                 for(int i=0;i<overrides.Count;i++) if((string)overrides[i]["nation"]==id)
                 {
@@ -51,12 +82,14 @@ namespace Ledger.Simulation
                     ((JArray)p["overrides"]).Add(o);
                 }
             var weights=w.Data["aiTuning"]["weights"][(string)d["arch"]];
-            int Owner(int i)=>(int)Value(w,s["states"]["nation"],i);
+            var index=scratch.Annotation<TradeIndex>();
+            if(index==null) { index=new TradeIndex(w,tables); scratch.AddAnnotation(index); }
+            var input=new TradeDesk.Inputs { Losses=new double[ng], Home=new bool[ng], Expensive=index.Expensive };
+            p.AddAnnotation(input);
             var recipes=scratch.Annotation<Recipes>();
             if(recipes==null) { recipes=new Recipes(tables); scratch.AddAnnotation(recipes); }
-            foreach(JObject b in s["buildings"])
+            foreach(var b in index.Firms[n])
             {
-                if(Owner((int)b["state"])!=n) continue;
                 string type=(string)b["type"];
                 string alias=type switch { "mill"=>"garment","plantation"=>"cottonp","ironworks"=>"steelworks","wagons"=>"wagonyard",_=>type };
                 double profit=(double?)(b["acct"] as JObject)?["profit"] ?? 0;
@@ -76,13 +109,15 @@ namespace Ledger.Simulation
                     var outputs=recipes.ForBuilding(b).Outputs;
                     if(outputs.Length>0 && !outputs[0].IsService) g=outputs[0].Index;
                 }
-                if(g>=0) ((JArray)p["firms"]).Add(new JArray(g,weighted?profit:0,!closed));
+                if(g>=0)
+                {
+                    if(weighted) input.Losses[g]+=-profit*52;
+                    if(!closed) input.Home[g]=true;
+                }
             }
-            using var bytes=new MemoryStream();
-            using var writer=new BinaryWriter(bytes);
             if(watch)
             {
-                var food=Enumerable.Range(0,ng).Select(g=>(string)tables["goods"][g]["category"]=="staple"?1:0).ToArray();
+                var food=index.Food;
                 int staple=(int?)s["households"]?["staple"] ?? -1;
                 if(!food.Contains(1))
                 {
@@ -91,28 +126,30 @@ namespace Ledger.Simulation
                 }
                 if(staple<0) staple=Array.IndexOf(food,1);
                 p["food"]=new JArray(food);
-                p["services"]=new JArray(Enumerable.Range(0,ng).Select(g=>MarketOrder.ServiceSlot(tables,g)?1:0));
+                p["services"]=new JArray(index.Services);
                 p["lag"]=d["lag"];
                 p["staple"]=staple;
                 int cap=tables["states"].IndexOf((string)tables["nations"][n]["capital"] ?? "");
-                if(cap<0 || Owner(cap)!=n) cap=-1;
+                if(cap<0 || index.Owner[cap]!=n) cap=-1;
                 var states=new JArray();
-                for(int i=0;i<ns;i++) if(Owner(i)==n)
+                foreach(int i in index.States[n])
                 {
                     if(cap<0) cap=i;
                     states.Add(new JArray(i,Value(w,a["gw"]["low"],i),Value(w,a["gw"]["ok"],i),
                         staple<0?0:Value(w,markets["hhFill"],i*ng+staple),
                         s["politics"]?["unrest"]==null ? (double?)null : Value(w,s["politics"]["unrest"],i)));
-                    for(int g=0;g<ng;g++)
-                    {
-                        writer.Write((sbyte)Value(w,markets["band"],i*ng+g));
-                        writer.Write(Value(w,markets["price"],i*ng+g));
-                    }
                 }
                 p["capital"]=cap;
                 p["states"]=states;
-                p["cells"]=bytes.ToArray();
-                p["counters"]=new JArray(Counters.Select(k=>new JArray(w.Column<short>(a["tw"][k]).Skip(n*ng).Take(ng))));
+                input.Bands=w.Column(markets["band"]);
+                input.Price=w.Column<double>(markets["price"]);
+                input.Counters=new int[Counters.Length][];
+                for(int k=0;k<Counters.Length;k++)
+                {
+                    var column=w.Column<short>(a["tw"][Counters[k]]);
+                    var dest=input.Counters[k]=new int[ng];
+                    for(int g=0;g<ng;g++) dest[g]=column[n*ng+g];
+                }
             }
             else
             {
@@ -136,10 +173,8 @@ namespace Ledger.Simulation
                 p["band"]=Value(w,a["bandS"],n);
                 if(s["trade"]?["book"]?["year"] is JObject marker)
                 {
-                    var year=w.Column<double>(marker);
-                    for(int i=0;i<year.Length;i++) if(year[i]!=0) { writer.Write(i); writer.Write(year[i]); }
+                    input.Year=w.Column<double>(marker);
                 }
-                p["year"]=bytes.ToArray();
                 var levels=new JArray();
                 for(int g=0;g<ng;g++)
                 {
@@ -159,7 +194,7 @@ namespace Ledger.Simulation
                 {
                     var famine=new bool[nn];
                     if((bool?)s["pop"]?["on"]==true) for(int i=0;i<ns;i++)
-                        if(Value(w,s["pop"]["famState"],i)>0) famine[Owner(i)]=true;
+                        if(Value(w,s["pop"]["famState"],i)>0) famine[index.Owner[i]]=true;
                     p["famine"]=new JArray(famine);
                     p["relations"]=new JArray(Enumerable.Range(0,nn).Select(m=>Value(w,dip["rel"],n*nn+m)));
                     int leader=dip["union"]==null?-1:(int)Value(w,dip["union"],n);
@@ -178,7 +213,7 @@ namespace Ledger.Simulation
                 for(int i=0;i<Counters.Length;i++)
                 {
                     var column=w.Column<short>(a["tw"][Counters[i]]);
-                    for(int g=0;g<ng;g++) column[n*ng+g]=(short)result["counters"][i][g];
+                    for(int g=0;g<ng;g++) column[n*ng+g]=(short)input.Counters[i][g];
                 }
                 foreach(var row in result["states"])
                 {

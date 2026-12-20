@@ -16,6 +16,7 @@ namespace Ledger.Simulation
         {
             var s=w.State;
             if(!(s["ai"] is JObject a)) return;
+            scratch.RemoveAnnotations<TradeIndex>();
             var lead=Setup(w);
             Records(w);
             var flags=w.Column<byte>(a["isAI"]);
@@ -78,6 +79,7 @@ namespace Ledger.Simulation
                 if(Value(w,a["autoBudget"],n)==0) treasury(w,reasons,scratch,n,D(n),"preview");
                 auto(w,reasons,scratch,n,D(n));
             }
+            scratch.RemoveAnnotations<TradeIndex>();
             a["deferred"]=later;
             a["units"]=units;
         }

@@ -8,6 +8,14 @@ namespace Ledger.Simulation
 {
     public sealed class TradeDesk
     {
+        internal sealed class Inputs
+        {
+            internal double[] Losses, Year, Price, Expensive;
+            internal bool[] Home;
+            internal int[][] Counters;
+            internal Array Bands;
+        }
+        readonly Inputs live;
         readonly GameTables tables;
         readonly JObject p;
         readonly int n, goods, nations;
@@ -29,8 +37,10 @@ namespace Ledger.Simulation
             nations = t["nations"].Count;
             overrides = (JArray)p["overrides"];
             cancels = (JArray)p["cancels"];
-            losses = new double[goods];
-            home = new bool[goods];
+            live=p.Annotation<Inputs>();
+            losses=live?.Losses ?? new double[goods];
+            home=live?.Home ?? new bool[goods];
+            if(live==null)
             foreach (var firm in p["firms"])
             {
                 int g = (int)firm[0];
@@ -71,12 +81,11 @@ namespace Ledger.Simulation
         {
             int lag = (int)p["lag"], staple = (int)p["staple"];
             var states = (JArray)p["states"];
-            var counters = p["counters"].ToObject<int[][]>();
+            var counters = live?.Counters ?? p["counters"].ToObject<int[][]>();
             var ceil = counters[0]; var below = counters[1]; var floor = counters[2];
             var loss = counters[3]; var ban = counters[4]; var cool = counters[5];
             bool[] high = new bool[goods], low = new bool[goods], expensive = new bool[goods];
-            using var stream = new MemoryStream((byte[])p["cells"], false);
-            using var reader = new BinaryReader(stream);
+            using var reader = live==null ? new BinaryReader(new MemoryStream((byte[])p["cells"], false)) : null;
             int capital = (int)p["capital"], worst = -1;
             double unrest = double.NegativeInfinity;
             var byState = new Dictionary<int, JToken>();
@@ -92,10 +101,11 @@ namespace Ledger.Simulation
                 if ((double?)row[4] > unrest) { unrest = (double)row[4]; worst = s; }
                 for (int g = 0; g < goods; g++)
                 {
-                    int band = reader.ReadSByte();
+                    int band = live==null ? reader.ReadSByte() : (sbyte)NativeWorld.NumberAt(live.Bands,s*goods+g);
                     high[g] |= band == 1;
                     low[g] |= band == -1;
-                    expensive[g] |= reader.ReadDouble() >= 1.3 * ((double?)tables["goods"][g]["basePrice"] ?? 1);
+                    expensive[g] |= live==null ? reader.ReadDouble() >= 1.3 * ((double?)tables["goods"][g]["basePrice"] ?? 1)
+                        : live.Price[s*goods+g] >= live.Expensive[g];
                 }
             }
             for (int g = 0; g < goods; g++)
@@ -121,7 +131,7 @@ namespace Ledger.Simulation
                     Issue("override", new JObject { ["kind"] = "export_ban", ["good"] = id, ["weeks"] = 26 },
                         "export_ban", Why("good", id, null, ("weeks_at_ceiling", ceil[g]), ("lag", lag)));
             }
-            result["counters"] = JArray.FromObject(counters);
+            if (live==null) result["counters"] = JArray.FromObject(counters);
             result["states"] = new JArray(states.Select(row => new JArray(row[0], row[1], row[2])));
             if (staple < 0) return 1;
             string food = Good(staple);
@@ -148,15 +158,23 @@ namespace Ledger.Simulation
         {
             imports = new double[nations * goods]; exports = new double[nations * goods];
             all = new double[goods]; playerSales = new double[goods]; leaderSales = new double[goods];
-            using var stream = new MemoryStream((byte[])p["year"], false);
-            using var reader = new BinaryReader(stream);
-            while (stream.Position < stream.Length)
+            if (live!=null)
             {
-                int i = reader.ReadInt32(), g = i % goods, seller = (i / goods) % nations, buyer = i / goods / nations;
-                double value = reader.ReadDouble();
+                var values=live.Year;
+                if (values!=null) for (int i=0;i<values.Length;i++) if(values[i]!=0) Record(i,values[i]);
+            }
+            else
+            {
+                using var stream = new MemoryStream((byte[])p["year"], false);
+                using var reader = new BinaryReader(stream);
+                while (stream.Position < stream.Length) Record(reader.ReadInt32(),reader.ReadDouble());
+            }
+            void Record(int i,double value)
+            {
+                int g=i%goods, seller=(i/goods)%nations, buyer=i/goods/nations;
                 if (buyer == n) imports[seller * goods + g] = value;
                 if (seller == n) exports[buyer * goods + g] = value;
-                if (buyer == seller) continue;
+                if (buyer == seller) return;
                 all[g] += value;
                 if (seller == player) playerSales[g] += value;
                 if (seller == hegemon) leaderSales[g] += value;

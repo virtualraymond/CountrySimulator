@@ -126,6 +126,18 @@ namespace Ledger.Simulation
             PriceScan priceScan=null;
             if(x["legs"] is JObject)
                 priceScan=buildingsIndex?.Planning==true ? (buildingsIndex.Prices??=new PriceScan(w)) : new PriceScan(w);
+            var revisionKeys=new Dictionary<Recipe,HashSet<int>>();
+            HashSet<int> Keys(Recipe recipe)
+            {
+                if(revisionKeys.TryGetValue(recipe,out var keys)) return keys;
+                keys=new HashSet<int>();
+                void Add(Recipe.Flow[] flows)
+                {
+                    foreach(var a in flows) keys.Add(a.IsService ? ng+a.Index : a.Index);
+                }
+                Add(recipe.Outputs); Add(recipe.Inputs); Add(recipe.Running);
+                return revisionKeys[recipe]=keys;
+            }
             var placement=new NativeConstruction.Placement(w,cells.States,cells.Offset);
             var cap=new double[cells.Count]; var all=new double[cap.Length]; var moth=new double[cap.Length];
             var live=new int[cap.Length];
@@ -269,7 +281,7 @@ namespace Ledger.Simulation
                             double before=levels*Scale(w,current,levels);
                             scale=(levels+1)*Scale(w,current,levels+1)-before;
                         }
-                        var extra=new Dictionary<int,double>();
+                        Dictionary<int,double> extra=null;
                         bool remaining=fc!=null && x["markets"]["localWanted"] is JObject && x["markets"]["sellOrd"] is JObject;
                         if(!test && x["markets"]?["sellOrd"] is JObject)
                         {
@@ -280,21 +292,23 @@ namespace Ledger.Simulation
                                 if(natCap[j]>0 && !a.IsService && demand.Remaining(s,k) is double left)
                                 {
                                     remaining=true;
-                                    double q=scale*Output(w,s,r,a);
+                                    double q=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a));
                                     if(k==main) sold=q>0?Math.Min(st??1,left/q):0;
                                     continue;
                                 }
                                 if(st.HasValue) { if(k==main) sold=st.Value; continue; }
                                 var orders=demand.NewOrders(s,r,a,book,withOwn,scale);
                                 if(k==main) sold=orders.st;
-                                if(orders.add>0) extra[k]=orders.add;
+                                if(orders.add>0) (extra??=new Dictionary<int,double>())[k]=orders.add;
                             }
                         }
                         double run=Math.Min(1,Math.Max(0,sold));
                         double PriceOf(Recipe.Flow a,bool best=false,bool own=true)
                         {
-                            double price=best?BestItemPrice(w,s,a,priceScan):ItemPrice(w,s,a);
-                            extra.TryGetValue(Key(a),out double add);
+                            double price=best && !a.IsService && priceScan!=null ? priceScan.Price(s,a.Index) :
+                                book?.LocalPrice(s,a) ?? ItemPrice(w,s,a);
+                            double add=0;
+                            extra?.TryGetValue(Key(a),out add);
                             return book?.Quote(r,s,Key(a),own && withOwn,run*scale,add,price)??price;
                         }
                         double impact=0;
@@ -306,26 +320,28 @@ namespace Ledger.Simulation
                             if(b!=null) active+=Open(b)*((double?)b["run"]??1)*((double?)b["inFactor"]??1);
                             double units=active*book.Mult(s,type,levels);
                             double Delta(Recipe.Flow a)=>PriceOf(a)-PriceOf(a,false,false);
-                            foreach(var a in r.Outputs) impact+=units*Output(w,s,r,a)*Delta(a);
-                            foreach(var a in r.Inputs.Concat(r.Running)) impact-=units*a.PerCapacity*Delta(a);
+                            foreach(var a in r.Outputs) impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a);
+                            foreach(var a in r.Inputs) impact-=units*a.PerCapacity*Delta(a);
+                            foreach(var a in r.Running) impact-=units*a.PerCapacity*Delta(a);
                         }
                         double Revenue(bool best)
                         {
                             double sum=0;
-                            foreach(var a in r.Outputs) sum+=scale*Output(w,s,r,a)*PriceOf(a,best);
+                            foreach(var a in r.Outputs) sum+=scale*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*PriceOf(a,best);
                             return sum;
                         }
                         double Balance(bool best)
                         {
                             double margin=Revenue(best);
-                            foreach(var a in r.Inputs.Concat(r.Running)) margin-=scale*a.PerCapacity*PriceOf(a);
-                            foreach(var job in r.Staff) margin-=job.PerCapacity*Wage(w,s,job.Profession);
+                            foreach(var a in r.Inputs) margin-=scale*a.PerCapacity*PriceOf(a);
+                            foreach(var a in r.Running) margin-=scale*a.PerCapacity*PriceOf(a);
+                            foreach(var job in r.Staff) margin-=job.PerCapacity*(book?.Pay(s,job.Profession) ?? Wage(w,s,job.Profession));
                             return margin;
                         }
                         double local=fresh?0:Balance(false),best=ringed && cap[i]>0?0:Balance(true);
                         double start=.7*52*(run*best+impact)*conf, here=52*(run*local+impact)*conf;
                         double exp=ringed?here:start, own=cap[i]>0?here:start;
-                        double rev=run*Revenue(fresh), bal=run*(fresh?best:local);
+                        double rev=detailOnly || target!=null ? run*Revenue(fresh) : 0, bal=run*(fresh?best:local);
                         if(!detailOnly)
                         {
                             bid.Project.Exp=exp; bid.Project.Own=own; bid.Return=Return(exp);
@@ -343,7 +359,7 @@ namespace Ledger.Simulation
                         if(!lines) return detail;
                         JObject Line(Recipe.Flow a,bool produced)
                         {
-                            double qty=scale*run*(produced?Output(w,s,r,a):a.PerCapacity);
+                            double qty=scale*run*(produced?(book?.Produced(s,r,a) ?? Output(w,s,r,a)):a.PerCapacity);
                             return JObject.FromObject(new {item=new {kind=a.IsService?"service":"good",idx=a.Index},
                                 qty,value=qty*PriceOf(a,produced && fresh)});
                         }
@@ -358,7 +374,7 @@ namespace Ledger.Simulation
                     bid.Revision=new Revision { Book=forecast,Update=target=>Value(target,forecast),
                         Detail=report ? ()=>new JObject {["at"]=Value(null,forecast,true,true,true),
                             ["no"]=forecast==null?null:Value(null,forecast,false,false,true),["now"]=Value(null,null,true,true,true)} : null,
-                        Keys=new HashSet<int>(r.Outputs.Concat(r.Inputs).Concat(r.Running).Select(Key)) };
+                        Keys=Keys(r) };
                     bid.Report?.AddAnnotation(bid.Revision);
                     output.Add(bid);
                 }

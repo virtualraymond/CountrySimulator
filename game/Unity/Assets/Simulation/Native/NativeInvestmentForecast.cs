@@ -184,7 +184,28 @@ namespace Ledger.Simulation
             readonly NativeWorld w;
             readonly Recipes recipes;
             readonly int ng;
-            readonly double[] basis,marketPrices;
+            readonly double[] basis,marketPrices,servicePrices,outputModifiers,wages;
+            readonly int professions,hands;
+            readonly GameTables.Table states;
+
+            internal double Produced(int state,Recipe recipe,Recipe.Flow item)
+            {
+                double q=item.PerCapacity;
+                if(!item.IsService) q*=outputModifiers?[state*ng+item.Index] ?? 1;
+                if(recipe.YieldApplies)
+                {
+                    var row=states[state];
+                    q*=(double?)row["farmYield"] ?? (double?)row["fertility"] ?? 1;
+                }
+                return q;
+            }
+
+            internal double LocalPrice(int state,Recipe.Flow item) => item.IsService
+                ? servicePrices?[state*(servicePrices.Length/nations.Length)+item.Index] ?? 1
+                : marketPrices[state*ng+item.Index];
+
+            internal double Pay(int state,int profession) => wages==null ? Wage(w,state,profession)
+                : wages[state*professions+(profession<0?hands:profession)];
 
             public ForecastBook(NativeWorld world, int n, Recipes r, JArray pending=null)
             {
@@ -204,6 +225,12 @@ namespace Ledger.Simulation
                 var shipped=new double[ng]; var m=x["markets"]; var f=x["flows"]; var sv=x["services"] as JObject;
                 basis=Col(w,m["base"]);
                 marketPrices=Col(w,m["pe"]);
+                servicePrices=Col(w,sv?["pe"]);
+                outputModifiers=Col(w,x["mods"]?["output"]);
+                states=t["states"];
+                wages=Col(w,x["labour"]?["wage"]);
+                professions=t.Has("professions") ? t["professions"].Count : 1;
+                hands=t.Has("professions") ? Math.Max(0,t["professions"].IndexOf("hands")) : 0;
                 var use=Col(w,m["recurring"])??Col(w,m["localWanted"]); var industry=Col(w,m["buildingUse"]);
                 var buy=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
                 var made=Col(w,f["made"]); var from=Col(w,f["shippedOut"]); var to=Col(w,f["shippedIn"]);
@@ -278,7 +305,7 @@ namespace Ledger.Simulation
                     LocalQueue.TryGetValue(i,out double prev);
                     LocalQueue[i]=prev+(sell-buy);
                 }
-                foreach(var x in r.Outputs) Flow(Key(x),0,Output(w,s,r,x)*delta);
+                foreach(var x in r.Outputs) Flow(Key(x),0,Produced(s,r,x)*delta);
                 foreach(var x in r.Inputs.Concat(r.Running)) Flow(Key(x),x.PerCapacity*delta,0);
                 queued.Add((s,type,size));
             }
@@ -292,7 +319,7 @@ namespace Ledger.Simulation
                 double ob=0,os=0;
                 if(own)
                 {
-                    foreach(var x in r.Outputs) if(Key(x)==key) os+=Output(w,s,r,x)*run;
+                    foreach(var x in r.Outputs) if(Key(x)==key) os+=Produced(s,r,x)*run;
                     foreach(var x in r.Inputs) if(Key(x)==key) ob+=x.PerCapacity*run;
                     foreach(var x in r.Running) if(Key(x)==key) ob+=x.PerCapacity*run;
                     ob+=extra;
@@ -302,6 +329,41 @@ namespace Ledger.Simulation
                 double b=basis?[s*ng+key]??BaseOf(w,s,key);
                 return Math.Min(1.75*b,Math.Max(.25*b,result));
             }
+            // Each bisection step changes utilization, never the recipe.
+            // Cache each matching quantity separately to retain summation order.
+            internal readonly struct Offer
+            {
+                readonly ForecastBook book;
+                readonly int key;
+                readonly double basisPrice,price,first;
+                readonly Recipe recipe;
+                readonly int state;
+                readonly bool own,fast;
+                internal Offer(ForecastBook book,Recipe r,int s,int g,bool withOwn)
+                {
+                    this.book=book; key=g; recipe=r; state=s; own=withOwn;
+                    int i=s*book.ng+g;
+                    price=book.marketPrices[i];
+                    basisPrice=book.basis?[i] ?? BaseOf(book.w,s,g);
+                    first=0; fast=true;
+                    if(!withOwn) return;
+                    int count=0;
+                    foreach(var a in r.Outputs) if(book.Key(a)==g)
+                    {
+                        first=book.Produced(s,r,a);
+                        if(++count>1) fast=false;
+                    }
+                    foreach(var a in r.Inputs) if(book.Key(a)==g) fast=false;
+                    foreach(var a in r.Running) if(book.Key(a)==g) fast=false;
+                }
+                internal double Quote(double scale,double extra,double share)
+                {
+                    if(!fast) return book.GoodQuote(recipe,state,key,own,scale,extra,share);
+                    double factor=book.Factor(key,own ? extra : 0,own ? first*(share*scale) : 0);
+                    return Math.Min(1.75*basisPrice,Math.Max(.25*basisPrice,price*factor));
+                }
+            }
+
             public double GoodQuote(Recipe r,int s,int g,bool withOwn,double scale,double extra,double share=1) =>
                 Quote(r,s,g,withOwn,share*scale,extra,marketPrices[s*ng+g]);
         }
