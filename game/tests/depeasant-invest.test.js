@@ -65,7 +65,7 @@ test('funding floor: the loan rate alone, no premium for any group, no land cut'
   for (let i = 1; i < cs.length; i++) assert.ok(cs[i - 1].perUnit.ret >= cs[i].perUnit.ret);
 });
 
-test('plan: highest investment priority first, stops when the pool is empty, and records the unfunded queue', () => {
+test('plan: best return first, stops when the pool is empty, and records the unfunded queue', () => {
   // wensolmark: at the 1836 start Ulith (81% peasants) has no project that beats the rate, so its queue is empty; Wensolmark's is not
   const n = AUR.nations.index.get('wensolmark');
   // the pool pays as far as it reaches and only the shortfall is borrowed (Raymond, 18 Dec 2026), so these cases take the banks
@@ -93,6 +93,10 @@ test('plan: highest investment priority first, stops when the pool is empty, and
   const rets = reasons.filter((r) => r.kind === 'invest' && r.act === 'build' && r.actor.id === n)   // switches are free now (17 Dec 2026): no return per pound
     .map((r) => r.because.find((b) => b.factor === 'investment_priority').value);
   for (let i = 1; i < rets.length; i++) assert.ok(rets[i - 1] >= rets[i] - 1e-12, 'funded highest investment priority first');
+  const returns = reasons.filter(r=>r.kind==='invest' && r.act==='build' && r.actor.id===n)
+    .map(r=>r.because.find(b=>b.factor==='expected_return').value);
+  assert.ok(returns.length >= 2);
+  for (let i=1;i<returns.length;i++) assert.ok(returns[i-1]>=returns[i]-1e-12, 'funded best return per pound first');
   // a fat pool clears the queue (or most of it)
   const fat = mkDry();
   fat.w.nations.ownersCash[n] = 1e9;
