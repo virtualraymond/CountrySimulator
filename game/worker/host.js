@@ -24,7 +24,7 @@
 import { PROTOCOL_VERSION, IN, OUT, DETAIL_QUEUE_MAX } from './protocol.js';
 import { loadTables } from '../data/load.js';
 import { offerPacket, splitOffers } from '../core/trade/traders.js';
-import { createSim, runInterimDay, runWeek, COMMAND_HANDLERS, STAGES } from '../core/tick.js';
+import { createSim, runInterimDay, runWeek, runWeekDays, COMMAND_HANDLERS } from '../core/tick.js';
 import { ordersTally } from './orders.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
@@ -82,7 +82,7 @@ export function createHost({
   let ledger = null;
   let speed = 0;          // weeks per second; 0 = paused; Infinity = as fast as possible
   let timer = null;
-  let daily = false, nextDayAt = 0, leads = null;
+  let daily = false;
   let seq = 0;
   let monthMs = 0;        // tick time summed over the current game month
   let lastMonthMs = null; // last finished game month
@@ -109,7 +109,6 @@ export function createHost({
   let generation = 0, workers = [];
   function stop() {
     generation++;
-    leads = null;
     for (const w of workers) { w.abort?.(); w.terminate(); }
     workers = [];
     speed = 0;
@@ -157,10 +156,14 @@ export function createHost({
   /** Answer every queued detail request, in arrival order (between weeks). */
   function drain() {
     if (drainTimer !== null) { cancel(drainTimer); drainTimer = null; }
+    if (work && speed > 0) return;
     while (queue.length) {
       const msg = queue.shift();
       try {
-        const data = answerDetail(env(), msg);
+        const view = work ? { sim: opening(), hist, me, receipts, outcomes, hhBuy, orders } : env();
+        // A player opening the construction or trade desk cannot prime
+        // this week's economic caches before orders and prices change.
+        const data = answerDetail({ ...view, sim: { ...view.sim, world: { ...view.sim.world } } }, msg);
         post({ type: OUT.DETAIL, reqId: msg.reqId, what: msg.what, id: msg.id ?? null, data });
       } catch (e) {
         post({ type: OUT.ERROR, where: 'detail', reqId: msg.reqId, message: String(e && e.message || e), week: sim ? sim.world.week : null });
@@ -168,24 +171,64 @@ export function createHost({
     }
   }
 
-  // Keep player actions and saves on the weekly boundary. During automatic
-  // daily play expose work in progress without publishing half-settled books.
-  const reportingStages = STAGES.map(stage => ({ ...stage, run(ctx) {
-    post({ type: OUT.SETTLING, week: ctx.world.week, stage: stage.id, monthEnd: ctx.date.monthEnd });
-    stage.run(ctx);
-  }}));
+  // Avoid copying the entire world every week. Reconstruct the opening
+  // only for paused inspection or saving, replaying from the last checkpoint.
+  let work = null, anchor = null, journal = [];
+  function opening() {
+    if (work.open) return work.open;
+    const { tables, tablesHash } = sim;
+    const base = anchor ? openEnvelope(anchor, { tables, tablesHash }).sim
+      : createSim({ tables, tablesHash, seed: lastInit.seed ?? '1', startYear: lastInit.startYear,
+        network: lastInit.network === true });
+    for (const row of journal) {
+      base.inbox = structuredClone(row.commands);
+      base.openingCount = row.count;
+      runWeek(base);
+    }
+    base.inbox = structuredClone(work.commands);
+    base.openingCount = work.count;
+    return work.open = base;
+  }
 
-  /** Run one week, post its snapshot. Returns false on error. */
-  function oneWeek(offers = null, started = null) {
-    syncMe();
-    drain();
-    let res;
+  // Each next() does one workday. A whole-week request drains the same
+  // iterator, including a partially completed week.
+  function oneWeek(offers = null, started = null, singleDay = false) {
     const t0 = started ?? now();
+    let res, elapsed;
     try {
-      // Hold references across year-end compaction so a finished state site can still be explained.
-      const publicSites = (sim.world.sites ?? []).filter(s => s.purpose === 'state' && s.owner === me && !s.done && !s.abandoned);
-      res = runWeek(sim, { ledger, handlers, observe: orders.observe, offers,
-        stages: daily && speed > 0 ? reportingStages : STAGES });
+      if (!work) {
+        syncMe();
+        drain();
+        const w = sim.world, sizes = [];
+        const publicSites = (w.sites ?? []).filter(s => s.purpose === 'state' && s.owner === me && !s.done && !s.abandoned);
+        const days = runWeekDays(sim, { ledger, handlers, observe: orders.observe, offers,
+          onDay(day) { sizes[day] = serviceSizes(w); },
+          onStage(stage, monthEnd) {
+            if (daily && speed > 0) post({ type: OUT.SETTLING, week: w.week, stage, monthEnd });
+          } });
+        work = { days, publicSites, sizes, day: w.dayOfWeek ?? 0, elapsed: 0,
+          commands: structuredClone(sim.inbox), count: sim.openingCount ?? sim.inbox.length, late: [] };
+        // Rebuild temporary work buffers without repeating calendar events.
+        for (let i = 0; i < work.day; i++) days.next();
+      }
+      // Inside a stage the economy reads six prepared service increments.
+      // Between calls the public cursor points at the next workday.
+      if (work.day) sim.world.dayOfWeek = 6;
+      let step = work.days.next();
+      if (singleDay && !step.done) {
+        const day = ++work.day;
+        sim.world.dayOfWeek = day;
+        work.elapsed += now() - t0;
+        post({ type: OUT.DAY, week: sim.world.week, dayOfWeek: day, sizes: work.sizes[day] });
+        return true;
+      }
+      while (!step.done) step = work.days.next();
+      res = step.value;
+      const { publicSites, commands, count } = work;
+      sim.inbox.push(...work.late);
+      journal.push({ commands, count });
+      elapsed = work.elapsed;
+      work = null;
       for (const s of publicSites) if (s.done || s.abandoned) {
         outcomes.set(s.type + '/' + s.state, { week: sim.world.week, abandoned: !!s.abandoned, cancelled: !!s.cancelled, stuck: s.stuck });
       }
@@ -194,7 +237,7 @@ export function createHost({
       return false;
     }
     try { hhBuy = summariseHouseholds(sim, res.scratch?.hh); } catch (e) { hhBuy = null; }
-    const msWeek = now() - t0;
+    const msWeek = elapsed + now() - t0;
     monthMs += msWeek;
     const timing = { msWeek };
     if (res.date.monthEnd) {
@@ -221,13 +264,23 @@ export function createHost({
     const routes = snap.trade?.routes;
     if (routes && !Array.isArray(routes)) transfer.push(routes.values.buffer, routes.modes.buffer);
     post(snap, transfer);
+    drain();
     if (autoOn && sim.world.week % AUTOSAVE_WEEKS === 0) autoSave();
     return true;
   }
 
   /** envelopeNow() -> the save envelope of the running game (read-only on the world: P9 R3). */
   function envelopeNow() {
-    return makeEnvelope(sim, { gameVersion: GAME_VERSION, nation: sim.tables.nations.rows[me]?.id ?? null });
+    const opts = { gameVersion: GAME_VERSION, nation: sim.tables.nations.rows[me]?.id ?? null };
+    if (!work) {
+      const env = makeEnvelope(sim, opts);
+      anchor = env;
+      journal = [];
+      return env;
+    }
+    const base = opening();
+    while ((base.world.dayOfWeek ?? 0) < work.day) runInterimDay(base);
+    return makeEnvelope({ ...base, inbox: [...base.inbox, ...work.late] }, opts);
   }
 
   /** Rolling autosave (async write; never stops the game: a failed write is only logged). */
@@ -282,41 +335,28 @@ export function createHost({
     }
   }
 
-  function advanceDay(offers = null, start = null) {
-    const w = sim.world, day = w.dayOfWeek ?? 0;
-    if (day === 6) return oneWeek(offers, start);
-    try { runInterimDay(sim); }
-    catch (err) { fail('day', err); return false; }
+  function serviceSizes(w) {
     const sizes = {};
     for (const [key, service] of Object.entries({ schools: w.schools, health: w.health,
       workplace: w.workplace, socialSecurity: w.socsec, police: w.security?.police, home_affairs: w.security?.home_affairs })) {
       if (service) sizes[key] = service.size[me];
     }
-    post({ type: OUT.DAY, week: w.week, dayOfWeek: w.dayOfWeek, sizes });
-    return true;
+    return sizes;
   }
 
   async function loop() {
     timer = null;
     if (!sim || speed <= 0) return;
     const start = now(), id = generation;
-    if (!leads && sim.world.trade?.network && offerWorker && offerThreads > 1)
-      leads = prepareOffers(id);
-    const settle = !daily || sim.world.dayOfWeek === 6;
     let offers = null;
-    if (settle && leads) {
-      offers = await leads;
+    if (!work && sim.world.trade?.network && offerWorker && offerThreads > 1) {
+      offers = await prepareOffers(id);
       if (generation !== id) return;
-      leads = null;
     }
-    if (daily ? !advanceDay(offers, start) : !oneWeek(offers, offers ? start : null)) return;
-    if (generation !== id) return;
-    // Preserve weeks/sec and yield for controls. Catch up at most six light
-    // days after a heavy close. Never drop a day or queue multiple weeks.
-    const interval = 1000 / speed;
-    if (daily) nextDayAt = Math.max(nextDayAt + interval / 7, now() - 6 * interval / 7);
-    const delay = Math.max(0, (daily ? nextDayAt : start + interval) - now());
-    timer = schedule(loop, delay);
+    if (!oneWeek(offers, start, daily) || generation !== id) return;
+    // A slow day must not force the following six to race to catch up.
+    const interval = 1000 / speed / (daily ? 7 : 1);
+    timer = schedule(loop, Math.max(0, start + interval - now()));
   }
 
   /** warmUp(tables, hash, seed, startYear) -> { weeks, games, ms }: run warmWeeks weeks of a throwaway game from the
@@ -352,6 +392,10 @@ export function createHost({
 
   async function init(msg) {
     stop();
+    work?.days.return();
+    work = null;
+    anchor = msg.envelope ?? null;
+    journal = [];
     queue.length = 0;
     const { seed = '1', startYear, sources, checks = true, nation = null, envelope = null, autosave: auto = true } = msg;
     lastInit = { ...msg, envelope: null };
@@ -375,7 +419,7 @@ export function createHost({
     // the real stages: goods (+ transit), finite, stock owners, overseas; money: fixed (Phase 2) or bank money (Phase 3)
     ledger = checks ? createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS) : null;
     receipts.clear(); outcomes.clear(); weekReceipts = [];
-    // A midweek save can contain player orders waiting for day seven.
+    // Loaded saves can contain both opening orders and next-week orders.
     seq = sim.inbox.reduce((next, cmd) => Number.isSafeInteger(cmd.seq) ? Math.max(next, cmd.seq + 1) : next, 0);
     monthMs = 0; lastMonthMs = null; maxMonthMs = 0;
     hist = createHistory({ dims: sim.world.dims, nServices: listServices(tables).length, nProf: tables.professions?.rows?.length ?? 0, nIG: tables.interest_groups?.rows?.length ?? 0, nRegions: tables.overseas_regions?.rows?.length ?? 0 });
@@ -418,23 +462,22 @@ export function createHost({
           return;
         case IN.COMMAND:
           if (!sim) throw new Error('command before init');
-          sim.inbox.push({ ...msg.cmd, seq: seq++ });
+          (work ? work.late : sim.inbox).push({ ...msg.cmd, seq: seq++ });
           return;
         case IN.RUN: {
           if (!sim) throw new Error('run before init');
           const s = msg.speed === 'max' ? Infinity : Number(msg.speed) || 0;
           stop();
           daily = msg.daily === true;
-          if (daily) nextDayAt = now();
           speed = Math.max(0, s);
           if (speed > 0) timer = schedule(loop, 0);
-          else logTry((l) => l.flush());   // paused: what the log holds goes to disk now
+          else { drain(); logTry((l) => l.flush()); }   // paused: what the log holds goes to disk now
           return;
         }
         case IN.DAY: {
           if (!sim) throw new Error('day before init');
           stop();
-          if (advanceDay()) drain();
+          oneWeek(null, null, true);
           return;
         }
         case IN.STEP: {
