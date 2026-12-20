@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 using Ledger.Simulation;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -17,8 +18,30 @@ namespace Ledger.Player
         static readonly Color Surplus = new Color32(163,200,129,255);
         static readonly Color Deficit = new Color32(247,125,100,255);
         static readonly Color Blue = new Color32(110,200,220,255);
-        static string Amount(double v)=>v>=1e6?$"{v/1e6:0.#}M":v>=1000?$"{v/1000:0.#}k":v.ToString(v<10?"0.##":"0.#");
-        static string Money(double v)=>(v<0?"−£":"£")+(Math.Abs(v)<10?Math.Abs(v).ToString("0.00"):Amount(Math.Abs(v)));
+        // Keep quantities, money, and signed profit distinct as in ui/kit/fmt.js and tradedesk.js.
+        static string Amount(double value)
+        {
+            double a=Math.Abs(value);
+            string body=a.ToString(a<10 && a!=Math.Truncate(a)?"N2":"N0",CultureInfo.InvariantCulture);
+            if(body=="0.00")return value>=.0005?"<0.01":body;
+            return (value<0?"−":"")+body;
+        }
+        static string Money(double value)
+        {
+            double a=Math.Abs(value);
+            string body=a>=1e6?(a/1e6).ToString(a<1e7?"N1":"N0",CultureInfo.InvariantCulture)+"M":
+                a>=1000?(a/1000).ToString(a<10000?"N1":"N0",CultureInfo.InvariantCulture)+"k":
+                a.ToString(a<10?"N2":"N0",CultureInfo.InvariantCulture);
+            return (value<0 && body!="0.00"?"−£":"£")+body;
+        }
+        static string SignedMoney(double value)=>(value<0?"−":"+")+Money(Math.Abs(value));
+        static string Profit(double value)=>(value<0?"▼ ":"▲ ")+Money(Math.Abs(value));
+        static string TariffName(int level)=>level switch
+        {
+            -3=>"Maximum Subventions",-2=>"High Subventions",-1=>"Low Subventions",
+            0=>"No Tariffs or Subventions",1=>"Low Tariffs",2=>"High Tariffs",3=>"Maximum Tariffs",
+            _=>level.ToString(CultureInfo.InvariantCulture)
+        };
         static void Icon(VisualElement row,string id)
         {
             CampaignScreen.GoodsPicture(row,id,24);
@@ -587,7 +610,7 @@ namespace Ledger.Player
                             var links=Row(detail);
                             if(good!=null)ButtonFor(links,Good(good),()=>navigate("good",good),navigate!=null);
                             if(state!=null)ButtonFor(links,State(state),()=>navigate("state",state),navigate!=null);
-                            ButtonFor(links,"Cancel",()=>{
+                            ButtonFor(links,"Cancel order",()=>{
                                 if(canCancel)Submit("override",new JObject{["cancel"]=(int)o["index"]},"Cancel "+action+" · "+scope);
                                 else Text(detail,"Wait for pending orders to settle.");
                             },active&&canCancel);
@@ -598,7 +621,7 @@ namespace Ledger.Player
                 }
                 Text(orderHost,"New trade order",15,true);
                 var form = Row(orderHost);
-                var kind = Choice(form, new[] { "Ban exports", "Guarantee supply", "Embargo a nation", "Close a leg" });
+                var kind = Choice(form, new[] { "Ban export", "Guarantee supply", "Embargo a nation", "Close a leg" });
                 Text(form, "Weeks");
                 var duration = Control(form, new IntegerField { value = weeks });
                 duration.style.width = 76;
@@ -633,7 +656,7 @@ namespace Ledger.Player
                     }
                     var options = mode == 3 ? legs.Select(Leg).ToList() : mode == 2 ?
                         targets.Select(id => Country(id) + " · " + id).ToList() : states.Select(id => State(id) + " · " + id).ToList();
-                    if (mode == 1) options.Insert(0, "All states");
+                    if (mode == 1) options.Insert(0, "whole nation");
                     if (mode == 0 && options.Count>0) options.Insert(0, "— choose a state —");
                     if (options.Count == 0) { Text(fields, "No eligible target for this order."); return; }
                     var targetRow=Row(fields);
@@ -648,7 +671,7 @@ namespace Ledger.Player
                     error.style.color=Deficit;
                     error.style.display=DisplayStyle.None;
                     void Invalid(string text){error.text=text;error.style.display=DisplayStyle.Flex;}
-                    ButtonFor(fields, "Submit order", () =>
+                    ButtonFor(fields, "Place order", () =>
                     {
                         int length = duration.value;
                         if(length<1||length>weeks){Invalid($"Choose 1–{weeks} weeks.");return;}
@@ -721,18 +744,22 @@ namespace Ledger.Player
             {
                 string kind=(string)action["kind"],label=(string)action["label"]??"Build railway";
                 var args=action["args"];
+                bool tariffOrder=kind=="setTariffLevel";
+                if(tariffOrder)label=((string)args["dir"]=="import"?"Import: ":"Export: ")+TariffName((int)args["level"]);
                 string key=kind+"|"+args?.ToString(Newtonsoft.Json.Formatting.None);
                 string warning=(string)action["catchText"];
+                bool opensRoute=action["weekly"]?.Type is JTokenType.Float or JTokenType.Integer;
+                if(tariffOrder)warning=(opensRoute?"":"Not enough alone. ")+"Locked 13 weeks after the first week";
                 double lost=(double?)action["lost"]??0;
-                if(lost>.005)warning+="  Current tariff income falls by "+Money(lost)+"/wk.";
+                if(lost>.005)warning="Tariff income "+SignedMoney(-lost)+"/wk on routes running now. "+warning;
                 if((double?)action["after"] is double next)
                 {
                     string tariff=(double?)action["beforeDuty"] is double duty
-                        ?$"Your tariff {Money(duty)} to {Money((double)action["afterDuty"])}   ·   ":"";
-                    Text(parent,$"{tariff}Profit {Money((double)action["profit"])} to {Money(next)} per unit",12);
+                        ?$"Your tariff {Money(duty)} → {Money((double)action["afterDuty"])} a unit · ":"";
+                    Text(parent,$"{tariff}Profit {SignedMoney((double)action["profit"])} → {SignedMoney(next)} a unit",12);
                 }
                 if(showWeekly && (double?)action["weekly"] is double weekly)
-                    Text(parent,((bool)action["upTo"]?"Up to ":"")+Money(weekly)+" profit per week",12);
+                    Text(parent,((bool)action["upTo"]?"Up to ":"")+SignedMoney(weekly)+"/wk",12);
                 if((double?)action["impact"] is double impact)Text(parent,Money(impact)+" profit change per week",12);
                 if(!string.IsNullOrEmpty(warning))Text(parent,warning,12).style.color=Gold;
                 if(kind=="note")return;
@@ -782,6 +809,9 @@ namespace Ledger.Player
                     }
                     catch(Exception error){sent.Remove(key);status.style.display=DisplayStyle.Flex;status.text="Order failed. "+error.Message;}
                 },kind=="diplomacy"?open!=null:kind=="review"||active&&!sent.Contains(key));
+                if(tariffOrder)button.tooltip=opensRoute
+                    ?$"The mildest {args["dir"]} tariff cut on {Good(keys[index])} that opens this route. Applies next week."
+                    :"Even with no tariff of yours, their duty or freight still prevents this route from opening.";
             }
 
             void Savings()
@@ -832,12 +862,20 @@ namespace Ledger.Player
                     var line=Row(moves);
                     CampaignScreen.MarketSurface(line);
                     Icon(line,keys[i]);
-                    var title=Column(line,Good(keys[i])+"   ·   "+action["label"],259,true);
+                    string good=Good(keys[i]);
+                    var args=action["args"];
+                    bool tariff=(string)action["kind"]=="setTariffLevel";
+                    string caption=tariff?$"Cut your {args["dir"]} tariff on {good} to {TariffName((int)args["level"])}":good+"   ·   "+action["label"];
+                    var title=Column(line,caption,259,true);
                     title.tooltip=title.text;
                     title.style.whiteSpace=WhiteSpace.Normal;
-                    Column(line,((bool)action["upTo"]?"up to ":"")+Money((double)action["weekly"])+"/wk",122).style.color=Surplus;
+                    bool upTo=(bool)action["upTo"];
+                    var gain=Column(line,(upTo?"up to ":"")+SignedMoney((double)action["weekly"])+"/wk",122);
+                    gain.style.color=Surplus;
+                    gain.tooltip=upTo?"Weekly profit if the route carries the whole shortage or surplus.":"Weekly profit to your traders.";
                     title.RegisterCallback<ClickEvent>(_=>navigate?.Invoke("good",keys[i]));
-                    Text(moves,$"{move["from"]}  –  {move["to"]}",12,true);
+                    string route=$"{move["from"]} → {move["to"]}";
+                    Text(moves,tariff?good+" "+((string)args["dir"]=="import"?"from "+move["from"]:"to "+move["to"]):route,12,true).tooltip=route;
                     ActionFor(moves,action,i,false);
                 }
             }
@@ -1006,7 +1044,7 @@ namespace Ledger.Player
                                 double margin=(double)q["parts"]["margin"], profit=(double)q["pay"]+margin;
                                 Column(line,Money((double)q["buyer"]),76);
                                 Column(line,Money((double)q["landed"]-margin),76);
-                                Column(line,Money(profit),76).style.color=profit<0?Deficit:Surplus;
+                                Column(line,Profit(profit),76).style.color=profit<0?Deficit:Surplus;
                                 QuoteReport(report,q,index);
                             }
                             CampaignScreen.Decorate(details);
@@ -1014,9 +1052,13 @@ namespace Ledger.Player
                         var toggle=ButtonFor(band,Good(id)+"  ›",Expand);
                         WrapName(toggle,143);
                         toggle.tooltip=Good(id);
-                        Column(band,((bool)item["short"]?"! ":"")+Amount((double)item["qty"]),68).tooltip=(bool)item["short"]?"Rationed":"Units per week";
+                        bool rationed=imp && (bool)item["short"];
+                        if(rationed)CampaignScreen.Art(band,"ui-ic-warning",13,13);
+                        Column(band,Amount((double)item["qty"]),rationed?55:68).tooltip=rationed?"Rationed":"Units per week";
                         double gain=best==null?0:(double)best["pay"]+(double)best["parts"]["margin"];
-                        Column(band,best==null?"—":Money(gain),70).style.color=gain<0?Deficit:Surplus;
+                        var profitCell=Column(band,best==null?"—":Profit(gain),70);
+                        profitCell.style.color=best==null?Cream:gain<0?Deficit:Surplus;
+                        if(best!=null)profitCell.tooltip=$"Profit per unit after costs. Traders open a new route at {Money((double)best["parts"]["margin"])} profit (3%) or more.";
                         var state=Column(band,(string)best?["status"]??"Not traded",98);
                         state.style.color=Gold;
                         state.tooltip=StatusTip(state.text);
@@ -1175,7 +1217,7 @@ namespace Ledger.Player
                         {
                             int step=k;
                             double rate=(double)data["bands"][dir][step+3];
-                            string name=new[]{"Maximum subventions","High subventions","Low subventions","No tariffs or subventions","Low tariffs","High tariffs","Maximum tariffs"}[step+3];
+                            string name=TariffName(step);
                             var button=ButtonFor(control,step.ToString("+0;-0;×"),()=>{
                                 try
                                 {
@@ -1183,7 +1225,7 @@ namespace Ledger.Player
                                     issue(new JObject { ["kind"]="setTariffLevel", ["nation"]=nation, ["args"]=args });
                                     level["pending"]=step;
                                     status.style.display=DisplayStyle.Flex;
-                                    status.text=$"Queued {Good(id)} · {dir} level {step:+0;-0;0}.";
+                                    status.text=$"Queued {Good(id)} · {dir} · {name}.";
                                     Draw();
                                 }
                                 catch(Exception error){status.style.display=DisplayStyle.Flex;status.text="Order failed. "+error.Message;}
