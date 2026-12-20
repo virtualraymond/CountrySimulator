@@ -18,18 +18,30 @@ namespace Ledger.RealEarth.Editor
             var c=earth.Camera;
             c.ReducedMotion=true;
             c.World();
+            bool wheel=Environment.GetEnvironmentVariable("LEDGER_WHEEL")=="1";
+            var pointer=new Point(rt.width*.5,rt.height*.5);
+            if(wheel)
+            {
+                earth.Select(earth.Geography.Towns.IndexOf("Indianapolis"));
+                c.Focus(new Point(-87,-41),Math.Pow(2,2.5),0);
+            }
             c.ReducedMotion=false;
             try
             {
-                for(int i=0;i<720;i++)
+                for(int i=0;i<(wheel?300:720);i++)
                 {
-                    switch(i)
+                    if(wheel)
+                    {
+                        if(i%60==30)c.Wheel(pointer,(i/60)%2==0?1:-1);
+                    }
+                    else switch(i)
                     {
                         case 48:c.Focus(new Point(-92,-44),4,1.8);break;
+                        case 145:earth.Select(earth.Geography.Towns.IndexOf("Indianapolis"));break;
                         case 186:c.Focus(new Point(-86,-43.7),14,1.3);break;
                         case 276:c.Focus(earth.Geography.Centers[earth.Geography.Towns.IndexOf("Indianapolis")],1470,2.1);break;
                         case 445:c.Focus(new Point(earth.Street.X,earth.Street.Y-.003),8500,1.35);break;
-                        case 574:c.Focus(new Point(0,EarthCamera.AtlasSouth),1,2);break;
+                        case 574:earth.Select(-1);c.Focus(new Point(0,EarthCamera.AtlasSouth),1,2);break;
                     }
                     c.Advance(1.0/60);
                     earth.Draw();
@@ -97,6 +109,8 @@ namespace Ledger.RealEarth.Editor
                 Shot("unity-regional");
                 earth.Camera.Focus(new Point(-86,-43.7),14,0);
                 Shot("unity-lakes");
+                earth.Camera.Focus(new Point(-87.1,-41.7),70,0);
+                Shot("unity-shore");
                 earth.Camera.Focus(new Point(8.4,-46.2),44,0);
                 Shot("unity-alps");
                 earth.Camera.Focus(new Point(179.9,-52),12,0);
@@ -113,7 +127,8 @@ namespace Ledger.RealEarth.Editor
                 if(!earth.StreetLoaded)throw new InvalidDataException("Indianapolis did not load");
                 ProjectionCheck.Run();
                 if(Environment.GetEnvironmentVariable("LEDGER_CAPTURE")=="1")
-                    Capture(earth,cam,rt,Path.Combine(destination,"capture"));
+                    Capture(earth,cam,rt,Path.Combine(destination,
+                        Environment.GetEnvironmentVariable("LEDGER_WHEEL")=="1"?"wheel":"capture"));
             }
             finally
             {

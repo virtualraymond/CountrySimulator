@@ -45,8 +45,28 @@ namespace Ledger.RealEarth
         public double Scale => Min(Width / 366, Height / 203) * Zoom;
         public double Pitch { get; private set; }
         public double Distance => focal / Scale;
+        internal Action<Point?> PointerMoved { get; set; }
         public bool ReducedMotion { get; set; }
-        public bool Moving => flight || octave != goal;
+        bool physical;
+        double phase;
+        public double TerrainMix => Ease(phase);
+        internal Action<double> SurfaceChanged { get; set; }
+        public bool Moving => flight || octave != goal || phase!=(physical?1:0);
+
+        // The wheel moves the view by one eighth of an octave around the
+        // transition. The style itself finishes on a clock even after input
+        // stops. The small dead band prevents flicker under a resting finger.
+        void Surface(double seconds,bool jump)
+        {
+            if(octave>=2.575)physical=true;
+            else if(octave<=2.55)physical=false;
+            double next=physical?1:0;
+            if(!jump && !ReducedMotion)
+                next=Limit(phase+Max(0,seconds)*(physical?7.5:-15),0,1);
+            if(next==phase)return;
+            phase=next;
+            SurfaceChanged?.Invoke(TerrainMix);
+        }
         public static double Wrap(double x) => x - 360 * Floor((x + 180) / 360);
         static double Limit(double x, double a, double b) => Max(a, Min(x, b));
         static double Ease(double t) => t * t * (3 - 2 * t);
@@ -78,7 +98,17 @@ namespace Ledger.RealEarth
         {
             weight = AtlasWeight * (1 - Ease(Limit((octave - 3)/3, 0, 1)));
             int i = Min((int)octave, Angles.Length - 2);
-            Pitch = Angles[i] + (Angles[i + 1] - Angles[i]) * Ease(Min(1, octave - i));
+            // Preserve pitch velocity across octave boundaries. A separate
+            // ease at every stop made the camera hesitate on long zooms.
+            double Slope(int j)
+            {
+                if(j<=0 || j>=Angles.Length-1)return 0;
+                double a=Angles[j]-Angles[j-1],b=Angles[j+1]-Angles[j];
+                return a*b<=0 ? 0 : 2*a*b/(a+b);
+            }
+            double t=Min(1,octave-i);
+            Pitch=Angles[i]+(Angles[i+1]-Angles[i])*Ease(t)
+                +t*(1-t)*((1-t)*Slope(i)-t*Slope(i+1));
             sin = Sin(Pitch * PI / 180);
             cos = Cos(Pitch * PI / 180);
         }
@@ -141,7 +171,10 @@ namespace Ledger.RealEarth
         {
             if (flight) Stop();
             SetAnchor(p);
-            goal = Limit(goal + Limit(notches * .25, -1, 1), 0, 14);
+            // Map wheel travel through a reversible finer band near 6x.
+            double travel=goal+Limit(goal-2.25,0,.5);
+            travel+=Limit(notches*.25,-1,1);
+            goal=Limit(travel-Limit((travel-2.25)*.5,0,.5),0,14);
             if (speed * (goal - octave) <= 0) speed = 0;
             if (ReducedMotion) Advance(0);
         }
@@ -155,6 +188,7 @@ namespace Ledger.RealEarth
             octave = goal = Limit(octave + Log(pinchRatio, 2), 0, 14);
             UpdatePitch();
             Pin();
+            Surface(0,false);
         }
 
         public void Focus(Point destination, double zoom, double seconds)
@@ -178,6 +212,7 @@ namespace Ledger.RealEarth
         public void Advance(double seconds)
         {
             if (!Moving) return;
+            if(!flight && octave==goal){ Surface(seconds,false); return; }
             double dt = Limit(seconds, 0, .033);
             if (flight)
             {
@@ -195,6 +230,7 @@ namespace Ledger.RealEarth
                 if (t >= 1) { flight = false; octave = goal; X = origin.X + dx; South = origin.Y + dy; }
                 UpdatePitch();
                 Constrain();
+                Surface(seconds,seconds==0 && !flight);
                 return;
             }
 
@@ -212,6 +248,7 @@ namespace Ledger.RealEarth
             else octave += step;
             UpdatePitch();
             Pin();
+            Surface(seconds,false);
         }
     }
 }
