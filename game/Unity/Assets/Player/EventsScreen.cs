@@ -24,22 +24,60 @@ namespace Ledger.Player
             return label;
         }
 
-        static void Button(VisualElement parent, string title, Action onClick)
+        static Button Button(VisualElement parent, string title, Action onClick)
         {
             var button = new Button(onClick) { text = title };
-            button.style.color = Ink;
-            button.style.backgroundColor = (Color)new Color32(235, 230, 215, 255);
+            CampaignScreen.Enamel(button);
             button.style.fontSize = 16;
             button.style.whiteSpace = WhiteSpace.Normal;
             button.style.minHeight = 34;
-            button.style.marginTop = 8;
+            button.style.marginTop = 5;
             parent.Add(button);
+            return button;
+        }
+
+        static VisualElement Heading(VisualElement parent, string title, string icon)
+        {
+            var band = new VisualElement();
+            band.style.flexDirection = FlexDirection.Row;
+            band.style.alignItems = Align.Center;
+            band.style.backgroundImage = CampaignScreen.Lacquer();
+            band.style.paddingLeft = band.style.paddingRight = 8;
+            band.style.marginLeft = band.style.marginRight = -11;
+            band.style.marginBottom = 6;
+            band.style.minHeight = 43;
+            band.style.borderBottomWidth = 1;
+            band.style.borderBottomColor = (Color)new Color32(155, 125, 78, 255);
+            parent.Add(band);
+            CampaignScreen.Art(band, icon, 26, 26).style.marginRight = 8;
+            var label = Text(band, title, 19);
+            label.style.flexGrow = label.style.flexShrink = 1;
+            label.style.minWidth = 0;
+            label.style.unityFontStyleAndWeight = FontStyle.Bold;
+            label.style.textShadow = new TextShadow { offset = new Vector2(0, 1), blurRadius = 2, color = Color.black };
+            return band;
+        }
+
+        static void Choice(VisualElement parent, string title, Action select)
+        {
+            var button = Button(parent, title, select);
+            button.style.unityTextAlign = TextAnchor.MiddleLeft;
+            button.style.paddingLeft = 14;
+            button.style.paddingRight = 42;
+            button.style.minHeight = 40;
+            var seal = CampaignScreen.Art(button, "ui-ic-check", 20, 20);
+            seal.style.position = Position.Absolute;
+            seal.style.right = 10;
+            seal.style.top = 9;
         }
 
         static VisualElement Panel(VisualElement root)
         {
             var panel = new VisualElement();
-            panel.style.backgroundColor = Ink;
+            panel.style.backgroundColor = (Color)new Color32(37, 36, 32, 245);
+            panel.style.flexShrink = 0;
+            panel.style.overflow = Overflow.Hidden;
+            CampaignScreen.Edge(panel, new Color32(105, 89, 65, 255), 1, 3);
             panel.style.paddingLeft = 12;
             panel.style.paddingRight = 12;
             panel.style.paddingBottom = 14;
@@ -68,9 +106,25 @@ namespace Ledger.Player
 
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
         {
-            var header = Panel(root);
-            Button(header, "Back", back);
-            Text(header, "Decisions and events", 28, true);
+            var page = new VisualElement();
+            page.style.width = Length.Percent(100);
+            page.style.maxWidth = 940;
+            page.style.alignSelf = Align.Center;
+            page.style.flexShrink = 0;
+            root.Add(page);
+            var header = Panel(page);
+            header.style.backgroundColor = Ink;
+            var band = Heading(header, "Decisions and events", "ui-ic-cards");
+            var backButton = Button(band, "Back", back);
+            backButton.style.width = 84;
+            backButton.style.marginTop = 0;
+            var scene = CampaignScreen.Art(header, "bn-parliament", 640, 124);
+            scene.scaleMode = ScaleMode.ScaleAndCrop;
+            scene.style.height = 124;
+            scene.style.width = Length.Percent(100);
+            scene.style.opacity = .78f;
+            scene.style.marginBottom = 8;
+            CampaignScreen.Edge(scene, new Color32(133, 108, 70, 255));
             if (!string.IsNullOrEmpty((string)view["result"])) Text(header, (string)view["result"]);
             if (!(view["events"] is JObject events))
             {
@@ -79,7 +133,15 @@ namespace Ledger.Player
             }
             string nation = (string)view["nation"];
             if ((int)events["pending"] == 0 && !(bool)events["crisis"])
-                Text(header, "No decisions need your attention.");
+            {
+                var quiet = new VisualElement();
+                quiet.style.flexDirection = FlexDirection.Row;
+                quiet.style.alignItems = Align.Center;
+                quiet.style.justifyContent = Justify.Center;
+                header.Add(quiet);
+                CampaignScreen.Art(quiet, "ui-ic-check", 22, 22).style.marginRight = 7;
+                Text(quiet, "No decisions need your attention.", 17);
+            }
             else Text(header, "Orders are applied when the week settles. Event deadlines continue while the game is running.");
             if ((bool)events["pause"]) Text(header, "Technology learned · " + events["tech"], 18, true);
 
@@ -92,14 +154,14 @@ namespace Ledger.Player
             if ((bool)events["crisisQueued"]) Text(header, "A response to the bank panic is queued.");
             if ((bool)events["crisis"])
             {
-                var panic = Panel(root);
-                Text(panic, "Panic in your banks", 22, true);
+                var panic = Panel(page);
+                Heading(panic, "Panic in your banks", "ui-ic-bank");
                 Text(panic, "Choose one response for this panic. Estimates use current reserves and deposits.");
                 foreach (var option in events["options"])
                 {
                     string id = (string)option["id"], caption = (string)option["title"];
                     if ((string)option["lock"] is string reason) Text(panic, caption + " · " + reason, 17, true);
-                    else Button(panic, caption, () => Send(panic, caption, "crisisCard", new { card = id }));
+                    else Choice(panic, caption, () => Send(panic, caption, "crisisCard", new { card = id }));
                     foreach (var line in option["lines"])
                     {
                         double value = (double)line["value"];
@@ -112,8 +174,8 @@ namespace Ledger.Player
             }
             foreach (var card in events["cards"])
             {
-                var box = Panel(root);
-                Text(box, (string)card["title"], 22, true);
+                var box = Panel(page);
+                Heading(box, (string)card["title"], (bool)card["enactment"] ? "ui-ic-scales" : "ui-ic-cards");
                 if ((int?)card["remaining"] is int remaining)
                     Text(box, remaining == 0 ? "Due at the next settlement" :
                         remaining == 1 ? "1 week to choose" : remaining + " weeks to choose", 17, true);
@@ -137,7 +199,7 @@ namespace Ledger.Player
                     if (!(bool)reply["open"])
                         Text(replies, caption + ((bool)card["enactment"] ? " · Treasury cannot cover this choice." : " · Unavailable."), 16, true);
                     else
-                        Button(replies, caption + ((bool)reply["default"] ? "   ·   Default" : ""),
+                        Choice(replies, caption + ((bool)reply["default"] ? "   ·   Default" : ""),
                             () => Send(replies, caption, "event_choose", new { card = id, choice }));
                     if ((string)reply["text"] is string effects && effects.Length > 0 && effects != caption)
                         Text(replies, effects, 15);
@@ -147,15 +209,20 @@ namespace Ledger.Player
             }
             if (events["notices"] is JArray notices && notices.Count > 0)
             {
-                var history = Panel(root);
-                Text(history, "Recent outcomes", 20, true);
+                var history = Panel(page);
+                Heading(history, "Recent outcomes", "ui-ic-scroll");
                 foreach (var record in notices)
                 {
                     string result = (string)record["act"] switch { "default" => "Time expired", "auto" => "Automatic", _ => "Chosen" };
                     Text(history, $"Week {record["week"]} · {record["event"]} · {result} · {record["choice"]}");
                 }
             }
-            Button(root, "Back", back);
+            if (page.childCount > 1)
+            {
+                var bottom = Button(page, "Back", back);
+                bottom.style.width = 108;
+                bottom.style.alignSelf = Align.FlexEnd;
+            }
         }
     }
 }
