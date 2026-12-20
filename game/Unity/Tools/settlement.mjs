@@ -171,7 +171,7 @@ async function handle(msg) {
     if (!activeWeek || activeWeek.failed || msg.week !== sim.world.week) throw Error('Unexpected settlement');
     const pending = activeWeek;
     activeWeek = {failed:true};
-    const iterator = pending.iterator ?? settle(pending,msg.runs,msg.stages,msg.production,msg.offers);
+    const iterator = pending.iterator ?? settle(pending,msg.runs,msg.stages,msg.production,msg.offers,msg.order);
     if (pending.phase !== msg.phase) throw Error('Settlement phase mismatch');
     const part = iterator.next(msg.phase==='decisions'?JSON.parse(msg.result):msg.result);
     if (!part.done) {
@@ -197,7 +197,14 @@ async function handle(msg) {
   return describe(msg.panel);
 }
 
+const timing=process.env.LEDGER_EXCHANGE_TIMING==='1';
 for await (const line of createInterface({input:process.stdin, crlfDelay:Infinity})) {
-  try { process.stdout.write(JSON.stringify(await handle(JSON.parse(line))) + '\n'); }
+  try {
+    const msg=JSON.parse(line);
+    const start=timing?performance.now():0;
+    const reply=await handle(msg);
+    if(timing) reply._workerMs=performance.now()-start;
+    process.stdout.write(JSON.stringify(reply)+'\n');
+  }
   catch (e) { process.stdout.write(JSON.stringify({error:e.message}) + '\n'); }
 }

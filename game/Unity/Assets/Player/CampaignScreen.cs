@@ -91,16 +91,21 @@ namespace Ledger.Player
                     var selected = new CampaignSetup(directory,entry);
                     var save = SaveEnvelope.NewGame(directory,selected,"usa","1","standard",true);
                     var storage = new SaveSlots(Path.Combine(temp,"LedgerBenchmark"));
-                    using var run = new CampaignSession(directory,temp,storage,selected,save,true);
+                    using var run = new CampaignSession(directory,temp,storage,selected,save,true,true);
                     Debug.Log("Ledger benchmark Earth 1836 usa network=true seed=1, settlement only");
                     var watch = new System.Diagnostics.Stopwatch();
                     for (int w=0;w<weeks;w++)
                     {
                         if (run.Ended) throw new InvalidOperationException("Campaign ended before requested week");
+                        long ticks=run.ExchangeTicks, bytes=run.ExchangeBytes;
+                        double worker=run.WorkerMs;
                         watch.Restart();
                         run.Clock.FinishCurrentWeek();
                         watch.Stop();
                         if (run.Clock.Next.Week != w+1) throw new InvalidDataException("Benchmark clock mismatch");
+                        double exchange=(run.ExchangeTicks-ticks)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                        double js=run.WorkerMs-worker;
+                        Debug.Log(FormattableString.Invariant($"Ledger timing week={w+1} nativeMs={watch.Elapsed.TotalMilliseconds-exchange:F3} workerMs={js:F3} exchangeMs={exchange-js:F3} payloadBytes={run.ExchangeBytes-bytes}"));
                         Debug.Log(FormattableString.Invariant($"Ledger benchmark week={w+1} monthEnd={new GameDate(w).MonthEnd} elapsedMs={watch.Elapsed.TotalMilliseconds:F3}"));
                     }
                 });

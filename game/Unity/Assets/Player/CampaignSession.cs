@@ -27,7 +27,7 @@ namespace Ledger.Player
         public string Warning { get; private set; }
         bool disposed;
 
-        public CampaignSession(string content, string temporary, SaveSlots storage, CampaignSetup setup, SaveEnvelope save, bool fresh)
+        public CampaignSession(string content, string temporary, SaveSlots storage, CampaignSetup setup, SaveEnvelope save, bool fresh, bool measure = false)
         {
             slots = storage;
             map = setup.Map;
@@ -42,6 +42,8 @@ namespace Ledger.Player
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
                 StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false)
             };
+            timing = measure;
+            if (timing) start.EnvironmentVariables["LEDGER_EXCHANGE_TIMING"] = "1";
             worker = new Process { StartInfo = start };
             string error = "";
             worker.ErrorDataReceived += (_, line) => { if (line.Data != null && error.Length < 1500) error += line.Data + "\n"; };
@@ -65,9 +67,17 @@ namespace Ledger.Player
             }
         }
 
+        // Benchmark only. Request time includes waiting for the worker.
+        // Worker time excludes JSON encoding and pipe transfers on both sides.
+        public long ExchangeTicks { get; private set; }
+        public double WorkerMs { get; private set; }
+        public long ExchangeBytes { get; private set; }
+        readonly bool timing;
+
         JObject Send(object request)
         {
             if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
+            long stamp = timing ? Stopwatch.GetTimestamp() : 0;
             string msg = JsonConvert.SerializeObject(request, new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeNonAscii });
             worker.StandardInput.WriteLine(msg);
             worker.StandardInput.Flush();
@@ -75,6 +85,13 @@ namespace Ledger.Player
             if (line == null) throw new IOException("The simulation process exited.");
             var response = JObject.Parse(line);
             if (response["error"] != null) throw new InvalidDataException((string)response["error"]);
+            if (timing)
+            {
+                ExchangeTicks += Stopwatch.GetTimestamp() - stamp;
+                WorkerMs += (double?)response["_workerMs"] ?? 0;
+                response.Remove("_workerMs");
+                ExchangeBytes += Encoding.UTF8.GetByteCount(msg) + Encoding.UTF8.GetByteCount(line);
+            }
             return response;
         }
 

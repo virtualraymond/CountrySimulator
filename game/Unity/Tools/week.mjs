@@ -1,5 +1,6 @@
 // The player owns the schedule and production plan. Keep the outstanding
 // weekly context private until all stages and the books have closed.
+import { clearMarkets } from './views/clearing.mjs';
 import { staffingInputs, applyStaffing } from './views/staffing.mjs';
 import { encodeDecisions, decodeDecisions } from './views/decisions.mjs';
 import { separationInputs, applySeparation } from './views/separation.mjs';
@@ -132,11 +133,11 @@ export function installProduction(ctx,text) {
 
 // A suspended settlement has a single owner. A command, save or inspection
 // cannot interleave between production and the final accounting checks.
-export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers) {
+export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers,order) {
   if (relay) ctx.scratch.offers=[readOffers(offers)];
   const {world,tables,date,scratch}=ctx;
   const expected=STAGES.slice(1).filter(s=>s.cadence!=='monthly'||date.monthEnd);
-  if (stages[0]!=='labour'||stages[1]!=='freight'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
+  if (stages[0]!=='labour'||stages[1]!=='freight'||stages[2]!=='clearing'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
     throw Error('Unity and browser stage schedules differ');
   installProduction(ctx,production);
   beginWeek(ctx);
@@ -165,7 +166,8 @@ export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers
   } finally {
     pinPorts(world,tables,false);
   }
-  for (let i=2;i<stages.length;i++) expected[i].run(ctx);
+  yield* clearMarkets(ctx,order);
+  for (let i=3;i<stages.length;i++) expected[i].run(ctx);
   const breaks=ledger.end(world,tables);
   if (breaks.length) throw new LedgerError(breaks);
   delete world.dayOfWeek;

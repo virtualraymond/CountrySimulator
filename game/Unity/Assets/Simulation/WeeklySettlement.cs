@@ -6,6 +6,9 @@ namespace Ledger.Simulation
 {
     public static class WeeklySettlement
     {
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,int[]> Orders =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,int[]>();
+
         // Stage order matches core/tick. Staggered AI still runs every week.
         public static string[] Stages(int week) => new GameDate(week).MonthEnd
             ? new[] { "labour","freight","clearing","households","finance","investment","population","politics","ai" }
@@ -83,7 +86,8 @@ namespace Ledger.Simulation
             var production = Production((string)opened["production"],tables);
             var runs = Plan((string)opened["buildings"]);
             var offers = opened["relay"] is JObject relay ? RelayOffers.Run(OfferPacket.Build(relay,tables)) : null;
-            var result = send(new { action = "settle", week, runs, production, offers, stages = Stages(week) });
+            var result = send(new { action = "settle", week, runs, production, offers,
+                order = Orders.GetValue(tables, MarketOrder.ClearingOrder), stages = Stages(week) });
             JObject Packet(string stage)
             {
                 if ((string)result["phase"] != stage) throw new InvalidDataException("Expected settlement phase " + stage);
@@ -121,6 +125,16 @@ namespace Ledger.Simulation
             Resume("cash",TradeCash.Allocate(Packet("cash"),tables));
             Resume("routeOrders",RouteOrders.Apply(Packet("routeOrders")));
             if (new GameDate(week).MonthEnd) Resume("floors",FreightFloors.Compute(Packet("floors"),tables));
+            Resume("spoil",StockSpoilage.Run(Packet("spoil"),tables));
+            Resume("traderSpoil",TraderSettlement.Spoil(Packet("traderSpoil"),tables));
+            Resume("dispatch",Dispatch.Run(Packet("dispatch"),tables));
+            var closing = Packet("traderSettlement");
+            var balances = TraderSettlement.Settle((JObject)closing["trade"],tables);
+            var overdrawn = new JArray();
+            if (closing["treasury"] is JArray treasury)
+                for (int n = 0; n < treasury.Count; n++)
+                    if ((double)treasury[n] < 0) overdrawn.Add(n);
+            Resume("traderSettlement",new { balances, overdrawn });
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             return result;
         }
