@@ -17,6 +17,7 @@ import { bookSpend } from '../fiscal/budget.js';
 import { LINE } from '../fiscal/consts.js';
 import { at, listServices } from '../state.js';
 import { spoilRates } from '../market/stocks.js';
+import { taperOf } from '../market/curve.js';
 import { shelfPrice, coverOf, etaOf, OUTPUT_WINDOW } from '../market/clearing.js';   // (import cycle: read at call time only)
 import { CLS as BUY_CLS } from '../market/rationing.js';
 import { recipeOf, yieldOf, compileRecipes } from '../production.js';   // (import cycle: read at call time only)
@@ -379,6 +380,7 @@ function shelvesOf(world, tables) {
 function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase, othersIn = 0, othersOut = 0) {
   const m = world.markets, nG = world.dims.nGoods, H = ROUTE_HORIZON, cov = coverOf(tables)[g], eta = etaOf(tables)[g];
   const dReg = isRegionEnd(route.dst), sReg = isRegionEnd(route.src);
+  const taper = taperOf(eta, cov);
   let drop, rise, lo, hi, pipeAdj = 0;
   const cap = Math.max(4 * Math.max(flowBase, 1), 1) * H;
   if (dReg) {
@@ -386,17 +388,17 @@ function planStock(world, tables, route, g, margin, conv, extra, shelf, flowBase
     drop = (D) => sl * (othersIn + D) / H; lo = -flowBase * H;
   } else {
     const i = at(world, route.dst, g), a = m.base[i], F = m.flowAvg[i], S0 = Math.max(0, shelf[i] + extra + othersIn);
-    const p0 = shelfPrice(a, eta, S0, F, cov);
-    pipeAdj = shelfPrice(a, eta, Math.max(0, shelf[i]), F, cov) - p0;   // the goods in the pipe and the others' plans will land: the margin is read at the shelf plus them
-    drop = (D) => p0 - shelfPrice(a, eta, Math.max(0, S0 + D), F, cov); lo = -S0;
+    const p0 = shelfPrice(a, eta, S0, F, cov, taper);
+    pipeAdj = S0 === Math.max(0, shelf[i]) ? 0 : shelfPrice(a, eta, Math.max(0, shelf[i]), F, cov, taper) - p0;   // the goods in the pipe and the others' plans will land: the margin is read at the shelf plus them
+    drop = (D) => D === 0 ? 0 : p0 - shelfPrice(a, eta, Math.max(0, S0 + D), F, cov, taper); lo = -S0;
   }
   if (sReg) {
     const sl = endSlope(world, tables, route.src, g, false);
     rise = (D) => sl * (othersOut + D) / H; hi = cap;
   } else {
     const i = at(world, route.src, g), a = m.base[i], F = m.flowAvg[i], S0 = Math.max(0, shelf[i]), left = Math.max(0, S0 - othersOut);
-    const p0 = shelfPrice(a, eta, S0, F, cov);
-    rise = (D) => shelfPrice(a, eta, Math.max(0, left - D), F, cov) - p0; hi = left;
+    const p0 = shelfPrice(a, eta, S0, F, cov, taper);
+    rise = (D) => D === 0 && left === S0 ? 0 : shelfPrice(a, eta, Math.max(0, left - D), F, cov, taper) - p0; hi = left;
   }
   if (dReg && !sReg) lo = -flowBase * H;
   if (!dReg && sReg) hi = cap;
@@ -1918,7 +1920,7 @@ function flowReason(tables, route, act, amount, because) {
  * sales (trade.soldAvg, starting at its normal inflow), out: its normal weekly inflow (trade.inAvg: the 13-week average of
  * what it landed; unknown while none has landed: the shelf is its normal cover), tag: -3 }). The average takes this week's landings here (trade.landed), so every cell moves once a week.
  */
-/** plannedInflow(ctx) -> Float64Array (nation x state x good, heldIndex): the summed smoothed ACTUAL shipments (route.avg, what
+/** plannedInflow(ctx) -> sparse Map (nation x state x good, heldIndex): the summed smoothed ACTUAL shipments (route.avg, what
  *  dispatch sent) of the routes landing there (state destinations only), built once a week into ctx.scratch. Not route.flow:
  *  that is what a route would like to ship before the cash limit, and read as inflow it let a pile of hundreds of weeks of
  *  landed goods pass for normal cover, so the trader asked the normal price, sold almost nothing and its cash sat in unsold
@@ -1926,8 +1928,11 @@ function flowReason(tables, route, act, amount, because) {
 function plannedInflow(ctx) {
   const sc = ctx.scratch;
   if (sc.plannedInflow) return sc.plannedInflow;
-  const { world } = ctx, a = new Float64Array(world.trade.held.length);
-  for (const r of world.trade.routes) if (!isRegionEnd(r.dst) && r.avg > 0) a[heldIndex(world, r.nation, r.dst, r.good)] += r.avg;
+  const { world } = ctx, a = new Map();
+  for (const r of world.trade.routes) if (!isRegionEnd(r.dst) && r.avg > 0) {
+    const k = heldIndex(world, r.nation, r.dst, r.good);
+    a.set(k, (a.get(k) ?? 0) + r.avg);
+  }
   return (sc.plannedInflow = a);
 }
 
@@ -1942,13 +1947,19 @@ export function indexSellers(ctx) {
   // Clearing only removes trader stock. Spoilage can visit the same positive
   // cells in storage order, including those sold down to zero in the meantime.
   const stocked = ctx.scratch.stockedTraders = [];
-  for (let n = 0; n < nNations; n++) {
-    const offset = n * cells;
-    for (let i = 0; i < cells; i++) {
-      const k = offset + i;
+  // Merge planned-only cells without probing the route map for every empty
+  // cell. Enumerating low bits first preserves nation order and spoilage order.
+  const count = nNations * cells;
+  const flags = new Uint32Array(Math.ceil(count / 32));
+  if (inAvg) for (const k of plan.keys()) flags[k >>> 5] |= 1 << (k & 31);
+  for (let k = 0; k < count; k++) {
+    if (held[k] > 0 || (inAvg && (inAvg[k] !== 0 || landed[k] > 0))) flags[k >>> 5] |= 1 << (k & 31);
+  }
+  for (let j = 0; j < flags.length; j++) {
+    for (let bits = flags[j]; bits; bits &= bits - 1) {
+      const k = j * 32 + 31 - Math.clz32(bits & -bits);
       if (held[k] > 0) stocked.push(k);
-      if (held[k] > 0 || (inAvg && (inAvg[k] !== 0 || landed[k] > 0 || plan[k] > 0)))
-        (sellers[i] ??= []).push(n);
+      (sellers[k % cells] ??= []).push(Math.floor(k / cells));
     }
   }
   return sellers;
@@ -1970,7 +1981,7 @@ export function postSells(ctx, book, s, g) {
     if (inAvg) {
       // normal inflow = what it has been landing (inAvg) or what its routes now really ship, whichever is larger: a route
       // that is ramping up must not read its first lots as many weeks of cover and dump them (18 Dec 2026, one-year check)
-      const pl = Math.max(inAvg[k], plan[k]);
+      const pl = Math.max(inAvg[k], plan.get(k) ?? 0);
       F = pl > 0 ? pl : -1;
       const land = landed[k];
       if (land > 0 || inAvg[k] > 0) { inAvg[k] += (land - inAvg[k]) / OUTPUT_WINDOW; landed[k] = 0; }
@@ -2104,14 +2115,22 @@ export function postFreightBuys(ctx, book, s, k) {
       if (!(qty > 0)) continue;
       const mode = slot >= OVER && slot < RAIL2 ? MODE.ROAD : legModeOf(r, i);
       const leg = mode === MODE.SEA ? r.legs[i+1] : r.legs[i];
-      const key = [r.nation, mode, leg, r.dir[i]].join('/');
+      // Pack the same four fields for normal legs. Overseas carrier fees
+      // have no domestic leg or direction and keep their original key.
+      const dir = r.dir[i], nations = world.dims.nNations;
+      const packed = ((leg * 6 + mode) * 3 + dir + 1) * nations + r.nation;
+      const key = Number.isSafeInteger(packed) && mode >= 0 && mode <= MODE.SEA
+        && dir >= -1 && dir <= 1 && r.nation >= 0 && r.nation < nations
+        ? packed : [r.nation, mode, leg, dir].join('/');
       let group = groups.get(key);
-      if (!group) groups.set(key, group = { n: r.nation, qty: 0, tags: [] });
-      group.qty += qty;
-      group.tags.push(tag);
+      if (!group) groups.set(key, group = { n: r.nation, qty, first: tag, tags: null });
+      else {
+        group.qty += qty;
+        (group.tags ??= [group.first]).push(tag);
+      }
     }
-    for (const { n, qty, tags } of groups.values()) {
-      const tag = tags.length === 1 ? tags[0] : -1 - pools.push(tags);
+    for (const { n, qty, first, tags } of groups.values()) {
+      const tag = tags ? -1 - pools.push(tags) : first;
       book.addBuyAt(HOLDER.TRADER, n, qty, bid, BUY_CLS.TRADER, -1, -1, tag);
     }
     return;
@@ -2124,6 +2143,13 @@ export function postFreightBuys(ctx, book, s, k) {
     // (a = seaUnits, b = 1 or 1 - CARRIER_SHARE without steam: the rest is paid to the region at dispatch)
     book.addBuyAt(HOLDER.TRADER, r.nation, basis * list[x + 2] * list[x + 3], bid, BUY_CLS.TRADER, -1, -1, list[x + 1]);
   }
+}
+
+function setFreightFill(routes, tag, fill) {
+  const route = routes[Math.floor(tag / TAG)], slot = tag % TAG;
+  if (slot >= RAIL2) route.fillRail2[slot - RAIL2] = fill;
+  else if (slot >= OVER) route.fillRoad[slot - OVER] = fill;
+  else route.fill[slot] = fill;
 }
 
 /**
@@ -2142,14 +2168,14 @@ export function noteBuy(ctx, n, tag, qty, got, cost, isService, bookState = -1) 
       // The carrier sold one fraction of the load. Give each consignment
       // that fraction and record the payer's actual purchase exactly once.
       const tags = ctx.scratch.freightPools[-tag-2];
-      for (let j = 0; j < tags.length; j++)
-        noteBuy(ctx, n, tags[j], qty, got, j ? 0 : cost, true, bookState);
-      return;
+      const fill = qty > 0 ? Math.min(1, got / qty) : 1;
+      for (let j = 1; j < tags.length; j++) setFreightFill(world.trade.routes, tags[j], fill);
+      tag = tags[0];
     }
     const r = world.trade.routes[Math.floor(tag / TAG)], slot = tag % TAG;
     const f = qty > 0 ? Math.min(1, got / qty) : 1;
     const i = slot >= RAIL2 ? slot - RAIL2 : slot >= OVER ? slot - OVER : slot;
-    if (slot >= RAIL2) r.fillRail2[i] = f; else if (slot >= OVER) r.fillRoad[i] = f; else r.fill[i] = f;
+    setFreightFill(world.trade.routes, tag, f);
     // P10 speed-cold (the same state): the freight was bought in the book of the state that sells it (routeIndex keys
     // each order by that state: the step's start, the railway selling it, or the sea port), so settleBook's book state is
     // the seller noteBuy would look up below; callers without a book state (-1) still look it up.

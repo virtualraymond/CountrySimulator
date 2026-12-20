@@ -29,6 +29,22 @@ test('indexed trader offers preserve order and update empty shelves with inflow 
   assert.deepEqual(run(true), run(false));
 });
 
+test('seller index preserves nation order across 32-bit boundaries and planned-only cells', () => {
+  const dims = { nStates: 1, nGoods: 2, nNations: 35 };
+  const trade = { held: new Float64Array(70), inAvg: new Float64Array(70), landed: new Float64Array(70),
+    soldAvg: new Float64Array(70).fill(-1),
+    routes: [2, 3].map(avg => ({ nation: 31, dst: 0, good: 1, avg })) };
+  for (const k of [0, 31, 32, 62, 69]) trade.held[k] = 1;
+  trade.inAvg[64] = 2;
+  trade.landed[33] = 1;
+  const ctx = { world: { trade, dims }, scratch: {} };
+  const index = ctx.scratch.traderSellers = traders.indexSellers(ctx);
+  assert.deepEqual(index, [[0, 16, 31, 32], [15, 16, 31, 34]]);
+  assert.deepEqual(ctx.scratch.stockedTraders, [0, 31, 32, 62, 69]);
+  traders.postSells(ctx, { addSellAt() {} }, 0, 1);
+  assert.equal(trade.soldAvg[63], 5);
+});
+
 test('indexed spoilage uses remaining stock after sales and drops its index', () => {
   const run = indexed => {
     const tables = makeTables(), world = bareWorld(tables), ctx = ctxOf(tables, world);

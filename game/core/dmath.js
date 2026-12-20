@@ -9,6 +9,9 @@ const LN2_HI = 0.6931471803691238; // LN2 split so k * LN2_HI is exact for |k| <
 const LN2_LO = 1.9082149292705877e-10;
 const SQRT1_2 = 0.7071067811865476;
 const TWO_PI = 6.283185307179586;
+// These are the same rounded constants as the series and scaling below.
+const oddReciprocals = Float64Array.from({ length: 11 }, (_, i) => 1 / (23 - i * 2));
+const binaryScale = Float64Array.from({ length: 2001 }, (_, i) => 2 ** (i - 1000));
 
 /** Natural log. log(0) = -Infinity, log(x < 0) = NaN. */
 export function log(x) {
@@ -25,7 +28,7 @@ export function log(x) {
   const s2 = s * s;
   // log(m) = 2 (s + s^3/3 + s^5/5 + ...); 12 terms reach below 1e-18 for |s| < 0.1716
   let sum = 0;
-  for (let k = 23; k >= 3; k -= 2) sum = (sum + 1 / k) * s2;
+  for (let i = 0; i < 11; i++) sum = (sum + oddReciprocals[i]) * s2;
   return e * LN2_HI + (e * LN2_LO + 2 * s * (1 + sum));
 }
 
@@ -37,7 +40,15 @@ export function exp(x) {
   const k = Math.round(x / 0.6931471805599453);
   const r = (x - k * LN2_HI) - k * LN2_LO;   // |r| <= ~0.347
   let term = 1, sum = 1;
-  for (let n = 1; n <= 22; n++) { term = term * r / n; sum += term; }
+  for (let n = 1; n <= 22; n++) {
+    term = term * r / n;
+    const next = sum + term;
+    // |r| < .347, so each following term is under a fifth as large.
+    // Once this addition rounds away even a change of sign cannot move sum.
+    if (next === sum) break;
+    sum = next;
+  }
+  if (k >= -1000 && k <= 1000) return sum * binaryScale[k + 1000];
   // multiply by 2^k in steps that stay normal and exact
   let p = sum, kk = k;
   while (kk > 0) { const step = Math.min(kk, 1000); p *= 2 ** step; kk -= step; }
