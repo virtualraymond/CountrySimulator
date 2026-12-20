@@ -8,6 +8,7 @@ import { diplomacy, recordMoves } from './views/diplomacy.mjs';
 import { budgetUI, recordBudget } from './views/budget-ui.mjs';
 import { debt } from './views/debt.mjs';
 import { workforce, recordWorkforce } from './views/workforce.mjs';
+import { earthActivity } from './worker/snapshot.js';
 import { summariseHouseholds } from './worker/host.js';
 import { trade } from './views/trade.mjs';
 import { events, eventStatus, recordEvents } from './views/events.mjs';
@@ -43,6 +44,7 @@ const content = fileURLToPath(new URL('../', import.meta.url));
 const scratch = process.argv[2];
 const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
 let sim, n, result = '';
+let showEarth=false;
 const receipts = [];
 function receipt(kind,rejection) {
   receipts.push(kind.replaceAll('_',' ') + (rejection ? ' declined · ' + rejection.replaceAll('_',' ') : ' accepted'));
@@ -61,6 +63,7 @@ const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind,
 
 let loading;
 async function start({map, fresh, nation}) {
+  showEarth = map === "earth1836";
   purchases = null;
   forecast = createForecast();
   warnings = [];
@@ -119,6 +122,13 @@ function describe(panel) {
     population:states.map(i=>w.households.pop[i]), treasury:w.nations.treasury[n],
     debt:w.nations.debt?.[n] ?? 0, econ:w.nations.econ[n], result,
     ended:w.progress?.over?.kind, alerts:[]};
+  // Include graphics only with completed campaign views. Map reads never
+  // send a command, flush orders, or ask for state during settlement.
+  if (showEarth && !panel) {
+    const { landscape, atlasRails, atlasPorts } = earthActivity(w);
+    const encode = values => Buffer.from(Float32Array.from(values).buffer).toString('base64');
+    v.earth = { version: 2, landscape: encode(landscape), rails: encode(atlasRails), ports: encode(atlasPorts) };
+  }
   if (panel?.startsWith('ui/')) return Object.assign(v, interfaceView(sim,n,panel.slice(3)));
   if (panel?.startsWith('plan/')) {
     const type=panel.slice(5);
