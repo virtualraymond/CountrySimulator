@@ -123,7 +123,7 @@ namespace Ledger.Simulation
                 rows.Add(Info("margin","Margin of its sales (wages cut at 10% or less once 95% staffed; raised at 20% if 15% is left after it, for vacancies open 4 weeks while under half staffed)","margin",margin,"pct","bmargin:"+id));
                 rows.Add(Info("reserve","Reserve (rides out a loss above 50%)","reserve",reserve,"pct","breserve:"+id));
                 rows.Add(Info("rho","Wealth a worker family affords on this pay ÷ target (cut wages at 1.2 or more, lay off at 0.66 or less, raise at 0.9 or less)","basket",rho,"ratio"));
-                rows.Add(Info("hire_rate","Hiring rate a week (share of full staff)","hire",b["hireRate"],"pct"));
+                rows.Add(Info("hire_rate","Hiring rate a week (share of full staff)","hire",BuildingMetrics.Read(b,BuildingMetrics.Field.HireRate),"pct"));
                 rows.Add(Info("cool","Weeks before the next wage change or lay-off","timer",cool,"weeks"));
                 rows.Add(Info("wait","Weeks before hiring may resume","timer",wait,"weeks"));
                 var note=Info("failed",failed?"Last hiring request filled under half":"Last hiring request filled",failed?"warning":"check",null);

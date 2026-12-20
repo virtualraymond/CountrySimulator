@@ -128,7 +128,7 @@ namespace Ledger.Simulation
             string tech=(string)new ProductionMethods(t).Parts((string)b["method"])?["technique"];
             double rate=D(t.Find("methods",tech)?["bureaucracy"]);
             if (rate==0) rate=10;
-            double staff=D(b["staffFill"],1), run=D(b["run"]), plan=D(b["runPlan"],run);
+            double staff=D(b["staffFill"],1), run=D(b["run"]), plan=BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??run;
             double low=1;
             foreach (var key in new[]{"inFill","runFill"})
                 foreach (var f in List(b[key])) low=Math.Min(low,D(f,1));

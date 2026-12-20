@@ -156,7 +156,7 @@ namespace Ledger.Simulation
                     if(Nation(w,s)!=host || !NativeLabour.IsActive(b)) continue;
                     int t=tables["buildings"].IndexOf(BuildingMetrics.KindOf(b)), cell=cells.Offset[s]+t;
                     double cap=Scalar.Real(b["capacity"]), open=Open(b), share=open/cap;
-                    double run=Math.Min(share,Scalar.OptionalReal(b["runPlan"])??share);
+                    double run=Math.Min(share,BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??share);
                     var lines=NativeLabour.Staff(w,b); var staff=b["emp"] as JArray;
                     var requests=staffing!=null && i<staffing.Request.Length?staffing.Request[i]:null;
                     var hires=staffing!=null && i<staffing.Got.Length?staffing.Got[i]:null;

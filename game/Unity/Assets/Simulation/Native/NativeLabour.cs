@@ -174,7 +174,7 @@ namespace Ledger.Simulation
                     bd["wage"]=weight>0 ? sum/weight : At(w,w.State["labour"]["w0Fa"],s);
                 }
                 bd["emp"]=Zero(lines.Length);
-                Default(bd,"hireRate",.05);
+                if(!BuildingMetrics.Read(bd,BuildingMetrics.Field.HireRate).HasValue)BuildingMetrics.Put(bd,BuildingMetrics.Field.HireRate,.05);
                 foreach(string key in new[]{"hireWait","cool","hireFail"}) Default(bd,key,0);
                 for(int slot=0;slot<5;slot++)
                 {
@@ -288,7 +288,7 @@ namespace Ledger.Simulation
             e.AddAnnotation(plan);
             for(int i=0;i<bld.Count;i++)
             {
-                var b=(JObject)bld[i]; NativeWorld.Put(b,"runPlan",Scalar.Real(b["run"]));
+                var b=(JObject)bld[i]; BuildingMetrics.Put(b,BuildingMetrics.Field.RunPlan,Scalar.Real(b["run"]));
                 if(Flag(b["plot"])) continue;
                 var method=plan.Methods[i]=Method(w,b);
                 var lines=plan.Lines[i]=Staff(w,b,method);

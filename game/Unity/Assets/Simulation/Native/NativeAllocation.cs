@@ -257,7 +257,7 @@ namespace Ledger.Simulation
                     Public=Scalar.OptionalInteger(b["ownerType"])==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]),
                     Wage=D(b["wage"],double.NaN), Quit=BuildingMetrics.Read(b,BuildingMetrics.Field.Quit)??double.NaN,
                     Poached=BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??double.NaN, From=BuildingMetrics.Read(b,BuildingMetrics.Field.From)??double.NaN,
-                    Rate=D(b["hireRate"],double.NaN), Failed=Scalar.OptionalInteger(b["hireFail"])??0, Vacancies=Scalar.OptionalInteger(b["vacWk"])??-1
+                    Rate=BuildingMetrics.Read(b,BuildingMetrics.Field.HireRate)??double.NaN, Failed=Scalar.OptionalInteger(b["hireFail"])??0, Vacancies=Scalar.OptionalInteger(b["vacWk"])??-1
                 };
                 solver.buildings.Add(plant);
                 for(int j=0;j<lines.Length;j++)
@@ -318,10 +318,10 @@ namespace Ledger.Simulation
                 int flags=plant.Flags;
                 if((flags&1)!=0)b["hiredWk"]=w.State["week"];
                 if((flags&2)!=0)b["vacWk"]=plant.Vacancies;
-                if((flags&4)!=0){NativeWorld.Put(b,"hireRate",plant.Rate);b["hireFail"]=plant.Failed;}
+                if((flags&4)!=0){BuildingMetrics.Put(b,BuildingMetrics.Field.HireRate,plant.Rate);b["hireFail"]=plant.Failed;}
                 if((flags&8)!=0)b["hireWait"]=4;
                 if((flags&16)!=0)
-                    Reason(b,"hire","fail",plant.Requested,null,("openings",plant.Requested),("jobseekers",plant.Hired),("hire_rate",D(b["hireRate"])));
+                    Reason(b,"hire","fail",plant.Requested,null,("openings",plant.Requested),("jobseekers",plant.Hired),("hire_rate",BuildingMetrics.Read(b,BuildingMetrics.Field.HireRate)??0));
             }
         }
 
@@ -440,7 +440,7 @@ namespace Ledger.Simulation
                 if(!Active(b))continue;
                 int s=BuildingMetrics.StateOf(b);
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
-                double run=D(b["runPlan"],D(b["run"])),prev=D(b["staffFill"],1);
+                double run=BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??D(b["run"]),prev=D(b["staffFill"],1);
                 bool owned=NativeLabour.IsCoOwned(w,b);
                 double total=0,weighted=0,staff=0,lowest=double.PositiveInfinity;
                 int worst=-1;

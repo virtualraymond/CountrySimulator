@@ -90,7 +90,7 @@ namespace Ledger.Simulation
                 double unit = !tables.Has("methods") && Scalar.OptionalReal(row["jobsPerLevel"]) > 0 ? Scalar.Real(row["jobsPerLevel"]) : 1;
                 input.AddRange(new double[] { kind, Scalar.Integer(b["state"]), unit,
                     Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ? 0 : 1,
-                    Scalar.Real(b["capacity"]), Scalar.Real(b["run"]), Scalar.OptionalReal(b["runPlan"]) ?? Scalar.Real(b["run"]),
+                    Scalar.Real(b["capacity"]), Scalar.Real(b["run"]), BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan) ?? Scalar.Real(b["run"]),
                     Scalar.OptionalReal(b["staffFill"]) ?? 1, rate });
                 int index = input.Count;
                 input.Add(0);
@@ -117,7 +117,7 @@ namespace Ledger.Simulation
             foreach (var b in offices)
                 b["admin"] = new JObject { ["effective"] = output[offset++], ["rate"] = output[offset++],
                     ["points"] = output[offset++], ["staff"] = output[offset++], ["inputs"] = output[offset++],
-                    ["run"] = Scalar.OptionalReal(b["runPlan"]) ?? Scalar.Real(b["run"]) };
+                    ["run"] = BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan) ?? Scalar.Real(b["run"]) };
 
             Transactions.AdvanceServices(w, 7 - (Scalar.OptionalInteger(state["institutionDays"]) ?? 0), false);
             Array.Clear(w.Column(svc["places"]), 0, S);

@@ -65,12 +65,12 @@ namespace Ledger.Simulation
     // for save projection and leave missing or nonnumeric legacy fields alone.
     internal sealed class BuildingMetrics
     {
-        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales }
+        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales,RunPlan,HireRate }
         static readonly string[] Names={"firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom",
-            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks","revE","costE","sales"};
+            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks","revE","costE","sales","runPlan","hireRate"};
         readonly double[] values;
-        readonly int[] positions;
-        readonly int mask;
+        int[] positions;
+        int mask;
 
         // Location and building kind are fixed at construction. Owner and
         // production method deliberately remain live, since both can change.
@@ -159,8 +159,20 @@ namespace Ledger.Simulation
         {
             var row=b.Annotation<BuildingMetrics>();
             int index=(int)key;
-            if(row!=null && row.Has(index))row.values[index]=value;
-            else NativeWorld.Put(b,Names[index],value);
+            if(row==null){ NativeWorld.Put(b,Names[index],value); return; }
+            if(!row.Has(index))
+            {
+                // Preserve explicit nulls and extension fields in their original slots.
+                if(b[Names[index]]!=null){ NativeWorld.Put(b,Names[index],value); return; }
+                // Positions are shared by the two worlds until the first new
+                // metric appears. Only the working copy may change its shape.
+                int position=((JObject)b).Count;
+                for(int bits=row.mask;bits!=0;bits&=bits-1)position++;
+                row.positions=(int[])row.positions.Clone();
+                row.positions[index]=position;
+                row.mask|=1<<index;
+            }
+            row.values[index]=value;
         }
         internal static void Add(JToken b,Field key,double delta)=>Put(b,key,(Read(b,key)??0)+delta);
         internal static void Restore(JToken source,JObject target)

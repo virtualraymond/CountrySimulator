@@ -175,7 +175,7 @@ namespace Ledger.Simulation
                 lines.Add(StaffFact("margin","Margin of its sales (wages cut at 10% or less once 95% staffed; raised at 20% if 15% is left after it, for vacancies open 4 weeks while under half staffed)","margin",m,"pct","bmargin:"+bid));
                 lines.Add(StaffFact("reserve","Reserve (rides out a loss above 50%)","reserve",sig["res"],"pct","breserve:"+bid));
                 lines.Add(StaffFact("rho","Wealth a worker family affords on this pay ÷ target (cut wages at 1.2 or more, lay off at 0.66 or less, raise at 0.9 or less)","basket",rho,"ratio"));
-                lines.Add(StaffFact("hire_rate","Hiring rate a week (share of full staff)","hire",b["hireRate"],"pct"));
+                lines.Add(StaffFact("hire_rate","Hiring rate a week (share of full staff)","hire",BuildingMetrics.Read(b,BuildingMetrics.Field.HireRate),"pct"));
                 lines.Add(StaffFact("cool","Weeks before the next wage change or lay-off","timer",cool,"weeks"));
                 lines.Add(StaffFact("wait","Weeks before hiring may resume","timer",wait,"weeks"));
                 lines.Add(Info("failed",failed?"Last hiring request filled under half":"Last hiring request filled",failed?"warning":"check",null,StaffWord()));
