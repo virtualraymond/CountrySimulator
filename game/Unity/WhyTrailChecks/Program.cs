@@ -16,9 +16,14 @@ if(args.Length>3 && args[2]=="--overlay")
     var loaded=new NativeWorld(save,data);
     int n=tables["nations"].IndexOf(loaded.Nation);
     if(n<0) throw new InvalidDataException("Unknown saved nation");
-    int s=Array.IndexOf(loaded.Column<int>(loaded.State["states"]["nation"]),n);
+    var owners=loaded.Column<int>(loaded.State["states"]["nation"]);
+    int s=Array.IndexOf(owners,n);
     if(s<0) throw new InvalidDataException("Saved nation owns no states");
     string state=(string)tables["states"][s]["id"];
+    int other=Array.FindIndex(owners,owner=>owner!=n && owner>=0 && owner<tables["nations"].Count &&
+        (string)tables["nations"][owner]["id"]!="unclaimed");
+    if(other<0) throw new InvalidDataException("Overlay check needs a foreign-owned state");
+    string foreign=(string)tables["states"][other]["id"];
     var overlay=new ExplanationViews{Journal=new ProgressViews()};
     var result=new JObject{["nation"]=loaded.Nation,["state"]=state};
     foreach(string route in new[]{"fed:","explain:fed:"})
@@ -26,6 +31,10 @@ if(args.Length>3 && args[2]=="--overlay")
         var panel=new JObject();
         overlay.Read(loaded,n,"ui/drawer|"+route+state,panel);
         result[route]=panel;
+        var readOnly=new JObject();
+        overlay.Read(loaded,n,"ui/drawer|"+route+foreign,readOnly);
+        if(!(readOnly["entryActs"] is JArray actions) || actions.Count!=0)
+            throw new InvalidDataException("Foreign food drawer must be read-only: "+route+foreign);
     }
     Console.Write(result.ToString(Formatting.None));
     return;

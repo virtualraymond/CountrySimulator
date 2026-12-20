@@ -180,6 +180,16 @@ namespace Ledger.Player
                         await ClickState(new Ledger.RealEarth.EarthCamera.Point(-86, -40), 38, "state-terrain");
                         int capital = setup.Tables["states"].IndexOf((string)setup.Tables["nations"][nation]["capital"]);
                         await ClickState(terrain.Geography.Centers[capital], 38, "state-home");
+                        var stateSelector=page.Query<DropdownField>().ToList().First(f=>f.choices.Count>1);
+                        int nextChoice=(stateSelector.index+1)%stateSelector.choices.Count;
+                        string nextName=stateSelector.choices[nextChoice];
+                        stateSelector.index=nextChoice;
+                        while(busy) await Task.Yield();
+                        await Task.Yield();
+                        if(openPanel!="state" || atlasSelection==capital || atlasSelection<0 ||
+                            !nextName.StartsWith((string)setup.Tables["states"][atlasSelection]["name"],StringComparison.Ordinal))
+                            throw new InvalidOperationException("State selector and terrain disagree on "+nextName);
+                        Debug.Log("Earth report selection matched map "+nextName);
                         Desk();
                         await Task.Yield();
                         camera.Focus(origin, initialZoom, 0);
@@ -223,6 +233,24 @@ namespace Ledger.Player
                         page.Q<DropdownField>("atlas-state").index != town || page.Q<Button>("world-map") == null)
                         throw new InvalidOperationException("Atlas did not return to desk");
                     Debug.Log("Desktop atlas returned to desk");
+                    if(isolatedEarthSlots)
+                    {
+                        foreach(var route in new[]{"buildings","log","planner","budget"})
+                        {
+                            var previous=actions;
+                            Go(route);
+                            while(busy)
+                            {
+                                if(previous.parent!=page || surface.panel==null)
+                                    throw new InvalidOperationException("Blank frame while opening "+route);
+                                await Task.Yield();
+                            }
+                            if(openPanel!=route || actions==previous || page.Q("earth-surface")!=surface)
+                                throw new InvalidOperationException("Report did not replace the previous overlay "+route);
+                            Debug.Log("Continuous navigation checked "+route);
+                        }
+                        Desk();
+                    }
                 }
                 var backdrop=page.Q("earth-surface");
                 var cameraObject=atlasCamera;
@@ -260,6 +288,15 @@ namespace Ledger.Player
                     }
                 }
                 await CheckInterface(direct,VerifyBackdrop);
+                if(isolatedEarthSlots)
+                {
+                    Desk();
+                    await Task.Yield();
+                    await CheckEarthButtons();
+                    Desk();
+                    await Task.Yield();
+                    await CheckEarthSaveButtons();
+                }
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
                     await CheckInteractions();
                 string output=Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??

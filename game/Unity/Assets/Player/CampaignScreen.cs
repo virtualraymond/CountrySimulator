@@ -25,6 +25,7 @@ namespace Ledger.Player
         }
 
         VisualElement page;
+        bool isolatedEarthSlots;
         JObject labels;
         JArray maps;
         CampaignSetup setup;
@@ -79,7 +80,14 @@ namespace Ledger.Player
                 if (benchmark >= 0) { BenchmarkEarth(benchmark); return; }
                 InitPresentation();
                 ApplyWelcomeScale();
-                slots = new SaveSlots(Path.Combine(Application.persistentDataPath, "Campaigns"));
+                var flags=Environment.GetCommandLineArgs();
+                isolatedEarthSlots=flags.Contains("-ledgerLayoutCheck") && flags.Contains("-ledgerEarthCheck") &&
+                    Environment.GetEnvironmentVariable("LEDGER_EARTH_BUTTONS")=="1";
+                var savePath=isolatedEarthSlots
+                    ? Path.Combine(Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??Application.temporaryCachePath,
+                        "EarthButtonSlots-"+Guid.NewGuid().ToString("N"))
+                    : Path.Combine(Application.persistentDataPath, "Campaigns");
+                slots = new SaveSlots(savePath);
                 maps = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
                 labels = JObject.Parse(File.ReadAllText(Path.Combine(directory, "setup.json")));
                 if (Environment.GetCommandLineArgs().Any(arg => arg == "-ledgerEarth" || arg == "-ledgerEarthCheck"))

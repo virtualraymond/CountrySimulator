@@ -56,7 +56,7 @@ namespace Ledger.Simulation
             int g=DrawerStaple(),s=WhyIndex("states",state);
             var actions=new JArray();
             view["entryActs"]=actions;
-            if(g<0 || s<0) return;
+            if(g<0 || s<0 || !WalkMine(s)) return;
             var drawn=(view["trail"]?["acts"] as JArray??new JArray()).OfType<JObject>();
             string good=WalkGood(g),name=WhyName("goods",good),place=WhyState(s);
             void Offer(string kind,string label,string tip)

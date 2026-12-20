@@ -25,7 +25,7 @@ namespace Ledger.Player
         // the current report. Never restore a stale control after settlement.
         sealed class Visit
         {
-            public string route;
+            public string route, state;
             public VisualElement content, plans;
             public int week;
             public Action reopen;
@@ -261,6 +261,7 @@ namespace Ledger.Player
             page.Clear();
             page.Add(previous.content);
             if(previous.plans!=null)page.Add(previous.plans);
+            if(previous.route=="state") keyboardState=previous.state;
             Frame(previous.route,previous.reopen);
         }
 
@@ -310,7 +311,8 @@ namespace Ledger.Player
             var content=page.Children().FirstOrDefault(x=>x.name!="plans");
             var plans=page.Q("plans");
             reopen??=()=>Go(route);
-            activeVisit=route=="desk"?null:new Visit{route=route,week=panelWeek,content=content,plans=plans,reopen=reopen};
+            activeVisit=route=="desk"?null:new Visit{route=route,week=panelWeek,content=content,plans=plans,reopen=reopen,
+                state=route=="state"?keyboardState:null};
             page.Clear();
             var root=actions=new VisualElement();
             root.style.width=Length.Percent(100);
