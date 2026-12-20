@@ -12,19 +12,27 @@ namespace Ledger.Simulation
         public static void SettleBook(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, double price)
         {
             double sold = 0, bought = 0;
-            foreach (var a in book.Sellers) sold += a.Got;
-            foreach (var b in book.Buyers) bought += b.Got;
+            if (book.UniformFills)
+            {
+                sold = book.SellerFill;
+                bought = book.BuyerFill;
+            }
+            else
+            {
+                foreach (ref readonly var a in book.Sellers) sold += a.Got;
+                foreach (ref readonly var b in book.Buyers) bought += b.Got;
+            }
             if (!(sold > 0 && bought > 0)) return;
             const double net = 1 - .005;
             int s = book.State, g = book.Item, n = w.Column<int>(w.State["states"]["nation"])[s];
             var c = Get(w, scratch);
-            foreach (var b in book.Buyers)
+            foreach (ref readonly var b in book.Buyers)
             {
                 if (!(b.Got > 0)) continue;
                 double cost = b.Got * price;
                 if (b.Type == Holder.Site) Fund(w, reasons, scratch, b.Id, cost);
                 int buyer = c.Country(w,b.Type,b.Id);
-                foreach (var a in book.Sellers)
+                foreach (ref readonly var a in book.Sellers)
                 {
                     if (!(a.Got > 0)) continue;
                     double part = cost * (a.Got / sold);
@@ -63,11 +71,11 @@ namespace Ledger.Simulation
                         break;
                 }
             }
-            foreach (var a in book.Sellers)
+            foreach (ref readonly var a in book.Sellers)
                 if (a.Got > 0 && a.Type == Holder.Building)
                     NativePosting.NoteSale(w, reasons, scratch, a.Id, g, book.IsService, a.Got, a.Got * (bought / sold) * price);
             if (book.IsService) return;
-            foreach (var a in book.Sellers)
+            foreach (ref readonly var a in book.Sellers)
             {
                 if (!(a.Got > 0)) continue;
                 switch (a.Type)
@@ -80,7 +88,7 @@ namespace Ledger.Simulation
             }
             int cell = s * c.Goods.Id.Length + g;
             double scale = sold / bought;
-            foreach (var b in book.Buyers)
+            foreach (ref readonly var b in book.Buyers)
             {
                 if (!(b.Got > 0)) continue;
                 double units = b.Got * scale;

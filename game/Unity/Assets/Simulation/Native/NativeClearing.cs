@@ -149,6 +149,7 @@ namespace Ledger.Simulation
             var curves=FlowPlanning.Prices(c.Tables);
             var book = new OrderBook();
             var owners=w.Column<int>(state["states"]["nation"]);
+            int player=NativeData.Tables(w.Data)["nations"].IndexOf(w.Nation??"");
             var laws=w.Column<sbyte>(state["nations"]["econ"]);
             bool stores=state["nations"]["storeOrders"] is JArray storeOrders && storeOrders.Count>0;
             // A country's ration order and decrees for a good are fixed while
@@ -184,7 +185,7 @@ namespace Ledger.Simulation
                         stamps[slot]=o+1;
                     }
                     book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);
-                    NativeOrderTally.Observe(w, scratch, book);
+                    if(player>=0 && owners[s]==player)NativeOrderTally.Observe(w, scratch, book);
                     SettleBook(w, reasons, scratch, book, book.Price);
                     RecordSales(w, book, c.Goods.Id[g]);
                     grid.RecordMarket(book, seed);
@@ -213,7 +214,7 @@ namespace Ledger.Simulation
 
         static void RecordSales(NativeWorld w, OrderBook book, string good)
         {
-            foreach (var seller in book.Sellers)
+            foreach (ref readonly var seller in book.Sellers)
                 if (seller.Type == Holder.Building) NativePosting.NoteSold(w, seller.Id, good, seller.Got);
                 else if (seller.Type == Holder.Trader)
                     NativeTraders.NoteSold(w, seller.Id, book.State, book.Item, seller.Got);

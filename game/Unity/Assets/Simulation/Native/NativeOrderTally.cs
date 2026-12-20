@@ -11,9 +11,19 @@ namespace Ledger.Simulation
     // rationing and sales. These observations are never written into a save.
     public static class NativeOrderTally
     {
+        sealed class Side : Dictionary<(string Kind,int Id,int Trader,string Type),double>
+        {
+            internal void Record(double quantity,string kind,int id=0,int trader=0,string type=null)
+            {
+                if(!(quantity>0))return;
+                var key=(kind,id,trader,type);
+                TryGetValue(key,out double old);
+                this[key]=old+quantity;
+            }
+        }
         sealed class Item
         {
-            internal readonly JObject Buy=new JObject(), Sell=new JObject();
+            internal readonly Side Buy=new Side(), Sell=new Side();
             internal double Normal;
         }
         sealed class Week
@@ -37,26 +47,31 @@ namespace Ledger.Simulation
             if (!week.Items.TryGetValue(g,out var e)) week.Items[g]=e=new Item();
             e.Normal+=book.NormalTotal;
             int professions=tables.Has("professions")?Math.Max(1,tables["professions"].Count):1;
-            void Add(JObject obj,string key,double quantity)
-            {
-                if (quantity>0) NativeWorld.Put(obj,key,(Scalar.OptionalReal(obj[key])??0)+quantity);
-            }
             string Type(string table,int id) => w.State[table] is JArray a && (uint)id<a.Count ?
                 Scalar.Text(a[id]["type"])??"undefined" : "undefined";
-            foreach (var b in book.Buyers)
+            foreach (ref readonly var b in book.Buyers)
             {
-                string key=b.Type switch {
-                    Holder.Households=>"pop|"+(b.Id%professions), Holder.Building=>"building|"+Type("buildings",b.Id),
-                    Holder.Site=>"site|"+Type("sites",b.Id),Holder.Treasury=>"store|",
-                    Holder.Trader=>book.IsService?"freight|":"route|"+b.Tag,_=>"holder|"+(int)b.Type };
-                Add(e.Buy,key,b.Quantity);
+                switch(b.Type)
+                {
+                    case Holder.Households:e.Buy.Record(b.Quantity,"pop",b.Id%professions);break;
+                    case Holder.Building:e.Buy.Record(b.Quantity,"building",type:Type("buildings",b.Id));break;
+                    case Holder.Site:e.Buy.Record(b.Quantity,"site",type:Type("sites",b.Id));break;
+                    case Holder.Treasury:e.Buy.Record(b.Quantity,"store");break;
+                    case Holder.Trader:
+                        if(book.IsService)e.Buy.Record(b.Quantity,"freight");
+                        else e.Buy.Record(b.Quantity,"route",b.Tag);
+                        break;
+                    default:e.Buy.Record(b.Quantity,"holder",(int)b.Type);break;
+                }
             }
-            foreach (var s in book.Sellers)
+            foreach (ref readonly var s in book.Sellers)
             {
-                string key=s.Type switch {
-                    Holder.Building=>"building|"+Type("buildings",s.Id),
-                    Holder.Trader=>"import|"+book.State+"|"+s.Id,_=>"holder|"+(int)s.Type };
-                Add(e.Sell,key,s.Offered);
+                switch(s.Type)
+                {
+                    case Holder.Building:e.Sell.Record(s.Offered,"building",type:Type("buildings",s.Id));break;
+                    case Holder.Trader:e.Sell.Record(s.Offered,"import",book.State,s.Id);break;
+                    default:e.Sell.Record(s.Offered,"holder",(int)s.Type);break;
+                }
             }
         }
 
@@ -88,22 +103,22 @@ namespace Ledger.Simulation
                 NativeWorld.Put(r,"amount",(Scalar.OptionalReal(r["amount"])??0)+qty);
             }
             foreach (var side in new[]{e.Buy,e.Sell})
-            foreach (var entry in side.Properties())
+            foreach (var entry in side)
             {
-                var fields=entry.Name.Split('|');
-                string kind=fields[0], a=fields[1];
-                double q=Scalar.Real(entry.Value);
-                if (kind=="pop") Into(pops,a,new JObject { ["prof"]=Id("professions",int.Parse(a),a) },q);
+                var (kind,id,traderId,type)=entry.Key;
+                string a=type??id.ToString();
+                double q=entry.Value;
+                if (kind=="pop") Into(pops,a,new JObject { ["prof"]=Id("professions",id,a) },q);
                 else if (kind=="site") Into(sites,a,new JObject { ["type"]=a },q);
                 else if (kind=="route")
                 {
-                    int k=int.Parse(a);
+                    int k=id;
                     int? dst=(uint)k<orders.Count?(int?)orders[k].Dst:null;
                     Into(exports,dst?.ToString()??"undefined",dst.HasValue?Place(dst.Value):new JObject { ["state"]=null },q);
                 }
                 else if (kind=="import")
                 {
-                    int s=int.Parse(a), trader=int.Parse(fields[2]);
+                    int s=id, trader=traderId;
                     var land=orders.Where(r=>r.Dst==s && r.Good==g && r.Nation==trader && r.Flow>0).ToList();
                     double total=land.Sum(r=>r.Flow);
                     if (total<=0) Into(imports,"none",new JObject { ["state"]=null },q);
@@ -112,7 +127,7 @@ namespace Ledger.Simulation
                 else
                 {
                     var row=new JObject { ["kind"]=kind=="holder"?"other":kind,["amount"]=q };
-                    if (kind=="holder") row["holder"]=int.Parse(a);
+                    if (kind=="holder") row["holder"]=id;
                     if (kind=="building") row["type"]=a;
                     (ReferenceEquals(side,e.Buy)?buy:sell).Add(row);
                 }

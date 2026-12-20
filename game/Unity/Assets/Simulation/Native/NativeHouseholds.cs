@@ -52,8 +52,10 @@ namespace Ledger.Simulation
             for (int p = 0; p < needs.NP; p++)
             {
                 int g = s * needs.NP + p;
-                double left = Math.Max(0, budget[g]);
-                double qty = Math.Min(orders[g * width + k], left / price);
+                double requested = orders[g * width + k];
+                if (!(requested > 0) || !(budget[g] > 0)) continue;
+                double left = budget[g];
+                double qty = Math.Min(requested, left / price);
                 if (qty > 0) book.AddBuy(Holder.Households, g, qty, left / qty,
                     owners[p] != 0 ? BuyerClass.Elite : BuyerClass.Household);
             }

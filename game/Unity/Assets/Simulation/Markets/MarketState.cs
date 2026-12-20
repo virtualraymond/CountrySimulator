@@ -83,10 +83,10 @@ namespace Ledger.Simulation.Markets
             double local = 0, exports = 0, seedWait = 0, wait = 0, expWait = 0, localWait = 0;
             double budgetGap = 0, bidGap = 0, localWanted = 0;
             int slot=0;
-            foreach (var buyer in book.Buyers)
+            foreach (ref readonly var buyer in book.Buyers)
             {
                 int index=slot++;
-                double q = buyer.Quantity, eligible = buyer.Demand(book.Price);
+                double q = buyer.Quantity, eligible = book.UniformFills ? buyer.Wanted : buyer.Demand(book.Price);
                 double missing = Math.Max(0, eligible - buyer.Got);
                 filled += buyer.Got;
                 if (buyer.Type == Holder.Households)
@@ -157,7 +157,7 @@ namespace Ledger.Simulation.Markets
         // buildingHistory(id, item) returns a mutable slot for this building's good.
         public void NoteSales(OrderBook book, Func<int, int, SellerHistory> buildingHistory, double[] traderSoldAvg)
         {
-            foreach (var seller in book.Sellers)
+            foreach (ref readonly var seller in book.Sellers)
             {
                 if (seller.Type == Holder.Building)
                 {
@@ -180,7 +180,7 @@ namespace Ledger.Simulation.Markets
             double lookaheadWeeks = 0, double normalPriceDrift = 0)
         {
             if (lookaheadWeeks == 0 && normalPriceDrift == 0) return;
-            foreach (var seller in book.Sellers)
+            foreach (ref readonly var seller in book.Sellers)
             {
                 if (seller.Type != Holder.Building) continue;
                 var history = buildingHistory(seller.Id, book.Item);

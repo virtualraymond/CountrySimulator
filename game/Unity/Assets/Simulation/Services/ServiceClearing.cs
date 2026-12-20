@@ -18,7 +18,7 @@ namespace Ledger.Simulation
                 if (!book.OfferAtPrice.HasValue) return;
                 // Sum in buyer order. Seller revenue totals can differ by rounding.
                 double sold = 0;
-                foreach (var order in book.Buyers) sold += order.Got;
+                foreach (ref readonly var order in book.Buyers) sold += order.Got;
                 output.Write(sold);
                 output.Write(book.BuyTotal > 0 ? sold / book.BuyTotal : 1);
             });

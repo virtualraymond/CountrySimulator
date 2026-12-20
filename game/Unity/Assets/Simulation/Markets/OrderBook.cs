@@ -50,6 +50,11 @@ namespace Ledger.Simulation.Markets
         public double SellTotal { get; private set; }
         public double Price { get; private set; }
         public double Rationed { get; private set; }
+        // Keep both sums. Rounding after pro-rating sellers can leave their
+        // total a few ulps away from the sum of the buyer fills.
+        internal bool UniformFills { get; private set; }
+        internal double BuyerFill { get; private set; }
+        internal double SellerFill { get; private set; }
         public double SoldTotal { get; private set; }
         public double ShelfLeft { get; private set; }
         public double NormalTotal { get; private set; }
@@ -76,6 +81,7 @@ namespace Ledger.Simulation.Markets
             IsService = service;
             BuyCount = SellCount = 0;
             BuyTotal = SellTotal = Price = Rationed = SoldTotal = ShelfLeft = NormalTotal = 0;
+            UniformFills = false;
             OfferAtPrice = null;
         }
 
@@ -88,6 +94,7 @@ namespace Ledger.Simulation.Markets
                 Array.Resize(ref buyers, BuyCount * 2);
                 Array.Resize(ref queue, buyers.Length);
             }
+            UniformFills = false;
             buyers[BuyCount] = new Buy { Type = type, Id = id, Quantity = quantity, Bid = bid, Class = cls,
                 Profession = profession, Building = building, Tag = tag, CurrentUse = currentUse ?? quantity };
             BuyTotal += quantity;
@@ -99,6 +106,7 @@ namespace Ledger.Simulation.Markets
         {
             if (!(quantity > 0)) return -1;
             if (SellCount == sellers.Length) Array.Resize(ref sellers, SellCount * 2);
+            UniformFills = false;
             sellers[SellCount] = new Sell { Type = type, Id = id, Quantity = quantity, Tag = tag,
                 Sales = sales, Anchor = anchor, Trend = trend, Output = output ?? sales };
             SellTotal += quantity;
@@ -109,11 +117,13 @@ namespace Ledger.Simulation.Markets
         {
             if ((uint)i >= BuyCount || buyers[i].Type != Holder.Site || !IsService)
                 throw new InvalidOperationException("Expected construction point order");
+            UniformFills = false;
             buyers[i].Got = amount;
         }
 
         public void ClearFixed()
         {
+            UniformFills = false;
             double r = BuyTotal <= SellTotal ? (SellTotal > 0 ? BuyTotal / SellTotal : 0) : SellTotal / BuyTotal;
             for (int i = 0; i < BuyCount; i++)
                 buyers[i].Got = BuyTotal <= SellTotal ? buyers[i].Quantity : buyers[i].Quantity * r;
@@ -228,13 +238,17 @@ namespace Ledger.Simulation.Markets
             Rationed = wanted - sold;
             SoldTotal = Math.Min(sold, offered);
             double ratio = offered > 0 ? SoldTotal / offered : 0;
+            BuyerFill = sold;
+            SellerFill = 0;
             ShelfLeft = 0;
             for (int j = 0; j < SellCount; j++)
             {
                 ref Sell seller = ref sellers[j];
                 seller.Got = seller.Offered * ratio;
+                SellerFill += seller.Got;
                 ShelfLeft += seller.Quantity - seller.Got;
             }
+            UniformFills = true;
             return Price;
         }
 
