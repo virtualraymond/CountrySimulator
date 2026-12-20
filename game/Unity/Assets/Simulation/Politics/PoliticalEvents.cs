@@ -49,10 +49,19 @@ namespace Ledger.Simulation
                 ["bits"] = flags == null ? null : flags, ["actions"] = actions };
         }
 
-        public static JObject Run(JObject packet)
+        internal sealed class Columns
         {
-            using var source = new MemoryStream((byte[])packet["data"], false);
-            using var input = new BinaryReader(source);
+            public int[] Owner;
+            public double[] Unrest,First,Second,Mood,History,Works,Law,Heads,Real,Grain,Clout,Bread,Demand,Since,Weights,Capital,Wages;
+            public bool[] Active;
+        }
+
+        public static JObject Run(JObject packet) => Run(packet,null);
+
+        internal static JObject Run(JObject packet,Columns live)
+        {
+            using var source = live!=null?null:new MemoryStream((byte[])packet["data"], false);
+            using var input = live!=null?null:new BinaryReader(source);
             double[] Read(int count)
             {
                 var column = new double[count];
@@ -61,8 +70,8 @@ namespace Ledger.Simulation
             }
             int stage = (int)packet["stage"], week = (int)packet["week"], N = (int)packet["N"],
                 S = (int)packet["S"], groups = (int)packet["NG"];
-            var owner = Array.ConvertAll(Read(S), x => (int)x);
-            var unrest = Read(S);
+            var owner = live?.Owner ?? Array.ConvertAll(Read(S), x => (int)x);
+            var unrest = live?.Unrest ?? Read(S);
             var result = new JArray();
             var clear = new JArray();
             var strikes = new int[N];
@@ -81,13 +90,13 @@ namespace Ledger.Simulation
             {
                 int months = (int)packet["months"], P = (int)packet["P"];
                 var league = packet["league"].ToObject<int[]>();
-                var strike = new Trigger(packet, "L01", Read(S));
-                var lockout = new Trigger(packet, "L02", Read(N));
-                double[] mood = Read(N * groups), history = Read(S * 4), works = Read(N * 12),
-                    law = Read(N), heads = Read(S * P), real = Read(S * P);
-                var active = new bool[S];
-                var wages = new double[S];
-                while (source.Position < source.Length)
+                var strike = new Trigger(packet, "L01", live?.First ?? Read(S));
+                var lockout = new Trigger(packet, "L02", live?.Second ?? Read(N));
+                double[] mood = live?.Mood ?? Read(N * groups), history = live?.History ?? Read(S * 4), works = live?.Works ?? Read(N * 12),
+                    law = live?.Law ?? Read(N), heads = live?.Heads ?? Read(S * P), real = live?.Real ?? Read(S * P);
+                var active = live?.Active ?? new bool[S];
+                var wages = live?.Wages ?? new double[S];
+                while (source!=null && source.Position < source.Length)
                 {
                     int s = (int)input.ReadDouble();
                     bool factory = input.ReadDouble() != 0, closed = input.ReadDouble() != 0;
@@ -136,10 +145,10 @@ namespace Ledger.Simulation
             }
             else if (stage == 1)
             {
-                var riot = new Trigger(packet, "H05", Read(S));
-                var rural = new Trigger(packet, "L06", Read(N));
+                var riot = new Trigger(packet, "H05", live?.First ?? Read(S));
+                var rural = new Trigger(packet, "L06", live?.Second ?? Read(N));
                 var general = new Trigger(packet, "L03");
-                double[] mood = Read(N * groups), grain = Read(N * 4), clout = Read(N * groups), bread = Read(S);
+                double[] mood = live?.Mood ?? Read(N * groups), grain = live?.Grain ?? Read(N * 4), clout = live?.Clout ?? Read(N * groups), bread = live?.Bread ?? Read(S);
                 for (int s = 0; s < S; s++)
                 {
                     int n = owner[s];
@@ -161,10 +170,10 @@ namespace Ledger.Simulation
             }
             else
             {
-                var petition = new Trigger(packet, "L07", Read(N * groups));
-                var secession = new Trigger(packet, "L10", Read(S));
-                double[] clout = Read(N * groups), demand = Read(N * groups), since = Read(N * groups),
-                    weights = Read(S * groups), capital = Read(N);
+                var petition = new Trigger(packet, "L07", live?.First ?? Read(N * groups));
+                var secession = new Trigger(packet, "L10", live?.Second ?? Read(S));
+                double[] clout = live?.Clout ?? Read(N * groups), demand = live?.Demand ?? Read(N * groups), since = live?.Since ?? Read(N * groups),
+                    weights = live?.Weights ?? Read(S * groups), capital = live?.Capital ?? Read(N);
                 var total = new double[N * groups];
                 var weighted = new double[N * groups];
                 for (int s = 0; s < S; s++)
@@ -195,7 +204,7 @@ namespace Ledger.Simulation
                 result.Add(petition.Result());
                 result.Add(secession.Result());
             }
-            if (source.Position != source.Length) throw new InvalidDataException("Political events input size mismatch");
+            if (source!=null && source.Position != source.Length) throw new InvalidDataException("Political events input size mismatch");
             return new JObject { ["groups"] = result, ["clear"] = clear };
         }
     }

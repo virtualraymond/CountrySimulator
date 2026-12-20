@@ -10,7 +10,9 @@ namespace Ledger.Simulation
     {
         const int Mill = 0, Squires = 1, Leagues = 3, Grange = 4;
 
-        public static JObject Run(JObject packet, GameTables tables)
+        public static JObject Run(JObject packet, GameTables tables) => Run(packet,tables,null);
+
+        internal static JObject Run(JObject packet,GameTables tables,SortedDictionary<int,double[]> production)
         {
             int week = (int)packet["week"], n = (int)packet["n"], group = (int)packet["g"];
             if (week < (int)packet["cool"]) return new JObject();
@@ -31,7 +33,7 @@ namespace Ledger.Simulation
             else if (group == Leagues) Strike(packet, tables, result, n, week);
             else if (group == Grange)
             {
-                result["farms"] = Farms((packet["output"]?.Type is null or JTokenType.Null ? null : (byte[])packet["output"]));
+                result["farms"] = production!=null?Farms(production):Farms((packet["output"]?.Type is null or JTokenType.Null ? null : (byte[])packet["output"]));
                 result["unrest"] = 20;
             }
             else result["petition"] = true;
@@ -79,6 +81,11 @@ namespace Ledger.Simulation
                 if (!output.TryGetValue(state, out var sums)) output.Add(state, sums = new double[4]);
                 sums[cls] += reader.ReadDouble() * reader.ReadDouble();
             }
+            return Farms(output);
+        }
+
+        static JArray Farms(SortedDictionary<int,double[]> output)
+        {
             var farms = new JArray();
             foreach (var pair in output)
             {

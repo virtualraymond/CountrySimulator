@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.IO;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -112,13 +111,6 @@ namespace Ledger.Simulation
                 if(!string.IsNullOrEmpty(Scalar.Text(order["why"]))){Set("embassyStall",i,0);EndEmbassy(a,b,Scalar.Text(order["why"]));}
             }
         }
-        byte[] TradeBook()
-        {
-            using var stream=new MemoryStream();
-            using var writer=new BinaryWriter(stream);
-            if(year!=null) for(int i=0;i<year.Length;i++) if(year[i]!=0){writer.Write(i);writer.Write(year[i]);}
-            return stream.ToArray();
-        }
         void Month(int weeks)
         {
             var first=DiplomaticMonth.Run(new JObject{["stage"]="hegemon",["output"]=Values(nations["outputYear"]),
@@ -147,10 +139,10 @@ namespace Ledger.Simulation
                 ["controls"]=Values(state["banks"]?["controls"]),["bonds"]=bonds,["loans"]=loans,["pending"]=pending,
                 ["embargoes"]=embargoes,["memory"]=d["memory"],["commissions"]=d["commissions"],["wars"]=d["wars"],
                 ["hits"]=new JArray(d["warPts"].Select(x=>new JArray(x["importer"],x["exporter"]))),
-                ["trade"]=TradeBook(),["tariff"]=Values(nations["tariffLevel"]),
+                ["tariff"]=Values(nations["tariffLevel"]),
                 ["levels"]=nations["tariffImp"] is JObject imp?Pack(w.Column(imp)):null,
                 ["prevTariff"]=Values(d["prevTariff"]),["prevProtect"]=d["prevProtect"]};
-            var r=DiplomaticMonth.Run(input,tables);
+            var r=DiplomaticMonth.Relations(input,tables,year);
             Apply("rel",r["rel"]); Apply("relTarget",r["target"]);
             foreach(var x in r["lapses"])
             {

@@ -9,7 +9,18 @@ namespace Ledger.Simulation
     {
         static double Clamp(double x, double lo, double hi) => x < lo ? lo : x > hi ? hi : x;
 
-        sealed class Bloc
+        internal sealed class Inputs
+        {
+            public int[] Owner;
+            public double[] Population,Made;
+            public Func<int,(double Gold,double Laws,int Rank)> Country;
+            public Func<int,(double Cohesion,double Mandates,double Progress,double Bonus,int Capital)> Details;
+            public Func<int,int,double> Band;
+            public Func<int,int,(double Leverage,double Relation,double Dependency,bool Border,bool Agreement)> Ties;
+            public readonly List<Bloc> Results=new List<Bloc>();
+        }
+
+        internal sealed class Bloc
         {
             public int Index, Leader;
             public readonly List<int> Members = new List<int>();
@@ -17,18 +28,23 @@ namespace Ledger.Simulation
             public double[] Leverage, Generation;
             public bool Active => Members.Count >= 2;
 
-            public void Observe(BinaryReader input, int weeks, bool[] organized, double[] gdp, double total,
+            public void Observe(BinaryReader input, Inputs live, int weeks, bool[] organized, double[] gdp, double total,
                 int[] top, double[] sum)
             {
                 int n = organized.Length;
-                Cohesion = input.ReadDouble();
-                Mandates = input.ReadDouble();
-                Progress = input.ReadDouble();
-                double depBonus = input.ReadDouble();
-                int shortages = 0, leaders = 0;
-                foreach (int producer in top)
+                int cap=-1;
+                double depBonus;
+                if(live==null)
                 {
-                    if (input.ReadDouble() == 1) shortages++;
+                    Cohesion=input.ReadDouble(); Mandates=input.ReadDouble();
+                    Progress=input.ReadDouble(); depBonus=input.ReadDouble();
+                }
+                else (Cohesion,Mandates,Progress,depBonus,cap)=live.Details(Index);
+                int shortages=0, leaders=0;
+                for(int g=0;g<top.Length;g++)
+                {
+                    int producer=top[g];
+                    if((live==null?input.ReadDouble():live.Band(cap,g))==1) shortages++;
                     if (producer >= 0 && Members.Contains(producer)) leaders++;
                 }
                 foreach (int m in Members) Output += gdp[m];
@@ -37,9 +53,15 @@ namespace Ledger.Simulation
                 Generation = new double[n];
                 for (int t = 0; t < n; t++)
                 {
-                    Leverage[t] = input.ReadDouble();
-                    double rel = input.ReadDouble(), dep = input.ReadDouble();
-                    bool border = input.ReadDouble() != 0, agreement = input.ReadDouble() >= 1;
+                    double rel,dep;
+                    bool border,agreement;
+                    if(live==null)
+                    {
+                        Leverage[t]=input.ReadDouble();
+                        rel=input.ReadDouble(); dep=input.ReadDouble();
+                        border=input.ReadDouble()!=0; agreement=input.ReadDouble()>=1;
+                    }
+                    else (Leverage[t],rel,dep,border,agreement)=live.Ties(Leader,t);
                     if (t == Leader || !organized[t]) continue;
                     bool member = Members.Contains(t);
                     if (member)
@@ -66,7 +88,7 @@ namespace Ledger.Simulation
 
             public void Advance(BinaryWriter output, List<Bloc> blocs, int[] ranks, double[] resistance, double[] sum, int weeks)
             {
-                output.Write(Cohesion);
+                output?.Write(Cohesion);
                 if (Active && Mandates < 3)
                 {
                     int rank = 1;
@@ -77,8 +99,8 @@ namespace Ledger.Simulation
                     Progress += weeks * (raw * MandateFactor);
                     while (Progress >= 2000 && Mandates < 3) { Progress -= 2000; Mandates++; }
                     if (Mandates >= 3) Progress = 0;
-                    output.Write(Mandates);
-                    output.Write(Progress);
+                    output?.Write(Mandates);
+                    output?.Write(Progress);
                 }
                 for (int t = 0; t < Leverage.Length; t++)
                 {
@@ -89,12 +111,15 @@ namespace Ledger.Simulation
                         double gap = target - value, step = Math.Max(1, Math.Abs(gap) * .02);
                         value = Math.Abs(gap) <= step ? target : value + Math.Sign(gap) * step;
                     }
-                    output.Write(t == Leader ? 0.0 : value);
+                    Leverage[t]=t==Leader?0.0:value;
+                    output?.Write(Leverage[t]);
                 }
             }
         }
 
-        public static JObject Run(JObject packet)
+        public static JObject Run(JObject packet) => Run(packet,null);
+
+        internal static JObject Run(JObject packet,Inputs live)
         {
             int n = (int)packet["N"], states = (int)packet["S"], goods = (int)packet["G"], weeks = (int)packet["weeks"];
             var organized = packet["organized"].ToObject<bool[]>();
@@ -114,20 +139,20 @@ namespace Ledger.Simulation
             var rows = new JArray();
             var result = new JObject { ["blocs"] = rows, ["union"] = new JArray(union), ["data"] = "" };
             if (blocs.Count == 0) return result;
-            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
-            var owner = new int[states];
+            using var input = live!=null?null:new BinaryReader(new MemoryStream((byte[])packet["data"], false));
+            var owner = live?.Owner ?? new int[states];
             var population = new double[n];
             var made = new double[n * goods];
-            for (int s = 0; s < states; s++) owner[s] = (int)input.ReadDouble();
+            if(live==null) for (int s = 0; s < states; s++) owner[s] = (int)input.ReadDouble();
             for (int s = 0; s < states; s++)
             {
-                double pop = input.ReadDouble();
+                double pop = live?.Population[s] ?? input.ReadDouble();
                 if (owner[s] >= 0) population[owner[s]] += pop;
             }
             for (int s = 0; s < states; s++)
                 for (int g = 0; g < goods; g++)
                 {
-                    double quantity = input.ReadDouble();
+                    double quantity = live?.Made[s*goods+g] ?? input.ReadDouble();
                     if (owner[s] >= 0) made[owner[s] * goods + g] += quantity;
                 }
             var gdp = new double[n];
@@ -136,9 +161,12 @@ namespace Ledger.Simulation
             double total = 0;
             for (int i = 0; i < n; i++)
             {
-                gdp[i] = input.ReadDouble();
-                double laws = input.ReadDouble();
-                ranks[i] = (int)input.ReadDouble();
+                double laws;
+                if(live==null)
+                {
+                    gdp[i]=input.ReadDouble(); laws=input.ReadDouble(); ranks[i]=(int)input.ReadDouble();
+                }
+                else (gdp[i],laws,ranks[i])=live.Country(i);
                 if (!organized[i]) continue;
                 total += gdp[i];
                 resistance[i] = (25 + 25 * Math.Min(100, population[i] * 1000 / 1e6)) * Math.Max(0, 1 + laws);
@@ -155,9 +183,15 @@ namespace Ledger.Simulation
             var sum = new double[n];
             foreach (var b in blocs)
             {
-                b.Observe(input, weeks, organized, gdp, total, top, sum);
+                b.Observe(input, live, weeks, organized, gdp, total, top, sum);
                 rows.Add(new JObject { ["index"] = b.Index, ["members"] = new JArray(b.Members),
                     ["advance"] = b.Active && b.Mandates < 3 });
+            }
+            if(live!=null)
+            {
+                foreach(var b in blocs) b.Advance(null,blocs,ranks,resistance,sum,weeks);
+                live.Results.AddRange(blocs);
+                return result;
             }
             if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Bloc month input size mismatch");
             using var bytes = new MemoryStream();

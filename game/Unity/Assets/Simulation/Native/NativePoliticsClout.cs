@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -20,25 +19,6 @@ namespace Ledger.Simulation
                 return tech?["index"]?[id]!=null && At(state["nations"]["tech"],n*tech["rows"].Count()+Scalar.Integer(tech["index"][id]))==1;
             }
             static bool Exists(JToken token)=>token!=null && token.Type!=JTokenType.Null;
-            byte[] Pack(params JToken[] arrays)
-            {
-                using var bytes=new MemoryStream();
-                using var writer=new BinaryWriter(bytes);
-                foreach(var token in arrays.Where(Exists))
-                {
-                    if(token is JArray a) foreach(var x in a) writer.Write(Scalar.Real(x));
-                    else if(world.Column(token) is double[] values)
-                    {
-                        int length=checked(values.Length*8);
-                        int offset=checked((int)bytes.Position);
-                        bytes.SetLength(offset+length);
-                        Buffer.BlockCopy(values,0,bytes.GetBuffer(),offset,length);
-                        bytes.Position=offset+length;
-                    }
-                    else foreach(double number in NativeWorld.Numbers(world.Column(token))) writer.Write(number);
-                }
-                return bytes.ToArray();
-            }
             JObject CountPacket(JObject pin,JObject scratch,Ledger.Simulation.Clout.Pass pass)
             {
                 var policy=new System.Collections.Generic.List<double>(N*22); var nations=state["nations"];

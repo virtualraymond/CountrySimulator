@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -30,83 +30,84 @@ namespace Ledger.Simulation
                 foreach (var bd in world["buildings"])
                     if (Scalar.Text(bd["type"])=="port" && !IsOn(bd["closed"]) && !IsOn(bd["mothballed"]) &&
                         Scalar.Real(bd["capacity"])>Math.Max(0,Scalar.OptionalReal(bd["moth"])??0)) ports[Scalar.Integer(bd["state"])]=true;
-            using var stream=new MemoryStream();
-            using var b=new BinaryWriter(stream);
-            for (int i=0;i<R;i++)
+            var rng=w.Random["population"];
+            double Shipment(int r,int lot)
             {
-                b.Write(region[i]);
-                var profile=w.Data["populationMeta"]["regions"][i]["prof"] as JObject;
-                b.Write(Scalar.OptionalReal(profile?["chol"])??0);
-                if (shipped!=null)
-                    for (int g=0;g<goods;g++) for (int k=0;k<4;k++)
-                    {
-                        int j=(i*goods+g)*52+((week-k)%52+52)%52;
-                        b.Write(shipped[j]+bought[j]);
-                    }
+                int j=(r*goods+lot/4)*52+((week-lot%4)%52+52)%52;
+                return shipped[j]+bought[j];
             }
-            var ages=Values(p["n"]);
-            for (int s=0;s<S;s++)
-            {
-                b.Write(pressure[s]); b.Write(portUse[s]); b.Write(nation[s]>=0 ? quarantine[nation[s]] : 0);
-                b.Write(Values(city["Pr"])[s]); b.Write(Values(city["Ps"])[s]);
-                b.Write((int)chol[s]); b.Write(immune[s]);
-                var zone=t["states"][s]["seaZone"];
-                b.Write(ports[s] && (zone?.Type==JTokenType.String ? !string.IsNullOrEmpty(Scalar.Text(zone)) : Scalar.OptionalInteger(zone)>=0));
-                if (chol[s]<=0) continue;
-                b.Write(Values(city["svCity"])[s]);
-                for (int j=s*P*3;j<(s+1)*P*3;j++) b.Write(ages[j]);
-                var adjacent=t.Rows("legs").SelectMany(row=>{
-                    int a=t["states"].IndexOf(Scalar.Text(row["from"])), to=t["states"].IndexOf(Scalar.Text(row["to"]));
-                    return new[]{a==s?to:-1,to==s?a:-1};
-                }).Where(j=>j>=0).ToArray();
-                b.Write(adjacent.Length);
-                foreach (int j in adjacent) b.Write(j);
-            }
-            foreach (var route in TradeRows.Get(w))
-            {
-                if (route.Path.Sea is not RouteUnits.Voyage sea || sea.Region.HasValue || !(route.Flow>0)) continue;
-                int a=route.Src, dest=route.Dst;
-                if (a!=dest && (chol[a]>0 || chol[dest]>0)) { b.Write(a); b.Write(dest); }
-            }
-            var output=Disease.Run(new JObject { ["data"]=stream.ToArray(),["states"]=S,["regions"]=R,
-                ["week"]=week,["weeks"]=weeks,["lots"]=shipped!=null?goods*4:0,["city"]=new JArray(Enumerable.Range(0,P).Select(CityType)) },w.Random["population"]);
-            using var r=Read(output);
-            Copy(r,p["regionChol"]);
-            double mean=r.ReadDouble();
+            var levels=w.Column<double>(p["regionChol"]);
+            double mean=Disease.Regions(rng,R,shipped==null?0:goods*4,r=>region[r],
+                r=>Scalar.OptionalReal((w.Data["populationMeta"]["regions"][r]["prof"] as JObject)?["chol"])??0,
+                Shipment,(r,v)=>levels[r]=v);
+            var states=new Disease.State[S];
             var high=w.Column<byte>(p["pressHigh"]);
-            for (int s=0;s<S;s++)
+            var residents=Values(city["Pr"]);var slums=Values(city["Ps"]);
+            int portCount=0,active=0;
+            double portSum=0;
+            for(int s=0;s<S;s++)
             {
-                byte flag=r.ReadByte();
+                var zone=t["states"][s]["seaZone"];
+                bool port=ports[s] && (zone?.Type==JTokenType.String ? !string.IsNullOrEmpty(Scalar.Text(zone)) : Scalar.OptionalInteger(zone)>=0);
+                if(port){portCount++;portSum+=portUse[s];}
+                if(chol[s]>0) active++;
+                states[s]=new Disease.State {
+                    Pressure=pressure[s],PortUse=portUse[s],Quarantine=nation[s]>=0?quarantine[nation[s]]:0,
+                    Residents=residents[s],Slums=slums[s],Left=chol[s],Immune=immune[s],Port=port,Active=chol[s]>0
+                };
+                byte flag=(byte)(pressure[s]>70 && mean>.5?1:0);
                 if (flag!=0 && high[s]==0) Alert(new JObject { ["kind"]="disease-pressure",["state"]=Id(s),["pressure"]=pressure[s],["abar"]=mean });
                 high[s]=flag;
             }
             var deaths=Values(p["cholDead"]);
             var source=w.Column<sbyte>(p["cholSrc"]);
-            for (int i=0;i<Scalar.Integer(output["active"]);i++)
+            if(active>0)
             {
-                int s=r.ReadInt32();
-                immune[s]=r.ReadInt32();
-                int count=r.ReadInt32();
-                for (int j=0;j<count;j++) NativeMigration.TakeOut(w,r.ReadInt32(),new[]{r.ReadDouble(),r.ReadDouble(),r.ReadDouble()});
-                double dead=r.ReadDouble();
-                Values(world["flows"]["pop"])[8*s+2]+=dead;
-                deaths[s]+=dead;
-                chol[s]=(short)r.ReadInt32();
-                if (chol[s]!=0) continue;
-                Reason(new JObject { ["kind"]="disease",["actor"]=Actor(s),["act"]="cholera_end",["amount"]=deaths[s],
-                    ["because"]=new JArray(Factor("source",(int)source[s]),Factor("pressure",pressure[s])) });
-                deaths[s]=0;
+                var ages=Values(p["n"]);var servant=Values(city["svCity"]);
+                var types=Enumerable.Range(0,P).Select(CityType).ToArray();
+                var links=new List<int>[S];
+                void Link(int a,int dest)
+                {
+                    if(a>=0 && dest>=0 && states[a].Active) (links[a]??=new List<int>()).Add(dest);
+                }
+                foreach(var row in t.Rows("legs"))
+                {
+                    int a=t["states"].IndexOf(Scalar.Text(row["from"])),dest=t["states"].IndexOf(Scalar.Text(row["to"]));
+                    Link(a,dest);Link(dest,a);
+                }
+                foreach(var route in TradeRows.Get(w))
+                {
+                    if(route.Path.Sea is not RouteUnits.Voyage sea || sea.Region.HasValue || !(route.Flow>0)) continue;
+                    int a=route.Src,dest=route.Dst;
+                    if(a==dest || a<0 || dest<0 || a>=S || dest>=S) continue;
+                    if(states[a].Active) (states[a].Sea??=new List<int>()).Add(dest);
+                    if(states[dest].Active) (states[dest].Sea??=new List<int>()).Add(a);
+                }
+                var flow=Values(world["flows"]["pop"]);
+                for(int s=0;s<S;s++)
+                {
+                    var state=states[s];
+                    if(!state.Active) continue;
+                    state.Adjacent=links[s]?.ToArray()??Array.Empty<int>();
+                    double dead=Disease.ActiveMonth(state,s,types,week,weeks,servant[s],i=>ages[i],
+                        (cell,x,y,z)=>NativeMigration.TakeOut(w,cell,new[]{x,y,z}));
+                    immune[s]=state.Immune;
+                    flow[8*s+2]+=dead;
+                    deaths[s]+=dead;
+                    chol[s]=(short)state.Left;
+                    if (chol[s]!=0) continue;
+                    Reason(new JObject { ["kind"]="disease",["actor"]=Actor(s),["act"]="cholera_end",["amount"]=deaths[s],
+                        ["because"]=new JArray(Factor("source",(int)source[s]),Factor("pressure",pressure[s])) });
+                    deaths[s]=0;
+                }
             }
-            while (r.BaseStream.Position<r.BaseStream.Length)
-            {
-                int s=r.ReadInt32(), src=r.ReadInt32(), from=r.ReadInt32();
-                chol[s]=(short)r.ReadInt32(); immune[s]=r.ReadInt32(); source[s]=(sbyte)src; deaths[s]=0;
-                double share=r.ReadDouble();
+            Disease.Spread(states,week,weeks,rng,mean,portCount,portSum,(s,src,from,share)=>{
+                chol[s]=(short)states[s].Left;immune[s]=states[s].Immune;source[s]=(sbyte)src;deaths[s]=0;
                 Reason(new JObject { ["kind"]="disease",["actor"]=Actor(s),["act"]="cholera",
                     ["because"]=new JArray(Factor("source",src),Factor(src==3?"from":"region",from),Factor("pressure",pressure[s]),
                         Factor("slum_share",share),new JObject { ["factor"]="cover" }) });
                 Alert(new JObject { ["kind"]="cholera",["state"]=Id(s),["source"]=src,["from"]=from,["pressure"]=pressure[s],["slum_share"]=share });
-            }
+            });
         }
     }
 }

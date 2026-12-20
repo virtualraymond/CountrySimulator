@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -17,7 +16,8 @@ namespace Ledger.Simulation
             // An immediate response to a card can change the next stage's inputs.
             for (int stage = 0; stage < 3; stage++)
             {
-                var result = PoliticalEvents.Run(EventInputs(w, pin, scratch["bread"], stage));
+                var inputs=EventInputs(w,pin,scratch["bread"],stage,out var columns);
+                var result=PoliticalEvents.Run(inputs,columns);
                 if (result["clear"].HasValues)
                 {
                     var clear = result["clear"].Values<int>().ToArray();
@@ -76,7 +76,7 @@ namespace Ledger.Simulation
             p["queue"] = new JArray(queue.Where(q => Scalar.OptionalInteger(q["weeks"]) > 0));
         }
 
-        static JObject EventInputs(NativeWorld w, JObject pin, JToken bread, int stage)
+        static JObject EventInputs(NativeWorld w, JObject pin, JToken bread, int stage,out PoliticalEvents.Columns columns)
         {
             var state = w.State;
             var p = state["politics"];
@@ -85,16 +85,10 @@ namespace Ledger.Simulation
                 ["stage"] = stage, ["N"] = count, ["S"] = state["dims"]["nStates"],
                 ["NG"] = GroupKeys.Length, ["week"] = state["week"], ["cool"] = p["cool"]
             };
-            using var stream = new MemoryStream();
-            using var writer = new BinaryWriter(stream);
-            void Pack(params JToken[] columns)
-            {
-                foreach (var column in columns)
-                    if (column is JObject)
-                        foreach(double number in NativeWorld.Numbers(w.Column(column))) writer.Write(number);
-                    else foreach (var value in column) writer.Write(Scalar.Real(value));
-            }
-            Pack(state["states"]["nation"], p["unrest"]);
+            double[] Values(JToken token)=>NativeMovements.Numbers(w,token);
+            columns=new PoliticalEvents.Columns {
+                Owner=NativeWorld.Integers(w.Column(state["states"]["nation"])),Unrest=Values(p["unrest"])
+            };
             if (stage < 2)
             {
                 packet["strikes"] = new JArray(p["strikes"].Select(s => new JArray(s["state"], s["until"])));
@@ -106,31 +100,49 @@ namespace Ledger.Simulation
                 packet["months"] = p["months"];
                 packet["P"] = pin["nP"];
                 packet["league"] = new JArray(LeagueJobs(w));
-                Pack(t["L01"], t["L02"], p["mood"], p["rwHist"], p["worksRing"]);
+                columns.First=Values(t["L01"]);
+                columns.Second=Values(t["L02"]);
+                columns.Mood=Values(p["mood"]);
+                columns.History=Values(p["rwHist"]);
+                columns.Works=Values(p["worksRing"]);
                 var law = w.Column<byte>(p["law"]);
-                for (int n = 0; n < count; n++) writer.Write((double)law[n * LawKeys.Length + 5]);
-                Pack(pin["heads"], pin["rw"]);
+                columns.Law=new double[count];
+                for(int n=0;n<count;n++) columns.Law[n]=law[n*LawKeys.Length+5];
+                columns.Active=new bool[columns.Owner.Length];
+                columns.Wages=new double[columns.Owner.Length];
+                columns.Heads=Values(pin["heads"]);
+                columns.Real=Values(pin["rw"]);
                 foreach (var b in state["buildings"])
                 {
                     int cls = Scalar.OptionalInteger(p["typeCls"][Scalar.Text(b["type"])]) ?? 3;
                     if (cls != 1 && cls != 2) continue;
-                    writer.Write(Scalar.Real(b["state"]));
-                    writer.Write(cls == 2 ? 1d : 0d);
-                    writer.Write(Scalar.OptionalFlag(b["closed"]) == true ? 1d : 0d);
-                    writer.Write(WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Wages) ?? 0);
+                    int s=Scalar.Integer(b["state"]);
+                    if(s<0 || s>=columns.Owner.Length) continue;
+                    if(Scalar.OptionalFlag(b["closed"])!=true) columns.Active[s]=true;
+                    if(cls==2) columns.Wages[s]+=WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Wages)??0;
                 }
             }
             else if (stage == 1)
             {
                 packet["grainN"] = p["grainN"];
-                Pack(t["H05"], t["L06"], p["mood"], p["grainYear"], p["clout"], bread);
+                columns.First=Values(t["H05"]);
+                columns.Second=Values(t["L06"]);
+                columns.Mood=Values(p["mood"]);
+                columns.Grain=Values(p["grainYear"]);
+                columns.Clout=Values(p["clout"]);
+                columns.Bread=Values(bread);
             }
             else
             {
-                Pack(t["L07"], t["L10"], p["clout"], p["demand"], p["demandSince"], p["weightS"]);
-                for (int n = 0; n < count; n++) writer.Write((double)CampaignCapital(w, n));
+                columns.First=Values(t["L07"]);
+                columns.Second=Values(t["L10"]);
+                columns.Clout=Values(p["clout"]);
+                columns.Demand=Values(p["demand"]);
+                columns.Since=Values(p["demandSince"]);
+                columns.Weights=Values(p["weightS"]);
+                columns.Capital=new double[count];
+                for(int n=0;n<count;n++) columns.Capital[n]=CampaignCapital(w,n);
             }
-            packet["data"] = stream.ToArray();
             return packet;
         }
 
