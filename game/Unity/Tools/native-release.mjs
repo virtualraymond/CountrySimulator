@@ -103,7 +103,7 @@ async function build(mode) {
       "$shortcut=$shell.CreateShortcut((Join-Path $env:LEDGER_RELEASE 'Play Fullscreen.lnk'))",
       "$shortcut.TargetPath=Join-Path $env:LEDGER_RELEASE 'Ledger.exe'",
       "$shortcut.WorkingDirectory=$env:LEDGER_RELEASE",
-      "$shortcut.Arguments='-screen-fullscreen 1 -window-mode borderless'",
+      "$shortcut.Arguments='-ledgerEarth -force-d3d11 -screen-fullscreen 1 -window-mode borderless'",
       "$shortcut.Save()"
     ].join(';')],{windowsHide:true,env:{...process.env,LEDGER_RELEASE:release}});
     await requireFile(join(release,'Play Fullscreen.lnk'));
