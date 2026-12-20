@@ -121,15 +121,16 @@ namespace Ledger.Simulation
                     foreach(var flow in recipe.Outputs)
                         if(!flow.IsService && flow.Index==g) { o=flow; break; }
                     double factor = p.Inputs.PostingFactor(b);
-                    made = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *
-                        w.Column<double>(w.State["mods"]["output"])[i] * p.ScaleOf(b,bd);
+                    ref readonly var producer=ref p.GetProducer(b,bd);
+                    made = o.PerCapacity * producer.Capacity * producer.Run * factor *
+                        p.Output[i] * producer.Scale;
                     if (recipe.YieldApplies)
                     {
                         var state = p.T["states"][s];
-                        made *= w.State["states"]["fertility"] is JObject f ? w.Column<double>(f)[s] :
+                        made *= p.Fertility!=null ? p.Fertility[s] :
                             Scalar.OptionalReal(state["farmYield"]) ?? Scalar.OptionalReal(state["fertility"]) ?? 1;
                     }
-                    if (politics != null) made *= w.Column<double>(politics["outMult"])[cls];
+                    if (politics != null) made *= p.PoliticalOutput[cls];
                     made *= Bloc(p,bd,s);
                     if (bd["ramp"] is JObject ramp)
                         made *= .5 + .5 * Math.Min(1,Math.Max(0,(Scalar.Real(w.State["week"]) - Scalar.Real(ramp["w0"])) / Math.Max(1,Scalar.Real(ramp["len"]))));
@@ -174,9 +175,10 @@ namespace Ledger.Simulation
                 foreach(var flow in p.Plan.Methods[b].Outputs)
                     if(flow.IsService && flow.Index==k) { o=flow; break; }
                 double factor = p.Inputs.PostingFactor(b);
-                double use = p.Sector >= 0 && BuildingMetrics.KindOf(bd) == "construction" ? p.Inputs.ConstructionUse(s) : 1;
-                double q = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *
-                    p.ScaleOf(b,bd) * use * Bloc(p,bd,s);
+                ref readonly var producer=ref p.GetProducer(b,bd);
+                double use = producer.Sector ? p.Inputs.ConstructionUse(s) : 1;
+                double q = o.PerCapacity * producer.Capacity * producer.Run * factor *
+                    producer.Scale * use * Bloc(p,bd,s);
                 if (q > 0) WeeklyAccount.Add(bd["acct"],WeeklyAccount.Field.MadeVal,q * p.Price(s,o));
                 book.AddSell(Holder.Building,b,q,-1,q);
             }

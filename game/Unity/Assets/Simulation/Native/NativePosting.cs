@@ -21,14 +21,41 @@ namespace Ledger.Simulation
             readonly JArray buildings;
             readonly double[] goodsExpected,servicesExpected,goodsBase,servicesBase,goodsPrice,servicesPrice;
             public readonly bool[] Store;
-            public readonly double[] Scale;
+            // Supply and staffing are fixed before orders are posted. Prices
+            // still move within the week and must be read from their columns.
+            internal struct Producer
+            {
+                internal double Capacity,Run,Scale;
+                internal bool Ready,Public,Stopped,Sector;
+            }
+            readonly Producer[] producers;
+            internal readonly double[] Output,PoliticalOutput,Fertility;
+            internal ref readonly Producer GetProducer(int index,JObject row)
+            {
+                ref var item=ref producers[index];
+                if(!item.Ready)
+                {
+                    string type=BuildingMetrics.KindOf(row);
+                    item.Capacity=Scalar.Real(row["capacity"]);
+                    item.Run=Scalar.Real(row["run"]);
+                    item.Scale=Inputs.EconomyOfScale(row);
+                    item.Public=Scalar.OptionalFlag(T.Find("buildings",type)?["public"])==true;
+                    item.Stopped=Inputs.Stopped(index);
+                    item.Sector=type=="construction" && Sector>=0;
+                    item.Ready=true;
+                }
+                return ref item;
+            }
             public Week(NativeWorld w, JArray reasons, JObject scratch)
             {
                 W = w;
                 buildings=(JArray)w.State["buildings"];
-                Scale=new double[buildings.Count];
+                producers=new Producer[buildings.Count];
                 // Bind each column once. The price setters mutate its elements during clearing.
                 double[] Bind(string group,string field) => w.State[group]?[field] is JObject marker ? w.Column<double>(marker) : null;
+                Output=Bind("mods","output");
+                PoliticalOutput=Bind("politics","outMult");
+                Fertility=Bind("states","fertility");
                 goodsExpected=Bind("markets","pe");
                 servicesExpected=Bind("services","pe");
                 goodsBase=Bind("markets","base");
@@ -51,15 +78,18 @@ namespace Ledger.Simulation
                 Cart = recipes.ServiceIndex("haulage");
             }
             public JObject Building(int b) => (JObject)buildings[b];
-            public double ScaleOf(int b,JObject bd) => Scale[b]!=0 ? Scale[b] : (Scale[b]=Inputs.EconomyOfScale(bd));
             public void Reason(JObject obj) { obj["week"] = W.State["week"]; Reasons.Add(obj); }
             public void Alert(JObject obj) { obj["week"] = W.State["week"]; ((JArray)W.State["alerts"]).Add(obj); }
             public double Price(int s, Recipe.Flow flow, string key = "pe")
             {
-                var column = flow.IsService
+                return Price(s,flow.Index,flow.IsService,key);
+            }
+            public double Price(int s,int index,bool service,string key)
+            {
+                var column = service
                     ? key=="pe" ? servicesExpected : key=="base" ? servicesBase : servicesPrice
                     : key=="pe" ? goodsExpected : key=="base" ? goodsBase : goodsPrice;
-                return column?[s * (flow.IsService ? K : G) + flow.Index] ?? 0;
+                return column?[s * (service ? K : G) + index] ?? 0;
             }
         }
 
@@ -102,10 +132,11 @@ namespace Ledger.Simulation
                 int b = order.Building, tag = order.Slot;
                 var bd = p.Building(b);
                 var recipe = p.Plan.Methods[b];
-                if (tag != -2 && p.Inputs.Stopped(b)) { Fill(bd,tag,tag >= 0 ? 1 : 0); continue; }
-                double running = Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * p.ScaleOf(b,bd);
+                ref readonly var producer=ref p.GetProducer(b,bd);
+                if (tag != -2 && producer.Stopped) { Fill(bd,tag,tag >= 0 ? 1 : 0); continue; }
+                double running = producer.Capacity * producer.Run * producer.Scale;
                 double qty = tag == -2 ? p.Plan.Carting[b] : order.Quantity * running;
-                bool sector = tag >= 0 && BuildingMetrics.KindOf(bd) == "construction" && p.Sector >= 0;
+                bool sector = tag >= 0 && producer.Sector;
                 if (sector) qty *= p.Inputs.ConstructionUse(s);
                 double current = qty;
                 if (tag >= 0 && !service && qty > 0 && p.Store[idx])
@@ -116,11 +147,10 @@ namespace Ledger.Simulation
                 foreach (var f in recipe.Inputs) cost += f.PerCapacity * p.Price(s,f);
                 double bid = tag >= 0 ? (revenue - (cost - order.Quantity * p.Price(s,recipe.Inputs[tag]))) / order.Quantity
                                       : (revenue - cost) * running / qty;
-                if ((sector && !service) || Scalar.OptionalFlag(p.T.Find("buildings",BuildingMetrics.KindOf(bd))?["public"]) == true)
+                if ((sector && !service) || producer.Public)
                 {
-                    var f = new Recipe.Flow { Index = idx, IsService = service };
-                    double basis = p.Price(s,f,"base");
-                    bid = 1.75 * (basis != 0 ? basis : p.Price(s,f,"price"));
+                    double basis=p.Price(s,idx,service,"base");
+                    bid=1.75*(basis!=0?basis:p.Price(s,idx,service,"price"));
                 }
                 if (!(bid > 0)) bid = 0;
                 if (tag <= -3 || (tag >= 0 && service)) Fill(bd,tag,0);

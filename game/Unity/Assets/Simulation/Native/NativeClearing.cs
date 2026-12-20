@@ -49,6 +49,7 @@ namespace Ledger.Simulation
             internal readonly int[] nations;
             readonly int[] home;
             internal double[] used;
+            internal NativeHouseholds.Purchases Purchases;
             internal readonly JArray buildings;
             readonly double[] cash;
             readonly int professions;

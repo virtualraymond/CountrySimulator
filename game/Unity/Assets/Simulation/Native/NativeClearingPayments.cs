@@ -51,7 +51,9 @@ namespace Ledger.Simulation
                         NativePosting.NoteBuy(w, reasons, scratch, b.Id, b.Tag, b.Quantity, b.Got, cost);
                         break;
                     case Holder.Households:
-                        NativeHouseholds.NoteBuy(w, reasons, scratch, b.Id, g, b.Quantity, b.Got, cost);
+                        if(w.LiveAccounts)
+                            NativeHouseholds.NoteBuy(w,c.Purchases??=NativeHouseholds.PurchasesFor(w,scratch),book.IsService,b.Id,g,b.Got,cost);
+                        else NativeHouseholds.NoteBuy(w, reasons, scratch, b.Id, g, b.Quantity, b.Got, cost);
                         break;
                     case Holder.Trader when book.IsService:
                         NativeTraders.NoteBuy(w, reasons, scratch, b.Id, b.Tag, b.Quantity, b.Got, cost, true, s);

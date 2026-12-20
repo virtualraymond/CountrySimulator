@@ -92,7 +92,7 @@ namespace Ledger.Simulation
             }
         }
 
-        sealed class Purchases
+        internal sealed class Purchases
         {
             internal readonly HouseholdPrices Needs;
             internal readonly GameTables Tables;
@@ -100,12 +100,16 @@ namespace Ledger.Simulation
             internal readonly int[] Nations;
             internal readonly double[] Budget, Spent, BuyK, BuyG, Got, QSlot, StapleGot, NeedSpend;
             internal double[] Duty,DutyBase;
+            internal readonly JObject Fiscal;
+            internal readonly double?[] StapleRatio;
 
             internal Purchases(NativeWorld w,JToken hh)
             {
                 Tables=NativeData.Tables(w.Data);
                 Needs=HouseholdBudget.PricesFor(Tables);
                 Goods=Tables["goods"].Count;
+                Fiscal=w.State["fiscal"] as JObject;
+                StapleRatio=new double?[Goods];
                 Nations=w.Column<int>(w.State["states"]["nation"]);
                 var h=w.State["households"];
                 Budget=w.Column<double>(h["budget"]);
@@ -122,14 +126,24 @@ namespace Ledger.Simulation
         public static void NoteBuy(NativeWorld w, JArray reasons, JObject scratch, int id, int good,
             double ordered, double got, double cost)
         {
+            NoteBuy(w,PurchasesFor(w,scratch),Scalar.OptionalFlag(scratch["hh"]["services"])==true,id,good,got,cost);
+        }
+
+        internal static Purchases PurchasesFor(NativeWorld w,JObject scratch)
+        {
             var hh=scratch["hh"];
             var columns=hh.Annotation<Purchases>();
-            if (columns==null) hh.AddAnnotation(columns=new Purchases(w,hh));
+            if(columns==null)hh.AddAnnotation(columns=new Purchases(w,hh));
+            return columns;
+        }
+
+        internal static void NoteBuy(NativeWorld w,Purchases columns,bool service,int id,int good,double got,double cost)
+        {
             var needs=columns.Needs;
             var tables=columns.Tables;
             columns.Budget[id] -= cost;
             columns.Spent[id] += cost;
-            if (Scalar.OptionalFlag(hh["services"]) == true)
+            if (service)
             {
                 columns.BuyK[id * needs.NK + good] += cost;
                 return;
@@ -148,14 +162,15 @@ namespace Ledger.Simulation
                 if (!(qty > 0)) continue;
                 if (need == needs.Staple || need == needs.LuxuryFood)
                 {
-                    double ratio = needs.Packages == null ? 1 : Scalar.Real(tables["goods"][good]["basePrice"]) /
-                        Scalar.Real(tables["goods"][needs.List[needs.Staple].Items[0].Index]["basePrice"]);
+                    double ratio = needs.Packages==null ? 1 : (columns.StapleRatio[good]??=
+                        Scalar.Real(tables["goods"][good]["basePrice"]) /
+                        Scalar.Real(tables["goods"][needs.List[needs.Staple].Items[0].Index]["basePrice"]));
                     columns.StapleGot[id] += qty * ratio;
                 }
                 columns.NeedSpend[s * needs.NN + need] += cost * (qty / got);
                 left -= qty;
             }
-            if (cost > 0 && w.State["fiscal"] is JObject fiscal)
+            if (cost > 0 && columns.Fiscal is JObject fiscal)
             {
                 int n = columns.Nations[s];
                 double duty = (columns.Duty ??= w.Column<double>(fiscal["duty"]))[n * ng + good];
