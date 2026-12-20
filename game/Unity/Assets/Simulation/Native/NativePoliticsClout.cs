@@ -106,7 +106,6 @@ namespace Ledger.Simulation
                 scratch["localSupport"]=world.LiveAccounts?world.AddColumn(support):new JArray(support);
                 var ballots=pass.Ballots;
                 var detail=pass.Details;
-                p["cloutDetail"]=detail;
                 var elected=new bool[N];
                 for(int n=0;n<N;n++)elected[n]=ElectionStep(world,reasons,scratch,n,ballots);
                 var shares=kernel.Shares(NativeMovements.Numbers(world,p["elected"]));
@@ -114,7 +113,14 @@ namespace Ledger.Simulation
                 shares.State.CopyTo(world.Column(p["weightS"]),0);
                 scratch["politicsWPG"]=world.LiveAccounts?world.AddColumn(shares.Profession):new JArray(shares.Profession);
                 scratch["politicsWSPG"]=world.LiveAccounts?world.AddColumn(shares.Local):new JArray(shares.Local);
-                for(int k=0;k<size;k++)detail[k]["election"]=Get("elected",k);
+                for(int k=0;k<size;k++)detail.Rows[k].Election=Get("elected",k);
+                if(world.LiveAccounts)
+                {
+                    var marker=new JArray();
+                    marker.AddAnnotation(detail);
+                    p["cloutDetail"]=marker;
+                }
+                else p["cloutDetail"]=detail.Export();
                 for(int n=0;n<N;n++)UpdateGovernment(world,reasons,scratch,n,elected[n]);
                 p["memberShares"]=world.AddColumn(support);
             }

@@ -21,37 +21,77 @@ namespace Ledger.Simulation
 
         // Preserve first-insertion order for the saved breakdown, including
         // effects that cancel to zero over multiple population groups.
-        sealed class Totals
+        internal sealed class Totals
         {
-            readonly List<string> keys = new List<string>();
-            readonly Dictionary<string, double> values = new Dictionary<string, double>();
-            public void Add(string key, double value)
+            readonly string[] keys;
+            // Values are indexed by profession/effect. The first 'count'
+            // Order entries preserve first contribution order even at zero.
+            readonly (double Value,int Order,bool Seen)[] slots;
+            int count;
+            internal Totals(string[] names)
             {
-                if (!values.TryGetValue(key, out var prior)) keys.Add(key);
-                values[key] = prior + value;
+                keys=names;
+                slots=new (double,int,bool)[keys.Length];
+            }
+            internal void Add(int index,double value)
+            {
+                if(!slots[index].Seen)
+                {
+                    slots[index].Seen=true;
+                    slots[count++].Order=index;
+                }
+                slots[index].Value+=value;
             }
             internal JObject Export()
             {
                 var row=new JObject();
-                foreach(string key in keys)row[key]=values[key];
+                for(int j=0;j<count;j++)
+                {
+                    int i=slots[j].Order;
+                    row[keys[i]]=slots[i].Value;
+                }
                 return row;
             }
             public void Write(BinaryWriter writer)
             {
-                writer.Write(checked((byte)keys.Count));
-                foreach (string key in keys)
+                writer.Write(checked((byte)count));
+                for(int j=0;j<count;j++)
                 {
-                    var bytes = Encoding.UTF8.GetBytes(key);
+                    int i=slots[j].Order;
+                    var bytes=Encoding.UTF8.GetBytes(keys[i]);
                     writer.Write(checked((byte)bytes.Length));
                     writer.Write(bytes);
-                    writer.Write(values[key]);
+                    writer.Write(slots[i].Value);
                 }
             }
         }
-        sealed class Detail
+        static readonly string[] BonusNames={"Temporary effects","Tenant Farmers","Serfdom","Local Police",
+            "Militarized Police","National Guard","Health System","Church and State","Private Schools"};
+        internal sealed class Detail
         {
-            public readonly Totals Jobs = new Totals(), Changes = new Totals(), Bonuses = new Totals();
-            public double Base;
+            internal readonly Totals Jobs,Changes=new Totals(Effects),Bonuses=new Totals(BonusNames);
+            internal Detail(string[] names)=>Jobs=new Totals(names);
+            public double Base,Modifier,Election;
+
+            internal JObject View()=>new JObject {
+                ["professions"]=Jobs.Export(),["effects"]=Changes.Export(),["wealth"]=Base,
+                ["election"]=Election,["modifier"]=Modifier,["bonuses"]=Bonuses.Export()
+            };
+        }
+
+        // The breakdown is read-only once election weights have been attached.
+        // A panel requests a single row. Only the save writer needs the whole set.
+        internal sealed class Breakdown
+        {
+            internal readonly Detail[] Rows;
+            internal Breakdown(Detail[] rows)=>Rows=rows;
+            internal JArray Export()
+            {
+                var result=new JArray();
+                foreach(var row in Rows)result.Add(row.View());
+                return result;
+            }
+            internal JObject At(int i)=>(uint)i<(uint)Rows.Length?Rows[i].View():null;
         }
         sealed class Policy
         {
@@ -143,7 +183,7 @@ namespace Ledger.Simulation
             internal double[] Policy,Owners,Heads,Literacy,City;
             internal double[][] Optional;
             internal double[] Lean,Support,Supporters,Ballots;
-            internal JArray Details;
+            internal Breakdown Details;
         }
 
         public JObject Count(JObject packet, GameTables tables)=>Count(packet,tables,null);
@@ -174,13 +214,39 @@ namespace Ledger.Simulation
             local = new double[cells * Groups]; supporters = new double[size]; population = new double[nations];
             wealth = new double[size]; modifier = new double[size]; Array.Fill(modifier, 1.0);
             var lean = new double[size * P]; var ballots = new double[size];
+            var ids=new string[P];
+            var types=new string[P];
+            var strataByJob=new string[P];
+            var ruralShare=new double[P];
+            var jobSlot=new int[P];
+            for(int i=0;i<P;i++)
+            {
+                ids[i]=jobs.Count==0?"":(string)jobs[i][0];
+                types[i]=jobs.Count==0?"":(string)jobs[i][1];
+                if(types[i]!="")
+                {
+                    strataByJob[i]=(string)jobs[i][2];
+                    ruralShare[i]=(double)jobs[i][3];
+                }
+                jobSlot[i]=Array.IndexOf(ids,ids[i],0,i+1);
+            }
+            var first=new int[nations];
+            var nextState=new int[states];
+            Array.Fill(first,-1);
+            for(int i=states-1;i>=0;i--)
+            {
+                int owner=(int)nation[i];
+                if((uint)owner>=(uint)nations || owner!=nation[i])continue;
+                nextState[i]=first[owner];
+                first[owner]=i;
+            }
             var details = new Detail[size];
-            for (int k = 0; k < size; k++) details[k] = new Detail();
+            for (int k = 0; k < size; k++) details[k] = new Detail(ids);
             void Boost(int k, string name, double value)
             {
                 if (value == 0) return;
                 modifier[k] += value;
-                details[k].Bonuses.Add(name, value);
+                details[k].Bonuses.Add(Array.IndexOf(BonusNames,name),value);
             }
             foreach (var m in packet["boosts"])
                 if ((int)m["until"] > week) Boost((int)m["nation"] * Groups + (int)m["group"], "Temporary effects", (double)m["mult"]);
@@ -213,21 +279,21 @@ namespace Ledger.Simulation
                 double schools = law.Education != 0 ? law.Schools : 0;
                 if (law.Education == 2) Boost(start + 5, "Private Schools", .1 * schools);
                 Array.Clear(byJob, 0, P);
-                for (int s = 0; s < states; s++) if (nation[s] == n)
+                for (int s=first[n];s>=0;s=nextState[s])
                 for (int p = 0; p < P; p++)
                 {
                     int i = s * P + p;
                     double h = heads[i];
                     if (!(h > 0)) continue;
                     population[n] += h;
-                    string id = jobs.Count > 0 ? (string)jobs[p][0] : "";
-                    string type = jobs.Count > 0 ? (string)jobs[p][1] : "";
+                    string id = ids[p];
+                    string type = types[p];
                     double sol = Pick(fixSol, i, Math.Max(0, Math.Min(99, (levels?[i] ?? 0) + (additions?[i] ?? 0))));
                     if (type != "")
                     {
                         byJob[p] += h;
-                        string strata = (string)jobs[p][2];
-                        double rural = (double)jobs[p][3], lit = Pick(fixLit, i, literacy[i]);
+                        string strata = strataByJob[p];
+                        double rural = ruralShare[p], lit = Pick(fixLit, i, literacy[i]);
                         if (rural == -1) rural = 1 - Clamp(Pick(fixCity, s, city[s]));
                         Weights(country, type, strata, sol, lit, true, law);
                         Weights(town, type, strata, sol, lit, false, law);
@@ -273,10 +339,10 @@ namespace Ledger.Simulation
                         double members = h * support[i * Groups + g];
                         if (members == 0) continue;
                         var d = details[k];
-                        d.Jobs.Add(id, members);
+                        d.Jobs.Add(jobSlot[p],members);
                         d.Base += basis * members;
                         for (int j = 0; j < effects.Length; j++)
-                            if (effects[j] != 0) d.Changes.Add(Effects[j], effects[j] * members);
+                            if (effects[j] != 0) d.Changes.Add(j,effects[j]*members);
                         supporters[k] += members;
                         wealth[k] += local[i * Groups + g] = power * members;
                         ballots[k] += vote * members;
@@ -293,13 +359,8 @@ namespace Ledger.Simulation
             if(pass!=null)
             {
                 pass.Lean=lean;pass.Support=support;pass.Supporters=supporters;pass.Ballots=ballots;
-                pass.Details=new JArray();
-                for(int k=0;k<size;k++)
-                {
-                    var detail=details[k];
-                    pass.Details.Add(new JObject { ["professions"]=detail.Jobs.Export(),["effects"]=detail.Changes.Export(),
-                        ["wealth"]=detail.Base,["election"]=0,["modifier"]=modifier[k],["bonuses"]=detail.Bonuses.Export() });
-                }
+                for(int k=0;k<size;k++)details[k].Modifier=modifier[k];
+                pass.Details=new Breakdown(details);
                 return null;
             }
             using var bytes = new MemoryStream();

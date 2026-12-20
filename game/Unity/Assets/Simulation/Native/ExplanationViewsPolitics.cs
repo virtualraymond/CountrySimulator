@@ -111,7 +111,8 @@ namespace Ledger.Simulation
             }
             lines=Ledger(v,lines,PolResidual("other",total>0?"Set by a scenario":"No political weight yet: an even share"));
             int before=lines.Count;
-            var d=At(Pol["cloutDetail"],k) as JObject;
+            var detail=Pol["cloutDetail"];
+            var d=detail?.Annotation<Clout.Breakdown>() is Clout.Breakdown typed ? typed.At(k) : At(detail,k) as JObject;
             if(d!=null)
             {
                 void Points(string code,string label,double amount)=>lines.Add(PolInfo(code,label,"scales",amount*1000,"score"));

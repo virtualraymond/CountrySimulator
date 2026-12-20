@@ -30,6 +30,12 @@ namespace Ledger.Simulation
                     marker.RemoveAnnotations<NativeAi.JobQueue>();
                     marker.AddAnnotation(queue);
                 }
+                if(State["politics"]?["cloutDetail"] is JArray detail)
+                {
+                    detail.RemoveAnnotations<Clout.Breakdown>();
+                    if(source.State["politics"]?["cloutDetail"]?.Annotation<Clout.Breakdown>() is Clout.Breakdown breakdown)
+                        detail.AddAnnotation(breakdown);
+                }
                 WeeklyAccount.Fork(source.State["buildings"],State["buildings"]);
                 if(source.State["politics"]?["ideology"] is JArray previous)
                     for(int i=0;i<previous.Count;i++)
@@ -62,6 +68,8 @@ namespace Ledger.Simulation
                         copy["state"]["politics"]["ideology"][i]=rows.Export(Data["laws"]["rows"]);
             if(State["ai"]?["deferred"]?.Annotation<NativeAi.JobQueue>() is NativeAi.JobQueue queue)
                 copy["state"]["ai"]["deferred"]=queue.Export();
+            if(State["politics"]?["cloutDetail"]?.Annotation<Clout.Breakdown>() is Clout.Breakdown breakdown)
+                copy["state"]["politics"]["cloutDetail"]=breakdown.Export();
             if(Origins!=null)copy["state"]["politics"]["origins"]=Origins.Export();
         }
     }
