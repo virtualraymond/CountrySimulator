@@ -74,7 +74,11 @@ namespace Ledger.Player
             if(fresh && consumeOpeningRows && save.State["buildings"] is JArray rows)
             {
                 rows.Replace(new JArray());
-                transaction.TakeOpeningRows(rows);
+                // The fresh opening is consumed by Connect. The encoded
+                // political fields are refreshed before the spare is read.
+                var politics=save.State["politics"] as JObject;
+                politics?.Replace(new JObject());
+                transaction.TakeOpeningRows(rows,politics);
             }
 #endif
             var cursor = new JObject { ["week"] = world.State["week"], ["dims"] = world.State["dims"] };
