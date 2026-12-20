@@ -123,9 +123,7 @@ namespace Ledger.Simulation
                 ((JArray)w.State["alerts"]).Add(JObject.FromObject(new{week,kind="command-rejected",command="budgetAct",code="busy",nation}));
             else
             {
-                p["campaign"][n]=JObject.FromObject(new{lg="tax:"+TaxKeys[tax],target=1,progress=0,start=week,paidWeeks=0,
-                    unpaid=0,half=1,conceded=new JArray(),patron=new JArray(),hist="",spent=0,stalled=0,held=0,phase=0,
-                    setbacks=0,checks=0,next=(object)null,last=(object)null,mods=new JArray(),fired=new JArray()});
+                NewCampaign(w,n,"tax:"+TaxKeys[tax],1)["half"]=1;
                 reasons.Add(JObject.FromObject(new{week,kind="law",actor=new{type="nation",id=nation},act="campaign",
                     target=new{type="tax",id=TaxKeys[tax]},amount=opp,because=new[]{new{factor="opposition",value=opp}}}));
             }
