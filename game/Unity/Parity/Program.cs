@@ -1,0 +1,32 @@
+using System;
+using Ledger.Simulation;
+
+static void Emit(double n)
+{
+    Console.WriteLine(double.IsNaN(n) ? "NaN" : BitConverter.DoubleToUInt64Bits(n).ToString("x16"));
+}
+
+for (int i = 0; i < 65 * 52; i++)
+{
+    var date = new GameDate(i);
+    Console.WriteLine($"{date.Year}/{date.Month}/{date.WeekOfYear}/{date.WeekOfMonth}/{(date.MonthEnd ? 1 : 0)}");
+}
+
+foreach (string seed in new[] { "1", "1836", "ë🌍" })
+{
+    var rng = new RandomStreams(seed);
+    for (int i = 0; i < 1024; i++)
+    {
+        if (i == 512) rng = new RandomStreams(seed, rng.Capture());
+        var stream = rng[i % 2 == 0 ? "events" : "ai"];
+        Console.WriteLine(stream.NextU32());
+        Emit(stream.Normal());
+        double x = stream.Range(-746, 710);
+        Emit(DMath.Log(Math.Abs(x)));
+        Emit(DMath.Exp(x));
+        Emit(DMath.Cos(x));
+        Emit(DMath.Sin(x));
+        Emit(DMath.Pow(x, i % 129 - 64));
+        Emit(DMath.Pow(Math.Abs(x), 0.3));
+    }
+}
