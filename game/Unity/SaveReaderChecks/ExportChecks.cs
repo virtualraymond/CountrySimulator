@@ -18,6 +18,7 @@ internal static class ExportChecks
         var slots = new SaveSlots(root);
         SaveEnvelope Import(string file) => slots.Import(File.ReadAllBytes(Path.Combine(root, file)), null);
         var source = slots.List().Single();
+        Require(source.DayOfWeek == 1, "browser sidecar day");
         var slot = slots.Load(source.Slot, null);
         var named = slot.ResolveMap(content, catalog, source.Map);
         Require(named != null && (string)named["id"] == source.Map, "missing slot map");
@@ -43,7 +44,8 @@ internal static class ExportChecks
                 Require(save.ResolveMap(content, new JArray(named,named), null) == null, "ambiguous old map accepted");
             using var session = new CampaignSession(content, root, slots, setup, save, false);
             Require(session.Clock.Next.DayOfWeek == day, "lost day cursor");
-            slots.SaveManual(day+1, session.Snapshot(), setup.Map);
+            var meta = slots.SaveManual(day+1, session.Snapshot(), setup.Map);
+            Require(meta.DayOfWeek == day, "manual slot day");
             session.Advance(true);
             slots.SaveManual(day+7, session.Snapshot(), setup.Map);
             if (day == 6)
