@@ -15,9 +15,12 @@ class Program
         NativeAllocation.Match(world,reasons,scratch);
         NativeAllocation.Plots(world,reasons,scratch);
         NativeAllocation.Groups(world,reasons,scratch);
-        if(args[2]=="fit")
+        if(args[2]!="weekly")
         {
             NativeAllocation.Settle(world,reasons,scratch);
+            if(args[2]=="absent")scratch.Remove("emp");
+            if(args[2]=="stale")scratch["emp"]["nB"]=-1;
+            if(args[2]=="axis")scratch["emp"]["J"]=new JArray();
             NativeAllocation.FitStaff(world,reasons,scratch);
         }
         Console.Write(new JObject { ["state"]=world.Capture().State,["scratch"]=scratch,["reasons"]=reasons }.ToString(Formatting.None));

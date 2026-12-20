@@ -71,7 +71,7 @@ namespace Ledger.Simulation
                     if (!allocated) Transfer(g % n, amount);
                     total += amount;
                 }
-                b["acct"]["wages"] = (double)b["acct"]["wages"] + total;
+                NativeWorld.Put(b["acct"], "wages", (double)b["acct"]["wages"] + total);
                 NativeMoney.NoteIncome(w, 0, s, total);
             }
 
@@ -109,7 +109,7 @@ namespace Ledger.Simulation
                     double amount = workers * wage[g];
                     NativeMoney.Pay(w, NativeMoney.Households, ge, NativeMoney.Households, g, amount);
                     income[g] += amount;
-                    paid[ge] = amount;
+                    NativeWorld.Put(paid, ge, amount);
                     NativeMoney.NoteIncome(w, 0, s, amount);
                 }
             }
