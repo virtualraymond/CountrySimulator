@@ -1,0 +1,88 @@
+import { wrap, height } from '../ui/map/earth-paint.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTables } from '../data/load.js';
+import { check } from '../tables/check.js';
+import { createSim } from '../core/tick.js';
+import { buildSnapshot } from '../worker/snapshot.js';
+import { makeEnvelope, serialiseSave, parseSave, openEnvelope } from '../saves/envelope.js';
+import { MAPS } from '../ui/session.js';
+
+async function load(id) {
+  const m = MAPS.find((x) => x.id === id);
+  return loadTables(
+    [m.tables, m.map].map((p) => new URL('../' + p, import.meta.url)),
+    { check },
+  );
+}
+function totals(t) {
+  const out = {};
+  function add(k, v) {
+    out[k] = (out[k] || 0) + v;
+  }
+  for (const s of t.states.rows) {
+    add(s.nation + ' people', Math.round(s.pop * 1000));
+    add(s.nation + ' cash', Math.round(s.hhCash * 2000));
+    for (const [k, v] of Object.entries(s.slots)) add(s.nation + k, v);
+    for (const d of s.deposits) add(s.nation + d.good, d.reserve);
+  }
+  for (const b of t.startBuildings.rows) {
+    const s = t.states.rows[t.states.index.get(b.state)];
+    add(s.nation + ' ' + b.type, b.levels);
+    add(s.nation + ' industry', b.cash);
+    if (['port', 'fishery'].includes(b.type)) assert.ok(s.harbour);
+  }
+  return out;
+}
+test('Expanded Earth conserves national endowments, loads and round trips', async () => {
+  const { tables: t, hash } = await load('earth1836');
+  const old = await load('earth');
+  assert.notEqual(hash, old.hash);
+  assert.deepEqual(totals(t), totals(old.tables));
+  assert.equal(t.nations.rows.length, 130);
+  for (const n of t.nations.rows) {
+    const before = old.tables.nations.rows[old.tables.nations.index.get(n.id)];
+    assert.deepEqual({ ...n, stateCount: before.stateCount }, before);
+    const own = t.states.rows.filter((s) => s.nation === n.id);
+    assert.deepEqual(
+      own.filter((s) => s.capital).map((s) => s.id),
+      [n.capital],
+    );
+    assert.equal(n.stateCount, own.length);
+  }
+  assert.ok(t.states.rows.length >= 700 && t.states.rows.length <= 900);
+  for (const name of ['Indiana', 'Kentucky', 'Iowa', 'Ohio'])
+    assert.ok(t.states.rows.some((s) => s.name === name && s.nation === 'usa'));
+  for (const s of t.states.rows) {
+    assert.ok(s.pop > 0 && s.rings.length);
+    assert.ok(!s.harbour || s.dock?.every(Number.isFinite), s.id);
+    assert.ok(
+      s.rings.every((r) => r.length >= 4 && r.every((p) => p.every(Number.isFinite))),
+      s.id,
+    );
+    assert.ok(s.harbour || t.legs.rows.some((l) => l.from === s.id || l.to === s.id), s.id);
+  }
+  const sim = createSim({ tables: t, tablesHash: hash, seed: '1836' });
+  const snap = buildSnapshot(sim);
+  assert.equal(snap.arrays.landscape.length, 7 * t.states.rows.length);
+  assert.ok(snap.arrays.landscape.every(Number.isFinite));
+  assert.equal(Math.round(sim.world.households.heads.reduce((a, b) => a + b, 0) * 1000), 1190906448);
+  const env = parseSave(serialiseSave(makeEnvelope(sim, { nation: 'usa' })));
+  assert.deepEqual(openEnvelope(env, { tables: t, tablesHash: hash }).sim.world.dims, sim.world.dims);
+  const farm = sim.world.buildings.find((b) => !b.plot && b.type === 'farm' && b.state > 255);
+  const field = 7 * farm.state + 1;
+  farm.levels++;
+  sim.world.legs.railLevels[260] = 1;
+  const changed = buildSnapshot(sim);
+  assert.equal(changed.arrays.landscape[field], snap.arrays.landscape[field] + 1);
+  assert.equal(changed.arrays.atlasRails[260], 1);
+  assert.equal(snap.arrays.atlasRails[260], 0);
+});
+test('Geographic wrapping and relief samples are continuous across the antimeridian', () => {
+  assert.equal(wrap(181), -179);
+  assert.equal(wrap(-181), 179);
+  const heights = new Uint8Array(4096 * 4 * 2);
+  heights[0] = 255;
+  assert.equal(height({ heights }, 180, -85), height({ heights }, -180, -85));
+  assert.equal(height({ heights }, 0, -85), 0);
+});

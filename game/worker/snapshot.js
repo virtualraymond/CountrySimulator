@@ -290,6 +290,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     }
   }
   const m = w.markets, sv = w.services;
+  const households = people.stateSums(w);
   const arrays = {
     ...(m.base ? { goodsLocalBase: f(m.base) } : {}),
     ...(m.sellOrd ? { sellOrd: f(m.sellOrd) } : {}),   // sell orders: the sellers' normal weekly output (the building page's price forecast)
@@ -297,12 +298,27 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0 } = {}) {
     fill: f(m.fill), stock: f(w.stocks.qty), store: f(w.stocks.store), ...(w.stocks.inQty ? { inStock: f(w.stocks.inQty) } : {}), made: f(w.flows.made), spoiled: f(w.flows.spoiled),
     sPrice: f(sv.price), sLastPrice: f(sv.lastPrice), sBase: f(sv.base), sBand: Int8Array.from(sv.band),
     sSupply: f(sv.supply), sDemand: f(sv.demand), sFill: f(sv.fill),
-    hhCash: f(people.stateSums(w).cash),   // per state: the sum of its household groups (wave 0)
+    hhCash: f(households.cash),   // per state: the sum of its household groups (wave 0)
     ownersCash: f(w.nations.ownersCash), treasury: f(w.nations.treasury),
     econ: Int8Array.from(w.nations.econ),
     bCap, bBuilt, bLevels, bMax, bRun, bCash, bProfit, bMade, bSold, bHeld, bShort,
     bVintage, bArrears, bMissed, bMothballed, bOutM, bStrike, bClosed, bDebt, bRevenue, bWages, bInputs, bInFactor, bOwn, bBank, bBankPrice, bBankDebt, bShareN, bStatePct,
   };
+  // Earth scene quantities per state. Render only completed sites, with smoke from actual output.
+  if (t.states.rows[0]?.rings) {
+    const landscape = new Float32Array(nS * 7);
+    for (let s = 0; s < nS; s++) landscape[s * 7] = households.heads[s];
+    for (const b of B) {
+      if (b.plot || !(b.built > 0)) continue;
+      const i = b.state * 7;
+      const category = b.type === 'port' ? 2 : /mine$/.test(b.type) ? 3 :
+        /^(farm|stock|cottonp|sugarp|timbercamp|coffee|tea|vineyard)/.test(b.type) ? 1 :
+        /^(construction|government_offices|fishery)/.test(b.type) ? 6 : 4;
+      landscape[i + category] += b.levels ?? 0;
+      if (category === 4) landscape[i + 5] += b.acct.made || 0;
+    }
+    Object.assign(arrays, { landscape, atlasRails: f(w.legs?.railLevels ?? []), atlasPorts: f(w.legs?.portUsed ?? []) });
+  }
   if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });
   {   // construction paid this week per nation, government and private sites (the construction queue's Goods for Construction chart)
     const conGov = new Float32Array(w.dims.nNations), conPriv = new Float32Array(w.dims.nNations);

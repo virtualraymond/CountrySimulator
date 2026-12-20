@@ -18,7 +18,7 @@ export const DEFAULT_MAP = 'aurelith';
 
 export const MAPS = Object.freeze([
   { id: 'aurelith', name: 'Aurelith (the continent)', tables: 'data/tables/', map: 'data/aurelith/' },
-  ...customMaps,
+  ...customMaps.slice().sort((a,b) => Number(b.id === 'earth1836') - Number(a.id === 'earth1836')),
   { id: 'test5', name: 'Test model: 5 states', tables: 'maps/testmodel/', map: 'maps/test5/' },
   { id: 'mid12', name: 'Test model: 12 states', tables: 'maps/testmodel/', map: 'maps/mid12/' },
 ]);
