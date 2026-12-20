@@ -261,10 +261,17 @@ namespace Ledger.Player
                 }
                 earthInput = new EarthInput(hit, terrain.Camera, (point, clicks) =>
                 {
+                    if (busy) return;
                     int index = geography.Pick(point);
                     Pick(index);
-                    if (openPanel == "desk") ShowMapTools(index >= 0);
-                    if (clicks >= 2 && index >= 0) terrain.Camera.Focus(geography.Centers[index], 32, .7);
+                    ShowMapTools(false);
+                    if (index < 0)
+                    {
+                        if (openPanel == "state") Desk();
+                        return;
+                    }
+                    if (clicks >= 2) terrain.Camera.Focus(geography.Centers[index], 32, .7);
+                    Navigate("state", (string)tables["states"][index]["id"]);
                 });
                 Control(controls, "World", terrain.Camera.World);
                 int indy = geography.Towns.IndexOf("Indianapolis");

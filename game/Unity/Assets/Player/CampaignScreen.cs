@@ -82,7 +82,11 @@ namespace Ledger.Player
                 slots = new SaveSlots(Path.Combine(Application.persistentDataPath, "Campaigns"));
                 maps = JArray.Parse(File.ReadAllText(Path.Combine(directory, "catalog.json")));
                 labels = JObject.Parse(File.ReadAllText(Path.Combine(directory, "setup.json")));
-                if (Environment.GetCommandLineArgs().Contains("-ledgerEarthCheck")) map = maps.OfType<JObject>().ToList().FindIndex(m => (string)m["id"] == "earth1836");
+                if (Environment.GetCommandLineArgs().Any(arg => arg == "-ledgerEarth" || arg == "-ledgerEarthCheck"))
+                {
+                    map = maps.OfType<JObject>().ToList().FindIndex(m => (string)m["id"] == "earth1836");
+                    if (map < 0) throw new InvalidOperationException("This player lacks Real Earth 1836. Use the full campaign build.");
+                }
                 LoadMap();
             }
             catch (Exception error) { ShowError(error); }

@@ -67,7 +67,7 @@ namespace Ledger.Player
             Frame(route,route=="radicals"?AllegianceReopen():()=>Navigate(route,selection,tab));
         }
 
-        async Task CheckInterface(bool direct)
+        async Task CheckInterface(bool direct,Action<string> verifyBackdrop)
         {
             JObject population=null;
             if(!direct)
@@ -79,6 +79,7 @@ namespace Ledger.Player
                     await Task.Yield();
                     if (page.Q<Button>() == null || page.Q<Label>() == null)
                         throw new InvalidDataException("Empty screen " + route);
+                    verifyBackdrop(route);
                     Debug.Log("Ledger interface checked " + route);
                 }
                 population=await Task.Run(()=>session.Inspect("population"));
@@ -89,6 +90,7 @@ namespace Ledger.Player
                     Population(population,tab);
                     Frame("population");
                     await Task.Yield();
+                    verifyBackdrop("population-"+tab);
                     Debug.Log("Population checked "+tab);
                 }
                 ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
@@ -101,6 +103,7 @@ namespace Ledger.Player
             var batch=Environment.GetEnvironmentVariable("LEDGER_UI_BATCH");
             if(string.IsNullOrEmpty(batch)){
                 await CapturePage(capture,path,population);
+                verifyBackdrop(capture);
                 return;
             }
             try{
@@ -108,6 +111,7 @@ namespace Ledger.Player
                     if(route.Length==0||route.Any(c=>!char.IsLetterOrDigit(c)&&c!='-'&&c!='_'&&c!='.'))throw new InvalidDataException("Unexpected capture route");
                     Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",route);
                     await CapturePage(route,Path.Combine(Path.GetDirectoryName(path),route+".png"),population);
+                    verifyBackdrop(route);
                     Debug.Log("Captured native interface "+route);
                 }
             }finally{Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",capture);}

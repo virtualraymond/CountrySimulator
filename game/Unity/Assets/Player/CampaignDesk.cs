@@ -88,7 +88,7 @@ namespace Ledger.Player
             {
                 Debug.Log($"Layout opening map={setup.Map} nation={nation} seed={seed} network={network} difficulty={level} week={session.Clock.Next.Week} day={session.Clock.Next.DayOfWeek}");
                 bool earthReports=setup.Map=="earth1836" && Environment.GetEnvironmentVariable("LEDGER_UI_EARTH_REPORTS")=="1";
-                if (setup.Map == "earth1836" && !earthReports)
+                if (setup.Map == "earth1836" && (!earthReports || Environment.GetEnvironmentVariable("LEDGER_CARD_CHECK")=="1"))
                 {
                     async Task Submit(string name)
                     {
@@ -148,6 +148,40 @@ namespace Ledger.Player
                         DrawAtlas();
                         if (cardState != -1 || hoverCard.style.display.value != DisplayStyle.None)
                             throw new InvalidOperationException("Hover remained after exit");
+                        async Task ClickState(Ledger.RealEarth.EarthCamera.Point location, int zoom, string frame)
+                        {
+                            camera.Focus(location, zoom, 0);
+                            DrawAtlas();
+                            await Task.Yield();
+                            var position = surface.worldBound.center;
+                            var hit = page.panel.Pick(position);
+                            if (hit != surface) throw new InvalidOperationException("Map center blocked on " + frame);
+                            var row = setup.Tables["states"][terrain.Geography.Pick(location)];
+                            {
+                                var mouse = new Event { type = EventType.MouseDown, button = 0, mousePosition = position, clickCount = 1 };
+                                using var down = PointerDownEvent.GetPooled(mouse);
+                                down.target = hit;
+                                hit.SendEvent(down);
+                                mouse.type = EventType.MouseUp;
+                                using var up = PointerUpEvent.GetPooled(mouse);
+                                up.target = hit;
+                                hit.SendEvent(up);
+                            }
+                            while (busy) await Task.Yield();
+                            await Task.Yield();
+                            string expected = (string)row["name"];
+                            if (openPanel != "state" || page.Q("atlas-state") != null ||
+                                !page.Query<DropdownField>().ToList().Any(f => f.value == expected || f.value == expected + " · " + (string)row["id"]))
+                                throw new InvalidOperationException("Wrong state report for " + expected);
+                            Debug.Log("Map click opened " + expected + " at " + zoom);
+                            await Capture(frame);
+                        }
+                        await ClickState(point, 14, "state-paper");
+                        await ClickState(new Ledger.RealEarth.EarthCamera.Point(-86, -40), 38, "state-terrain");
+                        int capital = setup.Tables["states"].IndexOf((string)setup.Tables["nations"][nation]["capital"]);
+                        await ClickState(terrain.Geography.Centers[capital], 38, "state-home");
+                        Desk();
+                        await Task.Yield();
                         camera.Focus(origin, initialZoom, 0);
                         DrawAtlas();
                     }
@@ -190,6 +224,16 @@ namespace Ledger.Player
                         throw new InvalidOperationException("Atlas did not return to desk");
                     Debug.Log("Desktop atlas returned to desk");
                 }
+                var backdrop=page.Q("earth-surface");
+                var cameraObject=atlasCamera;
+                void VerifyBackdrop(string route)
+                {
+                    if(setup.Map!="earth1836") return;
+                    if(cameraObject==null || atlasCamera!=cameraObject || !cameraObject.GetComponent<Camera>().isActiveAndEnabled ||
+                        backdrop==null || page.Q("earth-surface")!=backdrop || page.Q("atlas-state")!=null)
+                        throw new InvalidOperationException("Lost the persistent Earth backdrop on "+route);
+                    Debug.Log("Earth overlay checked "+route);
+                }
                 bool direct=Environment.GetEnvironmentVariable("LEDGER_UI_DIRECT")=="1" &&
                     !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE"));
                 if(!direct)
@@ -198,10 +242,11 @@ namespace Ledger.Player
                     {
                         Debug.Log("Checking panel " + panel);
                         Render(panel, await Task.Run(() => next.Inspect(panel)));
+                        VerifyBackdrop(panel);
                         await Task.Yield();
                     }
                 }
-                await CheckInterface(direct);
+                await CheckInterface(direct,VerifyBackdrop);
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
                     await CheckInteractions();
                 string output=Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??
