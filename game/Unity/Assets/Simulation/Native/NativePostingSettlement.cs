@@ -47,13 +47,14 @@ namespace Ledger.Simulation
                 double profit = revenue-cost, sold = WeeklyAccount.Optional(a,WeeklyAccount.Field.MainSold) ?? 0;
                 WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,profit);
                 NativeWorld.Put(bd,"sales",Scalar.OptionalReal(bd["sales"]) is double lastSold ? lastSold + .25*(sold-lastSold) : sold);
+                double revE=revenue,costE=cost;
                 if (Scalar.OptionalReal(bd["revE"]) is double oldRevenue && Scalar.OptionalReal(bd["costE"]) is double oldCost)
                 {
-                    NativeWorld.Put(bd,"revE",oldRevenue + .25*(revenue-oldRevenue));
-                    NativeWorld.Put(bd,"costE",oldCost + .25*(cost-oldCost));
+                    revE=oldRevenue+.25*(revenue-oldRevenue);
+                    costE=oldCost+.25*(cost-oldCost);
                 }
-                else { NativeWorld.Put(bd,"revE",revenue); NativeWorld.Put(bd,"costE",cost); }
-                double costE = Scalar.Real(bd["costE"]), revE = Scalar.Real(bd["revE"]);
+                NativeWorld.Put(bd,"revE",revE);
+                NativeWorld.Put(bd,"costE",costE);
                 double target = 4*Math.Max(0,costE), tax = 0, service = 0, paid = 0;
                 var shares = owned ? NativeFirms.NormShares(w,bd) : null;
                 bool multiple = shares?.Count > 1;

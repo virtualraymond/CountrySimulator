@@ -10,6 +10,7 @@ namespace Ledger.Simulation
     {
         internal NativePaths.RouteStorage RouteBuffers,ForecastBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
+        internal ReportEvent.Buffer Reports;
         internal NativeMigration.OriginBook Origins;
         public void EnableAccountRows()
         {
@@ -57,6 +58,7 @@ namespace Ledger.Simulation
     public sealed partial class Transactions
     {
         HouseholdBudget.Workspace spareBudget;
+        ReportEvent.Buffer reports;
         NativePaths.RouteStorage routeBuffers,forecastBuffers;
 
         partial void BeginBuffers(NativeWorld world)
@@ -64,6 +66,7 @@ namespace Ledger.Simulation
             world.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
             world.ForecastBuffers=forecastBuffers??=new NativePaths.RouteStorage();
             world.BudgetBuffers=spareBudget;
+            world.Reports=reports??=new ReportEvent.Buffer();
             spareBudget=null;
         }
         partial void RetireBuffers(NativeWorld previous)
@@ -157,11 +160,13 @@ namespace Ledger.Simulation
         {
             if(world.ForecastBuffers!=null)NativeInvestment.ReleaseMarketPaths(world);
             world.RouteBuffers=world.ForecastBuffers=null;
+            world.Reports=null;
         }
         partial void ReleaseBuffers()
         {
             spareBudget=null;
             routeBuffers=forecastBuffers=null;
+            reports=null;
         }
     }
 
@@ -298,24 +303,30 @@ namespace Ledger.Simulation
         {
             void Publish(JArray output,int week)
             {
-                var journal=new Journal(output.Count+Math.Min(Count,4000));
-                output.AddAnnotation(journal);
-                int cursor=0,index=0,ration=0,needs=0,price=0;
+                // Only trade has a separate per-route history. For other
+                // kinds neither view can reach an event outside both windows.
+                // Count only typed entries so mixed ordinary rows over-retain
+                // conservatively, with original sequence numbers unchanged.
                 int cutoff=output.Count+Count-4000;
+                var remaining=new Dictionary<string,int>(StringComparer.Ordinal);
+                int capacity=output.Count+Math.Min(Count,4000);
                 foreach(var entry in this)
                 {
-                    if(entry.Event.Kind=="ration")ration++;
-                    if(entry.Event.Kind=="needs")needs++;
-                    if(entry.Event.Kind=="price")price++;
+                    var kind=entry.Event.Kind;
+                    if(kind=="trade"){capacity++;continue;}
+                    remaining.TryGetValue(kind,out int total);
+                    remaining[kind]=total+1;
+                    if(total<1000)capacity++;
                 }
+                var journal=new Journal(Math.Min(capacity,output.Count+Count));
+                output.AddAnnotation(journal);
+                int cursor=0,index=0;
                 void Ordinary()=>journal.Add(new Entry((JObject)output[cursor++],index++));
                 foreach(var entry in this)
                 {
                     while(cursor<entry.At)Ordinary();
-                    // Keep the union of the global and per-kind retention windows.
-                    if(index<cutoff && ((entry.Event.Kind=="ration" && ration-- > 1000) ||
-                        (entry.Event.Kind=="needs" && needs-- > 1000) ||
-                        (entry.Event.Kind=="price" && price-- > 1000)))
+                    string kind=entry.Event.Kind;
+                    if(index<cutoff && kind!="trade" && remaining[kind]-- > 1000)
                     {
                         index++;
                         continue;
@@ -400,7 +411,7 @@ namespace Ledger.Simulation
                 Stamp();
                 boundary?.Invoke(phase);
             }
-            var reports=new ReportEvent.Buffer();
+            var reports=w.Reports??new ReportEvent.Buffer();
             reasons.AddAnnotation(reports);
             try
             {
@@ -417,7 +428,11 @@ namespace Ledger.Simulation
                 reports.Flush(reasons,week,journalOnly);
                 if (pauses != 6) throw new InvalidOperationException("Expected six settlement breaks");
             }
-            finally { reasons.RemoveAnnotations<ReportEvent.Buffer>(); }
+            finally
+            {
+                reports.Clear();
+                reasons.RemoveAnnotations<ReportEvent.Buffer>();
+            }
         }
     }
 }

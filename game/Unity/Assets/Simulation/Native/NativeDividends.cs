@@ -101,14 +101,16 @@ namespace Ledger.Simulation
         }
 
         static (double Capital,double Land,double Vacant,List<(int Id,double Share)> Workers)
-            OwnerWeights(NativeWorld w,JObject bd,int n,string type,int econ)
+            OwnerWeights(NativeWorld w,JObject bd,int n,string type,int econ,Recipients recipients=null)
         {
             double old = FoundingShare(w, bd, n), g = GentryShare(type, econ);
             double capital=(1-old)*(1-g), land=(1-old)*g;
             if (old == 0 || Group(type) is "agriculture" or "ranching" or "plantations" or "rubber")
                 return (capital,land+old,0,null);
-            var order = new List<int>();
-            var counts = new Dictionary<int, double>();
+            var order=recipients?.Order??new List<int>();
+            var counts=recipients?.Counts??new Dictionary<int,double>();
+            order.Clear();
+            counts.Clear();
             double total = 0;
             if (bd["emp"] is JArray emp && bd["empP"] is JArray professions)
                 for (int i = 0; i < Math.Min(Employment.Count(emp), professions.Count); i++)
@@ -120,7 +122,8 @@ namespace Ledger.Simulation
                     counts[p] = count + x;
                     total += x;
                 }
-            var rows=new List<(int,double)>(order.Count);
+            var rows=recipients?.Workers??new List<(int,double)>(order.Count);
+            rows.Clear();
             foreach (int p in order) rows.Add((p,old*counts[p]/total));
             return (capital,land,total==0?old:0,rows);
         }
@@ -140,6 +143,22 @@ namespace Ledger.Simulation
             internal readonly int[] Nations,Professions;
             internal readonly int Count;
             internal readonly double[] Heads;
+            internal readonly List<double> Spare=new List<double>(2);
+            internal readonly List<(int Group,double Share)> Parts=new List<(int,double)>(4);
+            internal readonly List<int> Order=new List<int>();
+            internal readonly Dictionary<int,double> Counts=new Dictionary<int,double>();
+            internal readonly List<(int,double)> Workers=new List<(int,double)>();
+            internal double[] Income,Pool,Group;
+            internal int Width;
+            internal void BindFlows(NativeWorld w)
+            {
+                if(Group!=null)return;
+                int groups=w.Column(w.State["households"]["cash"]).Length;
+                Width=groups/Scalar.Integer(w.State["dims"]["nStates"]);
+                Income=Flow(w,"divHH",NativeDividends.Nations(w));
+                Pool=Flow(w,"divPool",NativeDividends.Nations(w));
+                Group=Flow(w,"divG",groups);
+            }
             readonly Dictionary<(int,int),List<(int Group,double Fraction)>> remote=new Dictionary<(int,int),List<(int,double)>>();
             internal Recipients(NativeWorld w)
             {
@@ -174,11 +193,13 @@ namespace Ledger.Simulation
             recipients??=new Recipients(w);
             var nations=recipients.Nations;
             int nP=recipients.Count,econ=Economy(w,n);
-            var owners=OwnerWeights(w,bd,n,type,econ);
+            var owners=OwnerWeights(w,bd,n,type,econ,recipients);
             var heads=recipients.Heads;
             var professions=recipients.Professions;
-            var spare = new List<double>();
-            var parts = new List<(int,double)>(4);
+            var spare=recipients.Spare;
+            var parts=recipients.Parts;
+            spare.Clear();
+            parts.Clear();
             double pool = owners.Vacant, lost = 0, made = 0;
             if (owners.Workers!=null)
                 foreach (var row in owners.Workers)
@@ -251,14 +272,15 @@ namespace Ledger.Simulation
         {
             if (!(div > 0)) return 0;
             var bd = (JObject)w.State["buildings"][b];
-            int s = Scalar.Integer(bd["state"]), groups = w.Column(w.State["households"]["cash"]).Length;
-            int nP = groups / Scalar.Integer(w.State["dims"]["nStates"]);
-            var income = Flow(w, "divHH", Nations(w));
-            var pool = Flow(w, "divPool", Nations(w));
-            var group = Flow(w, "divG", groups);
+            recipients??=new Recipients(w);
+            recipients.BindFlows(w);
+            int s=Scalar.Integer(bd["state"]),nP=recipients.Width;
+            var income=recipients.Income;
+            var pool=recipients.Pool;
+            var group=recipients.Group;
             var split = DividendWeights(w, Scalar.Text(bd["type"]), s, n, bd, recipients);
             int from = Building, id = b;
-            if (Nation(w, s) != n)
+            if (recipients.Nations[s] != n)
             {
                 div = NativeTrade.PayAcross(w, reasons, scratch, Building, b, Owners, n, div);
                 from = Owners;

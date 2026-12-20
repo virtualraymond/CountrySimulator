@@ -223,6 +223,9 @@ namespace Ledger.Simulation
             // Laws, technology and bloc principles stay fixed for one host scan.
             // River access is the only state-dependent gate. Margins remain local.
             var allowed=new OpeningPrices(w,recipes,nt);
+            bool sellOrders=x["markets"]?["sellOrd"] is JObject;
+            bool hasLocal=fc!=null && sellOrders && x["markets"]["localWanted"] is JObject;
+            var population=Col(w,x["households"]?["pop"]);
             var output=new List<Bid>();
             double[] railCapacity=null;
             var audit=scratch?.Annotation<NativeInvestmentAudit>();
@@ -253,7 +256,7 @@ namespace Ledger.Simulation
                 (int g,double q)[] points=null;
                 double cpCost=0;
                 bool? pointShortage=null;
-                double pop=Col(w,x["households"]?["pop"])?[s]??Scalar.OptionalReal(t["states"][s]["pop"])??0;
+                double pop=population?[s]??Scalar.OptionalReal(t["states"][s]["pop"])??0;
                 for(int index=0;index<nt;index++)
                 {
                     int j=index,i=cells.Offset[s]+j;
@@ -266,7 +269,7 @@ namespace Ledger.Simulation
                     // live holds the first eligible building in the same order as LevelRecipe.
                     var current=live[i]==0 ? null : (JObject)buildings[live[i]-1];
                     var r=RecipeForLevel(w,recipes,s,type,current,allowed,j);
-                    var o=r?.Outputs.FirstOrDefault();
+                    var o=r!=null && r.Outputs.Length>0?r.Outputs[0]:null;
                     if(o==null) { audit?.Inspect(s,type,r,null,"no_output"); continue; }
                     if(points==null)
                     {
@@ -329,8 +332,8 @@ namespace Ledger.Simulation
                             scale=(levels+1)*Scale(w,current,levels+1)-before;
                         }
                         Dictionary<int,double> extra=null;
-                        bool remaining=fc!=null && x["markets"]["localWanted"] is JObject && x["markets"]["sellOrd"] is JObject;
-                        if(!test && x["markets"]?["sellOrd"] is JObject)
+                        bool remaining=hasLocal;
+                        if(!test && sellOrders)
                         {
                             double? st=natCap[j]>0?demand.SellThrough(j):null;
                             foreach(var a in r.Outputs)

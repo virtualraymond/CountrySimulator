@@ -101,8 +101,10 @@ namespace Ledger.Simulation
         {
             readonly int width;
             readonly int[] nations;
-            readonly double[] par,prices,wanted,best,waiting;
-            readonly bool[] known;
+            readonly double[] par,prices,wanted,waiting;
+            // Queued projects may ask for a single state. Allocate a row
+            // on first use instead of a world-sized table per such request.
+            readonly (bool Known,double Price)[][] best;
             readonly struct Destination
             {
                 internal readonly int State,Nation;
@@ -122,7 +124,7 @@ namespace Ledger.Simulation
                 var m=state["markets"];
                 prices=Col(w,m["pe"]);
                 wanted=Col(w,m["localWanted"])??Col(w,m["buyLocal"])??Col(w,m["demand"]);
-                best=new double[nations.Length*width]; known=new bool[best.Length];
+                best=new (bool,double)[nations.Length][];
                 buyers=new Destination[width][]; unfilled=new Destination[width][];
                 waiting=Col(w,m["localWait"]);
                 graph=Markets(w);
@@ -165,7 +167,8 @@ namespace Ledger.Simulation
             public double Price(int s,int g)
             {
                 int key=s*width+g;
-                if(known[key]) return best[key];
+                var row=best[s]??=new (bool,double)[width];
+                if(row[g].Known)return row[g].Price;
                 double value=prices[key];
                 if(graph.Units.ClassAt(g)<=2)
                 {
@@ -183,8 +186,8 @@ namespace Ledger.Simulation
                         if(net>value)value=net;
                     }
                 }
-                known[key]=true;
-                return best[key]=value;
+                row[g]=(true,value);
+                return value;
             }
         }
 
@@ -210,7 +213,7 @@ namespace Ledger.Simulation
             readonly NativeWorld w;
             readonly Recipes recipes;
             readonly int ng;
-            readonly double[] basis,marketPrices,servicePrices,outputModifiers,wages;
+            readonly double[] basis,marketPrices,servicePrices,outputModifiers,wages,openingFactor;
             readonly int professions,hands;
             readonly GameTables.Table states;
 
@@ -293,6 +296,9 @@ namespace Ledger.Simulation
                     if(Yes(b["plot"]) && staple>=0 && WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Eaten)>0)
                         Sell[staple]=Math.Max(0,Sell[staple]-WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Eaten));
                 }
+                // Only Qb and Qs vary as projects are added to the queue.
+                openingFactor=new double[count];
+                for(int i=0;i<count;i++) openingFactor[i]=Price(Buy[i],Sell[i]);
                 void Include(JToken q)
                 {
                     int s=Scalar.Integer(q["state"]); string type=Scalar.Text(q["type"]);
@@ -339,7 +345,7 @@ namespace Ledger.Simulation
             static double Price(double b,double s) => 1+.75*(b>=s ?
                 (s>0?Math.Min(1,b/s-1):b>0?1:0) : -(b>0?Math.Min(1,s/b-1):1));
             public double Factor(int k,double ob=0,double os=0) =>
-                Price(Buy[k]+Qb[k]+ob,Sell[k]+Math.Max(0,Qs[k]+os-Imp[k]))/Price(Buy[k],Sell[k]);
+                Price(Buy[k]+Qb[k]+ob,Sell[k]+Math.Max(0,Qs[k]+os-Imp[k]))/openingFactor[k];
             public double Quote(Recipe r,int s,int key,bool own,double run,double extra,double price)
             {
                 double ob=0,os=0;
