@@ -10,7 +10,7 @@ namespace Ledger.RealEarth
 {
     // Reader for the four packed meshes exported by tools/earth-street.py.
     // It intentionally accepts neither external buffers nor arbitrary scenes.
-    internal sealed class Indianapolis : IDisposable
+    internal sealed partial class Indianapolis : IDisposable
     {
         readonly List<Object> owned = new List<Object>();
         readonly GameObject model;
@@ -19,7 +19,7 @@ namespace Ledger.RealEarth
         const string Digest="0244B7835D08D075D7E440F00D6C97128913BE2B83756AFEB737915B53F9A534";
         T Own<T>(T item) where T:Object { owned.Add(item); return item; }
 
-        public Indianapolis(string folder, Transform parent)
+        public Indianapolis(string folder, Transform parent,double population)
         {
             model=Own(new GameObject("Indianapolis street"));
             model.transform.SetParent(parent,false);
@@ -34,6 +34,7 @@ namespace Ledger.RealEarth
                 var masonry=Own(EarthImages.Png(Path.Combine(folder,"indy-block.png")));
                 var surfaces=Ground=Own(EarthImages.Png(Path.Combine(folder,"indy-surfaces.png")));
                 var shader=Resources.Load<Shader>("EarthBlock");
+                Town(masonry,shader,population);
                 foreach(var mesh in gltf["meshes"])
                 {
                     string name=(string)mesh["name"];

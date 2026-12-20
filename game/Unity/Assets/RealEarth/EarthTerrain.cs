@@ -25,6 +25,7 @@ namespace Ledger.RealEarth
         Indianapolis block;
         bool triedBlock;
         readonly bool hasStreet;
+        readonly double openingPopulation;
         public Point Street {get;}
         public bool StreetLoaded => block!=null;
         readonly EarthView view;
@@ -43,6 +44,7 @@ namespace Ledger.RealEarth
             hasStreet=indy>=0;
             if(hasStreet)
             {
+                openingPopulation=geography.OpeningPopulation[indy];
                 var town=geography.Centers[indy];
                 Street=new Point(town.X-.01888,town.Y+.02117);
             }
@@ -148,13 +150,13 @@ namespace Ledger.RealEarth
             }
             double east=Abs(EarthCamera.Wrap(Street.X-Camera.X)),southDistance=Abs(Street.Y-Camera.South);
             bool near=hasStreet && k>520 && east<halfX+2 && southDistance<halfY+2;
-            bool visible=near && k>800 && east<halfX+.02 && southDistance<halfY+.02;
+            bool visible=near && k>800 && east<halfX+.19 && southDistance<halfY+.19;
             if(near && !triedBlock)
             {
                 triedBlock=true;
                 try
                 {
-                    block=new Indianapolis(source,root.transform);
+                    block=new Indianapolis(source,root.transform,openingPopulation);
                     material.SetTexture("_Ground",block.Ground);
                 }
                 catch(Exception error){Debug.LogWarning("Indianapolis unavailable: "+error.Message);}
