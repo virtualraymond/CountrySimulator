@@ -30,7 +30,8 @@ namespace Ledger.Simulation
         {
             internal int Index;
             internal JObject Building;
-            internal JArray Full,Need,PreviewEmployment;
+            internal JArray PreviewEmployment;
+            internal double[] Full, Need, Request, Cut;
             internal int? MeanIndex;
             internal double? Ladder;
             internal double StateWage,Margin,Reserve,Rho,Floor,Revenue,Cost,Sold;
@@ -44,7 +45,7 @@ namespace Ledger.Simulation
             foreach (JObject r in rows)
             {
                 var x=new Input {
-                    Index=(int)r["b"], Building=r, Full=(JArray)r["full"], Need=(JArray)r["need"],
+                    Index=(int)r["b"], Building=r, Full=r["full"].ToObject<double[]>(), Need=r["need"].ToObject<double[]>(),
                     Ladder=(double?)r["ladder"], StateWage=(double?)r["stateWage"]??0, MeanIndex=(int?)r["meanIndex"]
                 };
                 if (!x.Ladder.HasValue)
@@ -61,7 +62,7 @@ namespace Ledger.Simulation
             }
         }
 
-        internal static JObject Decide(int week,bool test,bool native,IEnumerable<Input> rows,Func<JArray,double[]> nationMean)
+        internal static JObject Decide(int week,bool test,bool native,IEnumerable<Input> rows,Func<JArray,double[]> nationMean,bool apply=false)
         {
             double[] means = null;
             var patches = new JArray();
@@ -72,12 +73,18 @@ namespace Ledger.Simulation
             {
                 int cool = Math.Max(0, ((int?)row.Building["cool"] ?? 0) - 1);
                 int wait = Math.Max(0, ((int?)row.Building["hireWait"] ?? 0) - 1);
-                var fields = new JObject { ["cool"] = cool, ["hireWait"] = wait };
-                var patch = new JObject { ["b"] = row.Index, ["fields"] = fields, ["cut"] = null };
+                var fields = apply ? row.Building : new JObject();
+                fields["cool"]=cool; fields["hireWait"]=wait;
+                var patch = apply ? null : new JObject { ["b"] = row.Index, ["fields"] = fields, ["cut"] = null };
+                void Number(string key,double value)
+                {
+                    if (fields[key] is JValue old && old.Type==JTokenType.Float) old.Value=value;
+                    else fields[key]=value;
+                }
                 var emp = (JArray)row.Building["emp"];
-                var need = (JArray)row.Need;
-                var full = (JArray)row.Full;
-                var req = new double[full.Count];
+                var need = row.Need;
+                var full = row.Full;
+                var req = new double[full.Length];
                 if (row.Ladder != null)
                 {
                     double ladder = (double)row.Ladder, pay = (double)row.StateWage;
@@ -93,23 +100,23 @@ namespace Ledger.Simulation
                             throw new InvalidOperationException("Construction wages require national means");
                         else patch["reference"] = JObject.FromObject(new { index, ladder });
                     }
-                    if (pay > 0 && ladder > 0) fields["wage"] = pay / ladder;
+                    if (pay > 0 && ladder > 0) Number("wage",pay / ladder);
                     fields["floorWk"] = null;
-                    for (int i = 0; i < full.Count; i++)
+                    for (int i = 0; i < full.Length; i++)
                         req[i] = Math.Max(0, Math.Min((double)need[i] - (double)emp[i], .1 * (double)full[i]));
-                    patch["req"] = new JArray(req);
-                    patches.Add(patch);
+                    if (apply) row.Request=req;
+                    else { patch["req"]=new JArray(req); patches.Add(patch); }
                     continue;
                 }
 
                 double total = 0, capacity = 0, required = 0;
-                for (int i = 0; i < full.Count; i++)
+                for (int i = 0; i < full.Length; i++)
                 {
                     total += (double)emp[i];
                     capacity += (double)full[i];
                     required += (double)need[i];
                 }
-                var actor = new JObject { ["type"]="building", ["id"]=row.Building["id"] };
+                JObject Actor() => new JObject { ["type"]="building", ["id"]=row.Building["id"] };
                 double fill = required > 0 ? total / required : 1;
                 double wage = (double)row.Building["wage"], floor = (double)row.Floor;
                 double m = (double)row.Margin, reserve = (double)row.Reserve, rho = (double)row.Rho;
@@ -122,18 +129,18 @@ namespace Ledger.Simulation
                         if (week - ((int?)row.Building["wageWk"] ?? -1000000000) < Cool) coolBreaks++;
                         fields["wageWk"] = week;
                     }
-                    fields["wage"] = wage = next;
-                    reasons.Add(new JObject { ["kind"]="wage", ["actor"]=actor, ["act"]=act, ["amount"]=next,
+                    Number("wage",wage = next);
+                    reasons.Add(new JObject { ["kind"]="wage", ["actor"]=Actor(), ["act"]=act, ["amount"]=next,
                         ["because"]=new JArray(Factor("margin",m),Factor("reserve_share",reserve),Factor("rho",rho),
                             Factor("fill",fill),Factor("hire_failed",failed)) });
                 }
-                fields["floorWk"] = floor;
+                Number("floorWk",floor);
                 if (wage < floor - Eps) SetWage(floor,"floor");
                 m = (double)row.DecisionMargin;
                 if ((bool)row.Under)
                 {
-                    fields["revE"] = .05 * (double)row.DecisionRevenue;
-                    fields["costE"] = .05 * (double)row.DecisionCost;
+                    Number("revE",.05 * (double)row.DecisionRevenue);
+                    Number("costE",.05 * (double)row.DecisionCost);
                 }
                 bool subsidy = (bool)row.Subsidised;
                 if (subsidy) m = Math.Max(m,HireMargin);
@@ -141,16 +148,16 @@ namespace Ledger.Simulation
                 double margin = (bool)row.Pinned ? m : subsidy ? 1 : rev > 0 ? (rev-cost)/rev : -1;
                 bool unpaid = (int?)row.Building["coverShortWk"] == week-1 && !subsidy;
                 double sold = (double)row.Sold;
-                fields["idleSales"] = Math.Max(0,StaffTarget(margin,1)-sold);
+                Number("idleSales",Math.Max(0,StaffTarget(margin,1)-sold));
                 double levels = (double?)row.Building["grewLv"] ?? 0;
                 double newShare = week - (int?)row.Building["grewWeek"] < NewAge && levels > 0
                     ? Math.Min(1,levels/Math.Max((double)row.Building["capacity"],levels)) : 0;
                 var pin = row.Tau;
                 bool hold = pin?.Type == JTokenType.String && (string)pin == "hold";
                 bool numeric = pin?.Type == JTokenType.Integer || pin?.Type == JTokenType.Float;
-                var cuts = new double[full.Count];
+                var cuts = new double[full.Length];
                 double released = 0;
-                for (int i = 0; i < full.Count; i++)
+                for (int i = 0; i < full.Length; i++)
                 {
                     double current = (double)emp[i], max = (double)full[i];
                     double target = hold ? current : numeric ? (double)pin * max : Math.Min(StaffTarget(margin,max),sold*max);
@@ -160,14 +167,14 @@ namespace Ledger.Simulation
                 }
                 if (released > Eps)
                 {
-                    patch["cut"] = new JArray(cuts);
+                    if (apply) row.Cut=cuts; else patch["cut"] = new JArray(cuts);
                     bool sales = sold < 1 && sold * FullMargin < margin;
-                    reasons.Add(new JObject { ["kind"]="fire", ["actor"]=actor, ["act"]="layoff", ["amount"]=released,
+                    reasons.Add(new JObject { ["kind"]="fire", ["actor"]=Actor(), ["act"]="layoff", ["amount"]=released,
                         ["because"]=new JArray(unpaid ? Factor("unpaid_cover",1) : sales ? Factor("sales",sold) : Factor("expected_margin",margin),
                             Factor("reserve_share",reserve),Factor("margin",m)) });
                 }
-                patch["req"] = new JArray(req);
-                patches.Add(patch);
+                if (apply) row.Request=req;
+                else { patch["req"]=new JArray(req); patches.Add(patch); }
                 if (unpaid)
                 {
                     fields["hireWait"] = NoHire;

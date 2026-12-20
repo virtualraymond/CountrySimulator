@@ -13,6 +13,17 @@ namespace Ledger.Simulation
         static readonly string[] Books={"loans","foreign","bondsHeld","foreignBonds"};
         Snapshot before;
 
+        internal sealed class Columns
+        {
+            internal double[] Par,Nation,Households,Owners,Treasury,Purse,Normal,Subsist,GoldNet;
+            internal double[] Gold,Silver,HoardGold,HoardSilver,CentralGold,CentralSilver;
+            internal double[] Ops,Cross,Made,Deposits,Hoard,Issued,Debt,Capital,Owed;
+            internal double[][] Books;
+            internal double SilverPrice;
+            internal bool Overseas;
+            internal JArray Buildings,Sites,Loans,Bonds;
+        }
+
         static double[] Column(BinaryReader r)
         {
             int length=r.ReadInt32();
@@ -34,12 +45,13 @@ namespace Ledger.Simulation
 
             public Snapshot(JToken p,BinaryReader r,bool end)
             {
+                var live=p.Annotation<Columns>();
                 Finance=(bool)p["fin"];
                 Week=(int)p["week"];
                 Count=(int)p["nations"];
                 Cash=new double[Count];
                 Gross=end?new double[Count]:null;
-                if (end || !Finance) Par=Column(r);
+                if (end || !Finance) Par=(live==null ? Column(r) : live.Par);
 
                 // The worldwide total is accumulated directly in holder order.
                 // Converting national subtotals would round differently.
@@ -53,12 +65,12 @@ namespace Ledger.Simulation
                     }
                     if (!Finance) total+=cash*Price(n);
                 }
-                var nation=Column(r);
-                int households=r.ReadInt32();
+                var nation=(live==null ? Column(r) : live.Nation);
+                int households=live==null ? r.ReadInt32() : live.Households.Length;
                 double professions=(double)households/nation.Length;
-                for (int g=0;g<households;g++) Add((int)nation[(int)(g/professions)],r.ReadDouble());
-                var owners=Column(r);
-                var treasury=Column(r);
+                for (int g=0;g<households;g++) Add((int)nation[(int)(g/professions)],live==null ? r.ReadDouble() : live.Households[g]);
+                var owners=(live==null ? Column(r) : live.Owners);
+                var treasury=(live==null ? Column(r) : live.Treasury);
                 for (int n=0;n<Count;n++)
                 {
                     double joint=owners[n]+treasury[n];
@@ -66,30 +78,39 @@ namespace Ledger.Simulation
                     if (end) Gross[n]+=Math.Abs(owners[n])+Math.Abs(treasury[n]);
                     if (!Finance) total+=joint*Price(n);
                 }
-                int buildings=r.ReadInt32();
-                for (int b=0;b<buildings;b++) Add((int)nation[r.ReadInt32()],r.ReadDouble());
-                int sites=r.ReadInt32();
-                for (int s=0;s<sites;s++) Add(r.ReadInt32(),r.ReadDouble());
-                Overseas=r.ReadInt32()!=0;
-                var purse=Column(r)??Array.Empty<double>();
+                if (live!=null)
+                {
+                    if (live.Buildings!=null) foreach (var b in live.Buildings) Add((int)nation[(int)b["state"]],(double)b["cash"]);
+                    if (live.Sites!=null) foreach (var site in live.Sites) Add((int)site["nation"],(double)site["cash"]);
+                    Overseas=live.Overseas;
+                }
+                else
+                {
+                    int buildings=r.ReadInt32();
+                    for (int b=0;b<buildings;b++) Add((int)nation[r.ReadInt32()],r.ReadDouble());
+                    int sites=r.ReadInt32();
+                    for (int s=0;s<sites;s++) Add(r.ReadInt32(),r.ReadDouble());
+                    Overseas=r.ReadInt32()!=0;
+                }
+                var purse=(live==null ? Column(r) : live.Purse)??Array.Empty<double>();
                 if (end)
                 {
-                    Normal=Column(r)??Array.Empty<double>();
-                    Subsist=Column(r)??new double[Count];
+                    Normal=(live==null ? Column(r) : live.Normal)??Array.Empty<double>();
+                    Subsist=(live==null ? Column(r) : live.Subsist)??new double[Count];
                 }
                 if (!Finance)
                 {
-                    GoldNet=Column(r)??new double[Count];
+                    GoldNet=(live==null ? Column(r) : live.GoldNet)??new double[Count];
                     foreach (double amount in purse) total+=amount;
                     Total=total;
                     return;
                 }
-                Gold=Column(r);
-                Silver=Column(r);
-                HoardGold=Column(r);
-                HoardSilver=Column(r);
-                var centralGold=Column(r);
-                var centralSilver=Column(r);
+                Gold=(live==null ? Column(r) : live.Gold);
+                Silver=(live==null ? Column(r) : live.Silver);
+                HoardGold=(live==null ? Column(r) : live.HoardGold);
+                HoardSilver=(live==null ? Column(r) : live.HoardSilver);
+                var centralGold=(live==null ? Column(r) : live.CentralGold);
+                var centralSilver=(live==null ? Column(r) : live.CentralSilver);
                 for (int n=0;n<Count;n++)
                 {
                     MetalGold+=Gold[n]+HoardGold[n]+(centralGold?[n]??0);
@@ -100,36 +121,42 @@ namespace Ledger.Simulation
         }
 
         static BinaryReader Reader(JToken p) =>
-            new BinaryReader(new MemoryStream((byte[])p["data"],false));
+            p.Annotation<Columns>()==null ? new BinaryReader(new MemoryStream((byte[])p["data"],false)) : null;
 
         static bool Close(double a,double b,double scale=0,double epsilon=1e-9) =>
             Math.Abs(a-b)<=epsilon*Math.Max(Math.Max(1,Math.Abs(a)),Math.Max(Math.Abs(b),scale));
 
         // Distinct local loan, foreign loan, local bond, foreign bond books.
         // An interbank loan also creates a negative claim at the debtor bank.
-        static double[][] Rebuild(Snapshot s,double[] owed,BinaryReader r)
+        static double[][] Rebuild(Snapshot s,double[] owed,BinaryReader r,Columns live)
         {
             var home=new double[s.Count];
             var foreign=new double[s.Count];
             var bonds=new double[s.Count];
             var abroad=new double[s.Count];
-            int loans=r.ReadInt32();
+            int loans=live==null ? r.ReadInt32() : live.Loans?.Count ?? 0;
             for (int i=0;i<loans;i++)
             {
-                int bank=r.ReadInt32(),currency=r.ReadInt32(),type=r.ReadByte(),borrower=r.ReadInt32();
-                double due=r.ReadDouble()+r.ReadDouble();
+                var row=live?.Loans[i];
+                int bank=live==null ? r.ReadInt32() : (int)row["bank"];
+                int currency=live==null ? r.ReadInt32() : (int)row["cur"];
+                int type=live==null ? r.ReadByte() : (byte)row["bType"];
+                int borrower=live==null ? r.ReadInt32() : (int)row["bId"];
+                double due=live==null ? r.ReadDouble()+r.ReadDouble() : (double)row["principal"]+(double)row["arrears"];
                 if (bank==currency && type!=Interbank) home[bank]+=due;
                 else foreign[bank]+=due*s.Fx(currency,bank);
                 if (type==Interbank) foreign[borrower]-=due*s.Fx(currency,borrower);
             }
             if (owed!=null)
                 for (int n=0;n<s.Count;n++) foreign[n]-=owed[n]/s.Price(n);
-            int count=r.ReadInt32();
+            int count=live==null ? r.ReadInt32() : live.Bonds?.Count ?? 0;
             for (int i=0;i<count;i++)
             {
-                bool owners=r.ReadByte()!=0;
-                int holder=r.ReadInt32(),issuer=r.ReadInt32();
-                double face=r.ReadDouble();
+                var row=live?.Bonds[i];
+                bool owners=live==null ? r.ReadByte()!=0 : (string)row["holderType"]=="owners";
+                int holder=live==null ? r.ReadInt32() : (int)row["holder"];
+                int issuer=live==null ? r.ReadInt32() : (int)row["issuer"];
+                double face=live==null ? r.ReadDouble() : (double)row["face"];
                 if (owners) continue;
                 if (holder==issuer) bonds[holder]+=face;
                 else abroad[holder]+=face*s.Fx(issuer,holder);
@@ -182,17 +209,18 @@ namespace Ledger.Simulation
                 return output;
             }
 
-            var ops=Column(r);
-            var cross=Column(r);
-            var made=Column(r);
-            var deposits=Column(r);
-            var hoard=Column(r);
-            var issued=Column(r);
-            var books=new[]{Column(r),Column(r),Column(r),Column(r)};
-            var debt=Column(r);
-            var capital=Column(r);
-            var owed=Column(r);
-            double silver=Column(r)?[0]??(1/15.5);
+            var live=packet.Annotation<Columns>();
+            var ops=(live==null ? Column(r) : live.Ops);
+            var cross=(live==null ? Column(r) : live.Cross);
+            var made=(live==null ? Column(r) : live.Made);
+            var deposits=(live==null ? Column(r) : live.Deposits);
+            var hoard=(live==null ? Column(r) : live.Hoard);
+            var issued=(live==null ? Column(r) : live.Issued);
+            var books=live?.Books ?? new[]{Column(r),Column(r),Column(r),Column(r)};
+            var debt=(live==null ? Column(r) : live.Debt);
+            var capital=(live==null ? Column(r) : live.Capital);
+            var owed=(live==null ? Column(r) : live.Owed);
+            double silver=live?.SilverPrice ?? Column(r)?[0] ?? (1/15.5);
 
             for (int n=0;n<count;n++)
             {
@@ -213,7 +241,7 @@ namespace Ledger.Simulation
                 double want=assets-deposits[n]-debt[n];
                 if (!Close(want,capital[n],Math.Abs(deposits[n]))) Break("bank-balance","bank:"+n,want,capital[n]);
             }
-            var expected=Rebuild(s,owed,r);
+            var expected=Rebuild(s,owed,r,live);
             for (int n=0;n<count;n++)
                 for (int k=0;k<books.Length;k++)
                     if (!Close(expected[k][n],books[k][n],Math.Abs(deposits[n])))

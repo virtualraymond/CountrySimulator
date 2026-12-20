@@ -9,10 +9,16 @@ namespace Ledger.Simulation
     // fallback used for an empty employer's largest staffing line.
     public static class LabourSignals
     {
-        sealed class Baskets
+        internal sealed class Baskets
         {
             readonly double[] prices = new double[100];
             readonly int[] levels = new int[4];
+
+            internal Baskets(JToken price,JToken level)
+            {
+                for (int i=0;i<prices.Length;i++) prices[i]=(double)price[i];
+                for (int i=0;i<levels.Length;i++) levels[i]=(byte)level[i];
+            }
 
             internal Baskets(BinaryReader input)
             {
@@ -53,12 +59,20 @@ namespace Ledger.Simulation
             }
         }
 
-        sealed class Group
+        internal sealed class Group
         {
             internal readonly double Law;
             readonly double fallback, expected, saving, basic;
             readonly double[] costs;
             readonly Baskets baskets;
+
+            readonly int offset;
+            internal Group(double law,double fallback,double expected,double saving,double basic,
+                Baskets baskets,double[] costs,int offset)
+            {
+                Law=law; this.fallback=fallback; this.expected=expected; this.saving=saving;
+                this.basic=basic; this.baskets=baskets; this.costs=costs; this.offset=offset;
+            }
 
             internal Group(BinaryReader input, Baskets baskets)
             {
@@ -79,8 +93,8 @@ namespace Ledger.Simulation
                 double income=Math.Max(0,pay-saving*Math.Max(0,pay-basic));
                 if (baskets!=null) return baskets.Affordable(costs,income);
                 // The 99 priced packages need not be monotone.
-                for (int i=costs.Length-1;i>=0;i--)
-                    if (costs[i]>0 && costs[i]<=income) return i+1;
+                for (int i=offset==0 ? costs.Length-1 : offset+98;i>=offset;i--)
+                    if (costs[i]>0 && costs[i]<=income) return i-offset+1;
                 return 0;
             }
 

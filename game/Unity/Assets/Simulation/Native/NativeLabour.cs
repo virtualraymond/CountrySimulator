@@ -191,7 +191,29 @@ namespace Ledger.Simulation
             bd["empP"]=occupations;
             Default(bd,"opened",opened??(int)w.State["week"]);
         }
+        internal sealed class Staffing
+        {
+            internal readonly double[][] Full, Need, Request, Got, Cut;
+            internal Staffing(int buildings)
+            {
+                Full=new double[buildings][]; Need=new double[buildings][];
+                Request=new double[buildings][]; Got=new double[buildings][]; Cut=new double[buildings][];
+            }
+            internal void Export(JToken emp)
+            {
+                static JArray Rows(double[][] values) =>
+                    new JArray(values.Select(x=>x==null ? (JToken)JValue.CreateNull() : new JArray(x)));
+                emp["need"]=Rows(Need); emp["full"]=Rows(Full); emp["req"]=Rows(Request);
+                emp["got"]=Rows(Got); emp["cut"]=Rows(Cut);
+            }
+        }
+
         public static void Needs(NativeWorld w,JObject scratch)
+        {
+            PrepareNeeds(w,scratch).Export(scratch["emp"]);
+        }
+
+        static Staffing PrepareNeeds(NativeWorld w,JObject scratch)
         {
             var bld=(JArray)w.State["buildings"];var l=w.State["labour"];
             int ns=(int)w.State["dims"]["nStates"],nn=(int)w.State["dims"]["nNations"];
@@ -202,7 +224,8 @@ namespace Ledger.Simulation
             l["lrPrev"]=w.AddColumn(steps);
             var e=new JObject {["nB"]=bld.Count,["lay"]=Zero(bld.Count),["J"]=Zero(w.Column(w.State["households"]["cash"]).Length)};
             foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
-            foreach(string k in new[]{"need","full","req","got","cut"}) e[k]=new JArray(Enumerable.Range(0,bld.Count).Select(_=>JValue.CreateNull()));
+            var plan=new Staffing(bld.Count);
+            e.AddAnnotation(plan);
             for(int i=0;i<bld.Count;i++)
             {
                 var b=(JObject)bld[i]; NativeWorld.Put(b,"runPlan",(double)b["run"]);
@@ -214,15 +237,20 @@ namespace Ledger.Simulation
                 {
                     double total=cap;cap=OpenCap(b);run=cap>0?Math.Min(1,run*total/cap):0;
                 }
-                var full=new JArray();var need=new JArray();
-                foreach(var x in Staff(w,b))
+                var lines=Staff(w,b);
+                var full=plan.Full[i]=new double[lines.Length];
+                var need=plan.Need[i]=new double[lines.Length];
+                for(int j=0;j<lines.Length;j++)
                 {
-                    double qty=x.PerCap*cap;full.Add(qty);need.Add(active?qty*Math.Max(run,.35):0);
+                    double qty=full[j]=lines[j].PerCap*cap;
+                    need[j]=active ? qty*Math.Max(run,.35) : 0;
                 }
-                e["full"][i]=full;e["need"][i]=need;e["req"][i]=Zero(full.Count);e["got"][i]=Zero(full.Count);
+                if(!active) plan.Request[i]=new double[lines.Length];
+                plan.Got[i]=new double[lines.Length];
                 NativeWorld.Put(b,"capStaff",cap);
             }
             scratch["emp"]=e;
+            return plan;
         }
     }
 }

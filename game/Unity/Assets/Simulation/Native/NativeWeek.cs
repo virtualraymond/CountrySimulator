@@ -117,7 +117,7 @@ namespace Ledger.Simulation
     public static class NativeWeek
     {
         static readonly WeeklySchedule Schedule = new WeeklySchedule(
-            NativeMovements.Mood, NativeOrders.Run, NativeLabour.Run, NativeFreight.Days,
+            NativeMovements.Mood, NativeOrders.Run, NativeLabour.Settle, NativeFreight.Days,
             NativeClearing.Days, NativeHouseholds.Run, NativeFinance.Run, NativeInvestment.Days,
             NativePopulation.Run, NativeTrade.Month, NativeResearch.Run, NativePolitics.Run, NativeAi.Run);
 

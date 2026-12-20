@@ -10,6 +10,7 @@ namespace Ledger.Simulation
     public sealed class NativeAllocation
     {
         readonly NativeWorld w;
+        readonly NativeLabour.Staffing plan;
         readonly JObject h,l,lp,emp,scratch;
         readonly JArray reasons,buildings;
         readonly int S,P,co,ha;
@@ -31,6 +32,7 @@ namespace Ledger.Simulation
         NativeAllocation(NativeWorld world,JArray log,JObject work)
         {
             w=world; reasons=log; scratch=work; emp=(JObject)work["emp"];
+            plan=emp?.Annotation<NativeLabour.Staffing>();
             lp=NativeLabour.Parameters(w); h=(JObject)w.State["households"]; l=(JObject)w.State["labour"];
             buildings=(JArray)w.State["buildings"];
             S=(int)w.State["dims"]["nStates"]; P=(int)lp["nP"]; co=(int)lp["co"]; ha=(int)lp["ha"];
@@ -127,19 +129,19 @@ namespace Ledger.Simulation
                     foreach(var x in staff)o.Write(D(x));
                     continue;
                 }
-                var lines=NativeLabour.Staff(w,b);var cut=emp["cut"][i] as JArray;
+                var lines=NativeLabour.Staff(w,b);var cut=plan==null ? (emp["cut"][i] as JArray)?.ToObject<double[]>() : plan.Cut[i];
                 bool farm=rural[s]!=0, owner=NativeLabour.IsCoOwned(w,b), reserve=false;
                 long header=o.BaseStream.Position;o.BaseStream.Position+=19;
                 ushort count=0;
                 for(int j=0;j<staff.Count;j++)
                 {
                     int p=lines[j].Profession;
-                    double x=D(staff[j]),pay=D(b["wage"])*lines[j].Ladder,full=D(emp["full"][i][j]),need=D(emp["need"][i][j]);
+                    double x=D(staff[j]),pay=D(b["wage"])*lines[j].Ladder,full=(plan?.Full[i][j] ?? D(emp["full"][i][j])),need=(plan?.Need[i][j] ?? D(emp["need"][i][j]));
                     if(owner&&p==co)owned[s]+=x;
-                    if(!(x>0)||(x<=full&&x<=need&&!(D(cut?[j])>0)&&!(farm&&wp[p]!=0&&pay<=wages[s])))continue;
+                    if(!(x>0)||(x<=full&&x<=need&&!((cut?[j]??0)>0)&&!(farm&&wp[p]!=0&&pay<=wages[s])))continue;
                     count++;reserve|=x>need;
                     o.Write((ushort)j);o.Write((ushort)p);o.Write(x);o.Write(full);o.Write(need);
-                    if(cut!=null)o.Write(D(cut[j]));
+                    if(cut!=null)o.Write(cut[j]);
                     if(farm)o.Write(pay);
                 }
                 long end=o.BaseStream.Position;o.BaseStream.Position=header;
@@ -232,7 +234,7 @@ namespace Ledger.Simulation
                 for(int j=0;j<lines.Length;j++)
                 {
                     o.Write(lines[j].Profession);o.Write(lines[j].Ladder);o.Write(D(b["emp"][j]));
-                    o.Write(D(emp["req"][i][j]));o.Write(D(emp["need"][i][j]));o.Write(D(emp["full"][i][j]));
+                    o.Write((plan?.Request[i][j] ?? D(emp["req"][i][j])));o.Write((plan?.Need[i][j] ?? D(emp["need"][i][j])));o.Write((plan?.Full[i][j] ?? D(emp["full"][i][j])));
                 }
             }
             var packet=Packet();
@@ -256,7 +258,7 @@ namespace Ledger.Simulation
             {
                 int i=r.ReadInt32();var b=buildings[i];
                 NativeWorld.Put(b,"quitMonth",r.ReadDouble());NativeWorld.Put(b,"poachedMonth",r.ReadDouble());NativeWorld.Put(b,"poachFrom",r.ReadDouble());
-                for(int j=0;j<((JArray)b["emp"]).Count;j++){NativeWorld.Put(b["emp"],j,r.ReadDouble());NativeWorld.Put(emp["got"][i],j,r.ReadDouble());}
+                for(int j=0;j<((JArray)b["emp"]).Count;j++){NativeWorld.Put(b["emp"],j,r.ReadDouble());if(plan!=null)plan.Got[i][j]=r.ReadDouble();else NativeWorld.Put(emp["got"][i],j,r.ReadDouble());}
                 int flags=r.ReadInt32();
                 if((flags&1)!=0)b["hiredWk"]=w.State["week"];
                 if((flags&2)!=0)b["vacWk"]=r.ReadInt32();
@@ -358,8 +360,8 @@ namespace Ledger.Simulation
                 o.Write((ushort)lines.Length);
                 for(int j=0;j<lines.Length;j++)
                 {
-                    double req=D((emp["req"][i] as JArray)?[j]),got=D((emp["got"][i] as JArray)?[j]);
-                    o.Write((ushort)lines[j].Profession);o.Write(lines[j].PerCap);o.Write(D(emp["need"][i][j]));o.Write(D(b["emp"][j]));
+                    double req=(plan?.Request[i][j] ?? D((emp["req"][i] as JArray)?[j])),got=(plan?.Got[i][j] ?? D((emp["got"][i] as JArray)?[j]));
+                    o.Write((ushort)lines[j].Profession);o.Write(lines[j].PerCap);o.Write((plan?.Need[i][j] ?? D(emp["need"][i][j])));o.Write(D(b["emp"][j]));
                     o.Write(req!=got);if(req!=got){o.Write(req);o.Write(got);}
                 }
             }

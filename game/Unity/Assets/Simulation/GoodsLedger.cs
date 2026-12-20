@@ -11,6 +11,16 @@ namespace Ledger.Simulation
     {
         double[] opening;
 
+        // Input from the live simulation. Only opening totals and the ownership
+        // accumulator outlive a read or receive writes.
+        internal sealed class Columns
+        {
+            internal double[] Qty, Stock, Transit, Made, Used, ShippedIn, ShippedOut, Owned;
+            internal Action<double[],double[]> Inventory;
+            internal readonly System.Collections.Generic.List<(string Name,int Length,int Cell,double Value)> Invalid =
+                new System.Collections.Generic.List<(string,int,int,double)>();
+        }
+
         static BinaryReader Read(JToken packet)
         {
             byte[] bytes = (byte[])packet["data"];
@@ -38,10 +48,12 @@ namespace Ledger.Simulation
 
         public void Begin(JToken packet, GameTables tables)
         {
-            using var input = Read(packet);
-            var qty = Column(input);
-            var stock = Column(input);
-            var transit = Column(input);
+            var live=packet.Annotation<Columns>();
+            using var input = live==null ? Read(packet) : null;
+            var qty = live==null ? Column(input) : live.Qty;
+            var stock = live==null ? Column(input) : live.Stock;
+            var transit = live==null ? Column(input) : live.Transit;
+            if (live!=null) qty=(double[])qty.Clone();
             bool round = stock != null && (bool)packet["qty32"];
             for (int i = 0; i < qty.Length; i++)
             {
@@ -58,15 +70,16 @@ namespace Ledger.Simulation
         public JArray End(JToken packet, GameTables tables)
         {
             if (opening == null) throw new InvalidOperationException("ledger.end called without begin");
-            using var input = Read(packet);
-            var qty = Column(input);
-            var stock = Column(input);
-            var transit = Column(input);
-            var made = Column(input);
-            var used = Column(input);
-            var shippedIn = Column(input);
-            var shippedOut = Column(input);
-            var owned = Column(input);
+            var live=packet.Annotation<Columns>();
+            using var input = live==null ? Read(packet) : null;
+            var qty = live==null ? Column(input) : live.Qty;
+            var stock = live==null ? Column(input) : live.Stock;
+            var transit = live==null ? Column(input) : live.Transit;
+            var made = live==null ? Column(input) : live.Made;
+            var used = live==null ? Column(input) : live.Used;
+            var shippedIn = live==null ? Column(input) : live.ShippedIn;
+            var shippedOut = live==null ? Column(input) : live.ShippedOut;
+            var owned = live==null ? Column(input) : live.Owned;
             var inside = stock == null ? null : new double[stock.Length];
             int goods = (int)packet["dims"]["nGoods"], states = (int)packet["dims"]["nStates"];
             int nations = (int)packet["dims"]["nNations"], week = (int)packet["week"];
@@ -87,50 +100,63 @@ namespace Ledger.Simulation
                 if (!Near(expected, actual)) Report("goods", expected, actual, Cell(i));
             }
 
-            var index = packet["gids"].Values<string>().Select(tables["goods"].IndexOf).ToArray();
-            int state;
-            while ((state = input.ReadInt32()) != int.MinValue)
+            void Invalid(string name,int length,int i,double x)
             {
-                int tag = input.ReadInt32(), good = index[tag >> 1];
-                double quantity = input.ReadDouble();
-                if (good < 0) continue;
-                var target = (tag & 1) == 0 ? owned : inside;
-                int i = state * goods + good;
-                if ((uint)i < (uint)target.Length) target[i] += quantity;
+                string where = length == states * goods ? Cell(i)
+                    : length == states ? "state:" + Id("states", i)
+                    : length == nations ? "nation:" + Id("nations", i) : "[" + i + "]";
+                Report("finite", "a finite number", x, name + " " + where);
             }
-            int k;
-            while ((k = input.ReadInt32()) >= 0)
+            if (live!=null)
             {
-                double quantity = input.ReadDouble();
-                if (owned.Length != 0) owned[k % owned.Length] += quantity;
+                live.Inventory(owned,inside);
+                foreach (var bad in live.Invalid) Invalid(bad.Name,bad.Length,bad.Cell,bad.Value);
             }
-            int routes = input.ReadInt32();
-            for (int j = 0; j < routes; j++)
+            else
             {
-                int src = input.ReadInt32(), good = input.ReadInt32();
-                double waiting = input.ReadDouble();
-                int i = src * goods + good;
-                if (waiting > 0 && src >= 0 && (uint)i < (uint)owned.Length) owned[i] += waiting;
-            }
-
-            foreach (var band in packet["bands"])
-            {
-                int length = (int)band[2], count = (int)band[3];
-                bool reported = false;
-                for (int j = 0; j < count; j++)
+                var index = packet["gids"].Values<string>().Select(tables["goods"].IndexOf).ToArray();
+                int state;
+                while ((state = input.ReadInt32()) != int.MinValue)
                 {
-                    int i = input.ReadInt32();
-                    double x = input.ReadDouble();
-                    if (reported || (!double.IsNaN(x) && !double.IsInfinity(x))) continue;
-                    string where = length == states * goods ? Cell(i)
-                        : length == states ? "state:" + Id("states", i)
-                        : length == nations ? "nation:" + Id("nations", i) : "[" + i + "]";
-                    Report("finite", "a finite number", x, (string)band[0] + "." + (string)band[1] + " " + where);
-                    reported = true;
+                    int tag = input.ReadInt32(), good = index[tag >> 1];
+                    double quantity = input.ReadDouble();
+                    if (good < 0) continue;
+                    var target = (tag & 1) == 0 ? owned : inside;
+                    int i = state * goods + good;
+                    if ((uint)i < (uint)target.Length) target[i] += quantity;
                 }
+                int k;
+                while ((k = input.ReadInt32()) >= 0)
+                {
+                    double quantity = input.ReadDouble();
+                    if (owned.Length != 0) owned[k % owned.Length] += quantity;
+                }
+                int routes = input.ReadInt32();
+                for (int j = 0; j < routes; j++)
+                {
+                    int src = input.ReadInt32(), good = input.ReadInt32();
+                    double waiting = input.ReadDouble();
+                    int i = src * goods + good;
+                    if (waiting > 0 && src >= 0 && (uint)i < (uint)owned.Length) owned[i] += waiting;
+                }
+
+                foreach (var band in packet["bands"])
+                {
+                    int length = (int)band[2], count = (int)band[3];
+                    bool reported = false;
+                    for (int j = 0; j < count; j++)
+                    {
+                        int i = input.ReadInt32();
+                        double x = input.ReadDouble();
+                        if (reported || (!double.IsNaN(x) && !double.IsInfinity(x))) continue;
+                        Invalid((string)band[0] + "." + (string)band[1],length,i,x);
+                        reported = true;
+                    }
+                }
+                if (input.BaseStream.Position != input.BaseStream.Length)
+                    throw new InvalidDataException("Unexpected goods ledger data");
+
             }
-            if (input.BaseStream.Position != input.BaseStream.Length)
-                throw new InvalidDataException("Unexpected goods ledger data");
 
             for (int i = 0; i < qty.Length; i++)
                 if (!Near(qty[i], At(owned, i))) Report("stock-owners", At(owned, i), qty[i], Cell(i));

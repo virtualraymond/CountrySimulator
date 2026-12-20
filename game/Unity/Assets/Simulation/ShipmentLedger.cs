@@ -9,6 +9,13 @@ namespace Ledger.Simulation
     {
         double[] openingPool, openingInbound;
 
+        internal sealed class Columns
+        {
+            internal double[] Pool, Inbound, Refill, Bought, Sent, Sold, Spoil;
+            internal double[] Transit, Incoming, Outgoing;
+            internal JArray Lots;
+        }
+
         static double[] Dense(JToken data)
         {
             byte[] bytes = (byte[])data;
@@ -43,6 +50,12 @@ namespace Ledger.Simulation
 
         public void Begin(JToken packet, GameTables tables)
         {
+            if (packet.Annotation<Columns>() is Columns live)
+            {
+                openingPool=(double[])live.Pool?.Clone();
+                openingInbound=(double[])live.Inbound?.Clone();
+                return;
+            }
             var overseas = packet["overseas"] as JObject;
             openingPool = overseas == null ? null : Dense(overseas["pool"]);
             openingInbound = overseas == null ? null : Dense(overseas["inbound"]);
@@ -55,29 +68,42 @@ namespace Ledger.Simulation
             string Good(int g) => "good:" + (string)tables["goods"][g]["id"];
 
             var want = new double[states * goods];
-            byte[] lots = (byte[])packet["lots"];
-            using (var reader = new BinaryReader(new MemoryStream(lots)))
+            var live=packet.Annotation<Columns>();
+            if (live!=null)
             {
-                while (reader.BaseStream.Position < lots.Length)
+                if (live.Lots!=null) foreach (var lot in live.Lots)
                 {
-                    int destination = reader.ReadInt32(), good = reader.ReadInt32();
-                    double quantity = reader.ReadDouble();
-                    // Negative endpoints are overseas regions, never state stocks.
-                    long cell = (long)destination * goods + good;
-                    if (destination >= 0 && cell >= 0 && cell < want.Length) want[cell] += quantity;
+                    int destination=(int)lot["dst"];
+                    long cell=(long)destination*goods+(int)lot["good"];
+                    if (destination>=0 && cell>=0 && cell<want.Length) want[cell]+=(double)lot["qty"];
                 }
             }
-            double[] have = Grid(packet["inTransit"]);
+            else
+            {
+                byte[] lots = (byte[])packet["lots"];
+                using (var reader = new BinaryReader(new MemoryStream(lots)))
+                {
+                    while (reader.BaseStream.Position < lots.Length)
+                    {
+                        int destination = reader.ReadInt32(), good = reader.ReadInt32();
+                        double quantity = reader.ReadDouble();
+                        // Negative endpoints are overseas regions, never state stocks.
+                        long cell = (long)destination * goods + good;
+                        if (destination >= 0 && cell >= 0 && cell < want.Length) want[cell] += quantity;
+                    }
+                }
+            }
+            double[] have = live?.Transit ?? Grid(packet["inTransit"]);
             for (int i = 0; i < have.Length; i++)
                 if (!Near(want[i], have[i]))
                     breaks.Add(Break("transit",week,want[i],have[i],
                         "state:" + (string)tables["states"][i / goods]["id"] + " " + Good(i % goods)));
 
             var overseas = packet["overseas"] as JObject;
-            double[] incoming = Grid(packet["shippedIn"]), outgoing = Grid(packet["shippedOut"]);
+            double[] incoming = live?.Incoming ?? Grid(packet["shippedIn"]), outgoing = live?.Outgoing ?? Grid(packet["shippedOut"]);
             int regions = overseas == null ? 0 : (int)overseas["regions"];
-            var bought = overseas == null ? Array.Empty<double>() : Dense(overseas["wkBought"]);
-            var sent = overseas == null ? Array.Empty<double>() : Dense(overseas["wkSent"]);
+            var bought = overseas == null ? Array.Empty<double>() : live?.Bought ?? Dense(overseas["wkBought"]);
+            var sent = overseas == null ? Array.Empty<double>() : live?.Sent ?? Dense(overseas["wkSent"]);
             for (int g = 0; g < goods; g++)
             {
                 double land = 0, sea = 0;
@@ -95,11 +121,11 @@ namespace Ledger.Simulation
             }
 
             if (overseas == null || openingPool == null) return breaks;
-            var pool = Dense(overseas["pool"]);
-            var inbound = Dense(overseas["inbound"]);
-            var refill = Dense(overseas["wkRefill"]);
-            var sold = Dense(overseas["wkSold"]);
-            var spoil = Dense(overseas["wkSpoil"]);
+            var pool = live?.Pool ?? Dense(overseas["pool"]);
+            var inbound = live?.Inbound ?? Dense(overseas["inbound"]);
+            var refill = live?.Refill ?? Dense(overseas["wkRefill"]);
+            var sold = live?.Sold ?? Dense(overseas["wkSold"]);
+            var spoil = live?.Spoil ?? Dense(overseas["wkSpoil"]);
             string RegionGood(int i)
             {
                 int r = i / goods;

@@ -2,7 +2,6 @@ using System;
 using Input=Ledger.Simulation.LabourDecisions.Input;
 using System.Collections.Generic;
 using System.Linq;
-using System.IO;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -34,7 +33,7 @@ namespace Ledger.Simulation
             {
                 int i=(int)row["b"];
                 inputs.Add(new Input { Index=i, Building=(JObject)w.State["buildings"][i],
-                    Need=(JArray)row["need"], PreviewEmployment=(JArray)row["emp"] });
+                    Need=row["need"].ToObject<double[]>(), PreviewEmployment=(JArray)row["emp"] });
             }
             Signals(w,inputs);
             for (int i=0;i<inputs.Count;i++)
@@ -54,64 +53,68 @@ namespace Ledger.Simulation
         {
             var lp=Parameters(w);int np=(int)lp["nP"];
             var h=w.State["households"];bool packages=h["payPackages"] is JObject;
-            using var buffer=new MemoryStream();
-            using var writer=new BinaryWriter(buffer);
             var pay=packages?w.Column<double>(h["payPackages"]):null;
-            if(!packages)
+            var baskets=packages ? null : new LabourSignals.Baskets(lp["V3_PKG"],lp["BASKET_WL"]);
+            var groups=new LabourSignals.Group[(int)w.State["dims"]["nStates"]*np];
+            LabourSignals.Group Group(int g)
             {
-                foreach(var x in lp["V3_PKG"]) writer.Write((double)x);
-                foreach(var x in lp["BASKET_WL"]) writer.Write((byte)x);
+                if(groups[g]!=null) return groups[g];
+                double expected=At(w,h["wlE"],g), saving=0, basic=0;
+                double[] costs=null;
+                int offset=0;
+                if(At(w,h["payC"],4*g)>0 && expected>0)
+                {
+                    saving=At(w,h["payS"],g); basic=At(w,h["payB"],g);
+                    if(packages) { costs=pay; offset=g*100+1; }
+                    else
+                    {
+                        costs=new double[4];
+                        for(int j=0;j<4;j++) costs[j]=At(w,h["payC"],4*g+j);
+                    }
+                }
+                return groups[g]=new LabourSignals.Group(LawWageFloor(w,g/np,g%np),
+                    At(w,h["rho"],g,1),expected,saving,basic,baskets,costs,offset);
             }
-            var groups=new List<int>();
-            var lookup=new Dictionary<int,int>();
-            int count=0;
+            static double? Numeric(JToken t) => t?.Type==JTokenType.Integer || t?.Type==JTokenType.Float ? (double?)t : null;
             foreach(var row in rows)
             {
                 if(row.Ladder!=null) continue;
                 var b=row.Building;
-                int s=(int)b["state"];var pin=Pin(w,b);var lines=Staff(w,b);
-                writer.Write(count++);
-                foreach(string key in new[]{"revE","costE","cash","wage"}) writer.Write((double?)b[key]??0);
-                writer.Write(At(w,w.State["labour"]["w0Fa"],s));
-                string[] keys={"margin","reserve","rho"};int mask=0;
-                for(int j=0;j<3;j++) if(pin?[keys[j]]?.Type==JTokenType.Integer || pin?[keys[j]]?.Type==JTokenType.Float) mask|=1<<j;
-                writer.Write((byte)mask);
-                for(int j=0;j<3;j++) if((mask&(1<<j))!=0)writer.Write((double)pin[keys[j]]);
-                writer.Write(lines.Length);
+                int state=(int)b["state"];
+                var pin=Pin(w,b);
+                var lines=Staff(w,b);
+                double rev=(double?)b["revE"]??0, cost=(double?)b["costE"]??0;
+                double reserve=4*Math.Max(0,cost), basePay=(double?)b["wage"]??0;
+                var margin=Numeric(pin?["margin"]);
+                var pressure=Numeric(pin?["rho"]);
+                row.Pinned=margin.HasValue;
+                row.Margin=margin ?? (rev>0 ? (rev-cost)/rev : -1);
+                row.Reserve=Numeric(pin?["reserve"]) ?? (reserve>0 ? ((double?)b["cash"]??0)/reserve : 0);
+                double floor=.5*At(w,w.State["labour"]["w0Fa"],state);
+                double staff=0, weighted=0, largest=-1, fallbackPay=0;
+                LabourSignals.Group fallback=null;
                 for(int j=0;j<lines.Length;j++)
                 {
-                    var x=lines[j];int g=s*np+x.Profession;
-                    if(!lookup.ContainsKey(g)) {lookup[g]=groups.Count;groups.Add(g);}
-                    writer.Write(x.Ladder);writer.Write(x.PerCap);writer.Write(At(w,b["emp"],j));writer.Write(lookup[g]);
+                    var line=lines[j];
+                    var group=Group(state*np+line.Profession);
+                    if(line.Ladder>0 && group.Law/line.Ladder>floor) floor=group.Law/line.Ladder;
+                    if(pressure.HasValue) continue;
+                    double employed=At(w,b["emp"],j);
+                    if(employed>0)
+                    {
+                        staff+=employed;
+                        weighted+=employed*group.PayRho(basePay*line.Ladder);
+                    }
+                    if(line.PerCap>largest)
+                    {
+                        largest=line.PerCap; fallback=group; fallbackPay=basePay*line.Ladder;
+                    }
                 }
-            }
-            long offset=buffer.Position;
-            foreach(int g in groups)
-            {
-                writer.Write(LawWageFloor(w,g/np,g%np));
-                writer.Write(At(w,h["rho"],g,1));double expected=At(w,h["wlE"],g);writer.Write(expected);
-                if(!(At(w,h["payC"],4*g)>0 && expected>0)) {writer.Write((byte)0);continue;}
-                int length=packages?99:4;writer.Write((byte)(length+1));
-                writer.Write(At(w,h["payS"],g));writer.Write(At(w,h["payB"],g));
-                for(int i=0;i<length;i++) writer.Write(packages ? pay[g*100+1+i] : At(w,h["payC"],g*4+i));
-            }
-            writer.Flush();
-            buffer.Position=0;
-            using var result=new MemoryStream(count*45);
-            LabourSignals.Compute(count,packages,offset,buffer,result);
-            result.Position=0;
-            using var input=new BinaryReader(result);
-            foreach(var row in rows)
-            {
-                if(row.Ladder!=null)continue;
-                input.ReadInt32();
-                row.Margin=input.ReadDouble();row.Reserve=input.ReadDouble();row.Rho=input.ReadDouble();
-                input.ReadDouble();row.Floor=input.ReadDouble();row.Pinned=input.ReadBoolean();
-                var b=row.Building;
-                var lines=Staff(w,b);
+                row.Rho=pressure ?? (staff>0 ? weighted/staff : fallback?.PayRho(fallbackPay) ?? 1);
+                row.Floor=floor;
                 double wage=(double)b["wage"];
                 if(wage<(double)row.Floor-1e-12)wage=(double)row.Floor;
-                bool under=row.Need.Values<double>().Sum()>0 && (row.PreviewEmployment??row.Building["emp"]).Values<double>().Sum()<=1e-12 && !(bool)row.Pinned;
+                bool under=row.Need.Sum()>0 && (row.PreviewEmployment??row.Building["emp"]).Values<double>().Sum()<=1e-12 && !(bool)row.Pinned;
                 var x=Price(w,b,lines,wage,false,!under && !(bool)row.Pinned,out double sold);
                 row.Revenue=x.Revenue;row.Cost=x.Cost;row.Sold=sold;
                 double payroll=0;
@@ -133,13 +136,13 @@ namespace Ledger.Simulation
         {
             var lp=Parameters(w);int np=(int)lp["nP"];
             var num=new double[(int)w.State["dims"]["nNations"]*np];var den=new double[num.Length];
-            var prior=patches.ToDictionary(x=>(int)x["b"],x=>(double?)x["fields"]["wage"]);
+            // Earlier decisions have already updated the live wage.
             foreach(var row in rows)
             {
                 if(row.Ladder!=null) continue;
                 int i=row.Index;var b=row.Building;
                 var lines=Staff(w,b);int start=Nation(w,(int)b["state"])*np;
-                prior.TryGetValue(i,out double? changed);double wage=changed??(double)b["wage"];
+                double wage=(double)b["wage"];
                 for(int j=0;j<lines.Length;j++)
                 {
                     int p=lines[j].Profession;double employed=(double)b["emp"][j];
@@ -153,12 +156,12 @@ namespace Ledger.Simulation
 
         public static void Decide(NativeWorld w,JArray reasons,JObject scratch)
         {
-            var rows=new List<Input>(w.State["buildings"].Count());var e=scratch["emp"];var lp=Parameters(w);int np=(int)lp["nP"];
+            var rows=new List<Input>(w.State["buildings"].Count());var e=scratch["emp"];var plan=e.Annotation<Staffing>();var lp=Parameters(w);int np=(int)lp["nP"];
             var buildings=(JArray)w.State["buildings"];
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];if(!IsActive(b))continue;
-                var row=new Input { Index=i, Building=b, Full=(JArray)e["full"][i], Need=(JArray)e["need"][i] };
+                var row=new Input { Index=i, Building=b, Full=plan?.Full[i] ?? e["full"][i].ToObject<double[]>(), Need=plan?.Need[i] ?? e["need"][i].ToObject<double[]>() };
                 if(Public(w,b))
                 {
                     var staff=Staff(w,b); int s=(int)b["state"];
@@ -173,27 +176,27 @@ namespace Ledger.Simulation
             }
             Signals(w,rows);
             var result=LabourDecisions.Decide((int)w.State["week"],(bool)lp["test"],true,rows,
-                prior=>NationMean(w,rows,prior));
-            foreach(var patch in result["rows"])
+                prior=>NationMean(w,rows,prior),apply:true);
+            foreach(var row in rows)
             {
-                int i=(int)patch["b"];
-                foreach(var f in ((JObject)patch["fields"]).Properties())
-                {
-                    // JObject skips assignments it considers approximately equal. A single
-                    // bit of pay can change the following settlement and all later saves.
-                    if(buildings[i][f.Name] is JValue old && f.Value is JValue next)
-                        old.Value=next.Value;
-                    else buildings[i][f.Name]=f.Value;
-                }
-                e["req"][i]=patch["req"];e["cut"][i]=patch["cut"];
+                int i=row.Index;
+                if(plan!=null) { plan.Request[i]=row.Request; plan.Cut[i]=row.Cut; }
+                else { e["req"][i]=new JArray(row.Request); e["cut"][i]=row.Cut==null ? null : new JArray(row.Cut); }
             }
+            if (plan!=null && e["need"]!=null) plan.Export(e);
             w.State["labour"]["wk"]=result["wk"];
             foreach(var r in result["reasons"]) {r["week"]=w.State["week"];reasons.Add(r);}
         }
 
         public static void Run(NativeWorld w,JArray reasons,JObject scratch)
         {
-            Openings(w,reasons,scratch);
+            Settle(w,reasons,scratch);
+            scratch["emp"].Annotation<Staffing>().Export(scratch["emp"]);
+        }
+
+        internal static void Settle(NativeWorld w,JArray reasons,JObject scratch)
+        {
+            BeginOpenings(w,reasons,scratch);
             NativeAllocation.Separate(w,reasons,scratch);
             NativeAllocation.Match(w,reasons,scratch);
             NativeAllocation.Plots(w,reasons,scratch);
@@ -204,12 +207,18 @@ namespace Ledger.Simulation
 
         public static void Openings(NativeWorld w,JArray reasons,JObject scratch)
         {
+            BeginOpenings(w,reasons,scratch);
+            scratch["emp"].Annotation<Staffing>().Export(scratch["emp"]);
+        }
+
+        static void BeginOpenings(NativeWorld w,JArray reasons,JObject scratch)
+        {
             if(new GameDate((int)w.State["week"]).WeekOfMonth==0)
             {
                 var l=w.State["labour"];
                 w.Column(l["wage"]).CopyTo(w.Column(l["wageMonth"]),0);
             }
-            Needs(w,scratch);Decide(w,reasons,scratch);
+            PrepareNeeds(w,scratch);Decide(w,reasons,scratch);
         }
     }
 }
