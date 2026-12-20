@@ -11,7 +11,7 @@ import { staffNumbers } from '../worker/explain/staff.js';
 import { LEVEL_NAMES, LEVEL_FRACTION, fxRate, lawCap, levelAt, levelLock } from '../core/trade/tariffs.js';
 import { median } from '../worker/overlays.js';
 import { saleOffer } from '../core/fiscal/statebuild.js';
-import { liveRetools } from '../core/finance/investment.js';
+import { levelLimit, liveRetools } from '../core/finance/investment.js';
 import { knows, mixLock, stepOpen } from '../core/research/gates.js';
 import { canonical, groupsOf, stepsOf, partsOf, groupName, idOf, methodRow, stapleMaker, reachParts, replacePart } from '../core/pm.js';
 
@@ -96,6 +96,12 @@ export function directoryFacts(w,t,n,worldAverages=false) {
     if(x.nation===n&&x.stall)unfunded++;
   }
   for(const x of w.fiscal?.queue??[]) if(!(x.leg>=0))add(x);
+  // Resource slots shared across types are counted once, as in snapshot.bMax.
+  const slotUse=new Map(),slotKey=b=>!b.plot&&LIMIT[b.type]?.[0]==='slot'?b.state+'|'+LIMIT[b.type][1]:null;
+  for(const b of w.buildings){
+    const key=slotKey(b);
+    if(key)slotUse.set(key,(slotUse.get(key)??0)+b.capacity);
+  }
   const strikes=new Set((w.politics?.strikes??[]).filter(x=>x.until>w.week).map(x=>x.state));
   w.buildings.forEach((b,i)=>{
     const local=w.states.nation[b.state]===n;
@@ -109,7 +115,9 @@ export function directoryFacts(w,t,n,worldAverages=false) {
     }
     if(!local||b.into!=null)return;
     const key=b.type+'|'+b.state;
-    byId[b.id]={plates:methods?.(b,i),staff:E,need,staffFill:need>0?Math.min(1,Math.max(0,E/need)):null,
+    const cap=levelLimit(t,b),slot=slotKey(b);
+    const limit=Number.isFinite(cap)?(slot?Math.max(0,cap-(slotUse.get(slot)-b.capacity)):cap):null;
+    byId[b.id]={plates:methods?.(b,i),limit,staff:E,need,staffFill:need>0?Math.min(1,Math.max(0,E/need)):null,
       reserve:Array.isArray(b.emp)?operatingSignals(w,b).res:null,
       strike:strikes.has(b.state)&&HOOKS.outMult(w,b.state,i)===0,queued:pending.get(key)??0};
     pending.delete(key);

@@ -34,9 +34,13 @@ namespace Ledger.Player
             Open("buildings");
         }
 
+        int directoryQueuedLevels, directoryUnfunded;
+
         // One card per type. Expanding it exposes the exact sites and their orders.
         void BuildingDirectory(JObject view)
         {
+            directoryQueuedLevels=(int?)view["directory"]?["queuedLevels"]??0;
+            directoryUnfunded=(int?)view["directory"]?["unfunded"]??0;
             var panel=Panel();
             var tables=setup.Tables;
             int owner=tables["nations"].IndexOf((string)view["nation"]);
@@ -536,7 +540,11 @@ namespace Ledger.Player
                         metric.style.width=60;
                         metric.style.unityTextAlign=TextAnchor.MiddleCenter;
                         metric.tooltip=range.tooltip;
-                        Text(entry,$"Lv {Size(site):0.#}"+(Queued(site)>0?" +"+Queued(site):""),12).style.width=59;
+                        var limit=(double?)Facts(site)["limit"];
+                        var levels=Text(entry,$"{Size(site):N0}"+(limit.HasValue?$"/{limit:N0}":"")+
+                            (Queued(site)>0?" +"+Queued(site):""),12);
+                        levels.style.width=80;
+                        levels.tooltip="Built levels / local level limit + levels under construction";
                         BuildSeal(entry,type,sid,"Build in "+State(site),25);
                         Seal(entry,"ui-ic-menu","Manage this site",25,()=>Details(site));
                         var detail=Line(inset);
@@ -545,14 +553,31 @@ namespace Ledger.Player
                         books.style.flexGrow=1; books.style.flexBasis=0;
                         books.style.marginLeft=6;
                         detail.Add(books);
-                        var workers=Staff(site);
-                        var employment=Text(books,$"{workers*1000:N0} workers",12);
-                        employment.style.backgroundColor=(Color)new Color32(25,83,98,255);
-                        employment.style.marginBottom=employment.style.marginTop=1;
-                        employment.tooltip=$"Staff filled {(double?)Facts(site)["staffFill"]:P1}";
-                        var cash=Text(books,$"£{(double?)site["cash"]:N1} cash",12);
-                        cash.style.backgroundColor=(Color)new Color32(122,83,39,255);
-                        cash.style.marginBottom=cash.style.marginTop=1;
+                        void Track(string caption,double? ratio,Color colour,string tip)
+                        {
+                            var band=new VisualElement();
+                            band.style.height=20;
+                            band.style.marginBottom=2;
+                            band.style.backgroundColor=(Color)new Color32(31,29,26,255);
+                            band.tooltip=tip;
+                            books.Add(band);
+                            var fill=new VisualElement{pickingMode=PickingMode.Ignore};
+                            fill.style.height=Length.Percent(100);
+                            fill.style.width=Length.Percent(Mathf.Clamp01((float)(ratio??0))*100);
+                            fill.style.backgroundColor=colour;
+                            band.Add(fill);
+                            var label=Text(band,caption+(ratio.HasValue?$" · {ratio:P0}":""),12);
+                            label.style.position=Position.Absolute;
+                            label.style.left=3;
+                            label.style.top=0;
+                            label.style.marginTop=0;
+                            label.pickingMode=PickingMode.Ignore;
+                        }
+                        Track($"{Staff(site)*1000:N0} workers",(double?)Facts(site)["staffFill"],
+                            new Color32(25,83,98,255),"Workers employed and share of desired jobs filled");
+                        double? reserve=(double?)Facts(site)["reserve"];
+                        Track($"£{(double?)site["cash"]:N1} cash",reserve.HasValue?Math.Clamp(reserve.Value,0,1):null,
+                            new Color32(122,83,39,255),"Cash held and share of target reserves");
                         Picker(site);
                     }
                 }
