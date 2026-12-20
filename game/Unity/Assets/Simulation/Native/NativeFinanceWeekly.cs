@@ -16,7 +16,7 @@ namespace Ledger.Simulation
             var loan=LoanById(w,(int?)site["loanId"]??-1);
             if (loan==null) return 0;
             double got=BankOp(w,reasons,scratch,(int)loan["bank"],0,6,siteId,want,loan);
-            site["credit"]=(double)site["credit"]-got;
+            Book.Exact(site,"credit",(double)site["credit"]-got);
             return got;
         }
         public static double ServiceDue(NativeWorld w,JObject loan) => new Book(w,null,null).Due(loan);
@@ -48,7 +48,7 @@ namespace Ledger.Simulation
                     if ((string)l["kind"]=="site" && type==6 && Cash(type,id)<interest)
                         Draw(w,reasons,scratch,id,interest-Math.Max(0,Cash(type,id)));
                     double cash=Math.Max(0,Cash(type,id)),instal=Instal(l);
-                    l["weekly"]=instal;
+                    Exact(l,"weekly",instal);
                     double pi=Math.Min(interest,cash);
                     Post(n,1,type,id,pi,l);
                     cash-=pi;
@@ -64,8 +64,8 @@ namespace Ledger.Simulation
                         double unpaid=instal-pp;
                         if (unpaid>Eps)
                         {
-                            l["principal"]=(double)l["principal"]-unpaid;
-                            l["arrears"]=(double)l["arrears"]+unpaid;
+                            Exact(l,"principal",(double)l["principal"]-unpaid);
+                            Exact(l,"arrears",(double)l["arrears"]+unpaid);
                         }
                     }
                     if (pi<interest-Eps || (double)l["arrears"]>Eps)
@@ -88,10 +88,10 @@ namespace Ledger.Simulation
                 Bank("foreign")[n]+=pr*kn;
                 Bank("foreign")[m]-=pr*km;
                 double a=Math.Min((double)l["arrears"],pr);
-                l["arrears"]=(double)l["arrears"]-a;
+                Exact(l,"arrears",(double)l["arrears"]-a);
                 pr-=a;
-                l["principal"]=(double)l["principal"]-instal;
-                l["arrears"]=(double)l["arrears"]+(instal-Math.Min(instal,pr));
+                Exact(l,"principal",(double)l["principal"]-instal);
+                Exact(l,"arrears",(double)l["arrears"]+(instal-Math.Min(instal,pr)));
             }
             double Lending(int n) => Bank("loans")[n]+Bank("foreign")[n]+Bank("bondsHeld")[n]+Bank("foreignBonds")[n];
             public double Room(int n)

@@ -41,7 +41,7 @@ namespace Ledger.Simulation
             if((int?)cool?["until"]>(int)w.State["week"])return "cooldown";
             return NativePolitics.CampaignGate(w,m,9,step)!=null?"gate":null;
         }
-        static string CanEnact(NativeWorld w,int n,int step)
+        public static string CanEnact(NativeWorld w,int n,int step)
         {
             if(Enacting(w,n,step))return "enacting";
             if(NativePolitics.RetryWeek(w,n,9,step)>(int)w.State["week"])return "locked";
