@@ -65,6 +65,15 @@ namespace Ledger.Simulation
             }
             if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Offer input length");
 
+            return Assemble(tables, stride, first, spare, makers, par, imports, exports, nation, price, demand,
+                (JArray)packet["classes"], new TransportEdges((JObject)packet["transport"], tables));
+        }
+
+        internal static JObject Assemble(GameTables tables, int stride, int first, bool[] spare, bool[] makers,
+            double[] par, double[] imports, double[] exports, int[] nation, double[] price, bool[] demand,
+            JArray classes, TransportEdges transport)
+        {
+            int n = nation.Length, goods = tables["goods"].Count, nations = par.Length;
             // Order graphs by first good with a buyer, exactly as relayInputs.
             var graphs = new List<int>();
             var selected = new List<(int Good, int Graph, double Bulk, bool FirstExporter)>();
@@ -80,7 +89,7 @@ namespace Ledger.Simulation
                     buyers |= demand[i];
                 }
                 if (!buyers) continue;
-                int graph = (int)packet["classes"][kind];
+                int graph = (int)classes[kind];
                 int index = graphs.IndexOf(graph);
                 if (index < 0) { index = graphs.Count; graphs.Add(graph); }
                 selected.Add((g, index, kind == Self ? 0 : (double?)row["bulk"] ?? 0, !sellers));
@@ -96,7 +105,6 @@ namespace Ledger.Simulation
             output.Write(1);
             output.Write(Margin);
             output.Write(graphs.Count);
-            var transport = new TransportEdges((JObject)packet["transport"], tables);
             foreach (int graph in graphs)
                 output.Write(OfferGraph.Build(transport.Build(graph), tables));
             output.Write(selected.Count);
