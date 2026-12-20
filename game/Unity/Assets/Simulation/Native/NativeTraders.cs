@@ -150,8 +150,9 @@ namespace Ledger.Simulation
                 Record(i, loss);
             }
             var held = Values(w, trade["held"]);
-            scratch.Remove("stockedTraders");
-            for (int j = 0; j < held.Length; j++)
+            var stocked = scratch["stockedTraders"] as JArray;
+            if (stocked != null) scratch["stockedTraders"] = null;
+            foreach (int j in stocked?.Values<int>() ?? Enumerable.Range(0, held.Length))
             {
                 double loss = held[j] * goods.SpoilRates[j % width];
                 if (!(loss > 0)) continue;
