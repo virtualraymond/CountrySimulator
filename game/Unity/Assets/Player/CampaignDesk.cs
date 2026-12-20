@@ -226,9 +226,22 @@ namespace Ledger.Player
                 }
                 var backdrop=page.Q("earth-surface");
                 var cameraObject=atlasCamera;
+                bool returningFromMenu=false;
                 void VerifyBackdrop(string route)
                 {
                     if(setup.Map!="earth1836") return;
+                    if(route is "front" or "settings" or "setup" or "saves" or "saves-bottom")
+                    {
+                        // These screens leave the campaign frame by design.
+                        returningFromMenu=true;
+                        return;
+                    }
+                    if(returningFromMenu)
+                    {
+                        backdrop=page.Q("earth-surface");
+                        cameraObject=atlasCamera;
+                        returningFromMenu=false;
+                    }
                     if(cameraObject==null || atlasCamera!=cameraObject || !cameraObject.GetComponent<Camera>().isActiveAndEnabled ||
                         backdrop==null || page.Q("earth-surface")!=backdrop || page.Q("atlas-state")!=null)
                         throw new InvalidOperationException("Lost the persistent Earth backdrop on "+route);

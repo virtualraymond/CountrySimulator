@@ -327,6 +327,24 @@ namespace Ledger.Player
                 await Destination("markets");
                 Require(Body()==previousMarket,"Drawer replaced market controls");
             });
+            if(setup.Map=="earth1836" && nation=="usa")
+                await Sequence("food-actions",async ()=>{
+                    string home=(string)setup.Tables["nations"][nation]["capital"];
+                    foreach(var prefix in new[]{"fed:","explain:fed:"})
+                    {
+                        Desk();
+                        current=prefix=="fed:"?"food-drawer":"food-trail";
+                        Navigate("drawer",prefix+home);
+                        await Destination("drawer");
+                        var buttons=Body().Query<Button>().ToList();
+                        foreach(string verb in new[]{"Guarantee ","Ban ","Build "})
+                        {
+                            var controls=buttons.Where(b=>b.text?.StartsWith(verb)==true).ToList();
+                            Require(controls.Count>0 && controls.All(b=>b.enabledInHierarchy),"Unavailable "+verb);
+                            foreach(var button in controls)await Hit(button);
+                        }
+                    }
+                });
             await Sequence("events",async ()=>{
                 current="events-opening";
                 Go("events");

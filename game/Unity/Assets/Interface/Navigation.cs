@@ -96,6 +96,7 @@ namespace Ledger.Player
                 ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
                 Frame("planner");
                 await Task.Yield();
+                verifyBackdrop("planner");
             }
             var path = Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE");
             if (string.IsNullOrEmpty(path)) return;
