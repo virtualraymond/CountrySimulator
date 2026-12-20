@@ -65,10 +65,9 @@ namespace Ledger.Simulation
                     Array.Clear(row.Ready,0,row.Ready.Length);
                     // Costs and floors are overwritten for every destination.
                     // Predecessors are only written for reachable states.
-                    if(row.From==null)continue;
-                    Array.Clear(row.From,0,row.From.Length);
-                    Array.Clear(row.Leg,0,row.Leg.Length);
-                    Array.Clear(row.Mode,0,row.Mode.Length);
+                    // Solve replaces every cost. Each reachable non-source vertex
+                    // gets all three predecessor fields on its first relaxation.
+                    // Reconstruction checks cost and stops before reading the source.
                 }
                 return rows;
             }
