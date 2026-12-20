@@ -17,18 +17,29 @@ internal static class ProductionChecks
             string path = Path.Combine(directory, setup.Map);
             var recipes = new Recipes(setup.Tables);
             var save = SaveEnvelope.NewGame(directory, setup, (string)setup.Nations[0]["id"], "1", "standard", false);
+            var tables = NativeData.Load(directory, setup);
+            var commandWorld = new NativeWorld(save, tables);
+            var commands = JArray.Parse(File.ReadAllText(path + ".commands"));
+            var receipts = new JArray();
+            var work = new JObject();
+            var economy = commandWorld.Column<sbyte>(commandWorld.State["nations"]["econ"]);
+            Array.Fill(economy, (sbyte)3);
+            foreach (JObject cmd in commands)
+                NativeOrders.Building(commandWorld, cmd, receipts, work, setup.Tables);
+            var effects = commandWorld.Capture().State;
+            File.WriteAllText(path + ".effects", new JArray(effects["buildings"], effects["alerts"], receipts)
+                .ToString(Newtonsoft.Json.Formatting.None));
             var buildings = (JArray)save.State["buildings"];
             for (int i = 0; i < buildings.Count; i++)
             {
                 var b = buildings[i];
+                NativeWorld.Put(b, "run", 0.9999999999999999);
                 if (i % 11 == 0) b["closed"] = true;
                 if (i % 13 == 0) b["mothballed"] = true;
                 if (i % 7 == 0) b["moth"] = (double)b["capacity"] * .25;
                 if (i % 5 == 0) b["runCap"] = .4;
             }
             var reasons = new JArray();
-            var tables = new JObject();
-            tables.AddAnnotation(setup.Tables);
             var world = new NativeWorld(save, tables);
             var scratch = new JObject();
             NativeProduction.Run(world, reasons, scratch);
