@@ -91,7 +91,7 @@ namespace Ledger.Simulation
                 int l=(int)site["leg"];
                 double length=LegSize(w,t,new RouteUnits(t),l);
                 if(length>0){
-                    legs["railOwn"]??=w.AddColumn(new double[2*t["legs"].Count]);
+                    EnsureRail(w,t,new RouteUnits(t));
                     w.Column<double>(legs["railOwn"])[2*l+(Yes(site["end"])?1:0)]+=size/length;
                     legs["railVer"]=((int?)legs["railVer"]??0)+1;
                 }

@@ -1,0 +1,145 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativePublicFinance
+    {
+        public static void FiscalWeekly(NativeWorld w,JArray reasons,JObject scratch)
+        {
+            if(w.State["fiscal"] is JObject) new Week(w,reasons,scratch).Run();
+        }
+
+        sealed partial class Week
+        {
+            public void Run()
+            {
+                for(int s=0;s<ns;s++) D(f,"wf")[s]=V(labour,"wage",s*np+hands);
+                Transactions.AdvanceServices(w,7-((int?)state["institutionDays"]??0),true);
+                Taxes();
+                Budget();
+                Levies();
+                Obligations();
+                Projects();
+                Loans();
+                var interest=new double[nn];
+                for(int n=0;n<nn;n++) BookSpend(w,n,9,interest[n]=InterestWeek(w,n));
+                if(date.MonthEnd)
+                {
+                    Unemployment();
+                    for(int n=0;n<nn;n++)
+                    {
+                        NativePublicServices.Works(w,reasons,scratch,n,(date.Month+1)%12);
+                        NativePrivatization.Run(w,reasons,scratch,n);
+                    }
+                    for(int n=0;n<nn;n++) Repay(n);
+                }
+                if(f["issueOrders"] is JArray orders && orders.Count>0)
+                {
+                    var pending=orders.ToArray();
+                    orders.Clear();
+                    foreach(var x in pending)
+                        NativeCurrency.Issue(w,reasons,scratch,(int)x["nation"],(double)x["face"],(string)x["kind"],"named");
+                }
+                Close(interest);
+            }
+
+            JObject Notice(int n,string act,double amount)
+            {
+                var notice=new JObject {["week"]=week,["kind"]="budget",["actor"]=new JObject{["type"]="nation",["id"]=tables["nations"][n]["id"]},
+                    ["act"]=act,["amount"]=amount};
+                reasons.Add(notice);
+                return notice;
+            }
+            void Projects()
+            {
+                f["queue"]??=new JArray();
+                f["projects"]??=new JArray();
+                var paidTotal=D(f,"statePaid",nn);
+                if(!(f["stateStarted"] is JObject c)||w.Column(c).Length!=nn) f["stateStarted"]=w.AddColumn(new int[nn]);
+                byte[] Flags(string name,int count)
+                {
+                    if(!(f[name] is JObject marker)||w.Column(marker).Length!=count) f[name]=w.AddColumn(new byte[count]);
+                    return w.Column<byte>(f[name]);
+                }
+                var levee=Flags("levee",ns);
+                var irrigation=Flags("irrigation",ns);
+                var paused=Flags("worksPaused",nn);
+                var auto=Flags("worksAutoPause",nn);
+                var treasury=D(nat,"treasury");
+                bool Paused(int n)=>paused[n]==1 || (auto[n]!=0 && treasury[n]<=0);
+                void AutoPause(int n)
+                {
+                    if(paused[n]==1) return;
+                    if(!Paused(n)) { paused[n]=0; return; }
+                    if(paused[n]==2) return;
+                    paused[n]=2;
+                    Notice(n,"works_autopause",treasury[n]);
+                }
+                for(int n=0;n<nn;n++) AutoPause(n);
+                foreach(var p in f["projects"].ToArray())
+                {
+                    int n=(int)p["nation"],s=(int)p["state"];
+                    if(Nation(s)!=n) { p.Remove(); continue; }
+                    if(Paused(n)) continue;
+                    double cash=treasury[n],perWeek=(double)p["perWeek"],weeks=(double)p["weeks"];
+                    double speed=V(pol,"buildMult",s,1)*(1+NativeBlocs.Fx(w,n,"buildSpeed"))*(1+.10*V(state["bureau"],"s",n));
+                    double bill=On(p["splitPay"]) && speed>weeks?perWeek*(weeks/speed):perWeek;
+                    double due=auto[n]!=0?Math.Min(cash,bill):bill;
+                    if(due<bill) p["splitPay"]=true;
+                    double paid=NativeMoney.HhPayIn(w,4,n,s,due,"heads");
+                    if(paid==cash) treasury[n]=0;
+                    AutoPause(n);
+                    BookSpend(w,n,6,paid,s);
+                    BookSite(w,n,paid);
+                    paidTotal[n]+=paid;
+                    weeks=paid>=bill && weeks<=speed?0:weeks-speed*(paid/perWeek);
+                    p["weeks"]=weeks;
+                    if(weeks>0) continue;
+                    if((string)p["kind"]=="levee") levee[s]=1;
+                    else irrigation[s]=(byte)Math.Min(255,irrigation[s]+1);
+                    Notice(n,(string)p["kind"]+"_done",(double)p["cost"])["where"]=new JObject{["state"]=s};
+                    p.Remove();
+                }
+            }
+            void Loans()
+            {
+                if(!(f["govLoans"] is JArray loans)) return;
+                foreach(var loan in loans)
+                {
+                    double pending=(double?)loan["pending"]??0;
+                    if(pending<=0) continue;
+                    int n=(int)loan["lender"],d=(int)loan["borrower"];
+                    double rate=NativeCurrency.BorrowRate(w,d);
+                    loan["rate"]=rate;
+                    double got=NativeTrade.PayAcross(w,reasons,scratch,4,n,4,d,pending,"redeem");
+                    var reason=Reason(n,"lend_abroad",pending,("rate",rate),("years",(double)loan["months"]/12));
+                    reason["kind"]="lend";
+                    reason["target"]=new JObject{["type"]="nation",["id"]=tables["nations"][d]["id"]};
+                    loan["pending"]=0; loan["owed"]=got; loan["orig"]=got; loan["start"]=week;
+                }
+                if(!date.MonthEnd) return;
+                foreach(var loan in loans.ToArray())
+                {
+                    int n=(int)loan["lender"],d=(int)loan["borrower"];
+                    double owed=(double)loan["owed"],interest=owed*(double)loan["rate"]/12;
+                    owed+=interest;
+                    double due=interest+(double)loan["orig"]/(double)loan["months"];
+                    double paid=Math.Min(due,Math.Min(owed,Math.Max(0,V(nat,"treasury",d))));
+                    if(paid>0)
+                    {
+                        NativeTrade.PayAcross(w,reasons,scratch,4,d,4,n,paid,"redeem");
+                        double interestPaid=Math.Min(paid,interest);
+                        BookSpend(w,d,9,interestPaid);
+                        NativeMoney.NoteTreasuryOut(w,d,interestPaid);
+                        owed-=paid;
+                    }
+                    loan["owed"]=owed;
+                    loan["missed"]=paid+1e-9<due?(int)loan["missed"]+1:0;
+                    if(owed<=1e-9) loan.Remove();
+                }
+            }
+        }
+    }
+}

@@ -16,22 +16,49 @@ namespace Ledger.Simulation
             var recipes=new Recipes(t);
             return (recipes.ForBuilding(new JObject {["type"]="railway"}).Outputs.FirstOrDefault(x=>x.IsService&&x.Index==recipes.ServiceIndex("railfreight"))?.PerCapacity??0)/.0125;
         }
+        public static double LegSize(NativeWorld w,int leg) {
+            var t=NativeData.Tables(w.Data);
+            return LegSize(w,t,new RouteUnits(t),leg);
+        }
+        public static bool LinesOn(NativeWorld w) => w.State["legs"] is JObject && Bulk(NativeData.Tables(w.Data))>0;
         static double LegSize(NativeWorld w,GameTables t,RouteUnits graph,int l) {
             var e=graph.GetLeg(l);
             double factor=At(w,w.State["legs"]["passBuilt"],l)>0&&Yes(t["legs"][l]["needsPass"])?3.5:e.Rail;
             return factor>0?factor*e.Length:0;
         }
+        static void EnsureRail(NativeWorld w,GameTables t,RouteUnits graph) {
+            var a=w.State["legs"];
+            if(a["railOwn"] is JObject)return;
+            int count=t["legs"].Count;
+            var own=new double[count*2];
+            a["railOwn"]=w.AddColumn(own);
+            foreach(var key in new[]{"want","railBulk"})
+                if(!(a[key] is JObject marker)||w.Column(marker).Length!=count)a[key]=w.AddColumn(new double[count]);
+            var has=new bool[(int)w.State["dims"]["nStates"]];
+            foreach(var b in w.State["buildings"])
+                if((string)b["type"]=="railway"&&!Yes(b["closed"])&&(double)b["capacity"]>0)has[(int)b["state"]]=true;
+            for(int i=0;i<count;i++){
+                double lv=At(w,a["railLevels"],i);
+                var edge=graph.GetLeg(i);
+                if(lv<=0)continue;
+                if(has[edge.From])own[2*i]=lv;
+                else if(has[edge.To])own[2*i+1]=lv;
+            }
+            a["railVer"]=((int?)a["railVer"]??0)+1;
+        }
         public static JArray LegsAt(NativeWorld w,GameTables t,int state) {
             var graph=new RouteUnits(t);
             var legs=new JArray();
             var a=w.State["legs"];
-            var caps=NativeRoutes.Book(w).RailCapacity;
+            double[] caps=null;
             double bulk=Bulk(t);
             for(int l=0;l<t["legs"].Count;l++){
                 var e=graph.GetLeg(l);
                 if((e.From!=state&&e.To!=state)||At(w,a["closed"],l)>0)continue;
                 double size=LegSize(w,t,graph,l);
                 if(size<=0)continue;
+                EnsureRail(w,t,graph);
+                caps??=NativeRoutes.Book(w).RailCapacity;
                 double want=At(w,a["want"],l),pipeline=0;
                 foreach(var site in w.State["sites"]??new JArray())
                     if(Live(site)&&(string)site["type"]=="railway"&&(int?)site["leg"]==l)pipeline+=(double)site["size"]/size*bulk;
@@ -88,7 +115,7 @@ namespace Ledger.Simulation
                                 double room=LimitRoom(w,s,type);
                                 if(!double.IsInfinity(room)){
                                     p["room"]=room;p["private"]=PrivateLevels(w,s,type);
-                                    p["queued"]=queue.Where(q=>(int)q["state"]==s&&!((int?)q["leg"]>=0)&&Key((string)q["type"])==Key(type)).Sum(q=>(double)q["size"]);
+                                    p["queued"]=QueuedLevels(w,s,type);
                                 }
                             }
                         }
@@ -96,9 +123,9 @@ namespace Ledger.Simulation
                 }
             }
             var r=ConstructionOrders.Run(p,tables);
-            if(r["observeRail"]!=null){ p["legs"]=LegsAt(w,tables,(int)r["observeRail"]);r=ConstructionOrders.Run(p,tables); }
-            if(Yes(r["ensure"]))EnsureState(w);
+            if(r["observeRail"]!=null){ p["legs"]=LegsAt(reasons==null && !(w.State["legs"]["railOwn"] is JObject)?w.Fork():w,tables,(int)r["observeRail"]);r=ConstructionOrders.Run(p,tables); }
             if(reasons==null)return (string)r["alert"]?["code"];
+            if(Yes(r["ensure"]))EnsureState(w);
             if(r["alert"] is JObject alert){ Emit(w,(JArray)w.State["alerts"],alert);return (string)alert["code"]; }
             var list=(JArray)f["queue"];
             if(r["remove"]!=null)list.RemoveAt((int)r["remove"]);
@@ -113,7 +140,7 @@ namespace Ledger.Simulation
             foreach(var refund in r["cancel"]??new JArray()){
                 var site=sites[(int)refund[0]];
                 double back=(double)refund[1];
-                if(back>0){site["cash"]=(double)site["cash"]-back;w.Column<double>(w.State["nations"]["treasury"])[n]+=back;}
+                if(back>0)NativeMoney.Pay(w,6,(int)refund[0],4,n,back);
                 site["cancelled"]=true;site["abandoned"]=true;site["done"]=true;
             }
             if(r["reason"] is JObject reason)Emit(w,reasons,reason);

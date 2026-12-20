@@ -21,7 +21,7 @@ namespace Ledger.Simulation
         static double D(JToken x,double fallback=0) => (double?)x ?? fallback;
         static bool Flag(JToken x) => (bool?)x ?? false;
         static bool Active(JToken b) => !Flag(b["plot"]) && !Flag(b["closed"]) && !Flag(b["mothballed"]) && D(b["capacity"])>0;
-        static void Plus(JToken o,string name,double x) => o[name]=D(o[name])+x;
+        static void Plus(JToken o,string name,double x) => NativeWorld.Put(o,name,D(o[name])+x);
         double[] Stock(JToken x) => x==null || x.Type==JTokenType.Null ? null : w.Column<double>(x);
         double[] Ensure(string key,int size)
         {
@@ -166,7 +166,7 @@ namespace Ledger.Simulation
                     for(int k=0;k<((JArray)b["emp"]).Count;k++){Note((int)lines[k]["p"],D(b["emp"][k]));b["emp"][k]=0;}
                     continue;
                 }
-                int j=r.ReadUInt16(),profession=r.ReadUInt16();b["emp"][j]=r.ReadDouble();
+                int j=r.ReadUInt16(),profession=r.ReadUInt16();NativeWorld.Put(b["emp"],j,r.ReadDouble());
                 switch(code)
                 {
                     case 2: case 3: Plus(b,"excessMonth",x);if(code==3)Note(profession,x);break;
@@ -242,21 +242,21 @@ namespace Ledger.Simulation
             var from=Stock(l["from"]);Array.Clear(from,0,from.Length);
             for(int s=0;s<S;s++)
             {
-                emp["crewNeed"][s]=r.ReadDouble();emp["crewGot"][s]=lab[s]=r.ReadDouble();peas[s]=r.ReadDouble();fill[s]=r.ReadDouble();
-                emp["svNeed"][s]=r.ReadDouble();emp["svGot"][s]=r.ReadDouble();quota[s]=(byte)r.ReadInt32();
-                for(int g=s*P;g<(s+1)*P;g++){plots[g]=r.ReadDouble();Stock(l["plotOut"])[s]+=r.ReadDouble();emp["J"][g]=r.ReadDouble();}
+                NativeWorld.Put(emp["crewNeed"],s,r.ReadDouble());NativeWorld.Put(emp["crewGot"],s,lab[s]=r.ReadDouble());peas[s]=r.ReadDouble();fill[s]=r.ReadDouble();
+                NativeWorld.Put(emp["svNeed"],s,r.ReadDouble());NativeWorld.Put(emp["svGot"],s,r.ReadDouble());quota[s]=(byte)r.ReadInt32();
+                for(int g=s*P;g<(s+1)*P;g++){plots[g]=r.ReadDouble();Stock(l["plotOut"])[s]+=r.ReadDouble();NativeWorld.Put(emp["J"],g,r.ReadDouble());}
                 for(int j=r.ReadInt32();j>0;j--)from[s*P*P+r.ReadInt32()]=r.ReadDouble();
                 for(int j=r.ReadInt32();j>0;j--)MoveFamilies(w,s,r.ReadInt32(),r.ReadInt32(),r.ReadDouble());
             }
             while(More(r))
             {
                 int i=r.ReadInt32();var b=buildings[i];
-                b["quitMonth"]=r.ReadDouble();b["poachedMonth"]=r.ReadDouble();b["poachFrom"]=r.ReadDouble();
-                for(int j=0;j<((JArray)b["emp"]).Count;j++){b["emp"][j]=r.ReadDouble();emp["got"][i][j]=r.ReadDouble();}
+                NativeWorld.Put(b,"quitMonth",r.ReadDouble());NativeWorld.Put(b,"poachedMonth",r.ReadDouble());NativeWorld.Put(b,"poachFrom",r.ReadDouble());
+                for(int j=0;j<((JArray)b["emp"]).Count;j++){NativeWorld.Put(b["emp"],j,r.ReadDouble());NativeWorld.Put(emp["got"][i],j,r.ReadDouble());}
                 int flags=r.ReadInt32();
                 if((flags&1)!=0)b["hiredWk"]=w.State["week"];
                 if((flags&2)!=0)b["vacWk"]=r.ReadInt32();
-                if((flags&4)!=0){b["hireRate"]=r.ReadDouble();b["hireFail"]=r.ReadInt32();}
+                if((flags&4)!=0){NativeWorld.Put(b,"hireRate",r.ReadDouble());b["hireFail"]=r.ReadInt32();}
                 if((flags&8)!=0)b["hireWait"]=4;
                 if((flags&16)!=0)
                 {
@@ -311,7 +311,7 @@ namespace Ledger.Simulation
                     case 1: MoveFamilies(w,i,co,ha,r.ReadDouble());break;
                     case 2:
                         double moved=ToPlot(i/P,i%P,r.ReadDouble());
-                        jobs[i]=D(jobs[i])-moved;Stock(l["plotIn"])[i/P]+=moved;break;
+                        NativeWorld.Put(jobs,i,D(jobs[i])-moved);Stock(l["plotIn"])[i/P]+=moved;break;
                     case 3:
                         full[i]=1;
                         ((JArray)w.State["alerts"]).Add(new JObject {["week"]=w.State["week"],["kind"]="plots-full",
@@ -366,10 +366,10 @@ namespace Ledger.Simulation
             foreach(string key in new[]{"employed","pop","labour","jobless","onPlotS"})Read(Stock(h[key]));
             foreach(JObject b in buildings)
             {
-                if(Flag(b["plot"])){b["capacity"]=r.ReadDouble();b["built"]=r.ReadDouble();b["run"]=r.ReadByte();b["staffFill"]=1;continue;}
+                if(Flag(b["plot"])){NativeWorld.Put(b,"capacity",r.ReadDouble());NativeWorld.Put(b,"built",r.ReadDouble());b["run"]=r.ReadByte();b["staffFill"]=1;continue;}
                 if(!Active(b))continue;
                 int flags=r.ReadByte();
-                b["run"]=(flags&1)!=0?r.ReadDouble():1;
+                NativeWorld.Put(b,"run",(flags&1)!=0?r.ReadDouble():1);
                 double fill=(flags&2)!=0?r.ReadDouble():1;
                 if((flags&4)!=0)
                 {
@@ -377,7 +377,7 @@ namespace Ledger.Simulation
                     Reason(b,"hire",(flags&8)!=0?"short":"staffed",fill,p,
                         ("openings",Stock(l["openProd"])[(int)b["state"]*P+p]),("jobseekers",r.ReadDouble()));
                 }
-                b["staffFill"]=fill;
+                NativeWorld.Put(b,"staffFill",fill);
             }
             if(More(r))throw new InvalidDataException("Extra group settlement data");
         }
@@ -385,6 +385,18 @@ namespace Ledger.Simulation
         public static void FitStaff(NativeWorld w,JArray reasons,JObject scratch)
         {
             if(!Flag(w.State["labour"]?["p10"])||w.State["households"]?["onPlot"]==null)return;
+            // Population can run without a preceding labour phase. Construction
+            // can also change the building axis between hiring and month end.
+            int count=((JArray)w.State["buildings"]).Count, states=(int)w.State["dims"]["nStates"];
+            int groups=w.Column(w.State["households"]["cash"]).Length;
+            if(!(scratch["emp"] is JObject e)||(int?)e["nB"]!=count||(e["J"] as JArray)?.Count!=groups)
+            {
+                var fresh=new JObject {["nB"]=count,["lay"]=new JArray(new int[count]),["J"]=new JArray(new double[groups])};
+                foreach(string key in new[]{"crewNeed","crewGot","svNeed","svGot"})fresh[key]=new JArray(new double[states]);
+                foreach(string key in new[]{"need","full","req","got","cut"})
+                    fresh[key]=new JArray(Enumerable.Range(0,count).Select(_=>JValue.CreateNull()));
+                scratch["emp"]=fresh;
+            }
             new NativeAllocation(w,reasons,scratch).FitStaff();
         }
         void FitStaff()
@@ -443,10 +455,10 @@ namespace Ledger.Simulation
                     {
                         if(x.p!=p)continue;
                         double before=D(x.b["emp"][x.slot]),cut=before*(1-k);
-                        x.b["emp"][x.slot]=before-cut;Plus(x.b,"quitMonth",cut);
+                        NativeWorld.Put(x.b["emp"],x.slot,before-cut);Plus(x.b,"quitMonth",cut);
                     }
-                    if(p==ha)emp["crewGot"][s]=D(emp["crewGot"][s])*k;
-                    if(p==sv)emp["svGot"][s]=D(emp["svGot"][s])*k;
+                    if(p==ha)NativeWorld.Put(emp["crewGot"],s,D(emp["crewGot"][s])*k);
+                    if(p==sv)NativeWorld.Put(emp["svGot"],s,D(emp["svGot"][s])*k);
                 }
                 double jobless=0,onPlot=0;
                 for(int p=0;p<P;p++)
