@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
+import {actKeys,dropDrawn,entryActsFor} from '../../ui/screens/why.js';
+import {bestActHtml,ORDER_WEEKS} from '../../ui/kit/acts.js';
+import {esc} from '../../ui/kit/html.js';
 import {gunzipSync} from 'node:zlib';
 import {pathToFileURL} from 'node:url';
 import {decodeValue,encodeValue} from '../../saves/codec.js';
@@ -12,9 +15,33 @@ import '../../core/tick.js';
 import '../../worker/explain/watch.js';
 
 const root=process.argv[2], map=process.argv[3]??'test5', read=file=>readFileSync(join(root,map+file));
-const {recordJournal,recordNotes,interfaceView}=await import(pathToFileURL(join(root,'Runtime/views/interface.mjs')));
+
 const tables=JSON.parse(read('.runtime.json'));
 for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
+const opts={cwd:import.meta.dirname,windowsHide:true,maxBuffer:128*1024*1024};
+execFileSync('dotnet',['build','-c','Release'],{...opts,stdio:'inherit'});
+function verifyFed(view,id) {
+  const buttons=acts=>(acts??[]).map(a=>bestActHtml(tables,a)).join('');
+  const drawn=new Set(actKeys(buttons(view.trail?.acts)));
+  const html=dropDrawn(entryActsFor(id.startsWith('explain:')?'why:'+id:id,tables),drawn);
+  assert.ok(Array.isArray(view.entryActs));
+  assert.deepEqual(actKeys(buttons(view.entryActs)),actKeys(html));
+  for(const action of view.entryActs) {
+    assert.ok(html.includes(esc(action.label)));
+    assert.ok(html.includes(esc(action.note)));
+    const {kind,state,type,good,cmd}=action;
+    assert.deepEqual(cmd,kind==='build'?{kind:'state_build',args:{type,state,size:1}}:
+      {kind:'override',args:{kind,state,good,weeks:ORDER_WEEKS}});
+  }
+}
+if(process.argv[4]==='--overlay') {
+  const result=JSON.parse(execFileSync('dotnet',['bin/Release/net8.0/WhyTrailChecks.dll',root,map,'--overlay',resolve(process.argv[5])],opts));
+  for(const route of ['fed:','explain:fed:']) verifyFed(result[route],route+result.state);
+  assert.ok(result['fed:'].entryActs.length>=2);
+  console.log(map,result.nation,result.state,'fed drawer and trail overlay controls matched');
+  process.exit(0);
+}
+const {recordJournal,recordNotes,interfaceView}=await import(pathToFileURL(join(root,'Runtime/views/interface.mjs')));
 const save=JSON.parse(gunzipSync(read('.opening.gz'))),w=decodeValue(save.state);
 const nation=tables.nations.rows[0].id,s=w.states.nation.indexOf(0),state=tables.states.rows[s].id,good=tables.goods.rows[0].id;
 const b=w.buildings.find(x=>x.state===s && !x.plot)??w.buildings.find(x=>!x.plot);
@@ -46,16 +73,19 @@ hist.push({week:0,reasons,arrays:{},alerts});
 const env={sim:{world:w,tables,inbox:[]},me:0,hist};
 const refs=[...alerts.map(a=>'alert:'+a.index),...reasons.map((_,i)=>'reason:0:'+i),
   ...['conf:'+nation,'unrest:'+nation,'fed:'+state,'bprofit:'+b.id,'buse:'+b.id,'price:'+state+':'+good,'missing'].map(x=>'explain:'+x),'reason:999:8','alert:888','problems','why','ui/log|','ui/log|bank','ui/gazette|',
-  ...['balance:'+nation,'debt:'+nation,'gdp:'+nation,'conf:'+nation,'output:'+state,'jobless:'+state,'unrest:'+state,...(tables.techs?['rp:'+nation]:[]),'standing:'+nation]
+  ...['fed:'+state,'balance:'+nation,'debt:'+nation,'gdp:'+nation,'conf:'+nation,'output:'+state,'jobless:'+state,'unrest:'+state,...(tables.techs?['rp:'+nation]:[]),'standing:'+nation]
     .map(id=>'ui/drawer|'+id)];
-const opts={cwd:import.meta.dirname,windowsHide:true,maxBuffer:128*1024*1024};
-execFileSync('dotnet',['build','-c','Release'],{...opts,stdio:'inherit'});
+
 const actual=JSON.parse(execFileSync('dotnet',['bin/Release/net8.0/WhyTrailChecks.dll',root,map],{...opts,input:JSON.stringify({save,reasons,alerts,refs})}));
 recordJournal(env.sim,reasons);
 recordNotes(env.sim,structuredClone(alerts));
 for(const [i,id] of refs.entries()) {
   const expected=id==='problems'?problems(env):
     interfaceView(env.sim,0,id.startsWith('ui/')?id.slice(3):id==='why'?'why|':'drawer|'+id);
+  if(id==='explain:fed:'+state || id==='ui/drawer|fed:'+state) {
+    verifyFed(actual[i],id.replace('ui/drawer|',''));
+    delete actual[i].entryActs;
+  }
   // Apply the same JSON encoding to both payloads (notably IEEE negative zero).
   try{assert.deepStrictEqual(JSON.parse(JSON.stringify(actual[i])),JSON.parse(JSON.stringify(expected)));}
   catch(error){ console.error(id,error.message.slice(0,2300));process.exitCode=1; }

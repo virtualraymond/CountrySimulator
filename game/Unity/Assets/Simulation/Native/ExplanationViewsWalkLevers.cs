@@ -49,6 +49,32 @@ namespace Ledger.Simulation
             return any;
         }
 
+        // The fed drawer offers these actions even when no shortage was detected.
+        // Suppress choices already shown by the worker's explanation trail.
+        partial void FedActions(string state,JObject view)
+        {
+            int g=DrawerStaple(),s=WhyIndex("states",state);
+            var actions=new JArray();
+            view["entryActs"]=actions;
+            if(g<0 || s<0) return;
+            var drawn=(view["trail"]?["acts"] as JArray??new JArray()).OfType<JObject>();
+            string good=WalkGood(g),name=WhyName("goods",good),place=WhyState(s);
+            void Offer(string kind,string label,string tip)
+            {
+                if(drawn.Any(x=>(string)(x["cmd"] as JObject)?["kind"]=="override" && (string)x["cmd"]["args"]["kind"]==kind &&
+                    (string)x["cmd"]["args"]["state"]==state && (string)x["cmd"]["args"]["good"]==good)) return;
+                actions.Add(WalkLever(kind,label,WalkCommand("override",new {kind,state,good,weeks=26}),
+                    state,good,cost:"",time:"",note:tip));
+            }
+            Offer("guarantee",$"Guarantee supply of {name} here",$"Guarantee {name} supply in {place} for 26 weeks");
+            Offer("export_ban",$"Ban {name} export from {place}",$"Ban {name} exports from {place} for 26 weeks");
+            string type=WalkMaker(g);
+            if(type==null || drawn.Any(x=>(string)x["kind"]=="build" && (string)x["type"]==type && (string)x["state"]==state)) return;
+            string maker=WhyName("buildings",type);
+            actions.Add(WalkLever("build","Build "+maker,WalkCommand("state_build",new {type,state,size=1}),
+                state,cost:"",time:"",note:$"Build one level of {maker} in {place}",type:type,size:1));
+        }
+
         JObject WalkBuild(int s,int g)
         {
             string type=WalkMaker(g),state=WalkState(s);

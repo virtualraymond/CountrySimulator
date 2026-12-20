@@ -1,9 +1,35 @@
 using System;
+using System.IO;
+using System.Linq;
 using Ledger.Simulation;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 Console.InputEncoding=Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+if(args.Length>3 && args[2]=="--overlay")
+{
+    // Read only the supplied native save. Avoid re-encoding the Earth world in the JS process.
+    var file=Path.GetFullPath(args[3]);
+    var save=new SaveSlots(Path.GetDirectoryName(file)).Import(File.ReadAllBytes(file),null);
+    var data=NativeData.Load(args[0],args[1]);
+    var tables=NativeData.Tables(data);
+    var loaded=new NativeWorld(save,data);
+    int n=tables["nations"].IndexOf(loaded.Nation);
+    if(n<0) throw new InvalidDataException("Unknown saved nation");
+    int s=Array.IndexOf(loaded.Column<int>(loaded.State["states"]["nation"]),n);
+    if(s<0) throw new InvalidDataException("Saved nation owns no states");
+    string state=(string)tables["states"][s]["id"];
+    var overlay=new ExplanationViews{Journal=new ProgressViews()};
+    var result=new JObject{["nation"]=loaded.Nation,["state"]=state};
+    foreach(string route in new[]{"fed:","explain:fed:"})
+    {
+        var panel=new JObject();
+        overlay.Read(loaded,n,"ui/drawer|"+route+state,panel);
+        result[route]=panel;
+    }
+    Console.Write(result.ToString(Formatting.None));
+    return;
+}
 var packet=GameTables.ReadJson(Console.In.ReadToEnd());
 var world=new NativeWorld(new SaveEnvelope((JObject)packet["save"]),NativeData.Load(args[0],args[1]));
 var before=world.Capture().Serialize();

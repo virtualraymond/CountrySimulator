@@ -68,10 +68,7 @@ namespace Ledger.Simulation
             }
             slot["sOutput"]=Array.ConvertAll(weekly,v=>(float)v);
             var fed=slot["fed"]=new float[states];
-            var needs=t["labourParams"]?["needs"];
-            int staple=(int?)needs?["staple"]??-1;
-            var first=staple>=0?needs["list"][staple]["items"][0]:null;
-            int g=(string)first?["kind"]=="good"?(int)first["idx"]:(int?)t["goods"]?["index"]?["grain"]??-1;
+            int g=DrawerStaple();
             var households=w["households"];
             int professions=states>0?world.Column(households["heads"]).Length/states:0;
             for(int s=0;s<states;s++)
@@ -89,6 +86,16 @@ namespace Ledger.Simulation
             }
             RecordWhy(scratch,reasons);
         }
+
+        int DrawerStaple()
+        {
+            var needs=t["labourParams"]?["needs"];
+            int staple=(int?)needs?["staple"]??-1;
+            var first=staple>=0?needs["list"][staple]["items"][0]:null;
+            return (string)first?["kind"]=="good"?(int)first["idx"]:(int?)t["goods"]?["index"]?["grain"]??-1;
+        }
+
+        partial void FedActions(string state,JObject view);
 
         int ServiceCells() => (w["services"] as JObject)?["price"] is JObject marker ? world.Column(marker).Length : 0;
 
@@ -312,12 +319,14 @@ namespace Ledger.Simulation
                 !id.StartsWith("alert:",StringComparison.Ordinal) && !id.StartsWith("explain:",StringComparison.Ordinal))
             {
                 Drawer(view,Explain(id.Length==0?"balance:"+Row("nations",me)["id"]:id));
+                if(id.StartsWith("fed:",StringComparison.Ordinal)) FedActions(id.Substring(4),view);
                 return;
             }
             JObject result=null;
             Why(route,id,ref result);
             if(result==null) throw new InvalidOperationException("Missing explanation route "+route);
             foreach(var item in result.Properties()) view[item.Name]=item.Value;
+            if(route=="drawer" && id.StartsWith("explain:fed:",StringComparison.Ordinal)) FedActions(id.Substring(12),view);
         }
     }
 }
