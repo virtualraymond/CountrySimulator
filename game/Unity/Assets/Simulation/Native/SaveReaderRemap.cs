@@ -38,7 +38,7 @@ namespace Ledger.Simulation
                 string type=(string)(Typed(initial)?initial:source)["$ta"];
                 if (a.Length==0) return SaveArrays.Encode(type,b);
                 if (oldSize==0 || a.Length%oldSize!=0 || free<0 && a.Length!=oldSize)
-                    throw new InvalidDataException("This save is damaged: "+path+" has the wrong length.");
+                    throw new InvalidDataException("The save is damaged: "+path+" has the wrong length.");
                 if (free>=0)
                 {
                     if ((long)(a.Length/oldSize)*newSize!=b.Length) return SaveArrays.Encode(type,b);
@@ -70,7 +70,7 @@ namespace Ledger.Simulation
                 if (section.Value is JArray list)
                 {
                     if (list.Count==0 || name=="alerts") continue;
-                    if (name!="buildings") throw new InvalidDataException("The tables changed and "+name+" cannot be moved to the new tables yet.");
+                    if (name!="buildings") throw new InvalidDataException("The tables changed and \""+name+"\" cannot be moved to the new tables yet.");
                     var recipes=new HashSet<string>(model["recipes"].Values<string>());
                     var moved=new JArray();
                     foreach (var row in list)
@@ -103,7 +103,7 @@ namespace Ledger.Simulation
                 foreach (var field in obj.Properties().Where(p=>Typed(p.Value)).ToList())
                 {
                     var axes=model["axes"][name] as JArray;
-                    if (axes==null) throw new InvalidDataException("The tables changed and "+name+" has no known axes.");
+                    if (axes==null) throw new InvalidDataException("The tables changed and \""+name+"\" has no known axes.");
                     var baseline=fresh[name]?[field.Name];
                     string path=name+"."+field.Name;
                     if (path=="states.nation" && baseline!=null) { field.Value=baseline; continue; }
