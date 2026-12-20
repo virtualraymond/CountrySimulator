@@ -23,7 +23,7 @@ namespace Ledger.Simulation
         {
             int buildings = ((JArray)w.State["buildings"]).Count;
             if (scratch["emp"] is JObject emp && Scalar.OptionalInteger(emp["nB"]) == buildings &&
-                emp["J"] is JArray jobs && jobs.Count == groups) return emp;
+                (emp.Annotation<NativeLabour.Staffing>()?.Jobs?.Length ?? (emp["J"] as JArray)?.Count) == groups) return emp;
             var fresh = new JObject { ["nB"] = buildings, ["J"] = new JArray(new double[groups]) };
             foreach (string key in new[] { "svNeed", "svGot", "crewNeed", "crewGot" })
                 fresh[key] = new JArray(new double[states]);
@@ -45,13 +45,14 @@ namespace Ledger.Simulation
             var from = w.Column<double>(l["from"]);
             int states = Scalar.Integer(state["dims"]["nStates"]), n = cash.Length / states;
             var emp = Employment(w, scratch, cash.Length, states);
+            var plan=emp.Annotation<NativeLabour.Staffing>();
             var buildings = (JArray)state["buildings"];
             for (int i = 0; i < buildings.Count; i++)
             {
                 var b = (JObject)buildings[i];
                 if (!Active(b) || Stopped(w, i)) continue;
                 int s = Scalar.Integer(b["state"]);
-                var lines = NativeLabour.Staff(w, b);
+                var lines = plan?.Lines[i] ?? NativeLabour.Staff(w,b);
                 double total = 0;
                 void Transfer(int recipient, double value) => NativeMoney.PayToGroup(w, NativeMoney.Building, i, s, recipient, value);
                 for (int k = 0; k < lines.Length; k++)
@@ -140,19 +141,28 @@ namespace Ledger.Simulation
             var den = new double[wage.Length];
             var types = w.Data["buildings"];
             // Strikes suspend pay but leave the employer in the private wage index.
-            foreach (JObject b in w.State["buildings"])
+            var plan=scratch?["emp"]?.Annotation<NativeLabour.Staffing>();
+            var buildings=(JArray)w.State["buildings"];
+            if(plan!=null && plan.Lines.Length!=buildings.Count)plan=null;
+            var paid=new bool[n];
+            for(int p=0;p<n;p++)paid[p]=p!=sv && Scalar.Integer(wp[p])!=0;
+            for(int i=0;i<buildings.Count;i++)
             {
+                var b=(JObject)buildings[i];
                 if (!Active(b) || Scalar.OptionalInteger(b["ownerType"]) == Treasury) continue;
                 int? index = Scalar.OptionalInteger(types?["index"]?[Scalar.Text(b["type"])]);
                 if (index.HasValue && Scalar.OptionalFlag(types["rows"][index.Value]["public"]) == true) continue;
-                var lines = NativeLabour.Staff(w, b);
+                var lines = plan?.Lines[i] ?? NativeLabour.Staff(w,b);
+                var employment=b["emp"];
+                int start=Scalar.Integer(b["state"])*n;
+                double baseWage=Scalar.Real(b["wage"]);
                 for (int k = 0; k < lines.Length; k++)
                 {
                     int p = lines[k].Profession;
-                    double staff = Scalar.Real(b["emp"][k]);
-                    if (!(staff > 0) || Scalar.Integer(wp[p]) == 0 || p == sv) continue;
-                    int g = Scalar.Integer(b["state"]) * n + p;
-                    num[g] += staff * Scalar.Real(b["wage"]) * lines[k].Ladder;
+                    double staff = Scalar.Real(employment[k]);
+                    if (!(staff > 0) || !paid[p]) continue;
+                    int g = start+p;
+                    num[g] += staff * baseWage * lines[k].Ladder;
                     den[g] += staff;
                 }
             }

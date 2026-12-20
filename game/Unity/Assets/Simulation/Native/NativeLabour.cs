@@ -120,7 +120,12 @@ namespace Ledger.Simulation
         public static void EnsureStaff(NativeWorld w,JObject bd,int? opened=null,bool methodChanged=false)
         {
             if(Flag(bd["plot"])) return;
-            var lines=Staff(w,bd);var lp=Parameters(w);int s=Scalar.Integer(bd["state"]), np=Scalar.Integer(lp["nP"]);
+            EnsureStaff(w,bd,Staff(w,bd),opened,methodChanged);
+        }
+
+        static void EnsureStaff(NativeWorld w,JObject bd,JobLine[] lines,int? opened,bool methodChanged)
+        {
+            var lp=Parameters(w);int s=Scalar.Integer(bd["state"]), np=Scalar.Integer(lp["nP"]);
             bool SameOccupations(JArray old)
             {
                 if (old.Count!=lines.Length) return false;
@@ -195,8 +200,11 @@ namespace Ledger.Simulation
         internal sealed class Staffing
         {
             internal readonly double[][] Full, Need, Request, Got, Cut;
+            internal readonly JobLine[][] Lines;
+            internal double[] Jobs;
             internal Staffing(int buildings)
             {
+                Lines=new JobLine[buildings][];
                 Full=new double[buildings][]; Need=new double[buildings][];
                 Request=new double[buildings][]; Got=new double[buildings][]; Cut=new double[buildings][];
             }
@@ -204,6 +212,12 @@ namespace Ledger.Simulation
             {
                 static JArray Rows(double[][] values) =>
                     new JArray(values.Select(x=>x==null ? (JToken)JValue.CreateNull() : new JArray(x)));
+                if(Jobs!=null)
+                {
+                    emp["J"]=new JArray(Jobs);
+                    emp["lay"]=Zero(Full.Length);
+                    Jobs=null;
+                }
                 emp["need"]=Rows(Need); emp["full"]=Rows(Full); emp["req"]=Rows(Request);
                 emp["got"]=Rows(Got); emp["cut"]=Rows(Cut);
             }
@@ -214,7 +228,7 @@ namespace Ledger.Simulation
             PrepareNeeds(w,scratch).Export(scratch["emp"]);
         }
 
-        static Staffing PrepareNeeds(NativeWorld w,JObject scratch)
+        static Staffing PrepareNeeds(NativeWorld w,JObject scratch,bool typedJobs=false)
         {
             var bld=(JArray)w.State["buildings"];var l=w.State["labour"];
             int ns=Scalar.Integer(w.State["dims"]["nStates"]),nn=Scalar.Integer(w.State["dims"]["nNations"]);
@@ -223,22 +237,25 @@ namespace Ledger.Simulation
             if(l["lrPrev"] is JObject prev && w.Column(prev).Length==nn)
                 for(int n=0;n<nn;n++) if(At(w,prev,n)==0 && steps[n]!=0) w.Column<int>(l["emancWeek"])[n]=Scalar.Integer(w.State["week"]);
             l["lrPrev"]=w.AddColumn(steps);
-            var e=new JObject {["nB"]=bld.Count,["lay"]=Zero(bld.Count),["J"]=Zero(w.Column(w.State["households"]["cash"]).Length)};
+            int groupCount=w.Column(w.State["households"]["cash"]).Length;
+            var e=new JObject {["nB"]=bld.Count};
+            if(!typedJobs){e["lay"]=Zero(bld.Count);e["J"]=Zero(groupCount);}
             foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
             var plan=new Staffing(bld.Count);
+            if(typedJobs)plan.Jobs=new double[groupCount];
             e.AddAnnotation(plan);
             for(int i=0;i<bld.Count;i++)
             {
                 var b=(JObject)bld[i]; NativeWorld.Put(b,"runPlan",Scalar.Real(b["run"]));
                 if(Flag(b["plot"])) continue;
-                EnsureStaff(w,b);
+                var lines=plan.Lines[i]=Staff(w,b);
+                EnsureStaff(w,b,lines,null,false);
                 double cap=Math.Max(0,Scalar.Real(b["capacity"])),run=Scalar.Real(b["run"]);
                 bool active=IsActive(b);
                 if(Scalar.OptionalReal(b["moth"])>0 && active)
                 {
                     double total=cap;cap=OpenCap(b);run=cap>0?Math.Min(1,run*total/cap):0;
                 }
-                var lines=Staff(w,b);
                 var full=plan.Full[i]=new double[lines.Length];
                 var need=plan.Need[i]=new double[lines.Length];
                 for(int j=0;j<lines.Length;j++)

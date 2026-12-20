@@ -54,7 +54,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static void Signals(NativeWorld w,List<Input> rows)
+        static void Signals(NativeWorld w,List<Input> rows,Staffing plan=null)
         {
             var lp=Parameters(w);int np=Scalar.Integer(lp["nP"]);
             var h=w.State["households"];bool packages=h["payPackages"] is JObject;
@@ -109,7 +109,7 @@ namespace Ledger.Simulation
                 int state=Scalar.Integer(b["state"]);
                 var pin=Pin(w,b);
                 var employment=b["emp"];
-                var lines=Staff(w,b);
+                var lines=plan?.Lines[row.Index]??Staff(w,b);
                 double rev=Scalar.OptionalReal(b["revE"])??0, cost=Scalar.OptionalReal(b["costE"])??0;
                 double reserve=4*Math.Max(0,cost), basePay=Scalar.OptionalReal(b["wage"])??0;
                 var margin=Numeric(pin?["margin"]);
@@ -165,7 +165,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static double[] NationMean(NativeWorld w,List<Input> rows,JArray patches)
+        static double[] NationMean(NativeWorld w,List<Input> rows,JArray patches,Staffing plan)
         {
             var lp=Parameters(w);int np=Scalar.Integer(lp["nP"]);
             var num=new double[Scalar.Integer(w.State["dims"]["nNations"])*np];var den=new double[num.Length];
@@ -174,7 +174,7 @@ namespace Ledger.Simulation
             {
                 if(row.Ladder!=null) continue;
                 int i=row.Index;var b=row.Building;
-                var lines=Staff(w,b);int start=Nation(w,Scalar.Integer(b["state"]))*np;
+                var lines=plan?.Lines[row.Index]??Staff(w,b);int start=Nation(w,Scalar.Integer(b["state"]))*np;
                 double wage=Scalar.Real(b["wage"]);
                 for(int j=0;j<lines.Length;j++)
                 {
@@ -197,7 +197,7 @@ namespace Ledger.Simulation
                 var row=new Input { Index=i, Building=b, Full=plan?.Full[i] ?? e["full"][i].ToObject<double[]>(), Need=plan?.Need[i] ?? e["need"][i].ToObject<double[]>() };
                 if(Public(w,b))
                 {
-                    var staff=Staff(w,b); int s=Scalar.Integer(b["state"]);
+                    var staff=plan?.Lines[i]??Staff(w,b); int s=Scalar.Integer(b["state"]);
                     int p=staff.Length==0?Scalar.Integer(lp["generic"]):staff[0].Profession;
                     if(p==Scalar.Integer(lp["co"]))p=Scalar.Integer(lp["ha"]);
                     row.Ladder=staff.Length==0?1:staff[0].Ladder;
@@ -207,9 +207,9 @@ namespace Ledger.Simulation
                 else {row.Subsidised=Flag(b["subsidised"]);row.Tau=Pin(w,b)?["tau"];}
                 rows.Add(row);
             }
-            Signals(w,rows);
+            Signals(w,rows,plan);
             var result=LabourDecisions.Decide(Scalar.Integer(w.State["week"]),Scalar.Flag(lp["test"]),true,rows,
-                prior=>NationMean(w,rows,prior),apply:true,live:reasons.Annotation<ReportEvent.Buffer>()!=null?reasons:null);
+                prior=>NationMean(w,rows,prior,plan),apply:true,live:reasons.Annotation<ReportEvent.Buffer>()!=null?reasons:null);
             foreach(var row in rows)
             {
                 int i=row.Index;
@@ -229,7 +229,7 @@ namespace Ledger.Simulation
 
         internal static void Settle(NativeWorld w,JArray reasons,JObject scratch)
         {
-            BeginOpenings(w,reasons,scratch);
+            BeginOpenings(w,reasons,scratch,true);
             NativeAllocation.Separate(w,reasons,scratch);
             NativeAllocation.Match(w,reasons,scratch);
             NativeAllocation.Plots(w,reasons,scratch);
@@ -244,14 +244,14 @@ namespace Ledger.Simulation
             scratch["emp"].Annotation<Staffing>().Export(scratch["emp"]);
         }
 
-        static void BeginOpenings(NativeWorld w,JArray reasons,JObject scratch)
+        static void BeginOpenings(NativeWorld w,JArray reasons,JObject scratch,bool typedJobs=false)
         {
             if(new GameDate(Scalar.Integer(w.State["week"])).WeekOfMonth==0)
             {
                 var l=w.State["labour"];
                 w.Column(l["wage"]).CopyTo(w.Column(l["wageMonth"]),0);
             }
-            PrepareNeeds(w,scratch);Decide(w,reasons,scratch);
+            PrepareNeeds(w,scratch,typedJobs);Decide(w,reasons,scratch);
         }
     }
 }
