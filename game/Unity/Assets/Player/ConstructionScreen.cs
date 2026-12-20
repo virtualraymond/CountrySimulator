@@ -21,19 +21,16 @@ namespace Ledger.Player
         internal void QueueBuild(VisualElement row,string type,string sid) =>
             BuildSeal(row,type,sid,"Order one level",25);
 
-        internal async void QueueDetails(string type,string sid)
+        internal void QueueProject(VisualElement row,string type,string state)
         {
-            try
-            {
-                var current=session;
-                var detail=await System.Threading.Tasks.Task.Run(()=>current.Inspect("buildings"));
-                if(this==null || current!=session || openPanel!="construction")return;
-                var site=detail["buildings"].FirstOrDefault(x=>(string)x["type"]==type &&
-                    x["into"]?.Type is null or JTokenType.Null && (string)setup.Tables["states"][(int)x["state"]]["id"]==sid);
-                if(site==null)Plan(type,sid);
-                else OpenSite(detail,(string)site["id"]);
-            }
-            catch(Exception error){Failed(Panel(),error);}
+            var button=Control(row,"",()=>OpenBuildingProject(type,state));
+            button.tooltip="Open this building";
+            button.style.paddingLeft=button.style.paddingRight=0;
+            button.style.paddingTop=button.style.paddingBottom=0;
+            button.style.marginLeft=button.style.marginRight=0;
+            button.style.width=button.style.height=35;
+            button.style.flexShrink=0;
+            QueueArt(button,type);
         }
         internal void QueuePlanner() => Plan(null);
         internal void QueueSector(VisualElement root,JObject q)
@@ -226,7 +223,7 @@ namespace Ledger.Player
                     var line=Row(strip);
                     line.style.flexWrap=Wrap.NoWrap;
                     CampaignScreen.QueueArt(line,type);
-                    var name=Click(line,Building(type)+"\n"+State(x),()=>desktop.QueueDetails(type,sid));
+                    var name=Click(line,Building(type)+"\n"+State(x),()=>desktop.OpenBuildingProject(type,sid));
                     name.style.whiteSpace=WhiteSpace.Normal;
                     name.style.flexGrow=1;name.style.flexBasis=0;
                     name.style.minHeight=38;
@@ -505,7 +502,7 @@ namespace Ledger.Player
                 };
                 var line=Row(commands);
                 line.style.flexWrap=Wrap.NoWrap;
-                if(desktop!=null) CampaignScreen.QueueArt(line,type);
+                if(desktop!=null)desktop.QueueProject(line,type,state);
                 var caption=Text(line,$"{index+1}. {name} · {why}",13);
                 caption.style.flexBasis=0;caption.style.flexGrow=1;
                 var actions = Row(line);
@@ -516,7 +513,13 @@ namespace Ledger.Player
                 }
                 void Move(string label,string dir,bool enabled)
                 {
-                    void Act()=>SubmitQueue("state_build_move",new {index,state,type,dir});
+                    bool alt=false;
+                    void Act()
+                    {
+                        string direction=alt && dir=="up"?"top":alt && dir=="down"?"bottom":dir;
+                        alt=false;
+                        SubmitQueue("state_build_move",new {index,state,type,dir=direction});
+                    }
                     var control=desktop==null?Click(actions,label,Act):CampaignScreen.QueueSeal(actions,
                         dir=="top"?"up-arrow":dir=="bottom"?"down-arrow":dir=="up"?"step":"push-arrow",label,Act);
                     if(desktop!=null)
@@ -524,6 +527,12 @@ namespace Ledger.Player
                         control.Q<Image>()?.RemoveFromHierarchy();
                         control.text=dir=="top"?"⇈":dir=="bottom"?"⇊":dir=="up"?"↑":"↓";
                         control.style.fontSize=15;
+                    }
+                    if(dir=="up" || dir=="down")
+                    {
+                        control.tooltip=label+(dir=="up"?" · Alt to move first":" · Alt to move last");
+                        control.RegisterCallback<PointerDownEvent>(e=>alt=e.altKey,TrickleDown.TrickleDown);
+                        control.RegisterCallback<KeyDownEvent>(e=>alt=e.altKey,TrickleDown.TrickleDown);
                     }
                     control.SetEnabled(enabled);
                 }
@@ -585,7 +594,7 @@ namespace Ledger.Player
                     siteRow.style.marginBottom=2;
                     siteRow.style.backgroundColor=(Color)new Color32(23,42,49,255);
                     Text(siteRow,(Array.IndexOf(filtered,site)+1).ToString(),12,true).style.width=23;
-                    if(desktop!=null)CampaignScreen.QueueArt(siteRow,(string)site["type"]);
+                    if(desktop!=null)desktop.QueueProject(siteRow,(string)site["type"],(string)site["state"]);
                     var cost = site["cost"];
                     var samples = site["weeklyWork"] as JArray;
                     double? weeksLeft = ProjectForecast((double?)site["workLeft"] ?? (double?)site["left"] ?? 0,
