@@ -84,6 +84,13 @@ namespace Ledger.Player
             pending = "";
             ReceiveAlerts(true);
             Desk();
+            if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1") return;
+            if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_EARTH_MONTHS")=="2")
+            {
+                await CheckEarthMonths();
+                Application.Quit(0);
+                return;
+            }
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
                 Debug.Log($"Layout opening map={setup.Map} nation={nation} seed={seed} network={network} difficulty={level} week={session.Clock.Next.Week} day={session.Clock.Next.DayOfWeek}");

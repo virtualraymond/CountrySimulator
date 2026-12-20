@@ -82,7 +82,9 @@ namespace Ledger.Player
                 ApplyWelcomeScale();
                 var flags=Environment.GetCommandLineArgs();
                 isolatedEarthSlots=flags.Contains("-ledgerLayoutCheck") && flags.Contains("-ledgerEarthCheck") &&
-                    Environment.GetEnvironmentVariable("LEDGER_EARTH_BUTTONS")=="1";
+                    (Environment.GetEnvironmentVariable("LEDGER_EARTH_BUTTONS")=="1" ||
+                     Environment.GetEnvironmentVariable("LEDGER_EARTH_MONTHS")=="2" ||
+                     Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1");
                 var savePath=isolatedEarthSlots
                     ? Path.Combine(Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??Application.temporaryCachePath,
                         "EarthButtonSlots-"+Guid.NewGuid().ToString("N"))
@@ -346,6 +348,12 @@ namespace Ledger.Player
             var difficulty = (string)labels["difficulties"][level]["id"];
             try
             {
+                if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1")
+                {
+                    await CheckEarthReplay();
+                    Application.Quit(0);
+                    return;
+                }
                 var save = await Task.Run(() => SaveEnvelope.NewGame(directory, setup, nation, seed, difficulty, network));
                 if (this == null) return;
                 await Connect(save, setup, true);
@@ -353,6 +361,7 @@ namespace Ledger.Player
             catch (Exception error)
             {
                 if (this == null) return;
+                if(isolatedEarthSlots) { Debug.LogException(error); Application.Quit(1); return; }
                 scroll.Add(new Button(Draw) { text = "Back to setup" });
                 ShowError(error);
             }
