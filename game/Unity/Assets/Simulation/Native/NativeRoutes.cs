@@ -111,22 +111,28 @@ namespace Ledger.Simulation
             bool all = stride == 1 || (week == 0 && prior.Count == 0);
             bool InSlice(int dst) => all || (dst < 0 ? ~dst : dst) % stride == slice;
             int expected = all ? prior.Count : prior.Count / stride;
-            var byKey = new Dictionary<(int,int,int,int),TradeRow>(expected);
-            var changed = new List<(TradeRow Route, int WasKept)>(expected);
-            var previous = prior.ToArray();
-            prior.Clear();
-            var routes = prior;
-            foreach (TradeRow old in previous)
+            var byKey=w.RouteBuffers?.ByKey??new Dictionary<(int,int,int,int),TradeRow>(expected);
+            var changed=w.RouteBuffers?.Changes??new List<(TradeRow Route,int WasKept)>(expected);
+            byKey.Clear();
+            changed.Clear();
+            var routes=prior;
+            // Stable compaction leaves unread rows untouched and keeps ties in
+            // the same encounter order used for search and notifications.
+            int write=0;
+            for(int read=0;read<prior.Count;read++)
             {
+                var old=prior[read];
                 bool active = InSlice(old.Dst);
                 if (active && old.Kept == 0 && !(old.Flow > 0 || old.Waiting > 0)) continue;
-                routes.Add(old);
+                if(write!=read)routes[write]=old;
+                write++;
                 if (!active) continue;
                 byKey[(old.Nation,old.Src,old.Dst,old.Good)] = old;
                 changed.Add((old, old.Kept));
                 old.Kept = 0;
             }
 
+            if(write<routes.Count)routes.RemoveRange(write,routes.Count-write);
             var graph = RouteUnits.For(t);
             var book = Book(w);
             var costs = new RouteCosts(t, graph, book);
@@ -182,11 +188,10 @@ namespace Ledger.Simulation
             {
                 // Only pre-existing flow affects the margin exception. Preserve signed
                 // overseas endpoints and the original string keys for orders and saves.
-                var flowing = new HashSet<(int Nation,int Src,int Dst,int Good)>();
-                foreach (var row in byKey.Values)
-                    if (row.Flow > 0)
-                        flowing.Add((row.Nation,row.Src,row.Dst,row.Good));
-                bool Flowing(int n,int src,int dst,int g) => flowing.Contains((n,src,dst,g));
+                // Keep only changes prices, paths and flags. New rows start
+                // with zero flow, so the route index also answers this query.
+                bool Flowing(int n,int src,int dst,int g) =>
+                    byKey.TryGetValue((n,src,dst,g),out var route) && route.Flow>0;
                 var paths = new NativePaths(w,book,false,w.RouteBuffers);
                 var bounds = new OfferHeap(states);
                 // A path class shares the same frozen graph across goods. Include
@@ -385,6 +390,8 @@ namespace Ledger.Simulation
                     C=row.Tariff, D=fx, E=row.Margin
                 }.Emit(reasons);
             }
+            byKey.Clear();
+            changed.Clear();
         }
 
         static List<Voyage>[] SeaPorts(NativeWorld w,GameTables t,RouteCosts.Book book)

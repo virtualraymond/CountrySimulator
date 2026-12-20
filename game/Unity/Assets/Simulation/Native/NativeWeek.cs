@@ -79,6 +79,13 @@ namespace Ledger.Simulation
         }
         partial void RetireBuffers(NativeWorld previous)
         {
+            // The ledger has accepted the new publication and all checkpoint
+            // readers are finished. Only the detached table may be overwritten.
+            if(previous.State["trade"]?["routes"] is JArray marker && marker.Annotation<TradeRows>() is TradeRows table)
+            {
+                marker.RemoveAnnotations<TradeRows>();
+                spareRoutes=table;
+            }
             if(!previous.LiveAccounts || !(previous.State["buildings"] is JArray spare))return;
             // Detach the array itself. Removing its property leaves the array
             // parented, which causes Newtonsoft to clone it on insertion.

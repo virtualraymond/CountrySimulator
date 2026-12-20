@@ -38,6 +38,8 @@ namespace Ledger.Simulation
         // blocks. Standalone queries never borrow a campaign's matrices.
         internal sealed class RouteStorage
         {
+            internal readonly Dictionary<(int,int,int,int),TradeRow> ByKey=new();
+            internal readonly List<(TradeRow Route,int WasKept)> Changes=new();
             readonly Dictionary<int,Row[]> blocks=new Dictionary<int,Row[]>();
             // Sources are snapshots scoped to one scheduled search. Reuse
             // only their storage. Reachability and all costs are recomputed.

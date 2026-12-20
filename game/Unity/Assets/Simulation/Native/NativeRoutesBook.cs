@@ -49,16 +49,44 @@ namespace Ledger.Simulation
         int? storedSeedWeeks;
         internal int SeedWeeks { get => storedSeedWeeks ?? 0; set => storedSeedWeeks = value; }
 
-        internal TradeRow Fork()
+        static double[] CopyFill(double[] values,double[] buffer)
         {
-            var copy = (TradeRow)MemberwiseClone();
-            var p = Path;
-            copy.Path = new RouteUnits.Route { Good=Good, Legs=p.Legs, Modes=p.Modes, Dir=p.Dir,
-                Sea=p.Sea, LegMode=p.LegMode, LegShare=p.LegShare, Cached=p.Cached };
-            copy.Fill = (double[])Fill?.Clone();
-            copy.FillRoad = (double[])FillRoad?.Clone();
-            copy.FillRail2 = (double[])FillRail2?.Clone();
-            return copy;
+            if(values==null)return null;
+            if(buffer==null || buffer.Length!=values.Length || ReferenceEquals(buffer,values))
+                return (double[])values.Clone();
+            Array.Copy(values,buffer,values.Length);
+            return buffer;
+        }
+
+        internal TradeRow Fork(TradeRow spare)
+        {
+            // Storage is positional. A recycled slot can describe an entirely
+            // different route, including which optional prices were present.
+            var c=spare==null || ReferenceEquals(this,spare)?new TradeRow():spare;
+            c.Key=Key; c.Blocked=Blocked;
+            c.Nation=Nation; c.Good=Good; c.Src=Src; c.Dst=Dst;
+            c.Age=Age; c.Guaranteed=Guaranteed; c.Kept=Kept;
+            c.Landed=Landed; c.Margin=Margin; c.Flow=Flow; c.Target=Target; c.Order=Order;
+            c.Bought=Bought; c.Waiting=Waiting; c.Unpaid=Unpaid; c.Arrived=Arrived;
+            c.FirstOrder=FirstOrder; c.Anchor=Anchor; c.Avg=Avg; c.Avg52=Avg52;
+            c.Shipped=Shipped; c.Noted=Noted; c.Seed=Seed;
+            c.Carry=Carry; c.extensions=extensions;
+            c.storedSeedFlow=storedSeedFlow; c.storedSeedAnchor=storedSeedAnchor;
+            c.storedCostUnit=storedCostUnit; c.storedCostN=storedCostN;
+            c.storedBorder=storedBorder; c.storedSrcPrice=storedSrcPrice;
+            c.storedTariff=storedTariff; c.storedSubsidy=storedSubsidy;
+            c.storedExpTariff=storedExpTariff; c.storedImpSub=storedImpSub;
+            c.storedSeaUnits=storedSeaUnits; c.storedFreightUnit=storedFreightUnit;
+            c.storedConv=storedConv; c.storedFreightWait=storedFreightWait;
+            c.storedSeedWeeks=storedSeedWeeks;
+            if(c.Path==null || ReferenceEquals(c.Path,Path))c.Path=new RouteUnits.Route();
+            c.Path.Good=Good; c.Path.Legs=Path.Legs; c.Path.Modes=Path.Modes; c.Path.Dir=Path.Dir;
+            c.Path.Sea=Path.Sea; c.Path.LegMode=Path.LegMode;
+            c.Path.LegShare=Path.LegShare; c.Path.Cached=Path.Cached;
+            c.Fill=CopyFill(Fill,c.Fill);
+            c.FillRoad=CopyFill(FillRoad,c.FillRoad);
+            c.FillRail2=CopyFill(FillRail2,c.FillRail2);
+            return c;
         }
 
         internal static TradeRow Read(NativeWorld w, JObject r)
@@ -223,10 +251,15 @@ namespace Ledger.Simulation
 
         static readonly TradeRows Empty=new TradeRows(0);
 
-        public NativeWorld.ITradeRows Fork()
+        public NativeWorld.ITradeRows Fork(NativeWorld.ITradeRows spare)
         {
-            var copy=new TradeRows(Count);
-            foreach (var row in this) copy.Add(row.Fork());
+            var copy=spare as TradeRows;
+            if(copy==null || ReferenceEquals(this,copy) || copy.original!=null)copy=new TradeRows(Count);
+            if(copy.Count>Count)copy.RemoveRange(Count,copy.Count-Count);
+            if(copy.Capacity<Count)copy.Capacity=Count;
+            int reused=copy.Count;
+            for(int i=0;i<reused;i++)copy[i]=this[i].Fork(copy[i]);
+            for(int i=reused;i<Count;i++)copy.Add(this[i].Fork(null));
             return copy;
         }
 

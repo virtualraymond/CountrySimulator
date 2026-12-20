@@ -17,6 +17,7 @@ namespace Ledger.Simulation
         NativeWorld working;
         readonly bool reuseColumns;
         Dictionary<long,Array> spareColumns;
+        NativeWorld.ITradeRows spareRoutes;
         Func<JObject,JObject> copyState;
         partial void BeginBuffers(NativeWorld world);
         partial void RetireBuffers(NativeWorld previous);
@@ -106,7 +107,9 @@ namespace Ledger.Simulation
         {
             var copy=copyState;
             copyState=null;
-            working = Published.Fork(spareColumns,copy);
+            var retired=spareRoutes;
+            spareRoutes=null;
+            working = Published.Fork(spareColumns,copy,retired);
             if(reuseColumns)BeginBuffers(working);
             spareColumns=null;
             count = working.OpeningCount ?? working.Inbox.Count;
@@ -210,6 +213,7 @@ namespace Ledger.Simulation
             if (disposed) return;
             CheckIdle();
             disposed = true;
+            spareRoutes=null;
             spareColumns=null;
             copyState=null;
             ReleaseBuffers();

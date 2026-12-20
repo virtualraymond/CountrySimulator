@@ -296,7 +296,7 @@ namespace Ledger.Simulation
         readonly JObject root;
         internal interface ITradeRows
         {
-            ITradeRows Fork();
+            ITradeRows Fork(ITradeRows spare);
             JArray Export(bool save, int? good=null, int? state=null, string key=null, bool overseas=false);
         }
 
@@ -526,7 +526,7 @@ namespace Ledger.Simulation
             return buffers;
         }
 
-        NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null)
+        NativeWorld(JObject snapshot, JObject data, NativeWorld source,Dictionary<long,Array> buffers=null,ITradeRows spareRoutes=null)
         {
             Data = data;
             root = snapshot;
@@ -537,7 +537,7 @@ namespace Ledger.Simulation
             {
                 var marker = State["trade"]["routes"];
                 marker.RemoveAnnotations<ITradeRows>();
-                marker.AddAnnotation(routes.Fork());
+                marker.AddAnnotation(routes.Fork(spareRoutes));
             }
             // Empty page lists represent positive zero throughout. Keep these
             // grids sparse until a consumer actually needs a writable array.
@@ -630,8 +630,8 @@ namespace Ledger.Simulation
         }
 
         public NativeWorld Fork() => Fork(null);
-        internal NativeWorld Fork(Dictionary<long,Array> buffers,Func<JObject,JObject> copyState=null) =>
-            new NativeWorld(envelope.Snapshot(copyState), Data, this,buffers);
+        internal NativeWorld Fork(Dictionary<long,Array> buffers,Func<JObject,JObject> copyState=null,ITradeRows spareRoutes=null) =>
+            new NativeWorld(envelope.Snapshot(copyState), Data, this,buffers,spareRoutes);
 
         public SaveEnvelope Capture()
         {
