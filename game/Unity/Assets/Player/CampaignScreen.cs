@@ -173,6 +173,12 @@ namespace Ledger.Player
                 setup = loaded;
                 if (id == 1)
                 {
+                    if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck") && loaded.Map=="earth1836")
+                    {
+                        nation=Environment.GetEnvironmentVariable("LEDGER_UI_NATION")??nation;
+                        if(nation!=null && !loaded.Nations.Any(n=>(string)n["id"]==nation))
+                            throw new InvalidDataException("Unknown layout-check nation "+nation);
+                    }
                     FrontPage();
                     if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")) Draw();
                 }

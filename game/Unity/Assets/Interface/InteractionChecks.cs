@@ -17,6 +17,7 @@ namespace Ledger.Player
             var folder=Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTION_DIR");
             if(!string.IsNullOrWhiteSpace(folder))Directory.CreateDirectory(folder);
             var failures=new List<string>();
+            var visitsByName=new Dictionary<string,int>();
             int passed=0;
             string current="";
             var week=session.Clock.Next.Week;
@@ -37,6 +38,9 @@ namespace Ledger.Player
             async Task Pass(string name)
             {
                 Require(week==session.Clock.Next.Week && pending==initialPending,"Unexpected campaign change");
+                visitsByName.TryGetValue(name,out var prior);
+                visitsByName[name]=prior+1;
+                if(prior>0)name+="-"+(prior+1);
                 await Evidence(name);
                 Debug.Log("Interaction checked "+name);
                 passed++;
@@ -44,7 +48,7 @@ namespace Ledger.Player
             ScrollView Body()=>page.Query<ScrollView>().ToList().First(x=>x!=outline && !outline.Contains(x));
             string Copy()=>string.Join("\n",Body().Query<TextElement>().ToList()
                 .Where(x=>!string.IsNullOrWhiteSpace(x.text)).Select(x=>x.text));
-            Button Named(string label)=>page.Query<Button>().ToList().FirstOrDefault(x=>
+            Button Named(string label)=>Body().Query<Button>().ToList().FirstOrDefault(x=>
                 x.text?.Trim()==label || (string.IsNullOrWhiteSpace(x.text) &&
                 x.Query<Label>().ToList().Any(child=>child.text?.Trim()==label)));
             Button Tip(string label)=>page.Query<Button>().ToList().FirstOrDefault(x=>x.tooltip==label);
@@ -94,7 +98,7 @@ namespace Ledger.Player
             {
                 current=openPanel+"-"+label.ToLowerInvariant().Replace(' ','-');
                 string before=Copy();
-                await Activate(Named(label));
+                await Activate(openPanel=="markets" && label=="Goods"?Body().Q<Button>("market-goods-tab"):Named(label));
                 Require(Copy()!=before,"Panel text unchanged after "+label);
                 await Pass(current);
             }
@@ -121,10 +125,10 @@ namespace Ledger.Player
                 await Tab("Unfilled");
                 await Tab("Goods");
                 current="market-grain";
-                var row=Body().Query<VisualElement>().ToList().First(x=>
-                    x.tooltip?.StartsWith("Grain · ")==true && x.tooltip.Contains("Select for details"));
-                var picked=await Hit(row);
-                using(var click=ClickEvent.GetPooled())
+                var picked=await Hit(Body().Q<Label>("market-expand-grain"));
+                using(var click=ClickEvent.GetPooled(new Event {
+                    type=EventType.MouseUp,button=0,clickCount=1,mousePosition=picked.worldBound.center
+                }))
                 {
                     click.target=picked;
                     picked.SendEvent(click);
@@ -141,7 +145,6 @@ namespace Ledger.Player
                 await Destination("markets");
             });
             await Sequence("trade",async ()=>{
-                current="market-to-trade";
                 await Switch("Market","markets");
                 current="market-to-trade";
                 await Activate(Named("Trade"));
@@ -162,8 +165,10 @@ namespace Ledger.Player
             await Sequence("budget",async ()=>{
                 await Switch("Budget","budget");
                 current="budget-locked";
-                Require(Body().Query<Button>().ToList().Any(x=>!x.enabledInHierarchy && x.tooltip=="Locked"),
-                    "Missing disabled tax level");
+                var locked=Body().Query<Button>().ToList().Where(x=>x.tooltip?.StartsWith("Requires ")==true && x.Q<Image>()!=null).ToList();
+                Require(locked.Count>=5 && locked.All(x=>!x.enabledInHierarchy),"Locked tax presets absent or actionable");
+                Body().ScrollTo(locked.First());
+                await Layout();
                 await Pass(current);
                 foreach(var tab in new[]{"States","Assets","Capital","Overview"})await Tab(tab);
             });
@@ -204,8 +209,127 @@ namespace Ledger.Player
                     "Cannot reach end of directory");
                 await Pass(current);
                 current="building-registry";
-                await Activate(Named("Building Registry"));
+                await Activate(page.Query<Button>().ToList().First(x=>x.text=="Building Registry"));
                 await Destination("registry");
+            });
+            await Sequence("gazette",async ()=>{
+                await Switch("Gazette","gazette");
+                await Tab("Causes");
+                Require(Copy().Contains("A quiet year"),"Missing empty crisis section");
+                await Tab("News");
+                Require(!Copy().Contains("A quiet year"),"Causes remained visible");
+            });
+            await Sequence("why",async ()=>{
+                await Switch("Why?","why");
+                Require(Copy().Contains("Nothing is going wrong"),"Missing quiet opening explanation");
+                current="why-to-log";
+                await Activate(Named("Open the Log"));
+                await Destination("log");
+                Require(Copy().Contains("Ledger log"),"Missing Log header");
+                foreach(var title in new[]{"Notes","Yours only","Everything"})
+                {
+                    current="log-"+title.ToLowerInvariant().Replace(' ','-');
+                    var chip=Named(title);
+                    await Activate(chip);
+                    float deadline=Time.realtimeSinceStartup+15;
+                    while((chip.panel!=null || page.Q<Button>()==null) && Time.realtimeSinceStartup<deadline)await Task.Yield();
+                    await Layout();
+                    Require(chip.panel==null && Named(title)?.style.borderTopWidth.value>=1.5f,"Filter did not select");
+                    await Pass(current);
+                }
+            });
+            await Sequence("workforce",async ()=>{
+                await Switch("Workforce","workforce");
+                await Tab("Peasant pool");
+                await Tab("Professions");
+                current="workforce-state";
+                var picker=Body().Query<VisualElement>().ToList().First(x=>x.tooltip?.StartsWith("Wage, living standard")==true);
+                string before=Copy();
+                await Activate(picker.Query<Button>().ToList()[1]);
+                Require(Copy()!=before,"State did not change the local wage report");
+                await Pass(current);
+                current="workforce-laws";
+                await Activate(Named("Laws that move these numbers"));
+                await Destination("laws");
+            });
+            Func<string,Task> Route(string group)=>route=>{
+                current=group+"-"+route;
+                return Destination(route);
+            };
+            await Sequence("hud",()=>CheckHudInteractions(Activate,Pass,Route("hud")));
+            await Sequence("economics",()=>CheckEconomicInteractions(Activate,Pass,Route("economics")));
+            await Sequence("industry",()=>CheckIndustryInteractions(Activate,Pass,Route("industry")));
+            await Sequence("reports",()=>CheckReportInteractions(Activate,Pass,Route("reports")));
+            await Sequence("alerts",async ()=>{
+                current="alerts-active";
+                Go("alerts");
+                await Destination("alerts");
+                await Tab("Recent news");
+                await Tab("Active alerts");
+                current="alerts-log";
+                await Activate(Named("Log"));
+                await Destination("log");
+            });
+            await Sequence("drawer",async ()=>{
+                current="balance-drawer";
+                Navigate("drawer","balance:"+nation);
+                await Destination("drawer");
+                current="drawer-log";
+                await Activate(Named("Action log"));
+                await Destination("log");
+                current="drawer-back";
+                await Activate(Tip("Back"));
+                await Destination("drawer");
+                Require(Named("Action log")!=null,"Lost explanation on Back");
+            });
+            await Sequence("events",async ()=>{
+                current="events-opening";
+                Go("events");
+                await Destination("events");
+                Require(Copy().Contains("No decisions need your attention."),"Unexpected pending choice");
+                current="events-close";
+                await Activate(Named("Back"));
+                Require(openPanel=="desk","Events did not return to the campaign");
+                await Pass(current);
+            });
+            await Sequence("radicals",async ()=>{
+                await Switch("Radicals and Loyalists","radicals");
+                foreach(var tab in new[]{"Professions","Interest Groups","States","History","Overview"})
+                    await Tab(tab);
+            });
+            await Sequence("front",async ()=>{
+                Button ActionButton(string label)=>page.Query<Button>().ToList().FirstOrDefault(b=>b.text==label);
+                FrontPage();
+                await Layout();
+                current="settings-open";
+                await Activate(ActionButton("Settings"));
+                Require(page.Q("welcome-settings")!=null,"Settings did not open");
+                await Pass(current);
+                current="settings-close";
+                await Activate(ActionButton("Close"));
+                Require(page.Q("welcome-settings")==null,"Settings did not close");
+                await Pass(current);
+                current="setup-open";
+                await Activate(ActionButton("New game"));
+                Require(ActionButton("Start in 1836")!=null,"Missing setup controls");
+                await Pass(current);
+                current="setup-back";
+                await Activate(ActionButton("Title"));
+                Require(ActionButton("New game")!=null,"Missing title screen");
+                await Pass(current);
+                current="saves-open";
+                await Activate(ActionButton("Saves"));
+                float until=Time.realtimeSinceStartup+20;
+                while(page.Q("save-list-ready")==null && Time.realtimeSinceStartup<until)await Task.Yield();
+                await Layout();
+                Require(ActionButton("Export current")!=null,"Active campaign not shown");
+                await Pass(current);
+                current="saves-sort";
+                await Activate(ActionButton("Slot"));
+                await Activate(ActionButton("Slot ▲"));
+                var first=page.Query<Label>().ToList().First(x=>x.text.StartsWith("Slot ")||x.text.StartsWith("Autosave "));
+                Require(first.text.StartsWith("Autosave "),"Save list did not reverse");
+                await Pass(current);
             });
             await Sequence("tooltip",async ()=>{
                 current="budget-tooltip";

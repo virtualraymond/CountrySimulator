@@ -7,7 +7,12 @@ namespace Ledger.Simulation
     public static partial class NativePublicFinance
     {
         static double At(NativeWorld w,string group,string key,int i,double missing=0)=>
-            w.State[group]?[key] is JObject c?Convert.ToDouble(w.Column(c).GetValue(i)):missing;
+            w.State[group]?[key] switch
+            {
+                JArray list when i>=0 && i<list.Count => (double?)list[i]??missing,
+                JObject column => Convert.ToDouble(w.Column(column).GetValue(i)),
+                _ => missing
+            };
         public static bool Capped(NativeWorld w,int n)=>
             (bool?)w.Data["nations"]["rows"][n]["playable"]==false ||
             At(w,"nations","spell",n)==1 || At(w,"nations","carry",n)==1;

@@ -196,9 +196,31 @@ namespace Ledger.Simulation
                         var exports = new List<Candidate>();
                         foreach (var port in ports[r])
                         {
-                            Candidate best = null;
+                            // The browser ranks sources by a lower bound in gold. Even
+                            // with free freight the bound includes the port's sea cost,
+                            // so scanning every quote can select a different supplier.
+                            int p = port.Port;
+                            double par = book.Par?[book.Nation[p]] ?? 1;
+                            double units = graph.SeaUnitsOf(g,port);
+                            double sea = units > 0 ? units * costs.ServicePrice(p,RouteUnits.Sea) * par : 0;
+                            double minimum = double.PositiveInfinity;
+                            var sources = new List<(double Bound,int Src)>();
                             for (int s = 0; s < states; s++)
                             {
+                                if (s != p && double.IsPositiveInfinity(paths.Cost(g,s,p))) continue;
+                                int sn = book.Nation[s];
+                                double x = Price(s,g) * (book.Par?[sn] ?? 1);
+                                double bound = x * (1 - Subsidy(sn,g)) + sea +
+                                    (s == p ? 0 : graph.BulkAt(g) * paths.Floor(g,s,p) * par);
+                                sources.Add((bound + RouteCosts.MinimumMargin*x,s));
+                                minimum = Math.Min(minimum,bound);
+                            }
+                            if (Cut(minimum) >= bid) continue;
+                            sources.Sort();
+                            Candidate best = null;
+                            foreach (var (bound,s) in sources)
+                            {
+                                if (best != null && Cut(bound) > best.Cost.Landed) break;
                                 var c = Offer(book.Nation[s],s,~r,g,port);
                                 if (c != null && (best == null || Compare(c,best) < 0)) best = c;
                             }

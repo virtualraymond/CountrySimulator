@@ -501,7 +501,7 @@ namespace Ledger.Player
                     var eligible=group.Where(x=>x["sale"] is JObject sale && !(bool)sale["blocked"] && !(bool)sale["forced"]).ToList();
                     bool ForSale(JObject site)=>saleOrders.TryGetValue((string)site["id"],out bool prior)?prior:(bool?)site["sale"]?["on"]==true;
                     bool selling=eligible.Count>0 && eligible.All(ForSale);
-                    void Order(bool sale)
+                    void Order(bool sale,JObject single=null)
                     {
                         int sent=0;
                         if(busy || session.Ended || (int)view["week"]!=session.Clock.Next.Week)
@@ -518,11 +518,12 @@ namespace Ledger.Player
                         {
                             if(sale)
                             {
-                                foreach(var site in eligible.Where(x=>ForSale(x)==selling))
+                                bool listed=single==null?selling:ForSale(single);
+                                foreach(var site in eligible.Where(x=>(single==null||ReferenceEquals(x,single))&&ForSale(x)==listed))
                                 {
                                     string id=(string)site["id"];
-                                    Send(new {kind="privatize",building=id,buildingName=Caption(type),on=!selling});
-                                    saleOrders[id]=!selling;
+                                    Send(new {kind="privatize",building=id,buildingName=Caption(type),on=!listed});
+                                    saleOrders[id]=!listed;
                                 }
                             }
                             else
@@ -535,9 +536,6 @@ namespace Ledger.Player
                         catch(Exception e){messages[type]=$"{sent} submitted. "+e.Message;}
                         Draw();
                     }
-                    Seal(tools,"ui-ic-pin","Pin the most profitable site in "+State(best),28,
-                        ()=>Pin("site",(string)best["id"],Caption(type)+" · "+State(best)));
-                    Seal(tools,"ui-ic-grid","Registry · bulk orders",28,()=>Navigate("registry"));
                     var listing=Seal(tools,"ui-ic-own-private",selling?"Withdraw filtered sites from sale":"Privatize eligible filtered sites",28,()=>Order(true),selling);
                     if(eligible.Count==0)
                     {
@@ -545,7 +543,10 @@ namespace Ledger.Player
                         listing.tooltip=group.Any(x=>x["sale"] is JObject offer && (bool)offer["forced"])?"Required by law":"No eligible state levels.";
                     }
                     Seal(tools,"ui-ic-coin",subsidised?"Stop subsidy nationwide":"Subsidise every "+Caption(type)+" site nationwide",28,()=>Order(false),subsidised);
-                    var build=BuildSeal(tools,type,area,"Build "+Caption(type),30);
+                    Seal(tools,"ui-ic-pin","Pin the most profitable site in "+State(best),28,
+                        ()=>Pin("site",(string)best["id"],Caption(type)+" · "+State(best)));
+                    Seal(tools,"ui-ic-flag","Choose a state to build "+Caption(type),28,()=>Plan(type));
+                    var build=BuildSeal(tools,type,null,"Build one level of "+Caption(type)+" in the best state",30);
                     build.Q<Image>()?.RemoveFromHierarchy();
                     build.text="+"; build.style.fontSize=22;
                     if(messages.TryGetValue(type,out string note))Text(list,note,13,true);
@@ -584,11 +585,38 @@ namespace Ledger.Player
                         metric.style.width=60;
                         metric.style.unityTextAlign=TextAnchor.MiddleCenter;
                         metric.tooltip=range.tooltip;
+                        if(prod.Length>1 && productivity>prod.Average()*1.05)metric.style.color=(Color)new Color32(144,214,114,255);
                         var limit=(double?)Facts(site)["limit"];
-                        var levels=Text(entry,$"{Size(site):N0}"+(limit.HasValue?$"/{limit:N0}":"")+
+                        var levelBox=new VisualElement();
+                        levelBox.style.width=80;
+                        levelBox.style.alignItems=Align.Center;
+                        entry.Add(levelBox);
+                        var levels=Text(levelBox,$"{Size(site):N0}"+(limit.HasValue?$"/{limit:N0}":"")+
                             (Queued(site)>0?" +"+Queued(site):""),12);
-                        levels.style.width=80;
-                        levels.tooltip="Built levels / local level limit + levels under construction";
+                        levels.style.unityTextAlign=TextAnchor.MiddleCenter;
+                        levels.style.marginTop=levels.style.marginBottom=0;
+                        levels.style.whiteSpace=WhiteSpace.NoWrap;
+                        int ticks=Math.Clamp((int)Math.Floor(Size(site)+.5),0,12);
+                        int filled=(int)Math.Floor(((double?)Facts(site)["staffFill"]??1)*ticks+.5);
+                        levels.tooltip=$"Built levels / local level limit + levels under construction · {filled} of {ticks} staffed";
+                        var pips=new VisualElement{pickingMode=PickingMode.Ignore};
+                        pips.style.marginTop=2;
+                        pips.style.flexDirection=FlexDirection.Row;
+                        levelBox.Add(pips);
+                        for(int k=0;k<ticks;k++)
+                        {
+                            var pip=new VisualElement{pickingMode=PickingMode.Ignore};
+                            pip.style.height=3;pip.style.width=5;pip.style.marginRight=1;
+                            pip.style.backgroundColor=k<filled?(Color)new Color32(83,174,198,255):(Color)new Color32(181,109,58,255);
+                            pips.Add(pip);
+                        }
+                        var sale=site["sale"] as JObject;
+                        bool on=ForSale(site);
+                        string offerText=sale==null?"No eligible state levels":(bool)sale["blocked"]?"Command Economy bars private purchases":
+                            (bool)sale["forced"]?"Required by law":on?"Stop offering state levels":"Offer current and future state levels";
+                        if(sale!=null)offerText+=$" · {sale["levels"]} state levels · £{(double?)sale["price"]:N2} each. {sale["wait"]}";
+                        var offerButton=Seal(entry,on?"ui-ic-coin":"ui-ic-own-private",offerText,25,()=>Order(true,site),on);
+                        offerButton.SetEnabled(eligible.Contains(site)&&!session.Ended);
                         BuildSeal(entry,type,sid,"Build in "+State(site),25);
                         Seal(entry,"ui-ic-menu","Manage this site",25,()=>Details(site));
                         var detail=Line(inset);

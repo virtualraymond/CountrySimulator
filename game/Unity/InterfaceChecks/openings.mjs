@@ -116,6 +116,19 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
   assert.ok(Number.isFinite(books[watch.stateId].output));
   assert.ok(Math.abs(books[watch.stateId].history[0]*52-books[watch.stateId].output)<1e-6);
   assert.ok(books[watch.stateId].professions.every(row=>row.heads>0));
+  for(const [sid,book] of Object.entries(books)){
+    const profs=tables.professions?.rows??[], state=tables.states.index.get(sid);
+    assert.deepEqual(book.workforce.map(row=>row.id),profs.map(p=>p.id));
+    assert.deepEqual(book.professions,book.workforce.filter(row=>row.heads>0));
+    for(const [p,prof] of profs.entries()){
+      const i=state*profs.length+p;
+      if(snapshot.arrays.pHead?.[i]===0 && snapshot.arrays.pWage?.[i]>0){
+        const row=book.workforce[p];
+        assert.equal(row.heads,0,sid+' '+prof.id);
+        assert.equal(Math.fround(row.wage),Math.fround(snapshot.arrays.pWage[i]),sid+' '+prof.id);
+      }
+    }
+  }
   assert.equal(view('drawer|price:'+watch.stateId+':'+good.id).entry.value,good.price);
   assert.equal(view('log').records.length,0);
   recordJournal(sim,[{week:0,kind:'invest',act:'finish',actor:{type:'nation',id:n},because:[]}]);
