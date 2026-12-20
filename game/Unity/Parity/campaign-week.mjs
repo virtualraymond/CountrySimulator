@@ -40,6 +40,16 @@ if(network) opening.state.trade.network=true;
 // A neutral opening has no selected view. Leave its player, orders and RNG intact.
 opening.nation??=tables.nations.rows.find(n=>n.playable!==false && n.id!=='unclaimed').id;
 const {nation,gameVersion}=opening;
+if(process.argv.includes('--timers')) {
+  const index=tables.nations.index.get(nation);
+  const s=tables.states.rows[decodeTyped(opening.state.states.nation).indexOf(index)].id;
+  opening.state.events.timers.push(
+    {week:0,nation:index,kind:'setBankRate',args:{auto:true}},
+    {week:0,nation,kind:'set_store_order',args:{state:s,good:tables.goods.rows[0].id,qtyWeek:0}},
+    {week:0,nation:index,kind:'missing-timer',args:{}},
+    {week:1,nation,kind:'setBankRate',args:{rate:3}},
+    {week:3,nation:index,kind:'setBankRate',args:{auto:true}});
+}
 await save('campaign-opening.json',opening);
 const {sim}=openEnvelope(opening,{tables,tablesHash:entry.hash});
 

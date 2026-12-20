@@ -36,7 +36,7 @@ try {
     '../PopInputChecks/check.mjs','../CityChecks/check.mjs','../DiseaseChecks/check.mjs','population-totals.mjs','../VitalChecks/check.mjs','emigration.mjs','../ProfessionChecks/check.mjs','../MigrationPlanChecks/check.mjs','../MigrationLimitChecks/check.mjs','../ImmigrationChecks/check.mjs','../DistressChecks/check.mjs',
     '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../BookBatchChecks/check.mjs','../ServiceClearingChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
-  execFileSync(process.execPath,['campaign-week.mjs',scratch,'2','aurelith','--reload','--orders'],opts);
+  execFileSync(process.execPath,['campaign-week.mjs',scratch,'2','aurelith','--reload','--orders','--timers'],opts);
   // Reload all six possible workday checkpoints using the network freight path.
   execFileSync(process.execPath,['campaign-week.mjs',scratch,'6','test5','--network','--reload'],opts);
   const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],

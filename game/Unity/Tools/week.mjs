@@ -92,6 +92,14 @@ export function* prepare(sim,handlers,ledger,receipt) {
   const date=dateOf(world.week,world.startYear), reasons=[], scratch={};
   const relay=offerInputs(sim);
   const ctx={world,tables,rng,date,handlers,scratch,observe:null,
+    *dispatchTimer(command) {
+      const dispatch=dispatchOpening(ctx,command,receipt);
+      let step=dispatch.next();
+      while(!step.done) {
+        const reply=yield {phase:'timedOrder',packet:step.value};
+        step=dispatch.next(reply);
+      }
+    },
     reason(rec){ reasons.push({week:world.week,...rec}); },
     alert(a){ world.alerts.push({week:world.week,...a}); },
     issue(cmd){ sim.inbox.push({...cmd,src:cmd.src ?? 'ai'}); }};

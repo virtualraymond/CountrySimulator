@@ -259,8 +259,13 @@ namespace Ledger.Simulation
             PlanOwners();
             while ((string)result["phase"] is string progress &&
                 (progress=="weeklyProgress" || progress=="publicServices" || progress=="commission" ||
-                 progress=="eventTriggers" || progress=="weeklyPaths" || progress=="campaignVerdict"))
-                Resume(progress,ProgressStage.Run(progress,Packet(progress),tables));
+                 progress=="eventTriggers" || progress=="weeklyPaths" || progress=="campaignVerdict" || progress=="timedOrder"))
+            {
+                var packet=Packet(progress);
+                if(progress=="timedOrder")
+                    Resume(progress,OpeningOrders.Run((string)packet["phase"],packet["packet"],tables));
+                else Resume(progress,ProgressStage.Run(progress,packet,tables));
+            }
             if ((string)result["phase"] == "innovation") Resume("innovation",Innovation.Run(Packet("innovation"),tables));
             if (month) {
                 if ((string)result["phase"] == "populationInputs")

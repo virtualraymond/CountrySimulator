@@ -16,7 +16,9 @@ function* cards(ctx) {
   for(const i of due) {
     const t=timers[i], handle=ctx.handlers?.[t.kind];
     const nation=typeof t.nation==='number'?nationId(t.nation):t.nation;
-    if(handle)handle(ctx,{kind:t.kind,nation,args:t.args,seq:-1,src:'timer'});
+    const command={kind:t.kind,nation,args:t.args,seq:-1,src:'timer'};
+    if(ctx.dispatchTimer)yield* ctx.dispatchTimer(command);
+    else if(handle)handle(ctx,command);
     else ctx.alert({kind:'command-unknown',command:t.kind});
   }
   if(!E.cards.length)return;
