@@ -131,6 +131,7 @@ namespace Ledger.Player
             query.tooltip="Search by building, state or production method";
             query.textEdition.placeholder="Search…";
             searchRow.Add(query);
+            Action Draw=null;
             var typeLink=Key(panel,"",()=>{visit.type=null;Draw();});
             var summary=Key(panel,"",()=>{},29);
             summary.style.backgroundImage=Lacquer(true);
@@ -240,7 +241,7 @@ namespace Ledger.Player
             string pickedSite=null,pickedType=null,pickedGroup=null;
             bool showFirst=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="buildings-methods";
             var retooling=new HashSet<string>(view["retooling"]?.Values<string>()??Enumerable.Empty<string>());
-            void Draw()
+            void RenderDirectory()
             {
                 UpdateSummary();
                 typeLink.style.display=visit.type==null?DisplayStyle.None:DisplayStyle.Flex;
@@ -535,6 +536,7 @@ namespace Ledger.Player
                     }
                 }
             }
+            Draw=RenderDirectory;
             query.RegisterValueChangedCallback(_=>Draw());
             Draw();
         }
