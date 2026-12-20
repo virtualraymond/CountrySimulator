@@ -69,7 +69,7 @@ namespace Ledger.Player
                 if(w<30||h<40)return;
                 void Frame(float inset,float weight,Color color)
                 {
-                    float r=w*.22f;
+                    float r=w*.46f;
                     p.strokeColor=color;p.lineWidth=weight;
                     p.BeginPath();p.MoveTo(new Vector2(inset,h-inset));
                     p.LineTo(new Vector2(inset,r));
@@ -324,13 +324,16 @@ namespace Ledger.Player
                     var line=ReportLine(card,30);line.style.justifyContent=Justify.Center;
                     Art(line,id=="middle"?"ui-ic-book":"ui-ic-"+group["icon"],19,19);
                     ReportCopy(line," "+group["name"]+" Strata",13,true).style.color=Paper;
-                    ReportCopy(card,ReportHeads(group["people"]),21,true).style.height=29;
+                    var count=ReportCopy(card,ReportHeads(group["people"]),21,true);
+                    count.style.height=29;
+                    count.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+                    count.style.color=opened.Contains(id)?BarGold:BarIvory;
                     var portrait=new VisualElement();
                     card.Add(portrait);portrait.style.height=152;portrait.style.overflow=Overflow.Hidden;
                     var face=Art(portrait,id=="lower"?"pt-grange":id=="middle"?"pt-reform_clubs":"pt-squires",125,152);
                     face.style.width=Length.Percent(100);
                     face.scaleMode=ScaleMode.ScaleAndCrop;
-                    portrait.style.borderTopLeftRadius=portrait.style.borderTopRightRadius=24;
+                    portrait.style.borderTopLeftRadius=portrait.style.borderTopRightRadius=56;
                     var living=ReportLine(portrait,26);living.style.position=Position.Absolute;
                     living.style.bottom=living.style.left=living.style.right=0;
                     living.style.backgroundColor=new Color(.04f,.065f,.07f,.88f);

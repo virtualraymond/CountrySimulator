@@ -67,10 +67,10 @@ namespace Ledger.Player
             double expenses=f["spendWeek"].Values<double>().Sum();
             var balance=ReportLine(panel,76);
             balance.style.justifyContent=Justify.Center;
-            balance.style.backgroundImage=Painting("bg-market",true);
+            balance.style.backgroundImage=Painting("bn-bank",true);
             balance.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
             balance.style.unityBackgroundImageTintColor=new Color(.42f,.45f,.5f,1);
-            Edge(balance,FineRule,1,4);
+            Edge(balance,Brass,1,4);
             BarAction(balance,"Weekly balance · Taxes, duties, fees and minting less spending. Click for the full breakdown.",()=>Navigate("drawer","balance:"+nation));
             var tabs=ReportLine(panel,42);
             var feedback=ReportCopy(panel,"",13,true);
@@ -113,6 +113,7 @@ namespace Ledger.Player
             string balanceStatus=tax-expenses>.005?"Surplus":tax-expenses<-.005?"Deficit":"Balanced";
             balance.tooltip=balanceStatus+" · Taxes, duties, fees and minting less spending this week. Click for the full breakdown.";
             var net=Amount(balance,tax-expenses,1,32);
+            net.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
             net.style.unityFontStyleAndWeight=FontStyle.Bold;
             net.style.textShadow=new TextShadow{offset=new Vector2(0,1.5f),blurRadius=2,color=Color.black};
             if(Math.Abs(tax-expenses)<.005)net.style.color=Paper;

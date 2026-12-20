@@ -56,6 +56,19 @@ namespace Ledger.Player
         }
         int navigationVersion;
         bool goingBack;
+        // Keep artwork behind the controls and out of pointer picking.
+        internal static void ReportPainting(VisualElement host, string key, float opacity)
+        {
+            var image = new VisualElement { pickingMode = PickingMode.Ignore };
+            image.style.position = Position.Absolute;
+            image.style.left = image.style.top = image.style.right = image.style.bottom = 0;
+            image.style.backgroundImage = Painting(key, true);
+            image.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+            image.style.opacity = opacity;
+            host.Add(image);
+            image.SendToBack();
+        }
+
         static VisualElement Band(VisualElement parent,int height)
         {
             var row=new VisualElement();
@@ -417,7 +430,6 @@ namespace Ledger.Player
             {
                 var button=Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?33:28,()=>{
                     if(entry.route=="laws")Open("laws","overview");
-                    else if(lesson==0 && entry.route is ("budget" or "population" or "research")) OpenOverview(entry.route);
                     else Go(entry.route);
                 },route==entry.route);
                 ContextLink(button,entry.route);
@@ -464,6 +476,12 @@ namespace Ledger.Player
                 Edge(box,new Color32(121,95,59,255),1,1);
                 var heading=Band(box,route=="buildings"?86:72);
                 heading.style.backgroundImage=Lacquer();
+                bool illustrated = route is "budget" or "population" or "research";
+                if (illustrated)
+                {
+                    var painting = route == "budget" ? "bn-bank" : route == "population" ? "bn-workers" : "bn-laboratory";
+                    ReportPainting(heading, painting, .46f);
+                }
                 Ornament(heading);
                 heading.style.borderBottomWidth=1;
                 heading.style.borderBottomColor=Brass;
@@ -504,6 +522,21 @@ namespace Ledger.Player
                     var link=Inscription(center,$"{directoryQueuedLevels} levels under construction{waiting}   ›",13,true);
                     link.style.color=(Color)new Color32(245,175,107,255);
                     link.RegisterCallback<ClickEvent>(_=>Open("construction"));
+                }
+                if (illustrated && lesson == 0)
+                {
+                    var summary = new Button(() => OpenOverview(route)) {
+                        name = "national-summary", text = "Summary",
+                        tooltip = route == "budget" ? "Compare national receipts and spending" :
+                            route == "population" ? "Compare strata and professions" : "Explore research paths"
+                    };
+                    heading.Add(summary);
+                    Enamel(summary);
+                    summary.style.fontSize = 14;
+                    summary.style.height = 32;
+                    summary.style.marginRight = 8;
+                    summary.style.borderTopColor = Brass;
+                    summary.style.color = BarIvory;
                 }
                 Seal(heading,"ui-ic-close","Close",37,route=="drawer"?(Action)Previous:Desk);
                 box.Add(content);
