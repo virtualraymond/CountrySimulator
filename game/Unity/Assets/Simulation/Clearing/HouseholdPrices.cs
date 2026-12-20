@@ -219,10 +219,16 @@ namespace Ledger.Simulation
         }
 
         public Prices StatePrices(int state, byte[] can, double[] mix, double[] goods, double[] services,
-            double[] goodsBase, double[] servicesBase, double[] wage)
+            double[] goodsBase, double[] servicesBase, double[] wage, Prices reuse=null)
         {
             int g = state * this.goods, k = state * NK, offset = state * NSlots;
-            var prices = new Prices(NSlots, NN);
+            var prices = reuse ?? new Prices(NSlots, NN);
+            if(reuse!=null)
+            {
+                Array.Clear(prices.Share,0,NSlots);
+                Array.Clear(prices.Pn,0,NN);
+                Array.Clear(prices.Pb,0,NN);
+            }
             double Base(Item it) => it.IsService ?
                 (goodsBase == null ? serviceBase[it.Index] : null) ?? servicesBase[k + it.Index] :
                 goodsBase == null ? goodBase[it.Index] : goodsBase[g + it.Index];

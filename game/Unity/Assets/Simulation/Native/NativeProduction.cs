@@ -15,7 +15,8 @@ namespace Ledger.Simulation
             int count=((JArray)state["buildings"]).Count;
             if(buffers!=null && buffers.Carting?.Length!=count) buffers.Carting=new double[count];
             var plan = new ProductionPlan(tables, state, Recipes.Shared(tables),
-                sparseServices:true, carting:buffers?.Carting);
+                sparseServices:true, carting:buffers?.Carting, previous:buffers?.Plan);
+            if(buffers!=null)buffers.Plan=plan;
             scratch.RemoveAnnotations<ProductionPlan>();
             scratch.AddAnnotation(plan);
             // Only standalone parity readers require the legacy column marker.

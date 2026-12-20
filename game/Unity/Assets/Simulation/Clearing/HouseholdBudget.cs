@@ -93,6 +93,7 @@ namespace Ledger.Simulation
         {
             internal readonly Dictionary<string,double[]> Columns=new Dictionary<string,double[]>(36);
             internal Workspace Buffers;
+            internal double[] PayDestination;
             internal byte[] Tech;
             internal IEnumerable<JObject> Types;
             internal JArray Principles;
@@ -132,8 +133,10 @@ namespace Ledger.Simulation
             var cpi=new double[ns]; var plotPrice=new double[ns]; var plotWage=new double[ns];
             var payC=new double[count*4]; var payS=new double[count]; var payB=new double[count];
             var work=data.Buffers??new Workspace();
-            var payPackages=needs.Packages==null?null:Workspace.Reset(ref work.Pay,count*100);
-            var curves=needs.Packages==null?null:Workspace.Reset(ref work.Curves,count*100);
+            var payPackages=needs.Packages==null?null:data.PayDestination??Workspace.Reset(ref work.Pay,count*100);
+            // Every active group overwrites levels 1..99. Level zero stays zero.
+            if(needs.Packages!=null && work.Curves?.Length!=count*100)work.Curves=new double[count*100];
+            var curves=needs.Packages==null?null:work.Curves;
             var rho=new double[count]; var wlE=new double[count]; var costs=new double[count*4];
             var slots=Workspace.Reset(ref work.Slots,count*needs.NSlots);
             var qG=Workspace.Reset(ref work.Goods,count*goods);
@@ -153,13 +156,14 @@ namespace Ledger.Simulation
                 var quantities=new double[needs.NN*4];
                 var service=new double[4];
                 var values=new double[4];
-                var curve=needs.Packages==null?null:new double[100];
+                var unit=needs.Packages==null?null:new double[100];
                 var plannedGoods=new double[needs.NN];
+                HouseholdPrices.Prices pr=null;
                 for(int s=first;s<end;s++)
                 {
                     int o=s*np;
-                    var pr=needs.StatePrices(s,makeable,mix,price,local,gb,sb,wages);
-                    var planner=new HouseholdPlan(pr.Pn,pr.Psv,needs.Hps,pkg,needs.Packages,needs.Fine,legacy);
+                    pr=needs.StatePrices(s,makeable,mix,price,local,gb,sb,wages,pr);
+                    var planner=new HouseholdPlan(pr.Pn,pr.Psv,needs.Hps,pkg,needs.Packages,needs.Fine,legacy,unit);
                     double current=0, baseline=0;
                     for(int j=0;j<needs.NN;j++)
                     {
@@ -178,7 +182,11 @@ namespace Ledger.Simulation
                         int i=o+p;
                         double heads=h[i], earned=income[i];
                         if(p==co) wages[i]=coWorkers>0?earned/coWorkers:0;
-                        if(!(heads>0)) continue;
+                        if(!(heads>0))
+                        {
+                            if(curves!=null)Array.Clear(curves,100*i,100);
+                            continue;
+                        }
                         if(p==co)
                         {
                             double wage=hired>=0?wages[o+hired]:0;
@@ -189,9 +197,8 @@ namespace Ledger.Simulation
                         }
                         double workers=Workers(i);
                         var q=groups.GroupQ(p,(int)tier[s],heads,workers,eSv,city?[i],quantities,service);
-                        var c=planner.Costs(q,heads,values,curve);
+                        var c=planner.Costs(q,heads,values,curves,100*i);
                         Array.Copy(c.Values,0,costs,4*i,4);
-                        if(c.Curve!=null) Array.Copy(c.Curve,0,curves,100*i,100);
                         stapleNeed[i]=needs.Staple>=0?heads*q.Q[needs.Staple*4]:0;
                         double rate=p==co?(tier[s]==0?0:tier[s]==1?.03:.08):groups.Rate[p];
                         double line=(groups.Bline[p]==1?c[0]:groups.Bline[p]==2?c[1]:0)*q.Market;
@@ -199,7 +206,7 @@ namespace Ledger.Simulation
                         if(workers>0)
                         {
                             for(int a=0;a<4;a++) payC[4*i+a]=c[a]/workers;
-                            if(c.Curve!=null) for(int l=1;l<=99;l++) payPackages[i*100+l]=c.Curve[l]/workers;
+                            if(c.Curve!=null) for(int l=1;l<=99;l++) payPackages[i*100+l]=c.Curve[c.Offset+l]/workers;
                             if(groups.WP[p]) {basketSum+=c[1];workerSum+=workers;}
                         }
                         payS[i]=rate*fear[s]; payB[i]=workers>0?line/workers:0;
@@ -214,10 +221,10 @@ namespace Ledger.Simulation
                         double want=basket+(needs.Packages==null && level>=99?f*Math.Max(0,expected[i]-basket):0);
                         if(needs.Packages!=null)
                         {
-                            want=c.Curve[level]*q.Market;
+                            want=c.Curve[c.Offset+level]*q.Market;
                             if(q.Market<1)
                             {
-                                home[i]=c.Curve[level]*(1-q.Market);
+                                home[i]=c.Curve[c.Offset+level]*(1-q.Market);
                                 int pos=level*needs.NN;
                                 eat[i]=heads*q.Dc*(1-q.Market)*(needs.Packages[pos+needs.Staple]+
                                     needs.Packages[pos+needs.LuxuryFood]*food[needs.List[needs.LuxuryFood].Items[0].Index]);

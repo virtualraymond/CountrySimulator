@@ -72,7 +72,6 @@ namespace Ledger.Simulation
             var level = new double[count];
             var real = new double[count];
             var basket = new HouseholdPlan.Basket(new double[4]);
-            var curve = new HouseholdPlan.Basket(null, new double[100]);
             for (int i = 0; i < count; i++)
             {
                 // Families unable to order their staple ration still experience hunger.
@@ -83,8 +82,7 @@ namespace Ledger.Simulation
                 double actual = spent[i] + wages[i] + homeValue[i];
                 if (mask != null && mask[i] != 0)
                 {
-                    Array.Copy(curves, i * 100, curve.Curve, 0, 100);
-                    level[i] = plan.LamOfWl(plan.LevelOfCost(curve, actual));
+                    level[i] = plan.LamOfWl(plan.LevelOfCost(curves, i * 100, actual));
                 }
                 else
                 {

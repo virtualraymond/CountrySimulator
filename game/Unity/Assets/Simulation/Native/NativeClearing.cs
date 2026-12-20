@@ -45,6 +45,15 @@ namespace Ledger.Simulation
         // different columns, so detach every reference before reusing storage.
         internal sealed class Workspace
         {
+            internal (Holder Type,int Id,int Nation,double Share)[] Sellers =
+                Array.Empty<(Holder,int,int,double)>();
+            internal List<int>[][] SiteOrders;
+            internal readonly List<List<int>> ActiveSites=new List<List<int>>();
+            internal double?[] Factors;
+            internal NativePosting.Week.Producer[] Producers;
+            internal ProductionPlan Plan;
+            internal NativeAllocation.SeparationBuffers Separation;
+            internal double[] Owned, Inside, Opening;
             internal double[] Carting;
             internal (JArray Shares,double Profit,double Revenue,double Cost)[] Prepared;
             internal double[] ShareTaxes;
@@ -55,7 +64,7 @@ namespace Ledger.Simulation
 
             internal MarketState Bind(NativeWorld w,JObject markets,int states,int goods)
             {
-                Release();
+                ReleaseGrid();
                 foreach(var field in markets.Properties())
                     if(field.Value is JObject marker && marker["$ta"]!=null)
                         Arrays.Add(field.Name,w.Column(marker));
@@ -65,6 +74,12 @@ namespace Ledger.Simulation
             }
 
             internal void Release()
+            {
+                if(Producers!=null)Array.Clear(Producers,0,Producers.Length);
+                ReleaseGrid();
+            }
+
+            void ReleaseGrid()
             {
                 if(PreparedCount>0) Array.Clear(Prepared,0,PreparedCount);
                 PreparedCount=0;
@@ -81,10 +96,34 @@ namespace Ledger.Simulation
             return buffers;
         }
 
+        sealed class Metadata
+        {
+            internal readonly bool[] Store;
+            internal readonly double[] Bulk;
+            internal readonly MarketGoods Goods;
+            internal readonly Lazy<int[]> Order;
+            internal Metadata(GameTables tables)
+            {
+                Goods=new MarketGoods(tables);
+                Store=new bool[Goods.Id.Length];
+                Bulk=new double[Goods.Id.Length];
+                for(int i=0;i<Store.Length;i++)
+                {
+                    Store[i]=!Goods.NeverStored[i];
+                    var bulk=tables["goods"][i]["bulk"];
+                    if(bulk?.Type==JTokenType.Float || bulk?.Type==JTokenType.Integer)Bulk[i]=Scalar.Real(bulk);
+                }
+                Order=new Lazy<int[]>(()=>MarketOrder.ClearingOrder(tables));
+            }
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,Metadata> Catalog =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,Metadata>();
+
         sealed class Context
         {
             public readonly GameTables Tables;
             public readonly MarketGoods Goods;
+            internal readonly Lazy<int[]> Order;
             readonly string[] stateIds;
             internal string StateId(int s)=>stateIds[s]??=Scalar.Text(Tables["states"][s]["id"]);
             public readonly MarketStocks Stocks;
@@ -148,11 +187,25 @@ namespace Ledger.Simulation
                     professions=cash.Length/nations.Length;
                 }
                 Tables = NativeData.Tables(w.Data);
-                Goods = new MarketGoods(Tables);
+                var metadata=Catalog.GetValue(Tables,t=>new Metadata(t));
+                Goods=metadata.Goods;
+                Order=metadata.Order;
                 stateIds=new string[nations.Length];
                 double[] Stock(string key) => w.Column<double>(w.State["stocks"][key]);
                 Stocks = new MarketStocks(Goods, Stock("qty"), Stock("inQty"), Stock("store"));
             }
+        }
+
+        internal static MarketGoods GoodsFor(GameTables t)=>Catalog.GetValue(t,table=>new Metadata(table)).Goods;
+
+        internal static MarketStocks PostingStocks(NativeWorld w,JObject scratch,out bool[] store,out string[] ids,out double[] bulk)
+        {
+            var c=Get(w,scratch);
+            var metadata=Catalog.GetValue(c.Tables,t=>new Metadata(t));
+            store=metadata.Store;
+            ids=metadata.Goods.Id;
+            bulk=metadata.Bulk;
+            return c.Stocks;
         }
 
         static Context Get(NativeWorld w, JObject scratch)
@@ -178,7 +231,7 @@ namespace Ledger.Simulation
                 NativeConstruction.StartFront(w, reasons, scratch);
             NativeHouseholds.SetBudgets(w, reasons, scratch);
             var c = Get(w, scratch);
-            var order = MarketOrder.ClearingOrder(c.Tables);
+            var order = c.Order.Value;
             var markets = (JObject)state["markets"];
             var buffers=Buffers(w,scratch);
             var grid=buffers.Bind(w,markets,states,c.Goods.Id.Length);
@@ -232,14 +285,27 @@ namespace Ledger.Simulation
             // Site placement is fixed through clearing. Cash, credit and demand
             // are still read at the time the individual good comes to market.
             var sites = finance ? state["sites"] as JArray : null;
-            List<int>[] localSites = null;
+            List<int>[][] localSites = null;
             if (sites != null && sites.Count != 0)
             {
-                localSites = new List<int>[states];
+                var goods=c.Tables["goods"];
+                foreach(var row in buffers.ActiveSites)row.Clear();
+                buffers.ActiveSites.Clear();
+                if(buffers.SiteOrders?.Length!=goods.Count)buffers.SiteOrders=new List<int>[goods.Count][];
+                localSites=buffers.SiteOrders;
                 for (int i = 0; i < sites.Count; i++)
                 {
                     int s = Scalar.Integer(sites[i]["state"]);
-                    if ((uint)s < (uint)states) (localSites[s] ??= new List<int>()).Add(i);
+                    if ((uint)s >= (uint)states || !(sites[i]["want"] is JObject wants)) continue;
+                    foreach(var entry in wants.Properties())
+                    {
+                        int item=goods.IndexOf(entry.Name);
+                        if(item<0)continue;
+                        if(localSites[item]?.Length!=states)localSites[item]=new List<int>[states];
+                        var ids=localSites[item][s]??=new List<int>();
+                        if(ids.Count==0)buffers.ActiveSites.Add(ids);
+                        ids.Add(i);
+                    }
                 }
             }
             NativeTraders.Orders traders=null;
@@ -254,21 +320,22 @@ namespace Ledger.Simulation
                 var curve = curves[g];
                 var limits=caps?[g];
                 var orders=stores?[g];
+                var siteOrders=localSites?[g];
                 double basis=defaultBases ? Scalar.OptionalReal(c.Tables["goods"][g]["basePrice"])??1 : 0;
                 for (int s = 0; s < states; s++)
                 {
                     int i = s * c.Goods.Id.Length + g;
                     book.Reset(s, g, false);
                     production??=NativePosting.Active(w,reasons,scratch);
-                    if(production.Plan.GoodSellers[i]!=null) NativePosting.PostSells(production,book);
+                    if(production.Plan.GoodSellers[i]?.Count>0) NativePosting.PostSells(production,book);
                     NativeTraders.PostSells(traders??=NativeTraders.OrdersFor(w,scratch),book);
                     var localOrders=orders?[s];
                     if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, false);
-                    if(production.Plan.GoodBuyers[i]!=null) NativePosting.PostBuys(production,book,s,g,false);
+                    if(production.Plan.GoodBuyers[i]?.Count>0) NativePosting.PostBuys(production,book,s,g,false);
                     NativeHouseholds.Post(w,households??=NativeHouseholds.OrdersFor(w,scratch),book,s,g,false);
                     if(localOrders!=null) Stores(localOrders, c, book, curve.Cover, true);
                     NativeTraders.PostBuys(w,traders,book);
-                    if (localSites?[s] is List<int> indices)
+                    if (siteOrders?[s] is List<int> indices && indices.Count>0)
                         PostSites(w, reasons, scratch, book, grid, i, c, sites, indices);
                     if (defaultBases) grid.Base[i] = basis;
                     double cap=limits?[s]??double.PositiveInfinity;
