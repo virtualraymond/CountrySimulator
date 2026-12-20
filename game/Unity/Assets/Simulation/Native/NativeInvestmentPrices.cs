@@ -108,7 +108,7 @@ namespace Ledger.Simulation
             var buildings=(JArray)w.State["buildings"];
             bool Ok(JToken b)=>!Yes(b["closed"]) && !Yes(b["plot"]) && (int?)b["into"]==null &&
                 (string)b["type"]==type && (int)b["state"]==s;
-            var b=pref>=0 && pref<buildings.Count && Ok(buildings[pref]) ? buildings[pref] : buildings.FirstOrDefault(Ok);
+            var b=pref>=0 && pref<buildings.Count && Ok(buildings[pref]) ? buildings[pref] : LocalBuildings(w,s).FirstOrDefault(Ok);
             if(b!=null) return recipes.ForBuilding((JObject)b);
             return recipes.Find(Opening(w,recipes,Nation(w,s),type,s)) ?? recipes.ForBuilding(new JObject { ["type"]=type });
         }

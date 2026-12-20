@@ -14,7 +14,7 @@ namespace Ledger.Simulation
         readonly ProductionMethods methods;
         readonly int nation;
         readonly Array countries;
-        readonly HashSet<int> busy = new HashSet<int>();
+        readonly Dictionary<int,JObject> pendingChanges = new Dictionary<int,JObject>();
         readonly Dictionary<(string,string),JObject[]> rows = new Dictionary<(string,string),JObject[]>();
         readonly Dictionary<(string,string,string),JObject> effects = new Dictionary<(string,string,string),JObject>();
 
@@ -28,7 +28,7 @@ namespace Ledger.Simulation
             countries = world.Column(state["states"]["nation"]);
             foreach (var x in Rows(state["sites"]))
                 if (!Flag(x["done"]) && !Flag(x["abandoned"]) && x["retool"] is JObject job)
-                    busy.Add((int)job["b"]);
+                    pendingChanges[(int)job["b"]] = x;
         }
 
         static bool Has(JToken token) => token != null && token.Type != JTokenType.Null;
@@ -208,7 +208,7 @@ namespace Ledger.Simulation
                 var parts = methods.Parts(method);
                 item["plates"]=parts==null?new JArray():new JArray(Groups(parts)
                     .Where(group=>group=="technique" || Choices(type,group).Length>1).Select(group=>parts[group]));
-                if (!busy.Contains(i) && !Flag(b["bankHeld"]) && parts != null)
+                if (!pendingChanges.ContainsKey(i) && !Flag(b["bankHeld"]) && parts != null)
                     foreach (var m in Choices(type,"technique"))
                     {
                         var (target,requires) = Reach(parts,"technique",m);
@@ -407,6 +407,18 @@ namespace Ledger.Simulation
         JArray Plates(JObject b,int index)
         {
             var plates = new JArray();
+            pendingChanges.TryGetValue(index,out var change);
+            var pending = (string)change?["retool"]?["method"] is string next ? methods.Parts(next) : null;
+            // Each material is capped separately. A surplus cannot cover a missing input.
+            double required=0, delivered=0;
+            if (change?["mat"] is JObject materials)
+                foreach (var entry in materials.Properties())
+                {
+                    double qty=(double?)entry.Value??0;
+                    required+=qty;
+                    delivered+=Math.Min(qty,(double?)change["got"]?[entry.Name]??0);
+                }
+            double fraction=required>0 ? Math.Floor(delivered/required*20)/20 : 1;
             var parts = methods.Parts((string)b["method"]);
             if (parts == null) return plates;
             string type = (string)b["type"];
@@ -418,13 +430,18 @@ namespace Ledger.Simulation
                 var active = choices.FirstOrDefault(r => (string)r["id"] == (string)parts[group]) ?? choices[0];
                 double current = Value(s,Effect(parts,group,active));
                 var options = new JArray();
+                var fresh = new JArray();
+                double Rank(JObject row) => (double?)row[group=="technique"?"order":"step"]??0;
                 foreach (var row in choices)
                 {
                     var (target,requires) = Reach(parts,group,row);
-                    string why = busy.Contains(index) ? "Retooling is underway" : Flag(b["bankHeld"]) ? "Bank controlled" : Lock(target,s);
+                    string why = change!=null ? "Retooling is underway" : Flag(b["bankHeld"]) ? "Bank controlled" : Lock(target,s);
                     var info = Effect(parts,group,row);
                     var option = new JObject { ["id"]=row["id"], ["name"]=row["name"], ["method"]=target };
                     if (why != null) option["lock"] = why;
+                    option["delivery"] = (string)pending?[group]==(string)row["id"] ? fraction : (double?)null;
+                    if (string.IsNullOrEmpty(why) && !Flag(row["start"]) && Rank(row)>Rank(active))
+                        fresh.Add(row["name"]);
                     option["requires"] = requires;
                     Copy(option,info,"effects","bureaucracy");
                     option["delta"] = Value(s,info) - current;
@@ -433,7 +450,7 @@ namespace Ledger.Simulation
                 string label = group == "technique" ? "Technique" :
                     choices.Select(x => (string)x["groupName"]).FirstOrDefault(x => !string.IsNullOrEmpty(x))
                     ?? char.ToUpperInvariant(group[0]) + group.Substring(1).Replace('_',' ');
-                plates.Add(new JObject { ["group"]=group, ["label"]=label, ["id"]=active["id"], ["name"]=active["name"], ["options"]=options });
+                plates.Add(new JObject { ["group"]=group, ["label"]=label, ["id"]=active["id"], ["name"]=active["name"], ["options"]=options, ["fresh"]=fresh });
             }
             return plates;
         }

@@ -72,7 +72,7 @@ namespace Ledger.Simulation
                     active.Add((string)b["type"]);
             var by=new Dictionary<string,JObject>();
             // Forecast calculations can create temporary caches. Keep them off the live world.
-            var preview=w.Fork();
+            var preview=NativeInvestment.ReportFork(w);
             foreach(JObject c in NativeInvestment.Candidates(preview,new JArray(),new JObject(),n,n))
             {
                 string hold=(string)NativeInvestment.PrivateQuote(preview,n,c)["why"],type=(string)c["type"];

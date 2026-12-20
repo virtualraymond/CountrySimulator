@@ -18,7 +18,12 @@ namespace Ledger.Simulation
         public void Read(NativeWorld w, int n, string panel, JObject view)
         {
             bool outliner = string.IsNullOrEmpty(panel);
-            string route = outliner ? "oligs" : panel.StartsWith("ui/", StringComparison.Ordinal) ? panel.Substring(3) : panel;
+            string route = outliner ? "oligs" : panel;
+            if (route.StartsWith("ui/", StringComparison.Ordinal))
+            {
+                int end = route.IndexOf('|');
+                route = end < 0 ? route.Substring(3) : route.Substring(3, end - 3);
+            }
             if (route != "oligs" && route != "interests" && route != "radicals") return;
             if (route == "radicals")
             {

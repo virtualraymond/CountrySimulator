@@ -122,7 +122,7 @@ namespace Ledger.Simulation
         {
             if (panel!="construction") return;
             // Rail eligibility can initialize older rail columns. Keep all such writes private to inspection.
-            var snapshot=w.Fork();
+            var snapshot=NativeInvestment.ReportFork(w);
             var q=QueueView(snapshot,n);
             var states=new JArray();
             var rows=w.Data["buildings"]["rows"].OfType<JObject>().Where(b=>(string)b["id"]!="trade_centre" &&
