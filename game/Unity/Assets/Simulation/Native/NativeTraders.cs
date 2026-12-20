@@ -26,7 +26,19 @@ namespace Ledger.Simulation
             'goldmine':['dep','gold'],'silvermine':['dep','silver'],'sulfurpit':['dep','sulphur'],
             'derrick':['dep','oil'],'coppermine':['dep','copper']}");
 
-        static (byte[] makers, double[] shelf, double[] own, double[] gap, double[] spare, double[] idle) ComputeInventory(NativeWorld w)
+        internal sealed class InventoryScratch
+        {
+            internal double[] Shelf,Own,Idle,Gap,Spare;
+            internal byte[] Makers;
+            internal double[] Take(ref double[] buffer,int size,bool reset=true)
+            {
+                if(buffer==null || buffer.Length!=size)buffer=new double[size];
+                else if(reset)Array.Clear(buffer,0,size);
+                return buffer;
+            }
+        }
+
+        static (byte[] makers, double[] shelf, double[] own, double[] gap, double[] spare, double[] idle) ComputeInventory(NativeWorld w,InventoryScratch work=null)
         {
             var t = Tables(w);
             var c = Simulation.Inventory.Catalogs.GetValue(t, x => new Catalog(x, Limits));
@@ -35,19 +47,29 @@ namespace Ledger.Simulation
             var nations = NativeWorld.Integers(w.Column(state["states"]["nation"]));
             var fertility = Values(w, state["states"]["fertility"]) ?? c.Fertility;
             var tech = state["nations"]["tech"] is JObject marker ? w.Column<byte>(marker) : Array.Empty<byte>();
-            var principles = new JArray();
-            if (state["diplo"]?["union"] is JObject unions)
-                foreach (var leader in w.Column(unions))
+            work??=new InventoryScratch();
+            var principles=Array.Empty<JObject>();
+            if(state["diplo"]?["union"] is JObject unions)
+            {
+                var leaders=w.Column(unions);
+                principles=new JObject[leaders.Length];
+                var byLeader=new System.Collections.Generic.Dictionary<int,JObject>();
+                if(state["diplo"]["blocs"] is JArray blocs)foreach(var bloc in blocs)
                 {
-                    int id = Convert.ToInt32(leader);
-                    var bloc = id < 0 ? null : state["diplo"]["blocs"].FirstOrDefault(b => Scalar.Integer(b["leader"]) == id);
-                    principles.Add(bloc?["principles"]);
+                    int leader=Scalar.Integer(bloc["leader"]);
+                    if(!byLeader.ContainsKey(leader))byLeader.Add(leader,bloc["principles"] as JObject);
                 }
-            var makers = c.MakerStates(nations, tech, principles).Select(x => x ? (byte)1 : (byte)0).ToArray();
+                for(int i=0;i<leaders.Length;i++)
+                {
+                    int id=NativeWorld.IntegerAt(leaders,i);
+                    if(id>=0)byLeader.TryGetValue(id,out principles[i]);
+                }
+            }
+            var makers=work.Makers=c.MakerStates(nations,tech,principles,work.Makers);
             var mods = Values(w, state["mods"]["output"]);
-            var shelf = new double[cells];
-            var own = new double[cells];
-            var idle = new double[cells];
+            var shelf = work.Take(ref work.Shelf,cells);
+            var own = work.Take(ref work.Own,cells);
+            var idle = work.Take(ref work.Idle,cells);
             foreach (JObject b in state["buildings"])
             {
                 int s = BuildingMetrics.StateOf(b);
@@ -93,8 +115,8 @@ namespace Ledger.Simulation
             var flow = Values(w, markets["flowAvg"]);
             var exports = Values(w, markets["exportAvg"]);
             var wait = Values(w, markets["seedWaitAvg"]);
-            var gap = new double[cells];
-            var spare = new double[cells];
+            var gap = work.Take(ref work.Gap,cells,false);
+            var spare = work.Take(ref work.Spare,cells,false);
             for (int i = 0; i < cells; i++)
             {
                 gap[i] = flow[i] - (wait?[i] ?? 0) - own[i];
@@ -113,7 +135,10 @@ namespace Ledger.Simulation
 
         public static JObject Inventory(NativeWorld w, bool includeIdle = false)
         {
-            var (makers, shelf, own, gap, spare, idle) = ComputeInventory(w);
+            // Only the scheduled freight pass retains its inventory through booking.
+            // Forecasts, network opening offers and UI inspections get private buffers.
+            var workspace=includeIdle && w.RouteBuffers!=null ? w.RouteBuffers.Inventory??=new InventoryScratch() : null;
+            var (makers, shelf, own, gap, spare, idle) = ComputeInventory(w,workspace);
             var result = new JObject { ["makers"] = w.AddColumn(makers), ["shelf"] = w.AddColumn(shelf),
                 ["own"] = w.AddColumn(own), ["gap"] = w.AddColumn(gap), ["spare"] = w.AddColumn(spare) };
             if (includeIdle) result["idle"] = w.AddColumn(idle);

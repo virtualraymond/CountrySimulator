@@ -33,11 +33,11 @@ namespace Ledger.Simulation
             public string Principle;
             public int Minimum;
 
-            public bool Open(int nation, int techCount, byte[] tech, JArray principles)
+            public bool Open(int nation, int techCount, byte[] tech, JObject[] principles)
             {
                 if (Principle != null)
                 {
-                    var bloc = nation >= 0 && nation < principles.Count ? principles[nation] as JObject : null;
+                    var bloc = nation >= 0 && nation < principles.Length ? principles[nation] : null;
                     if (((int?)bloc?[Principle] ?? 0) < Minimum) return false;
                 }
                 foreach (int id in Needs)
@@ -53,12 +53,13 @@ namespace Ledger.Simulation
         {
             internal readonly Recipes Recipes;
             internal readonly double[] Cover, Fertility;
-            readonly int techCount;
+            readonly int techCount,nationCount;
             readonly List<Maker> makers = new List<Maker>();
 
             internal Catalog(GameTables t, JObject limits)
             {
                 Recipes = new Recipes(t);
+                nationCount=t.Has("nations")?t["nations"].Count:0;
                 Cover = t.Rows("goods").Select(g => PriceCurve.ForGood((string)g["id"], (string)g["spoil"],
                     (double?)g["spoilWeek"] ?? 0, (double?)g["cover"] ?? 0).Cover).ToArray();
                 Fertility = t.Rows("states").Select(s => (double?)s["farmYield"] ?? (double?)s["fertility"] ?? 1).ToArray();
@@ -87,19 +88,26 @@ namespace Ledger.Simulation
                 }
             }
 
-            internal bool[] MakerStates(int[] nations, byte[] tech, JArray principles)
+            internal byte[] MakerStates(int[] nations, byte[] tech, JObject[] principles,byte[] result=null)
             {
-                var result = new bool[nations.Length * Cover.Length];
-                var open = new Dictionary<int, bool>();
+                int size=nations.Length*Cover.Length;
+                if(result==null || result.Length!=size)result=new byte[size];
+                else Array.Clear(result,0,size);
+                var open=new sbyte[nationCount];
                 foreach (var maker in makers)
                 {
-                    open.Clear();
+                    Array.Clear(open,0,open.Length);
                     foreach (int s in maker.States)
                     {
                         int nation = nations[s];
-                        if (!open.TryGetValue(nation, out bool available))
-                            open[nation] = available = maker.Open(nation, techCount, tech, principles);
-                        if (available) foreach (int g in maker.Goods) result[s * Cover.Length + g] = true;
+                        bool available;
+                        if((uint)nation>=(uint)open.Length) available=maker.Open(nation,techCount,tech,principles);
+                        else
+                        {
+                            if(open[nation]==0)open[nation]=maker.Open(nation,techCount,tech,principles)?(sbyte)1:(sbyte)-1;
+                            available=open[nation]>0;
+                        }
+                        if (available) foreach (int g in maker.Goods) result[s * Cover.Length + g] = 1;
                     }
                 }
                 return result;
@@ -121,7 +129,7 @@ namespace Ledger.Simulation
                 nations[s] = input.ReadInt16();
                 if (hasYield) fertility[s] = input.ReadDouble();
             }
-            var makers = catalog.MakerStates(nations, Convert.FromBase64String((string)packet["tech"]), (JArray)packet["principles"]);
+            var makers = catalog.MakerStates(nations, Convert.FromBase64String((string)packet["tech"]), packet["principles"]?.Select(p=>p as JObject).ToArray()??Array.Empty<JObject>());
             var flow = new double[cells];
             var exports = new double[cells];
             var seedWait = new double[cells];
@@ -166,7 +174,7 @@ namespace Ledger.Simulation
                 double gap = flow[i] - seedWait[i] - own[i];
                 double excess = Math.Max(0, shelf[i] - catalog.Cover[i % goods] * flow[i]) / RouteHorizon;
                 double spare = excess + Math.Max(0, own[i] - Math.Max(0, flow[i] - exports[i])) + idle[i];
-                int flags = (makers[i] ? 1 : 0) | (shelf[i] != 0 ? 2 : 0) | (own[i] != 0 ? 4 : 0) |
+                int flags = (makers[i] != 0 ? 1 : 0) | (shelf[i] != 0 ? 2 : 0) | (own[i] != 0 ? 4 : 0) |
                     (spare != 0 ? 8 : 0) | (gap != 0 ? 16 : 0) | (includeIdle && idle[i] != 0 ? 32 : 0);
                 writer.Write((byte)flags);
                 if ((flags & 2) != 0) writer.Write(shelf[i]);

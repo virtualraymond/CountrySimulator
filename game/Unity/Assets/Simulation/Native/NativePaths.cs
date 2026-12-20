@@ -39,6 +39,7 @@ namespace Ledger.Simulation
         internal sealed class RouteStorage
         {
             internal NativeFreight.Planner.Cells Freight;
+            internal NativeTraders.InventoryScratch Inventory;
             internal readonly Dictionary<(int,int,int,int),TradeRow> ByKey=new();
             internal readonly List<(TradeRow Route,int WasKept)> Changes=new();
             readonly Dictionary<int,Row[]> blocks=new Dictionary<int,Row[]>();
