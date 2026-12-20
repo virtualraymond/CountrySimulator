@@ -8,7 +8,7 @@ import { labourParams, startWage, LAW_DEFAULTS, AVAIL_WEEKS, stapleGood, P10, wl
 import { startStaff, scratchOf, workers, profOf } from './market.js';
 import { initPlots } from './plots.js';
 import { recipeOf } from '../production.js';
-import { setBudgets, planServants, mixStep, capitalOf } from '../households.js';
+import { setBudgets, planServants, mixStep, marketSupply, capitalOf } from '../households.js';
 import { listServices } from '../state.js';
 import { privateFrac } from '../finance/shares.js';
 import { split } from '../finance/dividends.js';
@@ -189,7 +189,9 @@ export function initPeople(world, tables) {
   }
   // mix and avail: targets at start prices; avail where start stock > 0 (first goods are always available)
   for (let i = 0; i < nS * nG; i++) H.avail[i] = world.stocks.qty[i] > 0 ? AVAIL_WEEKS : 0;
-  for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s, true);
+  // mixStep changes only the household mix, never the national sell orders.
+  const orders = LP.needs.packages ? marketSupply(world) : null;
+  for (let s = 0; s < nS; s++) mixStep(world, tables, LP, s, true, orders);
 
   // one planning pass (s.9; P10 s.5.8): start staff = need at run 1 filled by own then donor workers (startBuildings
   // wage / emp / hireRate override), start income = wages of the employed (Cottagers: the plot, owners: their dividends

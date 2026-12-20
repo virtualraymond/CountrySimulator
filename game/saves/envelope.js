@@ -43,7 +43,13 @@ function idsOf(tables) {
 }
 
 /** Snapshot of a running sim. Copies everything, so the sim can keep running afterwards. */
-export function makeEnvelope(sim, { gameVersion = '0.0.0', nation = null } = {}) {
+export function makeEnvelope(sim, options) {
+  return encodeSnapshot(saveSnapshot(sim, options));
+}
+
+// The two live references (inbox and state) must be copied immediately by
+// structuredClone or encodeSnapshot. Do not keep this across a workday.
+export function saveSnapshot(sim, { gameVersion = '0.0.0', nation = null } = {}) {
   const { world } = sim;
   if (world.shapeVersion !== STATE_SHAPE_VERSION) {
     throw new SaveError(`world shape ${world.shapeVersion} does not match STATE_SHAPE_VERSION ${STATE_SHAPE_VERSION}`, 'bad-shape');
@@ -63,8 +69,16 @@ export function makeEnvelope(sim, { gameVersion = '0.0.0', nation = null } = {})
     ids: idsOf(sim.tables),
     needSlots: needSlots(sim.tables),
     ...(sim.openingCount == null ? {} : { openingCount: sim.openingCount }),
-    inbox: encodeValue(sim.inbox, 'inbox'),
-    state: encodeValue(world, 'state'),
+    inbox: sim.inbox,
+    state: world,
+  };
+}
+
+export function encodeSnapshot(snapshot) {
+  return {
+    ...snapshot,
+    inbox: encodeValue(snapshot.inbox, 'inbox'),
+    state: encodeValue(snapshot.state, 'state'),
   };
 }
 

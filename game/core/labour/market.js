@@ -452,7 +452,7 @@ function wagePressure(H, LP, bd, lines) {
 
 // Most employers never consult the household baskets this week. A wage
 // change still records pressure at the old pay, before the first change.
-function operatingSignals(world, bd) {
+export function operatingSignals(world, bd) {
   const m = bd.revE > 0 ? (bd.revE - bd.costE) / bd.revE : -1;
   const Rs = P10.RES_WEEKS * Math.max(0, bd.costE ?? 0);
   const res = Rs > 0 ? bd.cash / Rs : 0;

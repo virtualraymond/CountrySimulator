@@ -140,7 +140,7 @@ export function makeable(world, tables) {
  */
 export function statePrices(world, tables, LP, s) {
   const N = LP.needs, H = world.households, nG = world.dims.nGoods, X = lookups(tables, LP), nK = X.nK;
-  const svc = listServices(tables);
+  const svc = world.markets.base ? null : listServices(tables);
   const share = new Float64Array(N.nSlots), Pn = new Float64Array(N.nN), Pb = new Float64Array(N.nN), can = makeable(world, tables);
   // households plan on expected prices (18 Dec 2026: every decision reads pe)
   const mpe = world.markets.pe ?? world.markets.price, spe = world.services.pe ?? world.services.price;
@@ -406,11 +406,13 @@ export function setBudgets(ctx, opts = {}) {
     // makes (production.plotSell), the families buy every need on the market; their income is the sales plus subsistence income
     let made = 0, Wco = 0, P = 0;
     const pStaple = gStaple >= 0 ? (world.markets.pe ?? world.markets.price)[s * nG + gStaple] : 0;
-    const share = plotShares(world, tables, LP, s, lab.coOwn[s]);
+    // Only the opening estimate splits unsold output. Later weeks already
+    // have each group's realized plot income in incomeAcc.
+    const share = opts.start ? plotShares(world, tables, LP, s, lab.coOwn[s]) : null;
     if (LP.co >= 0) {
       Wco = workers(world, LP, s, LP.co);
       const pb = plots[s] >= 0 ? world.buildings[plots[s]] : null;
-      if (pb) { made = plotMade(world, tables, pb); P = pb.capacity; }
+      if (pb) { if (opts.start) made = plotMade(world, tables, pb); P = pb.capacity; }
     }
     sc.plotPrice[s] = pStaple;
     // DEPEASANTING s.5: dues are a share of the plot's grain sales, paid to the Gentry (production.settlePlot); the families
@@ -582,6 +584,8 @@ export function setBudgets(ctx, opts = {}) {
 export function postBuys(ctx, book, s, g) {
   const { world, tables } = ctx;
   const LP = labourParams(tables), nP = LP.nP, nG = world.dims.nGoods, sc = hh(ctx);
+  // Goods absent from every need never receive an order in setBudgets.
+  if (!lookups(tables, LP).uses[g].length) return;
   const price = world.markets.pe[s * nG + g];
   if (!(price > 0)) return;
   for (let p = 0; p < nP; p++) {

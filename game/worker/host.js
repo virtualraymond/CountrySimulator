@@ -25,12 +25,13 @@ import { PROTOCOL_VERSION, IN, OUT, DETAIL_QUEUE_MAX } from './protocol.js';
 import { loadTables } from '../data/load.js';
 import { offerPacket, splitOffers } from '../core/trade/traders.js';
 import { createSim, runInterimDay, runWeek, runWeekDays, COMMAND_HANDLERS } from '../core/tick.js';
+import { restoreRng } from '../core/rng.js';
 import { ordersTally } from './orders.js';
 import { createLedger } from '../core/ledger.js';
 import { PHASE2_CHECKS } from '../core/trade/checks.js';
 import { PHASE3_CHECKS } from '../core/finance/checks.js';
 import { listServices } from '../core/state.js';
-import { openEnvelope, makeEnvelope } from '../saves/envelope.js';
+import { openEnvelope, makeEnvelope, saveSnapshot, encodeSnapshot } from '../saves/envelope.js';
 import { buildSnapshot, staticOf, monthOf, createListWatch } from './snapshot.js';
 import { pageReasons } from './page-reasons.js';
 import { createHistory } from './history.js';
@@ -74,6 +75,7 @@ export function createHost({
   warmWeeks = 0,
   warmGames = 1,
   offerWorker = null, offerThreads = 1,
+  saveWorker = null, writeAuto = null,
   logSend = null,         // play log sender (tests); default: POST to /log on the page's server (worker/playlog.js)
 } = {}) {
   let warmed = false;     // the warm-up runs once per host (the compiled code stays for later games)
@@ -94,7 +96,7 @@ export function createHost({
   let drainTimer = null;
   let lastInit = null;    // the INIT message (LOAD re-uses its sources)
   let autoOn = false;     // rolling autosave (INIT autosave !== false and IndexedDB present; off for tutorials)
-  let autoFn = null, autoChain = Promise.resolve();
+  let autoFn = writeAuto, autoChain = Promise.resolve();
   let allReasons = false; // INIT reasons: 'all' (debug page): the snapshot carries every reason record, not only the page's (page-reasons.js)
   let plog = null;        // play log (INIT log: true; docs/ledger/LOGS.md), null when off
   const logTry = (fn) => { if (plog) try { fn(plog); } catch (e) { console.warn('play log:', e?.message ?? e); } };
@@ -177,7 +179,11 @@ export function createHost({
   function opening() {
     if (work.open) return work.open;
     const { tables, tablesHash } = sim;
-    const base = anchor ? openEnvelope(anchor, { tables, tablesHash }).sim
+    // A local checkpoint is already in live format. Clone before replay so
+    // repeated pauses can always return to the same opening.
+    const base = anchor?.snapshot
+      ? { tables, tablesHash, world: structuredClone(anchor.snapshot.state), rng: restoreRng(anchor.snapshot.rng) }
+      : anchor ? openEnvelope(anchor.envelope, { tables, tablesHash }).sim
       : createSim({ tables, tablesHash, seed: lastInit.seed ?? '1', startYear: lastInit.startYear,
         network: lastInit.network === true });
     for (const row of journal) {
@@ -274,7 +280,7 @@ export function createHost({
     const opts = { gameVersion: GAME_VERSION, nation: sim.tables.nations.rows[me]?.id ?? null };
     if (!work) {
       const env = makeEnvelope(sim, opts);
-      anchor = env;
+      anchor = { envelope: env };
       journal = [];
       return env;
     }
@@ -283,17 +289,47 @@ export function createHost({
     return makeEnvelope({ ...base, inbox: [...base.inbox, ...work.late] }, opts);
   }
 
-  /** Rolling autosave (async write; never stops the game: a failed write is only logged). */
+  let packer = null;
+  function backgroundSave(snapshot, map) {
+    return new Promise((resolve, reject) => {
+      packer ??= saveWorker();
+      packer.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve();
+      packer.onerror = e => {
+        e.preventDefault?.();
+        reject(new Error(e.message || 'save worker failed'));
+      };
+      packer.onmessageerror = () => reject(new Error('save worker reply unreadable'));
+      packer.postMessage({ snapshot, map });
+    });
+  }
+
   function autoSave() {
-    let env;
-    try { env = envelopeNow(); } catch (e) { console.warn('autosave:', e.message); return; }
-    // night 3: writes run one after another. When weeks ran fast, several autosaves listed the slots before any write
-    // finished, all picked the same oldest slot and overwrote each other (a 60-week run kept only its week-13 save).
     const map = mapOf(lastInit?.sources);
-    autoChain = autoChain
-      .then(() => (autoFn ? autoFn : autosaver().then((f) => (autoFn = f))))
-      .then((f) => f && f(env, map))
-      .catch((e) => console.warn('autosave:', e.message));
+    let snapshot, env;
+    try {
+      if (saveWorker) {
+        // Capture the exact week now, even when an earlier write is pending.
+        // The same immutable copy bounds paused replay while the helper saves.
+        snapshot = structuredClone(saveSnapshot(sim, {
+          gameVersion: GAME_VERSION, nation: sim.tables.nations.rows[me]?.id ?? null,
+        }));
+        anchor = { snapshot };
+        journal = [];
+      } else env = envelopeNow();
+    } catch (e) { console.warn('autosave:', e.message); return; }
+    // Slot selection and writes are serialized across games and fallbacks.
+    autoChain = autoChain.then(async () => {
+      if (snapshot && saveWorker) {
+        try { await backgroundSave(snapshot, map); return; }
+        catch (e) {
+          console.warn('autosave helper unavailable, retrying locally:', e.message);
+          packer?.terminate();
+          packer = saveWorker = null;
+        }
+      }
+      autoFn ??= await autosaver();
+      if (autoFn) await autoFn(env ?? encodeSnapshot(snapshot), map);
+    }).catch(e => console.warn('autosave:', e.message));
   }
 
   // Helpers receive only last week's public offers. They cannot mutate the
@@ -394,12 +430,12 @@ export function createHost({
     stop();
     work?.days.return();
     work = null;
-    anchor = msg.envelope ?? null;
+    anchor = msg.envelope ? { envelope: msg.envelope } : null;
     journal = [];
     queue.length = 0;
     const { seed = '1', startYear, sources, checks = true, nation = null, envelope = null, autosave: auto = true } = msg;
     lastInit = { ...msg, envelope: null };
-    autoOn = auto !== false && !!globalThis.indexedDB;
+    autoOn = auto !== false && !!(writeAuto || globalThis.indexedDB);
     allReasons = msg.reasons === 'all';
     if (!Array.isArray(sources) || sources.length === 0) throw new Error('init: sources missing');
     const { tables, hash } = await loadTables(sources.map((s) => new URL(s)));

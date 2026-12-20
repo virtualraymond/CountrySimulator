@@ -1211,6 +1211,25 @@ function reviewOffers(ctx, graph, keepRoute, chunks, byKey, spare) {
   }
 }
 
+// The search normally stops after a few quotes. Heapify the affordable
+// sources once, then extract only that prefix. Equal bounds follow the
+// old stable order: ascending states followed by ascending regions.
+function offerHeap(size) {
+  const ids = new Int32Array(size), bound = new Float64Array(size);
+  const before = (a, b) => bound[a] < bound[b] || (bound[a] === bound[b] && a < b);
+  function sink(i, end) {
+    const id = ids[i];
+    for (let child = i * 2 + 1; child < end; child = i * 2 + 1) {
+      if (child + 1 < end && before(ids[child + 1], ids[child])) child++;
+      if (!before(ids[child], id)) break;
+      ids[i] = ids[child];
+      i = child;
+    }
+    ids[i] = id;
+  }
+  return { ids, bound, sink };
+}
+
 function searchRoutes(ctx) {
   const { world, tables } = ctx;
   const { nStates: nS, nGoods: nG } = world.dims;
@@ -1327,8 +1346,15 @@ function searchRoutes(ctx) {
   const fx = Array.from({ length: world.dims.nNations }, (_, d) =>
     Float64Array.from(natOf, n => fxRate(world, n, d)));
   const asks = new Float64Array(nS), exportDuty = new Float64Array(subsidyN.length);
+  const heap = offerHeap(nS + nR), regionPorts = new Array(nR);
+  // Each path class is fixed throughout this search. Read its reachable
+  // sources in destination order instead of striding a world-sized matrix
+  // once per good. Costs and their lower bounds stay in double precision.
+  const columns = [];
   const portsNow = legs.ports(world, tables);
-  const plainFreight = !world.diplo?.blocs?.length && !portsNow.free;
+  // Every state import here is run by the destination's traders. A bloc
+  // elsewhere cannot change their freight discount (see routeCosts).
+  const plainByNation = Array.from(subsidyN, (_, n) => !portsNow.free && !principleFx(world, n, 'tradeAdv'));
   // Rejected offers never become route records. Retain the winning paths
   // and costs, then build each route when it enters the book.
   const units = { plan: [], road: [], start: [] }, quote = costsOut();
@@ -1344,6 +1370,7 @@ function searchRoutes(ctx) {
       if (cls[g] === BULK_CLS.LOCAL) continue;   // ships sail themselves (SELF): no freight, but they trade
       const paths = (pathsByCls[legs.pathClass(cls[g])] ??= cheapestPaths(world, tables, cls[g], TRADE.MAX_LEGS));
       const floor = paths.floor;
+      const byDestination = columns[legs.pathClass(cls[g])] ??= [];
       const pathOf = (a, b) => (a === b ? { legs: [], dir: [], modes: [] } : tracePath(paths, tables, nS, a, b));
       for (let n = 0; n < subsidyN.length; n++) subsidyN[n] = tariffs.subsidyRate(world, tables, n, g);
       for (let n = 0; n < impSubN.length; n++) impSubN[n] = tariffs.importSubventionRate(world, tables, n, g);
@@ -1356,36 +1383,48 @@ function searchRoutes(ctx) {
       // Imports into each destination state.
       for (let d = dLo; d < nS; d += dStep) {
         const dN = natOf[d], pd = asks[d], pdN = parOf(dN), rates = fx[dN];
+        const plainFreight = plainByNation[dN];
         // A new route needs the landed cost (with the 3% minimum margin) under the destination price; a live route
         // (flow > 0) stays a candidate while it still pays its costs, so a route at its equilibrium (margin about 0)
         // is not dropped for a month and re-found (the gap would reopen by a sawtooth).
         const live = (route) => { const i = byKey.get(route.key); return i !== undefined && trade.routes[i].flow > 0; };
         const worth = (route, c) => c.landed < pd || (live(route) && c.costUnit < pd);
-        const entries = [];
-        for (let s = 0; s < nS; s++) {
-          if (s === d) continue;
+        let column = byDestination[d];
+        if (!column) {
+          const sources = new Int32Array(nS), floors = new Float64Array(nS);
+          let count = 0;
+          for (let s = 0; s < nS; s++) if (s !== d && paths.cost[s * nS + d] < Infinity) {
+            sources[count] = s;
+            floors[count++] = floor[s * nS + d];
+          }
+          column = byDestination[d] = { sources, floors, count };
+        }
+        let length = 0;
+        for (let j = 0; j < column.count; j++) {
+          const s = column.sources[j];
           const sN = natOf[s], x = asks[s] * rates[s];
           const cut = sN === dN ? 0 : impSubN[dN];   // an import subvention can take landed under the source price
           if (x * (1 - cut) >= pd) continue; // landed > src price
-          if (!(paths.cost[s * nS + d] < Infinity)) continue;
-          const lbc = (x * (1 - (sN === dN ? 0 : subsidyN[sN])) + bg * floor[s * nS + d]) * (1 - cut);
+          const shipping = bg * column.floors[j];
+          const lbc = (x * (1 - (sN === dN ? 0 : subsidyN[sN])) + shipping) * (1 - cut);
           if (lbc * (1 - LB_EPS) >= pd) continue;
-          const lb = lbc + TRADE.MIN_MARGIN * x;
           // A foreign shipment pays fees and duties even before freight.
           // Charge those on the goods alone and discount all freight by the
           // import subvention (only pre-border freight actually qualifies).
-          // Retain the original lower bound for ordering and its tie rules.
+          // The same conservative minimum also orders the heap. Final
+          // ties still use actual landed cost and source, via insertTop.
           let minCost = lbc;
           if (plainFreight) {
             if (sN !== dN) {
               const duty = Math.max(0, tariffOf(world, tables, dN, sN, g));
               minCost = x * ((1 + duty - cut) / (1 - FX_FEE) + exportDuty[sN] - subsidyN[sN])
-                + bg * floor[s * nS + d] * (1 - cut);
+                + shipping * (1 - cut);
             }
             if (lbCut(minCost) >= pd) continue;
             if (lbCut(minCost + TRADE.MIN_MARGIN * x) >= pd && !flowing.has((d * nG + g) * nS + s)) continue;
           }
-          entries.push({ lb, s, r: -1, min: minCost + TRADE.MIN_MARGIN * x });
+          heap.ids[length++] = s;
+          heap.bound[s] = minCost + TRADE.MIN_MARGIN * x;
         }
         for (let r = 0; r < nR; r++) {
           const ask = overseas.askPrice(world, r, g);
@@ -1401,40 +1440,57 @@ function searchRoutes(ctx) {
           });
           if (!pl.length || min * (1 - LB_EPS) >= pd) continue;   // the cheapest port cannot pay its costs: no candidate
           pl.sort(byLb);
-          entries.push({ lb: pl[0].lb, s: -1, r, pl });
+          regionPorts[r] = pl;
+          heap.ids[length++] = nS + r;
+          heap.bound[nS + r] = pl[0].lb;
         }
-        entries.sort(byLb);
+        for (let i = (length >> 1) - 1; i >= 0; i--) heap.sink(i, length);
         const top = [], N = Math.max(0, importGap(world.markets, ownOut, d * nG + g));
-        for (const e of entries) {
+        while (length) {
+          const source = heap.ids[0];
           // stop once the kept set is final: its last member (the KEEP-th, or the one whose spare covers N if later) is
           // cheaper than any candidate left
           const m = coveredAt(top, N), q = Math.max(m, TRADE.KEEP - 1);
-          if (m >= 0 && q < top.length && lbCut(e.lb) > top[q].c.landed) break;
-          if (e.r < 0) {
+          if (m >= 0 && q < top.length && lbCut(heap.bound[source]) > top[q].c.landed) break;
+          heap.ids[0] = heap.ids[--length];
+          heap.sink(0, length);
+          if (source < nS) {
             // Beyond KEEP only sources with spare can be kept or contribute
             // to coverage. Strict comparison retains all price ties.
-            const spare = spareOf(e.s, g);
-            if (plainFreight && !spare && top.length >= TRADE.KEEP && lbCut(e.min) > top[TRADE.KEEP - 1].c.landed) continue;
-            const path = pathOf(e.s, d);
+            const spare = spareOf(source, g);
+            if (plainFreight && !spare && top.length >= TRADE.KEEP && lbCut(heap.bound[source]) > top[TRADE.KEEP - 1].c.landed) {
+              // All later quotes miss KEEP too. Only stocked sources and
+              // overseas regions can still help cover a shortfall.
+              let count = 0;
+              for (let i = 0; i < length; i++) {
+                const id = heap.ids[i];
+                if (id >= nS || spareOf(id, g)) heap.ids[count++] = id;
+              }
+              length = count;
+              for (let i = (length >> 1) - 1; i >= 0; i--) heap.sink(i, length);
+              continue;
+            }
+            const path = pathOf(source, d);
             if (!path) continue;
-            probe.src = e.s; probe.dst = d; probe.nation = dN; probe.good = g;
+            probe.src = source; probe.dst = d; probe.nation = dN; probe.good = g;
             probe.legs = path.legs; probe.dir = path.dir; probe.modes = path.modes;
             if (blockOf(ctx, probe) != null) continue;
             const u = stepUnitsNow(tables, graph, portsNow, probe, units);
             routeCosts(ctx, probe, graph, u, quote);
-            if (quote.landed < pd || (quote.costUnit < pd && flowing.has((d * nG + g) * nS + e.s))) {
+            if (quote.landed < pd || (quote.costUnit < pd && flowing.has((d * nG + g) * nS + source))) {
               insertTop(top, { route: { ...probe }, c: { ...quote }, spare });
             }
             continue;
           }
           // region r: the cheapest port (first in state order on a tie), then its block and worth tests
           let best = null, bestJ = -1;
-          for (const { lb, j } of e.pl) {
+          const region = source - nS;
+          for (const { lb, j } of regionPorts[region]) {
             if (best && lbCut(lb) > best.c.landed) break;
-            const { p, sea } = ports[e.r][j];
+            const { p, sea } = ports[region][j];
             const path = pathOf(p, d);
             if (!path) continue;
-            const route = makeRoute(tables, dN, g, regionEnd(e.r), d, path, sea);
+            const route = makeRoute(tables, dN, g, regionEnd(region), d, path, sea);
             const c = routeCosts(ctx, route, graph);
             if (!best || c.landed < best.c.landed || (c.landed === best.c.landed && j < bestJ)) { best = { route, c }; bestJ = j; }
           }

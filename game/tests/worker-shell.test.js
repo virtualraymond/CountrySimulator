@@ -142,6 +142,66 @@ test('save each partial month-end day and resume with late orders exactly once',
   assert.equal(out.at(-1).type, OUT.ERROR);
 });
 
+test('an unavailable save worker retries the same checkpoint locally and leaves autosave on', async () => {
+  const writes = [];
+  let attempts = 0;
+  const host = createHost({ post() {}, saveWorker() { attempts++; throw new Error('unavailable'); },
+    writeAuto: env => writes.push(env.week) });
+  await host.handle({ type: IN.INIT, sources: SOURCES });
+  for (let i = 0; i < 2; i++) {
+    await host.handle({ type: IN.STEP, weeks: 13 });
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(attempts, 1);
+  assert.deepEqual(writes, [13, 26]);
+});
+
+test('background autosave preserves capture order, fallback and midweek replay', async () => {
+  const { encodeSnapshot, makeEnvelope } = await import('../saves/envelope.js');
+  const out = [], writes = [];
+  let pending;
+  const worker = { postMessage(data) { pending = structuredClone(data); }, terminate() {} };
+  const host = createHost({ post: msg => out.push(msg), saveWorker: () => worker,
+    writeAuto: (env, map) => writes.push({ env, map }) });
+  const init = { type: IN.INIT, sources: SOURCES, seed: '7' };
+  await host.handle(init);
+  const step = weeks => host.handle({ type: IN.STEP, weeks });
+  await step(13);
+  const { snapshot, map } = pending;
+  const expected = makeEnvelope(host.sim, { gameVersion: snapshot.gameVersion, nation: snapshot.nation });
+  await step(1);
+  assert.deepEqual(encodeSnapshot(snapshot), expected);
+  assert.equal(map, 'map');
+  // Pause while the write is still running.
+  await host.handle({ type: IN.DAY });
+  await host.handle({ type: IN.COMMAND, cmd: { kind: 'late' } });
+  await host.handle({ type: IN.SAVE });
+  const envelope = out.at(-1).envelope;
+  const resumed = makeHost();
+  await resumed.host.handle({ ...init, envelope });
+  await resumed.host.handle({ type: IN.STEP, weeks: 1 });
+  await step(1);
+  assert.equal(hashWorld(resumed.host.sim.world), hashWorld(host.sim.world));
+  assert.deepEqual(resumed.host.sim.inbox, host.sim.inbox);
+  assert.equal(host.sim.inbox.at(-1).kind, 'late');
+  await step(11);
+  await step(13);
+  assert.equal(pending.snapshot.week, 13);
+  assert.equal(writes.length, 0);
+  await host.handle(init);
+  worker.onmessage({ data: { ok: true } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(pending.snapshot.week, 26);
+  worker.onerror({ message: 'unavailable' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(writes.map(w => w.env.week), [26, 39]);
+  assert.equal(writes[0].map, map);
+  assert.deepEqual(writes[0].env, encodeSnapshot(pending.snapshot));
+  await host.handle({ type: IN.DAY });
+  await host.handle({ type: IN.SAVE });
+  assert.equal(out.at(-1).envelope.week, 0);
+});
+
 test('daily speed III yields seven times per week, pauses and resumes midweek', async () => {
   let next, delay, time = 0;
   const host = createHost({ post() {}, now: () => time, schedule(fn, ms) { next = fn; delay = ms; return 1; },

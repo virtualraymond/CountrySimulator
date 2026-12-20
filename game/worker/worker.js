@@ -1,5 +1,5 @@
 // Dedicated module Web Worker entry: runs the simulation core off the main thread.
-// Started by worker/client.js as new Worker(url, { type: 'module' }). All logic lives in host.js.
+// The simulation host can also start this module as an autosave or offer helper.
 
 import { relayOffers } from '../core/trade/legs.js';
 import { createHost } from './host.js';
@@ -11,7 +11,23 @@ export const WARM_WEEKS = 8;
  *  compiled code at a new game, so months 1-3 of the player's game run on settled code (about +0.4 s once at start). */
 export const WARM_GAMES = 2;
 
-if (new URL(import.meta.url).searchParams.has('offers')) {
+const mode = new URL(import.meta.url).searchParams;
+if (mode.has('autosave')) {
+  let adapter;
+  self.onmessageerror = () => self.postMessage({ error: 'save snapshot unreadable' });
+  self.onmessage = async ({ data: { snapshot, map } }) => {
+    try {
+      const { encodeSnapshot } = await import('../saves/envelope.js');
+      const { autosave } = await import('../saves/storage.js');
+      const { createIdbStorage } = await import('../saves/idb-storage.js');
+      adapter ??= createIdbStorage();
+      await autosave(adapter, encodeSnapshot(snapshot), { map });
+      self.postMessage({ ok: true });
+    } catch (err) {
+      self.postMessage({ error: err.message });
+    }
+  };
+} else if (mode.has('offers')) {
   self.onmessage = ({ data: { packet, part, parts } }) => {
     const values = relayOffers(packet, part, parts);
     self.postMessage(values, [values.buffer]);
@@ -37,6 +53,7 @@ if (new URL(import.meta.url).searchParams.has('offers')) {
     schedule, cancel,
     post: (msg, transfer) => self.postMessage(msg, transfer || []),
     warmWeeks: WARM_WEEKS, warmGames: WARM_GAMES,
+    saveWorker: () => new Worker(new URL('./worker.js?autosave', import.meta.url), { type: 'module' }),
     offerWorker: () => new Worker(new URL('./worker.js?offers', import.meta.url), { type: 'module' }),
     offerThreads: Math.min(4, (self.navigator?.hardwareConcurrency ?? 2) - 1),
   });
