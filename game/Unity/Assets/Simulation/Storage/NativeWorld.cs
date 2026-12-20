@@ -426,7 +426,8 @@ namespace Ledger.Simulation
         }
 
         public NativeWorld Fork() => Fork(null);
-        internal NativeWorld Fork(Dictionary<long,Array> buffers) => new NativeWorld(envelope.Snapshot(), Data, this,buffers);
+        internal NativeWorld Fork(Dictionary<long,Array> buffers,Func<JArray,JArray> copyBuildings=null) =>
+            new NativeWorld(envelope.Snapshot(copyBuildings), Data, this,buffers);
 
         public SaveEnvelope Capture()
         {

@@ -65,7 +65,78 @@ namespace Ledger.Simulation
             world.BudgetBuffers=spareBudget;
             spareBudget=null;
         }
-        partial void RetireBuffers(NativeWorld previous)=>spareBudget=previous.BudgetBuffers;
+        partial void RetireBuffers(NativeWorld previous)
+        {
+            spareBudget=previous.BudgetBuffers;
+            if(!previous.LiveAccounts || !(previous.State["buildings"] is JArray spare))return;
+            // Detach the array itself. Removing its property leaves the array
+            // parented, which causes Newtonsoft to clone it on insertion.
+            spare.Replace(new JArray());
+            copyBuildings=source=>Refresh(source,spare);
+        }
+
+        // Only the retired campaign is writable here. No container from the
+        // current publication can become a child of the working copy.
+        static bool UpdateValue(JToken before,JToken slot)
+        {
+            if(before is JValue scalar && slot is JValue existing)
+            {
+                if(scalar.Type!=existing.Type || scalar.Value is byte[])return false;
+                var value=scalar.Value;
+                if(!ReferenceEquals(value,existing.Value))existing.Value=value;
+                return true;
+            }
+            if(before is JObject row && slot is JObject other)
+            {
+                if(row.Count<other.Count)return false;
+                var a=row.First;var b=other.First;
+                while(b!=null)
+                {
+                    var src=(JProperty)a;var dst=(JProperty)b;
+                    if(src.Name!=dst.Name)return false;
+                    if(!UpdateValue(src.Value,dst.Value))dst.Value=src.Value.DeepClone();
+                    a=a.Next;b=b.Next;
+                }
+                while(a!=null)
+                {
+                    var p=(JProperty)a;
+                    other.Add(p.Name,p.Value.DeepClone());
+                    a=a.Next;
+                }
+                return true;
+            }
+            if(before is JArray array && slot is JArray buffer)
+            {
+                if(array.Count!=buffer.Count)return false;
+                for(int j=0;j<array.Count;j++)
+                    if(!UpdateValue(array[j],buffer[j]))buffer[j]=array[j].DeepClone();
+                return true;
+            }
+            return false;
+        }
+
+        static JArray Refresh(JArray buildings,JArray spare)
+        {
+            if(spare.Parent!=null)throw new InvalidOperationException("retired rows still attached");
+            int count=Math.Min(buildings.Count,spare.Count);
+            var replace=new bool[count];
+            int workers=Math.Max(1,Math.Min(6,Environment.ProcessorCount/2));
+            System.Threading.Tasks.Parallel.For(0,workers,block=>
+            {
+                int end=count*(block+1)/workers;
+                for(int i=count*block/workers;i<end;i++)
+                {
+                    var row=spare[i];
+                    row["acct"]?.RemoveAnnotations<WeeklyAccount>();
+                    row["emp"]?.RemoveAnnotations<Employment>();
+                    replace[i]=!UpdateValue(buildings[i],row);
+                }
+            });
+            while(spare.Count>count)spare.RemoveAt(spare.Count-1);
+            for(int i=0;i<count;i++)if(replace[i])spare[i]=buildings[i].DeepClone();
+            for(int i=count;i<buildings.Count;i++)spare.Add(buildings[i].DeepClone());
+            return spare;
+        }
         partial void FinishBuffers(NativeWorld world)=>world.RouteBuffers=null;
         partial void ReleaseBuffers()
         {
