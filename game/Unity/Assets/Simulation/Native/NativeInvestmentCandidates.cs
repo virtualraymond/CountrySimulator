@@ -177,7 +177,7 @@ namespace Ledger.Simulation
             var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells);
             // Laws, technology and bloc principles stay fixed for one host scan.
             // River access is the only state-dependent gate. Margins remain local.
-            var allowed=new string[nt*2][];
+            var allowed=new OpeningPrices(w,recipes,nt);
             var output=new List<Bid>();
             double[] railCapacity=null;
             var audit=scratch?.Annotation<NativeInvestmentAudit>();

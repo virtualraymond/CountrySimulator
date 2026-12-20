@@ -100,24 +100,75 @@ namespace Ledger.Simulation
                 foreach(var mix in Enumerate(0,id)) yield return mix;
             }
         }
+        // One candidate scan covers one host. Resolve its columns once and
+        // keep eligible methods in the original order for ties.
+        sealed class OpeningPrices
+        {
+            readonly NativeWorld world;
+            readonly GameTables tables;
+            readonly double[] goods,services,output,wages;
+            readonly int ng,nk,np,hands;
+            internal readonly (string Id,Recipe Method)[][] Options;
+
+            internal OpeningPrices(NativeWorld w,Recipes recipes,int types)
+            {
+                world=w;tables=NativeData.Tables(w.Data);
+                Options=new (string,Recipe)[2*types][];
+                var state=w.State;
+                ng=(int)state["dims"]["nGoods"];nk=recipes.ServiceCount;
+                np=tables.Has("professions") ? tables["professions"].Count : 1;
+                hands=tables.Has("professions") ? Math.Max(0,tables["professions"].IndexOf("hands")) : 0;
+                goods=Col(w,state["markets"]?["pe"]);
+                services=Col(w,state["services"]?["pe"]);
+                output=Col(w,state["mods"]?["output"]);
+                wages=Col(w,state["labour"]?["wage"]);
+            }
+
+            internal double Score(int s,Recipe r)
+            {
+                double Price(Recipe.Flow f)=>f.IsService ? services?[s*nk+f.Index]??1 : goods[s*ng+f.Index];
+                double m=0;
+                foreach(var o in r.Outputs)
+                {
+                    double q=o.PerCapacity;
+                    if(!o.IsService)q*=output?[s*ng+o.Index]??1;
+                    if(r.YieldApplies)q*=(double?)tables["states"][s]["farmYield"]??(double?)tables["states"][s]["fertility"]??1;
+                    m+=q*Price(o);
+                }
+                foreach(var i in r.Inputs)m-=i.PerCapacity*Price(i);
+                foreach(var i in r.Running)m-=i.PerCapacity*Price(i);
+                foreach(var j in r.Staff)
+                    m-=j.PerCapacity*(wages==null?Wage(world,s,j.Profession):wages[s*np+(j.Profession<0?hands:j.Profession)]);
+                return m;
+            }
+        }
+
         public static string OpeningMethod(NativeWorld w,int n,string type,int s) =>
             Opening(w,new Recipes(NativeData.Tables(w.Data)),n,type,s);
-        static string Opening(NativeWorld w,Recipes recipes,int n,string type,int s,string[][] allowed=null,int typeIndex=-1)
+        static string Opening(NativeWorld w,Recipes recipes,int n,string type,int s,OpeningPrices allowed=null,int typeIndex=-1)
         {
             var t=NativeData.Tables(w.Data);
             string best=null; double margin=double.NegativeInfinity;
-            var ids=Mixes(t,type);
+
             // Some scenarios store a river name. Leave those rows to the original gate.
             var river=t["states"][s]["river"];
             if(river!=null && river.Type!=JTokenType.Boolean) allowed=null;
             if(allowed!=null)
             {
                 int slot=2*typeIndex+((bool?)river==true?1:0);
-                ids=allowed[slot]??=ids.Where(id=>NativeMethodGates.MixLock(w,t,n,id,s)==null).ToArray();
+                var options=allowed.Options[slot]??=Mixes(t,type)
+                    .Where(id=>NativeMethodGates.MixLock(w,t,n,id,s)==null)
+                    .Select(id=>(Id:id,Method:recipes.Find(id))).Where(pair=>pair.Method!=null).ToArray();
+                foreach(var option in options)
+                {
+                    double value=allowed.Score(s,option.Method);
+                    if(value>margin){best=option.Id;margin=value;}
+                }
+                return best;
             }
-            foreach(string id in ids)
+            foreach(string id in Mixes(t,type))
             {
-                if(allowed==null && NativeMethodGates.MixLock(w,t,n,id,s)!=null) continue;
+                if(NativeMethodGates.MixLock(w,t,n,id,s)!=null) continue;
                 var r=recipes.Find(id);
                 if(r==null) continue;
                 double value=Margin(w,recipes,s,r,1);
@@ -134,7 +185,7 @@ namespace Ledger.Simulation
             return RecipeForLevel(w,recipes,s,type,(JObject)b);
         }
 
-        static Recipe RecipeForLevel(NativeWorld w,Recipes recipes,int s,string type,JObject b,string[][] allowed=null,int typeIndex=-1)
+        static Recipe RecipeForLevel(NativeWorld w,Recipes recipes,int s,string type,JObject b,OpeningPrices allowed=null,int typeIndex=-1)
         {
             if(b!=null) return recipes.ForBuilding(b);
             return recipes.Find(Opening(w,recipes,Nation(w,s),type,s,allowed,typeIndex)) ?? recipes.ForType(type);

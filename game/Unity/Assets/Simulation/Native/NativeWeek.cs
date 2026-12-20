@@ -20,7 +20,7 @@ namespace Ledger.Simulation
             var result=new JObject();
             if (week.HasValue) result["week"]=week.Value;
             result["kind"]=Kind;
-            result["actor"]=new JObject { ["type"]=Kind=="ration" ? "state" : Kind=="trade" ? "trader" : "group", ["id"]=Actor };
+            result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price") ? "state" : Kind=="trade" ? "trader" : "group", ["id"]=Actor };
             result["act"]=Act;
             if (Target!=null) result["target"]=new JObject { ["type"]=Target, ["id"]=Item };
             if (Kind=="trade") result["where"]=new JObject { ["from"]=From, ["to"]=To };
@@ -33,6 +33,13 @@ namespace Ledger.Simulation
                 factors.Add(law);
                 factors.Add(Factor("fill_min",A));
                 factors.Add(Factor("fill_max",B));
+            }
+            else if (Kind=="price")
+            {
+                var buy=Factor("buy",A);
+                var sell=Factor("sell",B);
+                factors.Add(C>0 ? buy : sell);
+                factors.Add(C>0 ? sell : buy);
             }
             else if (Kind=="trade")
             {

@@ -198,11 +198,12 @@ namespace Ledger.Simulation
             var trade = w.State["trade"];
             double bid = prices[key] * 1.75;
             bool pool = (bool?)trade["network"] == true && list.Count > 1;
-            var groups = new List<Group>();
-            var index = new Dictionary<(int, int?, int?, int?), Group>();
+            var groups = pool ? new List<Group>() : null;
+            var activeRows=TradeRows.Get(w);
+            var index = pool ? new Dictionary<(int, int?, int?, int?), Group>() : null;
             foreach(var order in list)
             {
-                var r = TradeRows.Get(w)[order.Route];
+                var r = activeRows[order.Route];
                 int tag = order.Tag, n = r.Nation;
                 double basis = r.Src < 0 ? r.Order : Math.Max(0, r.Waiting - (r.Unpaid));
                 double qty = basis * order.Share * order.Units;
@@ -223,6 +224,7 @@ namespace Ledger.Simulation
                 group.Quantity += qty;
                 group.Tags.Add(tag);
             }
+            if(!pool)return;
             foreach (var group in groups)
             {
                 int tag = group.Tags[0];

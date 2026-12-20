@@ -81,12 +81,9 @@ namespace Ledger.Simulation
             var grid = new MarketState(states, c.Goods.Id.Length, arrays);
             grid.OnPriceChange = p =>
             {
-                var buy = new JObject { ["factor"]="buy", ["value"]=p.Buy };
-                var sell = new JObject { ["factor"]="sell", ["value"]=p.Sell };
-                reasons.Add(new JObject { ["week"]=week, ["kind"]="price",
-                    ["actor"]=new JObject { ["type"]="state", ["id"]=(string)c.Tables["states"][p.State]["id"] },
-                    ["act"]=p.Action, ["target"]=new JObject { ["type"]="good", ["id"]=c.Goods.Id[p.Item] },
-                    ["amount"]=p.Price, ["because"]=p.BuyFirst ? new JArray(buy,sell) : new JArray(sell,buy) });
+                new ReportEvent { Kind="price", Actor=(string)c.Tables["states"][p.State]["id"],
+                    Act=p.Action, Target="good", Item=c.Goods.Id[p.Item], Amount=p.Price,
+                    A=p.Buy, B=p.Sell, C=p.BuyFirst?1:0 }.Emit(reasons,week);
             };
             // Caps and freight seeds are fixed before the first market opens.
             var caps=new Dictionary<(int State,int Good),double>();

@@ -206,7 +206,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static void Construction(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, Recipes recipes,
+        static void Construction(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, Recipes recipes, ServiceColumns columns,
             int[] states, int k, int n)
         {
             var t = NativeData.Tables(w.Data);
@@ -266,12 +266,14 @@ namespace Ledger.Simulation
             var share = w.State["lawFx"]?["stateBuild"];
             Queue(book,(JArray)w.State["sites"],n >= 0 && w.State["politics"] != null && share != null ? Read(w,share,n) : (double?)null);
             NativeClearing.SettleBook(w,reasons,scratch,book,price);
-            Record(w,reasons,book,first,"construction",price);
-            foreach (string field in new[]{"price","lastPrice","pe","base","band","supply","demand","sold","fill"})
+            Record(w,reasons,book,columns,first,"construction",price);
+            for(int j=1;j<states.Length;j++)
             {
-                var column = w.Column(sv[field]);
-                for (int j = 1; j < states.Length; j++)
-                    column.SetValue(column.GetValue(first),states[j]*recipes.ServiceCount+k);
+                int i=states[j]*recipes.ServiceCount+k;
+                columns.Price[i]=columns.Price[first];columns.Last[i]=columns.Last[first];
+                columns.Expected[i]=columns.Expected[first];columns.Base[i]=columns.Base[first];
+                columns.Bands[i]=columns.Bands[first];columns.Supply[i]=columns.Supply[first];
+                columns.Demand[i]=columns.Demand[first];columns.Sold[i]=columns.Sold[first];columns.Fill[i]=columns.Fill[first];
             }
         }
     }

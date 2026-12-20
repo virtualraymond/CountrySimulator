@@ -71,7 +71,14 @@ namespace Ledger.Simulation
             var sv = w.State["services"];
             var nation = w.Column<int>(w.State["states"]["nation"]);
             var book = new OrderBook();
-            var bases=w.Column<double>(sv["base"]);
+            var columns=new ServiceColumns(w,sv);
+            var floors=new NativeWorld.NumericColumn(w,sv["floor"]);
+            bool rent=(bool?)w.State["pop"]?["on"]??false;
+            var rents=new NativeWorld.NumericColumn(w,rent?w.State["pop"]["rentCap"]:null);
+            var laws=w.Column<sbyte>(w.State["nations"]["econ"]);
+            var policies=new RationPolicy[laws.Length+1];
+            var seen=new int[policies.Length];
+            var bases=columns.Base;
             var currentPrices=w.Column<double>(sv["price"]);
             var curve=new PriceCurve(PriceCurve.ServiceCover,4,true);
             for (int k = 0; k < names.Length; k++)
@@ -81,9 +88,9 @@ namespace Ledger.Simulation
                     var recipes = new Recipes(t);
                     var states = Enumerable.Range(0,nation.Length);
                     foreach (int s in states.Where(s => nation[s] < 0))
-                        Construction(w,reasons,scratch,book,recipes,new[]{s},k,-1);
+                        Construction(w,reasons,scratch,book,recipes,columns,new[]{s},k,-1);
                     foreach (var group in states.Where(s => nation[s] >= 0).GroupBy(s => nation[s]))
-                        Construction(w,reasons,scratch,book,recipes,group.ToArray(),k,group.Key);
+                        Construction(w,reasons,scratch,book,recipes,columns,group.ToArray(),k,group.Key);
                     continue;
                 }
                 for (int s = 0; s < nation.Length; s++)
@@ -94,52 +101,66 @@ namespace Ledger.Simulation
                     NativeHouseholds.PostServiceBuys(w,reasons,scratch,book,s,k);
                     NativeTraders.PostFreightBuys(w,reasons,scratch,book,s,k);
                     int cell = s*names.Length+k;
-                    double cap = names[k] == "lodging" && ((bool?)w.State["pop"]?["on"] ?? false)
-                        ? Read(w,w.State["pop"]["rentCap"],s) : 0;
+                    double cap = names[k]=="lodging" ? rents.At(s) : 0;
                     double basis = bases[cell];
-                    double floor = Read(w,sv["floor"],cell,Running(names[k]) ? .7 : .25)*basis;
-                    book.ClearUniform(basis,curve,
-                        NativeClearing.Policy(w,reasons,scratch,book),current:currentPrices[cell],cap:cap>0 ? cap : double.PositiveInfinity,floor:floor);
+                    double floor = floors.At(cell,Running(names[k]) ? .7 : .25)*basis;
+                    int slot=(uint)nation[s]<(uint)laws.Length ? nation[s] : laws.Length;
+                    if(seen[slot]!=k+1)
+                    {
+                        policies[slot]=NativeClearing.Policy(w,reasons,scratch,book);
+                        seen[slot]=k+1;
+                    }
+                    book.ClearUniform(basis,curve,policies[slot],current:currentPrices[cell],
+                        cap:cap>0 ? cap : double.PositiveInfinity,floor:floor);
                     NativeOrderTally.Observe(w,scratch,book);
                     NativeClearing.SettleBook(w,reasons,scratch,book,book.Price);
-                    Record(w,reasons,book,cell,names[k],book.Price);
+                    Record(w,reasons,book,columns,cell,names[k],book.Price);
                 }
             }
         }
 
-        static void Record(NativeWorld w, JArray reasons, OrderBook book, int i, string id, double price)
+        sealed class ServiceColumns
         {
-            var sv = w.State["services"];
-            double[] Field(string key) => w.Column<double>(sv[key]);
-            if (sv["sellOrd"] == null) sv["sellOrd"] = w.AddColumn(new double[Field("supply").Length]);
+            internal readonly double[] Base,Price,Expected,Last,Supply,Orders,Demand,Sold,Fill;
+            internal readonly sbyte[] Bands;
+            internal ServiceColumns(NativeWorld w,JToken sv)
+            {
+                double[] Field(string key)=>w.Column<double>(sv[key]);
+                Supply=Field("supply");
+                if(sv["sellOrd"]==null)sv["sellOrd"]=w.AddColumn(new double[Supply.Length]);
+                Base=Field("base");Price=Field("price");Expected=Field("pe");Last=Field("lastPrice");
+                Orders=Field("sellOrd");Demand=Field("demand");Sold=Field("sold");Fill=Field("fill");
+                Bands=w.Column<sbyte>(sv["band"]);
+            }
+        }
+
+        static void Record(NativeWorld w,JArray reasons,OrderBook book,ServiceColumns columns,int i,string id,double price)
+        {
             double sold = 0;
             foreach (var order in book.Buyers) sold += order.Got;
-            double sell = Field("supply")[i] = book.OfferAtPrice ?? book.SellTotal;
-            Field("sellOrd")[i] = book.NormalTotal;
-            double buy = Field("demand")[i] = book.BuyTotal;
-            Field("sold")[i] = sold;
-            Field("fill")[i] = buy > 0 ? sold/buy : 1;
-            Field("lastPrice")[i] = Field("price")[i];
-            Field("price")[i] = price;
-            var bands = w.Column<sbyte>(sv["band"]);
-            var expected = Field("pe");
+            double sell = columns.Supply[i] = book.OfferAtPrice ?? book.SellTotal;
+            columns.Orders[i] = book.NormalTotal;
+            double buy = columns.Demand[i] = book.BuyTotal;
+            columns.Sold[i] = sold;
+            columns.Fill[i] = buy > 0 ? sold/buy : 1;
+            columns.Last[i] = columns.Price[i];
+            columns.Price[i] = price;
+            var bands = columns.Bands;
+            var expected = columns.Expected;
             if (id == "construction")
             {
-                Field("base")[i] = expected[i] = price;
+                columns.Base[i] = expected[i] = price;
                 bands[i] = 0;
                 return;
             }
             expected[i] += .5*(price-expected[i]);
-            int band = book.Rationed > 1e-12 && price >= Field("base")[i]*1.75*(1-1e-9) ? 1 :
+            int band = book.Rationed > 1e-12 && price >= columns.Base[i]*1.75*(1-1e-9) ? 1 :
                 book.SellTotal > 0 && book.SoldTotal <= 0 ? -1 : 0;
             if (bands[i] == band) return;
             bands[i] = (sbyte)band;
-            object demand = new {factor="buy",value=buy}, supply = new {factor="sell",value=sell};
-            reasons.Add(JObject.FromObject(new {
-                kind="price", actor=new { type="state",id=(string)w.Data["states"]["rows"][book.State]["id"] },
-                act=band>0 ? "ceiling" : band<0 ? "floor" : "normal", target=new {type="service",id},
-                amount=price,because=buy>=sell ? new[]{demand,supply} : new[]{supply,demand}
-            }));
+            new ReportEvent { Kind="price",Actor=(string)w.Data["states"]["rows"][book.State]["id"],
+                Act=band>0 ? "ceiling" : band<0 ? "floor" : "normal",Target="service",Item=id,
+                Amount=price,A=buy,B=sell,C=buy>=sell?1:0 }.Emit(reasons);
         }
     }
 }
