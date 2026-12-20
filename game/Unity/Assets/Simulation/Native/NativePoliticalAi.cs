@@ -14,13 +14,6 @@ namespace Ledger.Simulation
             return a is JArray ? Scalar.Real(a[i]) : NativeWorld.NumberAt(w.Column(a), i);
         }
 
-        static byte[] Pack(List<double> data)
-        {
-            var bytes = new byte[data.Count * 8];
-            Buffer.BlockCopy(data.ToArray(), 0, bytes, 0, bytes.Length);
-            return bytes;
-        }
-
         static JObject Factor(string name, JToken value) => new JObject { ["factor"] = name, ["value"] = value };
         static JObject Details(string type, JToken id, JToken amount, params JObject[] factors)
         {

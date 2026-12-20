@@ -42,9 +42,8 @@ namespace Ledger.Simulation
                 ["free"] = free,
                 ["g"] = g,
                 ["moves"] = moves,
-                ["steps"] = new JArray(rows.Select(a => a.Length)),
-                ["data"] = Pack(data)
-            });
+                ["steps"] = new JArray(rows.Select(a => a.Length))
+            },data.ToArray());
             foreach (var action in result["actions"])
             {
                 var m = list[Scalar.Integer(action[0])];
@@ -134,9 +133,8 @@ namespace Ledger.Simulation
                 ["desk"] = "nationalize",
                 ["treasury"] = Read(w, s["nations"], "treasury", n),
                 ["cut"] = NativeBlocs.Fx(w, n, "natNonMember"),
-                ["data"] = Pack(pieces),
                 ["buildings"] = buildings
-            });
+            },pieces.ToArray());
             foreach (var plan in result["plan"])
             {
                 var id = all[Scalar.Integer(plan[0])]["id"];

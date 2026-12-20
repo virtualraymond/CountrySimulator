@@ -18,7 +18,9 @@ namespace Ledger.Simulation
         static readonly string[] Bands = { "freeze", "short", "in", "over", "surplus" };
 
         public static int Run(NativeWorld w, JArray reasons, JObject scratch, int n, JObject d, string mode)
-            => new NativeTreasury(w, reasons, n, d, mode).Plan();
+            => new NativeTreasury(w, reasons, n, d, mode) { schedule=scratch }.Plan();
+
+        JObject schedule;
 
         NativeTreasury(NativeWorld world, JArray log, int nation, JObject dials, string control)
         {
@@ -43,7 +45,16 @@ namespace Ledger.Simulation
             return i<values.Length ? new JValue(values.GetValue(i)) : null;
         }
         double Get(JToken obj,string key,int? i=null,double fallback=0)
-            => Scalar.OptionalReal(At((obj as JObject)?[key], i??n)) ?? fallback;
+        {
+            var field=(obj as JObject)?[key];
+            int index=i??n;
+            if(field is JObject marker && marker["$ta"]!=null)
+            {
+                var values=w.Column(marker);
+                return index<values.Length?NativeWorld.NumberAt(values,index):fallback;
+            }
+            return Scalar.OptionalReal(At(field,index))??fallback;
+        }
         bool Flag(JToken obj,string key) => Get(obj,key)!=0;
         JArray Row(JToken obj,string key,int width) =>
             new JArray(Enumerable.Range(n*width,width).Select(i=>At(obj[key],i)));
@@ -62,7 +73,20 @@ namespace Ledger.Simulation
             if(!(w.State["labour"] is JObject)) return null;
             double jobs=0, labour=0;
             var h=w.State["households"];
-            for(int s=0;s<Scalar.Integer(w.State["dims"]["nStates"]);s++)
+            if(w.LiveAccounts && schedule!=null && mode=="normal")
+            {
+                var states=NativeAi.Hosts(w,schedule).States[n];
+                var unemployed=new NativeWorld.NumericColumn(w,h["jobless"]);
+                var workers=new NativeWorld.NumericColumn(w,h["labour"]);
+                foreach(int s in states)
+                {
+                    jobs+=unemployed.At(s);
+                    labour+=workers.At(s);
+                }
+                return labour>0 ? jobs/labour : 0;
+            }
+            int count=Scalar.Integer(w.State["dims"]["nStates"]);
+            for(int s=0;s<count;s++)
                 if(Get(w.State["states"],"nation",s)==n)
                 {
                     jobs+=Get(h,"jobless",s);

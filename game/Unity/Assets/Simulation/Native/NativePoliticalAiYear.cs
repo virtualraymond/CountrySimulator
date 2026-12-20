@@ -35,7 +35,9 @@ namespace Ledger.Simulation
                 else packet["laws"] = Proposals(ctx, p, rows);
             }
             if (s["diplo"] is JObject diplo) packet["diplo"] = Diplomacy(ctx, diplo);
-            var result = YearDesk.Run(packet);
+            var year=(s["trade"] as JObject)?["book"]?["year"];
+            var result = YearDesk.Run(packet,year is JObject ? w.Column<double>(year) :
+                year is JArray values ? values.Values<double>().ToArray() : Array.Empty<double>());
             foreach (var cmd in result["commands"])
                 ctx.Queue(Scalar.Text(cmd["kind"]), (JObject)cmd["args"], Scalar.Text(cmd["act"]), (JObject)cmd["reason"]);
             return Scalar.Integer(result["units"]);
@@ -136,14 +138,7 @@ namespace Ledger.Simulation
             var s = w.State;
             int count = Scalar.Integer(s["dims"]["nNations"]), goods = Scalar.Integer(s["dims"]["nGoods"]);
             int player = Scalar.OptionalInteger(s["ai"]["difficulty"]) == 2 ? Scalar.OptionalInteger((s["setup"] as JObject)?["player"]) ?? -1 : -1;
-            var book = (s["trade"] as JObject)?["book"] as JObject;
-            var flows = new List<double>();
             var partners = new JArray();
-            void Values(int buyer, int seller)
-            {
-                int start = (buyer * count + seller) * goods;
-                for (int g = 0; g < goods; g++) flows.Add(Read(w, book, "year", start + g));
-            }
             bool embassies = d["embassy"] is JObject;
             for (int m = 0; m < count; m++)
             {
@@ -168,9 +163,6 @@ namespace Ledger.Simulation
                     ["embassy"] = embassy,
                     ["goodwill"] = embassy ? NativeDiplomacy.GoodwillOf(w, n, m) : 0
                 });
-                Values(m, n);
-                Values(n, m);
-                if (player >= 0) Values(m, player);
             }
             double par = Read(w, s["nations"], "par", n);
             return new JObject
@@ -178,7 +170,6 @@ namespace Ledger.Simulation
                 ["partners"] = partners,
                 ["player"] = player,
                 ["goods"] = goods,
-                ["flows"] = Pack(flows),
                 ["appetite"] = ctx.Dials["pacts"],
                 ["revenue"] = Read(w, s["nations"], "revenueYear", n),
                 ["par"] = par == 0 ? 1 : par,

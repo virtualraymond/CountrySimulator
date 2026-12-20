@@ -12,6 +12,11 @@ namespace Ledger.Simulation
             var bytes = (byte[])packet["data"];
             var input = new double[bytes.Length / 8];
             Buffer.BlockCopy(bytes, 0, input, 0, bytes.Length);
+            return Run(packet,input);
+        }
+
+        internal static JObject Run(JObject packet,double[] input)
+        {
             return (string)packet["desk"] switch
             {
                 "movements" => Movements(packet, input),

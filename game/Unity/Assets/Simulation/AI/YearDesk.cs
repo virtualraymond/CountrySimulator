@@ -98,7 +98,7 @@ namespace Ledger.Simulation
             return level == 1 || level == 2 ? .5 : 0;
         }
 
-        int Diplomacy(JObject p, int n)
+        int Diplomacy(JObject p, int n, double[] year)
         {
             var partners = (JArray)p["partners"];
             int count = partners.Count, goods = (int)p["goods"], player = (int)p["player"];
@@ -106,13 +106,26 @@ namespace Ledger.Simulation
             double Ratio(double saving) => revenue > 0 ? saving / (.01 * revenue) : 0;
             var value = new double[count];
             var purchases = new double[count];
-            using var stream = new MemoryStream((byte[])p["flows"], false);
-            using var reader = new BinaryReader(stream);
-            var sold = new double[goods];
+            // Comparison packets carry packed partner rows. Campaigns already
+            // own the full buyer × seller × good grid in native order.
+            using var reader = year==null ? new BinaryReader(new MemoryStream((byte[])p["flows"], false)) : null;
+            var sold = year==null ? new double[goods] : null;
             double home = Tariff(partners[n]);
             for (int m = 0; m < count; m++)
             {
                 double away = Tariff(partners[m]);
+                if(year!=null)
+                {
+                    if(year.Length==0)continue;
+                    int exports=(m*count+n)*goods, imports=(n*count+m)*goods;
+                    for(int g=0;g<goods;g++)value[m]+=year[exports+g]*away+year[imports+g]*home;
+                    if(player>=0)
+                    {
+                        int start=(m*count+player)*goods;
+                        for(int g=0;g<goods;g++)purchases[m]+=year[start+g];
+                    }
+                    continue;
+                }
                 for (int g = 0; g < goods; g++) sold[g] = reader.ReadDouble();
                 for (int g = 0; g < goods; g++) value[m] += sold[g] * away + reader.ReadDouble() * home;
                 if (player >= 0) for (int g = 0; g < goods; g++) purchases[m] += reader.ReadDouble();
@@ -183,14 +196,16 @@ namespace Ledger.Simulation
             return units;
         }
 
-        public static JObject Run(JObject packet)
+        public static JObject Run(JObject packet) => Run(packet,null);
+
+        internal static JObject Run(JObject packet,double[] year)
         {
             if ((bool?)packet["opponent"] == true) return new JObject { ["opponent"] = Opponent(packet) };
             var desk = new YearDesk((double)packet["cash"]);
             int units = 1;
             if (packet["laws"] is JObject laws) units += desk.Laws(laws);
             if (packet["campaign"] is JObject campaign) units += desk.Concede(campaign);
-            if (packet["diplo"] is JObject diplo) units += desk.Diplomacy(diplo, (int)packet["n"]);
+            if (packet["diplo"] is JObject diplo) units += desk.Diplomacy(diplo, (int)packet["n"],year);
             return new JObject { ["commands"] = desk.commands, ["units"] = units };
         }
     }
