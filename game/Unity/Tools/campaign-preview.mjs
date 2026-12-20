@@ -24,7 +24,6 @@ const start=code.indexOf('if (setup.Map == "earth1836")');
 const end=code.indexOf('foreach (string panel',start);
 if(start<0||end<0||!code.slice(start,end).includes('Desktop atlas rendered'))throw Error('Layout check changed');
 const isolated=(code.slice(0,start)+code.slice(end))
-  .replace('if (setup.Map == "earth1836") Control(links, "World map", Atlas);','')
   .replaceAll('DrawAtlas();','');
 await writeFile(desk,isolated);
 for(const file of [desk,join(assets,'Interface/Welcome.cs'),join(assets,'Interface/CampaignFrame.cs')])

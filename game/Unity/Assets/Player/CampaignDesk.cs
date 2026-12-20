@@ -46,13 +46,16 @@ namespace Ledger.Player
         ScrollView Panel()
         {
             Pause();
-            CloseAtlas();
             page.Clear();
             var panel = new ScrollView();
             panel.style.width = Length.Percent(94);
             panel.style.maxWidth = 1100;
             panel.style.flexGrow = 1;
             panel.style.paddingTop = panel.style.paddingBottom = 18;
+            if (session != null && setup.Map == "earth1836")
+            {
+                panel.style.backgroundColor = (Color)new Color32(17, 30, 39, 245);
+            }
             page.Add(panel);
             return panel;
         }
@@ -66,6 +69,7 @@ namespace Ledger.Player
             var next = await Task.Run(() => new CampaignSession(directory, temp, slots, selected, save, fresh));
             if (this == null) { next.Dispose(); return; }
             session?.Dispose();
+            CloseAtlas();
             session = next;
             setup = selected;
             map = maps.Children<JObject>().ToList().FindIndex(m => (string)m["id"] == setup.Map);
@@ -96,24 +100,14 @@ namespace Ledger.Player
                     {
                         var folder = Environment.GetEnvironmentVariable("LEDGER_ATLAS_CAPTURE");
                         if (string.IsNullOrEmpty(folder)) return;
-                        await Task.Delay(400);
-                        var saved = new TaskCompletionSource<bool>();
-                        System.Collections.IEnumerator ReadFrame()
-                        {
-                            yield return new WaitForEndOfFrame();
-                            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
-                            try
-                            {
-                                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
-                                File.WriteAllBytes(Path.Combine(folder, frame + ".png"), image.EncodeToPNG());
-                                saved.SetResult(true);
-                            }
-                            catch (Exception e) { saved.SetException(e); }
-                            finally { Destroy(image); }
-                        }
-                        StartCoroutine(ReadFrame());
-                        await saved.Task;
+                        await CaptureInterface(Path.Combine(folder, frame + ".png"), atlasCamera.GetComponent<Camera>());
                     }
+                    var original = terrain ?? throw new InvalidOperationException("Missing desk terrain");
+                    if (page.Q("earth-surface") == null) throw new InvalidOperationException("Missing desk surface");
+                    await Task.Yield();
+                    var surface = page.Q("earth-surface");
+                    if (page.panel.Pick(surface.worldBound.center) != surface)
+                        throw new InvalidOperationException("Desk blocks map input");
                     await Capture("desk");
                     await Submit("world-map");
                     if (terrain == null) throw new InvalidOperationException("Atlas initialization failed");
@@ -140,7 +134,17 @@ namespace Ledger.Player
                     Debug.Log("Desktop Indianapolis street rendered");
                     await Capture("street");
                     await Submit("atlas-back");
-                    if (terrain != null || page.Q<Button>("world-map") == null)
+                    Render("markets", await Task.Run(() => next.Inspect("markets")));
+                    await Task.Yield();
+                    if (page.Q("earth-surface") == null || page.Q("atlas-state") != null || terrain != original)
+                        throw new InvalidOperationException("Market overlay lost the map or retained desk controls");
+                    var marketPoint = surface.worldBound.min + new Vector2(220, 280);
+                    if (page.panel.Pick(marketPoint) == surface || page.panel.Pick(surface.worldBound.center) != surface)
+                        throw new InvalidOperationException("Market and map input regions overlap");
+                    await Capture("market");
+                    Desk();
+                    if (terrain != original || Math.Abs(terrain.Camera.Zoom - 8500) > .01 ||
+                        page.Q<DropdownField>("atlas-state").index != town || page.Q<Button>("world-map") == null)
                         throw new InvalidOperationException("Atlas did not return to desk");
                     Debug.Log("Desktop atlas returned to desk");
                 }
@@ -299,7 +303,7 @@ namespace Ledger.Player
             Control(links, "Population", () => Open("population"));
             Control(links, "Events", () => Open("events"));
             Control(links, "National paths and verdict", () => Open("verdict"));
-            if (setup.Map == "earth1836") Control(links, "World map", Atlas);
+            if (setup.Map == "earth1836") Control(links, "World map", Desk);
             Control(links, "Save and load", SaveMenu);
             Control(links, "New game", ConfirmNewGame);
             DirectoryBar(actions);
