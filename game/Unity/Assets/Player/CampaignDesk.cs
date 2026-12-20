@@ -432,6 +432,7 @@ namespace Ledger.Player
             {
                 var view = await Task.Run(() => session.Inspect(PanelSource(name)));
                 if(name=="laws"&&state!=null)view["politicsTab"]=state;
+                if(name=="budget"&&state=="assets")view["budgetTab"]="assets";
                 if(name=="buildings"&&state?.StartsWith("site:")==true){
                     if(this!=null)OpenSite(view,state.Substring(5));
                     return;
@@ -455,14 +456,14 @@ namespace Ledger.Player
                 pending = "Orders queued for the next weekly settlement.";
             }
             if (name == "markets") MarketPanel(view);
-            else if (name == "marketorders") MarketScreen.Show(page, setup.Tables, view, Issue, Desk);
+            else if (name == "marketorders") MarketScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "buildings") BuildingDirectory(view);
             else if (name == "laws") Politics(view,Issue);
             else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))));
             else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             else if (name == "population") Population(view);
             else if (name == "events") EventsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
-            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Open);
             else if (name == "history") History(view);
             else if (name == "alerts") Alerts();
             else if (name == "debt") Debt(view);
@@ -472,7 +473,7 @@ namespace Ledger.Player
             else if (name == "verdict")
             {
                 view["forks"] = labels["forks"];
-                VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+                VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Desk, Go, Navigate);
             }
             else Budget(view,Issue);
             Frame(name);

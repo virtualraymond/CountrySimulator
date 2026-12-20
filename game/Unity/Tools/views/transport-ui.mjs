@@ -33,7 +33,8 @@ export function transport(sim, n, route) {
       return {from:state(l.from),to:state(l.to),modes:l.modes.join(', '),used:l.used,
         order:quote({state:t.states.rows[s].id,type:'railway',size:1,leg:l.i})};
     });
-    return {needs,detours,freeFreight,eventsOff};
+    const other=states.reduce((sum,x,s)=>sum+(own(s)?0:x.v??0),0);
+    return {needs,detours,freeFreight,eventsOff,other};
   }
   const {regions} = detail('overseas');
   const migration = detail('emigration');
@@ -46,12 +47,18 @@ export function transport(sim, n, route) {
       g.history = samples.map(x=>x.price[at]/(x.par[n] || 1));
     }
     r.routes = [];
-    r.wage = migration.regions?.find(x=>x.region===r.id)?.there;
+    const prospects = migration.regions?.find(x=>x.region===r.id);
+    r.wage = prospects?.there;
+    r.sail = prospects?.sail ?? r.ports[0]?.sailWeeks ?? -1;
   });
   for (const r of w.trade?.routes ?? []) {
     const outgoing = r.dst < 0, s = outgoing ? r.src : r.dst;
     const region = regions[-1-(outgoing ? r.dst : r.src)];
-    if (region && own(s)) region.routes.push({state:state(s),good:t.goods.rows[r.good].name,
+    // The Overseas screen counts all routes to each region, including
+    // other nations. Mark the player's endpoints separately for filtering.
+    if (region && s>=0) region.routes.push({state:state(s),stateId:t.states.rows[s].id,
+      mine:own(s),good:t.goods.rows[r.good].name,goodId:t.goods.rows[r.good].id,
+      trader:t.nations.rows[r.nation]?.name,
       outgoing,blocked:!!r.blocked,flow:r.flow ?? 0});
   }
   return {regions,migration};

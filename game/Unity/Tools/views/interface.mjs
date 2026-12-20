@@ -22,7 +22,7 @@ export function interfaceView(sim,n,panel) {
   const t = sim.tables, meId = t.nations.rows[n].id;
   if (['interests','radicals','oligs'].includes(route)) return society(sim,n,route);
   if (['freight','overseas'].includes(route)) return transport(sim,n,route);
-  if (['state','good','olmarket','olgoods','registry'].includes(route)) return industry(sim,n,route);
+  if (['state','site','good','olmarket','olgoods','registry'].includes(route)) return industry(sim,n,route,id);
   if (route === 'drawer' || route === 'why') {
     const entry = explain({sim,me:n}, id || 'balance:'+meId);
     return {entry};

@@ -8,7 +8,7 @@ Frame the screen richly and keep the working surfaces quiet. The eye should go f
 
 ## Reference shelf
 
-These PNGs are visual references only. Use Ledger’s original paintings and native controls.
+Open the [screenshot atlas](#screenshot-atlas) for the full collection. The screenshots are visual references only. Use Ledger’s original paintings and native controls.
 
 | Reference | What to inspect | Source size |
 | --- | --- | --- |
@@ -17,7 +17,15 @@ These PNGs are visual references only. Use Ledger’s original paintings and nat
 | `victoria-construction.png` | Compact header, valid states, quantity choices, row buttons and illustrated bottom picker | 3810 × 2158 |
 | Population, Overview, scrolled to purchases | Three aligned purchase lists, tabs, active rail selection and census footer. Recorded from the running game below. | 2560 × 1440 observation |
 
-On Raymond’s PC, the reference folder is `%USERPROFILE%\.codex\visualizations\2026\12\20\01a2918a-6a92-7782-933a-ac81c5dca19e`. Files named `week-0.png`, `workforce.png` and `budget.png` there are **Ledger renders**. Only files prefixed `victoria-` are supplied game references. The measurements and recipes below work without that folder.
+On Raymond’s PC, the reference folder is `%USERPROFILE%\.codex\visualizations\2026\12\20\01a2918a-6a92-7782-933a-ac81c5dca19e`. Files named `week-0.png`, `workforce.png` and `budget.png` there are **Ledger renders**. The three supplied PNGs sit beside the guide. The Victoria-3 subfolder holds the live captures and their previews. The measurements and recipes below work without that folder.
+
+## Negotiation and construction
+
+**Negotiation** uses opposing columns. In the Declaration of Brandon capture, each delegation occupies an outer corner in front of a darkened assembly painting. Each side’s available articles sit on a dark panel beside the central sheet. Align the country flags and duration at the top of the parchment. Keep the offered terms directly under their respective countries, with acceptance and the proposal action below. The parchment should remain the brightest surface. Use Ledger’s own agreements and acceptance logic.
+
+**Construction** starts with the bottom dock. Selecting a category raises the dock above the tray and groups illustrated choices below it. Selecting a type opens a compact cost-and-level panel at left. On the map, pale states recede and the eligible ones turn green. A warm rim singles out the hovered state. In the same paused campaign Ohio is unavailable for cotton, eligible for coal and eligible for textiles. Compare the three tooltips. A blocker calls for a short reason. A valid project shows the projected result, construction and maintenance costs, inputs, outputs, employment and local constraints. Hovering the plus in a row exposes the same decision at the cursor. The examples show the difference between one and five levels. Do not infer an order from hovering.
+
+**Other bottom controls** change what the player can read from the same place. The political lens shows group strength. The diplomatic lens highlights a whole strategic region. Its action tabs change the map colouring and the options along the bottom. The final overlay examples show a separate production control covering part of the diplomacy tray. Leave the controls distinct and test hit areas. These are observations for future UI work. The world renderer is outside this port.
 
 ## Page-specific references
 
@@ -33,6 +41,18 @@ The title spans the page beneath the national bar from y 96 to 199. Four clipped
 - **Institutions** starts with a shallow horizontal cost summary. Each institution fills a wide strip with a 40-pixel title bar and level on the right. A large round emblem anchors the left. Behind the effects, an illustration fades into the working surface at both ends. The investment track runs along the right with the current level picked out in gold and unavailable steps darkened. Use the levels and commands supported in Ledger, including the law link when locked.
 
 These observations are text only. No game assets are needed from Victoria 3. The separate Interest Groups and Movements routes in Ledger are accessible from Politics. The observations above cover their overview entries only.
+
+### Market, observed at 2560 × 1440
+
+The panel runs from x 64 to 817. In the title, a rectangular national flag precedes the serif market name. Five dark olive tabs sit above a subdued statistics ribbon. Gold chevrons open warm charcoal sections. A treemap pairs with a separately scrolling keyed legend. A centered search field and category medallions lead into 40-pixel blue rows. Concentrate category colour behind the goods, underline interactive numbers and center the bars. Price premiums are amber and discounts teal. Keep the footer separate from scrolling rows. Use Chrome’s market summary and filters where the controls differ.
+
+### Technology, observed in the paused game
+
+The background is an industrial mural under subtly alternating era bands. Connect nodes with muted brass lines and rounded turns. The dominant feature of a node is its large ringed medallion at the left. Brown, navy and near-black distinguish states. Tiny unlock icons run along the bottom. Keep the Chrome current research, six latest discoveries and innovation banner above three branch tabs. Preserve the right-hand queue and details, with sufficient room for five nodes across at 4K.
+
+### Buildings detail and queue, observed at 2560 × 1440
+
+The panel spans x 60–740. Title y 96–222, expanded filters y 275–605. Type art is about 118 pixels wide. Square 50-pixel method tiles and circular 44-pixel actions have different silhouettes. Expanded state entries run about 155 pixels high. Place status, productivity, levels and actions above the methods. Separate workforce and cash with teal and bronze tracks. The queue starts with a square construction-sector tile and teal capacity band. Show the project name inside its progress bar. Use numbered rows about 47 pixels high and circular ordering controls. Retain only actions implemented by Ledger.
 
 ## Proportions at 4K
 
@@ -112,3 +132,475 @@ The clock combines a red fan, engraved numerals, brass rims, ticks and a needle.
 3. Test long names, negative balances, locks, folds, scrolling, keyboard focus, tooltips and clicks through decoration.
 4. Compare all three strata after settlement. Opening, sorting and expanding leave the simulation unchanged.
 5. Use native UI Toolkit for rendering. Keep the supplied references outside runtime assets. The standing Ledger design topics on AI and UI and terminology govern game-specific behavior and names.
+
+## Screenshot atlas
+
+94 live captures at 2560 × 1440 and three supplied PNGs. Select a preview for the full image. The Ledger section is omitted by request. Some captures include game mods, tooltips or desktop notifications. Use only the game panel under study.
+
+[Negotiation](#negotiation) · [Construction and state hover](#construction-and-state-hover) · [Political lens](#political-lens) · [Diplomatic lens](#diplomatic-lens) · [Campaign frame](#campaign-frame) · [Politics](#politics) · [Budget](#budget) · [Buildings](#buildings) · [Market](#market) · [Military](#military) · [Power blocs](#power-blocs) · [Diplomacy](#diplomacy) · [Technology](#technology) · [Society](#society) · [Population](#population) · [Journal](#journal) · [Companies](#companies)
+
+### Supplied references
+
+- [HUD](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/victoria-hud.png)
+- [BUILDINGS](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/victoria-buildings.png)
+- [CONSTRUCTION](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/victoria-construction.png)
+
+### Negotiation
+
+Treaty sheet and mirrored article lists.
+
+**Declaration of Brandon**
+
+[![Declaration of Brandon](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/17-negotiation.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/17-negotiation.jpg)
+
+
+### Construction and state hover
+
+Compare Ohio across three projects, then compare the same project across states.
+
+**Before opening the dock**
+
+[![Before opening the dock](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-dock-start.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-dock-start.jpg)
+
+**Development tray**
+
+[![Development tray](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-dock-construction.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-dock-construction.jpg)
+
+**Development naval administration**
+
+[![Development naval administration](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-development-naval-administration.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-development-naval-administration.jpg)
+
+**Construction map**
+
+[![Construction map](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-construction-map.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-construction-map.jpg)
+
+**State hover new york**
+
+[![State hover new york](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-state-hover-new-york.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-state-hover-new-york.jpg)
+
+**State hover ohio**
+
+[![State hover ohio](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-state-hover-ohio.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-state-hover-ohio.jpg)
+
+**State hover foreign**
+
+[![State hover foreign](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-state-hover-foreign.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-state-hover-foreign.jpg)
+
+**State list hover**
+
+[![State list hover](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-state-list-hover.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-state-list-hover.jpg)
+
+**Dock agriculture**
+
+[![Dock agriculture](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-dock-agriculture.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-dock-agriculture.jpg)
+
+**Agriculture cotton**
+
+[![Agriculture cotton](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-agriculture-cotton.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-agriculture-cotton.jpg)
+
+**Cotton map**
+
+[![Cotton map](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-cotton-map.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-cotton-map.jpg)
+
+**North Carolina cotton, eligible**
+
+[![North Carolina cotton, eligible](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-cotton-eligible.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-cotton-eligible.jpg)
+
+**Ohio cotton, blocked**
+
+[![Ohio cotton, blocked](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-cotton-ineligible.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-cotton-ineligible.jpg)
+
+**Dock resources**
+
+[![Dock resources](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-dock-resources.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-dock-resources.jpg)
+
+**Resources coal**
+
+[![Resources coal](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-resources-coal.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-resources-coal.jpg)
+
+**Coal map**
+
+[![Coal map](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-coal-map.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-coal-map.jpg)
+
+**Coal one level**
+
+[![Coal one level](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-coal-one-level.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-coal-one-level.jpg)
+
+**Ohio coal, one level**
+
+[![Ohio coal, one level](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-coal-ohio.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-coal-ohio.jpg)
+
+**Coal five levels**
+
+[![Coal five levels](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-coal-five-levels.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-coal-five-levels.jpg)
+
+**Ohio coal, five levels**
+
+[![Ohio coal, five levels](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-coal-ohio-five.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-coal-ohio-five.jpg)
+
+**Dock urban**
+
+[![Dock urban](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-dock-urban.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-dock-urban.jpg)
+
+**Urban textiles**
+
+[![Urban textiles](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-urban-textiles.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-urban-textiles.jpg)
+
+**Ohio textiles, eligible**
+
+[![Ohio textiles, eligible](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/14-textiles-ohio.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/14-textiles-ohio.jpg)
+
+
+### Political lens
+
+Decrees, state actions and political strength by group.
+
+**Dock politics**
+
+[![Dock politics](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/15-dock-politics.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/15-dock-politics.jpg)
+
+**Politics actions**
+
+[![Politics actions](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/15-politics-actions.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/15-politics-actions.jpg)
+
+**Politics decrees state**
+
+[![Politics decrees state](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/15-politics-decrees-state.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/15-politics-decrees-state.jpg)
+
+**Politics state hover**
+
+[![Politics state hover](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/15-politics-state-hover.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/15-politics-state-hover.jpg)
+
+
+### Diplomatic lens
+
+Regional boundaries, demands and action trays. The overlapping production control is a separate overlay.
+
+**Diplomacy actions**
+
+[![Diplomacy actions](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/16-diplomacy-actions.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/16-diplomacy-actions.jpg)
+
+**Overlord actions without tooltip**
+
+[![Overlord actions without tooltip](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/16-diplomacy-clear.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/16-diplomacy-clear.jpg)
+
+**Overlord actions**
+
+[![Overlord actions](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/16-diplomacy-declared.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/16-diplomacy-declared.jpg)
+
+**Diplomacy demands**
+
+[![Diplomacy demands](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/16-diplomacy-demands.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/16-diplomacy-demands.jpg)
+
+**Toolbar overlap**
+
+[![Toolbar overlap](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/16-diplomacy-last.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/16-diplomacy-last.jpg)
+
+**Diplomacy region hover**
+
+[![Diplomacy region hover](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/16-diplomacy-region-hover.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/16-diplomacy-region-hover.jpg)
+
+**Overlapping production tooltip**
+
+[![Overlapping production tooltip](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/16-diplomacy-toolbar-hover.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/16-diplomacy-toolbar-hover.jpg)
+
+**Dock diplomacy**
+
+[![Dock diplomacy](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/16-dock-diplomacy.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/16-dock-diplomacy.jpg)
+
+
+### Campaign frame
+
+National indicators, clock, rail and outliner.
+
+**Paused campaign**
+
+[![Paused campaign](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/00-world.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/00-world.jpg)
+
+
+### Politics
+
+Overview, government, laws and their detail states, and institutions.
+
+**Politics government**
+
+[![Politics government](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/01-politics-government.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/01-politics-government.jpg)
+
+**Politics institutions**
+
+[![Politics institutions](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/01-politics-institutions.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/01-politics-institutions.jpg)
+
+**Politics law detail**
+
+[![Politics law detail](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/01-politics-law-detail.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/01-politics-law-detail.jpg)
+
+**Politics law options**
+
+[![Politics law options](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/01-politics-law-options.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/01-politics-law-options.jpg)
+
+**Politics laws**
+
+[![Politics laws](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/01-politics-laws.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/01-politics-laws.jpg)
+
+**Politics overview**
+
+[![Politics overview](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/01-politics-overview.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/01-politics-overview.jpg)
+
+
+### Budget
+
+Balance, state accounts, reserves and capital.
+
+**Budget assets**
+
+[![Budget assets](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/02-budget-assets.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/02-budget-assets.jpg)
+
+**Budget capital**
+
+[![Budget capital](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/02-budget-capital.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/02-budget-capital.jpg)
+
+**Budget overview**
+
+[![Budget overview](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/02-budget-overview.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/02-budget-overview.jpg)
+
+**Budget states**
+
+[![Budget states](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/02-budget-states.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/02-budget-states.jpg)
+
+
+### Buildings
+
+Directory, expanded type, registry, national queue, foreign queue and shipbuilding.
+
+**Buildings directory**
+
+[![Buildings directory](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/03-buildings-directory.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/03-buildings-directory.jpg)
+
+**Buildings expanded**
+
+[![Buildings expanded](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/03-buildings-expanded.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/03-buildings-expanded.jpg)
+
+**Buildings foreign**
+
+[![Buildings foreign](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/03-buildings-foreign.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/03-buildings-foreign.jpg)
+
+**Buildings queue**
+
+[![Buildings queue](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/03-buildings-queue.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/03-buildings-queue.jpg)
+
+**Buildings registry**
+
+[![Buildings registry](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/03-buildings-registry.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/03-buildings-registry.jpg)
+
+**Buildings ships**
+
+[![Buildings ships](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/03-buildings-ships.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/03-buildings-ships.jpg)
+
+
+### Market
+
+Goods and trade summaries, straits, food, membership and world trade.
+
+**Market food security**
+
+[![Market food security](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/04-market-food-security.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/04-market-food-security.jpg)
+
+**Market goods**
+
+[![Market goods](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/04-market-goods.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/04-market-goods.jpg)
+
+**Market members**
+
+[![Market members](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/04-market-members.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/04-market-members.jpg)
+
+**Market participants**
+
+[![Market participants](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/04-market-participants.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/04-market-participants.jpg)
+
+**Straits**
+
+[![Straits](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/04-market-straits.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/04-market-straits.jpg)
+
+**Market trade**
+
+[![Market trade](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/04-market-trade.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/04-market-trade.jpg)
+
+**Market world**
+
+[![Market world](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/04-market-world.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/04-market-world.jpg)
+
+
+### Military
+
+Army and navy cards and the illustrated mobilization panel.
+
+**Military army**
+
+[![Military army](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/05-military-army.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/05-military-army.jpg)
+
+**Military mobilization**
+
+[![Military mobilization](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/05-military-mobilization.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/05-military-mobilization.jpg)
+
+**Military navy**
+
+[![Military navy](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/05-military-navy.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/05-military-navy.jpg)
+
+
+### Power blocs
+
+Bloc list, leaders, members and modifiers.
+
+**Power bloc detail**
+
+[![Power bloc detail](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/06-power-bloc-detail.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/06-power-bloc-detail.jpg)
+
+**Power bloc members**
+
+[![Power bloc members](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/06-power-bloc-members.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/06-power-bloc-members.jpg)
+
+**Power bloc modifiers**
+
+[![Power bloc modifiers](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/06-power-bloc-modifiers.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/06-power-bloc-modifiers.jpg)
+
+**Power blocs**
+
+[![Power blocs](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/06-power-blocs.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/06-power-blocs.jpg)
+
+
+### Diplomacy
+
+Subjects, country browser and individual country views.
+
+**Diplomacy countries**
+
+[![Diplomacy countries](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/07-diplomacy-countries.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/07-diplomacy-countries.jpg)
+
+**Diplomacy country domestic**
+
+[![Diplomacy country domestic](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/07-diplomacy-country-domestic.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/07-diplomacy-country-domestic.jpg)
+
+**Diplomacy country interactions**
+
+[![Diplomacy country interactions](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/07-diplomacy-country-interactions.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/07-diplomacy-country-interactions.jpg)
+
+**Diplomacy country relations**
+
+[![Diplomacy country relations](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/07-diplomacy-country-relations.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/07-diplomacy-country-relations.jpg)
+
+**Diplomacy country**
+
+[![Diplomacy country](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/07-diplomacy-country.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/07-diplomacy-country.jpg)
+
+**Diplomacy nation formation**
+
+[![Diplomacy nation formation](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/07-diplomacy-nation-formation.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/07-diplomacy-nation-formation.jpg)
+
+**Diplomacy overview**
+
+[![Diplomacy overview](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/07-diplomacy-overview.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/07-diplomacy-overview.jpg)
+
+**Release subject**
+
+[![Release subject](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/07-diplomacy-release-subject.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/07-diplomacy-release-subject.jpg)
+
+**Diplomacy subjects**
+
+[![Diplomacy subjects](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/07-diplomacy-subjects.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/07-diplomacy-subjects.jpg)
+
+
+### Technology
+
+Compare the three trees and their backgrounds.
+
+**Technology military**
+
+[![Technology military](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/08-technology-military.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/08-technology-military.jpg)
+
+**Technology production**
+
+[![Technology production](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/08-technology-production.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/08-technology-production.jpg)
+
+**Technology society**
+
+[![Technology society](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/08-technology-society.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/08-technology-society.jpg)
+
+
+### Society
+
+Status distributions, culture, religion and class breakdowns.
+
+**Society classes**
+
+[![Society classes](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/09-society-classes.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/09-society-classes.jpg)
+
+**Society cultures**
+
+[![Society cultures](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/09-society-cultures.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/09-society-cultures.jpg)
+
+**Society overview**
+
+[![Society overview](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/09-society-overview.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/09-society-overview.jpg)
+
+**Society religion**
+
+[![Society religion](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/09-society-religion.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/09-society-religion.jpg)
+
+
+### Population
+
+Overview and purchases, charts, detailed rows, national characters and census.
+
+**Population census**
+
+[![Population census](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/10-population-census.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/10-population-census.jpg)
+
+**Population charts**
+
+[![Population charts](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/10-population-charts.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/10-population-charts.jpg)
+
+**Population detailed list**
+
+[![Population detailed list](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/10-population-detailed-list.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/10-population-detailed-list.jpg)
+
+**Population expanded**
+
+[![Population expanded](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/10-population-expanded.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/10-population-expanded.jpg)
+
+**Population national characters**
+
+[![Population national characters](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/10-population-national-characters.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/10-population-national-characters.jpg)
+
+**Population overview**
+
+[![Population overview](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/10-population-overview.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/10-population-overview.jpg)
+
+
+### Journal
+
+Illustrated entries, decisions and nation formation.
+
+**Journal decisions**
+
+[![Journal decisions](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/11-journal-decisions.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/11-journal-decisions.jpg)
+
+**Journal entries**
+
+[![Journal entries](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/11-journal-entries.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/11-journal-entries.jpg)
+
+**Journal nation formation**
+
+[![Journal nation formation](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/11-journal-nation-formation.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/11-journal-nation-formation.jpg)
+
+
+### Companies
+
+National company card and global comparison.
+
+**Companies global**
+
+[![Companies global](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/12-companies-global.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/12-companies-global.jpg)
+
+**Companies national**
+
+[![Companies national](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/preview/12-companies-national.jpg)](file:///C:/Users/virtu.RAYMONDPC/.codex/visualizations/2026/12/20/01a2918a-6a92-7782-933a-ac81c5dca19e/Victoria-3/12-companies-national.jpg)
