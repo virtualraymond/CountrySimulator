@@ -109,12 +109,19 @@ Shader "Ledger/EarthTerrain"
                     grass=lerp(grass,meadow,.52)*float3(.82,.92,.96);
                     grass=lerp(grass,float3(.29,.41,.22),.28)+variation*.28;
                     float2 road=abs(p-float2(0,10.25))-float2(22,2.83);
-                    float side=abs(abs(p.x)-24.5)-1.18;
-                    float lanes=min(side,min(abs(p.y+21)-1.25,abs(p.y-10.25)-1.35));
+                    // Rotated grid centred on the courthouse. Match the seeded town lots.
+                    float2 town=p+float2(-24,54);
+                    float2 travel=max(abs(town)-float2(100,80),0);
+                    float2 bend=1.6*travel*.1*sin(travel*.038);
+                    float2 arterial=abs(town.yx-bend)-float2(1.92,1.65);
+                    float lanes=min(arterial.x,arterial.y);
+                    float crossStreet=abs(abs(town.x)-48)-1.1;
+                    float row=min(abs(abs(town.y)-32.5),abs(abs(town.y)-65))-1.12;
+                    lanes=min(lanes,min(max(crossStreet,abs(town.y)-65),max(row,abs(town.x)-80)));
                     float edge=min(max(road.x,road.y),lanes)+rough;
                     float steps=min(abs(p.x),abs(abs(p.x)-15.4))-.62;
                     float paths=max(steps,abs(p.y-5.4)-2.5);
-                    float worn=(1-smoothstep(-.48,.82,min(edge,paths+rough*.46)))*(1-smoothstep(45,95,length(p)));
+                    float worn=(1-smoothstep(-.48,.82,min(edge,paths+rough*.46)))*(1-smoothstep(175,220,length(town)));
                     float3 turf=lerp(grass,dirt*.84,worn);
                     float occlusion=1-.26*(1-smoothstep(.0,2.1,max(road.x,road.y)));
                     float extent=1-smoothstep(900,3400,length(p));

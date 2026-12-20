@@ -45,6 +45,7 @@ namespace Ledger.RealEarth
         public readonly List<string> Ids = new List<string>();
         public readonly List<string> Owners = new List<string>();
         public readonly List<Point> Centers = new List<Point>();
+        public readonly List<double> OpeningPopulation = new List<double>();
         public readonly List<string> Towns = new List<string>();
         readonly Dictionary<int,List<Ring>> cells = new Dictionary<int,List<Ring>>();
         static int Cell(double x,double y) => (int)Math.Floor(x)*200+(int)Math.Floor(y);
@@ -57,6 +58,7 @@ namespace Ledger.RealEarth
                 Ids.Add((string)row["id"]);
                 Owners.Add((string)row["nation"]);
                 Centers.Add(new Point((double)row["x"],(double)row["y"]));
+                OpeningPopulation.Add((double?)row["pop"] ?? 0);
                 Towns.Add((string)row["town"] ?? (string)row["name"]);
                 foreach(var path in row["rings"])
                 {

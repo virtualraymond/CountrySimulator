@@ -27,7 +27,8 @@ namespace Ledger.RealEarth.Editor
                     {
                         case 48:c.Focus(new Point(-92,-44),4,1.8);break;
                         case 186:c.Focus(new Point(-86,-43.7),14,1.3);break;
-                        case 300:c.Focus(new Point(earth.Street.X,earth.Street.Y-.003),8500,3.2);break;
+                        case 276:c.Focus(earth.Geography.Centers[earth.Geography.Towns.IndexOf("Indianapolis")],1470,2.1);break;
+                        case 445:c.Focus(new Point(earth.Street.X,earth.Street.Y-.003),8500,1.35);break;
                         case 574:c.Focus(new Point(0,EarthCamera.AtlasSouth),1,2);break;
                     }
                     c.Advance(1.0/60);
@@ -54,7 +55,8 @@ namespace Ledger.RealEarth.Editor
             }
             Debug.Log("Real Earth selection passed "+geo.Ids.Count+" states");
             var owner=new GameObject("Map verification");
-            var rt=new RenderTexture(2560,1440,24);
+            var rt=Environment.GetEnvironmentVariable("LEDGER_4K")=="1"
+                ? new RenderTexture(3840,2160,24) : new RenderTexture(2560,1440,24);
             var previous=RenderTexture.active;
             try
             {
@@ -102,6 +104,10 @@ namespace Ledger.RealEarth.Editor
                 earth.Camera.ReducedMotion=true;
                 earth.Camera.World();
                 Shot("unity-reset");
+                earth.Camera.Focus(focus,1470,0);
+                Shot("unity-town");
+                earth.Camera.Focus(focus,4030,0);
+                Shot("unity-square");
                 earth.Camera.Focus(new Point(earth.Street.X,earth.Street.Y-.003),8500,0);
                 Shot("unity-street");
                 if(!earth.StreetLoaded)throw new InvalidDataException("Indianapolis did not load");
