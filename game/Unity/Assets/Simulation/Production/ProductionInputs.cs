@@ -14,7 +14,7 @@ namespace Ledger.Simulation.Production
         readonly JObject world;
         readonly GameTables tables;
         readonly Action<JObject> reason;
-        readonly JObject[] buildings;
+        readonly JArray buildings;
         readonly ProductionPlan plan;
         readonly string[] services;
         readonly int[] nations;
@@ -61,22 +61,27 @@ namespace Ledger.Simulation.Production
             this.tables = tables;
             this.reason = reason;
             width = tables["goods"].Count;
-            services = (tables.Has("services") ? tables.Rows("services") :
-                tables.Rows("goods").Where((_, i) => MarketOrder.ServiceSlot(tables, i)))
-                .Select(x => (string)x["id"]).ToArray();
+            services = NativeServices.Names(tables);
             sector = recipes.ServiceIndex("construction");
             nations = Read<int>(world["states"]["nation"]);
             tech = Read<byte>((world["nations"] as JObject)?["tech"]);
             union = Read<sbyte>((world["diplo"] as JObject)?["union"]);
             output = Read<double>((world["politics"] as JObject)?["outMult"]);
             demand = Read<double>((world["services"] as JObject)?["demand"]);
-            Stocks = stocks ?? new MarketStocks(new MarketGoods(tables),
+            Stocks = stocks ?? new MarketStocks(NativeClearing.GoodsFor(tables),
                 Read<double>(world["stocks"]["qty"]), Read<double>(world["stocks"]["inQty"]),
                 Read<double>(world["stocks"]["store"]));
             Used = used ?? Read<double>(world["flows"]["used"]);
-            buildings = world["buildings"].Children<JObject>().ToArray();
+            buildings = (JArray)world["buildings"];
             this.plan = plan ?? new ProductionPlan(tables, world, recipes);
-            factors = new double?[buildings.Length];
+            var buffers=stocks==null ? null : native?.ClearingBuffers;
+            if(buffers==null)factors=new double?[buildings.Count];
+            else
+            {
+                if(buffers.Factors?.Length!=buildings.Count)buffers.Factors=new double?[buildings.Count];
+                else Array.Clear(buffers.Factors,0,buildings.Count);
+                factors=buffers.Factors;
+            }
             construction = new double?[nations.Length];
         }
 
@@ -121,7 +126,7 @@ namespace Ledger.Simulation.Production
         public bool Stopped(int buildingIndex)
         {
             if (output == null) return false;
-            var bd = buildings[buildingIndex];
+            var bd = (JObject)buildings[buildingIndex];
             int cls = Scalar.OptionalInteger(world["politics"]["typeCls"][BuildingMetrics.KindOf(bd)]) ?? 3;
             return output[BuildingMetrics.StateOf(bd) * 4 + cls] == 0;
         }
@@ -210,7 +215,7 @@ namespace Ledger.Simulation.Production
         public double PostingFactor(int buildingIndex)
         {
             if (factors[buildingIndex] is double hit) return hit;
-            var b = buildings[buildingIndex];
+            var b = (JObject)buildings[buildingIndex];
             var r = plan.Methods[buildingIndex];
             double scale = r.Inputs.Length > 0 && sector >= 0 && (string)b["type"] == "construction"
                 ? ConstructionUse((int)b["state"]) : 1;

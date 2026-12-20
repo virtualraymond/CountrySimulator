@@ -11,6 +11,8 @@ namespace Ledger.Simulation
     {
         readonly Queue<float[]> prices = new Queue<float[]>();
         readonly HashSet<string> active = new HashSet<string>();
+        readonly HashSet<int> shortages=new HashSet<int>();
+        readonly (int index,double weeks)[] candidates=new (int,double)[3];
         readonly Dictionary<int,int> last = new Dictionary<int,int>();
         readonly bool rent;
 
@@ -19,6 +21,7 @@ namespace Ledger.Simulation
         public void Seed(NativeWorld w)
         {
             active.Clear();
+            shortages.Clear();
             last.Clear();
             prices.Clear();
             Record(w);
@@ -26,8 +29,11 @@ namespace Ledger.Simulation
 
         void Record(NativeWorld w)
         {
-            if (prices.Count == 5) prices.Dequeue();
-            prices.Enqueue(w.Column<double>(w.State["markets"]["price"]).Select(x=>(float)x).ToArray());
+            var source=w.Column<double>(w.State["markets"]["price"]);
+            var sample=prices.Count==5 ? prices.Dequeue() : null;
+            if(sample?.Length!=source.Length)sample=new float[source.Length];
+            for(int i=0;i<source.Length;i++)sample[i]=(float)source[i];
+            prices.Enqueue(sample);
         }
 
         public JArray Update(NativeWorld w,int n,JObject scratch,JArray reasons)
@@ -46,14 +52,18 @@ namespace Ledger.Simulation
             var current=w.Column<double>(m["price"]);
             var bases=m["base"]==null ? null : w.Column<double>(m["base"]);
             double Base(int i) => bases?[i] ?? Scalar.OptionalReal(goods[i%count]["basePrice"]) ?? 1;
-            void Edge(string key,bool present,JObject entry)
+            bool Edge(string key,bool present)
             {
-                if (!present) { active.Remove(key); return; }
-                if (!active.Add(key)) return;
+                if(present)return active.Add(key);
+                active.Remove(key);
+                return false;
+            }
+            void Emit(JObject entry)
+            {
                 entry.AddFirst(new JProperty("week",week));
                 output.Add(entry);
             }
-            var candidates=new List<(int index,double weeks)>();
+            int countBest=0;
             foreach (int state in states)
             for (int g=0;g<count;g++)
             {
@@ -72,21 +82,32 @@ namespace Ledger.Simulation
                     {
                         double slope=(previous-prices.Peek()[i])/4;
                         double weeks=(ceiling-p)/slope;
-                        if (weeks>=2 && weeks<=8) { candidates.Add((i,weeks)); continue; }
+                        if (weeks>=2 && weeks<=8)
+                        {
+                            // Strict comparison retains state/good order on ties.
+                            int pos=countBest;
+                            while(pos>0 && weeks<candidates[pos-1].weeks)pos--;
+                            if(pos<candidates.Length)
+                            {
+                                if(countBest==candidates.Length)shortages.Remove(candidates[countBest-1].index);
+                                else countBest++;
+                                for(int j=countBest-1;j>pos;j--)candidates[j]=candidates[j-1];
+                                candidates[pos]=(i,weeks);
+                                continue;
+                            }
+                        }
                     }
                 }
-                active.Remove("short:"+i);
+                shortages.Remove(i);
             }
-            int rank=0;
-            foreach (var (i,weeks) in candidates.OrderBy(x=>x.weeks))
+            for(int rank=0;rank<countBest;rank++)
             {
-                string key="short:"+i;
-                if (++rank>3) { active.Remove(key); continue; }
-                if (active.Contains(key)) continue;
+                var (i,weeks)=candidates[rank];
+                if(!shortages.Add(i))continue;
                 last[i]=week;
                 string id=Scalar.Text(goods[i%count]["id"]);
                 var maker=tables.Rows("methods").FirstOrDefault(r=>r["outputs"]?.Any(o=>Scalar.Text(o["good"])==id)==true);
-                Edge(key,true,new JObject { ["kind"]="shortage-forecast",["state"]=tables["states"][i/count]["id"],
+                Emit(new JObject { ["kind"]="shortage-forecast",["state"]=tables["states"][i/count]["id"],
                     ["good"]=id,["weeks"]=Math.Max(1,Math.Ceiling(weeks-1e-9)),["maker"]=maker?["building"] });
             }
 
@@ -95,9 +116,9 @@ namespace Ledger.Simulation
             if (nat?["debt"]!=null && nat["outputYear"]!=null)
             {
                 double debt=Val(nat["debt"],n), year=Val(nat["outputYear"],n), ratio=year>0 ? debt/year : 0;
-                Edge("debt",ratio>=.65 && ratio<.8,new JObject { ["kind"]="debt-nearing",["nation"]=nation,["debt_output"]=ratio });
+                if(Edge("debt",ratio>=.65 && ratio<.8))Emit(new JObject { ["kind"]="debt-nearing",["nation"]=nation,["debt_output"]=ratio });
                 double revenue=Val(nat["revenueYear"],n), share=revenue>0 ? Val(nat["serviceYear"],n)/revenue : 0;
-                Edge("service",debt>0 && share>=.3 && share<=.4,new JObject { ["kind"]="service-nearing",["nation"]=nation,["service_share"]=share });
+                if(Edge("service",debt>0 && share>=.3 && share<=.4))Emit(new JObject { ["kind"]="service-nearing",["nation"]=nation,["service_share"]=share });
             }
             int staple=Scalar.OptionalInteger(s["households"]?["staple"])??-1;
             if (staple<0) staple=Array.FindIndex(goods.Rows.ToArray(),g=>Scalar.Text(g["category"])=="staple");
@@ -105,7 +126,7 @@ namespace Ledger.Simulation
             if (staple>=0)
             {
                 int dear=states.Select(x=>x*count+staple).Count(i=>Base(i)>0 && current[i]>=1.4*Base(i));
-                Edge("bread",dear>=2,new JObject { ["kind"]="bread-dear",["nation"]=nation,["count"]=dear,["good"]=goods[staple]["id"] });
+                if(Edge("bread",dear>=2))Emit(new JObject { ["kind"]="bread-dear",["nation"]=nation,["count"]=dear,["good"]=goods[staple]["id"] });
             }
             if (rent && Scalar.OptionalFlag(s["pop"]?["on"])==true && s["pop"]["rentAvg"]!=null && s["services"]?["price"]!=null)
             {
@@ -122,7 +143,7 @@ namespace Ledger.Simulation
                         if (p/avg>=1.2) high++;
                         top=Math.Max(top,p/avg);
                     }
-                    Edge("rent",high>=Math.Min(2,Math.Max(1,states.Length-1)),new JObject
+                    if(Edge("rent",high>=Math.Min(2,Math.Max(1,states.Length-1))))Emit(new JObject
                         { ["kind"]="rent-squeeze",["nation"]=nation,["count"]=high,["ratio"]=top });
                 }
             }
@@ -133,7 +154,7 @@ namespace Ledger.Simulation
                 int i=n*13;
                 double growth=ring[i]>1 ? ring[i+12]/ring[i]-1 : 0;
                 bool near=Val(banks["panic"],n)==0 && Val(banks["phase"],n)!=2 && growth>=.11 && growth<=.15 && ring[i+12]>ring[i+11];
-                Edge("overheat",near,new JObject { ["kind"]="overheat-nearing",["nation"]=nation,["growth"]=growth });
+                if(Edge("overheat",near))Emit(new JObject { ["kind"]="overheat-nearing",["nation"]=nation,["growth"]=growth });
             }
             Record(w);
             return output;

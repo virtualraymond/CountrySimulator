@@ -15,7 +15,7 @@ namespace Ledger.Simulation
         // accumulator outlive a read or receive writes.
         internal sealed class Columns
         {
-            internal double[] Qty, Stock, Transit, Made, Used, ShippedIn, ShippedOut, Owned;
+            internal double[] Qty, Stock, Transit, Made, Used, ShippedIn, ShippedOut, Owned, Inside, Opening;
             internal Action<double[],double[]> Inventory;
             internal readonly System.Collections.Generic.List<(string Name,int Length,int Cell,double Value)> Invalid =
                 new System.Collections.Generic.List<(string,int,int,double)>();
@@ -53,15 +53,15 @@ namespace Ledger.Simulation
             var qty = live==null ? Column(input) : live.Qty;
             var stock = live==null ? Column(input) : live.Stock;
             var transit = live==null ? Column(input) : live.Transit;
-            if (live!=null) qty=(double[])qty.Clone();
+            var snapshot=live==null ? qty : live.Opening ?? new double[qty.Length];
             bool round = stock != null && (bool)packet["qty32"];
             for (int i = 0; i < qty.Length; i++)
             {
                 double total = stock == null ? qty[i] : qty[i] + At(stock, i);
                 // TypedArray.map rounds the opening sum only when qty is a Float32Array.
-                qty[i] = (round ? (double)(float)total : total) + At(transit, i);
+                snapshot[i] = (round ? (double)(float)total : total) + At(transit, i);
             }
-            opening = qty;
+            opening = snapshot;
         }
 
         static bool Near(double x, double y) =>
@@ -80,7 +80,7 @@ namespace Ledger.Simulation
             var shippedIn = live==null ? Column(input) : live.ShippedIn;
             var shippedOut = live==null ? Column(input) : live.ShippedOut;
             var owned = live==null ? Column(input) : live.Owned;
-            var inside = stock == null ? null : new double[stock.Length];
+            var inside = stock == null ? null : live?.Inside ?? new double[stock.Length];
             int goods = (int)packet["dims"]["nGoods"], states = (int)packet["dims"]["nStates"];
             int nations = (int)packet["dims"]["nNations"], week = (int)packet["week"];
             var breaks = new JArray();

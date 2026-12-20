@@ -60,7 +60,13 @@ namespace Ledger.Simulation
             {
                 W = w;
                 buildings=(JArray)w.State["buildings"];
-                producers=new Producer[buildings.Count];
+                var buffers=w.ClearingBuffers;
+                if(buffers==null)producers=new Producer[buildings.Count];
+                else
+                {
+                    if(buffers.Producers?.Length!=buildings.Count)buffers.Producers=new Producer[buildings.Count];
+                    producers=buffers.Producers;
+                }
                 // Bind each column once. The price setters mutate its elements during clearing.
                 double[] Bind(string group,string field) => w.State[group]?[field] is JObject marker ? w.Column<double>(marker) : null;
                 Output=Bind("mods","output");
@@ -81,21 +87,11 @@ namespace Ledger.Simulation
                 Plan = scratch.Annotation<ProductionPlan>() ?? throw new InvalidOperationException("Missing production plan");
                 var recipes = Recipes.Shared(T);
                 Dues = new NativeWorld.NumericColumn(w,scratch["hh"]?["dues"]);
-                Inputs = new ProductionInputs(w.State,T,recipes,Reason,plan:Plan,native:w);
+                var stocks=NativeClearing.PostingStocks(w,scratch,out Store,out GoodIds,out Bulk);
+                Inputs = new ProductionInputs(w.State,T,recipes,Reason,stocks:stocks,plan:Plan,native:w);
                 Nations = w.Column<int>(w.State["states"]["nation"]);
                 G = T["goods"].Count;
                 K = recipes.ServiceCount;
-                Store=new bool[G];
-                GoodIds=new string[G];
-                Bulk=new double[G];
-                for(int i=0;i<G;i++)
-                {
-                    var good=T["goods"][i];
-                    GoodIds[i]=Scalar.Text(good["id"]);
-                    Store[i]=Scalar.Text(good["spoil"])!="Never stored";
-                    var bulk=good["bulk"];
-                    if(bulk?.Type==JTokenType.Float || bulk?.Type==JTokenType.Integer)Bulk[i]=Scalar.Real(bulk);
-                }
                 Grain = T["goods"].IndexOf(Scalar.Text(T.Find("needs","staple_food")?["goods"]?.First?["good"]) ?? "grain");
                 if (Grain < 0) Grain = T["goods"].IndexOf("grain");
                 Sector = recipes.ServiceIndex("construction");
@@ -166,15 +162,19 @@ namespace Ledger.Simulation
                 if (tag >= 0 && !service && qty > 0 && p.Store[idx])
                     qty = Math.Max(0,qty + (4 * qty - p.Inputs.Stocks.InOf(bd,idx)) / 4);
                 if (!(qty > 0)) { Fill(bd,tag,1); continue; }
-                double revenue = 0, cost = 0;
-                foreach (var f in recipe.Outputs) revenue += f.PerCapacity * p.Price(s,f);
-                foreach (var f in recipe.Inputs) cost += f.PerCapacity * p.Price(s,f);
-                double bid = tag >= 0 ? (revenue - (cost - order.Quantity * p.Price(s,recipe.Inputs[tag]))) / order.Quantity
-                                      : (revenue - cost) * running / qty;
+                double bid;
                 if ((sector && !service) || producer.Public)
                 {
                     double basis=p.Price(s,idx,service,"base");
                     bid=1.75*(basis!=0?basis:p.Price(s,idx,service,"price"));
+                }
+                else
+                {
+                    double revenue = 0, cost = 0;
+                    foreach (var f in recipe.Outputs) revenue += f.PerCapacity * p.Price(s,f);
+                    foreach (var f in recipe.Inputs) cost += f.PerCapacity * p.Price(s,f);
+                    bid = tag >= 0 ? (revenue - (cost - order.Quantity * p.Price(s,recipe.Inputs[tag]))) / order.Quantity
+                                          : (revenue - cost) * running / qty;
                 }
                 if (!(bid > 0)) bid = 0;
                 if (tag <= -3 || (tag >= 0 && service)) Fill(bd,tag,0);

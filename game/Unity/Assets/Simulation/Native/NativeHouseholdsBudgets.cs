@@ -152,6 +152,10 @@ namespace Ledger.Simulation
             if(w.LiveAccounts)w.BudgetBuffers=buffers;
             var inputs=new HouseholdBudget.Inputs {
                 Buffers=buffers,
+                // Existing private columns preserve nonworkers and level zero. A
+                // missing column is still installed in its original marker order.
+                PayDestination=needs.Packages!=null && h["payC"]!=null && h["payPackages"] is JObject payMarker
+                    && w.LiveAccounts ? w.Column<double>(payMarker) : null,
                 Tech=Tech(w), Types=ActiveTypes(w), Pins=pins, Principles=Principles(w),
                 Package=PackageValues.Value, Rate=dv?.Type==JTokenType.Boolean && !Scalar.Flag(dv) ? 0 : Scalar.OptionalReal((dv as JObject)?["rate"])??.05,
                 Weeks=Scalar.OptionalReal((dv as JObject)?["weeks"])??8,
@@ -222,7 +226,7 @@ namespace Ledger.Simulation
                 h["payPackages"] ??= w.AddColumn(new double[count*100]);
                 var pay = result["payPackages"];
                 var dest = w.Column<double>(h["payPackages"]);
-                if (h["payC"] != null) for (int i=0;i<count;i++)
+                if (!ReferenceEquals(pay,dest) && h["payC"] != null) for (int i=0;i<count;i++)
                 {
                     if(!(heads[i]>0))continue;
                     double workers=groups.Workers(i%np,heads[i],n?.Length==heads.Length*3?n[3*i+1]:(double?)null,

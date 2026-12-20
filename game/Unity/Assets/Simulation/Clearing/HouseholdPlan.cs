@@ -29,18 +29,20 @@ namespace Ledger.Simulation
         public readonly struct Basket
         {
             public readonly double[] Values, Curve;
+            internal readonly int Offset;
             public double this[int k] => Values[k];
-            public Basket(double[] values, double[] curve = null)
+            public Basket(double[] values, double[] curve = null, int offset=0)
             {
                 Values = values;
                 Curve = curve;
+                Offset = offset;
             }
         }
 
         // v3Pkg = V3_PKG. packages is wealth-major. For four-basket data
         // v3Needs[i] holds the V3_NEED_PKG rows mapped to need i, in order.
         public HouseholdPlan(double[] pn, double psv, double hps, double[] v3Pkg,
-            double[] packages = null, int fine = -1, double[][][] v3Needs = null)
+            double[] packages = null, int fine = -1, double[][][] v3Needs = null, double[] unitBuffer=null)
         {
             prices = pn;
             servicePrice = psv;
@@ -50,22 +52,26 @@ namespace Ledger.Simulation
             this.fine = fine;
             this.v3Needs = v3Needs;
             if (packages == null) return;
-            unit = new double[Max + 1];
+            unit = unitBuffer ?? new double[Max + 1];
             for (int l = 1; l <= Max; l++)
+            {
+                double sum=0;
                 for (int i = 0; i < pn.Length; i++)
-                    unit[l] += packages[l * pn.Length + i] * pn[i];
+                    sum += packages[l * pn.Length + i] * pn[i];
+                unit[l]=sum;
+            }
         }
 
         public Basket Costs(Quantities group, double heads) => Costs(group,heads,new double[4],null);
 
-        internal Basket Costs(Quantities group,double heads,double[] values,double[] curve)
+        internal Basket Costs(Quantities group,double heads,double[] values,double[] curve,int offset=0)
         {
             if (unit != null)
             {
                 curve ??= new double[Max + 1];
-                for (int l = 1; l <= Max; l++) curve[l] = unit[l] * heads * group.Dc;
-                for (int k = 0; k < 4; k++) values[k] = curve[Levels[k]];
-                return new Basket(values, curve);
+                for (int l = 1; l <= Max; l++) curve[offset+l] = unit[l] * heads * group.Dc;
+                for (int k = 0; k < 4; k++) values[k] = curve[offset+Levels[k]];
+                return new Basket(values, curve, offset);
             }
             for (int k = 0; k < 4; k++)
             {
@@ -125,7 +131,7 @@ namespace Ledger.Simulation
 
         public double BasketAt(Basket c, double level)
         {
-            if (c.Curve != null) return c.Curve[(int)Math.Max(0, Math.Min(Max, level))];
+            if (c.Curve != null) return c.Curve[c.Offset+(int)Math.Max(0, Math.Min(Max, level))];
             double v = PackageAt(level);
             if (level <= Levels[0]) return c[0] * v / pkg[Levels[0]];
             for (int k = 0; k < 3; k++)
@@ -134,14 +140,16 @@ namespace Ledger.Simulation
             return c[3] * v / pkg[Levels[3]];
         }
 
+        internal double LevelOfCost(double[] curve,int offset,double x)
+        {
+            for(int l=Max;l>0;l--)
+                if(curve[offset+l]>0 && curve[offset+l]<=x)return l;
+            return 0;
+        }
+
         public double LevelOfCost(Basket c, double x)
         {
-            if (c.Curve != null)
-            {
-                for (int l = Max; l > 0; l--)
-                    if (c.Curve[l] > 0 && c.Curve[l] <= x) return l;
-                return 0;
-            }
+            if (c.Curve != null) return LevelOfCost(c.Curve,c.Offset,x);
             if (!(c[0] > 0) || !(x > 0)) return 0;
             if (x >= c[3]) return PackageLevel(x / c[3] * pkg[Levels[3]]);
             return WlOfLam(LevelOf(x, c));
@@ -191,7 +199,7 @@ namespace Ledger.Simulation
             if (packages != null)
             {
                 int l = wealth ?? Math.Max(1, TopLevel(c, x));
-                double target = c.Curve[l] * group.Market;
+                double target = c.Curve[c.Offset+l] * group.Market;
                 double fraction = target > 0 ? Math.Min(1, x / target) : 0;
                 for (int i = 0; i < n; i++)
                     qh[i] = packages[l * n + i] * group.Dc * group.Market * fraction;

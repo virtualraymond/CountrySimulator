@@ -508,6 +508,7 @@ namespace Ledger.Simulation
         public readonly bool[] Rail;
         public readonly Recipe[] Methods;
         public readonly double[] Carting;
+        (bool Emit,double Run,double Noted)[] reports;
 
         static List<T>[] Lists<T>(int count)
         {
@@ -516,7 +517,19 @@ namespace Ledger.Simulation
             return slots;
         }
 
+        // Only the campaign's transaction workspace lends a previous plan.
+        // Sparse cells retain capacity, while their orders are rebuilt in building order.
+        static List<T>[] Reset<T>(List<T>[] rows,int count)
+        {
+            if(rows?.Length!=count)return new List<T>[count];
+            foreach(var row in rows)row?.Clear();
+            return rows;
+        }
+
         public ProductionPlan(GameTables t, JObject state, Recipes recipes, bool sparseServices=false, double[] carting=null)
+            : this(t,state,recipes,sparseServices,carting,null) {}
+
+        internal ProductionPlan(GameTables t,JObject state,Recipes recipes,bool sparseServices,double[] carting,ProductionPlan previous)
         {
             tables = t;
             int states = t["states"].Count;
@@ -524,15 +537,17 @@ namespace Ledger.Simulation
             services = recipes.ServiceCount;
             // Most state-good cells have no building orders. Preserve the
             // building traversal order and allocate only on the first post.
-            GoodSellers = new List<int>[states * goods];
-            ServiceSellers = sparseServices ? new List<int>[states * services] : Lists<int>(states * services);
-            GoodBuyers = new List<Order>[states * goods];
-            ServiceBuyers = sparseServices ? new List<Order>[states * services] : Lists<Order>(states * services);
-            Rail = new bool[states];
-            Plots = new int[states];
+            GoodSellers = Reset(previous?.GoodSellers,states * goods);
+            ServiceSellers = sparseServices ? Reset(previous?.ServiceSellers,states * services) : Lists<int>(states * services);
+            GoodBuyers = Reset(previous?.GoodBuyers,states * goods);
+            ServiceBuyers = sparseServices ? Reset(previous?.ServiceBuyers,states * services) : Lists<Order>(states * services);
+            Rail = previous?.Rail.Length==states ? previous.Rail : new bool[states];
+            if(previous!=null)Array.Clear(Rail,0,states);
+            Plots = previous?.Plots.Length==states ? previous.Plots : new int[states];
             Array.Fill(Plots, -1);
             var buildings = (JArray)state["buildings"];
-            Methods = new Recipe[buildings.Count];
+            Methods = previous?.Methods.Length==buildings.Count ? previous.Methods : new Recipe[buildings.Count];
+            reports=previous?.reports;
             Carting = carting ?? new double[buildings.Count];
             if (Carting.Length != buildings.Count) throw new ArgumentException(nameof(carting));
             if (carting != null) Array.Clear(carting, 0, carting.Length);
@@ -642,7 +657,9 @@ namespace Ledger.Simulation
             int week=Scalar.Integer(state["week"]);
             // Reset and plan one independent row at a time. Queue only
             // changes large enough to report, preserving building order.
-            var changes=new (bool Emit,double Run,double Noted)[Methods.Length];
+            if(reports?.Length!=Methods.Length)reports=new (bool,double,double)[Methods.Length];
+            else Array.Clear(reports,0,reports.Length);
+            var changes=reports;
             int blocks=resetLive && Methods.Length>=512?Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)):1;
             void Prepare(int block)
             {

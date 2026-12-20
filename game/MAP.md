@@ -20,4 +20,5 @@ Use after workspace startup reading. For file details open only the relevant ent
 - tools/ — generators, diagnostics and verification scripts.
 - tutorial/ — guided scenarios.
 - ui/ — browser reference interface.
+- workspace/ — shared instructions, both UI check skills and [UI progress](workspace/docs/ledger/reference/ui/verification.md).
 - worker/ — browser simulation worker and messages.
