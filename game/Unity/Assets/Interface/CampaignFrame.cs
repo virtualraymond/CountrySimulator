@@ -357,7 +357,10 @@ namespace Ledger.Player
             rank.text=place>0?place.ToString():"–";
             foreach(var entry in RailItems)
             {
-                var button=Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?33:28,()=>Go(entry.route),route==entry.route);
+                var button=Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?33:28,()=>{
+                    if(entry.route=="laws")Open("laws","overview");
+                    else Go(entry.route);
+                },route==entry.route);
                 ContextLink(button,entry.route);
 
             }
@@ -511,7 +514,7 @@ namespace Ledger.Player
             };
             Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"));
             Seal(dock,"ui-dock-construction","Buildings",51,()=>Open("buildings"));
-            Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws"));
+            Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws","overview"));
             Seal(dock,"ui-dock-diplomacy","Diplomacy",51,()=>Open("diplomacy"));
             Seal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"));
             Seal(dock,"ui-nav-why","Explain",34,()=>Navigate("why"));

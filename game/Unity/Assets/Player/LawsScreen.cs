@@ -27,7 +27,7 @@ namespace Ledger.Player
             int gov=(int?)model["governance"]??0;
             string role=gov switch{1=>"Monarch",2=>"President",3=>"Prime Minister",_=>"Head of state"};
             string form=gov switch{1=>"Monarchy",2=>"Presidential Republic",3=>"Parliamentary Republic",_=>"Government"};
-            string tab=(string)view["politicsTab"]??"overview";
+            string tab=(string)view["politicsTab"]??"laws";
             var tabs=ReportLine(panel,42);
             var status=ReportCopy(panel,"",14,true);
             status.style.display=DisplayStyle.None;
@@ -91,7 +91,7 @@ namespace Ledger.Player
                     double count=Math.Max(1e-8,(double)g["people"]);
                     SocietyBand(shares,(double)g["loy"]/count,BarGreen);
                     SocietyBand(shares,(double)g["rad"]/count,BarRed);
-                    BarAction(row,ReportHeads(g["loy"])+" loyalists · "+ReportHeads(g["rad"])+" radicals",()=>Navigate("radicals"));
+                    BarAction(row,ReportHeads(g["loy"])+" loyalists · "+ReportHeads(g["rad"])+" radicals",()=>Navigate("radicals",null,2));
                 }
             }
             void Legitimacy(VisualElement parent)
@@ -782,7 +782,7 @@ namespace Ledger.Player
                     var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
                     var cabinet=Box(line,country["name"]+"   ·   Government");
                     cabinet.style.flexGrow=1.45f;
-                    var summary=ReportLine(cabinet,153);
+                    var summary=ReportLine(cabinet,177);
                     summary.style.backgroundImage=Painting("bn-parliament",true);
                     summary.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
                     summary.style.unityBackgroundImageTintColor=new Color(.44f,.44f,.44f);
@@ -804,7 +804,11 @@ namespace Ledger.Player
                     double inhabitants=Math.Max(1e-8,(double)allegiance["total"]["people"]);
                     foreach(string side in new[]{"rad","loy"}){
                         var total=allegiance["total"][side];
-                        ReportCopy(rating,(side=="rad"?"Radicals   ":"Loyalists   ")+ReportHeads(total)+$" · {(double)total/inhabitants:P1}",12).style.color=side=="rad"?BarRed:BarGreen;
+                        var caption=(side=="rad"?"Radicals   ":"Loyalists   ")+ReportHeads(total)+$" · {(double)total/inhabitants:P1}";
+                        var link=ReportLink(rating,caption,()=>Navigate("radicals"));
+                        link.style.minHeight=22;link.style.fontSize=12;
+                        link.style.color=side=="rad"?BarRed:BarGreen;
+                        link.tooltip="Open Radicals and Loyalists";
                     }
                     Coalition(cabinet);
                     var opposition=Box(line,"Opposition");
