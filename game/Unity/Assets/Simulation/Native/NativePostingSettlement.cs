@@ -34,6 +34,36 @@ namespace Ledger.Simulation
             var taxPass=fiscal && monthEnd?NativePublicFinance.TaxPass(w,reasons,scratch):null;
             var records = (w.State["labour"] as JObject)?["wk"] as JObject;
             var buildings = (JArray)w.State["buildings"];
+            // Compute the independent account and ownership rows in blocks.
+            // Input consumption, events, taxes and transfers stay in building order.
+            var prepared=new (JArray Shares,double Profit,double Revenue,double Cost)[buildings.Count];
+            int blocks=w.LiveAccounts && buildings.Count>=512 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
+            void Prepare(int block)
+            {
+                int end=buildings.Count*(block+1)/blocks;
+                for(int b=buildings.Count*block/blocks;b<end;b++)
+                {
+                    var bd=(JObject)buildings[b];
+                    if(Scalar.OptionalFlag(bd["plot"])==true) continue;
+                    var a=bd["acct"];
+                    double cost = WeeklyAccount.Read(a,WeeklyAccount.Field.Wages) + WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs), revenue = WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue);
+                    double profit = revenue-cost, sold = WeeklyAccount.Optional(a,WeeklyAccount.Field.MainSold) ?? 0;
+                    WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,profit);
+                    NativeWorld.Put(bd,"sales",Scalar.OptionalReal(bd["sales"]) is double lastSold ? lastSold + .25*(sold-lastSold) : sold);
+                    double revE=revenue,costE=cost;
+                    if (Scalar.OptionalReal(bd["revE"]) is double oldRevenue && Scalar.OptionalReal(bd["costE"]) is double oldCost)
+                    {
+                        revE=oldRevenue+.25*(revenue-oldRevenue);
+                        costE=oldCost+.25*(cost-oldCost);
+                    }
+                    NativeWorld.Put(bd,"revE",revE);
+                    NativeWorld.Put(bd,"costE",costE);
+                    var shares = owned ? NativeFirms.NormShares(w,bd) : null;
+                    prepared[b]=(shares,profit,revE,costE);
+                }
+            }
+            if(blocks==1) Prepare(0);
+            else System.Threading.Tasks.Parallel.For(0,blocks,Prepare);
             for (int b = 0; b < buildings.Count; b++)
             {
                 var bd = p.Building(b);
@@ -43,20 +73,10 @@ namespace Ledger.Simulation
                 var r = p.Plan.Methods[b];
                 if (r.Inputs.Length > 0 && r.Outputs.Length == 0 && Scalar.OptionalFlag(bd["closed"]) != true &&
                     Scalar.OptionalFlag(bd["mothballed"]) != true && Scalar.Real(bd["capacity"]) > 0) p.Inputs.PostingFactor(b);
-                double cost = WeeklyAccount.Read(a,WeeklyAccount.Field.Wages) + WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs), revenue = WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue);
-                double profit = revenue-cost, sold = WeeklyAccount.Optional(a,WeeklyAccount.Field.MainSold) ?? 0;
-                WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,profit);
-                NativeWorld.Put(bd,"sales",Scalar.OptionalReal(bd["sales"]) is double lastSold ? lastSold + .25*(sold-lastSold) : sold);
-                double revE=revenue,costE=cost;
-                if (Scalar.OptionalReal(bd["revE"]) is double oldRevenue && Scalar.OptionalReal(bd["costE"]) is double oldCost)
-                {
-                    revE=oldRevenue+.25*(revenue-oldRevenue);
-                    costE=oldCost+.25*(cost-oldCost);
-                }
-                NativeWorld.Put(bd,"revE",revE);
-                NativeWorld.Put(bd,"costE",costE);
+                ref readonly var row=ref prepared[b];
+                var shares=row.Shares;
+                double profit=row.Profit,revE=row.Revenue,costE=row.Cost;
                 double target = 4*Math.Max(0,costE), tax = 0, service = 0, paid = 0;
-                var shares = owned ? NativeFirms.NormShares(w,bd) : null;
                 bool multiple = shares?.Count > 1;
                 double levels = 1, privateLevels = 0;
                 double[] taxes = null;

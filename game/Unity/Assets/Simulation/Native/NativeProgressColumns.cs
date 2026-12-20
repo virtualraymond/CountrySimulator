@@ -9,23 +9,43 @@ namespace Ledger.Simulation
     {
         Array Values(JToken token) => token is JObject ? w.Column(token) : null;
         double At(JToken token, int i, double fallback=0) => Values(token) is Array a ? NativeWorld.NumberAt(a, i) : fallback;
+        (int Nation, bool Public, double Value, double Wage)[] accountRows;
         void Accounts(double[] income,double[] wages)
         {
             var buildings=w.Data["buildings"];
             var index=buildings["index"];
             var types=buildings["rows"];
-            foreach(var b in state["buildings"])
+            var rows=(JArray)state["buildings"];
+            // Events can change owners between the feed and annual passes.
+            // Reuse the buffer, recompute the rows and sum in the original order.
+            if(accountRows==null || accountRows.Length<rows.Count)
+                accountRows=new (int,bool,double,double)[rows.Count];
+            int blocks=rows.Count>=512 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
+            void ReadRows(int block)
             {
-                int n=owners[Scalar.Integer(b["state"])];
-                if(n<0 || !(b["acct"] is JObject a))continue;
-                int? type=Scalar.OptionalInteger(index[Scalar.Text(b["type"])]);
-                double wage=WeeklyAccount.Optional(a,WeeklyAccount.Field.Wages)??double.NaN;
-                if(type.HasValue && Scalar.OptionalFlag(types[type.Value]["public"])==true)income[n]+=wage;
-                else
+                int end=rows.Count*(block+1)/blocks;
+                for(int i=rows.Count*block/blocks;i<end;i++)
                 {
-                    if(wages!=null)wages[n]+=wage;
-                    income[n]+=(WeeklyAccount.Optional(a,WeeklyAccount.Field.Revenue)??double.NaN)-(WeeklyAccount.Optional(a,WeeklyAccount.Field.Inputs)??double.NaN);
+                    var b=rows[i];
+                    int n=owners[Scalar.Integer(b["state"])];
+                    if(n<0 || !(b["acct"] is JObject a)) { accountRows[i]=(-1,false,0,0); continue; }
+                    int? type=Scalar.OptionalInteger(index[Scalar.Text(b["type"])]);
+                    bool government=type.HasValue && Scalar.OptionalFlag(types[type.Value]["public"])==true;
+                    double wage=WeeklyAccount.Optional(a,WeeklyAccount.Field.Wages)??double.NaN;
+                    double value=government ? wage :
+                        (WeeklyAccount.Optional(a,WeeklyAccount.Field.Revenue)??double.NaN)-
+                        (WeeklyAccount.Optional(a,WeeklyAccount.Field.Inputs)??double.NaN);
+                    accountRows[i]=(n,government,value,wage);
                 }
+            }
+            if(blocks==1)ReadRows(0);
+            else System.Threading.Tasks.Parallel.For(0,blocks,ReadRows);
+            for(int i=0;i<rows.Count;i++)
+            {
+                ref readonly var row=ref accountRows[i];
+                if(row.Nation<0)continue;
+                if(wages!=null && !row.Public)wages[row.Nation]+=row.Wage;
+                income[row.Nation]+=row.Value;
             }
         }
 
