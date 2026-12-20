@@ -38,8 +38,31 @@ function Test-Window {
  }
  return $windows.Count -eq 1
 }
-function Read-Load($phase){
- $sample=[ordered]@{time=(Get-Date -Format o);phase=$phase;cpu=$cpu.NextValue();diskBusy=100-$disk.NextValue();freeMB=$ram.NextValue();commit=$commit.NextValue()}
+# Unrelated builds can reach the end of a measured step before the second
+# high system-wide CPU sample. Track compiler activity and external Node CPU.
+$nodeSample=@{at=[Diagnostics.Stopwatch]::GetTimestamp();ticks=@{}}
+function Read-ExternalLoad([int]$ownedId){
+ $now=[Diagnostics.Stopwatch]::GetTimestamp()
+ $elapsed=($now-$nodeSample.at)/[double][Diagnostics.Stopwatch]::Frequency
+ $ticks=@{}
+ $seconds=0.0
+ foreach($proc in Get-Process -Name node -ErrorAction SilentlyContinue){
+  if($proc.Id -eq $ownedId){continue}
+  try{$used=$proc.TotalProcessorTime.TotalSeconds}catch{continue}
+  $ticks[$proc.Id]=$used
+  if($nodeSample.ticks.ContainsKey($proc.Id)){
+   $seconds+=[Math]::Max(0.0,($used-$nodeSample.ticks[$proc.Id]))
+  }
+ }
+ $nodeSample.at=$now
+ $nodeSample.ticks=$ticks
+ $compiling=[bool](Get-Process -Name cl,link,il2cpp -ErrorAction SilentlyContinue)
+ $otherPlayer=[bool](Get-Process -Name Ledger -ErrorAction SilentlyContinue | Where-Object Id -ne $ownedId)
+ return @{otherPlayer=$otherPlayer;compiler=$compiling;nodeCores=$seconds/[Math]::Max(0.001,$elapsed)}
+}
+function Read-Load($phase,[int]$ownedId=0){
+ $external=Read-ExternalLoad $ownedId
+ $sample=[ordered]@{time=(Get-Date -Format o);phase=$phase;otherPlayer=$external.otherPlayer;compiler=$external.compiler;externalNodeCores=$external.nodeCores;cpu=$cpu.NextValue();diskBusy=100-$disk.NextValue();freeMB=$ram.NextValue();commit=$commit.NextValue()}
  $sample|ConvertTo-Json -Compress|Add-Content "$dir/load.jsonl"
  return $sample
 }
@@ -50,7 +73,7 @@ function Wait-Quiet{
   if((Get-Date) -gt $deadline){throw 'No quiet window'}
   Start-Sleep -Seconds 1
   $s=Read-Load 'waiting'
-  if(!(Test-Window) -or $s.cpu -gt 30 -or $s.diskBusy -gt 35 -or $s.freeMB -lt 8000 -or $s.commit -gt 80 -or (Get-Process Ledger,link,il2cpp -ErrorAction SilentlyContinue)){$quiet=0}
+  if(!(Test-Window) -or $s.cpu -gt 30 -or $s.diskBusy -gt 35 -or $s.freeMB -lt 8000 -or $s.commit -gt 80 -or $s.otherPlayer -or $s.compiler -or $s.externalNodeCores -ge 0.8){$quiet=0}
   else{$quiet++}
  }
 }
@@ -68,8 +91,8 @@ foreach($phase in $sequence){
  $until=(Get-Date).AddMinutes(20)
  while(!$p.WaitForExit(1000)){
   if((Get-Date) -gt $until){throw "Owned $phase process $($p.Id) timed out"}
-  $s=Read-Load $phase
-  if(!(Test-Window)){$busy=$true}
+  $s=Read-Load $phase $p.Id
+  if(!(Test-Window) -or $s.otherPlayer -or $s.compiler -or $s.externalNodeCores -ge 0.8){$busy=$true}
   if($s.cpu -gt 80 -or $s.diskBusy -gt 85 -or $s.commit -gt 90 -or $s.freeMB -lt 2500){$bad++}else{$bad=0}
   if($bad -ge 2){$busy=$true}
  }
