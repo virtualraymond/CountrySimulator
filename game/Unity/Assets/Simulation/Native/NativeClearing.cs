@@ -156,6 +156,7 @@ namespace Ledger.Simulation
             // clearing that good. Reuse the policy, including its event callback.
             var policies=new RationPolicy[laws.Length+1];
             var stamps=new int[policies.Length];
+            NativeTraders.Orders traders=null;
             if (!end && order.Length == 0) yield return "first markets";
             using var balances=w.LiveAccounts?new Balances(w):null;
             for (int o = 0; o < order.Length; o++)
@@ -169,12 +170,12 @@ namespace Ledger.Simulation
                     int i = s * c.Goods.Id.Length + g;
                     book.Reset(s, g, false);
                     NativePosting.PostSells(w, reasons, scratch, book);
-                    NativeTraders.PostSells(w, reasons, scratch, book);
+                    NativeTraders.PostSells(traders??=NativeTraders.OrdersFor(w,scratch),book);
                     if(stores) Stores(w, c, book, curve.Cover, false);
                     NativePosting.PostBuys(w, reasons, scratch, book);
                     NativeHouseholds.PostBuys(w, reasons, scratch, book);
                     if(stores) Stores(w, c, book, curve.Cover, true);
-                    NativeTraders.PostBuys(w, reasons, scratch, book);
+                    NativeTraders.PostBuys(w,traders,book);
                     if (finance) PostSites(w, reasons, scratch, book, grid, i);
                     if (defaultBases) grid.Base[i] = basis;
                     if (caps.Count==0 || !caps.TryGetValue((s,g),out double cap)) cap=double.PositiveInfinity;

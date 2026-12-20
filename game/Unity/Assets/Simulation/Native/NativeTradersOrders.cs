@@ -9,17 +9,17 @@ namespace Ledger.Simulation
     public static partial class NativeTraders
     {
         // Stable through goods clearing. The next transaction gets a fresh scratch object.
-        sealed class Orders
+        internal sealed class Orders
         {
             public readonly Dictionary<int, double> Plan = new Dictionary<int, double>();
-            public readonly Dictionary<int, List<int>> Routes = new Dictionary<int, List<int>>();
+            public readonly int[] FirstRoute,NextRoute;
             public readonly NativeWorld.TradeColumn Held, Inflow, Landed, Sold;
             public readonly List<int>[] Sellers;
             public readonly List<int> Stocked=new List<int>();
             public readonly int Stride, Goods;
             public Orders(NativeWorld w)
             {
-                int width = Width(w), area = Area(w), i = 0;
+                int width = Width(w), area = Area(w);
                 var trade = w.State["trade"];
                 Goods = width;
                 Stride = area;
@@ -47,22 +47,28 @@ namespace Ledger.Simulation
                     else if (Inflow==null || (Inflow[k]==0 && !(Landed[k]>0))) continue;
                     (Sellers[k % area] ??= new List<int>()).Add(k);
                 }
-                foreach (var route in TradeRows.Get(w))
+                var routes=TradeRows.Get(w);
+                FirstRoute=new int[area];
+                NextRoute=new int[routes.Count];
+                foreach (var route in routes)
                 {
-                    int dst = route.Dst, src = route.Src, good = route.Good;
+                    int dst = route.Dst, good = route.Good;
                     if (dst >= 0 && route.Avg > 0)
                     {
                         int key = route.Nation * area + dst * width + good;
                         Plan.TryGetValue(key, out double amount);
                         Plan[key] = amount + route.Avg.Value;
                     }
-                    if (src >= 0)
-                    {
-                        int key = src * width + good;
-                        if (!Routes.TryGetValue(key, out var list)) Routes[key] = list = new List<int>();
-                        list.Add(i);
-                    }
-                    i++;
+                }
+                // Prepend in reverse so equal bids settle in route order.
+                // Zero marks an empty cell. Other entries are row index + 1.
+                for(int i=routes.Count-1;i>=0;i--)
+                {
+                    var route=routes[i];
+                    if(route.Src<0)continue;
+                    int cell=route.Src*width+route.Good;
+                    NextRoute[i]=FirstRoute[cell];
+                    FirstRoute[cell]=i+1;
                 }
                 if (Inflow != null && Sold != null)
                     foreach (int k in Plan.Keys)
@@ -75,7 +81,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static Orders OrdersFor(NativeWorld w,JObject scratch)
+        internal static Orders OrdersFor(NativeWorld w,JObject scratch)
         {
             var orders=scratch.Annotation<Orders>();
             if (orders==null) scratch.AddAnnotation(orders=new Orders(w));
@@ -83,8 +89,10 @@ namespace Ledger.Simulation
         }
 
         public static void PostSells(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)
+            => PostSells(OrdersFor(w,scratch),book);
+
+        internal static void PostSells(Orders orders,OrderBook book)
         {
-            var orders = OrdersFor(w,scratch);
             var sellers = orders.Sellers[book.State * orders.Goods + book.Item];
             if (sellers == null) return;
             var plan = orders.Plan;
@@ -151,13 +159,16 @@ namespace Ledger.Simulation
         }
 
         public static void PostBuys(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)
+            => PostBuys(w,OrdersFor(w,scratch),book);
+
+        internal static void PostBuys(NativeWorld w,Orders orders,OrderBook book)
         {
-            var orders=OrdersFor(w,scratch);
-            var index = orders.Routes;
-            if (!index.TryGetValue(book.State * orders.Goods + book.Item, out var routes)) return;
-            foreach (int i in routes)
+            int first=orders.FirstRoute[book.State*orders.Goods+book.Item];
+            if(first==0)return;
+            var routes=TradeRows.Get(w);
+            for(int i=first-1;i>=0;i=orders.NextRoute[i]-1)
             {
-                var r = TradeRows.Get(w)[i];
+                var r=routes[i];
                 if (!(r.Order > 0)) continue;
                 double conv = r.Conv > 0 ? r.Conv : 1.03;
                 double bid = (Destination(w, r.Dst, book.Item) - (r.Landed - conv * r.SrcPrice)) / conv;
