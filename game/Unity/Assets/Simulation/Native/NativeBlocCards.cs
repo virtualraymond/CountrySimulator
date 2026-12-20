@@ -43,12 +43,28 @@ namespace Ledger.Simulation
             Resolve(w,reasons,l,t,invite,choice,score);
         }
 
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,GateIndex> GateTables=new();
+        sealed class GateIndex
+        {
+            internal readonly ILookup<string,JObject> Rows;
+            internal readonly ILookup<(string,string),JObject> Steps, Fallbacks;
+            internal GateIndex(GameTables tables)
+            {
+                Rows=tables.Rows("methods").Concat(tables.Rows("methodsteps").Where(x=>Scalar.Text(x["group"])!="alias"&&Scalar.Text(x["group"])!="retired"))
+                    .Where(x=>x["principle"] is JObject).ToLookup(x=>Scalar.Text(x["building"]));
+                if(Rows.Count==0)return;
+                Fallbacks=tables.Rows("methodsteps").Where(r=>!(r["principle"] is JObject))
+                    .OrderByDescending(r=>Scalar.Integer(r["step"]))
+                    .ToLookup(r=>(Scalar.Text(r["building"]),Scalar.Text(r["group"])));
+                Steps=tables.Rows("methodsteps").ToLookup(r=>(Scalar.Text(r["building"]),Scalar.Text(r["group"])));
+            }
+        }
         public static int PrincipleMethods(NativeWorld w,JArray reasons,JObject scratch)
         {
             var tables=NativeData.Tables(w.Data);
             if(!tables.Has("methods")) return 0;
-            var rows=tables.Rows("methods").Concat(tables.Rows("methodsteps").Where(x=>Scalar.Text(x["group"])!="alias"&&Scalar.Text(x["group"])!="retired"))
-                .Where(x=>x["principle"] is JObject).ToLookup(x=>Scalar.Text(x["building"]));
+            var gates=GateTables.GetValue(tables,t=>new GateIndex(t));
+            var rows=gates.Rows;
             if(rows.Count==0) return 0;
             var busy=(w.State["sites"] as JArray??new JArray()).Where(s=>s["retool"] is JObject&&Scalar.OptionalFlag(s["done"])!=true&&Scalar.OptionalFlag(s["abandoned"])!=true)
                 .Select(s=>Scalar.Integer(s["retool"]["b"])).ToHashSet();
@@ -62,7 +78,7 @@ namespace Ledger.Simulation
                 string type=Scalar.Text(b["type"]);
                 if(!rows.Contains(type)||Scalar.OptionalFlag(b["closed"])==true||Scalar.OptionalFlag(b["plot"])==true||busy.Contains(i)) continue;
                 int s=Scalar.Integer(b["state"]),n=At(w,w.State["states"]["nation"],s);
-                var p=NativeMethodGates.Parts(tables,Scalar.Text(b["method"]));
+                var p=NativeMethodGates.ReadParts(tables,Scalar.Text(b["method"]));
                 if(n<0||p==null) continue;
                 bool Open(JObject row)
                 {
@@ -73,7 +89,12 @@ namespace Ledger.Simulation
                     return needs.Values<string>().All(id=>tech.IndexOf(id)>=0&&w.State["nations"]["tech"] is JObject mark&&
                         At(w,mark,n*tech.Count+tech.IndexOf(id))==1);
                 }
-                string before=Mix(p);
+                string before=null;
+                void Change(string key,JToken value)
+                {
+                    if(before==null){before=Mix(p);p=(JObject)p.DeepClone();}
+                    p[key]=value;
+                }
                 foreach(var row in rows[type])
                 {
                     string group=Scalar.Text(row["group"])??"technique",cur=Scalar.Text(p[group]),replacement=Scalar.Text(row["replaces"]);
@@ -81,17 +102,19 @@ namespace Ledger.Simulation
                     bool held=Scalar.OptionalInteger(Active(w,n)?["principles"]?[Scalar.Text(pr["group"])])>=Scalar.Integer(pr["level"]);
                     if(cur==Scalar.Text(row["id"])&&!held)
                     {
-                        if(replacement!=null) p[group]=replacement;
+                        if(replacement!=null) Change(group,replacement);
                         else
                         {
-                            var steps=tables.Rows("methodsteps").Where(r=>Scalar.Text(r["building"])==type&&Scalar.Text(r["group"])==group);
-                            var below=steps.Where(r=>!(r["principle"] is JObject)&&Scalar.Integer(r["step"])<Scalar.Integer(row["step"])&&Open(r))
-                                .OrderByDescending(r=>Scalar.Integer(r["step"])).FirstOrDefault()??steps.FirstOrDefault(r=>Scalar.Integer(r["step"])==0);
-                            p[group]=below?["id"];
+                            var steps=gates.Steps[(type,group)];
+                            var below=gates.Fallbacks[(type,group)]
+                                .FirstOrDefault(r=>Scalar.Integer(r["step"])<Scalar.Integer(row["step"])&&Open(r))
+                                ??steps.FirstOrDefault(r=>Scalar.Integer(r["step"])==0);
+                            Change(group,below?["id"]);
                         }
                     }
-                    else if(replacement!=null&&cur==replacement&&held&&Open(row)) p[group]=row["id"];
+                    else if(replacement!=null&&cur==replacement&&held&&Open(row)) Change(group,row["id"]);
                 }
+                if(before==null)continue;
                 string id=Mix(p);
                 if(id==before||NativeMethodGates.MixLock(w,tables,n,id,s)!=null) continue;
                 NativeFirms.SwitchNow(w,reasons,scratch,i,id);
