@@ -26,8 +26,14 @@ namespace Ledger.Simulation
         internal static void Fork(JToken source,JToken target)
         {
             var data=Data(source["emp"]);
-            if(data==null){Enable(target);return;}
             var marker=target["emp"];
+            if(data==null){marker?.RemoveAnnotations<Employment>();Enable(target);return;}
+            var retired=Data(marker);
+            if(retired!=null && retired.Length==data.Length && !ReferenceEquals(retired,data))
+            {
+                Array.Copy(data,retired,data.Length);
+                return;
+            }
             marker.RemoveAnnotations<Employment>();
             marker.AddAnnotation(new Employment((double[])data.Clone()));
         }
@@ -105,6 +111,12 @@ namespace Ledger.Simulation
         internal static void Fork(JToken source,JToken target)
         {
             var row=source.Annotation<BuildingMetrics>();
+            var retired=target.Annotation<BuildingMetrics>();
+            if(row!=null && retired!=null && !ReferenceEquals(row,retired) && ReferenceEquals(row.positions,retired.positions))
+            {
+                Array.Copy(row.values,retired.values,row.values.Length);
+                return;
+            }
             target.RemoveAnnotations<BuildingMetrics>();
             target.AddAnnotation(row==null?new BuildingMetrics((JObject)target):new BuildingMetrics(row));
         }
@@ -187,8 +199,14 @@ namespace Ledger.Simulation
                 BuildingMetrics.Fork(before[i],after[i]);
                 Employment.Fork(before[i],after[i]);
                 var row=before[i]["acct"]?.Annotation<WeeklyAccount>();
-                if(row==null)continue;
                 var marker=after[i]["acct"];
+                if(row==null){marker?.RemoveAnnotations<WeeklyAccount>();continue;}
+                var retired=marker.Annotation<WeeklyAccount>();
+                if(retired!=null && !ReferenceEquals(row,retired) && ReferenceEquals(row.order,retired.order))
+                {
+                    Array.Copy(row.amounts,retired.amounts,row.amounts.Length);
+                    continue;
+                }
                 marker.RemoveAnnotations<WeeklyAccount>();
                 marker.AddAnnotation(new WeeklyAccount(row));
             }
