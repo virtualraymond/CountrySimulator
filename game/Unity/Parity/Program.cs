@@ -58,6 +58,41 @@ if ((args.Length == 2 && (args[0] == "ledger" || args[0] == "politicalOrders" ||
     }
     return;
 }
+if(args.Length==1 && args[0]=="staffMigration")
+{
+    string line;
+    while((line=Console.ReadLine())!=null) Console.WriteLine(SaveMigration.Answer(line));
+    return;
+}
+if (args.Length == 1 && (args[0]=="weeklyBuildings" || args[0]=="weeklyMood" || args[0]=="buildingMigration" || args[0]=="householdMigration" || args[0]=="turmoilMigration" || args[0]=="tradeMigration" || args[0]=="wealthMigration" || args[0]=="siteMigration"))
+{
+    string line;
+    while((line=Console.ReadLine())!=null)
+    {
+        using var writer=new SaveWriter(Console.Out){CloseOutput=false};
+        var packet=GameTables.ReadJson(line);
+        var reply=args[0] switch {
+            "weeklyBuildings"=>packet["plan"]!=null ? new Newtonsoft.Json.Linq.JObject { ["runs"]=WeeklySettlement.Plan((string)packet["plan"]) } : WeeklyBuildings.Run(packet),
+            "weeklyMood"=>WeeklyMood.Run(packet),"buildingMigration"=>BuildingMigration.Run(packet),"turmoilMigration"=>TurmoilMigration.Run(packet),"tradeMigration"=>TradeMigration.Run(packet),"wealthMigration"=>WealthMigration.Run(packet),"siteMigration"=>SiteMigration.Run(packet),_=>HouseholdMigration.Run(packet) };
+        reply.WriteTo(writer);
+        writer.Flush();
+        Console.WriteLine();
+    }
+    return;
+}
+if (args.Length == 1 && args[0] == "migration")
+{
+    string line;
+    while((line=Console.ReadLine())!=null)
+    {
+        using var writer=new SaveWriter(Console.Out){CloseOutput=false};
+        try { SaveMigration.Run(GameTables.ReadJson(line)).WriteTo(writer); }
+        catch(System.IO.InvalidDataException e) { writer.WriteValue(e.Message); }
+        writer.Flush();
+        Console.WriteLine();
+    }
+    return;
+}
 if (args.Length == 1 && args[0] == "arrayCodec")
 {
     string line;

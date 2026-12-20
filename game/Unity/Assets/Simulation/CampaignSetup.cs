@@ -12,9 +12,11 @@ namespace Ledger.Simulation
         public readonly GameTables Tables;
         public readonly List<JObject> Nations;
         public readonly string Map;
+        public readonly JObject SaveShape;
         public CampaignSetup(string directory, JObject entry)
         {
             Map = (string)entry["id"];
+            SaveShape = entry["saveShape"] as JObject;
             if (!Regex.IsMatch(Map, @"\A[a-zA-Z0-9_-]+\z")) throw new InvalidDataException("Unknown map");
             Tables = new GameTables(File.ReadAllText(Path.Combine(directory, Map + ".json")), (string)entry["hash"]);
             Nations = Tables["nations"].Rows.Where(n => (string)n["id"] != "unclaimed" && (bool?)n["playable"] != false).ToList();

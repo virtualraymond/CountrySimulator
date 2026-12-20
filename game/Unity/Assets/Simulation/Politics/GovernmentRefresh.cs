@@ -21,7 +21,7 @@ namespace Ledger.Simulation
         static int Tier(double x, double a, double b, double c, double d)
             => x >= d ? 4 : x >= c ? 3 : x >= b ? 2 : x >= a ? 1 : 0;
 
-        static int Pressure(JObject tax, JObject packet)
+        public static int Pressure(JObject tax, JObject packet)
         {
             if (tax == null) return 2;
             double level = Math.Max((double)tax["head"] / (double)packet["headMax"], (double)tax["land"]);

@@ -11,7 +11,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { runWeek, COMMAND_HANDLERS } from '../../core/tick.js';
 import { openEnvelope, makeEnvelope } from '../../saves/envelope.js';
-import { decodeTyped } from '../../saves/codec.js';
+import { decodeTyped, encodeTyped } from '../../saves/codec.js';
 
 const network=process.argv.includes('--network'), reload=process.argv.includes('--reload');
 const map=process.argv[4]??'aurelith';
@@ -40,6 +40,37 @@ if(network) opening.state.trade.network=true;
 // A neutral opening has no selected view. Leave its player, orders and RNG intact.
 opening.nation??=tables.nations.rows.find(n=>n.playable!==false && n.id!=='unclaimed').id;
 const {nation,gameVersion}=opening;
+if(process.argv.includes('--legacy')) {
+  const w=opening.state,N=w.dims.nNations;
+  const shrink=(a,width)=>{
+    const values=decodeTyped(a),stride=values.length/N;
+    const old=new values.constructor(N*width);
+    assert.ok(stride>width);
+    for(let n=0;n<N;n++)old.set(values.subarray(n*stride,n*stride+width),n*width);
+    return encodeTyped(old);
+  };
+  for(const k of ['level','need','spendTotal'])w.fiscal[k]=shrink(w.fiscal[k],13);
+  w.flows.spendWeek=shrink(w.flows.spendWeek,13);
+  w.nations.tech=shrink(w.nations.tech,3);
+  for(const k of ['prog','exp','cost','spread'])w.research[k]=shrink(w.research[k],3);
+  for(const k of ['first','firstWeek'])w.research[k]=encodeTyped(decodeTyped(w.research[k]).slice(0,3));
+  for(const k of ['law','since','window'])w.politics[k]=shrink(w.politics[k],17);
+  w.politics.lawLayout=4;
+  delete w.politics.eduLayout;
+  delete w.diplo.blocs;
+  delete w.trade.soldAvg;
+  delete w.nations.serviceBreach;
+  w.nations.lastDefault=encodeTyped(new Int32Array(N).fill(-1));
+  delete w.fiscal.landPerWorker;
+  delete w.nations.tariffImp;
+  delete w.politics.moodHistory;
+  w.labour.p10=2;
+  // Reconstruct an old purse by moving cash out of its current holder.
+  w.nations.ownersCash=encodeTyped(decodeTyped(w.nations.ownersCash).map(x=>x-1));
+  w.trade.cash=encodeTyped(new Float64Array(N).fill(1));
+  opening.needSlots.reverse();
+  delete w.flows.treasuryDepositLoss;
+}
 if(process.argv.includes('--timers')) {
   const index=tables.nations.index.get(nation);
   const s=tables.states.rows[decodeTyped(opening.state.states.nation).indexOf(index)].id;

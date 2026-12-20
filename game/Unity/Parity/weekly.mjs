@@ -1,4 +1,6 @@
 // Same seed, fixture and 4/4/5 calendar as the browser clock regression in worker-shell.test.js.
+import {arrayShape} from '../Tools/views/array-shape.mjs';
+import {createWorld} from '../../core/state.js';
 import { createSim, runWeek } from '../../core/tick.js';
 import { makeEnvelope } from '../../saves/envelope.js';
 import { loadTables, loadSource } from '../../data/load.js';
@@ -19,7 +21,7 @@ for (const network of [false,true]) {
   const sim=createSim({tables,tablesHash:hash,seed:'7',network});
   const nation=tables.nations.rows[0].id;
   const snapshot=()=>JSON.stringify(makeEnvelope(sim,{nation,gameVersion:GAME_VERSION}));
-  for(const [file,text] of Object.entries({'catalog.json':JSON.stringify([{id:'clock',hash}]),
+  for(const [file,text] of Object.entries({'catalog.json':JSON.stringify([{id:'clock',hash,saveShape:arrayShape(createWorld(tables))}]),
     'clock.json':canonicalJson(raw),'clock.runtime.json':JSON.stringify(raw),'initial.json':snapshot()}))
     await writeFile(join(root,file),text);
   execFileSync('dotnet',['run','-c','Release','--',root,'weekly'],{cwd:import.meta.dirname,stdio:'inherit',windowsHide:true});

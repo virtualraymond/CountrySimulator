@@ -60,6 +60,16 @@ namespace Ledger.Player
                 worker.BeginErrorReadLine();
                 View = Send(new { action = "start", map, fresh, nation = save.Nation });
                 File.Delete(scratch);
+                if (!fresh)
+                {
+                    while (View["migration"]?.Type == JTokenType.String)
+                    {
+                        string reply = SaveMigration.Answer((string)View["migration"]);
+                        View = Send(new { action = "migration", reply });
+                    }
+                    SaveMigration.Validate(setup.SaveShape,View["shape"] as JObject);
+                    View = Send(new { action = "migration" });
+                }
                 commands = new System.Collections.Generic.HashSet<string>(View["commands"].Values<string>(),StringComparer.Ordinal);
                 View.Remove("commands");
                 growth = new InstitutionGrowth((JObject)View["institutions"]);

@@ -3,6 +3,8 @@ import { buildModel, labelFrames } from '../../ui/map/painted.js';
 import { layoutDown, LANES, overlaps } from '../../ui/screens/techlayout.js';
 import { GOALS } from '../../core/progress/paths.js';
 import { createSim } from '../../core/tick.js';
+import { createWorld } from '../../core/state.js';
+import { arrayShape } from './views/array-shape.mjs';
 import { BULLION } from '../../core/finance/currency.js';
 import { meta } from '../../core/pop/state.js';
 import { makeEnvelope } from '../../saves/envelope.js';
@@ -66,7 +68,7 @@ for (const {id, name, tables, map} of MAPS) {
   };
   await writeFile(join(target, id + '.opening.gz'), gzipSync(JSON.stringify(opening), {level: 1}));
   await writeFile(join(target, id + '.draws.json'), JSON.stringify(draws));
-  catalog.push({id, name, hash: loaded.hash});
+  catalog.push({id, name, hash: loaded.hash,saveShape:arrayShape(createWorld(loaded.tables))});
   console.log(id, loaded.hash, loaded.tables.nations.rows.length, loaded.tables.states.rows.length);
 }
 for (let i = 1; i <= 9; i++) {
@@ -87,7 +89,9 @@ for (const folder of ['core','saves','worker'])
 import { desktopTraders } from './routes-adapter.mjs';
 import { monthAdapters } from './month-adapter.mjs';
 await monthAdapters(runtime);
-for (const [file,names] of [['fiscal/nationalize','payOwners,pushRadicals'],['politics/imposition','drop,bump'],['politics/campaigns','finish'],['progress/events','fire'],['ai/gaps','freeHands'],['ai/index','DESK_BY_ID,DESKS'],['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
+import {saveAdapter} from './save-adapter.mjs';
+await saveAdapter(runtime);
+for (const [file,names] of [['production','prep'],['fiscal/nationalize','payOwners,pushRadicals'],['politics/imposition','drop,bump'],['politics/campaigns','finish'],['progress/events','fire'],['ai/gaps','freeHands'],['ai/index','DESK_BY_ID,DESKS'],['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
   const path=join(runtime,'core',file+'.js');
   await writeFile(path,await readFile(path,'utf8')+'\nexport {'+names+'};\n');
 }

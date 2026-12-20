@@ -85,7 +85,7 @@ namespace Ledger.Simulation
             while (opened["phase"] is JValue order && order.Type == JTokenType.String)
             {
                 string phase = (string)order;
-                var answer = OpeningOrders.Run(phase,opened["packet"],tables);
+                var answer = phase=="weeklyMood" ? WeeklyMood.Run((JObject)opened["packet"]) : OpeningOrders.Run(phase,opened["packet"],tables);
                 opened = send(new { action = "order", week, phase, result = answer });
             }
             if ((int)opened["week"] != week) throw new InvalidDataException("Week mismatch");
@@ -106,6 +106,7 @@ namespace Ledger.Simulation
                 result = send(new { action = "settle", week, phase, result = value });
             }
             bool month = new GameDate(week).MonthEnd;
+            Resume("weeklyBuildings",WeeklyBuildings.Run(Packet("weeklyBuildings")));
             var staffing = new LabourDemand(Packet("staffing"));
             Resume("staffing",staffing.Result);
             Resume("signals",LabourSignals.Compute(Packet("signals")));
@@ -382,6 +383,8 @@ namespace Ledger.Simulation
             Resume("ledgerClose",ledger.Report(Packet("ledgerClose")));
             if ((string)result["phase"] == "governmentRefresh")
                 Resume("governmentRefresh",GovernmentRefresh.Run(Packet("governmentRefresh")));
+            if ((string)result["phase"] == "weeklyMood")
+                Resume("weeklyMood",WeeklyMood.Run(Packet("weeklyMood")));
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             yield return result;
         }

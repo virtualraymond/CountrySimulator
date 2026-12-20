@@ -38,6 +38,7 @@ check('Opening',opening,sim);
 sim.openingCount=sim.inbox.length;
 for(let day=0;day<6;day++)runInterimDay(sim);
 check('Day six',daily,sim);
+if(process.argv.includes('--restore'))compare(capture('Resumed'),weekly,'Player day-six resume');
 for(const [name,source] of [['Week one',sim],['Browser resume from player day six',openEnvelope(daily,{tables,tablesHash}).sim]]) {
   runWeek(source);
   source.world.alerts.splice(0);

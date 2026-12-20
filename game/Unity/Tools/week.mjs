@@ -28,7 +28,7 @@ import { expectationInputs, applyExpectations } from './views/expectations.mjs';
 import { signalInputs, applySignals } from './views/signals.mjs';
 import { STAGES } from './core/tick.js';
 import { dateOf } from './core/state.js';
-import { recordMood } from './core/politics/unrest.js';
+import { moodInputs, applyMood } from './views/weekly-mood.mjs';
 import { governmentRefresh } from './views/government-refresh.mjs';
 import { tariffInputs, applyTariffs } from './views/tariffs.mjs';
 import { overseasInputs, applyOverseas } from './views/overseas.mjs';
@@ -42,7 +42,7 @@ import { readOffers } from './views/relay.mjs';
 import { ledgerOpening, ledgerClosing } from './views/weekly-ledger.mjs';
 import { LedgerError } from './core/ledger.js';
 import { encodeValue, decodeValue } from './saves/codec.js';
-import { beginWeek } from './core/production.js';
+import { weeklyBuildingInputs, applyWeeklyBuildings } from './views/weekly-buildings.mjs';
 import { HOOKS } from './core/hooks.js';
 
 export function packBuildings(world) {
@@ -61,35 +61,17 @@ export function packBuildings(world) {
   return buf.toString('base64',0,p);
 }
 
-export function applyPlan(ctx,runs) {
-  const buf = Buffer.from(runs,'base64'), rows = ctx.world.buildings;
-  let p = 0;
-  for (let i=0;i<rows.length;i++) {
-    const b=rows[i], code=buf.readUInt8(p++), type=code&3;
-    const run = type===0 ? 1 : type===1 ? 0 : buf.readDoubleLE(p);
-    if (type===2) p+=8;
-    if (code&12) {
-      const main=ctx.scratch.prod.recipes[i].outputs.find(o=>o.item.kind==='good');
-      const id=main && ctx.tables.goods.rows[main.item.idx].id;
-      const held=main ? b.held[id] ?? 0 : 0;
-      const value=held > 0 ? b.sales > 0 ? held/b.sales : 1e9 : 0;
-      const rec={kind:'produce',actor:{type:'building',id:b.id},act:code&4?'cut':'raise',amount:run,
-        because:[{factor:'held_weeks',value}]};
-      if (main) rec.target={type:'good',id};
-      ctx.reason(rec);
-      b.runNoted=run;
-    }
-    b.run=run;
-  }
-  if (p!==buf.length) throw Error('Production plan size mismatch');
-}
-
 import {dispatchOpening} from './views/opening-orders.mjs';
+
+function* recordMood(world,week) {
+  const packet=moodInputs(world,week);
+  if(packet)applyMood(world,yield {phase:'weeklyMood',packet});
+}
 
 export function* prepare(sim,handlers,receipt) {
   const {world,tables,rng}=sim;
   if (world.dayOfWeek!==6 || world.institutionDays!==6) throw Error('Unfinished interim days');
-  if (world.politics?.historyStart == null) recordMood(world,world.week);
+  if (world.politics?.historyStart == null) yield* recordMood(world,world.week);
   const date=dateOf(world.week,world.startYear), reasons=[], scratch={};
   const relay=offerInputs(sim);
   const ctx={world,tables,rng,date,handlers,scratch,observe:null,
@@ -163,8 +145,7 @@ export function* settle({ctx,reasons,relay,late,sim},runs,stages,production,offe
   if (stages[0]!=='labour'||stages[1]!=='freight'||stages[2]!=='clearing'||stages[3]!=='households'||stages[4]!=='finance'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
     throw Error('Unity and browser stage schedules differ');
   installProduction(ctx,production);
-  beginWeek(ctx);
-  applyPlan(ctx,runs);
+  applyWeeklyBuildings(ctx,yield {phase:'weeklyBuildings',packet:weeklyBuildingInputs(ctx,runs)});
   applyStaffing(ctx,yield {phase:'staffing',packet:staffingInputs(ctx)});
   applySignals(ctx,yield {phase:'signals',packet:signalInputs(ctx)});
   applyExpectations(ctx,yield {phase:'expectations',packet:expectationInputs(ctx)});
@@ -225,6 +206,6 @@ export function* settle({ctx,reasons,relay,late,sim},runs,stages,production,offe
   world.week++;
   if (world.politics?.cabinet)
     yield* governmentRefresh(ctx,false);
-  recordMood(world,world.week);
+  yield* recordMood(world,world.week);
   return {reasons,scratch};
 }

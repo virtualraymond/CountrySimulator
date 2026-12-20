@@ -26,7 +26,23 @@ if(start<0||end<0||!code.slice(start,end).includes('Desktop atlas rendered'))thr
 const isolated=(code.slice(0,start)+code.slice(end))
   .replace('if (setup.Map == "earth1836") Control(links, "World map", Atlas);','')
   .replaceAll('DrawAtlas();','');
-await writeFile(desk,isolated);
+const closed='Debug.Log("Desktop weekly settlement checked");';
+if(!isolated.includes(closed))throw Error('Weekly player check changed');
+await writeFile(desk,isolated.replace(closed,closed+`
+                        if(Environment.GetCommandLineArgs().Contains("-ledgerRestoreCheck"))
+                        {
+                            await Task.Run(() =>
+                            {
+                                var restored=slots.Import(SaveSlots.Pack(daily),null);
+                                using var replay=new CampaignSession(directory,temp,slots,selected,restored,false);
+                                replay.Advance(false);
+                                var afterReload=replay.Snapshot().Serialize();
+                                File.WriteAllText(Path.Combine(temp,"LedgerResumed.json"),afterReload);
+                                if(!JToken.DeepEquals(JObject.Parse(weekly.Serialize()),JObject.Parse(afterReload)))
+                                    throw new InvalidDataException("Desktop day-six replay mismatch");
+                            });
+                            Debug.Log("Desktop day-six restore checked");
+                        }`));
 for(const file of [desk,join(assets,'Interface/Welcome.cs'),join(assets,'Interface/CampaignFrame.cs')])
   await writeFile(file,(await readFile(file,'utf8')).replaceAll('CloseAtlas();',''));
 const screen=join(assets,'Player/CampaignScreen.cs');

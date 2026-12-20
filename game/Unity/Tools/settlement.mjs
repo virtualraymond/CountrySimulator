@@ -29,7 +29,7 @@ import { ensureEnactEvents } from './core/politics/enactevents.js';
 import { decodeValue } from './saves/codec.js';
 import { COMMAND_HANDLERS } from './core/tick.js';
 import { checkpoint } from './views/checkpoint.mjs';
-import { openEnvelope } from './saves/envelope.js';
+import { desktopOpenEnvelope } from './saves/envelope.js';
 import { capOf } from './core/fiscal/budget.js';
 import { lawForbidding, methodOpen, stepOpen, taxOpen } from './core/research/gates.js';
 import { liveRetools } from './core/finance/investment.js';
@@ -54,6 +54,7 @@ const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind,
   return value;
 }]));
 
+let loading;
 async function start({map, fresh, nation}) {
   purchases = null;
   forecast = createForecast();
@@ -72,14 +73,37 @@ async function start({map, fresh, nation}) {
     ensureEnactEvents(tables);
     sim={...options,rng:restoreRng(data.rng),world:decodeValue(data.state),inbox:decodeValue(data.inbox)};
   } else {
-    const opened = openEnvelope(data, options);
-    sim = opened.sim;
-    result = opened.notes.map(note => note.kind).join(' · ');
+    const iterator=desktopOpenEnvelope(data,options);
+    const first=iterator.next();
+    if(first.done)throw Error('Missing save upgrade');
+    loading={iterator,nation};
+    return {migration:JSON.stringify(first.value)};
   }
-  n = tables.nations.index.get(nation);
+  return ready(nation);
+}
+
+function resumeLoad(reply) {
+  if(!loading)throw Error('Unexpected save upgrade');
+  const {iterator,nation}=loading;
+  if(reply!==undefined) {
+    const shape=iterator.next(JSON.parse(reply));
+    if(shape.done)throw Error('Missing save validation');
+    return shape.value.operation ? {migration:JSON.stringify(shape.value)} : {shape:shape.value};
+  }
+  loading=null;
+  const step=iterator.next();
+  if(!step.done)throw Error('Incomplete save upgrade');
+  sim=step.value.sim;
+  result=step.value.notes.map(note=>note.kind).join(' · ');
+  return ready(nation);
+}
+
+function ready(nation) {
+  n = sim.tables.nations.index.get(nation);
   if (n == null) throw Error('Nation absent from selected map');
   recordJournal(sim,[]);
   recordWork(sim);
+  return {...describe(),commands:openingKinds};
 }
 
 function describe(panel) {
@@ -201,7 +225,8 @@ async function handle(msg) {
     opening={...sim,world:structuredClone(sim.world),rng:restoreRng(sim.rng.getState()),
       inbox:structuredClone(sim.inbox),openingCount:sim.openingCount??sim.inbox.length};
   }
-  if (msg.action === 'start') await start(msg);
+  if (msg.action === 'start') return start(msg);
+  if (msg.action === 'migration') return resumeLoad(msg.reply);
   if (Number.isInteger(msg.day)) {
     const cursor=activeWeek?opening:sim;
     applyGrowth(cursor,msg.day,msg.sizes);
@@ -242,7 +267,6 @@ async function handle(msg) {
     await checkpoint(scratch,opening??sim,sim.tables.nations.rows[n].id);
     return {saved:true};
   }
-  if (msg.action==='start') return {...describe(),commands:openingKinds};
   if (!opening) return describe(msg.panel);
   // Keep weekly history keyed by the session identity. Panel readers must
   // never mutate a checkpoint or the in-flight economy.
