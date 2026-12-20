@@ -28,7 +28,10 @@ foreach (var b in book.Buyers) orders.Add(new JArray(b.Id, b.Quantity, b.Bid, b.
 NativeTraders.TakeHeld(world, 0, 0, 0, .23);
 NativeTraders.NoteSold(world, 0, 0, 0, .23);
 NativeTraders.NoteBuy(world, reasons, scratch, 0, 0, 3, 2, 12, false, 0);
-scratch["freight"] = JObject.Parse("{'0':[0,0,1,1,1,64,1,1]}");
+var freight=new NativeTraders.FreightOrders();
+freight.Add(0,0,0,1,1);
+freight.Add(0,1,64,1,1);
+scratch.AddAnnotation(freight);
 book.Reset(0, 0, true);
 NativeTraders.PostFreightBuys(world, reasons, scratch, book, 0, 0);
 if (book.BuyCount != 1 || book.Buyers[0].Tag != -2 || book.Buyers[0].Quantity != 6)

@@ -180,8 +180,9 @@ namespace Ledger.Simulation
                 var ids=services.Select(s=>(string)s["id"]).ToArray();
                 int road=Array.IndexOf(ids,"haulage"), ship=Array.IndexOf(ids,"shipping");
                 int[] svc={road,road,road,Array.IndexOf(ids,"railfreight"),ship,ship};
-                var freight=new JObject();
-                scratch["freight"]=freight;
+                var freight=new NativeTraders.FreightOrders();
+                scratch.RemoveAnnotations<NativeTraders.FreightOrders>();
+                scratch.AddAnnotation(freight);
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k]; var path=paths[k]; var u=units[k];
@@ -193,10 +194,7 @@ namespace Ledger.Simulation
                     void Post(int state,int service,int slot,double a,double b)
                     {
                         if (service<0 || !(order>0 || waiting>0)) return;
-                        string key=(state*ids.Length+service).ToString();
-                        if (!(freight[key] is JArray)) freight[key]=new JArray();
-                        var list=(JArray)freight[key];
-                        list.Add(k); list.Add(k*64+slot); list.Add(a); list.Add(b);
+                        freight.Add(state*ids.Length+service,k,k*64+slot,a,b);
                     }
                     for (int i=0;i<count;i++)
                     {
