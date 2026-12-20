@@ -265,6 +265,7 @@ namespace Ledger.Simulation.Markets
         double Allocate(RationPolicy policy, double supply, double demand)
         {
             int count = 0;
+            bool sorted = true;
             for (int i = 0; i < BuyCount; i++)
             {
                 ref Buy b = ref buyers[i];
@@ -276,9 +277,11 @@ namespace Ledger.Simulation.Markets
                 }
                 else if (policy.Law == EconomicSystem.Planned) b.Priority = PlanRank(b, policy);
                 else b.Priority = double.IsNaN(b.Bid) || double.IsInfinity(b.Bid) ? double.PositiveInfinity : -b.Bid;
+                if (count > 0 && b.Priority < buyers[queue[count - 1]].Priority) sorted = false;
                 queue[count++] = i;
             }
-            Array.Sort(queue, 0, count, this);
+            // The queue is built in index order, the tie break for equal priorities.
+            if (supply > 0 && !sorted) Array.Sort(queue, 0, count, this);
             double left = supply;
             for (int start = 0; start < count && left > 0;)
             {
