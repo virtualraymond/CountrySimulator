@@ -78,8 +78,8 @@ namespace Ledger.Simulation
     // reports by remembering the number of ordinary entries already emitted.
     internal struct ReportEvent
     {
-        internal string Kind, Act, Target, Item, From, To, Block;
-        internal object Actor;
+        internal string Kind, Act, Target, From, To, Block;
+        internal object Actor,Item;
         internal bool Freight;
         internal int? Law;
         internal double Amount, A, B, C, D, E;
@@ -90,11 +90,12 @@ namespace Ledger.Simulation
         JObject Report(int? week)
         {
             var result=new JObject();
-            if (week.HasValue) result["week"]=week.Value;
+            bool posting=Kind=="finance" || (Kind=="produce" && Block=="reserve_share");
+            if (week.HasValue && !posting) result["week"]=week.Value;
             result["kind"]=Kind;
-            result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price") ? "state" : Kind=="trade" ? "trader" : Kind=="needs" ? "group" : "building", ["id"]=new JValue(Actor) };
+            result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price") ? "state" : Kind=="trade" ? "trader" : Kind=="needs" ? "group" : Kind=="finance" && Act=="cover" ? "owners" : "building", ["id"]=new JValue(Actor) };
             if(!Freight || Target==null)result["act"]=Act;
-            if (Target!=null && Kind!="produce") result["target"]=new JObject { ["type"]=Target, ["id"]=Item };
+            if (Target!=null && (Kind!="produce" || posting)) result["target"]=new JObject { ["type"]=Target, ["id"]=new JValue(Item) };
             if (Kind=="trade" && Target!=null) result["where"]=new JObject { ["from"]=From, ["to"]=To };
             if(Freight && Target!=null)result["act"]=Act;
             result["amount"]=Number(Amount);
@@ -114,7 +115,12 @@ namespace Ledger.Simulation
                 factors.Add(C>0 ? buy : sell);
                 factors.Add(C>0 ? sell : buy);
             }
-            else if(Kind=="produce")factors.Add(Factor("held_weeks",A));
+            else if(Kind=="produce")factors.Add(Factor(posting?"reserve_share":"held_weeks",A));
+            else if(Kind=="finance")
+            {
+                if(Act=="cover")factors.Add(Factor("loss",A));
+                else { factors.Add(Factor("margin",A)); factors.Add(Factor("costs_week",B)); }
+            }
             else if(Kind=="fire")
             {
                 factors.Add(Factor(Block,A));
@@ -154,7 +160,8 @@ namespace Ledger.Simulation
                 factors.Add(Factor("basket_cost",B));
             }
             result["because"]=factors;
-            if(Kind=="produce" && Target!=null)result["target"]=new JObject { ["type"]=Target,["id"]=Item };
+            if(posting && week.HasValue)result["week"]=week.Value;
+            if(!posting && Kind=="produce" && Target!=null)result["target"]=new JObject { ["type"]=Target,["id"]=new JValue(Item) };
             return result;
         }
 

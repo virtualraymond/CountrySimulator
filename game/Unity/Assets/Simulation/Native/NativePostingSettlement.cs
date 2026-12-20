@@ -152,16 +152,15 @@ namespace Ledger.Simulation
                 WeeklyAccount.Put(a,WeeklyAccount.Field.Svc,service);
                 double res = target > 0 ? Scalar.Real(bd["cash"])/target : 0, last = BuildingMetrics.Read(bd,BuildingMetrics.Field.Reserve) ?? res;
                 if ((last >= .5 && res < .5) || (last < 1 && res >= 1))
-                    p.Reason(JObject.FromObject(new {kind="finance",actor=new {type="building",id=bd["id"]},
-                        act=res < .5 ? "reserve_low" : "reserve_full",amount=res,because=new [] {
-                            new {factor="margin",value=revE > 0 ? (revE-costE)/revE : -1},new {factor="costs_week",value=costE}
-                        }}));
+                    new ReportEvent { Kind="finance",Actor=((JValue)bd["id"]).Value,
+                        Act=res<.5?"reserve_low":"reserve_full",Amount=res,
+                        A=revE>0?(revE-costE)/revE:-1,B=costE }.Emit(reasons,week);
                 BuildingMetrics.Put(bd,BuildingMetrics.Field.Reserve,res);
                 if (monthEnd && BuildingMetrics.Read(bd,BuildingMetrics.Field.Cover) > 0)
                 {
-                    p.Reason(JObject.FromObject(new {kind="finance",actor=new {type="owners",id=p.T["nations"][n]["id"]},
-                        act="cover",target=new {type="building",id=bd["id"]},amount=BuildingMetrics.Read(bd,BuildingMetrics.Field.Cover),
-                        because=new [] {new {factor="loss",value=BuildingMetrics.Read(bd,BuildingMetrics.Field.Loss)}}}));
+                    new ReportEvent { Kind="finance",Act="cover",Actor=Scalar.Text(p.T["nations"][n]["id"]),
+                        Target="building",Item=((JValue)bd["id"]).Value,Amount=BuildingMetrics.Read(bd,BuildingMetrics.Field.Cover).Value,
+                        A=BuildingMetrics.Read(bd,BuildingMetrics.Field.Loss)??double.NaN }.Emit(reasons,week);
                     BuildingMetrics.Put(bd,BuildingMetrics.Field.Cover,0);
                     BuildingMetrics.Put(bd,BuildingMetrics.Field.Loss,0);
                 }

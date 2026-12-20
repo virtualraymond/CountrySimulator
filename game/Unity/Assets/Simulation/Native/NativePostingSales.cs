@@ -78,10 +78,10 @@ namespace Ledger.Simulation
             if (available-made < .01*initial) made = available;
             var note = p.W.Column<byte>(states["reserveNote"]);
             string good = Scalar.Text(p.T["goods"][g]["id"]);
-            void Report(string act,double amount) => p.Reason(JObject.FromObject(new {
-                kind="produce",actor=new {type="building",id=bd["id"]},act,target=new {type="good",id=good},
-                amount,because=new [] {new {factor="reserve_share",value=amount/initial}}
-            }));
+            void Report(string act,double amount) => new ReportEvent {
+                Kind="produce",Actor=((JValue)bd["id"]).Value,Act=act,Target="good",Item=good,
+                Amount=amount,A=amount/initial,Block="reserve_share"
+            }.Emit(p.Reasons,Scalar.Integer(p.W.State["week"]));
             if (factor < 1 && (note[i] & 1) == 0) { note[i] |= 1; Report("depleting",available); }
             remaining[i] = Math.Max(0,available-made);
             if (remaining[i] == 0 && (note[i] & 2) == 0)
