@@ -37,13 +37,20 @@ namespace Ledger.Simulation
             foreach(var item in data.Properties()) row[item.Name]=item.Value;
             dest.Add(row);
         }
+        static double PoliceRelief(NativeWorld w,int n)
+        {
+            double police=At(w,w.State["nations"]["policing"],n);
+            if(police==0)return 0;
+            return Math.Max(1,At(w,w.State["security"]?["police"]?["size"],n))*(police==1?.15:.10);
+        }
+
         static JObject Security(NativeWorld w,int n)
         {
             var nations=w.State["nations"];
             double police=At(w,nations["policing"],n),home=At(w,nations["internalSecurity"],n);
             double Size(string key)=>Math.Max(1,At(w,w.State["security"]?[key]?["size"],n));
             double p=police==0?0:Size("police"),h=home==0?0:Size("home_affairs");
-            return new JObject {["turmoil"]=p*(police==1?.15:.10),["revolution"]=h*.10,
+            return new JObject {["turmoil"]=PoliceRelief(w,n),["revolution"]=h*.10,
                 ["activism"]=h*(home==1?.03:home==2?.05:0),
                 ["radicals"]=.05*((police>=2?p:0)+(home==3?h:0)),["loyalists"]=home==3?.05*h:0};
         }

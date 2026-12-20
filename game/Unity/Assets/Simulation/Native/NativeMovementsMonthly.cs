@@ -48,8 +48,16 @@ namespace Ledger.Simulation
                 "laborers" or "machinists" or "clerks" or "peasants" or "soldiers"=>"lower",_=>"middle"};
             return new JObject {["type"]=type,["stratum"]=stratum,["rural"]=id=="farmers"||id=="cottagers"};
         }
-        static double Sol(NativeWorld w,int g)=>Math.Max(0,Math.Min(99,
-            At(w,w.State["households"]["wl"],g)+At(w,w.State["health"]?["solAdd"],g)));
+        readonly struct LivingStandards
+        {
+            readonly NativeWorld.NumericColumn wealth,health;
+            internal LivingStandards(NativeWorld w)
+            {
+                wealth=new NativeWorld.NumericColumn(w,w.State["households"]["wl"]);
+                health=new NativeWorld.NumericColumn(w,w.State["health"]?["solAdd"]);
+            }
+            internal double At(int g)=>Math.Max(0,Math.Min(99,wealth.At(g)+health.At(g)));
+        }
 
         static bool Relevant(NativeWorld w,int n,int g)
         {
@@ -128,7 +136,8 @@ namespace Ledger.Simulation
                     ["known"]=new JArray(techs.Where(Known)),["ig"]=ig,["list"]=list});
             }
             var sol=new double[heads.Length];
-            for(int g=0;g<sol.Length;g++)sol[g]=Sol(w,g);
+            var standards=new LivingStandards(w);
+            for(int g=0;g<sol.Length;g++)sol[g]=standards.At(g);
             var acc=p["movementAcc"];
             live.Columns=new[] {heads,(double[])Numbers(w,p["rad"]).Clone(),(double[])Numbers(w,p["loy"]).Clone(),
                 Numbers(w,pin["lit"]),Numbers(w,pin["expected"]),Numbers(w,pin["city"]),Numbers(w,pin["jobless"]),sol,

@@ -94,15 +94,33 @@ namespace Ledger.Simulation
             EnsureTurmoil(w,ns,np);
             double[] Col(string key)=>w.Column<double>(p[key]);
             var tax=Col("stateTaxMult");
+            var standards=new LivingStandards(w);
+            var foodFill=new NativeWorld.NumericColumn(w,w.State["households"]?["fE"]);
+            var police=Col("policeRelief");
+            var gr=new double[11];var gl=new double[7];
+            int[] crossings={25,50,75};
+            var solPrev=Col("solPrev");
+            var headsPrev=Col("headsPrev");
+            var fired=Col("fired");
+            var unrest=Col("unrest");
+            var loyal=Col("loyal");
+            var monthHeads=Col("monthHeads");
+            var revAcc=Col("revAcc");
+            var gainR=Col("gainR");
+            var gainL=Col("gainL");
+            var turmoilTax=Col("turmoilTax");
+            var evAcc=Col("evAcc");
+            var eventsByHead=Col("eventsByHead");
+            var movementAcc=Col("movementAcc");
             for(int s=0;s<ns;s++)
             {
-                Col("policeRelief")[s]=Scalar.Real(Security(w,(int)owners[s])["turmoil"]);
+                police[s]=PoliceRelief(w,(int)owners[s]);
                 tax[s]=1;
             }
             foreach(var mod in p["mods"])
                 if(Scalar.Text(mod["field"])=="stateTaxMult" && Scalar.Integer(mod["until"])>Scalar.Integer(w.State["week"]) && Scalar.Integer(mod["state"])>=0)
                     tax[Scalar.Integer(mod["state"])]*=Scalar.Real(mod["mult"]);
-            var rad=Col("rad");var loy=Col("loy");var prior=Col("solPrev").ToArray();
+            var rad=Col("rad");var loy=Col("loy");var prior=(double[])solPrev.Clone();
             var expected=Numbers(w,pin["expected"]);expected.CopyTo(Col("expected"),0);
             var members=Numbers(w,scratch["localSupport"]);
             for(int s=0;s<ns;s++)
@@ -119,26 +137,26 @@ namespace Ledger.Simulation
                 double total=0;
                 for(int i=0;i<np;i++) total+=heads[s*np+i];
                 double scale=total>0?100/total:0;
-                var gr=new double[11];var gl=new double[7];
-                double Take(string key,int i)
+                Array.Clear(gr,0,gr.Length);Array.Clear(gl,0,gl.Length);
+                double Take(double[] a,int i)
                 {
-                    var a=Col(key);double v=a[s*4+i];a[s*4+i]=0;return v;
+                    double v=a[s*4+i];a[s*4+i]=0;return v;
                 }
-                Col("monthHeads")[s]=total;
-                gr[4]=Take("evAcc",0)+Take("eventsByHead",0)*scale;
-                gr[5]=-Take("evAcc",1)-Take("eventsByHead",1)*scale;
-                gl[1]=Take("evAcc",2)+Take("eventsByHead",2)*scale;
-                gl[2]=-Take("evAcc",3)-Take("eventsByHead",3)*scale;
-                gr[8]=Take("movementAcc",0)*scale;
-                gr[5]-=Take("movementAcc",1)*scale;
-                gl[5]=Take("movementAcc",2)*scale;
-                gl[2]-=Take("movementAcc",3)*scale;
-                gr[10]=-Col("revAcc")[s]*scale;Col("revAcc")[s]=0;
-                double before=Col("unrest")[s];
+                monthHeads[s]=total;
+                gr[4]=Take(evAcc,0)+Take(eventsByHead,0)*scale;
+                gr[5]=-Take(evAcc,1)-Take(eventsByHead,1)*scale;
+                gl[1]=Take(evAcc,2)+Take(eventsByHead,2)*scale;
+                gl[2]=-Take(evAcc,3)-Take(eventsByHead,3)*scale;
+                gr[8]=Take(movementAcc,0)*scale;
+                gr[5]-=Take(movementAcc,1)*scale;
+                gl[5]=Take(movementAcc,2)*scale;
+                gl[2]-=Take(movementAcc,3)*scale;
+                gr[10]=-revAcc[s]*scale;revAcc[s]=0;
+                double before=unrest[s];
                 for(int i=0;i<np;i++)
                 {
                     int g=s*np+i;
-                    double h=heads[g],wt=total>0?100*h/total:0,hp=Col("headsPrev")[g];
+                    double h=heads[g],wt=total>0?100*h/total:0,hp=headsPrev[g];
                     void Move(int src,double x,bool toRad=true)
                     {
                         var (gain,lost)=Push(rad,loy,g,x,toRad);
@@ -151,8 +169,8 @@ namespace Ledger.Simulation
                         gr[6]-=wt*rad[g]*(1-1/k);gl[3]-=wt*loy[g]*(1-1/k);
                         rad[g]/=k;loy[g]/=k;
                     }
-                    Col("headsPrev")[g]=h;
-                    double sol=Sol(w,g);
+                    headsPrev[g]=h;
+                    double sol=standards.At(g);
                     if(h>0 && hp>0)
                     {
                         double impact=(i==peasant?.01:.03)/(1+9*Math.Max(0,Math.Min(1,(sol-15)/15)));
@@ -170,8 +188,8 @@ namespace Ledger.Simulation
                             foreach(var pair in origins.Properties().OrderBy(x=>int.Parse(x.Name))) Compare(int.Parse(pair.Name),Scalar.Real(pair.Value)/h);
                         else Compare(g,Math.Min(hp/h,1));
                     }
-                    Col("solPrev")[g]=sol;
-                    if(!(h>0)){Col("fired")[g]=rad[g]=loy[g]=0;continue;}
+                    solPrev[g]=sol;
+                    if(!(h>0)){fired[g]=rad[g]=loy[g]=0;continue;}
                     if(members.Length!=0 && rate!=0)
                     {
                         double share=0;
@@ -180,7 +198,7 @@ namespace Ledger.Simulation
                     }
                     double gap=Math.Max(0,expected[g]-sol),cap=.075*gap;
                     if(rad[g]<cap) Move(1,Math.Min(.003*gap,cap-rad[g]));
-                    double f=At(w,w.State["households"]?["fE"],g,1)+food;
+                    double f=foodFill.At(g,1)+food;
                     if(f<.4)
                     {
                         double t=(Math.Max(0,f)-(f>=.2?.2:0))/.2;
@@ -188,27 +206,27 @@ namespace Ledger.Simulation
                         double limit=f<.2?.75+(.5-.75)*t:.5+(.15-.5)*t;
                         if(rad[g]<limit) Move(2,Math.Min(hunger,limit-rad[g]));
                     }
-                    if(Col("fired")[g]>0){Move(3,.1*Col("fired")[g]/h*relief);Col("fired")[g]=0;}
+                    if(fired[g]>0){Move(3,.1*fired[g]/h*relief);fired[g]=0;}
                 }
                 StateShares(w,s,np,heads);
                 if(Scalar.OptionalInteger(p["historyStart"])!=null)
                 {
                     gr[6]=gl[3]=0;
-                    double r=Col("unrest")[s]*total/100,l=Col("loyal")[s]*total/100;
+                    double r=unrest[s]*total/100,l=loyal[s]*total/100;
                     var prev=Col("previousMood");
                     gr[6]=(r-prev[2*s])*scale-gr.Aggregate(0d,(a,b)=>a+b);
                     gl[3]=(l-prev[2*s+1])*scale-gl.Aggregate(0d,(a,b)=>a+b);
                     prev[2*s]=r;prev[2*s+1]=l;
                 }
-                gr.CopyTo(Col("gainR"),s*11);gl.CopyTo(Col("gainL"),s*7);
+                gr.CopyTo(gainR,s*11);gl.CopyTo(gainL,s*7);
                 double fix=Scalar.OptionalReal(pin["unrestFix"]?[s])??double.NaN;
                 if(!double.IsNaN(fix))
                 {
                     for(int i=0;i<np;i++){rad[s*np+i]=Math.Max(0,Math.Min(100,fix))/100;loy[s*np+i]=0;}
                     StateShares(w,s,np,heads);
                 }
-                double after=Col("unrest")[s];
-                foreach(int c in new[]{25,50,75})
+                double after=unrest[s];
+                foreach(int c in crossings)
                     if((before<c)!=(after<c))
                         Record(w,reasons,new JObject {["kind"]="unrest",["actor"]=new JObject {["type"]="state",["id"]=w.Data["states"]["rows"][s]["id"]},
                             ["act"]=after>before?"rise":"fall",["amount"]=after,["because"]=new JArray(Enumerable.Range(0,11)
@@ -216,7 +234,7 @@ namespace Ledger.Simulation
             }
             p["origins"]=new JObject();
             if(w.Origins!=null)Array.Clear(w.Origins.Rows,0,w.Origins.Rows.Length);
-            for(int s=0;s<ns;s++) tax[s]*=Col("turmoilTax")[s];
+            for(int s=0;s<ns;s++) tax[s]*=turmoilTax[s];
         }
     }
 }
