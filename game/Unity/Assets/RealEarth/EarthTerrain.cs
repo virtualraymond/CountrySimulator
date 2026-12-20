@@ -31,7 +31,6 @@ namespace Ledger.RealEarth
         readonly string source;
         readonly Light sun;
         Indianapolis block;
-        bool triedBlock;
         readonly bool hasStreet;
         readonly double openingPopulation;
         public Point Street {get;}
@@ -117,6 +116,19 @@ namespace Ledger.RealEarth
                     int a=j*(Columns+1)+i, b=a+Columns+1;
                     triangles[t++]=a;triangles[t++]=a+1;triangles[t++]=b;
                     triangles[t++]=b;triangles[t++]=a+1;triangles[t++]=b+1;
+                }
+                // Prepare the approved prototype while the map opens, before accepting input.
+                if(hasStreet)
+                {
+                    var prep=System.Diagnostics.Stopwatch.StartNew();
+                    try
+                    {
+                        block=new Indianapolis(source,root.transform,openingPopulation);
+                        block.Hide();
+                        Debug.Log($"Real Earth street preparation {prep.ElapsedMilliseconds} ms");
+                        material.SetTexture("_Ground",block.Ground);
+                    }
+                    catch(Exception error){Debug.LogWarning("Indianapolis unavailable: "+error.Message);}
                 }
                 mesh.MarkDynamic();
                 Draw();
@@ -209,16 +221,6 @@ namespace Ledger.RealEarth
             double east=Abs(EarthCamera.Wrap(Street.X-Camera.X)),southDistance=Abs(Street.Y-Camera.South);
             bool near=hasStreet && k>78 && east<halfX+9 && southDistance<halfY+9;
             bool visible=near && k>370 && east<halfX+.56 && southDistance<halfY+.56;
-            if(near && !triedBlock)
-            {
-                triedBlock=true;
-                try
-                {
-                    block=new Indianapolis(source,root.transform,openingPopulation);
-                    material.SetTexture("_Ground",block.Ground);
-                }
-                catch(Exception error){Debug.LogWarning("Indianapolis unavailable: "+error.Message);}
-            }
             sun.enabled=visible && block!=null;
             material.SetFloat("_Close",near && block!=null ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.2f,8.3f,Mathf.Log((float)k,2))):0);
             if(near && block!=null)

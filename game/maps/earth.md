@@ -49,6 +49,16 @@ Terrain imagery is shaded from reprojected elevations. Credit Mapzen terrain til
 
 ## Camera verification
 
+### Unity standalone replay
+
+In PowerShell from game, run `Unity/EarthChecks/Replay/build.ps1 -Output NEW_SCRATCH_DIRECTORY` with Unity 6000.7.1f1. This builds a separate map-only Windows player. The builder writes a scene only in the new scratch project. The campaign needs no replay components. Indianapolis geometry and materials are prepared during Real Earth initialization to keep the first approach free of synchronous model construction.
+
+Set LEDGER_MAP to the absolute data/earth1836 directory, LEDGER_TRACE to the frames.json from the browser trace below, and LEDGER_TIMINGS to a fresh output CSV. Start Replay/Replay.exe from the scratch directory with `-force-d3d11 -screen-fullscreen 0 -screen-width 3840 -screen-height 2160 -logFile LOG_PATH`. Verify the actual output dimensions in the log. Run `python Unity/EarthChecks/Replay/report.py CSV_PATH` after exit. The driver dispatches recorded pointer and wheel events to EarthInput through UI Toolkit. It projects the Indiana anchor for the player viewport at the first inward Indiana wheel event and increases regional inward travel by nine percent to cross the fine zoom band. Set LEDGER_RAW=1 to keep the original normalized coordinates and wheel travel instead. Neither mode sets camera poses.
+
+For a separate recording set LEDGER_RECORD to a new directory. The standalone player explicitly renders the camera to a screen-sized texture even when Windows hides the window. Camera readback writes numbered JPEGs by elapsed time at up to 30 Hz. A gap means the update missed that time slot. Encode the 17-second capture with `python Unity/EarthChecks/Replay/movie.py FRAME_DIRECTORY OUTPUT.mp4 FFMPEG_EXE`. Missing slots hold the prior frame. Never mix recording runs with timing samples. The CSV measures updates, dispatch, camera advancement and draw preparation. Unity timing samples can be delayed or repeated. Zero GPU samples mean unavailable. These counters cannot establish presentation rate, GPU throughput or desktop input latency.
+
+### Browser trace source
+
 Run the local server on port 8790. With Playwright available to Node, run `node tools/earth-benchmark.mjs OUTPUT_DIR 3840 trace` from the game folder. Set EARTH_BROWSER for a particular Chromium executable or EARTH_PORT to change ports. A separate run with `video` instead of `trace` records a WebM including startup. Video capture can change timing. Use a new output directory for each run. Frame traces include idle periods and UI updates. Chromium display events measure compositor output, not unique terrain frames. A missing measurement is null.
 
 Run `dotnet run --project Unity/EarthChecks -- OUTPUT_DIR/frames.json` to replay the same events on the C# camera. Omit the argument to run only coordinate tests. In the Unity project run the editor batch method `Ledger.RealEarth.Editor.ProjectionCheck.Run` to compare Unity viewport coordinates with the same perspective model. The standalone projection test does not exercise the campaign UI.
