@@ -86,14 +86,20 @@ namespace Ledger.Player
             }
             var page=new VisualElement();panel.Add(page);
             var body=page;
+            JObject Choice(string kind,string field=null,string key=null) =>
+                session.PendingOrders.LastOrDefault(c=>(string)c["nation"]==nation && (string)c["kind"]==kind &&
+                    (field==null || (string)c["args"]?[field]==key))?["args"] as JObject;
+            const string queued=" · Pending";
             void Submit(string kind,object args)
             {
                 feedback.style.display=DisplayStyle.Flex;
                 try{
                     issue(new JObject{["kind"]=kind,["nation"]=nation,["args"]=JObject.FromObject(args)});
-                    feedback.text="Orders queued for the next weekly settlement.";
+                    feedback.text="Orders queued for weekly settlement.";
+                    Draw(true);
+                    // This visit already reflects the order. A new week still refreshes the report.
+                    if(activeVisit?.route=="budget")activeVisit.orders=session.OrderVersion;
                 }catch(Exception e){feedback.text=e.Message;}
-                panel.scrollOffset=Vector2.zero;
             }
             Label Amount(VisualElement parent,double amount,int dir,int size=15)
             {
@@ -192,7 +198,7 @@ namespace Ledger.Player
                     }
                     BarAction(title,tip??"Show or hide "+name+" details",Toggle);
                     if(openBudgetLines.Contains(name))Toggle();
-                    if(name=="Duties"&&Flag(f["on"][2])){
+                    if(name=="Duties"&&((bool?)Choice("set_tax_on","tax","duty")?["on"]??Flag(f["on"][2]))){
                         mid.style.flexWrap=Wrap.Wrap;mid.style.maxWidth=155;
                         var add=ReportLink(mid,"+",Toggle);
                         add.tooltip="Tax another good · Open the line";
@@ -202,7 +208,7 @@ namespace Ledger.Player
                 if(tip!=null)line.tooltip=tip;
                 return mid;
             }
-            void Coins(VisualElement parent,double current,double max,bool locked,Action<double> set,bool spending=false,string taxKey=null,string lockTip=null)
+            void Coins(VisualElement parent,double current,double max,bool locked,Action<double> set,bool spending=false,string taxKey=null,string lockTip=null,bool pendingRate=false)
             {
                 var values=taxKey=="land"?new[]{.4,.55,.7,.85,1}:spending?new[]{.25,.5,.75,1,1.5}:new[]{.2,.4,.6,.8,1}.Select(x=>Math.Round(x*max,4)).ToArray();
                 int nearest=0;
@@ -230,7 +236,7 @@ namespace Ledger.Player
                         _=>$"{value*100:0.#}%"+(spending?" of need":"")
                     };
                     coin.tooltip=locked?lockTip??"Locked":price+(i==nearest?
-                        Math.Abs(value-current)>1e-9?" · Nearest preset. Expand for the exact rate.":" · In force":
+                        Math.Abs(value-current)>1e-9?" · Nearest preset. Expand for the exact rate.":pendingRate?queued:" · In force":
                         over?" · Above what your laws allow":"");
                     if(locked||over||i==nearest)coin.SetEnabled(false);
                     if(locked||over)coin.style.opacity=.26f;
@@ -315,7 +321,7 @@ namespace Ledger.Player
                 if(Flag(advice["cuttable"]))ReportLink(links,"Cut a spending line",()=>JumpTo(spendingAnchor));
                 else ReportCopy(links,"No spending lines left to cut.",12);
                 ReportLink(links,Flag(books["finance"]?["spell"])?"Assets · no bonds sell in default":"Assets · issue bonds",()=>{tab=2;Draw();});
-                if(Flag(f["works"]))ReportLink(links,"Stop the works programme",()=>Submit("set_works",new{on=false}));
+                if((bool?)Choice("set_works")?["on"]??Flag(f["works"]))ReportLink(links,"Stop the works programme",()=>Submit("set_works",new{on=false}));
                 ReportLink(links,"Open Laws to add taxes",()=>Open("laws","laws"));
             }
             string Span(double weeks)=>weeks>=520?"over 10 years":weeks>=104?$"{Math.Floor(weeks/52+.5)} years":$"{Math.Floor(weeks+.5)} weeks";
@@ -326,17 +332,22 @@ namespace Ledger.Player
                 string[] names={"Head tax","Land tax","Duties","Profit tax","Income tax"};
                 for(int i=0;i<ids.Length;i++){
                     string key=ids[i];
-                    bool enabled=Flag(f["on"][i]),locked=!enabled&&!Flag(f["open"][i]);
-                    double rate=(double)f["rate"][i],max=i==0?1.5:i==3?.2:1;
+                    var toggle=Choice("set_tax_on","tax",key);
+                    var change=Choice("set_tax","tax",key);
+                    bool enabled=(bool?)toggle?["on"]??Flag(f["on"][i]),locked=!enabled&&!Flag(f["open"][i]);
+                    double rate=(double?)change?["rate"]??(double)f["rate"][i],max=i==0?1.5:i==3?.2:1;
                     string tech=new[]{"S-AD1","S-AD1","T-28","T-36","T-42"}[i];
                     string lockTip="Requires "+((string)setup.Tables.Find("techs",tech)?["name"]??tech).Split('[')[0].Trim();
                     const string firstTax="The first time may need a budget act in parliament.";
                     void Set(double value)=>Submit("set_tax",new{tax=key,rate=value});
                     void Switch()=>Submit("set_tax_on",new{tax=key,on=!enabled});
+                    JToken Band(string band,int index)=>Choice("set_tax","band",band)?["rate"]??f["band"][index];
+                    JToken Duty(string good,int index)=>Choice("set_duty","good",good)?["rate"]??f["duty"][index];
                     string sub=!enabled?locked?"Locked":"Not collected":key switch{
                         "head"=>ReportMoney(rate)+" a head","land"=>ReportMoney(rate)+" per worker",
-                        "profit"=>ReportRate(rate)+" of profits","income"=>"by band: "+string.Join(" / ",f["band"].Select(ReportRate)),_=>""
+                        "profit"=>ReportRate(rate)+" of profits","income"=>"by band: "+string.Join(" / ",books["bands"].Select((b,j)=>ReportRate(Band((string)b["band"],j)))),_=>""
                     };
+                    if(toggle!=null||change!=null||key=="duty"&&Choice("set_duty")!=null)sub+=queued;
                     var mid=Item(names[i],sub,(double)f["taxWeek"][i],1,extra=>{
                         if(key=="land"||key=="head")ReportCopy(extra,(key=="land"?"Per worker":"A head")+" a year, highest "+ReportMoney(max));
                         if(key=="profit")ReportCopy(extra,"Highest rate "+ReportRate(max));
@@ -346,14 +357,14 @@ namespace Ledger.Player
                                 int j=0;
                                 foreach(var x in books["bands"]){
                                     string band=(string)x["band"];
-                                    Exact(extra,band+" incomes",(double)f["band"][j++],(double)x["min"],(double)x["max"],.005,true,
+                                    Exact(extra,band+" incomes",(double)Band(band,j++),(double)x["min"],(double)x["max"],.005,true,
                                         v=>Submit("set_tax",new{tax=key,band,rate=v}));
                                 }
                             }else if(key=="duty"){
                                 foreach(var x in books["duties"]){
                                     string good=(string)x["good"];
                                     int g=setup.Tables["goods"].IndexOf(good);
-                                    if(g>=0)Exact(extra,(string)setup.Tables["goods"][g]["name"],(double)f["duty"][g],(double)x["min"],(double)x["max"],.005,true,
+                                    if(g>=0)Exact(extra,(string)setup.Tables["goods"][g]["name"],(double)Duty(good,g),(double)x["min"],(double)x["max"],.005,true,
                                         v=>Submit("set_duty",new{good,rate=v}));
                                 }
                             }else Exact(extra,"Exact rate",rate,0,max,key=="profit"?.005:.05,key=="profit",Set);
@@ -361,15 +372,15 @@ namespace Ledger.Player
                         ReportLink(extra,enabled?"Switch off":"Switch on",Switch).tooltip=enabled?"Switch off":firstTax;
                     },$"taxrate:{nation}:{key}",locked?lockTip:key=="land"?"Peasants and Farmers pay weekly per worker and are exempt from head tax.":key=="profit"?"Profit tax is paid at month end.":null);
                     if(!enabled&&!locked){var enable=ReportLink(mid,"Switch on",Switch);enable.style.width=124;enable.tooltip=firstTax;}
-                    else if(locked||key!="duty"&&key!="income")Coins(mid,rate,max,locked,Set,taxKey:key,lockTip:lockTip);
+                    else if(locked||key!="duty"&&key!="income")Coins(mid,rate,max,locked,Set,taxKey:key,lockTip:lockTip,pendingRate:change!=null);
                     else if(key=="duty"){
                         foreach(var duty in books["duties"]){
                             string good=(string)duty["good"];
                             int g=setup.Tables["goods"].IndexOf(good);
-                            if(g>=0&&(double)f["duty"][g]>0){
+                            if(g>=0&&(double)Duty(good,g)>0){
                                 var stamp=Art(mid,"g-"+good,19,19);
                                 stamp.pickingMode=PickingMode.Position;
-                                stamp.tooltip=setup.Tables["goods"][g]["name"]+" · "+ReportRate(f["duty"][g]);
+                                stamp.tooltip=setup.Tables["goods"][g]["name"]+" · "+ReportRate(Duty(good,g));
                             }
                         }
                     }
@@ -381,10 +392,12 @@ namespace Ledger.Player
                 foreach(var x in books["levies"]["stamp"]){
                     string kind=(string)x["kind"];
                     bool locked=!(bool)x["open"];
-                    double rate=(double)x["rate"],max=(double)x["max"];
+                    var stamp=Choice("set_stamp","kind",kind);
+                    double rate=(double?)stamp?["rate"]??(double)x["rate"],max=(double)x["max"];
                     void Set(double value)=>Submit("set_stamp",new{kind,rate=value});
                     string sub=locked?"Locked: needs "+((string)setup.Tables.Find("techs",(string)x["tech"])?["name"]??(string)x["tech"]).Split('[')[0]:
                         $"{rate*100:0.0}%, {ReportMoney(x["collected"])} so far";
+                    if(stamp!=null)sub+=queued;
                     string what=kind=="shares"?"A cut of every new share issue. Collects nothing until companies issue shares.":
                         "Paid once when a private site starts. Cools late booms and spares banks, but will not stop a crash.";
                     var mid=Item(kind=="shares"?"Share duty":"Building duty",sub,null,1,e=>{
@@ -392,7 +405,7 @@ namespace Ledger.Player
                         if(!locked)Exact(e,"Exact rate",rate,0,max,.005,true,Set);
                         ReportCopy(e,"Allowed  0 to "+ReportRate(max));
                     },tip:what);
-                    Coins(mid,rate,max,locked,Set,lockTip:sub);
+                    Coins(mid,rate,max,locked,Set,lockTip:sub,pendingRate:stamp!=null);
                 }
             }
             void Spending()
@@ -403,11 +416,14 @@ namespace Ledger.Player
                 foreach(int i in new[]{6}.Concat(Enumerable.Range(0,books["lines"].Count()).Where(i=>i!=6))){
                     var line=books["lines"][i];
                     string name=(string)line["label"],key=(string)line["key"];
-                    double paid=(double)f["spendWeek"][i],level=(double)f["level"][i];
+                    var spending=Choice("set_spending","line",key);
+                    double paid=(double)f["spendWeek"][i],level=(double?)spending?["level"]??(double)f["level"][i];
                     string why=$"spend:{nation}:{key}";
                     if(i==6){
                         var queue=books["funding"]?["queue"] as JArray;
-                        var mid=Item(name,"",paid,-1,e=>{
+                        var pause=Choice("set_works_pause");
+                        bool paused=(bool?)pause?["paused"]??Flag(f["worksPaused"]);
+                        var mid=Item(name,(paused?"Paused":"Running")+(pause!=null?queued:""),paid,-1,e=>{
                             if((double?)books["funding"]?["cap"]>0&&queue!=null){
                                 ReportCopy(e,$"Construction queue · {queue.Count} waiting");
                                 foreach(var q in queue){
@@ -419,13 +435,17 @@ namespace Ledger.Player
                             }else ReportLink(e,"Construction queue",()=>Open("construction"));
                         },why);
                         mid.style.flexDirection=FlexDirection.Column;
-                        ReportLink(mid,"Pause All",()=>Submit("set_works_pause",new{paused=true})).tooltip="Pause all government construction, including new starts and funding.";
-                        ReportLink(mid,"Resume All",()=>Submit("set_works_pause",new{paused=false})).tooltip="Resume government construction";
+                        var pauseButton=ReportLink(mid,"Pause All",()=>Submit("set_works_pause",new{paused=true}));
+                        pauseButton.SetEnabled(!paused);
+                        pauseButton.tooltip="Pause all government construction, including new starts and funding.";
+                        var resumeButton=ReportLink(mid,"Resume All",()=>Submit("set_works_pause",new{paused=false}));
+                        resumeButton.SetEnabled(paused);
+                        resumeButton.tooltip="Resume government construction";
                     }else if(i==0||i==1||i==5||i==7){
                         void Set(double value)=>Submit("set_spending",new{line=key,level=value});
                         string effect=(string)line["effect"];
                         if(level<=0&&paid>.005)effect+=$". This week's {ReportMoney(paid)} covered losses and debts of state buildings.";
-                        var mid=Item(name,(level<1?"Below full · ":"")+ReportRate(level)+" · "+effect,paid,-1,e=>{
+                        var mid=Item(name,spending!=null?ReportRate(level)+queued:(level<1?"Below full · ":"")+ReportRate(level)+" · "+effect,paid,-1,e=>{
                             Exact(e,"Level",level,0,cap,.1,true,Set);
                             ReportCopy(e,"Your laws allow up to "+ReportRate(cap)+(Flag(f["forced"])?" · Forced budget caps every line at 80%":""));
                             ReportCopy(e,effect);
@@ -434,10 +454,11 @@ namespace Ledger.Player
                             var label=mid.parent.Q<Label>();
                             label.style.color=(string)line["tone"]=="warn"?BarGold:BarRed;
                         }
-                        Coins(mid,level,cap,false,Set,true);
+                        Coins(mid,level,cap,false,Set,true,pendingRate:spending!=null);
                     }else if(i==8){
-                        bool works=Flag(f["works"]);
-                        var mid=Item(name,works?"On · Hiring the unemployed":"Off",paid,-1,null,why,"Public works programme, paid with bonds");
+                        var programme=Choice("set_works");
+                        bool works=(bool?)programme?["on"]??Flag(f["works"]);
+                        var mid=Item(name,programme!=null?(works?"On":"Off")+queued:works?"On · Hiring the unemployed":"Off",paid,-1,null,why,"Public works programme, paid with bonds");
                         ReportLink(mid,works?"Stop programme":"Start programme",()=>Submit("set_works",new{on=!works})).SetEnabled(works||!Flag(f["forced"]));
                     }else if(i==4){
                         Item(name,"The whole weekly loss of each subsidised building",paid,-1,extra=>{
@@ -448,8 +469,11 @@ namespace Ledger.Player
                                 var entries=levies["subsidised"].Where(x=>(string)x["type"]==type).OrderByDescending(x=>(double)x["paid"]);
                                 var row=ReportLine(extra);
                                 ReportCopy(row,buildingName+"   "+ReportMoney(entries.Sum(x=>(double)x["paid"])),13,true);
-                                ReportLink(row,"Stop subsidy",()=>Submit("nudge",new{kind="subsidy",type,on=false,buildingName}))
-                                    .tooltip="Stopping it makes them cut wages or lay off when they lose money.";
+                                var stopping=Choice("nudge","type",type);
+                                bool stopped=(string)stopping?["kind"]=="subsidy" && (bool?)stopping["on"]==false;
+                                var stop=ReportLink(row,stopped?"Pending":"Stop subsidy",()=>Submit("nudge",new{kind="subsidy",type,on=false,buildingName}));
+                                stop.SetEnabled(!stopped);
+                                stop.tooltip="Stopping it makes them cut wages or lay off when they lose money.";
                                 foreach(var b in entries){
                                     var entry=ReportLine(extra);
                                     ReportLink(entry,(string)b["stateName"],()=>Open("buildings","site:"+b["id"]));
@@ -473,8 +497,9 @@ namespace Ledger.Player
                 if((double?)view["treasury"]<0)ReportCopy(body,"Overdrawn: a raise lasts only until the month end.");
                 States(true);
                 Heading("Treasury Desk");
-                bool automatic=Flag(f["autoBudget"]);
-                var control=Item("Auto-budget",automatic?"On · The treasury desk runs your budget":"Off · You set every tax and line",null,0);
+                var auto=Choice("set_auto_budget");
+                bool automatic=(bool?)auto?["on"]??Flag(f["autoBudget"]);
+                var control=Item("Auto-budget",auto!=null?(automatic?"On":"Off")+queued:automatic?"On · The treasury desk runs your budget":"Off · You set every tax and line",null,0);
                 ReportLink(control,automatic?"Take control":"Hand it over",()=>Submit("set_auto_budget",new{on=!automatic}));
             }
             void States(bool waste)
@@ -824,7 +849,8 @@ namespace Ledger.Player
                             ReportCopy(row,Incentive(x)+"  ",13,true);
                             if((string)x["kind"]=="guarantee")ReportCopy(row,Target(x));
                             else ReportLink(row,Target(x),()=>Plan((string)x["type"]));
-                            ReportLink(row,"Stop",()=>Submit("nudge",new{cancel=x["id"]}));
+                            bool stopping=Choice("nudge","cancel",(string)x["id"])!=null;
+                            ReportLink(row,stopping?"Pending":"Stop",()=>Submit("nudge",new{cancel=x["id"]})).SetEnabled(!stopping);
                             string rate=(string)x["kind"]=="guarantee"?"5% a year on book":$"{100*(double)x["rate"]:0}% of sales";
                             string left=(int?)x["until"] is int until?$"{Math.Max(0,Math.Ceiling((until-(int)books["week"])/52d*10)/10)} years left":"until stopped";
                             ReportCopy(list,rate+" · "+left);
@@ -878,10 +904,10 @@ namespace Ledger.Player
                 page.Add(creditPanel);
                 Debt(view,creditPanel,tab,i=>{tab=i;Draw();});
             }
-            void Draw()
+            void Draw(bool preserveScroll=false)
             {
                 lastBudgetTab=tab;page.Clear();body=page;tabs.Clear();
-                panel.scrollOffset=Vector2.zero;
+                if(!preserveScroll)panel.scrollOffset=Vector2.zero;
                 foreach(int i in new[]{0,1,2,3}){
                     var button=ReportLink(tabs,new[]{"Overview","States","Assets","Capital"}[i],()=>{tab=i;Draw();});
                     button.style.width=Length.Percent(24.4f);button.style.height=31;

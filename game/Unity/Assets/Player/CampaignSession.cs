@@ -45,6 +45,10 @@ namespace Ledger.Player
         // batch (including the clock). Only the worker touches the live world.
         readonly object worker = new object();
         readonly Queue<JObject> orders = new Queue<JObject>();
+        // The UI can read accepted choices even while the worker owns the world.
+        // The published inbox retains orders that missed the current week's opening.
+        readonly List<JObject> pendingOrders = new List<JObject>();
+        internal IReadOnlyList<JObject> PendingOrders => pendingOrders;
         bool reading;
         JObject latest, displayed;
         SimulationDay displayedDay;
@@ -81,7 +85,17 @@ namespace Ledger.Player
             {
                 displayed = null;
                 FlushOrders();
+                if (displayedDay.Week != Clock.Next.Week) SyncPending();
             }
+        }
+
+        void SyncPending()
+        {
+            pendingOrders.Clear();
+            foreach (var order in transaction.Published.Inbox.OfType<JObject>())
+                if (((string)order["args"]?["receiptId"])?.StartsWith("desktop-", StringComparison.Ordinal) == true)
+                    pendingOrders.Add(order);
+            pendingOrders.AddRange(orders);
         }
 
         // Readers also enumerate the inbox. Never wait for one on Unity's
@@ -141,6 +155,7 @@ namespace Ledger.Player
                 transaction.TakeOpeningRows(rows,politics);
             }
 #endif
+            SyncPending();
             var cursor = new JObject { ["week"] = world.State["week"], ["dims"] = world.State["dims"] };
             if (world.State["dayOfWeek"] != null) cursor["dayOfWeek"] = world.State["dayOfWeek"];
             Clock = new DailyClock(cursor, this, week => new GameDate(week).MonthEnd);
@@ -266,6 +281,7 @@ namespace Ledger.Player
             lock (orders)
             {
                 orders.Enqueue(order);
+                pendingOrders.Add(order);
                 FlushOrders();
             }
             nextSequence++;
@@ -290,6 +306,7 @@ namespace Ledger.Player
             int before = Clock.Next.Week;
             if (week) Clock.FinishCurrentWeek();
             else Clock.StepDay();
+            if (displayed == null && before != Clock.Next.Week) SyncPending();
             if (before != Clock.Next.Week && SaveSlots.AutosaveDue(Clock.Next.Week))
             {
                 try { autosave = slots.QueueAutosave(Snapshot(), map); }

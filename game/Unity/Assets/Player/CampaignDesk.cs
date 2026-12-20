@@ -221,6 +221,26 @@ namespace Ledger.Player
                 ClickClock("Run");
                 if(speed==0 || barRun.text=="(Paused)")throw new InvalidOperationException("Late run feedback");
                 Open("budget");
+                while((openPanel!="budget" || !stepping) && Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
+                if(!stepping || openPanel!="budget")throw new InvalidOperationException("Budget did not open during playback");
+                Button TreasuryButton()=>activeVisit.content.Query<Button>().ToList().First(b=>b.text=="Take control" || b.text=="Hand it over");
+                var original=TreasuryButton().text;
+                int version=session.OrderVersion;
+                Press(TreasuryButton());
+                if(TreasuryButton().text==original || !stepping || speed==0 || session.OrderVersion!=version+1)
+                    throw new InvalidOperationException("Treasury did not respond during settlement");
+                Press(TreasuryButton());
+                if(TreasuryButton().text!=original || !stepping || speed==0 || session.OrderVersion!=version+2)
+                    throw new InvalidOperationException("Treasury did not reverse the pending order");
+                Debug.Log("Treasury toggled twice during one live step");
+                var capture=Environment.GetEnvironmentVariable("LEDGER_ATLAS_CAPTURE");
+                if(!string.IsNullOrEmpty(capture)){
+                    await Task.Yield();
+                    TreasuryButton().GetFirstAncestorOfType<ScrollView>().ScrollTo(TreasuryButton());
+                    await Task.Yield();
+                    await CaptureInterface(Path.Combine(capture,"treasury.png"),atlasCamera.GetComponent<Camera>());
+                    await Task.Yield();
+                }
                 Press(actions.Query<Button>().ToList().First(b=>b.tooltip=="Market"));
                 while((openPanel!="markets" || !stepping) && Time.realtimeSinceStartupAsDouble<deadline) await Task.Yield();
                 if(!stepping || speed==0 || openPanel!="markets" || page.Q("earth-surface")!=surface)
