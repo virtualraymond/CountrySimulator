@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -31,9 +33,29 @@ namespace Ledger.Simulation
 
     public sealed class Recipes
     {
+        // A campaign's tables are immutable. Keep their compiled definitions only
+        // for the lifetime of that table set, including concurrent report readers.
+        static readonly ConditionalWeakTable<GameTables, Lazy<RecipeCatalog>> catalogs =
+            new ConditionalWeakTable<GameTables, Lazy<RecipeCatalog>>();
+        readonly RecipeCatalog catalog;
+
+        public Recipes(GameTables tables)
+        {
+            catalog = catalogs.GetValue(tables, t => new Lazy<RecipeCatalog>(() => new RecipeCatalog(t))).Value;
+        }
+
+        public int ServiceCount => catalog.ServiceCount;
+        public int ServiceIndex(string id) => catalog.ServiceIndex(id);
+        public IReadOnlyList<Recipe> All => catalog.All;
+        public Recipe Find(string id) => catalog.Find(id);
+        public Recipe ForBuilding(JObject building) => catalog.ForBuilding(building);
+    }
+
+    internal sealed class RecipeCatalog
+    {
         readonly GameTables tables;
         readonly ProductionMethods methods;
-        readonly Dictionary<string, Recipe> lookup = new Dictionary<string, Recipe>();
+        readonly ConcurrentDictionary<string, Recipe> lookup = new ConcurrentDictionary<string, Recipe>();
         readonly Dictionary<string, Recipe> fallback = new Dictionary<string, Recipe>();
         readonly Dictionary<string, int> services = new Dictionary<string, int>();
         readonly JObject[] serviceRows;
@@ -42,7 +64,7 @@ namespace Ledger.Simulation
         public int ServiceIndex(string id) => services.TryGetValue(id, out int index) ? index : -1;
         public IReadOnlyList<Recipe> All { get; }
 
-        public Recipes(GameTables t)
+        public RecipeCatalog(GameTables t)
         {
             tables = t;
             methods = new ProductionMethods(t);
@@ -68,7 +90,7 @@ namespace Ledger.Simulation
             }
             foreach (var recipe in all)
             {
-                lookup.Add(recipe.Id, recipe);
+                if (!lookup.TryAdd(recipe.Id, recipe)) throw new InvalidDataException("Duplicate recipe " + recipe.Id);
                 if (!fallback.ContainsKey(recipe.Type)) fallback.Add(recipe.Type, recipe);
             }
             All = all.AsReadOnly();
@@ -144,12 +166,17 @@ namespace Ledger.Simulation
             if (id == null) return null;
             if (lookup.TryGetValue(id, out var recipe)) return recipe;
             if (!tables.Has("methodsteps")) return null;
-            var row = methods.Compose(id);
-            if (row == null) return null;
-            string resolved = (string)row["id"];
-            if (!lookup.TryGetValue(resolved, out recipe))
-                lookup[resolved] = recipe = Compile(tables["buildings"][(string)row["building"]], row);
-            return lookup[id] = recipe;
+            // Compose a newly requested method once, preserving identity across aliases.
+            lock (methods)
+            {
+                if (lookup.TryGetValue(id, out recipe)) return recipe;
+                var row = methods.Compose(id);
+                if (row == null) return null;
+                string resolved = (string)row["id"];
+                if (!lookup.TryGetValue(resolved, out recipe))
+                    lookup[resolved] = recipe = Compile(tables["buildings"][(string)row["building"]], row);
+                return lookup[id] = recipe;
+            }
         }
 
         public Recipe ForBuilding(JObject building)

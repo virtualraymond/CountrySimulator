@@ -89,13 +89,22 @@ namespace Ledger.Simulation
         }
         public static string OpeningMethod(NativeWorld w,int n,string type,int s) =>
             Opening(w,new Recipes(NativeData.Tables(w.Data)),n,type,s);
-        static string Opening(NativeWorld w,Recipes recipes,int n,string type,int s)
+        static string Opening(NativeWorld w,Recipes recipes,int n,string type,int s,string[][] allowed=null,int typeIndex=-1)
         {
             var t=NativeData.Tables(w.Data);
             string best=null; double margin=double.NegativeInfinity;
-            foreach(string id in Mixes(t,type))
+            var ids=Mixes(t,type);
+            // Some scenarios store a river name. Leave those rows to the original gate.
+            var river=t["states"][s]["river"];
+            if(river!=null && river.Type!=JTokenType.Boolean) allowed=null;
+            if(allowed!=null)
             {
-                if(NativeMethodGates.MixLock(w,t,n,id,s)!=null) continue;
+                int slot=2*typeIndex+((bool?)river==true?1:0);
+                ids=allowed[slot]??=ids.Where(id=>NativeMethodGates.MixLock(w,t,n,id,s)==null).ToArray();
+            }
+            foreach(string id in ids)
+            {
+                if(allowed==null && NativeMethodGates.MixLock(w,t,n,id,s)!=null) continue;
                 var r=recipes.Find(id);
                 if(r==null) continue;
                 double value=Margin(w,recipes,s,r,1);
@@ -112,10 +121,10 @@ namespace Ledger.Simulation
             return RecipeForLevel(w,recipes,s,type,(JObject)b);
         }
 
-        static Recipe RecipeForLevel(NativeWorld w,Recipes recipes,int s,string type,JObject b)
+        static Recipe RecipeForLevel(NativeWorld w,Recipes recipes,int s,string type,JObject b,string[][] allowed=null,int typeIndex=-1)
         {
             if(b!=null) return recipes.ForBuilding(b);
-            return recipes.Find(Opening(w,recipes,Nation(w,s),type,s)) ?? recipes.ForBuilding(new JObject { ["type"]=type });
+            return recipes.Find(Opening(w,recipes,Nation(w,s),type,s,allowed,typeIndex)) ?? recipes.ForBuilding(new JObject { ["type"]=type });
         }
 
         public static void UpdatePipeline(NativeWorld w)

@@ -7,10 +7,30 @@ namespace Ledger.Simulation
 {
     public static partial class NativeInvestment
     {
+        internal sealed class HostCells
+        {
+            public readonly int[] Offset;
+            public readonly List<int> States=new List<int>();
+            public readonly int Count;
+
+            public HostCells(NativeWorld w,int host,int ns,int nt)
+            {
+                Offset=new int[ns];
+                for(int s=0;s<ns;s++)
+                {
+                    if(Nation(w,s)!=host) { Offset[s]=-1; continue; }
+                    Offset[s]=States.Count*nt;
+                    States.Add(s);
+                }
+                Count=States.Count*nt;
+            }
+        }
+
         // One host's placement snapshot. The forecast queue changes as projects are chosen.
         public sealed class CandidateDemand
         {
             readonly NativeWorld w;
+            readonly HostCells cells;
             readonly int host, ns, np, ng, nt, co, sv, ha;
             readonly GameTables tables;
             readonly Recipes recipes;
@@ -25,6 +45,9 @@ namespace Ledger.Simulation
             byte[] can;
 
             public CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch=null)
+                : this(w,host,recipes,book,scratch,null) { }
+
+            internal CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch,HostCells cells)
             {
                 this.w=w; this.host=host; this.recipes=recipes; this.book=book;
                 tables=NativeData.Tables(w.Data);
@@ -34,8 +57,9 @@ namespace Ledger.Simulation
                 np=(int)lp["nP"]; co=(int)lp["co"]; sv=(int)lp["sv"]; ha=(int)lp["ha"];
                 test=Yes(lp["test"]);
                 labour=x["labour"] is JObject && (x["households"] as JObject)?["employed"] is JObject;
-                live=new double[ns*nt]; reserved=new double[ns*np]; peasants=new double[ns];
-                employed=new double[ns*nt]; full=new double[ns*nt]; hired=new bool[ns*nt];
+                this.cells=cells??new HostCells(w,host,ns,nt);
+                live=new double[this.cells.Count]; reserved=new double[ns*np]; peasants=new double[ns];
+                employed=new double[live.Length]; full=new double[live.Length]; hired=new bool[live.Length];
                 price=Col(w,x["markets"]["pe"]);
                 foreach(JObject site in x["sites"])
                 {
@@ -43,7 +67,7 @@ namespace Ledger.Simulation
                     if(Nation(w,s)!=host || !NativeInvestment.Live(site) || site["retool"] is JObject) continue;
                     string type=(string)site["type"];
                     int t=tables["buildings"].IndexOf(type);
-                    if(t>=0) live[s*nt+t]++;
+                    if(t>=0) live[this.cells.Offset[s]+t]++;
                     if(np==0) continue;
                     var r=LevelRecipe(w,recipes,s,type,(int?)site["bOpen"]??-1);
                     foreach(var line in r.Staff)
@@ -57,7 +81,7 @@ namespace Ledger.Simulation
                 spare=new double[ng];
                 var miners=x["nations"]["goldMiner"] as JObject;
                 bullion=miners==null || !w.Column(miners).Cast<object>().Any(m=>Convert.ToDouble(m)>0);
-                foreach(JObject b in x["buildings"])
+                foreach(var b in HostBuildings(w,host))
                 {
                     int s=(int)b["state"];
                     if(Nation(w,s)!=host || Yes(b["plot"]) || Yes(b["closed"]) || (int?)b["into"]!=null || !(Open(b)>0)) continue;
@@ -103,11 +127,11 @@ namespace Ledger.Simulation
             {
                 var x=w.State; var bld=(JArray)x["buildings"];
                 var asked=emp?["req"] as JArray; var got=emp?["got"] as JArray;
-                for(int i=0;i<bld.Count;i++)
+                foreach(int i in HostIndices(w,host))
                 {
                     var b=(JObject)bld[i]; int s=(int)b["state"];
                     if(Nation(w,s)!=host || !NativeLabour.IsActive(b)) continue;
-                    int t=tables["buildings"].IndexOf((string)b["type"]), cell=s*nt+t;
+                    int t=tables["buildings"].IndexOf((string)b["type"]), cell=cells.Offset[s]+t;
                     double cap=(double)b["capacity"], open=Open(b), share=open/cap;
                     double run=Math.Min(share,(double?)b["runPlan"]??share);
                     var lines=NativeLabour.Lines(w,b); var staff=b["emp"] as JArray;
@@ -137,10 +161,11 @@ namespace Ledger.Simulation
                     peasants[s]=Math.Max(0,left);
                 }
             }
-            public double Live(int s,int t) => live[s*nt+t];
+            public double Live(int s,int t) => cells.Offset[s]<0 ? 0 : live[cells.Offset[s]+t];
             public JObject Employ(int s,int t)
             {
-                int i=s*nt+t;
+                if(cells.Offset[s]<0) return null;
+                int i=cells.Offset[s]+t;
                 return full[i]>0 ? new JObject { ["share"]=employed[i]/full[i], ["hired"]=hired[i] } : null;
             }
             public JObject Staff(int s,Recipe r)

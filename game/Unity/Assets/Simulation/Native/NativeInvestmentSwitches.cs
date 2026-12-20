@@ -61,7 +61,7 @@ namespace Ledger.Simulation
             var t = NativeData.Tables(w.Data);
             var result = new JArray();
             if (!t.Has("methods") || !t.Has("techs") || !SwitchAllowed(w, n)) return result;
-            var recipes = new Recipes(t);
+            var recipes = CostRecipes(w);
             var busy = new HashSet<int>(Retooling(w));
             var buildings = (JArray)w.State["buildings"];
             var open = new Dictionary<string, string[]>();
@@ -152,7 +152,7 @@ namespace Ledger.Simulation
             !Yes(b["closed"]) && !Yes(b["plot"]) && Nation(w, (int)b["state"]) == n && !Yes(b["hold"]) &&
             (double?)b["capacity"] > 0 && (Yes(b["mothballed"]) || (double?)b["moth"] > 0);
 
-        public static bool HasMoth(NativeWorld w, int n) => w.State["buildings"].Any(b => CanReopen(w, n, b));
+        public static bool HasMoth(NativeWorld w, int n) => HostBuildings(w,n).Any(b => CanReopen(w, n, b));
 
         public static void Reopen(NativeWorld w, JArray reasons, JObject scratch, int n, JArray cands)
         {

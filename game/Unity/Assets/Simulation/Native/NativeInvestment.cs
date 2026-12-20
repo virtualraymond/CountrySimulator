@@ -95,6 +95,14 @@ namespace Ledger.Simulation
         }
         internal static IEnumerable<string> Plan(NativeWorld w,JArray reasons,JObject scratch)
         {
+            bool scoped=w.State.Annotation<BuildingIndex>()==null;
+            if(scoped) w.State.AddAnnotation(new BuildingIndex(w));
+            try { foreach(var day in PlanOwners(w,reasons,scratch)) yield return day; }
+            finally { if(scoped) w.State.RemoveAnnotations<BuildingIndex>(); }
+        }
+
+        static IEnumerable<string> PlanOwners(NativeWorld w,JArray reasons,JObject scratch)
+        {
             var x=w.State; var inv=x["invest"]; int N=(int)x["dims"]["nNations"];
             if(Col(w,inv["unfunded"])?.Length!=N)
             {
@@ -110,7 +118,6 @@ namespace Ledger.Simulation
             var buildings=(JArray)x["buildings"];
             var byOwner=Enumerable.Range(0,buildings.Count).ToLookup(i=>
                 (int?)buildings[i]["ownerNation"]??Nation(w,(int)buildings[i]["state"]));
-            var byHost=buildings.OfType<JObject>().ToLookup(b=>Nation(w,(int)b["state"]));
             var eligible=new int[N][];
             bool Allowed(int n)=>At(w,x["politics"]?["law"],n*21)!=3;
             if(N==0) { yield return "early investment"; yield return "investment"; }
@@ -137,7 +144,7 @@ namespace Ledger.Simulation
                     if(held>0) c["place"]["room"]=Math.Max(0,(double)c["place"]["room"]-held);
                 }
                 double budget=Budget(w,n), conf=Col(w,x["banks"]?["conf"])?[n]??60;
-                var switches=SwitchCandidates(w,reasons,scratch,n,Cheapest(w,n),byOwner[n],byHost[n]);
+                var switches=SwitchCandidates(w,reasons,scratch,n,Cheapest(w,n),byOwner[n],HostBuildings(w,n));
                 var rng=w.Random["private-investment"];
                 var types=new Dictionary<string,double>(); var states=new Dictionary<int,double>();
                 double Draw<T>(Dictionary<T,double> map,T key,double width)
@@ -214,8 +221,11 @@ namespace Ledger.Simulation
                     reasons.Add(item);
                     audit?.Record(c,"highest_priority",null,true);
                     if(counts) lim["open"]=(int)lim["open"]+1;
-                    foreach(var changed in Reprice(c,queue.Select(p=>p.Candidate),size))
-                        { var update=queue.First(p=>ReferenceEquals(p.Candidate,changed)); audit?.Changed(changed,update.Return); update.Value(); }
+                    Reprice(c,queue,size,p=>p.Candidate,p=>
+                    {
+                        audit?.Changed(p.Candidate,p.Return);
+                        p.Value();
+                    });
                     Sort();
                     if(size<planned)
                     {

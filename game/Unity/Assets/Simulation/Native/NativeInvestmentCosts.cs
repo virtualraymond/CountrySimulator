@@ -7,16 +7,19 @@ namespace Ledger.Simulation
 {
     public static partial class NativeInvestment
     {
-        // Reports have a fixed building list. Settlement may reuse this index
-        // only inside one candidate scan, before any project changes the list.
+        // Reports and monthly planning keep building order and location fixed.
+        // Store indices, never derived prices, methods, capacity or employment.
         sealed class BuildingIndex
         {
             public readonly Recipes Recipes;
+            public readonly ILookup<int,int> ByHost;
             public readonly ILookup<int,JToken> Buildings;
             public BuildingIndex(NativeWorld world)
             {
                 Recipes=new Recipes(NativeData.Tables(world.Data));
-                Buildings=world.State["buildings"].ToLookup(b=>(int)b["state"]);
+                var rows=(JArray)world.State["buildings"];
+                Buildings=rows.ToLookup(b=>(int)b["state"]);
+                ByHost=Enumerable.Range(0,rows.Count).ToLookup(i=>Nation(world,(int)rows[i]["state"]));
             }
         }
 
@@ -29,6 +32,19 @@ namespace Ledger.Simulation
 
         internal static IEnumerable<JToken> LocalBuildings(NativeWorld w,int s) =>
             w.State.Annotation<BuildingIndex>()?.Buildings[s] ?? w.State["buildings"];
+
+        static IEnumerable<int> HostIndices(NativeWorld w,int host)
+        {
+            var rows=(JArray)w.State["buildings"];
+            return w.State.Annotation<BuildingIndex>()?.ByHost[host] ??
+                Enumerable.Range(0,rows.Count).Where(i=>Nation(w,(int)rows[i]["state"])==host);
+        }
+
+        static IEnumerable<JObject> HostBuildings(NativeWorld w,int host)
+        {
+            var rows=(JArray)w.State["buildings"];
+            return HostIndices(w,host).Select(i=>(JObject)rows[i]);
+        }
 
         static Recipes CostRecipes(NativeWorld w) =>
             w.State.Annotation<BuildingIndex>()?.Recipes ?? new Recipes(NativeData.Tables(w.Data));
@@ -144,13 +160,13 @@ namespace Ledger.Simulation
         }
         public static JObject SiteLimit(NativeWorld w,int n)
         {
-            var recipes=new Recipes(NativeData.Tables(w.Data)); int k=recipes.ServiceIndex("construction");
+            var recipes=CostRecipes(w); int k=recipes.ServiceIndex("construction");
             int open=0;
             foreach(var site in w.State["sites"]) if(Live(site) && !(site["retool"] is JObject) && !((int?)site["leg"]>=0)
                 && (string)site["type"]!="railway" && (string)site["type"]!="construction" &&
                 ((int?)site["ownerType"]??3)==3 && Nation(w,(int)site["state"])==n) open++;
             double cp=0,cap=0,staffed=0;
-            if(k>=0) foreach(JObject b in w.State["buildings"])
+            if(k>=0) foreach(var b in HostBuildings(w,n))
             {
                 if((string)b["type"]!="construction" || Yes(b["closed"]) || Nation(w,(int)b["state"])!=n) continue;
                 var o=recipes.ForBuilding(b).Outputs.FirstOrDefault(x=>x.IsService && x.Index==k);

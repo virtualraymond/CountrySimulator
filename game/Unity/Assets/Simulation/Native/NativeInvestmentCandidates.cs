@@ -19,18 +19,24 @@ namespace Ledger.Simulation
 
         public static IEnumerable<JObject> Reprice(JObject c,IEnumerable<JObject> remaining,double size)
         {
-            var update=c.Annotation<Revision>();
             var changed=new List<JObject>();
-            if(update?.Book==null) return changed;
+            Reprice(c,remaining,size,x=>x,changed.Add);
+            return changed;
+        }
+
+        static void Reprice<T>(JObject c,IEnumerable<T> remaining,double size,Func<T,JObject> candidate,Action<T> changed)
+        {
+            var update=c.Annotation<Revision>();
+            if(update?.Book==null) return;
             update.Book.Add((int)c["state"],(string)c["type"],size);
-            foreach(var x in remaining)
+            foreach(var entry in remaining)
             {
+                var x=candidate(entry);
                 var rev=x.Annotation<Revision>();
                 if(rev?.Book!=update.Book || !rev.Keys.Overlaps(update.Keys)) continue;
                 rev.Update(x);
-                changed.Add(x);
+                changed(entry);
             }
-            return changed;
         }
 
         static readonly HashSet<string> IndustrialGoods=new HashSet<string>(
@@ -96,22 +102,29 @@ namespace Ledger.Simulation
             int ng=t["goods"].Count,ns=t["states"].Count,nt=t["buildings"].Count,ni=ng+recipes.ServiceCount;
             double conf=.7+.6*Math.Min(100,Math.Max(0,Col(w,x["banks"]?["conf"])?[n]??60))/100;
             double need=Cheapest(w,n);
-            var cap=new double[ns*nt]; var all=new double[cap.Length]; var moth=new double[cap.Length];
-            var live=new JObject[cap.Length];
-            foreach(JObject b in x["buildings"])
+            // Keep national scratch data dense. Historical profit still uses global state ids.
+            var cells=new HostCells(w,host,ns,nt);
+            var cap=new double[cells.Count]; var all=new double[cap.Length]; var moth=new double[cap.Length];
+            var live=new int[cap.Length];
+            var buildings=(JArray)x["buildings"];
+            foreach(int id in HostIndices(w,host))
             {
+                var b=(JObject)buildings[id];
                 int s=(int)b["state"],j=t["buildings"].IndexOf((string)b["type"]);
-                if(j<0 || Nation(w,s)!=host || Yes(b["closed"])) continue;
-                int i=s*nt+j;
-                if(!Yes(b["plot"]) && (int?)b["into"]==null) live[i]??=b;
+                if(j<0 || Yes(b["closed"])) continue;
+                int i=cells.Offset[s]+j;
+                if(!Yes(b["plot"]) && (int?)b["into"]==null && live[i]==0) live[i]=id+1;
                 cap[i]+=Open(b); all[i]+=(double)b["capacity"];
                 if(!Yes(b["plot"]) && !Yes(b["hold"])) moth[i]+=Math.Max(0,(double)b["capacity"]-Open(b));
             }
             var natCap=new double[nt]; var ring=new double[nt*36]; var profit=Col(w,inv["profitRing"]);
-            for(int i=0;i<cap.Length;i++) if(cap[i]>0)
+            foreach(int s in cells.States)
+            for(int j=0;j<nt;j++)
             {
-                int j=i%nt; natCap[j]+=cap[i];
-                for(int p=0;p<36;p++) ring[j*36+p]+=cap[i]*profit[i*36+p];
+                int i=cells.Offset[s]+j;
+                if(!(cap[i]>0)) continue;
+                natCap[j]+=cap[i];
+                for(int p=0;p<36;p++) ring[j*36+p]+=cap[i]*profit[(s*nt+j)*36+p];
             }
             var trend=new double[nt];
             for(int j=0;j<nt;j++) if(natCap[j]>0)
@@ -126,19 +139,22 @@ namespace Ledger.Simulation
             }
             var fc=x["markets"]?["pe"] is JObject && x["flows"]?["made"] is JObject ?
                 new ForecastBook(w,host,recipes,scratch?["pending"] as JArray):null;
-            var demand=new CandidateDemand(w,host,recipes,fc,scratch);
+            var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells);
+            // Laws, technology and bloc principles stay fixed for one host scan.
+            // River access is the only state-dependent gate. Margins remain local.
+            var allowed=new string[nt*2][];
             var output=new List<JObject>();
-            for(int state=0;state<ns;state++)
+            foreach(int state in cells.States)
             {
                 int s=state;
-                if(Nation(w,s)!=host || only!=null && (int)only["state"]!=s) continue;
+                if(only!=null && (int)only["state"]!=s) continue;
                 (int g,double q)[] points=null;
                 double cpCost=0;
                 bool? pointShortage=null;
                 double pop=Col(w,x["households"]?["pop"])?[s]??(double?)t["states"][s]["pop"]??0;
                 for(int index=0;index<nt;index++)
                 {
-                    int j=index,i=s*nt+j;
+                    int j=index,i=cells.Offset[s]+j;
                     var row=t["buildings"][j]; string type=(string)row["id"];
                     if(reportType!=null && reportType!=type) continue;
                     if(only!=null && (string)only["type"]!=type) continue;
@@ -156,7 +172,8 @@ namespace Ledger.Simulation
                         foreach(string tech in unlock) if(!Knows(w,n,tech)) { denied="locked:"+tech; break; }
                     if(denied!=null) { audit?.Inspect(s,type,null,null,denied); continue; }
                     // live holds the first eligible building in the same order as LevelRecipe.
-                    var r=RecipeForLevel(w,recipes,s,type,live[i]);
+                    var current=live[i]==0 ? null : (JObject)buildings[live[i]-1];
+                    var r=RecipeForLevel(w,recipes,s,type,current,allowed,j);
                     var o=r?.Outputs.FirstOrDefault();
                     if(o==null) { audit?.Inspect(s,type,r,null,"no_output"); continue; }
                     if(points==null)
@@ -194,9 +211,9 @@ namespace Ledger.Simulation
                     JObject Value(JObject target,ForecastBook book,bool withOwn=true,bool lines=false)
                     {
                         double scale=book?.Marginal(s,type)??1,sold=1;
-                        if(book==null && live[i]!=null)
+                        if(book==null && current!=null)
                         {
-                            var copy=(JObject)live[i].DeepClone();
+                            var copy=(JObject)current.DeepClone();
                             double levels=(double?)copy["levels"]??0;
                             double before=levels*Scale(w,copy);
                             copy["levels"]=levels+1;
@@ -234,7 +251,7 @@ namespace Ledger.Simulation
                         if(book!=null && withOwn && run>0 && remaining && book.Levels(s,type)>0)
                         {
                             double levels=book.Levels(s,type);
-                            var b=live[i];
+                            var b=current;
                             double active=Math.Max(0,levels-((double?)b?["levels"]??(double?)b?["capacity"]??0));
                             if(b!=null) active+=Open(b)*((double?)b["run"]??1)*((double?)b["inFactor"]??1);
                             double units=active*book.Mult(s,type,levels);
