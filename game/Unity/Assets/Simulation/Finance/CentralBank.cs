@@ -72,45 +72,88 @@ namespace Ledger.Simulation
             bool end = (bool)packet["monthEnd"], banks = (bool)packet["banks"], labour = (bool)packet["labour"];
             int? head = end && banks ? ((int)packet["ringHead"] + 1) % Ring : (int?)null;
             var tech = (byte[])packet["tech"];
+            using var input=new BinaryReader(new MemoryStream(data));
+            using var output=new MemoryStream();
+            using var writer=new BinaryWriter(output);
+            double Read()=>input.ReadDouble();
+            double price=Read();
+            long stateOffset=8L*(1+21*count);
+            if(labour) input.BaseStream.Position=stateOffset;
+            (int Nation,double Jobs,double Workers) State(int s)=>((int)Read(),Read(),Read());
+            Input Country(int n)
+            {
+                if(n==0) input.BaseStream.Position=8;
+                return new Input {
+                    Banking=Read(), Par=Read(), Rate=Read(), Target=Read(),
+                    Moved=Read(), Limit=Read(), Gold=Read(), Silver=Read(),
+                    Lent=Read(), Manual=Read(), Card=Read(), Current=Read(),
+                    Prior=Read(), Confidence=Read(), Panic=Read(), BankGold=Read(),
+                    BankSilver=Read(), Debt=Read(), Deposits=Read(), Capital=Read(),
+                    Loans=Read()
+                };
+            }
+            void Write(int n,Result value)
+            {
+                writer.Write(value.On);
+                writer.Write(value.Rate); writer.Write(value.Target); writer.Write(value.Moved); writer.Write(value.Limit);
+                writer.Write(value.Gold); writer.Write(value.Silver); writer.Write(value.Lent); writer.Write(value.Card);
+                if (banks)
+                {
+                    writer.Write(value.BankGold); writer.Write(value.BankSilver); writer.Write(value.Debt);
+                    if (head.HasValue) writer.Write(value.Loans);
+                }
+            }
+            var reasons=new JArray();
+            double average=Apply(tables,week,end,banks,labour,tech,price,State,Country,Write,reasons);
+            if(input.BaseStream.Position!=stateOffset && count!=0) throw new InvalidDataException("Central bank packet dimensions");
+            writer.Write(average);
+            return new JObject { ["data"]=output.ToArray(), ["ringHead"]=head, ["reasons"]=reasons };
+        }
+
+        internal struct Input
+        {
+            internal double Banking, Par, Rate, Target, Moved, Limit, Gold, Silver, Lent, Manual, Card, Current, Prior, Confidence, Panic, BankGold, BankSilver, Debt, Deposits, Capital, Loans;
+        }
+
+        internal struct Result
+        {
+            internal double On, Rate, Target, Moved, Limit, Gold, Silver, Lent, Card, BankGold, BankSilver, Debt, Loans;
+        }
+
+        internal static double Apply(GameTables tables,int week,bool end,bool banks,bool labour,byte[] tech,
+            double price,Func<int,(int Nation,double Jobs,double Workers)> state,Func<int,Input> country,
+            Action<int,Result> write,JArray reasons)
+        {
+            int count=tables["nations"].Count;
             var techs = tables.Has("techs") ? tables["techs"] : null;
             int rescue = techs?.IndexOf("T-38") ?? -1, inspect = techs?.IndexOf("T-44") ?? -1;
             bool Knows(int n, int t) => t >= 0 && n * techs.Count + t < tech.Length && tech[n * techs.Count + t] == 1;
 
-            var bytes = data;
-            using var input = new BinaryReader(new MemoryStream(bytes));
-            using var output = new MemoryStream();
-            using var writer = new BinaryWriter(output);
-            var reasons = new JArray();
-            double Read() => input.ReadDouble();
-            double price = Read(), sum = 0;
-            int active = 0;
-            var unemployed = new double[count];
-            var workforce = new double[count];
-            long stateOffset = 8L * (1 + 21 * count);
-            if (labour)
-            {
-                input.BaseStream.Position = stateOffset;
-                for (int s = 0; s < tables["states"].Count; s++)
+            double sum=0;
+            int active=0;
+            var unemployed=labour?new double[count]:null;
+            var workforce=labour?new double[count]:null;
+            if(labour)
+                for(int s=0;s<tables["states"].Count;s++)
                 {
-                    int n = (int)Read();
-                    double jobs = Read(), workers = Read();
-                    if (n < 0 || n >= count) continue;
-                    unemployed[n] += jobs;
-                    workforce[n] += workers;
+                    var sample=state(s);
+                    int n=sample.Nation;
+                    if(n<0 || n>=count) continue;
+                    unemployed[n]+=sample.Jobs;
+                    workforce[n]+=sample.Workers;
                 }
-                input.BaseStream.Position = 8;
-            }
-            for (int n = 0; n < count; n++)
+            for(int n=0;n<count;n++)
             {
-                bool on = Read() == Central;
-                double par = Read(), rate = Read(), target = Read(), moved = Read(), limit = Read();
-                var central = new Metal(Read(), Read());
-                double lent = Read();
-                int manual = (int)Read(), card = (int)Read();
-                double growth = LendGrowth(Read(), Read()), conf = Read();
-                bool panic = Read() == 1;
-                var vault = new Metal(Read(), Read());
-                double debt = Read(), deposits = Read(), capital = Read(), loans = Read();
+                var row=country(n);
+                bool on=row.Banking==Central;
+                double par=row.Par,rate=row.Rate,target=row.Target,moved=row.Moved,limit=row.Limit;
+                var central=new Metal(row.Gold,row.Silver);
+                double lent=row.Lent;
+                int manual=(int)row.Manual,card=(int)row.Card;
+                double growth=LendGrowth(row.Current,row.Prior),conf=row.Confidence;
+                bool panic=row.Panic==1;
+                var vault=new Metal(row.BankGold,row.BankSilver);
+                double debt=row.Debt,deposits=row.Deposits,capital=row.Capital,loans=row.Loans;
                 double? un = labour ? (workforce[n] > 0 ? unemployed[n] / workforce[n] : 0) : (double?)null;
                 var climate = Classify(growth, un, conf);
                 void Reason(string act, double amount)
@@ -170,20 +213,13 @@ namespace Ledger.Simulation
                     }
                 }
                 if (on) { sum += rate; active++; }
-                writer.Write(on ? 1.0 : 0.0);
-                writer.Write(rate); writer.Write(target); writer.Write(moved); writer.Write(limit);
-                writer.Write(central.Gold); writer.Write(central.Silver); writer.Write(lent); writer.Write((double)card);
-                if (banks)
-                {
-                    writer.Write(vault.Gold); writer.Write(vault.Silver); writer.Write(debt);
-                    if (head.HasValue) writer.Write(loans);
-                }
+                write(n,new Result {
+                    On=on?1:0,Rate=rate,Target=target,Moved=moved,Limit=limit,Gold=central.Gold,
+                    Silver=central.Silver,Lent=lent,Card=card,BankGold=vault.Gold,BankSilver=vault.Silver,
+                    Debt=debt,Loans=loans
+                });
             }
-            if (input.BaseStream.Position != stateOffset) throw new InvalidDataException("Central bank packet dimensions");
-            writer.Write(active > 0 ? sum / active : .05);
-            return new JObject {
-                ["data"] = output.ToArray(), ["ringHead"] = head, ["reasons"] = reasons
-            };
+            return active>0?sum/active:.05;
         }
     }
 }

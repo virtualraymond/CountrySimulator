@@ -9,14 +9,11 @@ namespace Ledger.Simulation
 {
     public static class NativeMethodGates
     {
-        static readonly ConditionalWeakTable<GameTables, ProductionMethods> Methods =
-            new ConditionalWeakTable<GameTables, ProductionMethods>();
-
         public static JObject Parts(GameTables tables, string id) =>
-            Methods.GetValue(tables, t => new ProductionMethods(t)).Parts(id);
+            ProductionMethods.Shared(tables).Parts(id);
 
         internal static JObject ReadParts(GameTables tables,string id) =>
-            Methods.GetValue(tables,t=>new ProductionMethods(t)).ReadParts(id);
+            ProductionMethods.Shared(tables).ReadParts(id);
 
         sealed class Resolved
         {

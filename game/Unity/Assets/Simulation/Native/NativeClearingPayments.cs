@@ -208,9 +208,9 @@ namespace Ledger.Simulation
             else if (paused[n] != 2)
             {
                 paused[n] = 2;
-                reasons.Add(JObject.FromObject(new { week = Scalar.Integer(w.State["week"]), kind = "budget",
-                    actor = new { type = "nation", id = Scalar.Text(w.Data["nations"]["rows"][n]["id"]) },
-                    act = "works_autopause", amount = cash[n] }));
+                reasons.Add(new JObject { ["week"]=Scalar.Integer(w.State["week"]), ["kind"]="budget",
+                    ["actor"]=new JObject { ["type"]="nation", ["id"]=Scalar.Text(w.Data["nations"]["rows"][n]["id"]) },
+                    ["act"]="works_autopause", ["amount"]=cash[n] });
             }
         }
     }

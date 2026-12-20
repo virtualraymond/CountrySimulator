@@ -56,7 +56,7 @@ namespace Ledger.Simulation
         void CauseStep(JObject b,JObject trail)
         {
             var tables=NativeData.Tables(t);
-            var recipe=new Recipes(tables).ForBuilding(b);
+            var recipe=Recipes.Shared(tables).ForBuilding(b);
             int s=(int)b["state"],low=-1;
             double fill=1,staff=WalkClamp(BuildingMetrics.Read(b,BuildingMetrics.Field.Run)??1);
             for(int i=0;i<recipe.Inputs.Length;i++)
@@ -92,7 +92,7 @@ namespace Ledger.Simulation
             if(!StepLink(trail,"b-"+b["type"],"Profit of "+WalkName(b),a["profit"]??0,"money","explain:bprofit:"+b["id"])) return;
             trail["acts"]=new JArray();
             if(WalkFlag(b["plot"])) { trail["stop"]="start";return; }
-            var r=new Recipes(NativeData.Tables(t)).ForBuilding(b);
+            var r=Recipes.Shared(NativeData.Tables(t)).ForBuilding(b);
             int s=(int)b["state"];
             double rev=(double?)a["revenue"]??0,inputs=(double?)a["inputs"]??0,wages=(double?)a["wages"]??0;
             var terms=new List<(string kind,int g,double v)>();

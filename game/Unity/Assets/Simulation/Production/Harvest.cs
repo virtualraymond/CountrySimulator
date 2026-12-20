@@ -20,7 +20,7 @@ namespace Ledger.Simulation
         static byte[] GoodKinds(GameTables tables)
         {
             var result = new byte[tables["goods"].Count];
-            foreach (var recipe in new Recipes(tables).All)
+            foreach (var recipe in Recipes.Shared(tables).All)
                 foreach (var output in recipe.Outputs)
                 {
                     if (output.IsService) continue;
@@ -88,12 +88,13 @@ namespace Ledger.Simulation
 
             string Id(string table, int i) => (string)tables[table][i]["id"];
 
-            void Reason(string type, string id, string act, double amount, object target = null,
+            void Reason(string type, string id, string act, double amount, JObject target = null,
                         string factor = null, double value = 0)
             {
-                var row = JObject.FromObject(new { week = date.Week, kind = "harvest", actor = new { type, id }, act, amount });
-                if (target != null) row["target"] = JObject.FromObject(target);
-                if (factor != null) row["because"] = new JArray(JObject.FromObject(new { factor, value }));
+                var row = new JObject { ["week"]=date.Week, ["kind"]="harvest", ["actor"]=new JObject { ["type"]=type, ["id"]=id },
+                    ["act"]=act, ["amount"]=amount };
+                if (target != null) row["target"] = target;
+                if (factor != null) row["because"] = new JArray(new JObject { ["factor"]=factor, ["value"]=value });
                 reasons.Add(row);
             }
 
@@ -116,16 +117,19 @@ namespace Ledger.Simulation
                 if (kind == "event") cardsYear[n]++;
                 string name = Id("nations",n);
                 var alerts = (JArray)w["alerts"];
-                if (capped) alerts.Add(JObject.FromObject(new { week=date.Week, kind="gazette", @event=code, nation=name, card=id }));
+                if (capped) alerts.Add(new JObject { ["week"]=date.Week, ["kind"]="gazette", ["event"]=code, ["nation"]=name,
+                    ["card"]=id });
                 if (capped || ((int?)(w["setup"] as JObject)?["player"] != n && !(w["ai"] is JObject)))
                 {
-                    reasons.Add(JObject.FromObject(new { week=date.Week, kind="event", actor=new { type="nation", id=name },
-                        act="auto", target=new { type="event", id=code }, amount=id, because=new[] { new { factor="choice", value="A" } } }));
+                    reasons.Add(new JObject { ["week"]=date.Week, ["kind"]="event", ["actor"]=new JObject { ["type"]="nation",
+                        ["id"]=name }, ["act"]="auto", ["target"]=new JObject { ["type"]="event", ["id"]=code }, ["amount"]=id,
+                        ["because"]=new JArray { new JObject { ["factor"]="choice", ["value"]="A" } } });
                     return;
                 }
-                ((JArray)events["cards"]).Add(JObject.FromObject(new { id, @event=code, kind, unit, nation=n, week=date.Week,
-                    due=date.Week+4, stage=1, choice=-1 }));
-                alerts.Add(JObject.FromObject(new { week=date.Week, kind="event-card", @event=code, nation=name, unit, card=id }));
+                ((JArray)events["cards"]).Add(new JObject { ["id"]=id, ["event"]=code, ["kind"]=kind, ["unit"]=unit, ["nation"]=n,
+                    ["week"]=date.Week, ["due"]=date.Week+4, ["stage"]=1, ["choice"]=-1 });
+                alerts.Add(new JObject { ["week"]=date.Week, ["kind"]="event-card", ["event"]=code, ["nation"]=name, ["unit"]=unit,
+                    ["card"]=id });
             }
 
             internal void StoreCards()
@@ -143,7 +147,7 @@ namespace Ledger.Simulation
                     if (!r.Chance(old == 0 ? .84 : .60))
                         regime = old != 0 ? 0 : r.Next() < .5 ? 1 : 2;
                     if (regime == old) years = (int)h["runYears"] + 1;
-                    else Reason("continent","aurelith","regime",regime,new { type="regime", id=Regimes[regime] });
+                    else Reason("continent","aurelith","regime",regime,new JObject { ["type"]="regime", ["id"]=Regimes[regime] });
                 }
                 h["regime"] = regime;
                 h["runYears"] = years;
@@ -174,7 +178,7 @@ namespace Ledger.Simulation
                     }
                     outlook[s] = (sbyte)forecast;
                     if (forecast >= 0) continue;
-                    Reason("state",Id("states",s),"outlook",-1,new { type="outlook", id="poor" });
+                    Reason("state",Id("states",s),"outlook",-1,new JObject { ["type"]="outlook", ["id"]="poor" });
                     if (poor[nation[s]] == 0) poor[nation[s]] = s + 1;
                 }
                 Store((JObject)h, "outlook", "Int8Array",outlook);
@@ -211,7 +215,7 @@ namespace Ledger.Simulation
                         crop = r.Pick(crops);
                         int duration = 1 + r.Int(3);
                         h["blightUntil"] = date.Year + duration;
-                        Reason("continent","aurelith","blight",duration,new { type="good", id=Id("goods",crop) });
+                        Reason("continent","aurelith","blight",duration,new JObject { ["type"]="good", ["id"]=Id("goods",crop) });
                         var qty = Read<double>(w["stocks"]["qty"]);
                         var made = Read<double>(w["flows"]["made"]);
                         var growers = new bool[nN];

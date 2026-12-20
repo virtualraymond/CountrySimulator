@@ -66,7 +66,7 @@ namespace Ledger.Simulation
         NativeInvestmentAudit(NativeWorld world,JObject buffer,int nation,bool isPreview)
         {
             w=world; scratch=buffer; n=nation; preview=isPreview;
-            t=NativeData.Tables(w.Data); recipes=new Recipes(t);
+            t=NativeData.Tables(w.Data); recipes=Recipes.Shared(t);
 #if !LEDGER_PARITY
             if(!preview && world.LiveAccounts)summary=new Summary { Nation=n,Week=Scalar.Integer(w.State["week"]) };
 #endif

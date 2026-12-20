@@ -72,11 +72,13 @@ namespace Ledger.Simulation
                 bloc["cohesion"]=Math.Max(0,Math.Min(100,Scalar.Real(bloc["cohesion"])+coh));
             var row=w.Data["laws"]["rows"][NativePolitics.LawRow(w,9,Scalar.Integer(x["step"]))];
             string law=Scalar.Text(row["id"]),lawName=Scalar.Text(row["name"])??law,target=Country(w,a),leader=Country(w,b);
-            reasons.Add(JObject.FromObject(new{week=w.State["week"],kind="diplo",actor=new{type="nation",id=target},act,
-                target=new{type="nation",id=leader},amount=rel,because=new object[]{new{factor="law",value=law},
-                new{factor="relations",value=rel},new{factor="cohesion",value=coh}}}));
+            reasons.Add(new JObject { ["week"]=w.State["week"], ["kind"]="diplo", ["actor"]=new JObject { ["type"]="nation",
+                ["id"]=target }, ["act"]=act, ["target"]=new JObject { ["type"]="nation", ["id"]=leader }, ["amount"]=rel,
+                ["because"]=new JArray { new JObject { ["factor"]="law", ["value"]=law }, new JObject { ["factor"]="relations",
+                ["value"]=rel }, new JObject { ["factor"]="cohesion", ["value"]=coh } } });
             foreach(string nation in new[]{target,leader})
-                Notice(w,JObject.FromObject(new{kind="bloc",nation,with=nation==target?leader:target,act,target,leader,law,lawName,rel,coh}));
+                Notice(w,new JObject { ["kind"]="bloc", ["nation"]=nation, ["with"]=nation==target?leader:target, ["act"]=act,
+                    ["target"]=target, ["leader"]=leader, ["law"]=law, ["lawName"]=lawName, ["rel"]=rel, ["coh"]=coh });
         }
         public static void Answer(NativeWorld w,int n,string choice,JArray reasons,JObject scratch)
         {
@@ -110,11 +112,12 @@ namespace Ledger.Simulation
             if(!(d["impose"] is JArray))d["impose"]=new JArray();
             d["imposeCool"]=new JArray((d["imposeCool"] as JArray??new JArray()).Where(k=>Scalar.Integer(k["nation"])!=m));
             ((JArray)d["imposeCool"]).Add(new JObject{["nation"]=m,["until"]=week+52});
-            var x=JObject.FromObject(new{leader=n,target=m,lg=9,step,start=week,stage="ask",enacted=0});
+            var x=new JObject { ["leader"]=n, ["target"]=m, ["lg"]=9, ["step"]=step, ["start"]=week, ["stage"]="ask", ["enacted"]=0 };
             ((JArray)d["impose"]).Add(x);Bump(w,reasons,x,0,0,"impose_demand");
             if(Scalar.OptionalInteger(w.State["setup"]?["player"])==m)
             {
-                NativeEvents.Open(w,reasons,scratch,JObject.FromObject(new{@event="BLOC_IMPOSE",nation=m,unit=new{from=n},kind="diplo"}));return;
+                NativeEvents.Open(w,reasons,scratch,new JObject { ["event"]="BLOC_IMPOSE", ["nation"]=m,
+                    ["unit"]=new JObject { ["from"]=n }, ["kind"]="diplo" });return;
             }
             var o=AskOptions(w,m);var c=Current(w,m);
             double ch=Chance(w,m,9,step),cur=c?["lg"]?.Type==JTokenType.Integer?Chance(w,m,Scalar.Integer(c["lg"]),Scalar.Integer(c["target"])):0;
@@ -146,8 +149,9 @@ namespace Ledger.Simulation
                 }
                 if(Scalar.Text(x["stage"])!="open"||Scalar.OptionalInteger(w.State["setup"]?["player"])==n)continue;
                 var rules=w.Data["politicsConstants"]["IMPOSE"];
-                var result=Impositions.Run(JObject.FromObject(new{chance=Chance(w,n,9,step),age=week-Scalar.Integer(x["start"]),
-                    enacting=Enacting(w,n,step),eligible=CanEnact(w,n,step)==null,steps=rules["BUTTON_STEPS"],ages=rules["AGE_WEEKS"]}));
+                var result=Impositions.Run(new JObject { ["chance"]=Chance(w,n,9,step), ["age"]=week-Scalar.Integer(x["start"]),
+                    ["enacting"]=Enacting(w,n,step), ["eligible"]=CanEnact(w,n,step)==null, ["steps"]=rules["BUTTON_STEPS"],
+                    ["ages"]=rules["AGE_WEEKS"] });
                 while(Scalar.Text(result["act"])=="draw"){result["roll"]=rng.Next();result=Impositions.Run(result);}
                 if(Scalar.Text(result["act"])!="skip")Answer(w,n,Scalar.Text(result["act"]),reasons,scratch);
             }

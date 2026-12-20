@@ -36,7 +36,7 @@ namespace Ledger.Simulation
 
         string WalkMaker(int g)
         {
-            var recipes=new Recipes(NativeData.Tables(t));
+            var recipes=Recipes.Shared(NativeData.Tables(t));
             string any=null;
             foreach(var row in t["buildings"]["rows"])
             {

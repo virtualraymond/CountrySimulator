@@ -29,26 +29,53 @@ namespace Ledger.Simulation
             var result = new JObject { ["windows"] = windows, ["ended"] = ended, ["mods"] = mods, ["memory"] = memory };
             bool crisis = packet["crisis"] != null && !JToken.DeepEquals(packet["crisis"], packet["previous"]);
             if (crisis) result["crisis"] = packet["crisis"];
-            var current = new int[4];
-            for (int n = 0; n < count; n++)
+            var league=packet["league"]?.ToObject<int[]>() ?? Array.Empty<int>();
+            var current=new int[4];
+            Row Read(int nation)
             {
-                for (int i = 0; i < current.Length; i++) current[i] = input.ReadInt32();
-                int prevPanic = input.ReadByte(), prevPhase = input.ReadSByte(), prevCard = input.ReadByte();
-                int panic = input.ReadByte(), phase = input.ReadSByte(), card = input.ReadByte(), combination = input.ReadByte();
-                bool financial = crisis || ((bool)packet["panic"] && panic == 1 && prevPanic == 0);
-                for (int i = 0; i < current.Length; i++)
-                    if ((i < 2 ? financial : famine[n]) && until > current[i]) windows.Add(new JArray(n, i, until));
-                if ((bool)packet["phase"] && phase != prevPhase)
+                for(int i=0;i<4;i++) current[i]=input.ReadInt32();
+                return new Row(input.ReadByte(),input.ReadSByte(),input.ReadByte(),
+                    input.ReadByte(),input.ReadSByte(),input.ReadByte(),input.ReadByte());
+            }
+            Apply(count,week,until,crisis,(bool)packet["panic"],(bool)packet["phase"],(bool)packet["card"],
+                league,famine,Read,(n,i)=>current[i],(n,i,to)=>windows.Add(new JArray(n,i,to)),
+                (n,phase)=>ended.Add(new JArray(n,phase)),mod=>mods.Add(mod),item=>memory.Add(item));
+            return result;
+        }
+
+        internal readonly struct Row
+        {
+            internal readonly int PreviousPanic, PreviousPhase, PreviousCard, Panic, Phase, Card, Combination;
+            internal Row(int pp,int ph,int pc,int panic,int phase,int card,int combination)
+            {
+                PreviousPanic=pp; PreviousPhase=ph; PreviousCard=pc;
+                Panic=panic; Phase=phase; Card=card; Combination=combination;
+            }
+        }
+
+        internal static void Apply(int count,int week,int until,bool crisis,bool hasPanic,bool hasPhase,bool hasCard,
+            int[] league,bool[] famine,Func<int,Row> read,Func<int,int,int> window,
+            Action<int,int,int> open,Action<int,int> end,Action<JObject> addMod,Action<JObject> remember)
+        {
+            for(int n=0;n<count;n++)
+            {
+                var row=read(n);
+                int prevPanic=row.PreviousPanic,prevPhase=row.PreviousPhase,prevCard=row.PreviousCard;
+                int panic=row.Panic,phase=row.Phase,card=row.Card,combination=row.Combination;
+                bool financial = crisis || (hasPanic && panic == 1 && prevPanic == 0);
+                for (int i = 0; i < 4; i++)
+                    if ((i < 2 ? financial : famine[n]) && until > window(n,i)) open(n,i,until);
+                if (hasPhase && phase != prevPhase)
                 {
-                    if (prevPhase >= 0) ended.Add(new JArray(n, prevPhase));
+                    if (prevPhase >= 0) end(n,prevPhase);
                     double add = phase == 2 ? .05 : phase == 4 && combination >= 1 ? .1 : 0;
                     if (add != 0)
-                        foreach (int prof in packet["league"].Values<int>())
-                            if (prof >= 0) mods.Add(new JObject { ["nation"] = n, ["prof"] = prof, ["add"] = add,
+                        foreach (int prof in league)
+                            if (prof >= 0) addMod(new JObject { ["nation"] = n, ["prof"] = prof, ["add"] = add,
                                 ["since"] = week, ["decay"] = true, ["until"] = week + 52 * 40, ["code"] = "phase" });
                 }
-                if (!(bool)packet["card"] || card == prevCard) continue;
-                void Remember(int group, int value) => memory.Add(new JObject { ["nation"] = n, ["group"] = group,
+                if (!hasCard || card == prevCard) continue;
+                void Remember(int group, int value) => remember(new JObject { ["nation"] = n, ["group"] = group,
                     ["value"] = value, ["until"] = week + 104, ["code"] = "crisis_card" });
                 switch (card)
                 {
@@ -58,7 +85,6 @@ namespace Ledger.Simulation
                     case 4: Remember(2, -4); Remember(4, 2); break;
                 }
             }
-            return result;
         }
     }
 }

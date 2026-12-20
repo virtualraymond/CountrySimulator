@@ -23,6 +23,11 @@ namespace Ledger.Simulation
         readonly Dictionary<string, JObject[][]> groups = new Dictionary<string, JObject[][]>();
         static readonly string[] Legacy = { "power", "labour", "secondary" };
 
+        static readonly ConditionalWeakTable<GameTables, Lazy<ProductionMethods>> instances =
+            new ConditionalWeakTable<GameTables, Lazy<ProductionMethods>>();
+        internal static ProductionMethods Shared(GameTables tables) =>
+            instances.GetValue(tables, t => new Lazy<ProductionMethods>(() => new ProductionMethods(t))).Value;
+
         public ProductionMethods(GameTables tables)
         {
             this.tables = tables;

@@ -294,7 +294,7 @@ namespace Ledger.Simulation
             {
                 int old=(int)seen[lg],now=law[lg];
                 if (old<0 || old==now) continue;
-                recent.Add(JObject.FromObject(new { nation=n,lg,from=old,to=now,week }));
+                recent.Add(new JObject { ["nation"]=n, ["lg"]=lg, ["from"]=old, ["to"]=now, ["week"]=week });
                 foreach (var m in own) if (Stance(m.Type,lg,now)>Stance(m.Type,lg,old))
                     Change(m,.25*(1+(double)security["loyalists"]),true);
             }
@@ -416,7 +416,7 @@ namespace Ledger.Simulation
                     own.Add(m);
                     created.Add(new JArray(m.Id,t,score,.5*pop,.5*power));
                 }
-                else failed.Add(JObject.FromObject(new { nation=n,type=t,until=week+52 }));
+                else failed.Add(new JObject { ["nation"]=n, ["type"]=t, ["until"]=week+52 });
             }
             batch["created"]=created;
             return targets;

@@ -164,17 +164,12 @@ namespace Ledger.Simulation
                         output.Write(c.Refill);
                     }
                     if (status==c.Status) continue;
-                    reasons.Add(JObject.FromObject(new {
-                        kind="overseas",
-                        actor=new { type="region", id=(string)tables["overseas_regions"][r]["id"] },
-                        act=Acts[status],
-                        target=new { type="good", id=(string)tables["goods"][g]["id"] },
-                        amount=price,
-                        because=new[] {
-                            new { factor="shipped_share", value=c.Normal>0 ? shipped/c.Normal : 0 },
-                            new { factor="purse_share", value=purseShare }
-                        }
-                    }));
+                    reasons.Add(new JObject { ["kind"]="overseas", ["actor"]=new JObject { ["type"]="region",
+                        ["id"]=(string)tables["overseas_regions"][r]["id"] }, ["act"]=Acts[status],
+                        ["target"]=new JObject { ["type"]="good", ["id"]=(string)tables["goods"][g]["id"] }, ["amount"]=price,
+                        ["because"]=new JArray { new JObject { ["factor"]="shipped_share",
+                        ["value"]=c.Normal>0 ? shipped/c.Normal : 0 }, new JObject { ["factor"]="purse_share",
+                        ["value"]=purseShare } } });
                 }
             }
             result["data"]=Convert.ToBase64String(bytes.GetBuffer(),0,(int)bytes.Length);

@@ -18,7 +18,7 @@ namespace Ledger.Simulation
             var x = w.State;
             var inv = x["invest"];
             var tables = NativeData.Tables(w.Data);
-            var recipes = new Recipes(tables);
+            var recipes = Recipes.Shared(tables);
             int S = Scalar.Integer(x["dims"]["nStates"]), N = Scalar.Integer(x["dims"]["nNations"]), G = Scalar.Integer(x["dims"]["nGoods"]);
             int T = tables["buildings"].Count, K = recipes.ServiceCount, I = G+K;
             int cp = recipes.ServiceIndex("construction"), grain = Scalar.OptionalInteger(x["households"]?["staple"]) ?? tables["goods"].IndexOf("grain");

@@ -14,6 +14,7 @@ namespace Ledger.Simulation
             {
                 int k=n*8+g;
                 if(week<Get("defiantCool",k))return;
+                System.Collections.Generic.SortedDictionary<int,double[]> production=null;
                 var packet=new JObject{["week"]=week,["n"]=n,["g"]=g,["cool"]=Get("defiantCool",k),["refuse"]=Get("bondRefuseUntil",n)};
                 if(g==3)
                 {
@@ -31,7 +32,7 @@ namespace Ledger.Simulation
                 }
                 if(g==4)
                 {
-                    var values=new JArray();
+                    production=new System.Collections.Generic.SortedDictionary<int,double[]>();
                     foreach(var b in state["buildings"])
                     {
                         int s=Scalar.Integer(b["state"]);string id=Scalar.Text(b["type"]);
@@ -39,12 +40,12 @@ namespace Ledger.Simulation
                         int? index=Scalar.OptionalInteger(data["buildings"]["index"][id]);if(index==null)continue;
                         string output=Scalar.Text(data["buildings"]["rows"][index.Value]["output"]);
                         int? good=output==null?null:Scalar.OptionalInteger(data["goods"]["index"][output]);if(good==null)continue;
-                        values.Add(s);values.Add(Scalar.OptionalInteger(data["classMap"][id])??3);values.Add(WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Made));
-                        values.Add(At(state["markets"]["price"],s*K+good.Value));
+                        if(!production.TryGetValue(s,out var sums)) production.Add(s,sums=new double[4]);
+                        int cls=Scalar.OptionalInteger(data["classMap"][id])??3;
+                        sums[cls]+=WeeklyAccount.Read(b["acct"],WeeklyAccount.Field.Made)*At(state["markets"]["price"],s*K+good.Value);
                     }
-                    packet["output"]=Pack(values);
                 }
-                var result=Defiance.Run(packet,NativeData.Tables(data));
+                var result=Defiance.Run(packet,NativeData.Tables(data),production);
                 Put("defiantCool",k,Scalar.Integer(result["cool"]));
                 void Reason(string act,int amount,JArray because)=>reasons.Add(new JObject{["week"]=week,["kind"]="event",
                     ["actor"]=new JObject{["type"]="nation",["id"]=Nation(n)},["act"]=act,["amount"]=amount,["because"]=because});

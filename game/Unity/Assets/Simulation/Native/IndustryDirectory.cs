@@ -24,7 +24,7 @@ namespace Ledger.Simulation
             state = w.State;
             nation = n;
             tables = NativeData.Tables(w.Data);
-            methods = new ProductionMethods(tables);
+            methods = ProductionMethods.Shared(tables);
             countries = world.Column(state["states"]["nation"]);
             foreach (var x in Rows(state["sites"]))
                 if (!Flag(x["done"]) && !Flag(x["abandoned"]) && x["retool"] is JObject job)
@@ -450,7 +450,8 @@ namespace Ledger.Simulation
                 string label = group == "technique" ? "Technique" :
                     choices.Select(x => (string)x["groupName"]).FirstOrDefault(x => !string.IsNullOrEmpty(x))
                     ?? char.ToUpperInvariant(group[0]) + group.Substring(1).Replace('_',' ');
-                plates.Add(new JObject { ["group"]=group, ["label"]=label, ["id"]=active["id"], ["name"]=active["name"], ["options"]=options, ["fresh"]=fresh });
+                plates.Add(new JObject { ["group"]=group, ["label"]=label, ["id"]=active["id"], ["name"]=active["name"],
+                    ["options"]=options, ["fresh"]=fresh });
             }
             return plates;
         }

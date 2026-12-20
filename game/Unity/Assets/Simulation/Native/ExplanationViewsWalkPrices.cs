@@ -18,7 +18,7 @@ namespace Ledger.Simulation
 
         WalkGroup WalkIndustry(int s,int g,bool buyers)
         {
-            var recipes=new Recipes(NativeData.Tables(t));
+            var recipes=Recipes.Shared(NativeData.Tables(t));
             var types=new Dictionary<string,WalkGroup>();
             var ordered=new List<WalkGroup>();
             foreach(JObject b in w["buildings"])

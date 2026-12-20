@@ -100,11 +100,10 @@ namespace Ledger.Simulation
             if((int)p["current"]==step)return Reject("already_active");
             if(p["eligible"]==null)return new JObject { ["observe"]="eligibility" };
             if(!(bool)p["eligible"])return Reject((string)p["why"]=="movement_required"?"movement_required":"gate");
-            return new JObject { ["campaign"]=JObject.FromObject(new {
-                lg,target=step,progress=0,start=week,paidWeeks=0,unpaid=0,half=0,conceded=new JArray(),patron=new JArray(),
-                hist="",spent=0,stalled=0,held=0,phase=0,setbacks=0,checks=0,next=(object)null,last=(object)null,
-                mods=new JArray(),fired=new JArray()
-            })};
+            return new JObject { ["campaign"]=new JObject { ["lg"]=lg, ["target"]=step, ["progress"]=0, ["start"]=week,
+                ["paidWeeks"]=0, ["unpaid"]=0, ["half"]=0, ["conceded"]=new JArray(), ["patron"]=new JArray(), ["hist"]="",
+                ["spent"]=0, ["stalled"]=0, ["held"]=0, ["phase"]=0, ["setbacks"]=0, ["checks"]=0, ["next"]=null, ["last"]=null,
+                ["mods"]=new JArray(), ["fired"]=new JArray() }};
         }
     }
 }

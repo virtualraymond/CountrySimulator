@@ -52,11 +52,12 @@ namespace Ledger.Simulation
         // for the lifetime of that table set, including concurrent report readers.
         static readonly ConditionalWeakTable<GameTables, Lazy<RecipeCatalog>> catalogs =
             new ConditionalWeakTable<GameTables, Lazy<RecipeCatalog>>();
-        static readonly ConditionalWeakTable<JObject, Recipes> shared = new ConditionalWeakTable<JObject, Recipes>();
-        internal static Recipes ForData(JObject data, GameTables tables) =>
-            shared.TryGetValue(data, out var recipes) ? recipes : Create(data, tables);
-        static Recipes Create(JObject data, GameTables tables) => shared.GetValue(data, _ => new Recipes(tables));
         readonly RecipeCatalog catalog;
+
+        static readonly ConditionalWeakTable<GameTables, Lazy<Recipes>> instances =
+            new ConditionalWeakTable<GameTables, Lazy<Recipes>>();
+        internal static Recipes Shared(GameTables tables) =>
+            instances.GetValue(tables, t => new Lazy<Recipes>(() => new Recipes(t))).Value;
 
         public Recipes(GameTables tables)
         {
@@ -87,7 +88,7 @@ namespace Ledger.Simulation
         public RecipeCatalog(GameTables t)
         {
             tables = t;
-            methods = new ProductionMethods(t);
+            methods = ProductionMethods.Shared(t);
             serviceRows = t.Has("services") ? t.Rows("services").ToArray() :
                 t.Rows("goods").Where((_, i) => MarketOrder.ServiceSlot(t, i)).ToArray();
             for (int i = 0; i < serviceRows.Length; i++) services.Add((string)serviceRows[i]["id"], i);

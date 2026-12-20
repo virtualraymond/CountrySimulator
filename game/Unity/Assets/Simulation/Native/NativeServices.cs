@@ -29,7 +29,7 @@ namespace Ledger.Simulation
             var t = NativeData.Tables(w.Data);
             var names = Names(t);
             var sv = w.State["services"];
-            var recipes = Recipes.ForData(w.Data,t);
+            var recipes = Recipes.Shared(t);
             var price = w.Column<double>(w.State["markets"]["price"]);
             var local = w.Column<double>(sv["price"]);
             var basis = w.Column<double>(sv["base"]);
@@ -108,7 +108,7 @@ namespace Ledger.Simulation
             {
                 if (names[k] == "construction")
                 {
-                    var recipes = Recipes.ForData(w.Data,t);
+                    var recipes = Recipes.Shared(t);
                     var states = Enumerable.Range(0,nation.Length);
                     // A national construction market covers exactly its member
                     // states. Unowned states clear individually, in state order.

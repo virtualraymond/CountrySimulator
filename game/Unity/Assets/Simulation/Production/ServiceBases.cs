@@ -74,7 +74,7 @@ namespace Ledger.Simulation
 
         static double[] ConstructionBases(JObject state, GameTables tables, int states, int service, Func<JToken, Array> native)
         {
-            var recipes = new Recipes(tables);
+            var recipes = Recipes.Shared(tables);
             var bills = new Bill[states];
             foreach (JObject b in state["buildings"])
             {

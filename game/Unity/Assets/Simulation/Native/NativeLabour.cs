@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     public static partial class NativeLabour
     {
         static Recipe Method(NativeWorld w,JObject b) =>
-            Recipes.ForData(w.Data,NativeData.Tables(w.Data)).ForBuilding(b);
+            Recipes.Shared(NativeData.Tables(w.Data)).ForBuilding(b);
         public static JObject Parameters(NativeWorld w) => (JObject)w.Data["labourParams"];
         // Shared by all state and host scans using the same immutable table.
         internal sealed class Workforce
@@ -342,7 +342,7 @@ namespace Ledger.Simulation
             }
             else foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
             e.AddAnnotation(plan);
-            var recipes=Recipes.ForData(w.Data,NativeData.Tables(w.Data));
+            var recipes=Recipes.Shared(NativeData.Tables(w.Data));
             if(typedJobs)plan.Flags=new Staffing.Status[bld.Count];
             // Only remapping staff can write a shared dismissal total. Defer
             // these exceptional rows and replay them in opening order.

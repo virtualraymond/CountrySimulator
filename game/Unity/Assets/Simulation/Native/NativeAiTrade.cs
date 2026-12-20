@@ -99,7 +99,7 @@ namespace Ledger.Simulation
             var input=new TradeDesk.Inputs { Losses=new double[ng], Home=new bool[ng], Expensive=index.Expensive };
             p.AddAnnotation(input);
             var recipes=scratch.Annotation<Recipes>();
-            if(recipes==null) { recipes=new Recipes(tables); scratch.AddAnnotation(recipes); }
+            if(recipes==null) { recipes=Recipes.Shared(tables); scratch.AddAnnotation(recipes); }
             foreach(var b in index.Firms[n])
             {
                 string type=BuildingMetrics.KindOf(b);

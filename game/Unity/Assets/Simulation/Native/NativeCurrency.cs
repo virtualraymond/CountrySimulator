@@ -39,7 +39,7 @@ namespace Ledger.Simulation
             foreach(var p in item.Properties()) record[p.Name]=p.Value;
             log.Add(record);
         }
-        static void Alert(NativeWorld w,object alert) => Emit(w,(JArray)w.State["alerts"],JObject.FromObject(alert));
+        static void Alert(NativeWorld w,JObject alert) => Emit(w,(JArray)w.State["alerts"],alert);
         static double BankRate(NativeWorld w,int n) => Get(w,w.State["central"]?["on"],n)!=0
             ? Get(w,w.State["central"]["rate"],n) : Scalar.OptionalReal(w.State["continent"]["rate"]) ?? .05;
 
@@ -113,9 +113,8 @@ namespace Ledger.Simulation
             {
                 double conf=Get(w,b["conf"],to,60);
                 double rate=BankRate(w,to)+.02+.04*(1-Math.Max(0,Math.Min(100,conf))/100)+.005;
-                NativeFinance.NewLoan(w,reasons,scratch,JObject.FromObject(new {
-                    bank=to,kind="interbank",bType=8,bId=from,principal=need/par[to],rate
-                }));
+                NativeFinance.NewLoan(w,reasons,scratch,new JObject { ["bank"]=to, ["kind"]="interbank", ["bType"]=8, ["bId"]=from,
+                    ["principal"]=need/par[to], ["rate"]=rate });
             }
             return gold-need;
         }
@@ -253,11 +252,12 @@ namespace Ledger.Simulation
             foreach(var row in ledger.Floats)
             {
                 int n=row.Nation;double amount=Get(w,nat["par"],n);
-                Emit(w,reasons,JObject.FromObject(new {kind="fx",actor=new {type="nation",id=Id(w,n)},act="float",amount,
-                    because=new[]{new {factor="par_change",value=row.Amount},new {factor="target",value=amount}}}));
+                Emit(w,reasons,new JObject { ["kind"]="fx", ["actor"]=new JObject { ["type"]="nation", ["id"]=Id(w,n) },
+                    ["act"]="float", ["amount"]=amount, ["because"]=new JArray { new JObject { ["factor"]="par_change",
+                    ["value"]=row.Amount }, new JObject { ["factor"]="target", ["value"]=amount } } });
             }
             foreach(var row in ledger.Revalue)NativeFinance.BankOp(w,reasons,scratch,row.Nation,13,0,row.Nation,row.Amount);
-            foreach(var row in ledger.Drain)Alert(w,new {kind="gold-drain",nation=Id(w,row.Nation),lost=row.Amount});
+            foreach(var row in ledger.Drain)Alert(w,new JObject { ["kind"]="gold-drain", ["nation"]=Id(w,row.Nation), ["lost"]=row.Amount });
         }
     }
 }

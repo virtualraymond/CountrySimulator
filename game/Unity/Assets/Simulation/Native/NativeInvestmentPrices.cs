@@ -153,7 +153,7 @@ namespace Ledger.Simulation
         }
 
         public static string OpeningMethod(NativeWorld w,int n,string type,int s) =>
-            Opening(w,new Recipes(NativeData.Tables(w.Data)),n,type,s);
+            Opening(w,Recipes.Shared(NativeData.Tables(w.Data)),n,type,s);
         static string Opening(NativeWorld w,Recipes recipes,int n,string type,int s,OpeningPrices allowed=null,int typeIndex=-1)
         {
             var t=NativeData.Tables(w.Data);
@@ -217,7 +217,7 @@ namespace Ledger.Simulation
 
         public static void UpdatePipeline(NativeWorld w)
         {
-            var x=w.State; var a=x["invest"]; var t=NativeData.Tables(w.Data); var recipes=new Recipes(t);
+            var x=w.State; var a=x["invest"]; var t=NativeData.Tables(w.Data); var recipes=Recipes.Shared(t);
             int G=t["goods"].Count;
             var pipeline=Col(w,a["pipeline"]); var coming=Col(w,a["coming"]); var owed=Col(w,a["owed"]);
             Array.Clear(pipeline,0,pipeline.Length);
@@ -325,7 +325,7 @@ namespace Ledger.Simulation
         public static JObject HeldReturn(NativeWorld w,JArray reasons,JObject scratch,int b,double price,double frac=1)
         {
             var bd=(JObject)w.State["buildings"][b]; int s=Scalar.Integer(bd["state"]);
-            var recipes=new Recipes(NativeData.Tables(w.Data));
+            var recipes=Recipes.Shared(NativeData.Tables(w.Data));
             double year=52*Margin(w,recipes,s,recipes.ForBuilding(bd),Scale(w,bd))*Open(bd)*frac;
             return new JObject { ["ret"]=price>0 ? year/price : 0, ["need"]=Cheapest(w,Nation(w,s)) };
         }

@@ -14,7 +14,7 @@ namespace Ledger.Simulation
             var buffers=w.ClearingBuffers;
             int count=((JArray)state["buildings"]).Count;
             if(buffers!=null && buffers.Carting?.Length!=count) buffers.Carting=new double[count];
-            var plan = new ProductionPlan(tables, state, Recipes.ForData(w.Data,tables),
+            var plan = new ProductionPlan(tables, state, Recipes.Shared(tables),
                 sparseServices:true, carting:buffers?.Carting);
             scratch.RemoveAnnotations<ProductionPlan>();
             scratch.AddAnnotation(plan);

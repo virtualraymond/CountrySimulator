@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -8,14 +7,13 @@ namespace Ledger.Simulation
     public static class CarrierNeeds
     {
         const double Desired = 1.2;
-        static readonly ConditionalWeakTable<GameTables, Recipes> Cache = new ConditionalWeakTable<GameTables, Recipes>();
 
         static double Levels(double made, double demand, double perLevel) =>
             perLevel > 0 ? Math.Ceiling((Desired * demand - made) / perLevel) : 1;
 
         public static JObject Run(JObject packet, GameTables tables)
         {
-            var recipes = Cache.GetValue(tables, t => new Recipes(t));
+            var recipes = Recipes.Shared(tables);
             int haulage = recipes.ServiceIndex("haulage"), shipping = recipes.ServiceIndex("shipping");
             int rail = recipes.ServiceIndex("railfreight");
             double PerLevel(string type, int k)

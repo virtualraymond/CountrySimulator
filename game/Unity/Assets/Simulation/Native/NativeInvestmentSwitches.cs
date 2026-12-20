@@ -139,7 +139,7 @@ namespace Ledger.Simulation
         {
             var bd = (JObject)w.State["buildings"][b];
             if (ids.Count == 0 || !SwitchAllowed(w, n) || !OwnersRetool(w, n, bd) || Retooling(w).Contains(b)) return null;
-            var recipes = new Recipes(NativeData.Tables(w.Data));
+            var recipes = Recipes.Shared(NativeData.Tables(w.Data));
             var current = recipes.ForBuilding(bd);
             int s = Scalar.Integer(bd["state"]);
             double scale = Scale(w, bd), initial = Margin(w, recipes, s, current, scale), margin = initial;

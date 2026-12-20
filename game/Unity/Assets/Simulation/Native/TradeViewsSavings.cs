@@ -18,7 +18,7 @@ namespace Ledger.Simulation
 
             JArray Savings()
             {
-                if (new Recipes(t).ServiceIndex("railfreight") < 0 || book.ServicePrice == null) return new JArray();
+                if (Recipes.Shared(t).ServiceIndex("railfreight") < 0 || book.ServicePrice == null) return new JArray();
                 var graph = new RouteUnits(t);
                 var costs = new RouteCosts(t,graph,book);
                 var byLeg = new Dictionary<int,Saving>();

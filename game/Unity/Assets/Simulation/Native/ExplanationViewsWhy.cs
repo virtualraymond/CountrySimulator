@@ -111,7 +111,7 @@ namespace Ledger.Simulation
             {
                 int s=WhyIndex("states",keys[0]),g=WhyIndex("goods",keys[1]);
                 if(s>=0 && g>=0)WalkPrice(s,g,trail);
-                else WalkService(s,keys[1],trail,new Recipes(NativeData.Tables(t)).ServiceIndex(keys[1])>=0);
+                else WalkService(s,keys[1],trail,Recipes.Shared(NativeData.Tables(t)).ServiceIndex(keys[1])>=0);
                 return;
             }
             if(kind=="bprofit" && WhyBuilding(args) is JObject firm) {WalkBuilding(firm,trail);return;}

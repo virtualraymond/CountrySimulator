@@ -64,11 +64,13 @@ namespace Ledger.Simulation
                 NativeWorld.Put(owners, "book", Scalar.Real(owners["book"]) + k * price);
                 if (levels == k) treasury.Remove();
                 NativeFirms.SyncOwner(b, Scalar.Integer(state["week"]));
-                reasons.Add(JObject.FromObject(new { week = Scalar.Integer(state["week"]), kind = "invest", actor = new { type = "nation", id = Scalar.Text(t["nations"][n]["id"]) },
-                    act = "privatized", target = new { type = "building", id = Scalar.Text(b["type"]) },
-                    where = new { state = Scalar.Integer(b["state"]) }, amount = k * price,
-                    because = new[] { new { factor = "levels", value = k }, new { factor = "price_level", value = price },
-                        new { factor = "return", value = profit } } }));
+                reasons.Add(new JObject { ["week"]=Scalar.Integer(state["week"]), ["kind"]="invest",
+                    ["actor"]=new JObject { ["type"]="nation", ["id"]=Scalar.Text(t["nations"][n]["id"]) }, ["act"]="privatized",
+                    ["target"]=new JObject { ["type"]="building", ["id"]=Scalar.Text(b["type"]) },
+                    ["where"]=new JObject { ["state"]=Scalar.Integer(b["state"]) }, ["amount"]=k * price,
+                    ["because"]=new JArray { new JObject { ["factor"]="levels", ["value"]=k },
+                    new JObject { ["factor"]="price_level", ["value"]=price }, new JObject { ["factor"]="return",
+                    ["value"]=profit } } });
             }
         }
     }

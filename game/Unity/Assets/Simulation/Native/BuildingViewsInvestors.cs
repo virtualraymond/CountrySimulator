@@ -51,7 +51,7 @@ namespace Ledger.Simulation
         static JArray Queued(NativeWorld w,int n,string type,int state,JArray pending)
         {
             var t=NativeData.Tables(w.Data);
-            var recipes=new Recipes(t);
+            var recipes=Recipes.Shared(t);
             IEnumerable<int> Items(string id,int s)
             {
                 var b=w.State["buildings"].OfType<JObject>().FirstOrDefault(x=>(string)x["type"]==id &&

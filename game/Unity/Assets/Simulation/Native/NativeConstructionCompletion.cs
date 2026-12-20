@@ -106,7 +106,7 @@ namespace Ledger.Simulation
             double weeks=1;
             if(b>=0&&b<buildings.Count){
                 var source=buildings[b];
-                var recipes=new Recipes(NativeData.Tables(w.Data));
+                var recipes=Recipes.Shared(NativeData.Tables(w.Data));
                 double total=Scalar.Real(source["capacity"]),on=0;
                 foreach(JObject other in buildings){
                     if(other==source||Yes(other["closed"])||Yes(other["plot"])||Scalar.Real(other["capacity"])<=0||

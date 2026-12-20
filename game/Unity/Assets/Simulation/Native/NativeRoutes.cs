@@ -418,7 +418,7 @@ namespace Ledger.Simulation
                 return Array.Empty<List<Voyage>>();
             int count = w.Column<double>(ocean["purse"]).Length;
             var ports = Enumerable.Range(0,count).Select(_ => new List<Voyage>()).ToArray();
-            var recipes = new Recipes(t);
+            var recipes = Recipes.Shared(t);
             int shipping = recipes.ServiceIndex("shipping");
             if (shipping < 0) return ports;
             var levels = new double[book.Nation.Length];

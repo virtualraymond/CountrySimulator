@@ -27,7 +27,7 @@ namespace Ledger.Simulation
         {
             if (!t.Has("methodsteps")) return;
             var extras=new Dictionary<string,double>();
-            var recipes=new Recipes(t);
+            var recipes=Recipes.Shared(t);
             foreach (JObject bd in world["buildings"])
             {
                 if (IsOn(bd["closed"]) || IsOn(bd["plot"]) || bd["emp"] is not JArray emp) continue;

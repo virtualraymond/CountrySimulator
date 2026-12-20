@@ -76,7 +76,7 @@ namespace Ledger.Simulation
                 return;
             }
             var records=Records("produce").OfType<JObject>().ToList();
-            var recipes=new Recipes(NativeData.Tables(t));
+            var recipes=Recipes.Shared(NativeData.Tables(t));
             var b=w["buildings"].OfType<JObject>().FirstOrDefault(x=>(int)x["state"]==s &&
                 recipes.ForBuilding(x).Outputs.Any(o=>!o.IsService && o.Index==g) &&
                 records.Any(r=>(string)r["actor"]?["id"]==(string)x["id"] && (string)r["act"] is "cut" or "short"));

@@ -110,8 +110,9 @@ namespace Ledger.Simulation
             }
             void Reason(string kind,int n,string act,double amount,params (string factor,double value)[] factors)
             {
-                var rec=JObject.FromObject(new {week=Week,kind,actor=new {type="bank",id=n},act,amount});
-                if (factors.Length>0) rec["because"]=JArray.FromObject(factors.Select(f=>new {f.factor,f.value}));
+                var rec=new JObject { ["week"]=Week, ["kind"]=kind, ["actor"]=new JObject { ["type"]="bank", ["id"]=n },
+                    ["act"]=act, ["amount"]=amount };
+                if (factors.Length>0) rec["because"]=new JArray(factors.Select(f=>new JObject { ["factor"]=f.factor,["value"]=f.value }));
                 reasons.Add(rec);
             }
             void Runs(int n)

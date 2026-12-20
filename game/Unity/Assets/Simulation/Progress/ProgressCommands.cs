@@ -99,10 +99,9 @@ namespace Ledger.Simulation
         {
             Fork[n] = (sbyte)(set == "B" ? 1 : 0);
             forkWeek[n] = Date.Week;
-            reasons?.Add(JObject.FromObject(new {
-                week = Date.Week, kind = "path", actor = new { type = "nation", id = (string)tables["nations"][n]["id"] },
-                act = "fork", amount = (int)Fork[n], because = new[] { new { factor, value = set } }
-            }));
+            reasons?.Add(new JObject { ["week"]=Date.Week, ["kind"]="path", ["actor"]=new JObject { ["type"]="nation",
+                ["id"]=(string)tables["nations"][n]["id"] }, ["act"]="fork", ["amount"]=(int)Fork[n],
+                ["because"]=new JArray { new JObject { ["factor"]=factor, ["value"]=set } } });
         }
 
         internal void Store()

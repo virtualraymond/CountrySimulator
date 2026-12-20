@@ -38,7 +38,7 @@ namespace Ledger.Simulation
             me=n;
             values.Clear();
             var t=NativeData.Tables(w.Data);
-            if(t!=tables) {tables=t;recipes=new Recipes(t);}
+            if(t!=tables) {tables=t;recipes=Recipes.Shared(t);}
             np=t.Rows("professions").Count(); ng=t["goods"].Count; ns=t["states"].Count;
             owners=w.Column<int>(w.State["states"]["nation"]);
             own=Enumerable.Range(0,ns).Where(s=>owners[s]==n).ToArray();

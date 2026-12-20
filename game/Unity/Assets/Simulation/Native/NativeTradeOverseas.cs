@@ -54,9 +54,10 @@ namespace Ledger.Simulation
             int week=Scalar.Integer(w.State["week"]),head=week%52,start=(r*Goods(w)+g)*52;
             var ring=D(w,o,sale?"shipped":"bought");
             if(ring[start+head]==0 && ring[start+(head+51)%52]==0)
-                reasons.Add(JObject.FromObject(new {week,kind="trade",actor=new {type="trader",id=Id(w,"nations",n)},
-                    act=sale?"sell_overseas":"buy_overseas",target=new {type="good",id=Id(w,"goods",g)},
-                    where=new JObject{[sale?"to":"from"]=Id(w,"overseas_regions",r)},amount}));
+                reasons.Add(new JObject { ["week"]=week, ["kind"]="trade", ["actor"]=new JObject { ["type"]="trader",
+                    ["id"]=Id(w,"nations",n) }, ["act"]=sale?"sell_overseas":"buy_overseas",
+                    ["target"]=new JObject { ["type"]="good", ["id"]=Id(w,"goods",g) },
+                    ["where"]=new JObject{[sale?"to":"from"]=Id(w,"overseas_regions",r)}, ["amount"]=amount });
             ring[start+head]+=amount;
         }
 
@@ -160,10 +161,11 @@ namespace Ledger.Simulation
                 price[i]+=(1.0/13)*(target-price[i]);
                 if(status[i]==next) continue;
                 status[i]=next;
-                reasons.Add(JObject.FromObject(new {week,kind="overseas",actor=new {type="region",id=Id(w,"overseas_regions",r)},
-                    act=acts[next],target=new {type="good",id=Id(w,"goods",i%goods)},amount=price[i],
-                    because=new[]{new {factor="shipped_share",value=normal[i]>0?volume/normal[i]:0},
-                        new {factor="purse_share",value=yard[r]>0?purse[r]/yard[r]:1}}}));
+                reasons.Add(new JObject { ["week"]=week, ["kind"]="overseas", ["actor"]=new JObject { ["type"]="region",
+                    ["id"]=Id(w,"overseas_regions",r) }, ["act"]=acts[next], ["target"]=new JObject { ["type"]="good",
+                    ["id"]=Id(w,"goods",i%goods) }, ["amount"]=price[i],
+                    ["because"]=new JArray { new JObject { ["factor"]="shipped_share", ["value"]=normal[i]>0?volume/normal[i]:0 },
+                    new JObject { ["factor"]="purse_share", ["value"]=yard[r]>0?purse[r]/yard[r]:1 } } });
             }
         }
     }

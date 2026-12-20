@@ -28,7 +28,7 @@ namespace Ledger.Simulation
             readonly List<JToken>[] buildings;
             public BuildingIndex(NativeWorld world)
             {
-                Recipes=new Recipes(NativeData.Tables(world.Data));
+                Recipes=global::Ledger.Simulation.Recipes.Shared(NativeData.Tables(world.Data));
                 var rows=(JArray)world.State["buildings"];
                 var nation=world.Column<int>(world.State["states"]["nation"]);
                 buildings=new List<JToken>[nation.Length];
@@ -71,7 +71,7 @@ namespace Ledger.Simulation
         }
 
         static Recipes CostRecipes(NativeWorld w) =>
-            w.State.Annotation<BuildingIndex>()?.Recipes ?? new Recipes(NativeData.Tables(w.Data));
+            w.State.Annotation<BuildingIndex>()?.Recipes ?? global::Ledger.Simulation.Recipes.Shared(NativeData.Tables(w.Data));
 
         static JObject Bloc(NativeWorld w,int n)
         {

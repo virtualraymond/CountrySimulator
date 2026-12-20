@@ -36,7 +36,14 @@ namespace Ledger.Simulation
             var buildings = (JArray)w.State["buildings"];
             // Compute the independent account and ownership rows in blocks.
             // Input consumption, events, taxes and transfers stay in building order.
-            var prepared=new (JArray Shares,double Profit,double Revenue,double Cost)[buildings.Count];
+            var storage=NativeClearing.Buffers(w,scratch);
+            if(storage.Prepared==null || storage.Prepared.Length<buildings.Count)
+                storage.Prepared=new (JArray,double,double,double)[buildings.Count+128];
+            var prepared=storage.Prepared;
+            storage.PreparedCount=buildings.Count;
+            double splitError=Scalar.OptionalReal(records?["splitErr"])??0;
+            double overCap=Scalar.OptionalReal(records?["overCap"])??0;
+            bool splitWritten=false,capWritten=false;
             int blocks=w.LiveAccounts && buildings.Count>=512 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
             void Prepare(int block)
             {
@@ -45,7 +52,7 @@ namespace Ledger.Simulation
                 {
                     var bd=(JObject)buildings[b];
                     if(BuildingMetrics.Plot(bd)) continue;
-                    var a=bd["acct"];
+                    var a=p.Account(b,bd);
                     double cost = WeeklyAccount.Read(a,WeeklyAccount.Field.Wages) + WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs), revenue = WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue);
                     double profit = revenue-cost, sold = WeeklyAccount.Optional(a,WeeklyAccount.Field.MainSold) ?? 0;
                     WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,profit);
@@ -67,7 +74,7 @@ namespace Ledger.Simulation
             for (int b = 0; b < buildings.Count; b++)
             {
                 var bd = p.Building(b);
-                var a = bd["acct"];
+                var a = p.Account(b,bd);
                 int n = p.Nations[BuildingMetrics.StateOf(bd)];
                 if (BuildingMetrics.Plot(bd)) { SettlePlot(p,scratch,b); continue; }
                 var r = p.Plan.Methods[b];
@@ -82,10 +89,18 @@ namespace Ledger.Simulation
                 double[] taxes = null;
                 if (multiple)
                 {
-                    levels = shares.Sum(sh => Scalar.Real(sh["lv"]));
-                    if (levels == 0) levels = 1;
-                    privateLevels = shares.Where(sh => Scalar.Integer(sh["type"]) != Treasury).Sum(sh => Scalar.Real(sh["lv"]));
-                    taxes = new double[shares.Count];
+                    levels=0;
+                    foreach(var part in shares)
+                    {
+                        double lv=Scalar.Real(part["lv"]);
+                        levels+=lv;
+                        if(Scalar.Integer(part["type"])!=Treasury)privateLevels+=lv;
+                    }
+                    if(levels==0)levels=1;
+                    if(storage.ShareTaxes==null || storage.ShareTaxes.Length<shares.Count)
+                        storage.ShareTaxes=new double[shares.Count];
+                    taxes=storage.ShareTaxes;
+                    Array.Clear(taxes,0,shares.Count);
                 }
                 if (fiscal)
                 {
@@ -162,13 +177,21 @@ namespace Ledger.Simulation
                             if (multiple) Add(sh,"cash",-div);
                         }
                         if (!multiple && records != null)
-                            NativeWorld.Put(records,"splitErr",Math.Max(Scalar.OptionalReal(records["splitErr"]) ?? 0,Math.Abs((before-Scalar.Real(bd["cash"]))-div)));
+                        {
+                            splitError=Math.Max(splitError,Math.Abs((before-Scalar.Real(bd["cash"]))-div));
+                            if(!splitWritten)NativeWorld.Put(records,"splitErr",splitError);
+                            splitWritten=true;
+                        }
                     }
                     if (multiple) NativeWorld.Put(sh,"div",div);
                     paid += div;
                 }
                 if (checkCap && records != null && week-(Scalar.OptionalReal(bd["opened"]) ?? -52) >= 1 &&
-                    Scalar.Real(bd["cash"]) > target+service+1e-9*Math.Max(1,target)) Add(records,"overCap",1);
+                    Scalar.Real(bd["cash"]) > target+service+1e-9*Math.Max(1,target)) {
+                    overCap+=1;
+                    if(!capWritten)NativeWorld.Put(records,"overCap",overCap);
+                    capWritten=true;
+                }
                 WeeklyAccount.Put(a,WeeklyAccount.Field.Dividend,paid);
                 WeeklyAccount.Put(a,WeeklyAccount.Field.Retained,profit - service - tax - paid);
                 WeeklyAccount.Put(a,WeeklyAccount.Field.Svc,service);
@@ -187,12 +210,17 @@ namespace Ledger.Simulation
                     BuildingMetrics.Put(bd,BuildingMetrics.Field.Loss,0);
                 }
             }
+            // No reader observes partial labour statistics. Preserve first-key insertion order.
+            if(splitWritten)NativeWorld.Put(records,"splitErr",splitError);
+            if(capWritten)NativeWorld.Put(records,"overCap",overCap);
+            Array.Clear(prepared,0,buildings.Count);
+            storage.PreparedCount=0;
             for (int n = 0; n < nations; n++)
                 if (dividends[n] > covers[n]) NoteIncome(w,2,n,dividends[n]-covers[n]);
             if (!monthEnd) return;
             var cash = w.Column<double>(w.State["nations"]["ownersCash"]);
             for (int n = 0; n < cash.Length; n++)
-                if (cash[n] < 0) p.Alert(JObject.FromObject(new {kind="owners-overdrawn",nation=p.T["nations"][n]["id"],amount=cash[n]}));
+                if (cash[n] < 0) p.Alert(new JObject { ["kind"]="owners-overdrawn", ["nation"]=p.T["nations"][n]["id"], ["amount"]=cash[n] });
         }
 
         static void SettlePlot(Week p,JObject scratch,int b)

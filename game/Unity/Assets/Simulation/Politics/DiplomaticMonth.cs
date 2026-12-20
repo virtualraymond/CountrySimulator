@@ -277,12 +277,15 @@ namespace Ledger.Simulation
             return answers;
         }
 
-        JObject Relations()
+        JObject Relations(double[] year=null)
         {
-            var year = new double[cells * goods];
-            using var stream = new MemoryStream(Bytes(p["trade"]), false);
-            using var reader = new BinaryReader(stream);
-            while (stream.Position < stream.Length) year[reader.ReadInt32()] = reader.ReadDouble();
+            if(year==null)
+            {
+                year = new double[cells * goods];
+                using var stream = new MemoryStream(Bytes(p["trade"]), false);
+                using var reader = new BinaryReader(stream);
+                while (stream.Position < stream.Length) year[reader.ReadInt32()] = reader.ReadDouble();
+            }
             var war = new bool[cells];
             foreach (var x in p["wars"]) Both(war, (int)x["a"], (int)x["b"]);
             var target = Targets(year, war);
@@ -319,6 +322,12 @@ namespace Ledger.Simulation
                     if (prev[pair] != open) flips.Add(new JArray(m, n, open));
                 }
             return new JObject { ["commissions"] = commissions, ["memory"] = memory, ["flips"] = flips };
+        }
+
+        internal static JObject Relations(JObject packet,GameTables tables,double[] year)
+        {
+            var month=new DiplomaticMonth(packet,tables);
+            return month.Relations(year??new double[month.cells*month.goods]);
         }
 
         public static JObject Run(JObject packet, GameTables tables)
