@@ -71,6 +71,9 @@ export function laws(sim, n) {
   if(government){
     for(const [g,group] of government.groups.entries()){
       group.bloc=blocMask(p,n,g);
+      group.rank=p.rank?.[n*G.length+g];
+      group.moodCode=p.mood[n*G.length+g];
+      group.story=t.interest_groups.rows[t.interest_groups.index.get(group.id)]?.story;
       group.blocked=!!(group.bloc & ~p.cabinet[n] & p.insurrection?.[n]);
       group.momentum=p.momentum?.[n*G.length+g];
     }
@@ -81,6 +84,17 @@ export function laws(sim, n) {
   }
   const seats=seatsOf((government?.groups??[]).map(g=>({...g,voice:g.clout})));
   const allegiance=society(sim,n,'radicals').society;
+  // Match Chrome membersOf: share is the profession’s lean, heads are thousands.
+  if(government&&allegiance?.professions){
+    for(const [g,group] of government.groups.entries()){
+      const row=t.interest_groups.rows[t.interest_groups.index.get(group.id)];
+      group.members=allegiance.professions.flatMap(({id,name,people})=>{
+        const i=t.professions.index.get(id);
+        const lean=p.lean?.[(n*t.professions.rows.length+i)*G.length+g]??row.leanings?.[id];
+        return lean>.05?[{id,name,lean,people:people*lean/100}]:[];
+      }).sort((a,b)=>b.people-a.people||b.lean-a.lean);
+    }
+  }
   // Institution readers may initialise their own storage. Keep that work off the live world.
   const copy={...w};
   for(const key of ['schools','health','workplace','socsec','security'])copy[key]=structuredClone(w[key]);

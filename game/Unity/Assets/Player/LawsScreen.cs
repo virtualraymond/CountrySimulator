@@ -548,24 +548,35 @@ namespace Ledger.Player
                 var sort=ReportLine(body,47);ReportCopy(sort,"Sort  ");
                 foreach(int i in new[]{0,1,2,3}){
                     var button=Link(sort,new[]{"Group","Law in force","Level","Can be enacted"}[i],()=>{
-                        descending=sorting==i?!descending:i>=2;
-                        sorting=i;Draw("laws");
+                        if(sorting==i&&descending!=(i>=2))sorting=-1;
+                        else{descending=sorting==i?!descending:i>=2;sorting=i;}
+                        Draw("laws");
                     });
                     if(sorting==i)button.text+=descending?"  ↓":"  ↑";
                     ReportTab(button,sorting==i);
                 }
                 var line=ReportLine(body);line.style.alignItems=Align.Stretch;
-                foreach(var column in model["columns"]){
+                int Ready(JToken g)=>g["steps"].Count(x=>!(bool)x["active"]&&!(bool)x["running"]&&!x["blocked"].HasValues);
+                JToken Active(JToken g)=>g["steps"].First(x=>(bool)x["active"]);
+                if(sorting>=0){
+                    line.style.flexWrap=Wrap.Wrap;
+                    System.Collections.Generic.IEnumerable<JToken> Sorted<T>(Func<JToken,T> read)=>
+                        descending?model["groups"].OrderByDescending(read):model["groups"].OrderBy(read);
+                    var sorted=sorting switch{
+                        0=>Sorted(g=>(string)g["name"]),1=>Sorted(g=>(string)g["current"]),
+                        2=>Sorted(g=>g["steps"].ToList().IndexOf(Active(g))),_=>Sorted<int>(Ready)};
+                    foreach(var g in sorted){
+                        var cell=new VisualElement();line.Add(cell);cell.style.width=Length.Percent(33.3f);
+                        LawCard(cell,g);
+                    }
+                }else foreach(var column in model["columns"]){
                     var card=Box(line,(string)column["name"]);
-                    var list=column["groups"].Values<string>().Select(id=>model["groups"].FirstOrDefault(x=>(string)x["id"]==id)).Where(x=>x!=null);
-                    int Ready(JToken g)=>g["steps"].Count(x=>!(bool)x["active"]&&!(bool)x["running"]&&!x["blocked"].HasValues);
-                    JToken Active(JToken g)=>g["steps"].First(x=>(bool)x["active"]);
-                    if(sorting==0)list=list.OrderBy(g=>(string)g["name"]);
-                    if(sorting==1)list=list.OrderBy(g=>(string)g["current"]);
-                    if(sorting==2)list=list.OrderByDescending(g=>g["steps"].ToList().IndexOf(Active(g)));
-                    if(sorting==3)list=list.OrderByDescending(Ready);
-                    if(sorting>=0&&descending!=(sorting>=2))list=list.Reverse();
-                    foreach(var g in list){
+                    foreach(var id in column["groups"].Values<string>()){
+                        var groupRow=model["groups"].FirstOrDefault(x=>(string)x["id"]==id);
+                        if(groupRow!=null)LawCard(card,groupRow);
+                    }
+                }
+                void LawCard(VisualElement card,JToken g){
                         var row=ReportLine(card,92);row.style.backgroundImage=Lacquer();row.style.marginBottom=3;
                         row.style.marginLeft=row.style.marginRight=6;
                         row.style.paddingLeft=7;Edge(row,FineRule,1,4);
@@ -594,11 +605,11 @@ namespace Ledger.Player
                             foreach(var vote in side)Art(votes,"ig-"+vote["id"],18,18);
                         }
                         BarAction(row,"Review "+g["name"],()=>Draw("laws",(string)g["id"]));
-                    }
                 }
             }
             int? draft=null;
-            string govtSort="Clout";
+            string govtSort=null;
+            bool govtDescending=false;
             bool confirmLow=false;
             void Coalition(VisualElement parent)
             {
@@ -710,7 +721,12 @@ namespace Ledger.Player
                     var opposition=Box(line,"Opposition");
                     var sort=ReportLine(opposition,40);
                     foreach(string option in new[]{"Clout","Mood","Name"}){
-                        var button=Link(sort,option,()=>{govtSort=option;Draw("government");});button.style.flexGrow=1;
+                        var button=Link(sort,option,()=>{
+                            if(govtSort==option&&govtDescending!=(option!="Name"))govtSort=null;
+                            else{govtDescending=govtSort==option?!govtDescending:option!="Name";govtSort=option;}
+                            Draw("government");
+                        });
+                        if(govtSort==option)button.text+=govtDescending?" ↓":" ↑";button.style.flexGrow=1;
                         ReportTab(button,option==govtSort);
                     }
                     var seats=model["seats"];
@@ -745,12 +761,14 @@ namespace Ledger.Player
                     }
                     ReportCopy(opposition,"Opposition groups have no law vote. They can still win elections, join movements and react to laws.").style.marginTop=10;
                     var ordered=groups.AsEnumerable();
-                    if(govtSort=="Mood")ordered=groups.OrderByDescending(g=>(double)g["approval"]);
-                    if(govtSort=="Name")ordered=groups.OrderBy(g=>(string)g["name"]);
+                    if(govtSort=="Mood")ordered=groups.OrderBy(g=>(int)g["moodCode"]*(govtDescending?-1:1));
+                    if(govtSort=="Name")ordered=govtDescending?groups.OrderByDescending(g=>(string)g["name"]):groups.OrderBy(g=>(string)g["name"]);
+                    if(govtSort=="Clout"&&!govtDescending)ordered=groups.OrderBy(g=>(double)g["clout"]);
                     int mask=draft??(int)current["mask"];
+                    var marginal=new VisualElement();marginal.style.display=DisplayStyle.None;
                     foreach(var bloc in ordered.GroupBy(g=>(int)g["bloc"])){
                         bool inside=(mask&bloc.Key)!=0;
-                        var target=inside?cabinet:opposition;
+                        var target=inside?cabinet:bloc.All(x=>(string)x["role"]=="Marginal")?marginal:opposition;
                         var faction=bloc.First();
                         string party=(string)faction["party"];
                         var strip=ReportLine(target,40);strip.style.backgroundImage=Binding("row");
@@ -780,6 +798,12 @@ namespace Ledger.Player
                             BarAction(entry,"Inspect "+g["name"],()=>Draw("board",(string)g["id"]));
                         }
                     }
+                    if(marginal.childCount>0){
+                        Link(opposition,"Marginalized Interest Groups · Cannot back an enactment",()=>{
+                            marginal.style.display=marginal.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
+                        });
+                        opposition.Add(marginal);
+                    }
                     foreach(bool supported in new[]{true,false}){
                         var list=new VisualElement();list.style.display=DisplayStyle.None;
                         foreach(var law in model["groups"])foreach(var step in law["steps"]){
@@ -797,10 +821,46 @@ namespace Ledger.Player
                     }
                 }else{
                     var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
-                    var list=Box(line,"Interest Groups");
+                    var list=Box(line,"Interest Groups");list.style.flexGrow=.75f;
                     foreach(var g in groups)Membership(list,g,true);
                     var group=groups.FirstOrDefault(x=>(string)x["id"]==selected)??groups.First();
-                    var info=Box(line,(string)group["name"]);
+                    var info=Box(line,(string)group["name"],"bn-parliament");
+                    var portraitRow=ReportLine(info,89);portraitRow.style.justifyContent=Justify.SpaceAround;
+                    Art(portraitRow,"ig-"+group["id"],66,66);
+                    ReportCopy(portraitRow,$"{ReportRate(group["clout"])} clout"+((int?)group["rank"]==2?" · Powerful":""),19,true);
+                    var figure=Art(portraitRow,paintings?["pt-"+group["id"]]!=null?"pt-"+group["id"]:"ig-"+group["id"],73,73);
+                    Edge(figure,Brass,1,37);figure.style.overflow=Overflow.Hidden;figure.scaleMode=ScaleMode.ScaleAndCrop;
+                    ReportCopy(info,(string)group["story"]??"").style.marginBottom=6;
+                    var stances=Box(line,"Stance on the laws");
+                    stances.style.flexGrow=1.3f;
+                    var jobs=Box(line,"Members by profession");
+                    foreach(var job in group["members"]??new JArray()){
+                        var row=ReportLine(jobs,39);row.style.backgroundImage=Binding("row");
+                        Art(row,"pf-"+job["id"],29,29);
+                        var jobName=ReportCopy(row,(string)job["name"],13,true);
+                        jobName.style.flexGrow=1;jobName.style.flexBasis=0;
+                        ReportCopy(row,$"{(double)job["lean"]:0.#}% lean",12);
+                        ReportCopy(row,ReportHeads(job["people"]),13,true).style.width=66;
+                        row.tooltip="Of "+ReportHeads(allegiance["professions"].First(j=>(string)j["id"]==(string)job["id"])["people"])+" people in this profession";
+                    }
+                    ReportCopy(jobs,"Estimated members from profession leanings, before political weighting.").style.marginTop=8;
+                    int Stance(JToken x)=>(int?)x["stances"]?[(string)group["id"]]??0;
+                    var positions=model["groups"].Select(g=>new{
+                        law=g,now=g["steps"].First(x=>(bool)x["active"]),best=g["steps"].OrderByDescending(Stance).First()}).ToList();
+                    foreach(var x in positions){
+                        var row=ReportLine(stances,51);row.style.backgroundImage=Binding("row");
+                        Art(row,LawIcon(x.now),35,35);
+                        var text=new VisualElement();row.Add(text);text.style.flexGrow=1;text.style.flexBasis=0;
+                        ReportCopy(text,x.law["name"]+" · "+x.now["name"],13,true);
+                        ReportCopy(text,x.now==x.best?"Favourite in force":"Want "+x.best["name"],12);
+                        int stance=Stance(x.now);
+                        var mark=ReportCopy(row,stance==0?"·":new string(stance>0?'▲':'▼',Math.Min(2,Math.Abs(stance))),12,true);
+                        mark.style.width=38;mark.style.color=stance>0?BarGreen:stance<0?BarRed:MutedInk;
+                        BarAction(row,"Review "+x.law["name"],()=>Draw("laws",(string)x.law["id"]));
+                    }
+                    ReportStrip(info,"Top demands","ui-ic-scales");
+                    foreach(var x in positions.Where(x=>Stance(x.now)!=0).OrderByDescending(x=>Math.Abs(Stance(x.now))).Take(3))
+                        ReportCopy(info,(x.now==x.best?"▲ In force   ":"▼ Want   ")+x.best["name"]).style.color=x.now==x.best?BarGreen:BarRed;
                     ReportCopy(info,$"{group["role"]} · {group["mood"]} · Approval {(double)group["approval"]:+0.0;-0.0;0}",17,true);
                     ReportCopy(info,(string)group["backers"]??"").style.marginTop=12;
                     ReportStrip(info,"Preferred laws","ui-nav-laws");
