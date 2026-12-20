@@ -12,6 +12,169 @@ namespace Ledger.Player
     {
         internal static Texture MethodPainting(string id)=>Painting("pm-"+id);
 
+        // An order for a building without a finished level has no building record yet.
+        // Re-read both desks on entry so a completed level always opens the operating site.
+        internal async void OpenBuildingProject(string type,string sid)
+        {
+            var active=session;
+            var page=Panel();
+            Text(page,"Reading construction orders…");
+            try
+            {
+                var buildings=await System.Threading.Tasks.Task.Run(()=>active.Inspect("buildings"));
+                if(this==null||active!=session||page.panel==null)return;
+                var existing=buildings["buildings"].FirstOrDefault(x=>(string)x["type"]==type&&
+                    (string)setup.Tables["states"][(int)x["state"]]["id"]==sid&&(double?)x["levels"]>0);
+                if(existing!=null){OpenSite(buildings,(string)existing["id"]);return;}
+                var view=await System.Threading.Tasks.Task.Run(()=>active.Inspect("construction"));
+                if(this==null||active!=session||page.panel==null)return;
+                ProjectSheet(page,view,type,sid,buildings["states"].Values<string>().Contains(sid));
+                Frame("site");
+            }
+            catch(Exception e){if(this!=null&&active==session&&page.panel!=null)Failed(Panel(),e);}
+        }
+
+        void ProjectSheet(ScrollView page,JObject view,string type,string sid,bool own)
+        {
+            page.Clear();
+            page.style.paddingLeft=page.style.paddingRight=6;
+            string Name(string group,string key)=>(string)setup.Tables.Find(group,key)?["name"]??key;
+            string title=Name("buildings",type),state=Name("states",sid);
+            bool Match(JToken x)=>(string)x["type"]==type&&(string)x["state"]==sid;
+            var q=view["construction"] as JObject;
+            if(q==null){Text(page,"Construction data is unavailable.");return;}
+            var sites=q["sites"].Where(Match).ToArray();
+            var queue=q["queue"].ToArray();
+            var pendingOrders=queue.Select((order,index)=>(order,index)).Where(x=>Match(x.order)).ToArray();
+            double levels=sites.Concat(pendingOrders.Select(x=>x.order)).Sum(x=>(double?)x["size"]??0);
+            Button ActionButton(VisualElement parent,string caption,Action act)
+            {
+                var button=Control(parent,caption,act);
+                Enamel(button);
+                button.style.flexBasis=0;button.style.flexGrow=1;button.style.minWidth=0;
+                button.style.paddingLeft=button.style.paddingRight=2;
+                button.style.marginRight=2;button.style.fontSize=13;
+                button.style.whiteSpace=WhiteSpace.Normal;
+                return button;
+            }
+            void BandTitle(string caption)
+            {
+                var line=Row(page);
+                line.style.marginBottom=1;
+                line.style.backgroundImage=Lacquer();
+                line.style.borderBottomWidth=1;line.style.borderBottomColor=Brass;
+                Text(line,caption,16,true).style.marginLeft=6;
+            }
+            var hero=Row(page);
+            var image=Art(hero,BuildingPaintingKey(type),78,78);
+            image.style.opacity=.76f;Edge(image,Brass);
+            var facts=new VisualElement();
+            facts.style.flexBasis=0;facts.style.flexGrow=1;
+            facts.style.marginLeft=7;hero.Add(facts);
+            Text(facts,title,18,true);
+            ActionButton(facts,"Building in "+state,()=>Navigate("state",sid,1)).style.flexBasis=32;
+            var tabs=Row(page);
+            foreach(var name in new[]{"Information","Workforce","Modifiers","History"})
+            {
+                var tab=ActionButton(tabs,name,()=>{});
+                if(name!="Information"){tab.SetEnabled(false);tab.tooltip="Opens when the first level is finished.";}
+            }
+            var summary=Row(page);
+            Art(summary,"ui-ic-crane",30,30);
+            Text(summary,$"Under construction · 0 built + {levels:N0}",16,true).style.flexGrow=1;
+            if(own)
+            {
+                Seal(summary,"ui-ic-flag","Choose the location and number of levels",27,()=>Plan(type,sid));
+                BuildSeal(summary,type,sid,"Build another level",27);
+            }
+            var header=Row(page);
+            Text(header,"Construction",16,true).style.flexGrow=1;
+            ActionButton(header,"Open queue",()=>Open("construction"));
+            if(levels<=0)Text(page,$"No {title} is being built in {state} now.",14);
+            var feedback=Text(page,"",14,true);
+            var orders=new VisualElement();page.Add(orders);
+            void IssueProject(string kind,object args)
+            {
+                if(session.Ended||!orders.enabledSelf)return;
+                try
+                {
+                    session.Issue(JObject.FromObject(new {kind,nation=(string)view["nation"],args}));
+                    feedback.text="Order sent. Advance one week to see the result.";
+                    orders.SetEnabled(false);
+                }
+                catch(Exception error){feedback.text="Order failed. "+error.Message;}
+            }
+            foreach(var site in sites)
+            {
+                var cost=site["cost"] as JObject;
+                bool government=(bool?)site["public"]==true;
+                string payer=(string)cost?["payer"] switch
+                {
+                    "bank"=>"Bank · foreclosed","treasury"=>"Government treasury","owners"=>"Private owners",
+                    _=>government?"Government treasury":"Private owners"
+                };
+                double work=Math.Max(0,Math.Min(1,(double?)site["work"]??0));
+                var strip=Row(orders);
+                strip.style.backgroundColor=(Color)new Color32(22,29,31,255);
+                strip.style.marginBottom=1;
+                var fill=new VisualElement{pickingMode=PickingMode.Ignore};
+                fill.style.position=Position.Absolute;
+                fill.style.left=fill.style.top=fill.style.bottom=0;
+                fill.style.width=Length.Percent((float)work*100);
+                fill.style.backgroundColor=(Color)new Color32(43,92,101,255);
+                strip.Add(fill);
+                strip.tooltip="Progress on the first level. Each level is built separately.";
+                Text(strip,$"{work:P0} built × {site["size"]}   ·   {payer}",14,true);
+                var missing=site["shortages"].Any()?site["shortages"]:site["needs"];
+                double? weeks=ConstructionScreen.ProjectForecast((double?)site["workLeft"]??(double?)site["left"]??0,
+                    (double?)site["got"]??0,site["weeklyWork"] as JArray);
+                string progress=(bool?)site["waiting"]==true?"Earlier projects used all construction points":
+                    missing.Any()?"Waiting for "+string.Join(", ",missing.Select(x=>Name("goods",(string)x))):
+                    (bool?)site["stalled"]==true?"Stalled · work has stopped":
+                    (weeks.HasValue?$"About {weeks:N0} weeks left":"Under way")+$" · {(double?)site["got"]:N1} points this week";
+                Text(orders,progress,14);
+                if(cost!=null)Text(orders,$"£{(double?)cost["paid"]:N2} paid · £{(double?)cost["week"]:N2} this week · £{(double?)cost["left"]:N2} left",13)
+                    .tooltip="Remaining cost at current prices";
+                if(!government)Text(orders,"Owners’ project",13).tooltip="Only the private owners can stop this project.";
+                else if(site["cancel"] is JObject cancel)
+                {
+                    void Stop(bool all)=>IssueProject("state_site_cancel",new {site=(int)cancel["site"],started=(int)cancel["started"],state=sid,type,all});
+                    var menu=new VisualElement();
+                    var line=Row(orders);
+                    orders.Add(menu);
+                    ActionButton(line,"Cancel project",()=>{
+                        if(!((int?)cancel["levels"]>1)){Stop(false);return;}
+                        menu.Clear();
+                        Text(menu,"Cancel construction",16,true);
+                        Text(menu,"Cancelling one level removes the least advanced one. Work and materials spent on cancelled levels are lost.",14);
+                        var buttons=Row(menu);
+                        ActionButton(buttons,"Keep building",menu.Clear);
+                        ActionButton(buttons,"Cancel one level",()=>Stop(false));
+                        ActionButton(buttons,"Cancel all "+cancel["levels"],()=>Stop(true));
+                    }).SetEnabled(!session.Ended);
+                }
+            }
+            foreach(var (order,index) in pendingOrders)
+            {
+                var row=Row(orders);
+                Text(row,$"Government queue · {index+1} of {queue.Length} × {order["size"]}",14,true).style.flexGrow=2;
+                var cancel=ActionButton(row,"Cancel",()=>IssueProject("state_build_cancel",new {index,state=sid,type}));
+                cancel.SetEnabled(!session.Ended);
+                cancel.tooltip="No payment has been made on this waiting order.";
+                Text(orders,(string)order["why"] switch
+                {
+                    "paused"=>"Government construction is paused.",
+                    "share"=>"The economic system limits government construction until private projects finish or the law changes.",
+                    "private_site"=>"A private project uses the last free level. This order drops if no room remains when it finishes.",
+                    _=>"Waiting for construction points and budget."
+                },14);
+            }
+            BandTitle("Process");
+            Text(page,"Consumption and production start with the first finished level. The owners choose its method then.",14);
+            BandTitle("Vacancies");
+            Text(page,"Jobs open when the first level is finished.",14);
+        }
+
         internal VisualElement SitePanel(ScrollView page,JObject[] buildings,JObject b,string title,string sid,string state,Func<string,object,bool> send)
         {
             string id=(string)b["id"],type=(string)b["type"];
