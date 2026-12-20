@@ -92,6 +92,7 @@ namespace Ledger.Simulation
                     }
                 audit.Finish(Yes(w.State["invest"]?["banPrivate"])?"private_disabled":null);
                 source=(JObject)scratch["ownerPlan"];
+                if (source["why"]==null) source["why"]=null;
             }
             bool Fits(JToken row)
             {
