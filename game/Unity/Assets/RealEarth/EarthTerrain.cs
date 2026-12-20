@@ -81,6 +81,7 @@ namespace Ledger.RealEarth
                 root.GetComponent<MeshFilter>().sharedMesh=mesh;
                 var clock=System.Diagnostics.Stopwatch.StartNew();
                 bool high=SystemInfo.maxTextureSize>=16384;
+                var climate=System.Threading.Tasks.Task.Run(ReadClimate);
                 var heights=System.Threading.Tasks.Task.Run(()=>new EarthHeight(folder,high));
                 var land=System.Threading.Tasks.Task.Run(()=>EarthImages.Decode(Path.Combine(folder,"land.webp")));
                 var wash=System.Threading.Tasks.Task.Run(()=>EarthImages.Decode(Path.Combine(folder,"wash.webp")));
@@ -90,7 +91,10 @@ namespace Ledger.RealEarth
                 Set("_Index",RegionMap.Index(geography,water,out var paths));
                 RegionMap.Outlines(geography,water,Set);
                 BindCoast(folder);
-                rivers=new EarthRivers(water);
+                BindClimate(climate.GetAwaiter().GetResult());
+                bool waterPreview=Environment.GetEnvironmentVariable("LEDGER_WATER_PREVIEW")=="1";
+                material.SetFloat("_WaterPreview",waterPreview?1:0);
+                rivers=new EarthRivers(water,waterPreview);
                 long shapeMs=clock.ElapsedMilliseconds;
                 relief=heights.GetAwaiter().GetResult();
                 if(relief.Fallback!=null)Debug.LogWarning("Using compact Earth relief. "+relief.Fallback);
@@ -140,9 +144,51 @@ namespace Ledger.RealEarth
                 // surface as non-river even when no river draw is scheduled.
                 mesh.uv2=new Vector2[points.Length];
                 mesh.triangles=triangles;
+                if(block!=null && Application.isPlaying && Environment.GetEnvironmentVariable("LEDGER_SKIP_LIGHTING_PREP")!="1")
+                    PrepareLighting(target);
             }
             catch { Dispose();throw; }
         }
+
+        // Exercise the real shadow caster, terrain receiver and foliage passes
+        // before the map accepts input. No camera movement, tile requests or
+        // screen presentation. Keep the graphics context and shaders in use.
+        void PrepareLighting(Camera sourceCamera)
+        {
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            var previous=RenderTexture.active;
+            var warm=new GameObject("Earth lighting preparation",typeof(Camera));
+            var probe=warm.GetComponent<Camera>();
+            probe.enabled=false;
+            var texture=RenderTexture.GetTemporary(128,72,24);
+            try
+            {
+                probe.CopyFrom(sourceCamera);
+                probe.enabled=false;
+                probe.targetTexture=texture;
+                probe.aspect=128f/72;
+                probe.clearFlags=CameraClearFlags.SolidColor;
+                var rotation=Quaternion.Euler(50,0,0);
+                probe.transform.SetPositionAndRotation(rotation*Vector3.back*10,rotation);
+                probe.nearClipPlane=.05f;
+                probe.farClipPlane=40;
+                block.Position(new Vector3(0,4,0),2,1);
+                sun.enabled=true;
+                probe.Render();
+            }
+            finally
+            {
+                sun.enabled=false;
+                block.Hide();
+                RenderTexture.active=previous;
+                probe.targetTexture=null;
+                RenderTexture.ReleaseTemporary(texture);
+                Release(warm);
+            }
+            Debug.Log($"Real Earth lighting submission {clock.ElapsedMilliseconds} ms");
+        }
+
+        public bool StreetVisible=>sun.enabled;
 
         void Hover(Point? pixel)
         {
@@ -173,6 +219,46 @@ namespace Ledger.RealEarth
 
         // Private development overlay. Only the physical view reads it.
         // A stale, missing or corrupt package leaves the normal vectors intact.
+        public bool ClimateReady { get; private set; }
+
+        static byte[] ReadClimate()
+        {
+            string path=Environment.GetEnvironmentVariable("LEDGER_CLIMATE");
+            if(string.IsNullOrEmpty(path))return null;
+            try
+            {
+                var info=Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(Path.Combine(path,"manifest.json")));
+                var file=new FileInfo(Path.Combine(path,"climate.bin"));
+                if((int)info["version"]!=1 || (int)info["width"]!=7200 || (int)info["height"]!=3600 ||
+                   file.Length!=7200*3600*4)throw new InvalidDataException("Incompatible climate grid");
+                var bytes=File.ReadAllBytes(file.FullName);
+                using var hash=System.Security.Cryptography.SHA256.Create();
+                if(BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-","").ToLowerInvariant()!=(string)info["sha256"])
+                    throw new InvalidDataException("Climate checksum");
+                return bytes;
+            }
+            catch(Exception ex) when(!(ex is OutOfMemoryException))
+            {
+                Debug.LogWarning("Using bundled pigments. "+ex.Message);
+                return null;
+            }
+        }
+
+        void BindClimate(byte[] bytes)
+        {
+            if(bytes==null || SystemInfo.maxTextureSize<7200)return;
+            var tex=new Texture2D(7200,3600,TextureFormat.RGBA32,true,true)
+            {
+                wrapModeU=TextureWrapMode.Repeat,wrapModeV=TextureWrapMode.Clamp,
+                filterMode=FilterMode.Trilinear
+            };
+            Set("_Climate",tex);
+            tex.SetPixelData(bytes,0);
+            tex.Apply(true,true);
+            material.SetFloat("_ClimateActive",1);
+            ClimateReady=true;
+        }
+
         public bool CoastReady { get; private set; }
         void BindCoast(string folder)
         {
