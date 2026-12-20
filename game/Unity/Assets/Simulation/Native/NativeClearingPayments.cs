@@ -9,7 +9,10 @@ namespace Ledger.Simulation
     {
         // The book is denominated in the selling state's currency. Each foreign
         // buyer converts the individual seller's share, including the exchange fee.
-        public static void SettleBook(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, double price)
+        public static void SettleBook(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, double price) =>
+            SettleBook(w, reasons, scratch, book, price, null);
+
+        static void SettleBook(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, double price, Context c)
         {
             double sold = 0, bought = 0;
             if (book.UniformFills)
@@ -24,8 +27,8 @@ namespace Ledger.Simulation
             }
             if (!(sold > 0 && bought > 0)) return;
             const double net = 1 - .005;
-            int s = book.State, g = book.Item, n = w.Column<int>(w.State["states"]["nation"])[s];
-            var c = Get(w, scratch);
+            c ??= Get(w, scratch);
+            int s = book.State, g = book.Item, n = c.nations[s];
             foreach (ref readonly var b in book.Buyers)
             {
                 if (!(b.Got > 0)) continue;
@@ -80,7 +83,7 @@ namespace Ledger.Simulation
                 if (!(a.Got > 0)) continue;
                 switch (a.Type)
                 {
-                    case Holder.Building: c.Stocks.TakeHeld((JObject)w.State["buildings"][a.Id], g, a.Got); break;
+                    case Holder.Building: c.Stocks.TakeHeld((JObject)c.buildings[a.Id], g, a.Got); break;
                     case Holder.Trader: NativeTraders.TakeHeld(w, a.Id, s, g, a.Got); break;
                     case Holder.Treasury: c.Stocks.TakeStore(s, g, a.Got); break;
                     default: throw new InvalidOperationException("Seller holds no stock");
@@ -99,10 +102,10 @@ namespace Ledger.Simulation
                     NativeTraders.NoteBuy(w, reasons, scratch, b.Id, b.Tag, b.Quantity, units, cost, false, s);
                 }
                 else if (b.Type == Holder.Building && b.Tag >= 0)
-                    c.Stocks.AddIn((JObject)w.State["buildings"][b.Id], g, units);
+                    c.Stocks.AddIn((JObject)c.buildings[b.Id], g, units);
                 else
                 {
-                    w.Column<double>(w.State["flows"]["used"])[cell] += units;
+                    (c.used ??= w.Column<double>(w.State["flows"]["used"]))[cell] += units;
                     if (b.Type != Holder.Site) continue;
                     var site = w.State["sites"][b.Id];
                     string id = c.Goods.Id[g];
@@ -128,23 +131,22 @@ namespace Ledger.Simulation
             return !Flag(w, "worksAutoPause", n) || w.Column<double>(w.State["nations"]["treasury"])[n] > 0;
         }
 
-        static void PostSites(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, MarketState grid, int cell)
+        static void PostSites(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, MarketState grid, int cell,
+            Context c, JArray sites, List<int> indices)
         {
-            if (!(w.State["sites"] is JArray sites) || sites.Count == 0) return;
             double price = Math.Max(grid.Price[cell], grid.Expected[cell]);
             if (!(price > 0)) return;
-            var c = Get(w, scratch);
             string id = c.Goods.Id[book.Item];
             if (w.State["scratchSectorBid"]?["bid"] is JObject marker)
             {
-                int nation = w.Column<int>(w.State["states"]["nation"])[book.State];
+                int nation = c.nations[book.State];
                 if (nation >= 0) price = Math.Max(price, w.Column<double>(marker)[nation * c.Goods.Id.Length + book.Item]);
             }
-            var reserved = new Dictionary<int, double>();
-            for (int i = 0; i < sites.Count; i++)
+            Dictionary<int, double> reserved = null;
+            foreach (int i in indices)
             {
                 var site = sites[i];
-                if (Scalar.Integer(site["state"]) != book.State || Scalar.OptionalFlag(site["done"]) == true || Scalar.OptionalFlag(site["abandoned"]) == true) continue;
+                if (Scalar.OptionalFlag(site["done"]) == true || Scalar.OptionalFlag(site["abandoned"]) == true) continue;
                 double q = Scalar.OptionalReal(site["want"]?[id]) ?? 0;
                 if (!(q > 1e-9)) continue;
                 double bid = price * (Scalar.OptionalFlag(site["priority"]) == true ? 1.2 : 1);
@@ -156,7 +158,7 @@ namespace Ledger.Simulation
                     int n = Scalar.Integer(site["owner"]);
                     if (Flag(w, "worksAutoPause", n))
                     {
-                        reserved.TryGetValue(n, out double used);
+                        (reserved ??= new Dictionary<int, double>()).TryGetValue(n, out double used);
                         q = Math.Min(q, (cash + Math.Max(0, w.Column<double>(w.State["nations"]["treasury"])[n] - used)) / bid);
                         reserved[n] = used + Math.Max(0, q * bid - cash);
                     }

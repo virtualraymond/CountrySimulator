@@ -46,14 +46,16 @@ namespace Ledger.Simulation
             public readonly GameTables Tables;
             public readonly MarketGoods Goods;
             public readonly MarketStocks Stocks;
-            readonly int[] nations,home;
-            readonly JArray buildings;
+            internal readonly int[] nations;
+            readonly int[] home;
+            internal double[] used;
+            internal readonly JArray buildings;
             readonly double[] cash;
             readonly int professions;
 
             internal int Country(NativeWorld w,Holder type,int id)
             {
-                if(type==Holder.Building)return home!=null && id<home.Length ? home[id] : nations[Scalar.Integer(buildings[id]["state"])];
+                if(type==Holder.Building)return home!=null && id<home.Length ? home[id] : nations[BuildingMetrics.StateOf(buildings[id])];
                 if (type==Holder.Households) return nations[id/professions];
                 return NativeTrade.HolderNation(w,(int)type,id);
             }
@@ -86,7 +88,7 @@ namespace Ledger.Simulation
                 if(w.LiveAccounts)
                 {
                     home=new int[buildings.Count];
-                    for(int i=0;i<home.Length;i++)home[i]=nations[Scalar.Integer(buildings[i]["state"])];
+                    for(int i=0;i<home.Length;i++)home[i]=nations[BuildingMetrics.StateOf(buildings[i])];
                 }
                 cash=w.Column<double>(w.State["households"]["cash"]);
                 professions=cash.Length/nations.Length;
@@ -156,6 +158,19 @@ namespace Ledger.Simulation
             // clearing that good. Reuse the policy, including its event callback.
             var policies=new RationPolicy[laws.Length+1];
             var stamps=new int[policies.Length];
+            // Site placement is fixed through clearing. Cash, credit and demand
+            // are still read at the time the individual good comes to market.
+            var sites = finance ? state["sites"] as JArray : null;
+            List<int>[] localSites = null;
+            if (sites != null && sites.Count != 0)
+            {
+                localSites = new List<int>[states];
+                for (int i = 0; i < sites.Count; i++)
+                {
+                    int s = Scalar.Integer(sites[i]["state"]);
+                    if ((uint)s < (uint)states) (localSites[s] ??= new List<int>()).Add(i);
+                }
+            }
             NativeTraders.Orders traders=null;
             if (!end && order.Length == 0) yield return "first markets";
             using var balances=w.LiveAccounts?new Balances(w):null;
@@ -176,7 +191,8 @@ namespace Ledger.Simulation
                     NativeHouseholds.PostBuys(w, reasons, scratch, book);
                     if(stores) Stores(w, c, book, curve.Cover, true);
                     NativeTraders.PostBuys(w,traders,book);
-                    if (finance) PostSites(w, reasons, scratch, book, grid, i);
+                    if (localSites?[s] is List<int> indices)
+                        PostSites(w, reasons, scratch, book, grid, i, c, sites, indices);
                     if (defaultBases) grid.Base[i] = basis;
                     if (caps.Count==0 || !caps.TryGetValue((s,g),out double cap)) cap=double.PositiveInfinity;
                     int owner=owners[s], slot=(uint)owner<(uint)laws.Length ? owner : laws.Length;
@@ -187,7 +203,7 @@ namespace Ledger.Simulation
                     }
                     book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);
                     if(player>=0 && owners[s]==player)NativeOrderTally.Observe(w, scratch, book);
-                    SettleBook(w, reasons, scratch, book, book.Price);
+                    SettleBook(w, reasons, scratch, book, book.Price, c);
                     RecordSales(w, book, c.Goods.Id[g]);
                     grid.RecordMarket(book, seed);
                     grid.UpdatePrice(book, curve.Cover);
