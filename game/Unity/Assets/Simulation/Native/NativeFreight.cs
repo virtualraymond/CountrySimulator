@@ -50,7 +50,7 @@ namespace Ledger.Simulation
                 double q=(double)lot["qty"];
                 if (!(rates[g]>0 && q>0)) continue;
                 double loss=q*rates[g];
-                lot["qty"]=q-loss;
+                NativeWorld.Put(lot,"qty",q-loss);
                 int i=(dst<0 ? ~dst : dst)*G+g;
                 if (dst<0)
                 {
@@ -68,7 +68,7 @@ namespace Ledger.Simulation
             foreach (var r in trade["routes"])
             {
                 int weeks=(int?)r["seedWeeks"]??0;
-                r["arrived"]=weeks>0 ? (double)r["seed"] : 0;
+                NativeWorld.Put(r,"arrived",weeks>0 ? (double)r["seed"] : 0);
                 if (weeks>0) r["seedWeeks"]=weeks-1;
                 routes[(string)r["key"]]=r;
             }
@@ -79,7 +79,7 @@ namespace Ledger.Simulation
                 int g=(int)lot["good"], dst=(int)lot["dst"], n=(int)lot["nation"];
                 double q=(double)lot["qty"];
                 if (q>0 && lot["route"]?.Type==JTokenType.String && routes.TryGetValue((string)lot["route"],out var route))
-                    route["arrived"]=(double)route["arrived"]+q;
+                    NativeWorld.Put(route,"arrived",(double)route["arrived"]+q);
                 if (dst<0)
                 {
                     if (q>0) NativeTrade.SellTo(w,reasons,scratch,~dst,g,q,n);
@@ -193,12 +193,12 @@ namespace Ledger.Simulation
                         B(legs["closed"]),from,to,src,g,units[k].Land);
                     Quote(k);
                     double flow=D(r,"flow"), avg=(double?)r["avg"]??flow;
-                    r["avg"]=avg+.25*(((double?)r["shipped"]??flow)-avg);
+                    NativeWorld.Put(r,"avg",avg+.25*(((double?)r["shipped"]??flow)-avg));
                     r["shipped"]=0;
-                    r["firstOrder"]=0;
+                    NativeWorld.Put(r,"firstOrder",0);
                     basis[k]=(double?)r[dst<0 ? "avg52" : src<0 ? "arrived" : "avg"]??flow;
-                    r["conv"]=from==to ? 1+RouteCosts.MinimumMargin : Tariffs.FxRate(book.Par,from,to)*
-                        ((1+D(r,"tariff")-D(r,"impSub"))/(1-Tariffs.ExchangeFee)+RouteCosts.MinimumMargin-D(r,"subsidy")+D(r,"expTariff"));
+                    NativeWorld.Put(r,"conv",from==to ? 1+RouteCosts.MinimumMargin : Tariffs.FxRate(book.Par,from,to)*
+                        ((1+D(r,"tariff")-D(r,"impSub"))/(1-Tariffs.ExchangeFee)+RouteCosts.MinimumMargin-D(r,"subsidy")+D(r,"expTariff")));
                     int guarantee=Guarantee(r);
                     r["guaranteed"]=guarantee==from ? guarantee : -1;
                     if (!Kept(r)) continue;
