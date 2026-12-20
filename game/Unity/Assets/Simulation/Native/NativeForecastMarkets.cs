@@ -23,6 +23,8 @@ namespace Ledger.Simulation
 
         public void Read(NativeWorld w,int n,string panel,JObject view)
         {
+            // Navigate appends a selection separator even when no item is selected.
+            if (panel?.StartsWith("ui/",StringComparison.Ordinal)==true) panel=panel.Split('|')[0];
             if (!string.IsNullOrEmpty(panel) && panel is not ("markets" or "ui/olmarket" or "ui/olgoods")) return;
             var t=NativeData.Tables(w.Data);
             var s=w.State;

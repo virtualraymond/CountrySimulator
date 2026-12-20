@@ -17,6 +17,7 @@ const {interfaceView}=await load('interface');
 execFileSync('dotnet',['build',import.meta.dirname,'-c','Release'],{stdio:'inherit'});
 const dll=join(import.meta.dirname,'bin/Release/net8.0/StatusViewChecks.dll');
 for (const {id} of json('catalog.json')) {
+  if(process.argv.length>3 && !process.argv.slice(3).includes(id)) continue;
   const tables=json(id+'.runtime.json');
   for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
   const world=decodeValue(JSON.parse(gunzipSync(readFileSync(join(root,id+'.opening.gz')))).state);
@@ -49,7 +50,8 @@ for (const {id} of json('catalog.json')) {
   recordWork(sim);
   for (let n=0;n<results.length;n++) {
     const outliner=hudDetails(sim,n);
-    const expected={statusUI:statusUI(sim,n),watch:interfaceView(sim,n,'watch'),outliner};
+    const routes=Object.fromEntries(['watch','olmarket','olgoods'].map(route=>[route,interfaceView(sim,n,route+'|')]));
+    const expected={statusUI:statusUI(sim,n),watch:interfaceView(sim,n,'watch'),outliner,routes};
     assert.deepStrictEqual(results[n],JSON.parse(JSON.stringify(expected)));
   }
   console.log(id,changed?'changed':'opening',results.length,'native status, watch and project lists matched');

@@ -74,6 +74,7 @@ namespace Ledger.Player
             setup = selected;
             map = maps.Children<JObject>().ToList().FindIndex(m => (string)m["id"] == setup.Map);
             nation = save.Nation;
+            keyboardState=null;spaceHeld=false;
             seed = save.Random.Seed;
             network = (bool?)save.State["trade"]?["network"] == true;
             var diff = save.Inbox.OfType<JObject>().FirstOrDefault(cmd => (string)cmd["kind"] == "progress_setup");
@@ -505,7 +506,7 @@ namespace Ledger.Player
 
         // Keep the current report mounted while the next one is being read.
         // The transparent guard intercepts input without dimming the campaign.
-        async void ReadReport(string source,Action<JObject> show)
+        async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null)
         {
             if(busy || session==null)return;
             var active=session;
@@ -519,7 +520,11 @@ namespace Ledger.Player
             try
             {
                 guard.Focus();
-                var view=await Task.Run(()=>active.Inspect(source));
+                var view=await Task.Run(()=>{
+                    var report=active.Inspect(source);
+                    var selected=detail?.Invoke(report);
+                    return selected==null?report:active.Inspect(selected);
+                });
                 if(this==null || session!=active || version!=navigationVersion || guard.parent==null)return;
                 guard.RemoveFromHierarchy();
                 show(view);

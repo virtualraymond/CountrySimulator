@@ -27,6 +27,12 @@ foreach(string panel in new string[]{null,"ui/freight","ui/overseas"})
 {
     var view=new JObject();
     views.Read(w,0,panel,view);
+    if (panel!=null)
+    {
+        var navigated=new JObject();
+        views.Read(w,0,panel+"|",navigated);
+        if(!JToken.DeepEquals(view,navigated)) throw new Exception(panel+" differs between navigation and layout checks");
+    }
     result[panel??"none"]=view;
 }
 if(snapshot!=w.Capture().Serialize()) throw new Exception("Transport reader mutated the campaign");
