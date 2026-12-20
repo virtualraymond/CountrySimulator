@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Newtonsoft.Json;
+using Ledger.Simulation;
 
 namespace Ledger.Player
 {
@@ -39,7 +39,7 @@ namespace Ledger.Player
             {
                 // Stream directly from the closing ledger, before presentation consumes alerts.
                 using var writer=File.CreateText(Path.Combine(output,"LedgerEvents"+(++completed)+".json"));
-                using var json=new JsonTextWriter(writer);
+                using var json=new SaveWriter(writer);
                 json.WriteStartObject();
                 json.WritePropertyName("reasons");
                 reasons.WriteTo(json);
@@ -57,7 +57,13 @@ namespace Ledger.Player
                     for(int day=1;day<=7;day++)
                     {
                         Step(false);
-                        while(busy) await Task.Yield();
+                        double deadline=Time.realtimeSinceStartupAsDouble+1200;
+                        while(busy)
+                        {
+                            if(Time.realtimeSinceStartupAsDouble>deadline)
+                                throw new TimeoutException($"Earth stalled at week {week}, day {day}");
+                            await Task.Yield();
+                        }
                         Check(day==7?week:week-1,day%7);
                         if(day==6 && week==1) await Task.Run(()=>Capture("Daily"));
                         Debug.Log($"Earth overlay week {week} day {day} completed");
