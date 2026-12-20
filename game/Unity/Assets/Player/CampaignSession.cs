@@ -23,6 +23,8 @@ namespace Ledger.Player
         bool finishing;
         public string LastStage { get; private set; }
         double nextSequence;
+        readonly System.Collections.Generic.HashSet<string> commands;
+        readonly JArray pending = new JArray();
         string Sizes() => growth.AdvanceTo(Clock.Next.DayOfWeek);
         public readonly DailyClock Clock;
         public JObject View { get; private set; }
@@ -57,6 +59,8 @@ namespace Ledger.Player
                 worker.BeginErrorReadLine();
                 View = Send(new { action = "start", map, fresh, seed = save.Random.Seed, nation = save.Nation,
                     network = (bool?)save.State["trade"]?["network"] == true, inbox = save.Inbox, version = save.GameVersion });
+                commands = new System.Collections.Generic.HashSet<string>(View["commands"].Values<string>(),StringComparer.Ordinal);
+                View.Remove("commands");
                 growth = new InstitutionGrowth((JObject)View["institutions"]);
                 nextSequence = CommandInbox.NextSequence(save.Inbox);
                 cursor = new JObject { ["week"] = View["week"], ["dims"] = save.State["dims"] };
@@ -81,12 +85,21 @@ namespace Ledger.Player
         {
             if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
             long stamp = timing ? Stopwatch.GetTimestamp() : 0;
+            // Flush player orders on the next read or weekly opening, preserving
+            // arrival order without a synchronous process round trip per click.
+            if (pending.Count > 0)
+            {
+                var batch = JObject.FromObject(request);
+                batch["orders"] = pending;
+                request = batch;
+            }
             string msg = JsonConvert.SerializeObject(request, new JsonSerializerSettings { StringEscapeHandling = StringEscapeHandling.EscapeNonAscii });
             worker.StandardInput.WriteLine(msg);
             worker.StandardInput.Flush();
             string line = worker.StandardOutput.ReadLine();
             if (line == null) throw new IOException("The simulation process exited.");
             var response = JObject.Parse(line);
+            pending.Clear();
             if (response["error"] != null) throw new InvalidDataException((string)response["error"]);
             if (timing)
             {
@@ -101,7 +114,10 @@ namespace Ledger.Player
         public JObject Inspect(string panel) => Send(new { action = "inspect", day = Clock.Next.DayOfWeek, sizes = Sizes(), panel });
         public void Issue(JObject command)
         {
-            Send(new { action = "queue", day = Clock.Next.DayOfWeek, sizes = Sizes(), command, seq = nextSequence });
+            if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));
+            if (command?["kind"]?.Type != JTokenType.String || !commands.Contains((string)command["kind"]))
+                throw new InvalidDataException("Invalid command");
+            pending.Add(CommandInbox.Label(command,nextSequence,true));
             nextSequence++;
         }
         public SaveEnvelope Snapshot()

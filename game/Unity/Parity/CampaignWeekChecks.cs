@@ -16,11 +16,23 @@ internal static class CampaignWeekChecks
         if (start.TablesHash != setup.Tables.Hash || (int)start.State["week"] != 0)
             throw new InvalidDataException("Expected matching campaign opening");
         var slots = new SaveSlots(Path.Combine(root, "slots"));
+        string ordersFile = Path.Combine(root,"player-orders.json");
+        var orders = File.Exists(ordersFile) ? JObject.Parse(File.ReadAllText(ordersFile)) : null;
         var session = new CampaignSession(root, root, slots, setup, start, false);
         try
         {
             for (int day = 0; day < weeks * 7; day++)
             {
+                if (orders?[day.ToString()] is JArray commands)
+                {
+                    foreach (JObject cmd in commands)
+                    {
+                        session.Issue(cmd);
+                        if (cmd["seq"] != null || cmd["args"]?["receiptId"] != null)
+                            throw new InvalidDataException("The submitted command was mutated");
+                    }
+                    if (day > 0) session.Inspect("markets");
+                }
                 session.Advance(false);
                 if (session.Warning != null) throw new InvalidOperationException(session.Warning);
                 if (session.Clock.Next.Index != day + 1) throw new InvalidDataException("Campaign cursor mismatch");
@@ -28,6 +40,8 @@ internal static class CampaignWeekChecks
                 {
                     int week = day / 7 + 1;
                     File.WriteAllText(Path.Combine(root, $"campaign-native-{week}.json"), session.Snapshot().Serialize());
+                    if (orders != null)
+                        File.WriteAllText(Path.Combine(root,$"receipt-{week}.txt"),(string)session.View["result"]);
                     File.Move(Path.Combine(root,"campaign-events.json"), Path.Combine(root,$"events-{week}.json"));
                 }
                 // Restart after a different workday each week, including all six

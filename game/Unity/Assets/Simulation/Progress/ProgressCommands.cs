@@ -10,7 +10,11 @@ namespace Ledger.Simulation
         // The tick owns inbox order and the transient reason list. Alerts live in world state.
         public static bool Apply(SaveEnvelope save, GameTables tables, JObject cmd, JArray reasons = null)
         {
-            var state = save.State;
+            return Apply(save.State,tables,cmd,reasons);
+        }
+
+        internal static bool Apply(JObject state, GameTables tables, JObject cmd, JArray reasons)
+        {
             var args = cmd["args"] as JObject;
             string kind = (string)cmd["kind"];
             bool Reject(string code)
@@ -55,7 +59,7 @@ namespace Ledger.Simulation
             string set = token?.Type == JTokenType.String ? (string)token : null;
             if (set != "A" && set != "B") return Reject("bad_set");
             if (!(state["progress"] is JObject)) return Reject("no_archetype");
-            var paths = new NationalPaths(save, tables);
+            var paths = new NationalPaths(state, tables);
             if (paths.Archetype[n] < 0) return Reject("no_archetype");
             if (paths.Fork[n] >= 0) return Reject("chosen");
             if (paths.Date.Year < NationalPaths.From || paths.Date.Year > NationalPaths.To) return Reject("window");

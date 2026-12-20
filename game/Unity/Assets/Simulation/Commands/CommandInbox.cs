@@ -41,17 +41,25 @@ namespace Ledger.Simulation
 
         public bool Handles(string kind) => kind != null && handlers.ContainsKey(kind);
 
-        public void Enqueue(JObject command, bool receipt = false)
+        public static JObject Label(JObject command, double sequence, bool receipt)
         {
+            if (!(sequence >= 0 && sequence <= 9007199254740991d && sequence == Math.Truncate(sequence)))
+                throw new ArgumentOutOfRangeException(nameof(sequence));
             var cmd = (JObject)command.DeepClone();
             if (receipt)
             {
-                if (!Handles((string)cmd["kind"])) throw new ArgumentException("Invalid command");
                 if (cmd["args"] == null || cmd["args"].Type == JTokenType.Null) cmd["args"] = new JObject();
-                cmd["args"]["receiptId"] = "desktop-" + (long)next;
+                cmd["args"]["receiptId"] = "desktop-" + ((long)sequence).ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
-            cmd["seq"] = (long)next++;
-            save.Inbox.Add(cmd);
+            cmd["seq"] = (long)sequence;
+            return cmd;
+        }
+
+        public void Enqueue(JObject command, bool receipt = false)
+        {
+            if (receipt && !Handles((string)command["kind"])) throw new ArgumentException("Invalid command");
+            save.Inbox.Add(Label(command,next,receipt));
+            next++;
         }
 
         // ctx.issue is also used by handlers during Drain. It never consumes a

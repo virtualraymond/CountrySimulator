@@ -83,7 +83,9 @@ export function applyPlan(ctx,runs) {
   if (p!==buf.length) throw Error('Production plan size mismatch');
 }
 
-export function prepare(sim,handlers,ledger) {
+import {dispatchOpening} from './views/opening-orders.mjs';
+
+export function* prepare(sim,handlers,ledger,receipt) {
   const {world,tables,rng}=sim;
   if (world.dayOfWeek!==6 || world.institutionDays!==6) throw Error('Unfinished interim days');
   if (world.politics?.historyStart == null) recordMood(world,world.week);
@@ -96,11 +98,7 @@ export function prepare(sim,handlers,ledger) {
   const commands=sim.inbox.splice(0,sim.openingCount??sim.inbox.length);
   const late=sim.inbox.splice(0);
   delete sim.openingCount;
-  for (const cmd of commands) {
-    const handle=handlers[cmd.kind];
-    if (handle) handle(ctx,cmd);
-    else ctx.alert({kind:'command-unknown',command:cmd.kind});
-  }
+  for (const cmd of commands) yield* dispatchOpening(ctx,cmd,receipt);
   for (const arr of Object.values(world.flows)) if (ArrayBuffer.isView(arr)) arr.fill(0);
   ledger.begin(world,tables);
 

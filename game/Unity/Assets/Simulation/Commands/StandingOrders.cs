@@ -48,7 +48,11 @@ namespace Ledger.Simulation
 
         public static void Apply(SaveEnvelope save, GameTables tables, JObject cmd)
         {
-            var world = save.State;
+            Apply(save.State,tables,cmd);
+        }
+
+        internal static void Apply(JObject world, GameTables tables, JObject cmd)
+        {
             var nations = world["nations"];
             var args = cmd["args"] as JObject;
             string kind = (string)cmd["kind"];
