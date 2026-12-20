@@ -57,6 +57,10 @@ namespace Ledger.RealEarth.Editor
 
         public static void Run()
         {
+            var face=Resources.Load<Font>("PlayfairDisplay-Regular");
+            if(!face || !face.dynamic || !face.HasCharacter('Q') || !face.HasCharacter('ā'))
+                throw new InvalidDataException("Missing Playfair Display or required atlas glyphs");
+            Debug.Log("Real Earth country font "+face.name);
             string folder=Environment.GetEnvironmentVariable("LEDGER_MAP");
             var states=JObject.Parse(File.ReadAllText(Path.Combine(folder,"states.json")));
             var countries=JObject.Parse(File.ReadAllText(Path.Combine(folder,"nations.json")))["rows"];

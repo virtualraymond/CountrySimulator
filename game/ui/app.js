@@ -375,7 +375,7 @@ async function boot() {
   sim.on('settling', (m) => {
     if (m.week !== store.week || !stages[m.stage]) return;
     const label = stages[m.stage];
-    $('#daytext').textContent = (m.monthEnd ? 'Month' : 'Week') + ' · ' + label;
+    // The clock always shows calendar time. Only the hover text reports work in progress.
     $('.clock-day').title = 'Day 7 · Settling ' + label + '. New orders apply next week.';
   });
   sim.on('day', (m) => {
