@@ -9,6 +9,18 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { labourParams, V3_PKG, BASKET_WL } from '../../core/labour/params.js';
 
+import { readFileSync } from 'node:fs';
+import { techUnlocks } from '../../ui/kit/techunlocks.js';
+
+function unlocks(tables) {
+  if (!tables.techs) {
+    const techs = JSON.parse(readFileSync(new URL('../../data/tables/techs.json', import.meta.url), 'utf8'));
+    techs.index = new Map(techs.rows.map((row, i) => [row.id, i]));
+    tables = { ...tables, techs };
+  }
+  return Object.fromEntries(tables.techs.rows.map(row => [row.id, techUnlocks(tables, row.id).items]));
+}
+
 // Build-time constants only. The player never evaluates scripts.
 export function nativeParameters(tables) {
   return {
@@ -21,6 +33,7 @@ export function nativeParameters(tables) {
       temper: TEMPER, diff: DIFF, weights: BUILD_WEIGHT, lean: LAW_LEAN
     },
     pathGoals: GOALS, politicsConstants, lawInfo: lawInfo(tables), classMap: classMap(tables),
+    techUnlocks: unlocks(tables),
   };
 }
 

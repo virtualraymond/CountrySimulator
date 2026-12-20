@@ -37,6 +37,14 @@ try {
     writeFileSync(file('commands'),JSON.stringify(commands));
     execFileSync('dotnet',[dll,dir,id,file('in'),file('commands'),file('out')]);
     const expected=[save.inbox,[...save.inbox,...commands]].map(inbox=>research({tables,world,inbox},0));
+    if (world.research) {
+      let learned=0;
+      for(let i=0;i<tables.techs.rows.length&&learned<8;i++) if(!world.nations.tech[i]) {
+        world.nations.tech[i]=1; learned++;
+      }
+      expected.push(research({tables,world,inbox:[...save.inbox,...commands]},0));
+      assert.equal(expected.at(-1).recent.length,6);
+    }
     assert.deepEqual(JSON.parse(readFileSync(file('out'))),expected);
     console.log(id,expected[0]?.techs.length??0,'techs before and after submitted edits');
   }

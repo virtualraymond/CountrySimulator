@@ -4,7 +4,7 @@ using Ledger.Simulation;
 using Newtonsoft.Json.Linq;
 
 var w = new NativeWorld(new SaveEnvelope(File.ReadAllText(args[2])),NativeData.Load(args[0],args[1]));
-var reader = new ResearchViews();
+var reader = new ResearchViews(args[0]);
 var results = new JArray();
 void Inspect()
 {
@@ -20,4 +20,12 @@ void Inspect()
 Inspect();
 foreach (var cmd in JArray.Parse(File.ReadAllText(args[3]))) w.Inbox.Add(cmd);
 Inspect();
+if (w.State["research"] is JObject)
+{
+    var known=w.Column<byte>(w.State["nations"]["tech"]);
+    int learned=0;
+    for (int i=0; i<NativeData.Tables(w.Data)["techs"].Count && learned<8; i++)
+        if (known[i]==0) { known[i]=1; learned++; }
+    Inspect();
+}
 File.WriteAllText(args[4],results.ToString(Newtonsoft.Json.Formatting.None));
