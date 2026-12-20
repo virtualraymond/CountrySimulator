@@ -55,7 +55,7 @@ namespace Ledger.RealEarth
                     {
                         double t=(double)j/steps,u=x+dx*t,v=y+dy*t;
                         double h=elevation(camera.X+u,camera.South+v);
-                        var pos=new Vector3((float)(u*k),(float)(h*k+1.4),(float)(-v*k));
+                        var pos=new Vector3((float)(u*k),(float)(h*k+1.4),(float)(-camera.VerticalOffset(camera.South+v)*k));
                         int a=vertices.Count;
                         vertices.Add(pos-normal);vertices.Add(pos+normal);
                         bands.Add(new Vector2(-1,1));bands.Add(new Vector2(1,1));

@@ -5,6 +5,8 @@ namespace Ledger.RealEarth
     // Bound explicitly by the Real Earth screen. Never change another map's camera.
     public sealed class EarthView : MonoBehaviour
     {
+        // Keep terrain and the active street inside the normal real-time shadow distance.
+        public const float UnitsPerPixel=.01f;
         Camera map;
         public EarthCamera State { get; private set; }
 
@@ -18,9 +20,9 @@ namespace Ledger.RealEarth
         public Vector3 Local(double east, double south, double elevation)
         {
             // Unity's forward axis points north when the camera looks down.
-            double k = State.Scale;
+            double k = State.Scale * UnitsPerPixel;
             return new Vector3((float)(EarthCamera.Wrap(east - State.X) * k),
-                (float)(elevation * k), (float)((State.South - south) * k));
+                (float)(elevation * k), (float)(-State.VerticalOffset(south) * k));
         }
 
         // Call after handling UI Toolkit pointer events and before placing the scene.
@@ -29,7 +31,7 @@ namespace Ledger.RealEarth
             map.orthographic = false;
             map.fieldOfView = (float)EarthCamera.FieldOfView;
             map.aspect = (float)(State.Width / State.Height);
-            float distance = (float)(State.Distance * State.Scale);
+            float distance = (float)(State.Distance * State.Scale * UnitsPerPixel);
             map.nearClipPlane = distance * .01f;
             map.farClipPlane = distance * 4;
             var rotation = Quaternion.Euler(90 - (float)State.Pitch, 0, 0);

@@ -8,9 +8,28 @@ namespace Ledger.RealEarth
     public sealed class EarthCamera
     {
         public const double FieldOfView = 32;
-        // Midpoint of the northernmost and southernmost vertices in the 1836 rings.
-        public const double AtlasSouth = (-83.6341 + 58.4524) / 2;
-        public double PaperCenter => AtlasSouth * (1 - Ease(Limit((Zoom - 1) / .6, 0, 1)));
+        // Equal cylindrical coordinates compress the north relative to its width.
+        // A bounded meridional scale keeps both poles finite. Blend back to the
+        // original settlement grid before streets are visible.
+        const double AtlasWeight = .32, K = PI/80;
+        static double Meridian(double y,double weight) => y + weight*(y-Sin(K*y)/K);
+        static double Inverse(double value,double weight)
+        {
+            if (weight==0) return value;
+            double y=value/(1+weight);
+            for(int i=0;i<5;i++)
+                y -= (Meridian(y,weight)-value)/(1+weight*(1-Cos(K*y)));
+            return y;
+        }
+        static double Middle => (Meridian(-83.6341,AtlasWeight)+Meridian(58.4524,AtlasWeight))*.5;
+        public static double AtlasSouth => Inverse(Middle,AtlasWeight);
+        double weight;
+        public double Ordinate(double y) => Meridian(y,weight);
+        public double LatitudeAt(double ordinate) => Inverse(ordinate,weight);
+        public double VerticalOffset(double y) => Ordinate(y)-Ordinate(South);
+        double Surround => 1 - Ease(Limit((Zoom - 1)/.6,0,1));
+        public double PaperCenter => Middle*Surround;
+        public double PaperRadius => 98*Surround + Ordinate(85)*(1-Surround);
         static readonly double[] Angles = { 0, 0, 0, 2, 5, 9, 15, 23, 32, 39, 45 };
         public readonly struct Point
         {
@@ -23,7 +42,7 @@ namespace Ledger.RealEarth
         public double Width { get; private set; }
         public double Height { get; private set; }
         public double Zoom => Pow(2, octave);
-        public double Scale => Min(Width / 366, Height / 183) * Zoom;
+        public double Scale => Min(Width / 366, Height / 203) * Zoom;
         public double Pitch { get; private set; }
         public double Distance => focal / Scale;
         public bool ReducedMotion { get; set; }
@@ -57,6 +76,7 @@ namespace Ledger.RealEarth
 
         void UpdatePitch()
         {
+            weight = AtlasWeight * (1 - Ease(Limit((octave - 3)/3, 0, 1)));
             int i = Min((int)octave, Angles.Length - 2);
             Pitch = Angles[i] + (Angles[i + 1] - Angles[i]) * Ease(Min(1, octave - i));
             sin = Sin(Pitch * PI / 180);
@@ -70,14 +90,18 @@ namespace Ledger.RealEarth
             double north = v * Distance / (cos - v * sin);
             double south = v * Distance / (cos + v * sin);
             // At world fit both edges show the deliberate atlas surround.
-            double margin = Max(12 * (1 - Ease(Limit((Zoom - 1) * 4, 0, 1))),
-                Max(0, Max(north - 85 - PaperCenter, south - 85 + PaperCenter)));
-            South = Limit(South, -85 + north - margin, 85 - south + margin);
+            double lo=PaperCenter-PaperRadius+north, hi=PaperCenter+PaperRadius-south;
+            // Keep the initial desk margin available while zooming. Clamping
+            // to the middle of an oversized viewport would move the anchor.
+            double margin=Max(0, Height/(2*Scale)-98/Zoom);
+            double pos=Ordinate(South);
+            if(pos<lo-margin || pos>hi+margin)
+                South=LatitudeAt(Limit(pos,lo-margin,hi+margin));
         }
 
         public Point Project(Point p)
         {
-            double h = elevation(p.X, p.Y), z = p.Y - South;
+            double h = elevation(p.X, p.Y), z = VerticalOffset(p.Y);
             double k = focal / (Distance - z * sin - h * cos);
             return new Point(Width / 2 + Wrap(p.X - X) * k, Height / 2 + (z * cos - h * sin) * k);
         }
@@ -94,11 +118,11 @@ namespace Ledger.RealEarth
             var d = Offset(screen, 0);
             for (int i = 0; i < 8; i++)
             {
-                var next = Offset(screen, elevation(Wrap(X + d.X), South + d.Y));
+                var next = Offset(screen, elevation(Wrap(X + d.X), LatitudeAt(Ordinate(South) + d.Y)));
                 if ((Abs(next.X - d.X) + Abs(next.Y - d.Y)) * Scale < .001) break;
                 d = next;
             }
-            return new Point(Wrap(X + d.X), South + d.Y);
+            return new Point(Wrap(X + d.X), LatitudeAt(Ordinate(South) + d.Y));
         }
 
         void SetAnchor(Point p) { pixel = p; anchor = Ground(p); }
@@ -107,7 +131,7 @@ namespace Ledger.RealEarth
         {
             var d = Offset(pixel, elevation(anchor.X, anchor.Y));
             X = anchor.X - d.X;
-            South = anchor.Y - d.Y;
+            South = LatitudeAt(Ordinate(anchor.Y) - d.Y);
             Constrain();
         }
 
