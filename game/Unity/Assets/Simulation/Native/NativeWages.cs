@@ -202,10 +202,11 @@ namespace Ledger.Simulation
             var emp = Employment(w, scratch, wage.Length, wage.Length / n);
             var month = w.Column<double>(l["wageMonth"]);
             var noted = w.Column<double>(l["noted"]);
+            var supply = new NativeLabour.WorkerSupply(w);
             for (int s = 0; s < wage.Length / n; s++)
             {
                 int g = s * n + sv;
-                double old = wage[g], need = plan?.ServantNeed?[s]??Scalar.Real(emp["svNeed"][s]), workers = NativeLabour.Workers(w, s, sv);
+                double old = wage[g], need = plan?.ServantNeed?[s]??Scalar.Real(emp["svNeed"][s]), workers = supply.At(s,sv);
                 double target = LabourWages.TargetWage(old, need, workers);
                 double value = target > old ? old + .25 * (target - old) : target;
                 if (cap >= 0 && wage[s * n + cap] > 0) value = Math.Min(value, Math.Max(1.5 * wage[s * n + cap], old));

@@ -555,16 +555,21 @@ namespace Ledger.Simulation
             }
             int sv=Scalar.Integer(lp["sv"]);
             var from=Stock(l["from"]);Array.Clear(from,0,from.Length);
+            var labourSupply=new NativeLabour.WorkerSupply(w);
+            var hiredTotals=Stock(l["hired"]);var employedTotals=Stock(h["employed"]);
+            var supplies=Stock(l["supply"]);var unemployed=Stock(h["jobless"]);var onPlots=Stock(h["onPlotS"]);
+            var demand=new double[P];var free=new double[P];var shortfall=new double[P];
             for(int s=0;s<S;s++)
             {
                 int start=s*P,offset=start*P;
-                var demand=new double[P];var free=new double[P];var shortfall=new double[P];
+                Array.Clear(demand,0,P);Array.Clear(free,0,P);Array.Clear(shortfall,0,P);
                 foreach(var x in byState[s])demand[x.p]+=Employment.At(x.b["emp"],x.slot);
                 if(ha>=0)demand[ha]+=plan?.CrewGot?[s]??D(emp["crewGot"][s]);
                 if(sv>=0)demand[sv]+=plan?.ServantGot?[s]??D(emp["svGot"][s]);
                 for(int p=0;p<P;p++)
                 {
-                    double workers=wp[p]!=0||p==co?NativeLabour.Workers(w,s,p):0;
+                    double workers=wp[p]!=0||p==co?labourSupply.At(s,p):0;
+                    if(wp[p]!=0)supplies[start+p]=workers;
                     if(wp[p]!=0&&plots[start+p]>workers)plots[start+p]=workers;
                     double available=Math.Max(0,workers-(wp[p]!=0?plots[start+p]:0));
                     double own=Math.Min(available,demand[p]);from[offset+p*P+p]=own;
@@ -604,14 +609,13 @@ namespace Ledger.Simulation
                     double hired=0,employed=0;
                     for(int q=0;q<P;q++){hired+=from[offset+p*P+q];employed+=from[offset+q*P+p];}
                     int g=start+p;
-                    Stock(l["hired"])[g]=hired;Stock(h["employed"])[g]=employed;onPlot+=plots[g];
+                    hiredTotals[g]=hired;employedTotals[g]=employed;onPlot+=plots[g];
                     if(wp[p]!=0)
                     {
-                        double supply=NativeLabour.Workers(w,s,p);
-                        Stock(l["supply"])[g]=supply;jobless+=Math.Max(0,supply-employed-plots[g]);
+                        jobless+=Math.Max(0,supplies[g]-employed-plots[g]);
                     }
                 }
-                Stock(h["jobless"])[s]=jobless;Stock(h["onPlotS"])[s]=onPlot;
+                unemployed[s]=jobless;onPlots[s]=onPlot;
             }
         }
     }

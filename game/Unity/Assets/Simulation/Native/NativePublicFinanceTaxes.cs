@@ -17,6 +17,7 @@ namespace Ledger.Simulation
             readonly bool full;
             readonly JArray buildings;
             readonly NativeWorld.NumericColumn owners;
+            NativeLabour.WorkerSupply? workersByState;
             public Week(NativeWorld world, JArray log, JObject work)
             {
                 w=world; reasons=log; scratch=work;
@@ -50,7 +51,8 @@ namespace Ledger.Simulation
             double Free(int s)
             {
                 if(!full || co<0) return 0;
-                double workers=NativeLabour.Workers(w,s,co);
+                workersByState??=new NativeLabour.WorkerSupply(w);
+                double workers=workersByState.Value.At(s,co);
                 return Math.Max(0,workers-V(labour,"coOwnS",s)-V(labour,"crewPeas",s));
             }
             TaxCollection.Result TaxInputs()

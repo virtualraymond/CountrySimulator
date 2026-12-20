@@ -95,18 +95,39 @@ namespace Ledger.Simulation
                 rows.Add(new JObject { ["p"]=x.Profession, ["lad"]=x.Ladder, ["perCap"]=x.PerCap });
             return rows;
         }
-        public static double Workers(NativeWorld w,int s,int p)
+        // Bind for one pass only. Migration may replace the population
+        // columns, so later passes construct their own view of the world.
+        internal readonly struct WorkerSupply
         {
-            var lp=Parameters(w);var h=w.State["households"];var pop=w.State["pop"] as JObject;
-            var weights=Weights(lp);
-            int g=s*Scalar.Integer(lp["nP"])+p,i=g*3;
-            if(Flag(pop?["on"]) && pop["n"] is JObject n && w.Column(n).Length==w.Column(h["heads"]).Length*3)
-                return At(w,n,i+1)*weights.Weight[p];
-            double heads=At(w,h["heads"],g);
-            var a=h["startAges"];
-            if(At(w,a,i)+At(w,a,i+1)+At(w,a,i+2)>0) return heads*At(w,a,i+1)*weights.Weight[p];
-            return heads*weights.Participation[p]/weights.HouseholdSize;
+            readonly Workforce weights;
+            readonly NativeWorld.NumericColumn heads,ages;
+            readonly int professions;
+            readonly bool live;
+
+            internal WorkerSupply(NativeWorld w)
+            {
+                var lp=Parameters(w);
+                var h=w.State["households"];
+                var pop=w.State["pop"] as JObject;
+                weights=Weights(lp);
+                professions=Scalar.Integer(lp["nP"]);
+                heads=new NativeWorld.NumericColumn(w,h["heads"]);
+                live=Flag(pop?["on"]) && pop["n"] is JObject n &&
+                    w.Column(n).Length==w.Column(h["heads"]).Length*3;
+                ages=new NativeWorld.NumericColumn(w,live ? pop["n"] : h["startAges"]);
+            }
+            internal double At(int s,int p)
+            {
+                int g=s*professions+p,i=g*3;
+                if(live)return ages.At(i+1)*weights.Weight[p];
+                double count=heads.At(g);
+                double adults=ages.At(i+1);
+                if(ages.At(i)+adults+ages.At(i+2)>0)return count*adults*weights.Weight[p];
+                return count*weights.Participation[p]/weights.HouseholdSize;
+            }
         }
+
+        public static double Workers(NativeWorld w,int s,int p)=>new WorkerSupply(w).At(s,p);
         static int Reform(NativeWorld w,int n)
         {
             var col=w.State["nations"]["landReform"];

@@ -38,6 +38,11 @@ namespace Ledger.Simulation
             readonly ForecastBook book;
             readonly JObject lp;
             readonly NativeLabour.Workforce weights;
+            readonly NativeLabour.WorkerSupply supply;
+            readonly NativeWorld.NumericColumn seen;
+            readonly double[] produced,revenue;
+            readonly double[] employedNow,onPlots,qualifications;
+            readonly bool[] worker;
             readonly bool labour, test, bullion;
             readonly double[] live, reserved, peasants, employed, full, spare, price;
             readonly bool[] hired;
@@ -59,6 +64,10 @@ namespace Ledger.Simulation
                 this.w=w; this.host=host; this.recipes=recipes; this.book=book;
                 tables=NativeData.Tables(w.Data);
                 var x=w.State;
+                var history=x["invest"] as JObject;
+                seen=new NativeWorld.NumericColumn(w,history?["stSeen"]);
+                produced=Col(w,history?["stMade"]);
+                revenue=Col(w,history?["stRev"]);
                 lp=NativeLabour.Parameters(w);
                 weights=NativeLabour.Weights(lp);
                 ns=Scalar.Integer(x["dims"]["nStates"]); ng=Scalar.Integer(x["dims"]["nGoods"]); nt=tables["buildings"].Count;
@@ -66,6 +75,18 @@ namespace Ledger.Simulation
                 test=Yes(lp["test"]);
                 labour=x["labour"] is JObject && (x["households"] as JObject)?["employed"] is JObject;
                 this.cells=cells??new HostCells(w,host,ns,nt);
+                if(labour)
+                {
+                    supply=new NativeLabour.WorkerSupply(w);
+                    employedNow=Col(w,x["households"]["employed"]);
+                    onPlots=Col(w,x["households"]["onPlot"]);
+                    qualifications=Col(w,(x["pop"] as JObject)?["qualifications"]);
+                    if(!test)
+                    {
+                        worker=new bool[np];
+                        for(int p=0;p<np;p++)worker[p]=Scalar.Integer(lp["WP"][p])!=0;
+                    }
+                }
                 gold=tables["goods"].IndexOf("gold"); silver=tables["goods"].IndexOf("silver");
                 var buildingIndex=x.Annotation<BuildingIndex>();
                 scan=prices ?? (buildingIndex?.Planning==true ? buildingIndex.Prices : null);
@@ -120,23 +141,22 @@ namespace Ledger.Simulation
                 int key=cells.Row[s]*np+p;
                 if(joblessKnown[key]) return jobless[key];
                 int i=s*np+p;
-                var h=w.State["households"];
                 joblessKnown[key]=true;
-                return jobless[key]=Math.Max(0,NativeLabour.Workers(w,s,p)-Col(w,h["employed"])[i]-(Col(w,h["onPlot"])?[i]??0));
+                return jobless[key]=Math.Max(0,supply.At(s,p)-employedNow[i]-(onPlots?[i]??0));
             }
-            bool Worker(int p) => Scalar.Integer(lp["WP"][p])!=0;
+            bool Worker(int p) => worker==null ? Scalar.Integer(lp["WP"][p])!=0 : worker[p];
             double Qualified(int s,int q,int p)
             {
                 if(q==p || !Worker(p) || p==sv) return 0;
                 if(p==ha) return double.PositiveInfinity;
-                var stock=Col(w,(w.State["pop"] as JObject)?["qualifications"]);
+                var stock=qualifications;
                 return stock==null ? 0 : stock[(s*np+q)*np+p]*weights.Weight[p];
             }
             double Local(int s,int p)
             {
                 int key=cells.Row[s]*np+p;
                 if(localKnown[key]) return local[key];
-                double free=Jobless(s,p)+(Col(w,w.State["households"]["onPlot"])?[s*np+p]??0);
+                double free=Jobless(s,p)+(onPlots?[s*np+p]??0);
                 if(!test) for(int q=0;q<np;q++) if(Worker(q) && q!=p)
                     free+=Math.Min(Qualified(s,q,p),Jobless(s,q)*weights.Weight[p]/weights.Weight[q]);
                 foreach(int q in (JArray)lp["donors"][p]) free+=Jobless(s,q);
@@ -179,7 +199,7 @@ namespace Ledger.Simulation
                 foreach(int s in cells.States)
                 {
                     if(!(plotWage?[s]>0)) continue;
-                    double left=Math.Max(0,NativeLabour.Workers(w,s,co)-(Col(w,lab["coOwnS"])?[s]??0)-(Col(w,lab["crewPeas"])?[s]??0));
+                    double left=Math.Max(0,supply.At(s,co)-(Col(w,lab["coOwnS"])?[s]??0)-(Col(w,lab["crewPeas"])?[s]??0));
                     for(int p=0;p<np && left>0;p++)
                     {
                         double jobs=reserved[cells.Row[s]*np+p];
@@ -209,9 +229,9 @@ namespace Ledger.Simulation
             }
             public double? SellThrough(int t)
             {
-                int i=host*nt+t; var inv=w.State["invest"];
-                if(At(w,inv["stSeen"],i)==0 || !(Col(w,inv["stMade"])[i]>0)) return null;
-                return Math.Min(1,Math.Max(0,Col(w,inv["stRev"])[i]/Col(w,inv["stMade"])[i]));
+                int i=host*nt+t;
+                if(seen.At(i)==0 || !(produced[i]>0)) return null;
+                return Math.Min(1,Math.Max(0,revenue[i]/produced[i]));
             }
 
             void Demand()
