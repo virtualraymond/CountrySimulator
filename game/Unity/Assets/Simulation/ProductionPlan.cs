@@ -137,7 +137,7 @@ namespace Ledger.Simulation
             {
                 var building = (JObject)buildings[b];
                 double run = PlannedRun(building, state["fiscal"] is JObject);
-                building["run"] = run;
+                NativeWorld.Put(building, "run", run);
                 if ((bool?)building["plot"] == true || (bool?)building["mothballed"] == true || (bool?)building["closed"] == true)
                     continue;
                 double noted = (double?)building["runNoted"] ?? 1;
@@ -154,7 +154,7 @@ namespace Ledger.Simulation
                 });
                 if (good != null) reason["target"] = JObject.FromObject(new { type = "good", id = good });
                 reasons.Add(reason);
-                building["runNoted"] = run;
+                NativeWorld.Put(building, "runNoted", run);
             }
         }
     }

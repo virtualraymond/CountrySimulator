@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIFFS } from '../../ui/screens/setup.js';
 import { FORK_NAMES, START } from '../../ui/screens/paths.js';
+import { saveContent } from './save-content.mjs';
 import { writeNativeData } from './native-data.mjs';
 import { MAPS } from '../../ui/session.js';
 import { loadSource, loadTables } from '../../data/load.js';
@@ -70,7 +71,7 @@ for (const {id, name, tables, map} of MAPS) {
   };
   await writeFile(join(target, id + '.opening.gz'), gzipSync(JSON.stringify(opening), {level: 1}));
   await writeFile(join(target, id + '.draws.json'), JSON.stringify(draws));
-  catalog.push({id, name, hash: loaded.hash,saveShape:arrayShape(createWorld(loaded.tables))});
+  catalog.push({id, name, hash: loaded.hash,saveShape:arrayShape(createWorld(loaded.tables)),saveRules:await saveContent(target,id,loaded.tables,opening)});
   console.log(id, loaded.hash, loaded.tables.nations.rows.length, loaded.tables.states.rows.length);
 }
 for (let i = 1; i <= 9; i++) {
