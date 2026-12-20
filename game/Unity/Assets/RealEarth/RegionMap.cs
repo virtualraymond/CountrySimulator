@@ -11,7 +11,7 @@ namespace Ledger.RealEarth
     internal static class RegionMap
     {
         const int Width=8192, Height=3868;
-        public static Texture2D Index(EarthGeography geo,JArray water)
+        public static Texture2D Index(EarthGeography geo,JArray water,out List<EarthTypePaths.Path> paths)
         {
             var pixels=new ushort[Height*Width];
             var hits=new List<double>[Height];
@@ -59,6 +59,7 @@ namespace Ledger.RealEarth
                 }
             }
             Flush(current);
+            paths=EarthTypePaths.Build(pixels,geo);
             var texture=new Texture2D(Width,Height,TextureFormat.R16,false,true);
             texture.filterMode=FilterMode.Point;
             texture.wrapModeV=TextureWrapMode.Clamp;

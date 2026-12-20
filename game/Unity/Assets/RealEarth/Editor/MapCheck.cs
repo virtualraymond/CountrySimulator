@@ -23,7 +23,7 @@ namespace Ledger.RealEarth.Editor
             if(wheel)
             {
                 earth.Select(earth.Geography.Towns.IndexOf("Indianapolis"));
-                c.Focus(new Point(-87,-41),Math.Pow(2,2.5),0);
+                c.Focus(new Point(-86.8,-40.7),32,0);
             }
             c.ReducedMotion=false;
             try
@@ -45,6 +45,7 @@ namespace Ledger.RealEarth.Editor
                     }
                     c.Advance(1.0/60);
                     earth.Draw();
+                    earth.Refresh(1.0/60);
                     cam.Render();
                     RenderTexture.active=rt;
                     frame.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0,false);
@@ -58,7 +59,8 @@ namespace Ledger.RealEarth.Editor
         {
             string folder=Environment.GetEnvironmentVariable("LEDGER_MAP");
             var states=JObject.Parse(File.ReadAllText(Path.Combine(folder,"states.json")));
-            var geo=new EarthGeography(states["rows"].Children<JObject>());
+            var countries=JObject.Parse(File.ReadAllText(Path.Combine(folder,"nations.json")))["rows"];
+            var geo=new EarthGeography(states["rows"].Children<JObject>(),countries.Children<JObject>());
             for(int i=0;i<geo.Ids.Count;i++)
             {
                 var p=geo.Centers[i];
@@ -72,13 +74,16 @@ namespace Ledger.RealEarth.Editor
             var previous=RenderTexture.active;
             try
             {
-                var nations=JObject.Parse(File.ReadAllText(Path.Combine(folder,"nations.json")))["rows"].Select(n=>(string)n["id"]).ToArray();
+                var nations=countries.Select(n=>(string)n["id"]).ToArray();
                 var cam=owner.AddComponent<Camera>();
                 cam.clearFlags=CameraClearFlags.SolidColor;
                 cam.backgroundColor=Color.magenta;
                 cam.targetTexture=rt;
                 var view=owner.AddComponent<EarthView>();
-                using var earth=new EarthTerrain(view,cam,geo,nations,folder,rt.width,rt.height);
+                var detail=Environment.GetEnvironmentVariable("LEDGER_DETAIL");
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                using var earth=new EarthTerrain(view,cam,geo,nations,folder,rt.width,rt.height,detail);
+                Debug.Log("Real Earth initialisation ms "+watch.ElapsedMilliseconds);
                 var destination=Environment.GetEnvironmentVariable("LEDGER_OUTPUT");
                 var focus=geo.Centers[geo.Towns.IndexOf("Indianapolis")];
                 void Shot(string name)
@@ -98,7 +103,8 @@ namespace Ledger.RealEarth.Editor
                     var uncovered=pixels.Count(c=>c.r>245 && c.b>245 && c.g<10);
                     UnityEngine.Object.DestroyImmediate(image);
                     if(uncovered!=0)throw new InvalidDataException(name+" uncovered pixels "+uncovered);
-                    Debug.Log("Real Earth rendered "+name);
+                    if(name=="unity-world" && earth.LabelCount<5)throw new InvalidDataException("Missing national names");
+                    Debug.Log("Real Earth rendered "+name+" labels "+earth.LabelCount);
                 }
                 Shot("unity-world");
                 earth.Camera.Focus(focus,4,0);
@@ -107,10 +113,37 @@ namespace Ledger.RealEarth.Editor
                 Shot("unity-russia");
                 earth.Camera.Focus(focus,32,0);
                 Shot("unity-regional");
+                earth.Select(geo.Towns.IndexOf("Indianapolis"));
+                earth.Camera.Focus(new Point(-92,-44),14,0);
+                Shot("unity-midwest");
+                earth.Camera.Focus(new Point(-86.8,-40.7),35,0);
+                Shot("unity-physical");
+                earth.Select(-1);
                 earth.Camera.Focus(new Point(-86,-43.7),14,0);
                 Shot("unity-lakes");
                 earth.Camera.Focus(new Point(-87.1,-41.7),70,0);
                 Shot("unity-shore");
+                if(!string.IsNullOrEmpty(detail))
+                {
+                    earth.Camera.Focus(focus,165,0);
+                    Shot("unity-base");
+                    watch.Restart();
+                    while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
+                    {
+                        earth.Refresh(1);
+                        System.Threading.Thread.Sleep(2);
+                    }
+                    earth.Refresh(1);
+                    Shot("unity-elevation");
+                    Debug.Log($"Real Earth detail {earth.DetailTiles} tiles, {earth.FailedRows} failed rows, {watch.ElapsedMilliseconds} ms including readback");
+                    if(!Directory.Exists(detail) && (earth.DetailTiles!=0 || earth.FailedRows!=0))
+                        throw new InvalidDataException("Missing elevation did not fall back");
+                    if(Environment.GetEnvironmentVariable("LEDGER_BAD_ROW")=="1" && earth.FailedRows!=1)
+                        throw new InvalidDataException("Damaged row fallback");
+                    if(earth.DetailPending || (Environment.GetEnvironmentVariable("LEDGER_REQUIRE_DETAIL")=="1" &&
+                        (earth.DetailTiles==0 || earth.FailedRows>0)))
+                        throw new InvalidDataException("Elevation package failed to settle");
+                }
                 earth.Camera.Focus(new Point(8.4,-46.2),44,0);
                 Shot("unity-alps");
                 earth.Camera.Focus(new Point(179.9,-52),12,0);

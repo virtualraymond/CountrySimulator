@@ -12,58 +12,42 @@ namespace Ledger.RealEarth
         internal readonly int Width,Height;
         readonly byte[] cells;
 
-        public EarthHeight(string folder)
+        internal readonly string Fallback;
+
+        public EarthHeight(string folder,bool highResolution)
         {
-            bool detail=SystemInfo.maxTextureSize>=16384 && Directory.Exists(Path.Combine(folder,"heights"));
-            if(detail)
+            if(highResolution && Directory.Exists(Path.Combine(folder,"heights")))
             {
                 try
                 {
-                    cells=Decode(folder,true);
+                    cells=Decode(folder);
                     Width=16384;
                     Height=7736;
                     return;
                 }
-                catch(Exception error) when(error is IOException || error is InvalidDataException ||
-                      error is UnauthorizedAccessException || error is UnityException)
+                catch(AggregateException error)
                 {
-                    Debug.LogWarning("Using compact Earth relief. "+error.Message);
+                    Fallback=error.GetBaseException().Message;
                 }
             }
             Width=4096;
             Height=1934;
-            cells=Decode(folder,false);
+            cells=EarthImages.Decode(Path.Combine(folder,"relief.png"),Width,Height,true);
         }
 
-        static byte[] Decode(string folder,bool detail)
+        static byte[] Decode(string folder)
         {
-            int cols=detail?16:1, rows=detail?8:1, w=detail?1024:4096, h=detail?967:1934;
-            int width=cols*w;
+            const int cols=16, rows=8, w=1024, h=967, width=cols*w;
             var cells=new byte[width*rows*h];
-            var image=new Texture2D(2,2,TextureFormat.RGBA32,false,true);
-            try
+            var options=new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism=4 };
+            System.Threading.Tasks.Parallel.For(0,cols*rows,options,index=>
             {
-                for(int j=0;j<rows;j++)
-                for(int i=0;i<cols;i++)
-                {
-                    string path=Path.Combine(folder,detail?$"heights/{i}-{j}.png":"relief.png");
-                    if(!image.LoadImage(File.ReadAllBytes(path))||image.width!=w||image.height!=h)
-                        throw new InvalidDataException(path);
-                    var bytes=image.GetRawTextureData<byte>();
-                    int step=bytes.Length/(w*h);
-                    if(step!=1&&step!=3&&step!=4)throw new InvalidDataException("Height encoding "+path);
-                    for(int y=0;y<h;y++)
-                    {
-                        int src=(h-1-y)*w*step, dst=(j*h+y)*width+i*w;
-                        for(int x=0;x<w;x++)cells[dst+x]=bytes[src+x*step];
-                    }
-                }
-            }
-            finally
-            {
-                if(Application.isPlaying)UnityEngine.Object.Destroy(image);
-                else UnityEngine.Object.DestroyImmediate(image);
-            }
+                int i=index%cols,j=index/cols;
+                string path=Path.Combine(folder,$"heights/{i}-{j}.png");
+                var bytes=EarthImages.Decode(path,w,h,true);
+                for(int y=0;y<h;y++)
+                    Buffer.BlockCopy(bytes,y*w,cells,(j*h+y)*width+i*w,w);
+            });
             return cells;
         }
 

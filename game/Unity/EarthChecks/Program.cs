@@ -34,7 +34,7 @@ foreach(int rate in new[]{30,60,144})
 {
     var wheel=new EarthCamera(2560,1440);
     var anchor=new Point(1060,615);
-    wheel.Focus(indy,Pow(2,2.5),0);
+    wheel.Focus(indy,Pow(2,5),0);
     var landmark=wheel.Ground(anchor);
     for(int i=0;i<12;i++)
     {
@@ -47,7 +47,7 @@ foreach(int rate in new[]{30,60,144})
             if(wheel.TerrainMix>0 && wheel.TerrainMix<1)partial++;
             Check(Error(wheel.Project(landmark),anchor)<.01,"style anchor");
         }
-        Check(Abs(wheel.Zoom-Pow(2,inward?2.625:2.5))<.00001,"single wheel notch");
+        Check(Abs(wheel.Zoom-Pow(2,inward?5.125:5))<.00001,"single wheel notch");
         Check(!wheel.Moving && wheel.TerrainMix==(inward?1:0),"settled surface");
         Check(Abs((double)partial/rate-(inward?2.0/15:1.0/15))<=1.01/rate,"blend duration");
     }
