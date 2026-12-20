@@ -57,7 +57,7 @@ namespace Ledger.Simulation
             }
             // Monthly planning visits the whole map. Resolve disjoint source
             // blocks in parallel, leaving one-off previews lazy.
-            bool fullPlan=w.State.Annotation<BuildingIndex>()?.Planning==true;
+            bool fullPlan=w.State.Annotation<BuildingIndex>()?.AllOwners==true;
             var reachable=new bool[ns];
             foreach(var goods in groups.Values)
             {

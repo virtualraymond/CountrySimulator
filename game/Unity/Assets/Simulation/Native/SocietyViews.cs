@@ -166,7 +166,7 @@ namespace Ledger.Simulation
             {
                 double Value(JToken row, (int group, int whip) m) =>
                     ((double)row["values"][m.group] + (double)row["values"][m.whip]) / 2;
-                foreach (var rows in positions)
+                foreach (var rows in NativePolitics.PositionView(w,positions))
                 {
                     double worst = 0;
                     JToken law = null;

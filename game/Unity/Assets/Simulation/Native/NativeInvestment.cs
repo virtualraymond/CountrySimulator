@@ -99,13 +99,13 @@ namespace Ledger.Simulation
             bool scoped=w.State.Annotation<BuildingIndex>()==null;
             if(scoped) w.State.AddAnnotation(new BuildingIndex(w));
             var index=w.State.Annotation<BuildingIndex>();
-            index.Planning=true;
+            index.Planning=index.AllOwners=true;
             try { foreach(var day in PlanOwners(w,reasons,scratch)) yield return day; }
             finally
             {
                 index.Supply=null;
                 index.Prices=null;
-                index.Planning=false;
+                index.Planning=index.AllOwners=false;
                 if(scoped) w.State.RemoveAnnotations<BuildingIndex>();
             }
         }

@@ -105,6 +105,33 @@ namespace Ledger.Simulation
             return new JObject{["head"]=Rate(0),["land"]=Rate(1),["profit"]=Rate(3),
                 ["income"]=On(4)?Slice("band",3):new JArray(),["duty"]=On(2)?Slice("duty",goods):new JArray()};
         }
+        internal static JArray PositionView(NativeWorld w,JArray positions)
+            => positions?.Annotation<GovernmentRefresh.Positions>()?.Export(w)??positions;
+
+        static JArray BuildPositions(NativeWorld w,int n)
+        {
+            var laws=LawRows(w);
+            var order=OrderedLaws(w);
+            var table=new GovernmentRefresh.Positions(laws.Count,LawKeys.Length);
+            for(int lg=0;lg<order.Length;lg++)
+            {
+                int start=table.Count;
+                foreach(int i in order[lg])
+                {
+                    if(!LawOpen(w,n,Scalar.Text(laws[i]["id"])))continue;
+                    table.Laws[table.Count]=i;
+                    for(int g=0;g<8;g++)table.Values[table.Count*8+g]=Stance(w,n,g,i);
+                    table.Count++;
+                }
+                if(start==table.Count)continue;
+                table.Weights[table.Groups]=GovernmentRefresh.Weight(LawKeys[lg]);
+                table.Starts[++table.Groups]=table.Count;
+            }
+            var result=new JArray();
+            result.AddAnnotation(table);
+            return result;
+        }
+
         public static JObject GovernmentPacket(NativeWorld w,bool rebuild=false,int only=-1) =>
             GovernmentInputs(w,rebuild,only,false);
 
@@ -126,9 +153,10 @@ namespace Ledger.Simulation
                 bool cached=!rebuild && p["ideology"][n] is JArray;
                 if(cached)
                 {
-                    if(!direct)foreach(var list in p["ideology"][n])
+                    if(!direct)foreach(var list in PositionView(w,(JArray)p["ideology"][n]))
                         groups.Add(new JObject{["weights"]=new JArray(list.Select(r=>r["weight"])),["values"]=new JArray(list.Select(r=>r["values"]))});
                 }
+                else if(direct && w.LiveAccounts)positions=BuildPositions(w,n);
                 else for(int lg=0;lg<LawKeys.Length;lg++)
                 {
                     var rows=new JArray();
@@ -159,7 +187,7 @@ namespace Ledger.Simulation
                     ["end"]=w.Column<int>(p["reliefEnd"])[n],["until"]=w.Column<int>(p["impositionUntil"])[n],
                     ["tax"]=p["taxPressure"] is JObject?FiscalInputs(w,n):null};
                 if(!cached)nation.AddAnnotation(positions);
-                if(direct)nation.AddAnnotation(new GovernmentRefresh.CachedGroups(cached?(JArray)p["ideology"][n]:null,
+                if(direct)nation.AddAnnotation(new GovernmentRefresh.CachedGroups(cached?(JArray)p["ideology"][n]:positions.Annotation<GovernmentRefresh.Positions>()!=null?positions:null,
                     n,w.Column<double>(p["clout"]),w.Column<double>(p["votes"]),w.Column<sbyte>(p["party"])));
                 nations.Add(nation);
             }

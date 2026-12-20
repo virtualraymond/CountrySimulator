@@ -14,7 +14,7 @@ namespace Ledger.Simulation
             public readonly Recipes Recipes;
             public NativeHouseholds.PlanningSupply Supply;
             public PriceScan Prices;
-            public bool Planning;
+            public bool Planning,AllOwners;
             public readonly ILookup<int,int> ByHost;
             public readonly ILookup<int,JToken> Buildings;
             public BuildingIndex(NativeWorld world)

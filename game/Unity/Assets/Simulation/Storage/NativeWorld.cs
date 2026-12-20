@@ -281,6 +281,14 @@ namespace Ledger.Simulation
             {
                 LiveAccounts=true;
                 WeeklyAccount.Fork(source.State["buildings"],State["buildings"]);
+                if(source.State["politics"]?["ideology"] is JArray previous)
+                    for(int i=0;i<previous.Count;i++)
+                        if(previous[i].Annotation<GovernmentRefresh.Positions>() is GovernmentRefresh.Positions rows)
+                        {
+                            var marker=State["politics"]["ideology"][i];
+                            marker.RemoveAnnotations<GovernmentRefresh.Positions>();
+                            marker.AddAnnotation(rows);
+                        }
             }
             if (source?.State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
             {
@@ -369,6 +377,10 @@ namespace Ledger.Simulation
                 marker.Replace(SaveArrays.Encode((string)marker["$ta"], SparseTrade(marker)?.Expand() ?? Column(marker)));
             if (State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
                 copy["state"]["trade"]["routes"] = routes.Export(true);
+            if(LiveAccounts && State["politics"]?["ideology"] is JArray positions)
+                for(int i=0;i<positions.Count;i++)
+                    if(positions[i].Annotation<GovernmentRefresh.Positions>() is GovernmentRefresh.Positions rows)
+                        copy["state"]["politics"]["ideology"][i]=rows.Export(this);
             if(Origins!=null)copy["state"]["politics"]["origins"]=Origins.Export();
             return new SaveEnvelope(copy);
         }

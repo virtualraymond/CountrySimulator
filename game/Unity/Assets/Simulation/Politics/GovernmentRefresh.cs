@@ -6,7 +6,7 @@ namespace Ledger.Simulation
 {
     public static class GovernmentRefresh
     {
-        static double Weight(string law)
+        internal static double Weight(string law)
         {
             switch (law)
             {
@@ -42,6 +42,63 @@ namespace Ledger.Simulation
             for (int g = 0; g < clout.Length; g++)
                 if ((mask & (1 << g)) != 0 && (best < 0 || clout[g] > clout[best])) best = g;
             return best;
+        }
+
+        // Each law occupies eight consecutive group scores. Once a nation has
+        // been evaluated this table is immutable and safe to share across forks.
+        internal sealed class Positions
+        {
+            internal readonly int[] Laws,Values,Starts;
+            internal readonly double[] Weights;
+            internal int Count,Groups;
+            internal Positions(int laws,int groups)
+            {
+                Laws=new int[laws];Values=new int[8*laws];
+                Starts=new int[groups+1];Weights=new double[groups];
+            }
+
+            internal JArray Export(NativeWorld world)
+            {
+                var laws=world.Data["laws"]["rows"];
+                var result=new JArray();
+                for(int group=0;group<Groups;group++)
+                {
+                    var rows=new JArray();
+                    for(int i=Starts[group];i<Starts[group+1];i++)
+                    {
+                        var law=laws[Laws[i]];
+                        var values=new JArray();
+                        for(int g=0;g<8;g++)values.Add(Values[i*8+g]);
+                        rows.Add(new JObject { ["weight"]=Weights[group],["group"]=law["groupName"]??law["group"],
+                            ["name"]=law["name"]??law["id"],["values"]=values });
+                    }
+                    result.Add(rows);
+                }
+                return result;
+            }
+
+            internal double Penalty(int mask,int[] whip,double mult)
+            {
+                double result=0;
+                for(int group=0;group<Groups;group++)
+                {
+                    double worst=0;
+                    for(int i=Starts[group]*8;i<Starts[group+1]*8;i+=8)
+                    {
+                        double high=double.NegativeInfinity,low=double.PositiveInfinity;
+                        for(int g=0;g<8;g++)
+                        {
+                            if((mask&(1<<g))==0)continue;
+                            double value=((double)Values[i+g]+Values[i+whip[g]])/2;
+                            high=Math.Max(high,value);
+                            low=Math.Min(low,value);
+                        }
+                        worst=Math.Max(worst,(high-low)*Weights[group]);
+                    }
+                    result-=worst*2.5*mult;
+                }
+                return result;
+            }
         }
 
         // An existing ideology already holds values and weights together.
@@ -90,7 +147,9 @@ namespace Ledger.Simulation
             double mult = 1 + (fr == 0 ? .5 : fr == 1 ? .2 : 0) + (kind == 1 ? .1 : kind == 2 ? .2 : 0);
             incoherence = 0;
             var stored=live?.Positions;
-            if (members > 1)
+            if(members>1 && stored?.Annotation<Positions>() is Positions scores)
+                incoherence=scores.Penalty(mask,whip,mult);
+            else if (members > 1)
             foreach (JToken group in stored ?? nation["groups"])
             {
                 double worst = 0;
