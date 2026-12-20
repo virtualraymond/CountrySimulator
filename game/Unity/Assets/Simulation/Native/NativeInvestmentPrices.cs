@@ -109,7 +109,12 @@ namespace Ledger.Simulation
             bool Ok(JToken b)=>!Yes(b["closed"]) && !Yes(b["plot"]) && (int?)b["into"]==null &&
                 (string)b["type"]==type && (int)b["state"]==s;
             var b=pref>=0 && pref<buildings.Count && Ok(buildings[pref]) ? buildings[pref] : LocalBuildings(w,s).FirstOrDefault(Ok);
-            if(b!=null) return recipes.ForBuilding((JObject)b);
+            return RecipeForLevel(w,recipes,s,type,(JObject)b);
+        }
+
+        static Recipe RecipeForLevel(NativeWorld w,Recipes recipes,int s,string type,JObject b)
+        {
+            if(b!=null) return recipes.ForBuilding(b);
             return recipes.Find(Opening(w,recipes,Nation(w,s),type,s)) ?? recipes.ForBuilding(new JObject { ["type"]=type });
         }
 
