@@ -75,6 +75,10 @@ namespace Ledger.Simulation
                 b[name]=list=new JArray();
                 if(b.Annotation<BuildingMetrics>()!=null)list.AddAnnotation(new InputFills {values=Array.Empty<double?>()});
             }
+            Write(list,index,value);
+        }
+        internal static void Write(JArray list,int index,double value)
+        {
             var row=list.Annotation<InputFills>();
             if(row==null)
             {

@@ -79,7 +79,11 @@ namespace Ledger.Simulation
                 var lots=(JArray)copy["state"]["trade"]["lots"];
                 foreach(var lot in Dispatched)lots.Add(lot.Export());
             }
-            if(Origins!=null)copy["state"]["politics"]["origins"]=Origins.Export();
+            // A typed workspace exists at opening even before the first move.
+            // Preserve the distinction between absent and cleared monthly data.
+            if(Origins!=null && (State["politics"]?["origins"]!=null ||
+                Array.Exists(Origins.Rows,row=>row!=null)))
+                copy["state"]["politics"]["origins"]=Origins.Export();
         }
     }
 

@@ -203,7 +203,9 @@ namespace Ledger.Simulation
             Mine(w,reasons,scratch);
             var s=w.State; var b=s["banks"]; var nat=s["nations"]; var bu=s["continent"]["bullion"];
             var o=s["continent"]["overseas"] as JObject;
-            int count=Count(w),slot=Date(w).Week%13;
+            var date=Date(w);
+            int count=Count(w),slot=date.Week%13;
+            double stock=Currency.WeeklySilver(Scalar.Real(bu["silverStock"]),date.Year);
             var ledger=new Currency.Entries();
             // Most money columns are doubles. Narrow legacy columns need
             // their converted results applied back to the same storage.
@@ -235,13 +237,14 @@ namespace Ledger.Simulation
             }
             var purse=o==null?Array.Empty<double>():Balance(o["purse"]);
             var draining=Balance(bu["drainOn"]);
-            double price=Currency.Close(count,o==null?-1:purse.Length,Date(w).Year,Scalar.Real(bu["plan"]["oldRealmsGold"]),
+            double price=Currency.Close(count,o==null?-1:purse.Length,date.Year,Scalar.Real(bu["plan"]["oldRealmsGold"]),
                 Scalar.Real(bu["silverPrice"]),Balance(b["gold"]),Balance(b["silver"]),Balance(b["hoardGold"]),Balance(b["hoardSilver"]),
                 Balance(b["foreign"]),Balance(b["foreignBonds"]),Balance(bu["owed"]),Balance(bu["parNoted"]),draining,Balance(nat["par"]),
                 history,purse,o==null?Array.Empty<double>():Read(o["normalPurse"]),Read(b["hoard"]),Read(nat["standard"]),
                 Read(nat["metalPar"]),Read(bu["coinW"]),Read(bu["coinStart"]),ledger);
             if(converted!=null)foreach(var pair in converted)
                 for(int i=0;i<pair.Values.Length;i++)Set(w,pair.Field,i,pair.Values[i]);
+            NativeWorld.Put(bu,"silverStock",stock);
             NativeWorld.Put(bu,"silverPrice",price);
             for(int i=0;i<count;i++)
             {

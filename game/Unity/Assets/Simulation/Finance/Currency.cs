@@ -9,6 +9,9 @@ namespace Ledger.Simulation
     // the silver price, and book foreign claims at the new exchange rates.
     public static class Currency
     {
+        // The packet adapter and the live column path perform the same weekly step.
+        internal static double WeeklySilver(double stock,int year)=>stock+stock*(year<1870?.015:.03)/52;
+
         public static JObject Close(JObject packet)
         {
             int count=(int)packet["count"], regions=(int)packet["regions"], year=(int)packet["year"];
@@ -21,7 +24,7 @@ namespace Ledger.Simulation
                 return values;
             }
             double stock=input.ReadDouble(), price=input.ReadDouble();
-            stock+=stock*(year<1870?.015:.03)/52;
+            stock=WeeklySilver(stock,year);
             var gold=Read(count); var silver=Read(count); var hg=Read(count); var hs=Read(count);
             var foreign=Read(count); var bonds=Read(count); var owed=Read(count); var noted=Read(count);
             var draining=Read(count); var par=Read(count); var history=Read(count);

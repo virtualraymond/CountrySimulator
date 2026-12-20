@@ -255,9 +255,12 @@ namespace Ledger.Simulation
                 }
                 if (!monthEnd || !(b["emp"] is JArray staff)) continue;
                 double employed = Ledger.Simulation.Employment.Sum(staff);
-                foreach (string act in new[] { "excess", "quit" })
-                    if (Scalar.OptionalReal(b[act + "Month"]) > 1e-9)
-                        reasons.Add(Note(w, "fire", "building", b["id"], act, Scalar.Real(b[act + "Month"]), Factor("employed", employed)));
+                double excess=BuildingMetrics.Read(b,BuildingMetrics.Field.Excess)??0;
+                double quit=BuildingMetrics.Read(b,BuildingMetrics.Field.Quit)??0;
+                if(excess>1e-9)
+                    reasons.Add(Note(w,"fire","building",b["id"],"excess",excess,Factor("employed",employed)));
+                if(quit>1e-9)
+                    reasons.Add(Note(w,"fire","building",b["id"],"quit",quit,Factor("employed",employed)));
                 if (BuildingMetrics.Read(b,BuildingMetrics.Field.Poached) > 1e-9)
                     reasons.Add(Note(w, "poach", "building", b["id"], "poach", (BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??0),
                         Factor("wage", Scalar.Real(b["wage"])), Factor("from_wage", (BuildingMetrics.Read(b,BuildingMetrics.Field.From)??0))));

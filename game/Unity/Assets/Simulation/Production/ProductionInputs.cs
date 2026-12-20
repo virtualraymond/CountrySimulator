@@ -179,11 +179,7 @@ namespace Ledger.Simulation.Production
                 {
                     double need = input.PerCapacity * running;
                     d = need > 0 ? Math.Min(1, Stocks.InOf(building, input.Index) / need) : 1;
-                    if (fills != null)
-                    {
-                        while (fills.Count <= i) fills.Add(JValue.CreateNull());
-                        ((JValue)fills[i]).Value = d;
-                    }
+                    if (fills != null) InputFills.Write(fills,i,d);
                 }
                 if (d < lowest) lowest = d;
                 if (d < ShortFill) (shortages ??= new List<int>()).Add(i);
