@@ -181,11 +181,19 @@ namespace Ledger.Player
             await CaptureInterface(path);
         }
 
-        async Task CaptureInterface(string path)
+        async Task CaptureInterface(string path, Camera backdrop = null)
         {
             var settings = GetComponent<UIDocument>().panelSettings;
             var target = new RenderTexture(Screen.width,Screen.height,24);
             target.Create();
+            // A minimized player has no usable back buffer. Paint the map
+            // first, then let the transparent document render over it.
+            if (backdrop != null)
+            {
+                backdrop.targetTexture = target;
+                try { backdrop.Render(); }
+                finally { backdrop.targetTexture = null; }
+            }
             settings.targetTexture = target;
             for (int i=0; i<6; i++) await Task.Yield();
             var old = RenderTexture.active;

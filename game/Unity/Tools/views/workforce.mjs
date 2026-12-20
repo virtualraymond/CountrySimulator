@@ -9,7 +9,7 @@ function farmShares({world:w,tables:t}) {
   const h=w.households;
   if(!h?.labour)return [];
   // Same projection as worker/snapshot.js, without building a second full snapshot at month end.
-  const land=new Set(t.buildings.rows.filter(r=>/^Land\b/.test(r.group??'')).map(r=>r.id));
+  const land=new Set((t.buildings?.rows??[]).filter(r=>/^Land\b/.test(r.group??'')).map(r=>r.id));
   const labour=new Float64Array(w.dims.nNations),farm=new Float64Array(labour.length);
   for(let s=0;s<w.dims.nStates;s++){
     const n=w.states.nation[s];
