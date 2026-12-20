@@ -3,18 +3,16 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {fmtOf} from '../../ui/kit/fmt.js';
+import {pathToFileURL} from 'node:url';
 import {decodeValue,encodeValue} from '../../saves/codec.js';
-import {whyTrail} from '../../worker/why.js';
 import {problems} from '../../worker/why-problems.js';
 import {createHistory} from '../../worker/history.js';
-import {reasonNamer, reasonText} from '../../ui/kit/reasons.js';
-import {FACTOR_WORDS,rivalWhy} from '../../ui/screens/gazette.js';
 import {listServices} from '../../core/state.js';
 import '../../core/tick.js';
 import '../../worker/explain/watch.js';
 
 const root=process.argv[2], map=process.argv[3]??'test5', read=file=>readFileSync(join(root,map+file));
+const {recordJournal,recordNotes,interfaceView}=await import(pathToFileURL(join(root,'Runtime/views/interface.mjs')));
 const tables=JSON.parse(read('.runtime.json'));
 for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
 const save=JSON.parse(gunzipSync(read('.opening.gz'))),w=decodeValue(save.state);
@@ -45,40 +43,21 @@ const reasons=[
 ].map(r=>({...r,week:0}));
 const hist=createHistory({dims:w.dims,nServices:listServices(tables).length});
 hist.push({week:0,reasons,arrays:{},alerts});
-const env={sim:{world:w,tables,inbox:[]},me:0,hist}, name=reasonNamer(tables);
+const env={sim:{world:w,tables,inbox:[]},me:0,hist};
 const refs=[...alerts.map(a=>'alert:'+a.index),...reasons.map((_,i)=>'reason:0:'+i),
-  ...['conf:'+nation,'unrest:'+nation,'fed:'+state,'bprofit:'+b.id,'buse:'+b.id,'price:'+state+':'+good,'missing'].map(x=>'explain:'+x),'reason:999:8','alert:888','problems','why'];
+  ...['conf:'+nation,'unrest:'+nation,'fed:'+state,'bprofit:'+b.id,'buse:'+b.id,'price:'+state+':'+good,'missing'].map(x=>'explain:'+x),'reason:999:8','alert:888','problems','why','ui/log|','ui/log|bank','ui/gazette|',
+  ...['balance:'+nation,'debt:'+nation,'gdp:'+nation,'conf:'+nation,'output:'+state,'jobless:'+state,'unrest:'+state,...(tables.techs?['rp:'+nation]:[]),'standing:'+nation]
+    .map(id=>'ui/drawer|'+id)];
 const opts={cwd:import.meta.dirname,windowsHide:true,maxBuffer:128*1024*1024};
 execFileSync('dotnet',['build','-c','Release'],{...opts,stdio:'inherit'});
 const actual=JSON.parse(execFileSync('dotnet',['bin/Release/net8.0/WhyTrailChecks.dll',root,map],{...opts,input:JSON.stringify({save,reasons,alerts,refs})}));
+recordJournal(env.sim,reasons);
+recordNotes(env.sim,structuredClone(alerts));
 for(const [i,id] of refs.entries()) {
-  let expected;
-  if(id==='problems')expected=problems(env);
-  else if(id==='why'){
-    expected=problems(env);
-    for(const group of expected.groups)for(const row of group.rows)row.formattedSize=fmtOf(row.unit)(row.size);
-    const note=whyTrail(env,'alert:1');
-    note.links[0].label=alerts[1].info.text;
-    expected.attention={'1':note};
-  }
-  else if(id==='alert:888'||id==='reason:999:8') expected={expired:true};
-  else {
-    const trail=whyTrail(env,id);
-    for(const link of trail.links)if(link.alert){
-      link.label=alerts[link.alert.index]?.info?.text??link.label;
-    }else if(link.rec){
-      link.value=null;
-      link.label=reasonText(link.rec,{name}).text;
-      link.why=rivalWhy(link.rec.because);
-    }
-    for(const b of trail.because??[]){
-      b.label=FACTOR_WORDS[b.factor]??b.factor.replaceAll('_',' ');
-      const v=b.value;
-      b.text=(!Number.isFinite(v)?'':Math.abs(v)>=100?String(Math.round(v)):Math.abs(v)>=1?v.toFixed(1):v===0?'0':v.toFixed(3)).replace('-','−');
-    }
-    expected={trail};
-  }
-  try{assert.deepStrictEqual(actual[i],JSON.parse(JSON.stringify(expected)));}
+  const expected=id==='problems'?problems(env):
+    interfaceView(env.sim,0,id.startsWith('ui/')?id.slice(3):id==='why'?'why|':'drawer|'+id);
+  // Apply the same JSON encoding to both payloads (notably IEEE negative zero).
+  try{assert.deepStrictEqual(JSON.parse(JSON.stringify(actual[i])),JSON.parse(JSON.stringify(expected)));}
   catch(error){ console.error(id,error.message.slice(0,2300));process.exitCode=1; }
 }
 console.log(map,refs.length,'Why checks');

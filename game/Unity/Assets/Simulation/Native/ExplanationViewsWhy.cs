@@ -15,7 +15,12 @@ namespace Ledger.Simulation
                 if(route=="why")
                 {
                     foreach(var group in result["groups"])
-                        foreach(var row in group["rows"])row["formattedSize"]=Fmt((string)row["unit"],(double)row["size"]);
+                        foreach(var row in group["rows"])
+                        {
+                            row["formattedSize"]=Fmt((string)row["unit"],(double)row["size"]);
+                            if(row["trail"]?["links"] is JArray links)
+                                foreach(var link in links) DisplayLink(link,true);
+                        }
                     var attention=new JObject();
                     foreach(var note in (Journal?.Notes??new JArray()).Where(x=>(bool?)x["mine"]!=false &&
                         (bool?)(x["info"] as JObject)?["bar"]==true && WhyWeek-((int?)x["week"]??0)<=13)
@@ -60,6 +65,13 @@ namespace Ledger.Simulation
             return new JObject {["trail"]=trail};
         }
 
+        void DisplayLink(JToken link,bool humanize)
+        {
+            if(humanize && link["label"]?.Type==JTokenType.String) link["label"]=Humanize((string)link["label"]);
+            if(link["value"] is JValue v && v.Type!=JTokenType.Null && (string)link["unit"]!="word")
+                link["formatted"]=Fmt((string)link["unit"],(double)v);
+        }
+
         JObject WhyDisplay(JObject trail)
         {
             if(trail==null)return null;
@@ -74,6 +86,8 @@ namespace Ledger.Simulation
                     link["why"]=ProgressText.Why(record["because"]);
                 }
             }
+            foreach(var link in trail["links"].Concat(trail["also"]))
+                DisplayLink(link,!(link["rec"] is JObject || link["alert"] is JObject));
             foreach(var b in trail["because"] as JArray??new JArray())
             {
                 b["label"]=ProgressText.FactorLabel((string)b["factor"]);

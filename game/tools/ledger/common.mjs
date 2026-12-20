@@ -16,7 +16,7 @@ export const commands = {
   'context':[['brief','rules','tools','code','tests','related','all','changes'],['depth']],
   'coordinate':[['status','overlap','merge-readiness'],['compare','target']],
   'coverage':[['changed'],['base']],
-  'verify':[['changed','full','data','generated','failures'],['screen','topic','baseline','results']],
+  'verify':[['changed','full','data','generated','failures'],['native','screen','topic','baseline','results']],
   'tool-benchmark':[],
   'economy-audit':[['summary'],['dataset','nation','state','good']],
   'money-audit':[[],['nation','dataset']],

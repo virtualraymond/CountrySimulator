@@ -2,6 +2,7 @@ import {createSim} from '../../core/tick.js';
 import {makeEnvelope} from '../../saves/envelope.js';
 import {loadTables} from '../../data/load.js';
 import {GAME_VERSION} from '../../worker/host.js';
+import {listServices} from '../../core/state.js';
 import {createHistory} from '../../worker/history.js';
 import {line,info} from '../../worker/explain/lines.js';
 import {entryLines} from '../../ui/kit/tooltip.js';
@@ -16,11 +17,12 @@ const sim=createSim({tables,tablesHash:hash,seed:'7'});
 const nation=tables.nations.rows[0].id;
 const save=makeEnvelope(sim,{nation,gameVersion:GAME_VERSION});
 const data=Object.fromEntries(['goods','states','nations'].map(k=>[k,{rows:tables[k].rows,index:Object.fromEntries(tables[k].index)}]));
-const hist=createHistory({dims:sim.world.dims});
+const hist=createHistory({dims:sim.world.dims,nServices:listServices(tables).length});
 const price=sim.world.markets.price.slice();
 for(let week=0;week<60;week++){
   price[0]=week/7;
-  hist.push({week,arrays:{price},reasons:[]});
+  const {nations,services}=sim.world;
+  hist.push({week,arrays:{price,sPrice:services.price,treasury:nations.treasury},reasons:[]});
 }
 const entries=[];
 const values=[0,0.0006,0.005,-0.004,0.015,0.125,0.345,0.999,1.005,1.125,2.675,5,7.995,9.999,10,12.5,20.1,99.99,1000,10000,1e6,-292517.625];

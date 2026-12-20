@@ -9,8 +9,7 @@ namespace Ledger.Simulation
     public sealed partial class ExplanationViews
     {
         public ProgressViews Journal { get; set; }
-        // The desktop journal records only five series. Keep absent fields as
-        // null samples, just like the empty slots in the browser's Float32 rings.
+        // Keep the journal's weekly samples in the same precision as the browser rings.
         readonly Dictionary<string,float[]>[] history = new Dictionary<string,float[]>[52];
         int historyCount, lastWeek;
         static readonly string[] Fields = ("price sPrice supply demand shippedIn stockAll outputYear conf treasury bankRate "+
@@ -30,19 +29,44 @@ namespace Ledger.Simulation
             lastWeek=week;
             int states=(int)w["dims"]["nStates"],goods=(int)w["dims"]["nGoods"];
             var slot=history[historyCount++%52]=new Dictionary<string,float[]>();
-            void Copy(string key,JToken marker)
+            int nations=(int)w["dims"]["nNations"];
+            void Copy(string key,JToken marker,int width)
             {
                 if(!(marker is JObject)) return;
                 var source=world.Column(marker);
-                if(source.Length!=states*goods) return;
+                if(source.Length!=width) return;
                 var samples=new float[source.Length];
                 if(source is double[] doubles)
                     for(int i=0;i<samples.Length;i++) samples[i]=(float)doubles[i];
                 else Array.Copy(source,samples,source.Length);
                 slot[key]=samples;
             }
-            foreach(string key in new[]{"price","supply","demand"}) Copy(key,w["markets"]?[key]);
-            Copy("shippedIn",w["flows"]?["shippedIn"]);
+            foreach(string key in new[]{"price","supply","demand"}) Copy(key,w["markets"]?[key],states*goods);
+            Copy("shippedIn",w["flows"]?["shippedIn"],states*goods);
+            Copy("sPrice",(w["services"] as JObject)?["price"],ServiceCells());
+            Copy("treasury",w["nations"]["treasury"],nations);
+            Copy("outputYear",w["nations"]["outputYear"],nations);
+            Copy("conf",(w["banks"] as JObject)?["conf"],nations);
+            Copy("standing",(w["verdict"] as JObject)?["standing"]??(w["progress"] as JObject)?["standing"],nations);
+            Copy("rpWeek",(w["research"] as JObject)?["rate"],nations);
+            Copy("unrest",(w["politics"] as JObject)?["unrest"],states);
+            Copy("jobless",w["households"]?["jobless"],states);
+            if(w["nations"]["debt"] is JObject && w["nations"]["outputYear"] is JObject)
+            {
+                var ratio=slot["debtRatio"]=new float[nations];
+                for(int nId=0;nId<nations;nId++)
+                {
+                    double output=Get(w["nations"],"outputYear",nId);
+                    ratio[nId]=output>0?(float)(Get(w["nations"],"debt",nId)/output):float.NaN;
+                }
+            }
+            var weekly=new double[states];
+            foreach(var building in w["buildings"])
+            {
+                var acct=building["acct"] as JObject;
+                weekly[(int)building["state"]]+=((double?)acct?["revenue"]??0)-((double?)acct?["inputs"]??0);
+            }
+            slot["sOutput"]=Array.ConvertAll(weekly,v=>(float)v);
             var fed=slot["fed"]=new float[states];
             var needs=t["labourParams"]?["needs"];
             int staple=(int?)needs?["staple"]??-1;
@@ -66,13 +90,15 @@ namespace Ledger.Simulation
             RecordWhy(scratch,reasons);
         }
 
+        int ServiceCells() => (w["services"] as JObject)?["price"] is JObject marker ? world.Column(marker).Length : 0;
+
         JObject Series(string field,int index,int weeks=52)
         {
             int states=(int)w["dims"]["nStates"],nations=(int)w["dims"]["nNations"];
             int width=field switch {
                 "price" or "supply" or "demand" or "shippedIn" or "stockAll"=>states*(int)w["dims"]["nGoods"],
                 "sOutput" or "fed" or "jobless" or "unrest"=>states, "taxWeek"=>6*nations, "spendWeek"=>18*nations,
-                "sPrice" or "pWage" or "pHead" or "voice" or "osPurse" or "osPrice" or "bProfit" or "bMade" or "bEmp"=>0,
+                "sPrice"=>ServiceCells(), "pWage" or "pHead" or "voice" or "osPurse" or "osPrice" or "bProfit" or "bMade" or "bEmp"=>0,
                 _=>Fields.Contains(field)?nations:-1 };
             if(width<0) return new JObject { ["error"]=$"series: no history for \"{field}\" (kept: {string.Join(", ",Fields)})" };
             if(index<0 || index>=width) return new JObject { ["error"]=$"series {field}: index {index} outside 0..{width-1}" };
@@ -208,10 +234,17 @@ namespace Ledger.Simulation
             ["plevel"]="Price level",
         };
 
-        string LinkTitle(string id)
+        string Humanize(string label)
         {
-            var parts=id.Split(':');
-            if(parts.Length<2 || !LinkKinds.TryGetValue(parts[0],out var kind)) return id;
+            string Building(System.Text.RegularExpressions.Match match)
+            {
+                string state=match.Groups[1].Value, type=match.Groups[2].Value;
+                if(t["states"]?["index"]?[state]?.Type!=JTokenType.Integer ||
+                    t["buildings"]?["index"]?[type]?.Type!=JTokenType.Integer) return match.Value;
+                string place=(string)Row("states",Idx("states",state))?["name"]??state;
+                string building=(string)Row("buildings",Idx("buildings",type))?["name"]??type;
+                return place+" "+building.ToLowerInvariant();
+            }
             string Name(System.Text.RegularExpressions.Match match)
             {
                 string key=match.Value;
@@ -223,13 +256,17 @@ namespace Ledger.Simulation
                     }
                 return key;
             }
-            string Part(string part)
-            {
-                string text=System.Text.RegularExpressions.Regex.Replace(part.Replace(">"," > "),
-                    @"\b[a-z][a-z0-9_]*\b",Name,System.Text.RegularExpressions.RegexOptions.ECMAScript);
-                if(text.Length>0) text=char.ToUpperInvariant(text[0])+text.Substring(1);
-                return text.Replace(" > "," → ").Replace('_',' ');
-            }
+            const System.Text.RegularExpressions.RegexOptions options=System.Text.RegularExpressions.RegexOptions.ECMAScript;
+            string text=System.Text.RegularExpressions.Regex.Replace(label,@"\b([a-z][a-z0-9_]*):([a-z][a-z0-9_]*)\b",Building,options);
+            text=System.Text.RegularExpressions.Regex.Replace(text,@"\b[a-z][a-z0-9_]*\b",Name,options);
+            return text.Length==0?text:char.ToUpperInvariant(text[0])+text.Substring(1);
+        }
+
+        string LinkTitle(string id)
+        {
+            var parts=id.Split(':');
+            if(parts.Length<2 || !LinkKinds.TryGetValue(parts[0],out var kind)) return id;
+            string Part(string part) => Humanize(part.Replace(">"," > ")).Replace(" > "," → ").Replace('_',' ');
             int start=parts[0]=="route" && parts.Length>3?2:1;
             return kind+": "+string.Join(", ",parts.Skip(start).Select(Part));
         }

@@ -1,5 +1,5 @@
 import {spawnSync} from 'node:child_process';
-import {existsSync,readFileSync} from 'node:fs';
+import {existsSync,readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {args,cli,game,map,git,read,changed,graph,dependents,print} from './ledger/common.mjs';
@@ -18,6 +18,7 @@ export function selectTests(o,db,edits) {
     if (o.screen) return /^tests\/ui-(layout|dead-ends)/.test(f) ||
       (matches(f,[o.screen.toLowerCase()]) && /\/ui\//.test(db.contents.get(f))) ||
       db.forward.get(f)?.some(x=>screens.includes(x));
+    if (o.changed && f==='tests/unity.test.js' && edits.some(x=>x.startsWith('Unity/'))) return true;
     return o.words.includes(f) || (o.changed && related.has(f)) ||
       (terms.length && matches(f+' '+db.contents.get(f),terms));
   });
@@ -79,7 +80,23 @@ const fingerprint=()=>new Map(changed().map(f=>[f,existsSync(join(game,f))?
 const readBytes=f=>readFileSync(join(game,f));
 cli(import.meta.url,async()=>{
   const o=args('verify');
-  if(o.help) return console.log('verify.mjs --changed | --full | --topic NAME | --screen NAME | tests/FILE.test.js | --data [--generated] | --results FILE [--baseline FILE] [--json]');
+  if(o.help) return console.log('verify.mjs --native PROJECT | --changed | --full | --topic NAME | --screen NAME | tests/FILE.test.js | --data [--generated] | --results FILE [--baseline FILE] [--json]');
+  if(o.native!==undefined) {
+    if(o.words.length || Object.keys(o).some(k=>!['words','limit','native'].includes(k)))
+      throw Error('Run --native PROJECT separately');
+    const projects=readdirSync(join(game,'Unity')).filter(p=>p.endsWith('Checks') &&
+      existsSync(join(game,'Unity',p,p+'.csproj')));
+    const project=projects.find(p=>p.toLowerCase()===o.native.toLowerCase());
+    if(!project) throw Error('Choose a native project in this checkout: '+projects.join(', '));
+    const dir=join(game,'Unity',project);
+    const script=join(dir,'check.mjs');
+    const result=existsSync(script)
+      ? spawnSync(process.execPath,[script],{cwd:game,stdio:'inherit'})
+      : spawnSync('dotnet',['run','--project',dir,'-c','Release'],{cwd:game,stdio:'inherit'});
+    if(result.error) throw result.error;
+    process.exitCode=result.status??1;
+    return;
+  }
   if(o.data||o.generated) {
     if(o.full||o.screen||o.topic||o.changed||o.words.length||o.baseline||o.results) throw Error('Choose data checks or test execution separately');
     return data(o);

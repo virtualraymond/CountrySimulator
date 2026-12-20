@@ -23,6 +23,7 @@ namespace Ledger.Simulation
         public int SaveVersion { get; internal set; }
         public GameDate Date { get; internal set; }
         public int Week => Date.Week;
+        public int DayOfWeek { get; internal set; }
         public bool Automatic => Slot.StartsWith("auto-", StringComparison.Ordinal);
     }
 
@@ -166,6 +167,7 @@ namespace Ledger.Simulation
                         {
                             Slot = slot, Map = (string)m["map"], SavedAt = (long)m["savedAt"], Bytes = file.Length,
                             Nation = (string)m["nation"], Seed = (string)m["seed"], GameVersion = (string)m["gameVersion"],
+                            DayOfWeek = (int?)m["date"]["dayOfWeek"] ?? 0,
                             SaveVersion = (int)m["saveVersion"], Date = new GameDate(week, (int)m["date"]["year"] - week / 52)
                         };
                 }
@@ -190,7 +192,8 @@ namespace Ledger.Simulation
 
         static SaveSlot Meta(string slot, SaveEnvelope save, string map, long bytes, long stamp) =>
             new SaveSlot { Slot = slot, SavedAt = stamp, Bytes = bytes, Map = map, Nation = save.Nation,
-                Seed = save.Random.Seed, Date = DateOf(save), GameVersion = save.GameVersion, SaveVersion = 1 };
+                Seed = save.Random.Seed, Date = DateOf(save), GameVersion = save.GameVersion, SaveVersion = 1,
+                DayOfWeek = (int?)save.State["dayOfWeek"] ?? 0 };
 
         static void Replace(string path, byte[] contents)
         {
@@ -209,11 +212,13 @@ namespace Ledger.Simulation
             var bytes = Pack(save);
             var m = Meta(slot, save, map, bytes.Length, now());
             var d = m.Date;
+            var date = JObject.FromObject(new { week = d.Week, year = d.Year, month = d.Month, weekOfYear = d.WeekOfYear,
+                weekOfMonth = d.WeekOfMonth, monthEnd = d.MonthEnd });
+            if (m.DayOfWeek > 0) date["dayOfWeek"] = m.DayOfWeek;
             var metadata = JsonConvert.SerializeObject(new {
                 slot, map, savedAt = m.SavedAt, bytes = m.Bytes, seed = m.Seed, nation = m.Nation,
                 saveVersion = m.SaveVersion, gameVersion = m.GameVersion, week = d.Week,
-                date = new { week = d.Week, year = d.Year, month = d.Month, weekOfYear = d.WeekOfYear,
-                    weekOfMonth = d.WeekOfMonth, monthEnd = d.MonthEnd }
+                date
             });
             string sidecar = FileOf(slot, ".meta.json");
             File.Delete(sidecar);
