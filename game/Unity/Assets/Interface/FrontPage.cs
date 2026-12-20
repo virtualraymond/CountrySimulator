@@ -141,7 +141,7 @@ namespace Ledger.Player
             tutorial.style.flexGrow = 1;
             tutorial.style.minWidth = 410;
             WelcomeCopy(tutorial,"ui-literacy","Tutorial",16);
-            Text(tutorial,"Union of Cascoren on Aurelith. Tutorial play uses your rolling autosave slots.",13);
+            Text(tutorial,"Union of Cascoren on Aurelith. Autosave is off by default. Save manually in Saves.",13);
             for (int i = 0; i < Lessons.Length; i++)
             {
                 int chapter = i+1;
@@ -334,8 +334,8 @@ namespace Ledger.Player
                 if ((bool)card["next"]) Control(bar,"Next",()=>Send("next"));
                 var skip = Control(bar,$"Skip {card["weeks"]} weeks ({card["skips"]} left)",()=>Send("skip"));
                 skip.SetEnabled(false);
-                skip.tooltip = "Unavailable while the tutorial shares campaign autosave slots.";
-                Text(body,"Skipping 13 weeks would write a campaign autosave.",12,true);
+                skip.tooltip = "Week skipping is unavailable in the tutorial.";
+                Text(body,"Use Saves to save your progress.",12,true);
                 Control(bar,"Leave",LeaveLesson);
             }
             Decorate(host);
