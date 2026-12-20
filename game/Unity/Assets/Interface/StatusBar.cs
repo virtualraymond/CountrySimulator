@@ -452,15 +452,15 @@ namespace Ledger.Player
                 }
                 ring.generateVisualContent+=ctx=>{
                     var p=ctx.painter2D;
-                    float angle=0;
-                    Color[] colors={BarGold,BarIvory,BarGreen,BarRed,BarBlue,new Color32(173,142,200,255)};
-                    int i=0;
+                    float angle=-90;
+                    float total=groups.Sum(group=>Mathf.Max(0,(float?)group["voice"]??0));
+                    if(total<=0)return;
                     foreach(var group in groups)
                     {
-                        float end=angle+((float?)group["voice"]??0)*360;
+                        float end=angle+Mathf.Max(0,(float?)group["voice"]??0)*360/total;
                         if(end>angle)
                         {
-                            p.strokeColor=colors[i++%colors.Length];p.lineWidth=4;
+                            p.strokeColor=GroupInk(group);p.lineWidth=4;
                             p.BeginPath();p.Arc(new Vector2(10,10),7,Angle.Degrees(angle),Angle.Degrees(end));p.Stroke();
                         }
                         angle=end;

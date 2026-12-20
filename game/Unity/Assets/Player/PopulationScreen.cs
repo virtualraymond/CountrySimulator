@@ -674,6 +674,7 @@ namespace Ledger.Player
                         label.style.marginLeft=label.style.marginRight=0;
                         label.style.paddingLeft=label.style.paddingRight=0;
                         label.style.flexGrow=label.style.flexShrink=1;label.style.minWidth=0;
+                        label.style.height=24;label.style.unityTextAlign=TextAnchor.MiddleLeft;
                         label.style.fontSize=12;label.style.whiteSpace=WhiteSpace.NoWrap;
                         label.style.overflow=Overflow.Hidden;label.style.textOverflow=TextOverflow.Ellipsis;
                         label.tooltip=pick.tooltip;

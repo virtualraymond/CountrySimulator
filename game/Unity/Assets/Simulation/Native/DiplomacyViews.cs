@@ -19,13 +19,13 @@ namespace Ledger.Simulation
             {
                 string kind=(string)record["kind"],act=(string)record["act"];
                 if(!Kinds.Contains(kind)) continue;
-                var actor=record["actor"]?["id"];
+                var actor=(record["actor"] as JObject)?["id"];
                 int i=actor?.Type==JTokenType.Integer?(int)actor:actor?.Type==JTokenType.String?nations.IndexOf((string)actor):-1;
                 if(i<0 || i>=nations.Count) continue;
                 string id=(string)nations[i]["id"];
                 if(!history.TryGetValue(id,out var moves)) history[id]=moves=new List<JObject>();
-                int prior=moves.FindIndex(x=>JToken.DeepEquals(x["target"]?["id"],record["target"]?["id"]) &&
-                    (string)x["target"]?["type"]==(string)record["target"]?["type"] &&
+                int prior=moves.FindIndex(x=>JToken.DeepEquals((x["target"] as JObject)?["id"],(record["target"] as JObject)?["id"]) &&
+                    (string)(x["target"] as JObject)?["type"]==(string)(record["target"] as JObject)?["type"] &&
                     (int)record["week"]-(int)x["week"]<=4 &&
                     ((string)x["act"]==act || (string)x["kind"]=="ai" && (string)x["act"]=="event" &&
                      kind=="event" && act=="choose" && (double?)x["amount"]==(double?)record["amount"]));

@@ -122,11 +122,17 @@ namespace Ledger.Player
             if(capture=="front") FrontPage();
             else if(capture=="setup") Draw();
             else if(capture=="settings") { FrontPage(); ShowWelcomeSettings(); }
-            else if(capture=="saves")
+            else if(capture=="saves" || capture=="saves-bottom")
             {
-                Saves(null);
+                SaveMenu();
                 for(int i=0; i<600 && page.Q("save-list-ready")==null; i++) await Task.Yield();
                 if(page.Q("save-list-ready")==null) throw new TimeoutException("Save list");
+                if(capture=="saves-bottom")
+                {
+                    for(int i=0;i<6;i++)await Task.Yield();
+                    foreach(var list in page.Query<ScrollView>().ToList())
+                        list.scrollOffset=new Vector2(0,list.verticalScroller.highValue);
+                }
             }
             else if(capture.StartsWith("buildings-")) Render("buildings",await Task.Run(()=>session.Inspect("buildings")));
             else if(capture.StartsWith("registry-")) ShowInterface("registry",await Task.Run(()=>session.Inspect("ui/registry")));
@@ -171,6 +177,11 @@ namespace Ledger.Player
             }
             else if(capture.StartsWith("diplomacy-"))Render("diplomacy",await Task.Run(()=>session.Inspect("diplomacy")));
             else if(capture.StartsWith("trade-"))Render("trade",await Task.Run(()=>session.Inspect("trade")));
+            else if(capture=="markets-context")
+            {
+                Render("markets",await Task.Run(()=>session.Inspect("markets")));
+                await CaptureMarketContext();
+            }
             else if(capture.StartsWith("markets-"))Render("markets",await Task.Run(()=>session.Inspect("markets")));
             else if(capture.StartsWith("laws-"))
             {
@@ -195,6 +206,8 @@ namespace Ledger.Player
 
         async Task CaptureInterface(string path, Camera backdrop = null)
         {
+            if(backdrop==null && page.Q("earth-surface")!=null)
+                backdrop=atlasCamera?.GetComponent<Camera>() ?? throw new InvalidOperationException("Missing Earth backdrop for report");
             var settings = GetComponent<UIDocument>().panelSettings;
             var target = new RenderTexture(Screen.width,Screen.height,24);
             target.Create();
