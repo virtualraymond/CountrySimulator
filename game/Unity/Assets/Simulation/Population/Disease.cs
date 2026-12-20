@@ -75,9 +75,11 @@ namespace Ledger.Simulation
             output.Write(state.Left);
         }
 
-        public static JObject Run(JObject packet)
+        public static JObject Run(JObject packet) => Run(packet, new RandomStreams.Stream(packet["rng"].ToObject<uint[]>()));
+
+        internal static JObject Run(JObject packet, RandomStreams.Stream rng)
         {
-            var rng = new RandomStreams.Stream(packet["rng"].ToObject<uint[]>());
+
             var city = packet["city"].ToObject<int[]>();
             int week = (int)packet["week"], weeks = (int)packet["weeks"];
             int count = (int)packet["states"];
