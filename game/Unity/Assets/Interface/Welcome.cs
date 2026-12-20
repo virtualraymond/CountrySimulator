@@ -164,9 +164,12 @@ namespace Ledger.Player
             box.style.paddingTop = box.style.paddingBottom = 12;
             var title = WelcomeLine(box,"ui-nav-settings",24);
             title.style.backgroundImage = Lacquer();
-            Text(title,"Settings",21,true).style.flexGrow = 1;
+            var heading = Text(title,"Settings",21,true);
+            heading.style.flexGrow = 1;
+            heading.style.unityTextAlign = TextAnchor.MiddleCenter;
+            heading.style.unityFontDefinition = FontDefinition.FromFont(displayFace);
             void Close() => shade.RemoveFromHierarchy();
-            Control(title,"×",Close);
+            Seal(title,"ui-ic-close","Close",32,Close);
             var row = WelcomeLine(box,"ui-ic-info");
             row.style.marginTop = 12;
             Text(row,"Interface size",15);
@@ -175,6 +178,12 @@ namespace Ledger.Player
             slider.style.flexGrow = 1;
             slider.style.minWidth = 120;
             row.Add(slider);
+            var thumb = slider.Q("unity-dragger");
+            if (thumb != null)
+            {
+                thumb.style.backgroundColor = (Color)new Color32(43,85,88,255);
+                Edge(thumb,Brass,1,3);
+            }
             var plus = Control(row,"+",()=>SetWelcomeSize(sizeStep+1));
             var value = Text(row,"",15,true);
             value.style.width = 57;
@@ -186,6 +195,7 @@ namespace Ledger.Player
             Text(box,"Scales the panels, bars, tooltips and dialogs. 100% fits the interface to your window. This setting is saved for next time. Keys: Ctrl + = / − / 0.",14);
             var close = WelcomeAction(box,"ui-ic-check","Close",Close);
             close.style.alignSelf = Align.FlexEnd;
+            Edge(close,Brass,1,4);
             syncWelcomeSize = () =>
             {
                 slider.SetValueWithoutNotify(sizeStep);
