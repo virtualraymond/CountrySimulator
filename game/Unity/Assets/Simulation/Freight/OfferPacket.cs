@@ -126,7 +126,7 @@ namespace Ledger.Simulation
                     if (bid != 0) output.Write(bid);
                 }
             }
-            return new JObject { ["data"] = Convert.ToBase64String(buffer.GetBuffer(), 0, (int)buffer.Length) };
+            return new JObject { ["data"] = buffer.ToArray() };
         }
     }
 }

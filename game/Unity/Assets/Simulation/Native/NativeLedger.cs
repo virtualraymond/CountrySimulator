@@ -60,8 +60,8 @@ namespace Ledger.Simulation
             Array.Copy(a, copy, a.Length);
             return copy;
         }
-        static string Encode(MemoryStream stream) =>
-            Convert.ToBase64String(stream.GetBuffer(), 0, checked((int)stream.Length));
+        static byte[] Encode(MemoryStream stream) =>
+            stream.ToArray();
 
         JObject Goods(bool end)
         {
@@ -225,12 +225,12 @@ namespace Ledger.Simulation
         JObject Shipments(bool end)
         {
             var result = new JObject();
-            string Dense(JToken token)
+            byte[] Dense(JToken token)
             {
                 var values = Values(token);
                 var bytes = new byte[8 * values.Length];
                 Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-                return Convert.ToBase64String(bytes);
+                return bytes;
             }
             var overseas = (State["continent"] as JObject)?["overseas"] as JObject;
             if (overseas != null)

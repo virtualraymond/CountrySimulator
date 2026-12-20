@@ -10,7 +10,7 @@ namespace Ledger.Simulation
         {
             int states=(int)packet["states"], groups=(int)packet["professions"], count=states*groups;
             double factor=(double)packet["factor"];
-            using var input=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"]),false));
+            using var input=new BinaryReader(new MemoryStream((byte[])packet["data"],false));
             double[] Read(int length)
             {
                 var values=new double[length];
@@ -62,7 +62,7 @@ namespace Ledger.Simulation
             using var output=new BinaryWriter(stream);
             foreach(var column in new[]{memory,expectation,literacy,heads,adults,month,year})
                 foreach(double value in column) output.Write(value);
-            return new JObject { ["data"]=Convert.ToBase64String(stream.ToArray()) };
+            return new JObject { ["data"]=stream.ToArray() };
         }
     }
 }

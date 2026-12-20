@@ -64,17 +64,17 @@ namespace Ledger.Simulation
         public static JObject Run(JObject packet, GameTables tables)
         {
             int states = tables["states"].Count;
-            var travel = LandWeeks(states, Convert.FromBase64String((string)packet["edges"]));
+            var travel = LandWeeks(states, (byte[])packet["edges"]);
             using var stream = new MemoryStream();
             using var output = new BinaryWriter(stream);
             output.Write(travel);
             if (packet["data"] != null) Plan(packet, tables, states, travel, output);
-            return new JObject { ["data"] = Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length) };
+            return new JObject { ["data"] = stream.ToArray() };
         }
 
         static void Plan(JObject packet, GameTables tables, int states, byte[] travel, BinaryWriter output)
         {
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"]), false));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
             double[] Read()
             {
                 int size = input.ReadInt32();

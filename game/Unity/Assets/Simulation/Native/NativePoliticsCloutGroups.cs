@@ -23,7 +23,7 @@ namespace Ledger.Simulation
                 var calc=world.Column(p["calc"]);
                 var bytes=new byte[calc.Length];Buffer.BlockCopy(calc,0,bytes,0,bytes.Length);
                 var q=new JObject{["N"]=N,["S"]=S,["P"]=P,["week"]=week,["months"]=p["months"],["grainPos"]=p["grainPos"],
-                    ["law"]=Pack(law),["nL"]=info["nL"],["stance"]=info["stance"],["calc"]=Convert.ToBase64String(bytes),
+                    ["law"]=Pack(law),["nL"]=info["nL"],["stance"]=info["stance"],["calc"]=bytes,
                     ["shifts"]=ShiftRows(),["tariff"]=Row(Law("TARIFF"),2),["spending"]=Row(Law("PUBLIC_SPENDING"),0),
                     ["stanceMods"]=p["stanceMods"],["memory"]=p["memory"],["opposition"]=Pack(opposition),
                     ["tax"]=c["TAX_STANCE"],["budget"]=c["BUDGET_STANCE"],["phases"]=c["PHASE_APPROVAL"]};
@@ -69,7 +69,7 @@ namespace Ledger.Simulation
             {
                 var pin=(JObject)scratch["politicsPin"];
                 var result=Approval.Run(ApprovalPacket(pin,scratch));
-                var changes=Convert.FromBase64String((string)result["changes"]);
+                var changes=(byte[])result["changes"];
                 if(world.Column(p["parts"]).Length!=N*80)p["parts"]=world.AddColumn(new double[N*80]);
                 using var reader=ReadPacket(result);
                 for(int n=0;n<N;n++)

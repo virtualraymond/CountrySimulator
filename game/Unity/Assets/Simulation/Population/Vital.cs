@@ -55,7 +55,7 @@ namespace Ledger.Simulation
             var states = new State[ns];
             var groups = new Group[ns * np];
             var ages = new double[ns * np * 3];
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"]));
             double Read() => input.ReadDouble();
             double k = Read() / 12;
             for (int s = 0; s < ns; s++)
@@ -137,7 +137,7 @@ namespace Ledger.Simulation
                     writer.Write(ages[o + 2] + up2);
                 }
             }
-            return new JObject { ["data"] = Convert.ToBase64String(stream.ToArray()) };
+            return new JObject { ["data"] = stream.ToArray() };
         }
     }
 }

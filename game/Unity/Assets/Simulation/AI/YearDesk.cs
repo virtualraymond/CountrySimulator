@@ -106,7 +106,7 @@ namespace Ledger.Simulation
             double Ratio(double saving) => revenue > 0 ? saving / (.01 * revenue) : 0;
             var value = new double[count];
             var purchases = new double[count];
-            using var stream = new MemoryStream(Convert.FromBase64String((string)p["flows"]), false);
+            using var stream = new MemoryStream((byte[])p["flows"], false);
             using var reader = new BinaryReader(stream);
             var sold = new double[goods];
             double home = Tariff(partners[n]);

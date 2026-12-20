@@ -52,16 +52,16 @@ namespace Ledger.Simulation
             if (obj[key] is JObject marker) return NativeWorld.NumberAt(w.Column(marker), i);
             return obj[key] is JArray list && i<list.Count ? (double?)list[i] ?? other : other;
         }
-        static string Encode(Array values)
+        static byte[] Encode(Array values)
         {
             var bytes = new byte[Buffer.ByteLength(values)];
             Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
         void Apply(JObject result, string key)
         {
             if ((string)result[key] == null) return;
-            var bytes = Convert.FromBase64String((string)result[key]);
+            var bytes = (byte[])result[key];
             if (bytes.Length != Buffer.ByteLength(D(key))) throw new InvalidDataException(key);
             Buffer.BlockCopy(bytes, 0, D(key), 0, bytes.Length);
         }
@@ -110,9 +110,9 @@ namespace Ledger.Simulation
                 write.Write(fills.Length);
                 foreach (double value in fills) write.Write(value);
             }
-            var packet = new JObject { ["data"]=Convert.ToBase64String(stream.ToArray()), ["tech"]=Encode(known),
+            var packet = new JObject { ["data"]=stream.ToArray(), ["tech"]=Encode(known),
                 ["week"]=Week, ["statWeek"]=(int?)r["statWeek"] ?? -1, ["weekOfMonth"]=date.WeekOfMonth, ["sourcesOnly"]=monthly };
-            using var read = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)Innovation.Run(packet,tables)["data"])));
+            using var read = new BinaryReader(new MemoryStream((byte[])Innovation.Run(packet,tables)["data"]));
             if (!monthly) ResetPoints();
             for (int n = 0; n < nn; n++)
             {
@@ -153,7 +153,7 @@ namespace Ledger.Simulation
                 write.Write((int)bd["state"]); write.Write(type); write.Write(Method(method));
                 write.Write((double)bd["capacity"]); write.Write(method?.Contains("steam") == true);
             }
-            packet["buildings"]=Convert.ToBase64String(stream.ToArray());
+            packet["buildings"]=stream.ToArray();
             var result = Experience.Run(packet,tables);
             Apply(result,"lit"); Sources(true); Apply(result,"exp");
         }
@@ -224,7 +224,7 @@ namespace Ledger.Simulation
             var packet = new JObject { ["credit"]=credit, ["width"]=4, ["known"]=Encode(known) };
             foreach (var key in new[]{"auto","queue","cost","prog","pool","rate","added","paid"}) packet[key]=Encode(w.Column(r[key]));
             var result = ResearchPoints.Spend(packet,tables);
-            using var read = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["edits"])));
+            using var read = new BinaryReader(new MemoryStream((byte[])result["edits"]));
             var idle = w.Column<byte>(r["idle"]);
             for (int n=0; n<nn; n++)
             {

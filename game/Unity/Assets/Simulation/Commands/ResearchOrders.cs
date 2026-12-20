@@ -44,7 +44,7 @@ namespace Ledger.Simulation
             {
                 case "researchQueue":
                     if (!(args?["ids"] is JArray ids) || ids.Count > Width) return Reject("queue");
-                    var known = Convert.FromBase64String((string)packet["known"] ?? "");
+                    var known = (packet["known"]?.Type is null or JTokenType.Null ? null : (byte[])packet["known"]) ?? Array.Empty<byte>();
                     var queue = new int[Width];
                     for (int i = 0; i < Width; i++)
                     {

@@ -14,12 +14,12 @@ namespace Ledger.Simulation
             return data as double[] ?? data.Cast<object>().Select(Convert.ToDouble).ToArray();
         }
 
-        static string Encode(Array data)
+        static byte[] Encode(Array data)
         {
             if (data==null) return null;
             var b=new byte[Buffer.ByteLength(data)];
             Buffer.BlockCopy(data,0,b,0,b.Length);
-            return Convert.ToBase64String(b);
+            return b;
         }
 
         static JObject Packet(NativeWorld w, GameTables t,double months)

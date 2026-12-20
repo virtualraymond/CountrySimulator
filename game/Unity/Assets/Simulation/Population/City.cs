@@ -40,11 +40,11 @@ namespace Ledger.Simulation
         public static JObject Run(JObject packet, GameTables tables) =>
             Cache.GetValue(tables, t => new City(t)).Update(packet);
 
-        static string Encode(double[] values)
+        static byte[] Encode(double[] values)
         {
             var bytes = new byte[values.Length * 8];
             Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
 
         double[] Places(JObject packet, int states)
@@ -52,7 +52,7 @@ namespace Ledger.Simulation
             var places = new double[states];
             if (lodging < 0) return places;
             var types = packet["types"].Cast<JObject>().Select(recipes.ForBuilding).ToArray();
-            using var stream = new MemoryStream(Convert.FromBase64String((string)packet["buildings"]));
+            using var stream = new MemoryStream((byte[])packet["buildings"]);
             using var reader = new BinaryReader(stream);
             while (stream.Position < stream.Length)
             {
@@ -70,7 +70,7 @@ namespace Ledger.Simulation
         {
             double[] Read(string key)
             {
-                var bytes = Convert.FromBase64String((string)packet[key]);
+                var bytes = (byte[])packet[key];
                 var result = new double[bytes.Length / 8];
                 Buffer.BlockCopy(bytes, 0, result, 0, bytes.Length);
                 return result;

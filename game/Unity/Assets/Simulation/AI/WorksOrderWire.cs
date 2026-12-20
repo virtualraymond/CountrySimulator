@@ -13,7 +13,7 @@ namespace Ledger.Simulation
 
         public static JObject Run(JObject packet)
         {
-            var bytes=Convert.FromBase64String((string)packet["data"]);
+            var bytes=(byte[])packet["data"];
             var a=new double[bytes.Length/8];
             Buffer.BlockCopy(bytes,0,a,0,bytes.Length);
             int band=(int)packet["band"];

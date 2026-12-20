@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     {
         static double[] Read(JToken field)
         {
-            var bytes = Convert.FromBase64String((string)field);
+            var bytes = (byte[])field;
             var result = new double[bytes.Length / 8];
             Buffer.BlockCopy(bytes, 0, result, 0, bytes.Length);
             return result;

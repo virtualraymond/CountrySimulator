@@ -20,7 +20,7 @@ namespace Ledger.Simulation
                 return tech?["index"]?[id]!=null && At(state["nations"]["tech"],n*tech["rows"].Count()+(int)tech["index"][id])==1;
             }
             static bool Exists(JToken token)=>token!=null && token.Type!=JTokenType.Null;
-            string Pack(params JToken[] arrays)
+            byte[] Pack(params JToken[] arrays)
             {
                 using var bytes=new MemoryStream();
                 using var writer=new BinaryWriter(bytes);
@@ -29,7 +29,7 @@ namespace Ledger.Simulation
                     if(token is JArray a) foreach(var x in a) writer.Write((double)x);
                     else foreach(var x in world.Column(token)) writer.Write(Convert.ToDouble(x));
                 }
-                return Convert.ToBase64String(bytes.ToArray());
+                return bytes.ToArray();
             }
             JObject CountPacket(JObject pin,JObject scratch)
             {
@@ -64,7 +64,7 @@ namespace Ledger.Simulation
                     ["optional"]=new JArray(optional.Select(Exists)),
                     ["data"]=Pack(new JToken[]{policy,owner,pin["heads"],pin["lit"],pin["city"]}.Concat(optional).ToArray())};
             }
-            static BinaryReader ReadPacket(JObject result)=>new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
+            static BinaryReader ReadPacket(JObject result)=>new BinaryReader(new MemoryStream((byte[])result["data"]));
             static double[] ReadValues(BinaryReader reader,int count)
             {
                 var a=new double[count];for(int i=0;i<count;i++)a[i]=reader.ReadDouble();return a;

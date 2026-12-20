@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         static double[] Unpack(JToken token)
         {
             if (token == null || token.Type == JTokenType.Null) return null;
-            var bytes = Convert.FromBase64String((string)token);
+            var bytes = (byte[])token;
             var a = new double[bytes.Length / 8];
             Buffer.BlockCopy(bytes, 0, a, 0, bytes.Length);
             return a;
@@ -112,7 +112,7 @@ namespace Ledger.Simulation
                 lent = Read("lent"), debt = Read("debt"), output = Read("output"), union = Read("union"),
                 rate = Read("rate"), spend = Read("spend"), works = Read("works");
             int nL = (int)packet["nL"], tariff = (int)packet["tariff"], spending = (int)packet["spending"];
-            var calc = Convert.FromBase64String((string)packet["calc"]);
+            var calc = (byte[])packet["calc"];
             var shifts = packet["shifts"];
             var phases = (JArray)packet["phases"];
             double[] units = { .75, .55, .10, .10, .10 };
@@ -200,7 +200,7 @@ namespace Ledger.Simulation
             }
             var data = new byte[values.Length * 8];
             Buffer.BlockCopy(values, 0, data, 0, data.Length);
-            return new JObject { ["data"] = Convert.ToBase64String(data), ["changes"] = Convert.ToBase64String(changes) };
+            return new JObject { ["data"] = data, ["changes"] = changes };
         }
     }
 }

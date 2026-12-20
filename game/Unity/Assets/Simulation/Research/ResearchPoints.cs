@@ -20,7 +20,7 @@ namespace Ledger.Simulation
 
         static T[] Read<T>(JObject packet, string name, int size) where T : struct
         {
-            var bytes = Convert.FromBase64String((string)packet[name]);
+            var bytes = (byte[])packet[name];
             var values = new T[bytes.Length / size];
             Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
             return values;
@@ -30,8 +30,8 @@ namespace Ledger.Simulation
         {
             var techs = tables["techs"];
             int count = techs.Count, width = (int)packet["width"], weeks = (int)packet["credit"];
-            var known = Convert.FromBase64String((string)packet["known"]);
-            var auto = Convert.FromBase64String((string)packet["auto"]);
+            var known = (byte[])packet["known"];
+            var auto = (byte[])packet["auto"];
             var queue = Read<short>(packet, "queue", 2);
             var cost = Read<double>(packet, "cost", 8);
             var progress = Read<double>(packet, "prog", 8);
@@ -109,7 +109,7 @@ namespace Ledger.Simulation
                     edits.Write(available);
                 }
             }
-            return new JObject { ["edits"] = Convert.ToBase64String(stream.ToArray()) };
+            return new JObject { ["edits"] = stream.ToArray() };
         }
     }
 }

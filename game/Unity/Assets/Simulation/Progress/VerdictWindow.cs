@@ -24,8 +24,9 @@ namespace Ledger.Simulation
             public double[] ValueAdded, Income, Wage;
         }
 
-        static double[] Numbers(JToken source, string key) =>
-            (double[])SaveArrays.Decode((JObject)source[key]);
+        readonly ColumnAccess columns;
+        double[] Numbers(JToken source, string key) =>
+            (double[])columns.Read(source[key]);
 
         internal static double Median(IEnumerable<double> source)
         {
@@ -36,8 +37,9 @@ namespace Ledger.Simulation
 
         public VerdictWindow(SaveEnvelope save, GameTables tables, bool early = false) : this(save.State,tables,early) { }
 
-        internal VerdictWindow(JObject state, GameTables tables, bool early)
+        internal VerdictWindow(JObject state, GameTables tables, bool early,ColumnAccess columns=default)
         {
+            this.columns=columns;
             world = state;
             this.tables = tables;
             this.early = early;
@@ -46,7 +48,7 @@ namespace Ledger.Simulation
             goods = (int)world["dims"]["nGoods"];
             services = (int)v["nSv"];
             int start = (int)world["startYear"];
-            var rec = (byte[])SaveArrays.Decode((JObject)v["rec"]);
+            var rec = (byte[])columns.Read(v["rec"]);
             var weeks = Numbers(v, "weeks");
             var pop = Numbers(v, "pop");
             var workers = Numbers(v, "workers");
@@ -86,7 +88,7 @@ namespace Ledger.Simulation
             double w = (double)acc["weeks"];
             double[] Annual(string key) => Numbers(acc, key).Select(x => x * (52 / w)).ToArray();
             var stateP = Numbers(acc, "stateP");
-            var owners = (int[])SaveArrays.Decode((JObject)world["states"]["nation"]);
+            var owners = (int[])columns.Read(world["states"]["nation"]);
             var median = new double[goods];
             for (int g = 0; g < goods; g++)
                 median[g] = Median(Enumerable.Range(0, owners.Length).Where(s => owners[s] >= 0).Select(s => stateP[s * goods + g] / w));
@@ -254,14 +256,14 @@ namespace Ledger.Simulation
                     because = parts.OrderByDescending(pair => pair.Item2).Select(pair => new { factor = pair.Item1, value = pair.Item2 })
                 }));
             }
-            foreach (var pair in values) v[pair.Key] = SaveArrays.Encode("Float64Array", pair.Value);
+            foreach (var pair in values) columns.Write(v,pair.Key,"Float64Array", pair.Value);
             var rank = new sbyte[nations];
             int position = 0;
             foreach (int n in Enumerable.Range(0, nations).Where(i => (bool?)tables["nations"][i]["playable"] != false)
                         .OrderByDescending(i => values["total"][i]))
                 rank[n] = unchecked((sbyte)++position);
-            v["rank"] = SaveArrays.Encode("Int8Array", rank);
-            v["grade"] = SaveArrays.Encode("Int8Array", grades);
+            columns.Write(v,"rank","Int8Array", rank);
+            columns.Write(v,"grade","Int8Array", grades);
         }
     }
 }

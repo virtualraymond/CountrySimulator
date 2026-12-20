@@ -50,9 +50,9 @@ namespace Ledger.Simulation
                 ["states"] = owner.Length, ["countries"] = countries, ["jobs"] = pin["nP"],
                 ["owner"] = new JArray(owner), ["annual"] = annual, ["weeks"] = date.Month % 3 == 2 ? 5 : 4,
                 ["pos"] = pos, ["league"] = new JArray(LeagueJobs(w)),
-                ["data"] = Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length)
+                ["data"] = stream.ToArray()
             });
-            using var reader = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)reply["data"])));
+            using var reader = new BinaryReader(new MemoryStream((byte[])reply["data"]));
             if (annual)
             {
                 foreach (var key in new[] { "grainYear", "rwYear" })
@@ -130,7 +130,7 @@ namespace Ledger.Simulation
                 ["count"] = count, ["week"] = week, ["duration"] = 52, ["previous"] = p["prevCrisisWeek"],
                 ["panic"] = panic != null, ["phase"] = phase != null, ["card"] = card != null,
                 ["league"] = new JArray(LeagueJobs(w)),
-                ["data"] = Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length)
+                ["data"] = stream.ToArray()
             };
             if (crisis != null) packet["crisis"] = crisis;
             var result = PoliticalWindows.Run(packet);

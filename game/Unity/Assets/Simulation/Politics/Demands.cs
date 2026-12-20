@@ -31,7 +31,7 @@ namespace Ledger.Simulation
             int[][][] shifts = packet["shifts"].Select(pair => pair.Select(list => list.Values<int>().ToArray()).ToArray()).ToArray();
             var needs = Prerequisites(tables);
             int laws = needs.Length, width = rows.Length;
-            using var source = new MemoryStream(Convert.FromBase64String((string)packet["data"]), false);
+            using var source = new MemoryStream((byte[])packet["data"], false);
             using var input = new BinaryReader(source);
             var owner = new int[S];
             var heads = new double[S];
@@ -131,7 +131,7 @@ namespace Ledger.Simulation
                     writer.Write(checked((short)best));
                 }
             }
-            return new JObject { ["data"] = Convert.ToBase64String(buffer.GetBuffer(), 0, (int)buffer.Length) };
+            return new JObject { ["data"] = buffer.ToArray() };
         }
     }
 }

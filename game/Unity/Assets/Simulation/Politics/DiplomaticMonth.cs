@@ -34,21 +34,21 @@ namespace Ledger.Simulation
             }
         }
 
-        static byte[] Bytes(JToken token) => Convert.FromBase64String((string)token);
+        static byte[] Bytes(JToken token) => (token?.Type is null or JTokenType.Null ? null : (byte[])token);
         double[] Numbers(string key)
         {
-            if ((string)p[key] == null) return new double[cells];
+            if ((p[key] == null || p[key].Type==JTokenType.Null)) return new double[cells];
             byte[] bytes = Bytes(p[key]);
             double[] values = new double[bytes.Length / 8];
             Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
             return values;
         }
 
-        static string Pack(double[] values)
+        static byte[] Pack(double[] values)
         {
             var bytes = new byte[values.Length * 8];
             Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
 
         void Both(bool[] mask, int a, int b)
@@ -184,7 +184,7 @@ namespace Ledger.Simulation
 
         void Wars(JObject result, double[] year, bool[] war)
         {
-            var levels = (string)p["levels"] == null ? null : Bytes(p["levels"]);
+            var levels = (p["levels"] == null || p["levels"].Type==JTokenType.Null) ? null : Bytes(p["levels"]);
             var tariff = p["tariff"].ToObject<int[]>();
             var prev = p["prevTariff"].ToObject<int[]>();
             var policy = new JArray();

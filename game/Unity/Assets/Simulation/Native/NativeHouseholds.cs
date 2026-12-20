@@ -15,27 +15,10 @@ namespace Ledger.Simulation
             return array as double[] ?? array.Cast<object>().Select(Convert.ToDouble).ToArray();
         }
 
-        static string Pack(double[] values)
-        {
-            if (values == null) return null;
-            var bytes = new byte[8 * values.Length];
-            Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-            return Convert.ToBase64String(bytes);
-        }
-
-        static double[] Read(JToken value)
-        {
-            var bytes = Convert.FromBase64String((string)value);
-            var data = new double[bytes.Length / 8];
-            Buffer.BlockCopy(bytes, 0, data, 0, bytes.Length);
-            return data;
-        }
-
-        static void Copy(NativeWorld w, JToken target, JToken value)
+        static void Copy(NativeWorld w,JToken target,double[] data)
         {
             if (target == null) return;
             var dest = w.Column(target);
-            var data = Read(value);
             if (data.Length != dest.Length) throw new ArgumentException(target.Path);
             if (dest is double[] d) data.CopyTo(d, 0);
             else for (int i = 0; i < data.Length; i++)
@@ -150,37 +133,27 @@ namespace Ledger.Simulation
             var h = w.State["households"];
             var hh = scratch["hh"] as JObject;
             int ns = tables["states"].Count;
-            string Availability(string key, string market)
+            void Availability(string key,string market)
             {
-                var prior = w.Column<byte>(h[key]);
-                var supply = Values(w, w.State[market]?["supply"]);
-                var buf = new byte[prior.Length + (prior.Length + 7) / 8];
-                prior.CopyTo(buf, 0);
-                for (int i = 0; i < prior.Length; i++)
-                    if (supply[i] > 0) buf[prior.Length + (i >> 3)] |= (byte)(1 << (i & 7));
-                return Convert.ToBase64String(buf);
+                var prior=w.Column<byte>(h[key]);
+                var supply=Values(w,w.State[market]?["supply"]);
+                for (int i=0;i<prior.Length;i++) prior[i]=(byte)(supply[i]>0 ? 4 : Math.Max(0,prior[i]-1));
             }
-            var packet = new JObject { ["states"] = ns, ["goods"] = Availability("avail", "markets"),
-                ["services"] = Availability("availK", "services") };
-            if (hh != null)
+            Availability("avail","markets");
+            Availability("availK","services");
+            if (hh!=null && h["heads"]!=null)
             {
-                foreach (var key in new[]{"heads","cpi","fE"})
-                    if (h[key] != null) packet[key] = Pack(Values(w,h[key]));
-                packet["svcPaid"] = Pack(Values(w, scratch["lab"]["svcPaid"]));
-                foreach (var key in new[]{"eatG","stapleQ","stapleNeed","stapleGot","spent","homeValue","C"})
-                    packet[key] = Pack(Values(w, hh[key]));
-                if (hh["curves"] != null)
+                double[] Input(string key,int size)
                 {
-                    packet["curves"] = Pack(Values(w, hh["curves"]));
-                    packet["mask"] = Convert.ToBase64String(w.Column<byte>(hh["mask"]));
-                    packet["v3Pkg"] = Package;
+                    var source=key is "heads" or "cpi" or "fE" ? h : key=="svcPaid" ? scratch["lab"] : hh;
+                    var values=Values(w,source[key]);
+                    if (values.Length!=size) throw new ArgumentException("Invalid household column "+key);
+                    return key=="fE" ? (double[])values.Clone() : values;
                 }
+                var mask=hh["curves"]!=null ? w.Column<byte>(hh["mask"]) : null;
+                var result=HouseholdOutcome.Calculate(ns,needs,Input,h["fE"]!=null,mask,PackageValues.Value);
+                foreach (var column in result) Copy(w,h[column.Key],column.Value);
             }
-            var result = HouseholdOutcome.Run(packet, tables);
-            foreach (var key in new[]{"avail","availK"})
-                Convert.FromBase64String((string)result[key]).CopyTo(w.Column<byte>(h[key]), 0);
-            foreach (var key in new[]{"foodFill","fE","level","realSpend"})
-                if (result[key] != null) Copy(w,h[key],result[key]);
             if (needs.Packages == null && !monthEnd) return;
             var mixer = new HouseholdMix(tables, needs);
             var owners = Values(w,w.State["states"]["nation"]).Select(x => (int)x).ToArray();

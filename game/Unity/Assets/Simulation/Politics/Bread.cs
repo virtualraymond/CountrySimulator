@@ -11,7 +11,7 @@ namespace Ledger.Simulation
 
         public static JObject Flags(JObject packet)
         {
-            using var source = new MemoryStream(Convert.FromBase64String((string)packet["data"]), false);
+            using var source = new MemoryStream((byte[])packet["data"], false);
             using var input = new BinaryReader(source);
             bool grain = (int)packet["grain"] >= 0;
             var flags = new byte[(int)packet["count"]];
@@ -25,7 +25,7 @@ namespace Ledger.Simulation
                 if (!(pin >= 0) && price > 1.4 * (sum / GrainWeeks)) flags[s] = 1;
             }
             if (source.Position != source.Length) throw new InvalidDataException("Grain index size mismatch");
-            return new JObject { ["data"] = Convert.ToBase64String(flags) };
+            return new JObject { ["data"] = flags };
         }
 
         static (double rate, double cap) Hunger(double fed)
@@ -40,7 +40,7 @@ namespace Ledger.Simulation
 
         public static JObject Unrest(JObject packet)
         {
-            using var source = new MemoryStream(Convert.FromBase64String((string)packet["data"]), false);
+            using var source = new MemoryStream((byte[])packet["data"], false);
             using var input = new BinaryReader(source);
             using var bytes = new MemoryStream();
             using var writer = new BinaryWriter(bytes);
@@ -219,7 +219,7 @@ namespace Ledger.Simulation
                 }
             }
             for (int s = 0; s < S; s++) writer.Write(multiplier[s] * tax[s]);
-            return new JObject { ["data"] = Convert.ToBase64String(bytes.GetBuffer(), 0, (int)bytes.Length) };
+            return new JObject { ["data"] = bytes.ToArray() };
         }
     }
 }

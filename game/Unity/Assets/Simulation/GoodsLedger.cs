@@ -13,7 +13,7 @@ namespace Ledger.Simulation
 
         static BinaryReader Read(JToken packet)
         {
-            byte[] bytes = Convert.FromBase64String((string)packet["data"]);
+            byte[] bytes = (byte[])packet["data"];
             return new BinaryReader(new MemoryStream(bytes, 0, bytes.Length, false, true));
         }
 

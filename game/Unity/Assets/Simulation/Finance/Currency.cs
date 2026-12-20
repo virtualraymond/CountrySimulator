@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         public static JObject Close(JObject packet)
         {
             int count=(int)packet["count"], regions=(int)packet["regions"], year=(int)packet["year"];
-            var bytes=Convert.FromBase64String((string)packet["data"]);
+            var bytes=(byte[])packet["data"];
             using var input=new BinaryReader(new MemoryStream(bytes,false));
             double[] Read(int n)
             {
@@ -130,7 +130,7 @@ namespace Ledger.Simulation
             writer.Write(stock);writer.Write(price);
             foreach(var array in new[]{gold,silver,hg,hs,foreign,bonds,owed,noted,draining,par,history,purse})
                 foreach(double x in array) writer.Write(x);
-            return new JObject {["data"]=Convert.ToBase64String(stream.ToArray()),["floats"]=floats,
+            return new JObject {["data"]=stream.ToArray(),["floats"]=floats,
                 ["revalue"]=revalue,["drain"]=drain};
         }
     }

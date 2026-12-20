@@ -194,10 +194,8 @@ namespace Ledger.Simulation
             var yearly = new double[Width(w)];
             var made = Values(w, state["flows"]["made"]);
             for (int i = 0; i < made.Length; i++) yearly[i % yearly.Length] += 52 * made[i];
-            var overseas = TraderSettlement.Initialize(yearly, Tables(w));
-            foreach (var p in overseas.Properties())
-                if (p.Value is JObject marker && marker["$ta"] != null)
-                    p.Value = w.AddColumn(SaveArrays.Decode(marker), (string)marker["$ta"]);
+            // Reference and current prices start equal but must stay independent.
+            var overseas=TraderSettlement.Initialize(yearly,Tables(w),(kind,values)=>w.AddColumn((Array)values.Clone(),kind));
             state["continent"]["overseas"] = overseas;
         }
     }

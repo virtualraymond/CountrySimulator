@@ -39,7 +39,7 @@ namespace Ledger.Simulation
             return (int?)(bloc?["principles"] as JObject)?["freedom_of_movement"]??0;
         }
 
-        static string Edges(NativeWorld w,GameTables t)
+        static byte[] Edges(NativeWorld w,GameTables t)
         {
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
@@ -63,7 +63,7 @@ namespace Ledger.Simulation
                 writer.Write((byte)((At(w,l?["closed"],i)!=0?1:0)|(rail?2:0)|(river||At(w,l?["canal"],i)!=0?4:0)));
                 i++;
             }
-            return Convert.ToBase64String(stream.ToArray());
+            return stream.ToArray();
         }
 
         static void Sparse(BinaryWriter writer,double[] a)
@@ -108,9 +108,9 @@ namespace Ledger.Simulation
                     foreach(object x in a) writer.Write(Convert.ToDouble(x));
                 }
                 Sparse(writer,D(w,"pop","ties"));
-                packet["data"]=Convert.ToBase64String(stream.ToArray());
+                packet["data"]=stream.ToArray();
             }
-            var data=Convert.FromBase64String((string)MigrationPlans.Run(packet,t)["data"]);
+            var data=(byte[])MigrationPlans.Run(packet,t)["data"];
             using var reader=new BinaryReader(new MemoryStream(data));
             int S=t["states"].Count;
             var travel=reader.ReadBytes(S*S);

@@ -51,17 +51,17 @@ namespace Ledger.Simulation
 
         static T[] Read<T>(JObject packet, string key, int size) where T : struct
         {
-            var data = Convert.FromBase64String((string)packet[key]);
+            var data = (byte[])packet[key];
             var values = new T[data.Length / size];
             Buffer.BlockCopy(data, 0, values, 0, data.Length);
             return values;
         }
 
-        static string Encode(double[] values)
+        static byte[] Encode(double[] values)
         {
             var bytes = new byte[values.Length * sizeof(double)];
             Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
 
         double[] Literacy(JObject packet)
@@ -91,8 +91,8 @@ namespace Ledger.Simulation
             var exp = Read<double>(packet, "exp", 8);
             var first = Read<short>(packet, "first", 2);
             var firstWeek = Read<int>(packet, "firstWeek", 4);
-            var know = Convert.FromBase64String((string)packet["known"]);
-            var pact = packet["pact"] != null ? Convert.FromBase64String((string)packet["pact"]) : null;
+            var know = (byte[])packet["known"];
+            var pact = packet["pact"] != null ? (packet["pact"]?.Type is null or JTokenType.Null ? null : (byte[])packet["pact"]) : null;
             var literacy = Literacy(packet);
             var costs = new double[nations * count];
             var spread = new double[costs.Length];

@@ -11,7 +11,7 @@ namespace Ledger.Simulation
 
         static double[] Dense(JToken data)
         {
-            byte[] bytes = Convert.FromBase64String((string)data);
+            byte[] bytes = (byte[])data;
             var values = new double[bytes.Length / sizeof(double)];
             Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
             return values;
@@ -22,7 +22,7 @@ namespace Ledger.Simulation
             if (!(grid is JObject column)) return Array.Empty<double>();
             if (column["dense"] != null) return Dense(column["dense"]);
             var values = new double[(int)column["length"]];
-            var bytes = Convert.FromBase64String((string)column["sparse"]);
+            var bytes = (byte[])column["sparse"];
             using var reader = new BinaryReader(new MemoryStream(bytes));
             while (reader.BaseStream.Position < bytes.Length)
             {
@@ -55,7 +55,7 @@ namespace Ledger.Simulation
             string Good(int g) => "good:" + (string)tables["goods"][g]["id"];
 
             var want = new double[states * goods];
-            byte[] lots = Convert.FromBase64String((string)packet["lots"]);
+            byte[] lots = (byte[])packet["lots"];
             using (var reader = new BinaryReader(new MemoryStream(lots)))
             {
                 while (reader.BaseStream.Position < lots.Length)

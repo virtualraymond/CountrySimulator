@@ -45,7 +45,7 @@ namespace Ledger.Simulation
             }
             int Nation(int s)=>(int)V(state["states"],"nation",s);
             static bool On(JToken token)=>token!=null && token.Type!=JTokenType.Null && (bool)token;
-            static BinaryReader Reader(JObject result)=>new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
+            static BinaryReader Reader(JObject result)=>new BinaryReader(new MemoryStream((byte[])result["data"]));
 
             double Free(int s)
             {
@@ -83,7 +83,7 @@ namespace Ledger.Simulation
                     foreach(var b in buildings)
                         if((string)b["type"]=="tax_offices" && !On(b["closed"]) && !On(b["mothballed"]))
                             Put((int)b["state"],(double)b["capacity"],(double)b["run"]);
-                return new JObject {["data"]=Convert.ToBase64String(stream.ToArray()),["week"]=week,
+                return new JObject {["data"]=stream.ToArray(),["week"]=week,
                     ["np"]=np,["co"]=co,["fm"]=fm,["mint"]=On(state["fin"]?["on"]) && state["continent"]?["bullion"] is JObject};
             }
             void Book(int n,int t,double due,double paid)

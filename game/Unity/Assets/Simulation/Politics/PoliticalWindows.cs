@@ -9,7 +9,7 @@ namespace Ledger.Simulation
         public static JObject Run(JObject packet)
         {
             int count = (int)packet["count"], week = (int)packet["week"], until = week + (int)packet["duration"];
-            var data = Convert.FromBase64String((string)packet["data"]);
+            var data = (byte[])packet["data"];
             using var source = new MemoryStream(data, false);
             using var input = new BinaryReader(source);
             var famine = new bool[count];

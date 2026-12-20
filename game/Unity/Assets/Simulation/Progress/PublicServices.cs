@@ -123,14 +123,14 @@ namespace Ledger.Simulation
 
         public static JObject Run(JObject packet)
         {
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"]), false));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
             using var bytes = new MemoryStream();
             using var output = new BinaryWriter(bytes);
             int states = (int)packet["S"], nations = (int)packet["N"];
             var owner = Read(input, states);
             if ((bool?)packet["access"] == true) Access(packet, input, output, states, nations, owner);
             else Buildings(input, output, states, nations, owner);
-            return new JObject { ["data"] = Convert.ToBase64String(bytes.ToArray()) };
+            return new JObject { ["data"] = bytes.ToArray() };
         }
     }
 }

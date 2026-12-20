@@ -51,7 +51,7 @@ namespace Ledger.Simulation
             Apply(save.State,tables,cmd);
         }
 
-        internal static void Apply(JObject world, GameTables tables, JObject cmd)
+        internal static void Apply(JObject world, GameTables tables, JObject cmd,ColumnAccess columns=default)
         {
             var nations = world["nations"];
             var args = cmd["args"] as JObject;
@@ -67,9 +67,9 @@ namespace Ledger.Simulation
 
             if (kind == "quarantine")
             {
-                var flags = (byte[])SaveArrays.Decode((JObject)nations["quarantine"]);
+                var flags = (byte[])columns.Read(nations["quarantine"]);
                 flags[n] = (byte)(args?["on"] != null && Enabled(args["on"]) ? 1 : 0);
-                nations["quarantine"] = SaveArrays.Encode("Uint8Array",flags);
+                columns.Write(nations,"quarantine","Uint8Array",flags);
                 return;
             }
             if (kind == "set_economic_system")
@@ -83,9 +83,9 @@ namespace Ledger.Simulation
                     _ => -1
                 };
                 if (step < 0) { Reject("unknown_law"); return; }
-                var econ = (sbyte[])SaveArrays.Decode((JObject)nations["econ"]);
+                var econ = (sbyte[])columns.Read(nations["econ"]);
                 econ[n] = (sbyte)step;
-                nations["econ"] = SaveArrays.Encode("Int8Array",econ);
+                columns.Write(nations,"econ","Int8Array",econ);
                 return;
             }
             if (kind == "set_plan_order")
@@ -101,7 +101,7 @@ namespace Ledger.Simulation
 
             int s = Index("states",state), g = Index("goods",good);
             if (kind != "set_decree" && s < 0) { Reject("unknown_state"); return; }
-            if (kind == "set_store_order" && ((int[])SaveArrays.Decode((JObject)world["states"]["nation"]))[s] != n)
+            if (kind == "set_store_order" && ((int[])columns.Read(world["states"]["nation"]))[s] != n)
             { Reject("not_own_state"); return; }
             if (g < 0) { Reject("unknown_good"); return; }
 
@@ -131,9 +131,9 @@ namespace Ledger.Simulation
             {
                 double mult = Multiplier(args?["mult"]);
                 if (!(mult >= 0 && mult <= 10)) { Reject("bad_mult"); return; }
-                var output = (double[])SaveArrays.Decode((JObject)world["mods"]["output"]);
+                var output = (double[])columns.Read(world["mods"]["output"]);
                 output[s * (int)world["dims"]["nGoods"] + g] = mult;
-                world["mods"]["output"] = SaveArrays.Encode("Float64Array",output);
+                columns.Write(world["mods"],"output","Float64Array",output);
             }
         }
     }

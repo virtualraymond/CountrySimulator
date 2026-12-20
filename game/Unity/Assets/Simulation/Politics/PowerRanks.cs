@@ -27,7 +27,7 @@ namespace Ledger.Simulation
         public static JObject Run(JObject packet, GameTables tables)
         {
             if (packet["data"] == null) return new JObject();
-            using var stream = new MemoryStream(Convert.FromBase64String((string)packet["data"]), false);
+            using var stream = new MemoryStream((byte[])packet["data"], false);
             using var input = new BinaryReader(stream);
             if (stream.Length % 21 != 0) throw new InvalidDataException("Power rank packet size mismatch");
             int count = (int)(stream.Length / 21), week = (int)packet["week"];
@@ -82,7 +82,7 @@ namespace Ledger.Simulation
                 writer.Write((sbyte)next);
                 writer.Write(below);
             }
-            return new JObject { ["data"] = Convert.ToBase64String(bytes.GetBuffer(), 0, (int)bytes.Length) };
+            return new JObject { ["data"] = bytes.ToArray() };
         }
     }
 }

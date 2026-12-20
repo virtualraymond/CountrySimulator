@@ -23,7 +23,7 @@ namespace Ledger.Simulation
 
             var laws = packet["laws"].ToObject<int[]>();
             byte[] tech = packet["tech"] != null && tables.Has("techs")
-                ? Convert.FromBase64String((string)packet["tech"]) : null;
+                ? (packet["tech"]?.Type is null or JTokenType.Null ? null : (byte[])packet["tech"]) : null;
             var add = packet["add"]?.ToObject<int[]>();
             int Cap(int n)
             {

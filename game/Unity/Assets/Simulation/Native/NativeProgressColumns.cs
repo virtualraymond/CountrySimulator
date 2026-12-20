@@ -16,7 +16,7 @@ namespace Ledger.Simulation
         }
 
         // The weekly kernel reads uniform doubles, even when the native column is narrower.
-        string WithAccounts(List<double> buffer)
+        byte[] WithAccounts(List<double> buffer)
         {
             var buildings = w.Data["buildings"];
             foreach (var b in state["buildings"])
@@ -30,11 +30,11 @@ namespace Ledger.Simulation
             }
             var bytes = new byte[buffer.Count*8];
             Buffer.BlockCopy(buffer.ToArray(),0,bytes,0,bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
         void Install(JObject result, IEnumerable<JToken> targets)
         {
-            var bytes = Convert.FromBase64String((string)result["data"]);
+            var bytes = (byte[])result["data"];
             int offset=0;
             foreach (var target in targets)
             {

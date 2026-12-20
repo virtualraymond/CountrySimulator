@@ -56,7 +56,7 @@ namespace Ledger.Simulation
         {
             if (scratch["offers"] == null) Freeze(w, scratch);
             if (!(scratch["offers"] is JObject offers)) return;
-            var bytes = Convert.FromBase64String((string)offers["data"]);
+            var bytes = (byte[])offers["data"];
             if (bytes.Length == 0) return;
             var trade = w.State["trade"];
             var tables = NativeData.Tables(w.Data);

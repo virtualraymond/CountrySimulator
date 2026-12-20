@@ -47,7 +47,7 @@ namespace Ledger.Simulation
         {
             int nations = (int)packet["nations"], states = (int)packet["states"], professions = (int)packet["professions"];
             var types = packet["types"].Values<string>().Select(type => new Building(tables, type)).ToArray();
-            using var input = new MemoryStream(Convert.FromBase64String((string)packet["data"]), false);
+            using var input = new MemoryStream((byte[])packet["data"], false);
             using var reader = new BinaryReader(input);
             using var output = new MemoryStream();
             using var writer = new BinaryWriter(output);
@@ -198,7 +198,7 @@ namespace Ledger.Simulation
                 }
                 writer.Write(-1);
             }
-            return new JObject { ["data"] = Convert.ToBase64String(output.GetBuffer(), 0, (int)output.Length) };
+            return new JObject { ["data"] = output.ToArray() };
         }
     }
 }

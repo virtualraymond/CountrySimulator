@@ -66,17 +66,17 @@ namespace Ledger.Simulation
 
         public static JObject Run(JObject packet, GameTables tables)
         {
-            string data = (string)packet["data"];
+            var data = (packet["data"]?.Type is null or JTokenType.Null ? null : (byte[])packet["data"]);
             if (data == null) return new JObject();
             int count = tables["nations"].Count, week = (int)packet["week"];
             bool end = (bool)packet["monthEnd"], banks = (bool)packet["banks"], labour = (bool)packet["labour"];
             int? head = end && banks ? ((int)packet["ringHead"] + 1) % Ring : (int?)null;
-            var tech = Convert.FromBase64String((string)packet["tech"]);
+            var tech = (byte[])packet["tech"];
             var techs = tables.Has("techs") ? tables["techs"] : null;
             int rescue = techs?.IndexOf("T-38") ?? -1, inspect = techs?.IndexOf("T-44") ?? -1;
             bool Knows(int n, int t) => t >= 0 && n * techs.Count + t < tech.Length && tech[n * techs.Count + t] == 1;
 
-            var bytes = Convert.FromBase64String(data);
+            var bytes = data;
             using var input = new BinaryReader(new MemoryStream(bytes));
             using var output = new MemoryStream();
             using var writer = new BinaryWriter(output);
@@ -182,7 +182,7 @@ namespace Ledger.Simulation
             if (input.BaseStream.Position != stateOffset) throw new InvalidDataException("Central bank packet dimensions");
             writer.Write(active > 0 ? sum / active : .05);
             return new JObject {
-                ["data"] = Convert.ToBase64String(output.ToArray()), ["ringHead"] = head, ["reasons"] = reasons
+                ["data"] = output.ToArray(), ["ringHead"] = head, ["reasons"] = reasons
             };
         }
     }

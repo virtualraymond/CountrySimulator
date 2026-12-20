@@ -33,11 +33,11 @@ namespace Ledger.Simulation
                 writer.Write(Get(w,s["households"]["jobless"],i)); writer.Write(Get(w,s["households"]["labour"],i));
             }
             var result=Ledger.Simulation.CentralBank.Run(new JObject {
-                ["data"]=Convert.ToBase64String(stream.ToArray()),
-                ["tech"]=Convert.ToBase64String(nat["tech"] is JObject?w.Column<byte>(nat["tech"]):Array.Empty<byte>()),
+                ["data"]=stream.ToArray(),
+                ["tech"]=nat["tech"] is JObject?w.Column<byte>(nat["tech"]):Array.Empty<byte>(),
                 ["week"]=s["week"],["monthEnd"]=Date(w).MonthEnd,["banks"]=b!=null,["labour"]=labour,["ringHead"]=head
             },Tables(w));
-            using var input=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
+            using var input=new BinaryReader(new MemoryStream((byte[])result["data"]));
             int? next=(int?)result["ringHead"];
             for(int i=0;i<count;i++)
             {

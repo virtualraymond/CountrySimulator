@@ -30,7 +30,7 @@ namespace Ledger.Simulation
             var types = packet["types"].Select(t => new {
                 Id = (string)t[0], Weight = (double)t[1], Infrastructure = (bool)t[2]
             }).ToArray();
-            using var source = new MemoryStream(Convert.FromBase64String((string)packet["data"]), false);
+            using var source = new MemoryStream((byte[])packet["data"], false);
             using var input = new BinaryReader(source);
             var markets = new List<(int state, double signal)>(states.Length);
             foreach (int s in states)

@@ -188,9 +188,9 @@ namespace Ledger.Simulation
             }
             var result=Currency.Close(new JObject {
                 ["count"]=count,["year"]=Date(w).Year,["regions"]=o==null?-1:w.Column(o["purse"]).Length,
-                ["old"]=bu["plan"]["oldRealmsGold"],["loans"]=loans,["data"]=Convert.ToBase64String(stream.ToArray())
+                ["old"]=bu["plan"]["oldRealmsGold"],["loans"]=loans,["data"]=stream.ToArray()
             });
-            using var input=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
+            using var input=new BinaryReader(new MemoryStream((byte[])result["data"]));
             void Read(JToken field) { for(int i=0;i<w.Column(field).Length;i++) Set(w,field,i,input.ReadDouble()); }
             NativeWorld.Put(bu,"silverStock",input.ReadDouble()); NativeWorld.Put(bu,"silverPrice",input.ReadDouble());
             foreach(var field in fields) Read(field);

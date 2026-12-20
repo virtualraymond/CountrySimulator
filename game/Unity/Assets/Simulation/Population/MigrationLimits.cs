@@ -40,11 +40,11 @@ namespace Ledger.Simulation
             int states = (int)packet["states"], width = states + (int)packet["regions"];
             int np = (int)packet["professions"], co = (int)packet["co"];
             var exits = new Exit[(int)packet["exits"]];
-            var bytes = Convert.FromBase64String((string)packet["ages"]);
+            var bytes = (byte[])packet["ages"];
             var ages = new double[3 * states * np];
             if (bytes.Length != ages.Length * 8) throw new InvalidDataException("Migration population dimensions");
             Buffer.BlockCopy(bytes, 0, ages, 0, bytes.Length);
-            using var reader = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            using var reader = new BinaryReader(new MemoryStream((byte[])packet["data"]));
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             double Read() => reader.ReadDouble();
@@ -160,7 +160,7 @@ namespace Ledger.Simulation
                 if (!changed) continue;
                 writer.Write(pair.Key); writer.Write(e.Last); writer.Write(e.Amount);
             }
-            return new JObject { ["data"] = Convert.ToBase64String(stream.ToArray()) };
+            return new JObject { ["data"] = stream.ToArray() };
         }
     }
 }

@@ -13,7 +13,7 @@ namespace Ledger.Simulation
             return Apply(save.State,tables,cmd,reasons);
         }
 
-        internal static bool Apply(JObject state, GameTables tables, JObject cmd, JArray reasons)
+        internal static bool Apply(JObject state, GameTables tables, JObject cmd, JArray reasons,ColumnAccess columns=default)
         {
             var args = cmd["args"] as JObject;
             string kind = (string)cmd["kind"];
@@ -59,7 +59,7 @@ namespace Ledger.Simulation
             string set = token?.Type == JTokenType.String ? (string)token : null;
             if (set != "A" && set != "B") return Reject("bad_set");
             if (!(state["progress"] is JObject)) return Reject("no_archetype");
-            var paths = new NationalPaths(state, tables);
+            var paths = new NationalPaths(state, tables,columns);
             if (paths.Archetype[n] < 0) return Reject("no_archetype");
             if (paths.Fork[n] >= 0) return Reject("chosen");
             if (paths.Date.Year < NationalPaths.From || paths.Date.Year > NationalPaths.To) return Reject("window");
@@ -80,15 +80,17 @@ namespace Ledger.Simulation
 
         internal NationalPaths(SaveEnvelope save, GameTables tables) : this(save.State,tables) { }
 
-        internal NationalPaths(JObject world, GameTables tables)
+        readonly ColumnAccess columns;
+        internal NationalPaths(JObject world, GameTables tables,ColumnAccess columns=default)
         {
+            this.columns=columns;
             state = world;
             this.tables = tables;
             Date = Calendar(world);
             var progress = world["progress"];
-            Archetype = (sbyte[])SaveArrays.Decode((JObject)progress["archetype"]);
-            Fork = (sbyte[])SaveArrays.Decode((JObject)progress["fork"]);
-            forkWeek = (int[])SaveArrays.Decode((JObject)progress["forkWeek"]);
+            Archetype = (sbyte[])columns.Read(progress["archetype"]);
+            Fork = (sbyte[])columns.Read(progress["fork"]);
+            forkWeek = (int[])columns.Read(progress["forkWeek"]);
         }
 
         static GameDate Calendar(JObject world) => new GameDate((int)world["week"], (int)world["startYear"]);
@@ -105,8 +107,8 @@ namespace Ledger.Simulation
 
         internal void Store()
         {
-            state["progress"]["fork"] = SaveArrays.Encode("Int8Array", Fork);
-            state["progress"]["forkWeek"] = SaveArrays.Encode("Int32Array", forkWeek);
+            columns.Write(state["progress"],"fork","Int8Array", Fork);
+            columns.Write(state["progress"],"forkWeek","Int32Array", forkWeek);
         }
 
         public static void Weekly(SaveEnvelope save, GameTables tables)

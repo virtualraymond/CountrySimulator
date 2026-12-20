@@ -111,7 +111,7 @@ namespace Ledger.Simulation
                 }
                 p["capital"]=cap;
                 p["states"]=states;
-                p["cells"]=Convert.ToBase64String(bytes.ToArray());
+                p["cells"]=bytes.ToArray();
                 p["counters"]=new JArray(Counters.Select(k=>new JArray(w.Column<short>(a["tw"][k]).Skip(n*ng).Take(ng))));
             }
             else
@@ -139,7 +139,7 @@ namespace Ledger.Simulation
                     var year=w.Column<double>(marker);
                     for(int i=0;i<year.Length;i++) if(year[i]!=0) { writer.Write(i); writer.Write(year[i]); }
                 }
-                p["year"]=Convert.ToBase64String(bytes.ToArray());
+                p["year"]=bytes.ToArray();
                 var levels=new JArray();
                 for(int g=0;g<ng;g++)
                 {

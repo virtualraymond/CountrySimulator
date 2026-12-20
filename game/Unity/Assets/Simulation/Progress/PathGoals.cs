@@ -25,12 +25,14 @@ namespace Ledger.Simulation
 
         public PathGoals(SaveEnvelope save, GameTables tables, JObject goals) : this(save.State,tables,goals) { }
 
-        internal PathGoals(JObject state, GameTables tables, JObject goals)
+        readonly ColumnAccess columns;
+        internal PathGoals(JObject state, GameTables tables, JObject goals,ColumnAccess columns=default)
         {
+            this.columns=columns;
             world = state;
             this.tables = tables;
             this.goals = goals;
-            paths = new NationalPaths(world, tables);
+            paths = new NationalPaths(world, tables,columns);
         }
 
         public JArray GoalsOf(int nation) => paths.GoalsOf(goals, nation);
@@ -44,7 +46,7 @@ namespace Ledger.Simulation
         Array Data(JToken token)
         {
             if (!decoded.TryGetValue(token, out var values))
-                decoded.Add(token, values = SaveArrays.Decode((JObject)token));
+                decoded.Add(token, values = columns.Read(token));
             return values;
         }
 
@@ -135,7 +137,7 @@ namespace Ledger.Simulation
                     points[n] += Points(p);
                 }
             }
-            world["verdict"]["goal"] = SaveArrays.Encode("Float64Array", progress);
+            columns.Write(world["verdict"],"goal","Float64Array", progress);
             return points;
         }
     }

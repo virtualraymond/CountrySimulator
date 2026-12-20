@@ -38,19 +38,19 @@ namespace Ledger.Simulation
 
         static T[] Decode<T>(JObject packet, string key, int size = 8) where T : struct
         {
-            string text = (string)packet[key];
+            var text = (packet[key]?.Type is null or JTokenType.Null ? null : (byte[])packet[key]);
             if (text == null) return null;
-            var bytes = Convert.FromBase64String(text);
+            var bytes = text;
             var values = new T[bytes.Length / size];
             Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
             return values;
         }
 
-        static string Encode(Array values)
+        static byte[] Encode(Array values)
         {
             var bytes = new byte[Buffer.ByteLength(values)];
             Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
 
         Professions(JObject packet, GameTables tables)
@@ -268,7 +268,7 @@ namespace Ledger.Simulation
             }
             return new JObject
             {
-                ["moves"] = Convert.ToBase64String(stream.ToArray()),
+                ["moves"] = stream.ToArray(),
                 ["qual"] = Encode(qual), ["poor"] = Encode(poor), ["land"] = Encode(land)
             };
         }

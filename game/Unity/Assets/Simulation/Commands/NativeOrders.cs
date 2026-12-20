@@ -123,7 +123,7 @@ namespace Ledger.Simulation
                 var v = state[parent]?[key];
                 if (v == null) return;
                 view[parent] ??= new JObject();
-                view[parent][key] = v is JObject && v["$ta"] != null ? SaveArrays.Encode((string)v["$ta"], w.Column(v)) : v;
+                view[parent][key] = v;
             }
             switch (kind)
             {
@@ -138,15 +138,15 @@ namespace Ledger.Simulation
                 case "set_economic_system": Include("nations","econ"); break;
                 case "quarantine": Include("nations","quarantine"); break;
             }
-            if (kind is "choose_path" or "progress_setup") ProgressCommands.Apply(view,tables,cmd,reasons);
-            else StandingOrders.Apply(view,tables,cmd);
+            if (kind is "choose_path" or "progress_setup") ProgressCommands.Apply(view,tables,cmd,reasons,new ColumnAccess(w.Column));
+            else StandingOrders.Apply(view,tables,cmd,new ColumnAccess(w.Column));
             foreach (var parent in new[]{"nations","mods","progress","setup"})
             {
                 if (!(view[parent] is JObject fields)) continue;
                 foreach (var p in fields.Properties())
                 {
                     if (p.Value is JObject marker && marker["$ta"] != null)
-                        SaveArrays.Decode(marker).CopyTo(w.Column(state[parent][p.Name]),0);
+                        continue;
                     else state[parent][p.Name]=p.Value;
                 }
             }

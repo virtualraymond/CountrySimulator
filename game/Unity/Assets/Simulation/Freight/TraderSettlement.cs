@@ -102,7 +102,7 @@ namespace Ledger.Simulation
             return match.Success ? double.Parse(match.Value, CultureInfo.InvariantCulture) / 100 : 0;
         }
 
-        internal static JObject Initialize(double[] yearly, GameTables tables)
+        internal static JObject Initialize(double[] yearly, GameTables tables,Func<string,Array,JObject> store=null)
         {
             const int ring = 52;
             int regions = tables.Has("overseas_regions") ? tables["overseas_regions"].Count : 0;
@@ -135,14 +135,15 @@ namespace Ledger.Simulation
                     for (int k = 0; k < ring; k++) history[i * ring + k] = normal[i] / ring;
                 }
             }
-            JObject F(double[] values) => SaveArrays.Encode("Float64Array", values);
+            store??=SaveArrays.Encode;
+            JObject F(double[] values) => store("Float64Array", values);
             var result = new JObject
             {
-                ["side"] = SaveArrays.Encode("Int8Array", side), ["ref"] = F(price), ["price"] = F(price),
+                ["side"] = store("Int8Array", side), ["ref"] = F(price), ["price"] = F(price),
                 ["normal"] = F(normal), ["pool"] = F(pool), ["inbound"] = F(new double[n]),
                 ["shipped"] = F(shipped), ["bought"] = F(bought), ["purse"] = F(purse),
                 ["normalPurse"] = F(purse), ["cycle"] = F(cycle), ["cycleOn"] = 1,
-                ["status"] = SaveArrays.Encode("Int8Array", new sbyte[n])
+                ["status"] = store("Int8Array", new sbyte[n])
             };
             foreach (string key in new[] { "wkRefill", "wkBought", "wkSent", "wkSold", "wkSpoil", "soldCum", "paidCum" })
                 result[key] = F(new double[n]);

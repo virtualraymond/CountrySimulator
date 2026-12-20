@@ -109,9 +109,9 @@ namespace Ledger.Simulation
             var result=Emigration.Run(new JObject{
                 ["S"]=S,["P"]=P,["R"]=R,["ha"]=m["ha"],["year"]=MigrationYear(w),["mf"]=mf,["plan"]=plan,
                 ["hand"]=hand,["limit"]=1e18,["profiles"]=new JArray(m["regions"].Select(r=>r["prof"])),
-                ["sizes"]=new JArray(memories.Select(a=>a.Length)),["routes"]=routes,["data"]=Convert.ToBase64String(stream.ToArray())
+                ["sizes"]=new JArray(memories.Select(a=>a.Length)),["routes"]=routes,["data"]=stream.ToArray()
             });
-            using var reader=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
+            using var reader=new BinaryReader(new MemoryStream((byte[])result["data"]));
             foreach(var a in memories) for(int i=0;i<a.Length;i++) a[i]=reader.ReadDouble();
             foreach(var exit in result["exits"]) exits.Add(exit);
             return Enumerable.Range(0,S).Select(_=>reader.ReadDouble()).ToArray();
@@ -200,10 +200,10 @@ namespace Ledger.Simulation
                 writer.Write(n[g*3]); writer.Write(n[g*3+1]); writer.Write(n[g*3+2]); writer.Write(cash[g]);
             }
             var result=Distress.Run(new JObject{
-                ["data"]=Convert.ToBase64String(stream.ToArray()),["profiles"]=new JArray(m["regions"].Select(x=>x["prof"]))
+                ["data"]=stream.ToArray(),["profiles"]=new JArray(m["regions"].Select(x=>x["prof"]))
             });
-            if(string.IsNullOrEmpty((string)result["data"])) return;
-            using var reader=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
+            if(result["data"]?.Type is null or JTokenType.Null || ((byte[])result["data"]).Length==0) return;
+            using var reader=new BinaryReader(new MemoryStream((byte[])result["data"]));
             int r=(int)result["region"];
             while(reader.BaseStream.Position<reader.BaseStream.Length)
             {
@@ -238,7 +238,7 @@ namespace Ledger.Simulation
                 NativeWorld.Put(port,"par",At(w,nat["par"],n,1)); NativeWorld.Put(port,"tenure",At(w,nat["landReform"],n,3));
                 NativeWorld.Put(port,"free",At(w,p["freeLand"],t)); NativeWorld.Put(port,"plot",At(w,inputs["plotIncome"],t));
             }
-            string Pack(string key)=>Encode(D(w,"pop",key));
+            byte[] Pack(string key)=>Encode(D(w,"pop",key));
             JArray List(JToken marker)=>new JArray(w.Column(marker).Cast<object>());
             var purse=((w.State["continent"] as JObject)?["overseas"] as JObject)?["purse"];
             var result=Immigration.Run(new JObject{

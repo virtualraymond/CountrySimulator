@@ -177,7 +177,7 @@ namespace Ledger.Simulation
                     foreach(var job in staff) { Short(job.p); Num(job.ladder); Num(job.count); }
                 }
                 return new JObject { ["nations"]=nn,["states"]=ns,["professions"]=np,["records"]=valid,["bonds"]=bonds.Count,
-                    ["projects"]=projects,["types"]=new JArray(types),["data"]=Convert.ToBase64String(stream.ToArray()) };
+                    ["projects"]=projects,["types"]=new JArray(types),["data"]=stream.ToArray() };
             }
 
             public void Budget()

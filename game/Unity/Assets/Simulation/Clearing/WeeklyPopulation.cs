@@ -48,7 +48,7 @@ namespace Ledger.Simulation
 
         JObject Compute(JObject packet)
         {
-            byte[] Bytes(string key) => (string)packet[key] is string data ? Convert.FromBase64String(data) : null;
+            byte[] Bytes(string key) => (packet[key]?.Type is null or JTokenType.Null ? null : (byte[])packet[key]);
             double[] Read(string key)
             {
                 byte[] data = Bytes(key);
@@ -162,7 +162,7 @@ namespace Ledger.Simulation
             foreach (double v in traffic) writer.Write(v);
             foreach (double v in ports) writer.Write(v);
             writer.Write((int)packet["weeks"] + 1);
-            return new JObject { ["data"] = Convert.ToBase64String(output.GetBuffer(), 0, (int)output.Length) };
+            return new JObject { ["data"] = output.ToArray() };
         }
     }
 }

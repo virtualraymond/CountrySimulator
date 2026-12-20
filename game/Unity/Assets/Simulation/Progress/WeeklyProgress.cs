@@ -10,7 +10,7 @@ namespace Ledger.Simulation
         {
             readonly byte[] data;
             int offset;
-            public Columns(string encoded) { data = Convert.FromBase64String(encoded); }
+            public Columns(byte[] bytes) { data = bytes; }
             public double[] Read(int count)
             {
                 var values = new double[count];
@@ -35,7 +35,7 @@ namespace Ledger.Simulation
                     offset += 32;
                 }
             }
-            public static string Pack(params double[][] columns)
+            public static byte[] Pack(params double[][] columns)
             {
                 int bytes = 0;
                 foreach (var column in columns) bytes += column.Length * 8;
@@ -46,7 +46,7 @@ namespace Ledger.Simulation
                     Buffer.BlockCopy(column, 0, data, pos, column.Length * 8);
                     pos += column.Length * 8;
                 }
-                return Convert.ToBase64String(data);
+                return data;
             }
         }
 
@@ -205,7 +205,7 @@ namespace Ledger.Simulation
 
         public static JObject Run(JObject packet)
         {
-            var c = new Columns((string)packet["data"]);
+            var c = new Columns((byte[])packet["data"]);
             int n = (int)packet["N"], s = (int)packet["S"];
             return (bool?)packet["score"] == true ? Accumulate(packet, c, n, s) : Feed(packet, c, n, s);
         }

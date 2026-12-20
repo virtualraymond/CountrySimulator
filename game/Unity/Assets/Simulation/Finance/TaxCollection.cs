@@ -40,12 +40,12 @@ namespace Ledger.Simulation
 
         public static JObject Run(JObject packet, GameTables tables)
         {
-            if ((string)packet["data"] == null) return new JObject();
+            if ((packet["data"] == null || packet["data"].Type==JTokenType.Null)) return new JObject();
             int ns = tables["states"].Count, nn = tables["nations"].Count, ng = tables["goods"].Count;
             int np = (int)packet["np"], co = (int)packet["co"], fm = (int)packet["fm"];
             int week = (int)packet["week"];
             bool mint = (bool)packet["mint"], full = tables.Has("methods");
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"]));
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             double Read() => input.ReadDouble();
@@ -180,7 +180,7 @@ namespace Ledger.Simulation
             }
             if (mint) foreach (var n in nations) writer.Write(MintingWeek(n.States.Count, n.Output));
             return new JObject {
-                ["data"] = Convert.ToBase64String(stream.ToArray()), ["assessments"] = assessments,
+                ["data"] = stream.ToArray(), ["assessments"] = assessments,
                 ["upper"] = upper, ["mint"] = mint
             };
         }

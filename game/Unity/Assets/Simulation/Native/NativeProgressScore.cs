@@ -29,19 +29,9 @@ namespace Ledger.Simulation
 
         void Score(bool early)
         {
-            // Scoring reads the encoded save shape. Copy results back into the
-            // original columns so existing observers retain their references.
-            var result=CampaignVerdict.Run(new JObject {
-                ["year"]=date.Year, ["early"]=early, ["world"]=w.Capture().State,
-                ["goals"]=w.Data["pathGoals"]
-            },NativeData.Tables(w.Data));
+            var scores=CampaignVerdict.Calculate(w.State,date.Year,early,(JObject)w.Data["pathGoals"],
+                NativeData.Tables(w.Data),new ColumnAccess(w.Column));
             var v=state["verdict"];
-            foreach (var field in ((JObject)result["values"]).Properties())
-            {
-                if (field.Value is JObject value && value["$ta"] != null)
-                    SaveArrays.Decode(value).CopyTo(w.Column(v[field.Name]),0);
-                else v[field.Name]=field.Value;
-            }
             if (!early)
             {
                 foreach (var acc in new[]{(JObject)v["acc"],(JObject)p["yearAcc"]})
@@ -55,7 +45,7 @@ namespace Ledger.Simulation
                     acc["weeks"]=0;
                 }
             }
-            foreach (JObject reason in result["reasons"]) Log(reasons,reason);
+            foreach (JObject reason in scores) Log(reasons,reason);
             if (early) p["scored"]=1;
             else if ((int)p["scored"] == 0 && date.Year >= 1900)
             {

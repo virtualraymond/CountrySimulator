@@ -75,7 +75,7 @@ namespace Ledger.Simulation
             var ceil = counters[0]; var below = counters[1]; var floor = counters[2];
             var loss = counters[3]; var ban = counters[4]; var cool = counters[5];
             bool[] high = new bool[goods], low = new bool[goods], expensive = new bool[goods];
-            using var stream = new MemoryStream(Convert.FromBase64String((string)p["cells"]), false);
+            using var stream = new MemoryStream((byte[])p["cells"], false);
             using var reader = new BinaryReader(stream);
             int capital = (int)p["capital"], worst = -1;
             double unrest = double.NegativeInfinity;
@@ -148,7 +148,7 @@ namespace Ledger.Simulation
         {
             imports = new double[nations * goods]; exports = new double[nations * goods];
             all = new double[goods]; playerSales = new double[goods]; leaderSales = new double[goods];
-            using var stream = new MemoryStream(Convert.FromBase64String((string)p["year"]), false);
+            using var stream = new MemoryStream((byte[])p["year"], false);
             using var reader = new BinaryReader(stream);
             while (stream.Position < stream.Length)
             {

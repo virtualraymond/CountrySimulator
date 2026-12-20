@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
@@ -42,7 +43,31 @@ namespace Ledger.Simulation
             Cache.GetValue(tables,t=>new HouseholdBudget(t)).needs;
 
         public static JObject Run(JObject packet,GameTables tables) =>
-            Cache.GetValue(tables,t=>new HouseholdBudget(t)).Compute(packet);
+            Project(packet,tables);
+
+        static JObject Project(JObject packet,GameTables tables)
+        {
+            var reasons=new JArray();
+            var data=new Inputs {
+                Tech=(packet["tech"]?.Type is null or JTokenType.Null ? null : (byte[])packet["tech"])??Array.Empty<byte>(), Types=packet["types"].Cast<JObject>(),
+                Principles=packet["principles"] as JArray, Pins=packet["pins"] as JObject,
+                Package=packet["v3Pkg"].ToObject<double[]>(), Legacy=packet["v3Needs"]?.ToObject<double[][][]>(),
+                Rate=(double?)packet["disRate"]??.05, Weeks=(double?)packet["disWeeks"]??8
+            };
+            foreach (var field in packet.Properties())
+            {
+                if (field.Name=="tech" || field.Value.Type!=JTokenType.String && field.Value.Type!=JTokenType.Bytes) continue;
+                var bytes=(byte[])field.Value;
+                var values=new double[bytes.Length/8];
+                Buffer.BlockCopy(bytes,0,values,0,bytes.Length);
+                data.Columns[field.Name]=values;
+            }
+            var result=Run(data,tables,reasons,null,out var can);
+            var output=new JObject { ["can"]=Convert.ToBase64String(can) };
+            foreach (var column in result) output[column.Key]=column.Value==null ? null : Encode(column.Value);
+            output["reasons"]=reasons;
+            return output;
+        }
 
         static string Encode(double[] data)
         {
@@ -51,30 +76,33 @@ namespace Ledger.Simulation
             return Convert.ToBase64String(bytes);
         }
 
-        internal static JObject Run(JObject packet,GameTables tables,JArray output,Action<string,bool,double,double,double> emit) =>
-            Cache.GetValue(tables,t=>new HouseholdBudget(t)).Compute(packet,output,emit);
-
-        JObject Compute(JObject packet,JArray output=null,Action<string,bool,double,double,double> emit=null)
+        internal sealed class Inputs
         {
-            double[] Read(string field)
-            {
-                string text=(string)packet[field];
-                if (text==null) return null;
-                var bytes=Convert.FromBase64String(text);
-                var values=new double[bytes.Length/8];
-                Buffer.BlockCopy(bytes,0,values,0,bytes.Length);
-                return values;
-            }
+            internal readonly Dictionary<string,double[]> Columns=new Dictionary<string,double[]>(36);
+            internal byte[] Tech;
+            internal IEnumerable<JObject> Types;
+            internal JArray Principles;
+            internal JObject Pins;
+            internal double[] Package;
+            internal double[][][] Legacy;
+            internal double Rate,Weeks;
+        }
+
+        internal static Dictionary<string,double[]> Run(Inputs data,GameTables tables,JArray reasons,
+            Action<string,bool,double,double,double> emit,out byte[] can) =>
+            Cache.GetValue(tables,t=>new HouseholdBudget(t)).Compute(data,reasons,emit,out can);
+
+        Dictionary<string,double[]> Compute(Inputs data,JArray reasons,Action<string,bool,double,double,double> emit,out byte[] can)
+        {
+            double[] Read(string field) => data.Columns.TryGetValue(field,out var values) ? values : null;
             var h=Read("heads");
             int count=h.Length, np=needs.NP, ns=count/np, nk=needs.NK;
             int co=needs.Co, sv=needs.Sv, g0=needs.StapleGood;
-            var tech=Convert.FromBase64String((string)packet["tech"]??"");
-            var active=packet["types"].Cast<JObject>().Select(recipes.ForBuilding);
-            var can=needs.Makeable(tech,packet["principles"] as JArray,active);
-            var pkg=packet["v3Pkg"].ToObject<double[]>();
-            var legacy=packet["v3Needs"]?.ToObject<double[][][]>();
-            var pins=packet["pins"] as JObject;
-            double disRate=(double?)packet["disRate"]??.05, disWeeks=(double?)packet["disWeeks"]??8;
+            can=needs.Makeable(data.Tech,data.Principles,data.Types.Select(recipes.ForBuilding));
+            var pkg=data.Package;
+            var legacy=data.Legacy;
+            var pins=data.Pins;
+            double disRate=data.Rate, disWeeks=data.Weeks;
             var price=Read("goods"); var local=Read("services"); var mix=Read("mix");
             var gb=Read("goodsBase"); var sb=Read("servicesBase");
             var wages=Read("wages"); var cash=Read("cash"); var income=Read("incomeAcc");
@@ -94,7 +122,7 @@ namespace Ledger.Simulation
             var rho=new double[count]; var wlE=new double[count]; var costs=new double[count*4];
             var slots=new double[count*needs.NSlots]; var qG=new double[count*goods]; var qK=new double[count*nk];
             var staple=new double[count]; var home=new double[count]; var eat=new double[count];
-            var stapleNeed=new double[count]; var ds=new double[count]; var reasons=output??new JArray();
+            var stapleNeed=new double[count]; var ds=new double[count];
             double Workers(int i) => groups.Workers(i%np,h[i],adults?[i],startAdult?[i]??0,startTotal?[i]??0);
             for(int s=0;s<ns;s++)
             {
@@ -214,17 +242,17 @@ namespace Ledger.Simulation
                 basic[s]=workerSum>0?basketSum/workerSum:0;
                 if(co>=0) plotWage[s]=(sold[s]>=0?sold[s]:(1-dues[s])*yield[s]*(average?[s]??plotPrice[s])+cottage[s])+subsist[s];
             }
-            return new JObject {
-                ["can"]=Convert.ToBase64String(can), ["budget"]=Encode(budget), ["spendPlan"]=Encode(spend), ["basicCost"]=Encode(basic),
-                ["cpi"]=Encode(cpi), ["incomeLast"]=Encode(income), ["wages"]=Encode(wages),
-                ["plotWage"]=Encode(plotWage), ["tier"]=Encode(tier), ["pAvg"]=average==null?null:Encode(average),
-                ["wl"]=Encode(levels), ["incE"]=Encode(expected), ["lvlNote"]=Encode(notes),
-                ["payC"]=Encode(payC), ["payS"]=Encode(payS), ["payB"]=Encode(payB),
-                ["payPackages"]=payPackages==null?null:Encode(payPackages), ["rho"]=Encode(rho), ["wlE"]=Encode(wlE),
-                ["qSlot"]=Encode(slots), ["qG"]=Encode(qG), ["qK"]=Encode(qK), ["C"]=Encode(costs),
-                ["stapleQ"]=Encode(staple), ["homeValue"]=Encode(home), ["eatG"]=Encode(eat),
-                ["stapleNeed"]=Encode(stapleNeed), ["ds"]=Encode(ds), ["plotPrice"]=Encode(plotPrice),
-                ["dues"]=Encode(dues), ["curves"]=curves==null?null:Encode(curves), ["reasons"]=output==null ? reasons : null
+            return new Dictionary<string,double[]>(32) {
+                ["budget"]=budget, ["spendPlan"]=spend, ["basicCost"]=basic,
+                ["cpi"]=cpi, ["incomeLast"]=income, ["wages"]=wages,
+                ["plotWage"]=plotWage, ["tier"]=tier, ["pAvg"]=average,
+                ["wl"]=levels, ["incE"]=expected, ["lvlNote"]=notes,
+                ["payC"]=payC, ["payS"]=payS, ["payB"]=payB,
+                ["payPackages"]=payPackages, ["rho"]=rho, ["wlE"]=wlE,
+                ["qSlot"]=slots, ["qG"]=qG, ["qK"]=qK, ["C"]=costs,
+                ["stapleQ"]=staple, ["homeValue"]=home, ["eatG"]=eat,
+                ["stapleNeed"]=stapleNeed, ["ds"]=ds, ["plotPrice"]=plotPrice,
+                ["dues"]=dues, ["curves"]=curves
             };
         }
     }

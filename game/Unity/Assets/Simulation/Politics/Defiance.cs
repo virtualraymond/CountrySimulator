@@ -31,7 +31,7 @@ namespace Ledger.Simulation
             else if (group == Leagues) Strike(packet, tables, result, n, week);
             else if (group == Grange)
             {
-                result["farms"] = Farms((string)packet["output"]);
+                result["farms"] = Farms((packet["output"]?.Type is null or JTokenType.Null ? null : (byte[])packet["output"]));
                 result["unrest"] = 20;
             }
             else result["petition"] = true;
@@ -68,10 +68,10 @@ namespace Ledger.Simulation
             result["count"] = active.Count;
         }
 
-        static JArray Farms(string text)
+        static JArray Farms(byte[] text)
         {
             var output = new SortedDictionary<int,double[]>();
-            using var stream = new MemoryStream(Convert.FromBase64String(text), false);
+            using var stream = new MemoryStream(text, false);
             using var reader = new BinaryReader(stream);
             while (stream.Position < stream.Length)
             {

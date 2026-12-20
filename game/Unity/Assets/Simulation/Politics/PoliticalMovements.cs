@@ -34,17 +34,17 @@ namespace Ledger.Simulation
         static double[] Decode(JToken data)
         {
             if (!Present(data)) return null;
-            var b = Convert.FromBase64String((string)data);
+            var b = (byte[])data;
             var a = new double[b.Length/8];
             Buffer.BlockCopy(b,0,a,0,b.Length);
             return a;
         }
-        static string Encode(double[] a)
+        static byte[] Encode(double[] a)
         {
             if (a == null) return null;
             var b = new byte[a.Length*8];
             Buffer.BlockCopy(a,0,b,0,b.Length);
-            return Convert.ToBase64String(b);
+            return b;
         }
         static bool Present(JToken t) => t != null && t.Type != JTokenType.Null;
         static double Clip(double v, double min=0, double max=1) => v < min ? min : v > max ? max : v;

@@ -36,7 +36,7 @@ namespace Ledger.Simulation
             double weeks = (double?)packet["weeks"] ?? 0;
             if (!(weeks > 0)) weeks = 1;
             var pins = packet["pin"] as JObject;
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"]), false));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
             double[] Read()
             {
                 int size = input.ReadInt32();
@@ -146,7 +146,7 @@ namespace Ledger.Simulation
                 writer.Write(population > 0 ? earnings / population : 0);
                 writer.Write(laborers > 0 ? handPay / laborers : 0);
             }
-            return new JObject { ["data"] = Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length) };
+            return new JObject { ["data"] = stream.ToArray() };
         }
     }
 }

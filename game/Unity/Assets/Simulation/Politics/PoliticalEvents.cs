@@ -46,12 +46,12 @@ namespace Ledger.Simulation
             }
 
             public JObject Result() => new JObject { ["code"] = code,
-                ["bits"] = flags == null ? null : Convert.ToBase64String(flags), ["actions"] = actions };
+                ["bits"] = flags == null ? null : flags, ["actions"] = actions };
         }
 
         public static JObject Run(JObject packet)
         {
-            using var source = new MemoryStream(Convert.FromBase64String((string)packet["data"]), false);
+            using var source = new MemoryStream((byte[])packet["data"], false);
             using var input = new BinaryReader(source);
             double[] Read(int count)
             {

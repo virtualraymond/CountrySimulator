@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json.Linq;
 
@@ -41,9 +42,19 @@ namespace Ledger.Simulation
 
         public static JObject Run(JObject packet)
         {
+            return Run(packet,null);
+        }
+
+        internal static JObject Run(JObject packet,Dictionary<string,double[]> columns)
+        {
+            void Store(JObject result,string key,double[] values)
+            {
+                if (columns==null) result[key]=SaveArrays.Encode("Float64Array",values);
+                else columns[key]=values;
+            }
             int states = (int)packet["states"], week = (int)packet["week"];
             bool first = (int?)packet["historyStart"] == null;
-            var heads = (double[])SaveArrays.Decode((JObject)packet["heads"]);
+            var heads = columns!=null ? columns["heads"] : (double[])SaveArrays.Decode((JObject)packet["heads"]);
             if (states < 0 || (states == 0 ? heads.Length != 0 : heads.Length % states != 0))
                 throw new InvalidDataException("Invalid mood group dimensions");
             int professions = states == 0 ? 0 : heads.Length / states;
@@ -52,6 +63,7 @@ namespace Ledger.Simulation
             double[] Read(string key)
             {
                 if (allocate[key] != null) return new double[heads.Length];
+                if (columns!=null) return columns.TryGetValue(key,out var values) ? values : Array.Empty<double>();
                 return packet[key] is JObject data ? (double[])SaveArrays.Decode(data) : Array.Empty<double>();
             }
 
@@ -78,8 +90,8 @@ namespace Ledger.Simulation
                     sol[g] = Math.Max(0, Math.Min(max, wealth + bonus));
                 }
                 result["historyStart"] = week;
-                result["headsPrev"] = SaveArrays.Encode("Float64Array", previous);
-                result["solPrev"] = SaveArrays.Encode("Float64Array", sol);
+                Store(result,"headsPrev",previous);
+                Store(result,"solPrev",sol);
             }
             for (int s = 0; s < states; s++)
             {
@@ -92,7 +104,7 @@ namespace Ledger.Simulation
                 pairs[2 * s] = radicals;
                 pairs[2 * s + 1] = loyalists;
             }
-            result["pairs"] = SaveArrays.Encode("Float64Array", pairs);
+            Store(result,"pairs",pairs);
             return result;
         }
     }

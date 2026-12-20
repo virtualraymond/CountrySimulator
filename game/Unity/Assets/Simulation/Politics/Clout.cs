@@ -129,12 +129,12 @@ namespace Ledger.Simulation
             foreach (var a in arrays) foreach (double x in a) writer.Write(x);
         }
         static JObject Result(MemoryStream stream) => new JObject {
-            ["data"] = Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length)
+            ["data"] = stream.ToArray()
         };
 
         public JObject Count(JObject packet, GameTables tables)
         {
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"]), false));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
             states = tables["states"].Count;
             nations = tables["nations"].Count;
             var jobs = (JArray)packet["professions"];
@@ -287,7 +287,7 @@ namespace Ledger.Simulation
 
         public JObject Shares(JObject packet)
         {
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"]), false));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
             int size = nations * Groups;
             var elected = Read(input, size);
             if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Election strength size mismatch");

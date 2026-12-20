@@ -225,7 +225,7 @@ namespace Ledger.Simulation
 
         public static JObject Run(JObject packet)
         {
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"]));
             int n = input.ReadInt32(), keep = input.ReadInt32(), maxLand = input.ReadInt32();
             int stride = input.ReadInt32(), first = input.ReadInt32();
             double? margin = input.ReadInt32() != 0 ? input.ReadDouble() : (double?)null;
@@ -241,7 +241,7 @@ namespace Ledger.Simulation
                 graphs[graph].Relay(good, input, output);
             }
             if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Relay packet length");
-            return new JObject { ["data"] = Convert.ToBase64String(buffer.GetBuffer(), 0, (int)buffer.Length) };
+            return new JObject { ["data"] = buffer.ToArray() };
         }
     }
 }

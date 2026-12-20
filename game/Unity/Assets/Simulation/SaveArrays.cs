@@ -5,6 +5,24 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    // Native callers resolve existing columns in place. File and comparison
+    // callers use the same calculations with encoded browser array markers.
+    internal readonly struct ColumnAccess
+    {
+        readonly Func<JToken,Array> resolve;
+        internal ColumnAccess(Func<JToken,Array> resolve) => this.resolve=resolve;
+        internal Array Read(JToken marker) => resolve==null ? SaveArrays.Decode((JObject)marker) : resolve(marker);
+        internal void Write(JToken owner,string key,string kind,Array values)
+        {
+            if (resolve==null) owner[key]=SaveArrays.Encode(kind,values);
+            else
+            {
+                var destination=resolve(owner[key]);
+                if (!ReferenceEquals(values,destination)) values.CopyTo(destination,0);
+            }
+        }
+    }
+
     // Browser saves store little-endian arrays. Large matrices omit all-zero pages.
     public static class SaveArrays
     {

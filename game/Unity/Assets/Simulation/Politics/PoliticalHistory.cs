@@ -11,7 +11,7 @@ namespace Ledger.Simulation
             int states=(int)packet["states"], countries=(int)packet["countries"], jobs=(int)packet["jobs"];
             var owner=packet["owner"].ToObject<int[]>();
             var league=packet["league"].ToObject<int[]>();
-            using var reader=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            using var reader=new BinaryReader(new MemoryStream((byte[])packet["data"]));
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
             double[] Read(int length)
@@ -77,7 +77,7 @@ namespace Ledger.Simulation
                 foreach(double value in profit) writer.Write(value);
                 foreach(double value in works) writer.Write(value);
             }
-            return new JObject { ["data"]=Convert.ToBase64String(stream.ToArray()) };
+            return new JObject { ["data"]=stream.ToArray() };
         }
     }
 }

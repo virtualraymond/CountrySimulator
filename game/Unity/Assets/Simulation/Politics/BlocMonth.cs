@@ -114,7 +114,7 @@ namespace Ledger.Simulation
             var rows = new JArray();
             var result = new JObject { ["blocs"] = rows, ["union"] = new JArray(union), ["data"] = "" };
             if (blocs.Count == 0) return result;
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"]), false));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
             var owner = new int[states];
             var population = new double[n];
             var made = new double[n * goods];
@@ -163,7 +163,7 @@ namespace Ledger.Simulation
             using var bytes = new MemoryStream();
             using var writer = new BinaryWriter(bytes);
             foreach (var b in blocs) b.Advance(writer, blocs, ranks, resistance, sum, weeks);
-            result["data"] = Convert.ToBase64String(bytes.ToArray());
+            result["data"] = bytes.ToArray();
             return result;
         }
     }

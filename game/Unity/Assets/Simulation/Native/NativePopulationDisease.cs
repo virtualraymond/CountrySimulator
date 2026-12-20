@@ -68,7 +68,7 @@ namespace Ledger.Simulation
                 int a=(int)route["src"], dest=(int)route["dst"];
                 if (a!=dest && (chol[a]>0 || chol[dest]>0)) { b.Write(a); b.Write(dest); }
             }
-            var output=Disease.Run(new JObject { ["data"]=Convert.ToBase64String(stream.ToArray()),["states"]=S,["regions"]=R,
+            var output=Disease.Run(new JObject { ["data"]=stream.ToArray(),["states"]=S,["regions"]=R,
                 ["week"]=week,["weeks"]=weeks,["lots"]=shipped!=null?goods*4:0,["city"]=new JArray(Enumerable.Range(0,P).Select(CityType)) },w.Random["population"]);
             using var r=Read(output);
             Copy(r,p["regionChol"]);

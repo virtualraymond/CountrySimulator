@@ -37,9 +37,9 @@ namespace Ledger.Simulation
             Sparse(writer,noted); writer.Write(-1);
             var result=MigrationLimits.Run(new JObject{
                 ["states"]=S,["regions"]=R,["professions"]=P,["co"]=co,["exits"]=exits.Count,
-                ["ages"]=Encode(D(w,"pop","n")),["data"]=Convert.ToBase64String(stream.ToArray())
+                ["ages"]=Encode(D(w,"pop","n")),["data"]=stream.ToArray()
             });
-            using var reader=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)result["data"])));
+            using var reader=new BinaryReader(new MemoryStream((byte[])result["data"]));
             int Int()=>reader.ReadInt32();
             double Num()=>reader.ReadDouble();
             JObject State(int i)=>new JObject{["type"]="state",["id"]=t["states"][i]["id"]};

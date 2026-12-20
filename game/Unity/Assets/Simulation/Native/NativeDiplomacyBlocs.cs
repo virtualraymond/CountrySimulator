@@ -46,12 +46,12 @@ namespace Ledger.Simulation
                         writer.Write((double)border[i]);writer.Write(D("agree",i));
                     }
                 }
-                packet["data"]=Convert.ToBase64String(buffer.ToArray());
+                packet["data"]=buffer.ToArray();
             }
             var result=Ledger.Simulation.BlocMonth.Run(packet);
             for(int i=0;i<N;i++) Set("union",i,(int)result["union"][i]);
             Array.Clear(w.Column(d["leverage"]),0,N*N);
-            using var stream=new MemoryStream(Convert.FromBase64String((string)result["data"]));
+            using var stream=new MemoryStream((byte[])result["data"]);
             using var input=new BinaryReader(stream);
             var kept=new JArray();
             foreach(var row in result["blocs"])

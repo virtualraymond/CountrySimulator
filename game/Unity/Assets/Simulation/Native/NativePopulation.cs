@@ -63,15 +63,15 @@ namespace Ledger.Simulation
             item.AddFirst(new JProperty("week",world["week"]));
             reasons.Add(item);
         }
-        static string Encode(Array a)
+        static byte[] Encode(Array a)
         {
             if (a == null) return null;
             var b = new byte[Buffer.ByteLength(a)];
             Buffer.BlockCopy(a,0,b,0,b.Length);
-            return Convert.ToBase64String(b);
+            return b;
         }
         static BinaryReader Read(JObject output) =>
-            new BinaryReader(new MemoryStream(Convert.FromBase64String((string)output["data"])));
+            new BinaryReader(new MemoryStream((byte[])output["data"]));
         static void Check(BinaryReader reader)
         {
             if (reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException("Population column length");
@@ -105,7 +105,7 @@ namespace Ledger.Simulation
                 }
             }
             Ensure("famState",new byte[S]);
-            string Data(JToken token) => Encode(Values(token));
+            byte[] Data(JToken token) => Encode(Values(token));
             var packet = new JObject {
                 ["owners"]=Encode(nation.Select(n => (short)n).ToArray()), ["weeks"]=p["weeksAcc"], ["pins"]=(p["pin"] as JObject)?["fed"],
                 ["n"]=Data(p["n"]), ["heads"]=Data(h["heads"]), ["food"]=Data(h["foodFill"]), ["fed"]=Data(p["fedSum"]),

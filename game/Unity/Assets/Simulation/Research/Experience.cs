@@ -96,18 +96,18 @@ namespace Ledger.Simulation
 
         static double[] Read(JObject packet, string key)
         {
-            if ((string)packet[key] == null) return null;
-            var bytes = Convert.FromBase64String((string)packet[key]);
+            if ((packet[key] == null || packet[key].Type==JTokenType.Null)) return null;
+            var bytes = (byte[])packet[key];
             var values = new double[bytes.Length / sizeof(double)];
             Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
             return values;
         }
 
-        static string Encode(double[] values)
+        static byte[] Encode(double[] values)
         {
             var bytes = new byte[values.Length * sizeof(double)];
             Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
 
         void Literacy(JObject packet, JObject result, int states)
@@ -139,7 +139,7 @@ namespace Ledger.Simulation
             var values = Read(packet, "exp");
             if (count == 0) return values;
             var owners = packet["owners"].ToObject<int[]>();
-            var known = Convert.FromBase64String((string)packet["tech"]);
+            var known = (byte[])packet["tech"];
             var loans = Read(packet, "loans");
             var best = new int[nations * width];
             var order = new double[width];
@@ -164,7 +164,7 @@ namespace Ledger.Simulation
             var largest = new double[states * width];
             var largestSteam = new double[states];
             var hasLab = new bool[states];
-            using var stream = new MemoryStream(Convert.FromBase64String((string)packet["buildings"]), false);
+            using var stream = new MemoryStream((byte[])packet["buildings"], false);
             using var rows = new BinaryReader(stream);
             while (stream.Position < stream.Length)
             {

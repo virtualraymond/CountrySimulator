@@ -107,15 +107,12 @@ namespace Ledger.Simulation
             if(!(p?["rad"] is JObject) || !(h?["heads"] is JObject)) return;
             var packet=new JObject {["week"]=week,["states"]=w.State["dims"]["nStates"],["historyStart"]=p["historyStart"],
                 ["radWidth"]=11,["loyWidth"]=7,["max"]=99};
-            void Encode(string key,JToken t)
-            {
-                if(t is JObject) packet[key]=SaveArrays.Encode("Float64Array",Numbers(w,t));
-                else if(t is JArray values) packet[key]=SaveArrays.Encode("Float64Array",values.Values<double>().ToArray());
-            }
-            Encode("heads",h["heads"]);
-            foreach(string key in new[]{"rad","loy","headsPrev","solPrev"}) Encode(key,p[key]);
-            Encode("wl",h["wl"]);
-            Encode("solAdd",w.State["health"]?["solAdd"]);
+            var columns=new System.Collections.Generic.Dictionary<string,double[]>(8);
+            columns["heads"]=Numbers(w,h["heads"]);
+            foreach (string key in new[]{"rad","loy","headsPrev","solPrev"})
+                if (p[key]!=null) columns[key]=Numbers(w,p[key]);
+            columns["wl"]=Numbers(w,h["wl"]);
+            columns["solAdd"]=Numbers(w,w.State["health"]?["solAdd"]);
             if(!(p["moodHistory"] is JObject))
             {
                 var shape=new JObject();
@@ -123,14 +120,14 @@ namespace Ledger.Simulation
                     if(x.Value is JObject a && (string)a["$ta"]=="Float64Array") shape[x.Name]=w.Column(a).Length;
                 packet["shape"]=shape;
             }
-            var result=WeeklyMood.Run(packet);
+            var result=WeeklyMood.Run(packet,columns);
             foreach(var x in ((JObject)result["allocate"]).Properties())
                 p[x.Name]=w.AddColumn(Enumerable.Repeat((double)x.Value[1],(int)x.Value[0]).ToArray());
-            var pairs=(double[])SaveArrays.Decode((JObject)result["pairs"]);
+            var pairs=columns["pairs"];
             if(result["historyStart"]!=null)
             {
                 p["historyStart"]=result["historyStart"];
-                foreach(string key in new[]{"headsPrev","solPrev"}) SaveArrays.Decode((JObject)result[key]).CopyTo(w.Column(p[key]),0);
+                foreach(string key in new[]{"headsPrev","solPrev"}) columns[key].CopyTo(w.Column(p[key]),0);
                 pairs.CopyTo(w.Column(p["previousMood"]),0);
             }
             var history=w.Column<double>(p["moodHistory"]);

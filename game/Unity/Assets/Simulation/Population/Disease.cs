@@ -83,7 +83,7 @@ namespace Ledger.Simulation
             var city = packet["city"].ToObject<int[]>();
             int week = (int)packet["week"], weeks = (int)packet["weeks"];
             int count = (int)packet["states"];
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"]));
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
             double mean = Regions(input, writer, rng, (int)packet["regions"], (int)packet["lots"]);
@@ -154,7 +154,7 @@ namespace Ledger.Simulation
                     Start(s, port >= spark ? 1 : 2, port >= spark ? -1 : s);
             }
             return new JObject {
-                ["data"] = Convert.ToBase64String(stream.ToArray()),
+                ["data"] = stream.ToArray(),
                 ["active"] = active, ["rng"] = new JArray(rng.Capture())
             };
         }

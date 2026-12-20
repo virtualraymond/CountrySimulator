@@ -37,8 +37,8 @@ namespace Ledger.Simulation
         public static JObject Run(JObject packet, GameTables tables)
         {
             if ((string)packet["data"] == null) return new JObject();
-            var known = Convert.FromBase64String((string)packet["tech"]);
-            using var reader = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            var known = (byte[])packet["tech"];
+            using var reader = new BinaryReader(new MemoryStream((byte[])packet["data"]));
             int count = tables["nations"].Count;
             int weeks = Math.Min((int)packet["weekOfMonth"] + 1, Math.Max(0, (int)packet["week"] - (int)packet["statWeek"]));
             var countries = new Nation[count];
@@ -107,7 +107,7 @@ namespace Ledger.Simulation
                 }
                 writer.Write(earned); writer.Write(a.Pool); writer.Write(a.Progress);
             }
-            return new JObject { ["data"] = Convert.ToBase64String(stream.ToArray()) };
+            return new JObject { ["data"] = stream.ToArray() };
         }
     }
 }

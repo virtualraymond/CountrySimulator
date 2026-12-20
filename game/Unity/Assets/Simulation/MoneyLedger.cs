@@ -100,7 +100,7 @@ namespace Ledger.Simulation
         }
 
         static BinaryReader Reader(JToken p) =>
-            new BinaryReader(new MemoryStream(Convert.FromBase64String((string)p["data"]),false));
+            new BinaryReader(new MemoryStream((byte[])p["data"],false));
 
         static bool Close(double a,double b,double scale=0,double epsilon=1e-9) =>
             Math.Abs(a-b)<=epsilon*Math.Max(Math.Max(1,Math.Abs(a)),Math.Max(Math.Abs(b),scale));

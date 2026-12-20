@@ -9,16 +9,16 @@ namespace Ledger.Simulation
     {
         static readonly string[] LawGroups="economic_system tariff monetary_standard banking working_hours combination poor_relief land_reform immigration education press public_spending factory_smoke franchise patents housing health_system bureaucracy church_and_state policing internal_security".Split(' ');
         static readonly string[] Groups="millmasters squires devout leagues grange reform_clubs petty_bourgeoisie armed_forces".Split(' ');
-        static string Encode(IEnumerable<double> numbers)
+        static byte[] Encode(IEnumerable<double> numbers)
         {
             var a=numbers.ToArray();
             var bytes=new byte[a.Length*8];
             Buffer.BlockCopy(a,0,bytes,0,bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
         static double[] Decode(JToken t)
         {
-            var bytes=Convert.FromBase64String((string)t);
+            var bytes=(byte[])t;
             var a=new double[bytes.Length/8];
             Buffer.BlockCopy(bytes,0,a,0,bytes.Length);
             return a;

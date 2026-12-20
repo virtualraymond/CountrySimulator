@@ -7,11 +7,11 @@ namespace Ledger.Simulation
 {
     public static partial class NativeMigration
     {
-        static string Encode(double[] a)
+        static byte[] Encode(double[] a)
         {
             var b=new byte[8*a.Length];
             Buffer.BlockCopy(a,0,b,0,b.Length);
-            return Convert.ToBase64String(b);
+            return b;
         }
 
         public static JObject City(NativeWorld w,JArray reasons,JObject scratch,JObject inputs,double mf)
@@ -43,13 +43,13 @@ namespace Ledger.Simulation
                     types.Add(new JObject{["type"]=b["type"],["method"]=b["method"]});
                 }
                 packet["types"]=types;
-                packet["buildings"]=Convert.ToBase64String(bytes.ToArray());
+                packet["buildings"]=bytes.ToArray();
             }
             var result=Ledger.Simulation.City.Run(packet,t);
             var c=new JObject();
             foreach(var prop in result.Properties())
             {
-                byte[] bytes=Convert.FromBase64String((string)prop.Value);
+                byte[] bytes=(byte[])prop.Value;
                 bool temporary=prop.Name is "svCity" or "Pc" or "Pr" or "Ps" or "cityShare";
                 var a=temporary?new double[states]:D(w,"pop",prop.Name);
                 Buffer.BlockCopy(bytes,0,a,0,bytes.Length);

@@ -46,11 +46,11 @@ namespace Ledger.Simulation
             return 0;
         }
 
-        static string Pack(List<double> values)
+        static byte[] Pack(List<double> values)
         {
             byte[] bytes = new byte[values.Count * 8];
             Buffer.BlockCopy(values.ToArray(), 0, bytes, 0, bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
 
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
@@ -106,7 +106,7 @@ namespace Ledger.Simulation
             double[] Calculate()
             {
                 packet["data"] = Pack(input);
-                var bytes = Convert.FromBase64String((string)PublicServices.Run(packet)["data"]);
+                var bytes = (byte[])PublicServices.Run(packet)["data"];
                 var values = new double[bytes.Length / 8];
                 Buffer.BlockCopy(bytes, 0, values, 0, bytes.Length);
                 return values;

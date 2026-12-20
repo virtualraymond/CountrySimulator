@@ -60,7 +60,7 @@ namespace Ledger.Simulation
             var output=Professions.Run(packet,t);
             void Copy(string key,Array a)
             {
-                var bytes=Convert.FromBase64String((string)output[key]);
+                var bytes=(byte[])output[key];
                 Buffer.BlockCopy(bytes,0,a,0,bytes.Length);
             }
             var stock=new double[P*w.Column(p["lit"]).Length];
@@ -68,7 +68,7 @@ namespace Ledger.Simulation
             Store(w,stock);
             Copy("poor",w.Column(p["poorMonths"]));
             Copy("land",w.Column(p["freeLand"]));
-            using var r=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)output["moves"])));
+            using var r=new BinaryReader(new MemoryStream((byte[])output["moves"]));
             while (r.BaseStream.Position<r.BaseStream.Length)
             {
                 int k=r.ReadInt32(), s=k/64, flags=r.ReadByte();

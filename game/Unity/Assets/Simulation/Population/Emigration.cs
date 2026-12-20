@@ -26,7 +26,7 @@ namespace Ledger.Simulation
             int states=(int)packet["S"], jobs=(int)packet["P"], regions=(int)packet["R"], hands=(int)packet["ha"];
             double factor=(double)packet["mf"];
             var routes=(JArray)packet["routes"];
-            using var reader=new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"]),false));
+            using var reader=new BinaryReader(new MemoryStream((byte[])packet["data"],false));
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
             double[] Read(int length)
@@ -132,7 +132,7 @@ namespace Ledger.Simulation
                 }
             }
             if(reader.BaseStream.Position!=reader.BaseStream.Length) throw new InvalidDataException("Emigration column lengths");
-            return new JObject { ["data"]=Convert.ToBase64String(stream.ToArray()),["exits"]=exits };
+            return new JObject { ["data"]=stream.ToArray(),["exits"]=exits };
         }
     }
 }

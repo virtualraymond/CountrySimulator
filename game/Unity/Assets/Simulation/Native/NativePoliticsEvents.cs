@@ -25,8 +25,8 @@ namespace Ledger.Simulation
                 }
                 foreach (var group in result["groups"])
                 {
-                    string bits = (string)group["bits"];
-                    var values = bits == null ? null : Convert.FromBase64String(bits);
+                    var bits = (group["bits"]?.Type is null or JTokenType.Null ? null : (byte[])group["bits"]);
+                    var values = bits;
                     var flags = bits == null ? null : w.Column<byte>(p["trig"][(string)group["code"]]);
                     int pos = 0;
                     void CopyUntil(int end)
@@ -130,7 +130,7 @@ namespace Ledger.Simulation
                 Pack(t["L07"], t["L10"], p["clout"], p["demand"], p["demandSince"], p["weightS"]);
                 for (int n = 0; n < count; n++) writer.Write((double)CampaignCapital(w, n));
             }
-            packet["data"] = Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length);
+            packet["data"] = stream.ToArray();
             return packet;
         }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json.Linq;
 
@@ -44,9 +45,19 @@ namespace Ledger.Simulation
                 Buffer.BlockCopy(data, 0, values, 0, data.Length);
                 return values;
             }
+            var mask = (packet["mask"]?.Type is null or JTokenType.Null ? null : (byte[])packet["mask"]);
+            var output=Calculate(states,prices,Read,packet["fE"]!=null,mask,mask==null?null:packet["v3Pkg"].ToObject<double[]>());
+            foreach (var c in output) result[c.Key]=Encode(c.Value);
+            return result;
+        }
+
+        internal static Dictionary<string,double[]> Calculate(int states,HouseholdPrices prices,
+            Func<string,int,double[]> Read,bool hasFed,byte[] mask,double[] package)
+        {
+            int count=states*prices.NP;
             var heads = Read("heads", count);
             var cpi = Read("cpi", states);
-            var fed = packet["fE"] == null ? null : Read("fE", count);
+            var fed = !hasFed ? null : Read("fE", count);
             var home = Read("eatG", count);
             var ordered = Read("stapleQ", count);
             var need = Read("stapleNeed", count);
@@ -55,9 +66,8 @@ namespace Ledger.Simulation
             var wages = Read("svcPaid", count);
             var homeValue = Read("homeValue", count);
             var costs = Read("C", count * 4);
-            var mask = packet["mask"] == null ? null : Convert.FromBase64String((string)packet["mask"]);
             var curves = mask == null ? null : Read("curves", count * 100);
-            var plan = mask == null ? null : new HouseholdPlan(Array.Empty<double>(), 0, prices.Hps, packet["v3Pkg"].ToObject<double[]>());
+            var plan = mask == null ? null : new HouseholdPlan(Array.Empty<double>(), 0, prices.Hps, package);
             var fill = new double[count];
             var level = new double[count];
             var real = new double[count];
@@ -84,10 +94,8 @@ namespace Ledger.Simulation
                 double index = cpi[i / prices.NP];
                 real[i] = actual / heads[i] * (52d / 12) / (index > 0 ? index : 1);
             }
-            result["foodFill"] = Encode(fill);
-            if (fed != null) result["fE"] = Encode(fed);
-            result["level"] = Encode(level);
-            result["realSpend"] = Encode(real);
+            var result=new Dictionary<string,double[]>(4) { ["foodFill"]=fill, ["level"]=level, ["realSpend"]=real };
+            if (fed!=null) result["fE"]=fed;
             return result;
         }
     }

@@ -65,7 +65,7 @@ namespace Ledger.Simulation
             int co=(int)lp["co"];
             Push(plots ? new[]{(double)lp["PW"][co],(double)lp["PART"][co],(double)lp["HPS"]} : null);
             var packet = new JObject { ["first"]=first, ["weeks"]=p["weeksAcc"], ["hasLabour"]=labour, ["ownIncome"]=Own(h["incomeLast"]),
-                ["pin"]=p["pin"], ["population"]=true, ["data"]=Convert.ToBase64String(stream.ToArray()) };
+                ["pin"]=p["pin"], ["population"]=true, ["data"]=stream.ToArray() };
             using var r = Read(PopulationInputs.Run(packet,t));
             var inputs = new JObject { ["lit"]=p["lit"], ["first"]=first };
             void Column(string key,int count)
@@ -118,7 +118,7 @@ namespace Ledger.Simulation
                 foreach (double x in growth) b.Write(x);
             }
             using var r=Read(PopulationTotals.Run(new JObject { ["states"]=S,["professions"]=P,["factor"]=factor,
-                ["educate"]=educate,["data"]=Convert.ToBase64String(stream.ToArray()) }));
+                ["educate"]=educate,["data"]=stream.ToArray() }));
             foreach (var col in new[]{p["E"],p["lsExpect"],p["lit"],h["heads"],h["adults"]}) Copy(r,col);
             NativeAllocation.FitStaff(w,reasons,scratch);
             Copy(r,p["month"]);

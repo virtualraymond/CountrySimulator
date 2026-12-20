@@ -11,7 +11,7 @@ namespace Ledger.Simulation
         public static JObject Orders(JObject packet,GameTables tables)
         {
             var rows=tables["techs"];
-            var tech=Convert.FromBase64String((string)packet["tech"]);
+            var tech=(byte[])packet["tech"];
             var cash=packet["cash"].ToObject<double[]>();
             var par=packet["par"].ToObject<double[]>();
             var decisions=new JArray();

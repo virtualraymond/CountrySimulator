@@ -79,7 +79,7 @@ namespace Ledger.Simulation
                 if (n>=0 && (string)cmd["kind"]=="researchQueue" && tables.Has("techs") && s["nations"]["tech"]!=null)
                 {
                     int width=tables["techs"].Count;
-                    p["known"]=Convert.ToBase64String(w.Column<byte>(s["nations"]["tech"]),n*width,width);
+                    p["known"]=w.Column<byte>(s["nations"]["tech"]).AsSpan(n*width,width).ToArray();
                 }
                 p["hasAutoPM"]=Truthy(research["autoPM"]);
                 p["seq"]=research["orderSeq"];
@@ -127,7 +127,7 @@ namespace Ledger.Simulation
             {
                 p["add"]=new JArray(ids.Select((id,i)=>i==0 && (key=="police" || key=="socsec") ? 2 : 1));
                 if (tables.Has("techs") && s["nations"]["tech"]!=null)
-                    p["tech"]=Convert.ToBase64String(Enumerable.Range(0,count).SelectMany(i=>ids.Select(id=>Known(w,tables,i,id))).ToArray());
+                    p["tech"]=Enumerable.Range(0,count).SelectMany(i=>ids.Select(id=>Known(w,tables,i,id))).ToArray();
             }
             int Size(JToken a)=>a is JArray list?list.Count:a is JObject?w.Column(a).Length:0;
             if (!security && Size(prior?["level"])==count && Size(prior?["size"])==count)

@@ -10,8 +10,8 @@ namespace Ledger.Simulation
     {
         public static JObject Run(JObject packet)
         {
-            if ((string)packet["data"] == null) return new JObject();
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            if ((packet["data"] == null || packet["data"].Type==JTokenType.Null)) return new JObject();
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"]));
             double year = input.ReadDouble(), hand = input.ReadDouble(), mf = input.ReadDouble();
             int region = -1;
             double best = 0;
@@ -42,7 +42,7 @@ namespace Ledger.Simulation
                 writer.Write(a); writer.Write(b); writer.Write(c);
                 writer.Write(people > 0 ? cash * moved / people : 0);
             }
-            return new JObject { ["data"] = Convert.ToBase64String(stream.ToArray()), ["region"] = region };
+            return new JObject { ["data"] = stream.ToArray(), ["region"] = region };
         }
     }
 }

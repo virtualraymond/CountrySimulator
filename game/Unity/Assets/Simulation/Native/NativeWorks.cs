@@ -97,7 +97,7 @@ namespace Ledger.Simulation
             var intents=(JArray)a["intents"][n];
             var prev=intents.Last;
             var result=WorksDesk.Run(new JObject {
-                ["G"]=G, ["states"]=new JArray(states), ["types"]=types, ["data"]=Convert.ToBase64String(data.ToArray()),
+                ["G"]=G, ["states"]=new JArray(states), ["types"]=types, ["data"]=data.ToArray(),
                 ["works"]=At(w,(w.State["fiscal"] as JObject)?["works"],n)==1 || At(w,a["worksOn"],n)==1,
                 ["band"]=Band(w,n), ["jobless"]=Jobless(w,n,states), ["arch"]=d["arch"], ["H"]=d["H"],
                 ["Hf"]=d["Hf"]??1, ["K"]=d["K"], ["noise"]=d["a"], ["audit"]=false,

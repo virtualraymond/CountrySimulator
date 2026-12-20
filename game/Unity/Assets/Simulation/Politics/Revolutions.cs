@@ -81,7 +81,7 @@ namespace Ledger.Simulation
                 links[a].Add(b);
                 links[b].Add(a);
             }
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"]), false));
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
             var lean = new double[groups];
             var share = new double[professions];
             for (int p = 0; p < professions; p++)
@@ -135,7 +135,7 @@ namespace Ledger.Simulation
                 ordered.Add(best);
             }
             return new JObject { ["states"] = ordered, ["rebels"] = new JArray(rebels), ["cooldown"] = 156,
-                ["data"] = Convert.ToBase64String(bytes.ToArray()) };
+                ["data"] = bytes.ToArray() };
         }
 
         public static JObject Run(JObject packet) => packet["states"] != null ? Rise(packet) : Organise(packet);

@@ -98,7 +98,7 @@ namespace Ledger.Simulation
             using var r=Read(Vital.Run(new JObject {
                 ["states"]=S,["pw"]=new JArray(pw),["city"]=new JArray(Enumerable.Range(0,P).Select(CityType)),
                 ["births"]=new JArray(w.Data["populationMeta"]["prof"].Select(row=>(double)row["births"])),["to"]=new JArray(w.Data["populationMeta"]["prof"].Select((row,j)=>(string)row["birthsTo"]=="hands" && hands>=0 ? hands : j)),
-                ["data"]=Convert.ToBase64String(stream.ToArray())
+                ["data"]=stream.ToArray()
             }));
             var survivors=new double[P];
             for (int s=0;s<S;s++)

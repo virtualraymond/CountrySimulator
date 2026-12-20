@@ -29,13 +29,7 @@ namespace Ledger.Simulation
                     yield return b;
         }
 
-        static JArray Types(NativeWorld w)
-        {
-            var rows=new JArray();
-            foreach(var b in ActiveTypes(w))
-                rows.Add(new JObject { ["type"]=(string)b["type"], ["method"]=(string)b["method"] });
-            return rows;
-        }
+        static readonly Lazy<double[]> PackageValues=new Lazy<double[]>(()=>Package.ToObject<double[]>());
 
         static JArray Principles(NativeWorld w)
         {
@@ -158,46 +152,52 @@ namespace Ledger.Simulation
             }
             var dv = (state["warm"] as JObject)?["dissave"];
             var lab = scratch["lab"] as JObject;
-            var packet = new JObject {
-                ["tech"]=Convert.ToBase64String(Tech(w)), ["types"]=Types(w), ["pins"]=pins, ["principles"]=Principles(w),
-                ["v3Pkg"]=Package, ["disRate"]=dv?.Type == JTokenType.Boolean && !(bool)dv ? 0 : (double?)(dv as JObject)?["rate"] ?? .05,
-                ["disWeeks"]=(double?)(dv as JObject)?["weeks"] ?? 8,
-                ["svcPaid"]=Pack(Values(w,lab?["svcPaid"]) ?? new double[count]),
-                ["coOwn"]=Pack(Values(w,lab?["coOwn"]) ?? new double[ns]),
-                ["wages"]=Pack(Values(w,l["wage"])), ["pAvg"]=Pack(Values(w,l["pAvg"])),
-                ["dues"]=Pack(dues), ["pressure"]=Pack(tax), ["fear"]=Pack(fear), ["literacy"]=Pack(literacy),
-                ["sold"]=Pack(sold), ["subsist"]=Pack(subsist), ["cottage"]=Pack(cottage), ["yield"]=Pack(grain)
+            var inputs=new HouseholdBudget.Inputs {
+                Tech=Tech(w), Types=ActiveTypes(w), Pins=pins, Principles=Principles(w),
+                Package=PackageValues.Value, Rate=dv?.Type==JTokenType.Boolean && !(bool)dv ? 0 : (double?)(dv as JObject)?["rate"]??.05,
+                Weeks=(double?)(dv as JObject)?["weeks"]??8,
+                Legacy=needs.Packages==null ? needs.List.Select(x=>(Legacy[x.Id]??new JArray()).ToObject<double[][]>()).ToArray() : null
             };
-            if (needs.Packages == null) packet["v3Needs"] = new JArray(needs.List.Select(x => Legacy[x.Id] ?? new JArray()));
-            if (city?.Length == count) packet["city"] = Pack(city);
+            var columns=inputs.Columns;
+            columns["svcPaid"]=Values(w,lab?["svcPaid"])??new double[count];
+            columns["coOwn"]=Values(w,lab?["coOwn"])??new double[ns];
+            // Detach only mutated inputs and the accumulator reset before incomeLast is posted.
+            columns["wages"]=(double[])Values(w,l["wage"]).Clone();
+            columns["pAvg"]=(double[])Values(w,l["pAvg"])?.Clone();
+            columns["dues"]=dues; columns["pressure"]=tax; columns["fear"]=fear; columns["literacy"]=literacy;
+            columns["sold"]=sold; columns["subsist"]=subsist; columns["cottage"]=cottage; columns["yield"]=grain;
+            if (city?.Length == count) columns["city"] = city;
             var indices = Enumerable.Range(0,count);
-            if (n?.Length == 3*count) packet["adults"] = Pack(indices.Select(i => n[3*i+1]).ToArray());
+            if (n?.Length == 3*count) columns["adults"] = indices.Select(i => n[3*i+1]).ToArray();
             else if (ages != null)
             {
-                packet["startAdult"] = Pack(indices.Select(i => ages[3*i+1]).ToArray());
-                packet["startTotal"] = Pack(indices.Select(i => ages[3*i]+ages[3*i+1]+ages[3*i+2]).ToArray());
+                columns["startAdult"] = indices.Select(i => ages[3*i+1]).ToArray();
+                columns["startTotal"] = indices.Select(i => ages[3*i]+ages[3*i+1]+ages[3*i+2]).ToArray();
             }
             foreach (var market in new[]{"markets","services"})
             {
                 var m = state[market];
                 string key = market == "markets" ? "goods" : market;
-                packet[key] = Pack(Values(w,m["pe"] ?? m["price"]));
-                packet[key+"Base"] = Pack(Values(w,m["base"]));
+                columns[key] = Values(w,m["pe"] ?? m["price"]);
+                columns[key+"Base"] = Values(w,m["base"]);
             }
             foreach (var key in new[]{"heads","cash","incomeAcc","incomeLast","employed","svcHired","onPlot","tier","wl","incE","lvlNote","mix"})
-                packet[key] = Pack(Values(w,h[key]));
-            var result = HouseholdBudget.Run(packet,t,reasons,(id,up,level,income,basket) =>
+            {
+                var values=Values(w,h[key]);
+                columns[key]=key is "incomeAcc" or "tier" or "wl" or "incE" or "lvlNote" ? (double[])values?.Clone() : values;
+            }
+            var result = HouseholdBudget.Run(inputs,t,reasons,(id,up,level,income,basket) =>
                 new ReportEvent { Kind="needs", Actor=id, Act=up?"up":"down", Amount=level,
-                    A=income, B=basket }.Emit(reasons));
+                    A=income, B=basket }.Emit(reasons),out var can);
             var hh = new JObject {
-                ["can"]=w.AddColumn(Convert.FromBase64String((string)result["can"])),
+                ["can"]=w.AddColumn(can),
                 ["owners"]=w.AddColumn(groups.Owner.Select(x => (byte)(x ? 1 : 0)).ToArray()),
                 ["spent"]=w.AddColumn(new double[count]), ["got"]=w.AddColumn(new double[count*ng]),
                 ["stapleGot"]=w.AddColumn(new double[count]), ["services"]=false
             };
             scratch["hh"] = hh;
             foreach (var key in new[]{"qSlot","qG","qK","C","stapleQ","homeValue","eatG","stapleNeed","ds","plotPrice","dues"})
-                hh[key] = w.AddColumn(Read(result[key]));
+                hh[key] = w.AddColumn(result[key]);
             void Reset(string key,int size)
             {
                 if (h[key] == null) h[key] = w.AddColumn(new double[size]);
@@ -213,15 +213,15 @@ namespace Ledger.Simulation
             {
                 if (h[key] == null || (h["payC"] == null && (key == "payS" || key == "payB"))) continue;
                 var dest = w.Column<double>(h[key]);
-                var values = Read(result[key]);
+                var values = result[key];
                 for (int g=0;g<count;g++) if (heads[g]>0) dest[g] = values[g];
             }
             if (needs.Packages != null)
             {
-                hh["curves"] = w.AddColumn(Read(result["curves"]));
+                hh["curves"] = w.AddColumn(result["curves"]);
                 hh["mask"] = w.AddColumn(heads.Select(x => (byte)(x>0 ? 1 : 0)).ToArray());
                 h["payPackages"] ??= w.AddColumn(new double[count*100]);
-                var pay = Read(result["payPackages"]);
+                var pay = result["payPackages"];
                 var dest = w.Column<double>(h["payPackages"]);
                 if (h["payC"] != null) for (int i=0;i<count;i++)
                     if (heads[i]>0 && Workers(w,i/np,i%np)>0) Array.Copy(pay,100*i+1,dest,100*i+1,99);

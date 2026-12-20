@@ -10,18 +10,18 @@ namespace Ledger.Simulation
         public static void Run(NativeWorld w,JArray reasons,JObject scratch,int weeks)
             => new NativeDiplomacy(w,reasons,scratch).Month(weeks);
 
-        static string Pack(Array values)
+        static byte[] Pack(Array values)
         {
             var bytes=new byte[Buffer.ByteLength(values)];
             Buffer.BlockCopy(values,0,bytes,0,bytes.Length);
-            return Convert.ToBase64String(bytes);
+            return bytes;
         }
-        string Enc(string key) => d[key] is JObject m?Pack(w.Column(m)):null;
+        byte[] Enc(string key) => d[key] is JObject m?Pack(w.Column(m)):null;
         JArray Values(JToken marker) => marker is JObject ? new JArray(w.Column(marker).Cast<object>()) :
             marker as JArray ?? new JArray();
         void Apply(string key,JToken bytes)
         {
-            var source=Convert.FromBase64String((string)bytes);
+            var source=(byte[])bytes;
             Buffer.BlockCopy(source,0,w.Column(d[key]),0,source.Length);
         }
         public static byte[] Borders(NativeWorld w)
@@ -112,12 +112,12 @@ namespace Ledger.Simulation
                 if(!string.IsNullOrEmpty((string)order["why"])){Set("embassyStall",i,0);EndEmbassy(a,b,(string)order["why"]);}
             }
         }
-        string TradeBook()
+        byte[] TradeBook()
         {
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
             if(year!=null) for(int i=0;i<year.Length;i++) if(year[i]!=0){writer.Write(i);writer.Write(year[i]);}
-            return Convert.ToBase64String(stream.ToArray());
+            return stream.ToArray();
         }
         void Month(int weeks)
         {
