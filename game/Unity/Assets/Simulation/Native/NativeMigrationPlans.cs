@@ -91,7 +91,7 @@ namespace Ledger.Simulation
                     bool low=id is "cottagers" or "farmers" or "servants" or "hands" or "operatives";
                     bool rent=id is "hands" or "operatives" or "mechanics" or "bookkeepers" or "bureaucrats"
                         or "clergymen" or "officers" or "merchants" or "professionals" or "proprietors";
-                    double m=id is "gentry" or "proprietors"?.05:id=="operatives"?.5:rent?.25:1;
+                    double m=id is "gentry" or "proprietors"?.05:id=="operatives"?.5:low?1:rent?.25:1;
                     prof.Add(new JArray(Workers(t,id),m,id=="cottagers"?.5:m,low,rent));
                 }
                 packet["nations"]=nations; packet["professions"]=prof; packet["mf"]=mf; packet["pin"]=p["pin"];
