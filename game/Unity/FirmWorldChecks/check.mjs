@@ -14,6 +14,26 @@ for(let i=0;i<32;i++){
   delete w.states;
   cases.push({start,count,result:w});
 }
+function checkShares(b) {
+  const start={buildings:[b],sites:[],credit:{loans:[]},fin:{},week:8};
+  const w=structuredClone(start);w.states={nation:[0]};
+  const count=upgradeShares(w,{});
+  normShares(w,w.buildings[0]);reconcileCash(w.buildings[0]);syncOwner(w.buildings[0],8);
+  delete w.states;
+  cases.push({start,count,result:w});
+}
+// Single-owner deposits and book values can differ by less than JSON.NET's approximate equality threshold.
+for (const [cash,book] of [[-0.7776000000000001,875],[1+Number.EPSILON,875+Number.EPSILON*512]]) {
+  const b={type:'construction',state:0,levels:1,capacity:1,built:1,cash,book,ownerType:3,ownerNation:0,
+    shares:[{type:3,id:0,lv:1,cash:cash<0?-0.7776000000000003:1,book:875,loanIds:[]}]};
+  checkShares(b);
+}
+// The same precision is required when the last two slices coalesce into one.
+{
+  const shares=[1.5,Number.EPSILON].map(x=>({type:3,id:0,lv:1,cash:0,book:x,div:x,loanIds:[]}));
+  const b={type:'construction',state:0,levels:2,capacity:2,built:2,cash:0,book:1.5,shares};
+  checkShares(b);
+}
 const tables={goods:{rows:[],index:new Map()},nations:{rows:[{id:'ONE'}]},buildings:{rows:[{id:'mill',buildLabourWeeks:2}],index:new Map([['mill',0]])}};
 for (const action of ['weekly','nationalize','idle']) for (let i=0;i<20;i++) {
   const b={id:'A',type:'mill',state:0,ownerNation:0,ownerType:3,capacity:3,built:3,levels:3,cash:5,book:12,
