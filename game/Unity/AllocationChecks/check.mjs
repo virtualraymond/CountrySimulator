@@ -11,13 +11,13 @@ const cwd = import.meta.dirname;
 const root = resolve(process.argv[2]);
 const read = name => readFileSync(resolve(root,name));
 const plain = x => JSON.parse(JSON.stringify(x,(_,v)=>ArrayBuffer.isView(v)?Array.from(v):v));
-let diffs=0;function compare(a,b,path) {
+function compare(a,b,path) {
   if (a===b) return;
   if (a&&b&&typeof a==='object'&&typeof b==='object') {
     for (const k of new Set([...Object.keys(a),...Object.keys(b)])) compare(a[k],b[k],path+'.'+k);
     return;
   }
-  if(diffs++<50)console.log(path+' native '+a+' expected '+b);
+  assert.fail(path+' native '+a+' expected '+b);
 }
 execFileSync('dotnet',['build','-c','Release','-p:NuGetAudit=false'],{cwd,stdio:'inherit'});
 for (const id of process.argv.length>3?process.argv.slice(3):['test5','mid12','aurelith','earth1836','earth']) {
@@ -42,6 +42,6 @@ for (const id of process.argv.length>3?process.argv.slice(3):['test5','mid12','a
     compare(native.reasons,reasons,id+'.reasons');
     compare(native.scratch,plain({emp:scratch.emp,lab:scratch.lab}),id+'.scratch');
     compare(decodeValue(native.state),world,id+'.world');
-    assert.equal(diffs,0);console.log(id,mode,reasons.length,'reasons, scratch and world matched');
+    console.log(id,mode,reasons.length,'reasons, scratch and world matched');
   }
 }
