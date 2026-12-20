@@ -108,6 +108,9 @@ namespace Ledger.Player
             int selectedLevel = diff == null ? (int?)save.State["setup"]?["difficulty"] ?? 1 :
                 labels["difficulties"].Children<JObject>().ToList().FindIndex(d => (string)d["id"] == (string)diff["args"]["difficulty"]);
             level = selectedLevel >= 0 && selectedLevel <= 3 ? selectedLevel : 1;
+            // Connect owns fresh opening data. Release the encoded columns
+            // before asynchronous map setup and leave imported saves intact.
+            if (fresh) save.State.RemoveAll();
             pending = "";
             ReceiveAlerts(true);
             Desk();

@@ -39,9 +39,10 @@ namespace Ledger.Simulation
             internal bool Sparse => entries!=null;
             internal IEnumerable<int> Keys => entries.Keys;
 
-            internal TradeColumn(int length)
+            internal TradeColumn(int length,double initial=0)
             {
                 Length=length;
+                empty=initial;
                 entries=new Dictionary<int,double>();
             }
 
@@ -174,10 +175,10 @@ namespace Ledger.Simulation
             }
         }
 
-        internal JObject SparseDoubles(int length)
+        internal JObject SparseDoubles(int length,double initial=0)
         {
             long id=System.Threading.Interlocked.Increment(ref sequence);
-            tradeColumns.Add(id,new TradeColumn(length));
+            tradeColumns.Add(id,new TradeColumn(length,initial));
             return new JObject { ["$ta"]="Float64Array", [Key]=id };
         }
 
@@ -373,6 +374,14 @@ namespace Ledger.Simulation
                         (string)marker["$ta"] == "Float64Array" && grids.Contains(marker))
                     {
                         marker.Replace(SparseDoubles(SaveArrays.MatrixBytes(marker, sizeof(double)) / sizeof(double)));
+                        continue;
+                    }
+                    if (grids.Contains(marker) && ReferenceEquals(marker,State["trade"]["soldAvg"]) &&
+                        (string)marker["$ta"]=="Float64Array" && !(marker["blocks"] is JArray) &&
+                        marker["b64"]?.Type==JTokenType.String &&
+                        SaveArrays.EmptySalesHistory((string)marker["b64"],out int length))
+                    {
+                        marker.Replace(SparseDoubles(length,-1));
                         continue;
                     }
                     var values = SaveArrays.Decode(marker);

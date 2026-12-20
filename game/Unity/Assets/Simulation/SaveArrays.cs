@@ -61,6 +61,37 @@ namespace Ledger.Simulation
                 for (int i = 0; i < bytes.Length; i += width) Array.Reverse(bytes, i, width);
         }
 
+        // A new game's sales history is entirely -1. Match canonical
+        // little-endian base64 in whole groups of three doubles. Anything
+        // else, including whitespace or a partial group, uses normal Decode.
+        internal static bool EmptySalesHistory(string text, out int count)
+        {
+            count=0;
+            if(text==null || text.Length<4096 || text.Length%4!=0)return false;
+            long size=(long)text.Length/4*3;
+            if(text[text.Length-1]=='=')size--;
+            if(text[text.Length-2]=='=')size--;
+            if(size>Limit || size%8!=0)return false;
+            const int chunk=3*8192;
+            var pattern=new byte[chunk];
+            for(int i=0;i<chunk;i+=8)
+            {
+                pattern[i+6]=0xf0;
+                pattern[i+7]=0xbf;
+            }
+            var full=Convert.ToBase64String(pattern);
+            int pos=0;
+            while(text.Length-pos>=full.Length)
+            {
+                if(string.CompareOrdinal(text,pos,full,0,full.Length)!=0)return false;
+                pos+=full.Length;
+            }
+            var tail=Convert.ToBase64String(pattern,0,(int)size%chunk);
+            if(text.Length-pos!=tail.Length || string.CompareOrdinal(text,pos,tail,0,tail.Length)!=0)return false;
+            count=(int)size/8;
+            return true;
+        }
+
         internal static int MatrixBytes(JObject data, int width)
         {
             if (data["byteLength"]?.Type != JTokenType.Integer) throw new InvalidDataException("Missing matrix size");
