@@ -7,6 +7,32 @@ namespace Ledger.Simulation
 {
     public static partial class NativeInvestment
     {
+        // Only read-only report forks have a fixed set of buildings. Keep the
+        // index local to that fork so settlement never sees stale construction.
+        sealed class ReportIndex
+        {
+            public readonly Recipes Recipes;
+            public readonly ILookup<int,JToken> Buildings;
+            public ReportIndex(NativeWorld preview)
+            {
+                Recipes=new Recipes(NativeData.Tables(preview.Data));
+                Buildings=preview.State["buildings"].ToLookup(b=>(int)b["state"]);
+            }
+        }
+
+        internal static NativeWorld ReportFork(NativeWorld source)
+        {
+            var preview=source.Fork();
+            preview.State.AddAnnotation(new ReportIndex(preview));
+            return preview;
+        }
+
+        internal static IEnumerable<JToken> LocalBuildings(NativeWorld w,int s) =>
+            w.State.Annotation<ReportIndex>()?.Buildings[s] ?? w.State["buildings"];
+
+        static Recipes CostRecipes(NativeWorld w) =>
+            w.State.Annotation<ReportIndex>()?.Recipes ?? new Recipes(NativeData.Tables(w.Data));
+
         static JObject Bloc(NativeWorld w,int n)
         {
             var d=w.State["diplo"] as JObject;
@@ -15,7 +41,7 @@ namespace Ledger.Simulation
         }
         public static double CPPrice(NativeWorld w,int s)
         {
-            var recipes=new Recipes(NativeData.Tables(w.Data));
+            var recipes=CostRecipes(w);
             int k=recipes.ServiceIndex("construction");
             return k<0 ? 0 : Col(w,w.State["services"]?["price"])?[s*recipes.ServiceCount+k]??0;
         }
@@ -35,10 +61,10 @@ namespace Ledger.Simulation
         }
         static IEnumerable<(int g,double q)> PointQty(NativeWorld w,int s)
         {
-            var t=NativeData.Tables(w.Data); var recipes=new Recipes(t);
+            var t=NativeData.Tables(w.Data); var recipes=CostRecipes(w);
             int k=recipes.ServiceIndex("construction");
             double total=0; var qty=new Dictionary<int,double>();
-            foreach(JObject b in w.State["buildings"])
+            foreach(JObject b in LocalBuildings(w,s))
             {
                 if((int)b["state"]!=s || (string)b["type"]!="construction" || !((double?)b["built"]>0)) continue;
                 var r=recipes.ForBuilding(b);
@@ -67,7 +93,7 @@ namespace Ledger.Simulation
         public static double CpCost(NativeWorld w,int s)
         {
             var t=NativeData.Tables(w.Data);
-            if(new Recipes(t).ServiceIndex("construction")<0)
+            if(CostRecipes(w).ServiceIndex("construction")<0)
             {
                 int p=t.Has("professions") ? t["professions"].IndexOf("hands") : -1;
                 return (p<0 || !t.Has("methods") ? 1 : 13)*Wage(w,s,p);

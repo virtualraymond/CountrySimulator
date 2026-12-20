@@ -71,7 +71,7 @@ namespace Ledger.Simulation
             double limit=slot!=null?(double?)row["slots"]?[slot]??0:
                 (double?)row["deposits"]?.FirstOrDefault(d=>(string)d["good"]==deposit)?["known"]??0;
             double used=0;
-            foreach(var b in w.State["buildings"])
+            foreach(var b in NativeInvestment.LocalBuildings(w,s))
                 if((int)b["state"]==s&&!Yes(b["plot"])&&!Yes(b["closed"])&&(double)b["capacity"]>0&&Key((string)b["type"])==Key(type))
                     used+=(double)b["capacity"];
             foreach(var a in w.State["sites"]??new JArray())
