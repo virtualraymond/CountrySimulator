@@ -101,12 +101,14 @@ namespace Ledger.Simulation
             return Math.Min(99, basis + 5 * Math.Max(0, Math.Min(1, lit)) * k);
         }
 
-        public HouseholdPlan.Quantities GroupQ(int p, int tier, double heads, double workers, double eSv, double? city = null)
+        public HouseholdPlan.Quantities GroupQ(int p, int tier, double heads, double workers, double eSv, double? city = null) =>
+            GroupQ(p,tier,heads,workers,eSv,city,new double[lp.NN*4],new double[4]);
+
+        internal HouseholdPlan.Quantities GroupQ(int p,int tier,double heads,double workers,double eSv,
+            double? city,double[] q,double[] service)
         {
             double wf = heads > 0 ? Math.Min(heads, workers) : 0;
             double dc = heads > 0 ? (wf + .5 * (heads - wf)) / heads : 1;
-            var q = new double[lp.NN * 4];
-            var service = new double[4];
             if (lp.Packages != null)
             {
                 for (int j = 0; j < q.Length; j++) q[j] = lp.Bq[j] * dc;

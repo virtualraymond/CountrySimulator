@@ -56,12 +56,13 @@ namespace Ledger.Simulation
                     unit[l] += packages[l * pn.Length + i] * pn[i];
         }
 
-        public Basket Costs(Quantities group, double heads)
+        public Basket Costs(Quantities group, double heads) => Costs(group,heads,new double[4],null);
+
+        internal Basket Costs(Quantities group,double heads,double[] values,double[] curve)
         {
-            var values = new double[4];
             if (unit != null)
             {
-                var curve = new double[Max + 1];
+                curve ??= new double[Max + 1];
                 for (int l = 1; l <= Max; l++) curve[l] = unit[l] * heads * group.Dc;
                 for (int k = 0; k < 4; k++) values[k] = curve[Levels[k]];
                 return new Basket(values, curve);
@@ -178,10 +179,14 @@ namespace Ledger.Simulation
         static int Fall(int wl, double t, bool deep) => Math.Max(1, wl - Delta((deep ? .5 : .1) * (wl - t)));
 
         public (double Lam, double[] Qh, double Ds, double Spend) Plan(
-            Quantities group, Basket c, double heads, double x, double f, int? wealth = null)
+            Quantities group, Basket c, double heads, double x, double f, int? wealth = null) =>
+            Plan(group,c,heads,x,f,wealth,new double[prices.Length]);
+
+        internal (double Lam, double[] Qh, double Ds, double Spend) Plan(
+            Quantities group,Basket c,double heads,double x,double f,int? wealth,double[] qh)
         {
             int n = prices.Length;
-            var qh = new double[n];
+            Array.Clear(qh,0,n);
             if (!(heads > 0) || !(x > 0)) return (0, qh, 0, 0);
             if (packages != null)
             {
