@@ -248,6 +248,17 @@ namespace Ledger.Player
             detail.style.paddingLeft=detail.style.paddingRight=10;
             CampaignScreen.Edge(detail,Gold);
             body.Add(detail);
+            // Give both scrolling panes the space remaining below the branch controls.
+            void FitTree(GeometryChangedEvent _)
+            {
+                var available=panel.contentViewport.layout.height-body.layout.y-6;
+                if(!float.IsFinite(available))return;
+                float height=Mathf.Max(371,Mathf.Floor(available));
+                if(list.style.height.value.value!=height)list.style.height=detail.style.height=height;
+            }
+            panel.contentViewport.RegisterCallback<GeometryChangedEvent>(FitTree);
+            body.RegisterCallback<GeometryChangedEvent>(FitTree);
+            body.RegisterCallback<DetachFromPanelEvent>(_=>panel.contentViewport.UnregisterCallback<GeometryChangedEvent>(FitTree));
             var infoPanel=Box(detail);
             var queueRow=Box(detail);
             var automation=Box(detail);

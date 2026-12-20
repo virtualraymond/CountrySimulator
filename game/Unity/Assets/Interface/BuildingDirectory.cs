@@ -126,11 +126,18 @@ namespace Ledger.Player
             {
                 var row=Row(parent);
                 row.style.flexWrap=Wrap.NoWrap;
-                row.style.marginBottom=3;
+                row.style.marginBottom=2;
                 row.style.minWidth=0;
                 return row;
             }
-            Button Key(VisualElement root,string caption,Action clicked,int height=28)
+            Label CompactLabel(VisualElement root,string caption)
+            {
+                var label=Text(root,caption,13);
+                label.style.marginTop=label.style.marginBottom=0;
+                label.style.whiteSpace=WhiteSpace.NoWrap;
+                return label;
+            }
+            Button Key(VisualElement root,string caption,Action clicked,int height=24)
             {
                 var b=Control(root,caption,clicked);
                 Enamel(b);
@@ -159,6 +166,7 @@ namespace Ledger.Player
             Art(searchRow,"ui-ic-search",21,21);
             var query=new TextField { value=visit.search };
             query.style.width=258;
+            query.style.marginTop=query.style.marginBottom=0;
             query.style.fontSize=15;
             query.tooltip="Search by building, state or production method";
             query.textEdition.placeholder="Search…";
@@ -166,12 +174,13 @@ namespace Ledger.Player
             Action Draw=null;
             var typeLink=Key(panel,"",()=>{visit.type=null;Draw();});
             var summary=Key(panel,"",()=>{},29);
+            summary.style.flexBasis=25;
             summary.style.backgroundImage=Lacquer(true);
             summary.style.unityTextAlign=TextAnchor.MiddleLeft;
             var filters=new VisualElement();
             filters.style.backgroundColor=(Color)dark;
             filters.style.marginBottom=5;
-            filters.style.paddingTop=filters.style.paddingBottom=5;
+            filters.style.paddingTop=filters.style.paddingBottom=3;
             Edge(filters,bronze);
             panel.Add(filters);
             var picked=visit.picks;
@@ -198,7 +207,7 @@ namespace Ledger.Player
                 selectors[title]=selector;
                 picked.TryAdd(title,"All");
                 var row=Line(filters);
-                var label=Text(row,title,13);
+                var label=CompactLabel(row,title);
                 label.style.width=91;
                 label.style.marginLeft=6;
                 var chips=new Dictionary<string,Button>();
@@ -207,8 +216,8 @@ namespace Ledger.Player
                     foreach(var pair in chips)
                     {
                         bool on=pair.Key==picked[title];
-                        Edge(pair.Value,on?Brass:(Color)bronze,on?2:1);
-                        pair.Value.style.opacity=on?1:.76f;
+                        Edge(pair.Value,on?Brass:(Color)bronze,1);
+                        pair.Value.style.opacity=on?1:.7f;
                     }
                 }
                 foreach(var option in new (string key,string icon)[]{("All","filter-all")}.Concat(options))
@@ -226,13 +235,14 @@ namespace Ledger.Player
                 Highlight();
             }
             var locationRow=Line(filters);
-            var locationLabel=Text(locationRow,"Location",13);
+            var locationLabel=CompactLabel(locationRow,"Location");
             locationLabel.style.width=91;
             locationLabel.style.marginLeft=6;
             var stateIds=view["states"].Values<string>().OrderBy(id=>(string)tables.Find("states",id)?["name"]).ToList();
             var stateNames=stateIds.Select(id=>(string)tables.Find("states",id)?["name"]??id).ToList();
             var duplicates=stateNames.GroupBy(x=>x).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
             var locations=new DropdownField(new[]{"Everywhere"}.Concat(stateNames.Select((s,i)=>duplicates.Contains(s)?s+" · "+stateIds[i]:s)).ToList(),stateIds.IndexOf(area)+1);
+            locations.style.marginTop=locations.style.marginBottom=0;
             locations.style.flexGrow=1;
             locations.style.minWidth=0;
             locations.RegisterValueChangedCallback(_=>{visit.area=area=locations.index<=0?null:stateIds[locations.index-1];Draw();});
@@ -253,7 +263,7 @@ namespace Ledger.Player
             Chips("Status",Status,("Running","st-running"),("Short of inputs","st-short-inputs"),("Short of staff","st-short-staff"),
                 ("Losing money","st-losing"),("Mothballed","st-mothballed"));
             var controls=Line(filters);
-            Text(controls,"Bulk actions",13).style.width=91;
+            CompactLabel(controls,"Bulk actions").style.width=91;
             Seal(controls,"ui-ic-grid","Select sites in the Building Registry",27,()=>Navigate("registry"));
             Seal(controls,"ui-ic-crane","Construction queue",27,()=>Open("construction"));
 
@@ -316,7 +326,7 @@ namespace Ledger.Player
                     var row=Line(list);
                     row.style.backgroundColor=(Color)new Color32(38,40,37,255);
                     Edge(row,new Color32(54,51,45,255));
-                    var cover=Art(row,BuildingPaintingKey(type),72,72);
+                    var cover=Art(row,BuildingPaintingKey(type),74,74);
                     var primary=tables.Find("methods",((string)group.First()["method"]??"").Split('+')[0]);
                     string product=(string)primary?["outputs"]?.First?["good"];
                     if(product!=null && paintings?["g-"+product]!=null)
@@ -347,11 +357,12 @@ namespace Ledger.Player
                     toggle.style.backgroundImage=Lacquer(true);
                     toggle.style.unityTextAlign=TextAnchor.MiddleLeft;
                     toggle.style.fontSize=15;
+                    toggle.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
                     toggle.style.whiteSpace=WhiteSpace.Normal;
                     toggle.tooltip=Caption(type);
                     ContextLink(toggle,"type",type);
                     var prod=group.Select(Productivity).Where(x=>x.HasValue).Select(x=>x.Value).ToArray();
-                    var range=Text(top,prod.Length==0 ? "—" : prod.Min()==prod.Max() ? $"£{prod.Min():N2}" : $"£{prod.Min():N2} – {prod.Max():N2}",13);
+                    var range=CompactLabel(top,prod.Length==0 ? "—" : prod.Min()==prod.Max() ? $"£{prod.Min():N2}" : $"£{prod.Min():N2} – {prod.Max():N2}");
                     range.style.color=(Color)(prod.Length>0 && prod.Min()<0 ? new Color32(230,135,110,255) : new Color32(158,201,124,255));
                     range.style.marginRight=5;
                     range.tooltip="Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";

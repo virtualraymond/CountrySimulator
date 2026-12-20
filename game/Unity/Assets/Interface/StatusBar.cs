@@ -106,11 +106,19 @@ namespace Ledger.Player
         void StatusBar(VisualElement root)
         {
             barView=null;
-            var strip=BarBox(root,0,92);
+            // Keep the clock and national gauges anchored to opposite corners.
+            // Scale the artwork together so dial hit targets follow the rendered arcs.
+            var strip=BarBox(root,0,64);
             BarPlace(strip,0,0);
             strip.style.right=0;
             strip.pickingMode=PickingMode.Ignore;
-            var nationBox=BarBox(strip,0,92);
+            var national=BarBox(strip,0,92);
+            national.style.width=938;
+            national.style.transformOrigin=new TransformOrigin(0,0);
+            national.style.scale=new Scale(new Vector3(.69f,.69f,1));
+            BarPlace(national,0,0);
+            national.pickingMode=PickingMode.Ignore;
+            var nationBox=BarBox(national,0,92);
             nationBox.style.flexGrow=1;
             nationBox.style.flexShrink=1;
             nationBox.style.minWidth=0;
@@ -148,7 +156,7 @@ namespace Ledger.Player
             }
             metrics.RegisterCallback<GeometryChangedEvent>(FitFigures);
             nationBox.RegisterCallback<GeometryChangedEvent>(FitFigures);
-            var center=BarBox(strip,150,92,false);
+            var center=BarBox(national,150,92,false);
             center.pickingMode=PickingMode.Ignore;
             var ribbon=BarBox(center,150,15);
             ribbon.style.backgroundImage=Binding("summary");
@@ -172,6 +180,10 @@ namespace Ledger.Player
             barWarnings=BarBox(center,150,40);
             barWarnings.style.justifyContent=Justify.FlexEnd;
             var clock=BarBox(strip,417,92);
+            clock.style.position=Position.Absolute;
+            clock.style.right=clock.style.top=0;
+            clock.style.transformOrigin=new TransformOrigin(Length.Percent(100),0);
+            clock.style.scale=new Scale(new Vector3(.69f,.69f,1));
             clock.style.borderLeftWidth=3;clock.style.borderLeftColor=BarGold;
             clock.style.borderBottomLeftRadius=26;clock.style.paddingLeft=12;
             BarEnamel(clock);

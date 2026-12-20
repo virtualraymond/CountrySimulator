@@ -297,7 +297,7 @@ namespace Ledger.Player
                 string title = (string)info?["title"] ?? kind.Replace('-',' ');
                 bool folded = !preview && foldedAlerts.Contains(kind);
                 string count = compact ? $" ({rows.Count})" : rows.Count > 1 ? $" ({rows.Count})" : group.Count() > 1 ? $" ×{group.Count()}" : "";
-                var head = AlertButton(box,(folded ? "› " : "⌄ ") + priority + " · " + title + count,()=>{
+                var head = AlertButton(box,(folded ? "› " : "▼ ") + priority + " · " + title + count,()=>{
                     if (!foldedAlerts.Remove(kind)) foldedAlerts.Add(kind);
                     PlayerPrefs.SetString("Ledger.AlertFolds",string.Join(",",foldedAlerts));
                     Refresh();

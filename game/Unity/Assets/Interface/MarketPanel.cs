@@ -60,12 +60,7 @@ namespace Ledger.Player
 
         internal static void MarketTab(Button b,bool active)
         {
-            b.style.backgroundImage=Lacquer(true);
-            Edge(b,active?BarGold:(Color)new Color32(102,87,60,255),1,5);
-            b.style.borderBottomLeftRadius=b.style.borderBottomRightRadius=0;
-            b.style.borderBottomColor=active?(Color)new Color32(48,45,39,255):BarGold;
-            b.style.color=active?Paper:(Color)new Color32(202,193,171,255);
-            b.style.unityFontStyleAndWeight=active?FontStyle.Bold:FontStyle.Normal;
+            ReportTab(b,active);
         }
 
         internal static void MarketFold(VisualElement row)

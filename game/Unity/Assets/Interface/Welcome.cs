@@ -68,6 +68,12 @@ namespace Ledger.Player
             Pause();
             CloseAtlas();
             page.Clear();
+            var landscape=Art(page,"title",1440,810);
+            landscape.pickingMode=PickingMode.Ignore;
+            landscape.style.position=Position.Absolute;
+            landscape.style.width=landscape.style.height=Length.Percent(100);
+            landscape.scaleMode=ScaleMode.ScaleAndCrop;
+            landscape.tintColor=new Color(.54f,.54f,.56f,1);
             var frame = new VisualElement();
             page.Add(frame);
             frame.style.width = Length.Percent(94);
@@ -75,7 +81,8 @@ namespace Ledger.Player
             frame.style.flexGrow = 1;
             frame.style.minHeight = 0;
             frame.style.marginTop = frame.style.marginBottom = 14;
-            WelcomeBorder(frame,3,new Color32(216,184,102,255));
+            WelcomeBorder(frame,1,new Color32(175,144,83,255));
+            frame.style.backgroundImage=Lacquer(true);
             frame.style.backgroundColor = (Color)new Color32(43,44,38,255);
             var head = Row(frame);
             head.style.marginBottom = 0;
@@ -153,7 +160,7 @@ namespace Ledger.Player
             float w = Screen.width, h = Screen.height;
             if (w <= 0 || h <= 0) return;
             float fit = Mathf.Clamp(w/1110f,.7f,.8f);
-            float zoom = Mathf.Min(3.2f,Mathf.Max(fit,Mathf.Min(Mathf.Min(h/780f,w/1440f)*sizeStep/10f,w/1110f)));
+            float zoom = Mathf.Min(3.2f,Mathf.Max(fit,Mathf.Min(Mathf.Min(h/780f,w/CampaignWidth)*sizeStep/10f,w/1110f)));
             var settings = GetComponent<UIDocument>().panelSettings;
             var resolution = new Vector2Int(Mathf.RoundToInt(w/zoom),Mathf.RoundToInt(h/zoom));
             if (settings.referenceResolution != resolution) settings.referenceResolution = resolution;
@@ -231,7 +238,7 @@ namespace Ledger.Player
                 minus.SetEnabled(sizeStep > 8);
                 plus.SetEnabled(sizeStep < 16);
                 var width = GetComponent<UIDocument>().panelSettings.referenceResolution.x;
-                cap.text = width > 1440f*10/sizeStep+1 ? "The interface has reached the limit for this window." : "";
+                cap.text = width > CampaignWidth*10/sizeStep+1 ? "The interface has reached the limit for this window." : "";
                 cap.style.display = cap.text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             };
             syncWelcomeSize();
@@ -258,7 +265,8 @@ namespace Ledger.Player
         {
             var box = new GroupBox();
             owner.Add(box);
-            WelcomeBorder(box,1,new Color32(169,180,191,180));
+            WelcomeBorder(box,1,new Color32(163,142,99,165));
+            box.style.backgroundColor=(Color)new Color32(26,25,23,125);
             box.style.marginTop = 11;
             box.style.paddingBottom = 6;
             box.style.paddingLeft = box.style.paddingRight = 10;

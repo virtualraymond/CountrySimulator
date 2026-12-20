@@ -116,6 +116,103 @@ namespace Ledger.Player
             finally{Ready();}
         }
 
+        Action<int> plannerPreview;
+
+        VisualElement ExpansionCard(string type,string name,string place,JToken quote,JToken investor,
+            string reason,double built,double queued,double size,double? room,double? earnings)
+        {
+            var tip=new VisualElement {name="expansion-forecast",pickingMode=PickingMode.Ignore};
+            var s=tip.style;
+            s.position=Position.Absolute;
+            s.width=354;
+            s.paddingLeft=s.paddingRight=10;
+            s.paddingTop=s.paddingBottom=8;
+            s.backgroundColor=(Color)new Color32(39,34,33,253);
+            Edge(tip,new Color32(146,117,72,255),1,3);
+            Color green=new Color32(147,211,140,255),red=new Color32(237,133,109,255),
+                cream=new Color32(233,222,195,255),muted=new Color32(181,173,157,255);
+            string Money(double v)=>(v<0?"−£":"+£")+Math.Abs(v).ToString("N2");
+            void Fact(string key,string caption,Color color,int font=13,bool section=false)
+            {
+                var band=new VisualElement{pickingMode=PickingMode.Ignore};
+                band.style.flexDirection=FlexDirection.Row;
+                band.style.alignItems=Align.Center;
+                band.style.marginTop=section?6:1;
+                if(section){band.style.borderTopWidth=1;band.style.borderTopColor=(Color)new Color32(103,87,68,255);}
+                tip.Add(band);
+                if(key!=null)Art(band,key,font>14?25:16,font>14?25:16).pickingMode=PickingMode.Ignore;
+                var text=Text(band,caption,font);
+                text.style.marginTop=text.style.marginBottom=0;
+                text.style.marginLeft=key==null?0:4;
+                text.style.flexGrow=1;
+                text.style.flexBasis=0;
+                text.style.minWidth=0;
+                text.style.color=color;
+                text.style.whiteSpace=WhiteSpace.Normal;
+                text.pickingMode=PickingMode.Ignore;
+            }
+            var expansion=investor?["expand"] as JObject;
+            if(reason!=null)
+            {
+                Fact("ui-ic-warning","Cannot build "+name+" in "+place,red,16);
+                Fact(null,reason switch {
+                    "locked"=>"Research the required technology first.",
+                    "no_room" or "limit" when (double?)investor?["cap"]==0=>place+" cannot support "+name+".",
+                    "no_room" or "limit"=>"No free levels remain here. Existing and queued projects count toward the limit.",
+                    "no_leg"=>"There is no eligible rail link in this state.",
+                    "law"=>"The economic system reserves this industry for private investment.",
+                    "law_share"=>"Government construction has reached its permitted share.",
+                    "full"=>"The construction queue is full.",
+                    "no_fiscal"=>"Government construction is unavailable.",
+                    "not_own"=>"The government cannot build in a foreign state.",
+                    _=>reason.Replace('_',' ')
+                },cream,14,true);
+            }
+            else
+            {
+                Fact(BuildingPaintingKey(type),(built+queued>0?"Expand ":"Build ")+name+" in "+place,cream,16);
+                Fact(null,$"Size {built:0}"+(queued>0?$" + {queued:0} in progress or queued":"")+(room.HasValue?$" · {room:0} free":""),muted);
+                if(earnings.HasValue)
+                {
+                    Fact("ui-ic-coin",Money(earnings.Value)+" predicted weekly earnings for one more level",earnings>=0?green:red);
+                    double delta=earnings.Value-(double)expansion["bal"];
+                    if((double?)expansion["run"]==0)Fact(null,"No additional sales forecast after pending production.",muted);
+                    else if(built+queued>0 && Math.Abs(delta)>=.005)
+                        Fact(null,$"New level {Money((double)expansion["bal"])}. Price changes on existing and queued levels {Money(delta)}.",muted,12);
+                    if((double?)expansion["prod"] is double productivity)
+                    {
+                        string change=built>0 && (double?)expansion["prodNow"] is double current?" ("+Money(productivity-current)+" from current)":"";
+                        Fact("ui-ic-coin",$"£{productivity:N2} predicted productivity"+change,cream);
+                        Fact(null,"Annual value added per 1,000 workers",muted,12);
+                    }
+                }
+                if((double?)quote["cost"] is double cost)
+                    Fact("ui-ic-crane",$"£{cost:N2} construction per level · {quote["weeks"]} weeks",cream,13,true);
+                foreach(string side in new[]{"out","in"})
+                {
+                    if(!(expansion?[side] is JArray flows) || flows.Count==0)continue;
+                    Fact(null,side=="out"?"Goods produced per level":"Goods consumed per level",muted,13,true);
+                    foreach(var g in flows)
+                        Fact((string)g["kind"]=="good"?"g-"+g["id"]:"ui-ic-coin",$"{g["name"]}   {(double)g["qty"]:N2}   (£{(double)g["value"]:N2})",side=="out"?green:red);
+                }
+                if(expansion?["jobs"] is JArray jobs && jobs.Count>0)
+                {
+                    Fact(null,"Employment per level",muted,13,true);
+                    foreach(var job in jobs)
+                        Fact("ui-ic-people",$"{job["prof"]}   +{(double)job["n"]*1000:N0}   (£{(double)job["wage"]:N2} /wk)",green);
+                }
+                if((double?)investor?["staffFree"] is double free && (double?)investor["staffPerUnit"] is double need && need>0)
+                    Fact("ui-ic-people",$"{free*1000:N0} available · {need*1000:N0} {investor["staffProf"]??"workers"} needed per level",free>=need?green:red,13,true);
+                if((string)investor?["hold"] is string hold)
+                    Fact(null,"Private investors · "+hold.Replace('_',' '),muted);
+                else if((bool?)investor?["candidate"]==true && (double?)expansion?["run"]!=0)
+                    Fact(null,"Private investors are willing to build here.",muted);
+                Fact("ui-ic-crane",$"Click + to queue {size:0} "+(size==1?"level":"levels")+$" · £{size*(double?)quote["cost"]:N2}",cream,13,true);
+                Fact(null,"Ctrl for 10 · Alt for 1 first · Ctrl+Alt for 10 first",new Color32(141,192,192,255),12);
+            }
+            return tip;
+        }
+
         // Hover cards live outside the ScrollView, so the list cannot clip
         // forecasts at its right edge. They never intercept pointer input.
         void BindExpansion(VisualElement line,string type,string name,string place,
@@ -131,95 +228,8 @@ namespace Ledger.Player
             line.RegisterCallback<PointerLeaveEvent>(_=>Close());
             line.RegisterCallback<PointerEnterEvent>(_=>{
                 if(card!=null || line.panel==null)return;
-                var tip=card=new VisualElement {name="expansion-forecast",pickingMode=PickingMode.Ignore};
+                var tip=card=ExpansionCard(type,name,place,quote,investor,reason,built,queued,size,room,earnings);
                 var s=tip.style;
-                s.position=Position.Absolute;
-                s.width=354;
-                s.paddingLeft=s.paddingRight=10;
-                s.paddingTop=s.paddingBottom=8;
-                s.backgroundColor=(Color)new Color32(39,34,33,253);
-                Edge(tip,new Color32(146,117,72,255),1,3);
-                Color green=new Color32(147,211,140,255),red=new Color32(237,133,109,255),
-                    cream=new Color32(233,222,195,255),muted=new Color32(181,173,157,255);
-                string Money(double v)=>(v<0?"−£":"+£")+Math.Abs(v).ToString("N2");
-                void Fact(string key,string caption,Color color,int font=13,bool section=false)
-                {
-                    var band=new VisualElement{pickingMode=PickingMode.Ignore};
-                    band.style.flexDirection=FlexDirection.Row;
-                    band.style.alignItems=Align.Center;
-                    band.style.marginTop=section?6:1;
-                    if(section){band.style.borderTopWidth=1;band.style.borderTopColor=(Color)new Color32(103,87,68,255);}
-                    tip.Add(band);
-                    if(key!=null)Art(band,key,font>14?25:16,font>14?25:16).pickingMode=PickingMode.Ignore;
-                    var text=Text(band,caption,font);
-                    text.style.marginTop=text.style.marginBottom=0;
-                    text.style.marginLeft=key==null?0:4;
-                    text.style.flexGrow=1;
-                    text.style.flexBasis=0;
-                    text.style.minWidth=0;
-                    text.style.color=color;
-                    text.style.whiteSpace=WhiteSpace.Normal;
-                    text.pickingMode=PickingMode.Ignore;
-                }
-                var expansion=investor?["expand"] as JObject;
-                if(reason!=null)
-                {
-                    Fact("ui-ic-warning","Cannot build "+name+" in "+place,red,16);
-                    Fact(null,reason switch {
-                        "locked"=>"Research the required technology first.",
-                        "no_room" or "limit" when (double?)investor?["cap"]==0=>place+" cannot support "+name+".",
-                        "no_room" or "limit"=>"No free levels remain here. Existing and queued projects count toward the limit.",
-                        "no_leg"=>"There is no eligible rail link in this state.",
-                        "law"=>"The economic system reserves this industry for private investment.",
-                        "law_share"=>"Government construction has reached its permitted share.",
-                        "full"=>"The construction queue is full.",
-                        "no_fiscal"=>"Government construction is unavailable.",
-                        "not_own"=>"The government cannot build in a foreign state.",
-                        _=>reason.Replace('_',' ')
-                    },cream,14,true);
-                }
-                else
-                {
-                    Fact(BuildingPaintingKey(type),(built+queued>0?"Expand ":"Build ")+name+" in "+place,cream,16);
-                    Fact(null,$"Size {built:0}"+(queued>0?$" + {queued:0} in progress or queued":"")+(room.HasValue?$" · {room:0} free":""),muted);
-                    if(earnings.HasValue)
-                    {
-                        Fact("ui-ic-coin",Money(earnings.Value)+" predicted earnings / week",earnings>=0?green:red);
-                        double delta=earnings.Value-(double)expansion["bal"];
-                        if((double?)expansion["run"]==0)Fact(null,"No additional sales forecast after pending production.",muted);
-                        else if(built+queued>0 && Math.Abs(delta)>=.005)
-                            Fact(null,$"New level {Money((double)expansion["bal"])}. Price changes on existing and queued levels {Money(delta)}.",muted,12);
-                        if((double?)expansion["prod"] is double productivity)
-                        {
-                            string change=built>0 && (double?)expansion["prodNow"] is double current?" ("+Money(productivity-current)+" from current)":"";
-                            Fact("ui-ic-coin",$"£{productivity:N2} predicted productivity"+change,cream);
-                            Fact(null,"Annual value added per 1,000 workers",muted,12);
-                        }
-                    }
-                    if((double?)quote["cost"] is double cost)
-                        Fact("ui-ic-crane",$"£{cost:N2} construction per level · {quote["weeks"]} weeks",cream,13,true);
-                    foreach(string side in new[]{"out","in"})
-                    {
-                        if(!(expansion?[side] is JArray flows) || flows.Count==0)continue;
-                        Fact(null,side=="out"?"Goods produced per level":"Goods consumed per level",muted,13,true);
-                        foreach(var g in flows)
-                            Fact((string)g["kind"]=="good"?"g-"+g["id"]:"ui-ic-coin",$"{g["name"]}   {(double)g["qty"]:N2}   (£{(double)g["value"]:N2})",side=="out"?green:red);
-                    }
-                    if(expansion?["jobs"] is JArray jobs && jobs.Count>0)
-                    {
-                        Fact(null,"Employment per level",muted,13,true);
-                        foreach(var job in jobs)
-                            Fact("ui-ic-people",$"{job["prof"]}   +{(double)job["n"]*1000:N0}   (£{(double)job["wage"]:N2} /wk)",green);
-                    }
-                    if((double?)investor?["staffFree"] is double free && (double?)investor["staffPerUnit"] is double need && need>0)
-                        Fact("ui-ic-people",$"{free*1000:N0} available · {need*1000:N0} {investor["staffProf"]??"workers"} needed per level",free>=need?green:red,13,true);
-                    if((string)investor?["hold"] is string hold)
-                        Fact(null,"Private investors · "+hold.Replace('_',' '),muted);
-                    else if((bool?)investor?["candidate"]==true && (double?)expansion?["run"]!=0)
-                        Fact(null,"Private investors are willing to build here.",muted);
-                    Fact("ui-ic-crane",$"Click + to queue {size:0} "+(size==1?"level":"levels")+$" · £{size*(double?)quote["cost"]:N2}",cream,13,true);
-                    Fact(null,"Ctrl for 10 · Alt for 1 first · Ctrl+Alt for 10 first",new Color32(141,192,192,255),12);
-                }
                 var anchor=page.WorldToLocal(line.worldBound.position);
                 s.left=Mathf.Max(0,Mathf.Min(page.layout.width-358,anchor.x+line.worldBound.width+8));
                 s.top=4;
@@ -308,7 +318,7 @@ namespace Ledger.Player
                 v>=10?$"{v:N0}k":v>=1?$"{v:N1}k":$"{v*1000:N0}";
             string Tech(string id)=>(string)setup.Tables.Find("techs",id)?["name"]??id;
             string selected=refreshVisit?.content?.userData as string ?? (string)view["pickedType"];
-            if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="planner-grain")selected="farm";
+            if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE") is "planner-grain" or "planner-ohio" or "planner-ohio-five")selected="farm";
             // Directory and context links also target institutions with no order quote.
             string fixedType=FixedBuildingNote(selected)!=null?selected:null;
             bool overview=fixedType!=null || !types.Contains(selected);
@@ -320,6 +330,59 @@ namespace Ledger.Player
             JObject forecast=null;
             var dock=new VisualElement { name="plans" };
             page.Add(dock);
+            // Use the same local caps, queued levels and quotes as the state list.
+            Color32[] palette=null;
+            Func<string,VisualElement> makeCard=null;
+            VisualElement preview=null;
+            int prior=-1;
+            void Preview(int index)
+            {
+                var cursor=terrain?.Pointer;
+                if(!cursor.HasValue || session!=pickerSession || session.DisplayDay.Week!=pickerWeek)index=-1;
+                if(index!=prior)
+                {
+                    prior=index;
+                    preview?.RemoveFromHierarchy();
+                    preview=null;
+                    if(index>=0)
+                    {
+                        preview=makeCard(terrain.Geography.Ids[index]);
+                        preview.name="planner-map-forecast";
+                        preview.style.transformOrigin=new TransformOrigin(Length.Percent(0),Length.Percent(0));
+                        dock.parent.Add(preview);
+                    }
+                }
+                if(preview==null)return;
+                float h=preview.layout.height;
+                if(!(h>0))return;
+                float space=Mathf.Max(1,dock.layout.y-80);
+                float scale=Mathf.Min(1,space/h);
+                float x=(float)cursor.Value.X,y=(float)cursor.Value.Y,w=354*scale;
+                float right=outline.layout.x-6;
+                float left=x+18+w<=right?x+18:x-18-w;
+                if(right-w<490)right=page.layout.width-8;
+                left=Mathf.Clamp(left,490,Mathf.Max(490,right-w));
+                float top=Mathf.Clamp(y-h*scale*.42f,74,74+Mathf.Max(0,space-h*scale));
+                if(preview.resolvedStyle.scale.value.x!=scale)preview.style.scale=new Scale(new Vector3(scale,scale,1));
+                if(preview.style.left.value.value!=left)preview.style.left=left;
+                if(preview.style.top.value.value!=top)preview.style.top=top;
+            }
+            Action<int> handler=Preview;
+            void HideLens()
+            {
+                if(plannerPreview!=handler)return;
+                Preview(-1);
+                plannerPreview=null;
+                terrain?.SetOverlay(null);
+            }
+            void ShowLens()
+            {
+                if(palette==null || terrain==null || dock.panel==null)return;
+                plannerPreview=handler;
+                terrain.SetOverlay(palette);
+            }
+            dock.RegisterCallback<DetachFromPanelEvent>(_=>HideLens());
+            dock.RegisterCallback<AttachToPanelEvent>(_=>ShowLens());
             dock.style.backgroundImage=Lacquer(true);
             dock.style.borderTopWidth=2;
             dock.style.borderTopColor=Brass;
@@ -530,6 +593,9 @@ namespace Ledger.Player
             panel.Add(list);
             void Choose(string id)
             {
+                HideLens();
+                palette=null;
+                makeCard=null;
                 overview=false;
                 selected=id;
                 panel.userData=id;
@@ -609,7 +675,13 @@ namespace Ledger.Player
                     }
                     catch(Exception e){error=e.Message;break;}
                 }
-                if(count>0){lastOutline=null;UpdateOutline();}
+                if(count>0)
+                {
+                    HideLens();
+                    palette=null;
+                    lastOutline=null;
+                    UpdateOutline();
+                }
                 pending=$"{Name(selected)} · {total:0.##} levels submitted in {count} state(s). Check the queue after settlement.";
                 status.text=pending+(error==null?"":" "+error);
                 LoadForecast();
@@ -621,7 +693,11 @@ namespace Ledger.Player
                 sizes.Clear();
                 Text(sizes,"Levels   ",13);
                 foreach(int value in new[]{1,5,10,0})
-                    ButtonAt(sizes,value==0?"Max":value.ToString(),()=>{levels=value;PaintRows();},levels==value).style.width=44;
+                {
+                    var button=ButtonAt(sizes,value==0?"Max":value.ToString(),()=>{levels=value;PaintRows();},levels==value);
+                    button.name="planner-levels-"+value;
+                    button.style.width=44;
+                }
                 list.Clear();
                 orders.Clear();
                 filter.text=availableOnly?"Eligible only":"All states";
@@ -652,7 +728,29 @@ namespace Ledger.Player
                     double? earn=ExpansionEarnings(expansion,built+queued);
                     return new {id,quote,room,cost,size,reason,allowed,built,queued,inv,earn,
                         workers=(double?)inv?["staffFree"],productivity=(double?)expansion?["prod"]};
-                }).Where(r=>!availableOnly||r.allowed).ToList();
+                }).ToList();
+                if(terrain!=null)
+                {
+                    Preview(-1);
+                    var byState=entries.ToDictionary(r=>r.id);
+                    var ids=terrain.Geography.Ids;
+                    bool changed=palette==null;
+                    palette??=new Color32[ids.Count];
+                    for(int i=0;i<ids.Count;i++)
+                    {
+                        bool allowed=byState.TryGetValue(ids[i],out var item)&&item.allowed;
+                        var color=allowed ? new Color32(74,204,112,255) : new Color32(226,223,216,255);
+                        changed|=color.r!=palette[i].r;
+                        palette[i]=color;
+                    }
+                    makeCard=id=>byState.TryGetValue(id,out var r)
+                        ? ExpansionCard(selected,Name(selected),State(id),r.quote,r.inv,
+                            r.allowed?null:r.reason??(session.Ended?"Campaign ended":"No construction quote"),
+                            r.built,r.queued,r.size,r.room,r.earn)
+                        : ExpansionCard(selected,Name(selected),State(id),null,null,"not_own",0,0,0,null,null);
+                    if(changed)ShowLens();
+                }
+                if(availableOnly)entries.RemoveAll(r=>!r.allowed);
                 var header=WelcomeLine(list,null);
                 header.style.flexWrap=Wrap.NoWrap;
                 header.style.backgroundImage=Lacquer(true);

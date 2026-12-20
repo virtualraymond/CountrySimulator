@@ -563,10 +563,10 @@ namespace Ledger.Player
                 var contents=new VisualElement();
                 bool expanded=true;
                 Button toggle=null;
-                toggle=Small(parent,"⌄   "+title,()=>{
+                toggle=Small(parent,"▼   "+title,()=>{
                     expanded=!expanded;
                     contents.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
-                    toggle.text=(expanded?"⌄   ":"›   ")+title;
+                    toggle.text=(expanded?"▼   ":"›   ")+title;
                 });
                 toggle.style.backgroundImage=Binding("row");
                 toggle.style.color=BarGold;

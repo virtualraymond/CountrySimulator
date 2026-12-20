@@ -297,7 +297,7 @@ namespace Ledger.Player
                 Draw();
             }
             bool Section(string icon,string title,string amount=""){
-                var line=ReportStrip(body,(opened.Contains(title)?"›   ":"⌄   ")+title,icon);
+                var line=ReportStrip(body,(opened.Contains(title)?"›   ":"▼   ")+title,icon);
                 var value=ReportCopy(line,amount,14,true);
                 value.style.flexGrow=1;value.style.unityTextAlign=TextAnchor.MiddleRight;
                 value.style.marginRight=8;
@@ -373,7 +373,7 @@ namespace Ledger.Player
                     double change=(double)cause.Value[side];
                     var (icon,name,help,actions)=ChangeDescription(cause.Name,red);
                     var line=ReportLine(body);line.style.minHeight=33;line.style.backgroundImage=Binding("purchase");
-                    ReportCopy(line,opened.Contains(key)?" ⌄ ":" › ",15,true).style.color=BarGold;
+                    ReportCopy(line,opened.Contains(key)?" ▼ ":" › ",15,true).style.color=BarGold;
                     Art(line,icon,17,17);
                     ReportCopy(line,name,13,true).style.flexShrink=1;
                     var value=ReportCopy(line,Signed(change),13,true);
@@ -429,7 +429,7 @@ namespace Ledger.Player
                     var row=ReportLine(body);row.style.minHeight=28;row.style.marginBottom=1;
                     row.style.backgroundImage=Binding("purchase");
                     var name=ReportLine(row);name.style.width=Length.Percent(43);
-                    ReportCopy(name,opened.Contains(key)?" ⌄ ":" › ",15,true).style.color=BarGold;
+                    ReportCopy(name,opened.Contains(key)?" ▼ ":" › ",15,true).style.color=BarGold;
                     Art(name,tab==2?"ig-"+id:tab==1?"pf-"+id:(int)x["step"]>0?"ui-ic-warning":"ui-nav-state",22,22);
                     var label=ReportCopy(name,(string)x["name"],13,true);
                     label.style.flexShrink=1;

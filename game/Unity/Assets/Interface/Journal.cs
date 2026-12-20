@@ -36,7 +36,12 @@ namespace Ledger.Player
             b.style.marginBottom=3;
             b.style.whiteSpace=WhiteSpace.Normal;
             b.style.maxWidth=Length.Percent(100);
-            if(selected) { Edge(b,Brass,1.5f); b.style.color=Paper; }
+            if(selected)
+            {
+                ReportTab(b,true);
+                b.style.borderTopWidth=1.5f;
+                b.style.borderTopColor=BarGold;
+            }
             return b;
         }
 
@@ -54,7 +59,7 @@ namespace Ledger.Player
             var strip=Row(host);
             strip.style.backgroundImage=Lacquer();
             strip.style.paddingLeft=7;
-            strip.style.minHeight=40;
+            strip.style.minHeight=32;
             strip.style.marginBottom=5;
             strip.style.flexWrap=Wrap.NoWrap;
             strip.tooltip=tip;

@@ -128,7 +128,7 @@ namespace Ledger.Player
                 closedBudgetSections.Remove(heading.name);
                 var rows=heading.parent;
                 rows.ElementAt(rows.IndexOf(heading)+1).style.display=DisplayStyle.Flex;
-                heading.Q<Label>().text="⌄   "+heading.name;
+                heading.Q<Label>().text="▼   "+heading.name;
                 panel.schedule.Execute(()=>panel.ScrollTo(heading));
             }
             void Heading(string name,double? value=null,int dir=0)
@@ -144,7 +144,7 @@ namespace Ledger.Player
                 var caption=ReportCopy(line,"",16,true);
                 void Show(bool visible){
                     section.style.display=visible?DisplayStyle.Flex:DisplayStyle.None;
-                    caption.text=(visible?"⌄   ":"›   ")+name;
+                    caption.text=(visible?"▼   ":"›   ")+name;
                     if(visible)closedBudgetSections.Remove(name);else closedBudgetSections.Add(name);
                 }
                 Show(!closedBudgetSections.Contains(name));
@@ -164,7 +164,7 @@ namespace Ledger.Player
             VisualElement Item(string name,string sub,double? amount,int dir,Action<VisualElement> draw=null,string explain=null,string tip=null)
             {
                 var line=ReportLine(body);
-                line.style.minHeight=string.IsNullOrEmpty(sub)?32:46;
+                line.style.minHeight=string.IsNullOrEmpty(sub)?28:38;
                 if(tab>=2){
                     line.style.backgroundImage=Binding(name=="Principal"?"inset":"row");
                     line.style.marginTop=3;Edge(line,FineRule,.7f,3);
@@ -173,7 +173,7 @@ namespace Ledger.Player
                 line.style.borderBottomWidth=1;line.style.borderBottomColor=new Color(.9f,.84f,.7f,.13f);
                 var title=new VisualElement();line.Add(title);
                 title.style.flexGrow=1;title.style.flexBasis=0;title.style.minWidth=0;
-                title.style.paddingTop=title.style.paddingBottom=6;
+                title.style.paddingTop=title.style.paddingBottom=3;
                 var label=ReportCopy(title,(draw==null?"":"›  ")+name,15);
                 label.style.color=(Color)new Color32(229,174,104,255);
                 label.style.unityTextAlign=TextAnchor.MiddleLeft;
@@ -195,7 +195,7 @@ namespace Ledger.Player
                     extra.style.backgroundImage=Binding("summary");
                     void Toggle(){
                         if(extra.childCount>0){extra.Clear();label.text="›  "+name;openBudgetLines.Remove(name);}
-                        else{draw(extra);label.text="⌄  "+name;openBudgetLines.Add(name);}
+                        else{draw(extra);label.text="▼  "+name;openBudgetLines.Add(name);}
                     }
                     BarAction(title,tip??"Show or hide "+name+" details",Toggle);
                     if(openBudgetLines.Contains(name))Toggle();
@@ -220,7 +220,7 @@ namespace Ledger.Player
                 for(int i=0;i<5;i++){
                     double value=values[i];
                     var coin=new Button(()=>set(value));parent.Add(coin);
-                    coin.style.width=coin.style.height=27;
+                    coin.style.width=coin.style.height=25;
                     coin.style.marginTop=coin.style.marginBottom=coin.style.marginLeft=coin.style.marginRight=1;
                     coin.style.paddingLeft=coin.style.paddingRight=coin.style.paddingTop=coin.style.paddingBottom=0;
                     coin.RegisterCallback<PointerEnterEvent>(_=>coin.style.backgroundColor=new Color(1,.82f,.47f,.2f));
@@ -229,7 +229,7 @@ namespace Ledger.Player
                     coin.style.alignItems=Align.Center;coin.style.justifyContent=Justify.Center;
                     Edge(coin,!locked&&i==nearest?BarGold:Color.clear,2,4);
                     var image=new Image{image=RateCoin(i),pickingMode=PickingMode.Ignore};
-                    image.style.width=image.style.height=24;coin.Add(image);
+                    image.style.width=image.style.height=22;coin.Add(image);
                     bool over=value>max+1e-9;
                     string price=taxKey switch{
                         "head"=>ReportMoney(value)+" a head a year",
@@ -557,7 +557,7 @@ namespace Ledger.Player
                         if(openBudgetLines.Contains(key))openBudgetLines.Remove(key);
                         else openBudgetLines.Add(key);
                         if(details.childCount>0){details.Clear();marker.text=" › ";return;}
-                        marker.text=" ⌄ ";
+                        marker.text=" ▼ ";
                         var note=ReportCopy(details,(string)r["note"]);
                         note.style.marginTop=note.style.marginBottom=5;
                         var totals=ReportLine(details,25);totals.style.justifyContent=Justify.SpaceAround;
@@ -765,7 +765,7 @@ namespace Ledger.Player
                         Edge(button,FineRule,.7f,3);
                         var more=new VisualElement();body.Add(more);
                         void Toggle(){
-                            if(more.childCount==0){button.text="⌄   "+label;draw(more);openBudgetLines.Add(label);}
+                            if(more.childCount==0){button.text="▼   "+label;draw(more);openBudgetLines.Add(label);}
                             else{button.text="›   "+label;more.Clear();openBudgetLines.Remove(label);}
                         }
                         button.clicked+=Toggle;

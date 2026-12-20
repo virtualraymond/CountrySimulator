@@ -60,7 +60,23 @@ namespace Ledger.Player
             title.style.textShadow=new TextShadow{offset=new Vector2(1,2),blurRadius=3,color=Color.black};
             var rule=Band(panel,18);
             rule.style.width=364;
-            Ornament(rule);
+            // A short divider does not have room for the panel corners.
+            rule.pickingMode=PickingMode.Ignore;
+            rule.generateVisualContent+=ctx=>{
+                var pen=ctx.painter2D;
+                float center=rule.contentRect.width*.5f;
+                for(int side=-1;side<=1;side+=2)
+                {
+                    Vector2 Pt(float x,float y)=>new Vector2(center+side*x,y);
+                    pen.strokeColor=Brass;
+                    pen.lineWidth=1;
+                    pen.BeginPath();pen.MoveTo(Pt(6,9));pen.LineTo(Pt(center-4,9));pen.Stroke();
+                    pen.BeginPath();pen.MoveTo(Pt(8,9));
+                    pen.BezierCurveTo(Pt(20,-3),Pt(28,17),Pt(54,9));pen.Stroke();
+                    pen.BeginPath();pen.MoveTo(Pt(0,2));pen.LineTo(Pt(6,9));pen.LineTo(Pt(0,16));
+                    pen.fillColor=BarGold;pen.Fill();
+                }
+            };
             rule.style.marginBottom=28;
             var latest=slots.List().OrderByDescending(s=>s.SavedAt).FirstOrDefault();
             Button Option(string icon,string caption,Action open)

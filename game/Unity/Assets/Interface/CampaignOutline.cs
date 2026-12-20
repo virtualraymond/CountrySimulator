@@ -19,12 +19,12 @@ namespace Ledger.Player
             b.style.justifyContent=Justify.FlexStart;
             b.style.marginLeft=b.style.marginRight=b.style.marginTop=b.style.marginBottom=0;
             b.style.flexShrink=0;
-            b.style.height=25;
+            b.style.height=23;
             b.style.backgroundImage=Binding("row");
             Edge(b,Color.clear,0,1);
             b.style.borderTopWidth=.8f;b.style.borderTopColor=FineRule;
             b.style.borderBottomWidth=1;b.style.borderBottomColor=Color.black;
-            b.style.marginTop=2;
+            b.style.marginTop=1;
             b.style.paddingLeft=7;
             Art(b,art,18,18);
             var label=Inscription(b,title,13,true);

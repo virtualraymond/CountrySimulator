@@ -20,10 +20,12 @@ namespace Ledger.Player
         static Color Slate => new Color32(35,46,60,255);
         static Color Dark => new Color32(39,37,33,255);
 
+        // At 16:9 this leaves 440 units for reports and 268 for the outliner.
+        const float CampaignWidth=1664f;
         void InitPresentation()
         {
             var settings=GetComponent<UIDocument>().panelSettings;
-            settings.referenceResolution=new Vector2Int(1440,810);
+            settings.referenceResolution=new Vector2Int((int)CampaignWidth,936);
             settings.match=0;
             paintings=JObject.Parse(File.ReadAllText(Path.Combine(directory,"interface.json")));
             face=Font.CreateDynamicFontFromOSFont(new[]{"Palatino Linotype","Georgia"},42);
@@ -159,12 +161,13 @@ namespace Ledger.Player
                 seed=unchecked(seed*1664525u+1013904223u);
                 return ((seed>>16)/65535f-.5f);
             }
-            Color top=warm?new Color32(57,53,46,255):new Color32(62,80,101,255);
-            Color bottom=warm?new Color32(29,29,27,255):new Color32(18,27,39,255);
+            Color top=warm?new Color32(51,48,42,255):new Color32(67,87,107,255);
+            Color bottom=warm?new Color32(36,35,31,255):new Color32(36,48,59,255);
             for(int y=0;y<h;y++)
             {
                 float v=(float)y/(h-1);
-                float streak=Noise()*.02f;
+                float streak=Noise()*.014f;
+                float edgeShade=warm?Mathf.Pow(v,35)*.036f:0;
                 Color baseTone=Color.Lerp(bottom,top,warm?v:.2f+.78f*v);
                 for(int x=0;x<w;x++)
                 {
@@ -173,13 +176,13 @@ namespace Ledger.Player
                     if(warm)
                     {
                         dust+=(Mathf.PerlinNoise(x*.012f,y*.012f)-.5f)*.022f;
-                        dust-=Mathf.Pow(side,10)*.042f+Mathf.Pow(v,35)*.036f;
+                        dust-=Mathf.Pow(side,10)*.042f+edgeShade;
                     }
                     else
                     {
                         dust+=streak+(Mathf.PerlinNoise(x*.008f,y*.15f)-.5f)*.04f;
-                        dust+=.055f*(1-side*side)-.09f*Mathf.Pow(side,7);
-                        if(y>=h-4)dust+=.15f;
+                        dust+=.028f*(1-side*side)-.075f*Mathf.Pow(side,7);
+                        if(y>=h-2)dust+=.12f;
                         else if(y<7)dust-=.06f;
                     }
                     pixels[y*w+x]=baseTone+new Color(dust,dust,dust,0);
@@ -237,11 +240,11 @@ namespace Ledger.Player
             b.style.color=Paper;
             b.style.unityTextAlign=TextAnchor.MiddleCenter;
             Edge(b,new Color32(33,29,25,255),1,3);
-            b.style.borderTopColor=(Color)new Color32(158,144,111,255);
-            b.style.borderLeftColor=(Color)new Color32(101,91,71,255);
+            b.style.borderTopColor=(Color)new Color32(130,125,109,255);
+            b.style.borderLeftColor=(Color)new Color32(84,81,72,255);
             b.style.borderBottomColor=(Color)new Color32(12,15,17,255);
             b.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1.5f,color=Color.black};
-            b.RegisterCallback<PointerEnterEvent>(_=>b.style.unityBackgroundImageTintColor=new Color(1.35f,1.3f,1.15f));
+            b.RegisterCallback<PointerEnterEvent>(_=>b.style.unityBackgroundImageTintColor=new Color(1.24f,1.22f,1.12f));
             b.RegisterCallback<PointerLeaveEvent>(_=>b.style.unityBackgroundImageTintColor=Color.white);
         }
 

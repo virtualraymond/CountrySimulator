@@ -80,7 +80,7 @@ namespace Ledger.Player
             }
             bool Fold(string title,string icon,string note="")
             {
-                var row=ReportStrip(body,(folded.Contains(title)?"›   ":"⌄   ")+title,icon);
+                var row=ReportStrip(body,(folded.Contains(title)?"›   ":"▼   ")+title,icon);
                 var label=ReportCopy(row,note,12);
                 label.style.flexGrow=1;label.style.unityTextAlign=TextAnchor.MiddleRight;label.style.marginRight=6;
                 BarAction(row,title,()=>Toggle(folded,title));
@@ -135,7 +135,7 @@ namespace Ledger.Player
                 line.style.borderBottomWidth=.7f;line.style.borderBottomColor=FineRule;
                 line.style.borderTopWidth=.45f;line.style.borderTopColor=FineRule;
                 var cell=Cell(line,width,null,true);
-                ReportCopy(cell,expanded.Contains(key)?" ⌄ ":" › ",15,true).style.color=BarGold;
+                ReportCopy(cell,expanded.Contains(key)?" ▼ ":" › ",15,true).style.color=BarGold;
                 var medal=ReportLine(cell,size+3);
                 medal.style.width=size+3;medal.style.marginRight=4;
                 medal.style.justifyContent=Justify.Center;

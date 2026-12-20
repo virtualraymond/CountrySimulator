@@ -528,7 +528,7 @@ Shader "Ledger/EarthTerrain"
                     float rim=1-smoothstep(0,1,nearest);
                     float key=1-smoothstep(1,4,nearest*width);
                     color=lerp(color,float3(1,.985,.965),.02+lerp(.72,.56,_Blend)*rim+.23*max(key,outline));
-                    if(scenario==_Selected)color=lerp(color,float3(1,.77,.29),.94*max(key,outline));
+                    if(_Overlay>.5 || scenario==_Selected)color=lerp(color,float3(1,.77,.29),.94*max(key,outline));
                 }
                 else if(id>0 && scenario>0 && id==_Selected)
                 {

@@ -88,6 +88,11 @@ namespace Ledger.Player
         {
             int index = terrain.HoveredState;
             var cursor = terrain.Pointer;
+            if (plannerPreview != null)
+            {
+                plannerPreview(index);
+                return;
+            }
             if (!deskVisible || index < 0 || !cursor.HasValue)
             {
                 if (cardState >= 0) hoverCard.style.display = DisplayStyle.None;

@@ -121,7 +121,8 @@ namespace Ledger.Player
 
         async Task CapturePage(string capture,string path,JObject population)
         {
-            if(capture=="front") FrontPage();
+            if(capture=="desk") Desk();
+            else if(capture=="front") FrontPage();
             else if(capture=="setup") Draw();
             else if(capture=="settings") { FrontPage(); ShowWelcomeSettings(); }
             else if(capture=="saves" || capture=="saves-bottom")
@@ -156,6 +157,27 @@ namespace Ledger.Player
                 ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
                 Frame("planner");
                 await WaitForForecast();
+                if(capture is "planner-ohio" or "planner-ohio-five")
+                {
+                    if(terrain==null || plannerPreview==null)throw new InvalidOperationException("Missing planner overlay");
+                    int version=session.OrderVersion;
+                    if(capture.EndsWith("-five"))
+                    {
+                        var levels=page.Q<Button>("planner-levels-5")??throw new InvalidOperationException("Missing quantity selector");
+                        using var submit=NavigationSubmitEvent.GetPooled();
+                        submit.target=levels;
+                        levels.SendEvent(submit);
+                        await Task.Delay(200);
+                    }
+                    var point=new Ledger.RealEarth.EarthCamera.Point(-82.99,-39.96);
+                    terrain.Camera.Focus(point,12,0);
+                    terrain.Hover(terrain.Camera.Project(point));
+                    for(int i=0;i<6;i++)await Task.Yield();
+                    var card=page.Q("planner-map-forecast")??throw new InvalidOperationException("Missing state forecast");
+                    var copy=string.Join(" ",card.Query<Label>().ToList().Select(l=>l.text));
+                    if(!copy.Contains("Ohio") || !copy.Contains(capture.EndsWith("-five")?"queue 5 levels":"queue 1 level")
+                        || version!=session.OrderVersion)throw new InvalidOperationException("Incorrect hover forecast: "+copy);
+                }
             }
             else if(capture=="site-project")
             {
@@ -214,6 +236,23 @@ namespace Ledger.Player
             }
             else if(ExtraPages.Contains(capture)) ShowInterface(capture,await Task.Run(()=>session.Inspect("ui/"+capture)));
             else Render(capture,await Task.Run(()=>session.Inspect(PanelSource(capture))));
+            if(Environment.GetEnvironmentVariable("LEDGER_UI_FRAMES")=="1")
+            {
+                // Exclude PNG encoding and GPU readback from the steady-state sample.
+                for(int i=0;i<20;i++)await Task.Yield();
+                var elapsed=new double[120];
+                var last=Time.realtimeSinceStartupAsDouble;
+                for(int i=0;i<elapsed.Length;i++)
+                {
+                    await Task.Yield();
+                    var now=Time.realtimeSinceStartupAsDouble;
+                    elapsed[i]=(now-last)*1000;
+                    last=now;
+                }
+                Array.Sort(elapsed);
+                Debug.Log($"UI frames {capture} median={elapsed[60]:F3} p95={elapsed[113]:F3} ms");
+                return;
+            }
             await CaptureInterface(path);
         }
 

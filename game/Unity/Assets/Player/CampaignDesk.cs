@@ -470,7 +470,7 @@ namespace Ledger.Player
                         returningFromMenu=false;
                     }
                     if(cameraObject==null || atlasCamera!=cameraObject || !cameraObject.GetComponent<Camera>().isActiveAndEnabled ||
-                        backdrop==null || page.Q("earth-surface")!=backdrop || page.Q("atlas-state")!=null)
+                        backdrop==null || page.Q("earth-surface")!=backdrop || (page.Q("atlas-state")!=null)!=(route=="desk"))
                         throw new InvalidOperationException("Lost the persistent Earth backdrop on "+route);
                     Debug.Log("Earth overlay checked "+route);
                 }
@@ -498,6 +498,12 @@ namespace Ledger.Player
                 }
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
                     await CheckInteractions();
+                if (Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")=="1")
+                {
+                    Debug.Log("Desktop static interface checked");
+                    Application.Quit(0);
+                    return;
+                }
                 string output=Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??
                     (direct?Path.GetDirectoryName(Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE")):temp);
                 Directory.CreateDirectory(output);

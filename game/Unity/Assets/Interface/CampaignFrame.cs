@@ -408,16 +408,28 @@ namespace Ledger.Player
             }
             var rail=new VisualElement();
             root.Add(rail);
-            PlaceBox(rail,0,92,64,0);
+            PlaceBox(rail,0,64,41,0);
             rail.style.height=StyleKeyword.Auto;rail.style.bottom=plans==null?0:140;
             rail.style.alignItems=Align.Center;
             rail.style.justifyContent=Justify.SpaceAround;
             rail.style.backgroundImage=Lacquer(true);
             Edge(rail,new Color32(140,113,68,255),1,0);
             RailTrim(rail);
+            // Keep every command reachable at high UI zoom and in short windows.
+            rail.RegisterCallback<GeometryChangedEvent>(ev=>{
+                int diameter=Mathf.Clamp(Mathf.FloorToInt((ev.newRect.height-4)/(RailItems.Length+1)),16,plans==null?34:28);
+                for(int i=0;i<rail.childCount;i++)
+                {
+                    var button=rail[i];
+                    if(button.style.width.value.value==diameter)continue;
+                    button.style.width=button.style.height=diameter;
+                    if(button.childCount>0 && button[0] is Image icon)
+                        icon.style.width=icon.style.height=Mathf.Floor(diameter*.73f);
+                }
+            });
             var rank=new Button(()=>Go("verdict")){tooltip="Your rank among the nations · Verdict"};
             rail.Add(rank);Enamel(rank);
-            rank.style.width=rank.style.height=plans==null?38:31;
+            rank.style.width=rank.style.height=plans==null?34:28;
             rank.style.flexShrink=0;
             rank.style.marginTop=rank.style.marginBottom=0;
             rank.style.paddingLeft=rank.style.paddingRight=0;
@@ -428,7 +440,7 @@ namespace Ledger.Player
             rank.text=place>0?place.ToString():"–";
             foreach(var entry in RailItems)
             {
-                var button=Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?33:28,()=>{
+                var button=Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?34:28,()=>{
                     if(entry.route=="laws")Open("laws","overview");
                     else Go(entry.route);
                 },route==entry.route);
@@ -439,8 +451,8 @@ namespace Ledger.Player
             outline=new ScrollView();
             root.Add(outline);
             outline.style.position=Position.Absolute;
-            outline.style.right=6;outline.style.top=99;outline.style.bottom=plans==null?8:142;
-            outline.style.width=245;
+            outline.style.right=6;outline.style.top=70;outline.style.bottom=plans==null?8:142;
+            outline.style.width=268;
             if(route=="laws"||route=="research"||route=="registry")outline.style.display=DisplayStyle.None;
             outline.style.backgroundColor=(Color)new Color32(35,34,31,232);
             Edge(outline,new Color32(133,111,74,255));
@@ -464,9 +476,9 @@ namespace Ledger.Player
                 var box=new VisualElement();
                 root.Add(box);
                 var s=box.style;
-                s.position=Position.Absolute;s.top=92;s.left=64;s.bottom=plans==null?6:140;
+                s.position=Position.Absolute;s.top=64;s.left=41;s.bottom=plans==null?6:140;
                 bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","debt","why","drawer","log","gazette"}.Contains(route);
-                if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=route=="laws"||route=="research"||route=="registry"?30:258;
+                if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=route=="laws"||route=="research"||route=="registry"?30:280;
                 if(route=="drawer")
                 {
                     box.name="explain-drawer";
@@ -474,7 +486,13 @@ namespace Ledger.Player
                 }
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
-                var heading=Band(box,route=="buildings"?86:route=="construction"?80:72);
+                bool compact=route=="planner";
+                int bandHeight=route switch {
+                    "planner"=>36, "buildings" or "population" or "workforce"=>80,
+                    "laws" or "research" or "registry"=>68, "drawer" or "watch" or "alerts"=>52,
+                    _=>62
+                };
+                var heading=Band(box,bandHeight);
                 heading.style.backgroundImage=Lacquer();
                 bool illustrated = route is "budget" or "population" or "research";
                 if (illustrated)
@@ -482,12 +500,13 @@ namespace Ledger.Player
                     var painting = route == "budget" ? "bn-bank" : route == "population" ? "bn-workers" : "bn-laboratory";
                     ReportPainting(heading, painting, .46f);
                 }
-                Ornament(heading);
+                if(!compact)Ornament(heading);
+                else Edge(heading,new Color32(157,132,84,255),1,0);
                 heading.style.borderBottomWidth=1;
                 heading.style.borderBottomColor=Brass;
                 heading.style.paddingLeft=heading.style.paddingRight=7;
                 BindBack(box,Previous);
-                Seal(heading,"ui-ic-back","Back",37,Back);
+                Seal(heading,"ui-ic-back","Back",compact?27:39,Back);
                 var title=RailItems.FirstOrDefault(x=>x.route==route).title??route switch{
                     "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
                     "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry",
@@ -505,17 +524,17 @@ namespace Ledger.Player
                     else if(route=="research")Art(center,"ui-ic-bulb",28,28).style.marginRight=6;
                     else Art(center,route=="budget"?"ui-ic-coin":route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
                 }
-                center.style.paddingTop=7;
-                int size=route=="construction"?24:title.Length>21?15:title.Length>15?18:22;
-                var caption=Inscription(center,title.ToUpperInvariant(),size);
+                center.style.paddingTop=compact?0:5;
+                int size=compact?17:title.Length>21?15:title.Length>15?18:23;
+                var caption=Inscription(center,compact?"Construction Interaction":title,size);
                 caption.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
                 caption.style.unityTextOutlineColor=(Color)new Color32(25,19,17,210);
                 caption.style.unityTextOutlineWidth=.11f;
-                caption.style.unityFontStyleAndWeight=FontStyle.Bold;
+                caption.style.unityFontStyleAndWeight=FontStyle.Normal;
                 caption.style.unityTextAlign=TextAnchor.MiddleCenter;
                 caption.style.color=(Color)new Color32(255,247,220,255);
                 caption.style.textShadow=new TextShadow{offset=new Vector2(0,1.5f),blurRadius=1.1f,color=Color.black};
-                caption.style.letterSpacing=1;
+                caption.style.letterSpacing=.55f;
                 if(route=="buildings")
                 {
                     var waiting=directoryUnfunded>0?$"   ·   {directoryUnfunded} unfunded":"";
@@ -538,7 +557,7 @@ namespace Ledger.Player
                     summary.style.borderTopColor = Brass;
                     summary.style.color = BarIvory;
                 }
-                Seal(heading,"ui-ic-close","Close",37,route=="drawer"?(Action)Previous:Desk);
+                Seal(heading,"ui-ic-close","Close",compact?27:39,route=="drawer"?(Action)Previous:Desk);
                 box.Add(content);
                 content.style.width=Length.Percent(100);
                 content.style.maxWidth=Length.Percent(100);
@@ -558,7 +577,7 @@ namespace Ledger.Player
             StatusBar(root);
             feedback=Inscription(root,"",13,true);
             feedback.style.position=Position.Absolute;
-            feedback.style.top=105;feedback.style.left=Length.Percent(40);feedback.style.maxWidth=430;
+            feedback.style.top=75;feedback.style.left=Length.Percent(40);feedback.style.maxWidth=430;
             feedback.style.whiteSpace=WhiteSpace.Normal;
             feedback.style.backgroundColor=(Color)new Color32(25,34,43,235);
             feedback.pickingMode=PickingMode.Ignore;

@@ -55,8 +55,8 @@ namespace Ledger.Player
             button.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1,color=Color.black};
             Edge(button,active?Brass:FineRule,.7f,4);
             button.style.borderBottomLeftRadius=button.style.borderBottomRightRadius=0;
-            button.style.borderBottomWidth=active?2:1;
-            button.style.borderBottomColor=active?BarGold:Color.black;
+            button.style.borderBottomWidth=1;
+            button.style.borderBottomColor=active?(Color)new Color32(55,51,43,255):BarGold;
         }
         static void MountPortrait(VisualElement portrait)
         {
@@ -229,7 +229,7 @@ namespace Ledger.Player
             string N(JToken x,string format="N1",double scale=1) => (double?)x is double d ? (d*scale).ToString(format) : "—";
             bool Fold(VisualElement parent,string heading,string icon,string sub="")
             {
-                var row=ReportStrip(parent,(folded.Contains(heading)?"›  ":"⌄  ")+heading,icon);
+                var row=ReportStrip(parent,(folded.Contains(heading)?"›  ":"▼  ")+heading,icon);
                 var note=ReportCopy(row,sub,11);
                 note.style.flexGrow=1;note.style.unityTextAlign=TextAnchor.MiddleRight;
                 note.style.marginRight=6;
