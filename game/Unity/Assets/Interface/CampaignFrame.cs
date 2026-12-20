@@ -21,7 +21,18 @@ namespace Ledger.Player
         string openPanel;
         VisualElement outline;
         JObject lastOutline;
-        readonly Stack<string> visits=new Stack<string>();
+        // Back preserves the actual UI Toolkit controls and scroll positions for
+        // the current report. Never restore a stale control after settlement.
+        sealed class Visit
+        {
+            public string route;
+            public VisualElement content, plans;
+            public int week;
+            public Action reopen;
+        }
+        readonly List<Visit> visits=new List<Visit>();
+        Visit activeVisit;
+        int navigationVersion;
         bool goingBack;
         static VisualElement Band(VisualElement parent,int height)
         {
@@ -237,8 +248,20 @@ namespace Ledger.Player
         void Previous()
         {
             if(visits.Count==0){Desk();return;}
+            var previous=visits[visits.Count-1];
+            visits.RemoveAt(visits.Count-1);
+            LessonEvent("back");
             goingBack=true;
-            Go(visits.Pop());
+            if(previous.week!=session.Clock.Next.Week || previous.content==null)
+            {
+                previous.reopen();
+                return;
+            }
+            navigationVersion++;
+            page.Clear();
+            page.Add(previous.content);
+            if(previous.plans!=null)page.Add(previous.plans);
+            Frame(previous.route,previous.reopen);
         }
 
         partial void MapShortcut(VisualElement root);
@@ -248,44 +271,54 @@ namespace Ledger.Player
             Pause();
             CloseAtlas();
             page.Clear();
+            navigationVersion++;
             visits.Clear();
+            activeVisit=null;
             Frame("desk");
         }
 
         async void Plan(string type,string state=null)
         {
+            var version=++navigationVersion;
             var loading=Panel();
             Text(loading,"Reviewing construction sites…");
             try
             {
                 var v=await Task.Run(()=>session.Inspect("construction"));
-                if(this==null)return;
+                if(this==null || version!=navigationVersion)return;
                 if(type!=null)v["pickedType"]=type;
                 if(state!=null)v["pickedState"]=state;
                 ConstructionPicker(v);
-                Frame("planner");
+                Frame("planner",()=>Plan(type,state));
             }
             catch(Exception error){Failed(Panel(),error);}
         }
 
         void OpenSite(JObject view,string buildingId)
         {
+            LessonEvent("open",new {screen="building"});
             view["selectedBuilding"]=buildingId;
             var panel=Panel();
             BuildingScreen.Show(panel,setup.Tables,view,cmd=>{session.Issue(cmd);pending="Order queued for settlement.";},()=>Open("buildings"),this);
-            Frame("site");
+            Frame("site",()=>Open("buildings","site:"+buildingId));
         }
 
-        void Frame(string route)
+        void Frame(string route,Action reopen=null)
         {
             if(session==null)return;
-            if(!goingBack && route!="desk" && openPanel!=null && openPanel!=route && openPanel!="desk") visits.Push(openPanel);
+            if(!goingBack && route!="desk" && activeVisit!=null && activeVisit.route!=route)
+            {
+                visits.Add(activeVisit);
+                if(visits.Count>20)visits.RemoveAt(0);
+            }
             goingBack=false;
             openPanel=route;
             panelWeek=session.Clock.Next.Week;
             outdated=null;
             var content=page.Children().FirstOrDefault(x=>x.name!="plans");
             var plans=page.Q("plans");
+            reopen??=()=>Go(route);
+            activeVisit=route=="desk"?null:new Visit{route=route,week=panelWeek,content=content,plans=plans,reopen=reopen};
             page.Clear();
             var root=actions=new VisualElement();
             root.style.width=Length.Percent(100);
@@ -341,7 +374,7 @@ namespace Ledger.Player
                 root.Add(box);
                 var s=box.style;
                 s.position=Position.Absolute;s.top=92;s.left=64;s.bottom=plans==null?6:140;
-                bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","why","drawer","log","gazette"}.Contains(route);
+                bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","events","why","drawer","log","gazette"}.Contains(route);
                 if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=route=="laws"||route=="research"||route=="registry"?30:258;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
@@ -388,7 +421,7 @@ namespace Ledger.Player
                     link.RegisterCallback<ClickEvent>(_=>Open("construction"));
                 }
                 Seal(heading,"ui-ic-close","Close",37,Desk);
-                outdated=Control(box,"New weekly report available · Refresh",()=>Go(route));
+                outdated=Control(box,"New weekly report available · Refresh",reopen);
                 outdated.style.display=DisplayStyle.None;
                 box.Add(content);
                 content.style.width=Length.Percent(100);
@@ -414,10 +447,15 @@ namespace Ledger.Player
             feedback.style.whiteSpace=WhiteSpace.Normal;
             feedback.style.backgroundColor=(Color)new Color32(25,34,43,235);
             feedback.pickingMode=PickingMode.Ignore;
-            if(lesson!=0 && route=="desk")
+            if(lesson!=0)
             {
                 var guide=new VisualElement();
-                root.Add(guide);PlaceBox(guide,70,115,400,200);guide.style.backgroundImage=Lacquer(true);LessonCard(guide);Decorate(guide);
+                root.Add(guide);
+                guide.style.position=Position.Absolute;
+                guide.style.right=12;guide.style.bottom=150;guide.style.width=360;
+                guide.style.maxHeight=Length.Percent(60);
+                guide.style.backgroundImage=Lacquer(true);
+                LessonCard(guide);Decorate(guide);
             }
             BindHints(root);
             Refresh();

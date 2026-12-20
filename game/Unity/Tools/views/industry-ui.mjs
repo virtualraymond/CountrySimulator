@@ -1,9 +1,9 @@
+import { HOOKS } from '../core/hooks.js';
 import { answerDetail } from '../worker/detail.js';
 import { hasArable, arableUsed } from '../core/map/land.js';
 import { HOLDER } from '../core/money.js';
 import { subsidisedOf } from '../core/fiscal/levies.js';
 import { operatingSignals, signals } from '../core/labour/market.js';
-import { HOOKS } from '../core/hooks.js';
 import { staffNumbers } from '../worker/explain/staff.js';
 import { fxRate, lawCap, levelAt, levelLock } from '../core/trade/tariffs.js';
 import { median } from '../worker/overlays.js';
@@ -136,7 +136,6 @@ function stateBooks(sim,states) {
 }
 
 import { ordersRows, ordersTally } from '../worker/orders.js';
-import { HOOKS } from '../core/hooks.js';
 
 // Keep the completed book visible while the next week runs. Midweek views
 // read a copy of the opening world, so key by campaign, nation and week.
