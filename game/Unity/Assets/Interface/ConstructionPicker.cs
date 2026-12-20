@@ -241,7 +241,9 @@ namespace Ledger.Player
             string Name(string id)=>(string)Building(id)?["name"] ?? id;
             string Group(string id)=>((string)Building(id)?["group"] ?? "Other").Split(':',',','(')[0].Split(new[]{" and "},StringSplitOptions.None)[0].Trim();
             string State(string id)=>(string)setup.Tables.Find("states",id)?["name"] ?? id;
-            string Icon(string id)=>BuildingPaintingKey(id);
+            string Icon(string id)=>id=="construction"?"b-tools":BuildingPaintingKey(id);
+            string Heads(double? v)=>!v.HasValue?"—":v>=10000?$"{v/1000:N1}M":v>=1000?$"{v/1000:N2}M":
+                v>=10?$"{v:N0}k":v>=1?$"{v:N1}k":$"{v*1000:N0}";
             string Tech(string id)=>(string)setup.Tables.Find("techs",id)?["name"]??id;
             string selected=(string)view["pickedType"];
             if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="planner-grain")selected="farm";
@@ -501,10 +503,10 @@ namespace Ledger.Player
                     button.tooltip=tooltip;
                 }
                 Column("State","State",0,"Sort by state");
-                Column("Levels","Levels",55,"Levels built, waiting and underway");
+                Column("Levels","Levels",45,"Levels built, waiting and underway");
                 Column("Workers","Labour",68,"Available labour for one level");
                 Column("Output","Productivity",72,"Predicted annual output less inputs per 1,000 workers");
-                Column("Balance","Earnings",80,"Forecast weekly change in earnings from one more level");
+                Column("Balance","Earnings",72,"Forecast weekly change in earnings from one more level");
                 Art(header,"ui-ic-crane",32,17);
                 var ranking=entries.OrderByDescending(x=>x.allowed).ThenByDescending(x=>x.earn??(double?)x.inv?["bal"]??double.NegativeInfinity).ThenBy(x=>State(x.id));
                 var sorted=sort switch {
@@ -543,9 +545,11 @@ namespace Ledger.Player
                     var stateLink=ButtonAt(line,place,()=>Navigate("state",r.id));
                     stateLink.style.flexGrow=1;stateLink.style.flexBasis=0;stateLink.style.minWidth=0;
                     stateLink.style.paddingLeft=stateLink.style.paddingRight=2;
-                    stateLink.style.whiteSpace=WhiteSpace.NoWrap;
+                    stateLink.style.whiteSpace=WhiteSpace.Normal;
+                    stateLink.style.height=StyleKeyword.Auto;
+                    stateLink.style.minHeight=25;
                     stateLink.style.overflow=Overflow.Hidden;
-                    stateLink.style.textOverflow=TextOverflow.Ellipsis;
+                    stateLink.style.unityTextAlign=TextAnchor.MiddleLeft;
                     stateLink.style.backgroundImage=Lacquer(true);
                     stateLink.tooltip=place;
                     var deposits=setup.Tables.Find("states",r.id)?["deposits"] as JArray;
@@ -563,7 +567,7 @@ namespace Ledger.Player
                             resources.style.width=28;
                             resources.style.flexWrap=Wrap.Wrap;
                             stateLink.style.paddingRight=30;
-                            if(knownGoods.Length>2)stateLink.style.height=33;
+                            if(knownGoods.Length>2)stateLink.style.minHeight=33;
                             foreach(var d in knownGoods)
                             {
                                 Art(resources,"g-"+d["good"],14,14);
@@ -578,17 +582,17 @@ namespace Ledger.Player
                         line.schedule.Execute(()=>{if(line.panel!=null)panel.ScrollTo(line);});
                     }
                     string count=Qty(r.built)+(r.queued>0?" +"+Qty(r.queued):"");
-                    Cell(line,count,55);
+                    Cell(line,count,45);
 
                     if(r.allowed)
                     {
                         double? need=(double?)r.inv?["staffPerUnit"];
                         bool known=need>0&&r.workers.HasValue;
-                        var staff=Cell(line,Qty(r.workers*1000)+(known?(r.workers>=need?" ✓":" ×"):""),68);
+                        var staff=Cell(line,Heads(r.workers)+(known?(r.workers>=need?" ✓":" ×"):""),68);
                         if(known)staff.style.color=(Color)(r.workers>=need?new Color32(143,211,138,255):new Color32(244,139,116,255));
 
-                        Cell(line,r.productivity.HasValue?"£"+Qty(r.productivity):"—",72);
-                        var gain=Cell(line,r.earn.HasValue?(r.earn>=0?"+£":"−£")+Qty(Math.Abs(r.earn.Value)):"—",80);
+                        Cell(line,r.productivity.HasValue?ConstructionScreen.DisplayMoney(r.productivity.Value):"—",72);
+                        var gain=Cell(line,r.earn.HasValue?(r.earn>=0?"▲ +":"▼ ")+ConstructionScreen.DisplayMoney(r.earn.Value):"—",72);
                         if(r.earn.HasValue)gain.style.color=(Color)(r.earn>=0?new Color32(155,214,138,255):new Color32(244,139,116,255));
                         var add=Order(line,"+",r.id);
                         add.style.width=32;
@@ -746,11 +750,11 @@ namespace Ledger.Player
                     link.style.width=130;
                     link.tooltip="Open "+State(sid);
                     double? pop=(double?)state["population"];
-                    var count=Text(row,pop>=1000?$"{pop/1000:0.##}M":pop.HasValue?$"{pop:0.##}k":"–",13);
+                    var count=Text(row,Heads(pop),13);
                     count.style.width=105;
                     count.style.unityTextAlign=TextAnchor.MiddleRight;
                     double gdp=(double)state["gdp"];
-                    var value=Text(row,$"£{gdp:N2}",13,true);
+                    var value=Text(row,ConstructionScreen.DisplayMoney(gdp),13,true);
                     value.style.width=141;
                     value.style.unityTextAlign=TextAnchor.MiddleRight;
                     var share=new VisualElement();

@@ -38,7 +38,7 @@ namespace Ledger.Player
             var line=Row(root);
             line.style.flexWrap=Wrap.NoWrap;
             line.style.marginBottom=3;
-            var tile=Art(line,"bi-construction",61,61);
+            var tile=Art(line,"b-tools",61,61);
             if(tile.image==null)tile.image=Painting("ui-ic-crane",true);
             Edge(tile,Brass,1,4);
             var main=new VisualElement();
@@ -144,6 +144,15 @@ namespace Ledger.Player
             "year"=>"Not yet available",_=>why?.StartsWith("locked:")==true?"Requires research":why?.Replace('_',' ')
         };
 
+        // Keep Chrome's compact units while the hover supplies the complete amount.
+        internal static string DisplayMoney(double value)
+        {
+            double a=Math.Abs(value);
+            string amount=a>=1e7?$"{a/1e6:N0}M":a>=1e6?$"{a/1e6:N1}M":
+                a>=1e4?$"{a/1000:N0}k":a>=1000?$"{a/1000:N1}k":a>=10?$"{a:N0}":$"{a:N2}";
+            return (value<0 && a>=.005?"−£":"£")+amount;
+        }
+
         static string Rate(double? value)=>value.HasValue?$"{value*100:0.00}%":"—";
         static double? Raw(JToken x)=>(double?)x["cost"]>0?(double?)x["exp"]/(double)x["cost"]:null;
 
@@ -216,6 +225,7 @@ namespace Ledger.Player
                     .Where(x=>filter==0 || (filter==1?(bool?)x["selected"]==true:good==0?Goods(x).Length>0:Goods(x).Contains(goods[good-1])))
                     .OrderByDescending(Rank).ToArray();
                 var header=Row(root);
+                header.style.backgroundColor=Ink;
                 Text(header,"Building · State",13,true).style.flexGrow=1;
                 Text(header,"Profit/yr\nBuild cost",12,true).style.width=80;
                 Click(header,"Profit ÷ cost"+(sort==1?" ↓":""),()=>SetSort(1));
@@ -239,7 +249,7 @@ namespace Ledger.Player
                     name.style.whiteSpace=WhiteSpace.Normal;
                     name.style.flexGrow=1;name.style.flexBasis=0;
                     name.style.minHeight=38;
-                    string Cash(string key)=>(double?)x[key] is double amount?$"£{amount:N0}":"—";
+                    string Cash(string key)=>(double?)x[key] is double amount?DisplayMoney(amount):"—";
                     Text(line,Cash("exp")+"\n"+Cash("cost"),12).style.width=76;
                     Text(line,Rate(Raw(x)),12).style.width=70;
                     Text(line,Rate((double?)x["ret"])+"\n"+Score(x),12,true).style.width=76;
@@ -294,12 +304,16 @@ namespace Ledger.Player
 
             if (!(view["construction"] is JObject q)) { Text(scroll, "Construction data is unavailable."); return; }
             var status = Text(scroll, (string)view["result"] ?? "", 16, true);
+            status.style.display=string.IsNullOrEmpty(status.text)?DisplayStyle.None:DisplayStyle.Flex;
             var confirmation = new VisualElement();
             scroll.Add(confirmation);
             var body = new VisualElement();
             if(desktop!=null)
             {
                 var sections=Row(scroll);
+                sections.style.borderBottomWidth=1;
+                sections.style.borderBottomColor=Gold;
+                sections.style.marginBottom=5;
                 var returns=new VisualElement();
                 scroll.Add(returns);
                 returns.style.display=DisplayStyle.None;
@@ -324,6 +338,7 @@ namespace Ledger.Player
             var queue = q["queue"].OfType<JObject>().ToArray();
             void Send(string kind, object args)
             {
+                status.style.display=DisplayStyle.Flex;
                 status.text = "Submitting order…";
                 scroll.scrollOffset = Vector2.zero;
                 try
@@ -337,10 +352,11 @@ namespace Ledger.Player
             {
                 confirmation.Clear();
                 body.SetEnabled(false);
+                status.style.display=DisplayStyle.Flex;
                 status.text = question;
                 scroll.scrollOffset = Vector2.zero;
                 var actions = Row(confirmation);
-                void Close() { confirmation.Clear(); body.SetEnabled(true); status.text = ""; }
+                void Close() { confirmation.Clear(); body.SetEnabled(true); status.text = ""; status.style.display=DisplayStyle.None; }
                 Click(actions, "Keep project", Close);
                 Click(actions, "Cancel construction", () => { Close(); action(); });
             }
@@ -497,6 +513,7 @@ namespace Ledger.Player
                         status.text=$"{sent} cancellations submitted for settlement.";
                     }
                     catch(Exception e){status.text=$"{sent} cancellations submitted. "+e.Message;}
+                    status.style.display=DisplayStyle.Flex;
                     if(sent>0) waiting.SetEnabled(false);
                 });
 
@@ -593,7 +610,9 @@ namespace Ledger.Player
                     {
                         var chip=Click(typeFilters,"",()=>ShowProjects(category,kind==id?null:id));
                         chip.tooltip=(kind==id?"Show every project":"Show only "+Building(id));
+                        chip.style.width=chip.style.height=39;
                         chip.style.paddingLeft=chip.style.paddingRight=1;
+                        chip.style.paddingTop=chip.style.paddingBottom=1;
                         chip.style.opacity=kind==null||kind==id?1:.5f;
                         CampaignScreen.QueueArt(chip,id);
                     }
