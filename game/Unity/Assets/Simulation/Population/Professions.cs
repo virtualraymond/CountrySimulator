@@ -133,7 +133,7 @@ namespace Ledger.Simulation
                 {
                     int g = s * count + q;
                     double work = people[g * 3 + 1];
-                    if (q == pr || q == ge) poor[g] = (short)(level[g] < 3 ? Math.Min(32000, poor[g] + 1) : 0);
+                    if (level != null && (q == pr || q == ge)) poor[g] = (short)(level[g] < 3 ? Math.Min(32000, poor[g] + 1) : 0);
                     for (int p = 0; p < count; p++)
                     {
                         if (p == q || p == ha || p == co || p == sv) continue;
@@ -272,6 +272,8 @@ namespace Ledger.Simulation
                 ["qual"] = Encode(qual), ["poor"] = Encode(poor), ["land"] = Encode(land)
             };
         }
+
+        internal static double[] QualificationsOnly(JObject packet, GameTables tables) => new Professions(packet,tables).qual;
 
         public static JObject Run(JObject packet, GameTables tables) => new Professions(packet, tables).Month();
     }

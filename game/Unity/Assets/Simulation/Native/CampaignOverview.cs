@@ -1,0 +1,81 @@
+using System;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static class CampaignOverview
+    {
+        public static JObject Read(NativeWorld w, int n, string result, bool earth)
+        {
+            var state = w.State;
+            var states = new JArray();
+            var population = new JArray();
+            var owner = w.Column(state["states"]["nation"]);
+            var pop = w.Column(state["households"]["pop"]);
+            for (int s = 0; s < owner.Length; s++)
+            {
+                if (Convert.ToInt32(owner.GetValue(s)) != n) continue;
+                states.Add(w.Data["states"]["rows"][s]["id"]);
+                population.Add(pop.GetValue(s));
+            }
+            object National(string key) => w.Column(state["nations"][key]).GetValue(n);
+            var view = new JObject {
+                ["nation"] = w.Nation, ["week"] = state["week"],
+                ["states"] = states, ["population"] = population,
+                ["treasury"] = new JValue(National("treasury")),
+                ["debt"] = state["nations"]["debt"] == null ? 0 : new JValue(National("debt")),
+                ["econ"] = new JValue(National("econ")), ["result"] = result, ["alerts"] = new JArray()
+            };
+            if (state["progress"]?["over"] is JObject over) view["ended"] = over["kind"];
+            if (earth) view["earth"] = Activity(w);
+            return view;
+        }
+
+        static string Encode(float[] values)
+        {
+            var bytes = new byte[values.Length * sizeof(float)];
+            Buffer.BlockCopy(values, 0, bytes, 0, bytes.Length);
+            return Convert.ToBase64String(bytes);
+        }
+
+        // The atlas reads seven Float32 values per state, with rounding
+        // after each building addition, just like the worker snapshot.
+        static JObject Activity(NativeWorld w)
+        {
+            var state = w.State;
+            int size = (int)state["dims"]["nStates"];
+            var landscape = new float[checked(size * 7)];
+            var heads = w.Column<double>(state["households"]["heads"]);
+            int professions = heads.Length / size;
+            for (int s = 0; s < size; s++)
+            {
+                double total = 0;
+                for (int p = 0; p < professions; p++) total += heads[s * professions + p];
+                landscape[7 * s] = (float)total;
+            }
+            foreach (JObject b in state["buildings"])
+            {
+                if ((bool?)b["plot"] == true || !((double?)b["built"] > 0)) continue;
+                int i = 7 * (int)b["state"];
+                string type = (string)b["type"];
+                int category = type == "port" ? 2 : type.EndsWith("mine", StringComparison.Ordinal) ? 3 :
+                    Regex.IsMatch(type, "^(farm|stock|cottonp|sugarp|timbercamp|coffee|tea|vineyard)") ? 1 :
+                    Regex.IsMatch(type, "^(construction|government_offices|fishery)") ? 6 : 4;
+                landscape[i + category] = (float)(landscape[i + category] + ((double?)b["levels"] ?? 0));
+                if (category == 4) landscape[i + 5] = (float)(landscape[i + 5] + ((double?)b["acct"]["made"] ?? 0));
+            }
+            string Channel(string key)
+            {
+                var marker = state["legs"]?[key];
+                if (marker == null || marker.Type == JTokenType.Null) return "";
+                var arr = w.Column(marker);
+                var values = new float[arr.Length];
+                for (int i = 0; i < arr.Length; i++) values[i] = Convert.ToSingle(arr.GetValue(i));
+                return Encode(values);
+            }
+            return new JObject { ["version"] = 2, ["landscape"] = Encode(landscape),
+                ["rails"] = Channel("railLevels"), ["ports"] = Channel("portUsed") };
+        }
+    }
+}

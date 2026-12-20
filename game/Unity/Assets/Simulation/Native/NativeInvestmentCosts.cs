@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeInvestment
+    {
+        static JObject Bloc(NativeWorld w,int n)
+        {
+            var d=w.State["diplo"] as JObject;
+            int leader=At(w,d?["union"],n,-1);
+            return leader<0 ? null : d["blocs"].OfType<JObject>().FirstOrDefault(z=>(int)z["leader"]==leader);
+        }
+        public static double CPPrice(NativeWorld w,int s)
+        {
+            var recipes=new Recipes(NativeData.Tables(w.Data));
+            int k=recipes.ServiceIndex("construction");
+            return k<0 ? 0 : Col(w,w.State["services"]?["price"])?[s*recipes.ServiceCount+k]??0;
+        }
+        static IEnumerable<(int g,double q)> Materials(GameTables t,JObject row)
+        {
+            if(row["output"]?.Type==JTokenType.String)
+            {
+                int iron=t["goods"].IndexOf("iron");
+                if(iron>=0 && (double?)row["buildIron"]>0) yield return (iron,(double)row["buildIron"]);
+                yield break;
+            }
+            foreach(var m in row["build"]?["materials"] as JArray ?? new JArray())
+            {
+                int g=t["goods"].IndexOf((string)m["good"]);
+                if(g>=0 && (double?)m["qty"]>0) yield return (g,(double)m["qty"]);
+            }
+        }
+        static IEnumerable<(int g,double q)> PointQty(NativeWorld w,int s)
+        {
+            var t=NativeData.Tables(w.Data); var recipes=new Recipes(t);
+            int k=recipes.ServiceIndex("construction");
+            double total=0; var qty=new Dictionary<int,double>();
+            foreach(JObject b in w.State["buildings"])
+            {
+                if((int)b["state"]!=s || (string)b["type"]!="construction" || !((double?)b["built"]>0)) continue;
+                var r=recipes.ForBuilding(b);
+                var o=r.Outputs.FirstOrDefault(x=>x.IsService && x.Index==k);
+                if(o==null || o.PerCapacity<=0) continue;
+                double weight=o.PerCapacity*(double)b["built"]; total+=weight;
+                foreach(var i in r.Inputs) if(!i.IsService && i.PerCapacity>0)
+                {
+                    qty.TryGetValue(i.Index,out double prior);
+                    qty[i.Index]=prior+weight*i.PerCapacity/o.PerCapacity;
+                }
+            }
+            if(total>0)
+            {
+                foreach(var item in qty) yield return (item.Key,item.Value/total);
+                yield break;
+            }
+            var method=t.Find("methods","construction.timber_and_brick");
+            double units=(double?)method?["outputs"].FirstOrDefault(o=>(string)o["good"]=="construction")?["qty"]??0;
+            if(units>0) foreach(var x in method["inputs"])
+            {
+                int g=t["goods"].IndexOf((string)x["good"]);
+                if(g>=0) yield return (g,(double)x["qty"]/units);
+            }
+        }
+        public static double CpCost(NativeWorld w,int s)
+        {
+            var t=NativeData.Tables(w.Data);
+            if(new Recipes(t).ServiceIndex("construction")<0)
+            {
+                int p=t.Has("professions") ? t["professions"].IndexOf("hands") : -1;
+                return (p<0 || !t.Has("methods") ? 1 : 13)*Wage(w,s,p);
+            }
+            var a=w.State["invest"] as JObject;
+            double price=Col(w,a?["avgCon"])?[s]??0;
+            if(price<=0) price=CPPrice(w,s);
+            if(price>0) return price;
+            var prices=Col(w,a?["avgPrice"])??Col(w,w.State["markets"]["pe"]);
+            var fills=Col(w,a?["fillLast"]);
+            double cost=0;
+            foreach(var m in PointQty(w,s))
+            {
+                int i=s*t["goods"].Count+m.g;
+                cost+=m.q*(prices[i]/Math.Max(.2,fills?[i]??1));
+            }
+            return cost;
+        }
+        static double Crew(JObject row) => (double?)row["buildLabourWeeks"]??(double?)row["build"]?["crewWeeks"]??0;
+        public static double ProjectCost(NativeWorld w,string type,int s,double size)
+        {
+            var t=NativeData.Tables(w.Data); var row=t["buildings"][type];
+            double cost=Crew(row)*CpCost(w,s);
+            var prices=Col(w,w.State["invest"]?["avgPrice"])??Col(w,w.State["markets"]["pe"]);
+            foreach(var m in Materials(t,row)) cost+=m.q*prices[s*t["goods"].Count+m.g];
+            var principles=Bloc(w,Nation(w,s))?["principles"] as JObject;
+            bool discount=type=="port" ? (int?)principles?["internal_trade"]>=3 :
+                (type=="wagonyard" || type=="railway") && (int?)principles?["construction"]>=1;
+            return cost*1.1*size*(discount?.75:1);
+        }
+        public static int ProjectRate(NativeWorld w,int s)
+        {
+            int n=Nation(w,s);
+            return 20+5*new[]{"S-AD8","S-HE5","P-14","T-12"}.Count(id=>Knows(w,n,id));
+        }
+        public static double BuildYears(NativeWorld w,int s,JObject row)
+        {
+            var t=NativeData.Tables(w.Data);
+            var fills=Col(w,w.State["invest"]["fillLast"]);
+            double fill=1;
+            foreach(var m in Materials(t,row).Concat(PointQty(w,s))) fill=Math.Min(fill,fills[s*t["goods"].Count+m.g]);
+            return Math.Max(1,Math.Ceiling(Crew(row)/ProjectRate(w,s)))/52/Math.Max(.2,fill);
+        }
+        public static JObject SiteLimit(NativeWorld w,int n)
+        {
+            var recipes=new Recipes(NativeData.Tables(w.Data)); int k=recipes.ServiceIndex("construction");
+            int open=0;
+            foreach(var site in w.State["sites"]) if(Live(site) && !(site["retool"] is JObject) && !((int?)site["leg"]>=0)
+                && (string)site["type"]!="railway" && (string)site["type"]!="construction" &&
+                ((int?)site["ownerType"]??3)==3 && Nation(w,(int)site["state"])==n) open++;
+            double cp=0,cap=0,staffed=0;
+            if(k>=0) foreach(JObject b in w.State["buildings"])
+            {
+                if((string)b["type"]!="construction" || Yes(b["closed"]) || Nation(w,(int)b["state"])!=n) continue;
+                var o=recipes.ForBuilding(b).Outputs.FirstOrDefault(x=>x.IsService && x.Index==k);
+                if(o==null) continue;
+                double full=o.PerCapacity*Open(b), running=full*((double?)b["run"]??1);
+                cap+=full; staffed+=running; cp+=running*((double?)b["inFactor"]??1);
+            }
+            return new JObject { ["cp"]=cp, ["cap"]=cap, ["staffed"]=staffed,
+                ["limit"]=k<0 ? double.PositiveInfinity : 1+.05*cp, ["open"]=open };
+        }
+        public static double QueuedLevels(NativeWorld w,int s,string type)
+        {
+            string Key(string id)=>id switch {
+                "farm" or "opiump" or "orchard" or "cottonp" or "sugarp" or "tobaccop" or "teap" or "coffeep" or
+                "silkp" or "vineyard" or "stock" => "slot:arable", _=>id };
+            double levels=0;
+            foreach(var q in w.State["fiscal"]?["queue"] as JArray ?? new JArray())
+                if((int)q["state"]==s && !((int?)q["leg"]>=0) && Key(type)==Key((string)q["type"])) levels+=(double)q["size"];
+            return levels;
+        }
+    }
+}

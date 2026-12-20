@@ -1,3 +1,6 @@
+import { slotsOf } from '../../core/pop/professions.js';
+import { meta } from '../../core/pop/state.js';
+import { RENT_PAYERS } from '../../core/pop/params.js';
 import { ARCH_IDS, DEFAULT_ARCH, archRow, TEMPER, DIFF, BUILD_WEIGHT, LAW_LEAN } from '../../core/ai/personality.js';
 import { GOALS } from '../../core/progress/paths.js';
 import * as politicsConstants from '../../core/politics/consts.js';
@@ -9,6 +12,8 @@ import { labourParams, V3_PKG, BASKET_WL } from '../../core/labour/params.js';
 // Build-time constants only. The player never evaluates scripts.
 export function nativeParameters(tables) {
   return {
+    popSlots: slotsOf(tables),
+    populationMeta: { ...meta(tables), rentPayers: RENT_PAYERS },
     labourParams: { ...labourParams(tables), V3_PKG, BASKET_WL },
     aiTuning: {
       ids: ARCH_IDS, defaultArch: DEFAULT_ARCH,

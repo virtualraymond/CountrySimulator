@@ -1,0 +1,184 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeInvestment
+    {
+        static bool Yes(JToken value) => (bool?)value == true;
+        static bool Live(JToken site) => !Yes(site["done"]) && !Yes(site["abandoned"]);
+        static double Open(JToken b) => Yes(b["mothballed"]) ? 0 :
+            Math.Max(0, ((double?)b["capacity"] ?? 0) - Math.Max(0,(double?)b["moth"] ?? 0));
+        static double[] Col(NativeWorld w, JToken token) => token is JObject ? w.Column<double>(token) : null;
+
+        // Cell, nation and sell-through histories have different treatment of subsistence plots.
+        public static void RecordProfits(NativeWorld w, JObject scratch)
+        {
+            var x = w.State;
+            var inv = x["invest"];
+            var tables = NativeData.Tables(w.Data);
+            var recipes = new Recipes(tables);
+            int S = (int)x["dims"]["nStates"], N = (int)x["dims"]["nNations"], G = (int)x["dims"]["nGoods"];
+            int T = tables["buildings"].Count, K = recipes.ServiceCount, I = G+K;
+            int cp = recipes.ServiceIndex("construction"), grain = (int?)x["households"]?["staple"] ?? tables["goods"].IndexOf("grain");
+            var nation = w.Column<int>(x["states"]["nation"]);
+            double[] Field(string key) => w.Column<double>(inv[key]);
+            bool Missing(string key,int length) => !(inv[key] is JObject) || w.Column(inv[key]).Length != length;
+            void Add(string key,int length) => inv[key]=w.AddColumn(new double[length]);
+            if (Missing("stRev",N*T))
+            {
+                Add("stRev",N*T); Add("stMade",N*T); inv["stSeen"]=w.AddColumn(new byte[N*T]);
+            }
+            if (Missing("buyAcc",S*I)) foreach(string key in new[]{"buyAcc","makeAcc","buyLast","makeLast"}) Add(key,S*I);
+            var profit=Field("profitCell"); var natProfit=Field("natProfit");
+            var revenue=Field("stRev"); var made=Field("stMade"); var seen=w.Column<byte>(inv["stSeen"]);
+            double[] wr=new double[N*T], wm=new double[N*T], cap=new double[S*T];
+            foreach (var b in x["buildings"])
+            {
+                if (Yes(b["closed"])) continue;
+                int s=(int)b["state"], t=tables["buildings"].IndexOf((string)b["type"]);
+                var acct=b["acct"] as JObject;
+                double p=(double?)acct?["profit"] ?? 0;
+                if (t>=0) { profit[s*T+t]+=p; cap[s*T+t]+=Open(b); }
+                if (Yes(b["plot"])) continue;
+                natProfit[nation[s]]+=p;
+                if (t<0) continue;
+                int j=nation[s]*T+t;
+                wr[j]+=(double?)acct?["revenue"] ?? 0;
+                wm[j]+=(double?)acct?["madeVal"] ?? 0;
+            }
+            for (int j=0;j<N*T;j++) if (wm[j]>0)
+            {
+                revenue[j]=seen[j]==0 ? wr[j] : revenue[j]+.5*(wr[j]-revenue[j]);
+                made[j]=seen[j]==0 ? wm[j] : made[j]+.5*(wm[j]-made[j]);
+                seen[j]=1;
+            }
+            var m=x["markets"]; var f=x["flows"]; var sv=x["services"] as JObject;
+            var avg=Field("avgPrice"); var fill=Field("fillAcc"); var supply=Field("supplyAcc");
+            var buy=Field("buyAcc"); var make=Field("makeAcc");
+            var wanted=Col(w,m["localWanted"]); var price=Col(w,m["price"]);
+            var waits=Col(w,wanted==null ? m["fill"] : m["localWait"]);
+            var orders=wanted ?? Col(w,m["buyLocal"] ?? m["demand"]);
+            var output=Col(w,f["made"]); var incoming=Col(w,f["shippedIn"]); var outgoing=Col(w,f["shippedOut"]);
+            var demand=Col(w,sv?["demand"]); var services=Col(w,sv?["supply"]); var prices=Col(w,sv?["price"]);
+            var unmet=Col(w,scratch["unmetStaple"]);
+            bool init=cp>=0 && Missing("avgCon",S);
+            if (init) Add("avgCon",S);
+            var construction=cp<0 ? null : Field("avgCon");
+            for(int s=0;s<S;s++)
+            {
+                for(int g=0;g<G;g++)
+                {
+                    int i=s*G+g,j=s*I+g;
+                    avg[i]+=(price[i]-avg[i])*(1.0/52);
+                    fill[i]+=wanted==null ? waits[i] : wanted[i]>0 ? Math.Max(0,1-waits[i]/wanted[i]) : 1;
+                    supply[nation[s]*G+g]+=output[i]+(incoming==null ? 0 : incoming[i]-outgoing[i]);
+                    buy[j]+=orders[i]; make[j]+=output[i];
+                    if(unmet!=null) buy[j]+=unmet[i];
+                }
+                for(int k=0;k<K;k++)
+                {
+                    buy[s*I+G+k]+=demand?[s*K+k] ?? 0;
+                    make[s*I+G+k]+=services?[s*K+k] ?? 0;
+                }
+                if(cp>=0)
+                {
+                    double p=prices?[s*K+cp] ?? 0;
+                    construction[s]=init ? p : construction[s]+(p-construction[s])*(1.0/52);
+                }
+            }
+            if(grain>=0) foreach(var b in x["buildings"])
+                if(Yes(b["plot"]) && (double?)b["acct"]?["eaten"]>0)
+                {
+                    int j=(int)b["state"]*I+grain;
+                    make[j]=Math.Max(0,make[j]-(double)b["acct"]["eaten"]);
+                }
+            int weeks=(int)inv["weeks"]+1;
+            inv["weeks"]=weeks;
+            if(!new GameDate((int)x["week"]).MonthEnd) return;
+            void Clear(double[] a) => Array.Clear(a,0,a.Length);
+            buy.CopyTo(Field("buyLast"),0); make.CopyTo(Field("makeLast"),0);
+            Clear(buy); Clear(make);
+            var ring=Field("profitRing");
+            for(int c=0;c<cap.Length;c++)
+            {
+                Array.Copy(ring,c*36+1,ring,c*36,35);
+                if(cap[c]>0) ring[c*36+35]=profit[c]/cap[c];
+            }
+            Clear(profit);
+            if(Missing("capLast",cap.Length)) inv["capLast"]=w.AddColumn(cap);
+            else
+            {
+                var last=Field("capLast");
+                for(int c=0;c<cap.Length;c++) if(cap[c]>0 && last[c]<=0)
+                {
+                    int s=c/T,t=c%T;
+                    double weight=0;
+                    Array.Clear(ring,c*36,35);
+                    for(int h=0;h<S;h++)
+                    {
+                        int p=h*T+t;
+                        if(nation[h]!=nation[s] || cap[p]<=0 || last[p]<=0) continue;
+                        weight+=cap[p];
+                        for(int i=0;i<35;i++) ring[c*36+i]+=cap[p]*ring[p*36+i];
+                    }
+                    if(weight>0) for(int i=0;i<35;i++) ring[c*36+i]/=weight;
+                    else
+                    {
+                        var recipe=LevelRecipe(w,recipes,s,(string)tables["buildings"][t]["id"]);
+                        double margin=Margin(w,recipes,s,recipe,1)*52/12;
+                        for(int i=0;i<35;i++) ring[c*36+i]=margin;
+                    }
+                }
+                cap.CopyTo(last,0);
+            }
+            var bank=Col(w,x["banks"]?["profitRing"]);
+            if(bank!=null) for(int n=0,R=bank.Length/N;n<N;n++)
+            {
+                Array.Copy(bank,n*R+1,bank,n*R,R-1); bank[n*R+R-1]=natProfit[n];
+            }
+            Clear(natProfit);
+            var fills=Field("fillLast"); var monthly=Field("supplyMonth");
+            for(int i=0;i<fill.Length;i++) fills[i]=fill[i]/Math.Max(1,weeks);
+            price.CopyTo(Field("priceLast"),0); Clear(fill);
+            for(int i=0;i<supply.Length;i++) monthly[i]+=(Math.Max(0,supply[i])-monthly[i])*(1.0/6);
+            Clear(supply); inv["weeks"]=0;
+        }
+
+        public static void NotePoolIn(NativeWorld w)
+        {
+            var x=w.State; var inv=x["invest"]; var f=x["flows"];
+            var payout=Col(w,f?["payoutBase"]); var owners=Col(w,x["nations"]?["ownersCash"]);
+            if(inv==null || payout==null || owners==null || owners.Length==0) return;
+            var pool=Col(w,inv["poolIn"]); bool fresh=pool?.Length!=owners.Length;
+            if(fresh) inv["poolIn"]=w.AddColumn(pool=new double[owners.Length]);
+            var div=Col(w,f["divHH"]); var tax=Col(w,x["households"]?["ownTax"]);
+            for(int n=0;n<owners.Length;n++)
+            {
+                double income=payout[n]-(div?[n]??0)-(tax?[n]??0);
+                pool[n]=fresh ? income : pool[n]+(income-pool[n])*(1.0/13);
+            }
+        }
+
+        public static void CompactSites(NativeWorld w,JObject scratch)
+        {
+            var sites=(JArray)w.State["sites"];
+            var loans=w.State["credit"]?["loans"] as JArray ?? new JArray();
+            var hasLoan=new bool[sites.Count]; var map=new int[sites.Count];
+            foreach(var loan in loans) if((int)loan["bType"]==6 && (uint)(int)loan["bId"]<(uint)sites.Count)
+                hasLoan[(int)loan["bId"]]=true;
+            int count=0;
+            for(int i=0;i<sites.Count;i++)
+            {
+                var site=sites[i];
+                if(!Live(site) && !hasLoan[i] && Math.Abs((double)site["cash"])<=1e-9) { map[i]=-1; continue; }
+                site["id"]=map[i]=count++;
+            }
+            if(count==sites.Count) return;
+            for(int i=sites.Count-1;i>=0;i--) if(map[i]<0) sites.RemoveAt(i);
+            foreach(var loan in loans) if((int)loan["bType"]==6) loan["bId"]=map[(int)loan["bId"]];
+            scratch.Remove("invLoans");
+        }
+    }
+}

@@ -105,6 +105,13 @@ namespace Ledger.Simulation.Markets
             return SellCount++;
         }
 
+        internal void SetSiteFill(int i, double amount)
+        {
+            if ((uint)i >= BuyCount || buyers[i].Type != Holder.Site || !IsService)
+                throw new InvalidOperationException("Expected construction point order");
+            buyers[i].Got = amount;
+        }
+
         public void ClearFixed()
         {
             double r = BuyTotal <= SellTotal ? (SellTotal > 0 ? BuyTotal / SellTotal : 0) : SellTotal / BuyTotal;
