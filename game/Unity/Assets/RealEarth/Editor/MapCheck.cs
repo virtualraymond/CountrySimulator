@@ -246,6 +246,24 @@ namespace Ledger.RealEarth.Editor
                         Debug.Log($"Real Earth region {key} cache {earth.DetailTiles} fine {earth.FineTiles} parents {earth.ParentTiles} evicted {earth.EvictedTiles}");
                     }
                 }
+                if(Environment.GetEnvironmentVariable("LEDGER_CINCINNATI")=="1")
+                {
+                    foreach(int zoom in new[]{1500,3600})
+                    {
+                        earth.Camera.Focus(new Point(-84.542,-39.113),zoom,0);
+                        earth.Draw();
+                        watch.Restart();
+                        while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
+                        {
+                            earth.Refresh(1);
+                            System.Threading.Thread.Sleep(2);
+                        }
+                        earth.Refresh(1);
+                        if(!earth.RiverfrontVisible || earth.CanopyVisible || earth.DetailPending)
+                            throw new InvalidDataException("Cincinnati preview unavailable");
+                        Shot("unity-cincinnati-"+zoom);
+                    }
+                }
                 if(Environment.GetEnvironmentVariable("LEDGER_MANAUS")=="1")
                 {
                     var town=geo.Centers[geo.Towns.IndexOf("Manaus")];
@@ -258,6 +276,8 @@ namespace Ledger.RealEarth.Editor
                         System.Threading.Thread.Sleep(2);
                     }
                     earth.Refresh(1);
+                    if(!earth.CanopyVisible || earth.RiverfrontVisible || earth.DetailPending)
+                        throw new InvalidDataException("Manaus preview unavailable");
                     Shot("unity-manaus-crowns");
                     byte[] previousShot=null;
                     foreach(int zoom in new[]{175,560,1450,560})

@@ -69,7 +69,9 @@ From game run `node Unity/EarthChecks/activity.mjs NEW_SCRATCH_FILE.json` to exp
 
 ### Private forest and settlement checks
 
-LEDGER_MANAUS=1 enables one illustrative Manaus study with the approved water preview. Set LEDGER_WATER_PREVIEW=1 to use the interpolated rivers and close the Rio Negro junction in display geometry only. The bank mask and 3D crown geometry are computed in memory. Coverage is illustrative, not a reconstruction of nineteenth-century forest extent. With LEDGER_MANAUS unset the prototype is disabled. MapCheck captures the patch and compares two visits at 560×.
+LEDGER_MANAUS=1 enables one illustrative Manaus study with the approved water preview. Set LEDGER_WATER_PREVIEW=1 to use the interpolated rivers and close the Rio Negro junction in display geometry only. The bank mask and 3D crown geometry are computed in memory. Coverage is illustrative, not a reconstruction of nineteenth-century forest extent. With LEDGER_MANAUS unset the prototype is disabled. MapCheck checks that the grove is active at 3800× and compares two visits at 560×. The larger patch uses a temporary light-space grid for mutual shade before fitting to terrain. For a 17-second 430× to 4300× flight use LEDGER_FOREST_FLIGHT=1 with the visible replay and a valid trace. This replaces input events with scripted camera positions. Compare identical runs with LEDGER_MANAUS off and on.
+
+LEDGER_CINCINNATI=1 enables one illustrative north-bank layout with the Indianapolis materials and existing building templates. MapCheck checks visibility and captures 1500× and 3600×. The river follows the supplied path. Neither preview adds simulation settlements or changes saved data.
 
 In a separate MapCheck run set LEDGER_LOT_CHECK=1 for synthetic Indianapolis populations of 5, 89.908, 180 and 89.908 thousand in one persistent map. Use an empty output directory. The last two visits to 75 lots must render identically. No game clock advances.
 

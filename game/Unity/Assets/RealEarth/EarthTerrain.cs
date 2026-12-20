@@ -33,7 +33,10 @@ namespace Ledger.RealEarth
         double amplitude;
         readonly string source;
         readonly Light sun;
-        Indianapolis block;
+        Indianapolis block,riverfront;
+        // Display anchor on the interpolated Ohio River. The Ohio state
+        // centre and every economic address stay in the scenario tables.
+        static readonly Point Landing=new Point(-84.540,-39.100);
         readonly bool hasStreet;
         readonly ManausGrove grove;
         bool streetActive;
@@ -55,9 +58,11 @@ namespace Ledger.RealEarth
                 root.SetActive(false);
                 leaves=new Material(Resources.Load<Shader>("EarthBlock"));
                 leaves.SetFloat("_Foliage",2);
+                leaves.SetFloat("_Cull",2);
                 var renderer=root.GetComponent<MeshRenderer>();
                 renderer.sharedMaterial=leaves;
-                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                renderer.receiveShadows=false;
                 var points=new List<Vector3>();
                 var colors=new List<Color32>();
                 var faces=new List<int>();
@@ -88,16 +93,18 @@ namespace Ledger.RealEarth
                     colors.Add(tint*1.13f);
                 }
                 var pixels=banks.GetRawTextureData<byte>();
-                for(int i=0;i<2200;i++)
+                for(int i=0;i<10200;i++)
                 {
-                    float x=(Rand()-.5f)*.106f,z=(Rand()-.5f)*.084f;
-                    float boundary=x*x/.00245f+z*z/.00137f;
+                    float x=(Rand()-.5f)*.226f,z=(Rand()-.5f)*.187f;
+                    float boundary=x*x/.0116f+z*z/.0078f;
                     float gap=Mathf.PerlinNoise(150*x+13,150*z+9);
-                    if(boundary>.39f+gap*.79f+Rand()*.23f || gap<.21f)continue;
+                    float edge=Mathf.SmoothStep(1,0,Mathf.InverseLerp(.18f,.99f,boundary+.28f*(.5f-gap)));
+                    if(Rand()>edge || gap<.22f)continue;
                     var tree=new Point(origin.X+x,origin.Y-z);
                     double dx=tree.X-town.X,dy=tree.Y-town.Y;
                     int col=(int)((dx/span+.5)*banks.width),row=(int)((dy/span+.5)*banks.height);
-                    if(pixels[row*banks.width+col]<76 || dx*dx+dy*dy<.003)continue;
+                    float clearing=Mathf.InverseLerp(.046f,.088f,(float)Sqrt(dx*dx+dy*dy));
+                    if(pixels[row*banks.width+col]<76 || Rand()>clearing)continue;
                     int first=points.Count;
                     float r=(.00078f+.00122f*Rand())*Mathf.SmoothStep(1,.3f,Mathf.InverseLerp(.45f,1.2f,boundary));
                     var center=new Vector3(x,.84f*r,z);
@@ -111,6 +118,31 @@ namespace Ledger.RealEarth
                     }
                     trees.Add((tree,first,points.Count));
                 }
+                // Project the fixed afternoon light into a temporary height grid.
+                // Approximate mutual shade in grove space, before relief draping.
+                const int side=512;
+                var canopy=new float[side*side];
+                int Cell(Vector3 p)
+                {
+                    int u=(int)((p.x+.8f*p.y)*2000)+side/2;
+                    int v=(int)((p.z-.52f*p.y)*2000)+side/2;
+                    return v*side+u;
+                }
+                foreach(var p in points)
+                {
+                    int j=Cell(p);
+                    canopy[j]=Mathf.Max(canopy[j],p.y);
+                }
+                for(int i=0;i<points.Count;i++)
+                {
+                    var p=points[i];
+                    int j=Cell(p);
+                    float shade=0;
+                    for(int v=-side;v<=side;v+=side)
+                    for(int u=-1;u<=1;u++)
+                        shade+=Mathf.Clamp01((canopy[j+v+u]-p.y-.0001f)*1350);
+                    colors[i]=(Color)colors[i]*(1-.055f*shade);
+                }
                 original=points.ToArray();
                 vertices=new Vector3[original.Length];
                 mesh=new Mesh{name="Manaus crowns",indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
@@ -120,12 +152,13 @@ namespace Ledger.RealEarth
                 root.GetComponent<MeshFilter>().sharedMesh=mesh;
                 Debug.Log($"Manaus preview {trees.Count} crowns");
             }
+            public bool Visible=>root.activeSelf;
             public bool Draw(EarthTerrain terrain,double halfX,double halfY)
             {
                 var camera=terrain.Camera;
                 float k=(float)camera.Scale;
-                bool show=k>3600 && Abs(EarthCamera.Wrap(camera.X-origin.X))<halfX+.06 &&
-                    Abs(camera.South-origin.Y)<halfY+.05 && terrain.material.GetFloat("_Overlay")<.5f;
+                bool show=k>8600 && Abs(EarthCamera.Wrap(camera.X-origin.X))<halfX+.13 &&
+                    Abs(camera.South-origin.Y)<halfY+.11 && terrain.material.GetFloat("_Overlay")<.5f;
                 root.SetActive(show);
                 if(!show)return false;
                 bool changed=false;
@@ -139,13 +172,15 @@ namespace Ledger.RealEarth
                 if(changed){mesh.vertices=vertices;mesh.RecalculateBounds();}
                 root.transform.localPosition=terrain.view.Local(origin.X,origin.Y,0)/EarthView.UnitsPerPixel;
                 root.transform.localScale=Vector3.one*k;
-                leaves.SetFloat("_Visibility",Mathf.SmoothStep(0,1,Mathf.InverseLerp(3600,9000,k)));
+                leaves.SetFloat("_Visibility",Mathf.SmoothStep(0,1,Mathf.InverseLerp(8600,14800,k)));
                 return true;
             }
             public void Dispose(){Release(mesh);Release(leaves);}
         }
         readonly double townPopulation;
         public Point Street {get;}
+        public bool RiverfrontVisible => riverfront?.Visible??false;
+        public bool CanopyVisible => grove?.Visible??false;
         public bool StreetLoaded => block!=null;
         Point? cursor;
         readonly EarthView view;
@@ -259,6 +294,8 @@ namespace Ledger.RealEarth
                         block.Hide();
                         Debug.Log($"Real Earth street preparation {prep.ElapsedMilliseconds} ms");
                         material.SetTexture("_Ground",block.Ground);
+                        if(Environment.GetEnvironmentVariable("LEDGER_CINCINNATI")=="1")
+                            riverfront=new Indianapolis(root.transform,block.Masonry,Resources.Load<Shader>("EarthBlock"));
                     }
                     catch(Exception error){Debug.LogWarning("Indianapolis unavailable: "+error.Message);}
                 }
@@ -529,7 +566,27 @@ namespace Ledger.RealEarth
             bool visible=near && k>370 && east<halfX+.56 && southDistance<halfY+.56;
             streetActive=visible && block!=null;
             bool groveActive=grove?.Draw(this,halfX,halfY)??false;
-            sun.enabled=streetActive || groveActive;
+            bool port=riverfront!=null && k>370 && Abs(EarthCamera.Wrap(Camera.X-Landing.X))<halfX+.16 &&
+                Abs(Camera.South-Landing.Y)<halfY+.16;
+            if(port)
+            {
+                var landing=view.Local(Landing.X,Landing.Y,Height(Landing.X,Landing.Y)+.00003);
+                float metres=(float)(k*.00048);
+                riverfront.Position(landing/EarthView.UnitsPerPixel,metres,
+                    Mathf.SmoothStep(0,1,Mathf.InverseLerp(370,1690,(float)k)));
+                material.SetVector("_Landing",new Vector4(landing.x,landing.z,1/(metres*EarthView.UnitsPerPixel),1));
+            }
+            else if(riverfront!=null)
+            {
+                riverfront.Hide();
+                material.SetVector("_Landing",Vector4.zero);
+            }
+            if(grove!=null)
+            {
+                var shadows=groveActive?LightShadows.None:LightShadows.Soft;
+                if(sun.shadows!=shadows)sun.shadows=shadows;
+            }
+            sun.enabled=streetActive || groveActive || port;
             material.SetFloat("_Close",near && block!=null ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.2f,8.3f,Mathf.Log((float)k,2))):0);
             if(near && block!=null)
             {
@@ -567,6 +624,7 @@ namespace Ledger.RealEarth
             if(view && Camera!=null){Camera.PointerMoved=null;Camera.SurfaceChanged=null;}
             labels?.Dispose();
             grove?.Dispose();
+            riverfront?.Dispose();
             block?.Dispose();
             Release(root);
             Release(mesh);

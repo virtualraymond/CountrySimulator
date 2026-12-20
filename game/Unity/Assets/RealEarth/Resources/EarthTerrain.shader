@@ -15,7 +15,7 @@ Shader "Ledger/EarthTerrain"
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
             float _ClimateActive, _WaterPreview;
-            float4 _Forest;
+            float4 _Forest, _Landing;
             sampler2D _BankDistance;
             sampler2D _Climate, _Land, _Wash, _Index, _Palette, _Height, _Ground;
             // Height rows 0..127 are full detail, 128..191 are the regional parent.
@@ -411,10 +411,15 @@ Shader "Ledger/EarthTerrain"
                     color=float3(.32,.165,.098)*(.94+.052*sin(t)+.024*sin(t*5)+.13*(fiber-.85));
                     if(paperEdge>-9)color=paperEdge>-2||paperEdge<-7?float3(.28,.175,.12):float3(.8,.64,.38);
                 }
-                if(_Close>0 && id>0 && _Overlay<.5)
+                if((_Close>0 || _Landing.w>0) && id>0 && _Overlay<.5)
                 {
                     float2 delta=(i.world.xz-_Block.xy)*_Block.z*float2(1,-1);
                     float2 p=mul(float2x2(.95233,.30506,-.30506,.95233),delta);
+                    if(_Landing.w>0)
+                    {
+                        delta=(i.world.xz-_Landing.xy)*_Landing.z*float2(1,-1);
+                        p=mul(float2x2(.96535,-.26094,.26094,.96535),delta);
+                    }
                     float2 coord=p/9.8;
                     float2 uv0=frac(coord)*.484+float2(.008,.508);
                     float2 uv1=frac(mul(float2x2(.82,-.57,.57,.82),coord)*.57)*.484+float2(.008,.508);
@@ -445,7 +450,23 @@ Shader "Ledger/EarthTerrain"
                     float3 turf=lerp(countryside(p,grass,dirt,physical),dirt*.84,worn);
                     float occlusion=1-.26*(1-smoothstep(.0,2.1,max(road.x,road.y)));
                     float extent=1-smoothstep(6200,17000,length(p)+1200*fieldNoise(p/970));
-                    color=lerp(color,turf*occlusion*mountain,_Close*extent*smoothstep(.08,.9,_Blend));
+                    if(_Landing.w>0)
+                    {
+                        float2 localRoad=abs(p);
+                        float crossPath=min(localRoad.x,abs(localRoad.x-94.2))-2.25;
+                        float street=abs(frac((p.y+9.8)/19.4+.5)-.5)*19.4-1.45;
+                        float streetEdge=max(street,max(localRoad.x-174,abs(p.y+49)-43));
+                        float laneEdge=max(crossPath,abs(p.y+67)-62);
+                        float towpath=max(abs(p.y+8)-2.8,localRoad.x-172);
+                        float network=min(towpath,min(streetEdge,laneEdge));
+                        float use=1-smoothstep(-.65,1.4,network+rough*.83);
+                        float meadowEdge=1-smoothstep(170,390,length(p+float2(0,50)));
+                        float3 bank=lerp(grass,dirt,.46+.13*rough);
+                        float3 foundation=lerp(grass,bank,1-smoothstep(1,14,abs(p.y)));
+                        float3 lots=lerp(foundation,dirt*.85,use);
+                        color=lerp(color,lots*mountain,meadowEdge*smoothstep(370,1690,_Scale));
+                    }
+                    else color=lerp(color,turf*occlusion*mountain,_Close*extent*smoothstep(.08,.9,_Blend));
                 }
                 // Four subpixel coverage samples only on actual shores. Keep
                 // political IDs discrete when land meets another state.
