@@ -198,20 +198,36 @@ namespace Ledger.Player
                 await CheckInterface();
                 if(Environment.GetEnvironmentVariable("LEDGER_UI_INTERACTIONS")=="1")
                     await CheckInteractions();
+                string output=Environment.GetEnvironmentVariable("LEDGER_SAVE_CAPTURE")??temp;
+                Directory.CreateDirectory(output);
                 var snapshot = await Task.Run(next.Snapshot);
-                File.WriteAllText(Path.Combine(temp, "LedgerOpening.json"), snapshot.Serialize());
+                File.WriteAllText(Path.Combine(output, "LedgerOpening.json"), snapshot.Serialize());
                 if (setup.Map == "aurelith" || earthReports)
                 {
                     for (int i = 0; i < 6; i++) next.Advance(false);
                     var daily = await Task.Run(next.Snapshot);
-                    File.WriteAllText(Path.Combine(temp, "LedgerDaily.json"), daily.Serialize());
+                    File.WriteAllText(Path.Combine(output, "LedgerDaily.json"), daily.Serialize());
                     Debug.Log("Desktop interim days checked");
                     if (Environment.GetCommandLineArgs().Contains("-ledgerSettlementCheck"))
                     {
                         await Task.Run(() => next.Advance(false));
                         var weekly = await Task.Run(next.Snapshot);
-                        File.WriteAllText(Path.Combine(temp, "LedgerWeekly.json"), weekly.Serialize());
+                        File.WriteAllText(Path.Combine(output, "LedgerWeekly.json"), weekly.Serialize());
                         Debug.Log("Desktop weekly settlement checked");
+                        if(Environment.GetCommandLineArgs().Contains("-ledgerRestoreCheck"))
+                        {
+                            await Task.Run(() =>
+                            {
+                                var restored=slots.Import(SaveSlots.Pack(daily),null);
+                                using var replay=new CampaignSession(directory,temp,slots,selected,restored,false);
+                                replay.Advance(false);
+                                var afterReload=replay.Snapshot().Serialize();
+                                File.WriteAllText(Path.Combine(output,"LedgerResumed.json"),afterReload);
+                                if(!JToken.DeepEquals(JObject.Parse(weekly.Serialize()),JObject.Parse(afterReload)))
+                                    throw new InvalidDataException("Desktop day-six replay mismatch");
+                            });
+                            Debug.Log("Desktop day-six restore checked");
+                        }
                         string after=Environment.GetEnvironmentVariable("LEDGER_UI_AFTER_WEEK");
                         if(!string.IsNullOrEmpty(after))
                         {
