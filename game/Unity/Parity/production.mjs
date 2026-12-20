@@ -1,3 +1,4 @@
+import { COMMANDS } from '../../core/commands/index.js';
 import { createSim } from '../../core/tick.js';
 import { encodeValue } from '../../saves/codec.js';
 import { runProduction } from '../../core/stages/production.js';
@@ -27,11 +28,35 @@ for (const map of MAPS) {
     expected.push(r ? [r.id, r.type, r.typeIdx, r.yieldApplies, flows(r.inputs), flows(r.outputs),
       flows(r.runGoods), r.staff.map(s => [s.prof, s.perCap])] : null);
   }
-  checks.push({map, expected, names: ['order', ...ids]});
+  const {world} = createSim({tables:t, seed:'1'});
+  const commands=[], receipts=[];
+  world.nations.econ.fill(3);
+  const ctx = {world,tables:t,scratch:{},reason:r=>receipts.push({week:0,...r}),alert:a=>world.alerts.push({week:0,...a})};
+  for(const b of world.buildings.filter(b=>!b.plot).slice(0,6)) {
+    const n=world.states.nation[b.state], nation=t.nations.rows[n].id;
+    function order(kind,extra,who=nation) {
+      const cmd={kind,nation:who,args:{building:b.id,...extra}};
+      commands.push(cmd);
+      COMMANDS[kind](ctx,cmd);
+    }
+    order('set_method',{method:b.method});
+    order('set_method',{method:'missing'});
+    order('set_idle',{op:'idle'},'noSuchNation');
+    order('set_idle',{op:'bad'});
+    order('set_idle',{op:'idle'});
+    order('set_idle',{op:'open'});
+    order('downsize',{});
+    for(const method of (t.methods?.rows ?? []).filter(m=>m.building===b.type))
+      order('set_method',{method:method.id});
+  }
+  await writeFile(join(dir,map.id+'.commands'),JSON.stringify(commands));
+  checks.push({map, expected, names: ['order', ...ids], effects: [encodeValue(world.buildings),world.alerts,receipts]});
   await writeFile(join(dir, map.id + '.ids'), [...ids].join('\n'));
 }
 execFileSync('dotnet', ['run', '-c', 'Release', '--', dir, 'production'], {cwd:import.meta.dirname, stdio:'inherit'});
-for (const {map, expected, names} of checks) {
+for (const {map, expected, names, effects} of checks) {
+  const actualEffects=JSON.parse(await readFile(join(dir,map.id+'.effects'),'utf8'));
+  deepStrictEqual(actualEffects,JSON.parse(JSON.stringify(effects)));
   const actual = JSON.parse(await readFile(join(dir, map.id + '.recipes'), 'utf8'));
   deepStrictEqual(actual.length, expected.length);
   expected.forEach((value,i) => deepStrictEqual(actual[i], value, map.id + ' ' + names[i]));
@@ -44,6 +69,7 @@ for (const {map, expected, names} of checks) {
   const reasons = [];
   const ctx = {world, tables, scratch:{}, reason: r => reasons.push({week:0, ...r})};
   world.buildings.forEach((b,i) => {
+    b.run = 0.9999999999999999;
     if (!(i % 11)) b.closed = true;
     if (!(i % 13)) b.mothballed = true;
     if (!(i % 7)) b.moth = b.capacity * .25;

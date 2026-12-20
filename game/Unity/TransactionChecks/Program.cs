@@ -12,11 +12,23 @@ class Program
         if (!ok) throw new Exception("Unexpected transaction state");
     }
 
-    static void Main()
+    static void Main(string[] args)
     {
         var data = GameTables.ReadJson(Console.ReadLine());
         var save = new SaveEnvelope(Console.ReadLine());
         var world = new NativeWorld(save, data);
+        if (args.Length > 0 && args[0] == "services")
+        {
+            var text = data.ToString(Formatting.None);
+            data.AddAnnotation(new GameTables(text, GameTables.HashText(text)));
+            var reasons = new JArray();
+            var scratch = new JObject();
+            NativePublicServices.Run(world,reasons,scratch);
+            NativePublicServices.Works(world,reasons,scratch,0,1);
+            Console.WriteLine(world.Capture().Serialize());
+            Console.WriteLine(reasons.ToString(Formatting.None));
+            return;
+        }
         bool fault = true;
         IEnumerable<string> Settle(NativeWorld w)
         {

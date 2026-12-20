@@ -27,10 +27,11 @@ namespace Ledger.Simulation.Production
         public MarketStocks Stocks { get; }
         public double[] Used { get; }
 
-        static T[] Read<T>(JToken a) => a is JObject data ? (T[])SaveArrays.Decode(data) : null;
+
         public ProductionInputs(JObject world, GameTables tables, Recipes recipes, Action<JObject> reason = null,
-            MarketStocks stocks = null, double[] used = null, ProductionPlan plan = null)
+            MarketStocks stocks = null, double[] used = null, ProductionPlan plan = null, NativeWorld native = null)
         {
+            T[] Read<T>(JToken a) => a is JObject data ? native == null ? (T[])SaveArrays.Decode(data) : native.Column<T>(data) : null;
             this.world = world;
             this.tables = tables;
             this.reason = reason;
