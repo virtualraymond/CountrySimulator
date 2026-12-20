@@ -2,7 +2,7 @@ import {hostRate,foreignOk} from '../core/finance/investment.js';
 import {bankRateOf,loanRate,BANKING} from '../core/finance/banks.js';
 import {fxRate} from '../core/trade/tariffs.js';
 
-function banksFor(ctx,host,room,byHost) {
+export function banksFor(ctx,host,room,byHost) {
   const w=ctx.world, B=w.banks, N=w.dims.nNations;
   if(!byHost[host]) {
     const eligible=byHost[host]=[];

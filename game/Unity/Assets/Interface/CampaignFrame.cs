@@ -66,48 +66,155 @@ namespace Ledger.Player
             s.justifyContent=Justify.Center;
             s.width=s.height=diameter;
             s.overflow=Overflow.Hidden;
-            Edge(b,selected?new Color32(255,225,137,255):new Color32(165,133,81,255),selected?2:1,diameter/2f);
+            Edge(b,Color.clear,0,diameter/2f);
+            s.backgroundColor=Color.clear;
             s.backgroundImage=Medallion(selected);
-            var img=Art(b,key,(int)(diameter*.76f),(int)(diameter*.76f));
-            if(img.image==null)b.text=title.Substring(0,1);
+            if(selected)b.AddToClassList("current-seal");
+            if(key=="ui-ic-close"||key=="ui-ic-back")
+            {
+                b.generateVisualContent+=context=>{
+                    var p=context.painter2D;
+                    var middle=new Vector2(b.layout.width/2,b.layout.height/2);
+                    p.lineCap=LineCap.Round;
+                    for(int pass=0;pass<3;pass++){
+                        float dy=pass==0?1:pass==1?0:-.6f;
+                        Vector2 Pt(float x,float y)=>middle+new Vector2(.86f*x,.86f*y+dy);
+                        p.lineWidth=pass==0?3.3f:pass==1?2.7f:1;
+                        p.strokeColor=pass==0?new Color32(14,11,8,255):pass==1?Brass:new Color32(255,225,165,255);
+                        if(key=="ui-ic-close"){
+                            p.BeginPath();p.MoveTo(Pt(-6,-6));p.LineTo(Pt(6,6));p.Stroke();
+                            p.BeginPath();p.MoveTo(Pt(6,-6));p.LineTo(Pt(-6,6));p.Stroke();
+                        }else{
+                            p.BeginPath();p.MoveTo(Pt(-7,-3));p.BezierCurveTo(Pt(4,-8),Pt(12,4),Pt(1,8));p.Stroke();
+                            p.BeginPath();p.MoveTo(Pt(-4,-8));p.LineTo(Pt(-8,-3));p.LineTo(Pt(-2,0));p.Stroke();
+                        }
+                    }
+                };
+            }
+            else
+            {
+                var img=Art(b,key,(int)(diameter*.73f),(int)(diameter*.73f));
+                if(img.image==null)b.text=title.Substring(0,1);
+            }
             return b;
         }
 
-        // Twin brass scrolls and a leaf at the centre of the frame.
-        static void Ornament(VisualElement root)
+        // Three passes share the same curves, offset like the edges of a casting.
+        static void Ornament(VisualElement heading)
         {
-            var motif=new VisualElement{pickingMode=PickingMode.Ignore};
-            motif.style.height=13;
-            motif.style.flexShrink=0;
-            motif.style.backgroundColor=(Color)new Color32(48,66,88,255);
-            motif.generateVisualContent+=ctx=>{
-                float w=motif.contentRect.width;
-                if(w<10)return;
+            heading.generateVisualContent+=ctx=>{
+                float w=heading.layout.width,h=heading.layout.height;
+                if(w<180||h<30)return;
                 var p=ctx.painter2D;
-                p.strokeColor=new Color32(169,191,215,255);
-                p.lineWidth=1.4f;
-                int waves=Mathf.Max(1,Mathf.RoundToInt(w/34));
-                float span=w/waves;
-                for(int i=0;i<waves;i++){
-                    p.BeginPath();p.MoveTo(new Vector2(i*span,7));
-                    p.BezierCurveTo(new Vector2((i+.24f)*span,-9),new Vector2((i+.71f)*span,23),new Vector2((i+1)*span,7));p.Stroke();
-                }
-                foreach(int sign in new[]{-1,1}){
-                    Vector2 Pt(float x,float y)=>new Vector2(w/2+sign*x,y);
-                    p.lineWidth=2;p.strokeColor=Brass;
-                    p.BeginPath();p.MoveTo(Pt(0,12));
-                    p.BezierCurveTo(Pt(22,-8),Pt(33,12),Pt(52,4));p.Stroke();
-                    p.fillColor=Brass;
-                    for(int j=0;j<4;j++){
-                        float x=5+j*5;
-                        p.BeginPath();p.MoveTo(Pt(x,6));
-                        p.BezierCurveTo(Pt(x+9,3),Pt(x+7,13),Pt(x-4,12));p.Fill();
+                p.lineCap=LineCap.Round;
+                // Porcelain shoulders. Each spray curves away from the inner field.
+                foreach(int mirror in new[]{0,1}){
+                    Vector2 Shoulder(float x,float y)=>new Vector2(mirror==0?x:w-x,y);
+                    var at=Shoulder(0,0);
+                    p.BeginPath();p.MoveTo(at);p.LineTo(Shoulder(w/2,0));p.LineTo(Shoulder(w/2,10));
+                    p.LineTo(Shoulder(70,10));p.BezierCurveTo(Shoulder(45,10),Shoulder(48,24),Shoulder(27,30));
+                    p.LineTo(Shoulder(0,h/2));p.ClosePath();p.fillColor=new Color32(209,204,190,255);p.Fill();
+                    // Fanned leaves share a stem tucked behind each button.
+                    for(int layer=0;layer<3;layer++){
+                        float lift=layer==0?1.15f:layer==1?0:-.45f;
+                        Color porcelain=layer==0?new Color32(63,77,97,255):layer==1?new Color32(116,134,159,255):new Color32(168,182,200,255);
+                        p.fillColor=p.strokeColor=porcelain;
+                        p.lineWidth=layer==2?.5f:1.6f;
+                        Vector2 L(float x,float y)=>Shoulder(x,y+lift);
+                        p.BeginPath();p.MoveTo(L(18,26));p.QuadraticCurveTo(L(26,9),L(56,6));p.Stroke();
+                        for(int i=0;i<6;i++){
+                            float u=5+i*6.7f,v=12-i*.99f;
+                            Vector2 Leaf(float x,float y)=>L(u+x,v+y);
+                            p.BeginPath();p.MoveTo(Leaf(13,11-i*1.22f));
+                            p.BezierCurveTo(Leaf(11,6-i*.55f),Leaf(-2,6),Leaf(0,1));
+                            p.BezierCurveTo(Leaf(1,-2),Leaf(6,2),Leaf(6,3));
+                            p.QuadraticCurveTo(Leaf(8,-1),Leaf(13,11-i*1.22f));p.Fill();
+                        }
+                        p.BeginPath();p.MoveTo(L(40,10));p.BezierCurveTo(L(50,5),L(63,3),L(58,8));
+                        p.QuadraticCurveTo(L(55,10),L(54,7));p.Stroke();
+                    }
+                    for(float x=69;x<w/2-47;x+=23){
+                        p.lineWidth=1.1f;
+                        p.strokeColor=new Color32(103,120,149,255);
+                        p.BeginPath();p.MoveTo(Shoulder(x,8));p.BezierCurveTo(Shoulder(x+8,8),Shoulder(x+9,3),Shoulder(x+16,5));
+                        p.QuadraticCurveTo(Shoulder(x+21,8),Shoulder(x+15,7));p.Stroke();
+                        p.fillColor=new Color32(128,145,174,255);
+                        p.BeginPath();p.MoveTo(Shoulder(x,8));p.QuadraticCurveTo(Shoulder(x+1,4),Shoulder(x+8,5));
+                        p.QuadraticCurveTo(Shoulder(x+6,8),Shoulder(x,8));p.Fill();
                     }
                 }
-                p.fillColor=new Color32(246,221,145,255);
-                p.BeginPath();p.Arc(new Vector2(w/2,6),4,Angle.Degrees(0),Angle.Degrees(360));p.Fill();
+                // Recessed enamel with an inset panel edge and swept spandrels.
+                for(int pass=0;pass<3;pass++){
+                    float dy=pass==0?1.4f:pass==1?0:-.65f;
+                    p.strokeColor=pass==0?new Color32(25,15,9,235):pass==1?new Color32(170,123,55,255):new Color32(251,222,152,255);
+                    p.fillColor=p.strokeColor;
+                    float thick=pass==0?3.3f:pass==1?2.25f:.65f;
+                    p.lineWidth=thick;
+                    foreach(float sign in new[]{-1f,1f}){
+                        Vector2 At(float x,float y)=>new Vector2(sign<0?w-x:x,y+dy);
+                        Vector2 Crest(float x,float y)=>new Vector2(w*.5f+x*sign,y+dy);
+                        foreach(int edge in new[]{0,1}){
+                            Vector2 Q(float x,float y)=>At(x,edge==0?y:h-y);
+                            p.BeginPath();p.MoveTo(Q(1,1.4f));p.LineTo(Q(w/2,1.4f));p.Stroke();
+                            if(edge==0){
+                                p.BeginPath();p.MoveTo(At(1,h/2));p.LineTo(At(27,30));
+                                p.BezierCurveTo(At(48,24),At(45,10),At(70,10));p.LineTo(At(w/2-17,10));p.Stroke();
+                                continue;
+                            }
+                            p.BeginPath();p.MoveTo(Q(2,h/2));p.BezierCurveTo(Q(2,5),Q(13,6),Q(31,6));
+                            p.LineTo(Q(w/2-23,6));p.Stroke();
+                            p.BeginPath();p.MoveTo(Q(22,7));
+                            p.BezierCurveTo(Q(43,5),Q(39,21),Q(59,13));
+                            p.BezierCurveTo(Q(72,7),Q(68,20),Q(62,16));p.Stroke();
+                            p.BeginPath();p.MoveTo(Q(43,12));p.BezierCurveTo(Q(46,7),Q(52,8),Q(57,9));
+                            p.QuadraticCurveTo(Q(50,13),Q(43,12));p.Fill();
+                            p.BeginPath();p.MoveTo(Q(39,12));p.QuadraticCurveTo(Q(45,17),Q(55,18));
+                            p.QuadraticCurveTo(Q(42,21),Q(39,12));p.Fill();
+                        }
+                        p.BeginPath();p.MoveTo(Crest(0,16));p.BezierCurveTo(Crest(12,4),Crest(20,15),Crest(32,7));p.Stroke();
+                        for(int i=0;i<4;i++){
+                            float x=4+4*i;
+                            p.BeginPath();p.MoveTo(Crest(x,11-i*.5f));
+                            p.QuadraticCurveTo(Crest(x+2,5),Crest(x+7,3));p.QuadraticCurveTo(Crest(x+6,9),Crest(x,11-i*.5f));p.Fill();
+                        }
+                        p.BeginPath();p.MoveTo(Crest(0,h-9));p.LineTo(Crest(8,h-5));p.LineTo(Crest(27,h-6));p.Stroke();
+                        p.BeginPath();p.MoveTo(Crest(0,16));p.LineTo(Crest(8,3));p.LineTo(Crest(0,3));p.Fill();
+                    }
+                }
+                p.fillColor=new Color32(44,99,99,255);
+                p.BeginPath();p.Arc(new Vector2(w/2,6),3,Angle.Degrees(0),Angle.Degrees(360));p.Fill();
+                p.fillColor=Paper;
+                p.BeginPath();p.Arc(new Vector2(w/2-1,5),1,Angle.Degrees(0),Angle.Degrees(360));p.Fill();
             };
-            root.Add(motif);
+        }
+
+        static void RailTrim(VisualElement rail)
+        {
+            rail.generateVisualContent+=ctx=>{
+                var p=ctx.painter2D;
+                float h=rail.layout.height,w=rail.layout.width;
+                foreach(float side in new[]{1f,-1f}){
+                    Vector2 At(float x,float y)=>new Vector2(side>0?x:w-x,y);
+                    p.strokeColor=new Color32(95,65,33,255);p.lineWidth=4;
+                    p.BeginPath();p.MoveTo(At(3,0));p.LineTo(At(3,h));p.Stroke();
+                    p.strokeColor=new Color32(210,181,124,255);p.lineWidth=.8f;
+                    p.BeginPath();p.MoveTo(At(2,0));p.LineTo(At(2,h));p.Stroke();
+                    foreach(var b in rail.Children()){
+                        float y=b.layout.center.y,r=b.layout.width/2;
+                        if(!float.IsFinite(y)||!float.IsFinite(r))continue;
+                        bool on=b.ClassListContains("current-seal");
+                        p.strokeColor=on?new Color32(255,223,142,255):new Color32(146,113,62,255);
+                        p.lineWidth=on?2:1;
+                        p.BeginPath();p.MoveTo(At(4,y+r));
+                        p.BezierCurveTo(At(6,y+r*.5f),At(w/2-r-2,y+r*.7f),At(w/2-r-1,y));
+                        p.BezierCurveTo(At(w/2-r-2,y-r*.7f),At(6,y-r*.5f),At(4,y-r));p.Stroke();
+                        if(on){
+                            p.fillColor=p.strokeColor;
+                            p.BeginPath();p.MoveTo(At(3,y-5));p.LineTo(At(9,y));p.LineTo(At(3,y+5));p.Fill();
+                        }
+                    }
+                }
+            };
         }
 
         void Go(string route)
@@ -200,6 +307,7 @@ namespace Ledger.Player
             rail.style.justifyContent=Justify.SpaceAround;
             rail.style.backgroundImage=Lacquer(true);
             Edge(rail,new Color32(140,113,68,255),1,0);
+            RailTrim(rail);
             var rank=new Button(()=>Go("verdict")){tooltip="Your rank among the nations · Verdict"};
             rail.Add(rank);Enamel(rank);
             rank.style.width=rank.style.height=plans==null?38:31;
@@ -207,7 +315,7 @@ namespace Ledger.Player
             rank.style.marginTop=rank.style.marginBottom=0;
             rank.style.paddingLeft=rank.style.paddingRight=0;
             rank.style.backgroundImage=Medallion(false);
-            Edge(rank,Brass,2,19);
+            Edge(rank,Color.clear,0,19);
             rank.style.fontSize=16;
             int place=(int?)session.View["statusUI"]?["rank"]??0;
             rank.text=place>0?place.ToString():"–";
@@ -234,14 +342,14 @@ namespace Ledger.Player
                 bool side=new[]{"budget","paths","population","workforce","state","good","buildings","markets","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","why","drawer","log","gazette"}.Contains(route);
                 if(side)s.width=route=="markets"?456:440;else s.right=258;
                 s.backgroundImage=Lacquer(true);
-                Edge(box,Brass,1,2);
-                if(route!="population"&&route!="workforce"&&route!="paths"&&route!="budget")Ornament(box);
-                var heading=Band(box,route=="buildings"?58:43);
+                Edge(box,new Color32(121,95,59,255),1,1);
+                var heading=Band(box,route=="buildings"?86:72);
                 heading.style.backgroundImage=Lacquer();
-                heading.style.borderBottomWidth=2;
+                Ornament(heading);
+                heading.style.borderBottomWidth=1;
                 heading.style.borderBottomColor=Brass;
                 heading.style.paddingLeft=heading.style.paddingRight=7;
-                Seal(heading,"ui-ic-back","Back",32,Previous);
+                Seal(heading,"ui-ic-back","Back",37,Previous);
                 var title=RailItems.FirstOrDefault(x=>x.route==route).title??route switch{
                     "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
                     "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry",
@@ -257,8 +365,17 @@ namespace Ledger.Player
                     center.style.justifyContent=Justify.Center;
                     Art(center,route=="budget"?"ui-ic-coin":route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
                 }
-                var caption=Inscription(center,title,21,true);
-                caption.style.letterSpacing=.65f;
+                center.style.paddingTop=7;
+                int size=title.Length>21?15:title.Length>15?18:22;
+                var caption=Inscription(center,title.ToUpperInvariant(),size);
+                caption.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+                caption.style.unityTextOutlineColor=(Color)new Color32(25,19,17,210);
+                caption.style.unityTextOutlineWidth=.11f;
+                caption.style.unityFontStyleAndWeight=FontStyle.Bold;
+                caption.style.unityTextAlign=TextAnchor.MiddleCenter;
+                caption.style.color=(Color)new Color32(255,247,220,255);
+                caption.style.textShadow=new TextShadow{offset=new Vector2(0,1.5f),blurRadius=1.1f,color=Color.black};
+                caption.style.letterSpacing=1;
                 if(route=="buildings")
                 {
                     var work=session.View["statusUI"]?["works"]?["underway"];
@@ -266,7 +383,7 @@ namespace Ledger.Player
                     link.style.color=(Color)new Color32(245,175,107,255);
                     link.RegisterCallback<ClickEvent>(_=>Open("construction"));
                 }
-                Seal(heading,"ui-ic-close","Close",32,Desk);
+                Seal(heading,"ui-ic-close","Close",37,Desk);
                 outdated=Control(box,"New weekly report available · Refresh",()=>Go(route));
                 outdated.style.display=DisplayStyle.None;
                 box.Add(content);
@@ -338,7 +455,28 @@ namespace Ledger.Player
             dock.style.left=Length.Percent(50);dock.style.marginLeft=-153;dock.style.width=306;
             dock.style.justifyContent=Justify.SpaceAround;
             dock.style.backgroundImage=Lacquer();
-            Edge(dock,Brass,2,22);
+            Edge(dock,new Color32(115,87,50,255),1,25);
+            dock.generateVisualContent+=ctx=>{
+                var p=ctx.painter2D;
+                float mid=dock.layout.width/2;
+                foreach(int side in new[]{1,-1}){
+                    Vector2 Q(float x,float y)=>new Vector2(mid+side*x,y);
+                    for(int pass=0;pass<3;pass++){
+                        p.strokeColor=pass==0?new Color32(34,24,17,255):pass==1?new Color32(165,123,62,255):new Color32(248,213,150,255);
+                        p.lineWidth=pass==0?3.4f:pass==1?2.2f:.75f;
+                        float y=pass==0?3:pass==1?1.8f:1.1f;
+                        p.BeginPath();p.MoveTo(Q(0,y));p.LineTo(Q(105,y));p.BezierCurveTo(Q(137,y),Q(139,22),Q(163,13));
+                        p.BezierCurveTo(Q(177,5),Q(157,1),Q(161,9));p.Stroke();
+                        for(int i=0;i<3;i++){
+                            float x=52*i;
+                            p.BeginPath();p.MoveTo(Q(x,15+y));p.BezierCurveTo(Q(x+3,4+y),Q(x+13,8+y),Q(x+12,2+y));p.Stroke();
+                            if(i<2){
+                                p.BeginPath();p.MoveTo(Q(x,15+y));p.BezierCurveTo(Q(x-3,4+y),Q(x-13,8+y),Q(x-12,2+y));p.Stroke();
+                            }
+                        }
+                    }
+                }
+            };
             Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"));
             Seal(dock,"ui-dock-construction","Buildings",51,()=>Open("buildings"));
             Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws"));

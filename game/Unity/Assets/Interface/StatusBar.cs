@@ -34,6 +34,7 @@ namespace Ledger.Player
         {
             var l = new Label(text) {pickingMode=PickingMode.Ignore};
             l.style.color = color;
+            l.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1.5f,color=Color.black};
             l.style.fontSize = size;
             l.style.unityFontStyleAndWeight = FontStyle.Bold;
             l.style.unityTextAlign = TextAnchor.MiddleLeft;
@@ -70,17 +71,17 @@ namespace Ledger.Player
         static void BarEnamel(VisualElement box)
         {
             box.style.overflow=Overflow.Hidden;
-            box.style.borderBottomWidth=3;
-            box.style.borderBottomColor=BarGold;
-            box.generateVisualContent += ctx=>
-            {
-                var p=ctx.painter2D;
-                float width=box.layout.width;
-                for(int i=0;i<46;i++)
-                {
-                    p.lineWidth=2.5f;
-                    p.strokeColor=Color.Lerp(new Color32(74,90,106,255),new Color32(40,51,61,255),i/45f);
-                    p.BeginPath(); p.MoveTo(new Vector2(0,i*2)); p.LineTo(new Vector2(width,i*2)); p.Stroke();
+            box.style.backgroundImage=Lacquer();
+            box.style.borderBottomWidth=1.5f;
+            box.style.borderBottomColor=Brass;
+            box.generateVisualContent+=ctx=>{
+                var pen=ctx.painter2D;
+                float w=box.contentRect.width,h=box.contentRect.height;
+                if(w<1||h<1)return;
+                foreach(int offset in new[]{2,4}){
+                    pen.lineWidth=offset==2?1.5f:.7f;
+                    pen.strokeColor=offset==2?new Color32(56,39,21,255):new Color32(243,210,135,210);
+                    pen.BeginPath();pen.MoveTo(new Vector2(0,h-offset));pen.LineTo(new Vector2(w,h-offset));pen.Stroke();
                 }
             };
         }
@@ -148,14 +149,23 @@ namespace Ledger.Player
             var center=BarBox(strip,150,92,false);
             center.pickingMode=PickingMode.Ignore;
             var ribbon=BarBox(center,150,15);
-            ribbon.style.backgroundColor=(Color)new Color32(44,80,131,255);
-            ribbon.style.borderBottomColor=BarGold;
-            ribbon.style.borderBottomWidth=2;
+            ribbon.style.backgroundImage=Binding("summary");
+            Edge(ribbon,Brass,1,0);
             ribbon.generateVisualContent+=ctx=>{
-                var p=ctx.painter2D;
-                p.strokeColor=BarIvory;p.lineWidth=1.4f;p.BeginPath();p.MoveTo(new Vector2(0,8));
-                for(int x=1;x<=150;x++)p.LineTo(new Vector2(x,8-5*Mathf.Sin(x*Mathf.PI/12)));
-                p.Stroke();
+                var pen=ctx.painter2D;
+                foreach(int sign in new[]{-1,1}){
+                    Vector2 At(float x,float y)=>new Vector2(74+sign*x,y);
+                    pen.lineWidth=.9f;pen.strokeColor=Brass;
+                    pen.BeginPath();pen.MoveTo(At(0,7));
+                    for(int i=0;i<3;i++){
+                        float x=24*i;
+                        pen.BezierCurveTo(At(x+8,-4),At(x+16,18),At(x+24,7));
+                        pen.BezierCurveTo(At(x+20,3),At(x+16,2),At(x+16,6));
+                        pen.BezierCurveTo(At(x+16,9),At(x+20,9),At(x+24,7));
+                    }
+                    pen.Stroke();
+                }
+                pen.fillColor=BarGold;pen.BeginPath();pen.Arc(new Vector2(74,7),4,Angle.Degrees(0),Angle.Degrees(360));pen.Fill();
             };
             barWarnings=BarBox(center,150,40);
             barWarnings.style.justifyContent=Justify.FlexEnd;
@@ -184,9 +194,21 @@ namespace Ledger.Player
                 b.style.marginTop=39;b.style.marginRight=2;b.style.justifyContent=Justify.Center;
                 BarRim(b,BarGold,3);
             }
-            pause.style.backgroundColor=(Color)new Color32(128,42,30,255);
-            play.style.backgroundColor=(Color)new Color32(55,101,42,255);
-            Art(pause,"ui-ic-pause",18,18);Art(play,"ui-ic-play",18,18);
+            foreach(var b in new[]{pause,play}){
+                b.style.backgroundImage=Lacquer();
+                b.style.unityBackgroundImageTintColor=b==pause?new Color(1.3f,.58f,.45f):new Color(.59f,1.04f,.5f);
+                b.generateVisualContent+=ctx=>{
+                    var p=ctx.painter2D;
+                    p.fillColor=BarIvory;
+                    if(b==play){
+                        p.BeginPath();p.MoveTo(new Vector2(10,6));p.LineTo(new Vector2(24,14));
+                        p.LineTo(new Vector2(10,22));p.ClosePath();p.Fill();
+                    }else foreach(int x in new[]{10,18}){
+                        p.BeginPath();p.MoveTo(new Vector2(x,7));p.LineTo(new Vector2(x+4,7));
+                        p.LineTo(new Vector2(x+4,21));p.LineTo(new Vector2(x,21));p.ClosePath();p.Fill();
+                    }
+                };
+            }
             BarAction(pause,"Pause",()=>{Pause();Refresh();});
             BarAction(play,"Run",()=>SetGear(barGear));
             GearWheel(clock);
@@ -197,7 +219,8 @@ namespace Ledger.Player
             {
                 b.style.justifyContent=Justify.Center;b.style.marginBottom=4;
                 b.style.backgroundColor=(Color)new Color32(42,65,91,255);
-                BarRim(b,new Color32(184,195,207,255),15);
+                b.style.backgroundImage=Medallion(false);
+                BarRim(b,new Color32(117,96,61,255),15);
             }
             Art(help,"ui-ic-help",16,16);Art(step,"ui-ic-step",16,16);
             BarAction(help,"Help",()=>{
@@ -214,9 +237,10 @@ namespace Ledger.Player
             {
                 var jewel=BarBox(center,22,22);
                 BarPlace(jewel,x,77);BarRim(jewel,new Color32(139,108,49,255),11);
-                jewel.style.backgroundColor=BarGold;
+                jewel.style.backgroundImage=Medallion(false);
+                jewel.style.backgroundColor=Brass;
                 jewel.style.justifyContent=Justify.Center;
-                var core=BarBox(jewel,10,10);BarRim(core,BarGold,5);core.style.backgroundColor=BarIvory;
+                var core=BarBox(jewel,10,10);BarRim(core,Brass,5);core.style.backgroundColor=(Color)new Color32(54,111,116,255);
                 jewel.pickingMode=core.pickingMode=PickingMode.Ignore;
             }
             StatusRefresh();
@@ -233,12 +257,27 @@ namespace Ledger.Player
             var wheel=barWheel=BarBox(clock,140,70);
             wheel.generateVisualContent+=ctx=>{
                 var p=ctx.painter2D;
-                for(int i=0;i<5;i++)DialArc(p,70,66,62,30,i/5f,(i+1)/5f,
-                    i==barGear?new Color32(168,57,44,255):i<barGear?new Color32(140,47,38,255):new Color32(90,31,28,255),true);
-                DialArc(p,70,66,27,0,0,1,new Color32(44,79,134,255),true);
-                DialArc(p,70,66,11,0,0,1,new Color32(111,90,42,255),true);
-                p.BeginPath();p.MoveTo(new Vector2(70,66));p.LineTo(DialPoint(70,66,50,(barGear+.5f)/5));
-                p.lineWidth=2.5f;p.strokeColor=BarIvory;p.Stroke();
+                Color bronze=new Color32(114,80,47,255),shine=new Color32(241,211,147,255);
+                DialArc(p,70,66,65,0,0,1,Color.black);
+                DialArc(p,70,66,64,60,0,1,bronze);
+                DialArc(p,70,66,63,62,0,1,shine);
+                for(int i=0;i<5;i++){
+                    float a=i*.2f+.004f,b=(i+1)*.2f-.004f;
+                    Color red=i==barGear?new Color32(147,66,48,255):new Color32(76,37,34,255);
+                    DialArc(p,70,66,61,29,a,b,bronze);
+                    DialArc(p,70,66,59,31,a+.003f,b-.003f,red);
+                    DialArc(p,70,66,58,56,a+.003f,b-.003f,Color.Lerp(red,shine,.18f));
+                    DialArc(p,70,66,32,31,a,b,shine);
+                }
+                DialArc(p,70,66,29,0,0,1,new Color32(26,39,50,255));
+                for(int i=0;i<25;i++)DialArc(p,70,66,28,i%5==0?21:25,i/25f,(i+.3f)/25,shine);
+                for(int i=0;i<11;i++)DialArc(p,70,66,19,13,i/11f,(i+.52f)/11,Brass);
+                DialArc(p,70,66,15,11,0,1,Brass);
+                var end=DialPoint(70,66,37,(barGear+.5f)/5);
+                p.fillColor=shine;p.BeginPath();p.MoveTo(end);
+                p.LineTo(DialPoint(70,66,7,(barGear+.5f)/5-.17f));
+                p.LineTo(DialPoint(70,66,7,(barGear+.5f)/5+.17f));p.ClosePath();p.Fill();
+                DialArc(p,70,66,7,0,0,1,bronze);DialArc(p,70,66,5,0,0,1,shine);
             };
             for(int i=0;i<5;i++)
             {
@@ -272,6 +311,9 @@ namespace Ledger.Player
             var fmt=m["display"];
             var upper=BarBox(barMetrics,0,44);
             var lower=BarBox(barMetrics,0,35);
+            lower.style.backgroundColor=new Color(.02f,.03f,.04f,.29f);
+            lower.style.borderTopRightRadius=lower.style.borderBottomRightRadius=16;
+            lower.style.paddingRight=12;
             lower.style.borderTopColor=(Color)new Color32(246,227,166,46);
             lower.style.borderTopWidth=1;
             string F(string key)=>(string)fmt[key]??"—";
@@ -280,18 +322,20 @@ namespace Ledger.Player
             VisualElement Meter(string key,string title,string pageName,string value,JToken actual,JToken best,Color color)
             {
                 var cell=BarBox(upper,0,43);
-                cell.style.marginRight=9;
+                cell.style.marginRight=23;
                 BarAction(cell,title,()=>Open(pageName));
                 Art(cell,key,30,30).style.marginRight=5;
                 var stack=BarBox(cell,0,35,false);
                 var line=BarBox(stack,0,25);
                 BarText(line,value,19,key=="ui-research"?BarBlue:BarIvory);
                 var track=BarBox(stack,77,9);
-                BarRim(track,new Color32(92,103,114,255),4);
+                BarRim(track,new Color32(145,120,77,255),4);
                 track.style.backgroundColor=(Color)new Color32(17,24,30,255);
                 var fill=BarBox(track,0,7);
                 fill.style.width=Length.Percent((double?)best>0 ? Mathf.Clamp01((float)((double?)actual??0)/(float)best)*100:0);
-                fill.style.backgroundColor=color;
+                fill.style.backgroundColor=Color.Lerp(color,Color.black,.18f);
+                fill.style.borderBottomWidth=1;fill.style.borderBottomColor=Color.Lerp(color,Color.black,.52f);
+                fill.style.borderTopWidth=.8f;fill.style.borderTopColor=Color.Lerp(color,Color.white,.24f);
                 fill.style.borderTopRightRadius=fill.style.borderBottomRightRadius=4;
                 return line;
             }

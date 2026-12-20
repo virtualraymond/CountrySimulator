@@ -9,6 +9,127 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        static Color MutedInk => new Color32(202,193,171,255);
+        static Color FineRule => new Color32(189,157,98,80);
+        // The three bindings and their inset strips share one cached grain per colour.
+        static Texture2D Binding(string shade)
+        {
+            string key="binding-"+shade;
+            if(textures.TryGetValue(key,out var stored))return stored;
+            const int w=384,h=256;
+            var tex=new Texture2D(w,h,TextureFormat.RGBA32,true);
+            var pixels=new Color32[w*h];
+            Color tint=shade switch{
+                "lower"=>new Color32(44,65,63,255),
+                "middle"=>new Color32(47,61,80,255),
+                "upper"=>new Color32(76,47,49,255),
+                "tab"=>new Color32(65,60,48,255),
+                "summary"=>new Color32(39,53,64,255),
+                "row"=>new Color32(59,58,52,255),
+                "purchase"=>new Color32(45,55,74,255),
+                _=>new Color32(35,38,39,255)
+            };
+            var random=new System.Random(321);
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++){
+                float u=(x+.5f)/w,v=(y+.5f)/h;
+                float grain=(float)(random.NextDouble()-.5)*.048f;
+                float edge=Mathf.Min(u,1-u);
+                float light=.72f+.34f*v+.13f*Mathf.Sin(Mathf.PI*u);
+                if(shade=="row")light*=1.12f-.45f*u;
+                if(shade=="lower"||shade=="middle"||shade=="upper")
+                    light*=.62f+.5f*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.79f,1,v));
+                light-=.27f*Mathf.Exp(-edge*29);
+                var c=tint*light+new Color(grain,grain,grain,0);
+                c.a=1;
+                pixels[y*w+x]=c;
+            }
+            tex.SetPixels32(pixels);tex.wrapMode=TextureWrapMode.Clamp;tex.Apply(true,true);
+            return textures[key]=tex;
+        }
+        static void ReportTab(Button button,bool active)
+        {
+            button.style.backgroundImage=Binding(active?"tab":"summary");
+            button.style.color=active?Paper:MutedInk;
+            button.style.unityFontStyleAndWeight=active?FontStyle.Bold:FontStyle.Normal;
+            button.style.textShadow=new TextShadow{offset=new Vector2(0,1),blurRadius=1,color=Color.black};
+            Edge(button,active?Brass:FineRule,.7f,4);
+            button.style.borderBottomLeftRadius=button.style.borderBottomRightRadius=0;
+            button.style.borderBottomWidth=active?2:1;
+            button.style.borderBottomColor=active?BarGold:Color.black;
+        }
+        static void MountPortrait(VisualElement portrait)
+        {
+            var rim=new VisualElement{pickingMode=PickingMode.Ignore};
+            portrait.Add(rim);
+            rim.style.position=Position.Absolute;rim.style.left=rim.style.right=rim.style.top=rim.style.bottom=0;
+            rim.generateVisualContent+=ctx=>{
+                var p=ctx.painter2D;
+                float w=rim.contentRect.width,h=rim.contentRect.height;
+                if(w<30||h<40)return;
+                void Frame(float inset,float weight,Color color)
+                {
+                    float r=w*.22f;
+                    p.strokeColor=color;p.lineWidth=weight;
+                    p.BeginPath();p.MoveTo(new Vector2(inset,h-inset));
+                    p.LineTo(new Vector2(inset,r));
+                    p.QuadraticCurveTo(new Vector2(inset,inset),new Vector2(r,inset));
+                    p.LineTo(new Vector2(w-r,inset));
+                    p.QuadraticCurveTo(new Vector2(w-inset,inset),new Vector2(w-inset,r));
+                    p.LineTo(new Vector2(w-inset,h-inset));p.ClosePath();p.Stroke();
+                }
+                Frame(3,6,new Color(0,0,0,.34f));
+                Frame(2,1.7f,new Color32(127,91,47,255));Frame(1,.7f,new Color32(253,221,153,255));
+                Frame(4,.5f,new Color32(246,222,160,188));
+                foreach(int dir in new[]{1,-1}){
+                    Vector2 Pt(float x,float y)=>new Vector2(dir==1?x:w-x,y);
+                    p.fillColor=Brass;
+                    for(int i=0;i<3;i++){
+                        float x=5+i*3,y=11-i*3;
+                        p.BeginPath();p.MoveTo(Pt(2,2));p.QuadraticCurveTo(Pt(x-2,y),Pt(x,y));
+                        p.QuadraticCurveTo(Pt(x,y-3),Pt(2,2));p.Fill();
+                    }
+                }
+            };
+        }
+        // Elliptical faces, milled edges and cast shadows keep the five presets legible at 4K.
+        static Texture2D RateCoin(int index)
+        {
+            string key="rate-coin-"+index;
+            if(textures.TryGetValue(key,out var stored))return stored;
+            const int size=96;
+            var tex=new Texture2D(size,size,TextureFormat.RGBA32,true);
+            var p=new Color32[size*size];
+            Color metal=index==0?new Color32(206,122,75,255):index<3?new Color32(184,200,212,255):new Color32(248,188,67,255);
+            int count=new[]{1,1,2,1,3}[index];
+            for(int y=0;y<size;y++)
+            for(int x=0;x<size;x++){
+                float u=(x-48)/40f;
+                Color col=Color.clear;
+                for(int i=0;i<count;i++){
+                    float v=(y-48-(i-(count-1)*.5f)*15)/17f;
+                    float r=Mathf.Sqrt(u*u+v*v);
+                    float side=u*u+(v+.63f)*(v+.63f);
+                    if(side<=1&&v<0){
+                        float gleam=.52f+.36f*Mathf.Cos(6*u+1.7f)+.11f*Mathf.Sin(x*2.4f);
+                        col=metal*gleam;
+                        if(side>.86f)col*=.48f;
+                        col.a=1;
+                    }
+                    if(r<=1){
+                        float lit=.92f+.17f*(v-u)+.05f*Mathf.Cos(12*u-4*v);
+                        col=Color.Lerp(metal,Color.white,.14f)*lit;
+                        if(r>.68f&&r<.8f)col*=.74f;
+                        if(r>.81f)col=Color.Lerp(metal,Color.white,.41f)*(.95f+.32f*(v-u));
+                        if(r>.96f)col*=.55f;
+                        col.a=1;
+                    }
+                }
+                p[y*size+x]=col;
+            }
+            tex.SetPixels32(p);tex.wrapMode=TextureWrapMode.Clamp;tex.Apply(true,true);
+            return textures[key]=tex;
+        }
         static string ReportHeads(JToken x)
         {
             if(!((double?)x is double d))return "—";
@@ -101,18 +222,20 @@ namespace Ledger.Player
             }
             var banner=ReportLine(panel);
             banner.style.flexWrap=Wrap.Wrap;
+            banner.style.backgroundImage=Binding("summary");
+            banner.style.marginBottom=5;
+            Edge(banner,FineRule,1,3);
             void Metric(string icon,string title,string value,string tip)
             {
-                var cell=ReportLine(banner,40);
+                var cell=ReportLine(banner,36);
                 cell.style.width=Length.Percent(49);
-                cell.style.marginRight=Length.Percent(1);
-                cell.style.marginBottom=6;
-                cell.style.justifyContent=Justify.Center;
-                cell.style.backgroundImage=Lacquer();
-                Edge(cell,Slate,2);
+                cell.style.paddingLeft=10;cell.style.paddingRight=8;
+                cell.style.borderBottomWidth=.5f;cell.style.borderBottomColor=FineRule;
+                if(banner.childCount%2==1){cell.style.borderRightWidth=1;cell.style.borderRightColor=FineRule;}
                 cell.tooltip=tip;
                 Art(cell,icon,22,22).style.marginRight=5;
-                ReportCopy(cell,title,15).style.marginRight=5;
+                var key=ReportCopy(cell,title,14);
+                key.style.color=MutedInk;key.style.flexGrow=1;key.style.unityTextAlign=TextAnchor.MiddleLeft;
                 ReportCopy(cell,value,16,true);
             }
             int famines=(int)food["ownFamine"];
@@ -160,8 +283,9 @@ namespace Ledger.Player
                     card.style.paddingLeft=card.style.paddingRight=4;
                     card.style.paddingBottom=7;
                     card.style.marginRight=3;
-                    card.style.backgroundImage=Lacquer();
-                    Edge(card,opened.Contains(id)?BarGold:Brass,1.5f);
+                    card.style.backgroundImage=Binding(id);
+                    Edge(card,opened.Contains(id)?BarGold:FineRule,1,4);
+                    card.style.borderTopColor=Brass;
                     card.focusable=true;
                     card.tooltip=group["name"]+" strata · click to show or hide professions";
                     void Toggle(){if(!opened.Add(id))opened.Remove(id);Draw();}
@@ -171,30 +295,33 @@ namespace Ledger.Player
                         Toggle();
                     });
                     card.RegisterCallback<NavigationSubmitEvent>(e=>{if(e.target==card)Toggle();});
-                    var line=ReportLine(card,35);line.style.justifyContent=Justify.Center;
+                    var line=ReportLine(card,30);line.style.justifyContent=Justify.Center;
                     Art(line,id=="middle"?"ui-ic-book":"ui-ic-"+group["icon"],19,19);
-                    ReportCopy(line," "+group["name"]+" Strata",13).style.color=BarGold;
+                    ReportCopy(line," "+group["name"]+" Strata",13,true).style.color=Paper;
                     ReportCopy(card,ReportHeads(group["people"]),21,true).style.height=29;
                     var portrait=new VisualElement();
                     card.Add(portrait);portrait.style.height=152;portrait.style.overflow=Overflow.Hidden;
                     var face=Art(portrait,id=="lower"?"pt-grange":id=="middle"?"pt-reform_clubs":"pt-squires",125,152);
                     face.style.width=Length.Percent(100);
                     face.scaleMode=ScaleMode.ScaleAndCrop;
-                    var living=ReportLine(portrait,25);living.style.position=Position.Absolute;
+                    portrait.style.borderTopLeftRadius=portrait.style.borderTopRightRadius=24;
+                    var living=ReportLine(portrait,26);living.style.position=Position.Absolute;
                     living.style.bottom=living.style.left=living.style.right=0;
-                    living.style.backgroundColor=new Color(0,0,0,.72f);
+                    living.style.backgroundColor=new Color(.04f,.065f,.07f,.88f);
                     living.style.justifyContent=Justify.Center;
                     living.tooltip="Food needs met "+ReportRate(group["fed"]);
                     Art(living,"ui-ic-level",15,15);
                     ReportCopy(living," "+group["standard"]+" ("+N(group["living"])+")",12);
+                    MountPortrait(portrait);
                     if(!(group["books"] is JObject books)){ReportCopy(card,"Income and spending: after the first week");continue;}
-                    var income=ReportLine(card,39);income.style.justifyContent=Justify.Center;
-                    Art(income,"ui-ic-coin",23,23);
+                    var income=ReportLine(card,37);income.style.justifyContent=Justify.Center;
+                    income.style.borderBottomColor=FineRule;income.style.borderBottomWidth=.7f;income.style.marginBottom=6;
+                    Art(income,"ui-ic-coin",20,20);
                     ReportCopy(income,ReportMoney(books["income"]),15,true);
                     ReportCopy(income," Income",13);
                     double amount=(double)books["income"],tax=0;
                     income.tooltip="Weekly income · "+ReportMoney(amount*52/Math.Max(.001,(double)group["people"]*1000))+" per person a year";
-                    var taxes=new VisualElement();card.Add(taxes);taxes.AddToClassList("tax-link");
+                    var taxes=new VisualElement();card.Add(taxes);taxes.style.minHeight=40;taxes.AddToClassList("tax-link");
                     taxes.RegisterCallback<ClickEvent>(e=>{e.StopPropagation();Open("budget");});
                     taxes.tooltip="Open the budget to change taxes";
                     foreach(var (key,name) in new[]{("income","Income Taxes"),("head","Poll Taxes"),("land","Land Taxes"),("duty","Consumption Taxes")})
@@ -203,7 +330,7 @@ namespace Ledger.Player
                         if(paid<=0)continue;
                         tax+=paid;
                         var row=ReportLine(taxes);
-                        var t=ReportCopy(row,name,12);t.style.color=BarRed;t.style.flexGrow=1;t.style.flexShrink=1;t.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        var t=ReportCopy(row,name,12);t.style.color=(Color)new Color32(244,164,135,255);t.style.flexGrow=1;t.style.flexShrink=1;t.style.unityTextAlign=TextAnchor.MiddleLeft;
                         ReportCopy(row,ReportShare(paid/Math.Max(1e-9,amount)),12,true);
                     }
                     if(tax==0)ReportCopy(taxes,"No Taxes",13).style.color=BarRed;
@@ -221,16 +348,20 @@ namespace Ledger.Player
                         var purchase=good?(VisualElement)ReportLink(card,"",()=>Navigate("good",key)):ReportLine(card);
                         purchase.style.flexDirection=FlexDirection.Row;
                         purchase.style.alignItems=Align.Center;purchase.style.height=31;
-                        purchase.style.marginBottom=3;
+                        purchase.style.marginBottom=1;
+                        purchase.style.backgroundImage=Binding("purchase");
+                        Edge(purchase,new Color32(14,17,21,235),.75f,3);
+                        purchase.style.borderTopWidth=.6f;purchase.style.borderTopColor=FineRule;
                         purchase.style.paddingLeft=purchase.style.paddingRight=2;
                         Art(purchase,good?"g-"+key:"ui-ic-wagon",24,24);
                         double? price=(double?)item["px"];
                         double diff=Math.Floor(((price??1)-1)*100+.5);
-                        var change=ReportCopy(purchase,!price.HasValue?"—":diff==0?"-0%":diff.ToString("+0;-0")+"%",12,true);
-                        change.style.color=diff>0?BarRed:diff<0?BarBlue:Paper;
+                        var change=ReportCopy(purchase,!price.HasValue?"—":diff==0?"-0%":diff.ToString("+0;-0")+"%",14,true);
+                        change.style.color=diff>0?(Color)new Color32(255,165,109,255):diff<0?(Color)new Color32(128,203,215,255):Paper;
+                        change.style.unityTextAlign=TextAnchor.MiddleLeft;
                         change.style.flexGrow=1;
                         var share=ReportShare(amount>0?(double)item["cost"]/amount:double.NaN);
-                        ReportCopy(purchase,share,12);
+                        ReportCopy(purchase,share,12,true).style.marginRight=3;
                         purchase.tooltip=item["name"]+" · "+ReportMoney(item["cost"])+" a week, "+share+" of income";
                     }
                 }
@@ -521,7 +652,7 @@ namespace Ledger.Player
                     var button=ReportLink(tabs,labels[i],()=>{tab=index;Draw();panel.scrollOffset=Vector2.zero;});
                     button.style.flexGrow=1;button.style.flexBasis=0;
                     button.style.height=31;button.style.fontSize=13;
-                    if(i==tab){Edge(button,BarGold,1);button.style.unityFontStyleAndWeight=FontStyle.Bold;}
+                    ReportTab(button,i==tab);
                 }
                 switch(tab){case 0:Overview();break;case 1:Charts();break;case 2:States();break;case 3:Food();break;}
                 Decorate(body);
