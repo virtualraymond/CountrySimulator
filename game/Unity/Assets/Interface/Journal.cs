@@ -350,6 +350,7 @@ namespace Ledger.Player
             if((bool?)e["sum"]==true)JLine(panel,"Total    = "+view["display"]["total"],true);
             PriceBand(panel,e["bandBar"] as JObject,unit);
             JournalTrend(panel,view["series"]);
+            TrailActions(panel,view["entryActs"]);
             if(!string.IsNullOrEmpty((string)e["hint"]))JLine(panel,(string)e["hint"]);
             var links=Row(panel);
             foreach(string id in e["links"]?.Values<string>()??Enumerable.Empty<string>())
