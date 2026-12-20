@@ -91,7 +91,8 @@ namespace Ledger.Simulation
             // state marker, save, or rollback needs the dense scratch grids.
             world.BudgetBuffers=budget??=new HouseholdBudget.Workspace();
             world.Matching=matching??=new LabourMatching.Workspace();
-            world.Reports=reports??=new ReportEvent.Buffer();
+            // Reserve the common weekly event volume once per campaign.
+            world.Reports=reports??=new ReportEvent.Buffer(Math.Min(32768,((world.State["buildings"] as JArray)?.Count??0)*5));
         }
         partial void RetireBuffers(NativeWorld previous)
         {
@@ -465,6 +466,7 @@ namespace Ledger.Simulation
 
         internal sealed class Buffer : List<(int At,ReportEvent Event)>
         {
+            internal Buffer(int capacity=0):base(capacity) { }
             void Publish(JArray output,int week)
             {
                 // Only trade has a separate per-route history. For other

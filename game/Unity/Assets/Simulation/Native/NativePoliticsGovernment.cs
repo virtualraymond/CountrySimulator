@@ -13,9 +13,33 @@ namespace Ledger.Simulation
         static JArray LawRows(NativeWorld w)=>(JArray)w.Data["laws"]["rows"];
         // Law definitions are shared read-only data. Index once per dataset,
         // preserving table order within equal step numbers.
-        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JArray,int[][]> LawOrder =
-            new System.Runtime.CompilerServices.ConditionalWeakTable<JArray,int[][]>();
-        internal static int[][] OrderedLaws(NativeWorld w) => LawOrder.GetValue(LawRows(w), BuildLawOrder);
+        sealed class LawIndex
+        {
+            internal readonly int[][] Order;
+            internal readonly int[] Base,Shift;
+            internal readonly int Count,DepressionTariff,DepressionSpend;
+            internal LawIndex(JArray rows)
+            {
+                Order=BuildLawOrder(rows);
+                Count=rows.Count;
+                Base=new int[Count*8];
+                for(int i=0;i<Count;i++)
+                    for(int g=0;g<8;g++)
+                        Base[g*Count+i]=Scalar.OptionalInteger(rows[i]["stances"]?[GroupKeys[g]])??0;
+                int Row(int code)
+                {
+                    var list=Order[code/10];
+                    int step=code%10;
+                    return step<list.Length ? list[step] : -1;
+                }
+                Shift=Array.ConvertAll(Shifts,Row);
+                DepressionTariff=Row(12); DepressionSpend=Row(110);
+            }
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JArray,LawIndex> LawOrder =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JArray,LawIndex>();
+        static LawIndex IndexLaws(NativeWorld w)=>LawOrder.GetValue(LawRows(w),rows=>new LawIndex(rows));
+        internal static int[][] OrderedLaws(NativeWorld w) => IndexLaws(w).Order;
         static int[][] BuildLawOrder(JArray rows)
         {
             var groups=Enumerable.Range(0,rows.Count).ToLookup(i=>Scalar.Text(rows[i]["group"]));
@@ -57,8 +81,7 @@ namespace Ledger.Simulation
         readonly struct PositionsForNation
         {
             readonly int start;
-            readonly JArray rows;
-            readonly int[][] order;
+            readonly LawIndex rows;
             readonly sbyte[] calc;
             readonly byte[] leaders;
             readonly int[] additions;
@@ -67,8 +90,7 @@ namespace Ledger.Simulation
             public PositionsForNation(NativeWorld w,int nation)
             {
                 start=nation*8;
-                rows=LawRows(w);
-                order=OrderedLaws(w);
+                rows=IndexLaws(w);
                 var p=w.State["politics"];
                 calc=w.Column<sbyte>(p["calc"]);
                 leaders=w.Column<byte>(p["leader"]);
@@ -85,26 +107,19 @@ namespace Ledger.Simulation
                 }
             }
 
-            int Row(int code)
-            {
-                var list=order[code/10];
-                int step=code%10;
-                return step<list.Length ? list[step] : -1;
-            }
-
             public int At(int g,int row)
             {
                 int s=calc[(start+g)*rows.Count+row];
-                if(s==127)s=Scalar.OptionalInteger(rows[row]["stances"]?[GroupKeys[g]])??0;
+                if(s==127)s=rows.Base[g*rows.Count+row];
                 int lt=leaders[start+g];
                 if(lt<2)
                 {
                     int k=g*4+lt*2;
-                    if(Row(Shifts[k])==row)s++;
-                    if(Row(Shifts[k+1])==row)s++;
+                    if(rows.Shift[k]==row)s++;
+                    if(rows.Shift[k+1]==row)s++;
                 }
                 if(additions!=null)s+=additions[g*rows.Count+row];
-                if(g==0 && depression && (row==Row(12)||row==Row(110)))s++;
+                if(g==0 && depression && (row==rows.DepressionTariff||row==rows.DepressionSpend))s++;
                 return Math.Max(-2,Math.Min(2,s));
             }
         }

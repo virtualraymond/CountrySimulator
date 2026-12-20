@@ -14,13 +14,14 @@ namespace Ledger.Simulation
             readonly JObject state,data,p,c,info;
             readonly int N,S,P,K,week;
             readonly JToken owner;
+            readonly NativeWorld.NumericColumn nations;
             public GroupContext(NativeWorld w)
             {
                 world=w; state=w.State; data=w.Data; p=(JObject)state["politics"];
                 c=(JObject)data["politicsConstants"]; info=data["lawInfo"] as JObject;
                 N=Scalar.Integer(state["dims"]["nNations"]); S=Scalar.Integer(state["dims"]["nStates"]);
                 P=Math.Max(1,data["professions"]["rows"].Count()); K=Scalar.Integer(state["dims"]["nGoods"]);
-                owner=state["states"]["nation"]; week=Scalar.Integer(state["week"]);
+                owner=state["states"]["nation"]; nations=new NativeWorld.NumericColumn(w,owner); week=Scalar.Integer(state["week"]);
             }
             double At(JToken t,int i,double fallback=0)
             {
@@ -38,7 +39,7 @@ namespace Ledger.Simulation
                 else if(a is byte[] unsigned)unsigned[i]=unchecked((byte)(int)value);
                 else NativeWorld.SetNumber(a, i, value);
             }
-            int Country(int s)=>(int)At(owner,s);
+            int Country(int s)=>(int)nations.At(s);
             double[] Taxes(int n,out byte tier)
             {
                 var f=state["fiscal"]; var r=new double[5]; tier=2;

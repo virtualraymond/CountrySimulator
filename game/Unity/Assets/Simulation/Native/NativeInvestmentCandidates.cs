@@ -13,6 +13,31 @@ namespace Ledger.Simulation
         // A recorded ranking stores its own Entry, never the live bid.
         sealed class BidRows
         {
+            // Bids copy scalar results. Only the current host needs these grids.
+            internal double[] Capacity,Total,Moth,National,Trend,Discount;
+            internal int[] Live,Types;
+            internal void StartHost(int cells,int types)
+            {
+                if(Capacity==null || Capacity.Length<cells)
+                {
+                    int size=Math.Max(cells,(Capacity?.Length??0)*2);
+                    Capacity=new double[size]; Total=new double[size];
+                    Moth=new double[size]; Live=new int[size];
+                }
+                else
+                {
+                    Array.Clear(Capacity,0,cells); Array.Clear(Total,0,cells);
+                    Array.Clear(Moth,0,cells); Array.Clear(Live,0,cells);
+                }
+                if(National==null || National.Length<types)
+                {
+                    National=new double[types]; Trend=new double[types];
+                    Discount=new double[types]; Types=new int[types];
+                }
+                else Array.Clear(National,0,types);
+                // Trend is read only for types with current national capacity.
+                // Discounts and Types are assigned for every eligible type.
+            }
             readonly List<Bid> rows=new List<Bid>();
             int used;
             internal Bid Take()
@@ -378,8 +403,10 @@ namespace Ledger.Simulation
                 return revisionKeys[recipe]=keys;
             }
             var placement=new NativeConstruction.Placement(w,cells.States,cells.Offset);
-            var cap=new double[cells.Count]; var all=new double[cap.Length]; var moth=new double[cap.Length];
-            var live=new int[cap.Length];
+            var scan=rows??new BidRows();
+            scan.StartHost(cells.Count,nt);
+            var cap=scan.Capacity; var all=scan.Total; var moth=scan.Moth;
+            var live=scan.Live;
             var buildings=(JArray)x["buildings"];
             foreach(int id in HostIndices(w,host))
             {
@@ -393,8 +420,7 @@ namespace Ledger.Simulation
                 cap[i]+=open; all[i]+=capacity;
                 if(!plot && !Yes(b["hold"])) moth[i]+=Math.Max(0,capacity-open);
             }
-            var natCap=new double[nt]; var ring=plan==null ? new double[nt*36] : plan.ProfitScratch??=new double[nt*36];
-            // Only trend and national capacity escape into the bid callbacks.
+            var natCap=scan.National; var ring=plan==null ? new double[nt*36] : plan.ProfitScratch??=new double[nt*36];
             if(plan!=null) Array.Clear(ring,0,ring.Length);
             var profit=Col(w,inv["profitRing"]);
             foreach(int s in cells.States)
@@ -405,7 +431,7 @@ namespace Ledger.Simulation
                 natCap[j]+=cap[i];
                 for(int p=0;p<36;p++) ring[j*36+p]+=cap[i]*profit[(s*nt+j)*36+p];
             }
-            var trend=new double[nt];
+            var trend=scan.Trend;
             for(int j=0;j<nt;j++) if(natCap[j]>0)
             {
                 double old=0,recent=0;
@@ -469,7 +495,7 @@ namespace Ledger.Simulation
             }
             // Keep the full table for exclusion reports. Other hosts need
             // only eligible types, in table order, for each of their states.
-            var types=new int[nt];
+            var types=scan.Types;
             int typeCount=0;
             string requested=only==null?null:Scalar.Text(only["type"]);
             for(int j=0;j<nt;j++)
@@ -485,7 +511,7 @@ namespace Ledger.Simulation
             var prices=Col(w,inv["avgPrice"])??Col(w,x["markets"]["pe"]);
             var principles=Bloc(w,host)?["principles"] as JObject;
             var bills=plan==null ? new ProjectBill[nt] : plan.Bills??=new ProjectBill[nt];
-            var discounts=new double[nt];
+            var discounts=scan.Discount;
             for(int k=0;k<typeCount;k++)
             {
                 int typeId=types[k];
