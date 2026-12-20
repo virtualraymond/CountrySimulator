@@ -1,6 +1,6 @@
 # Custom maps and Real Earth
 
-Run from the game folder with Python 3 and Shapely 2.2. The game itself only reads the generated files.
+Run from the game folder with Python 3 and Shapely 2.2. Real Earth also uses Node.js for the investment pool. The game itself only reads the generated files.
 
 ```powershell
 python tools/custom-map.py maps/earth.geojson earth
@@ -21,4 +21,4 @@ The checked-in geography uses [Natural Earth 1:110m borders](https://github.com/
 
 To rebuild that input, put the Natural Earth GeoJSON in world.json and the OWID chart CSV in pop.csv in a separate source directory. Run `python tools/earth1836.py SOURCE_DIRECTORY` before compiling. This replaces maps/earth.geojson. Upstream revisions can change estimates.
 
-This is a cold start. Population is converted to thousands, then allocated to professions. Industry and population set building levels. Resource deposits, latitude-based crops, terrain, starting cash, literacy and legal profiles are gameplay estimates. Maritime connections use Ledger's default zone travel. No economic settlement or long-run balance is implied.
+This is a cold start. Real Earth gives owners six months of the estimated national wage bill at creation. The estimate counts half the population as workers, values peasants at the laborer wage and excludes proprietors and aristocrats. Small economies may still need to accumulate funds before financing a whole level. Population is converted to thousands, then allocated to professions. Industry and population set building levels. Resource deposits, latitude-based crops, terrain, starting cash, literacy and legal profiles are gameplay estimates. Maritime connections use Ledger's default zone travel. No economic settlement or long-run balance is implied.

@@ -3,6 +3,7 @@ import json
 import math
 import re
 import sys
+import subprocess
 from itertools import combinations
 from pathlib import Path
 from shapely import get_parts, union_all
@@ -99,6 +100,21 @@ def compile_map(source, key):
             colour=f'hsl({(len(nations)*137.508)%360:.1f},42%,58%)',currency=c.get('currency',n),rate=1,par0=1,goldPar=1,treasury=pop*.6,treasuryGbp=pop*.6,
             ownersCash=pop*.4,playable=True,laws=laws,monetaryStandard=laws['monetary_standard'],
             economicSystem=laws['economic_system'],tariff=laws['tariff'],banking=laws['banking']))
+    if key == 'earth':
+        # Use the same wage bill as the map converter, without changing household or treasury balances.
+        people = [dict(nation=s['nation'], people={p:s['pop']*f for p,f in s['profShares'].items()}) for s in states]
+        script = '''
+import { readFileSync } from 'node:fs';
+import { convertSeedMoney } from './tools/map-convert.js';
+const [states, nations] = JSON.parse(readFileSync(0, 'utf8'));
+const { rows } = JSON.parse(readFileSync('data/tables/professions.json', 'utf8'));
+const seeds = convertSeedMoney(states, nations, rows);
+console.log(JSON.stringify(Object.fromEntries(seeds.filter(s => s.nation).map(s => [s.nation, s.ownersCash]))));
+'''
+        pools = json.loads(subprocess.check_output(['node','--input-type=module','-e',script],
+            input=json.dumps([people,nations]).encode()))
+        for n in nations:
+            n['ownersCash'] = pools[n['id']]
     for (a,g),(b,h) in combinations(geoms.items(),2):
         if g.intersects(h) and g.intersection(h).length > .001:
             kind = max([terrain[a],terrain[b]],key=factors.get)

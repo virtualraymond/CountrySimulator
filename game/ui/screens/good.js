@@ -70,9 +70,9 @@ export function soldBoughtHtml(m, hh = null) {
   const sOther = ok(r.supply) ? r.supply - sum(sellers, f?.sold) : null;
   const other = bit(sOther, r.supply) ? `<li><span class="gd-bt">${icon('plot', { size: 26 })}</span><span title="Sell orders not from the buildings above: subsistence farms selling their surplus, stocks">Other sellers</span><span></span><b>${est(sOther)}</b></li>` : '';
   const popQ = hh && ok(hh.qty) ? hh.qty : null;
-  const pops = popQ != null ? `<li><span class="gd-bt">${icon('people', { size: 22 })}</span><a class="lk" role="link" tabindex="0" data-open="population" data-args="{}">Pop Needs</a><span></span><b>${est(popQ)}</b></li>` : '';
+  const pops = popQ > 0 ? `<li><span class="gd-bt">${icon('people', { size: 22 })}</span><a class="lk" role="link" tabindex="0" data-open="population" data-args="{}">Pop Needs</a><span></span><b>${est(popQ)}</b></li>` : '';
   const bOther = ok(r.demand) ? r.demand - (popQ ?? 0) - sum(buyers, f?.bought) : null;
-  const rest = bit(bOther, r.demand) ? `<li><span class="gd-bt">${icon('crate', { size: 26 })}</span><span title="Buy orders not from the pops and buildings above: traders buying to export, the state and its stores">${popQ != null ? 'Other buyers' : 'Pops and other buyers'}</span><span></span><b>${est(bOther)}</b></li>` : '';
+  const rest = bit(bOther, r.demand) ? `<li><span class="gd-bt">${icon('crate', { size: 26 })}</span><span title="Estimated demand left after the buyers listed here">Other buyers</span><span></span><b>${est(bOther)}</b></li>` : '';
   const col = (h, ord, total, rows, none) => `<div class="gd-col"><h4>${h}</h4><div class="gd-ord"><span>${ord}</span><b>${ok(total) ? esc(num(total)) : DASH}</b></div>`
     + (rows ? `<ul class="gd-who">${rows}</ul>` : `<p class="gd-dim">${none}</p>`) + `</div>`;
   return `<div class="gd-sb">${col('Sold by', 'Sell Orders', r.supply, sellers.map((t) => typeRow(t, amt(f?.sold, t.type), true)).join('') + other, `Nothing of yours makes ${esc(m.name)}.`)}`
@@ -335,7 +335,7 @@ export function createGoodPane() {
     if (!force && data?.gid === gid && wk > data.week && wk - data.historyWeek < 4) {
       const request = busy = {}, ord = await ctx.detail('orders', null, { good: gid }).catch(() => null);
       if (busy !== request) return;
-      data = { ...data, week: wk, ord: ord?.week != null ? ord : null };
+      data = { ...data, week: wk, hh: null, ord: ord?.week != null ? ord : null };
       busy = null; draw(); return;
     }
     const t = busy = {}, g = gid;
