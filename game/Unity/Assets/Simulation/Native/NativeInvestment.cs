@@ -105,6 +105,13 @@ namespace Ledger.Simulation
             Array.Clear(unf,0,N); Array.Clear(unfCost,0,N);
             var room=new double[N];
             for(int n=0;n<N;n++) room[n]=Math.Max(0,Col(w,x["banks"]?["room"])?[n]??0);
+            // Planning changes methods and starts sites. Ownership and location stay fixed.
+            // Keep the original order and read mutable building data through the live rows.
+            var buildings=(JArray)x["buildings"];
+            var byOwner=Enumerable.Range(0,buildings.Count).ToLookup(i=>
+                (int?)buildings[i]["ownerNation"]??Nation(w,(int)buildings[i]["state"]));
+            var byHost=buildings.OfType<JObject>().ToLookup(b=>Nation(w,(int)b["state"]));
+            var eligible=new int[N][];
             bool Allowed(int n)=>At(w,x["politics"]?["law"],n*21)!=3;
             if(N==0) { yield return "early investment"; yield return "investment"; }
             for(int n=0;n<N;n++)
@@ -130,7 +137,7 @@ namespace Ledger.Simulation
                     if(held>0) c["place"]["room"]=Math.Max(0,(double)c["place"]["room"]-held);
                 }
                 double budget=Budget(w,n), conf=Col(w,x["banks"]?["conf"])?[n]??60;
-                var switches=SwitchCandidates(w,reasons,scratch,n,Cheapest(w,n));
+                var switches=SwitchCandidates(w,reasons,scratch,n,Cheapest(w,n),byOwner[n],byHost[n]);
                 var rng=w.Random["private-investment"];
                 var types=new Dictionary<string,double>(); var states=new Dictionary<int,double>();
                 double Draw<T>(Dictionary<T,double> map,T key,double width)
@@ -162,7 +169,7 @@ namespace Ledger.Simulation
                     promised.TryGetValue((s,prof),out double used);
                     peasants.TryGetValue(s,out double taken);
                     double pool=(double?)staff["pool"]??0;
-                    var quote=PrivateQuote(w,n,c,budget,room,used+(pool!=0?taken:0));
+                    var quote=PrivateQuote(w,n,c,budget,room,used+(pool!=0?taken:0),eligible);
                     if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=SiteLimit(w,host);
                     bool counts=c["leg"]==null && (string)c["type"]!="railway";
                     bool full=counts && !((double)lim["open"]<(double)lim["limit"]);

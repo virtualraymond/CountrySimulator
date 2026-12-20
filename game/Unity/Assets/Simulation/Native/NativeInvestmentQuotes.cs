@@ -37,6 +37,9 @@ namespace Ledger.Simulation
             Math.Min(1,Col(w,w.State["politics"]?["investMult"])?[n]??1)*Math.Max(0,Col(w,w.State["nations"]["ownersCash"])[n]);
 
         public static JObject PrivateQuote(NativeWorld w,int n,JObject c,double? budget=null,double[] room=null,double reserved=0)
+            => PrivateQuote(w,n,c,budget,room,reserved,null);
+
+        static JObject PrivateQuote(NativeWorld w,int n,JObject c,double? budget,double[] room,double reserved,int[][] eligible)
         {
             var x=w.State; var b=x["banks"] as JObject;
             int host=(int?)c["host"]??n;
@@ -44,10 +47,21 @@ namespace Ledger.Simulation
             double Fx(int from,int to)=>from==to || par==null ? 1 : par[from]/par[to];
             room??=Col(w,b?["room"]);
             var banks=new JArray();
-            for(int m=0;m<(int)x["dims"]["nNations"];m++)
+            // Eligibility stays fixed during planning. Lending room and balances change after each project.
+            int[] Lenders()
             {
-                if(At(w,x["nations"]["banking"],m,2)==0 || At(w,b?["freezeUntil"],m,-1)>(int)x["week"] ||
-                    (m!=host && !ForeignOk(w,m,host))) continue;
+                var ids=new System.Collections.Generic.List<int>();
+                for(int m=0;m<(int)x["dims"]["nNations"];m++)
+                {
+                    if(At(w,x["nations"]["banking"],m,2)==0 || At(w,b?["freezeUntil"],m,-1)>(int)x["week"] ||
+                        (m!=host && !ForeignOk(w,m,host))) continue;
+                    ids.Add(m);
+                }
+                return ids.ToArray();
+            }
+            var lenders=eligible==null ? Lenders() : (eligible[host]??=Lenders());
+            foreach(int m in lenders)
+            {
                 banks.Add(new JObject { ["id"]=m, ["foreign"]=m!=host, ["room"]=room?[m]??0, ["fx"]=Fx(host,m),
                     ["abroad"]=Col(w,b?["foreign"])?[m]??0, ["home"]=Col(w,b?["loans"])?[m]??0,
                     ["limit"]=Col(w,x["credit"]?["foreignLimit"])?[m]??.2, ["rate"]=Rate(w,m,m!=host) });

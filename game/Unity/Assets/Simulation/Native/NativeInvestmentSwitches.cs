@@ -53,6 +53,10 @@ namespace Ledger.Simulation
             (w.State["sites"] as JArray ?? new JArray()).Where(x => x["retool"] is JObject && Live(x)).Select(x => (int)x["retool"]["b"]);
 
         public static JArray SwitchCandidates(NativeWorld w, JArray reasons, JObject scratch, int n, double need)
+            => SwitchCandidates(w, reasons, scratch, n, need, null, null);
+
+        static JArray SwitchCandidates(NativeWorld w, JArray reasons, JObject scratch, int n, double need,
+            IEnumerable<int> owned, IEnumerable<JObject> local)
         {
             var t = NativeData.Tables(w.Data);
             var result = new JArray();
@@ -67,7 +71,7 @@ namespace Ledger.Simulation
                 if (!margins.TryGetValue((s, r.Id), out double value)) margins[(s, r.Id)] = value = Margin(w, recipes, s, r, 1);
                 return value;
             }
-            for (int i = 0; i < buildings.Count; i++)
+            foreach (int i in owned ?? Enumerable.Range(0, buildings.Count))
             {
                 var b = (JObject)buildings[i];
                 if (!OwnersRetool(w, n, b) || (int)w.State["week"] < NextSwitchWeek(b, i) || busy.Contains(i)) continue;
@@ -89,7 +93,7 @@ namespace Ledger.Simulation
                 }
                 if (best == null) continue;
                 double total = 0, on = 0;
-                foreach (JObject other in buildings)
+                foreach (JObject other in local ?? buildings.Cast<JObject>())
                 {
                     if (Yes(other["closed"]) || Yes(other["plot"]) || !((double?)other["capacity"] > 0) ||
                         (string)other["type"] != type || Nation(w, (int)other["state"]) != n) continue;
