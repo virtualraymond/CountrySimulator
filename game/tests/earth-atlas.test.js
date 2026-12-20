@@ -113,7 +113,7 @@ test('Real Earth relief sheets cover the world and interpolate across page edges
   assert.equal(height(world, 0, 0), 0);
 });
 
-test('Indianapolis street is a self-contained glTF mesh pair with shared atlas UVs', () => {
+test('Indianapolis street is a self-contained glTF model with shared atlas UVs', () => {
   const file = readFileSync(new URL('../data/earth1836/indy.glb', import.meta.url));
   assert.equal(file.toString('ascii', 0, 4), 'glTF');
   assert.equal(file.readUInt32LE(4), 2);
@@ -124,13 +124,13 @@ test('Indianapolis street is a self-contained glTF mesh pair with shared atlas U
   assert.equal(gltf.buffers[0].uri, undefined);
   assert.ok(gltf.buffers[0].byteLength <= file.length - end - 8);
   const meshes = new Map(gltf.meshes.map((m) => [m.name, m.primitives[0]]));
-  for (const name of ['Masonry', 'Joinery']) {
+  for (const name of ['Masonry', 'Joinery', 'Foliage', 'Surfaces']) {
     const { attributes, indices } = meshes.get(name);
     const pos = gltf.accessors[attributes.POSITION];
     assert.ok(pos.count > 100);
     assert.equal(gltf.accessors[attributes.NORMAL].count, pos.count);
     assert.equal(gltf.accessors[attributes.COLOR_0].count, pos.count);
-    if (name === 'Masonry') assert.equal(gltf.accessors[attributes.TEXCOORD_0].count, pos.count);
+    if (name !== 'Joinery') assert.equal(gltf.accessors[attributes.TEXCOORD_0].count, pos.count);
     assert.ok(gltf.accessors[indices].count % 3 === 0);
     // The hard surfaces occupy a 48 m frontage. Branches extend beyond the kerb.
     const limit = name === 'Masonry' ? 24 : 28;

@@ -13,7 +13,9 @@ export function sceneFor(canvas, world, schedule, signal) {
     cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 1000);
   const sun = new T.DirectionalLight(0xffedc9, 2.2);
   sun.position.set(-5, 9, -4);
-  scene.add(sun, new T.AmbientLight(0xdce9ff, 1.65));
+  const bounce = new T.DirectionalLight(0xfff0da, 0);
+  bounce.position.set(3, 2, 6);
+  scene.add(sun, bounce, new T.AmbientLight(0xdce9ff, 1.65));
   const grid = new T.PlaneGeometry(1, 1, 128, 96);
   grid.rotateX(-Math.PI / 2);
   const texture = new T.CanvasTexture(world.sheet);
@@ -43,9 +45,17 @@ export function sceneFor(canvas, world, schedule, signal) {
   // Sample at fixed ground positions so grass doesn't slide as tiles are replaced.
   const noise = new T.CanvasTexture(world.grain);
   const origin = { value: [0, 0] };
+  const townCenter = { value: [0, 0] },
+    hasSurfaces = { value: 0 };
+  const surfaces = new T.CanvasTexture(document.createElement('canvas'));
+  surfaces.flipY = false;
+  surfaces.colorSpace = T.SRGBColorSpace;
   meadow.onBeforeCompile = (shader) => {
     shader.uniforms.soil = { value: noise };
     shader.uniforms.grassOrigin = origin;
+    shader.uniforms.townCenter = townCenter;
+    shader.uniforms.hasSurfaces = hasSurfaces;
+    shader.uniforms.surfaces = { value: surfaces };
     shader.vertexShader =
       'varying vec2 offsetXZ;\n' +
       shader.vertexShader.replace(
@@ -53,7 +63,7 @@ export function sceneFor(canvas, world, schedule, signal) {
         '#include <begin_vertex>\n offsetXZ=position.xz;',
       );
     shader.fragmentShader =
-      'varying vec2 offsetXZ; uniform vec2 grassOrigin; uniform sampler2D soil;\n' +
+      'varying vec2 offsetXZ; uniform vec2 grassOrigin,townCenter; uniform sampler2D soil,surfaces; uniform float hasSurfaces;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -64,7 +74,26 @@ export function sceneFor(canvas, world, schedule, signal) {
       float groundCover=smoothstep(.0,.05,diffuseColor.g-diffuseColor.r);
       vec3 grass=diffuseColor.rgb*(1.+.32*broad+.46*tufts+.42*grit);
       grass+=vec3(.055,.019,-.005)*smoothstep(.13,.5,broad+tufts*.42);
-      diffuseColor.rgb=mix(diffuseColor.rgb,grass,groundCover);`,
+      diffuseColor.rgb=mix(diffuseColor.rgb,grass,groundCover);
+      if(hasSurfaces>.5){
+        // Inverse rotation of the street grid, in 10 metre units.
+        vec2 q=mat2(.952334,-.305059,.305059,.952334)*(offsetXZ-townCenter)/.0048;
+        vec2 uv=abs(fract(q/1.34)*2.-1.)*.48+.01;
+        vec3 sod=texture2D(surfaces,uv).rgb;
+        vec3 track=texture2D(surfaces,uv+vec2(.5,0.)).rgb;
+        vec2 r=abs(q);
+        float crossStreet=max(abs(abs(r.y-4.875)-1.625),r.x-8.);
+        float lane=max(abs(r.x-4.8),r.y-6.5);
+        float avenue=min(max(r.x-.06,r.y-8.),max(r.y-.08,r.x-10.));
+        float verge=min(avenue,min(lane,crossStreet));
+        float wheel=1.-smoothstep(.009,.03,abs(verge-.058));
+        float broken=verge+grit*.033+tufts*.053+broad*.036;
+        float path=1.-smoothstep(.086,.214,broken);
+        vec3 turf=grass*(.67+1.8*sod.g)+sod*vec3(.23,.11,.14);
+        float blend=1.-smoothstep(10.,17.,length(q));
+        diffuseColor.rgb=mix(diffuseColor.rgb,turf,groundCover*blend);
+        diffuseColor.rgb=mix(diffuseColor.rgb,track*(.81-.14*wheel+.19*grit),path);
+      }`,
       );
   };
   renderer.shadowMap.enabled = true;
@@ -308,6 +337,50 @@ export function sceneFor(canvas, world, schedule, signal) {
     street;
   const masonryMap = atlas.clone();
   masonryMap.flipY = false;
+  // A cutout follows the branch geometry in the glTF. The shadow pass
+  // uses the same alpha test so gaps between leaves also transmit sunlight.
+  function leafTexture() {
+    const image = document.createElement('canvas');
+    image.width = image.height = 256;
+    const brush = image.getContext('2d'),
+      rng = random(40183);
+    brush.translate(128, 128);
+    for (let i = 0; i < 17; i++) {
+      const angle = i * 2.4,
+        length = 65 + rng() * 48;
+      brush.save();
+      brush.rotate(angle);
+      brush.strokeStyle = '#615842';
+      brush.lineWidth = 1.8;
+      brush.beginPath();
+      brush.moveTo(0, 0);
+      brush.quadraticCurveTo(length * 0.48, -9, length, 0);
+      brush.stroke();
+      for (let k = 0; k < 34; k++) {
+        const t = 0.16 + rng() * 0.86;
+        const y = (rng() - 0.5) * Math.sin(t * Math.PI) * 55;
+        brush.save();
+        brush.translate(t * length, y - 4);
+        brush.rotate(Math.sign(y) * (0.28 + rng() * 1.25));
+        const r = 4 + rng() * 9;
+        const light = Math.floor(125 + t * 69 + rng() * 60);
+        brush.fillStyle = 'rgb(' + light + ',' + (light + 3) + ',' + (light - 12) + ')';
+        brush.beginPath();
+        brush.moveTo(-r, 0);
+        brush.quadraticCurveTo(-r * 0.27, -r * 0.84, r, 0);
+        brush.quadraticCurveTo(0, r * 0.91, -r, 0);
+        brush.fill();
+        brush.restore();
+      }
+      brush.restore();
+    }
+    const texture = new T.CanvasTexture(image);
+    texture.flipY = false;
+    texture.colorSpace = T.SRGBColorSpace;
+    return texture;
+  }
+  let leaves;
+
   function releaseBlock(root) {
     root?.traverse((m) => {
       if (!m.isMesh) return;
@@ -318,8 +391,24 @@ export function sceneFor(canvas, world, schedule, signal) {
   async function requestBlock() {
     requesting = true;
     try {
-      const response = await fetch(new URL('../../data/earth1836/indy.glb', import.meta.url), { signal });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
+      const [response, material] = await Promise.all(
+        ['indy.glb', 'indy-surfaces.png'].map((name) =>
+          fetch(new URL('../../data/earth1836/' + name, import.meta.url), { signal }),
+        ),
+      );
+      if (!response.ok || !material.ok) throw new Error('Missing block model or surface sheet');
+      const bitmap = await createImageBitmap(await material.blob());
+      if (signal.aborted) {
+        bitmap.close();
+        return;
+      }
+      surfaces.dispose();
+      surfaces.image.width = bitmap.width;
+      surfaces.image.height = bitmap.height;
+      surfaces.image.getContext('2d').drawImage(bitmap, 0, 0);
+      bitmap.close();
+      surfaces.needsUpdate = true;
+
       const { scene: model } = await new T.GLTFLoader().parseAsync(await response.arrayBuffer(), '');
       if (signal.aborted) {
         releaseBlock(model);
@@ -328,12 +417,40 @@ export function sceneFor(canvas, world, schedule, signal) {
       model.traverse((m) => {
         if (!m.isMesh) return;
         m.castShadow = m.receiveShadow = true;
+        if (m.name === 'Masonry' || m.name === 'Surfaces') {
+          const material = m.material.clone();
+          m.material.dispose();
+          m.material = material;
+          material.vertexColors = true;
+          material.map = m.name === 'Masonry' ? masonryMap : surfaces;
+          material.bumpMap = material.map;
+          material.bumpScale = 0.000033;
+          material.roughness = 0.82;
+          material.metalness = 0;
+          return;
+        }
         m.material.dispose();
+        const foliage = m.name === 'Foliage';
         m.material = new T.MeshLambertMaterial({
           vertexColors: true,
-          map: m.geometry.attributes.uv ? masonryMap : null,
+          ...(foliage
+            ? { map: (leaves ??= leafTexture()), side: 2, alphaTest: 0.38, alphaToCoverage: true }
+            : { map: m.geometry.attributes.uv ? masonryMap : null }),
         });
       });
+      if (leaves) {
+        // Reuse the same leaves on trees framing the street.
+        const sprigs = new T.InstancedMesh(
+          new T.PlaneGeometry().rotateX(-1.03),
+          new T.MeshLambertMaterial({ map: leaves, side: 2, alphaTest: 0.38, alphaToCoverage: true }),
+          48000,
+        );
+        sprigs.frustumCulled = false;
+        sprigs.count = 0;
+        groups.push(sprigs);
+        scene.add(sprigs);
+      }
+      hasSurfaces.value = 1;
       model.visible = false;
       scene.add(model);
       street = model;
@@ -346,6 +463,7 @@ export function sceneFor(canvas, world, schedule, signal) {
   let study = false;
   // Single-town art study. The public square is the simulation's town anchor.
   function indianapolis(a, b, count, elev, scale, width, depth) {
+    townCenter.value = [a, b];
     study = scale > 1700 && Math.hypot(a, b) < 0.21;
     const unit = 0.0048,
       rng = random(1836),
@@ -381,24 +499,28 @@ export function sceneFor(canvas, world, schedule, signal) {
       if (Math.abs(east) > width / 2 + 0.02 || Math.abs(south) > depth / 2 + 0.02) return;
       const tree = lot(x, z),
         color = leaves[seed % leaves.length];
-      if (scale > 5000 && x < 0 && x > -5.6 && z > 3.4 && z < 7) {
-        const leaf = random(seed + 888);
-        for (let i = 0; i < 950; i++) {
-          const t = leaf() * Math.PI * 2,
-            y = leaf() - 0.5,
-            radial = Math.sqrt(0.25 - y * y) * (0.9 + 0.32 * leaf());
+      if (study && groups[10]) {
+        const near = x > -11 && x < 6 && z > 0 && z < 15;
+        const leaf = random(seed * 801 + Math.floor(x * 1000));
+        if (near) tree(0, 0, 0, 0, 0.083 * r, 0.84 * r, 0.087 * r, '#574530');
+        for (let i = 0; i < (near ? 95 : 10); i++) {
+          const t = leaf() * 2 * Math.PI,
+            y = leaf() - 0.5;
+          const radial = Math.sqrt(0.25 - y * y) * (0.6 + 0.5 * leaf());
+          const w = r * ((near ? 0.27 : 0.52) + 0.23 * leaf());
           tree(
-            2,
+            10,
             r * Math.cos(t) * radial,
             r * Math.sin(t) * radial,
-            r * (0.94 + y * 1.14),
-            0.092 * r,
-            0.081 * r,
-            0.097 * r,
-            leaves[(seed + i) % 6],
+            r * (0.78 + y),
+            w,
+            w,
+            w,
+            y < 0 ? '#527036' : leaves[(seed + i) % 6],
             t,
           );
         }
+        if (near) return;
       }
       if (!study) tree(2, 0.38 * r, 0.28 * r, 0.018, 1.52 * r, 0.035, 1.05 * r, '#35492b');
       tree(0, 0, 0, 0, 0.118 * r, 0.69 * r, 0.13 * r, '#654731');
@@ -407,11 +529,13 @@ export function sceneFor(canvas, world, schedule, signal) {
       tree(5, -0.22 * r, -0.11 * r, 0.63 * r, 0.68 * r, 0.8 * r, 0.7 * r, leaves[(seed + 2) % 6], seed * 0.3);
     }
     function lane(x1, z1, x2, z2, width) {
-      if (street && study && world.block && z1 === 6.5 && z2 === 6.5 && x1 < 0 && x2 > 0) {
-        lane(x1, z1, -4.8, z1, width);
-        lane(0, z1, x2, z2, width);
+      if (
+        street &&
+        study &&
+        Math.max(Math.abs(x1), Math.abs(x2)) <= 10 &&
+        Math.max(Math.abs(z1), Math.abs(z2)) <= 8
+      )
         return;
-      }
       const angle = Math.atan2(z2 - z1, x2 - x1);
       const road = lot((x1 + x2) / 2, (z1 + z2) / 2, yaw - angle);
       const len = Math.hypot(x2 - x1, z2 - z1);
@@ -487,9 +611,41 @@ export function sceneFor(canvas, world, schedule, signal) {
       const roof = slate[Math.floor(rng() * 6)];
       if (!study) house(0, 0.34, 0.19, 0.049, w + 0.32, 0.018, d + 0.22, '#535337');
       house(0, 0, 0, 0.04, w + 0.04, 0.12, d + 0.04, '#826548');
-      house(0, 0, 0, 0.16, w, h, d, wall[Math.floor(rng() * 6)]);
-      house(4, 0, 0, 0.16 + h, w + 0.15, 0.31, d + 0.16, roof);
-      house(0, 0, 0, 0.465 + h, w + 0.17, 0.035, 0.04, '#b4855b');
+      const finish = Math.floor(rng() * 6);
+      const brick = finish === 0 || finish === 3 || finish === 4;
+      const rise = 0.28 + (i % 5) * 0.033;
+      house(
+        world.block ? (brick ? 6 : 8) : 0,
+        0,
+        0,
+        0.16,
+        w,
+        h,
+        d,
+        world.block
+          ? ['#ffdfbd', '#f1dfbf', '#d1e1ea', '#ffd6cd', '#fff5e8', '#fff9ef'][finish]
+          : wall[finish],
+      );
+      house(
+        world.block ? 7 : 4,
+        0,
+        0,
+        0.16 + h,
+        w + 0.11,
+        rise,
+        d + 0.12,
+        world.block
+          ? ['#b1d2fd', '#ffcfb2', '#9fdad6', '#ffad87', '#efded1', '#aac2df'][slate.indexOf(roof)]
+          : roof,
+      );
+      house(0, 0, 0, 0.16 + rise + h, w + 0.12, 0.019, 0.028, '#594f47');
+      if (i % 3 === 0) {
+        for (const side of [-1, 1]) {
+          house(8, side * w * 0.24, d * 0.29, h + 0.18, 0.17, 0.21, 0.23, '#e3dbcb');
+          house(7, side * w * 0.24, d * 0.29, h + 0.39, 0.26, 0.095, 0.2, '#c3cfd8', Math.PI / 2);
+          house(0, side * w * 0.24, d * 0.29 + 0.117, h + 0.245, 0.09, 0.12, 0.01, '#263745');
+        }
+      }
       house(0, 0.31 * w, -0.13, 0.16 + h, 0.13, 0.52, 0.14, '#8f4634');
       house(0, 0.31 * w, -0.13, 0.66 + h, 0.16, 0.06, 0.16, '#d19a6a');
       house(0, 0, d / 2, 0.16, 0.15, 0.34, 0.025, '#472e28');
@@ -577,7 +733,7 @@ export function sceneFor(canvas, world, schedule, signal) {
         masonryMap.needsUpdate = true;
       }
       if (world.block && !groups[6].material.map)
-        for (const m of groups.slice(6)) {
+        for (const m of groups.slice(6, 10)) {
           m.material.map = atlas;
           m.material.needsUpdate = true;
         }
@@ -587,8 +743,13 @@ export function sceneFor(canvas, world, schedule, signal) {
       ground.material = study ? meadow : atlasMaterial;
       ground.receiveShadow = study;
       sun.castShadow = study;
-      sun.position.set(study ? -8 : -5, 9, study ? 4 : -4);
-      sun.intensity = study ? 3.1 : 2.2;
+      const extent = study ? clamp(Math.max(cache.width, cache.height) * 0.8, 0.044, 0.35) : 0.18;
+      Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.radius = study ? 2.7 : 1;
+      sun.position.set(study ? -9 : -5, 9, study ? -5 : -4);
+      sun.intensity = study ? 3.05 : 2.2;
+      bounce.intensity = study ? 0.87 : 0;
       for (const m of groups) m.castShadow = m.receiveShadow = study;
       renderer.shadowMap.needsUpdate = study;
     }
@@ -852,6 +1013,8 @@ export function sceneFor(canvas, world, schedule, signal) {
       else meadow.dispose();
       sun.shadow.dispose();
       releaseBlock(street);
+      leaves?.dispose();
+      surfaces.dispose();
       noise.dispose();
       masonryMap.dispose();
       atlas.dispose();

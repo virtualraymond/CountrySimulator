@@ -238,7 +238,18 @@ export function createAtlas(root, ctx) {
     hover = -1;
     anchor = null;
     goal = s ? target : 1;
-    flight = { x: s?.x ?? 0, y: s?.y ?? -4 };
+    const destX = s?.x ?? 0,
+      destY = s?.y ?? -4;
+    flight = {
+      x: destX,
+      y: destY,
+      dx: wrap(destX - x),
+      dy: destY - y,
+      start: performance.now(),
+      from: z,
+      duration: clamp(300 + Math.abs(Math.log2(goal / z)) * 65, 320, 1120),
+    };
+    previous = 0;
     schedule();
   }
   buttons[0].onclick = () => zoom(-0.65);
@@ -332,21 +343,28 @@ export function createAtlas(root, ctx) {
     if (!w || !h) return;
     const old = anchor && ground(anchor);
     const dt = previous ? clamp(now - previous, 1, 48) : 16;
-    const t = reduced.matches ? 1 : 1 - Math.exp(-dt / (flight ? 120 : 76));
-    const dz = Math.log2(goal / z);
-    z = Math.abs(dz) < 0.001 || t === 1 ? goal : z * 2 ** (dz * t);
-    scale = fit * z;
     if (flight) {
-      const dx = wrap(flight.x - x),
-        dy = flight.y - y;
-      x = wrap(x + dx * t);
-      y += dy * t;
-      if ((Math.abs(dx) + Math.abs(dy)) * scale < 0.25 || t === 1) {
+      // Interpolate the visible geographic span. This keeps the target on
+      // screen during a long dive, even if a frame takes longer than expected.
+      const progress = reduced.matches ? 1 : clamp((now - flight.start) / flight.duration, 0, 1);
+      const t = progress * progress * (3 - 2 * progress);
+      const ratio = flight.from / goal;
+      z = flight.from * ratio ** -t;
+      const remaining = Math.abs(1 - ratio) < 1e-6 ? 1 - t : (flight.from / z - ratio) / (1 - ratio);
+      x = wrap(flight.x - flight.dx * remaining);
+      y = flight.y - flight.dy * remaining;
+      if (progress === 1) {
         x = flight.x;
         y = flight.y;
+        z = goal;
         flight = null;
       }
+    } else {
+      const t = reduced.matches ? 1 : 1 - Math.exp(-dt / 76);
+      const dz = Math.log2(goal / z);
+      z = Math.abs(dz) < 0.001 || t === 1 ? goal : z * 2 ** (dz * t);
     }
+    scale = fit * z;
     const physical = scene && details && world.mode === 'political';
     const blend = clamp(Math.log2(scale / 26) / 1.7, 0, 1);
     const pitch = clamp(Math.log2(scale / 48) / 4, 0, 1);
