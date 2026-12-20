@@ -35,8 +35,13 @@ namespace Ledger.Simulation
             Dictionary<string,string> Producers()
             {
                 var makers=new Dictionary<string,string>();
-                var sites=w.State["buildings"].Where(b=>Own((int)b["state"])).GroupBy(b=>(string)b["type"])
-                    .ToDictionary(group=>group.Key,group=>group.Count());
+                var sites=new Dictionary<string,int>();
+                foreach(var building in w.State["buildings"])
+                {
+                    if(!Own((int)building["state"])) continue;
+                    string type=(string)building["type"];
+                    sites[type]=Count(type)+1;
+                }
                 int Count(string type) => sites.TryGetValue(type,out int count)?count:0;
                 var tech=w.State["nations"]["tech"] is JObject marker ? w.Column<byte>(marker) : null;
                 bool Known(JToken token)
@@ -72,23 +77,27 @@ namespace Ledger.Simulation
                 var fill=w.Column<double>(market["fill"]); var band=w.Column<sbyte>(market["band"]);
                 int capital=t["states"].IndexOf((string)t["nations"][n]["capital"]??"");
                 int home=Own(capital)?capital:Array.IndexOf(book.Nation,n);
+                // Preserve state order for every sum, skipping foreign states for all goods.
+                var offsets=new List<int>();
+                for(int s=0;s<book.Nation.Length;s++) if(Own(s)) offsets.Add(s*width);
                 var shortages=new bool[width];
                 var ask=new List<(int g,string dir,double qty,double worth)>();
                 for(int g=0;g<width;g++)
                 {
                     double gap=0,value=0,total=0,supplied=0,unfilled=0;
                     bool shortage=false;
-                    for(int s=0;s<book.Nation.Length;s++) if(Own(s))
+                    foreach(int offset in offsets)
                     {
-                        int i=s*width+g;
+                        int i=offset+g;
                         supplied+=supply[i]; total+=demand[i]; unfilled+=demand[i]*Math.Max(0,1-fill[i]); shortage|=band[i]==1;
                         gap+=supply[i]-demand[i]; value+=(supply[i]-demand[i])*price[i];
                     }
                     goods[g]["gap"]=gap; goods[g]["gapValue"]=value;
-                    goods[g]["service"]=services.Contains((string)goods[g]["good"]);
+                    bool service=services.Contains((string)goods[g]["good"]);
+                    goods[g]["service"]=service;
                     shortages[g]=shortage;
                     gap=supplied-total;
-                    if(home<0 || services.Contains((string)goods[g]["good"])) continue;
+                    if(home<0 || service) continue;
                     double tolerance=Math.Max(.5,.02*total);
                     bool need=shortage || gap < -tolerance;
                     double qty=need?Math.Max(-gap,unfilled):gap;
@@ -110,24 +119,37 @@ namespace Ledger.Simulation
                     var list=side?["quotes"] as JArray ?? new JArray();
                     JObject local=null;
                     if(dir=="imp" && side!=null && makers.TryGetValue(id,out string maker)) local=BuildOrder((string)side["at"],maker);
-                    var routes=new List<JObject>();
+                    var routes=new List<JObject>(6);
+                    JObject first=null,running=null,profitable=null;
+                    double maxFlow=0,maxProfitable=0;
+                    double? duties=null;
                     foreach(var q in list)
                     {
-                        var report=RouteReport(g,dir,qty,list,q,local);
-                        routes.Add(report);
+                        // Even hidden routes can contribute recommended actions.
+                        var report=RouteReport(g,dir,qty,list,q,local,ref duties);
+                        if(routes.Count<6) routes.Add(report);
+                        if((string)report["block"]!=null) continue;
+                        first??=report;
+                        double flow=Num(report,"flow");
+                        if(!(flow>.01)) continue;
+                        if(flow>maxFlow) { running=report; maxFlow=flow; }
+                        if(flow>maxProfitable && Num(report,"pay")+Num(report["parts"],"margin")>=0)
+                        { profitable=report; maxProfitable=flow; }
                     }
-                    var running=routes.Where(r=>(string)r["block"]==null && Num(r,"flow")>.01).OrderByDescending(r=>Num(r,"flow")).ToList();
-                    var best=running.FirstOrDefault(r=>Num(r,"pay")+Num(r["parts"],"margin")>=0) ??
-                        running.FirstOrDefault() ?? routes.FirstOrDefault(r=>(string)r["block"]==null);
-                    if(best!=null) { routes.Remove(best); routes.Insert(0,best); }
-                    var item=new JObject {["g"]=g,["dir"]=dir,["qty"]=qty,["short"]=shortages[g],["routes"]=new JArray(routes.Take(6))};
+                    var best=profitable??running??first;
+                    if(best!=null && best!=routes[0])
+                    {
+                        if(!routes.Remove(best)) routes.RemoveAt(5);
+                        routes.Insert(0,best);
+                    }
+                    var item=new JObject {["g"]=g,["dir"]=dir,["qty"]=qty,["short"]=shortages[g],["routes"]=new JArray(routes)};
                     if(side?["at"]!=null) item["at"]=side["at"];
                     result.Add(item);
                 }
                 return result;
             }
 
-            JObject RouteReport(int g,string dir,double qty,JArray list,JToken q,JObject local)
+            JObject RouteReport(int g,string dir,double qty,JArray list,JToken q,JObject local,ref double? duties)
             {
                 string id=(string)goods[g]["good"],partner=(string)q["partner"],block=(string)q["block"];
                 string from=Place((string)q["src"]),to=Place((string)q["dst"]);
@@ -158,7 +180,8 @@ namespace Ledger.Simulation
                         int lv=level;
                         double cut;
                         do { lv--; cut=mine*(1-(double)rates[lv+3]/(double)rates[level+3]); } while(lv>0 && pay+cut<0);
-                        double lost=cut/mine*list.Sum(r=>(string)r["block"]==null && Num(r,"flow")>.01?Num(r,"flow")*Num(r["parts"],duty):0);
+                        duties??=list.Sum(r=>(string)r["block"]==null && Num(r,"flow")>.01?Num(r,"flow")*Num(r["parts"],duty):0);
+                        double lost=cut/mine*duties.Value;
                         Add("Cut "+field+" tariff to level "+lv,new JObject {["kind"]="setTariffLevel",
                             ["args"]=new JObject {["good"]=id,["dir"]=field,["level"]=lv},["lost"]=lost,["beforeDuty"]=mine,["afterDuty"]=mine-cut},
                             pay+cut<0?"Removing this tariff alone will not open the route.":"One week to undo. Locked until week 13 after the change.",profit+cut);
@@ -178,10 +201,15 @@ namespace Ledger.Simulation
                             (block=="embargo" && (string)o["kind"]=="embargo" && (string)o["target"]==partner ||
                              block=="export_ban" && (string)o["kind"]=="export_ban" && ((string)o["state"]==null || (string)o["state"]==(string)q["src"]) ||
                              block=="closed_leg" && (string)o["kind"]=="close_leg");
-                        var match=Enumerable.Range(0,orders.Count).Where(i=>Match(orders[i])).ToArray();
-                        if(match.Length==1) Add("Cancel "+block.Replace('_',' '),new JObject {["kind"]="override",["args"]=new JObject {["cancel"]=match[0]}},
+                        int match=-1;
+                        for(int i=0;i<orders.Count;i++) if(Match(orders[i]))
+                        {
+                            if(match>=0) { match=-2; break; }
+                            match=i;
+                        }
+                        if(match>=0) Add("Cancel "+block.Replace('_',' '),new JObject {["kind"]="override",["args"]=new JObject {["cancel"]=match}},
                             "This order will no longer protect the market.",profit);
-                        else if(match.Length>1) Add("Review orders",new JObject {["kind"]="review"},"Multiple orders match this restriction. Check their scope before cancelling.");
+                        else if(match==-2) Add("Review orders",new JObject {["kind"]="review"},"Multiple orders match this restriction. Check their scope before cancelling.");
                         else if(partner!=null) Add("Diplomacy",new JObject {["kind"]="diplomacy",["partner"]=partner},"Review restrictions with the other nation.");
                     }
                 }

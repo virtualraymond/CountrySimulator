@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -27,10 +26,17 @@ namespace Ledger.Simulation
             var f=s["fiscal"] as JObject;
             var nat=s["nations"];
             var queue=new JArray();
-            foreach(var q in f?["queue"] as JArray ?? new JArray())
-                if((int)q["nation"]==n)
-                    queue.Add(new JObject { ["state"]=w.Data["states"]["rows"][(int)q["state"]]["id"],
+            if(f?["queue"] is JArray orders && orders.Count>0)
+            {
+                var states=(JArray)w.Data["states"]["rows"];
+                for(int i=0;i<orders.Count;i++)
+                {
+                    var q=orders[i];
+                    if((int)q["nation"]!=n) continue;
+                    queue.Add(new JObject { ["state"]=states[(int)q["state"]]["id"],
                         ["type"]=q["type"],["size"]=q["size"],["leg"]=q["leg"],["week"]=q["week"] });
+                }
+            }
             bool forced=At(w,f?["forced"],n)!=0;
             int weeks=new GameDate((int)s["week"]).Month%3==2?5:4;
             double cap=(int)At(w,nat["publicSpending"],n) switch {1=>1.25,2=>1.5,_=>1};

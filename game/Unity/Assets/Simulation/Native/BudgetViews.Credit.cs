@@ -43,10 +43,12 @@ namespace Ledger.Simulation
             if(protect<=0 && capital<0)
             {
                 var s=w.State; var groups=w.Column<double>(s["households"]["cash"]);
+                var nations=s["states"]["nation"] is JObject marker?w.Column(marker):null;
+                bool Owned(int state)=>(nations==null?0:NativeWorld.NumberAt(nations,state))==n;
                 int np=groups.Length/Count(w,"nStates");
-                for(int i=0;i<groups.Length;i++) if(V(w,s["states"]["nation"],i/np)==n) cash+=Math.Max(0,groups[i]);
+                for(int i=0;i<groups.Length;i++) if(Owned(i/np)) cash+=Math.Max(0,groups[i]);
                 cash+=Math.Max(0,owners); cash+=Math.Max(0,treasury);
-                foreach(var bd in s["buildings"]) if(V(w,s["states"]["nation"],(int)bd["state"])==n) cash+=Math.Max(0,(double)bd["cash"]);
+                foreach(var bd in s["buildings"]) if(Owned((int)bd["state"])) cash+=Math.Max(0,(double)bd["cash"]);
                 foreach(var site in s["sites"] as JArray??new JArray()) if((int)site["nation"]==n) cash+=Math.Max(0,(double)site["cash"]);
             }
             foreach(bool bailout in new[]{true,false})
@@ -79,16 +81,21 @@ namespace Ledger.Simulation
             var neighbours=new JArray();
             for(int i=0;i<rows.Count;i++)
             {
-                if((bool?)rows[i]["playable"]==false || i==n || rows[i]["capital"]?.Type!=JTokenType.String || N(w,"outputYear",i)<=0) continue;
+                var row=rows[i];
+                if((bool?)row["playable"]==false || i==n || row["capital"]?.Type!=JTokenType.String) continue;
+                double output=N(w,"outputYear",i);
+                if(output<=0) continue;
                 double par=N(w,"par",i);
-                neighbours.Add(JObject.FromObject(new {id=rows[i]["id"],name=rows[i]["name"]??rows[i]["id"],
-                    size=N(w,"outputYear",i)*(par>0?par:1),phase=Phases[(int)B(w,"phase",i)],conf=B(w,"conf",i),
-                    panic=B(w,"panic",i)!=0,rate=NativeFinance.BankRateOf(w,i),strain=Math.Max(0,B(w,"strainUntil",i)-Week(w))}));
+                neighbours.Add(new JObject {["id"]=row["id"],["name"]=row["name"]??row["id"],
+                    ["size"]=output*(par>0?par:1),["phase"]=Phases[(int)B(w,"phase",i)],["conf"]=B(w,"conf",i),
+                    ["panic"]=B(w,"panic",i)!=0,["rate"]=NativeFinance.BankRateOf(w,i),["strain"]=Math.Max(0,B(w,"strainUntil",i)-Week(w))});
             }
             foreach(var bank in result["banks"])
             {
-                var last=failures.LastOrDefault(x=>(int?)x["index"]==(int)w.Data["nations"]["index"][(string)bank["id"]]);
-                if(last!=null) bank["last"]=last;
+                if(failures.Count==0) break;
+                int index=(int)w.Data["nations"]["index"][(string)bank["id"]];
+                for(int i=failures.Count-1;i>=0;i--)
+                    if((int?)failures[i]["index"]==index) { bank["last"]=failures[i]; break; }
             }
             result["pins"]=new JArray(pins.Where(x=>(string)x["kind"]=="crisis" || (int?)x["index"]==n));
             result["neighbours"]=new JArray(neighbours.OrderByDescending(x=>(double)x["size"]).Take(5));

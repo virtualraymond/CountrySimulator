@@ -44,6 +44,7 @@ namespace Ledger.Simulation
             return $"Collection {P(collect)} of 95% possible: tax offices give {Fixed(cap)} points of the {Fixed(need)} the taxes on need. Each point short costs {P(.35/need)} of every tax here.";
         }
 
+        static readonly int[] TaxOfficeNeeds={1,2,0,3,5};
         static JObject StateBooks(NativeWorld w,int n,double taxTotal,double spendTotal,double[] duties)
         {
             var s=w.State; var f=s["fiscal"]; var flows=s["flows"];
@@ -52,30 +53,46 @@ namespace Ledger.Simulation
             double bookedTax=0,bookedSpend=0;
             double baseNeed=V(w,f["stamp"],2*n+1)>0?1:0;
             for(int k=0;k<5;k++)
-                if(V(w,f["on"],5*n+k)!=0) baseNeed+=k==2?duties.Count(x=>x>0):new[]{1,2,0,3,5}[k];
+                if(V(w,f["on"],5*n+k)!=0) baseNeed+=k==2?duties.Count(x=>x>0):TaxOfficeNeeds[k];
             var cc=(s["progress"] as JObject)?["svc"]?["collectCap"];
             var idx=(int?)w.Data["buildings"]?["index"]?["tax_offices"];
-            for(int i=0;i<Count(w,"nStates");i++)
+            int states=Count(w,"nStates");
+            var owners=s["states"]["nation"] is JObject marker?w.Column(marker):null;
+            bool Owned(int i)=>(owners==null?0:NativeWorld.NumberAt(owners,i))==n;
+            double[] capacities=null;
+            for(int i=0;i<states;i++)
             {
-                if(V(w,s["states"]["nation"],i)!=n) continue;
+                if(!Owned(i)) continue;
                 var state=w.Data["states"]["rows"][i];
                 double need=baseNeed+(N(w,"tariffLevel",n)>0 && V(w,f["tariffState"],i)!=0?1:0);
                 double cap=V(w,cc,i);
                 if(cc==null && idx.HasValue)
                 {
-                    double jobs=(double?)w.Data["buildings"]["rows"][idx.Value]["jobsPerLevel"]??0;
-                    double per=w.Data["methods"]!=null || jobs<=0?1:jobs;
-                    foreach(var bd in s["buildings"])
-                        if((int)bd["state"]==i && (string)bd["type"]=="tax_offices" && (bool?)bd["closed"]!=true && (bool?)bd["mothballed"]!=true)
-                            cap+=(double)bd["capacity"]/per*(BuildingMetrics.Read(bd,BuildingMetrics.Field.Run)??0);
+                    // Older saves lack collectCap. Sum each state's offices in save order.
+                    if(capacities==null)
+                    {
+                        capacities=new double[states];
+                        double jobs=(double?)w.Data["buildings"]["rows"][idx.Value]["jobsPerLevel"]??0;
+                        double per=w.Data["methods"]!=null || jobs<=0?1:jobs;
+                        foreach(var bd in s["buildings"])
+                        {
+                            int at=(int)bd["state"];
+                            if((uint)at<(uint)states && Owned(at) && (string)bd["type"]=="tax_offices" &&
+                                (bool?)bd["closed"]!=true && (bool?)bd["mothballed"]!=true)
+                                capacities[at]+=(double)bd["capacity"]/per*(BuildingMetrics.Read(bd,BuildingMetrics.Field.Run)??0);
+                        }
+                    }
+                    cap=capacities[i];
                 }
                 cap+=V(w,f["capBonus"],i);
                 double collect=V(w,f["collect"],i), tax=V(w,flows["taxState"],i),spend=V(w,flows["spendState"],i);
                 bookedTax+=tax; bookedSpend+=spend;
-                rows.Add(JObject.FromObject(new {s=i,id=state["id"],name=state["name"]??state["id"],tax,spend,
-                    waste=V(w,flows["wasteState"],i),owed=V(w,flows["owedState"],i),collect,cap,need,note=Note(collect,cap,need)}));
+                rows.Add(new JObject {["s"]=i,["id"]=state["id"],["name"]=state["name"]??state["id"],["tax"]=tax,["spend"]=spend,
+                    ["waste"]=V(w,flows["wasteState"],i),["owed"]=V(w,flows["owedState"],i),["collect"]=collect,
+                    ["cap"]=cap,["need"]=need,["note"]=Note(collect,cap,need)});
             }
-            return JObject.FromObject(new {rows,rest=new {tax=Math.Max(0,taxTotal-bookedTax),spend=Math.Max(0,spendTotal-bookedSpend)}});
+            return new JObject {["rows"]=rows,["rest"]=new JObject {
+                ["tax"]=Math.Max(0,taxTotal-bookedTax),["spend"]=Math.Max(0,spendTotal-bookedSpend)}};
         }
         static JObject Levies(NativeWorld w,int n)
         {
@@ -134,9 +151,10 @@ namespace Ledger.Simulation
             view["fiscal"]=fiscal;
             var held=((s["invest"] as JObject)?["held"] as JArray)?[n] as JObject;
             if(held!=null) { held=(JObject)held.DeepClone(); held["why"]??=JValue.CreateNull(); }
+            double spendTotal=spendWeek.Sum();
             var books=JObject.FromObject(new {assetRate=NativeFinance.BankRateOf(w,n)+N(w,"premium",n),funding=BuildingViews.Plan(w,n,null),
                 week=Week(w),growth=.03,hot=B(w,"phase",n)==2,returnsKnown=true,history=History(w,n,taxWeek,spendWeek),
-                states=StateBooks(w,n,taxWeek.Sum(),spendWeek.Sum(),duty),forecast=Outlook(w,n,spendWeek.Sum()),coming=Coming(w,n),
+                states=StateBooks(w,n,taxWeek.Sum(),spendTotal,duty),forecast=Outlook(w,n,spendTotal),coming=Coming(w,n),
                 mint=V(w,flows["mintWeek"],n),levy=V(w,flows["levyWeek"],n),levies=Levies(w,n),
                 lines=Enumerable.Range(0,18).Select(i=>Line(i,level[i])),
                 bands=new[]{"lower","middle","upper"}.Select((band,i)=>new {band,min=new[]{0,.03,.05}[i],max=new[]{.05,.1,.2}[i]}),
