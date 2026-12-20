@@ -356,6 +356,10 @@ namespace Ledger.Player
             await Sequence("population",async ()=>{
                 await Switch("Population","population");
                 await Tab("Charts");
+                var jobs=Body().Q("population-byProfession");
+                var places=Body().Q("population-byState");
+                Require(jobs!=null&&places!=null&&jobs.worldBound.xMax<=places.worldBound.xMin+1 &&
+                    Mathf.Abs(jobs.worldBound.yMin-places.worldBound.yMin)<1,"Population charts overlap or stack");
                 await Tab("States");
                 await Tab("Food Security");
                 await Tab("Overview");

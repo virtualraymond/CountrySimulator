@@ -107,7 +107,8 @@ namespace Ledger.Player
             var service=extra["service"];
             var services=service["rows"].OfType<JObject>().ToList();
             var serviceIds=new HashSet<string>(services.Select(x=>(string)x["id"]));
-            string State(int s)=>(string)setup.Tables.Find("states",states[s])?["name"]??states[s];
+            var localNames=ReportStateNames(states);
+            string State(int s)=>localNames[states[s]];
             string Category(string key)=>key switch {
                 "staple"=>"Staple goods","raw"=>"Raw materials","energy"=>"Energy",
                 "industrial"=>"Industrial goods","consumer"=>"Consumer goods","luxury"=>"Luxury goods",
@@ -254,8 +255,6 @@ namespace Ledger.Player
             tools.Add(search);
             var selectors=BarBox(filter,422,34);
             var names=Enumerable.Range(0,states.Count).Select(State).ToList();
-            var repeats=names.GroupBy(x=>x).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
-            for(int i=0;i<states.Count;i++)if(repeats.Contains(names[i]))names[i]+=" ("+states[i]+")";
             names.Insert(0,"National market");
             var locations=new DropdownField(names,place+1){name="market-location"};
             locations.style.width=213;selectors.Add(locations);

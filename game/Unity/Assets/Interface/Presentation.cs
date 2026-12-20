@@ -104,6 +104,40 @@ namespace Ledger.Player
             return textures[key]=cloth;
         }
 
+        // Resolve names once per report. Earth stores longitude and degrees south.
+        Dictionary<string,string> ReportStateNames(IEnumerable<string> states)
+        {
+            var names=new Dictionary<string,string>();
+            var first=new Dictionary<string,string>();
+            foreach(string id in states)
+            {
+                var state=setup.Tables.Find("states",id);
+                string label=(string)state?["name"]??id;
+                names[id]=label;
+                if(first.TryAdd(label,id))continue;
+                string prior=first[label];
+                var other=setup.Tables.Find("states",prior);
+                double dx=((double?)state?["x"]??0)-((double?)other?["x"]??0);
+                double dy=((double?)state?["y"]??0)-((double?)other?["y"]??0);
+                if(Math.Abs(dx)>Math.Abs(dy))
+                {
+                    names[id]=label+(dx>0?" (E)":" (W)");
+                    names[prior]=label+(dx>0?" (W)":" (E)");
+                }
+                else if(dy!=0)
+                {
+                    names[id]=label+(dy>0?" (S)":" (N)");
+                    names[prior]=label+(dy>0?" (N)":" (S)");
+                }
+                else
+                {
+                    names[id]=label+" · "+id;
+                    names[prior]=label+" · "+prior;
+                }
+            }
+            return names;
+        }
+
         Image NationBanner(VisualElement parent,string id,int width,int height)
         {
             var flag=Art(parent,"fl-"+id,width,height);

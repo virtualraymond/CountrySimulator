@@ -21,7 +21,11 @@ namespace Ledger.Player
             var allegiance=model["allegiance"];
             var current=data["current"];
             var head=data["groups"].ElementAtOrDefault((int?)model["head"]??0);
-            string portraitKey=(int?)model["ruler"]?["serial"]>1?"pt-"+head?["id"]:"ru-"+nation;
+            // Earth openings have no country-specific ruler paintings. Use the
+            // same representative group portrait as subsequent officeholders.
+            string openingPortrait="ru-"+nation;
+            bool namedPortrait=!((int?)model["ruler"]?["serial"]>1)&&paintings?[openingPortrait]!=null;
+            string portraitKey=namedPortrait?openingPortrait:"pt-"+head?["id"];
             bool hasPortrait=paintings?[portraitKey]!=null;
             if(!hasPortrait)portraitKey="ig-"+head?["id"];
             int gov=(int?)model["governance"]??0;
@@ -148,6 +152,7 @@ namespace Ledger.Player
                     scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
                 portrait.Add(face);
                 face.style.position=Position.Absolute;
+                if(hasPortrait&&!namedPortrait)portrait.tooltip="Representative portrait · "+head?["name"];
                 face.style.left=Length.Percent(hasPortrait?-12:3);
                 face.style.bottom=Length.Percent(hasPortrait?0:21);
                 face.style.width=Length.Percent(hasPortrait?96:34);
@@ -789,6 +794,11 @@ namespace Ledger.Player
                     summary.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
                     summary.style.unityBackgroundImageTintColor=new Color(.44f,.44f,.44f);
                     var portrait=Art(summary,portraitKey,110,110);
+                    if(hasPortrait&&!namedPortrait){
+                        portrait.tooltip="Representative portrait · "+head?["name"];
+                        portrait.pickingMode=PickingMode.Position;
+                        portrait.scaleMode=ScaleMode.ScaleAndCrop;
+                    }
                     portrait.style.marginLeft=10;portrait.style.overflow=Overflow.Hidden;Edge(portrait,Brass,2,60);
                     var identity=new VisualElement();summary.Add(identity);identity.style.flexGrow=1;
                     string countryName=(string)country["name"];

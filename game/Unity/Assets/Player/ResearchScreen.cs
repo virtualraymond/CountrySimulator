@@ -206,7 +206,7 @@ namespace Ledger.Player
             var options=Box(innovation);
             options.style.width=216;
             var lanes=Box(panel,true);
-            lanes.style.height=49;
+            lanes.style.height=42;
             var legend=Box(panel,true);
             legend.style.height=22;
             foreach(var pair in new[]{("Known",Gold),("Studying",(Color)new Color32(92,181,218,255)),
@@ -492,10 +492,9 @@ namespace Ledger.Player
                 description.style.flexGrow=1;
                 description.style.flexBasis=0;
                 description.style.paddingRight=12;
-                Type(description,"CURRENT RESEARCH",12,Gold,true);
+                Type(description,studying==null?"No current research":"Current research",13,Gold,true);
                 if(studying==null){
-                    var none=Type(description,readOnly?"Research is not running on this map yet.":"Studying nothing: pick an available tech and queue it",15,Dim);
-                    none.style.unityFontStyleAndWeight=FontStyle.Italic;
+                    Type(description,readOnly?"Explore technologies and prerequisites":"Select new research",18,Cream,true);
                 }else{
                     var chosen=techs[studying];
                     double done=(double)chosen["progress"],cost=(double)chosen["cost"];
@@ -547,20 +546,25 @@ namespace Ledger.Player
                     });
                     button.name="branch-"+tab.Item1;
                     var bs=button.style;
-                    bs.flexGrow=1;bs.flexBasis=0;bs.height=44;
+                    bs.flexGrow=1;bs.flexBasis=0;bs.height=37;
                     bs.flexDirection=FlexDirection.Row;
                     bs.alignItems=Align.Center;
-                    if(tab.Item1==lane){
-                        bs.backgroundImage=CampaignScreen.Lacquer(true);
-                        CampaignScreen.Edge(button,Gold,1,4);
-                    }
-                    Medal(button,tables,null,tab.Item1,33);
-                    var caption=Box(button);
-                    caption.style.flexGrow=1;caption.style.flexBasis=0;
-                    Type(caption,tab.Item2,16,Cream,true);
-                    Type(caption,$"{knownCount} / {branch["nodes"].Count()} known",12,Dim);
-                    Track(caption,knownCount/(double)branch["nodes"].Count(),tab.Item1=="P"?new Color32(218,157,92,255):
-                        tab.Item1=="T"?new Color32(186,146,218,255):new Color32(118,197,230,255));
+                    bool currentBranch=tab.Item1==lane;
+                    CampaignScreen.ReportTab(button,currentBranch);
+                    Medal(button,tables,null,tab.Item1,28);
+                    var title=Type(button,tab.Item2,15,currentBranch?Cream:Dim,currentBranch);
+                    title.style.flexGrow=1;
+                    title.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    int total=branch["nodes"].Count();
+                    Type(button,$"{knownCount} / {total} known",12,Dim);
+                    var track=Box(button);
+                    track.pickingMode=PickingMode.Ignore;
+                    track.style.position=Position.Absolute;
+                    track.style.bottom=track.style.left=0;
+                    track.style.height=2;
+                    track.style.width=Length.Percent(100f*knownCount/Math.Max(1,total));
+                    track.style.backgroundColor=tab.Item1=="P"?new Color32(218,157,92,255):
+                        tab.Item1=="T"?new Color32(186,146,218,255):new Color32(118,197,230,255);
                 }
                 float pitchX=wide?1.55f:1.22f;
                 list.style.width=wide?Length.Percent(100):new Length(Mathf.Ceil(graphWidth*pitchX)+21);
