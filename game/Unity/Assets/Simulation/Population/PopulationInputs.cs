@@ -23,7 +23,22 @@ namespace Ledger.Simulation
             return value == null ? null : (double?)value ?? 0;
         }
 
-        public static JObject Run(JObject packet, GameTables tables)
+        internal sealed class Result
+        {
+            internal double[] Wage,U,Openings,Fed,RealSpend,RealIncome,Ls,Levels,SpendWeek,
+                Hands,PlotIncome,Yeoman,Rents,Cpi,Room;
+            internal List<(int group,double value)> Literacy;
+            internal double Income,HandWage;
+        }
+
+        internal static Result Calculate(GameTables tables,bool first,bool labour,bool ownIncome,double weeks,
+            JObject pins,bool livePopulation,
+            double[] pw,double[] multiplier,double[] n,double[] city,double[] slum,
+            double[] fedSum,double[] cp,double[] budget,double[] heads,double[] income,
+            double[] pay,double[] employed,double[] spend,double[] level,double[] vacant,
+            double[] openProd,double[] hired,double[] tier,double[] rent,double[] par,
+            double[] onPlot,double[] plot,double[] coOwned,double[] crew,double[] ages,
+            double[] workers)
         {
             string[] professions = tables.Rows("professions").Select(row => (string)row["id"]).ToArray();
             if (professions.Length == 0) professions = new[] { "people" };
@@ -31,30 +46,10 @@ namespace Ledger.Simulation
             int pr = Array.IndexOf(professions, "proprietors"), ge = Array.IndexOf(professions, "gentry");
             int states = tables["states"].Count, count = professions.Length, groups = states * count;
             int generic = Math.Max(0, ha);
-            bool test = !tables.Has("methods"), first = (bool)packet["first"];
-            bool labour = (bool)packet["hasLabour"], ownIncome = (bool)packet["ownIncome"];
-            double weeks = (double?)packet["weeks"] ?? 0;
+            bool test = !tables.Has("methods");
             if (!(weeks > 0)) weeks = 1;
-            var pins = packet["pin"] as JObject;
-            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
-            double[] Read()
-            {
-                int size = input.ReadInt32();
-                if (size < 0) return null;
-                var values = new double[size];
-                var bytes = input.ReadBytes(size * 8);
-                Buffer.BlockCopy(bytes, 0, values, 0, size * 8);
-                return values;
-            }
-            var pw = Read(); var multiplier = Read(); var n = Read(); var city = Read();
-            var slum = Read(); var fedSum = Read(); var cp = Read(); var budget = Read();
-            var heads = Read(); var income = Read(); var pay = Read(); var employed = Read();
-            var spend = Read(); var level = Read(); var vacant = Read(); var openProd = Read();
-            var hired = Read(); var tier = Read(); var rent = Read(); var par = Read();
-            var onPlot = Read(); var plot = Read(); var coOwned = Read(); var crew = Read();
-            var ages = Read(); var workers = Read();
-            if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Extra population inputs");
-            bool current = (bool)packet["population"] && n.Length == heads.Length * 3;
+            if(pins?.Count==0)pins=null;
+            bool current = livePopulation && n.Length == heads.Length * 3;
             double Heads(int g) => n[g * 3] + n[g * 3 + 1] + n[g * 3 + 2];
 
             var wage = new double[groups]; var u = new double[groups];
@@ -86,7 +81,7 @@ namespace Ledger.Simulation
                 {
                     int g = start + p;
                     double size = Heads(g), work = n[g * 3 + 1];
-                    double? Override(string name) => Pin(pins, name, id, professions[p]);
+                    double? Override(string name) => pins==null ? null : Pin(pins, name, id, professions[p]);
                     bool owner = p == pr || p == ge;
                     double monthly = owner ? (heads[g] > 0 ? Value(income, g, double.NaN) / heads[g] : 0) * Month :
                         (!labour && test ? pay[start + generic] * multiplier[p] : pay[g]) * Month;
@@ -134,17 +129,54 @@ namespace Ledger.Simulation
                 }
             }
 
+            return new Result {
+                Wage=wage,U=u,Openings=openings,Fed=fed,RealSpend=realSpend,
+                RealIncome=realIncome,Ls=ls,Levels=levels,SpendWeek=spendWeek,Hands=hands,
+                PlotIncome=plotIncome,Yeoman=yeoman,Rents=rents,Cpi=cpi,Room=room,
+                Literacy=literacy,Income=population>0?earnings/population:0,HandWage=laborers>0?handPay/laborers:0
+            };
+        }
+
+        public static JObject Run(JObject packet, GameTables tables)
+        {
+            using var input = new BinaryReader(new MemoryStream((byte[])packet["data"], false));
+            double[] Read()
+            {
+                int size = input.ReadInt32();
+                if (size < 0) return null;
+                var values = new double[size];
+                var bytes = input.ReadBytes(size * 8);
+                Buffer.BlockCopy(bytes, 0, values, 0, size * 8);
+                return values;
+            }
+            var pw = Read(); var multiplier = Read(); var n = Read(); var city = Read();
+            var slum = Read(); var fedSum = Read(); var cp = Read(); var budget = Read();
+            var heads = Read(); var income = Read(); var pay = Read(); var employed = Read();
+            var spend = Read(); var level = Read(); var vacant = Read(); var openProd = Read();
+            var hired = Read(); var tier = Read(); var rent = Read(); var par = Read();
+            var onPlot = Read(); var plot = Read(); var coOwned = Read(); var crew = Read();
+            var ages = Read(); var workers = Read();
+            if (input.BaseStream.Position != input.BaseStream.Length) throw new InvalidDataException("Extra population inputs");
+            bool first=(bool)packet["first"];
+            var result=Calculate(tables,first,(bool)packet["hasLabour"],(bool)packet["ownIncome"],
+                (double?)packet["weeks"]??0,packet["pin"] as JObject,(bool)packet["population"],
+                pw,multiplier,n,city,slum,fedSum,cp,budget,
+                heads,income,pay,employed,spend,level,vacant,openProd,
+                hired,tier,rent,par,onPlot,plot,coOwned,crew,
+                ages,workers);
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream);
-            foreach (var field in new[] { wage, u, openings, fed, realSpend, realIncome, ls, levels, spendWeek,
-                hands, plotIncome, yeoman, rents, cpi, room })
+            foreach (var field in new[] {
+                result.Wage,result.U,result.Openings,result.Fed,result.RealSpend,
+                result.RealIncome,result.Ls,result.Levels,result.SpendWeek,result.Hands,
+                result.PlotIncome,result.Yeoman,result.Rents,result.Cpi,result.Room })
                 foreach (double value in field) writer.Write(value);
-            foreach (var item in literacy) { writer.Write(item.group); writer.Write(item.value); }
+            foreach (var item in result.Literacy) { writer.Write(item.group); writer.Write(item.value); }
             writer.Write(-1);
             if (first)
             {
-                writer.Write(population > 0 ? earnings / population : 0);
-                writer.Write(laborers > 0 ? handPay / laborers : 0);
+                writer.Write(result.Income);
+                writer.Write(result.HandWage);
             }
             return new JObject { ["data"] = stream.ToArray() };
         }

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -39,52 +38,36 @@ namespace Ledger.Simulation
             bool first = !IsOn(p["ref"]["set"]);
             bool Own(JToken a) => a is JObject && w.Column(a) is double[] x && x.Length==G;
             bool labour = Own(l?["wage"]), plots = labour && ids.Contains("cottagers") && h["onPlot"] != null;
-            using var stream = new MemoryStream();
-            using var b = new BinaryWriter(stream);
-            void Push(double[] values)
-            {
-                b.Write(values?.Length ?? -1);
-                if (values != null) foreach (double v in values) b.Write(v);
-            }
-            Push(pw);
-            Push(w.Data["populationMeta"]["wageMult"].ToObject<double[]>());
-            foreach (var key in new[]{"n","city","slum","fedSum"}) Push(Values(p[key]));
-            foreach (var key in new[]{"cpi","budget","heads","incomeLast"}) Push(Values(h[key]));
-            Push(Values(l?["wage"]));
-            foreach (var key in new[]{"employed","realSpend","level"}) Push(Own(h[key]) ? Values(h[key]) : null);
-            Push(labour ? Values(l["vacant"]) : null);
-            foreach (var key in new[]{"openProd","hired"}) Push(labour && l["vacant"]==null ? Values(l[key]) : null);
-            Push(labour ? Values(l["yeomanShare"]) : null);
-            Push(Lodging("price"));
-            var par = Values(world["nations"]["par"]);
-            Push(first ? nation.Select(n => n>=0 && par!=null ? par[n] : 1).ToArray() : null);
-            Push(plots ? Values(h["onPlot"]) : null);
-            foreach (var key in new[]{"plotP0","coOwnS","crewPeas"}) Push(plots ? Values(l[key]) : null);
-            Push(plots && Values(p["n"]).Length!=G*3 ? Values(h["startAges"]) : null);
+            var par=Values(world["nations"]["par"]);
             var lp=w.Data["labourParams"];
             int co=Scalar.Integer(lp["co"]);
-            Push(plots ? new[]{Scalar.Real(lp["PW"][co]),Scalar.Real(lp["PART"][co]),Scalar.Real(lp["HPS"])} : null);
-            var packet = new JObject { ["first"]=first, ["weeks"]=p["weeksAcc"], ["hasLabour"]=labour, ["ownIncome"]=Own(h["incomeLast"]),
-                ["pin"]=p["pin"], ["population"]=true, ["data"]=stream.ToArray() };
-            using var r = Read(PopulationInputs.Run(packet,t));
-            var inputs = new JObject { ["lit"]=p["lit"], ["first"]=first };
-            void Column(string key,int count)
-            {
-                var a = new double[count];
-                for (int i=0;i<count;i++) a[i]=r.ReadDouble();
-                inputs[key]=w.AddColumn(a);
-            }
-            foreach (var key in new[]{"wage","u","openings","fed","realSpend","realIncome","ls","level","spendWeek"}) Column(key,G);
-            foreach (var key in new[]{"wfh","plotIncome","yeomanShare","rent","cpi","plotRoom"}) Column(key,S);
+            double[] Optional(string key)=>Own(h[key])?Values(h[key]):null;
+            var result=PopulationInputs.Calculate(t,first,labour,Own(h["incomeLast"]),Scalar.OptionalReal(p["weeksAcc"])??0,
+                p["pin"] as JObject,true,pw,w.Data["populationMeta"]["wageMult"].ToObject<double[]>(),
+                Values(p["n"]),Values(p["city"]),Values(p["slum"]),Values(p["fedSum"]),
+                Values(h["cpi"]),Values(h["budget"]),Values(h["heads"]),Values(h["incomeLast"]),
+                Values(l?["wage"]),Optional("employed"),Optional("realSpend"),Optional("level"),
+                labour?Values(l["vacant"]):null,labour && l["vacant"]==null?Values(l["openProd"]):null,
+                labour && l["vacant"]==null?Values(l["hired"]):null,labour?Values(l["yeomanShare"]):null,
+                Lodging("price"),first?nation.Select(n=>n>=0 && par!=null?par[n]:1).ToArray():null,
+                plots?Values(h["onPlot"]):null,plots?Values(l["plotP0"]):null,plots?Values(l["coOwnS"]):null,
+                plots?Values(l["crewPeas"]):null,plots && Values(p["n"]).Length!=G*3?Values(h["startAges"]):null,
+                plots?new[]{Scalar.Real(lp["PW"][co]),Scalar.Real(lp["PART"][co]),Scalar.Real(lp["HPS"])}:null);
+            var inputs=new JObject { ["lit"]=p["lit"], ["first"]=first };
+            void Column(string key,double[] values)=>inputs[key]=w.AddColumn(values);
+            Column("wage",result.Wage); Column("u",result.U); Column("openings",result.Openings);
+            Column("fed",result.Fed); Column("realSpend",result.RealSpend); Column("realIncome",result.RealIncome);
+            Column("ls",result.Ls); Column("level",result.Levels); Column("spendWeek",result.SpendWeek);
+            Column("wfh",result.Hands); Column("plotIncome",result.PlotIncome); Column("yeomanShare",result.Yeoman);
+            Column("rent",result.Rents); Column("cpi",result.Cpi); Column("plotRoom",result.Room);
             var lit=Values(p["lit"]);
-            for (int g=r.ReadInt32();g>=0;g=r.ReadInt32()) lit[g]=r.ReadDouble();
-            if (first)
+            foreach(var item in result.Literacy)lit[item.group]=item.value;
+            if(first)
             {
-                NativeWorld.Put(p["ref"],"income",r.ReadDouble());
-                NativeWorld.Put(p["ref"],"handWage",r.ReadDouble());
+                NativeWorld.Put(p["ref"],"income",result.Income);
+                NativeWorld.Put(p["ref"],"handWage",result.HandWage);
                 p["ref"]["set"]=1;
             }
-            Check(r);
             return inputs;
         }
 
@@ -93,16 +76,13 @@ namespace Ledger.Simulation
             var progress=world["progress"];
             var rate=Values(progress?["svc"]?["schoolRate"]);
             bool educate=yearEnd && !IsOn(p["litFrozen"]) && rate?.Length==S;
-            using var stream=new MemoryStream();
-            using var b=new BinaryWriter(stream);
-            foreach (var col in new[]{p["n"],inputs["realSpend"],p["E"],p["lit"],world["flows"]["pop"],p["year"],city["Pr"],city["Ps"]})
-                foreach (double v in Values(col)) b.Write(v);
+            double[] access=null,growth=null;
             if (educate)
             {
                 var law=Values(world["nations"]["education"] ?? progress["eduLaw"]);
                 var wealth=Values(h["wl"]);
                 var size=Values(world["schools"]?["size"]);
-                var growth=new double[S];
+                access=new double[G]; growth=new double[S];
                 for (int s=0;s<S;s++)
                 {
                     int n=nation[s];
@@ -113,17 +93,19 @@ namespace Ledger.Simulation
                         size=law.Select((a,i)=>a>0 ? Math.Max(1,Math.Min(5,Scalar.OptionalReal(t.Find("startNations",Scalar.Text(t["nations"][i]["id"]))?["schools"])??1)) : 0).ToArray();
                         world["schools"]=new JObject { ["size"]=new JArray(size),["level"]=new JArray(size) };
                     }
-                    for (int j=0;j<P;j++) b.Write(step==2 ? Math.Min(1,.005*(wealth?[s*P+j]??0)*size[n]) : rate[s]);
+                    for (int j=0;j<P;j++) access[s*P+j]=step==2 ? Math.Min(1,.005*(wealth?[s*P+j]??0)*size[n]) : rate[s];
                 }
-                foreach (double x in growth) b.Write(x);
             }
-            using var r=Read(PopulationTotals.Run(new JObject { ["states"]=S,["professions"]=P,["factor"]=factor,
-                ["educate"]=educate,["data"]=stream.ToArray() }));
-            foreach (var col in new[]{p["E"],p["lsExpect"],p["lit"],h["heads"],h["adults"]}) Copy(r,col);
+            // Publish month and year after staff have been fitted, as in the packet adapter.
+            var month=new double[S*9];
+            var year=(double[])Values(p["year"]).Clone();
+            PopulationTotals.Calculate(S,P,factor,Values(p["n"]),Values(inputs["realSpend"]),
+                w.Column<double>(p["E"]),w.Column<double>(p["lit"]),Values(world["flows"]["pop"]),
+                year,Values(city["Pr"]),Values(city["Ps"]),access,growth,w.Column<double>(h["heads"]),
+                w.Column<double>(h["adults"]),w.Column<double>(p["lsExpect"]),month);
             NativeAllocation.FitStaff(w,reasons,scratch);
-            Copy(r,p["month"]);
-            Copy(r,p["year"]);
-            Check(r);
+            month.CopyTo(w.Column<double>(p["month"]),0);
+            year.CopyTo(w.Column<double>(p["year"]),0);
             foreach (var key in new[]{"fedSum","lodgAcc","trafficAcc","portAcc"})
             {
                 var target=w.Column(p[key]);

@@ -1,5 +1,5 @@
 using System;
-using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 
@@ -23,17 +23,24 @@ namespace Ledger.Simulation
             };
         }
 
-        void Exposure(BinaryWriter b)
+        void Exposure(Vital.State[] states,Vital.Group[] groups)
         {
             if (!t.Has("methodsteps")) return;
-            var methods=new ProductionMethods(t);
+            var extras=new Dictionary<string,double>();
             var recipes=new Recipes(t);
             foreach (JObject bd in world["buildings"])
             {
                 if (IsOn(bd["closed"]) || IsOn(bd["plot"]) || bd["emp"] is not JArray emp) continue;
-                var selected=methods.Parts(Scalar.Text(bd["method"]));
-                if (selected==null) continue;
-                double extra=selected.Properties().Skip(2).Sum(field=>Scalar.OptionalReal(t.Find("methodsteps",Scalar.Text(field.Value))?["mortality"])??0);
+                string method=Scalar.Text(bd["method"]);
+                if(method==null)continue;
+                if(!extras.TryGetValue(method,out double extra))
+                {
+                    var selected=NativeMethodGates.ReadParts(t,method);
+                    if(selected==null)continue;
+                    extra=selected.Properties().Skip(2).Sum(field=>Scalar.OptionalReal(t.Find("methodsteps",Scalar.Text(field.Value))?["mortality"])??0);
+                    extras.Add(method,extra);
+                }
+                int state=Scalar.Integer(bd["state"]);
                 var staff=recipes.ForBuilding(bd).Staff;
                 for (int i=0;i<staff.Length && i<Employment.Count(emp);i++)
                 {
@@ -41,17 +48,16 @@ namespace Ledger.Simulation
                     if (q<0 || !(Employment.At(emp,i)>0)) continue;
                     double risk=Risk(Scalar.Text(bd["type"]),ids[q]);
                     if (extra==0 && risk==0) continue;
-                    b.Write(Scalar.Integer(bd["state"])*P+q);
-                    b.Write(extra); b.Write(risk); b.Write(Employment.At(emp,i));
+                    double factor=extra+states[state].Conditions*risk;
+                    if(factor>0)groups[state*P+q].Risk+=factor*Employment.At(emp,i);
                 }
             }
         }
 
         void VitalRates(JObject city,double mf)
         {
-            using var stream=new MemoryStream();
-            using var b=new BinaryWriter(stream);
-            b.Write(mf);
+            var states=new Vital.State[S];
+            var groups=new Vital.Group[G];
             var pins=p["pin"] as JObject;
             var ages=Values(p["n"]);
             var flows=Values(world["flows"]["pop"]);
@@ -67,60 +73,58 @@ namespace Ledger.Simulation
                 var a=w.Column(col);
                 return index<a.Length ? NativeWorld.NumberAt(a, index) : fallback;
             }
-            for (int s=0;s<S;s++)
+            var land=Values(p["freeLand"]);var shares=Values(city["cityShare"]);var servants=Values(city["svCity"]);
+            var lit=Values(p["lit"]);var slum=Values(p["slum"]);
+            for(int s=0;s<S;s++)
             {
                 int n=nation[s];
-                b.Write(Values(p["freeLand"])[s]);
-                b.Write(PopulationInputs.Pin(pins,"cityShare",Id(s))??Values(city["cityShare"])[s]);
-                b.Write(Values(city["svCity"])[s]);
-                b.Write(At(nat["housing"],n)==1?1.0:0);
-                b.Write(At(nat["policing"],n)==3?.004*Math.Max(1,At(world["security"]?["police"]?["size"],n)):0);
-                b.Write(At(pol?["unrest"],s));
-                b.Write(NativeBlocs.Fx(w,n,"mortality"));
-                double step=Math.Min(3,Math.Max(0,At(nat["poorRelief"],n))), size=At(world["socsec"]?["size"],n,2);
-                b.Write(At(health?["food"],n)+(step==0 || size<=0 ? 0 : Math.Max(1,Math.Min(5,size))*(step==3?.03:.02)));
-                b.Write(At(health?["mort"],n));
-                b.Write(At(health?["mortW"],n));
-                double level=At(pol?["law"],21*n+4)>0 ? Math.Max(1,Math.Min(5,At(world["workplace"]?["size"],n))) : 0;
-                b.Write(Math.Max(0,1-.2*level));
-                b.Write(flows[s*8]); b.Write(flows[s*8+1]);
-                for (int q=0;q<P;q++)
+                double step=Math.Min(3,Math.Max(0,At(nat["poorRelief"],n))),size=At(world["socsec"]?["size"],n,2);
+                double level=At(pol?["law"],21*n+4)>0?Math.Max(1,Math.Min(5,At(world["workplace"]?["size"],n))):0;
+                double police=At(nat["policing"],n)==3?.004*Math.Max(1,At(world["security"]?["police"]?["size"],n)):0;
+                string id=Id(s);
+                states[s]=new Vital.State {
+                    Land=land[s], City=PopulationInputs.Pin(pins,"cityShare",id)??shares[s], Servants=servants[s],
+                    Slums=At(nat["housing"],n)==1?.1:.2,Police=police*At(pol?["unrest"],s),
+                    Principle=NativeBlocs.Fx(w,n,"mortality"),
+                    Food=At(health?["food"],n)+(step==0 || size<=0?0:Math.Max(1,Math.Min(5,size))*(step==3?.03:.02)),
+                    Health=At(health?["mort"],n),Wealth=At(health?["mortW"],n),Conditions=Math.Max(0,1-.2*level),
+                    Born=flows[s*8],Died=flows[s*8+1]
+                };
+                for(int q=0;q<P;q++)
                 {
                     int g=s*P+q;
-                    for (int i=0;i<3;i++) b.Write(ages[3*g+i]);
-                    b.Write(Values(p["lit"])[g]); b.Write(Values(p["slum"])[g]);
-                    b.Write(PopulationInputs.Pin(pins,"fed",Id(s),ids[q])??food?[g]??1);
-                    b.Write(PopulationInputs.Pin(pins,"sol",Id(s),ids[q])??(wl?[g]>0 ? Math.Max(0,Math.Min(99,wl[g]+At(health?["solAdd"],g))) : 5));
+                    groups[g]=new Vital.Group {
+                        Lit=lit[g],Slum=slum[g],Food=PopulationInputs.Pin(pins,"fed",id,ids[q])??food?[g]??1,
+                        Sol=PopulationInputs.Pin(pins,"sol",id,ids[q])??(wl?[g]>0?Math.Max(0,Math.Min(99,wl[g]+At(health?["solAdd"],g))):5)
+                    };
                 }
             }
-            Exposure(b);
+            Exposure(states,groups);
             int hands=Array.IndexOf(ids,"hands");
-            using var r=Read(Vital.Run(new JObject {
-                ["states"]=S,["pw"]=new JArray(pw),["city"]=new JArray(Enumerable.Range(0,P).Select(CityType)),
-                ["births"]=new JArray(w.Data["populationMeta"]["prof"].Select(row=>Scalar.Real(row["births"]))),["to"]=new JArray(w.Data["populationMeta"]["prof"].Select((row,j)=>Scalar.Text(row["birthsTo"])=="hands" && hands>=0 ? hands : j)),
-                ["data"]=stream.ToArray()
-            }));
-            var survivors=new double[P];
+            var next=(double[])ages.Clone();
+            var prof=w.Data["populationMeta"]["prof"];
+            Vital.Calculate(states,groups,next,mf/12,pw,Enumerable.Range(0,P).Select(CityType).ToArray(),
+                prof.Select(row=>Scalar.Real(row["births"])).ToArray(),
+                prof.Select((row,j)=>Scalar.Text(row["birthsTo"])=="hands" && hands>=0?hands:j).ToArray());
+            var rates=Values(p["dRate"]);
             for (int s=0;s<S;s++)
             {
                 for (int q=0;q<P;q++)
                 {
                     int g=s*P+q, a=g*3;
                     double before=ages[a]+ages[a+1]+ages[a+2];
-                    Values(p["dRate"])[g]=r.ReadDouble();
-                    survivors[q]=r.ReadDouble();
-                    if (before>0) NativeMigration.ResizeMood(w,g,before,survivors[q]);
+                    rates[g]=groups[g].DeathRate;
+                    if (before>0) NativeMigration.ResizeMood(w,g,before,groups[g].Survivors);
                 }
-                flows[8*s]=r.ReadDouble(); flows[8*s+1]=r.ReadDouble();
+                flows[8*s]=states[s].Born; flows[8*s+1]=states[s].Died;
                 for (int q=0;q<P;q++)
                 {
                     int g=s*P+q;
-                    double born=r.ReadDouble();
-                    NativeMigration.ResizeMood(w,g,survivors[q],survivors[q]+born,born);
-                    for (int i=0;i<3;i++) ages[g*3+i]=r.ReadDouble();
+                    double born=groups[g].Born;
+                    NativeMigration.ResizeMood(w,g,groups[g].Survivors,groups[g].Survivors+born,born);
+                    for (int i=0;i<3;i++) ages[g*3+i]=next[g*3+i];
                 }
             }
-            Check(r);
         }
     }
 }

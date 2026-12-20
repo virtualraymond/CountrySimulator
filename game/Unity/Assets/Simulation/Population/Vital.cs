@@ -33,15 +33,15 @@ namespace Ledger.Simulation
             return food < .2 ? (1 - .9 * severity, 1 + severity) : (1 - .7 * severity, 1 + .6 * severity);
         }
 
-        struct State
+        internal struct State
         {
             public double Land, City, Servants, Slums, Police, Principle, Food, Health, Wealth, Conditions;
             public double Born, Died;
         }
 
-        struct Group
+        internal struct Group
         {
-            public double Lit, Slum, Food, Sol, Risk;
+            public double Lit, Slum, Food, Sol, Risk, DeathRate, Survivors, Born;
         }
 
         public static JObject Run(JObject packet)
@@ -80,6 +80,29 @@ namespace Ledger.Simulation
             }
             using var stream = new MemoryStream(ns * (6 * np + 2) * 8);
             using var writer = new BinaryWriter(stream);
+            Calculate(states,groups,ages,k,pw,city,birthFactor,destination);
+            for(int s=0;s<ns;s++)
+            {
+                for(int g=s*np;g<(s+1)*np;g++)
+                {
+                    writer.Write(groups[g].DeathRate);
+                    writer.Write(groups[g].Survivors);
+                }
+                writer.Write(states[s].Born);
+                writer.Write(states[s].Died);
+                for(int g=s*np;g<(s+1)*np;g++)
+                {
+                    writer.Write(groups[g].Born);
+                    for(int j=0;j<3;j++)writer.Write(ages[g*3+j]);
+                }
+            }
+            return new JObject { ["data"] = stream.ToArray() };
+        }
+
+        internal static void Calculate(State[] states,Group[] groups,double[] ages,double k,double[] pw,
+            int[] city,double[] birthFactor,int[] destination)
+        {
+            int np=pw.Length,ns=states.Length;
             var born = new double[np];
             var removed = new double[3];
             for (int s = 0; s < ns; s++)
@@ -94,7 +117,7 @@ namespace Ledger.Simulation
                     int g = s * np + p, o = g * 3;
                     var b = groups[g];
                     double size = ages[o] + ages[o + 1] + ages[o + 2];
-                    if (!(size > 0)) { writer.Write(0.0); writer.Write(size); continue; }
+                    if (!(size > 0)) { groups[g].DeathRate=0; groups[g].Survivors=size; continue; }
                     var hunger = Hunger(b.Food + a.Food);
                     double birth = BirthRate(b.Sol) * 12000 * hunger.births * (1 - .25 * b.Lit) *
                         (1 - .15 * a.City) * frontier * birthFactor[p];
@@ -119,25 +142,23 @@ namespace Ledger.Simulation
                     }
                     else if (births - deaths > high) births = deaths + high;
                     for (int i = 0; i < 3; i++) ages[o + i] = Math.Max(0, ages[o + i] - removed[i]);
-                    writer.Write(rate);
-                    writer.Write(ages[o] + ages[o + 1] + ages[o + 2]);
+                    groups[g].DeathRate=rate;
+                    groups[g].Survivors=ages[o]+ages[o+1]+ages[o+2];
                     born[destination[p]] += births;
                     a.Born += births;
                     a.Died += deaths;
                 }
-                writer.Write(a.Born);
-                writer.Write(a.Died);
+                states[s]=a;
                 for (int p = 0; p < np; p++)
                 {
                     int o = (s * np + p) * 3;
                     double up1 = .049 * ages[o] * k, up2 = .013 * ages[o + 1] * k;
-                    writer.Write(born[p]);
-                    writer.Write(ages[o] + (born[p] - up1));
-                    writer.Write(ages[o + 1] + (up1 - up2));
-                    writer.Write(ages[o + 2] + up2);
+                    groups[s*np+p].Born=born[p];
+                    ages[o]+=born[p]-up1;
+                    ages[o+1]+=up1-up2;
+                    ages[o+2]+=up2;
                 }
             }
-            return new JObject { ["data"] = stream.ToArray() };
         }
     }
 }
