@@ -10,6 +10,7 @@ namespace Ledger.Simulation
         {
             internal int[] Owners,Previous;
             internal Array Famine;
+            internal JArray History;
             readonly byte[] data;
             readonly System.Collections.Generic.List<double[]> inputs;
             readonly Action<double[],double[]> accounts;
@@ -84,10 +85,39 @@ namespace Ledger.Simulation
 
         static bool Counts(JToken entry) => (string)entry["kind"] == "partial" || (string)entry["kind"] == "full";
 
-        static JArray Defaults(JObject packet)
+        // NativeCurrency appends immutable records. A loaded or replaced list starts a new prefix.
+        sealed class Prefix
+        {
+            int length,week;
+            JToken last;
+            bool ordered=true;
+            internal bool Ordered(JArray list)
+            {
+                if(length>list.Count || (length>0 && !ReferenceEquals(last,list[length-1])))
+                {
+                    length=0;
+                    ordered=true;
+                }
+                while(length<list.Count)
+                {
+                    last=list[length];
+                    int next=(int)last["week"];
+                    if(length>0 && next<week)ordered=false;
+                    week=next;
+                    length++;
+                }
+                return ordered;
+            }
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JArray,Prefix> Prefixes=
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JArray,Prefix>();
+
+        static JArray Defaults(JObject packet,JArray history)
         {
             var entries = new JArray();
-            if (!(packet["defaults"] is JArray list)) return entries;
+            var list=history ?? packet["defaults"] as JArray;
+            if(list==null)return entries;
+            bool ordered=history!=null && Prefixes.GetValue(list,_=>new Prefix()).Ordered(list);
             for (int i = (int)packet["seen"]; i < list.Count; i++)
             {
                 int n = (int)list[i]["nation"], week = (int)list[i]["week"];
@@ -95,9 +125,12 @@ namespace Ledger.Simulation
                 if (Counts(list[i]))
                 {
                     int count = 0;
-                    for (int j = 0; j <= i; j++)
+                    for(int j=i;j>=0;j--)
+                    {
+                        if(ordered && (int)list[j]["week"]<=week-520)break;
                         if ((int)list[j]["nation"] == n && Counts(list[j]) &&
                             (int)list[j]["week"] > week - 520 && (int)list[j]["week"] <= week) count++;
+                    }
                     entry["count"] = count;
                     entry["until"] = (count == 1 ? week : (int)packet["week"]) + 520;
                     entry["end"] = n == (int)packet["player"] && (int)packet["difficulty"] >= 1;
@@ -177,7 +210,7 @@ namespace Ledger.Simulation
             }
             return new JObject { ["data"] = c.Pack(feed[0], feed[1], feed[2], feed[3], feed[4], feed[5], feed[6],
                 feed[7], feed[8], feed[9], ring, average), ["weeks"] = weeks, ["danger"] = new JArray(danger),
-                ["defaults"] = Defaults(packet), ["changed"] = changed };
+                ["defaults"] = Defaults(packet,c.History), ["changed"] = changed };
         }
 
         static JObject Accumulate(JObject packet, Columns c, int N, int S)

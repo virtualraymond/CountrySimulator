@@ -113,10 +113,11 @@ namespace Ledger.Simulation
             data.Add(Values(state["nations"]["treasury"]));
             foreach (var field in new[]{"feed","pin"})
                 foreach (var k in Feeds) data.Add(Values(p[field][k]));
+            if(defaults?.Count>Scalar.Integer(p["defSeen"]))data.History=defaults;
             var result = WeeklyProgress.Run(new JObject {
                 ["N"]=N, ["S"]=S, ["P"]=P, ["U"]=unrest?.Length ?? 0, ["week"]=date.Week,
                 ["weeks"]=p["spendWeeks"], ["hasLit"]=hasLit, ["out"]=spending!=null, ["works"]=works!=null,
-                ["defaults"]=defaults?.Count > Scalar.Integer(p["defSeen"]) ? defaults : null, ["seen"]=p["defSeen"],
+                ["seen"]=p["defSeen"],
                 ["player"]=Scalar.OptionalInteger(setup?["player"]) ?? -1, ["difficulty"]=Scalar.OptionalInteger(setup?["difficulty"]) ?? 0
             },data);
             Install(data,Feeds.Select(k => f[k]).Concat(new[]{p["spendRing"],p["spend13"]}));
