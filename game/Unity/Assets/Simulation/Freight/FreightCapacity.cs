@@ -19,9 +19,24 @@ namespace Ledger.Simulation
             public readonly double[] Traffic, Request, Used, PortUsage, PortExcess, Share;
             public Book(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes,int count=-1)
             {
-                if(count<0)count=routes.Length;
                 Traffic=new double[closed.Length]; Request=new double[cap.Length]; Used=new double[cap.Length];
                 PortUsage=new double[open.Length]; PortExcess=new double[open.Length];
+                Share=new double[cap.Length];
+                Allocate(open,closed,legacy,cap,routes,count<0?routes.Length:count);
+            }
+
+            internal void Reuse(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes,int count)
+            {
+                Array.Clear(Traffic,0,Traffic.Length);
+                Array.Clear(Request,0,Request.Length);
+                Array.Clear(Used,0,Used.Length);
+                Array.Clear(PortUsage,0,PortUsage.Length);
+                Array.Clear(PortExcess,0,PortExcess.Length);
+                Allocate(open,closed,legacy,cap,routes,count);
+            }
+
+            void Allocate(byte[] open,bool[] closed,bool[] legacy,double[] cap,Route[] routes,int count)
+            {
                 for(int k=0;k<count;k++)
                 {
                     ref var r=ref routes[k];
@@ -49,7 +64,6 @@ namespace Ledger.Simulation
                         if (m>0 && m<=3) Request[4*l+m]+=m==3 && !legacy[l]?q*r.Bulk:q;
                     }
                 }
-                Share=new double[cap.Length];
                 for (int i=0;i<cap.Length;i++) Share[i]=Request[i]>cap[i]?cap[i]/Request[i]:1;
                 for(int k=0;k<count;k++)
                 {
