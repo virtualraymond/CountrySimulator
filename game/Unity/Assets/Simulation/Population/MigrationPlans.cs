@@ -9,62 +9,79 @@ namespace Ledger.Simulation
     public static class MigrationPlans
     {
         // A path has at most eight legs of 1, 2 or 4 quarter-weeks. 255 denotes unreachable.
-        static byte[] LandWeeks(int states, byte[] edges)
+        internal static byte[] LandWeeks(int states, (int From,int To,int Flags)[] edges)
         {
-            var graph = new List<(int to, int cost)>[states];
-            for (int s = 0; s < states; s++) graph[s] = new List<(int, int)>();
-            using var reader = new BinaryReader(new MemoryStream(edges, false));
-            while (reader.BaseStream.Position < edges.Length)
+            var start=new int[states+1];
+            foreach(var edge in edges)
+                if((edge.Flags&1)==0){start[edge.From+1]++;start[edge.To+1]++;}
+            for(int i=1;i<=states;i++)start[i]+=start[i-1];
+            var cursor=(int[])start.Clone();
+            var destination=new int[start[states]];
+            var costs=new byte[destination.Length];
+            foreach(var (a,b,flags) in edges)
             {
-                int a = reader.ReadInt32(), b = reader.ReadInt32(), flags = reader.ReadByte();
-                if ((flags & 1) != 0) continue;
-                int cost = (flags & 2) != 0 ? 1 : (flags & 4) != 0 ? 2 : 4;
-                graph[a].Add((b, cost));
-                graph[b].Add((a, cost));
+                if((flags&1)!=0)continue;
+                int i=cursor[a]++,j=cursor[b]++;
+                destination[i]=b;destination[j]=a;
+                costs[i]=costs[j]=(byte)((flags&2)!=0?1:(flags&4)!=0?2:4);
             }
             var travel = new byte[states * states];
             Array.Fill(travel, byte.MaxValue);
-            var frontier = new int[states];
-            var next = new int[states];
-            var pending = new byte[states];
-            Array.Fill(pending, byte.MaxValue);
-            for (int s = 0; s < states; s++)
+            // Every origin owns its destination row. A worker can reuse
+            // the same two frontiers for a contiguous range of origins.
+            int workers=states<256?1:Math.Min(6,Math.Max(1,Environment.ProcessorCount/2));
+            void Solve(int block)
             {
-                int row = s * states, count = 1;
-                travel[row + s] = 0;
-                frontier[0] = s;
-                for (int k = 0; k < 8 && count > 0; k++)
+                int end=(block+1)*states/workers;
+                var frontier = new int[states];
+                var next = new int[states];
+                var pending = new byte[states];
+                Array.Fill(pending, byte.MaxValue);
+                for(int s=block*states/workers;s<end;s++)
                 {
-                    int found = 0;
-                    for (int i = 0; i < count; i++)
+                    int row = s * states, count = 1;
+                    travel[row + s] = 0;
+                    frontier[0] = s;
+                    for (int k = 0; k < 8 && count > 0; k++)
                     {
-                        int from = frontier[i];
-                        foreach (var (to, cost) in graph[from])
+                        int found = 0;
+                        for (int i = 0; i < count; i++)
                         {
-                            int value = travel[row + from] + cost;
-                            if (value >= travel[row + to] || value >= pending[to]) continue;
-                            if (pending[to] == byte.MaxValue) next[found++] = to;
-                            pending[to] = (byte)value;
+                            int from = frontier[i];
+                            for(int edge=start[from];edge<start[from+1];edge++)
+                            {
+                                int to=destination[edge];
+                                int value=travel[row+from]+costs[edge];
+                                if (value >= travel[row + to] || value >= pending[to]) continue;
+                                if (pending[to] == byte.MaxValue) next[found++] = to;
+                                pending[to] = (byte)value;
+                            }
                         }
+                        // A cheaper path may extend only on the following round.
+                        for (int i = 0; i < found; i++)
+                        {
+                            int t = next[i];
+                            travel[row + t] = pending[t];
+                            pending[t] = byte.MaxValue;
+                        }
+                        (next, frontier) = (frontier, next);
+                        count = found;
                     }
-                    // A cheaper path may extend only on the following round.
-                    for (int i = 0; i < found; i++)
-                    {
-                        int t = next[i];
-                        travel[row + t] = pending[t];
-                        pending[t] = byte.MaxValue;
-                    }
-                    (next, frontier) = (frontier, next);
-                    count = found;
                 }
             }
+            if(workers==1)Solve(0);
+            else System.Threading.Tasks.Parallel.For(0,workers,Solve);
             return travel;
         }
 
         public static JObject Run(JObject packet, GameTables tables)
         {
             int states = tables["states"].Count;
-            var travel = LandWeeks(states, (byte[])packet["edges"]);
+            using var reader=new BinaryReader(new MemoryStream((byte[])packet["edges"],false));
+            var edges=new List<(int,int,int)>();
+            while(reader.BaseStream.Position<reader.BaseStream.Length)
+                edges.Add((reader.ReadInt32(),reader.ReadInt32(),reader.ReadByte()));
+            var travel=LandWeeks(states,edges.ToArray());
             using var stream = new MemoryStream();
             using var output = new BinaryWriter(stream);
             output.Write(travel);
@@ -92,21 +109,56 @@ namespace Ledger.Simulation
 
             var pins = packet["pin"] as JObject;
             double mf = (double)packet["mf"];
-            var nations = packet["nations"].Select(a => new {
+            var nations = packet["nations"].Select(a => new Nation {
                 Par = (double)a[0], Tenure = (int)a[1], Reform = (int)a[2], Immigration = (int)a[3],
                 Wide = (double)a[4] > 0, Attract = (double)a[5], Members = new HashSet<int>(a[6].Values<int>())
             }).ToArray();
-            var prof = packet["professions"].Select(a => new {
+            var prof = packet["professions"].Select(a => new Profession {
                 Pw = (double)a[0], Mobility = (double)a[1], Yeoman = (double)a[2], Low = (bool)a[3], Rent = (bool)a[4]
             }).ToArray();
+            Calculate(tables,states,travel,nations,prof,pins,mf,nation,n,freeLand,wage,u,ls,wfh,plotIncome,
+                yeoman,rent,room,pull,onPlot,plotWage,ties,e=>
+                {
+                    output.Write(e.Source);output.Write(e.Profession);output.Write(e.Group);output.Write(e.Destination);
+                    output.Write(e.Target);output.Write(e.Child);output.Write(e.Work);output.Write(e.Old);
+                    output.Write(e.Xw);output.Write(e.Gap);output.Write(e.Home);output.Write(e.Pay);
+                    output.Write(e.Cost);output.Write(e.Chain);output.Write(e.Land);output.Write(e.Room);
+                });
+        }
+
+        internal struct Nation
+        {
+            internal double Par,Attract;
+            internal int Tenure,Reform,Immigration;
+            internal bool Wide;
+            internal HashSet<int> Members;
+        }
+        internal struct Profession
+        {
+            internal double Pw,Mobility,Yeoman;
+            internal bool Low,Rent;
+        }
+        internal struct Move
+        {
+            internal int Source,Profession,Group,Destination,Target;
+            internal double Child,Work,Old,Xw,Gap,Home,Pay,Cost,Chain,Room;
+            internal byte Land;
+        }
+
+        internal static void Calculate(GameTables tables,int states,byte[] travel,Nation[] nations,
+            Profession[] prof,JObject pins,double mf,double[] nation,double[] n,double[] freeLand,
+            double[] wage,double[] u,double[] ls,double[] wfh,double[] plotIncome,double[] yeoman,
+            double[] rent,double[] room,double[] pull,double[] onPlot,double[] plotWage,double[] ties,Action<Move> emit)
+        {
             var ids = tables.Rows("professions").Select(row => (string)row["id"]).ToArray();
             if (ids.Length == 0) ids = new[] { "people" };
+            if(pins?.Count==0)pins=null;
             int co = Array.IndexOf(ids, "cottagers"), sv = Array.IndexOf(ids, "servants");
             int ha = Array.IndexOf(ids, "hands"), P = prof.Length;
             double Plot(int s, int p, int g)
             {
                 if (p == co) return 0;
-                string id = (string)tables["states"][s]["id"];
+                string id = pins?.Count>0?(string)tables["states"][s]["id"]:null;
                 var pin = PopulationInputs.Pin(pins, "plotHome", id, ids[p]);
                 if (pin.HasValue) return pin.Value;
                 if (onPlot == null || plotWage == null) return 0;
@@ -213,13 +265,12 @@ namespace Ledger.Simulation
                         double xw = Math.Min(1, 0.02 * gap * entry * mf) * mobile;
                         if (!(xw > 0)) return;
                         double fraction = Math.Min(1, xw / work);
-                        output.Write(s); output.Write(p); output.Write(g); output.Write(best);
-                        output.Write(column == P ? co : column);
-                        output.Write(fraction * n[offset]); output.Write(fraction * work);
-                        output.Write(0.25 * fraction * n[offset + 2]);
-                        output.Write(xw); output.Write(gap); output.Write(atHome); output.Write(pay);
-                        output.Write(weeks[best]); output.Write(chain[best]); output.Write((byte)(column == P ? 1 : 0));
-                        output.Write(room[best]);
+                        emit(new Move {
+                            Source=s,Profession=p,Group=g,Destination=best,Target=column==P?co:column,
+                            Child=fraction*n[offset],Work=fraction*work,Old=.25*fraction*n[offset+2],
+                            Xw=xw,Gap=gap,Home=atHome,Pay=pay,Cost=weeks[best],Chain=chain[best],
+                            Land=(byte)(column==P?1:0),Room=room[best]
+                        });
                     }
                 }
             }

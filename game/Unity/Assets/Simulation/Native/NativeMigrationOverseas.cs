@@ -45,7 +45,7 @@ namespace Ledger.Simulation
             return routes;
         }
 
-        static double[] PlanOverseas(NativeWorld w,JArray reasons,JObject scratch,JObject inputs,double mf,byte[] travel,JArray exits)
+        static double[] PlanOverseas(NativeWorld w,JArray reasons,JObject scratch,JObject inputs,double mf,byte[] travel,Departures exits)
         {
             var tables=NativeData.Tables(w.Data);
             var m=w.Data["populationMeta"];
@@ -113,7 +113,7 @@ namespace Ledger.Simulation
             });
             using var reader=new BinaryReader(new MemoryStream((byte[])result["data"]));
             foreach(var a in memories) for(int i=0;i<a.Length;i++) a[i]=reader.ReadDouble();
-            foreach(var exit in result["exits"]) exits.Add(exit);
+            foreach(var exit in result["exits"]) exits.Overseas.Add((JObject)exit);
             return Enumerable.Range(0,S).Select(_=>reader.ReadDouble()).ToArray();
         }
 

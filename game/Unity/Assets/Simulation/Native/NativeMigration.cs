@@ -9,7 +9,7 @@ namespace Ledger.Simulation
         public static void Run(NativeWorld w,JArray reasons,JObject scratch,JObject inputs,double mf)
         {
             var tables=NativeData.Tables(w.Data);
-            var exits=new JArray();
+            var exits=new Departures();
             var travel=Plans(w,tables,inputs,mf,exits);
             var used=new double[tables["states"].Count];
             scratch["popBerthUsed"]=w.AddColumn(used);

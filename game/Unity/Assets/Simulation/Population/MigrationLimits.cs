@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     {
         const double WeeklyRate = .0023, UnemploymentPenalty = .05;
 
-        struct Exit
+        internal struct Exit
         {
             public int Index, Source, Profession, Group, Destination, Target;
             public double Room, Child, Work, Old;
@@ -51,9 +51,42 @@ namespace Ledger.Simulation
             int Int() => reader.ReadInt32();
             double mf = Read(), participation = Read();
             writer.Write(mf);
+            var quota=new double[states];
+            var jobless=new double[states];
+            var noted=new double[states];
+            for(int s=0;s<states;s++){quota[s]=Read();jobless[s]=Read();noted[s]=Read();}
+            for (int i = 0; i < exits.Length; i++)
+            {
+                exits[i] = new Exit {
+                    Index = i, Source = Int(), Profession = Int(), Group = Int(), Destination = Int(),
+                    Target = Int(), Room = Read(), Child = Read(), Work = Read(), Old = Read()
+                };
+            }
+
+            IEnumerable<(int,double)> Entries()
+            {
+                for(int key=Int();key>=0;key=Int())yield return (key,Read());
+            }
+            Calculate(states,width,np,co,exits,ages,mf,participation,quota,jobless,noted,Entries(),Entries(),
+                (s,value,planned,cap)=>{writer.Write(s);writer.Write(value);writer.Write(planned);writer.Write(cap);},
+                (key,value)=>{writer.Write(key);writer.Write(value);},
+                (i,child,work,old,scale,moved)=>
+                {
+                    writer.Write(i);writer.Write(child);writer.Write(work);writer.Write(old);
+                    writer.Write(scale);writer.Write(moved);
+                },
+                (key,last,amount)=>{writer.Write(key);writer.Write(last);writer.Write(amount);},
+                ()=>writer.Write(-1));
+            if(reader.BaseStream.Position!=reader.BaseStream.Length)throw new InvalidDataException("Migration input size");
+            return new JObject { ["data"]=stream.ToArray() };
+        }
+
+        internal static void Calculate(int states,int width,int np,int co,Exit[] exits,double[] ages,double mf,
+            double participation,double[] quota,double[] jobless,double[] noted,IEnumerable<(int,double)> links,
+            IEnumerable<(int,double)> previous,Action<int,double,double,double> notify,Action<int,double> decay,
+            Action<int,double,double,double,double,double> transfer,Action<int,int,double> report,Action separator=null)
+        {
             var cap = new double[states];
-            var jobless = new double[states];
-            var noted = new double[states];
             var planned = new double[states];
             var outbound = new double[states];
             var inbound = new double[states];
@@ -65,29 +98,18 @@ namespace Ledger.Simulation
                 double population = 0;
                 for (int j = s * np * 3; j < (s + 1) * np * 3; j++) population += ages[j];
                 mean += population / states;
-                cap[s] = MoveLimit(population, mf, Read());
-                jobless[s] = Read();
-                noted[s] = Read();
+                cap[s] = MoveLimit(population, mf, quota[s]);
             }
-            for (int i = 0; i < exits.Length; i++)
-            {
-                var e = exits[i] = new Exit {
-                    Index = i, Source = Int(), Profession = Int(), Group = Int(), Destination = Int(),
-                    Target = Int(), Room = Read(), Child = Read(), Work = Read(), Old = Read()
-                };
-                planned[e.Source] += e.Total;
-            }
-
+            foreach(var e in exits)planned[e.Source]+=e.Total;
             // Domestic and overseas movements share the source allowance.
             for (int s = 0; s < states; s++)
             {
                 outbound[s] = planned[s] > 0 ? Math.Min(1, cap[s] / planned[s]) : 1;
                 bool limited = planned[s] > 0 && outbound[s] < 1;
                 if ((noted[s] < 1) == limited) continue;
-                writer.Write(s); writer.Write(limited ? outbound[s] : 1);
-                writer.Write(planned[s]); writer.Write(cap[s]);
+                notify(s,limited?outbound[s]:1,planned[s],cap[s]);
             }
-            writer.Write(-1);
+            separator?.Invoke();
 
             foreach (var e in exits)
                 if (e.Destination < states) inbound[e.Destination] += e.Total * outbound[e.Source];
@@ -105,16 +127,10 @@ namespace Ledger.Simulation
                     room[t] = e.Room;
                 }
 
-            for (int key = Int(); key >= 0; key = Int())
-            {
-                double ties = Read();
-                writer.Write(key);
-                writer.Write(ties - ties * mf / 240);
-            }
-            writer.Write(-1);
-            var flows = new SortedDictionary<int, Flow>();
-            for (int key = Int(); key >= 0; key = Int()) flows[key] = new Flow { Previous = Read(), Last = -1 };
-            if (reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException("Migration input size");
+            foreach(var (key,ties) in links)decay(key,ties-ties*mf/240);
+            separator?.Invoke();
+            var flows=new SortedDictionary<int,Flow>();
+            foreach(var (key,value) in previous)flows[key]=new Flow { Previous=value,Last=-1 };
 
             // A group can move more than once or receive people before its
             // turn. Track remaining ages in order to report actual movement.
@@ -129,11 +145,10 @@ namespace Ledger.Simulation
                 take[0] = e.Child * f * plots;
                 take[1] = e.Work * f * plots;
                 take[2] = e.Old * f * plots;
-                writer.Write(e.Index);
+                double child=take[0],work=take[1],old=take[2];
                 int from = e.Group * 3, to = domestic ? (t * np + e.Target) * 3 : -1;
                 for (int j = 0; j < 3; j++)
                 {
-                    writer.Write(take[j]);
                     take[j] = Math.Max(0, Math.Min(take[j], ages[from + j]));
                 }
                 double moved = from == to ? 0 : take[0] + take[1] + take[2];
@@ -144,7 +159,7 @@ namespace Ledger.Simulation
                         if (domestic) ages[to + j] += take[j];
                         if (ages[from + j] < 1e-12) ages[from + j] = 0;
                     }
-                writer.Write(f); writer.Write(moved);
+                transfer(e.Index,child,work,old,f,moved);
                 int key = e.Source * width + t;
                 flows.TryGetValue(key, out var entry);
                 entry.Last = e.Index;
@@ -158,9 +173,8 @@ namespace Ledger.Simulation
                 bool changed = e.Previous == 0 ? e.Amount > 0 :
                     e.Previous > 0 && (!(e.Amount > 0) || Math.Abs(e.Amount / e.Previous - 1) >= .25);
                 if (!changed) continue;
-                writer.Write(pair.Key); writer.Write(e.Last); writer.Write(e.Amount);
+                report(pair.Key,e.Last,e.Amount);
             }
-            return new JObject { ["data"] = stream.ToArray() };
         }
     }
 }
