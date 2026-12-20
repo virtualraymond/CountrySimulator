@@ -34,6 +34,8 @@ namespace Ledger.Simulation.Markets
     public sealed class MarketState
     {
         readonly int width, cells;
+        readonly bool single;
+        internal MarketState() : this(1,1) { single=true; }
         readonly IDictionary<string, Array> arrays;
         public readonly double[] Base, Price, LastPrice, Expected, Demand, Supply, Fill;
         public readonly sbyte[] Band;
@@ -70,14 +72,16 @@ namespace Ledger.Simulation.Markets
         static void Smooth(double[] values, int i, double amount) =>
             values[i] += (amount - values[i]) / PriceCurve.OutputWindow;
 
-        public void RecordMarket(OrderBook book, Func<int, double> routeSeed = null)
+        public void RecordMarket(OrderBook book, Func<int, double> routeSeed = null, double[] useOrSeed = null)
         {
-            int i = book.State * width + book.Item;
+            int i = single ? 0 : book.State * width + book.Item;
             double recurring = 0, useWait = 0, industrial = 0, filled = 0, households = 0, hhGot = 0;
             double local = 0, exports = 0, seedWait = 0, wait = 0, expWait = 0, localWait = 0;
             double budgetGap = 0, bidGap = 0, localWanted = 0;
+            int slot=0;
             foreach (var buyer in book.Buyers)
             {
+                int index=slot++;
                 double q = buyer.Quantity, eligible = buyer.Demand(book.Price);
                 double missing = Math.Max(0, eligible - buyer.Got);
                 filled += buyer.Got;
@@ -93,7 +97,7 @@ namespace Ledger.Simulation.Markets
                 {
                     exports += eligible;
                     expWait += missing;
-                    double seed = buyer.Tag >= 0 && routeSeed != null ? routeSeed(buyer.Tag) : 0;
+                    double seed = useOrSeed!=null ? useOrSeed[index] : buyer.Tag >= 0 && routeSeed != null ? routeSeed(buyer.Tag) : 0;
                     if (seed > 0) seedWait += Math.Min(missing, seed);
                 }
                 else
@@ -101,7 +105,7 @@ namespace Ledger.Simulation.Markets
                     local += q;
                     localWanted += eligible;
                     localWait += missing;
-                    double use = Math.Min(eligible, buyer.CurrentUse);
+                    double use = Math.Min(eligible, useOrSeed?[index] ?? buyer.CurrentUse);
                     recurring += use;
                     useWait += Math.Max(0, use - buyer.Got);
                     if (buyer.Type == Holder.Building) industrial += use;
@@ -130,7 +134,7 @@ namespace Ledger.Simulation.Markets
 
         public void StepPrice(OrderBook book, int band, double buy, double sell)
         {
-            int i = book.State * width + book.Item;
+            int i = single ? 0 : book.State * width + book.Item;
             LastPrice[i] = Price[i];
             Price[i] = book.Price;
             Expected[i] += .5 * (book.Price - Expected[i]);
@@ -141,7 +145,7 @@ namespace Ledger.Simulation.Markets
 
         public void UpdatePrice(OrderBook book, double cover)
         {
-            int i = book.State * width + book.Item;
+            int i = single ? 0 : book.State * width + book.Item;
             StepPrice(book, book.Band(cover, Base[i]), Demand[i], Supply[i]);
             Smooth(Column("flowAvg"), i, book.SoldTotal + book.Rationed);
         }

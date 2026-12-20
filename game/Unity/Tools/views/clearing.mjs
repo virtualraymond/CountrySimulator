@@ -1,6 +1,7 @@
-import { Book, clearGood } from '../core/market/clearing.js';
+import { clearGoods, dependencies } from './goods-clearing.mjs';
+import { Book } from '../core/market/clearing.js';
 import { startQueued } from '../core/fiscal/statebuild.js';
-import { clearServices } from '../core/services.js';
+import { serviceClearing } from './service-clearing.mjs';
 import { budgetInputs, applyBudgets } from './budgets.mjs';
 import { settle } from '../core/production.js';
 import { indexSellers } from '../core/trade/traders.js';
@@ -17,16 +18,17 @@ export function* clearMarkets(ctx,order) {
   const book=scratch.book??=new Book();
   applyBudgets(ctx,yield {phase:'budgets',packet:budgetInputs(ctx)});
   scratch.traderSellers=indexSellers(ctx);
+  const last=dependencies(w), pool=[];
   if(!order.length && !ctx.date.monthEnd) yield {phase:'day',label:'first markets'};
   for(let i=0;i<order.length;i++) {
-    for (let s=0;s<w.dims.nStates;s++) clearGood(ctx,book,s,order[i]);
     if(!ctx.date.monthEnd && i===Math.floor(order.length/2)) yield {phase:'day',label:'first markets'};
+    yield* clearGoods(ctx,order[i],last,pool);
   }
   scratch.traderSellers=null;
   yield {phase:'day',label:'goods'};
   applySpoil(ctx,yield {phase:'spoil',packet:spoilInputs(ctx)});
   applyTraderSpoil(ctx,yield {phase:'traderSpoil',packet:traderSpoilInputs(ctx)});
-  clearServices(ctx,book);
+  yield* serviceClearing(ctx,book);
   applyDispatch(ctx,yield {phase:'dispatch',packet:dispatchInputs(ctx)});
   settle(ctx);
   const {balances,overdrawn}=yield {phase:'traderSettlement',packet:{

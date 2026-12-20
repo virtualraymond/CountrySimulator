@@ -149,18 +149,17 @@ namespace Ledger.Simulation
             }
             var budgets = HouseholdBudget.Run(Packet("budgets"),tables);
             Resume("budgets",budgets);
-            if (!month) {
-                if ((string)result["label"] != "first markets") throw new InvalidDataException("Expected first markets boundary");
-                yield return result;
-                Resume("day",null);
-            }
+            foreach (var boundary in month ? new[]{"goods"} : new[]{"first markets","goods"})
             {
-                if ((string)result["label"] != "goods") throw new InvalidDataException("Expected goods boundary");
+                while ((string)result["phase"] == "goodsBooks") Resume("goodsBooks",Markets.GoodsBooks.Run(Packet("goodsBooks")));
+                if ((string)result["label"] != boundary) throw new InvalidDataException("Expected "+boundary+" boundary");
                 yield return result;
                 Resume("day",null);
             }
             Resume("spoil",StockSpoilage.Run(Packet("spoil"),tables));
             Resume("traderSpoil",TraderSettlement.Spoil(Packet("traderSpoil"),tables));
+            while ((string)result["phase"] == "serviceClearing")
+                Resume("serviceClearing",ServiceClearing.Run(Packet("serviceClearing")));
             Resume("dispatch",Dispatch.Run(Packet("dispatch"),tables));
             var closing = Packet("traderSettlement");
             var balances = TraderSettlement.Settle((JObject)closing["trade"],tables);

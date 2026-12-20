@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 const scratch = await mkdtemp(join(tmpdir(), (process.env.CODEX_THREAD_ID || 'ledger') + '-unity-'));
 const opts = {cwd:import.meta.dirname, stdio:'inherit', windowsHide:true};
 try {
-  for (const file of ['check.mjs','content.mjs','panels.mjs','weekly.mjs','production.mjs','staffing.mjs','floors.mjs','capacity.mjs',
+  for (const file of ['check.mjs','content.mjs','panels.mjs','weekly.mjs','campaign-week.mjs','production.mjs','staffing.mjs','floors.mjs','capacity.mjs',
     '../DecisionChecks/check.mjs','../SignalChecks/check.mjs','../ExpectationChecks/check.mjs','../SeparationChecks/check.mjs',
     '../MatchingChecks/check.mjs','../PlotChecks/check.mjs','../GroupChecks/check.mjs','../PaymentChecks/check.mjs','../WageChecks/check.mjs',
     '../TariffChecks/check.mjs','../OverseasChecks/check.mjs','../TransitChecks/check.mjs',
@@ -19,7 +19,7 @@ try {
     'currency.mjs','../BullionChecks/check.mjs','../CentralBankChecks/check.mjs','../LoanServiceChecks/check.mjs','../BondChecks/check.mjs','../FirmChecks/check.mjs',
     '../ReturnChecks/check.mjs','../SiteChecks/check.mjs','../InnovationChecks/check.mjs',
     '../PopInputChecks/check.mjs','../CityChecks/check.mjs','../DiseaseChecks/check.mjs','population-totals.mjs','../VitalChecks/check.mjs','emigration.mjs','../ProfessionChecks/check.mjs','../MigrationPlanChecks/check.mjs','../MigrationLimitChecks/check.mjs','../ImmigrationChecks/check.mjs','../DistressChecks/check.mjs',
-    '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../ProgressChecks/check.mjs'])
+    '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../BookBatchChecks/check.mjs','../ServiceClearingChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
   const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],
     {cwd:import.meta.dirname,windowsHide:true,maxBuffer:64*1024*1024});

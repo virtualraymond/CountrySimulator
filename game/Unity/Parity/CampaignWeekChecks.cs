@@ -1,0 +1,28 @@
+using System;
+using System.IO;
+using System.Linq;
+using Ledger.Player;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+
+internal static class CampaignWeekChecks
+{
+    public static void Run(string root)
+    {
+        var entries = JArray.Parse(File.ReadAllText(Path.Combine(root, "catalog.json")));
+        var entry = entries.OfType<JObject>().Single(x => (string)x["id"] == "aurelith");
+        var setup = new CampaignSetup(root, entry);
+        var start = new SaveEnvelope(File.ReadAllText(Path.Combine(root, "campaign-opening.json")));
+        if (start.TablesHash != setup.Tables.Hash || (int)start.State["week"] != 0)
+            throw new InvalidDataException("Expected matching Aurelith opening");
+        var slots = new SaveSlots(Path.Combine(root, "slots"));
+        using var session = new CampaignSession(root, root, slots, setup, start, false);
+        for (int day = 0; day < 7; day++)
+        {
+            session.Advance(false);
+            if (session.Warning != null) throw new InvalidOperationException(session.Warning);
+            if (session.Clock.Next.Index != day + 1) throw new InvalidDataException("Campaign cursor mismatch");
+        }
+        File.WriteAllText(Path.Combine(root, "campaign-native.json"), session.Snapshot().Serialize());
+    }
+}
