@@ -157,7 +157,7 @@ namespace Ledger.Simulation.Production
             return use;
         }
 
-        static double Delivered(JArray fills, int i) => fills != null && i < fills.Count ? (double?)fills[i] ?? 1 : 1;
+        static double Delivered(JArray fills, int i) => InputFills.Read(fills,i);
         double Running(JObject b, double scale) =>
             (double)b["capacity"] * (double)b["run"] * scale * EconomyOfScale(b);
 

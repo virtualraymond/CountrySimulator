@@ -52,7 +52,7 @@ namespace Ledger.Simulation
                     var input=r.Inputs[j];
                     if (input.IsService || input.PerCapacity<=0) continue;
                     string id=(string)w.Data["goods"]["rows"][input.Index]["id"];
-                    double d=b["inFill"] is JArray v && j<v.Count?(double?)v[j]??1:1;
+                    double d=InputFills.Read(b["inFill"] as JArray,j);
                     fill.TryGetValue(id,out var pair);
                     fill[id]=(pair.delivered+open*d,pair.demand+open);
                     if (d<.95) shorts.Add(Gap(id,d));

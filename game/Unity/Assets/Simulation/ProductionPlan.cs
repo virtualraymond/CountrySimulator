@@ -4,6 +4,103 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    // Service orders may leave holes in a building's input list. Track
+    // the logical length separately from storage so null slots survive export.
+    internal sealed class InputFills
+    {
+        static readonly string[] Fields={"inFill","runFill"};
+        double?[] values;
+        int count;
+
+        internal static void Enable(JToken building)
+        {
+            foreach(string field in Fields)
+            {
+                if(!(building[field] is JArray list) || list.Annotation<InputFills>()!=null)continue;
+                var row=new InputFills { values=new double?[list.Count], count=list.Count };
+                bool numeric=true;
+                for(int i=0;i<list.Count;i++)
+                {
+                    var value=list[i];
+                    if(value.Type==JTokenType.Null)continue;
+                    if(value.Type!=JTokenType.Float && value.Type!=JTokenType.Integer){numeric=false;break;}
+                    row.values[i]=Scalar.Real(value);
+                }
+                if(!numeric)continue;
+                list.Clear();
+                list.AddAnnotation(row);
+            }
+        }
+
+        internal static void Fork(JToken source,JToken target)
+        {
+            foreach(string field in Fields)
+            {
+                if(!(target[field] is JArray marker))continue;
+                var row=source[field]?.Annotation<InputFills>();
+                var spare=marker.Annotation<InputFills>();
+                if(row==null){if(spare!=null)marker.RemoveAnnotations<InputFills>();continue;}
+                if(spare==null || ReferenceEquals(spare,row))
+                {
+                    marker.RemoveAnnotations<InputFills>();
+                    marker.AddAnnotation(spare=new InputFills());
+                }
+                if(spare.values==null || spare.values.Length<row.count)spare.values=new double?[row.count];
+                Array.Copy(row.values,spare.values,row.count);
+                spare.count=row.count;
+            }
+        }
+
+        internal static void Restore(JToken source,JObject target)
+        {
+            foreach(string field in Fields)
+                if(source[field]?.Annotation<InputFills>() is InputFills row)target[field]=row.View();
+        }
+        internal JArray View()
+        {
+            var list=new JArray();
+            for(int i=0;i<count;i++)list.Add(values[i].HasValue?new JValue(values[i].Value):JValue.CreateNull());
+            return list;
+        }
+        internal static void Reset(JArray list)
+        {
+            var row=list.Annotation<InputFills>();
+            if(row==null)list.Clear();
+            else row.count=0;
+        }
+        internal static void Write(JToken b,string name,int index,double value)
+        {
+            if(!(b[name] is JArray list))
+            {
+                b[name]=list=new JArray();
+                if(b.Annotation<BuildingMetrics>()!=null)list.AddAnnotation(new InputFills {values=Array.Empty<double?>()});
+            }
+            var row=list.Annotation<InputFills>();
+            if(row==null)
+            {
+                while(list.Count<=index)list.Add(JValue.CreateNull());
+                NativeWorld.Put(list,index,value);
+                return;
+            }
+            if(row.values.Length<=index)Array.Resize(ref row.values,Math.Max(index+1,row.values.Length*2));
+            if(index>row.count)Array.Clear(row.values,row.count,index-row.count);
+            row.count=Math.Max(index+1,row.count);
+            row.values[index]=value;
+        }
+        internal static double Read(JArray list,int index,double fallback=1)
+        {
+            if(list==null || index<0)return fallback;
+            var row=list.Annotation<InputFills>();
+            if(row!=null)return index<row.count ? row.values[index]??fallback : fallback;
+            return index<list.Count ? Scalar.OptionalReal(list[index])??fallback : fallback;
+        }
+        internal double Minimum(double minimum)
+        {
+            for(int i=0;i<count;i++)if(values[i]<minimum)minimum=values[i].Value;
+            return minimum;
+        }
+    }
+
     // Employment counts change throughout the week. Only the campaign uses
     // packed rows. Standalone calculations can still pass ordinary arrays.
     internal sealed class Employment
@@ -65,12 +162,12 @@ namespace Ledger.Simulation
     // for save projection and leave missing or nonnumeric legacy fields alone.
     internal sealed class BuildingMetrics
     {
-        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales,RunPlan,HireRate,InputFactor,IdleSales,HiredWeek,Vacancies }
+        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales,RunPlan,HireRate,InputFactor,IdleSales,HiredWeek,Vacancies,Floor }
         static readonly string[] Names={"firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom",
-            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks","revE","costE","sales","runPlan","hireRate","inFactor","idleSales","hiredWk","vacWk"};
+            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks","revE","costE","sales","runPlan","hireRate","inFactor","idleSales","hiredWk","vacWk","floorWk"};
         readonly double[] values;
         readonly int[] positions;
-        int mask;
+        int mask, nulls;
 
         // Location and building kind are fixed at construction. Owner and
         // production method deliberately remain live, since both can change.
@@ -95,10 +192,12 @@ namespace Ledger.Simulation
             foreach(var prop in b.Properties())
             {
                 int slot=Array.IndexOf(Names,prop.Name);
-                if(slot>=0 && (prop.Value.Type==JTokenType.Float || prop.Value.Type==JTokenType.Integer))
+                bool absent=(slot==(int)Field.Sales || slot==(int)Field.Floor) && prop.Value.Type==JTokenType.Null;
+                if(slot>=0 && (absent || prop.Value.Type==JTokenType.Float || prop.Value.Type==JTokenType.Integer))
                 {
                     positions[slot]=pos;
-                    values[slot]=Scalar.Real(prop.Value);
+                    if(absent)nulls|=1<<slot;
+                    else values[slot]=Scalar.Real(prop.Value);
                     mask|=1<<slot;
                 }
                 pos++;
@@ -123,6 +222,7 @@ namespace Ledger.Simulation
             plot=source.plot;
             values=(double[])source.values.Clone();
             mask=source.mask;
+            nulls=source.nulls;
             positions=(int[])source.positions.Clone();
         }
 
@@ -133,6 +233,7 @@ namespace Ledger.Simulation
                 foreach(JObject b in buildings)
                 {
                     Employment.Enable(b);
+                    InputFills.Enable(b);
                     NativeWorld.Shelf.Enable(b);
                     if(b.Annotation<BuildingMetrics>()==null)b.AddAnnotation(new BuildingMetrics(b));
                 }
@@ -146,6 +247,7 @@ namespace Ledger.Simulation
             {
                 Array.Copy(row.positions,retired.positions,row.positions.Length);
                 retired.mask=row.mask;
+                retired.nulls=row.nulls;
                 Array.Copy(row.values,retired.values,row.values.Length);
                 return;
             }
@@ -156,7 +258,8 @@ namespace Ledger.Simulation
         {
             var row=b.Annotation<BuildingMetrics>();
             int index=(int)key;
-            return row!=null && row.Has(index)?row.values[index]:Scalar.OptionalReal(b[Names[index]]);
+            if(row==null || !row.Has(index))return Scalar.OptionalReal(b[Names[index]]);
+            return (row.nulls&(1<<index))!=0?(double?)null:row.values[index];
         }
         internal static void PutCount(JToken b,Field key,int value)
         {
@@ -181,13 +284,23 @@ namespace Ledger.Simulation
                 row.positions[index]=position;
                 row.mask|=1<<index;
             }
+            row.nulls&=~(1<<index);
             row.values[index]=value;
+        }
+        internal static void ClearFloor(JToken b)
+        {
+            var row=b.Annotation<BuildingMetrics>();
+            int i=(int)Field.Floor;
+            if(row==null || (!row.Has(i) && b[Names[i]]!=null)){ b[Names[i]]=null; return; }
+            if(!row.Has(i))Put(b,Field.Floor,0);
+            row.nulls|=1<<i;
         }
         internal static void Add(JToken b,Field key,double delta)=>Put(b,key,(Read(b,key)??0)+delta);
         internal static void Restore(JToken source,JObject target)
         {
             var row=source.Annotation<BuildingMetrics>();
             if(row==null)return;
+            InputFills.Restore(source,target);
             target.RemoveAnnotations<BuildingMetrics>();
             var next=target.First;
             int left=row.mask,index=0;
@@ -196,7 +309,8 @@ namespace Ledger.Simulation
                 int slot=-1;
                 for(int i=0;i<Names.Length;i++)
                     if((left&(1<<i))!=0 && (slot<0 || row.positions[i]<row.positions[slot]))slot=i;
-                var property=slot==(int)Field.HiredWeek || slot==(int)Field.Vacancies
+                var property=(row.nulls&(1<<slot))!=0 ? new JProperty(Names[slot],JValue.CreateNull())
+                    : slot==(int)Field.HiredWeek || slot==(int)Field.Vacancies
                     ? new JProperty(Names[slot],checked((int)row.values[slot]))
                     : new JProperty(Names[slot],row.values[slot]);
                 while(next!=null && index<row.positions[slot]){next=next.Next;index++;}
@@ -208,8 +322,8 @@ namespace Ledger.Simulation
         }
     }
 
-    // An account owns only the numeric fields reset each week. Keep unknown
-    // fields and shortage lists on the marker for imported saves and tools.
+    // Unknown fields remain on the marker. Shortage indices are projected
+    // with the numeric fields for imported saves and tools.
     internal sealed class WeeklyAccount
     {
         static readonly string[] Names={"made","sold","mainSold","revenue","wages","inputs","profit","madeVal","eaten","dividend","retained","svc","revDues","revFood","revFab","soldFab","madeF","subsist","spoiled"};
@@ -267,6 +381,7 @@ namespace Ledger.Simulation
             BuildingMetrics.Fork(source,target);
             NativeWorld.Shelf.Fork(source,target);
             Employment.Fork(source,target);
+            InputFills.Fork(source,target);
             var row=source["acct"]?.Annotation<WeeklyAccount>();
             var marker=target["acct"];
             if(row==null){marker?.RemoveAnnotations<WeeklyAccount>();return;}
@@ -472,7 +587,7 @@ namespace Ledger.Simulation
                 if ((int?)building["retool"] > 0) building["retool"] = (int)building["retool"] - 1;
                 if (building["ramp"] is JObject ramp && week >= (double)ramp["w0"] + (double)ramp["len"])
                     building.Remove("ramp");
-                if (building["runFill"] is JArray fill) fill.Clear();
+                if (building["runFill"] is JArray fill) InputFills.Reset(fill);
                 var account = building["acct"];
                 if(live && account is JObject marker)
                 {

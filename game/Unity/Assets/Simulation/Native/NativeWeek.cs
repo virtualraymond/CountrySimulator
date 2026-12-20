@@ -97,6 +97,7 @@ namespace Ledger.Simulation
             {
                 BuildingMetrics.PrepareSpare(buildings[i],(JObject)spare[i]);
                 NativeWorld.Shelf.Enable(spare[i]);
+                InputFills.Enable(spare[i]);
             }
             ReserveRows(spare,politics);
         }

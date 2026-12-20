@@ -63,11 +63,6 @@ namespace Ledger.Simulation
             var alias = tables.Find("methodsteps", id);
             return tables["methods"].IndexOf(Scalar.Text(alias?["group"]) == "alias" ? Scalar.Text(alias["parts"][0]) : id.Split('+')[0]);
         }
-        IEnumerable<double> Fill(JToken token)
-        {
-            if (token is JObject) return NativeWorld.Numbers(w.Column(token));
-            return (token as JArray ?? new JArray()).Where(x => x.Type == JTokenType.Float || x.Type == JTokenType.Integer).Select(x => Scalar.Real(x));
-        }
         public static void Weekly(NativeWorld w, JArray reasons, JObject scratch)
         {
             if (w.State["research"] is JObject && !new GameDate(Scalar.Integer(w.State["week"])).MonthEnd)
@@ -104,9 +99,8 @@ namespace Ledger.Simulation
                 if((type!="university" && type!="research_laboratory") || tables.Find("buildings",type)==null)continue;
                 int n=owners[BuildingMetrics.StateOf(bd)];
                 if((uint)n>=(uint)nn)continue;
-                double minimum=1;
-                foreach(double fill in Fill(bd["inFill"]))if(fill<minimum)minimum=fill;
-                foreach(double fill in Fill(bd["runFill"]))if(fill<minimum)minimum=fill;
+                double minimum=NativePublicServices.Minimum(w,bd["inFill"],1);
+                minimum=NativePublicServices.Minimum(w,bd["runFill"],minimum);
                 countries[n].Facility(tables,type=="university"?Method(Scalar.Text(bd["method"])):-2,
                     Scalar.Real(bd["capacity"])*(Scalar.OptionalReal(bd["staffFill"])??1),minimum);
             }

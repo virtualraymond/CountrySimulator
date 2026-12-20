@@ -131,7 +131,8 @@ namespace Ledger.Simulation
             double staff=D(b["staffFill"],1), run=D(b["run"]), plan=BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??run;
             double low=1;
             foreach (var key in new[]{"inFill","runFill"})
-                foreach (var f in List(b[key])) low=Math.Min(low,D(f,1));
+                if(b[key]?.Annotation<InputFills>() is InputFills fills)low=fills.Minimum(low);
+                else foreach (var f in List(b[key])) low=Math.Min(low,D(f,1));
             double inputs=.5+.5*Math.Max(0,low);
             double eff=On(row?["public"]) && !On(b["closed"]) && !On(b["mothballed"])? cap/level*Math.Min(run,plan*staff)*inputs:0;
             return new JObject { ["effective"]=eff,["rate"]=rate,["points"]=eff*rate,["staff"]=staff,["inputs"]=inputs,["run"]=plan };

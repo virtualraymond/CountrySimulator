@@ -153,7 +153,7 @@ namespace Ledger.Simulation
                 string name=x.IsService?(string)(t.Has("services")?t["services"][x.Index]:
                     t.Rows("goods").Where((_,j)=>MarketOrder.ServiceSlot(t,j)).ElementAt(x.Index))["id"]:(string)t["goods"][x.Index]["id"];
                 bool hit=WeeklyAccount.MissingInput(account,i);
-                double value=fill!=null&&i<fill.Count?Num(fill[i],1):1;
+                double value=InputFills.Read(fill,i);
                 lines.Add(Info("fill_"+i,name+" delivered"+(hit?" · short":""),x.IsService?"crate":"g-"+name,value,"pct"));
                 if(hit&&!x.IsService&&links.Count<3)links.Add("price:"+t["states"][s]["id"]+":"+name);
             }

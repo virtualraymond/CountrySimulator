@@ -105,7 +105,8 @@ namespace Ledger.Simulation
                         else patch["reference"] = JObject.FromObject(new { index, ladder });
                     }
                     if (pay > 0 && ladder > 0) Number("wage",pay / ladder);
-                    fields["floorWk"] = null;
+                    if(apply)BuildingMetrics.ClearFloor(fields);
+                    else fields["floorWk"] = null;
                     for (int i = 0; i < full.Length; i++)
                         req[i] = Math.Max(0, Math.Min((double)need[i] - Workers(i), .1 * (double)full[i]));
                     if (apply) row.Request=req;
@@ -141,7 +142,8 @@ namespace Ledger.Simulation
                         ["because"]=new JArray(Factor("margin",m),Factor("reserve_share",reserve),Factor("rho",rho),
                             Factor("fill",fill),Factor("hire_failed",failed)) });
                 }
-                Number("floorWk",floor);
+                if(apply)BuildingMetrics.Put(fields,BuildingMetrics.Field.Floor,floor);
+                else Number("floorWk",floor);
                 if (wage < floor - Eps) SetWage(floor,"floor");
                 m = (double)row.DecisionMargin;
                 if ((bool)row.Under)

@@ -20,7 +20,7 @@ namespace Ledger.Simulation
         static JArray List(JToken x) => x as JArray ?? new JArray();
         double At(JToken col,int i,double fallback=0)
         {
-            if (col is JArray a) return i>=0 && i<a.Count ? D(a[i],fallback) : fallback;
+            if (col is JArray a) return InputFills.Read(a,i,fallback);
             if (col is not JObject) return fallback;
             var data=w.Column(col);
             return i>=0 && i<data.Length ? NativeWorld.NumberAt(data, i) : fallback;

@@ -49,10 +49,11 @@ namespace Ledger.Simulation
         static readonly double[] Rates = { 0, .10, 0, .125, .125 };
         static readonly double[] WealthRates = { 0, 0, .005, 0, 0 };
 
-        static double Minimum(NativeWorld w, JToken fill, double minimum)
+        internal static double Minimum(NativeWorld w, JToken fill, double minimum)
         {
             if (fill is JArray list)
             {
+                if(list.Annotation<InputFills>() is InputFills row)return row.Minimum(minimum);
                 foreach (var x in list)
                     if (x.Type is JTokenType.Integer or JTokenType.Float && Scalar.Real(x) < minimum)
                         minimum = Scalar.Real(x);

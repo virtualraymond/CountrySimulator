@@ -28,6 +28,7 @@ namespace Ledger.Simulation
         {
             if(i<0)return fallback;
             var field=(section as JObject)?[name];
+            if(field is JArray list)return InputFills.Read(list,i,fallback);
             if(field is JObject marker && marker["$ta"]!=null)
             {
                 var values=world.Column(marker);

@@ -81,10 +81,7 @@ namespace Ledger.Simulation
             if (tag == -1 || tag == -2) return;
             string key = tag >= 0 ? "inFill" : "runFill";
             int i = tag >= 0 ? tag : -3 - tag;
-            if (!(bd[key] is JArray)) bd[key] = new JArray();
-            var fill = (JArray)bd[key];
-            while (fill.Count <= i) fill.Add(JValue.CreateNull());
-            NativeWorld.Put(fill,i,value);
+            InputFills.Write(bd,key,i,value);
         }
 
         public static void PostBuys(NativeWorld w,JArray reasons,JObject scratch,OrderBook book) =>
