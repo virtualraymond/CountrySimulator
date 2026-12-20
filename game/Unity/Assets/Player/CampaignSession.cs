@@ -106,6 +106,8 @@ namespace Ledger.Player
             while (orders.Count > 0) transaction.Issue(orders.Dequeue());
         }
         public bool Ended => View["ended"]?.Type == JTokenType.String;
+        // Opt in for this campaign session only. Loading a save starts a new session.
+        public bool AutosaveEnabled { get; set; }
         Task<string> autosave = Task.FromResult<string>(null);
         public string Warning
         {
@@ -312,7 +314,7 @@ namespace Ledger.Player
             if (week) Clock.FinishCurrentWeek();
             else Clock.StepDay();
             if (displayed == null && before != Clock.Next.Week) SyncPending();
-            if (before != Clock.Next.Week && SaveSlots.AutosaveDue(Clock.Next.Week))
+            if (AutosaveEnabled && before != Clock.Next.Week && SaveSlots.AutosaveDue(Clock.Next.Week))
             {
                 try { autosave = slots.QueueAutosave(Snapshot(), map); }
                 catch (Exception error) { autosave = Task.FromResult("Autosave failed. " + error.Message); }
