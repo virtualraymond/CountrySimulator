@@ -25,6 +25,9 @@ namespace Ledger.Simulation
         internal sealed class LiveInputs
         {
             internal double[][] Columns;
+            internal List<int>[] States;
+            internal List<JToken>[] Records;
+            internal readonly Dictionary<int,double[]> Influence=new Dictionary<int,double[]>();
             internal readonly Dictionary<int,Dictionary<int,double>> Prior=new Dictionary<int,Dictionary<int,double>>();
             internal readonly Dictionary<int,Dictionary<int,double>> Updated=new Dictionary<int,Dictionary<int,double>>();
         }
@@ -506,23 +509,29 @@ namespace Ledger.Simulation
 
         void Influence(JObject batch)
         {
+            double[] tot=null;
+            if(weights!=null && own.Count>0)
+            {
+                tot=new double[ng];
+                foreach(int g in groups)
+                    for(int k=0;k<ng;k++)tot[k]+=weights[g*ng+k];
+            }
             foreach (var m in own)
             {
                 var w=m.Weights=new double[ng];
                 if (weights!=null)
                 {
-                    var tot=new double[ng];
                     foreach (int g in groups)
-                        for (int k=0;k<ng;k++)
-                        {
-                            tot[k]+=weights[g*ng+k];
-                            w[k]+=m.Share(g)*weights[g*ng+k];
-                        }
+                    {
+                        double share=m.Share(g);
+                        for(int k=0;k<ng;k++)w[k]+=share*weights[g*ng+k];
+                    }
                     for (int k=0;k<ng;k++) w[k]=tot[k]>0?w[k]/tot[k]:0;
                     m.Detail["supports"]=new JArray(Enumerable.Range(0,ng).Where(k=>w[k]>=.05));
                 }
                 m.Detail["influences"]=new JArray();
-                m.Update["weights"]=new JArray(w);
+                if(Live==null)m.Update["weights"]=new JArray(w);
+                else Live.Influence[m.Id]=w;
             }
             var ig=new JArray();
             for (int k=0;k<ng;k++)
@@ -555,7 +564,15 @@ namespace Ledger.Simulation
             current=new HashSet<string>();
             for (int lg=0;lg<law.Length;lg++)
                 if (law[lg]>=0 && law[lg]<laws[lg].Count()) current.Add((string)laws[lg][law[lg]]);
-            groups=nation["states"].Values<int>().SelectMany(s=>Enumerable.Range(s*np,np)).ToArray();
+            if(Live==null)groups=nation["states"].Values<int>().SelectMany(s=>Enumerable.Range(s*np,np)).ToArray();
+            else
+            {
+                var states=Live.States[n];
+                groups=new int[states.Count*np];
+                int nextGroup=0;
+                foreach(int state in states)
+                    for(int p=0;p<np;p++)groups[nextGroup++]=state*np+p;
+            }
             double total=0,peasants=0;
             foreach (int g in groups)
             {
@@ -566,7 +583,8 @@ namespace Ledger.Simulation
             }
             peasant=total>0?peasants/total:0;
             own=new List<Movement>();
-            foreach (var input in nation["list"])
+            IEnumerable<JToken> records=Live==null ? (IEnumerable<JToken>)nation["list"] : Live.Records[n];
+            foreach (var input in records)
             {
                 var action=input["action"] as JObject;
                 var m=new Movement {

@@ -8,7 +8,6 @@ namespace Ledger.Simulation
 {
     public static partial class NativeMigration
     {
-        static JObject Factor(string key,double value)=>new JObject{["factor"]=key,["value"]=value};
         static void ApplyLimits(NativeWorld w,GameTables t,JArray reasons,Departures exits,double mf,
             Action<int,int,double> across,Func<Emigration.Departure,double[],double> emigrate)
         {
@@ -43,12 +42,12 @@ namespace Ledger.Simulation
             {
                 for(int i=0;i<values.Length;i++)if(values[i]!=0)yield return (i,values[i]);
             }
-            JObject State(int i)=>new JObject{["type"]="state",["id"]=t["states"][i]["id"]};
+            string State(int i)=>Scalar.Text(t["states"][i]["id"]);
             void Limit(int s,double value,double planned,double cap)
             {
                 capped[s]=value;
-                reasons.Add(new JObject{["kind"]="migrate",["actor"]=State(s),["act"]="cap",["amount"]=value,
-                    ["because"]=new JArray(Factor("planned",planned),Factor("cap_limit",cap))});
+                new ReportEvent { Kind="migrate",Actor=State(s),Act="cap",Amount=value,
+                    A=planned,B=cap }.Emit(reasons);
             }
             Transfers transfers=null;
             void Transfer(int i,double young,double workers,double old,double scale,double expected)
@@ -68,29 +67,20 @@ namespace Ledger.Simulation
             {
                 int s=key/(S+R),d=key%(S+R);
                 noted[key]=Math.Max(0,amount);
-                var because=new JArray();
+                var row=new ReportEvent { Kind="migrate",Actor=State(s),Act=d<S?"move":"emigrate",
+                    Target=d<S?"state":"region",Item=d<S?State(d):Scalar.Text(t["overseas_regions"][d-S]["id"]),
+                    Amount=amount };
                 if(i>=0 && i<domestic)
                 {
                     var e=exits.Domestic[i];
-                    because.Add(Factor("gap",e.Gap));because.Add(Factor("p_home",e.Home));
-                    because.Add(Factor("p_dest",e.Pay));because.Add(Factor("cost_weeks",e.Cost));
-                    because.Add(Factor("chain",e.Chain));because.Add(Factor("land",e.Land));
+                    row.A=e.Gap;row.B=e.Home;row.C=e.Pay;row.D=e.Cost;row.E=e.Chain;row.Land=e.Land;
                 }
                 else if(i>=domestic)
                 {
                     var e=exits.Overseas[i-domestic];
-                    because.Add(Factor("gap",e.Gap));
-                    because.Add(Factor("p_home",e.Home));
-                    because.Add(Factor("p_dest",e.Pay));
-                    because.Add(Factor("cost_weeks",e.Cost));
-                    because.Add(Factor("chain",e.Chain));
-                    because.Add(Factor("land",0));
+                    row.A=e.Gap;row.B=e.Home;row.C=e.Pay;row.D=e.Cost;row.E=e.Chain;row.Land=0;
                 }
-                reasons.Add(new JObject{
-                    ["kind"]="migrate",["actor"]=State(s),["act"]=d<S?"move":"emigrate",
-                    ["target"]=d<S?State(d):new JObject{["type"]="region",["id"]=t["overseas_regions"][d-S]["id"]},
-                    ["amount"]=amount,["because"]=because
-                });
+                row.Emit(reasons);
             }
             MigrationLimits.Calculate(S,S+R,P,co,rows,(double[])D(w,"pop","n").Clone(),mf,
                 co>=0?Scalar.Real(w.Data["populationMeta"]["pw"][co]):0,quota,jobless,capped,

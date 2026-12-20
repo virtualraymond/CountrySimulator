@@ -89,12 +89,26 @@ namespace Ledger.Simulation
                 type["stances"]=stances;
             }
             var techs=rows.Descendants().OfType<JProperty>().Where(x=>x.Name=="tech" && x.Value.Type==JTokenType.String).Select(x=>Scalar.Text(x.Value)).Distinct().ToArray();
-            var live=new PoliticalMovements.LiveInputs();
-            var nations=new JArray();
-            for(int n=0;n<Scalar.Integer(w.State["dims"]["nNations"]);n++)
+            int countN=Scalar.Integer(w.State["dims"]["nNations"]);
+            var live=new PoliticalMovements.LiveInputs {
+                States=new List<int>[countN],Records=new List<JToken>[countN]
+            };
+            for(int s=0;s<owner.Length;s++)
             {
-                var states=Enumerable.Range(0,owner.Length).Where(s=>owner[s]==n).ToArray();
-                if(states.Length==0) continue;
+                int n=(int)owner[s];
+                if((uint)n<(uint)countN && owner[s]==n)(live.States[n]??=new List<int>()).Add(s);
+            }
+            // The kernel reads the originals until Apply. Its mutable shares remain separate.
+            foreach(var row in m["list"])
+            {
+                int n=Scalar.Integer(row["nation"]);
+                if((uint)n<(uint)countN)(live.Records[n]??=new List<JToken>()).Add(row);
+            }
+            var nations=new JArray();
+            for(int n=0;n<countN;n++)
+            {
+                var states=live.States[n];
+                if(states==null)continue;
                 double u=0,h=0;
                 foreach(int s in states)
                 {
@@ -108,17 +122,14 @@ namespace Ledger.Simulation
                     int t=Scalar.OptionalInteger(w.Data["techs"]?["index"]?[id])??-1;
                     return t>=0 && At(w,w.State["nations"]["tech"],n*w.Data["techs"]["rows"].Count()+t)==1;
                 }
-                var list=new JArray();
-                foreach(var x in m["list"].Where(x=>Scalar.Integer(x["nation"])==n))
+                foreach(var x in live.Records[n]??=new List<JToken>())
                 {
-                    var record=(JObject)x.DeepClone();
                     var share=w.TradeValues(x["share"]);
                     var entries=new Dictionary<int,double>();
                     if(share.Length==heads.Length)
                         foreach(int index in share.Positions())
                             if(share[index]!=0)entries[index]=share[index];
                     live.Prior[Scalar.Integer(x["id"])]=entries;
-                    list.Add(record);
                 }
                 var ig=new JArray();
                 for(int k=n*8;k<n*8+8;k++) ig.Add(m["ig"] is JArray a && k<a.Count && a[k] is JArray v?v:new JArray());
@@ -127,13 +138,13 @@ namespace Ledger.Simulation
                 double radical=1+(points<25?.5:points<50?.25:0)+(tier>=0&&tier<5?new[]{-.2,-.1,0,.5,1}[tier]:0)
                     +new[]{.25,.1,-.1}.ElementAtOrDefault(Law(w,n,5));
                 var camp=p["campaign"][n] as JObject;
-                nations.Add(new JObject {["n"]=n,["states"]=new JArray(states),["law"]=new JArray(Enumerable.Range(0,21).Select(i=>Law(w,n,i))),
+                nations.Add(new JObject {["n"]=n,["law"]=new JArray(Enumerable.Range(0,21).Select(i=>Law(w,n,i))),
                     ["seen"]=new JArray(seen.Skip(n*21).Take(21)),["campaign"]=camp?["lg"]!=null?
                         new JArray(camp["lg"],camp["target"],camp["lg"]+":"+camp["target"]+":"+camp["start"]):null,
                     ["previous"]=m["campSeen"][n],["capacity"]=Capacity(w,n),["press"]=Press(w,n),["governance"]=Governance(w,n),
                     ["franchise"]=Law(w,n,13),["security"]=Security(w,n),["loyal"]=points>=90?1.33:points>=75?1.25:1,
                     ["radical"]=radical,["unrest"]=h>0?u/h:0,["relevant"]=new JArray(Groups.Where((_,i)=>Relevant(w,n,i))),
-                    ["known"]=new JArray(techs.Where(Known)),["ig"]=ig,["list"]=list});
+                    ["known"]=new JArray(techs.Where(Known)),["ig"]=ig});
             }
             var sol=new double[heads.Length];
             var standards=new LivingStandards(w);
@@ -211,7 +222,7 @@ namespace Ledger.Simulation
                             if(field.Value.Type==JTokenType.Float) NativeWorld.Put(x,field.Name,Scalar.Real(field.Value));
                             else x[field.Name]=field.Value;
                         }
-                        u["weights"].Values<double>().ToArray().CopyTo(w.Column(x["igSupport"]),0);
+                        live.Influence[Scalar.Integer(u["id"])].CopyTo(w.Column(x["igSupport"]),0);
                     }
                 }
                 m["ig"]??=new JArray();

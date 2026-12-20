@@ -245,6 +245,7 @@ namespace Ledger.Simulation
         internal string Kind, Act, Target, From, To, Block;
         internal object Actor,Item;
         internal bool Freight;
+        internal byte? Land;
         internal int? Law;
         internal double Amount, A, B, C, D, E;
 
@@ -254,10 +255,10 @@ namespace Ledger.Simulation
         JObject Report(int? week)
         {
             var result=new JObject();
-            bool posting=Kind=="finance" || (Kind=="produce" && Block=="reserve_share");
+            bool posting=Kind=="migrate" || Kind=="finance" || (Kind=="produce" && Block=="reserve_share");
             if (week.HasValue && !posting) result["week"]=week.Value;
             result["kind"]=Kind;
-            result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price") ? "state" : Kind=="trade" ? "trader" : Kind=="needs" ? "group" : Kind=="finance" && Act=="cover" ? "owners" : "building", ["id"]=new JValue(Actor) };
+            result["actor"]=new JObject { ["type"]=(Kind=="ration" || Kind=="price" || Kind=="migrate") ? "state" : Kind=="trade" ? "trader" : Kind=="needs" ? "group" : Kind=="finance" && Act=="cover" ? "owners" : "building", ["id"]=new JValue(Actor) };
             if(!Freight || Target==null)result["act"]=Act;
             if (Target!=null && (Kind!="produce" || posting)) result["target"]=new JObject { ["type"]=Target, ["id"]=new JValue(Item) };
             if (Kind=="trade" && Target!=null) result["where"]=new JObject { ["from"]=From, ["to"]=To };
@@ -271,6 +272,23 @@ namespace Ledger.Simulation
                 factors.Add(law);
                 factors.Add(Factor("fill_min",A));
                 factors.Add(Factor("fill_max",B));
+            }
+            else if(Kind=="migrate")
+            {
+                if(Act=="cap")
+                {
+                    factors.Add(Factor("planned",A));
+                    factors.Add(Factor("cap_limit",B));
+                }
+                else if(Land.HasValue)
+                {
+                    factors.Add(Factor("gap",A));
+                    factors.Add(Factor("p_home",B));
+                    factors.Add(Factor("p_dest",C));
+                    factors.Add(Factor("cost_weeks",D));
+                    factors.Add(Factor("chain",E));
+                    factors.Add(Factor("land",Land.Value));
+                }
             }
             else if (Kind=="price")
             {
