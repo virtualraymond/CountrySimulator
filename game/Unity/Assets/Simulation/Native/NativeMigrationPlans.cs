@@ -69,8 +69,6 @@ namespace Ledger.Simulation
             for(int i=0;i<a.Length;i++) if(a[i]!=0) {writer.Write(i);writer.Write(a[i]);}
         }
 
-        static double Workers(GameTables t,string id)=>!t.Has("methods")?1:id=="servants"?.70/.93:.45/.56;
-
         static byte[] Plans(NativeWorld w,GameTables t,JObject inputs,double mf,JArray exits)
         {
             var packet=new JObject{["edges"]=Edges(w,t)};
@@ -86,13 +84,14 @@ namespace Ledger.Simulation
                         At(w,nat["immigration"],i,-1),level>=3?1:0,level>=2?.5:0,members));
                 }
                 var prof=new JArray();
-                foreach(string id in t.Rows("professions").Select(r=>(string)r["id"]).DefaultIfEmpty("people"))
+                var meta=w.Data["populationMeta"];
+                for(int j=0;j<(int)meta["nP"];j++)
                 {
+                    string id=(string)meta["ids"][j];
+                    var rule=meta["prof"][j];
                     bool low=id is "cottagers" or "farmers" or "servants" or "hands" or "operatives";
-                    bool rent=id is "hands" or "operatives" or "mechanics" or "bookkeepers" or "bureaucrats"
-                        or "clergymen" or "officers" or "merchants" or "professionals" or "proprietors";
-                    double m=id is "gentry" or "proprietors"?.05:id=="operatives"?.5:low?1:rent?.25:1;
-                    prof.Add(new JArray(Workers(t,id),m,id=="cottagers"?.5:m,low,rent));
+                    bool rent=meta["rentPayers"].Values<string>().Contains(id);
+                    prof.Add(new JArray(meta["pw"][j],rule["m"],rule["mYeoman"]??rule["m"],low,rent));
                 }
                 packet["nations"]=nations; packet["professions"]=prof; packet["mf"]=mf; packet["pin"]=p["pin"];
                 using var stream=new MemoryStream();
