@@ -40,7 +40,7 @@ namespace Ledger.Simulation
 
         static byte[] Tech(NativeWorld w) => Values(w,w.State["nations"]["tech"])?.Select(x => (byte)x).ToArray() ?? Array.Empty<byte>();
 
-        static byte[] Makeable(NativeWorld w,GameTables t,HouseholdPrices needs) =>
+        public static byte[] Makeable(NativeWorld w,GameTables t,HouseholdPrices needs) =>
             needs.Makeable(Tech(w),Principles(w),Types(w).Cast<JObject>().Select(new Recipes(t).ForBuilding));
 
         public static void SetBudgets(NativeWorld w,JArray reasons,JObject scratch)
