@@ -212,6 +212,12 @@ namespace Ledger.Simulation
                 {
                     if ((string)result["phase"] == "ownerPlanning")
                         Resume("ownerPlanning",OwnerPlanning.Run(Packet("ownerPlanning")));
+                    else if ((string)result["phase"] == "reopenLevels")
+                        Resume("reopenLevels",ReopenLevels.Run(Packet("reopenLevels")));
+                    else if ((string)result["phase"] == "switchCandidates")
+                        Resume("switchCandidates",SwitchCandidates.Run(Packet("switchCandidates")));
+                    else if ((string)result["phase"] == "switchFunding")
+                        Resume("switchFunding",SwitchFunding.Run(Packet("switchFunding")));
                     else if ((string)result["phase"] == "privateQuotes")
                         Resume("privateQuotes",PrivateQuotes.Run(Packet("privateQuotes")));
                     else break;

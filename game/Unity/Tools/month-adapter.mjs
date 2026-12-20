@@ -19,7 +19,10 @@ export async function monthAdapters(runtime) {
     await writeFile(path,src+'\n'+imports+'\n'+body+'\n');
   }
   await adapt('finance/investment','planDays',
-    "export {foreignOk};\nimport {quoteOwner} from '../../views/private-quotes.mjs';\nimport {rankOwners} from '../../views/owner-planning.mjs';",[
+    "export {foreignOk,methodsOf,ownersRetool,marginWeek};\nimport {reopenLevels} from '../../views/reopen-levels.mjs';\nimport {switchFunding} from '../../views/switch-funding.mjs';\nimport {nativeSwitchCandidates} from '../../views/switch-candidates.mjs';\nimport {quoteOwner} from '../../views/private-quotes.mjs';\nimport {rankOwners} from '../../views/owner-planning.mjs';",[
+    ['if (moth) reopen(ctx, n, cands);','if (moth) yield* reopenLevels(ctx,n,cands);'],
+    ['const sw = switchCandidates(ctx, n,','const sw = yield* nativeSwitchCandidates(ctx, n,'],
+    ['const outcome = fundSwitch(ctx, n, it, {','const outcome = yield* switchFunding(ctx,n,it,cheapestRate,{queue,'],
     [/const rng = ctx\.rng\?\.stream\('private-investment'\)[\s\S]*?queue\.sort\(rank\);/,
      "const rng=ctx.rng?.stream('private-investment');\n    const queue=cands.map(c=>({c,ret:c.perUnit.ret}));\n    for(const change of sw)queue.push({...change,score:Infinity});\n    yield* rankOwners(queue,rng);"],
     ['x.score = (x.c.priority?.score ?? x.ret) * x.variation;',''],
