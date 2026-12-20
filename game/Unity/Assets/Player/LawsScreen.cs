@@ -766,6 +766,7 @@ namespace Ledger.Player
             {
                 if(key!="government")draft=null;
                 else if(selected=="reform")draft=(int)current["mask"];
+                panel.userData=(key,selected);
                 tab=key;tabs.Clear();body.Clear();panel.scrollOffset=Vector2.zero;
                 foreach(string name in new[]{"Overview","Government","Laws","Institutions","Interest Groups","Movements"}){
                     string code=name=="Interest Groups"?"board":name.ToLowerInvariant();
@@ -973,7 +974,8 @@ namespace Ledger.Player
                 }
                 Decorate(body);
             }
-            if(tab.StartsWith("group:")||tab.StartsWith("group-"))Draw("laws",tab.Substring(6));
+            if(refreshVisit?.content?.userData is ValueTuple<string,string> priorTab)Draw(priorTab.Item1,priorTab.Item2);
+            else if(tab.StartsWith("group:")||tab.StartsWith("group-"))Draw("laws",tab.Substring(6));
             else if(tab.StartsWith("ig:")||tab.StartsWith("ig-"))Draw("board",tab.Substring(3));
             else if(tab.StartsWith("enact-")){
                 string lawId=tab.Substring(6);

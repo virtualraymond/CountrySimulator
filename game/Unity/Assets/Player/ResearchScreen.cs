@@ -302,6 +302,7 @@ namespace Ledger.Player
                 if (!techs.ContainsKey(id)) return;
                 detail.scrollOffset=Vector2.zero;
                 inspecting=true;
+                root.userData=id;
                 selected = id;
                 lane=(string)Info(id)["branch"];
                 filter.SetValueWithoutNotify(filter.choices[0]);

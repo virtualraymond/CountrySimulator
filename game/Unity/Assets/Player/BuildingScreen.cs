@@ -14,24 +14,17 @@ namespace Ledger.Player
 
         // An order for a building without a finished level has no building record yet.
         // Re-read both desks on entry so a completed level always opens the operating site.
-        internal async void OpenBuildingProject(string type,string sid)
+        internal void OpenBuildingProject(string type,string sid)
         {
-            var active=session;
-            var page=Panel();
-            Text(page,"Reading construction orders…");
-            try
-            {
-                var buildings=await System.Threading.Tasks.Task.Run(()=>active.Inspect("buildings"));
-                if(this==null||active!=session||page.panel==null)return;
+            ReadReport("buildings",buildings=>{
                 var existing=buildings["buildings"].FirstOrDefault(x=>(string)x["type"]==type&&
                     (string)setup.Tables["states"][(int)x["state"]]["id"]==sid&&(double?)x["levels"]>0);
                 if(existing!=null){OpenSite(buildings,(string)existing["id"]);return;}
-                var view=await System.Threading.Tasks.Task.Run(()=>active.Inspect("construction"));
-                if(this==null||active!=session||page.panel==null)return;
-                ProjectSheet(page,view,type,sid,buildings["states"].Values<string>().Contains(sid));
-                Frame("site",()=>OpenBuildingProject(type,sid),type+"|"+sid);
-            }
-            catch(Exception e){if(this!=null&&active==session&&page.panel!=null)Failed(Panel(),e);}
+                ReadReport("construction",view=>{
+                    ProjectSheet(Panel(),view,type,sid,buildings["states"].Values<string>().Contains(sid));
+                    Frame("site",()=>OpenBuildingProject(type,sid),type+"|"+sid);
+                });
+            });
         }
 
         void ProjectSheet(ScrollView page,JObject view,string type,string sid,bool own)
@@ -176,11 +169,10 @@ namespace Ledger.Player
             Text(page,"Jobs open when the first level is finished.",14);
         }
 
-        internal VisualElement SitePanel(ScrollView page,JObject[] buildings,JObject b,string title,string sid,string state,Func<string,object,bool> send)
+        internal VisualElement SitePanel(ScrollView page,JObject record,JObject[] buildings,JObject b,string title,string sid,string state,Func<string,object,bool> send)
         {
             string id=(string)b["id"],type=(string)b["type"];
             var t=setup.Tables;
-            var record=session.Inspect("ui/site|"+id)["record"] as JObject;
             if(record==null)
             {
                 Text(page,"This building is no longer available.");
@@ -269,6 +261,7 @@ namespace Ledger.Player
             var parts=new List<VisualElement>();
             void Select(int selected)
             {
+                page.userData=selected;
                 for(int k=0;k<parts.Count;k++)
                 {
                     parts[k].style.display=k==selected?DisplayStyle.Flex:DisplayStyle.None;
@@ -290,7 +283,7 @@ namespace Ledger.Player
             var charts=parts[3];
             string capture=Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")?
                 Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE"):null;
-            Select(capture switch {"site-workforce"=>1,"site-modifiers"=>2,"site-history"=>3,_=>0});
+            Select(refreshVisit?.content?.userData is int previousTab ? previousTab : capture switch {"site-workforce"=>1,"site-modifiers"=>2,"site-history"=>3,_=>0});
             var a=b["acct"];
             var ranks=Strip(info);
             if((int?)record["balanceRank"] is int balanceRank)
@@ -942,7 +935,7 @@ namespace Ledger.Player
         static readonly Color Gold = new Color32(229, 190, 121, 255);
         static readonly Color Ink = new Color32(22, 35, 46, 255);
 
-        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, CampaignScreen desktop=null)
+        public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back, CampaignScreen desktop=null,JObject record=null)
         {
             root.Clear();
             var page = root as ScrollView;
@@ -1050,7 +1043,7 @@ namespace Ledger.Player
                     catch(Exception error){feedback.text="Order failed. "+error.Message;return false;}
                 }
 
-                var sheet=desktop?.SitePanel(page,buildings,b,Name(b),(string)state["id"],Caption(state),Send)??page;
+                var sheet=desktop?.SitePanel(page,record,buildings,b,Name(b),(string)state["id"],Caption(state),Send)??page;
                 if(desktop!=null)Text(sheet,Summary(b),14,true);
                 string reason = !own ? "The government cannot manage this building." :
                     Flag(b, "closed") ? "This building is closed." :

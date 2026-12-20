@@ -66,14 +66,15 @@ namespace Ledger.Player
                 Text(toast,title,16,true);
                 Text(toast,message,14);
                 var links=Row(toast);
-                if(blocked)Control(links,"Choose a state",()=>{if(!busy)Plan(type);});
+                if(blocked)Control(links,"Choose a state",()=>{Plan(type);});
                 else Control(links,"Construction queue",()=>Open("construction"));
                 Control(links,"Close",toast.RemoveFromHierarchy);
                 Decorate(toast);
                 page.Add(toast);
                 toast.schedule.Execute(toast.RemoveFromHierarchy).StartingIn(8000);
             }
-            if(busy || session.Ended){Note("Construction orders are unavailable right now.",true);return;}
+            if(QueueAction(()=>DirectBuild(type,state,size,front)))return;
+            if(session.Ended){Note("Construction orders are unavailable right now.",true);return;}
             if(FixedBuildingNote(type)!=null){Plan(type,state);return;}
             var active=session;
             busy=true;
@@ -112,7 +113,7 @@ namespace Ledger.Player
                 Note(pending,false);
             }
             catch(Exception error){if(this!=null && session==active)Note(error.Message,true);}
-            finally{busy=false;}
+            finally{Ready();}
         }
 
         // Hover cards live outside the ScrollView, so the list cannot clip
@@ -253,6 +254,7 @@ namespace Ledger.Player
             }
 
             await activate(Tile("Grain farm"));
+            await WaitForForecast();
             if(!page.Query<Label>().ToList().Any(x=>x.text=="Select in which State to build Grain farm"))
                 throw new InvalidOperationException("Grain farm did not open state selection.");
             var filter=page.Query<Button>().ToList().First(b=>b.tooltip=="Toggle between every state and eligible states only");
@@ -272,6 +274,17 @@ namespace Ledger.Player
             await activate(filter);
             if(filter.text!="All states" || !States(false).SequenceEqual(states))
                 throw new InvalidOperationException("Planner failed to restore the state list.");
+        }
+
+        async System.Threading.Tasks.Task WaitForForecast()
+        {
+            double deadline=Time.realtimeSinceStartupAsDouble+60;
+            while(page.Q("forecast-loading")!=null)
+            {
+                if(Time.realtimeSinceStartupAsDouble>deadline)throw new TimeoutException("Construction forecast");
+                await System.Threading.Tasks.Task.Yield();
+            }
+            await System.Threading.Tasks.Task.Yield();
         }
 
         void ConstructionPicker(JObject view)
@@ -294,7 +307,7 @@ namespace Ledger.Player
             string Heads(double? v)=>!v.HasValue?"—":v>=10000?$"{v/1000:N1}M":v>=1000?$"{v/1000:N2}M":
                 v>=10?$"{v:N0}k":v>=1?$"{v:N1}k":$"{v*1000:N0}";
             string Tech(string id)=>(string)setup.Tables.Find("techs",id)?["name"]??id;
-            string selected=(string)view["pickedType"];
+            string selected=refreshVisit?.content?.userData as string ?? (string)view["pickedType"];
             if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="planner-grain")selected="farm";
             // Directory and context links also target institutions with no order quote.
             string fixedType=FixedBuildingNote(selected)!=null?selected:null;
@@ -303,6 +316,7 @@ namespace Ledger.Player
             string group=Group(fixedType??selected);
             int levels=1;
             bool availableOnly=false;
+            int forecastRequest=0;
             JObject forecast=null;
             var dock=new VisualElement { name="plans" };
             page.Add(dock);
@@ -335,14 +349,6 @@ namespace Ledger.Player
             panel.Add(overviewBody);
             string sortBy="gdp";
             bool descending=true;
-            void Choose(string id)
-            {
-                overview=false;
-                selected=id;
-                foreach(var child in panel.contentContainer.Children())child.style.display=child==overviewBody?DisplayStyle.None:DisplayStyle.Flex;
-                panel.scrollOffset=Vector2.zero;
-                LoadForecast();
-            }
             void PaintDock()
             {
                 page.Q("planner-fixed")?.RemoveFromHierarchy();
@@ -402,7 +408,7 @@ namespace Ledger.Player
                 {
                     string fixedNote=FixedBuildingNote(id);
                     var item=ButtonAt(tiles,"",()=>{
-                        if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek)return;
+                        if(session!=pickerSession || session.DisplayDay.Week!=pickerWeek)return;
                         if(fixedNote!=null){ExplainFixed(id,fixedNote);return;}
                         Choose(id);
                     },!overview && id==selected);
@@ -522,25 +528,62 @@ namespace Ledger.Player
             status.style.marginTop=status.style.marginBottom=1;
             list=new VisualElement();
             panel.Add(list);
-            void LoadForecast()
+            void Choose(string id)
             {
-                if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek)
+                overview=false;
+                selected=id;
+                panel.userData=id;
+                forecast=null;
+                orders.Clear();
+                sizes.Clear();
+                estimate.text="";
+                picture.image=Painting(Icon(id));
+                filter.SetEnabled(false);
+                PaintDock();
+                list.Clear();
+                all.SetEnabled(false);
+                heading.text="Reading estimates for "+Name(id)+"…";
+                foreach(var child in panel.contentContainer.Children())child.style.display=child==overviewBody?DisplayStyle.None:DisplayStyle.Flex;
+                panel.scrollOffset=Vector2.zero;
+                LoadForecast();
+            }
+            async void LoadForecast()
+            {
+                if(session!=pickerSession || session.DisplayDay.Week!=pickerWeek)
                 {
                     status.text="Refresh construction to see the current estimates.";
                     return;
                 }
+                heading.name="forecast-loading";
+                var type=selected;
+                var active=session;
+                int request=++forecastRequest;
+                bool Current()=>this!=null && panel.panel!=null && session==active && request==forecastRequest &&
+                    session.DisplayDay.Week==pickerWeek && !overview;
                 try
                 {
-                    forecast=(JObject)session.Inspect("plan/"+selected)["plan"];
+                    var report=await System.Threading.Tasks.Task.Run(()=>active.Inspect("plan/"+type));
+                    if(!Current())return;
+                    forecast=(JObject)report["plan"];
                     if(forecast==null)throw new InvalidOperationException("Missing construction forecast.");
                 }
-                catch(Exception e){forecast=null;status.text="Forecast unavailable. "+e.Message;}
+                catch(Exception e)
+                {
+                    if(!Current())return;
+                    forecast=null;
+                    status.text="Forecast unavailable. "+e.Message;
+                }
+                finally
+                {
+                    if(request==forecastRequest)heading.name=null;
+                }
+                filter.SetEnabled(true);
                 PaintDock();
                 PaintRows();
             }
             void Queue(string target,bool ten,bool front)
             {
-                if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek || session.Ended)
+                if(session!=pickerSession || session.DisplayDay.Week!=pickerWeek || session.Ended)
                 {
                     status.text="Refresh the construction panel before ordering.";
                     return;
@@ -805,7 +848,7 @@ namespace Ledger.Player
                     bool active=sb["active"].Any(x=>(string)x["type"]==type && (string)x["kind"]=="subsidy");
                     var subsidy=WelcomeLine(list,"ui-ic-coin",22);
                     var toggle=ButtonAt(subsidy,active?"Stop subsidy":"Subsidise "+Name(type),()=>{
-                        if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek || session.Ended)return;
+                        if(session!=pickerSession || session.DisplayDay.Week!=pickerWeek || session.Ended)return;
                         try
                         {
                             session.Issue(JObject.FromObject(new {kind="nudge",nation,args=new {kind="subsidy",type,on=!active,buildingName=Name(type)}}));

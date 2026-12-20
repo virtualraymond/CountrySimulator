@@ -64,7 +64,7 @@ namespace Ledger.Player
         void BarAction(VisualElement e, string tip, Action click)
         {
             e.tooltip = tip;
-            e.RegisterCallback<ClickEvent>(ev=>{ if (ev.button==0 && !busy) click(); ev.StopPropagation(); });
+            e.RegisterCallback<ClickEvent>(ev=>{ if (ev.button==0) click(); ev.StopPropagation(); });
             e.RegisterCallback<MouseEnterEvent>(_=>e.style.opacity=.80f);
             e.RegisterCallback<MouseLeaveEvent>(_=>e.style.opacity=1);
         }
@@ -210,7 +210,6 @@ namespace Ledger.Player
                     }
                 };
             }
-            pauseButton=pause;
             BarAction(pause,"Pause",RequestPause);
             BarAction(play,"Run",()=>SetGear(barGear));
             GearWheel(clock);
@@ -227,7 +226,7 @@ namespace Ledger.Player
             Art(help,"ui-ic-help",16,16);Art(step,"ui-ic-step",16,16);
             BarAction(help,"Keys and help (H)",CampaignHelp);
             step.tooltip="Advance one day. Shift-click to finish the week.";
-            step.RegisterCallback<ClickEvent>(ev=>{if(!busy){Pause();Step(ev.shiftKey);}});
+            step.RegisterCallback<ClickEvent>(ev=>{Pause();Step(ev.shiftKey);});
             foreach(int x in new[]{-11,139})
             {
                 var jewel=BarBox(center,22,22);
@@ -293,16 +292,6 @@ namespace Ledger.Player
         }
 
         string keyboardState;
-        VisualElement pauseButton;
-        // Clock input arrives at the enabled page before the disabled report tree.
-        void PlaybackPointer(PointerDownEvent e)
-        {
-            if (!autoPlaying || e.button != 0 || pauseButton?.panel == null ||
-                !pauseButton.worldBound.Contains(e.position)) return;
-            e.StopImmediatePropagation();
-            RequestPause();
-        }
-
         bool spaceHeld;
         void CampaignKey(KeyDownEvent e)
         {
@@ -314,17 +303,7 @@ namespace Ledger.Player
                 if(e.target is VisualElement focus && focus!=page.panel.visualTree &&
                     focus!=page && !page.Contains(focus))return;
                 e.StopImmediatePropagation();
-                if(!busy)back();
-                else if(autoPlaying)
-                {
-                    RequestPause();
-                    void ResumeBack()
-                    {
-                        if(busy)page.schedule.Execute(ResumeBack);
-                        else if(CurrentBack()==back)back();
-                    }
-                    page.schedule.Execute(ResumeBack);
-                }
+                if(!Defer(()=>{ if(CurrentBack()==back)back(); }))back();
                 return;
             }
             if(session==null || actions?.parent!=page || e.ctrlKey || e.commandKey || e.altKey)return;
@@ -342,7 +321,7 @@ namespace Ledger.Player
 
         void ReportKey(KeyDownEvent e)
         {
-            if(session==null || busy || actions?.parent!=page || e.ctrlKey || e.commandKey || e.altKey)return;
+            if(session==null || actions?.parent!=page || e.ctrlKey || e.commandKey || e.altKey)return;
             var target=e.target as VisualElement;
             if(target is TextField || target?.GetFirstAncestorOfType<TextField>()!=null)return;
             var help=page.Q("campaign-help");
@@ -384,7 +363,7 @@ namespace Ledger.Player
 
         void SetGear(int i)
         {
-            if (session.Ended || busy) return;
+            if (session.Ended) return;
             barGear=i;speed=WheelRates[i];Refresh();
         }
 
@@ -432,7 +411,7 @@ namespace Ledger.Player
         void StatusRefresh()
         {
             if (barMonth==null || session==null) return;
-            var day=session.Clock.Next;
+            var day=session.DisplayDay;
             var d=new GameDate(day.Week);
             barMonth.text=System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(d.Month+1)+" "+d.Year;
             barDay.text=$"Wk {d.WeekOfMonth+1} · Day {day.DayOfWeek+1}/7";

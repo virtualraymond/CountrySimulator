@@ -195,14 +195,23 @@ namespace Ledger.Player
             ReadLesson();
         }
 
-        void ReadLesson()
+        async void ReadLesson()
         {
             if (lesson == 0 || busy || lessonHost?.panel == null || session != lessonSession) return;
             try
             {
                 var request = new JObject { ["chapter"]=lesson, ["events"]=lessonEvents };
-                var card = (JObject)session.Inspect("ui/tutorial/"+request.ToString(Newtonsoft.Json.Formatting.None))["tutorial"];
-                lessonEvents.Clear();
+                var source="ui/tutorial/"+request.ToString(Newtonsoft.Json.Formatting.None);
+                var active=session;
+                var host=lessonHost;
+                int count=lessonEvents.Count;
+                busy=true;
+                JObject report;
+                try { report=await System.Threading.Tasks.Task.Run(()=>active.Inspect(source)); }
+                finally { Ready(); }
+                if(this==null || active!=session || lesson==0 || host!=lessonHost || host.panel==null)return;
+                var card=(JObject)report["tutorial"];
+                for(int i=0;i<count;i++)lessonEvents.RemoveAt(0);
                 DrawLesson(card);
                 if ((int)card["skip"] > 0) StartCoroutine(SkipLesson((int)card["skip"]));
             }
@@ -257,9 +266,9 @@ namespace Ledger.Player
             host.Add(body);
             void Send(string kind, object payload = null)
             {
-                if (busy || skippingLesson) return;
+                if (skippingLesson) return;
                 LessonEvent(kind,payload);
-                ReadLesson();
+                if(!QueueAction(ReadLesson))ReadLesson();
             }
             if ((bool)card["done"])
             {
@@ -286,7 +295,7 @@ namespace Ledger.Player
                 foreach (var action in card["actions"])
                 {
                     var button = Control(body,(string)action["label"],()=>{
-                        if (busy || skippingLesson) return;
+                        if (skippingLesson) return;
                         var order = (JObject)action["cmd"].DeepClone();
                         order["nation"] = nation;
                         session.Issue(order);
@@ -403,7 +412,7 @@ namespace Ledger.Player
             Text(toast,((string)item["kind"]).Replace('-',' '),18,true);
             Text(toast,Subject(item),15);
             var bar=Row(toast);
-            Control(bar,"Review",()=>{ if (!busy) Alerts(0); });
+            Control(bar,"Review",()=>Go("alerts"));
             Control(bar,"Close",toast.RemoveFromHierarchy);
             page.Add(toast);
             toast.schedule.Execute(toast.RemoveFromHierarchy).StartingIn(6500);

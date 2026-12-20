@@ -283,7 +283,6 @@ namespace Ledger.Player
                 }
                 earthInput = new EarthInput(hit, terrain.Camera, (point, clicks) =>
                 {
-                    if (busy) return;
                     int index = geography.Pick(point);
                     Pick(index);
                     ShowMapTools(false);

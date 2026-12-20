@@ -52,7 +52,7 @@ namespace Ledger.Player
                 Close();
             },TrickleDown.TrickleDown);
             root.RegisterCallback<PointerDownEvent>(async ev=>{
-                if(ev.button!=1 || busy)return;
+                if(ev.button!=1)return;
                 JObject hit=null;
                 string explain=null;
                 for(var el=ev.target as VisualElement;el!=null && el!=root;el=el.parent)
@@ -130,7 +130,6 @@ namespace Ledger.Player
             }
             bool Issue(JObject command,string message)
             {
-                if(busy)return false;
                 try
                 {
                     command["nation"]=nation;

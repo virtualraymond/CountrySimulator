@@ -16,7 +16,11 @@ namespace Ledger.Player
         Label date, balance, feedback, population, rate;
         VisualElement actions;
         double speed, credit;
-        bool busy, autoPlaying;
+        bool busy, stepping;
+        Action nextAction;
+        // Only navigation can be superseded. A second click must not erase a
+        // requested day, construction order or tutorial action.
+        readonly System.Collections.Generic.Queue<Action> queuedActions = new System.Collections.Generic.Queue<Action>();
         volatile bool stopPlayback;
         Task activeStep = Task.CompletedTask;
         string pending;
@@ -47,7 +51,6 @@ namespace Ledger.Player
 
         ScrollView Panel()
         {
-            Pause();
             page.Clear();
             var panel = new ScrollView();
             panel.style.width = Length.Percent(94);
@@ -71,10 +74,41 @@ namespace Ledger.Player
         void RequestPause()
         {
             Pause();
-            // The background day owns the clock and published view until it returns.
-            if (autoPlaying) barRun.text = "Pausing…";
-            else if (!busy) Refresh();
+            if (session != null) Refresh();
         }
+
+        // Only operations requiring an idle world wait. Keep the latest destination
+        // while camera gestures, scrolling and playback controls remain live.
+        bool Defer(Action action)
+        {
+            if (!busy) return false;
+            // Yield at the next atomic day boundary without changing the gear.
+            if (stepping) stopPlayback = true;
+            nextAction = action;
+            if (feedback?.panel != null) feedback.text = "Opening report…";
+            return true;
+        }
+
+        bool QueueAction(Action action)
+        {
+            if (!busy) return false;
+            if (stepping) stopPlayback = true;
+            queuedActions.Enqueue(action);
+            if (feedback?.panel != null) feedback.text = "Action queued…";
+            return true;
+        }
+
+        void Ready()
+        {
+            busy = stepping = false;
+            if (this == null || session == null) return;
+            while (!busy && queuedActions.Count > 0) queuedActions.Dequeue()();
+            if (busy) return;
+            var action = nextAction;
+            nextAction = null;
+            action?.Invoke();
+        }
+
         void OnDestroy()
         {
             Pause();
@@ -97,7 +131,11 @@ namespace Ledger.Player
             if (this == null) { next.Dispose(); return; }
             session?.Dispose();
             CloseAtlas();
+            Pause();
             session = next;
+            shownOrders = 0;
+            nextAction = null;
+            queuedActions.Clear();
             setup = selected;
             map = maps.Children<JObject>().ToList().FindIndex(m => (string)m["id"] == setup.Map);
             nation = save.Nation;
@@ -114,27 +152,89 @@ namespace Ledger.Player
             if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_EARTH_RESUME")=="1") return;
             if(isolatedEarthSlots && Environment.GetEnvironmentVariable("LEDGER_HUD_CHECK")=="1")
             {
-                var control=new VisualElement();
-                page.Add(control);
-                control.SetEnabled(false);
+                await Task.Yield();
+                var surface=page.Q("earth-surface");
+                var camera=terrain.Camera;
+                camera.Focus(new Ledger.RealEarth.EarthCamera.Point(-77.7,-40.9),14,0);
+                DrawAtlas();
+                await Task.Yield();
                 var deadline=Time.realtimeSinceStartupAsDouble+120;
+                int opening=session.DisplayDay.Week, frames=0;
+                var gaps=new System.Collections.Generic.List<double>();
+                double last=Time.realtimeSinceStartupAsDouble;
                 SetGear(2);
-                int frames=0;
-                while(Time.realtimeSinceStartupAsDouble<deadline && frames<8)
+                while(Time.realtimeSinceStartupAsDouble<deadline &&
+                      (frames<8 || session.DisplayDay.Week==opening || !stepping))
                 {
                     await Task.Yield();
-                    if(!autoPlaying || actions.enabledSelf) continue;
-                    if(actions.resolvedStyle.opacity<.999f || page.Q("earth-surface")==null)
-                        throw new InvalidOperationException("HUD faded or lost Earth during playback");
-                    frames++;
+                    double now=Time.realtimeSinceStartupAsDouble;
+                    gaps.Add((now-last)*1000);
+                    last=now;
+                    if(!stepping || activeStep.IsCompleted) continue;
+                    var position=surface.worldBound.center;
+                    if(!surface.enabledInHierarchy || page.panel.Pick(position)!=surface ||
+                       actions.resolvedStyle.opacity<.999f)
+                        throw new InvalidOperationException("HUD blocked the map during playback");
+                    var before=camera.X;
+                    var mouse=new Event {type=EventType.MouseDown,button=0,mousePosition=position,clickCount=1};
+                    using var down=PointerDownEvent.GetPooled(mouse);
+                    down.target=surface;
+                    surface.SendEvent(down);
+                    mouse.type=EventType.MouseDrag;
+                    mouse.mousePosition=position+new Vector2(frames%2==0?32:-32,0);
+                    using var move=PointerMoveEvent.GetPooled(mouse);
+                    move.target=surface;
+                    surface.SendEvent(move);
+                    mouse.type=EventType.MouseUp;
+                    using var up=PointerUpEvent.GetPooled(mouse);
+                    up.target=surface;
+                    surface.SendEvent(up);
+                    if(camera.X==before || openPanel!="desk" || speed==0)
+                        throw new InvalidOperationException("Drag did not pan independently");
+                    if(++frames==3) SetGear(4);
                 }
-                Debug.Log($"Earth overlay speed III locked frames={frames} default={control.resolvedStyle.opacity} HUD={actions.resolvedStyle.opacity}");
-                control.RemoveFromHierarchy();
-                RequestPause();
-                while(busy && Time.realtimeSinceStartupAsDouble<deadline) await Task.Yield();
-                if(frames<8 || busy || speed!=0 || !actions.enabledSelf)
-                    throw new InvalidOperationException("HUD playback or pause failed");
-                Debug.Log("Earth overlay pause restored input");
+                if(frames<8 || !stepping || !double.IsInfinity(speed) || session.DisplayDay.Week==opening)
+                    throw new InvalidOperationException("Playback or gear change stalled");
+                gaps.Sort();
+                Debug.Log($"Earth live drag frames={frames} week={session.DisplayDay.Week} "+
+                    $"samples={gaps.Count} p99={gaps[gaps.Count*99/100]:F1}ms max={gaps.Last():F1}ms");
+                void ClickClock(string label)
+                {
+                    var button=actions.Query<VisualElement>().ToList().First(x=>x.tooltip==label);
+                    using var click=ClickEvent.GetPooled(new Event {type=EventType.MouseUp,button=0,clickCount=1,
+                        mousePosition=button.worldBound.center});
+                    click.target=button;
+                    button.SendEvent(click);
+                }
+                void Press(Button button)
+                {
+                    if(!button.enabledInHierarchy)throw new InvalidOperationException("Button disabled");
+                    using var submit=NavigationSubmitEvent.GetPooled();
+                    submit.target=button;
+                    button.SendEvent(submit);
+                }
+                ClickClock("Pause");
+                if(speed!=0 || barRun.text!="(Paused)")throw new InvalidOperationException("Late pause feedback");
+                ClickClock("Run");
+                if(speed==0 || barRun.text=="(Paused)")throw new InvalidOperationException("Late run feedback");
+                Open("budget");
+                Press(actions.Query<Button>().ToList().First(b=>b.tooltip=="Market"));
+                while((openPanel!="markets" || !stepping) && Time.realtimeSinceStartupAsDouble<deadline) await Task.Yield();
+                if(!stepping || speed==0 || openPanel!="markets" || page.Q("earth-surface")!=surface)
+                    throw new InvalidOperationException("Navigation paused the running campaign");
+                int week=activeVisit.week;
+                Press(activeVisit.content.Query<Button>().ToList().First(b=>b.text=="Food"));
+                if(!(activeVisit.content.userData is MarketSelection food) || food.mode!=1)
+                    throw new InvalidOperationException("Market tab did not respond during playback");
+                while(activeVisit.week==week && Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
+                if(activeVisit.week==week || speed==0 || ((MarketSelection)activeVisit.content.userData).mode!=1)
+                    throw new InvalidOperationException("Live report did not refresh in place");
+                ClickClock("Pause");
+                while(busy && Time.realtimeSinceStartupAsDouble<deadline)await Task.Yield();
+                Press(activeVisit.content.Q<Button>("market-goods-tab"));
+                if(((MarketSelection)activeVisit.content.userData).mode!=0 || speed!=0 || busy)
+                    throw new InvalidOperationException("Paused report tab did not respond");
+                Debug.Log("Earth drag, live pause/run, Market, weekly refresh, Food and paused Goods passed");
                 Application.Quit(0);
                 return;
             }
@@ -146,7 +246,7 @@ namespace Ledger.Player
             }
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
-                Debug.Log($"Layout opening map={setup.Map} nation={nation} seed={seed} network={network} difficulty={level} week={session.Clock.Next.Week} day={session.Clock.Next.DayOfWeek}");
+                Debug.Log($"Layout opening map={setup.Map} nation={nation} seed={seed} network={network} difficulty={level} week={session.DisplayDay.Week} day={session.DisplayDay.DayOfWeek}");
                 bool earthReports=setup.Map=="earth1836" && Environment.GetEnvironmentVariable("LEDGER_UI_EARTH_REPORTS")=="1";
                 if (setup.Map == "earth1836" && (!earthReports || Environment.GetEnvironmentVariable("LEDGER_CARD_CHECK")=="1"))
                 {
@@ -436,6 +536,7 @@ namespace Ledger.Player
 
         async void Restore(SaveEnvelope save, string mapId, int chapter = 0)
         {
+            Pause();
             var panel = Panel();
             Text(panel, "Opening campaign…", 24);
             try
@@ -470,12 +571,14 @@ namespace Ledger.Player
         // controls always point at the current session.
         void EnterMenu(string route)
         {
+            Pause();
             Remember(route);
             activeVisit=new Visit{route=route,reopen=()=>Go(route)};
         }
 
         async void SaveMenu(bool fromTitle=false)
         {
+            if(Defer(()=>SaveMenu(fromTitle)))return;
             if(!fromTitle)EnterMenu("saves");
             var panel = Panel();
             Text(panel, "Preparing save…");
@@ -489,6 +592,7 @@ namespace Ledger.Player
 
         void Tutorials()
         {
+            Pause();
             var panel = Panel();
             Text(panel, "Tutorial starting positions", 28, true);
             BindBack(panel,Draw);
@@ -511,6 +615,7 @@ namespace Ledger.Player
 
         void ConfirmNewGame()
         {
+            if(Defer(ConfirmNewGame))return;
             EnterMenu("setup");
             var confirm = Panel();
             BindBack(confirm,Previous);
@@ -613,14 +718,12 @@ namespace Ledger.Player
         {
             StatusRefresh();
             UpdateOutline();
-            if (outdated?.panel != null && panelWeek != session.Clock.Next.Week)
-                outdated.style.display = DisplayStyle.Flex;
             date ??= new Label();
             balance ??= new Label();
             population ??= new Label();
             rate ??= new Label();
             notices ??= new Button();
-            var cursor = session.Clock.Next;
+            var cursor = session.DisplayDay;
             var calendar = new GameDate(cursor.Week);
             var view = session.View;
             date.text = $"{calendar.Year}   ·   Month {calendar.Month+1}   ·   Week {calendar.WeekOfMonth+1}   ·   Day {cursor.DayOfWeek+1}";
@@ -641,10 +744,19 @@ namespace Ledger.Player
         void Update()
         {
             DrawAtlas();
-            if (session == null || speed == 0) return;
+            if (session == null) return;
+            if (shownOrders != session.OrderVersion)
+            {
+                shownOrders = session.OrderVersion;
+                if (string.IsNullOrEmpty(pending)) pending = "Order queued for settlement.";
+                lastOutline = null;
+                Refresh();
+            }
+            if (!busy && NeedsReport()) ReloadReport();
+            if (speed == 0) return;
             credit = double.IsInfinity(speed) ? 7 : Math.Min(7, credit + Time.unscaledDeltaTime * speed * 7);
             if (busy || credit < 1) return;
-            int remaining = 7 - session.Clock.Next.DayOfWeek;
+            int remaining = 7 - session.DisplayDay.DayOfWeek;
             int days = Math.Min(remaining, (int)credit);
             credit -= days;
             Step(false, days);
@@ -652,22 +764,20 @@ namespace Ledger.Player
 
         async void Step(bool week, int automaticDays = 0)
         {
-            if (busy || session == null || session.Ended) return;
+            if (session == null || session.Ended) return;
+            if (busy) { if (automaticDays == 0) QueueAction(() => Step(week)); return; }
             busy = true;
-            autoPlaying = automaticDays > 0;
+            stepping = true;
             stopPlayback = false;
             bool settled=false;
             try
             {
-                actions.SetEnabled(false);
                 var active = session;
                 int openingWeek = active.Clock.Next.Week;
-                activeStep = Task.Run(() =>
-                {
-                    if (automaticDays == 0) active.Advance(week);
-                    else active.PlayDays(automaticDays, () => stopPlayback);
-                });
-                await activeStep;
+                int openingOrders = active.OrderVersion;
+                activeStep = active.StartStep(week, automaticDays, () => stopPlayback);
+                try { await activeStep; }
+                finally { if (this != null && active == session) active.AcceptStep(); }
                 if (this == null || active != session) return;
                 if (active.Clock.Next.Week != openingWeek)
                 {
@@ -675,7 +785,7 @@ namespace Ledger.Player
                     settled=true;
                     ReceiveAlerts(false);
                     if (alertIndex != previousAlert) NotifyDesk();
-                    pending = "";
+                    if(openingOrders==active.OrderVersion) pending = "";
                     if ((bool?)active.View["eventStatus"]?["pause"] == true)
                     {
                         Pause();
@@ -692,52 +802,57 @@ namespace Ledger.Player
             finally
             {
                 activeStep = Task.CompletedTask;
-                busy = autoPlaying = false;
-                if (this != null) actions.SetEnabled(true);
+                Ready();
                 if (this != null && settled) RefreshLesson();
             }
         }
 
         // Keep the current report mounted while the next one is being read.
-        // The transparent guard intercepts input without dimming the campaign.
         async void ReadReport(string source,Action<JObject> show,Func<JObject,string> detail=null)
         {
-            if(busy || session==null)return;
+            if(session==null || Defer(()=>ReadReport(source,show,detail)))return;
             var active=session;
             int version=++navigationVersion;
-            Pause();
+            var reload=refreshVisit;
+            int orders=active.OrderVersion;
+            if(reload==null && feedback?.panel!=null)feedback.text="Opening report…";
             busy=true;
-            var guard=new VisualElement {focusable=true};
-            guard.style.position=Position.Absolute;
-            guard.style.left=guard.style.right=guard.style.top=guard.style.bottom=0;
-            page.Add(guard);
             try
             {
                 JObject view;
                 try
                 {
-                    guard.Focus();
                     view=await Task.Run(()=>{
                         var report=active.Inspect(source);
                         var selected=detail?.Invoke(report);
                         return selected==null?report:active.Inspect(selected);
                     });
-                    if(this==null || session!=active || version!=navigationVersion || guard.parent==null)return;
+                    if(this==null || session!=active || version!=navigationVersion || nextAction!=null)return;
+                    if(queuedActions.Count>0)
+                    {
+                        if(reload==null)nextAction=()=>ReadReport(source,show,detail);
+                        return;
+                    }
                 }
-                finally
-                {
-                    if(guard.parent!=null)guard.RemoveFromHierarchy();
-                    busy=false;
-                }
+                finally { Ready(); }
                 // Render synchronously after releasing the reader. Action buttons
                 // and preselected forecasts evaluate availability as they mount.
-                show(view);
+                if(reload!=null && (!NeedsReport() || activeVisit!=reload))return;
+                var prior=refreshVisit;
+                refreshVisit=reload;
+                try
+                {
+                    show(view);
+                    if(activeVisit!=null && !busy)activeVisit.orders=orders;
+                }
+                finally { refreshVisit=prior; }
             }
             catch(Exception error)
             {
                 if(this!=null && active==session && version==navigationVersion)
                 {
                     goingBack=false;
+                    Pause();
                     Failed(Panel(),error);
                 }
             }
@@ -772,6 +887,8 @@ namespace Ledger.Player
                 LessonEvent("command",cmd);
                 pending = "Orders queued for the next weekly settlement.";
             }
+            if(refreshVisit?.content?.userData is string selection)
+                view["selectedState"]=selection;
             if (name == "markets") MarketPanel(view);
             else if (name == "marketorders") MarketScreen.Show(Panel(), setup.Tables, view, Issue, Back);
             else if (name == "buildings") BuildingDirectory(view);

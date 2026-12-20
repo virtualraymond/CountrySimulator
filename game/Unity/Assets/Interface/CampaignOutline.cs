@@ -59,7 +59,7 @@ namespace Ledger.Player
             Button Find(string text)=>outline.Query<Button>().ToList().FirstOrDefault(b=>
                 b.text==text || b.Query<Label>().ToList().Any(l=>l.text==text));
             var watches=PlayerPrefs.GetString(WatchKey,"[]");
-            var day=session.Clock.Next;
+            var day=session.DisplayDay;
             Check(barDay.text.EndsWith($"Day {day.DayOfWeek+1}/7")&&barRun.text=="(Paused)","Wrong calendar or pause state");
             Check(barWheel.worldBound.width>0 && dayIcon.image!=null,"Clock dial or day icon absent");
             Check(barMetrics.Query<VisualElement>().ToList().Any(x=>HintId(x)=="balance:"+nation),"Treasury explanation missing");
@@ -103,7 +103,7 @@ namespace Ledger.Player
             await activate(Find("Outliner"));
             await destination("watch");
             Check(page.Query<Button>().ToList().Any(b=>b.text=="Explain the weekly balance"),"Missing balance link");
-            Check(PlayerPrefs.GetString(WatchKey,"[]")==watches&&session.Clock.Next.Index==day.Index,"Watch or day changed");
+            Check(PlayerPrefs.GetString(WatchKey,"[]")==watches&&session.DisplayDay.Index==day.Index,"Watch or day changed");
         }
 
         string editingPrice;
@@ -290,13 +290,13 @@ namespace Ledger.Player
 
         void OutlineConstruction(JToken data)
         {
-            if(pauseSession!=session||pauseWeek!=session.Clock.Next.Week)
+            if(pauseSession!=session||pauseWeek!=session.DisplayDay.Week)
             {
-                pendingPause=null;pauseSession=session;pauseWeek=session.Clock.Next.Week;
+                pendingPause=null;pauseSession=session;pauseWeek=session.DisplayDay.Week;
             }
             bool manual=(bool)data["paused"],paused=pendingPause??manual,held=(bool?)data["cashHold"]==true;
             var toggle=OutlineHeader(outline,(paused?"Resume":"Pause")+" government construction","ui-ic-"+(paused?"play":"pause"),()=>{
-                if(busy || session.Ended)return;
+                if(session.Ended)return;
                 try
                 {
                     session.Issue(JObject.FromObject(new {kind="set_works_pause",nation,args=new{paused=!paused}}));

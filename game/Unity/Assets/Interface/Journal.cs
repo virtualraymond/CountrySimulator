@@ -108,7 +108,7 @@ namespace Ledger.Player
                 if(!(a["cmd"] is JObject cmd))continue;
                 var result=new Label();
                 var b=JournalButton(host,label,()=>{
-                    if(busy || session.Ended)return;
+                    if(session.Ended)return;
                     try
                     {
                         if((string)cmd["kind"]=="state_build")
@@ -125,7 +125,7 @@ namespace Ledger.Player
                     catch(Exception error){result.text=error.Message;}
                 });
                 b.tooltip=string.Join("\n",new[]{"cost","time","side","note"}.Select(k=>(string)a[k]).Where(x=>!string.IsNullOrEmpty(x)));
-                b.SetEnabled(!session.Ended && !busy);
+                b.SetEnabled(!session.Ended);
                 result.style.color=Paper;
                 result.style.whiteSpace=WhiteSpace.Normal;
                 result.style.fontSize=13;
