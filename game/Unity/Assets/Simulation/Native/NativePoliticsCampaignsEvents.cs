@@ -148,7 +148,7 @@ namespace Ledger.Simulation
             double k=0;
             foreach(var ef in option["effects"])if(ef["pay"] is JObject pay)
                 k+=(double)pay["k"]*WhoGroups(w,n,c,card["unit"]["roles"] as JObject,pay["who"]).Length;
-            return Read(w,w.State["nations"]["treasury"],n)>=k*CampaignCost(w,Gather(w),n);
+            return Read(w,w.State["nations"]["treasury"],n)>=k*WeeklyCost(w,Gather(w),n);
         }
         static void CampaignPay(NativeWorld w,JObject pin,int n,int g,double amount)
         {
@@ -196,7 +196,7 @@ namespace Ledger.Simulation
                 else if(ef["pay"] is JObject pay)
                 {
                     pin??=Gather(w);
-                    double each=(double)pay["k"]*CampaignCost(w,pin,n);
+                    double each=(double)pay["k"]*WeeklyCost(w,pin,n);
                     foreach(int g in WhoGroups(w,n,c,roles,pay["who"]))CampaignPay(w,pin,n,g,Math.Min(each,Read(w,w.State["nations"]["treasury"],n)));
                 }
             }

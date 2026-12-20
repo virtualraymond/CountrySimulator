@@ -191,7 +191,7 @@ namespace Ledger.Simulation
             double x=Math.Min(Math.Max(0,amount),Math.Max(0,(double)bond["face"]));
             if(!(x>0)) return 0;
             PayHolder(w,bond,x,7,reasons,scratch);
-            bond["face"]=(double)bond["face"]-x;
+            NativeWorld.Put(bond,"face",(double)bond["face"]-x);
             Values(w,"debt")[(int)bond["issuer"]]-=x;
             return x;
         }
@@ -223,7 +223,7 @@ namespace Ledger.Simulation
                 if((int)bond["issuer"]!=n || !((double)bond["face"]>0)) continue;
                 double amount=(double)bond["face"]*share;
                 if((string)bond["holderType"]!="owners") NativeFinance.WriteOff(w,reasons,scratch,bond,amount,"bond_default");
-                bond["face"]=(double)bond["face"]-amount; lost+=amount;
+                NativeWorld.Put(bond,"face",(double)bond["face"]-amount); lost+=amount;
             }
             Values(w,"debt")[n]-=lost;
             if(share==1) Prune(bonds);
