@@ -23,7 +23,7 @@ namespace Ledger.Simulation
             return digits == 0 ? whole : whole + "." + (value % scale).ToString("D" + digits,CultureInfo.InvariantCulture);
         }
 
-        static string Format(double? x, string kind)
+        internal static string Format(double? x, string kind)
         {
             if (!x.HasValue || double.IsNaN(x.Value) || double.IsInfinity(x.Value)) return "—";
             double a = Math.Abs(x.Value);
