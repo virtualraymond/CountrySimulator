@@ -73,9 +73,9 @@ public static class SpeedTrace {
  }
 }
 }""")
-put(r/'Player/CampaignSession.cs',[('int before = Clock.Next.Week;', 'SpeedTrace.Start(); int before = Clock.Next.Week;'),('if (before != Clock.Next.Week','SpeedTrace.Finish(); if (before != Clock.Next.Week'),('Action<string> boundary = null;','Action<string> boundary = phase => SpeedTrace.Mark(phase);'),('var w = transaction.Published;', 'SpeedTrace.Mark("publish"); var w = transaction.Published;')])
+put(r/'Player/CampaignSession.cs',[('int before = Clock.Next.Week;', 'SpeedTrace.Start(); int before = Clock.Next.Week;'),('if (AutosaveEnabled && before != Clock.Next.Week','SpeedTrace.Finish(); if (AutosaveEnabled && before != Clock.Next.Week'),('Action<string> boundary = null;','Action<string> boundary = phase => SpeedTrace.Mark(phase);'),('var w = transaction.Published;', 'SpeedTrace.Mark("publish"); var w = transaction.Published;')])
 put(n/'Transactions.cs',[('working = Published.Fork(spareColumns,copy,retired);','SpeedTrace.Mark("clone"); working = Published.Fork(spareColumns,copy,retired); SpeedTrace.Mark("prepare");')])
-put(n/'WeeklySchedule.cs',[('foreach (var command in late)','boundary?.Invoke("ledger"); foreach (var command in late)'),('NativeInvestment.Prepare(w','boundary?.Invoke("prepareInvestment"); NativeInvestment.Prepare(w')])
+put(n/'WeeklySchedule.cs',[('if (late != null)','boundary?.Invoke("ledger"); if (late != null)'),('NativeInvestment.Prepare(w','boundary?.Invoke("prepareInvestment"); NativeInvestment.Prepare(w')])
 put(n/'NativeFreight.cs',[('NativeRoutes.Run(w','SpeedTrace.Mark("routes"); NativeRoutes.Run(w'),('var p = new Planner','SpeedTrace.Mark("shipping"); var p = new Planner')])
 put(n/'NativeClearing.cs',[('var c = Get(w, scratch);','SpeedTrace.Mark("markets"); var c = Get(w, scratch);'),('NativeTraders.Spoil(w','SpeedTrace.Mark("settlement"); NativeTraders.Spoil(w')])
 put(n/'NativeLabourDecisions.cs',[(s,'SpeedTrace.Mark("'+k+'"); '+s) for k,s in [('allocation','NativeAllocation.Separate(w'),('wages','NativeWages.Pay(w')]])
