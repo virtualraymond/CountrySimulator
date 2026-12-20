@@ -81,8 +81,8 @@ namespace Ledger.Player
             Publish(world, new JArray());
         }
 
-#if LEDGER_PARITY
         internal Action<JArray,JArray> Observe;
+#if LEDGER_PARITY
         internal Action<NativeWorld,string> BeforeStage;
 #endif
 
@@ -190,9 +190,7 @@ namespace Ledger.Player
         {
             var w = transaction.Published;
             if ((int)w.State["week"] != week + 1) throw new InvalidDataException("Missing final settlement");
-#if LEDGER_PARITY
             Observe?.Invoke(reasons, (JArray)w.State["alerts"]);
-#endif
             Publish(w, forecast.Update(w, nation, scratch, reasons));
         }
 

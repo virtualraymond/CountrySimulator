@@ -278,7 +278,7 @@ namespace Ledger.Simulation
             return kind+": "+string.Join(", ",parts.Skip(start).Select(Part));
         }
 
-        void Drawer(JObject view,JObject entry)
+        void Drawer(JObject view,JObject entry,int weeks)
         {
             view["entry"]=entry;
             var titles=new JObject();
@@ -286,7 +286,7 @@ namespace Ledger.Simulation
             view["linkTitles"]=titles;
             view["display"]=Display(entry);
             if(entry["spark"] is JObject spark)
-                view["series"]=Series((string)spark["field"],(int?)spark["index"]??0,26);
+                view["series"]=Series((string)spark["field"],(int?)spark["index"]??0,weeks);
             if(!(entry["bandBar"] is JObject b)) return;
             double at=(double?)b["at"]??double.NaN,lo=(double?)b["lo"]??double.NaN,hi=(double?)b["hi"]??double.NaN;
             if(!FiniteNumber(at) || !(hi>lo)) return;
@@ -312,13 +312,15 @@ namespace Ledger.Simulation
             if(panel==null || !panel.StartsWith("ui/",StringComparison.Ordinal)) return;
             int split=panel.IndexOf('|');
             string route=split<0?panel.Substring(3):panel.Substring(3,split-3);
+            bool tooltip=route=="hint";
+            if(tooltip) route="drawer";
             if(route!="drawer" && route!="why" && route!="problems") return;
             Bind(current,n);
             string id=split<0?"":panel.Substring(split+1);
             if(route=="drawer" && !id.StartsWith("reason:",StringComparison.Ordinal) &&
                 !id.StartsWith("alert:",StringComparison.Ordinal) && !id.StartsWith("explain:",StringComparison.Ordinal))
             {
-                Drawer(view,Explain(id.Length==0?"balance:"+Row("nations",me)["id"]:id));
+                Drawer(view,Explain(id.Length==0?"balance:"+Row("nations",me)["id"]:id),tooltip?52:26);
                 if(id.StartsWith("fed:",StringComparison.Ordinal)) FedActions(id.Substring(4),view);
                 return;
             }

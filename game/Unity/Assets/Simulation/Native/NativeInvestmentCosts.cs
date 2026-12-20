@@ -7,31 +7,31 @@ namespace Ledger.Simulation
 {
     public static partial class NativeInvestment
     {
-        // Only read-only report forks have a fixed set of buildings. Keep the
-        // index local to that fork so settlement never sees stale construction.
-        sealed class ReportIndex
+        // Reports have a fixed building list. Settlement may reuse this index
+        // only inside one candidate scan, before any project changes the list.
+        sealed class BuildingIndex
         {
             public readonly Recipes Recipes;
             public readonly ILookup<int,JToken> Buildings;
-            public ReportIndex(NativeWorld preview)
+            public BuildingIndex(NativeWorld world)
             {
-                Recipes=new Recipes(NativeData.Tables(preview.Data));
-                Buildings=preview.State["buildings"].ToLookup(b=>(int)b["state"]);
+                Recipes=new Recipes(NativeData.Tables(world.Data));
+                Buildings=world.State["buildings"].ToLookup(b=>(int)b["state"]);
             }
         }
 
         internal static NativeWorld ReportFork(NativeWorld source)
         {
             var preview=source.Fork();
-            preview.State.AddAnnotation(new ReportIndex(preview));
+            preview.State.AddAnnotation(new BuildingIndex(preview));
             return preview;
         }
 
         internal static IEnumerable<JToken> LocalBuildings(NativeWorld w,int s) =>
-            w.State.Annotation<ReportIndex>()?.Buildings[s] ?? w.State["buildings"];
+            w.State.Annotation<BuildingIndex>()?.Buildings[s] ?? w.State["buildings"];
 
         static Recipes CostRecipes(NativeWorld w) =>
-            w.State.Annotation<ReportIndex>()?.Recipes ?? new Recipes(NativeData.Tables(w.Data));
+            w.State.Annotation<BuildingIndex>()?.Recipes ?? new Recipes(NativeData.Tables(w.Data));
 
         static JObject Bloc(NativeWorld w,int n)
         {
@@ -90,7 +90,8 @@ namespace Ledger.Simulation
                 if(g>=0) yield return (g,(double)x["qty"]/units);
             }
         }
-        public static double CpCost(NativeWorld w,int s)
+        public static double CpCost(NativeWorld w,int s) => CpCost(w,s,null);
+        static double CpCost(NativeWorld w,int s,IEnumerable<(int g,double q)> points)
         {
             var t=NativeData.Tables(w.Data);
             if(CostRecipes(w).ServiceIndex("construction")<0)
@@ -105,7 +106,7 @@ namespace Ledger.Simulation
             var prices=Col(w,a?["avgPrice"])??Col(w,w.State["markets"]["pe"]);
             var fills=Col(w,a?["fillLast"]);
             double cost=0;
-            foreach(var m in PointQty(w,s))
+            foreach(var m in points??PointQty(w,s))
             {
                 int i=s*t["goods"].Count+m.g;
                 cost+=m.q*(prices[i]/Math.Max(.2,fills?[i]??1));
@@ -113,10 +114,12 @@ namespace Ledger.Simulation
             return cost;
         }
         static double Crew(JObject row) => (double?)row["buildLabourWeeks"]??(double?)row["build"]?["crewWeeks"]??0;
-        public static double ProjectCost(NativeWorld w,string type,int s,double size)
+        public static double ProjectCost(NativeWorld w,string type,int s,double size) =>
+            ProjectCost(w,type,s,size,CpCost(w,s));
+        static double ProjectCost(NativeWorld w,string type,int s,double size,double cpCost)
         {
             var t=NativeData.Tables(w.Data); var row=t["buildings"][type];
-            double cost=Crew(row)*CpCost(w,s);
+            double cost=Crew(row)*cpCost;
             var prices=Col(w,w.State["invest"]?["avgPrice"])??Col(w,w.State["markets"]["pe"]);
             foreach(var m in Materials(t,row)) cost+=m.q*prices[s*t["goods"].Count+m.g];
             var principles=Bloc(w,Nation(w,s))?["principles"] as JObject;
@@ -129,12 +132,14 @@ namespace Ledger.Simulation
             int n=Nation(w,s);
             return 20+5*new[]{"S-AD8","S-HE5","P-14","T-12"}.Count(id=>Knows(w,n,id));
         }
-        public static double BuildYears(NativeWorld w,int s,JObject row)
+        public static double BuildYears(NativeWorld w,int s,JObject row) =>
+            BuildYears(w,s,row,PointQty(w,s));
+        static double BuildYears(NativeWorld w,int s,JObject row,IEnumerable<(int g,double q)> points)
         {
             var t=NativeData.Tables(w.Data);
             var fills=Col(w,w.State["invest"]["fillLast"]);
             double fill=1;
-            foreach(var m in Materials(t,row).Concat(PointQty(w,s))) fill=Math.Min(fill,fills[s*t["goods"].Count+m.g]);
+            foreach(var m in Materials(t,row).Concat(points)) fill=Math.Min(fill,fills[s*t["goods"].Count+m.g]);
             return Math.Max(1,Math.Ceiling(Crew(row)/ProjectRate(w,s)))/52/Math.Max(.2,fill);
         }
         public static JObject SiteLimit(NativeWorld w,int n)

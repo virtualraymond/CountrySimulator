@@ -101,9 +101,9 @@ namespace Ledger.Simulation
         }
     }
 
-    internal sealed class SaveWriter : JsonTextWriter
+    public sealed class SaveWriter : JsonTextWriter
     {
-        internal SaveWriter(TextWriter writer) : base(writer) { }
+        public SaveWriter(TextWriter writer) : base(writer) { }
 
         public override void WriteValue(double value)
         {

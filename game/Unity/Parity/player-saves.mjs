@@ -1,5 +1,7 @@
-// node Unity/Parity/player-saves.mjs CONTENT CAPTURE [--earth] [--restore]
+// node Unity/Parity/player-saves.mjs CONTENT CAPTURE [--earth] [--restore] [--months=2]
 // --earth checks the fullscreen USA Earth 1836 run. Default remains Aurelith.
+// --months checks each settlement and its reasons and alerts from January.
+// Replay always stops after the first settlement, including on a longer run.
 // --restore also requires the player's LedgerResumed.json after its day-six reload.
 import {readFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -7,18 +9,23 @@ import {parseArgs} from 'node:util';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {createSim, runInterimDay, runWeek} from '../../core/tick.js';
+import {MONTH_WEEKS} from '../../core/state.js';
 import {saveSnapshot, openEnvelope, checkEnvelope} from '../../saves/envelope.js';
 import {encodeTyped} from '../../saves/codec.js';
 import {setupCommand} from '../../ui/screens/setup.js';
 import {GAME_VERSION} from '../../worker/host.js';
 
 const {positionals, values} = parseArgs({allowPositionals:true, options:{
-  earth:{type:'boolean'}, restore:{type:'boolean'}, phase:{type:'string'}
+  earth:{type:'boolean'}, restore:{type:'boolean'}, months:{type:'string'}, phase:{type:'string'}
 }});
 const [content, directory, map = values.earth ? 'earth1836' : 'aurelith'] = positionals;
 assert.ok(directory && positionals.length <= 3, 'Expected CONTENT CAPTURE [map]');
 assert.ok(map === 'earth1836' || (!values.earth && map === 'aurelith'), 'Expected earth1836 or aurelith');
 const root = resolve(content), output = resolve(directory);
+const months = values.months === undefined ? 0 : Number(values.months);
+if (values.months !== undefined)
+  assert.ok(Number.isInteger(months) && months >= 1 && months <= MONTH_WEEKS.length, 'Expected --months=1 through 12');
+const weeks = months ? MONTH_WEEKS.slice(0,months).reduce((sum,n)=>sum+n,0) : 1;
 
 // The fresh browser world and the migration reader's fresh defaults are large.
 // Exit each child before starting the next so live campaigns never overlap.
@@ -113,8 +120,23 @@ function run(phase) {
     for (let day=0; day<6; day++) runInterimDay(sim);
     check('Daily', sim);
   }
-  runWeek(sim);
-  sim.world.alerts.splice(0);
-  check('Weekly', sim);
+  // Discard scratch and the event capture before parsing the much larger save.
+  // Only the one live browser simulation carries over from week to week.
+  function settle(week) {
+    const {reasons} = runWeek(sim);
+    const alerts = sim.world.alerts.splice(0);
+    assert.equal(sim.world.week,week,phase+' settlement');
+    if (months) {
+      const events = read(join(output,'LedgerEvents'+week+'.json'));
+      compare(events, {reasons,alerts}, phase+'.week'+week+'.events');
+    }
+    return [reasons.length,alerts.length];
+  }
+  const last = phase === 'forward' ? weeks : 1;
+  for (let week=1; week<=last; week++) {
+    const [reasons,alerts] = settle(week);
+    check(week===1 ? 'Weekly' : 'Week'+week, sim);
+    if (months) console.log(map, nation, phase, 'week', week, 'matched', reasons, 'reasons and', alerts, 'alerts');
+  }
   if (phase === 'replay' && values.restore) check('Resumed', sim);
 }
