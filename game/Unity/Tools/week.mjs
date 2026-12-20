@@ -2,9 +2,9 @@
 // weekly context private until all stages and the books have closed.
 import { householdOutcomeInputs, applyHouseholdOutcome } from './views/household-outcome.mjs';
 import { householdMix } from './views/household-mix.mjs';
-import { recordWeek, monthEnd as labourMonthEnd } from './core/labour/market.js';
-import { popWeekly } from './core/stages/population.js';
-import { planServants } from './core/households.js';
+import { labourRecordInputs, applyLabourRecords } from './views/labour-records.mjs';
+import { weeklyPop } from './views/weekly-pop.mjs';
+import { servantInputs, applyServants } from './views/servants.mjs';
 import { clearMarkets } from './views/clearing.mjs';
 import { staffingInputs, applyStaffing } from './views/staffing.mjs';
 import { encodeDecisions, decodeDecisions } from './views/decisions.mjs';
@@ -174,10 +174,9 @@ export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers
   yield* clearMarkets(ctx,order);
   applyHouseholdOutcome(ctx,yield {phase:'householdOutcome',packet:householdOutcomeInputs(ctx,true)});
   yield* householdMix(ctx);
-  recordWeek(ctx);
-  if (date.monthEnd) labourMonthEnd(ctx);
-  popWeekly(ctx);
-  planServants(ctx);
+  applyLabourRecords(ctx,yield {phase:'labourRecords',packet:labourRecordInputs(ctx)});
+  yield* weeklyPop(ctx);
+  applyServants(ctx,yield {phase:'servants',packet:servantInputs(ctx)});
   for (let i=4;i<stages.length;i++) expected[i].run(ctx);
   const breaks=ledger.end(world,tables);
   if (breaks.length) throw new LedgerError(breaks);

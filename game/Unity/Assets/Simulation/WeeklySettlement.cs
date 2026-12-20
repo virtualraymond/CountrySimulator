@@ -141,6 +141,9 @@ namespace Ledger.Simulation
             if (outcome["mask"] != null) outcome["curves"] = budgets["curves"];
             Resume("householdOutcome",HouseholdOutcome.Run(outcome,tables));
             if ((string)result["phase"] == "householdMix") Resume("householdMix",HouseholdMix.Run(Packet("householdMix"),tables));
+            Resume("labourRecords",LabourRecords.Run(Packet("labourRecords"),tables));
+            if ((string)result["phase"] == "weeklyPop") Resume("weeklyPop",WeeklyPopulation.Run(Packet("weeklyPop"),tables));
+            Resume("servants",Servants.Run(Packet("servants"),tables));
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             return result;
         }
