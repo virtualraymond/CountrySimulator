@@ -205,7 +205,7 @@ export function createAtlas(root, ctx) {
   import('./earth-scene.js')
     .then(({ sceneFor }) => {
       if (signal.aborted) return;
-      scene = sceneFor(gl, world);
+      scene = sceneFor(gl, world, schedule, signal);
       schedule();
     })
     .catch(() => {
