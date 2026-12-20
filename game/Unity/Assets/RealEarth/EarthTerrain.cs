@@ -18,7 +18,15 @@ namespace Ledger.RealEarth
         readonly Vector3[] points=new Vector3[(Columns+1)*(Rows+1)];
         readonly Vector2[] uv=new Vector2[(Columns+1)*(Rows+1)];
         readonly EarthHeight relief;
+        readonly EarthElevation elevation;
+        public int DetailTiles=>elevation?.Count??0;
+        public bool DetailPending=>elevation?.Pending??false;
+        public int FailedRows=>elevation?.Failures??0;
+        double strength;
         readonly EarthRivers rivers;
+        readonly EarthLabels labels;
+        int chosen=-1,hovered=-1;
+        public int LabelCount=>labels?.Count??0;
         double amplitude;
         readonly string source;
         readonly Light sun;
@@ -36,7 +44,7 @@ namespace Ledger.RealEarth
         public readonly EarthGeography Geography;
 
         public EarthTerrain(EarthView view, Camera target, EarthGeography geography, IReadOnlyList<string> nations,
-            string folder,int width,int height)
+            string folder,int width,int height,string detailFolder=null)
         {
             this.view=view;
             Geography=geography;
@@ -69,14 +77,24 @@ namespace Ledger.RealEarth
                 root.GetComponent<MeshRenderer>().sharedMaterial=material;
                 root.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 root.GetComponent<MeshFilter>().sharedMesh=mesh;
-                relief=new EarthHeight(folder);
-                Set("_Height",relief.Upload());
-                Set("_Land",EarthImages.WebP(Path.Combine(folder,"land.webp")));
-                Set("_Wash",EarthImages.WebP(Path.Combine(folder,"wash.webp")));
+                var clock=System.Diagnostics.Stopwatch.StartNew();
+                bool high=SystemInfo.maxTextureSize>=16384;
+                var heights=System.Threading.Tasks.Task.Run(()=>new EarthHeight(folder,high));
+                var land=System.Threading.Tasks.Task.Run(()=>EarthImages.Decode(Path.Combine(folder,"land.webp")));
+                var wash=System.Threading.Tasks.Task.Run(()=>EarthImages.Decode(Path.Combine(folder,"wash.webp")));
+                elevation=EarthElevation.Open(detailFolder);
+                if(elevation!=null)view.Refresh=Refresh;
                 var water=Newtonsoft.Json.Linq.JArray.Parse(File.ReadAllText(Path.Combine(folder,"water.json")));
-                Set("_Index",RegionMap.Index(geography,water));
+                Set("_Index",RegionMap.Index(geography,water,out var paths));
                 RegionMap.Outlines(geography,water,Set);
                 rivers=new EarthRivers(water);
+                long shapeMs=clock.ElapsedMilliseconds;
+                relief=heights.GetAwaiter().GetResult();
+                if(relief.Fallback!=null)Debug.LogWarning("Using compact Earth relief. "+relief.Fallback);
+                Set("_Height",relief.Upload());
+                Set("_Land",EarthImages.Surface(land.GetAwaiter().GetResult()));
+                Set("_Wash",EarthImages.Surface(wash.GetAwaiter().GetResult()));
+                Debug.Log($"Earth initialisation ms: vectors {shapeMs}, remaining decode and upload {clock.ElapsedMilliseconds-shapeMs}");
                 var streams=new GameObject("Watercourses",typeof(MeshFilter),typeof(MeshRenderer));
                 streams.transform.SetParent(root.transform,false);
                 streams.GetComponent<MeshFilter>().sharedMesh=rivers.Mesh;
@@ -88,7 +106,8 @@ namespace Ledger.RealEarth
                 SetOverlay(null);
                 Select(-1);
                 view.Bind(target,new EarthCamera(width,height,(east,south) =>
-                    Abs(south)>85 ? 0 : relief.HeightAt(east,south)*Blend*Min(.55,110/Camera.Scale)));
+                    Abs(south)>85 ? 0 : Sample(east,south)*Blend*Min(.55,110/Camera.Scale)));
+                labels=new EarthLabels(target,geography,paths);
                 Camera.PointerMoved=Hover;
                 Camera.SurfaceChanged=mix=>material.SetFloat("_Blend",(float)mix);
                 var triangles=new int[Columns*Rows*6];
@@ -113,10 +132,16 @@ namespace Ledger.RealEarth
         {
             cursor=pixel;
             int index=pixel.HasValue?Geography.Pick(Camera.Ground(pixel.Value)):-1;
+            hovered=index;
             material.SetFloat("_Hover",index<0?-1:index+1);
         }
 
-        public void Select(int state) => material.SetFloat("_Selected",state<0?-1:state+1);
+        public void Select(int state)
+        {
+            chosen=state;
+            material.SetFloat("_Selected",state<0?-1:state+1);
+            labels?.Draw(Camera,chosen,hovered);
+        }
         public void SetOverlay(Color32[] stateColors)
         {
             if(stateColors!=null && stateColors.Length!=Geography.Ids.Count)throw new ArgumentException("State count");
@@ -144,9 +169,20 @@ namespace Ledger.RealEarth
                 return t*t*(3-2*t);
             }
         }
+        public void Refresh(double dt)
+        {
+            if(elevation!=null && elevation.Pump(Camera.ReducedMotion?1:dt))Draw();
+        }
+
+        double Sample(double x,double south)
+        {
+            double bundled=relief.HeightAt(x,south);
+            return elevation==null ? bundled : elevation.Sample(x,south,bundled,strength);
+        }
+
         double Height(double x,double south)
         {
-            return amplitude==0 || Abs(south)>85 ? 0 : relief.HeightAt(x,south)*amplitude;
+            return amplitude==0 || Abs(south)>85 ? 0 : Sample(x,south)*amplitude;
         }
 
         public void Draw()
@@ -158,6 +194,8 @@ namespace Ledger.RealEarth
             double pitch=Camera.Pitch*PI/180;
             double far=1/(1-Tan(pitch)*Tan(EarthCamera.FieldOfView*PI/360));
             double halfX=Camera.Width*.52*far/k,halfY=(Camera.Height*.52*far/Cos(pitch)+120)/k;
+            strength=Mathf.SmoothStep(0,1,Mathf.InverseLerp(240,520,(float)k));
+            elevation?.Request(Camera.X,Camera.South,halfX,halfY,k);
             for(int j=0,p=0;j<=Rows;j++)
             {
                 double dy=halfY*(2.0*j/Rows-1),south=Camera.LatitudeAt(Camera.Ordinate(Camera.South)+dy);
@@ -182,7 +220,7 @@ namespace Ledger.RealEarth
                 catch(Exception error){Debug.LogWarning("Indianapolis unavailable: "+error.Message);}
             }
             sun.enabled=visible && block!=null;
-            material.SetFloat("_Close",near && block!=null ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(7,11.2f,Mathf.Log((float)k,2))):0);
+            material.SetFloat("_Close",near && block!=null ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.2f,8.3f,Mathf.Log((float)k,2))):0);
             if(near && block!=null)
             {
                 var position=view.Local(Street.X,Street.Y,Height(Street.X,Street.Y)+.00003);
@@ -196,6 +234,7 @@ namespace Ledger.RealEarth
             mesh.vertices=points;
             mesh.uv=uv;
             mesh.RecalculateBounds();
+            labels.Draw(Camera,chosen,hovered);
             material.SetFloat("_North",(float)Camera.LatitudeAt(Camera.PaperCenter-Camera.PaperRadius));
             material.SetFloat("_South",(float)Camera.LatitudeAt(Camera.PaperCenter+Camera.PaperRadius));
             material.SetFloat("_Scale",(float)k);
@@ -211,7 +250,9 @@ namespace Ledger.RealEarth
         }
         public void Dispose()
         {
+            if(view)view.Refresh=null;
             if(view && Camera!=null){Camera.PointerMoved=null;Camera.SurfaceChanged=null;}
+            labels?.Dispose();
             block?.Dispose();
             Release(root);
             Release(mesh);

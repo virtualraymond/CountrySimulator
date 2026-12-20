@@ -161,10 +161,10 @@ Shader "Ledger/EarthTerrain"
                     wash=lerp(wash,paper,.10);
                     // Let ridges show through the ink before switching to land
                     // pigments. Keep the economic overlay legible throughout.
-                    float reveal=smoothstep(0,.63,_Blend);
+                    float reveal=max(.45*smoothstep(26,170,_Scale),smoothstep(0,.63,_Blend));
                     wash*=lerp(1,clamp((1+3*h)*mountain,.64,1.24),reveal*.77);
                     color=lerp(wash,physical*mountain,smoothstep(.18,1,_Blend)*(1-_Overlay));
-                    color*=1-outline*lerp(.09,.25,nation)*saturate(105/_Scale);
+                    color*=1-outline*lerp(.13,.32,nation)*lerp(1,saturate(105/_Scale),_Blend);
 
                 }
                 else
@@ -217,7 +217,7 @@ Shader "Ledger/EarthTerrain"
                     float3 turf=lerp(countryside(p,grass,dirt,physical),dirt*.84,worn);
                     float occlusion=1-.26*(1-smoothstep(.0,2.1,max(road.x,road.y)));
                     float extent=1-smoothstep(6200,17000,length(p)+1200*fieldNoise(p/970));
-                    color=lerp(color,turf*occlusion*mountain,_Close*extent);
+                    color=lerp(color,turf*occlusion*mountain,_Close*extent*smoothstep(.08,.9,_Blend));
                 }
                 // Four subpixel coverage samples only on actual shores. Keep
                 // political IDs discrete when land meets another state.
@@ -239,7 +239,7 @@ Shader "Ledger/EarthTerrain"
                         state(uv+float2(0,stepOut.y)),state(uv-float2(0,stepOut.y)));
                     float rim=saturate(dot(saturate(abs(edges-id)),float4(.6,.6,.6,.6)));
                     float3 glow=id==_Hover?float3(1,.98,.9):float3(1,.81,.4);
-                    float fade=1-smoothstep(220,1500,_Scale);
+                    float fade=1-smoothstep(380,1500,_Scale);
                     color=lerp(color,glow,fade*(.04+.29*rim+.55*outline));
                 }
                 if(i.band.y>.5)color=lerp(float3(.25,.42,.51),float3(.54,.68,.68),smoothstep(.44,1,abs(i.band.x)));
