@@ -1,0 +1,37 @@
+using System;
+using System.IO;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+
+var data=NativeData.Load(args[0],args[1]);
+var w=new NativeWorld(new SaveEnvelope(File.ReadAllText(args[2])),data);
+int n=NativeData.Tables(data)["nations"].IndexOf(w.Nation);
+var forecast=new NativeForecast();
+var market=new MarketViews();
+var results=new JArray();
+forecast.Seed(w);
+market.Record(w,n,null,null);
+foreach (JObject row in JArray.Parse(File.ReadAllText(args[3])))
+{
+    w.State["week"]=row["week"];
+    foreach (var patch in row["updates"])
+    {
+        var values=w.Column(w.State[(string)patch[0]][(string)patch[1]]);
+        values.SetValue(patch[3].ToObject(values.GetType().GetElementType()),(int)patch[2]);
+    }
+    var warnings=forecast.Update(w,n,null,null);
+    market.Record(w,n,null,null);
+    var entry=new JObject { ["warnings"]=warnings };
+    if ((bool)row["inspect"])
+    {
+        var view=new JObject();
+        string before=w.Capture().Serialize();
+        market.Read(w,n,"markets",view);
+        market.Read(w,n,null,view);
+        if (before!=w.Capture().Serialize()) throw new Exception("Market inspection mutated the campaign");
+        entry["view"]=view;
+        entry["alerts"]=NativeForecast.Alerts(w,n,warnings);
+    }
+    results.Add(entry);
+}
+File.WriteAllText(args[4],results.ToString(Newtonsoft.Json.Formatting.None));
