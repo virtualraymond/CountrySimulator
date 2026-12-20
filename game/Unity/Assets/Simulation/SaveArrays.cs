@@ -61,6 +61,14 @@ namespace Ledger.Simulation
                 for (int i = 0; i < bytes.Length; i += width) Array.Reverse(bytes, i, width);
         }
 
+        internal static int MatrixBytes(JObject data, int width)
+        {
+            if (data["byteLength"]?.Type != JTokenType.Integer) throw new InvalidDataException("Missing matrix size");
+            int length = (int)data["byteLength"];
+            if (length < 0 || length > Limit || length % width != 0) throw new InvalidDataException("Bad matrix size");
+            return length;
+        }
+
         public static Array Decode(JObject data)
         {
             if (!Types.TryGetValue((string)data["$ta"] ?? "", out var type))
@@ -69,10 +77,8 @@ namespace Ledger.Simulation
             byte[] bytes;
             if (data["blocks"] is JArray blocks)
             {
-                if (data["byteLength"]?.Type != JTokenType.Integer) throw new InvalidDataException("Missing matrix size");
-                int length = (int)data["byteLength"];
-                if (length < 0 || length > Limit || length % width != 0) throw new InvalidDataException("Bad matrix size");
-                bytes = new byte[length];
+                int length = MatrixBytes(data, width);
+                var matrix = Array.CreateInstance(type.Element, length / width);
                 int end = 0;
                 foreach (var block in blocks)
                 {
@@ -83,9 +89,11 @@ namespace Ledger.Simulation
                     if (start % Page != 0 || start < end || start >= length) throw new InvalidDataException("Bad matrix offset");
                     byte[] decoded = Convert.FromBase64String((string)pair[1]);
                     if (decoded.Length != Math.Min(Page, length - start)) throw new InvalidDataException("Incomplete matrix");
-                    Buffer.BlockCopy(decoded, 0, bytes, start, decoded.Length);
+                    NativeOrder(decoded, width);
+                    Buffer.BlockCopy(decoded, 0, matrix, start, decoded.Length);
                     end = start + decoded.Length;
                 }
+                return matrix;
             }
             else
             {

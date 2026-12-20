@@ -148,16 +148,21 @@ namespace Ledger.Simulation
             }
         }
 
+        IEnumerable<JObject> TradeMatrices()
+        {
+            if (!(State["trade"] is JObject trade)) yield break;
+            var book=trade["book"] as JObject;
+            foreach (var token in new[]{trade["held"],trade["inAvg"],trade["landed"],trade["soldAvg"],
+                                         book?["month"],book?["ring"]})
+                if (token is JObject matrix) yield return matrix;
+        }
+
         internal void CompactTrade()
         {
             // A legacy import may contain several handles for one sparse grid.
             handles.Clear();
-            if (!(State["trade"] is JObject trade)) return;
-            var book=trade["book"] as JObject;
-            foreach (var token in new[]{trade["held"],trade["inAvg"],trade["landed"],trade["soldAvg"],
-                                         book?["month"],book?["ring"]})
+            foreach (var marker in TradeMatrices())
             {
-                if (!(token is JObject marker)) continue;
                 long id=(long)marker[Key];
                 if (tradeColumns.ContainsKey(id)) continue;
                 var values=Column<double>(marker);
@@ -357,10 +362,19 @@ namespace Ledger.Simulation
                 marker.RemoveAnnotations<ITradeRows>();
                 marker.AddAnnotation(routes.Fork());
             }
+            // Empty page lists represent positive zero throughout. Keep these
+            // grids sparse until a consumer actually needs a writable array.
+            var grids = source == null ? new HashSet<JToken>(TradeMatrices(), new ByReference()) : null;
             foreach (var marker in Markers(root))
             {
                 if (source == null)
                 {
+                    if (marker["blocks"] is JArray pages && pages.Count == 0 &&
+                        (string)marker["$ta"] == "Float64Array" && grids.Contains(marker))
+                    {
+                        marker.Replace(SparseDoubles(SaveArrays.MatrixBytes(marker, sizeof(double)) / sizeof(double)));
+                        continue;
+                    }
                     var values = SaveArrays.Decode(marker);
                     marker.Replace(AddColumn(values, (string)marker["$ta"]));
                 }
