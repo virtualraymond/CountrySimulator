@@ -8,10 +8,17 @@ namespace Ledger.Simulation
     public sealed class MarketViews
     {
         readonly Queue<float[]> history=new Queue<float[]>();
+        // Campaign views consume the same immutable price sample each week.
+        // Refill only the slot that has aged out of the 52-week window.
+        public float[] LatestPrices { get; private set; }
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
         {
-            history.Enqueue(w.Column<double>(w.State["markets"]["price"]).Select(x=>(float)x).ToArray());
-            if (history.Count>52) history.Dequeue();
+            var source=w.Column<double>(w.State["markets"]["price"]);
+            var sample=history.Count==52?history.Dequeue():null;
+            if(sample?.Length!=source.Length)sample=new float[source.Length];
+            for(int i=0;i<source.Length;i++)sample[i]=(float)source[i];
+            history.Enqueue(sample);
+            LatestPrices=sample;
         }
 
         public JArray Prices(int index,int weeks=52) =>

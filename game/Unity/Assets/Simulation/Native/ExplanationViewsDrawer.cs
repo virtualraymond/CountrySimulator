@@ -16,7 +16,7 @@ namespace Ledger.Simulation
             "lendGrowth debtRatio ownersCash conGov conPriv sOutput jobless fed unrest rpWeek standing farmShare "+
             "taxWeek spendWeek pWage pHead metalValue priceLevel voice osPurse osPrice").Split(' ');
 
-        public void Record(NativeWorld current,int n,JObject scratch,JArray reasons)
+        public void Record(NativeWorld current,int n,JObject scratch,JArray reasons,float[] prices=null,double[] stateOutput=null)
         {
             Bind(current,n);
             int week=(int)w["week"];
@@ -40,7 +40,10 @@ namespace Ledger.Simulation
                 else Array.Copy(source,samples,source.Length);
                 slot[key]=samples;
             }
-            foreach(string key in new[]{"price","supply","demand"}) Copy(key,w["markets"]?[key],states*goods);
+            if(prices!=null && prices.Length==states*goods)slot["price"]=prices;
+            else Copy("price",w["markets"]?["price"],states*goods);
+            Copy("supply",w["markets"]?["supply"],states*goods);
+            Copy("demand",w["markets"]?["demand"],states*goods);
             Copy("shippedIn",w["flows"]?["shippedIn"],states*goods);
             Copy("sPrice",(w["services"] as JObject)?["price"],ServiceCells());
             Copy("treasury",w["nations"]["treasury"],nations);
@@ -59,11 +62,15 @@ namespace Ledger.Simulation
                     ratio[nId]=output>0?(float)(Get(w["nations"],"debt",nId)/output):float.NaN;
                 }
             }
-            var weekly=new double[states];
-            foreach(var building in w["buildings"])
+            var weekly=stateOutput;
+            if(weekly==null || weekly.Length!=states)
             {
-                var acct=building["acct"] as JObject;
-                weekly[(int)building["state"]]+=(WeeklyAccount.Optional(acct,WeeklyAccount.Field.Revenue)??0)-(WeeklyAccount.Optional(acct,WeeklyAccount.Field.Inputs)??0);
+                weekly=new double[states];
+                foreach(var building in w["buildings"])
+                {
+                    var acct=building["acct"] as JObject;
+                    weekly[(int)building["state"]]+=(WeeklyAccount.Optional(acct,WeeklyAccount.Field.Revenue)??0)-(WeeklyAccount.Optional(acct,WeeklyAccount.Field.Inputs)??0);
+                }
             }
             slot["sOutput"]=Array.ConvertAll(weekly,v=>(float)v);
             var fed=slot["fed"]=new float[states];

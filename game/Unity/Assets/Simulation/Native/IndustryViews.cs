@@ -8,14 +8,18 @@ namespace Ledger.Simulation
     public sealed partial class IndustryViews
     {
         readonly Queue<(int week,double[] output,float[] sites)> history=new Queue<(int,double[],float[])>();
-        readonly MarketViews prices=new MarketViews();
+        readonly MarketViews prices;
+        readonly bool shared;
+        public IndustryViews() { prices=new MarketViews(); }
+        public IndustryViews(MarketViews market) { prices=market; shared=true; }
+        public double[] LatestOutput { get; private set; }
         public PopulationViews Population { get; set; }
 
         public void Record(NativeWorld w,int n,JObject scratch,JArray reasons)
         {
             int week=(int)w.State["week"];
             if (history.Count>0 && history.Last().week==week) return;
-            prices.Record(w,n,scratch,reasons);
+            if(!shared)prices.Record(w,n,scratch,reasons);
 
             var output=new double[(int)w.State["dims"]["nStates"]];
             var buildings=(JArray)w.State["buildings"];
@@ -28,6 +32,7 @@ namespace Ledger.Simulation
                 var staff=b["emp"];
                 for(int j=0,slots=Employment.Count(staff);j<slots;j++)sites[i*3+2]=(float)(sites[i*3+2]+Employment.At(staff,j));
             }
+            LatestOutput=output;
             history.Enqueue((week,output,sites));
             if (history.Count>52) history.Dequeue();
         }

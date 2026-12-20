@@ -161,7 +161,7 @@ namespace Ledger.Player
             Clock = new DailyClock(cursor, this, week => new GameDate(week).MonthEnd);
             research = new ResearchViews(content);
             buildings = new BuildingViews(construction);
-            industry = new IndustryViews { Population = population };
+            industry = new IndustryViews(markets) { Population = population };
             status = new StatusViews(construction);
             explanations.Journal = progress;
             explanations.WhyPopulation = population;
@@ -212,7 +212,7 @@ namespace Ledger.Player
             industry.Record(w, nation, scratch, reasons);
             laws.Record(w, nation, scratch, reasons);
             status.Record(w, nation, scratch, reasons);
-            explanations.Record(w, nation, scratch, reasons);
+            explanations.Record(w, nation, scratch, reasons, markets.LatestPrices, industry.LatestOutput);
             // All readers have reduced this week's work to their own records.
             // Detach retained subtrees (such as construction bills) from siblings.
             scratch.RemoveAll();
