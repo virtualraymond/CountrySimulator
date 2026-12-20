@@ -98,8 +98,14 @@ namespace Ledger.Simulation
         internal static void Calculate(int states,int jobs,int regions,int hands,double factor,List<Port> routes,
             double[] ties,double[] berths,double[] ages,double[] unemployment,double[] home,double[] move,
             double[] wages,double[] cash,double[] nation,double[] relative,double[] land,JToken[] profiles,
-            double year,double hand,double limit,List<Departure> exits)
+            double year,double hand,double limit,List<Departure> exits,byte[] travel=null)
         {
+            double Land(int origin,int port)
+            {
+                if(travel==null) return land[port*states+origin];
+                byte cost=travel[origin*states+routes[port].State];
+                return cost==255?1e18:cost*.25;
+            }
             var prospects=new double[jobs*regions];
             for(int q=0;q<jobs;q++) for(int r=0;r<regions;r++)
                 prospects[q*regions+r]=Prospects(profiles[r],year,hand,hands>=0?relative[q]/relative[hands]:1);
@@ -109,7 +115,7 @@ namespace Ledger.Simulation
             {
                 own.Clear();
                 for(int k=0;k<routes.Count;k++)
-                    if(nation[s]==nation[routes[k].State] && land[k*states+s]<limit) own.Add(k);
+                    if(nation[s]==nation[routes[k].State] && Land(s,k)<limit) own.Add(k);
                 if(own.Count==0) continue;
                 double people=0;
                 for(int i=3*s*jobs;i<3*(s+1)*jobs;i++) people+=ages[i];
@@ -135,7 +141,7 @@ namespace Ledger.Simulation
                             {
                                 double sail=routes[k].Sail[r];
                                 if(sail<0) continue;
-                                double c=land[k*states+s]+sail+39;
+                                double c=Land(s,k)+sail+39;
                                 double ch=c*(1-.5*Math.Min(1,people>0?ties[s*regions+r]/(.05*people):0));
                                 double gap=pd/home[g]-1-ch/52;
                                 if(gap>best) { best=gap; dest=r; port=k; duration=sail; cost=c; chain=ch; }

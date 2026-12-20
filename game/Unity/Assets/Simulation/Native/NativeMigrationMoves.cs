@@ -330,39 +330,43 @@ namespace Ledger.Simulation
             return m;
         }
 
-        public static double[] TakeOut(NativeWorld w,int g,double[] take)
+        internal static double TakeOut(NativeWorld w,int g,double child,double work,double old)
         {
             var n=D(w,"pop","n");
-            var t=new double[3];
+            double moved=0;
             if(w.State["pop"]["qualifications"] is JObject q)
-                Qualifications(w.Column<double>(q),n,Scalar.Integer(w.State["pop"]["nP"]),g,-1,Math.Min(take[1],n[g*3+1]));
+                Qualifications(w.Column<double>(q),n,Scalar.Integer(w.State["pop"]["nP"]),g,-1,Math.Min(work,n[g*3+1]));
             for(int i=0;i<3;i++)
             {
                 int k=g*3+i;
-                t[i]=Math.Max(0,Math.Min(take[i],n[k]));
-                n[k]-=t[i];
+                double amount=Math.Max(0,Math.Min(i==0?child:i==1?work:old,n[k]));
+                if(i==0) child=amount;
+                else if(i==1) work=amount;
+                else old=amount;
+                moved+=amount;
+                n[k]-=amount;
                 if(n[k]<1e-12) n[k]=0;
             }
             double left=Total(n,g);
-            ResizeMood(w,g,left+t[0]+t[1]+t[2],left);
+            ResizeMood(w,g,left+child+work+old,left);
             D(w,"households","heads")[g]=left;
-            return t;
+            return moved;
         }
 
-        public static double AddIn(NativeWorld w,int g,double[] add,double? lit=null)
+        static double AddIn(NativeWorld w,int g,double child,double work,double old,double? lit=null)
         {
             var n=D(w,"pop","n");
-            double adults=n[g*3+1]+n[g*3+2], arriving=add[1]+add[2], added=0;
+            double adults=n[g*3+1]+n[g*3+2], arriving=work+old, added=0;
             if(lit.HasValue && adults+arriving>0)
             {
                 var l=D(w,"pop","lit");
                 l[g]=(l[g]*adults+lit.Value*arriving)/(adults+arriving);
             }
-            for(int i=0;i<3;i++) {double amount=Math.Max(0,add[i]); n[g*3+i]+=amount; added+=amount;}
+            for(int i=0;i<3;i++) {double amount=Math.Max(0,i==0?child:i==1?work:old); n[g*3+i]+=amount; added+=amount;}
             double total=Total(n,g);
             ResizeMood(w,g,total-added,total,added);
             D(w,"households","heads")[g]=total;
-            return add[0]+add[1]+add[2];
+            return child+work+old;
         }
     }
 }

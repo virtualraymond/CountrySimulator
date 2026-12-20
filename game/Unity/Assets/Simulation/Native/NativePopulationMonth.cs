@@ -99,8 +99,10 @@ namespace Ledger.Simulation
                 }
             }
             // Publish month and year after staff have been fitted, as in the packet adapter.
-            var month=new double[S*9];
-            var year=(double[])Values(p["year"]).Clone();
+            var month=MonthBuffers.Size(ref buffers.Month,S*9);
+            var previousYear=Values(p["year"]);
+            var year=MonthBuffers.Size(ref buffers.Year,previousYear.Length);
+            previousYear.CopyTo(year,0);
             PopulationTotals.Calculate(S,P,factor,Values(p["n"]),Values(inputs["realSpend"]),
                 w.Column<double>(p["E"]),w.Column<double>(p["lit"]),Values(world["flows"]["pop"]),
                 year,Values(city["Pr"]),Values(city["Ps"]),access,growth,w.Column<double>(h["heads"]),

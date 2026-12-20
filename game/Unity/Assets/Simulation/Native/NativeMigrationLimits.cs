@@ -25,14 +25,20 @@ namespace Ledger.Simulation
                 jobless[s]=At(w,w.State["households"]["jobless"],s);
             }
             int domestic=exits.Domestic.Count;
-            var rows=new MigrationLimits.Exit[domestic+exits.Overseas.Count];
+            var storage=w.Demography??new NativePopulation.MonthBuffers();
+            int count=domestic+exits.Overseas.Count;
+            if(storage.Exits==null || storage.Exits.Length<count) storage.Exits=new MigrationLimits.Exit[count];
+            var rows=storage.Exits;
+            var ages=D(w,"pop","n");
+            var shadow=NativePopulation.MonthBuffers.Size(ref storage.Shadow,ages.Length);
+            ages.CopyTo(shadow,0);
             for(int i=0;i<domestic;i++)
             {
                 var e=exits.Domestic[i];
                 rows[i]=new MigrationLimits.Exit { Index=i,Source=e.Source,Profession=e.Profession,Group=e.Group,
                     Destination=e.Destination,Target=e.Target,Room=e.Room,Child=e.Child,Work=e.Work,Old=e.Old };
             }
-            for(int i=domestic;i<rows.Length;i++)
+            for(int i=domestic;i<count;i++)
             {
                 var e=exits.Overseas[i-domestic];
                 rows[i]=new MigrationLimits.Exit { Index=i,Source=e.Source,Profession=e.Profession,
@@ -82,7 +88,7 @@ namespace Ledger.Simulation
                 }
                 row.Emit(reasons);
             }
-            MigrationLimits.Calculate(S,S+R,P,co,rows,(double[])D(w,"pop","n").Clone(),mf,
+            MigrationLimits.Calculate(S,S+R,P,co,new ArraySegment<MigrationLimits.Exit>(rows,0,count),shadow,mf,
                 co>=0?Scalar.Real(w.Data["populationMeta"]["pw"][co]):0,quota,jobless,capped,
                 Entries(ties),Entries(noted),Limit,(i,value)=>ties[i]=value,Transfer,Report);
         }

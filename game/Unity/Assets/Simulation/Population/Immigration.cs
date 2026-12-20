@@ -107,6 +107,12 @@ namespace Ledger.Simulation
             var home = new double[regions];
             for (int r = 0; r < regions; r++) home[r] = Value(r, ha);
             var entries=result.Entries;
+            var byOwner=new List<int>[laws.Length];
+            for(int i=0;i<ports.Length;i++)
+            {
+                int owner=owners[ports[i].state];
+                if((uint)owner<(uint)laws.Length) (byOwner[owner]??=new List<int>()).Add(i);
+            }
             for (int n = 0; n < laws.Length; n++)
             {
                 double policy = laws[n] == 0 ? .1 : laws[n] == 1 ? .6 : 1;
@@ -117,9 +123,11 @@ namespace Ledger.Simulation
                     if (!(kIn > 0) || year < ((double?)profile["kInFrom"] ?? 0)) continue;
                     int t = -1, k = n * regions + r;
                     double dest = 0, duration = 0;
-                    foreach (var port in ports)
+                    if(byOwner[n]==null) continue;
+                    foreach (int index in byOwner[n])
                     {
-                        if (owners[port.state] != n || port.sail[r] < 0) continue;
+                        var port=ports[index];
+                        if (port.sail[r] < 0) continue;
                         if (t < 0 || port.value > dest)
                         {
                             t = port.state;

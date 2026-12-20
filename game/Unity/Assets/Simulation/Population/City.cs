@@ -96,14 +96,21 @@ namespace Ledger.Simulation
 
         internal Dictionary<string,double[]> Calculate(int states,double mf,double weeks,double[] people,
             double[] fed,double[] traffic,double[] lodgingSales,double[] rent,double[] prices,double[] places,
-            bool first,int[] owners,int[] housing,JToken pins)
+            bool first,int[] owners,int[] housing,JToken pins,NativePopulation.MonthBuffers buffers=null)
         {
+            buffers??=new NativePopulation.MonthBuffers();
+            static double[] Clear(ref double[] data,int size)
+            {
+                var result=NativePopulation.MonthBuffers.Size(ref data,size);
+                Array.Clear(result,0,size);
+                return result;
+            }
             int groups=states*professions;
-            var city = new double[groups];
-            var slum = new double[groups];
-            var crowd = new double[states];
-            var pressure = new double[states];
-            var caps = new double[states];
+            var city = Clear(ref buffers.City,groups);
+            var slum = Clear(ref buffers.Slum,groups);
+            var crowd = Clear(ref buffers.Crowd,states);
+            var pressure = Clear(ref buffers.Pressure,states);
+            var caps = Clear(ref buffers.Caps,states);
             var svCity = new double[states];
             var pc = new double[states];
             var pr = new double[states];
