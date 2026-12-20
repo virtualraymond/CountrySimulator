@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
@@ -75,7 +76,7 @@ namespace Ledger.Simulation
                 Buffer.BlockCopy(bytes, 0, result, 0, bytes.Length);
                 return result;
             }
-            int states = (int)packet["states"], groups = states * professions;
+            int states = (int)packet["states"];
             double mf = (double)packet["mf"], weeks = (double)packet["weeks"];
             var people = Read("people");
             var fed = Read("fed");
@@ -84,6 +85,20 @@ namespace Ledger.Simulation
             var rent = Read("rent");
             var prices = lodging >= 0 ? Read("prices") : new double[states];
             var places = Places(packet, states);
+            var values=Calculate(states,mf,weeks,people,fed,traffic,lodgingSales,rent,prices,places,
+                (bool)packet["first"],packet["owners"].ToObject<int[]>(),packet["housing"].ToObject<int[]>(),packet["pins"]);
+            var result=new JObject();
+            foreach(var pair in values)result[pair.Key]=Encode(pair.Value);
+            return result;
+        }
+
+        internal static City For(GameTables tables)=>Cache.GetValue(tables,t=>new City(t));
+
+        internal Dictionary<string,double[]> Calculate(int states,double mf,double weeks,double[] people,
+            double[] fed,double[] traffic,double[] lodgingSales,double[] rent,double[] prices,double[] places,
+            bool first,int[] owners,int[] housing,JToken pins)
+        {
+            int groups=states*professions;
             var city = new double[groups];
             var slum = new double[groups];
             var crowd = new double[states];
@@ -103,7 +118,7 @@ namespace Ledger.Simulation
             {
                 double? Pin(string key)
                 {
-                    if (!(packet["pins"][key] is JObject values)) return null;
+                    if (!(pins?[key] is JObject values)) return null;
                     return (double?)(values[(string)tables["states"][s]["id"]] ?? values["*"]);
                 }
                 int offset = s * professions;
@@ -155,15 +170,15 @@ namespace Ledger.Simulation
                 double flow = Pin("traffic") ?? (mean > 0 ? 10 * Math.Min(2, traffic[s] / mean) : 0);
                 pressure[s] = Pin("pressure") ?? Math.Max(0, Math.Min(100, 60 * crowd[s] * (1 - .5 * bonus) + flow));
                 double price = Pin("rent") ?? prices[s];
-                rent[s] = (bool)packet["first"] ? price : rent[s] + (price - rent[s]) * mf / 60;
-                int owner = (int)packet["owners"][s];
-                caps[s] = (int)packet["housing"][owner] == 2 ? 1.2 * rent[s] : 0;
+                rent[s] = first ? price : rent[s] + (price - rent[s]) * mf / 60;
+                int owner = owners[s];
+                caps[s] = housing[owner] == 2 ? 1.2 * rent[s] : 0;
             }
-            return new JObject
+            return new Dictionary<string,double[]>
             {
-                ["city"] = Encode(city), ["slum"] = Encode(slum), ["places"] = Encode(places),
-                ["crowd"] = Encode(crowd), ["pressure"] = Encode(pressure), ["rentAvg"] = Encode(rent), ["rentCap"] = Encode(caps),
-                ["svCity"] = Encode(svCity), ["Pc"] = Encode(pc), ["Pr"] = Encode(pr), ["Ps"] = Encode(ps), ["cityShare"] = Encode(cityShare)
+                ["city"] = city, ["slum"] = slum, ["places"] = places,
+                ["crowd"] = crowd, ["pressure"] = pressure, ["rentAvg"] = rent, ["rentCap"] = caps,
+                ["svCity"] = svCity, ["Pc"] = pc, ["Pr"] = pr, ["Ps"] = ps, ["cityShare"] = cityShare
             };
         }
     }

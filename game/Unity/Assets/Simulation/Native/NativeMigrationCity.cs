@@ -1,59 +1,46 @@
 using System;
-using System.IO;
-using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
     public static partial class NativeMigration
     {
-        static byte[] Encode(double[] a)
-        {
-            var b=new byte[8*a.Length];
-            Buffer.BlockCopy(a,0,b,0,b.Length);
-            return b;
-        }
-
         public static JObject City(NativeWorld w,JArray reasons,JObject scratch,JObject inputs,double mf)
         {
             var t=NativeData.Tables(w.Data);
             var p=w.State["pop"];
             int states=t["states"].Count;
-            var packet=new JObject {
-                ["states"]=states, ["mf"]=mf, ["first"]=inputs["first"], ["weeks"]=p["weeksAcc"],
-                ["people"]=Encode(D(w,"pop","n")), ["fed"]=Encode(w.Column<double>(inputs["fed"])),
-                ["traffic"]=Encode(D(w,"pop","trafficAcc")), ["lodged"]=Encode(D(w,"pop","lodgAcc")),
-                ["rent"]=Encode(D(w,"pop","rentAvg")), ["owners"]=NativeWorld.NumericRows(w.Column(w.State["states"]["nation"])),
-                ["housing"]=NativeWorld.NumericRows(w.Column(w.State["nations"]["housing"])),
-                ["pins"]=p["pin"] as JObject??new JObject()
-            };
+            var prices=new double[states];
+            var places=new double[states];
             var recipes=new Recipes(t);
             int lodging=recipes.ServiceIndex("lodging");
             if(lodging>=0)
             {
-                var prices=D(w,"services","price");
-                packet["prices"]=Encode(Enumerable.Range(0,states).Select(s=>prices[s*recipes.ServiceCount+lodging]).ToArray());
-                var types=new JArray();
-                using var bytes=new MemoryStream();
-                using var writer=new BinaryWriter(bytes);
-                foreach(var b in w.State["buildings"])
+                var servicePrices=D(w,"services","price");
+                for(int i=0;i<states;i++)prices[i]=servicePrices[i*recipes.ServiceCount+lodging];
+                foreach(JObject b in w.State["buildings"])
                 {
-                    if(!(Scalar.Real(b["capacity"])>0)) continue;
-                    writer.Write(types.Count);writer.Write(Scalar.Integer(b["state"]));writer.Write(Scalar.Real(b["capacity"]));
-                    types.Add(new JObject{["type"]=b["type"],["method"]=b["method"]});
+                    double capacity=Scalar.Real(b["capacity"]);
+                    if(!(capacity>0))continue;
+                    int state=Scalar.Integer(b["state"]);
+                    foreach(var output in recipes.ForBuilding(b).Outputs)
+                        if(output.IsService && output.Index==lodging)
+                            places[state]+=capacity*output.PerCapacity*52/12;
                 }
-                packet["types"]=types;
-                packet["buildings"]=bytes.ToArray();
             }
-            var result=Ledger.Simulation.City.Run(packet,t);
+            var policy=w.Column(w.State["nations"]["housing"]);
+            var housing=new int[policy.Length];
+            for(int i=0;i<housing.Length;i++)housing[i]=NativeWorld.IntegerAt(policy,i);
+            var result=Ledger.Simulation.City.For(t).Calculate(states,mf,Scalar.Real(p["weeksAcc"]),
+                D(w,"pop","n"),w.Column<double>(inputs["fed"]),D(w,"pop","trafficAcc"),D(w,"pop","lodgAcc"),
+                D(w,"pop","rentAvg"),prices,places,Scalar.Flag(inputs["first"]),
+                w.Column<int>(w.State["states"]["nation"]),housing,p["pin"] as JObject);
             var c=new JObject();
-            foreach(var prop in result.Properties())
+            foreach(var pair in result)
             {
-                byte[] bytes=(byte[])prop.Value;
-                bool temporary=prop.Name is "svCity" or "Pc" or "Pr" or "Ps" or "cityShare";
-                var a=temporary?new double[states]:D(w,"pop",prop.Name);
-                Buffer.BlockCopy(bytes,0,a,0,bytes.Length);
-                if(temporary) c[prop.Name]=w.AddColumn(a);
+                if(pair.Key is "svCity" or "Pc" or "Pr" or "Ps" or "cityShare")
+                    c[pair.Key]=w.AddColumn(pair.Value);
+                else if(pair.Key!="rentAvg")Array.Copy(pair.Value,D(w,"pop",pair.Key),pair.Value.Length);
             }
             return c;
         }

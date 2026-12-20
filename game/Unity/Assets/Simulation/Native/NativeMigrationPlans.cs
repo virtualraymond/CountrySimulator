@@ -68,7 +68,7 @@ namespace Ledger.Simulation
         sealed class Departures
         {
             internal readonly List<MigrationPlans.Move> Domestic=new List<MigrationPlans.Move>();
-            internal readonly List<JObject> Overseas=new List<JObject>();
+            internal readonly List<Emigration.Departure> Overseas=new List<Emigration.Departure>();
         }
 
         static byte[] Plans(NativeWorld w,GameTables t,JObject inputs,double mf,Departures exits)

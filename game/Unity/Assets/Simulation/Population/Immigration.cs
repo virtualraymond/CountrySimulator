@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -35,6 +36,26 @@ namespace Ledger.Simulation
             return (double)pt["par"] * Math.Max(wage - rent + living, land);
         }
 
+        internal sealed class Arrivals
+        {
+            internal readonly List<Entry> Entries=new List<Entry>();
+            internal readonly List<(int State,int Region,double Back,double Payment,double Remit)> Returns=new();
+        }
+        internal sealed class Entry
+        {
+            internal int State,Region,Key;
+            internal double Amount;
+            internal List<(int Group,double Child,double Adult,double Old,double Gold)> Groups;
+            internal double[] Note;
+            internal JObject Export()
+            {
+                var row=new JObject { ["t"]=State,["r"]=Region,["k"]=Key,["amount"]=Amount,
+                    ["groups"]=new JArray(Groups.Select(g=>new JArray(g.Group,g.Child,g.Adult,g.Old,g.Gold))) };
+                if(Note!=null)row["note"]=new JArray(Note);
+                return row;
+            }
+        }
+
         public static JObject Run(JObject packet, GameTables tables)
         {
             if (!(bool)packet["active"]) return new JObject();
@@ -44,15 +65,28 @@ namespace Ledger.Simulation
             var owners = packet["nation"].ToObject<int[]>();
             var wages = packet["relative"].ToObject<double[]>();
             var laws = packet["law"].ToObject<int[]>();
-            var population = new double[laws.Length];
             var people = Read(packet["people"]);
             var berth = Read(packet["left"]);
             var arrived = Read(packet["arrived"]);
             var prior = Read(packet["noted"]);
             var five = Read(packet["five"]);
             var ten = Read(packet["ten"]);
-            int regions = profiles.Count, professions = wages.Length;
             var ports = packet["routes"].Select(p => (state: (int)p["t"], value: PortValue(p), sail: p["sail"].ToObject<double[]>())).ToArray();
+            var result=Calculate(tables,mf,year,hand,ha,profiles.ToArray(),packet["hungry"].ToArray(),owners,wages,laws,
+                people,berth,arrived,prior,five,ten,ports,packet["purse"]?.ToObject<double[]>());
+            return new JObject {
+                ["entries"]=new JArray(result.Entries.Select(e=>e.Export())),
+                ["returns"]=new JArray(result.Returns.Select(r=>new JArray(r.State,r.Region,r.Back,r.Payment,r.Remit)))
+            };
+        }
+
+        internal static Arrivals Calculate(GameTables tables,double mf,double year,double hand,int ha,
+            JToken[] profiles,JToken[] hungry,int[] owners,double[] wages,int[] laws,double[] people,double[] berth,
+            double[] arrived,double[] prior,double[] five,double[] ten,(int state,double value,double[] sail)[] ports,double[] purse)
+        {
+            int regions=profiles.Length,professions=wages.Length;
+            var population=new double[laws.Length];
+            var result=new Arrivals();
             for (int s = 0; s < owners.Length; s++)
             {
                 double total = 0;
@@ -60,7 +94,7 @@ namespace Ledger.Simulation
                 population[owners[s]] += total;
             }
 
-            var purse = packet["purse"] is JArray balances ? balances.ToObject<double[]>() : new double[regions];
+            purse??=new double[regions];
             // Reserve against the same purse in the order payAcross will debit it.
             double Reserve(int r, double wanted)
             {
@@ -72,7 +106,7 @@ namespace Ledger.Simulation
             double Value(int r, int q) => Emigration.Prospects(profiles[r], year, hand, wages[q] / wages[ha]);
             var home = new double[regions];
             for (int r = 0; r < regions; r++) home[r] = Value(r, ha);
-            var entries = new JArray();
+            var entries=result.Entries;
             for (int n = 0; n < laws.Length; n++)
             {
                 double policy = laws[n] == 0 ? .1 : laws[n] == 1 ? .6 : 1;
@@ -93,7 +127,7 @@ namespace Ledger.Simulation
                             duration = port.sail[r];
                         }
                     }
-                    double push = Push(profile, packet["hungry"][r], year);
+                    double push = Push(profile, hungry[r], year);
                     double amount = 0;
                     if (t >= 0 && home[r] > 0)
                     {
@@ -106,7 +140,7 @@ namespace Ledger.Simulation
                     bool note = (prior[k] == 0 && amount > 0) ||
                         (prior[k] > 0 && (!(amount > 0) || Math.Abs(amount / prior[k] - 1) >= .25));
                     if (!(amount > 0) && !note) continue;
-                    var groups = new JArray();
+                    var groups=new List<(int,double,double,double,double)>();
                     if (amount > 0)
                     {
                         berth[t] -= amount;
@@ -116,18 +150,18 @@ namespace Ledger.Simulation
                             if (q < 0 || !((double)share.Value > 0)) continue;
                             double count = amount * (double)share.Value;
                             double gold = Reserve(r, count * 4 * Value(r, q) * (12d / 52));
-                            groups.Add(new JArray(t * professions + q, .20 * count, .75 * count, .05 * count, gold));
+                            groups.Add((t * professions + q, .20 * count, .75 * count, .05 * count, gold));
                         }
                     }
-                    var entry = new JObject { ["t"] = Math.Max(0, t), ["r"] = r, ["k"] = k, ["amount"] = amount, ["groups"] = groups };
-                    if (note) entry["note"] = new JArray(home[r], dest, push);
+                    var entry=new Entry { State=Math.Max(0,t),Region=r,Key=k,Amount=amount,Groups=groups };
+                    if(note)entry.Note=new[]{home[r],dest,push};
                     entries.Add(entry);
                 }
             }
 
             // The return payment precedes the remittance even for the same
             // state, profession and region. The bank ledger records both.
-            var returns = new JArray();
+            var returns=result.Returns;
             for (int s = 0; s < owners.Length; s++)
                 for (int r = 0; r < regions; r++)
                 {
@@ -135,9 +169,9 @@ namespace Ledger.Simulation
                     double back = .0025 * mf * five[k];
                     double payment = back > 0 ? Reserve(r, back * 12 * home[r] * .45) : 0;
                     double remit = Reserve(r, .05 * home[r] * .45 * 12 * ten[k] * mf / 12);
-                    if (back > 0 || remit > 0) returns.Add(new JArray(s, r, back, payment, remit));
+                    if (back > 0 || remit > 0) returns.Add((s,r,back,payment,remit));
                 }
-            return new JObject { ["entries"] = entries, ["returns"] = returns };
+            return result;
         }
     }
 }

@@ -232,9 +232,14 @@ namespace Ledger.Simulation
 
         public static void ResizeMood(NativeWorld w,int g,double before,double after,double added=0)
         {
+            ResizeMood(w,null,g,before,after,added);
+        }
+
+        internal static void ResizeMood(NativeWorld w,Transfers columns,int g,double before,double after,double added=0)
+        {
             var p=w.State["politics"];
             if(p?["headsPrev"]==null) return;
-            var prev=w.Column<double>(p["headsPrev"]);
+            var prev=columns?.Previous??w.Column<double>(p["headsPrev"]);
             if(prev[g]<=0) return;
             double remaining=Math.Max(0,after-added), f=before>0?remaining/before:0;
             if(w.Origins!=null)
@@ -247,8 +252,10 @@ namespace Ledger.Simulation
                 var origins=Origin(p,g,before);
                 foreach(var prop in origins.Properties().ToArray()) NativeWorld.Put(origins,prop.Name,Scalar.Real(prop.Value)*f);
             }
-            w.Column<double>(p["fired"])[g]*=f;
-            foreach(string key in new[]{"rad","loy"}) w.Column<double>(p[key])[g]*=after>0?remaining/after:0;
+            double share=after>0?remaining/after:0;
+            (columns?.Fired??w.Column<double>(p["fired"]))[g]*=f;
+            (columns?.Rad??w.Column<double>(p["rad"]))[g]*=share;
+            (columns?.Loy??w.Column<double>(p["loy"]))[g]*=share;
             prev[g]=after;
         }
 

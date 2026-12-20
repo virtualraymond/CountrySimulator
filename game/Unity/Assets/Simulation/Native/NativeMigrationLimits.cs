@@ -10,7 +10,7 @@ namespace Ledger.Simulation
     {
         static JObject Factor(string key,double value)=>new JObject{["factor"]=key,["value"]=value};
         static void ApplyLimits(NativeWorld w,GameTables t,JArray reasons,Departures exits,double mf,
-            Action<int,int,double> across,Func<JObject,double[],double> emigrate)
+            Action<int,int,double> across,Func<Emigration.Departure,double[],double> emigrate)
         {
             int S=t["states"].Count,R=t.Rows("overseas_regions").Count(),P=Scalar.Integer(w.State["pop"]["nP"]);
             int co=t.Has("professions")?t["professions"].IndexOf("cottagers"):-1;
@@ -36,10 +36,8 @@ namespace Ledger.Simulation
             for(int i=domestic;i<rows.Length;i++)
             {
                 var e=exits.Overseas[i-domestic];
-                var take=e["take"];
-                rows[i]=new MigrationLimits.Exit { Index=i,Source=Scalar.Integer(e["s"]),Profession=Scalar.Integer(e["p"]),
-                    Group=Scalar.Integer(e["g"]),Destination=S+Scalar.Integer(e["r"]),Target=Scalar.OptionalInteger(e["q"])??0,
-                    Room=Scalar.OptionalReal(e["room"])??0,Child=Scalar.Real(take[0]),Work=Scalar.Real(take[1]),Old=Scalar.Real(take[2]) };
+                rows[i]=new MigrationLimits.Exit { Index=i,Source=e.Source,Profession=e.Profession,
+                    Group=e.Group,Destination=S+e.Region,Target=0,Room=0,Child=e.Take[0],Work=e.Take[1],Old=e.Take[2] };
             }
             static IEnumerable<(int,double)> Entries(double[] values)
             {
@@ -81,12 +79,12 @@ namespace Ledger.Simulation
                 else if(i>=domestic)
                 {
                     var e=exits.Overseas[i-domestic];
-                    because.Add(Factor("gap",Scalar.Real(e["gap"])));
-                    because.Add(Factor("p_home",Scalar.Real(e["pHome"])));
-                    because.Add(Factor("p_dest",Scalar.Real(e["pDest"])));
-                    because.Add(Factor("cost_weeks",Scalar.Real(e["cost"])));
-                    because.Add(Factor("chain",Scalar.Real(e["chain"])));
-                    because.Add(Factor("land",Scalar.OptionalReal(e["land"])??0));
+                    because.Add(Factor("gap",e.Gap));
+                    because.Add(Factor("p_home",e.Home));
+                    because.Add(Factor("p_dest",e.Pay));
+                    because.Add(Factor("cost_weeks",e.Cost));
+                    because.Add(Factor("chain",e.Chain));
+                    because.Add(Factor("land",0));
                 }
                 reasons.Add(new JObject{
                     ["kind"]="migrate",["actor"]=State(s),["act"]=d<S?"move":"emigrate",

@@ -107,6 +107,7 @@ namespace Ledger.Simulation
                 prof.Select(row=>Scalar.Real(row["births"])).ToArray(),
                 prof.Select((row,j)=>Scalar.Text(row["birthsTo"])=="hands" && hands>=0?hands:j).ToArray());
             var rates=Values(p["dRate"]);
+            var columns=new NativeMigration.Transfers(w);
             for (int s=0;s<S;s++)
             {
                 for (int q=0;q<P;q++)
@@ -114,14 +115,14 @@ namespace Ledger.Simulation
                     int g=s*P+q, a=g*3;
                     double before=ages[a]+ages[a+1]+ages[a+2];
                     rates[g]=groups[g].DeathRate;
-                    if (before>0) NativeMigration.ResizeMood(w,g,before,groups[g].Survivors);
+                    if (before>0) NativeMigration.ResizeMood(w,columns,g,before,groups[g].Survivors);
                 }
                 flows[8*s]=states[s].Born; flows[8*s+1]=states[s].Died;
                 for (int q=0;q<P;q++)
                 {
                     int g=s*P+q;
                     double born=groups[g].Born;
-                    NativeMigration.ResizeMood(w,g,groups[g].Survivors,groups[g].Survivors+born,born);
+                    NativeMigration.ResizeMood(w,columns,g,groups[g].Survivors,groups[g].Survivors+born,born);
                     for (int i=0;i<3;i++) ages[g*3+i]=next[g*3+i];
                 }
             }
