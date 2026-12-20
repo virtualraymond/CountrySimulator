@@ -15,7 +15,7 @@ namespace Ledger.Simulation
         static int Week(NativeWorld w)=>(int)w.State["week"];
         static string Id(NativeWorld w,int n)=>(string)w.Data["nations"]["rows"][n]["id"];
         static JObject Actor(NativeWorld w,int n)=>n<0?null:new JObject{["type"]="nation",["id"]=Id(w,n)};
-        static double Resistance(NativeWorld w,int t)
+        static double Resistance(NativeWorld w,int t,int leader=-1,JObject details=null)
         {
             var d=w.State["diplo"];
             int count=Size(w);
@@ -27,12 +27,28 @@ namespace Ledger.Simulation
                 if(t==l || !Organized(w,l)) continue;
                 double c=(double)b["cohesion"],mult=c>=80?1.2:c>=60?1.1:c>=40?1:c>=20?.8:.5;
                 int i=t*count+l;
-                sum+=(100+(b["members"].Values<int>().Contains(t)?300:0)+200*Dependency(w)[i]*(1+DepMult(b))+
-                    (border[i]!=0?150:0)+(At(w,d["agree"],i)>=1?300:0))*mult;
+                double depValue=Dependency(w)[i],dep=200*depValue*(1+DepMult(b));
+                int member=b["members"].Values<int>().Contains(t)?300:0,edge=border[i]!=0?150:0,agreement=At(w,d["agree"],i)>=1?300:0;
+                double total=(100+member+dep+edge+agreement)*mult;
+                sum+=total;
+                if(details!=null&&leader==l)
+                {
+                    var lines=new JArray();
+                    if(DepMult(b)>0) lines.Add("Trade League principle: Foreign investment +50%");
+                    details["gen"]=new JObject{["base"]=100,["member"]=member,["dep"]=Hundredth(dep),["depValue"]=Hundredth(depValue),
+                        ["depLines"]=lines,["border"]=edge,["agreement"]=agreement,["mult"]=Hundredth(mult),["total"]=Hundredth(total)};
+                    details["target"]=total;
+                }
             }
             var people=w.Column<double>(w.State["households"]["pop"]);
             for(int i=0;i<people.Length;i++) if(At(w,w.State["states"]["nation"],i)==t) pop+=people[i];
             double res=(25+25*Math.Min(100,pop*1000/1e6))*Math.Max(0,1+ResistanceLaws(w,t));
+            if(details!=null)
+            {
+                details["target"]=Hundredth(1000*((double?)details["target"]??0)/(res+sum));
+                details["resistance"]=Hundredth(res);
+                details["own"]=Hundredth(1000*res/(res+sum));
+            }
             return 1000*res/(res+sum);
         }
         static double Advantage(NativeWorld w,int l,int t)
@@ -44,7 +60,7 @@ namespace Ledger.Simulation
                 if(rival!=l) top=Math.Max(top,leverage[rival*Size(w)+t]);
             return leverage[l*Size(w)+t]-top;
         }
-        static double Cohesion(NativeWorld w,JObject bloc,int extra=-1)
+        static double Cohesion(NativeWorld w,JObject bloc,int extra=-1,JObject parts=null)
         {
             int l=(int)bloc["leader"],count=Size(w),goods=(int)w.State["dims"]["nGoods"];
             var members=bloc["members"].Values<int>().ToList();
@@ -76,6 +92,21 @@ namespace Ledger.Simulation
             double worst=others.Select(n=>Convert.ToDouble(rel.GetValue(n*count+l))).Append(0).Min();
             var dep=Dependency(w);
             double dependence=others.Select(n=>dep[n*count+l]).DefaultIfEmpty(3.5).Min();
+            if(parts!=null)
+            {
+                parts["base"]=15;
+                parts["short"]=-5*shortage;
+                parts["top"]=3*top;
+                parts["gdp"]=Hundredth(50*share);
+                parts["relations"]=Hundredth(worst);
+                parts["dependence"]=Hundredth(50*(dependence-3.5)/5);
+                parts["members"]=-members.Count;
+                parts["nShort"]=shortage;
+                parts["nTop"]=top;
+                parts["share"]=Hundredth(share);
+                parts["worstRel"]=Hundredth(worst);
+                parts["worstDep"]=Hundredth(dependence);
+            }
             return Math.Min(100,Math.Max(0,15-5*shortage+3*top+50*share+worst+50*(dependence-3.5)/5-members.Count));
         }
         static JObject Invite(NativeWorld w,int l,int t)

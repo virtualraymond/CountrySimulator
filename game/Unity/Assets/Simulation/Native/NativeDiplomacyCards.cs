@@ -21,15 +21,19 @@ namespace Ledger.Simulation
         {
             if(D("rel",b*N+a)<(int)Thresholds[kind]) return false;
             if((kind!="treaty" && kind!="pact") || !tables.Rows("laws").Any()) return true;
+            return (double)Answer(b,a)["score"]>=0;
+        }
+        JObject Answer(int b,int a)
+        {
             double ga=GdpGold(w,a),gb=GdpGold(w,b);
             double cmp=5*(ga-gb)/Math.Max(Math.Max(ga,gb),1e-9);
             double min=Math.Max(30000,Math.Min(ga,gb)),trade=Mutual(a,b)/52;
-            var laws=tables["laws"];
-            int[] Rows(string group)=>Enumerable.Range(0,laws.Count).Where(i=>(string)laws[i]["group"]==group)
+            var laws=tables.Has("laws")?tables["laws"]:null;
+            int[] Rows(string group)=>Enumerable.Range(0,laws?.Count??0).Where(i=>(string)laws[i]["group"]==group)
                 .OrderBy(i=>(int?)laws[i]["order"]??0).ToArray();
             var economy=Rows("economic_system"); var tariffs=Rows("tariff");
             bool Planned(int n)=>(string)laws[economy[(int)Read(politics["law"],n*21)]]["id"]=="economic_system.planned_economy";
-            int own=(int)Read(politics["law"],b*21+1);
+            int own=(int)Read(politics?["law"],b*21+1);
             double Stance(int group,int step)
             {
                 int row=tariffs[step],i=b*8+group;
@@ -44,11 +48,24 @@ namespace Ledger.Simulation
                 return Math.Max(-2,Math.Min(2,s));
             }
             double groups=0;
-            for(int g=0;g<8;g++) groups+=12.5*Read(politics["clout"],b*8+g)*(Stance(g,0)-Stance(g,own));
-            double score=-25+Math.Max(-10,Math.Min(10,2*cmp))+Math.Max(1,Math.Min(10,50000*trade/min))
-                -5+Math.Max(-10,Math.Min(10,4*cmp))+Math.Max(1,Math.Min(25,100000*trade/min))
-                +(Planned(a)!=Planned(b)?-50:0)+groups;
-            return score>=0;
+            var parts=new JArray();
+            var ids=tables.Rows("interest_groups").ToArray();
+            for(int g=0;g<8;g++)
+            {
+                double v=politics!=null && tariffs.Length>0 ?
+                    12.5*Read(politics["clout"],b*8+g)*(Stance(g,0)-Stance(g,own)):0;
+                groups+=v;
+                parts.Add(new JObject{["id"]=g<ids.Length?(string)ids[g]["id"]:g.ToString(),["v"]=v});
+            }
+            double econ=politics!=null && economy.Length>0 && Planned(a)!=Planned(b)?-50:0;
+            JObject Side(double basis,double mult,double scale,double max) => new JObject{
+                ["base"]=basis,["gdp"]=Math.Max(-10,Math.Min(10,mult*cmp)),
+                ["trade"]=Math.Max(1,Math.Min(max,scale*trade/min))};
+            var give=Side(-25,2,50000,10); var receive=Side(-5,4,100000,25);
+            double score=(double)give["base"]+(double)give["gdp"]+(double)give["trade"]
+                +(double)receive["base"]+(double)receive["gdp"]+(double)receive["trade"]+econ+groups;
+            return new JObject{["score"]=score,["freeTrade"]=own==0 || tariffs.Length==0,
+                ["give"]=give,["receive"]=receive,["econ"]=econ,["groups"]=groups,["parts"]=parts};
         }
         internal JArray ResolveCard(JObject card,string choice)
         {
