@@ -19,7 +19,13 @@ namespace Ledger.RealEarth
             internal Ring(int state, JToken path)
             {
                 State = state;
-                Vertices = path.Select(p => new Point((double)p[0], (double)p[1])).ToArray();
+                if(path.Annotation<double[]>() is double[] coordinates)
+                {
+                    Vertices=new Point[coordinates.Length/2];
+                    for(int i=0;i<Vertices.Length;i++)
+                        Vertices[i]=new Point(coordinates[2*i],coordinates[2*i+1]);
+                }
+                else Vertices = path.Select(p => new Point((double)p[0], (double)p[1])).ToArray();
                 Left = Vertices.Min(p => p.X);
                 Right = Vertices.Max(p => p.X);
                 Top = Vertices.Min(p => p.Y);

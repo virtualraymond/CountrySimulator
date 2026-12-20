@@ -20,9 +20,45 @@ namespace Ledger.Simulation
             return Load(directory, new CampaignSetup(directory, entry));
         }
 
+        // Only the player calls this after validation and save import. The
+        // atlas consumes pairs of doubles; no settlement rule reads geometry.
+        sealed class PackedMap { }
+        public static void CompactPlayerMap(JObject data)
+        {
+            if(!(data["states"]?["rows"] is JArray states))return;
+            var tables=Tables(data);
+            for(int i=0;i<states.Count;i++)
+            {
+                var state=tables["states"][i];
+                if(!(state["rings"] is JArray rings))continue;
+                foreach(var path in rings)
+                {
+                    if(!(path is JArray points) || points.Count==0)continue;
+                    var coordinates=new double[points.Count*2];
+                    for(int j=0;j<points.Count;j++)
+                    {
+                        coordinates[2*j]=(double)points[j][0];
+                        coordinates[2*j+1]=(double)points[j][1];
+                    }
+                    points.AddAnnotation(coordinates);
+                    points.Clear();
+                }
+                state.Remove("poly");
+                var runtime=(JObject)states[i];
+                runtime.Remove("poly");
+                runtime.Remove("rings");
+                if(state.Annotation<PackedMap>()==null)state.AddAnnotation(new PackedMap());
+            }
+        }
+
         public static JObject Load(string directory, CampaignSetup setup)
         {
             var data = GameTables.ReadJson(File.ReadAllText(Path.Combine(directory, setup.Map + ".runtime.json")));
+            // A replay can reuse the running player's setup. Validate against
+            // the full hash-checked canonical file, including original geometry.
+            var reference=setup.Tables;
+            if(reference.Rows("states").Any(row=>row.Annotation<PackedMap>()!=null))
+                reference=new GameTables(File.ReadAllText(Path.Combine(directory,setup.Map+".json")),reference.Hash);
             if (data.Count != setup.Tables.Count) throw new InvalidDataException("Unexpected table count");
             foreach (var property in data.Properties())
             {
@@ -30,7 +66,7 @@ namespace Ledger.Simulation
                 if (!setup.Tables.Has(name) || !(property.Value is JObject table) ||
                     Scalar.Text(table["table"]) != name || !(table["rows"] is JArray rows))
                     throw new InvalidDataException("Invalid ordered table " + name);
-                var canonical = setup.Tables[name];
+                var canonical = reference[name];
                 if (rows.Count != canonical.Count || Scalar.OptionalInteger(table["schemaVersion"]) != canonical.Version)
                     throw new InvalidDataException("Unexpected table version or size for " + name);
                 var index = new JObject();

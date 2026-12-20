@@ -60,6 +60,9 @@ namespace Ledger.Player
             var data = NativeData.Load(content, setup);
             var notes = new JArray();
             if (!fresh) save = NativeSaveReader.Open(save, content, setup, data, notes);
+#if !LEDGER_PARITY
+            NativeData.CompactPlayerMap(data);
+#endif
             result = string.Join(" · ", notes.Select(x => (string)x["kind"]));
             nation = setup.Tables["nations"].IndexOf(save.Nation);
             if (nation < 0) throw new InvalidDataException("Nation absent from selected map");
