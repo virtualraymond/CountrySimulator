@@ -111,6 +111,7 @@ namespace Ledger.Simulation
 
         public static void Spoil(NativeWorld w, JArray reasons, JObject scratch)
         {
+            using var routeScope = TradeRows.Open(w);
             var goods = new MarketGoods(Tables(w));
             int width = Width(w), cells = Area(w);
             var state = w.State;
@@ -170,15 +171,15 @@ namespace Ledger.Simulation
                 stock[j % cells] -= loss;
                 Record(j % cells, loss);
             }
-            foreach (var r in trade["routes"])
+            foreach (var r in TradeRows.Get(w))
             {
-                int src = (int)r["src"], g = (int)r["good"];
-                double rate = goods.SpoilRates[g], q = (double?)r["waiting"] ?? 0;
+                int src = r.Src, g = r.Good;
+                double rate = goods.SpoilRates[g], q = r.Waiting;
                 if (src < 0 || !(rate > 0 && q > 0)) continue;
                 int i = src * width + g;
                 double loss = q * rate;
-                NativeWorld.Put(r, "waiting", q - loss);
-                if (((double?)r["unpaid"] ?? 0) != 0) NativeWorld.Put(r, "unpaid", (double)r["unpaid"] * (1 - rate));
+                r.Waiting = q - loss;
+                if ((r.Unpaid) != 0) r.Unpaid = r.Unpaid * (1 - rate);
                 stock[i] -= loss;
                 Record(i, loss);
             }

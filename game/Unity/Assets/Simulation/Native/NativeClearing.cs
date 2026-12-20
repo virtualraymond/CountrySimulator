@@ -65,6 +65,7 @@ namespace Ledger.Simulation
 
         public static IEnumerable<string> Days(NativeWorld w, JArray reasons, JObject scratch)
         {
+            using var routeScope = TradeRows.Open(w);
             var state = w.State;
             int week = (int)state["week"], states = (int)state["dims"]["nStates"];
             bool end = new GameDate(week).MonthEnd;
@@ -99,9 +100,9 @@ namespace Ledger.Simulation
                 }
             bool finance=state["fin"] is JObject, defaultBases=markets["base"]==null;
             var seeds=scratch.Annotation<NativeTraders.FreightOrders>()?.Seeds;
-            var routes=state["trade"]?["routes"] as JArray;
+            var routes=TradeRows.Get(w);
             Func<int,double> seed=tag => seeds!=null && tag<seeds.Length ? seeds[tag] :
-                routes!=null && tag<routes.Count ? (double?)routes[tag]["seedFlow"]??0 : 0;
+                routes!=null && tag<routes.Count ? routes[tag].SeedFlow : 0;
             var curves=FlowPlanning.Prices(c.Tables);
             var book = new OrderBook();
             if (!end && order.Length == 0) yield return "first markets";

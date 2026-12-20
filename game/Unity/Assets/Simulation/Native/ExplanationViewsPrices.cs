@@ -26,7 +26,7 @@ namespace Ledger.Simulation
         public string EndName(int x) => x<0 ? (string)Row("overseas_regions",~x)?["id"] ?? $"region {~x}" : (string)Row("states",x)["id"];
         public string EndLabel(int x) => PriceLabel(Row(x<0?"overseas_regions":"states",x<0?~x:x)) ?? EndName(x);
         IEnumerable<JObject> PriceRoutes(int g) =>
-            ((w["trade"] as JObject)?["routes"] as JArray ?? new JArray()).OfType<JObject>().Where(r=>(int)r["good"]==g);
+            (NativeWorld.RouteView((w["trade"] as JObject)?["routes"],good:g) as JArray ?? new JArray()).OfType<JObject>().Where(r=>(int)r["good"]==g);
         static bool PriceLive(JObject r) => (double?)r["flow"]>0 && string.IsNullOrEmpty((string)r["blocked"]);
         public JObject LiveRoute(int g,Func<JObject,bool> test) =>
             PriceRoutes(g).Where(r=>PriceLive(r) && (double?)r["srcPrice"]>0 && test(r))

@@ -50,8 +50,8 @@ namespace Ledger.Simulation
             var (spare,gap) = NativeTraders.InventoryValues(w);
             var trade = w.State["trade"];
             var closed = Values<byte>(w,(w.State["legs"] as JObject)?["closed"]);
-            var live = new Dictionary<(int,int,int,int),JToken>(trade["routes"].Count());
-            foreach (var r in trade["routes"]) live[((int)r["nation"],(int)r["src"],(int)r["dst"],(int)r["good"])] = r;
+            var live = new Dictionary<(int,int,int,int),TradeRow>(TradeRows.Get(w).Count);
+            foreach (var r in TradeRows.Get(w)) live[(r.Nation,r.Src,r.Dst,r.Good)] = r;
             int width = t["goods"].Count;
             double Convert(int nation) => Tariffs.FxRate(book.Par,nation,n);
             foreach (int g in goods)
@@ -97,7 +97,7 @@ namespace Ledger.Simulation
                         sn,dn,src,g,route.Legs.Where((_,i) => route.Modes[i] <= RouteUnits.Rail).ToArray());
                     var offer = new JObject { ["src"]=src, ["dst"]=dst, ["parts"]=parts, ["landed"]=c.Landed*k,
                         ["buyer"]=buyer*k, ["pay"]=(buyer-c.Landed)*k, ["block"]=block,
-                        ["flow"]=(double?)old?["flow"] ?? 0, ["waiting"]=(double?)old?["waiting"] ?? 0,
+                        ["flow"]=old?.Flow ?? 0, ["waiting"]=old?.Waiting ?? 0,
                         ["dear"]=new JObject { ["state"]=state, ["mode"]=mode }, ["partner"]=partner, ["region"]=region };
                     if (at < 0) side.Add(offer); else side[at] = offer;
                 }

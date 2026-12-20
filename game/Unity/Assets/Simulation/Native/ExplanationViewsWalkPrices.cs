@@ -78,7 +78,7 @@ namespace Ledger.Simulation
             if(into!=null && WalkImports(s,g,trail,into,price,seen)) return;
             double leaving=0;
             JObject far=null;
-            foreach(var r in WalkRoutes)
+            foreach(var r in WalkRoutes(s,g))
             {
                 if((int)r["src"]!=s || (int)r["good"]!=g || !((double?)r["flow"]>0) || WalkFlag(r["blocked"]) ||
                     seen.Contains(((int)r["dst"],g))) continue;
@@ -125,7 +125,7 @@ namespace Ledger.Simulation
                     return true;
                 }
             }
-            var routes=WalkRoutes.Where(r=>(int)r["dst"]==s && (int)r["good"]==g).ToList();
+            var routes=WalkRoutes(s,g).Where(r=>(int)r["dst"]==s && (int)r["good"]==g).ToList();
             double Fill(JObject r)
             {
                 if(r["fill"] is JArray a) return a.Values<double>().DefaultIfEmpty(1).Min();

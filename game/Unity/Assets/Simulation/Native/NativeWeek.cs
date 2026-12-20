@@ -126,6 +126,7 @@ namespace Ledger.Simulation
         public static IEnumerable<string> Run(NativeWorld w, JArray reasons,
             Action<string> boundary = null, JObject scratch = null,bool journalOnly=false)
         {
+            using var routeScope = TradeRows.Open(w);
             int week = (int)w.State["week"], seen = reasons.Count;
             var alerts = (JArray)w.State["alerts"];
             int previous = alerts.Count;

@@ -23,11 +23,11 @@ namespace Ledger.Simulation
                 var costs = new RouteCosts(t,graph,book);
                 var byLeg = new Dictionary<int,Saving>();
                 var closed = w.State["legs"]?["closed"] is JObject marker ? w.Column<byte>(marker) : null;
-                foreach (JObject route in trade["routes"])
+                foreach (var route in TradeRows.Get(w))
                 {
-                    double flow=Num(route,"flow");
-                    if(flow<=0 || route["legs"]==null) continue;
-                    var path=NativeRoutes.Path(w,route);
+                    double flow=route.Flow;
+                    if(flow<=0 || route.Path.Legs==null) continue;
+                    var path=route.Path;
                     int g=path.Good, freight=graph.ClassAt(g);
                     double bulk=graph.BulkAt(g);
                     var modes=path.LegMode ?? path.Modes;

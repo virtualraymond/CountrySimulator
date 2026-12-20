@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using Newtonsoft.Json.Linq;
 
@@ -15,7 +16,7 @@ namespace Ledger.Simulation
             if ((bool?)trade?["network"] != true) return;
             var tables = NativeData.Tables(w.Data);
             int n = tables["states"].Count, goods = tables["goods"].Count, week = (int)w.State["week"];
-            int stride = week == 0 && ((JArray)trade["routes"]).Count == 0 ? 1 : Math.Max(1, Math.Min(4, (n + 15) / 16));
+            int stride = week == 0 && TradeRows.Get(w).Count == 0 ? 1 : Math.Max(1, Math.Min(4, (n + 15) / 16));
             int first = week % 4;
             if (first >= stride) return;
 
@@ -53,6 +54,10 @@ namespace Ledger.Simulation
         // After arrivals, recheck each advertised path against current stock, policy and closures.
         public static void Run(NativeWorld w, JObject scratch, Dictionary<string, JObject> byKey,
             Action<int, int, int, RouteUnits.Route, RouteCosts.Breakdown> keep)
+            => Run(w,scratch,byKey.ToDictionary(x=>x.Key,x=>TradeRow.Read(w,x.Value)),keep);
+
+        internal static void Run(NativeWorld w, JObject scratch, Dictionary<string, TradeRow> byKey,
+            Action<int, int, int, RouteUnits.Route, RouteCosts.Breakdown> keep)
         {
             if (scratch["offers"] == null) Freeze(w, scratch);
             if (!(scratch["offers"] is JObject offers)) return;
@@ -75,10 +80,10 @@ namespace Ledger.Simulation
             foreach (var item in byKey)
             {
                 var r = item.Value;
-                int src = (int)r["src"], dst = (int)r["dst"], g = (int)r["good"], nation = (int)r["nation"];
-                if (!((double?)r["flow"] > 0) || src < 0 || dst < 0 || nation != book.Nation[dst] ||
+                int src = r.Src, dst = r.Dst, g = r.Good, nation = r.Nation;
+                if (!(r.Flow > 0) || src < 0 || dst < 0 || nation != book.Nation[dst] ||
                     item.Key != NativeRoutes.Key(tables, nation, src, dst, g)) continue;
-                var path = NativeRoutes.Path(w, r);
+                var path = r.Path;
                 bool valid = true;
                 for (int j = 0; j < path.Legs.Length; j++)
                     if (!Available(path.Legs[j], path.Modes[j])) { valid = false; break; }

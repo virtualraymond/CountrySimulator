@@ -37,7 +37,7 @@ namespace Ledger.Simulation
                     ref var r=ref routes[k];
                     r.Src=src<0 ? -1 : cells.Index(src*G+g);
                     r.Dst=dst<0 ? -1 : cells.Index(dst*G+g);
-                    r.Base=basis[k]; r.Previous=D(rows[k],"anchor");
+                    r.Base=basis[k]; r.Previous=rows[k].Anchor;
                     if(dst<0) continue;
                     domestic=true;
                     r.Landed=landed[k]; r.Lag=graph.LagOf(paths[k]);
@@ -67,7 +67,7 @@ namespace Ledger.Simulation
                     if(r.Dst<0) continue;
                     anchor[k]=r.Anchor;
                     extra[k]=data[r.Dst].Pipe-data[r.Dst].Wanted;
-                    if(r.Seed) NativeWorld.Put(rows[k],"firstOrder",r.First);
+                    if(r.Seed) rows[k].FirstOrder = r.First;
                 }
             }
 
@@ -84,13 +84,13 @@ namespace Ledger.Simulation
                     ref var route=ref routes[k];
                     route.Src=cells.Index(src*G+g); route.Dst=cells.Index(dst*G+g);
                     route.Kept=Kept(r); route.Blocked=Blocked(r); route.Guaranteed=guarantees[k]>=0;
-                    route.New=route.Kept && D(r,"age")==0 && D(r,"margin")>0;
-                    if(route.Kept) { route.Margin=margin[k]; route.Conv=D(r,"conv"); }
+                    route.New=route.Kept && r.Age==0 && r.Margin>0;
+                    if(route.Kept) { route.Margin=margin[k]; route.Conv=r.Conv; }
                     route.Flow=flows[k]; route.Waiting=waitingQty[k];
                     route.Anchor=anchor[k]; route.Extra=extra[k];
-                    route.Seed=D(r,"seedAnchor"); route.First=D(r,"firstOrder");
-                    if(dst<0) route.Average=(double?)r["avg52"];
-                    if(src<0 || dst<0) route.Cost=D(r,"costUnit");
+                    route.Seed=r.SeedAnchor; route.First=r.FirstOrder;
+                    if(dst<0) route.Average=r.Avg52;
+                    if(src<0 || dst<0) route.Cost=r.CostUnit;
                     if(!route.Guaranteed) continue;
                     int i=dst*G+g;
                     route.Target=basis[k]+(markets["localWait"] is JObject wait ? A(wait)[i] :
@@ -131,21 +131,21 @@ namespace Ledger.Simulation
                     var r=rows[k];
                     ref var route=ref routes[k];
                     var result=route.Result(data);
-                    NativeWorld.Put(r,"seedAnchor",result.Seed);
-                    NativeWorld.Put(r,"anchor",route.Anchor);
-                    NativeWorld.Put(r,"target",route.Target);
-                    NativeWorld.Put(r,"flow",flows[k]=result.Flow);
-                    if(destinations[k]<0) NativeWorld.Put(r,"avg52",result.Average);
-                    r["age"]=I(r,"age")+1;
+                    r.SeedAnchor = result.Seed;
+                    r.Anchor = route.Anchor;
+                    r.Target = route.Target;
+                    r.Flow = flows[k]=result.Flow;
+                    if(destinations[k]<0) r.Avg52 = result.Average;
+                    r.Age=r.Age+1;
                     if (result.Unship)
                     {
                         int i=(nations[k]*S+sources[k])*G+goods[k];
                         A(trade["held"])[i]+=waitingQty[k];
-                        Reason(k,"unship",waitingQty[k],(string)r["blocked"]);
+                        Reason(k,"unship",waitingQty[k],r.Blocked);
                         waitingQty[k]=0;
-                        r["waiting"]=0; NativeWorld.Put(r,"unpaid",0);
+                        r.Waiting=0; r.Unpaid = 0;
                     }
-                    NativeWorld.Put(r,"order",orders[k]=result.Order);
+                    r.Order = orders[k]=result.Order;
                 }
             }
         }

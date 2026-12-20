@@ -88,7 +88,7 @@ namespace Ledger.Simulation
                 side:"the new levels need workers and inputs, and run costs a week",type:type,size:1);
         }
 
-        IEnumerable<JObject> WalkRoutes => (w["trade"]?["routes"] as JArray??new JArray()).OfType<JObject>();
+        IEnumerable<JObject> WalkRoutes(int s,int g) => (NativeWorld.RouteView(w["trade"]?["routes"],good:g,state:s) as JArray??new JArray()).OfType<JObject>();
         JArray WalkActions(int s,int g,bool glut)
         {
             var acts=new JArray();
@@ -114,7 +114,7 @@ namespace Ledger.Simulation
                     "the treasury pays the gap between the cost of landed goods and the price here (Food guarantee line)",
                     "a few weeks: the route steps up a quarter a week",$"draws {name} from your other states that have a surplus, so it can starve them"));
             double leaving=0;
-            foreach(var r in WalkRoutes)
+            foreach(var r in WalkRoutes(s,g))
                 if((int)r["src"]==s && (int)r["good"]==g && (double?)r["flow"]>0 && !WalkFlag(r["blocked"]) && !WalkMine((int)r["dst"]))
                     leaving+=(double)r["flow"];
             if(leaving>0 && !Has("export_ban"))

@@ -103,7 +103,7 @@ namespace Ledger.Simulation
                     WhyBonds(trail,n,nation,52);return;
                 case "gold-drain":
                     double Cost(JObject route)=>(double)route["flow"]*((double?)route["landed"]??0);
-                    foreach(var r in (w["trade"]?["routes"] as JArray??new JArray()).OfType<JObject>()
+                    foreach(var r in (NativeWorld.RouteView(w["trade"]?["routes"]) as JArray??new JArray()).OfType<JObject>()
                         .Where(r=>(double?)r["flow"]>0 && (int?)r["dst"]>=0 && Get(w["states"],"nation",(int)r["dst"])==n)
                         .OrderByDescending(Cost).Take(3))
                     {

@@ -92,26 +92,23 @@ namespace Ledger.Simulation
             Stock("shelf",stocks["qty"]); Stock("inputs",stocks["inQty"]); Stock("stores",stocks["store"]);
             Stock("spoiled",flows["spoiled"]); Stock("made",flows["made"]); Stock("pipeline",s["invest"]?["pipeline"]);
 
-            var incoming=new Dictionary<int,List<JToken>>();
+            var incoming=new Dictionary<int,List<TradeRow>>();
             var imports=new double[price.Length];
             var exports=new double[price.Length];
-            bool Blocked(JToken r) => r["blocked"]?.Type switch {
-                JTokenType.String => !string.IsNullOrEmpty((string)r["blocked"]),
-                JTokenType.Boolean or JTokenType.Integer or JTokenType.Float => (bool)r["blocked"],
-                null or JTokenType.Null => false, _=>true };
-            foreach (var r in s["trade"]?["routes"] as JArray ?? new JArray())
+            bool Blocked(TradeRow r) => !string.IsNullOrEmpty(r.Blocked);
+            foreach (var r in TradeRows.Get(w))
             {
-                int src=(int)r["src"], dst=(int)r["dst"], good=(int)r["good"];
+                int src=r.Src, dst=r.Dst, good=r.Good;
                 bool from=src>=0 && src<owners.Length && owners[src]==n, to=dst>=0 && dst<owners.Length && owners[dst]==n;
                 if (to)
                 {
                     int i=dst*width+good;
-                    if (!incoming.TryGetValue(i,out var list)) incoming[i]=list=new List<JToken>();
+                    if (!incoming.TryGetValue(i,out var list)) incoming[i]=list=new List<TradeRow>();
                     list.Add(r);
                 }
-                if (Blocked(r) || !((double?)r["avg"]>0) || from==to) continue;
-                if (from) exports[src*width+good]+=(double)r["avg"];
-                else imports[dst*width+good]+=(double)r["avg"];
+                if (Blocked(r) || !(r.Avg>0) || from==to) continue;
+                if (from) exports[src*width+good]+=r.Avg.Value;
+                else imports[dst*width+good]+=r.Avg.Value;
             }
             inventory["imports"]=Local(imports,width); inventory["exports"]=Local(exports,width);
             var losses=new JArray();
@@ -123,15 +120,14 @@ namespace Ledger.Simulation
                 double lost=demand[i]*Math.Max(0,1-fill[i]);
                 if (!(lost>0) || lost<demand[i]*.005) continue;
                 incoming.TryGetValue(i,out var routes);
-                routes ??= new List<JToken>();
-                var live=routes.Where(r=>!Blocked(r) && ((double?)r["flow"]>.01 || (double?)r["target"]>.01 || (double?)r["order"]>.01)).ToArray();
-                double Sum(string field) => live.Sum(r=>(double?)r[field]??0);
+                routes ??= new List<TradeRow>();
+                var live=routes.Where(r=>!Blocked(r) && (r.Flow>.01 || r.Target>.01 || r.Order>.01)).ToArray();
                 var blocked=routes.FirstOrDefault(Blocked);
-                double flow=Sum("flow"), target=Sum("target"), order=Sum("order");
+                double flow=live.Sum(r=>r.Flow), target=live.Sum(r=>r.Target), order=live.Sum(r=>r.Order);
                 string cause=blocked!=null && flow<.01 ? "Blocked" : live.Length==0 ? "No route" :
-                    order>.01 && Sum("bought")<order*.95 ? "Supply short" : target>.01 && flow<target*.9 ? "Growing" : "At capacity";
+                    order>.01 && live.Sum(r=>r.Bought)<order*.95 ? "Supply short" : target>.01 && flow<target*.9 ? "Growing" : "At capacity";
                 losses.Add(new JObject { ["state"]=local, ["g"]=g, ["lost"]=lost, ["worth"]=lost*price[i],
-                    ["cause"]=cause, ["block"]=cause=="Blocked"?blocked["blocked"]:null });
+                    ["cause"]=cause, ["block"]=cause=="Blocked"?blocked.Blocked:null });
             }
             var output=new double[owners.Length];
             foreach (var b in s["buildings"])

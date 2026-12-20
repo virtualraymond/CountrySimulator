@@ -20,11 +20,11 @@ namespace Ledger.Simulation
         static double[] Carried(NativeWorld w)
         {
             var units=new double[(int)w.State["dims"]["nStates"]];
-            foreach(var route in w.State["trade"]?["routes"] as JArray ?? new JArray())
+            foreach(var route in TradeRows.Get(w))
             {
-                double q=(double?)route["avg"]??(double?)route["flow"]??0;
+                double q=route.Avg??route.Flow;
                 if(!(q>0)) continue;
-                int src=(int)route["src"],dst=(int)route["dst"];
+                int src=route.Src,dst=route.Dst;
                 if(src>=0) units[src]+=q;
                 if(dst>=0) units[dst]+=q;
             }

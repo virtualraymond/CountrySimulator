@@ -1,11 +1,269 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    // The settlement owns its mutable rows. Paths and capacity vectors are
+    // replaced as a unit on change. Fills are written in place during clearing.
+    internal sealed class TradeRow
+    {
+        internal string Key, Blocked;
+        internal int Nation, Good, Src, Dst, Age, Guaranteed, Kept;
+        internal double Landed, Margin, Flow, Target, Order, Bought, Waiting, Unpaid, Arrived, FirstOrder, Anchor;
+        internal double? Avg, Avg52, Shipped, Noted, Seed;
+        internal RouteUnits.Route Path;
+        internal double[] Fill, FillRoad, FillRail2;
+        internal JToken Carry;
+        JObject extensions;
+
+        double? storedSeedFlow;
+        internal double SeedFlow { get => storedSeedFlow ?? 0; set => storedSeedFlow = value; }
+        double? storedSeedAnchor;
+        internal double SeedAnchor { get => storedSeedAnchor ?? 0; set => storedSeedAnchor = value; }
+        double? storedCostUnit;
+        internal double CostUnit { get => storedCostUnit ?? 0; set => storedCostUnit = value; }
+        double? storedCostN;
+        internal double CostN { get => storedCostN ?? 0; set => storedCostN = value; }
+        double? storedBorder;
+        internal double Border { get => storedBorder ?? 0; set => storedBorder = value; }
+        double? storedSrcPrice;
+        internal double SrcPrice { get => storedSrcPrice ?? 0; set => storedSrcPrice = value; }
+        double? storedTariff;
+        internal double Tariff { get => storedTariff ?? 0; set => storedTariff = value; }
+        double? storedSubsidy;
+        internal double Subsidy { get => storedSubsidy ?? 0; set => storedSubsidy = value; }
+        double? storedExpTariff;
+        internal double ExpTariff { get => storedExpTariff ?? 0; set => storedExpTariff = value; }
+        double? storedImpSub;
+        internal double ImpSub { get => storedImpSub ?? 0; set => storedImpSub = value; }
+        double? storedSeaUnits;
+        internal double SeaUnits { get => storedSeaUnits ?? 0; set => storedSeaUnits = value; }
+        double? storedFreightUnit;
+        internal double FreightUnit { get => storedFreightUnit ?? 0; set => storedFreightUnit = value; }
+        double? storedConv;
+        internal double Conv { get => storedConv ?? 0; set => storedConv = value; }
+        double? storedFreightWait;
+        internal double FreightWait { get => storedFreightWait ?? 0; set => storedFreightWait = value; }
+        int? storedSeedWeeks;
+        internal int SeedWeeks { get => storedSeedWeeks ?? 0; set => storedSeedWeeks = value; }
+
+        internal TradeRow Fork()
+        {
+            var copy = (TradeRow)MemberwiseClone();
+            var p = Path;
+            copy.Path = new RouteUnits.Route { Good=Good, Legs=p.Legs, Modes=p.Modes, Dir=p.Dir,
+                Sea=p.Sea, LegMode=p.LegMode, LegShare=p.LegShare };
+            copy.Fill = (double[])Fill?.Clone();
+            copy.FillRoad = (double[])FillRoad?.Clone();
+            copy.FillRail2 = (double[])FillRail2?.Clone();
+            return copy;
+        }
+
+        internal static TradeRow Read(NativeWorld w, JObject r)
+        {
+            double[] Fills(JToken a) => a is JObject ? w.Column<double>(a) :
+                (a as JArray)?.Select(x => (double?)x ?? 0).ToArray();
+            var row = new TradeRow {
+                Key=(string)r["key"], Blocked=(string)r["blocked"], Carry=r["carry"]?.DeepClone(),
+                Path=NativeRoutes.Path(w,r), Fill=Fills(r["fill"]), FillRoad=Fills(r["fillRoad"]), FillRail2=Fills(r["fillRail2"]),
+                Nation=(int?)r["nation"] ?? 0,
+                Good=(int?)r["good"] ?? 0,
+                Src=(int?)r["src"] ?? 0,
+                Dst=(int?)r["dst"] ?? 0,
+                Age=(int?)r["age"] ?? 0,
+                Guaranteed=(int?)r["guaranteed"] ?? -1,
+                Kept=(int?)r["kept"] ?? 0,
+                Landed=(double?)r["landed"] ?? 0,
+                Margin=(double?)r["margin"] ?? 0,
+                Flow=(double?)r["flow"] ?? 0,
+                Target=(double?)r["target"] ?? 0,
+                Order=(double?)r["order"] ?? 0,
+                Bought=(double?)r["bought"] ?? 0,
+                Waiting=(double?)r["waiting"] ?? 0,
+                Unpaid=(double?)r["unpaid"] ?? 0,
+                Arrived=(double?)r["arrived"] ?? 0,
+                FirstOrder=(double?)r["firstOrder"] ?? 0,
+                Anchor=(double?)r["anchor"] ?? 0,
+                Avg=(double?)r["avg"],
+                Avg52=(double?)r["avg52"],
+                Shipped=(double?)r["shipped"],
+                Seed=(double?)r["seed"],
+                storedSeedFlow=(double?)r["seedFlow"],
+                storedSeedAnchor=(double?)r["seedAnchor"],
+                storedCostUnit=(double?)r["costUnit"],
+                storedCostN=(double?)r["costN"],
+                storedBorder=(double?)r["border"],
+                storedSrcPrice=(double?)r["srcPrice"],
+                storedTariff=(double?)r["tariff"],
+                storedSubsidy=(double?)r["subsidy"],
+                storedExpTariff=(double?)r["expTariff"],
+                storedImpSub=(double?)r["impSub"],
+                storedSeaUnits=(double?)r["seaUnits"],
+                storedFreightUnit=(double?)r["freightUnit"],
+                storedConv=(double?)r["conv"],
+                storedFreightWait=(double?)r["freightWait"],
+                Noted=(double?)r["noted"],
+                storedSeedWeeks=(int?)r["seedWeeks"],
+            };
+            foreach (var prop in r.Properties())
+                if (!Known.Contains(prop.Name)) (row.extensions ??= new JObject())[prop.Name]=prop.Value;
+            return row;
+        }
+
+        static readonly HashSet<string> Known = new HashSet<string> {
+            "nation", "good", "src", "dst", "age", "guaranteed", "kept", "landed",
+            "margin", "flow", "target", "order", "bought", "waiting", "unpaid", "arrived",
+            "firstOrder", "anchor", "avg", "avg52", "shipped", "seed", "seedFlow", "seedAnchor",
+            "costUnit", "costN", "border", "srcPrice", "tariff", "subsidy", "expTariff", "impSub",
+            "seaUnits", "freightUnit", "conv", "freightWait", "noted", "seedWeeks", "key", "blocked",
+            "carry", "legs", "dir", "modes", "sea", "legMode", "legShare", "fill",
+            "fillRoad", "fillRail2",
+        };
+
+        internal JObject Export(bool save, NativeWorld legacy)
+        {
+            var p=Path;
+            var sea=p.Sea;
+            var r=new JObject {
+                ["key"]=Key, ["blocked"]=Blocked, ["carry"]=Carry?.DeepClone(),
+                ["legs"]=new JArray(p.Legs ?? Array.Empty<int>()), ["dir"]=new JArray(p.Dir ?? Array.Empty<int>()),
+                ["modes"]=new JArray(p.Modes ?? Array.Empty<int>()),
+                ["sea"]=sea==null ? null : new JObject { ["port"]=sea.Port, ["region"]=sea.Region,
+                    ["sailWeeks"]=sea.SailWeeks, ["steam"]=sea.Steam },
+                ["nation"]=Nation,
+                ["good"]=Good,
+                ["src"]=Src,
+                ["dst"]=Dst,
+                ["age"]=Age,
+                ["guaranteed"]=Guaranteed,
+                ["kept"]=Kept,
+                ["landed"]=Landed,
+                ["margin"]=Margin,
+                ["flow"]=Flow,
+                ["target"]=Target,
+                ["order"]=Order,
+                ["bought"]=Bought,
+                ["waiting"]=Waiting,
+                ["unpaid"]=Unpaid,
+                ["arrived"]=Arrived,
+                ["firstOrder"]=FirstOrder,
+                ["anchor"]=Anchor,
+            };
+            if (Avg.HasValue) r["avg"]=Avg.Value;
+            if (Avg52.HasValue) r["avg52"]=Avg52.Value;
+            if (Shipped.HasValue) r["shipped"]=Shipped.Value;
+            if (Seed.HasValue) r["seed"]=Seed.Value;
+            if (storedSeedFlow.HasValue) r["seedFlow"]=storedSeedFlow.Value;
+            if (storedSeedAnchor.HasValue) r["seedAnchor"]=storedSeedAnchor.Value;
+            if (storedCostUnit.HasValue) r["costUnit"]=storedCostUnit.Value;
+            if (storedCostN.HasValue) r["costN"]=storedCostN.Value;
+            if (storedBorder.HasValue) r["border"]=storedBorder.Value;
+            if (storedSrcPrice.HasValue) r["srcPrice"]=storedSrcPrice.Value;
+            if (storedTariff.HasValue) r["tariff"]=storedTariff.Value;
+            if (storedSubsidy.HasValue) r["subsidy"]=storedSubsidy.Value;
+            if (storedExpTariff != 0 && storedExpTariff.HasValue) r["expTariff"]=storedExpTariff.Value;
+            if (storedImpSub != 0 && storedImpSub.HasValue) r["impSub"]=storedImpSub.Value;
+            if (storedSeaUnits.HasValue) r["seaUnits"]=storedSeaUnits.Value;
+            if (storedFreightUnit.HasValue) r["freightUnit"]=storedFreightUnit.Value;
+            if (storedConv.HasValue) r["conv"]=storedConv.Value;
+            if (storedFreightWait.HasValue) r["freightWait"]=storedFreightWait.Value;
+            if (Noted.HasValue) r["noted"]=Noted.Value;
+            if (storedSeedWeeks.HasValue) r["seedWeeks"]=storedSeedWeeks.Value;
+            if (Fill!=null) r["fill"]=new JArray(Fill);
+            if (FillRoad!=null) r["fillRoad"]=new JArray(FillRoad);
+            if (FillRail2!=null) r["fillRail2"]=new JArray(FillRail2);
+            JToken Column(Array a) => save ? SaveArrays.Encode(SaveArrays.NameOf(a,null),a) : legacy.AddColumn(a);
+            if (p.LegMode!=null) r["legMode"]=save || legacy!=null
+                ? Column(Array.ConvertAll(p.LegMode,x=>(sbyte)x)) : new JArray(p.LegMode);
+            if (p.LegShare!=null) r["legShare"]=save || legacy!=null ? Column(p.LegShare) : new JArray(p.LegShare);
+            if (extensions!=null) foreach (var prop in extensions.Properties()) r[prop.Name]=prop.Value;
+            return r;
+        }
+    }
+
+    internal sealed class TradeRows : List<TradeRow>, NativeWorld.ITradeRows, IDisposable
+    {
+        readonly NativeWorld legacy;
+        readonly JArray original;
+        TradeRows(int count) : base(count) { }
+        TradeRows(NativeWorld w,JArray rows,bool permanent) : base(rows.Count)
+        {
+            foreach (JObject row in rows) Add(TradeRow.Read(w,row));
+            if (!permanent) { legacy=w; original=rows; }
+            else rows.Clear();
+            rows.AddAnnotation(this);
+        }
+
+        internal static void Enable(NativeWorld w)
+        {
+            if (w.State["trade"]?["routes"] is JArray rows && rows.Annotation<TradeRows>()==null)
+                _ = new TradeRows(w,rows,true);
+        }
+
+        // Standalone stage callers supply plain rows and expect them back at the boundary.
+        internal static TradeRows Open(NativeWorld w)
+        {
+            if (w.State["trade"]?["routes"] is JArray rows && rows.Annotation<TradeRows>()==null)
+                return new TradeRows(w,rows,false);
+            return null;
+        }
+
+        internal static TradeRows Get(NativeWorld w)
+        {
+            var rows=w.State["trade"]?["routes"] as JArray;
+            if (rows==null) return Empty;
+            var table=rows.Annotation<TradeRows>();
+            if (table!=null) return table;
+            table=new TradeRows(rows.Count);
+            foreach (JObject row in rows) table.Add(TradeRow.Read(w,row));
+            return table;
+        }
+
+        static readonly TradeRows Empty=new TradeRows(0);
+
+        public NativeWorld.ITradeRows Fork()
+        {
+            var copy=new TradeRows(Count);
+            foreach (var row in this) copy.Add(row.Fork());
+            return copy;
+        }
+
+        public JArray Export(bool save, int? good=null, int? state=null, string key=null, bool overseas=false)
+        {
+            var output=new JArray();
+            foreach (var row in this)
+            {
+                if (good.HasValue && row.Good!=good.Value || key!=null && row.Key!=key) continue;
+                if (state.HasValue && row.Src!=state.Value && row.Dst!=state.Value) continue;
+                if (overseas && row.Src>=0 && row.Dst>=0) continue;
+                output.Add(row.Export(save,null));
+            }
+            return output;
+        }
+
+        public void Dispose()
+        {
+            original.RemoveAnnotations<TradeRows>();
+            original.Clear();
+            foreach (var row in this) original.Add(row.Export(false,legacy));
+        }
+    }
+
     public static partial class NativeRoutes
     {
+        public static void EnableTable(NativeWorld w) => TradeRows.Enable(w);
+
+        internal static void StoreCosts(TradeRow r, RouteCosts.Breakdown c, double destinationPrice)
+        {
+            r.Landed=c.Landed; r.CostUnit=c.CostUnit; r.CostN=c.CostN;
+            r.Border=c.Border; r.SrcPrice=c.SrcPrice; r.Tariff=c.Tariff; r.Subsidy=c.Subsidy;
+            r.ExpTariff=c.ExpTariff; r.ImpSub=c.ImpSub;
+            r.SeaUnits=c.SeaUnits; r.FreightUnit=c.Before*c.Fx+c.After;
+            r.Margin=destinationPrice-c.Landed;
+        }
+
         static T[] Values<T>(NativeWorld w, JToken field) =>
             field is JObject ? w.Column<T>(field) : (field as JArray)?.ToObject<T[]>();
 

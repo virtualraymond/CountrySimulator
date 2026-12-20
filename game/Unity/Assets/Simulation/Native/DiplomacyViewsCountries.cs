@@ -68,7 +68,7 @@ namespace Ledger.Simulation
             double total=0;foreach(double v in output) total+=v;
             var borders=Borders(w);
             var flows=new Dictionary<(int partner,bool sell),Dictionary<int,double>>();
-            foreach(var route in state["trade"]?["routes"] as JArray??new JArray())
+            foreach(var route in NativeWorld.RouteView(state["trade"]?["routes"]) as JArray??new JArray())
             {
                 if(Truth(route["blocked"]) || !((double?)route["avg"]>0)) continue;
                 int s=(int)route["src"],t=(int)route["dst"],g=(int)route["good"];

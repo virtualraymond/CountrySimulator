@@ -63,6 +63,7 @@ namespace Ledger.Player
             nation = setup.Tables["nations"].IndexOf(save.Nation);
             if (nation < 0) throw new InvalidDataException("Nation absent from selected map");
             var world = new NativeWorld(save, data);
+            NativeRoutes.EnableTable(world);
             nextSequence = CommandInbox.NextSequence(world.Inbox);
             transaction = new Transactions(world, BeginWeek);
             var cursor = new JObject { ["week"] = world.State["week"], ["dims"] = world.State["dims"] };

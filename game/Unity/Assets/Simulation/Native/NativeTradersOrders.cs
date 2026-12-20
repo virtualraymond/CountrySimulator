@@ -37,14 +37,14 @@ namespace Ledger.Simulation
                     else if (Inflow==null || (Inflow[k]==0 && !(Landed[k]>0))) continue;
                     (Sellers[k % area] ??= new List<int>()).Add(k);
                 }
-                foreach (var route in trade["routes"])
+                foreach (var route in TradeRows.Get(w))
                 {
-                    int dst = (int)route["dst"], src = (int)route["src"], good = (int)route["good"];
-                    if (dst >= 0 && (double?)route["avg"] > 0)
+                    int dst = route.Dst, src = route.Src, good = route.Good;
+                    if (dst >= 0 && route.Avg > 0)
                     {
-                        int key = (int)route["nation"] * area + dst * width + good;
+                        int key = route.Nation * area + dst * width + good;
                         Plan.TryGetValue(key, out double amount);
-                        Plan[key] = amount + (double)route["avg"];
+                        Plan[key] = amount + route.Avg.Value;
                     }
                     if (src >= 0)
                     {
@@ -141,11 +141,11 @@ namespace Ledger.Simulation
             if (!index.TryGetValue(book.State * Width(w) + book.Item, out var routes)) return;
             foreach (int i in routes)
             {
-                var r = w.State["trade"]["routes"][i];
-                if (!((double?)r["order"] > 0)) continue;
-                double conv = (double?)r["conv"] > 0 ? (double)r["conv"] : 1.03;
-                double bid = (Destination(w, (int)r["dst"], book.Item) - ((double)r["landed"] - conv * (double)r["srcPrice"])) / conv;
-                if (bid > 0) book.AddBuy(Holder.Trader, (int)r["nation"], (double)r["order"], bid, BuyerClass.Trader, tag: i);
+                var r = TradeRows.Get(w)[i];
+                if (!(r.Order > 0)) continue;
+                double conv = r.Conv > 0 ? r.Conv : 1.03;
+                double bid = (Destination(w, r.Dst, book.Item) - (r.Landed - conv * r.SrcPrice)) / conv;
+                if (bid > 0) book.AddBuy(Holder.Trader, r.Nation, r.Order, bid, BuyerClass.Trader, tag: i);
             }
         }
 
@@ -171,13 +171,7 @@ namespace Ledger.Simulation
             public double Quantity;
         }
 
-        static int? At(NativeWorld w, JToken t, int i)
-        {
-            if (t is JArray list) return i < list.Count ? (int?)list[i] : null;
-            if (!(t is JObject)) return null;
-            var a = w.Column(t);
-            return i < a.Length ? NativeWorld.IntegerAt(a, i) : (int?)null;
-        }
+        static int? At(int[] a,int i) => a!=null && (uint)i<(uint)a.Length ? a[i] : (int?)null;
 
         public static void PostFreightBuys(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, int s, int k)
         {
@@ -192,9 +186,9 @@ namespace Ledger.Simulation
             var index = new Dictionary<(int, int?, int?, int?), Group>();
             foreach(var order in list)
             {
-                var r = trade["routes"][order.Route];
-                int tag = order.Tag, n = (int)r["nation"];
-                double basis = (int)r["src"] < 0 ? (double)r["order"] : Math.Max(0, (double)r["waiting"] - ((double?)r["unpaid"] ?? 0));
+                var r = TradeRows.Get(w)[order.Route];
+                int tag = order.Tag, n = r.Nation;
+                double basis = r.Src < 0 ? r.Order : Math.Max(0, r.Waiting - (r.Unpaid));
                 double qty = basis * order.Share * order.Units;
                 if (!(qty > 0)) continue;
                 if (!pool)
@@ -203,8 +197,8 @@ namespace Ledger.Simulation
                     continue;
                 }
                 int slot = tag % 64, i = slot % 16;
-                int? mode = slot >= 16 && slot < 32 ? 0 : At(w, r["legMode"] ?? r["modes"], i);
-                var groupKey = (n, mode, At(w, r["legs"], mode == 5 ? i + 1 : i), At(w, r["dir"], i));
+                int? mode = slot >= 16 && slot < 32 ? 0 : At(r.Path.LegMode ?? r.Path.Modes, i);
+                var groupKey = (n, mode, At(r.Path.Legs, mode == 5 ? i + 1 : i), At(r.Path.Dir, i));
                 if (!index.TryGetValue(groupKey, out var group))
                 {
                     index[groupKey] = group = new Group { Nation = n };
@@ -229,16 +223,17 @@ namespace Ledger.Simulation
         public static void NoteBuy(NativeWorld w, JArray reasons, JObject scratch, int id, int tag, double qty,
             double units, double cost, bool service, int state)
         {
-            var routes = w.State["trade"]["routes"];
+            using var routeScope = TradeRows.Open(w);
+            var routes = TradeRows.Get(w);
             if (service)
             {
                 double fill = qty > 0 ? Math.Min(1, units / qty) : 1;
                 void Apply(int t)
                 {
                     int slot = t % 64;
-                    var row = routes[t / 64][slot >= 32 ? "fillRail2" : slot >= 16 ? "fillRoad" : "fill"];
-                    if (row is JArray values) NativeWorld.Put(values, slot % 16, fill);
-                    else Values(w, row)[slot % 16] = fill;
+                    var row = routes[t / 64];
+                    var values = slot>=32 ? row.FillRail2 : slot>=16 ? row.FillRoad : row.Fill;
+                    values[slot % 16]=fill;
                 }
                 if (tag < -1)
                 {
@@ -251,10 +246,10 @@ namespace Ledger.Simulation
             else
             {
                 var r = routes[tag];
-                state = (int)r["src"];
-                NativeWorld.Put(r, "bought", (double)r["bought"] + units);
-                NativeWorld.Put(r, "waiting", (double)r["waiting"] + units);
-                Values(w, w.State["stocks"]["qty"])[state * Width(w) + (int)r["good"]] += units;
+                state = r.Src;
+                r.Bought = r.Bought + units;
+                r.Waiting = r.Waiting + units;
+                Values(w, w.State["stocks"]["qty"])[state * Width(w) + r.Good] += units;
             }
             int from = w.Column<int>(w.State["states"]["nation"])[state];
             var par = Values(w, w.State["nations"]["par"]);

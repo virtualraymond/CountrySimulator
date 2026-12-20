@@ -26,8 +26,8 @@ namespace Ledger.Simulation
                     int k=change.Route;
                     var because=change.Action=="blocked" || change.Action=="unship"
                         ? new JArray(Factor(change.Block,1))
-                        : new JArray(Factor("margin",D(rows[k],"margin")),
-                            Factor("target_flow",D(rows[k],"target")),Factor("cash_scale",change.Paid));
+                        : new JArray(Factor("margin",rows[k].Margin),
+                            Factor("target_flow",rows[k].Target),Factor("cash_scale",change.Paid));
                     reasons.Add(new JObject {
                         ["kind"]="trade",["actor"]=Trader(nations[k]),
                         ["target"]=new JObject { ["type"]="good",["id"]=tables["goods"][goods[k]]["id"] },
@@ -111,12 +111,12 @@ namespace Ledger.Simulation
                 for (int k=0;k<rows.Length;k++)
                 {
                     var r=rows[k]; var path=paths[k];
-                    NativeWorld.Put(r,"order",orders[k]=routes[k].Order);
+                    r.Order = orders[k]=routes[k].Order;
                     int count=path.Modes.Length;
                     var previousModes=path.LegMode;
                     var previousShares=path.LegShare;
-                    bool replaceModes=previousModes?.Length!=count || r["legMode"] is not JObject;
-                    bool replaceShares=previousShares?.Length!=count || r["legShare"] is not JObject;
+                    bool replaceModes=previousModes?.Length!=count;
+                    bool replaceShares=previousShares?.Length!=count;
                     bool changed=false;
                     for (int i=0;i<count;i++)
                     {
@@ -131,22 +131,22 @@ namespace Ledger.Simulation
                         if (!replaceModes && previousModes[i]!=selected) replaceModes=true;
                         if (!replaceShares && previousShares[i]!=share) replaceShares=true;
                     }
-                    // Preserve existing marker identities when capacity did not
+                    // Preserve existing vectors when capacity did not
                     // change the allocation. Do not mutate potentially shared columns.
                     if (replaceModes || replaceShares)
                     {
-                        var modes=replaceModes ? new sbyte[count] : null;
+
                         if (replaceModes) path.LegMode=new int[count];
                         if (replaceShares) path.LegShare=new double[count];
                         for (int i=0;i<count;i++)
                         {
                             int mode=path.Modes[i];
                             double fraction=mode>0 && mode<=3 ? allocation.Share[4*path.Legs[i]+mode] : 1;
-                            if (replaceModes) path.LegMode[i]=modes[i]=(sbyte)(fraction>0 ? mode : 0);
+                            if (replaceModes) path.LegMode[i]=(fraction>0 ? mode : 0);
                             if (replaceShares) path.LegShare[i]=fraction>0 ? fraction : 1;
                         }
-                        if (replaceModes) r["legMode"]=w.AddColumn(modes);
-                        if (replaceShares) r["legShare"]=w.AddColumn(path.LegShare);
+
+
                     }
                     if (changed) Quote(k);
                 }
@@ -165,11 +165,11 @@ namespace Ledger.Simulation
                     var r=rows[k];
                     int n=nations[k];
                     (countryRows[n]??=new List<int>()).Add(k);
-                    if (orders[k]>0) need[k]=orders[k]*D(r,"costN");
+                    if (orders[k]>0) need[k]=orders[k]*r.CostN;
                     if (sources[k]>=0 && waitingQty[k]>0)
-                        need[k]+=waitingQty[k]*(D(r,"freightUnit")*Tariffs.FxRate(book.Par,costs.NationOfEnd(destinations[k]),n));
+                        need[k]+=waitingQty[k]*(r.FreightUnit*Tariffs.FxRate(book.Par,costs.NationOfEnd(destinations[k]),n));
                     needed[n]+=need[k];
-                    if (!Kept(r)) margin[k]=D(r,"margin");
+                    if (!Kept(r)) margin[k]=r.Margin;
                 }
                 for (int n=0;n<N;n++)
                 {
@@ -212,10 +212,11 @@ namespace Ledger.Simulation
                 {
                     var r=rows[k]; var path=paths[k]; var u=units[k];
                     double order=orders[k]*paid[k], waiting=waitingQty[k];
-                    NativeWorld.Put(r,"order",order); NativeWorld.Put(r,"seedFlow",freight.Seeds[k]=Math.Min(order,D(r,"seedAnchor")));
-                    NativeWorld.Put(r,"unpaid",waiting-waiting*paid[k]);
+                    r.Order = order; r.SeedFlow = freight.Seeds[k]=Math.Min(order,r.SeedAnchor);
+                    r.Unpaid = waiting-waiting*paid[k];
                     int count=path.Legs.Length;
-                    var fill=new JArray(); var overflow=new JArray(); var rail=new JArray();
+                    var fill=new double[count+(path.Sea==null?0:1)];
+                    var overflow=new double[count]; var rail=new double[count];
                     void Post(int state,int service,int slot,double a,double b)
                     {
                         if (service<0 || !(order>0 || waiting>0)) return;
@@ -226,8 +227,8 @@ namespace Ledger.Simulation
                         int mode=path.LegMode[i], service=svc[mode], start=u.Start[i], l=path.Legs[i];
                         double unitsHere=RouteUnits.StepUnits(u,path,i,mode), share=path.LegShare[i];
                         bool buy=unitsHere>0 && service>=0, second=false;
-                        fill.Add(buy?0:1);
-                        overflow.Add(share<1 && u.Road[i]>0 && road>=0 ? 0 : 1);
+                        fill[i]=buy?0:1;
+                        overflow[i]=share<1 && u.Road[i]>0 && road>=0 ? 0 : 1;
                         if (mode==RouteUnits.Rail && book.LegacyRail[l]==0 && book.RailCapacity[l]>0)
                         {
                             var edge=graph.GetLeg(l);
@@ -237,22 +238,22 @@ namespace Ledger.Simulation
                             if (second) Post(b>a ? edge.From : edge.To,service,32+i,share*Math.Min(a,b),unitsHere);
                         }
                         else Post(start,service,i,share,unitsHere);
-                        rail.Add(buy && second ? 0 : 1);
+                        rail[i]=buy && second ? 0 : 1;
                         if (share<1) Post(start,road,16+i,1-share,u.Road[i]);
                     }
                     if (path.Sea!=null)
                     {
-                        fill.Add(D(r,"seaUnits")>0 && ship>=0 ? 0 : 1);
-                        Post(path.Sea.Port,ship,count,D(r,"seaUnits"),path.Sea.Steam ? 1 : .5);
+                        fill[count]=r.SeaUnits>0 && ship>=0 ? 0 : 1;
+                        Post(path.Sea.Port,ship,count,r.SeaUnits,path.Sea.Steam ? 1 : .5);
                     }
-                    r["fill"]=fill; r["fillRoad"]=overflow; r["fillRail2"]=rail;
+                    r.Fill=fill; r.FillRoad=overflow; r.FillRail2=rail;
                     double flow=flows[k];
-                    if (Blocked(r) && !prior[k]) Reason(k,"blocked",flow,(string)r["blocked"]);
-                    double noted=(double?)r["noted"]??double.NaN;
+                    if (Blocked(r) && !prior[k]) Reason(k,"blocked",flow,r.Blocked);
+                    double noted=r.Noted??double.NaN;
                     string act=noted==0 && flow>0 ? "start" : noted>0 && flow==0 ? "stop" :
                         noted>0 && Math.Abs(flow-noted)>=.25*noted ? (flow>noted ? "raise" : "cut") : null;
                     if (act==null) continue;
-                    NativeWorld.Put(r,"noted",flow);
+                    r.Noted = flow;
                     Reason(k,act,flow,paid:paid[k]);
                 }
             }

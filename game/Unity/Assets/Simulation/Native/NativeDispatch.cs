@@ -20,16 +20,9 @@ namespace Ledger.Simulation
             return fresh;
         }
 
-        static IEnumerable<double> Values(NativeWorld w, JToken a)
-        {
-            if (a is JArray items) return items.Select(x => x.Type == JTokenType.Null ? 0 : (double)x);
-            if (a is JObject) return w.Column<double>(a);
-            return Array.Empty<double>();
-        }
-
         // The ordering of the three fill books breaks ties. A missing second railway
         // seller falls back to the start of the leg, even on a reverse route.
-        static double Fill(NativeWorld w, JObject row, RouteUnits.Route path, RouteUnits graph,
+        static double Fill(NativeWorld w, TradeRow row, RouteUnits.Route path, RouteUnits graph,
             Lazy<RouteCosts.Book> carriers, out int held)
         {
             double fill = 1, worst = 1;
@@ -37,7 +30,7 @@ namespace Ledger.Simulation
             for (int group = 0; group < 3; group++)
             {
                 int i = -1;
-                foreach (double f in Values(w, row[group == 0 ? "fill" : group == 1 ? "fillRoad" : "fillRail2"]))
+                foreach (double f in (group == 0 ? row.Fill : group == 1 ? row.FillRoad : row.FillRail2) ?? Array.Empty<double>())
                 {
                     i++;
                     if (f < fill) fill = f;
@@ -103,6 +96,7 @@ namespace Ledger.Simulation
 
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
         {
+            using var routeScope = TradeRows.Open(w);
             var world = w.State;
             var tables = NativeData.Tables(w.Data);
             var graph = new RouteUnits(tables);
@@ -120,24 +114,23 @@ namespace Ledger.Simulation
             double[] Col(string obj, string key) => w.Column<double>(world[obj][key]);
             var trade = world["trade"];
             var lots = (JArray)trade["lots"];
-            foreach (JObject r in (JArray)trade["routes"])
+            foreach (var r in TradeRows.Get(w))
             {
-                int src = (int)r["src"], dst = (int)r["dst"];
-                double Number(string name) => (double?)r[name] ?? 0;
-                double basis = src < 0 ? Number("order") : Math.Max(0, Number("waiting") - Number("unpaid"));
-                r["freightWait"] = 0;
+                int src = r.Src, dst = r.Dst;
+                double basis = src < 0 ? r.Order : Math.Max(0, r.Waiting - r.Unpaid);
+                r.FreightWait = 0;
                 if (!(basis > 0)) continue;
-                var path = NativeRoutes.Path(w, r);
+                var path = r.Path;
                 double fill = Fill(w, r, path, graph, carriers, out int index);
                 if (fill < 1)
                 {
                     double wait = basis * (1 - fill);
-                    r["freightWait"] = wait;
+                    r.FreightWait = wait;
                     if (held != null && index >= 0) held[index] += wait;
                 }
-                r["carry"] = JValue.CreateNull();
+                r.Carry = null;
                 if (!(fill > 0)) continue;
-                int g = (int)r["good"], n = (int)r["nation"];
+                int g = r.Good, n = r.Nation;
                 int a = src < 0 ? Gold : owner[src], b = dst < 0 ? Gold : owner[dst];
                 double q = basis * fill;
                 if (src < 0)
@@ -151,8 +144,8 @@ namespace Ledger.Simulation
                 {
                     int i = src * goods + g;
                     Col("stocks", "qty")[i] -= q;
-                    double remaining = Number("waiting") - q;
-                    r["waiting"] = remaining < 1e-12 ? 0 : remaining;
+                    double remaining = r.Waiting - q;
+                    r.Waiting = remaining < 1e-12 ? 0 : remaining;
                     Col("flows", "shippedOut")[i] += q;
                 }
                 if (dst < 0)
@@ -172,26 +165,26 @@ namespace Ledger.Simulation
                 double duty = 0;
                 if (a != b)
                 {
-                    double border = q * Number("border"), value = q * Number("srcPrice");
-                    if (dst >= 0 && Number("tariff") > 0)
-                        duty = NativeTrade.ChargeTariff(w, reasons, scratch, n, border, Number("tariff"), g);
-                    if (dst >= 0 && Number("impSub") > 0)
-                        NativeTrade.PaySubsidy(w, reasons, scratch, b, n, border, Number("impSub"), g, "import");
+                    double border = q * r.Border, value = q * r.SrcPrice;
+                    if (dst >= 0 && r.Tariff > 0)
+                        duty = NativeTrade.ChargeTariff(w, reasons, scratch, n, border, r.Tariff, g);
+                    if (dst >= 0 && r.ImpSub > 0)
+                        NativeTrade.PaySubsidy(w, reasons, scratch, b, n, border, r.ImpSub, g, "import");
                     if (a != Gold && b != Gold) NativeTrade.NoteTrade(w, b, a, g, border * par[b]);
-                    if (a != Gold && Number("subsidy") > 0)
-                        NativeTrade.PaySubsidy(w, reasons, scratch, a, n, value, Number("subsidy"), g, "export");
-                    if (a != Gold && Number("expTariff") > 0)
+                    if (a != Gold && r.Subsidy > 0)
+                        NativeTrade.PaySubsidy(w, reasons, scratch, a, n, value, r.Subsidy, g, "export");
+                    if (a != Gold && r.ExpTariff > 0)
                     {
-                        NativeTrade.ChargeExportTariff(w, reasons, scratch, a, n, value, Number("expTariff"), g);
-                        duty += NativeTrade.Convert(w, value * Number("expTariff"), a, n);
+                        NativeTrade.ChargeExportTariff(w, reasons, scratch, a, n, value, r.ExpTariff, g);
+                        duty += NativeTrade.Convert(w, value * r.ExpTariff, a, n);
                     }
                 }
                 spent[n] += duty;
                 var sea = path.Sea;
-                if (sea != null && !sea.Steam && sea.Region.HasValue && Number("seaUnits") > 0)
+                if (sea != null && !sea.Steam && sea.Region.HasValue && r.SeaUnits > 0)
                 {
                     double price = shipping < 0 ? 0 : Col("services", "price")[sea.Port * services.Length + shipping];
-                    double share = CarrierShare * q * Number("seaUnits") * price;
+                    double share = CarrierShare * q * r.SeaUnits * price;
                     double amount = NativeTrade.Convert(w, share, owner[sea.Port], n);
                     if (amount > 0)
                     {
@@ -199,10 +192,10 @@ namespace Ledger.Simulation
                         spent[n] += amount;
                     }
                 }
-                int guarantor = (int?)r["guaranteed"] ?? -1;
+                int guarantor = r.Guaranteed;
                 if (guarantor >= 0 && dst >= 0)
                 {
-                    double loss = Math.Max(0, Number("costUnit") - Col("markets", "price")[dst * goods + g]) * q;
+                    double loss = Math.Max(0, r.CostUnit - Col("markets", "price")[dst * goods + g]) * q;
                     if (loss > 0)
                     {
                         double paid = NativeTrade.Convert(w, loss, owner[dst], guarantor);
@@ -221,9 +214,9 @@ namespace Ledger.Simulation
                         });
                     }
                 }
-                r["shipped"] = q;
-                lots.Add(new JObject { ["route"] = r["key"], ["nation"] = n, ["good"] = g, ["src"] = src,
-                    ["dst"] = dst, ["qty"] = q, ["arrive"] = (int)world["week"] + graph.LagOf(path), ["unitCost"] = r["costUnit"] });
+                r.Shipped = q;
+                lots.Add(new JObject { ["route"] = r.Key, ["nation"] = n, ["good"] = g, ["src"] = src,
+                    ["dst"] = dst, ["qty"] = q, ["arrive"] = (int)world["week"] + graph.LagOf(path), ["unitCost"] = r.CostUnit });
             }
             if (held != null) FoldHeld(w, legs, held, states, services);
         }

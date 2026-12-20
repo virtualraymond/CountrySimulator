@@ -61,7 +61,7 @@ namespace Ledger.Simulation
             else if ((string)args["kind"] == "embargo")
             {
                 int count = 0; double flow = 0;
-                foreach (var x in w["trade"]["routes"]) if ((int)x["good"] == g && (double?)x["flow"] > 0 && string.IsNullOrEmpty((string)x["blocked"]) && ImportedRoute(x, n))
+                foreach (var x in NativeWorld.RouteView(w["trade"]["routes"],good:g)) if ((int)x["good"] == g && (double?)x["flow"] > 0 && string.IsNullOrEmpty((string)x["blocked"]) && ImportedRoute(x, n))
                     {
                         count++;
                         flow += (double)x["flow"];
@@ -78,7 +78,7 @@ namespace Ledger.Simulation
         JArray RouteArray(JToken a) => a as JArray ?? (a is JObject ? new JArray(world.Column(a)) : new JArray());
         JObject RouteEntry(string key, string id)
         {
-            var r = ((w["trade"] as JObject)?["routes"] as JArray)?.FirstOrDefault(x => (string)x["key"] == key);
+            var r = (NativeWorld.RouteView((w["trade"] as JObject)?["routes"],key:key) as JArray)?.FirstOrDefault(x => (string)x["key"] == key);
             if (r == null) return Readout(id, "Trade route", "trade", "money", null, false, new JArray(), "This route is no longer traded.");
             int g = (int)r["good"], src = (int)r["src"], dst = (int)r["dst"];
             string source = EndLabel(src), destination = EndLabel(dst), gid = (string)Row("goods", g)["id"];

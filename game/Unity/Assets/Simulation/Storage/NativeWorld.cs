@@ -15,6 +15,15 @@ namespace Ledger.Simulation
         static long sequence;
         readonly SaveEnvelope envelope;
         readonly JObject root;
+        internal interface ITradeRows
+        {
+            ITradeRows Fork();
+            JArray Export(bool save, int? good=null, int? state=null, string key=null, bool overseas=false);
+        }
+
+        internal static JArray RouteView(JToken marker, int? good=null, int? state=null, string key=null, bool overseas=false) =>
+            marker?.Annotation<ITradeRows>()?.Export(false,good,state,key,overseas) ?? marker as JArray ?? new JArray();
+
         public JObject State => envelope.State;
         public JArray Inbox => envelope.Inbox;
         public RandomStreams Random => envelope.Random;
@@ -89,6 +98,12 @@ namespace Ledger.Simulation
             Data = data;
             root = snapshot;
             envelope = new SaveEnvelope(root);
+            if (source?.State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
+            {
+                var marker = State["trade"]["routes"];
+                marker.RemoveAnnotations<ITradeRows>();
+                marker.AddAnnotation(routes.Fork());
+            }
             foreach (var marker in Markers(root))
             {
                 if (source == null)
@@ -142,6 +157,8 @@ namespace Ledger.Simulation
             var copy = envelope.Snapshot();
             foreach (var marker in Markers(copy))
                 marker.Replace(SaveArrays.Encode((string)marker["$ta"], Column(marker)));
+            if (State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
+                copy["state"]["trade"]["routes"] = routes.Export(true);
             return new SaveEnvelope(copy);
         }
     }

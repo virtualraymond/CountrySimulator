@@ -111,13 +111,13 @@ namespace Ledger.Simulation
             for (int i = 0; i < held.Length; i++)
                 if (held[i] != 0) { output.Write(i); output.Write(held[i]); }
             output.Write(-1);
-            var routes = trade?["routes"] as JArray;
+            var routes = TradeRows.Get(world);
             output.Write(routes?.Count ?? 0);
-            foreach (var route in Rows(routes))
+            foreach (var route in routes)
             {
-                output.Write((int?)route["src"] ?? -1);
-                output.Write((int?)route["good"] ?? -1);
-                output.Write((double?)route["waiting"] ?? 0);
+                output.Write(route.Src);
+                output.Write(route.Good);
+                output.Write(route.Waiting);
             }
 
             // Each column contributes only its first nonfinite cell, in world order.

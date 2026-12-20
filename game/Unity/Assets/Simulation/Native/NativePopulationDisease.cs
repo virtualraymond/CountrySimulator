@@ -62,10 +62,10 @@ namespace Ledger.Simulation
                 b.Write(adjacent.Length);
                 foreach (int j in adjacent) b.Write(j);
             }
-            foreach (var route in world["trade"]?["routes"] as JArray ?? new JArray())
+            foreach (var route in TradeRows.Get(w))
             {
-                if (route["sea"] is not JObject sea || (sea["region"]!=null && sea["region"].Type!=JTokenType.Null) || !((double?)route["flow"]>0)) continue;
-                int a=(int)route["src"], dest=(int)route["dst"];
+                if (route.Path.Sea is not RouteUnits.Voyage sea || sea.Region.HasValue || !(route.Flow>0)) continue;
+                int a=route.Src, dest=route.Dst;
                 if (a!=dest && (chol[a]>0 || chol[dest]>0)) { b.Write(a); b.Write(dest); }
             }
             var output=Disease.Run(new JObject { ["data"]=stream.ToArray(),["states"]=S,["regions"]=R,

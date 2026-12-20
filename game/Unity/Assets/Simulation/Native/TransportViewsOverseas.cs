@@ -142,7 +142,7 @@ namespace Ledger.Simulation
                 if(prospects!=null) result["wage"]=prospects["there"];
                 regions.Add(result);
             }
-            foreach(var route in state["trade"]?["routes"] as JArray??new JArray())
+            foreach(var route in NativeWorld.RouteView(state["trade"]?["routes"],overseas:true) as JArray??new JArray())
             {
                 int dst=(int)route["dst"],src=(int)route["src"];
                 bool outgoing=dst<0;

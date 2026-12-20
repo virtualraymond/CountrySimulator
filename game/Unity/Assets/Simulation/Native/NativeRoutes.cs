@@ -88,32 +88,31 @@ namespace Ledger.Simulation
 
         public static void Run(NativeWorld w, JArray reasons, JObject scratch)
         {
+            using var routeScope = TradeRows.Open(w);
             var t = NativeData.Tables(w.Data);
             var trade = (JObject)w.State["trade"];
             int states = t["states"].Count, goods = t["goods"].Count;
             int week = (int)w.State["week"], slice = ((week % 4) + 4) % 4;
             int stride = Math.Max(1, Math.Min(4, (states + 15) / 16));
             if (slice >= stride) return;
-            var prior = (JArray)trade["routes"];
+            var prior = TradeRows.Get(w);
             bool all = stride == 1 || (week == 0 && prior.Count == 0);
             bool InSlice(int dst) => all || (dst < 0 ? ~dst : dst) % stride == slice;
             int expected = all ? prior.Count : prior.Count / stride;
-            var byKey = new Dictionary<(int,int,int,int),JObject>(expected);
-            var changed = new List<(JObject Route, int WasKept)>(expected);
-            // The working world already owns these rows. Detach them in bulk so
-            // Newtonsoft does not deep-clone every retained route on insertion.
+            var byKey = new Dictionary<(int,int,int,int),TradeRow>(expected);
+            var changed = new List<(TradeRow Route, int WasKept)>(expected);
             var previous = prior.ToArray();
             prior.Clear();
             var routes = prior;
-            foreach (JObject old in previous)
+            foreach (TradeRow old in previous)
             {
-                bool active = InSlice((int)old["dst"]);
-                if (active && (int)old["kept"] == 0 && !(old.Value<double>("flow") > 0 || old.Value<double>("waiting") > 0)) continue;
+                bool active = InSlice(old.Dst);
+                if (active && old.Kept == 0 && !(old.Flow > 0 || old.Waiting > 0)) continue;
                 routes.Add(old);
                 if (!active) continue;
-                byKey[((int)old["nation"],(int)old["src"],(int)old["dst"],(int)old["good"])] = old;
-                changed.Add((old, (int)old["kept"]));
-                old["kept"] = 0;
+                byKey[(old.Nation,old.Src,old.Dst,old.Good)] = old;
+                changed.Add((old, old.Kept));
+                old.Kept = 0;
             }
 
             var graph = new RouteUnits(t);
@@ -126,56 +125,31 @@ namespace Ledger.Simulation
                     closed == null ? null : path.Legs.Where((_, i) => path.Modes[i] <= RouteUnits.Rail).ToArray()) != null;
             double Price(int dst, int g) => dst >= 0 ? book.Expected[dst * goods + g] : Bid(w, ~dst, g);
 
-            static void StorePath(JObject row,string key,int[] path)
-            {
-                if (row[key] is JArray values && values.Count==path.Length)
-                {
-                    int i=0;
-                    while (i<path.Length && (int)values[i]==path[i]) i++;
-                    if (i==path.Length) return;
-                }
-                row[key]=new JArray(path);
-            }
-
             void Keep(int n, int src, int dst, Route path, Quote cost)
             {
                 var key = (n,src,dst,path.Good);
                 if (!byKey.TryGetValue(key, out var row))
                 {
-                    row = new JObject { ["key"] = Key(t,n,src,dst,path.Good), ["nation"] = n, ["good"] = path.Good, ["src"] = src, ["dst"] = dst,
-                        ["landed"] = 0, ["margin"] = 0, ["flow"] = 0, ["target"] = 0, ["order"] = 0, ["bought"] = 0,
-                        ["waiting"] = 0, ["unpaid"] = 0, ["arrived"] = 0, ["firstOrder"] = 0, ["guaranteed"] = -1,
-                        ["age"] = 0, ["blocked"] = null, ["noted"] = 0, ["carry"] = null, ["anchor"] = 0 };
-                    if (dst < 0) row["avg52"] = 0;
+                    row = new TradeRow { Key=Key(t,n,src,dst,path.Good), Nation=n, Good=path.Good,
+                        Src=src, Dst=dst, Guaranteed=-1, Noted=0 };
+                    if (dst < 0) row.Avg52 = 0;
                     byKey.Add(key,row);
                     routes.Add(row);
                     changed.Add((row,0));
                 }
-                StorePath(row,"legs",path.Legs);
-                StorePath(row,"dir",path.Dir);
-                StorePath(row,"modes",path.Modes);
-                var sea = path.Sea;
-                var oldSea=row["sea"] as JObject;
-                if (sea==null) row["sea"]=null;
-                else if (oldSea==null || (int?)oldSea["port"]!=sea.Port || (int?)oldSea["region"]!=sea.Region ||
-                    (double?)oldSea["sailWeeks"]!=sea.SailWeeks || (bool?)oldSea["steam"]!=sea.Steam)
-                    row["sea"] = new JObject { ["port"] = sea.Port, ["region"] = sea.Region,
-                    ["sailWeeks"] = sea.SailWeeks, ["steam"] = sea.Steam };
-                int size=path.Legs.Length + (sea != null ? 1 : 0);
-                if (row["fill"] is JArray fill && fill.Count==size)
-                {
-                    for (int i=0;i<size;i++) if ((double?)fill[i]!=0) fill[i]=0d;
-                }
-                else row["fill"] = new JArray(new double[size]);
-                row.Remove("legMode");
-                row["kept"] = 1;
+                row.Path = new Route { Good=path.Good, Legs=path.Legs, Dir=path.Dir, Modes=path.Modes,
+                    Sea=path.Sea, LegShare=row.Path?.LegShare };
+                int size=path.Legs.Length + (path.Sea != null ? 1 : 0);
+                if (row.Fill?.Length==size) Array.Clear(row.Fill,0,size);
+                else row.Fill=new double[size];
+                row.Kept = 1;
                 StoreCosts(row,cost,Price(dst,path.Good));
             }
 
             var ports = SeaPorts(w,t,book);
             if ((bool?)trade["network"] == true && !ports.Any(p => p.Count != 0))
             {
-                NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>(string)r["key"]),Keep);
+                NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>r.Key),Keep);
                 scratch.Remove("offers");
             }
             else
@@ -184,8 +158,8 @@ namespace Ledger.Simulation
                 // overseas endpoints and the original string keys for orders and saves.
                 var flowing = new HashSet<(int Nation,int Src,int Dst,int Good)>();
                 foreach (var row in byKey.Values)
-                    if ((double?)row["flow"] > 0)
-                        flowing.Add(((int)row["nation"],(int)row["src"],(int)row["dst"],(int)row["good"]));
+                    if (row.Flow > 0)
+                        flowing.Add((row.Nation,row.Src,row.Dst,row.Good));
                 bool Flowing(int n,int src,int dst,int g) => flowing.Contains((n,src,dst,g));
                 var paths = new NativePaths(w,book);
                 var bounds = new OfferHeap(states);
@@ -337,28 +311,28 @@ namespace Ledger.Simulation
 
             foreach (var (row,wasKept) in changed)
             {
-                int n = (int)row["nation"], g = (int)row["good"], src = (int)row["src"], dst = (int)row["dst"];
-                if ((int)row["kept"] == 0 && (double)row["flow"] > 0)
+                int n = row.Nation, g = row.Good, src = row.Src, dst = row.Dst;
+                if (row.Kept == 0 && row.Flow > 0)
                 {
-                    var path = Path(w,row);
+                    var path = row.Path;
                     if (!Blocked(src,dst,path))
                     {
                         var quote = costs.Quote(n,src,dst,path);
                         if (Price(dst,g) >= quote.CostUnit)
                         {
-                            row["kept"] = 1;
+                            row.Kept = 1;
                             StoreCosts(row,quote,Price(dst,g));
                         }
                     }
                 }
-                if (wasKept == (int)row["kept"]) continue;
+                if (wasKept == row.Kept) continue;
                 double fx = Tariffs.FxRate(book.Par,costs.NationOfEnd(src),costs.NationOfEnd(dst));
-                double price=(double)row["srcPrice"];
+                double price=row.SrcPrice;
                 new ReportEvent {
-                    Kind="trade", Actor=(string)t["nations"][n]["id"], Act=(int)row["kept"]!=0 ? "route" : "drop",
+                    Kind="trade", Actor=(string)t["nations"][n]["id"], Act=row.Kept!=0 ? "route" : "drop",
                     Target="good", Item=(string)t["goods"][g]["id"], From=End(t,src), To=End(t,dst),
-                    Amount=(double)row["landed"], A=price, B=(double)row["costUnit"]-price*fx,
-                    C=(double)row["tariff"], D=fx, E=(double)row["margin"]
+                    Amount=row.Landed, A=price, B=row.CostUnit-price*fx,
+                    C=row.Tariff, D=fx, E=row.Margin
                 }.Emit(reasons);
             }
         }

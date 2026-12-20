@@ -142,7 +142,7 @@ namespace Ledger.Simulation
             var goods=new Dictionary<string,JObject>();
             var partners=new Dictionary<int,JObject>();
             double units=0;
-            foreach (var route in List((state["trade"] as JObject)?["routes"]))
+            foreach (var route in List(NativeWorld.RouteView((state["trade"] as JObject)?["routes"],state:s)))
             {
                 int src=(int)route["src"],dest=(int)route["dst"];
                 double q=D(route["avg"],D(route["flow"]));

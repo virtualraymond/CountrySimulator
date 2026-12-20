@@ -97,7 +97,7 @@ namespace Ledger.Simulation
                 int count=0, interrupted=0;
                 static bool Blocked(JToken r) => !string.IsNullOrEmpty((string)r["blocked"]);
                 static double Shipped(JToken r) => Blocked(r) ? 0 : Num(r,"avg");
-                foreach (var r in trade["routes"])
+                foreach (var r in NativeWorld.RouteView(trade["routes"]))
                 {
                     int src=(int)r["src"],dst=(int)r["dst"],g=(int)r["good"];
                     bool from=Own(src),to=Own(dst);

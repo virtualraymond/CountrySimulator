@@ -48,7 +48,7 @@ namespace Ledger.Simulation
             food=Name(t["goods"][g]); type=(string)w.Data["stapleBuildings"][g];
             typeName=(string)t.Find("buildings",type)?["name"]??type;
             if(purchases!=null && purchases.TryGetValue("stapleShort",out var a) && a.Length==t["states"].Count) hh=purchases;
-            routes=Objects((world["trade"] as JObject)?["routes"]);
+            routes=Objects(NativeWorld.RouteView((world["trade"] as JObject)?["routes"]));
             overrides=Objects((world["trade"] as JObject)?["overrides"]);
             buildings=Objects(world["buildings"]);
         }
