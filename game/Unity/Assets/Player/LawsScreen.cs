@@ -278,12 +278,16 @@ namespace Ledger.Player
                 var services=model["services"];
                 var b=services["bureaucracy"];
                 if(b is JObject){
-                    ReportStrip(body,"Bureaucracy","ui-ic-scroll");
+                    var bureau=ReportStrip(body,"Bureaucracy","ui-ic-scroll");
                     var top=ReportLine(body,54);
                     string effect=(double)b["d"]>0?ReportRate(b["d"])+" extra waste on taxes and government dividends":
-                        (double)b["s"]>0?"Surplus · state construction +"+ReportRate(b["effects"]["constructionMult"]):"Balanced";
+                        (double)b["s"]>0?"Surplus · state construction +"+ReportRate(b["effects"]["constructionMult"]):"Balanced · No waste or construction bonus";
+                    if((bool?)b["elected"]==true)effect="Elected Bureaucrats reduce institution costs by 15%.   "+effect;
+                    string Items(string key)=>string.Join("\n",b[key].Select(x=>$"{((string)x["factor"]).Replace('_',' ')}   {(double)x["value"]:N1}"));
+                    bureau.tooltip=$"Produced\n{Items("producedLines")}\nTotal   {(double)b["produced"]:N1}\nUsed\n{Items("usedLines")}\nTotal   {(double)b["used"]:N1}\nBalance   {(double)b["balance"]:+0.0;-0.0;0}";
+                    top.tooltip=bureau.tooltip;
                     ReportCopy(top,$"{(double)b["produced"]:N1} produced, {(double)b["used"]:N1} used.   {effect}",15,true).style.flexGrow=1;
-                    if((string)country["capital"] is string cap)Link(top,"+ Offices",()=>Submit("state_build",new{state=cap,type="government_offices",size=1}));
+                    if((string)country["capital"] is string cap)Link(top,"+ Offices",()=>Submit("state_build",new{state=cap,type="government_offices",size=1})).tooltip="Build in the capital. A fully staffed and supplied level provides 10, 50, 65 or 100 Bureaucracy depending on its method.";
                     ReportCopy(top,$"{(double)b["balance"]:+0.0;-0.0;0}",18,true);
                 }
                 ReportStrip(body,"Institutions","ui-ic-book");
@@ -339,6 +343,11 @@ namespace Ledger.Player
                     if((double?)(s["costLevel"]??s["cost"]) is double costLevel)row.tooltip+=$"\n{costLevel:N1} Bureaucracy per level.";
                     if((double?)s["costNext"] is double next)row.tooltip+=$" Raising to {level+1} costs {next:N1} in all.";
                     if((double?)s["speed"] is double speed)row.tooltip+=$"\nSize grows by {speed*52:P0} of a level per year.";
+                    if(s["costLines"] is JArray factors)foreach(var factor in factors)
+                        row.tooltip+="\n"+factor["factor"].ToString().Replace('_',' ')+$"   {(double)factor["value"]:+0.#%;-0.#%;0%}";
+                    if((double?)s["people"] is double people)row.tooltip+=$"\nCost covers {people/1000:N0} thousand people at the full investment level.";
+                    if((int?)s["weeks"] is int weeks)row.tooltip+=weeks==0?"\nAt target":$"\n{weeks} weeks to target";
+                    if(s["research"] is JArray techs)foreach(var tech in techs)row.tooltip+="\n"+tech;
                     if(s["capLines"] is JArray caps)foreach(var capLine in caps)row.tooltip+="\n"+capLine["factor"].ToString().Replace('_',' ')+" +"+capLine["value"];
                     var description=ReportCopy(row,note,14);description.style.flexGrow=1;description.style.flexBasis=0;
                     Link(row,"−",()=>Submit(cmd,new{level=level-1})).SetEnabled(level>((int?)s["min"]??0));
@@ -366,12 +375,13 @@ namespace Ledger.Player
                     number.style.width=compact?102:138;
                     number.style.unityTextAlign=TextAnchor.MiddleLeft;
                     number.style.color=sign>0?BarGreen:sign<0?BarRed:MutedInk;
+                    if(votes.Count==0)ReportCopy(line,"None",12).style.color=MutedInk;
                     foreach(var vote in votes){
                         var g=groups.FirstOrDefault(x=>(string)x["id"]==(string)vote["id"]);
                         int size=compact?16:24;
                         var icon=Art(line,"ig-"+vote["id"],size,size);
                         icon.pickingMode=PickingMode.Position;
-                        icon.tooltip=$"{g?["name"]} · {label} · {ReportRate(vote["voice"])} clout";
+                        icon.tooltip=$"{g?["name"]} · {label} · {ReportRate(vote["voice"])} clout · Position {(double)vote["stance"]:+0.#;-0.#;0}";
                     }
                 }
             }
@@ -415,17 +425,25 @@ namespace Ledger.Player
                         if(active||running)ReportCopy(card,active?"In force":"Enactment running",13,true).style.color=BarGold;
                         else if(step["blocked"].HasValues)ReportCopy(card,string.Join(" ",step["blocked"].Values<string>()),12);
                         else Link(card,"Enact",()=>Review(group,step));
+                        ContextLink(heading,"laws",id);
                         BarAction(heading,"Review "+group["name"],()=>Draw("laws",id));
                     }
                 }
             }
             void LawEffects(VisualElement parent,JToken step)
             {
+                ReportCopy(parent,(string)step["effectCount"],13,true).style.unityTextAlign=TextAnchor.MiddleLeft;
                 foreach(var effect in step["effects"]){
                     bool planned=(string)effect.ElementAtOrDefault(2)=="soon";
-                    var label=ReportCopy(parent,effect[0]+" · "+effect[1]+(planned?" · Not yet in the game":""),14);
-                    label.style.color=planned?MutedInk:BarGold;
-                    label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    var row=ReportLine(parent);row.style.paddingTop=row.style.paddingBottom=3;
+                    row.style.backgroundColor=new Color(.055f,.05f,.045f,.36f);
+                    row.style.borderBottomWidth=.5f;row.style.borderBottomColor=FineRule;
+                    var name=ReportCopy(row,(string)effect[0],13,true);
+                    name.style.width=Length.Percent(31);name.style.color=planned?MutedInk:BarGold;
+                    var label=ReportCopy(row,effect[1]+(planned?" · Not yet in the game":""),13);
+                    label.style.flexGrow=1;label.style.flexBasis=0;
+                    label.style.color=planned?MutedInk:BarIvory;
+                    name.style.unityTextAlign=label.style.unityTextAlign=TextAnchor.MiddleLeft;
                 }
             }
             void Forecast(VisualElement parent,JToken step)
@@ -471,7 +489,8 @@ namespace Ledger.Player
                 body.Clear();panel.scrollOffset=Vector2.zero;
                 var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
                 var box=Box(line,"Enact "+step["name"]+"?","bn-parliament");
-                box.style.marginLeft=box.style.marginRight=Length.Percent(17);
+                box.style.marginLeft=box.style.marginRight=Length.Percent(19);
+                Edge(box,Brass,2,4);
                 box.style.paddingLeft=box.style.paddingRight=14;
                 var title=ReportLine(box,80);title.style.justifyContent=Justify.Center;
                 Art(title,LawIcon(step),72,72);
@@ -501,6 +520,7 @@ namespace Ledger.Player
                 var title=ReportLine(left,93);
                 Art(title,LawIcon(currentStep),86,86);
                 ReportCopy(title,(string)currentStep["name"],18,true).style.flexShrink=1;
+                ContextLink(title,"laws",(string)group["id"],null,"lawstep:"+nation+":"+group["id"]);
                 BarAction(title,"Explain law in force",()=>Navigate("drawer","lawstep:"+nation+":"+group["id"]));
                 ReportStrip(left,"Government positions","ui-ic-scales");
                 Ballot(left,currentStep,false);
@@ -604,6 +624,7 @@ namespace Ledger.Player
                             Art(votes,direction>0?"ui-ic-check":"ui-ic-warning",14,14);
                             foreach(var vote in side)Art(votes,"ig-"+vote["id"],18,18);
                         }
+                        ContextLink(row,"laws",(string)g["id"],null,"lawstep:"+nation+":"+g["id"]);
                         BarAction(row,"Review "+g["name"],()=>Draw("laws",(string)g["id"]));
                 }
             }
@@ -877,7 +898,14 @@ namespace Ledger.Player
                 Decorate(body);
             }
             if(tab.StartsWith("group:")||tab.StartsWith("group-"))Draw("laws",tab.Substring(6));
-            else if(tab.StartsWith("ig:"))Draw("board",tab.Substring(3));
+            else if(tab.StartsWith("ig:")||tab.StartsWith("ig-"))Draw("board",tab.Substring(3));
+            else if(tab.StartsWith("enact-")){
+                string lawId=tab.Substring(6);
+                var lawGroup=model["groups"].FirstOrDefault(g=>g["steps"].Any(x=>(string)x["id"]==lawId));
+                var proposal=lawGroup?["steps"].FirstOrDefault(x=>(string)x["id"]==lawId);
+                Draw("laws",(string)lawGroup?["id"]);
+                if(proposal!=null&&!(bool)proposal["active"]&&!(bool)proposal["running"]&&!proposal["blocked"].HasValues)Review(lawGroup,proposal);
+            }
             else if(tab=="reform")Draw("government","reform");
             else Draw(tab);
         }
