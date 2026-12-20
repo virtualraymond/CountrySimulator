@@ -94,14 +94,15 @@ namespace Ledger.Player
                 if(icon!=null)Art(cell,icon,14,14).style.marginRight=2;
                 return cell;
             }
-            void ExplainCell(VisualElement cell,string tip,Action action)
+            void ExplainCell(VisualElement cell,string tip,string why)
             {
                 var amount=cell.Q<Label>();
                 if(amount!=null){
                     amount.style.borderBottomWidth=.6f;
                     amount.style.borderBottomColor=BarBlue;
                 }
-                BarAction(cell,tip,action);
+                ExplainHint(cell,why);
+                BarAction(cell,tip,()=>Navigate("drawer",why));
             }
             // Chrome sorts missing readings last in both directions.
             IEnumerable<T> Ordered<T>(IEnumerable<T> source,Func<T,JToken> get)
@@ -174,6 +175,12 @@ namespace Ledger.Player
                 badge.pickingMode=PickingMode.Position;
                 badge.tooltip=description+" · change over the last "+data["weeks"]+" weeks";
             }
+            void LawLink()
+            {
+                var link=ReportLink(body,"Laws that move these numbers",()=>Open("laws"));
+                link.tooltip="Education System, Welfare, Labor Rights, Trade Unions";
+                ContextLink(link,"laws");
+            }
             void Draw()
             {
                 tabs.Clear();body.Clear();
@@ -185,7 +192,7 @@ namespace Ledger.Player
                 if(tab==1){Pool();return;}
                 if(rows.Length==0){
                     if(Fold("Professions","ui-ic-worker","0"))ReportCopy(body,"Professions: not yet (the labour system is not running).");
-                    ReportLink(body,"Laws that move these numbers",()=>Open("laws")).tooltip="Education System, Welfare, Labor Rights, Trade Unions";
+                    LawLink();
                     return;
                 }
                 if((data["short"].HasValues||data["covered"].HasValues)&&Fold("Short of workers","ui-ic-warning"))
@@ -250,12 +257,13 @@ namespace Ledger.Player
                         }
                         var local=r["byState"][at];
                         string sid=(string)states[at]["id"];
+                        ContextLink(line,"workforce",id,sid);
                         var population=Cell(line,18,"ui-ic-people");
                         ReportCopy(population,ReportHeads(r["heads"]),12);
                         Trend(population,r["headChange"],"People in this profession across your states");
                         var jobless=Cell(line,17,"ui-ic-worker");
                         ReportCopy(jobless,ReportHeads(r["jobless"]),12);
-                        ExplainCell(jobless,"Explain unemployment",()=>Navigate("drawer","jobless:"+sid));
+                        ExplainCell(jobless,"Explain unemployment","jobless:"+sid);
                         if((double?)local["heads"]<.05){
                             var absent=Cell(line,32,"ui-ic-info");
                             absent.tooltip="Unfold the row for each state.";
@@ -267,14 +275,14 @@ namespace Ledger.Player
                             if(owner)pay.tooltip="No wage. "+r["name"]+" live on "+(((string)r["education"]).Contains("land")?"rent from their land.":"dividends from what they own.");
                             ReportCopy(pay,owner?((string)r["education"]).Contains("land")?"rent":"dividends":ReportMoney(local["wage"]),12);
                             if(!owner){
-                                ExplainCell(pay,"Explain wage",()=>Navigate("drawer",$"wage:{sid}:{r["p"]}"));
+                                ExplainCell(pay,"Explain wage",$"wage:{sid}:{r["p"]}");
                                 Trend(pay,local["wageChange"],"Wage in "+states[at]["name"]);
                             }
                             var living=Cell(line,15);
                             double? level=(double?)local["living"];
                             bool decimalValue=(bool?)data["levels"]==false||(level<10&&level%1!=0);
                             ReportCopy(living,level?.ToString(decimalValue?"0.00":"0")??"—",12);
-                            ExplainCell(living,"Explain living standard",()=>Navigate("drawer",$"needs:{sid}:{r["p"]}"));
+                            ExplainCell(living,"Explain living standard",$"needs:{sid}:{r["p"]}");
                         }
                         if(expanded.Contains(id))Details(r,local);
                     }
@@ -291,7 +299,7 @@ namespace Ledger.Player
                         ReportTrend(body,values,.3,.6,label,true);
                     }
                 }
-                ReportLink(body,"Laws that move these numbers",()=>Open("laws")).tooltip="Education System, Welfare, Labor Rights, Trade Unions";
+                LawLink();
             }
             void Details(JToken r,JToken local)
             {
@@ -306,7 +314,10 @@ namespace Ledger.Player
                     Art(cell,icon,15,15);
                     var key=ReportCopy(cell,label,12);key.style.flexGrow=key.style.flexShrink=1;
                     var value=ReportCopy(cell,text,12,true);value.style.color=colour??(why==null?Paper:BarBlue);
-                    if(why!=null)BarAction(cell,"Explain "+label,()=>Navigate("drawer",why));
+                    if(why!=null){
+                        ExplainHint(cell,why);
+                        BarAction(cell,"Explain "+label,()=>Navigate("drawer",why));
+                    }
                     if(tip!=null)cell.tooltip=tip;
                 }
                 string where=states[at]["id"]+":"+r["p"];
@@ -344,7 +355,7 @@ namespace Ledger.Player
                         if(indices.Length==0)ReportCopy(links," none");
                         foreach(int i in indices){
                             string sid=(string)states[i]["id"];
-                            ReportLink(links,states[i]["name"]+" "+ReportHeads(r["byState"][i][key]),()=>Navigate("state",sid,2));
+                            ContextLink(ReportLink(links,states[i]["name"]+" "+ReportHeads(r["byState"][i][key]),()=>Navigate("state",sid,2)),"state",sid);
                         }
                     }
                     if(openings.Length>0&&idle.Length>0&&openings[0]!=idle[0])
@@ -364,7 +375,9 @@ namespace Ledger.Player
                         string type=(string)e["type"];
                         string name=(string)setup.Tables.Find("buildings",type)?["name"]??type;
                         string full=(double)e["full"]>(double)e["employed"]*1.1?" / "+ReportHeads(e["full"]):"";
-                        ReportLink(employers,name+"  "+ReportHeads(e["employed"])+full,()=>Plan(type)).tooltip=$"{e["sites"]} sites · {ReportHeads(e["employed"])} of {ReportHeads(e["full"])} workers at full capacity";
+                        var employer=ReportLink(employers,name+"  "+ReportHeads(e["employed"])+full,()=>Plan(type));
+                        ContextLink(employer,"type",type);
+                        employer.tooltip=$"{e["sites"]} sites · {ReportHeads(e["employed"])} of {ReportHeads(e["full"])} workers at full capacity";
                     }
                 }
                 string Good(JToken g)=>(string)setup.Tables.Find("goods",(string)g["good"])?["name"]??(string)g["good"];
@@ -372,6 +385,7 @@ namespace Ledger.Player
                     var needs=ReportLine(body);needs.style.flexWrap=Wrap.Wrap;
                     var title=Cell(needs,25,null,true);
                     ReportCopy(title,"Needs met",13,true);
+                    ExplainHint(title,"mix:"+states[at]["id"]);
                     BarAction(title,"Explain purchases",()=>Navigate("drawer","mix:"+states[at]["id"]));
                     foreach(var x in d["needs"]){
                         var first=x["goods"]?.First;
@@ -406,6 +420,7 @@ namespace Ledger.Player
                         Art(good,"g-"+id,29,29);
                         var caption=ReportCopy(good,Good(item)+"\n"+ReportRate(item["share"]),12,true);
                         caption.style.flexShrink=caption.style.flexGrow=1;
+                        ContextLink(good,"good",id,(string)states[at]["id"]);
                         BarAction(good,(string)setup.Tables.Find("goods",id)?["name"]??id,()=>Navigate("good",id));
                     }
                 }
@@ -422,18 +437,19 @@ namespace Ledger.Player
                     line.style.backgroundImage=Binding("row");line.style.marginBottom=1;
                     string id=(string)states[i]["id"];
                     var stateLink=ReportLink(Cell(line,25,null,true),(string)states[i]["name"],()=>Navigate("state",id,2));
+                    ContextLink(stateLink,"state",id);
                     stateLink.style.flexShrink=1;
                     ReportCopy(Cell(line,25),ReportHeads(state["heads"]));
                     var count=Cell(line,25);
                     ReportCopy(count,ReportHeads(state["jobless"]));
-                    ExplainCell(count,"Explain unemployment",()=>Navigate("drawer","jobless:"+id));
+                    ExplainCell(count,"Explain unemployment","jobless:"+id);
                     var wage=Cell(line,25);
                     if((double?)state["heads"]<.05)ReportCopy(wage,"none here");
                     else if((bool)r["owner"]&&!((double?)state["wage"]>0))
                         ReportCopy(wage,((string)r["education"]).Contains("land")?"rent":"dividends");
                     else{
                         ReportCopy(wage,ReportMoney(state["wage"]));
-                        ExplainCell(wage,"Explain wage",()=>Navigate("drawer",$"wage:{id}:{r["p"]}"));
+                        ExplainCell(wage,"Explain wage",$"wage:{id}:{r["p"]}");
                     }
                 }
             }
@@ -455,6 +471,7 @@ namespace Ledger.Player
                         bool nation=place==pool["nation"];
                         string id="pool:"+place["id"];
                         var line=Band(id,nation?"Nation":(string)place["name"],nation?"ui-ic-flag":"ui-nav-state",33,14);
+                        if(!nation)ContextLink(line,"state",(string)place["id"]);
                         double peasants=(double)place["peasants"],capacity=(double)place["P0"];
                         double wage=(double)place["wage"],threshold=(double)place["threshold"],gap=wage-threshold;
                         var population=Cell(line,22);
