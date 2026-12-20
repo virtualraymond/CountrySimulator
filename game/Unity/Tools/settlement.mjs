@@ -5,6 +5,7 @@ import { interfaceView, recordJournal } from './views/interface.mjs';
 import { institutionPacket, applyGrowth } from './views/institutions.mjs';
 import { methodInputs } from './views/buildings.mjs';
 import { diplomacy, recordMoves } from './views/diplomacy.mjs';
+import { budgetUI } from './views/budget-ui.mjs';
 import { debt } from './views/debt.mjs';
 import { workforce } from './views/workforce.mjs';
 import { summariseHouseholds } from './worker/host.js';
@@ -105,6 +106,7 @@ function describe(panel) {
     v.retooling = [...liveRetools(w)].map(b=>w.buildings[b].id);
   }
   if (panel === 'budget') {
+    v.books = budgetUI(sim,n);
     const f = w.fiscal, slice = (a,len)=>a ? Array.from(a.subarray(n*len,(n+1)*len)) : Array(len).fill(0);
     v.fiscal = {cap:capOf(w,n),open:[0,1,2,3,4].map(k=>taxOpen(w,t,n,k)),autoBudget:w.ai?.autoBudget?.[n]??0,
       taxWeek:slice(w.flows.taxWeek,6), spendWeek:slice(w.flows.spendWeek,18)};

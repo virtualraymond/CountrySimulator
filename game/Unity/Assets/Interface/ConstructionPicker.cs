@@ -205,6 +205,10 @@ namespace Ledger.Player
                     else if (availableOnly) continue;
                     var line=WelcomeLine(list,null);
                     line.style.backgroundColor=(Color)(allowed ? new Color32(32,64,40,255) : new Color32(54,47,41,255));
+                    if(id==(string)view["pickedState"]){
+                        Edge(line,BarGold,1,2);
+                        line.schedule.Execute(()=>{if(line.panel!=null)panel.ScrollTo(line);});
+                    }
                     line.style.marginBottom=2;
                     line.style.paddingLeft=4;
                     string place=State(id)+((string)quote["end"] is string end ? " → "+State(end) : "");

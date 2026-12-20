@@ -387,6 +387,10 @@ namespace Ledger.Player
             try
             {
                 var view = await Task.Run(() => session.Inspect(PanelSource(name)));
+                if(name=="buildings"&&state?.StartsWith("site:")==true){
+                    if(this!=null)OpenSite(view,state.Substring(5));
+                    return;
+                }
                 if(name=="workforce" && state?.StartsWith("profession:")==true)view["selectedProfession"]=state.Substring(11);
                 else if (state != null) view["selectedState"] = state;
                 if (this != null) Render(name, view);
@@ -425,7 +429,7 @@ namespace Ledger.Player
                 view["forks"] = labels["forks"];
                 VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
             }
-            else BudgetScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else Budget(view,Issue);
             Frame(name);
         }
     }
