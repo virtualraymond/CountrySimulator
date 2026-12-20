@@ -83,22 +83,60 @@ namespace Ledger.Player
             {
                 if (setup.Map == "earth1836")
                 {
-                    Atlas();
+                    async Task Submit(string name)
+                    {
+                        await Task.Yield();
+                        var button = page.Q<Button>(name) ?? throw new InvalidOperationException("Missing " + name);
+                        using var ev = NavigationSubmitEvent.GetPooled();
+                        ev.target = button;
+                        button.SendEvent(ev);
+                        await Task.Delay(200);
+                    }
+                    async Task Capture(string frame)
+                    {
+                        var folder = Environment.GetEnvironmentVariable("LEDGER_ATLAS_CAPTURE");
+                        if (string.IsNullOrEmpty(folder)) return;
+                        await Task.Delay(400);
+                        var saved = new TaskCompletionSource<bool>();
+                        System.Collections.IEnumerator ReadFrame()
+                        {
+                            yield return new WaitForEndOfFrame();
+                            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                            try
+                            {
+                                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                                File.WriteAllBytes(Path.Combine(folder, frame + ".png"), image.EncodeToPNG());
+                                saved.SetResult(true);
+                            }
+                            catch (Exception e) { saved.SetException(e); }
+                            finally { Destroy(image); }
+                        }
+                        StartCoroutine(ReadFrame());
+                        await saved.Task;
+                    }
+                    await Capture("desk");
+                    await Submit("world-map");
                     if (terrain == null) throw new InvalidOperationException("Atlas initialization failed");
                     await Task.Yield();
                     DrawAtlas();
+                    await Capture("atlas");
                     Debug.Log("Desktop atlas rendered");
                     int town = terrain.Geography.Towns.IndexOf("Indianapolis");
                     terrain.Camera.Focus(terrain.Geography.Centers[town], 1470, 0);
                     DrawAtlas();
                     await Task.Yield();
+                    await Capture("town");
                     Debug.Log("Desktop Indianapolis town rendered");
                     terrain.Camera.Focus(new Ledger.RealEarth.EarthCamera.Point(terrain.Street.X, terrain.Street.Y - .003), 8500, 0);
                     DrawAtlas();
                     await Task.Yield();
                     if (!terrain.StreetLoaded) throw new InvalidOperationException("Indianapolis street did not load");
                     Debug.Log("Desktop Indianapolis street rendered");
-                    Desk();
+                    await Capture("street");
+                    await Submit("atlas-back");
+                    if (terrain != null || page.Q<Button>("world-map") == null)
+                        throw new InvalidOperationException("Atlas did not return to desk");
+                    Debug.Log("Desktop atlas returned to desk");
                 }
                 foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
                 {

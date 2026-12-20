@@ -12,7 +12,8 @@ namespace Ledger.Player
         EarthTerrain terrain;
         EarthInput earthInput;
         GameObject atlasCamera;
-        (double x, double south, double zoom, double width, double height) lastFrame;
+        Camera deskCamera;
+        (double x, double south, double zoom, double width, double height, double terrainMix) lastFrame;
 
         void CloseAtlas()
         {
@@ -22,6 +23,8 @@ namespace Ledger.Player
             terrain = null;
             if (atlasCamera != null) Destroy(atlasCamera);
             atlasCamera = null;
+            if (deskCamera != null) deskCamera.enabled = true;
+            deskCamera = null;
             if (page != null) page.style.backgroundColor = (Color)new Color32(17, 30, 39, 255);
         }
 
@@ -30,15 +33,26 @@ namespace Ledger.Player
             if (terrain == null) return;
             var camera = terrain.Camera;
             camera.Advance(Time.unscaledDeltaTime);
-            var state = (camera.X, camera.South, camera.Zoom, camera.Width, camera.Height);
+            var state = (camera.X, camera.South, camera.Zoom, camera.Width, camera.Height, camera.TerrainMix);
             if (lastFrame.Equals(state)) return;
             terrain.Draw();
             lastFrame = state;
         }
 
+        partial void MapShortcut(VisualElement root)
+        {
+            if (setup.Map != "earth1836") return;
+            var button = Control(root, "World map", () => { if (!busy) Atlas(); });
+            button.name = "world-map";
+            button.style.position = Position.Absolute;
+            button.style.bottom = 16;
+            button.style.left = 82;
+        }
+
         void Atlas()
         {
             Pause();
+            CloseAtlas();
             page.Clear();
             page.style.backgroundColor = Color.clear;
             var hit = new VisualElement();
@@ -46,12 +60,14 @@ namespace Ledger.Player
             hit.style.flexGrow = 1;
             page.Add(hit);
             var controls = Row(page);
+            controls.style.flexWrap = Wrap.Wrap;
+            controls.style.maxWidth = Length.Percent(97);
             controls.style.position = Position.Absolute;
             controls.style.left = controls.style.top = 16;
             controls.style.backgroundColor = (Color)new Color32(17,30,39,239);
             controls.style.paddingTop = controls.style.paddingBottom = 8;
             controls.style.paddingLeft = controls.style.paddingRight = 12;
-            Control(controls, "Back to campaign", Desk);
+            Control(controls, "Back to campaign", Desk).name = "atlas-back";
             var info = new VisualElement();
             info.style.position = Position.Absolute;
             info.style.left = info.style.bottom = 18;
@@ -64,6 +80,13 @@ namespace Ledger.Player
             {
                 var tables = setup.Tables;
                 var geography = new EarthGeography(tables["states"].Rows,tables["nations"].Rows);
+                // The opaque atlas covers the entire viewport. Avoid drawing its meshes twice.
+                var background = GameObject.Find("Map camera")?.GetComponent<Camera>();
+                if (background != null && background.enabled)
+                {
+                    deskCamera = background;
+                    deskCamera.enabled = false;
+                }
                 atlasCamera = new GameObject("Campaign atlas");
                 var camera = atlasCamera.AddComponent<Camera>();
                 camera.depth = 2;

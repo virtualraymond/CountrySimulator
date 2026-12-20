@@ -67,6 +67,12 @@ Version 2 currently accepts the existing seven-value state input. Population is 
 
 From game run `node Unity/EarthChecks/activity.mjs NEW_SCRATCH_FILE.json` to export the starting quantities without advancing time. Pass that file as the second argument to EarthChecks after the camera trace. The check compares all values and exercises high indices, corrections, missing data and save rewinds.
 
+### Private Unity campaign integration
+
+Build the full project with Unity/Tools/content.mjs and Ledger.Editor.DesktopBuild.Windows. CampaignScreen attaches to the Campaign UI document after Assets/Ledger.unity loads. Keep the scene free of a serialized partial controller. The Earth 1836 desk and campaign menu open the atlas. Returning restores the desk camera. The separate campaign-preview script deliberately omits Real Earth.
+
+Run the Windows player with -ledgerLayoutCheck -ledgerEarthCheck to activate the desk shortcut, render the atlas, town and street, then return to the desk through its button and check the campaign panels. Set LEDGER_ATLAS_CAPTURE to an existing scratch directory for optional desk, atlas, town and street PNGs. Check for Desktop atlas returned to desk and Desktop campaign and detail panels checked in the player log. Local coast and climate sources remain private and optional.
+
 ### Unity standalone replay
 
 In PowerShell from game, run `Unity/EarthChecks/Replay/build.ps1 -Output NEW_SCRATCH_DIRECTORY` with Unity 6000.7.1f1. This builds a separate map-only Windows player. The builder writes a scene only in the new scratch project. The campaign needs no replay components. Indianapolis geometry and materials are prepared during Real Earth initialization to keep the first approach free of synchronous model construction.

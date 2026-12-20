@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using Ledger.Player;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
@@ -46,7 +45,6 @@ namespace Ledger.Editor
                 camera.orthographic = true;
                 var root = new GameObject("Campaign");
                 root.AddComponent<UIDocument>().panelSettings = panel;
-                root.AddComponent<CampaignScreen>();
                 if (!EditorSceneManager.SaveScene(scene, Main)) throw new Exception("Scene save failed");
             }
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Main, true) };
@@ -61,6 +59,10 @@ namespace Ledger.Editor
             if (string.IsNullOrEmpty(output)) output = "Windows";
             if (!System.Text.RegularExpressions.Regex.IsMatch(output, @"\A[A-Za-z0-9_-]+\z"))
                 throw new ArgumentException("Invalid preview folder name.");
+            var scene = EditorSceneManager.OpenScene(Main);
+            var campaign = Array.Find(scene.GetRootGameObjects(), obj => obj.name == "Campaign");
+            if (!campaign || !campaign.GetComponent<UIDocument>() || GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(campaign) != 0)
+                throw new InvalidOperationException("Campaign scene needs a UI document and no missing scripts.");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = new[] { Main },
