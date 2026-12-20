@@ -2,7 +2,7 @@ using System;
 using Ledger.Simulation;
 
 if ((args.Length == 2 && (args[0] == "carrierNeeds" || args[0] == "constructionNeed")) ||
-    args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration" || args[0] == "deskCalendar" || args[0] == "tradeMonth" || args[0] == "politicalEffects" || args[0] == "politicalHistory" || args[0] == "privateQuotes" || args[0] == "ownerPlanning" || args[0] == "budgetDesk" || args[0] == "publicWorks" || args[0] == "treasuryDesk"))
+    args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns" || args[0] == "populationTotals" || args[0] == "emigration" || args[0] == "deskCalendar" || args[0] == "tradeMonth" || args[0] == "politicalEffects" || args[0] == "politicalHistory" || args[0] == "lawCampaigns" || args[0] == "groupLeaders" || args[0] == "privateQuotes" || args[0] == "ownerPlanning" || args[0] == "budgetDesk" || args[0] == "publicWorks" || args[0] == "treasuryDesk"))
 {
     GameTables projectTables=null;
     if(args.Length==2)
@@ -22,6 +22,8 @@ if ((args.Length == 2 && (args[0] == "carrierNeeds" || args[0] == "constructionN
             "tradeMonth" => TradeMonth.Run(packet),
             "politicalEffects" => PoliticalEffects.Run(packet),
             "politicalHistory" => PoliticalHistory.Run(packet),
+            "lawCampaigns" => LawCampaigns.Run(packet),
+            "groupLeaders" => GroupLeaders.Run(packet),
             "privateQuotes" => PrivateQuotes.Run(packet),
             "ownerPlanning" => OwnerPlanning.Run(packet),
             "budgetDesk" => BudgetDesk.Run(packet),

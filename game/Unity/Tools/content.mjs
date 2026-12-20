@@ -10,7 +10,7 @@ import { ALERTS, SEV, alertInfo } from '../../ui/screens/alerts.js';
 import { GAME_VERSION } from '../../worker/host.js';
 import { gzipSync } from 'node:zlib';
 // Build the player content from the same ordered, migrated rows the browser uses.
-import { readFile, mkdir, writeFile, copyFile, cp } from 'node:fs/promises';
+import { readFile, readdir, mkdir, writeFile, copyFile, cp } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIFFS } from '../../ui/screens/setup.js';
@@ -20,9 +20,13 @@ import { loadSource, loadTables } from '../../data/load.js';
 import { canonicalJson, hashText } from '../../core/hash.js';
 
 const target = process.argv[2] ?? fileURLToPath(new URL('../Assets/StreamingAssets/Ledger/', import.meta.url));
+const campaignPreview=process.argv.includes('--campaign-preview');
+if(campaignPreview&&(!process.argv[2]||target.startsWith('--')))throw Error('A separate preview directory is required');
 await mkdir(target, { recursive: true });
+if(campaignPreview&&(await readdir(target)).length)throw Error('Preview directory must be empty');
 const catalog = [];
 for (const {id, name, tables, map} of MAPS) {
+  if(campaignPreview&&!['aurelith','test5','mid12'].includes(id))continue;
   const sources = [tables, map].map(path => new URL('../../' + path, import.meta.url));
   const loaded = await loadTables(sources);
   if (!process.argv.includes('--simulation-only') || process.argv.includes('--interface-check')) {
@@ -83,7 +87,7 @@ for (const folder of ['core','saves','worker'])
 import { desktopTraders } from './routes-adapter.mjs';
 import { monthAdapters } from './month-adapter.mjs';
 await monthAdapters(runtime);
-for (const [file,names] of [['progress/events','fire'],['ai/gaps','freeHands'],['ai/index','DESK_BY_ID,DESKS'],['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
+for (const [file,names] of [['politics/imposition','drop,bump'],['politics/campaigns','finish'],['progress/events','fire'],['ai/gaps','freeHands'],['ai/index','DESK_BY_ID,DESKS'],['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
   const path=join(runtime,'core',file+'.js');
   await writeFile(path,await readFile(path,'utf8')+'\nexport {'+names+'};\n');
 }
@@ -144,7 +148,7 @@ for (const file of ['screens/gazette','kit/reasons','kit/fmt','kit/html','kit/ic
   await mkdir(join(runtime,'ui',file.split('/')[0]),{recursive:true});
   await copyFile(new URL('../../ui/'+file+'.js',import.meta.url),join(runtime,'ui',file+'.js'));
 }
-if (!process.argv.includes('--simulation-only')) {
+if (!campaignPreview&&!process.argv.includes('--simulation-only')) {
   const earth = join(target,'earth1836');
   await mkdir(earth,{recursive:true});
   for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])

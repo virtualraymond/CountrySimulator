@@ -277,19 +277,43 @@ namespace Ledger.Simulation
                     Resume("researchSpend",ResearchPoints.Spend(Packet("researchSpend"),tables));
                     Resume("researchCosts",ResearchCosts.Run(Packet("researchCosts"),tables));
                 }
+                while ((string)result["phase"] is "diplomaticMonth" or "embassies")
+                {
+                    string phase=(string)result["phase"];
+                    var packet=Packet(phase);
+                    Resume(phase,phase=="embassies"?Embassies.Run(packet,tables):DiplomaticMonth.Run(packet,tables));
+                }
+                while ((string)result["phase"] == "blocMonth")
+                    Resume("blocMonth",BlocMonth.Run(Packet("blocMonth")));
                 if ((string)result["phase"] == "powerRanks")
                 {
                     Resume("powerRanks",PowerRanks.Run(Packet("powerRanks"),tables));
+                    if ((string)result["phase"] == "groupLeaders") Resume("groupLeaders",GroupLeaders.Run(Packet("groupLeaders")));
                     var clout = new Clout();
                     Resume("clout",clout.Count(Packet("clout"),tables));
                     Resume("cloutShares",clout.Shares(Packet("cloutShares")));
                     if ((string)result["phase"] == "annualHistory") Resume("annualHistory",PoliticalHistory.Run(Packet("annualHistory")));
+                    if ((string)result["phase"] == "groupLeaders") Resume("groupLeaders",GroupLeaders.Run(Packet("groupLeaders")));
                     Resume("bread",Bread.Flags(Packet("bread")));
                     Resume("politicalWindows",PoliticalWindows.Run(Packet("politicalWindows")));
                     Resume("approval",Approval.Run(Packet("approval")));
                     Resume("demands",Demands.Run(Packet("demands"),tables));
                     Resume("politicalEffects",PoliticalEffects.Run(Packet("politicalEffects")));
+                    var movements=new PoliticalMovements();
+                    while ((string)result["phase"] == "politicalMovements")
+                        Resume("politicalMovements",movements.Run(Packet("politicalMovements")));
                     Resume("unrest",Bread.Unrest(Packet("unrest")));
+                    while ((string)result["phase"] is "lawCampaigns" or "revolutions" or "impositions" or "politicalEvents")
+                    {
+                        string phase=(string)result["phase"];
+                        var packet=Packet(phase);
+                        Resume(phase,phase switch {
+                            "politicalEvents"=>PoliticalEvents.Run(packet),
+                            "impositions"=>Impositions.Run(packet),
+                            "revolutions"=>Revolutions.Run(packet),
+                            _=>LawCampaigns.Run(packet)
+                        });
+                    }
                     Resume("politicalHistory",PoliticalHistory.Run(Packet("politicalHistory")));
                 }
             }

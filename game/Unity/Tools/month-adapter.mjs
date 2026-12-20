@@ -46,9 +46,19 @@ export async function monthAdapters(runtime) {
     [/monthly\(ctx\);/g,'yield* desktopMonthly(ctx);']
   ]);
   await adapt('stages/politics','runPolitics',
-    "import {politicalWindows} from '../../views/political-windows.mjs';\nimport {politicalHistory} from '../../views/political-history.mjs';\nimport {demandsNative} from '../../views/demands.mjs';\nimport {politicalEffects} from '../../views/political-effects.mjs';\nimport {approvalNative} from '../../views/approval.mjs';\nimport {cloutNative} from '../../views/clout.mjs';\nimport {rankInputs,applyRanks} from '../../views/power-ranks.mjs';\nimport {breadFlagsNative,unrestNative} from '../../views/bread.mjs';",[
+    "import {politicalEvents} from '../../views/political-events.mjs';\nimport {embassies} from '../../views/embassies.mjs';\nimport {impositions} from '../../views/impositions.mjs';\nimport {diplomaticMonth} from '../../views/diplomatic-month.mjs';\nimport {revolutions} from '../../views/revolutions.mjs';\nimport {politicalMovements} from '../../views/political-movements.mjs';\nimport {blocMonth} from '../../views/bloc-month.mjs';\nimport {campaigns,promises,payPolitics} from '../../views/law-campaigns.mjs';\nimport {groupLeaders} from '../../views/group-leaders.mjs';\nimport {politicalWindows} from '../../views/political-windows.mjs';\nimport {politicalHistory} from '../../views/political-history.mjs';\nimport {demandsNative} from '../../views/demands.mjs';\nimport {politicalEffects} from '../../views/political-effects.mjs';\nimport {approvalNative} from '../../views/approval.mjs';\nimport {cloutNative} from '../../views/clout.mjs';\nimport {rankInputs,applyRanks} from '../../views/power-ranks.mjs';\nimport {breadFlagsNative,unrestNative} from '../../views/bread.mjs';",[
+    ['diploMonthEnd(ctx, w);','yield* diplomaticMonth(ctx,w,embassies);'],
+    ['blocsMonthEnd(ctx, w);','yield* blocMonth(ctx,w);'],
+    ['runMovements(ctx, pin);','yield* politicalMovements(ctx,pin);'],
+    ['for (let n = 0; n < nN; n++) updateRevolution(ctx, pin, n);','yield* revolutions(ctx);'],
+    ['payQueue(ctx, pin, w);','yield* payPolitics(ctx,pin,w);'],
+    ['runEvents(ctx, pin, bread);','yield* politicalEvents(ctx,pin,bread);'],
+    ['runCampaigns(ctx, pin, w);','yield* campaigns(ctx,pin,w);'],
+    ['runImpositions(ctx);','yield* impositions(ctx);'],
+    ['checkPromises(world);','yield* promises(world);'],
     ['computeClout(ctx, pin);','yield* cloutNative(ctx,pin);'],
-    ['yearly(ctx,pin);','yield* politicalHistory(ctx,pin); for(let n=0;n<nN;n++) { calcWants(ctx,pin,n); drawLeaders(ctx,pin,n,false); }'],
+    ['for (let n = 0; n < nN; n++) drawLeaders(ctx, pin, n, true);','yield* groupLeaders(ctx,pin,true);'],
+    ['yearly(ctx,pin);','yield* politicalHistory(ctx,pin); yield* groupLeaders(ctx,pin,false);'],
     ['pushRings(ctx, pin, w);','yield* politicalHistory(ctx,pin,w);'],
     ['edges(ctx, pin);','yield* politicalWindows(ctx,pin); const moods=yield* approvalNative(ctx,pin); const demandFor=yield* demandsNative(ctx,pin);'],
     ['computeApproval(ctx, pin, n);',''],
