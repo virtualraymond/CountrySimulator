@@ -559,7 +559,7 @@ namespace Ledger.Player
                     ()=>SubmitQueue("state_build_cancel",new {index,state,type}));
                 if(desktop==null)Click(actions,"Cancel order",Remove);
                 else CampaignScreen.QueueSeal(actions,"close","Cancel order",Remove);
-                caption.text=$"{index+1}. {name}";
+                caption.text=$"{sites.Count(s=>(bool)s["public"])+index+1}. {name} · {why}";
                 caption.tooltip=why;
                 line.style.backgroundColor=(Color)new Color32(28,35,38,255);
                 line.style.marginBottom=2;
@@ -661,11 +661,44 @@ namespace Ledger.Player
                     label.style.alignSelf=Align.Stretch;
                     label.style.unityTextAlign=TextAnchor.MiddleLeft;
                     label.pickingMode=PickingMode.Ignore;
-                    var timing=Text(siteRow,((bool)site["public"]?"Govt":"Private")+"\n"+(weeksLeft.HasValue?$"{weeksLeft:0} wk":"Waiting"),12,true);
-                    timing.style.width=55;timing.tooltip=pace;
-                    Text(details,pace,13,true);
-                    Text(details, $"Points this week {site["got"]:N1} · Paid £{cost["paid"]:N2} · Remaining estimate £{cost["left"]:N2}", 16);
                     var needs = site["needs"].Concat(site["shortages"]).Select(Good).Distinct().ToArray();
+                    bool waitingOnPoints=(bool)site["waiting"],government=(bool)site["public"],stalled=(bool)site["stalled"];
+                    bool held=government && paused && stalled && !waitingOnPoints && needs.Length==0;
+                    var cp=site["cp"] as JObject;
+                    double got=(double?)cp?["got"]??0;
+                    double rate=(double?)cp?["rate"]??0;
+                    double ahead=(double?)cp?["ahead"]??0;
+                    string progressText=held?"Paused":waitingOnPoints?"Queued":needs.Length>0?"Materials":stalled?"Stalled":
+                        $"{got:N1} · "+(weeksLeft.HasValue?$"~{weeksLeft:0}w":"—");
+                    var timing=Text(siteRow,progressText,12,true);
+                    timing.style.width=72;
+                    string payer=(string)cost["payer"] switch {
+                        "treasury"=>"Government treasury","owners"=>"Owners’ cash and loan","bank"=>"Bank",
+                        _=>government?"Government":"Private"
+                    };
+                    string delay=held?"Government payments are paused.":waitingOnPoints?
+                        $"Earlier {(government?"government":"private")} projects used {ahead:N1} points. More construction sector levels can help.":
+                        needs.Length>0?"Waiting for "+string.Join(", ",needs)+". Unused points pass to the next project.":
+                        stalled?"Not enough funding to pay for this week’s points.":got>=rate-.05?"Building at full pace.":
+                        ahead>0?$"Earlier projects used {ahead:N1} points.":"Building below full pace.";
+                    string points=cp==null?"":$"\n{got:N1} of {rate:N1} points this week · {site["left"]:N1} points left\n"+delay;
+                    if(site["track"]?.Type==JTokenType.Float || site["track"]?.Type==JTokenType.Integer)points+=$"\n{site["track"]:N2} of a track level";
+                    string bill=$"About £{(double)cost["paid"]+(double)cost["left"]:N2} in total · paid £{cost["paid"]:N2}\nRemaining estimate £{cost["left"]:N2} · £{cost["week"]:N2} this week\nPaid by {payer}";
+                    title.tooltip+=points+"\n"+bill;
+                    timing.tooltip=title.tooltip;
+                    Text(details,pace+points,13,true);
+                    Text(details,bill,14);
+                    if(government && desktop!=null)
+                    {
+                        foreach(string direction in new[]{"↑","↓"})
+                        {
+                            var fixedOrder=Click(siteRow,direction,()=>{});
+                            fixedOrder.tooltip="Already under construction. It keeps its place at the top of the queue.";
+                            fixedOrder.style.width=21;
+                            fixedOrder.style.paddingLeft=fixedOrder.style.paddingRight=0;
+                            fixedOrder.SetEnabled(false);
+                        }
+                    }
                     if (needs.Length > 0) Text(details, "Materials needed · " + string.Join(", ", needs), 16);
                     if ((bool)site["stalled"]) Text(details, $"Stalled for {site["stuck"]} weeks", 16, true);
                     if (!(site["cancel"] is JObject order)) continue;
