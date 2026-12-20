@@ -116,6 +116,8 @@ namespace Ledger.Player
             if (hoverCard.style.top.value.value != top) hoverCard.style.top = top;
         }
         GameObject atlasCamera;
+        Action<int> selectAtlasState;
+        int atlasSelection=-1;
         Camera deskCamera;
         (double x, double south, double zoom, double width, double height, double terrainMix) lastFrame;
 
@@ -123,6 +125,8 @@ namespace Ledger.Player
         {
             earthInput?.Dispose();
             earthInput = null;
+            selectAtlasState=null;
+            atlasSelection=-1;
             mapSurface = mapTools = stateCard = hoverCard = null;
             hoverTitle = hoverCountry = hoverPeople = null;
             cardState = -1;
@@ -171,6 +175,11 @@ namespace Ledger.Player
             terrain.Hover(null);
             UpdateHoverCard();
             root.Add(mapSurface);
+            if(openPanel=="state" && keyboardState!=null)
+            {
+                int selected=setup.Tables["states"].IndexOf(keyboardState);
+                if(selected>=0 && selected!=atlasSelection) selectAtlasState(selected);
+            }
             if (!desk) return;
             root.Add(mapTools);
             root.Add(stateCard);
@@ -239,6 +248,7 @@ namespace Ledger.Player
                 void Pick(int index)
                 {
                     info.Clear();
+                    atlasSelection=index;
                     terrain.Select(index);
                     chooser.SetValueWithoutNotify(index < 0 ? null : ids[index]);
                     if (index < 0)
@@ -299,6 +309,7 @@ namespace Ledger.Player
                 });
                 Decorate(controls);
                 controls.Add(chooser);
+                selectAtlasState=Pick;
                 Pick(start);
                 DrawAtlas();
             }
