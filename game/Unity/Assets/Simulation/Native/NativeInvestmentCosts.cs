@@ -236,7 +236,7 @@ namespace Ledger.Simulation
                 var o=recipes.ForBuilding(b).Outputs.FirstOrDefault(x=>x.IsService && x.Index==k);
                 if(o==null) continue;
                 double full=o.PerCapacity*Open(b), running=full*(Scalar.OptionalReal(b["run"])??1);
-                cap+=full; staffed+=running; cp+=running*(Scalar.OptionalReal(b["inFactor"])??1);
+                cap+=full; staffed+=running; cp+=running*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
             }
             return new SiteCapacity { Points=cp, Capacity=cap, Staffed=staffed,
                 Limit=k<0 ? double.PositiveInfinity : 1+.05*cp, Open=open };

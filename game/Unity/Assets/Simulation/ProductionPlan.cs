@@ -65,11 +65,11 @@ namespace Ledger.Simulation
     // for save projection and leave missing or nonnumeric legacy fields alone.
     internal sealed class BuildingMetrics
     {
-        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales,RunPlan,HireRate }
+        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales,RunPlan,HireRate,InputFactor,IdleSales,HiredWeek,Vacancies }
         static readonly string[] Names={"firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom",
-            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks","revE","costE","sales","runPlan","hireRate"};
+            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks","revE","costE","sales","runPlan","hireRate","inFactor","idleSales","hiredWk","vacWk"};
         readonly double[] values;
-        int[] positions;
+        readonly int[] positions;
         int mask;
 
         // Location and building kind are fixed at construction. Owner and
@@ -123,7 +123,7 @@ namespace Ledger.Simulation
             plot=source.plot;
             values=(double[])source.values.Clone();
             mask=source.mask;
-            positions=source.positions;
+            positions=(int[])source.positions.Clone();
         }
 
         bool Has(int slot)=>(mask&(1<<slot))!=0;
@@ -141,8 +141,11 @@ namespace Ledger.Simulation
         {
             var row=source.Annotation<BuildingMetrics>();
             var retired=target.Annotation<BuildingMetrics>();
-            if(row!=null && retired!=null && !ReferenceEquals(row,retired) && ReferenceEquals(row.positions,retired.positions))
+            if(row!=null && retired!=null && !ReferenceEquals(row,retired) &&
+                row.state==retired.state && row.kind==retired.kind && row.plot==retired.plot)
             {
+                Array.Copy(row.positions,retired.positions,row.positions.Length);
+                retired.mask=row.mask;
                 Array.Copy(row.values,retired.values,row.values.Length);
                 return;
             }
@@ -155,6 +158,13 @@ namespace Ledger.Simulation
             int index=(int)key;
             return row!=null && row.Has(index)?row.values[index]:Scalar.OptionalReal(b[Names[index]]);
         }
+        internal static void PutCount(JToken b,Field key,int value)
+        {
+            var row=b.Annotation<BuildingMetrics>();
+            int i=(int)key;
+            if(row==null || (!row.Has(i) && b[Names[i]]!=null))b[Names[i]]=value;
+            else Put(b,key,value);
+        }
         internal static void Put(JToken b,Field key,double value)
         {
             var row=b.Annotation<BuildingMetrics>();
@@ -164,11 +174,10 @@ namespace Ledger.Simulation
             {
                 // Preserve explicit nulls and extension fields in their original slots.
                 if(b[Names[index]]!=null){ NativeWorld.Put(b,Names[index],value); return; }
-                // Positions are shared by the two worlds until the first new
-                // metric appears. Only the working copy may change its shape.
+                // Each world owns its offsets so a week can add multiple fields
+                // without cloning the position array for every insertion.
                 int position=((JObject)b).Count;
                 for(int bits=row.mask;bits!=0;bits&=bits-1)position++;
-                row.positions=(int[])row.positions.Clone();
                 row.positions[index]=position;
                 row.mask|=1<<index;
             }
@@ -187,7 +196,9 @@ namespace Ledger.Simulation
                 int slot=-1;
                 for(int i=0;i<Names.Length;i++)
                     if((left&(1<<i))!=0 && (slot<0 || row.positions[i]<row.positions[slot]))slot=i;
-                var property=new JProperty(Names[slot],row.values[slot]);
+                var property=slot==(int)Field.HiredWeek || slot==(int)Field.Vacancies
+                    ? new JProperty(Names[slot],checked((int)row.values[slot]))
+                    : new JProperty(Names[slot],row.values[slot]);
                 while(next!=null && index<row.positions[slot]){next=next.Next;index++;}
                 if(next==null)target.Add(property);
                 else next.AddBeforeSelf(property);

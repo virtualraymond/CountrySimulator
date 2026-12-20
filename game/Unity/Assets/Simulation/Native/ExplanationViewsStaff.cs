@@ -161,7 +161,7 @@ namespace Ledger.Simulation
                     else if(m>.10)
                     {
                         double share=full>0?employed/full:1;
-                        bool vacancy=test?rho<=.90 || (failed && share<.5):Num("vacWk")>=4 && share<.5;
+                        bool vacancy=test?rho<=.90 || (failed && share<.5):(BuildingMetrics.Read(b,BuildingMetrics.Field.Vacancies)??0)>=4 && share<.5;
                         raise=m>=.2 && m-.1*(double)sig["dm"]["wageShare"]>=.15 && cool==0 && vacancy;
                     }
                 }

@@ -79,6 +79,7 @@ namespace Ledger.Simulation
                 void Number(string key,double value)
                 {
                     if (apply && key=="revE") BuildingMetrics.Put(fields,BuildingMetrics.Field.Revenue,value);
+                    else if (apply && key=="idleSales") BuildingMetrics.Put(fields,BuildingMetrics.Field.IdleSales,value);
                     else if (apply && key=="costE") BuildingMetrics.Put(fields,BuildingMetrics.Field.Cost,value);
                     else if (fields[key] is JValue old && old.Type==JTokenType.Float) old.Value=value;
                     else fields[key]=value;
@@ -205,13 +206,13 @@ namespace Ledger.Simulation
                 }
                 double employed = capacity > 0 ? total/capacity : 1;
                 bool vacancy = test ? rho <= .90 || (failed == 1 && employed < .5)
-                    : ((int?)row.Building["vacWk"] ?? 0) >= 4 && employed < .5;
+                    : (BuildingMetrics.Read(row.Building,BuildingMetrics.Field.Vacancies) ?? 0) >= 4 && employed < .5;
                 if (m >= .20 && m - WageStep * (double)row.WageShare >= HireMargin && vacancy)
                 {
                     SetWage(wage*(1+WageStep),"rise");
                     fields["cool"] = Cool;
                     fields["hireWait"] = 0;
-                    fields["vacWk"] = 0;
+                    BuildingMetrics.PutCount(fields,BuildingMetrics.Field.Vacancies,0);
                 }
             }
             return new JObject { ["rows"]=patches, ["reasons"]=reasons,

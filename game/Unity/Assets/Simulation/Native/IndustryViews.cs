@@ -171,7 +171,7 @@ namespace Ledger.Simulation
             {
                 var method=Method(b);
                 if (method==null) return null;
-                double throughput=D(b,"run",1)*D(b,"inFactor",1);
+                double throughput=D(b,"run",1)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
                 JArray Lines(string side,double total,double? made=null)
                 {
                     var rows=new JArray();

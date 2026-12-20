@@ -80,7 +80,7 @@ namespace Ledger.Simulation
                 if(Scalar.Text(b["type"])!="construction" || Flag(b["closed"]) || Owner(w,Scalar.Integer(b["state"]))!=n) continue;
                 buildings.Add(new JObject { ["method"]=b["method"],
                     ["open"]=Flag(b["mothballed"])?0:Math.Max(0,Scalar.Real(b["capacity"])-Math.Max(0,Scalar.OptionalReal(b["moth"])??0)),
-                    ["run"]=Scalar.OptionalReal(b["run"])??1, ["input"]=Scalar.OptionalReal(b["inFactor"])??1 });
+                    ["run"]=Scalar.OptionalReal(b["run"])??1, ["input"]=BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1 });
             }
             var packet=new JObject { ["n"]=n,["buildings"]=buildings,
                 ["queue"]=new JArray(Items(x["fiscal"]?["queue"]).Select(q=>q["nation"])),

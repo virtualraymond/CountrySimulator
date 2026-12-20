@@ -72,8 +72,9 @@ namespace Ledger.Simulation
                 }
                 Accumulate(b["held"], shelf);
                 Accumulate(b["outAvg"], own);
+                double idleSales=BuildingMetrics.Read(b,BuildingMetrics.Field.IdleSales)??0;
                 if (BuildingMetrics.Plot(b) || Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["mothballed"]) == true ||
-                    !(Scalar.OptionalReal(b["capacity"]) > 0 && Scalar.OptionalReal(b["idleSales"]) > 0)) continue;
+                    !(Scalar.OptionalReal(b["capacity"]) > 0 && idleSales > 0)) continue;
                 var recipe = c.Recipes.ForBuilding(b);
                 double capacity = Scalar.Real(b["capacity"]);
                 if (Scalar.OptionalReal(b["moth"]) > 0) capacity -= Scalar.Real(b["moth"]);
@@ -83,7 +84,7 @@ namespace Ledger.Simulation
                     int i = s * width + output.Index;
                     double full = output.PerCapacity * capacity * mods[i];
                     if (recipe.YieldApplies) full *= fertility[s];
-                    idle[i] += full * Scalar.Real(b["idleSales"]);
+                    idle[i] += full * idleSales;
                 }
             }
             var held = w.TradeValues(state["trade"]["held"]);

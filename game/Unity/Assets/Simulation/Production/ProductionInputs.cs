@@ -189,7 +189,7 @@ namespace Ledger.Simulation.Production
                 if (d < ShortFill) (shortages ??= new List<int>()).Add(i);
             }
             double factor = MinThroughput + (1 - MinThroughput) * lowest;
-            if (building["inFactor"] is JValue old) old.Value = factor; else building["inFactor"] = factor;
+            BuildingMetrics.Put(building,BuildingMetrics.Field.InputFactor,factor);
             return (factor, shortages?.ToArray() ?? Array.Empty<int>());
         }
 

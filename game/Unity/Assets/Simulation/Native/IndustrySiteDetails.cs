@@ -118,7 +118,7 @@ namespace Ledger.Simulation
                 outputs.Add(new JObject { ["good"]=id,["held"]=held,["normal"]=sales,["weeks"]=sales>0?held/sales:(double?)null,
                     ["cover"]=curve.Cover,["ask"]=sales>0?curve.ShelfPrice(1,held,sales):(double?)null });
             }
-            return new JObject { ["inputs"]=inputs,["outputs"]=outputs,["factor"]=D(b["inFactor"],1),["floor"]=.5 };
+            return new JObject { ["inputs"]=inputs,["outputs"]=outputs,["factor"]=(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1),["floor"]=.5 };
         }
 
         JObject Office()

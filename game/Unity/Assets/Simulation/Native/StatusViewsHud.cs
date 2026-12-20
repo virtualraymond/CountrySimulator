@@ -32,7 +32,7 @@ namespace Ledger.Simulation
                     var account = b["acct"] as JObject;
                     profits[(string)b["id"]] = WeeklyAccount.Optional(account,WeeklyAccount.Field.Profit);
                     if (Active(b["plot"]) || Active(b["closed"])) continue;
-                    if ((double?)b["vacWk"] >= 4) vacancies++;
+                    if ((BuildingMetrics.Read(b,BuildingMetrics.Field.Vacancies)??0) >= 4) vacancies++;
                     if (Active(b["short"])) shortages++;
                     else if (WeeklyAccount.Optional(account,WeeklyAccount.Field.Profit) < 0 && WeeklyAccount.Optional(account,WeeklyAccount.Field.Revenue) > 0) losses++;
                 }

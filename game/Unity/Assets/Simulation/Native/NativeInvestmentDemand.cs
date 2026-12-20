@@ -109,7 +109,7 @@ namespace Ledger.Simulation
                     double per=staff.PerCap;
                     double available=per>0 ? staff.Free/per : double.PositiveInfinity;
                     double idle=Math.Min(available,Open(b)*Math.Max(0,1-Math.Max(planned,Scalar.OptionalReal(b["run"])??0)));
-                    double scale=idle*Scale(w,b)*(Scalar.OptionalReal(b["inFactor"])??1);
+                    double scale=idle*Scale(w,b)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
                     foreach(var o in r.Outputs) if(!o.IsService) spare[o.Index]+=scale*Output(w,s,r,o);
                 }
             }
@@ -171,7 +171,7 @@ namespace Ledger.Simulation
                             asked!=null ? Line(Request(asked,i),l)-Line(Request(got,i),l) : per*cap*run-actual;
                         if(v>0) reserved[cells.Row[s]*np+p]+=v;
                     }
-                    if(t>=0 && (staff==null || (Scalar.OptionalInteger(b["hiredWk"])??-9)>=Scalar.Integer(x["week"])-1)) hired[cell]=true;
+                    if(t>=0 && (staff==null || (BuildingMetrics.Read(b,BuildingMetrics.Field.HiredWeek)??-9)>=Scalar.Integer(x["week"])-1)) hired[cell]=true;
                 }
                 if(test || co<0) return;
                 var lab=x["labour"];

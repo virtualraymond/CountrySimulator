@@ -266,7 +266,7 @@ namespace Ledger.Simulation
                 plant.From=BuildingMetrics.Read(b,BuildingMetrics.Field.From)??double.NaN;
                 plant.Rate=BuildingMetrics.Read(b,BuildingMetrics.Field.HireRate)??double.NaN;
                 plant.Failed=Scalar.OptionalInteger(b["hireFail"])??0;
-                plant.Vacancies=Scalar.OptionalInteger(b["vacWk"])??-1;
+                plant.Vacancies=(int)(BuildingMetrics.Read(b,BuildingMetrics.Field.Vacancies)??-1);
                 solver.buildings.Add(plant);
                 var employed=b["emp"];
                 for(int j=0;j<lines.Length;j++)
@@ -329,8 +329,8 @@ namespace Ledger.Simulation
                     if(plan!=null)plan.Got[i][x.Slot]=x.Got;else NativeWorld.Put(emp["got"][i],x.Slot,x.Got);
                 }
                 int flags=plant.Flags;
-                if((flags&1)!=0)b["hiredWk"]=w.State["week"];
-                if((flags&2)!=0)b["vacWk"]=plant.Vacancies;
+                if((flags&1)!=0)BuildingMetrics.PutCount(b,BuildingMetrics.Field.HiredWeek,Scalar.Integer(w.State["week"]));
+                if((flags&2)!=0)BuildingMetrics.PutCount(b,BuildingMetrics.Field.Vacancies,plant.Vacancies);
                 if((flags&4)!=0){BuildingMetrics.Put(b,BuildingMetrics.Field.HireRate,plant.Rate);b["hireFail"]=plant.Failed;}
                 if((flags&8)!=0)b["hireWait"]=4;
                 if((flags&16)!=0)

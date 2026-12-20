@@ -148,7 +148,7 @@ namespace Ledger.Simulation
                 entry["spark"]=null;
                 return;
             }
-            double factor=(double?)bd["inFactor"]??1;
+            double factor=BuildingMetrics.Read(bd,BuildingMetrics.Field.InputFactor)??1;
             lines.Add(Info("run","Staffed run","gear-run",bd["run"],StaffUnit("pct")));
             var services=(StaffTables.Has("services")?StaffTables.Rows("services"):StaffTables.Rows("goods").Where(g=>(string)g["kind"] is "service" or "freight")).ToArray();
             for(int i=0;i<r.Inputs.Length;i++)

@@ -138,14 +138,24 @@ namespace Ledger.Simulation
         {
             if(before is JValue scalar && slot is JValue existing)
             {
-                if(scalar.Type!=existing.Type || scalar.Value is byte[])return false;
+                if(scalar.Value is byte[])return false;
+                if(scalar.Type!=existing.Type &&
+                    (!(scalar.Type is JTokenType.Integer or JTokenType.Float) ||
+                     !(existing.Type is JTokenType.Integer or JTokenType.Float)))return false;
                 var value=scalar.Value;
                 if(!ReferenceEquals(value,existing.Value))existing.Value=value;
-                return true;
+                return existing.Type==scalar.Type;
             }
             if(before is JObject row && slot is JObject other)
             {
-                if(row.Count<other.Count)return false;
+                // The first typed settlement empties every opening account.
+                // Keep its retired container. ForkRow installs the typed values.
+                if(row.Count<other.Count)
+                {
+                    if(row.Count!=0 || row.Annotation<WeeklyAccount>()==null)return false;
+                    other.RemoveAll();
+                    return true;
+                }
                 var a=row.First;var b=other.First;
                 while(b!=null)
                 {

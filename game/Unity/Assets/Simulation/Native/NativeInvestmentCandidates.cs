@@ -440,7 +440,7 @@ namespace Ledger.Simulation
                             double levels=book.Levels(s,type);
                             var b=current;
                             double active=Math.Max(0,levels-(Scalar.OptionalReal(b?["levels"])??Scalar.OptionalReal(b?["capacity"])??0));
-                            if(b!=null) active+=Open(b)*(Scalar.OptionalReal(b["run"])??1)*(Scalar.OptionalReal(b["inFactor"])??1);
+                            if(b!=null) active+=Open(b)*(Scalar.OptionalReal(b["run"])??1)*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
                             double units=active*book.Mult(s,type,levels);
                             double Delta(Recipe.Flow a)=>PriceOf(a)-PriceOf(a,false,false);
                             foreach(var a in r.Outputs) impact+=units*(book?.Produced(s,r,a) ?? Output(w,s,r,a))*Delta(a);

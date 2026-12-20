@@ -111,7 +111,7 @@ namespace Ledger.Simulation
                     double wage=Num(b["wage"]);if(wage<floor-1e-12)wage=floor;
                     double fill=need>0?total/need:1,employed=full>0?total/full:1;
                     fall=age>=13&&margin<=.10&&reserve<.5&&cool==0&&rho>=1.2&&wage*.9>=floor-1e-12&&(test||fill>=.95);
-                    bool vacancy=test?(rho<=.9||failed&&employed<.5):Num(b["vacWk"])>=4&&employed<.5;
+                    bool vacancy=test?(rho<=.9||failed&&employed<.5):(BuildingMetrics.Read(b,BuildingMetrics.Field.Vacancies)??0)>=4&&employed<.5;
                     bool rise=age>=2&&margin>=.2&&margin-.1*Num(dm["wageShare"])>=.15&&cool==0&&vacancy;
                     if(cut>1e-9&&cut>=req)outlook="layoff";
                     else if(req>1e-9)outlook=rise?"raise":"hiring";
@@ -143,7 +143,7 @@ namespace Ledger.Simulation
             int s=(int)b["state"],nation=w.Column<int>(w.State["states"]["nation"])[s];
             string type=(string)b["type"];
             var recipe=NativeLabour.StaffRecipe(w,b);var account=b["acct"];
-            double run=Num(b["run"]),factor=Num(b["inFactor"],1);
+            double run=Num(b["run"]),factor=(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
             var lines=new JArray(Info("run","Staffed run","gear-run",run,"pct"));
             var links=new JArray();
             var fill=b["inFill"] as JArray;

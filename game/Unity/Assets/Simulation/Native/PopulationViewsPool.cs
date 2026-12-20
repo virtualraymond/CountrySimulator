@@ -57,7 +57,7 @@ namespace Ledger.Simulation
             foreach(var b in world.State["buildings"])
             {
                 if((bool?)b["plot"]==true || (bool?)b["closed"]==true || owners[(int)b["state"]]!=me) continue;
-                if((int?)b["vacWk"]>=4) vac++;
+                if((BuildingMetrics.Read(b,BuildingMetrics.Field.Vacancies)??0)>=4) vac++;
                 if((bool?)b["short"]==true) shortage++;
                 else if(WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Profit)<0 && WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Revenue)>0) loss++;
             }

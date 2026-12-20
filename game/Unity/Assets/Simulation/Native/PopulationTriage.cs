@@ -351,7 +351,7 @@ namespace Ledger.Simulation
             double total=farms.Sum(Cap),open=farms.Sum(Open);
             double lost=farms.Sum(b=>Flag(b["closed"])?Cap(b):Idle(b));
             double staff=open>0?farms.Sum(b=>Open(b)*((double?)b["staffFill"]??1))/open:1;
-            double inputs=open>0?farms.Sum(b=>Open(b)*Math.Min(1,(double?)b["inFactor"]??1))/open:1;
+            double inputs=open>0?farms.Sum(b=>Open(b)*Math.Min(1,BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1))/open:1;
             double made=farms.Sum(b=>WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Made)??0);
             if(made==0) made=supply;
             double[] loss={1-mod,total>0?lost/total:0,1-staff,1-inputs};

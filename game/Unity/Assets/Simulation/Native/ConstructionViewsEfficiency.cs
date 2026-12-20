@@ -39,7 +39,7 @@ namespace Ledger.Simulation
                 var output=r.Outputs.FirstOrDefault(o=>o.IsService && o.Index==k);
                 if (output==null) continue;
                 double full=output.PerCapacity*Num(b,"built");
-                double open=output.PerCapacity*Math.Max(0,Num(b,"capacity"))*Num(b,"run",1), actual=open*Num(b,"inFactor",1);
+                double open=output.PerCapacity*Math.Max(0,Num(b,"capacity"))*Num(b,"run",1), actual=open*(BuildingMetrics.Read(b,BuildingMetrics.Field.InputFactor)??1);
                 levels+=Num(b,"built"); total+=full; ran+=open; made+=actual;
                 var shorts=new JArray();
                 switches.TryGetValue(i,out var change);
