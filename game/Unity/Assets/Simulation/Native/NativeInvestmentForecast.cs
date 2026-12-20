@@ -15,6 +15,10 @@ namespace Ledger.Simulation
             public Dictionary<int,double[]> Foreign = new Dictionary<int,double[]>();
         }
 
+        // A published world must not expose scratch rows borrowed by the
+        // following week. Panel previews build their own graph on demand.
+        internal static void ReleaseMarketPaths(NativeWorld w)=>w.State.RemoveAnnotations<MarketPaths>();
+
         static MarketPaths Markets(NativeWorld w)
         {
             var p = w.State.Annotation<MarketPaths>();
@@ -24,7 +28,7 @@ namespace Ledger.Simulation
             p = new MarketPaths { Week = week };
             if (w.State["legs"] is JObject)
             {
-                p.Paths = new NativePaths(w, NativeRoutes.Book(w),costsOnly:true);
+                p.Paths = new NativePaths(w, NativeRoutes.Book(w),costsOnly:true,storage:w.ForecastBuffers);
                 p.Units = new RouteUnits(NativeData.Tables(w.Data));
             }
             w.State.AddAnnotation(p);

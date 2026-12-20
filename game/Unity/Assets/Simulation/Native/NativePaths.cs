@@ -22,19 +22,20 @@ namespace Ledger.Simulation
         {
             internal readonly int[] Active;
             internal readonly bool[] Queued;
+            internal readonly uint[] Changed;
             internal readonly double[] First,Second;
             internal double[] Departures=Array.Empty<double>();
             internal Workspace(int size)
             {
-                Active=new int[size];Queued=new bool[size];
+                Active=new int[size];Queued=new bool[size];Changed=new uint[(size+31)/32];
                 First=new double[size];Second=new double[size];
             }
         }
         readonly Workspace serial;
         Workspace[] workers;
 
-        // Only the scheduled trade search borrows this storage. Preview and
-        // investment solvers can outlive a call and keep independent matrices.
+        // Scheduled trade and investment searches each own a separate set of
+        // blocks. Standalone queries never borrow a campaign's matrices.
         internal sealed class RouteStorage
         {
             readonly Dictionary<int,Row[]> blocks=new Dictionary<int,Row[]>();
@@ -50,6 +51,7 @@ namespace Ledger.Simulation
                     Array.Clear(row.Ready,0,row.Ready.Length);
                     // Costs and floors are overwritten for every destination.
                     // Predecessors are only written for reachable states.
+                    if(row.From==null)continue;
                     Array.Clear(row.From,0,row.From.Length);
                     Array.Clear(row.Leg,0,row.Leg.Length);
                     Array.Clear(row.Mode,0,row.Mode.Length);
@@ -124,7 +126,7 @@ namespace Ledger.Simulation
             for (int g = 0; g < tables["goods"].Count; g++)
             {
                 int kind = Kind(g);
-                if (!graphs.ContainsKey(kind)) graphs.Add(kind, Read(transport,kind,costsOnly?null:storage));
+                if (!graphs.ContainsKey(kind)) graphs.Add(kind, Read(transport,kind,storage));
             }
         }
 
@@ -190,6 +192,13 @@ namespace Ledger.Simulation
 
         Row Solve(int good,int src)=>Solve(graphs[Kind(good)],src,serial);
 
+        // Index of the single set bit after multiplication by the de Bruijn
+        // constant. Unity's runtime lacks BitOperations.TrailingZeroCount.
+        static readonly byte[] BitIndex={
+            0,1,28,2,29,14,24,3,30,22,20,15,25,17,4,8,
+            31,27,13,23,21,19,16,7,26,12,18,6,11,5,10,9
+        };
+
         Row Solve(Graph graph,int src,Workspace workspace)
         {
             int n=gold.Length;
@@ -208,12 +217,13 @@ namespace Ledger.Simulation
             var cur = workspace.First;
             Array.Fill(cur, Inf);
             var next = workspace.Second;
+            Array.Fill(next,Inf);
+            var changed=workspace.Changed;
             int count = 1;
             active[0] = src;
-            cur[src] = 0;
+            next[src]=cur[src]=0;
             for (int round = 0; round < Limit && count > 0; round++)
             {
-                Array.Copy(cur, next, n);
                 for (int i=0;i<count;i++)
                 {
                     int u=active[i];
@@ -225,6 +235,7 @@ namespace Ledger.Simulation
                         double cost = baseCost + edge.Cost;
                         if (!(cost < next[v])) continue;
                         next[v] = cost;
+                        changed[v>>5]|=1u<<(v&31);
                         if (costsOnly) continue;
                         row.From[offset+v] = u;
                         row.Leg[offset+v] = edge.Leg;
@@ -246,6 +257,7 @@ namespace Ledger.Simulation
                             double cost=outbound+graph.Arrival[v];
                             if (!(cost<next[v])) continue;
                             next[v]=cost;
+                            changed[v>>5]|=1u<<(v&31);
                             if (costsOnly) continue;
                             row.From[offset+v]=u;
                             row.Leg[offset+v]=-1;
@@ -254,8 +266,22 @@ namespace Ledger.Simulation
                     }
                 }
                 count=0;
-                for (int v = 0; v < n; v++) if (next[v] != cur[v]) active[count++]=v;
-                (cur, next) = (next, cur);
+                // Publish only strict improvements after the complete round.
+                // Increasing block and bit order preserves the tie-break order.
+                for(int block=0;block<changed.Length;block++)
+                {
+                    uint bits=changed[block];
+                    if(bits==0)continue;
+                    changed[block]=0;
+                    while(bits!=0)
+                    {
+                        uint lowest=bits & unchecked(0u-bits);
+                        int v=(block<<5)+BitIndex[unchecked(lowest*0x077CB531u)>>27];
+                        active[count++]=v;
+                        cur[v]=next[v];
+                        bits&=bits-1;
+                    }
+                }
             }
             for (int v = 0; v < n; v++) row.Cost[offset+v] = cur[v] / gold[v];
 

@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     // readers and small standalone kernels can link the base world alone.
     public sealed partial class NativeWorld
     {
-        internal NativePaths.RouteStorage RouteBuffers;
+        internal NativePaths.RouteStorage RouteBuffers,ForecastBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal NativeMigration.OriginBook Origins;
         public void EnableAccountRows()
@@ -57,11 +57,12 @@ namespace Ledger.Simulation
     public sealed partial class Transactions
     {
         HouseholdBudget.Workspace spareBudget;
-        NativePaths.RouteStorage routeBuffers;
+        NativePaths.RouteStorage routeBuffers,forecastBuffers;
 
         partial void BeginBuffers(NativeWorld world)
         {
             world.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
+            world.ForecastBuffers=forecastBuffers??=new NativePaths.RouteStorage();
             world.BudgetBuffers=spareBudget;
             spareBudget=null;
         }
@@ -152,11 +153,15 @@ namespace Ledger.Simulation
             for(int i=count;i<buildings.Count;i++)spare.Add(buildings[i].DeepClone());
             return spare;
         }
-        partial void FinishBuffers(NativeWorld world)=>world.RouteBuffers=null;
+        partial void FinishBuffers(NativeWorld world)
+        {
+            if(world.ForecastBuffers!=null)NativeInvestment.ReleaseMarketPaths(world);
+            world.RouteBuffers=world.ForecastBuffers=null;
+        }
         partial void ReleaseBuffers()
         {
             spareBudget=null;
-            routeBuffers=null;
+            routeBuffers=forecastBuffers=null;
         }
     }
 
