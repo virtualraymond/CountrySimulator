@@ -55,7 +55,9 @@ namespace Ledger.Simulation
                 }
                 double avg=total[n]>0?trouble[n]/total[n]:0;
                 double confidence=bank*(bank>0?5:10)-Math.Min(8,.1*Math.Max(0,avg-20));
-                double premium=Math.Max(0,-bank)*.01;
+                // Mono's Max(0, -0) can keep the negative sign. The browser
+                // accumulates this premium from +0 in a Float64Array.
+                double premium=bank<0 ? -bank*.01 : 0;
                 foreach(var mod in packet["mods"])
                 {
                     if((int?)mod["nation"]!=n || (int?)mod["until"]<=week) continue;
