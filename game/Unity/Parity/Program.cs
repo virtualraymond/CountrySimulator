@@ -1,6 +1,8 @@
 using System;
 using Ledger.Simulation;
 
+if (args.Length > 0) { ContentChecks.Run(args[0]); return; }
+
 static void Emit(double n)
 {
     Console.WriteLine(double.IsNaN(n) ? "NaN" : BitConverter.DoubleToUInt64Bits(n).ToString("x16"));

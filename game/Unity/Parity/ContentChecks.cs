@@ -1,0 +1,49 @@
+using System;
+using System.IO;
+using System.Linq;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+
+internal static class ContentChecks
+{
+    public static void Run(string dir)
+    {
+        foreach (var map in JArray.Parse(File.ReadAllText(Path.Combine(dir, "catalog.json"))))
+        {
+            string id = (string)map["id"];
+            var tables = new GameTables(File.ReadAllText(Path.Combine(dir, id + ".json")), (string)map["hash"]);
+            foreach (string axis in new[] { "nations", "states", "goods" })
+            {
+                var table = tables[axis];
+                for (int i = 0; i < table.Count; i++)
+                    if (table.IndexOf((string)table[i]["id"]) != i) throw new Exception(axis);
+            }
+            Console.WriteLine($"{id} {tables.Hash} {tables["nations"].Count} {tables["states"].Count}");
+        }
+        int arrays = 0;
+        for (int i = 1; i <= 9; i++)
+        {
+            var file = Path.Combine(dir, $"ch{i}.json");
+            var save = new SaveEnvelope(File.ReadAllText(file));
+            foreach (var item in save.State.Descendants().OfType<JObject>().Where(o => o["$ta"] != null))
+            {
+                var encoded = SaveArrays.Encode((string)item["$ta"], SaveArrays.Decode(item));
+                if (!JToken.DeepEquals(encoded, item)) throw new Exception(item.Path);
+                arrays++;
+            }
+            File.WriteAllText(file + ".roundtrip", save.Serialize());
+        }
+        Console.WriteLine($"Checked {arrays} typed arrays");
+        var sparse = new double[524289];
+        sparse[0] = double.NegativeInfinity;
+        sparse[524288] = -0.0;
+        var data = SaveArrays.Encode("Float64Array", sparse);
+        var copy = (double[])SaveArrays.Decode(data);
+        if (copy[0] != sparse[0] || BitConverter.DoubleToInt64Bits(copy[524288]) != long.MinValue)
+            throw new Exception("Sparse array mismatch");
+        data["blocks"][1][0] = 0;
+        try { SaveArrays.Decode(data); }
+        catch (InvalidDataException) { return; }
+        throw new Exception("Accepted overlapping blocks");
+    }
+}

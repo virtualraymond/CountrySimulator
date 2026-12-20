@@ -8,3 +8,5 @@
 /*.sln*
 /Parity/bin/
 /Parity/obj/
+/Assets/StreamingAssets/Ledger/
+/Assets/StreamingAssets/Ledger.meta
