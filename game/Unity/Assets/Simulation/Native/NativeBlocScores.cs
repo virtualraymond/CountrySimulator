@@ -85,12 +85,12 @@ namespace Ledger.Simulation
             double adv=Advantage(w,l,t)+(member?200:0);
             double leverage=Math.Min(200,Math.Max(member?-200:0,.5*adv));
             double ownC=(double?)mine?["cohesion"]??50,c=(double)Led(w,l)["cohesion"];
-            double own=-(ownC-50)*(ownC<20?2:ownC<40?1.5:1);
+            double own=mine==null?0:-(ownC-50)*(ownC<20?2:ownC<40?1.5:1);
             double term=(c-50)*(c<20?4:c<40?2:1)*(member?2:1);
             return new JObject{["score"]=-100+leverage+own+term,["adv"]=adv-(member?200:0),
                 ["parts"]=new JObject{["base"]=-100,["leverage"]=leverage,["own"]=own,["bloc"]=term}};
         }
-        static double Ask(NativeWorld w,int l,int t)
+        static double Ask(NativeWorld w,int l,int t,JObject parts=null)
         {
             var bloc=Led(w,l);
             double c=(double)bloc["cohesion"];
@@ -105,8 +105,18 @@ namespace Ledger.Simulation
             }
             double rel=Convert.ToDouble(w.Column(w.State["diplo"]["rel"]).GetValue(l*count+t));
             double dep=Dependency(w)[t*count+l];
-            return -100+Math.Max(0,Math.Min(200,.5*Advantage(w,l,t)))+loss+Math.Min(50,50000*(trade/52)/min)
-                +(rel>=80?100:rel>=50?50:0)+(dep>1?Math.Min(50,25*(dep-1)):Math.Max(-50,50*(dep-1)));
+            double leverage=Math.Max(0,Math.Min(200,.5*Advantage(w,l,t))),commerce=Math.Min(50,50000*(trade/52)/min);
+            double relations=rel>=80?100:rel>=50?50:0,dependence=dep>1?Math.Min(50,25*(dep-1)):Math.Max(-50,50*(dep-1));
+            if(parts!=null)
+            {
+                parts["base"]=-100;
+                parts["leverage"]=leverage;
+                parts["cohesion"]=loss;
+                parts["trade"]=commerce;
+                parts["relations"]=relations;
+                parts["dependence"]=dependence;
+            }
+            return -100+leverage+loss+commerce+relations+dependence;
         }
     }
 }

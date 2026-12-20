@@ -73,7 +73,7 @@ namespace Ledger.Simulation
         public static string CampaignOpen(NativeWorld w,int n,int lg,int step)
         {
             var gate=CampaignGate(w,n,lg,step);
-            return gate??(CampaignNeedsMovement(w,n,lg,step)?"movement_required":null);
+            return gate??(MovementRequired(w,n,lg,step)?"movement_required":null);
         }
         internal static string CampaignGate(NativeWorld w,int n,int lg,int step)
         {
@@ -83,7 +83,7 @@ namespace Ledger.Simulation
                 (lg==20&&step==3&&Read(w,w.State["nations"]["press"],n)<2))return "gate";
             return lg==9&&step==0&&NativeBlocs.Fx(w,n,"noSchools")>0?"bloc_schools":null;
         }
-        static bool CampaignNeedsMovement(NativeWorld w,int n,JToken lg,int step) =>
+        public static bool MovementRequired(NativeWorld w,int n,JToken lg,int step) =>
             PVal(w,"cabinet",n)!=0&&PVal(w,"legitimacy",n,50)<25&&lg.Type==JTokenType.Integer&&
             !CampaignMovements(w,n,lg,step).pass.Any(x=>(double)x["value"]>0);
 

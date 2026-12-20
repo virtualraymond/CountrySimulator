@@ -46,8 +46,11 @@ namespace Ledger.Simulation
                     if(t>=0) live[s*nt+t]++;
                     if(np==0) continue;
                     var r=LevelRecipe(w,recipes,s,type,(int?)site["bOpen"]??-1);
-                    foreach(var line in r.Staff) if(line.Profession>=0)
-                        reserved[s*np+line.Profession]+=(double)site["size"]*line.PerCapacity;
+                    foreach(var line in r.Staff)
+                    {
+                        int p=Profession(line);
+                        if(p>=0) reserved[s*np+p]+=(double)site["size"]*line.PerCapacity;
+                    }
                 }
                 if(labour) ReserveJobs(scratch?["emp"] as JObject);
                 if(book==null || !(x["markets"]["localWanted"] is JObject) || !(x["markets"]["sellOrd"] is JObject)) return;
@@ -71,6 +74,7 @@ namespace Ledger.Simulation
                 }
             }
 
+            int Profession(Recipe.Job job) => job.Profession<0 ? (int)lp["generic"] : job.Profession;
             double Jobless(int s,int p)
             {
                 int i=s*np+p;
@@ -143,7 +147,7 @@ namespace Ledger.Simulation
             {
                 var main=r.Staff.FirstOrDefault();
                 foreach(var line in r.Staff) if(line.PerCapacity>main.PerCapacity) main=line;
-                int p=main.Profession;
+                int p=Profession(main);
                 if(!labour || p<0 || !(main.PerCapacity>0))
                     return new JObject { ["prof"]=-1, ["perCap"]=0, ["free"]=double.PositiveInfinity };
                 double available=Local(s,p)-reserved[s*np+p];
