@@ -836,7 +836,9 @@ export function monthOf(sim, me = 0) {
     pub: s.ownerType === HOLDER.TREASURY && s.purpose === 'state' ? 1 : 0,
     crew: w.labour ? siteFill(w, sim.tables, s.state) : 1 }));   // share of building crews the state's labour market fills
   // P10 owner rule 1: each building type's best expected return against the hurdle for our nation (investment.candidates)
-  const types = typeReturns(w, sim.tables, me);
+  // Preview prices precede this week's freight and market changes. A
+  // separate cache key prevents a reload from seeding the live AI forecast.
+  const types = typeReturns({ ...w }, sim.tables, me);
   return { banks, bonds, sites, spread: spreadOf(sim), invest: { held: (w.invest?.held ?? []).map((h) => (h ? { ...h, why: h.why ?? null } : null)), types } };
 }
 
