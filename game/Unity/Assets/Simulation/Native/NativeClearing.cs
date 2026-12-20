@@ -100,8 +100,12 @@ namespace Ledger.Simulation
                     home=new int[buildings.Count];
                     for(int i=0;i<home.Length;i++)home[i]=nations[BuildingMetrics.StateOf(buildings[i])];
                 }
-                cash=w.Column<double>(w.State["households"]["cash"]);
-                professions=cash.Length/nations.Length;
+                // Treasury and site books also run without a household sector.
+                if(w.State["households"]?["cash"] is JToken householdCash)
+                {
+                    cash=w.Column<double>(householdCash);
+                    professions=cash.Length/nations.Length;
+                }
                 Tables = NativeData.Tables(w.Data);
                 Goods = new MarketGoods(Tables);
                 stateIds=new string[nations.Length];
