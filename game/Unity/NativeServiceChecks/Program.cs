@@ -36,6 +36,14 @@ namespace Ledger.Simulation
         {
             public static double Draw(NativeWorld w,JArray r,JObject a,int i,double amount) => throw new Exception("Funded fixture");
         }
+        static class NativeOrderTally
+        {
+            public static void Observe(NativeWorld w,JObject scratch,OrderBook book)
+            {
+                if (!book.IsService || !book.OfferAtPrice.HasValue) throw new Exception("Expected cleared uniform service");
+                scratch["books"] = ((int?)scratch["books"] ?? 0)+1;
+            }
+        }
         static class NativeClearing
         {
             public static RationPolicy Policy(NativeWorld w,JArray r,JObject a,OrderBook b) => new RationPolicy();
@@ -60,6 +68,8 @@ namespace Ledger.Simulation
                 MonthEnd(w,reasons,scratch);
                 Run(w,reasons,scratch);
                 var sv = (JObject)w.State["services"];
+                int ordinary = Names(NativeData.Tables(w.Data)).Count(id => id != "construction");
+                if ((int)scratch["books"] != ordinary*(int)w.State["dims"]["nStates"]) throw new Exception("Order tally mismatch");
                 var result = new JObject();
                 foreach (string field in new[]{"price","base","pe","lastPrice","band","floor","sellOrd","demand","supply","sold","fill"})
                     result[field] = JArray.FromObject(w.Column(sv[field]));

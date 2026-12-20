@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { deepStrictEqual } from 'node:assert';
 import { decodeValue } from '../../saves/codec.js';
 import { monthEnd } from '../../core/trade/legs.js';
+import { sitePlan } from '../../core/finance/investment.js';
 import { Book } from '../../core/market/clearing.js';
 
 // Run the browser service stage with just the cross-stage posters and cash
@@ -31,6 +32,8 @@ const fixtures=maps.map(id=>{
     purpose:i%2?'state':'private',priority:i===1,front:i===2?2:0,crewWeeks:125,workDone:i===2?121:0,
     matFill:i===1?.1:1,cash:1e8,credit:0}));
   world.sites=sites;
+  // A neighboring double must be replaced even when JSON equality treats it as unchanged.
+  for(const site of sites) site.cpAsk=sitePlan(world,tables,site)*(1+Number.EPSILON);
   const input=JSON.stringify(sites);
   const reasons=[];
   const ctx={world,tables,reason:r=>reasons.push(r)};
