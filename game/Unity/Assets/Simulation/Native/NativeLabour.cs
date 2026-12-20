@@ -230,6 +230,11 @@ namespace Ledger.Simulation
         internal sealed class Staffing
         {
             internal readonly double[][] Full, Need, Request, Got, Cut;
+            internal struct Status
+            {
+                internal bool Active,Public,Cooperative;
+            }
+            internal Status[] Flags;
             internal readonly JobLine[][] Lines;
             internal readonly Recipe[] Methods;
             internal double[] Jobs,CrewNeed,CrewGot,ServantNeed,ServantGot;
@@ -286,15 +291,34 @@ namespace Ledger.Simulation
             }
             else foreach(string k in new[]{"crewNeed","crewGot","svNeed","svGot"}) e[k]=Zero(ns);
             e.AddAnnotation(plan);
-            for(int i=0;i<bld.Count;i++)
+            var recipes=Methods.GetValue(w.Data,d=>new Recipes(NativeData.Tables(d)));
+            if(typedJobs)plan.Flags=new Staffing.Status[bld.Count];
+            // Only remapping staff can write a shared dismissal total. Defer
+            // these exceptional rows and replay them in opening order.
+            bool parallel=typedJobs && w.LiveAccounts && bld.Count>=512;
+            var deferred=parallel?new bool[bld.Count]:null;
+            int week=Scalar.Integer(w.State["week"]);
+            void Prepare(int i,bool isolated)
             {
                 var b=(JObject)bld[i]; BuildingMetrics.Put(b,BuildingMetrics.Field.RunPlan,Scalar.Real(b["run"]));
-                if(Flag(b["plot"])) continue;
-                var method=plan.Methods[i]=Method(w,b);
+                if(BuildingMetrics.Plot(b)) return;
+                var method=plan.Methods[i]=recipes.ForBuilding(b);
                 var lines=plan.Lines[i]=Staff(w,b,method);
-                EnsureStaff(w,b,lines,null,false);
+                if(isolated)
+                {
+                    if(!(b["emp"] is JArray emp) || !(b["empP"] is JArray old) ||
+                        old.Count!=lines.Length || Employment.Count(emp)!=lines.Length)
+                    { deferred[i]=true;return; }
+                    for(int j=0;j<lines.Length;j++)
+                        if(Scalar.Integer(old[j])!=lines[j].Profession){deferred[i]=true;return;}
+                    if(b["opened"]==null || b["opened"].Type==JTokenType.Null)b["opened"]=week;
+                }
+                else EnsureStaff(w,b,lines,null,false);
                 double cap=Math.Max(0,Scalar.Real(b["capacity"])),run=Scalar.Real(b["run"]);
                 bool active=IsActive(b);
+                if(typedJobs)plan.Flags[i]=new Staffing.Status {
+                    Active=active,Public=active && Public(w,b),Cooperative=active && IsCoOwned(w,b)
+                };
                 if(Scalar.OptionalReal(b["moth"])>0 && active)
                 {
                     double total=cap;cap=OpenCap(b);run=cap>0?Math.Min(1,run*total/cap):0;
@@ -310,6 +334,15 @@ namespace Ledger.Simulation
                 plan.Got[i]=new double[lines.Length];
                 BuildingMetrics.Put(b,BuildingMetrics.Field.Staff,cap);
             }
+            if(parallel)
+            {
+                int blocks=Math.Min(6,Math.Max(1,Environment.ProcessorCount/2));
+                System.Threading.Tasks.Parallel.For(0,blocks,block=>{
+                    int end=bld.Count*(block+1)/blocks;
+                    for(int i=bld.Count*block/blocks;i<end;i++)Prepare(i,true);
+                });
+            }
+            for(int i=0;i<bld.Count;i++)if(!parallel || deferred[i])Prepare(i,false);
             scratch["emp"]=e;
             return plan;
         }

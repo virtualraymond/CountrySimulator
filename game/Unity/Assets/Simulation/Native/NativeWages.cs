@@ -55,7 +55,7 @@ namespace Ledger.Simulation
             for (int i = 0; i < buildings.Count; i++)
             {
                 var b = (JObject)buildings[i];
-                if (!Active(b)) continue;
+                if (!(plan?.Flags?[i].Active??Active(b))) continue;
                 int s = BuildingMetrics.StateOf(b);
                 if(multiplier!=null && multiplier[4*s+(Scalar.OptionalInteger(classes[BuildingMetrics.KindOf(b)])??3)]==0)continue;
                 var lines = plan?.Lines[i] ?? NativeLabour.Staff(w,b);
@@ -172,9 +172,16 @@ namespace Ledger.Simulation
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];
-                if (!Active(b) || Scalar.OptionalInteger(b["ownerType"]) == Treasury) continue;
-                int? index = Scalar.OptionalInteger(types?["index"]?[BuildingMetrics.KindOf(b)]);
-                if (index.HasValue && Scalar.OptionalFlag(types["rows"][index.Value]["public"]) == true) continue;
+                if(plan?.Flags!=null)
+                {
+                    if(!plan.Flags[i].Active || plan.Flags[i].Public)continue;
+                }
+                else
+                {
+                    if (!Active(b) || Scalar.OptionalInteger(b["ownerType"]) == Treasury) continue;
+                    int? index = Scalar.OptionalInteger(types?["index"]?[BuildingMetrics.KindOf(b)]);
+                    if (index.HasValue && Scalar.OptionalFlag(types["rows"][index.Value]["public"]) == true) continue;
+                }
                 var lines = plan?.Lines[i] ?? NativeLabour.Staff(w,b);
                 var employment=b["emp"];
                 int start=BuildingMetrics.StateOf(b)*n;

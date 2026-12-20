@@ -133,7 +133,7 @@ namespace Ledger.Simulation
                 var b=(JObject)buildings[i];
                 if(Flag(b["plot"])||!(b["emp"] is JArray staff)||!Employment.AnyPositive(staff))continue;
                 int s=BuildingMetrics.StateOf(b);
-                if(!Active(b))
+                if(!(plan?.Flags?[i].Active??Active(b)))
                 {
                     double total=0;
                     total+=Employment.Sum(staff);
@@ -141,7 +141,7 @@ namespace Ledger.Simulation
                     continue;
                 }
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);var cut=plan==null ? (emp["cut"][i] as JArray)?.ToObject<double[]>() : plan.Cut[i];
-                bool farm=rural[s]!=0, owner=NativeLabour.IsCoOwned(w,b), reserve=false;
+                bool farm=rural[s]!=0, owner=(plan?.Flags?[i].Cooperative??NativeLabour.IsCoOwned(w,b)), reserve=false;
                 int start=next;
                 for(int j=0;j<Employment.Count(staff);j++)
                 {
@@ -253,13 +253,13 @@ namespace Ledger.Simulation
             var table=w.Data["buildings"];
             for(int i=0;i<buildings.Count;i++)
             {
-                var b=(JObject)buildings[i]; if(!Active(b))continue;
+                var b=(JObject)buildings[i]; if(!(plan?.Flags?[i].Active??Active(b)))continue;
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
-                int? row=Scalar.OptionalInteger(table?["index"]?[BuildingMetrics.KindOf(b)]);
+                int? row=plan?.Flags==null ? Scalar.OptionalInteger(table?["index"]?[BuildingMetrics.KindOf(b)]) : null;
                 var plant=work.PlantAt(solver.buildings.Count);
                 plant.Id=i;
                 plant.State=BuildingMetrics.StateOf(b);
-                plant.Public=Scalar.OptionalInteger(b["ownerType"])==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]);
+                plant.Public=plan?.Flags?[i].Public??(Scalar.OptionalInteger(b["ownerType"])==4 || row.HasValue && Flag(table["rows"][row.Value]["public"]));
                 plant.Wage=D(b["wage"],double.NaN);
                 plant.Quit=BuildingMetrics.Read(b,BuildingMetrics.Field.Quit)??double.NaN;
                 plant.Poached=BuildingMetrics.Read(b,BuildingMetrics.Field.Poached)??double.NaN;
@@ -365,7 +365,7 @@ namespace Ledger.Simulation
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];
-                if(!Active(b)||!NativeLabour.IsCoOwned(w,b)||!(b["emp"] is JArray staff))continue;
+                if(!(plan?.Flags?[i].Active??Active(b))||!(plan?.Flags?[i].Cooperative??NativeLabour.IsCoOwned(w,b))||!(b["emp"] is JArray staff))continue;
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
                 for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co)owners[BuildingMetrics.StateOf(b)]+=Employment.At(staff,j);
             }
@@ -450,11 +450,11 @@ namespace Ledger.Simulation
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];
-                if(!Active(b))continue;
+                if(!(plan?.Flags?[i].Active??Active(b)))continue;
                 int s=BuildingMetrics.StateOf(b);
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
                 double run=BuildingMetrics.Read(b,BuildingMetrics.Field.RunPlan)??D(b["run"]),prev=D(b["staffFill"],1);
-                bool owned=NativeLabour.IsCoOwned(w,b);
+                bool owned=(plan?.Flags?[i].Cooperative??NativeLabour.IsCoOwned(w,b));
                 double total=0,weighted=0,staff=0,lowest=double.PositiveInfinity;
                 int worst=-1;
                 var heldByLine=b["emp"];

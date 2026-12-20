@@ -218,9 +218,9 @@ namespace Ledger.Simulation
             var buildings=(JArray)w.State["buildings"];
             for(int i=0;i<buildings.Count;i++)
             {
-                var b=(JObject)buildings[i];if(!IsActive(b))continue;
+                var b=(JObject)buildings[i];if(!(plan?.Flags?[i].Active??IsActive(b)))continue;
                 var row=new Input { Index=i, Building=b, Employed=Employment.Data(b["emp"]), Full=plan?.Full[i] ?? e["full"][i].ToObject<double[]>(), Need=plan?.Need[i] ?? e["need"][i].ToObject<double[]>() };
-                if(Public(w,b))
+                if(plan?.Flags?[i].Public??Public(w,b))
                 {
                     var staff=plan?.Lines[i]??Staff(w,b); int s=BuildingMetrics.StateOf(b);
                     int p=staff.Length==0?Scalar.Integer(lp["generic"]):staff[0].Profession;
