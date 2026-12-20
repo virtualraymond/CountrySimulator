@@ -5,6 +5,7 @@ using Newtonsoft.Json.Linq;
 
 Console.InputEncoding = new System.Text.UTF8Encoding(false);
 Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+if (args.Length == 3 && args[1] == "exports") { ExportChecks.Run(args[0], args[2]); return; }
 var setup = new CampaignSetup(args[0],JObject.Parse(Console.ReadLine()));
 var data = NativeData.Load(args[0],setup);
 string line;

@@ -272,8 +272,7 @@ namespace Ledger.Player
             Text(panel, "Opening campaign…", 24);
             try
             {
-                var entry = maps.OfType<JObject>().FirstOrDefault(m => (string)m["id"] == mapId)
-                    ?? maps.OfType<JObject>().FirstOrDefault(m => (string)m["hash"] == save.TablesHash);
+                var entry = await Task.Run(() => save.ResolveMap(directory, maps, mapId));
                 if (entry == null) throw new InvalidDataException("This save needs a map that is not installed.");
                 var selected = await Task.Run(() => new CampaignSetup(directory, entry));
                 lesson = chapter;

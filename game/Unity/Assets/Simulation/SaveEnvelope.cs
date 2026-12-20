@@ -19,6 +19,43 @@ namespace Ledger.Simulation
 
         public SaveEnvelope(string text) : this(GameTables.ReadJson(text)) { }
 
+        // Browser exports omit the slot's map ID. A table revision can change the
+        // hash without changing geography (including the 56 -> 64 goods upgrade).
+        // Leave the full migration and compatibility checks to NativeSaveReader.
+        public JObject ResolveMap(string directory, JArray catalog, string mapId)
+        {
+            var entries = catalog.OfType<JObject>();
+            var named = entries.FirstOrDefault(e => (string)e["id"] == mapId);
+            if (named != null) return named;
+
+            bool SameMap(JObject entry)
+            {
+                string id = (string)entry["id"];
+                if (!System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-zA-Z0-9_-]+\z")) return false;
+                string path = Path.Combine(directory, id + ".opening.gz");
+                if (!File.Exists(path)) return false;
+                // The opening header precedes the world. Avoid decoding every installed world.
+                using var file = File.OpenRead(path);
+                using var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
+                using var text = new StreamReader(gzip);
+                using var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None };
+                while (reader.Read())
+                {
+                    if (reader.Depth != 1 || reader.TokenType != JsonToken.PropertyName || (string)reader.Value != "ids") continue;
+                    if (!reader.Read()) return false;
+                    var ids = JObject.Load(reader);
+                    return JToken.DeepEquals(ids["states"], root["ids"]["states"]) &&
+                        JToken.DeepEquals(ids["nations"], root["ids"]["nations"]);
+                }
+                return false;
+            }
+
+            var exact = entries.FirstOrDefault(e => (string)e["hash"] == TablesHash);
+            if (exact != null) return SameMap(exact) ? exact : null;
+            var matches = entries.Where(SameMap).Take(2).ToList();
+            return matches.Count == 1 ? matches[0] : null;
+        }
+
         public static SaveEnvelope NewGame(string directory, CampaignSetup setup, string nation,
             string seed, string difficulty, bool network)
         {
