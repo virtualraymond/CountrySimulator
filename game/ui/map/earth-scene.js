@@ -19,13 +19,13 @@ export function sceneFor(canvas, world, schedule, signal) {
   const grid = new T.PlaneGeometry(1, 1, 128, 96);
   grid.rotateX(-Math.PI / 2);
   const texture = new T.CanvasTexture(world.sheet);
-  texture.colorSpace = T.SRGBColorSpace;
+  // Keep rapidly changing canvas uploads in native RGBA. Decode in the
+  // fragment shader so ANGLE need not convert a full sRGB texture on refresh.
   texture.minFilter = T.LinearFilter;
   texture.generateMipmaps = false;
   const ground = new T.Mesh(grid, new T.MeshBasicMaterial({ map: texture }));
   // Blend the co-registered sheets in linear light while the camera keeps moving.
   const terrain = new T.CanvasTexture(world.terrain);
-  terrain.colorSpace = T.SRGBColorSpace;
   terrain.minFilter = T.LinearFilter;
   terrain.generateMipmaps = false;
   const surface = { value: texture },
@@ -37,7 +37,9 @@ export function sceneFor(canvas, world, schedule, signal) {
       'uniform sampler2D reliefSheet; uniform float reliefWeight;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
-        '#include <map_fragment>\n if(reliefWeight>0.0) diffuseColor=mix(diffuseColor,texture2D(reliefSheet,vMapUv),reliefWeight);',
+        `#include <map_fragment>
+        diffuseColor=sRGBTransferEOTF(diffuseColor);
+        if(reliefWeight>0.0) diffuseColor=mix(diffuseColor,sRGBTransferEOTF(texture2D(reliefSheet,vMapUv)),reliefWeight);`,
       );
   };
   const atlasMaterial = ground.material;
@@ -67,6 +69,7 @@ export function sceneFor(canvas, world, schedule, signal) {
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+      diffuseColor=sRGBTransferEOTF(diffuseColor);
       vec2 p=grassOrigin+offsetXZ;
       float broad = texture2D(soil,fract(p*.37)).r-.5;
       float tufts = texture2D(soil,fract(p*4.44)).r-.5;
