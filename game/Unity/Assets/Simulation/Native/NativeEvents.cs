@@ -1,0 +1,104 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativeEvents
+    {
+        public static Action<NativeWorld,JArray,JObject,JObject> DispatchCommand;
+        static partial void BondChoice(NativeWorld w,JObject card,JArray reasons,JObject scratch,string choice,ref bool applied);
+        static partial void HarvestChoice(NativeWorld w,JObject card,JArray reasons,JObject scratch,string choice,ref bool applied);
+        static partial void LawCards(NativeWorld w,JObject card,ref JArray choices,ref bool stale,JArray reasons,JObject scratch,string choice);
+        static partial void PoliticalCards(NativeWorld w,JObject card,ref JArray choices,ref bool stale,JArray reasons,JObject scratch,string choice);
+        static partial void DiplomaticCards(NativeWorld w,JObject card,ref JArray choices,ref bool stale,JArray reasons,JObject scratch,string choice);
+
+        static JToken NationId(NativeWorld w,int n) =>
+            w.Data["nations"]?["rows"] is JArray rows && n>=0 && n<rows.Count ? rows[n]["id"] : new JValue(n);
+        static void Alert(NativeWorld w,JObject alert)
+        {
+            alert.AddFirst(new JProperty("week",w.State["week"]));
+            ((JArray)w.State["alerts"]).Add(alert);
+        }
+        static JObject Factor(string name,JToken value) => new JObject { ["factor"]=name, ["value"]=value };
+        static void Reason(NativeWorld w,JArray reasons,int n,string id,string act,int amount,params JObject[] factors)
+        {
+            reasons.Add(new JObject {
+                ["week"]=w.State["week"], ["kind"]="event", ["actor"]=new JObject { ["type"]="nation",["id"]=NationId(w,n) },
+                ["act"]=act, ["target"]=new JObject { ["type"]="event",["id"]=id },
+                ["amount"]=amount, ["because"]=new JArray(factors)
+            });
+        }
+
+        static void RollYear(NativeWorld w)
+        {
+            var e=w.State["events"];
+            int year=(int)w.State["startYear"]+(int)w.State["week"]/52;
+            if((int?)e["capYear"]==year) return;
+            var counts=w.Column<short>(e["cardsYear"]);
+            Array.Clear(counts,0,counts.Length);
+            e["capYear"]=year;
+        }
+
+        public static JObject Open(NativeWorld w,JArray reasons,JObject scratch,JObject spec)
+        {
+            var s=w.State; var e=s["events"];
+            int n=(int)spec["nation"], week=(int)s["week"], id=(int)e["nextId"];
+            string name=(string)spec["event"],kind=(string)spec["kind"]??"event";
+            var card=new JObject {
+                ["id"]=id, ["event"]=name, ["kind"]=kind, ["unit"]=spec["unit"]??n, ["nation"]=n,
+                ["week"]=week, ["due"]=(int?)spec["due"]??week+4, ["stage"]=spec["stage"]??1, ["choice"]=-1
+            };
+            var choices=OfferedChoices(w,card)??throw new InvalidOperationException("Unregistered event "+name);
+            RollYear(w);
+            e["nextId"]=id+1;
+            bool capped=kind=="event" && w.Column<short>(e["cardsYear"])[n]++>=6;
+            if(capped || (n!=(int?)s["setup"]?["player"] && !(s["ai"] is JObject)))
+            {
+                if(capped) Alert(w,new JObject { ["kind"]="gazette",["event"]=name,["nation"]=NationId(w,n),["card"]=id });
+                Apply(w,reasons,scratch,card,(string)choices.First,"auto");
+                return null;
+            }
+            ((JArray)e["cards"]).Add(card);
+            Alert(w,new JObject { ["kind"]="event-card",["event"]=name,["nation"]=NationId(w,n),["unit"]=card["unit"],["card"]=id });
+            return card;
+        }
+
+        static void Dispatch(NativeWorld w,JArray reasons,JObject scratch,string kind,JToken nation,JToken args,string src)
+        {
+            var dispatch=DispatchCommand??throw new InvalidOperationException("Event command dispatcher not bound");
+            dispatch(w,reasons,scratch,new JObject { ["kind"]=kind,["nation"]=nation,["args"]=args,["seq"]=-1,["src"]=src });
+        }
+
+        static void Cards(NativeWorld w,JArray reasons,JObject scratch)
+        {
+            var e=w.State["events"];
+            int week=(int)w.State["week"];
+            if(!(e?["cards"] is JArray cards)) return;
+            RollYear(w);
+            var timers=(JArray)e["timers"];
+            if(timers.Count!=0)
+            {
+                e["timers"]=new JArray(timers.Where(t=>(int)t["week"]>week));
+                foreach(var t in timers.Where(t=>(int)t["week"]<=week))
+                {
+                    var n=t["nation"];
+                    Dispatch(w,reasons,scratch,(string)t["kind"],n.Type==JTokenType.Integer?NationId(w,(int)n):n,t["args"],"timer");
+                }
+            }
+            if(cards.Count==0) return;
+            var keep=new JArray();
+            for(int i=0;i<cards.Count;i++)
+            {
+                var card=(JObject)cards[i];
+                var choices=Choices(w,card,out bool stale);
+                if(stale) continue;
+                var choice=card["choice"];
+                if(choices!=null && choices.Any(c=>JToken.DeepEquals(c,choice))) Apply(w,reasons,scratch,card,(string)choice,"choose");
+                else if(week>=(int)card["due"]) Apply(w,reasons,scratch,card,(string)choices?.First,"default");
+                else keep.Add(card);
+            }
+            e["cards"]=keep;
+        }
+    }
+}

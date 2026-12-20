@@ -17,7 +17,7 @@ public sealed class EarthReplay:MonoBehaviour
     VisualElement surface;
     PanelSettings panel;
     readonly Clock timer=new();
-    bool visible;
+    bool visible,forestFlight;
     readonly List<(double ms,ulong present,ulong complete,double wait)> presents=new(6000);
     readonly double[] markers=new double[5];
     readonly FrameTiming[] timings=new FrameTiming[1];
@@ -85,6 +85,8 @@ public sealed class EarthReplay:MonoBehaviour
                     ((float)i[3]-(float)rect["x"])/(float)rect["width"],
                     ((float)i[4]-(float)rect["y"])/(float)rect["height"],
                     (float?)i[5]??0)).ToArray();
+            forestFlight=Env("LEDGER_FOREST_FLIGHT")=="1";
+            if(forestFlight){events=events.Take(0).ToArray();duration=17000;}
             var states=JObject.Parse(File.ReadAllText(Path.Combine(folder,"states.json")))["rows"];
             var nations=JObject.Parse(File.ReadAllText(Path.Combine(folder,"nations.json")))["rows"];
             var geo=new EarthGeography(states.Children<JObject>(),nations.Children<JObject>());
@@ -176,6 +178,12 @@ public sealed class EarthReplay:MonoBehaviour
             }
             double sent=timer.Elapsed.TotalMilliseconds;
             var c=earth.Camera;
+            if(forestFlight)
+            {
+                double phase=ms*Math.PI/8500;
+                c.Focus(new EarthCamera.Point(-60.057+.052*Math.Sin(phase),3.023+.025*Math.Cos(phase)),
+                    430*Math.Pow(10,.5-.5*Math.Cos(phase*2)),0);
+            }
             c.Advance((ms-last)/1000);
             last=ms;
             double advanced=timer.Elapsed.TotalMilliseconds;
