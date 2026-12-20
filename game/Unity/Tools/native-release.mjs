@@ -36,7 +36,8 @@ async function checkContent(dir) {
   if(JSON.stringify(catalog.map(m=>m.id))!==JSON.stringify(MAPS.map(m=>m.id)))
     throw Error('Unexpected campaign catalog');
   for(const {id} of catalog)
-    for(const suffix of ['.json','.runtime.json','.opening.gz','.trees.json','.draws.json'])
+    for(const suffix of ['.json','.runtime.json','.opening.gz','.trees.json','.draws.json',
+      '.native.json','.save-base.gz','.save-defaults.gz'])
       await requireFile(join(dir,id+suffix));
   for(const file of ['setup.json','events.json','aurelith.map','aurelith.atlas.json','earth1836/land.webp',
       'earth1836/wash.webp','earth1836/relief.png','earth1836/water.json','earth1836/indy.glb',
@@ -100,7 +101,8 @@ async function build(mode) {
     const releases=join(root,'Builds');
     await mkdir(releases,{recursive:true});
     const release=await mkdtemp(join(releases,basename(project)+'-'));
-    await cp(output,release,{recursive:true,errorOnExist:true,force:false,
+    // mkdtemp already reserved the destination. Copy each child exclusively.
+    for(const name of await readdir(output)) await cp(join(output,name),join(release,name),{recursive:true,errorOnExist:true,force:false,
       filter:path=>!basename(path).endsWith('_BurstDebugInformation_DoNotShip')&&
         !basename(path).endsWith('_BackUpThisFolder_ButDontShipItWithYourGame')});
     // Override windowed preferences left by older desktop previews.

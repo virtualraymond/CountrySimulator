@@ -158,7 +158,39 @@ namespace Ledger.Simulation
                 rank.Add(mine>0 ? new JObject { ["rank"]=1+totals.Values.Count(x=>x>mine),["share"]=mine/totals.Values.Sum() } : null);
             }
             view["marketUI"]=new JObject { ["output"]=Local(output,1), ["stocks"]=inventory, ["service"]=service, ["rank"]=rank,
-                ["losses"]=losses, ["food"]=Food(w,n,states,t), ["terms"]=Terms(w,n,t) };
+                ["losses"]=losses, ["food"]=Food(w,n,states,t), ["terms"]=Terms(w,n,t),
+                ["makers"]=Makers(w,n,t,owners) };
+        }
+
+        static JArray Makers(NativeWorld w, int n, GameTables t, int[] owners)
+        {
+            var sites = ((JArray)w.State["buildings"]).Where(b => owners[(int)b["state"]] == n)
+                .GroupBy(b => (string)b["type"]).ToDictionary(g => g.Key, g => g.Count());
+            var goods = t["goods"];
+            var rows = Enumerable.Range(0, goods.Count).Select(_ => new List<JObject>()).ToArray();
+            foreach (var name in new[] { "methods", "methodsteps" })
+            {
+                if (!t.Has(name)) continue;
+                foreach (var method in t.Rows(name))
+                {
+                    string type = (string)method["building"];
+                    var products = name == "methods" ? method["outputs"] : (method["delta"] as JObject)?["outputs"];
+                    if (string.IsNullOrEmpty(type) || !(products is JArray items)) continue;
+                    foreach (var item in items)
+                    {
+                        int g = goods.IndexOf((string)item["good"]);
+                        if (g < 0 || !((double?)item["qty"] > 0)) continue;
+                        var row = rows[g].FirstOrDefault(r => (string)r["type"] == type);
+                        if (row == null)
+                        {
+                            row = new JObject { ["type"] = type, ["open"] = false, ["sites"] = sites.GetValueOrDefault(type) };
+                            rows[g].Add(row);
+                        }
+                        if (!(bool)row["open"]) row["open"] = !t.Has("techs") || NativeMethodGates.StepOpen(w,t,n,method);
+                    }
+                }
+            }
+            return new JArray(rows.Select(group => new JArray(group.OrderByDescending(r => (int)r["sites"]))));
         }
 
         static double At(NativeWorld w,JToken col,int i,double fallback=0)

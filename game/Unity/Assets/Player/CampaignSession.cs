@@ -71,6 +71,7 @@ namespace Ledger.Player
             industry = new IndustryViews { Population = population };
             status = new StatusViews(construction);
             explanations.Journal = progress;
+            explanations.WhyPopulation = population;
             progress.WhyTrail = explanations.WhyTrail;
             forecast.Seed(world);
             reasons = new JArray();
