@@ -7,6 +7,10 @@ using Newtonsoft.Json.Linq;
 using Ledger.Player;
 #endif
 
+#if !SLOTS_ONLY
+if(args.Length==3 && args[2]=="panels"){PanelChecks.Run(args[0],args[1]); return;}
+#endif
+
 string root=args[0],content=args[1],map=args[2];
 string FileAt(string name)=>Path.Combine(root,name+".json");
 SaveEnvelope ReadEnvelope(string name)=>new SaveEnvelope(File.ReadAllText(FileAt(name)));
