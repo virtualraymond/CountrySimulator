@@ -16,6 +16,34 @@ namespace Ledger.Player
             "urban_centre"=>"b-exchange","construction"=>"ui-ic-crane",_=>"b-"+type
         };
 
+        // A step-zero modifier means no add-on. Muscle is a real power source.
+        void MarkEmptyStep(VisualElement plate,string id)
+        {
+            var step=setup.Tables.Find("methodsteps",id);
+            if((int?)step?["step"]!=0||(string)step["group"]=="power")return;
+            var art=plate as Image??plate.Q<Image>();
+            if(art!=null)art.style.opacity=.18f;
+            var mark=new VisualElement{pickingMode=PickingMode.Ignore};
+            mark.style.position=Position.Absolute;
+            mark.style.left=mark.style.right=mark.style.top=mark.style.bottom=0;
+            plate.Add(mark);
+            mark.generateVisualContent+=context=>{
+                var pen=context.painter2D;
+                var center=new Vector2(mark.layout.width*.5f,mark.layout.height*.5f);
+                float radius=Mathf.Min(center.x,center.y)*.62f;
+                var diagonal=new Vector2(radius*.707f,radius*.707f);
+                pen.lineWidth=Mathf.Max(1.5f,radius*.2f);
+                pen.strokeColor=new Color32(174,138,189,255);
+                pen.BeginPath();
+                pen.Arc(center,radius,Angle.Degrees(0),Angle.Degrees(360));
+                pen.Stroke();
+                pen.BeginPath();
+                pen.MoveTo(center-diagonal);
+                pen.LineTo(center+diagonal);
+                pen.Stroke();
+            };
+        }
+
         sealed class DirectoryVisit
         {
             public string search="",area,type,sort="Size";
@@ -363,6 +391,18 @@ namespace Ledger.Player
                             plate.style.height=aggregate?34:42;
                             plate.style.maxWidth=aggregate?35:45;
                             Edge(plate,active?Brass:(Color)bronze,active?2:1);
+                            MarkEmptyStep(plate,common.Key);
+                            var switching=choices.SelectMany(x=>x["options"].OfType<JObject>())
+                                .Where(x=>(double?)x["delivery"]!=null&&(string)x["id"]!=common.Key).ToList();
+                            if(switching.Count>0)
+                            {
+                                var wrench=Art(plate,"ui-ic-wrench",13,13);
+                                wrench.style.position=Position.Absolute;
+                                wrench.style.left=wrench.style.bottom=0;
+                                wrench.pickingMode=PickingMode.Ignore;
+                                plate.tooltip+="\nSwitching to "+string.Join(", ",switching.Select(o=>(string)o["name"]).Distinct())+
+                                    $" · {switching.Average(o=>(double)o["delivery"]):P0} of equipment delivered. The current method remains in use until delivery.";
+                            }
                             var fresh=choices.SelectMany(x=>x["fresh"]?.Values<string>()??Enumerable.Empty<string>()).Distinct().ToList();
                             if(fresh.Count>0)
                             {
@@ -379,7 +419,11 @@ namespace Ledger.Player
                             number.style.position=Position.Absolute;
                             number.style.right=number.style.top=0;
                             number.style.marginTop=0;
+                            number.style.width=number.style.minWidth=common.Count()>=10?19:14;
+                            number.style.height=14;
+                            number.style.unityTextAlign=TextAnchor.MiddleCenter;
                             number.style.backgroundColor=Dark;
+                            Edge(number,bronze,1,7);
                             number.pickingMode=PickingMode.Ignore;
                             plate.tooltip+=" · "+common.Count()+" sites using this method";
                         }
@@ -567,6 +611,11 @@ namespace Ledger.Player
                             fill.style.backgroundColor=colour;
                             band.Add(fill);
                             var label=Text(band,caption+(ratio.HasValue?$" · {ratio:P0}":""),12);
+                            label.style.whiteSpace=WhiteSpace.NoWrap;
+                            label.style.overflow=Overflow.Hidden;
+                            label.style.textOverflow=TextOverflow.Ellipsis;
+                            label.style.right=3;
+                            band.tooltip=label.text+" · "+tip;
                             label.style.position=Position.Absolute;
                             label.style.left=3;
                             label.style.top=0;
