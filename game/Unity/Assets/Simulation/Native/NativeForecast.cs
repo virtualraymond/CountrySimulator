@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    // Per-campaign memory. Browser forecasts run before the current snapshot
+    // enters history. Reads and interim days never advance the warning edges.
+    public sealed class NativeForecast
+    {
+        readonly Queue<float[]> prices = new Queue<float[]>();
+        readonly HashSet<string> active = new HashSet<string>();
+        readonly Dictionary<int,int> last = new Dictionary<int,int>();
+        readonly bool rent;
+
+        public NativeForecast(bool rent = false) { this.rent = rent; }
+
+        public void Seed(NativeWorld w)
+        {
+            active.Clear();
+            last.Clear();
+            prices.Clear();
+            Record(w);
+        }
+
+        void Record(NativeWorld w)
+        {
+            if (prices.Count == 5) prices.Dequeue();
+            prices.Enqueue(w.Column<double>(w.State["markets"]["price"]).Select(x=>(float)x).ToArray());
+        }
+
+        public JArray Update(NativeWorld w,int n,JObject scratch,JArray reasons)
+        {
+            var output = new JArray();
+            if (n < 0) { Record(w); return output; }
+            var s=w.State;
+            int week=(int)s["week"];
+            var tables=NativeData.Tables(w.Data);
+            var owners=w.Column<int>(s["states"]["nation"]);
+            var states=Enumerable.Range(0,owners.Length).Where(i=>owners[i]==n).ToArray();
+            var goods=tables["goods"];
+            int count=goods.Count;
+            JToken nation=n<tables["nations"].Count ? tables["nations"][n]["id"] : new JValue(n);
+            var m=s["markets"];
+            var current=w.Column<double>(m["price"]);
+            var bases=m["base"]==null ? null : w.Column<double>(m["base"]);
+            double Base(int i) => bases?[i] ?? (double?)goods[i%count]["basePrice"] ?? 1;
+            void Edge(string key,bool present,JObject entry)
+            {
+                if (!present) { active.Remove(key); return; }
+                if (!active.Add(key)) return;
+                entry.AddFirst(new JProperty("week",week));
+                output.Add(entry);
+            }
+            var candidates=new List<(int index,double weeks)>();
+            foreach (int state in states)
+            for (int g=0;g<count;g++)
+            {
+                int i=state*count+g;
+                double p=current[i], b=Base(i), ceiling=1.75*b;
+                if (b>0 && p<ceiling && p>=1.1*b && prices.Count==5 && (!last.TryGetValue(i,out int raised) || week-raised>=13))
+                {
+                    double previous=double.NegativeInfinity;
+                    bool steady=true;
+                    foreach (var row in prices)
+                    {
+                        if (!(row[i]>previous)) { steady=false; break; }
+                        previous=row[i];
+                    }
+                    if (steady)
+                    {
+                        double slope=(previous-prices.Peek()[i])/4;
+                        double weeks=(ceiling-p)/slope;
+                        if (weeks>=2 && weeks<=8) { candidates.Add((i,weeks)); continue; }
+                    }
+                }
+                active.Remove("short:"+i);
+            }
+            int rank=0;
+            foreach (var (i,weeks) in candidates.OrderBy(x=>x.weeks))
+            {
+                string key="short:"+i;
+                if (++rank>3) { active.Remove(key); continue; }
+                if (active.Contains(key)) continue;
+                last[i]=week;
+                string id=(string)goods[i%count]["id"];
+                var maker=tables.Rows("methods").FirstOrDefault(r=>r["outputs"]?.Any(o=>(string)o["good"]==id)==true);
+                Edge(key,true,new JObject { ["kind"]="shortage-forecast",["state"]=tables["states"][i/count]["id"],
+                    ["good"]=id,["weeks"]=Math.Max(1,Math.Ceiling(weeks-1e-9)),["maker"]=maker?["building"] });
+            }
+
+            var nat=s["nations"];
+            double Val(JToken col,int i) => col==null ? 0 : Convert.ToDouble(w.Column(col).GetValue(i));
+            if (nat?["debt"]!=null && nat["outputYear"]!=null)
+            {
+                double debt=Val(nat["debt"],n), year=Val(nat["outputYear"],n), ratio=year>0 ? debt/year : 0;
+                Edge("debt",ratio>=.65 && ratio<.8,new JObject { ["kind"]="debt-nearing",["nation"]=nation,["debt_output"]=ratio });
+                double revenue=Val(nat["revenueYear"],n), share=revenue>0 ? Val(nat["serviceYear"],n)/revenue : 0;
+                Edge("service",debt>0 && share>=.3 && share<=.4,new JObject { ["kind"]="service-nearing",["nation"]=nation,["service_share"]=share });
+            }
+            int staple=(int?)s["households"]?["staple"]??-1;
+            if (staple<0) staple=Array.FindIndex(goods.Rows.ToArray(),g=>(string)g["category"]=="staple");
+            if (staple<0) staple=goods.IndexOf("grain");
+            if (staple>=0)
+            {
+                int dear=states.Select(x=>x*count+staple).Count(i=>Base(i)>0 && current[i]>=1.4*Base(i));
+                Edge("bread",dear>=2,new JObject { ["kind"]="bread-dear",["nation"]=nation,["count"]=dear,["good"]=goods[staple]["id"] });
+            }
+            if (rent && (bool?)s["pop"]?["on"]==true && s["pop"]["rentAvg"]!=null && s["services"]?["price"]!=null)
+            {
+                var services=MarketViews.Services(tables);
+                int k=Array.FindIndex(services,x=>(string)x["id"]=="lodging");
+                if (k>=0)
+                {
+                    int high=0;
+                    double top=0;
+                    foreach (int state in states)
+                    {
+                        double avg=Val(s["pop"]["rentAvg"],state), p=Val(s["services"]["price"],state*services.Length+k);
+                        if (!(avg>0 && p>0)) continue;
+                        if (p/avg>=1.2) high++;
+                        top=Math.Max(top,p/avg);
+                    }
+                    Edge("rent",high>=Math.Min(2,Math.Max(1,states.Length-1)),new JObject
+                        { ["kind"]="rent-squeeze",["nation"]=nation,["count"]=high,["ratio"]=top });
+                }
+            }
+            var banks=s["banks"];
+            if (banks?["loansRing"]!=null && banks["phase"]!=null)
+            {
+                var ring=w.Column<double>(banks["loansRing"]);
+                int i=n*13;
+                double growth=ring[i]>1 ? ring[i+12]/ring[i]-1 : 0;
+                bool near=Val(banks["panic"],n)==0 && Val(banks["phase"],n)!=2 && growth>=.11 && growth<=.15 && ring[i+12]>ring[i+11];
+                Edge("overheat",near,new JObject { ["kind"]="overheat-nearing",["nation"]=nation,["growth"]=growth });
+            }
+            Record(w);
+            return output;
+        }
+
+        public static JArray Alerts(NativeWorld w,int n,JArray warnings)
+        {
+            var result=new JArray();
+            var tables=NativeData.Tables(w.Data);
+            string nation=(string)tables["nations"][n]["id"];
+            var owners=w.Column<int>(w.State["states"]["nation"]);
+            var alerts=(JArray)w.State["alerts"];
+            Dictionary<string,int> buildings=null;
+            bool Number(JToken x) => x?.Type is JTokenType.Integer or JTokenType.Float;
+            foreach (var a in alerts.Concat(warnings??new JArray()))
+            {
+                var country=a["nation"];
+                if (country!=null && country.Type!=JTokenType.Null)
+                {
+                    if (Number(country) ? (double)country!=n : (string)country!=nation) continue;
+                }
+                else
+                {
+                    int state=-1;
+                    if (Number(a["state"])) state=(int)a["state"];
+                    else if (a["state"]?.Type==JTokenType.String) state=tables["states"].IndexOf((string)a["state"]);
+                    else if (a["building"]!=null && a["building"].Type!=JTokenType.Null)
+                    {
+                        if (buildings==null)
+                        {
+                            buildings=new Dictionary<string,int>();
+                            foreach (var b in w.State["buildings"]) buildings[b["id"].ToString(Newtonsoft.Json.Formatting.None)]=(int)b["state"];
+                        }
+                        if (!buildings.TryGetValue(a["building"].ToString(Newtonsoft.Json.Formatting.None),out state)) state=-1;
+                    }
+                    if (state>=0 && (state>=owners.Length || owners[state]!=n)) continue;
+                }
+                result.Add(a);
+            }
+            alerts.Clear();
+            return result;
+        }
+    }
+}
