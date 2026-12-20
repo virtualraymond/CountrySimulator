@@ -143,7 +143,7 @@ namespace Ledger.Simulation
                 ClosedLandLeg(closed,path)!=null;
             double Price(int dst, int g) => dst >= 0 ? book.Expected[dst * goods + g] : Bid(w, ~dst, g);
 
-            void Keep(int n, int src, int dst, Route path, Quote cost)
+            bool Keep(int n, int src, int dst, Route path, Quote cost)
             {
                 var key = (n,src,dst,path.Good);
                 if (!byKey.TryGetValue(key, out var row))
@@ -176,12 +176,13 @@ namespace Ledger.Simulation
                 else row.Fill=new double[size];
                 row.Kept = 1;
                 StoreCosts(row,cost,Price(dst,path.Good));
+                return priorPath!=row.Path;
             }
 
             var ports = SeaPorts(w,t,book);
             if (Scalar.OptionalFlag(trade["network"]) == true && !ports.Any(p => p.Count != 0))
             {
-                NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>r.Key),Keep);
+                NativeRelay.Run(w,scratch,byKey.Values.ToDictionary(r=>r.Key),(n,s,d,p,q)=>Keep(n,s,d,p,q));
                 scratch.Remove("offers");
             }
             else
@@ -210,18 +211,35 @@ namespace Ledger.Simulation
                 int Law(int n) => book.Law?[n] ?? 0;
                 int Level(int n,int g,sbyte[] levels) => levels != null ? levels[n*goods+g] : Law(n) == 0 ? 0 : 1;
                 double Subsidy(int n,int g) => Tariffs.SubsidyRate(n,Level(n,g,book.ExportLevel));
+                // Offers survive only until this destination is ranked. The quote
+                // is a value, so every offer can use the same transient step buffer.
+                var steps=new RouteUnits.Steps();
+                var offers=new List<Candidate>();
+                int used=0;
                 Candidate Offer(int n,int src,int dst,int g,Voyage sea = null)
                 {
                     int a = src < 0 ? sea.Port : src, b = dst < 0 ? sea.Port : dst;
-                    var path = a == b ? new Route { Good = g } : paths.Path(g,a,b);
+                    if(used==offers.Count)offers.Add(new Candidate());
+                    var offer=offers[used];
+                    var path = a == b ? new Route { Good = g } : paths.Path(g,a,b,offer.Path);
                     if (path == null) return null;
                     path.Sea=sea;
-                    return new Candidate { Nation = n, Src = src, Dst = dst, Path = path,
-                        Cost = costs.Quote(n,src,dst,path), Spare = src < 0 ? double.PositiveInfinity : spare[src*goods+g] };
+                    used++;
+                    offer.Nation=n; offer.Src=src; offer.Dst=dst; offer.Path=path;
+                    offer.Cost=costs.Quote(n,src,dst,path,graph.StepUnitsNow(path,book.Steam,book.Free,steps));
+                    offer.Spare=src<0?double.PositiveInfinity:spare[src*goods+g];
+                    return offer;
                 }
                 bool Worth(Candidate c,double price) => c != null && (c.Cost.Landed < price ||
                     c.Cost.CostUnit < price && Flowing(c.Nation,c.Src,c.Dst,c.Path.Good)) && !Blocked(c.Src,c.Dst,c.Path);
-                void Commit(Candidate c) => Keep(c.Nation,c.Src,c.Dst,c.Path,c.Cost);
+                void Commit(Candidate c)
+                {
+                    var path=c.Path;
+                    // A retained path owns its arrays through later weeks and
+                    // save captures. Never lend them to a subsequent offer.
+                    if(Keep(c.Nation,c.Src,c.Dst,path,c.Cost))
+                        c.Path=null;
+                }
                 // Currency rates are fixed for the search. For a given good,
                 // every destination in a country uses the same trade policy.
                 // Keep the original order of all floating point operations.
@@ -256,7 +274,7 @@ namespace Ledger.Simulation
                         var stamps=priced[dn];
                         double pd=sourcePrice[d];
                         bool plain = !book.Free && book.TradeAdvantage[dn] == 0;
-                        top.Clear();
+                        top.Clear(); used=0;
                         for (int r = 0; r < ports.Length; r++)
                         {
                             if (double.IsPositiveInfinity(costs.SourcePrice(~r,g))) continue;
@@ -325,7 +343,7 @@ namespace Ledger.Simulation
                     {
                         double bid = Price(~r,g);
                         if (!InSlice(~r) || bid <= 0) continue;
-                        exports.Clear();
+                        exports.Clear(); used=0;
                         foreach (var port in ports[r])
                         {
                             // The browser ranks sources by a lower bound in gold. Even

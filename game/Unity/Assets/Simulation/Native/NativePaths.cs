@@ -371,7 +371,10 @@ namespace Ledger.Simulation
         internal ReadOnlySpan<double> CostsFrom(int good,int src) => Solve(good,src).Cost.AsSpan((src&63)*gold.Length,gold.Length);
         public double Cost(int good, int src, int dst) => Solve(good, src).Cost[(src&63)*gold.Length+dst];
 
-        public Route Path(int good, int src, int dst)
+        public Route Path(int good, int src, int dst) => Path(good,src,dst,null);
+
+        // Only transient, uncommitted offers supply a reusable route.
+        internal Route Path(int good, int src, int dst, Route spare)
         {
             var row = Solve(good, src);
             if (row.Cost[(src&63)*gold.Length+dst] == Inf) return null;
@@ -389,11 +392,18 @@ namespace Ledger.Simulation
                     steps++;
                 }
             }
-            var path=new Route { Good=good };
-            if(steps==0)return path;
-            var legs=path.Legs=new int[steps];
-            var modes=path.Modes=new int[steps];
-            var dir=path.Dir=new int[steps];
+            var path=spare??new Route();
+            path.Good=good;
+            path.Sea=null;
+            if(path.Legs.Length!=steps)
+            {
+                path.Legs=steps==0?Array.Empty<int>():new int[steps];
+                path.Modes=steps==0?Array.Empty<int>():new int[steps];
+                path.Dir=steps==0?Array.Empty<int>():new int[steps];
+            }
+            var legs=path.Legs;
+            var modes=path.Modes;
+            var dir=path.Dir;
             for(int v=dst;v!=src;v=row.From[offset+v])
             {
                 int u=row.From[offset+v],mode=row.Mode[offset+v];
@@ -402,6 +412,7 @@ namespace Ledger.Simulation
                     steps-=3;
                     legs[steps]=u; legs[steps+1]=-1; legs[steps+2]=v;
                     modes[steps]=Coast; modes[steps+1]=Sea; modes[steps+2]=Coast;
+                    dir[steps]=dir[steps+1]=dir[steps+2]=0;
                 }
                 else
                 {
