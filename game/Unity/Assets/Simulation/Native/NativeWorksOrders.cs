@@ -140,14 +140,12 @@ namespace Ledger.Simulation
                         else if(c.Staff.Pool!=0)c.Staff.Free-=shared;
                         if(c.Staff.Pool!=0)c.Staff.Pool-=shared;
                     }
-                var update=best.Revision;
-                if(update?.Book!=null)
+                if(best.Book!=null)
                 {
-                    update.Book.Add(state,type,1);
+                    best.Book.Add(state,type,1);
                     foreach(var c in choices)
                     {
-                        var revision=c.Revision;
-                        if(revision?.Book==update.Book && revision.Keys.Overlaps(update.Keys))revision.Update(c.Report);
+                        if(c.Book==best.Book && c.Keys.Overlaps(best.Keys))c.Update(c.Report);
                     }
                 }
                 best.Project.Room-=1;

@@ -288,16 +288,14 @@ namespace Ledger.Simulation
                     audit?.Record(c,quote,it.Variation,it.Score,"highest_priority",true);
                     if(counts) lim.Open++;
                     bool changed=false;
-                    var update=c.Revision;
-                    if(update?.Book!=null)
+                    if(c.Book!=null)
                     {
-                        update.Book.Add(s,c.Type,size);
+                        c.Book.Add(s,c.Type,size);
                         for(int i=head;i<tail;i++)
                         {
                             var p=queue[i]; var next=p.Candidate;
-                            var rev=next?.Revision;
-                            if(rev?.Book!=update.Book || !rev.Keys.Overlaps(update.Keys)) continue;
-                            rev.Update(next.Report);
+                            if(next?.Book!=c.Book || !next.Keys.Overlaps(c.Keys)) continue;
+                            next.Update(next.Report);
                             if(next.Display!=null)
                             {
                                 var entry=next.Display;

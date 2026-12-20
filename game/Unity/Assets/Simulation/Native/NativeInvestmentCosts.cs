@@ -109,7 +109,7 @@ namespace Ledger.Simulation
             double total=0; var qty=new Dictionary<int,double>();
             foreach(JObject b in LocalBuildings(w,s))
             {
-                if(Scalar.Integer(b["state"])!=s || Scalar.Text(b["type"])!="construction" || !(Scalar.OptionalReal(b["built"])>0)) continue;
+                if(BuildingMetrics.StateOf(b)!=s || BuildingMetrics.KindOf(b)!="construction" || !(Scalar.OptionalReal(b["built"])>0)) continue;
                 var r=recipes.ForBuilding(b);
                 var o=r.Outputs.FirstOrDefault(x=>x.IsService && x.Index==k);
                 if(o==null || o.PerCapacity<=0) continue;
@@ -151,18 +151,41 @@ namespace Ledger.Simulation
             return cost;
         }
         static double Crew(JObject row) => Scalar.OptionalReal(row["buildLabourWeeks"])??Scalar.OptionalReal(row["build"]?["crewWeeks"])??0;
-        public static double ProjectCost(NativeWorld w,string type,int s,double size) =>
-            ProjectCost(w,type,s,size,CpCost(w,s));
-        static double ProjectCost(NativeWorld w,string type,int s,double size,double cpCost)
+        readonly struct ProjectBill
         {
-            var t=NativeData.Tables(w.Data); var row=t["buildings"][type];
-            double cost=Crew(row)*cpCost;
-            var prices=Col(w,w.State["invest"]?["avgPrice"])??Col(w,w.State["markets"]["pe"]);
-            foreach(var m in Materials(t,row)) cost+=m.q*prices[s*t["goods"].Count+m.g];
-            var principles=Bloc(w,Nation(w,s))?["principles"] as JObject;
+            internal readonly (int g,double q)[] Goods;
+            internal readonly double CrewWeeks;
+            internal ProjectBill(GameTables tables,JObject row)
+            {
+                Goods=Materials(tables,row);
+                CrewWeeks=Crew(row);
+            }
+
+            internal double Cost(double cpCost,double[] prices,int offset,double size,double discount)
+            {
+                double cost=CrewWeeks*cpCost;
+                foreach(var m in Goods)cost+=m.q*prices[offset+m.g];
+                return cost*1.1*size*discount;
+            }
+
+            internal double Years(int rate,double fill) =>
+                Math.Max(1,Math.Ceiling(CrewWeeks/rate))/52/Math.Max(.2,fill);
+        }
+
+        static double CostFactor(string type,JObject principles)
+        {
             bool discount=type=="port" ? Scalar.OptionalInteger(principles?["internal_trade"])>=3 :
                 (type=="wagonyard" || type=="railway") && Scalar.OptionalInteger(principles?["construction"])>=1;
-            return cost*1.1*size*(discount?.75:1);
+            return discount?.75:1;
+        }
+
+        public static double ProjectCost(NativeWorld w,string type,int s,double size)
+        {
+            var t=NativeData.Tables(w.Data);
+            var bill=new ProjectBill(t,t["buildings"][type]);
+            var prices=Col(w,w.State["invest"]?["avgPrice"])??Col(w,w.State["markets"]["pe"]);
+            var principles=Bloc(w,Nation(w,s))?["principles"] as JObject;
+            return bill.Cost(CpCost(w,s),prices,s*t["goods"].Count,size,CostFactor(type,principles));
         }
         public static int ProjectRate(NativeWorld w,int s)
         {
@@ -181,9 +204,10 @@ namespace Ledger.Simulation
             var fills=Col(w,w.State["invest"]["fillLast"]);
             double fill=1;
             int offset=s*t["goods"].Count;
-            foreach(var m in Materials(t,row))fill=Math.Min(fill,fills[offset+m.g]);
+            var bill=new ProjectBill(t,row);
+            foreach(var m in bill.Goods)fill=Math.Min(fill,fills[offset+m.g]);
             foreach(var m in points)fill=Math.Min(fill,fills[offset+m.g]);
-            return Math.Max(1,Math.Ceiling(Crew(row)/rate))/52/Math.Max(.2,fill);
+            return bill.Years(rate,fill);
         }
         internal sealed class SiteCapacity
         {

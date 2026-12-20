@@ -19,7 +19,12 @@ namespace Ledger.Simulation
             public double Return,Hurdle,Trend,Buys,Makes,Signal;
             public double? Priority;
             public bool Fresh;
-            public Revision Revision;
+            // The funding loop already owns this bid. Keep repricing state
+            // here and expose it to report readers only when a report exists.
+            public ForecastBook Book;
+            public Dependencies Keys;
+            public Action<JObject> Update;
+            public Func<JObject> Details;
             public JObject Report;
             internal NativeInvestmentAudit.Entry Display;
         }
@@ -41,15 +46,7 @@ namespace Ledger.Simulation
                 (extra!=null && other.extra!=null && extra.Overlaps(other.extra));
         }
 
-        internal sealed class Revision
-        {
-            public ForecastBook Book;
-            public Dependencies Keys;
-            public Action<JObject> Update;
-            public Func<JObject> Detail;
-        }
-
-        public static JObject Detail(JObject c) => c?.Annotation<Revision>()?.Detail();
+        public static JObject Detail(JObject c) => c?.Annotation<Bid>()?.Details();
 
         public static IEnumerable<JObject> Reprice(JObject c,IEnumerable<JObject> remaining,double size)
         {
@@ -60,13 +57,13 @@ namespace Ledger.Simulation
 
         static void Reprice<T>(JObject c,IEnumerable<T> remaining,double size,Func<T,JObject> candidate,Action<T> changed)
         {
-            var update=c.Annotation<Revision>();
+            var update=c.Annotation<Bid>();
             if(update?.Book==null) return;
             update.Book.Add(Scalar.Integer(c["state"]),Scalar.Text(c["type"]),size);
             foreach(var entry in remaining)
             {
                 var x=candidate(entry);
-                var rev=x.Annotation<Revision>();
+                var rev=x.Annotation<Bid>();
                 if(rev?.Book!=update.Book || !rev.Keys.Overlaps(update.Keys)) continue;
                 rev.Update(x);
                 changed(entry);
@@ -291,6 +288,19 @@ namespace Ledger.Simulation
                 if(only!=null && requested!=gate.Id)continue;
                 types[typeCount++]=j;
             }
+            // Prices, bloc discounts and project bills stay fixed while
+            // scoring this host. Only construction inputs depend on the state.
+            var prices=Col(w,inv["avgPrice"])??Col(w,x["markets"]["pe"]);
+            var principles=Bloc(w,host)?["principles"] as JObject;
+            var bills=new ProjectBill[nt];
+            var discounts=new double[nt];
+            for(int k=0;k<typeCount;k++)
+            {
+                int typeId=types[k];
+                if(gates[typeId].Denied!=null)continue;
+                bills[typeId]=new ProjectBill(t,t["buildings"][typeId]);
+                discounts[typeId]=CostFactor(gates[typeId].Id,principles);
+            }
             int rate=ProjectRateForNation(w,host);
             foreach(int state in cells.States)
             {
@@ -298,7 +308,8 @@ namespace Ledger.Simulation
                 if(only!=null && Scalar.Integer(only["state"])!=s) continue;
                 (int g,double q)[] points=null;
                 double cpCost=0;
-                bool? pointShortage=null;
+                double pointFill=1;
+                bool pointShortage=false;
                 double pop=population?[s]??Scalar.OptionalReal(t["states"][s]["pop"])??0;
                 for(int index=0;index<typeCount;index++)
                 {
@@ -316,18 +327,29 @@ namespace Ledger.Simulation
                     {
                         points=PointQty(w,s).ToArray();
                         cpCost=CpCost(w,s,points);
+                        foreach(var point in points)
+                        {
+                            double f=fillLast[s*ng+point.g];
+                            pointFill=Math.Min(pointFill,f);
+                            if(f<.99)pointShortage=true;
+                        }
                     }
-                    double cost=ProjectCost(w,type,s,1,cpCost);
+                    ref readonly var bill=ref bills[j];
+                    double cost=bill.Cost(cpCost,prices,s*ng,1,discounts[j]);
                     if(!(cost>0)) { audit?.Inspect(s,type,r,null,"no_build_cost"); continue; }
-                    double duration=BuildYears(w,s,row,points,rate);
-                    double signal=0;
-                    foreach(var mt in Materials(t,row))if(fillLast[s*ng+mt.g]<.99){signal=1;break;}
+                    double fill=1,signal=0;
+                    foreach(var mt in bill.Goods)
+                    {
+                        double f=fillLast[s*ng+mt.g];
+                        fill=Math.Min(fill,f);
+                        if(f<.99)signal=1;
+                    }
+                    double duration=bill.Years(rate,Math.Min(fill,pointFill));
                     if(type=="railway" && x["legs"] is JObject &&
                         RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report,audit?.Deferred==true,ref railCapacity)) continue;
                     // Regular projects also depend on the inputs of the local
                     // construction sector. Rail lines use their own bill above.
-                    pointShortage??=points.Any(mt=>fillLast[s*ng+mt.g]<.99);
-                    if(pointShortage.Value) signal=1;
+                    if(pointShortage) signal=1;
                     bool fresh=all[i]<=0 && !(demand.Live(s,j)>0);
                     bool ringed=natCap[j]>0 && !fresh;
                     var forecast=test?null:fc;
@@ -481,11 +503,12 @@ namespace Ledger.Simulation
                     Value(bid.Report,forecast);
                     audit?.Inspect(s,type,r,bid.Report,null,bid.Display);
                     if(worksOnly && !report){output.Add(bid);continue;}
-                    bid.Revision=new Revision { Book=forecast,Update=target=>Value(target,forecast),
-                        Detail=report ? ()=>new JObject {["at"]=Value(null,forecast,true,true,true),
-                            ["no"]=forecast==null?null:Value(null,forecast,false,false,true),["now"]=Value(null,null,true,true,true)} : null,
-                        Keys=Keys(r) };
-                    bid.Report?.AddAnnotation(bid.Revision);
+                    bid.Book=forecast;
+                    bid.Keys=Keys(r);
+                    bid.Update=target=>Value(target,forecast);
+                    if(report) bid.Details=()=>new JObject {["at"]=Value(null,forecast,true,true,true),
+                        ["no"]=forecast==null?null:Value(null,forecast,false,false,true),["now"]=Value(null,null,true,true,true)};
+                    bid.Report?.AddAnnotation(bid);
                     output.Add(bid);
                 }
             }
