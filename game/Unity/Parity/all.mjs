@@ -15,6 +15,8 @@ try {
     '../RouteCostChecks/check.mjs','../CashChecks/check.mjs','../ImportChecks/check.mjs','../RelayChecks/check.mjs','../OfferGraphChecks/check.mjs','../OfferChecks/check.mjs','../RepriceChecks/check.mjs','../RouteDemandChecks/check.mjs','../BlockChecks/check.mjs','../OrderChecks/check.mjs','../TransportChecks/check.mjs','../ReviewOfferChecks/check.mjs',
     '../HouseholdPlanChecks/check.mjs','../HouseholdGroupChecks/check.mjs','../HouseholdPriceChecks/check.mjs','../BudgetChecks/check.mjs','../OutcomeChecks/check.mjs','../MixChecks/check.mjs','../WeeklyPopChecks/check.mjs','../RecordChecks/check.mjs','../ServantChecks/check.mjs',
     '../SpoilChecks/check.mjs','../DispatchChecks/check.mjs','../TraderChecks/check.mjs',
+    'bank-runs.mjs','../BankMonthChecks/check.mjs','../LineChecks/check.mjs','../TaxChecks/check.mjs',
+    'currency.mjs','../BullionChecks/check.mjs','../CentralBankChecks/check.mjs','../LoanServiceChecks/check.mjs','../BondChecks/check.mjs','../FirmChecks/check.mjs',
     '../ServiceChecks/check.mjs','../HarvestChecks/check.mjs','../InputChecks/check.mjs','../CommandChecks/check.mjs','../InstitutionChecks/check.mjs','../MarketChecks/check.mjs','../ProgressChecks/check.mjs'])
     execFileSync(process.execPath, [file, scratch], opts);
   const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],

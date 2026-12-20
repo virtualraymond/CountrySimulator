@@ -69,6 +69,26 @@ for (const folder of ['core','saves','worker'])
   await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
     {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
 import { desktopTraders } from './routes-adapter.mjs';
+const fiscal=join(runtime,'core/fiscal/index.js');
+const fiscalSource=await readFile(fiscal,'utf8');
+const startFiscal=fiscalSource.indexOf('export function fiscalWeekly(ctx) {');
+const collect=fiscalSource.indexOf('  collectWeekly(ctx);',startFiscal);
+const relief=fiscalSource.indexOf('  payRelief(ctx);',collect);
+const stopFiscal=fiscalSource.indexOf('// ---',relief);
+if (startFiscal<0 || collect<startFiscal || relief<collect || stopFiscal<relief)
+  throw Error('Fiscal calendar changed');
+await writeFile(fiscal,fiscalSource+`
+import {taxInputs,applyTaxes} from '../../views/taxes.mjs';
+import {budgetLineInputs,applyBudgetLines} from '../../views/budget-lines.mjs';
+${fiscalSource.slice(startFiscal,collect).replace('function fiscalWeekly','function* desktopFiscal')}
+  applyTaxes(ctx,yield {phase:'taxes',packet:taxInputs(ctx)});
+  applyBudgetLines(ctx,yield {phase:'budgetLines',packet:budgetLineInputs(ctx)});
+  ${fiscalSource.slice(relief+'  payRelief(ctx);'.length,stopFiscal)}
+`);
+const banks=join(runtime,'core/finance/banks.js');
+await writeFile(banks,await readFile(banks,'utf8')+'\nexport {holdersOf};\n');
+const bonds=join(runtime,'core/finance/bonds.js');
+await writeFile(bonds,await readFile(bonds,'utf8')+'\nexport {payHolder,setCarry};\n');
 const households=join(runtime,'core/households.js');
 await writeFile(households,await readFile(households,'utf8')+'\nexport {hh,levelPin};\n');
 const investment=join(runtime,'core/finance/investment.js');

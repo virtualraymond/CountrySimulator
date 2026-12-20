@@ -1,6 +1,19 @@
 using System;
 using Ledger.Simulation;
 
+if (args.Length == 1 && (args[0] == "currency" || args[0] == "bankRuns"))
+{
+    string line;
+    while ((line = Console.ReadLine()) != null)
+    {
+        using var writer = new SaveWriter(Console.Out) { CloseOutput = false };
+        var packet = GameTables.ReadJson(line);
+        (args[0] == "currency" ? Currency.Close(packet) : BankRuns.Run(packet)).WriteTo(writer);
+        writer.Flush();
+        Console.WriteLine();
+    }
+    return;
+}
 if (args.Length == 1 && args[0] == "capacity")
 {
     string line;

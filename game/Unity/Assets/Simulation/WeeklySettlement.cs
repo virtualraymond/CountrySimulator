@@ -144,6 +144,25 @@ namespace Ledger.Simulation
             Resume("labourRecords",LabourRecords.Run(Packet("labourRecords"),tables));
             if ((string)result["phase"] == "weeklyPop") Resume("weeklyPop",WeeklyPopulation.Run(Packet("weeklyPop"),tables));
             Resume("servants",Servants.Run(Packet("servants"),tables));
+            if ((string)result["phase"] == "bullion")
+            {
+                Resume("bullion",Bullion.Run(Packet("bullion"),tables));
+                Resume("currency",Currency.Close(Packet("currency")));
+                Resume("centralBank",CentralBank.Run(Packet("centralBank"),tables));
+                while ((string)result["phase"] == "loanService")
+                    Resume("loanService",LoanService.Run(Packet("loanService")));
+                if ((string)result["phase"] == "taxes")
+                {
+                    Resume("taxes",TaxCollection.Run(Packet("taxes"),tables));
+                    Resume("budgetLines",BudgetLines.Run(Packet("budgetLines"),tables));
+                }
+                Resume("bonds",Bonds.Run(Packet("bonds"),tables));
+                if ((string)result["phase"] == "bondMonth") Resume("bondMonth",Bonds.Month(Packet("bondMonth"),tables));
+                while ((string)result["phase"] == "firms")
+                    Resume("firms",Firms.Run(Packet("firms"),tables));
+                Resume("bankRuns",BankRuns.Run(Packet("bankRuns")));
+                if (new GameDate(week).MonthEnd) Resume("bankMonth",BankMonth.Run(Packet("bankMonth"),tables));
+            }
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
             return result;
         }

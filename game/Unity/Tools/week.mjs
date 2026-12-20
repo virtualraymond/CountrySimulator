@@ -5,6 +5,7 @@ import { householdMix } from './views/household-mix.mjs';
 import { labourRecordInputs, applyLabourRecords } from './views/labour-records.mjs';
 import { weeklyPop } from './views/weekly-pop.mjs';
 import { servantInputs, applyServants } from './views/servants.mjs';
+import { finance } from './views/finance.mjs';
 import { clearMarkets } from './views/clearing.mjs';
 import { staffingInputs, applyStaffing } from './views/staffing.mjs';
 import { encodeDecisions, decodeDecisions } from './views/decisions.mjs';
@@ -142,7 +143,7 @@ export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers
   if (relay) ctx.scratch.offers=[readOffers(offers)];
   const {world,tables,date,scratch}=ctx;
   const expected=STAGES.slice(1).filter(s=>s.cadence!=='monthly'||date.monthEnd);
-  if (stages[0]!=='labour'||stages[1]!=='freight'||stages[2]!=='clearing'||stages[3]!=='households'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
+  if (stages[0]!=='labour'||stages[1]!=='freight'||stages[2]!=='clearing'||stages[3]!=='households'||stages[4]!=='finance'||stages.length!==expected.length||expected.some((s,i)=>s.id!==stages[i]))
     throw Error('Unity and browser stage schedules differ');
   installProduction(ctx,production);
   beginWeek(ctx);
@@ -177,7 +178,8 @@ export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers
   applyLabourRecords(ctx,yield {phase:'labourRecords',packet:labourRecordInputs(ctx)});
   yield* weeklyPop(ctx);
   applyServants(ctx,yield {phase:'servants',packet:servantInputs(ctx)});
-  for (let i=4;i<stages.length;i++) expected[i].run(ctx);
+  yield* finance(ctx);
+  for (let i=5;i<stages.length;i++) expected[i].run(ctx);
   const breaks=ledger.end(world,tables);
   if (breaks.length) throw new LedgerError(breaks);
   delete world.dayOfWeek;
