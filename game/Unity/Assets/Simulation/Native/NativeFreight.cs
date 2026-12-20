@@ -157,10 +157,17 @@ namespace Ledger.Simulation
                 workspace=w.RouteBuffers==null ? new Cells() : w.RouteBuffers.Freight??=new Cells();
                 var active=Cells.References(ref workspace.Active,routes.Count);
                 int count=0;
+                var bids=workspace.ExportBids;
+                bids.Clear();
                 foreach(TradeRow r in routes)
                 {
                     if (!Kept(r) && r.Flow<=0 && r.Waiting<=0 && Guarantee(r)<0) continue;
                     active[count++]=r;
+                    if(r.Dst<0 && Kept(r))
+                    {
+                        int key=(~r.Dst)*G+r.Good;
+                        if(!bids.ContainsKey(key))bids.Add(key,NativeRoutes.PlanBid(w,~r.Dst,r.Good));
+                    }
                 }
                 if(count!=routes.Count)
                 {
@@ -249,7 +256,7 @@ namespace Ledger.Simulation
                         ((1+r.Tariff-r.ImpSub)/(1-Tariffs.ExchangeFee)+RouteCosts.MinimumMargin-r.Subsidy+r.ExpTariff);
                     int guarantee=Guarantee(r);
                     r.Guaranteed=guarantees[k]=guarantee==from ? guarantee : -1;
-                    if(Kept(r))margin[k]=dst<0 ? NativeRoutes.PlanBid(w,~dst,g)-landed[k] : r.Margin;
+                    if(Kept(r))margin[k]=dst<0 ? workspace.ExportBids[(~dst)*G+g]-landed[k] : r.Margin;
                 }
                 int blocks=activeCount>=4096 ? Math.Min(6,Math.Max(1,Environment.ProcessorCount/2)) : 1;
                 if(blocks>1)System.Threading.Tasks.Parallel.For(0,blocks,b=>{
