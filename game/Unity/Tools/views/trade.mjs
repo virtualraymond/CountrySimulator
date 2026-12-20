@@ -1,3 +1,6 @@
+import * as journal from './interface.mjs';
+import { reasonNamer, reasonText } from '../ui/kit/reasons.js';
+import { MODE_IDS } from '../core/trade/legs.js';
 import { OVERRIDE_WEEKS, lawCap, levelAt, levelLock, LEVEL_FRACTION } from '../core/trade/tariffs.js';
 import { answerDetail } from '../worker/detail.js';
 import { methodOpen, stepOpen } from '../core/research/gates.js';
@@ -6,7 +9,7 @@ import { listServices } from '../core/state.js';
 import { isShortage } from '../core/market/shortage.js';
 import { embargoBarred } from '../core/politics/principles.js';
 
-// Keep per-good totals exact on Earth while bounding the route detail payload.
+// Presentation reader for the Trade panel. No orders are issued while browsing.
 export function trade(sim, n) {
   const { world:w, tables:t } = sim;
   if (!w.trade) return null;
@@ -16,7 +19,7 @@ export function trade(sim, n) {
   const end = s => s < 0 ? regions[-1-s]?.name ?? regions[-1-s]?.id ?? 'Overseas' :
     t.states.rows[s]?.name ?? t.states.rows[s]?.id;
   const goods = t.goods.rows.map(row => ({good:row.id, imports:0, exports:0, internal:0, count:0,
-    blocked:0, routes:[], exportValue:0, importValue:0, gap:0, gapValue:0}));
+    blocked:0, exportValue:0, importValue:0, gap:0, gapValue:0}));
   const partners = new Map();
   const law = w.nations.tariffLevel?.[n] ?? 0;
   const bands = Object.fromEntries(['import','export'].map(dir=>[dir,
@@ -25,7 +28,7 @@ export function trade(sim, n) {
   goods.forEach((row,g)=>{
     for (const dir of ['import','export']) {
       const {locked, until, undoUntil} = levelLock(w,dir,n,g);
-      row[dir] = {level:levelAt(w,dir,n,g), locked, until, undoUntil};
+      row[dir] = {net:w.nations[dir==='import'?'dutyImp':'dutyExp']?.[n*goods.length+g]??0,level:levelAt(w,dir,n,g), locked, until, undoUntil};
     }
   });
   const services=new Set(listServices(t).map(r=>r.id));
@@ -79,7 +82,7 @@ export function trade(sim, n) {
     t.methods?.rows.forEach((m,i)=>{if(methodOpen(w,t,n,i))producer(m.building,m.outputs);});
     for(const step of t.methodsteps?.rows??[])if(stepOpen(w,t,n,step))producer(step.building,step.delta?.outputs);
   }
-  const recommended=[], obstacles=[];
+  const recommended=[], obstacles=[], counts={'Freight':0,'Tariff':0,'Blocked':0,'No price gap':0};
   const desk=ask.map(({g,dir,qty})=>{
     const row=goods[g],id=row.good,side=quotes.get(id)?.[dir];
     const list=(side?.quotes??[]).slice().sort((a,b)=>b.pay-a.pay);
@@ -107,8 +110,8 @@ export function trade(sim, n) {
           do {lv--;cut=mine*(1-rates[lv+3]/rates[level+3]);}while(lv>0 && pay+cut<0);
           const lost=cut/mine*list.reduce((sum,r)=>sum+(!r.block && r.flow>.01?r.flow*r.parts[duty]:0),0);
           add('Cut '+field+' tariff to level '+lv,
-            {kind:'setTariffLevel',args:{good:id,dir:field,level:lv},lost},
-            pay+cut<0?'Removing this tariff alone will not open the route.':'One week to undo before the cooldown applies.',profit+cut);
+            {kind:'setTariffLevel',args:{good:id,dir:field,level:lv},lost,beforeDuty:mine,afterDuty:mine-cut},
+            pay+cut<0?'Removing this tariff alone will not open the route.':'One week to undo. Locked until week 13 after the change.',profit+cut);
         } else if(other>mine && partner) {
           add('Seek agreement',{kind:'diplomacy',partner},'Partner approval required. Their duty would fall by 30%.',profit+.3*other);
         }
@@ -136,13 +139,18 @@ export function trade(sim, n) {
       if(flow>.01 && imp && partner && partner!==nation && !block)
         add('Embargo for 26 weeks',{kind:'override',args:{kind:'embargo',target:partner,good:id,weeks:26}},
           'Stops this good in both directions and worsens relations.');
-      const report={from:place(q.src),to:place(q.dst),block,flow,waiting:q.waiting,parts:p,buyer:q.buyer,
+      const report={dir,partner,region:q.region,from:place(q.src),to:place(q.dst),block,flow,waiting:q.waiting,parts:p,buyer:q.buyer,
         landed:q.landed,pay,status,actions};
+      if(gap>1e-6 && status in counts)counts[status]++;
       if(gap>1e-6 && ['Freight','Tariff','Blocked'].includes(status))
         obstacles.push({g,report,gain:gap*qty});
       return report;
     });
-    return {g,dir,qty,routes:routes.slice(0,6)};
+    // Same lead as Chrome's pickBest: prefer the busiest viable running route.
+    const running=routes.filter(r=>!r.block&&r.flow>.01).sort((a,b)=>b.flow-a.flow);
+    const best=running.find(r=>r.pay+r.parts.margin>=0)??running[0]??routes.find(r=>!r.block)??routes[0];
+    if(best)routes.unshift(...routes.splice(routes.indexOf(best),1));
+    return {g,dir,qty,short:local[g].short,at:side?.at,routes:routes.slice(0,6)};
   });
   const seen=new Set();
   const moves=recommended.sort((a,b)=>b.action.weekly-a.action.weekly).filter(({action:a})=>{
@@ -150,12 +158,22 @@ export function trade(sim, n) {
     if(seen.has(key))return false;
     seen.add(key);return true;
   }).slice(0,5);
-  // Match the desk's displayed order: goods by worth and their quotes by pay.
+  // Chrome fills blocked during the two make() passes, after its initial sort.
+  // Keep the visible desk order and the first ten, including ties.
   const stopped=obstacles.slice(0,10);
-  const blocked = new Map();
+  const live=[], perGood=goods.map(()=>new Map());
+  const endpoint=s=>s<0?regions[-1-s]?.id:t.states.rows[s]?.id;
   let count = 0, interrupted = 0;
   for (const r of w.trade.routes ?? []) {
     const from = own(r.src), to = own(r.dst);
+    if(r.flow>0 && !r.blocked){
+      const landed=r.landed??(r.dst>=0?w.markets.price[r.dst*goods.length+r.good]:0);
+      live.push({g:r.good,from:end(r.src),to:end(r.dst),src:endpoint(r.src),dst:endpoint(r.dst),
+        fromSea:r.src<0,toSea:r.dst<0,mine:from||to||r.nation===n,nation:t.nations.rows[r.nation]?.id,
+        shipped:r.avg??0,asked:r.flow,landed,value:(r.avg??0)*landed,margin:r.margin,
+        freight:r.freightUnit??0,tariff:r.tariff>0&&r.border>0?r.tariff*r.border:0,
+        modes:Array.from(r.modes??[],m=>MODE_IDS[m]??'?').join(' / ')||(r.sea?'sea':'')});
+    }
     if (!from && !to) continue;
     const row = goods[r.good];
     const shipped = r.blocked ? 0 : r.avg ?? 0;
@@ -166,8 +184,14 @@ export function trade(sim, n) {
       const other=from?r.dst:r.src, side=from?'exportValue':'importValue';
       const key=other<0?'sea'+other:'nation'+w.states.nation[other];
       const name=other<0?end(other):t.nations.rows[w.states.nation[other]]?.name ?? end(other);
-      if (!partners.has(key)) partners.set(key,{name,exportValue:0,importValue:0});
+      const id=other<0?endpoint(other):t.nations.rows[w.states.nation[other]]?.id;
+      const link={id,name,panel:other<0?'overseas':'diplomacy'};
+      if (!partners.has(key)) partners.set(key,{...link,exportValue:0,importValue:0});
+      const m=perGood[r.good];
+      if(!m.has(key))m.set(key,{...link,imports:0,exports:0,value:0});
+      m.get(key)[from?'exports':'imports']+=shipped;
       const value=shipped*w.markets.price[(from?r.src:r.dst)*goods.length+r.good];
+      m.get(key).value+=value;
       row[side]+=value;
       partners.get(key)[side]+=value;
     }
@@ -176,21 +200,35 @@ export function trade(sim, n) {
     if (r.blocked) {
       interrupted++;
       row.blocked++;
-      if (!blocked.has(r.good) || (r.flow ?? 0) > (blocked.get(r.good).flow ?? 0)) blocked.set(r.good,r);
     }
-    const routes = row.routes;
-    const ahead = routes.findIndex(q => shipped > (q.blocked ? 0 : q.avg ?? 0) ||
-      (shipped === (q.blocked ? 0 : q.avg ?? 0) && (r.flow ?? 0) > (q.flow ?? 0)));
-    if (ahead >= 0) routes.splice(ahead,0,r);
-    else if (routes.length < 3) routes.push(r);
-    if (routes.length > 3) routes.pop();
   }
-  goods.forEach((row,g) => {
-    const b = blocked.get(g);
-    if (b && !row.routes.includes(b)) row.routes.push(b);
-    row.routes = row.routes.map(r => ({from:end(r.src), to:end(r.dst), shipped:r.blocked ? 0 : r.avg ?? 0, asked:r.flow ?? 0,
-      blocked:r.blocked || null, sea:!!r.sea}));
+  goods.forEach((row,g)=>{
+    row.service=services.has(row.good);
+    row.category=t.goods.rows[g].category;
+    row.partners=[...perGood[g].values()].sort((a,b)=>b.value-a.value).slice(0,6);
   });
+  const catalogue=new Map();
+  for(const method of [...(t.methods?.rows??[]),...(t.methodsteps?.rows??[])]){
+    for(const out of method.delta?.outputs??method.outputs??[]){
+      if(!(out.qty>0)||!method.building)continue;
+      if(!catalogue.has(out.good))catalogue.set(out.good,new Set());
+      catalogue.get(out.good).add(method.building);
+    }
+  }
+  for(const row of goods)row.makers=[...(catalogue.get(row.good)??[])].slice(0,4)
+    .map(type=>({type,count:sites.get(type)??0}));
+  // Chrome requests one latest record for each of the 20 largest requested
+  // routes in the selected scope. Limit queries to the union of both scopes.
+  const requested=live.slice().sort((a,b)=>b.asked*b.landed-a.asked*a.landed);
+  const name=reasonNamer(t);
+  for(const route of new Set([...requested.slice(0,20),...requested.filter(r=>r.mine).slice(0,20)])){
+    const rec=journal.tradeRecords?.(sim,{kinds:['trade'],target:{type:'good',id:goods[route.g].good},
+      where:{from:route.src,to:route.dst},limit:1})?.[0];
+    if(rec)route.last=reasonText(rec,{name}).text;
+  }
+  const payments=journal.tradeRecords?.(sim,{kinds:['finance'],acts:['guarantee'],actor:{id:nation},from:w.week-1,limit:200});
+  const cost=o=>o.kind!=='guarantee'?null:payments?.reduce((sum,r)=>sum+(!o.good||r.target?.id===o.good?r.amount??0:0),0);
+  const agreements=detail('agreements');
 
   const par = w.nations.par?.[n] || 1;
   const overseas = w.continent?.overseas;
@@ -223,9 +261,9 @@ export function trade(sim, n) {
     if (row && ['import','export'].includes(cmd.args.dir)) row[cmd.args.dir].pending=cmd.args.level;
     pendingCount++;
   }
-  return {goods, desk, moves, savings, stopped, law, bands, partners:[...partners.values()], count, interrupted, markets, weeks:OVERRIDE_WEEKS,
+  return {goods, desk, counts, live, agreements, moves, savings, stopped, law, bands, partners:[...partners.values()], count, interrupted, markets, weeks:OVERRIDE_WEEKS,
     income:w.nations.tariffWeek?.[n] ?? 0, subsidy:w.nations.subsidyWeek?.[n] ?? 0,
-    orders:(w.trade.overrides ?? []).flatMap((o,i)=>o.nation === nation ? [{...o,index:i,left:o.until-w.week}] : []),
+    orders:(w.trade.overrides ?? []).flatMap((o,i)=>o.nation === nation ? [{...o,index:i,left:o.until-w.week,cost:cost(o)}] : []),
     // Cancellation uses the global array index. Other mutations can shift it.
     canCancel:pending.length === 0, pending:pendingCount,
     targets:t.nations.rows.filter((_,m)=>m!==n && !embargoBarred(w,n,m)).map(r=>r.id),
