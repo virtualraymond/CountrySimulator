@@ -88,10 +88,17 @@ namespace Ledger.Simulation
                 {
                     var recipes = new Recipes(t);
                     var states = Enumerable.Range(0,nation.Length);
+                    // A national construction market covers exactly its member
+                    // states. Unowned states clear individually, in state order.
+                    int Market(int state) => (uint)state>=(uint)nation.Length ? int.MinValue :
+                        nation[state]>=0 ? nation[state] : ~state;
+                    var sites=(w.State["sites"] as JArray)?.Cast<JObject>()
+                        .Select((site,i)=>(site,i)).Where(x=>Live(x.site))
+                        .ToLookup(x=>Market(Scalar.Integer(x.site["state"])));
                     foreach (int s in states.Where(s => nation[s] < 0))
-                        Construction(w,reasons,scratch,book,recipes,columns,new[]{s},k,-1);
+                        Construction(w,reasons,scratch,book,recipes,columns,new[]{s},k,-1,sites?[~s]);
                     foreach (var group in states.Where(s => nation[s] >= 0).GroupBy(s => nation[s]))
-                        Construction(w,reasons,scratch,book,recipes,columns,group.ToArray(),k,group.Key);
+                        Construction(w,reasons,scratch,book,recipes,columns,group.ToArray(),k,group.Key,sites?[group.Key]);
                     continue;
                 }
                 for (int s = 0; s < nation.Length; s++)

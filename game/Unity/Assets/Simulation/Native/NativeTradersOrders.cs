@@ -249,11 +249,34 @@ namespace Ledger.Simulation
             }
         }
 
+        sealed class Purchases
+        {
+            internal readonly TradeRows Routes;
+            internal readonly int[] Nation;
+            internal readonly double[] Par,Spent;
+            internal double[] Stocks;
+            internal int Width;
+            internal Purchases(NativeWorld w,JObject scratch)
+            {
+                Routes=TradeRows.Get(w);
+                Nation=w.Column<int>(w.State["states"]["nation"]);
+                Par=Values(w,w.State["nations"]["par"]);
+                var spent=scratch["tradeSpent"]??=w.AddColumn(new double[Scalar.Integer(w.State["dims"]["nNations"])]);
+                Spent=Values(w,spent);
+            }
+        }
+
         public static void NoteBuy(NativeWorld w, JArray reasons, JObject scratch, int id, int tag, double qty,
             double units, double cost, bool service, int state)
         {
-            using var routeScope = TradeRows.Open(w);
-            var routes = TradeRows.Get(w);
+            using var routeScope = w.LiveAccounts ? null : TradeRows.Open(w);
+            var data=w.LiveAccounts?scratch.Annotation<Purchases>():null;
+            if(data==null)
+            {
+                data=new Purchases(w,scratch);
+                if(w.LiveAccounts)scratch.AddAnnotation(data);
+            }
+            var routes=data.Routes;
             if (service)
             {
                 double fill = qty > 0 ? Math.Min(1, units / qty) : 1;
@@ -278,12 +301,15 @@ namespace Ledger.Simulation
                 state = r.Src;
                 r.Bought = r.Bought + units;
                 r.Waiting = r.Waiting + units;
-                Values(w, w.State["stocks"]["qty"])[state * Width(w) + r.Good] += units;
+                if(data.Stocks==null)
+                {
+                    data.Stocks=Values(w,w.State["stocks"]["qty"]);
+                    data.Width=Width(w);
+                }
+                data.Stocks[state*data.Width+r.Good]+=units;
             }
-            int from = w.Column<int>(w.State["states"]["nation"])[state];
-            var par = Values(w, w.State["nations"]["par"]);
-            var spent = scratch["tradeSpent"] ??= w.AddColumn(new double[Scalar.Integer(w.State["dims"]["nNations"])]);
-            Values(w, spent)[id] += cost * (from == id || par == null ? 1 : par[from] / par[id]);
+            int from=data.Nation[state];
+            data.Spent[id]+=cost*(from==id || data.Par==null ? 1 : data.Par[from]/data.Par[id]);
         }
     }
 }

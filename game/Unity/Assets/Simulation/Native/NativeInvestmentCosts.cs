@@ -124,13 +124,7 @@ namespace Ledger.Simulation
                 foreach(var item in qty) yield return (item.Key,item.Value/total);
                 yield break;
             }
-            var method=t.Find("methods","construction.timber_and_brick");
-            double units=Scalar.OptionalReal(method?["outputs"].FirstOrDefault(o=>Scalar.Text(o["good"])=="construction")?["qty"])??0;
-            if(units>0) foreach(var x in method["inputs"])
-            {
-                int g=t["goods"].IndexOf(Scalar.Text(x["good"]));
-                if(g>=0) yield return (g,Scalar.Real(x["qty"])/units);
-            }
+            foreach(var item in NativeServices.DefaultBill(t))yield return item;
         }
         public static double CpCost(NativeWorld w,int s) => CpCost(w,s,null);
         static double CpCost(NativeWorld w,int s,IEnumerable<(int g,double q)> points)

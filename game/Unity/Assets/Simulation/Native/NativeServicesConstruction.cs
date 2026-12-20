@@ -61,12 +61,12 @@ namespace Ledger.Simulation
             NativeWorld.Put(site,"cpWk",(Scalar.OptionalReal(site["cpWk"]) ?? 0)+got);
         }
 
-        static void PostSites(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, int[] states, double price)
+        static void PostSites(NativeWorld w, JArray reasons, JObject scratch, OrderBook book,
+            IEnumerable<(JObject site,int i)> sites,double price)
         {
-            if (!(price >= 0) || !(w.State["sites"] is JArray sites)) return;
+            if (!(price >= 0) || sites==null || !sites.Any()) return;
             var reserve = new Dictionary<int,double>();
-            var ordered = sites.Cast<JObject>().Select((site,i) => (site,i))
-                .Where(x => Live(x.site) && states.Contains(Scalar.Integer(x.site["state"])))
+            var ordered = sites
                 .OrderByDescending(x => Scalar.OptionalReal(x.site["front"]) ?? 0).ThenByDescending(x => Flag(x.site["priority"]));
             foreach (var (site,i) in ordered)
             {
@@ -146,6 +146,7 @@ namespace Ledger.Simulation
             internal int Week = -1, Count;
             internal ILookup<int,JObject> Sectors;
             internal Recipes Recipes;
+            internal int Construction;
             internal readonly Dictionary<int,(int g,double qty)[]> Rows = new Dictionary<int,(int,double)[]>();
         }
 
@@ -166,15 +167,20 @@ namespace Ledger.Simulation
                 cache.Sectors = buildings.Cast<JObject>().Where(b => Scalar.Text(b["type"]) == "construction")
                     .ToLookup(b => Scalar.Integer(b["state"]));
                 cache.Recipes ??= new Recipes(t);
+                cache.Construction=ServiceOf(w);
             }
             if (!cache.Rows.TryGetValue(s,out var row))
-                cache.Rows[s] = row = Bill(t,cache.Recipes,cache.Sectors[s],ServiceOf(w)).ToArray();
+                cache.Rows[s] = row = Bill(t,cache.Recipes,cache.Sectors[s],cache.Construction);
             return row;
         }
 
-        static IEnumerable<(int g,double qty)> Bill(GameTables t, Recipes recipes, IEnumerable<JObject> sectors, int k)
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,(int g,double qty)[]> DefaultBills=new();
+        internal static (int g,double qty)[] DefaultBill(GameTables tables) =>
+            DefaultBills.GetValue(tables,t=>BaseInputs(t).ToArray());
+
+        static (int g,double qty)[] Bill(GameTables t, Recipes recipes, IEnumerable<JObject> sectors, int k)
         {
-            var inputs = new Dictionary<int,double>();
+            Dictionary<int,double> inputs=null;
             double total = 0;
             foreach (var b in sectors)
             {
@@ -187,15 +193,21 @@ namespace Ledger.Simulation
                 foreach (var x in r.Inputs)
                 {
                     if (x.IsService || x.PerCapacity <= 0) continue;
+                    inputs??=new Dictionary<int,double>();
                     inputs.TryGetValue(x.Index,out double prior);
                     inputs[x.Index] = prior+weight*x.PerCapacity/o.PerCapacity;
                 }
             }
-            if (total > 0)
-            {
-                foreach (var pair in inputs) yield return (pair.Key,pair.Value/total);
-                yield break;
-            }
+            if(!(total>0))return DefaultBill(t);
+            if(inputs==null)return Array.Empty<(int,double)>();
+            var result=new (int,double)[inputs.Count];
+            int i=0;
+            foreach(var pair in inputs)result[i++]=(pair.Key,pair.Value/total);
+            return result;
+        }
+
+        static IEnumerable<(int g,double qty)> BaseInputs(GameTables t)
+        {
             var row = t.Find("methods","construction.timber_and_brick");
             double output = Scalar.OptionalReal(row?["outputs"]?.FirstOrDefault(x => Scalar.Text(x["good"]) == "construction")?["qty"]) ?? 0;
             if (output <= 0) yield break;
@@ -207,7 +219,7 @@ namespace Ledger.Simulation
         }
 
         static void Construction(NativeWorld w, JArray reasons, JObject scratch, OrderBook book, Recipes recipes, ServiceColumns columns,
-            int[] states, int k, int n)
+            int[] states, int k, int n,IEnumerable<(JObject site,int i)> sites)
         {
             var t = NativeData.Tables(w.Data);
             var sv = w.State["services"];
@@ -246,7 +258,7 @@ namespace Ledger.Simulation
                 w.Column<double>(sv["lastPrice"])[first] = w.Column<double>(sv["price"])[first];
                 w.Column<double>(sv["price"])[first] = price;
             }
-            PostSites(w,reasons,scratch,book,states,price);
+            PostSites(w,reasons,scratch,book,sites,price);
             if (n >= 0)
             {
                 for (int j = 0; j < states.Length; j++)
