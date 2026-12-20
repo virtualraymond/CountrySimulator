@@ -62,60 +62,78 @@ namespace Ledger.Simulation
             }
             return i;
         }
-        static JObject Inputs(NativeWorld w){
-            var rows=new JArray();
+        // Evaluate all sites against opening prices before applying any
+        // funding, foreclosure or completion. Preserve site and material order.
+        static System.Collections.Generic.List<Sites.Result> Evaluate(NativeWorld w)
+        {
             var sites=(JArray)w.State["sites"];
+            var results=new System.Collections.Generic.List<Sites.Result>(sites.Count);
+            if(sites.Count==0)return results;
             int hands=Id(w,"professions","hands"),count=Math.Max(1,(w.Data["professions"]?["rows"] as JArray)?.Count??0);
-            for(int i=0;i<sites.Count;i++){
+            int crew=hands<0||w.Data["methods"]==null?1:13;
+            int goods=Scalar.Integer(w.State["dims"]["nGoods"]);
+            var prices=new NativeWorld.NumericColumn(w,w.State["markets"]["price"]);
+            var wages=new NativeWorld.NumericColumn(w,w.State["labour"]["wage"]);
+            for(int i=0;i<sites.Count;i++)
+            {
                 var a=sites[i];
                 if(!Live(a))continue;
                 int s=Scalar.Integer(a["state"]);
-                var materials=new JArray();var deliveries=new JArray();
-                foreach(var m in ((JObject)a["mat"]).Properties()){
+                var mat=(JObject)a["mat"];
+                double Read(string key,double fallback=0)=>Scalar.OptionalReal(a[key])??fallback;
+                var input=new Sites.Input {
+                    Id=i,Age=Read("age"),Work=Read("workDone"),Total=Read("crewWeeks"),
+                    Wage=wages.At(s*count+Math.Max(0,hands)),Price=NativeServices.CpPrice(w,s),Speed=NativeServices.SiteSpeed(w,s),
+                    Private=!Yes(a["foreclosed"])&&(Scalar.OptionalInteger(a["ownerType"])??3)==3,
+                    Ask=Read("cpAsk"),Post=Read("cpPost"),Cp=Read("cpWk"),Sector=Read("cpSector"),Pay=Read("payWk"),
+                    Stall=Scalar.OptionalInteger(a["stall"])==1,Retool=Yes(a["retool"]),
+                    Rail=Scalar.Text(a["type"])=="railway"||Scalar.OptionalInteger(a["leg"])>=0,
+                    All=Read("sizeAll",Read("size")),Size=Read("size"),Weeks=Read("weeks"),Rate=Read("rate",20),
+                    Cash=Read("cash"),Credit=Read("credit"),Stuck=Read("stuck"),Fill=1,Materials=new Sites.Material[mat.Count]
+                };
+                int index=0;
+                foreach(var m in mat.Properties())
+                {
                     string id=m.Name;
-                    int j=s*Scalar.Integer(w.State["dims"]["nGoods"])+Id(w,"goods",id);
-                    materials.Add(new JArray(id,m.Value,a["got"][id],Scalar.OptionalReal(a["skip"]?[id])??0,Scalar.OptionalReal(a["fb"]?[id])??0,At(w,w.State["markets"]["price"],j)));
+                    input.Materials[index++]=new Sites.Material { Id=id,Required=Scalar.Real(m.Value),Got=Scalar.Real(a["got"][id]),
+                        Skip=Scalar.OptionalReal(a["skip"]?[id])??0,Fallback=Scalar.OptionalReal(a["fb"]?[id])??0,
+                        Price=prices.At(s*goods+Id(w,"goods",id)) };
                 }
-                foreach(var d in ((JObject)a["gotWeek"]).Properties())deliveries.Add(new JArray(d.Value,Scalar.OptionalReal(a["want"][d.Name])??0));
-                var row=new JObject{["i"]=i,["work"]=a["workDone"],["total"]=a["crewWeeks"],
-                    ["wage"]=At(w,w.State["labour"]["wage"],s*count+Math.Max(0,hands)),["price"]=NativeServices.CpPrice(w,s),["speed"]=NativeServices.SiteSpeed(w,s),
-                    ["private"]=!Yes(a["foreclosed"])&&(Scalar.OptionalInteger(a["ownerType"])??3)==3,["ask"]=a["cpAsk"],["post"]=a["cpPost"],["cp"]=a["cpWk"],
-                    ["sector"]=a["cpSector"],["pay"]=a["payWk"],["stall"]=Scalar.OptionalInteger(a["stall"])==1,["retool"]=Yes(a["retool"]),
-                    ["rail"]=Scalar.Text(a["type"])=="railway"||Scalar.OptionalInteger(a["leg"])>=0,["all"]=a["sizeAll"],["materials"]=materials,["deliveries"]=deliveries};
-                foreach(var key in new[]{"age","weeks","rate","cash","credit","stuck","size"})row[key]=a[key];
-                rows.Add(row);
+                foreach(var d in ((JObject)a["gotWeek"]).Properties())
+                    input.Delivery(Scalar.Real(d.Value),Scalar.OptionalReal(a["want"][d.Name])??0);
+                results.Add(Sites.Progress(input,crew));
             }
-            return new JObject{["rows"]=rows,["crew"]=hands<0||w.Data["methods"]==null?1:13};
+            return results;
         }
         public static void Run(NativeWorld w,JArray reasons,JObject scratch){
-            var result=Sites.Run(Inputs(w),NativeData.Tables(w.Data));
+            var result=Evaluate(w);
             var receipts=new JArray();
             if(w.State["invest"] is JObject inv)inv["constructionReceipts"]=receipts;
-            foreach(var r in result["rows"]){
-                int i=Scalar.Integer(r["i"]);
+            foreach(var r in result){
+                int i=r.Id;
                 var a=(JObject)w.State["sites"][i];
                 int n=Scalar.Integer(a["owner"]);
                 JObject Reason(string act,double value)=>new JObject{["kind"]="invest",["actor"]=new JObject{["type"]="owners",["id"]=n},
                     ["act"]=act,["target"]=new JObject{["type"]="site",["id"]=i},["amount"]=value};
-                a["age"]=r["age"];
-                if(Scalar.OptionalReal(r["topup"])>0&&At(w,w.State["nations"]["ownersCash"],n)*HostRate(w,n,Scalar.Integer(a["nation"]))>Scalar.Real(r["cover"]))
-                    OwnersToSite(w,reasons,scratch,n,i,Scalar.Real(r["topup"]));
+                a["age"]=r.Age;
+                if(r.Topup>0&&At(w,w.State["nations"]["ownersCash"],n)*HostRate(w,n,Scalar.Integer(a["nation"]))>r.Cover)
+                    OwnersToSite(w,reasons,scratch,n,i,r.Topup);
                 a["cpWk"]=0;
-                if(r["sector"]!=null){NativeWorld.Put(a,"workDone",Scalar.Real(r["work"]));NativeWorld.Put(a,"cpSector",Scalar.Real(r["sector"]));}
-                NativeWorld.Put(a,"cpLast",Scalar.Real(r["bought"]));a["ownLast"]=0;NativeWorld.Put(a,"payLast",Scalar.Real(r["pay"]));a["payWk"]=0;a["payLastG"]=a["payWkG"];a["payWkG"]=null;
-                if(Yes(r["receipt"])){
+                if(r.Bought>0){NativeWorld.Put(a,"workDone",r.Work);NativeWorld.Put(a,"cpSector",r.Sector);}
+                NativeWorld.Put(a,"cpLast",r.Bought);a["ownLast"]=0;NativeWorld.Put(a,"payLast",r.Pay);a["payWk"]=0;a["payLastG"]=a["payWkG"];a["payWkG"]=null;
+                if(r.Receipt){
                     var receipt=new JObject();
                     foreach(var k in new[]{"state","ownerType","purpose","payLast","payLastG"})if(a[k]!=null)receipt[k]=a[k];
                     receipts.Add(receipt);
                 }
                 foreach(var prop in ((JObject)a["gotWeek"]).Properties())prop.Value=0;
-                if(r["fill"]!=null)NativeWorld.Put(a,"matFill",Scalar.Real(r["fill"]));
-                if(r["skip"] is JObject skip){a["skip"]??=new JObject();foreach(var p in skip.Properties())a["skip"][p.Name]=p.Value;}
-                if(r["stall"]!=null){a["stall"]=r["stall"];Emit(w,reasons,Reason(Yes(a["stall"])?"stall":"resume",Scalar.Real(r["fraction"])));}
-                NativeWorld.Put(a,"cpPostLast",Scalar.Real(r["post"]));a["cpAsk"]=0;a["cpPost"]=0;a["stuck"]=r["stuck"];
-                if(r["foreclose"] is JObject fc)NativeFirms.Foreclose(w,reasons,scratch,i,new JArray(fc));
+                if(r.Fill.HasValue)NativeWorld.Put(a,"matFill",r.Fill.Value);
+                foreach(var m in r.Materials)if(m.Waived.HasValue)(a["skip"]??=new JObject())[m.Id]=m.Waived.Value;
+                if(r.Stall.HasValue){a["stall"]=r.Stall.Value;Emit(w,reasons,Reason(Yes(a["stall"])?"stall":"resume",r.Fraction));}
+                NativeWorld.Put(a,"cpPostLast",r.Post);a["cpAsk"]=0;a["cpPost"]=0;a["stuck"]=r.Stuck;
+                if(r.Foreclose!=null)NativeFirms.Foreclose(w,reasons,scratch,i,new JArray(r.Failure()));
                 if(Yes(a["foreclosed"])){
-                    double need=Scalar.Real(r["bill"])-Scalar.Real(a["cash"])-Scalar.Real(a["credit"]);
+                    double need=r.Bill-Scalar.Real(a["cash"])-Scalar.Real(a["credit"]);
                     if(need>0)NativeWorld.Put(a,"credit",Scalar.Real(a["credit"])+need);
                 }
                 void Finish(double amount,bool last){
@@ -123,11 +141,11 @@ namespace Ledger.Simulation
                     var reason=Reason("finish",amount);reason["building"]=b;Emit(w,reasons,reason);
                     if(last&&Yes(a["foreclosed"]))NativeFirms.SellHeld(w,reasons,scratch,b);
                 }
-                if(!Yes(a["foreclosed"])&&Scalar.OptionalReal(r["levels"])>0)Finish(Scalar.Real(r["levels"]),false);
-                if(Yes(r["finish"])){
+                if(!Yes(a["foreclosed"])&&r.Levels>0)Finish(r.Levels,false);
+                if(r.Finish){
                     if(a["retool"] is JObject)FinishRetool(w,reasons,scratch,i);
                     else Finish(Scalar.Real(a["size"]),true);
-                }else foreach(var p in ((JObject)r["want"]).Properties())a["want"][p.Name]=p.Value;
+                }else foreach(var m in r.Materials)NativeWorld.Put(a["want"],m.Id,m.Want);
             }
             Drain(w,reasons,scratch,false);
         }
