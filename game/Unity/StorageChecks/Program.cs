@@ -25,6 +25,7 @@ try
 {
     var files = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../data/tutorial"));
     Check(!slots.List().Any(), "Empty list");
+    BackgroundChecks.Run(dir, files);
     Check(SaveSlots.AutosaveDue(13) && SaveSlots.AutosaveDue(52) && !SaveSlots.AutosaveDue(0) && !SaveSlots.AutosaveDue(14), "Cadence");
     for (int i = 1; i <= 9; i++)
     {
