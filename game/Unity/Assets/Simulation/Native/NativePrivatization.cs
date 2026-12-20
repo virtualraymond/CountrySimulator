@@ -52,12 +52,12 @@ namespace Ledger.Simulation
                 var owners = Share(shares, 3, n);
                 if (owners == null) shares.Add(owners = NativeFirms.NewShare(3, n, 0));
                 double fraction = k / levels, cash = (double)treasury["cash"] * fraction;
-                treasury["lv"] = levels - k;
-                treasury["cash"] = (double)treasury["cash"] - cash;
-                treasury["book"] = (double)treasury["book"] - (double)treasury["book"] * fraction;
-                owners["lv"] = (double)owners["lv"] + k;
-                owners["cash"] = (double)owners["cash"] + cash;
-                owners["book"] = (double)owners["book"] + k * price;
+                NativeWorld.Put(treasury, "lv", levels - k);
+                NativeWorld.Put(treasury, "cash", (double)treasury["cash"] - cash);
+                NativeWorld.Put(treasury, "book", (double)treasury["book"] - (double)treasury["book"] * fraction);
+                NativeWorld.Put(owners, "lv", (double)owners["lv"] + k);
+                NativeWorld.Put(owners, "cash", (double)owners["cash"] + cash);
+                NativeWorld.Put(owners, "book", (double)owners["book"] + k * price);
                 if (levels == k) treasury.Remove();
                 NativeFirms.SyncOwner(b, (int)state["week"]);
                 reasons.Add(JObject.FromObject(new { week = (int)state["week"], kind = "invest", actor = new { type = "nation", id = (string)t["nations"][n]["id"] },
