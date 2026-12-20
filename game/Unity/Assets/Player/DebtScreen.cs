@@ -280,6 +280,7 @@ namespace Ledger.Player
                 Entry("Credit cycle",(string)c["phase"],"phase:"+nation);
                 Entry("Confidence",$"{(double)c["conf"]:N1} / 100","conf:"+nation);
                 var cycle=d["cycle"].Values<double>().Select(x=>x/100).ToArray();
+                if(cycle.Length<2)Copy(content,"Too few weeks held for the chart yet.",13);
                 ReportTrend(content,cycle,0,1,"Confidence · 0 to 100",true);
                 Copy(content,$"{cycle.Length} weekly readings   ·   {c["crises"]} continent crises   ·   Depression line 40, floor 20",12);
                 Entry("Lending growth, 12 months",ReportRate(c["growth"]),"phase:"+nation);
@@ -386,8 +387,8 @@ namespace Ledger.Player
             {
                 StartTab();
                 ReportStrip(content,"Our currency","coin");
-                Entry("Price level",$"{(double)c["price"]:N2} ×   ·   1836 = 1.00","plevel:"+nation);
-                var prices=d["prices"].Values<double>().ToArray();
+                Entry("Price level",(double?)c["price"] is double price?$"{price:N2} ×   ·   1836 = 1.00":"Not yet available","plevel:"+nation);
+                var prices=d["prices"].Where(x=>x.Type!=JTokenType.Null).Values<double>().ToArray();
                 if(prices.Length>3){
                     double max=Math.Max(1,prices.Max());
                     ReportTrend(content,prices.Select(p=>p/max).ToArray(),0,1,$"Price level · {prices.First():N2} to {prices.Last():N2}",true);
