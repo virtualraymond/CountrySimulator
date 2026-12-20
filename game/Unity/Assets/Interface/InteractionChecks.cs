@@ -46,6 +46,78 @@ namespace Ledger.Player
 
         // Run from -ledgerLayoutCheck on a fresh Aurelith opening. Only navigation
         // and view controls are exercised. No orders, time controls or save actions.
+        async Task CheckDirectoryButtons()
+        {
+            if(Environment.GetEnvironmentVariable("LEDGER_UI_STATIC")!="1"||speed!=0||session.Clock.Next.Index!=0)
+                throw new InvalidOperationException("Expected a disposable paused campaign");
+            // Never read or change the player's saved pins in this exercise.
+            testPins=new Newtonsoft.Json.Linq.JArray();
+            try{
+                Render("buildings",await Task.Run(()=>session.Inspect("buildings")));
+                var directory=activeVisit.content as ScrollView;
+                string type="farm";
+                Button ActionFor(string name)=>page.Q("directory-row-"+type)?.Q<Button>("directory-"+name)
+                    ??throw new InvalidOperationException("Missing "+type+" "+name);
+                async Task Click(Button button){
+                    var report=activeVisit.content as ScrollView;
+                    report.ScrollTo(button);
+                    for(int i=0;i<5;i++)await Task.Yield();
+                    ClickControl(button,page.panel.Pick(button.worldBound.center));
+                    float end=Time.realtimeSinceStartup+45;
+                    do{
+                        for(int i=0;i<5;i++)await Task.Yield();
+                        if(Time.realtimeSinceStartup>end)throw new TimeoutException("Refresh "+button.name);
+                    }while(busy||activeVisit.orders!=session.OrderVersion);
+                    Debug.Log("Directory click "+button.name+" "+button.tooltip);
+                }
+                for(int i=0;i<6;i++)await Task.Yield();
+                var sort=directory.Query<Button>().ToList().First(b=>b.tooltip=="Sort by Building Type");
+                await Click(sort);
+                string first=directory.Query<VisualElement>().ToList().First(x=>x.name?.StartsWith("directory-row-")==true).name;
+                await Click(sort);
+                if(first==directory.Query<VisualElement>().ToList().First(x=>x.name?.StartsWith("directory-row-")==true).name)
+                    throw new InvalidOperationException("Category order did not reverse");
+                await Click(ActionFor("pin"));
+                if(testPins.Count!=1||!ActionFor("pin").ClassListContains("current-seal"))throw new InvalidOperationException("Pin missing");
+                await Click(ActionFor("pin"));
+                if(testPins.Count!=0)throw new InvalidOperationException("Pin not removed");
+                await Click(ActionFor("location"));
+                await WaitForForecast();
+                if(openPanel!="planner")throw new InvalidOperationException("Missing construction forecast");
+                Previous();
+                for(int i=0;i<6;i++)await Task.Yield();
+                var saleButtons=page.Query<Button>("directory-sale").ToList();
+                foreach(bool locked in new[]{true,false}){
+                    var sale=saleButtons.FirstOrDefault(b=>(b.resolvedStyle.opacity<.8f)==locked);
+                    if(sale==null)continue;
+                    var row=sale.parent;
+                    while(row!=null&&row.name?.StartsWith("directory-row-")!=true)row=row.parent;
+                    type=row.name.Substring("directory-row-".Length);
+                    int prior=session.OrderVersion;
+                    await Click(sale);
+                    if(locked){
+                        if(session.OrderVersion!=prior||page.Q("notice-"+type)==null)throw new InvalidOperationException("No sale explanation");
+                    }else if(session.OrderVersion==prior||page.Q("pending-"+type)==null)throw new InvalidOperationException("Sale not acknowledged");
+                    saleButtons=page.Query<Button>("directory-sale").ToList();
+                }
+                type="farm";
+                bool active=ActionFor("subsidy").ClassListContains("current-seal");
+                for(int i=0;i<2;i++){
+                    int prior=session.OrderVersion;
+                    await Click(ActionFor("subsidy"));
+                    if(session.OrderVersion!=prior+1||ActionFor("subsidy").ClassListContains("current-seal")==active||
+                        page.Q("pending-"+type)==null)throw new InvalidOperationException("Subsidy toggle lost after refresh");
+                    active=!active;
+                }
+                int start=session.OrderVersion;
+                await Click(ActionFor("add"));
+                if(session.OrderVersion!=start+1||session.Clock.Next.Index!=0||
+                    page.Q<Label>("pending-"+type)?.text.Contains("+1 level")!=true)
+                    throw new InvalidOperationException("Missing one-level acknowledgement");
+                Debug.Log("Directory actions passed while paused");
+            }finally{testPins=null;}
+        }
+
         static void ClickControl(Button target,VisualElement hit)
         {
             if(hit==null||hit!=target&&!target.Contains(hit))
