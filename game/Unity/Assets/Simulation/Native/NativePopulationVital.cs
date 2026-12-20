@@ -31,9 +31,9 @@ namespace Ledger.Simulation
             foreach (JObject bd in world["buildings"])
             {
                 if (IsOn(bd["closed"]) || IsOn(bd["plot"]) || bd["emp"] is not JArray emp) continue;
-                var selected=methods.Steps((string)bd["method"]);
+                var selected=methods.Parts((string)bd["method"]);
                 if (selected==null) continue;
-                double extra=selected.Sum(row=>(double?)row["mortality"]??0);
+                double extra=selected.Properties().Skip(2).Sum(field=>(double?)t.Find("methodsteps",(string)field.Value)?["mortality"]??0);
                 var staff=recipes.ForBuilding(bd).Staff;
                 for (int i=0;i<staff.Length && i<emp.Count;i++)
                 {

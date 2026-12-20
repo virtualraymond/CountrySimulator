@@ -27,18 +27,16 @@ namespace Ledger.Simulation
             }
         }
 
-        internal JObject[] Steps(string id) => Steps(id,out _);
-
-        JObject[] Steps(string id,out JObject method)
+        JObject Select(string id, out JObject[] selected)
         {
-            method = null;
+            selected = null;
             if (id == null) return null;
             var alias = tables.Find("methodsteps", id);
             string[] parts = (string)alias?["group"] == "alias" ? alias["parts"].ToObject<string[]>() : id.Split('+');
-            method = tables.Find("methods", parts[0]);
+            var method = tables.Find("methods", parts[0]);
             if (method == null) return null;
             string type = (string)method["building"];
-            var selected = groups.TryGetValue(type, out var options)
+            selected = groups.TryGetValue(type, out var options)
                 ? options.Select(group => group[0]).ToArray() : Array.Empty<JObject>();
             foreach (string part in parts.Skip(1))
             {
@@ -49,13 +47,22 @@ namespace Ledger.Simulation
                 if (slot < 0) return null;
                 selected[slot] = step;
             }
-            return selected;
+            return method;
+        }
+
+        public JObject Parts(string id)
+        {
+            var method = Select(id, out var selected);
+            if (method == null) return null;
+            var result = new JObject { ["type"] = method["building"], ["technique"] = method["id"] };
+            foreach (var step in selected) result[(string)step["group"]] = step["id"];
+            return result;
         }
 
         public JObject Compose(string id)
         {
-            var selected = Steps(id,out var method);
-            if (selected == null) return null;
+            var method = Select(id, out var selected);
+            if (method == null) return null;
             var row = (JObject)method.DeepClone();
             double mult = 1;
             foreach (var step in selected)
