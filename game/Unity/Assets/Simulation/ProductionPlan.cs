@@ -4,6 +4,57 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    // Employment counts change throughout the week. Only the campaign uses
+    // packed rows. Standalone calculations can still pass ordinary arrays.
+    internal sealed class Employment
+    {
+        readonly double[] counts;
+        Employment(double[] data) { counts=data; }
+        internal static double[] Data(JToken marker)=>marker?.Annotation<Employment>()?.counts;
+        internal static void Enable(JToken building)
+        {
+            if(!(building["emp"] is JArray a) || Data(a)!=null)return;
+            var numbers=new double[a.Count];
+            for(int i=0;i<numbers.Length;i++)
+            {
+                if(a[i].Type!=JTokenType.Integer && a[i].Type!=JTokenType.Float)return;
+                numbers[i]=Scalar.Real(a[i]);
+            }
+            a.Clear();
+            a.AddAnnotation(new Employment(numbers));
+        }
+        internal static void Fork(JToken source,JToken target)
+        {
+            var data=Data(source["emp"]);
+            if(data==null){Enable(target);return;}
+            var marker=target["emp"];
+            marker.RemoveAnnotations<Employment>();
+            marker.AddAnnotation(new Employment((double[])data.Clone()));
+        }
+        internal static JArray View(JToken marker)=>Data(marker) is double[] data ? new JArray(data) : marker as JArray;
+        internal static int Count(JToken marker)=>Data(marker)?.Length ?? (marker as JArray)?.Count ?? 0;
+        internal static double At(JToken marker,int i)=>Data(marker) is double[] data ? data[i] : Scalar.Real(marker[i]);
+        internal static double OrZero(JToken marker,int i)=>i<Count(marker)?At(marker,i):0;
+        internal static void Put(JToken marker,int i,double value)
+        {
+            if(Data(marker) is double[] data)data[i]=value;
+            else NativeWorld.Put(marker,i,value);
+        }
+        internal static double Sum(JToken marker)
+        {
+            double total=0;
+            if(Data(marker) is double[] data){foreach(double x in data)total+=x;}
+            else if(marker!=null)foreach(var x in marker)total+=Scalar.Real(x);
+            return total;
+        }
+        internal static bool AnyPositive(JToken marker)
+        {
+            if(Data(marker) is double[] data){foreach(double x in data)if(x>0)return true;}
+            else foreach(var x in marker)if(Scalar.Real(x)>0)return true;
+            return false;
+        }
+    }
+
     // The simulation owns these counters. Keep the original field positions
     // for save projection and leave missing or nonnumeric legacy fields alone.
     internal sealed class BuildingMetrics
@@ -46,7 +97,10 @@ namespace Ledger.Simulation
         {
             if(rows is JArray buildings)
                 foreach(JObject b in buildings)
+                {
+                    Employment.Enable(b);
                     if(b.Annotation<BuildingMetrics>()==null)b.AddAnnotation(new BuildingMetrics(b));
+                }
         }
         internal static void Fork(JToken source,JToken target)
         {
@@ -131,6 +185,7 @@ namespace Ledger.Simulation
             for(int i=0;i<before.Count;i++)
             {
                 BuildingMetrics.Fork(before[i],after[i]);
+                Employment.Fork(before[i],after[i]);
                 var row=before[i]["acct"]?.Annotation<WeeklyAccount>();
                 if(row==null)continue;
                 var marker=after[i]["acct"];

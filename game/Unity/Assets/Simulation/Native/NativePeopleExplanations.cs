@@ -424,9 +424,9 @@ namespace Ledger.Simulation
                         if(Scalar.Integer(bd["state"])!=s || !NativeLabour.IsActive(bd) || !(bd["emp"] is JArray emp) ||
                             Scalar.OptionalInteger(bd["ownerType"])==4 || Scalar.OptionalFlag(NativeData.Tables(t).Find("buildings",type)?["public"])==true) continue;
                         var jobs=NativeLabour.Lines(world,bd);
-                        for(int k=0;k<jobs.Count && k<emp.Count;k++)
+                        for(int k=0;k<jobs.Count && k<Employment.Count(emp);k++)
                         {
-                            double x=Scalar.Real(emp[k]);
+                            double x=Employment.At(emp,k);
                             if(x<=0 || Scalar.Integer(jobs[k]["p"])!=p)continue;
                             num.TryGetValue(type,out double value);
                             num[type]=value+x*Scalar.Real(bd["wage"])*Scalar.Real(jobs[k]["lad"]);

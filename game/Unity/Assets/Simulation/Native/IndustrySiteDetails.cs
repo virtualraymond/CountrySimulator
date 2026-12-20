@@ -20,7 +20,7 @@ namespace Ledger.Simulation
             double peas=Math.Max(0,NativeLabour.Workers(w,s,co)-At(state["labour"]["crewPeas"],s));
             for (int q=0;q<P;q++) peas+=At(state["households"]["onPlot"],s*P+q);
             double staff=Staff(b), pay=0;
-            var emp=List(b["emp"]);
+            var emp=List(Employment.View(b["emp"]));
             for (int i=0;i<recipe.Staff.Length;i++)
             {
                 int q=recipe.Staff[i].Profession;
@@ -39,7 +39,7 @@ namespace Ledger.Simulation
             output["staffShort"]=vacancies;
             if (On(b["plot"])) return;
             var lines=NativeLabour.Lines(w,b);
-            var emp=List(b["emp"]);
+            var emp=List(Employment.View(b["emp"]));
             bool active=!On(b["mothballed"]) && !On(b["closed"]);
             double utilization=Math.Max(.35,D(b["run"]));
             var h=state["households"];

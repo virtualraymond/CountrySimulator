@@ -161,7 +161,7 @@ namespace Ledger.Simulation
                     for(int l=0;l<lines.Length;l++)
                     {
                         int p=lines[l].Profession; if(p<0) continue;
-                        double per=lines[l].PerCap, actual=Line(staff,l);
+                        double per=lines[l].PerCap, actual=Employment.OrZero(staff,l);
                         if(t>=0) { full[cell]+=per*open; employed[cell]+=actual; }
                         if(!(share>0)) continue;
                         double v=staffing!=null ?

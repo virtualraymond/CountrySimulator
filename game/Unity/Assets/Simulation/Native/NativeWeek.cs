@@ -39,7 +39,9 @@ namespace Ledger.Simulation
             if(LiveAccounts && State["buildings"] is JArray buildings)
                 for(int i=0;i<buildings.Count;i++)
                 {
-                    BuildingMetrics.Restore(buildings[i],(JObject)copy["state"]["buildings"][i]);
+                    var building=(JObject)copy["state"]["buildings"][i];
+                    BuildingMetrics.Restore(buildings[i],building);
+                    if(Employment.Data(buildings[i]["emp"])!=null)building["emp"]=Employment.View(buildings[i]["emp"]);
                     var marker=buildings[i]["acct"];
                     if(marker?.Annotation<WeeklyAccount>()!=null)
                         copy["state"]["buildings"][i]["acct"]=WeeklyAccount.View(marker);

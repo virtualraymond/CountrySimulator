@@ -125,11 +125,11 @@ namespace Ledger.Simulation
             if (D(g,"foundingLevels")!=0) k["foundingLevels"]=D(k,"foundingLevels")+D(g,"foundingLevels");
             StampLoans(w,sk); StampLoans(w,sg);
             var ek=k["emp"] as JArray; var eg=g["emp"] as JArray;
-            double a=ek?.Values<double>().Sum()??0, c=eg?.Values<double>().Sum()??0;
+            double a=Employment.Sum(ek), c=Employment.Sum(eg);
             if (a+c>0 && D(k,"wage")>0 && D(g,"wage")>0) NativeWorld.Put(k,"wage",(D(k,"wage")*a+D(g,"wage")*c)/(a+c));
             else if (D(k,"wage")<=0 && g["wage"]!=null) k["wage"]=g["wage"];
-            if (ek!=null && eg!=null && ek.Count==eg.Count)
-                for (int j=0;j<ek.Count;j++) ek[j]=Scalar.Real(ek[j])+Scalar.Real(eg[j]);
+            if (ek!=null && eg!=null && Employment.Count(ek)==Employment.Count(eg))
+                for (int j=0;j<Employment.Count(ek);j++) Employment.Put(ek,j,Employment.At(ek,j)+Employment.At(eg,j));
             k["capacity"]=D(k,"capacity")+D(g,"capacity");
             k["built"]=D(k,"built",D(k,"capacity"))+D(g,"built");
             k["levels"]=Levels(k)+Levels(g);
@@ -161,7 +161,7 @@ namespace Ledger.Simulation
             foreach (var key in new[]{"capacity","levels","cash","run","book"}) g[key]=0;
             g["shares"]=new JArray(); g["loanIds"]=new JArray();
             foreach (var key in new[]{"held","inStock","outAvg"}) g[key]=new JObject();
-            if (eg!=null) g["emp"]=new JArray(Enumerable.Repeat(0,eg.Count));
+            if (eg!=null) g["emp"]=new JArray(Enumerable.Repeat(0,Employment.Count(eg)));
             g.Remove("moth");
         }
 

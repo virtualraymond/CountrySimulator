@@ -151,10 +151,10 @@ namespace Ledger.Simulation
                         Scalar.Real(b["capacity"])>0 && b["emp"] is JArray employees)
                     {
                         var lines=NativeLabour.Staff(w,b);
-                        for(int j=0;j<Math.Min(lines.Length,employees.Count);j++)
+                        for(int j=0;j<Math.Min(lines.Length,Employment.Count(employees));j++)
                         {
                             int p=lines[j].Profession;
-                            if(Scalar.Real(employees[j])>0 && Eligible(p)) staff.Add((p,lines[j].Ladder,Scalar.Real(employees[j])));
+                            if(Employment.At(employees,j)>0 && Eligible(p)) staff.Add((p,lines[j].Ladder,Employment.At(employees,j)));
                         }
                     }
                     if(!owner && staff.Count==0) continue;

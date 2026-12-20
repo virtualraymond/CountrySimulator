@@ -46,7 +46,7 @@ namespace Ledger.Simulation
 
         internal (double staff, double need) Staff(JObject b)
         {
-            if (!(b["emp"] is JArray emp)) return (0,0);
+            if (!(Employment.View(b["emp"]) is JArray emp)) return (0,0);
             var lines = NativeLabour.Lines(world,b);
             bool active = NativeLabour.IsActive(b);
             double cap = Math.Max(0,(double)b["capacity"]), run = (double?)b["run"] ?? 0;

@@ -57,7 +57,7 @@ namespace Ledger.Simulation
                 void Transfer(int recipient, double value) => NativeMoney.PayToGroup(w, NativeMoney.Building, i, s, recipient, value);
                 for (int k = 0; k < lines.Length; k++)
                 {
-                    double amount = Scalar.Real(b["emp"][k]) * Scalar.Real(b["wage"]) * lines[k].Ladder;
+                    double amount = Ledger.Simulation.Employment.At(b["emp"],k) * Scalar.Real(b["wage"]) * lines[k].Ladder;
                     if (!(amount > 0)) continue;
                     int g = s * n + lines[k].Profession;
                     bool allocated = false;
@@ -159,7 +159,7 @@ namespace Ledger.Simulation
                 for (int k = 0; k < lines.Length; k++)
                 {
                     int p = lines[k].Profession;
-                    double staff = Scalar.Real(employment[k]);
+                    double staff = Ledger.Simulation.Employment.At(employment,k);
                     if (!(staff > 0) || !paid[p]) continue;
                     int g = start+p;
                     num[g] += staff * baseWage * lines[k].Ladder;
@@ -223,7 +223,7 @@ namespace Ledger.Simulation
                     }
                 }
                 if (!monthEnd || !(b["emp"] is JArray staff)) continue;
-                double employed = staff.Sum(x => Scalar.Real(x));
+                double employed = Ledger.Simulation.Employment.Sum(staff);
                 foreach (string act in new[] { "excess", "quit" })
                     if (Scalar.OptionalReal(b[act + "Month"]) > 1e-9)
                         reasons.Add(Note(w, "fire", "building", b["id"], act, Scalar.Real(b[act + "Month"]), Factor("employed", employed)));

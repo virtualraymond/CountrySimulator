@@ -31,7 +31,7 @@ namespace Ledger.Simulation
             internal int Index;
             internal JObject Building;
             internal JArray PreviewEmployment;
-            internal double[] Full, Need, Request, Cut;
+            internal double[] Full, Need, Request, Cut, Employed;
             internal int? MeanIndex;
             internal double? Ladder;
             internal double StateWage,Margin,Reserve,Rho,Floor,Revenue,Cost,Sold;
@@ -82,6 +82,7 @@ namespace Ledger.Simulation
                     else fields[key]=value;
                 }
                 var emp = (JArray)row.Building["emp"];
+                double Workers(int i)=>row.Employed!=null?row.Employed[i]:(double)emp[i];
                 var need = row.Need;
                 var full = row.Full;
                 var req = new double[full.Length];
@@ -103,7 +104,7 @@ namespace Ledger.Simulation
                     if (pay > 0 && ladder > 0) Number("wage",pay / ladder);
                     fields["floorWk"] = null;
                     for (int i = 0; i < full.Length; i++)
-                        req[i] = Math.Max(0, Math.Min((double)need[i] - (double)emp[i], .1 * (double)full[i]));
+                        req[i] = Math.Max(0, Math.Min((double)need[i] - Workers(i), .1 * (double)full[i]));
                     if (apply) row.Request=req;
                     else { patch["req"]=new JArray(req); patches.Add(patch); }
                     continue;
@@ -112,7 +113,7 @@ namespace Ledger.Simulation
                 double total = 0, capacity = 0, required = 0;
                 for (int i = 0; i < full.Length; i++)
                 {
-                    total += (double)emp[i];
+                    total += Workers(i);
                     capacity += (double)full[i];
                     required += (double)need[i];
                 }
@@ -162,7 +163,7 @@ namespace Ledger.Simulation
                 double released = 0;
                 for (int i = 0; i < full.Length; i++)
                 {
-                    double current = (double)emp[i], max = (double)full[i];
+                    double current = Workers(i), max = (double)full[i];
                     double target = hold ? current : numeric ? (double)pin * max : Math.Min(StaffTarget(margin,max),sold*max);
                     double delta = unpaid ? -FireCap*current : StaffStep(current,Math.Max(target,newShare*max),max);
                     if (delta < 0) { cuts[i] = -delta; released += -delta; }

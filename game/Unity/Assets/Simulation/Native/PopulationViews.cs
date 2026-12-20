@@ -57,7 +57,7 @@ namespace Ledger.Simulation
             }
             foreach(var b in world.State["buildings"])
             {
-                if((bool?)b["plot"]==true || (bool?)b["closed"]==true || !(b["emp"] is JArray emp)) continue;
+                if((bool?)b["plot"]==true || (bool?)b["closed"]==true || !(Employment.View(b["emp"]) is JArray emp)) continue;
                 var group=(string)tables.Find("buildings",(string)b["type"])?["group"] ?? "";
                 if(!System.Text.RegularExpressions.Regex.IsMatch(group,@"^Land\b")) continue;
                 int n=owners[(int)b["state"]];

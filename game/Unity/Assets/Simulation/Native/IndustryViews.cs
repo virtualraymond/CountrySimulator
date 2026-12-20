@@ -25,7 +25,8 @@ namespace Ledger.Simulation
                 var b=buildings[i]; var a=b["acct"] as JObject;
                 output[(int)b["state"]]+=WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs);
                 sites[i*3]=(float)WeeklyAccount.Read(a,WeeklyAccount.Field.Profit); sites[i*3+1]=(float)WeeklyAccount.Read(a,WeeklyAccount.Field.Made);
-                foreach (double e in b["emp"] as JArray??new JArray()) sites[i*3+2]=(float)(sites[i*3+2]+e);
+                var staff=b["emp"];
+                for(int j=0,slots=Employment.Count(staff);j<slots;j++)sites[i*3+2]=(float)(sites[i*3+2]+Employment.At(staff,j));
             }
             history.Enqueue((week,output,sites));
             if (history.Count>52) history.Dequeue();

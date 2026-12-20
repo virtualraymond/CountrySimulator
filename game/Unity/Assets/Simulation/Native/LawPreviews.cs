@@ -66,7 +66,7 @@ namespace Ledger.Simulation
                 {
                     int s=(int)b["state"];
                     if(At(state["states"]["nation"],s)!=n||Flag(b["plot"])||Flag(b["mothballed"])||
-                        Flag(b["closed"])||!((double?)b["capacity"]>0)||b["emp"] is not JArray staff)continue;
+                        Flag(b["closed"])||!((double?)b["capacity"]>0)||Employment.View(b["emp"]) is not JArray staff)continue;
                     double rate=k*At(l["wage"],s*prof+laborer);
                     if(!(rate>0))continue;
                     var lines=NativeLabour.Lines(w,b);

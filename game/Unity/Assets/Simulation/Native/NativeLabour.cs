@@ -165,16 +165,16 @@ namespace Ledger.Simulation
                 if(bd["acct"]?.Annotation<WeeklyAccount>()==null)
                     foreach(string key in new[]{"dividend","retained","svc"}) Default((JObject)bd["acct"],key,0);
             }
-            else if(!(bd["empP"] is JArray old) || old.Count!=emp.Count)
+            else if(!(bd["empP"] is JArray old) || old.Count!=Employment.Count(emp))
             {
-                if(emp.Count!=lines.Length) bd["emp"]=Zero(lines.Length);
+                if(Employment.Count(emp)!=lines.Length) bd["emp"]=Zero(lines.Length);
             }
             else if(methodChanged || !SameOccupations(old))
             {
                 var pool=new Dictionary<int,double>();
-                for(int i=0;i<old.Count;i++) if(Scalar.Real(emp[i])>0)
+                for(int i=0;i<old.Count;i++) if(Employment.At(emp,i)>0)
                 {
-                    int p=Scalar.Integer(old[i]);pool.TryGetValue(p,out double left);pool[p]=left+Scalar.Real(emp[i]);
+                    int p=Scalar.Integer(old[i]);pool.TryGetValue(p,out double left);pool[p]=left+Employment.At(emp,i);
                 }
                 double cap=Scalar.OptionalReal(bd["moth"])>0 ? OpenCap(bd) : Math.Max(0,Scalar.Real(bd["capacity"]));
                 var next=Zero(lines.Length);
@@ -200,6 +200,7 @@ namespace Ledger.Simulation
             var occupations=new JArray();
             foreach (var line in lines) occupations.Add(line.Profession);
             bd["empP"]=occupations;
+            if(w.LiveAccounts)Employment.Enable(bd);
             Default(bd,"opened",opened??Scalar.Integer(w.State["week"]));
         }
         internal sealed class Staffing

@@ -10,7 +10,7 @@ namespace Ledger.Simulation
         internal static JObject StaffForecast(NativeWorld w,int index,JArray need,JArray employed)
         {
             var b=(JObject)w.State["buildings"][index];
-            if(!(b["emp"] is JArray staff) || staff.Count!=need.Count || b["wage"]==null)
+            if(!(Employment.View(b["emp"]) is JArray staff) || staff.Count!=need.Count || b["wage"]==null)
             {
                 w=w.Fork();
                 b=(JObject)w.State["buildings"][index];
@@ -66,7 +66,7 @@ namespace Ledger.Simulation
                 double k=cap; cap=Math.Max(0,cap-Num("moth"));
                 run=cap>0 ? Math.Min(1,run*k/cap) : 0;
             }
-            var staff=b["emp"] as JArray;
+            var staff=Employment.View(b["emp"]) as JArray;
             double employed=0,need=0,full=0,publicReq=0;
             var needs=new JArray();var emps=new JArray();var max=new double[jobs.Count];
             for(int l=0;l<jobs.Count;l++)

@@ -55,7 +55,7 @@ namespace Ledger.Simulation
             string id=(string)b["id"];
             bool plot=Flag(b["plot"]),active=NativeLabour.IsActive(b);
             var lines=plot?new JArray():NativeLabour.Lines(w,b);
-            var staff=b["emp"] as JArray;
+            var staff=Employment.View(b["emp"]) as JArray;
             var needs=new JArray();var levels=new JArray();var employees=new JArray();
             double capacity=Math.Max(0,Num(b["capacity"])),run=Num(b["run"]);
             if(active&&Num(b["moth"])>0)

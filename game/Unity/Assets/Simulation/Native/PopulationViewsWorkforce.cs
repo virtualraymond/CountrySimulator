@@ -126,7 +126,7 @@ namespace Ledger.Simulation
             var by=Enumerable.Range(0,np).Select(_=>new Dictionary<string,JObject>()).ToArray();
             foreach(var b in world.State["buildings"].OfType<JObject>())
             {
-                if((bool?)b["plot"]==true || owners[(int)b["state"]]!=me || !(b["emp"] is JArray emp)) continue;
+                if((bool?)b["plot"]==true || owners[(int)b["state"]]!=me || !(Employment.View(b["emp"]) is JArray emp)) continue;
                 var staff=recipes.ForBuilding(b).Staff;
                 string type=(string)b["type"];
                 foreach(var group in staff.Select((job,i)=>(job,i)).GroupBy(x=>x.job.Profession))

@@ -121,22 +121,22 @@ namespace Ledger.Simulation
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];
-                if(Flag(b["plot"])||!(b["emp"] is JArray staff)||!staff.Any(x=>D(x)>0))continue;
+                if(Flag(b["plot"])||!(b["emp"] is JArray staff)||!Employment.AnyPositive(staff))continue;
                 int s=Scalar.Integer(b["state"]);
                 if(!Active(b))
                 {
                     double total=0;
-                    foreach(var x in staff)total+=D(x);
+                    total+=Employment.Sum(staff);
                     if(total>0)changes.Add((i,0,0,false,0,total));
                     continue;
                 }
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);var cut=plan==null ? (emp["cut"][i] as JArray)?.ToObject<double[]>() : plan.Cut[i];
                 bool farm=rural[s]!=0, owner=NativeLabour.IsCoOwned(w,b), reserve=false;
                 int start=next;
-                for(int j=0;j<staff.Count;j++)
+                for(int j=0;j<Employment.Count(staff);j++)
                 {
                     int p=lines[j].Profession;
-                    double x=D(staff[j]),pay=D(b["wage"])*lines[j].Ladder,full=(plan?.Full[i][j] ?? D(emp["full"][i][j])),need=(plan?.Need[i][j] ?? D(emp["need"][i][j]));
+                    double x=Employment.At(staff,j),pay=D(b["wage"])*lines[j].Ladder,full=(plan?.Full[i][j] ?? D(emp["full"][i][j])),need=(plan?.Need[i][j] ?? D(emp["need"][i][j]));
                     if(owner&&p==co)owned[s]+=x;
                     if(!(x>0)||(x<=full&&x<=need&&!((cut?[j]??0)>0)&&!(farm&&wp[p]!=0&&pay<=wages[s])))continue;
                     reserve|=x>need;
@@ -169,7 +169,7 @@ namespace Ledger.Simulation
             void Change(Separation.Action code,int i,double x,in Separation.Line line)
             {
                 var b=buildings[i];int s=Scalar.Integer(b["state"]),p=line.Profession;
-                NativeWorld.Put(b["emp"],(int)line.Slot,line.Staff);
+                Employment.Put(b["emp"],(int)line.Slot,line.Staff);
                 switch(code)
                 {
                     case Separation.Action.Capacity: case Separation.Action.Glut:
@@ -187,7 +187,7 @@ namespace Ledger.Simulation
                     double x=change.Closed;
                     Reason(b,"fire","mothball",x,null,("need",0),("employed",x));BuildingMetrics.Add(b,BuildingMetrics.Field.Fired,x);
                     var lines=plan?.Lines[change.Index]??NativeLabour.Staff(w,b);
-                    for(int k=0;k<((JArray)b["emp"]).Count;k++){Note(s,lines[k].Profession,D(b["emp"][k]));b["emp"][k]=0;}
+                    for(int k=0;k<Employment.Count(b["emp"]);k++){Note(s,lines[k].Profession,Employment.At(b["emp"],k));Employment.Put(b["emp"],k,0);}
                 }
                 else Separation.Apply(change.Index,s,rows,change.Start,change.Count,change.Cut,rural[s]!=0,
                     change.Reserve,wp,room,wages,available,apply);
@@ -260,7 +260,7 @@ namespace Ledger.Simulation
                 for(int j=0;j<lines.Length;j++)
                 {
                     var line=new LabourMatching.Line {
-                        Plant=plant,Slot=j,P=lines[j].Profession,Ladder=lines[j].Ladder,Staff=D(b["emp"][j]),
+                        Plant=plant,Slot=j,P=lines[j].Profession,Ladder=lines[j].Ladder,Staff=Employment.At(b["emp"],j),
                         Request=plan?.Request[i][j] ?? D(emp["req"][i][j]),
                         Need=plan?.Need[i][j] ?? D(emp["need"][i][j]), Full=plan?.Full[i][j] ?? D(emp["full"][i][j])
                     };
@@ -300,7 +300,7 @@ namespace Ledger.Simulation
                 BuildingMetrics.Put(b,BuildingMetrics.Field.From,plant.From);
                 foreach(var x in plant.Lines)
                 {
-                    NativeWorld.Put(b["emp"],x.Slot,x.Staff);
+                    Employment.Put(b["emp"],x.Slot,x.Staff);
                     if(plan!=null)plan.Got[i][x.Slot]=x.Got;else NativeWorld.Put(emp["got"][i],x.Slot,x.Got);
                 }
                 int flags=plant.Flags;
@@ -342,7 +342,7 @@ namespace Ledger.Simulation
                 var b=(JObject)buildings[i];
                 if(!Active(b)||!NativeLabour.IsCoOwned(w,b)||!(b["emp"] is JArray staff))continue;
                 var lines=plan?.Lines[i]??NativeLabour.Staff(w,b);
-                for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co)owners[Scalar.Integer(b["state"])]+=D(staff[j]);
+                for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co)owners[Scalar.Integer(b["state"])]+=Employment.At(staff,j);
             }
             if(!(scratch["lab"] is JObject))scratch["lab"]=new JObject {["svcPaid"]=new JArray(new double[S*P])};
             scratch["lab"]["coOwn"]=new JArray(owners);
@@ -441,7 +441,7 @@ namespace Ledger.Simulation
                     double req=plan?.Request[i][j] ?? D((emp["req"][i] as JArray)?[j]);
                     double got=plan?.Got[i][j] ?? D((emp["got"][i] as JArray)?[j]);
                     double need=plan?.Need[i][j] ?? D(emp["need"][i][j]);
-                    double held=D(heldByLine[j]),weight=lines[j].PerCap;
+                    double held=Employment.At(heldByLine,j),weight=lines[j].PerCap;
                     if(owned && p==co)owners[s]+=held;
                     openings[g]+=need;
                     occupied[g]+=held;
@@ -517,19 +517,19 @@ namespace Ledger.Simulation
                 int s=Scalar.Integer(b["state"]);
                 if(!Active(b))
                 {
-                    double total=0;foreach(var amount in staff)total+=D(amount);
+                    double total=0;total+=Employment.Sum(staff);
                     if(!(total>0))continue;
                     Reason(b,"fire","mothball",total,null,("need",0),("employed",total));BuildingMetrics.Add(b,BuildingMetrics.Field.Fired,total);
                     var rows=NativeLabour.Staff(w,b);
-                    for(int j=0;j<staff.Count;j++)
+                    for(int j=0;j<Employment.Count(staff);j++)
                     {
-                        if(fired!=null&&D(staff[j])>0)fired[s*P+rows[j].Profession]+=D(staff[j]);
-                        staff[j]=0;
+                        if(fired!=null&&Employment.At(staff,j)>0)fired[s*P+rows[j].Profession]+=Employment.At(staff,j);
+                        Employment.Put(staff,j,0);
                     }
                     continue;
                 }
                 var lines=NativeLabour.Staff(w,b);
-                for(int j=0;j<Math.Min(lines.Length,staff.Count);j++)byState[s].Add((b,j,lines[j].Profession));
+                for(int j=0;j<Math.Min(lines.Length,Employment.Count(staff));j++)byState[s].Add((b,j,lines[j].Profession));
             }
             int sv=Scalar.Integer(lp["sv"]);
             var from=Stock(l["from"]);Array.Clear(from,0,from.Length);
@@ -537,7 +537,7 @@ namespace Ledger.Simulation
             {
                 int start=s*P,offset=start*P;
                 var demand=new double[P];var free=new double[P];var shortfall=new double[P];
-                foreach(var x in byState[s])demand[x.p]+=D(x.b["emp"][x.slot]);
+                foreach(var x in byState[s])demand[x.p]+=Employment.At(x.b["emp"],x.slot);
                 if(ha>=0)demand[ha]+=D(emp["crewGot"][s]);
                 if(sv>=0)demand[sv]+=D(emp["svGot"][s]);
                 for(int p=0;p<P;p++)
@@ -562,8 +562,8 @@ namespace Ledger.Simulation
                     foreach(var x in byState[s])
                     {
                         if(x.p!=p)continue;
-                        double before=D(x.b["emp"][x.slot]),cut=before*(1-k);
-                        NativeWorld.Put(x.b["emp"],x.slot,before-cut);BuildingMetrics.Add(x.b,BuildingMetrics.Field.Quit,cut);
+                        double before=Employment.At(x.b["emp"],x.slot),cut=before*(1-k);
+                        Employment.Put(x.b["emp"],x.slot,before-cut);BuildingMetrics.Add(x.b,BuildingMetrics.Field.Quit,cut);
                     }
                     if(p==ha)NativeWorld.Put(emp["crewGot"],s,D(emp["crewGot"][s])*k);
                     if(p==sv)NativeWorld.Put(emp["svGot"],s,D(emp["svGot"][s])*k);

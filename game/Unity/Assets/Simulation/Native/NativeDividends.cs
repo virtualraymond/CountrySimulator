@@ -111,9 +111,9 @@ namespace Ledger.Simulation
             var counts = new Dictionary<int, double>();
             double total = 0;
             if (bd["emp"] is JArray emp && bd["empP"] is JArray professions)
-                for (int i = 0; i < Math.Min(emp.Count, professions.Count); i++)
+                for (int i = 0; i < Math.Min(Employment.Count(emp), professions.Count); i++)
                 {
-                    double x = Scalar.Real(emp[i]);
+                    double x = Employment.At(emp,i);
                     int p = Scalar.OptionalInteger(professions[i]) ?? -1;
                     if (!(x > 0) || p < 0) continue;
                     if (!counts.TryGetValue(p, out double count)) order.Add(p);
