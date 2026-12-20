@@ -70,6 +70,7 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--budget-usd", type=float, default=5.0)
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--max-tokens", type=int, default=64000)
     args = ap.parse_args()
 
     with open(args.pairs, encoding="utf-8") as f:
@@ -107,7 +108,7 @@ def main():
         t0 = time.time()
         with client.messages.stream(
             model=args.model,
-            max_tokens=32000,
+            max_tokens=args.max_tokens,
             system=SYSTEM,
             messages=messages,
             thinking={"type": "adaptive"},
