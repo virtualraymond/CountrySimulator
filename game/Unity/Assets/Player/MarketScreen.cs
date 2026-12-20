@@ -13,7 +13,7 @@ namespace Ledger.Player
     {
         static readonly Color Cream = new Color32(236, 227, 202, 255);
         static readonly Color Gold = new Color32(229, 190, 121, 255);
-        static readonly Color Ink = new Color32(17, 30, 39, 255);
+        static readonly Color Rim = new Color32(108, 94, 72, 255);
         static readonly Color Panel = new Color32(27, 46, 58, 255);
 
         static VisualElement Row(VisualElement parent)
@@ -21,7 +21,8 @@ namespace Ledger.Player
             var row = new VisualElement();
             row.style.flexDirection = FlexDirection.Row;
             row.style.alignItems = Align.Center;
-            row.style.marginBottom = 5;
+            row.style.marginBottom = 3;
+            row.style.flexShrink = 0;
             parent.Add(row);
             return row;
         }
@@ -29,7 +30,11 @@ namespace Ledger.Player
         static Label Text(VisualElement parent, string value, int size = 16, bool gold = false)
         {
             var label = new Label(value);
-            label.style.fontSize = size;
+            label.style.fontSize = Math.Min(size,14);
+            label.style.marginLeft=label.style.marginRight=0;
+            label.style.marginTop=1;
+            label.style.paddingLeft=label.style.paddingRight=0;
+            if(gold)label.style.unityFontStyleAndWeight=FontStyle.Bold;
             label.style.color = gold ? Gold : Cream;
             label.style.whiteSpace = WhiteSpace.Normal;
             label.style.marginBottom = 4;
@@ -42,23 +47,36 @@ namespace Ledger.Player
             field.style.flexBasis = 0;
             field.style.flexGrow = weight;
             field.style.minWidth = 0;
-            field.style.marginRight = 6;
-            field.style.height = 32;
-            field.style.color = Ink;
-            field.style.fontSize = 16;
+            field.style.marginRight = 3;
+            field.style.marginLeft = 0;
+            field.style.color = Cream;
+            field.style.fontSize = 13;
+            if(field is Button b)
+            {
+                CampaignScreen.Enamel(b);
+                b.style.height=28;
+                b.style.paddingLeft=b.style.paddingRight=3;
+                b.style.overflow=Overflow.Hidden;
+                b.style.textOverflow=TextOverflow.Ellipsis;
+            }
             row.Add(field);
             return field;
         }
 
-        static void Cell(VisualElement row, string content, float weight, bool heading = false)
+        static Label Cell(VisualElement row,string value,int width,bool heading=false)
         {
-            var label = Text(row, content, 15, heading);
-            label.style.flexBasis = 0;
-            label.style.flexGrow = weight;
-            label.style.minWidth = 0;
-            label.style.unityTextAlign = TextAnchor.MiddleRight;
+            var label=Text(row,value,heading?11:12,heading);
+            label.style.width=width;
+            label.style.flexShrink=0;
+            label.style.whiteSpace=WhiteSpace.NoWrap;
+            label.style.unityTextAlign=TextAnchor.MiddleRight;
+            label.style.overflow=Overflow.Hidden;
+            label.style.textOverflow=TextOverflow.Ellipsis;
+            return label;
         }
 
+        static string Count(double v)=>v>=1e6?$"{v/1e6:0.#}M":v>=10000?$"{v/1000:0.#}k":
+            v.ToString(v<10?"0.#":"N0");
         static string Number(double value) => value.ToString(Math.Abs(value) < 10 ? "N2" : "N1");
 
         static void PriceHistory(VisualElement parent, JArray weekly, double basis)
@@ -110,38 +128,23 @@ namespace Ledger.Player
                 pen.Stroke();
             };
             parent.Add(chart);
-            var legend = Row(parent);
-            Text(legend, $"{prices.Length - 1} wk ago", 14).style.flexGrow = 1;
-            Text(legend, $"Weekly price   ·   Low {Number(low)}   ·   High {Number(high)}", 14);
-            Text(legend, $"    Dashed line = base {Number(basis)}", 14, true);
-            var latest = Text(legend, "Latest", 14);
-            latest.style.flexGrow = 1;
-            latest.style.unityTextAlign = TextAnchor.MiddleRight;
+            CampaignScreen.Edge(chart,Rim);
+            var legend=Row(parent);
+            Text(legend,$"{prices.Length-1} wk ago",12).style.flexGrow=1;
+            Text(legend,$"Low £{Number(low)}   ·   High £{Number(high)}",12);
+            Text(legend,$"Dashed base £{Number(basis)}",12,true).style.marginLeft=8;
+            Text(legend,"Latest",12).style.flexGrow=1;
+            legend.Children().Last().style.unityTextAlign=TextAnchor.MiddleRight;
         }
 
         public static void Show(VisualElement root, GameTables tables, JObject view, Action<JObject> issue, Action back)
         {
             root.Clear();
             var panel = new VisualElement();
-            panel.style.width = Length.Percent(100);
-            panel.style.maxWidth = 1050;
-            panel.style.flexGrow = 1;
-            panel.style.minHeight = 0;
-            panel.style.alignSelf = Align.Center;
-            panel.style.paddingLeft = panel.style.paddingRight = 14;
-            panel.style.paddingTop = 12;
-            panel.style.backgroundColor = Ink;
+            panel.style.width=422;
+            panel.style.flexShrink=0;
             root.Add(panel);
-
-            var nation = (string)view["nation"];
-            var top = Row(panel);
-            var title = Text(top, "Markets  ·  " + ((string)tables.Find("nations", nation)?["name"] ?? nation), 24, true);
-            title.style.flexGrow = 1;
-            var exit = new Button(back) { text = "Back" };
-            exit.style.width = 100;
-            exit.style.height = 32;
-            exit.style.color = Ink;
-            top.Add(exit);
+            var nation=(string)view["nation"];
             var states = view["states"] as JArray;
             var goods = tables["goods"];
             if (states == null || states.Count == 0 || goods.Count == 0)
@@ -162,37 +165,38 @@ namespace Ledger.Player
                 if (repeated.Contains(names[i])) names[i] += " (" + states[i] + ")";
 
             var filters = Row(panel);
-            Text(filters, "State");
+            CampaignScreen.Art(filters,"ui-rail-market",23,23);
             var state = Control(filters, new DropdownField(names, Math.Max(0, states.Values<string>().ToList().IndexOf((string)view["selectedState"]))), 3);
-            Text(filters, "Search");
-            var search = Control(filters, new TextField(), 2);
-            Text(filters, "Rank by");
-            var sort = Control(filters, new DropdownField(new List<string> { "Highest premium", "Lowest fill", "Lowest price vs base", "Name", "Shortages first" }, 0), 3);
-            Text(panel, "Supply shows units offered. Demand includes all posted orders. Fill shows the share received.", 14);
+            var search=Control(filters,new TextField(),2);
+            search.textEdition.placeholder="Search goods";
+            var ranking=Row(panel);
+            Text(ranking,"Rank by",13,true).style.marginRight=8;
+            var sort = Control(ranking, new DropdownField(new List<string> { "Highest premium", "Lowest fill", "Lowest price vs base", "Name", "Shortages first" }, 0), 3);
+            sort.tooltip="Rank by price, orders filled, name or shortage";
+            Text(panel,"Supply and demand are weekly orders. Fill is the share received.",12);
 
             var summary = Text(panel, "", 15, true);
             var header = Row(panel);
-            var nameHeading = Text(header, "Select a good", 15, true);
-            nameHeading.style.flexBasis = 0;
-            nameHeading.style.flexGrow = 2.2f;
-            foreach (var col in new[] { "Price", "vs base", "Supply", "Demand", "Fill", "Shortage" }) Cell(header, col, 1, true);
-            var list = new ScrollView();
-            list.style.flexGrow = 1;
-            list.style.minHeight = 150;
-            if (root is ScrollView) list.style.height = 365;
+            header.style.backgroundImage=CampaignScreen.Lacquer(true);
+            Cell(header,"Good",136,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+            Cell(header,"Price",50,true);Cell(header,"vs base",54,true);
+            Cell(header,"Supply",58,true);Cell(header,"Demand",59,true);Cell(header,"Fill",51,true);
+            var list=new ScrollView();
+            list.style.height=192;
+            list.style.flexShrink=0;
             panel.Add(list);
 
             var selected = Text(panel, "Select a good to set its national trade level.", 17, true);
             var history = new VisualElement();
             panel.Add(history);
+            Text(panel,"National order",13,true);
             var desk = Row(panel);
-            Text(desk, "National order");
             var direction = Control(desk, new DropdownField(new List<string> { "Import", "Export" }, 0), 2);
             var levels = new List<string> { "Subvention 3", "Subvention 2", "Subvention 1", "None", "Tariff 1", "Tariff 2", "Tariff 3" };
             var level = Control(desk, new DropdownField(levels, 3), 3);
             var send = Control(desk, new Button { text = "Submit order" }, 2);
-            send.style.backgroundColor = Gold;
-            var message = Text(panel, "Subventions draw on the treasury. Tariffs increase border costs. Trade law and cooldowns apply.", 14);
+            send.style.fontSize=12;
+            var message=Text(panel,"",13);
             int good = -1;
             bool hasBand = Available("band"), hasWeekly = Available("weekly");
             int Index(int g) => state.index * goods.Count + g;
@@ -201,16 +205,40 @@ namespace Ledger.Player
             double Premium(int g) => Value("base", g) > 0 ? Value("price", g) / Value("base", g) - 1 : double.NaN;
             string Name(int g) => (string)goods[g]["name"] ?? (string)goods[g]["id"];
             Button previous = null;
+            string Direction()=>direction.index==0?"import":"export";
+            JToken Terms()=>view["marketUI"]?["terms"]?[Direction()];
+            void Preview(bool reset)
+            {
+                send.SetEnabled(false);
+                if(good<0){message.text="Select a good to review national trade levels.";return;}
+                var terms=Terms();
+                if(terms==null){message.text="Trade orders unavailable.";return;}
+                var rule=terms["levels"][good];
+                int current=(int)rule["level"];
+                int? pending=(int?)rule["pending"];
+                if(reset)level.SetValueWithoutNotify(levels[(pending??current)+3]);
+                int step=level.index-3;
+                if(step< -3 || step>3)return;
+                double rate=(double)terms["rates"][step+3];
+                string action=step<0?"Subvention":step>0?"Tariff":"No duty";
+                string warning=(bool)rule["locked"]?$"Locked until week {rule["until"]}.":
+                    step!=0 && rate==0?"Prohibited by current trade policy.":
+                    step<0?"Subventions draw on the treasury.":step>0?"Tariffs raise border costs.":"";
+                message.text=$"Current   {levels[current+3]}"+(pending.HasValue?$"   ·   Queued   {levels[pending.Value+3]}":"")+
+                    $"   ·   {action} {rate:0.##%}"+"  "+warning;
+                send.SetEnabled(issue!=null && tables.Find("nations",nation)!=null && !(bool)rule["locked"] &&
+                    (step==0 || rate>0) && step!=(pending??current));
+            }
             void Select(int g, Button button)
             {
-                if (previous != null) previous.style.backgroundColor = Cream;
-                previous = button;
-                previous.style.backgroundColor = Gold;
+                if(previous!=null)CampaignScreen.Edge(previous,Rim);
+                previous=button;
+                CampaignScreen.Edge(previous,Gold,1.5f);
                 good = g;
                 string warning = Shortage(g) ? "  ·  Shortage" : "";
-                selected.text = $"{Name(g)} in {state.value}  ·  Price {Number(Value("price", g))}  ·  Base {Number(Value("base", g))}{warning}";
+                selected.text = $"{Name(g)} in {state.value}  ·  Price £{Number(Value("price", g))}  ·  Base £{Number(Value("base", g))}{warning}\nSupply {Number(Value("supply",g))}   ·   Demand {Number(Value("demand",g))}   ·   Fill {Value("fill",g):P1}";
                 PriceHistory(history, hasWeekly ? markets["weekly"][Index(g)] as JArray : null, Value("base", g));
-                send.SetEnabled(issue != null && tables.Find("nations", nation) != null);
+                Preview(true);
             }
 
             send.clicked += () =>
@@ -222,11 +250,14 @@ namespace Ledger.Player
                 try
                 {
                     issue(command);
+                    Terms()["levels"][good]["pending"]=level.index-3;
+                    send.SetEnabled(false);
                     message.text = $"Submitted {Name(good)} · {dir} · {level.value}. Awaiting settlement.";
                 }
                 catch (Exception error) { message.text = "Order failed. " + error.Message; }
             };
 
+            bool first=true;
             void Draw()
             {
                 list.Clear();
@@ -236,10 +267,10 @@ namespace Ledger.Player
                 good = -1;
                 history.Clear();
                 int shortages = Enumerable.Range(0, goods.Count).Count(Shortage);
-                summary.text = hasBand
-                    ? $"{shortages} of {goods.Count} goods in shortage in {state.value}. Buyers of these goods were rationed at the price ceiling."
-                    : "Shortage figures unavailable.";
-                send.SetEnabled(false);
+                summary.text = !hasBand ? "Shortage figures unavailable." : shortages==0
+                    ? $"No shortages among {goods.Count} goods in {state.value}."
+                    : $"{shortages} of {goods.Count} goods rationed at the price ceiling in {state.value}.";
+                Preview(false);
                 selected.text = "Select a good to view its local price history and national trade controls.";
                 string filter = (search.value ?? "").Trim();
                 var matches = Enumerable.Range(0, goods.Count).Where(g =>
@@ -257,27 +288,38 @@ namespace Ledger.Player
                 foreach (int g in ranked)
                 {
                     var row = Row(list);
-                    if (++rank % 2 == 1) row.style.backgroundColor = Panel;
-                    var button = Control(row, new Button { text = Name(g), tooltip = Name(g) }, 2.2f);
-                    button.style.backgroundColor = Cream;
-                    button.style.unityTextAlign = TextAnchor.MiddleLeft;
-                    button.clicked += () => Select(g, button);
-                    double ratio = Premium(g);
-                    Cell(row, Number(Value("price", g)), 1);
-                    Cell(row, double.IsNaN(ratio) ? "—" : ratio.ToString("+0.0%;-0.0%;0%"), 1);
-                    Cell(row, Number(Value("supply", g)), 1);
-                    Cell(row, Number(Value("demand", g)), 1);
-                    Cell(row, Value("fill", g).ToString("P1"), 1);
-                    bool shortage = Shortage(g);
-                    Cell(row, shortage ? "Shortage" : hasBand ? "—" : "N/A", 1, shortage);
-                    if (g == keep) Select(g, button);
+                    row.style.marginBottom=1;
+                    row.style.height=31;
+                    CampaignScreen.MarketSurface(row);
+                    bool shortage=Shortage(g);
+                    row.style.borderLeftColor=shortage?(Color)new Color32(229,110,88,255):Rim;
+                    row.style.borderLeftWidth=3;
+                    string id=(string)goods[g]["id"];
+                    CampaignScreen.GoodsPicture(row,id,21);
+                    var button=Control(row,new Button{text=Name(g),tooltip=Name(g)+(shortage?" · Shortage":"")},0);
+                    button.style.flexBasis=109;button.style.flexShrink=0;button.style.fontSize=12;
+                    button.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    button.clicked+=()=>Select(g,button);
+                    double ratio=Premium(g);
+                    Cell(row,"£"+Number(Value("price",g)),50).style.fontSize=11;
+                    var price=Cell(row,double.IsNaN(ratio)?"—":ratio.ToString("+0%;−0%;±0%"),54);
+                    price.style.color=ratio>=.15?(Color)new Color32(240,161,93,255):ratio<-.10?(Color)new Color32(99,200,216,255):Cream;
+                    Cell(row,Count(Value("supply",g)),58);
+                    Cell(row,Count(Value("demand",g)),59);
+                    Cell(row,(shortage?"! ":"")+Value("fill",g).ToString("0%"),51,shortage);
+                    rank++;
+                    if (g == keep || first && rank==1) Select(g, button);
                 }
+                first=false;
                 if (rank == 0) Text(list, "No goods match this search.");
             }
+            direction.RegisterValueChangedCallback(_=>Preview(true));
+            level.RegisterValueChangedCallback(_=>Preview(false));
             state.RegisterValueChangedCallback(_ => Draw());
             search.RegisterValueChangedCallback(_ => Draw());
             sort.RegisterValueChangedCallback(_ => Draw());
             Draw();
+            CampaignScreen.Decorate(panel);
         }
     }
 }

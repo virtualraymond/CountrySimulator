@@ -11,55 +11,89 @@ namespace Ledger.Player
         void History(JObject view)
         {
             var panel = Panel();
-            Text(panel, "National accounts", 28, true);
-            var top = Row(panel);
-            Control(top, "Campaign", Desk);
-            Control(top, "Budget", () => Open("budget"));
-            Control(top, "Debt and credit", () => Open("debt"));
-            Control(top, "Construction", () => Open("construction"));
-            Text(panel, "Up to 52 weekly observations since starting or loading this campaign.", 16);
-            void Series(string key, string title)
+            int week=(int)view["week"];
+            var heading=ReportLine(panel,57);
+            heading.style.backgroundImage=Lacquer();
+            heading.style.paddingLeft=heading.style.paddingRight=13;
+            Art(heading,"ui-ic-book",32,32).style.marginRight=10;
+            var title=ReportCopy(heading,"National accounts",23,true);
+            title.style.color=BarGold;title.style.flexGrow=1;title.style.unityTextAlign=TextAnchor.MiddleLeft;
+            ReportLink(heading,"Campaign",Desk);
+            ReportLink(heading,"Budget",()=>Open("budget"));
+            ReportLink(heading,"Debt and credit",()=>Open("debt"));
+            ReportLink(heading,"Construction",()=>Open("construction"));
+            ReportCopy(panel,"Up to 52 weekly observations since starting or loading this campaign.",13).style.marginTop=7;
+            var assets=ReportLine(panel);assets.style.justifyContent=Justify.SpaceBetween;
+            var works=ReportLine(panel);works.style.justifyContent=Justify.SpaceBetween;
+            void Series(VisualElement host,string key,string icon,string label,string target,Color tint)
             {
-                var values = view["history"][key].Values<double?>().ToArray();
-                if (values.Length == 0 || !values.Last().HasValue) return;
-                var low = values.Min().Value;
-                var high = values.Max().Value;
-                double latest = values.Last().Value;
-                int week = (int)view["week"];
-                string change = values.Length > 1 && values.First().HasValue ?
-                    $"    Change £{latest-values.First().Value:+#,0.00;-#,0.00;0.00}" : "";
-                Text(panel, $"{title}    £{latest:N2}{change}", 20, true);
-                if (values.Length == 1) return;
-                var chart = new VisualElement();
-                chart.style.height = 95;
-                chart.style.backgroundColor = (Color)new Color32(23,39,50,255);
-                chart.generateVisualContent += context =>
-                {
-                    float width = chart.contentRect.width - 16, height = chart.contentRect.height - 16;
-                    if (width <= 0 || height <= 0) return;
-                    var painter = context.painter2D;
-                    painter.strokeColor = new Color32(122,210,196,255);
-                    painter.lineWidth = 2.5f;
-                    painter.BeginPath();
-                    bool line = false;
-                    for (int i = 0; i < values.Length; ++i)
-                    {
-                        if (!values[i].HasValue) { line = false; continue; }
-                        float ratio = high == low ? .5f : (float)((high - values[i].Value)/(high-low));
-                        var p = new Vector2(8 + width*i/(values.Length-1), 8 + height*ratio);
-                        if (line) painter.LineTo(p); else painter.MoveTo(p);
-                        line = true;
+                var values=view["history"][key].Values<double?>().ToArray();
+                if(values.Length==0||!values.Last().HasValue)return;
+                var card=new VisualElement();host.Add(card);
+                card.style.width=Length.Percent(host==assets?32.7f:49.5f);
+                card.style.marginTop=10;card.style.backgroundImage=Binding("summary");
+                card.style.paddingLeft=card.style.paddingRight=8;
+                card.style.paddingBottom=9;
+                Edge(card,FineRule,1,4);
+                var line=ReportLine(card,36);line.style.justifyContent=Justify.Center;
+                Art(line,icon,21,21).style.marginRight=5;
+                ReportCopy(line,label,15,true);
+                BarAction(line,"Open "+target,()=>Open(target));
+                var amount=ReportLine(card,37);amount.style.justifyContent=Justify.Center;
+                double latest=values.Last().Value;
+                ReportCopy(amount,$"£{latest:N2}",21,true).style.color=BarGold;
+                if(values.Length>1&&values[0].HasValue){
+                    double delta=latest-values[0].Value;
+                    ReportCopy(amount,$"   {delta:+£#,0.00;−£#,0.00;£0.00}",13).style.color=MutedInk;
+                }
+                if(values.Length==1){
+                    var note=ReportCopy(card,"A trend appears after the first week.",13);
+                    note.style.height=104;note.style.color=MutedInk;return;
+                }
+                double low=values.Min().Value,high=values.Max().Value;
+                var chart=new VisualElement();card.Add(chart);
+                chart.style.height=97;chart.style.backgroundImage=Binding("inset");
+                Edge(chart,FineRule,.6f,2);
+                chart.generateVisualContent+=ctx=>{
+                    float width=chart.contentRect.width-16,height=chart.contentRect.height-16;
+                    if(width<=0||height<=0)return;
+                    var p=ctx.painter2D;
+                    float Y(double y)=>8+height*(high==low?.5f:(float)((high-y)/(high-low)));
+                    p.strokeColor=FineRule;p.lineWidth=.6f;p.BeginPath();
+                    for(int j=0;j<=4;j++){float y=8+height*j/4;p.MoveTo(new Vector2(8,y));p.LineTo(new Vector2(width+8,y));}
+                    p.Stroke();
+                    if(low<0&&high>0){
+                        p.strokeColor=BarRed;p.lineWidth=1;p.BeginPath();
+                        p.MoveTo(new Vector2(8,Y(0)));p.LineTo(new Vector2(width+8,Y(0)));p.Stroke();
                     }
-                    painter.Stroke();
+                    p.strokeColor=tint;p.lineWidth=1.8f;p.BeginPath();
+                    bool connected=false;
+                    for(int i=0;i<values.Length;i++){
+                        if(!values[i].HasValue){connected=false;continue;}
+                        var point=new Vector2(8+width*i/(values.Length-1),Y(values[i].Value));
+                        if(connected)p.LineTo(point);else p.MoveTo(point);
+                        connected=true;
+                    }
+                    p.Stroke();
+                    p.fillColor=BarIvory;p.BeginPath();
+                    p.Arc(new Vector2(width+8,Y(latest)),2.8f,Angle.Degrees(0),Angle.Degrees(360));p.Fill();
                 };
-                panel.Add(chart);
-                Text(panel, $"Weeks {week-values.Length+1}–{week}    Low £{low:N2}    High £{high:N2}", 15);
+                var scale=ReportLine(card,23);scale.style.justifyContent=Justify.SpaceBetween;
+                ReportCopy(scale,$"Week {week-values.Length+1}",12);
+                ReportCopy(scale,$"Week {week}",12);
+                var pointInfo=ReportCopy(card,$"Low £{low:N2}   ·   High £{high:N2}",13);
+                chart.RegisterCallback<PointerMoveEvent>(ev=>{
+                    int i=Mathf.RoundToInt(Mathf.Clamp01((ev.localPosition.x-8)/Mathf.Max(1,chart.contentRect.width-16))*(values.Length-1));
+                    pointInfo.text=$"Week {week-values.Length+1+i}   ·   "+(values[i].HasValue?$"£{values[i].Value:N2}":"—");
+                    pointInfo.style.color=tint;
+                });
+                chart.RegisterCallback<PointerLeaveEvent>(_=>{pointInfo.text=$"Low £{low:N2}   ·   High £{high:N2}";pointInfo.style.color=Paper;});
             }
-            Series("treasury","Treasury");
-            Series("debt","Public debt");
-            Series("ownersCash","Investment pool");
-            Series("conGov","Government construction per week");
-            Series("conPriv","Private construction per week");
+            Series(assets,"treasury","ui-treasury","Treasury","budget",BarGold);
+            Series(assets,"debt","ui-ic-scroll","Public debt","debt",BarRed);
+            Series(assets,"ownersCash","ui-ic-coin","Investment pool","budget",BarGreen);
+            Series(works,"conGov","ui-ic-crane","Government construction per week","construction",BarBlue);
+            Series(works,"conPriv","ui-rail-building","Private construction per week","construction",BarGold);
         }
     }
 }

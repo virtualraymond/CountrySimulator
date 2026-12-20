@@ -35,6 +35,7 @@ namespace Ledger.Player
 
         async void Navigate(string route, string selection = null, int initialTab = 0)
         {
+            if(route=="site"){Open("buildings","site:"+selection);return;}
             if(route=="interests"){Open("laws","government");return;}
             var panel = Panel();
             Text(panel, "Reading the ledger…");
@@ -93,7 +94,34 @@ namespace Ledger.Player
             var path = Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE");
             if (string.IsNullOrEmpty(path)) return;
             string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
-            if(capture=="planner") { }
+            var batch=Environment.GetEnvironmentVariable("LEDGER_UI_BATCH");
+            if(string.IsNullOrEmpty(batch)){
+                await CapturePage(capture,path,population);
+                return;
+            }
+            try{
+                foreach(var route in batch.Split(',')){
+                    if(route.Length==0||route.Any(c=>!char.IsLetterOrDigit(c)&&c!='-'))throw new InvalidDataException("Unexpected capture route");
+                    Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",route);
+                    await CapturePage(route,Path.Combine(Path.GetDirectoryName(path),route+".png"),population);
+                    Debug.Log("Captured native interface "+route);
+                }
+            }finally{Environment.SetEnvironmentVariable("LEDGER_UI_ROUTE",capture);}
+        }
+
+        async Task CapturePage(string capture,string path,JObject population)
+        {
+            if(capture=="planner"){
+                ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
+                Frame("planner");
+            }
+            else if(capture=="site"){
+                var detail=await Task.Run(()=>session.Inspect("buildings"));
+                OpenSite(detail,(string)detail["buildings"].First()["id"]);
+            }
+            else if(capture.StartsWith("diplomacy-"))Render("diplomacy",await Task.Run(()=>session.Inspect("diplomacy")));
+            else if(capture.StartsWith("trade-"))Render("trade",await Task.Run(()=>session.Inspect("trade")));
+            else if(capture.StartsWith("markets-"))Render("markets",await Task.Run(()=>session.Inspect("markets")));
             else if(capture.StartsWith("laws-"))
             {
                 var politics=await Task.Run(()=>session.Inspect("laws"));
@@ -115,11 +143,19 @@ namespace Ledger.Player
             await CaptureInterface(path);
         }
 
-        async Task CaptureInterface(string path)
+        async Task CaptureInterface(string path, Camera backdrop = null)
         {
             var settings = GetComponent<UIDocument>().panelSettings;
             var target = new RenderTexture(Screen.width,Screen.height,24);
             target.Create();
+            // A minimized player has no usable back buffer. Paint the map
+            // first, then let the transparent document render over it.
+            if (backdrop != null)
+            {
+                backdrop.targetTexture = target;
+                try { backdrop.Render(); }
+                finally { backdrop.targetTexture = null; }
+            }
             settings.targetTexture = target;
             for (int i=0; i<6; i++) await Task.Yield();
             var old = RenderTexture.active;

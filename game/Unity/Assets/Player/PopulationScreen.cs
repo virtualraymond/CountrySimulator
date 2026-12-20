@@ -266,7 +266,7 @@ namespace Ledger.Player
                 ReportLink(parent,"Quarantine ports",()=>Order("quarantine",new JObject{["on"]=true},"Port quarantine"));
                 ReportLink(parent,"Lift quarantine",()=>Order("quarantine",new JObject{["on"]=false},"End of quarantine"));
                 ReportLink(parent,"Build tenements",()=>Plan("tenements"));
-                ReportLink(parent,"Health system",()=>Open("laws"));
+                ReportLink(parent,"Health System",()=>Open("laws","institutions"));
             }
             void Overview()
             {
@@ -386,21 +386,38 @@ namespace Ledger.Player
                     var nat=report["nat"] as JObject;
                     bool empty=nat==null||((double?)nat["births"]==0&&(double?)nat["deaths"]==0);
                     var metrics=ReportLine(body);metrics.style.flexWrap=Wrap.Wrap;
+                    string hint=empty?"Fills after the first week.":$"Births {N(nat["births"])}‰, deaths {N(nat["deaths"])}‰, net movement {N(nat["net"],"+0.0;-0.0;0.0")}‰ per 1,000 people a year. Movement includes other states and overseas.";
+                    if(nat?["ages"] is JArray ages&&ages.Count==3)
+                        hint+=$"\nAges   {ReportRate(ages[0])} children, {ReportRate(ages[1])} working, {ReportRate(ages[2])} old.";
+                    if((double?)nat?["slum"] is double slum)hint+=$"\nIn slums   {ReportRate(slum)} of city people.";
                     foreach(var (key,title,ic) in new[]{("natural","Growth","people"),("births","Births","people"),("deaths","Deaths","cross"),("net","Movement","migration")})
                     {
                         var cell=ReportLine(metrics,25);cell.style.width=Length.Percent(50);
                         Art(cell,"ui-ic-"+ic,15,15);
                         ReportCopy(cell,title).style.flexGrow=1;
-                        ReportCopy(cell,empty?"—":N(nat[key],key=="natural"||key=="net"?"+0.0;-0.0;0.0":"0.0")+"‰",13,true);
-                        if(!empty&&key=="natural")BarAction(cell,"Explain growth",()=>Navigate("drawer","vital:"+report["nid"]+":natural"));
+                        cell.style.backgroundImage=Binding("summary");
+                        cell.style.paddingLeft=cell.style.paddingRight=5;
+                        cell.tooltip=hint;
+                        var value=ReportCopy(cell,empty?"—":N(nat[key],key=="natural"||key=="net"?"+0.0;-0.0;0.0":"0.0")+"‰",13,true);
+                        if(!empty&&key=="natural"){
+                            bool loss=(double)nat[key]<0;
+                            value.text=(loss?"▼ ":"▲ ")+value.text;
+                            value.style.color=loss?BarRed:BarGreen;
+                            BarAction(cell,hint+"\nExplain growth",()=>Navigate("drawer","vital:"+report["nid"]+":natural"));
+                        }
                     }
                 }
                 foreach(var (field,title,icon) in new[]{("byProfession","People by profession","ui-ic-worker"),("byState","People by state","ui-nav-state")})
                 {
                     if(!Fold(body,title,icon))continue;
-                    ReportCopy(body,title+"   "+ReportHeads(totals["people"]),14,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+                    double size=report[field].Sum(x=>(double)x["value"]);
+                    if(size<=0){ReportCopy(body,title+" · nothing to show");continue;}
+                    ReportCopy(body,title+"   "+ReportHeads(size),14,true).style.unityTextAlign=TextAnchor.MiddleLeft;
                     var chart=new VisualElement();body.Add(chart);
-                    chart.style.height=170;chart.style.marginTop=5;
+                    chart.style.height=172;chart.style.marginTop=5;chart.style.marginBottom=4;
+                    chart.style.backgroundColor=(Color)new Color32(21,24,25,255);
+                    chart.style.overflow=Overflow.Hidden;
+                    Edge(chart,new Color32(165,133,81,255),1,5);
                     foreach(var r in report[field].OrderBy(x=>x["id"]==null))
                     {
                         string id=(string)r["id"];
@@ -411,17 +428,27 @@ namespace Ledger.Player
                         tile.style.width=Length.Percent(Math.Max(0,(float)r["w"]-1.5f)/4);
                         tile.style.height=Math.Max(0,(float)r["h"]-1.5f);
                         ColorUtility.TryParseHtmlString((string)r["color"],out var tint);
-                        tile.style.backgroundColor=tint;tile.style.overflow=Overflow.Hidden;
-                        var share=ReportRate((double)r["value"]/(double)totals["people"]);
+                        // Keep the treemap colours recognizable under a shallow, illuminated bevel.
+                        tile.style.backgroundColor=Color.Lerp(tint,new Color32(22,28,37,255),.35f);
+                        tile.style.overflow=Overflow.Hidden;
+                        tile.style.borderTopWidth=tile.style.borderLeftWidth=.7f;
+                        tile.style.borderTopColor=tile.style.borderLeftColor=new Color(1,.96f,.85f,.25f);
+                        tile.style.borderBottomWidth=tile.style.borderRightWidth=.8f;
+                        tile.style.borderBottomColor=tile.style.borderRightColor=new Color(0,0,0,.42f);
+                        var share=ReportRate((double)r["value"]/size);
                         tile.tooltip=r["label"]+" · "+ReportHeads(r["value"])+" · "+share;
                         if((double)r["w"]>54&&(double)r["h"]>30)
                         {
-                            var txt=BarText(tile," "+r["label"]+"\n "+share,12,Dark);
-                            txt.style.whiteSpace=WhiteSpace.Normal;
+                            var txt=BarText(tile," "+r["label"],12,Paper);
+                            txt.style.overflow=Overflow.Hidden;txt.style.textOverflow=TextOverflow.Ellipsis;
+                            BarText(tile," "+share,11,Color.white);
                         }
-                        var legend=ReportLine(body,20);
+                        var legend=ReportLine(body,23);
+                        legend.style.backgroundImage=Binding("row");legend.style.marginBottom=1;
+                        legend.style.paddingLeft=5;legend.style.paddingRight=5;
                         var swatch=new VisualElement();legend.Add(swatch);
-                        swatch.style.width=swatch.style.height=11;swatch.style.backgroundColor=tint;
+                        swatch.style.width=swatch.style.height=11;swatch.style.backgroundColor=tile.style.backgroundColor;
+                        swatch.style.marginRight=4;Edge(swatch,FineRule,.6f,2);
                         if(id!=null)Art(legend,icon,15,15);
                         var label=ReportCopy(legend,(string)r["label"]);
                         label.style.unityTextAlign=TextAnchor.MiddleLeft;label.style.flexGrow=1;
@@ -465,12 +492,20 @@ namespace Ledger.Player
                     state.style.flexShrink=1;
                     state.pickingMode=PickingMode.Position;
                     BarAction(state,"Open "+row["name"],()=>Navigate("state",id,2));
+                    var famine=row["famine"];
+                    bool starving=(double?)famine["share"]>0,declared=(bool?)famine["famine"]==true;
+                    string severity=(declared?"Famine · ":"")+ReportRate(famine["share"])+" starving, "+ReportRate(famine["severe"])+" severely";
+                    if(starving||declared){
+                        var warning=Art(name,"ui-ic-warning",14,14);
+                        warning.pickingMode=PickingMode.Position;
+                        warning.tooltip=severity;
+                    }
                     foreach(var (key,title) in fields.Skip(1))
                     {
                         string value=key=="living"?N(row[key]):key=="people"||key=="jobless"?ReportHeads(row[key]):ReportRate(row[key]);
                         var cell=ReportCopy(line,value,13);
                         cell.style.width=Length.Percent(17.5f);
-                        if(key=="fed"&&(double?)row["famine"]["share"]>0)cell.style.color=BarRed;
+                        if(key=="fed"&&(starving||declared))cell.style.color=declared?BarRed:BarGold;
                         if(key=="living"||key=="jobless"){
                             cell.pickingMode=PickingMode.Position;
                             BarAction(cell,"Explain "+title,()=>Navigate("drawer",(key=="living"?"needs:":"jobless:")+id));
@@ -481,9 +516,16 @@ namespace Ledger.Player
                     var facts=ReportLine(body);facts.style.flexWrap=Wrap.Wrap;
                     foreach(var (key,title) in new[]{("literacy","Literacy"),("city","In cities"),("disease","Disease"),("fed","Fed")})
                     {
-                        var fact=ReportCopy(facts,title+"   "+ReportRate(row[key]));
+                        string reading=key=="disease"?(double?)row[key] is double disease?disease>0?"cholera":"none":"—":ReportRate(row[key]);
+                        var fact=ReportCopy(facts,title+"   "+reading);
+                        if(reading=="cholera")fact.style.color=BarRed;
                         fact.style.width=Length.Percent(50);
                         if(key!="city"){fact.pickingMode=PickingMode.Position;BarAction(fact,"Explain "+title,()=>Navigate("drawer",key+":"+id));}
+                    }
+                    if(starving||declared){
+                        var alert=ReportCopy(body,severity,13,true);
+                        alert.style.color=declared?BarRed:BarGold;
+                        alert.style.backgroundImage=Binding("summary");
                     }
                     var stack=ReportLine(body,12);
                     foreach(var prof in row["profs"] as JArray??new JArray())
@@ -496,10 +538,32 @@ namespace Ledger.Player
                         bit.style.backgroundColor=tint;
                         bit.tooltip=prof["name"]+" "+ReportHeads(prof["heads"]);
                     }
-                    ReportCopy(body,string.Join("   ",row["profs"].Where(p=>(double)p["heads"]>0).OrderByDescending(p=>(double)p["heads"]).Take(4).Select(p=>p["name"]+" "+ReportHeads(p["heads"]))));
-                    ReportCopy(body,$"On plots {ReportHeads(row["onPlot"])}    Housing {ReportHeads(row["housing"])}    Rent {ReportMoney(row["rent"])}");
-                    ReportCopy(body,$"Births a month {ReportHeads(row["births"])}    Deaths a month {ReportHeads(row["deaths"])}");
-                    ReportCopy(body,$"Moved in {ReportHeads(row["migIn"])}    Moved out {ReportHeads(row["migOut"])}"+((bool?)row["outCapped"]==true?" capped":""));
+                    var jobs=ReportLine(body);jobs.style.flexWrap=Wrap.Wrap;
+                    foreach(var prof in row["profs"].Where(p=>(double)p["heads"]>0).OrderByDescending(p=>(double)p["heads"]).Take(4)){
+                        var key=ReportLine(jobs);key.style.width=Length.Percent(50);key.style.minHeight=21;
+                        var swatch=new VisualElement();key.Add(swatch);
+                        ColorUtility.TryParseHtmlString((string)report["palette"][(int)prof["p"]],out var tint);
+                        swatch.style.width=swatch.style.height=10;swatch.style.backgroundColor=tint;
+                        swatch.style.marginRight=5;
+                        ReportCopy(key,prof["name"]+" "+ReportHeads(prof["heads"]),12).style.flexShrink=1;
+                    }
+                    var details=ReportLine(body);details.style.flexWrap=Wrap.Wrap;
+                    details.style.marginTop=details.style.marginBottom=6;
+                    details.style.backgroundImage=Binding("summary");
+                    foreach(var (key,title,icon,why) in new[]{("onPlot","On plots","plot","plots"),("housing","Housing","building",null),
+                        ("rent","Rent","coin","rent"),("births","Births a month","people",null),("deaths","Deaths a month","cross","deaths"),
+                        ("migIn","Moved in","migration","migration"),("migOut","Moved out","migration","migration")}){
+                        var item=ReportLine(details);item.style.width=Length.Percent(50);item.style.minHeight=25;
+                        Art(item,icon=="building"?"ui-rail-building":"ui-ic-"+icon,14,14);
+                        var caption=ReportCopy(item,title,12);caption.style.flexGrow=caption.style.flexShrink=1;
+                        string quantity=key=="rent"?ReportMoney(row[key]):ReportHeads(row[key]);
+                        if(key=="migOut"&&(bool?)row["outCapped"]==true)quantity+=" capped";
+                        var value=ReportCopy(item,quantity,12,true);value.style.marginRight=6;
+                        if(why!=null){
+                            value.style.color=BarBlue;
+                            BarAction(item,"Explain "+title,()=>Navigate("drawer",why+":"+id));
+                        }
+                    }
                     var links=Row(body);
                     ReportLink(links,"See workers",()=>Open("workforce",id));
                     if((double?)row["famine"]["share"]>0||(bool?)row["famine"]["famine"]==true)
@@ -542,6 +606,7 @@ namespace Ledger.Player
                 int c=0;
                 foreach(string name in new[]{"Good","Avg price","Shortage","Balance","Sell","Buy"})
                     ReportCopy(head,name,11,true).style.width=Length.Percent(widths[c++]);
+                if(!food["rows"].Any())ReportCopy(body,"No staple goods.");
                 double peak=Math.Max(.00001,food["rows"].Select(g=>Math.Abs((double)g["balance"])).DefaultIfEmpty().Max());
                 foreach(var good in food["rows"])
                 {
@@ -552,12 +617,19 @@ namespace Ledger.Player
                     Art(label,"g-"+id,19,19);
                     ReportCopy(label,(string)good["name"],12,true).style.flexShrink=1;
                     BarAction(line,"Open "+good["name"],()=>Navigate("good",id));
-                    ReportCopy(line,ReportMoney(good["price"]),13).style.width=Length.Percent(widths[1]);
+                    var average=ReportCopy(line,ReportMoney(good["price"]),13);
+                    average.style.width=Length.Percent(widths[1]);
+                    average.pickingMode=PickingMode.Position;
+                    average.tooltip="Average price across these states, weighted by demand. See Local Prices for changes against each local base price.";
                     var shortage=ReportCopy(line,(bool)good["short"]?"Shortage":(bool)good["priced"]?"Priced out":"No Shortage");
                     shortage.style.width=Length.Percent(widths[2]);
                     if((bool)good["short"])shortage.style.color=BarRed;
+                    else if((bool)good["priced"])shortage.style.color=BarGold;
+                    shortage.pickingMode=PickingMode.Position;
+                    shortage.tooltip=(bool)good["short"]?"At least one state has unmet demand at the +75% price ceiling.":(bool)good["priced"]?"Some orders remain unfilled below the price ceiling.":"Every order is filled.";
                     double balance=(double)good["balance"];
                     var meter=new VisualElement();line.Add(meter);meter.style.width=Length.Percent(widths[3]);
+                    meter.tooltip=$"Sell {Qty((double)good["sell"])} minus buy {Qty((double)good["buy"])} a week";
                     var colour=balance<0?BarRed:BarGreen;
                     ReportCopy(meter,(balance<0?"▼ ":balance>0?"▲ ":"")+Qty(Math.Abs(balance)),12).style.color=balance==0?Paper:colour;
                     var rail=new VisualElement();meter.Add(rail);rail.style.height=4;rail.style.backgroundColor=Dark;
@@ -601,6 +673,9 @@ namespace Ledger.Player
                 var segments=new[]{("none","No starvation",BarGreen),("mild","Mild starvation",BarGold),("severe","Severe starvation",BarRed)};
                 ring.generateVisualContent+=ctx=>{
                     var pen=ctx.painter2D;pen.lineWidth=14;float start=-90;
+                    pen.BeginPath();pen.strokeColor=FineRule;
+                    pen.Arc(new Vector2(47,47),38,Angle.Degrees(-90),Angle.Degrees(270));pen.Stroke();
+                    if((double)d["people"]<=0)return;
                     foreach(var (key,_,color) in segments)
                     {
                         if((double)d[key]<=0)continue;
@@ -611,30 +686,75 @@ namespace Ledger.Player
                 };
                 foreach(var (key,name,color) in segments)
                 {
-                    var entry=ReportLine(hunger);
+                    var entry=ReportLine(hunger,20);
+                    entry.tooltip=key=="none"?"Food security of 40% or more.":key=="mild"?"Food security under 40% lowers births and raises deaths.":"Food security under 20% sharply lowers births and raises deaths.";
+                    var swatch=new VisualElement();entry.Add(swatch);
+                    swatch.style.width=swatch.style.height=8;swatch.style.marginRight=3;swatch.style.backgroundColor=color;
                     ReportCopy(entry,name,11).style.color=color;
                     ReportCopy(entry,ReportHeads(d[key]),11,true).style.flexGrow=1;
                     ReportCopy(entry,(double)d["people"]>0?ReportRate((double)d[key]/(double)d["people"]):"—",11);
                 }
+                if(food["starving"].Any())ReportStrip(body,"Starving states","ui-ic-warning");
                 foreach(var x in food["starving"])
                 {
                     string id=(string)x["id"];
-                    ReportLink(body,$"{x["name"]}    {ReportRate(x["starve"])} starving    {ReportRate(x["severe"])} severely"+((int)x["famine"]>0?"    Famine":""),()=>FoodScope(scope,id));
+                    var row=ReportLine(body);row.style.minHeight=35;
+                    bool selected=id==(string)filter["state"];
+                    row.style.backgroundImage=Binding(selected?"middle":"row");
+                    if(selected)Edge(row,Brass,1,3);
+                    Art(row,"ui-nav-state",15,15);
+                    var link=ReportCopy(row,(string)x["name"],13,true);
+                    link.style.color=BarBlue;link.style.flexShrink=1;
+                    link.pickingMode=PickingMode.Position;
+                    BarAction(link,"Open "+x["name"],()=>Navigate("state",id));
+                    var ratio=ReportCopy(row,ReportRate(x["starve"])+" starving",12,true);
+                    ratio.style.flexGrow=1;ratio.style.color=(double)x["starve"]>=.35?BarRed:BarGold;
+                    ReportCopy(row,ReportRate(x["severe"])+" severe",12,true).style.color=(double)x["severe"]>=.15?BarRed:BarGold;
+                    if((int)x["famine"]>0)ReportCopy(row,"   Famine",12,true).style.color=BarRed;
+                    BarAction(row,$"Show only {x["name"]} · {ReportRate(x["starve"])} of {ReportHeads(x["people"])} starving",()=>FoodScope(scope,id));
                 }
                 if(food["targetTriage"] is JObject triage)
                 {
                     ReportStrip(body,"What you can do in "+triage["name"],"ui-ic-crane");
-                    Text(body,(string)triage["text"],14);
+                    var reason=Text(body,$"{ReportRate(triage["share"])} starving, {ReportRate(triage["severe"])} severely. {triage["text"]}",14);
+                    reason.pickingMode=PickingMode.Position;
+                    reason.tooltip=$"Need {Qty((double)triage["need"])} {triage["goodName"]} a week · Short {Qty((double)triage["short"])} a week";
+                    int count=0;
                     foreach(var action in new[]{triage["best"]}.Concat(triage["also"] as JArray??new JArray()).OfType<JObject>())
                     {
                         var label=(string)action["label"]??(string)action["kind"];
-                        if(action["cmd"] is JObject cmd && cmd["args"] is JObject args)
-                            ReportLink(body,label,()=>Order((string)cmd["kind"],args,label));
-                        else Text(body,label,14,true);
-                        Text(body,$"{action["note"]}    {action["cost"]}    {action["time"]}    {action["side"]}",14);
+                        Action choose;
+                        if((string)action["kind"]=="laws")choose=()=>Open("laws");
+                        else if(action["cmd"] is JObject cmd&&cmd["args"] is JObject args)choose=()=>Order((string)cmd["kind"],args,label);
+                        else continue;
+                        var card=new VisualElement();body.Add(card);
+                        bool best=count++==0;
+                        card.style.backgroundImage=Binding(best?"lower":"summary");
+                        card.style.marginBottom=5;
+                        card.style.paddingLeft=card.style.paddingRight=8;
+                        card.style.paddingTop=card.style.paddingBottom=5;
+                        Edge(card,best?BarGold:FineRule,1,3);
+                        if(best)ReportCopy(card,"Recommended",13,true).style.color=BarGold;
+                        ReportLink(card,label,choose);
+                        if(!string.IsNullOrEmpty((string)action["note"]))ReportCopy(card,(string)action["note"]);
+                        foreach(var (field,icon) in new[]{("cost","coin"),("time","timer"),("side","warning")}){
+                            var detail=(string)action[field];
+                            if(string.IsNullOrEmpty(detail)||detail=="-")continue;
+                            var line=ReportLine(card);line.style.minHeight=19;
+                            Art(line,"ui-ic-"+icon,14,14).style.marginRight=4;
+                            var copy=ReportCopy(line,detail,12);copy.style.flexShrink=1;
+                            copy.style.unityTextAlign=TextAnchor.MiddleLeft;
+                            copy.style.color=field=="side"?BarGold:MutedInk;
+                        }
                     }
-                    foreach(var note in triage["notes"] as JArray??new JArray()) Text(body,(string)note,13);
-                    ReportLink(body,"Why?",()=>Navigate("drawer","fed:"+triage["state"]));
+                    foreach(var note in triage["notes"] as JArray??new JArray()){
+                        if(!System.Text.RegularExpressions.Regex.IsMatch((string)note,"(?i)not available|no .*lever|not a button|not offered|not yet"))continue;
+                        var locked=WelcomeLine(body,"ui-ic-lock",14);locked.style.minHeight=26;
+                        var copy=ReportCopy(locked,(string)note,13);copy.style.flexShrink=1;copy.style.color=MutedInk;
+                        count++;
+                    }
+                    if(count==0)ReportCopy(body,"No order available.");
+                    ReportLink(body,"Why? (full chain)",()=>Navigate("drawer","fed:"+triage["state"]));
                 }
                 else
                 {

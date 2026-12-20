@@ -226,6 +226,7 @@ namespace Ledger.Player
                 case "menu": CampaignMenu();Decorate(page);break;
                 case "saves": SaveMenu();break;
                 case "setup": ConfirmNewGame();break;
+                case "assets": Open("budget","assets");break;
                 case "planner": Plan(null);break;
                 case "alerts": Alerts();Frame("alerts");break;
                 case "site": Open("buildings");break;
@@ -240,12 +241,11 @@ namespace Ledger.Player
             Go(visits.Pop());
         }
 
-        partial void MapShortcut(VisualElement root);
+        partial void MountAtlas(VisualElement root, bool desk);
 
         void Desk()
         {
             Pause();
-            CloseAtlas();
             page.Clear();
             visits.Clear();
             Frame("desk");
@@ -271,7 +271,7 @@ namespace Ledger.Player
         {
             view["selectedBuilding"]=buildingId;
             var panel=Panel();
-            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{session.Issue(cmd);pending="Order queued for settlement.";},()=>Open("buildings"));
+            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{session.Issue(cmd);pending="Order queued for settlement.";},()=>Open("buildings"),this);
             Frame("site");
         }
 
@@ -291,14 +291,22 @@ namespace Ledger.Player
             root.style.flexGrow=1;
             root.style.minHeight=0;
             page.Add(root);
-            var scene=Art(root,route switch{
-                "markets" or "good" or "trade" or "overseas"=>"bg-market",
-                "laws" or "interests" or "radicals" or "diplomacy"=>"bg-politics",
-                "research"=>"bg-techtree",_=>"bg-buildings"},1440,810);
-            scene.scaleMode=ScaleMode.ScaleAndCrop;
-            scene.style.position=Position.Absolute;
-            scene.style.width=scene.style.height=Length.Percent(100);
-            scene.tintColor=new Color(.67f,.7f,.72f,1);
+            if (setup.Map == "earth1836")
+            {
+                try { MountAtlas(root, route == "desk"); }
+                catch (Exception error) { Failed(Panel(), error); return; }
+            }
+            else
+            {
+                var scene=Art(root,route switch{
+                    "markets" or "good" or "trade" or "overseas"=>"bg-market",
+                    "laws" or "interests" or "radicals" or "diplomacy"=>"bg-politics",
+                    "research"=>"bg-techtree",_=>"bg-buildings"},1440,810);
+                scene.scaleMode=ScaleMode.ScaleAndCrop;
+                scene.style.position=Position.Absolute;
+                scene.style.width=scene.style.height=Length.Percent(100);
+                scene.tintColor=new Color(.67f,.7f,.72f,1);
+            }
             var rail=new VisualElement();
             root.Add(rail);
             PlaceBox(rail,0,92,64,0);
@@ -330,7 +338,7 @@ namespace Ledger.Player
             outline.style.position=Position.Absolute;
             outline.style.right=6;outline.style.top=99;outline.style.bottom=plans==null?8:142;
             outline.style.width=245;
-            if(route=="laws")outline.style.display=DisplayStyle.None;
+            if(route=="laws"||route=="research"||route=="registry")outline.style.display=DisplayStyle.None;
             outline.style.backgroundColor=(Color)new Color32(35,34,31,232);
             Edge(outline,new Color32(133,111,74,255));
             lastOutline=null;
@@ -340,8 +348,8 @@ namespace Ledger.Player
                 root.Add(box);
                 var s=box.style;
                 s.position=Position.Absolute;s.top=92;s.left=64;s.bottom=plans==null?6:140;
-                bool side=new[]{"budget","paths","population","workforce","state","good","buildings","markets","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","why","drawer","log","gazette"}.Contains(route);
-                if(side)s.width=route=="markets"?456:440;else s.right=route=="laws"?30:258;
+                bool side=new[]{"budget","paths","population","workforce","state","good","site","buildings","construction","markets","marketorders","trade","diplomacy","freight","overseas","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","why","drawer","log","gazette"}.Contains(route);
+                if(side)s.width=route is "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas"?456:440;else s.right=route=="laws"||route=="research"||route=="registry"?30:258;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,new Color32(121,95,59,255),1,1);
                 var heading=Band(box,route=="buildings"?86:72);
@@ -360,11 +368,13 @@ namespace Ledger.Player
                 var center=new VisualElement();
                 heading.Add(center);
                 center.style.flexGrow=1;center.style.alignItems=Align.Center;
-                if(route=="population"||route=="workforce"||route=="paths"||route=="budget")
+                if(route=="population"||route=="workforce"||route=="paths"||route=="budget"||route=="markets"||route=="marketorders"||route=="trade"||route=="research")
                 {
                     center.style.flexDirection=FlexDirection.Row;
                     center.style.justifyContent=Justify.Center;
-                    Art(center,route=="budget"?"ui-ic-coin":route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
+                    if(route=="markets"||route=="marketorders"||route=="trade")Art(center,"fl-"+nation,39,26).style.marginRight=7;
+                    else if(route=="research")Art(center,"ui-ic-bulb",28,28).style.marginRight=6;
+                    else Art(center,route=="budget"?"ui-ic-coin":route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
                 }
                 center.style.paddingTop=7;
                 int size=title.Length>21?15:title.Length>15?18:22;
@@ -401,9 +411,8 @@ namespace Ledger.Player
                 root.Add(plans);plans.style.position=Position.Absolute;plans.style.bottom=0;
                 plans.style.width=Length.Percent(100);plans.style.height=140;Decorate(plans);
             }
-            else if(route=="desk" || route=="markets" || root.Children().Last().style.width.value.value==440)
+            else if(route is "desk" or "markets" or "marketorders" or "trade" or "diplomacy" or "freight" or "overseas" || root.Children().Last().style.width.value.value==440)
                 Dock(root);
-            if (route == "desk") MapShortcut(root);
             StatusBar(root);
             feedback=Inscription(root,"",13,true);
             feedback.style.position=Position.Absolute;

@@ -8,24 +8,65 @@ namespace Ledger.Player
 {
     public sealed partial class CampaignScreen
     {
+        static void ReportTrend(VisualElement parent,double[] values,double lo,double hi,string caption,bool fraction=false)
+        {
+            if(values.Length<2)return;
+            var chart=new VisualElement();
+            parent.Add(chart);
+            chart.style.height=fraction?64:96;
+            chart.style.marginTop=6;
+            chart.style.backgroundImage=Binding("inset");
+            Edge(chart,FineRule,.7f,3);
+            bool band=hi>lo;
+            double bottom=fraction?0:Math.Min(0,values.Min());
+            double top=fraction?1:Math.Max(Math.Max(0,values.Max()),band?hi:0);
+            double span=top-bottom<1e-9?1:top-bottom;
+            chart.tooltip=fraction?caption:$"Treasury · {ReportMoney(values[0])} to {ReportMoney(values.Last())}"+
+                (band?$"\nCash band · {ReportMoney(lo)} to {ReportMoney(hi)}":"");
+            chart.generateVisualContent+=ctx=>{
+                float w=chart.contentRect.width-12,h=chart.contentRect.height-12;
+                if(w<=0||h<=0)return;
+                float Y(double v)=>6+h*(1-Mathf.Clamp01((float)((v-bottom)/span)));
+                var p=ctx.painter2D;
+                if(band){
+                    p.fillColor=new Color(.45f,.79f,.57f,.17f);
+                    p.BeginPath();p.MoveTo(new Vector2(6,Y(lo)));p.LineTo(new Vector2(w+6,Y(lo)));
+                    p.LineTo(new Vector2(w+6,Y(hi)));p.LineTo(new Vector2(6,Y(hi)));p.ClosePath();p.Fill();
+                }
+                if(bottom<0&&top>0){
+                    p.strokeColor=BarRed;p.lineWidth=1;p.BeginPath();
+                    for(float x=6;x<w+6;x+=7){p.MoveTo(new Vector2(x,Y(0)));p.LineTo(new Vector2(x+3,Y(0)));}
+                    p.Stroke();
+                }
+                p.lineWidth=1.7f;p.strokeColor=BarGold;p.BeginPath();
+                p.MoveTo(new Vector2(6,Y(values[0])));
+                for(int i=1;i<values.Length;i++)p.LineTo(new Vector2(6+w*i/(values.Length-1),Y(values[i])));
+                p.Stroke();
+            };
+            ReportCopy(parent,caption,12).style.color=MutedInk;
+        }
+
         void Budget(JObject view,Action<JObject> issue,int tab=0)
         {
+            if((string)view["budgetTab"]=="assets")tab=2;
             var panel=Panel();
             if(!(view["fiscal"] is JObject f)||!(view["books"] is JObject books)){
                 Text(panel,"The budget is unavailable for this nation.");return;
             }
             string nation=(string)view["nation"];
+            var history=books["history"] as JObject;
+            VisualElement revenueAnchor=null,spendingAnchor=null;
             bool Flag(JToken x)=>x!=null&&x.Type!=JTokenType.Null&&(bool)x;
             double tax=f["taxWeek"].Values<double>().Sum()+(double)books["levy"]+(double)books["mint"];
             double expenses=f["spendWeek"].Values<double>().Sum();
-            var balance=ReportLine(panel,94);
+            var balance=ReportLine(panel,76);
             balance.style.justifyContent=Justify.Center;
             balance.style.backgroundImage=Painting("bg-market",true);
             balance.style.backgroundSize=new BackgroundSize(BackgroundSizeType.Cover);
             balance.style.unityBackgroundImageTintColor=new Color(.42f,.45f,.5f,1);
             Edge(balance,FineRule,1,4);
-            BarAction(balance,"Weekly balance",()=>Navigate("drawer","balance:"+nation));
-            var tabs=ReportLine(panel,56);
+            BarAction(balance,"Weekly balance · Taxes, duties, fees and minting less spending. Click for the full breakdown.",()=>Navigate("drawer","balance:"+nation));
+            var tabs=ReportLine(panel,42);
             var feedback=ReportCopy(panel,"",13,true);
             feedback.style.display=DisplayStyle.None;
             var body=new VisualElement();panel.Add(body);
@@ -47,28 +88,45 @@ namespace Ledger.Player
                     sign=="−"?(Color)new Color32(251,146,123,255):sign=="+"?(Color)new Color32(152,219,152,255):BarIvory;
                 return label;
             }
-            Amount(balance,tax-expenses,1,39).style.color=Paper;
+            var net=Amount(balance,tax-expenses,1,32);
+            net.style.unityFontStyleAndWeight=FontStyle.Bold;
+            net.style.textShadow=new TextShadow{offset=new Vector2(0,1.5f),blurRadius=2,color=Color.black};
+            if(Math.Abs(tax-expenses)<.005)net.style.color=Paper;
+            if((double?)history?["mean4"] is double mean){
+                balance.style.flexDirection=FlexDirection.Column;
+                var average=ReportLine(balance,21);average.style.justifyContent=Justify.Center;
+                ReportCopy(average,"4-week average   ",12).style.color=MutedInk;
+                Amount(average,mean,1,13);
+            }
             void Heading(string name,double? value=null,int dir=0)
             {
-                var line=ReportLine(body,39);
-                line.style.marginTop=12;line.style.paddingLeft=line.style.paddingRight=10;
+                var line=ReportLine(body,32);
+                if(name=="National Revenue")revenueAnchor=line;
+                if(name=="National Expenses")spendingAnchor=line;
+                line.style.marginTop=8;line.style.paddingLeft=line.style.paddingRight=10;
                 line.style.backgroundImage=Lacquer();
-                line.style.borderBottomWidth=2;line.style.borderBottomColor=BarGold;
-                ReportCopy(line,name,18).style.flexGrow=1;
-                line.ElementAt(0).style.unityTextAlign=TextAnchor.MiddleLeft;
+                line.style.borderBottomWidth=1;line.style.borderBottomColor=Brass;
+                line.style.borderTopWidth=.7f;line.style.borderTopColor=FineRule;
+                var caption=ReportCopy(line,name,16,true);
+                caption.style.flexGrow=1;
+                if(value.HasValue)caption.style.unityTextAlign=TextAnchor.MiddleLeft;
                 if(value.HasValue)Amount(line,value.Value,dir);
             }
             // The title unfolds fine controls independently of the five rate buttons.
             VisualElement Item(string name,string sub,double? amount,int dir,Action<VisualElement> draw=null,string explain=null)
             {
                 var line=ReportLine(body);
-                line.style.minHeight=string.IsNullOrEmpty(sub)?40:55;
+                line.style.minHeight=string.IsNullOrEmpty(sub)?32:46;
+                if(tab>=2){
+                    line.style.backgroundImage=Binding(name=="Principal"?"inset":"row");
+                    line.style.marginTop=3;Edge(line,FineRule,.7f,3);
+                }
                 line.style.paddingLeft=9;line.style.paddingRight=5;
                 line.style.borderBottomWidth=1;line.style.borderBottomColor=new Color(.9f,.84f,.7f,.13f);
                 var title=new VisualElement();line.Add(title);
                 title.style.flexGrow=1;title.style.flexBasis=0;title.style.minWidth=0;
                 title.style.paddingTop=title.style.paddingBottom=6;
-                var label=ReportCopy(title,name,16);
+                var label=ReportCopy(title,(draw==null?"":"›  ")+name,15);
                 label.style.color=(Color)new Color32(229,174,104,255);
                 label.style.unityTextAlign=TextAnchor.MiddleLeft;
                 if(!string.IsNullOrEmpty(sub)){
@@ -86,7 +144,11 @@ namespace Ledger.Player
                 if(draw!=null){
                     var extra=new VisualElement();body.Add(extra);
                     extra.style.backgroundColor=Slate;
-                    BarAction(title,name,()=>{if(extra.childCount>0)extra.Clear();else draw(extra);});
+                    extra.style.backgroundImage=Binding("summary");
+                    BarAction(title,"Show or hide "+name+" details",()=>{
+                        if(extra.childCount>0){extra.Clear();label.text="›  "+name;}
+                        else{draw(extra);label.text="⌄  "+name;}
+                    });
                 }
                 return mid;
             }
@@ -128,6 +190,60 @@ namespace Ledger.Player
                 apply.tooltip=$"{min*scale:0.##} to {max*scale:0.##}";
                 field.RegisterValueChangedCallback(evt=>apply.SetEnabled(evt.newValue>=min*scale&&evt.newValue<=max*scale));
             }
+            void Advice()
+            {
+                if(history==null)return;
+                double weekly=(double)history["balance"];
+                if((double?)history["loss"] is double loss&&loss>0){
+                    var warning=WelcomeLine(body,"ui-ic-warning",20);
+                    var detail=ReportCopy(warning,$"Bank failure · Treasury deposits lost {ReportMoney(loss)} outside spending. Weekly budget after this loss {ReportMoney(weekly-loss)}.",13,true);
+                    detail.style.flexShrink=1;detail.style.color=BarRed;
+                }
+                if(!(history["advice"] is JObject advice))return;
+                var card=new VisualElement();body.Add(card);
+                card.style.backgroundImage=Binding("upper");
+                card.style.paddingLeft=card.style.paddingRight=8;
+                card.style.paddingTop=card.style.paddingBottom=6;
+                Edge(card,Brass,.7f,3);
+                ReportCopy(card,"Deficit of "+ReportMoney(-weekly)+" a week",16,true).style.color=BarRed;
+                if((double?)history["weeks"] is double weeks){
+                    double lower=(double)history["lo"];
+                    ReportCopy(card,weeks<0?"The treasury is already overdrawn.":$"Reserves cover {Span(weeks)} of spending."+(weeks<lower?$" Below the {lower:0}-week band.":""));
+                }
+                foreach(var x in advice["changes"]){
+                    bool taxLine=(string)x["side"]=="tax";
+                    double delta=(double)x["d"];
+                    var line=ReportLine(card);line.style.minHeight=21;
+                    line.tooltip=$"{ReportMoney(x["first"])} to {ReportMoney(x["last"])} over {advice["elapsed"]} weeks.";
+                    Art(line,taxLine?"ui-ic-tax":"ui-ic-coin",14,14);
+                    var name=ReportCopy(line,(string)x["label"],12,true);
+                    name.style.flexGrow=name.style.flexShrink=1;
+                    name.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    var value=ReportCopy(line,ReportMoney(Math.Abs(delta))+(delta>0?" more":" less")+" per week",12);
+                    value.style.color=(delta>0)==taxLine?BarGreen:BarRed;
+                }
+                if(!advice["changes"].Any())ReportCopy(card,"No change recorded yet.",12);
+                if(advice["costs"].Any())ReportCopy(card,"Largest costs · "+string.Join(", ",advice["costs"].Select(x=>x["label"]+" "+ReportRate(x["share"]))),12);
+                var off=advice["off"].Values<string>().ToList();
+                if(off.Count>0)ReportCopy(card,"Not collected · "+string.Join(", ",off),12);
+                else if(!Flag(advice["raisable"])&&advice["atMax"].Any())
+                    ReportCopy(card,"At maximum · "+string.Join(", ",advice["atMax"].Values<string>()),12);
+                if(advice["suggestion"] is JObject sug){
+                    string key=(string)sug["key"];
+                    double rate=(double)sug["to"];
+                    string price=key=="profit"?ReportRate(rate):ReportMoney(rate);
+                    ReportLink(card,$"Raise {sug["label"]} to {price} (+{ReportMoney(sug["gain"])} a week)",
+                        ()=>Submit("set_tax",new{tax=key,rate})).tooltip=Flag(sug["covers"])?"Estimated to close the deficit.":"The maximum rate still leaves a deficit.";
+                }
+                var links=ReportLine(card);links.style.flexWrap=Wrap.Wrap;
+                if(off.Count>0||Flag(advice["raisable"]))ReportLink(links,off.Count>0?"Switch on "+off[0]:"Set another rate",()=>panel.ScrollTo(revenueAnchor));
+                if(Flag(advice["cuttable"]))ReportLink(links,"Cut a spending line",()=>panel.ScrollTo(spendingAnchor));
+                else ReportCopy(links,"No spending lines left to cut.",12);
+                ReportLink(links,Flag(books["finance"]?["spell"])?"Assets · no bonds sell in default":"Assets · issue bonds",()=>{tab=2;Draw();});
+                if(Flag(f["works"]))ReportLink(links,"Stop the works programme",()=>Submit("set_works",new{on=false}));
+                ReportLink(links,"Open Laws to add taxes",()=>Open("laws","laws"));
+            }
+            string Span(double weeks)=>weeks>=520?"over 10 years":weeks>=104?$"{Math.Floor(weeks/52+.5)} years":$"{Math.Floor(weeks+.5)} weeks";
             void Revenue()
             {
                 Heading("National Revenue",tax,1);
@@ -171,7 +287,11 @@ namespace Ledger.Player
                         foreach(var duty in books["duties"]){
                             string good=(string)duty["good"];
                             int g=setup.Tables["goods"].IndexOf(good);
-                            if(g>=0&&(double)f["duty"][g]>0)Art(mid,"g-"+good,19,19).tooltip=ReportRate(f["duty"][g]);
+                            if(g>=0&&(double)f["duty"][g]>0){
+                                var stamp=Art(mid,"g-"+good,19,19);
+                                stamp.pickingMode=PickingMode.Position;
+                                stamp.tooltip=setup.Tables["goods"][g]["name"]+" · "+ReportRate(f["duty"][g]);
+                            }
                         }
                     }
                 }
@@ -252,38 +372,66 @@ namespace Ledger.Player
             {
                 if(!(books["states"] is JObject ledger)){ReportCopy(body,"State accounts unavailable.");return;}
                 double Lost(JToken x)=>(double)x["waste"]+(double)x["owed"];
-                var rows=ledger["rows"].Where(x=>!waste||Lost(x)>.005).OrderByDescending(x=>waste?Lost(x):0).ToArray();
+                if(!ledger["rows"].Any()){if(!waste)ReportCopy(body,"This nation holds no states.");return;}
+                var rows=ledger["rows"].Where(x=>!waste||Lost(x)>.005)
+                    .OrderByDescending(x=>waste?Lost(x):(double)x["tax"]).ThenByDescending(x=>waste?0:(double)x["spend"]).ToArray();
                 if(waste)Heading("Unrealized Taxes",rows.Sum(Lost),-1);
                 var head=ReportLine(body,34);
-                void Title(string title,int width)=>ReportCopy(head,title,14,true).style.width=Length.Percent(width);
+                head.style.backgroundImage=Binding("tab");
+                head.style.marginBottom=3;
+                void Title(string title,int width)=>ReportCopy(head,title,13,true).style.width=Length.Percent(width);
                 Title("State",waste?40:33);
                 Title(waste?"Tax Waste":"Collection",waste?30:23);
                 if(!waste)Title("Expenses",22);
                 Title(waste?"Uncollected":"Taxes",waste?30:22);
                 if(waste&&rows.Length==0)ReportCopy(body,"No state lost taxes this week.");
                 foreach(var r in rows){
-                    var line=ReportLine(body,37);
+                    var line=ReportLine(body);line.style.minHeight=35;
+                    line.style.backgroundImage=Lacquer();line.style.marginBottom=2;
+                    Edge(line,FineRule,.6f,3);
                     string id=(string)r["id"];
-                    var state=ReportLink(line,(string)r["name"],()=>Navigate("state",id));
-                    state.style.width=Length.Percent(waste?39:32);
+                    var cell=ReportLine(line);
+                    cell.style.width=Length.Percent(waste?40:33);
+                    var marker=ReportCopy(cell," › ",16,true);marker.style.color=BarGold;
+                    var state=ReportCopy(cell,(string)r["name"],13,true);
+                    state.style.flexShrink=1;state.style.unityTextAlign=TextAnchor.MiddleLeft;
+                    state.pickingMode=PickingMode.Position;
+                    BarAction(state,"Open "+r["name"],()=>Navigate("state",id));
                     bool full=!((double?)r["need"]>0)||(double?)r["cap"]>=(double?)r["need"]-1e-9;
-                    var collection=waste?Amount(line,(double)r["waste"],-1):ReportCopy(line,ReportRate(r["collect"])+(full?" ✓":" ×"),14);
-                    collection.style.width=Length.Percent(waste?30:23);
-                    line.tooltip=(string)r["note"];
-                    if(waste){
-                        var details=new VisualElement();body.Add(details);
-                        BarAction(line,(string)r["note"],()=>{
-                            if(details.childCount>0){details.Clear();return;}
-                            ReportCopy(details,(string)r["note"]);
-                            if(!full)ReportLink(details,"Build tax offices here",()=>Plan("tax_offices",id));
-                            ReportLink(details,"Open state",()=>Navigate("state",id));
-                        });
+                    if(waste)Amount(line,(double)r["waste"],-1,14).style.width=Length.Percent(30);
+                    else{
+                        var collection=ReportLine(line);
+                        collection.style.width=Length.Percent(23);collection.style.justifyContent=Justify.Center;
+                        ReportCopy(collection,ReportRate(r["collect"]),13,true);
+                        if((double?)r["collect"]!=null)Art(collection,full?"ui-ic-check":"ui-ic-warning",14,14);
+                        Amount(line,(double)r["spend"],-1,14).style.width=Length.Percent(22);
                     }
-                    if(!waste)Amount(line,(double)r["spend"],-1).style.width=Length.Percent(22);
-                    Amount(line,(double)r[waste?"owed":"tax"],waste?-1:1).style.width=Length.Percent(waste?30:22);
+                    var sum=Amount(line,(double)r[waste?"owed":"tax"],waste?-1:1,14);
+                    sum.style.width=Length.Percent(waste?30:22);
+                    if(waste&&(double)r["owed"]>.005){
+                        double due=(double)r["tax"]+Lost(r);
+                        if(due>0)sum.text+=$" (−{100*(double)r["owed"]/due:0.0}%)";
+                    }
+                    var details=new VisualElement();body.Add(details);
+                    details.style.backgroundImage=Binding("row");
+                    BarAction(line,(string)r["note"],()=>{
+                        if(details.childCount>0){details.Clear();marker.text=" › ";return;}
+                        marker.text=" ⌄ ";
+                        var note=ReportCopy(details,(string)r["note"]);
+                        note.style.marginTop=note.style.marginBottom=5;
+                        var totals=ReportLine(details,25);totals.style.justifyContent=Justify.SpaceAround;
+                        ReportCopy(totals,"Tax waste   "+ReportMoney(r["waste"]));
+                        ReportCopy(totals,"Uncollected   "+ReportMoney(r["owed"]));
+                        totals.tooltip="Tax waste is due but never requested. Uncollected taxes were requested but could not be paid.";
+                        var actions=ReportLine(details,36);actions.style.justifyContent=Justify.Center;
+                        if(!full)ReportLink(actions,"Build tax offices here",()=>Plan("tax_offices",id));
+                        ReportLink(actions,"Open state",()=>Navigate("state",id));
+                    });
                 }
                 if(waste)return;
                 var rest=ReportLine(body,36);
+                rest.style.backgroundImage=Binding("summary");
+                rest.tooltip="National receipts and spending, including tariffs, bond payments and bank rescues.";
                 ReportCopy(rest,"Nation-wide").style.width=Length.Percent(56);
                 Amount(rest,(double)ledger["rest"]["spend"],-1).style.width=Length.Percent(22);
                 Amount(rest,(double)ledger["rest"]["tax"],1).style.width=Length.Percent(22);
@@ -294,18 +442,48 @@ namespace Ledger.Player
                 if(!(books["finance"] is JObject finance)){ReportCopy(body,"This map does not run the banking system.");return;}
                 if(tab==2){
                     if((double?)finance["limit"] is double limit)
-                        ReportCopy(body,$"Credit limit {ReportMoney(limit)}: room for {ReportMoney(limit-(double)finance["debt"])} more of bonds. Unsold at the limit opens a default spell.");
+                        ReportCopy(body,$"Credit limit {ReportMoney(limit)}: room for {ReportMoney(Math.Max(0,limit-(double)finance["debt"]))} more of bonds. Unsold at the limit opens a default spell.");
                     Heading("Treasury");
-                    Item("Reserves","",(double)view["treasury"],0);
-                    ReportCopy(body,expenses==0?"Cash band: — no spending yet":$"Reserves cover {(double)view["treasury"]/expenses:0.0} weeks of spending");
+                    string Change(string key)=>(double?)history?[key] is double d?"Change   "+(d>0?"+":"")+ReportMoney(d):"";
+                    var reserve=Item("Reserves",Change("cashChange"),(double)view["treasury"],0);
+                    if((double?)history?["weeks"] is double covered){
+                        var track=ReportLine(reserve,9);track.style.width=85;track.style.backgroundColor=Dark;
+                        var fill=new VisualElement();track.Add(fill);fill.style.height=7;
+                        fill.style.width=Length.Percent(100*Mathf.Clamp01((float)(covered/(double)history["hi"])));
+                        fill.style.backgroundColor=covered<0?BarRed:BarGold;
+                        track.tooltip="The bar fills when reserves reach the top of the cash band.";
+                    }
+                    var cash=ReportLine(body,29);cash.style.justifyContent=Justify.Center;
+                    string band="Cash band · no spending yet";
+                    if((double?)history?["weeks"] is double weeks){
+                        double lo=(double)history["lo"],hi=(double)history["hi"];
+                        band=weeks<0?"Overdrawn · the treasury owes money":$"{Span(weeks)} of spending · Band {lo:0}–{hi:0} weeks"+(weeks<lo?" · below":weeks>hi?" · above":"");
+                    }else if(expenses>0)band=Span((double)view["treasury"]/expenses)+" of spending";
+                    ReportCopy(cash,band).style.color=BarBlue;
+                    BarAction(cash,"Explain the cash band",()=>Navigate("drawer","cashband:"+nation));
                     var forecast=books["forecast"];
                     if((string)forecast?["kind"]=="cash")Item("If nothing changes","in 5 years",(double?)forecast["in5"],0);
-                    else if((string)forecast?["kind"]=="runs-out")ReportCopy(body,"If nothing changes, reserves run out in "+forecast["when"]);
+                    else if((string)forecast?["kind"]=="runs-out")ReportCopy(body,"If nothing changes, reserves run out in "+forecast["weeks"]+" weeks ("+forecast["when"]+")");
+                    if(history?["treasury"] is JArray series&&series.Count>=3){
+                        var values=series.Values<double>().ToArray();
+                        double lo=(double)history["lowCash"],hi=(double)history["highCash"];
+                        string caption=$"Treasury · last {values.Length} weeks"+(hi>lo?" · shaded cash band":"")+(values.Min()<0&&Math.Max(hi,values.Max())>0?" · dashed £0":"");
+                        ReportTrend(body,values,lo,hi,caption);
+                    }
                     Heading("Investment Pool");
-                    Item("Investment Pool","",(double?)books["pool"],0);
+                    Item("Investment Pool",Change("poolChange"),(double?)books["pool"],0,null,"pool:"+nation);
                     Heading("Loans");
-                    if((double?)finance["limit"] is double credit)Item("Remaining Credit","of "+ReportMoney(credit),Math.Max(0,credit-(double)finance["debt"]),0);
+                    if(Flag(finance["spell"]))ReportCopy(body,"In default",14,true).style.color=BarRed;
                     Item("Principal","Interest Rate: "+ReportRate(finance["rate"]),(double)finance["debt"],0);
+                    if((double?)finance["limit"] is double credit){
+                        double left=Math.Max(0,credit-(double)finance["debt"]);
+                        Item("Remaining Credit","of "+ReportMoney(credit),left,0);
+                        var track=ReportLine(body,7);track.style.backgroundColor=Color.black;
+                        var fill=new VisualElement();track.Add(fill);
+                        fill.style.width=Length.Percent(credit>0?Mathf.Clamp01((float)(left/credit))*100:0);
+                        fill.style.height=5;fill.style.backgroundColor=BarGold;
+                        track.tooltip="Credit limit less outstanding bonds. The bar shows the share still available.";
+                    }
                 }else{
                     var types=books["types"].Children<JObject>().ToList();
                     var sites=books["sites"].Children<JObject>().ToList();
@@ -317,11 +495,20 @@ namespace Ledger.Player
                     Item("Investment pool","",(double?)books["pool"],0,null,"pool:"+nation);
                     if(books["held"] is JObject held){
                         string type=(string)held["type"];
-                        ReportLink(body,"Held back · "+Name(type)+" · See why",()=>Plan(type));
+                        string place=(int?)held["state"] is int s?" in "+setup.Tables["states"][s]["name"]:"";
+                        var reason=(string)types.FirstOrDefault(t=>(string)t["type"]==type)?["reason"]??((string)held["why"])?.Replace('_',' ');
+                        ReportLink(body,"Held back · "+Name(type)+place+" · See why",()=>Plan(type));
+                        if(!string.IsNullOrEmpty(reason))ReportCopy(body,reason,13).style.color=BarGold;
                     }else ReportCopy(body,"Held back    none: investors are not holding back");
                     ReportCopy(body,"Owners pay a new building from the pool as far as it reaches. Only the shortfall is borrowed from the banks.");
                     void Fold(string label,Action<VisualElement> draw){
                         var button=ReportLink(body,"›   "+label,()=>{});
+                        button.style.backgroundImage=Lacquer();
+                        button.style.marginTop=5;button.style.minHeight=31;
+                        button.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        button.style.paddingLeft=9;
+                        button.style.fontSize=14;
+                        Edge(button,FineRule,.7f,3);
                         var more=new VisualElement();body.Add(more);
                         button.clicked+=()=>{
                             if(more.childCount==0){button.text="⌄   "+label;draw(more);}
@@ -330,7 +517,7 @@ namespace Ledger.Player
                     }
                     string Name(string type)=>(string)setup.Tables.Find("buildings",type)?["name"]??type;
                     Fold("Being built, by good",parent=>{
-                        if(!books["coming"].HasValues)ReportCopy(parent,"No new production under construction.");
+                        if(!books["coming"].HasValues)ReportCopy(parent,sites.Count==0?"Nothing being built.":"No site under way makes a traded good.");
                         foreach(var x in books["coming"]){
                             string id=(string)x["id"];
                             var row=ReportLine(parent,33);
@@ -360,14 +547,40 @@ namespace Ledger.Player
                         foreach(var site in sites.Take(60)){
                             string type=(string)site["type"];
                             var state=setup.Tables["states"][(int)site["state"]];
-                            var row=ReportLine(parent);
-                            ReportLink(row,Name(type)+" × "+site["size"],()=>Plan(type));
-                            ReportLink(row,(string)state["name"],()=>Navigate("state",(string)state["id"]));
-                            ReportCopy(row,ReportRate(site["frac"]));
-                            ReportLink(parent,$"Build time {site["weeks"]} weeks · Age {site["age"]} · "+((int?)site["stuck"]>0?"stalled":"working"),()=>Navigate("drawer","project:"+site["id"]));
-                            if(site["want"] is JObject want)
-                                foreach(var good in want.Properties().Where(x=>(double)x.Value>0).Take(3))
-                                    ReportLink(parent,$"{good.Name} · {(double)good.Value:0.##}",()=>Navigate("good",good.Name));
+                            var card=new VisualElement();parent.Add(card);
+                            card.style.backgroundImage=Binding("row");
+                            card.style.marginTop=4;
+                            card.style.paddingLeft=card.style.paddingRight=4;
+                            card.style.paddingBottom=4;
+                            Edge(card,FineRule,.6f,3);
+                            var row=ReportLine(card);row.style.minHeight=39;
+                            Art(row,"b-"+type,32,32);
+                            var project=ReportLink(row,Name(type)+" × "+site["size"],()=>Plan(type));
+                            project.style.flexGrow=project.style.flexShrink=1;
+                            var place=ReportLink(row,(string)state["name"],()=>Navigate("state",(string)state["id"]));
+                            place.style.flexShrink=1;
+                            ReportCopy(row,ReportRate(site["frac"]),13,true).style.width=46;
+                            var track=ReportLine(card,5);track.style.backgroundColor=Color.black;
+                            var bar=new VisualElement();track.Add(bar);
+                            bar.style.width=Length.Percent(Mathf.Clamp01((float)site["frac"])*100);
+                            bar.style.height=3;bar.style.backgroundColor=BarGold;
+                            string status=(int?)site["stall"]>0?$"stalled {site["stall"]} wk":
+                                (int?)site["stuck"]>=2?$"idle {site["stuck"]} wk"+
+                                    ((double?)site["crew"]<.01?" · no construction workers":Flag(site["pub"])?" · government construction funding":""):"working";
+                            var entry=ReportLink(card,$"Build time {site["weeks"]} weeks · Age {site["age"]} · "+status,()=>Navigate("drawer","project:"+site["id"]));
+                            if(status!="working")entry.style.color=BarGold;
+                            var waiting=ReportLine(card);waiting.style.flexWrap=Wrap.Wrap;
+                            if(Flag(site["priority"]))ReportCopy(waiting,"Priority    ",12,true).style.color=BarGold;
+                            ReportCopy(waiting,"Waiting for   ",12).style.color=MutedInk;
+                            var required=(site["want"] as JObject)?.Properties().Where(x=>(double)x.Value>0).Take(3).ToArray();
+                            if(required==null||required.Length==0)ReportCopy(waiting,"nothing",12);
+                            else foreach(var good in required){
+                                var item=ReportLine(waiting,25);
+                                Art(item,"g-"+good.Name,20,20);
+                                string name=(string)setup.Tables.Find("goods",good.Name)?["name"]??good.Name;
+                                ReportCopy(item,$"{name} · {(double)good.Value:0.##}    ",12).style.color=BarBlue;
+                                BarAction(item,"Open "+name,()=>Navigate("good",good.Name));
+                            }
                         }
                     });
                 }
@@ -379,11 +592,12 @@ namespace Ledger.Player
                 panel.scrollOffset=Vector2.zero;
                 foreach(int i in new[]{0,1,2,3}){
                     var button=ReportLink(tabs,new[]{"Overview","States","Assets","Capital"}[i],()=>{tab=i;Draw();});
-                    button.style.width=Length.Percent(24.4f);button.style.height=39;
-                    button.style.fontSize=16;
+                    button.style.width=Length.Percent(24.4f);button.style.height=31;
+                    button.style.fontSize=14;
                     ReportTab(button,tab==i);
                 }
                 if(tab==0){
+                    Advice();
                     if(books["pressure"]!=null){
                         var line=ReportLine(body,37);
                         ReportCopy(line,$"Tax pressure · {books["pressure"]} · {(int)books["effect"]:+0;-0;0} legitimacy   ",14);

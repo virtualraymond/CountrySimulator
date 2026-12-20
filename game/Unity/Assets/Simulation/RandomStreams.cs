@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Ledger.Simulation
 {
-    public sealed class RandomStreams
+    public sealed partial class RandomStreams
     {
         public string Seed { get; }
         readonly Dictionary<string, Stream> streams = new Dictionary<string, Stream>(StringComparer.Ordinal);

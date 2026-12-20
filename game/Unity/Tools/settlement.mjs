@@ -5,17 +5,23 @@ import { interfaceView, recordJournal } from './views/interface.mjs';
 import { institutionPacket, applyGrowth } from './views/institutions.mjs';
 import { methodInputs } from './views/buildings.mjs';
 import { diplomacy, recordMoves } from './views/diplomacy.mjs';
-import { budgetUI } from './views/budget-ui.mjs';
+import { budgetUI, recordBudget } from './views/budget-ui.mjs';
 import { debt } from './views/debt.mjs';
-import { workforce } from './views/workforce.mjs';
+import { workforce, recordWorkforce } from './views/workforce.mjs';
+import { earthActivity } from './worker/snapshot.js';
 import { summariseHouseholds } from './worker/host.js';
 import { trade } from './views/trade.mjs';
 import { events, eventStatus, recordEvents } from './views/events.mjs';
-import { verdict } from './views/verdict.mjs';
+import { verdict, recordVerdict } from './views/verdict.mjs';
 import * as people from './core/people.js';
 import { research } from './views/research.mjs';
 import { createForecast } from './worker/forecast.js';
 import { construction, recordWork, trends } from './views/construction.mjs';
+import { saleOffer } from './core/fiscal/statebuild.js';
+import { subsidisedOf } from './core/fiscal/levies.js';
+import { offer as natOffer } from './core/fiscal/nationalize.js';
+import { marketUI } from './views/market-ui.mjs';
+import { buildPlan } from './worker/build-plan.js';
 import { laws } from './views/laws.mjs';
 // Transitional desktop worker. Private, line-delimited stdio to one Unity player.
 import { createInterface } from 'node:readline';
@@ -38,6 +44,7 @@ const content = fileURLToPath(new URL('../', import.meta.url));
 const scratch = process.argv[2];
 const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
 let sim, n, result = '';
+let showEarth=false;
 const receipts = [];
 function receipt(kind,rejection) {
   receipts.push(kind.replaceAll('_',' ') + (rejection ? ' declined · ' + rejection.replaceAll('_',' ') : ' accepted'));
@@ -56,6 +63,7 @@ const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind,
 
 let loading;
 async function start({map, fresh, nation}) {
+  showEarth = map === "earth1836";
   purchases = null;
   forecast = createForecast();
   warnings = [];
@@ -101,8 +109,8 @@ function resumeLoad(reply) {
 function ready(nation) {
   n = sim.tables.nations.index.get(nation);
   if (n == null) throw Error('Nation absent from selected map');
-  recordJournal(sim,[]);
-  recordWork(sim);
+  recordJournal(sim,[]); recordVerdict(sim,[]);
+  recordWork(sim); recordWorkforce(sim); recordBudget(sim);
   return {...describe(),commands:openingKinds};
 }
 
@@ -114,8 +122,32 @@ function describe(panel) {
     population:states.map(i=>w.households.pop[i]), treasury:w.nations.treasury[n],
     debt:w.nations.debt?.[n] ?? 0, econ:w.nations.econ[n], result,
     ended:w.progress?.over?.kind, alerts:[]};
+  // Include graphics only with completed campaign views. Map reads never
+  // send a command, flush orders, or ask for state during settlement.
+  if (showEarth && !panel) {
+    const { landscape, atlasRails, atlasPorts } = earthActivity(w);
+    const encode = values => Buffer.from(Float32Array.from(values).buffer).toString('base64');
+    v.earth = { version: 2, landscape: encode(landscape), rails: encode(atlasRails), ports: encode(atlasPorts) };
+  }
   if (panel?.startsWith('ui/')) return Object.assign(v, interfaceView(sim,n,panel.slice(3)));
+  if (panel?.startsWith('plan/')) {
+    const type=panel.slice(5);
+    const plan=buildPlan({sim,me:n,hist:trends(sim)},type,{size:1});
+    const built=new Map();
+    plan.builtByType={};
+    for(const b of w.buildings){
+      if(b.into!=null || w.states.nation[b.state]!==n) continue;
+      const state=t.states.rows[b.state].id;
+      const levels=b.plot || b.type==='plots' ? b.built : b.levels;
+      plan.builtByType[b.type]=(plan.builtByType[b.type]??0)+(levels??0);
+      if(b.type!==type)continue;
+      built.set(state,(built.get(state)??0)+(levels??0));
+    }
+    for(const row of plan.states) row.built=built.get(row.state)??0;
+    return {plan};
+  }
   if (panel === 'markets') {
+    v.marketUI=marketUI(sim,n);
     v.markets = {};
     const count = t.goods.rows.length;
     const history = trends(sim);
@@ -126,7 +158,8 @@ function describe(panel) {
   }
   if (panel === 'buildings') {
     v.methodInputs = methodInputs(sim,n);
-    v.buildings = w.buildings.filter(b=>w.states.nation[b.state]===n);
+    v.buildings = w.buildings.filter(b=>w.states.nation[b.state]===n)
+      .map(b=>({...b,sale:saleOffer(w,t,b,n),subsidised:subsidisedOf(w,n,b),nat:natOffer(w,t,b,n)}));
     v.methodLocks = {};
     for (const m of t.methods?.rows ?? []) if (!methodOpen(w,t,n,m.id)) v.methodLocks[m.id] = m.needsText || 'Requires research';
     for (const r of t.methodsteps?.rows ?? []) if (!stepOpen(w,t,n,r)) v.methodLocks[r.id] = r.needsText || 'Requires research';
@@ -256,11 +289,11 @@ async function handle(msg) {
     opening = null;
     purchases = summariseHouseholds(sim,scratch?.hh);
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
-    recordJournal(sim,reasons);
+    recordJournal(sim,reasons); recordVerdict(sim,reasons);
     recordEvents(sim,n,reasons);
     recordMoves(sim,reasons);
     warnings = forecast.next(sim,trends(sim),n);
-    recordWork(sim);
+    recordWork(sim); recordWorkforce(sim); recordBudget(sim);
     if (receipts.length) result = 'Week ' + sim.world.week + ' · ' + receipts.join(' · ');
   }
   if (msg.action === 'save') {
