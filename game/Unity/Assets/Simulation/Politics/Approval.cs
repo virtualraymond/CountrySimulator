@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -50,14 +51,83 @@ namespace Ledger.Simulation
             }
         }
 
+        internal sealed class Inputs
+        {
+            internal int N,S,P,Week,Months,GrainPos,LawCount,Tariff,Spending;
+            internal double[] owner,heads,lsr,jobless,bread,grain,profit,weight,local,rad,loy;
+            internal double[] law,leader,opposition,cabinet,rank,mood,clout,fix,ended,phaseEnd,phase;
+            internal double[] lent,debt,output,union,rate,spend,works;
+            internal sbyte[] Calc;
+            internal double[] Stance,Budget;
+            internal double[][] Tax,Phases;
+            internal int[][][] Shifts;
+            internal (int Nation,int Group,int Step,int Until,double Add)[] Mods;
+            internal (int Nation,int Group,int Until,double Value)[] Memory;
+
+            internal static double[][] Grid(JToken rows) => rows.Select(row=>row.Values<double>().ToArray()).ToArray();
+            internal void Events(JToken mods,JToken memory)
+            {
+                Mods=mods.Select(m=>((int)m["nation"],(int)m["group"],(int)m["step"],(int)m["until"],(double)m["add"])).ToArray();
+                Memory=memory.Select(m=>((int)m["nation"],(int)m["group"],(int)m["until"],(double)m["value"])).ToArray();
+            }
+        }
+
+        // Packet compatibility for standalone checks.
         public static JObject Run(JObject packet)
         {
-            int N = (int)packet["N"], S = (int)packet["S"], P = (int)packet["P"];
-            int week = (int)packet["week"], months = (int)packet["months"], grainPos = (int)packet["grainPos"];
-            double[] Read(string name) => Unpack(packet[name]);
-            double[] owner = Read("owner"), heads = Read("heads"), lsr = Read("lsr"), jobless = Read("jobless"),
-                bread = Read("bread"), grain = Read("grain"), profit = Read("profit"), weight = Read("weight"),
-                local = Read("local"), rad = Read("rad"), loy = Read("loy");
+            var bytes=(byte[])packet["calc"];
+            var input=new Inputs {
+                N=(int)packet["N"],S=(int)packet["S"],P=(int)packet["P"],Week=(int)packet["week"],
+                Months=(int)packet["months"],GrainPos=(int)packet["grainPos"],LawCount=(int)packet["nL"],
+                Tariff=(int)packet["tariff"],Spending=(int)packet["spending"],Calc=new sbyte[bytes.Length],
+                Stance=packet["stance"].Values<double>().ToArray(),Budget=packet["budget"].Values<double>().ToArray(),
+                Tax=Inputs.Grid(packet["tax"]),Phases=Inputs.Grid(packet["phases"]),
+                Shifts=packet["shifts"].Select(group=>group.Select(list=>list.Values<int>().ToArray()).ToArray()).ToArray(),
+                owner=Unpack(packet["owner"]),
+                heads=Unpack(packet["heads"]),
+                lsr=Unpack(packet["lsr"]),
+                jobless=Unpack(packet["jobless"]),
+                bread=Unpack(packet["bread"]),
+                grain=Unpack(packet["grain"]),
+                profit=Unpack(packet["profit"]),
+                weight=Unpack(packet["weight"]),
+                local=Unpack(packet["local"]),
+                rad=Unpack(packet["rad"]),
+                loy=Unpack(packet["loy"]),
+                law=Unpack(packet["law"]),
+                leader=Unpack(packet["leader"]),
+                opposition=Unpack(packet["opposition"]),
+                cabinet=Unpack(packet["cabinet"]),
+                rank=Unpack(packet["rank"]),
+                mood=Unpack(packet["mood"]),
+                clout=Unpack(packet["clout"]),
+                fix=Unpack(packet["fix"]),
+                ended=Unpack(packet["ended"]),
+                phaseEnd=Unpack(packet["phaseEnd"]),
+                phase=Unpack(packet["phase"]),
+                lent=Unpack(packet["lent"]),
+                debt=Unpack(packet["debt"]),
+                output=Unpack(packet["output"]),
+                union=Unpack(packet["union"]),
+                rate=Unpack(packet["rate"]),
+                spend=Unpack(packet["spend"]),
+                works=Unpack(packet["works"]),
+            };
+            Buffer.BlockCopy(bytes,0,input.Calc,0,bytes.Length);
+            input.Events(packet["stanceMods"],packet["memory"]);
+            var (values,changes)=Calculate(input);
+            var data = new byte[values.Length * 8];
+            Buffer.BlockCopy(values, 0, data, 0, data.Length);
+            return new JObject { ["data"] = data, ["changes"] = changes };
+        }
+
+        internal static (double[] Values,byte[] Changes) Calculate(Inputs input)
+        {
+            int N=input.N,S=input.S,P=input.P;
+            int week=input.Week,months=input.Months,grainPos=input.GrainPos;
+            double[] owner = input.owner, heads = input.heads, lsr = input.lsr, jobless = input.jobless,
+                bread = input.bread, grain = input.grain, profit = input.profit, weight = input.weight,
+                local = input.local, rad = input.rad, loy = input.loy;
             var real = new double[N * P];
             var people = new double[N * P];
             var population = new double[N];
@@ -106,15 +176,15 @@ namespace Ledger.Simulation
                 grain60[n] += h * m60 / 60;
             }
 
-            double[] law = Read("law"), leader = Read("leader"), opposition = Read("opposition"),
-                cabinet = Read("cabinet"), rank = Read("rank"), mood = Read("mood"), clout = Read("clout"),
-                fix = Read("fix"), ended = Read("ended"), phaseEnd = Read("phaseEnd"), phase = Read("phase"),
-                lent = Read("lent"), debt = Read("debt"), output = Read("output"), union = Read("union"),
-                rate = Read("rate"), spend = Read("spend"), works = Read("works");
-            int nL = (int)packet["nL"], tariff = (int)packet["tariff"], spending = (int)packet["spending"];
-            var calc = (byte[])packet["calc"];
-            var shifts = packet["shifts"];
-            var phases = (JArray)packet["phases"];
+            double[] law = input.law, leader = input.leader, opposition = input.opposition,
+                cabinet = input.cabinet, rank = input.rank, mood = input.mood, clout = input.clout,
+                fix = input.fix, ended = input.ended, phaseEnd = input.phaseEnd, phase = input.phase,
+                lent = input.lent, debt = input.debt, output = input.output, union = input.union,
+                rate = input.rate, spend = input.spend, works = input.works;
+            int nL=input.LawCount, tariff=input.Tariff, spending=input.Spending;
+            var calc=input.Calc;
+            var shifts=input.Shifts;
+            var phases=input.Phases;
             double[] units = { .75, .55, .10, .10, .10 };
             var parts = new double[Parts];
             var values = new double[N * Groups * (Parts + 1)];
@@ -135,12 +205,12 @@ namespace Ledger.Simulation
                         int row = (int)law[n * Laws + lg];
                         if (row < 0) continue;
                         int c = unchecked((sbyte)calc[k * nL + row]);
-                        double stance = c == 127 ? (double)packet["stance"][row * Groups + g] : c;
+                        double stance = c == 127 ? (double)input.Stance[row * Groups + g] : c;
                         if (leader[k] != 255)
                             foreach (var shift in shifts[g][(int)leader[k]]) if ((int)shift == row) stance++;
-                        foreach (var mod in packet["stanceMods"])
-                            if ((int)mod["nation"] == n && (int)mod["group"] == g && (int)mod["step"] == row &&
-                                (int)mod["until"] > week) stance += (double)mod["add"];
+                        foreach (var mod in input.Mods)
+                            if (mod.Nation == n && mod.Group == g && mod.Step == row &&
+                                mod.Until > week) stance += mod.Add;
                         if (current == Depression && g == Mill && (row == tariff || row == spending)) stance++;
                         sum += Clamp(stance, -2, 2);
                     }
@@ -148,9 +218,9 @@ namespace Ledger.Simulation
                     parts[1] = ((int)cabinet[n] & (1 << g)) != 0 ? 0 : opposition[n] - (rank[k] == 2 ? 1 : 0);
                     double tax = 0;
                     for (int t = 0; t < 5; t++)
-                        tax += Clamp((double)packet["tax"][t][g] * rate[n * 5 + t] / units[t], -2, 2);
+                        tax += Clamp((double)input.Tax[t][g] * rate[n * 5 + t] / units[t], -2, 2);
                     parts[2] = tax;
-                    parts[3] = (double)packet["budget"][g] * Clamp((spend[n] - 1) / .25, -2, 2);
+                    parts[3] = (double)input.Budget[g] * Clamp((spend[n] - 1) / .25, -2, 2);
                     double program = 0;
                     if (works[n] != 0 && slump)
                         program += g == Leagues ? 2 : g == Grange ? 1 : g == Squires && rate[n * 5 + 1] > 0 ? -1 : 0;
@@ -175,7 +245,7 @@ namespace Ledger.Simulation
                     if (g == Mill) condition += Profit(profit, n, months);
                     parts[5] = condition;
                     double PhaseValue(int f) => f == Panic && g == Mill && (lent?[n] ?? 0) > 0 ? -1 :
-                        f >= 0 && f < phases.Count ? (double)phases[f][g] : 0;
+                        f >= 0 && f < phases.Length ? (double)phases[f][g] : 0;
                     double ph = PhaseValue(current);
                     if (ended[n] >= 0 && ended[n] != current)
                     {
@@ -184,9 +254,9 @@ namespace Ledger.Simulation
                     }
                     parts[6] = ph;
                     double memory = 0;
-                    foreach (var m in packet["memory"])
-                        if ((int)m["nation"] == n && (int)m["group"] == g && (int)m["until"] > week)
-                            memory += (double)m["value"];
+                    foreach (var m in input.Memory)
+                        if (m.Nation == n && m.Group == g && m.Until > week)
+                            memory += m.Value;
                     parts[7] = memory;
                     parts[8] = orbit && (g == Squires || g == Leagues || g == Grange) ? -2 : 0;
                     parts[9] = strength[k] > 0 ? 15 * difference[k] / strength[k] : 0;
@@ -198,9 +268,7 @@ namespace Ledger.Simulation
                     Mood(parts, a, mood[k], clout[k], changes, k * 5);
                 }
             }
-            var data = new byte[values.Length * 8];
-            Buffer.BlockCopy(values, 0, data, 0, data.Length);
-            return new JObject { ["data"] = data, ["changes"] = changes };
+            return (values,changes);
         }
     }
 }

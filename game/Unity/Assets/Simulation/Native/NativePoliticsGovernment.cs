@@ -52,23 +52,64 @@ namespace Ledger.Simulation
                 if(t["index"][need]!=null && !HasTech(w,n,need))return false;
             return true;
         }
-        public static int Stance(NativeWorld w,int n,int g,int row)
+        // Bind once for each contiguous evaluation. Do not cache across
+        // elections, changes of leader, or changes to temporary modifiers.
+        readonly struct PositionsForNation
         {
-            var p=w.State["politics"];var rows=LawRows(w);var r=rows[row];
-            int s=w.Column<sbyte>(p["calc"])[(n*8+g)*rows.Count+row];
-            if(s==127)s=Scalar.OptionalInteger(r["stances"]?[GroupKeys[g]])??0;
-            int lt=w.Column<byte>(p["leader"])[n*8+g];
-            if(lt<2)for(int i=0;i<2;i++)
+            readonly int start;
+            readonly JArray rows;
+            readonly int[][] order;
+            readonly sbyte[] calc;
+            readonly byte[] leaders;
+            readonly int[] additions;
+            readonly bool depression;
+
+            public PositionsForNation(NativeWorld w,int nation)
             {
-                int code=Shifts[g*4+lt*2+i];
-                if(Scalar.Text(r["group"])==LawKeys[code/10] && LawRow(w,code/10,code%10)==row)s++;
+                start=nation*8;
+                rows=LawRows(w);
+                order=OrderedLaws(w);
+                var p=w.State["politics"];
+                calc=w.Column<sbyte>(p["calc"]);
+                leaders=w.Column<byte>(p["leader"]);
+                depression=w.State["banks"] is JObject bank && bank["phase"] is JObject phase &&
+                    NativeWorld.IntegerAt(w.Column(phase),nation)==4;
+                additions=null;
+                foreach(var mod in p["stanceMods"])
+                {
+                    if(Scalar.Integer(mod["nation"])!=nation || Scalar.Integer(mod["until"])<=Scalar.Integer(w.State["week"]))continue;
+                    int group=Scalar.Integer(mod["group"]),step=Scalar.Integer(mod["step"]);
+                    if((uint)group>=8 || (uint)step>=(uint)rows.Count)continue;
+                    additions??=new int[8*rows.Count];
+                    additions[group*rows.Count+step]+=Scalar.Integer(mod["add"]);
+                }
             }
-            foreach(var m in p["stanceMods"])
-                if(Scalar.Integer(m["nation"])==n && Scalar.Integer(m["group"])==g && Scalar.Integer(m["step"])==row && Scalar.Integer(m["until"])>Scalar.Integer(w.State["week"]))s+=Scalar.Integer(m["add"]);
-            if(g==0 && w.State["banks"] is JObject bank && bank["phase"] is JObject phase &&
-                NativeWorld.IntegerAt(w.Column(phase), n)==4 && (row==LawRow(w,1,2)||row==LawRow(w,11,0)))s++;
-            return Math.Max(-2,Math.Min(2,s));
+
+            int Row(int code)
+            {
+                var list=order[code/10];
+                int step=code%10;
+                return step<list.Length ? list[step] : -1;
+            }
+
+            public int At(int g,int row)
+            {
+                int s=calc[(start+g)*rows.Count+row];
+                if(s==127)s=Scalar.OptionalInteger(rows[row]["stances"]?[GroupKeys[g]])??0;
+                int lt=leaders[start+g];
+                if(lt<2)
+                {
+                    int k=g*4+lt*2;
+                    if(Row(Shifts[k])==row)s++;
+                    if(Row(Shifts[k+1])==row)s++;
+                }
+                if(additions!=null)s+=additions[g*rows.Count+row];
+                if(g==0 && depression && (row==Row(12)||row==Row(110)))s++;
+                return Math.Max(-2,Math.Min(2,s));
+            }
         }
+
+        public static int Stance(NativeWorld w,int n,int g,int row) => new PositionsForNation(w,n).At(g,row);
         public static void InitHead(NativeWorld w)
         {
             var p=w.State["politics"];
@@ -113,6 +154,7 @@ namespace Ledger.Simulation
             var laws=LawRows(w);
             var order=OrderedLaws(w);
             var table=new GovernmentRefresh.Positions(laws.Count,LawKeys.Length);
+            var positions=new PositionsForNation(w,n);
             for(int lg=0;lg<order.Length;lg++)
             {
                 int start=table.Count;
@@ -120,7 +162,7 @@ namespace Ledger.Simulation
                 {
                     if(!LawOpen(w,n,Scalar.Text(laws[i]["id"])))continue;
                     table.Laws[table.Count]=i;
-                    for(int g=0;g<8;g++)table.Values[table.Count*8+g]=Stance(w,n,g,i);
+                    for(int g=0;g<8;g++)table.Values[table.Count*8+g]=positions.At(g,i);
                     table.Count++;
                 }
                 if(start==table.Count)continue;

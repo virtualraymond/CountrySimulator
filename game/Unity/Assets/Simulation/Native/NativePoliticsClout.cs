@@ -79,7 +79,6 @@ namespace Ledger.Simulation
                 return new JObject { ["week"]=week,["professions"]=jobs,["mods"]=p["orgMods"],
                     ["boosts"]=p["orgMult"] as JArray??new JArray() };
             }
-            static BinaryReader ReadPacket(JObject result)=>new BinaryReader(new MemoryStream((byte[])result["data"]));
             public void Count(JArray reasons,JObject scratch)
             {
                 var pin=(JObject)scratch?["politicsPin"]??Inputs();

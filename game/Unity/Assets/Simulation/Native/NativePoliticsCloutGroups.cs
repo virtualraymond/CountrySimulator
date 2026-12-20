@@ -12,35 +12,46 @@ namespace Ledger.Simulation
 
         sealed partial class GroupContext
         {
-            JArray ShiftRows() => new JArray(c["LEADER_SHIFT"].Select(group=>new JArray(group.Select(list=>
-                new JArray(list.Select(pair=>Row(Scalar.Integer(pair[0]),Scalar.Integer(pair[1]))))))));
-            JObject ApprovalPacket(JObject pin,JObject scratch)
+            Approval.Inputs ApprovalInputs(JObject pin,JObject scratch)
             {
-                var law=new JArray(Enumerable.Range(0,N*21).Select(i=>Row(i%21,(int)Get("law",i))));
-                var opposition=new JArray(Enumerable.Range(0,N).Select(n=>{
-                    double value=Get("legitimacy",n);return value>=75?0:value>=50?-1:value>=25?-2:-3;
-                }));
-                var calc=world.Column(p["calc"]);
-                var bytes=new byte[calc.Length];Buffer.BlockCopy(calc,0,bytes,0,bytes.Length);
-                var q=new JObject{["N"]=N,["S"]=S,["P"]=P,["week"]=week,["months"]=p["months"],["grainPos"]=p["grainPos"],
-                    ["law"]=Pack(law),["nL"]=info["nL"],["stance"]=info["stance"],["calc"]=bytes,
-                    ["shifts"]=ShiftRows(),["tariff"]=Row(Law("TARIFF"),2),["spending"]=Row(Law("PUBLIC_SPENDING"),0),
-                    ["stanceMods"]=p["stanceMods"],["memory"]=p["memory"],["opposition"]=Pack(opposition),
-                    ["tax"]=c["TAX_STANCE"],["budget"]=c["BUDGET_STANCE"],["phases"]=c["PHASE_APPROVAL"]};
-                void Add(string key,JToken t){if(Exists(t))q[key]=Pack(t);}
-                foreach(string key in "leader cabinet rank mood clout phaseEnd".Split(' '))Add(key,p[key]);
-                Add("fix",(p["fix"] as JObject)?["approval"]);Add("ended",p["endedPhase"]);
-                Add("grain",p["grainRing"]);Add("profit",p["profRing"]);Add("phase",state["banks"]?["phase"]);
-                Add("lent",state["central"]?["lent"]);Add("debt",state["nations"]["debt"]);Add("output",state["nations"]["outputYear"]);
-                Add("union",state["diplo"]["union"]);Add("owner",owner);
-                foreach(string key in "heads lsr jobless".Split(' '))Add(key,pin[key]);
-                Add("rate",pin["taxRate"]);Add("spend",pin["spendRatio"]);Add("works",pin["worksOn"]);
-                Add("bread",scratch["politicsBread"]);Add("weight",scratch["politicsWPG"]);
+                double[] Column(JToken token)
+                {
+                    if(!Exists(token))return null;
+                    if(token is JArray array)return array.Values<double>().ToArray();
+                    return NativeWorld.Numbers(world.Column(token));
+                }
+                var input=new Approval.Inputs {
+                    N=N,S=S,P=P,Week=week,Months=Scalar.Integer(p["months"]),GrainPos=Scalar.Integer(p["grainPos"]),
+                    LawCount=Scalar.Integer(info["nL"]),Tariff=Row(Law("TARIFF"),2),Spending=Row(Law("PUBLIC_SPENDING"),0),
+                    Stance=info["stance"].Values<double>().ToArray(),Calc=world.Column<sbyte>(p["calc"]),
+                    Shifts=c["LEADER_SHIFT"].Select(group=>group.Select(list=>list.Select(pair=>
+                        Row(Scalar.Integer(pair[0]),Scalar.Integer(pair[1]))).ToArray()).ToArray()).ToArray(),
+                    Tax=Approval.Inputs.Grid(c["TAX_STANCE"]),Budget=c["BUDGET_STANCE"].Values<double>().ToArray(),
+                    Phases=Approval.Inputs.Grid(c["PHASE_APPROVAL"]),law=new double[N*21],opposition=new double[N],
+                    leader=Column(p["leader"]),cabinet=Column(p["cabinet"]),rank=Column(p["rank"]),
+                    mood=Column(p["mood"]),clout=Column(p["clout"]),phaseEnd=Column(p["phaseEnd"]),
+                    fix=Column((p["fix"] as JObject)?["approval"]),ended=Column(p["endedPhase"]),
+                    grain=Column(p["grainRing"]),profit=Column(p["profRing"]),phase=Column(state["banks"]?["phase"]),
+                    lent=Column(state["central"]?["lent"]),debt=Column(state["nations"]["debt"]),
+                    output=Column(state["nations"]["outputYear"]),union=Column(state["diplo"]["union"]),owner=Column(owner),
+                    heads=Column(pin["heads"]),lsr=Column(pin["lsr"]),jobless=Column(pin["jobless"]),
+                    rate=Column(pin["taxRate"]),spend=Column(pin["spendRatio"]),works=Column(pin["worksOn"]),
+                    bread=Column(scratch["politicsBread"]),weight=Column(scratch["politicsWPG"])
+                };
+                input.Events(p["stanceMods"],p["memory"]);
+                for(int i=0;i<input.law.Length;i++)input.law[i]=Row(i%21,(int)Get("law",i));
+                for(int n=0;n<N;n++)
+                {
+                    double value=Get("legitimacy",n);
+                    input.opposition[n]=value>=75?0:value>=50?-1:value>=25?-2:-3;
+                }
                 if(Exists(p["rad"])&&world.Column(p["rad"]).Length==S*P&&Exists(scratch["politicsWSPG"]))
                 {
-                    Add("local",scratch["politicsWSPG"]);Add("rad",p["rad"]);Add("loy",p["loy"]);
+                    input.local=Column(scratch["politicsWSPG"]);
+                    input.rad=Column(p["rad"]);
+                    input.loy=Column(p["loy"]);
                 }
-                return q;
+                return input;
             }
             void DemandsFor(JObject pin,int n)
             {
@@ -48,6 +59,7 @@ namespace Ledger.Simulation
                 // Eligibility does not depend on the interest group. Preserve
                 // law and step order so equal gains still choose the first row.
                 int hours=Law("WORKING_HOURS");
+                var positions=new PositionsForNation(world,n);
                 var choices=new System.Collections.Generic.List<(int Group,int Step,int Row,int Current)>();
                 for (int lg=0;lg<21;lg++)
                 {
@@ -73,9 +85,9 @@ namespace Ledger.Simulation
                             if (previous!=option.Group)
                             {
                                 previous=option.Group;
-                                basis=Stance(world,n,g,option.Current);
+                                basis=positions.At(g,option.Current);
                             }
-                            int delta=Stance(world,n,g,option.Row)-basis;
+                            int delta=positions.At(g,option.Row)-basis;
                             if(delta>gain){gain=delta;best=option.Row;}
                         }
                     }
@@ -86,16 +98,15 @@ namespace Ledger.Simulation
             public void Approve(JArray reasons,JObject scratch)
             {
                 var pin=(JObject)scratch["politicsPin"];
-                var result=Approval.Run(ApprovalPacket(pin,scratch));
-                var changes=(byte[])result["changes"];
+                var (values,changes)=Approval.Calculate(ApprovalInputs(pin,scratch));
                 if(world.Column(p["parts"]).Length!=N*80)p["parts"]=world.AddColumn(new double[N*80]);
-                using var reader=ReadPacket(result);
+                int cursor=0;
                 for(int n=0;n<N;n++)
                 {
                     for(int k=n*8;k<n*8+8;k++)
                     {
-                        for(int j=0;j<10;j++)Put("parts",k*10+j,reader.ReadDouble());
-                        Put("approval",k,reader.ReadDouble());
+                        for(int j=0;j<10;j++)Put("parts",k*10+j,values[cursor++]);
+                        Put("approval",k,values[cursor++]);
                     }
                     var entering=new List<int>();
                     for(int g=0;g<8;g++)
