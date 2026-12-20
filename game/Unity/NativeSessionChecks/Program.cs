@@ -75,6 +75,7 @@ void Issue(int day){
     int version=session.OrderVersion;
     session.Issue(cmd);
     Require(session.OrderVersion==version+1,"order did not invalidate the displayed report");
+    Require((string)session.PendingOrders.Last()["kind"]==(string)cmd["kind"],"order not visible before acceptance");
     Require(before==cmd.ToString(),"mutated caller command");
 }
 void Cursor(int week,int day){
@@ -113,13 +114,19 @@ try{
             Output("resume-"+day,session.Snapshot());
         }
     }
-    session.Advance(false);
+    Require(session.PendingOrders.Count==3,"saved orders missing after reload");
+    await session.StartStep(false,1,()=>false);
+    Require(session.PendingOrders.Count==3,"worker changed the visible order list");
+    session.AcceptStep();
+    Require(session.PendingOrders.Count==2 && (bool)session.PendingOrders[0]["args"]["paused"]==false,
+        "settlement lost or replaced the later construction choice");
     Cursor(13,0);
     Output("week-13",session.Snapshot());
     var auto=slots.Export("auto-1");
     Output("auto",slots.Import(auto,null));
     session.Advance(true);
     Cursor(14,0);
+    Require(session.PendingOrders.Count==0,"settled orders still visible");
     Output("week-14",session.Snapshot());
     Require(auto.SequenceEqual(slots.Export("auto-1")),"changed autosave after next settlement");
     session.Dispose();
