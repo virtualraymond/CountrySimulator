@@ -38,6 +38,12 @@ namespace Ledger.Simulation
             return 1+.01*(Math.Min(levels,cap)-1);
         }
 
+        public static double SalesShare(NativeWorld w,JObject bd)
+        {
+            Price(w,bd,Lines(w,bd),(double?)bd["wage"]??0,false,true,out double sold);
+            return sold;
+        }
+
         public static JObject ExpectedWeek(NativeWorld w,JObject bd,double? wage=null) =>
             Price(w,bd,Lines(w,bd),wage??(double)bd["wage"],false,false,out _);
 

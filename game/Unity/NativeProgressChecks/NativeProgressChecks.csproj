@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Assets/Simulation/CampaignSetup.cs" />
+    <Compile Include="../Assets/Simulation/DMath.cs" />
+    <Compile Include="../Assets/Simulation/GameDate.cs" />
+    <Compile Include="../Assets/Simulation/GameTables.cs" />
+    <Compile Include="../Assets/Simulation/RandomStreams.cs" />
+    <Compile Include="../Assets/Simulation/SaveArrays.cs" />
+    <Compile Include="../Assets/Simulation/SaveEnvelope.cs" />
+    <Compile Include="../Assets/Simulation/SaveNumbers.cs" />
+    <Compile Include="../Assets/Simulation/Progress/*.cs" />
+    <Compile Include="../Assets/Simulation/Storage/NativeWorld.cs" />
+    <Compile Include="../Assets/Simulation/Storage/NativeData.cs" />
+    <Compile Include="../Assets/Simulation/Native/NativeProgress*.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>
