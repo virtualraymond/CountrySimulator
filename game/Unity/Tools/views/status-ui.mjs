@@ -45,6 +45,8 @@ export function statusUI(sim,n) {
     debt:money(E.debt),research:num(R.rp,1),standing:num(m.standing,0),bank:pct(m.credit.bankRate),
     people:kHeads(P.pop),jobless:kHeads(J.count),rate:pct(J.rate),starving:pct(F.starving),
     rad:pct(P.rad),loy:pct(P.loy),literacy:pct(P.literacy)};
+  const rank=w.verdict?.rank?.[n] ?? 0;
+  m.rank=rank<0 && w.verdict.rank instanceof Int8Array ? rank+256 : rank;
   m.works={underway:(w.sites??[]).filter(x=>!x.done&&!x.abandoned&&own[x.state]===n).length,
     waiting:(w.fiscal?.queue??[]).filter(x=>x.nation===n).length};
   return m;

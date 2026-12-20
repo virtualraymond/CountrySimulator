@@ -99,7 +99,7 @@ namespace Ledger.Player
                 Frame("population");
             }
             else if(ExtraPages.Contains(capture)) ShowInterface(capture,await Task.Run(()=>session.Inspect("ui/"+capture)));
-            else Render(capture,await Task.Run(()=>session.Inspect(capture)));
+            else Render(capture,await Task.Run(()=>session.Inspect(PanelSource(capture))));
             await CaptureInterface(path);
         }
 

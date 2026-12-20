@@ -208,6 +208,15 @@ namespace Ledger.Player
             }
         }
 
+        void ConfirmNewGame()
+        {
+            var confirm = Panel();
+            Text(confirm, "Leave this campaign? Unsaved progress will be lost.", 20);
+            Control(confirm, "Stay", Desk);
+            Control(confirm, "Leave campaign", () => { session.Dispose(); session = null; lesson = 0; FrontPage(); });
+            Decorate(confirm);
+        }
+
         void CampaignMenu()
         {
             var panel = Panel();
@@ -248,13 +257,7 @@ namespace Ledger.Player
             Control(links, "National paths and verdict", () => Open("verdict"));
             if (setup.Map == "earth1836") Control(links, "World map", Atlas);
             Control(links, "Save and load", SaveMenu);
-            Control(links, "New game", () =>
-            {
-                var confirm = Panel();
-                Text(confirm, "Leave this campaign? Unsaved progress will be lost.", 20);
-                Control(confirm, "Stay", Desk);
-                Control(confirm, "Leave campaign", () => { session.Dispose(); session = null; lesson = 0; FrontPage(); });
-            });
+            Control(links, "New game", ConfirmNewGame);
             DirectoryBar(actions);
             feedback = Text(panel, "", 17, true);
             if (setup.Map == "aurelith")
@@ -383,13 +386,17 @@ namespace Ledger.Player
             Text(panel, "Loading " + name + "…");
             try
             {
-                var view = await Task.Run(() => session.Inspect(name=="marketorders"?"markets":name));
+                var view = await Task.Run(() => session.Inspect(PanelSource(name)));
                 if(name=="workforce" && state?.StartsWith("profession:")==true)view["selectedProfession"]=state.Substring(11);
                 else if (state != null) view["selectedState"] = state;
                 if (this != null) Render(name, view);
             }
             catch (Exception e) { Failed(panel, e); }
         }
+
+        static string PanelSource(string name)=>name switch{
+            "marketorders"=>"markets","paths"=>"verdict",_=>name
+        };
 
         void Render(string name, JObject view)
         {
@@ -412,6 +419,7 @@ namespace Ledger.Player
             else if (name == "debt") Debt(view);
             else if (name == "diplomacy") Diplomacy(view);
             else if (name == "workforce") Workforce(view);
+            else if (name == "paths") NationalPaths(view,Issue);
             else if (name == "verdict")
             {
                 view["forks"] = labels["forks"];

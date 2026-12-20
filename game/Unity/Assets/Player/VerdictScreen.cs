@@ -7,6 +7,106 @@ using UnityEngine.UIElements;
 
 namespace Ledger.Player
 {
+    public sealed partial class CampaignScreen
+    {
+        void NationalPaths(JObject view,Action<JObject> issue)
+        {
+            var panel=Panel();
+            var v=view["verdict"];
+            string nation=(string)view["nation"],arch=(string)v["arch"];
+            string Name(string table,string id)=>(string)setup.Tables.Find(table,id)?["name"]??id.Replace('_',' ');
+            Label Entry(VisualElement parent,string icon,string text,int size=13,bool bold=false)
+            {
+                var row=ReportLine(parent);
+                row.style.marginTop=4;
+                Art(row,icon,size+2,size+2).style.marginRight=4;
+                var label=ReportCopy(row,text,size,bold);
+                label.style.flexShrink=1;
+                label.style.unityTextAlign=TextAnchor.MiddleLeft;
+                return label;
+            }
+            Entry(panel,"ui-nav-paths","National path",17,true).style.marginBottom=11;
+            if(arch==null||!v["paths"].HasValues){
+                ReportCopy(panel,"This nation has no national path. Only great works count toward Destiny.");
+                return;
+            }
+            Entry(panel,"ui-ic-flag",Name("archetypes",arch)+" · "+Name("nations",nation),14,true).style.marginBottom=10;
+            if(labels["starts"]?[arch] is JArray start){
+                Entry(panel,"ui-ic-check","Strong in: "+start[0],12);
+                Entry(panel,"ui-ic-warning","Bottleneck: "+start[1],12);
+                Entry(panel,"ui-ic-crane","First builds: "+start[2],12);
+            }
+            bool open=(bool)v["open"];
+            int fork=(int)v["fork"],year=(int)v["year"];
+            string status=(string)v["pending"] is string queued?$"Set {queued} awaits settlement.":
+                fork>=0?$"Path chosen · Set {(fork==1?"B":"A")}.":
+                year<(int)v["from"]?$"fork closed    The fork opens in the first week of {v["from"]}.":
+                open?$"The fork is open. Choose before the end of {v["to"]}. Until then set A counts.":
+                $"fork closed    The fork closed at the end of {v["to"]}.";
+            Entry(panel,open?"ui-ic-timer":fork>=0?"ui-ic-check":"ui-ic-lock",status).style.marginTop=13;
+            string Goal(JToken g)
+            {
+                double x=(double)g["x"];
+                string count=x.ToString(x<10?"0.00":"0");
+                return (string)g["kind"] switch{
+                    "made_share"=>$"Make {ReportRate(x)} of the continent's {Name("goods",(string)g["good"])}",
+                    "svc_share"=>$"Sell {ReportRate(x)} of the continent's {Name("services",(string)g["service"])}",
+                    "foreign"=>$"Lend abroad {ReportRate(x)} of a year's output",
+                    "deposits_share"=>$"Hold {ReportRate(x)} of the continent's bank deposits",
+                    "techs"=>$"Own {x:0} techs",
+                    "firsts"=>$"Be first to {x:0} techs",
+                    "literacy"=>$"Reach {ReportRate(x)} literacy",
+                    "pop_ratio"=>$"Grow your people {count} times over",
+                    "wage_g"=>$"Raise workers' real income {count} times",
+                    "works"=>$"Finish {x:0} great work"+(x==1?"":"s"),
+                    "law_not"=>$"End {Name("laws",(string)g["step"])} ({((string)g["group"]).Replace('_',' ')})",
+                    _=>(string)g["kind"]
+                };
+            }
+            var sets=new VisualElement();panel.Add(sets);
+            foreach(int j in new[]{0,1}){
+                string set=j==0?"A":"B";
+                bool active=(int)v["active"]==j;
+                string title=(string)labels["forks"]?[arch]?[j]??set;
+                string suffix=active?fork>=0?"   chosen":"   counts until you choose":"";
+                var heading=Entry(sets,active?"ui-ic-check":"ui-nav-paths",$"Set {set}: {title}"+suffix,15,true);
+                heading.style.marginTop=22;heading.style.marginBottom=10;
+                int index=0;
+                foreach(var goal in v["paths"][j]){
+                    double? progress=(double?)goal["progress"];
+                    var block=new VisualElement();sets.Add(block);
+                    block.style.marginLeft=25;
+                    string text=$"{++index}.  "+Goal(goal);
+                    if(active&&progress==null)text+=(bool)v["scored"]?"    not yet":$"    first scored at the end of {year}";
+                    Entry(block,progress>=1?"ui-ic-check":"ui-nav-paths",text);
+                    if(!active||!progress.HasValue)continue;
+                    double now=progress.Value*(double)goal["x"];
+                    string info=(string)goal["kind"] switch{
+                        "law_not"=>"","techs" or "firsts" or "works"=>$", now {now:0}",
+                        "pop_ratio" or "wage_g"=>$", now {now:0.00}×",_=>", now "+ReportRate(now)
+                    };
+                    block.Add(new ProgressBar{value=Mathf.Clamp01((float)progress.Value)*100,highValue=100,
+                        title=progress>=1?"met: 25 points":ReportRate(progress.Value)+" done"+info+" (15 points × share, 25 when met)"});
+                }
+                var choose=ReportLink(sets,"Choose set "+set,()=>{
+                    try{
+                        issue(JObject.FromObject(new{kind="choose_path",nation,args=new{set}}));
+                        sets.SetEnabled(false);
+                        ReportCopy(panel,"Set "+set+" submitted for the next weekly settlement.");
+                    }catch(Exception e){ReportCopy(panel,e.Message);}
+                });
+                choose.SetEnabled(open);
+                choose.style.alignSelf=Align.FlexStart;
+                choose.style.marginTop=12;
+                choose.tooltip=status;
+            }
+            var mine=v["rows"].FirstOrDefault(x=>(string)x["id"]==nation);
+            var destiny=Entry(panel,"ui-ic-laurel",$"Destiny   {(double?)mine?["scores"]?[5]??0:0} of 100 (goals plus 12.5 per great work)");
+            destiny.style.marginTop=16;
+            BarAction(destiny.parent,"Explain Destiny",()=>Navigate("drawer","verdict:"+nation+":destiny"));
+        }
+    }
+
     public static class VerdictScreen
     {
         static readonly Color Ink = new Color32(22, 35, 46, 255);

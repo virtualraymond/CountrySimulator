@@ -11,12 +11,12 @@ namespace Ledger.Player
     public sealed partial class CampaignScreen
     {
         static readonly (string route,string title,string icon)[] RailItems={
-            ("laws","Politics","laws"),("budget","Budget","money"),("buildings","Buildings","building"),
-            ("markets","Market","market"),("state","State","state"),("overseas","Overseas","overseas"),
-            ("research","Technology","techtree"),("population","Population","population"),
-            ("workforce","Workforce","workforce"),("log","Log","log"),("gazette","Gazette","gazette"),
-            ("verdict","Verdict","verdict"),("freight","Freight","freight"),("radicals","Radicals","radicals"),
-            ("why","Why?","why"),("saves","Saves","saves"),("menu","Settings","settings")
+            ("laws","Politics","laws"),("state","State","state"),("buildings","Buildings","building"),
+            ("markets","Market","market"),("freight","Freight","freight"),("overseas","Overseas","overseas"),
+            ("budget","Budget","money"),("workforce","Workforce","workforce"),("population","Population","population"),
+            ("radicals","Radicals and Loyalists","radicals"),("research","Technology","techtree"),
+            ("verdict","Verdict","verdict"),("why","Why?","why"),("log","Log","log"),("gazette","Gazette","gazette"),
+            ("saves","Saves","saves"),("setup","New game","setup"),("menu","Settings","settings")
         };
         string openPanel;
         VisualElement outline;
@@ -118,6 +118,7 @@ namespace Ledger.Player
                 case "desk": Desk();break;
                 case "menu": CampaignMenu();Decorate(page);break;
                 case "saves": SaveMenu();break;
+                case "setup": ConfirmNewGame();break;
                 case "planner": Plan(null);break;
                 case "alerts": Alerts();Frame("alerts");break;
                 case "site": Open("buildings");break;
@@ -190,15 +191,26 @@ namespace Ledger.Player
             scene.tintColor=new Color(.67f,.7f,.72f,1);
             var rail=new VisualElement();
             root.Add(rail);
-            PlaceBox(rail,0,92,50,0);
+            PlaceBox(rail,0,92,64,0);
             rail.style.height=StyleKeyword.Auto;rail.style.bottom=plans==null?0:140;
             rail.style.alignItems=Align.Center;
             rail.style.justifyContent=Justify.SpaceAround;
             rail.style.backgroundImage=Lacquer(true);
             Edge(rail,new Color32(140,113,68,255),1,0);
+            var rank=new Button(()=>Go("verdict")){tooltip="Your rank among the nations · Verdict"};
+            rail.Add(rank);Enamel(rank);
+            rank.style.width=rank.style.height=plans==null?38:31;
+            rank.style.flexShrink=0;
+            rank.style.marginTop=rank.style.marginBottom=0;
+            rank.style.paddingLeft=rank.style.paddingRight=0;
+            rank.style.backgroundImage=Medallion(false);
+            Edge(rank,Brass,2,19);
+            rank.style.fontSize=16;
+            int place=(int?)session.View["statusUI"]?["rank"]??0;
+            rank.text=place>0?place.ToString():"–";
             foreach(var entry in RailItems)
             {
-                Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?34:30,()=>Go(entry.route),route==entry.route);
+                Seal(rail,"ui-nav-"+entry.icon,entry.title,plans==null?33:28,()=>Go(entry.route),route==entry.route);
 
             }
 
@@ -215,12 +227,12 @@ namespace Ledger.Player
                 var box=new VisualElement();
                 root.Add(box);
                 var s=box.style;
-                s.position=Position.Absolute;s.top=92;s.left=50;s.bottom=plans==null?6:140;
-                bool side=new[]{"population","workforce","state","good","buildings","markets","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","why","drawer","log","gazette"}.Contains(route);
+                s.position=Position.Absolute;s.top=92;s.left=64;s.bottom=plans==null?6:140;
+                bool side=new[]{"paths","population","workforce","state","good","buildings","markets","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","why","drawer","log","gazette"}.Contains(route);
                 if(side)s.width=route=="markets"?456:440;else s.right=258;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,Brass,1,2);
-                if(route!="population"&&route!="workforce")Ornament(box);
+                if(route!="population"&&route!="workforce"&&route!="paths")Ornament(box);
                 var heading=Band(box,route=="buildings"?58:43);
                 heading.style.backgroundImage=Lacquer();
                 heading.style.borderBottomWidth=2;
@@ -236,11 +248,11 @@ namespace Ledger.Player
                 var center=new VisualElement();
                 heading.Add(center);
                 center.style.flexGrow=1;center.style.alignItems=Align.Center;
-                if(route=="population"||route=="workforce")
+                if(route=="population"||route=="workforce"||route=="paths")
                 {
                     center.style.flexDirection=FlexDirection.Row;
                     center.style.justifyContent=Justify.Center;
-                    Art(center,route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
+                    Art(center,route=="paths"?"ui-nav-paths":route=="workforce"?"ui-ic-worker":"ui-ic-people",28,28).style.marginRight=6;
                 }
                 var caption=Inscription(center,title,21,true);
                 caption.style.letterSpacing=.65f;
@@ -323,8 +335,8 @@ namespace Ledger.Player
             dock.style.justifyContent=Justify.SpaceAround;
             dock.style.backgroundImage=Lacquer();
             Edge(dock,Brass,2,22);
-            Seal(dock,"ui-nav-paths","National paths",34,()=>Open("verdict"));
-            Seal(dock,"ui-dock-construction","Construction",51,()=>Plan(null));
+            Seal(dock,"ui-nav-paths","National paths",34,()=>Open("paths"));
+            Seal(dock,"ui-dock-construction","Buildings",51,()=>Open("buildings"));
             Seal(dock,"ui-dock-laws","Politics",51,()=>Open("laws"));
             Seal(dock,"ui-dock-diplomacy","Diplomacy",51,()=>Open("diplomacy"));
             Seal(dock,"ui-dock-trade","Trade",51,()=>Open("trade"));
