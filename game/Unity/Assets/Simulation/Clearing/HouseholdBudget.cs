@@ -80,6 +80,9 @@ namespace Ledger.Simulation
         // belongs to a single retired week, never the current publication.
         internal sealed class Workspace
         {
+            internal HouseholdGroups OwnerGroups;
+            internal byte[] Owners;
+            internal double[] Dues,Tax,Fear,Sold,Subsist,Cottage,Grain,Literacy,Adults,StartAdult,StartTotal;
             internal double[] Pay,Curves,Slots,Goods,Services,Filled;
             internal static double[] Reset(ref double[] array,int size)
             {

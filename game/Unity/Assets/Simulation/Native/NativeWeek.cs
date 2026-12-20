@@ -12,6 +12,7 @@ namespace Ledger.Simulation
         internal NativeClearing.Workspace ClearingBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal LabourMatching.Workspace Matching;
+        internal NativeLabour.Staffing StaffingBuffers;
         internal NativePopulation.MonthBuffers Demography;
         internal NativeInvestment.DemandPool InvestmentBuffers;
         internal ReportEvent.Buffer Reports;
@@ -101,6 +102,7 @@ namespace Ledger.Simulation
         NativeClearing.Workspace clearing;
         HouseholdBudget.Workspace budget;
         LabourMatching.Workspace matching;
+        NativeLabour.Staffing staffing;
         NativePopulation.MonthBuffers demography;
         NativeInvestment.DemandPool investments;
         ReportEvent.Buffer reports;
@@ -112,10 +114,13 @@ namespace Ledger.Simulation
             world.ForecastBuffers=forecastBuffers??=new NativePaths.RouteStorage();
             // Only hh scratch references these arrays. PopulationViews.Record
             // reduces purchases into its own arrays before the next Begin,
-            // and payPackages is copied into the state column. No published
+            // and payPackages belongs to the private state column. No published
             // state marker, save, or rollback needs the dense scratch grids.
             world.ClearingBuffers=clearing??=new NativeClearing.Workspace();
             world.BudgetBuffers=budget??=new HouseholdBudget.Workspace();
+            // An aborted transaction must drop its decision rows with the fork.
+            world.StaffingBuffers=staffing;
+            staffing=null;
             world.Matching=matching??=new LabourMatching.Workspace();
             world.Demography=demography??=new NativePopulation.MonthBuffers();
             world.InvestmentBuffers=investments??=new NativeInvestment.DemandPool();
@@ -332,6 +337,12 @@ namespace Ledger.Simulation
             world.Reports=null;
             world.Demography=null;
             world.InvestmentBuffers=null;
+            staffing=world.StaffingBuffers; world.StaffingBuffers=null;
+            if(staffing?.Decisions!=null)
+            {
+                foreach(var row in staffing.Decisions)row.Release();
+                staffing.Decisions.Clear();
+            }
             world.Matching=null;
             world.ClearingBuffers?.Release();
             world.ClearingBuffers=null;
@@ -344,7 +355,7 @@ namespace Ledger.Simulation
             routeBuffers=forecastBuffers=null;
             demography=null;
             investments=null;
-            matching=null;
+            matching=null; staffing=null;
             reports=null;
         }
     }

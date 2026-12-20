@@ -11,6 +11,13 @@ namespace Ledger.Simulation
         static bool Active(JObject b) => !BuildingMetrics.Plot(b) && Scalar.OptionalFlag(b["mothballed"]) != true &&
             Scalar.OptionalFlag(b["closed"]) != true && Scalar.Real(b["capacity"]) > 0;
 
+        static int Profession(JToken ids,string name)
+        {
+            int i=0;
+            foreach(var id in ids){if((string)id==name)return i;i++;}
+            return -1;
+        }
+
         public static bool Stopped(NativeWorld w, int building)
         {
             if (!(w.State["politics"] is JObject politics)) return false;
@@ -46,6 +53,9 @@ namespace Ledger.Simulation
             int states = Scalar.Integer(state["dims"]["nStates"]), n = cash.Length / states;
             var emp = Employment(w, scratch, cash.Length, states);
             var plan=emp.Annotation<NativeLabour.Staffing>();
+            // Consume once, before servant affordability can edit the matrix.
+            var offsets=plan!=null && plan.OriginCount>0?plan.OriginStart:null;
+            if(plan!=null)plan.OriginCount=0;
             var buildings = (JArray)state["buildings"];
             var politics=state["politics"] as JObject;
             var classes=politics?["typeCls"];
@@ -69,8 +79,9 @@ namespace Ledger.Simulation
                     int g = s * n + lines[k].Profession;
                     bool allocated = false;
                     if (hired[g] > 0)
-                        for (int q = 0; q < n; q++)
+                        for(int j=offsets?[g]??0,end=offsets?[g+1]??n;j<end;j++)
                         {
+                            int q=offsets==null?j:plan.OriginIndex[j];
                             double workers = from[g * n + q];
                             if (!(workers > 0)) continue;
                             payroll.Transfer(s*n+q, amount * (workers / hired[g]));
@@ -105,7 +116,7 @@ namespace Ledger.Simulation
                 paid=new JArray(new double[cash.Length]);
                 scratch["lab"]["svcPaid"]=paid;
             }
-            int sv = Array.IndexOf(l["profIds"].ToObject<string[]>(), "servants");
+            int sv = Profession(l["profIds"], "servants");
             if (sv < 0) return;
             var want = w.Column<double>(h["svcWant"]);
             var employed = w.Column<double>(h["employed"]);
@@ -142,8 +153,8 @@ namespace Ledger.Simulation
         public static void Update(NativeWorld w, JArray reasons, JObject scratch)
         {
             var l = w.State["labour"];
-            var ids = l["profIds"].ToObject<string[]>();
-            int sv = Array.IndexOf(ids, "servants"), cap = Array.IndexOf(ids, "hands"), n = ids.Length;
+            var ids = (JArray)l["profIds"];
+            int sv = Profession(ids, "servants"), cap = Profession(ids, "hands"), n = ids.Count;
             var wage = w.Column<double>(l["wage"]);
             var wp = NativeLabour.Parameters(w)["WP"];
             var num = new double[wage.Length];
@@ -273,8 +284,8 @@ namespace Ledger.Simulation
                     enter[s] = leave[s] = quit[s] = 0;
                 }
             }
-            var ids = l["profIds"].ToObject<string[]>();
-            int sv = Array.IndexOf(ids, "servants"), months = Scalar.Integer(l["months"]);
+            var ids = (JArray)l["profIds"];
+            int sv = Profession(ids, "servants"), months = Scalar.Integer(l["months"]);
             var va12 = w.Column<double>(l["va12"]);
             var wb12 = w.Column<double>(l["wb12"]);
             var hired = w.Column<double>(l["hired"]);
@@ -286,7 +297,7 @@ namespace Ledger.Simulation
                 wb12[s] = months == 0 ? wb[s] : wb12[s] + (wb[s] - wb12[s]) / 12;
                 va[s] = wb[s] = 0;
                 if (sv < 0) continue;
-                double last = previous[s], now = hired[s * ids.Length + sv];
+                double last = previous[s], now = hired[s * ids.Count + sv];
                 if (last > 0 && now <= .9 * last)
                 {
                     new ReportEvent { Kind="fire",Actor=((JValue)states[s]["id"]).Value,Act="dismiss",

@@ -331,7 +331,9 @@ namespace Ledger.Simulation
             var peas=Ensure("crewPeas",S); var lab=Ensure("crewLab",S); var fill=Ensure("crewFill",S);
             if(l["quotaHit"]==null)l["quotaHit"]=w.AddColumn(new byte[S]);
             var quota=w.Column<byte>(l["quotaHit"]);
-            var from=Stock(l["from"]); Array.Clear(from,0,from.Length);
+            var from=Stock(l["from"]);
+            // Final Allocate clears each state slice, including empty states.
+            if(from.Length!=S*P*P) Array.Clear(from,0,from.Length);
             var plotOut=Stock(l["plotOut"]);
             solver.MatchRegions(qualifications,from);
             foreach(var plant in solver.buildings) solver.Report(plant);
@@ -463,6 +465,13 @@ namespace Ledger.Simulation
             var temp=Buffers();
             var workers=Storage(ref temp.Workers,S*P,false);
             var from=Stock(l["from"]);
+            bool index=plan?.Flags!=null && w.LiveAccounts;
+            if(index)
+            {
+                if(plan.OriginStart?.Length!=S*P+1)plan.OriginStart=new int[S*P+1];
+                plan.OriginIndex??=new int[S*P];
+                plan.OriginCount=0;
+            }
             double size=weights.HouseholdSize;
             var pw=weights.Weight;
             var participation=weights.Participation;
@@ -480,13 +489,23 @@ namespace Ledger.Simulation
                         heads[g]*participation[p]/size;
                     if(wp[p]!=0){supply[g]=workers[g];labour[s]+=workers[g];}
                 }
-                for(int cell=0;cell<P*P;cell++)
+                for(int p=0;p<P;p++)
                 {
-                    double value=from[start*P+cell];
-                    if(value==0)continue;
-                    hired[start+cell/P]+=value;
-                    employed[start+cell%P]+=value;
+                    int g=start+p;
+                    if(index)plan.OriginStart[g]=plan.OriginCount;
+                    for(int q=0;q<P;q++)
+                    {
+                        double value=from[g*P+q];
+                        if(value==0)continue;
+                        hired[g]+=value;
+                        employed[start+q]+=value;
+                        if(!index || !(value>0))continue;
+                        if(plan.OriginCount==plan.OriginIndex.Length)
+                            Array.Resize(ref plan.OriginIndex,Math.Min(from.Length,2*plan.OriginCount));
+                        plan.OriginIndex[plan.OriginCount++]=q;
+                    }
                 }
+                if(index)plan.OriginStart[start+P]=plan.OriginCount;
                 for(int p=0;p<P;p++)
                 {
                     int g=start+p;
