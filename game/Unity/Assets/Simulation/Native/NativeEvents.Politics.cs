@@ -47,7 +47,7 @@ namespace Ledger.Simulation
             }
         }
 
-        static void WageShock(NativeWorld w,int state,double mult)
+        public static void WageShock(NativeWorld w,int state,double mult)
         {
             var s=w.State; var labour=s["labour"];
             int count=w.Column(s["households"]["cash"]).Length/(int)s["dims"]["nStates"];

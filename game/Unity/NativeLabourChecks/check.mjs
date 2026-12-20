@@ -26,6 +26,8 @@ for(const {id} of JSON.parse(read('catalog.json'))) {
     world.labour.emancWeek=new Int32Array(world.dims.nNations).fill(-1);
     for(const [i,b] of world.buildings.entries()) {
       if(b.plot)continue;
+      if(b.run>0)b.runPlan=b.run+Number.EPSILON;
+      if(b.capacity>0)b.capStaff=b.capacity*(1+Number.EPSILON);
       if(i%7===0) {
         for(const key of ['emp','wage','revE','costE','hireRate','opened']) delete b[key];
       } else if(i%5===0) {
