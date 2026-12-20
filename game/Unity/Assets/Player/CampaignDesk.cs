@@ -337,7 +337,7 @@ namespace Ledger.Player
                         DrawAtlas();
                         if (cardState != -1 || hoverCard.style.display.value != DisplayStyle.None)
                             throw new InvalidOperationException("Hover remained after exit");
-                        async Task ClickState(Ledger.RealEarth.EarthCamera.Point location, int zoom, string frame)
+                        async Task ClickState(Ledger.RealEarth.EarthCamera.Point location, int zoom, string frame, int clicks = 1)
                         {
                             camera.Focus(location, zoom, 0);
                             DrawAtlas();
@@ -347,7 +347,7 @@ namespace Ledger.Player
                             if (hit != surface) throw new InvalidOperationException("Map center blocked on " + frame);
                             var row = setup.Tables["states"][terrain.Geography.Pick(location)];
                             {
-                                var mouse = new Event { type = EventType.MouseDown, button = 0, mousePosition = position, clickCount = 1 };
+                                var mouse = new Event { type = EventType.MouseDown, button = 0, mousePosition = position, clickCount = clicks };
                                 using var down = PointerDownEvent.GetPooled(mouse);
                                 down.target = hit;
                                 hit.SendEvent(down);
@@ -358,6 +358,9 @@ namespace Ledger.Player
                             }
                             while (busy) await Task.Yield();
                             await Task.Yield();
+                            camera.Advance(1);
+                            if (Math.Abs(camera.Zoom - zoom) > .01)
+                                throw new InvalidOperationException("State click changed zoom on " + frame);
                             string expected = (string)row["name"];
                             if (openPanel != "state" || page.Q("atlas-state") != null ||
                                 !page.Query<DropdownField>().ToList().Any(f => f.value == expected || f.value == expected + " · " + (string)row["id"]))
@@ -366,7 +369,7 @@ namespace Ledger.Player
                             await Capture(frame);
                         }
                         await ClickState(point, 14, "state-paper");
-                        await ClickState(new Ledger.RealEarth.EarthCamera.Point(-86, -40), 38, "state-terrain");
+                        await ClickState(new Ledger.RealEarth.EarthCamera.Point(-86, -40), 38, "state-terrain", 2);
                         int capital = setup.Tables["states"].IndexOf((string)setup.Tables["nations"][nation]["capital"]);
                         await ClickState(terrain.Geography.Centers[capital], 38, "state-home");
                         var stateSelector=page.Query<DropdownField>().ToList().First(f=>f.choices.Count>1);
@@ -391,6 +394,13 @@ namespace Ledger.Player
                     await Capture("atlas");
                     Debug.Log("Desktop atlas rendered");
                     int town = terrain.Geography.Towns.IndexOf("Indianapolis");
+                    var chooser = page.Q<DropdownField>("atlas-state");
+                    double beforeSelection = terrain.Camera.Zoom;
+                    int choice = (chooser.index + 1) % chooser.choices.Count;
+                    chooser.index = choice;
+                    terrain.Camera.Advance(1);
+                    if (atlasSelection != choice || Math.Abs(terrain.Camera.Zoom - beforeSelection) > .01)
+                        throw new InvalidOperationException("Atlas selection failed or changed zoom");
                     async Task Travel(string control, double zoom)
                     {
                         await Submit(control);

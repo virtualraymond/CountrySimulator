@@ -72,7 +72,7 @@ namespace Ledger.Player
             hoverTitle.style.unityFontStyleAndWeight = FontStyle.Bold;
             hoverCountry = Text(hoverCard, "", 16);
             hoverPeople = Text(hoverCard, "", 15);
-            var tip = Text(hoverCard, "Click to select   ·   Double-click to focus", 14);
+            var tip = Text(hoverCard, "Click to select   ·   Scroll to zoom", 14);
             tip.style.color = (Color)new Color32(196, 201, 189, 255);
             tip.style.paddingTop = 7;
             tip.style.borderTopColor = (Color)new Color32(180, 155, 104, 128);
@@ -281,7 +281,7 @@ namespace Ledger.Player
                     }
                     Decorate(info);
                 }
-                earthInput = new EarthInput(hit, terrain.Camera, (point, clicks) =>
+                earthInput = new EarthInput(hit, terrain.Camera, (point, _) =>
                 {
                     int index = geography.Pick(point);
                     Pick(index);
@@ -291,7 +291,6 @@ namespace Ledger.Player
                         if (openPanel == "state") Desk();
                         return;
                     }
-                    if (clicks >= 2) terrain.Camera.Focus(geography.Centers[index], 32, .7);
                     Navigate("state", (string)tables["states"][index]["id"]);
                 });
                 Control(controls, "World", terrain.Camera.World);
@@ -316,7 +315,6 @@ namespace Ledger.Player
                 chooser.RegisterValueChangedCallback(_ =>
                 {
                     Pick(chooser.index);
-                    terrain.Camera.Focus(geography.Centers[chooser.index], 12, .6);
                 });
                 Decorate(controls);
                 controls.Add(chooser);
