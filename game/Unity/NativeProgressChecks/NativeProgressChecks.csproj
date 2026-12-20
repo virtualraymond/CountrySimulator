@@ -18,7 +18,6 @@
     <Compile Include="../Assets/Simulation/Storage/NativeWorld.cs" />
     <Compile Include="../Assets/Simulation/Storage/NativeData.cs" />
     <Compile Include="../Assets/Simulation/Native/NativeProgress*.cs" />
-    <Compile Include="../Assets/Simulation/Native/Streams.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

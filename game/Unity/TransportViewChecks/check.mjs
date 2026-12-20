@@ -1,12 +1,14 @@
 import {spawnSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {MAPS} from '../../ui/session.js';
 import {loadTables} from '../../data/load.js';
 import {createSim} from '../../core/tick.js';
 import {makeEnvelope} from '../../saves/envelope.js';
 import {nativeParameters,orderedValue} from '../Tools/native-data.mjs';
-import {recordOverseas,transport} from '../Tools/views/transport-ui.mjs';
+// The generated browser reference places worker/detail.js beside views/.
+const {recordOverseas,transport}=await import(pathToFileURL(resolve(process.argv[2],'Runtime/views/transport-ui.mjs')));
 
 const dll=fileURLToPath(new URL('./bin/Release/net8.0/TransportViewChecks.dll',import.meta.url));
 for(const map of MAPS) {
