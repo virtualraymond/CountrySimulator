@@ -51,18 +51,20 @@ namespace Ledger.Simulation
                     ["because"]=new JArray(Factor("planned",Num()),Factor("cap_limit",Num()))});
             }
             for(int i=Int();i>=0;i=Int()) ties[i]=Num();
+            Transfers transfers=null;
             for(int i=0;i<exits.Count;i++)
             {
                 var e=(JObject)exits[Int()];
-                var take=new[]{Num(),Num(),Num()};
+                double young=Num(),workers=Num(),old=Num();
                 Num();
                 double expected=Num(),moved;
                 if(Scalar.Text(e["kind"])=="move")
                 {
-                    moved=MoveGroup(w,Scalar.Integer(e["g"]),Scalar.Integer(e["t"])*P+Scalar.Integer(e["q"]),take,false,across);
+                    transfers??=new Transfers(w);
+                    moved=transfers.Move(Scalar.Integer(e["g"]),Scalar.Integer(e["t"])*P+Scalar.Integer(e["q"]),young,workers,old,false,across);
                     ties[Scalar.Integer(e["s"])*S+Scalar.Integer(e["t"])]+=moved;
                 }
-                else moved=emigrate(e,take);
+                else moved=emigrate(e,new[]{young,workers,old});
                 if(moved!=expected) throw new InvalidDataException("Migration accounting mismatch at exit "+i);
             }
             while(reader.BaseStream.Position<reader.BaseStream.Length)

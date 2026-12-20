@@ -68,13 +68,14 @@ namespace Ledger.Simulation
             Store(w,stock);
             Copy("poor",w.Column(p["poorMonths"]));
             Copy("land",w.Column(p["freeLand"]));
+            var transfers=new NativeMigration.Transfers(w);
             using var r=new BinaryReader(new MemoryStream((byte[])output["moves"]));
             while (r.BaseStream.Position<r.BaseStream.Length)
             {
                 int k=r.ReadInt32(), s=k/64, flags=r.ReadByte();
                 var slot=slots[k%64];
                 int from=Scalar.Integer(slot["from"]), to=Scalar.Integer(slot["to"]);
-                if ((flags&1)!=0) NativeMigration.MoveGroup(w,s*P+from,s*P+to,new[]{r.ReadDouble(),r.ReadDouble(),r.ReadDouble()},Scalar.OptionalFlag(slot["litOne"])==true);
+                if ((flags&1)!=0) transfers.Move(s*P+from,s*P+to,r.ReadDouble(),r.ReadDouble(),r.ReadDouble(),Scalar.OptionalFlag(slot["litOne"])==true);
                 if ((flags&2)==0) continue;
                 double amount=r.ReadDouble(),gap=r.ReadDouble(),open=r.ReadDouble();
                 w.Column<double>(p["profNoted"])[k]=amount>0?amount:0;
@@ -87,7 +88,7 @@ namespace Ledger.Simulation
             foreach (var job in scratch["lowerJobs"] as JArray ?? new JArray())
             {
                 int s=Scalar.Integer(job["s"]), q=Scalar.Integer(job["p"]), g=s*P+q;
-                NativeMigration.MoveGroup(w,g,s*P+Scalar.Integer(job["q"]),NativeMigration.FamilyTake(w,g,Scalar.Real(job["workers"])/pw[q]));
+                transfers.Family(g,s*P+Scalar.Integer(job["q"]),Scalar.Real(job["workers"])/pw[q]);
             }
         }
     }

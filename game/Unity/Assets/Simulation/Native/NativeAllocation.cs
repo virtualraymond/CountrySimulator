@@ -58,6 +58,15 @@ namespace Ledger.Simulation
             reason["because"]=new JArray(factors.Select(f=>new JObject {["factor"]=f.name,["value"]=f.value}));
             reasons.Add(reason);
         }
+        NativeMigration.Transfers transfers;
+        double Transfer(int s,int from,int to,double wk)
+        {
+            if(!(wk>0)||from==to)return 0;
+            if(adults==null)return MoveFamilies(w,s,from,to,wk);
+            transfers??=new NativeMigration.Transfers(w);
+            return transfers.Family(s*P+from,s*P+to,wk/D(lp["PW"][from]))>0?wk:0;
+        }
+
         public static double MoveFamilies(NativeWorld w,int s,int from,int to,double wk)
         {
             if(!(wk>0)||from==to)return 0;
@@ -66,8 +75,7 @@ namespace Ledger.Simulation
             var pop=w.State["pop"];
             if(Flag(pop?["on"]) && w.Column(pop["n"]).Length==heads.Length*3)
             {
-                var take=NativeMigration.FamilyTake(w,f,wk/D(lp["PW"][from]));
-                return NativeMigration.MoveGroup(w,f,t,take)>0?wk:0;
+                return new NativeMigration.Transfers(w).Family(f,t,wk/D(lp["PW"][from]))>0?wk:0;
             }
             double available=NativeLabour.Workers(w,s,from);
             if(!(available>0))return 0;
@@ -82,7 +90,7 @@ namespace Ledger.Simulation
         {
             if(!(amount>0))return 0;
             if(co<0||test||p==co){plots[s*P+p]+=amount;return amount;}
-            return MoveFamilies(w,s,p,co,Math.Min(amount,NativeLabour.Workers(w,s,p)));
+            return Transfer(s,p,co,Math.Min(amount,NativeLabour.Workers(w,s,p)));
         }
         public static double Settle(NativeWorld w,JArray reasons,JObject scratch)
         {
@@ -196,9 +204,10 @@ namespace Ledger.Simulation
                 for(int s=0;s<S;s++)for(int p=0;p<P;p++)foreach(int q in lp["openingDonors"][p].Values<int>())
                 {
                     double amount=prior[(s*P+p)*P+q];
-                    if(amount>0&&wp[q]!=0)MoveFamilies(w,s,q,p,amount);
+                    if(amount>0&&wp[q]!=0)Transfer(s,q,p,amount);
                 }
                 NativeProfessions.UpdateQualifications(w,0);
+                transfers=null;
             }
             var crews=new double[S];
             if(test&&ha>=0&&w.State["sites"] is JArray sites)
@@ -283,7 +292,7 @@ namespace Ledger.Simulation
                     else NativeWorld.Put(emp["J"],g,region.Jobs[p]);
                 }
                 Array.Copy(region.From,0,from,s*P*P,P*P);
-                foreach(var move in region.Moves) MoveFamilies(w,s,move.from,move.to,move.amount);
+                foreach(var move in region.Moves) Transfer(s,move.from,move.to,move.amount);
             }
             foreach(var plant in solver.buildings)
             {
@@ -343,7 +352,7 @@ namespace Ledger.Simulation
                 switch(code)
                 {
                     case LabourPlots.Effect.Remaining: plots[i]=value;break;
-                    case LabourPlots.Effect.Displace: MoveFamilies(w,i,co,ha,value);break;
+                    case LabourPlots.Effect.Displace: Transfer(i,co,ha,value);break;
                     case LabourPlots.Effect.Hire:
                         double moved=ToPlot(i/P,i%P,value);
                         if(plan?.Jobs!=null)plan.Jobs[i]-=moved;

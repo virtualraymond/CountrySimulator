@@ -19,22 +19,67 @@ namespace Ledger.Simulation
             return new[]{f*n[i],f*n[i+1],oldShare*f*n[i+2]};
         }
 
-        static void Qualifications(NativeWorld w,int from,int to,double adults)
+        // Bound only for one transfer pass. Qualification updates replace the
+        // underlying column, so a new pass must bind again after that point.
+        internal sealed class Transfers
         {
-            var p=w.State["pop"];
-            if (p["qualifications"]==null || adults<=0) return;
-            int count=Scalar.Integer(p["nP"]);
-            var stock=w.Column<double>(p["qualifications"]);
-            double f=adults/D(w,"pop","n")[from*3+1];
+            readonly NativeWorld world;
+            internal readonly double[] Heads,Population,Cash,Education,Literacy,Income,Previous,Fired,Rad,Loy,Qualifications;
+            internal readonly Array Wealth,Food;
+            internal readonly int Professions;
+            internal Transfers(NativeWorld w)
+            {
+                world=w;
+                var h=w.State["households"];
+                var p=w.State["pop"];
+                var politics=w.State["politics"];
+                double[] Read(JToken marker)=>marker is JObject?w.Column<double>(marker):null;
+                Heads=Read(h?["heads"]);
+                Population=Read(p?["n"]);
+                Cash=Read(h?["cash"]);
+                Education=Read(p?["E"]);
+                Literacy=Read(p?["lit"]);
+                Qualifications=Read(p?["qualifications"]);
+                Professions=Scalar.OptionalInteger(p?["nP"])??0;
+                Income=Read(h?["incE"]);
+                Wealth=h?["wl"] is JObject wl?w.Column(wl):null;
+                Food=h?["fE"] is JObject food?w.Column(food):null;
+                Previous=Read(politics?["headsPrev"]);
+                if(Previous!=null)
+                {
+                    Fired=Read(politics["fired"]);
+                    Rad=Read(politics["rad"]);
+                    Loy=Read(politics["loy"]);
+                }
+            }
+
+            internal double Family(int from,int to,double work)
+            {
+                int i=from*3;
+                var n=Population;
+                if(!(work>0 && n[i+1]>0))return 0;
+                double f=Math.Min(1,work/n[i+1]);
+                return Move(from,to,f*n[i],f*n[i+1],.25*f*n[i+2]);
+            }
+
+            internal double Move(int from,int to,double young,double workers,double old,bool litOne=false,Action<int,int,double> across=null)
+                => MoveGroup(world,this,from,to,young,workers,old,litOne,across);
+        }
+
+        static void Qualifications(double[] stock,double[] n,int count,int from,int to,double adults)
+        {
+            if(stock==null || adults<=0)return;
+            double f=adults/n[from*3+1];
+            int target=to>=0?to%count:-1;
             for(int j=0;j<count;j++)
             {
                 int i=from*count+j;
-                if (to>=0 && j==to%count) stock[i]=Math.Max(0,stock[i]-adults);
+                if(j==target) stock[i]=Math.Max(0,stock[i]-adults);
                 else
                 {
                     double moved=stock[i]*f;
                     stock[i]-=moved;
-                    if(to>=0) stock[to*count+j]+=moved;
+                    if(to>=0)stock[to*count+j]+=moved;
                 }
             }
         }
@@ -127,23 +172,26 @@ namespace Ledger.Simulation
         }
 
         public static void MoveLivingConditions(NativeWorld w,int from,int to,double count,double source,double dest)
+            => MoveLivingConditions(w,new Transfers(w),from,to,count,source,dest);
+
+        static void MoveLivingConditions(NativeWorld w,Transfers pass,int from,int to,double count,double source,double dest)
         {
             if (!(count>0 && source>0)) return;
             double f=Math.Min(1,count/source);
-            var h=w.State["households"];
-            if(h["incE"]!=null)
+            var inc=pass.Income;
+            if(inc!=null)
             {
-                var inc=w.Column<double>(h["incE"]);
                 double amount=inc[from]*f;
                 inc[from]-=amount;
                 inc[to]=(dest>0?inc[to]:0)+amount;
             }
             if(dest<=0)
-                foreach(string key in new[]{"wl","fE"})
-                    if(h[key]!=null) Array.Copy(w.Column(h[key]),from,w.Column(h[key]),to,1);
-            var p=w.State["politics"];
-            if(p?["headsPrev"]==null) return;
-            var prev=w.Column<double>(p["headsPrev"]);
+            {
+                if(pass.Wealth!=null)Array.Copy(pass.Wealth,from,pass.Wealth,to,1);
+                if(pass.Food!=null)Array.Copy(pass.Food,from,pass.Food,to,1);
+            }
+            var prev=pass.Previous;
+            if(prev==null)return;
             if(w.Origins!=null)
             {
                 var outgoing=w.Origins.Get(from,prev[from]>0?source:0);
@@ -157,6 +205,7 @@ namespace Ledger.Simulation
             }
             else
             {
+                var p=w.State["politics"];
                 var outgoing=Origin(p,from,prev[from]>0?source:0);
                 var incoming=Origin(p,to,prev[to]>0?dest:0);
                 foreach(var prop in outgoing.Properties().ToArray())
@@ -166,13 +215,14 @@ namespace Ledger.Simulation
                     NativeWorld.Put(outgoing,prop.Name,Scalar.Real(prop.Value)-amount);
                 }
             }
-            foreach(string key in new[]{"rad","loy"})
+            Blend(pass.Rad);
+            Blend(pass.Loy);
+            void Blend(double[] a)
             {
-                var a=w.Column<double>(p[key]);
                 a[to]=(a[to]*dest+a[from]*count)/(dest+count);
                 if(count>=source) a[from]=0;
             }
-            var fired=w.Column<double>(p["fired"]);
+            var fired=pass.Fired;
             double lost=fired[from]*f;
             fired[from]-=lost;
             fired[to]+=lost;
@@ -206,34 +256,47 @@ namespace Ledger.Simulation
         // stage supplies the cross-border payment hook for international moves.
         public static double MoveGroup(NativeWorld w,int from,int to,double[] take,bool litOne=false,Action<int,int,double> across=null)
         {
-            if(from==to) return 0;
-            var n=D(w,"pop","n");
-            int a=from*3,b=to*3,P=Scalar.Integer(w.State["pop"]["nP"]);
-            var t=new double[3];
-            for(int i=0;i<3;i++) t[i]=Math.Max(0,Math.Min(take[i],n[a+i]));
-            double m=t[0]+t[1]+t[2];
+            if(from==to)return 0;
+            return new Transfers(w).Move(from,to,take[0],take[1],take[2],litOne,across);
+        }
+
+        static double MoveGroup(NativeWorld w,Transfers pass,int from,int to,double young,double workers,double old,bool litOne,Action<int,int,double> across)
+        {
+            if(from==to)return 0;
+            var n=pass.Population;
+            int a=from*3,b=to*3,P=pass.Professions;
+            young=Math.Max(0,Math.Min(young,n[a]));
+            workers=Math.Max(0,Math.Min(workers,n[a+1]));
+            old=Math.Max(0,Math.Min(old,n[a+2]));
+            double m=young+workers+old;
             if(m<=0) return 0;
-            Qualifications(w,from,to,t[1]);
+            Qualifications(pass.Qualifications,n,P,from,to,workers);
             double source=Total(n,from),dest=Total(n,to);
-            MoveLivingConditions(w,from,to,m,source,dest);
-            var cash=D(w,"households","cash");
+            MoveLivingConditions(w,pass,from,to,m,source,dest);
+            var cash=pass.Cash;
             double amount=cash[from]>0 && source>0?cash[from]*m/source:0;
             if(amount>0)
             {
-                var owners=w.Column(w.State["states"]["nation"]);
-                if(Equals(owners.GetValue(from/P),owners.GetValue(to/P))) {cash[from]-=amount;cash[to]+=amount;}
+                bool same=from/P==to/P;
+                if(!same)
+                {
+                    var owners=w.Column(w.State["states"]["nation"]);
+                    same=NativeWorld.IntegerAt(owners,from/P)==NativeWorld.IntegerAt(owners,to/P);
+                }
+                if(same) {cash[from]-=amount;cash[to]+=amount;}
                 else (across??throw new InvalidOperationException("Cross-border payment required"))(from,to,amount);
             }
-            var lit=D(w,"pop","lit");
-            double adults=n[a+1]+n[a+2],other=n[b+1]+n[b+2],moving=t[1]+t[2],ls=lit[from];
-            double literate=litOne?t[1]+ls*t[2]:ls*moving;
+            var lit=pass.Literacy;
+            double adults=n[a+1]+n[a+2],other=n[b+1]+n[b+2],moving=workers+old,ls=lit[from];
+            double literate=litOne?workers+ls*old:ls*moving;
             if(adults-moving>1e-12) lit[from]=Unit((ls*adults-literate)/(adults-moving));
             if(other+moving>0) lit[to]=Unit((lit[to]*other+literate)/(other+moving));
-            var e=D(w,"pop","E");
+            var e=pass.Education;
             if(e[from]>0) e[to]=e[to]>0 && dest>0?(e[to]*dest+e[from]*m)/(dest+m):e[from];
             for(int i=0;i<3;i++)
             {
-                n[a+i]-=t[i]; n[b+i]+=t[i];
+                double moved=i==0?young:i==1?workers:old;
+                n[a+i]-=moved; n[b+i]+=moved;
                 if(n[a+i]<1e-12) n[a+i]=0;
             }
             if(from/P!=to/P)
@@ -242,7 +305,7 @@ namespace Ledger.Simulation
                 flow[from/P*8+4]+=m;
                 flow[to/P*8+3]+=m;
             }
-            var heads=D(w,"households","heads");
+            var heads=pass.Heads;
             heads[from]=Total(n,from); heads[to]=Total(n,to);
             return m;
         }
@@ -251,7 +314,8 @@ namespace Ledger.Simulation
         {
             var n=D(w,"pop","n");
             var t=new double[3];
-            Qualifications(w,g,-1,Math.Min(take[1],n[g*3+1]));
+            if(w.State["pop"]["qualifications"] is JObject q)
+                Qualifications(w.Column<double>(q),n,Scalar.Integer(w.State["pop"]["nP"]),g,-1,Math.Min(take[1],n[g*3+1]));
             for(int i=0;i<3;i++)
             {
                 int k=g*3+i;
