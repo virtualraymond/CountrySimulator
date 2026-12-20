@@ -25,7 +25,7 @@ namespace Ledger.Player
             });
             play.SetEnabled(latest != null);
             WelcomeAction(bar,"ui-rail-setup","New game",Draw);
-            WelcomeAction(bar,"ui-rail-saves","Saves",()=>Saves(null));
+            WelcomeAction(bar,"ui-rail-saves","Saves",()=>{if(session==null) Saves(null); else SaveMenu();});
             if (session != null) WelcomeAction(bar,"ui-rail-map","Back to the game",Desk);
 
             var body = Row(panel);

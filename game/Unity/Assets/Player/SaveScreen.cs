@@ -197,7 +197,7 @@ namespace Ledger.Player
             {
                 controls.Clear();
                 var mast = Row(controls);
-                mast.style.backgroundImage = CampaignScreen.Lacquer();
+                CampaignScreen.WelcomeMast(mast);
                 mast.style.justifyContent = Justify.Center;
                 CampaignScreen.Art(mast,"ui-rail-saves",28,28);
                 Text(mast, "Saves", 26, true);
@@ -267,6 +267,7 @@ namespace Ledger.Player
                 }
                 foreach (var r in rows)
                     Slot(r.id, (r.auto ? "Autosave " : "Slot ") + r.n, r.entry, r.auto ? 0 : r.n);
+                if (container.parent != null) CampaignScreen.Decorate(container.parent);
                 controls.name = "save-list-ready";
             }
 
