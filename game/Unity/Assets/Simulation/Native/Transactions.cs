@@ -17,7 +17,7 @@ namespace Ledger.Simulation
         NativeWorld working;
         readonly bool reuseColumns;
         Dictionary<long,Array> spareColumns;
-        Func<JArray,JArray> copyBuildings;
+        Func<JObject,JObject> copyState;
         partial void BeginBuffers(NativeWorld world);
         partial void RetireBuffers(NativeWorld previous);
         partial void FinishBuffers(NativeWorld world);
@@ -104,8 +104,8 @@ namespace Ledger.Simulation
 
         void Begin()
         {
-            var copy=copyBuildings;
-            copyBuildings=null;
+            var copy=copyState;
+            copyState=null;
             working = Published.Fork(spareColumns,copy);
             if(reuseColumns)BeginBuffers(working);
             spareColumns=null;
@@ -211,7 +211,7 @@ namespace Ledger.Simulation
             CheckIdle();
             disposed = true;
             spareColumns=null;
-            copyBuildings=null;
+            copyState=null;
             ReleaseBuffers();
             checkpoints?.Dispose();
             Discard();

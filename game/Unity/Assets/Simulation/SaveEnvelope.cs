@@ -191,20 +191,17 @@ namespace Ledger.Simulation
             }
         }
 
-        internal JObject Snapshot(Func<JArray,JArray> copyBuildings=null)
+        internal JObject Snapshot(Func<JObject,JObject> copyState=null)
         {
             JObject copy;
-            if(copyBuildings==null)copy=(JObject)root.DeepClone();
+            if(copyState==null)copy=(JObject)root.DeepClone();
             else
             {
                 copy=new JObject();
                 foreach(var p in root.Properties())
                 {
                     if(p.Name!="state"){copy.Add(p.Name,p.Value.DeepClone());continue;}
-                    var state=new JObject();
-                    foreach(var q in State.Properties())
-                        state.Add(q.Name,q.Name=="buildings"?copyBuildings((JArray)q.Value):q.Value.DeepClone());
-                    copy.Add(p.Name,state);
+                    copy.Add(p.Name,copyState(State));
                 }
             }
             copy["rng"]["streams"] = JObject.FromObject(Random.Capture());

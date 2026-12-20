@@ -246,8 +246,9 @@ namespace Ledger.Simulation
             {
                 for (var node = parent.First; node != null; node = node.Next)
                 {
-                    if (node is JObject row && row["$ta"] != null) result.Add(row);
-                    if (node is JContainer child) Visit(child);
+                    var value=node is JProperty property?property.Value:node;
+                    if(value is JObject row && row["$ta"]!=null)result.Add(row);
+                    if(value is JContainer child)Visit(child);
                 }
             }
             Visit(tree);
@@ -430,8 +431,8 @@ namespace Ledger.Simulation
         }
 
         public NativeWorld Fork() => Fork(null);
-        internal NativeWorld Fork(Dictionary<long,Array> buffers,Func<JArray,JArray> copyBuildings=null) =>
-            new NativeWorld(envelope.Snapshot(copyBuildings), Data, this,buffers);
+        internal NativeWorld Fork(Dictionary<long,Array> buffers,Func<JObject,JObject> copyState=null) =>
+            new NativeWorld(envelope.Snapshot(copyState), Data, this,buffers);
 
         public SaveEnvelope Capture()
         {

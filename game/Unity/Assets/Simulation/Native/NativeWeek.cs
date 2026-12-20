@@ -25,12 +25,12 @@ namespace Ledger.Simulation
                 WeeklyAccount.Fork(source.State["buildings"],State["buildings"]);
                 if(source.State["politics"]?["ideology"] is JArray previous)
                     for(int i=0;i<previous.Count;i++)
+                    {
+                        var marker=State["politics"]["ideology"][i];
+                        marker.RemoveAnnotations<GovernmentRefresh.Positions>();
                         if(previous[i].Annotation<GovernmentRefresh.Positions>() is GovernmentRefresh.Positions rows)
-                        {
-                            var marker=State["politics"]["ideology"][i];
-                            marker.RemoveAnnotations<GovernmentRefresh.Positions>();
                             marker.AddAnnotation(rows);
-                        }
+                    }
             }
         }
 
@@ -72,7 +72,22 @@ namespace Ledger.Simulation
             // Detach the array itself. Removing its property leaves the array
             // parented, which causes Newtonsoft to clone it on insertion.
             spare.Replace(new JArray());
-            copyBuildings=source=>Refresh(source,spare);
+            var politics=previous.State["politics"] as JObject;
+            politics?.Replace(new JObject());
+            copyState=source=>
+            {
+                var copy=new JObject();
+                foreach(var field in source.Properties())
+                {
+                    var value=field.Value;
+                    if(field.Name=="buildings" && value is JArray buildings)
+                        copy.Add(field.Name,Refresh(buildings,spare));
+                    else if(field.Name=="politics" && politics!=null && value is JObject && UpdateValue(value,politics))
+                        copy.Add(field.Name,politics);
+                    else copy.Add(field.Name,value.DeepClone());
+                }
+                return copy;
+            };
         }
 
         // Only the retired campaign is writable here. No container from the
