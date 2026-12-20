@@ -51,7 +51,7 @@ namespace Ledger.Simulation
                 if(next.HasValue) Set(w,c["loansRing"],13*i+next.Value,input.ReadDouble());
             }
             if(next.HasValue) c["ringHead"]=next.Value;
-            s["continent"]["rate"]=input.ReadDouble();
+            NativeWorld.Put(s["continent"],"rate",input.ReadDouble());
             if(input.BaseStream.Position!=input.BaseStream.Length) throw new InvalidDataException("Central bank packet dimensions");
             foreach(JObject reason in result["reasons"]) Emit(w,reasons,reason);
         }

@@ -73,7 +73,7 @@ namespace Ledger.Simulation.Markets
         public void AddHeld(JObject b, int g, double qty)
         {
             if (!(qty > 0)) return;
-            b["held"][goods.Id[g]] = HeldOf(b, g) + qty;
+            NativeWorld.Put(b["held"], goods.Id[g], HeldOf(b, g) + qty);
             Qty[Cell(b, g)] += qty;
         }
 
@@ -85,7 +85,7 @@ namespace Ledger.Simulation.Markets
             if (left < -1e-9)
                 throw new InvalidOperationException($"stocks: building {b["id"]} sells {qty} {id} but holds {have}");
             var held = (JObject)b["held"];
-            if (left <= 1e-12) held.Remove(id); else held[id] = left;
+            if (left <= 1e-12) held.Remove(id); else NativeWorld.Put(held, id, left);
             Qty[Cell(b, g)] -= qty;
         }
 
@@ -94,7 +94,7 @@ namespace Ledger.Simulation.Markets
             if (!(qty > 0)) return;
             var input = b["inStock"] as JObject;
             if (input == null) b["inStock"] = input = new JObject();
-            input[goods.Id[g]] = InOf(b, g) + qty;
+            NativeWorld.Put(input, goods.Id[g], InOf(b, g) + qty);
             InQty[Cell(b, g)] += qty;
         }
 
@@ -107,7 +107,7 @@ namespace Ledger.Simulation.Markets
                 throw new InvalidOperationException($"stocks: building {b["id"]} takes {qty} {id} from an input stock of {have}");
             double take = Math.Min(qty, have), left = have - take;
             var input = (JObject)b["inStock"];
-            if (left <= 1e-12) input.Remove(id); else input[id] = left;
+            if (left <= 1e-12) input.Remove(id); else NativeWorld.Put(input, id, left);
             InQty[Cell(b, g)] -= left <= 1e-12 ? have : take;
         }
 
