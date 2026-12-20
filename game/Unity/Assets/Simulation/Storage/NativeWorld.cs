@@ -163,7 +163,7 @@ namespace Ledger.Simulation
         internal static JArray RouteView(JToken marker, int? good=null, int? state=null, string key=null, bool overseas=false) =>
             marker?.Annotation<ITradeRows>()?.Export(false,good,state,key,overseas) ?? marker as JArray ?? new JArray();
 
-        public JObject State => envelope.State;
+        public JObject State { get; }
         public JArray Inbox => envelope.Inbox;
         public RandomStreams Random => envelope.Random;
         public string Nation => envelope.Nation;
@@ -215,6 +215,27 @@ namespace Ledger.Simulation
         // Mixed columns occur in shared code such as policy and population.
         // Use exact element types because signed and unsigned arrays can
         // satisfy the same CLR array type test. Keep conversion rounding.
+        // Resolve a marker once for a pass. Some test and preview inputs
+        // supply literal rows, and missing optional columns use the caller's default.
+        internal readonly struct NumericColumn
+        {
+            readonly Array values;
+            readonly double[] doubles;
+            readonly JArray literal;
+            internal NumericColumn(NativeWorld world,JToken token)
+            {
+                literal=token as JArray;
+                values=token is JObject ? world.Column(token) : null;
+                doubles=values as double[];
+            }
+            internal double At(int index,double fallback=0)
+            {
+                if(doubles!=null)return index<doubles.Length?doubles[index]:fallback;
+                if(values!=null)return index<values.Length?NumberAt(values,index):fallback;
+                return literal!=null && index<literal.Count ? (double?)literal[index]??fallback : fallback;
+            }
+        }
+
         internal static double NumberAt(Array column, int index)
         {
             var type = column.GetType();
@@ -237,6 +258,7 @@ namespace Ledger.Simulation
             Data = data;
             root = snapshot;
             envelope = new SaveEnvelope(root);
+            State = envelope.State;
             if (source?.State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
             {
                 var marker = State["trade"]["routes"];

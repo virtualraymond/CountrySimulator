@@ -51,22 +51,45 @@ namespace Ledger.Simulation
             return new JObject { ["rev"]=x.Revenue, ["cost"]=x.Cost };
         }
 
-        static (double Revenue,double Cost) Price(NativeWorld w,JObject b,JobLine[] lines,double wage,bool shortage,bool sales,out double sold)
+        sealed class WagePrices
         {
-            var r=Method(w,b);var state=w.State;int s=(int)b["state"];
-            int ng=(int)state["dims"]["nGoods"];
-            var services=state["services"] as JObject;
-            int nk=services?["pe"] is JObject pe ? w.Column(pe).Length/(int)state["dims"]["nStates"] : 0;
+            internal readonly NativeWorld.NumericColumn Goods,Services,Output,Fertility,ServiceFill,Fill;
+            internal readonly int NG,NK;
+            internal readonly JToken States,Items;
+            internal WagePrices(NativeWorld w)
+            {
+                var state=w.State;
+                NG=(int)state["dims"]["nGoods"];
+                var services=state["services"] as JObject;
+                NK=services?["pe"] is JObject pe ? w.Column(pe).Length/(int)state["dims"]["nStates"] : 0;
+                Goods=new NativeWorld.NumericColumn(w,state["markets"]?["pe"]);
+                Services=new NativeWorld.NumericColumn(w,services?["pe"]);
+                Output=new NativeWorld.NumericColumn(w,state["mods"]?["output"]);
+                Fertility=new NativeWorld.NumericColumn(w,state["states"]?["fertility"]);
+                ServiceFill=new NativeWorld.NumericColumn(w,services?["fill"]);
+                Fill=new NativeWorld.NumericColumn(w,(state["invest"] as JObject)?["fillLast"]);
+                States=w.Data["states"]?["rows"];Items=w.Data["goods"]?["rows"];
+            }
+        }
+
+        static (double Revenue,double Cost) Price(NativeWorld w,JObject b,JobLine[] lines,double wage,bool shortage,bool sales,out double sold,WagePrices prices=null)
+        {
+            prices??=new WagePrices(w);
+            var r=Method(w,b);int s=(int)b["state"];
             double cap=(double)b["capacity"],scale=Scale(w,b);
-            var row=w.Data["states"]["rows"][s];
-            double fertility=At(w,state["states"]["fertility"],s,(double?)row["farmYield"]??(double?)row["fertility"]??1);
+            double fertility=1;
+            if(r.YieldApplies)
+            {
+                var row=prices.States[s];
+                fertility=prices.Fertility.At(s,(double?)row["farmYield"]??(double?)row["fertility"]??1);
+            }
             double rev=0,cost=0,low=1;
-            int Index(Recipe.Flow f) => s*(f.IsService?nk:ng)+f.Index;
-            double Pe(Recipe.Flow f) => At(w,f.IsService?services?["pe"]:state["markets"]["pe"],Index(f));
+            int Index(Recipe.Flow f) => s*(f.IsService?prices.NK:prices.NG)+f.Index;
+            double Pe(Recipe.Flow f) => (f.IsService?prices.Services:prices.Goods).At(Index(f));
             sold=0;bool any=false;
             foreach(var f in r.Outputs)
             {
-                double mult=f.IsService?1:At(w,state["mods"]["output"],Index(f));
+                double mult=f.IsService?1:prices.Output.At(Index(f));
                 double qty=f.PerCapacity*mult;
                 if(r.YieldApplies) qty*=fertility;
                 rev+=qty*Pe(f);
@@ -75,7 +98,7 @@ namespace Ledger.Simulation
                 if(r.YieldApplies) full*=fertility;
                 if(!(full>0))continue;
                 any=true;
-                var g=w.Data["goods"]["rows"][f.Index];string id=(string)g["id"];
+                var g=prices.Items[f.Index];string id=(string)g["id"];
                 if(!((b["soldAvg"] as JObject)?[id] is JValue sale) || sale.Type==JTokenType.Null) { sold=1;continue; }
                 double cover=PriceCurve.ForGood(id,(string)g["spoil"],(double?)g["spoilWeek"]??0,(double?)g["cover"]??0).Cover;
                 double held=(double?)(b["held"] as JObject)?[id]??0;
@@ -87,7 +110,7 @@ namespace Ledger.Simulation
             {
                 if(!shortage) {cost+=f.PerCapacity*Pe(f);continue;}
                 if(f.PerCapacity<=0)continue;
-                double fill=At(w,f.IsService?services?["fill"]:(state["invest"] as JObject)?["fillLast"],Index(f),1);
+                double fill=(f.IsService?prices.ServiceFill:prices.Fill).At(Index(f),1);
                 fill=Math.Max(0,Math.Min(1,fill));low=Math.Min(low,fill);cost+=fill*f.PerCapacity*Pe(f);
             }
             if(shortage) rev*=.5+.5*low;

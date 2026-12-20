@@ -162,7 +162,7 @@ namespace Ledger.Simulation
             void Change(Separation.Action code,int i,double x,in Separation.Line line)
             {
                 var b=buildings[i];int s=(int)b["state"],p=line.Profession;
-                NativeWorld.Put(b["emp"],line.Slot,line.Staff);
+                NativeWorld.Put(b["emp"],(int)line.Slot,line.Staff);
                 switch(code)
                 {
                     case Separation.Action.Capacity: case Separation.Action.Glut:

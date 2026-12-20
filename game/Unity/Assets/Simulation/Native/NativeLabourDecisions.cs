@@ -14,6 +14,11 @@ namespace Ledger.Simulation
             if(n<0 || !(w.State["politics"] is JObject politics)) return 0;
             string id=(string)w.State["labour"]["profIds"]?[p];
             if(id=="servants" || id=="cottagers") return 0;
+            return WageFloor(w,s,n,politics);
+        }
+
+        static double WageFloor(NativeWorld w,int s,int n,JObject politics)
+        {
             var c=w.Data["politicsConstants"];
             int offset=n*(int)c["NLG"];
             double rights=At(w,politics["law"],offset+(int)c["L"]["WORKING_HOURS"]);
@@ -56,24 +61,45 @@ namespace Ledger.Simulation
             var pay=packages?w.Column<double>(h["payPackages"]):null;
             var baskets=packages ? null : new LabourSignals.Baskets(lp["V3_PKG"],lp["BASKET_WL"]);
             var groups=new LabourSignals.Group[(int)w.State["dims"]["nStates"]*np];
+            NativeWorld.NumericColumn Read(string key)=>new NativeWorld.NumericColumn(w,h[key]);
+            var wl=Read("wlE");var payC=Read("payC");var payS=Read("payS");var payB=Read("payB");var rho=Read("rho");
+            var prices=new WagePrices(w);
+            var floorByState=new double?[groups.Length/np];
+            var exempt=new bool[np];
+            var professions=w.State["labour"]["profIds"];
+            for(int p=0;p<np;p++)
+            {
+                string id=(string)professions?[p];
+                exempt[p]=id=="servants" || id=="cottagers";
+            }
+            double Floor(int g)
+            {
+                if(exempt[g%np])return 0;
+                int s=g/np;
+                if(floorByState[s].HasValue)return floorByState[s].Value;
+                int n=Nation(w,s);
+                double value=n>=0 && w.State["politics"] is JObject politics ? WageFloor(w,s,n,politics) : 0;
+                floorByState[s]=value;
+                return value;
+            }
             LabourSignals.Group Group(int g)
             {
                 if(groups[g]!=null) return groups[g];
-                double expected=At(w,h["wlE"],g), saving=0, basic=0;
+                double expected=wl.At(g), saving=0, basic=0;
                 double[] costs=null;
                 int offset=0;
-                if(At(w,h["payC"],4*g)>0 && expected>0)
+                if(payC.At(4*g)>0 && expected>0)
                 {
-                    saving=At(w,h["payS"],g); basic=At(w,h["payB"],g);
+                    saving=payS.At(g); basic=payB.At(g);
                     if(packages) { costs=pay; offset=g*100+1; }
                     else
                     {
                         costs=new double[4];
-                        for(int j=0;j<4;j++) costs[j]=At(w,h["payC"],4*g+j);
+                        for(int j=0;j<4;j++) costs[j]=payC.At(4*g+j);
                     }
                 }
-                return groups[g]=new LabourSignals.Group(LawWageFloor(w,g/np,g%np),
-                    At(w,h["rho"],g,1),expected,saving,basic,baskets,costs,offset);
+                return groups[g]=new LabourSignals.Group(Floor(g),
+                    rho.At(g,1),expected,saving,basic,baskets,costs,offset);
             }
             static double? Numeric(JToken t) => t?.Type==JTokenType.Integer || t?.Type==JTokenType.Float ? (double?)t : null;
             foreach(var row in rows)
@@ -82,6 +108,7 @@ namespace Ledger.Simulation
                 var b=row.Building;
                 int state=(int)b["state"];
                 var pin=Pin(w,b);
+                var employment=b["emp"];
                 var lines=Staff(w,b);
                 double rev=(double?)b["revE"]??0, cost=(double?)b["costE"]??0;
                 double reserve=4*Math.Max(0,cost), basePay=(double?)b["wage"]??0;
@@ -99,7 +126,7 @@ namespace Ledger.Simulation
                     var group=Group(state*np+line.Profession);
                     if(line.Ladder>0 && group.Law/line.Ladder>floor) floor=group.Law/line.Ladder;
                     if(pressure.HasValue) continue;
-                    double employed=At(w,b["emp"],j);
+                    double employed=At(w,employment,j);
                     if(employed>0)
                     {
                         staff+=employed;
@@ -114,16 +141,22 @@ namespace Ledger.Simulation
                 row.Floor=floor;
                 double wage=(double)b["wage"];
                 if(wage<(double)row.Floor-1e-12)wage=(double)row.Floor;
-                bool under=row.Need.Sum()>0 && (row.PreviewEmployment??row.Building["emp"]).Values<double>().Sum()<=1e-12 && !(bool)row.Pinned;
-                var x=Price(w,b,lines,wage,false,!under && !(bool)row.Pinned,out double sold);
+                double required=0,held=0;
+                if(!row.Pinned)
+                {
+                    foreach(double amount in row.Need)required+=amount;
+                    if(required>0)foreach(var amount in row.PreviewEmployment??employment)held+=(double)amount;
+                }
+                bool under=required>0 && held<=1e-12;
+                var x=Price(w,b,lines,wage,false,!under && !(bool)row.Pinned,out double sold,prices);
                 row.Revenue=x.Revenue;row.Cost=x.Cost;row.Sold=sold;
                 double payroll=0;
-                for(int i=0;i<lines.Length;i++) payroll+=(under?lines[i].PerCap:At(w,b["emp"],i))*wage*lines[i].Ladder;
+                for(int i=0;i<lines.Length;i++) payroll+=(under?lines[i].PerCap:At(w,employment,i))*wage*lines[i].Ladder;
                 double basis=(double?)b["revE"]??0;
                 row.Under=under; row.DecisionMargin=row.Margin;
                 if(under)
                 {
-                    var shortage=Price(w,b,lines,wage,true,false,out _);
+                    var shortage=Price(w,b,lines,wage,true,false,out _,prices);
                     basis=shortage.Revenue;payroll*=(double)b["capacity"];
                     row.DecisionMargin=basis>0?(basis-(double)shortage.Cost)/basis:-1;
                     row.DecisionRevenue=basis;row.DecisionCost=shortage.Cost;
