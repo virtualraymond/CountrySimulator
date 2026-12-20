@@ -146,6 +146,11 @@ namespace Ledger.Player
             return view;
         }
 
+        // Display the same static unlock descriptions as the research panel,
+        // without evaluating an economy report during notification delivery.
+        internal JArray UnlockDetails(string id) =>
+            transaction.Published.Data["techUnlocks"]?[id] as JArray;
+
         public JObject Inspect(string panel)
         {
             if (disposed) throw new ObjectDisposedException(nameof(CampaignSession));

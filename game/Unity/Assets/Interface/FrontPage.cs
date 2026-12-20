@@ -314,8 +314,78 @@ namespace Ledger.Player
             Decorate(host);
         }
 
+        void DiscoveryDialog(string name)
+        {
+            var tech=setup.Tables.Rows("techs").FirstOrDefault(x=>(string)x["name"]==name || (string)x["id"]==name);
+            if(tech==null)return;
+            string id=(string)tech["id"];
+            page.Q("discovery-dialog")?.RemoveFromHierarchy();
+            var shade=new VisualElement{name="discovery-dialog"};
+            page.Add(shade);
+            shade.style.position=Position.Absolute;
+            shade.style.top=shade.style.bottom=shade.style.left=shade.style.right=0;
+            shade.style.backgroundColor=new Color(0,0,0,.56f);
+            shade.style.alignItems=Align.Center;
+            shade.style.justifyContent=Justify.Center;
+            var sheet=new VisualElement();
+            shade.Add(sheet);
+            sheet.style.width=510;
+            sheet.style.maxHeight=Length.Percent(80);
+            sheet.style.backgroundImage=Lacquer(true);
+            WelcomeBorder(sheet,2,Brass);
+            var title=Band(sheet,68);
+            title.style.backgroundImage=Lacquer();
+            Ornament(title);
+            title.style.paddingLeft=title.style.paddingRight=14;
+            Art(title,"ui-ic-bulb",34,34);
+            var heading=Text(title,name.Split('[')[0].Trim()+" Unlocked",20,true);
+            heading.style.flexGrow=heading.style.flexShrink=1;
+            heading.style.unityTextAlign=TextAnchor.MiddleCenter;
+            heading.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
+            void Close()=>shade.RemoveFromHierarchy();
+            Seal(title,"ui-ic-close","Close",30,Close);
+            var list=new ScrollView();
+            sheet.Add(list);
+            list.style.minHeight=90;
+            list.style.flexShrink=1;
+            list.contentContainer.style.paddingLeft=list.contentContainer.style.paddingRight=16;
+            list.contentContainer.style.paddingTop=list.contentContainer.style.paddingBottom=12;
+            foreach(var entry in session.UnlockDetails(id)??new JArray())
+            {
+                string icon=(string)entry["icon"]??"info";
+                var line=WelcomeLine(list,icon.StartsWith("b-")?"bi-"+icon.Substring(2):"ui-ic-"+icon,22);
+                var label=Text(line,(string)entry["title"],15,true);
+                label.style.flexShrink=1;
+                line.tooltip=string.Join("\n",entry["lines"]?.Values<string>()??Enumerable.Empty<string>());
+                if(!string.IsNullOrEmpty((string)entry["impact"]))Text(list,(string)entry["impact"],14);
+                if((string)entry["kind"]=="law")
+                    Control(list,"View law",()=>{Close();Open("laws","group:"+entry["group"]);});
+            }
+            foreach(var next in setup.Tables.Rows("techs").Where(row=>row["needs"] is JArray needs && needs.Values<string>().Contains(id)))
+            {
+                string target=(string)next["id"];
+                Control(list,"Leads to "+((string)next["name"]??target).Split('[')[0].Trim(),()=>{Close();Open("research",target);});
+            }
+            if(list.contentContainer.childCount==0)Text(list,"No direct unlocks",14);
+            var bottom=Band(sheet,50);
+            bottom.style.justifyContent=Justify.Center;
+            Control(bottom,"Technology",()=>{Close();Open("research",id);});
+            var ok=Control(bottom,"OK",Close);
+            shade.RegisterCallback<KeyDownEvent>(e=>{
+                if(e.keyCode==KeyCode.Escape){Close();e.StopPropagation();}
+            });
+            Decorate(sheet);
+            ok.Focus();
+        }
+
         void NotifyDesk()
         {
+            if((bool?)session.View["eventStatus"]?["pause"]==true &&
+                (string)session.View["eventStatus"]["tech"] is string learned)
+            {
+                DiscoveryDialog(learned);
+                return;
+            }
             var item = feed.LastOrDefault();
             if (item == null || (int?)item["week"] < (int)session.View["week"]-1) return;
             page.Q("ledger-notification")?.RemoveFromHierarchy();
