@@ -4,12 +4,25 @@ using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 var cases = JArray.Parse(Console.In.ReadToEnd());
 var output = new JArray();
+var workspace = new NativeClearing.Workspace();
+MarketState lastGrid = null;
+double[] priorPrice = null;
 foreach (var x in cases)
 {
     var data = (JObject)x["data"];
     var text = data.ToString();
     data.AddAnnotation(new GameTables(text, GameTables.HashText(text)));
     var w = new NativeWorld(new SaveEnvelope((JObject)x["save"]), data);
+    var grid = workspace.Bind(w,(JObject)w.State["markets"],1,1);
+    if (lastGrid != null && (!ReferenceEquals(lastGrid,grid) || grid.OnPriceChange != null ||
+        ReferenceEquals(priorPrice,grid.Price) || grid.Demand[0] != 0))
+        throw new Exception("Clearing retained a prior world");
+    if (grid.Price != w.Column<double>(w.State["markets"]["price"])) throw new Exception("Detached price");
+    grid.Demand[0] = 1;
+    grid.OnPriceChange = _ => throw new Exception("Stale callback");
+    priorPrice = grid.Price;
+    lastGrid = grid;
+    workspace.Release();
     var amounts = new[] { 1.0 };
     var inputs = new[] { 1.0 };
     var stocks = new MarketStocks(new MarketGoods(NativeData.Tables(data)), amounts, inputs, new double[1]);

@@ -46,7 +46,7 @@ static List<double?> CheckMarket(JsonElement row, OrderBook book)
     {
         Law = (EconomicSystem)row.GetProperty("law").GetInt32(), Staple = row.GetProperty("staple").GetBoolean(),
         PlanOrder = row.GetProperty("plan").Deserialize<string[]>(), BlockedBuildings = new HashSet<int> { 1 },
-        OnRation = (_, law, shortage, min, max) => result.AddRange(new double?[] { (int)law, shortage, min, max })
+        OnRation = (context, _, law, shortage, min, max) => result.AddRange(new double?[] { (int)law, shortage, min, max })
     };
     book.ClearUniform(basis, curve, policy, price, row.GetProperty("cap").GetDouble(), row.GetProperty("floor").GetDouble());
     result.AddRange(new double?[] { book.BuyTotal, book.SellTotal, book.NormalTotal, book.Price, book.OfferAtPrice,

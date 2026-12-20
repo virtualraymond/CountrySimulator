@@ -99,7 +99,7 @@ namespace Ledger.Simulation
         {
             if(!(amount>0))return 0;
             if(co<0||test||p==co){plots[s*P+p]+=amount;return amount;}
-            return Transfer(s,p,co,Math.Min(amount,NativeLabour.Workers(w,s,p)));
+            return Transfer(s,p,co,Math.Min(amount,Workers(s*P+p,p)));
         }
         public static double Settle(NativeWorld w,JArray reasons,JObject scratch)
         {
@@ -108,12 +108,13 @@ namespace Ledger.Simulation
             var marker=w.State["households"]["onPlot"];
             if(co<0||Flag(lp["test"])||marker==null)return 0;
             var plots=w.Column<double>(marker);
+            var supply=new NativeLabour.WorkerSupply(w);
             double total=0;
             for(int i=0;i<plots.Length;i++)
             {
                 int s=i/count,p=i%count;
                 if(p==co||!(plots[i]>1e-9))continue;
-                double moved=MoveFamilies(w,s,p,co,Math.Min(plots[i],NativeLabour.Workers(w,s,p)));
+                double moved=MoveFamilies(w,s,p,co,Math.Min(plots[i],supply.At(s,p)));
                 if(moved>0){plots[i]=Math.Max(0,plots[i]-moved);total+=moved;}
             }
             return total;
@@ -234,12 +235,16 @@ namespace Ledger.Simulation
             var qualifications=skilled ? Stock(pop["qualifications"]) : null;
             var work=w.Matching??new LabourMatching.Workspace();
             work.Begin();
+            var reforms=plan?.Reforms;
+            var owners=new NativeWorld.NumericColumn(w,w.State["states"]?["nation"]);
             for(int s=0;s<S;s++)
             {
                 var region=solver.states[s]=work.RegionAt(s,P);
                 region.PlotWage=plotWage[s];
                 region.Owners=coOwn?[s]??0;
-                region.Quota=NativeLabour.QuotaWeek(w,s);
+                int owner=(int)owners.At(s);
+                region.Quota=reforms!=null && (uint)owner<(uint)reforms.Length
+                    ? (reforms[owner]==0 ? .002 : 1) : NativeLabour.QuotaWeek(w,s);
                 region.Crew=crews[s];
                 for(int p=0;p<P;p++)
                 {

@@ -22,7 +22,7 @@ namespace Ledger.Simulation.Markets
             var book = new OrderBook();
             bool ration = false;
             double amount = 0, min = 0, max = 0;
-            void Record(OrderBook _, EconomicSystem law, double shortage, double low, double high)
+            void Record(object context, OrderBook _, EconomicSystem law, double shortage, double low, double high)
             {
                 ration = true;
                 amount = shortage;

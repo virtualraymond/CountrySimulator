@@ -37,8 +37,14 @@ namespace Ledger.Simulation.Markets
         readonly bool single;
         internal MarketState() : this(1,1) { single=true; }
         readonly IDictionary<string, Array> arrays;
-        public readonly double[] Base, Price, LastPrice, Expected, Demand, Supply, Fill;
-        public readonly sbyte[] Band;
+        public double[] Base { get; private set; }
+        public double[] Price { get; private set; }
+        public double[] LastPrice { get; private set; }
+        public double[] Expected { get; private set; }
+        public double[] Demand { get; private set; }
+        public double[] Supply { get; private set; }
+        public double[] Fill { get; private set; }
+        public sbyte[] Band { get; private set; }
         public Action<PriceChange> OnPriceChange;
 
         public MarketState(int states, int items, IDictionary<string, Array> arrays = null)
@@ -46,6 +52,22 @@ namespace Ledger.Simulation.Markets
             width = items;
             cells = checked(states * items);
             this.arrays = arrays ?? new Dictionary<string, Array>(StringComparer.Ordinal);
+            Bind();
+        }
+
+        internal bool Fits(int states,int items) => width==items && cells==checked(states*items);
+
+        internal void Release()
+        {
+            OnPriceChange=null;
+            Base=Price=LastPrice=Expected=Demand=Supply=Fill=null;
+            Band=null;
+            colExportAvg=colSeedWaitAvg=colRecurring=colUseWait=colBuildingUse=colLocalWanted=null;
+            colLocalWait=colBudgetGap=colBidGap=colSellOrd=colBldWait=colExpWait=colBuyLocal=colHhFill=colFlowAvg=null;
+        }
+
+        internal void Bind()
+        {
             Base = Column("base");
             Price = Column("price");
             LastPrice = Column("lastPrice");

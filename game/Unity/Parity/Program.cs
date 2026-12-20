@@ -158,6 +158,13 @@ for (int i = 0; i < 65 * 52; i++)
     Console.WriteLine($"{date.Year}/{date.Month}/{date.WeekOfYear}/{date.WeekOfMonth}/{(date.MonthEnd ? 1 : 0)}");
 }
 
+foreach (double x in new[] { double.Epsilon, double.MaxValue, 1.0 / (1UL << 63) / 2,
+    18446744073709551616.0, -745.1332191019412, -694, -693, 0, 693, 694, 709.782712893384 })
+{
+    Emit(DMath.Log(x));
+    Emit(DMath.Exp(x));
+}
+
 foreach (string seed in new[] { "1", "1836", "ë🌍" })
 {
     var rng = new RandomStreams(seed);

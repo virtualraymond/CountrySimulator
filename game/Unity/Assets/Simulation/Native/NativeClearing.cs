@@ -41,6 +41,41 @@ namespace Ledger.Simulation
             }
         }
 
+        // One campaign has a single active clearing pass. Forked worlds own
+        // different columns, so detach every reference before reusing storage.
+        internal sealed class Workspace
+        {
+            internal double[] Carting;
+            internal readonly OrderBook Book=new OrderBook();
+            internal readonly Dictionary<string,Array> Arrays=new Dictionary<string,Array>(StringComparer.Ordinal);
+            MarketState grid;
+
+            internal MarketState Bind(NativeWorld w,JObject markets,int states,int goods)
+            {
+                Release();
+                foreach(var field in markets.Properties())
+                    if(field.Value is JObject marker && marker["$ta"]!=null)
+                        Arrays.Add(field.Name,w.Column(marker));
+                if(grid==null || !grid.Fits(states,goods)) grid=new MarketState(states,goods,Arrays);
+                else grid.Bind();
+                return grid;
+            }
+
+            internal void Release()
+            {
+                grid?.Release();
+                Arrays.Clear();
+            }
+        }
+
+        internal static Workspace Buffers(NativeWorld w,JObject scratch)
+        {
+            if(w.ClearingBuffers!=null)return w.ClearingBuffers;
+            var buffers=scratch.Annotation<Workspace>();
+            if(buffers==null)scratch.AddAnnotation(buffers=new Workspace());
+            return buffers;
+        }
+
         sealed class Context
         {
             public readonly GameTables Tables;
@@ -91,6 +126,7 @@ namespace Ledger.Simulation
                 NativeWorld.Put(buildings[seller],"cash",Scalar.Real(buildings[seller]["cash"])+amount);
             }
 
+            internal Rations Policies;
             public Context(NativeWorld w)
             {
                 nations=w.Column<int>(w.State["states"]["nation"]);
@@ -139,9 +175,9 @@ namespace Ledger.Simulation
             var c = Get(w, scratch);
             var order = MarketOrder.ClearingOrder(c.Tables);
             var markets = (JObject)state["markets"];
-            var arrays = markets.Properties().Where(p => p.Value is JObject m && m["$ta"] != null)
-                .ToDictionary(p => p.Name, p => w.Column(p.Value));
-            var grid = new MarketState(states, c.Goods.Id.Length, arrays);
+            var buffers=Buffers(w,scratch);
+            var grid=buffers.Bind(w,markets,states,c.Goods.Id.Length);
+            var arrays=buffers.Arrays;
             grid.OnPriceChange = p =>
             {
                 new ReportEvent { Kind="price", Actor=Scalar.Text(c.Tables["states"][p.State]["id"]),
@@ -167,7 +203,7 @@ namespace Ledger.Simulation
             Func<int,double> seed=tag => seeds!=null && tag<seeds.Length ? seeds[tag] :
                 routes!=null && tag<routes.Count ? routes[tag].SeedFlow : 0;
             var curves=FlowPlanning.Prices(c.Tables);
-            var book = new OrderBook();
+            var book = buffers.Book;
             var owners=w.Column<int>(state["states"]["nation"]);
             int player=NativeData.Tables(w.Data)["nations"].IndexOf(w.Nation??"");
             var observe=player>=0 ? NativeOrderTally.ForPlayer(w,player) : null;
@@ -291,41 +327,84 @@ namespace Ledger.Simulation
             }
         }
 
-        public static RationPolicy Policy(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)
+        // Goods and services use the same laws throughout this clearing pass.
+        // Each caller stamps one policy per owner for the current item.
+        sealed class Rations
         {
-            var c = Get(w, scratch);
-            var nations = w.State["nations"];
-            int n = c.nations[book.State];
-            var laws = w.Column<sbyte>(nations["econ"]);
-            bool owned = n >= 0 && n < laws.Length;
-            var law = owned ? (EconomicSystem)laws[n] : EconomicSystem.Market;
-            string item = !book.IsService ? c.Goods.Id[book.Item] :
-                Scalar.Text((c.Tables.Has("services") ? c.Tables["services"][book.Item] :
-                    c.Tables.Rows("goods").Where(r => Scalar.Text(r["kind"]) == "service" || Scalar.Text(r["kind"]) == "freight")
-                        .ElementAt(book.Item))["id"]);
-            var p = new RationPolicy { Law = law, Staple = !book.IsService && c.Goods.StapleOrFuel[book.Item] };
-            if (law == EconomicSystem.Planned && nations["planOrder"]?[n] is JArray plan)
-                p.PlanOrder = plan.Values<string>().ToArray();
-            if (law == EconomicSystem.Traditional && nations["decrees"] is JArray decrees && decrees.Count!=0)
+            readonly Context context;
+            readonly string[] services;
+            readonly sbyte[] laws;
+            readonly string[][] plans;
+            readonly Dictionary<(int,string),HashSet<int>> blocked;
+            static readonly Action<object,OrderBook,EconomicSystem,double,double,double> report=Report;
+            internal readonly JArray Reasons;
+            internal readonly int Week;
+
+            internal Rations(Context c,NativeWorld w,JArray reasons,int week)
             {
-                p.BlockedBuildings = new HashSet<int>();
-                foreach (var d in decrees)
-                    if (Scalar.Text(d["nation"]) == Scalar.Text(c.Tables["nations"][n]["id"]) && Scalar.Text(d["good"]) == item)
+                context=c;
+                Reasons=reasons;
+                Week=week;
+                services=NativeServices.Names(c.Tables);
+                var nations=w.State["nations"];
+                laws=w.Column<sbyte>(nations["econ"]);
+                if(nations["planOrder"] is JArray orders)
+                {
+                    plans=new string[laws.Length][];
+                    for(int i=0;i<laws.Length && i<orders.Count;i++)
                     {
-                        int b = c.Tables["buildings"].IndexOf(Scalar.Text(d["buildingType"]));
-                        if (b >= 0) p.BlockedBuildings.Add(b);
+                        if((EconomicSystem)laws[i]!=EconomicSystem.Planned || !(orders[i] is JArray plan))continue;
+                        var ids=plans[i]=new string[plan.Count];
+                        for(int j=0;j<ids.Length;j++)ids[j]=Scalar.Text(plan[j]);
                     }
+                }
+                if(nations["decrees"] is JArray decrees && decrees.Count!=0)
+                {
+                    blocked=new Dictionary<(int,string),HashSet<int>>();
+                    foreach(var d in decrees)
+                    {
+                        int owner=c.Tables["nations"].IndexOf(Scalar.Text(d["nation"])??"");
+                        int building=c.Tables["buildings"].IndexOf(Scalar.Text(d["buildingType"])??"");
+                        if(owner<0 || building<0)continue;
+                        var key=(owner,Scalar.Text(d["good"]));
+                        if(!blocked.TryGetValue(key,out var set))blocked[key]=set=new HashSet<int>();
+                        set.Add(building);
+                    }
+                }
             }
-            int reportWeek=Scalar.Integer(w.State["week"]);
-            p.OnRation = (b, code, amount, min, max) =>
+
+            string Item(OrderBook b) => b.IsService ? services[b.Item] : context.Goods.Id[b.Item];
+
+            internal RationPolicy For(OrderBook book)
             {
+                int n=context.nations[book.State];
+                var law=(uint)n<(uint)laws.Length ? (EconomicSystem)laws[n] : EconomicSystem.Market;
+                var policy=new RationPolicy { Law=law, OnRation=report, ReportContext=this,
+                    Staple=!book.IsService && context.Goods.StapleOrFuel[book.Item] };
+                if(law==EconomicSystem.Planned)policy.PlanOrder=plans?[n];
+                if(law==EconomicSystem.Traditional && blocked!=null && blocked.TryGetValue((n,Item(book)),out var set))
+                    policy.BlockedBuildings=set;
+                return policy;
+            }
+
+            static void Report(object source,OrderBook b,EconomicSystem code,double amount,double min,double max)
+            {
+                var r=(Rations)source;
                 new ReportEvent {
-                    Kind="ration", Actor=c.StateId(b.State), Act="ration",
-                    Target=b.IsService ? "service" : "good", Item=item, Amount=amount,
-                    Law=owned ? (int?)code : null, A=min, B=max
-                }.Emit(reasons,reportWeek);
-            };
-            return p;
+                    Kind="ration", Actor=r.context.StateId(b.State), Act="ration",
+                    Target=b.IsService ? "service" : "good", Item=r.Item(b), Amount=amount,
+                    Law=(uint)r.context.nations[b.State]<(uint)r.laws.Length ? (int?)code : null, A=min, B=max
+                }.Emit(r.Reasons,r.Week);
+            }
+        }
+
+        public static RationPolicy Policy(NativeWorld w,JArray reasons,JObject scratch,OrderBook book)
+        {
+            var c=Get(w,scratch);
+            int week=Scalar.Integer(w.State["week"]);
+            if(c.Policies==null || c.Policies.Week!=week || c.Policies.Reasons!=reasons)
+                c.Policies=new Rations(c,w,reasons,week);
+            return c.Policies.For(book);
         }
     }
 }

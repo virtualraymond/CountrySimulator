@@ -11,10 +11,15 @@ namespace Ledger.Simulation
             if (Scalar.Integer(state["week"]) == 0) ServiceBases.Initialize(state, tables, w.Column);
             Harvest.Run(state, w.Random, tables, reasons, w);
             if(!w.LiveAccounts)ProductionPlan.ResetAccounts(state);
-            var plan = new ProductionPlan(tables, state, new Recipes(tables), sparseServices:true);
+            var buffers=w.ClearingBuffers;
+            int count=((JArray)state["buildings"]).Count;
+            if(buffers!=null && buffers.Carting?.Length!=count) buffers.Carting=new double[count];
+            var plan = new ProductionPlan(tables, state, Recipes.ForData(w.Data,tables),
+                sparseServices:true, carting:buffers?.Carting);
             scratch.RemoveAnnotations<ProductionPlan>();
             scratch.AddAnnotation(plan);
-            scratch["carting"] = w.AddColumn(plan.Carting);
+            // Only standalone parity readers require the legacy column marker.
+            if(buffers==null) scratch["carting"] = w.AddColumn(plan.Carting);
             plan.Plan(state,reasons,w.LiveAccounts);
         }
     }

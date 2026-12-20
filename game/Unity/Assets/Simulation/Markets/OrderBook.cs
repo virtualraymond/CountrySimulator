@@ -36,7 +36,8 @@ namespace Ledger.Simulation.Markets
         public bool Staple;
         public string[] PlanOrder;
         public ISet<int> BlockedBuildings;
-        public Action<OrderBook, EconomicSystem, double, double, double> OnRation;
+        public object ReportContext;
+        public Action<object, OrderBook, EconomicSystem, double, double, double> OnRation;
     }
 
     public sealed class OrderBook : IComparer<int>
@@ -347,7 +348,7 @@ namespace Ledger.Simulation.Markets
                 max = Math.Max(max, fill);
             }
             if (got > supply * (1 + 1e-9) + 1e-12) throw new InvalidOperationException("Rations exceed offers");
-            policy.OnRation?.Invoke(this, policy.Law, demand - supply, min, max);
+            policy.OnRation?.Invoke(policy.ReportContext, this, policy.Law, demand - supply, min, max);
             return got;
         }
     }

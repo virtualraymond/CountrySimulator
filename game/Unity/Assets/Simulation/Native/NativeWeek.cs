@@ -9,6 +9,7 @@ namespace Ledger.Simulation
     public sealed partial class NativeWorld
     {
         internal NativePaths.RouteStorage RouteBuffers,ForecastBuffers;
+        internal NativeClearing.Workspace ClearingBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal LabourMatching.Workspace Matching;
         internal NativePopulation.MonthBuffers Demography;
@@ -96,6 +97,7 @@ namespace Ledger.Simulation
 
     public sealed partial class Transactions
     {
+        NativeClearing.Workspace clearing;
         HouseholdBudget.Workspace budget;
         LabourMatching.Workspace matching;
         NativePopulation.MonthBuffers demography;
@@ -111,6 +113,7 @@ namespace Ledger.Simulation
             // reduces purchases into its own arrays before the next Begin,
             // and payPackages is copied into the state column. No published
             // state marker, save, or rollback needs the dense scratch grids.
+            world.ClearingBuffers=clearing??=new NativeClearing.Workspace();
             world.BudgetBuffers=budget??=new HouseholdBudget.Workspace();
             world.Matching=matching??=new LabourMatching.Workspace();
             world.Demography=demography??=new NativePopulation.MonthBuffers();
@@ -329,10 +332,13 @@ namespace Ledger.Simulation
             world.Demography=null;
             world.InvestmentBuffers=null;
             world.Matching=null;
+            world.ClearingBuffers?.Release();
+            world.ClearingBuffers=null;
             world.BudgetBuffers=null;
         }
         partial void ReleaseBuffers()
         {
+            clearing=null;
             budget=null;
             routeBuffers=forecastBuffers=null;
             demography=null;
@@ -653,6 +659,7 @@ namespace Ledger.Simulation
             int week = Scalar.Integer(w.State["week"]), seen = reasons.Count;
             var alerts = (JArray)w.State["alerts"];
             int previous = alerts.Count;
+            var pending = new Stack<JContainer>();
             void Stamp()
             {
                 while (seen < reasons.Count) StampRow((JObject)reasons[seen++]);
@@ -665,15 +672,21 @@ namespace Ledger.Simulation
                 // values are reported as null, never the string "Infinity".
                 Normalize(row);
             }
-            static void Normalize(JContainer container)
+            void Normalize(JContainer row)
             {
-                for (var token=container.First;token!=null;token=token.Next)
+                pending.Push(row);
+                while (pending.Count != 0)
                 {
-                    if (token is JContainer nested) Normalize(nested);
-                    else if (token is JValue v && v.Type==JTokenType.Float)
+                    for (var token=pending.Pop().First;token!=null;token=token.Next)
                     {
-                        double number=(double)v;
-                        if(double.IsNaN(number) || double.IsInfinity(number)) v.Value=null;
+                        // Skip the property wrapper on object members.
+                        var value=token is JProperty property ? property.Value : token;
+                        if (value.HasValues) pending.Push((JContainer)value);
+                        else if (value.Type==JTokenType.Float)
+                        {
+                            double number=Scalar.Real(value);
+                            if(double.IsNaN(number) || double.IsInfinity(number)) ((JValue)value).Value=null;
+                        }
                     }
                 }
             }
