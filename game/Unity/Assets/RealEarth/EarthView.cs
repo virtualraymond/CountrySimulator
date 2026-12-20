@@ -8,6 +8,8 @@ namespace Ledger.RealEarth
         // Keep terrain and the active street inside the normal real-time shadow distance.
         public const float UnitsPerPixel=.01f;
         Camera map;
+        internal System.Action<double> Refresh;
+        void LateUpdate()=>Refresh?.Invoke(Time.unscaledDeltaTime);
         public EarthCamera State { get; private set; }
 
         public void Bind(Camera target, EarthCamera state)

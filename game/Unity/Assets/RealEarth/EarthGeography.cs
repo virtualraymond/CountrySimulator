@@ -44,20 +44,28 @@ namespace Ledger.RealEarth
         public readonly List<Ring> Rings = new List<Ring>();
         public readonly List<string> Ids = new List<string>();
         public readonly List<string> Owners = new List<string>();
+        internal readonly List<Point> LabelCenters=new();
         public readonly List<Point> Centers = new List<Point>();
         public readonly List<double> OpeningPopulation = new List<double>();
+        public readonly Dictionary<string,string> NationNames=new();
+        internal readonly Dictionary<string,Point> Seats=new();
+        public readonly List<string> Names=new();
         public readonly List<string> Towns = new List<string>();
         readonly Dictionary<int,List<Ring>> cells = new Dictionary<int,List<Ring>>();
         static int Cell(double x,double y) => (int)Math.Floor(x)*200+(int)Math.Floor(y);
 
-        public EarthGeography(IEnumerable<JObject> rows)
+        public EarthGeography(IEnumerable<JObject> rows,IEnumerable<JObject> nations=null)
         {
+            if(nations!=null)foreach(var n in nations)NationNames[(string)n["id"]]=(string)n["name"];
             foreach(var row in rows)
             {
                 int state = Ids.Count;
                 Ids.Add((string)row["id"]);
+                Names.Add((string)row["name"]);
                 Owners.Add((string)row["nation"]);
                 Centers.Add(new Point((double)row["x"],(double)row["y"]));
+                LabelCenters.Add(Centers[state]);
+                if((bool?)row["capital"]==true)Seats[Owners[state]]=Centers[state];
                 OpeningPopulation.Add((double?)row["pop"] ?? 0);
                 Towns.Add((string)row["town"] ?? (string)row["name"]);
                 foreach(var path in row["rings"])

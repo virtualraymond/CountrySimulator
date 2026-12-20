@@ -58,8 +58,8 @@ namespace Ledger.RealEarth
         // stops. The small dead band prevents flicker under a resting finger.
         void Surface(double seconds,bool jump)
         {
-            if(octave>=2.575)physical=true;
-            else if(octave<=2.55)physical=false;
+            if(octave>=5.075)physical=true;
+            else if(octave<=5.05)physical=false;
             double next=physical?1:0;
             if(!jump && !ReducedMotion)
                 next=Limit(phase+Max(0,seconds)*(physical?7.5:-15),0,1);
@@ -73,7 +73,7 @@ namespace Ledger.RealEarth
         double focal, sin, cos, octave, goal, speed;
         bool flight;
         double elapsed, duration, from, routeZoom, dx, dy;
-        Point anchor, pixel, origin;
+        Point anchor, pixel, origin, target;
         readonly Func<double, double, double> elevation;
 
         // Elevation is a stable world height in degrees, relative to sea level.
@@ -171,10 +171,10 @@ namespace Ledger.RealEarth
         {
             if (flight) Stop();
             SetAnchor(p);
-            // Map wheel travel through a reversible finer band near 6x.
-            double travel=goal+Limit(goal-2.25,0,.5);
+            // Map wheel travel through a reversible finer band near 34x.
+            double travel=goal+Limit(goal-4.75,0,.5);
             travel+=Limit(notches*.25,-1,1);
-            goal=Limit(travel-Limit((travel-2.25)*.5,0,.5),0,14);
+            goal=Limit(travel-Limit((travel-4.75)*.5,0,.5),0,14);
             if (speed * (goal - octave) <= 0) speed = 0;
             if (ReducedMotion) Advance(0);
         }
@@ -195,6 +195,7 @@ namespace Ledger.RealEarth
         {
             Stop();
             origin = new Point(X, South);
+            target=destination;
             dx = Wrap(destination.X - X);
             dy = destination.Y - South;
             from = octave;
@@ -227,7 +228,7 @@ namespace Ledger.RealEarth
                     Abs(goal - from) < 1e-8 ? u : (1 - Pow(2, from - octave)) / (1 - Pow(2, from - goal));
                 X = origin.X + dx * fraction;
                 South = origin.Y + dy * fraction;
-                if (t >= 1) { flight = false; octave = goal; X = origin.X + dx; South = origin.Y + dy; }
+                if (t >= 1) { flight = false; octave = goal; X = target.X; South = target.Y; }
                 UpdatePitch();
                 Constrain();
                 Surface(seconds,seconds==0 && !flight);
