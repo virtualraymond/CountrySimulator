@@ -492,7 +492,7 @@ namespace Ledger.Player
                         if(active||running)CurrentRequirements(card,step);
                         if(active||running)ReportCopy(card,active?"In force":"Enactment running",13,true).style.color=BarGold;
                         else if(step["blocked"].HasValues)ReportCopy(card,string.Join(" ",step["blocked"].Values<string>()),12);
-                        else Link(card,"Enact",()=>Review(group,step));
+                        else Enact(card,group,step);
                         ContextLink(heading,"laws",id);
                         BarAction(heading,"Review "+group["name"],()=>Draw("laws",id));
                     }
@@ -552,28 +552,13 @@ namespace Ledger.Player
                     segment.tooltip=outcome+"  "+ReportRate(o[outcome]);
                 }
             }
-            void Review(JToken group,JToken step)
+            Button Enact(VisualElement parent,JToken group,JToken step)
             {
-                body.Clear();panel.scrollOffset=Vector2.zero;
-                var line=ReportLine(body);line.style.alignItems=Align.FlexStart;
-                var box=Box(line,group["name"]+"   ·   Enact "+step["name"]+"?","bn-parliament");
-                box.style.marginLeft=box.style.marginRight=Length.Percent(19);
-                Edge(box,Brass,2,4);
-                box.style.paddingLeft=box.style.paddingRight=14;
-                var title=box[0];title.style.height=60;
-                Art(title,LawIcon(step),50,50).SendToBack();
-                title[0].style.marginRight=10;
-                LawEffects(box,step,true);
-                Forecast(box,step);
-                ReportCopy(box,"Three advances pass the law. Three setbacks fail it. Opposing groups’ clout increases setbacks, especially when Angry. Failure or abandonment after a checkpoint locks this proposal for two years. Only one enactment can run at a time.",14).style.marginTop=12;
-                var actions=ReportLine(box,52);actions.style.justifyContent=Justify.Center;
-                string id=(string)group["id"];
-                Link(actions,"Start enactment",()=>{
-                    Submit("startCampaign",new{lawGroup=id,step=(string)step["id"]});
-                    Draw(tab,tab=="board"?null:id);
+                var button=Link(parent,"Enact",()=>{
+                    Submit("startCampaign",new{lawGroup=(string)group["id"],step=(string)step["id"]});
                 });
-                void Cancel()=>Draw(tab,tab=="board"?null:id);
-                BindBack(Link(actions,"Back",Cancel),Cancel);
+                button.tooltip="Start enactment. Three advances pass the law. Three setbacks defeat it. Failure or abandonment after a checkpoint locks the proposal for two years.";
+                return button;
             }
             void LawDetail(JToken group)
             {
@@ -611,7 +596,7 @@ namespace Ledger.Player
                     if(active||running)ReportCopy(label,active?"In force":"Enactment running",14,true).style.unityTextAlign=TextAnchor.MiddleLeft;
                     else if(step["blocked"].HasValues){
                         ReportCopy(label,string.Join(" ",step["blocked"].Values<string>()),13).style.unityTextAlign=TextAnchor.MiddleLeft;
-                    }else Link(label,"Enact",()=>Review(group,step)).style.width=135;
+                    }else Enact(label,group,step).style.width=135;
                     var ballot=new VisualElement();row.Add(ballot);ballot.style.width=345;
                     Ballot(ballot,step,false);
                     LawEffects(card,step);
@@ -700,13 +685,12 @@ namespace Ledger.Player
             int? draft=null;
             string govtSort=null;
             bool govtDescending=false;
-            bool confirmLow=false;
             void Coalition(VisualElement parent)
             {
                 var incumbent=(int)current["mask"];
                 var options=data["options"];
                 var proposal=draft==null||draft==incumbent?current:options.FirstOrDefault(x=>(int)x["mask"]==draft);
-                void Choose(int? mask){draft=mask;confirmLow=false;Draw("government");}
+                void Choose(int? mask){draft=mask;Draw("government");}
                 int week=(int)view["week"], free=(int)data["freeUntil"]-week;
                 var election=ReportLine(parent,42);election.style.justifyContent=Justify.Center;
                 int due=(int)data["election"];
@@ -791,12 +775,12 @@ namespace Ledger.Player
                 var actions=ReportLine(parent,45);actions.style.justifyContent=Justify.Center;
                 BindBack(Link(actions,"Back",()=>Choose(null)),()=>Choose(null));Link(actions,"Reset",()=>Choose(incumbent));
                 bool warn=(int?)proposal?["score"]<25;
-                var confirm=Link(actions,warn&&confirmLow?"Confirm illegitimate government":"Confirm",()=>{
-                    if(warn&&!confirmLow){confirmLow=true;Draw("government");return;}
+                var reform=Link(actions,"Reform government",()=>{
                     Submit("reform_government",new{mask=draft.Value,confirmed=warn});
                     Choose(null);
                 });
-                confirm.SetEnabled(!session.Ended&&proposal!=null&&draft!=incumbent);
+                if(warn)reform.tooltip="This government will be illegitimate. Passing laws may require a political movement.";
+                reform.SetEnabled(!session.Ended&&proposal!=null&&draft!=incumbent);
                 if(warn)ReportCopy(parent,"Illegitimate government · Passing laws may require a political movement.",14,true).style.color=BarRed;
             }
 
@@ -916,7 +900,7 @@ namespace Ledger.Player
                         if(draft!=null&&bloc.Any(g=>(string)g["role"]!="Marginal")){
                             bool blocked=(bool)faction["blocked"];
                             Link(strip,blocked?"Insurrection":inside?"Remove →":"← Add",()=>{
-                                draft=mask^bloc.Key;confirmLow=false;Draw("government");
+                                draft=mask^bloc.Key;Draw("government");
                             }).SetEnabled(!blocked);
                         }
                         foreach(var g in bloc){
@@ -1023,9 +1007,7 @@ namespace Ledger.Player
             else if(tab.StartsWith("enact-")){
                 string lawId=tab.Substring(6);
                 var lawGroup=model["groups"].FirstOrDefault(g=>g["steps"].Any(x=>(string)x["id"]==lawId));
-                var proposal=lawGroup?["steps"].FirstOrDefault(x=>(string)x["id"]==lawId);
                 Draw("laws",(string)lawGroup?["id"]);
-                if(proposal!=null&&!(bool)proposal["active"]&&!(bool)proposal["running"]&&!proposal["blocked"].HasValues)Review(lawGroup,proposal);
             }
             else if(tab=="reform")Draw("government","reform");
             else Draw(tab);

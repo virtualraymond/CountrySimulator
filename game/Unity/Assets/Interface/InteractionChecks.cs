@@ -344,10 +344,7 @@ namespace Ledger.Player
                 var budget=Body();
                 Go("menu");
                 await Layout();
-                ConfirmNewGame();
-                await Layout();
-                await Press(KeyCode.Escape);
-                Require(activeVisit?.route=="menu","Escape skipped campaign menu");
+                Require(page.Query<Button>().ToList().Any(b=>b.text=="New game" && b.tooltip.Contains("unsaved")),"New game must explain progress loss");
                 await Activate(Tip("Back"));
                 Require(Body()==budget,"Menu lost Budget");
                 await Press(KeyCode.Escape);

@@ -162,7 +162,7 @@ namespace Ledger.Player
                 Text(preview, $"{(double)c["cost"]:P2} of the population exposed to radicalisation.");
                 bool warn = (int)c["score"] < 25;
                 if (warn) Text(preview, "Illegitimate government. Passing laws may require a political movement.", 16, true);
-                var confirm = Control(preview, warn ? "Confirm illegitimate government" : "Reform government", () =>
+                var apply = Control(preview, "Reform government", () =>
                 {
                     try
                     {
@@ -173,7 +173,8 @@ namespace Ledger.Player
                     }
                     catch (Exception error) { Text(preview, error.Message); }
                 });
-                confirm.SetEnabled(!session.Ended);
+                if(warn)apply.tooltip="This government will be illegitimate. Passing laws may require a political movement.";
+                apply.SetEnabled(!session.Ended);
                 Decorate(preview);
             }
             SocietyHeading(panel,"ui-ic-crown","Proposed government");

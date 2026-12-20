@@ -28,8 +28,6 @@ namespace Ledger.Player
             string Nation(SaveSlot slot) => slot?.Nation == null ? "Observer" : nationName?.Invoke(slot.Nation) ?? slot.Nation;
             var controls = new VisualElement();
             var message = Text(surface, "", 16);
-            var confirmation = new VisualElement();
-            surface.Add(confirmation);
             surface.Add(controls);
             bool locked = SaveSlots.IsSealed(current);
             bool busy = false;
@@ -41,23 +39,6 @@ namespace Ledger.Player
             {
                 message.text = text;
                 if (container is ScrollView scroll) scroll.scrollOffset = Vector2.zero;
-            }
-
-            void Confirm(string question, string action, Action yes)
-            {
-                confirmation.Clear();
-                Report(question);
-                controls.SetEnabled(false);
-                var row = Row(confirmation);
-                void Close()
-                {
-                    controls.SetEnabled(true);
-                    confirmation.Clear();
-                    message.text = "";
-                }
-                CampaignScreen.BindBack(row,Close);
-                Click(row, "Back", Close);
-                Click(row, action, () => { Close(); yes(); });
             }
 
             async void Work(string activity, Func<string> perform, Action success = null)
@@ -93,10 +74,8 @@ namespace Ledger.Player
             void Open(Func<SaveEnvelope> read, string map)
             {
                 SaveEnvelope next = null;
-                void Start() => Work("Opening campaign…", () => { next = read(); return "Opening campaign…"; },
+                Work("Opening campaign…", () => { next = read(); return "Opening campaign…"; },
                     () => loaded(next, map));
-                if (current == null) Start();
-                else Confirm("Leave this campaign and open the selected save? Unsaved progress will be lost.", "Open save", Start);
             }
 
             void Change(string action, Action apply, string result)
@@ -135,7 +114,7 @@ namespace Ledger.Player
                         return;
                     }
                     bool replace = File.Exists(path);
-                    void Save() => Work("Exporting…", () =>
+                    Work("Exporting…", () =>
                     {
                         string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
                         try
@@ -147,8 +126,6 @@ namespace Ledger.Player
                         finally { File.Delete(temp); }
                         return "Exported to " + path;
                     });
-                    if (replace) Confirm($"Replace {path}? The previous export will be lost.", "Replace export", Save);
-                    else Save();
                 }
                 catch (Exception e) { Report("Could not select the save file. " + e.Message); }
             }
@@ -182,17 +159,17 @@ namespace Ledger.Player
                 if (manual > 0 && current != null)
                 {
                     void Write() => Change("Saving…", () => slots.SaveManual(manual, current, currentMap), "Saved in " + title + (entry == null ? "." : ", replacing the earlier save."));
-                    Click(line, "Save here", () =>
-                    {
-                        if (entry == null) Write();
-                        else Confirm($"Replace {title} ({entry.Nation}, {entry.Date.Year}) with this campaign?", "Replace save", Write);
-                    });
+                    Click(line, entry==null?"Save here":"Replace save", Write).tooltip=entry==null
+                        ? "Save in "+title : $"Replace {title} ({Nation(entry)}, {entry.Date.Year}). The previous save will be lost.";
                 }
                 if (entry == null) return;
-                Click(line, "Load", () => Open(() => slots.Load(id, current), entry.Map)).SetEnabled(!locked);
-                Click(line, "Export", () => Transfer(true, $"ledger-{id}-{entry.Date.Year}-w{entry.Date.WeekOfYear:00}.lonsave", () => slots.Export(id)));
-                Click(line, "Delete", () => Confirm($"Permanently delete {title} ({entry.Nation}, {entry.Date.Year})?", "Delete save",
-                    () => Change("Deleting…", () => slots.Delete(id), "Deleted " + title + ".")));
+                var load=Click(line, "Load", () => Open(() => slots.Load(id, current), entry.Map));
+                load.SetEnabled(!locked);
+                if(current!=null)load.tooltip="Load this save and discard unsaved progress.";
+                Click(line, "Export", () => Transfer(true, $"ledger-{id}-{entry.Date.Year}-w{entry.Date.WeekOfYear:00}.lonsave", () => slots.Export(id)))
+                    .tooltip="An existing file with the selected name will be replaced.";
+                Click(line, "Delete", () => Change("Deleting…", () => slots.Delete(id), "Deleted " + title + "."))
+                    .tooltip=$"Permanently delete {title} ({Nation(entry)}, {entry.Date.Year}).";
             }
 
             void Draw(IReadOnlyList<SaveSlot> entries)
@@ -215,9 +192,11 @@ namespace Ledger.Player
                 var latest = entries.OrderByDescending(s => s.SavedAt).FirstOrDefault();
                 if (latest != null && current == null)
                     Click(actions, "Continue · " + (Nation(latest) + " · " + DateCaption(latest.Date)), () => Open(() => slots.Load(latest.Slot, null), latest.Map));
-                Click(actions, "Import save", () => Transfer(false, "", null)).SetEnabled(!locked);
+                var import=Click(actions, "Import save", () => Transfer(false, "", null));
+                import.SetEnabled(!locked);
+                if(current!=null)import.tooltip="Import a campaign and discard unsaved progress.";
                 if (current != null)
-                    Click(actions, "Export current", () => Transfer(true, SaveSlots.ExportName(current), () => SaveSlots.Pack(current)));
+                    Click(actions, "Export current", () => Transfer(true, SaveSlots.ExportName(current), () => SaveSlots.Pack(current))).tooltip="An existing file with the selected name will be replaced.";
                 if (entries.Count == 0) Text(controls, "No local saves yet.", 16);
                 if (session != null && current != null)
                 {

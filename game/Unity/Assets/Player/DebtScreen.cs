@@ -620,18 +620,12 @@ namespace Ledger.Player
                 if ((bool)c["canSuspend"])
                 {
                     Copy(content, "Suspending gold payments keeps gold in the vaults and switches the nation to paper currency.");
-                    var confirm = Line(content);
-                    var suspend = ReportLink(confirm, "Suspend gold payments", () => {});
-                    suspend.SetEnabled(!orders.Contains("suspendGold"));
-                    suspend.clicked += () =>
+                    var suspend = ReportLink(Line(content), "Suspend gold payments", () =>
                     {
-                        confirm.Clear();
-                        ReportLink(confirm, "Confirm switch to paper", () =>
-                        {
-                            if (Send("suspendGold", new { }, "Switch to paper")) Refresh(Currency);
-                        });
-                        BindBack(ReportLink(confirm, "Back", ()=>Refresh(Currency)),()=>Refresh(Currency));
-                    };
+                        if (Send("suspendGold", new { }, "Switch to paper")) Refresh(Currency);
+                    });
+                    suspend.tooltip="Suspend gold payments and switch to paper currency.";
+                    suspend.SetEnabled(!orders.Contains("suspendGold"));
                 }
                 else Copy(content,"Suspend gold payments · Requires the gold standard.",13);
                 Copy(content, $"Foreign lending limit {(double)c["foreignLimit"]:P1}", 19, true);
