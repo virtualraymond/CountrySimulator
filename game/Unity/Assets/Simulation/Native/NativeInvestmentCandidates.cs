@@ -214,9 +214,11 @@ namespace Ledger.Simulation
                 int s=BuildingMetrics.StateOf(b),j=t["buildings"].IndexOf(BuildingMetrics.KindOf(b));
                 if(j<0 || Yes(b["closed"])) continue;
                 int i=cells.Offset[s]+j;
-                if(!Yes(b["plot"]) && Scalar.OptionalInteger(b["into"])==null && live[i]==0) live[i]=id+1;
-                cap[i]+=Open(b); all[i]+=Scalar.Real(b["capacity"]);
-                if(!Yes(b["plot"]) && !Yes(b["hold"])) moth[i]+=Math.Max(0,Scalar.Real(b["capacity"])-Open(b));
+                bool plot=BuildingMetrics.Plot(b);
+                double open=Open(b), capacity=Scalar.Real(b["capacity"]);
+                if(!plot && Scalar.OptionalInteger(b["into"])==null && live[i]==0) live[i]=id+1;
+                cap[i]+=open; all[i]+=capacity;
+                if(!plot && !Yes(b["hold"])) moth[i]+=Math.Max(0,capacity-open);
             }
             var natCap=new double[nt]; var ring=new double[nt*36]; var profit=Col(w,inv["profitRing"]);
             foreach(int s in cells.States)
@@ -243,7 +245,14 @@ namespace Ledger.Simulation
             var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells,priceScan);
             // Laws, technology and bloc principles stay fixed for one host scan.
             // River access is the only state-dependent gate. Margins remain local.
-            var allowed=new OpeningPrices(w,recipes,nt);
+            OpeningPrices allowed;
+            if(buildingsIndex?.Planning==true)
+            {
+                var byHost=buildingsIndex.OpeningByHost??=new Dictionary<int,OpeningPrices>();
+                if(!byHost.TryGetValue(host,out allowed))
+                    byHost.Add(host,allowed=new OpeningPrices(w,recipes,nt,host));
+            }
+            else allowed=new OpeningPrices(w,recipes,nt,host);
             bool sellOrders=x["markets"]?["sellOrd"] is JObject;
             bool hasLocal=fc!=null && sellOrders && x["markets"]["localWanted"] is JObject;
             var population=Col(w,x["households"]?["pop"]);

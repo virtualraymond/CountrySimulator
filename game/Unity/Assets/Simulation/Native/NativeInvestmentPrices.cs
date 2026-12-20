@@ -100,19 +100,21 @@ namespace Ledger.Simulation
                 foreach(var mix in Enumerate(0,id)) yield return mix;
             }
         }
-        // One candidate scan covers one host. Resolve its columns once and
-        // keep eligible methods in the original order for ties.
-        sealed class OpeningPrices
+        // Host laws and technologies are fixed during the funding pass.
+        // Hold column references, never margins, across repeat scans of a host.
+        internal sealed class OpeningPrices
         {
             readonly NativeWorld world;
             readonly GameTables tables;
             readonly double[] goods,services,output,wages;
             readonly int ng,nk,np,hands;
             internal readonly (string Id,Recipe Method)[][] Options;
+            internal readonly int Host;
 
-            internal OpeningPrices(NativeWorld w,Recipes recipes,int types)
+            internal OpeningPrices(NativeWorld w,Recipes recipes,int types,int host)
             {
                 world=w;tables=NativeData.Tables(w.Data);
+                Host=host;
                 Options=new (string,Recipe)[2*types][];
                 var state=w.State;
                 ng=Scalar.Integer(state["dims"]["nGoods"]);nk=recipes.ServiceCount;
@@ -156,9 +158,21 @@ namespace Ledger.Simulation
             if(allowed!=null)
             {
                 int slot=2*typeIndex+(Scalar.OptionalFlag(river)==true?1:0);
-                var options=allowed.Options[slot]??=Mixes(t,type)
-                    .Where(id=>NativeMethodGates.MixLock(w,t,n,id,s)==null)
-                    .Select(id=>(Id:id,Method:recipes.Find(id))).Where(pair=>pair.Method!=null).ToArray();
+                var options=allowed.Options[slot];
+                if(options==null)
+                {
+                    var mixes=Mixes(t,type);
+                    options=new (string Id,Recipe Method)[mixes.Length];
+                    int count=0;
+                    foreach(var id in mixes)
+                    {
+                        if(NativeMethodGates.MixLock(w,t,n,id,s)!=null)continue;
+                        var recipe=recipes.Find(id);
+                        if(recipe!=null)options[count++]=(id,recipe);
+                    }
+                    if(count!=options.Length)Array.Resize(ref options,count);
+                    allowed.Options[slot]=options;
+                }
                 foreach(var option in options)
                 {
                     double value=allowed.Score(s,option.Method);
@@ -188,7 +202,7 @@ namespace Ledger.Simulation
         static Recipe RecipeForLevel(NativeWorld w,Recipes recipes,int s,string type,JObject b,OpeningPrices allowed=null,int typeIndex=-1)
         {
             if(b!=null) return recipes.ForBuilding(b);
-            return recipes.Find(Opening(w,recipes,Nation(w,s),type,s,allowed,typeIndex)) ?? recipes.ForType(type);
+            return recipes.Find(Opening(w,recipes,allowed?.Host??Nation(w,s),type,s,allowed,typeIndex)) ?? recipes.ForType(type);
         }
 
         public static void UpdatePipeline(NativeWorld w)

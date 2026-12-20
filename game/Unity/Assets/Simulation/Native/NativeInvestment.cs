@@ -138,6 +138,7 @@ namespace Ledger.Simulation
             {
                 index.Supply=null;
                 index.Prices=null;
+                index.OpeningByHost=null;
                 index.Planning=index.AllOwners=false;
                 if(scoped) w.State.RemoveAnnotations<BuildingIndex>();
             }
@@ -183,11 +184,22 @@ namespace Ledger.Simulation
                 if(Scalar.OptionalInteger((bloc?["principles"] as JObject)?["foreign_investment"])>=3)
                     for(int h=0;h<N;h++) if(n!=h && bloc["members"].Values<int>().Contains(h) && Rank(w,n)>Rank(w,h) && Allowed(h))
                         { audit?.Scan(h); candidates.AddRange(Options(h)); }
-                foreach(var c in candidates)
+                if(x["fiscal"]?["queue"] is JArray orders && orders.Count!=0)
                 {
-                    if(c.Leg.HasValue || !c.Project.Room.HasValue) continue;
-                    double held=QueuedLevels(w,c.State,c.Type);
-                    if(held>0) c.Project.Room=Math.Max(0,c.Project.Room.Value-held);
+                    var queued=new Dictionary<(int,string),double>();
+                    foreach(var q in orders)
+                    {
+                        if(Scalar.OptionalInteger(q["leg"])>=0)continue;
+                        var key=(Scalar.Integer(q["state"]),QueueSlot(Scalar.Text(q["type"])));
+                        queued.TryGetValue(key,out double previous);
+                        queued[key]=previous+Scalar.Real(q["size"]);
+                    }
+                    foreach(var c in candidates)
+                    {
+                        if(c.Leg.HasValue || !c.Project.Room.HasValue) continue;
+                        if(queued.TryGetValue((c.State,QueueSlot(c.Type)),out double held) && held>0)
+                            c.Project.Room=Math.Max(0,c.Project.Room.Value-held);
+                    }
                 }
                 double budget=Budget(w,n), conf=Col(w,x["banks"]?["conf"])?[n]??60;
                 var switches=SwitchCandidates(w,reasons,scratch,n,Cheapest(w,n),byOwner[n],HostBuildings(w,n));
@@ -210,7 +222,7 @@ namespace Ledger.Simulation
                 int head=0;
                 var work=new Proposal[tail];
                 RankBids(queue,work,0,tail);
-                var limits=new Dictionary<int,JObject>();
+                var limits=new Dictionary<int,SiteCapacity>();
                 var peasants=new Dictionary<int,double>();
                 var promised=new Dictionary<(int,int),double>();
                 Bid blocked=null; string problem=null;
@@ -230,9 +242,9 @@ namespace Ledger.Simulation
                     var quote=PrivateQuote(w,n,host,project,budget,room,eligible,terms,revision);
                     c.Return=quote.Return; c.Hurdle=quote.Hurdle;
                     if(audit!=null && !audit.Deferred) Funding(c.Report,quote);
-                    if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=SiteLimit(w,host);
+                    if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=CapacityFor(w,host);
                     bool counts=!c.Leg.HasValue && c.Type!="railway";
-                    bool full=counts && !(Scalar.Real(lim["open"])<Scalar.Real(lim["limit"]));
+                    bool full=counts && !(lim.Open<lim.Limit);
                     string why=quote.Why;
                     double planned=quote.Planned, k=quote.K;
                     if(why!=null || full)
@@ -262,7 +274,7 @@ namespace Ledger.Simulation
                     revision++;
                     var because=new JArray(Factor("expected_return",c.Return),Factor("hurdle",c.Hurdle),
                         Factor("investment_priority",it.Score),Factor("profit_trend",c.Leg.HasValue ? (JToken)0 : c.Trend),
-                        Factor("open_sites",lim["open"]),Factor("site_limit",lim["limit"]));
+                        Factor("open_sites",lim.Open),Factor("site_limit",lim.Limit));
                     if(c.Host.HasValue)
                     {
                         var h=NativeData.Tables(w.Data)["nations"][host];
@@ -274,7 +286,7 @@ namespace Ledger.Simulation
                     var item=Reason(w,n,c,"build"); item["amount"]=size; item["because"]=because; item["site"]=site;
                     reasons.Add(item);
                     audit?.Record(c,quote,it.Variation,it.Score,"highest_priority",true);
-                    if(counts) lim["open"]=Scalar.Integer(lim["open"])+1;
+                    if(counts) lim.Open++;
                     bool changed=false;
                     var update=c.Revision;
                     if(update?.Book!=null)

@@ -14,6 +14,7 @@ namespace Ledger.Simulation
             public readonly Recipes Recipes;
             public NativeHouseholds.PlanningSupply Supply;
             public PriceScan Prices;
+            internal Dictionary<int,OpeningPrices> OpeningByHost;
             public bool Planning,AllOwners;
             readonly List<int>[] byHost;
             readonly List<JToken>[] buildings;
@@ -26,7 +27,7 @@ namespace Ledger.Simulation
                 byHost=new List<int>[Scalar.Integer(world.State["dims"]["nNations"])];
                 for(int i=0;i<rows.Count;i++)
                 {
-                    int s=Scalar.Integer(rows[i]["state"]);
+                    int s=BuildingMetrics.StateOf(rows[i]);
                     (buildings[s]??=new List<JToken>()).Add(rows[i]);
                     int n=nation[s];
                     if((uint)n<(uint)byHost.Length)(byHost[n]??=new List<int>()).Add(i);
@@ -184,7 +185,20 @@ namespace Ledger.Simulation
             foreach(var m in points)fill=Math.Min(fill,fills[offset+m.g]);
             return Math.Max(1,Math.Ceiling(Crew(row)/rate))/52/Math.Max(.2,fill);
         }
+        internal sealed class SiteCapacity
+        {
+            public double Points, Capacity, Staffed, Limit;
+            public int Open;
+        }
+
         public static JObject SiteLimit(NativeWorld w,int n)
+        {
+            var snapshot=CapacityFor(w,n);
+            return new JObject { ["cp"]=snapshot.Points, ["cap"]=snapshot.Capacity,
+                ["staffed"]=snapshot.Staffed, ["limit"]=snapshot.Limit, ["open"]=snapshot.Open };
+        }
+
+        internal static SiteCapacity CapacityFor(NativeWorld w,int n)
         {
             var recipes=CostRecipes(w); int k=recipes.ServiceIndex("construction");
             int open=0;
@@ -200,17 +214,18 @@ namespace Ledger.Simulation
                 double full=o.PerCapacity*Open(b), running=full*(Scalar.OptionalReal(b["run"])??1);
                 cap+=full; staffed+=running; cp+=running*(Scalar.OptionalReal(b["inFactor"])??1);
             }
-            return new JObject { ["cp"]=cp, ["cap"]=cap, ["staffed"]=staffed,
-                ["limit"]=k<0 ? double.PositiveInfinity : 1+.05*cp, ["open"]=open };
+            return new SiteCapacity { Points=cp, Capacity=cap, Staffed=staffed,
+                Limit=k<0 ? double.PositiveInfinity : 1+.05*cp, Open=open };
         }
-        public static double QueuedLevels(NativeWorld w,int s,string type)
-        {
-            string Key(string id)=>id switch {
+        static string QueueSlot(string id)=>id switch {
                 "farm" or "opiump" or "orchard" or "cottonp" or "sugarp" or "tobaccop" or "teap" or "coffeep" or
                 "silkp" or "vineyard" or "stock" => "slot:arable", _=>id };
+        public static double QueuedLevels(NativeWorld w,int s,string type)
+        {
             double levels=0;
-            foreach(var q in w.State["fiscal"]?["queue"] as JArray ?? new JArray())
-                if(Scalar.Integer(q["state"])==s && !(Scalar.OptionalInteger(q["leg"])>=0) && Key(type)==Key(Scalar.Text(q["type"]))) levels+=Scalar.Real(q["size"]);
+            if(!(w.State["fiscal"]?["queue"] is JArray queue))return 0;
+            foreach(var q in queue)
+                if(Scalar.Integer(q["state"])==s && !(Scalar.OptionalInteger(q["leg"])>=0) && QueueSlot(type)==QueueSlot(Scalar.Text(q["type"]))) levels+=Scalar.Real(q["size"]);
             return levels;
         }
     }

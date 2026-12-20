@@ -24,7 +24,7 @@ namespace Ledger.Simulation
             }
             var order=WorksOrders.Build(Band(w,n),Items(f["queue"]).Any(q=>Scalar.Integer(q["nation"])==n),
                 Items(w.State["sites"]).Count(x=>Government(x) && Owner(w,Scalar.Integer(x["state"]))==n),
-                Scalar.Real(NativeInvestment.SiteLimit(w,n)["cp"]),rail.HasValue,project.Whole,
+                NativeInvestment.CapacityFor(w,n).Points,rail.HasValue,project.Whole,
                 project.Max.HasValue,staff.Profession>=0,
                 Scalar.Real(result["score"]),Scalar.Real(result["bar"]),project.Scale,
                 c.Return,c.Hurdle,project.Max??double.PositiveInfinity,project.Room??double.PositiveInfinity,

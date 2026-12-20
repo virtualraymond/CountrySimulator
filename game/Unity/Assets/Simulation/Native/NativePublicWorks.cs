@@ -10,7 +10,7 @@ namespace Ledger.Simulation
         public static double GovernmentGap(NativeWorld w, int n)
         {
             var state = w.State;
-            double staffed = Scalar.Real(NativeInvestment.SiteLimit(w, n)["staffed"]);
+            double staffed = NativeInvestment.CapacityFor(w, n).Staffed;
             double share = state["politics"] is JObject ? Read(w, state["lawFx"]?["stateBuild"], n) : 0;
             double government = 0, other = 0;
             foreach (JObject site in state["sites"])
