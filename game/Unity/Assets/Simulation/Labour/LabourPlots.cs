@@ -19,10 +19,18 @@ namespace Ledger.Simulation
 
         public static JObject Settle(JObject packet)
         {
+            using var source=new MemoryStream(Convert.FromBase64String((string)packet["data"]),false);
+            using var result=new MemoryStream();
+            Settle(packet,source,result);
+            return new JObject { ["data"]=Convert.ToBase64String(result.GetBuffer(),0,(int)result.Length) };
+        }
+
+        internal static void Settle(JObject packet,MemoryStream source,MemoryStream stream)
+        {
             int states = (int)packet["nS"], n = (int)packet["nP"];
             int co = (int)packet["co"], hands = (int)packet["ha"], population = (int)packet["population"];
             bool test = (bool)packet["test"];
-            using var reader = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            using var reader = new BinaryReader(source);
             double householdSize = reader.ReadDouble(), pw = reader.ReadDouble(), part = reader.ReadDouble();
             var working = reader.ReadBytes(n);
             var rows = new State[states];
@@ -58,8 +66,7 @@ namespace Ledger.Simulation
                 owners[s] += reader.ReadDouble();
             }
 
-            using var stream = new MemoryStream();
-            using var writer = new BinaryWriter(stream);
+            using var writer = new BinaryWriter(stream,System.Text.Encoding.UTF8,true);
             foreach (double value in owners) writer.Write(value);
             void Emit(Effect code, int index, double value = 0)
             {
@@ -126,7 +133,6 @@ namespace Ledger.Simulation
                 if (total > room && !row.Full) Emit(Effect.Full, s, cap);
                 else if (total < room && row.Full) Emit(Effect.Clear, s);
             }
-            return new JObject { ["data"] = Convert.ToBase64String(stream.GetBuffer(), 0, (int)stream.Length) };
         }
     }
 }

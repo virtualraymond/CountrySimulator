@@ -89,14 +89,19 @@ namespace Ledger.Simulation
 
         public static JObject Compute(JObject packet)
         {
-            int count=(int)packet["count"];
             using var source=new MemoryStream(Convert.FromBase64String((string)packet["data"]),false);
+            using var result=new MemoryStream();
+            Compute((int)packet["count"],(bool)packet["packages"],(long)packet["offset"],source,result);
+            return new JObject { ["data"]=Convert.ToBase64String(result.GetBuffer(),0,(int)result.Length) };
+        }
+
+        internal static void Compute(int count,bool packages,long offset,MemoryStream source,MemoryStream target)
+        {
             using var input=new BinaryReader(source);
-            using var target=new MemoryStream(count*45);
-            using var output=new BinaryWriter(target);
-            var baskets=(bool)packet["packages"] ? null : new Baskets(input);
+            using var output=new BinaryWriter(target,System.Text.Encoding.UTF8,true);
+            var baskets=packages ? null : new Baskets(input);
             var groups=new List<Group>();
-            long rows=source.Position, offset=(long)packet["offset"];
+            long rows=source.Position;
             source.Position=offset;
             while (source.Position<source.Length) groups.Add(new Group(input,baskets));
             source.Position=rows;
@@ -146,7 +151,6 @@ namespace Ledger.Simulation
                 output.Write(pinned);
             }
             if (source.Position!=offset) throw new InvalidDataException("Unexpected signal input length");
-            return new JObject { ["data"]=Convert.ToBase64String(target.GetBuffer(),0,(int)target.Length) };
         }
     }
 }

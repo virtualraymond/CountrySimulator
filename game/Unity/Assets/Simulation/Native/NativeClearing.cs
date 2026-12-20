@@ -13,8 +13,37 @@ namespace Ledger.Simulation
             public readonly GameTables Tables;
             public readonly MarketGoods Goods;
             public readonly MarketStocks Stocks;
+            readonly int[] nations;
+            readonly JArray buildings;
+            readonly double[] cash;
+            readonly int professions;
+
+            internal int Country(NativeWorld w,Holder type,int id)
+            {
+                if (type==Holder.Building) return nations[(int)buildings[id]["state"]];
+                if (type==Holder.Households) return nations[id/professions];
+                return NativeTrade.HolderNation(w,(int)type,id);
+            }
+
+            internal void Transfer(NativeWorld w,Holder from,int buyer,Holder to,int seller,double amount)
+            {
+                if (!(amount>0)) return;
+                if (to!=Holder.Building || (from!=Holder.Households && from!=Holder.Building))
+                {
+                    NativeMoney.Pay(w,(int)from,buyer,(int)to,seller,amount);
+                    return;
+                }
+                if (from==Holder.Households) cash[buyer]-=amount;
+                else NativeWorld.Put(buildings[buyer],"cash",(double)buildings[buyer]["cash"]-amount);
+                NativeWorld.Put(buildings[seller],"cash",(double)buildings[seller]["cash"]+amount);
+            }
+
             public Context(NativeWorld w)
             {
+                nations=w.Column<int>(w.State["states"]["nation"]);
+                buildings=(JArray)w.State["buildings"];
+                cash=w.Column<double>(w.State["households"]["cash"]);
+                professions=cash.Length/nations.Length;
                 Tables = NativeData.Tables(w.Data);
                 Goods = new MarketGoods(Tables);
                 double[] Stock(string key) => w.Column<double>(w.State["stocks"][key]);
@@ -178,13 +207,11 @@ namespace Ledger.Simulation
             }
             p.OnRation = (b, code, amount, min, max) =>
             {
-                var factor = new JObject { ["factor"] = "law" };
-                if (owned) factor["value"] = (int)code;
-                reasons.Add(JObject.FromObject(new { week = (int)w.State["week"], kind = "ration",
-                    actor = new { type = "state", id = (string)c.Tables["states"][b.State]["id"] },
-                    act = "ration", target = new { type = b.IsService ? "service" : "good", id = item },
-                    amount, because = new object[] { factor, new { factor = "fill_min", value = min },
-                        new { factor = "fill_max", value = max } } }));
+                new ReportEvent {
+                    Kind="ration", Actor=(string)c.Tables["states"][b.State]["id"], Act="ration",
+                    Target=b.IsService ? "service" : "good", Item=item, Amount=amount,
+                    Law=owned ? (int?)code : null, A=min, B=max
+                }.Emit(reasons,(int)w.State["week"]);
             };
             return p;
         }

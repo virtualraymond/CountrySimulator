@@ -186,7 +186,9 @@ namespace Ledger.Simulation
             }
             foreach (var key in new[]{"heads","cash","incomeAcc","incomeLast","employed","svcHired","onPlot","tier","wl","incE","lvlNote","mix"})
                 packet[key] = Pack(Values(w,h[key]));
-            var result = HouseholdBudget.Run(packet,t);
+            var result = HouseholdBudget.Run(packet,t,reasons,(id,up,level,income,basket) =>
+                new ReportEvent { Kind="needs", Actor=id, Act=up?"up":"down", Amount=level,
+                    A=income, B=basket }.Emit(reasons));
             var hh = new JObject {
                 ["can"]=w.AddColumn(Convert.FromBase64String((string)result["can"])),
                 ["owners"]=w.AddColumn(groups.Owner.Select(x => (byte)(x ? 1 : 0)).ToArray()),
@@ -224,7 +226,6 @@ namespace Ledger.Simulation
                 if (h["payC"] != null) for (int i=0;i<count;i++)
                     if (heads[i]>0 && Workers(w,i/np,i%np)>0) Array.Copy(pay,100*i+1,dest,100*i+1,99);
             }
-            foreach (var reason in result["reasons"]) reasons.Add(reason);
         }
     }
 }

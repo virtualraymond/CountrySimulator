@@ -18,10 +18,16 @@ namespace Ledger.Simulation
 
         public static JObject Separate(JObject packet)
         {
-            using var source = new MemoryStream(Convert.FromBase64String((string)packet["data"]));
+            using var source=new MemoryStream(Convert.FromBase64String((string)packet["data"]),false);
+            using var result=new MemoryStream();
+            Separate(packet,source,result);
+            return new JObject { ["data"]=Convert.ToBase64String(result.GetBuffer(),0,(int)result.Length) };
+        }
+
+        internal static void Separate(JObject packet,MemoryStream source,MemoryStream effects)
+        {
             using var reader = new BinaryReader(source);
-            using var effects = new MemoryStream();
-            using var writer = new BinaryWriter(effects);
+            using var writer = new BinaryWriter(effects,System.Text.Encoding.UTF8,true);
             void Emit(Action action, int index, double amount)
             {
                 writer.Write((byte)action);
@@ -125,7 +131,6 @@ namespace Ledger.Simulation
                     StaffChange(Action.Plot, building, moved, line);
                 }
             }
-            return new JObject { ["data"] = Convert.ToBase64String(effects.GetBuffer(), 0, (int)effects.Length) };
         }
     }
 }

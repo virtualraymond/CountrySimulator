@@ -23,14 +23,14 @@ namespace Ledger.Simulation
                 if (!(b.Got > 0)) continue;
                 double cost = b.Got * price;
                 if (b.Type == Holder.Site) Fund(w, reasons, scratch, b.Id, cost);
-                int buyer = NativeTrade.HolderNation(w, (int)b.Type, b.Id);
+                int buyer = c.Country(w,b.Type,b.Id);
                 foreach (var a in book.Sellers)
                 {
                     if (!(a.Got > 0)) continue;
                     double part = cost * (a.Got / sold);
-                    int seller = NativeTrade.HolderNation(w, (int)a.Type, a.Id);
+                    int seller = c.Country(w,a.Type,a.Id);
                     if (buyer != seller && buyer != n) part = NativeTrade.Convert(w, part, n, buyer) / net;
-                    if (buyer == seller) NativeMoney.Pay(w, (int)b.Type, b.Id, (int)a.Type, a.Id, part);
+                    if (buyer == seller) c.Transfer(w,b.Type,b.Id,a.Type,a.Id,part);
                     else NativeTrade.PayAcross(w, reasons, scratch, (int)b.Type, b.Id, (int)a.Type, a.Id, part);
                 }
                 if (buyer != n) cost /= net;
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
                 if (b.Type == Holder.Treasury) c.Stocks.AddStore(s, g, units);
                 else if (b.Type == Holder.Trader)
                 {
-                    double cost = units * price / (NativeTrade.HolderNation(w, (int)b.Type, b.Id) == n ? 1 : net);
+                    double cost = units * price / (c.Country(w,b.Type,b.Id) == n ? 1 : net);
                     NativeTraders.NoteBuy(w, reasons, scratch, b.Id, b.Tag, b.Quantity, units, cost, false, s);
                 }
                 else if (b.Type == Holder.Building && b.Tag >= 0)

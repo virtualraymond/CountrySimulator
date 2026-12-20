@@ -126,6 +126,17 @@ namespace Ledger.Simulation
                     closed == null ? null : path.Legs.Where((_, i) => path.Modes[i] <= RouteUnits.Rail).ToArray()) != null;
             double Price(int dst, int g) => dst >= 0 ? book.Expected[dst * goods + g] : Bid(w, ~dst, g);
 
+            static void StorePath(JObject row,string key,int[] path)
+            {
+                if (row[key] is JArray values && values.Count==path.Length)
+                {
+                    int i=0;
+                    while (i<path.Length && (int)values[i]==path[i]) i++;
+                    if (i==path.Length) return;
+                }
+                row[key]=new JArray(path);
+            }
+
             void Keep(int n, int src, int dst, Route path, Quote cost)
             {
                 var key = (n,src,dst,path.Good);
@@ -140,11 +151,22 @@ namespace Ledger.Simulation
                     routes.Add(row);
                     changed.Add((row,0));
                 }
-                row["legs"] = new JArray(path.Legs); row["dir"] = new JArray(path.Dir); row["modes"] = new JArray(path.Modes);
+                StorePath(row,"legs",path.Legs);
+                StorePath(row,"dir",path.Dir);
+                StorePath(row,"modes",path.Modes);
                 var sea = path.Sea;
-                row["sea"] = sea == null ? null : new JObject { ["port"] = sea.Port, ["region"] = sea.Region,
+                var oldSea=row["sea"] as JObject;
+                if (sea==null) row["sea"]=null;
+                else if (oldSea==null || (int?)oldSea["port"]!=sea.Port || (int?)oldSea["region"]!=sea.Region ||
+                    (double?)oldSea["sailWeeks"]!=sea.SailWeeks || (bool?)oldSea["steam"]!=sea.Steam)
+                    row["sea"] = new JObject { ["port"] = sea.Port, ["region"] = sea.Region,
                     ["sailWeeks"] = sea.SailWeeks, ["steam"] = sea.Steam };
-                row["fill"] = new JArray(new double[path.Legs.Length + (sea != null ? 1 : 0)]);
+                int size=path.Legs.Length + (sea != null ? 1 : 0);
+                if (row["fill"] is JArray fill && fill.Count==size)
+                {
+                    for (int i=0;i<size;i++) if ((double?)fill[i]!=0) fill[i]=0d;
+                }
+                else row["fill"] = new JArray(new double[size]);
                 row.Remove("legMode");
                 row["kept"] = 1;
                 StoreCosts(row,cost,Price(dst,path.Good));
@@ -178,8 +200,8 @@ namespace Ledger.Simulation
                     for (int src = 0; src < states; src++)
                     {
                         if (src == dst) column.Add((src,0));
-                        else if (!double.IsPositiveInfinity(paths.Cost(good,src,dst)))
-                            column.Add((src,paths.Floor(good,src,dst)));
+                        else if (paths.Reachable(good,src,dst,out double floorCost))
+                            column.Add((src,floorCost));
                     }
                     columns.Add(key,column);
                     return column;
@@ -329,16 +351,13 @@ namespace Ledger.Simulation
                 }
                 if (wasKept == (int)row["kept"]) continue;
                 double fx = Tariffs.FxRate(book.Par,costs.NationOfEnd(src),costs.NationOfEnd(dst));
-                JObject Factor(string name,double value) => new JObject { ["factor"] = name, ["value"] = value };
-                reasons.Add(new JObject {
-                    ["kind"] = "trade", ["actor"] = new JObject { ["type"] = "trader", ["id"] = t["nations"][n]["id"] },
-                    ["act"] = (int)row["kept"] != 0 ? "route" : "drop",
-                    ["target"] = new JObject { ["type"] = "good", ["id"] = t["goods"][g]["id"] },
-                    ["where"] = new JObject { ["from"] = End(t,src), ["to"] = End(t,dst) },
-                    ["amount"] = row["landed"], ["because"] = new JArray(Factor("src_price",(double)row["srcPrice"]),
-                        Factor("freight",(double)row["costUnit"] - (double)row["srcPrice"] * fx),
-                        Factor("tariff",(double)row["tariff"]),Factor("fx",fx),Factor("margin",(double)row["margin"]))
-                });
+                double price=(double)row["srcPrice"];
+                new ReportEvent {
+                    Kind="trade", Actor=(string)t["nations"][n]["id"], Act=(int)row["kept"]!=0 ? "route" : "drop",
+                    Target="good", Item=(string)t["goods"][g]["id"], From=End(t,src), To=End(t,dst),
+                    Amount=(double)row["landed"], A=price, B=(double)row["costUnit"]-price*fx,
+                    C=(double)row["tariff"], D=fx, E=(double)row["margin"]
+                }.Emit(reasons);
             }
         }
 

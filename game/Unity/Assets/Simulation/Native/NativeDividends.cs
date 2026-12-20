@@ -88,13 +88,25 @@ namespace Ledger.Simulation
 
         public static JObject Ownership(NativeWorld w, JObject bd, int n, string type, int econ)
         {
-            double old = FoundingShare(w, bd, n), g = GentryShare(type, econ);
-            var result = new JObject { ["capital"] = (1 - old) * (1 - g), ["land"] = (1 - old) * g };
-            if (old == 0 || Group(type) is "agriculture" or "ranching" or "plantations" or "rubber")
+            var owners=OwnerWeights(w,bd,n,type,econ);
+            var result=new JObject { ["capital"]=owners.Capital, ["land"]=owners.Land };
+            if (owners.Workers!=null)
             {
-                NativeWorld.Put(result, "land", (double)result["land"] + old);
-                return result;
+                var rows=new JArray();
+                foreach (var worker in owners.Workers) rows.Add(new JArray(worker.Id,worker.Share));
+                result["workers"]=rows;
+                result["vacant"]=owners.Vacant;
             }
+            return result;
+        }
+
+        static (double Capital,double Land,double Vacant,List<(int Id,double Share)> Workers)
+            OwnerWeights(NativeWorld w,JObject bd,int n,string type,int econ)
+        {
+            double old = FoundingShare(w, bd, n), g = GentryShare(type, econ);
+            double capital=(1-old)*(1-g), land=(1-old)*g;
+            if (old == 0 || Group(type) is "agriculture" or "ranching" or "plantations" or "rubber")
+                return (capital,land+old,0,null);
             var order = new List<int>();
             var counts = new Dictionary<int, double>();
             double total = 0;
@@ -108,56 +120,64 @@ namespace Ledger.Simulation
                     counts[p] = count + x;
                     total += x;
                 }
-            var rows = new JArray();
-            foreach (int p in order) rows.Add(new JArray(p, old * counts[p] / total));
-            result["workers"] = rows;
-            result["vacant"] = total == 0 ? old : 0;
-            return result;
+            var rows=new List<(int,double)>(order.Count);
+            foreach (int p in order) rows.Add((p,old*counts[p]/total));
+            return (capital,land,total==0?old:0,rows);
         }
 
         public static JObject Split(NativeWorld w, string type, int s, int n, JObject bd = null)
         {
+            var split=DividendWeights(w,type,s,n,bd);
+            var parts=new JArray();
+            foreach (var part in split.Parts) parts.Add(new JArray(part.Group,part.Share));
+            return new JObject { ["pool"]=split.Pool, ["lost"]=split.Lost, ["made"]=split.Made, ["parts"]=parts };
+        }
+
+        static (double Pool,double Lost,double Made,List<(int Group,double Share)> Parts)
+            DividendWeights(NativeWorld w,string type,int s,int n,JObject bd)
+        {
+            var nations=w.Column<int>(w.State["states"]["nation"]);
             var lp = w.Data["labourParams"];
             int nP = (int)lp["nP"], econ = Economy(w, n);
-            var owners = Ownership(w, bd, n, type, econ);
+            var owners = OwnerWeights(w, bd, n, type, econ);
             var heads = w.Column<double>(w.State["households"]["heads"]);
             int[] professions = { (int)lp["pr"], (int)lp["ge"] };
             var spare = new List<double>();
-            var parts = new JArray();
-            double pool = (double?)owners["vacant"] ?? 0, lost = 0, made = 0;
-            if (owners["workers"] is JArray workers)
-                foreach (var row in workers)
+            var parts = new List<(int,double)>(4);
+            double pool = owners.Vacant, lost = 0, made = 0;
+            if (owners.Workers!=null)
+                foreach (var row in owners.Workers)
                 {
-                    int p = (int)row[0];
-                    double f = (double)row[1];
+                    int p = row.Id;
+                    double f = row.Share;
                     double rate = (string)w.Data["professions"]["rows"][p]["id"] switch
                     {
                         "operatives" or "farmers" => .1, "mechanics" or "bureaucrats" => .15,
                         "merchants" or "clergymen" => .2, _ => 0
                     };
                     pool += f * rate;
-                    parts.Add(new JArray(s * nP + p, f * (1 - rate)));
+                    parts.Add((s * nP + p, f * (1 - rate)));
                 }
 
             bool Distribute(int p, double amount)
             {
                 if (p < 0) return false;
-                if (Nation(w, s) == n && heads[s * nP + p] > 0)
+                if (nations[s] == n && heads[s * nP + p] > 0)
                 {
-                    parts.Add(new JArray(s * nP + p, amount));
+                    parts.Add((s * nP + p, amount));
                     return true;
                 }
                 var groups = new List<int>();
                 double total = 0;
                 for (int g = p; g < heads.Length; g += nP)
-                    if (Nation(w, g / nP) == n && heads[g] > 0) { groups.Add(g); total += heads[g]; }
-                foreach (int g in groups) parts.Add(new JArray(g, amount * (heads[g] / total)));
+                    if (nations[g/nP] == n && heads[g] > 0) { groups.Add(g); total += heads[g]; }
+                foreach (int g in groups) parts.Add((g, amount * (heads[g] / total)));
                 return groups.Count > 0;
             }
             bool any = false;
             for (int i = 0; i < 2; i++)
             {
-                double share = (double)owners[i == 0 ? "capital" : "land"];
+                double share = i==0 ? owners.Capital : owners.Land;
                 if (professions[i] < 0 || !(share > 0)) continue;
                 any = true;
                 double rate = i == 0 ? .30 : .20;
@@ -171,8 +191,8 @@ namespace Ledger.Simulation
             }
             foreach (double x in spare)
                 if (!Distribute(professions[0], x) && !Distribute(professions[1], x)) pool += x;
-            if (!any && owners["workers"] == null) pool = 1;
-            return new JObject { ["pool"] = pool, ["lost"] = lost, ["made"] = made, ["parts"] = parts };
+            if (!any && owners.Workers == null) pool = 1;
+            return (pool,lost,made,parts);
         }
 
         static double[] Flow(NativeWorld w, string name, int size)
@@ -201,7 +221,7 @@ namespace Ledger.Simulation
             var income = Flow(w, "divHH", Nations(w));
             var pool = Flow(w, "divPool", Nations(w));
             var group = Flow(w, "divG", groups);
-            var split = Split(w, (string)bd["type"], s, n, bd);
+            var split = DividendWeights(w, (string)bd["type"], s, n, bd);
             int from = Building, id = b;
             if (Nation(w, s) != n)
             {
@@ -210,19 +230,19 @@ namespace Ledger.Simulation
                 id = n;
             }
             double hh = 0;
-            foreach (var part in split["parts"])
+            foreach (var part in split.Parts)
             {
-                int g = (int)part[0];
-                double amount = div * (double)part[1];
+                int g = part.Group;
+                double amount = div * part.Share;
                 if (!(amount > 0)) continue;
                 PayToGroup(w, from, id, g / nP, g % nP, amount);
                 group[g] += amount;
                 hh += amount;
             }
-            double gone = Adjust(w, reasons, scratch, from, id, n, div * (double)split["lost"]);
+            double gone = Adjust(w, reasons, scratch, from, id, n, div * split.Lost);
             double toPool = div - hh - gone;
             if (toPool > 0 && from == Building) Pay(w, Building, b, Owners, n, toPool);
-            double minted = Adjust(w, reasons, scratch, Owners, n, n, div * (double)split["made"], true);
+            double minted = Adjust(w, reasons, scratch, Owners, n, n, div * split.Made, true);
             income[n] += hh;
             pool[n] += toPool + minted;
             return div;

@@ -40,14 +40,18 @@ namespace Ledger.Simulation
 
         public static double SalesShare(NativeWorld w,JObject bd)
         {
-            Price(w,bd,Lines(w,bd),(double?)bd["wage"]??0,false,true,out double sold);
+            Price(w,bd,Staff(w,bd),(double?)bd["wage"]??0,false,true,out double sold);
             return sold;
         }
 
-        public static JObject ExpectedWeek(NativeWorld w,JObject bd,double? wage=null) =>
-            Price(w,bd,Lines(w,bd),wage??(double)bd["wage"],false,false,out _);
+        public static JObject ExpectedWeek(NativeWorld w,JObject bd,double? wage=null)
+        {
+            var x=Price(w,bd,Staff(w,bd),wage??(double)bd["wage"],false,false,out _);
 
-        static JObject Price(NativeWorld w,JObject b,JArray lines,double wage,bool shortage,bool sales,out double sold)
+            return new JObject { ["rev"]=x.Revenue, ["cost"]=x.Cost };
+        }
+
+        static (double Revenue,double Cost) Price(NativeWorld w,JObject b,JobLine[] lines,double wage,bool shortage,bool sales,out double sold)
         {
             var r=Method(w,b);var state=w.State;int s=(int)b["state"];
             int ng=(int)state["dims"]["nGoods"];
@@ -89,8 +93,8 @@ namespace Ledger.Simulation
             if(shortage) rev*=.5+.5*low;
             foreach(var f in r.Running) cost+=f.PerCapacity*Pe(f);
             rev*=scale;cost*=scale;
-            foreach(var x in lines) cost+=(double)x["perCap"]*wage*(double)x["lad"];
-            return new JObject {["rev"]=rev*cap,["cost"]=cost*cap};
+            foreach(var x in lines) cost+=x.PerCap*wage*x.Ladder;
+            return (rev*cap,cost*cap);
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -22,33 +23,73 @@ namespace Ledger.Simulation
         {
             int week = (int)packet["week"];
             bool test = (bool)packet["test"];
+            return Decide(week,test,(bool?)packet["native"]==true,Inputs((JArray)packet["rows"]),nationMean);
+        }
+
+        internal sealed class Input
+        {
+            internal int Index;
+            internal JObject Building;
+            internal JArray Full,Need,PreviewEmployment;
+            internal int? MeanIndex;
+            internal double? Ladder;
+            internal double StateWage,Margin,Reserve,Rho,Floor,Revenue,Cost,Sold;
+            internal bool Pinned,Subsidised,Under;
+            internal double DecisionMargin,DecisionRevenue,DecisionCost,WageShare;
+            internal JToken Tau;
+        }
+
+        static IEnumerable<Input> Inputs(JArray rows)
+        {
+            foreach (JObject r in rows)
+            {
+                var x=new Input {
+                    Index=(int)r["b"], Building=r, Full=(JArray)r["full"], Need=(JArray)r["need"],
+                    Ladder=(double?)r["ladder"], StateWage=(double?)r["stateWage"]??0, MeanIndex=(int?)r["meanIndex"]
+                };
+                if (!x.Ladder.HasValue)
+                {
+                    x.Floor=(double)r["floor"]; x.Margin=(double)r["m"]; x.Reserve=(double)r["res"];
+                    x.Rho=(double)r["rho"]; x.Pinned=(bool)r["pm"]; x.Subsidised=(bool)r["subsidised"];
+                    x.Revenue=(double)r["rev"]; x.Cost=(double)r["cost"]; x.Sold=(double)r["sold"]; x.Tau=r["tau"];
+                    var dm=r["dm"];
+                    x.DecisionMargin=(double)dm["m"]; x.Under=(bool)dm["under"];
+                    x.DecisionRevenue=(double?)dm["rev"]??0; x.DecisionCost=(double?)dm["cost"]??0;
+                    x.WageShare=(double?)dm["wageShare"]??0;
+                }
+                yield return x;
+            }
+        }
+
+        internal static JObject Decide(int week,bool test,bool native,IEnumerable<Input> rows,Func<JArray,double[]> nationMean)
+        {
             double[] means = null;
             var patches = new JArray();
             var reasons = new JArray();
             double maxStep = 0;
             int coolBreaks = 0;
-            foreach (JObject row in packet["rows"])
+            foreach (var row in rows)
             {
-                int cool = Math.Max(0, ((int?)row["cool"] ?? 0) - 1);
-                int wait = Math.Max(0, ((int?)row["hireWait"] ?? 0) - 1);
+                int cool = Math.Max(0, ((int?)row.Building["cool"] ?? 0) - 1);
+                int wait = Math.Max(0, ((int?)row.Building["hireWait"] ?? 0) - 1);
                 var fields = new JObject { ["cool"] = cool, ["hireWait"] = wait };
-                var patch = new JObject { ["b"] = row["b"], ["fields"] = fields, ["cut"] = null };
-                var emp = (JArray)row["emp"];
-                var need = (JArray)row["need"];
-                var full = (JArray)row["full"];
+                var patch = new JObject { ["b"] = row.Index, ["fields"] = fields, ["cut"] = null };
+                var emp = (JArray)row.Building["emp"];
+                var need = (JArray)row.Need;
+                var full = (JArray)row.Full;
                 var req = new double[full.Count];
-                if (row["ladder"] != null)
+                if (row.Ladder != null)
                 {
-                    double ladder = (double)row["ladder"], pay = (double)row["stateWage"];
-                    if (row["meanIndex"] != null)
+                    double ladder = (double)row.Ladder, pay = (double)row.StateWage;
+                    if (row.MeanIndex != null)
                     {
-                        int index = (int)row["meanIndex"];
+                        int index = (int)row.MeanIndex;
                         if (nationMean != null)
                         {
                             means ??= nationMean(patches);
                             if (means[index] > 0) pay = means[index];
                         }
-                        else if ((bool?)packet["native"] == true)
+                        else if (native)
                             throw new InvalidOperationException("Construction wages require national means");
                         else patch["reference"] = JObject.FromObject(new { index, ladder });
                     }
@@ -68,17 +109,17 @@ namespace Ledger.Simulation
                     capacity += (double)full[i];
                     required += (double)need[i];
                 }
-                var actor = new JObject { ["type"]="building", ["id"]=row["id"] };
+                var actor = new JObject { ["type"]="building", ["id"]=row.Building["id"] };
                 double fill = required > 0 ? total / required : 1;
-                double wage = (double)row["wage"], floor = (double)row["floor"];
-                double m = (double)row["m"], reserve = (double)row["res"], rho = (double)row["rho"];
-                int failed = (int?)row["hireFail"] ?? 0;
+                double wage = (double)row.Building["wage"], floor = (double)row.Floor;
+                double m = (double)row.Margin, reserve = (double)row.Reserve, rho = (double)row.Rho;
+                int failed = (int?)row.Building["hireFail"] ?? 0;
                 void SetWage(double next, string act)
                 {
                     if (act != "floor")
                     {
                         if (wage > 0) maxStep = Math.Max(maxStep,Math.Abs(next/wage - 1));
-                        if (week - ((int?)row["wageWk"] ?? -1000000000) < Cool) coolBreaks++;
+                        if (week - ((int?)row.Building["wageWk"] ?? -1000000000) < Cool) coolBreaks++;
                         fields["wageWk"] = week;
                     }
                     fields["wage"] = wage = next;
@@ -88,24 +129,23 @@ namespace Ledger.Simulation
                 }
                 fields["floorWk"] = floor;
                 if (wage < floor - Eps) SetWage(floor,"floor");
-                var dm = row["dm"];
-                m = (double)dm["m"];
-                if ((bool)dm["under"])
+                m = (double)row.DecisionMargin;
+                if ((bool)row.Under)
                 {
-                    fields["revE"] = .05 * (double)dm["rev"];
-                    fields["costE"] = .05 * (double)dm["cost"];
+                    fields["revE"] = .05 * (double)row.DecisionRevenue;
+                    fields["costE"] = .05 * (double)row.DecisionCost;
                 }
-                bool subsidy = (bool)row["subsidised"];
+                bool subsidy = (bool)row.Subsidised;
                 if (subsidy) m = Math.Max(m,HireMargin);
-                double rev = (double)row["rev"], cost = (double)row["cost"];
-                double margin = (bool)row["pm"] ? m : subsidy ? 1 : rev > 0 ? (rev-cost)/rev : -1;
-                bool unpaid = (int?)row["coverShortWk"] == week-1 && !subsidy;
-                double sold = (double)row["sold"];
+                double rev = (double)row.Revenue, cost = (double)row.Cost;
+                double margin = (bool)row.Pinned ? m : subsidy ? 1 : rev > 0 ? (rev-cost)/rev : -1;
+                bool unpaid = (int?)row.Building["coverShortWk"] == week-1 && !subsidy;
+                double sold = (double)row.Sold;
                 fields["idleSales"] = Math.Max(0,StaffTarget(margin,1)-sold);
-                double levels = (double?)row["grewLv"] ?? 0;
-                double newShare = week - (int?)row["grewWeek"] < NewAge && levels > 0
-                    ? Math.Min(1,levels/Math.Max((double)row["capacity"],levels)) : 0;
-                var pin = row["tau"];
+                double levels = (double?)row.Building["grewLv"] ?? 0;
+                double newShare = week - (int?)row.Building["grewWeek"] < NewAge && levels > 0
+                    ? Math.Min(1,levels/Math.Max((double)row.Building["capacity"],levels)) : 0;
+                var pin = row.Tau;
                 bool hold = pin?.Type == JTokenType.String && (string)pin == "hold";
                 bool numeric = pin?.Type == JTokenType.Integer || pin?.Type == JTokenType.Float;
                 var cuts = new double[full.Count];
@@ -134,7 +174,7 @@ namespace Ledger.Simulation
                     fields["cool"] = Cool;
                     continue;
                 }
-                int age = week - ((int?)row["opened"] ?? -52);
+                int age = week - ((int?)row.Building["opened"] ?? -52);
                 if (age < 2 || cool != 0) continue;
                 if (m <= .10)
                 {
@@ -148,8 +188,8 @@ namespace Ledger.Simulation
                 }
                 double employed = capacity > 0 ? total/capacity : 1;
                 bool vacancy = test ? rho <= .90 || (failed == 1 && employed < .5)
-                    : ((int?)row["vacWk"] ?? 0) >= 4 && employed < .5;
-                if (m >= .20 && m - WageStep * (double)dm["wageShare"] >= HireMargin && vacancy)
+                    : ((int?)row.Building["vacWk"] ?? 0) >= 4 && employed < .5;
+                if (m >= .20 && m - WageStep * (double)row.WageShare >= HireMargin && vacancy)
                 {
                     SetWage(wage*(1+WageStep),"rise");
                     fields["cool"] = Cool;

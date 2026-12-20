@@ -35,7 +35,12 @@ namespace Ledger.Simulation
         // Clear the slot in place to retain property order and exact browser bits.
         public static void Put(JToken row, object key, double value)
         {
-            if (row[key]?.Type == JTokenType.Float) row[key] = null;
+            // JContainer can discard nearly equal doubles on replacement.
+            if (row[key] is JValue old && old.Type==JTokenType.Float)
+            {
+                old.Value=value;
+                return;
+            }
             row[key] = value;
         }
 

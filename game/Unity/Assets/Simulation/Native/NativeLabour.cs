@@ -26,17 +26,50 @@ namespace Ledger.Simulation
             (bool?)NativeData.Tables(w.Data).Find("buildings",(string)b["type"])?["public"]==true;
         public static bool IsCoOwned(NativeWorld w,JObject b) => (int)Parameters(w)["co"]>=0 &&
             (int?)b["ownerGroup"]==(int)Parameters(w)["co"];
+        internal readonly struct JobLine
+        {
+            internal readonly int Profession;
+            internal readonly double Ladder, PerCap;
+            internal JobLine(int profession,double ladder,double perCap)
+            {
+                Profession=profession; Ladder=ladder; PerCap=perCap;
+            }
+        }
+
+        sealed class StaffCache
+        {
+            internal readonly JobLine[] Standard, Cooperative;
+            internal StaffCache(Recipe recipe,JObject lp)
+            {
+                Standard=new JobLine[recipe.Staff.Length];
+                Cooperative=new JobLine[Standard.Length];
+                for (int i=0;i<Standard.Length;i++)
+                {
+                    var job=recipe.Staff[i];
+                    int q=job.Profession<0 ? (int)lp["generic"] : job.Profession;
+                    double scale=(double)lp["LADDER"][q];
+                    Standard[i]=new JobLine(q,scale,job.PerCapacity);
+                    Cooperative[i]=q==(int)lp["ha"] ? new JobLine((int)lp["co"],scale,job.PerCapacity) : Standard[i];
+                }
+            }
+        }
+
+        static readonly ConditionalWeakTable<Recipe,StaffCache> StaffByRecipe=new ConditionalWeakTable<Recipe,StaffCache>();
+        internal static JobLine[] Staff(NativeWorld w,JObject b)
+        {
+            var method=Method(w,b);
+            if (!StaffByRecipe.TryGetValue(method,out var cache)) cache=BuildStaff(w,method);
+            return IsCoOwned(w,b) ? cache.Cooperative : cache.Standard;
+        }
+
+        static StaffCache BuildStaff(NativeWorld w,Recipe method) =>
+            StaffByRecipe.GetValue(method,m=>new StaffCache(m,Parameters(w)));
+
         public static JArray Lines(NativeWorld w,JObject b)
         {
-            var lp=Parameters(w);
-            bool co=IsCoOwned(w,b);
             var rows=new JArray();
-            foreach(var x in Method(w,b).Staff)
-            {
-                int q=x.Profession<0 ? (int)lp["generic"] : x.Profession;
-                rows.Add(new JObject {["p"]=co && q==(int)lp["ha"] ? (int)lp["co"] : q,
-                    ["lad"]=lp["LADDER"][q],["perCap"]=x.PerCapacity});
-            }
+            foreach (var x in Staff(w,b))
+                rows.Add(new JObject { ["p"]=x.Profession, ["lad"]=x.Ladder, ["perCap"]=x.PerCap });
             return rows;
         }
         public static double Workers(NativeWorld w,int s,int p)

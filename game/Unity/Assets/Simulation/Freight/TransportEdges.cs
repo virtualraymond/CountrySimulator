@@ -139,6 +139,11 @@ namespace Ledger.Simulation
             };
         }
 
+        internal void Visit(int kind, Action<int,int,int,double,sbyte> land, Action<int,bool,double,double,double> port)
+        {
+            Visit(kind,land,port,null);
+        }
+
         public byte[] Build(int kind)
         {
             using var stream = new MemoryStream();
@@ -146,6 +151,27 @@ namespace Ledger.Simulation
             output.Write(nations.Length);
             output.Write(kind);
             foreach (int start in map.Start) output.Write(start);
+            Visit(kind,(s,to,leg,best,choice) => {
+                output.Write(to);
+                output.Write(leg);
+                output.Write(best);
+                output.Write(choice);
+            },(s,steam,arrival,shipping,par) => {
+                output.Write(s);
+                output.Write(map.Zone[s]);
+                output.Write(steam);
+                output.Write(arrival);
+                output.Write(shipping);
+                output.Write(par);
+            },() => {
+                foreach (short nation in nations) output.Write(nation);
+                output.Write(portList.Count);
+            });
+            return stream.ToArray();
+        }
+
+        void Visit(int kind, Action<int,int,int,double,sbyte> land, Action<int,bool,double,double,double> port, Action beforePorts)
+        {
             for (int s = 0; s < nations.Length; s++)
             {
                 for (int j = map.Start[s]; j < map.Start[s + 1]; j++)
@@ -169,28 +195,18 @@ namespace Ledger.Simulation
                             if (cost < best) { best = cost; choice = (sbyte)mode; }
                         }
                     }
-                    output.Write(map.To[j]);
-                    output.Write(leg);
-                    output.Write(best);
-                    output.Write(choice);
+                    land(s,map.To[j],leg,best,choice);
                 }
             }
-            foreach (short nation in nations) output.Write(nation);
-            output.Write(portList.Count);
+            beforePorts?.Invoke();
             foreach (int s in portList)
             {
                 bool steam = (ports[s] & 2) != 0;
                 double shipping = ServicePrice(s, map.Shipping);
                 double units = map.Units.LegUnits(-1, RouteUnits.Coast, 1, 1, kind, steam);
                 double price = units == 0 || double.IsPositiveInfinity(units) ? units : units * shipping;
-                output.Write(s);
-                output.Write(map.Zone[s]);
-                output.Write(steam);
-                output.Write(price * gold[s]);
-                output.Write(shipping);
-                output.Write(gold[s]);
+                port(s,steam,price * gold[s],shipping,gold[s]);
             }
-            return stream.ToArray();
         }
     }
 }

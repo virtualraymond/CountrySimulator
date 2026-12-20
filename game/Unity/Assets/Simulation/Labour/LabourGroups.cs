@@ -20,10 +20,18 @@ namespace Ledger.Simulation
 
         public static JObject Settle(JObject packet)
         {
+            using var source=new MemoryStream(Convert.FromBase64String((string)packet["data"]),false);
+            using var result=new MemoryStream();
+            Settle(packet,source,result);
+            return new JObject { ["data"]=Convert.ToBase64String(result.GetBuffer(),0,(int)result.Length) };
+        }
+
+        internal static void Settle(JObject packet,MemoryStream source,MemoryStream buffer)
+        {
             int states = (int)packet["nS"], professions = (int)packet["nP"], groups = checked(states * professions);
             int co = (int)packet["co"], hands = (int)packet["ha"], servant = (int)packet["sv"];
             int population = (int)packet["population"];
-            using var input = new BinaryReader(new MemoryStream(Convert.FromBase64String((string)packet["data"])));
+            using var input = new BinaryReader(source);
             double householdSize = input.ReadDouble();
             var working = new bool[professions];
             var pw = new double[professions];
@@ -159,8 +167,7 @@ namespace Ledger.Simulation
                 plotCapacity[s] = capacity;
             }
 
-            using var buffer = new MemoryStream();
-            using var output = new BinaryWriter(buffer);
+            using var output = new BinaryWriter(buffer,System.Text.Encoding.UTF8,true);
             foreach (var column in new[] { coOwn, openings, vacant, hired, supply, occupied, employed, pop, labour, jobless, plotSum })
                 foreach (double value in column) output.Write(value);
             foreach (var b in buildings)
@@ -184,7 +191,6 @@ namespace Ledger.Simulation
                     output.Write(workers[b.State * professions + b.Worst]);
                 }
             }
-            return new JObject { ["data"] = Convert.ToBase64String(buffer.GetBuffer(), 0, (int)buffer.Length) };
         }
     }
 }

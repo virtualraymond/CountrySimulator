@@ -72,29 +72,57 @@ namespace Ledger.Simulation
             }
         }
 
+        sealed class Purchases
+        {
+            internal readonly HouseholdPrices Needs;
+            internal readonly GameTables Tables;
+            internal readonly int Goods;
+            internal readonly int[] Nations;
+            internal readonly double[] Budget, Spent, BuyK, BuyG, Got, QSlot, StapleGot, NeedSpend;
+            internal double[] Duty,DutyBase;
+
+            internal Purchases(NativeWorld w,JToken hh)
+            {
+                Tables=NativeData.Tables(w.Data);
+                Needs=HouseholdBudget.PricesFor(Tables);
+                Goods=Tables["goods"].Count;
+                Nations=w.Column<int>(w.State["states"]["nation"]);
+                var h=w.State["households"];
+                Budget=w.Column<double>(h["budget"]);
+                Spent=w.Column<double>(hh["spent"]);
+                BuyK=w.Column<double>(h["buyK"]);
+                BuyG=w.Column<double>(h["buyG"]);
+                Got=w.Column<double>(hh["got"]);
+                QSlot=w.Column<double>(hh["qSlot"]);
+                StapleGot=w.Column<double>(hh["stapleGot"]);
+                NeedSpend=w.Column<double>(h["needSpend"]);
+            }
+        }
+
         public static void NoteBuy(NativeWorld w, JArray reasons, JObject scratch, int id, int good,
             double ordered, double got, double cost)
         {
-            var tables = NativeData.Tables(w.Data);
-            var needs = HouseholdBudget.PricesFor(tables);
-            var h = w.State["households"];
-            var hh = scratch["hh"];
-            w.Column<double>(h["budget"])[id] -= cost;
-            w.Column<double>(hh["spent"])[id] += cost;
+            var hh=scratch["hh"];
+            var columns=hh.Annotation<Purchases>();
+            if (columns==null) hh.AddAnnotation(columns=new Purchases(w,hh));
+            var needs=columns.Needs;
+            var tables=columns.Tables;
+            columns.Budget[id] -= cost;
+            columns.Spent[id] += cost;
             if ((bool?)hh["services"] == true)
             {
-                w.Column<double>(h["buyK"])[id * needs.NK + good] += cost;
+                columns.BuyK[id * needs.NK + good] += cost;
                 return;
             }
-            int ng = tables["goods"].Count, s = id / needs.NP, k = id * ng + good;
-            w.Column<double>(h["buyG"])[k] += cost;
-            var fills = w.Column<double>(hh["got"]);
+            int ng = columns.Goods, s = id / needs.NP, k = id * ng + good;
+            columns.BuyG[k] += cost;
+            var fills = columns.Got;
             double prior = fills[k], left = got;
             fills[k] += got;
             foreach (var (need, slot) in needs.Uses[good])
             {
                 if (!(left > 0)) break;
-                double planned = w.Column<double>(hh["qSlot"])[id * needs.NSlots + slot];
+                double planned = columns.QSlot[id * needs.NSlots + slot];
                 double qty = Math.Min(left, Math.Max(0, planned - prior));
                 prior = Math.Max(0, prior - planned);
                 if (!(qty > 0)) continue;
@@ -102,16 +130,16 @@ namespace Ledger.Simulation
                 {
                     double ratio = needs.Packages == null ? 1 : (double)tables["goods"][good]["basePrice"] /
                         (double)tables["goods"][needs.List[needs.Staple].Items[0].Index]["basePrice"];
-                    w.Column<double>(hh["stapleGot"])[id] += qty * ratio;
+                    columns.StapleGot[id] += qty * ratio;
                 }
-                w.Column<double>(h["needSpend"])[s * needs.NN + need] += cost * (qty / got);
+                columns.NeedSpend[s * needs.NN + need] += cost * (qty / got);
                 left -= qty;
             }
             if (cost > 0 && w.State["fiscal"] is JObject fiscal)
             {
-                int n = w.Column<int>(w.State["states"]["nation"])[s];
-                double duty = w.Column<double>(fiscal["duty"])[n * ng + good];
-                if (duty > 0) w.Column<double>(w.State["flows"]["dutyBase"])[s] += duty * cost;
+                int n = columns.Nations[s];
+                double duty = (columns.Duty ??= w.Column<double>(fiscal["duty"]))[n * ng + good];
+                if (duty > 0) (columns.DutyBase ??= w.Column<double>(w.State["flows"]["dutyBase"]))[s] += duty * cost;
             }
         }
 

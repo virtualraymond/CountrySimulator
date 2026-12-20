@@ -51,7 +51,10 @@ namespace Ledger.Simulation
             return Convert.ToBase64String(bytes);
         }
 
-        JObject Compute(JObject packet)
+        internal static JObject Run(JObject packet,GameTables tables,JArray output,Action<string,bool,double,double,double> emit) =>
+            Cache.GetValue(tables,t=>new HouseholdBudget(t)).Compute(packet,output,emit);
+
+        JObject Compute(JObject packet,JArray output=null,Action<string,bool,double,double,double> emit=null)
         {
             double[] Read(string field)
             {
@@ -91,7 +94,7 @@ namespace Ledger.Simulation
             var rho=new double[count]; var wlE=new double[count]; var costs=new double[count*4];
             var slots=new double[count*needs.NSlots]; var qG=new double[count*goods]; var qK=new double[count*nk];
             var staple=new double[count]; var home=new double[count]; var eat=new double[count];
-            var stapleNeed=new double[count]; var ds=new double[count]; var reasons=new JArray();
+            var stapleNeed=new double[count]; var ds=new double[count]; var reasons=output??new JArray();
             double Workers(int i) => groups.Workers(i%np,h[i],adults?[i],startAdult?[i]??0,startTotal?[i]??0);
             for(int s=0;s<ns;s++)
             {
@@ -201,7 +204,8 @@ namespace Ledger.Simulation
                     double lam=planner.LamOfWl(level), floor=Math.Floor(lam);
                     if(floor!=notes[i])
                     {
-                        reasons.Add(JObject.FromObject(new {kind="needs",actor=new {type="group",id},
+                        if (emit!=null) emit(id,floor>notes[i],lam,expected[i],basket);
+                        else reasons.Add(JObject.FromObject(new {kind="needs",actor=new {type="group",id},
                             act=floor>notes[i]?"up":"down",amount=lam,because=new[]{
                                 new {factor="income",value=expected[i]},new {factor="basket_cost",value=basket}}}));
                         notes[i]=floor;
@@ -220,7 +224,7 @@ namespace Ledger.Simulation
                 ["qSlot"]=Encode(slots), ["qG"]=Encode(qG), ["qK"]=Encode(qK), ["C"]=Encode(costs),
                 ["stapleQ"]=Encode(staple), ["homeValue"]=Encode(home), ["eatG"]=Encode(eat),
                 ["stapleNeed"]=Encode(stapleNeed), ["ds"]=Encode(ds), ["plotPrice"]=Encode(plotPrice),
-                ["dues"]=Encode(dues), ["curves"]=curves==null?null:Encode(curves), ["reasons"]=reasons
+                ["dues"]=Encode(dues), ["curves"]=curves==null?null:Encode(curves), ["reasons"]=output==null ? reasons : null
             };
         }
     }

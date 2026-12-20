@@ -43,11 +43,15 @@ namespace Ledger.Simulation
         }
         JObject Packet() => new JObject { ["nS"]=S,["nP"]=P,["co"]=co,["ha"]=ha,["sv"]=lp["sv"],["test"]=test,
             ["population"]=adults!=null?1:ages!=null?2:0 };
-        static BinaryReader Invoke(BinaryWriter writer,JObject packet,Func<JObject,JObject> kernel)
+        static BinaryReader Invoke(BinaryWriter writer,JObject packet,Action<JObject,MemoryStream,MemoryStream> kernel)
         {
             writer.Flush();
-            packet["data"]=Convert.ToBase64String(((MemoryStream)writer.BaseStream).ToArray());
-            return new BinaryReader(new MemoryStream(Convert.FromBase64String((string)kernel(packet)["data"])));
+            var source=(MemoryStream)writer.BaseStream;
+            source.Position=0;
+            var result=new MemoryStream();
+            kernel(packet,source,result);
+            result.Position=0;
+            return new BinaryReader(result);
         }
         static bool More(BinaryReader r) => r.BaseStream.Position<r.BaseStream.Length;
         void Reason(JToken b,string kind,string act,double amount,int? target,params (string name,double value)[] factors)
@@ -123,14 +127,14 @@ namespace Ledger.Simulation
                     foreach(var x in staff)o.Write(D(x));
                     continue;
                 }
-                var lines=NativeLabour.Lines(w,b);var cut=emp["cut"][i] as JArray;
+                var lines=NativeLabour.Staff(w,b);var cut=emp["cut"][i] as JArray;
                 bool farm=rural[s]!=0, owner=NativeLabour.IsCoOwned(w,b), reserve=false;
                 long header=o.BaseStream.Position;o.BaseStream.Position+=19;
                 ushort count=0;
                 for(int j=0;j<staff.Count;j++)
                 {
-                    int p=(int)lines[j]["p"];
-                    double x=D(staff[j]),pay=D(b["wage"])*D(lines[j]["lad"]),full=D(emp["full"][i][j]),need=D(emp["need"][i][j]);
+                    int p=lines[j].Profession;
+                    double x=D(staff[j]),pay=D(b["wage"])*lines[j].Ladder,full=D(emp["full"][i][j]),need=D(emp["need"][i][j]);
                     if(owner&&p==co)owned[s]+=x;
                     if(!(x>0)||(x<=full&&x<=need&&!(D(cut?[j])>0)&&!(farm&&wp[p]!=0&&pay<=wages[s])))continue;
                     count++;reserve|=x>need;
@@ -162,8 +166,8 @@ namespace Ledger.Simulation
                 if(code==1)
                 {
                     Reason(b,"fire","mothball",x,null,("need",0),("employed",x));Plus(b,"firedMonth",x);
-                    var lines=NativeLabour.Lines(w,b);
-                    for(int k=0;k<((JArray)b["emp"]).Count;k++){Note((int)lines[k]["p"],D(b["emp"][k]));b["emp"][k]=0;}
+                    var lines=NativeLabour.Staff(w,b);
+                    for(int k=0;k<((JArray)b["emp"]).Count;k++){Note(lines[k].Profession,D(b["emp"][k]));b["emp"][k]=0;}
                     continue;
                 }
                 int j=r.ReadUInt16(),profession=r.ReadUInt16();NativeWorld.Put(b["emp"],j,r.ReadDouble());
@@ -219,15 +223,15 @@ namespace Ledger.Simulation
             for(int i=0;i<buildings.Count;i++)
             {
                 var b=(JObject)buildings[i];if(!Active(b))continue;
-                var lines=NativeLabour.Lines(w,b);
+                var lines=NativeLabour.Staff(w,b);
                 int? row=(int?)table?["index"]?[(string)b["type"]];
                 o.Write(i);o.Write((int)b["state"]);o.Write((int?)b["ownerType"]==4||(row.HasValue&&Flag(table["rows"][row.Value]["public"]))?1:0);
                 foreach(string key in new[]{"wage","quitMonth","poachedMonth","poachFrom","hireRate"})o.Write(D(b[key],double.NaN));
                 o.Write((int?)b["hireFail"]??0);o.Write((int?)b["vacWk"]??-1);
-                o.Write(lines.Count);
-                for(int j=0;j<lines.Count;j++)
+                o.Write(lines.Length);
+                for(int j=0;j<lines.Length;j++)
                 {
-                    o.Write((int)lines[j]["p"]);o.Write(D(lines[j]["lad"]));o.Write(D(b["emp"][j]));
+                    o.Write(lines[j].Profession);o.Write(lines[j].Ladder);o.Write(D(b["emp"][j]));
                     o.Write(D(emp["req"][i][j]));o.Write(D(emp["need"][i][j]));o.Write(D(emp["full"][i][j]));
                 }
             }
@@ -297,8 +301,8 @@ namespace Ledger.Simulation
             foreach(JObject b in buildings)
             {
                 if(!Active(b)||!NativeLabour.IsCoOwned(w,b)||!(b["emp"] is JArray staff))continue;
-                var lines=NativeLabour.Lines(w,b);
-                for(int j=0;j<lines.Count;j++)if((int)lines[j]["p"]==co&&D(staff[j])!=0){o.Write((int)b["state"]);o.Write(D(staff[j]));}
+                var lines=NativeLabour.Staff(w,b);
+                for(int j=0;j<lines.Length;j++)if(lines[j].Profession==co&&D(staff[j])!=0){o.Write((int)b["state"]);o.Write(D(staff[j]));}
             }
             using var r=Invoke(o,Packet(),LabourPlots.Settle);
             Owners(r,false);
@@ -348,14 +352,14 @@ namespace Ledger.Simulation
                 if(!plot&&!Active(b))continue;
                 o.Write((int)b["state"]);
                 if(plot){o.Write((byte)1);o.Write(D(b["built"]));continue;}
-                var lines=NativeLabour.Lines(w,b);double run=D(b["runPlan"],D(b["run"])),prev=D(b["staffFill"],1);
+                var lines=NativeLabour.Staff(w,b);double run=D(b["runPlan"],D(b["run"])),prev=D(b["staffFill"],1);
                 o.Write((byte)((NativeLabour.IsCoOwned(w,b)?2:0)|(run!=1?4:0)|(prev!=1?8:0)));
                 o.Write(D(b["capacity"]));if(run!=1)o.Write(run);if(prev!=1)o.Write(prev);
-                o.Write((ushort)lines.Count);
-                for(int j=0;j<lines.Count;j++)
+                o.Write((ushort)lines.Length);
+                for(int j=0;j<lines.Length;j++)
                 {
                     double req=D((emp["req"][i] as JArray)?[j]),got=D((emp["got"][i] as JArray)?[j]);
-                    o.Write((ushort)lines[j]["p"]);o.Write(D(lines[j]["perCap"]));o.Write(D(emp["need"][i][j]));o.Write(D(b["emp"][j]));
+                    o.Write((ushort)lines[j].Profession);o.Write(lines[j].PerCap);o.Write(D(emp["need"][i][j]));o.Write(D(b["emp"][j]));
                     o.Write(req!=got);if(req!=got){o.Write(req);o.Write(got);}
                 }
             }
@@ -412,16 +416,16 @@ namespace Ledger.Simulation
                     double total=0;foreach(var amount in staff)total+=D(amount);
                     if(!(total>0))continue;
                     Reason(b,"fire","mothball",total,null,("need",0),("employed",total));Plus(b,"firedMonth",total);
-                    var rows=NativeLabour.Lines(w,b);
+                    var rows=NativeLabour.Staff(w,b);
                     for(int j=0;j<staff.Count;j++)
                     {
-                        if(fired!=null&&D(staff[j])>0)fired[s*P+(int)rows[j]["p"]]+=D(staff[j]);
+                        if(fired!=null&&D(staff[j])>0)fired[s*P+rows[j].Profession]+=D(staff[j]);
                         staff[j]=0;
                     }
                     continue;
                 }
-                var lines=NativeLabour.Lines(w,b);
-                for(int j=0;j<Math.Min(lines.Count,staff.Count);j++)byState[s].Add((b,j,(int)lines[j]["p"]));
+                var lines=NativeLabour.Staff(w,b);
+                for(int j=0;j<Math.Min(lines.Length,staff.Count);j++)byState[s].Add((b,j,lines[j].Profession));
             }
             int sv=(int)lp["sv"];
             var from=Stock(l["from"]);Array.Clear(from,0,from.Length);

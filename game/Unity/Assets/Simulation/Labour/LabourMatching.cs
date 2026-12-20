@@ -47,7 +47,7 @@ namespace Ledger.Simulation
         readonly Region[] states;
         readonly List<Building> buildings=new List<Building>();
 
-        LabourMatching(JObject packet)
+        LabourMatching(JObject packet,MemoryStream stream)
         {
             count=(int)packet["P"]; peasants=(int)packet["co"]; hands=(int)packet["ha"]; servants=(int)packet["sv"];
             skilled=(bool)packet["skilled"]; adults=(bool)packet["adults"]; test=(bool)packet["test"];
@@ -55,7 +55,6 @@ namespace Ledger.Simulation
             donors=packet["donors"].ToObject<int[][]>();
             allocation=packet["allocation"].ToObject<int[][]>();
             states=new Region[(int)packet["S"]];
-            using var stream=new MemoryStream(Convert.FromBase64String((string)packet["data"]));
             using var r=new BinaryReader(stream);
             double D()=>r.ReadDouble();
             int I()=>r.ReadInt32();
@@ -328,12 +327,18 @@ namespace Ledger.Simulation
 
         public static JObject Match(JObject packet)
         {
-            var solver=new LabourMatching(packet);
-            using var buffer=new MemoryStream();
-            using var writer=new BinaryWriter(buffer);
+            using var source=new MemoryStream(Convert.FromBase64String((string)packet["data"]),false);
+            using var result=new MemoryStream();
+            Match(packet,source,result);
+            return new JObject { ["data"]=Convert.ToBase64String(result.GetBuffer(),0,(int)result.Length) };
+        }
+
+        internal static void Match(JObject packet,MemoryStream source,MemoryStream buffer)
+        {
+            var solver=new LabourMatching(packet,source);
+            using var writer=new BinaryWriter(buffer,System.Text.Encoding.UTF8,true);
             foreach(var region in solver.states) solver.MatchState(region,writer);
             foreach(var b in solver.buildings) solver.Report(b,writer);
-            return new JObject{["data"]=Convert.ToBase64String(buffer.ToArray())};
         }
     }
 }

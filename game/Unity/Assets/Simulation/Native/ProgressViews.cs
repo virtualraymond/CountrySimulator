@@ -69,12 +69,26 @@ namespace Ledger.Simulation
                 if (years.Count>64) years.Remove(years.Keys.First());
             }
             history.Add(sample); Trim(history,52);
-            int index=0;
+            // These two kinds have no independent notice or trade history.
+            // Skip copies that both retention windows would immediately discard.
+            int ration=0,needs=0,index=0;
+            if (reasons.Count>4000)
+                foreach (var row in Rows(reasons))
+                {
+                    string name=(string)row["kind"];
+                    if (name=="ration") ration++;
+                    if (name=="needs") needs++;
+                }
             foreach (var r in Rows(reasons))
             {
+                string kind=(string)r["kind"];
+                if (index<reasons.Count-4000 && ((kind=="ration" && ration-- > 1000) || (kind=="needs" && needs-- > 1000)))
+                {
+                    index++;
+                    continue;
+                }
                 var copy=(JObject)r.DeepClone();
                 Remember(copy,index++);
-                string kind=(string)r["kind"];
 
                 if (kind=="event" && Mine(Obj(r["actor"])?["id"]) && new[]{"choose","default","auto"}.Contains((string)r["act"]))
                 {

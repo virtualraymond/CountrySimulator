@@ -32,6 +32,8 @@ namespace Ledger.Simulation
             ["missedMonths"]=0,["arrearsWeek"]=-1
         };
 
+        static readonly string[] MirrorFields={"book","cash","missedMonths","arrearsWeek"};
+
         // A single share mirrors the building. With several holders their records are authoritative.
         public static JArray NormShares(NativeWorld w,JObject b)
         {
@@ -45,9 +47,12 @@ namespace Ledger.Simulation
                 s["type"]=(int?)b["ownerType"]??3;
                 s["id"]=(int?)b["ownerNation"]??Host(w,b);
                 s["lv"]=levels;
-                foreach (string key in new[]{"book","cash","missedMonths","arrearsWeek"})
+                foreach (string key in MirrorFields)
                     NativeWorld.Put(s,key,D(b,key,key=="arrearsWeek"?-1:0));
-                s["loanIds"]=Loans(b).DeepClone();
+                var ids=b["loanIds"] as JArray;
+                if (!(s["loanIds"] is JArray previous) || previous.Count!=(ids?.Count??0) ||
+                    (previous.Count!=0 && !JToken.DeepEquals(previous,ids)))
+                    s["loanIds"]=ids?.DeepClone()??new JArray();
                 if (Flag(b,"bankHeld") && Has(b["heldBy"])) s["heldBy"]=b["heldBy"]; else s.Remove("heldBy");
                 return shares;
             }
