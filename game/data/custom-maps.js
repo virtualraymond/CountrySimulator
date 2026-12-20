@@ -5,5 +5,11 @@ export const customMaps = [
     "name": "Real Earth",
     "tables": "data/tables/",
     "map": "data/earth/"
+  },
+  {
+    "id": "earth1836",
+    "name": "Real Earth \u00b7 1836",
+    "tables": "data/tables/",
+    "map": "data/earth1836/"
   }
 ];
