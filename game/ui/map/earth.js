@@ -338,7 +338,11 @@ export function createAtlas(root, ctx) {
     tip.hidden = true;
     schedule();
   });
+  // The benchmark installs this observer before navigation. Never retain frames in the game.
+  const observe = globalThis.__earthFrameObserver;
   function render(now) {
+    const started = observe && performance.now();
+    const focus = observe && anchor;
     frame = 0;
     if (!w || !h) return;
     const old = anchor && ground(anchor);
@@ -403,7 +407,7 @@ export function createAtlas(root, ctx) {
       Math.abs(wrap(x - cache.x)) + w / (2 * scale) <= cache.width / 2 &&
       Math.abs(y - cache.y) + h / (2 * scale * Math.cos(tilt)) + amplitude * Math.tan(tilt) <=
         cache.height / 2 &&
-      (z > 4096) === cache.streetZoom &&
+      z > 4096 === cache.streetZoom &&
       [200, 650, 850, 1700, 5000].every((limit) => scale > limit === cache.scale > limit) &&
       scale / cache.scale < (animating ? 1.75 : 1.08) &&
       cache.scale / scale < 1.4;
@@ -420,11 +424,31 @@ export function createAtlas(root, ctx) {
       if (dual) compose(terrain, width, H, 1, ratio);
       pump();
     }
+    const prepared = observe && performance.now();
     if (physical) scene.draw({ x, y, w, h, scale, tilt, amplitude, cache, blend });
     else f.drawImage(sheet, 0, 0);
     gl.hidden = !physical;
     flat.hidden = !!physical;
     drawLabels();
+    if (observe) {
+      const projected = old && project(...old);
+      observe({
+        now,
+        started,
+        prepared,
+        finished: performance.now(),
+        x,
+        y,
+        z,
+        scale,
+        tilt,
+        goal,
+        reused: Boolean(reuse),
+        physical: Boolean(physical),
+        pending: requests.size,
+        drift: projected ? Math.hypot(projected[0] - focus[0], projected[1] - focus[1]) : null,
+      });
+    }
     clearTimeout(motion);
     if (!moving && scale > 40 && physical && !reduced.matches) {
       const animate = () => {
@@ -602,6 +626,43 @@ export function createAtlas(root, ctx) {
     }
   }
 
+  // Rasterize the curved lettering once per country. Reuse it across pans and
+  // nearby scales instead of submitting a stroke and a fill for each glyph.
+  const lettering = new Map();
+  function countryName(name, size) {
+    const existing = lettering.get(name);
+    if (existing && size <= existing.size && size >= existing.size * 0.45) return existing;
+    const px = Math.ceil(size * 1.28);
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const font = px + 'px Georgia';
+    ctx.font = font;
+    const advances = Array.from(name, (ch) => ctx.measureText(ch).width);
+    const width = advances.reduce((sum, n) => sum + n, 0);
+    const baseline = Math.ceil(px * 0.87);
+    canvas.width = Math.ceil(width + px);
+    canvas.height = Math.ceil(baseline * 2 + width * 0.04);
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#2e221be6';
+    ctx.strokeStyle = '#fff1ce70';
+    ctx.lineWidth = (2 * px) / size;
+    let left = -width / 2;
+    Array.from(name).forEach((ch, i) => {
+      const advance = advances[i],
+        t = (left + advance / 2) / width;
+      ctx.setTransform(1, 0, 0, 1, canvas.width / 2 + t * width, baseline + width * 0.15 * t * t);
+      ctx.rotate(0.3 * t);
+      ctx.strokeText(ch, 0, 0);
+      ctx.fillText(ch, 0, 0);
+      left += advance;
+    });
+    const stamp = { canvas, width, baseline, size: px };
+    lettering.set(name, stamp);
+    return stamp;
+  }
+
   function drawLabels() {
     g.clearRect(0, 0, w, h);
     g.textAlign = 'center';
@@ -684,25 +745,13 @@ export function createAtlas(root, ctx) {
           name = n.name.replace('United States of America', 'United States');
         const size = clamp((n.width * scale) / (name.length * 0.62), 0, Math.min(52, 28 + z * 2) * fontScale);
         if (size < 9) continue;
-        g.font = size + 'px Georgia';
-        const width = g.measureText(name).width;
-        if (!place(u, v, width, size)) continue;
+        const stamp = countryName(name, size);
+        const ratio = size / stamp.size;
+        if (!place(u, v, stamp.width * ratio, size)) continue;
         g.globalAlpha = clamp((45 - scale) / 15, 0, 1) * clamp((size - 9) / 3, 0, 1);
-        g.fillStyle = '#2e221be6';
-        g.strokeStyle = '#fff1ce70';
-        g.lineWidth = 2;
-        let left = -width / 2;
-        for (const ch of name) {
-          const advance = g.measureText(ch).width,
-            t = (left + advance / 2) / width;
-          g.save();
-          g.translate(u + t * width, v + width * 0.15 * t * t);
-          g.rotate(0.3 * t);
-          g.strokeText(ch, 0, 0);
-          g.fillText(ch, 0, 0);
-          g.restore();
-          left += advance;
-        }
+        const sw = stamp.canvas.width * ratio,
+          sh = stamp.canvas.height * ratio;
+        g.drawImage(stamp.canvas, u - sw / 2, v - stamp.baseline * ratio, sw, sh);
       }
       g.globalAlpha = 1;
       for (const [a, b, name] of [

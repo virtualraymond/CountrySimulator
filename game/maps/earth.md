@@ -47,4 +47,12 @@ mapshaper adm/ne_10m_admin_1_states_provinces.shp -filter "adm0_a3!='ATA'" -filt
 
 Terrain imagery is shaded from reprojected elevations. Credit Mapzen terrain tiles and their [source providers and notices](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), including USGS GMTED2010, SRTM and 3DEP, and NOAA NCEI. Natural Earth supplies the public domain vectors. No live map service is required.
 
+## Camera verification
+
+Run the local server on port 8790. With Playwright available to Node, run `node tools/earth-benchmark.mjs OUTPUT_DIR 3840 trace` from the game folder. Set EARTH_BROWSER for a particular Chromium executable or EARTH_PORT to change ports. A separate run with `video` instead of `trace` records a WebM including startup. Video capture can change timing. Use a new output directory for each run. Frame traces include idle periods and UI updates. Chromium display events measure compositor output, not unique terrain frames. A missing measurement is null.
+
+Run `dotnet run --project Unity/EarthChecks -- OUTPUT_DIR/frames.json` to replay the same events on the C# camera. Omit the argument to run only coordinate tests. In the Unity project run the editor batch method `Ledger.RealEarth.Editor.ProjectionCheck.Run` to compare Unity viewport coordinates with the same perspective model. The standalone projection test does not exercise the campaign UI.
+
+Use EarthCamera only on the Real Earth map. Bind EarthInput to the unobstructed map hit area and dispose it on exit. Call Advance with unscaled seconds, then EarthView.Apply and position geometry via EarthView.Local. Geography stores east and negative latitude. The adapter maps north to Unity's positive Z and uses the camera as local origin. The camera accepts a height sampler in degrees. The browser still uses orthographic projection, so the replay tests navigation invariants across engines.
+
 The local WebGL module is a minified ESM bundle of Three.js 0.187.0 under the accompanying MIT license. To rebuild, export the identifiers used by earth-scene.js from three, re-export GLTFLoader from three/addons/loaders/GLTFLoader.js, and bundle that entry with esbuild 0.28.2 using `--bundle --format=esm --minify --outfile=ui/map/earth-engine.js`.
