@@ -247,7 +247,7 @@ namespace Ledger.Simulation
 
         // Ownership of this detached snapshot passes to the worker. It never
         // reads a live campaign or reuses a caller's inbox or RNG.
-        internal Task<string> QueueAutosave(SaveEnvelope snapshot, string map)
+        public Task<string> QueueAutosave(SaveEnvelope snapshot, string map)
         {
             lock (Gate)
             {

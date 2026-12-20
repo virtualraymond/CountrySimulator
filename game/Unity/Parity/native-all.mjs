@@ -65,6 +65,7 @@ suite('WhyTrailChecks',check(content),check(content,'aurelith','shock'));
 suite('DirectoryChecks',check(content),check(content,'--earth','--no-build'));
 suite('NativePoliticsChecks',build,check(content),['orders.mjs',content]);
 suite('PlayerForecastChecks',build,check(content),['alerts.mjs',content]);
+suite('SaveReaderChecks',build,check(content),['exports.mjs',content]);
 suite('NativeOrderChecks',build,check(content),
   ...(values.campaign ? [['campaign.mjs',content,'6','aurelith','--reload','--network']] : []));
 suite('NativeSessionChecks',check(content,'test5','--slots-only'),['panels.mjs',content],
@@ -72,7 +73,7 @@ suite('NativeSessionChecks',check(content,'test5','--slots-only'),['panels.mjs',
 suite('NativeMigrationChecks',check(content),check(content,'--overseas'));
 suite('NativeLabourChecks',check(content),check(content,'aurelith','changed'));
 for (const name of ['HouseholdChecks','MovementChecks','NativeBankChecks','NativeFreightChecks',
-  'ResearchViewChecks','NativeCandidateChecks','SaveReaderChecks',
+  'ResearchViewChecks','NativeCandidateChecks',
   'TransportViewChecks','IndustryViewChecks','ConstructionViewChecks','ContextViewChecks','IndustrySiteChecks','MoneyViewChecks',
   'PopulationViewChecks','ProgressViewsChecks',
   'PopulationNativeChecks','NativeProgressChecks','NativeResearchChecks']) suite(name,build,check(content));
