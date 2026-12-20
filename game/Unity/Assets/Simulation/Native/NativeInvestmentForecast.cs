@@ -232,12 +232,44 @@ namespace Ledger.Simulation
             return scan.Price(s,item.Index);
         }
 
+        // Table metadata is immutable. State ownership, market prices,
+        // output modifiers and queue totals still come from the current pass.
+        internal sealed class ForecastFacts
+        {
+            internal readonly HashSet<string> Scalable=new HashSet<string>(StringComparer.Ordinal);
+            internal readonly double[] Yield,IndustryWeight;
+            internal readonly double?[] Price;
+            internal ForecastFacts(GameTables tables)
+            {
+                var states=tables["states"];
+                Yield=new double[states.Count];
+                for(int s=0;s<Yield.Length;s++)
+                    Yield[s]=Scalar.OptionalReal(states[s]["farmYield"])??Scalar.OptionalReal(states[s]["fertility"])??1;
+                var goods=tables["goods"];
+                Price=new double?[goods.Count];
+                IndustryWeight=new double[goods.Count];
+                for(int g=0;g<goods.Count;g++)
+                {
+                    var row=goods[g];
+                    Price[g]=Scalar.OptionalReal(row["basePrice"]);
+                    IndustryWeight[g]=IndustrialGoods.Contains(Scalar.Text(row["id"]))?4:Scalar.Text(row["category"])=="military"?1.5:0;
+                }
+                foreach(var row in tables.Rows("buildings"))
+                {
+                    string type=Scalar.Text(row["id"]);
+                    if(Scales(type,Scalar.Text(row["group"])))Scalable.Add(type);
+                }
+            }
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,ForecastFacts> FactsByTable=new();
+        static ForecastFacts FactsFor(GameTables tables)=>FactsByTable.GetValue(tables,t=>new ForecastFacts(t));
+
         public sealed class ForecastBook
         {
             public readonly double[] Buy,Sell,Qb,Qs,Imp,Use,Industry,Foreign;
             public readonly Dictionary<int,double> LocalQueue = new Dictionary<int,double>();
             readonly Dictionary<(int,string),double> levels = new Dictionary<(int,string),double>();
-            readonly HashSet<string> scalable=new HashSet<string>(StringComparer.Ordinal);
+            internal readonly ForecastFacts Facts;
             readonly int scaleLimit;
             readonly int[] nations;
             readonly int host;
@@ -250,7 +282,6 @@ namespace Ledger.Simulation
             readonly int ng;
             readonly double[] basis,marketPrices,servicePrices,outputModifiers,wages,openingFactor;
             readonly int professions,hands;
-            readonly GameTables.Table states;
 
             // One scoring pass at a time per forecast book. Preserve the
             // first appearance of each good across outputs and inputs.
@@ -281,11 +312,7 @@ namespace Ledger.Simulation
             {
                 double q=item.PerCapacity;
                 if(!item.IsService) q*=outputModifiers?[state*ng+item.Index] ?? 1;
-                if(recipe.YieldApplies)
-                {
-                    var row=states[state];
-                    q*=Scalar.OptionalReal(row["farmYield"]) ?? Scalar.OptionalReal(row["fertility"]) ?? 1;
-                }
+                if(recipe.YieldApplies) q*=Facts.Yield[state];
                 return q;
             }
 
@@ -302,11 +329,7 @@ namespace Ledger.Simulation
                 var x=w.State; var t=NativeData.Tables(w.Data);
                 nations=w.Column<int>(x["states"]["nation"]);
                 scaleLimit=ScaleLimit(w,n);
-                foreach(var def in t.Rows("buildings"))
-                {
-                    string type=Scalar.Text(def["id"]);
-                    if(Scales(type,Scalar.Text(def["group"]))) scalable.Add(type);
-                }
+                Facts=FactsFor(t);
                 ng=Scalar.Integer(x["dims"]["nGoods"]);
                 int nk=r.ServiceCount, count=ng+nk;
                 Buy=new double[count]; Sell=new double[count]; Qb=new double[count]; Qs=new double[count];
@@ -319,7 +342,6 @@ namespace Ledger.Simulation
                 marketPrices=Col(w,m["pe"]);
                 servicePrices=Col(w,sv?["pe"]);
                 outputModifiers=Col(w,x["mods"]?["output"]);
-                states=t["states"];
                 wages=Col(w,x["labour"]?["wage"]);
                 professions=t.Has("professions") ? t["professions"].Count : 1;
                 hands=t.Has("professions") ? Math.Max(0,t["professions"].IndexOf("hands")) : 0;
@@ -378,7 +400,7 @@ namespace Ledger.Simulation
 
             public int Key(Recipe.Flow x)=>x.Index+(x.IsService?ng:0);
             public double Levels(int s,string type)=>levels.TryGetValue((s,type),out var value)?value:0;
-            public double Mult(int s,string type,double size) => !scalable.Contains(type) ? 1 :
+            public double Mult(int s,string type,double size) => !Facts.Scalable.Contains(type) ? 1 :
                 ScaleFactor(size,nations[s]==host ? scaleLimit : ScaleLimit(w,nations[s]));
             public double Marginal(int s,string type)
             {

@@ -73,9 +73,9 @@ namespace Ledger.Simulation
         static readonly HashSet<string> IndustrialGoods=new HashSet<string>(
             "clippers steamers silk sulphur coal iron copper rubber oil steel glass fertilizer tools explosives".Split(' '));
 
-        static double Priority(NativeWorld w,ForecastBook book,int s,JObject row,Recipe r,double profit,double run,JObject report,NativeInvestmentAudit.Entry display)
+        static double Priority(ForecastBook book,int s,double crew,Recipe r,double profit,double run,JObject report,NativeInvestmentAudit.Entry display)
         {
-            var goods=NativeData.Tables(w.Data)["goods"];
+            var facts=book.Facts;
             double staff=0;
             foreach(var job in r.Staff)staff+=job.PerCapacity;
             double employees=1000*staff;
@@ -87,7 +87,7 @@ namespace Ledger.Simulation
             foreach(var x in r.Running)if(!x.IsService)book.Flow(x.Index,-run*x.PerCapacity);
             for(int j=0;j<book.ActiveCount;j++)
             {
-                int g=book.Active[j],i=s*goods.Count+g;
+                int g=book.Active[j],i=s*facts.Price.Length+g;
                 double q=book.Net[g];
                 book.LocalQueue.TryGetValue(i,out double queued);
                 if(book.Band.At(i)==1 && book.Wait.At(i)-queued>1e-9)
@@ -95,18 +95,17 @@ namespace Ledger.Simulation
                     relief|=q>1e-9; worsens|=q< -1e-9;
                 }
                 if(!(q>0)) continue;
-                var good=goods[g];
-                double b=book.Basis(s,g), value=q*(Scalar.OptionalReal(good["basePrice"])??b)/.035;
+                double b=book.Basis(s,g), value=q*(facts.Price[g]??b)/.035;
                 output+=.25*1.25*value;
                 double ratio=b>0?book.Expected(i)*book.Factor(g)/b:1;
                 price+=value*(ratio>1.25?.25:ratio<.75?-.5:0);
-                double mult=IndustrialGoods.Contains(Scalar.Text(good["id"]))?4:Scalar.Text(good["category"])=="military"?1.5:0;
+                double mult=facts.IndustryWeight[g];
                 if(mult==0 || !(book.Industry[g]+book.Qb[g]>1e-9)) continue;
                 double deficit=book.Use[g]+book.Qb[g]-(book.Sell[g]-book.Imp[g]+book.Qs[g]);
                 if(deficit>= -1e-9) industry+=value*mult*(deficit>1e-9?.5:.25);
             }
             double earnings=7500*profit/(52*.035*Math.Max(1,employees));
-            double shortage=(relief?5:1)*(worsens?.01:1), divisor=1+.001*Crew(row);
+            double shortage=(relief?5:1)*(worsens?.01:1), divisor=1+.001*crew;
             double score=Math.Max(0,1000+earnings+output+price+industry)*shortage/divisor;
             if(display!=null)
             {
@@ -366,6 +365,7 @@ namespace Ledger.Simulation
                         fill=Math.Min(fill,f);
                         if(f<.99)signal=1;
                     }
+                    double crew=bill.CrewWeeks;
                     double duration=bill.Years(rate,Math.Min(fill,pointFill));
                     if(type=="railway" && x["legs"] is JObject &&
                         RailCandidates(w,t,recipes,s,row,r,conf,need,cost,signal,duration,output,privateRank?fc:null,report,audit?.Deferred==true,ref railCapacity)) continue;
@@ -505,7 +505,7 @@ namespace Ledger.Simulation
                                     ["trend"]=bid.Trend,["hurdle"]=need };
                                 target["place"]["own"]=new JObject { ["exp"]=own,["ret"]=Return(own),["ring"]=cap[i]>0 };
                             }
-                            if(privateRank && book!=null) bid.Priority=Priority(w,book,s,row,r,exp,scale*run,target,bid.Display);
+                            if(privateRank && book!=null) bid.Priority=Priority(book,s,crew,r,exp,scale*run,target,bid.Display);
                             return null;
                         }
                         var detail=JObject.FromObject(new {exp,ownExp=own,rev,bal,impact=remaining?(double?)impact:null,run,kE=scale});

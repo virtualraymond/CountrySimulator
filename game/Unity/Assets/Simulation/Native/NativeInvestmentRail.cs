@@ -47,7 +47,7 @@ namespace Ledger.Simulation
                     scale=size*Math.Max(1,gap/capacity),
                     place=new {newLine=false,imports=true,buys=0,makes=0,staff=new {prof=-1,perCap=0,free=double.PositiveInfinity}}
                 });
-                if(book!=null) bid.Priority=Priority(w,book,s,row,r,exp,f,bid.Report,bid.Display);
+                if(book!=null) bid.Priority=Priority(book,s,Crew(row),r,exp,f,bid.Report,bid.Display);
                 output.Add(bid);
             }
             return true;

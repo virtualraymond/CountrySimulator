@@ -218,6 +218,13 @@ namespace Ledger.Simulation
             int G=t["goods"].Count;
             var pipeline=Col(w,a["pipeline"]); var coming=Col(w,a["coming"]); var owed=Col(w,a["owed"]);
             var current=new double[pipeline.Length];
+            var output=Col(w,x["mods"]?["output"]);
+            var yields=FactsFor(t).Yield;
+            double Produced(int s,Recipe r,Recipe.Flow o)
+            {
+                double q=o.PerCapacity*(output?[s*G+o.Index]??1);
+                return r.YieldApplies?q*yields[s]:q;
+            }
             var limits=new int[t["nations"].Count];
             var live=new Dictionary<(int State,string Type),JObject>();
             var buildings=(JArray)x["buildings"];
@@ -230,7 +237,7 @@ namespace Ledger.Simulation
                     live.TryAdd((s,BuildingMetrics.KindOf(b)),b);
                 if(!(Scalar.OptionalReal(b["capacity"])>0)) continue;
                 var r=recipes.ForBuilding(b); var o=r.Outputs.FirstOrDefault();
-                if(o!=null && !o.IsService) current[s*G+o.Index]+=Open(b)*Scale(w,b,Scalar.OptionalReal(b["levels"])??0,limits)*Output(w,s,r,o);
+                if(o!=null && !o.IsService) current[s*G+o.Index]+=Open(b)*Scale(w,b,Scalar.OptionalReal(b["levels"])??0,limits)*Produced(s,r,o);
             }
             foreach(var site in x["sites"])
             {
@@ -246,7 +253,7 @@ namespace Ledger.Simulation
                         Scalar.Text(target["type"])==type && Scalar.Integer(target["state"])==s) building=target;
                     var r=RecipeForLevel(w,recipes,s,type,building);
                     var o=r.Outputs.FirstOrDefault();
-                    if(o!=null && !o.IsService) pipeline[s*G+o.Index]+=Scalar.Real(site["size"])*Output(w,s,r,o);
+                    if(o!=null && !o.IsService) pipeline[s*G+o.Index]+=Scalar.Real(site["size"])*Produced(s,r,o);
                 }
                 foreach(var m in ((JObject)site["mat"]).Properties())
                     owed[Scalar.Integer(site["owner"])*G+t["goods"].IndexOf(m.Name)]+=Math.Max(0,Scalar.Real(m.Value)-
