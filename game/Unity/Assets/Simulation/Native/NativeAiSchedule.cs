@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -35,15 +36,24 @@ namespace Ledger.Simulation
                 ((JArray)s["alerts"]).Add(alert);
             }
             var cache=new JObject[flags.Length];
-            JObject D(int n)=>cache[n] ??= (JObject)lead["dials"][Scalar.Integer(lead["index"][n])].DeepClone();
+            // The live desks read these settings. Keep an independent copy
+            // for callers that supply their own delegates in standalone checks.
+            JObject D(int n)
+            {
+                if(cache[n]!=null)return cache[n];
+                var dial=(JObject)lead["dials"][Scalar.Integer(lead["index"][n])];
+                return cache[n]=w.LiveAccounts ? dial : (JObject)dial.DeepClone();
+            }
             int units=0;
             var later=new JArray();
+            var deferred=new HashSet<(int Nation,string Desk)>();
+            int limit=Scalar.Integer(plan["limit"]);
             void Job(JToken job,bool queued)
             {
                 int n=Scalar.Integer(job["n"]);
                 string key=Scalar.Text(job["desk"]);
                 if(n<0 || n>=flags.Length || flags[n]==0) return;
-                if(!queued && later.Any(j=>Scalar.Integer(j["n"])==n && Scalar.Text(j["desk"])==key)) return;
+                if(!queued && deferred.Contains((n,key)))return;
                 var d=D(n);
                 int cost=key switch
                 {
@@ -54,7 +64,14 @@ namespace Ledger.Simulation
                     _=>-1
                 };
                 if(cost<0) return;
-                if((queued && later.Count>0) || units+cost>Scalar.Integer(plan["limit"])) { later.Add(job); return; }
+                if((queued && later.Count>0) || units+cost>limit)
+                {
+                    // Preserve every queued occurrence and its original order.
+                    // Only new calendar jobs are checked against the index.
+                    deferred.Add((n,key));
+                    later.Add(job);
+                    return;
+                }
                 units+=key switch
                 {
                     "treasury"=>treasury(w,reasons,scratch,n,d,"normal"),
