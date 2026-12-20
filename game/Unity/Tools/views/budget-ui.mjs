@@ -5,11 +5,12 @@ import {RATE,BAND_IDS,DUTY_GOODS} from '../core/fiscal/consts.js';
 import {weekBalance} from './weekbal.js';
 import {TAX_SLOTS,outlook,stateBooks,collectionText,LINES,lineEffect,HOLD_WORDS} from './budget-model.js';
 import {DEMAND_GROWTH} from '../core/finance/consts.js';
-import {debt} from './debt.mjs';
+import {debt,recordCredit} from './debt.mjs';
 
 // Mirrors the worker's Float32 weekly rings. Histories begin afresh on load.
 const history=new WeakMap();
 export function recordBudget(sim){
+  recordCredit(sim);
   const w=sim.world;
   const samples=history.get(sim)??[];
   if(samples.at(-1)?.week===w.week)return;
@@ -94,7 +95,8 @@ export function budgetUI(sim,n) {
   const spending=model.row('spendWeek',n,LINES.length)?.reduce((x,y)=>x+y,0);
   const forecast=outlook(a.treasury[n],a.revenueYear[n]/52-spending,snap.week,snap.date?.year);
   const funding=answerDetail({sim,me:n},{what:'buildPlan'});
-  return {funding,week:snap.week,growth:DEMAND_GROWTH,hot:a.phase?.[n]===2,
+  const assetRate=Number.isFinite(a.bankRate?.[n])&&Number.isFinite(a.premium?.[n])?a.bankRate[n]+a.premium[n]:null;
+  return {assetRate,funding,week:snap.week,growth:DEMAND_GROWTH,hot:a.phase?.[n]===2,
     returnsKnown:Array.isArray(month.invest.types),history:fiscalHistory(sim,n,model,a),states,forecast,coming,pressure:TAX_NAMES[pressure],effect:TAX_LEGITIMACY[pressure],legitimacy:a.legitimacy?.[n],
     mint:a.mintWeek?.[n]??0,levy:a.levyWeek?.[n]??0,levies:answerDetail({sim,me:n},{what:'levies'}),
     lines:LINES.map(([key,label],i)=>{
