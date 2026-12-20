@@ -17,6 +17,12 @@ namespace Ledger.Simulation
 
         public static JArray OfferedChoices(NativeWorld w,JObject card) => Choices(w,card,out _);
 
+        public static bool Stale(NativeWorld w,JObject card)
+        {
+            Choices(w,card,out bool stale);
+            return stale;
+        }
+
         static JArray DomainChoices(NativeWorld w,JObject card,out bool stale,JArray reasons=null,JObject scratch=null,string choice=null)
         {
             JArray choices=null;

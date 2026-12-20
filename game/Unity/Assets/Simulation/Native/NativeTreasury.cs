@@ -1,0 +1,144 @@
+using System;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    // A single nation and week. Treasury observes the opening balances,
+    // then budget planning sees updated counters and tax measurements.
+    public sealed partial class NativeTreasury
+    {
+        readonly NativeWorld w;
+        readonly JArray reasons;
+        readonly JObject a, f, nations, politics, d;
+        readonly int n, week, count, goods;
+        readonly string mode;
+        readonly GameDate date;
+        readonly double cap;
+        static readonly string[] Bands = { "freeze", "short", "in", "over", "surplus" };
+
+        public static int Run(NativeWorld w, JArray reasons, JObject scratch, int n, JObject d, string mode)
+            => new NativeTreasury(w, reasons, n, d, mode).Plan();
+
+        NativeTreasury(NativeWorld world, JArray log, int nation, JObject dials, string control)
+        {
+            w=world; reasons=log; n=nation; d=dials; mode=control;
+            a=(JObject)w.State["ai"];
+            f=w.State["fiscal"] as JObject;
+            nations=(JObject)w.State["nations"];
+            politics=w.State["politics"] as JObject;
+            week=(int)w.State["week"];
+            count=(int)w.State["dims"]["nNations"];
+            goods=(int)w.State["dims"]["nGoods"];
+            date=new GameDate(week,(int)w.State["startYear"]);
+            cap=f==null ? 0 : Get(nations,"publicSpending") switch { 1=>1.25, 2=>1.5, _=>1 };
+        }
+
+        JToken At(JToken field,int i)
+        {
+            if(field is JArray list) return i<list.Count ? list[i] : null;
+            if(!(field is JObject obj)) return null;
+            if(obj["$ta"]==null) return obj[i.ToString()];
+            var values=w.Column(field);
+            return i<values.Length ? new JValue(values.GetValue(i)) : null;
+        }
+        double Get(JToken obj,string key,int? i=null,double fallback=0)
+            => (double?)At((obj as JObject)?[key], i??n) ?? fallback;
+        bool Flag(JToken obj,string key) => Get(obj,key)!=0;
+        JArray Row(JToken obj,string key,int width) =>
+            new JArray(Enumerable.Range(n*width,width).Select(i=>At(obj[key],i)));
+        void Set(string key,double value,int? index=null)
+        {
+            int i=index??n;
+            if(a[key] is JArray list) { list[i]=value; return; }
+            var column=w.Column(a[key]);
+            column.SetValue(Convert.ChangeType(value,column.GetType().GetElementType()),i);
+        }
+
+        double? Jobless()
+        {
+            var forced=(At((a["override"] as JObject)?["q"],n) as JObject)?["jobless"];
+            if(forced?.Type==JTokenType.Integer || forced?.Type==JTokenType.Float) return (double)forced;
+            if(!(w.State["labour"] is JObject)) return null;
+            double jobs=0, labour=0;
+            var h=w.State["households"];
+            for(int s=0;s<(int)w.State["dims"]["nStates"];s++)
+                if(Get(w.State["states"],"nation",s)==n)
+                {
+                    jobs+=Get(h,"jobless",s);
+                    labour+=Get(h,"labour",s);
+                }
+            return labour>0 ? jobs/labour : 0;
+        }
+        bool Issue(string kind,JObject args) => NativeAi.Issue(w,n,kind,args);
+        void Reason(string act,JObject details) => NativeAi.Reason(w,reasons,n,"treasury",act,details);
+        static JObject Factor(string name,JToken value) => new JObject { ["factor"]=name,["value"]=value };
+
+        int Plan()
+        {
+            bool preview=mode=="preview", on=Flag(a,"worksOn");
+            var spend=At((a["override"] as JObject)?["spend"],n);
+            var packet=new JObject {
+                ["preview"]=preview, ["revenue"]=Get(nations,"revenueYear"), ["cash"]=Get(nations,"treasury"),
+                ["factor"]=d["B"], ["ring"]=Row(a,"spendRing",13), ["weeks"]=(int?)a["spendWeeks"]??13,
+                ["override"]=spend?.Type==JTokenType.Float || spend?.Type==JTokenType.Integer ? spend : null,
+                ["phase"]=At((w.State["banks"] as JObject)?["phase"],n), ["jobless"]=Jobless(), ["on"]=on,
+                ["enabled"]=Flag(f,"works"), ["forced"]=Flag(f,"forced"), ["repay"]=d["repay"],
+                ["surplus"]=Get(a,"surplusWeeks"), ["short"]=Get(a,"shortWeeks"),
+                ["works"]=mode!="unclaimed" && f!=null, ["isAI"]=Flag(a,"isAI"),
+                ["service"]=Get(nations,"serviceYear"), ["hold"]=Flag(a,"worksHold"),
+                ["duration"]=Get(a,"worksWeeks"), ["threshold"]=d["worksOn"], ["lag"]=d["lag"],
+                ["k"]=d["k"], ["cap"]=cap };
+            var r=TreasuryDesk.Run(packet);
+            int status=(int)r["st"], was=(int)Get(a,"band");
+            if(preview) { Set("band",status); return status; }
+            Set("bandLo",(double)r["lo"]);
+            Set("bandHi",(double)r["hi"]);
+            Set("bandS",(double)r["S"]);
+            if(status!=was)
+            {
+                Set("band",status);
+                Reason(status==-2?"freeze":"band",new JObject {
+                    ["target"]=new JObject { ["type"]="band",["id"]=Bands[status+2] }, ["amount"]=r["cash"],
+                    ["because"]=new JArray(Factor("cash",r["cash"]),Factor("band_low",r["lo"]),
+                        Factor("band_high",r["hi"]),Factor("spend_week",r["S"]),Factor("was",was>=-2 && was<=2?Bands[was+2]:null)) });
+            }
+            Set("surplusWeeks",(int)r["surplus"]);
+            Set("shortWeeks",(int)r["short"]);
+            if(f==null) return 1;
+            double pace=(double)r["pace"], keep=pace>0?(double)r["keep"]:0;
+            if(pace!=Get(a,"repayPace") || pace>0 && keep!=Get(a,"repayKeep"))
+            {
+                var args=new JObject { ["pace"]=pace };
+                if(pace>0) args["keep"]=keep;
+                if(Issue("set_repay",args))
+                {
+                    Set("repayPace",pace); Set("repayKeep",keep);
+                    Reason("repay_pace",new JObject { ["amount"]=pace, ["because"]=new JArray(
+                        Factor("good_year",(bool)r["good"]?1:0), Factor("phase",packet["phase"]),
+                        Factor("keep_weeks",keep), Factor("jobless",packet["jobless"])) });
+                }
+            }
+
+            Track();
+            if((bool?)r["stop"]==true) Issue("set_works",new JObject { ["on"]=false });
+            if(r["duration"]!=null)
+            {
+                var enable=new JObject { ["on"]=true,["level"]=r["level"] };
+                if((bool)r["restart"]) Issue("set_works",enable);
+                if(a["worksHold"]!=null) Set("worksHold",(bool)r["hold"]?1:0);
+                Set("worksWeeks",(int)r["duration"]);
+                if((bool)r["change"] && Issue("set_works",on?new JObject { ["on"]=false }:enable))
+                {
+                    Set("worksOn",on?0:1); Set("worksWeeks",0);
+                    if(on && status==-2 && a["worksHold"]!=null) Set("worksHold",1);
+                    Reason(on?"works_off":"works_on",new JObject { ["amount"]=on?0:r["level"],
+                        ["because"]=new JArray(Factor("jobless",packet["jobless"]),Factor("threshold",on?.055:d["worksOn"]),
+                        Factor("service_revenue",r["ratio"]),Factor("weeks_held",d["lag"]),Factor("slump_response",d["k"])) });
+                }
+            }
+            Orders(r);
+            return 1;
+        }
+    }
+}

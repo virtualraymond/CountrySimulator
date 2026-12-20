@@ -44,7 +44,7 @@ namespace Ledger.Simulation
             return best;
         }
 
-        static int Score(JToken nation, double[] weights, int head, int tax, double relief, double bonus)
+        internal static int Score(JToken nation, double[] weights, int head, int tax, double relief, double bonus, out double incoherence)
         {
             int mask = (int)nation["mask"], kind = (int)nation["kind"], fr = (int)nation["franchise"];
             double[] clout = nation["clout"].Values<double>().ToArray();
@@ -71,7 +71,7 @@ namespace Ledger.Simulation
             if (kind == 3) head = Strongest(mask, clout);
             int headBonus = (fr == 0 ? 30 : 0) + (kind == 1 ? 20 : kind == 2 ? 10 : 0);
             double mult = 1 + (fr == 0 ? .5 : fr == 1 ? .2 : 0) + (kind == 1 ? .1 : kind == 2 ? .2 : 0);
-            double incoherence = 0;
+            incoherence = 0;
             if (members > 1)
             foreach (JToken group in nation["groups"])
             {
@@ -127,7 +127,7 @@ namespace Ledger.Simulation
                 rows.Add(new JObject {
                     ["rebels"] = rebels, ["appoint"] = appoint ? (int?)head : null, ["tax"] = tax,
                     ["relief"] = relief, ["bonus"] = bonus,
-                    ["score"] = Score(nation, weights, head, tax, relief, bonus)
+                    ["score"] = Score(nation, weights, head, tax, relief, bonus, out _)
                 });
             }
             return new JObject { ["rows"] = rows, ["weights"] = new JArray(weights) };
