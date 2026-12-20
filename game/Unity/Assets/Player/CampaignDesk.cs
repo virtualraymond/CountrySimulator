@@ -480,16 +480,45 @@ namespace Ledger.Player
             }
         }
 
-        async void Open(string name, string state = null)
+        // Keep the current report mounted while the next one is being read.
+        // The transparent guard intercepts input without dimming the campaign.
+        async void ReadReport(string source,Action<JObject> show)
         {
-            var panel = Panel();
-            Text(panel, "Loading " + name + "…");
+            if(busy || session==null)return;
+            var active=session;
+            int version=++navigationVersion;
+            Pause();
+            busy=true;
+            var guard=new VisualElement {focusable=true};
+            guard.style.position=Position.Absolute;
+            guard.style.left=guard.style.right=guard.style.top=guard.style.bottom=0;
+            page.Add(guard);
             try
             {
-                var version=++navigationVersion;
-                var active=session;
-                var view = await Task.Run(() => active.Inspect(PanelSource(name)));
-                if(this==null || session!=active || version!=navigationVersion)return;
+                guard.Focus();
+                var view=await Task.Run(()=>active.Inspect(source));
+                if(this==null || session!=active || version!=navigationVersion || guard.parent==null)return;
+                guard.RemoveFromHierarchy();
+                show(view);
+            }
+            catch(Exception error)
+            {
+                if(this!=null && active==session && version==navigationVersion)
+                {
+                    goingBack=false;
+                    Failed(Panel(),error);
+                }
+            }
+            finally
+            {
+                if(guard.parent!=null)guard.RemoveFromHierarchy();
+                busy=false;
+            }
+        }
+
+        void Open(string name,string state=null)
+        {
+            ReadReport(PanelSource(name),view=>{
                 if(name=="laws"&&state!=null)view["politicsTab"]=state;
                 if(name=="budget" && state!=null)view["budgetTab"]=state;
                 if(name=="workforce" && state=="pool")view["workforceTab"]=1;
@@ -501,8 +530,7 @@ namespace Ledger.Player
                 else if (state != null) view["selectedState"] = state;
                 LessonEvent("open",new {screen=name=="budget"?"money":name});
                 Render(name, view, state);
-            }
-            catch (Exception e) { Failed(panel, e); }
+            });
         }
 
         static string PanelSource(string name)=>name switch{

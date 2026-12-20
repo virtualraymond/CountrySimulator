@@ -783,6 +783,14 @@ namespace Ledger.Player
             void RailSavings(VisualElement target)
             {
                 Text(target,"Annual freight savings on busy roads at current prices and traffic. Construction and operating costs are excluded.",13);
+                foreach(string tech in data["railwayResearch"].Values<string>())
+                {
+                    var requirement=Row(target);
+                    CampaignScreen.Art(requirement,"ui-ic-lock",17,17);
+                    Text(requirement,"Build railways after researching",12);
+                    var research=ButtonFor(requirement,Name("techs",tech),()=>open("research",tech),open!=null);
+                    CampaignScreen.ContextLink(research,"research",tech);
+                }
                 var savings=(JArray)data["savings"];
                 if(savings.Count==0)Text(target,"No domestic road shows a saving from new track at current prices.");
                 foreach(var item in savings)
