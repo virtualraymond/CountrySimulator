@@ -563,8 +563,9 @@ namespace Ledger.Player
                     track.style.bottom=track.style.left=0;
                     track.style.height=2;
                     track.style.width=Length.Percent(100f*knownCount/Math.Max(1,total));
-                    track.style.backgroundColor=tab.Item1=="P"?(Color)new Color32(218,157,92,255):
+                    Color branchTint=tab.Item1=="P"?new Color32(218,157,92,255):
                         tab.Item1=="T"?new Color32(186,146,218,255):new Color32(118,197,230,255);
+                    track.style.backgroundColor=branchTint;
                 }
                 float pitchX=wide?1.55f:1.22f;
                 list.style.width=wide?Length.Percent(100):new Length(Mathf.Ceil(graphWidth*pitchX)+21);
