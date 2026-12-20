@@ -90,9 +90,12 @@ namespace Ledger.Simulation
             if (data == null) throw new ArgumentNullException(nameof(data));
             var queue = (JObject)(state["dailyQueue"] ??= new JObject());
             var date = (JObject)(queue[Key(due)] ??= new JObject());
-            var items = (JArray)(date[kind.ToString()] ??= new JArray());
+            var items = (JArray)(date[ActionNames[(int)kind]] ??= new JArray());
             items.Add(data.DeepClone());
         }
+
+        static readonly string[] ActionNames =
+            { nameof(DailyAction.Shipment), nameof(DailyAction.Movement), nameof(DailyAction.Event) };
 
         static string Key(SimulationDay day) => day.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
@@ -106,9 +109,10 @@ namespace Ledger.Simulation
                 var next = day.WeekEnd ? new SimulationDay(checked(day.Week + 1), 0)
                                       : new SimulationDay(day.Week, day.DayOfWeek + 1);
                 var queue = (JObject)state["dailyQueue"];
-                if (queue != null && queue[Key(day)] != null)
+                var dayKey = queue == null ? null : Key(day);
+                if (queue != null && queue[dayKey] != null)
                 {
-                    if (!(queue[Key(day)] is JObject due))
+                    if (!(queue[dayKey] is JObject due))
                         throw new InvalidDataException("Invalid actions for day " + day.Index);
                     foreach (var group in due.Properties())
                         if (!(group.Value is JArray) || (group.Name != nameof(DailyAction.Shipment) &&
@@ -116,9 +120,9 @@ namespace Ledger.Simulation
                             throw new InvalidDataException("Unknown daily action " + group.Name);
                     // Stable order within each phase even across a JSON round trip.
                     for (var kind = DailyAction.Shipment; kind <= DailyAction.Event; kind++)
-                        if (due[kind.ToString()] is JArray entries)
+                        if (due[ActionNames[(int)kind]] is JArray entries)
                             foreach (JObject data in entries) systems.Apply(day, kind, data);
-                    queue.Remove(Key(day));
+                    queue.Remove(dayKey);
                     if (!queue.HasValues) state.Remove("dailyQueue");
                 }
                 if (systems is IDailyWork work) work.WorkDay(day);

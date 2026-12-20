@@ -188,12 +188,12 @@ namespace Ledger.Simulation
                     promised.TryGetValue((s,prof),out double used);
                     peasants.TryGetValue(s,out double taken);
                     double pool=(double?)staff["pool"]??0;
-                    var quote=PrivateQuote(w,n,c,budget,room,used+(pool!=0?taken:0),eligible);
+                    var quote=PrivateQuote(w,n,c,budget,room,used+(pool!=0?taken:0),eligible,audit!=null);
                     if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=SiteLimit(w,host);
                     bool counts=c["leg"]==null && (string)c["type"]!="railway";
                     bool full=counts && !((double)lim["open"]<(double)lim["limit"]);
-                    string why=(string)quote["why"];
-                    double planned=(double)quote["planned"], k=(double)quote["k"];
+                    string why=quote.Why;
+                    double planned=quote.Planned, k=quote.K;
                     if(why!=null || full)
                     {
                         if(full && (why==null || why=="owners_cash")) why="site_limit";
@@ -203,7 +203,7 @@ namespace Ledger.Simulation
                         if(blocked==null && why!=null) { blocked=c; problem=why; }
                         continue;
                     }
-                    double size=(double)quote["size"],equity=(double)quote["equity"];
+                    double size=quote.Size,equity=quote.Equity;
                     budget-=equity/k;
                     if(prof>=0)
                     {
@@ -211,11 +211,11 @@ namespace Ledger.Simulation
                         promised[(s,prof)]=local;
                         if(total>local) peasants[s]=taken+(total-local);
                     }
-                    var lender=quote["lender"] as JObject;
-                    if(lender!=null) room[(int)lender["bank"]]-=(double)lender["amt"];
-                    var spec=new JObject { ["state"]=s, ["type"]=c["type"], ["owner"]=n, ["size"]=size, ["cost"]=quote["cost"],
-                        ["equity"]=equity, ["loan"]=quote["loan"], ["bank"]=(int?)lender?["bank"]??-1,
-                        ["rate"]=(double?)lender?["rate"]??0, ["priority"]=false };
+                    var lender=quote.Lender;
+                    if(lender.HasValue) room[lender.Value.Bank]-=lender.Value.Amount;
+                    var spec=new JObject { ["state"]=s, ["type"]=c["type"], ["owner"]=n, ["size"]=size, ["cost"]=quote.Cost,
+                        ["equity"]=equity, ["loan"]=quote.Debt, ["bank"]=lender?.Bank??-1,
+                        ["rate"]=lender?.Rate??0, ["priority"]=false };
                     foreach(string prop in new[]{"leg","end"}) if(c[prop]!=null) spec[prop]=c[prop];
                     int site=NativeConstruction.StartSite(w,reasons,scratch,spec);
                     var because=new JArray(Factor("expected_return",u["ret"]),Factor("hurdle",u["hurdle"]),

@@ -21,9 +21,9 @@ namespace Ledger.Simulation
             int i=t["techs"].IndexOf(id);
             return i>=0 && At(w,w.State["nations"]["tech"],n*t["techs"].Count+i)==1;
         }
-        static double Scale(NativeWorld w,JToken b)
+        static double Scale(NativeWorld w,JToken b) => Scale(w,b,(double?)b["levels"]??0);
+        static double Scale(NativeWorld w,JToken b,double levels)
         {
-            double levels=(double?)b["levels"]??0;
             string type=(string)b["type"];
             if(levels<=1 || Yes(b["plot"]) || type=="construction") return 1;
             string group=(string)NativeData.Tables(w.Data).Find("buildings",type)?["group"]??"";

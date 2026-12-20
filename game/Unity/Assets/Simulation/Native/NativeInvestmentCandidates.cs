@@ -79,7 +79,8 @@ namespace Ledger.Simulation
             double earnings=7500*profit/(52*.035*Math.Max(1,employees));
             double shortage=(relief?5:1)*(worsens?.01:1), divisor=1+.001*Crew(row);
             double score=Math.Max(0,1000+earnings+output+price+industry)*shortage/divisor;
-            return JObject.FromObject(new {score,earnings,output,price,industry,shortage,divisor});
+            return new JObject { ["score"]=score,["earnings"]=earnings,["output"]=output,["price"]=price,
+                ["industry"]=industry,["shortage"]=shortage,["divisor"]=divisor };
         }
 
         public static JArray Candidates(NativeWorld w,JArray reasons,JObject scratch,int n,int host,
@@ -214,11 +215,9 @@ namespace Ledger.Simulation
                         double scale=book?.Marginal(s,type)??1,sold=1;
                         if(book==null && current!=null)
                         {
-                            var copy=(JObject)current.DeepClone();
-                            double levels=(double?)copy["levels"]??0;
-                            double before=levels*Scale(w,copy);
-                            copy["levels"]=levels+1;
-                            scale=(levels+1)*Scale(w,copy)-before;
+                            double levels=(double?)current["levels"]??0;
+                            double before=levels*Scale(w,current,levels);
+                            scale=(levels+1)*Scale(w,current,levels+1)-before;
                         }
                         var extra=new Dictionary<int,double>();
                         bool remaining=fc!=null && x["markets"]["localWanted"] is JObject && x["markets"]["sellOrd"] is JObject;
@@ -279,9 +278,10 @@ namespace Ledger.Simulation
                         double rev=run*Revenue(fresh), bal=run*(fresh?best:local);
                         if(target!=null)
                         {
-                            target["perUnit"]=JObject.FromObject(new {exp,cost,ret=Return(exp),raw=exp/cost,rev,
-                                bal,signal,T=duration,coming=0,trend=ringed?trend[j]:0,hurdle=need});
-                            target["place"]["own"]=JObject.FromObject(new {exp=own,ret=Return(own),ring=cap[i]>0});
+                            target["perUnit"]=new JObject { ["exp"]=exp,["cost"]=cost,["ret"]=Return(exp),["raw"]=exp/cost,
+                                ["rev"]=rev,["bal"]=bal,["signal"]=signal,["T"]=duration,["coming"]=0,
+                                ["trend"]=ringed?trend[j]:0,["hurdle"]=need };
+                            target["place"]["own"]=new JObject { ["exp"]=own,["ret"]=Return(own),["ring"]=cap[i]>0 };
                             if(privateRank && book!=null) target["priority"]=Priority(w,book,s,row,r,exp,scale*run);
                             return null;
                         }
