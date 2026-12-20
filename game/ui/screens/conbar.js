@@ -23,7 +23,7 @@ function tileHtml(tables, p, waiting) {
   const f = waiting || p.work == null ? 0 : Math.max(0, Math.min(1, p.work));
   const tip = p.sent ? `${name}: just ordered, joins the construction queue when the next week runs`
     : waiting ? `${name}: waiting for the construction budget`
-    : `${name}: ${pct(f)} built${stall ? ', stalled' + (shorts.length ? ': waiting for ' + shorts.join(', ') : '') : p.weeksLeft != null ? `, ${num(p.weeksLeft)} wk left` : ''}`;
+    : `${name}: ${pct(f)} built${stall ? ', stalled' + (shorts.length ? ': waiting for ' + shorts.join(', ') : '') : p.weeksLeft != null ? `, about ${num(p.weeksLeft)} wk left` : ''}`;
   return `<span class="cb-t${stall ? ' st' : ''}${waiting ? ' wt' : ''}" data-key="${esc(p.type + '@' + p.state)}" title="${esc(tip)}">${icon(buildingIcon(p.type), { size: 30 })}`
     + `${stall ? `<span class="cb-w">${icon('warning', { size: 11 })}</span>` : ''}<i><b style="width:${(f * 100).toFixed(0)}%"></b></i></span>`;
 }

@@ -8,12 +8,41 @@ import { Book, clearBook, settleBook } from '../core/market/clearing.js';
 import { HOLDER } from '../core/money.js';
 import { postSiteServiceBuys, queueSiteService, progress, compactSites } from '../core/finance/investment.js';
 import { startOrder, ensureState, enqueue, startQueued } from '../core/fiscal/statebuild.js';
+import { createHistory } from '../worker/history.js';
 import { buildSnapshot } from '../worker/snapshot.js';
 import { worksQueue } from '../worker/works-queue.js';
 import { serviceOf, cpBillOf } from '../core/finance/construction.js';
 
 const SRC = [new URL('../data/tables/', import.meta.url), new URL('../data/aurelith/', import.meta.url)];
 const { tables, hash } = await loadTables(SRC);
+
+test('a single burst of points does not set the whole construction forecast', () => {
+  const sim = createSim({ tables, tablesHash: hash, seed: 'forecast' });
+  const { world } = sim, ctx = { world, tables, scratch: {}, reason() {} };
+  const n = tables.nations.rows.findIndex(r => r.playable !== false);
+  const state = world.states.nation.indexOf(n);
+  startOrder(ctx, n, { state, type: 'construction', size: 1 }, 1);
+  const site = world.sites.at(-1);
+  const hist = createHistory({ dims: world.dims });
+  const row = () => worksQueue(sim, n, hist).sites.find(s => s.cancel?.site === site.id);
+  site.crewWeeks = 100;
+  site.workDone = 32;
+  for (const points of [4, 4, 4, 4, 20, 0]) {
+    site.cpWk = points;
+    progress(ctx);
+    hist.push(buildSnapshot(sim), world.sites);
+    if (hist.projectWork(site).length === 4 && points === 4) assert.equal(row().weeksLeft, 13);
+    if (points === 20) {
+      assert.equal(site.workDone, 68);
+      assert.equal(Math.ceil(row().left / site.cpLast), 2);
+      assert.equal(row().paceWeeks, 4);
+      assert.equal(row().pace, 8);
+      assert.equal(row().weeksLeft, 4);
+    }
+  }
+  assert.equal(row().weeksLeft, null);
+  assert.deepEqual(hist.projectWork(site), [4, 4, 20, 0]);
+});
 
 test('sites record what they pay; the queue sums it per side', () => {
   const sim = createSim({ tables, tablesHash: hash, seed: 'wc' });

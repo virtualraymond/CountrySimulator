@@ -95,8 +95,19 @@ export function createHistory({ dims, nServices = 0, nProf = 0, nIG = 0, nRegion
     return a[f] ?? null;
   }
 
+  // UI history follows the project itself through queue moves and compaction.
+  // Like the price charts it starts afresh on load. Never write to the saved site.
+  const projectWork = new WeakMap();
   return {
-    push(snap) {
+    projectWork(site) { return projectWork.get(site); },
+    push(snap, sites = []) {
+      for (const site of sites) {
+        if (site.done || site.abandoned || !site.age) continue;
+        const recent = projectWork.get(site) ?? [];
+        if (recent.length === 4) recent.shift();
+        recent.push(site.cpLast ?? 0);
+        projectWork.set(site, recent);
+      }
       const slot = count % WEEKS;
       for (const [f, r] of Object.entries(rings)) {
         const v = valuesOf(snap, f);
