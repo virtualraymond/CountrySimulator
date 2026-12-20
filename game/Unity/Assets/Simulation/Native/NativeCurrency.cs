@@ -165,7 +165,7 @@ namespace Ledger.Simulation
             int count=Count(w), slot=Date(w).Week%13;
             using var stream=new MemoryStream();
             using var writer=new BinaryWriter(stream);
-            void Write(JToken field) { foreach(var x in w.Column(field)) writer.Write(Convert.ToDouble(x)); }
+            void Write(JToken field) { foreach(double number in NativeWorld.Numbers(w.Column(field))) writer.Write(number); }
             writer.Write(Scalar.Real(bu["silverStock"])); writer.Write(Scalar.Real(bu["silverPrice"]));
             foreach(var field in fields) Write(field);
             for(int i=0;i<count;i++) writer.Write(Get(w,bu["drainRing"],i*13+slot));

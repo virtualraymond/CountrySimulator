@@ -91,7 +91,7 @@ namespace Ledger.Simulation
             {
                 foreach (var column in columns)
                     if (column is JObject)
-                        foreach (var value in w.Column(column)) writer.Write(Convert.ToDouble(value));
+                        foreach(double number in NativeWorld.Numbers(w.Column(column))) writer.Write(number);
                     else foreach (var value in column) writer.Write(Scalar.Real(value));
             }
             Pack(state["states"]["nation"], p["unrest"]);

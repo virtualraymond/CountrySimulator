@@ -24,7 +24,7 @@ namespace Ledger.Simulation
                 var dep=NativeBlocs.Dependency(w);
                 void Column(JToken marker)
                 {
-                    foreach(var v in w.Column(marker)) writer.Write(Convert.ToDouble(v));
+                    foreach(double number in NativeWorld.Numbers(w.Column(marker))) writer.Write(number);
                 }
                 Column(state["states"]["nation"]);Column(state["households"]["pop"]);Column(state["flows"]["made"]);
                 for(int n=0;n<N;n++)

@@ -35,7 +35,7 @@ namespace Ledger.Simulation
                         Buffer.BlockCopy(values,0,bytes.GetBuffer(),offset,length);
                         bytes.Position=offset+length;
                     }
-                    else foreach(var x in world.Column(token)) writer.Write(Convert.ToDouble(x));
+                    else foreach(double number in NativeWorld.Numbers(world.Column(token))) writer.Write(number);
                 }
                 return bytes.ToArray();
             }

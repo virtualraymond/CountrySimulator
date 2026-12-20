@@ -99,7 +99,7 @@ namespace Ledger.Simulation
                     {
                         foreach (var x in list) if (x.Type is JTokenType.Integer or JTokenType.Float) input.Add(Scalar.Real(x));
                     }
-                    else if (fill is JObject) foreach (var x in w.Column(fill)) input.Add(Convert.ToDouble(x));
+                    else if (fill is JObject) foreach(double x in NativeWorld.Numbers(w.Column(fill))) input.Add(x);
                 input[index] = input.Count - index - 1;
             }
             var packet = new JObject { ["S"] = S, ["N"] = N };
@@ -142,7 +142,7 @@ namespace Ledger.Simulation
             input.RemoveRange(S, input.Count - S);
             input.AddRange(heads);
             bool wealth = H["wl"] != null;
-            if (wealth) foreach (var value in w.Column(H["wl"])) input.Add(Convert.ToDouble(value));
+            if (wealth) foreach(double value in NativeWorld.Numbers(w.Column(H["wl"]))) input.Add(value);
             input.AddRange(bureau["k"].Values<double>());
             input.AddRange(admin);
             var laws = state["nations"];
