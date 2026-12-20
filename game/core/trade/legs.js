@@ -492,6 +492,11 @@ export function legUnitsAt(world, tables, l, mode, fromState, bulk, cls, toState
  */
 export function legCost(world, tables, l, mode, fromState, bulk, cls, toState = -1) {
   const steam = mode >= MODE.COAST ? ports(world, tables).steam[fromState] === 1 : false;
+  return priceLeg(world, tables, l, mode, fromState, bulk, cls, toState, steam);
+}
+
+// A shortest-path search reads one immutable port snapshot for all of its sea edges.
+function priceLeg(world, tables, l, mode, fromState, bulk, cls, toState, steam) {
   const u = modeUnits(world, tables, l, mode, fromState, bulk, cls, steam, toState);
   if (u === Infinity) return Infinity;
   if (u === 0) return 0;
@@ -523,6 +528,16 @@ function railPrice(world, tables, l, fromState) {
  * pathOf(paths, nS, src, dst) turns the arrays into route lists.
  */
 export function cheapestPaths(world, tables, cls, maxLegs = 8) {
+  return searchPaths(world, tables, cls, maxLegs, false);
+}
+
+// Investment needs only the bounded costs. Freeze edge prices and exchange rates
+// now, then calculate each requested source once against that same graph.
+export function freightCostRows(world, tables, cls, maxLegs = 8) {
+  return searchPaths(world, tables, cls, maxLegs, true);
+}
+
+function searchPaths(world, tables, cls, maxLegs, rowsOnly) {
   const G = legGraph(tables), nS = world.dims.nStates, L = world.legs;
   const par = world.nations.par, nationOf = world.states.nation;
   const gold = (s) => (par ? par[nationOf[s]] : 1);
@@ -548,20 +563,21 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
   const nP = portList.length, seaOut = new Float64Array(nP * nP).fill(Infinity), coastIn = new Float64Array(nS).fill(Infinity);
   const portAt = new Int32Array(nS).fill(-1);
   portList.forEach((p, i) => { portAt[p] = i; });
-  for (const p of portList) coastIn[p] = legCost(world, tables, p, MODE.COAST, p, 1, cls) * gold(p);
+  for (const p of portList) coastIn[p] = priceLeg(world, tables, p, MODE.COAST, p, 1, cls, -1, P.steam[p] === 1) * gold(p);
   for (let i = 0; i < nP; i++) {
-    const p = portList[i], coastOut = legCost(world, tables, p, MODE.COAST, p, 1, cls);
+    const p = portList[i], coastOut = priceLeg(world, tables, p, MODE.COAST, p, 1, cls, -1, P.steam[p] === 1);
     for (let j = 0; j < nP; j++) {
-      if (j !== i) seaOut[i * nP + j] = (coastOut + legCost(world, tables, -1, MODE.SEA, p, 1, cls, portList[j])) * gold(p);
+      if (j !== i) seaOut[i * nP + j] = (coastOut + priceLeg(world, tables, -1, MODE.SEA, p, 1, cls, portList[j], P.steam[p] === 1)) * gold(p);
     }
   }
-  const cost = new Float64Array(nS * nS).fill(Infinity);
-  const prevLeg = new Int32Array(nS * nS).fill(-1), prevMode = new Int8Array(nS * nS).fill(-1);
-  const prevFrom = new Int32Array(nS * nS).fill(-1);
+  const cells = rowsOnly ? 0 : nS * nS;
+  const cost = new Float64Array(cells).fill(Infinity);
+  const prevLeg = new Int32Array(cells).fill(-1), prevMode = new Int8Array(cells).fill(-1);
+  const prevFrom = new Int32Array(cells).fill(-1);
   // Phase 10 (speed): floor[src * nS + dst] = the cheapest cost with NO hop limit (the same edges, relaxed to a fixed
   // point), in the destination's currency. Every path pathOf can trace costs at least this much, so traders.findRoutes
   // uses it as an exact lower bound to skip candidates before tracing and pricing them. cost / prev* are unchanged.
-  const floor = new Float64Array(nS * nS).fill(Infinity);
+  const floor = new Float64Array(cells).fill(Infinity);
   let cur = new Float64Array(nS), nxt = new Float64Array(nS);
   // Phase 10 (speed; the same arrays): a round relaxes only from states whose cost changed in the round before (the
   // active list, in state order). A state whose cost did not change was relaxed with that same cost a round earlier, so
@@ -576,7 +592,7 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
   const goldOf = new Float64Array(nS);
   for (let s = 0; s < nS; s++) goldOf[s] = gold(s);
   const act = new Int32Array(nS), queue = new Int32Array(nS), inQ = new Uint8Array(nS);
-  for (let src = 0; src < nS; src++) {
+  function solve(src) {
     const o = src * nS;
     cur.fill(Infinity); cur[src] = 0;
     act[0] = src;
@@ -589,14 +605,20 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
         if (cu === Infinity) continue;
         for (let j = adjStart[u], jEnd = adjStart[u + 1]; j < jEnd; j++) {
           const v = adjTo[j], c = cu + eCost[j];
-          if (c < nxt[v]) { nxt[v] = c; prevLeg[o + v] = adjLeg[j]; prevMode[o + v] = eMode[j]; prevFrom[o + v] = u; changed = true; }
+          if (c < nxt[v]) {
+            nxt[v] = c; changed = true;
+            if (!rowsOnly) { prevLeg[o + v] = adjLeg[j]; prevMode[o + v] = eMode[j]; prevFrom[o + v] = u; }
+          }
         }
         const iu = portAt[u];
         if (iu >= 0) {
           const row = iu * nP;
           for (let iv = 0; iv < nP; iv++) {
             const v = portList[iv], c = cu + seaOut[row + iv] + coastInP[iv];
-            if (c < nxt[v]) { nxt[v] = c; prevLeg[o + v] = -1; prevMode[o + v] = MODE.SEA; prevFrom[o + v] = u; changed = true; }
+            if (c < nxt[v]) {
+              nxt[v] = c; changed = true;
+              if (!rowsOnly) { prevLeg[o + v] = -1; prevMode[o + v] = MODE.SEA; prevFrom[o + v] = u; }
+            }
           }
         }
       }
@@ -605,7 +627,10 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
       const t = cur; cur = nxt; nxt = t;
       if (!changed) break;
     }
-    for (let d = 0; d < nS; d++) cost[o + d] = cur[d] === Infinity ? Infinity : cur[d] / goldOf[d];
+    const row = rowsOnly ? new Float64Array(nS) : cost;
+    const offset = rowsOnly ? 0 : o;
+    for (let d = 0; d < nS; d++) row[offset + d] = cur[d] === Infinity ? Infinity : cur[d] / goldOf[d];
+    if (rowsOnly) return row;
     // floor: keep relaxing in place (no prev updates) until nothing improves. With costs that only add (a <= b gives
     // a + e <= b + e in floating point too) that fixed point is unique: each state's cheapest walk summed from the
     // source, whatever order the relaxations run in. P10 speed-cold: a work list of the states whose cost moved (first
@@ -634,6 +659,11 @@ export function cheapestPaths(world, tables, cls, maxLegs = 8) {
     }
     for (let d = 0; d < nS; d++) floor[o + d] = cur[d] === Infinity ? Infinity : cur[d] / goldOf[d];
   }
+  if (rowsOnly) {
+    const rows = [];
+    return src => (rows[src] ??= solve(src));
+  }
+  for (let src = 0; src < nS; src++) solve(src);
   // The bound holds while traders' freight units (static terrain, traders.legUnits) are at least these edges' units
   // (legTerrain: a built pass). On a built pass whose static factor is under PASS_BUILT (none on Aurelith: the pass legs
   // are 4+) it would not: the floor is then 0, and the search prunes by prices only.

@@ -515,14 +515,14 @@ function makerStates(world, tables) {
  * own transit), so a share moving to a farther source asks for the longer pipe. A region destination keeps its own base
  * and no extra; its routes still take their source's spare in booking order. Guarantees and blocked routes take first.
  */
-function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf) {
+function importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf, inventory) {
   const nG = world.dims.nGoods, anchors = Float64Array.from(bases), extras = new Float64Array(routes.length);
   const cellOf = (r) => (isRegionEnd(r.dst) ? -1 : r.dst * nG + r.good);
   const srcOf = (r) => (isRegionEnd(r.src) ? -1 : r.src * nG + r.good);
   const need = new Map();
   for (const list of [plan, solo]) for (const k of list) { const c = cellOf(routes[k]); if (c >= 0) need.set(c, 0); }
   if (!need.size) return { anchors, extras };
-  const own = ownOutput(world, tables), spare = spareGoods(world, tables, own, shelf);
+  const own = inventory?.own ?? ownOutput(world, tables), spare = inventory?.spare ?? spareGoods(world, tables, own, shelf);
   const spareOf = (r) => { const s = srcOf(r); return s < 0 ? Infinity : spare[s]; };
   const take = (r, q) => { const s = srcOf(r); if (s >= 0) spare[s] = Math.max(0, spare[s] - q); };
   // a market's stock above its normal cover is supply for the horizon, as spareGoods counts it for exports: the same goods
@@ -916,8 +916,12 @@ export function runFreight(ctx) {
     if (hasOverseas(world)) overseas.weekly(ctx);
     spoilTransit(ctx);
     arrive(ctx);
-    findRoutes(ctx);
-    planFlows(ctx);
+    // Search only changes routes. Prices, tariffs and stocks stay fixed until
+    // allocation, which consumes the spare quantities in route order.
+    withRates(world, () => {
+      const inventory = searchRoutes(ctx);
+      stepFlows(ctx, inventory);
+    });
     if (ctx.date?.monthEnd) legs.monthEnd(ctx);
   } finally {
     legs.pinPorts(world, ctx.tables, false);
@@ -1169,7 +1173,8 @@ function searchRoutes(ctx) {
   // use (normal sales less what routes already take out); need = normal sales less own output (as importNeeds, solo
   // routes left out). An overseas region's spare is unlimited: its price rises with the volume instead.
   const ownOut = ownOutput(world, tables);
-  const spareAt = spareGoods(world, tables, ownOut), spareOf = (s, g) => spareAt[s * nG + g];
+  const shelf = shelvesOf(world, tables);
+  const spareAt = spareGoods(world, tables, ownOut, shelf), spareOf = (s, g) => spareAt[s * nG + g];
   /** coveredAt(top, N) -> the first index whose cumulated spare reaches N, or -1. */
   const coveredAt = (top, N) => {
     let cum = 0;
@@ -1333,6 +1338,7 @@ function searchRoutes(ctx) {
   };
   for (let a = 0; a < sliceAt.length; a++) visit(trade.routes[sliceAt[a]], sliceAt[a]);
   for (let i = nOld; i < trade.routes.length; i++) visit(trade.routes[i], i);
+  return { own: ownOut, shelf, spare: spareAt };
 }
 
 /**
@@ -1498,7 +1504,7 @@ function storeCosts(world, route, c) {
 export function planFlows(ctx) {
   withRates(ctx.world, () => stepFlows(ctx));
 }
-function stepFlows(ctx) {
+function stepFlows(ctx, inventory) {
   const { world, tables } = ctx;
   const nat = world.nations, trade = world.trade, nN = world.dims.nNations;
   nat.tariffWeek?.fill(0); nat.subsidyWeek?.fill(0); nat.dutyImp?.fill(0); nat.dutyExp?.fill(0); world.legs?.used?.fill(0);
@@ -1522,7 +1528,7 @@ function stepFlows(ctx) {
   const cOut = costsOut();   // routeCosts' answer for one route at a time (copied onto the route by storeCosts)
   // Stock market (18 Dec 2026): the shelves of every state market, and per (destination state, good) the goods already in
   // the pipe (every route into it, whatever nation runs it: goods on lots + goods bought and waiting for freight).
-  const nGd = world.dims.nGoods, shelf = shelvesOf(world, tables), pipe = new Map(), lotQty = new Map();
+  const nGd = world.dims.nGoods, shelf = inventory?.shelf ?? shelvesOf(world, tables), pipe = new Map(), lotQty = new Map();
   for (const l of world.trade.lots) if (!isRegionEnd(l.dst)) lotQty.set(l.route, (lotQty.get(l.route) ?? 0) + l.qty);
   for (const r of routes) {
     if (isRegionEnd(r.dst)) continue;
@@ -1565,7 +1571,7 @@ function stepFlows(ctx) {
     }
   }
   // every kept route that can ship plans against the shelves as the others' plans leave them (planJointly)
-  const { anchors, extras } = importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf);
+  const { anchors, extras } = importNeeds(world, tables, routes, plan, solo, bases, margins, pipe, graph, shelf, inventory);
   const targets = planJointly(world, tables, routes, plan, solo, margins, anchors, extras, shelf);
 
   for (let k = 0; k < routes.length; k++) {
@@ -1764,11 +1770,35 @@ function plannedInflow(ctx) {
   return (sc.plannedInflow = a);
 }
 
+// Between arrival and dispatch each state/good clears once. No other market
+// changes its trader shelves. Scan in storage order, keeping zero-stock cells
+// that still update their inflow or initialise their sales history.
+export function indexSellers(ctx) {
+  const { held, inAvg, landed } = ctx.world.trade;
+  const { nStates, nGoods, nNations } = ctx.world.dims;
+  const cells = nStates * nGoods, sellers = new Array(cells);
+  const plan = plannedInflow(ctx);
+  for (let n = 0; n < nNations; n++) {
+    const offset = n * cells;
+    for (let i = 0; i < cells; i++) {
+      const k = offset + i;
+      if (held[k] > 0 || (inAvg && (inAvg[k] !== 0 || landed[k] > 0 || plan[k] > 0)))
+        (sellers[i] ??= []).push(n);
+    }
+  }
+  return sellers;
+}
+
 export function postSells(ctx, book, s, g) {
   const { world } = ctx;
   const tr = world.trade, held = tr.held, inAvg = tr.inAvg, landed = tr.landed;
+  const index = ctx.scratch.traderSellers;
+  const active = index?.[at(world, s, g)];
+  if (index && !active) return;
   const plan = plannedInflow(ctx);
-  for (let n = 0; n < world.dims.nNations; n++) {
+  const count = active ? active.length : world.dims.nNations;
+  for (let i = 0; i < count; i++) {
+    const n = active ? active[i] : i;
     const k = heldIndex(world, n, s, g);
     const q = held[k];
     let F = -1;

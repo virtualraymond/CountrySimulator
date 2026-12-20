@@ -1,5 +1,5 @@
 // profile-tick.mjs: where the weekly tick spends its time, and whether a speed change left the game identical.
-// Runs Aurelith from the start (seed 1). Skill: ledger-profile.
+// Runs Aurelith from the start (seed 1). Add --map earth for Real Earth. Skill: ledger-profile.
 //
 //   node tools/profile-tick.mjs trend [weeks=104] [every=13]   ms per stage, averaged per block, normal weeks and month ends apart,
 //                                                              with the counts that make a cost grow (routes, sites, buildings)
@@ -24,9 +24,11 @@ const nums = argv.slice(1).filter((a, i, all) => /^\d+$/.test(a) && !(i > 0 && a
 const list = (name) => (flag(name) ?? '').split(',').filter(Boolean);
 
 async function makeSim() {
+  const map = flag('--map') ?? 'aurelith';
+  if (!/^[a-z0-9_-]+$/i.test(map)) throw new Error('Invalid map folder');
   const { loadTables } = await import(new URL('data/load.js', GAME));
   const { createSim, runWeek, STAGES } = await import(new URL('core/tick.js', GAME));
-  const { tables, hash } = await loadTables([new URL('data/tables/', GAME), new URL('data/aurelith/', GAME)]);
+  const { tables, hash } = await loadTables([new URL('data/tables/', GAME), new URL(`data/${map}/`, GAME)]);
   return { sim: createSim({ tables, tablesHash: hash, seed: '1', startYear: 1836 }), runWeek, STAGES };
 }
 
@@ -102,7 +104,7 @@ else if (mode === 'hash') await hash(nums[0] ?? 30);
 else if (mode === 'run') { const { sim, runWeek } = await makeSim(); for (let i = 0; i < (nums[0] ?? 52); i++) runWeek(sim); }
 else if (mode === 'cpu') {
   const dir = flag('--dir') ?? fs.mkdtempSync(path.join(os.tmpdir(), 'lon-prof-'));
-  const r = spawnSync(process.execPath, ['--cpu-prof', `--cpu-prof-dir=${dir}`, HERE, 'run', String(nums[0] ?? 52)], { stdio: 'inherit' });
+  const r = spawnSync(process.execPath, ['--cpu-prof', `--cpu-prof-dir=${dir}`, HERE, 'run', String(nums[0] ?? 52), '--map', flag('--map') ?? 'aurelith'], { stdio: 'inherit' });
   if (r.status !== 0) process.exit(r.status ?? 1);
   const f = fs.readdirSync(dir).filter((x) => x.endsWith('.cpuprofile')).sort().pop();
   console.log('profile', path.join(dir, f));

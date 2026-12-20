@@ -18,9 +18,11 @@ export function runClearing(ctx) {
   const book = (ctx.scratch.book ??= new Book());
   setBudgets(ctx);                                   // 1. households' weekly budgets (after wages)
   const order = clearingOrder(tables);               // 2. goods, inputs before outputs; states in dense order
+  ctx.scratch.traderSellers = traders.indexSellers(ctx);
   for (let o = 0; o < order.length; o++) {
     for (let s = 0; s < world.dims.nStates; s++) clearGood(ctx, book, s, order[o]);
   }
+  ctx.scratch.traderSellers = null;
   spoil(ctx);                                        // 3. spoilage of held stock and stores
   traders.spoilHeld(ctx);                            // 3b. traders' held and waiting goods spoil alike (Phase 2)
   clearServices(ctx, book);                          // 4. services (carting demand from this week's sales known)

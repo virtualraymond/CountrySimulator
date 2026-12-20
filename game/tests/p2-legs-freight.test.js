@@ -79,6 +79,18 @@ test('freight cost: worked example 3 (road 3.00, rail 0.4275, 86% fall) and a fu
   assert.equal(legs.cheapestPaths(world, tables, legs.CLS.BULK).cost[0 * 5 + 3], Infinity);
 });
 
+test('investment cost rows keep the original edge prices and match bounded paths in any source order', () => {
+  const { tables, world } = chain();
+  for (const hops of [1, 8]) {
+    const all = legs.cheapestPaths(world, tables, legs.CLS.BULK, hops);
+    const row = legs.freightCostRows(world, tables, legs.CLS.BULK, hops);
+    world.nations.par[0] *= 2;
+    world.services.price.fill(10);
+    for (const s of [4, 0, 3, 1, 2, 4]) assert.deepEqual(row(s), all.cost.slice(s * 5, s * 5 + 5));
+    assert.notEqual(legs.freightCostRows(world, tables, legs.CLS.BULK, hops)(3)[4], row(3)[4]);
+  }
+});
+
 test('sea hop: coast + 1 sail week + coast = 0.036 units; cost converted to the destination currency', () => {
   const { tables, world } = chain();
   const P = legs.cheapestPaths(world, tables, legs.CLS.BULK);

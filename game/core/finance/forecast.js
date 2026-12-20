@@ -40,10 +40,10 @@ function levelFlows(world, tables, s, r, size) {
 /** queuedOf(ctx, n) -> [{ state, type, size }] of the nation's levels not yet built: live private and state sites, the waiting state queue,
  *  and ctx.pending (orders given since the last week ran, not yet in the queue: as in Victoria 3 a queued level counts at once)
  *  (rail legs and method switches excluded). */
-export function queuedOf(ctx, n) {
+export function queuedOf(ctx, n, sites = ctx.world.sites ?? []) {
   const { world, tables } = ctx, nat = world.states.nation, out = [];
   const ok = (type) => { const row = tables.buildings?.rows?.[tables.buildings.index.get(type)]; return row && typeof row.output !== 'string' && type !== RAIL_TYPE; };
-  for (const site of world.sites ?? []) {
+  for (const site of sites) {
     if (site.done || site.abandoned || site.retool || site.leg >= 0 || nat[site.state] !== n || !(site.size > 0) || !ok(site.type)) continue;
     out.push({ state: site.state, type: site.type, size: site.size });
   }
@@ -62,7 +62,7 @@ export function queuedOf(ctx, n) {
  * book.add(state, type, size) counts one more level; book.priceFn(r, s, base, extra) -> the price function of a candidate level
  * (extra: Map item key -> buy orders the level draws, as households' new orders for a good the nation does not make yet).
  */
-export function makeBook(ctx, n) {
+export function makeBook(ctx, n, local = null) {
   const { world, tables } = ctx, { nStates: nS, nGoods: nG } = world.dims, nK = listServices(tables).length, nI = nG + nK;
   const buy = new Float64Array(nI), sell = new Float64Array(nI), qb = new Float64Array(nI), qs = new Float64Array(nI), imp = new Float64Array(nI);
   const m = world.markets, f = world.flows, sv = world.services;
@@ -89,7 +89,7 @@ export function makeBook(ctx, n) {
     if (!byType.has(type)) byType.set(type, { state, type, levels: 0 });
     return byType.get(type);
   };
-  for (const bd of world.buildings) {
+  for (const bd of local?.buildings ?? world.buildings) {
     if (!bd.closed && bd.into == null && !bd.plot && world.states.nation[bd.state] === n)
       building(bd.state, bd.type).levels += bd.levels ?? bd.capacity ?? 0;
     if (!bd.plot || !(bd.acct?.eaten > 0) || world.states.nation[bd.state] !== n) continue;
@@ -107,7 +107,7 @@ export function makeBook(ctx, n) {
   const book = { n, buy, sell, qb, qs, imp, queued: [], nG, use, industry, localQueue };
   book.levels = (state, type) => building(state, type).levels;
   book.marginal = (state, type) => eosMarginal(world, tables, building(state, type));
-  let memo = recipeMemo(world, tables);   // speed: for the queued levels below only (later adds read the world as it is then)
+  let memo = local?.recipes ?? recipeMemo(world, tables);   // speed: for the queued levels below only (later adds read the world as it is then)
   book.add = (state, type, size) => {
     const r = memo ? memo.level(type, state) : levelRecipe(world, tables, type, state);   // the method the queued levels will run
     if (!r || !(size > 0)) return;
@@ -120,7 +120,7 @@ export function makeBook(ctx, n) {
     }
     book.queued.push({ state, type, size });
   };
-  for (const q of queuedOf(ctx, n)) book.add(q.state, q.type, q.size);
+  for (const q of queuedOf(ctx, n, local?.sites)) book.add(q.state, q.type, q.size);
   memo = null;
   /** factor(k, ownBuy, ownSell) -> V3price(book + queued + own) / V3price(book): the forecast scale of item k; new home output
    *  first replaces the net imports (imp), only the rest adds to the supply. */

@@ -486,6 +486,25 @@ export function tradeShare(world, a, b) {
   return tot > 0 ? ab / tot : 0;
 }
 
+// The trade book is fixed during the relations loop. Preserve tradeShare's partner
+// and goods order, including trade with nations outside the current pair.
+function monthlyShares(world) {
+  const { nNations: N, nGoods: G } = world.dims;
+  const shares = new Float64Array(N * N);
+  for (let a = 0; a < N; a++) {
+    let total = 0;
+    for (let b = 0; b < N; b++) {
+      if (a === b) continue;
+      let t = 0;
+      for (let g = 0; g < G; g++) t += bookYear(world, a, b, g) + bookYear(world, b, a, g);
+      shares[a * N + b] = t;
+      total += t;
+    }
+    for (let b = 0; b < N; b++) shares[a * N + b] = total > 0 ? shares[a * N + b] / total : 0;
+  }
+  return shares;
+}
+
 function holds(world, holder, issuer) {
   for (const b of world.credit?.bonds ?? []) if (b.issuer === issuer && b.holderType === 'bank' && b.holder === holder && b.face > 0) return true;
   return false;
@@ -582,9 +601,10 @@ export function runEmbassies(ctx, w) {
 }
 
 /** relTargetOf(world, tables, a, b) -> Σ of the s.10.1 terms, clamped. */
-export function relTargetOf(world, tables, a, b) {
+export function relTargetOf(world, tables, a, b, shares = null) {
   const D = world.diplo, nN = world.dims.nNations, i = a * nN + b, week = world.week;
-  let t = Math.min(DIPLO.TRADE_CAP, DIPLO.TRADE_MULT * (tradeShare(world, a, b) + tradeShare(world, b, a)) / 2);
+  const trade = shares ? shares[i] + shares[b * nN + a] : tradeShare(world, a, b) + tradeShare(world, b, a);
+  let t = Math.min(DIPLO.TRADE_CAP, DIPLO.TRADE_MULT * trade / 2);
   t += DIPLO.AGREE[D.agree[i]] ?? 0;
   const al = Math.max(D.ally[i], D.ally[b * nN + a]);
   t += al === 2 ? DIPLO.ALLIANCE : al === 1 ? DIPLO.GUARANTEE : 0;
@@ -625,9 +645,10 @@ export function monthEnd(ctx, w) {
   // Improve relations: embassies pay and earn goodwill before the targets are read
   runEmbassies(ctx, w);
   // relations
+  const shares = monthlyShares(world);
   const f = 1 - pow(DIPLO.STEP, w);
   for (let a = 0; a < nN; a++) for (let b = a + 1; b < nN; b++) {
-    const T = relTargetOf(world, tables, a, b);
+    const T = relTargetOf(world, tables, a, b, shares);
     D.relTarget[a * nN + b] = D.relTarget[b * nN + a] = T;
     const r = clamp(D.rel[a * nN + b] + (T - D.rel[a * nN + b]) * f, -100, 100);
     D.rel[a * nN + b] = D.rel[b * nN + a] = r;

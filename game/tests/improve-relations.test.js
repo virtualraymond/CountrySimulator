@@ -28,6 +28,19 @@ function open(sim, extra = {}) {
 }
 const cashSum = (world) => world.households.cash.reduce((a, b) => a + b, 0);
 
+test('monthly targets match pairwise trade shares after book changes and zero trade', () => {
+  const sim = fresh(), w = sim.world, { nNations: N, nGoods: G } = w.dims;
+  const year = w.trade.book.year;
+  for (const amount of [0.0123, 0]) {
+    year.fill(0);
+    year[(A * N + B) * G] = amount;
+    year[(B * N + A) * G + 1] = amount * 3;
+    monthEnd(ctxOf(sim), 4);
+    for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++)
+      assert.equal(w.diplo.relTarget[a * N + b], relTargetOf(w, sim.tables, a, b));
+  }
+});
+
 test('a paid week costs 0.0015 x weekly output, goes to the capital Professionals, is booked on EMBASSIES, and earns +0.21 relations and goodwill', () => {
   const sim = fresh(), { world, ctx, i, j } = open(sim);
   assert.equal(ctx.alerts.length, 0); assert.equal(world.diplo.embassy[i], 1);

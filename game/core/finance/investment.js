@@ -11,7 +11,7 @@ import { HOLDER, pay } from '../money.js';
 import { recipeOf, recipeById, salesShare, RAMP_START, rampMonths, MIN_THROUGHPUT } from '../production.js';
 import { mixLock } from '../research/gates.js';
 import { partsOf, idOf, legalMixes, stepGroupsOf, stepsOf, stepRow, needsRiver, hasRiver, priceSwitch } from '../pm.js';
-import { cheapestPaths, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
+import { freightCostRows, goodFreight, CLS as BULK_CLS } from '../trade/legs.js';
 import { goodShortage } from '../market/shortage.js';
 import { buildAudit } from './buildAudit.js';
 import { baseOf, listServices, openCap, mothCap } from '../state.js';
@@ -248,10 +248,14 @@ export function queuedLevels(ctx, s, type) {
 
 /** limitUse(ctx) -> Map('s|limitKey' -> capacity of open buildings (not plots, not closed) + live sites' size). */
 export function limitUse(ctx) {
-  const { world } = ctx, used = new Map();
+  return countLimits(ctx.world.buildings, ctx.world.sites ?? []);
+}
+
+function countLimits(buildings, sites) {
+  const used = new Map();
   const add = (s, type, x) => { const k = `${s}|${limitKey(type)}`; used.set(k, (used.get(k) ?? 0) + x); };
-  for (const b of world.buildings) if (!b.plot && !b.closed && b.capacity > 0) add(b.state, b.type, b.capacity);
-  for (const site of world.sites ?? []) if (isLive(site) && !site.retool) add(site.state, site.type, site.size);   // a retool adds no level
+  for (const b of buildings) if (!b.plot && !b.closed && b.capacity > 0) add(b.state, b.type, b.capacity);
+  for (const site of sites) if (isLive(site) && !site.retool) add(site.state, site.type, site.size);   // a retool adds no level
   return used;
 }
 
@@ -356,11 +360,11 @@ function itemPrice(world, tables, s, item) {
 }
 
 const pathsCache = new WeakMap();
-/** freight paths per bulk class, once per week (cheapestPaths is a whole-map search). */
+/** freight paths per bulk class, once per week (edge prices fixed on first use). */
 function pathsFor(world, tables, cls) {
   let c = pathsCache.get(world);
   if (!c || c.week !== world.week) { c = { week: world.week, paths: [] }; pathsCache.set(world, c); }
-  return (c.paths[cls] ??= cheapestPaths(world, tables, cls, 8));
+  return (c.paths[cls] ??= freightCostRows(world, tables, cls, 8));
 }
 
 /**
@@ -374,12 +378,12 @@ function bestItemPrice(world, tables, s, item) {
   if (item.kind !== 'good' || !world.legs || !tables.goods) return local;
   const gf = goodFreight(tables), g = item.idx;
   if (gf.cls[g] > BULK_CLS.FINE) return local;
-  const { nStates: nS, nGoods: nG } = world.dims, P = pathsFor(world, tables, gf.cls[g]);
+  const { nStates: nS, nGoods: nG } = world.dims, costs = pathsFor(world, tables, gf.cls[g])(s);
   const par = world.nations.par, nat = world.states.nation, ps = par ? par[nat[s]] : 1;
   let best = local;
   for (let m = 0; m < nS; m++) {
     if (m === s) continue;
-    const c = P.cost[s * nS + m];
+    const c = costs[m];
     if (!(c < Infinity) || !((world.markets.localWanted ?? world.markets.buyLocal ?? world.markets.demand)[m * nG + g] > 0)) continue;   // a market where nobody orders the good sells nothing, whatever its old price
     const net = (world.markets.pe[m * nG + g] - gf.bulk[g] * c) * (par ? par[nat[m]] / ps : 1);
     if (net > best) best = net;
@@ -452,8 +456,8 @@ export const siteRecipe = (world, tables, site) => levelRecipe(world, tables, si
  * does not change (speed, 19 Dec 2026): the live buildings are found in one pass and each answer is worked out once per live
  * building, or per type x state when a new building would open. Same answers as levelRecipe / siteRecipe.
  */
-export function recipeMemo(world, tables) {
-  const live = firms.liveIndex(world), memo = new Map(), open = openMixes(world, tables);
+export function recipeMemo(world, tables, live = firms.liveIndex(world)) {
+  const memo = new Map(), open = openMixes(world, tables);
   const level = (type, s, pref = null) => {
     const b = live(type, s, pref), k = b >= 0 ? b : type + '|' + s;
     if (!memo.has(k)) memo.set(k, levelRecipe(world, tables, type, s, b, open));
@@ -830,15 +834,15 @@ function foreignOk(ctx, m, n) {
  * hiring wants: vacancies = Σ_lines max(0, perCap x capacity x planned run (at most the open share; the open share
  * before its first plan) - employed), so a finished vintage or a reopened level is not staffed twice).
  */
-function sitesNow(ctx, nT, n) {
+function sitesNow(ctx, nT, n, local) {
   const { world, tables } = ctx, nS = world.dims.nStates;
   const LP = labourParams(tables), nP = LP.nP;
   const liveST = new Float64Array(nS * nT), staffSP = new Float64Array(nS * Math.max(1, nP));
   // speed (19 Dec 2026): candidates reads these only for nation n's states, so other nations' sites and buildings are
   // skipped; a site's recipe (siteRecipe) is found once per live building, or per type x state when it opens a new one
-  const recipeAt = recipeMemo(world, tables).site;
-  for (const site of world.sites ?? []) {
-    if (!isLive(site) || site.retool || world.states.nation[site.state] !== n) continue;
+  const recipeAt = local.recipes.site;
+  for (const site of local.sites) {
+    if (!isLive(site) || site.retool) continue;
     const t = tables.buildings.index.get(site.type);
     if (t !== undefined) liveST[site.state * nT + t] += 1;
     if (!(nP > 0)) continue;
@@ -852,9 +856,9 @@ function sitesNow(ctx, nT, n) {
     // market's requests), not every empty job: an idle building that is not hiring holds nobody back. With no labour
     // week run yet (no requests on record) the old count stands: every empty job at the planned run.
     const asked = ctx.scratch?.emp?.req, gotW = ctx.scratch?.emp?.got;
-    for (let b = 0; b < world.buildings.length; b++) {
+    for (const b of local.indices) {
       const bd = world.buildings[b];
-      if (bd.plot || bd.closed || bd.mothballed || !(bd.capacity > 0) || world.states.nation[bd.state] !== n) continue;
+      if (bd.plot || bd.closed || bd.mothballed || !(bd.capacity > 0)) continue;
       const K = bd.capacity, share = openCap(bd) / K;
       if (!(share > 0)) continue;
       const run = Math.min(share, bd.runPlan ?? share);
@@ -927,13 +931,13 @@ function staffRoom(ctx, s, r, staffSP, peasants) {
  * staff ÷ full staff over the open levels of type t in state s (every line); hired = any of those buildings
  * hired this or last week (labour/market.js match, hiredWk). null with no open staffed levels or no labour model.
  */
-function employNow(ctx, nT, n) {
+function employNow(ctx, nT, buildings) {
   const { world, tables } = ctx;
   if (!world.labour || !world.households?.employed) return () => null;
   const LP = labourParams(tables), nS = world.dims.nStates;
   const E = new Float64Array(nS * nT), F = new Float64Array(nS * nT), H = new Uint8Array(nS * nT);
-  for (const bd of world.buildings) {
-    if (bd.plot || bd.closed || bd.mothballed || !(bd.capacity > 0) || world.states.nation[bd.state] !== n) continue;
+  for (const bd of buildings) {
+    if (bd.plot || bd.closed || bd.mothballed || !(bd.capacity > 0)) continue;
     const t = tables.buildings?.index?.get(bd.type);
     if (t === undefined) continue;
     const K = openCap(bd), lines = linesOf(tables, LP, bd), i = bd.state * nT + t;
@@ -1090,7 +1094,10 @@ export function foreignNeed(world, tables, n) {
     if (cls > BULK_CLS.FINE) continue;
     if (!reach[cls]) {
       const P = pathsFor(world, tables, cls), ok = new Uint8Array(nS);
-      for (let s = 0; s < nS; s++) if (nat[s] === n) for (let d = 0; d < nS; d++) if (nat[d] !== n && P.cost[s * nS + d] < Infinity) ok[d] = 1;
+      for (let s = 0; s < nS; s++) if (nat[s] === n) {
+        const costs = P(s);
+        for (let d = 0; d < nS; d++) if (nat[d] !== n && costs[d] < Infinity) ok[d] = 1;
+      }
       reach[cls] = ok;
     }
     const ok = reach[cls];
@@ -1105,13 +1112,13 @@ export const sellThroughNew = (ctx, D, s, r, o, book = null) => newOrders(ctx, D
 // Existing sellers can refill a sales-limited line before another level gains buyers.
 // Never turn a missing worker, a closed level or an input shortage into spare supply.
 // The labour plan already uses normal sales and excess inventory to set its target.
-function expansionDemand(ctx, n, book, staffSP, peasants) {
+function expansionDemand(ctx, n, book, staffSP, peasants, buildings) {
   const { world, tables } = ctx, { nGoods: nG, nStates: nS } = world.dims;
   const m = world.markets, nat = world.states.nation;
   if (!book || !m.localWanted || !m.sellOrd) return null; // older saves before settlement
   const spare = new Float64Array(nG);
-  for (const b of world.buildings) {
-    if (b.plot || b.closed || b.into != null || nat[b.state] !== n || !(openCap(b) > 0)) continue;
+  for (const b of buildings) {
+    if (b.plot || b.closed || b.into != null || !(openCap(b) > 0)) continue;
     const r = recipeOf(tables, b), o = mainOut(r);
     if (o?.item.kind !== 'good') continue;
     const planned = salesShare(world, tables, b);
@@ -1136,11 +1143,11 @@ function expansionDemand(ctx, n, book, staffSP, peasants) {
     if (!reachable.has(i)) {
       let abroad = 0;
       if (foreign[g] > 0) {
-        const paths = pathsFor(world, tables, gf.cls[g]), par = world.nations.par;
+        const costs = pathsFor(world, tables, gf.cls[g])(s), par = world.nations.par;
         for (let d = 0; d < nS; d++) {
           const j = d * nG + g;
           if (nat[d] === n || !(m.localWait?.[j] > 0)) continue;
-          const cost = paths.cost[s * nS + d];
+          const cost = costs[d];
           if (!Number.isFinite(cost)) continue;
           const net = (m.pe[j] - gf.bulk[g] * cost) * (par ? par[nat[d]] / par[n] : 1);
           if (net >= m.pe[i]) abroad += m.localWait[j];
@@ -1163,7 +1170,7 @@ function expansionDemand(ctx, n, book, staffSP, peasants) {
  * states, demand, sites, staff and forecast book are h's (V3 concept_foreign_investment: the workforce and market are the host's), the
  * rate, confidence and techs n's; cost is in h's money; each such candidate carries host = h.
  */
-export function candidates(ctx, n, h = n, audit = null, privateRank = false) {
+export function candidates(ctx, n, h = n, audit = null, privateRank = false, only = null) {
   const possible = type => makerGoods(ctx.tables, type);
   const { world, tables } = ctx;
   const inv = world.invest;
@@ -1178,8 +1185,15 @@ export function candidates(ctx, n, h = n, audit = null, privateRank = false) {
   // (a state with mothballed levels of a type has the type: no new line); mothST = mothballed capacity
   const capST = new Float64Array(nS * nT), allST = new Float64Array(nS * nT), mothST = new Float64Array(nS * nT);
   const liveIdx = new Int32Array(nS * nT).fill(-1);   // the live building new levels of (s, t) join (firms.liveRecord), -1: none
+  // One host-local view per valuation. A new site, method or owner can change the
+  // next call, so never retain it across calls or reuse a previous forecast book.
+  const local = { indices: [], buildings: [], sites: [] };
+  for (const site of world.sites ?? []) if (world.states.nation[site.state] === h) local.sites.push(site);
   for (let i = 0; i < world.buildings.length; i++) {
     const b = world.buildings[i];
+    if (world.states.nation[b.state] !== h) continue;
+    local.indices.push(i);
+    local.buildings.push(b);
     if (b.closed) continue;
     const t = tables.buildings?.index?.get(b.type);
     if (t === undefined) continue;
@@ -1203,23 +1217,30 @@ export function candidates(ctx, n, h = n, audit = null, privateRank = false) {
     }
   }
   for (let t = 0; t < nT; t++) if (natCap[t] > 0) for (let i = 0; i < R; i++) natRing[t * R + i] /= natCap[t];
-  const { liveST, staffSP, peasants } = sitesNow(ctx, nT, h);
-  const employ = employNow(ctx, nT, h);
-  const used = limitUse(ctx);
+  local.recipes = recipeMemo(world, tables, (type, s, pref) => {
+    const b = pref == null ? null : world.buildings[pref];
+    if (b && !b.closed && !b.plot && b.into == null && b.type === type && b.state === s) return pref;
+    const t = tables.buildings?.index?.get(type);
+    return t === undefined ? firms.liveRecord(world, type, s) : liveIdx[s * nT + t];
+  });
+  const { liveST, staffSP, peasants } = sitesNow(ctx, nT, h, local);
+  const employ = employNow(ctx, nT, local.buildings);
+  const used = countLimits(local.buildings, local.sites);
   const out = [];
   // Forecast prices (Raymond, 18 Dec 2026; forecast.js): the nation's queued and building levels count against today's prices; test-model rows keep today's
-  const fc = world.markets?.pe && world.flows?.made && tables.goods ? makeBook(ctx, h) : null;
+  const fc = world.markets?.pe && world.flows?.made && tables.goods ? makeBook(ctx, h, local) : null;
   Object.defineProperty(out, 'fc', { value: fc });
-  const remaining = expansionDemand(ctx, h, fc, staffSP, peasants);
+  const remaining = expansionDemand(ctx, h, fc, staffSP, peasants, local.buildings);
   let nDem = null;
   const openM = openMixes(world, tables);
   const nd = () => (nDem ??= nationDemand(ctx, h));
   for (let s = 0; s < nS; s++) {
-    if (world.states.nation[s] !== h) continue;
+    if (world.states.nation[s] !== h || (only && s !== only.state)) continue;
     const wage = cpCost(world, tables, s);
     const pop = world.households?.pop?.[s] ?? tables.states.rows[s].pop ?? 0;
     for (let t = 0; t < nT; t++) {
       const row = rows[t];
+      if (only && row.id !== only.type) continue;
       const denied = buildHold(world, tables, n, s, row);
       if (denied) { audit?.inspect(s, row.id, null, null, denied, possible); continue; }
       const r = levelRecipe(world, tables, row.id, s, liveIdx[s * nT + t], openM), o = mainOut(r);   // the method the level will run
@@ -1527,7 +1548,7 @@ export function queuedCheck(ctx, n, q) {
   const { world, tables } = ctx;
   if (q.leg >= 0 || q.type === rail.RAIL_TYPE || q.type === CONSTRUCTION) return { size: q.size };   // rail has its own placement; the construction sector is the state's own (worksConstruction)
   if (q.freight) return { size: q.size };   // a freight carrier ordered where freight turns goods away (ai/gaps.js worksFreight, 17 Dec 2026): the state's, like the sector
-  const c = candidates(ctx, n).find((x) => x.state === q.state && x.type === q.type && x.leg === undefined);
+  const c = candidates(ctx, n, n, null, false, q).find((x) => x.state === q.state && x.type === q.type && x.leg === undefined);
   if (!c) return { drop: 'not_buildable' };
   const why = placeHold(c);
   if (why) return { drop: why };
@@ -1598,6 +1619,12 @@ export function plan(ctx) {
   const { nStates: nS, nNations: nN, nGoods: nG } = world.dims;
   if (inv.unfunded?.length !== nN) { inv.unfunded = new Float64Array(nN); inv.unfundedCost = new Float64Array(nN); }
   inv.unfunded.fill(0); inv.unfundedCost.fill(0);
+  // Planning starts sites and changes methods, but building ownership stays fixed.
+  const byOwner = Array.from({ length: nN }, () => []);
+  for (let i = 0; i < world.buildings.length; i++) {
+    const b = world.buildings[i];
+    byOwner[b.ownerNation ?? world.states.nation[b.state]]?.push(i);
+  }
   const roomLeft = new Float64Array(nN);
   for (let m = 0; m < nN; m++) roomLeft[m] = Math.max(0, world.banks?.room?.[m] ?? 0);
   for (let n = 0; n < nN; n++) {
@@ -1637,7 +1664,7 @@ export function plan(ctx) {
     const promised = new Map();                               // su promised this month per 'state|profession'
     // Free method changes go first. Draw once per type and state per round,
     // so repricing a neighbour never rerolls an unrelated choice.
-    const sw = switchCandidates(ctx, n, hurdle(cheapestRate(ctx, n)));
+    const sw = switchCandidates(ctx, n, hurdle(cheapestRate(ctx, n)), byOwner[n]);
     // V3 exposes 10 x 2 for type and 0.5 x 1.5 for state, but no draw
     // distribution. Treat them as symmetric percentage ranges here.
     const rng = ctx.rng?.stream('private-investment'), types = new Map(), states = new Map();
@@ -1788,11 +1815,12 @@ export function equipBill(tables, row, methodId, fromId) {
   return out;
 }
 
-/** levelsByMethod(ctx) -> Map 'nation|type' -> { total levels, by: Map(recipe -> levels on it) }: the nation's know-how table. */
-function levelsByMethod(ctx) {
+/** levelsByMethod(ctx, n) -> Map 'nation|type' -> { total levels, by: Map(recipe -> levels on it) }: the nation's know-how table. */
+function levelsByMethod(ctx, n) {
   const { world, tables } = ctx, nat = world.states.nation, out = new Map();
   for (const bd of world.buildings) {
     if (bd.closed || bd.plot || !(bd.capacity > 0)) continue;
+    if (nat[bd.state] !== n) continue;
     const key = `${nat[bd.state]}|${bd.type}`;
     let e = out.get(key);
     if (!e) out.set(key, e = { total: 0, by: new Map() });
@@ -1838,7 +1866,7 @@ function rampWeeks(world, tables, site) {
  * 2026): every other step moves once, at the tech unlock (upgradeOnUnlock), so owners never flip a ladder back and forth on price.
  * The 8-week lock, a retool under way and a method the player set (bd.playerMethod) keep a building out.
  */
-export function switchCandidates(ctx, n, need) {
+export function switchCandidates(ctx, n, need, owned = ctx.world.buildings.keys()) {
   const { world, tables } = ctx;
   if (!tables.methods?.rows?.length || !tables.techs) return [];
   if (HOOKS.privateInvest(world, n) === 0 || world.nations.econ?.[n] === 3) return [];
@@ -1846,7 +1874,7 @@ export function switchCandidates(ctx, n, need) {
   let lv = null, busy = null;
   const open = new Map(), margins = new Map();   // per call: the type's mixes open to n; margin per (state, recipe)
   const marginOf = (s, r) => { const k = `${s}|${r.id}`; let v = margins.get(k); if (v === undefined) margins.set(k, v = marginWeek(world, tables, s, r)); return v; };
-  for (let b = 0; b < world.buildings.length; b++) {
+  for (const b of owned) {
     const bd = world.buildings[b];
     if (!ownersRetool(world, tables, n, bd)) continue;
     if (world.week < nextSwitchWeek(bd, b)) continue;   // each building's own lock, 8 weeks give or take 4 (no thundering herd)
@@ -1855,7 +1883,7 @@ export function switchCandidates(ctx, n, need) {
     if (alts.length < 2) continue;
     busy ??= liveRetools(world);
     if (busy.has(b)) continue;
-    lv ??= levelsByMethod(ctx);
+    lv ??= levelsByMethod(ctx, n);
     const cur = recipeOf(tables, bd), curM = marginOf(bd.state, cur);
     const ent = lv.get(`${n}|${bd.type}`);
     let best = null;

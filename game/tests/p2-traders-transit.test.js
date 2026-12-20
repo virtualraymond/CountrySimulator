@@ -12,6 +12,22 @@ import { MODE, CLS } from '../core/trade/legs.js';
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${a} != ${b}`);
 const tbl = (rows) => ({ rows, index: new Map(rows.map((r, i) => [r.id, i])) });
 
+test('indexed trader offers preserve order and update empty shelves with inflow history', () => {
+  const run = indexed => {
+    const trade = {
+      held: Float64Array.of(2, 0, 0, 0, 4, 0), landed: Float64Array.of(0, 1, 0, 0, 0, 0),
+      inAvg: Float64Array.of(0, 0, 0, 2, 0, 0), soldAvg: new Float64Array(6).fill(-1),
+      routes: [{ nation: 2, dst: 0, good: 1, avg: 3 }],
+    };
+    const ctx = { world: { trade, dims: { nStates: 1, nGoods: 2, nNations: 3 } }, scratch: {} };
+    const offers = [], book = { addSellAt: (...args) => offers.push(args) };
+    if (indexed) ctx.scratch.traderSellers = traders.indexSellers(ctx);
+    for (const g of [1, 0]) traders.postSells(ctx, book, 0, g);
+    return { offers, trade };
+  };
+  assert.deepEqual(run(true), run(false));
+});
+
 function makeTables() {
   return {
     goods: tbl([

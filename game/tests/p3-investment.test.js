@@ -82,6 +82,9 @@ test('candidates: return at today\'s prices, cost with materials and crews, hurd
   ring(world, 0, MILL, 20, 30); ring(world, 1, MILL, 20, 30); // past profits: only the trend shown to the player
   const ctx = ctxOf(tables, world);
   const c = inv.candidates(ctx, 0).find((x) => x.state === 0 && x.type === 'mill');
+  const selected = inv.candidates(ctx, 0, 0, null, false, { state: 0, type: 'mill' });
+  assert.equal(selected.length, 1);
+  assert.deepEqual(selected[0], c);
   const E = 52 * M445 * 1.06;                                // 445.2 a year per job: today's full-week margin x confidence factor
   close(c.perUnit.trend, 10);                                // recent 30 - older 20, shown not used
   const cost = (86.66666666666666 * 5 + 20 * 50) * 1.1;      // crews at wage 5 + 20 iron at 50, x 1.1
