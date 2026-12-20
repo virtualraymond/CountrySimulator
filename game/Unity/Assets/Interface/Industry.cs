@@ -228,12 +228,8 @@ namespace Ledger.Player
                     if(sort==at)
                     {
                         column.style.color=Brass;
-                        column.style.paddingBottom=7;
-                        var arrow=Text(column,desc?"▼":"▲",9,true);
-                        arrow.style.position=Position.Absolute;
-                        arrow.style.bottom=0;
-                        arrow.style.marginTop=arrow.style.marginBottom=0;
-                        arrow.pickingMode=PickingMode.Ignore;
+                        column.text=title+(desc?" ▼":" ▲");
+                        column.style.fontSize=at==2||at==7||at==8||at==9||at==6?10.5f:12;
                         column.tooltip+=desc?" · Descending":" · Ascending";
                     }
                 }

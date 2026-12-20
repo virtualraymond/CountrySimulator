@@ -587,16 +587,22 @@ namespace Ledger.Player
                         metric.tooltip=range.tooltip;
                         if(prod.Length>1 && productivity>prod.Average()*1.05)metric.style.color=(Color)new Color32(144,214,114,255);
                         var limit=(double?)Facts(site)["limit"];
-                        var levels=Text(entry,$"{Size(site):N0}"+(limit.HasValue?$"/{limit:N0}":"")+
+                        var levelBox=new VisualElement();
+                        levelBox.style.width=80;
+                        levelBox.style.alignItems=Align.Center;
+                        entry.Add(levelBox);
+                        var levels=Text(levelBox,$"{Size(site):N0}"+(limit.HasValue?$"/{limit:N0}":"")+
                             (Queued(site)>0?" +"+Queued(site):""),12);
-                        levels.style.width=80;
+                        levels.style.unityTextAlign=TextAnchor.MiddleCenter;
+                        levels.style.marginTop=levels.style.marginBottom=0;
+                        levels.style.whiteSpace=WhiteSpace.NoWrap;
                         int ticks=Math.Clamp((int)Math.Floor(Size(site)+.5),0,12);
                         int filled=(int)Math.Floor(((double?)Facts(site)["staffFill"]??1)*ticks+.5);
                         levels.tooltip=$"Built levels / local level limit + levels under construction · {filled} of {ticks} staffed";
                         var pips=new VisualElement{pickingMode=PickingMode.Ignore};
-                        pips.style.position=Position.Absolute;pips.style.bottom=-3;
+                        pips.style.marginTop=2;
                         pips.style.flexDirection=FlexDirection.Row;
-                        levels.Add(pips);
+                        levelBox.Add(pips);
                         for(int k=0;k<ticks;k++)
                         {
                             var pip=new VisualElement{pickingMode=PickingMode.Ignore};
@@ -609,7 +615,7 @@ namespace Ledger.Player
                         string offerText=sale==null?"No eligible state levels":(bool)sale["blocked"]?"Command Economy bars private purchases":
                             (bool)sale["forced"]?"Required by law":on?"Stop offering state levels":"Offer current and future state levels";
                         if(sale!=null)offerText+=$" · {sale["levels"]} state levels · £{(double?)sale["price"]:N2} each. {sale["wait"]}";
-                        var offerButton=Seal(entry,on?"ui-ic-check":"ui-ic-trade",offerText,25,()=>Order(true,site),on);
+                        var offerButton=Seal(entry,on?"ui-ic-coin":"ui-ic-own-private",offerText,25,()=>Order(true,site),on);
                         offerButton.SetEnabled(eligible.Contains(site)&&!session.Ended);
                         BuildSeal(entry,type,sid,"Build in "+State(site),25);
                         Seal(entry,"ui-ic-menu","Manage this site",25,()=>Details(site));
