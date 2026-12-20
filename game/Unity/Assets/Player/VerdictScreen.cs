@@ -501,7 +501,9 @@ namespace Ledger.Player
                         boxes.SetEnabled(false);
                         Text(confirm, $"Choose {label} permanently? You cannot switch to the other set later.", 18, true);
                         var buttons = Row(confirm);
-                        Click(buttons, "Cancel", () => { confirm.Clear(); boxes.SetEnabled(true); });
+                        void Cancel() { confirm.Clear(); boxes.SetEnabled(true); }
+                        CampaignScreen.BindBack(buttons,Cancel);
+                        Click(buttons, "Back", Cancel);
                         Click(buttons, "Confirm set " + set, () =>
                         {
                             confirm.Clear();

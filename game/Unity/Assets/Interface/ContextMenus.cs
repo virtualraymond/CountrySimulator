@@ -71,6 +71,7 @@ namespace Ledger.Player
                 var point=root.WorldToLocal(ev.position);
                 var menuRoot=box=new VisualElement {name="context-menu"};
                 root.Add(menuRoot);
+                BindBack(menuRoot,Close);
                 var style=menuRoot.style;
                 style.position=Position.Absolute;
                 style.backgroundColor=(Color)new Color32(41,37,32,255);
@@ -104,6 +105,7 @@ namespace Ledger.Player
 
         void RenderContext(VisualElement box,JToken menu,Action close)
         {
+            Seal(box,"ui-ic-back","Back",28,close);
             var title=(string)menu["title"];
             if(!String.IsNullOrEmpty(title))
             {

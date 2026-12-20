@@ -86,7 +86,11 @@ namespace Ledger.Player
             head.style.borderBottomWidth = 2;
             var leading = WelcomeLine(head,null);
             leading.style.width = 260;
-            if (!title) WelcomeAction(leading,"ui-ic-back","Title",FrontPage);
+            if (!title)
+            {
+                BindBack(frame,FrontPage);
+                WelcomeAction(leading,"ui-ic-back","Back",FrontPage);
+            }
             var caption = WelcomeLine(head,title ? "ui-ic-title" : "ui-rail-setup",30);
             caption.style.flexGrow = 1;
             caption.style.justifyContent = Justify.Center;
@@ -192,6 +196,8 @@ namespace Ledger.Player
             heading.style.unityTextAlign = TextAnchor.MiddleCenter;
             heading.style.unityFontDefinition = FontDefinition.FromFont(displayFace);
             void Close() => shade.RemoveFromHierarchy();
+            BindBack(shade,Close);
+            Seal(title,"ui-ic-back","Back",32,Close).SendToBack();
             Seal(title,"ui-ic-close","Close",32,Close);
             var row = WelcomeLine(box,"ui-ic-info");
             row.style.marginTop = 12;

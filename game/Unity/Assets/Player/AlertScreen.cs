@@ -206,6 +206,8 @@ namespace Ledger.Player
             var bar = Row(pop);
             bar.style.marginBottom = 4;
             Text(bar,"Current Situation",16).style.flexGrow=1;
+            BindBack(pop,pop.RemoveFromHierarchy);
+            Seal(bar,"ui-ic-back","Back",26,pop.RemoveFromHierarchy);
             AlertButton(bar,"Alerts",()=>Go("alerts"));
             var scroll = new ScrollView();
             scroll.style.maxHeight = Mathf.Max(120,page.layout.height-at.y-72);

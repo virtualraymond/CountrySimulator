@@ -25,7 +25,7 @@ namespace Ledger.Player
         // the current report. Never restore a stale control after settlement.
         sealed class Visit
         {
-            public string route, state;
+            public string route, state, selection;
             public VisualElement content, plans;
             public int week;
             public Action reopen;
@@ -245,6 +245,40 @@ namespace Ledger.Player
             }
         }
 
+        // Visual order puts dialogs above reports. Bindings survive cached
+        // visits and expire with their controls.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<VisualElement,Action> backActions=new();
+        internal static void BindBack(VisualElement layer,Action back)
+        {
+            backActions.Add(layer,back);
+            layer.AddToClassList("navigation-back");
+        }
+
+        Action CurrentBack()
+        {
+            var layers=page.Query<VisualElement>(className:"navigation-back").ToList();
+            for(int i=layers.Count-1;i>=0;i--)
+            {
+                var node=layers[i];
+                while(node!=null && node.resolvedStyle.display!=DisplayStyle.None)node=node.parent;
+                if(node==null && backActions.TryGetValue(layers[i],out var action))return action;
+            }
+            return null;
+        }
+
+        void Back()=>CurrentBack()?.Invoke();
+
+        void Remember(string route,string selection=null)
+        {
+            if(!goingBack && route!="desk" && activeVisit!=null &&
+                (activeVisit.route!=route || activeVisit.selection!=selection))
+            {
+                visits.Add(activeVisit);
+                if(visits.Count>20)visits.RemoveAt(0);
+            }
+            goingBack=false;
+        }
+
         void Previous()
         {
             if(visits.Count==0){Desk();return;}
@@ -262,7 +296,7 @@ namespace Ledger.Player
             page.Add(previous.content);
             if(previous.plans!=null)page.Add(previous.plans);
             if(previous.route=="state") keyboardState=previous.state;
-            Frame(previous.route,previous.reopen);
+            Frame(previous.route,previous.reopen,previous.selection);
         }
 
         partial void MountAtlas(VisualElement root, bool desk);
@@ -272,6 +306,7 @@ namespace Ledger.Player
             Pause();
             page.Clear();
             navigationVersion++;
+            goingBack=false;
             visits.Clear();
             activeVisit=null;
             Frame("desk");
@@ -292,26 +327,21 @@ namespace Ledger.Player
             LessonEvent("open",new {screen="building"});
             view["selectedBuilding"]=buildingId;
             var panel=Panel();
-            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{session.Issue(cmd);pending="Order queued for settlement.";},()=>Open("buildings"),this);
-            Frame("site",()=>Open("buildings","site:"+buildingId));
+            BuildingScreen.Show(panel,setup.Tables,view,cmd=>{session.Issue(cmd);pending="Order queued for settlement.";},Previous,this);
+            Frame("site",()=>Open("buildings","site:"+buildingId),buildingId);
         }
 
-        void Frame(string route,Action reopen=null)
+        void Frame(string route,Action reopen=null,string selection=null)
         {
             if(session==null)return;
-            if(!goingBack && route!="desk" && activeVisit!=null && activeVisit.route!=route)
-            {
-                visits.Add(activeVisit);
-                if(visits.Count>20)visits.RemoveAt(0);
-            }
-            goingBack=false;
+            Remember(route,selection);
             openPanel=route;
             panelWeek=session.Clock.Next.Week;
             outdated=null;
             var content=page.Children().FirstOrDefault(x=>x.name!="plans");
             var plans=page.Q("plans");
             reopen??=()=>Go(route);
-            activeVisit=route=="desk"?null:new Visit{route=route,week=panelWeek,content=content,plans=plans,reopen=reopen,
+            activeVisit=route=="desk"?null:new Visit{route=route,selection=selection,week=panelWeek,content=content,plans=plans,reopen=reopen,
                 state=route=="state"?keyboardState:null};
             page.Clear();
             var root=actions=new VisualElement();
@@ -406,7 +436,8 @@ namespace Ledger.Player
                 heading.style.borderBottomWidth=1;
                 heading.style.borderBottomColor=Brass;
                 heading.style.paddingLeft=heading.style.paddingRight=7;
-                Seal(heading,"ui-ic-back","Back",37,Previous);
+                BindBack(box,Previous);
+                Seal(heading,"ui-ic-back","Back",37,Back);
                 var title=RailItems.FirstOrDefault(x=>x.route==route).title??route switch{
                     "planner"=>"Construction","olmarket"=>"Market prices","olgoods"=>"Pinned goods",
                     "oligs"=>"Interest Groups","interests"=>"Interest Groups","registry"=>"Building Registry",

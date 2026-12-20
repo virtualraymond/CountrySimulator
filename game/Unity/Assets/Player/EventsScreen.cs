@@ -40,7 +40,7 @@ namespace Ledger.Player
                 EventsScreen.Show(Panel(),setup.Tables,sample,_=>{},Desk);
                 return;
             }
-            EventsScreen.Show(Panel(), setup.Tables, view, issue, Desk, Visit, Source, closedEvents);
+            EventsScreen.Show(Panel(), setup.Tables, view, issue, Previous, Visit, Source, closedEvents);
         }
     }
 
