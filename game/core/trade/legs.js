@@ -760,11 +760,12 @@ export function allocateCapacity(world, tables, routes, reason = null) {
   // pk / pp, in route order: the others add nothing below and their share is 1)
   const pk = [], pp = [];
   for (let k = 0; k < routes.length; k++) {   // (index loops: no iterators; the same sums in the same order)
-    const r = routes[k], ps = routePorts(r);
+    const r = routes[k], q = freightReq(r);
+    if (!(q > 0)) continue;   // neither requests port capacity nor receives a cut
+    const ps = routePorts(r);
     if (ps.length === 0) continue;
     pk.push(k); pp.push(ps);
-    const q = freightReq(r);
-    if (q > 0) for (let j = 0; j < ps.length; j++) portReq[ps[j]] += q;
+    for (let j = 0; j < ps.length; j++) portReq[ps[j]] += q;
   }
   const portShare = new Float64Array(nS).fill(1);
   for (let p = 0; p < nS; p++) {

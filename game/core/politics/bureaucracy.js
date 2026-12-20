@@ -151,10 +151,14 @@ export function adminOf(world, tables, n) {
  * scales the +10% construction speed.
  */
 export function bureauOf(world, tables, n) {
+  return balanceOf(world, tables, n, people.stateSums(world).heads);
+}
+
+function balanceOf(world, tables, n, heads, levels) {
   const offices = world.progress?.svc?.adminCap?.[n] ?? 0;
   const producedLines = [{ factor: 'base', value: BUR.BASE }, { factor: 'government_offices', value: offices }];
   const produced = BUR.BASE + offices;
-  const heads = people.stateSums(world).heads, B = bureauState(world, tables);
+  const B = bureauState(world, tables);
   const usedLines = [];
   let used = 0, incorporated = 0, nStates = 0;
   for (let s = 0; s < world.dims.nStates; s++) {
@@ -170,8 +174,8 @@ export function bureauOf(world, tables, n) {
     if (inst.id === 'schools') per = p;
     if (lv > 0) { usedLines.push({ factor: inst.id, value: lv * p, level: lv, per: p }); used += lv * p; }
   }
-  let tb = 0;
-  for (const bd of world.buildings) if (world.states.nation[bd.state] === n) tb += treasuryLevels(bd);
+  let tb = levels ?? 0;
+  if (levels == null) for (const bd of world.buildings) if (world.states.nation[bd.state] === n) tb += treasuryLevels(bd);
   usedLines.push({ factor: 'treasury_buildings', value: tb * BUR.BUILDING_LEVEL, levels: tb }); used += tb * BUR.BUILDING_LEVEL;
   const d = produced > 0 ? Math.max(0, Math.min(1, (used - produced) / produced)) : 1;
   const s = produced > 0 ? Math.max(0, Math.min(1, 2 * (produced - used) / produced)) : 0;
@@ -183,8 +187,11 @@ export function bureauOf(world, tables, n) {
 /** update(world, tables): weekly (progress outputs, after the staffed Government offices are counted): store each nation's numbers. */
 export function update(world, tables) {
   const B = bureauState(world, tables);
+  // No population or ownership changes during this pass. Preserve building order within each nation.
+  const heads = people.stateSums(world).heads, levels = new Float64Array(world.dims.nNations);
+  for (const bd of world.buildings) levels[world.states.nation[bd.state]] += treasuryLevels(bd);
   for (let n = 0; n < world.dims.nNations; n++) {
-    const v = bureauOf(world, tables, n);
+    const v = balanceOf(world, tables, n, heads, levels[n]);
     B.produced[n] = v.produced; B.used[n] = v.used; B.d[n] = v.d; B.s[n] = v.s;
   }
 }

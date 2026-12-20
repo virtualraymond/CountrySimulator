@@ -10,6 +10,7 @@ const TYPED = {
 const LE = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
 function bytesToB64(bytes) {
+  if (bytes.toBase64) return bytes.toBase64();
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(s);
@@ -37,10 +38,15 @@ export function encodeTyped(arr) {
   // Large trade matrices are mostly empty. Avoid hitting the JSON string limit on Earth.
   const data = swapped(bytes,arr.BYTES_PER_ELEMENT);
   if (data.length >= 4*1024*1024) {
+    // Scan aligned blocks a word at a time. A partial word or an unaligned view still needs byte checks.
+    const words = data.byteOffset % 4 ? null : new Uint32Array(data.buffer, data.byteOffset, data.length >>> 2);
     const blocks = [];
     for (let i=0;i<data.length;i+=4096) {
       const block = data.subarray(i,i+4096);
-      if (block.some(v=>v!==0)) blocks.push([i,bytesToB64(block)]);
+      let j = i, end = i + block.length;
+      if (words) while (j + 4 <= end && words[j >>> 2] === 0) j += 4;
+      while (j < end && data[j] === 0) j++;
+      if (j !== end) blocks.push([i,bytesToB64(block)]);
     }
     if (blocks.length*4096 < data.length*0.75) return {$ta:name, byteLength:data.length, blocks};
   }
