@@ -64,6 +64,22 @@ namespace Ledger.RealEarth.Editor
             string folder=Environment.GetEnvironmentVariable("LEDGER_MAP");
             var states=JObject.Parse(File.ReadAllText(Path.Combine(folder,"states.json")));
             var countries=JObject.Parse(File.ReadAllText(Path.Combine(folder,"nations.json")))["rows"];
+            // The preview alters only the in-memory geometry in this isolated check.
+            var preview=Environment.GetEnvironmentVariable("LEDGER_SHORE_PREVIEW");
+            JArray previewWater=null;
+            if(!string.IsNullOrEmpty(preview))
+            {
+                var data=JObject.Parse(File.ReadAllText(preview));
+                Debug.Log((string)data["source"]);
+                states["rows"].Single(s=>(string)s["id"]=="nor")["rings"]=data["nor"];
+                previewWater=JArray.Parse(File.ReadAllText(Path.Combine(folder,"water.json")));
+                foreach(var lake in ((JObject)data["lakes"]).Properties())
+                {
+                    int i=int.Parse(lake.Name);
+                    if((int)previewWater[i][0]!=1)throw new InvalidDataException("Expected lake");
+                    previewWater[i][2]=lake.Value;
+                }
+            }
             var geo=new EarthGeography(states["rows"].Children<JObject>(),countries.Children<JObject>());
             for(int i=0;i<geo.Ids.Count;i++)
             {
@@ -86,7 +102,11 @@ namespace Ledger.RealEarth.Editor
                 var view=owner.AddComponent<EarthView>();
                 var detail=Environment.GetEnvironmentVariable("LEDGER_DETAIL");
                 var watch=System.Diagnostics.Stopwatch.StartNew();
-                using var earth=new EarthTerrain(view,cam,geo,nations,folder,rt.width,rt.height,detail);
+                using var earth=new EarthTerrain(view,cam,geo,nations,folder,rt.width,rt.height,detail,previewWater);
+                if(Environment.GetEnvironmentVariable("LEDGER_REQUIRE_CLIMATE")=="1" && !earth.ClimateReady)
+                    throw new System.InvalidOperationException("Climate package unavailable");
+                if(Environment.GetEnvironmentVariable("LEDGER_REQUIRE_COAST")=="1" && !earth.CoastReady)
+                    throw new InvalidDataException("Missing world shoreline package");
                 Debug.Log("Real Earth initialisation ms "+watch.ElapsedMilliseconds);
                 var destination=Environment.GetEnvironmentVariable("LEDGER_OUTPUT");
                 var focus=geo.Centers[geo.Towns.IndexOf("Indianapolis")];
@@ -162,6 +182,34 @@ namespace Ledger.RealEarth.Editor
                 earth.Camera.Focus(new Point(earth.Street.X,earth.Street.Y-.003),8500,0);
                 Shot("unity-street");
                 if(!earth.StreetLoaded)throw new InvalidDataException("Indianapolis did not load");
+                if(Environment.GetEnvironmentVariable("LEDGER_REGIONS")=="1")
+                {
+                    foreach(var (key,east,south,zoom) in new[]{
+                        ("swiss",8.4,-46.2,44),("alpine",8.4,-46.2,165),
+                        ("himalaya",86.95,-27.99,118),("sahara",10.4,-23.4,75),
+                        ("amazon",-61.2,3.1,55),("norway",6.2,-61.5,100),
+                        ("sahel",2.0,-14.0,40),("java",110.5,7.5,85),("aleutian",179.99,-51.7,96),("swiss-return",8.4,-46.2,44)})
+                    {
+                        earth.Camera.Focus(new Point(east,south),zoom,0);
+                        earth.Draw();
+                        watch.Restart();
+                        while(earth.DetailPending && watch.ElapsedMilliseconds<15000)
+                        {
+                            earth.Refresh(1);
+                            System.Threading.Thread.Sleep(2);
+                        }
+                        earth.Refresh(1);
+                        if(earth.DetailPending || earth.FailedRows>0 || earth.DetailTiles>384 || !earth.GpuElevation ||
+                           earth.ParentTiles<1 || earth.FineTiles<1)
+                            throw new InvalidDataException("Elevation failed at "+key);
+                        Shot("unity-"+key);
+                        if(key=="swiss-return" && (earth.EvictedTiles==0 ||
+                            !File.ReadAllBytes(Path.Combine(destination,"unity-swiss.png")).SequenceEqual(
+                             File.ReadAllBytes(Path.Combine(destination,"unity-swiss-return.png")))))
+                            throw new InvalidDataException("Relief changed after cache eviction");
+                        Debug.Log($"Real Earth region {key} cache {earth.DetailTiles} fine {earth.FineTiles} parents {earth.ParentTiles} evicted {earth.EvictedTiles}");
+                    }
+                }
                 ProjectionCheck.Run();
                 if(Environment.GetEnvironmentVariable("LEDGER_CAPTURE")=="1")
                     Capture(earth,cam,rt,Path.Combine(destination,

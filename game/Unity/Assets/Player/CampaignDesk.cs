@@ -1,0 +1,480 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Ledger.Simulation;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ledger.Player
+{
+    public sealed partial class CampaignScreen
+    {
+        SaveSlots slots;
+        CampaignSession session;
+        Label date, balance, feedback, population, rate;
+        VisualElement actions;
+        double speed, credit;
+        bool busy;
+        string pending;
+
+        static VisualElement Row(VisualElement root)
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.flexWrap = Wrap.Wrap;
+            row.style.alignItems = Align.Center;
+            row.style.marginBottom = 10;
+            root.Add(row);
+            return row;
+        }
+
+        static Button Control(VisualElement root, string name, Action action)
+        {
+            var button = new Button(action) { text = name };
+            button.style.height = 34;
+            button.style.fontSize = 16;
+            button.style.paddingLeft = button.style.paddingRight = 14;
+            button.style.marginRight = 6;
+            button.style.backgroundColor = (Color)new Color32(222, 196, 149, 255);
+            button.style.color = (Color)new Color32(24, 34, 42, 255);
+            root.Add(button);
+            return button;
+        }
+
+        ScrollView Panel()
+        {
+            Pause();
+            CloseAtlas();
+            page.Clear();
+            var panel = new ScrollView();
+            panel.style.width = Length.Percent(94);
+            panel.style.maxWidth = 1100;
+            panel.style.flexGrow = 1;
+            panel.style.paddingTop = panel.style.paddingBottom = 18;
+            page.Add(panel);
+            return panel;
+        }
+
+        void Pause() { speed = 0; credit = 0; }
+        void OnDestroy() { FlushArt(); CloseAtlas(); session?.Dispose(); session = null; }
+
+        async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
+        {
+            string temp = Application.temporaryCachePath;
+            var next = await Task.Run(() => new CampaignSession(directory, temp, slots, selected, save, fresh));
+            if (this == null) { next.Dispose(); return; }
+            session?.Dispose();
+            session = next;
+            setup = selected;
+            map = maps.Children<JObject>().ToList().FindIndex(m => (string)m["id"] == setup.Map);
+            nation = save.Nation;
+            seed = save.Random.Seed;
+            network = (bool?)save.State["trade"]?["network"] == true;
+            var diff = save.Inbox.OfType<JObject>().FirstOrDefault(cmd => (string)cmd["kind"] == "progress_setup");
+            int selectedLevel = diff == null ? (int?)save.State["setup"]?["difficulty"] ?? 1 :
+                labels["difficulties"].Children<JObject>().ToList().FindIndex(d => (string)d["id"] == (string)diff["args"]["difficulty"]);
+            level = selectedLevel >= 0 && selectedLevel <= 3 ? selectedLevel : 1;
+            pending = "";
+            ReceiveAlerts(true);
+            Desk();
+            if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
+            {
+                if (setup.Map == "earth1836")
+                {
+                    async Task Submit(string name)
+                    {
+                        await Task.Yield();
+                        var button = page.Q<Button>(name) ?? throw new InvalidOperationException("Missing " + name);
+                        using var ev = NavigationSubmitEvent.GetPooled();
+                        ev.target = button;
+                        button.SendEvent(ev);
+                        await Task.Delay(200);
+                    }
+                    async Task Capture(string frame)
+                    {
+                        var folder = Environment.GetEnvironmentVariable("LEDGER_ATLAS_CAPTURE");
+                        if (string.IsNullOrEmpty(folder)) return;
+                        await Task.Delay(400);
+                        var saved = new TaskCompletionSource<bool>();
+                        System.Collections.IEnumerator ReadFrame()
+                        {
+                            yield return new WaitForEndOfFrame();
+                            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                            try
+                            {
+                                image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                                File.WriteAllBytes(Path.Combine(folder, frame + ".png"), image.EncodeToPNG());
+                                saved.SetResult(true);
+                            }
+                            catch (Exception e) { saved.SetException(e); }
+                            finally { Destroy(image); }
+                        }
+                        StartCoroutine(ReadFrame());
+                        await saved.Task;
+                    }
+                    await Capture("desk");
+                    await Submit("world-map");
+                    if (terrain == null) throw new InvalidOperationException("Atlas initialization failed");
+                    await Task.Yield();
+                    DrawAtlas();
+                    await Capture("atlas");
+                    Debug.Log("Desktop atlas rendered");
+                    int town = terrain.Geography.Towns.IndexOf("Indianapolis");
+                    async Task Travel(string control, double zoom)
+                    {
+                        await Submit(control);
+                        double deadline = Time.realtimeSinceStartupAsDouble + 10;
+                        while (terrain.Camera.Moving && Time.realtimeSinceStartupAsDouble < deadline)
+                            await Task.Yield();
+                        if (town < 0 || page.Q<DropdownField>("atlas-state").index != town ||
+                            Math.Abs(terrain.Camera.Zoom - zoom) > .01)
+                            throw new InvalidOperationException("Incorrect campaign destination " + control);
+                    }
+                    await Travel("atlas-town", 1470);
+                    await Capture("town");
+                    Debug.Log("Desktop Indianapolis town rendered");
+                    await Travel("atlas-street", 8500);
+                    if (!terrain.StreetLoaded) throw new InvalidOperationException("Indianapolis street did not load");
+                    Debug.Log("Desktop Indianapolis street rendered");
+                    await Capture("street");
+                    await Submit("atlas-back");
+                    if (terrain != null || page.Q<Button>("world-map") == null)
+                        throw new InvalidOperationException("Atlas did not return to desk");
+                    Debug.Log("Desktop atlas returned to desk");
+                }
+                foreach (string panel in new[] { "markets", "budget", "buildings", "laws", "research", "construction", "events", "trade", "population", "verdict", "alerts", "history", "diplomacy", "debt", "workforce" })
+                {
+                    Debug.Log("Checking panel " + panel);
+                    Render(panel, await Task.Run(() => next.Inspect(panel)));
+                    await Task.Yield();
+                }
+                await CheckInterface();
+                var snapshot = await Task.Run(next.Snapshot);
+                File.WriteAllText(Path.Combine(temp, "LedgerOpening.json"), snapshot.Serialize());
+                if (setup.Map == "aurelith")
+                {
+                    for (int i = 0; i < 6; i++) next.Advance(false);
+                    var daily = await Task.Run(next.Snapshot);
+                    File.WriteAllText(Path.Combine(temp, "LedgerDaily.json"), daily.Serialize());
+                    Debug.Log("Desktop interim days checked");
+                    if (Environment.GetCommandLineArgs().Contains("-ledgerSettlementCheck"))
+                    {
+                        await Task.Run(() => next.Advance(false));
+                        var weekly = await Task.Run(next.Snapshot);
+                        File.WriteAllText(Path.Combine(temp, "LedgerWeekly.json"), weekly.Serialize());
+                        Debug.Log("Desktop weekly settlement checked");
+                        string after=Environment.GetEnvironmentVariable("LEDGER_UI_AFTER_WEEK");
+                        if(!string.IsNullOrEmpty(after))
+                        {
+                            var census=await Task.Run(()=>next.Inspect("population"));
+                            for(int tab=0;tab<4;tab++)
+                            {
+                                Population(census,tab);
+                                Frame("population");
+                                await CaptureInterface(Path.Combine(after,"week-"+tab+".png"));
+                            }
+                            var jobs=await Task.Run(()=>next.Inspect("workforce"));
+                            jobs["selectedProfession"]="cottagers";
+                            for(int tab=0;tab<2;tab++)
+                            {
+                                Workforce(jobs,tab);
+                                Frame("workforce");
+                                await CaptureInterface(Path.Combine(after,"jobs-"+tab+".png"));
+                            }
+                        }
+                    }
+                }
+                Debug.Log("Desktop campaign and detail panels checked");
+                Application.Quit();
+            }
+        }
+
+        async void Restore(SaveEnvelope save, string mapId, int chapter = 0)
+        {
+            var panel = Panel();
+            Text(panel, "Opening campaign…", 24);
+            try
+            {
+                var entry = maps.OfType<JObject>().FirstOrDefault(m => (string)m["id"] == mapId)
+                    ?? maps.OfType<JObject>().FirstOrDefault(m => (string)m["hash"] == save.TablesHash);
+                if (entry == null) throw new InvalidDataException("This save needs a map that is not installed.");
+                var selected = await Task.Run(() => new CampaignSetup(directory, entry));
+                lesson = chapter;
+                await Connect(save, selected, false);
+            }
+            catch (Exception e) { Failed(panel, e); }
+        }
+
+        void Failed(VisualElement panel, Exception e)
+        {
+            Debug.LogException(e);
+            Text(panel, e.Message);
+            Control(panel, "Back", () => { if (session == null) Draw(); else Desk(); });
+        }
+
+        void Saves(SaveEnvelope save)
+        {
+            SaveScreen.Show(Panel(), slots, save, setup.Map, (save, id) => Restore(save, id), () => { if (session == null) Draw(); else Desk(); });
+        }
+
+        async void SaveMenu()
+        {
+            var panel = Panel();
+            Text(panel, "Preparing save…");
+            try
+            {
+                var snapshot = await Task.Run(session.Snapshot);
+                if (this != null) Saves(snapshot);
+            }
+            catch (Exception e) { Failed(panel, e); }
+        }
+
+        void Tutorials()
+        {
+            var panel = Panel();
+            Text(panel, "Tutorial starting positions", 28, true);
+            Control(panel, "Back", Draw);
+            for (int i = 1; i <= 9; i++)
+            {
+                int chapter = i;
+                Control(panel, "Chapter " + i + "   ·   " + Lessons[i-1].title, async () =>
+                {
+                    panel.SetEnabled(false);
+                    try
+                    {
+                        var save = await Task.Run(() => new SaveEnvelope(File.ReadAllText(Path.Combine(directory, "ch" + chapter + ".json"))));
+                        if (this != null) Restore(save, "aurelith", chapter);
+                    }
+                    catch (Exception e) { panel.SetEnabled(true); Text(panel, e.Message); }
+                });
+            }
+        }
+
+        void ConfirmNewGame()
+        {
+            var confirm = Panel();
+            Text(confirm, "Leave this campaign? Unsaved progress will be lost.", 20);
+            Control(confirm, "Stay", Desk);
+            Control(confirm, "Leave campaign", () => { session.Dispose(); session = null; lesson = 0; FrontPage(); });
+            Decorate(confirm);
+        }
+
+        void CampaignMenu()
+        {
+            var panel = Panel();
+            var top = Row(panel);
+            Text(top, (string)setup.Tables["nations"][nation]["name"], 30, true).style.flexGrow = 1;
+            date = Text(top, "", 21);
+            DisplayButton(top);
+            Text(panel, (string)maps[map]["name"] + "   ·   " + labels["difficulties"][level]["name"] +
+                "   ·   Seed " + seed + "   ·   Unity preview with local JS economy", 15);
+            balance = Text(panel, "", 22);
+            population = Text(panel, "");
+            var clock = Row(panel);
+            Control(clock, "Pause", () => { Pause(); Refresh(); });
+            actions = new VisualElement();
+            panel.Add(actions);
+            LessonCard(actions);
+            var pace = Row(actions);
+            Control(pace, "Day +1", () => { Pause(); Step(false); });
+            Control(pace, "Week +1", () => { Pause(); Step(true); });
+            foreach (int value in new[] { 1, 2, 5, 20, 0 })
+                Control(pace, value == 0 ? "Max" : value + "×", () => { speed = value == 0 ? double.PositiveInfinity : value; Refresh(); });
+            rate = Text(clock, "", 16, true);
+            var links = Row(actions);
+            Control(links, "Markets", () => Open("markets"));
+            Control(links, "Buildings", () => Open("buildings"));
+            Control(links, "Budget", () => Open("budget"));
+            Control(links, "Research", () => Open("research"));
+            Control(links, "Laws", () => Open("laws"));
+            Control(links, "Construction", () => Open("construction"));
+            Control(links, "National accounts", () => Open("history"));
+            notices = Control(links, "Alerts", () => Alerts());
+            Control(links, "Diplomacy", () => Open("diplomacy"));
+            Control(links, "Debt and credit", () => Open("debt"));
+            Control(links, "Workforce", () => Open("workforce"));
+            Control(links, "Trade", () => Open("trade"));
+            Control(links, "Population", () => Open("population"));
+            Control(links, "Events", () => Open("events"));
+            Control(links, "National paths and verdict", () => Open("verdict"));
+            if (setup.Map == "earth1836") Control(links, "World map", Atlas);
+            Control(links, "Save and load", SaveMenu);
+            Control(links, "New game", ConfirmNewGame);
+            DirectoryBar(actions);
+            feedback = Text(panel, "", 17, true);
+            if (setup.Map == "aurelith")
+            {
+                var strip = new VisualElement();
+                strip.style.flexDirection = FlexDirection.Row;
+                panel.Add(strip);
+                var detail = new VisualElement();
+                detail.style.width = 290;
+                detail.style.paddingLeft = 20;
+                var atlas = new PoliticalMap(directory, setup.Tables, index =>
+                {
+                    detail.Clear();
+                    var state = setup.Tables["states"][index];
+                    string owner = (string)state["nation"];
+                    Text(detail, (string)state["name"], 24, true);
+                    Text(detail, (string)setup.Tables["nations"][owner]["name"], 18);
+                    Text(detail, (string)state["terrain"] + (state["coast"]?.Type == JTokenType.String ? " · " + state["coast"] + " coast" : ""));
+                    int at = session.View["states"].Values<string>().ToList().IndexOf((string)state["id"]);
+                    if (at >= 0)
+                    {
+                        Text(detail, $"Population {(double)session.View["population"][at]*1000:N0}");
+                        Control(detail, "Local markets", () => Open("markets", (string)state["id"]));
+                        Control(detail, "Local buildings", () => Open("buildings", (string)state["id"]));
+                    }
+                    Text(detail, "Select a state · Scroll to zoom · Drag to pan", 14);
+                });
+                strip.Add(atlas);
+                strip.Add(detail);
+                int capital = setup.Tables["states"].IndexOf((string)setup.Tables["nations"][nation]["capital"] ?? "");
+                if (capital >= 0) atlas.Highlight(capital);
+            }
+            else
+            {
+                Text(panel, "States", 22, true);
+                foreach (string id in session.View["states"].Values<string>())
+                {
+                    var s = setup.Tables.Find("states", id);
+                    Control(panel, (string)s["name"] + "   ·   " + s["terrain"], () => Navigate("state", id));
+                }
+            }
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            StatusRefresh();
+            UpdateOutline();
+            if (outdated?.panel != null && panelWeek != session.Clock.Next.Week)
+                outdated.style.display = DisplayStyle.Flex;
+            date ??= new Label();
+            balance ??= new Label();
+            population ??= new Label();
+            rate ??= new Label();
+            notices ??= new Button();
+            var cursor = session.Clock.Next;
+            var calendar = new GameDate(cursor.Week);
+            var view = session.View;
+            date.text = $"{calendar.Year}   ·   Month {calendar.Month+1}   ·   Week {calendar.WeekOfMonth+1}   ·   Day {cursor.DayOfWeek+1}";
+            balance.text = $"Treasury £{(double)view["treasury"]:N2}     Debt £{(double)view["debt"]:N2}";
+            population.text = $"Population {view["population"].Values<double>().Sum()*1000:N0}   ·   {view["states"].Count()} states";
+            if (session.Ended) Pause();
+            notices.text = "Alerts (" + ActiveAlerts().Count() + ")";
+            rate.text = speed == 0 ? "Paused" : double.IsInfinity(speed) ? "Maximum speed" : speed + " weeks per second";
+            var status = view["eventStatus"];
+            string events = (int?)status?["pending"] > 0 ? "Decisions waiting · " + status["pending"] : "";
+            if (status?["due"]?.Type == JTokenType.Integer) events += " · Due in " + status["due"] + " weeks";
+            if ((bool?)status?["crisis"] == true) events += "   Banking crisis · Open Events";
+            feedback.text = string.Join("\n", new[] { events, WatchWarnings(view), session.Warning, pending, (string)view["result"],
+                session.Ended ? "Campaign ended · " + view["ended"] : "" }.Where(s => !string.IsNullOrEmpty(s)));
+            feedback.style.backgroundColor = string.IsNullOrEmpty(feedback.text) ? Color.clear : (Color)new Color32(25,34,43,235);
+        }
+
+        void Update()
+        {
+            DrawAtlas();
+            if (session == null || speed == 0) return;
+            credit = double.IsInfinity(speed) ? 7 : Math.Min(7, credit + Time.unscaledDeltaTime * speed * 7);
+            if (busy || credit < 1) return;
+            int remaining = 7 - session.Clock.Next.DayOfWeek;
+            bool settle = credit >= remaining;
+            credit -= settle ? remaining : 1;
+            Step(settle);
+        }
+
+        async void Step(bool week)
+        {
+            if (busy || session == null || session.Ended) return;
+            busy = true;
+            bool settlement = week || session.Clock.Next.WeekEnd;
+            try
+            {
+                actions.SetEnabled(false);
+                var active = session;
+                await Task.Run(() => active.Advance(week));
+                if (this == null || active != session) return;
+                if (settlement)
+                {
+                    int previousAlert = alertIndex;
+                    ReceiveAlerts(false);
+                    if (alertIndex != previousAlert) NotifyDesk();
+                    pending = "";
+                    if ((bool?)active.View["eventStatus"]?["pause"] == true)
+                    {
+                        Pause();
+                        pending = "New discovery · " + active.View["eventStatus"]["tech"];
+                    }
+                }
+                Refresh();
+            }
+            catch (Exception e)
+            {
+                Pause();
+                if (this != null) { Debug.LogException(e); feedback.text = "Simulation stopped. " + e.Message; }
+            }
+            finally
+            {
+                busy = false;
+                if (this != null) actions.SetEnabled(true);
+            }
+        }
+
+        async void Open(string name, string state = null)
+        {
+            var panel = Panel();
+            Text(panel, "Loading " + name + "…");
+            try
+            {
+                var view = await Task.Run(() => session.Inspect(PanelSource(name)));
+                if(name=="buildings"&&state?.StartsWith("site:")==true){
+                    if(this!=null)OpenSite(view,state.Substring(5));
+                    return;
+                }
+                if(name=="workforce" && state?.StartsWith("profession:")==true)view["selectedProfession"]=state.Substring(11);
+                else if (state != null) view["selectedState"] = state;
+                if (this != null) Render(name, view);
+            }
+            catch (Exception e) { Failed(panel, e); }
+        }
+
+        static string PanelSource(string name)=>name switch{
+            "marketorders"=>"markets","paths"=>"verdict",_=>name
+        };
+
+        void Render(string name, JObject view)
+        {
+            void Issue(JObject cmd)
+            {
+                session.Issue(cmd);
+                pending = "Orders queued for the next weekly settlement.";
+            }
+            if (name == "markets") MarketPanel(view);
+            else if (name == "marketorders") MarketScreen.Show(page, setup.Tables, view, Issue, Desk);
+            else if (name == "buildings") BuildingDirectory(view);
+            else if (name == "laws") LawsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "research") ResearchScreen.Show(Panel(), setup.Tables, view, Issue, JObject.Parse(File.ReadAllText(Path.Combine(directory, setup.Map + ".trees.json"))));
+            else if (name == "construction") ConstructionScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "population") Population(view);
+            else if (name == "events") EventsScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "trade") TradeScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            else if (name == "history") History(view);
+            else if (name == "alerts") Alerts();
+            else if (name == "debt") Debt(view);
+            else if (name == "diplomacy") Diplomacy(view);
+            else if (name == "workforce") Workforce(view);
+            else if (name == "paths") NationalPaths(view,Issue);
+            else if (name == "verdict")
+            {
+                view["forks"] = labels["forks"];
+                VerdictScreen.Show(Panel(), setup.Tables, view, Issue, Desk);
+            }
+            else Budget(view,Issue);
+            Frame(name);
+        }
+    }
+}

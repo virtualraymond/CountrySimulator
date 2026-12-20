@@ -1,0 +1,213 @@
+using System;
+using System.IO;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static class WeeklyProgress
+    {
+        sealed class Columns
+        {
+            readonly byte[] data;
+            int offset;
+            public Columns(string encoded) { data = Convert.FromBase64String(encoded); }
+            public double[] Read(int count)
+            {
+                var values = new double[count];
+                Buffer.BlockCopy(data, offset, values, 0, count * 8);
+                offset += count * 8;
+                return values;
+            }
+            public void Accounts(double[] income, double[] wages = null)
+            {
+                // Public buildings encode the bitwise complement of their nation.
+                if ((data.Length - offset) % 32 != 0) throw new InvalidDataException("Invalid progress accounts");
+                while (offset < data.Length)
+                {
+                    int n = (int)BitConverter.ToDouble(data, offset);
+                    double wage = BitConverter.ToDouble(data, offset + 8);
+                    if (n < 0) income[~n] += wage;
+                    else
+                    {
+                        if (wages != null) wages[n] += wage;
+                        income[n] += BitConverter.ToDouble(data, offset + 16) - BitConverter.ToDouble(data, offset + 24);
+                    }
+                    offset += 32;
+                }
+            }
+            public static string Pack(params double[][] columns)
+            {
+                int bytes = 0;
+                foreach (var column in columns) bytes += column.Length * 8;
+                var data = new byte[bytes];
+                int pos = 0;
+                foreach (var column in columns)
+                {
+                    Buffer.BlockCopy(column, 0, data, pos, column.Length * 8);
+                    pos += column.Length * 8;
+                }
+                return Convert.ToBase64String(data);
+            }
+        }
+
+        static bool Counts(JToken entry) => (string)entry["kind"] == "partial" || (string)entry["kind"] == "full";
+
+        static JArray Defaults(JObject packet)
+        {
+            var entries = new JArray();
+            if (!(packet["defaults"] is JArray list)) return entries;
+            for (int i = (int)packet["seen"]; i < list.Count; i++)
+            {
+                int n = (int)list[i]["nation"], week = (int)list[i]["week"];
+                var entry = new JObject { ["n"] = n, ["kind"] = list[i]["kind"] };
+                if (Counts(list[i]))
+                {
+                    int count = 0;
+                    for (int j = 0; j <= i; j++)
+                        if ((int)list[j]["nation"] == n && Counts(list[j]) &&
+                            (int)list[j]["week"] > week - 520 && (int)list[j]["week"] <= week) count++;
+                    entry["count"] = count;
+                    entry["until"] = (count == 1 ? week : (int)packet["week"]) + 520;
+                    entry["end"] = n == (int)packet["player"] && (int)packet["difficulty"] >= 1;
+                }
+                entries.Add(entry);
+            }
+            return entries;
+        }
+
+        static JObject Feed(JObject packet, Columns c, int N, int S)
+        {
+            int P = (int)packet["P"], U = (int)packet["U"];
+            double[] owner = c.Read(S), previous = c.Read(S), heads = c.Read(S * P),
+                labour = c.Read(S), jobless = c.Read(S), famine = c.Read(S);
+            bool hasLit = (bool)packet["hasLit"];
+            double[] lit = c.Read(hasLit ? S * P : S), unrest = c.Read(U),
+                spending = (bool)packet["out"] ? c.Read(N) : null, works = (bool)packet["works"] ? c.Read(N) : null,
+                ring = c.Read(N * 13), treasury = c.Read(N);
+            const int fields = 10;
+            var feed = new double[fields][];
+            var pin = new double[fields][];
+            for (int i = 0; i < fields; i++) feed[i] = c.Read(N);
+            for (int i = 0; i < fields; i++) pin[i] = c.Read(N);
+            void Set(int i, int n, double value) { if (pin[i][n] == 0) feed[i][n] = value; }
+
+            double[] pop = new double[N], workers = new double[N], outOfWork = new double[N], hungry = new double[N],
+                literacy = new double[N], weight = new double[N], fallback = new double[N], turmoil = new double[N],
+                wages = new double[N], income = new double[N], average = new double[N];
+            var changed = new JArray();
+            for (int s = 0; s < S; s++)
+            {
+                if (owner[s] != previous[s]) changed.Add(s);
+                int n = (int)owner[s];
+                if (n < 0) continue;
+                double total = 0;
+                for (int p = 0; p < P; p++)
+                {
+                    int i = s * P + p;
+                    double h = heads[i];
+                    total += h;
+                    if (!(h > 0)) continue;
+                    weight[n] += h;
+                    literacy[n] += h * lit[hasLit ? i : s];
+                }
+                pop[n] += total;
+                workers[n] += labour[s];
+                outOfWork[n] += jobless[s];
+                hungry[n] += famine[s];
+                fallback[n] += total * lit[hasLit ? s * P : s];
+                if (U == S && U != N) turmoil[n] += total * unrest[s];
+            }
+            c.Accounts(income, wages);
+            int slot = (int)packet["week"] % 13, weeks = Math.Min(13, (int)packet["weeks"] + 1);
+            var danger = new int[N];
+            for (int n = 0; n < N; n++)
+            {
+                Set(0, n, workers[n] > 0 ? outOfWork[n] / workers[n] : 0);
+                if (U == N) Set(1, n, unrest[n]);
+                else if (U == S && pop[n] > 0) Set(1, n, turmoil[n] / pop[n]);
+                if (weight[n] > 0) Set(2, n, literacy[n] / weight[n]);
+                else if (pop[n] > 0) Set(2, n, fallback[n] / pop[n]);
+                Set(3, n, pop[n] * 1000);
+                Set(4, n, workers[n] * 1000);
+                Set(5, n, wages[n]);
+                Set(6, n, income[n]);
+                if (spending != null) Set(7, n, spending[n]);
+                Set(8, n, pop[n] > 0 ? hungry[n] / pop[n] : 0);
+                if (works != null) Set(9, n, works[n]);
+                ring[n * 13 + slot] = feed[7][n];
+                double sum = 0;
+                for (int i = 0; i < 13; i++) sum += ring[n * 13 + i];
+                average[n] = sum / weeks;
+                danger[n] = feed[1][n] >= 45 && treasury[n] < 8 * average[n] ? 1 : 0;
+            }
+            return new JObject { ["data"] = Columns.Pack(feed[0], feed[1], feed[2], feed[3], feed[4], feed[5], feed[6],
+                feed[7], feed[8], feed[9], ring, average), ["weeks"] = weeks, ["danger"] = new JArray(danger),
+                ["defaults"] = Defaults(packet), ["changed"] = changed };
+        }
+
+        static JObject Accumulate(JObject packet, Columns c, int N, int S)
+        {
+            int G = (int)packet["G"], K = (int)packet["K"];
+            double[] owners = c.Read(S), par = c.Read(N), goods = c.Read(G),
+                prices = c.Read(S * G), production = c.Read(S * G), sold = c.Read(S * K),
+                income = c.Read(N), wages = c.Read(N), workers = c.Read(N), population = c.Read(N),
+                unemployment = c.Read(N), unrest = c.Read(N), famine = c.Read(N),
+                va = c.Read(N), inc = c.Read(N), wk = c.Read(N), labour = c.Read(N), pop = c.Read(N),
+                statePrices = c.Read(S * G), gp = c.Read(N * G), made = c.Read(N * G), services = c.Read(N * K),
+                annualUnemployment = c.Read(N), annualUnrest = c.Read(N), annualFamine = c.Read(N);
+            var valueAdded = new double[N];
+            c.Accounts(valueAdded);
+            var weeklyPrices = new double[N * G];
+            var states = new int[N];
+            for (int s = 0; s < S; s++)
+            {
+                int n = (int)owners[s];
+                if (n < 0) continue;
+                states[n]++;
+                double fx = par[n] == 0 ? 1 : par[n];
+                for (int g = 0; g < G; g++)
+                {
+                    if (goods[g] == 0) continue;
+                    int i = s * G + g, j = n * G + g;
+                    double price = prices[i] * fx;
+                    statePrices[i] += price;
+                    weeklyPrices[j] += price;
+                    made[j] += production[i];
+                }
+                for (int k = 0; k < K; k++) services[n * K + k] += sold[s * K + k];
+            }
+            var marks = new JArray();
+            bool close = (bool)packet["close"];
+            int yearWeeks = (int)packet["yearWeeks"] + 1;
+            for (int n = 0; n < N; n++)
+            {
+                double fx = par[n] == 0 ? 1 : par[n];
+                va[n] += valueAdded[n] * fx;
+                inc[n] += income[n] * fx;
+                wk[n] += wages[n] * fx;
+                labour[n] += workers[n];
+                pop[n] += population[n];
+                if (states[n] > 0)
+                    for (int g = 0; g < G; g++)
+                        if (goods[g] != 0) gp[n * G + g] += weeklyPrices[n * G + g] / states[n];
+                annualUnemployment[n] += unemployment[n];
+                annualUnrest[n] += unrest[n];
+                if (famine[n] > annualFamine[n]) annualFamine[n] = famine[n];
+                if (!close || yearWeeks <= 0) continue;
+                if (annualUnemployment[n] / yearWeeks > .15) marks.Add(new JArray(n, "ruinous"));
+                if (annualFamine[n] >= .10) marks.Add(new JArray(n, "famine"));
+                if (annualUnrest[n] / yearWeeks >= 50) marks.Add(new JArray(n, "turbulent"));
+            }
+            return new JObject { ["data"] = Columns.Pack(va, inc, wk, labour, pop, statePrices, gp, made, services,
+                annualUnemployment, annualUnrest, annualFamine), ["weeks"] = (int)packet["weeks"] + 1,
+                ["yearWeeks"] = yearWeeks, ["close"] = close, ["marks"] = marks };
+        }
+
+        public static JObject Run(JObject packet)
+        {
+            var c = new Columns((string)packet["data"]);
+            int n = (int)packet["N"], s = (int)packet["S"];
+            return (bool?)packet["score"] == true ? Accumulate(packet, c, n, s) : Feed(packet, c, n, s);
+        }
+    }
+}

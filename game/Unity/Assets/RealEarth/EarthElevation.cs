@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Buffers;
 using System.IO;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using static System.Math;
+using UnityEngine;
 
 namespace Ledger.RealEarth
 {
@@ -25,7 +27,20 @@ namespace Ledger.RealEarth
         readonly HashSet<int> verified=new();
         readonly List<int> desired=new();
         int revision;
-        int left=int.MaxValue,right,top,bottom;
+        // The fine grid occupies rows 0..127. Its parent occupies rows 128..191.
+        (int left,int right,int top,int bottom) coarse,fine;
+        double fineWeight;
+        public double Strength {get; private set;}
+        public int FineCount {get; private set;}
+        public int ParentCount {get; private set;}
+        public int Evictions {get; private set;}
+        public bool GpuEnabled=>pages!=null;
+        Texture2D pages,stage;
+        Texture2DArray layers;
+        readonly Color32[] table=new Color32[Columns*192];
+        readonly ushort[] upload=new ushort[Side*Side];
+        bool dirty;
+
         public int Count=>loaded.Count;
         public int Failures=>failedRows.Count;
         public bool Pending=>jobs.Count>0 || missing;
@@ -36,6 +51,7 @@ namespace Ledger.RealEarth
             public readonly short[] Samples=new short[Side*Side];
             public int Used;
             public double Fade;
+            public int Slot;
         }
         sealed class Batch
         {
@@ -79,37 +95,95 @@ namespace Ledger.RealEarth
             hashes=JObject.Parse(File.ReadAllText(checks));
         }
 
-        static int Key(int x,int y)=>y*Columns+(x&(Columns-1));
+        static int Key(int x,int y,int shift)
+        {
+            if(y<0 || y>=(Rows>>shift))return -1;
+            return (y+shift*Rows)*Columns+(x&((Columns>>shift)-1));
+        }
+
+        public void Bind(Material material)
+        {
+            if(!SystemInfo.supports2DArrayTextures || SystemInfo.maxTextureArraySlices<Capacity ||
+               !SystemInfo.SupportsTextureFormat(TextureFormat.R16) ||
+               (SystemInfo.copyTextureSupport & UnityEngine.Rendering.CopyTextureSupport.DifferentTypes)==0)return;
+            layers=new Texture2DArray(Side,Side,Capacity,TextureFormat.R16,false,true)
+                {filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+            layers.Apply(false,true);
+            stage=new Texture2D(Side,Side,TextureFormat.R16,false,true);
+            pages=new Texture2D(Columns,192,TextureFormat.RGBA32,false,true)
+                {filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            material.SetTexture("_Elevation",layers);
+            material.SetTexture("_Pages",pages);
+            dirty=true;
+        }
+
+        public void Release(Action<UnityEngine.Object> release)
+        {
+            release(layers);release(pages);release(stage);
+        }
+
+        void Upload(Tile tile)
+        {
+            if(!pages)return;
+            for(int i=0;i<upload.Length;i++)upload[i]=(ushort)(tile.Samples[i]+32768);
+            stage.SetPixelData(upload,0);
+            stage.Apply(false);
+            Graphics.CopyTexture(stage,0,0,layers,tile.Slot,0);
+            dirty=true;
+        }
+
+        public void Publish(Material material)
+        {
+            if(!pages)return;
+            if(dirty)
+            {
+                pages.SetPixelData(table,0);
+                pages.Apply(false);
+                dirty=false;
+            }
+            material.SetVector("_ElevationMix",new Vector4((float)Strength,(float)fineWeight,0,0));
+        }
 
         public void Request(double x,double south,double halfX,double halfY,double scale)
         {
-            int x0=(int)Floor((x-halfX+180)*Columns/360)-1;
-            int x1=(int)Floor((x+halfX+180)*Columns/360)+1;
-            int y0=Max(0,(int)Floor((south-halfY+85)*Rows/170)-1);
-            int y1=Min(Rows-1,(int)Floor((south+halfY+85)*Rows/170)+1);
-            if(scale<240 || (x1-x0+1)*(y1-y0+1)>Capacity)
+            (int left,int right,int top,int bottom) Bounds(int shift)
             {
-                desired.Clear();
-                left=int.MaxValue;
-                missing=false;
-                return;
+                int w=Columns>>shift,h=Rows>>shift;
+                return ((int)Floor((x-halfX+180)*w/360)-1,(int)Floor((x+halfX+180)*w/360)+1,
+                        Max(0,(int)Floor((south-halfY+85)*h/170)-1),Min(h-1,(int)Floor((south+halfY+85)*h/170)+1));
             }
-            if(left==x0 && right==x1 && top==y0 && bottom==y1)return;
-            (left,right,top,bottom)=(x0,x1,y0,y1);
+            var parent=Bounds(1);
+            var child=Bounds(0);
+            int count=(parent.right-parent.left+1)*(parent.bottom-parent.top+1);
+            int total=count+(child.right-child.left+1)*(child.bottom-child.top+1);
+            bool active=scale>=115 && count<=Capacity;
+            bool high=active && scale>=265 && total<=Capacity;
+            Strength=active?Ramp(Max(0,(scale-135)/110)):0;
+            fineWeight=high?Ramp(Max(0,(scale-310)/160)):0;
+            if(!active)parent=default;
+            if(!high)child=default;
+            if(parent==coarse && child==fine)return;
+            coarse=parent;fine=child;
             revision++;
             desired.Clear();
-            for(int j=y0;j<=y1;j++)
-            for(int i=x0;i<=x1;i++)
+            for(int shift=1;shift>=0;shift--)
             {
-                int key=Key(i,j);
-                desired.Add(key);
-                if(loaded.TryGetValue(key,out var tile))tile.Used=revision;
+                var bounds=shift==0?child:parent;
+                if(bounds==default)continue;
+                for(int j=bounds.top;j<=bounds.bottom;j++)
+                for(int i=bounds.left;i<=bounds.right;i++)
+                {
+                    int key=Key(i,j,shift);
+                    desired.Add(key);
+                    if(loaded.TryGetValue(key,out var tile))tile.Used=revision;
+                }
             }
-            double cx=(x+180)*Columns/360,cy=(south+85)*Rows/170;
             double Rank(int key)
             {
-                double dx=Abs(key%Columns+.5-cx);
-                return Min(dx,Columns-dx)+Abs(key/Columns+.5-cy);
+                int shift=key/Columns/Rows;
+                int w=Columns>>shift,h=Rows>>shift;
+                double dx=Abs(key%Columns+.5-(x+180)*w/360);
+                return (Min(dx,w-dx)+Abs(key/Columns%Rows+.5-(south+85)*h/170))*(1<<shift)-shift;
             }
             desired.Sort((a,b)=>Rank(a).CompareTo(Rank(b)));
             Schedule();
@@ -132,7 +206,8 @@ namespace Ledger.RealEarth
                         keys.Add(candidate);
                         if(keys.Count==4)break;
                     }
-                string name=$"terrain/7-{row}.bin";
+                int shift=row/Rows;
+                string name=$"terrain/{7-shift}-{row%Rows}.bin";
                 string expected=verified.Contains(row)?null:(string)hashes[name];
                 if(expected==null && !verified.Contains(row))
                 {
@@ -154,28 +229,33 @@ namespace Ledger.RealEarth
                 using var file=File.OpenRead(Path.Combine(root,name));
                 if(expected!=null && Digest(file)!=expected)throw new InvalidDataException("Checksum "+name);
                 using var reader=new BinaryReader(file);
-                foreach(int key in keys)
+                var bytes=ArrayPool<byte>.Shared.Rent(Side*Side*2);
+                try
                 {
-                    file.Position=(key%Columns)*4;
-                    long a=reader.ReadUInt32(),b=reader.ReadUInt32();
-                    if(local && (a==0 || b==0)){result.Tiles[key]=null;continue;}
-                    if(a<4*(Columns+1)||b<=a||b>file.Length||b-a>200000)
-                        throw new InvalidDataException("Tile offset "+key);
-                    file.Position=a;
-                    using var packed=new MemoryStream(reader.ReadBytes((int)(b-a)));
-                    using var inflate=new DeflateStream(packed,CompressionMode.Decompress);
-                    var bytes=new byte[Side*Side*2];
-                    for(int i=0;i<bytes.Length;)
+                    foreach(int key in keys)
                     {
-                        int n=inflate.Read(bytes,i,bytes.Length-i);
-                        if(n==0)throw new InvalidDataException("Short tile "+key);
-                        i+=n;
+                        file.Position=(key%Columns)*4;
+                        long a=reader.ReadUInt32(),b=reader.ReadUInt32();
+                        if(local && (a==0 || b==0)){result.Tiles[key]=null;continue;}
+                        if(a<4*((Columns>>(key/Columns/Rows))+1)||b<=a||b>file.Length||b-a>200000)
+                            throw new InvalidDataException("Tile offset "+key);
+                        file.Position=a;
+                        using var packed=new MemoryStream(reader.ReadBytes((int)(b-a)));
+                        using var inflate=new DeflateStream(packed,CompressionMode.Decompress);
+                        const int length=Side*Side*2;
+                        for(int i=0;i<length;)
+                        {
+                            int n=inflate.Read(bytes,i,length-i);
+                            if(n==0)throw new InvalidDataException("Short tile "+key);
+                            i+=n;
+                        }
+                        if(inflate.ReadByte()!=-1)throw new InvalidDataException("Oversized tile "+key);
+                        var tile=new Tile();
+                        Buffer.BlockCopy(bytes,0,tile.Samples,0,length);
+                        result.Tiles.Add(key,tile);
                     }
-                    if(inflate.ReadByte()!=-1)throw new InvalidDataException("Oversized tile "+key);
-                    var tile=new Tile();
-                    Buffer.BlockCopy(bytes,0,tile.Samples,0,bytes.Length);
-                    result.Tiles.Add(key,tile);
                 }
+                finally{ArrayPool<byte>.Shared.Return(bytes);}
             }
             catch(Exception error){result.Error=name+" "+error.Message;}
             return result;
@@ -202,15 +282,22 @@ namespace Ledger.RealEarth
                     {
                         if(pair.Value==null){absent.Add(pair.Key);continue;}
                         if(!desired.Contains(pair.Key))continue;
+                        pair.Value.Slot=loaded.Count;
                         if(loaded.Count==Capacity)
                         {
                             int victim=-1,oldest=int.MaxValue;
                             foreach(var item in loaded)
                                 if(item.Value.Used<oldest){oldest=item.Value.Used;victim=item.Key;}
+                            pair.Value.Slot=loaded[victim].Slot;
+                            table[victim]=default;
+                            if(victim/Columns>=Rows)ParentCount--;else FineCount--;
+                            Evictions++;
                             loaded.Remove(victim);
                         }
                         pair.Value.Used=revision;
                         loaded[pair.Key]=pair.Value;
+                        if(pair.Key/Columns>=Rows)ParentCount++;else FineCount++;
+                        Upload(pair.Value);
                     }
                 }
                 Schedule();
@@ -220,19 +307,33 @@ namespace Ledger.RealEarth
             {
                 if(!loaded.TryGetValue(key,out var tile)||tile.Fade>=1)continue;
                 tile.Fade=Min(1,tile.Fade+dt*5);
+                table[key]=new Color32((byte)(tile.Slot&255),(byte)(tile.Slot>>8),(byte)Round(255*tile.Fade),255);
+                dirty=true;
                 changed=true;
             }
             return changed;
         }
 
-        double Fade(int x,int y)=>loaded.TryGetValue(Key(x,y),out var tile)?tile.Fade:0;
+        double Fade(int x,int y,int shift)=>loaded.TryGetValue(Key(x,y,shift),out var tile)?tile.Fade:0;
         static double Ramp(double t)=>t>=1?1:t*t*(3-2*t);
-        public double Sample(double east,double south,double fallback,double strength)
+        public double Sample(double east,double south,double fallback)
         {
-            if(strength<=0 || left==int.MaxValue || Abs(south)>=85)return fallback;
-            double u=(east+180)*Columns/360,v=(south+85)*Rows/170;
+            if(Strength<=0 || Abs(south)>=85)return fallback;
+            // A fully resident fine tile needs no second set of lookups.
+            double weight=0;
+            double child=fineWeight>0?Level(east,south,0,out weight):0;
+            weight*=fineWeight;
+            if(weight>=1)return child;
+            double parent=Level(east,south,1,out double ready);
+            double coarseHeight=fallback+(parent-fallback)*(Strength*ready);
+            return coarseHeight+(child-coarseHeight)*weight;
+        }
+
+        double Level(double east,double south,int shift,out double ready)
+        {
+            double u=(east+180)*(Columns>>shift)/360,v=(south+85)*(Rows>>shift)/170;
             int x=(int)Floor(u),y=(int)v;
-            if(!loaded.TryGetValue(Key(x,y),out var tile))return fallback;
+            if(!loaded.TryGetValue(Key(x,y,shift),out var tile)){ready=0;return 0;}
             u=(u-x)*256;v=(v-y)*256;
             int i=(int)u,j=(int)v,k=(j+4)*Side+i+4;
             var h=tile.Samples;
@@ -243,11 +344,12 @@ namespace Ledger.RealEarth
             double f=tile.Fade;
             int dx=u<128?-1:1,dy=v<128?-1:1;
             double rx=Min(u,256-u)/12,ry=Min(v,256-v)/12;
-            if(rx<1)f=Min(f,Fade(x+dx,y)+Ramp(rx));
-            if(ry<1)f=Min(f,Fade(x,y+dy)+Ramp(ry));
-            if(rx<1 && ry<1)f=Min(f,Fade(x+dx,y+dy)+Ramp(Max(rx,ry)));
+            if(rx<1)f=Min(f,Fade(x+dx,y,shift)+Ramp(rx));
+            if(ry<1)f=Min(f,Fade(x,y+dy,shift)+Ramp(ry));
+            if(rx<1 && ry<1)f=Min(f,Fade(x+dx,y+dy,shift)+Ramp(Max(rx,ry)));
             double detail=Min(1,Max(0,m)*2.8*2.8/(255*255));
-            return fallback+(detail-fallback)*(strength*Ramp(f));
+            ready=Ramp(f);
+            return detail;
         }
     }
 }

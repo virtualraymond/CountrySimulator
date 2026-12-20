@@ -1,0 +1,137 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Ledger.Player
+{
+    public sealed partial class CampaignScreen
+    {
+        static readonly string[] ExtraPages = {
+            "state","registry","good","freight","overseas","radicals","interests",
+            "why","drawer","log","gazette","watch","olgoods","olmarket","oligs"
+        };
+
+        void DirectoryBar(VisualElement parent)
+        {
+            var bar = Row(parent);
+            bar.style.backgroundColor = (Color)new Color32(27, 46, 58, 255);
+            bar.style.paddingTop = bar.style.paddingLeft = 8;
+            void Link(string title, string route)
+            {
+                var button = Control(bar, title, () => Navigate(route));
+                button.style.marginBottom = 8;
+                button.style.backgroundColor = (Color)new Color32(43, 68, 80, 255);
+                button.style.color = (Color)new Color32(245, 222, 177, 255);
+            }
+            Link("States","state"); Link("Building registry","registry"); Link("Goods","good");
+            Link("Freight","freight"); Link("Overseas","overseas"); Link("Interest groups","interests");
+            Link("Radicals","radicals"); Link("Outliner","watch"); Link("Why?","why");
+            Link("Log","log"); Link("Gazette","gazette");
+        }
+
+        async void Navigate(string route, string selection = null, int initialTab = 0)
+        {
+            var panel = Panel();
+            Text(panel, "Reading the ledger…");
+            var active = session;
+            try
+            {
+                var view = await Task.Run(() => active.Inspect("ui/" + route + "|" + selection));
+                if (this == null || active != session) return;
+                if (selection != null) view["selection"] = selection;
+                view["initialTab"]=initialTab;
+                ShowInterface(route, view);
+            }
+            catch (Exception e) { if (this != null) Failed(Panel(), e); }
+        }
+
+        void ShowInterface(string route, JObject view)
+        {
+            switch (route)
+            {
+                case "state": case "good": case "registry": case "olmarket": case "olgoods":
+                    Industry(route, view); break;
+                case "freight": case "overseas": Transport(route, view); break;
+                case "interests": case "radicals": case "oligs": Society(route, view); break;
+                case "watch": Outliner(view); break;
+                case "why": case "drawer": ExplainEntry(view); break;
+                case "log": case "gazette": Journal(route, view); break;
+                default: throw new ArgumentException(route);
+            }
+            Frame(route);
+        }
+
+        async Task CheckInterface()
+        {
+            foreach (var route in ExtraPages)
+            {
+                var view = await Task.Run(() => session.Inspect("ui/" + route));
+                ShowInterface(route, view);
+                await Task.Yield();
+                if (page.Q<Button>() == null || page.Q<Label>() == null)
+                    throw new InvalidDataException("Empty screen " + route);
+                Debug.Log("Ledger interface checked " + route);
+            }
+            var population=await Task.Run(()=>session.Inspect("population"));
+            foreach(int tab in new[]{0,1,2,3})
+            {
+                if(tab==2) population["selectedState"]=population["states"].FirstOrDefault();
+                else population.Remove("selectedState");
+                Population(population,tab);
+                Frame("population");
+                await Task.Yield();
+                Debug.Log("Population checked "+tab);
+            }
+            ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
+            Frame("planner");
+            await Task.Yield();
+            var path = Environment.GetEnvironmentVariable("LEDGER_UI_CAPTURE");
+            if (string.IsNullOrEmpty(path)) return;
+            string capture=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")??"state";
+            if(capture=="planner") { }
+            else if(capture.StartsWith("budget-"))
+            {
+                Budget(await Task.Run(()=>session.Inspect("budget")),cmd=>session.Issue(cmd),int.Parse(capture.Substring(7)));
+                Frame("budget");
+            }
+            else if(capture.StartsWith("population-"))
+            {
+                Population(population,int.Parse(capture.Substring(11)));
+                Frame("population");
+            }
+            else if(ExtraPages.Contains(capture)) ShowInterface(capture,await Task.Run(()=>session.Inspect("ui/"+capture)));
+            else Render(capture,await Task.Run(()=>session.Inspect(PanelSource(capture))));
+            await CaptureInterface(path);
+        }
+
+        async Task CaptureInterface(string path)
+        {
+            var settings = GetComponent<UIDocument>().panelSettings;
+            var target = new RenderTexture(Screen.width,Screen.height,24);
+            target.Create();
+            settings.targetTexture = target;
+            for (int i=0; i<6; i++) await Task.Yield();
+            var old = RenderTexture.active;
+            var texture = new Texture2D(target.width,target.height,TextureFormat.RGB24,false);
+            try
+            {
+                RenderTexture.active = target;
+                texture.ReadPixels(new Rect(0,0,target.width,target.height),0,0);
+                texture.Apply();
+                File.WriteAllBytes(path, texture.EncodeToPNG());
+            }
+            finally
+            {
+                RenderTexture.active = old;
+                settings.targetTexture = null;
+                target.Release();
+                Destroy(target);
+                Destroy(texture);
+            }
+        }
+    }
+}

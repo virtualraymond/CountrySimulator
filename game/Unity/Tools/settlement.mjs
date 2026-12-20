@@ -1,0 +1,254 @@
+import { populationReport } from './views/population.mjs';
+import { statusUI } from './views/status-ui.mjs';
+import { isStateSite } from './core/fiscal/statebuild.js';
+import { interfaceView, recordJournal } from './views/interface.mjs';
+import { institutionPacket, applyGrowth } from './views/institutions.mjs';
+import { methodInputs } from './views/buildings.mjs';
+import { diplomacy, recordMoves } from './views/diplomacy.mjs';
+import { budgetUI } from './views/budget-ui.mjs';
+import { debt } from './views/debt.mjs';
+import { workforce } from './views/workforce.mjs';
+import { summariseHouseholds } from './worker/host.js';
+import { trade } from './views/trade.mjs';
+import { events, eventStatus, recordEvents } from './views/events.mjs';
+import { verdict } from './views/verdict.mjs';
+import * as people from './core/people.js';
+import { research } from './views/research.mjs';
+import { createForecast } from './worker/forecast.js';
+import { construction, recordWork, trends } from './views/construction.mjs';
+import { laws } from './views/laws.mjs';
+// Transitional desktop worker. Private, line-delimited stdio to one Unity player.
+import { createInterface } from 'node:readline';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { prepare, settle, packBuildings, productionInputs } from './week.mjs';
+import { restoreRng } from './core/rng.js';
+import { createSim, COMMAND_HANDLERS } from './core/tick.js';
+import { createLedger } from './core/ledger.js';
+import { PHASE3_CHECKS } from './core/finance/checks.js';
+import { PHASE2_CHECKS } from './core/trade/checks.js';
+import { makeEnvelope, openEnvelope } from './saves/envelope.js';
+import { capOf } from './core/fiscal/budget.js';
+import { lawForbidding, methodOpen, stepOpen, taxOpen } from './core/research/gates.js';
+import { liveRetools } from './core/finance/investment.js';
+
+const content = fileURLToPath(new URL('../', import.meta.url));
+const scratch = process.argv[2];
+const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
+let sim, ledger, n, result = '', gameVersion;
+const receipts = [];
+let purchases, forecast, warnings, activeWeek, opening;
+const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind, handler]) => [kind, (ctx, cmd) => {
+  if (!cmd.args?.receiptId || cmd.src === 'ai') return handler(ctx, cmd);
+  let rejection;
+  const value = handler({...ctx, alert(a) {
+    if (a.kind === 'command-rejected') rejection = a.code;
+    ctx.alert(a);
+  }}, cmd);
+  receipts.push(kind.replaceAll('_',' ') + (rejection ? ' declined · ' + rejection.replaceAll('_',' ') : ' accepted'));
+  return value;
+}]));
+
+async function start({map, fresh, seed, nation, network, inbox, version}) {
+  purchases = null;
+  forecast = createForecast();
+  warnings = [];
+  const entry = catalog.find(m => m.id === map);
+  if (!entry) throw Error('Unknown map');
+  const tables = JSON.parse(await readFile(join(content, map + '.runtime.json'), 'utf8'));
+  for (const table of Object.values(tables)) table.index = new Map(table.rows.map((r,i) => [r.id,i]));
+  const options = {tables, tablesHash:entry.hash};
+  if (fresh) {
+    sim = createSim({...options, seed, network});
+    sim.inbox.push(...inbox);
+  } else {
+    const opened = openEnvelope(await readFile(scratch, 'utf8'), options);
+    sim = opened.sim;
+    result = opened.notes.map(note => note.kind).join(' · ');
+  }
+  n = tables.nations.index.get(nation);
+  if (n == null) throw Error('Nation absent from selected map');
+  gameVersion = version;
+  recordJournal(sim,[]);
+  recordWork(sim);
+  ledger = createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
+}
+
+function describe(panel) {
+  const {world:w, tables:t} = sim;
+  const nation = t.nations.rows[n].id;
+  const states = t.states.rows.map((_,i) => i).filter(i => w.states.nation[i] === n);
+  const v = {nation, week:w.week, states:states.map(i=>t.states.rows[i].id),
+    population:states.map(i=>w.households.pop[i]), treasury:w.nations.treasury[n],
+    debt:w.nations.debt?.[n] ?? 0, econ:w.nations.econ[n], result,
+    ended:w.progress?.over?.kind, alerts:[]};
+  if (panel?.startsWith('ui/')) return Object.assign(v, interfaceView(sim,n,panel.slice(3)));
+  if (panel === 'markets') {
+    v.markets = {};
+    const count = t.goods.rows.length;
+    const history = trends(sim);
+    v.markets.weekly = states.flatMap(s=>Array.from({length:count},(_,g)=>
+      history.series({field:'price',index:s*count+g}).values[0]));
+    for (const key of ['price','base','supply','demand','fill','band'])
+      v.markets[key] = states.flatMap(s=>Array.from(w.markets[key].subarray(s*count,(s+1)*count)));
+  }
+  if (panel === 'buildings') {
+    v.methodInputs = methodInputs(sim,n);
+    v.buildings = w.buildings.filter(b=>w.states.nation[b.state]===n);
+    v.methodLocks = {};
+    for (const m of t.methods?.rows ?? []) if (!methodOpen(w,t,n,m.id)) v.methodLocks[m.id] = m.needsText || 'Requires research';
+    for (const r of t.methodsteps?.rows ?? []) if (!stepOpen(w,t,n,r)) v.methodLocks[r.id] = r.needsText || 'Requires research';
+    for (const r of t.methodsteps?.rows ?? []) {
+      const law = lawForbidding(w,t,n,r);
+      if (law) v.methodLocks[r.id] ??= 'Forbidden by ' + law;
+    }
+    v.retooling = [...liveRetools(w)].map(b=>w.buildings[b].id);
+  }
+  if (panel === 'budget') {
+    v.books = budgetUI(sim,n);
+    const f = w.fiscal, slice = (a,len)=>a ? Array.from(a.subarray(n*len,(n+1)*len)) : Array(len).fill(0);
+    v.fiscal = {cap:capOf(w,n),open:[0,1,2,3,4].map(k=>taxOpen(w,t,n,k)),autoBudget:w.ai?.autoBudget?.[n]??0,
+      taxWeek:slice(w.flows.taxWeek,6), spendWeek:slice(w.flows.spendWeek,18)};
+    for (const [k,len] of Object.entries({on:5,rate:5,band:3,duty:t.goods.rows.length,level:18}))
+      v.fiscal[k] = slice(f[k],len);
+    for (const k of ['works','worksPaused','worksAutoPause','forced','pace']) v.fiscal[k]=f[k]?.[n]??0;
+  }
+  if (panel === "research") v.research = research(sim,n);
+  if (panel === "laws") v.laws = laws(sim,n);
+  if (panel === "construction") v.construction = construction(sim,n);
+  v.eventStatus = eventStatus(sim,n);
+  if (!panel) {
+    v.institutions = institutionPacket(sim);
+    v.statusUI = statusUI(sim,n);
+    v.outliner = {
+      groups:interfaceView(sim,n,'oligs').society?.groups ?? [],
+      goods:interfaceView(sim,n,'olmarket').commodities ?? [],
+      paused:!!w.fiscal?.worksPaused?.[n],
+      projects:(w.sites??[]).filter(x=>!x.done&&!x.abandoned&&w.states.nation[x.state]===n)
+        .map(x=>({type:x.type,state:t.states.rows[x.state].name,public:isStateSite(x),work:x.crewWeeks>0?x.workDone/x.crewWeeks:0}))
+    };
+    v.watch = interfaceView(sim,n,'watch');
+    const byBuilding = new Map();
+    for (const a of w.alerts.splice(0).concat(warnings)) {
+      let s = typeof a.state === 'number' ? a.state : t.states.index.get(a.state);
+      if (a.state == null && a.building != null) {
+        if (!byBuilding.size) for (const b of w.buildings) byBuilding.set(b.id,b.state);
+        s = byBuilding.get(a.building);
+      }
+      const mine = a.nation != null ? a.nation === nation || a.nation === n :
+        s != null && s >= 0 ? w.states.nation[s] === n : null;
+      if (mine !== false) v.alerts.push(a);
+    }
+  }
+  if (panel === 'events') v.events = events(sim,n);
+  if (panel === 'history') v.history = Object.fromEntries(['treasury','debt','ownersCash','conGov','conPriv'].map(field=>
+    [field,trends(sim).series({field,index:n}).values[0]]));
+  if (panel === 'diplomacy') v.diplomacy = diplomacy(sim,n);
+  if (panel === 'debt') v.debt = debt(sim,n);
+  if (panel === 'workforce') v.workforce = workforce(sim,n,purchases);
+  if (panel === 'trade') v.trade = trade(sim,n);
+  if (panel === 'verdict') v.verdict = verdict(sim,n);
+  if (panel === 'population' || panel?.startsWith('population|')) {
+    v.report = populationReport(sim,n,purchases,panel);
+    v.unemployment = people.unemployment(w,n);
+    v.households = states.map(s => Array.from({length:people.nProf(t)},(_,p) => {
+      const g=people.groupOf(w,s,p), h=w.households;
+      return { heads:h.heads[g], employed:h.employed[g], plots:h.onPlot?.[g] ?? 0,
+        unemployed:people.joblessGroup(w,s,p), vacancies:w.labour.vacant[g], wage:people.wageWeek(w,t,s,p),
+        living:people.solOf(w,g), food:h.foodFill[g], literacy:w.pop?.lit?.[g], cash:h.cash[g] };
+    }));
+  }
+  return v;
+}
+
+async function handle(msg) {
+  if (activeWeek && msg.action!=='settle' && (activeWeek.phase!=='day'||!opening))
+    throw Error('Incomplete settlement. Reload the campaign.');
+  if (msg.action==='prepare' && msg.allowPause) {
+    // Keep the checkpoint free of in-progress transactions. Midweek orders
+    // belong after the AI orders at the next opening.
+    opening={...sim,world:structuredClone(sim.world),rng:restoreRng(sim.rng.getState()),
+      inbox:structuredClone(sim.inbox),openingCount:sim.openingCount??sim.inbox.length};
+  }
+  if (msg.action === 'start') await start(msg);
+  if (Number.isInteger(msg.day)) {
+    const cursor=activeWeek?opening:sim;
+    applyGrowth(cursor,msg.day,msg.sizes);
+    if ((cursor.world.dayOfWeek ?? 0) !== msg.day) throw Error('Day cursor diverged');
+  }
+  if (msg.action === 'queue') {
+    const cmd = msg.command;
+    if (!Object.hasOwn(handlers,cmd.kind)) throw Error('Invalid command');
+    cmd.args ??= {};
+    if (!Number.isSafeInteger(msg.seq)) throw Error('Invalid sequence');
+    cmd.args.receiptId = 'desktop-' + msg.seq;
+    const queued={...cmd,seq:msg.seq};
+    if (activeWeek) {
+      opening.inbox.push(queued);
+      activeWeek.late.push(queued);
+    } else sim.inbox.push(queued);
+    return {queued:true};
+  }
+  if (msg.action === 'prepare') {
+    if (msg.week !== sim.world.week || msg.day !== 6) throw Error('Incomplete daily settlement');
+    if (sim.world.progress?.over) throw Error('This campaign has ended');
+    receipts.length = 0;
+    activeWeek = {failed:true};
+    activeWeek = prepare(sim,handlers,ledger);
+    return {week:sim.world.week,relay:activeWeek.relay,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
+  }
+  if (msg.action === 'settle') {
+    if (!activeWeek || activeWeek.failed || msg.week !== (activeWeek.openingWeek ?? sim.world.week)) throw Error('Unexpected settlement');
+    const pending = activeWeek;
+    activeWeek = {failed:true};
+    const iterator = pending.iterator ?? settle(pending,msg.runs,msg.stages,msg.production,msg.offers,msg.order);
+    if (pending.phase !== msg.phase) throw Error('Settlement phase mismatch');
+    const part = iterator.next(msg.phase==='decisions'?JSON.parse(msg.result):msg.result);
+    if (!part.done) {
+      // Final cabinet updates read the new calendar week before this settlement returns.
+      // Every continuation still belongs to the week accepted at the first request.
+      activeWeek = {iterator,phase:part.value.phase,late:pending.late,openingWeek:msg.week};
+      return part.value;
+    }
+    const {reasons,scratch} = part.value;
+    activeWeek = null;
+    opening = null;
+    purchases = summariseHouseholds(sim,scratch?.hh);
+    if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
+    recordJournal(sim,reasons);
+    recordEvents(sim,n,reasons);
+    recordMoves(sim,reasons);
+    warnings = forecast.next(sim,trends(sim),n);
+    recordWork(sim);
+    if (receipts.length) result = 'Week ' + sim.world.week + ' · ' + receipts.join(' · ');
+  }
+  if (msg.action === 'save') {
+
+    const envelope = makeEnvelope(opening??sim,{gameVersion,nation:sim.tables.nations.rows[n].id});
+    await writeFile(scratch, JSON.stringify(envelope));
+    return {saved:true};
+  }
+  if (!opening) return describe(msg.panel);
+  // Keep weekly history keyed by the session identity. Panel readers must
+  // never mutate a checkpoint or the in-flight economy.
+  const {world,rng,inbox}=sim;
+  try {
+    sim.world=structuredClone(opening.world);
+    sim.rng=restoreRng(opening.rng.getState());
+    sim.inbox=structuredClone(opening.inbox);
+    return describe(msg.panel);
+  } finally { Object.assign(sim,{world,rng,inbox}); }
+}
+
+const timing=process.env.LEDGER_EXCHANGE_TIMING==='1';
+for await (const line of createInterface({input:process.stdin, crlfDelay:Infinity})) {
+  try {
+    const msg=JSON.parse(line);
+    const start=timing?performance.now():0;
+    const reply=await handle(msg);
+    if(timing) reply._workerMs=performance.now()-start;
+    process.stdout.write(JSON.stringify(reply)+'\n');
+  }
+  catch (e) { process.stdout.write(JSON.stringify({error:e.message}) + '\n'); }
+}

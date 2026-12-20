@@ -127,6 +127,51 @@ Console.WriteLine($"769 states, 130 nations, four viewports, worst reversal drif
 
 // Replay actual browser inputs against the C# camera on a flat reference plane.
 // Projection and pitch differ between engines, so compare navigation invariants.
+if(args.Length>1)
+{
+    using var fixture=JsonDocument.Parse(File.ReadAllBytes(args[1]));
+    var root=fixture.RootElement;
+    float[] Values(string key)=>root.GetProperty(key).EnumerateArray().Select(v=>v.GetSingle()).ToArray();
+    var values=Values("landscape");
+    var rails=Values("rails");
+    var ports=Values("ports");
+    int links=root.GetProperty("legs").GetInt32();
+    Check(root.GetProperty("states").GetInt32()==rows.Length && links>256,"snapshot dimensions");
+    var activity=new EarthActivity(rows.Length,links);
+    activity.Publish(0,values,rails,ports);
+    Check(activity.DirtyStates.Count==rows.Length && activity.DirtyLegs.Count==links,"initial publication");
+    for(int i=0;i<rows.Length;i++)
+    {
+        var s=activity[i];
+        Check(new[]{s.PopulationThousands,s.RuralLevels,s.PortLevels,s.MineLevels,
+            s.IndustrialLevels,s.IndustrialOutput,s.OtherLevels}.SequenceEqual(values.Skip(i*7).Take(7))
+            && s.PortUsed==ports[i],"state "+i);
+    }
+    for(int i=0;i<links;i++)Check(activity.RailLevels(i)==rails[i],"link "+i);
+    activity.Publish(1,values,rails,ports);
+    Check(activity.DirtyStates.Count==0 && activity.DirtyLegs.Count==0,"idle");
+    int lastState=rows.Length-1;
+    values[lastState*7+1]++;
+    rails[260]++;
+    ports[256]++;
+    Check(activity[lastState].RuralLevels!=values[lastState*7+1] && activity.RailLevels(260)!=rails[260]
+        && activity[256].PortUsed!=ports[256],"no shared arrays");
+    activity.Publish(1,values,rails,ports);
+    Check(activity.DirtyStates.SequenceEqual(new[]{256,lastState}) &&
+        activity.DirtyLegs.SequenceEqual(new[]{260}),"same-week correction");
+    bool rejected=false;
+    try { activity.Publish(2,values,rails,new float[1]); }
+    catch(ArgumentException){rejected=true;}
+    Check(rejected && activity.Week==1 && activity.DirtyStates.Count==2,"atomic invalid update");
+    activity.Publish(2,values,null,Array.Empty<float>());
+    Check(activity[lastState].PortUsed==null && activity.RailLevels(260)==null &&
+        activity.DirtyStates.Count==rows.Length && activity.DirtyLegs.Count==links,"missing data");
+    activity.Publish(3,values,rails,ports);
+    activity.Publish(0,values,rails,ports);
+    Check(activity.DirtyStates.Count==rows.Length && activity.DirtyLegs.Count==links,"rewind");
+    Console.WriteLine($"Activity v{EarthActivity.Version} checked {rows.Length} states and {links} transport links");
+}
+
 if (args.Length != 0)
 {
     using var trace = JsonDocument.Parse(File.ReadAllBytes(args[0]));

@@ -1,0 +1,299 @@
+using System;
+using System.Collections.Generic;
+
+namespace Ledger.Simulation.Markets
+{
+    // IDs follow core/money.js, core/market/rationing.js and core/state.js.
+    public enum Holder { None, Building, Households, Owners, Treasury, Trader, Site, Overseas }
+    public enum BuyerClass { Store, Elite, Household, Building, Trader, Site }
+    public enum EconomicSystem { Traditional, Market, Mixed, Planned }
+
+    public struct Buy
+    {
+        public Holder Type;
+        public BuyerClass Class;
+        public int Id, Profession, Building, Tag;
+        public double Quantity, CurrentUse, Bid, Wanted, Got;
+        internal double Priority;
+
+        internal double Demand(double price) => price <= Bid ? Quantity :
+            Type == Holder.Households ? Quantity * Bid / price : 0;
+    }
+
+    public struct Sell
+    {
+        public Holder Type;
+        public int Id, Tag;
+        public double Quantity, Sales, Anchor, Trend, Output, Offered, Got;
+        internal double Price, Normal;
+    }
+
+    // Policy is resolved by the caller for this nation and item. Only matching
+    // decree building indices belong in BlockedBuildings.
+    public struct RationPolicy
+    {
+        public EconomicSystem Law;
+        public bool Staple;
+        public string[] PlanOrder;
+        public ISet<int> BlockedBuildings;
+        public Action<OrderBook, EconomicSystem, double, double, double> OnRation;
+    }
+
+    public sealed class OrderBook : IComparer<int>
+    {
+        public int State { get; private set; }
+        public int Item { get; private set; }
+        public bool IsService { get; private set; }
+        public int BuyCount { get; private set; }
+        public int SellCount { get; private set; }
+        public double BuyTotal { get; private set; }
+        public double SellTotal { get; private set; }
+        public double Price { get; private set; }
+        public double Rationed { get; private set; }
+        public double SoldTotal { get; private set; }
+        public double ShelfLeft { get; private set; }
+        public double NormalTotal { get; private set; }
+        public double? OfferAtPrice { get; private set; }
+        public ReadOnlySpan<Buy> Buyers => buyers.AsSpan(0, BuyCount);
+        public ReadOnlySpan<Sell> Sellers => sellers.AsSpan(0, SellCount);
+        Buy[] buyers;
+        Sell[] sellers;
+        int[] queue;
+        static readonly string[] Plan = { "hh_staple", "state", "industry", "other" };
+
+        public OrderBook(int capacity = 64)
+        {
+            buyers = new Buy[Math.Max(1, capacity)];
+            sellers = new Sell[buyers.Length];
+            queue = new int[buyers.Length];
+            Reset(-1, -1, false);
+        }
+
+        public void Reset(int state, int item, bool service)
+        {
+            State = state;
+            Item = item;
+            IsService = service;
+            BuyCount = SellCount = 0;
+            BuyTotal = SellTotal = Price = Rationed = SoldTotal = ShelfLeft = NormalTotal = 0;
+            OfferAtPrice = null;
+        }
+
+        public int AddBuy(Holder type, int id, double quantity, double bid, BuyerClass cls,
+            int profession = -1, int building = -1, int tag = -1, double? currentUse = null)
+        {
+            if (!(quantity > 0)) return -1;
+            if (BuyCount == buyers.Length)
+            {
+                Array.Resize(ref buyers, BuyCount * 2);
+                Array.Resize(ref queue, buyers.Length);
+            }
+            buyers[BuyCount] = new Buy { Type = type, Id = id, Quantity = quantity, Bid = bid, Class = cls,
+                Profession = profession, Building = building, Tag = tag, CurrentUse = currentUse ?? quantity };
+            BuyTotal += quantity;
+            return BuyCount++;
+        }
+
+        public int AddSell(Holder type, int id, double quantity, int tag = -1, double sales = -1,
+            double anchor = 0, double trend = 0, double? output = null)
+        {
+            if (!(quantity > 0)) return -1;
+            if (SellCount == sellers.Length) Array.Resize(ref sellers, SellCount * 2);
+            sellers[SellCount] = new Sell { Type = type, Id = id, Quantity = quantity, Tag = tag,
+                Sales = sales, Anchor = anchor, Trend = trend, Output = output ?? sales };
+            SellTotal += quantity;
+            return SellCount++;
+        }
+
+        public void ClearFixed()
+        {
+            double r = BuyTotal <= SellTotal ? (SellTotal > 0 ? BuyTotal / SellTotal : 0) : SellTotal / BuyTotal;
+            for (int i = 0; i < BuyCount; i++)
+                buyers[i].Got = BuyTotal <= SellTotal ? buyers[i].Quantity : buyers[i].Quantity * r;
+            for (int i = 0; i < SellCount; i++)
+                sellers[i].Got = BuyTotal <= SellTotal ? Math.Min(sellers[i].Quantity, sellers[i].Quantity * r) : sellers[i].Quantity;
+        }
+
+        double Supply(double p, PriceCurve curve, bool record = false)
+        {
+            double total = 0, last = double.NaN, ratio = 0;
+            for (int j = 0; j < SellCount; j++)
+            {
+                ref Sell s = ref sellers[j];
+                double amount = s.Quantity;
+                if (p < s.Price * curve.Top)
+                {
+                    if (last != s.Price)
+                    {
+                        last = s.Price;
+                        ratio = curve.ReserveRatio(p / last);
+                    }
+                    double keep = s.Normal * (curve.Cover * ratio);
+                    if (keep > 0) amount = Math.Max(0, amount - keep);
+                }
+                if (record) s.Offered = amount;
+                total += amount;
+            }
+            return total;
+        }
+
+        double Demand(double p)
+        {
+            double total = 0;
+            for (int i = 0; i < BuyCount; i++) total += buyers[i].Demand(p);
+            return total;
+        }
+
+        public double ClearUniform(double basis, PriceCurve curve, RationPolicy policy,
+            double current = 0, double cap = double.PositiveInfinity, double floor = 0)
+        {
+            if (IsService && curve.Cover != PriceCurve.ServiceCover)
+                curve = new PriceCurve(curve.Cover, curve.Eta, true);
+            floor = Math.Max(floor, basis * PriceCurve.Floor);
+            cap = Math.Min(cap, basis * PriceCurve.Ceiling);
+            double minAnchor = double.PositiveInfinity, lowAsk = double.PositiveInfinity, top = 0;
+            NormalTotal = 0;
+            for (int j = 0; j < SellCount; j++)
+            {
+                ref Sell s = ref sellers[j];
+                s.Price = s.Anchor > 0 ? s.Anchor : basis;
+                s.Normal = s.Sales >= 0 ? s.Sales : s.Quantity / curve.Cover;
+                NormalTotal += s.Output >= 0 ? s.Output : s.Normal;
+                minAnchor = Math.Min(minAnchor, s.Price);
+                top = Math.Max(top, s.Price * curve.Top);
+                lowAsk = Math.Min(lowAsk, curve.ShelfPrice(s.Price, s.Quantity, s.Normal));
+            }
+            if (!(top > 0)) top = basis * curve.Top;
+            double p;
+            if (BuyCount == 0 && SellTotal <= 0) p = basis;
+            else if (SellTotal <= 0)
+            {
+                double maxBid = 0;
+                for (int i = 0; i < BuyCount; i++) if (buyers[i].Bid > maxBid) maxBid = buyers[i].Bid;
+                p = maxBid > 0 ? Math.Min(top, maxBid) : current > 0 ? current : basis;
+            }
+            else if (Demand(top) > SellTotal * (1 + 1e-12) + 1e-12) p = top;
+            else
+            {
+                double lo = Math.Max(floor, minAnchor * .001), hi = top;
+                if (lo >= hi) p = hi;
+                else if (Supply(lo, curve) >= Demand(lo)) p = lo;
+                else
+                {
+                    for (int step = 0; step < 60; step++)
+                    {
+                        double mid = Math.Sqrt(lo * hi);
+                        if (Supply(mid, curve) >= Demand(mid)) hi = mid;
+                        else lo = mid;
+                    }
+                    // Preserve a discontinuous industrial order at its exact bid.
+                    double bid = -1;
+                    for (int i = 0; i < BuyCount; i++)
+                    {
+                        double x = buyers[i].Bid;
+                        if (buyers[i].Type != Holder.Households && x >= lo && x < hi && x > bid) bid = x;
+                    }
+                    p = bid > 0 ? bid : hi;
+                }
+                p = Math.Max(p, lowAsk);
+            }
+            Price = p = Math.Min(cap, Math.Max(floor, p));
+            double offered = Supply(p, curve, true), wanted = 0;
+            OfferAtPrice = offered;
+            for (int i = 0; i < BuyCount; i++)
+            {
+                ref Buy b = ref buyers[i];
+                b.Got = b.Wanted = b.Demand(p);
+                wanted += b.Wanted;
+            }
+            double sold = wanted;
+            if (wanted > offered * (1 + 1e-12) + 1e-12) sold = Allocate(policy, offered, wanted);
+            Rationed = wanted - sold;
+            SoldTotal = Math.Min(sold, offered);
+            double ratio = offered > 0 ? SoldTotal / offered : 0;
+            ShelfLeft = 0;
+            for (int j = 0; j < SellCount; j++)
+            {
+                ref Sell seller = ref sellers[j];
+                seller.Got = seller.Offered * ratio;
+                ShelfLeft += seller.Quantity - seller.Got;
+            }
+            return Price;
+        }
+
+        public int Band(double cover, double basis)
+        {
+            if (Rationed > 1e-12 && Price >= basis * PriceCurve.Ceiling * (1 - 1e-9)) return 1;
+            return ShelfLeft > 1e-9 && ShelfLeft > 2 * cover * NormalTotal ? -1 : 0;
+        }
+
+        int IComparer<int>.Compare(int a, int b)
+        {
+            int cmp = buyers[a].Priority.CompareTo(buyers[b].Priority);
+            return cmp == 0 ? a.CompareTo(b) : cmp;
+        }
+
+        int PlanRank(Buy b, RationPolicy policy)
+        {
+            string token = !IsService && policy.Staple && (b.Class == BuyerClass.Household || b.Class == BuyerClass.Elite)
+                && (b.Type == Holder.Households || b.Type == Holder.Owners) ? "hh_staple" :
+                b.Class == BuyerClass.Store || b.Type == Holder.Treasury ? "state" :
+                b.Class == BuyerClass.Building ? "industry" : "other";
+            string[] order = policy.PlanOrder ?? Plan;
+            int rank = Array.IndexOf(order, token);
+            if (rank < 0) rank = Array.IndexOf(order, "other");
+            return rank < 0 ? order.Length : rank;
+        }
+
+        double Allocate(RationPolicy policy, double supply, double demand)
+        {
+            int count = 0;
+            for (int i = 0; i < BuyCount; i++)
+            {
+                ref Buy b = ref buyers[i];
+                b.Got = 0;
+                if (policy.Law == EconomicSystem.Traditional)
+                {
+                    if (b.Class == BuyerClass.Building && policy.BlockedBuildings?.Contains(b.Building) == true) continue;
+                    b.Priority = b.Class == BuyerClass.Store ? 0 : b.Class == BuyerClass.Elite ? 1 : 2;
+                }
+                else if (policy.Law == EconomicSystem.Planned) b.Priority = PlanRank(b, policy);
+                else b.Priority = double.IsNaN(b.Bid) || double.IsInfinity(b.Bid) ? double.PositiveInfinity : -b.Bid;
+                queue[count++] = i;
+            }
+            Array.Sort(queue, 0, count, this);
+            double left = supply;
+            for (int start = 0; start < count && left > 0;)
+            {
+                int end = start;
+                double total = 0;
+                while (end < count && buyers[queue[end]].Priority == buyers[queue[start]].Priority)
+                    total += buyers[queue[end++]].Wanted;
+                bool full = total <= left;
+                double share = full ? 1 : left / total, sum = 0;
+                for (int k = start; k < end; k++)
+                {
+                    ref Buy b = ref buyers[queue[k]];
+                    b.Got = full ? b.Wanted : k == end - 1 ? Math.Min(b.Wanted, Math.Max(0, left - sum)) : b.Wanted * share;
+                    sum += b.Got;
+                }
+                left = full ? left - total : 0;
+                start = end;
+            }
+            double got = 0, min = 1, max = 0;
+            for (int i = 0; i < BuyCount; i++)
+            {
+                ref Buy b = ref buyers[i];
+                if (!(b.Got >= 0) || b.Got > b.Wanted * (1 + 1e-9) + 1e-12)
+                    throw new InvalidOperationException("Invalid ration for buyer " + i);
+                got += b.Got;
+                double fill = b.Wanted > 0 ? b.Got / b.Wanted : 1;
+                min = Math.Min(min, fill);
+                max = Math.Max(max, fill);
+            }
+            if (got > supply * (1 + 1e-9) + 1e-12) throw new InvalidOperationException("Rations exceed offers");
+            policy.OnRation?.Invoke(this, policy.Law, demand - supply, min, max);
+            return got;
+        }
+    }
+}

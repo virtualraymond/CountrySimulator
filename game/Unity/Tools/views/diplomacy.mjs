@@ -1,0 +1,55 @@
+import { answerDetail } from '../worker/detail.js';
+
+// Match the two actor forms in the browser's Moves tab. Keep only display
+// fields, outside the world so looking at recent decisions cannot affect saves.
+const history = new WeakMap();
+const kinds = new Set(['ai','law','research','diplo','bond','budget','event','central','politics','lend','bank','verdict']);
+export function recordMoves(sim, reasons) {
+  const moves = history.get(sim) ?? new Map(), nations = sim.tables.nations;
+  for (const r of reasons ?? []) {
+    if (!kinds.has(r.kind)) continue;
+    const actor = r.actor?.id;
+    const id = Number.isInteger(actor) ? nations.rows[actor]?.id : actor;
+    if (!nations.index.has(id)) continue;
+    const list = moves.get(id) ?? [], target = r.target?.id;
+    const act = r.act, kind = r.kind, week = r.week;
+    const prior = list.findIndex(x => x.target === target && week-x.week <= 4 &&
+      (x.act === act || (x.kind === 'ai' && x.act === 'event' && kind === 'event' && act === 'choose')));
+    if (prior >= 0) list.splice(prior,1);
+    list.unshift({act, kind, week, target});
+    if (list.length > 20) list.pop();
+    moves.set(id,list);
+  }
+  history.set(sim,moves);
+}
+
+export function diplomacy(sim,n) {
+  const env = {sim, me:n}, w = sim.world, rows = sim.tables.nations.rows, me = rows[n].id;
+  const ag = answerDetail(env,{what:'agreements'});
+  const claims = answerDetail(env,{what:'claims',args:{}});
+  // The browser prices smoothed cross-border shipments at the domestic end.
+  const flows = rows.map(()=>({buy:new Map(),sell:new Map()}));
+  for (const r of w.trade?.routes ?? []) {
+    if (r.blocked || !(r.avg>0) || r.src<0 || r.dst<0) continue;
+    const src=w.states.nation[r.src], dst=w.states.nation[r.dst];
+    if (src===dst || (src!==n && dst!==n)) continue;
+    const at=src===n?r.src:r.dst, bucket=src===n?flows[dst].sell:flows[src].buy;
+    const value=r.avg*w.markets.price[at*w.dims.nGoods+r.good];
+    if (value>0) bucket.set(r.good,(bucket.get(r.good) ?? 0)+value);
+  }
+  const top = bucket => [...bucket].sort((a,b)=>b[1]-a[1]).slice(0,3)
+    .map(([g,value])=>({good:sim.tables.goods.rows[g].name ?? sim.tables.goods.rows[g].id,value}));
+  const countries = rows.flatMap(({id,name,playable},i) => {
+    if (i === n || playable === false) return [];
+    const rel = answerDetail(env,{what:'explain',id:'relations:'+me+':'+id});
+    const debts = answerDetail(env,{what:'debtsWith',args:{other:id}});
+    return [{id, name:name ?? id, i, debts, buy:top(flows[i].buy),sell:top(flows[i].sell),moves:history.get(sim)?.get(id) ?? [],
+      relations:w.diplo.rel[n*rows.length+i], target:rel.lines.find(l=>l.key==='target')?.value,
+      lines:rel.lines.filter(l=>!['gap','target','target_month'].includes(l.key) && l.sign && l.value)
+        .map(l=>({label:l.label,value:l.sign*l.value}))}];
+  });
+  const embargoes = (w.trade?.overrides ?? []).flatMap((o,index) =>
+    o.kind==='embargo' && (o.until ?? w.week+1)>w.week && (o.nation===me || o.target===me) ? [{...o,index}] : []);
+  const home = {id:me,name:rows[n].name ?? me,moves:history.get(sim)?.get(me) ?? []};
+  return {ag,claims,countries,embargoes,home,queued:(sim.inbox ?? []).filter(c=>c.nation===me)};
+}

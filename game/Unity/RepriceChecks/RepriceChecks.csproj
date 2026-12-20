@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Assets/Simulation/Freight/Tariffs.cs" />
+    <Compile Include="../Assets/Simulation/GameTables.cs" />
+    <Compile Include="../Assets/Simulation/SaveNumbers.cs" />
+    <Compile Include="../Assets/Simulation/Freight/RouteCosts.cs" />
+    <Compile Include="../Assets/Simulation/Freight/RouteUnits.cs" />
+    <Compile Include="../Assets/Simulation/SaveArrays.cs" />
+    <Compile Include="../Assets/Simulation/MarketOrder.cs" />
+    <Compile Include="../Assets/Simulation/Freight/Repricing.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+  </ItemGroup>
+</Project>

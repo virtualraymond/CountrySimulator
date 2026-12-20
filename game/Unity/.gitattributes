@@ -1,0 +1,4 @@
+# Unity emits a space after empty YAML values.
+*.asset whitespace=-blank-at-eol
+*.meta whitespace=-blank-at-eol
+*.unity whitespace=-blank-at-eol

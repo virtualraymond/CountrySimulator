@@ -1,0 +1,161 @@
+import { CODE_CHOICES, CARD_TITLES, STATE_UNIT, optionsFor } from '../../ui/screens/cards.js';
+import { buildModel, labelFrames } from '../../ui/map/painted.js';
+import { layoutDown, LANES, overlaps } from '../../ui/screens/techlayout.js';
+import { GOALS } from '../../core/progress/paths.js';
+import { createSim } from '../../core/tick.js';
+import { BULLION } from '../../core/finance/currency.js';
+import { meta } from '../../core/pop/state.js';
+import { makeEnvelope } from '../../saves/envelope.js';
+import { ALERTS, SEV, alertInfo } from '../../ui/screens/alerts.js';
+import { GAME_VERSION } from '../../worker/host.js';
+import { gzipSync } from 'node:zlib';
+// Build the player content from the same ordered, migrated rows the browser uses.
+import { readFile, readdir, mkdir, writeFile, copyFile, cp } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DIFFS } from '../../ui/screens/setup.js';
+import { FORK_NAMES, START } from '../../ui/screens/paths.js';
+import { MAPS } from '../../ui/session.js';
+import { loadSource, loadTables } from '../../data/load.js';
+import { canonicalJson, hashText } from '../../core/hash.js';
+
+const target = process.argv[2] ?? fileURLToPath(new URL('../Assets/StreamingAssets/Ledger/', import.meta.url));
+const campaignPreview=process.argv.includes('--campaign-preview');
+if(campaignPreview&&(!process.argv[2]||target.startsWith('--')))throw Error('A separate preview directory is required');
+await mkdir(target, { recursive: true });
+if(campaignPreview&&(await readdir(target)).length)throw Error('Preview directory must be empty');
+const catalog = [];
+for (const {id, name, tables, map} of MAPS) {
+  if(campaignPreview&&!['aurelith','test5','mid12'].includes(id))continue;
+  const sources = [tables, map].map(path => new URL('../../' + path, import.meta.url));
+  const loaded = await loadTables(sources);
+  if (!process.argv.includes('--simulation-only') || process.argv.includes('--interface-check')) {
+    const techs=(loaded.tables.techs?.rows ?? []).filter(t=>t.tier!=='retired');
+    const trees={};
+    for (const branch of LANES) {
+      const entries=techs.filter(t=>t.branch===branch);
+      const tree=layoutDown(entries,{perRow:4,nodeW:156,nodeH:70,gapX:12,gapY:24,eraGap:30,eraH:30,padX:10,padY:8});
+      if (overlaps(tree.nodes).length) throw Error('Overlapping research cards in '+branch);
+      trees[branch]=tree;
+    }
+    await writeFile(join(target,id+'.trees.json'),JSON.stringify(trees));
+  }
+  if (id === 'aurelith') {
+    const geo = JSON.parse(await readFile(new URL('../../data/aurelith/geometry.json', import.meta.url)));
+    const model = buildModel(geo, loaded.tables.states.rows);
+    const nations = loaded.tables.nations.index;
+    const labels = labelFrames(model, s=>nations.get(loaded.tables.states.rows[s].nation));
+    await writeFile(join(target, 'aurelith.map'),Buffer.from(model.sid.buffer));
+    await writeFile(join(target, 'aurelith.atlas.json'),JSON.stringify({labels,width:model.W,height:model.H}));
+  }
+  const raw = Object.assign({}, ...(await Promise.all(sources.map(loadSource))).map(s => s.raw));
+  for (const key in raw) raw[key].rows = loaded.tables[key].rows;
+  await writeFile(join(target, id + '.runtime.json'), JSON.stringify(raw));
+  const body = canonicalJson(raw);
+  if (hashText(body) !== loaded.hash) throw Error('Table hash mismatch for ' + id);
+  await writeFile(join(target, id + '.json'), body);
+  // The assembled week-zero world is static content except for the seeded
+  // calendar draws. Recreate those and stream positions in the player.
+  const sim = createSim({ tables: loaded.tables, tablesHash: loaded.hash, seed: '1' });
+  const opening = makeEnvelope(sim, {gameVersion: GAME_VERSION});
+  const draws = {
+    bullion: {rushStart: BULLION.RUSH_WINDOW, islesStart: BULLION.ISLES_WINDOW,
+      newFields: BULLION.NEW_FIELDS_WINDOW, oldRealmsGold: BULLION.OLD_REALMS_GOLD_WINDOW},
+    hungry: meta(loaded.tables).regions.filter(r => r.prof?.push?.kind === 'hungry')
+      .map(r => ({id: r.id, from: r.prof.push.from, len: r.prof.push.len})),
+  };
+  await writeFile(join(target, id + '.opening.gz'), gzipSync(JSON.stringify(opening), {level: 1}));
+  await writeFile(join(target, id + '.draws.json'), JSON.stringify(draws));
+  catalog.push({id, name, hash: loaded.hash});
+  console.log(id, loaded.hash, loaded.tables.nations.rows.length, loaded.tables.states.rows.length);
+}
+for (let i = 1; i <= 9; i++) {
+  const file = 'ch' + i + '.json';
+  await copyFile(new URL('../../data/tutorial/' + file, import.meta.url), join(target, file));
+}
+await writeFile(join(target, 'catalog.json'), JSON.stringify(catalog));
+await writeFile(join(target, 'setup.json'), JSON.stringify({ alerts:Object.fromEntries(Object.keys(ALERTS).map(kind=>{
+  const {sev,bar,levers}=alertInfo({kind});
+  return [kind,{sev,bar,keep:SEV[sev].keep,links:levers.map(x=>x.screen==='money' ? x.args?.tab ?? 'budget' : x.screen)}];
+})), goals: GOALS, difficulties: DIFFS, forks: FORK_NAMES, starts: START }));
+const runtime = join(target,'Runtime');
+await mkdir(join(runtime,'data'), { recursive:true });
+await copyFile(new URL('../../data/load.js',import.meta.url),join(runtime,'data','load.js'));
+for (const folder of ['core','saves','worker'])
+  await cp(new URL('../../' + folder, import.meta.url),join(runtime,folder),
+    {recursive:true,filter: src => !src.includes('.') || src.endsWith('.js') || !/\.[a-z]+$/i.test(src)});
+import { desktopTraders } from './routes-adapter.mjs';
+import { monthAdapters } from './month-adapter.mjs';
+await monthAdapters(runtime);
+for (const [file,names] of [['politics/imposition','drop,bump'],['politics/campaigns','finish'],['progress/events','fire'],['ai/gaps','freeHands'],['ai/index','DESK_BY_ID,DESKS'],['services','noteCpBill'],['market/clearing','sellerUpdates,noteSales']]) {
+  const path=join(runtime,'core',file+'.js');
+  await writeFile(path,await readFile(path,'utf8')+'\nexport {'+names+'};\n');
+}
+const fiscal=join(runtime,'core/fiscal/index.js');
+const fiscalSource=await readFile(fiscal,'utf8');
+const startFiscal=fiscalSource.indexOf('export function fiscalWeekly(ctx) {');
+const collect=fiscalSource.indexOf('  collectWeekly(ctx);',startFiscal);
+const relief=fiscalSource.indexOf('  payRelief(ctx);',collect);
+const stopFiscal=fiscalSource.indexOf('// ---',relief);
+if (startFiscal<0 || collect<startFiscal || relief<collect || stopFiscal<relief)
+  throw Error('Fiscal calendar changed');
+await writeFile(fiscal,fiscalSource+`
+import {taxInputs,applyTaxes} from '../../views/taxes.mjs';
+import {budgetLineInputs,applyBudgetLines} from '../../views/budget-lines.mjs';
+${fiscalSource.slice(startFiscal,collect).replace('function fiscalWeekly','function* desktopFiscal')}
+  applyTaxes(ctx,yield {phase:'taxes',packet:taxInputs(ctx)});
+  applyBudgetLines(ctx,yield {phase:'budgetLines',packet:budgetLineInputs(ctx)});
+  ${fiscalSource.slice(relief+'  payRelief(ctx);'.length,stopFiscal)}
+`);
+const banks=join(runtime,'core/finance/banks.js');
+await writeFile(banks,await readFile(banks,'utf8')+'\nexport {holdersOf};\n');
+const bonds=join(runtime,'core/finance/bonds.js');
+await writeFile(bonds,await readFile(bonds,'utf8')+'\nexport {payHolder,setCarry};\n');
+const households=join(runtime,'core/households.js');
+await writeFile(households,await readFile(households,'utf8')+'\nexport {hh,levelPin};\n');
+const investment=join(runtime,'core/finance/investment.js');
+const investmentCode=await readFile(investment,'utf8');
+const unmet='const um = unmetStaple(ctx);';
+if(!investmentCode.includes(unmet)) throw Error('Missing household staple demand call');
+await writeFile(investment,investmentCode.replace(unmet,
+  "const um = ctx.scratch?.hh && 'unmetStaple' in ctx.scratch.hh ? ctx.scratch.hh.unmetStaple : unmetStaple(ctx);")+'\nexport {rampWeeks};\n');
+const traders=join(runtime,'core/trade/traders.js');
+await writeFile(traders,desktopTraders(await readFile(traders,'utf8')));
+for (const name of ['settlement.mjs','week.mjs'])
+  await copyFile(new URL('./'+name,import.meta.url),join(runtime,name));
+await writeFile(join(runtime,'package.json'), JSON.stringify({type:'module', private:true}));
+await cp(new URL('./views/', import.meta.url),join(runtime,'views'),{recursive:true});
+await (await import('./status-content.mjs')).packageStatus(runtime);
+if (!process.argv.includes('--simulation-only')) {
+  const artRoot=new URL('../../art/',import.meta.url);
+  const index={};
+  const paintings=join(target,'Paintings');
+  await mkdir(paintings,{recursive:true});
+  for(const {id,files} of JSON.parse(await readFile(new URL('manifest.json',artRoot),'utf8')).images) {
+    const sorted=files.slice().sort((a,b)=>a.width-b.width);
+    const small=sorted.find(x=>x.width>=96)??sorted.at(-1);
+    const large=sorted.at(-1);
+    index[id]=[];
+    for(const item of new Set([small,large])) {
+      const path=id+'-'+item.width+'.webp';
+      await copyFile(new URL(item.file,artRoot),join(paintings,path));
+      index[id].push([path,item.width,item.height]);
+    }
+  }
+  await writeFile(join(target,'interface.json'),JSON.stringify(index));
+}
+for (const file of ['screens/gazette','kit/reasons','kit/fmt','kit/html','kit/icons','kit/building-art','kit/goods-svg','kit/vpanel','kit/sort']) {
+  await mkdir(join(runtime,'ui',file.split('/')[0]),{recursive:true});
+  await copyFile(new URL('../../ui/'+file+'.js',import.meta.url),join(runtime,'ui',file+'.js'));
+}
+if (!campaignPreview&&!process.argv.includes('--simulation-only')) {
+  const earth = join(target,'earth1836');
+  await mkdir(earth,{recursive:true});
+  for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])
+    await cp(new URL('../../data/earth1836/' + name,import.meta.url),join(earth,name),{recursive:true});
+}
+const rows = JSON.parse(await readFile(join(target, 'aurelith.runtime.json'),'utf8')).events.rows;
+await writeFile(join(runtime,'events.json'), JSON.stringify({
+  CODE_CHOICES, CARD_TITLES, STATE_UNIT:[...STATE_UNIT],
+  rows:Object.fromEntries(rows.map(row=>[row.id, optionsFor({event:row.id},row)]))
+}));

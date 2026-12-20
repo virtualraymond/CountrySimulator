@@ -1,0 +1,339 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    // Allocate incumbents before hiring. Decisions in one profession can
+    // consume another's qualifications, so preserve both pass and line order.
+    public sealed class LabourMatching
+    {
+        const double Eps=1e-12;
+        sealed class Line
+        {
+            public Building Plant;
+            public int Slot, P;
+            public double Ladder, Staff, Request, Need, Full, Got, Given;
+            public double Initial = -1;
+            public double Open => Request-Got;
+            public double Pay => Plant.Wage*Ladder;
+            public double Available
+            {
+                get { if (Initial<0) Initial=Staff; return .02*Initial-Given; }
+            }
+        }
+        sealed class Building
+        {
+            public int Id, State, Vacancies, Failed;
+            public bool Public;
+            public double Wage, Quit, Poached, From, Rate;
+            public readonly List<Line> Lines=new List<Line>();
+        }
+        sealed class Region
+        {
+            public readonly List<Line> Lines=new List<Line>();
+            public readonly List<(int from,int to,double amount)> Moves=new List<(int,int,double)>();
+            public double[] People, Shares, Plot, Qualifications;
+            public double PlotWage, Owners, Quota, Crew, Servants;
+            public bool Limited;
+        }
+        readonly int count, peasants, hands, servants;
+        readonly bool skilled, adults, test;
+        readonly bool[] working;
+        readonly double[] pw, participation;
+        readonly int[][] donors, allocation;
+        readonly Region[] states;
+        readonly List<Building> buildings=new List<Building>();
+
+        LabourMatching(JObject packet)
+        {
+            count=(int)packet["P"]; peasants=(int)packet["co"]; hands=(int)packet["ha"]; servants=(int)packet["sv"];
+            skilled=(bool)packet["skilled"]; adults=(bool)packet["adults"]; test=(bool)packet["test"];
+            working=packet["wp"].ToObject<bool[]>();
+            donors=packet["donors"].ToObject<int[][]>();
+            allocation=packet["allocation"].ToObject<int[][]>();
+            states=new Region[(int)packet["S"]];
+            using var stream=new MemoryStream(Convert.FromBase64String((string)packet["data"]));
+            using var r=new BinaryReader(stream);
+            double D()=>r.ReadDouble();
+            int I()=>r.ReadInt32();
+            pw=new double[count]; participation=new double[count];
+            for (int p=0;p<count;p++) { pw[p]=D(); participation[p]=D(); }
+            for (int s=0;s<states.Length;s++)
+            {
+                var region=states[s]=new Region { PlotWage=D(), Owners=D(), Quota=D(), Crew=D(),
+                    People=new double[count], Shares=new double[count], Plot=new double[count] };
+                for (int p=0;p<count;p++)
+                {
+                    region.People[p]=D();region.Shares[p]=D();region.Plot[p]=D();
+                    double demand=D();
+                    if (servants>=0) region.Servants+=demand;
+                }
+                if (skilled)
+                {
+                    region.Qualifications=new double[count*count];
+                    for (int i=0;i<count*count;i++) region.Qualifications[i]=D();
+                }
+            }
+            while (stream.Position<stream.Length)
+            {
+                var b=new Building { Id=I(),State=I(),Public=I()!=0,Wage=D(),Quit=D(),Poached=D(),From=D(),
+                    Rate=D(),Failed=I(),Vacancies=I() };
+                buildings.Add(b);
+                int slots=I();
+                for (int j=0;j<slots;j++)
+                {
+                    var x=new Line {Plant=b,Slot=j,P=I(),Ladder=D(),Staff=D(),Request=D(),Need=D(),Full=D()};
+                    b.Lines.Add(x);
+                    states[b.State].Lines.Add(x);
+                }
+            }
+        }
+
+        double Workers(Region s,int p) => adults ? s.People[p]*pw[p] :
+            s.Shares[p]>=0 ? s.People[p]*s.Shares[p]*pw[p] : s.People[p]*participation[p];
+
+        // Only working-age population and skills affect subsequent offers.
+        // The ordered move list also transfers dependants, assets and mood.
+        void Move(Region s,int q,int p,double workers)
+        {
+            if (workers<=0 || p==q) return;
+            s.Moves.Add((q,p,workers));
+            double source=s.People[q];
+            if (source<=0) return;
+            double moved=source*Math.Min(1, adults ? workers/pw[q]/source : workers/Workers(s,q));
+            if (adults && s.Qualifications!=null && moved>0)
+            {
+                for (int j=0;j<count;j++)
+                {
+                    int i=q*count+j;
+                    if (j==p) s.Qualifications[i]=Math.Max(0,s.Qualifications[i]-moved);
+                    else
+                    {
+                        double share=s.Qualifications[i]*(moved/source);
+                        s.Qualifications[i]-=share;
+                        s.Qualifications[p*count+j]+=share;
+                    }
+                }
+            }
+            s.People[q]-=moved;
+            s.People[p]+=moved;
+            if (adults && s.People[q]<Eps) s.People[q]=0;
+        }
+
+        double Eligible(Region s,int q,int p)
+        {
+            if (p==q || !working[p] || p==servants) return 0;
+            if (p==hands) return double.PositiveInfinity;
+            return skilled ? s.Qualifications[q*count+p]*pw[p] : 0;
+        }
+
+        static double Fill(List<Line> lines,double amount)
+        {
+            double requested=0;
+            foreach (var line in lines) requested+=Math.Max(0,line.Open);
+            if (requested<=0 || amount<=0) return 0;
+            double give=Math.Min(requested,amount);
+            foreach (var line in lines) line.Got+=Math.Max(0,line.Open)*give/requested;
+            return give;
+        }
+
+        void Allocate(Region s,double[] demand,double[] free,double[] unmet,double[] from)
+        {
+            Array.Clear(from,0,from.Length);
+            for (int p=0;p<count;p++)
+            {
+                double workers=working[p] || p==peasants ? Workers(s,p) : 0;
+                double avail=Math.Max(0,workers-(working[p]?s.Plot[p]:0));
+                double own=Math.Min(avail,demand[p]);
+                from[p*count+p]=own;
+                free[p]=avail-own;
+                unmet[p]=demand[p]-own;
+            }
+            for (int p=0;p<count;p++) foreach (int q in allocation[p])
+            {
+                if (unmet[p]<=Eps) break;
+                if (!working[q]) continue;
+                double take=Math.Min(unmet[p],free[q]);
+                if (take>0) { from[p*count+q]+=take; unmet[p]-=take; free[q]-=take; }
+            }
+        }
+
+        static void Poach(Line target,Line donor,double amount,double ratio,double wage)
+        {
+            donor.Staff-=amount/ratio; donor.Given+=amount/ratio;
+            target.Got+=amount;
+            target.Plant.Poached+=amount;
+            double prior=target.Plant.From;
+            target.Plant.From=prior>0 ? Math.Min(prior,wage) : wage;
+        }
+
+        void MatchState(Region s,BinaryWriter output)
+        {
+            var demand=new double[count];var free=new double[count];var unmet=new double[count];
+            var from=new double[count*count];var plotOut=new double[count];
+            var requests=new List<Line>[count];var incumbents=new List<Line>[count];
+            for(int p=0;p<count;p++){requests[p]=new List<Line>(); incumbents[p]=new List<Line>();}
+            foreach (var line in s.Lines)
+            {
+                demand[line.P]+=line.Staff;
+                incumbents[line.P].Add(line);
+                if(line.Request>0) requests[line.P].Add(line);
+            }
+            Allocate(s,demand,free,unmet,from);
+            for(int p=0;p<count;p++) if(unmet[p]>Eps*Math.Max(1,demand[p]))
+            {
+                double scale=demand[p]>0 ? (demand[p]-unmet[p])/demand[p] : 0;
+                foreach(var x in incumbents[p])
+                {
+                    double cut=x.Staff*(1-scale);
+                    x.Staff-=cut; x.Plant.Quit+=cut;
+                }
+            }
+            // Each pass covers every profession before moving to the next source.
+            for(int p=0;p<count;p++) free[p]-=Fill(requests[p],free[p]);
+            for(int p=0;p<count;p++) if(working[p] && s.Plot[p]>0)
+            {
+                double hired=Fill(requests[p].FindAll(x=>x.Pay>=1.10*s.PlotWage),s.Plot[p]);
+                s.Plot[p]-=hired; plotOut[p]=hired;
+            }
+            for(int p=0;p<count;p++) foreach(int q in donors[p])
+                if(working[q] && free[q]>0) free[q]-=Fill(requests[p],free[q]);
+
+            if(skilled) for(int p=0;p<count;p++)
+            {
+                if(!requests[p].Exists(x=>x.Open>Eps)) continue;
+                var pool=new double[count];
+                double available=0;
+                for(int q=0;q<count;q++) if(working[q] && free[q]>Eps)
+                {
+                    pool[q]=Math.Min(Eligible(s,q,p),free[q]/pw[q]*pw[p]);
+                    available+=pool[q];
+                }
+                double hired=Fill(requests[p],available);
+                if(hired>0) for(int q=0;q<count;q++) if(pool[q]>0)
+                {
+                    double take=hired*pool[q]/available/pw[p]*pw[q];
+                    Move(s,q,p,take); free[q]-=take;
+                }
+            }
+            double PeasantPool()=>Math.Max(0,Workers(s,peasants)-s.Owners);
+            if(!test && peasants>=0 && s.PlotWage>0)
+            {
+                double initial=PeasantPool(),left=initial;
+                double limit=s.Quota>=1 ? double.PositiveInfinity : s.Quota*Workers(s,peasants),quota=limit;
+                for(int p=0;p<count && left>Eps;p++)
+                {
+                    if(!working[p] || p==servants || requests[p].Count==0) continue;
+                    double room=Math.Min(left,Math.Min(quota,Eligible(s,peasants,p)));
+                    if(room<=Eps) continue;
+                    double hired=Fill(requests[p].FindAll(x=>x.Open>Eps && x.Pay>=1.10*s.PlotWage),room);
+                    if(hired>0){Move(s,peasants,p,hired);left-=hired;quota-=hired;}
+                }
+                s.Limited=initial>Eps && quota<=Eps && limit<initial-Eps && s.Lines.Exists(x=>x.Open>Eps);
+            }
+            for(int p=0;p<count;p++)
+            {
+                var seeking=requests[p].Where(x=>x.Open>Eps && !x.Plant.Public)
+                    .OrderByDescending(x=>x.Plant.Wage).ToList();
+                if(seeking.Count==0)continue;
+                var sources=incumbents[p].OrderBy(x=>x.Plant.Wage).ToList();
+                foreach(var r in seeking) foreach(var d in sources)
+                {
+                    if(r.Open<=Eps)break;
+                    if(d.Plant==r.Plant || d.Plant.Wage*1.10>r.Plant.Wage) continue;
+                    double amount=Math.Min(r.Open,Math.Min(d.Available,d.Staff));
+                    if(amount>0) Poach(r,d,amount,1,d.Plant.Wage);
+                }
+            }
+            if(skilled) foreach(var r in s.Lines)
+            {
+                if(r.Open<=Eps)continue;
+                foreach(var d in s.Lines)
+                {
+                    if(r.Open<=Eps)break;
+                    if(d.P==r.P || !working[d.P] || d.Staff<=Eps || d.Pay*1.10>r.Pay)continue;
+                    double ratio=pw[r.P]/pw[d.P];
+                    double take=Math.Min(Math.Min(r.Open,Eligible(s,d.P,r.P)),Math.Min(ratio*d.Staff,ratio*d.Available));
+                    if(take>Eps)
+                    {
+                        Move(s,d.P,r.P,take/ratio);
+                        Poach(r,d,take,ratio,d.Pay/r.Ladder);
+                    }
+                }
+            }
+            double crew=0,crewPeas=0,service=0;
+            if(hands>=0 && s.Crew>0)
+            {
+                double left=s.Crew;
+                foreach(int q in new[]{hands}.Concat(donors[hands]))
+                {
+                    if(left<=0)break;
+                    if(!working[q])continue;
+                    double take=Math.Min(left,Math.Max(0,free[q]));
+                    if(take>0){free[q]-=take; left-=take; crew+=take;}
+                }
+                if(!test && left>0 && peasants>=0)crewPeas=Math.Min(left,Math.Min(.30*Workers(s,peasants),PeasantPool()));
+            }
+            if(servants>=0 && s.Servants>0) service=Math.Min(s.Servants,Math.Max(0,free[servants]));
+            Array.Clear(demand,0,count);
+            foreach(var x in s.Lines){x.Staff+=x.Got;demand[x.P]+=x.Staff;}
+            if(hands>=0)demand[hands]+=crew;
+            if(servants>=0)demand[servants]+=service;
+            Allocate(s,demand,free,unmet,from);
+            output.Write(s.Crew);output.Write(crew);output.Write(crewPeas);output.Write(s.Crew>0?(crew+crewPeas)/s.Crew:1);
+            output.Write(s.Servants);output.Write(service);output.Write(s.Limited?1:0);
+            for(int p=0;p<count;p++)
+            {
+                output.Write(s.Plot[p]);output.Write(plotOut[p]);output.Write(working[p]?Math.Max(0,free[p]):0);
+            }
+            output.Write(from.Count(x=>x!=0));
+            for(int i=0;i<from.Length;i++)if(from[i]!=0){output.Write(i);output.Write(from[i]);}
+            output.Write(s.Moves.Count);
+            foreach(var move in s.Moves){output.Write(move.from);output.Write(move.to);output.Write(move.amount);}
+        }
+
+        void Report(Building b,BinaryWriter w)
+        {
+            w.Write(b.Id);w.Write(b.Quit);w.Write(b.Poached);w.Write(b.From);
+            double req=0,got=0,need=0,staff=0,full=0;
+            foreach(var x in b.Lines)
+            {
+                req+=x.Request;got+=x.Got;need+=x.Need;staff+=x.Staff;full+=x.Full;
+                w.Write(x.Staff);w.Write(x.Got);
+            }
+            int flags=full>0 && got>=.001*full?1:0;
+            if(!b.Public)
+            {
+                if(!test)
+                {
+                    if(!(need-staff>.01*need) || (req>0 && got>=.90*req)){flags|=2;b.Vacancies=0;}
+                    else if(!states[b.State].Limited && (req>0 || b.Failed==1)){flags|=2;b.Vacancies=Math.Max(0,b.Vacancies)+1;}
+                }
+                if(req>0 && got/req>=.90){flags|=4;b.Rate=Math.Min(.10,b.Rate+.01);b.Failed=0;}
+                else if(req>0 && got/req<.50)
+                {
+                    flags|=4|8;
+                    if(b.Failed!=1) flags|=16;
+                    b.Rate=Math.Max(.01,b.Rate-.01);b.Failed=1;
+                }
+            }
+            w.Write(flags);
+            if((flags&2)!=0)w.Write(b.Vacancies);
+            if((flags&4)!=0){w.Write(b.Rate);w.Write(b.Failed);}
+            if((flags&16)!=0){w.Write(req);w.Write(got);}
+        }
+
+        public static JObject Match(JObject packet)
+        {
+            var solver=new LabourMatching(packet);
+            using var buffer=new MemoryStream();
+            using var writer=new BinaryWriter(buffer);
+            foreach(var region in solver.states) solver.MatchState(region,writer);
+            foreach(var b in solver.buildings) solver.Report(b,writer);
+            return new JObject{["data"]=Convert.ToBase64String(buffer.ToArray())};
+        }
+    }
+}
