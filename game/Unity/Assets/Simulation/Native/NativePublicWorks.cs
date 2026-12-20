@@ -13,7 +13,7 @@ namespace Ledger.Simulation
             double staffed = NativeInvestment.CapacityFor(w, n).Staffed;
             double share = state["politics"] is JObject ? Read(w, state["lawFx"]?["stateBuild"], n) : 0;
             double government = 0, other = 0;
-            foreach (JObject site in state["sites"])
+            foreach (JObject site in NativeInvestment.SitesFor(w,n))
             {
                 int s = Scalar.Integer(site["state"]);
                 if (Scalar.OptionalFlag(site["done"]) == true || Scalar.OptionalFlag(site["abandoned"]) == true ||
@@ -63,7 +63,36 @@ namespace Ledger.Simulation
             return tables.Find("buildings", "wagonyard") != null ? "wagonyard" : null;
         }
 
+        internal sealed class WorksSites
+        {
+            readonly Dictionary<int,List<int>> owners=new(), states=new();
+            int next;
+            internal IEnumerable<int> Rows(JArray sites,int key,bool owner)
+            {
+                Update(sites);
+                return (owner?owners:states).TryGetValue(key,out var result)?(IEnumerable<int>)result:Array.Empty<int>();
+            }
+            void Update(JArray sites)
+            {
+                void Add(Dictionary<int,List<int>> map,int id,int index)
+                {
+                    if(!map.TryGetValue(id,out var rows)) map.Add(id,rows=new List<int>());
+                    rows.Add(index);
+                }
+                while(next<sites.Count)
+                {
+                    var site=sites[next];
+                    Add(states,Scalar.Integer(site["state"]),next);
+                    if(Scalar.OptionalInteger(site["owner"]) is int n) Add(owners,n,next);
+                    next++;
+                }
+            }
+        }
+
         public static void Works(NativeWorld w, JArray reasons, JObject scratch, int n, int nextMonth, List<int> districts = null)
+            => Works(w,reasons,scratch,n,nextMonth,districts,new WorksSites());
+
+        internal static void Works(NativeWorld w,JArray reasons,JObject scratch,int n,int nextMonth,List<int> districts,WorksSites rows)
         {
             var state = w.State;
             var f = state["fiscal"];
@@ -105,9 +134,13 @@ namespace Ledger.Simulation
                 jobs[s] += .25 * (target - jobs[s]);
                 if (works[n] != 1) continue;
                 double live = 0;
-                foreach (var site in state["sites"])
-                    if (Scalar.Integer(site["state"]) == s && Live(site))
+                var sites=(JArray)state["sites"];
+                foreach (int siteId in rows.Rows(sites,s,false))
+                {
+                    var site=sites[siteId];
+                    if (Live(site))
                         live += Math.Min(Scalar.OptionalReal(site["rate"]) ?? 20, Math.Max(0, Scalar.Real(site["crewWeeks"]) - Scalar.Real(site["workDone"])));
+                }
                 double gap = jobs[s] - live;
                 if (!(gap >= Math.Max(1, .05 * jobs[s]))) continue;
                 string type = ChooseWorks(w, tables, n, s, out var line, out var bulk);
@@ -129,10 +162,10 @@ namespace Ledger.Simulation
                     ["value"]=jobs[s] }, new JObject { ["factor"]="crews_live", ["value"]=live },
                     new JObject { ["factor"]="unemployment", ["value"]=u } } });
             }
-            Fund(w,reasons,scratch,n,nextMonth);
+            Fund(w,reasons,scratch,n,nextMonth,rows);
         }
 
-        static void Fund(NativeWorld w, JArray reasons, JObject scratch, int n, int nextMonth)
+        static void Fund(NativeWorld w, JArray reasons, JObject scratch, int n, int nextMonth, WorksSites rows)
         {
             var state = w.State;
             var fiscal = state["fiscal"];
@@ -140,7 +173,7 @@ namespace Ledger.Simulation
             var payments = new List<(int index, double want)>();
             double total = 0;
             var sites = (JArray)state["sites"];
-            for (int i = 0; i < sites.Count; ++i)
+            foreach (int i in rows.Rows(sites,n,true))
             {
                 var site = sites[i];
                 if (Scalar.OptionalInteger(site["owner"]) != n || !Live(site)) continue;

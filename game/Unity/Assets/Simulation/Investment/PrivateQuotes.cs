@@ -40,11 +40,12 @@ namespace Ledger.Simulation
         internal static Quote Calculate(Project row,Bank[] banks,double budget,double k)
         {
             double available=Math.Max(0,budget)*k;
+            Bank[] ordered=null;
             Loan? Lender(double loan)
             {
                 if(loan<=1e-9) return null;
                 Loan? best=null;
-                foreach(var bank in banks)
+                foreach(var bank in ordered??banks)
                 {
                     double amt=loan*bank.Fx;
                     if(!(bank.Room>=amt)) continue;
@@ -56,6 +57,7 @@ namespace Ledger.Simulation
                     double rate=bank.Rate;
                     if(best==null||rate<best.Value.Rate)
                         best=new Loan { Bank=bank.Id, Rate=rate, Amount=amt };
+                    if(ordered!=null)break;
                 }
                 return best;
             }
@@ -106,6 +108,10 @@ namespace Ledger.Simulation
             }
             if(!whole&&lender!=null&&!Fits(size)&&Fits(min))
             {
+                // Only bisection amortizes sorting. Stable ties keep the
+                // original lender order. Unordered rates keep the full scan.
+                if(banks.Length>1 && !Array.Exists(banks,b=>double.IsNaN(b.Rate)))
+                    ordered=System.Linq.Enumerable.ToArray(System.Linq.Enumerable.OrderBy(banks,b=>b.Rate));
                 double lo=min,hi=size;
                 for(int i=0;i<32;i++)
                 {

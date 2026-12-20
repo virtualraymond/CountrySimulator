@@ -86,7 +86,7 @@ namespace Ledger.Simulation
                             var candidate=(JObject)p.DeepClone();candidate[key]=row["id"];string id=Id(candidate);
                             if(NativeMethodGates.MixLock(w,t,n,id,state)==null)ids.Add(id);
                         }
-                        if(ids.Count>0)NativeInvestment.UpgradeOnUnlock(w,reasons,scratch,n,b,ids,"law_allows");
+                        if(ids.Count>0)NativeInvestment.UpgradeOnUnlock(w,reasons,scratch,n,b,ids,"law_allows",busy);
                     }
                 }
                 if(count>0)((JArray)w.State["alerts"]).Add(new JObject { ["week"]=week, ["kind"]="methods-law", ["nation"]=nation,

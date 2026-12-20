@@ -62,18 +62,26 @@ namespace Ledger.Simulation
             // Monthly planning visits the whole map. Resolve disjoint source
             // blocks in parallel, leaving one-off previews lazy.
             bool fullPlan=w.State.Annotation<BuildingIndex>()?.AllOwners==true;
+            bool prepared=false;
             void Sum(int nation,double[] amounts)
             {
                 var reachable=new bool[ns];
+                int foreign=ns;
+                if(prepared)for(int s=0;s<ns;s++)if(nat[s]==nation)foreign--;
                 foreach(var goods in groups.Values)
                 {
                     Array.Clear(reachable,0,ns);
-                    for(int s=0;s<ns;s++)
+                    int remaining=foreign;
+                    for(int s=0;s<ns && remaining!=0;s++)
                     {
                         if(nat[s]!=nation)continue;
                         var costs=cache.Paths.CostsFrom(goods[0],s);
                         for(int d=0;d<ns;d++)
-                            if(nat[d]!=nation && costs[d]<double.PositiveInfinity)reachable[d]=true;
+                            if(!reachable[d] && nat[d]!=nation && costs[d]<double.PositiveInfinity)
+                            {
+                                reachable[d]=true;
+                                if(prepared)remaining--;
+                            }
                     }
                     for(int d=0;d<ns;d++)
                     {
@@ -91,6 +99,9 @@ namespace Ledger.Simulation
             // prepared every source. Small maps keep their lazy serial solver.
             if(fullPlan && groups.Count!=0 && groups.Values.All(items=>cache.Paths.PrepareGood(items[0])))
             {
+                // Once all foreign destinations are represented, later
+                // prepared rows cannot change the union or its summation order.
+                prepared=true;
                 int count=Scalar.Integer(w.State["dims"]["nNations"]);
                 var outputs=new double[count][];
                 for(int nation=0;nation<count;nation++)
@@ -169,6 +180,7 @@ namespace Ledger.Simulation
             {
                 int count=0;
                 for(int i=g;i<nations.Length*width;i+=width)if(orders[i]>0)count++;
+                if(count==0)return Array.Empty<Destination>();
                 var rows=new Destination[count];
                 int next=0;
                 for(int d=0;d<nations.Length;d++)
@@ -273,8 +285,8 @@ namespace Ledger.Simulation
             readonly int scaleLimit;
             readonly int[] nations;
             readonly int host;
-            readonly List<(int State,string Type,double Size)> queued=new();
-            public JArray Queued => new JArray(queued.Select(q=>new JObject {
+            readonly List<(int State,string Type,double Size)> queued;
+            public JArray Queued => queued==null?new JArray():new JArray(queued.Select(q=>new JObject {
                 ["state"]=q.State,["type"]=q.Type,["size"]=q.Size
             }));
             readonly NativeWorld w;
@@ -323,8 +335,12 @@ namespace Ledger.Simulation
             internal double Pay(int state,int profession) => wages==null ? Wage(w,state,profession)
                 : wages[state*professions+(profession<0?hands:profession)];
 
-            public ForecastBook(NativeWorld world, int n, Recipes r, JArray pending=null)
+            public ForecastBook(NativeWorld world,int n,Recipes r,JArray pending=null)
+                : this(world,n,r,pending,true) {}
+
+            internal ForecastBook(NativeWorld world,int n,Recipes r,JArray pending,bool recordQueue)
             {
+                if(recordQueue)queued=new List<(int,string,double)>();
                 w=world; recipes=r; host=n;
                 var x=w.State; var t=NativeData.Tables(w.Data);
                 nations=w.Column<int>(x["states"]["nation"]);
@@ -391,9 +407,9 @@ namespace Ledger.Simulation
                     if(nations[s]==n && Scalar.OptionalReal(q["size"])>0 && row!=null && row["output"]?.Type!=JTokenType.String && type!="railway")
                         Add(s,type,Scalar.Real(q["size"]));
                 }
-                foreach(var q in x["sites"] as JArray??new JArray())
+                foreach(var q in SitesFor(world,n))
                     if(Live(q) && !(q["retool"] is JObject) && !Yes(q["retool"]) && !(Scalar.OptionalInteger(q["leg"])>=0)) Include(q);
-                foreach(var q in (x["fiscal"] as JObject)?["queue"] as JArray??new JArray())
+                foreach(var q in CurrentSites(world)?.Queue(n) ?? ((x["fiscal"] as JObject)?["queue"] as JArray??new JArray()))
                     if(!(Scalar.OptionalInteger(q["leg"])>=0)) Include(q);
                 if(pending!=null) foreach(var q in pending) Include(q);
             }
@@ -423,8 +439,9 @@ namespace Ledger.Simulation
                     LocalQueue[i]=prev+(sell-buy);
                 }
                 foreach(var x in r.Outputs) Flow(Key(x),0,Produced(s,r,x)*delta);
-                foreach(var x in r.Inputs.Concat(r.Running)) Flow(Key(x),x.PerCapacity*delta,0);
-                queued.Add((s,type,size));
+                foreach(var x in r.Inputs) Flow(Key(x),x.PerCapacity*delta,0);
+                foreach(var x in r.Running) Flow(Key(x),x.PerCapacity*delta,0);
+                queued?.Add((s,type,size));
             }
 
             static double Price(double b,double s) => 1+.75*(b>=s ?

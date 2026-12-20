@@ -43,9 +43,10 @@ namespace Ledger.Simulation
                         if(Scalar.OptionalInteger(building["saleNation"]) is int n && (uint)n<(uint)nn)
                             (offers[n]??=new List<JObject>()).Add(building);
                     Unemployment(districts);
+                    var worksSites=new NativePublicServices.WorksSites();
                     for(int n=0;n<nn;n++)
                     {
-                        NativePublicServices.Works(w,reasons,scratch,n,(date.Month+1)%12,districts[n]);
+                        NativePublicServices.Works(w,reasons,scratch,n,(date.Month+1)%12,districts[n],worksSites);
                         NativePrivatization.Run(w,reasons,scratch,n,offers);
                     }
                     for(int n=0;n<nn;n++) Repay(n);

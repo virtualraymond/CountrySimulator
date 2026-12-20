@@ -24,6 +24,10 @@ namespace Ledger.Simulation
             internal sbyte[] ForeignEligibility;
             internal Dictionary<Recipe,Dependencies> RecipeKeys;
             public bool Planning,AllOwners;
+            internal SiteRows Sites;
+            internal int QueueHost=-1;
+            internal HostCells QueueCells;
+            internal BidRows QueueBuildings;
             readonly List<int>[] byHost;
             readonly List<JToken>[] buildings;
             public BuildingIndex(NativeWorld world)
@@ -230,11 +234,70 @@ namespace Ledger.Simulation
                 ["staffed"]=snapshot.Staffed, ["limit"]=snapshot.Limit, ["open"]=snapshot.Open };
         }
 
+        // Only owner planning and a queue drain are append-only. Catch up on
+        // starts before each reader, leaving live/purpose checks at the caller.
+        internal sealed class SiteRows
+        {
+            readonly Dictionary<int,List<JToken>> hosts=new(), states=new(), owners=new(), orders=new();
+            internal readonly RailPipeline Rail=new();
+            internal readonly HashSet<int> Busy=new();
+            int next;
+            static void Add(Dictionary<int,List<JToken>> map,int id,JToken row)
+            {
+                if(!map.TryGetValue(id,out var bucket))map.Add(id,bucket=new List<JToken>());
+                bucket.Add(row);
+            }
+            internal SiteRows(NativeWorld w)
+            {
+                if(w.State["fiscal"]?["queue"] is JArray queue)
+                    foreach(var q in queue)Add(orders,Nation(w,Scalar.Integer(q["state"])),q);
+            }
+            internal IEnumerable<JToken> Queue(int host)
+            {
+                if(orders.TryGetValue(host,out var bucket))
+                    foreach(var q in bucket)if(q.Parent!=null)yield return q;
+            }
+            internal IEnumerable<JToken> Local(int id,bool owner)=>
+                (owner?owners:states).TryGetValue(id,out var rows)?(IEnumerable<JToken>)rows:Array.Empty<JToken>();
+            internal void Update(NativeWorld w)
+            {
+                var sites=w.State["sites"] as JArray;
+                while(next<(sites?.Count??0))
+                {
+                    var site=sites[next++];
+                    int s=Scalar.Integer(site["state"]);
+                    Add(hosts,Nation(w,s),site);
+                    Add(states,s,site);
+                    if(Scalar.OptionalInteger(site["owner"]) is int owner)Add(owners,owner,site);
+                    if(site["retool"] is JObject tool && Live(site)) Busy.Add(Scalar.Integer(tool["b"]));
+                    if(Scalar.Text(site["type"])!="railway" || !(Scalar.OptionalInteger(site["leg"]) is int leg)) continue;
+                    if(Live(site))Rail.Add(leg,Scalar.Real(site["size"]));
+                }
+            }
+            internal IEnumerable<JToken> Rows(int key) =>
+                hosts.TryGetValue(key,out var rows)?(IEnumerable<JToken>)rows:Array.Empty<JToken>();
+        }
+
+        static SiteRows CurrentSites(NativeWorld w)
+        {
+            var index=w.State.Annotation<BuildingIndex>();
+            if(index?.Planning!=true)return null;
+            var rows=index.Sites??=new SiteRows(w);
+            rows.Update(w);
+            return rows;
+        }
+
+        internal static IEnumerable<JToken> LocalSites(NativeWorld w,int id,bool owner=false) =>
+            CurrentSites(w)?.Local(id,owner) ?? (IEnumerable<JToken>)(w.State["sites"] as JArray) ?? Array.Empty<JToken>();
+
+        internal static IEnumerable<JToken> SitesFor(NativeWorld w,int key) =>
+            CurrentSites(w)?.Rows(key) ?? (IEnumerable<JToken>)(w.State["sites"] as JArray) ?? Array.Empty<JToken>();
+
         internal static SiteCapacity CapacityFor(NativeWorld w,int n)
         {
             var recipes=CostRecipes(w); int k=recipes.ServiceIndex("construction");
             int open=0;
-            foreach(var site in w.State["sites"]) if(Live(site) && !(site["retool"] is JObject) && !(Scalar.OptionalInteger(site["leg"])>=0)
+            foreach(var site in SitesFor(w,n)) if(Live(site) && !(site["retool"] is JObject) && !(Scalar.OptionalInteger(site["leg"])>=0)
                 && Scalar.Text(site["type"])!="railway" && Scalar.Text(site["type"])!="construction" &&
                 (Scalar.OptionalInteger(site["ownerType"])??3)==3 && Nation(w,Scalar.Integer(site["state"]))==n) open++;
             double cp=0,cap=0,staffed=0;

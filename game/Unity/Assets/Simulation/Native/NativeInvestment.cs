@@ -148,6 +148,7 @@ namespace Ledger.Simulation
                 index.ProfitScratch=null;
                 index.ForeignEligibility=null;
                 index.RecipeKeys=null;
+                index.Sites=null;
                 index.Planning=index.AllOwners=false;
                 if(scoped) w.State.RemoveAnnotations<BuildingIndex>();
             }
@@ -177,7 +178,22 @@ namespace Ledger.Simulation
                 int owner=Scalar.OptionalInteger(building["ownerNation"])??stateOwners[Scalar.Integer(building["state"])];
                 if((uint)owner<(uint)N)(byOwner[owner]??=new List<int>()).Add(i);
             }
+            Dictionary<(int,string),double> queued=null;
+            if(x["fiscal"]?["queue"] is JArray orders && orders.Count!=0)
+            {
+                queued=new Dictionary<(int,string),double>();
+                foreach(var q in orders)
+                {
+                    if(Scalar.OptionalInteger(q["leg"])>=0)continue;
+                    var key=(Scalar.Integer(q["state"]),QueueSlot(Scalar.Text(q["type"])));
+                    queued.TryGetValue(key,out double previous);
+                    queued[key]=previous+Scalar.Real(q["size"]);
+                }
+            }
             var eligible=new int[N][];
+            var members=new Dictionary<JObject,int[]>();
+            var ranks=new int?[N];
+            int Standing(int id)=>ranks[id]??(ranks[id]=Rank(w,id)).Value;
             var terms=new Terms[N];
             var bids=new BidRows { Demand=w.InvestmentBuffers };
             var queue=Array.Empty<Proposal>();
@@ -204,18 +220,17 @@ namespace Ledger.Simulation
                 if(!priv) continue;
                 var bloc=Bloc(w,n);
                 if(Scalar.OptionalInteger((bloc?["principles"] as JObject)?["foreign_investment"])>=3)
-                    for(int h=0;h<N;h++) if(n!=h && bloc["members"].Values<int>().Contains(h) && Rank(w,n)>Rank(w,h) && Allowed(h))
-                        { audit?.Scan(h); candidates.AddRange(Options(h)); }
-                if(x["fiscal"]?["queue"] is JArray orders && orders.Count!=0)
                 {
-                    var queued=new Dictionary<(int,string),double>();
-                    foreach(var q in orders)
+                    if(!members.TryGetValue(bloc,out var hosts))
                     {
-                        if(Scalar.OptionalInteger(q["leg"])>=0)continue;
-                        var key=(Scalar.Integer(q["state"]),QueueSlot(Scalar.Text(q["type"])));
-                        queued.TryGetValue(key,out double previous);
-                        queued[key]=previous+Scalar.Real(q["size"]);
+                        var set=new HashSet<int>(bloc["members"].Values<int>());
+                        members.Add(bloc,hosts=Enumerable.Range(0,N).Where(set.Contains).ToArray());
                     }
+                    foreach(int h in hosts)if(n!=h && Standing(n)>Standing(h) && Allowed(h))
+                        { audit?.Scan(h); candidates.AddRange(Options(h)); }
+                }
+                if(queued!=null)
+                {
                     foreach(var c in candidates)
                     {
                         if(c.Leg.HasValue || !c.Project.Room.HasValue) continue;
@@ -248,6 +263,7 @@ namespace Ledger.Simulation
                 foreach(JObject change in switches) queue[tail++]=new Proposal { Switch=change, Score=double.PositiveInfinity, Return=Scalar.Real(change["ret"]) };
                 int head=0;
                 RankBids(queue,work,0,tail);
+                Repricing dependencies=null;
                 var limits=new Dictionary<int,SiteCapacity>();
                 var peasants=new Dictionary<int,double>();
                 var promised=new Dictionary<(int,int),double>();
@@ -313,14 +329,22 @@ namespace Ledger.Simulation
                     reasons.Add(item);
                     audit?.Record(c,quote,it.Variation,it.Score,"highest_priority",true);
                     if(counts) lim.Open++;
-                    bool changed=false;
+                    int changed=0, moved=-1;
                     if(c.Book!=null)
                     {
                         c.Book.Add(s,c.Type,size);
-                        for(int i=head;i<tail;i++)
+                        if(dependencies==null && tail-head>=128)
                         {
+                            dependencies=new Repricing();
+                            for(int j=head;j<tail;j++)dependencies.Add(queue[j].Candidate,j);
+                        }
+                        var positions=dependencies?.Positions(c,head,tail);
+                        int visits=positions?.Count??(tail-head);
+                        for(int j=0;j<visits;j++)
+                        {
+                            int i=positions==null?head+j:positions[j];
                             var p=queue[i]; var next=p.Candidate;
-                            if(next?.Book!=c.Book || !next.Keys.Overlaps(c.Keys)) continue;
+                            if(positions==null && (next?.Book!=c.Book || !next.Keys.Overlaps(c.Keys))) continue;
                             next.Update(next.Report);
                             if(next.Display!=null)
                             {
@@ -331,10 +355,30 @@ namespace Ledger.Simulation
                             double oldScore=p.Score,oldReturn=p.Return;
                             p.Value();
                             queue[i]=p;
-                            changed|=p.Score!=oldScore || p.Return!=oldReturn;
+                            if(p.Score!=oldScore || p.Return!=oldReturn){changed++;moved=i;}
                         }
                     }
-                    if(changed) RankBids(queue,work,head,tail);
+                    if(changed!=0)
+                    {
+                        // Merge a singleton into the sorted remainder. Never
+                        // cross an equal neighbour, even when moving right.
+                        if(changed==1)
+                        {
+                            var value=queue[moved];
+                            int dest=moved;
+                            while(dest>head && !BeforeOrEqual(queue[dest-1],value))dest--;
+                            if(dest<moved)Array.Copy(queue,dest,queue,dest+1,moved-dest);
+                            else
+                            {
+                                while(dest+1<tail && !BeforeOrEqual(value,queue[dest+1]))dest++;
+                                if(dest>moved)Array.Copy(queue,moved+1,queue,moved,dest-moved);
+                            }
+                            queue[dest]=value;
+                        }
+                        else RankBids(queue,work,head,tail);
+                        if(dependencies!=null)for(int j=head;j<tail;j++)
+                            if(queue[j].Candidate is Bid row)row.Position=j;
+                    }
                     if(size<planned)
                     {
                         item=Reason(w,n,c,"shrink"); item["amount"]=size; item["because"]=new JArray(Factor("owners_cash",equity));

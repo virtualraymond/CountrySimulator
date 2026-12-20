@@ -26,7 +26,7 @@ namespace Ledger.Simulation
             internal int Id;
             internal double Age,Work,Total,Price,Wage,Cash,Credit,Cp,Speed,Sector,Pay,Fill,Ask,Post,Stuck,Size,All,Weeks,Rate;
             internal bool Private,Retool,Stall,Rail,Arrived;
-            internal Material[] Materials;
+            internal ArraySegment<Material> Materials;
             internal void Delivery(double got,double wanted)
             {
                 if(got>Eps)Arrived=true;
@@ -40,7 +40,7 @@ namespace Ledger.Simulation
             internal bool Receipt,Finish;
             internal int? Stall;
             internal double? Fill;
-            internal Material[] Materials;
+            internal ArraySegment<Material> Materials;
             internal string Foreclose;
             internal JObject Failure()=>new JObject { ["factor"]=Foreclose,["value"]=52 };
         }
@@ -89,9 +89,9 @@ namespace Ledger.Simulation
             double remaining = Math.Max(0, total - work), price = row.Price;
             double left = remaining * (price > 0 ? price : crew * row.Wage);
             var materials = row.Materials;
-            for(int i=0;i<materials.Length;i++)
+            for(int i=0;i<materials.Count;i++)
             {
-                ref var m=ref materials[i];
+                ref var m=ref materials.Array[materials.Offset+i];
                 left += Math.Max(0, m.Required - m.Got - m.Skip) * m.Price;
             }
             double bill = left * 1.05;
@@ -118,9 +118,9 @@ namespace Ledger.Simulation
 
             bool retool = row.Retool, equipped = true;
             double done = total > 0 ? Math.Min(1, work / total) : 0;
-            for(int i=0;i<materials.Length;i++)
+            for(int i=0;i<materials.Count;i++)
             {
-                ref var m=ref materials[i];
+                ref var m=ref materials.Array[materials.Offset+i];
                 double required = m.Required, got = m.Got;
                 if (retool)
                 {
@@ -165,9 +165,9 @@ namespace Ledger.Simulation
             }
             double rate = Math.Min(row.Rate, Math.Max(0, total - work));
             double fraction = total > 0 ? Math.Min(1, (work + rate) / total) : Math.Min(1, (age + 1) / Math.Max(1, row.Weeks));
-            for(int i=0;i<materials.Length;i++)
+            for(int i=0;i<materials.Count;i++)
             {
-                ref var m=ref materials[i];
+                ref var m=ref materials.Array[materials.Offset+i];
                 double fallback = m.Fallback, waived = m.Waived ?? m.Skip;
                 m.Want = Math.Max(0, (m.Required - fallback) * fraction + fallback - m.Got - waived);
             }

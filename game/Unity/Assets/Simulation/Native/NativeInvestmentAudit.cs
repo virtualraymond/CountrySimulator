@@ -60,13 +60,15 @@ namespace Ledger.Simulation
         readonly GameTables t;
         readonly JArray ranking=new JArray(), excluded=new JArray();
         readonly Dictionary<int,Dictionary<int,string>> caps=new Dictionary<int,Dictionary<int,string>>();
-        readonly Dictionary<string,int[]> possible=new Dictionary<string,int[]>();
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameTables,System.Collections.Concurrent.ConcurrentDictionary<string,int[]>> Possible=new();
+        readonly System.Collections.Concurrent.ConcurrentDictionary<string,int[]> possible;
         sealed class Match { public JArray Goods; public double? Prior; }
 
         NativeInvestmentAudit(NativeWorld world,JObject buffer,int nation,bool isPreview)
         {
             w=world; scratch=buffer; n=nation; preview=isPreview;
             t=NativeData.Tables(w.Data); recipes=Recipes.Shared(t);
+            possible=Possible.GetOrCreateValue(t);
 #if !LEDGER_PARITY
             if(!preview && world.LiveAccounts)summary=new Summary { Nation=n,Week=Scalar.Integer(w.State["week"]) };
 #endif
