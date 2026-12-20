@@ -140,12 +140,15 @@ namespace Ledger.Simulation
             var byOwner=Enumerable.Range(0,buildings.Count).ToLookup(i=>
                 Scalar.OptionalInteger(buildings[i]["ownerNation"])??Nation(w,Scalar.Integer(buildings[i]["state"])));
             var eligible=new int[N][];
+            var terms=new Terms[N];
+            int revision=0;
             bool Allowed(int n)=>At(w,x["politics"]?["law"],n*21)!=3;
             if(N==0) { yield return "early investment"; yield return "investment"; }
             for(int n=0;n<N;n++)
             {
                 if(n==N/7) yield return "early investment";
                 if(n==3*N/4) yield return "investment";
+                revision++;
                 bool priv=Allowed(n) && !Yes(inv["banPrivate"]), moth=HasMoth(w,n);
                 var audit=NativeInvestmentAudit.Begin(w,scratch,n,"owners");
                 if(!priv) audit?.Finish(Yes(inv["banPrivate"]) ? "private_disabled" : "private_banned");
@@ -196,7 +199,7 @@ namespace Ledger.Simulation
                 while(head<queue.Count)
                 {
                     var it=queue[head++];
-                    if(it.Switch!=null) { string outcome=FundSwitch(w,reasons,scratch,n,it.Switch,conf); audit?.Switch(it.Switch,outcome); continue; }
+                    if(it.Switch!=null) { string outcome=FundSwitch(w,reasons,scratch,n,it.Switch,conf); revision++; audit?.Switch(it.Switch,outcome); continue; }
                     var c=it.Candidate;
                     int s=c.State,prof=c.Staff.Profession,host=c.Host??n;
                     if(c.Report?["priority"] is JObject priority) { priority["variation"]=it.Variation; priority["score"]=it.Score; }
@@ -206,7 +209,7 @@ namespace Ledger.Simulation
                     var project=c.Project;
                     project.Free=prof>=0 && c.Staff.PerCap>0 ?
                         Math.Max(0,c.Staff.Free-reserved)/c.Staff.PerCap : double.PositiveInfinity;
-                    var quote=PrivateQuote(w,n,host,project,budget,room,eligible);
+                    var quote=PrivateQuote(w,n,host,project,budget,room,eligible,terms,revision);
                     c.Return=quote.Return; c.Hurdle=quote.Hurdle;
                     if(audit!=null && !audit.Deferred) Funding(c.Report,quote);
                     if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=SiteLimit(w,host);
@@ -238,6 +241,7 @@ namespace Ledger.Simulation
                         ["rate"]=lender?.Rate??0, ["priority"]=false };
                     if(c.Leg.HasValue) { spec["leg"]=c.Leg.Value; spec["end"]=c.End.Value; }
                     int site=NativeConstruction.StartSite(w,reasons,scratch,spec);
+                    revision++;
                     var because=new JArray(Factor("expected_return",c.Return),Factor("hurdle",c.Hurdle),
                         Factor("investment_priority",it.Score),Factor("profit_trend",c.Leg.HasValue ? (JToken)0 : c.Trend),
                         Factor("open_sites",lim["open"]),Factor("site_limit",lim["limit"]));

@@ -41,8 +41,35 @@ namespace Ledger.Simulation
             return quote.Report();
         }
 
+        // Lending terms are unchanged across rejected bids. Accepted projects
+        // and method switches can change available credit, so callers invalidate
+        // the cached terms while retaining the plan's fixed eligibility list.
+        readonly struct Terms
+        {
+            internal readonly PrivateQuotes.Bank[] Banks;
+            internal readonly double Conversion;
+            internal readonly int Revision;
+            internal Terms(PrivateQuotes.Bank[] banks,double conversion,int revision)
+            {
+                Banks=banks;
+                Conversion=conversion;
+                Revision=revision;
+            }
+        }
+
         static PrivateQuotes.Quote PrivateQuote(NativeWorld w,int n,int host,PrivateQuotes.Project row,
-            double? budget,double[] room,int[][] eligible)
+            double? budget,double[] room,int[][] eligible,Terms[] cache=null,int revision=0)
+        {
+            var terms=cache==null?default:cache[host];
+            if(terms.Banks==null || terms.Revision!=revision)
+            {
+                terms=ReadTerms(w,n,host,room,eligible,terms.Banks,revision);
+                if(cache!=null)cache[host]=terms;
+            }
+            return PrivateQuotes.Calculate(row,terms.Banks,budget??Budget(w,n),terms.Conversion);
+        }
+
+        static Terms ReadTerms(NativeWorld w,int n,int host,double[] room,int[][] eligible,PrivateQuotes.Bank[] storage,int revision)
         {
             var x=w.State; var b=x["banks"] as JObject;
             var par=Col(w,x["nations"]["par"]);
@@ -61,7 +88,7 @@ namespace Ledger.Simulation
                 return ids.ToArray();
             }
             var lenders=eligible==null ? Lenders() : (eligible[host]??=Lenders());
-            var banks=new PrivateQuotes.Bank[lenders.Length];
+            var banks=storage??new PrivateQuotes.Bank[lenders.Length];
             var abroad=Col(w,b?["foreign"]); var home=Col(w,b?["loans"]);
             var limits=Col(w,x["credit"]?["foreignLimit"]);
             for(int i=0;i<lenders.Length;i++)
@@ -70,7 +97,7 @@ namespace Ledger.Simulation
                 banks[i]=new PrivateQuotes.Bank { Id=m,Foreign=m!=host,Room=room?[m]??0,Fx=Fx(host,m),
                     Abroad=abroad?[m]??0,Home=home?[m]??0,Limit=limits?[m]??.2,Rate=Rate(w,m,m!=host) };
             }
-            return PrivateQuotes.Calculate(row,banks,budget??Budget(w,n),n==host?1:Fx(n,host)*.995);
+            return new Terms(banks,n==host?1:Fx(n,host)*.995,revision);
         }
 
         static void Funding(JObject c,PrivateQuotes.Quote quote)
