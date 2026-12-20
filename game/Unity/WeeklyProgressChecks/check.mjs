@@ -132,10 +132,37 @@ for(const mode of ['fire','cooldown','closing','off','saturated','skip']) {
   if(mode==='fire')assert.deepEqual(new Set(expected.log.filter(x=>x.act==='fire').map(x=>x.target.id)),new Set(Object.keys(REGISTRY)));
   if(mode==='closing')assert.ok(expected.log.some(x=>x.act==='end'));
 }
+// Timers run before cards, and earlier choices can invalidate later ones.
+for(const cards of [await import('../../core/events/cards.js'),await import(pathToFileURL(resolve(content,'Runtime/core/events/cards.js')))]) {
+  cards.registerEvent('test-order',{
+    stale:({world},card)=>world.fired&&card.id===2,
+    choices:[{id:'A',needs:({world})=>!world.fired},{id:'B'}],
+    apply:({world,log},card,choice)=>{log.push([card.id,choice]);world.fired=true;}
+  });
+}
+function cardFixture() {
+  const log=[];
+  const cards=[['A',8],['B',9],['A',10],['A',11],[-1,9]].map(([choice,due],i)=>({
+    id:i+1,event:'test-order',nation:0,choice,due}));
+  const timers=[{week:9,kind:'start',nation:1},{week:11,kind:'later',nation:'B'},{week:10,kind:'unknown',nation:0}];
+  const events={cards,timers,capYear:1850,cardsYear:new Int16Array([4,6,2])};
+  return {world:{events,week:10,dims:{nNations:3}},date:{year:1851},tables,log,handlers:{
+    start:({world},cmd)=>{log.push(cmd);world.events.timers.push({week:12,kind:'next',nation:1});}
+  },reason:x=>log.push(x),alert:x=>log.push(x)};
+}
+{
+  const ctx=cardFixture(),expected=cardFixture();
+  browserEvents(expected,{fire:false});
+  const gen=eventTriggers(ctx,false);
+  tests.push({mode:'cards',ctx,expected,gen,next:gen.next()});
+}
 while (tests.some(t=>!t.next.done)) {
   const current=tests.filter(t=>!t.next.done);
   const input=current.map(t=>{
-    return JSON.stringify(t.next.value);
+    const request=t.next.value;
+    if(request.phase==='campaignVerdict')request.tables=Object.fromEntries(Object.entries(t.ctx.tables)
+      .map(([table,{rows}])=>[table,{table,schemaVersion:1,rows}]));
+    return JSON.stringify(request);
   }).join('\n');
   const results=dotnet(['bin/Release/net8.0/WeeklyProgressChecks.dll'],input).split(/\r?\n/);
   assert.equal(results.length,current.length);

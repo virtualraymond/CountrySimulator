@@ -68,17 +68,18 @@ namespace Ledger.Simulation
     public sealed class NationalPaths
     {
         public const int From = 1851, To = 1865;
-        readonly SaveEnvelope save;
+        readonly JObject state;
         readonly GameTables tables;
         internal readonly sbyte[] Archetype, Fork;
         readonly int[] forkWeek;
         internal readonly GameDate Date;
 
-        internal NationalPaths(SaveEnvelope save, GameTables tables)
+        internal NationalPaths(SaveEnvelope save, GameTables tables) : this(save.State,tables) { }
+
+        internal NationalPaths(JObject world, GameTables tables)
         {
-            this.save = save;
+            state = world;
             this.tables = tables;
-            var world = save.State;
             Date = Calendar(world);
             var progress = world["progress"];
             Archetype = (sbyte[])SaveArrays.Decode((JObject)progress["archetype"]);
@@ -100,8 +101,8 @@ namespace Ledger.Simulation
 
         internal void Store()
         {
-            save.State["progress"]["fork"] = SaveArrays.Encode("Int8Array", Fork);
-            save.State["progress"]["forkWeek"] = SaveArrays.Encode("Int32Array", forkWeek);
+            state["progress"]["fork"] = SaveArrays.Encode("Int8Array", Fork);
+            state["progress"]["forkWeek"] = SaveArrays.Encode("Int32Array", forkWeek);
         }
 
         public static void Weekly(SaveEnvelope save, GameTables tables)

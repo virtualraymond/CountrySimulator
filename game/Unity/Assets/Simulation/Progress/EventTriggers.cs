@@ -8,6 +8,24 @@ namespace Ledger.Simulation
         public static JObject Run(JObject p)
         {
             string id=(string)p["id"];
+            if(id=="calendar")
+            {
+                var due=new JArray();
+                var pending=new JArray();
+                int index=0;
+                foreach(var week in p["timers"])
+                {
+                    var list=(int)p["week"]>=(int)week?due:pending;
+                    list.Add(index++);
+                }
+                return new JObject { ["due"]=due,["pending"]=pending,["reset"]=(int?)p["capYear"]!=(int)p["year"] };
+            }
+            if(id=="answer")
+            {
+                string action=(bool)p["stale"]?"drop":(bool)p["valid"]?"choose":
+                    (int)p["week"]>=(int)p["due"]?"default":"keep";
+                return new JObject { ["action"]=action };
+            }
             if(id=="gold")
             {
                 var drain=new JArray();

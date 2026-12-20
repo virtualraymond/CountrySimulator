@@ -1,11 +1,44 @@
-import {runCards} from '../core/events/cards.js';
+import {eventHandler,available,defaultChoice} from '../core/events/cards.js';
 import {REGISTRY,DEFAULT_COOLDOWN} from '../core/progress/triggers.js';
 import {fire} from '../core/progress/events.js';
 import {nUnits} from '../core/progress/init.js';
 
+function* cards(ctx) {
+  const w=ctx.world,E=w.events;
+  if(!E?.cards)return;
+  const year=ctx.date?.year??(w.startYear+Math.floor(w.week/52));
+  const timers=E.timers;
+  const packet={id:'calendar',year,week:w.week,capYear:E.capYear,timers:timers.map(t=>t.week)};
+  const {reset,due,pending}=yield {phase:'eventTriggers',packet};
+  if(reset){E.cardsYear.fill(0);E.capYear=year;}
+  const nationId=n=>ctx.tables.nations.rows[n]?.id??n;
+  if(timers.length)E.timers=pending.map(i=>timers[i]);
+  for(const i of due) {
+    const t=timers[i], handle=ctx.handlers?.[t.kind];
+    const nation=typeof t.nation==='number'?nationId(t.nation):t.nation;
+    if(handle)handle(ctx,{kind:t.kind,nation,args:t.args,seq:-1,src:'timer'});
+    else ctx.alert({kind:'command-unknown',command:t.kind});
+  }
+  if(!E.cards.length)return;
+  const keep=[];
+  // A choice can expire the next card or change which options are legal.
+  for(const card of E.cards) {
+    const stale=!!eventHandler(card.event)?.stale?.(ctx,card);
+    const valid=!stale&&card.choice!==-1&&!!available(ctx,card,card.choice);
+    const {action}=yield {phase:'eventTriggers',packet:{id:'answer',stale,valid,week:w.week,due:card.due}};
+    if(action==='drop')continue;
+    if(action==='keep'){keep.push(card);continue;}
+    const choice=action==='choose'?card.choice:defaultChoice(ctx,card);
+    if(choice!=null)eventHandler(card.event)?.apply(ctx,card,choice);
+    ctx.reason({kind:'event',actor:{type:'nation',id:nationId(card.nation)},act:action,
+      target:{type:'event',id:card.event},amount:card.id,because:[{factor:'choice',value:choice}]});
+  }
+  E.cards=keep;
+}
+
 export function* eventTriggers(ctx,enabled) {
   const w=ctx.world,E=w.events,B=w.banks,N=w.dims.nNations;
-  runCards(ctx);
+  yield* cards(ctx);
   if(E?.goldRing&&B?.gold) {
     const slot=w.week%13;
     const values=Array.from({length:N},(_,n)=>[E.goldRing[n*13+slot],B.gold[n]]);

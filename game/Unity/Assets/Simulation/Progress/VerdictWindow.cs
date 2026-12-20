@@ -27,16 +27,18 @@ namespace Ledger.Simulation
         static double[] Numbers(JToken source, string key) =>
             (double[])SaveArrays.Decode((JObject)source[key]);
 
-        static double Median(IEnumerable<double> source)
+        internal static double Median(IEnumerable<double> source)
         {
             var sorted = source.OrderBy(x => x).ToArray();
             int h = sorted.Length / 2;
             return sorted.Length == 0 ? 0 : sorted.Length % 2 == 1 ? sorted[h] : (sorted[h-1] + sorted[h]) / 2;
         }
 
-        public VerdictWindow(SaveEnvelope save, GameTables tables, bool early = false)
+        public VerdictWindow(SaveEnvelope save, GameTables tables, bool early = false) : this(save.State,tables,early) { }
+
+        internal VerdictWindow(JObject state, GameTables tables, bool early)
         {
-            world = save.State;
+            world = state;
             this.tables = tables;
             this.early = early;
             var v = world["verdict"];

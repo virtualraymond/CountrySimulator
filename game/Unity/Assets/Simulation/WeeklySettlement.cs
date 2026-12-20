@@ -241,8 +241,8 @@ namespace Ledger.Simulation
             PlanOwners();
             while ((string)result["phase"] is string progress &&
                 (progress=="weeklyProgress" || progress=="publicServices" || progress=="commission" ||
-                 progress=="eventTriggers" || progress=="weeklyPaths"))
-                Resume(progress,ProgressStage.Run(progress,Packet(progress)));
+                 progress=="eventTriggers" || progress=="weeklyPaths" || progress=="campaignVerdict"))
+                Resume(progress,ProgressStage.Run(progress,Packet(progress),tables));
             if ((string)result["phase"] == "innovation") Resume("innovation",Innovation.Run(Packet("innovation"),tables));
             if (month) {
                 if ((string)result["phase"] == "populationInputs")

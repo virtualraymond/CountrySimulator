@@ -23,12 +23,14 @@ namespace Ledger.Simulation
             double WageGrowth(int nation);
         }
 
-        public PathGoals(SaveEnvelope save, GameTables tables, JObject goals)
+        public PathGoals(SaveEnvelope save, GameTables tables, JObject goals) : this(save.State,tables,goals) { }
+
+        internal PathGoals(JObject state, GameTables tables, JObject goals)
         {
-            world = save.State;
+            world = state;
             this.tables = tables;
             this.goals = goals;
-            paths = new NationalPaths(save, tables);
+            paths = new NationalPaths(world, tables);
         }
 
         public JArray GoalsOf(int nation) => paths.GoalsOf(goals, nation);

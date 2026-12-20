@@ -6,7 +6,8 @@ import { eventTriggers } from './event-triggers.mjs';
 import { weeklyPaths } from './weekly-paths.mjs';
 import { publicServices } from './public-services.mjs';
 import { commission } from './commission.mjs';
-import * as verdict from '../core/progress/verdict.js';
+import { goodsMask } from '../core/progress/verdict.js';
+import { campaignVerdict } from './campaign-verdict.mjs';
 import { famineHeads } from '../core/people.js';
 
 const feeds=['unemp','unrest','literacy','pop','workers','wkInc','inc','spendWeek','famineShare','greatWorks'];
@@ -99,7 +100,7 @@ function applyFeeds(ctx,r) {
 function verdictPacket({world:w,tables,date}) {
   const {nNations:N,nStates:S,nGoods:G}=w.dims,V=w.verdict,A=V.acc,Y=w.progress.yearAcc,F=w.progress.feed;
   return {score:true,N,S,G,K:V.nSv,weeks:A.weeks,yearWeeks:Y.weeks,close:date.weekOfYear===51,
-    data:pack(w.states.nation,w.nations.par??new Float64Array(N).fill(1),verdict.goodsMask(tables),
+    data:pack(w.states.nation,w.nations.par??new Float64Array(N).fill(1),goodsMask(tables),
       w.markets.price,w.flows.made,w.services.sold,F.inc,F.wkInc,F.workers,F.pop,F.unemp,F.unrest,F.famineShare,
       ...financial.map(k=>A[k]),...annual.map(k=>Y[k]),accounts({world:w,tables}))};
 }
@@ -121,10 +122,9 @@ export function* weeklyProgress(ctx) {
   if (r.close) {
     for (const [n,kind] of r.marks) losses.mark(ctx,n,kind);
     yield* weeklyPaths(ctx,true);
-    verdict.closeYear(ctx);
+    yield* campaignVerdict(ctx,false);
   }
   if (p.over && !p.scored) {
-    verdict.score(ctx,{early:true});
-    p.scored=1;
+    yield* campaignVerdict(ctx,true);
   }
 }
