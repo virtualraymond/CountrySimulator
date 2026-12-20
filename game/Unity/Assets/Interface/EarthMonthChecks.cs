@@ -22,6 +22,7 @@ namespace Ledger.Player
             void Check(int week,int day)
             {
                 if(active!=session || active.Clock.Next.Week!=week || active.Clock.Next.DayOfWeek!=day ||
+                    (int?)active.View["week"]!=week || active.Warning!=null ||
                     surface==null || page.Q("earth-surface")!=surface || cameraObject==null || cameraObject!=atlasCamera ||
                     !cameraObject.GetComponent<Camera>().isActiveAndEnabled || openPanel!="desk")
                     throw new InvalidOperationException($"Earth overlay or clock changed at week {week} day {day}");
@@ -71,6 +72,7 @@ namespace Ledger.Player
                     if(completed!=week || active.Warning!=null)
                         throw new InvalidDataException(active.Warning??"Missing Earth settlement");
                     await Task.Run(()=>Capture(week==1?"Weekly":"Week"+week));
+                    File.WriteAllText(Path.Combine(output,"LedgerWeek"+week+".done"),"");
                     Debug.Log($"Earth overlay captured week {week}");
                 }
             }

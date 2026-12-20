@@ -210,7 +210,8 @@ namespace Ledger.Player
                     }
                 };
             }
-            BarAction(pause,"Pause",()=>{Pause();Refresh();});
+            pauseButton=pause;
+            BarAction(pause,"Pause",RequestPause);
             BarAction(play,"Run",()=>SetGear(barGear));
             GearWheel(clock);
             var buttons=BarBox(clock,31,65,false);
@@ -290,6 +291,16 @@ namespace Ledger.Player
         }
 
         string keyboardState;
+        VisualElement pauseButton;
+        // Clock input arrives at the enabled page before the disabled report tree.
+        void PlaybackPointer(PointerDownEvent e)
+        {
+            if (!autoPlaying || e.button != 0 || pauseButton?.panel == null ||
+                !pauseButton.worldBound.Contains(e.position)) return;
+            e.StopImmediatePropagation();
+            RequestPause();
+        }
+
         bool spaceHeld;
         void CampaignKey(KeyDownEvent e)
         {
@@ -302,7 +313,7 @@ namespace Ledger.Player
                 if(spaceHeld)return;
                 spaceHeld=true;
                 if(speed==0)SetGear(barGear);
-                else { Pause(); Refresh(); }
+                else RequestPause();
             }
         }
 

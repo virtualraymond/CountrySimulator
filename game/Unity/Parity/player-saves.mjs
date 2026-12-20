@@ -1,9 +1,14 @@
-// node Unity/Parity/player-saves.mjs CONTENT CAPTURE [--earth] [--restore] [--months=2]
+// node Unity/Parity/player-saves.mjs CONTENT CAPTURE [--earth] [--restore] [--months=2 [--through=3] [--follow]]
 // --earth checks the fullscreen USA Earth 1836 run. Default remains Aurelith.
 // --months checks each settlement and its reasons and alerts from January.
+// --through=N stops after the first N settlements. Omit for the entire period.
+// --follow runs once alongside Unity in a fresh CAPTURE directory. Unity writes
+// LedgerWeekN.done after closing both JSON files for settlement N. Week 1 also
+// covers the opening and daily captures. A separate --restore file must be ready.
 // Replay always stops after the first settlement, including on a longer run.
 // --restore also requires the player's LedgerResumed.json after its day-six reload.
-import {readFileSync} from 'node:fs';
+import {readFileSync, statSync} from 'node:fs';
+import {setTimeout as sleep} from 'node:timers/promises';
 import {join, resolve} from 'node:path';
 import {parseArgs} from 'node:util';
 import {execFileSync} from 'node:child_process';
@@ -16,7 +21,8 @@ import {setupCommand} from '../../ui/screens/setup.js';
 import {GAME_VERSION} from '../../worker/host.js';
 
 const {positionals, values} = parseArgs({allowPositionals:true, options:{
-  earth:{type:'boolean'}, restore:{type:'boolean'}, months:{type:'string'}, phase:{type:'string'}
+  earth:{type:'boolean'}, restore:{type:'boolean'}, months:{type:'string'},
+  through:{type:'string'}, follow:{type:'boolean'}, phase:{type:'string'}
 }});
 const [content, directory, map = values.earth ? 'earth1836' : 'aurelith'] = positionals;
 assert.ok(directory && positionals.length <= 3, 'Expected CONTENT CAPTURE [map]');
@@ -27,6 +33,10 @@ if (values.months !== undefined)
   assert.ok(Number.isInteger(months) && months >= 1 && months <= MONTH_WEEKS.length, 'Expected --months=1 through 12');
 const weeks = months ? MONTH_WEEKS.slice(0,months).reduce((sum,n)=>sum+n,0) : 1;
 
+if (values.through !== undefined || values.follow) assert.ok(months, '--through and --follow require --months');
+const through = values.through === undefined ? weeks : Number(values.through);
+assert.ok(Number.isInteger(through) && through >= 1 && through <= weeks, 'Expected --through=1 through '+weeks);
+
 // The fresh browser world and the migration reader's fresh defaults are large.
 // Exit each child before starting the next so live campaigns never overlap.
 if (!values.phase) {
@@ -35,7 +45,25 @@ if (!values.phase) {
       {stdio:'inherit', windowsHide:true});
 } else {
   assert.ok(['forward','replay'].includes(values.phase));
-  run(values.phase);
+  if (values.follow) await waitForWeek(1); // Avoid loading Earth before the first capture.
+  await run(values.phase);
+}
+
+async function waitForWeek(week) {
+  const marker = join(output,'LedgerWeek'+week+'.done');
+  const deadline = performance.now() + 45*60*1000;
+  let waiting = false;
+  while (true) {
+    const ready = statSync(marker,{throwIfNoEntry:false});
+    if (ready) {
+      assert.ok(ready.isFile(), 'Expected a file at '+marker);
+      return;
+    }
+    if (!waiting) console.log('Waiting for completed player capture', marker);
+    waiting = true;
+    if (performance.now() >= deadline) throw Error('Timed out after 45 minutes waiting for '+marker);
+    await sleep(5000);
+  }
 }
 
 function read(file) {
@@ -78,7 +106,7 @@ function compare(actual, expected, path) {
   throw Error(path+': player '+show(actual)+' browser '+show(expected));
 }
 
-function run(phase) {
+async function run(phase) {
   const tablesHash = read(join(root,'catalog.json')).find(m=>m.id===map).hash;
   const tables = read(join(root,map+'.runtime.json'));
   for (const t of Object.values(tables)) t.index = new Map(t.rows.map((row,i)=>[row.id,i]));
@@ -132,8 +160,9 @@ function run(phase) {
     }
     return [reasons.length,alerts.length];
   }
-  const last = phase === 'forward' ? weeks : 1;
+  const last = phase === 'forward' ? through : 1;
   for (let week=1; week<=last; week++) {
+    if (values.follow && week > 1) await waitForWeek(week);
     const [reasons,alerts] = settle(week);
     check(week===1 ? 'Weekly' : 'Week'+week, sim);
     if (months) console.log(map, nation, phase, 'week', week, 'matched', reasons, 'reasons and', alerts, 'alerts');

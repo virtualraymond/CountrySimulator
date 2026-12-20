@@ -83,13 +83,16 @@ void Cursor(int week,int day){
 try{
     while(session.Clock.Next.Week<12){
         int next=session.Clock.Next.Week+1;
-        session.Advance(true);
+        session.PlayDays(14, () => false);
         Cursor(next,0);
         Output("week-"+next,session.Snapshot());
     }
     Issue(0);
     for(int day=1;day<=6;day++){
-        session.Advance(false);
+        int calls=0;
+        session.PlayDays(7, () => ++calls > 1);
+        Cursor(12,day);
+        session.PlayDays(7, () => true);
         Cursor(12,day);
         if(day==2||day==6)Issue(day);
         var manual=Manual(day,session.Snapshot());

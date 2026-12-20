@@ -66,11 +66,25 @@ class Program
         }
         world.State["test"] = world.AddColumn(new int[] { 42 });
         world.Inbox.Add(new JObject { ["kind"] = "opening" });
+        // A failed day must discard even a finished background checkpoint.
+        IEnumerable<string> FailDay(NativeWorld w)
+        {
+            if (w != null) throw new InvalidDataException("day");
+            yield return "unreachable";
+        }
+        using (var rejected = new Transactions(world, FailDay))
+        {
+            string opening = rejected.Snapshot().Serialize();
+            try { rejected.StepDay(); throw new Exception("Missed daily fault"); }
+            catch (InvalidDataException error) when (error.Message == "day") { }
+            Require(opening == rejected.Snapshot().Serialize());
+        }
         using var live = new Transactions(world, Settle);
         string checkpoint = null;
         for (int day = live.Next.DayOfWeek; day < 6; ++day)
         {
             Require(live.StepDay() == day.ToString());
+            Require(ReferenceEquals(world, live.Published));
             live.Issue(new JObject { ["kind"] = "late" + day });
             checkpoint = live.Snapshot().Serialize();
             Console.WriteLine(checkpoint);

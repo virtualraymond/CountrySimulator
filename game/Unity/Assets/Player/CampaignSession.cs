@@ -168,6 +168,14 @@ namespace Ledger.Player
 
         public SaveEnvelope Snapshot() => transaction.Snapshot();
 
+        // Finish an in-flight day atomically. Return to the UI at every weekly
+        // publication so alerts and mandatory pauses precede the next opening.
+        public void PlayDays(int days, Func<bool> stopped)
+        {
+            int count = Math.Min(days, SimulationDay.DaysPerWeek - Clock.Next.DayOfWeek);
+            for (int i = 0; i < count && !stopped(); i++) Advance(false);
+        }
+
         public void Advance(bool week)
         {
             int before = Clock.Next.Week;

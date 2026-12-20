@@ -16,7 +16,8 @@ namespace Ledger.Player
         Label date, balance, feedback, population, rate;
         VisualElement actions;
         double speed, credit;
-        bool busy;
+        bool busy, autoPlaying;
+        volatile bool stopPlayback;
         string pending;
 
         static VisualElement Row(VisualElement root)
@@ -60,7 +61,19 @@ namespace Ledger.Player
             return panel;
         }
 
-        void Pause() { speed = 0; credit = 0; }
+        void Pause()
+        {
+            stopPlayback = true;
+            speed = credit = 0;
+        }
+
+        void RequestPause()
+        {
+            Pause();
+            // The background day owns the clock and published view until it returns.
+            if (autoPlaying) barRun.text = "Pausing…";
+            else if (!busy) Refresh();
+        }
         void OnDestroy() { FlushArt(); CloseAtlas(); session?.Dispose(); session = null; }
 
         async Task Connect(SaveEnvelope save, CampaignSetup selected, bool fresh)
@@ -571,24 +584,30 @@ namespace Ledger.Player
             credit = double.IsInfinity(speed) ? 7 : Math.Min(7, credit + Time.unscaledDeltaTime * speed * 7);
             if (busy || credit < 1) return;
             int remaining = 7 - session.Clock.Next.DayOfWeek;
-            bool settle = credit >= remaining;
-            credit -= settle ? remaining : 1;
-            Step(settle);
+            int days = Math.Min(remaining, (int)credit);
+            credit -= days;
+            Step(false, days);
         }
 
-        async void Step(bool week)
+        async void Step(bool week, int automaticDays = 0)
         {
             if (busy || session == null || session.Ended) return;
             busy = true;
-            bool settlement = week || session.Clock.Next.WeekEnd;
+            autoPlaying = automaticDays > 0;
+            stopPlayback = false;
             bool settled=false;
             try
             {
                 actions.SetEnabled(false);
                 var active = session;
-                await Task.Run(() => active.Advance(week));
+                int openingWeek = active.Clock.Next.Week;
+                await Task.Run(() =>
+                {
+                    if (automaticDays == 0) active.Advance(week);
+                    else active.PlayDays(automaticDays, () => stopPlayback);
+                });
                 if (this == null || active != session) return;
-                if (settlement)
+                if (active.Clock.Next.Week != openingWeek)
                 {
                     int previousAlert = alertIndex;
                     settled=true;
@@ -610,7 +629,7 @@ namespace Ledger.Player
             }
             finally
             {
-                busy = false;
+                busy = autoPlaying = false;
                 if (this != null) actions.SetEnabled(true);
                 if (this != null && settled) RefreshLesson();
             }
