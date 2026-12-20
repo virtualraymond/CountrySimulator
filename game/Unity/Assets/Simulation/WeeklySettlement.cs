@@ -240,12 +240,18 @@ namespace Ledger.Simulation
                     if ((string)result["phase"] == "royalties") Resume("royalties",Licences.Royalties(Packet("royalties")));
                     Resume("experience",Experience.Run(Packet("experience"),tables));
                     Resume("monthlySources",Innovation.Run(Packet("monthlySources"),tables));
+                    Resume("researchCosts",ResearchCosts.Run(Packet("researchCosts"),tables));
                     Resume("researchSpend",ResearchPoints.Spend(Packet("researchSpend"),tables));
+                    Resume("researchCosts",ResearchCosts.Run(Packet("researchCosts"),tables));
                 }
                 if ((string)result["phase"] == "powerRanks")
                 {
                     Resume("powerRanks",PowerRanks.Run(Packet("powerRanks"),tables));
+                    var clout = new Clout();
+                    Resume("clout",clout.Count(Packet("clout"),tables));
+                    Resume("cloutShares",clout.Shares(Packet("cloutShares")));
                     Resume("bread",Bread.Flags(Packet("bread")));
+                    Resume("approval",Approval.Run(Packet("approval")));
                     Resume("unrest",Bread.Unrest(Packet("unrest")));
                 }
             }

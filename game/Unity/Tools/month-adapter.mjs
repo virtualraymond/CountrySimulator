@@ -19,7 +19,9 @@ export async function monthAdapters(runtime) {
     await writeFile(path,src+'\n'+imports+'\n'+body+'\n');
   }
   await adapt('research/research','monthly',
-    "import {experience} from '../../views/experience.mjs';\nimport {monthlySources} from '../../views/innovation.mjs';\nimport {beginPoints as beginDesktopPoints,spendPoints} from '../../views/research-points.mjs';\nimport {licences} from '../../views/licences.mjs';",[
+    "import {researchCosts} from '../../views/research-costs.mjs';\nimport {experience} from '../../views/experience.mjs';\nimport {monthlySources} from '../../views/innovation.mjs';\nimport {beginPoints as beginDesktopPoints,spendPoints} from '../../views/research-points.mjs';\nimport {licences} from '../../views/licences.mjs';",[
+    ['const before = snapshotCosts(world, tables, date.year);','const before = yield* researchCosts(ctx);'],
+    ['snapshotCosts(world, tables, date.year, before);','yield* researchCosts(ctx,before);'],
     ['const credit = beginPoints(world, date);','const credit = yield* beginDesktopPoints(ctx);'],
     [/processOrders\(ctx\);[^\n]*\n\s*payRoyalties\(ctx, w\);/,'yield* licences(ctx,w,learn);'],
     ['for (let n = 0; n < nN; n++) spend(ctx, n, credit);','yield* spendPoints(ctx,credit);'],
@@ -31,7 +33,11 @@ export async function monthAdapters(runtime) {
     [/monthly\(ctx\);/g,'yield* desktopMonthly(ctx);']
   ]);
   await adapt('stages/politics','runPolitics',
-    "import {rankInputs,applyRanks} from '../../views/power-ranks.mjs';\nimport {breadFlagsNative,unrestNative} from '../../views/bread.mjs';",[
+    "import {approvalNative} from '../../views/approval.mjs';\nimport {cloutNative} from '../../views/clout.mjs';\nimport {rankInputs,applyRanks} from '../../views/power-ranks.mjs';\nimport {breadFlagsNative,unrestNative} from '../../views/bread.mjs';",[
+    ['computeClout(ctx, pin);','yield* cloutNative(ctx,pin);'],
+    ['edges(ctx, pin);','edges(ctx, pin); const moods=yield* approvalNative(ctx,pin);'],
+    ['computeApproval(ctx, pin, n);',''],
+    ['for (const g of updateMoods(ctx, n))','for (const g of moods(n))'],
     ['const bread = breadFlags(world, tables, pin);','const bread = yield* breadFlagsNative(ctx,pin);'],
     [/for \(let s=0;s<world\.dims\.nStates;s\+\+\) P\.policeRelief\[s\][\s\S]*?P\.stateTaxMult\[s\] \*= P\.turmoilTax\[s\];/,
       'yield* unrestNative(ctx,pin);'],
