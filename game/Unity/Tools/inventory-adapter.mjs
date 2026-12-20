@@ -18,7 +18,7 @@ export function injectInventory(source) {
     'return { ...ctx.inventory, own: ownOut, shelf, spare: spareAt, inSlice };');
   // A skipped search still needs a snapshot. Routes have no fresh quote in
   // that case. importNeeds allocates spare in place, so use a private copy.
-  replace('function stepFlows(ctx, inventory) {',`function stepFlows(ctx, inventory) {
+  replace('function* flowDays(ctx, inventory) {',`function* flowDays(ctx, inventory) {
   if (ctx.inventory) {
     inventory ??= { ...ctx.inventory, inSlice: () => false };
     inventory = { ...inventory, spare: inventory.spare.slice() };

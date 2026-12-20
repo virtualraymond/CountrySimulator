@@ -314,12 +314,12 @@ namespace Ledger.Player
             bool settlement = week || session.Clock.Next.WeekEnd;
             try
             {
+                actions.SetEnabled(false);
+                var active = session;
+                await Task.Run(() => active.Advance(week));
+                if (this == null || active != session) return;
                 if (settlement)
                 {
-                    actions.SetEnabled(false);
-                    var active = session;
-                    await Task.Run(() => active.Advance(week));
-                    if (this == null || active != session) return;
                     ReceiveAlerts(false);
                     pending = "";
                     if ((bool?)active.View["eventStatus"]?["pause"] == true)
@@ -328,7 +328,6 @@ namespace Ledger.Player
                         pending = "New discovery · " + active.View["eventStatus"]["tech"];
                     }
                 }
-                else session.Advance(false);
                 Refresh();
             }
             catch (Exception e)

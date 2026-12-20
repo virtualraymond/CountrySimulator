@@ -5,6 +5,7 @@ import { householdMix } from './views/household-mix.mjs';
 import { labourRecordInputs, applyLabourRecords } from './views/labour-records.mjs';
 import { weeklyPop } from './views/weekly-pop.mjs';
 import { servantInputs, applyServants } from './views/servants.mjs';
+import { investmentDays } from './views/investment.mjs';
 import { finance } from './views/finance.mjs';
 import { clearMarkets } from './views/clearing.mjs';
 import { staffingInputs, applyStaffing } from './views/staffing.mjs';
@@ -84,7 +85,10 @@ export function prepare(sim,handlers,ledger) {
     reason(rec){ reasons.push({week:world.week,...rec}); },
     alert(a){ world.alerts.push({week:world.week,...a}); },
     issue(cmd){ sim.inbox.push({...cmd,src:cmd.src ?? 'ai'}); }};
-  for (const cmd of sim.inbox.splice(0)) {
+  const commands=sim.inbox.splice(0,sim.openingCount??sim.inbox.length);
+  const late=sim.inbox.splice(0);
+  delete sim.openingCount;
+  for (const cmd of commands) {
     const handle=handlers[cmd.kind];
     if (handle) handle(ctx,cmd);
     else ctx.alert({kind:'command-unknown',command:cmd.kind});
@@ -92,7 +96,7 @@ export function prepare(sim,handlers,ledger) {
   for (const arr of Object.values(world.flows)) if (ArrayBuffer.isView(arr)) arr.fill(0);
   ledger.begin(world,tables);
 
-  return {ctx,reasons,ledger,relay};
+  return {ctx,reasons,ledger,relay,late,sim};
 }
 
 export function productionInputs({world:w,date,rng}) {
@@ -139,7 +143,7 @@ export function installProduction(ctx,text) {
 
 // A suspended settlement has a single owner. A command, save or inspection
 // cannot interleave between production and the final accounting checks.
-export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers,order) {
+export function* settle({ctx,reasons,ledger,relay,late,sim},runs,stages,production,offers,order) {
   if (relay) ctx.scratch.offers=[readOffers(offers)];
   const {world,tables,date,scratch}=ctx;
   const expected=STAGES.slice(1).filter(s=>s.cadence!=='monthly'||date.monthEnd);
@@ -172,14 +176,22 @@ export function* settle({ctx,reasons,ledger,relay},runs,stages,production,offers
   } finally {
     pinPorts(world,tables,false);
   }
+  yield {phase:'day',label:'freight'};
   yield* clearMarkets(ctx,order);
+  if (!date.monthEnd) yield {phase:'day',label:'clearing'};
   applyHouseholdOutcome(ctx,yield {phase:'householdOutcome',packet:householdOutcomeInputs(ctx,true)});
   yield* householdMix(ctx);
   applyLabourRecords(ctx,yield {phase:'labourRecords',packet:labourRecordInputs(ctx)});
   yield* weeklyPop(ctx);
   applyServants(ctx,yield {phase:'servants',packet:servantInputs(ctx)});
   yield* finance(ctx);
-  for (let i=5;i<stages.length;i++) expected[i].run(ctx);
+  if (date.monthEnd) yield {phase:'day',label:'finance'};
+  yield* investmentDays(ctx);
+  for (let i=6;i<stages.length;i++) {
+    expected[i].run(ctx);
+    if (stages[i]==='population') yield {phase:'day',label:'population'};
+  }
+  for (const cmd of late) sim.inbox.push(cmd);
   const breaks=ledger.end(world,tables);
   if (breaks.length) throw new LedgerError(breaks);
   delete world.dayOfWeek;

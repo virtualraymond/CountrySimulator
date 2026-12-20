@@ -18,6 +18,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepare, settle, packBuildings, productionInputs } from './week.mjs';
+import { restoreRng } from './core/rng.js';
 import { createSim, COMMAND_HANDLERS } from './core/tick.js';
 import { createLedger } from './core/ledger.js';
 import { PHASE3_CHECKS } from './core/finance/checks.js';
@@ -32,7 +33,7 @@ const scratch = process.argv[2];
 const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
 let sim, ledger, n, result = '', gameVersion;
 const receipts = [];
-let purchases, forecast, warnings, activeWeek;
+let purchases, forecast, warnings, activeWeek, opening;
 const handlers = Object.fromEntries(Object.entries(COMMAND_HANDLERS).map(([kind, handler]) => [kind, (ctx, cmd) => {
   if (!cmd.args?.receiptId || cmd.src === 'ai') return handler(ctx, cmd);
   let rejection;
@@ -144,11 +145,19 @@ function describe(panel) {
 }
 
 async function handle(msg) {
-  if (activeWeek && msg.action!=='settle') throw Error('Incomplete settlement. Reload the campaign.');
+  if (activeWeek && msg.action!=='settle' && (activeWeek.phase!=='day'||!opening))
+    throw Error('Incomplete settlement. Reload the campaign.');
+  if (msg.action==='prepare' && msg.allowPause) {
+    // Keep the checkpoint free of in-progress transactions. Midweek orders
+    // belong after the AI orders at the next opening.
+    opening={...sim,world:structuredClone(sim.world),rng:restoreRng(sim.rng.getState()),
+      inbox:structuredClone(sim.inbox),openingCount:sim.openingCount??sim.inbox.length};
+  }
   if (msg.action === 'start') await start(msg);
   if (Number.isInteger(msg.day)) {
-    applyGrowth(sim,msg.day,msg.sizes);
-    if ((sim.world.dayOfWeek ?? 0) !== msg.day) throw Error('Day cursor diverged');
+    const cursor=activeWeek?opening:sim;
+    applyGrowth(cursor,msg.day,msg.sizes);
+    if ((cursor.world.dayOfWeek ?? 0) !== msg.day) throw Error('Day cursor diverged');
   }
   if (msg.action === 'queue') {
     const cmd = msg.command;
@@ -156,7 +165,11 @@ async function handle(msg) {
     cmd.args ??= {};
     if (!Number.isSafeInteger(msg.seq)) throw Error('Invalid sequence');
     cmd.args.receiptId = 'desktop-' + msg.seq;
-    sim.inbox.push({...cmd, seq:msg.seq});
+    const queued={...cmd,seq:msg.seq};
+    if (activeWeek) {
+      opening.inbox.push(queued);
+      activeWeek.late.push(queued);
+    } else sim.inbox.push(queued);
     return {queued:true};
   }
   if (msg.action === 'prepare') {
@@ -175,11 +188,12 @@ async function handle(msg) {
     if (pending.phase !== msg.phase) throw Error('Settlement phase mismatch');
     const part = iterator.next(msg.phase==='decisions'?JSON.parse(msg.result):msg.result);
     if (!part.done) {
-      activeWeek = {iterator,phase:part.value.phase};
+      activeWeek = {iterator,phase:part.value.phase,late:pending.late};
       return part.value;
     }
     const {reasons,scratch} = part.value;
     activeWeek = null;
+    opening = null;
     purchases = summariseHouseholds(sim,scratch?.hh);
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
     recordEvents(sim,n,reasons);
@@ -190,11 +204,20 @@ async function handle(msg) {
   }
   if (msg.action === 'save') {
 
-    const envelope = makeEnvelope(sim,{gameVersion,nation:sim.tables.nations.rows[n].id});
+    const envelope = makeEnvelope(opening??sim,{gameVersion,nation:sim.tables.nations.rows[n].id});
     await writeFile(scratch, JSON.stringify(envelope));
     return {saved:true};
   }
-  return describe(msg.panel);
+  if (!opening) return describe(msg.panel);
+  // Keep weekly history keyed by the session identity. Panel readers must
+  // never mutate a checkpoint or the in-flight economy.
+  const {world,rng,inbox}=sim;
+  try {
+    sim.world=structuredClone(opening.world);
+    sim.rng=restoreRng(opening.rng.getState());
+    sim.inbox=structuredClone(opening.inbox);
+    return describe(msg.panel);
+  } finally { Object.assign(sim,{world,rng,inbox}); }
 }
 
 const timing=process.env.LEDGER_EXCHANGE_TIMING==='1';

@@ -84,6 +84,10 @@ namespace Ledger.Simulation
                 !JToken.DeepEquals(root["week"], state["week"]) ||
                 !(state["dims"] is JObject dims) || !(root["ids"] is JObject ids))
                 throw new InvalidDataException("Invalid world state");
+            if (root["openingCount"] is JToken opening &&
+                (opening.Type != JTokenType.Integer || (int?)state["dayOfWeek"] is not (> 0) ||
+                 (long)opening < 0 || (long)opening > Inbox.Count))
+                throw new InvalidDataException("Invalid opening command count");
             if (state["institutionDays"] != null && !JToken.DeepEquals(state["institutionDays"], state["dayOfWeek"]))
                 throw new InvalidDataException("Institution clock mismatch");
             if (state["dayOfWeek"] is JToken day && (day.Type != JTokenType.Integer || (int)day < 0 || (int)day > 6))

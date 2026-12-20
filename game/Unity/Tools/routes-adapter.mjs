@@ -45,6 +45,7 @@ ${discovery}candidateUnits=false;
       ${source.slice(cleanup,stop)}
 function* desktopFlows(ctx) {
   const inventory=(yield* desktopSearch(ctx)) ?? {...ctx.inventory,inSlice:()=>false};
+  if(!ctx.date.monthEnd) yield {phase:'day',label:'routes'};
   inventory.spare=inventory.spare.slice();
   const {world,tables}=ctx, nat=world.nations, trade=world.trade;
   nat.tariffWeek?.fill(0); nat.subsidyWeek?.fill(0); nat.dutyImp?.fill(0); nat.dutyExp?.fill(0);
@@ -62,10 +63,12 @@ function* desktopFlows(ctx) {
   const {pipe,bases,margins,plan,solo,order}=applyRouteDemand(routes,yield {
     phase:'routeDemand',packet:routeDemandInputs(ctx,routes,mayGuarantee)
   });
+  if(ctx.date.monthEnd) yield {phase:'day',label:'quotes'};
   const { anchors, extras }=applyImportNeeds(routes,bases,inventory,yield {
     phase:'imports',packet:importInputs(world,routes,plan,solo,bases,pipe,graph,shelf,inventory,order,lagOf)
   });
   applyFlows(ctx,routes,yield {phase:'flows',packet:flowInputs(ctx,routes,order,solo,margins,bases,anchors,extras,shelf)},markSeller);
+  if(!ctx.date.monthEnd) yield {phase:'day',label:'plans'};
   const changed=applyCapacity(ctx,routes,yield {phase:'capacity',packet:capacityInputs(ctx,routes)});
   yield* reprice(ctx,routes,null,changed);
   const share=applyCash(ctx,yield {phase:'cash',packet:cashInputs(ctx,routes,margins)});
@@ -74,7 +77,7 @@ function* desktopFlows(ctx) {
 export function* desktopRoutes(ctx) {
   // Keep one rate cache for the whole stage, as in runFreight.
   // Detach it while waiting for native work.
-  const memo=withRates(ctx.world,()=>rateMemo);
+  const memo=makeRates(ctx.world);
   let run, reply;
   for (;;) {
     let step;

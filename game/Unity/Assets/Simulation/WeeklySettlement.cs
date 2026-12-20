@@ -79,9 +79,9 @@ namespace Ledger.Simulation
             return buffer.ToString();
         }
 
-        public static JObject Close(int week, string sizes, GameTables tables, Func<object,JObject> send)
+        public static System.Collections.Generic.IEnumerable<JObject> Days(int week, string sizes, GameTables tables, Func<object,JObject> send, bool allowPause)
         {
-            var opened = send(new { action = "prepare", week, day = 6, sizes });
+            var opened = send(new { action = "prepare", week, day = 6, sizes, allowPause });
             if ((int)opened["week"] != week) throw new InvalidDataException("Week mismatch");
             var production = Production((string)opened["production"],tables);
             var runs = Plan((string)opened["buildings"]);
@@ -97,6 +97,7 @@ namespace Ledger.Simulation
             {
                 result = send(new { action = "settle", week, phase, result = value });
             }
+            bool month = new GameDate(week).MonthEnd;
             var staffing = new LabourDemand(Packet("staffing"));
             Resume("staffing",staffing.Result);
             Resume("signals",LabourSignals.Compute(Packet("signals")));
@@ -115,18 +116,48 @@ namespace Ledger.Simulation
             Resume("transit",Transit.Run(Packet("transit"),tables));
             Resume("inventory",Inventory.Compute(Packet("inventory"),tables));
             if ((string)result["phase"] == "reviewOffers") Resume("reviewOffers",ReviewOffers.Run(Packet("reviewOffers"),tables));
+            if (!month) {
+                if ((string)result["label"] != "routes") throw new InvalidDataException("Expected routes boundary");
+                yield return result;
+                Resume("day",null);
+            }
             Resume("blocks",RouteBlocks.Check(Packet("blocks"),tables));
             if ((string)result["phase"] == "reprice") Resume("reprice",Repricing.Run(Packet("reprice"),tables));
             Resume("routeDemand",RouteDemand.Plan(Packet("routeDemand"),tables));
+            if (month) {
+                if ((string)result["label"] != "quotes") throw new InvalidDataException("Expected quotes boundary");
+                yield return result;
+                Resume("day",null);
+            }
             Resume("imports",ImportNeeds.Plan(Packet("imports"),tables));
             Resume("flows",FlowPlanning.Plan(Packet("flows"),tables));
+            if (!month) {
+                if ((string)result["label"] != "plans") throw new InvalidDataException("Expected plans boundary");
+                yield return result;
+                Resume("day",null);
+            }
             Resume("capacity",FreightCapacity.Allocate(Packet("capacity")));
             if ((string)result["phase"] == "reprice") Resume("reprice",Repricing.Run(Packet("reprice"),tables));
             Resume("cash",TradeCash.Allocate(Packet("cash"),tables));
             Resume("routeOrders",RouteOrders.Apply(Packet("routeOrders")));
             if (new GameDate(week).MonthEnd) Resume("floors",FreightFloors.Compute(Packet("floors"),tables));
+            {
+                if ((string)result["label"] != "freight") throw new InvalidDataException("Expected freight boundary");
+                yield return result;
+                Resume("day",null);
+            }
             var budgets = HouseholdBudget.Run(Packet("budgets"),tables);
             Resume("budgets",budgets);
+            if (!month) {
+                if ((string)result["label"] != "first markets") throw new InvalidDataException("Expected first markets boundary");
+                yield return result;
+                Resume("day",null);
+            }
+            {
+                if ((string)result["label"] != "goods") throw new InvalidDataException("Expected goods boundary");
+                yield return result;
+                Resume("day",null);
+            }
             Resume("spoil",StockSpoilage.Run(Packet("spoil"),tables));
             Resume("traderSpoil",TraderSettlement.Spoil(Packet("traderSpoil"),tables));
             Resume("dispatch",Dispatch.Run(Packet("dispatch"),tables));
@@ -137,6 +168,11 @@ namespace Ledger.Simulation
                 for (int n = 0; n < treasury.Count; n++)
                     if ((double)treasury[n] < 0) overdrawn.Add(n);
             Resume("traderSettlement",new { balances, overdrawn });
+            if (!month) {
+                if ((string)result["label"] != "clearing") throw new InvalidDataException("Expected clearing boundary");
+                yield return result;
+                Resume("day",null);
+            }
             var outcome = Packet("householdOutcome");
             if (outcome["mask"] != null) outcome["curves"] = budgets["curves"];
             Resume("householdOutcome",HouseholdOutcome.Run(outcome,tables));
@@ -163,8 +199,27 @@ namespace Ledger.Simulation
                 Resume("bankRuns",BankRuns.Run(Packet("bankRuns")));
                 if (new GameDate(week).MonthEnd) Resume("bankMonth",BankMonth.Run(Packet("bankMonth"),tables));
             }
+            if (month) {
+                if ((string)result["label"] != "finance") throw new InvalidDataException("Expected finance boundary");
+                yield return result;
+                Resume("day",null);
+            }
+            while ((string)result["phase"] == "returns") Resume("returns",Returns.Run(Packet("returns"),tables));
+            if ((string)result["phase"] == "sites") Resume("sites",Sites.Run(Packet("sites"),tables));
+            if (month) {
+                if ((string)result["label"] != "investment") throw new InvalidDataException("Expected investment boundary");
+                yield return result;
+                Resume("day",null);
+            }
+            if ((string)result["phase"] == "returns") Resume("returns",Returns.Run(Packet("returns"),tables));
+            if ((string)result["phase"] == "innovation") Resume("innovation",Innovation.Run(Packet("innovation"),tables));
+            if (month) {
+                if ((string)result["label"] != "population") throw new InvalidDataException("Expected population boundary");
+                yield return result;
+                Resume("day",null);
+            }
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");
-            return result;
+            yield return result;
         }
     }
 }

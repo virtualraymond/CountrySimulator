@@ -17,9 +17,13 @@ export function* clearMarkets(ctx,order) {
   const book=scratch.book??=new Book();
   applyBudgets(ctx,yield {phase:'budgets',packet:budgetInputs(ctx)});
   scratch.traderSellers=indexSellers(ctx);
-  for (const g of order)
-    for (let s=0;s<w.dims.nStates;s++) clearGood(ctx,book,s,g);
+  if(!order.length && !ctx.date.monthEnd) yield {phase:'day',label:'first markets'};
+  for(let i=0;i<order.length;i++) {
+    for (let s=0;s<w.dims.nStates;s++) clearGood(ctx,book,s,order[i]);
+    if(!ctx.date.monthEnd && i===Math.floor(order.length/2)) yield {phase:'day',label:'first markets'};
+  }
   scratch.traderSellers=null;
+  yield {phase:'day',label:'goods'};
   applySpoil(ctx,yield {phase:'spoil',packet:spoilInputs(ctx)});
   applyTraderSpoil(ctx,yield {phase:'traderSpoil',packet:traderSpoilInputs(ctx)});
   clearServices(ctx,book);

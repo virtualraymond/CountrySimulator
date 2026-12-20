@@ -96,7 +96,7 @@ const investmentCode=await readFile(investment,'utf8');
 const unmet='const um = unmetStaple(ctx);';
 if(!investmentCode.includes(unmet)) throw Error('Missing household staple demand call');
 await writeFile(investment,investmentCode.replace(unmet,
-  "const um = ctx.scratch?.hh && 'unmetStaple' in ctx.scratch.hh ? ctx.scratch.hh.unmetStaple : unmetStaple(ctx);"));
+  "const um = ctx.scratch?.hh && 'unmetStaple' in ctx.scratch.hh ? ctx.scratch.hh.unmetStaple : unmetStaple(ctx);")+'\nexport {rampWeeks};\n');
 const traders=join(runtime,'core/trade/traders.js');
 await writeFile(traders,desktopTraders(await readFile(traders,'utf8')));
 for (const name of ['settlement.mjs','week.mjs'])

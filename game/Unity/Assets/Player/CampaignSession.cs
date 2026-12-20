@@ -10,7 +10,7 @@ namespace Ledger.Player
 {
     // The native UI and clock own the campaign. One private process executes
     // the reference settlement until every economic stage passes C# parity.
-    public sealed class CampaignSession : IDailySystems, IDisposable
+    public sealed class CampaignSession : IDailySystems, IDailyWork, IDisposable
     {
         readonly Process worker;
         readonly string scratch;
@@ -19,6 +19,9 @@ namespace Ledger.Player
         readonly GameTables tables;
         readonly JObject cursor;
         InstitutionGrowth growth;
+        System.Collections.Generic.IEnumerator<JObject> work;
+        bool finishing;
+        public string LastStage { get; private set; }
         double nextSequence;
         string Sizes() => growth.AdvanceTo(Clock.Next.DayOfWeek);
         public readonly DailyClock Clock;
@@ -111,8 +114,13 @@ namespace Ledger.Player
         public void Advance(bool week)
         {
             int before = Clock.Next.Week;
-            if (week) Clock.FinishCurrentWeek();
-            else Clock.StepDay();
+            finishing = week;
+            try
+            {
+                if (week) Clock.FinishCurrentWeek();
+                else Clock.StepDay();
+            }
+            finally { finishing = false; }
             if (before != Clock.Next.Week && SaveSlots.AutosaveDue(Clock.Next.Week))
             {
                 try { slots.Autosave(Snapshot(), map); Warning = null; }
@@ -120,16 +128,34 @@ namespace Ledger.Player
             }
         }
 
-        // The reference runWeek owns all monthly decisions and accounting.
-        public void PrepareStates(SimulationDay day, int first, int end)
+        public void PrepareStates(SimulationDay day, int first, int end) { }
+
+        public void WorkDay(SimulationDay day)
         {
-            if (!day.WeekEnd) growth.UpdateDay(day.DayOfWeek + 1);
+            if (work == null)
+            {
+                var finalSizes = new InstitutionGrowth((JObject)View["institutions"]).AdvanceTo(6);
+                work = WeeklySettlement.Days(day.Week,finalSizes,tables,Send,!finishing).GetEnumerator();
+                // Saves store the opening and cursor. Rebuild the private
+                // ledgers before resuming a partially completed week.
+                for (int i = 0; i < day.DayOfWeek; i++)
+                    if (!work.MoveNext() || (string)work.Current["phase"] != "day")
+                        throw new InvalidDataException("Unable to replay the saved workday");
+            }
+            if (!work.MoveNext()) throw new InvalidDataException("Missing workday");
+            LastStage = (string)work.Current["label"];
+            if (day.WeekEnd) return;
+            if ((string)work.Current["phase"] != "day") throw new InvalidDataException("Unexpected week boundary");
+            growth.UpdateDay(day.DayOfWeek+1);
         }
         public void Apply(SimulationDay day, DailyAction kind, JObject data) =>
             throw new InvalidOperationException("Unsupported scheduled action " + kind);
         public void SettleWeek(int week)
         {
-            View = WeeklySettlement.Close(week, growth.AdvanceTo(6), tables, Send);
+            View = work.Current;
+            work.Dispose();
+            work = null;
+            if ((int)View["week"] != week+1) throw new InvalidDataException("Missing final settlement");
             growth = new InstitutionGrowth((JObject)View["institutions"]);
         }
         public void DecideMonth(int week) { }
@@ -139,6 +165,7 @@ namespace Ledger.Player
         {
             if (disposed) return;
             disposed = true;
+            work?.Dispose();
             try
             {
                 if (!worker.HasExited)
