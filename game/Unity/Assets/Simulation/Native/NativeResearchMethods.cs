@@ -19,7 +19,9 @@ namespace Ledger.Simulation
         sealed class Catalogue
         {
             internal readonly Dictionary<(string,string),JObject[]> Groups=new Dictionary<(string,string),JObject[]>();
-            internal readonly HashSet<(string,string)> Relevant=new HashSet<(string,string)>();
+            internal readonly Dictionary<(string type,string group,string tech),int> Highest=
+                new Dictionary<(string,string,string),int>();
+            internal readonly Dictionary<JObject,int[]> Needs=new Dictionary<JObject,int[]>();
             internal Catalogue(GameTables data)
             {
                 foreach(string table in new[]{"methods","methodsteps"})
@@ -33,7 +35,18 @@ namespace Ledger.Simulation
                         Groups[group.Key]=rows;
                         foreach(var row in rows)
                             if(row["needs"] is JArray needs)
-                                foreach(var need in needs)Relevant.Add((group.Key.Item1,Scalar.Text(need)));
+                            {
+                                var indices=new int[needs.Count];
+                                int rank=Scalar.OptionalInteger(row[table=="methods"?"order":"step"])??0;
+                                for(int i=0;i<indices.Length;i++)
+                                {
+                                    string tech=Scalar.Text(needs[i]);
+                                    indices[i]=data["techs"].IndexOf(tech);
+                                    var key=(group.Key.Item1,group.Key.Item2,tech);
+                                    if(!Highest.TryGetValue(key,out int prior) || rank>prior)Highest[key]=rank;
+                                }
+                                Needs[row]=indices;
+                            }
                     }
                 }
             }
@@ -47,8 +60,10 @@ namespace Ledger.Simulation
         {
             if (Scalar.OptionalFlag(row["openTech"])==true) return false;
             if (row["principle"] is JObject rule && (Scalar.OptionalInteger(principles[n]?[Scalar.Text(rule["group"])]) ?? 0)<Scalar.Integer(rule["level"])) return false;
-            return Scalar.OptionalFlag(row["start"])==true || !(row["needs"] is JArray needs) ||
-                needs.All(t=>tables["techs"].IndexOf(Scalar.Text(t)) is int i && i>=0 && known[n*nt+i]==1);
+            if(Scalar.OptionalFlag(row["start"])==true || !catalogue.Needs.TryGetValue(row,out var needs))return true;
+            foreach(int i in needs)
+                if(i<0 || known[n*nt+i]!=1)return false;
+            return true;
         }
         IEnumerable<JToken> Failures(JObject parts)
         {
@@ -82,19 +97,17 @@ namespace Ledger.Simulation
             var parts=NativeMethodGates.ReadParts(tables,Scalar.Text(bd["method"]));
             if (parts==null) return ids;
             string type=Scalar.Text(parts["type"]);
-            bool relevant=false;
-            foreach(string tech in learned)
-                if(catalogue.Relevant.Contains((type,tech))){relevant=true;break;}
-            if(!relevant)return ids;
             string current=Id(parts);
             int s=Scalar.Integer(bd["state"]);
             foreach (string g in parts.Properties().Skip(1).Select(p=>p.Name).ToArray())
             {
                 int rank=Rank(g,Row(g,Scalar.Text(parts[g])));
-                var options=Options(Scalar.Text(parts["type"]),g);
-                var above=options.Where(x=>Rank(g,x)>rank);
-                if (!above.Any(x=>x["needs"] is JArray needs && needs.Any(t=>learned.Contains(Scalar.Text(t))))) continue;
-                IEnumerable<JObject> choices=above.Where(x=>Open(n,x));
+                // The discovery selects a group. Every higher open alternative remains eligible.
+                bool relevant=false;
+                foreach(string tech in learned)
+                    if(catalogue.Highest.TryGetValue((type,g,tech),out int high) && high>rank){relevant=true;break;}
+                if(!relevant)continue;
+                IEnumerable<JObject> choices=Options(type,g).Where(x=>Rank(g,x)>rank && Open(n,x));
                 if (auto) choices=choices.OrderByDescending(x=>Rank(g,x));
                 foreach (var choice in choices)
                 {
