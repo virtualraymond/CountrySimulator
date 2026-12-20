@@ -1,11 +1,15 @@
 import {encodeValue,decodeValue} from '../saves/codec.js';
+import {taxOrders} from './tax-orders.mjs';
+import {tradeOrders} from './trade-orders.mjs';
+import {researchOrders} from './research-orders.mjs';
+import {currencyOrders} from './currency-orders.mjs';
 import {bankOrders} from './bank-orders.mjs';
 import {institutionOrders} from './institution-orders.mjs';
 import {worksPolicies} from './works-policies.mjs';
 
 function* policy(ctx,cmd) {
   const w=ctx.world, state={week:w.week,startYear:w.startYear,alerts:[]};
-  const field={set_economic_system:'econ',set_plan_order:'planOrder',set_decree:'decrees',set_store_order:'storeOrders'}[cmd.kind];
+  const field={quarantine:'quarantine',set_economic_system:'econ',set_plan_order:'planOrder',set_decree:'decrees',set_store_order:'storeOrders'}[cmd.kind];
   if(field)state.nations={[field]:w.nations[field]};
   if(cmd.kind==='set_store_order')state.states={nation:w.states.nation};
   if(cmd.kind==='set_output_mod')Object.assign(state,{dims:w.dims,mods:{output:w.mods.output}});
@@ -33,7 +37,11 @@ function* policy(ctx,cmd) {
 
 const actions=new Map();
 for(const [fn,kinds] of [
-  [policy,['set_economic_system','set_plan_order','set_decree','set_store_order','set_output_mod','progress_setup','choose_path']],
+  [currencyOrders,['setStandard','suspendGold']],
+  [taxOrders,['set_tax_on','set_tax','set_duty','set_spending','set_stamp']],
+  [tradeOrders,['setTariff','tariffException','setTariffLevel','override','debug_free_freight']],
+  [researchOrders,['researchQueue','setResearchAuto','setAutoMethods','buyLicence']],
+  [policy,['quarantine','set_economic_system','set_plan_order','set_decree','set_store_order','set_output_mod','progress_setup','choose_path']],
   [bankOrders,['setBankRate','setLendingLimit','setForeignLimit','capitalControls','crisisCard']],
   [institutionOrders,['set_schools','set_workplace_safety','set_health','set_social_security','set_police','set_home_affairs']],
   [worksPolicies,['set_works_pause','set_private_ban','set_works_autopause','set_works','set_auto_budget','set_auto_build','set_repay']]

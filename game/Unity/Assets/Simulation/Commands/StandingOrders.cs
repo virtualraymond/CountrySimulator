@@ -65,6 +65,13 @@ namespace Ledger.Simulation
             int n = Index("nations",nation);
             if (kind != "set_output_mod" && n < 0) { Reject("unknown_nation"); return; }
 
+            if (kind == "quarantine")
+            {
+                var flags = (byte[])SaveArrays.Decode((JObject)nations["quarantine"]);
+                flags[n] = (byte)(args?["on"] != null && Enabled(args["on"]) ? 1 : 0);
+                nations["quarantine"] = SaveArrays.Encode("Uint8Array",flags);
+                return;
+            }
             if (kind == "set_economic_system")
             {
                 int step = Id(args?["law"]) switch

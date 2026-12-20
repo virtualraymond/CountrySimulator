@@ -12,6 +12,10 @@ namespace Ledger.Simulation
             {
                 case "institutionOrders": return InstitutionOrders.Run(packet,tables);
                 case "worksPolicies": return WorksPolicies.Run(packet,tables);
+                case "taxOrders": return TaxOrders.Run(packet,tables);
+                case "tradeOrders": return TradeOrders.Run(packet,tables);
+                case "researchOrders": return ResearchOrders.Run(packet,tables);
+                case "currencyOrders": return CurrencyOrders.Run(packet);
                 case "bankOrders": return BankOrders.Run(packet,tables);
                 case "policyOrder":
                     var state = (JObject)packet["state"];

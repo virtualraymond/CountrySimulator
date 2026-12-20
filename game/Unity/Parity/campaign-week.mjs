@@ -60,10 +60,17 @@ if(orders) {
     command('set_auto_build',{on:false}),command('set_auto_budget',{on:false}),
     command('set_repay',{pace:0,keep:0}),command('set_works_autopause',{on:true}),
     command('setForeignLimit',{share:.2}),command('capitalControls',{on:true}),
-    command('crisisCard',{choice:'invalid'}),
+    command('crisisCard',{choice:'invalid'}),command('quarantine',{on:true}),
+    command('set_tax_on',{tax:'head',on:true}),command('set_tax',{tax:'head',rate:.1}),
+    command('set_duty',{good,rate:.1}),command('set_spending',{line:'admin',level:.75}),
+    command('set_stamp',{kind:'invalid',rate:0}),command('setStandard',{standard:'silver'}),
+    command('suspendGold',{}),command('setTariff',{level:1}),command('tariffException',{good,kind:null}),
+    command('setTariffLevel',{good,dir:'import',level:1}),command('override',{cancel:99}),
+    command('researchQueue',{ids:[]}),command('setAutoMethods',{on:true}),
+    command('setResearchAuto',{on:true}),command('buyLicence',{tech:'missing'}),
     ...['schools','health','workplace_safety','social_security','home_affairs','police'].map(k=>command('set_'+k,{level:1}))
   ];
-  schedule[2]=[command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),
+  schedule[2]=[command('quarantine',{on:false}),command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),
     command('set_store_order',{state,good,qtyWeek:0}),command('setBankRate',{rate:2})];
   await save('player-orders.json',schedule);
 }
