@@ -155,7 +155,7 @@ namespace Ledger.Simulation
             bool forced = Law("privatize") > 0, blocked = !(state["politics"] is JObject) || Law("privateInvest") == 0;
             double price = levels > 0 ? NativeFirms.PrivatizationPrice(world,b) : 0;
             string wait = levels == 0 ? "" : share["loanIds"]?.HasValues == true && levels == 1 ? "The last level secures a loan."
-                : !((double?)b["revE"] > (double?)b["costE"]) ? "Waiting for a profit."
+                : !(BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue) > BuildingMetrics.Read(b,BuildingMetrics.Field.Cost)) ? "Waiting for a profit."
                 : !(price > 0) || world.Column<double>(state["nations"]["ownersCash"])[nation] < price ? "Waiting for investment funds." : "";
             return new JObject { ["levels"]=levels, ["price"]=price, ["wait"]=wait, ["forced"]=forced,
                 ["blocked"]=blocked, ["on"]=!blocked && (forced || (int?)b["saleNation"] == nation) };

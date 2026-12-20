@@ -115,7 +115,7 @@ namespace Ledger.Simulation
                     var o = Array.Find(recipe.Outputs,x => !x.IsService && x.Index == g);
                     double factor = p.Inputs.PostingFactor(b);
                     made = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *
-                        w.Column<double>(w.State["mods"]["output"])[i] * p.Inputs.EconomyOfScale(bd);
+                        w.Column<double>(w.State["mods"]["output"])[i] * p.ScaleOf(b,bd);
                     if (recipe.YieldApplies)
                     {
                         var state = p.T["states"][s];
@@ -161,7 +161,7 @@ namespace Ledger.Simulation
                 double factor = p.Inputs.PostingFactor(b);
                 double use = p.Sector >= 0 && BuildingMetrics.KindOf(bd) == "construction" ? p.Inputs.ConstructionUse(s) : 1;
                 double q = o.PerCapacity * Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * factor *
-                    p.Inputs.EconomyOfScale(bd) * use * Bloc(p,bd,s);
+                    p.ScaleOf(b,bd) * use * Bloc(p,bd,s);
                 if (q > 0) WeeklyAccount.Add(bd["acct"],WeeklyAccount.Field.MadeVal,q * p.Price(s,o));
                 book.AddSell(Holder.Building,b,q,-1,q);
             }

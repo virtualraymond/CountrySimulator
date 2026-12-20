@@ -83,22 +83,22 @@ namespace Ledger.Simulation.Production
 
         public double EconomyOfScale(JObject building)
         {
-            double levels = (double?)building["levels"] ?? 0;
-            string type = (string)building["type"];
-            if (levels <= 1 || (bool?)building["plot"] == true || type == "construction") return 1;
+            double levels = Scalar.OptionalReal(building["levels"]) ?? 0;
+            string type = BuildingMetrics.KindOf(building);
+            if (levels <= 1 || BuildingMetrics.Plot(building) || type == "construction") return 1;
             string group = (string)tables.Find("buildings", type)?["group"] ?? "";
             if (type != "tenements" && type != "university" && type != "government_offices" &&
                 !group.StartsWith("Land", StringComparison.Ordinal) && !group.StartsWith("Mines", StringComparison.Ordinal) &&
                 !group.StartsWith("Works", StringComparison.Ordinal)) return 1;
-            return 1 + .01 * (Math.Min(levels, Cap(nations[(int)building["state"]])) - 1);
+            return 1 + .01 * (Math.Min(levels, Cap(nations[BuildingMetrics.StateOf(building)])) - 1);
         }
 
         public bool Stopped(int buildingIndex)
         {
             if (output == null) return false;
             var bd = buildings[buildingIndex];
-            int cls = (int?)world["politics"]["typeCls"][(string)bd["type"]] ?? 3;
-            return output[(int)bd["state"] * 4 + cls] == 0;
+            int cls = Scalar.OptionalInteger(world["politics"]["typeCls"][BuildingMetrics.KindOf(bd)]) ?? 3;
+            return output[BuildingMetrics.StateOf(bd) * 4 + cls] == 0;
         }
 
         public double ConstructionUse(int state)

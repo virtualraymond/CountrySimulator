@@ -172,7 +172,7 @@ namespace Ledger.Simulation
                         if(id==null||!banned.TryGetValue(id,out var r))continue;
                         count++;
                         levels+=(double?)b["levels"]??Math.Max(1,Math.Ceiling(((double?)b["built"]??(double?)b["capacity"]??0)-1e-6));
-                        sales+=Math.Max(0,(double?)b["revE"]??0);
+                        sales+=Math.Max(0,BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue)??0);
                         names.Add((string)(r["name"]??r["id"]));
                     }
                 }

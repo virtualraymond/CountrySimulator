@@ -131,7 +131,7 @@ namespace Ledger.Simulation
         public static double Reserve(NativeWorld w,int index)
         {
             var b=(JObject)w.State["buildings"][index];
-            double amount=4*Math.Max(0,Scalar.OptionalReal(b["costE"])??0);
+            double amount=4*Math.Max(0,BuildingMetrics.Read(b,BuildingMetrics.Field.Cost)??0);
             return Scalar.OptionalReal(Pin(w,b)?["reserve"])??(amount>0 ? Scalar.Real(b["cash"])/amount : 0);
         }
         static JArray Zero(int count) => new JArray(new double[count]);
@@ -181,10 +181,10 @@ namespace Ledger.Simulation
                     var key=(BuildingMetrics.Field)slot;
                     if(!BuildingMetrics.Read(bd,key).HasValue)BuildingMetrics.Put(bd,key,0);
                 }
-                if(Scalar.OptionalReal(bd["revE"])==null || Scalar.OptionalReal(bd["costE"])==null)
+                if(BuildingMetrics.Read(bd,BuildingMetrics.Field.Revenue)==null || BuildingMetrics.Read(bd,BuildingMetrics.Field.Cost)==null)
                 {
                     var price=ExpectedWeek(w,bd);
-                    bd["revE"]=price["rev"];bd["costE"]=price["cost"];
+                    BuildingMetrics.Put(bd,BuildingMetrics.Field.Revenue,Scalar.Real(price["rev"]));BuildingMetrics.Put(bd,BuildingMetrics.Field.Cost,Scalar.Real(price["cost"]));
                 }
                 if(bd["acct"]?.Annotation<WeeklyAccount>()==null)
                     foreach(string key in new[]{"dividend","retained","svc"}) Default((JObject)bd["acct"],key,0);

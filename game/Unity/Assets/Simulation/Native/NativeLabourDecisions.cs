@@ -109,7 +109,7 @@ namespace Ledger.Simulation
                 var pin=Pin(w,b);
                 var employment=b["emp"];
                 var lines=plan?.Lines[row.Index]??Staff(w,b);
-                double rev=Scalar.OptionalReal(b["revE"])??0, cost=Scalar.OptionalReal(b["costE"])??0;
+                double rev=BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue)??0, cost=BuildingMetrics.Read(b,BuildingMetrics.Field.Cost)??0;
                 double reserve=4*Math.Max(0,cost), basePay=Scalar.OptionalReal(b["wage"])??0;
                 var margin=Numeric(pin?["margin"]);
                 var pressure=Numeric(pin?["rho"]);

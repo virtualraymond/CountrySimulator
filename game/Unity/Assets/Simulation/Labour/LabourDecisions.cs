@@ -78,7 +78,9 @@ namespace Ledger.Simulation
                 var patch = apply ? null : new JObject { ["b"] = row.Index, ["fields"] = fields, ["cut"] = null };
                 void Number(string key,double value)
                 {
-                    if (fields[key] is JValue old && old.Type==JTokenType.Float) old.Value=value;
+                    if (apply && key=="revE") BuildingMetrics.Put(fields,BuildingMetrics.Field.Revenue,value);
+                    else if (apply && key=="costE") BuildingMetrics.Put(fields,BuildingMetrics.Field.Cost,value);
+                    else if (fields[key] is JValue old && old.Type==JTokenType.Float) old.Value=value;
                     else fields[key]=value;
                 }
                 var emp = (JArray)row.Building["emp"];

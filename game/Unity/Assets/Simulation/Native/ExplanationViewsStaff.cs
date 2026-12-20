@@ -99,8 +99,8 @@ namespace Ledger.Simulation
             if(kind=="bmargin")
             {
                 if(!plot) lines=new JArray {
-                    StaffFact("rev","Sales, smoothed (about 4 weeks)","coin",Num("revE"),"money"),
-                    StaffFact("cost","Costs, smoothed: wages and inputs","wrench",Num("costE"),"money"),
+                    StaffFact("rev","Sales, smoothed (about 4 weeks)","coin",(BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue)??0),"money"),
+                    StaffFact("cost","Costs, smoothed: wages and inputs","wrench",(BuildingMetrics.Read(b,BuildingMetrics.Field.Cost)??0),"money"),
                     StaffFact("rev_week","Sales this week","coin",(double?)a?["revenue"]??0,"money"),
                     StaffFact("cost_week","Costs this week","wrench",((double?)a?["wages"]??0)+((double?)a?["inputs"]??0),"money"),
                     Info("bands","Bands: losing at 10% or less, hires at 15%, raises wages at 20%","scales",null,StaffWord())
@@ -112,7 +112,7 @@ namespace Ledger.Simulation
             {
                 if(!plot) lines=new JArray {
                     StaffFact("cash","Cash held (the reserve)","coin",Num("cash"),"money"),
-                    StaffFact("full","Full reserve: 4 weeks of costs","reserve",4*Math.Max(0,Num("costE")),"money"),
+                    StaffFact("full","Full reserve: 4 weeks of costs","reserve",4*Math.Max(0,(BuildingMetrics.Read(b,BuildingMetrics.Field.Cost)??0)),"money"),
                     StaffFact("dividend","Paid to its owners this week (negative: they paid in)","ig",(double?)a?["dividend"]??0,"money"),
                     StaffFact("retained","Kept from profit this week (negative: drawn)","reserve",(double?)a?["retained"]??0,"money"),
                     Info("rules","Above 50% a losing building rides out; above 75% it hires while under half staffed","info",null,StaffWord())

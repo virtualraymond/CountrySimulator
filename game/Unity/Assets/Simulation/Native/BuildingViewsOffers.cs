@@ -28,7 +28,7 @@ namespace Ledger.Simulation
                 bool blocked=!(x["politics"] is JObject) || At(w,x["lawFx"]?["privateInvest"],n,1)==0;
                 double price=levels>0?NativeFirms.PrivatizationPrice(w,b):0;
                 string wait=levels<=0?"":share["loanIds"]?.HasValues==true && levels==1?"The last level secures a loan.":
-                    !((double?)b["revE"]>(double?)b["costE"])?"Waiting for a profit.":
+                    !(BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue)>BuildingMetrics.Read(b,BuildingMetrics.Field.Cost))?"Waiting for a profit.":
                     price<=0 || At(w,x["nations"]["ownersCash"],n)<price?"Waiting for investment funds.":"";
                 copy["sale"]=new JObject { ["levels"]=levels,["price"]=price,["wait"]=wait,["forced"]=forced,
                     ["blocked"]=blocked,["on"]=!blocked && (forced || (int?)b["saleNation"]==n) };

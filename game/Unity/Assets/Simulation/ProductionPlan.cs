@@ -65,9 +65,9 @@ namespace Ledger.Simulation
     // for save projection and leave missing or nonnumeric legacy fields alone.
     internal sealed class BuildingMetrics
     {
-        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks }
+        internal enum Field { Fired,Excess,Poached,Quit,From,Staff,Noted,Cap,Profit,Cover,Loss,Reserve,LossWeeks,Revenue,Cost,Sales }
         static readonly string[] Names={"firedMonth","excessMonth","poachedMonth","quitMonth","poachFrom",
-            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks"};
+            "capStaff","runNoted","runCap","profitMonth","coverMonth","lossMonth","resNote","lossWeeks","revE","costE","sales"};
         readonly double[] values;
         readonly int[] positions;
         readonly int mask;
@@ -458,7 +458,7 @@ namespace Ledger.Simulation
                 var main = Methods[b].MainGood;
                 string good = main == null ? null : (string)tables["goods"][main.Index]["id"];
                 double held = good == null ? 0 : NativeWorld.Shelf.Read(building["held"],good) ?? 0;
-                double sold = Scalar.OptionalReal(building["sales"]) ?? 0;
+                double sold = BuildingMetrics.Read(building,BuildingMetrics.Field.Sales) ?? 0;
                 double weeks = held > 0 ? (sold > 0 ? held / sold : 1e9) : 0;
                 new ReportEvent {
                     Kind="produce",Actor=(building["id"] as JValue)?.Value,Act=run<noted?"cut":"raise",Amount=run,

@@ -55,7 +55,7 @@ namespace Ledger.Simulation
             {
                 var e=NativeLabour.ExpectedWeek(w,bd,Scalar.OptionalReal(bd["wage"]));
                 double share=(cap-Moth(bd))/cap;
-                bd["revE"]=D(e,"rev")*share; bd["costE"]=D(e,"cost")*share;
+                BuildingMetrics.Put(bd,BuildingMetrics.Field.Revenue,D(e,"rev")*share); BuildingMetrics.Put(bd,BuildingMetrics.Field.Cost,D(e,"cost")*share);
                 bd["opened"]=Week(w);
             }
             BuildingMetrics.Put(bd,BuildingMetrics.Field.LossWeeks,0);
@@ -88,7 +88,7 @@ namespace Ledger.Simulation
                 {
                     var b=(JObject)buildings[i];
                     if(BuildingMetrics.Plot(b))continue;
-                    bool lost=D(b,"revE",double.NaN)<D(b,"costE",double.NaN) && !Flag(b,"closed") &&
+                    bool lost=(BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue)??double.NaN)<(BuildingMetrics.Read(b,BuildingMetrics.Field.Cost)??double.NaN) && !Flag(b,"closed") &&
                         !Flag(b,"mothballed") && D(b,"capacity")>0 &&
                         !Flag(Row(w,"buildings",BuildingMetrics.KindOf(b)),"public");
                     BuildingMetrics.Put(b,BuildingMetrics.Field.LossWeeks,

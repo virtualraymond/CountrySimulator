@@ -32,12 +32,12 @@ namespace Ledger.Simulation
                 string type = Scalar.Text(b["type"]);
                 if (Scalar.OptionalFlag(b["closed"]) == true || Scalar.OptionalFlag(b["plot"]) == true || !(Scalar.OptionalReal(b["capacity"]) > 0) ||
                     Infrastructure.Contains(type) || Scalar.OptionalFlag(t.Find("buildings", type)?["public"]) == true ||
-                    !(Scalar.OptionalReal(b["revE"]) > Scalar.OptionalReal(b["costE"]))) continue;
+                    !(BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue) > BuildingMetrics.Read(b,BuildingMetrics.Field.Cost))) continue;
                 if (Scalar.OptionalInteger(b["ownerType"]) != 4 && !((b["shares"] as JArray)?.Count > 1)) continue;
                 if (Share(NativeFirms.NormShares(w, b), 4, n) == null) continue;
                 double levels = Scalar.OptionalReal(b["levels"]) ?? 0;
                 if (!(levels > 0)) levels = Math.Ceiling(Math.Max(Scalar.OptionalReal(b["built"]) ?? 0, Scalar.Real(b["capacity"])) - 1e-6);
-                candidates.Add((b, (Scalar.Real(b["revE"]) - Scalar.Real(b["costE"])) / Math.Max(1, levels)));
+                candidates.Add((b, (BuildingMetrics.Read(b,BuildingMetrics.Field.Revenue).Value - BuildingMetrics.Read(b,BuildingMetrics.Field.Cost).Value) / Math.Max(1, levels)));
             }
             foreach (var (b, profit) in candidates.OrderByDescending(x => x.profit))
             {

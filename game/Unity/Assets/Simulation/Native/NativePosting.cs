@@ -18,9 +18,23 @@ namespace Ledger.Simulation
             public readonly int G, K, Grain, Sector, Cart;
             public readonly int[] Nations;
             public readonly JArray Reasons;
+            readonly JArray buildings;
+            readonly double[] goodsExpected,servicesExpected,goodsBase,servicesBase,goodsPrice,servicesPrice;
+            public readonly bool[] Store;
+            public readonly double[] Scale;
             public Week(NativeWorld w, JArray reasons, JObject scratch)
             {
                 W = w;
+                buildings=(JArray)w.State["buildings"];
+                Scale=new double[buildings.Count];
+                // Bind each column once. The price setters mutate its elements during clearing.
+                double[] Bind(string group,string field) => w.State[group]?[field] is JObject marker ? w.Column<double>(marker) : null;
+                goodsExpected=Bind("markets","pe");
+                servicesExpected=Bind("services","pe");
+                goodsBase=Bind("markets","base");
+                servicesBase=Bind("services","base");
+                goodsPrice=Bind("markets","price");
+                servicesPrice=Bind("services","price");
                 T = NativeData.Tables(w.Data);
                 Reasons = reasons;
                 Plan = scratch.Annotation<ProductionPlan>() ?? throw new InvalidOperationException("Missing production plan");
@@ -29,18 +43,23 @@ namespace Ledger.Simulation
                 Nations = w.Column<int>(w.State["states"]["nation"]);
                 G = T["goods"].Count;
                 K = recipes.ServiceCount;
+                Store=new bool[G];
+                for(int i=0;i<G;i++)Store[i]=Scalar.Text(T["goods"][i]["spoil"])!="Never stored";
                 Grain = T["goods"].IndexOf(Scalar.Text(T.Find("needs","staple_food")?["goods"]?.First?["good"]) ?? "grain");
                 if (Grain < 0) Grain = T["goods"].IndexOf("grain");
                 Sector = recipes.ServiceIndex("construction");
                 Cart = recipes.ServiceIndex("haulage");
             }
-            public JObject Building(int b) => (JObject)W.State["buildings"][b];
+            public JObject Building(int b) => (JObject)buildings[b];
+            public double ScaleOf(int b,JObject bd) => Scale[b]!=0 ? Scale[b] : (Scale[b]=Inputs.EconomyOfScale(bd));
             public void Reason(JObject obj) { obj["week"] = W.State["week"]; Reasons.Add(obj); }
             public void Alert(JObject obj) { obj["week"] = W.State["week"]; ((JArray)W.State["alerts"]).Add(obj); }
             public double Price(int s, Recipe.Flow flow, string key = "pe")
             {
-                var field = W.State[flow.IsService ? "services" : "markets"][key];
-                return field is JObject ? W.Column<double>(field)[s * (flow.IsService ? K : G) + flow.Index] : 0;
+                var column = flow.IsService
+                    ? key=="pe" ? servicesExpected : key=="base" ? servicesBase : servicesPrice
+                    : key=="pe" ? goodsExpected : key=="base" ? goodsBase : goodsPrice;
+                return column?[s * (flow.IsService ? K : G) + flow.Index] ?? 0;
             }
         }
 
@@ -82,12 +101,12 @@ namespace Ledger.Simulation
                 var bd = p.Building(b);
                 var recipe = p.Plan.Methods[b];
                 if (tag != -2 && p.Inputs.Stopped(b)) { Fill(bd,tag,tag >= 0 ? 1 : 0); continue; }
-                double running = Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * p.Inputs.EconomyOfScale(bd);
+                double running = Scalar.Real(bd["capacity"]) * Scalar.Real(bd["run"]) * p.ScaleOf(b,bd);
                 double qty = tag == -2 ? p.Plan.Carting[b] : order.Quantity * running;
                 bool sector = tag >= 0 && BuildingMetrics.KindOf(bd) == "construction" && p.Sector >= 0;
                 if (sector) qty *= p.Inputs.ConstructionUse(s);
                 double current = qty;
-                if (tag >= 0 && !service && qty > 0 && Scalar.Text(p.T["goods"][idx]["spoil"]) != "Never stored")
+                if (tag >= 0 && !service && qty > 0 && p.Store[idx])
                     qty = Math.Max(0,qty + (4 * qty - p.Inputs.Stocks.InOf(bd,idx)) / 4);
                 if (!(qty > 0)) { Fill(bd,tag,1); continue; }
                 double revenue = 0, cost = 0;

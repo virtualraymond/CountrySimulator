@@ -49,15 +49,15 @@ namespace Ledger.Simulation
                     double cost = WeeklyAccount.Read(a,WeeklyAccount.Field.Wages) + WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs), revenue = WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue);
                     double profit = revenue-cost, sold = WeeklyAccount.Optional(a,WeeklyAccount.Field.MainSold) ?? 0;
                     WeeklyAccount.Put(a,WeeklyAccount.Field.Profit,profit);
-                    NativeWorld.Put(bd,"sales",Scalar.OptionalReal(bd["sales"]) is double lastSold ? lastSold + .25*(sold-lastSold) : sold);
+                    BuildingMetrics.Put(bd,BuildingMetrics.Field.Sales,BuildingMetrics.Read(bd,BuildingMetrics.Field.Sales) is double lastSold ? lastSold + .25*(sold-lastSold) : sold);
                     double revE=revenue,costE=cost;
-                    if (Scalar.OptionalReal(bd["revE"]) is double oldRevenue && Scalar.OptionalReal(bd["costE"]) is double oldCost)
+                    if (BuildingMetrics.Read(bd,BuildingMetrics.Field.Revenue) is double oldRevenue && BuildingMetrics.Read(bd,BuildingMetrics.Field.Cost) is double oldCost)
                     {
                         revE=oldRevenue+.25*(revenue-oldRevenue);
                         costE=oldCost+.25*(cost-oldCost);
                     }
-                    NativeWorld.Put(bd,"revE",revE);
-                    NativeWorld.Put(bd,"costE",costE);
+                    BuildingMetrics.Put(bd,BuildingMetrics.Field.Revenue,revE);
+                    BuildingMetrics.Put(bd,BuildingMetrics.Field.Cost,costE);
                     var shares = owned ? NativeFirms.NormShares(w,bd) : null;
                     prepared[b]=(shares,profit,revE,costE);
                 }
