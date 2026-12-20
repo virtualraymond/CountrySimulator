@@ -126,7 +126,7 @@ namespace Ledger.Simulation
             var by=Enumerable.Range(0,np).Select(_=>new Dictionary<string,JObject>()).ToArray();
             foreach(var b in world.State["buildings"].OfType<JObject>())
             {
-                if((bool?)b["plot"]==true || owners[(int)b["state"]]!=me || !(Employment.View(b["emp"]) is JArray emp)) continue;
+                if((bool?)b["plot"]==true || owners[(int)b["state"]]!=me || !(b["emp"] is JArray emp)) continue;
                 var staff=recipes.ForBuilding(b).Staff;
                 string type=(string)b["type"];
                 foreach(var group in staff.Select((job,i)=>(job,i)).GroupBy(x=>x.job.Profession))
@@ -136,7 +136,7 @@ namespace Ledger.Simulation
                     double full=group.Sum(x=>x.job.PerCapacity*Math.Max(0,(double)b["capacity"]));
                     if(!(full>0)) continue;
                     if(!by[p].TryGetValue(type,out var r)) by[p][type]=r=JObject.FromObject(new {type,employed=0,full=0,sites=0});
-                    r["employed"]=(double)r["employed"]+group.Sum(x=>x.i<emp.Count?(double)emp[x.i]:0);
+                    r["employed"]=(double)r["employed"]+group.Sum(x=>Employment.OrZero(emp,x.i));
                     r["full"]=(double)r["full"]+full;
                     r["sites"]=(int)r["sites"]+1;
                 }

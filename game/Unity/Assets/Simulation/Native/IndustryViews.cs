@@ -23,7 +23,7 @@ namespace Ledger.Simulation
             for (int i=0;i<buildings.Count;i++)
             {
                 var b=buildings[i]; var a=b["acct"] as JObject;
-                output[(int)b["state"]]+=WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs);
+                output[BuildingMetrics.StateOf(b)]+=WeeklyAccount.Read(a,WeeklyAccount.Field.Revenue)-WeeklyAccount.Read(a,WeeklyAccount.Field.Inputs);
                 sites[i*3]=(float)WeeklyAccount.Read(a,WeeklyAccount.Field.Profit); sites[i*3+1]=(float)WeeklyAccount.Read(a,WeeklyAccount.Field.Made);
                 var staff=b["emp"];
                 for(int j=0,slots=Employment.Count(staff);j<slots;j++)sites[i*3+2]=(float)(sites[i*3+2]+Employment.At(staff,j));

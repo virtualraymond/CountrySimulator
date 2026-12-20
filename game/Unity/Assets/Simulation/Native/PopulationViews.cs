@@ -26,7 +26,7 @@ namespace Ledger.Simulation
             if(values.TryGetValue(field,out var numbers)) return numbers;
             if(field is JArray a) return values[field] = a.ToObject<double[]>();
             var data = world.Column(field);
-            return values[field] = data as double[] ?? data.Cast<object>().Select(Convert.ToDouble).ToArray();
+            return values[field] = NativeWorld.Numbers(data);
         }
 
         double Num(JToken o,string key,int i,double fallback=0) =>
@@ -55,13 +55,16 @@ namespace Ledger.Simulation
                 labour[owners[s]]+=Math.Max(0,Num(H,"labour",s));
                 farm[owners[s]]+=Num(H,"onPlotS",s);
             }
+            var farms=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var type in tables.Rows("buildings"))
+                if(System.Text.RegularExpressions.Regex.IsMatch(Scalar.Text(type["group"])??"", @"^Land\b"))
+                    farms.Add(Scalar.Text(type["id"]));
             foreach(var b in world.State["buildings"])
             {
-                if((bool?)b["plot"]==true || (bool?)b["closed"]==true || !(Employment.View(b["emp"]) is JArray emp)) continue;
-                var group=(string)tables.Find("buildings",(string)b["type"])?["group"] ?? "";
-                if(!System.Text.RegularExpressions.Regex.IsMatch(group,@"^Land\b")) continue;
-                int n=owners[(int)b["state"]];
-                if(n>=0) foreach(double x in emp) farm[n]+=x;
+                if(BuildingMetrics.Plot(b) || !farms.Contains(BuildingMetrics.KindOf(b)) ||
+                    Scalar.OptionalFlag(b["closed"])==true || !(b["emp"] is JArray emp))continue;
+                int n=owners[BuildingMetrics.StateOf(b)];
+                if(n>=0)for(int i=0,size=Employment.Count(emp);i<size;i++)farm[n]+=Employment.At(emp,i);
             }
             return farm.Select((f,n)=>labour[n]>0 ? f/labour[n] : (double?)null).ToArray();
         }
@@ -81,7 +84,7 @@ namespace Ledger.Simulation
                 years[new GameDate(week,start).Year]=FarmShares();
                 if(years.Count>64) years.Remove(years.First().Key);
             }
-            samples.Add((week,Column(H["heads"]).Select(x=>(float)x).ToArray(),Column(L["wage"]).Select(x=>(float)x).ToArray()));
+            samples.Add((week,Array.ConvertAll(Column(H["heads"]),x=>(float)x),Array.ConvertAll(Column(L["wage"]),x=>(float)x)));
             if(samples.Count>52) samples.RemoveAt(0);
         }
 
@@ -94,23 +97,32 @@ namespace Ledger.Simulation
             foreach(var key in new[]{"stapleShort","stapleNeed","stapleGot","stapleOrd","plotEat"}) data[key]=new double[ns];
             data["qtyS"]=new double[ns*ng]; data["stapleShortG"]=new double[ns*np];
             var got=Column(hh["got"]); var want=Column(hh["qG"]); var price=Column(world.State["markets"]["price"]);
+            var eatG=Column(hh["eatG"]); var stapleQ=Column(hh["stapleQ"]);
+            var stapleNeed=Column(hh["stapleNeed"]); var stapleGot=Column(hh["stapleGot"]);
+            var shortState=data["stapleShort"]; var shortGroup=data["stapleShortG"];
+            var needed=data["stapleNeed"]; var eaten=data["plotEat"];
+            var received=data["stapleGot"]; var ordered=data["stapleOrd"];
+            var qty=data["qty"];var val=data["val"];var stateQty=data["qtyS"];var wanted=data["want"];
+            static double At(double[] values,int i)=>values!=null && i<values.Length ? values[i] : 0;
             for(int s=0;s<ns;s++) for(int p=0;p<np;p++)
             {
                 int i=s*np+p;
-                double eat=Num(hh,"eatG",i), ord=Num(hh,"stapleQ",i)+eat;
-                double need=Num(hh,"stapleNeed",i), fed=Num(hh,"stapleGot",i);
-                data["stapleShort"][s]+=data["stapleShortG"][i]=Math.Max(0,Math.Max(ord,need)-(fed+eat));
-                data["stapleNeed"][s]+=need; data["stapleGot"][s]+=fed; data["stapleOrd"][s]+=ord; data["plotEat"][s]+=eat;
-                if(owners[s]<0) continue;
+                double eat=At(eatG,i),ord=At(stapleQ,i)+eat;
+                double need=At(stapleNeed,i),fed=At(stapleGot,i);
+                shortState[s]+=shortGroup[i]=Math.Max(0,Math.Max(ord,need)-(fed+eat));
+                needed[s]+=need; received[s]+=fed; ordered[s]+=ord; eaten[s]+=eat;
+                if(owners[s]<0)continue;
+                int origin=i*ng,destination=(owners[s]*np+p)*ng,local=s*ng;
                 for(int g=0;g<ng;g++)
                 {
-                    int j=(owners[s]*np+p)*ng+g;
-                    double q=got[i*ng+g];
+                    double q=got[origin+g];
                     if(q>0)
                     {
-                        data["qty"][j]+=q; data["val"][j]+=q*price[s*ng+g]; data["qtyS"][s*ng+g]+=q;
+                        qty[destination+g]+=q;
+                        val[destination+g]+=q*price[local+g];
+                        stateQty[local+g]+=q;
                     }
-                    if(want?[i*ng+g]>0) data["want"][j]+=want[i*ng+g];
+                    if(want?[origin+g]>0)wanted[destination+g]+=want[origin+g];
                 }
             }
             return data;

@@ -1,5 +1,6 @@
 using System;
 using System.Text.RegularExpressions;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -61,15 +62,20 @@ namespace Ledger.Simulation
                 for (int p = 0; p < professions; p++) total += heads[s * professions + p];
                 landscape[7 * s] = (float)total;
             }
+            var categories=new Dictionary<string,int>(StringComparer.Ordinal);
             foreach (JObject b in state["buildings"])
             {
-                if ((bool?)b["plot"] == true || !((double?)b["built"] > 0)) continue;
-                int i = 7 * (int)b["state"];
-                string type = (string)b["type"];
-                int category = type == "port" ? 2 : type.EndsWith("mine", StringComparison.Ordinal) ? 3 :
-                    Regex.IsMatch(type, "^(farm|stock|cottonp|sugarp|timbercamp|coffee|tea|vineyard)") ? 1 :
-                    Regex.IsMatch(type, "^(construction|government_offices|fishery)") ? 6 : 4;
-                landscape[i + category] = (float)(landscape[i + category] + ((double?)b["levels"] ?? 0));
+                if (BuildingMetrics.Plot(b) || !(Scalar.OptionalReal(b["built"])>0)) continue;
+                int i=7*BuildingMetrics.StateOf(b);
+                string type=BuildingMetrics.KindOf(b);
+                if(!categories.TryGetValue(type,out int category))
+                {
+                    category=type=="port"?2:type.EndsWith("mine",StringComparison.Ordinal)?3:
+                        Regex.IsMatch(type,"^(farm|stock|cottonp|sugarp|timbercamp|coffee|tea|vineyard)")?1:
+                        Regex.IsMatch(type,"^(construction|government_offices|fishery)")?6:4;
+                    categories.Add(type,category);
+                }
+                landscape[i + category] = (float)(landscape[i + category] + (Scalar.OptionalReal(b["levels"]) ?? 0));
                 if (category == 4) landscape[i + 5] = (float)(landscape[i + 5] + (WeeklyAccount.Optional(b["acct"],WeeklyAccount.Field.Made) ?? 0));
             }
             string Channel(string key)
@@ -78,7 +84,7 @@ namespace Ledger.Simulation
                 if (marker == null || marker.Type == JTokenType.Null) return "";
                 var arr = w.Column(marker);
                 var values = new float[arr.Length];
-                for (int i = 0; i < arr.Length; i++) values[i] = Convert.ToSingle(arr.GetValue(i));
+                for (int i = 0; i < arr.Length; i++) values[i] = (float)NativeWorld.NumberAt(arr,i);
                 return Encode(values);
             }
             return new JObject { ["version"] = 2, ["landscape"] = Encode(landscape),
