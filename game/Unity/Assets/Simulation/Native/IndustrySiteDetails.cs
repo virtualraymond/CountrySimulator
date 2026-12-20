@@ -103,7 +103,7 @@ namespace Ledger.Simulation
                 }
                 var good=t["goods"][x.Index];
                 string id=(string)good["id"];
-                double stock=D((b["inStock"] as JObject)?[id]), need=x.PerCapacity*running;
+                double stock=NativeWorld.Shelf.Read(b["inStock"] as JObject,id)??0, need=x.PerCapacity*running;
                 inputs.Add(new JObject { ["good"]=id,["service"]=(string)good["spoil"]=="Never stored",["stock"]=stock,["need"]=need,
                     ["weeks"]=need>0 ? stock/need : (double?)null,["normal"]=4,["fill"]=need>0?Math.Min(1,stock/need):1 });
             }
@@ -114,7 +114,7 @@ namespace Ledger.Simulation
                 string id=(string)good["id"],spoil=(string)good["spoil"];
                 if (spoil=="Never stored") continue;
                 var curve=PriceCurve.ForGood(id,spoil,D(good["spoilWeek"]),D(good["cover"]),D(good["eta"]));
-                double held=D((b["held"] as JObject)?[id]), sales=D((b["outAvg"] as JObject)?[id]);
+                double held=NativeWorld.Shelf.Read(b["held"] as JObject,id)??0, sales=NativeWorld.Shelf.Read(b["outAvg"] as JObject,id)??0;
                 outputs.Add(new JObject { ["good"]=id,["held"]=held,["normal"]=sales,["weeks"]=sales>0?held/sales:(double?)null,
                     ["cover"]=curve.Cover,["ask"]=sales>0?curve.ShelfPrice(1,held,sales):(double?)null });
             }

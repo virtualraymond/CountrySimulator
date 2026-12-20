@@ -54,6 +54,16 @@ namespace Ledger.Simulation
                 void Accumulate(JToken lots, double[] totals)
                 {
                     if (!(lots is JObject items)) return;
+                    if(items.Annotation<NativeWorld.Shelf>() is NativeWorld.Shelf row)
+                    {
+                        for(int k=0;k<row.Count;k++)
+                        {
+                            var item=row.Items[k];
+                            int g=t["goods"].IndexOf(item.Good);
+                            if(g>=0)totals[s*width+g]+=item.Quantity;
+                        }
+                        return;
+                    }
                     foreach (var lot in items.Properties())
                     {
                         int g = t["goods"].IndexOf(lot.Name);
@@ -132,6 +142,26 @@ namespace Ledger.Simulation
                 void Lose(JToken items, bool incoming)
                 {
                     if (!(items is JObject lots)) return;
+                    if(lots.Annotation<NativeWorld.Shelf>() is NativeWorld.Shelf row)
+                    {
+                        int start=BuildingMetrics.StateOf(b)*width;
+                        for(int k=0;k<row.Count;k++)
+                        {
+                            var item=row.Items[k];
+                            int g=goodsTable.IndexOf(item.Good);
+                            if(g<0)continue;
+                            double q=item.Quantity,loss=q*goods.SpoilRates[g];
+                            if(!(loss>0))continue;
+                            int i=start+g;
+                            double left=q-loss;
+                            if(left<=1e-12)row.RemoveAt(k--);
+                            else row.Items[k].Quantity=left;
+                            if(incoming)input[i]-=left<=1e-12?q:loss;
+                            else stock[i]-=loss;
+                            Record(i,loss);
+                        }
+                        return;
+                    }
                     // Each lot affects a distinct good. Save the sibling before
                     // removing a depleted entry from the live inventory.
                     for (var entry=lots.First;entry!=null;)

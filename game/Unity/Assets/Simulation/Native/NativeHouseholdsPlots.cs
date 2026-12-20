@@ -122,12 +122,12 @@ namespace Ledger.Simulation
             double free = Free(w,s), rate = cloth > 0 && staff > 0 ? cloth/staff*12/52 : .1*PiWeek(t,s)/normal;
             double made = rate*free;
             var plot = plotIndex >= 0 ? w.State["buildings"][plotIndex] : null;
-            if (made > 0 && Scalar.OptionalReal(plot?["soldAvg"]?["fabric"]) is double sold)
+            if (made > 0 && NativeWorld.Shelf.Read(plot?["soldAvg"],"fabric") is double sold)
             {
                 double cover = Scalar.OptionalReal(goods[g]["cover"]) ?? 0;
                 if (!(cover > 0)) cover = Scalar.Text(goods[g]["spoil"]) == "Never stored" ? .2 :
                     Scalar.Text(goods[g]["spoil"]) == "Fast" || Scalar.OptionalReal(goods[g]["spoilWeek"]) >= .03 ? 2 : 6;
-                made = Math.Max(0,Math.Min(made,sold+(cover*sold-(Scalar.OptionalReal(plot["held"]["fabric"]) ?? 0))/4));
+                made = Math.Max(0,Math.Min(made,sold+(cover*sold-(NativeWorld.Shelf.Read(plot["held"],"fabric") ?? 0))/4));
             }
             double q = free > 0 ? made/free : rate;
             return (q,made,q*Math.Max(0,margin),price,q*per);

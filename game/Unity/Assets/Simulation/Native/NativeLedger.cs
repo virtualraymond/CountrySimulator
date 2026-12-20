@@ -126,6 +126,16 @@ namespace Ledger.Simulation
             void Inventory(JToken record,int state,double[] target)
             {
                 if (!(record is JObject held)) return;
+                if(held.Annotation<NativeWorld.Shelf>() is NativeWorld.Shelf row)
+                {
+                    for(int k=0;k<row.Count;k++)
+                    {
+                        var lot=row.Items[k];
+                        int good=goods.IndexOf(lot.Good),i=state*width+good;
+                        if(good>=0 && (uint)i<(uint)target.Length)target[i]+=lot.Quantity;
+                    }
+                    return;
+                }
                 foreach (var p in held.Properties())
                 {
                     int good=goods.IndexOf(p.Name);

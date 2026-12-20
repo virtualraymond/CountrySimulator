@@ -165,8 +165,8 @@ namespace Ledger.Simulation
         public static void NoteSold(NativeWorld w,int b,string id,double got)
         {
             var avg = Object(w.State["buildings"][b],"soldAvg");
-            double previous = Scalar.OptionalReal(avg[id]) ?? got;
-            NativeWorld.Put(avg,id,previous + (got - previous) / 13);
+            double previous = NativeWorld.Shelf.Read(avg,id) ?? got;
+            NativeWorld.Shelf.Write(avg,id,previous + (got - previous) / 13);
         }
     }
 }

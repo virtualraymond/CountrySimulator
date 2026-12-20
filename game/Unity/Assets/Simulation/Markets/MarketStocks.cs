@@ -67,13 +67,13 @@ namespace Ledger.Simulation.Markets
         }
 
         int Cell(JObject b, int g) => (int)b["state"] * width + g;
-        public double HeldOf(JObject b, int g) => (double?)b["held"][goods.Id[g]] ?? 0;
-        public double InOf(JObject b, int g) => (double?)(b["inStock"] as JObject)?[goods.Id[g]] ?? 0;
+        public double HeldOf(JObject b, int g) => NativeWorld.Shelf.Read(b["held"],goods.Id[g]) ?? 0;
+        public double InOf(JObject b, int g) => NativeWorld.Shelf.Read(b["inStock"] as JObject,goods.Id[g]) ?? 0;
 
         public void AddHeld(JObject b, int g, double qty)
         {
             if (!(qty > 0)) return;
-            NativeWorld.Put(b["held"], goods.Id[g], HeldOf(b, g) + qty);
+            NativeWorld.Shelf.Write(b["held"], goods.Id[g], HeldOf(b, g) + qty);
             Qty[Cell(b, g)] += qty;
         }
 
@@ -85,7 +85,7 @@ namespace Ledger.Simulation.Markets
             if (left < -1e-9)
                 throw new InvalidOperationException($"stocks: building {b["id"]} sells {qty} {id} but holds {have}");
             var held = (JObject)b["held"];
-            if (left <= 1e-12) held.Remove(id); else NativeWorld.Put(held, id, left);
+            NativeWorld.Shelf.Write(held,id,left,left<=1e-12);
             Qty[Cell(b, g)] -= qty;
         }
 
@@ -94,7 +94,7 @@ namespace Ledger.Simulation.Markets
             if (!(qty > 0)) return;
             var input = b["inStock"] as JObject;
             if (input == null) b["inStock"] = input = new JObject();
-            NativeWorld.Put(input, goods.Id[g], InOf(b, g) + qty);
+            NativeWorld.Shelf.Write(input, goods.Id[g], InOf(b, g) + qty);
             InQty[Cell(b, g)] += qty;
         }
 
@@ -107,7 +107,7 @@ namespace Ledger.Simulation.Markets
                 throw new InvalidOperationException($"stocks: building {b["id"]} takes {qty} {id} from an input stock of {have}");
             double take = Math.Min(qty, have), left = have - take;
             var input = (JObject)b["inStock"];
-            if (left <= 1e-12) input.Remove(id); else NativeWorld.Put(input, id, left);
+            NativeWorld.Shelf.Write(input,id,left,left<=1e-12);
             InQty[Cell(b, g)] -= left <= 1e-12 ? have : take;
         }
 
@@ -153,7 +153,7 @@ namespace Ledger.Simulation.Markets
                 {
                     double rate = goods.SpoilRates[g];
                     if (!(rate > 0)) continue;
-                    double q = (double?)shelf[goods.Id[g]] ?? 0;
+                    double q = NativeWorld.Shelf.Read(shelf,goods.Id[g]) ?? 0;
                     if (!(q > 0)) continue;
                     double loss = q * rate;
                     if (input) TakeIn(b, g, loss); else TakeHeld(b, g, loss);

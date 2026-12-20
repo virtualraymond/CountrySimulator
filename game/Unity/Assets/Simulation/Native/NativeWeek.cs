@@ -42,6 +42,7 @@ namespace Ledger.Simulation
                 {
                     var building=(JObject)copy["state"]["buildings"][i];
                     BuildingMetrics.Restore(buildings[i],building);
+                    Shelf.Restore(buildings[i],building);
                     if(Employment.Data(buildings[i]["emp"])!=null)building["emp"]=Employment.View(buildings[i]["emp"]);
                     var marker=buildings[i]["acct"];
                     if(marker?.Annotation<WeeklyAccount>()!=null)
@@ -90,7 +91,10 @@ namespace Ledger.Simulation
                 throw new InvalidOperationException("Expected detached opening rows before settlement");
             var buildings=(JArray)Published.State["buildings"];
             for(int i=0;i<Math.Min(buildings.Count,spare.Count);i++)
+            {
                 BuildingMetrics.PrepareSpare(buildings[i],(JObject)spare[i]);
+                NativeWorld.Shelf.Enable(spare[i]);
+            }
             ReserveRows(spare,null);
         }
 

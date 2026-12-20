@@ -133,6 +133,7 @@ namespace Ledger.Simulation
                 foreach(JObject b in buildings)
                 {
                     Employment.Enable(b);
+                    NativeWorld.Shelf.Enable(b);
                     if(b.Annotation<BuildingMetrics>()==null)b.AddAnnotation(new BuildingMetrics(b));
                 }
         }
@@ -229,6 +230,7 @@ namespace Ledger.Simulation
                 for(int i=before.Count*block/blocks;i<end;i++)
                 {
                     BuildingMetrics.Fork(before[i],after[i]);
+                    NativeWorld.Shelf.Fork(before[i],after[i]);
                     Employment.Fork(before[i],after[i]);
                     var row=before[i]["acct"]?.Annotation<WeeklyAccount>();
                     var marker=after[i]["acct"];
@@ -455,7 +457,7 @@ namespace Ledger.Simulation
                 if (Math.Abs(run - noted) < .05) continue;
                 var main = Methods[b].MainGood;
                 string good = main == null ? null : (string)tables["goods"][main.Index]["id"];
-                double held = good == null ? 0 : Scalar.OptionalReal(building["held"][good]) ?? 0;
+                double held = good == null ? 0 : NativeWorld.Shelf.Read(building["held"],good) ?? 0;
                 double sold = Scalar.OptionalReal(building["sales"]) ?? 0;
                 double weeks = held > 0 ? (sold > 0 ? held / sold : 1e9) : 0;
                 new ReportEvent {

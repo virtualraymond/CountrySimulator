@@ -11,6 +11,101 @@ namespace Ledger.Simulation
     {
         const string Key = "$nativeColumn";
 
+        // Most building shelves hold one or two goods. Keep their insertion
+        // order in compact rows. Unrecognized extension data stays unmodified.
+        internal sealed class Shelf
+        {
+            static readonly string[] Fields={"held","inStock","outAvg","soldAvg"};
+            internal (string Good,double Quantity)[] Items=Array.Empty<(string,double)>();
+            internal int Count;
+            static void Pack(JObject marker)
+            {
+                if(marker.Annotation<Shelf>()!=null)return;
+                foreach(var p in marker.Properties())
+                    if(p.Value.Type!=JTokenType.Float && p.Value.Type!=JTokenType.Integer)return;
+                var row=new Shelf();
+                if(marker.Count>0)
+                {
+                    row.Items=new (string,double)[marker.Count];
+                    foreach(var p in marker.Properties())row.Items[row.Count++]=(p.Name,(double)p.Value);
+                    marker.RemoveAll();
+                }
+                marker.AddAnnotation(row);
+            }
+            internal static void Enable(JToken b)
+            {
+                foreach(string name in Fields)if(b[name] is JObject marker)Pack(marker);
+            }
+            internal static void Fork(JToken source,JToken target)
+            {
+                foreach(string name in Fields)
+                {
+                    if(!(target[name] is JObject marker))continue;
+                    var original=source[name]?.Annotation<Shelf>();
+                    var retired=marker.Annotation<Shelf>();
+                    if(original==null)
+                    {
+                        marker.RemoveAnnotations<Shelf>();
+                        Pack(marker);
+                        continue;
+                    }
+                    if(retired==null || ReferenceEquals(retired,original))
+                    {
+                        marker.RemoveAnnotations<Shelf>();
+                        marker.AddAnnotation(retired=new Shelf());
+                    }
+                    if(retired.Items.Length<original.Count)retired.Items=new (string,double)[original.Count];
+                    else if(retired.Count>original.Count)Array.Clear(retired.Items,original.Count,retired.Count-original.Count);
+                    retired.Count=original.Count;
+                    Array.Copy(original.Items,retired.Items,original.Count);
+                }
+            }
+            internal static void Restore(JToken source,JToken target)
+            {
+                foreach(string name in Fields)
+                {
+                    var row=source[name]?.Annotation<Shelf>();
+                    if(row==null)continue;
+                    var marker=(JObject)target[name];
+                    marker.RemoveAnnotations<Shelf>();
+                    for(int i=0;i<row.Count;i++)marker[row.Items[i].Good]=row.Items[i].Quantity;
+                }
+            }
+            internal static double? Read(JToken marker,string good)
+            {
+                if(marker==null || marker.Type==JTokenType.Null)return null;
+                var row=marker.Annotation<Shelf>();
+                if(row==null)return (double?)marker[good];
+                for(int i=0;i<row.Count;i++)if(row.Items[i].Good==good)return row.Items[i].Quantity;
+                return null;
+            }
+            internal void RemoveAt(int i)
+            {
+                Count--;
+                if(i<Count)Array.Copy(Items,i+1,Items,i,Count-i);
+                Items[Count]=default;
+            }
+            internal static void Write(JToken marker,string good,double amount,bool remove=false)
+            {
+                var row=marker.Annotation<Shelf>();
+                if(row==null)
+                {
+                    if(remove)((JObject)marker).Remove(good);
+                    else Put(marker,good,amount);
+                    return;
+                }
+                for(int i=0;i<row.Count;i++)if(row.Items[i].Good==good)
+                {
+                    if(remove)row.RemoveAt(i);
+                    else row.Items[i].Quantity=amount;
+                    return;
+                }
+                if(remove)return;
+                if(row.Count==row.Items.Length)Array.Resize(ref row.Items,Math.Max(2,row.Count*2));
+                row.Items[row.Count++]=(good,amount);
+            }
+        }
+
         // Only set while a goods or service pass owns the unpublished world.
         // Domestic and cross-border transfers must update the same balances.
         internal double[] ClearingCash;

@@ -126,7 +126,7 @@ namespace Ledger.Simulation
                     for(int i=0;i<buildings.Count;i++)
                     {
                         var bd=buildings[i];
-                        double qty=Scalar.OptionalReal((bd["held"] as JObject)?[metals[m]])??0;
+                        double qty=NativeWorld.Shelf.Read(bd["held"] as JObject,metals[m])??0;
                         if(qty<=0) continue;
                         int state=Scalar.Integer(bd["state"]),cell=state*Scalar.Integer(s["dims"]["nGoods"])+good.Value;
                         if(seen.Add(cell)) cells.Add(new JArray(cell,Get(w,s["stocks"]["qty"],cell),Get(w,s["flows"]["used"],cell)));
@@ -144,7 +144,7 @@ namespace Ledger.Simulation
                 Set(w,s["stocks"]["qty"],Scalar.Integer(row[0]),Scalar.Real(row[1]));
                 Set(w,s["flows"]["used"],Scalar.Integer(row[0]),Scalar.Real(row[2]));
             }
-            foreach(var row in result["consumed"]) s["buildings"][Scalar.Integer(row[0])]["held"][metals[Scalar.Integer(row[1])]]=0;
+            foreach(var row in result["consumed"]) NativeWorld.Shelf.Write(s["buildings"][Scalar.Integer(row[0])]["held"],metals[Scalar.Integer(row[1])],0);
             foreach(var row in result["payments"])
             {
                 int n=Scalar.Integer(row[0]), building=Scalar.Integer(row[1]);

@@ -99,9 +99,9 @@ namespace Ledger.Simulation
                 if(!(full>0))continue;
                 any=true;
                 var g=prices.Items[f.Index];string id=Scalar.Text(g["id"]);
-                if(!((b["soldAvg"] as JObject)?[id] is JValue sale) || sale.Type==JTokenType.Null) { sold=1;continue; }
+                if(!(NativeWorld.Shelf.Read(b["soldAvg"] as JObject,id) is double sale)) { sold=1;continue; }
                 double cover=PriceCurve.ForGood(id,Scalar.Text(g["spoil"]),Scalar.OptionalReal(g["spoilWeek"])??0,Scalar.OptionalReal(g["cover"])??0).Cover;
-                double held=Scalar.OptionalReal((b["held"] as JObject)?[id])??0;
+                double held=NativeWorld.Shelf.Read(b["held"] as JObject,id)??0;
                 double plan=Math.Max(0,Math.Min(full,(double)sale+(cover*(double)sale-held)/4));
                 sold=Math.Max(sold,plan/full);
             }

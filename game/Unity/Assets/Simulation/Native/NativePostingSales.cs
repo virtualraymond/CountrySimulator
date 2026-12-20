@@ -137,13 +137,14 @@ namespace Ledger.Simulation
                     WeeklyAccount.Add(bd["acct"],plot && g != p.Grain ? WeeklyAccount.Field.MadeF : WeeklyAccount.Field.Made,made);
                 }
                 var average = Object(bd,"outAvg");
-                double output = Scalar.OptionalReal(average[id]) ?? made;
-                NativeWorld.Put(average,id,output + (made-output)/13);
+                double output = NativeWorld.Shelf.Read(average,id) ?? made;
+                NativeWorld.Shelf.Write(average,id,output + (made-output)/13);
                 double qty = p.Inputs.Stocks.HeldOf(bd,g);
                 if (plot && !(qty > 0)) continue;
                 var sold = Object(bd,"soldAvg");
-                double sales = Scalar.OptionalReal(sold[id]) ?? output;
-                if (Scalar.OptionalReal(sold[id]) == null) sold[id] = sales;
+                var previous=NativeWorld.Shelf.Read(sold,id);
+                double sales=previous??output;
+                if (!previous.HasValue) NativeWorld.Shelf.Write(sold,id,sales);
                 if (!plot && politics != null) qty *= w.Column<double>(politics["offerMult"])[cls];
                 book.AddSell(Holder.Building,b,qty,-1,sales,plot ? 0 : Scalar.OptionalReal((bd["anchor"] as JObject)?[id]) ?? 0,
                     plot ? 0 : Scalar.OptionalReal((bd["trend"] as JObject)?[id]) ?? 0,output);
