@@ -104,7 +104,12 @@ namespace Ledger.Simulation
                 foreach(var x in m["list"].Where(x=>Scalar.Integer(x["nation"])==n))
                 {
                     var record=(JObject)x.DeepClone();
-                    live.Prior[Scalar.Integer(x["id"])]=w.TradeValues(x["share"]);
+                    var share=w.TradeValues(x["share"]);
+                    var entries=new Dictionary<int,double>();
+                    if(share.Length==heads.Length)
+                        foreach(int index in share.Positions())
+                            if(share[index]!=0)entries[index]=share[index];
+                    live.Prior[Scalar.Integer(x["id"])]=entries;
                     list.Add(record);
                 }
                 var ig=new JArray();

@@ -10,15 +10,17 @@ namespace Ledger.Simulation
 {
     // One private week, six pauses. Only the cursor and daily institution
     // sizes are durable before settlement passes its ledger checks.
-    public sealed class Transactions : IDisposable
+    public sealed partial class Transactions : IDisposable
     {
         readonly Func<NativeWorld, IEnumerable<string>> settle;
         readonly Action<NativeWorld> interim;
         NativeWorld working;
         readonly bool reuseColumns;
         Dictionary<long,Array> spareColumns;
-        HouseholdBudget.Workspace spareBudget;
-        NativePaths.RouteStorage routeBuffers;
+        partial void BeginBuffers(NativeWorld world);
+        partial void RetireBuffers(NativeWorld previous);
+        partial void FinishBuffers(NativeWorld world);
+        partial void ReleaseBuffers();
         CheckpointWorker checkpoints;
 
         // One request per day, joined before publication. Only this worker reads
@@ -102,9 +104,7 @@ namespace Ledger.Simulation
         void Begin()
         {
             working = Published.Fork(spareColumns);
-            if(reuseColumns)working.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
-            working.BudgetBuffers=spareBudget;
-            spareBudget=null;
+            if(reuseColumns)BeginBuffers(working);
             spareColumns=null;
             count = working.OpeningCount ?? working.Inbox.Count;
             working.OpeningCount = null;
@@ -175,12 +175,12 @@ namespace Ledger.Simulation
                 for (int i = count; i < Published.Inbox.Count; ++i)
                     working.Inbox.Add(Published.Inbox[i].DeepClone());
                 var closed = working;
-                closed.RouteBuffers=null;
+                FinishBuffers(closed);
                 Discard();
                 if(reuseColumns)
                 {
                     spareColumns=Published.RetireFor(closed);
-                    spareBudget=Published.BudgetBuffers;
+                    RetireBuffers(Published);
                 }
                 Published = closed;
                 Next = next;
@@ -208,8 +208,7 @@ namespace Ledger.Simulation
             CheckIdle();
             disposed = true;
             spareColumns=null;
-            spareBudget=null;
-            routeBuffers=null;
+            ReleaseBuffers();
             checkpoints?.Dispose();
             Discard();
         }

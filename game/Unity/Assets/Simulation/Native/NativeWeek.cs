@@ -4,6 +4,74 @@ using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
 {
+    // Keep weekly storage extensions alongside the live simulation so file
+    // readers and small standalone kernels can link the base world alone.
+    public sealed partial class NativeWorld
+    {
+        internal NativePaths.RouteStorage RouteBuffers;
+        internal HouseholdBudget.Workspace BudgetBuffers;
+        internal NativeMigration.OriginBook Origins;
+        public void EnableAccountRows()
+        {
+            LiveAccounts=true;
+            BuildingMetrics.Enable(State["buildings"]);
+        }
+        partial void ForkCampaign(NativeWorld source)
+        {
+            Origins=source?.Origins?.Fork();
+            if(source?.LiveAccounts==true)
+            {
+                LiveAccounts=true;
+                WeeklyAccount.Fork(source.State["buildings"],State["buildings"]);
+                if(source.State["politics"]?["ideology"] is JArray previous)
+                    for(int i=0;i<previous.Count;i++)
+                        if(previous[i].Annotation<GovernmentRefresh.Positions>() is GovernmentRefresh.Positions rows)
+                        {
+                            var marker=State["politics"]["ideology"][i];
+                            marker.RemoveAnnotations<GovernmentRefresh.Positions>();
+                            marker.AddAnnotation(rows);
+                        }
+            }
+        }
+
+        partial void ExportCampaign(JObject copy)
+        {
+            if(LiveAccounts && State["buildings"] is JArray buildings)
+                for(int i=0;i<buildings.Count;i++)
+                {
+                    BuildingMetrics.Restore(buildings[i],(JObject)copy["state"]["buildings"][i]);
+                    var marker=buildings[i]["acct"];
+                    if(marker?.Annotation<WeeklyAccount>()!=null)
+                        copy["state"]["buildings"][i]["acct"]=WeeklyAccount.View(marker);
+                }
+            if(LiveAccounts && State["politics"]?["ideology"] is JArray positions)
+                for(int i=0;i<positions.Count;i++)
+                    if(positions[i].Annotation<GovernmentRefresh.Positions>() is GovernmentRefresh.Positions rows)
+                        copy["state"]["politics"]["ideology"][i]=rows.Export(Data["laws"]["rows"]);
+            if(Origins!=null)copy["state"]["politics"]["origins"]=Origins.Export();
+        }
+    }
+
+    public sealed partial class Transactions
+    {
+        HouseholdBudget.Workspace spareBudget;
+        NativePaths.RouteStorage routeBuffers;
+
+        partial void BeginBuffers(NativeWorld world)
+        {
+            world.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
+            world.BudgetBuffers=spareBudget;
+            spareBudget=null;
+        }
+        partial void RetireBuffers(NativeWorld previous)=>spareBudget=previous.BudgetBuffers;
+        partial void FinishBuffers(NativeWorld world)=>world.RouteBuffers=null;
+        partial void ReleaseBuffers()
+        {
+            spareBudget=null;
+            routeBuffers=null;
+        }
+    }
+
     // The calculation records values only. Preserve interleaving with other
     // reports by remembering the number of ordinary entries already emitted.
     internal struct ReportEvent

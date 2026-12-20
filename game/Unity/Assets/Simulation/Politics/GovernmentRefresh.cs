@@ -57,9 +57,8 @@ namespace Ledger.Simulation
                 Starts=new int[groups+1];Weights=new double[groups];
             }
 
-            internal JArray Export(NativeWorld world)
+            internal JArray Export(JToken laws)
             {
-                var laws=world.Data["laws"]["rows"];
                 var result=new JArray();
                 for(int group=0;group<Groups;group++)
                 {

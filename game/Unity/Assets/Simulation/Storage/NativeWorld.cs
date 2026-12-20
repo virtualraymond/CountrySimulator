@@ -7,7 +7,7 @@ namespace Ledger.Simulation
 {
     // Plain state is mutable JSON. A column marker points to one typed buffer,
     // including when Newtonsoft clones a marker assigned to another parent.
-    public sealed class NativeWorld
+    public sealed partial class NativeWorld
     {
         const string Key = "$nativeColumn";
 
@@ -183,15 +183,10 @@ namespace Ledger.Simulation
         internal TradeColumn SparseTrade(JToken marker) =>
             tradeColumns.TryGetValue((long)marker[Key],out var column) && column.Sparse ? column : null;
 
-        internal NativePaths.RouteStorage RouteBuffers;
-        internal HouseholdBudget.Workspace BudgetBuffers;
-        internal NativeMigration.OriginBook Origins;
         internal bool LiveAccounts {get;private set;}
-        public void EnableAccountRows()
-        {
-            LiveAccounts=true;
-            BuildingMetrics.Enable(State["buildings"]);
-        }
+        // Minimal storage tools do not link the live settlement kernels.
+        partial void ForkCampaign(NativeWorld source);
+        partial void ExportCampaign(JObject copy);
         readonly SaveEnvelope envelope;
         readonly JObject root;
         internal interface ITradeRows
@@ -350,20 +345,7 @@ namespace Ledger.Simulation
             root = snapshot;
             envelope = new SaveEnvelope(root);
             State = envelope.State;
-            Origins=source?.Origins?.Fork();
-            if(source?.LiveAccounts==true)
-            {
-                LiveAccounts=true;
-                WeeklyAccount.Fork(source.State["buildings"],State["buildings"]);
-                if(source.State["politics"]?["ideology"] is JArray previous)
-                    for(int i=0;i<previous.Count;i++)
-                        if(previous[i].Annotation<GovernmentRefresh.Positions>() is GovernmentRefresh.Positions rows)
-                        {
-                            var marker=State["politics"]["ideology"][i];
-                            marker.RemoveAnnotations<GovernmentRefresh.Positions>();
-                            marker.AddAnnotation(rows);
-                        }
-            }
+            ForkCampaign(source);
             if (source?.State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
             {
                 var marker = State["trade"]["routes"];
@@ -449,23 +431,11 @@ namespace Ledger.Simulation
         public SaveEnvelope Capture()
         {
             var copy = envelope.Snapshot();
-            if(LiveAccounts && State["buildings"] is JArray buildings)
-                for(int i=0;i<buildings.Count;i++)
-                {
-                    BuildingMetrics.Restore(buildings[i],(JObject)copy["state"]["buildings"][i]);
-                    var marker=buildings[i]["acct"];
-                    if(marker?.Annotation<WeeklyAccount>()!=null)
-                        copy["state"]["buildings"][i]["acct"]=WeeklyAccount.View(marker);
-                }
             foreach (var marker in Markers(copy))
                 marker.Replace(SaveArrays.Encode((string)marker["$ta"], SparseTrade(marker)?.Expand() ?? Column(marker)));
             if (State["trade"]?["routes"]?.Annotation<ITradeRows>() is ITradeRows routes)
                 copy["state"]["trade"]["routes"] = routes.Export(true);
-            if(LiveAccounts && State["politics"]?["ideology"] is JArray positions)
-                for(int i=0;i<positions.Count;i++)
-                    if(positions[i].Annotation<GovernmentRefresh.Positions>() is GovernmentRefresh.Positions rows)
-                        copy["state"]["politics"]["ideology"][i]=rows.Export(this);
-            if(Origins!=null)copy["state"]["politics"]["origins"]=Origins.Export();
+            ExportCampaign(copy);
             return new SaveEnvelope(copy);
         }
     }

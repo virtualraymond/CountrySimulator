@@ -25,7 +25,7 @@ namespace Ledger.Simulation
         internal sealed class LiveInputs
         {
             internal double[][] Columns;
-            internal readonly Dictionary<int,NativeWorld.TradeColumn> Prior=new Dictionary<int,NativeWorld.TradeColumn>();
+            internal readonly Dictionary<int,Dictionary<int,double>> Prior=new Dictionary<int,Dictionary<int,double>>();
             internal readonly Dictionary<int,Dictionary<int,double>> Updated=new Dictionary<int,Dictionary<int,double>>();
         }
         internal LiveInputs Live;
@@ -431,13 +431,7 @@ namespace Ledger.Simulation
                     Born=(int)input["bornMonth"], Support=(double)input["support"], Activism=(double)input["activism"],
                     Target=(double)input["target"], Since=(int?)action?["since"]??0, Action=(string)action?["kind"]
                 };
-                if(Live!=null)
-                {
-                    var share=Live.Prior[m.Id];
-                    if(share.Length==heads.Length)
-                        foreach(int index in share.Positions())
-                            if(share[index]!=0)m.Shares[index]=share[index];
-                }
+                if(Live!=null)m.Shares=Live.Prior[m.Id];
                 else
                 {
                     var pairs=Decode(input["share"]);

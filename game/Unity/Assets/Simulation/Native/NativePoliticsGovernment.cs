@@ -106,7 +106,7 @@ namespace Ledger.Simulation
                 ["income"]=On(4)?Slice("band",3):new JArray(),["duty"]=On(2)?Slice("duty",goods):new JArray()};
         }
         internal static JArray PositionView(NativeWorld w,JArray positions)
-            => positions?.Annotation<GovernmentRefresh.Positions>()?.Export(w)??positions;
+            => positions?.Annotation<GovernmentRefresh.Positions>()?.Export(LawRows(w))??positions;
 
         static JArray BuildPositions(NativeWorld w,int n)
         {
