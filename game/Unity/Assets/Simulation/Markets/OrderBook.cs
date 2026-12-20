@@ -190,8 +190,18 @@ namespace Ledger.Simulation.Markets
                     for (int step = 0; step < 60; step++)
                     {
                         double mid = Math.Sqrt(lo * hi);
-                        if (Supply(mid, curve) >= Demand(mid)) hi = mid;
-                        else lo = mid;
+                        // Once rounding leaves both bounds unchanged, all
+                        // remaining iterations would compare the same orders.
+                        if (Supply(mid, curve) >= Demand(mid))
+                        {
+                            if (mid == hi) break;
+                            hi = mid;
+                        }
+                        else
+                        {
+                            if (mid == lo) break;
+                            lo = mid;
+                        }
                     }
                     // Preserve a discontinuous industrial order at its exact bid.
                     double bid = -1;

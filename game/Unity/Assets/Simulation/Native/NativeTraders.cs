@@ -113,6 +113,7 @@ namespace Ledger.Simulation
         {
             using var routeScope = TradeRows.Open(w);
             var goods = new MarketGoods(Tables(w));
+            var goodsTable=Tables(w)["goods"];
             int width = Width(w), cells = Area(w);
             var state = w.State;
             var trade = state["trade"];
@@ -131,10 +132,16 @@ namespace Ledger.Simulation
                 void Lose(JToken items, bool incoming)
                 {
                     if (!(items is JObject lots)) return;
-                    for (int g = 0; g < width; g++)
+                    // Each lot affects a distinct good. Save the sibling before
+                    // removing a depleted entry from the live inventory.
+                    for (var entry=lots.First;entry!=null;)
                     {
-                        string id = goods.Id[g];
-                        double q = (double?)lots[id] ?? 0, loss = q * goods.SpoilRates[g];
+                        var property=(JProperty)entry;
+                        entry=entry.Next;
+                        string id=property.Name;
+                        int g=goodsTable.IndexOf(id);
+                        if (g<0) continue;
+                        double q = (double?)property.Value ?? 0, loss = q * goods.SpoilRates[g];
                         if (!(loss > 0)) continue;
                         int i = (int)b["state"] * width + g;
                         double left = q - loss;
@@ -161,7 +168,7 @@ namespace Ledger.Simulation
             // Clearing only subtracts inventory. Reuse its positive entries in
             // original order, with a dense fallback for standalone settlement.
             System.Collections.Generic.IEnumerable<int> positions=stocked?.Values<int>();
-            if (positions==null && Books.TryGetValue(scratch,out var orders) && ReferenceEquals(orders.Held,held))
+            if (positions==null && scratch.Annotation<Orders>() is Orders orders && ReferenceEquals(orders.Held,held))
                 positions=orders.Stocked;
             foreach (int j in positions ?? Enumerable.Range(0,held.Length))
             {

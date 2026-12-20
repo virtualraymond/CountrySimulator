@@ -33,18 +33,22 @@ namespace Ledger.Simulation
 
         static void Post(NativeWorld w, JObject scratch, OrderBook book, int s, int k, bool service)
         {
-            var tables = NativeData.Tables(w.Data);
-            var needs = HouseholdBudget.PricesFor(tables);
-            var hh = scratch["hh"];
-            hh["services"] = service;
-            // HouseholdBudget fills qG only for goods in a need's item list.
+            var hh=scratch["hh"];
+            var data=hh.Annotation<Orders>();
+            if(data==null) hh.AddAnnotation(data=new Orders(w,hh));
+            if(data.Service!=service)
+            {
+                data.Service=service;
+                hh["services"]=service;
+            }
+            var needs=data.Needs;
             if (service ? k == needs.KDom : needs.Uses[k].Length == 0) return;
-            int width = service ? needs.NK : tables["goods"].Count;
-            double price = w.Column<double>(w.State[service ? "services" : "markets"]["pe"])[s * width + k];
-            if (!(price > 0)) return;
-            var orders = w.Column<double>(hh[service ? "qK" : "qG"]);
-            var budget = w.Column<double>(w.State["households"]["budget"]);
-            var owners = w.Column<byte>(hh["owners"]);
+            int width=service ? needs.NK : data.Width;
+            double price=(service ? data.ServicePrices ??= w.Column<double>(w.State["services"]["pe"]) : data.Prices)[s*width+k];
+            if (!(price>0)) return;
+            var orders=service ? data.ServiceOrders ??= w.Column<double>(hh["qK"]) : data.OrdersByGood;
+            var budget=data.Budget;
+            var owners=data.Owners;
             for (int p = 0; p < needs.NP; p++)
             {
                 int g = s * needs.NP + p;
@@ -52,6 +56,26 @@ namespace Ledger.Simulation
                 double qty = Math.Min(orders[g * width + k], left / price);
                 if (qty > 0) book.AddBuy(Holder.Households, g, qty, left / qty,
                     owners[p] != 0 ? BuyerClass.Elite : BuyerClass.Household);
+            }
+        }
+
+        sealed class Orders
+        {
+            internal readonly HouseholdPrices Needs;
+            internal readonly int Width;
+            internal readonly byte[] Owners;
+            internal readonly double[] Budget,Prices,OrdersByGood;
+            internal double[] ServicePrices,ServiceOrders;
+            internal bool? Service;
+            internal Orders(NativeWorld w,JToken hh)
+            {
+                var tables=NativeData.Tables(w.Data);
+                Needs=HouseholdBudget.PricesFor(tables);
+                Width=tables["goods"].Count;
+                Budget=w.Column<double>(w.State["households"]["budget"]);
+                Owners=w.Column<byte>(hh["owners"]);
+                Prices=w.Column<double>(w.State["markets"]["pe"]);
+                OrdersByGood=w.Column<double>(hh["qG"]);
             }
         }
 

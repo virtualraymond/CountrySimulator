@@ -22,13 +22,6 @@ namespace Ledger.Simulation
             ["counting_house_republic"] = new[] { "economic_system.market_economy", "monetary_standard.gold_standard", "banking.central_bank" },
         };
 
-        static int[][] LawRows(NativeWorld w)
-        {
-            var rows = (JArray)w.Data["laws"]["rows"];
-            return Groups.Select(group => Enumerable.Range(0, rows.Count)
-                .Where(i => (string)rows[i]["group"] == group).OrderBy(i => (int?)rows[i]["order"] ?? 0).ToArray()).ToArray();
-        }
-
         static int Year(Desk ctx)
         {
             var w = ctx.W;
@@ -37,7 +30,7 @@ namespace Ledger.Simulation
             var packet = new JObject { ["n"] = n, ["cash"] = Read(w, s["nations"], "treasury", n) };
             if (s["politics"] is JObject p && w.Data["laws"]?["rows"]?.Any() == true)
             {
-                var rows = LawRows(w);
+                var rows = NativePolitics.OrderedLaws(w);
                 if (p["campaign"][n] is JObject c) packet["campaign"] = Concede(ctx, p, rows, c);
                 else packet["laws"] = Proposals(ctx, p, rows);
             }

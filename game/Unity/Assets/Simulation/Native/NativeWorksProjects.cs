@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     public static partial class NativePublicServices
     {
         // Heads and state ownership can change after the weekly services pass.
-        internal static (double made,double used) OfficeBalance(NativeWorld w,int n,int[] states,double[] heads)
+        internal static (double made,double used) OfficeBalance(NativeWorld w,int n,int[] states,double[] heads,IEnumerable<JObject> firms=null)
         {
             var state=w.State;
             var laws=state["nations"];
@@ -47,7 +47,7 @@ namespace Ledger.Simulation
             Add(state["security"]?["police"]);
             Add(state["security"]?["home_affairs"]);
             double levels=0;
-            foreach(var b in state["buildings"])
+            foreach(var b in firms ?? state["buildings"].OfType<JObject>())
                 if(Read(w,state["states"]["nation"],(int)b["state"])==n) levels+=TreasuryLevels(b);
             return (made,used+levels);
         }
@@ -69,13 +69,13 @@ namespace Ledger.Simulation
             return free;
         }
 
-        internal static JObject Need(NativeWorld w,int n,int[] states,Recipes recipes,bool roomOnly)
+        internal static JObject Need(NativeWorld w,int n,int[] states,Recipes recipes,bool roomOnly,IEnumerable<JObject> firms=null)
         {
             var t=NativeData.Tables(w.Data);
             var x=w.State;
             int k=recipes.ServiceIndex("construction");
             var buildings=new JArray();
-            if(k>=0) foreach(var b in x["buildings"])
+            if(k>=0) foreach(var b in firms ?? Items(x["buildings"]))
             {
                 if((string)b["type"]!="construction" || Flag(b["closed"]) || Owner(w,(int)b["state"])!=n) continue;
                 buildings.Add(new JObject { ["method"]=b["method"],
@@ -129,7 +129,7 @@ namespace Ledger.Simulation
             var input=new ProductionInputs(x,t,recipes,plan:scratch.Annotation<ProductionPlan>(),native:w);
             var services=new[]{"haulage","shipping","railfreight"}.Select(recipes.ServiceIndex).ToArray();
             var firms=new JArray();
-            foreach(JObject b in x["buildings"])
+            foreach(var b in NativeAi.Hosts(w,scratch).Firms[n])
             {
                 int s=(int)b["state"];
                 if(Flag(b["closed"]) || !((double?)b["capacity"]>0) || Owner(w,s)!=n) continue;
@@ -166,9 +166,10 @@ namespace Ledger.Simulation
             if(own.Count>=(mode=="construction"?8:4)) return;
             var live=Items(x["sites"]).Where(Active).ToList();
             bool Busy(int s,string type) => own.Concat(live).Any(q=>(int)q["state"]==s && (string)q["type"]==type);
-            var states=States(w,n);
-            var recipes=new Recipes(t);
-            var need=Need(w,n,states,recipes,mode!="construction");
+            var hosts=NativeAi.Hosts(w,scratch);
+            var states=hosts.States[n].ToArray();
+            var recipes=w.State.Annotation<NativeInvestment.BuildingIndex>()?.Recipes ?? new Recipes(t);
+            var need=Need(w,n,states,recipes,mode!="construction",hosts.Firms[n]);
             if(!(bool)need["room"]) return;
             var rows=new JArray();
             var packet=new JObject { ["mode"]=mode, ["rows"]=rows };
@@ -178,7 +179,7 @@ namespace Ledger.Simulation
                 if(need["need"] is not JObject target) return;
                 int cap=t["states"].IndexOf((string)t["nations"][n]["capital"]??"");
                 if(!states.Contains(cap)) cap=states.FirstOrDefault();
-                var has=new HashSet<int>(Items(x["buildings"]).Where(b=>!Flag(b["closed"]) && (double?)b["capacity"]>0)
+                var has=new HashSet<int>(hosts.Firms[n].Where(b=>!Flag(b["closed"]) && (double?)b["capacity"]>0)
                     .Concat(Items(f["queue"])).Concat(live).Where(b=>(string)b["type"]=="construction").Select(b=>(int)b["state"]));
                 foreach(int s in states) rows.Add(new JObject { ["s"]=s, ["capital"]=s==cap,
                     ["hands"]=Hands(w,s),["has"]=has.Contains(s),["people"]=At(w,x["households"]?["pop"],s)*(double)need["person"] });
@@ -196,7 +197,7 @@ namespace Ledger.Simulation
                 var heads=new double[t["states"].Count];
                 int P=h.Length/heads.Length;
                 for(int s=0;s<heads.Length;s++) for(int p=0;p<P;p++) heads[s]+=h[s*P+p];
-                var (made,used)=NativePublicServices.OfficeBalance(w,n,states,heads);
+                var (made,used)=NativePublicServices.OfficeBalance(w,n,states,heads,hosts.Firms[n]);
                 if(!(made<used)) return;
                 foreach(int s in states) if(!Busy(s,type)) rows.Add(new JObject { ["s"]=s,["heads"]=heads[s] });
                 packet["type"]=type; packet["balance"]=made-used;

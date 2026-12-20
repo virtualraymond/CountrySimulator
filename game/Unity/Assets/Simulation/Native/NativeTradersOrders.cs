@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using Ledger.Simulation.Markets;
 using Newtonsoft.Json.Linq;
 
@@ -65,11 +64,16 @@ namespace Ledger.Simulation
             }
         }
 
-        static readonly ConditionalWeakTable<JObject, Orders> Books = new ConditionalWeakTable<JObject, Orders>();
+        static Orders OrdersFor(NativeWorld w,JObject scratch)
+        {
+            var orders=scratch.Annotation<Orders>();
+            if (orders==null) scratch.AddAnnotation(orders=new Orders(w));
+            return orders;
+        }
 
         public static void PostSells(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)
         {
-            var orders = Books.GetValue(scratch, _ => new Orders(w));
+            var orders = OrdersFor(w,scratch);
             var sellers = orders.Sellers[book.State * orders.Goods + book.Item];
             if (sellers == null) return;
             var plan = orders.Plan;
@@ -137,8 +141,9 @@ namespace Ledger.Simulation
 
         public static void PostBuys(NativeWorld w, JArray reasons, JObject scratch, OrderBook book)
         {
-            var index = Books.GetValue(scratch, _ => new Orders(w)).Routes;
-            if (!index.TryGetValue(book.State * Width(w) + book.Item, out var routes)) return;
+            var orders=OrdersFor(w,scratch);
+            var index = orders.Routes;
+            if (!index.TryGetValue(book.State * orders.Goods + book.Item, out var routes)) return;
             foreach (int i in routes)
             {
                 var r = TradeRows.Get(w)[i];

@@ -71,6 +71,9 @@ namespace Ledger.Simulation
             var sv = w.State["services"];
             var nation = w.Column<int>(w.State["states"]["nation"]);
             var book = new OrderBook();
+            var bases=w.Column<double>(sv["base"]);
+            var currentPrices=w.Column<double>(sv["price"]);
+            var curve=new PriceCurve(PriceCurve.ServiceCover,4,true);
             for (int k = 0; k < names.Length; k++)
             {
                 if (names[k] == "construction")
@@ -93,10 +96,10 @@ namespace Ledger.Simulation
                     int cell = s*names.Length+k;
                     double cap = names[k] == "lodging" && ((bool?)w.State["pop"]?["on"] ?? false)
                         ? Read(w,w.State["pop"]["rentCap"],s) : 0;
-                    double basis = w.Column<double>(sv["base"])[cell];
+                    double basis = bases[cell];
                     double floor = Read(w,sv["floor"],cell,Running(names[k]) ? .7 : .25)*basis;
-                    book.ClearUniform(basis,new PriceCurve(PriceCurve.ServiceCover,4,true),
-                        NativeClearing.Policy(w,reasons,scratch,book),current:w.Column<double>(sv["price"])[cell],cap:cap>0 ? cap : double.PositiveInfinity,floor:floor);
+                    book.ClearUniform(basis,curve,
+                        NativeClearing.Policy(w,reasons,scratch,book),current:currentPrices[cell],cap:cap>0 ? cap : double.PositiveInfinity,floor:floor);
                     NativeOrderTally.Observe(w,scratch,book);
                     NativeClearing.SettleBook(w,reasons,scratch,book,book.Price);
                     Record(w,reasons,book,cell,names[k],book.Price);

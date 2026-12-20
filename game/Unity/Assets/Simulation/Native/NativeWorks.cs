@@ -58,13 +58,13 @@ namespace Ledger.Simulation
         }
 
         public static int Cost(NativeWorld w,JArray reasons,JObject scratch,int n,JObject d) =>
-            w.State["invest"] is JObject ? Math.Min(6,States(w,n).Length)+(int)d["K"] : 1;
+            w.State["invest"] is JObject ? Math.Min(6,NativeAi.Hosts(w,scratch).States[n].Count)+(int)d["K"] : 1;
 
-        internal static JObject Score(NativeWorld w,int n,JObject d,JArray all,Func<JObject,string> hold)
+        internal static JObject Score(NativeWorld w,int n,JObject d,JArray all,Func<JObject,string> hold,int[] states=null)
         {
             var t=NativeData.Tables(w.Data);
             var a=w.State["ai"];
-            int[] states=States(w,n);
+            states??=States(w,n);
             var m=w.State["markets"];
             int G=t["goods"].Count;
             using var data=new MemoryStream();

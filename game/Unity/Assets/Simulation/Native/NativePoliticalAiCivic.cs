@@ -17,7 +17,7 @@ namespace Ledger.Simulation
             int g = (int)Read(w, p, "ruling", n);
             double free = NativeMovements.Capacity(w, n) - 200 * list.Count(m => m["action"] is JObject);
             bool permitted = free >= 200 && NativeMovements.Press(w, n) != 0;
-            var rows = LawRows(w);
+            var rows = NativePolitics.OrderedLaws(w);
             var flat = rows.SelectMany(a => a).ToArray();
             var data = new List<double>();
             var moves = new JArray();

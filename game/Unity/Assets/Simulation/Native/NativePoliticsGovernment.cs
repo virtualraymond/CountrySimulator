@@ -11,12 +11,17 @@ namespace Ledger.Simulation
         static readonly string[] LeaderNames="ironmaster cotton_liberal old_squire improving_landlord bishop social_cleric union_secretary firebrand prairie_tribune thrift_farmer schoolman pamphleteer guild_master radical_shopkeeper old_general reforming_officer".Split(' ');
         static readonly int[] Shifts={12,111,10,50,101,61,71,92,91,101,62,41,52,43,3,132,21,111,2,110,93,141,103,132,12,50,132,103,130,101,92,2};
         static JArray LawRows(NativeWorld w)=>(JArray)w.Data["laws"]["rows"];
-        internal static int[] Ordered(NativeWorld w,int lg)
+        // Law definitions are shared read-only data. Index once per dataset,
+        // preserving table order within equal step numbers.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JArray,int[][]> LawOrder =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JArray,int[][]>();
+        internal static int[][] OrderedLaws(NativeWorld w) => LawOrder.GetValue(LawRows(w), BuildLawOrder);
+        static int[][] BuildLawOrder(JArray rows)
         {
-            var rows=LawRows(w);
-            return Enumerable.Range(0,rows.Count).Where(i=>(string)rows[i]["group"]==LawKeys[lg])
-                .OrderBy(i=>(int?)rows[i]["order"]??0).ToArray();
+            var groups=Enumerable.Range(0,rows.Count).ToLookup(i=>(string)rows[i]["group"]);
+            return LawKeys.Select(key=>groups[key].OrderBy(i=>(int?)rows[i]["order"]??0).ToArray()).ToArray();
         }
+        internal static int[] Ordered(NativeWorld w,int lg) => OrderedLaws(w)[lg];
         public static int LawRow(NativeWorld w,int lg,int step)
         {
             if(lg<0||lg>=LawKeys.Length||step<0)return -1;

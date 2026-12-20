@@ -9,7 +9,7 @@ namespace Ledger.Simulation
     {
         // Reports and monthly planning keep building order and location fixed.
         // Prices and producer counts are scoped to one planning pass and released in its finally block.
-        sealed class BuildingIndex
+        internal sealed class BuildingIndex
         {
             public readonly Recipes Recipes;
             public NativeHouseholds.PlanningSupply Supply;

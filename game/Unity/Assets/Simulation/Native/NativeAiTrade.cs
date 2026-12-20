@@ -11,13 +11,13 @@ namespace Ledger.Simulation
 
         // AI enqueues orders for a later opening. Host states and building
         // locations stay fixed for the duration of this schedule.
-        sealed class TradeIndex
+        internal sealed class HostIndex
         {
             internal readonly List<JObject>[] Firms;
             internal readonly List<int>[] States;
             internal readonly int[] Owner,Food,Services;
             internal readonly double[] Expensive;
-            internal TradeIndex(NativeWorld w,GameTables t)
+            internal HostIndex(NativeWorld w,GameTables t)
             {
                 Owner=w.Column<int>(w.State["states"]["nation"]);
                 int count=t["nations"].Count, goods=t["goods"].Count;
@@ -38,6 +38,17 @@ namespace Ledger.Simulation
                     Expensive[g]=1.3*((double?)row["basePrice"] ?? 1);
                 }
             }
+        }
+
+        internal static HostIndex Hosts(NativeWorld w,JObject scratch)
+        {
+            var index=scratch.Annotation<HostIndex>();
+            if(index==null)
+            {
+                index=new HostIndex(w,NativeData.Tables(w.Data));
+                scratch.AddAnnotation(index);
+            }
+            return index;
         }
 
         static int ReviewCost(NativeWorld w,int n,JObject d)
@@ -82,8 +93,7 @@ namespace Ledger.Simulation
                     ((JArray)p["overrides"]).Add(o);
                 }
             var weights=w.Data["aiTuning"]["weights"][(string)d["arch"]];
-            var index=scratch.Annotation<TradeIndex>();
-            if(index==null) { index=new TradeIndex(w,tables); scratch.AddAnnotation(index); }
+            var index=Hosts(w,scratch);
             var input=new TradeDesk.Inputs { Losses=new double[ng], Home=new bool[ng], Expensive=index.Expensive };
             p.AddAnnotation(input);
             var recipes=scratch.Annotation<Recipes>();

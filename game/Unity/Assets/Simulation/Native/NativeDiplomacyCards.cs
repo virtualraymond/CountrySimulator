@@ -29,9 +29,8 @@ namespace Ledger.Simulation
             double cmp=5*(ga-gb)/Math.Max(Math.Max(ga,gb),1e-9);
             double min=Math.Max(30000,Math.Min(ga,gb)),trade=Mutual(a,b)/52;
             var laws=tables.Has("laws")?tables["laws"]:null;
-            int[] Rows(string group)=>Enumerable.Range(0,laws?.Count??0).Where(i=>(string)laws[i]["group"]==group)
-                .OrderBy(i=>(int?)laws[i]["order"]??0).ToArray();
-            var economy=Rows("economic_system"); var tariffs=Rows("tariff");
+            var economy=laws==null ? Array.Empty<int>() : NativePolitics.Ordered(w,0);
+            var tariffs=laws==null ? Array.Empty<int>() : NativePolitics.Ordered(w,1);
             bool Planned(int n)=>(string)laws[economy[(int)Read(politics["law"],n*21)]]["id"]=="economic_system.planned_economy";
             int own=(int)Read(politics?["law"],b*21+1);
             double Stance(int group,int step)

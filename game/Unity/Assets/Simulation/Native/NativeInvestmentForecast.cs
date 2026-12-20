@@ -89,7 +89,7 @@ namespace Ledger.Simulation
 
         // Match the browser's planning scan. During this pass prices, FX and
         // buyers are fixed. Queued output affects the separate forecast book.
-        sealed class PriceScan
+        internal sealed class PriceScan
         {
             readonly int width;
             readonly int[] nations;

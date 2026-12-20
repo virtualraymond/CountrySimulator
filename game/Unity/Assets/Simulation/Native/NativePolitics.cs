@@ -57,7 +57,7 @@ namespace Ledger.Simulation
             Clout(w,reasons,scratch);
             if(((int?)p["lawPM"]??0)==0)
             {
-                for(int n=0;n<count;n++)LawMethods(w,reasons,scratch,n);
+                ApplyMethods(w,reasons,scratch,0,count);
                 p["lawPM"]=1;
             }
             NativeBlocs.PrincipleMethods(w,reasons,scratch);

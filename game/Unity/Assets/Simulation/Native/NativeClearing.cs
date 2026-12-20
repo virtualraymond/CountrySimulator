@@ -105,6 +105,13 @@ namespace Ledger.Simulation
                 routes!=null && tag<routes.Count ? routes[tag].SeedFlow : 0;
             var curves=FlowPlanning.Prices(c.Tables);
             var book = new OrderBook();
+            var owners=w.Column<int>(state["states"]["nation"]);
+            var laws=w.Column<sbyte>(state["nations"]["econ"]);
+            bool stores=state["nations"]["storeOrders"] is JArray storeOrders && storeOrders.Count>0;
+            // A country's ration order and decrees for a good are fixed while
+            // clearing that good. Reuse the policy, including its event callback.
+            var policies=new RationPolicy[laws.Length+1];
+            var stamps=new int[policies.Length];
             if (!end && order.Length == 0) yield return "first markets";
             for (int o = 0; o < order.Length; o++)
             {
@@ -118,15 +125,21 @@ namespace Ledger.Simulation
                     book.Reset(s, g, false);
                     NativePosting.PostSells(w, reasons, scratch, book);
                     NativeTraders.PostSells(w, reasons, scratch, book);
-                    Stores(w, c, book, curve.Cover, false);
+                    if(stores) Stores(w, c, book, curve.Cover, false);
                     NativePosting.PostBuys(w, reasons, scratch, book);
                     NativeHouseholds.PostBuys(w, reasons, scratch, book);
-                    Stores(w, c, book, curve.Cover, true);
+                    if(stores) Stores(w, c, book, curve.Cover, true);
                     NativeTraders.PostBuys(w, reasons, scratch, book);
                     if (finance) PostSites(w, reasons, scratch, book, grid, i);
                     if (defaultBases) grid.Base[i] = basis;
                     if (caps.Count==0 || !caps.TryGetValue((s,g),out double cap)) cap=double.PositiveInfinity;
-                    book.ClearUniform(grid.Base[i], curve, Policy(w, reasons, scratch, book), grid.Price[i], cap);
+                    int owner=owners[s], slot=(uint)owner<(uint)laws.Length ? owner : laws.Length;
+                    if(stamps[slot]!=o+1)
+                    {
+                        policies[slot]=Policy(w,reasons,scratch,book);
+                        stamps[slot]=o+1;
+                    }
+                    book.ClearUniform(grid.Base[i], curve, policies[slot], grid.Price[i], cap);
                     NativeOrderTally.Observe(w, scratch, book);
                     SettleBook(w, reasons, scratch, book, book.Price);
                     RecordSales(w, book, c.Goods.Id[g]);
@@ -196,7 +209,7 @@ namespace Ledger.Simulation
             var p = new RationPolicy { Law = law, Staple = !book.IsService && c.Goods.StapleOrFuel[book.Item] };
             if (law == EconomicSystem.Planned && nations["planOrder"]?[n] is JArray plan)
                 p.PlanOrder = plan.Values<string>().ToArray();
-            if (law == EconomicSystem.Traditional && nations["decrees"] is JArray decrees)
+            if (law == EconomicSystem.Traditional && nations["decrees"] is JArray decrees && decrees.Count!=0)
             {
                 p.BlockedBuildings = new HashSet<int>();
                 foreach (var d in decrees)

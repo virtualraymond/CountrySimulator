@@ -38,7 +38,7 @@ namespace Ledger.Simulation
                 Factor("cost_unit",u["cost"])));
         }
 
-        static void Nudge(NativeWorld w,JArray reasons,int n,JObject d,JArray all)
+        static void Nudge(NativeWorld w,JArray reasons,int n,JObject d,JArray all,JObject scratch)
         {
             if(w.State["fiscal"] is not JObject f) return;
             var t=NativeData.Tables(w.Data);
@@ -61,7 +61,7 @@ namespace Ledger.Simulation
                 candidates[next++]=new WorksOrders.Candidate { Type=Id((string)c["type"]),Hurdle=(double)u["hurdle"],
                     Return=(double)u["ret"],Signal=(double?)u["signal"]??double.NaN };
             }
-            foreach(var b in w.State["buildings"])
+            foreach(var b in NativeAi.Hosts(w,scratch).Firms[n])
             {
                 if(!ids.TryGetValue((string)b["type"],out int id) || Flag(b["closed"]) ||
                     Owner(w,(int)b["state"])!=n || ((int?)b["ownerType"]??3)!=3) continue;
@@ -95,13 +95,13 @@ namespace Ledger.Simulation
         {
             if(w.State["invest"] is not JObject) return 1;
             var all=NativeInvestment.Candidates(w,reasons,scratch,n,n);
-            var result=Score(w,n,d,all,NativeInvestment.InvestorHold);
+            var result=Score(w,n,d,all,NativeInvestment.InvestorHold,NativeAi.Hosts(w,scratch).States[n].ToArray());
             Project(w,reasons,scratch,n,"construction");
             int index=(int)result["index"];
             if(index>=0) Build(w,reasons,n,(JObject)all[index],result);
             Project(w,reasons,scratch,n,"bureaucracy");
             Project(w,reasons,scratch,n,"freight");
-            Nudge(w,reasons,n,d,all);
+            Nudge(w,reasons,n,d,all,scratch);
             return (int)result["units"];
         }
 
