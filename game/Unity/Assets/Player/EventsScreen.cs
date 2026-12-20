@@ -177,8 +177,9 @@ namespace Ledger.Player
             if ((bool)events["crisis"])
             {
                 var panic = Panel(page);
-                Heading(panic, "Panic in your banks", "ui-ic-bank");
-                Text(panic, "Choose one response for this panic. Estimates use current reserves and deposits.");
+                var crisis = Heading(panic, "Panic in your banks", "ui-ic-bank");
+                if (visit!=null) Button(crisis,"Why?",()=>visit("drawer","conf:"+nation));
+                Text(panic, "If no card is played, the banks are let fail. Costs use current balances and can change before failure. Owners pay first, then any chosen bailout. All depositors share remaining losses.");
                 foreach (var option in events["options"])
                 {
                     string id = (string)option["id"], caption = (string)option["title"];
@@ -189,14 +190,11 @@ namespace Ledger.Player
                         locked.SetEnabled(false);
                     }
                     else Choice(panic, caption, () => Send(panic, caption, "crisisCard", new { card = id }));
+                    if (visit!=null)
+                        Button(panic,(string)option["total"],()=>visit("drawer","crisis:"+nation+":"+id)).tooltip="Show the estimate";
+                    else Text(panic,(string)option["total"],15,true);
                     foreach (var line in option["lines"])
-                    {
-                        double value = (double)line["value"];
-                        string formatted = (string)line["unit"] switch {
-                            "money" => $"£{value:N2}", "pct" => value.ToString("P1"), _ => value.ToString("N0")
-                        };
-                        Text(panic, line["label"] + " · " + formatted, 15);
-                    }
+                        Text(panic,line["label"]+" · "+line["text"],15);
                 }
             }
             foreach (var card in events["cards"])

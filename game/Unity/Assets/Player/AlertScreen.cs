@@ -19,7 +19,7 @@ namespace Ledger.Player
 
         void ReceiveAlerts(bool reset)
         {
-            if (reset) { feed.Clear(); snoozed.Clear(); dismissed.Clear(); alertIndex = 0; hiddenRows.Clear(); foldedAlerts.Clear(); allUrgent = false; closedEvents.Clear(); }
+            if (reset) { feed.Clear(); snoozed.Clear(); dismissed.Clear(); alertIndex = 0; hiddenRows.Clear(); foldedAlerts.Clear(); foldedAlerts.UnionWith(PlayerPrefs.GetString("Ledger.AlertFolds","").Split(',').Where(k=>k.Length>0)); allUrgent = false; closedEvents.Clear(); }
             foreach (var a in session.View["alerts"].OfType<JObject>())
             {
                 a["serial"] = ++alertIndex;
@@ -28,6 +28,7 @@ namespace Ledger.Player
             if (feed.Count > 3000) feed.RemoveRange(0, feed.Count - 3000);
             int week = (int)session.View["week"];
             foreach (var key in snoozed.Keys.Where(k => snoozed[k] <= week).ToList()) snoozed.Remove(key);
+            repaintSituation?.Invoke();
         }
 
         IEnumerable<IGrouping<string,JObject>> ActiveAlerts()
@@ -160,6 +161,71 @@ namespace Ledger.Player
                 if (feed.Count == 0) Text(panel,"No news yet.");
                 return;
             }
+            AlertGroups(panel,()=>Refresh(),false);
+        }
+
+        VisualElement situationPopup;
+        string situationSeverity;
+        System.Action repaintSituation;
+
+        void ToggleSituation(VisualElement anchor, string severity = null)
+        {
+            if (situationPopup != null)
+            {
+                bool same = severity == null || severity == situationSeverity;
+                situationPopup.RemoveFromHierarchy();
+                if (same) return;
+            }
+            situationSeverity = severity;
+            var pop = situationPopup = new VisualElement();
+            pop.style.position = Position.Absolute;
+            var at = page.WorldToLocal(new Vector2(anchor.worldBound.center.x,anchor.worldBound.yMax));
+            float width = Mathf.Min(355,page.layout.width - 20);
+            pop.style.width = width;
+            pop.style.left = Mathf.Clamp(at.x-width/2,10,page.layout.width-width-10);
+            pop.style.top = at.y+5;
+            pop.style.paddingLeft = pop.style.paddingRight = 8;
+            pop.style.backgroundColor = (Color)new Color32(38,35,31,253);
+            Edge(pop,new Color32(174,140,83,255),1,3);
+            page.Add(pop);
+            var bar = Row(pop);
+            bar.style.marginBottom = 4;
+            Text(bar,"Current Situation",16).style.flexGrow=1;
+            AlertButton(bar,"Alerts",()=>Go("alerts"));
+            var scroll = new ScrollView();
+            scroll.style.maxHeight = Mathf.Max(120,page.layout.height-at.y-72);
+            pop.Add(scroll);
+            void Outside(PointerDownEvent e)
+            {
+                var p = new Vector2(e.position.x,e.position.y);
+                if (!pop.worldBound.Contains(p) && !anchor.worldBound.Contains(p)) pop.RemoveFromHierarchy();
+            }
+            page.RegisterCallback<PointerDownEvent>(Outside,TrickleDown.TrickleDown);
+            pop.RegisterCallback<DetachFromPanelEvent>(e=>{
+                if (e.target!=pop) return;
+                page.UnregisterCallback<PointerDownEvent>(Outside,TrickleDown.TrickleDown);
+                repaintSituation = null;
+                situationPopup = null;
+            });
+            void Paint()
+            {
+                var position = scroll.scrollOffset;
+                scroll.Clear();
+                AlertGroups(scroll,Paint,true);
+                if (snoozed.Count > 0) AlertButton(scroll,$"Restore snoozed ({snoozed.Count})",()=>{snoozed.Clear();Paint();});
+                Decorate(pop);
+                scroll.schedule.Execute(()=>scroll.scrollOffset=position);
+            }
+            repaintSituation = Paint;
+            Paint();
+            if (severity!=null) scroll.schedule.Execute(()=>{
+                var target = scroll.Q("alert-"+severity);
+                if (target!=null) scroll.scrollOffset = new Vector2(0,target.layout.y);
+            });
+        }
+
+        void AlertGroups(ScrollView panel, System.Action Refresh, bool compact)
+        {
             var groups = ActiveAlerts().ToList();
             if (groups.Count == 0)
             {
@@ -175,10 +241,11 @@ namespace Ledger.Player
                 string kind = group.Key;
                 var info = group.Last()["info"];
                 string severity = (string)info?["sev"] ?? (string)labels["alerts"][kind]?["sev"];
-                if (severity == "red" && ++red > 5 && !allUrgent) continue;
+                if (!compact && severity == "red" && ++red > 5 && !allUrgent) continue;
                 string priority = severity == "red" ? "Urgent" : severity == "amber" ? "Warning" : "News";
                 void Snooze() { snoozed[kind] = (int)session.View["week"] + 26; Refresh(); }
                 var box = new VisualElement();
+                box.name = "alert-"+severity;
                 panel.Add(box);
                 box.style.flexShrink = 0;
                 box.style.backgroundColor = (Color)new Color32(44,42,38,248);
@@ -187,12 +254,15 @@ namespace Ledger.Player
                 box.RegisterCallback<PointerDownEvent>(e=>{ if(e.button==1){ e.StopPropagation(); Snooze(); } });
                 var rows = group.Reverse().GroupBy(AlertKey).Select(g=>g.First()).ToList();
                 string title = (string)info?["title"] ?? kind.Replace('-',' ');
-                string count = rows.Count > 1 ? $" ({rows.Count})" : group.Count() > 1 ? $" ×{group.Count()}" : "";
+                string count = compact ? $" ({rows.Count})" : rows.Count > 1 ? $" ({rows.Count})" : group.Count() > 1 ? $" ×{group.Count()}" : "";
                 var head = AlertButton(box,(foldedAlerts.Contains(kind) ? "› " : "⌄ ") + priority + " · " + title + count,()=>{
                     if (!foldedAlerts.Remove(kind)) foldedAlerts.Add(kind);
+                    PlayerPrefs.SetString("Ledger.AlertFolds",string.Join(",",foldedAlerts));
                     Refresh();
                 });
                 head.style.fontSize = 15;
+                head.style.backgroundImage = StyleKeyword.None;
+                head.style.backgroundColor = (Color)new Color32(63,57,51,255);
                 head.style.unityTextAlign = TextAnchor.MiddleLeft;
                 head.style.paddingLeft = 32;
                 var badge = Art(head,"ui-ic-" + ((string)info?["icon"] ?? "info"),18,18);
@@ -223,11 +293,17 @@ namespace Ledger.Player
                     var buttons = Row(body);
                     if (kind=="event-card") AlertButton(buttons,"Events",()=>Open("events"));
                     if (links != null) foreach (var link in links)
-                        if ((bool?)link["acts"] != true) AlertButton(buttons,(string)link["label"],()=>OpenAlert(link));
+                        if ((!compact || link!=first) && (bool?)link["acts"] != true) AlertButton(buttons,(string)link["label"],()=>OpenAlert(link));
                     string why = a["triage"] != null ? "fed:"+a["state"] : a["journalIndex"] != null && a["journalIndex"].Type==JTokenType.Integer ? "alert:"+a["journalIndex"] : null;
                     if (why != null) AlertButton(buttons,"Why?",()=>Navigate("drawer",why));
-                    AlertButton(buttons,"Dismiss",()=>{ hiddenRows[AlertKey(a)] = alertIndex; Refresh(); });
+                    AlertButton(buttons,compact ? "×" : "Dismiss",()=>{ hiddenRows[AlertKey(a)] = alertIndex; Refresh(); }).tooltip="Dismiss this row";
+                    if (compact)
+                    {
+                        buttons.style.marginBottom = 2;
+                        foreach(var b in buttons.Children()) { b.style.fontSize = 12; b.style.minHeight = 21; }
+                    }
                 }
+                if (compact) continue;
                 var actions = Row(box);
                 AlertButton(actions,"Snooze 26 weeks",Snooze);
                 if (rows.Count>1) AlertButton(actions,"Dismiss all",()=>{ dismissed[kind] = alertIndex; Refresh(); });

@@ -1,4 +1,4 @@
-import { kHeads, qtyText } from '../ui/kit/fmt.js';
+import { kHeads, qtyText, fmtOf, money } from '../ui/kit/fmt.js';
 import { alertInfo, names, recoveryText, TITLES, rowKey, leverTitle } from '../ui/screens/alerts.js';
 import { famineTriage } from '../worker/famine.js';
 
@@ -110,7 +110,10 @@ function crisisOptions(sim,n) {
   };
   return Object.entries(blocked).map(([id,lock]) => {
     const quote = EXPLAIN.crisis({sim,me:n},[nation,id],'crisis:'+nation+':'+id);
-    return {id,lock,title:quote.title,lines:quote.lines.map(({label,value,unit})=>({label,value,unit}))};
+    const label = {lend:'Lend as last resort',bailout:'Bail the banks out',fail:'Let the banks fail',suspend_gold:'Suspend gold payments'};
+    return {id,lock,title:label[id],total:fmtOf(quote.unit)(quote.value),lines:quote.lines.map(({label,value,unit})=>({
+      label,text:value == null ? '' : fmtOf(unit ?? quote.unit)(value)
+    }))};
   });
 }
 
@@ -131,6 +134,8 @@ export function events(sim,n) {
       id,label,text,chips,chipTones,tone,open:offered.includes(id),default:id === offered[0],
       cost:card.event === 'L10' && id === 'A' ? EVENTS.GARRISON_WEEKS * weeklyCost(w,gather(ctx),n) : null,
     }));
+    for (const r of replies) if (r.cost > 0 && r.chips?.includes('£ cost'))
+      r.chips = r.chips.map(c=>c === '£ cost' ? '−'+money(r.cost) : c);
     return {id:card.id, title:enact?.title ?? title(t,card.event), remaining, chosen, replies,
       description:enact?.desc, because:enact?.because ?? row?.trigger, enactment:!!enact,
       stateId:where?.id,state:where?.name, turmoil:where ? w.politics?.unrest?.[card.unit] : null,
