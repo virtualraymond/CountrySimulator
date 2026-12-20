@@ -8,6 +8,7 @@ import { diplomacy, recordMoves } from './views/diplomacy.mjs';
 import { budgetUI } from './views/budget-ui.mjs';
 import { debt } from './views/debt.mjs';
 import { workforce } from './views/workforce.mjs';
+import { earthActivity } from './worker/snapshot.js';
 import { summariseHouseholds } from './worker/host.js';
 import { trade } from './views/trade.mjs';
 import { events, eventStatus, recordEvents } from './views/events.mjs';
@@ -165,6 +166,13 @@ function describe(panel) {
 async function handle(msg) {
   if (activeWeek && msg.action!=='settle' && (activeWeek.phase!=='day'||!opening))
     throw Error('Incomplete settlement. Reload the campaign.');
+  if (msg.action === 'earth-activity') {
+    // A map read must not apply day growth or expose partially settled data.
+    const current = opening ?? sim;
+    const { landscape, atlasRails, atlasPorts } = earthActivity(current.world);
+    return { version: 2, week: current.world.week, landscape: Array.from(landscape),
+      rails: Array.from(atlasRails), ports: Array.from(atlasPorts) };
+  }
   if (msg.action==='prepare' && msg.allowPause) {
     // Keep the checkpoint free of in-progress transactions. Midweek orders
     // belong after the AI orders at the next opening.

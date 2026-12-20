@@ -67,6 +67,77 @@ namespace Ledger.RealEarth
             return result;
         }
 
+        // The Rio Negro source line ends short of the Amazon near Manaus.
+        // Extend just its display path to the nearest surveyed Amazon bend.
+        // Leave the source ring, political geography and transport graph intact.
+        public void JoinManaus()
+        {
+            if(!preview)return;
+            int index=paths.FindIndex(row=>row.rank==3 &&
+                Abs(row.path.Vertices[^1].X+59.9054)<.00001 && Abs(row.path.Vertices[^1].Y-3.127)<.00001);
+            if(index<0)return;
+            var tributary=paths[index];
+            Point end=tributary.bends[^1],nearest=end;
+            double limit=.02*.02;
+            foreach(var (path,rank,line) in paths)
+            {
+                if(rank!=1 || line==null || path.Left>end.X+.02 || path.Right<end.X-.02 ||
+                   path.Top>end.Y+.02 || path.Bottom<end.Y-.02)continue;
+                for(int i=1;i<line.Length;i++)
+                {
+                    Point a=line[i-1],b=line[i];
+                    double dx=b.X-a.X,dy=b.Y-a.Y;
+                    double t=Max(0,Min(1,((end.X-a.X)*dx+(end.Y-a.Y)*dy)/Max(1e-14,dx*dx+dy*dy)));
+                    var p=new Point(a.X+t*dx,a.Y+t*dy);
+                    double d=(p.X-end.X)*(p.X-end.X)+(p.Y-end.Y)*(p.Y-end.Y);
+                    if(d<limit){limit=d;nearest=p;}
+                }
+            }
+            // Move the last sample progressively to avoid a kink at the join.
+            var points=(Point[])tributary.path.Vertices.Clone();
+            points[^1]=nearest;
+            paths[index]=(tributary.path,tributary.rank,Bends(points));
+        }
+
+        // Private Manaus study. Rasterize distance to the same river bends used
+        // by the ribbons, once per map, with no per-frame readback or uploads.
+        public Texture2D BankDistance(Point center,double span)
+        {
+            const int size=1536,reach=16;
+            var mask=new byte[size*size];
+            Array.Fill(mask,(byte)255);
+            Vector2 Pixel(Point p)=>new((float)((p.X-center.X)/span+.5)*size-.5f,
+                                         (float)((p.Y-center.Y)/span+.5)*size-.5f);
+            foreach(var (path,rank,bends) in paths)
+            {
+                if(path.Bottom<center.Y-span || path.Top>center.Y+span ||
+                   path.Right<center.X-span || path.Left>center.X+span)continue;
+                var line=bends??path.Vertices;
+                for(int i=1;i<line.Length;i++)
+                {
+                    var a=Pixel(line[i-1]);var b=Pixel(line[i]);
+                    var delta=b-a;
+                    float inv=1/Mathf.Max(.00001f,delta.sqrMagnitude);
+                    int left=Max(0,(int)Min(a.x,b.x)-reach),right=Min(size-1,(int)Max(a.x,b.x)+reach);
+                    int top=Max(0,(int)Min(a.y,b.y)-reach),bottom=Min(size-1,(int)Max(a.y,b.y)+reach);
+                    for(int y=top;y<=bottom;y++)
+                    for(int x=left;x<=right;x++)
+                    {
+                        var p=new Vector2(x,y)-a;
+                        float t=Mathf.Clamp01(Vector2.Dot(p,delta)*inv);
+                        float distance=(p-delta*t).magnitude;
+                        int index=y*size+x;
+                        mask[index]=(byte)Min(mask[index],(int)(distance*255/reach));
+                    }
+                }
+            }
+            var texture=new Texture2D(size,size,TextureFormat.R8,true,true)
+                {wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+            texture.SetPixelData(mask,0);
+            texture.Apply(true,false);
+            return texture;
+        }
+
         public void Update(EarthCamera camera,double halfX,double halfY,Func<double,double,double> elevation)
         {
             double k=camera.Scale;
@@ -90,7 +161,12 @@ namespace Ledger.RealEarth
                 Point Sample(int index)
                 {
                     if(!curve)return path.Vertices[index];
-                    if(mix==1 || index%4==0)return bends[index];
+                    if(mix==1)return bends[index];
+                    if(index%4==0)
+                    {
+                        var v=path.Vertices[index/4];
+                        return new Point(v.X+(bends[index].X-v.X)*mix,v.Y+(bends[index].Y-v.Y)*mix);
+                    }
                     var a=path.Vertices[index/4];
                     var b=path.Vertices[index/4+1];
                     double t=index%4*.25;

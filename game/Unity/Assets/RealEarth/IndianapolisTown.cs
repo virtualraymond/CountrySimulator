@@ -90,7 +90,7 @@ namespace Ledger.RealEarth
                     batches[batch].Add(type,center,(float)(angle+spin),size,color);
                 };
             }
-            Layout(lot,Min(90,25+Max(12,(int)(Sqrt(Max(0,population))*5.3))));
+            Layout(lot,EarthActivity.IndianapolisLots(population));
             string[] names={"Trim","Buildings","Trees"};
             for(int i=0;i<3;i++)
             {

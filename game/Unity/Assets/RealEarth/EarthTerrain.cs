@@ -35,7 +35,116 @@ namespace Ledger.RealEarth
         readonly Light sun;
         Indianapolis block;
         readonly bool hasStreet;
-        readonly double openingPopulation;
+        readonly ManausGrove grove;
+        bool streetActive;
+        // One private patch, with local coordinates in degrees. Build once
+        // and fit the base of every crown to the same relief as the ground.
+        sealed class ManausGrove
+        {
+            readonly GameObject root;
+            readonly Mesh mesh;
+            readonly Material leaves;
+            readonly Point origin;
+            readonly List<(Point position,int start,int end)> trees=new();
+            readonly Vector3[] original,vertices;
+            public ManausGrove(Transform parent,Point town,Texture2D banks,float span)
+            {
+                origin=new Point(town.X-.055,town.Y-.075);
+                root=new GameObject("Manaus canopy study",typeof(MeshFilter),typeof(MeshRenderer));
+                root.transform.SetParent(parent,false);
+                root.SetActive(false);
+                leaves=new Material(Resources.Load<Shader>("EarthBlock"));
+                leaves.SetFloat("_Foliage",2);
+                var renderer=root.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial=leaves;
+                renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+                var points=new List<Vector3>();
+                var colors=new List<Color32>();
+                var faces=new List<int>();
+                var rng=new System.Random(1836);
+                float Rand()=>(float)rng.NextDouble();
+                var palette=new[]{new Color32(99,133,52,255),new Color32(87,119,43,255),
+                    new Color32(57,113,66,255),new Color32(92,135,58,255)};
+                // Three uneven rings form each lobe. Shared vertices let the
+                // normal vary continuously across its lit and shaded sides.
+                void Lobe(Vector3 center,float width,float height,Color tint)
+                {
+                    const int sides=8;
+                    int start=points.Count;
+                    float phase=Rand()*6.28f;
+                    for(int row=0;row<3;row++)
+                    for(int i=0;i<sides;i++)
+                    {
+                        float angle=phase+i*(2*Mathf.PI/sides)+row*.24f;
+                        float r=width*(.69f+.53f*Rand())*(row==0?.28f:row==1?1:.71f);
+                        float y=height*((row==0?-.98f:row==1?-.09f:.57f)+.21f*Rand());
+                        points.Add(center+new Vector3(Mathf.Cos(angle)*r,y,Mathf.Sin(angle)*r));
+                        colors.Add(tint*((.41f+row*.29f)*(.79f+.39f*Rand())));
+                        int a=start+row*sides+i,b=start+row*sides+(i+1)%sides;
+                        faces.Add(a);faces.Add(row==2?start+3*sides:a+sides);faces.Add(b);
+                        if(row!=2){faces.Add(b);faces.Add(a+sides);faces.Add(b+sides);}
+                    }
+                    points.Add(center+Vector3.up*height);
+                    colors.Add(tint*1.13f);
+                }
+                var pixels=banks.GetRawTextureData<byte>();
+                for(int i=0;i<2200;i++)
+                {
+                    float x=(Rand()-.5f)*.106f,z=(Rand()-.5f)*.084f;
+                    float boundary=x*x/.00245f+z*z/.00137f;
+                    float gap=Mathf.PerlinNoise(150*x+13,150*z+9);
+                    if(boundary>.39f+gap*.79f+Rand()*.23f || gap<.21f)continue;
+                    var tree=new Point(origin.X+x,origin.Y-z);
+                    double dx=tree.X-town.X,dy=tree.Y-town.Y;
+                    int col=(int)((dx/span+.5)*banks.width),row=(int)((dy/span+.5)*banks.height);
+                    if(pixels[row*banks.width+col]<76 || dx*dx+dy*dy<.003)continue;
+                    int first=points.Count;
+                    float r=.00078f+.00122f*Rand();
+                    var center=new Vector3(x, .84f*r,z);
+                    Color color=Color.Lerp((Color)palette[rng.Next(palette.Length)],(Color)palette[3],.57f).linear;
+                    Lobe(center,r,.97f*r,color);
+                    for(int j=0;j<3;j++)
+                    {
+                        float a=j*2.094f+Rand();
+                        var offset=new Vector3(Mathf.Cos(a)*.63f,.72f*Rand(),Mathf.Sin(a)*.63f)*r;
+                        Lobe(center+offset,r*(.46f+.32f*Rand()),r*.78f,color*(.81f+.45f*Rand()));
+                    }
+                    trees.Add((tree,first,points.Count));
+                }
+                original=points.ToArray();
+                vertices=new Vector3[original.Length];
+                mesh=new Mesh{name="Manaus crowns",indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+                mesh.MarkDynamic();
+                mesh.SetVertices(points);mesh.SetColors(colors);mesh.SetTriangles(faces,0);
+                mesh.RecalculateNormals();
+                root.GetComponent<MeshFilter>().sharedMesh=mesh;
+                Debug.Log($"Manaus preview {trees.Count} crowns");
+            }
+            public bool Draw(EarthTerrain terrain,double halfX,double halfY)
+            {
+                var camera=terrain.Camera;
+                float k=(float)camera.Scale;
+                bool show=k>3600 && Abs(EarthCamera.Wrap(camera.X-origin.X))<halfX+.06 &&
+                    Abs(camera.South-origin.Y)<halfY+.05 && terrain.material.GetFloat("_Overlay")<.5f;
+                root.SetActive(show);
+                if(!show)return false;
+                bool changed=false;
+                foreach(var (p,start,end) in trees)
+                {
+                    float y=(float)terrain.Height(p.X,p.Y);
+                    if(vertices[start].y==original[start].y+y && vertices[start].x==original[start].x)continue;
+                    changed=true;
+                    for(int i=start;i<end;i++){vertices[i]=original[i];vertices[i].y+=y;}
+                }
+                if(changed){mesh.vertices=vertices;mesh.RecalculateBounds();}
+                root.transform.localPosition=terrain.view.Local(origin.X,origin.Y,0)/EarthView.UnitsPerPixel;
+                root.transform.localScale=Vector3.one*k;
+                leaves.SetFloat("_Visibility",Mathf.SmoothStep(0,1,Mathf.InverseLerp(3600,9000,k)));
+                return true;
+            }
+            public void Dispose(){Release(mesh);Release(leaves);}
+        }
+        readonly double townPopulation;
         public Point Street {get;}
         public bool StreetLoaded => block!=null;
         Point? cursor;
@@ -46,7 +155,7 @@ namespace Ledger.RealEarth
         public readonly EarthGeography Geography;
 
         public EarthTerrain(EarthView view, Camera target, EarthGeography geography, IReadOnlyList<string> nations,
-            string folder,int width,int height,string detailFolder=null,Newtonsoft.Json.Linq.JArray waterOverride=null)
+            string folder,int width,int height,string detailFolder=null,Newtonsoft.Json.Linq.JArray waterOverride=null, EarthActivity activity=null)
         {
             this.view=view;
             Geography=geography;
@@ -55,7 +164,7 @@ namespace Ledger.RealEarth
             hasStreet=indy>=0;
             if(hasStreet)
             {
-                openingPopulation=geography.OpeningPopulation[indy];
+                townPopulation=activity==null ? geography.OpeningPopulation[indy] : activity[indy].PopulationThousands;
                 var town=geography.Centers[indy];
                 Street=new Point(town.X-.01888,town.Y+.02117);
             }
@@ -95,6 +204,21 @@ namespace Ledger.RealEarth
                 bool waterPreview=Environment.GetEnvironmentVariable("LEDGER_WATER_PREVIEW")=="1";
                 material.SetFloat("_WaterPreview",waterPreview?1:0);
                 rivers=new EarthRivers(water,waterPreview);
+                if(Environment.GetEnvironmentVariable("LEDGER_MANAUS")=="1")
+                {
+                    int town=geography.Towns.IndexOf("Manaus");
+                    if(town>=0)
+                    {
+                        var anchor=geography.Centers[town];
+                        const float span=12;
+                        rivers.JoinManaus();
+                        var banks=rivers.BankDistance(anchor,span);
+                        Set("_BankDistance",banks);
+                        grove=new ManausGrove(root.transform,anchor,banks,span);
+                        banks.Apply(false,true);
+                        material.SetVector("_Forest",new Vector4((float)anchor.X,(float)anchor.Y,1/span,1));
+                    }
+                }
                 long shapeMs=clock.ElapsedMilliseconds;
                 relief=heights.GetAwaiter().GetResult();
                 if(relief.Fallback!=null)Debug.LogWarning("Using compact Earth relief. "+relief.Fallback);
@@ -131,7 +255,7 @@ namespace Ledger.RealEarth
                     var prep=System.Diagnostics.Stopwatch.StartNew();
                     try
                     {
-                        block=new Indianapolis(source,root.transform,openingPopulation);
+                        block=new Indianapolis(source,root.transform,townPopulation);
                         block.Hide();
                         Debug.Log($"Real Earth street preparation {prep.ElapsedMilliseconds} ms");
                         material.SetTexture("_Ground",block.Ground);
@@ -188,7 +312,7 @@ namespace Ledger.RealEarth
             Debug.Log($"Real Earth lighting submission {clock.ElapsedMilliseconds} ms");
         }
 
-        public bool StreetVisible=>sun.enabled;
+        public bool StreetVisible=>streetActive;
 
         void Hover(Point? pixel)
         {
@@ -395,7 +519,9 @@ namespace Ledger.RealEarth
             double east=Abs(EarthCamera.Wrap(Street.X-Camera.X)),southDistance=Abs(Street.Y-Camera.South);
             bool near=hasStreet && k>78 && east<halfX+9 && southDistance<halfY+9;
             bool visible=near && k>370 && east<halfX+.56 && southDistance<halfY+.56;
-            sun.enabled=visible && block!=null;
+            streetActive=visible && block!=null;
+            bool groveActive=grove?.Draw(this,halfX,halfY)??false;
+            sun.enabled=streetActive || groveActive;
             material.SetFloat("_Close",near && block!=null ? Mathf.SmoothStep(0,1,Mathf.InverseLerp(6.2f,8.3f,Mathf.Log((float)k,2))):0);
             if(near && block!=null)
             {
@@ -432,6 +558,7 @@ namespace Ledger.RealEarth
             if(view)view.Refresh=null;
             if(view && Camera!=null){Camera.PointerMoved=null;Camera.SurfaceChanged=null;}
             labels?.Dispose();
+            grove?.Dispose();
             block?.Dispose();
             Release(root);
             Release(mesh);

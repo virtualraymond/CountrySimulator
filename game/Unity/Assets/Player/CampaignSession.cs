@@ -98,6 +98,7 @@ namespace Ledger.Player
             return response;
         }
 
+        public JObject ReadEarthActivity() => Send(new { action = "earth-activity" });
         public JObject Inspect(string panel) => Send(new { action = "inspect", day = Clock.Next.DayOfWeek, sizes = Sizes(), panel });
         public void Issue(JObject command)
         {

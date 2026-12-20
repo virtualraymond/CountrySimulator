@@ -262,6 +262,25 @@ function campaignSnap(sim, me) {
   });
 }
 
+// The private Unity map requests only these read-only channels. Keep their
+// numeric precision and ordering identical to the ordinary browser snapshot.
+export function earthActivity(w, heads = people.stateSums(w).heads) {
+  const nS = w.dims.nStates, B = w.buildings;
+  const landscape = new Float32Array(nS * 7);
+  for (let s = 0; s < nS; s++) landscape[s * 7] = heads[s];
+  for (const b of B) {
+    if (b.plot || !(b.built > 0)) continue;
+    const i = b.state * 7;
+    const category = b.type === 'port' ? 2 : /mine$/.test(b.type) ? 3 :
+      /^(farm|stock|cottonp|sugarp|timbercamp|coffee|tea|vineyard)/.test(b.type) ? 1 :
+      /^(construction|government_offices|fishery)/.test(b.type) ? 6 : 4;
+    landscape[i + category] += b.levels ?? 0;
+    if (category === 4) landscape[i + 5] += b.acct.made || 0;
+  }
+  return { landscape, atlasRails: Float64Array.from(w.legs?.railLevels ?? []),
+    atlasPorts: Float64Array.from(w.legs?.portUsed ?? []) };
+}
+
 export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0, compactRoutes = false } = {}) {
   const w = sim.world, t = sim.tables;
   const { nStates: nS, nNations: nN, nGoods: nG } = w.dims;
@@ -316,18 +335,7 @@ export function buildSnapshot(sim, { reasons = [], timing = {}, me = 0, compactR
   };
   // Earth scene quantities per state. Render only completed sites, with smoke from actual output.
   if (t.states.rows[0]?.rings) {
-    const landscape = new Float32Array(nS * 7);
-    for (let s = 0; s < nS; s++) landscape[s * 7] = households.heads[s];
-    for (const b of B) {
-      if (b.plot || !(b.built > 0)) continue;
-      const i = b.state * 7;
-      const category = b.type === 'port' ? 2 : /mine$/.test(b.type) ? 3 :
-        /^(farm|stock|cottonp|sugarp|timbercamp|coffee|tea|vineyard)/.test(b.type) ? 1 :
-        /^(construction|government_offices|fishery)/.test(b.type) ? 6 : 4;
-      landscape[i + category] += b.levels ?? 0;
-      if (category === 4) landscape[i + 5] += b.acct.made || 0;
-    }
-    Object.assign(arrays, { landscape, atlasRails: f(w.legs?.railLevels ?? []), atlasPorts: f(w.legs?.portUsed ?? []) });
+    Object.assign(arrays, earthActivity(w, households.heads));
   }
   if (p10) Object.assign(arrays, { bWage, bEmp, bNeed, bMargin, bReserve });
   {   // construction paid this week per nation, government and private sites (the construction queue's Goods for Construction chart)

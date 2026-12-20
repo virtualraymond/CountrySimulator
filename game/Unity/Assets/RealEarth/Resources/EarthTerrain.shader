@@ -15,6 +15,8 @@ Shader "Ledger/EarthTerrain"
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
             float _ClimateActive, _WaterPreview;
+            float4 _Forest;
+            sampler2D _BankDistance;
             sampler2D _Climate, _Land, _Wash, _Index, _Palette, _Height, _Ground;
             // Height rows 0..127 are full detail, 128..191 are the regional parent.
             Texture2D<float4> _Pages;
@@ -158,6 +160,69 @@ Shader "Ledger/EarthTerrain"
                 return lerp(lerp(parcel(a),parcel(a+int2(1,0)),t.x),
                             lerp(parcel(a+int2(0,1)),parcel(a+int2(1,1)),t.x),t.y);
             }
+            // Overlapping crown hemispheres. Each sample selects the upper
+            // surface of the same jittered cells at every camera position.
+            float3 canopy(float2 q,float roughness,float3 low,float3 high)
+            {
+                int2 cell=(int2)floor(q);
+                float2 f=frac(q);
+                float height=-1;
+                float3 normal=float3(0,0,1);
+                float seed=0;
+                [unroll] for(int y=-1;y<=1;y++)
+                [unroll] for(int x=-1;x<=1;x++)
+                {
+                    int2 tile=cell+int2(x,y);
+                    float a=parcel(tile),b=parcel(tile+int2(513,-37));
+                    float c=parcel(tile+int2(-191,217));
+                    float2 offset=f-float2(x,y)-.5-.87*(float2(a,b)-.5);
+                    offset/=float2(.46+.36*c,.55+.25*a);
+                    float z=1-dot(offset,offset);
+                    float top=z+.41*b;
+                    if(top>height)
+                    {
+                        height=top;
+                        normal=float3(offset,sqrt(saturate(z)));
+                        seed=c;
+                    }
+                }
+                float light=saturate(dot(normal,float3(-.59,-.41,.695))+roughness*.39);
+                float3 leaf=lerp(low,high,seed);
+                float occlusion=smoothstep(-.17,.92,height+roughness*.24);
+                return leaf*(.37+.31*occlusion+.74*light)+float3(.018,.037,.042)*(1-light);
+            }
+
+            float3 rainforest(float2 local,float3 land,float wet)
+            {
+                float2 p=mul(float2x2(.831,.556,-.556,.831),local);
+                float broad=fieldNoise(p*3.3);
+                float patch=fieldNoise(p*17+2.7*broad);
+                float gap=fieldNoise(p*49+patch);
+                float leaf=fieldNoise(p*156);
+                float micro=lerp(.5,fieldNoise(p*515),smoothstep(610,1640,_Scale));
+                float buds=lerp(.5,fieldNoise(p*1630),smoothstep(1900,4950,_Scale));
+                float tips=lerp(.5,fieldNoise(p*4520),smoothstep(5000,15000,_Scale));
+                float fine=smoothstep(480,1550,_Scale);
+                float rough=(gap-.5)*.52+(leaf-.5)+fine*(micro-.5)+.84*(buds-.5)+.7*(tips-.5);
+                float density=.39*broad+.32*patch+.2*gap+.09*leaf;
+                float bank=tex2Dlod(_BankDistance,float4(local*_Forest.z+.5,0,0)).r;
+                float woods=smoothstep(.255,.398,density)*smoothstep(.027,.097+gap*.23,bank+.065*rough);
+                woods*=smoothstep(.018,.049+patch*.035,length(local)+rough*.014);
+                float3 meadow=lerp(land,float3(.43,.52,.27),.51+.19*rough);
+                meadow*=.82+.24*patch+.15*rough;
+                float3 low=lerp(float3(.19,.36,.18),float3(.145,.32,.21),wet);
+                float3 high=lerp(float3(.44,.56,.235),float3(.36,.51,.23),wet);
+                float2 warp=float2(gap,leaf)*.32+float2(micro,buds)*.21;
+                float3 crowns=canopy(p*78+warp,rough,low,high);
+                [branch] if(fine>.001)
+                {
+                    float3 smaller=canopy(p.yx*357+float2(micro,buds)*.36+float2(tips,leaf)*.19,rough,low,high);
+                    crowns=lerp(crowns,smaller*(.68+crowns.g*.8),fine*.83);
+                }
+                float3 forest=crowns*(.8+.30*broad+.16*rough+.16*(patch-.5));
+                forest=lerp(forest,land,.18)*(.93+.22*(tips+buds-1));
+                return lerp(meadow,forest,woods);
+            }
             float2 approachRoad(float2 town)
             {
                 float2 travel=max(abs(town)-float2(100,80),0);
@@ -253,10 +318,12 @@ Shader "Ledger/EarthTerrain"
                 float h=tex2D(_Height,sampleUV+stepUV).r-tex2D(_Height,sampleUV-stepUV).r;
                 float detail=tex2D(_Wash,frac(uv*float2(51,47))).r-.91;
                 float3 physical=tex2D(_Land,uv).rgb;
+                float wet=0;
                 // The map spans 85 N to 85 S. The climate grid includes the poles.
                 [branch] if(_ClimateActive>.5 && _Blend>.01 && _Overlay<.5)
                 {
                     float4 climate=tex2D(_Climate,float2(uv.x,(uv.y*170+5)/180));
+                    wet=saturate((climate.g-climate.r)*5)*climate.a;
                     float3 tint=climate.rgb*clamp(1+1.77*(grain-.91),.58,1.16);
                     physical=lerp(physical,tint,.72*climate.a);
                 }
@@ -285,6 +352,12 @@ Shader "Ledger/EarthTerrain"
                 }
                 physical*=shade;
                 physical=lerp(physical,float3(.85,.84,.79),smoothstep(.68,.92,e)*.46*(1-lit));
+                float2 local=ll-_Forest.xy;
+                [branch] if(_Forest.w>.5 && _Overlay<.5 && id>0 && _Blend>.01 && dot(local,local)<34)
+                {
+                    float fade=(1-smoothstep(3.5,5.8,length(local)))*smoothstep(190,470,_Scale);
+                    physical=lerp(physical,rainforest(local,physical,wet),fade);
+                }
                 float3 normal=normalize(cross(ddy(i.world),ddx(i.world)));
                 if(normal.y<0) normal=-normal;
                 float sun=dot(normal,normalize(float3(-.75,1,.48)));

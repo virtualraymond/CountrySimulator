@@ -19,7 +19,25 @@ Shader "Ledger/EarthBlock"
             float2 uv_MainTex;
             float4 color:COLOR;
             float4 screenPos;
+            float3 worldPos;
         };
+        float leafHash(float3 p)
+        {
+            p=frac(p*float3(.1031,.1030,.0973));
+            p+=dot(p,p.yzx+33.33);
+            return frac((p.x+p.y)*p.z);
+        }
+        float clump(float3 p)
+        {
+            float3 i=floor(p),t=smoothstep(0,1,frac(p));
+            float4 a=float4(leafHash(i),leafHash(i+float3(1,0,0)),
+                leafHash(i+float3(0,1,0)),leafHash(i+float3(1,1,0)));
+            i.z++;
+            float4 b=float4(leafHash(i),leafHash(i+float3(1,0,0)),
+                leafHash(i+float3(0,1,0)),leafHash(i+float3(1,1,0)));
+            float4 h=lerp(a,b,t.z);
+            return lerp(lerp(h.x,h.y,t.x),lerp(h.z,h.w,t.x),t.y);
+        }
         void surf(Input IN, inout SurfaceOutput o)
         {
             if(_Visibility<1)
@@ -33,7 +51,19 @@ Shader "Ledger/EarthBlock"
             tint=LinearToGammaSpace(tint);
             #endif
             float3 base=tex2D(_MainTex,p).rgb*tint;
-            if(_Foliage>.5)
+            if(_Foliage>1.5)
+            {
+                // The private grove uses the same object-space leaf openings
+                // in the light and camera passes, even during camera movement.
+                float3 p=mul(unity_WorldToObject,float4(IN.worldPos,1)).xyz*4600;
+                float branch=clump(p),leaf=clump(p*3.2+branch),fleck=leafHash(floor(p*7));
+                float density=.46*branch+.36*leaf+.18*fleck;
+                clip(density-.384);
+                base=lerp(base,dot(base,float3(.3,.55,.15)).xxx,.17);
+                base*=clamp(.54+1.8*(density-.5)+.39*(leaf-.5)+.48*(fleck-.5),.21,1.35);
+                base+=float3(.014,.017,.021);
+            }
+            else if(_Foliage>.5)
             {
                 // Cut individual leaves from the existing branch cards in the GLB.
                 float2 q=p*2-1;

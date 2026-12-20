@@ -10,6 +10,23 @@ namespace Ledger.Player
     public sealed partial class CampaignScreen
     {
         EarthTerrain terrain;
+        EarthActivity activity;
+        CampaignSession activitySource;
+
+        EarthActivity CurrentActivity()
+        {
+            if (session != activitySource)
+            {
+                activity = new EarthActivity(setup.Tables.Rows("states").Count(), setup.Tables.Rows("legs").Count());
+                activitySource = session;
+            }
+            var frame = session.ReadEarthActivity();
+            if ((int)frame["version"] != EarthActivity.Version)
+                throw new InvalidDataException("Unsupported Earth activity format");
+            activity.Publish((int)frame["week"], frame["landscape"].ToObject<float[]>(),
+                frame["rails"].ToObject<float[]>(), frame["ports"].ToObject<float[]>());
+            return activity;
+        }
         EarthInput earthInput;
         GameObject atlasCamera;
         Camera deskCamera;
@@ -94,7 +111,7 @@ namespace Ledger.Player
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 var earth = atlasCamera.AddComponent<EarthView>();
                 terrain = new EarthTerrain(earth, camera, geography, tables["nations"].Rows.Select(n => (string)n["id"]).ToArray(),
-                    Path.Combine(directory, setup.Map), Screen.width, Screen.height);
+                    Path.Combine(directory, setup.Map), Screen.width, Screen.height, activity: CurrentActivity());
                 lastFrame = default;
                 var ids = tables["states"].Rows.Select(s => (string)s["name"] + " · " + (string)s["id"]).ToList();
                 int start = tables["states"].IndexOf((string)tables["nations"][nation]["capital"] ?? "");
