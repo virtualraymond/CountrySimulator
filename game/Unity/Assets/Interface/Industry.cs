@@ -328,6 +328,8 @@ namespace Ledger.Player
         {
             var panel = Panel();
             var t = setup.Tables;
+            string layoutRoute=Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")?
+                Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE"):null;
             var states = view["states"].Values<string>().ToList();
             string Name(string table,string id) => (string)t.Find(table,id)?["name"] ?? id;
             string State(string id) => Name("states",id);
@@ -508,6 +510,21 @@ namespace Ledger.Player
                 button.style.paddingLeft=button.style.paddingRight=4;
                 button.style.whiteSpace=WhiteSpace.Normal;
                 return button;
+            }
+            VisualElement Fold(VisualElement parent,string title){
+                var contents=new VisualElement();
+                bool expanded=true;
+                Button toggle=null;
+                toggle=Small(parent,"⌄   "+title,()=>{
+                    expanded=!expanded;
+                    contents.style.display=expanded?DisplayStyle.Flex:DisplayStyle.None;
+                    toggle.text=(expanded?"⌄   ":"›   ")+title;
+                });
+                toggle.style.backgroundImage=Binding("row");
+                toggle.style.color=BarGold;
+                toggle.style.fontSize=15;
+                parent.Add(contents);
+                return contents;
             }
             Action<int> chooseTab=null;
             void Tabs(string[] names,int initial,Action<VisualElement,int> show)
@@ -717,11 +734,35 @@ namespace Ledger.Player
                 var state=t["states"][sid];
                 var book=view["books"][sid];
                 var here=sites.Where(x=>(string)x["state"]==sid).ToList();
+                var census=view["census"];
+                void Stat(VisualElement parent,string title,string value,string why=null){
+                    var line=Strip(parent);
+                    Cell(line,title);
+                    if(why==null)Cell(line,value,150,true);
+                    else Small(line,value,()=>Navigate("drawer",why+":"+sid)).style.width=150;
+                }
+                void Census(VisualElement parent,bool full){
+                    foreach(var (key,title,format,why) in new (string,string,string,string)[]{
+                        ("fed","Fed (staple filled)","%","fed"),("jobless","Unemployed","people","jobless"),
+                        ("onPlot","In subsistence farming","people","plots"),("literacy","Literacy","%","literacy"),
+                        ("disease","Cholera (weeks left)","week","disease"),("births","Births last month","people",null),
+                        ("deaths","Deaths last month","people","deaths"),("migIn","Moved in last month","people","migration"),
+                        ("migOut","Moved out last month","people","migration"),("cityShare","Living in towns","%",null),
+                        ("rent","Rent (lodging price)","£","rent"),("housing","Housing places","people",null),
+                        ("hhCash","Pops’ cash","£",null)
+                    }){
+                        if(!full && key!="hhCash"&&key!="onPlot"&&key!="fed"&&key!="jobless"&&key!="literacy")continue;
+                        if((double?)census[key] is double value)
+                            Stat(parent,title,format switch{"%"=>value.ToString("P1"),"people"=>Qty(value*1000),"week"=>Qty(value)+" wk",_=>"£"+Qty(value)},why);
+                    }
+                }
                 var repeated=states.GroupBy(State).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
                 Plate(sid==cap?"ui-ic-crown":"ui-nav-state","State in "+country,
                     states.Select(s=>State(s)+(repeated.Contains(State(s))?" · "+s:"")).ToList(),index,
                     i=>Navigate("state",states[i]),()=>Pin("state",sid,State(sid)));
-                Tabs(new[]{"Overview","Buildings","Population","Local Prices","Information"},(int?)view["initialTab"]??0,(body,tab)=>{
+                Tabs(new[]{"Overview","Buildings","Population","Local Prices","Information"},layoutRoute switch {
+                    "state-buildings"=>1,"state-population"=>2,"state-local"=>3,"state-information"=>4,
+                    _=>(int?)view["initialTab"]??0},(body,tab)=>{
                     if(tab==0)
                     {
                         body.style.paddingTop=4;
@@ -737,7 +778,7 @@ namespace Ledger.Player
                         Metric(b,"ui-ic-coin","Taxes /wk",book["taxes"]==null?"—":"£"+Qty((double)book["taxes"]));
                         Text(body,"GDP per week",14,true);
                         Trend(body,book["history"]);
-                        var peopleRows=book["professions"].OrderByDescending(x=>(double)x["heads"]).ToList();
+                        var peopleRows=book["professions"].Where(x=>(double)x["heads"]>0).OrderByDescending(x=>(double)x["heads"]).ToList();
                         double total=(double)book["heads"];
                         if(total>0 && peopleRows.Count>0) {
                             var section=new VisualElement();
@@ -782,6 +823,38 @@ namespace Ledger.Player
                                 entry.style.paddingTop=entry.style.paddingBottom=0;
                             }
                         }
+                        var staple=goods.FirstOrDefault(x=>Id(x)==(string)view["staple"]);
+                        if(staple!=null){
+                            var food=Fold(body,"Food and land");
+                            var line=Strip(food);
+                            Art(line,"g-"+Id(staple),25,25);
+                            Small(line,Good(staple),()=>Navigate("good",Id(staple)+"|"+sid));
+                            var local=staple["local"][sid];
+                            Small(line,$"£{(double)local["price"]:N2} {Vs(local):+0%;-0%;0%}",()=>Navigate("drawer","price:"+sid+":"+Id(staple)));
+                            double fed=(double)book["fed"];
+                            Cell(line,fed>=.95?"No hunger":(1-fed).ToString("P0")+" hungry");
+                            if(total>0&&(double?)census["onPlot"] is double onPlot)
+                                Text(food,Math.Min(1,onPlot/total).ToString("P0")+" eat from plots",13);
+                        }
+                        var glance=Fold(body,"At a glance");
+                        Census(glance,false);
+                        Stat(glance,"Standard of living",((double?)book["living"])?.ToString("N2")??"—","needs");
+                        Stat(glance,"Buildings",view["buildingCount"].ToString());
+                        Stat(glance,"Building sites",view["land"]["projects"].Count().ToString());
+                        if(!view["short"].HasValues)Stat(glance,"Short here","None");
+                        else foreach(string id in view["short"].Values<string>())Small(glance,"Short here  ·  "+Name("goods",id),()=>Navigate("good",id+"|"+sid));
+                        var largest=Fold(body,"Largest markets here");
+                        if(!view["top"].HasValues)Text(largest,"No trade here yet.",13);
+                        foreach(string id in view["top"].Values<string>()){
+                            var x=goods.FirstOrDefault(item=>Id(item)==id)?["local"]?[sid];
+                            if(x==null)continue;
+                            var line=Strip(largest);
+                            Art(line,"g-"+id,22,22);
+                            Small(line,Name("goods",id),()=>Navigate("good",id+"|"+sid)).style.flexGrow=1;
+                            double price=(double)x["price"],last=(double?)x["last"]??0;
+                            Small(line,$"£{price:N2} "+(last>0?(price/last-1).ToString("+0.#%;-0.#%;0%"):""),()=>Navigate("drawer","price:"+sid+":"+id));
+                            Cell(line,Qty((double)x["supply"])+" / "+Qty((double)x["demand"]),104).tooltip="Offered / wanted";
+                        }
                         if(foreign)
                         {
                             Small(body,country+" · Diplomacy",()=>Open("diplomacy"));
@@ -792,33 +865,126 @@ namespace Ledger.Player
                     }
                     else if(tab==1)
                     {
-                        Banner(body,"bn-factory");
-                        if(!foreign)
-                        {
+                        LessonEvent("open",new {screen="state",tab="buildings"});
+                        var projects=view["land"]["projects"].Concat(view["land"]["waiting"]).Where(x=>(int?)x["retool"]!=1).ToList();
+                        if(!foreign){
                             var actions=Strip(body);
                             Small(actions,"Build",()=>Plan(null,sid));
                             Small(actions,"Building Registry",()=>Navigate("registry"));
                             Small(actions,"Local buildings",()=>Open("buildings",sid));
                         }
-                        if(here.Count==0) Text(body,"No sites in this state.");
-                        foreach(var site in here.OrderByDescending(x=>(double?)x["levels"]??0))
-                        {
-                            string type=(string)site["type"];
-                            var line=Strip(body);
-                            Art(line,BuildingPaintingKey(type),38,38);
-                            VisualElement siteName=foreign?(VisualElement)Cell(line,Name("buildings",type)):
-                                Small(line,Name("buildings",type),()=>Navigate("site",(string)site["id"]));
-                            siteName.style.flexGrow=1;
-                            siteName.style.flexBasis=0;
-                            siteName.style.height=40;
-                            Cell(line,$"Lv {site["levels"]}",54,true);
-                            Cell(line,(bool)site["closed"]?"Closed":(bool)site["short"]?"Short of inputs":$"Staff {(double?)site["staffFill"]:P0}",95);
-                            if(!foreign)BuildSeal(line,type,sid,"Build in "+State(sid),26);
+                        var tools=Strip(body);
+                        var sorter=new DropdownField(new List<string>{"Sector order","Name","Levels","Profit","£ / worker","Staff"},0);
+                        sorter.style.flexGrow=1;
+                        tools.Add(sorter);
+                        bool reverse=false;
+                        var deck=new VisualElement();
+                        void RenderCards(){
+                            deck.Clear();
+                            if(here.Count==0)Text(deck,"No sites in this state.");
+                            void Grid(VisualElement parent,List<JObject> entries){
+                                VisualElement band=null;
+                                int count=0;
+                                foreach(var site in entries){
+                                    if(count++%3==0){
+                                        band=Strip(parent);
+                                        band.style.backgroundColor=Color.clear;
+                                        band.style.alignItems=Align.FlexStart;
+                                    }
+                                    string type=(string)site["type"],siteId=(string)site["id"];
+                                    var tile=new VisualElement();
+                                    tile.style.width=Length.Percent(32.6f);
+                                    tile.style.marginRight=2;
+                                    tile.style.backgroundColor=(Color)new Color32(35,34,30,250);
+                                    Edge(tile,Brass,1,3);
+                                    band.Add(tile);
+                                    var title=Small(tile,Name("buildings",type),()=>Navigate("site",siteId));
+                                    title.style.fontSize=12;
+                                    title.style.height=36;
+                                    title.SetEnabled(!foreign);
+                                    var plate=new VisualElement();
+                                    plate.style.height=103;
+                                    plate.style.backgroundImage=Painting(BuildingPaintingKey(type),true);
+                                    plate.style.justifyContent=Justify.SpaceBetween;
+                                    tile.Add(plate);
+                                    if(!foreign)plate.RegisterCallback<ClickEvent>(_=>Navigate("site",siteId));
+                                    var top=Strip(plate);
+                                    double queued=projects.Where(p=>(string)p["type"]==type).Sum(p=>(double?)p["size"]??0);
+                                    Cell(top,site["levels"]+(queued>0?"/"+Qty(queued):""),0,true).tooltip="Levels / being built";
+                                    Cell(top,(double?)site["perWorker"] is double per?$"£{per:N2}":"—",65,true).tooltip="Profit per worker";
+                                    var methods=Strip(plate);
+                                    methods.style.flexWrap=Wrap.Wrap;
+                                    foreach(var method in ((string)site["method"]??"").Split('+')){
+                                        if(string.IsNullOrEmpty(method))continue;
+                                        string key="pm-"+method;
+                                        var icon=Art(methods,paintings?[key]!=null?key:"ui-ic-grid",20,20);
+                                        icon.tooltip=Name("methods",method);
+                                    }
+                                    var accounts=Strip(tile);
+                                    var ledger=Cell(accounts,$"£ +{Qty((double?)site["revenue"]??0)}\n£ −{Qty((double?)site["costs"]??0)}");
+                                    ledger.style.fontSize=12;
+                                    ledger.tooltip=$"Weekly revenue and expenses · Profit £{(double?)site["profit"]:N2}";
+                                    if(!foreign)BuildSeal(accounts,type,sid,"Build in "+State(sid),24);
+                                    double? staff=(double?)site["staff"],need=(double?)site["need"];
+                                    var staffing=new VisualElement();
+                                    staffing.style.height=24;
+                                    staffing.style.backgroundColor=(Color)new Color32(15,29,37,255);
+                                    tile.Add(staffing);
+                                    var fill=new VisualElement();
+                                    fill.style.height=24;
+                                    fill.style.width=Length.Percent(100*Mathf.Clamp01((float)(need>0?(staff??0)/need.Value:(double?)site["run"]??0)));
+                                    fill.style.backgroundColor=(Color)new Color32(43,105,121,255);
+                                    staffing.Add(fill);
+                                    string caption=staff.HasValue?Qty(staff.Value*1000)+(need>0&&staff<need*.995?" / "+Qty(need.Value*1000):""):"—";
+                                    var figures=Text(staffing,caption,12);
+                                    figures.style.position=Position.Absolute;
+                                    figures.style.left=figures.style.right=0;
+                                    figures.style.top=0;
+                                    figures.style.marginTop=3;
+                                    figures.style.unityTextAlign=TextAnchor.MiddleCenter;
+                                    staffing.tooltip="Employed / needed";
+                                    string status=(bool)site["closed"]?"Closed":(bool?)site["idle"]==true?"Mothballed":(bool?)site["strike"]==true?"On strike":(bool)site["short"]?"Short of inputs":null;
+                                    if(status!=null)Text(tile,status,12).style.color=BarRed;
+                                }
+                            }
+                            if(sorter.index==0){
+                                foreach(var title in new[]{"Urban Buildings","Resource","Agriculture","Development"}){
+                                    var entries=here.Where(x=>(string)x["category"]==title).OrderByDescending(x=>(bool?)x["town"]).ThenByDescending(x=>(double?)x["levels"]).ToList();
+                                    if(entries.Count==0)continue;
+                                    var section=Fold(deck,title+"   "+entries.Count);
+                                    if(title=="Agriculture"&&(double?)view["land"]["farmed"] is double farmed&&(double?)state["slots"]?["arable"] is double arable)
+                                        Small(section,"Undeveloped arable land  "+Qty(Math.Max(0,arable-farmed)),()=>Navigate("drawer","plots:"+sid));
+                                    Grid(section,entries);
+                                }
+                            }else{
+                                string field=new[]{"","","levels","profit","perWorker","staff"}[sorter.index];
+                                var ranked=sorter.index==1?here.OrderBy(x=>Name("buildings",(string)x["type"])):
+                                    here.OrderByDescending(x=>(double?)x[field]);
+                                Grid(deck,(reverse?ranked.Reverse():ranked).OrderBy(x=>sorter.index!=1&&(double?)x[field]==null).ToList());
+                            }
+                            foreach(var project in projects.Where(p=>!here.Any(x=>(string)x["type"]==(string)p["type"]))){
+                                string type=(string)project["type"];
+                                var link=Small(deck,Name("buildings",type)+" × "+project["size"]+" · In construction",()=>OpenBuildingProject(type,sid));
+                                link.SetEnabled(!foreign);
+                            }
+                            if(!foreign)Small(deck,"+   Build in "+State(sid),()=>Plan(null,sid));
                         }
+                        var direction=Small(tools,"Reverse",()=>{reverse=!reverse;RenderCards();});
+                        direction.SetEnabled(false);
+                        sorter.RegisterValueChangedCallback(_=>{direction.SetEnabled(sorter.index!=0);reverse=false;RenderCards();});
+                        body.Add(deck);
+                        RenderCards();
                     }
                     else if(tab==2)
                     {
                         Banner(body,"bn-workers");
+                        Census(body,true);
+                        if(!foreign){
+                            var classes=Strip(body);
+                            Small(classes,"Schools",()=>Open("laws","institutions"));
+                            Small(classes,"University",()=>Plan("university",sid));
+                            Small(classes,"Laws",()=>Open("laws"));
+                        }
                         var row=Strip(body);
                         Metric(row,"ui-population","Population",Qty((double)view["population"][index]*1000));
                         Metric(row,"ui-nav-workforce","Unemployed",Qty((double)book["jobless"]*1000),"jobless:"+sid);
@@ -849,6 +1015,10 @@ namespace Ledger.Player
                             Cell(detail,"Jobless "+Qty((double)job["jobless"]*1000));
                             if((double?)job["plots"] is double plots) Cell(detail,"Plots "+Qty(plots*1000));
                             if((double?)job["literacy"] is double lit) Cell(detail,$"Literacy {lit:P0}");
+                            var wages=Strip(card);
+                            if((double?)job["vacant"] is double open)Cell(wages,"Open jobs "+Qty(open*1000));
+                            if((double?)job["wage"] is double wage)Cell(wages,$"Wage £{wage:N2}");
+                            if((double?)job["real"] is double real)Cell(wages,$"Real £{real:N2}");
                         }
                         if(!foreign)Small(body,"Workforce",()=>Open("workforce"));
                     }
@@ -985,6 +1155,7 @@ namespace Ledger.Player
                             var row=Strip(body);
                             Art(row,BuildingPaintingKey(type),28,28);
                             Cell(row,$"{Name("buildings",type)} × {project["size"]}");
+                            if(project["weeks"]?.Type==JTokenType.Integer)Cell(row,project["weeks"]+" wk",58);
                             Cell(row,project["place"]!=null?$"Queue #{project["place"]}":(double?)project["stall"]>0?"Stalled":$"{(double)project["frac"]:P0} done",116,true);
                         }
                         if(!land["projects"].HasValues&&!land["waiting"].HasValues)Text(body,"Nothing being built here.",13);
@@ -996,7 +1167,7 @@ namespace Ledger.Player
             }
             var parts=(selection??"").Split('|');
             var good=goods.FirstOrDefault(g=>Id(g)==parts[0])??goods[0];
-            string localState=parts.Length>1&&states.Contains(parts[1])?parts[1]:null;
+            string localState=layoutRoute=="good-context"?cap:parts.Length>1&&states.Contains(parts[1])?parts[1]:null;
             var products=good["uses"].Where(u=>(string)u["side"]=="outputs").ToList();
             var primary=products.FirstOrDefault();
             if(primary!=null)panel.RegisterCallback<PointerDownEvent>(evt=>{
@@ -1008,7 +1179,8 @@ namespace Ledger.Player
             });
             Plate("g-"+Id(good),"in the "+country+" Market",goods.Select(Good).ToList(),goods.IndexOf(good),
                 i=>Navigate("good",Id(goods[i])),()=>Pin("good",Id(good),Good(good)));
-            Tabs(new[]{"World Market","Market","Local Prices","Applications"},1,(body,tab)=>{
+            Tabs(new[]{"World Market","Market","Local Prices","Applications"},layoutRoute switch {
+                "good-world"=>0,"good-local"=>2,"good-applications"=>3,_=>1},(body,tab)=>{
                 var world=good["world"];
                 double made=(double)world["made"], total=(double)world["total"];
                 if(tab==2){
@@ -1117,16 +1289,17 @@ namespace Ledger.Player
                 Metric(info,"ui-nav-building","Sell orders",Qty(supply),tab==1?"marketorders:sell:"+Id(good):null);
                 Metric(info,"ui-nav-market","Buy orders",Qty(demand),tab==1?"marketorders:buy:"+Id(good):null);
                 Metric(info,"ui-nav-trade","Balance",Qty(supply-demand));
-                void ShowPrices(string key,string title,bool compare)
+                void ShowPrices(string key,string title,bool compare,VisualElement root=null)
                 {
                     var values=world[key].OfType<JObject>().ToList();
                     if(values.Count==0)return;
-                    Text(body,title,15,true);
+                    root??=body;
+                    Text(root,title,15,true);
                     foreach(var entry in values)
                     {
                         string stateId=(string)entry["state"];
                         double price=(double)entry["price"];
-                        var line=Strip(body);
+                        var line=Strip(root);
                         var button=Small(line,State(stateId),()=>Navigate("state",stateId,3));
                         button.style.flexGrow=1;
                         button.style.flexBasis=0;
@@ -1143,7 +1316,15 @@ namespace Ledger.Player
                     ShowPrices("dear","Most expensive states",false);
                     ShowPrices("cheap","Cheapest states",false);
                     Small(body,"Trade partners",()=>Open("trade"));
-                    Small(body,"Overseas markets",()=>Navigate("overseas"));
+                    var overseas=Fold(body,"Overseas");
+                    foreach(var quoteRow in good["overseas"]){
+                        double value=(double)quoteRow["price"],reference=(double)quoteRow["ref"];
+                        var line=Strip(overseas);
+                        Cell(line,quoteRow["name"]+" "+quoteRow["side"]);
+                        Cell(line,$"£{value:N2}",68,true);
+                        Cell(line,reference>0?(value/reference-1).ToString("+0%;-0%;0%"):"—",64).tooltip="Against normal";
+                    }
+                    Small(overseas,"Overseas markets",()=>Navigate("overseas"));
                     return;
                 }
                 var charges=Strip(body);
@@ -1185,10 +1366,10 @@ namespace Ledger.Player
                 Small(actions,"Guarantee supply",()=>Submit("override",new {kind="guarantee",state=cap,good=Id(good),weeks=26},Good(good)+" · 26 week guarantee in "+State(cap))).SetEnabled(!session.Ended);
                 if((string)good["maker"] is string maker && states.Any(s=>(bool?)good["local"][s]["host"]==true))
                     Small(body,"Build "+Name("buildings",maker),()=>DirectBuild(maker)).SetEnabled(!session.Ended);
-                Text(body,"Best partners for this good",16,true);
-                ShowPrices("sell","Sell to",true);
-                ShowPrices("buy","Buy from",true);
-                if(!world["buy"].HasValues && !world["sell"].HasValues)Text(body,"No partner pays more or sells for less than your market right now.",13);
+                var partners=Fold(body,"Best partners for this good");
+                ShowPrices("sell","Sell to",true,partners);
+                ShowPrices("buy","Buy from",true,partners);
+                if(!world["buy"].HasValues && !world["sell"].HasValues)Text(partners,"No partner pays more or sells for less than your market right now.",13);
                 var books=Strip(body);
                 books.style.alignItems=Align.FlexStart;
                 void Orders(bool sold)
