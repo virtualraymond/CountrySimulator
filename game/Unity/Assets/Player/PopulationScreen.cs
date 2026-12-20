@@ -458,12 +458,13 @@ namespace Ledger.Player
             }
             void Charts()
             {
-                if(Fold(body,"Births and deaths","ui-population","per 1,000 a year"))
+                var nat=report["nat"] as JObject;
+                bool empty=nat==null||((double?)nat["births"]==0&&(double?)nat["deaths"]==0);
+                string period=nat==null?"Unavailable":empty?"Monthly report":"per 1,000 a year";
+                if(Fold(body,"Births and deaths","ui-population",period))
                 {
-                    var nat=report["nat"] as JObject;
-                    bool empty=nat==null||((double?)nat["births"]==0&&(double?)nat["deaths"]==0);
                     var metrics=ReportLine(body);metrics.style.flexWrap=Wrap.Wrap;
-                    string hint=empty?"Fills after the first week.":$"Births {N(nat["births"])}‰, deaths {N(nat["deaths"])}‰, net movement {N(nat["net"],"+0.0;-0.0;0.0")}‰ per 1,000 people a year. Movement includes other states and overseas.";
+                    string hint=nat==null?"No population report is available.":empty?"Births, deaths and migration are reported at the end of each month.":$"Births {N(nat["births"])}‰, deaths {N(nat["deaths"])}‰, net movement {N(nat["net"],"+0.0;-0.0;0.0")}‰ per 1,000 people a year. Movement includes other states and overseas.";
                     if(nat?["ages"] is JArray ages&&ages.Count==3)
                         hint+=$"\nAges   {ReportRate(ages[0])} children, {ReportRate(ages[1])} working, {ReportRate(ages[2])} old.";
                     if((double?)nat?["slum"] is double slum)hint+=$"\nIn slums   {ReportRate(slum)} of city people.";

@@ -351,7 +351,17 @@ namespace Ledger.Player
                 current="market-to-trade";
                 await Activate(Named("Trade"));
                 await Destination("trade");
-                foreach(var tab in new[]{"Charts","Routes","Orders","Railways","Trade desk","Tariffs"})await Tab(tab);
+                await Tab("Charts");
+                current="trade-chart-pairs";
+                var charts=Body().Query<VisualElement>().ToList().Where(x=>x.name?.StartsWith("trade-chart-")==true).ToList();
+                Require(charts.Count==6,"Expected three pairs of trade charts");
+                for(int i=0;i<charts.Count;i+=2){
+                    var left=charts[i].worldBound;
+                    var right=charts[i+1].worldBound;
+                    Require(left.width>0&&left.xMax<=right.xMin&&Mathf.Abs(left.yMin-right.yMin)<1,"Trade charts overlap or stack");
+                }
+                await Pass(current);
+                foreach(var tab in new[]{"Routes","Orders","Railways","Trade desk","Tariffs"})await Tab(tab);
             });
             await Sequence("population",async ()=>{
                 await Switch("Population","population");
@@ -406,6 +416,12 @@ namespace Ledger.Player
                     await Activate(Named("All laws"));
                 }
                 foreach(var tab in new[]{"Institutions","Interest Groups","Movements","Overview"})await Tab(tab);
+                if(Body().Q<Button>("overview-law-franchise") is Button franchise){
+                    current="politics-overview-law";
+                    await Activate(franchise);
+                    Require(Named("All laws")!=null&&Copy().Contains("Laws and alternatives"),"Missing franchise alternatives");
+                    await Pass(current);
+                }
             });
             await Sequence("technology",async ()=>{
                 await Switch("Technology","research");
@@ -444,6 +460,16 @@ namespace Ledger.Player
                 Require(inspector.resolvedStyle.display==DisplayStyle.Flex&&Copy().Contains("Research Queue"),"Queue missing");
                 await Activate(toggle);
                 Require(inspector.resolvedStyle.display==DisplayStyle.None,"Graph did not expand");
+                await Pass(current);
+                current="technology-density";
+                var density=Body().Q<Button>("technology-density");
+                var originalHeight=Body().Q("technology-canvas").layout.height;
+                await Activate(density);
+                var small=Body().Q("technology-canvas");
+                Require(small.layout.height<originalHeight*.55f,"Compact tree did not fit more eras");
+                Require(small.Query<Button>().ToList().All(b=>b.layout.height>=40),"Technology target too small");
+                await Activate(density);
+                Require(Mathf.Abs(Body().Q("technology-canvas").layout.height-originalHeight)<1,"Tree did not restore");
                 await Pass(current);
                 current="technology-search";
                 var search=Body().Q<TextField>("technology-search");

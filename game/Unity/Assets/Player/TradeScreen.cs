@@ -552,13 +552,13 @@ namespace Ledger.Player
                         var stopped=Column(row,g["blocked"].ToString(),44);
                         if((int)g["blocked"]>0)stopped.style.color=Deficit;
                         var rates=Row(list);
-                        var policy=Column(rates,embargoes.Contains(keys[i])?"Embargo":$"Import {(int)g["import"]["level"]:+0;-0;0}    Export {(int)g["export"]["level"]:+0;-0;0}",140,true);
+                        var policy=Column(rates,embargoes.Contains(keys[i])?"Embargo":$"Tariffs   Import {(int)g["import"]["level"]:+0;-0;0}   Export {(int)g["export"]["level"]:+0;-0;0}",178,true);
                         CampaignScreen.ContextLink(policy,"good",keys[i],explain:"tariff:"+nation+":"+keys[i]);
                         foreach(string direction in new[]{"exports","imports"})
                         {
                             var top=g["partners"].FirstOrDefault(p=>(double)p[direction]>.0005);
                             if(top==null)continue;
-                            var partner=Column(rates,(direction=="exports"?"To ":"From ")+top["name"],132,true);
+                            var partner=Column(rates,(direction=="exports"?"To ":"From ")+top["name"],116,true);
                             partner.tooltip=(direction=="exports"?"Biggest buyer   ":"Biggest seller   ")+top["name"];
                             if((string)top["panel"]=="diplomacy")CampaignScreen.ContextLink(partner,"diplomacy",(string)top["id"]);
                             partner.RegisterCallback<ClickEvent>(_=>Partner(top));
@@ -1111,8 +1111,14 @@ namespace Ledger.Player
                     var rows = source.Where(item=>sign*(double)item[field]>0)
                         .OrderByDescending(item=>sign*(double)item[field]).ToList();
                     double sum=rows.Sum(item=>sign*(double)item[field]);
-                    var card=new VisualElement();
-                    card.style.width=208;card.style.height=137;card.style.marginRight=3;
+                    // Two fixed widths plus their margins used every unit of
+                    // the desk and wrapped the second card on pixel rounding.
+                    parent.style.flexWrap=Wrap.NoWrap;
+                    parent.style.alignItems=Align.Stretch;
+                    var card=new VisualElement{name="trade-chart-"+field+(sign<0?"-negative":"")};
+                    card.style.flexBasis=0;card.style.flexGrow=1;card.style.minWidth=0;
+                    if(parent.childCount==0)card.style.marginRight=4;
+                    card.style.paddingBottom=4;
                     card.style.paddingLeft=card.style.paddingRight=3;
                     card.style.backgroundColor=(Color)new Color32(23,28,30,190);
                     CampaignScreen.Edge(card,Rim,1,3);
@@ -1121,18 +1127,26 @@ namespace Ledger.Player
                     head.style.justifyContent=Justify.SpaceBetween;
                     Text(head,title,12,true);
                     Text(head,Money(sum),12);
-                    if(rows.Count==0){Text(card,"None this week",12);return;}
+                    if(rows.Count==0){
+                        var none=Text(card,"None this week",12);
+                        none.style.unityTextAlign=TextAnchor.MiddleCenter;
+                        none.style.marginTop=none.style.marginBottom=10;
+                        return;
+                    }
                     var chart=Row(card);
+                    chart.style.flexWrap=Wrap.NoWrap;
+                    const float side=78;
                     var area=new VisualElement();
-                    area.style.width=area.style.height=84;
+                    area.style.width=area.style.height=side;
+                    area.style.flexShrink=0;
                     chart.Add(area);
                     var legend=new VisualElement();
                     chart.Add(legend);
-                    float x=0,y=0,w=84,h=84;
+                    float x=0,y=0,w=side,h=side;
                     double left=sum;
                     for(int i=0;i<Math.Min(5,rows.Count);i++)
                     {
-                        bool rest=i==4;
+                        bool rest=i==4&&rows.Count>5;
                         var item=rows[i];
                         string id=(string)item["good"];
                         double amount=rest?left:sign*(double)item[field];

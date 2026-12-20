@@ -167,7 +167,7 @@ namespace Ledger.Player
                     label.style.unityTextAlign=TextAnchor.MiddleRight;
                     ReportCopy(plaque,value,14,true).style.unityTextAlign=TextAnchor.MiddleRight;
                 }
-                Fact(role,(string)country["name"]);
+                Fact("Office",role+(model["ruler"]?["serial"] is JValue serial?" #"+serial:""));
                 Fact("Interest Group",(string)head?["name"]??"—");
                 Fact("Ideology",System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(((string)model["ruler"]?["ideology"]??"—").Replace('_',' ')));
                 var note=ReportCopy(government,"Legitimacy measures how well your government represents political power. Only governing groups vote on laws.",13);
@@ -203,9 +203,42 @@ namespace Ledger.Player
                 };
                 foreach(var group in allegiance["groups"].Where(g=>(double)g["people"]>0).OrderByDescending(g=>(double)g["people"]))Membership(people,group,false);
                 Link(people,"Inspect changes",()=>Navigate("radicals"));
-                var moves=Box(line,"Political Movements");
+                var centre=new VisualElement();line.Add(centre);
+                centre.style.flexGrow=1;centre.style.flexBasis=0;centre.style.minWidth=0;
+                var moves=Box(centre,"Political Movements");moves.style.flexBasis=StyleKeyword.Auto;
+                moves.style.flexGrow=0;
                 Movements(moves,true);
                 Link(moves,"All movements",()=>Draw("movements"));
+                // In a quiet opening, show what governs political participation.
+                // Active movements take precedence when they begin to organise.
+                if(model["movements"]?["movements"]?.HasValues!=true&&
+                    model["columns"]?.FirstOrDefault(c=>(string)c["id"]=="state") is JToken structure)
+                {
+                    var laws=Box(centre,(string)structure["name"],"bn-parliament");
+                    laws.style.flexBasis=StyleKeyword.Auto;
+                    foreach(string id in structure["groups"].Values<string>())
+                    {
+                        var group=model["groups"].FirstOrDefault(g=>(string)g["id"]==id);
+                        var law=group?["steps"]?.FirstOrDefault(s=>(bool)s["active"]);
+                        if(law==null)continue;
+                        var entry=Link(laws,"",()=>Draw("laws",id));
+                        entry.name="overview-law-"+id;
+                        entry.tooltip="Review "+group["name"]+" and alternatives";
+                        entry.style.height=55;
+                        entry.style.flexDirection=FlexDirection.Row;
+                        entry.style.alignItems=Align.Center;
+                        var seal=Art(entry,LawIcon(law),42,42);
+                        seal.style.marginLeft=seal.style.marginRight=7;
+                        seal.pickingMode=PickingMode.Ignore;
+                        var caption=new VisualElement{pickingMode=PickingMode.Ignore};
+                        entry.Add(caption);caption.style.flexGrow=1;caption.style.minWidth=0;
+                        var category=ReportCopy(caption,(string)group["name"],12);
+                        category.style.color=BarGold;
+                        category.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        ReportCopy(caption,(string)law["name"],14,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+                        ReportCopy(entry,"›",18,true).style.marginRight=8;
+                    }
+                }
                 var right=new VisualElement();line.Add(right);right.style.flexGrow=1;right.style.flexBasis=0;
                 var leaders=Box(right,"Interest Group Leaders");leaders.style.flexBasis=StyleKeyword.Auto;
                 foreach(var g in groups.Where(g=>(string)g["role"]!="Marginal"))Membership(leaders,g,true);

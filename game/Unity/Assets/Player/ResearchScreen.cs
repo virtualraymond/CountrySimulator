@@ -236,6 +236,12 @@ namespace Ledger.Player
             // Give the graph the full report until a technology or queue needs
             // the inspector. Hover never moves a card under the pointer.
             bool wide=queue.Count==0;
+            bool compact=false;
+            const float overviewPitch=.80f, detailPitch=1.78f;
+            var density=ButtonFor(filters,"",null);
+            density.name="technology-density";
+            density.style.width=120;
+            density.style.marginLeft=8;
             var toggle=ButtonFor(filters,"",null);
             toggle.name="technology-inspector-toggle";
             toggle.style.width=174;
@@ -244,8 +250,7 @@ namespace Ledger.Player
             body.style.alignItems = Align.FlexStart;
             // Preserve the source graph and its clear routing channels. Spread node
             // centres apart independently of the artwork and font sizes.
-            const float pitchY=1.78f, cardWidth=182, cardHeight=74;
-            float Top(float y)=>32+(y-38)*pitchY;
+
             var list = new ScrollView(ScrollViewMode.VerticalAndHorizontal){name="technology-tree"};
             body.style.flexWrap=Wrap.NoWrap;
             float graphWidth=trees.Children<JProperty>().Max(x=>(int)x.Value["width"]);
@@ -480,7 +485,7 @@ namespace Ledger.Player
                 if (treasury < price) Text(detail, "Insufficient treasury for a lump sum.", 14);
             }
 
-            void Refresh()
+            void Refresh(float scrollScale=1)
             {
                 current.Clear();
                 automation.Clear();
@@ -567,6 +572,12 @@ namespace Ledger.Player
                         tab.Item1=="T"?new Color32(186,146,218,255):new Color32(118,197,230,255);
                     track.style.backgroundColor=branchTint;
                 }
+                density.text=compact?"Large cards":"Compact tree";
+                density.tooltip=compact?"Show costs, unlocks and research progress":"Show more eras at once. Select a technology for details.";
+                float pitchY=compact?overviewPitch:detailPitch;
+                float cardWidth=compact?150:182,cardHeight=compact?42:74;
+                float channelTurn=compact?30:76;
+                float Top(float y)=>32+(y-38)*pitchY;
                 float pitchX=wide?1.55f:1.22f;
                 list.style.width=wide?Length.Percent(100):new Length(Mathf.Ceil(graphWidth*pitchX)+21);
                 list.style.maxWidth=Length.Percent(wide?100:79);
@@ -574,6 +585,7 @@ namespace Ledger.Player
                 toggle.text=wide?$"Research queue   {queue.Count}/{limit}":"Expand tree";
                 toggle.tooltip=wide?"Show research details, queue and automation":"Use the full width for the technology tree";
                 var offset=list.scrollOffset;
+                offset.y*=scrollScale;
                 list.Clear();
                 var tree=trees[lane];
                 var canvas=new VisualElement{name="technology-canvas"};
@@ -669,9 +681,9 @@ namespace Ledger.Player
                             var bend=Vector2.up*((end.y-start.y)*.6f);
                             pen.BezierCurveTo(start+bend,end-bend,end);
                         }else{
-                            var a=new Vector2(path.laneX,start.y+76);
-                            var b=new Vector2(path.laneX,end.y-76);
-                            var bend=Vector2.up*44;
+                            var a=new Vector2(path.laneX,start.y+channelTurn);
+                            var b=new Vector2(path.laneX,end.y-channelTurn);
+                            var bend=Vector2.up*(compact?17:44);
                             pen.BezierCurveTo(start+bend,a-bend,a);
                             pen.LineTo(b);
                             pen.BezierCurveTo(b+bend,end-bend,end);
@@ -709,60 +721,63 @@ namespace Ledger.Player
                     CampaignScreen.Edge(card,lit?Cream:queued?Jade:known||open?Border:Ink,lit?2:1,4);
                     s.borderTopLeftRadius=s.borderBottomLeftRadius=25;
                     s.overflow=Overflow.Visible;
-                    Medal(card,tables,id,lane,46);
+                    Medal(card,tables,id,lane,compact?32:46);
                     var words=new VisualElement{pickingMode=PickingMode.Ignore};
                     words.style.flexBasis=0;words.style.flexGrow=1;card.Add(words);
-                    var title=Type(words,Name(id),Name(id).Length>24?11:12,Cream,true);
+                    var title=Type(words,Name(id),compact||Name(id).Length>24?11:12,Cream,true);
                     title.style.unityTextAlign=TextAnchor.MiddleLeft;
                     title.style.marginBottom=1;
                     string state=State(id)+(queued?$" · Queue #{queue.IndexOf(id)+1}":"");
                     if(id==studying)Track(words,(double)tech["progress"]/Math.Max(1,(double)tech["cost"]),Jade);
                     int unlocks=info["grants"]?.Count()??0;
-                    string countText=unlocks==0?"Prerequisite":unlocks==1?"1 unlock":unlocks+" unlocks";
-                    double rp=(double)tech["base"];
-                    string price=rp>=1000?(rp/1000).ToString("0.#")+"k":rp.ToString("0");
-                    var modifiers=info["modifiers"] is JArray mods?string.Join(" ",mods.Values<string>()):"";
-                    var numbers=Type(words,$"{info["tier"]} {modifiers} {price}  ·  {countText}",10,Gold);
-                    numbers.pickingMode=PickingMode.Position;
-                    numbers.tooltip=readOnly?$"Era {info["tier"]} · {rp:N0} base Innovation":$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it. Click for your cost.";
-                    if(!readOnly&&navigate!=null)numbers.RegisterCallback<PointerDownEvent>(evt=>evt.StopPropagation());
-                    if(!readOnly&&navigate!=null)numbers.RegisterCallback<ClickEvent>(evt=>{
-                        evt.StopPropagation();
-                        navigate("drawer",$"techcost:{nation}:{id}");
-                    },TrickleDown.TrickleDown);
-                    numbers.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    var awards=Box(words,true);
-                    awards.style.height=15;
-                    var foreign=tech["needs"].Values<string>().Where(k=>techs.ContainsKey(k))
-                        .Select(k=>(string)Info(k)["branch"]).Where(k=>k!=lane).Distinct();
-                    foreach(var other in foreign)CampaignScreen.Art(awards,Crest(other),14,14);
-                    if(info["grants"] is JArray grantList){
-                        foreach(var grant in grantList.Take(3)){
-                            var code=(string)grant["id"];
-                            var icon=(string)grant["kind"] switch{
-                                "building"=>"bi-"+code,"method"=>"pm-"+code,"law"=>"law-"+code.Replace('.','-'),
-                                "project"=>"ui-ic-crane","budget"=>"ui-ic-coin","movement"=>"ui-ic-people",_=>"ui-ic-book"
-                            };
-                            var image=CampaignScreen.Art(awards,icon,14,14);
-                            if(image.image==null){
-                                image.RemoveFromHierarchy();
-                                string bi=(string)grant["building"];
-                                CampaignScreen.Art(awards,bi==null?"ui-ic-book":"bi-"+bi,14,14);
+                    if(!compact)
+                    {
+                        string countText=unlocks==0?"Prerequisite":unlocks==1?"1 unlock":unlocks+" unlocks";
+                        double rp=(double)tech["base"];
+                        string price=rp>=1000?(rp/1000).ToString("0.#")+"k":rp.ToString("0");
+                        var modifiers=info["modifiers"] is JArray mods?string.Join(" ",mods.Values<string>()):"";
+                        var numbers=Type(words,$"{info["tier"]} {modifiers} {price}  ·  {countText}",10,Gold);
+                        numbers.pickingMode=PickingMode.Position;
+                        numbers.tooltip=readOnly?$"Era {info["tier"]} · {rp:N0} base Innovation":$"Era {info["tier"]} · {rp:N0} base Innovation. Missing earlier technologies raise the cost by 25% per era apart. Experience, spread and licences reduce it. Click for your cost.";
+                        if(!readOnly&&navigate!=null)numbers.RegisterCallback<PointerDownEvent>(evt=>evt.StopPropagation());
+                        if(!readOnly&&navigate!=null)numbers.RegisterCallback<ClickEvent>(evt=>{
+                            evt.StopPropagation();
+                            navigate("drawer",$"techcost:{nation}:{id}");
+                        },TrickleDown.TrickleDown);
+                        numbers.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        var awards=Box(words,true);
+                        awards.style.height=15;
+                        var foreign=tech["needs"].Values<string>().Where(k=>techs.ContainsKey(k))
+                            .Select(k=>(string)Info(k)["branch"]).Where(k=>k!=lane).Distinct();
+                        foreach(var other in foreign)CampaignScreen.Art(awards,Crest(other),14,14);
+                        if(info["grants"] is JArray grantList){
+                            foreach(var grant in grantList.Take(3)){
+                                var code=(string)grant["id"];
+                                var icon=(string)grant["kind"] switch{
+                                    "building"=>"bi-"+code,"method"=>"pm-"+code,"law"=>"law-"+code.Replace('.','-'),
+                                    "project"=>"ui-ic-crane","budget"=>"ui-ic-coin","movement"=>"ui-ic-people",_=>"ui-ic-book"
+                                };
+                                var image=CampaignScreen.Art(awards,icon,14,14);
+                                if(image.image==null){
+                                    image.RemoveFromHierarchy();
+                                    string bi=(string)grant["building"];
+                                    CampaignScreen.Art(awards,bi==null?"ui-ic-book":"bi-"+bi,14,14);
+                                }
                             }
                         }
-                    }
-                    if((bool?)tech["ahead"]==true)CampaignScreen.Art(awards,"ui-ic-timer",13,13);
-                    if(tech["rivals"] is JArray rivals&&rivals.Count>0){
-                        CampaignScreen.Art(awards,"ui-ic-flag",12,12).style.marginLeft=2;
-                        foreach(string rival in rivals.Take(3).Values<string>()){
-                            int i=tables["nations"].IndexOf(rival);
-                            var dot=Box(awards);
-                            dot.style.width=dot.style.height=6;
-                            dot.style.marginLeft=2;
-                            dot.style.backgroundColor=i>=0&&ColorUtility.TryParseHtmlString((string)r["colours"]?[i],out var ink)?ink:Dim;
-                            CampaignScreen.Edge(dot,Color.clear,0,3);
+                        if((bool?)tech["ahead"]==true)CampaignScreen.Art(awards,"ui-ic-timer",13,13);
+                        if(tech["rivals"] is JArray rivals&&rivals.Count>0){
+                            CampaignScreen.Art(awards,"ui-ic-flag",12,12).style.marginLeft=2;
+                            foreach(string rival in rivals.Take(3).Values<string>()){
+                                int i=tables["nations"].IndexOf(rival);
+                                var dot=Box(awards);
+                                dot.style.width=dot.style.height=6;
+                                dot.style.marginLeft=2;
+                                dot.style.backgroundColor=i>=0&&ColorUtility.TryParseHtmlString((string)r["colours"]?[i],out var ink)?ink:Dim;
+                                CampaignScreen.Edge(dot,Color.clear,0,3);
+                            }
+                            if(rivals.Count>3)Type(awards,"+"+(rivals.Count-3),10,Dim);
                         }
-                        if(rivals.Count>3)Type(awards,"+"+(rivals.Count-3),10,Dim);
                     }
                     if(known||!open||queued){
                         var badge=Box(card,true);
@@ -837,7 +852,7 @@ namespace Ledger.Player
                     Highlight(null);
                     var wanted=float.IsFinite(top)?new Vector2(0,Math.Max(0,top-90)):initial?offset:Vector2.zero;
                     list.scrollOffset=wanted;
-                    if(initial&&float.IsFinite(top)){
+                    if(initial&&(float.IsFinite(top)||scrollScale!=1)){
                         void Reveal(GeometryChangedEvent evt){
                             canvas.UnregisterCallback<GeometryChangedEvent>(Reveal);
                             canvas.schedule.Execute(()=>list.scrollOffset=wanted);
@@ -857,6 +872,10 @@ namespace Ledger.Player
                 list.scrollOffset = Vector2.zero;
                 Refresh();
             }
+            density.clicked+=()=>{
+                compact=!compact;
+                Refresh(compact?overviewPitch/detailPitch:detailPitch/overviewPitch);
+            };
             toggle.clicked+=()=>{
                 wide=!wide;
                 Refresh();
@@ -876,6 +895,7 @@ namespace Ledger.Player
                     ev.target=button;
                     button.SendEvent(ev);
                 }
+                if(route=="research-compact"){Submit(density);return;}
                 if(route=="research-empty"){search.value="No matches";return;}
                 if(route=="research-queue"){if(wide)Submit(toggle);return;}
                 if(route=="research-transport"||route=="research-society"){
