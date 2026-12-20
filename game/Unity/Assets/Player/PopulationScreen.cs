@@ -334,7 +334,14 @@ namespace Ledger.Player
                     living.tooltip="Standard of living, 0 to 99, weighted by people. Food needs met "+ReportRate(group["fed"]);
                     Art(living,"ui-ic-level",15,15);
                     string caption=group["standard"]+" ("+N(group["living"])+")";
-                    var standard=ReportCopy(living," "+caption,caption.Length>=18?11:12);
+                    bool stacked=caption.Length>=18;
+                    if(stacked)
+                    {
+                        living.style.height=42;
+                        living.style.paddingBottom=3;
+                        caption=group["standard"]+"\n("+N(group["living"])+")";
+                    }
+                    var standard=ReportCopy(living,stacked?caption:" "+caption,12);
                     standard.style.flexShrink=1;
                     living.style.paddingLeft=living.style.paddingRight=5;
                     MountPortrait(portrait);
