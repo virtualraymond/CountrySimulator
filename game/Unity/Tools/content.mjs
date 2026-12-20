@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DIFFS } from '../../ui/screens/setup.js';
 import { FORK_NAMES, START } from '../../ui/screens/paths.js';
+import { writeNativeData } from './native-data.mjs';
 import { MAPS } from '../../ui/session.js';
 import { loadSource, loadTables } from '../../data/load.js';
 import { canonicalJson, hashText } from '../../core/hash.js';
@@ -31,6 +32,7 @@ for (const {id, name, tables, map} of MAPS) {
   if(campaignPreview&&!['aurelith','test5','mid12'].includes(id))continue;
   const sources = [tables, map].map(path => new URL('../../' + path, import.meta.url));
   const loaded = await loadTables(sources);
+  await writeNativeData(target, id, loaded);
   if (!process.argv.includes('--simulation-only') || process.argv.includes('--interface-check')) {
     const techs=(loaded.tables.techs?.rows ?? []).filter(t=>t.tier!=='retired');
     const trees={};
