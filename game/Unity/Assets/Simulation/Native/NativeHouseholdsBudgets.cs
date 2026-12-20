@@ -152,7 +152,10 @@ namespace Ledger.Simulation
             }
             var dv = (state["warm"] as JObject)?["dissave"];
             var lab = scratch["lab"] as JObject;
+            var buffers=w.BudgetBuffers??new HouseholdBudget.Workspace();
+            if(w.LiveAccounts)w.BudgetBuffers=buffers;
             var inputs=new HouseholdBudget.Inputs {
+                Buffers=buffers,
                 Tech=Tech(w), Types=ActiveTypes(w), Pins=pins, Principles=Principles(w),
                 Package=PackageValues.Value, Rate=dv?.Type==JTokenType.Boolean && !Scalar.Flag(dv) ? 0 : Scalar.OptionalReal((dv as JObject)?["rate"])??.05,
                 Weeks=Scalar.OptionalReal((dv as JObject)?["weeks"])??8,
@@ -192,7 +195,7 @@ namespace Ledger.Simulation
             var hh = new JObject {
                 ["can"]=w.AddColumn(can),
                 ["owners"]=w.AddColumn(groups.Owner.Select(x => (byte)(x ? 1 : 0)).ToArray()),
-                ["spent"]=w.AddColumn(new double[count]), ["got"]=w.AddColumn(new double[count*ng]),
+                ["spent"]=w.AddColumn(new double[count]), ["got"]=w.AddColumn(HouseholdBudget.Workspace.Reset(ref buffers.Filled,count*ng)),
                 ["stapleGot"]=w.AddColumn(new double[count]), ["services"]=false
             };
             scratch["hh"] = hh;

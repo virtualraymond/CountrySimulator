@@ -76,9 +76,23 @@ namespace Ledger.Simulation
             return Convert.ToBase64String(bytes);
         }
 
+        // Six dense temporary grids dominate the budget pass. A workspace
+        // belongs to a single retired week, never the current publication.
+        internal sealed class Workspace
+        {
+            internal double[] Pay,Curves,Slots,Goods,Services,Filled;
+            internal static double[] Reset(ref double[] array,int size)
+            {
+                if(array==null || array.Length!=size)array=new double[size];
+                else Array.Clear(array,0,size);
+                return array;
+            }
+        }
+
         internal sealed class Inputs
         {
             internal readonly Dictionary<string,double[]> Columns=new Dictionary<string,double[]>(36);
+            internal Workspace Buffers;
             internal byte[] Tech;
             internal IEnumerable<JObject> Types;
             internal JArray Principles;
@@ -117,10 +131,13 @@ namespace Ledger.Simulation
             var budget=new double[count]; var spend=new double[count]; var basic=new double[ns];
             var cpi=new double[ns]; var plotPrice=new double[ns]; var plotWage=new double[ns];
             var payC=new double[count*4]; var payS=new double[count]; var payB=new double[count];
-            var payPackages=needs.Packages==null?null:new double[count*100];
-            var curves=needs.Packages==null?null:new double[count*100];
+            var work=data.Buffers??new Workspace();
+            var payPackages=needs.Packages==null?null:Workspace.Reset(ref work.Pay,count*100);
+            var curves=needs.Packages==null?null:Workspace.Reset(ref work.Curves,count*100);
             var rho=new double[count]; var wlE=new double[count]; var costs=new double[count*4];
-            var slots=new double[count*needs.NSlots]; var qG=new double[count*goods]; var qK=new double[count*nk];
+            var slots=Workspace.Reset(ref work.Slots,count*needs.NSlots);
+            var qG=Workspace.Reset(ref work.Goods,count*goods);
+            var qK=Workspace.Reset(ref work.Services,count*nk);
             var staple=new double[count]; var home=new double[count]; var eat=new double[count];
             var stapleNeed=new double[count]; var ds=new double[count];
             double Workers(int i) => groups.Workers(i%np,h[i],adults?[i],startAdult?[i]??0,startTotal?[i]??0);

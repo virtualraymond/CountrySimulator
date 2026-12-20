@@ -163,6 +163,7 @@ namespace Ledger.Simulation
         internal TradeColumn SparseTrade(JToken marker) =>
             tradeColumns.TryGetValue((long)marker[Key],out var column) && column.Sparse ? column : null;
 
+        internal HouseholdBudget.Workspace BudgetBuffers;
         internal NativeMigration.OriginBook Origins;
         internal bool LiveAccounts {get;private set;}
         public void EnableAccountRows()=>LiveAccounts=true;

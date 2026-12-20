@@ -17,6 +17,7 @@ namespace Ledger.Simulation
         NativeWorld working;
         readonly bool reuseColumns;
         Dictionary<long,Array> spareColumns;
+        HouseholdBudget.Workspace spareBudget;
         CheckpointWorker checkpoints;
 
         // One request per day, joined before publication. Only this worker reads
@@ -100,6 +101,8 @@ namespace Ledger.Simulation
         void Begin()
         {
             working = Published.Fork(spareColumns);
+            working.BudgetBuffers=spareBudget;
+            spareBudget=null;
             spareColumns=null;
             count = working.OpeningCount ?? working.Inbox.Count;
             working.OpeningCount = null;
@@ -171,7 +174,11 @@ namespace Ledger.Simulation
                     working.Inbox.Add(Published.Inbox[i].DeepClone());
                 var closed = working;
                 Discard();
-                if(reuseColumns)spareColumns=Published.RetireFor(closed);
+                if(reuseColumns)
+                {
+                    spareColumns=Published.RetireFor(closed);
+                    spareBudget=Published.BudgetBuffers;
+                }
                 Published = closed;
                 Next = next;
                 return null;
@@ -198,6 +205,7 @@ namespace Ledger.Simulation
             CheckIdle();
             disposed = true;
             spareColumns=null;
+            spareBudget=null;
             checkpoints?.Dispose();
             Discard();
         }
