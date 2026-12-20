@@ -447,7 +447,7 @@ namespace Ledger.Player
                 Plate(sid==cap?"ui-ic-crown":"ui-nav-state","State in "+country,
                     states.Select(s=>State(s)+(repeated.Contains(State(s))?" · "+s:"")).ToList(),index,
                     i=>Navigate("state",states[i]),()=>Pin("state",sid,State(sid)));
-                Tabs(new[]{"Overview","Buildings","Population","Local Prices","Information"},0,(body,tab)=>{
+                Tabs(new[]{"Overview","Buildings","Population","Local Prices","Information"},(int?)view["initialTab"]??0,(body,tab)=>{
                     if(tab==0)
                     {
                         body.style.paddingTop=10;

@@ -4,6 +4,7 @@ import {resolve} from 'node:path';
 const root=process.argv[2]?pathToFileURL(resolve(process.argv[2])+'/'):new URL('../Assets/StreamingAssets/Ledger/',import.meta.url);
 const runtime=file=>import(new URL('Runtime/'+file,root));
 const {populationReport}=await runtime('views/population.mjs');
+import {foodSecModel} from '../../ui/screens/foodsec.js';
 import {populationModel} from '../../ui/screens/population.js';
 const {staticOf,buildSnapshot}=await runtime('worker/snapshot.js');
 import assert from 'node:assert/strict';
@@ -27,6 +28,16 @@ for (const {id,hash} of JSON.parse(read('catalog.json'))) {
   const expected=populationModel(tables,buildSnapshot(sim,{me:n,compactRoutes:true}),staticOf(sim),n);
   assert.deepEqual(report.rows,expected.rows);
   assert.deepEqual(report.nat,expected.nat);
+  const {strata}=expected;
+  assert.deepEqual(report.strata?.map(({standard,...row})=>row),strata??undefined);
+  const food=foodSecModel({tables,snap:buildSnapshot(sim,{me:n,compactRoutes:true}),statik:staticOf(sim),me:n});
+  assert.deepEqual(report.food.rows,food.rows);
+  assert.deepEqual(report.food.donut,food.donut);
+  for(const chart of [report.byProfession,report.byState]) {
+    if(!chart.length)continue;
+    assert.ok(Math.abs(chart.reduce((s,r)=>s+r.w*r.h,0)-400*170)<.001);
+    assert.ok(chart.length<=6);
+  }
   assert.equal(report.food.pool.length,report.rows.filter(s=>s.people>0).length);
   const tree=JSON.parse(read(id+'.trees.json'));
   const cards=Object.values(tree).flatMap(b=>b.nodes.map(node=>node.id));

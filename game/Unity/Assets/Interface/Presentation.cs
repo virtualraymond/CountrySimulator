@@ -53,6 +53,39 @@ namespace Ledger.Player
             img.style.width=width;
             img.style.height=height;
             img.style.flexShrink=0;
+            // Native versions of the browser's two food-panel vector icons.
+            if(img.image==null && (key=="g-fruit"||key=="g-consumer_services"))
+            {
+                img.generateVisualContent+=ctx=>{
+                    var pen=ctx.painter2D;
+                    float unit=Mathf.Min(img.contentRect.width,img.contentRect.height)/24;
+                    Vector2 At(float x,float y)=>new Vector2(x*unit,y*unit);
+                    void Segment(float a,float b,float c,float d,Color tint)
+                    {
+                        pen.strokeColor=tint;pen.lineWidth=2*unit;
+                        pen.BeginPath();pen.MoveTo(At(a,b));pen.LineTo(At(c,d));pen.Stroke();
+                    }
+                    if(key=="g-fruit")
+                    {
+                        pen.fillColor=new Color32(222,78,68,255);
+                        foreach(int x in new[]{8,15})
+                        {
+                            pen.BeginPath();pen.Arc(At(x,14),7*unit,Angle.Degrees(0),Angle.Degrees(360));pen.Fill();
+                        }
+                        pen.fillColor=new Color32(119,180,104,255);
+                        pen.BeginPath();pen.MoveTo(At(12,9));pen.QuadraticCurveTo(At(12,2),At(20,3));pen.QuadraticCurveTo(At(18,7),At(12,7));pen.Fill();
+                        Segment(5,14,7,11,Paper);
+                    }
+                    else
+                    {
+                        pen.fillColor=new Color32(168,91,55,255);
+                        pen.BeginPath();pen.MoveTo(At(4,10));pen.LineTo(At(20,10));pen.LineTo(At(20,21));pen.LineTo(At(4,21));pen.ClosePath();pen.Fill();
+                        pen.fillColor=new Color32(232,171,81,255);
+                        pen.BeginPath();pen.MoveTo(At(4,3));pen.LineTo(At(20,3));pen.LineTo(At(23,11));pen.LineTo(At(1,11));pen.ClosePath();pen.Fill();
+                        Segment(7,5,6,10,Paper);Segment(12,5,12,10,Paper);Segment(17,5,18,10,Paper);Segment(6,15,18,15,Paper);
+                    }
+                };
+            }
             parent.Add(img);
             return img;
         }

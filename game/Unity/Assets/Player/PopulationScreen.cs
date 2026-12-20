@@ -33,64 +33,99 @@ namespace Ledger.Player
             var ids=view["states"].Values<string>().ToArray();
             string expanded=(string)view["selectedState"];
             if(expanded!=null)tab=2;
-            string sort="people",stratum=null;
-            bool desc=true;
+            string sort=null;
+            bool desc=false;
+            var opened=new System.Collections.Generic.HashSet<string>();
+            var folded=new System.Collections.Generic.HashSet<string>();
+            if(expanded!=null)opened.Add(expanded);
             string N(JToken x,string format="N1",double scale=1) => (double?)x is double d ? (d*scale).ToString(format) : "—";
-            string Heads(JToken x)=>N(x,"N0",1000);
-            string Rate(JToken x)=>N(x,"P1");
+            string Heads(JToken x)
+            {
+                if(!((double?)x is double d))return "—";
+                double a=Math.Abs(d);
+                if(a>=1000)return (d/1000).ToString(a>=10000?"0.0":"0.00")+"M";
+                return a>=1?d.ToString(a<10?"0.0":"0")+"k":(d*1000).ToString("0");
+            }
+            string Money(JToken x)
+            {
+                if(!((double?)x is double d))return "—";
+                double a=Math.Abs(d);
+                if(a>=1000)return "£"+(d/(a>=1e6?1e6:1000)).ToString(a>=1e6?a<1e7?"0.0":"0":a<1e4?"0.0":"0")+(a>=1e6?"M":"k");
+                return "£"+d.ToString(a<10?"0.00":"0");
+            }
+            string Rate(JToken x)=> (double?)x is double d ? d==0?"0%":(d*100).ToString(Math.Abs(d)<.1?"0.0":"0")+"%":"—";
+            string Share(double d)=>double.IsNaN(d)?"—":(d<0?"−":"")+(Math.Abs(d)>0&&Math.Abs(d)<.0005?"<0.1":(Math.Abs(d)*100).ToString("0.0"))+"%";
+            Label Copy(VisualElement parent,string value,int size=13,bool bold=false)
+            {
+                var label=Inscription(parent,value,size,bold);
+                label.style.marginLeft=label.style.marginRight=label.style.marginTop=label.style.marginBottom=0;
+                label.style.whiteSpace=WhiteSpace.Normal;
+                label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                label.pickingMode=PickingMode.Ignore;
+                return label;
+            }
             Button Link(VisualElement parent,string label,Action click)
             {
-                var b=Control(parent,label,click);
-                Enamel(b);
-                b.style.height=27;b.style.fontSize=14;
-                b.style.paddingLeft=b.style.paddingRight=9;
+                var b=new Button(click){text=label};
+                parent.Add(b);Enamel(b);
+                b.style.minHeight=26;b.style.fontSize=13;
+                b.style.whiteSpace=WhiteSpace.Normal;
+                b.style.paddingLeft=b.style.paddingRight=3;
+                b.style.marginLeft=b.style.marginRight=1;
                 return b;
+            }
+            VisualElement Line(VisualElement parent,int height=0)
+            {
+                var row=WelcomeLine(parent,null);
+                if(height>0)row.style.height=height;
+                row.style.alignItems=Align.Center;
+                return row;
             }
             VisualElement Strip(VisualElement parent,string heading,string icon)
             {
-                var line=WelcomeLine(parent,icon,21);
-                line.style.marginTop=7;
-                line.style.paddingLeft=6;
-                line.style.height=32;
+                var line=Line(parent,29);
+                line.style.marginTop=6;line.style.paddingLeft=6;
                 line.style.backgroundImage=Lacquer();
-                Edge(line,Brass);
-                BarText(line,heading,16,Paper).style.flexGrow=1;
+                Art(line,icon,17,17).style.marginRight=6;
+                Copy(line,heading,14,true);
                 return line;
             }
-            void Measure(VisualElement parent,string name,string amount,double value,Color colour)
+            bool Fold(VisualElement parent,string heading,string icon,string sub="")
             {
-                var row=WelcomeLine(parent,null);
-                row.style.height=26;
-                BarText(row,name,13,Paper).style.width=163;
-                var rail=new VisualElement();
-                rail.style.flexGrow=1;rail.style.height=9;
-                rail.style.backgroundColor=Slate;
-                row.Add(rail);
-                var fill=new VisualElement();
-                fill.style.width=Length.Percent(Mathf.Clamp01((float)value)*100);
-                fill.style.height=9;fill.style.backgroundColor=colour;rail.Add(fill);
-                BarText(row,"   "+amount,14,Paper).style.width=118;
+                var row=Strip(parent,(folded.Contains(heading)?"›  ":"⌄  ")+heading,icon);
+                var note=Copy(row,sub,11);
+                note.style.flexGrow=1;note.style.unityTextAlign=TextAnchor.MiddleRight;
+                note.style.marginRight=6;
+                row.RegisterCallback<ClickEvent>(_=>{if(!folded.Add(heading))folded.Remove(heading);Draw();});
+                return !folded.Contains(heading);
             }
-            var banner=WelcomeLine(panel,null);
-            void Metric(string icon,string title,string value)
+            var banner=Line(panel);
+            banner.style.flexWrap=Wrap.Wrap;
+            void Metric(string icon,string title,string value,string tip)
             {
-                var cell=WelcomeLine(banner,icon,32);
-                cell.style.flexGrow=1;cell.style.paddingLeft=10;
-                cell.style.backgroundImage=Lacquer(true);
-                Edge(cell,Brass);
-                var words=new VisualElement();cell.Add(words);
-                BarText(words,title,13,Paper);
-                BarText(words,value,20,BarGold);
+                var cell=Line(banner,40);
+                cell.style.width=Length.Percent(49);
+                cell.style.marginRight=Length.Percent(1);
+                cell.style.marginBottom=6;
+                cell.style.justifyContent=Justify.Center;
+                cell.style.backgroundImage=Lacquer();
+                Edge(cell,Slate,2);
+                cell.tooltip=tip;
+                Art(cell,icon,22,22).style.marginRight=5;
+                Copy(cell,title,15).style.marginRight=5;
+                Copy(cell,value,16,true);
             }
-            Metric("ui-population","Population",Heads(totals["people"]));
-            Metric("ui-ic-coin","Standard of living",N(report["living"]));
-            Metric("ui-literacy","Literacy",Rate(totals["lit"]));
-            Metric("g-"+report["staple"],"Food needs met",Rate(totals["fed"]));
-            Metric("ui-ic-worker","Unemployment",Rate(view["unemployment"]));
-            var tabs=Row(panel);
+            int famines=(int)food["ownFamine"];
+            Metric("ui-ic-people","Population",Heads(totals["people"]),"Everyone living in your states");
+            Metric("ui-ic-level",(string)report["standard"],"("+N(report["living"])+")","Standard of living, weighted by population");
+            Metric("ui-ic-worker","Jobless",Heads(totals["jobless"]),"People without work. People working family plots count as working.");
+            Metric("g-"+report["staple"],famines==0?"Fed":"Fed, "+famines+" in famine",Rate(totals["fed"]),"Share of food needs met");
+            Metric("ui-ic-book","Literacy",Rate(totals["lit"]),"Share of people who can read");
+            Metric("ui-rail-building","In cities",Rate(totals["city"]),"Share of people living in cities");
+            var tabs=Line(panel,32);
             var response=Text(panel,"",14,true);
             response.style.display=DisplayStyle.None;
-            var body=new VisualElement();panel.Add(body);
+            var body=new VisualElement();panel.Add(body);body.style.marginTop=7;
             void Order(string kind,JObject args,string notice)
             {
                 response.style.display=DisplayStyle.Flex;
@@ -113,118 +148,232 @@ namespace Ledger.Player
             void Overview()
             {
                 var strata=report["strata"] as JArray;
-                if(strata==null){Text(body,"No household records yet.");return;}
-                var title=Strip(body,"Standard of living by stratum","ui-ic-coin");
-                Link(title,"Workforce",()=>Open("workforce"));
-                var cards=WelcomeLine(body,null);
+                if(strata==null){Text(body,"People by profession: not yet");return;}
+                var cards=Line(body);
                 cards.style.alignItems=Align.Stretch;
                 foreach(var group in strata)
                 {
                     string id=(string)group["id"];
                     var card=new VisualElement();
                     cards.Add(card);
-                    card.style.flexGrow=1;card.style.flexBasis=0;
-                    card.style.paddingLeft=card.style.paddingRight=10;
-                    card.style.paddingBottom=10;
-                    card.style.backgroundImage=Lacquer(true);
-                    Edge(card,stratum==id?BarGold:Brass);
-                    var line=WelcomeLine(card,id=="lower"?"pt-grange":id=="middle"?"pt-reform_clubs":"pt-squires",72);
-                    var words=new VisualElement();line.Add(words);
-                    BarText(words,group["name"]+" strata",18,BarGold);
-                    BarText(words,Heads(group["people"])+" people",14,Paper);
-                    BarText(words,N(group["living"])+"   "+group["standard"],15,Paper);
-                    Measure(card,"Food needs met",Rate(group["fed"]),(double?)group["fed"]??0,BarGreen);
-                    foreach(var profession in group["profs"])
+                    card.style.flexGrow=1;card.style.flexBasis=0;card.style.minWidth=0;
+                    card.style.paddingLeft=card.style.paddingRight=4;
+                    card.style.paddingBottom=7;
+                    card.style.marginRight=3;
+                    card.style.backgroundImage=Lacquer();
+                    Edge(card,opened.Contains(id)?BarGold:Brass,1.5f);
+                    card.focusable=true;
+                    card.tooltip=group["name"]+" strata · click to show or hide professions";
+                    void Toggle(){if(!opened.Add(id))opened.Remove(id);Draw();}
+                    card.RegisterCallback<ClickEvent>(e=>{
+                        for(var target=e.target as VisualElement;target!=null&&target!=card;target=target.parent)
+                            if(target is Button||target.ClassListContains("tax-link"))return;
+                        Toggle();
+                    });
+                    card.RegisterCallback<NavigationSubmitEvent>(e=>{if(e.target==card)Toggle();});
+                    var line=Line(card,35);line.style.justifyContent=Justify.Center;
+                    Art(line,id=="middle"?"ui-ic-book":"ui-ic-"+group["icon"],19,19);
+                    Copy(line," "+group["name"]+" Strata",13).style.color=BarGold;
+                    Copy(card,Heads(group["people"]),21,true).style.height=29;
+                    var portrait=new VisualElement();
+                    card.Add(portrait);portrait.style.height=152;portrait.style.overflow=Overflow.Hidden;
+                    var face=Art(portrait,id=="lower"?"pt-grange":id=="middle"?"pt-reform_clubs":"pt-squires",125,152);
+                    face.style.width=Length.Percent(100);
+                    face.scaleMode=ScaleMode.ScaleAndCrop;
+                    var living=Line(portrait,25);living.style.position=Position.Absolute;
+                    living.style.bottom=living.style.left=living.style.right=0;
+                    living.style.backgroundColor=new Color(0,0,0,.72f);
+                    living.style.justifyContent=Justify.Center;
+                    living.tooltip="Food needs met "+Rate(group["fed"]);
+                    Art(living,"ui-ic-level",15,15);
+                    Copy(living," "+group["standard"]+" ("+N(group["living"])+")",12);
+                    if(!(group["books"] is JObject books)){Copy(card,"Income and spending: after the first week");continue;}
+                    var income=Line(card,39);income.style.justifyContent=Justify.Center;
+                    Art(income,"ui-ic-coin",23,23);
+                    Copy(income,Money(books["income"]),15,true);
+                    Copy(income," Income",13);
+                    double amount=(double)books["income"],tax=0;
+                    income.tooltip="Weekly income · "+Money(amount*52/Math.Max(.001,(double)group["people"]*1000))+" per person a year";
+                    var taxes=new VisualElement();card.Add(taxes);taxes.AddToClassList("tax-link");
+                    taxes.RegisterCallback<ClickEvent>(e=>{e.StopPropagation();Open("budget");});
+                    taxes.tooltip="Open the budget to change taxes";
+                    foreach(var (key,name) in new[]{("income","Income Taxes"),("head","Poll Taxes"),("land","Land Taxes"),("duty","Consumption Taxes")})
                     {
-                        var row=WelcomeLine(card,"pf-"+profession["id"],17);
-                        BarText(row,(string)profession["name"],13,Paper).style.flexGrow=1;
-                        BarText(row,Heads(profession["heads"]),13,BarGold);
+                        double paid=(double?)books["tax"][key]??0;
+                        if(paid<=0)continue;
+                        tax+=paid;
+                        var row=Line(taxes);
+                        var t=Copy(row,name,12);t.style.color=BarRed;t.style.flexGrow=1;t.style.flexShrink=1;t.style.unityTextAlign=TextAnchor.MiddleLeft;
+                        Copy(row,Share(paid/Math.Max(1e-9,amount)),12,true);
                     }
-                    Link(card,stratum==id?"Close accounts":"Household accounts",()=>{stratum=stratum==id?null:id;Draw();});
+                    if(tax==0)Copy(taxes,"No Taxes",13).style.color=BarRed;
+                    double spend=(double)books["spend"];
+                    double excess=amount>0?(amount-spend-tax)/amount:double.NaN;
+                    Copy(card,Share(amount>0?spend/amount:double.NaN)+" Needs",13).style.marginTop=8;
+                    var extra=Copy(card,(excess>=0?"+":"")+Share(excess)+" Excess",13);
+                    extra.style.color=excess<0?BarRed:BarGreen;
+                    extra.style.marginBottom=8;
+                    if(!books["goods"].Any())Copy(card,"Bought nothing this week");
+                    foreach(var item in books["goods"])
+                    {
+                        string key=(string)item["id"];
+                        bool good=(string)item["kind"]=="good";
+                        var purchase=good?(VisualElement)Link(card,"",()=>Navigate("good",key)):Line(card);
+                        purchase.style.flexDirection=FlexDirection.Row;
+                        purchase.style.alignItems=Align.Center;purchase.style.height=31;
+                        purchase.style.marginBottom=3;
+                        purchase.style.paddingLeft=purchase.style.paddingRight=2;
+                        Art(purchase,good?"g-"+key:"ui-ic-wagon",24,24);
+                        double? price=(double?)item["px"];
+                        double diff=Math.Floor(((price??1)-1)*100+.5);
+                        var change=Copy(purchase,!price.HasValue?"—":diff==0?"-0%":diff.ToString("+0;-0")+"%",12,true);
+                        change.style.color=diff>0?BarRed:diff<0?BarBlue:Paper;
+                        change.style.flexGrow=1;
+                        var share=Share(amount>0?(double)item["cost"]/amount:double.NaN);
+                        Copy(purchase,share,12);
+                        purchase.tooltip=item["name"]+" · "+Money(item["cost"])+" a week, "+share+" of income";
+                    }
                 }
-                foreach(var group in strata.Where(x=>(string)x["id"]==stratum))
+                foreach(var group in strata.Where(x=>opened.Contains((string)x["id"])))
                 {
-                    var books=group["books"];
-                    if(!(books is JObject)){Text(body,"Accounts are available after the first weekly report.");continue;}
-                    Strip(body,$"{group["name"]} strata    ·    Income £{N(books["income"])}    ·    Spending £{N(books["spend"])}","ui-ic-coin");
-                    var taxes=books["tax"];
-                    Text(body,$"Head tax £{N(taxes["head"])}    Land £{N(taxes["land"])}    Duty £{N(taxes["duty"])}    Income tax £{N(taxes["income"])}",14);
-                    foreach(var good in books["goods"])
+                    Strip(body,(string)group["name"],"ui-ic-"+group["icon"]);
+                    foreach(var p in group["profs"])
                     {
-                        var row=WelcomeLine(body,"g-"+good["id"],20);
-                        BarText(row,(string)good["name"],14,Paper).style.width=180;
-                        BarText(row,"£"+N(good["cost"])+"    ·    Price £"+N(good["px"],"N2"),14,BarGold);
+                        var row=Line(body,28);
+                        Link(row,(string)p["name"],()=>Open("workforce","profession:"+p["id"])).style.flexGrow=1;
+                        Copy(row,Heads(p["heads"])).style.width=100;
+                        Copy(row,Money(p["wage"])).style.width=100;
                     }
                 }
-                Strip(body,"Population by profession","ui-ic-worker");
-                foreach(var prof in strata.SelectMany(x=>x["profs"]).OrderByDescending(x=>(double)x["heads"]))
-                    Measure(body,(string)prof["name"],Heads(prof["heads"]),(double)prof["heads"]/Math.Max(.00001,(double?)totals["people"]??0),BarBlue);
+                var census=Link(body,"Census Data",()=>{tab=2;Draw();panel.scrollOffset=Vector2.zero;});
+                census.style.height=43;census.style.fontSize=18;census.style.marginTop=7;
             }
             void Charts()
             {
-                Strip(body,"Births and deaths   ·   per 1,000 people a year","ui-ic-calendar");
-                var nat=report["nat"];
-                if(!(nat is JObject)){Text(body,"No population changes recorded yet.");return;}
-                var metrics=new[]{("births","Births"),("deaths","Deaths"),("natural","Natural growth"),("net","Net migration")};
-                double peak=Math.Max(1,metrics.Max(x=>Math.Abs((double?)nat[x.Item1]??0)));
-                foreach(var (field,label) in metrics)
+                if(Fold(body,"Births and deaths","ui-population","per 1,000 a year"))
                 {
-                    double value=(double?)nat[field]??0;
-                    Measure(body,label,N(nat[field]),Math.Abs(value)/peak,field=="deaths"||value<0?BarRed:BarGreen);
+                    var nat=report["nat"] as JObject;
+                    bool empty=nat==null||((double?)nat["births"]==0&&(double?)nat["deaths"]==0);
+                    var metrics=Line(body);metrics.style.flexWrap=Wrap.Wrap;
+                    foreach(var (key,title,ic) in new[]{("natural","Growth","people"),("births","Births","people"),("deaths","Deaths","cross"),("net","Movement","migration")})
+                    {
+                        var cell=Line(metrics,25);cell.style.width=Length.Percent(50);
+                        Art(cell,"ui-ic-"+ic,15,15);
+                        Copy(cell,title).style.flexGrow=1;
+                        Copy(cell,empty?"—":N(nat[key],key=="natural"||key=="net"?"+0.0;-0.0;0.0":"0.0")+"‰",13,true);
+                        if(!empty&&key=="natural")BarAction(cell,"Explain growth",()=>Navigate("drawer","vital:"+report["nid"]+":natural"));
+                    }
                 }
-                Strip(body,"Age and settlement","ui-population");
-                if(nat["ages"] is JArray ages)
-                    for(int i=0;i<3;i++)Measure(body,new[]{"Children","Working age","Elderly"}[i],Rate(ages[i]),(double)ages[i],BarBlue);
-                Measure(body,"Urban population",Rate(nat["city"]),(double?)nat["city"]??0,BarGold);
-                Measure(body,"Slum share of cities",Rate(nat["slum"]),(double?)nat["slum"]??0,BarRed);
-                Strip(body,"Literacy by state","ui-literacy");
-                foreach(var row in report["rows"].OrderByDescending(x=>(double?)x["literacy"]))
-                    Measure(body,(string)row["name"],Rate(row["literacy"]),(double?)row["literacy"]??0,BarBlue);
+                foreach(var (field,title,icon) in new[]{("byProfession","People by profession","ui-ic-worker"),("byState","People by state","ui-nav-state")})
+                {
+                    if(!Fold(body,title,icon))continue;
+                    Copy(body,title+"   "+Heads(totals["people"]),14,true).style.unityTextAlign=TextAnchor.MiddleLeft;
+                    var chart=new VisualElement();body.Add(chart);
+                    chart.style.height=170;chart.style.marginTop=5;
+                    foreach(var r in report[field].OrderBy(x=>x["id"]==null))
+                    {
+                        string id=(string)r["id"];
+                        var tile=new VisualElement();chart.Add(tile);
+                        tile.style.position=Position.Absolute;
+                        tile.style.left=Length.Percent((float)r["x"]/4);
+                        tile.style.top=(float)r["y"];
+                        tile.style.width=Length.Percent(Math.Max(0,(float)r["w"]-1.5f)/4);
+                        tile.style.height=Math.Max(0,(float)r["h"]-1.5f);
+                        ColorUtility.TryParseHtmlString((string)r["color"],out var tint);
+                        tile.style.backgroundColor=tint;tile.style.overflow=Overflow.Hidden;
+                        var share=Rate((double)r["value"]/(double)totals["people"]);
+                        tile.tooltip=r["label"]+" · "+Heads(r["value"])+" · "+share;
+                        if((double)r["w"]>54&&(double)r["h"]>30)
+                        {
+                            var txt=BarText(tile," "+r["label"]+"\n "+share,12,Dark);
+                            txt.style.whiteSpace=WhiteSpace.Normal;
+                        }
+                        var legend=Line(body,20);
+                        var swatch=new VisualElement();legend.Add(swatch);
+                        swatch.style.width=swatch.style.height=11;swatch.style.backgroundColor=tint;
+                        if(id!=null)Art(legend,icon,15,15);
+                        var label=Copy(legend,(string)r["label"]);
+                        label.style.unityTextAlign=TextAnchor.MiddleLeft;label.style.flexGrow=1;
+                        if(id!=null)
+                        {
+                            label.style.color=BarBlue;
+                            BarAction(legend,(string)r["label"],()=>{if(field=="byState")Navigate("state",id);else Open("workforce","profession:"+id);});
+                        }
+                        Copy(legend,share,12,true).style.width=55;
+                        Copy(legend,Heads(r["value"])).style.width=66;
+                    }
+                }
+                Link(body,"Laws: housing and migration",()=>Open("laws"));
             }
             void States()
             {
-                var fields=new[]{("name","State"),("people","Population"),("living","Living"),("fed","Fed"),("literacy","Literacy"),("jobless","Jobless"),("unrest","Unrest")};
-                var headings=WelcomeLine(body,null);
+                if(!Fold(body,"Your states","ui-nav-state",report["rows"].Count()+" states"))return;
+                var fields=new[]{("name","State"),("people","People"),("living","Living"),("fed","Fed"),("jobless","Jobless")};
+                var headings=Line(body,28);
                 foreach(var (key,title) in fields)
                 {
-                    var button=Link(headings,title+(sort==key?(desc?" −":" +"):""),()=>{
-                        desc=sort==key?!desc:key!="name";sort=key;Draw();
-                    });
-                    button.style.width=key=="name"?240:130;
+                    var slot=Line(headings);slot.style.justifyContent=Justify.Center;
+                    slot.style.width=Length.Percent(key=="name"?30:17.5f);
+                    Art(slot,key switch{"name"=>"ui-nav-state","people"=>"ui-ic-people","living"=>"ui-ic-level","fed"=>"g-grain",_=>"ui-ic-worker"},13,13);
+                    var col=Copy(slot,title+(sort==key?(desc?" −":" +"):""),12);
+                    col.pickingMode=PickingMode.Position;
+                    BarAction(slot,"Sort by "+title,()=>{desc=sort==key?!desc:key!="name";sort=key;Draw();});
                 }
-                var sorted=report["rows"].OrderBy(x=>x[sort]);
-                foreach(var row in desc?sorted.Reverse():sorted.AsEnumerable())
+                var sorted=report["rows"].AsEnumerable();
+                if(sort!=null)sorted=desc?sorted.OrderByDescending(x=>x[sort]):sorted.OrderBy(x=>x[sort]);
+                foreach(var row in sorted)
                 {
                     string id=(string)row["id"];
-                    var line=WelcomeLine(body,null);
-                    line.style.backgroundImage=Lacquer(true);
-                    var name=Link(line,(expanded==id?"− ":"+ ")+row["name"],()=>{expanded=expanded==id?null:id;Draw();});
-                    name.style.width=240;
+                    var line=Line(body);
+                    line.style.minHeight=31;line.style.marginBottom=2;
+                    line.style.backgroundImage=Lacquer();
+                    var name=Line(line);name.style.width=Length.Percent(30);
+                    Copy(name,opened.Contains(id)?" − ":" › ",15,true).style.color=BarGold;
+                    Art(name,"ui-nav-state",16,16);
+                    var state=Copy(name,(string)row["name"],13,true);
+                    state.style.flexShrink=1;
+                    state.pickingMode=PickingMode.Position;
+                    BarAction(state,"Open "+row["name"],()=>Navigate("state",id,2));
                     foreach(var (key,title) in fields.Skip(1))
                     {
                         string value=key=="living"?N(row[key]):key=="people"||key=="jobless"?Heads(row[key]):Rate(row[key]);
-                        var cell=BarText(line,value,14,key=="fed"&&(double?)row["famine"]["share"]>0?BarRed:Paper);
-                        cell.style.width=136;cell.style.unityTextAlign=TextAnchor.MiddleCenter;
+                        var cell=Copy(line,value,13);
+                        cell.style.width=Length.Percent(17.5f);
+                        if(key=="fed"&&(double?)row["famine"]["share"]>0)cell.style.color=BarRed;
+                        if(key=="living"||key=="jobless"){
+                            cell.pickingMode=PickingMode.Position;
+                            BarAction(cell,"Explain "+title,()=>Navigate("drawer",(key=="living"?"needs:":"jobless:")+id));
+                        }
                     }
-                    if(expanded!=id)continue;
-                    var links=Row(body);
-                    Link(links,"State",()=>Navigate("state",id));
-                    Link(links,"Workers",()=>Open("workforce",id));
-                    Link(links,"Local markets",()=>Open("markets",id));
-                    Link(links,"Local buildings",()=>Open("buildings",id));
-                    Link(links,"Construction",()=>Open("construction",id));
-                    Link(links,"Food security",()=>FoodScope("own",id));
-                    Text(body,$"Urban {Rate(row["city"])}    Housing {Heads(row["housing"])}    Rent £{N(row["rent"],"N2")}    Disease {Rate(row["disease"])}    On plots {Heads(row["onPlot"])}",14);
-                    Text(body,$"Births {Heads(row["births"])}    Deaths {Heads(row["deaths"])}    Arrivals {Heads(row["migIn"])}    Departures {Heads(row["migOut"])}",14);
-                    Relief(Row(body),id);
+                    line.RegisterCallback<ClickEvent>(_=>{if(!opened.Add(id))opened.Remove(id);Draw();});
+                    if(!opened.Contains(id))continue;
+                    var facts=Line(body);facts.style.flexWrap=Wrap.Wrap;
+                    foreach(var (key,title) in new[]{("literacy","Literacy"),("city","In cities"),("disease","Disease"),("fed","Fed")})
+                    {
+                        var fact=Copy(facts,title+"   "+Rate(row[key]));
+                        fact.style.width=Length.Percent(50);
+                        if(key!="city"){fact.pickingMode=PickingMode.Position;BarAction(fact,"Explain "+title,()=>Navigate("drawer",key+":"+id));}
+                    }
+                    var stack=Line(body,12);
                     foreach(var prof in row["profs"] as JArray??new JArray())
                     {
-                        var h=view["households"][Array.IndexOf(ids,id)][(int)prof["p"]];
-                        if((double)h["heads"]==0&&(double)h["vacancies"]==0)continue;
-                        var band=Strip(body,prof["name"]+"    ·    "+Heads(h["heads"])+" people","pf-"+prof["id"]);
-                        BarText(band,$"Weekly wage £{N(h["wage"],"N2")}    Living {N(h["living"])}    Fed {Rate(h["food"])}    Cash £{N(h["cash"],"N2")}    ",14,BarGold);
-                        Text(body,$"Employed {Heads(h["employed"])}    On plots {Heads(h["plots"])}    Jobless {Heads(h["unemployed"])}    Open jobs {Heads(h["vacancies"])}    Literacy {Rate(h["literacy"])}",14);
+                        if((double)prof["heads"]<=0)continue;
+                        var bit=new VisualElement();stack.Add(bit);
+                        bit.style.width=Length.Percent(100*(float)prof["heads"]/(float)row["people"]);
+                        bit.style.height=9;
+                        ColorUtility.TryParseHtmlString((string)report["palette"][(int)prof["p"]],out var tint);
+                        bit.style.backgroundColor=tint;
+                        bit.tooltip=prof["name"]+" "+Heads(prof["heads"]);
                     }
+                    Copy(body,string.Join("   ",row["profs"].Where(p=>(double)p["heads"]>0).OrderByDescending(p=>(double)p["heads"]).Take(4).Select(p=>p["name"]+" "+Heads(p["heads"]))));
+                    Copy(body,$"On plots {Heads(row["onPlot"])}    Housing {Heads(row["housing"])}    Rent {Money(row["rent"])}");
+                    Copy(body,$"Births a month {Heads(row["births"])}    Deaths a month {Heads(row["deaths"])}");
+                    Copy(body,$"Moved in {Heads(row["migIn"])}    Moved out {Heads(row["migOut"])}"+((bool?)row["outCapped"]==true?" capped":""));
+                    var links=Row(body);
+                    Link(links,"See workers",()=>Open("workforce",id));
+                    if((double?)row["famine"]["share"]>0||(bool?)row["famine"]["famine"]==true)
+                        Link(links,"Food Security: causes and relief",()=>{tab=3;Draw();});
+                    Relief(links,id);
                 }
             }
             void Food()
@@ -233,34 +382,109 @@ namespace Ledger.Player
                 var nations=food["nations"].Where(x=>(int)x["n"]!=(int)food["me"]).ToArray();
                 var scopes=new[]{"own","all"}.Concat(nations.Select(x=>x["n"].ToString())).ToList();
                 string scope=(string)filter["country"];
-                var tools=WelcomeLine(body,null);
-                var country=new DropdownField(new[]{"My country","All countries"}.Concat(nations.Select(x=>(string)x["name"])).ToList(),Math.Max(0,scopes.IndexOf(scope)));
-                country.style.width=320;tools.Add(country);
+                string Qty(double a)=>a<.05?a==0?"0":"<0.1":a<10?a.ToString("0.0"):a<10000?a.ToString("N0"):a<1e6?(a/1000).ToString(a<1e5?"0.0":"0")+"k":(a/1e6).ToString(a<1e7?"0.0":"0")+"M";
+                bool famine=food["famineNames"].Any();
+                var notice=WelcomeLine(body,famine?"ui-ic-warning":"ui-ic-check",26);
+                notice.style.minHeight=54;notice.style.marginTop=7;
+                notice.style.paddingLeft=12;notice.style.backgroundImage=Lacquer(true);
+                notice.style.borderLeftWidth=4;notice.style.borderLeftColor=famine?BarRed:BarGold;
+                var title=Copy(notice,famine?"Famine in "+string.Join(", ",food["famineNames"].Values<string>()):"No Ongoing Famines",21,true);
+                title.style.flexShrink=1;title.style.flexGrow=1;
+                Art(notice,"ui-ic-info",16,16);
+                notice.tooltip="A famine is declared when at least 35% of people in a state are starving and at least 15% are severely starving.";
+                Strip(body,"STAPLE FOOD POP NEED","g-"+report["staple"]);
+                var tools=Line(body,36);
+                var own=(string)food["nations"].FirstOrDefault(x=>(int)x["n"]==(int)food["me"])?["name"]??"Your nation";
+                Art(tools,"ui-population",15,15);
+                var country=new DropdownField(new[]{own,"All Countries"}.Concat(nations.Select(x=>(string)x["name"])).ToList(),Math.Max(0,scopes.IndexOf(scope)));
+                country.style.width=Length.Percent(51);tools.Add(country);
                 country.RegisterValueChangedCallback(_=>FoodScope(scopes[country.index]));
                 var places=food["pool"].ToArray();
-                var state=new DropdownField(new[]{"All states"}.Concat(places.Select(x=>(string)x["name"])).ToList(),1+Array.FindIndex(places,x=>(string)x["id"]==(string)filter["state"]));
-                tools.Add(state);state.style.width=300;
+                Art(tools,"ui-nav-state",15,15);
+                var state=new DropdownField(new[]{"All States"}.Concat(places.Select(x=>(string)x["name"])).ToList(),1+Array.FindIndex(places,x=>(string)x["id"]==(string)filter["state"]));
+                tools.Add(state);state.style.width=Length.Percent(37);
+                foreach(var pick in new[]{country,state}){pick.style.fontSize=13;pick.style.height=32;pick.style.paddingTop=pick.style.paddingBottom=0;}
                 state.RegisterValueChangedCallback(_=>FoodScope(scope,state.index==0?null:(string)places[state.index-1]["id"]));
-                Link(tools,"Food markets",()=>Open("markets"));
-                Link(tools,"Trade",()=>Open("trade"));
-                var d=food["donut"];
-                Strip(body,"Food security   ·   "+food["scopeName"],"g-"+report["staple"]);
-                foreach(var (key,title,colour) in new[]{("none","Not starving",BarGreen),("mild","Starving",BarGold),("severe","Severe starvation",BarRed)})
-                    Measure(body,title,Heads(d[key]),(double)d[key]/Math.Max(.00001,(double)d["people"]),colour);
-                Strip(body,"Staple foods   ·   Weekly supply, demand and household purchases","ui-nav-market");
+                Copy(body,"Staple Food consists of the following substitutable goods",12).style.unityTextAlign=TextAnchor.MiddleLeft;
+                var head=Line(body,27);
+                float[] widths={23,18,19,16,12,12};
+                int c=0;
+                foreach(string name in new[]{"Good","Avg price","Shortage","Balance","Sell","Buy"})
+                    Copy(head,name,11,true).style.width=Length.Percent(widths[c++]);
+                double peak=Math.Max(.00001,food["rows"].Select(g=>Math.Abs((double)g["balance"])).DefaultIfEmpty().Max());
                 foreach(var good in food["rows"])
                 {
                     string id=(string)good["id"];
-                    var line=WelcomeLine(body,"g-"+id,26);
-                    var share=food["contribution"].First(x=>(string)x["id"]==id);
-                    Link(line,(string)good["name"],()=>Navigate("good",id)).style.width=200;
-                    BarText(line,$"£{N(good["price"],"N2")}    Sell {N(good["sell"])}    Buy {N(good["buy"])}    Balance {N(good["balance"])}    Purchased {N(share["qty"])}",14,(bool)good["short"]?BarRed:Paper);
+                    var line=Line(body);line.style.minHeight=36;
+                    line.style.backgroundImage=Lacquer();line.style.marginBottom=1;
+                    var label=Line(line);label.style.width=Length.Percent(widths[0]);
+                    Art(label,"g-"+id,19,19);
+                    Copy(label,(string)good["name"],12,true).style.flexShrink=1;
+                    BarAction(line,"Open "+good["name"],()=>Navigate("good",id));
+                    Copy(line,Money(good["price"]),13).style.width=Length.Percent(widths[1]);
+                    var shortage=Copy(line,(bool)good["short"]?"Shortage":(bool)good["priced"]?"Priced out":"No Shortage");
+                    shortage.style.width=Length.Percent(widths[2]);
+                    if((bool)good["short"])shortage.style.color=BarRed;
+                    double balance=(double)good["balance"];
+                    var meter=new VisualElement();line.Add(meter);meter.style.width=Length.Percent(widths[3]);
+                    var colour=balance<0?BarRed:BarGreen;
+                    Copy(meter,(balance<0?"▼ ":balance>0?"▲ ":"")+Qty(Math.Abs(balance)),12).style.color=balance==0?Paper:colour;
+                    var rail=new VisualElement();meter.Add(rail);rail.style.height=4;rail.style.backgroundColor=Dark;
+                    var fill=new VisualElement();rail.Add(fill);
+                    float width=(float)(Math.Abs(balance)*50/peak);
+                    fill.style.marginLeft=Length.Percent(balance>=0?50:50-width);fill.style.width=Length.Percent(width);
+                    fill.style.height=4;fill.style.backgroundColor=colour;
+                    Copy(line,Qty((double)good["sell"]),12).style.width=Length.Percent(widths[4]);
+                    Copy(line,Qty((double)good["buy"]),12).style.width=Length.Percent(widths[5]);
                 }
-                Strip(body,"Harvest conditions","g-grain");
-                if(!food["harvest"].Any())Text(body,"No active harvest conditions.",14);
-                foreach(var h in food["harvest"])Text(body,$"{h["name"]}    ·    {h["states"]} states    ·    Yield {N(h["intensity"])}%",14);
-                Strip(body,"States facing hunger","ui-ic-warning");
-                if(!food["starving"].Any())Text(body,"No starvation recorded in these states.",14);
+                Copy(body,"Goods contribution to the Staple Food need",14,true).style.marginTop=11;
+                var mix=Line(body,35);
+                if(!(bool)food["haveBought"])Copy(mix,"Nothing bought yet.");
+                foreach(var item in food["contribution"].Where(x=>(double)x["share"]>0))
+                {
+                    var part=Line(mix,34);part.style.justifyContent=Justify.Center;
+                    part.style.flexBasis=0;part.style.minWidth=22;part.style.flexGrow=(float)item["share"]*100;
+                    part.style.backgroundImage=Lacquer();part.style.overflow=Overflow.Hidden;
+                    Edge(part,Dark,.5f);
+                    Art(part,"g-"+item["id"],20,20);
+                    part.tooltip=item["name"]+" · "+Rate(item["share"])+" of the staple need · "+Qty((double)item["qty"])+" bought last week";
+                }
+                var pair=Line(body);pair.style.alignItems=Align.FlexStart;
+                var harvest=new VisualElement();pair.Add(harvest);harvest.style.width=Length.Percent(49);
+                Copy(harvest,"Harvest Conditions",14,true).style.marginTop=10;
+                if(!food["harvest"].Any())Copy(harvest,"None");
+                foreach(var h in food["harvest"])
+                {
+                    var item=WelcomeLine(harvest,"ui-ic-"+h["icon"],16);
+                    item.style.backgroundImage=Lacquer();
+                    item.tooltip=h["states"]+" states";
+                    Copy(item,(string)h["name"]).style.flexGrow=1;
+                    var down=(double)h["intensity"]<0;
+                    Copy(item,(down?"▼ ":"▲ ")+Math.Abs((double)h["intensity"]).ToString("0")+"%").style.color=down?BarRed:BarGreen;
+                }
+                var hunger=new VisualElement();pair.Add(hunger);hunger.style.width=Length.Percent(51);
+                Copy(hunger,"Starvation",14,true).style.marginTop=10;
+                var ring=new VisualElement();hunger.Add(ring);
+                ring.style.width=ring.style.height=94;ring.style.alignSelf=Align.Center;
+                var d=food["donut"];
+                var segments=new[]{("none","No starvation",BarGreen),("mild","Mild starvation",BarGold),("severe","Severe starvation",BarRed)};
+                ring.generateVisualContent+=ctx=>{
+                    var pen=ctx.painter2D;pen.lineWidth=14;float start=-90;
+                    foreach(var (key,_,color) in segments)
+                    {
+                        if((double)d[key]<=0)continue;
+                        var end=start+360*(float)d[key]/(float)d["people"];
+                        pen.BeginPath();pen.strokeColor=color;
+                        pen.Arc(new Vector2(47,47),38,Angle.Degrees(start),Angle.Degrees(end));pen.Stroke();start=end;
+                    }
+                };
+                foreach(var (key,name,color) in segments)
+                {
+                    var entry=Line(hunger);
+                    Copy(entry,name,11).style.color=color;
+                    Copy(entry,Heads(d[key]),11,true).style.flexGrow=1;
+                    Copy(entry,(double)d["people"]>0?Rate((double)d[key]/(double)d["people"]):"—",11);
+                }
                 foreach(var x in food["starving"])
                 {
                     string id=(string)x["id"];
@@ -281,18 +505,23 @@ namespace Ledger.Player
                     foreach(var note in triage["notes"] as JArray??new JArray()) Text(body,(string)note,13);
                     Link(body,"Why?",()=>Navigate("drawer","fed:"+triage["state"]));
                 }
-                if((string)food["target"] is string target)Relief(Row(body),target);
+                else
+                {
+                    Strip(body,"What you can do","ui-ic-check");
+                    Copy(body,(string)food["target"]!=null?"Nothing to do: this state is not short of food that an order of yours can fix.":"Nothing to do: none of your states is starving.");
+                }
             }
             void Draw()
             {
                 tabs.Clear();body.Clear();
-                var labels=new[]{"Overview","Charts","States","Food Security"+((int)food["ownFamine"]>0?"   ·   Famine in "+food["ownFamine"]:"")};
+                var labels=new[]{"Overview","Charts","States","Food Security"+((int)food["ownFamine"]>0?" "+food["ownFamine"]:"")};
                 for(int i=0;i<labels.Length;i++)
                 {
                     int index=i;
                     var button=Link(tabs,labels[i],()=>{tab=index;Draw();panel.scrollOffset=Vector2.zero;});
-                    button.style.flexGrow=1;
-                    if(i==tab)Edge(button,BarGold,2);
+                    button.style.flexGrow=1;button.style.flexBasis=0;
+                    button.style.height=31;button.style.fontSize=13;
+                    if(i==tab){Edge(button,BarGold,1);button.style.unityFontStyleAndWeight=FontStyle.Bold;}
                 }
                 switch(tab){case 0:Overview();break;case 1:Charts();break;case 2:States();break;case 3:Food();break;}
                 Decorate(body);

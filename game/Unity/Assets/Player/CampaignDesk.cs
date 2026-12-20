@@ -121,6 +121,17 @@ namespace Ledger.Player
                         var weekly = await Task.Run(next.Snapshot);
                         File.WriteAllText(Path.Combine(temp, "LedgerWeekly.json"), weekly.Serialize());
                         Debug.Log("Desktop weekly settlement checked");
+                        string after=Environment.GetEnvironmentVariable("LEDGER_UI_AFTER_WEEK");
+                        if(!string.IsNullOrEmpty(after))
+                        {
+                            var census=await Task.Run(()=>next.Inspect("population"));
+                            for(int tab=0;tab<4;tab++)
+                            {
+                                Population(census,tab);
+                                Frame("population");
+                                await CaptureInterface(Path.Combine(after,"week-"+tab+".png"));
+                            }
+                        }
                     }
                 }
                 Debug.Log("Desktop campaign and detail panels checked");
@@ -365,7 +376,8 @@ namespace Ledger.Player
             try
             {
                 var view = await Task.Run(() => session.Inspect(name=="marketorders"?"markets":name));
-                if (state != null) view["selectedState"] = state;
+                if(name=="workforce" && state?.StartsWith("profession:")==true)view["selectedProfession"]=state.Substring(11);
+                else if (state != null) view["selectedState"] = state;
                 if (this != null) Render(name, view);
             }
             catch (Exception e) { Failed(panel, e); }

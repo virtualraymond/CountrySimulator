@@ -114,7 +114,7 @@ namespace Ledger.Player
                 var keys = new[] { "name", "heads", "onPlot", "jobless", "open", "wage", "real", "living", "fed", "literacy" };
                 int sort = -1;
                 bool ascending = false;
-                JObject expanded = null;
+                JObject expanded = rows.FirstOrDefault(r=>(string)r["id"]==(string)view["selectedProfession"] && view["selectedProfession"]!=null);
                 Choice(body, "Local wages and living conditions", states.Select(x => (string)x["name"]).ToArray(), at, i => { at = i; Draw(); });
                 Choice(body, "Sort by", new[] { "Table order", "Profession", "People", "On plots", "Unemployed", "Open jobs", "Wage", "Real wage", "Living standard", "Food", "Literacy" },
                     0, i => { sort = i - 1; ascending = sort == 0; Draw(); });

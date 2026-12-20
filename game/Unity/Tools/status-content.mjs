@@ -15,7 +15,10 @@ export async function packageStatus(runtime) {
     if(start<0||end<=start)throw Error('Cannot locate '+first);
     return source.slice(start,end);
   }
+  const charts = await readFile(new URL('kit/treemap.js',ui),'utf8');
   const models=[
+    "import { ok } from './fmt.js';",
+    part(charts,'export const TM_COLORS','export function treemap(items'),
     "import { stapleGood, labourParams } from '../core/labour/params.js';",
     "import { ownStatesOf } from './own.js';",
     "import { POP } from '../core/pop/params.js';",

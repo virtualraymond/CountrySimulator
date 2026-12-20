@@ -33,7 +33,7 @@ namespace Ledger.Player
             Link("Log","log"); Link("Gazette","gazette");
         }
 
-        async void Navigate(string route, string selection = null)
+        async void Navigate(string route, string selection = null, int initialTab = 0)
         {
             var panel = Panel();
             Text(panel, "Reading the ledger…");
@@ -43,6 +43,7 @@ namespace Ledger.Player
                 var view = await Task.Run(() => active.Inspect("ui/" + route + "|" + selection));
                 if (this == null || active != session) return;
                 if (selection != null) view["selection"] = selection;
+                view["initialTab"]=initialTab;
                 ShowInterface(route, view);
             }
             catch (Exception e) { if (this != null) Failed(Panel(), e); }
@@ -99,6 +100,11 @@ namespace Ledger.Player
             }
             else if(ExtraPages.Contains(capture)) ShowInterface(capture,await Task.Run(()=>session.Inspect("ui/"+capture)));
             else Render(capture,await Task.Run(()=>session.Inspect(capture)));
+            await CaptureInterface(path);
+        }
+
+        async Task CaptureInterface(string path)
+        {
             var settings = GetComponent<UIDocument>().panelSettings;
             var target = new RenderTexture(Screen.width,Screen.height,24);
             target.Create();

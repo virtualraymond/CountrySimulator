@@ -216,11 +216,11 @@ namespace Ledger.Player
                 root.Add(box);
                 var s=box.style;
                 s.position=Position.Absolute;s.top=92;s.left=50;s.bottom=plans==null?6:140;
-                bool side=new[]{"state","good","buildings","markets","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","why","drawer","log","gazette"}.Contains(route);
+                bool side=new[]{"population","state","good","buildings","markets","interests","radicals","oligs","planner","watch","olmarket","olgoods","alerts","why","drawer","log","gazette"}.Contains(route);
                 if(side)s.width=route=="markets"?456:440;else s.right=258;
                 s.backgroundImage=Lacquer(true);
                 Edge(box,Brass,1,2);
-                Ornament(box);
+                if(route!="population")Ornament(box);
                 var heading=Band(box,route=="buildings"?58:43);
                 heading.style.backgroundImage=Lacquer();
                 heading.style.borderBottomWidth=2;
@@ -236,6 +236,12 @@ namespace Ledger.Player
                 var center=new VisualElement();
                 heading.Add(center);
                 center.style.flexGrow=1;center.style.alignItems=Align.Center;
+                if(route=="population")
+                {
+                    center.style.flexDirection=FlexDirection.Row;
+                    center.style.justifyContent=Justify.Center;
+                    Art(center,"ui-ic-people",28,28).style.marginRight=6;
+                }
                 var caption=Inscription(center,title,21,true);
                 caption.style.letterSpacing=.65f;
                 if(route=="buildings")
