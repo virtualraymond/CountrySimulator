@@ -161,7 +161,7 @@ namespace Ledger.Simulation
                     if (row.Flow > 0)
                         flowing.Add((row.Nation,row.Src,row.Dst,row.Good));
                 bool Flowing(int n,int src,int dst,int g) => flowing.Contains((n,src,dst,g));
-                var paths = new NativePaths(w,book);
+                var paths = new NativePaths(w,book,false,w.RouteBuffers);
                 var bounds = new OfferHeap(states);
                 // A path class shares the same frozen graph across goods. Include
                 // the destination for local port exports, but skip it on imports.

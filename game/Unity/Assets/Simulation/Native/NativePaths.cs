@@ -33,6 +33,31 @@ namespace Ledger.Simulation
         readonly Workspace serial;
         Workspace[] workers;
 
+        // Only the scheduled trade search borrows this storage. Preview and
+        // investment solvers can outlive a call and keep independent matrices.
+        internal sealed class RouteStorage
+        {
+            readonly Dictionary<int,Row[]> blocks=new Dictionary<int,Row[]>();
+            int size;
+            internal Row[] Begin(int kind,int states)
+            {
+                if(size!=states){blocks.Clear();size=states;}
+                if(!blocks.TryGetValue(kind,out var rows))
+                    return blocks[kind]=new Row[(states+63)/64];
+                foreach(var row in rows)
+                {
+                    if(row==null)continue;
+                    Array.Clear(row.Ready,0,row.Ready.Length);
+                    // Costs and floors are overwritten for every destination.
+                    // Predecessors are only written for reachable states.
+                    Array.Clear(row.From,0,row.From.Length);
+                    Array.Clear(row.Leg,0,row.Leg.Length);
+                    Array.Clear(row.Mode,0,row.Mode.Length);
+                }
+                return rows;
+            }
+        }
+
         sealed class Graph
         {
             public readonly int[] Start;
@@ -43,10 +68,10 @@ namespace Ledger.Simulation
             public double[] Arrival;
             public bool Prepared;
 
-            public Graph(List<Edge>[] lists)
+            public Graph(List<Edge>[] lists,Row[] rows)
             {
                 Departure=new double[lists.Length][];
-                Rows = new Row[(lists.Length+63)/64];
+                Rows = rows??new Row[(lists.Length+63)/64];
                 Start = new int[lists.Length+1];
                 for (int i=0;i<lists.Length;i++) Start[i+1]=Start[i]+lists[i].Count;
                 Edges = new Edge[Start[lists.Length]];
@@ -60,7 +85,7 @@ namespace Ledger.Simulation
             public double Cost;
         }
 
-        sealed class Row
+        internal sealed class Row
         {
             public double[] Cost, Floor;
             public int[] From, Leg;
@@ -78,7 +103,7 @@ namespace Ledger.Simulation
 
         public NativePaths(NativeWorld w, RouteCosts.Book book) : this(w,book,false) { }
 
-        internal NativePaths(NativeWorld w, RouteCosts.Book book,bool costsOnly)
+        internal NativePaths(NativeWorld w, RouteCosts.Book book,bool costsOnly,RouteStorage storage=null)
         {
             this.costsOnly=costsOnly;
             var tables = NativeData.Tables(w.Data);
@@ -99,14 +124,14 @@ namespace Ledger.Simulation
             for (int g = 0; g < tables["goods"].Count; g++)
             {
                 int kind = Kind(g);
-                if (!graphs.ContainsKey(kind)) graphs.Add(kind, Read(transport,kind));
+                if (!graphs.ContainsKey(kind)) graphs.Add(kind, Read(transport,kind,costsOnly?null:storage));
             }
         }
 
         // Bulk, general and fine share the same unit multipliers.
         internal int Kind(int good) => units.ClassAt(good) < Local ? Bulk : units.ClassAt(good);
 
-        Graph Read(TransportEdges transport,int kind)
+        Graph Read(TransportEdges transport,int kind,RouteStorage storage)
         {
             var graph = new List<Edge>[gold.Length];
             for (int i=0;i<graph.Length;i++) graph[i]=new List<Edge>();
@@ -114,7 +139,7 @@ namespace Ledger.Simulation
             transport.Visit(kind,(s,to,leg,cost,mode) =>
                 graph[s].Add(new Edge { To=to, Leg=leg, Cost=cost, Mode=mode }),
                 (s,steam,arrival,price,par) => ports.Add((s,steam,arrival,price,par)));
-            var result=new Graph(graph);
+            var result=new Graph(graph,storage?.Begin(kind,graph.Length));
             // All ports in a zone have the same sailing time from a given source.
             // The only destination-specific term left is the inbound coast price.
             var groups=ports.GroupBy(p=>units.SailingZone(p.state))

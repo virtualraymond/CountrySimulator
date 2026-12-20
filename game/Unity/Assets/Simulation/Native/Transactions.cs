@@ -18,6 +18,7 @@ namespace Ledger.Simulation
         readonly bool reuseColumns;
         Dictionary<long,Array> spareColumns;
         HouseholdBudget.Workspace spareBudget;
+        NativePaths.RouteStorage routeBuffers;
         CheckpointWorker checkpoints;
 
         // One request per day, joined before publication. Only this worker reads
@@ -101,6 +102,7 @@ namespace Ledger.Simulation
         void Begin()
         {
             working = Published.Fork(spareColumns);
+            if(reuseColumns)working.RouteBuffers=routeBuffers??=new NativePaths.RouteStorage();
             working.BudgetBuffers=spareBudget;
             spareBudget=null;
             spareColumns=null;
@@ -173,6 +175,7 @@ namespace Ledger.Simulation
                 for (int i = count; i < Published.Inbox.Count; ++i)
                     working.Inbox.Add(Published.Inbox[i].DeepClone());
                 var closed = working;
+                closed.RouteBuffers=null;
                 Discard();
                 if(reuseColumns)
                 {
@@ -206,6 +209,7 @@ namespace Ledger.Simulation
             disposed = true;
             spareColumns=null;
             spareBudget=null;
+            routeBuffers=null;
             checkpoints?.Dispose();
             Discard();
         }
