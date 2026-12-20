@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
 
 namespace Ledger.Simulation
@@ -78,6 +80,12 @@ namespace Ledger.Simulation
                 _ => throw new ArgumentOutOfRangeException(nameof(type))
             });
             double Cash(int type,int id) => (double?)Borrower(type,id)?["cash"] ?? Balance(type)[id];
+            // Newtonsoft ignores assignments to nearly equal JValues, including tiny payments to zero.
+            public static void Exact(JToken row,string field,double value)
+            {
+                row[field]=JValue.CreateNull();
+                row[field]=value;
+            }
             double Ship(int from,int to,double gold) => NativeCurrency.ShipMetal(w,reasons,scratch,from,to,gold);
 
             public double Post(int n,int op,int type,int id,double amount,JObject loan=null)
@@ -98,7 +106,7 @@ namespace Ledger.Simulation
                 {
                     h=Home(type,id);
                     var br=Borrower(type,id);
-                    if (br!=null) br["cash"]=(double)br["cash"]+sign*amount;
+                    if (br!=null) Exact(br,"cash",(double)br["cash"]+sign*amount);
                     else Balance(type)[id]+=sign*amount;
                     Bank("deposits")[h]+=sign*amount;
                     if (type==4 && (op==6 || op==1 || op==12) && F["treasuryOut"]!=null) D(F["treasuryOut"])[id]+=amount;
@@ -109,8 +117,8 @@ namespace Ledger.Simulation
                     if (loan!=null && !bond)
                     {
                         double a=delta<0?Math.Min((double)loan["arrears"],-delta):0;
-                        if (delta<0) loan["arrears"]=(double)loan["arrears"]-a;
-                        loan["principal"]=(double)loan["principal"]+(delta+a);
+                        if (delta<0) Exact(loan,"arrears",(double)loan["arrears"]-a);
+                        Exact(loan,"principal",(double)loan["principal"]+(delta+a));
                     }
                     bool bonds=bond || loan==null && (op==5 || op==7);
                     Bank(bonds?(home?"bondsHeld":"foreignBonds"):(home?"loans":"foreign"))[n]+=home?delta:delta*k;
@@ -157,6 +165,14 @@ namespace Ledger.Simulation
                     ((string)o["nation"]==a && (string)o["target"]==b || (string)o["nation"]==b && (string)o["target"]==a)));
             }
 
+            // A restored credit book starts with no open records even when a loaded loan has the same start week.
+            sealed class OpenBook
+            {
+                public int Week;
+                public readonly Dictionary<(int,int,int,double),JObject> Records = new Dictionary<(int,int,int,double),JObject>();
+            }
+            static readonly ConditionalWeakTable<JToken,OpenBook> InterbankBooks = new ConditionalWeakTable<JToken,OpenBook>();
+
             public JObject Open(JObject spec)
             {
                 int m=(int)spec["bank"],type=(int)spec["bType"],id=(int)spec["bId"];
@@ -172,13 +188,14 @@ namespace Ledger.Simulation
                         Bank("foreign")[m]+add>D(C["foreignLimit"])[m]*(Bank("loans")[m]+Bank("foreign")[m]+add)+Eps)) return null;
                 }
                 double rate=(double?)spec["rate"]??LoanRate(BankRateOf(w,m),Bank("conf")[m],foreign);
+                OpenBook book=null;
                 if (inter)
                 {
-                    foreach (JObject old in Loans.Reverse())
+                    book=InterbankBooks.GetValue(C,_=>new OpenBook());
+                    if (book.Week!=Week) { book.Week=Week; book.Records.Clear(); }
+                    if (book.Records.TryGetValue((m,id,cur,rate),out var old) && (int)old["start"]==Week)
                     {
-                        if ((int)old["start"]!=Week) break;
-                        if ((string)old["kind"]!="interbank" || (int)old["bank"]!=m || (int)old["bId"]!=id || (int)old["cur"]!=cur || (double)old["rate"]!=rate) continue;
-                        old["principal"]=(double)old["principal"]+principal;
+                        Exact(old,"principal",(double)old["principal"]+principal);
                         Bank("foreign")[m]+=add;
                         Bank("foreign")[id]-=principal*Fx(cur,id);
                         return old;
@@ -190,7 +207,8 @@ namespace Ledger.Simulation
                 Loans.Add(rec);
                 if (inter)
                 {
-                    rec["principal"]=principal;
+                    book.Records[(m,id,cur,rate)]=rec;
+                    Exact(rec,"principal",principal);
                     Bank("foreign")[m]+=add;
                     Bank("foreign")[id]-=principal*Fx(cur,id);
                     return rec;
