@@ -156,7 +156,12 @@ namespace Ledger.Player
                 var loaded = await Task.Run(() => new CampaignSetup(directory, entry));
                 if (this == null || request != id) return;
                 setup = loaded;
-                Draw();
+                if (id == 1)
+                {
+                    FrontPage();
+                    if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck")) Draw();
+                }
+                else Draw();
             }
             catch (Exception error) { if (this != null && request == id) ShowError(error); }
         }
@@ -174,6 +179,7 @@ namespace Ledger.Player
             Text(scroll, "LEDGER OF NATIONS     /     1836", 16, true);
             var title = Row(scroll);
             Text(title, "New game", 36).style.flexGrow = 1;
+            Control(title, "Title", FrontPage);
             DisplayButton(title);
             Control(title, "Saved games", () => Saves(null));
             Control(title, "Tutorials", Tutorials);
@@ -234,7 +240,7 @@ namespace Ledger.Player
             Debug.Log($"Display check {Screen.fullScreenMode} {Screen.width}x{Screen.height} monitor {Screen.mainWindowDisplayInfo.width}x{Screen.mainWindowDisplayInfo.height}");
             // Render directly to a texture so minimized CI players also paint.
             var panel = GetComponent<UIDocument>().panelSettings;
-            var target = new RenderTexture(1440, 900, 24, RenderTextureFormat.ARGB32);
+            var target = new RenderTexture(Screen.width, Screen.height, 24, RenderTextureFormat.ARGB32);
             target.Create();
             panel.targetTexture = target;
             yield return new WaitForSecondsRealtime(3);

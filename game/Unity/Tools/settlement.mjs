@@ -1,3 +1,4 @@
+import { interfaceView, recordJournal } from './views/interface.mjs';
 import { institutionPacket, applyGrowth } from './views/institutions.mjs';
 import { methodInputs } from './views/buildings.mjs';
 import { diplomacy, recordMoves } from './views/diplomacy.mjs';
@@ -65,6 +66,7 @@ async function start({map, fresh, seed, nation, network, inbox, version}) {
   n = tables.nations.index.get(nation);
   if (n == null) throw Error('Nation absent from selected map');
   gameVersion = version;
+  recordJournal(sim,[]);
   recordWork(sim);
   ledger = createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
 }
@@ -77,6 +79,7 @@ function describe(panel) {
     population:states.map(i=>w.households.pop[i]), treasury:w.nations.treasury[n],
     debt:w.nations.debt?.[n] ?? 0, econ:w.nations.econ[n], result,
     ended:w.progress?.over?.kind, alerts:[]};
+  if (panel?.startsWith('ui/')) return Object.assign(v, interfaceView(sim,n,panel.slice(3)));
   if (panel === 'markets') {
     v.markets = {};
     const count = t.goods.rows.length;
@@ -112,6 +115,7 @@ function describe(panel) {
   v.eventStatus = eventStatus(sim,n);
   if (!panel) {
     v.institutions = institutionPacket(sim);
+    v.watch = interfaceView(sim,n,'watch');
     const byBuilding = new Map();
     for (const a of w.alerts.splice(0).concat(warnings)) {
       let s = typeof a.state === 'number' ? a.state : t.states.index.get(a.state);
@@ -196,6 +200,7 @@ async function handle(msg) {
     opening = null;
     purchases = summariseHouseholds(sim,scratch?.hh);
     if (sim.world.setup?.player >= 0) n = sim.world.setup.player;
+    recordJournal(sim,reasons);
     recordEvents(sim,n,reasons);
     recordMoves(sim,reasons);
     warnings = forecast.next(sim,trends(sim),n);

@@ -103,6 +103,10 @@ for (const name of ['settlement.mjs','week.mjs'])
   await copyFile(new URL('./'+name,import.meta.url),join(runtime,name));
 await writeFile(join(runtime,'package.json'), JSON.stringify({type:'module', private:true}));
 await cp(new URL('./views/', import.meta.url),join(runtime,'views'),{recursive:true});
+for (const file of ['screens/gazette','kit/reasons','kit/fmt','kit/html','kit/icons','kit/building-art','kit/goods-svg','kit/vpanel','kit/sort']) {
+  await mkdir(join(runtime,'ui',file.split('/')[0]),{recursive:true});
+  await copyFile(new URL('../../ui/'+file+'.js',import.meta.url),join(runtime,'ui',file+'.js'));
+}
 const earth = join(target,'earth1836');
 await mkdir(earth,{recursive:true});
 for (const name of ['land.webp','wash.webp','relief.png','water.json','heights','indy.glb','indy-block.png','indy-surfaces.png'])

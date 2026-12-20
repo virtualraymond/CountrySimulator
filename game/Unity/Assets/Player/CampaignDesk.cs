@@ -106,6 +106,7 @@ namespace Ledger.Player
                     Render(panel, await Task.Run(() => next.Inspect(panel)));
                     await Task.Yield();
                 }
+                await CheckInterface();
                 var snapshot = await Task.Run(next.Snapshot);
                 File.WriteAllText(Path.Combine(temp, "LedgerOpening.json"), snapshot.Serialize());
                 if (setup.Map == "aurelith")
@@ -127,7 +128,7 @@ namespace Ledger.Player
             }
         }
 
-        async void Restore(SaveEnvelope save, string mapId)
+        async void Restore(SaveEnvelope save, string mapId, int chapter = 0)
         {
             var panel = Panel();
             Text(panel, "Opening campaign…", 24);
@@ -137,6 +138,7 @@ namespace Ledger.Player
                     ?? maps.OfType<JObject>().FirstOrDefault(m => (string)m["hash"] == save.TablesHash);
                 if (entry == null) throw new InvalidDataException("This save needs a map that is not installed.");
                 var selected = await Task.Run(() => new CampaignSetup(directory, entry));
+                lesson = chapter;
                 await Connect(save, selected, false);
             }
             catch (Exception e) { Failed(panel, e); }
@@ -151,7 +153,7 @@ namespace Ledger.Player
 
         void Saves(SaveEnvelope save)
         {
-            SaveScreen.Show(Panel(), slots, save, setup.Map, Restore, () => { if (session == null) Draw(); else Desk(); });
+            SaveScreen.Show(Panel(), slots, save, setup.Map, (save, id) => Restore(save, id), () => { if (session == null) Draw(); else Desk(); });
         }
 
         async void SaveMenu()
@@ -174,13 +176,13 @@ namespace Ledger.Player
             for (int i = 1; i <= 9; i++)
             {
                 int chapter = i;
-                Control(panel, "Chapter " + i, async () =>
+                Control(panel, "Chapter " + i + "   ·   " + Lessons[i-1].title, async () =>
                 {
                     panel.SetEnabled(false);
                     try
                     {
                         var save = await Task.Run(() => new SaveEnvelope(File.ReadAllText(Path.Combine(directory, "ch" + chapter + ".json"))));
-                        if (this != null) Restore(save, "aurelith");
+                        if (this != null) Restore(save, "aurelith", chapter);
                     }
                     catch (Exception e) { panel.SetEnabled(true); Text(panel, e.Message); }
                 });
@@ -202,6 +204,7 @@ namespace Ledger.Player
             Control(clock, "Pause", () => { Pause(); Refresh(); });
             actions = new VisualElement();
             panel.Add(actions);
+            LessonCard(actions);
             var pace = Row(actions);
             Control(pace, "Day +1", () => { Pause(); Step(false); });
             Control(pace, "Week +1", () => { Pause(); Step(true); });
@@ -231,8 +234,9 @@ namespace Ledger.Player
                 var confirm = Panel();
                 Text(confirm, "Leave this campaign? Unsaved progress will be lost.", 20);
                 Control(confirm, "Stay", Desk);
-                Control(confirm, "Leave campaign", () => { session.Dispose(); session = null; Draw(); });
+                Control(confirm, "Leave campaign", () => { session.Dispose(); session = null; lesson = 0; FrontPage(); });
             });
+            DirectoryBar(actions);
             feedback = Text(panel, "", 17, true);
             if (setup.Map == "aurelith")
             {
@@ -270,7 +274,7 @@ namespace Ledger.Player
                 foreach (string id in session.View["states"].Values<string>())
                 {
                     var s = setup.Tables.Find("states", id);
-                    Control(panel, (string)s["name"] + "   ·   " + s["terrain"], () => Open("markets", id));
+                    Control(panel, (string)s["name"] + "   ·   " + s["terrain"], () => Navigate("state", id));
                 }
             }
             Refresh();
@@ -291,7 +295,7 @@ namespace Ledger.Player
             string events = (int?)status?["pending"] > 0 ? "Decisions waiting · " + status["pending"] : "";
             if (status?["due"]?.Type == JTokenType.Integer) events += " · Due in " + status["due"] + " weeks";
             if ((bool?)status?["crisis"] == true) events += "   Banking crisis · Open Events";
-            feedback.text = string.Join("\n", new[] { events, session.Warning, pending, (string)view["result"],
+            feedback.text = string.Join("\n", new[] { events, WatchWarnings(view), session.Warning, pending, (string)view["result"],
                 session.Ended ? "Campaign ended · " + view["ended"] : "" }.Where(s => !string.IsNullOrEmpty(s)));
         }
 
@@ -320,7 +324,9 @@ namespace Ledger.Player
                 if (this == null || active != session) return;
                 if (settlement)
                 {
+                    int previousAlert = alertIndex;
                     ReceiveAlerts(false);
+                    if (alertIndex != previousAlert) NotifyDesk();
                     pending = "";
                     if ((bool?)active.View["eventStatus"]?["pause"] == true)
                     {
