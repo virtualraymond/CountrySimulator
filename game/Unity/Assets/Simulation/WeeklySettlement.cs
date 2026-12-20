@@ -89,6 +89,8 @@ namespace Ledger.Simulation
                 opened = send(new { action = "order", week, phase, result = answer });
             }
             if ((int)opened["week"] != week) throw new InvalidDataException("Week mismatch");
+            var ledger = new WeeklyLedger(opened["ledger"],tables,week);
+            opened.Remove("ledger");
             var production = Production((string)opened["production"],tables);
             var runs = Plan((string)opened["buildings"]);
             var offers = opened["relay"] is JObject relay ? RelayOffers.Run(OfferPacket.Build(relay,tables)) : null;
@@ -353,7 +355,7 @@ namespace Ledger.Simulation
                 Resume("leadership",Leadership.Run(Packet("leadership"),tables));
                 Resume("deskRecords",DeskRecords.Run(Packet("deskRecords"),tables));
                 Resume("deskCalendar",DeskCalendar.Run(Packet("deskCalendar")));
-                while (result["phase"] is JValue token && token.Type==JTokenType.String && (string)token!="governmentRefresh")
+                while (result["phase"] is JValue token && token.Type==JTokenType.String && (string)token!="ledgerClose")
                 {
                     string phase=(string)token;
                     var packet=Packet(phase);
@@ -377,6 +379,7 @@ namespace Ledger.Simulation
                     Resume(phase,reply);
                 }
             }
+            Resume("ledgerClose",ledger.Report(Packet("ledgerClose")));
             if ((string)result["phase"] == "governmentRefresh")
                 Resume("governmentRefresh",GovernmentRefresh.Run(Packet("governmentRefresh")));
             if ((int)result["week"] != week + 1) throw new InvalidDataException("Clock and settlement diverged");

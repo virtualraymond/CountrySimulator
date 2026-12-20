@@ -39,6 +39,7 @@ import { pinPorts } from './core/trade/legs.js';
 import { desktopRoutes, markSeller } from './core/trade/traders.js';
 import { offerInputs } from './views/offers.mjs';
 import { readOffers } from './views/relay.mjs';
+import { ledgerOpening, ledgerClosing } from './views/weekly-ledger.mjs';
 import { LedgerError } from './core/ledger.js';
 import { encodeValue, decodeValue } from './saves/codec.js';
 import { beginWeek } from './core/production.js';
@@ -85,7 +86,7 @@ export function applyPlan(ctx,runs) {
 
 import {dispatchOpening} from './views/opening-orders.mjs';
 
-export function* prepare(sim,handlers,ledger,receipt) {
+export function* prepare(sim,handlers,receipt) {
   const {world,tables,rng}=sim;
   if (world.dayOfWeek!==6 || world.institutionDays!==6) throw Error('Unfinished interim days');
   if (world.politics?.historyStart == null) recordMood(world,world.week);
@@ -108,9 +109,7 @@ export function* prepare(sim,handlers,ledger,receipt) {
   delete sim.openingCount;
   for (const cmd of commands) yield* dispatchOpening(ctx,cmd,receipt);
   for (const arr of Object.values(world.flows)) if (ArrayBuffer.isView(arr)) arr.fill(0);
-  ledger.begin(world,tables);
-
-  return {ctx,reasons,ledger,relay,late,sim};
+  return {ctx,reasons,relay,late,sim,ledger:ledgerOpening(world)};
 }
 
 export function productionInputs({world:w,date,rng}) {
@@ -157,7 +156,7 @@ export function installProduction(ctx,text) {
 
 // A suspended settlement has a single owner. A command, save or inspection
 // cannot interleave between production and the final accounting checks.
-export function* settle({ctx,reasons,ledger,relay,late,sim},runs,stages,production,offers,order) {
+export function* settle({ctx,reasons,relay,late,sim},runs,stages,production,offers,order) {
   if (relay) ctx.scratch.offers=[readOffers(offers)];
   const {world,tables,date,scratch}=ctx;
   const expected=STAGES.slice(1).filter(s=>s.cadence!=='monthly'||date.monthEnd);
@@ -219,7 +218,7 @@ export function* settle({ctx,reasons,ledger,relay,late,sim},runs,stages,producti
     else throw Error('Unexpected settlement stage '+stages[i]);
   }
   for (const cmd of late) sim.inbox.push(cmd);
-  const breaks=ledger.end(world,tables);
+  const breaks=yield {phase:'ledgerClose',packet:ledgerClosing(world)};
   if (breaks.length) throw new LedgerError(breaks);
   delete world.dayOfWeek;
   delete world.institutionDays;

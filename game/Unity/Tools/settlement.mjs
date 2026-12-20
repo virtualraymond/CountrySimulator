@@ -26,9 +26,6 @@ import { openingKinds } from './views/opening-orders.mjs';
 import { prepare, settle, packBuildings, productionInputs } from './week.mjs';
 import { restoreRng } from './core/rng.js';
 import { createSim, COMMAND_HANDLERS } from './core/tick.js';
-import { createLedger } from './core/ledger.js';
-import { PHASE3_CHECKS } from './core/finance/checks.js';
-import { PHASE2_CHECKS } from './core/trade/checks.js';
 import { makeEnvelope, openEnvelope } from './saves/envelope.js';
 import { capOf } from './core/fiscal/budget.js';
 import { lawForbidding, methodOpen, stepOpen, taxOpen } from './core/research/gates.js';
@@ -37,7 +34,7 @@ import { liveRetools } from './core/finance/investment.js';
 const content = fileURLToPath(new URL('../', import.meta.url));
 const scratch = process.argv[2];
 const catalog = JSON.parse(await readFile(join(content, 'catalog.json')));
-let sim, ledger, n, result = '', gameVersion;
+let sim, n, result = '', gameVersion;
 const receipts = [];
 function receipt(kind,rejection) {
   receipts.push(kind.replaceAll('_',' ') + (rejection ? ' declined · ' + rejection.replaceAll('_',' ') : ' accepted'));
@@ -76,7 +73,6 @@ async function start({map, fresh, seed, nation, network, inbox, version}) {
   gameVersion = version;
   recordJournal(sim,[]);
   recordWork(sim);
-  ledger = createLedger(sim.world.fin ? PHASE3_CHECKS : PHASE2_CHECKS);
 }
 
 function describe(panel) {
@@ -173,8 +169,9 @@ function advanceOrders(iterator,reply) {
     activeWeek={orders:iterator,phase:step.value.phase};
     return step.value;
   }
-  activeWeek=step.value;
-  return {week:sim.world.week,relay:activeWeek.relay,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
+  const {ledger,...pending}=step.value;
+  activeWeek=pending;
+  return {week:sim.world.week,ledger,relay:activeWeek.relay,buildings:packBuildings(sim.world),production:productionInputs(activeWeek.ctx)};
 }
 
 async function handle(msg) {
@@ -207,7 +204,7 @@ async function handle(msg) {
     if (msg.week !== sim.world.week || msg.day !== 6) throw Error('Incomplete daily settlement');
     if (sim.world.progress?.over) throw Error('This campaign has ended');
     receipts.length = 0;
-    return advanceOrders(prepare(sim,handlers,ledger,receipt));
+    return advanceOrders(prepare(sim,handlers,receipt));
   }
   if (msg.action === 'settle') {
     if (!activeWeek || activeWeek.failed || msg.week !== (activeWeek.openingWeek ?? sim.world.week)) throw Error('Unexpected settlement');

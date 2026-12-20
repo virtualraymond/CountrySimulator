@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 
 internal static class CampaignWeekChecks
 {
-    public static void Run(string root, int weeks, bool reload)
+    public static void Run(string root, int weeks, bool reload, bool fault=false)
     {
         var entries = JArray.Parse(File.ReadAllText(Path.Combine(root, "catalog.json")));
         var start = new SaveEnvelope(File.ReadAllText(Path.Combine(root, "campaign-opening.json")));
@@ -21,6 +21,27 @@ internal static class CampaignWeekChecks
         var session = new CampaignSession(root, root, slots, setup, start, false);
         try
         {
+            if(fault)
+            {
+                for(int i=0;i<6;i++) session.Advance(false);
+                try
+                {
+                    session.Advance(false);
+                    throw new Exception("Week published despite missing goods");
+                }
+                catch(InvalidDataException e) when(e.Message.StartsWith("ledger break [goods] week 0 at state:",StringComparison.Ordinal))
+                {
+                    if(session.Clock.Next.Index!=6 || (int)session.View["week"]!=0)
+                        throw new Exception("Failed ledger moved the campaign");
+                    try { session.Advance(false); }
+                    catch(InvalidOperationException retry) when(retry.Message=="Cannot repeat a running or failed day")
+                    {
+                        Console.WriteLine("Ledger rejected missing goods before publication and prevented a double settlement");
+                        return;
+                    }
+                    throw new Exception("Failed day could be repeated");
+                }
+            }
             for (int day = 0; day < weeks * 7; day++)
             {
                 if (orders?[day.ToString()] is JArray commands)

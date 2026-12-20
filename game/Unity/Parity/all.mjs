@@ -22,7 +22,7 @@ try {
     '../ExperienceChecks/check.mjs','../RankChecks/check.mjs','../BreadChecks/check.mjs','../DeskRecordChecks/check.mjs','../LeadershipChecks/check.mjs','../ResearchPointChecks/check.mjs','../LicenceChecks/check.mjs',
     '../ResearchCostChecks/check.mjs','../CloutChecks/check.mjs','../ApprovalChecks/check.mjs','../DemandChecks/check.mjs','../CentralDeskChecks/check.mjs','../PoliticalWindowChecks/check.mjs','../TradeDeskChecks/check.mjs',
     '../CrisisDeskChecks/check.mjs','../BlocDeskChecks/check.mjs','../CivicDeskChecks/check.mjs',
-    'production.mjs','staffing.mjs','floors.mjs','capacity.mjs',
+    'weekly-ledger.mjs','production.mjs','staffing.mjs','floors.mjs','capacity.mjs',
     '../DecisionChecks/check.mjs','../SignalChecks/check.mjs','../ExpectationChecks/check.mjs','../SeparationChecks/check.mjs',
     '../MatchingChecks/check.mjs','../PlotChecks/check.mjs','../GroupChecks/check.mjs','../PaymentChecks/check.mjs','../WageChecks/check.mjs',
     '../TariffChecks/check.mjs','../OverseasChecks/check.mjs','../TransitChecks/check.mjs',
@@ -38,7 +38,7 @@ try {
     execFileSync(process.execPath, [file, scratch], opts);
   execFileSync(process.execPath,['campaign-week.mjs',scratch,'2','aurelith','--reload','--orders','--timers'],opts);
   // Reload all six possible workday checkpoints using the network freight path.
-  execFileSync(process.execPath,['campaign-week.mjs',scratch,'6','test5','--network','--reload'],opts);
+  execFileSync(process.execPath,['campaign-week.mjs',scratch,'6','test5','--network','--reload','--ledger-fault'],opts);
   const input = execFileSync(process.execPath,['../ForecastChecks/check.mjs'],
     {cwd:import.meta.dirname,windowsHide:true,maxBuffer:64*1024*1024});
   execFileSync('dotnet',['run','--project','../ForecastChecks','-c','Release'],

@@ -191,4 +191,13 @@ for(let week=1;week<=weeks;week++) {
   assert.equal(actual.week,week);
   console.log(`${map}${network?' network':''}${reload?' reload':''} week ${week} matched the complete save, ${reasons.length} reasons and ${alerts.length} alerts.`);
 }
+if(process.argv.includes('--ledger-fault')) {
+  // Only the disposable worker copy is changed. A production imbalance must
+  // fail the last day before results, autosave or next-week publication.
+  const weekFile=file('Runtime/week.mjs'), code=await readFile(weekFile,'utf8');
+  const close="const breaks=yield {phase:'ledgerClose'";
+  assert.equal(code.split(close).length,2);
+  await writeFile(weekFile,code.replace(close,'world.flows.made[0]+=1e10;\n  '+close));
+  execFileSync('dotnet',[file('bin/Parity.dll'),root,'campaign-week','1','fault'],opts);
+}
 await rm(root,{recursive:true,force:true});
