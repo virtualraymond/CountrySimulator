@@ -27,7 +27,16 @@ internal static class ProductionChecks
                 if (i % 5 == 0) b["runCap"] = .4;
             }
             var reasons = new JArray();
-            var plan = ProductionPlan.Run(save, setup.Tables, recipes, reasons);
+            var tables = new JObject();
+            tables.AddAnnotation(setup.Tables);
+            var world = new NativeWorld(save, tables);
+            var scratch = new JObject();
+            NativeProduction.Run(world, reasons, scratch);
+            var plan = scratch.Annotation<ProductionPlan>();
+            if (world.Column<double>(scratch["carting"]) != plan.Carting)
+                throw new InvalidDataException("Detached carting costs");
+            save = world.Capture();
+            buildings = (JArray)save.State["buildings"];
             JArray Buyers(System.Collections.Generic.List<ProductionPlan.Order>[] orders) => new JArray(
                 orders.Select(list => new JArray(list.Select(o => new JArray(o.Building, o.Slot, o.Quantity)))));
             var data = new JArray(buildings, reasons, JArray.FromObject(plan.GoodSellers), JArray.FromObject(plan.ServiceSellers),
