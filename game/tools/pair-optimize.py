@@ -82,7 +82,7 @@ def main():
         wanted = set(args.only.split(","))
         pairs = [p for p in pairs if p["id"] in wanted]
 
-    client = anthropic.Anthropic()
+    client = anthropic.Anthropic(max_retries=8)
     spent = 0.0
     total_in_est = 0.0
 
