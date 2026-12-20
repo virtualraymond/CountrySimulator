@@ -17,7 +17,7 @@ for(const [table,list] of Object.entries(ids)){
   tables[table]={rows,index:new Map(index)};
 }
 const f=(...v)=>Float64Array.from(v),b=(...v)=>Uint8Array.from(v),inputs=[],expected=[];
-for(const rel of [-55,0,32,80]) for(const mode of ['send','recall','pact','guarantee','alliance','war','truce','embargo','lapse','poor','transfer']){
+for(const rel of [-55,0,32,80]) for(const mode of ['send','recall','pact','guarantee','alliance','war','truce','embargo','lapse','poor','transfer','annex','bloc','default','proposal','stall','retaliation','rank']){
   const world={week:55,alerts:[],setup:{player:0},dims:{nNations:3,nStates:3,nGoods:2},
     nations:{par:f(1,1,1),treasury:f(mode==='poor'?0:100,50,70),outputYear:f(500,200,300),tariffLevel:b(1,1,1),
       tariffImp:new Int8Array(6),tariffImpWk:new Int32Array(6).fill(-1000000)},
@@ -27,6 +27,25 @@ for(const rel of [-55,0,32,80]) for(const mode of ['send','recall','pact','guara
     trade:{book:{year:new Float64Array(18)},overrides:[]}};
   initDiplo(world,tables);
   const d=world.diplo,commands=[],reasons=[];
+  if(mode==='annex'){
+    world.states.nation[2]=1;world.nations.par[1]=.7;
+    world.nations.ownersCash=f(0,0,0);world.nations.goldNet=f(0,0,0);
+    world.buildings=[{state:2,ownerNation:1,cash:10}];world.sites=[{state:2,owner:1,nation:1,cash:3}];
+    d.claims=[{claimant:0,state:2}];
+  }
+  if(mode==='bloc'){
+    world.markets={band:new Int8Array(6)};world.flows.made=f(1,5,2,8,1,2);world.buildings=[];
+    d.blocs=[{leader:0,members:[0,1],cohesion:60,mandates:1,mandateProgress:0,principles:{}}];
+  }
+  if(mode==='default'||mode==='proposal'){
+    world.startYear=1836;world.events={cards:[],cardsYear:new Int16Array(3),capYear:1837,nextId:1};
+    world.politics.ruling=b(1,1,1);
+    if(mode==='default') world.credit={bonds:[{holderType:'bank',holder:1,issuer:2,term:12,rate:.06,face:60}],defaults:[{nation:2}]};
+    else commands.push({kind:'proposeAgreement',nation:'B',args:{to:'A',kind:'pact'}});
+  }
+  if(mode==='stall'){d.embassy[1]=1;world.nations.treasury[0]=0;}
+  if(mode==='retaliation'){world.nations.tariffImp[2]=2;world.trade.book.year[6]=90;}
+  if(mode==='rank'){d.rank=Int8Array.from([2,7,7]);d.rankLow=Int32Array.from([-1,50,2]);}
   const issue=(kind,args)=>commands.push({nation:'A',kind,args});
   d.rel.fill(rel);world.trade.book.year[2]=8;world.trade.book.year[3]=9;
   if(mode==='war'||mode==='truce'){
@@ -52,7 +71,7 @@ for(const rel of [-55,0,32,80]) for(const mode of ['send','recall','pact','guara
   updateRanks(world,tables);monthEnd(ctx,4);blocs(ctx,4);
   expected.push({state:encodeValue(world),reasons});
 }
-const result=spawnSync('dotnet',['run','-c','Release','--project','DiplomacyWorldChecks.csproj','--no-build'],{cwd,input:inputs.join('\n')+'\n',encoding:'utf8',maxBuffer:8e6});
+const result=spawnSync('dotnet',['run','-c','Release','--project','DiplomacyWorldChecks.csproj',...(process.argv.includes('--no-build')?['--no-build']:[])],{cwd,input:inputs.join('\n')+'\n',encoding:'utf8',maxBuffer:8e6});
 if(result.status!==0)throw Error(result.stderr);
 const actual=result.stdout.trim().split('\n').map(line=>JSON.parse(line));
 deepStrictEqual(actual.length,expected.length);

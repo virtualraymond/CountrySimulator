@@ -32,6 +32,14 @@ namespace Ledger.Simulation
             }
         }
 
+        // JContainer skips replacement of approximately equal floating values.
+        // Clear the slot in place to retain property order and exact browser bits.
+        public static void Put(JToken row, object key, double value)
+        {
+            if (row[key]?.Type == JTokenType.Float) row[key] = null;
+            row[key] = value;
+        }
+
         public NativeWorld(SaveEnvelope save, JObject data = null)
             : this(save.Snapshot(), data ?? new JObject(), null) { }
 
