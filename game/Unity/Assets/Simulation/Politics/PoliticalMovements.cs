@@ -9,6 +9,11 @@ namespace Ledger.Simulation
     // support can disband. Earlier disbands can change later trigger checks.
     public sealed class PoliticalMovements
     {
+        internal sealed class Membership
+        {
+            internal Func<int,double> Read;
+            internal IEnumerable<int> Candidates;
+        }
         sealed class Movement
         {
             public int Id, Type, Born, Since;
@@ -17,7 +22,9 @@ namespace Ledger.Simulation
             public Dictionary<int,double> Shares = new Dictionary<int,double>();
             public JObject Update, Detail;
             public double[] Weights;
-            public double Share(int g) => Shares.TryGetValue(g, out var x) ? x : 0;
+            internal Membership Original;
+            internal readonly List<int> Changes=new List<int>();
+            public double Share(int g) => Shares.TryGetValue(g, out var x) ? x : Original?.Read(g)??0;
         }
 
         // Gameplay passes columns directly. The packet adapter remains for
@@ -28,8 +35,8 @@ namespace Ledger.Simulation
             internal List<int>[] States;
             internal List<JToken>[] Records;
             internal readonly Dictionary<int,double[]> Influence=new Dictionary<int,double[]>();
-            internal readonly Dictionary<int,Dictionary<int,double>> Prior=new Dictionary<int,Dictionary<int,double>>();
-            internal readonly Dictionary<int,Dictionary<int,double>> Updated=new Dictionary<int,Dictionary<int,double>>();
+            internal readonly Dictionary<int,Membership> Prior=new();
+            internal readonly Dictionary<int,List<(int Key,double Value)>> Updated=new();
         }
         internal LiveInputs Live;
         int week, months, weeks, next, np, ng, n, group;
@@ -426,19 +433,31 @@ namespace Ledger.Simulation
         {
             // Nonlocal shares (border changes) decay too, except in empty groups.
             departed.Clear();
-            foreach(int g in m.Shares.Keys)if(!localGroup[g])departed.Add(g);
+            if(m.Original!=null)
+            {
+                foreach(int g in m.Original.Candidates)
+                    if(!localGroup[g]&&m.Original.Read(g)!=0)departed.Add(g);
+                departed.Sort();
+            }
+            else foreach(int g in m.Shares.Keys)if(!localGroup[g])departed.Add(g);
             void Move(int g,double target)
             {
                 if (!(heads[g]>0)) return;
                 double value=m.Share(g);
                 value=Clip(value+Clip(target-value,-.1,.1));
-                if (value==0) m.Shares.Remove(g); else m.Shares[g]=value;
+                if(Live!=null)
+                {
+                    if(value==m.Share(g))return;
+                    m.Changes.Add(g);
+                    m.Shares[g]=value;
+                }
+                else if (value==0) m.Shares.Remove(g); else m.Shares[g]=value;
             }
             foreach(int g in departed)Move(g,0);
             for (int i=0;i<groups.Length;i++) Move(groups[i],targets[i]);
             m.Support=Support(null,m,out double pop,out double power);
             m.Update=new JObject { ["id"]=m.Id };
-            if(Live!=null)Live.Updated[m.Id]=m.Shares;
+            if(Live!=null)Live.Updated[m.Id]=m.Changes.Select(g=>(g,m.Shares[g])).ToList();
             else
             {
                 var pairs=new double[m.Shares.Count*2];
@@ -604,7 +623,7 @@ namespace Ledger.Simulation
                     Born=(int)input["bornMonth"], Support=(double)input["support"], Activism=(double)input["activism"],
                     Target=(double)input["target"], Since=(int?)action?["since"]??0, Action=(string)action?["kind"]
                 };
-                if(Live!=null)m.Shares=Live.Prior[m.Id];
+                if(Live!=null)m.Original=Live.Prior[m.Id];
                 else
                 {
                     var pairs=Decode(input["share"]);

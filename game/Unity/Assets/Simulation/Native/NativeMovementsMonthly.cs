@@ -125,11 +125,8 @@ namespace Ledger.Simulation
                 foreach(var x in live.Records[n]??=new List<JToken>())
                 {
                     var share=w.TradeValues(x["share"]);
-                    var entries=new Dictionary<int,double>();
-                    if(share.Length==heads.Length)
-                        foreach(int index in share.Positions())
-                            if(share[index]!=0)entries[index]=share[index];
-                    live.Prior[Scalar.Integer(x["id"])]=entries;
+                    live.Prior[Scalar.Integer(x["id"])]=share.Length==heads.Length
+                        ?new PoliticalMovements.Membership{Read=i=>share[i],Candidates=share.MovementCandidates()}:null;
                 }
                 var ig=new JArray();
                 for(int k=n*8;k<n*8+8;k++) ig.Add(m["ig"] is JArray a && k<a.Count && a[k] is JArray v?v:new JArray());
@@ -206,7 +203,6 @@ namespace Ledger.Simulation
                 {
                     var x=byId[Scalar.Integer(u["id"])];
                     var share=w.TradeValues(x["share"]);
-                    share.Clear();
                     foreach(var pair in live.Updated[Scalar.Integer(u["id"])])share[pair.Key]=pair.Value;
                     NativeWorld.Put(x,"prevSupport",Scalar.Real(x["support"]));
                     foreach(string key in new[]{"support","popular","strength"}) NativeWorld.Put(x,key,Scalar.Real(u[key]));
