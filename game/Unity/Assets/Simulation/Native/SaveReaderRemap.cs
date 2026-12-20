@@ -38,7 +38,7 @@ namespace Ledger.Simulation
                 string type=(string)(Typed(initial)?initial:source)["$ta"];
                 if (a.Length==0) return SaveArrays.Encode(type,b);
                 if (oldSize==0 || a.Length%oldSize!=0 || free<0 && a.Length!=oldSize)
-                    throw new InvalidDataException("This save is damaged: "+path+" has the wrong length.");
+                    throw new InvalidDataException("The save is damaged: "+path+" has the wrong length.");
                 if (free>=0)
                 {
                     if ((long)(a.Length/oldSize)*newSize!=b.Length) return SaveArrays.Encode(type,b);
@@ -70,7 +70,7 @@ namespace Ledger.Simulation
                 if (section.Value is JArray list)
                 {
                     if (list.Count==0 || name=="alerts") continue;
-                    if (name!="buildings") throw new InvalidDataException("The tables changed and "+name+" cannot be moved to the new tables yet.");
+                    if (name!="buildings") throw new InvalidDataException("The tables changed and \""+name+"\" cannot be moved to the new tables yet.");
                     var recipes=new HashSet<string>(model["recipes"].Values<string>());
                     var moved=new JArray();
                     foreach (var row in list)
@@ -103,7 +103,7 @@ namespace Ledger.Simulation
                 foreach (var field in obj.Properties().Where(p=>Typed(p.Value)).ToList())
                 {
                     var axes=model["axes"][name] as JArray;
-                    if (axes==null) throw new InvalidDataException("The tables changed and "+name+" has no known axes.");
+                    if (axes==null) throw new InvalidDataException("The tables changed and \""+name+"\" has no known axes.");
                     var baseline=fresh[name]?[field.Name];
                     string path=name+"."+field.Name;
                     if (path=="states.nation" && baseline!=null) { field.Value=baseline; continue; }
@@ -132,6 +132,30 @@ namespace Ledger.Simulation
                 }
             }
             RemapTrade(state,fresh,maps,tables);
+        }
+
+        static void RepriceConstruction(NativeWorld w,GameTables tables)
+        {
+            int k=NativeServices.ServiceOf(w);
+            if (k<0 || !(w.State["services"] is JObject sv) || tables.Find("services","construction")?["basePrice"]?.Type is JTokenType.Float or JTokenType.Integer) return;
+            var price=w.Column<double>(sv["price"]);
+            var last=w.Column<double>(sv["lastPrice"]);
+            var basis=w.Column<double>(sv["base"]);
+            var local=w.State["markets"]["base"] is JObject m ? w.Column<double>(m) : null;
+            int ns=tables["states"].Count, ng=tables["goods"].Count;
+            for (int s=0;s<ns;s++)
+            {
+                int i=s*(basis.Length/ns)+k;
+                double cost=0;
+                foreach (var (g,q) in NativeServices.PointQty(w,s))
+                    cost+=q*(local!=null ? local[s*ng+g] : (double?)tables["goods"][g]["basePrice"]??1);
+                basis[i]=cost;
+                if (price[i]!=1 || last[i]!=1) continue;
+                price[i]=last[i]=cost;
+                var band=w.Column(sv["band"]);
+                band.SetValue(Convert.ChangeType(0,band.GetType().GetElementType()),i);
+                if (sv["pe"] is JObject pe) w.Column<double>(pe)[i]=cost;
+            }
         }
 
         static void RemapTrade(JObject state,JToken fresh,Dictionary<string,int[]> maps,GameTables tables)

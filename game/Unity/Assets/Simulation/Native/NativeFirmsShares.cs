@@ -69,7 +69,7 @@ namespace Ledger.Simulation
             {
                 var a=shares[i]; var c=shares[j];
                 if ((int)a["id"]!=(int)c["id"] || (int)a["type"]!=(int)c["type"] || (int?)a["heldBy"]!=(int?)c["heldBy"]) continue;
-                foreach (var k in new[]{"lv","book","cash"}) a[k]=D(a,k)+D(c,k);
+                foreach (var k in new[]{"lv","book","cash"}) NativeWorld.Put(a,k,D(a,k)+D(c,k));
                 foreach (var id in Loans(c)) if (!Loans(a).Values<long>().Contains((long)id)) Loans(a).Add(id);
                 a["missedMonths"]=Math.Max(D(a,"missedMonths"),D(c,"missedMonths"));
                 a["arrearsWeek"]=Math.Max(D(a,"arrearsWeek",-1),D(c,"arrearsWeek",-1));
@@ -95,7 +95,7 @@ namespace Ledger.Simulation
         {
             if (!(b["shares"] is JArray shares) || shares.Count<=1) return;
             double drift=D(b,"cash")-shares.Sum(s=>D(s,"cash")), lv=shares.Sum(s=>D(s,"lv"));
-            if (lv>0 && drift!=0) foreach (var s in shares) s["cash"]=D(s,"cash")+drift*D(s,"lv")/lv;
+            if (lv>0 && drift!=0) foreach (var s in shares) NativeWorld.Put(s,"cash",D(s,"cash")+drift*D(s,"lv")/lv);
         }
 
         static void StampLoans(NativeWorld w,JArray shares)
@@ -115,7 +115,7 @@ namespace Ledger.Simulation
             StampLoans(w,sk); StampLoans(w,sg);
             var ek=k["emp"] as JArray; var eg=g["emp"] as JArray;
             double a=ek?.Values<double>().Sum()??0, c=eg?.Values<double>().Sum()??0;
-            if (a+c>0 && D(k,"wage")>0 && D(g,"wage")>0) k["wage"]=(D(k,"wage")*a+D(g,"wage")*c)/(a+c);
+            if (a+c>0 && D(k,"wage")>0 && D(g,"wage")>0) NativeWorld.Put(k,"wage",(D(k,"wage")*a+D(g,"wage")*c)/(a+c));
             else if (D(k,"wage")<=0 && g["wage"]!=null) k["wage"]=g["wage"];
             if (ek!=null && eg!=null && ek.Count==eg.Count)
                 for (int j=0;j<ek.Count;j++) ek[j]=(double)ek[j]+(double)eg[j];
@@ -128,10 +128,10 @@ namespace Ledger.Simulation
                 if (key=="acct" && (!(k[key] is JObject) || !(g[key] is JObject))) continue;
                 if (!(k[key] is JObject)) k[key]=new JObject();
                 if (g[key] is JObject map) foreach (var p in map.Properties())
-                    if (p.Value.Type==JTokenType.Float || p.Value.Type==JTokenType.Integer) k[key][p.Name]=D(k[key],p.Name)+(double)p.Value;
+                    if (p.Value.Type==JTokenType.Float || p.Value.Type==JTokenType.Integer) NativeWorld.Put(k[key],p.Name,D(k[key],p.Name)+(double)p.Value);
             }
             foreach (var f in new[]{"revE","costE","sales","profitMonth","coverMonth","lossMonth","cash"})
-                if (g[f]?.Type==JTokenType.Float || g[f]?.Type==JTokenType.Integer) k[f]=D(k,f)+D(g,f);
+                if (g[f]?.Type==JTokenType.Float || g[f]?.Type==JTokenType.Integer) NativeWorld.Put(k,f,D(k,f)+D(g,f));
             double opened=Math.Min(D(k,"opened",double.PositiveInfinity),D(g,"opened",double.PositiveInfinity));
             if (double.IsInfinity(opened)) k.Remove("opened"); else k["opened"]=opened;
             foreach (var id in Loans(g)) { var l=LoanById(w,id); if (l!=null) l["bId"]=keep; }

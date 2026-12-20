@@ -148,7 +148,7 @@ namespace Ledger.Simulation
                     double amount=i==ports.Length-1?home-paid:home*(double)ports[i]["capacity"]/cap;
                     if(!(amount>0)) continue;
                     cash[g]-=amount;
-                    ports[i]["cash"]=(double)ports[i]["cash"]+amount;
+                    NativeWorld.Put(ports[i],"cash",(double)ports[i]["cash"]+amount);
                     paid+=amount;
                 }
                 Transfer(carrier);
@@ -233,10 +233,10 @@ namespace Ledger.Simulation
             foreach(var port in routes)
             {
                 int t=(int)port["t"],n=(int)At(w,owners,t),g=t*P+hands;
-                foreach(string key in new[]{"wage","u","ls"}) port[key]=At(w,inputs[key],g);
-                port["rent"]=At(w,inputs["rent"],t); port["wfh"]=At(w,inputs["wfh"],t);
-                port["par"]=At(w,nat["par"],n,1); port["tenure"]=At(w,nat["landReform"],n,3);
-                port["free"]=At(w,p["freeLand"],t); port["plot"]=At(w,inputs["plotIncome"],t);
+                foreach(string key in new[]{"wage","u","ls"}) NativeWorld.Put(port,key,At(w,inputs[key],g));
+                NativeWorld.Put(port,"rent",At(w,inputs["rent"],t)); NativeWorld.Put(port,"wfh",At(w,inputs["wfh"],t));
+                NativeWorld.Put(port,"par",At(w,nat["par"],n,1)); NativeWorld.Put(port,"tenure",At(w,nat["landReform"],n,3));
+                NativeWorld.Put(port,"free",At(w,p["freeLand"],t)); NativeWorld.Put(port,"plot",At(w,inputs["plotIncome"],t));
             }
             string Pack(string key)=>Encode(D(w,"pop",key));
             JArray List(JToken marker)=>new JArray(w.Column(marker).Cast<object>());
