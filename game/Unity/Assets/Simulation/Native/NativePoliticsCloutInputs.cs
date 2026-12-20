@@ -65,7 +65,7 @@ namespace Ledger.Simulation
             {
                 var h=state["households"]; var pop=state["pop"]; var f=state["fiscal"]; var flows=state["flows"];
                 bool on=pop?["on"]!=null && Scalar.Flag(pop["on"]); var ages=on?pop["n"]:null;
-                var lp=data["labourParams"]; var ids=data["professions"]["rows"].Select(r=>Scalar.Text(r["id"])).ToArray();
+                var lp=data["labourParams"]; var weights=NativeLabour.Weights(lp); var ids=data["professions"]["rows"].Select(r=>Scalar.Text(r["id"])).ToArray();
                 var q=new JObject { ["nS"]=S,["nN"]=N,["nP"]=P };
                 var a=new System.Collections.Generic.Dictionary<string,double[]>();
                 foreach(string key in "heads inc lit expected lsr rw savings".Split(' ')) a[key]=new double[S*P];
@@ -104,9 +104,9 @@ namespace Ledger.Simulation
                         double lit=a["lit"][i]=on?At(pop["lit"],i,At(h["lit0"],s,.3)):At(h["lit0"],s,.3);
                         double sol=Math.Max(0,Math.Min(99,At(h["wl"],i)+At(state["health"]?["solAdd"],i)));
                         var start=h["startAges"];
-                        double count=ages!=null?At(ages,i*3+1)*Scalar.Real(lp["PW"][j]):
-                            At(start,i*3)+At(start,i*3+1)+At(start,i*3+2)>0?raw*At(start,i*3+1)*Scalar.Real(lp["PW"][j]):
-                            raw*Scalar.Real(lp["PART"][j])/Scalar.Real(lp["HPS"]);
+                        double count=ages!=null?At(ages,i*3+1)*weights.Weight[j]:
+                            At(start,i*3)+At(start,i*3+1)+At(start,i*3+2)>0?raw*At(start,i*3+1)*weights.Weight[j]:
+                            raw*weights.Participation[j]/weights.HouseholdSize;
                         double plots=j==Scalar.Integer(lp["co"])?count-At(state["labour"]?["coOwnS"],s):At(h["onPlot"],i);
                         int stratum=Scalar.Text(lp["strata"][j]) switch {"upper"=>3,"middle"=>2,_=>1};
                         double shift=(n<0?2:tier[n]) switch {0=>-stratum,1=>-.5*stratum,3=>stratum+.5,4=>2*stratum+1,_=>0};

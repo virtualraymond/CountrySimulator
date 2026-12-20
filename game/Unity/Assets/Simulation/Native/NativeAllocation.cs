@@ -14,6 +14,7 @@ namespace Ledger.Simulation
         readonly JObject h,l,lp,emp,scratch;
         readonly JArray reasons,buildings;
         readonly int S,P,co,ha;
+        readonly NativeLabour.Workforce weights;
         readonly double[] heads,plots,ages,adults;
         readonly bool test;
         readonly byte[] wp;
@@ -32,7 +33,7 @@ namespace Ledger.Simulation
         {
             w=world; reasons=log; scratch=work; emp=(JObject)work["emp"];
             plan=emp?.Annotation<NativeLabour.Staffing>();
-            lp=NativeLabour.Parameters(w); h=(JObject)w.State["households"]; l=(JObject)w.State["labour"];
+            lp=NativeLabour.Parameters(w); weights=NativeLabour.Weights(lp); h=(JObject)w.State["households"]; l=(JObject)w.State["labour"];
             buildings=(JArray)w.State["buildings"];
             S=Scalar.Integer(w.State["dims"]["nStates"]); P=Scalar.Integer(lp["nP"]); co=Scalar.Integer(lp["co"]); ha=Scalar.Integer(lp["ha"]);
             test=Flag(lp["test"]); wp=lp["WP"].Select(x=>(byte)(Flag(x)?1:0)).ToArray();
@@ -53,9 +54,9 @@ namespace Ledger.Simulation
         double Workers(int g,int p)
         {
             int a=3*g;
-            if(adults!=null)return adults[a+1]*D(lp["PW"][p]);
-            if(ages!=null&&ages[a]+ages[a+1]+ages[a+2]>0)return heads[g]*ages[a+1]*D(lp["PW"][p]);
-            return heads[g]*D(lp["PART"][p])/D(lp["HPS"]);
+            if(adults!=null)return adults[a+1]*weights.Weight[p];
+            if(ages!=null&&ages[a]+ages[a+1]+ages[a+2]>0)return heads[g]*ages[a+1]*weights.Weight[p];
+            return heads[g]*weights.Participation[p]/weights.HouseholdSize;
         }
         void Reason(JToken b,string kind,string act,double amount,int? target,params (string name,double value)[] factors)
         {
@@ -71,18 +72,18 @@ namespace Ledger.Simulation
             if(!(wk>0)||from==to)return 0;
             if(adults==null)return MoveFamilies(w,s,from,to,wk);
             transfers??=new NativeMigration.Transfers(w);
-            return transfers.Family(s*P+from,s*P+to,wk/D(lp["PW"][from]))>0?wk:0;
+            return transfers.Family(s*P+from,s*P+to,wk/weights.Weight[from])>0?wk:0;
         }
 
         public static double MoveFamilies(NativeWorld w,int s,int from,int to,double wk)
         {
             if(!(wk>0)||from==to)return 0;
-            var lp=NativeLabour.Parameters(w); int p=Scalar.Integer(lp["nP"]), f=s*p+from,t=s*p+to;
+            var lp=NativeLabour.Parameters(w); var weights=NativeLabour.Weights(lp); int p=Scalar.Integer(lp["nP"]), f=s*p+from,t=s*p+to;
             var h=w.State["households"]; var heads=w.Column<double>(h["heads"]);
             var pop=w.State["pop"];
             if(Flag(pop?["on"]) && w.Column(pop["n"]).Length==heads.Length*3)
             {
-                return new NativeMigration.Transfers(w).Family(f,t,wk/D(lp["PW"][from]))>0?wk:0;
+                return new NativeMigration.Transfers(w).Family(f,t,wk/weights.Weight[from])>0?wk:0;
             }
             double available=NativeLabour.Workers(w,s,from);
             if(!(available>0))return 0;
@@ -224,8 +225,7 @@ namespace Ledger.Simulation
                     double weeks=D(site["crewWeeks"]);
                     if(weeks>0)crews[Scalar.Integer(site["state"])]+=Math.Max(0,Math.Min(weeks/Math.Max(1,D(site["weeks"])),weeks-D(site["workDone"]))-D(site["cpLast"]))*D(lp["CREW"]);
                 }
-            var wages=new double[P]; var rates=new double[P];
-            for(int p=0;p<P;p++) { wages[p]=D(lp["PW"][p]); rates[p]=D(lp["PART"][p])/D(lp["HPS"]); }
+            var wages=weights.Weight; var rates=weights.Rate;
             int sv=Scalar.Integer(lp["sv"]);
             var solver=new LabourMatching(S,P,co,ha,sv,skilled,adults!=null,test,wp,wages,rates,
                 lp["donors"].ToObject<int[][]>(),lp[population?"donors":"openingDonors"].ToObject<int[][]>());
@@ -244,11 +244,6 @@ namespace Ledger.Simulation
                     region.Shares[p]=ages!=null && ages[3*g]+ages[3*g+1]+ages[3*g+2]>0 ? ages[3*g+1] : -1;
                     region.Plot[p]=plots[g];
                     if (sv>=0) region.Servants+=svc[g];
-                }
-                if(skilled)
-                {
-                    region.Qualifications=new double[P*P];
-                    Array.Copy(qualifications,s*P*P,region.Qualifications,0,P*P);
                 }
             }
             var table=w.Data["buildings"];
@@ -281,7 +276,7 @@ namespace Ledger.Simulation
             var quota=w.Column<byte>(l["quotaHit"]);
             var from=Stock(l["from"]); Array.Clear(from,0,from.Length);
             var plotOut=Stock(l["plotOut"]);
-            solver.MatchRegions();
+            solver.MatchRegions(qualifications,from);
             foreach(var plant in solver.buildings) solver.Report(plant);
             for(int s=0;s<S;s++)
             {
@@ -308,7 +303,6 @@ namespace Ledger.Simulation
                     if(plan?.Jobs!=null)plan.Jobs[g]=region.Jobs[p];
                     else NativeWorld.Put(emp["J"],g,region.Jobs[p]);
                 }
-                Array.Copy(region.From,0,from,s*P*P,P*P);
                 foreach(var move in region.Moves) Transfer(s,move.from,move.to,move.amount);
             }
             foreach(var plant in solver.buildings)
@@ -383,8 +377,8 @@ namespace Ledger.Simulation
                 }
             }
             // The solver needs opening plots even while callbacks move families.
-            LabourPlots.Apply(P,co,ha,adults!=null?1:ages!=null?2:0,test,D(lp["HPS"]),
-                co<0?0:D(lp["PW"][co]),co<0?0:D(lp["PART"][co]),wp,states,(double[])plots.Clone(),jobless,owners,Apply);
+            LabourPlots.Apply(P,co,ha,adults!=null?1:ages!=null?2:0,test,weights.HouseholdSize,
+                co<0?0:weights.Weight[co],co<0?0:weights.Participation[co],wp,states,(double[])plots.Clone(),jobless,owners,Apply);
         }
 
         void Groups()
@@ -407,10 +401,9 @@ namespace Ledger.Simulation
             var plotSum=Reset(Stock(h["onPlotS"]));
             var workers=new double[S*P];
             var from=Stock(l["from"]);
-            double size=D(lp["HPS"]);
-            var pw=new double[P];
-            var participation=new double[P];
-            for(int p=0;p<P;p++){pw[p]=D(lp["PW"][p]);participation[p]=D(lp["PART"][p]);}
+            double size=weights.HouseholdSize;
+            var pw=weights.Weight;
+            var participation=weights.Participation;
             for(int s=0;s<S;s++)
             {
                 int start=s*P;

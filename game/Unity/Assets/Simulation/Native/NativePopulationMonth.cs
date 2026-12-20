@@ -40,6 +40,7 @@ namespace Ledger.Simulation
             bool labour = Own(l?["wage"]), plots = labour && ids.Contains("cottagers") && h["onPlot"] != null;
             var par=Values(world["nations"]["par"]);
             var lp=w.Data["labourParams"];
+            var weights=plots?NativeLabour.Weights(lp):null;
             int co=Scalar.Integer(lp["co"]);
             double[] Optional(string key)=>Own(h[key])?Values(h[key]):null;
             var result=PopulationInputs.Calculate(t,first,labour,Own(h["incomeLast"]),Scalar.OptionalReal(p["weeksAcc"])??0,
@@ -52,7 +53,7 @@ namespace Ledger.Simulation
                 Lodging("price"),first?nation.Select(n=>n>=0 && par!=null?par[n]:1).ToArray():null,
                 plots?Values(h["onPlot"]):null,plots?Values(l["plotP0"]):null,plots?Values(l["coOwnS"]):null,
                 plots?Values(l["crewPeas"]):null,plots && Values(p["n"]).Length!=G*3?Values(h["startAges"]):null,
-                plots?new[]{Scalar.Real(lp["PW"][co]),Scalar.Real(lp["PART"][co]),Scalar.Real(lp["HPS"])}:null);
+                plots?new[]{weights.Weight[co],weights.Participation[co],weights.HouseholdSize}:null);
             var inputs=new JObject { ["lit"]=p["lit"], ["first"]=first };
             void Column(string key,double[] values)=>inputs[key]=w.AddColumn(values);
             Column("wage",result.Wage); Column("u",result.U); Column("openings",result.Openings);

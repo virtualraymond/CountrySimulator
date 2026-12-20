@@ -37,6 +37,7 @@ namespace Ledger.Simulation
             readonly Recipes recipes;
             readonly ForecastBook book;
             readonly JObject lp;
+            readonly NativeLabour.Workforce weights;
             readonly bool labour, test, bullion;
             readonly double[] live, reserved, peasants, employed, full, spare, price;
             readonly bool[] hired;
@@ -59,6 +60,7 @@ namespace Ledger.Simulation
                 tables=NativeData.Tables(w.Data);
                 var x=w.State;
                 lp=NativeLabour.Parameters(w);
+                weights=NativeLabour.Weights(lp);
                 ns=Scalar.Integer(x["dims"]["nStates"]); ng=Scalar.Integer(x["dims"]["nGoods"]); nt=tables["buildings"].Count;
                 np=Scalar.Integer(lp["nP"]); co=Scalar.Integer(lp["co"]); sv=Scalar.Integer(lp["sv"]); ha=Scalar.Integer(lp["ha"]);
                 test=Yes(lp["test"]);
@@ -128,7 +130,7 @@ namespace Ledger.Simulation
                 if(q==p || !Worker(p) || p==sv) return 0;
                 if(p==ha) return double.PositiveInfinity;
                 var stock=Col(w,(w.State["pop"] as JObject)?["qualifications"]);
-                return stock==null ? 0 : stock[(s*np+q)*np+p]*Scalar.Real(lp["PW"][p]);
+                return stock==null ? 0 : stock[(s*np+q)*np+p]*weights.Weight[p];
             }
             double Local(int s,int p)
             {
@@ -136,7 +138,7 @@ namespace Ledger.Simulation
                 if(localKnown[key]) return local[key];
                 double free=Jobless(s,p)+(Col(w,w.State["households"]["onPlot"])?[s*np+p]??0);
                 if(!test) for(int q=0;q<np;q++) if(Worker(q) && q!=p)
-                    free+=Math.Min(Qualified(s,q,p),Jobless(s,q)*Scalar.Real(lp["PW"][p])/Scalar.Real(lp["PW"][q]));
+                    free+=Math.Min(Qualified(s,q,p),Jobless(s,q)*weights.Weight[p]/weights.Weight[q]);
                 foreach(int q in (JArray)lp["donors"][p]) free+=Jobless(s,q);
                 localKnown[key]=true;
                 return local[key]=free;

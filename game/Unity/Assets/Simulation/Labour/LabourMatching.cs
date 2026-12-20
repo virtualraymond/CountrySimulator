@@ -153,15 +153,15 @@ namespace Ledger.Simulation
             return give;
         }
 
-        void Allocate(Region s,double[] demand,double[] free,double[] unmet,double[] from)
+        void Allocate(Region s,double[] demand,double[] free,double[] unmet,double[] from,int start=0)
         {
-            Array.Clear(from,0,from.Length);
+            if(from!=null)Array.Clear(from,start,count*count);
             for (int p=0;p<count;p++)
             {
                 double workers=working[p] || p==peasants ? Workers(s,p) : 0;
                 double avail=Math.Max(0,workers-(working[p]?s.Plot[p]:0));
                 double own=Math.Min(avail,demand[p]);
-                from[p*count+p]=own;
+                if(from!=null)from[start+p*count+p]=own;
                 free[p]=avail-own;
                 unmet[p]=demand[p]-own;
             }
@@ -170,7 +170,7 @@ namespace Ledger.Simulation
                 if (unmet[p]<=Eps) break;
                 if (!working[q]) continue;
                 double take=Math.Min(unmet[p],free[q]);
-                if (take>0) { from[p*count+q]+=take; unmet[p]-=take; free[q]-=take; }
+                if (take>0) { if(from!=null)from[start+p*count+q]+=take; unmet[p]-=take; free[q]-=take; }
             }
         }
 
@@ -189,6 +189,7 @@ namespace Ledger.Simulation
         {
             internal readonly List<Line>[] Requests,Incumbents;
             internal readonly double[] Demand,Unmet,Pool;
+            internal double[] Qualifications;
             internal Scratch(int count)
             {
                 Demand=new double[count];Unmet=new double[count];Pool=new double[count];
@@ -201,25 +202,35 @@ namespace Ledger.Simulation
         internal void MatchState(Region s,BinaryWriter output=null) =>
             MatchState(s,output,serial??=new Scratch(count));
 
-        internal void MatchRegions()
+        internal void MatchRegions(double[] qualifications,double[] origins)
         {
-            int workers=Math.Max(1,Math.Min(6,Environment.ProcessorCount/2));
-            if(states.Length<128 || workers==1)
-            {
-                foreach(var region in states)MatchState(region);
-                return;
-            }
-            System.Threading.Tasks.Parallel.For(0,workers,worker=>
+            int workers=states.Length<128 ? 1 : Math.Max(1,Math.Min(6,Environment.ProcessorCount/2));
+            void Solve(int worker)
             {
                 var scratch=new Scratch(count);
-                for(int i=worker;i<states.Length;i+=workers)MatchState(states[i],null,scratch);
-            });
+                for(int i=worker;i<states.Length;i+=workers)
+                {
+                    var state=states[i];
+                    int start=i*count*count;
+                    // Moves adjust eligibility within a region. Keep these writes
+                    // local until the ordered family transfer pass.
+                    if(qualifications!=null)
+                    {
+                        state.Qualifications=scratch.Qualifications??=new double[count*count];
+                        Array.Copy(qualifications,start,state.Qualifications,0,count*count);
+                    }
+                    MatchState(state,null,scratch,origins,start);
+                    state.Qualifications=null;
+                }
+            }
+            if(workers==1)Solve(0);
+            else System.Threading.Tasks.Parallel.For(0,workers,Solve);
         }
 
-        void MatchState(Region s,BinaryWriter output,Scratch scratch)
+        void MatchState(Region s,BinaryWriter output,Scratch scratch,double[] origins=null,int start=0)
         {
             var demand=scratch.Demand;var free=new double[count];var unmet=scratch.Unmet;
-            var from=new double[count*count];var plotOut=new double[count];
+            var from=origins??new double[count*count];var plotOut=new double[count];
             var requests=scratch.Requests;var incumbents=scratch.Incumbents;
             Array.Clear(demand,0,count);
             for(int p=0;p<count;p++){requests[p].Clear(); incumbents[p].Clear();}
@@ -229,7 +240,7 @@ namespace Ledger.Simulation
                 incumbents[line.P].Add(line);
                 if(line.Request>0) requests[line.P].Add(line);
             }
-            Allocate(s,demand,free,unmet,from);
+            Allocate(s,demand,free,unmet,null);
             for(int p=0;p<count;p++) if(unmet[p]>Eps*Math.Max(1,demand[p]))
             {
                 double scale=demand[p]>0 ? (demand[p]-unmet[p])/demand[p] : 0;
@@ -330,11 +341,11 @@ namespace Ledger.Simulation
             foreach(var x in s.Lines){x.Staff+=x.Got;demand[x.P]+=x.Staff;}
             if(hands>=0)demand[hands]+=crew;
             if(servants>=0)demand[servants]+=service;
-            Allocate(s,demand,free,unmet,from);
+            Allocate(s,demand,free,unmet,from,start);
             if (output==null)
             {
                 s.CrewGot=crew; s.CrewPeas=crewPeas; s.ServiceGot=service;
-                s.PlotOut=plotOut; s.Jobs=free; s.From=from;
+                s.PlotOut=plotOut; s.Jobs=free; if(origins==null)s.From=from;
                 for(int p=0;p<count;p++) free[p]=working[p]?Math.Max(0,free[p]):0;
                 return;
             }

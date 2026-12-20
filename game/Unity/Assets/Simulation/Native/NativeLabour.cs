@@ -12,6 +12,28 @@ namespace Ledger.Simulation
         static Recipe Method(NativeWorld w,JObject b) =>
             Methods.GetValue(w.Data,d=>new Recipes(NativeData.Tables(d))).ForBuilding(b);
         public static JObject Parameters(NativeWorld w) => (JObject)w.Data["labourParams"];
+        // Shared by all state and host scans using the same immutable table.
+        internal sealed class Workforce
+        {
+            internal readonly double[] Weight,Participation,Rate;
+            internal readonly double HouseholdSize;
+            internal Workforce(JToken source)
+            {
+                int count=source["PW"].Count();
+                Weight=new double[count]; Participation=new double[count]; Rate=new double[count];
+                HouseholdSize=Scalar.Real(source["HPS"]);
+                for(int p=0;p<count;p++)
+                {
+                    Weight[p]=Scalar.Real(source["PW"][p]);
+                    Participation[p]=Scalar.Real(source["PART"][p]);
+                    Rate[p]=Participation[p]/HouseholdSize;
+                }
+            }
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JToken,Workforce> workforce =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<JToken,Workforce>();
+        internal static Workforce Weights(JToken lp)=>workforce.GetValue(lp,x=>new Workforce(x));
+
         static double At(NativeWorld w,JToken a,int i,double fallback=0)
         {
             if (a is JArray list) return i<list.Count ? Scalar.OptionalReal(list[i])??fallback : fallback;
@@ -76,13 +98,14 @@ namespace Ledger.Simulation
         public static double Workers(NativeWorld w,int s,int p)
         {
             var lp=Parameters(w);var h=w.State["households"];var pop=w.State["pop"] as JObject;
+            var weights=Weights(lp);
             int g=s*Scalar.Integer(lp["nP"])+p,i=g*3;
             if(Flag(pop?["on"]) && pop["n"] is JObject n && w.Column(n).Length==w.Column(h["heads"]).Length*3)
-                return At(w,n,i+1)*Scalar.Real(lp["PW"][p]);
+                return At(w,n,i+1)*weights.Weight[p];
             double heads=At(w,h["heads"],g);
             var a=h["startAges"];
-            if(At(w,a,i)+At(w,a,i+1)+At(w,a,i+2)>0) return heads*At(w,a,i+1)*Scalar.Real(lp["PW"][p]);
-            return heads*Scalar.Real(lp["PART"][p])/Scalar.Real(lp["HPS"]);
+            if(At(w,a,i)+At(w,a,i+1)+At(w,a,i+2)>0) return heads*At(w,a,i+1)*weights.Weight[p];
+            return heads*weights.Participation[p]/weights.HouseholdSize;
         }
         static int Reform(NativeWorld w,int n)
         {
