@@ -92,7 +92,7 @@ function shellHtml() {
           <span class="clock-day"><span id="daytext">—</span><span id="dayfill"></span><span id="dayicon">${icon('sun', { size: 14 })}</span></span>
           <span id="runstate">(Paused)</span></div>
         <span id="speed" role="group" aria-label="speed">${speedDial()}</span>
-        <span class="clock-btns"><button type="button" id="help" title="help (? or H)">${icon('help', { size: 16 })}</button><button type="button" class="spd-st" data-step="1" title="one week, then pause">${icon('step', { size: 15 })}<span class="sr">1 wk</span></button></span>
+        <span class="clock-btns"><button type="button" id="help" title="help (? or H)">${icon('help', { size: 16 })}</button><button type="button" class="spd-st" data-step="1" title="Advance one day and pause. Shift-click to finish the week.">${icon('step', { size: 15 })}<span class="sr">Advance one day</span></button></span>
       </div>
     </header>
     <nav id="nav" aria-label="screens"><button type="button" id="rail-rank" data-open="verdict" title="Your rank among the nations: opens the Verdict"><span id="rank-n">–</span></button>${nav}<button type="button" class="rail-b" id="settings" title="Settings" aria-label="Settings">${navIcon(['ui-nav-settings'], 'gear', 24)}<span class="rail-tip">Settings</span></button></nav>
@@ -330,16 +330,19 @@ async function boot() {
   const drawDue = () => { if (pending) draw(); };
   store.subscribe(() => { if (!pending) { pending = true; requestAnimationFrame(drawDue); setTimeout(drawDue, 250); } });
 
-  // the clock: month and year large, the week of the month on a bar with a sun / moon (V3 day bar)
+  // The 4-4-5 calendar has months of 28 or 35 days. Show the week and day within it.
   const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   let flagDone = false;
   function clockText(d) {
     if (!d) return;
     $('#datetext').textContent = `${MONTH_NAMES[d.month] ?? dateText(d)} ${d.year}`;
     const wk = (d.weekOfMonth ?? 0) + 1;
-    $('#daytext').textContent = `Week ${wk}`;
-    $('#dayfill').style.width = `${Math.min(100, wk * 25)}%`;
-    const night = (d.week ?? wk) % 2 === 1;
+    const day = (d.dayOfWeek ?? 0) + 1;
+    $('#daytext').textContent = `Wk ${wk} · Day ${day}/7`;
+    $('#dayfill').style.width = `${100 * day / 7}%`;
+    $('.clock-day').title = day === 7 ? 'The economy settles at the end of today.'
+      : `Orders settle at the end of day 7. ${8 - day} days until settlement.`;
+    const night = day === 7;
     const di = $('#dayicon'); if (di && di.dataset.n !== String(night)) { di.dataset.n = String(night); di.innerHTML = icon(night ? 'moon' : 'sun', { size: 14 }); }
     if (!flagDone && ctx.meId) {   // the nation's flag in the crest (art/fl-<nation>; until it exists, a banner in the nation's colour)
       flagDone = true;
@@ -351,7 +354,7 @@ async function boot() {
 
   function setSpeed(v) {
     speed = v;
-    if (v === 0) sim.pause(); else { lastSpeed = v; sim.run(v); for (const n of document.querySelectorAll('#toasts .tn-pause')) n.remove(); }
+    if (v === 0) sim.pause(); else { lastSpeed = v; sim.run(v, true); for (const n of document.querySelectorAll('#toasts .tn-pause')) n.remove(); }
     const si = SPEEDS.indexOf(v);
     for (const b of document.querySelectorAll('#speed [data-speed]')) {
       b.classList.toggle('on', String(b.dataset.speed) === String(v));
@@ -366,6 +369,7 @@ async function boot() {
     rs.textContent = v === 0 ? '(Paused)' : v === 'max' ? '(Top speed)' : `(${v} weeks a second)`;
   }
 
+  sim.on('day', (m) => { store.day(m); clockText(store.date); });
   sim.on('snapshot', (s) => store.snapshot(s));
   sim.on('error', (e) => {
     if (e.where === 'detail') return;            // answered through the detail promise
@@ -403,7 +407,7 @@ async function boot() {
     if (sp) { setSpeed(sp.dataset.speed === 'max' ? 'max' : Number(sp.dataset.speed)); return; }
     if (e.target.closest('#speed [data-play]')) { setSpeed(speed === 0 ? lastSpeed : speed); return; }
     const st = e.target.closest('#topbar [data-step]');   // only the clock's step (laws.js buttons carry data-step too)
-    if (st) { setSpeed(0); sim.step(Number(st.dataset.step)); }
+    if (st) { setSpeed(0); if (e.shiftKey) sim.step(1); else sim.stepDay(); }
   });
   const syncSize = (row) => {   // show the size in force on the settings row
     const v = row?.querySelector('b'); if (v) v.textContent = pct(uiSize());

@@ -66,7 +66,7 @@ function draw() {
     return { key: r.slot, sv: { slot: (r.kind === 'auto' ? 1000 : 0) + r.n, date: m ? Number(m.date) || null : null, saved: m ? (Number(m.savedAt) || null) : null }, cells: {
       slot: who,
       game: m ? `${icon('flag')}${esc(nationName(m.nation))} <small>${icon('map')}${esc(m.map ?? '?')}</small>` : `<span class="na">${icon('info')}empty</span>`,
-      date: m ? `${icon('calendar')}${esc(dateText(m.date))}` : '',
+      date: m ? `${icon('calendar')}${esc(dateText(m.date) + (m.date?.dayOfWeek != null ? ' · Day ' + (m.date.dayOfWeek + 1) : ''))}` : '',
       saved: m ? `${icon('timer')}${esc(new Date(m.savedAt).toLocaleString())}` : '',
       act: `${r.kind === 'manual' ? `<button type="button" data-sv="save" data-slot="${r.slot}">${icon('save')}Save here</button>` : ''}`
         + (m ? ` <button type="button" data-sv="load" data-slot="${r.slot}"${sealed ? ' disabled' : ''}>${icon(sealed ? 'lock' : 'play')}Load</button>`

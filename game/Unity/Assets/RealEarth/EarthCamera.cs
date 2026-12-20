@@ -1,0 +1,190 @@
+using System;
+using static System.Math;
+
+namespace Ledger.RealEarth
+{
+    // Map coordinates are east and south in degrees. Screen coordinates start
+    // at the top left of the unobstructed map viewport, in pixels.
+    public sealed class EarthCamera
+    {
+        public const double FieldOfView = 32;
+        static readonly double[] Angles = { 0, 0, 0, 2, 5, 9, 15, 23, 32, 39, 45 };
+        public readonly struct Point
+        {
+            public readonly double X, Y;
+            public Point(double x, double y) { X = x; Y = y; }
+        }
+
+        public double X { get; private set; }
+        public double South { get; private set; } = -4;
+        public double Width { get; private set; }
+        public double Height { get; private set; }
+        public double Zoom => Pow(2, octave);
+        public double Scale => Min(Width / 366, Height / 183) * Zoom;
+        public double Pitch { get; private set; }
+        public double Distance => focal / Scale;
+        public bool ReducedMotion { get; set; }
+        public bool Moving => flight || octave != goal;
+        public static double Wrap(double x) => x - 360 * Floor((x + 180) / 360);
+        static double Limit(double x, double a, double b) => Max(a, Min(x, b));
+        static double Ease(double t) => t * t * (3 - 2 * t);
+        double focal, sin, cos, octave, goal, speed;
+        bool flight;
+        double elapsed, duration, from, routeZoom, dx, dy;
+        Point anchor, pixel, origin;
+        readonly Func<double, double, double> elevation;
+
+        // Elevation is a stable world height in degrees, relative to sea level.
+        public EarthCamera(double width, double height, Func<double, double, double> elevation = null)
+        {
+            this.elevation = elevation ?? ((x, y) => 0);
+            Resize(width, height);
+        }
+
+        public void Resize(double width, double height)
+        {
+            if (!(width > 0 && height > 0)) throw new ArgumentOutOfRangeException();
+            Width = width;
+            Height = height;
+            focal = height / (2 * Tan(FieldOfView * PI / 360));
+            UpdatePitch();
+            Constrain();
+            if (!flight && Moving) SetAnchor(new Point(width / 2, height / 2));
+        }
+
+        void UpdatePitch()
+        {
+            int i = Min((int)octave, Angles.Length - 2);
+            Pitch = Angles[i] + (Angles[i + 1] - Angles[i]) * Ease(Min(1, octave - i));
+            sin = Sin(Pitch * PI / 180);
+            cos = Cos(Pitch * PI / 180);
+        }
+
+        void Constrain()
+        {
+            X = Wrap(X);
+            double v = Height / (2 * focal);
+            double north = v * Distance / (cos - v * sin);
+            double south = v * Distance / (cos + v * sin);
+            // At world fit both edges show the deliberate atlas surround.
+            double margin = Max(12 * (1 - Ease(Limit((Zoom - 1) * 4, 0, 1))),
+                Max(0, Max(north - 81, south - 89)));
+            South = Limit(South, -85 + north - margin, 85 - south + margin);
+        }
+
+        public Point Project(Point p)
+        {
+            double h = elevation(p.X, p.Y), z = p.Y - South;
+            double k = focal / (Distance - z * sin - h * cos);
+            return new Point(Width / 2 + Wrap(p.X - X) * k, Height / 2 + (z * cos - h * sin) * k);
+        }
+
+        Point Offset(Point screen, double h)
+        {
+            double v = (screen.Y - Height / 2) / focal;
+            double z = (v * Distance + h * (sin - v * cos)) / (cos + v * sin);
+            return new Point((screen.X - Width / 2) * (Distance - z * sin - h * cos) / focal, z);
+        }
+
+        public Point Ground(Point screen)
+        {
+            var d = Offset(screen, 0);
+            for (int i = 0; i < 8; i++)
+            {
+                var next = Offset(screen, elevation(Wrap(X + d.X), South + d.Y));
+                if ((Abs(next.X - d.X) + Abs(next.Y - d.Y)) * Scale < .001) break;
+                d = next;
+            }
+            return new Point(Wrap(X + d.X), South + d.Y);
+        }
+
+        void SetAnchor(Point p) { pixel = p; anchor = Ground(p); }
+
+        void Pin()
+        {
+            var d = Offset(pixel, elevation(anchor.X, anchor.Y));
+            X = anchor.X - d.X;
+            South = anchor.Y - d.Y;
+            Constrain();
+        }
+
+        public void Stop() { flight = false; speed = 0; goal = octave; }
+
+        public void Wheel(Point p, double notches)
+        {
+            if (flight) Stop();
+            SetAnchor(p);
+            goal = Limit(goal + Limit(notches * .25, -1, 1), 0, 14);
+            if (speed * (goal - octave) <= 0) speed = 0;
+            if (ReducedMotion) Advance(0);
+        }
+
+        public void Drag(Point previous, Point current, double pinchRatio = 1)
+        {
+            if (!(pinchRatio > 0)) throw new ArgumentOutOfRangeException(nameof(pinchRatio));
+            Stop();
+            SetAnchor(previous);
+            pixel = current;
+            octave = goal = Limit(octave + Log(pinchRatio, 2), 0, 14);
+            UpdatePitch();
+            Pin();
+        }
+
+        public void Focus(Point destination, double zoom, double seconds)
+        {
+            Stop();
+            origin = new Point(X, South);
+            dx = Wrap(destination.X - X);
+            dy = destination.Y - South;
+            from = octave;
+            goal = Log(Limit(zoom, 1, 16384), 2);
+            double span = Max(Abs(dx), 2 * Abs(dy));
+            routeZoom = Limit(Log(240 / Max(.001, span), 2), 0, Min(from, goal));
+            duration = Max(.001, seconds);
+            elapsed = 0;
+            flight = true;
+            if (ReducedMotion || seconds <= 0) { elapsed = duration; Advance(0); }
+        }
+
+        public void World() => Focus(new Point(0, -4), 1, .9);
+
+        public void Advance(double seconds)
+        {
+            if (!Moving) return;
+            double dt = Limit(seconds, 0, .033);
+            if (flight)
+            {
+                elapsed += dt;
+                double t = ReducedMotion ? 1 : Min(1, elapsed / duration);
+                double u = Ease(t);
+                // Pull back only for journeys spanning more than one close-up.
+                bool distant = routeZoom < Min(from, goal) - .5;
+                octave = distant ? (t < .5 ? from + (routeZoom - from) * Ease(t * 2)
+                    : routeZoom + (goal - routeZoom) * Ease(2 * t - 1)) : from + (goal - from) * u;
+                double fraction = distant ? Ease(Limit((t - .24) / .52, 0, 1)) :
+                    Abs(goal - from) < 1e-8 ? u : (1 - Pow(2, from - octave)) / (1 - Pow(2, from - goal));
+                X = origin.X + dx * fraction;
+                South = origin.Y + dy * fraction;
+                if (t >= 1) { flight = false; octave = goal; X = origin.X + dx; South = origin.Y + dy; }
+                UpdatePitch();
+                Constrain();
+                return;
+            }
+
+            double error = octave - goal;
+            bool fast = Abs(error) > .55;
+            double omega = fast ? 30 : 40, limit = (fast ? 10 : 6) * dt;
+            double b = speed + omega * error, decay = Exp(-omega * dt);
+            double step = Limit((error + b * dt) * decay - error, -limit, limit);
+            speed = (speed - omega * b * dt) * decay;
+            if (ReducedMotion || Abs(error) < .0001 || (error + step) * error <= 0)
+            {
+                octave = goal;
+                speed = 0;
+            }
+            else octave += step;
+            UpdatePitch();
+            Pin();
+        }
+    }
+}

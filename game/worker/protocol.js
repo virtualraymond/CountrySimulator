@@ -60,7 +60,8 @@ export function receiveRoutes(trade) {
 export const IN = Object.freeze({
   INIT: 'init',       // { seed, startYear, sources: [tablesUrl, mapUrl], nation?, envelope?, checks?, reasons?: 'all' } -> READY
   COMMAND: 'command', // { cmd: { kind, nation, args } }  queued, applied at the start of the next week
-  RUN: 'run',         // { speed }  weeks per second, 0 = paused
+  RUN: 'run',         // { speed, daily? }  weeks per second, 0 = paused
+  DAY: 'day',         // advance one calendar day and pause
   STEP: 'step',       // { weeks }  run this many weeks now, then pause
   DETAIL: 'detail',   // { what, id, args, reqId }  answered between weeks, in arrival order (at most 20 queued) -> DETAIL
   SAVE: 'save',       // { reqId }  -> SAVED
@@ -70,6 +71,7 @@ export const IN = Object.freeze({
 // Worker -> main thread
 export const OUT = Object.freeze({
   READY: 'ready',       // { protocol, tablesHash, dims, week, date, full, me, static, month, history, ids, ... }
+  DAY: 'day',           // { week, dayOfWeek } zero-based, no economic snapshot
   SNAPSHOT: 'snapshot', // { week, date, arrays, cont, alerts, reasons, timing, month? (month end), lists? (on change) }
   DETAIL: 'detail',     // { reqId, what, id, data }
   SAVED: 'saved',       // { reqId, envelope }

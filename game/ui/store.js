@@ -47,6 +47,14 @@ export function createStore() {
       for (const fn of subs) fn(st.snap, api);
     },
 
+    // A calendar tick should not notify every economic screen or replay
+    // alerts. The shell draws only the clock until the next settlement.
+    day(msg) {
+      if (!st.snap || st.week !== msg.week) return;
+      st.date = { ...st.date, dayOfWeek: msg.dayOfWeek };
+      st.snap.date = st.date;
+    },
+
     snapshot(msg) {
       take(msg);
       for (const fn of subs) fn(st.snap, api);

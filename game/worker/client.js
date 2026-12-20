@@ -10,7 +10,8 @@
 //   sim.ready         the READY message
 //   sim.on(type, fn)  subscribe to OUT messages ('snapshot', 'error', ...); returns an unsubscribe
 //   sim.step(weeks)   run N weeks now, then pause
-//   sim.run(speed)    weeks per second; 'max' = as fast as possible
+//   sim.run(speed, daily)  weeks per second. The game opts into seven calendar ticks per week.
+//   sim.stepDay()     advance one day and pause. Day seven settles the week.
 //   sim.pause()
 //   sim.command(cmd)  queue a command { kind, nation, args }
 //   sim.detail(what, id, args) -> Promise<data>  (P9 s.4; rejects with the worker's error message)
@@ -136,7 +137,8 @@ export async function startSim({ network = false, seed = '1', startYear, sources
       return () => listeners.get(type).delete(fn);
     },
     step: (weeks = 1) => send({ type: IN.STEP, weeks }),
-    run: (speed) => send({ type: IN.RUN, speed }),
+    stepDay: () => send({ type: IN.DAY }),
+    run: (speed, daily = false) => send({ type: IN.RUN, speed, daily }),
     pause: () => send({ type: IN.RUN, speed: 0 }),
     command: (cmd) => send({ type: IN.COMMAND, cmd }),
     me: ready.me ?? 0,
