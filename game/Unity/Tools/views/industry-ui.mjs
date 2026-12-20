@@ -1,15 +1,16 @@
 import { HOOKS } from '../core/hooks.js';
+import { explain } from '../worker/explain/index.js';
 import { answerDetail } from '../worker/detail.js';
-import { hasArable, arableUsed } from '../core/map/land.js';
+import { LIMIT, hasArable, arableUsed } from '../core/map/land.js';
 import { HOLDER } from '../core/money.js';
 import { subsidisedOf } from '../core/fiscal/levies.js';
 import { operatingSignals, signals } from '../core/labour/market.js';
 import { staffNumbers } from '../worker/explain/staff.js';
-import { fxRate, lawCap, levelAt, levelLock } from '../core/trade/tariffs.js';
+import { LEVEL_NAMES, LEVEL_FRACTION, fxRate, lawCap, levelAt, levelLock } from '../core/trade/tariffs.js';
 import { median } from '../worker/overlays.js';
 import { saleOffer } from '../core/fiscal/statebuild.js';
 import { liveRetools } from '../core/finance/investment.js';
-import { mixLock, stepOpen } from '../core/research/gates.js';
+import { knows, mixLock, stepOpen } from '../core/research/gates.js';
 import { canonical, idOf, methodRow, stapleMaker, reachParts, replacePart } from '../core/pm.js';
 
 // Match snapshot.comingOf and the browser's buildingCore and productivityAverages readers.
@@ -170,6 +171,56 @@ function comparisons(w,t,site) {
     typeAvg:staff?type/staff:null,allAvg:workers?all/workers:null};
 }
 
+import { stateMood } from '../ui/screens/radicals.js';
+
+// Project the method and step rows used by gmodel. Count queued levels by
+// building type, but current levels only by the recipe actually in use.
+function applications(w,t,n,own) {
+  const rows=new Map(), levels=new Map(), active=new Map(), coming=new Map();
+  const key=(state,good)=>state+'|'+good;
+  function add(map,k,qty){map.set(k,(map.get(k)??0)+qty);}
+  for(const b of w.buildings) {
+    if(!own.has(b.state)||b.plot||b.type==='plots'||b.into!=null)continue;
+    const method=methodRow(t,b.type,b.method);
+    for(const id of String(b.method).split('+'))add(active,id,1);
+    for(const id of new Set(method?.outputs?.map(o=>o.good)))add(levels,key(b.state,id),b.levels??b.built??0);
+  }
+  const products=new Map();
+  for(const row of [...(t.methods?.rows??[]),...(t.methodsteps?.rows??[])]) {
+    const type=row.building;
+    if(!type||row.group==='alias'||(row.delta&&type==='plots'))continue;
+    const def=t.buildings.rows[t.buildings.index.get(type)];
+    const needs=[...new Set([...(row.needs??[]),...(row.delta?[]:def?.unlockTechs??[])])]
+      .filter(id=>t.techs&&!knows(w,t,n,id));
+    for(const side of ['outputs','inputs'])for(const x of (row.delta??row)[side]??[]) {
+      if(!(x.qty>0))continue;
+      if(!rows.has(x.good))rows.set(x.good,[]);
+      rows.get(x.good).push({side,type,name:row.name??row.id,qty:x.qty,needs,sites:active.get(row.id)??0});
+      if(side==='outputs'&&!row.delta){
+        if(!products.has(type))products.set(type,new Set());
+        products.get(type).add(x.good);
+      }
+    }
+  }
+  for(const x of [...(w.sites??[]),...(w.fiscal?.queue??[])]) {
+    if(!own.has(x.state)||x.abandoned||x.done||x.type==='plots')continue;
+    for(const id of products.get(x.type)??[])add(coming,key(x.state,id),x.size??0);
+  }
+  return (id,item)=>{
+    item.uses=(rows.get(id)??[]).sort((a,b)=>Number(!!a.needs.length)-Number(!!b.needs.length)||b.sites-a.sites);
+    item.maker=item.uses.find(x=>x.side==='outputs'&&!x.needs.length)?.type??null;
+    const limit=LIMIT[item.maker];
+    for(const state of own) {
+      const row=t.states.rows[state],local=item.local[row.id];
+      local.levels=levels.get(key(state,id))??0;
+      local.queued=coming.get(key(state,id))??0;
+      local.host=!!item.maker&&(!limit||(limit[0]==='dep'?
+        row.deposits?.some(d=>d.good===limit[1]&&d.known>0)===true:
+        row.slots?.[limit[1]]>0&&(!limit[2]||row.crops?.includes(limit[2])===true)));
+    }
+  };
+}
+
 // Match goodcard.goodFacts when no settled order tally is available. The
 // primary output gives throughput, not sell orders, so keep these as estimates.
 function throughputs(w,t,own) {
@@ -228,7 +279,8 @@ export function industry(sim, n, route, selected, hhBuy) {
     const history=(outputHistory.get(sim)??[]).filter(x=>x.siteData.length>3*index)
       .map(x=>({week:x.week,profit:x.siteData[3*index],made:x.siteData[3*index+1],staff:x.siteData[3*index+2]}));
     const b=w.buildings[index];
-    return {record:{methods:record.methods,staffFill:b.staffFill,bOutM:HOOKS.outMult(w,b.state,index),
+    return {record:{bstaff:explain({sim,me:n},'bstaff:'+selected),buse:explain({sim,me:n},'buse:'+selected),
+      methods:record.methods,staffFill:b.staffFill,bOutM:HOOKS.outMult(w,b.state,index),
       bReserve:Array.isArray(b.emp)?operatingSignals(w,b).res:null,...comparisons(w,t,b),
       shares,levels,nudges,loans,workforce,hires,staffShort,stockView,trade,admin,history,
       process:siteProcess(w,t,w.buildings[index])}};
@@ -251,6 +303,9 @@ export function industry(sim, n, route, selected, hhBuy) {
   const cap = own.has(capital) ? capital : states[0];
   if(route==='state') {
     const s=target??cap, hv=w.harvest?.on?w.harvest:null;
+    const p=w.politics;
+    extra.mood=stateMood({pHead:w.households.heads,radG:p?.rad,loyG:p?.loy,gainR:p?.gainR,
+      gainL:p?.gainL,monthHeads:p?.monthHeads},s,t.professions?.rows?.length??0);
     extra.land={
       farmed:hasArable(t,s)?arableUsed(w,s):null,
       jobs:w.labour?.plotP0?.[s],
@@ -261,6 +316,7 @@ export function industry(sim, n, route, selected, hhBuy) {
     };
   }
   const m = w.markets, h = w.stocks, count = t.goods.rows.length;
+  const details=route==='good'?applications(w,t,n,own):null;
   const amountsByType=route==='good'?throughputs(w,t,own):null;
   const cleared=route==='good' && m.supply.some((q,i)=>q+m.demand[i]>0);
   const commodities = t.goods.rows.flatMap(({id,name,kind},g)=>{
@@ -278,10 +334,13 @@ export function industry(sim, n, route, selected, hhBuy) {
       item.stock += shelf+inputs+store;
       if (item.local) item.local[t.states.rows[s].id] = {
         price:m.price[i],base:m.base[i],supply:m.supply[i],demand:m.demand[i],fill:m.fill[i],
+        made:w.flows.made?.[i]??m.supply[i],used:w.flows.used?.[i]??m.demand[i],
+        imp:w.flows.shippedIn?.[i]??0,exp:w.flows.shippedOut?.[i]??0,balance:m.supply[i]-m.demand[i],
         stock:shelf+inputs+store,shelf,inputs,store,spoiled:w.flows.spoiled[i]
       };
     }
     if (route==='good') {
+      details(id,item);
       item.history=trends(sim).series({field:'price',index:idx}).values[0];
       const production = new Map(), prices=[];
       const bySide=side=>Array.from(amountsByType.get(id)?.[side]?.values()??[]).sort((a,b)=>b.amount-a.amount);
@@ -296,7 +355,12 @@ export function industry(sim, n, route, selected, hhBuy) {
       item.bought=bySide('inputs');
       const law=w.nations.tariffLevel?.[n]??0;
       const tariff=(dir,key)=>({level:levelAt(w,dir,n,g),...levelLock(w,dir,n,g),
-        tax:lawCap(law,key+'T')>0,subsidy:lawCap(law,key+'S')>0});
+        steps:[3,2,1,0,-1,-2,-3].map(level=>{
+          const cap=lawCap(law,key+(level<0?'S':'T'));
+          return {level,name:LEVEL_NAMES[level],cap,rate:cap*LEVEL_FRACTION[Math.abs(level)]};
+        })});
+      item.duty=w.fiscal?.duty?.[n*count+g]??0;
+      item.net=(w.nations.dutyImp?.[n*count+g]??0)+(w.nations.dutyExp?.[n*count+g]??0);
       item.tariffs=[tariff('import','imp'),tariff('export','exp')];
       let supply=0, demand=0;
       for (let s=0;s<t.states.rows.length;s++) {
