@@ -195,7 +195,7 @@ namespace Ledger.Simulation
                 {
                     int flags=input.ReadByte();
                     if((flags&1)!=0) buildings[i]["ownerType"]=4;
-                    if((flags&2)!=0) buildings[i]["runCap"]=Num();
+                    if((flags&2)!=0) NativeWorld.Put(buildings[i],"runCap",Num());
                 }
                 D(f,"obl4",32*nn);
                 for(int n=0;n<nn;n++)

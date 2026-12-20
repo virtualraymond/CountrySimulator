@@ -10,6 +10,8 @@ namespace Ledger.Simulation
         static double At(NativeWorld w,JToken marker,int i,double fallback=0)
         {
             if(marker==null || marker.Type==JTokenType.Null) return fallback;
+            if (marker is JArray values)
+                return i >= 0 && i < values.Count ? (double?)values[i] ?? fallback : fallback;
             var a=w.Column(marker);
             return i<a.Length?Convert.ToDouble(a.GetValue(i)):fallback;
         }

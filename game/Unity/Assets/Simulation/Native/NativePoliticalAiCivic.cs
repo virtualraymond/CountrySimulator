@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json.Linq;
+
+namespace Ledger.Simulation
+{
+    public static partial class NativePoliticalAi
+    {
+        static int Movements(Desk ctx)
+        {
+            var w = ctx.W;
+            int n = ctx.N;
+            if (!(w.State["politics"] is JObject p) || !(p["mov"] is JObject mov)) return 1;
+            var list = mov["list"].Where(m => (int)m["nation"] == n).ToArray();
+            if (list.Length == 0) return 1;
+            int g = (int)Read(w, p, "ruling", n);
+            double free = NativeMovements.Capacity(w, n) - 200 * list.Count(m => m["action"] is JObject);
+            bool permitted = free >= 200 && NativeMovements.Press(w, n) != 0;
+            var rows = LawRows(w);
+            var flat = rows.SelectMany(a => a).ToArray();
+            var data = new List<double>();
+            var moves = new JArray();
+            bool rank = g >= 0 && free >= 200;
+            foreach (int row in flat) data.Add(rank ? NativePolitics.Stance(w, n, g, row) : 0);
+            foreach (var m in list)
+            {
+                var action = m["action"] as JObject;
+                bool ok = permitted && action == null;
+                moves.Add(new JArray(m["id"], m["activism"], (string)action?["kind"] == "suppress", action != null, ok, ok));
+                var stances = w.Data["movements"]["rows"][(int)m["type"]]["stances"];
+                foreach (int row in flat)
+                {
+                    var law = w.Data["laws"]["rows"][row];
+                    string id = (string)law["id"];
+                    data.Add(rank ? ((int?)stances?[(string)law["group"]]?[id.Substring(id.IndexOf('.') + 1)] ?? 0) : 0);
+                }
+            }
+            var result = CivicDesk.Run(new JObject
+            {
+                ["desk"] = "movements",
+                ["free"] = free,
+                ["g"] = g,
+                ["moves"] = moves,
+                ["steps"] = new JArray(rows.Select(a => a.Length)),
+                ["data"] = Pack(data)
+            });
+            foreach (var action in result["actions"])
+            {
+                var m = list[(int)action[0]];
+                string act = (string)action[1];
+                var activism = Factor("activism", m["activism"]);
+                var support = Factor("support", m["support"]);
+                var reason = act == "cancel_suppress" ? Details("movement", m["typeId"], null, activism) :
+                    act == "suppress" ? Details("movement", m["typeId"], m["activism"], activism, Factor("conflict", action[2]), support) :
+                    Details("movement", m["typeId"], m["support"], Factor("agreement", action[2]), support);
+                if (ctx.Queue(act == "cancel_suppress" ? "movement_cancel_action" : "movement_" + act,
+                    new JObject { ["movement"] = m["id"] }, act, reason, "movements")) break;
+            }
+            return 1;
+        }
+
+        // Read-only quote. A sole share mirrors the building, including stale saves.
+        public static JObject[] OwnerShares(NativeWorld w, JObject bd, int n)
+        {
+            string type = (string)bd["type"];
+            var buildings = w.Data["buildings"];
+            int? row = (int?)buildings["index"][type];
+            if ((bool?)bd["plot"] == true || (bool?)bd["closed"] == true || bd["into"]?.Type != null && bd["into"].Type != JTokenType.Null ||
+                Read(w, w.State["states"], "nation", (int)bd["state"]) != n || type == "school" || type == "trade_centre" ||
+                row.HasValue && (bool?)buildings["rows"][row.Value]["public"] == true) return Array.Empty<JObject>();
+            var shares = bd["shares"] as JArray;
+            if (shares == null || shares.Count <= 1)
+            {
+                double levels = (double?)bd["levels"] ?? 0;
+                if (!(levels > 0)) levels = Math.Max(1, Math.Ceiling(Math.Max((double?)bd["built"] ?? 0, (double?)bd["capacity"] ?? 0) - 1e-6));
+                shares = new JArray(new JObject
+                {
+                    ["type"] = (int?)bd["ownerType"] ?? 3,
+                    ["id"] = (int?)bd["ownerNation"] ?? n,
+                    ["lv"] = levels,
+                    ["book"] = (double?)bd["book"] ?? 0,
+                    ["cash"] = (double?)bd["cash"] ?? 0,
+                    ["loanIds"] = bd["loanIds"] as JArray ?? new JArray(),
+                    ["heldBy"] = (bool?)bd["bankHeld"] == true ? bd["heldBy"] : null
+                });
+            }
+            return shares.OfType<JObject>().Where(x => (int)x["type"] == 3 && (x["heldBy"] == null || x["heldBy"].Type == JTokenType.Null) && (double)x["lv"] > 0)
+                .OrderBy(x => x["loanIds"].Any()).ThenByDescending(x => (double)x["lv"]).ThenBy(x => (int)x["id"]).ToArray();
+        }
+
+        static int Nationalize(Desk ctx)
+        {
+            var w = ctx.W;
+            var s = w.State;
+            int n = ctx.N;
+            if (Read(w, s["nations"], "econ", n) != 3) return 0;
+            if (!(s["politics"] is JObject p)) return 2;
+            var pieces = new List<double>();
+            int count = (int)s["dims"]["nStates"];
+            if (p["rad"] is JObject rad && s["households"]["heads"] is JObject)
+            {
+                int groups = w.Column(rad).Length / count;
+                for (int state = 0; state < count; state++) if (Read(w, s["states"], "nation", state) == n)
+                        for (int i = state * groups; i < (state + 1) * groups; i++)
+                        {
+                            pieces.Add(Read(w, s["households"], "heads", i));
+                            pieces.Add(Read(w, p, "rad", i));
+                        }
+            }
+            var buildings = new JArray();
+            var all = (JArray)s["buildings"];
+            for (int i = 0; i < all.Count; i++)
+            {
+                var bd = (JObject)all[i];
+                var shares = OwnerShares(w, bd, n);
+                if (shares.Length == 0) continue;
+                var parts = new JArray();
+                foreach (var sh in shares)
+                {
+                    int owner = (int)sh["id"];
+                    var loans = new JArray();
+                    foreach (var id in sh["loanIds"])
+                    {
+                        var l = NativeFirms.LoanById(w, id);
+                        loans.Add(new JArray((double?)l?["principal"] ?? 0, (double?)l?["arrears"] ?? 0));
+                    }
+                    parts.Add(new JArray(owner, sh["lv"], owner != n && !NativeBlocs.SameBloc(w, n, owner), loans));
+                }
+                buildings.Add(new JArray(i, NativeFirms.BasePrice(w, bd), parts));
+            }
+            var result = CivicDesk.Run(new JObject
+            {
+                ["desk"] = "nationalize",
+                ["treasury"] = Read(w, s["nations"], "treasury", n),
+                ["cut"] = NativeBlocs.Fx(w, n, "natNonMember"),
+                ["data"] = Pack(pieces),
+                ["buildings"] = buildings
+            });
+            foreach (var plan in result["plan"])
+            {
+                var id = all[(int)plan[0]]["id"];
+                ctx.Queue("nationalize", new JObject { ["building"] = id, ["levels"] = plan[1], ["paid"] = plan[2] },
+                    (bool)plan[2] ? "nationalize" : "nationalize_unpaid",
+                    Details("building", id, plan[1], Factor("command_economy", 1), Factor("levels", plan[1])));
+            }
+            return 2;
+        }
+    }
+}

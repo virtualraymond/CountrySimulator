@@ -30,7 +30,7 @@ namespace Ledger.Simulation
             {
                 case 1:case 6:
                     var item=s[type==1?"buildings":"sites"][id];
-                    item["cash"]=(double)item["cash"]+delta;
+                    NativeWorld.Put(item,"cash",(double)item["cash"]+delta);
                     break;
                 case 2:D(w,s["households"],"cash")[id]+=delta;break;
                 case 3:case 5:
