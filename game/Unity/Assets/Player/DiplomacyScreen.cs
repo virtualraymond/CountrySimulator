@@ -404,7 +404,7 @@ namespace Ledger.Player
                 Copy(body,"Recent moves",18,true);
                 if(!c["moves"].Any())Copy(body,"No recorded moves yet.");
                 foreach(var m in c["moves"].Take(6))Move(body,c,m);
-                Act(body,"All moves by "+c["name"],()=>Moves(index+2));
+                Act(body,"All moves by "+c["name"],()=>Moves(id));
             }
 
             void Claims(string id)
@@ -460,11 +460,12 @@ namespace Ledger.Player
             void Move(VisualElement feed, JToken country, JToken move) =>
                 Copy(feed,$"Week {move["week"]}   ·   {country["name"]}   ·   {move["text"]}").tooltip=(string)move["text"];
 
-            void Moves(int filter)
+            void Moves(string nation=null)
             {
                 StartPage("Moves");
                 Overview();
-                var all = new[] {data["home"]}.Concat(countries).ToArray();
+                // Move filters follow the source table, independent of the relations sort.
+                var all = countries.Append(data["home"]).OrderBy(c=>(int)c["i"]).ToArray();
                 var filters=Row(body);
                 filters.style.width=420;
                 var feed = new VisualElement();
@@ -488,7 +489,7 @@ namespace Ledger.Player
                     chip.tooltip=name;
                 }
                 body.Add(feed);
-                Filter(filter);
+                Filter(nation==null?0:Array.FindIndex(all,c=>(string)c["id"]==nation)+1);
             }
 
             void Formation(VisualElement parent)
@@ -592,12 +593,12 @@ namespace Ledger.Player
                 button.style.width=137;button.style.marginLeft=0;
             }
             Tab("Nations",Nations);
-            Tab("Moves",()=>Moves(0));
+            Tab("Moves",()=>Moves());
             Tab("Trade League",League);
             // Match the country selected in each Chrome comparison capture.
             if(capture=="diplomacy-country" || capture=="diplomacy-score")
                 index=Math.Max(0,Array.FindIndex(countries,x=>me=="usa"?(string)x["id"]=="mex":(int?)x["rank"]==1));
-            if(capture=="diplomacy-moves")Moves(0);
+            if(capture=="diplomacy-moves")Moves();
             else if(capture=="diplomacy-league")League();
             else if(capture=="diplomacy-claim" && countries.Length>0)
             {

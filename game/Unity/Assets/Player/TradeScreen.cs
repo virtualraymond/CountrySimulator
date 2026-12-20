@@ -364,7 +364,9 @@ namespace Ledger.Player
                         foreach(var maker in goods[chosen]["makers"])
                         {
                             string type=(string)maker["type"];
-                            ButtonFor(makers,Name("buildings",type)+"   "+maker["count"],()=>plan(type,null),plan!=null).tooltip="Sites making "+Good(keys[chosen])+". Open construction.";
+                            string producer=type=="plots"?"Subsistence Farming":Name("buildings",type);
+                            ButtonFor(makers,producer+"   "+maker["count"],()=>plan(type,null),plan!=null).tooltip=
+                                producer+" · "+maker["count"]+" of your sites making "+Good(keys[chosen])+". Open construction.";
                         }
                         foreach(var p in goods[chosen]["partners"])
                         {
