@@ -60,7 +60,11 @@ function allegiance(sim,n) {
   // The Chrome model exposes its profession detail as markup. Project just the two
   // weighted values for native labels, using the same owned states and headcounts.
   const a=snapshot.arrays, hasExpected=!!(a.pWl&&a.expectedSol);
-  const professions=m.profs.map(({p,id,name,people,rad,loy})=>{
+  // The Radicals table hides empty rows. Politics also reads this projection and
+  // indexes by profession and interest group, so preserve all source slots here.
+  const byProfession=new Map(m.profs.map(row=>[row.p,row]));
+  const professions=sim.tables.professions.rows.map(({id,name},p)=>{
+    const {people=0,rad=0,loy=0}=byProfession.get(p)??{};
     let actual=0,expected=0;
     if(hasExpected) for(const {s} of states){
       const k=s*sim.tables.professions.rows.length+p, heads=a.pHead[k]||0;
@@ -69,7 +73,14 @@ function allegiance(sim,n) {
     }
     return {id,name,people,rad,loy,actual,expected};
   });
-  return {ready:true,states,professions,total:{people,rad,loy},groups:m.igs,causes,
+  const membership=snapshot.government?.nation===n?snapshot.government.allegiance:null;
+  const names=sim.tables.interest_groups;
+  const groups=G.map(id=>{
+    const counts=(membership??m.igs).find(row=>row.id===id);
+    return {id,name:names.rows[names.index.get(id)]?.name??id,
+      people:counts?.people??0,rad:counts?.rad??0,loy:counts?.loy??0};
+  });
+  return {ready:true,states,professions,total:{people,rad,loy},groups,causes,
     history:m.history.map(({w,r,l})=>({week:w,rad:r,loy:l})),points,
     gain:points==null?0:legitimacyGain(points),pressure:TAX_NAMES[tier],delta:TAX_LEGITIMACY[tier],
     hasExpected,threshold:UNREST.CROSS[0],nation:sim.tables.nations.rows[n].id};

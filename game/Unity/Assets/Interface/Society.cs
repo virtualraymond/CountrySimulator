@@ -212,8 +212,35 @@ namespace Ledger.Player
             }
         }
 
+        sealed class AllegianceView
+        {
+            public int tab;
+            public readonly System.Collections.Generic.HashSet<string> opened=new System.Collections.Generic.HashSet<string>();
+            public readonly string[] keys=new string[5];
+            public readonly bool[] descending=new bool[5];
+        }
+
+        AllegianceView allegianceView;
+        int restoreAllegianceVersion=-1;
+
+        // Each frame owns its own state, including when another Radicals visit
+        // intervenes. A superseding navigation must not inherit a stale request.
+        Action AllegianceReopen()
+        {
+            var saved=allegianceView;
+            return ()=>{
+                allegianceView=saved;
+                restoreAllegianceVersion=navigationVersion+1;
+                Navigate("radicals",null,saved.tab);
+            };
+        }
+
         void AllegiancePanel(VisualElement panel,JObject data,int initialTab)
         {
+            var stateView=restoreAllegianceVersion==navigationVersion && allegianceView!=null
+                ? allegianceView : new AllegianceView{tab=Mathf.Clamp(initialTab,0,4)};
+            restoreAllegianceVersion=-1;
+            allegianceView=stateView;
             if((bool?)data["ready"]==false){
                 ReportCopy(panel,"Radicals and loyalists are not tracked in this game.");
                 return;
@@ -257,10 +284,10 @@ namespace Ledger.Player
             Tile("ui-ic-people",ReportHeads(neutral),"neutral · "+Portion(neutral),Paper);
             var tabs=ReportLine(panel,34);
             var body=new VisualElement();panel.Add(body);
-            int tab=Mathf.Clamp(initialTab,0,4);
-            var opened=new System.Collections.Generic.HashSet<string>();
-            var keys=new string[5];
-            var descending=new bool[5];
+            int tab=stateView.tab;
+            var opened=stateView.opened;
+            var keys=stateView.keys;
+            var descending=stateView.descending;
             void Toggle(string key){
                 if(!opened.Add(key))opened.Remove(key);
                 Draw();
@@ -434,7 +461,7 @@ namespace Ledger.Player
             void Draw(){
                 tabs.Clear();body.Clear();
                 foreach(int i in new[]{0,1,2,3,4}){
-                    var button=ReportLink(tabs,new[]{"Overview","Professions","Interest Groups","States","History"}[i],()=>{tab=i;Draw();});
+                    var button=ReportLink(tabs,new[]{"Overview","Professions","Interest Groups","States","History"}[i],()=>{stateView.tab=tab=i;Draw();});
                     button.style.flexGrow=1;button.style.fontSize=12;
                     ReportTab(button,i==tab);
                 }
