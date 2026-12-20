@@ -9,6 +9,7 @@ namespace Ledger.Simulation
     public sealed partial class AlertViews
     {
         readonly Dictionary<int,Dictionary<string,double>> recovery=new Dictionary<int,Dictionary<string,double>>();
+        static readonly string[] AlertKeys={"state","nation","with","good","group","building"};
         static bool Has(JToken x) => x!=null && x.Type!=JTokenType.Null;
         static bool On(JToken x) => x?.Type switch {
             JTokenType.String=>((string)x).Length>0,
@@ -27,10 +28,19 @@ namespace Ledger.Simulation
             int exponent=(int)(bits>>52);
             long mantissa=bits & ((1L<<52)-1);
             if (exponent>0) mantissa|=1L<<52;
-            var scaled=new System.Numerics.BigInteger(mantissa)*System.Numerics.BigInteger.Pow(10,digits);
             int shift=1075-Math.Max(1,exponent);
-            scaled=shift>0 ? (scaled+(System.Numerics.BigInteger.One<<(shift-1)))>>shift : scaled<<-shift;
+            // At most 53 mantissa bits times 100 fits below 2^60, including rounding.
+            if ((uint)digits<=2 && shift>0)
+            {
+                ulong factor=digits==0?1UL:digits==1?10UL:100UL;
+                ulong units=shift>60?0:((ulong)mantissa*factor+(1UL<<(shift-1)))>>shift;
+                string sign=value<0 && units!=0?"−":"";
+                string integer=(units/factor).ToString("N0",CultureInfo.InvariantCulture);
+                return digits==0?sign+integer:sign+integer+"."+(units%factor).ToString(digits==1?"D1":"D2",CultureInfo.InvariantCulture);
+            }
             var frac=System.Numerics.BigInteger.Pow(10,digits);
+            var scaled=new System.Numerics.BigInteger(mantissa)*frac;
+            scaled=shift>0 ? (scaled+(System.Numerics.BigInteger.One<<(shift-1)))>>shift : scaled<<-shift;
             var whole=(scaled/frac).ToString("N0",CultureInfo.InvariantCulture);
             return (value<0 && scaled!=0?"−":"")+whole+(digits==0?"":"."+(scaled%frac).ToString(CultureInfo.InvariantCulture).PadLeft(digits,'0'));
         }
@@ -96,7 +106,9 @@ namespace Ledger.Simulation
         internal static JObject Info(GameTables t,string me,JObject a)
         {
             string kind=Value(a["kind"],"alert");
-            string key=Value(new[]{"state","nation","with","good","group","building"}.Select(k=>a[k]).FirstOrDefault(Has));
+            string key="";
+            foreach(string field in AlertKeys)
+                if(Has(a[field])) { key=Value(a[field]); break; }
             if (!(Metadata[kind] is JObject row))
                 return new JObject { ["sev"]="blue",["icon"]="info",["text"]=kind.Replace('_',' ').Replace('-',' '),
                     ["levers"]=new JArray(),["bar"]=true,["known"]=false,["key"]=key };

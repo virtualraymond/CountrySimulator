@@ -45,22 +45,35 @@ namespace Ledger.Simulation
             int ns=(int)x["dims"]["nStates"],ng=(int)x["dims"]["nGoods"],np=(int)lp["nP"];
             int prof=(w.Data["professions"]?["rows"] as JArray)?.Count??0;
             var price=x["services"]?["price"];
-            int nk=price is JObject?w.Column(price).Length/ns:0;
+            var services=price is JObject?w.Column(price):null;
+            int nk=services==null?0:services.Length/ns;
+            Array prices=null,sales=null,demand=null,wages=null,basis=null;
             for(int i=0;i<ns;i++) if(Nation(w,i)==n)
             {
-                JArray Slice(JToken field,int stride,int? count=null)
+                if(prices==null)
                 {
-                    var values=w.Column(field);
+                    prices=w.Column(m["price"]);
+                    sales=w.Column(m["sellOrd"]??m["supply"]);
+                    demand=w.Column(m["demand"]);
+                    wages=w.Column(x["labour"]["wage"]);
+                    if(m["base"] is JObject marker) basis=w.Column(marker);
+                }
+                JArray Slice(Array values,int stride,int? count=null)
+                {
+                    int start=i*stride,end=start+(count??stride);
                     var result=new JArray();
-                    for(int j=0;j<(count??stride);j++) result.Add(new JValue(values.GetValue(i*stride+j)));
+                    if(values is double[] numbers)
+                        for(int j=start;j<end;j++) result.Add(new JValue(numbers[j]));
+                    else
+                        for(int j=start;j<end;j++) result.Add(new JValue(values.GetValue(j)));
                     return result;
                 }
                 var row=w.Data["states"]["rows"][i];
-                var inputs=new JObject { ["price"]=Slice(m["price"],ng),["sales"]=Slice(m["sellOrd"]??m["supply"],ng),
-                    ["demand"]=Slice(m["demand"],ng),["services"]=nk>0?Slice(price,nk):new JArray(),
+                var inputs=new JObject { ["price"]=Slice(prices,ng),["sales"]=Slice(sales,ng),
+                    ["demand"]=Slice(demand,ng),["services"]=nk>0?Slice(services,nk):new JArray(),
                     ["yield"]=At(w,x["states"]["fertility"],i,(double?)row["farmYield"]??(double?)row["fertility"]??1),
-                    ["wages"]=Slice(x["labour"]["wage"],np,prof),["workers"]=At(w,x["labour"]["wage"],i*np+(int)lp["generic"]) };
-                if(m["base"] is JObject) inputs["basis"]=Slice(m["base"],ng);
+                    ["wages"]=Slice(wages,np,prof),["workers"]=NativeWorld.NumberAt(wages,i*np+(int)lp["generic"]) };
+                if(basis!=null) inputs["basis"]=Slice(basis,ng);
                 local[i.ToString()]=inputs;
             }
             return local;

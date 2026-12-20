@@ -279,6 +279,7 @@ namespace Ledger.Simulation
             bool rateReady = false;
             JArray rateBlocs = null;
             JToken rateUnion = null;
+            Array unionColumn = null;
             int lastLeader = -1;
             double lastRate = 1;
             double Rate(int n)
@@ -287,11 +288,15 @@ namespace Ledger.Simulation
                 {
                     var diplo = state["diplo"];
                     rateBlocs = diplo?["blocs"] as JArray;
-                    if (rateBlocs != null) rateUnion = diplo["union"];
+                    if (rateBlocs != null)
+                    {
+                        rateUnion = diplo["union"];
+                        if (rateUnion is JObject) unionColumn = world.Column(rateUnion);
+                    }
                     rateReady = true;
                 }
                 if (rateBlocs == null) return 1;
-                int leader = Read(rateUnion, n, -1);
+                int leader = unionColumn == null ? Read(rateUnion, n, -1) : NativeWorld.IntegerAt(unionColumn, n);
                 if (leader < 0) return 1;
                 if (leader == lastLeader) return lastRate;
                 double rate = 1;
@@ -311,29 +316,40 @@ namespace Ledger.Simulation
             var indices=tech==null || techs==null ? null : TechRows.GetValue(techs,IndexTechsCallback);
             var known=indices!=null && tech is JObject ? world.Column(tech) : null;
             int techCount = techs?.Count ?? 0;
-            bool startResolved = false;
-            JArray startRows = null;
-            JToken nationRows = null;
-            double Initial(string field, int n, int fallback)
+            // Index only when creating a service. Duplicate IDs use the first numeric value per field.
+            double[] InitialLevels(string field)
             {
-                if (!startResolved)
+                var levels = new double[nations];
+                if (!(world.Data["startNations"]?["rows"] is JArray rows))
                 {
-                    startRows = world.Data["startNations"]?["rows"] as JArray;
-                    startResolved = true;
+                    Array.Fill(levels, welfare ? 2d : 1d);
+                    return levels;
                 }
-                if (startRows != null)
+                var initial = new Dictionary<string,double>(rows.Count, StringComparer.Ordinal);
+                double? unnamed = null;
+                foreach (var row in rows)
                 {
-                    nationRows ??= world.Data["nations"]["rows"];
+                    var value = row[field];
+                    if (!(value?.Type is JTokenType.Integer or JTokenType.Float)) continue;
+                    string id = (string)row["id"];
+                    if (id == null) unnamed ??= (double)value;
+                    else initial.TryAdd(id, (double)value);
+                }
+                var nationRows = world.Data["nations"]["rows"];
+                double fallback = welfare ? 2 : 1;
+                for (int n = 0; n < nations; n++)
+                {
                     string id = (string)nationRows[n]["id"];
-                    foreach (var row in startRows)
-                        if ((string)row["id"] == id)
-                        {
-                            var value = row[field];
-                            if (value?.Type is JTokenType.Integer or JTokenType.Float)
-                                return (double)value;
-                        }
+                    levels[n] = id == null ? unnamed ?? fallback : initial.TryGetValue(id, out double v) ? v : fallback;
                 }
-                return fallback;
+                return levels;
+            }
+            // Avoid boxing and replacing settled values. Preserve conversions from other numeric types.
+            static void Store(JArray values, int index, double value)
+            {
+                if (values[index] is JValue token && token.Value is double prior &&
+                    BitConverter.DoubleToInt64Bits(prior) == BitConverter.DoubleToInt64Bits(value)) return;
+                values[index] = value;
             }
             void Grow(JObject parent, string name, string law, string field, string[] caps)
             {
@@ -351,9 +367,8 @@ namespace Ledger.Simulation
                 bool isSchools = name == "schools";
                 bool isPolice = name == "police";
                 bool rated = isSchools || isWorkplace;
-                bool seeded = fresh && !security;
+                var initial = fresh && !security ? InitialLevels(field) : null;
                 bool noCaps = caps.Length == 0;
-                int initialFallback = welfare ? 2 : 1;
                 var lawSource=isWorkplace ? state["politics"]?["law"] :
                     state["nations"]?[law] ?? (isSchools ? state["progress"]["eduLaw"] : null);
                 var lawColumn=lawSource is JObject ? world.Column(lawSource) : null;
@@ -377,13 +392,13 @@ namespace Ledger.Simulation
                             if ((known==null ? Read(tech,at) : NativeWorld.IntegerAt(known,at))==1) cap++;
                         }
                     }
-                    double target = seeded ? Initial(field, n, initialFallback) : (double)level[n];
+                    double target = initial == null ? (double)level[n] : initial[n];
                     target = active > 0 ? Math.Max(1, Math.Min(Math.Min(5, cap), target)) : 0;
-                    level[n] = target;
-                    double prior = active <= 0 || seeded ? target : (double)size[n];
+                    Store(level, n, target);
+                    double prior = active <= 0 || initial != null ? target : (double)size[n];
                     double limit = step * (rated ? Rate(n) : 1);
                     double delta = target - prior;
-                    size[n] = prior + (Math.Abs(delta) <= limit ? delta : Math.Sign(delta) * limit);
+                    Store(size, n, prior + (Math.Abs(delta) <= limit ? delta : Math.Sign(delta) * limit));
                 }
             }
             // Detach only the service records this pass can write. All law,

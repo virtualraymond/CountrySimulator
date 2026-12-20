@@ -7,19 +7,29 @@ namespace Ledger.Simulation
 {
     public sealed partial class BudgetViews
     {
+        static readonly string[] SiteFields={"id","type","state","nation","size","weeks","age","stall"};
+        static readonly string[] ReturnFields={"ret","hurdle","exp","cost","raw","signal","coming"};
         static JArray Coming(NativeWorld w,int n)
         {
             var rows=new List<JObject>();
             if(!((w.State["invest"] as JObject)?["pipeline"] is JObject pipeline)) return new JArray();
             int goods=Count(w,"nGoods");
             var pipe=new double[goods]; var made=new double[goods];
-            for(int s=0;s<Count(w,"nStates");s++)
+            int states=Count(w,"nStates");
+            var owners=w.State["states"]["nation"] is JObject marker?w.Column(marker):null;
+            Array planned=null,produced=null;
+            for(int s=0;s<states;s++)
             {
-                if(V(w,w.State["states"]["nation"],s)!=n) continue;
+                if((owners==null?0:NativeWorld.NumberAt(owners,s))!=n) continue;
+                if(planned==null)
+                {
+                    planned=w.Column(pipeline);
+                    if(w.State["flows"]["made"] is JObject field) produced=w.Column(field);
+                }
                 for(int g=0;g<goods;g++)
                 {
-                    pipe[g]+=V(w,pipeline,s*goods+g);
-                    made[g]+=V(w,w.State["flows"]["made"],s*goods+g);
+                    pipe[g]+=NativeWorld.NumberAt(planned,s*goods+g);
+                    if(produced!=null) made[g]+=NativeWorld.NumberAt(produced,s*goods+g);
                 }
             }
             for(int g=0;g<goods;g++)
@@ -36,7 +46,7 @@ namespace Ledger.Simulation
             {
                 if((int)s["nation"]!=n || (bool?)s["done"]==true || (bool?)s["abandoned"]==true) continue;
                 var row=new JObject();
-                foreach(string key in new[]{"id","type","state","nation","size","weeks","age","stall"})
+                foreach(string key in SiteFields)
                     if(s[key]!=null) row[key]=s[key];
                 row["frac"]=(double?)s["crewWeeks"]>0?(double)s["workDone"]/(double)s["crewWeeks"]:1;
                 row["stuck"]=(int?)s["stuck"]??0; row["priority"]=s["priority"]??0;
@@ -88,7 +98,7 @@ namespace Ledger.Simulation
                 if(row["gap"]!=null && gap<=(double)row["gap"]) continue;
                 row["state"]=c["state"]; row["hold"]=hold; row["reason"]=Hold(hold);
                 NativeWorld.Put(row,"gap",gap);
-                foreach(string key in new[]{"ret","hurdle","exp","cost","raw","signal","coming"})
+                foreach(string key in ReturnFields)
                     if(u[key]!=null) { row.Remove(key); row[key]=u[key]; }
             }
             return result;
