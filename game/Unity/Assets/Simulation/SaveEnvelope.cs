@@ -23,6 +23,17 @@ namespace Ledger.Simulation
             string seed, string difficulty, bool network)
         {
             var command = setup.Command(difficulty, nation);
+            var save = Defaults(directory, setup, CampaignSetup.CleanSeed(seed));
+            save.root["nation"] = nation;
+            if (setup.Map == "earth1836" && network) save.State["trade"]["network"] = true;
+            command["seq"] = 0;
+            save.Inbox.Add(command);
+            return save;
+        }
+
+        // Imported seeds are opaque. Only the new campaign form sanitizes them.
+        internal static SaveEnvelope Defaults(string directory, CampaignSetup setup, string seed)
+        {
             string prefix = Path.Combine(directory, setup.Map);
             using var file = File.OpenRead(prefix + ".opening.gz");
             using var gzip = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
@@ -31,10 +42,8 @@ namespace Ledger.Simulation
             if ((string)data["tablesHash"] != setup.Tables.Hash || (int)data["week"] != 0)
                 throw new InvalidDataException("Opening does not match the selected map");
             var draws = GameTables.ReadJson(File.ReadAllText(prefix + ".draws.json"));
-            seed = CampaignSetup.CleanSeed(seed);
             data["seed"] = seed;
             data["rng"] = new JObject { ["seed"] = seed, ["streams"] = new JObject() };
-            data["nation"] = nation;
             var save = new SaveEnvelope(data);
             int Draw(RandomStreams.Stream stream, JToken bounds)
             {
@@ -54,9 +63,6 @@ namespace Ledger.Simulation
                     ["from"] = from, ["to"] = from + Draw(population, region["len"])
                 };
             }
-            if (setup.Map == "earth1836" && network) save.State["trade"]["network"] = true;
-            command["seq"] = 0;
-            save.Inbox.Add(command);
             return save;
         }
 
