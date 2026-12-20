@@ -134,15 +134,9 @@ namespace Ledger.Simulation
                         foreach (string key in new[] { "people", "rad", "loy" }) Add(groups[g], key, (double)jobs[j][key] * factor);
                     }
             data["states"] = states;
-            data["professions"] = new JArray(jobs.Where(job => (double)job["people"] > 0));
-            foreach (var group in groups)
-            {
-                double people = (double)group["people"];
-                if (people <= 0) continue;
-                group["share"] = (double)group["rad"] / people;
-                group["lshare"] = (double)group["loy"] / people;
-            }
-            data["groups"] = new JArray(groups.Where(group => (double)group["people"] > 0));
+            // Politics indexes these rows by table slot. The Radicals screen filters empty rows.
+            data["professions"] = jobs;
+            data["groups"] = groups;
             data["total"] = total;
             data["causes"] = causes;
             data["history"] = history;

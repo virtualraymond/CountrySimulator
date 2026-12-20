@@ -26,9 +26,10 @@ const file=name=>join(root,name);
 const json=async name=>JSON.parse(await readFile(file(name),'utf8'));
 const save=(name,obj)=>writeFile(file(name),JSON.stringify(obj));
 console.log('Campaign week scratch',root);
-for(const name of ['catalog.json',map+'.runtime.json',map+'.json',map+'.opening.gz','Runtime'])
+for(const name of ['catalog.json',...[map,'aurelith'].flatMap(id=>['.json','.runtime.json','.native.json','.opening.gz','.trees.json','.draws.json','.save-base.gz','.save-defaults.gz'].map(s=>id+s))])
   await cp(join(source,name),file(name),{recursive:true});
 
+await cp(join(source,'Runtime/events.json'),file('events.json'));
 const tables=await json(map+'.runtime.json');
 for(const t of Object.values(tables)) t.index=new Map(t.rows.map((r,i)=>[r.id,i]));
 const opening=JSON.parse(gunzipSync(await readFile(file(map+'.opening.gz'))));
@@ -135,7 +136,7 @@ if(orders) {
   ];
   schedule[2]=[command('quarantine',{on:false}),command('set_works_pause',{paused:false}),command('debug_free_freight',{on:false}),
     command('set_store_order',{state,good,qtyWeek:0}),command('setBankRate',{rate:2})];
-  const {openingKinds}=await import(pathToFileURL(file('Runtime/views/opening-orders.mjs')));
+  const {openingKinds}=await import(pathToFileURL(join(source,'Runtime/views/opening-orders.mjs')));
   assert.deepEqual([...openingKinds].sort(),Object.keys(COMMAND_HANDLERS).sort());
   const tested=new Set(Object.values(schedule).flat().map(c=>c.kind));
   for(const kind of openingKinds) {
@@ -145,15 +146,6 @@ if(orders) {
   console.log(openingKinds.length,'of',Object.keys(COMMAND_HANDLERS).length,'opening commands routed through C#');
   await save('player-orders.json',schedule);
 }
-
-// Save all unfiltered records before journal truncation and player filtering.
-// These are otherwise transient and do not survive in the envelope.
-const worker=file('Runtime/settlement.mjs');
-const sourceText="import {writeFile} from 'node:fs/promises';\n"+await readFile(worker,'utf8');
-const anchor='const {reasons,scratch} = part.value;';
-assert.equal(sourceText.split(anchor).length,2,'Expected a unique settlement completion point');
-await writeFile(worker,sourceText.replace(anchor,anchor+
-  "\n    await writeFile(join(content,'campaign-events.json'),JSON.stringify({reasons,alerts:sim.world.alerts}));"));
 
 const opts={cwd:import.meta.dirname,stdio:'inherit',windowsHide:true};
 execFileSync('dotnet',['build','Parity.csproj','-c','Release','-o',file('bin'),
@@ -223,12 +215,6 @@ for(let week=1;week<=weeks;week++) {
   console.log(`${map}${network?' network':''}${reload?' reload':''} week ${week} matched the complete save, ${reasons.length} reasons and ${alerts.length} alerts.`);
 }
 if(process.argv.includes('--ledger-fault')) {
-  // Only the disposable worker copy is changed. A production imbalance must
-  // fail the last day before results, autosave or next-week publication.
-  const weekFile=file('Runtime/week.mjs'), code=await readFile(weekFile,'utf8');
-  const close="const breaks=yield {phase:'ledgerClose'";
-  assert.equal(code.split(close).length,2);
-  await writeFile(weekFile,code.replace(close,'world.flows.made[0]+=1e10;\n  '+close));
   execFileSync('dotnet',[file('bin/Parity.dll'),root,'campaign-week','1','fault'],opts);
 }
 await rm(root,{recursive:true,force:true});

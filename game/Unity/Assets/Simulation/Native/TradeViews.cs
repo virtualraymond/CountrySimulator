@@ -166,11 +166,26 @@ namespace Ledger.Simulation
                     active.Add(row);
                 }
                 return new JObject { ["goods"]=new JArray(goods),["desk"]=desk,["live"]=live,["counts"]=counts,["agreements"]=NativeDiplomacy.Agreements(w,n),["moves"]=Moves(),["savings"]=Savings(),
+                    ["railwayResearch"]=RailwayResearch(),
                     ["stopped"]=stopped,["law"]=law,["bands"]=bands,["partners"]=new JArray(partners.Values),
                     ["count"]=count,["interrupted"]=interrupted,["markets"]=Markets(),["weeks"]=26,["income"]=Money("tariffWeek"),
                     ["subsidy"]=Money("subsidyWeek"),["orders"]=active,["canCancel"]=canCancel,["pending"]=pending,
                     ["targets"]=new JArray(t.Rows("nations").Where((_,m)=>m!=n && !Barred(m)).Select(r=>r["id"])),
                     ["embargoes"]=new JArray(embargoes) };
+            }
+
+            JArray RailwayResearch()
+            {
+                var missing = new JArray();
+                if (!t.Has("techs") || t["techs"].Count == 0 || !(w.State["nations"]["tech"] is JObject marker) ||
+                    !(t.Find("buildings","railway")?["unlockTechs"] is JArray required)) return missing;
+                var known = w.Column<byte>(marker);
+                foreach (string id in required)
+                {
+                    int index = t["techs"].IndexOf(id);
+                    if (index < 0 || known[n*t["techs"].Count+index] != 1) missing.Add(id);
+                }
+                return missing;
             }
 
             JArray Markets()

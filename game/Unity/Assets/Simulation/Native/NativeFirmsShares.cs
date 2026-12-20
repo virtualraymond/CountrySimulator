@@ -46,7 +46,7 @@ namespace Ledger.Simulation
                 s["id"]=(int?)b["ownerNation"]??Host(w,b);
                 s["lv"]=levels;
                 foreach (string key in new[]{"book","cash","missedMonths","arrearsWeek"})
-                    s[key]=D(b,key,key=="arrearsWeek"?-1:0);
+                    NativeWorld.Put(s,key,D(b,key,key=="arrearsWeek"?-1:0));
                 s["loanIds"]=Loans(b).DeepClone();
                 if (Flag(b,"bankHeld") && Has(b["heldBy"])) s["heldBy"]=b["heldBy"]; else s.Remove("heldBy");
                 return shares;
@@ -73,13 +73,13 @@ namespace Ledger.Simulation
                 foreach (var id in Loans(c)) if (!Loans(a).Values<long>().Contains((long)id)) Loans(a).Add(id);
                 a["missedMonths"]=Math.Max(D(a,"missedMonths"),D(c,"missedMonths"));
                 a["arrearsWeek"]=Math.Max(D(a,"arrearsWeek",-1),D(c,"arrearsWeek",-1));
-                if (c["div"]!=null) a["div"]=D(a,"div")+D(c,"div");
+                if (c["div"]!=null) NativeWorld.Put(a,"div",D(a,"div")+D(c,"div"));
                 shares.RemoveAt(j);
             }
             for (int i=shares.Count-1;i>=0 && shares.Count>1;i--) if (D(shares[i],"lv")<=0) shares.RemoveAt(i);
             var big=shares.OrderBy(s=>Has(s["heldBy"])).ThenByDescending(s=>D(s,"lv")).ThenByDescending(s=>(int)s["type"]==4).First();
             b["ownerType"]=big["type"]; b["ownerNation"]=big["id"];
-            b["book"]=shares.Sum(s=>D(s,"book"));
+            NativeWorld.Put(b,"book",shares.Sum(s=>D(s,"book")));
             b["loanIds"]=new JArray(shares.SelectMany(s=>Loans(s).Values<long>()).Distinct());
             var active=shares.Where(s=>!Has(s["heldBy"])).ToList();
             b["missedMonths"]=active.Select(s=>D(s,"missedMonths")).DefaultIfEmpty(0).Max();

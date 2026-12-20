@@ -18,7 +18,7 @@ namespace Ledger.Simulation
         readonly Dictionary<(string,string),JObject[]> rows = new Dictionary<(string,string),JObject[]>();
         readonly Dictionary<(string,string,string),JObject> effects = new Dictionary<(string,string,string),JObject>();
 
-        IndustryDirectory(NativeWorld w, int n)
+        internal IndustryDirectory(NativeWorld w, int n)
         {
             world = w;
             state = w.State;
@@ -44,7 +44,7 @@ namespace Ledger.Simulation
         public static JObject Facts(NativeWorld w, int n, bool worldAverages = false) =>
             new IndustryDirectory(w,n).DirectoryFacts(worldAverages);
 
-        (double staff, double need) Staff(JObject b)
+        internal (double staff, double need) Staff(JObject b)
         {
             if (!(b["emp"] is JArray emp)) return (0,0);
             var lines = NativeLabour.Lines(world,b);
@@ -92,6 +92,14 @@ namespace Ledger.Simulation
             var strikes = new HashSet<int>(Rows((state["politics"] as JObject)?["strikes"])
                 .Where(x => (int?)x["until"] > (int)state["week"]).Select(x => (int)x["state"]));
             var buildings = (JArray)state["buildings"];
+            var slots=new Dictionary<(int,string),double>();
+            foreach(var b in buildings)
+            {
+                string slot=IndustryViews.LevelSlot((string)b["type"]);
+                if(slot==null || Flag(b["plot"])) continue;
+                var key=((int)b["state"],slot);
+                slots[key]=slots.GetValueOrDefault(key)+(double)b["capacity"];
+            }
             for (int i = 0; i < buildings.Count; i++)
             {
                 var b = (JObject)buildings[i];
@@ -113,6 +121,7 @@ namespace Ledger.Simulation
                 int s = (int)b["state"];
                 var fact = new JObject();
                 if (!averages) fact["plates"] = Plates(b,i);
+                fact["limit"]=IndustryViews.LevelLimit(tables,b,slots);
                 fact["staff"] = e;
                 fact["need"] = need;
                 fact["staffFill"] = need > 0 ? Math.Min(1,Math.Max(0,e / need)) : (double?)null;
@@ -175,7 +184,7 @@ namespace Ledger.Simulation
                 int s = (int)b["state"];
                 var item = new JObject();
                 Copy(item,b,"id","type","method","capacity","levels");
-                Copy(item,facts["byId"][b["id"].ToString()],"staff","need","staffFill","reserve","strike","queued");
+                Copy(item,facts["byId"][b["id"].ToString()],"limit","staff","need","staffFill","reserve","strike","queued");
                 item["worldAverage"] = facts["worldAverage"];
                 if (facts["typeAverages"][type] is JToken mean) item["typeAverage"] = mean;
                 Copy(item,b,"run");
@@ -197,6 +206,8 @@ namespace Ledger.Simulation
                 if (Sale(b) is JObject sale) item["sale"] = sale;
                 var options = new JArray();
                 var parts = methods.Parts(method);
+                item["plates"]=parts==null?new JArray():new JArray(Groups(parts)
+                    .Where(group=>group=="technique" || Choices(type,group).Length>1).Select(group=>parts[group]));
                 if (!busy.Contains(i) && !Flag(b["bankHeld"]) && parts != null)
                     foreach (var m in Choices(type,"technique"))
                     {
