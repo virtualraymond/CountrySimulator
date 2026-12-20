@@ -15,6 +15,215 @@ namespace Ledger.Player
         CampaignSession pickerSession;
         int pickerWeek;
 
+        void SyncBuildOrders(int week)
+        {
+            if(pickerSession==session && pickerWeek==week)return;
+            submittedLevels.Clear();
+            pickerSession=session;
+            pickerWeek=week;
+        }
+
+        static double? ExpansionEarnings(JObject expansion,double existing)
+        {
+            if(!((double?)expansion?["bal"] is double balance))return null;
+            double drop=-(double?)expansion["impact"]??Math.Max(0,((double?)expansion["balNo"]??balance)-balance)*existing;
+            return balance-drop;
+        }
+
+        Button BuildSeal(VisualElement row,string type,string state,string hint,int diameter)
+        {
+            bool ten=false,front=false;
+            var button=Seal(row,"ui-ic-crane",hint+" · Ctrl for ten levels · Alt for first in queue",diameter,()=>{
+                DirectBuild(type,state,ten?10:1,front);
+                ten=front=false;
+            });
+            button.RegisterCallback<PointerDownEvent>(e=>{ten=e.ctrlKey;front=e.altKey;},TrickleDown.TrickleDown);
+            button.RegisterCallback<KeyDownEvent>(_=>{ten=front=false;});
+            button.SetEnabled(!session.Ended);
+            return button;
+        }
+
+        // Same one-level quote and ordering as the browser's directbuild and stateRows.
+        void DirectBuild(string type,string state=null,int size=1,bool front=false)
+        {
+            string title=(string)setup.Tables.Find("buildings",type)?["name"]??type;
+            void Note(string message,bool blocked)
+            {
+                page.Q("build-notice")?.RemoveFromHierarchy();
+                var toast=new VisualElement{name="build-notice"};
+                toast.style.position=Position.Absolute;
+                toast.style.right=24;
+                toast.style.bottom=24;
+                toast.style.width=370;
+                toast.style.backgroundColor=(Color)new Color32(31,46,53,255);
+                toast.style.paddingLeft=toast.style.paddingRight=10;
+                Edge(toast,Brass);
+                Text(toast,title,16,true);
+                Text(toast,message,14);
+                var links=Row(toast);
+                if(blocked)Control(links,"Choose a state",()=>{if(!busy)Plan(type);});
+                else Control(links,"Construction queue",()=>Open("construction"));
+                Control(links,"Close",toast.RemoveFromHierarchy);
+                Decorate(toast);
+                page.Add(toast);
+                toast.schedule.Execute(toast.RemoveFromHierarchy).StartingIn(8000);
+            }
+            if(busy || session.Ended){Note("Construction orders are unavailable right now.",true);return;}
+            try
+            {
+                SyncBuildOrders(session.Clock.Next.Week);
+                var plan=session.Inspect("plan/"+type)["plan"];
+                var investors=(plan["investors"] as JObject)?["states"] as JArray??new JArray();
+                var estimates=investors.ToDictionary(x=>(string)x["state"]);
+                var rows=plan["states"].Select(x=>{
+                    string id=(string)x["state"];
+                    estimates.TryGetValue(id,out var estimate);
+                    submittedLevels.TryGetValue((type,id),out var sent);
+                    double room=Math.Floor(((double?)estimate?["room"]??double.PositiveInfinity)+1e-9)-sent;
+                    double existing=((double?)x["built"]??0)+((double?)x["queued"]??0)+((double?)x["building"]??0)+sent;
+                    double earn=ExpansionEarnings(estimate?["expand"] as JObject,existing)??(double?)estimate?["bal"]??double.NegativeInfinity;
+                    string why=(string)x["reason"];
+                    if(why==null && (room<1 || (double?)estimate?["cap"]==0 || (string)estimate?["hold"]=="limit"))why="no_room";
+                    return new {id,name=(string)setup.Tables.Find("states",id)?["name"]??id,why,earn,room,sent,leg=(int?)x["leg"]};
+                }).Where(x=>state==null||x.id==state).OrderByDescending(x=>x.why==null).ThenByDescending(x=>x.earn).ThenBy(x=>x.name);
+                var best=rows.FirstOrDefault();
+                if(best==null||best.why!=null)
+                {
+                    Note(best==null?"No eligible state.":best.name+" · "+best.why.Replace('_',' '),true);
+                    return;
+                }
+                double count=Math.Min(Math.Max(1,size),best.room);
+                var args=new JObject {["type"]=type,["state"]=best.id,["size"]=count};
+                if(best.leg.HasValue)args["leg"]=best.leg.Value;
+                if(front)args["front"]=true;
+                session.Issue(JObject.FromObject(new {kind="state_build",nation,args}));
+                submittedLevels[(type,best.id)]=best.sent+count;
+                pending=$"{title} × {count:0} in {best.name} submitted for settlement.";
+                Note(pending,false);
+            }
+            catch(Exception error){Note(error.Message,true);}
+        }
+
+        // Hover cards live outside the ScrollView, so the list cannot clip
+        // forecasts at its right edge. They never intercept pointer input.
+        void BindExpansion(VisualElement line,string type,string name,string place,
+            JToken quote,JToken investor,string reason,double built,double queued,double size,double? room,double? earnings)
+        {
+            VisualElement card=null;
+            void Close()
+            {
+                card?.RemoveFromHierarchy();
+                card=null;
+            }
+            line.RegisterCallback<DetachFromPanelEvent>(_=>Close());
+            line.RegisterCallback<PointerLeaveEvent>(_=>Close());
+            line.RegisterCallback<PointerEnterEvent>(_=>{
+                if(card!=null || line.panel==null)return;
+                var tip=card=new VisualElement {name="expansion-forecast",pickingMode=PickingMode.Ignore};
+                var s=tip.style;
+                s.position=Position.Absolute;
+                s.width=354;
+                s.paddingLeft=s.paddingRight=10;
+                s.paddingTop=s.paddingBottom=8;
+                s.backgroundColor=(Color)new Color32(39,34,33,253);
+                Edge(tip,new Color32(146,117,72,255),1,3);
+                Color green=new Color32(147,211,140,255),red=new Color32(237,133,109,255),
+                    cream=new Color32(233,222,195,255),muted=new Color32(181,173,157,255);
+                string Money(double v)=>(v<0?"−£":"+£")+Math.Abs(v).ToString("N2");
+                void Fact(string key,string caption,Color color,int font=13,bool section=false)
+                {
+                    var band=new VisualElement{pickingMode=PickingMode.Ignore};
+                    band.style.flexDirection=FlexDirection.Row;
+                    band.style.alignItems=Align.Center;
+                    band.style.marginTop=section?6:1;
+                    if(section){band.style.borderTopWidth=1;band.style.borderTopColor=(Color)new Color32(103,87,68,255);}
+                    tip.Add(band);
+                    if(key!=null)Art(band,key,font>14?25:16,font>14?25:16).pickingMode=PickingMode.Ignore;
+                    var text=Text(band,caption,font);
+                    text.style.marginTop=text.style.marginBottom=0;
+                    text.style.marginLeft=key==null?0:4;
+                    text.style.flexGrow=1;
+                    text.style.flexBasis=0;
+                    text.style.minWidth=0;
+                    text.style.color=color;
+                    text.style.whiteSpace=WhiteSpace.Normal;
+                    text.pickingMode=PickingMode.Ignore;
+                }
+                var expansion=investor?["expand"] as JObject;
+                if(reason!=null)
+                {
+                    Fact("ui-ic-warning","Cannot build "+name+" in "+place,red,16);
+                    Fact(null,reason switch {
+                        "locked"=>"Research the required technology first.",
+                        "no_room" or "limit" when (double?)investor?["cap"]==0=>place+" cannot support "+name+".",
+                        "no_room" or "limit"=>"No free levels remain here. Existing and queued projects count toward the limit.",
+                        "no_leg"=>"There is no eligible rail link in this state.",
+                        "law"=>"The economic system reserves this industry for private investment.",
+                        "law_share"=>"Government construction has reached its permitted share.",
+                        "full"=>"The construction queue is full.",
+                        "no_fiscal"=>"Government construction is unavailable.",
+                        "not_own"=>"The government cannot build in a foreign state.",
+                        _=>reason.Replace('_',' ')
+                    },cream,14,true);
+                }
+                else
+                {
+                    Fact(BuildingPaintingKey(type),(built+queued>0?"Expand ":"Build ")+name+" in "+place,cream,16);
+                    Fact(null,$"Size {built:0}"+(queued>0?$" + {queued:0} in progress or queued":"")+(room.HasValue?$" · {room:0} free":""),muted);
+                    if(earnings.HasValue)
+                    {
+                        Fact("ui-ic-coin",Money(earnings.Value)+" predicted earnings / week",earnings>=0?green:red);
+                        double delta=earnings.Value-(double)expansion["bal"];
+                        if((double?)expansion["run"]==0)Fact(null,"No additional sales forecast after pending production.",muted);
+                        else if(built+queued>0 && Math.Abs(delta)>=.005)
+                            Fact(null,$"New level {Money((double)expansion["bal"])}. Price changes on existing and queued levels {Money(delta)}.",muted,12);
+                        if((double?)expansion["prod"] is double productivity)
+                        {
+                            string change=built>0 && (double?)expansion["prodNow"] is double current?" ("+Money(productivity-current)+" from current)":"";
+                            Fact("ui-ic-coin",$"£{productivity:N2} predicted productivity"+change,cream);
+                            Fact(null,"Annual value added per 1,000 workers",muted,12);
+                        }
+                    }
+                    if((double?)quote["cost"] is double cost)
+                        Fact("ui-ic-crane",$"£{cost:N2} construction per level · {quote["weeks"]} weeks",cream,13,true);
+                    foreach(string side in new[]{"out","in"})
+                    {
+                        if(!(expansion?[side] is JArray flows) || flows.Count==0)continue;
+                        Fact(null,side=="out"?"Goods produced per level":"Goods consumed per level",muted,13,true);
+                        foreach(var g in flows)
+                            Fact((string)g["kind"]=="good"?"g-"+g["id"]:"ui-ic-coin",$"{g["name"]}   {(double)g["qty"]:N2}   (£{(double)g["value"]:N2})",side=="out"?green:red);
+                    }
+                    if(expansion?["jobs"] is JArray jobs && jobs.Count>0)
+                    {
+                        Fact(null,"Employment per level",muted,13,true);
+                        foreach(var job in jobs)
+                            Fact("ui-ic-people",$"{job["prof"]}   +{(double)job["n"]*1000:N0}   (£{(double)job["wage"]:N2} /wk)",green);
+                    }
+                    if((double?)investor?["staffFree"] is double free && (double?)investor["staffPerUnit"] is double need && need>0)
+                        Fact("ui-ic-people",$"{free*1000:N0} available · {need*1000:N0} {investor["staffProf"]??"workers"} needed per level",free>=need?green:red,13,true);
+                    if((string)investor?["hold"] is string hold)
+                        Fact(null,"Private investors · "+hold.Replace('_',' '),muted);
+                    else if((bool?)investor?["candidate"]==true && (double?)expansion?["run"]!=0)
+                        Fact(null,"Private investors are willing to build here.",muted);
+                    Fact("ui-ic-crane",$"Click + to queue {size:0} "+(size==1?"level":"levels")+$" · £{size*(double?)quote["cost"]:N2}",cream,13,true);
+                    Fact(null,"Ctrl for 10 · Alt for 1 first · Ctrl+Alt for 10 first",new Color32(141,192,192,255),12);
+                }
+                var anchor=page.WorldToLocal(line.worldBound.position);
+                s.left=Mathf.Max(0,Mathf.Min(page.layout.width-358,anchor.x+line.worldBound.width+8));
+                s.top=4;
+                tip.RegisterCallback<GeometryChangedEvent>(e=>{
+                    float h=e.newRect.height;
+                    if(h<=0)return;
+                    float available=page.layout.height-8;
+                    float scale=Mathf.Min(1,available/h);
+                    tip.style.transformOrigin=new TransformOrigin(Length.Percent(0),Length.Percent(0));
+                    tip.style.scale=new Scale(new Vector3(scale,scale,1));
+                    tip.style.top=Mathf.Clamp(anchor.y-h*scale*.42f,4,Mathf.Max(4,available-h*scale));
+                });
+                page.Add(tip);
+            });
+        }
+
         void ConstructionPicker(JObject view)
         {
             var panel = Panel();
@@ -24,23 +233,20 @@ namespace Ledger.Player
                 Control(panel,"Construction queue",()=>Open("construction"));
                 return;
             }
-            if (pickerSession!=session || pickerWeek!=(int)view["week"])
-            {
-                submittedLevels.Clear();
-                pickerSession=session;
-                pickerWeek=(int)view["week"];
-            }
+            SyncBuildOrders((int)view["week"]);
+            var pendingSubsidies=new HashSet<string>();
             var types=first.Select(x=>(string)x["type"]).ToArray();
             JObject Building(string id)=>setup.Tables.Find("buildings",id);
             string Name(string id)=>(string)Building(id)?["name"] ?? id;
             string Group(string id)=>((string)Building(id)?["group"] ?? "Other").Split(':',',','(')[0].Split(new[]{" and "},StringSplitOptions.None)[0].Trim();
             string State(string id)=>(string)setup.Tables.Find("states",id)?["name"] ?? id;
-            string Icon(string id)=>paintings?["bi-"+id]!=null ? "bi-"+id : id=="construction" ? "ui-ic-crane" : "ui-rail-building";
+            string Icon(string id)=>BuildingPaintingKey(id);
             string selected=(string)view["pickedType"];
             if (!types.Contains(selected)) selected=types[0];
             string group=Group(selected);
             int levels=1;
             bool availableOnly=false;
+            JObject forecast=null;
             var dock=new VisualElement { name="plans" };
             page.Add(dock);
             dock.style.backgroundImage=Lacquer(true);
@@ -78,20 +284,40 @@ namespace Ledger.Player
                 tiles.contentContainer.style.justifyContent=catalog.Count>14 ? Justify.FlexStart : Justify.Center;
                 foreach (string id in catalog)
                 {
-                    var item=ButtonAt(tiles,"",()=>{ selected=id; PaintDock(); PaintRows(); },id==selected);
+                    var item=ButtonAt(tiles,"",()=>{
+                        if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek)return;
+                        selected=id;
+                        LoadForecast();
+                    },id==selected);
                     item.style.flexDirection=FlexDirection.Column;
                     item.style.flexShrink=0;
                     item.style.paddingLeft=item.style.paddingRight=2;
                     item.style.width=86;
-                    item.style.height=87;
+                    item.style.height=91;
                     item.style.alignItems=Align.Center;
                     item.style.justifyContent=Justify.Center;
-                    Art(item,Icon(id),38,38);
+                    Art(item,Icon(id),42,42);
+                    double built=(double?)forecast?["builtByType"]?[id]??0;
+                    double queued=plan["queue"].Concat(plan["sites"]).Where(x=>(string)x["type"]==id)
+                        .Sum(x=>(double?)x["size"]??1)+submittedLevels.Where(x=>x.Key.type==id).Sum(x=>x.Value);
+                    void Corner(string text,bool right)
+                    {
+                        var tag=Text(item,text,12,true);
+                        tag.style.position=Position.Absolute;
+                        tag.style.top=0;
+                        tag.style.marginTop=0;
+                        if(right) tag.style.right=1;else tag.style.left=1;
+                        tag.style.backgroundColor=(Color)new Color32(18,29,25,210);
+                        tag.style.color=(Color)(right?new Color32(244,203,122,255):new Color32(159,218,137,255));
+                        tag.pickingMode=PickingMode.Ignore;
+                    }
+                    if(built>0)Corner(built.ToString("0.#"),false);
+                    if(queued>0)Corner("+"+queued.ToString("0.#"),true);
                     if ((string)first[Array.IndexOf(types,id)]["reason"]=="locked")
                     {
                         var icon=Art(item,"ui-ic-lock",16,16);
                         icon.style.position=Position.Absolute;
-                        icon.style.right=icon.style.top=2;
+                        icon.style.right=2; icon.style.top=queued>0?19:2;
                         item.style.opacity=.65f;
                     }
                     var title=Text(item,Name(id),11);
@@ -110,141 +336,317 @@ namespace Ledger.Player
                     item.tooltip=Name(id)+" · Select to compare state estimates";
                 }
             }
-            var hero=WelcomeLine(panel,Icon(selected),42);
+            var hero=WelcomeLine(panel,Icon(selected),40);
+            hero.style.justifyContent=Justify.Center;
             var picture=hero.Q<Image>();
             var heading=Text(hero,"",16,true);
             heading.style.flexShrink=1;
-            var estimate=Text(panel,"",13,true);
-            estimate.style.unityTextAlign=TextAnchor.MiddleCenter;
+            heading.style.unityTextAlign=TextAnchor.MiddleCenter;
+            var priceBand=WelcomeLine(panel,"ui-ic-crane",19);
+            priceBand.style.justifyContent=Justify.Center;
+            var estimate=Text(priceBand,"",15,true);
+            estimate.style.marginTop=1;
+            estimate.style.marginBottom=3;
             var links=Row(panel);
-            links.style.marginBottom=1;
-            ButtonAt(links,"Construction queue",()=>Open("construction"));
+            links.style.marginBottom=2;
+            links.style.justifyContent=Justify.Center;
+            ButtonAt(links,"Queue",()=>Open("construction"));
             ButtonAt(links,"Technology",()=>Open("research"));
-            var filter=ButtonAt(links,"All states",null);
-            filter.style.color=Paper;
-
-            filter.tooltip="Toggle between all states and eligible states only";
+            var filter=ButtonAt(links,"All states",()=>{});
+            filter.tooltip="Toggle between every state and eligible states only";
             var sizes=Row(panel);
             sizes.style.marginBottom=1;
-            Button all=null;
-            var status=Text(panel,(string)view["result"] ?? "",13,true);
-            var list=new VisualElement();
-            panel.Add(list);
-            var orders=new Dictionary<string,JObject>();
-            all=ButtonAt(panel,"Build all",()=>Queue(null));
-            filter.clicked+=()=>{availableOnly=!availableOnly; PaintRows();};
-            all.PlaceInFront(sizes);
-
-            void Queue(string target)
+            sizes.style.justifyContent=Justify.Center;
+            string sort="Balance";
+            bool reverse=false;
+            var orders=new List<(string id,double? room,JObject args)>();
+            const string shortcuts="Ctrl+click queues 10. Alt+click puts 1 first. Ctrl+Alt+click puts 10 first.";
+            Button Order(VisualElement root,string caption,string target)
             {
+                bool ctrl=false,alt=false;
+                var button=ButtonAt(root,caption,()=>{
+                    bool ten=ctrl,front=alt;
+                    ctrl=alt=false;
+                    Queue(target,ten,front);
+                });
+                button.RegisterCallback<PointerDownEvent>(e=>{ctrl=e.ctrlKey;alt=e.altKey;},TrickleDown.TrickleDown);
+                button.RegisterCallback<KeyDownEvent>(_=>{ctrl=alt=false;});
+                button.tooltip=shortcuts;
+                return button;
+            }
+            Button all=null;
+            Label status=null;
+            VisualElement list=null;
+            all=Order(panel,"Build All",null);
+            status=Text(panel,(string)view["result"]??"",13,true);
+            status.style.marginTop=status.style.marginBottom=1;
+            list=new VisualElement();
+            panel.Add(list);
+            void LoadForecast()
+            {
+                if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek)
+                {
+                    status.text="Refresh construction to see the current estimates.";
+                    return;
+                }
+                try
+                {
+                    forecast=(JObject)session.Inspect("plan/"+selected)["plan"];
+                    if(forecast==null)throw new InvalidOperationException("Missing construction forecast.");
+                }
+                catch(Exception e){forecast=null;status.text="Forecast unavailable. "+e.Message;}
+                PaintDock();
+                PaintRows();
+            }
+            void Queue(string target,bool ten,bool front)
+            {
+                if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek || session.Ended)
+                {
+                    status.text="Refresh the construction panel before ordering.";
+                    return;
+                }
                 double total=0;
                 int count=0;
                 string error=null;
-                foreach (var pair in orders)
+                var lines=orders.Where(x=>target==null||x.id==target);
+                foreach(var pair in front?lines.Reverse():lines)
                 {
-                    if (target!=null && pair.Key!=target) continue;
+                    var args=(JObject)pair.args.DeepClone();
+                    if(ten||front)args["size"]=Math.Min(ten?10:1,pair.room??double.PositiveInfinity);
+                    if(front)args["front"]=true;
                     try
                     {
-                        session.Issue(new JObject {["kind"]="state_build",["nation"]=view["nation"],["args"]=pair.Value});
-                        var key=(selected,pair.Key);
+                        session.Issue(new JObject {["kind"]="state_build",["nation"]=view["nation"],["args"]=args});
+                        var key=(selected,pair.id);
                         submittedLevels.TryGetValue(key,out double sent);
-                        double size=(double)pair.Value["size"];
+                        double size=(double)args["size"];
                         submittedLevels[key]=sent+size;
                         total+=size;
                         count++;
                     }
-                    catch(Exception e) {error=e.Message;break;}
+                    catch(Exception e){error=e.Message;break;}
                 }
                 pending=$"{Name(selected)} · {total:0.##} levels submitted in {count} state(s). Check the queue after settlement.";
-                status.text=pending+(error==null ? "" : " "+error);
-                PaintRows();
+                status.text=pending+(error==null?"":" "+error);
+                LoadForecast();
             }
-
             void PaintRows()
             {
                 heading.text="Select in which State to build "+Name(selected);
                 picture.image=Painting(Icon(selected));
                 sizes.Clear();
-                Text(sizes,"Levels    ",13);
-                foreach (int value in new[]{1,5,10,100,0})
-                    ButtonAt(sizes,value==0 ? "Max" : value.ToString(),()=>{levels=value; PaintRows();},levels==value);
+                Text(sizes,"Levels   ",13);
+                foreach(int value in new[]{1,5,10,0})
+                    ButtonAt(sizes,value==0?"Max":value.ToString(),()=>{levels=value;PaintRows();},levels==value).style.width=44;
                 list.Clear();
                 orders.Clear();
                 filter.text=availableOnly?"Eligible only":"All states";
                 int column=Array.IndexOf(types,selected);
-                var prices=plan["states"].Select(x=>(double?)x["choices"][column]["cost"]).Where(x=>x.HasValue).Select(x=>x.Value).ToArray();
-                estimate.text=prices.Length==0 ? "No construction estimate" :
-                    prices.Max()-prices.Min()<1 ? $"£{prices.Min():N0} per level" : $"£{prices.Min():N0} to £{prices.Max():N0} per level";
-                var header=WelcomeLine(list,null);
-                header.style.backgroundImage=Lacquer(true);
-                void Cell(VisualElement parent,string text,int width)
-                {
-                    var label=Text(parent,text,13);
-                    if (width==0) { label.style.flexGrow=1; label.style.flexShrink=1; label.style.minWidth=0; }
-                    else { label.style.width=width; label.style.flexShrink=0; }
-                    label.style.marginTop=label.style.marginBottom=2;
-                }
-                Cell(header,"State",0); Cell(header,"Room",56); Cell(header,"Levels",53); Cell(header,"Estimate",88); Cell(header,"",42);
-                foreach (var state in plan["states"])
-                {
+                var quotes=plan["states"].Select(x=>x["choices"][column]).ToArray();
+                var prices=quotes.Select(x=>(double?)x["cost"]).Where(x=>x.HasValue).Select(x=>x.Value).OrderBy(x=>x).ToArray();
+                var weeks=quotes.Select(x=>(double?)x["weeks"]).Where(x=>x.HasValue).Select(x=>x.Value).OrderBy(x=>x).ToArray();
+                estimate.text=prices.Length==0?"No construction estimate":$"£{prices[prices.Length/2]:N0} per level"+
+                    (weeks.Length==0?"":$"  ·  {weeks[weeks.Length/2]:0} weeks to build");
+                estimate.tooltip=prices.Length==0?"":$"Local material and labour costs range from £{prices.First():N2} to £{prices.Last():N2}.";
+                var forecasts=((forecast?["investors"] as JObject)?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
+                var predicted=(forecast?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
+                var entries=plan["states"].Select(state=>{
                     string id=(string)state["state"];
+                    forecasts.TryGetValue(id,out var inv);
+                    predicted.TryGetValue(id,out var detail);
                     var quote=state["choices"][column];
                     string reason=(string)quote["reason"];
                     double? room=(double?)quote["room"],cost=(double?)quote["cost"];
                     submittedLevels.TryGetValue((selected,id),out double sent);
-                    if (room.HasValue) room=Math.Max(0,room.Value-sent);
-                    if (room<1 && reason==null) reason="no_room";
-                    double size=levels==0 ? room ?? 1 : Math.Min(levels,room ?? levels);
+                    if(room.HasValue)room=Math.Max(0,Math.Floor(room.Value+1e-9)-sent);
+                    if(reason==null && (room<1 || (string)inv?["hold"]=="limit" || (double?)inv?["cap"]==0))reason="no_room";
+                    double size=levels==0?room??1:Math.Min(levels,room??levels);
                     bool allowed=reason==null && cost.HasValue && !session.Ended;
-                    if (allowed)
-                    {
-                        var args=new JObject {["state"]=id,["type"]=selected,["size"]=size};
-                        if (quote["leg"]?.Type==JTokenType.Integer) args["leg"]=quote["leg"];
-                        orders[id]=args;
-                    }
-                    else if (availableOnly) continue;
+                    double built=(double?)detail?["built"]??0;
+                    double queued=((double?)detail?["queued"]??0)+((double?)detail?["building"]??0)+sent;
+                    var expansion=inv?["expand"] as JObject;
+                    double? earn=ExpansionEarnings(expansion,built+queued);
+                    return new {id,quote,room,cost,size,reason,allowed,built,queued,inv,earn,
+                        workers=(double?)inv?["staffFree"],productivity=(double?)expansion?["prod"]};
+                }).Where(r=>!availableOnly||r.allowed).ToList();
+                var header=WelcomeLine(list,null);
+                header.style.flexWrap=Wrap.NoWrap;
+                header.style.backgroundImage=Lacquer(true);
+                void Column(string name,string caption,int width,string tooltip)
+                {
+                    var button=ButtonAt(header,caption,()=>{reverse=sort==name&&!reverse;sort=name;PaintRows();},sort==name);
+                    button.style.backgroundImage=Lacquer(true);
+                    button.style.marginLeft=button.style.marginRight=0;
+                    button.style.paddingLeft=button.style.paddingRight=1;
+                    button.style.fontSize=11;
+                    button.style.minWidth=0;
+                    if(width==0){button.style.flexBasis=0;button.style.flexGrow=1;}
+                    else {button.style.width=width;button.style.flexShrink=0;}
+                    button.tooltip=tooltip;
+                }
+                Column("State","State",0,"Sort by state");
+                Column("Levels","Levels",55,"Levels built, waiting and underway");
+                Column("Workers","Labour",68,"Available labour for one level");
+                Column("Output","Productivity",72,"Predicted annual output less inputs per 1,000 workers");
+                Column("Balance","Earnings",80,"Forecast weekly change in earnings from one more level");
+                Art(header,"ui-ic-crane",32,17);
+                var ranking=entries.OrderByDescending(x=>x.allowed).ThenByDescending(x=>x.earn??(double?)x.inv?["bal"]??double.NegativeInfinity).ThenBy(x=>State(x.id));
+                var sorted=sort switch {
+                    "State"=>entries.OrderBy(x=>State(x.id)),
+                    "Levels"=>entries.OrderByDescending(x=>x.built+x.queued),
+                    "Workers"=>entries.OrderByDescending(x=>x.workers),
+                    "Output"=>entries.OrderByDescending(x=>x.productivity),
+                    _=>ranking
+                };
+                Label Cell(VisualElement line,string caption,int width)
+                {
+                    var label=Text(line,caption,12);
+                    label.style.width=width;
+                    label.style.flexShrink=0;
+                    label.style.marginTop=label.style.marginBottom=2;
+                    label.style.marginLeft=label.style.marginRight=0;
+                    label.style.unityTextAlign=TextAnchor.MiddleCenter;
+                    return label;
+                }
+                string Qty(double? amount)=>!amount.HasValue?"—":Math.Abs(amount.Value)>=1e6?$"{amount/1e6:0.#}M":
+                    Math.Abs(amount.Value)>=1000?$"{amount/1000:0.#}k":$"{amount:0.#}";
+                foreach(var r in ranking.Where(x=>x.allowed))
+                {
+                    var args=new JObject {["state"]=r.id,["type"]=selected,["size"]=r.size};
+                    if(r.quote["leg"]?.Type==JTokenType.Integer)args["leg"]=r.quote["leg"];
+                    orders.Add((r.id,r.room,args));
+                }
+                foreach(var r in reverse?sorted.Reverse():sorted.AsEnumerable())
+                {
+                    string place=State(r.id);
                     var line=WelcomeLine(list,null);
-                    line.style.backgroundColor=(Color)(allowed ? new Color32(32,64,40,255) : new Color32(54,47,41,255));
-                    if(id==(string)view["pickedState"]){
+                    line.style.flexWrap=Wrap.NoWrap;
+                    line.style.backgroundColor=(Color)(r.allowed?new Color32(34,63,43,244):new Color32(57,47,41,244));
+                    line.style.marginBottom=1;
+                    line.style.minHeight=28;
+                    var stateLink=ButtonAt(line,place,()=>Navigate("state",r.id));
+                    stateLink.style.flexGrow=1;stateLink.style.flexBasis=0;stateLink.style.minWidth=0;
+                    stateLink.style.paddingLeft=stateLink.style.paddingRight=2;
+                    stateLink.style.whiteSpace=WhiteSpace.NoWrap;
+                    stateLink.style.overflow=Overflow.Hidden;
+                    stateLink.style.textOverflow=TextOverflow.Ellipsis;
+                    stateLink.style.backgroundImage=Lacquer(true);
+                    var deposits=setup.Tables.Find("states",r.id)?["deposits"] as JArray;
+                    if(deposits!=null)
+                    {
+                        var knownGoods=deposits.Where(d=>(double?)d["known"]>0).Take(2).ToArray();
+                        if(knownGoods.Length>0)
+                        {
+                            var resources=new VisualElement{pickingMode=PickingMode.Ignore};
+                            resources.style.position=Position.Absolute;
+                            resources.style.right=1;
+                            resources.style.top=3;
+                            resources.style.flexDirection=FlexDirection.Row;
+                            stateLink.Add(resources);
+                            stateLink.style.paddingRight=knownGoods.Length*14+2;
+                            foreach(var d in knownGoods)Art(resources,"g-"+d["good"],14,16);
+                        }
+                    }
+
+                    if(r.id==(string)view["pickedState"]){
                         Edge(line,BarGold,1,2);
                         line.schedule.Execute(()=>{if(line.panel!=null)panel.ScrollTo(line);});
                     }
-                    line.style.marginBottom=2;
-                    line.style.paddingLeft=4;
-                    string place=State(id)+((string)quote["end"] is string end ? " → "+State(end) : "");
-                    Cell(line,place+(sent>0 ? $" (+{sent:0.##})" : ""),0);
-                    if (allowed)
+                    string count=Qty(r.built)+(r.queued>0?" +"+Qty(r.queued):"");
+                    Cell(line,count,55);
+
+                    if(r.allowed)
                     {
-                        Cell(line,room.HasValue ? $"{room:0.##}" : "—",56);
-                        Cell(line,$"{size:0.##}",53);
-                        Cell(line,$"£{size*cost:N0}",88);
-                        var add=ButtonAt(line,"+",()=>Queue(id));
-                        add.style.width=34;
+                        double? need=(double?)r.inv?["staffPerUnit"];
+                        bool known=need>0&&r.workers.HasValue;
+                        var staff=Cell(line,Qty(r.workers*1000)+(known?(r.workers>=need?" ✓":" ×"):""),68);
+                        if(known)staff.style.color=(Color)(r.workers>=need?new Color32(143,211,138,255):new Color32(244,139,116,255));
+
+                        Cell(line,r.productivity.HasValue?"£"+Qty(r.productivity):"—",72);
+                        var gain=Cell(line,r.earn.HasValue?(r.earn>=0?"+£":"−£")+Qty(Math.Abs(r.earn.Value)):"—",80);
+                        if(r.earn.HasValue)gain.style.color=(Color)(r.earn>=0?new Color32(155,214,138,255):new Color32(244,139,116,255));
+                        var add=Order(line,"+",r.id);
+                        add.style.width=32;
                         add.style.fontSize=18;
                         add.style.color=(Color)new Color32(148,224,147,255);
-                        Edge(add,Brass,1,5);
-                        add.tooltip=$"Queue {size:0.##} in {place} · {quote["weeks"]} weeks per level at full pace";
-                        string materials=string.Join(" · ",quote["materials"].Select(m=>
-                            $"{setup.Tables.Find("goods",(string)m["good"])?["name"] ?? m["good"]} × {(double)m["qty"]*size:N2}"+((bool)m["shortage"]?" (shortage)":"")));
-                        var details=Text(list,$"{quote["weeks"]} weeks per level at full pace    "+materials,12);
-                        details.style.display=DisplayStyle.None;
-                        line.RegisterCallback<ClickEvent>(e=>{
-                            if (e.target is Button) return;
-                            details.style.display=details.style.display.value==DisplayStyle.None ? DisplayStyle.Flex : DisplayStyle.None;
-                        });
-                        line.tooltip=materials;
+                        add.tooltip="";
+                        Edge(add,Brass,1,4);
                     }
-                    else Cell(line,reason switch {
-                        "locked"=>"Requires research", "no_room"=>"No room", "no_leg"=>"No eligible rail link",
-                        "no_fiscal"=>"No government construction", _=>reason?.Replace('_',' ') ?? "Unavailable"
-                    },230);
+                    else
+                    {
+                        Cell(line,r.reason switch {
+                            "locked"=>"Requires research","no_room"=>"No room","no_leg"=>"No eligible rail link",
+                            "no_fiscal"=>"No government construction", _=>r.reason?.Replace('_',' ')??"Unavailable"
+                        },220);
+                        Cell(line,"×",32).style.color=(Color)new Color32(245,138,104,255);
+                    }
+                    var details=new VisualElement();
+                    list.Add(details);
+                    details.style.display=DisplayStyle.None;
+                    line.RegisterCallback<ClickEvent>(e=>{
+                        if(e.target is Button)return;
+                        if(details.childCount==0)
+                        {
+                            if(r.cost.HasValue)Text(details,$"{r.size:0.##} levels · £{r.size*r.cost:N2} at today’s prices · {r.quote["weeks"]} weeks per level",13,true);
+                            if((string)r.quote["end"] is string end)Text(details,"Rail to "+State(end),13);
+                            if((string)r.inv?["hold"] is string hold)Text(details,"Private investors · "+hold.Replace('_',' '),13);
+                            var materials=Row(details);
+                            foreach(var m in r.quote["materials"])
+                            {
+                                string gid=(string)m["good"];
+                                string title=(string)setup.Tables.Find("goods",gid)?["name"]??gid;
+                                ButtonAt(materials,$"{title} × {(double)m["qty"]*r.size:N2}"+((bool)m["shortage"]?" · short":""),()=>Navigate("good",gid));
+                            }
+                            if(r.quote["materials"].Any(m=>(bool)m["shortage"]))
+                                Text(details,"Rationed materials slow construction to half speed.",13,true);
+                            if(predicted.TryGetValue(r.id,out var quote))
+                            {
+                                foreach(var project in quote["projects"] as JArray??new JArray())
+                                {
+                                    string funding=(bool)project["public"]?"Government":"Private";
+                                    string phase=(bool)project["stalled"]?"stalled":(double?)project["work"] is double done?$"{done:P0} done":"under construction";
+                                    Text(details,$"{funding} · {(int?)project["levels"]??1} levels · {phase}",13,true);
+                                    if(project["cp"] is JObject points)
+                                        Text(details,$"Points this week · {(double?)points["bought"]:N1} from the sector · {(double?)points["own"]:N1} from own crews",12);
+                                }
+                            }
+                            if(r.reason=="locked")ButtonAt(details,"Open Technology",()=>Open("research"));
+                            if(r.reason=="law"||r.reason=="law_share")ButtonAt(details,"Open Laws",()=>Open("laws"));
+                            if(r.queued>0)ButtonAt(details,"Construction queue",()=>Open("construction"));
+                        }
+                        details.style.display=details.style.display.value==DisplayStyle.None?DisplayStyle.Flex:DisplayStyle.None;
+                    });
+                    BindExpansion(line,selected,Name(selected),place,r.quote,r.inv,
+                        r.allowed?null:r.reason??(session.Ended?"Campaign ended":"No construction quote"),
+                        r.built,r.queued,r.size,r.room,r.earn);
                 }
-                all.text=$"Build All · Queue in {orders.Count} eligible states";
+                all.text=$"(Build All) Queue {(levels==0?"Max":levels.ToString())} in {orders.Count} valid states";
                 all.SetEnabled(orders.Count>0);
-                if (orders.Count==0 && availableOnly) Text(list,"No eligible states. Clear the filter to see why.",13);
+                if(forecast?["subsidy"] is JObject sb && (bool?)(forecast["investors"] as JObject)?["public"]!=true)
+                {
+                    string type=selected;
+                    bool active=sb["active"].Any(x=>(string)x["type"]==type && (string)x["kind"]=="subsidy");
+                    var subsidy=WelcomeLine(list,"ui-ic-coin",22);
+                    var toggle=ButtonAt(subsidy,active?"Stop subsidy":"Subsidise "+Name(type),()=>{
+                        if(busy || session!=pickerSession || session.Clock.Next.Week!=pickerWeek || session.Ended)return;
+                        try
+                        {
+                            session.Issue(JObject.FromObject(new {kind="nudge",nation,args=new {kind="subsidy",type,on=!active,buildingName=Name(type)}}));
+                            pendingSubsidies.Add(type);
+                            pending=status.text=Name(type)+" · "+(active?"End":"Start")+" nationwide subsidy queued.";
+                            PaintRows();
+                        }
+                        catch(Exception e){status.text=e.Message;}
+                    });
+                    string unavailable=active?null:(string)sb["reason"];
+                    toggle.tooltip=unavailable?.Replace('_',' ')??"The treasury covers this building type's weekly losses.";
+                    toggle.SetEnabled(!pendingSubsidies.Contains(type)&&!session.Ended&&unavailable==null);
+                    if((double?)sb["weekly"]>=.5)Text(subsidy,$"£{(double)sb["weekly"]:N1} losses /wk · {sb["eligible"]} sites",12);
+                }
+                if(orders.Count==0)Text(list,availableOnly?"No eligible states. Clear the filter to see why.":"No states can build this type now.",13);
             }
-            PaintDock();
-            PaintRows();
+            filter.clicked+=()=>{availableOnly=!availableOnly;PaintRows();};
+            LoadForecast();
             Decorate(panel);
         }
     }

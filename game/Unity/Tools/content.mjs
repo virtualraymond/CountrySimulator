@@ -36,7 +36,7 @@ for (const {id, name, tables, map} of MAPS) {
     const trees={};
     for (const branch of LANES) {
       const entries=techs.filter(t=>t.branch===branch);
-      const tree=layoutDown(entries,{perRow:4,nodeW:156,nodeH:70,gapX:12,gapY:24,eraGap:30,eraH:30,padX:10,padY:8});
+      const tree=layoutDown(entries,{perRow:5,nodeW:176,nodeH:72,gapX:14,gapY:24,eraGap:30,eraH:30,padX:22,padY:8});
       if (overlaps(tree.nodes).length) throw Error('Overlapping research cards in '+branch);
       trees[branch]=tree;
     }
