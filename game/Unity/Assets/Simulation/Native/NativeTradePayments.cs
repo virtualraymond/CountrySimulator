@@ -28,7 +28,10 @@ namespace Ledger.Simulation
             var s=w.State;
             switch(type)
             {
-                case 1:case 6:
+                case 1:
+                    if(w.ClearingCash!=null){w.ClearingCash[id]+=delta;break;}
+                    goto case 6;
+                case 6:
                     var item=s[type==1?"buildings":"sites"][id];
                     NativeWorld.Put(item,"cash",Scalar.Real(item["cash"])+delta);
                     break;

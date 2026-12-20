@@ -11,6 +11,10 @@ namespace Ledger.Simulation
     {
         const string Key = "$nativeColumn";
 
+        // Only set while a goods or service pass owns the unpublished world.
+        // Domestic and cross-border transfers must update the same balances.
+        internal double[] ClearingCash;
+
         // A fork creates a new set of handles. Bind those exact instances
         // directly and leave aliases created by JSON assignment on the id path.
         sealed class ByReference : IEqualityComparer<JToken>

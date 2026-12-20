@@ -8,19 +8,52 @@ namespace Ledger.Simulation
 {
     public static partial class NativeClearing
     {
+        // Nothing reads an employer's balance to place a market bid. Keep
+        // payment order but project balances only at the day and service boundaries.
+        sealed class Balances : IDisposable
+        {
+            readonly NativeWorld world;
+            readonly JArray rows;
+            readonly double[] current,opening;
+            internal Balances(NativeWorld w)
+            {
+                world=w;
+                rows=(JArray)w.State["buildings"];
+                current=new double[rows.Count];
+                opening=new double[rows.Count];
+                for(int i=0;i<rows.Count;i++)current[i]=opening[i]=Scalar.OptionalReal(rows[i]["cash"])??0;
+                world.ClearingCash=current;
+            }
+            internal void Flush()
+            {
+                for(int i=0;i<current.Length;i++)
+                {
+                    if(BitConverter.DoubleToInt64Bits(current[i])==BitConverter.DoubleToInt64Bits(opening[i]))continue;
+                    NativeWorld.Put(rows[i],"cash",current[i]);
+                    opening[i]=current[i];
+                }
+            }
+            public void Dispose()
+            {
+                if(world.ClearingCash!=current)return;
+                world.ClearingCash=null;
+                Flush();
+            }
+        }
+
         sealed class Context
         {
             public readonly GameTables Tables;
             public readonly MarketGoods Goods;
             public readonly MarketStocks Stocks;
-            readonly int[] nations;
+            readonly int[] nations,home;
             readonly JArray buildings;
             readonly double[] cash;
             readonly int professions;
 
             internal int Country(NativeWorld w,Holder type,int id)
             {
-                if (type==Holder.Building) return nations[Scalar.Integer(buildings[id]["state"])];
+                if(type==Holder.Building)return home!=null && id<home.Length ? home[id] : nations[Scalar.Integer(buildings[id]["state"])];
                 if (type==Holder.Households) return nations[id/professions];
                 return NativeTrade.HolderNation(w,(int)type,id);
             }
@@ -33,6 +66,14 @@ namespace Ledger.Simulation
                     NativeMoney.Pay(w,(int)from,buyer,(int)to,seller,amount);
                     return;
                 }
+                var balances=w.ClearingCash;
+                if(balances!=null)
+                {
+                    if(from==Holder.Households)cash[buyer]-=amount;
+                    else balances[buyer]-=amount;
+                    balances[seller]+=amount;
+                    return;
+                }
                 if (from==Holder.Households) cash[buyer]-=amount;
                 else NativeWorld.Put(buildings[buyer],"cash",Scalar.Real(buildings[buyer]["cash"])-amount);
                 NativeWorld.Put(buildings[seller],"cash",Scalar.Real(buildings[seller]["cash"])+amount);
@@ -42,6 +83,11 @@ namespace Ledger.Simulation
             {
                 nations=w.Column<int>(w.State["states"]["nation"]);
                 buildings=(JArray)w.State["buildings"];
+                if(w.LiveAccounts)
+                {
+                    home=new int[buildings.Count];
+                    for(int i=0;i<home.Length;i++)home[i]=nations[Scalar.Integer(buildings[i]["state"])];
+                }
                 cash=w.Column<double>(w.State["households"]["cash"]);
                 professions=cash.Length/nations.Length;
                 Tables = NativeData.Tables(w.Data);
@@ -110,9 +156,10 @@ namespace Ledger.Simulation
             var policies=new RationPolicy[laws.Length+1];
             var stamps=new int[policies.Length];
             if (!end && order.Length == 0) yield return "first markets";
+            using var balances=w.LiveAccounts?new Balances(w):null;
             for (int o = 0; o < order.Length; o++)
             {
-                if (!end && o == order.Length / 2) yield return "first markets";
+                if (!end && o == order.Length / 2) { balances?.Flush(); yield return "first markets"; }
                 int g = order[o];
                 var curve = curves[g];
                 double basis=defaultBases ? Scalar.OptionalReal(c.Tables["goods"][g]["basePrice"])??1 : 0;
@@ -148,9 +195,11 @@ namespace Ledger.Simulation
                     if (markets[pair.Key] == null && pair.Key != "base" && pair.Key != "flowAvg" && pair.Key != "buyLocal")
                         markets[pair.Key] = w.AddColumn(pair.Value);
             }
+            balances?.Flush();
             yield return "goods";
             NativeTraders.Spoil(w, reasons, scratch);
             NativeServices.Run(w, reasons, scratch);
+            balances?.Dispose();
             NativeFreight.Dispatch(w, reasons, scratch);
             NativePosting.Settle(w, reasons, scratch);
             NativeTraders.Settle(w, reasons, scratch);
