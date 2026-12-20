@@ -556,6 +556,35 @@ namespace Ledger.Player
                 await Press(KeyCode.Escape);
                 Require(ActionButton("New game")!=null,"Escape skipped title from Saves");
             });
+            await Sequence("rail-zoom",async ()=>{
+                int original=sizeStep;
+                try
+                {
+                    foreach(int step in new[]{8,10,16})
+                    {
+                        // Exercise the real layout without changing the saved preference.
+                        sizeStep=step;
+                        ResizeWelcome();
+                        await Layout();
+                        current="rail-"+step*10;
+                        var rail=Tip("Budget").parent;
+                        foreach(var item in RailItems)
+                        {
+                            var button=rail.Children().OfType<Button>().Single(x=>x.tooltip==item.title);
+                            await Hit(button);
+                            Require(button.worldBound.yMin>=rail.worldBound.yMin-1 &&
+                                button.worldBound.yMax<=rail.worldBound.yMax+1,"Rail clipped "+item.title);
+                        }
+                        await Pass(current);
+                    }
+                }
+                finally
+                {
+                    sizeStep=original;
+                    ResizeWelcome();
+                    await Layout();
+                }
+            });
             await Sequence("tooltip",async ()=>{
                 current="budget-tooltip";
                 var target=Tip("Budget");
@@ -568,6 +597,21 @@ namespace Ledger.Player
                 await Layout();
                 Require(page.Query<Label>().ToList().Any(x=>x.text=="Budget" && x.visible &&
                     x.pickingMode==PickingMode.Ignore && x.worldBound.width>0),"Missing budget hint");
+                await Pass(current);
+                current="tooltip-anchor-removed";
+                var transient=new VisualElement{tooltip="Temporary state entry"};
+                actions.Add(transient);
+                using(var move=PointerMoveEvent.GetPooled())
+                {
+                    move.target=transient;
+                    transient.SendEvent(move);
+                }
+                await Layout();
+                var hint=page.Q("native-hint");
+                Require(hint?.Q<Label>()?.text==transient.tooltip,"Transient hint did not open");
+                transient.RemoveFromHierarchy();
+                await Layout();
+                Require(hint.panel==null,"Hint outlived its state entry");
                 await Pass(current);
             });
             Desk();

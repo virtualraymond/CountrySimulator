@@ -530,7 +530,7 @@ namespace Ledger.Player
                 caption.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
                 caption.style.unityTextOutlineColor=(Color)new Color32(25,19,17,210);
                 caption.style.unityTextOutlineWidth=.11f;
-                caption.style.unityFontStyleAndWeight=FontStyle.Normal;
+                caption.style.unityFontStyleAndWeight=FontStyle.Bold;
                 caption.style.unityTextAlign=TextAnchor.MiddleCenter;
                 caption.style.color=(Color)new Color32(255,247,220,255);
                 caption.style.textShadow=new TextShadow{offset=new Vector2(0,1.5f),blurRadius=1.1f,color=Color.black};

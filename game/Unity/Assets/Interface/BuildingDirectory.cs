@@ -77,7 +77,13 @@ namespace Ledger.Player
             JToken Facts(JObject b)=>view["directory"]?["byId"]?[(string)b["id"]]??b;
             double Staff(JObject b)=>(double?)Facts(b)["staff"]??(b["emp"] as JArray)?.Values<double>().Sum()??0;
             int Queued(JObject b)=>(int?)Facts(b)["queued"]??0;
-            string State(JObject b) => (string)tables["states"][(int)b["state"]]["name"];
+            var stateIds=view["states"].Values<string>().OrderBy(id=>(string)tables.Find("states",id)?["name"]).ToList();
+            var places=ConstructionStateNames(stateIds);
+            string State(JObject b)
+            {
+                var state=tables["states"][(int)b["state"]];
+                return places.TryGetValue((string)state["id"],out var name)?name:(string)state["name"];
+            }
             string TypeId(JObject b) => (string)b["type"];
             string Caption(string type) => (string)tables.Find("buildings",type)?["name"]??type;
             static bool Flag(JObject b,string key)
@@ -115,6 +121,15 @@ namespace Ledger.Player
             }
             var sites=view["buildings"].OfType<JObject>()
                 .Where(b=>!Flag(b,"plot") && TypeId(b)!="plots" && b["into"]?.Type is null or JTokenType.Null).ToList();
+            // Pins, subsidies and bulk methods always use national scope, even
+            // when the user narrows the directory to one state.
+            var byType=new Dictionary<string,List<JObject>>();
+            foreach(var site in sites)
+            {
+                string type=TypeId(site);
+                if(!byType.TryGetValue(type,out var members))byType.Add(type,members=new List<JObject>());
+                members.Add(site);
+            }
             var opened=visit.opened;
             bool expandFirst=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE")=="buildings-expanded";
             var subsidyOrders=new Dictionary<string,bool>();
@@ -153,10 +168,10 @@ namespace Ledger.Player
                 b.style.justifyContent=Justify.Center;
                 return b;
             }
-            Button Icon(VisualElement root,string key,string description,Action click,int size=20)
+            Button Icon(VisualElement root,string key,string description,Action click,int size=20,bool gilded=false)
             {
                 var b=Key(root,"",click);
-                var image=Art(b,key,size,size);
+                var image=Art(b,key,size,size,gilded);
                 if(image.image==null) image.image=Painting(key.StartsWith("pm-")?"ui-rail-building":"ui-ic-grid");
                 b.tooltip=description;
                 return b;
@@ -197,7 +212,7 @@ namespace Ledger.Player
             void UpdateSummary()
             {
                 var current=picked.Values.Where(x=>x!="All").ToList();
-                string location=area==null ? "Everywhere" : (string)tables.Find("states",area)?["name"]??area;
+                string location=area==null ? "Everywhere" : places.TryGetValue(area,out var display)?display:area;
                 string text=current.Count==0?"All Buildings":string.Join(", ",current);
                 summary.text=(expanded?"▼":"▶")+"  Filters      "+text+", "+location;
                 summary.tooltip=summary.text;
@@ -220,16 +235,22 @@ namespace Ledger.Player
                         pair.Value.style.opacity=on?1:.7f;
                     }
                 }
+                var matching=new Dictionary<string,HashSet<string>>();
+                foreach(var site in sites)
+                {
+                    string kind=selector(site),type=TypeId(site);
+                    if(!matching.TryGetValue(kind,out var types))matching.Add(kind,types=new HashSet<string>());
+                    types.Add(type);
+                }
                 foreach(var option in new (string key,string icon)[]{("All","filter-all")}.Concat(options))
                 {
                     string value=option.key;
-                    int count=sites.Where(b=>value=="All" || selector(b)==value).Select(TypeId).Distinct().Count();
+                    int count=value=="All"?byType.Count:matching.TryGetValue(value,out var matches)?matches.Count:0;
                     var chip=Icon(row,"ui-ic-"+option.icon,value+" · "+count+" building types",()=>{
                         picked[title]=value;
                         Highlight();
                         Draw();
-                    });
-
+                    },gilded:true);
                     chips[value]=chip;
                 }
                 Highlight();
@@ -238,10 +259,7 @@ namespace Ledger.Player
             var locationLabel=CompactLabel(locationRow,"Location");
             locationLabel.style.width=91;
             locationLabel.style.marginLeft=6;
-            var stateIds=view["states"].Values<string>().OrderBy(id=>(string)tables.Find("states",id)?["name"]).ToList();
-            var stateNames=stateIds.Select(id=>(string)tables.Find("states",id)?["name"]??id).ToList();
-            var duplicates=stateNames.GroupBy(x=>x).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
-            var locations=new DropdownField(new[]{"Everywhere"}.Concat(stateNames.Select((s,i)=>duplicates.Contains(s)?s+" · "+stateIds[i]:s)).ToList(),stateIds.IndexOf(area)+1);
+            var locations=new DropdownField(new[]{"Everywhere"}.Concat(stateIds.Select(id=>places[id])).ToList(),stateIds.IndexOf(area)+1);
             locations.style.marginTop=locations.style.marginBottom=0;
             locations.style.flexGrow=1;
             locations.style.minWidth=0;
@@ -339,8 +357,9 @@ namespace Ledger.Player
                     cover.scaleMode=ScaleMode.ScaleAndCrop;
                     Edge(cover,bronze,1,5);
                     int queued=group.Sum(Queued);
-                    var size=Text(row,group.Sum(Size).ToString("0.#")+(queued>0?" +"+queued:""),15);
-                    size.tooltip=$"{group.Sum(Size):N0} levels built · {queued} under construction";
+                    double built=group.Sum(Size);
+                    var size=Text(row,built.ToString("0.#")+(queued>0?" +"+queued:""),15);
+                    size.tooltip=$"{built:N0} levels built · {queued} under construction";
                     size.style.position=Position.Absolute;
                     size.style.left=4;
                     size.style.bottom=0;
@@ -356,19 +375,31 @@ namespace Ledger.Player
                     },32);
                     toggle.style.backgroundImage=Lacquer(true);
                     toggle.style.unityTextAlign=TextAnchor.MiddleLeft;
-                    toggle.style.fontSize=15;
+                    toggle.style.fontSize=16;
+                    toggle.style.unityFontStyleAndWeight=FontStyle.Bold;
                     toggle.style.unityFontDefinition=FontDefinition.FromFont(displayFace);
                     toggle.style.whiteSpace=WhiteSpace.Normal;
                     toggle.tooltip=Caption(type);
                     ContextLink(toggle,"type",type);
-                    var prod=group.Select(Productivity).Where(x=>x.HasValue).Select(x=>x.Value).ToArray();
-                    var range=CompactLabel(top,prod.Length==0 ? "—" : prod.Min()==prod.Max() ? $"£{prod.Min():N2}" : $"£{prod.Min():N2} – {prod.Max():N2}");
-                    range.style.color=(Color)(prod.Length>0 && prod.Min()<0 ? new Color32(230,135,110,255) : new Color32(158,201,124,255));
+                    int observations=0;
+                    double low=double.PositiveInfinity,high=double.NegativeInfinity,totalProductivity=0;
+                    foreach(var site in group)
+                    {
+                        if(!(Productivity(site) is double value))continue;
+                        low=Math.Min(low,value);
+                        high=Math.Max(high,value);
+                        totalProductivity+=value;
+                        observations++;
+                    }
+                    var range=CompactLabel(top,observations==0 ? "—" : low==high ? $"£{low:N2}" : $"£{low:N2} – {high:N2}");
+                    range.style.color=(Color)(low<0 ? new Color32(230,135,110,255) : new Color32(158,201,124,255));
+                    range.style.fontSize=range.text.Length>15?13:15;
+                    range.style.unityFontStyleAndWeight=FontStyle.Bold;
                     range.style.marginRight=5;
                     range.tooltip="Productivity · (weekly revenue − inputs) × 52 ÷ staff in thousands";
                     var tools=Line(right);
                     var first=group.First();
-                    var nationwide=sites.Where(x=>TypeId(x)==type).ToList();
+                    var nationwide=byType[type];
                     var best=nationwide.OrderByDescending(x=>(double?)x["acct"]?["profit"]??double.NegativeInfinity).First();
                     void Details(JObject site)=>OpenSite(view,(string)site["id"]);
                     IEnumerable<JObject> Methods(JObject b)=>Facts(b)["plates"]?.OfType<JObject>()??Enumerable.Empty<JObject>();
@@ -559,7 +590,11 @@ namespace Ledger.Player
                     Seal(tools,"ui-ic-flag","Choose a state to build "+Caption(type),28,()=>Plan(type));
                     var build=BuildSeal(tools,type,null,"Build one level of "+Caption(type)+" in the best state",30);
                     build.Q<Image>()?.RemoveFromHierarchy();
-                    build.text="+"; build.style.fontSize=22;
+                    build.text="+";
+                    build.style.fontSize=22;
+                    // Leave more air before the primary action than between toggles.
+                    for(int j=tools.IndexOf(listing);j<tools.childCount;j++)
+                        tools[j].style.marginLeft=tools[j]==build?6:2;
                     if(messages.TryGetValue(type,out string note))Text(list,note,13,true);
                     Picker(null);
                     if(!opened.Contains(type))continue;
@@ -596,7 +631,7 @@ namespace Ledger.Player
                         metric.style.width=60;
                         metric.style.unityTextAlign=TextAnchor.MiddleCenter;
                         metric.tooltip=range.tooltip;
-                        if(prod.Length>1 && productivity>prod.Average()*1.05)metric.style.color=(Color)new Color32(144,214,114,255);
+                        if(observations>1 && productivity>totalProductivity/observations*1.05)metric.style.color=(Color)new Color32(144,214,114,255);
                         var limit=(double?)Facts(site)["limit"];
                         var levelBox=new VisualElement();
                         levelBox.style.width=80;

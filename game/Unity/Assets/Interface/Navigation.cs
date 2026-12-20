@@ -157,7 +157,7 @@ namespace Ledger.Player
                 ConstructionPicker(await Task.Run(()=>session.Inspect("construction")));
                 Frame("planner");
                 await WaitForForecast();
-                if(capture is "planner-ohio" or "planner-ohio-five")
+                if(capture.StartsWith("planner-ohio",StringComparison.Ordinal))
                 {
                     if(terrain==null || plannerPreview==null)throw new InvalidOperationException("Missing planner overlay");
                     int version=session.OrderVersion;
@@ -175,8 +175,10 @@ namespace Ledger.Player
                     for(int i=0;i<6;i++)await Task.Yield();
                     var card=page.Q("planner-map-forecast")??throw new InvalidOperationException("Missing state forecast");
                     var copy=string.Join(" ",card.Query<Label>().ToList().Select(l=>l.text));
-                    if(!copy.Contains("Ohio") || !copy.Contains(capture.EndsWith("-five")?"queue 5 levels":"queue 1 level")
-                        || version!=session.OrderVersion)throw new InvalidOperationException("Incorrect hover forecast: "+copy);
+                    bool unavailable=copy.Contains("Cannot build");
+                    bool allowBlock=capture.Contains("-coal") || capture.Contains("-cotton");
+                    bool correct=unavailable?allowBlock:copy.Contains(capture.EndsWith("-five")?"queue 5 levels":"queue 1 level");
+                    if(!copy.Contains("Ohio") || !correct || version!=session.OrderVersion)throw new InvalidOperationException("Incorrect hover forecast: "+copy);
                 }
             }
             else if(capture=="site-project")

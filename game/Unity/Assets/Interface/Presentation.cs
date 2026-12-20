@@ -33,26 +33,41 @@ namespace Ledger.Player
             page.style.unityFontDefinition=FontDefinition.FromFont(face);
             page.style.color=Paper;
         }
-        static Texture2D Painting(string key,bool large=false)
+        static Texture2D Painting(string key,bool large=false,bool gilded=false)
         {
             if(string.IsNullOrEmpty(key) || !(paintings?[key] is JArray choices)) return null;
             var file=large ? choices.Last : choices.First;
             string path=(string)file[0];
-            if(textures.TryGetValue(path,out var tex)) return tex;
+            string cacheKey=gilded?"gilded/"+path:path;
+            if(textures.TryGetValue(cacheKey,out var tex))return tex;
             int w=(int)file[1],h=(int)file[2];
             var pixels=Ledger.RealEarth.EarthImages.Decode(Path.Combine(Application.streamingAssetsPath,"Ledger","Paintings",path),w,h);
+            // Filter emblems share the painted alpha and relief of the original
+            // icon. Cache the brass variant separately from full-colour goods.
+            if(gilded)
+            {
+                for(int p=0;p<pixels.Length;p+=4)
+                {
+                    if(pixels[p+3]==0)continue;
+                    int light=(54*pixels[p]+183*pixels[p+1]+19*pixels[p+2])>>8;
+                    int glint=Math.Max(0,light-156);
+                    pixels[p]=(byte)Math.Min(255,77+light);
+                    pixels[p+1]=(byte)Math.Min(248,54+light*7/8);
+                    pixels[p+2]=(byte)Math.Min(198,25+light/2+glint/2);
+                }
+            }
             var flip=new byte[pixels.Length];
             for(int y=0;y<h;y++) Buffer.BlockCopy(pixels,y*w*4,flip,(h-1-y)*w*4,w*4);
             tex=new Texture2D(w,h,TextureFormat.RGBA32,true);
             tex.wrapMode=TextureWrapMode.Clamp;
             tex.SetPixelData(flip,0);
             tex.Apply(true,true);
-            return textures[path]=tex;
+            return textures[cacheKey]=tex;
         }
 
-        internal static Image Art(VisualElement parent,string key,int width,int height)
+        internal static Image Art(VisualElement parent,string key,int width,int height,bool gilded=false)
         {
-            var img=new Image{image=Painting(key,width>42),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
+            var img=new Image{image=Painting(key,width>42,gilded),scaleMode=ScaleMode.ScaleToFit,pickingMode=PickingMode.Ignore};
             img.style.width=width;
             img.style.height=height;
             img.style.flexShrink=0;

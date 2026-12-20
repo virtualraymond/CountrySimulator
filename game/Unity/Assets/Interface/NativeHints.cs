@@ -38,12 +38,25 @@ namespace Ledger.Player
         {
             var layers=new List<HintLayer>();
             IVisualElementScheduledItem closing=null;
+            void DropDetached()
+            {
+                for(int i=0;i<layers.Count;i++)
+                {
+                    if(root.Contains(layers[i].anchor))continue;
+                    Trim(i);
+                    return;
+                }
+            }
+            // A layout rebuild can move the anchor in the same frame. Check
+            // afterwards, outside the panel's detach traversal.
+            void AnchorLeft(DetachFromPanelEvent evt)=>root.schedule.Execute(DropDetached);
             void Trim(int count)
             {
                 while(layers.Count>count)
                 {
                     var last=layers[layers.Count-1];
                     layers.RemoveAt(layers.Count-1);
+                    last.anchor.UnregisterCallback<DetachFromPanelEvent>(AnchorLeft);
                     last.box.RemoveFromHierarchy();
                 }
             }
@@ -52,7 +65,16 @@ namespace Ledger.Player
                 closing?.Pause();
                 closing=root.schedule.Execute(()=>{closing=null;Trim(count);}).StartingIn(220);
             }
-            int Level(VisualElement node)=>layers.FindIndex(x=>x.box==node||x.box.Contains(node));
+            // Pointer movement should not allocate a predicate on every event.
+            int Level(VisualElement node)
+            {
+                for(int i=0;i<layers.Count;i++)
+                {
+                    var box=layers[i].box;
+                    if(box==node || box.Contains(node))return i;
+                }
+                return -1;
+            }
             void Place(HintLayer layer,int depth)
             {
                 var box=layer.box;
@@ -80,6 +102,7 @@ namespace Ledger.Player
                 var box=new VisualElement{name="native-hint",pickingMode=PickingMode.Ignore};
                 var layer=new HintLayer{anchor=anchor,box=box,id=id,plain=anchor.tooltip};
                 layers.Add(layer);
+                anchor.RegisterCallback<DetachFromPanelEvent>(AnchorLeft);
                 root.Add(box);
                 var s=box.style;
                 s.position=Position.Absolute;
@@ -88,7 +111,9 @@ namespace Ledger.Player
                 s.paddingLeft=s.paddingRight=9;
                 s.paddingTop=s.paddingBottom=6;
                 s.backgroundImage=Lacquer(true);
-                Edge(box,Brass,1,3);
+                Edge(box,new Color32(136,108,69,255),1,3);
+                s.borderTopColor=BarGold;
+                s.borderBottomColor=(Color)new Color32(79,57,40,255);
                 box.RegisterCallback<GeometryChangedEvent>(_=>Place(layer,depth));
                 if(!string.IsNullOrEmpty(layer.plain))HintLabel(box,layer.plain,14);
                 if(id==null)return;
@@ -151,10 +176,6 @@ namespace Ledger.Player
             root.RegisterCallback<FocusInEvent>(e=>Over(e.target as VisualElement));
             root.RegisterCallback<FocusOutEvent>(_=>DelayClose(0));
             root.RegisterCallback<PointerLeaveEvent>(_=>DelayClose(0));
-            root.schedule.Execute(()=>{
-                int detached=layers.FindIndex(x=>!root.Contains(x.anchor));
-                if(detached>=0)Trim(detached);
-            }).Every(400);
             root.RegisterCallback<DetachFromPanelEvent>(_=>{closing?.Pause();root.schedule.Execute(()=>Trim(0));});
             root.RegisterCallback<KeyDownEvent>(e=>{
                 if(e.keyCode==KeyCode.Escape && layers.Count>0){Trim(0);e.StopPropagation();}
@@ -205,6 +226,9 @@ namespace Ledger.Player
                 if(title)
                 {
                     label.style.color= (Color)new Color32(246,221,149,255);
+                    strip.style.backgroundImage=Binding("row");
+                    strip.style.paddingLeft=strip.style.paddingRight=3;
+                    strip.style.paddingTop=4;
                     strip.style.borderBottomWidth=1;
                     strip.style.borderBottomColor=Brass;
                     strip.style.paddingBottom=5;

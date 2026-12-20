@@ -172,9 +172,11 @@ namespace Ledger.Player
             {
                 Fact(BuildingPaintingKey(type),(built+queued>0?"Expand ":"Build ")+name+" in "+place,cream,16);
                 Fact(null,$"Size {built:0}"+(queued>0?$" + {queued:0} in progress or queued":"")+(room.HasValue?$" · {room:0} free":""),muted);
+                Fact("ui-ic-crane",$"Order total · {size:0} "+(size==1?"level":"levels")+$" · £{size*(double?)quote["cost"]:N2}",cream,15,true);
                 if(earnings.HasValue)
                 {
-                    Fact("ui-ic-coin",Money(earnings.Value)+" predicted weekly earnings for one more level",earnings>=0?green:red);
+                    Fact(null,"Forecast for the next level only",muted,13,true);
+                    Fact("ui-ic-coin",Money(earnings.Value)+" change in weekly earnings",earnings>=0?green:red);
                     double delta=earnings.Value-(double)expansion["bal"];
                     if((double?)expansion["run"]==0)Fact(null,"No additional sales forecast after pending production.",muted);
                     else if(built+queued>0 && Math.Abs(delta)>=.005)
@@ -207,7 +209,7 @@ namespace Ledger.Player
                     Fact(null,"Private investors · "+hold.Replace('_',' '),muted);
                 else if((bool?)investor?["candidate"]==true && (double?)expansion?["run"]!=0)
                     Fact(null,"Private investors are willing to build here.",muted);
-                Fact("ui-ic-crane",$"Click + to queue {size:0} "+(size==1?"level":"levels")+$" · £{size*(double?)quote["cost"]:N2}",cream,13,true);
+                Fact(null,$"Click + in the state list to queue {size:0} "+(size==1?"level":"levels"),cream,13,true);
                 Fact(null,"Ctrl for 10 · Alt for 1 first · Ctrl+Alt for 10 first",new Color32(141,192,192,255),12);
             }
             return tip;
@@ -297,6 +299,40 @@ namespace Ledger.Player
             await System.Threading.Tasks.Task.Yield();
         }
 
+        // Resolve names once per report. Earth stores longitude and degrees south.
+        Dictionary<string,string> ConstructionStateNames(IEnumerable<string> states)
+        {
+            var names=new Dictionary<string,string>();
+            var first=new Dictionary<string,string>();
+            foreach(string id in states)
+            {
+                var state=setup.Tables.Find("states",id);
+                string label=(string)state?["name"]??id;
+                names[id]=label;
+                if(first.TryAdd(label,id))continue;
+                string prior=first[label];
+                var other=setup.Tables.Find("states",prior);
+                double dx=((double?)state?["x"]??0)-((double?)other?["x"]??0);
+                double dy=((double?)state?["y"]??0)-((double?)other?["y"]??0);
+                if(Math.Abs(dx)>Math.Abs(dy))
+                {
+                    names[id]=label+(dx>0?" (E)":" (W)");
+                    names[prior]=label+(dx>0?" (W)":" (E)");
+                }
+                else if(dy!=0)
+                {
+                    names[id]=label+(dy>0?" (S)":" (N)");
+                    names[prior]=label+(dy>0?" (N)":" (S)");
+                }
+                else
+                {
+                    names[id]=label+" · "+id;
+                    names[prior]=label+" · "+prior;
+                }
+            }
+            return names;
+        }
+
         void ConstructionPicker(JObject view)
         {
             var panel = Panel();
@@ -312,13 +348,20 @@ namespace Ledger.Player
             JObject Building(string id)=>setup.Tables.Find("buildings",id);
             string Name(string id)=>(string)Building(id)?["name"] ?? id;
             string Group(string id)=>((string)Building(id)?["group"] ?? "Other").Split(':',',','(')[0].Split(new[]{" and "},StringSplitOptions.None)[0].Trim();
-            string State(string id)=>(string)setup.Tables.Find("states",id)?["name"] ?? id;
+            var placeNames=ConstructionStateNames(plan["states"].Select(x=>(string)x["state"]));
+            string State(string id)=>placeNames.TryGetValue(id,out string label)?label:(string)setup.Tables.Find("states",id)?["name"]??id;
             string Icon(string id)=>id=="construction"?"b-tools":BuildingPaintingKey(id);
             string Heads(double? v)=>!v.HasValue?"—":v>=10000?$"{v/1000:N1}M":v>=1000?$"{v/1000:N2}M":
                 v>=10?$"{v:N0}k":v>=1?$"{v:N1}k":$"{v*1000:N0}";
             string Tech(string id)=>(string)setup.Tables.Find("techs",id)?["name"]??id;
             string selected=refreshVisit?.content?.userData as string ?? (string)view["pickedType"];
-            if(Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE") is "planner-grain" or "planner-ohio" or "planner-ohio-five")selected="farm";
+            selected=Environment.GetEnvironmentVariable("LEDGER_UI_ROUTE") switch
+            {
+                "planner-grain" or "planner-ohio" or "planner-ohio-five"=>"farm",
+                "planner-ohio-coal" or "planner-ohio-coal-five"=>"coalmine",
+                "planner-ohio-cotton"=>"cottonp",
+                _=>selected
+            };
             // Directory and context links also target institutions with no order quote.
             string fixedType=FixedBuildingNote(selected)!=null?selected:null;
             bool overview=fixedType!=null || !types.Contains(selected);
@@ -333,6 +376,8 @@ namespace Ledger.Player
             // Use the same local caps, queued levels and quotes as the state list.
             Color32[] palette=null;
             Func<string,VisualElement> makeCard=null;
+            Label mapReadout=null;
+            string defaultEstimate=null;
             VisualElement preview=null;
             int prior=-1;
             void Preview(int index)
@@ -344,6 +389,7 @@ namespace Ledger.Player
                     prior=index;
                     preview?.RemoveFromHierarchy();
                     preview=null;
+                    if(index<0 && mapReadout!=null)mapReadout.text=defaultEstimate;
                     if(index>=0)
                     {
                         preview=makeCard(terrain.Geography.Ids[index]);
@@ -402,7 +448,8 @@ namespace Ledger.Player
                 var button=Control(root,text,click);
                 button.style.paddingLeft=button.style.paddingRight=7;
                 button.style.fontSize=13;
-                button.style.height=25;
+                button.style.height=24;
+                button.style.marginTop=button.style.marginBottom=0;
                 button.style.marginRight=2;
                 Enamel(button);
                 if (active) Edge(button,Brass,2);
@@ -589,6 +636,7 @@ namespace Ledger.Player
             all=Order(panel,"Build All",null);
             status=Text(panel,(string)view["result"]??"",13,true);
             status.style.marginTop=status.style.marginBottom=1;
+            status.style.minHeight=0;
             list=new VisualElement();
             panel.Add(list);
             void Choose(string id)
@@ -707,6 +755,8 @@ namespace Ledger.Player
                 var weeks=quotes.Select(x=>(double?)x["weeks"]).Where(x=>x.HasValue).Select(x=>x.Value).OrderBy(x=>x).ToArray();
                 estimate.text=prices.Length==0?"No construction estimate":$"£{prices[prices.Length/2]:N0} per level"+
                     (weeks.Length==0?"":$"  ·  {weeks[weeks.Length/2]:0} weeks to build");
+                defaultEstimate=estimate.text;
+                mapReadout=estimate;
                 estimate.tooltip=prices.Length==0?"":$"Local material and labour costs range from £{prices.First():N2} to £{prices.Last():N2}.";
                 var forecasts=((forecast?["investors"] as JObject)?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
                 var predicted=(forecast?["states"] as JArray ?? new JArray()).ToDictionary(x=>(string)x["state"]);
@@ -743,11 +793,18 @@ namespace Ledger.Player
                         changed|=color.r!=palette[i].r;
                         palette[i]=color;
                     }
-                    makeCard=id=>byState.TryGetValue(id,out var r)
-                        ? ExpansionCard(selected,Name(selected),State(id),r.quote,r.inv,
+                    makeCard=id=>{
+                        string place=State(id);
+                        bool found=byState.TryGetValue(id,out var r);
+                        // Follow the map in the header without jumping the player's scroll position.
+                        estimate.text=found && r.allowed
+                            ? $"{place}  ·  {r.size:0} × £{r.cost:N2}  ·  £{r.size*r.cost:N2} total"
+                            : $"{place}  ·  Unavailable";
+                        return found ? ExpansionCard(selected,Name(selected),place,r.quote,r.inv,
                             r.allowed?null:r.reason??(session.Ended?"Campaign ended":"No construction quote"),
                             r.built,r.queued,r.size,r.room,r.earn)
-                        : ExpansionCard(selected,Name(selected),State(id),null,null,"not_own",0,0,0,null,null);
+                            : ExpansionCard(selected,Name(selected),place,null,null,"not_own",0,0,0,null,null);
+                    };
                     if(changed)ShowLens();
                 }
                 if(availableOnly)entries.RemoveAll(r=>!r.allowed);
@@ -770,7 +827,7 @@ namespace Ledger.Player
                 Column("Levels","Levels",45,"Levels built, waiting and underway");
                 Column("Workers","Labour",68,"Available labour for one level");
                 Column("Output","Productivity",72,"Predicted annual output less inputs per 1,000 workers");
-                Column("Balance","Earnings",72,"Forecast weekly change in earnings from one more level");
+                Column("Balance","Earnings +1",72,"Forecast weekly change in earnings from one more level");
                 Art(header,"ui-ic-crane",32,17);
                 var ranking=entries.OrderByDescending(x=>x.allowed).ThenByDescending(x=>x.earn??(double?)x.inv?["bal"]??double.NegativeInfinity).ThenBy(x=>State(x.id));
                 var sorted=sort switch {
@@ -785,7 +842,7 @@ namespace Ledger.Player
                     var label=Text(line,caption,12);
                     label.style.width=width;
                     label.style.flexShrink=0;
-                    label.style.marginTop=label.style.marginBottom=2;
+                    label.style.marginTop=label.style.marginBottom=1;
                     label.style.marginLeft=label.style.marginRight=0;
                     label.style.unityTextAlign=TextAnchor.MiddleCenter;
                     return label;
@@ -805,13 +862,14 @@ namespace Ledger.Player
                     line.style.flexWrap=Wrap.NoWrap;
                     line.style.backgroundColor=(Color)(r.allowed?new Color32(34,63,43,244):new Color32(57,47,41,244));
                     line.style.marginBottom=1;
-                    line.style.minHeight=28;
+                    line.style.minHeight=26;
                     var stateLink=ButtonAt(line,place,()=>Navigate("state",r.id));
                     stateLink.style.flexGrow=1;stateLink.style.flexBasis=0;stateLink.style.minWidth=0;
                     stateLink.style.paddingLeft=stateLink.style.paddingRight=2;
+                    stateLink.style.paddingTop=stateLink.style.paddingBottom=1;
                     stateLink.style.whiteSpace=WhiteSpace.Normal;
                     stateLink.style.height=StyleKeyword.Auto;
-                    stateLink.style.minHeight=25;
+                    stateLink.style.minHeight=24;
                     stateLink.style.overflow=Overflow.Hidden;
                     stateLink.style.unityTextAlign=TextAnchor.MiddleLeft;
                     stateLink.style.backgroundImage=Lacquer(true);
