@@ -13,6 +13,7 @@ namespace Ledger.Simulation
         // A recorded ranking stores its own Entry, never the live bid.
         sealed class BidRows
         {
+            internal DemandPool Demand;
             // Bids copy scalar results. Only the current host needs these grids.
             internal double[] Capacity,Total,Moth,National,Trend,Discount;
             internal int[] Live,Types;
@@ -54,6 +55,7 @@ namespace Ledger.Simulation
                     row.Recipe=null;row.Keys=default;row.Priority=null;
                 }
                 used=0;
+                Demand?.NextInvestor();
             }
         }
 
@@ -444,7 +446,7 @@ namespace Ledger.Simulation
             }
             var fc=x["markets"]?["pe"] is JObject && x["flows"]?["made"] is JObject ?
                 new ForecastBook(w,host,recipes,scratch?["pending"] as JArray):null;
-            var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells,priceScan);
+            var demand=new CandidateDemand(w,host,recipes,fc,scratch,cells,priceScan,rows?.Demand?.Take());
             // Laws, technology and bloc principles stay fixed for one host scan.
             // River access is the only state-dependent gate. Margins remain local.
             OpeningPrices allowed;

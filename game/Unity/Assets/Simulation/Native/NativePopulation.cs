@@ -8,6 +8,13 @@ namespace Ledger.Simulation
     // Each invocation reads the live columns. Other stages can replace them between calls.
     public sealed partial class NativePopulation
     {
+        internal sealed class MonthBuffers
+        {
+            internal PopulationInputs.Result Inputs;
+            internal Vital.State[] States;
+            internal Vital.Group[] Groups;
+            internal double[] Ages;
+        }
         readonly NativeWorld w;
         readonly GameTables t;
         readonly JObject world, p, h;

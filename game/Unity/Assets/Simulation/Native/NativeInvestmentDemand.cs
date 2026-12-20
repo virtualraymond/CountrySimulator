@@ -27,6 +27,33 @@ namespace Ledger.Simulation
             }
         }
 
+        // The funding loop can reprice bids from several hosts at once.
+        // Recycle the numeric grids only after that investor has finished.
+        // No world, project, recipe or report reference escapes into the pool.
+        internal sealed class DemandPool
+        {
+            readonly List<DemandBuffers> hosts=new List<DemandBuffers>();
+            int used;
+            internal void NextInvestor()=>used=0;
+            internal DemandBuffers Take()
+            {
+                if(used==hosts.Count)hosts.Add(new DemandBuffers());
+                return hosts[used++];
+            }
+        }
+
+        internal sealed class DemandBuffers
+        {
+            internal double[] Live,Reserved,Peasants,Employed,Full,Jobless,Local,Spare;
+            internal bool[] Hired,JoblessKnown,LocalKnown;
+            internal static T[] Rent<T>(ref T[] values,int count,bool clear=true)
+            {
+                if(values==null || values.Length<count)values=new T[count];
+                else if(clear)Array.Clear(values,0,count);
+                return values;
+            }
+        }
+
         // One host's placement snapshot. The forecast queue changes as projects are chosen.
         public sealed class CandidateDemand
         {
@@ -59,7 +86,7 @@ namespace Ledger.Simulation
             public CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch=null)
                 : this(w,host,recipes,book,scratch,null) { }
 
-            internal CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch,HostCells cells,PriceScan prices=null)
+            internal CandidateDemand(NativeWorld w,int host,Recipes recipes,ForecastBook book,JObject scratch,HostCells cells,PriceScan prices=null,DemandBuffers buffers=null)
             {
                 this.w=w; this.host=host; this.recipes=recipes; this.book=book;
                 tables=NativeData.Tables(w.Data);
@@ -93,10 +120,17 @@ namespace Ledger.Simulation
                 // Labour supply is fixed for this host scan. Reservations and
                 // available peasants remain separate and are applied after lookup.
                 int jobs=this.cells.States.Count*np;
-                jobless=new double[jobs]; local=new double[jobs];
-                joblessKnown=new bool[jobs]; localKnown=new bool[jobs];
-                live=new double[this.cells.Count]; reserved=new double[jobs]; peasants=new double[this.cells.States.Count];
-                employed=new double[live.Length]; full=new double[live.Length]; hired=new bool[live.Length];
+                buffers??=new DemandBuffers();
+                jobless=DemandBuffers.Rent(ref buffers.Jobless,jobs,false);
+                local=DemandBuffers.Rent(ref buffers.Local,jobs,false);
+                joblessKnown=DemandBuffers.Rent(ref buffers.JoblessKnown,jobs);
+                localKnown=DemandBuffers.Rent(ref buffers.LocalKnown,jobs);
+                live=DemandBuffers.Rent(ref buffers.Live,this.cells.Count);
+                reserved=DemandBuffers.Rent(ref buffers.Reserved,jobs);
+                peasants=DemandBuffers.Rent(ref buffers.Peasants,this.cells.States.Count);
+                employed=DemandBuffers.Rent(ref buffers.Employed,this.cells.Count);
+                full=DemandBuffers.Rent(ref buffers.Full,this.cells.Count);
+                hired=DemandBuffers.Rent(ref buffers.Hired,this.cells.Count);
                 price=Col(w,x["markets"]["pe"]);
                 foreach(JObject site in x["sites"])
                 {
@@ -115,7 +149,7 @@ namespace Ledger.Simulation
                 }
                 if(labour) ReserveJobs(scratch?["emp"] as JObject);
                 if(book==null || !(x["markets"]["localWanted"] is JObject) || !(x["markets"]["sellOrd"] is JObject)) return;
-                spare=new double[ng];
+                spare=DemandBuffers.Rent(ref buffers.Spare,ng);
                 var miners=x["nations"]["goldMiner"] as JObject;
                 bullion=miners==null || !NativeWorld.AnyPositive(w.Column(miners));
                 foreach(var b in HostBuildings(w,host))

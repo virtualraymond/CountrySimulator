@@ -53,7 +53,8 @@ namespace Ledger.Simulation
                 Lodging("price"),first?nation.Select(n=>n>=0 && par!=null?par[n]:1).ToArray():null,
                 plots?Values(h["onPlot"]):null,plots?Values(l["plotP0"]):null,plots?Values(l["coOwnS"]):null,
                 plots?Values(l["crewPeas"]):null,plots && Values(p["n"]).Length!=G*3?Values(h["startAges"]):null,
-                plots?new[]{weights.Weight[co],weights.Participation[co],weights.HouseholdSize}:null);
+                plots?new[]{weights.Weight[co],weights.Participation[co],weights.HouseholdSize}:null,w.Demography?.Inputs);
+            if(w.Demography!=null)w.Demography.Inputs=result;
             var inputs=new JObject { ["lit"]=p["lit"], ["first"]=first };
             void Column(string key,double[] values)=>inputs[key]=w.AddColumn(values);
             Column("wage",result.Wage); Column("u",result.U); Column("openings",result.Openings);

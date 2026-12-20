@@ -56,14 +56,18 @@ namespace Ledger.Simulation
 
         void VitalRates(JObject city,double mf)
         {
-            var states=new Vital.State[S];
-            var groups=new Vital.Group[G];
+            var storage=w.Demography??new MonthBuffers();
+            if(storage.States?.Length!=S)storage.States=new Vital.State[S];
+            if(storage.Groups?.Length!=G)storage.Groups=new Vital.Group[G];
+            var states=storage.States;
+            var groups=storage.Groups;
             var pins=p["pin"] as JObject;
             var ages=Values(p["n"]);
             var flows=Values(world["flows"]["pop"]);
             var nat=world["nations"];
             var health=world["health"];
             var pol=world["politics"];
+            var additions=new NativeWorld.NumericColumn(w,health?["solAdd"]);
             var wl=Values(h["wl"]);
             var food=Values(h["fE"]);
             double At(JToken col,int index,double fallback=0)
@@ -95,13 +99,15 @@ namespace Ledger.Simulation
                     int g=s*P+q;
                     groups[g]=new Vital.Group {
                         Lit=lit[g],Slum=slum[g],Food=PopulationInputs.Pin(pins,"fed",id,ids[q])??food?[g]??1,
-                        Sol=PopulationInputs.Pin(pins,"sol",id,ids[q])??(wl?[g]>0?Math.Max(0,Math.Min(99,wl[g]+At(health?["solAdd"],g))):5)
+                        Sol=PopulationInputs.Pin(pins,"sol",id,ids[q])??(wl?[g]>0?Math.Max(0,Math.Min(99,wl[g]+additions.At(g))):5)
                     };
                 }
             }
             Exposure(states,groups);
             int hands=Array.IndexOf(ids,"hands");
-            var next=(double[])ages.Clone();
+            if(storage.Ages?.Length!=ages.Length)storage.Ages=new double[ages.Length];
+            var next=storage.Ages;
+            Array.Copy(ages,next,ages.Length);
             var prof=w.Data["populationMeta"]["prof"];
             Vital.Calculate(states,groups,next,mf/12,pw,Enumerable.Range(0,P).Select(CityType).ToArray(),
                 prof.Select(row=>Scalar.Real(row["births"])).ToArray(),

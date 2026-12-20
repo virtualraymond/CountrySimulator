@@ -356,7 +356,13 @@ namespace Ledger.Simulation
             return .5*popular+.5*power;
         }
 
-        Dictionary<int,double[]> Form(JObject batch)
+        // All movement types in a nation use the same group membership.
+        // Targets expire before the next nation, including after a random draw.
+        double[][] targetRows;
+        bool[] localGroup;
+        readonly List<int> departed=new List<int>();
+
+        double[][] Form(JObject batch)
         {
             var active=new Dictionary<int,Movement>();
             var order=new List<int>();
@@ -368,7 +374,12 @@ namespace Ledger.Simulation
             for (int t=0;t<types.Count();t++)
                 if (!active.ContainsKey(t) && !blocked.Contains(t) && Test(types[t]["create"]))
                 { candidates.Add(t); order.Add(t); }
-            var targets=order.ToDictionary(t=>t,t=>new double[groups.Length]);
+            var targets=targetRows;
+            foreach(int t in order)
+            {
+                if(targets[t]==null || targets[t].Length<groups.Length)targets[t]=new double[groups.Length];
+                else Array.Clear(targets[t],0,groups.Length);
+            }
             var weightsForNation=new (Rule Rule,double Bonus,double[] Target)[order.Count];
             for(int j=0;j<order.Count;j++)
             {
@@ -414,7 +425,8 @@ namespace Ledger.Simulation
         void Update(Movement m,double[] targets)
         {
             // Nonlocal shares (border changes) decay too, except in empty groups.
-            var local=new HashSet<int>(groups);
+            departed.Clear();
+            foreach(int g in m.Shares.Keys)if(!localGroup[g])departed.Add(g);
             void Move(int g,double target)
             {
                 if (!(heads[g]>0)) return;
@@ -422,7 +434,7 @@ namespace Ledger.Simulation
                 value=Clip(value+Clip(target-value,-.1,.1));
                 if (value==0) m.Shares.Remove(g); else m.Shares[g]=value;
             }
-            foreach (int g in m.Shares.Keys.ToArray()) if (!local.Contains(g)) Move(g,0);
+            foreach(int g in departed)Move(g,0);
             for (int i=0;i<groups.Length;i++) Move(groups[i],targets[i]);
             m.Support=Support(null,m,out double pop,out double power);
             m.Update=new JObject { ["id"]=m.Id };
@@ -612,6 +624,8 @@ namespace Ledger.Simulation
             heads=cols[0]; rad=cols[1]; loy=cols[2]; lit=cols[3]; expected=cols[4]; city=cols[5];
             jobless=cols[6]; sol=cols[7]; weights=cols[8]; acc=cols[9];
             strength=new double[heads.Length];
+            localGroup=new bool[heads.Length];
+            targetRows=new double[rules.Length][];
             var batches=new JArray();
             bool active=p["nations"].Any();
             recent=new JArray(p["recent"].Where(r=>!active || week-(int)r["week"]<=52));
@@ -621,6 +635,7 @@ namespace Ledger.Simulation
                 Prepare(entry,(int)p["cottager"]);
                 var batch=new JObject { ["n"]=n };
                 Policy(batch,(int)p["cost"]);
+                foreach(int g in groups)localGroup[g]=true;
                 var targets=Form(batch);
                 var updated=new JArray();
                 foreach (var m in own)
@@ -635,6 +650,7 @@ namespace Ledger.Simulation
                     }
                     updated.Add(m.Update);
                 }
+                foreach(int g in groups)localGroup[g]=false;
                 batch["updated"]=updated;
                 own.RemoveAll(m=>m.Update["gone"]!=null);
                 foreach (var m in own) Activism(m);

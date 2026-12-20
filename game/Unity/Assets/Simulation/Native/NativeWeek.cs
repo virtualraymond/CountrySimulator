@@ -11,6 +11,8 @@ namespace Ledger.Simulation
         internal NativePaths.RouteStorage RouteBuffers,ForecastBuffers;
         internal HouseholdBudget.Workspace BudgetBuffers;
         internal LabourMatching.Workspace Matching;
+        internal NativePopulation.MonthBuffers Demography;
+        internal NativeInvestment.DemandPool InvestmentBuffers;
         internal ReportEvent.Buffer Reports;
         // Imported lots remain first with their original save fields. New
         // shipments have a fixed schema and stay typed until capture.
@@ -96,6 +98,8 @@ namespace Ledger.Simulation
     {
         HouseholdBudget.Workspace budget;
         LabourMatching.Workspace matching;
+        NativePopulation.MonthBuffers demography;
+        NativeInvestment.DemandPool investments;
         ReportEvent.Buffer reports;
         NativePaths.RouteStorage routeBuffers,forecastBuffers;
 
@@ -109,6 +113,8 @@ namespace Ledger.Simulation
             // state marker, save, or rollback needs the dense scratch grids.
             world.BudgetBuffers=budget??=new HouseholdBudget.Workspace();
             world.Matching=matching??=new LabourMatching.Workspace();
+            world.Demography=demography??=new NativePopulation.MonthBuffers();
+            world.InvestmentBuffers=investments??=new NativeInvestment.DemandPool();
             // Reserve the common weekly event volume once per campaign.
             world.Reports=reports??=new ReportEvent.Buffer(Math.Min(32768,((world.State["buildings"] as JArray)?.Count??0)*5));
         }
@@ -320,6 +326,8 @@ namespace Ledger.Simulation
             if(world.ForecastBuffers!=null)NativeInvestment.ReleaseMarketPaths(world);
             world.RouteBuffers=world.ForecastBuffers=null;
             world.Reports=null;
+            world.Demography=null;
+            world.InvestmentBuffers=null;
             world.Matching=null;
             world.BudgetBuffers=null;
         }
@@ -327,6 +335,8 @@ namespace Ledger.Simulation
         {
             budget=null;
             routeBuffers=forecastBuffers=null;
+            demography=null;
+            investments=null;
             matching=null;
             reports=null;
         }

@@ -38,7 +38,7 @@ namespace Ledger.Simulation
             double[] pay,double[] employed,double[] spend,double[] level,double[] vacant,
             double[] openProd,double[] hired,double[] tier,double[] rent,double[] par,
             double[] onPlot,double[] plot,double[] coOwned,double[] crew,double[] ages,
-            double[] workers)
+            double[] workers,Result buffers=null)
         {
             string[] professions = tables.Rows("professions").Select(row => (string)row["id"]).ToArray();
             if (professions.Length == 0) professions = new[] { "people" };
@@ -52,14 +52,22 @@ namespace Ledger.Simulation
             bool current = livePopulation && n.Length == heads.Length * 3;
             double Heads(int g) => n[g * 3] + n[g * 3 + 1] + n[g * 3 + 2];
 
-            var wage = new double[groups]; var u = new double[groups];
-            var openings = new double[groups]; var fed = new double[groups];
-            var realSpend = new double[groups]; var realIncome = new double[groups];
-            var ls = new double[groups]; var levels = new double[groups];
-            var spendWeek = new double[groups];
-            var hands = new double[states]; var plotIncome = new double[states];
-            var yeoman = new double[states]; var rents = new double[states];
-            var cpi = new double[states]; var room = new double[states];
+            // Only live month inputs borrow storage. Packet callers own their arrays.
+            buffers??=new Result();
+            static double[] Reset(double[] values,int size)
+            {
+                if(values?.Length!=size)return new double[size];
+                Array.Clear(values,0,size);
+                return values;
+            }
+            var wage = Reset(buffers.Wage,groups); var u = Reset(buffers.U,groups);
+            var openings = Reset(buffers.Openings,groups); var fed = Reset(buffers.Fed,groups);
+            var realSpend = Reset(buffers.RealSpend,groups); var realIncome = Reset(buffers.RealIncome,groups);
+            var ls = Reset(buffers.Ls,groups); var levels = Reset(buffers.Levels,groups);
+            var spendWeek = Reset(buffers.SpendWeek,groups);
+            var hands = Reset(buffers.Hands,states); var plotIncome = Reset(buffers.PlotIncome,states);
+            var yeoman = Reset(buffers.Yeoman,states); var rents = Reset(buffers.Rents,states);
+            var cpi = Reset(buffers.Cpi,states); var room = Reset(buffers.Room,states);
             var literacy = new List<(int group, double value)>();
             double earnings = 0, population = 0, handPay = 0, laborers = 0;
             for (int s = 0; s < states; s++)

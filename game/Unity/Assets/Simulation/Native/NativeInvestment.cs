@@ -172,7 +172,7 @@ namespace Ledger.Simulation
                 Scalar.OptionalInteger(buildings[i]["ownerNation"])??Nation(w,Scalar.Integer(buildings[i]["state"])));
             var eligible=new int[N][];
             var terms=new Terms[N];
-            var bids=new BidRows();
+            var bids=new BidRows { Demand=w.InvestmentBuffers };
             var queue=Array.Empty<Proposal>();
             var work=Array.Empty<Proposal>();
             int revision=0;
