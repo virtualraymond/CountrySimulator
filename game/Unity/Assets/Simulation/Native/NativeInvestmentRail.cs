@@ -8,7 +8,7 @@ namespace Ledger.Simulation
     public static partial class NativeInvestment
     {
         static bool RailCandidates(NativeWorld w,GameTables t,Recipes recipes,int s,JObject row,Recipe r,
-            double conf,double need,double cost,double signal,double duration,List<Bid> output,ForecastBook book,bool report,ref double[] railCapacity)
+            double conf,double need,double cost,double signal,double duration,List<Bid> output,ForecastBook book,bool report,bool deferred,ref double[] railCapacity)
         {
             int service=recipes.ServiceIndex("railfreight");
             var basic=recipes.ForType("railway");
@@ -34,6 +34,7 @@ namespace Ledger.Simulation
                 double f=Math.Min(1,gap/capacity);
                 double exp=52*f*margin*conf;
                 var bid=new Bid {
+                    Display=deferred?new NativeInvestmentAudit.Entry():null,
                     State=s,Type="railway",Signal=signal,Leg=l,End=edge.From==s?0:1,
                     Staff=(-1,0,double.PositiveInfinity,0),Hurdle=need,Return=exp/(cost*(1+need*duration)),
                     Project=new PrivateQuotes.Project { Cost=cost,Exp=exp,Time=duration,Employment=1,
@@ -46,7 +47,7 @@ namespace Ledger.Simulation
                     scale=size*Math.Max(1,gap/capacity),
                     place=new {newLine=false,imports=true,buys=0,makes=0,staff=new {prof=-1,perCap=0,free=double.PositiveInfinity}}
                 });
-                if(book!=null) bid.Priority=Priority(w,book,s,row,r,exp,f,bid.Report);
+                if(book!=null) bid.Priority=Priority(w,book,s,row,r,exp,f,bid.Report,bid.Display);
                 output.Add(bid);
             }
             return true;

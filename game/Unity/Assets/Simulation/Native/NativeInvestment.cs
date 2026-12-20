@@ -151,7 +151,7 @@ namespace Ledger.Simulation
                 if(!priv) audit?.Finish(Yes(inv["banPrivate"]) ? "private_disabled" : "private_banned");
                 if(!priv && !moth) continue;
                 List<Bid> Options(int host) => !NativeData.Tables(w.Data).Has("buildings") ? new List<Bid>() :
-                    ScanCandidates(w,reasons,scratch,n,host,priv,null,null,audit!=null);
+                    ScanCandidates(w,reasons,scratch,n,host,priv,null,null,audit!=null && !audit.Deferred);
                 var candidates=Options(n);
                 if(moth) ReopenBids(w,reasons,scratch,n,candidates);
                 if(!priv) continue;
@@ -208,7 +208,7 @@ namespace Ledger.Simulation
                         Math.Max(0,c.Staff.Free-reserved)/c.Staff.PerCap : double.PositiveInfinity;
                     var quote=PrivateQuote(w,n,host,project,budget,room,eligible);
                     c.Return=quote.Return; c.Hurdle=quote.Hurdle;
-                    if(audit!=null) Funding(c.Report,quote);
+                    if(audit!=null && !audit.Deferred) Funding(c.Report,quote);
                     if(!limits.TryGetValue(host,out var lim)) limits[host]=lim=SiteLimit(w,host);
                     bool counts=!c.Leg.HasValue && c.Type!="railway";
                     bool full=counts && !(Scalar.Real(lim["open"])<Scalar.Real(lim["limit"]));
@@ -217,7 +217,7 @@ namespace Ledger.Simulation
                     if(why!=null || full)
                     {
                         if(full && (why==null || why=="owners_cash")) why="site_limit";
-                        audit?.Record(c.Report,why);
+                        audit?.Record(c,quote,it.Variation,it.Score,why);
                         if(why=="owners_cash") { unf[n]++; unfCost[n]+=planned*project.Cost/k; }
                         if(why=="below_hurdle") why=project.Exp/project.Cost>c.Hurdle ? "shortage" : null;
                         if(blocked==null && why!=null) { blocked=c; problem=why; }
@@ -251,7 +251,7 @@ namespace Ledger.Simulation
                     if(c.Fresh) because.Add(Factor("imports",c.Buys-c.Makes));
                     var item=Reason(w,n,c,"build"); item["amount"]=size; item["because"]=because; item["site"]=site;
                     reasons.Add(item);
-                    audit?.Record(c.Report,"highest_priority",null,true);
+                    audit?.Record(c,quote,it.Variation,it.Score,"highest_priority",true);
                     if(counts) lim["open"]=Scalar.Integer(lim["open"])+1;
                     var update=c.Revision;
                     if(update?.Book!=null)
@@ -263,7 +263,12 @@ namespace Ledger.Simulation
                             var rev=next?.Revision;
                             if(rev?.Book!=update.Book || !rev.Keys.Overlaps(update.Keys)) continue;
                             rev.Update(next.Report);
-                            audit?.Changed(next.Report,p.Return);
+                            if(next.Display!=null)
+                            {
+                                var entry=next.Display;
+                                if(entry.Goods?.Length>0 && !entry.Prior.HasValue && p.Return!=next.Return)entry.Prior=p.Return;
+                            }
+                            else audit?.Changed(next.Report,p.Return);
                             p.Value();
                         }
                     }

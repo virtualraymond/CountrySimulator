@@ -252,6 +252,31 @@ namespace Ledger.Simulation
             readonly int professions,hands;
             readonly GameTables.Table states;
 
+            // One scoring pass at a time per forecast book. Preserve the
+            // first appearance of each good across outputs and inputs.
+            internal readonly double[] Net;
+            internal readonly int[] Active;
+            readonly bool[] touched;
+            internal int ActiveCount;
+            internal readonly NativeWorld.NumericColumn Band,Wait;
+            internal double Basis(int state,int g)=>basis?[state*ng+g]??BaseOf(w,state,g);
+            internal double Expected(int cell)=>marketPrices[cell];
+            internal void ResetFlows()
+            {
+                for(int i=0;i<ActiveCount;i++)
+                {
+                    int g=Active[i];
+                    touched[g]=false;
+                    Net[g]=0;
+                }
+                ActiveCount=0;
+            }
+            internal void Flow(int g,double amount)
+            {
+                if(!touched[g]){touched[g]=true;Active[ActiveCount++]=g;}
+                Net[g]+=amount;
+            }
+
             internal double Produced(int state,Recipe recipe,Recipe.Flow item)
             {
                 double q=item.PerCapacity;
@@ -287,6 +312,9 @@ namespace Ledger.Simulation
                 Buy=new double[count]; Sell=new double[count]; Qb=new double[count]; Qs=new double[count];
                 Imp=new double[count]; Use=new double[ng]; Industry=new double[ng];
                 var shipped=new double[ng]; var m=x["markets"]; var f=x["flows"]; var sv=x["services"] as JObject;
+                Net=new double[ng]; Active=new int[ng]; touched=new bool[ng];
+                Band=new NativeWorld.NumericColumn(w,m["band"]);
+                Wait=new NativeWorld.NumericColumn(w,m["useWait"]);
                 basis=Col(w,m["base"]);
                 marketPrices=Col(w,m["pe"]);
                 servicePrices=Col(w,sv?["pe"]);

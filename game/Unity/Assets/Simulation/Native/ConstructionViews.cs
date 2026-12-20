@@ -33,12 +33,30 @@ namespace Ledger.Simulation
                 var a=Public(site)?gov:priv;
                 a[host]=(float)(a[host]+Num(site,"payLast"));
             }
-            float[] Copy(JToken t) => t is JObject?w.Column(t).Cast<object>().Select(Convert.ToSingle).ToArray():Array.Empty<float>();
+            float[] Copy(JToken t)
+            {
+                if(!(t is JObject))return Array.Empty<float>();
+                var source=w.Column(t);
+                var result=new float[source.Length];
+                if(source is double[] values)
+                    for(int i=0;i<values.Length;i++)result[i]=(float)values[i];
+                else for(int i=0;i<source.Length;i++)result[i]=(float)NativeWorld.NumberAt(source,i);
+                return result;
+            }
             var nations=w.State["nations"];
             history.Enqueue(new Dictionary<string,float[]> {["conGov"]=gov,["conPriv"]=priv,["price"]=Copy(w.State["markets"]["price"]),
                 ["ownersCash"]=Copy(nations["ownersCash"]),["treasury"]=Copy(nations["treasury"]),["debt"]=Copy(nations["debt"])});
             if (history.Count>52) history.Dequeue();
-            if (scratch?["ownerPlan"] is JObject p && (int?)p["nation"]==n) plan=p;
+            if(scratch?.Annotation<NativeInvestmentAudit.Summary>() is NativeInvestmentAudit.Summary current && current.Nation==n)
+            {
+                summary=current;
+                plan=null;
+            }
+            else if(scratch?["ownerPlan"] is JObject p && (int?)p["nation"]==n)
+            {
+                summary=null;
+                plan=p;
+            }
             bills=scratch?["cpBill"] as JObject;
             var live=new HashSet<string>();
             foreach (var site in Sites(w))

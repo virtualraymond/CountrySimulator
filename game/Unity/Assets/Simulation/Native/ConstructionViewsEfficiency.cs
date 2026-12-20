@@ -76,9 +76,10 @@ namespace Ledger.Simulation
         }
 
         JObject plan;
+        NativeInvestmentAudit.Summary summary;
         JObject Returns(NativeWorld w,int n)
         {
-            var source=plan;
+            var source=plan??summary?.View();
             if (source==null)
             {
                 var scratch=new JObject();
