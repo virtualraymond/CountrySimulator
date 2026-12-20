@@ -78,6 +78,10 @@ namespace Ledger.Simulation
                 if((int)a["state"]==s&&Live(a)&&!Yes(a["retool"])&&Key((string)a["type"])==Key(type))used+=(double)a["size"];
             return Math.Max(0,limit-used);
         }
+        public static double OrderRoom(NativeWorld w,int s,string type) =>
+            LimitRoom(w,s,type)+PrivateLevels(w,s,type)-QueuedLevels(w,s,type);
+        static double QueuedLevels(NativeWorld w,int s,string type) =>
+            ((w.State["fiscal"] as JObject)?["queue"] as JArray??new JArray()).Where(q=>(int)q["state"]==s&&!((int?)q["leg"]>=0)&&Key((string)q["type"])==Key(type)).Sum(q=>(double)q["size"]);
         static double PrivateLevels(NativeWorld w,int s,string type) =>
             (w.State["sites"]??new JArray()).Where(a=>Live(a)&&(int)a["state"]==s&&(string)a["purpose"]!="state"&&Key((string)a["type"])==Key(type)).Sum(a=>(double?)a["size"]??0);
         public static JObject EnsureState(NativeWorld w) {
