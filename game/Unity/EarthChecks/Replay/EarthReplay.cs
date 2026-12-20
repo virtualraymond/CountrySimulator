@@ -89,6 +89,8 @@ public sealed class EarthReplay:MonoBehaviour
             var view=gameObject.AddComponent<EarthView>();
             earth=new EarthTerrain(view,cam,geo,nations.Select(n=>(string)n["id"]).ToArray(),
                 folder,Screen.width,Screen.height,Env("LEDGER_DETAIL"));
+            if(Env("LEDGER_REQUIRE_COAST")=="1" && !earth.CoastReady)
+                throw new InvalidDataException("Missing world shoreline package");
             panel=ScriptableObject.CreateInstance<PanelSettings>();
             panel.themeStyleSheet=ScriptableObject.CreateInstance<ThemeStyleSheet>();
             var ui=gameObject.AddComponent<UIDocument>();
@@ -97,7 +99,7 @@ public sealed class EarthReplay:MonoBehaviour
             surface.style.flexGrow=1;
             surface.pickingMode=PickingMode.Position;
             controls=new EarthInput(surface,earth.Camera,(_,_)=>{});
-            Debug.Log($"Replay {Screen.width}x{Screen.height} {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType}");
+            Debug.Log($"Replay {Screen.width}x{Screen.height} {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsDeviceType} coastline={earth.CoastReady}");
         }
         catch(Exception error){Fail(error);}
     }

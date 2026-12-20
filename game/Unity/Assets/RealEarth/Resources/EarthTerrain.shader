@@ -15,6 +15,79 @@ Shader "Ledger/EarthTerrain"
             #include "UnityCG.cginc"
             #include "AutoLight.cginc"
             sampler2D _Land, _Wash, _Index, _Palette, _Height, _Ground;
+            // Height rows 0..127 are full detail, 128..191 are the regional parent.
+            Texture2D<float4> _Pages;
+            UNITY_DECLARE_TEX2DARRAY(_Elevation);
+            float4 _ElevationMix;
+            float4 pageAt(int2 tile,int parent)
+            {
+                if(tile.y<0 || tile.y>=(128>>parent))return 0;
+                return _Pages.Load(int3(tile.x&((256>>parent)-1),tile.y+128*parent,0));
+            }
+            float metres(float2 at,float layer)
+            {
+                return UNITY_SAMPLE_TEX2DARRAY_LOD(_Elevation,float3(at,layer),0).r*65535-32768;
+            }
+            float4 ridge(float2 uv,int parent,float4 base,float mixWeight)
+            {
+                float2 grid=uv*float2(256,128)/(1+parent);
+                int2 tile=(int2)floor(grid);
+                float4 page=pageAt(tile,parent);
+                [branch] if(page.a==0 || page.b==0)return base;
+                float2 p=frac(grid)*256;
+                float2 edge=min(p,256-p);
+                // Match the mesh fade at edges and corners during partial reads.
+                int2 dir=(int2)step(128,p)*2-1;
+                float2 r=smoothstep(0,12,edge);
+                float f=page.b;
+                if(edge.x<12)f=min(f,pageAt(tile+int2(dir.x,0),parent).b+r.x);
+                if(edge.y<12)f=min(f,pageAt(tile+int2(0,dir.y),parent).b+r.y);
+                if(max(edge.x,edge.y)<12)f=min(f,pageAt(tile+dir,parent).b+max(r.x,r.y));
+                float layer=round(dot(page.rg,float2(255,65280)));
+                float2 at=(p+4.5)/265;
+                float2 dx=float2(1./265,0),dy=dx.yx;
+                float height=metres(at,layer);
+                float2 gradient=float2(metres(at+dx,layer)-metres(at-dx,layer),
+                                       metres(at+dy,layer)-metres(at-dy,layer));
+                float latitude=(uv.y-.5)*2.96706;
+                gradient/=float2(1222*max(.22,cos(latitude)),1154)*(1+parent);
+                return lerp(base,float4(height,gradient,1),mixWeight*smoothstep(0,1,f));
+            }
+            Texture2D<float> _CoastGrid;
+            Texture2D<float4> _CoastEdges;
+            float _CoastActive;
+            float4 coastRecord(int index)
+            {
+                return _CoastEdges.Load(int3(index&4095,index>>12,0));
+            }
+            // Each cell stores land/lake parity at its north-west corner.
+            // Follow the north edge to the sample's longitude, then turn south.
+            float coastline(float2 uv,float2 footprint)
+            {
+                float2 location=float2(frac(uv.x),uv.y)*float2(2880,1360);
+                if(location.y<0 || location.y>=1360)return 0;
+                float entry=_CoastGrid.Load(int3((int2)location,0));
+                [branch] if(entry>=0)return entry;
+                int start=(int)(-entry);
+                int3 header=(int3)round(coastRecord(start-1).xyz*65535);
+                float2 p=frac(location);
+                int flags=header.z;
+                float distanceSq=1;
+                [loop] for(int j=0;j<header.y;j++)
+                {
+                    float4 segment=coastRecord(start+j);
+                    float2 delta=segment.zw-segment.xy;
+                    float2 v=p-segment.xy;
+                    bool top=(segment.y==0 && segment.x<p.x)!=(segment.w==0 && segment.z<p.x);
+                    bool side=(segment.x<p.x)!=(segment.z<p.x);
+                    bool crosses=side && ((v.y*delta.x>v.x*delta.y)==(delta.x>0));
+                    if(top!=crosses)flags^=j<header.x?1:2;
+                    float2 gap=v-delta*saturate(dot(v,delta)/max(1e-12,dot(delta,delta)));
+                    distanceSq=min(distanceSq,dot(gap,gap));
+                }
+                float radius=max(1e-6,length(footprint*float2(2880,1360))*.7);
+                return .5+(flags==1?.5:-.5)*smoothstep(0,radius,sqrt(distanceSq));
+            }
             float4 _Block;
             float _Close;
             float4 _Height_TexelSize;
@@ -133,12 +206,35 @@ Shader "Ledger/EarthTerrain"
                 float2 px=fwidth(uv)*.65;
                 float2 subX=ddx(uv)*.34,subY=ddy(uv)*.34;
                 float id=state(uv);
-                float4 pigment=ink(id);
+                bool highCoast=_CoastActive>.5 && _Blend>.5 && _Overlay<.5;
+                float coverageFine=0;
+                float scenario=id;
+                [branch] if(highCoast)
+                {
+                    coverageFine=coastline(uv,px);
+                    // Render unassigned land with neutral physical material.
+                    // Never invent national ownership for a newly visible island.
+                    id=coverageFine<.5?0:max(1,id);
+                }
+                // Survey lines continue through open water to preserve drainage
+                // connectivity. Only draw their exposed land segments.
+                [branch] if(i.band.y>.5)
+                {
+                    clip(id-.5);
+                    float3 river=lerp(float3(.25,.42,.51),float3(.54,.68,.68),smoothstep(.44,1,abs(i.band.x)));
+                    river*=lerp(.64,1,SHADOW_ATTENUATION(i));
+                    #ifndef UNITY_COLORSPACE_GAMMA
+                    river=GammaToLinearSpace(river);
+                    #endif
+                    return float4(river,1);
+                }
+                float4 pigment=ink(scenario);
                 float a=state(uv+float2(px.x,0)), b=state(uv-float2(px.x,0));
                 float c=state(uv+float2(0,px.y)), d=state(uv-float2(0,px.y));
                 float outline=max(max(abs(a-id),abs(b-id)),max(abs(c-id),abs(d-id)))>0;
                 float nation=step(.002,max(max(abs(ink(a).a-pigment.a),abs(ink(b).a-pigment.a)),
                     max(abs(ink(c).a-pigment.a),abs(ink(d).a-pigment.a))));
+                if(highCoast && min(scenario,min(min(a,b),min(c,d)))<.5)outline=0;
                 float grain=tex2D(_Wash,uv).r;
                 float fiber=tex2D(_Wash,frac(uv*9)).r;
                 float3 paper=float3(.92,.884,.766)*(.83+.17*grain+.10*(fiber-.9));
@@ -148,8 +244,30 @@ Shader "Ledger/EarthTerrain"
                 float h=tex2D(_Height,sampleUV+stepUV).r-tex2D(_Height,sampleUV-stepUV).r;
                 float detail=tex2D(_Wash,frac(uv*float2(51,47))).r-.91;
                 float3 physical=tex2D(_Land,uv).rgb*(1+detail*.52+(fiber-.91)*.34);
-                physical*=clamp(1+h*(2+3*e),.50,1.52);
-                physical=lerp(physical,float3(.85,.84,.79),smoothstep(.68,.92,e)*.46);
+                float shade=clamp(1+h*(2+3*e),.50,1.52);
+                float lit=0;
+                [branch] if(_ElevationMix.x>0 && id>0 && _Blend>.01)
+                {
+                    float4 terrain=ridge(uv,1,float4(e*e*8294,0,0,0),_ElevationMix.x);
+                    if(_ElevationMix.y>0)terrain=ridge(uv,0,terrain,_ElevationMix.y);
+                    // Both source pigments already contain broad hillshade. Recover
+                    // the base color before lighting the slope with the afternoon sun.
+                    lit=terrain.w;
+                    float3 pigmentBase=physical/clamp(1+1.77*(grain-.91),.58,1.16);
+                    float3 slope=normalize(float3(terrain.yz*1.75,1));
+                    float light=dot(slope,normalize(float3(1,.65,1.25)));
+                    float rock=smoothstep(1250,3250,terrain.x)*smoothstep(.05,.47,length(terrain.yz));
+                    float snow=smoothstep(3800,4700,terrain.x+abs(ll.y)*abs(ll.y)*.77)
+                               *(1-.78*smoothstep(.35,1.0,length(terrain.yz)));
+                    pigmentBase=lerp(pigmentBase,float3(.43,.417,.392)*(1+detail*.35),rock*.8);
+                    pigmentBase=lerp(pigmentBase,float3(.87,.903,.936),snow*.89);
+                    float3 direct=pigmentBase*(.5+.64*max(0,light));
+                    direct+=float3(.036,.054,.08)*(1-saturate(light));
+                    physical=lerp(physical*shade,direct,lit);
+                    shade=1;
+                }
+                physical*=shade;
+                physical=lerp(physical,float3(.85,.84,.79),smoothstep(.68,.92,e)*.46*(1-lit));
                 float3 normal=normalize(cross(ddy(i.world),ddx(i.world)));
                 if(normal.y<0) normal=-normal;
                 float sun=dot(normal,normalize(float3(-.75,1,.48)));
@@ -163,7 +281,7 @@ Shader "Ledger/EarthTerrain"
                     // pigments. Keep the economic overlay legible throughout.
                     float reveal=max(.45*smoothstep(26,170,_Scale),smoothstep(0,.63,_Blend));
                     wash*=lerp(1,clamp((1+3*h)*mountain,.64,1.24),reveal*.77);
-                    color=lerp(wash,physical*mountain,smoothstep(.18,1,_Blend)*(1-_Overlay));
+                    color=lerp(wash,physical*lerp(mountain,1,lit*.76),smoothstep(.18,1,_Blend)*(1-_Overlay));
                     color*=1-outline*lerp(.13,.32,nation)*lerp(1,saturate(105/_Scale),_Blend);
 
                 }
@@ -175,7 +293,16 @@ Shader "Ledger/EarthTerrain"
                     float rings=state(uv+px*4)+state(uv-px*4)+state(uv+float2(px.x,-px.y)*4)+state(uv+float2(-px.x,px.y)*4);
                     sea*=1-(rings>0?.13:0)-outline*.19;
                     float3 deep=float3(.095,.235,.31)*(.92+.17*grain+.20*detail);
-                    float3 bankWash=float3(.055,.122,.115)*saturate(rings);
+                    [branch] if(_ElevationMix.x>0 && _Blend>.01)
+                    {
+                        float4 bed=ridge(uv,1,float4(0,0,0,0),_ElevationMix.x);
+                        if(_ElevationMix.y>0)bed=ridge(uv,0,bed,_ElevationMix.y);
+                        // ETOPO inland surface heights are not lake depths.
+                        float shelf=1-smoothstep(0,260,max(0,-bed.x));
+                        float3 seaTint=lerp(float3(.072,.182,.29),float3(.153,.348,.393),shelf);
+                        deep=lerp(deep,seaTint*(.99+.095*detail+.065*(fiber-.91)),bed.w*.86);
+                    }
+                    float3 bankWash=highCoast?0:float3(.055,.122,.115)*saturate(rings);
                     color=lerp(sea,deep+bankWash+outline*float3(.11,.20,.17),_Blend);
                 }
                 if(paperEdge<0){
@@ -221,7 +348,9 @@ Shader "Ledger/EarthTerrain"
                 }
                 // Four subpixel coverage samples only on actual shores. Keep
                 // political IDs discrete when land meets another state.
-                [branch] if(_Scale>=24 && outline>.5 && min(id,min(min(a,b),min(c,d)))<.5)
+                if(highCoast && coverageFine>0 && coverageFine<1)
+                    color=lerp(float3(.17,.34,.41),physical*lerp(mountain,1,lit*.76),coverageFine);
+                [branch] if(!highCoast && _Scale>=24 && outline>.5 && min(id,min(min(a,b),min(c,d)))<.5)
                 {
                     float2 x=subX,y=subY;
                     float4 ids=float4(state(uv+x+y),state(uv+x-y),state(uv-x+y),state(uv-x-y));
@@ -232,7 +361,7 @@ Shader "Ledger/EarthTerrain"
                 }
                 // Keep the same state legible through the change of surface.
                 // Spread the inner edge in screen pixels as the camera tilts.
-                [branch] if(id>0 && (id==_Hover || id==_Selected))
+                [branch] if(id>0 && scenario>0 && (id==_Hover || id==_Selected))
                 {
                     float2 stepOut=px*(3+5*_Blend);
                     float4 edges=float4(state(uv+float2(stepOut.x,0)),state(uv-float2(stepOut.x,0)),
@@ -242,7 +371,6 @@ Shader "Ledger/EarthTerrain"
                     float fade=1-smoothstep(380,1500,_Scale);
                     color=lerp(color,glow,fade*(.04+.29*rim+.55*outline));
                 }
-                if(i.band.y>.5)color=lerp(float3(.25,.42,.51),float3(.54,.68,.68),smoothstep(.44,1,abs(i.band.x)));
                 color*=lerp(.64,1,SHADOW_ATTENUATION(i));
                 #ifndef UNITY_COLORSPACE_GAMMA
                 color=GammaToLinearSpace(color);
