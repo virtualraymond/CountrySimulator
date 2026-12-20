@@ -270,7 +270,7 @@ namespace Ledger.Player
             if (Environment.GetCommandLineArgs().Contains("-ledgerLayoutCheck"))
             {
                 Debug.Log($"Layout opening map={setup.Map} nation={nation} seed={seed} network={network} difficulty={level} week={session.DisplayDay.Week} day={session.DisplayDay.DayOfWeek}");
-                if (Environment.GetEnvironmentVariable("LEDGER_CHECK_OVERVIEWS") == "1")
+                if (Environment.GetEnvironmentVariable("LEDGER_CHECK_OVERVIEWS") == "1" || Environment.GetEnvironmentVariable("LEDGER_CHECK_QUEUE") == "1")
                 {
                     await CheckInteractions();
                     Application.Quit(0);

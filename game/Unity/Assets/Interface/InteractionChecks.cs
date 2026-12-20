@@ -164,6 +164,37 @@ namespace Ledger.Player
                 }
                 await Layout();
             }
+            async Task OpenQueue(string side,bool refresh)
+            {
+                current="queue-"+side+(refresh?"-refresh":"");
+                Desk();
+                await Layout();
+                var row=outline.Children().Single(x=>x.tooltip?.StartsWith(side+" construction ·")==true);
+                var picked=await Hit(row);
+                var mouse=new Event {type=EventType.MouseDown,button=0,clickCount=1,mousePosition=row.worldBound.center};
+                using(var down=PointerDownEvent.GetPooled(mouse))
+                {
+                    down.target=picked;
+                    picked.SendEvent(down);
+                }
+                if(refresh)RedrawOutline();
+                await Layout();
+                var release=page.panel.Pick(mouse.mousePosition);
+                mouse.type=EventType.MouseUp;
+                using(var up=PointerUpEvent.GetPooled(mouse))
+                {
+                    up.target=release;
+                    release.SendEvent(up);
+                }
+                await Destination("construction");
+                Require(Copy().Contains("National Queue") && Copy().Contains("Construction Sector"),"Missing queue");
+            }
+            if(Environment.GetEnvironmentVariable("LEDGER_CHECK_QUEUE")=="1")
+            {
+                foreach(var side in new[]{"Government","Private"})
+                    foreach(bool refresh in new[]{false,true})await OpenQueue(side,refresh);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("LEDGER_CHECK_OVERVIEWS") == "1")
             {
                 foreach (var item in new[] { ("Budget","budget"), ("Population","population"), ("Technology","research") })
