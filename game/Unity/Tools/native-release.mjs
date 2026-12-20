@@ -67,18 +67,9 @@ async function stage(project,contentOnly) {
     await checkFiles(assets,true);
   }
   const target=join(assets,'StreamingAssets/Ledger');
-  const generated=join(project,'Generated');
-  execFileSync(process.execPath,[join(root,'Tools/content.mjs'),generated],{stdio:'inherit',windowsHide:true});
-  await mkdir(target,{recursive:true});
-  for(const file of await readdir(generated)) {
-    if(file==='Runtime'||/^ch\d+\.json$/.test(file))continue;
-    await cp(join(generated,file),join(target,file),{recursive:true});
-  }
-  if(!(await readdir(target)).includes('events.json'))
-    await copyFile(join(generated,'Runtime/events.json'),join(target,'events.json'));
+  execFileSync(process.execPath,[join(root,'Tools/content.mjs'),target,'--native-only'],{stdio:'inherit',windowsHide:true});
   await checkFiles(target);
   await checkContent(target);
-  await rm(generated,{recursive:true});
 }
 
 async function build(mode) {

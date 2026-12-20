@@ -15,7 +15,10 @@ namespace Ledger.Editor
 
         public static void Prepare()
         {
-            if (!File.Exists("Assets/StreamingAssets/Ledger/catalog.json"))
+            const string content = "Assets/StreamingAssets/Ledger";
+            if (Directory.Exists(Path.Combine(content, "Runtime")))
+                throw new InvalidDataException("Legacy browser fixtures in StreamingAssets. Use Tools/native-release.mjs to stage a clean Windows build.");
+            if (!File.Exists(Path.Combine(content, "catalog.json")) || !File.Exists(Path.Combine(content, "events.json")))
                 throw new FileNotFoundException("Run node Tools/content.mjs before building.");
             PlayerSettings.companyName = "Kingdom Simulator";
             PlayerSettings.productName = "Ledger of Nations";
